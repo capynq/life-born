@@ -1,0 +1,46 @@
+import type { Command } from '../engine/commands'
+import type { SimEvent } from '../engine/events'
+
+export type Epoch = 'singularity' | 'inflation' | 'cosmos'
+
+export interface FrameData {
+  time: number
+  steps: number
+  epoch: Epoch
+  speed: number
+  effectiveSpeed: number
+  dustCount: number
+  count: number
+  id: Uint32Array
+  kind: Uint8Array
+  x: Float64Array
+  y: Float64Array
+  vx: Float32Array
+  vy: Float32Array
+  radius: Float32Array
+  mass: Float32Array
+}
+
+export interface FrameStats {
+  stepMs: number
+  stepsThisTick: number
+}
+
+export type ToWorker =
+  | { type: 'init'; seed: number }
+  | { type: 'command'; command: Command }
+  | { type: 'setSpeed'; speed: number }
+  | { type: 'recycle'; frame: FrameData }
+
+export type FromWorker =
+  | { type: 'ready'; seed: number }
+  | { type: 'frame'; frame: FrameData; events: SimEvent[]; stats: FrameStats }
+
+export function frameTransferables(frame: FrameData): ArrayBuffer[] {
+  const views: ArrayBufferView[] = [frame.id, frame.kind, frame.x, frame.y, frame.vx, frame.vy, frame.radius, frame.mass]
+  const buffers = new Set<ArrayBuffer>()
+  for (const view of views) {
+    buffers.add(view.buffer as ArrayBuffer)
+  }
+  return Array.from(buffers)
+}

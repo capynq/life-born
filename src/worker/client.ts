@@ -1,0 +1,110 @@
+import type { Command } from '../engine/commands'
+import type { SimEvent } from '../engine/events'
+import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ToWorker } from './protocol'
+import { SimHost, startTickLoop, type TickLoop } from './simHost'
+
+interface Transport {
+  send(message: ToWorker, transfer: ArrayBuffer[]): void
+  dispose(): void
+}
+
+type TransportFactory = (onMessage: (message: FromWorker) => void) => Transport
+
+const EMPTY_STATS: FrameStats = { stepMs: 0, stepsThisTick: 0 }
+
+function createWorkerTransport(seed: number): TransportFactory {
+  return (onMessage) => {
+    const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' })
+    worker.onmessage = (event: MessageEvent<FromWorker>) => {
+      onMessage(event.data)
+    }
+    worker.postMessage({ type: 'init', seed }, [])
+    return {
+      send(message, transfer) {
+        worker.postMessage(message, transfer)
+      },
+      dispose() {
+        worker.terminate()
+      },
+    }
+  }
+}
+
+function createInlineTransport(seed: number): TransportFactory {
+  return (onMessage) => {
+    const host = new SimHost({ seed })
+    const loop: TickLoop = startTickLoop(host, ({ frame, events, stats }) => {
+      onMessage({ type: 'frame', frame, events, stats })
+    })
+    return {
+      send(message) {
+        host.handle(message)
+      },
+      dispose() {
+        loop.stop()
+      },
+    }
+  }
+}
+
+export class SimClient {
+  static create(seed: number, options: { inline?: boolean } = {}): SimClient {
+    if (!options.inline && typeof Worker !== 'undefined') {
+      try {
+        return new SimClient(seed, createWorkerTransport(seed))
+      } catch {
+        return new SimClient(seed, createInlineTransport(seed))
+      }
+    }
+    return new SimClient(seed, createInlineTransport(seed))
+  }
+
+  readonly seed: number
+  latest: FrameData | null = null
+  latestReceivedAt = 0
+  stats: FrameStats = EMPTY_STATS
+  onFrame: ((frame: FrameData) => void) | null = null
+
+  private readonly transport: Transport
+  private readonly queuedEvents: SimEvent[] = []
+  private disposed = false
+
+  constructor(seed: number, createTransport: TransportFactory) {
+    this.seed = seed
+    this.transport = createTransport((message) => {
+      this.receive(message)
+    })
+  }
+
+  command(command: Command): void {
+    this.transport.send({ type: 'command', command }, [])
+  }
+
+  setSpeed(speed: number): void {
+    this.transport.send({ type: 'setSpeed', speed }, [])
+  }
+
+  drainEvents(): SimEvent[] {
+    return this.queuedEvents.splice(0)
+  }
+
+  dispose(): void {
+    this.disposed = true
+    this.transport.dispose()
+  }
+
+  private receive(message: FromWorker): void {
+    if (this.disposed || message.type !== 'frame') {
+      return
+    }
+    const previous = this.latest
+    this.latest = message.frame
+    this.latestReceivedAt = performance.now()
+    this.stats = message.stats
+    this.queuedEvents.push(...message.events)
+    if (previous) {
+      this.transport.send({ type: 'recycle', frame: previous }, frameTransferables(previous))
+    }
+    this.onFrame?.(message.frame)
+  }
+}

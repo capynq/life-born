@@ -1,0 +1,187 @@
+import { SIM } from '../config'
+import { bangEpoch, bangFeature } from '../features/bang'
+import { haloFeature } from '../features/halo'
+import { Region } from '../engine/region'
+import type { SimEvent } from '../engine/events'
+import { Kind } from '../sim/bodies'
+import type { FrameData, FrameStats, ToWorker } from './protocol'
+
+export interface SimHostOptions {
+  seed: number
+  maxStepsPerTick?: number
+  budgetMs?: number
+}
+
+export interface TickResult {
+  frame: FrameData
+  events: SimEvent[]
+  stats: FrameStats
+}
+
+type FrameArrays = Pick<FrameData, 'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'radius' | 'mass'>
+
+const MAX_SPEED = 8
+const FRAME_POOL_LIMIT = 3
+const ACCUMULATOR_EPSILON = 1e-12
+
+function clampSpeed(speed: number): number {
+  return Math.min(MAX_SPEED, Math.max(0, speed))
+}
+
+function nextPowerOfTwo(n: number): number {
+  let capacity = 1
+  while (capacity < n) {
+    capacity *= 2
+  }
+  return capacity
+}
+
+function allocateArrays(capacity: number): FrameArrays {
+  return {
+    id: new Uint32Array(capacity),
+    kind: new Uint8Array(capacity),
+    x: new Float64Array(capacity),
+    y: new Float64Array(capacity),
+    vx: new Float32Array(capacity),
+    vy: new Float32Array(capacity),
+    radius: new Float32Array(capacity),
+    mass: new Float32Array(capacity),
+  }
+}
+
+function allocateFrame(capacity: number): FrameData {
+  return {
+    time: 0,
+    steps: 0,
+    epoch: 'singularity',
+    speed: 0,
+    effectiveSpeed: 0,
+    dustCount: 0,
+    count: 0,
+    ...allocateArrays(capacity),
+  }
+}
+
+export interface TickLoop {
+  stop(): void
+}
+
+export function startTickLoop(host: SimHost, emit: (result: TickResult) => void, intervalMs = 16): TickLoop {
+  let last = performance.now()
+  const timer = setInterval(() => {
+    const now = performance.now()
+    const realMs = now - last
+    last = now
+    emit(host.tick(realMs))
+  }, intervalMs)
+  return {
+    stop: () => {
+      clearInterval(timer)
+    },
+  }
+}
+
+export class SimHost {
+  readonly region: Region
+  speed = 1
+
+  private readonly maxStepsPerTick: number
+  private readonly budgetMs: number
+  private accumulator = 0
+  private readonly pool: FrameData[] = []
+
+  constructor(options: SimHostOptions) {
+    this.maxStepsPerTick = options.maxStepsPerTick ?? 12
+    this.budgetMs = options.budgetMs ?? 10
+    this.region = new Region(options.seed, SIM).install(haloFeature()).install(bangFeature)
+  }
+
+  handle(message: ToWorker): void {
+    switch (message.type) {
+      case 'command':
+        this.region.enqueue(message.command)
+        return
+      case 'setSpeed':
+        this.speed = clampSpeed(message.speed)
+        return
+      case 'recycle':
+        if (this.pool.length < FRAME_POOL_LIMIT) {
+          this.pool.push(message.frame)
+        }
+        return
+      case 'init':
+        return
+    }
+  }
+
+  tick(realMs: number): TickResult {
+    const { region } = this
+    const dt = region.config.dt
+    const rate = clampSpeed(this.speed)
+    const elapsedReal = Math.max(0, realMs)
+    const stepCap = this.maxStepsPerTick * dt
+
+    this.accumulator = Math.min(this.accumulator + (elapsedReal / 1000) * rate, stepCap)
+
+    const timed = Number.isFinite(this.budgetMs)
+    const start = performance.now()
+    let steps = 0
+    while (
+      rate > 0 &&
+      steps < this.maxStepsPerTick &&
+      this.accumulator >= dt - ACCUMULATOR_EPSILON &&
+      (!timed || performance.now() - start < this.budgetMs)
+    ) {
+      region.step()
+      this.accumulator -= dt
+      steps++
+    }
+    const elapsedSteps = performance.now() - start
+
+    const frame = this.acquireFrame(region.bodies.count)
+    this.fillFrame(frame)
+    frame.time = region.time
+    frame.steps = region.steps
+    frame.epoch = bangEpoch(region)
+    frame.speed = rate
+    frame.effectiveSpeed = realMs > 0 ? (steps * dt) / (realMs / 1000) : 0
+
+    return {
+      frame,
+      events: region.events.drain(),
+      stats: { stepMs: steps > 0 ? elapsedSteps / steps : 0, stepsThisTick: steps },
+    }
+  }
+
+  private acquireFrame(count: number): FrameData {
+    const pooled = this.pool.pop()
+    if (!pooled) {
+      return allocateFrame(nextPowerOfTwo(count))
+    }
+    if (pooled.id.length < count) {
+      Object.assign(pooled, allocateArrays(nextPowerOfTwo(count)))
+    }
+    return pooled
+  }
+
+  private fillFrame(frame: FrameData): void {
+    const { bodies } = this.region
+    const n = bodies.count
+    frame.count = n
+    frame.id.set(bodies.id.subarray(0, n))
+    frame.kind.set(bodies.kind.subarray(0, n))
+    frame.x.set(bodies.x.subarray(0, n))
+    frame.y.set(bodies.y.subarray(0, n))
+    frame.vx.set(bodies.vx.subarray(0, n))
+    frame.vy.set(bodies.vy.subarray(0, n))
+    frame.radius.set(bodies.radius.subarray(0, n))
+    frame.mass.set(bodies.mass.subarray(0, n))
+    let dust = 0
+    for (let i = 0; i < n; i++) {
+      if (frame.kind[i] === Kind.Dust) {
+        dust++
+      }
+    }
+    frame.dustCount = dust
+  }
+}
