@@ -5,6 +5,7 @@ import { AutoGravity } from '../src/sim/autoGravity'
 import { BarnesHutGravity } from '../src/sim/barnesHut'
 import { Bodies, Kind } from '../src/sim/bodies'
 import { DirectGravity, type GravitySolver } from '../src/sim/gravity'
+import { accuracy as benchAccuracy } from '../src/bench/gravityBench'
 import { Rng } from '../src/sim/rng'
 
 const G = 50
@@ -193,5 +194,166 @@ describe('BarnesHutGravity', () => {
     }
     expect(Number.isFinite(e1)).toBe(true)
     expect(Math.abs(e1 - e0) / Math.abs(e0)).toBeLessThanOrEqual(0.02)
+  })
+})
+
+function solveWith(solver: GravitySolver, bodies: Bodies, softening: number): Accel {
+  solver.compute(bodies, G, softening)
+  return { ax: bodies.ax.slice(0, bodies.count), ay: bodies.ay.slice(0, bodies.count) }
+}
+
+function sceneOf(sources: [number, number, number][], probes: [number, number][]): Bodies {
+  const bodies = new Bodies(sources.length + probes.length)
+  for (const [x, y, mass] of sources) {
+    bodies.add({ kind: Kind.Dust, x, y, mass })
+  }
+  for (const [x, y] of probes) {
+    bodies.add({ kind: Kind.Probe, x, y, mass: 0 })
+  }
+  return bodies
+}
+
+function probeRelativeErrors(solver: GravitySolver, bodies: Bodies, sourceCount: number): number[] {
+  const direct = solveWith(new DirectGravity(), bodies, FAR_SOFTENING)
+  const tree = solveWith(solver, bodies, FAR_SOFTENING)
+  return Array.from({ length: bodies.count - sourceCount }, (_, p) => {
+    const i = sourceCount + p
+    return Math.hypot(tree.ax[i] - direct.ax[i], tree.ay[i] - direct.ay[i]) / Math.hypot(direct.ax[i], direct.ay[i])
+  })
+}
+
+const FAR_SOFTENING = 1e-6
+const FAR_DISTANCE = 100
+
+function ring(count: number, phase: number): [number, number][] {
+  return Array.from({ length: count }, (_, k) => {
+    const angle = phase + (2 * Math.PI * k) / count
+    return [FAR_DISTANCE * Math.cos(angle), FAR_DISTANCE * Math.sin(angle)]
+  })
+}
+
+describe('BarnesHutGravity quadrupole far field', () => {
+  test('two-point cluster far away matches direct summation and beats monopole-only', () => {
+    const sources: [number, number, number][] = [
+      [-1, 0, 1],
+      [1, 0, 1],
+    ]
+    const bodies = sceneOf(sources, ring(6, 0.3))
+    const quad = probeRelativeErrors(new BarnesHutGravity(0.95), bodies, sources.length)
+    const mono = probeRelativeErrors(new BarnesHutGravity(0.95, { quadrupole: false }), bodies, sources.length)
+    expect(Math.max(...quad)).toBeLessThanOrEqual(1e-4)
+    expect(Math.max(...mono)).toBeGreaterThan(1e-4)
+    expect(Math.max(...quad)).toBeLessThan(Math.max(...mono) / 10)
+  })
+
+  test('four-point asymmetric cluster far away matches direct summation and beats monopole-only', () => {
+    const sources: [number, number, number][] = [
+      [1, 0.2, 1],
+      [-1, 0, 1.5],
+      [0.1, 2, 2],
+      [0, -0.8, 0.5],
+    ]
+    const bodies = sceneOf(sources, ring(8, 0.7))
+    const quad = probeRelativeErrors(new BarnesHutGravity(0.95), bodies, sources.length)
+    const mono = probeRelativeErrors(new BarnesHutGravity(0.95, { quadrupole: false }), bodies, sources.length)
+    expect(Math.max(...quad)).toBeLessThanOrEqual(1e-4)
+    expect(Math.max(...mono)).toBeGreaterThan(1e-4)
+    expect(Math.max(...quad)).toBeLessThan(Math.max(...mono) / 10)
+  })
+})
+
+describe('BarnesHutGravity determinism and probes', () => {
+  test('a solve after an unrelated solve reproduces the first result bitwise', () => {
+    const solver = new BarnesHutGravity(0.95)
+    const first = solve(solver, cloud(new Rng(3), 2000))
+    solve(solver, cloud(new Rng(8), 1500))
+    const again = solve(solver, cloud(new Rng(3), 2000))
+    for (let i = 0; i < 2000; i++) {
+      expect(again.ax[i]).toBe(first.ax[i])
+      expect(again.ay[i]).toBe(first.ay[i])
+    }
+  })
+
+  test('probes inside the massive cloud receive forces and leave massive accelerations bitwise unchanged', () => {
+    const plain = cloud(new Rng(4), 1500)
+    const withProbes = new Bodies(1500 + 12)
+    for (let i = 0; i < plain.count; i++) {
+      withProbes.add({ kind: plain.kind[i] as Kind, x: plain.x[i], y: plain.y[i], mass: plain.mass[i] })
+    }
+    for (let p = 0; p < 12; p++) {
+      withProbes.add({ kind: Kind.Probe, x: 10 * p - 60, y: 5 * p - 30, mass: 0 })
+    }
+    const reference = solve(new BarnesHutGravity(0.95), plain)
+    const probed = solve(new BarnesHutGravity(0.95), withProbes)
+    for (let i = 0; i < 1500; i++) {
+      expect(probed.ax[i]).toBe(reference.ax[i])
+      expect(probed.ay[i]).toBe(reference.ay[i])
+    }
+    const direct = solve(new DirectGravity(), withProbes)
+    const probeIndices = Array.from({ length: 12 }, (_, p) => 1500 + p)
+    expect(weightedError(direct, probed, probeIndices)).toBeLessThanOrEqual(0.025)
+    expect(p99NormalizedError(direct, probed, probeIndices, allIndices(withProbes.count))).toBeLessThanOrEqual(0.06)
+  })
+})
+
+describe('BarnesHutGravity leaf-size edge cases', () => {
+  test('zero, one and two bodies are handled exactly', () => {
+    const empty = new Bodies(4)
+    new BarnesHutGravity(0.95).compute(empty, G, SOFTENING)
+    const single = new Bodies(4)
+    single.add({ kind: Kind.Dust, x: 3, y: -2, mass: 1 })
+    const one = solve(new BarnesHutGravity(0.95), single)
+    expect(one.ax[0]).toBe(0)
+    expect(one.ay[0]).toBe(0)
+    const pair = new Bodies(4)
+    pair.add({ kind: Kind.Dust, x: 0, y: 0, mass: 2 })
+    pair.add({ kind: Kind.Dust, x: 30, y: 40, mass: 3 })
+    const direct = solve(new DirectGravity(), pair)
+    const tree = solve(new BarnesHutGravity(0.95), pair)
+    for (let i = 0; i < 2; i++) {
+      expect(Math.abs(tree.ax[i] - direct.ax[i])).toBeLessThanOrEqual(1e-12)
+      expect(Math.abs(tree.ay[i] - direct.ay[i])).toBeLessThanOrEqual(1e-12)
+    }
+  })
+
+  test('all bodies at one point stay finite and feel no net force', () => {
+    const bodies = new Bodies(200)
+    for (let i = 0; i < 200; i++) {
+      bodies.add({ kind: Kind.Dust, x: -7, y: 11, mass: 1 })
+    }
+    const tree = solve(new BarnesHutGravity(0.95), bodies)
+    for (let i = 0; i < 200; i++) {
+      expect(Number.isFinite(tree.ax[i])).toBe(true)
+      expect(Number.isFinite(tree.ay[i])).toBe(true)
+      expect(tree.ax[i]).toBe(0)
+      expect(tree.ay[i]).toBe(0)
+    }
+  })
+
+  test('10,000 bodies in a line match direct summation within the accuracy budget', () => {
+    const bodies = new Bodies(10000)
+    for (let i = 0; i < 10000; i++) {
+      bodies.add({ kind: Kind.Dust, x: i * 0.1 - 500, y: 0, mass: 1 })
+    }
+    const direct = solve(new DirectGravity(), bodies)
+    const tree = solve(new BarnesHutGravity(0.95), bodies)
+    const all = allIndices(bodies.count)
+    for (let i = 0; i < bodies.count; i++) {
+      expect(Number.isFinite(tree.ax[i])).toBe(true)
+      expect(Number.isFinite(tree.ay[i])).toBe(true)
+    }
+    expect(weightedError(direct, tree, all)).toBeLessThanOrEqual(0.025)
+    expect(p99NormalizedError(direct, tree, all, all)).toBeLessThanOrEqual(0.06)
+  })
+})
+
+describe('gravity bench metrics', () => {
+  test('bench accuracy helper matches hand-computed weighted, median and p99 values', () => {
+    const reference = { ax: Float64Array.from([3, 6]), ay: Float64Array.from([4, 8]) }
+    const candidate = { ax: Float64Array.from([3.3, 6.6]), ay: Float64Array.from([4.4, 8.8]) }
+    const acc = benchAccuracy(reference, candidate, [0, 1])
+    expect(acc.weighted).toBeCloseTo(0.1, 9)
+    expect(acc.median).toBeCloseTo(0.1, 9)
+    expect(acc.p99).toBeCloseTo(1 / Math.sqrt(62.5), 9)
   })
 })

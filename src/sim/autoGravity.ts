@@ -8,7 +8,7 @@ export class AutoGravity implements GravitySolver {
   private readonly direct = new DirectGravity()
   private readonly tree: BarnesHutGravity
 
-  constructor(threshold = 800, theta = 0.6) {
+  constructor(threshold = 800, theta = 1.3) {
     this.threshold = threshold
     this.tree = new BarnesHutGravity(theta)
   }

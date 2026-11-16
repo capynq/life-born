@@ -13,7 +13,8 @@
     "sample": "bun run scripts/render-sample.ts",
     "tune": "bun run scripts/tune.ts",
     "shoot": "bun run scripts/shoot.ts",
-    "profile": "bun run scripts/profile.ts"
+    "profile": "bun run scripts/profile.ts",
+    "gravity-bench": "bun run scripts/gravity-bench.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",

@@ -14,6 +14,7 @@ import { attachInput } from './ui/input'
 import { parseParams } from './ui/params'
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
 import { runProfileLab } from './bench/profileLab'
+import { runGravityLab } from './bench/gravityLab'
 import { actionForKey, type Action } from './ui/actions'
 import { cardLines, describe as describeBody } from './ui/describe'
 import { ControlBar } from './ui/controls'
@@ -116,6 +117,10 @@ function start(): void {
   }
   if (params.lab === 'profile') {
     runProfileLab()
+    return
+  }
+  if (params.lab === 'gravity') {
+    runGravityLab()
     return
   }
   const client = SimClient.create(params.seed)
