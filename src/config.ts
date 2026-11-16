@@ -29,3 +29,5 @@ export const BANG = {
 } as const
 
 export const HALO = { velocity: 4, coreRadius: 220 } as const
+
+export const LIMITS = { maxBodies: 5000, maxDust: 2500 } as const

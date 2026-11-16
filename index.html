@@ -4,14 +4,28 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Life-Born</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'><rect width='8' height='8' fill='%2305060b'/><path fill='%239fe0e6' d='M3 1h2v6h-2zM1 3h6v2h-6z'/><rect x='3' y='3' width='2' height='2' fill='%23f4f6ff'/></svg>">
     <style>
       html, body { margin: 0; height: 100%; background: #05060b; overflow: hidden; }
       #view { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+      #bench {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        padding: 16px;
+        box-sizing: border-box;
+        overflow: auto;
+        background: #05060b;
+        color: #e6ecff;
+        font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        white-space: pre;
+      }
     </style>
   </head>
   <body>
     <canvas id="view"></canvas>
     <div id="ui"></div>
+    <pre id="bench" hidden></pre>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

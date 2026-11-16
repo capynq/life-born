@@ -10,6 +10,7 @@ import type { FrameData } from './worker/protocol'
 import { Hud } from './ui/hud'
 import { attachInput } from './ui/input'
 import { parseParams } from './ui/params'
+import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
 
 const MIN_SPEED = 0.25
 const MAX_SPEED = 8
@@ -46,8 +47,35 @@ function requireCanvas(id: string): HTMLCanvasElement {
   return element
 }
 
+function runBench(): void {
+  requireCanvas('view').style.display = 'none'
+  const output = requireElement('bench')
+  output.hidden = false
+  output.textContent = 'starting benchmark...'
+  const rows: MeasureRow[] = []
+  const worker = new Worker(new URL('./bench/bench.worker.ts', import.meta.url), { type: 'module' })
+  worker.onmessage = (event: MessageEvent<BenchMessage>) => {
+    const message = event.data
+    if (message.type === 'progress') {
+      rows.push(message.row)
+      output.textContent = `measuring ${message.done}/${message.total}\n\n${formatRows(rows)}`
+      return
+    }
+    worker.terminate()
+    output.textContent = formatReport(message.rows)
+    document.title = 'bench-done'
+  }
+  worker.onerror = (event: ErrorEvent) => {
+    output.textContent = `benchmark failed: ${event.message}`
+  }
+}
+
 function start(): void {
   const params = parseParams(location.search, () => (Math.random() * RANDOM_SEED_RANGE) >>> 0)
+  if (params.lab === 'bench') {
+    runBench()
+    return
+  }
   const client = SimClient.create(params.seed)
 
   let speed = params.speed

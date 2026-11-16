@@ -3,6 +3,7 @@ import { bangEpoch, bangFeature } from '../features/bang'
 import { haloFeature } from '../features/halo'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
+import { AutoGravity } from '../sim/autoGravity'
 import { Kind } from '../sim/bodies'
 import type { FrameData, FrameStats, ToWorker } from './protocol'
 
@@ -93,7 +94,9 @@ export class SimHost {
   constructor(options: SimHostOptions) {
     this.maxStepsPerTick = options.maxStepsPerTick ?? 12
     this.budgetMs = options.budgetMs ?? 10
-    this.region = new Region(options.seed, SIM).install(haloFeature()).install(bangFeature)
+    this.region = new Region(options.seed, SIM, { solver: new AutoGravity() })
+      .install(haloFeature())
+      .install(bangFeature)
   }
 
   handle(message: ToWorker): void {
