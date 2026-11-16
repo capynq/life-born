@@ -1,0 +1,71 @@
+export const ABSORB_HOLD_MS = 2000
+
+export type SelectionStatus = 'none' | 'tracking' | 'absorbed' | 'closed'
+
+export function indexOfId(ids: ArrayLike<number>, count: number, id: number): number {
+  for (let i = 0; i < count; i++) {
+    if (ids[i] === id) {
+      return i
+    }
+  }
+  return -1
+}
+
+export class Selection {
+  private selectedId: number | null = null
+  private followed = false
+  private missingSince: number | null = null
+
+  get id(): number | null {
+    return this.selectedId
+  }
+
+  get following(): boolean {
+    return this.followed
+  }
+
+  select(id: number): void {
+    if (id !== this.selectedId) {
+      this.followed = false
+    }
+    this.selectedId = id
+    this.missingSince = null
+  }
+
+  clear(): void {
+    this.selectedId = null
+    this.followed = false
+    this.missingSince = null
+  }
+
+  toggleFollow(): boolean {
+    if (this.selectedId === null) {
+      return false
+    }
+    this.followed = !this.followed
+    return this.followed
+  }
+
+  stopFollowing(): void {
+    this.followed = false
+  }
+
+  observe(present: boolean, now: number): SelectionStatus {
+    if (this.selectedId === null) {
+      return 'none'
+    }
+    if (present) {
+      this.missingSince = null
+      return 'tracking'
+    }
+    if (this.missingSince === null) {
+      this.missingSince = now
+      this.followed = false
+    }
+    if (now - this.missingSince >= ABSORB_HOLD_MS) {
+      this.clear()
+      return 'closed'
+    }
+    return 'absorbed'
+  }
+}

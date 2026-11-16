@@ -1,0 +1,371 @@
+import { describe, expect, test } from 'bun:test'
+import type { SimEvent } from '../src/engine/events'
+import { Starfield } from '../src/render/background'
+import { Camera } from '../src/render/camera'
+import { Framebuffer } from '../src/render/framebuffer'
+import { C } from '../src/render/palette'
+import { pickBody, type PickView } from '../src/render/pick'
+import { SceneRenderer } from '../src/render/scene'
+import { Kind } from '../src/sim/bodies'
+import { actionForKey, ACTION_LABELS, type Action } from '../src/ui/actions'
+import { cardLines, describe as describeBody, kindName, speedLabel } from '../src/ui/describe'
+import { iconSvg } from '../src/ui/icons'
+import { Onboarding, ONBOARDING_KEY, type KeyValueStorage } from '../src/ui/onboarding'
+import { pinchStep } from '../src/ui/pinch'
+import { Selection, indexOfId, ABSORB_HOLD_MS } from '../src/ui/selection'
+import { SpeedControl, MAX_SPEED, MIN_SPEED } from '../src/ui/speed'
+import { ToastPolicy } from '../src/ui/toastPolicy'
+
+const WIDTH = 320
+const HEIGHT = 180
+
+function centredCamera(zoom = 1): Camera {
+  const camera = new Camera()
+  camera.setView(WIDTH, HEIGHT)
+  camera.zoom = zoom
+  camera.x = 0
+  camera.y = 0
+  return camera
+}
+
+function pickView(bodies: { id: number; kind: number; x: number; y: number; radius: number }[]): PickView {
+  return {
+    count: bodies.length,
+    id: Uint32Array.from(bodies, (b) => b.id),
+    kind: Uint8Array.from(bodies, (b) => b.kind),
+    x: Float64Array.from(bodies, (b) => b.x),
+    y: Float64Array.from(bodies, (b) => b.y),
+    radius: Float64Array.from(bodies, (b) => b.radius),
+  }
+}
+
+function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage & { data: Map<string, string> } {
+  const data = new Map<string, string>(Object.entries(initial))
+  return {
+    data,
+    get: (key) => data.get(key) ?? null,
+    set: (key, value) => {
+      data.set(key, value)
+    },
+  }
+}
+
+describe('starfield', () => {
+  test('only dim palette indices are written and nothing is emissive', () => {
+    const allowed = new Set<number>([C.void, C.abyss, C.deep, C.navy, C.slate, C.steel])
+    const field = new Starfield(11)
+    const poses: [number, number, number][] = [
+      [0, 0, 0.2],
+      [300, -120, 5.5],
+      [-900, 410, 13.7],
+      [41, 9, 19],
+    ]
+    for (const [x, y, time] of poses) {
+      const camera = centredCamera(0.5)
+      camera.x = x
+      camera.y = y
+      const fb = new Framebuffer(WIDTH, HEIGHT)
+      fb.clear(C.void)
+      field.draw(fb, camera, time)
+      for (let i = 0; i < fb.pixels.length; i++) {
+        expect(allowed.has(fb.pixels[i])).toBe(true)
+      }
+      expect(fb.emissive.every((value) => value === 0)).toBe(true)
+    }
+  })
+})
+
+describe('pickBody', () => {
+  const origin = { cx: WIDTH / 2, cy: HEIGHT / 2 }
+
+  test('a star beats a dust particle within range', () => {
+    const view = pickView([
+      { id: 5, kind: Kind.Dust, x: 3, y: 0, radius: 0.5 },
+      { id: 9, kind: Kind.Star, x: 0, y: 0, radius: 2 },
+    ])
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(1)
+  })
+
+  test('dust within 6 px is picked when nothing else is in range', () => {
+    const view = pickView([{ id: 4, kind: Kind.Dust, x: 4, y: 0, radius: 0.5 }])
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(0)
+  })
+
+  test('nothing within range returns -1', () => {
+    const view = pickView([{ id: 4, kind: Kind.Dust, x: 40, y: 0, radius: 0.5 }])
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(-1)
+  })
+
+  test('dark matter under the cursor is ignored', () => {
+    const view = pickView([{ id: 1, kind: Kind.DarkMatter, x: 0, y: 0, radius: 3 }])
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(-1)
+  })
+
+  test('a large star is picked from 18 px away when radius times zoom is 20', () => {
+    const view = pickView([{ id: 2, kind: Kind.Star, x: 0, y: 0, radius: 20 }])
+    expect(pickBody(view, centredCamera(1), origin.cx + 18, origin.cy)).toBe(0)
+  })
+
+  test('equal priority and distance resolves to the lower id', () => {
+    const view = pickView([
+      { id: 8, kind: Kind.Planet, x: 1, y: 0, radius: 1 },
+      { id: 3, kind: Kind.Planet, x: -1, y: 0, radius: 1 },
+    ])
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(1)
+  })
+})
+
+describe('actionForKey', () => {
+  test('maps every documented key and rejects others', () => {
+    const expected: [string, Action][] = [
+      [' ', 'pause'],
+      ['[', 'slower'],
+      [']', 'faster'],
+      ['d', 'toggleDarkMatter'],
+      ['D', 'toggleDarkMatter'],
+      ['+', 'zoomIn'],
+      ['=', 'zoomIn'],
+      ['-', 'zoomOut'],
+      ['_', 'zoomOut'],
+      ['0', 'resetView'],
+      ['h', 'help'],
+      ['H', 'help'],
+      ['?', 'help'],
+      ['f', 'follow'],
+      ['F', 'follow'],
+      ['Escape', 'deselect'],
+    ]
+    for (const [key, action] of expected) {
+      expect(actionForKey(key)).toBe(action)
+    }
+    expect(actionForKey('x')).toBeNull()
+  })
+
+  test('every action has a label and hotkey', () => {
+    for (const entry of Object.values(ACTION_LABELS)) {
+      expect(entry.label.length).toBeGreaterThan(0)
+      expect(entry.hotkey.length).toBeGreaterThan(0)
+    }
+  })
+})
+
+describe('ToastPolicy', () => {
+  const starBorn = (id: number): SimEvent => ({ type: 'starBorn', time: 0, id, x: 0, y: 0, mass: 12 })
+  const capGrew = (cap: number): SimEvent => ({ type: 'capGrew', time: 0, cap, previous: cap - 1 })
+  const collision = (remnantKind: number): SimEvent => ({
+    type: 'starCollision',
+    time: 0,
+    x: 0,
+    y: 0,
+    mass: 30,
+    ejecta: 4,
+    remnantKind,
+  })
+
+  test('first star, quiet middle, then the tenth-star milestone', () => {
+    const policy = new ToastPolicy()
+    expect(policy.onEvent(starBorn(1), 0)).toEqual(['First star ignited'])
+    for (let n = 2; n <= 9; n++) {
+      expect(policy.onEvent(starBorn(n), 0)).toEqual([])
+    }
+    expect(policy.onEvent(starBorn(10), 0)).toEqual(['10 stars have been born'])
+  })
+
+  test('a collision that leaves a black hole toasts both messages', () => {
+    const policy = new ToastPolicy()
+    expect(policy.onEvent(collision(Kind.BlackHole), 0)).toEqual([
+      'Two stars collided — dust scattered',
+      'A black hole is born',
+    ])
+  })
+
+  test('repeated dust cap growth is rate limited to once per 5 seconds', () => {
+    const policy = new ToastPolicy()
+    expect(policy.onEvent(capGrew(10), 0)).toEqual(['Dust cap grew to 10'])
+    expect(policy.onEvent(capGrew(15), 1000)).toEqual([])
+    expect(policy.onEvent(capGrew(22), 5000)).toEqual(['Dust cap grew to 22'])
+  })
+})
+
+describe('Onboarding', () => {
+  test('walks through the steps and persists completion', () => {
+    const storage = memoryStorage()
+    const onboarding = new Onboarding(storage)
+    expect(onboarding.hint).toBe('Click the Singularity to begin')
+
+    onboarding.notify('bang', 0)
+    expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
+
+    onboarding.notify('zoomed', 0)
+    expect(onboarding.hint).toBe('Space pauses · [ and ] change speed')
+
+    onboarding.notify('speedChanged', 0)
+    expect(onboarding.hint).toBeNull()
+
+    onboarding.notify('firstStar', 0)
+    expect(onboarding.hint).toBe('Press D to reveal the dark matter')
+
+    onboarding.notify('darkMatterToggled', 0)
+    expect(onboarding.hint).toBe('Click a star to inspect it')
+
+    onboarding.notify('selected', 0)
+    expect(onboarding.hint).toBeNull()
+    expect(storage.data.get(ONBOARDING_KEY)).toBe('done')
+
+    expect(new Onboarding(storage).hint).toBeNull()
+  })
+
+  test('skip marks the tips done from the start', () => {
+    const storage = memoryStorage()
+    const onboarding = new Onboarding(storage)
+    onboarding.skip()
+    expect(onboarding.hint).toBeNull()
+    expect(storage.data.get(ONBOARDING_KEY)).toBe('done')
+  })
+
+  test('a step auto-advances after 20 seconds of ticks', () => {
+    const onboarding = new Onboarding(memoryStorage())
+    onboarding.notify('bang', 0)
+    onboarding.notify('tick', 1000)
+    onboarding.notify('tick', 20999)
+    expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
+    onboarding.notify('tick', 21000)
+    expect(onboarding.hint).toBe('Space pauses · [ and ] change speed')
+  })
+
+  test('reset restarts from the first step', () => {
+    const storage = memoryStorage({ [ONBOARDING_KEY]: 'done' })
+    const onboarding = new Onboarding(storage)
+    onboarding.reset()
+    expect(onboarding.hint).toBe('Click the Singularity to begin')
+    expect(storage.data.get(ONBOARDING_KEY)).toBe('0')
+  })
+})
+
+describe('describe', () => {
+  test('exact strings for each kind', () => {
+    expect(describeBody(Kind.Star, 14.23)).toBe('STAR · 14.2')
+    expect(describeBody(Kind.Dust, 2.5)).toBe('GAS CLOUD · 2.5')
+    expect(describeBody(Kind.BlackHole, 160)).toBe('BLACK HOLE · 160.0')
+    expect(describeBody(Kind.Planet, 9)).toBe('PLANET · 9.0')
+    expect(describeBody(Kind.Comet, 1)).toBe('COMET · 1.0')
+    expect(kindName(99)).toBe('BODY')
+  })
+
+  test('card lines and speed labels', () => {
+    expect(cardLines(Kind.Star, 42, 14.23, 3, 4, 10.4, -2.6)).toEqual({
+      title: 'STAR #42',
+      mass: 'MASS 14.2',
+      speed: 'SPEED 5.0',
+      position: 'POSITION 10, -3',
+    })
+    expect(speedLabel(1, false)).toBe('1x')
+    expect(speedLabel(0.25, false)).toBe('0.25x')
+    expect(speedLabel(1, true)).toBe('PAUSED')
+  })
+})
+
+describe('scene markers', () => {
+  test('a selected body gets ice brackets near it and nothing stays above the palette', () => {
+    const scene = new SceneRenderer(WIDTH, HEIGHT, 4)
+    const camera = centredCamera(0.25)
+    const world = { x: 40, y: -20 }
+    const sx = camera.worldToScreenX(world.x)
+    const sy = camera.worldToScreenY(world.y)
+    scene.draw(
+      { count: 0, kind: new Uint8Array(0), x: new Float64Array(0), y: new Float64Array(0), radius: new Float64Array(0) },
+      camera,
+      { epoch: 'cosmos', time: 0, realTime: 0.3, showDarkMatter: false, selected: { ...world, r: 2 } },
+    )
+
+    let iceNear = 0
+    let iceFar = 0
+    for (let y = 0; y < HEIGHT; y++) {
+      for (let x = 0; x < WIDTH; x++) {
+        const index = scene.fb.get(x, y)
+        expect(index).toBeLessThan(48)
+        if (index !== C.ice) {
+          continue
+        }
+        if (Math.hypot(x - sx, y - sy) <= 12) {
+          iceNear++
+        } else {
+          iceFar++
+        }
+      }
+    }
+    expect(iceNear).toBeGreaterThan(0)
+    expect(iceFar).toBe(0)
+  })
+})
+
+describe('selection lifecycle', () => {
+  test('tracks, reports absorption, then closes after the hold', () => {
+    const selection = new Selection()
+    selection.select(7)
+    expect(selection.observe(true, 0)).toBe('tracking')
+    expect(selection.observe(false, 100)).toBe('absorbed')
+    expect(selection.observe(false, 100 + ABSORB_HOLD_MS - 1)).toBe('absorbed')
+    expect(selection.observe(false, 100 + ABSORB_HOLD_MS)).toBe('closed')
+    expect(selection.id).toBeNull()
+  })
+
+  test('follow toggles only with a selection and manual stop clears it', () => {
+    const selection = new Selection()
+    expect(selection.toggleFollow()).toBe(false)
+    selection.select(3)
+    expect(selection.toggleFollow()).toBe(true)
+    selection.stopFollowing()
+    expect(selection.following).toBe(false)
+  })
+
+  test('indexOfId scans only the live count', () => {
+    const ids = Uint32Array.from([4, 9, 2, 0])
+    expect(indexOfId(ids, 3, 2)).toBe(2)
+    expect(indexOfId(ids, 3, 0)).toBe(-1)
+  })
+})
+
+describe('speed control', () => {
+  test('pause remembers the last rate and steps stay within limits', () => {
+    const speed = new SpeedControl(1)
+    speed.togglePause()
+    expect(speed.speed).toBe(0)
+    expect(speed.paused).toBe(true)
+    speed.togglePause()
+    expect(speed.speed).toBe(1)
+
+    for (let i = 0; i < 10; i++) {
+      speed.faster()
+    }
+    expect(speed.effective).toBe(MAX_SPEED)
+    expect(speed.canFaster).toBe(false)
+
+    for (let i = 0; i < 10; i++) {
+      speed.slower()
+    }
+    expect(speed.effective).toBe(MIN_SPEED)
+    expect(speed.canSlower).toBe(false)
+  })
+})
+
+describe('pinch', () => {
+  test('ratio is the current over the previous distance and the midpoint is central', () => {
+    const step = pinchStep(100, { x: 0, y: 0 }, { x: 200, y: 0 })
+    expect(step).not.toBeNull()
+    expect(step?.ratio).toBeCloseTo(2)
+    expect(step?.midX).toBe(100)
+    expect(pinchStep(0, { x: 0, y: 0 }, { x: 1, y: 0 })).toBeNull()
+  })
+})
+
+describe('icons', () => {
+  test('every icon is a crisp 8x8 svg using currentColor', () => {
+    for (const name of ['play', 'pause', 'slower', 'faster', 'darkMatter', 'zoomIn', 'zoomOut', 'reset', 'help', 'follow', 'close'] as const) {
+      const svg = iconSvg(name)
+      expect(svg).toContain('viewBox="0 0 8 8"')
+      expect(svg).toContain('shape-rendering="crispEdges"')
+      expect(svg).toContain('fill="currentColor"')
+    }
+  })
+})

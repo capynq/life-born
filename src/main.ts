@@ -1,10 +1,11 @@
 import './ui/style.css'
-import { COSMIC } from './config'
+import { ART_SCALE, COSMIC } from './config'
 import { Kind } from './sim/bodies'
 import { Camera } from './render/camera'
 import { C } from './render/palette'
+import { pickBody } from './render/pick'
 import { Presenter } from './render/present'
-import { SceneRenderer, type SceneState } from './render/scene'
+import { SceneRenderer, type BodyMarker, type SceneState } from './render/scene'
 import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
@@ -12,12 +13,26 @@ import { Hud } from './ui/hud'
 import { attachInput } from './ui/input'
 import { parseParams } from './ui/params'
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
+import { actionForKey, type Action } from './ui/actions'
+import { cardLines, describe as describeBody } from './ui/describe'
+import { ControlBar } from './ui/controls'
+import { BodyTooltip } from './ui/tooltip'
+import { InfoCard } from './ui/infoCard'
+import { Toasts } from './ui/toasts'
+import { Hints } from './ui/hints'
+import { HelpOverlay } from './ui/help'
+import { Onboarding } from './ui/onboarding'
+import { ToastPolicy } from './ui/toastPolicy'
+import { Selection, indexOfId } from './ui/selection'
+import { SpeedControl } from './ui/speed'
+import { browserStorage } from './ui/storage'
 
-const MIN_SPEED = 0.25
-const MAX_SPEED = 8
+const MAX_EXTRAPOLATION_S = 0.05
+const MAX_FRAME_DT_S = 0.1
+const FOLLOW_RATE = 6
+const ZOOM_STEP = 1.25
 const FIT_FRACTION = 0.45
 const SINGULARITY_CLICK_RADIUS = 14
-const MAX_EXTRAPOLATION_S = 0.05
 const SHOCKWAVE_DURATION = 2.2
 const FLASH_DURATION = 1.2
 const FLASH_RADIUS = 40
@@ -79,6 +94,19 @@ function runBench(): void {
   }
 }
 
+function countStars(frame: FrameData | null): number {
+  if (!frame) {
+    return 0
+  }
+  let stars = 0
+  for (let i = 0; i < frame.count; i++) {
+    if (frame.kind[i] === Kind.Star) {
+      stars++
+    }
+  }
+  return stars
+}
+
 function start(): void {
   const params = parseParams(location.search, () => (Math.random() * RANDOM_SEED_RANGE) >>> 0)
   if (params.lab === 'bench') {
@@ -87,17 +115,12 @@ function start(): void {
   }
   const client = SimClient.create(params.seed)
 
-  let speed = params.speed
-  let lastSpeed = params.speed > 0 ? params.speed : 1
+  const speed = new SpeedControl(params.speed)
   let showDarkMatter = false
-  const setSpeed = (next: number): void => {
-    speed = next
-    if (next > 0) {
-      lastSpeed = next
-    }
-    client.setSpeed(next)
+  const syncSpeed = (): void => {
+    client.setSpeed(speed.speed)
   }
-  setSpeed(speed)
+  syncSpeed()
   if (params.autobang) {
     client.command({ type: 'bang' })
   }
@@ -106,12 +129,96 @@ function start(): void {
   const presenter = new Presenter(canvas)
   const scene = new SceneRenderer(1, 1, params.seed)
   const camera = new Camera()
-  const hud = new Hud(requireElement('ui'))
+  const ui = requireElement('ui')
+  const hud = new Hud(ui)
+  const controls = new ControlBar(ui, (action) => {
+    dispatch(action)
+  })
+  const hints = new Hints(ui, () => {
+    onboarding.skip()
+  })
+  const card = new InfoCard(ui, {
+    onFollow: () => {
+      dispatch('follow')
+    },
+    onClose: () => {
+      selection.clear()
+    },
+  })
+  const tooltip = new BodyTooltip(ui)
+  const toasts = new Toasts(ui)
+  const help = new HelpOverlay(ui, {
+    onShowTips: () => {
+      onboarding.reset()
+    },
+  })
+
+  const storage = browserStorage()
+  const onboarding = new Onboarding(storage)
+  const selection = new Selection()
+  const toastPolicy = new ToastPolicy()
 
   let artW = 1
   let artH = 1
   let fitted = false
+  let pointer: { x: number; y: number } | null = null
+  const now = (): number => performance.now()
   const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / COSMIC.radius
+
+  const resetView = (): void => {
+    camera.x = 0
+    camera.y = 0
+    camera.zoom = fitZoom()
+    selection.stopFollowing()
+  }
+
+  const dispatch = (action: Action): void => {
+    switch (action) {
+      case 'pause':
+        speed.togglePause()
+        syncSpeed()
+        onboarding.notify('speedChanged', now())
+        break
+      case 'slower':
+        speed.slower()
+        syncSpeed()
+        onboarding.notify('speedChanged', now())
+        break
+      case 'faster':
+        speed.faster()
+        syncSpeed()
+        onboarding.notify('speedChanged', now())
+        break
+      case 'toggleDarkMatter':
+        showDarkMatter = !showDarkMatter
+        onboarding.notify('darkMatterToggled', now())
+        break
+      case 'zoomIn':
+        camera.zoomAt(camera.viewW / 2, camera.viewH / 2, ZOOM_STEP)
+        onboarding.notify('zoomed', now())
+        break
+      case 'zoomOut':
+        camera.zoomAt(camera.viewW / 2, camera.viewH / 2, 1 / ZOOM_STEP)
+        onboarding.notify('zoomed', now())
+        break
+      case 'resetView':
+        resetView()
+        break
+      case 'help':
+        help.toggle()
+        break
+      case 'follow':
+        selection.toggleFollow()
+        break
+      case 'deselect':
+        if (help.isOpen) {
+          help.close()
+        } else {
+          selection.clear()
+        }
+        break
+    }
+  }
 
   const resize = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio)
@@ -121,9 +228,7 @@ function start(): void {
     camera.setView(artW, artH)
     if (!fitted) {
       fitted = true
-      camera.x = 0
-      camera.y = 0
-      camera.zoom = fitZoom()
+      resetView()
     }
   }
   resize()
@@ -132,54 +237,65 @@ function start(): void {
   attachInput(canvas, {
     onPan: (dx, dy) => {
       camera.panBy(dx, dy)
+      selection.stopFollowing()
+      pointer = null
+      onboarding.notify('panned', now())
     },
     onZoom: (ax, ay, factor) => {
       camera.zoomAt(ax, ay, factor)
+      onboarding.notify('zoomed', now())
     },
     onClick: (ax, ay) => {
       const frame = client.latest
-      if (frame && frame.epoch !== 'singularity') {
+      if (!frame || frame.epoch === 'singularity') {
+        const sx = camera.worldToScreenX(0)
+        const sy = camera.worldToScreenY(0)
+        if (Math.hypot(ax - sx, ay - sy) <= SINGULARITY_CLICK_RADIUS) {
+          client.command({ type: 'bang' })
+          return
+        }
+      }
+      if (!frame) {
+        selection.clear()
         return
       }
-      const sx = camera.worldToScreenX(0)
-      const sy = camera.worldToScreenY(0)
-      if (Math.hypot(ax - sx, ay - sy) <= SINGULARITY_CLICK_RADIUS) {
-        client.command({ type: 'bang' })
+      const index = pickBody(
+        { count: frame.count, id: frame.id, kind: frame.kind, x: frame.x, y: frame.y, radius: frame.radius },
+        camera,
+        ax,
+        ay,
+      )
+      if (index < 0) {
+        selection.clear()
+        return
       }
+      selection.select(frame.id[index])
+      onboarding.notify('selected', now())
+    },
+    onHover: (ax, ay) => {
+      pointer = { x: ax, y: ay }
+    },
+    onHoverEnd: () => {
+      pointer = null
     },
     onKey: (key) => {
-      switch (key) {
-        case ' ':
-          setSpeed(speed > 0 ? 0 : lastSpeed)
-          break
-        case ']':
-          setSpeed(Math.min(MAX_SPEED, (speed > 0 ? speed : lastSpeed) * 2))
-          break
-        case '[':
-          setSpeed(Math.max(MIN_SPEED, (speed > 0 ? speed : lastSpeed) / 2))
-          break
-        case '0':
-          camera.x = 0
-          camera.y = 0
-          camera.zoom = fitZoom()
-          break
-        case 'd':
-          showDarkMatter = !showDarkMatter
-          break
+      const action = actionForKey(key)
+      if (action !== null) {
+        dispatch(action)
       }
     },
   })
 
   let scratchX = new Float64Array(0)
   let scratchY = new Float64Array(0)
-  const extrapolatedView = (frame: FrameData, now: number): BodyView => {
+  const extrapolatedView = (frame: FrameData, at: number): BodyView => {
     const n = frame.count
     if (scratchX.length < n) {
       scratchX = new Float64Array(Math.max(n, scratchX.length * 2))
       scratchY = new Float64Array(scratchX.length)
     }
     const ahead =
-      Math.min(Math.max(0, now - client.latestReceivedAt) / 1000, MAX_EXTRAPOLATION_S) * frame.effectiveSpeed
+      Math.min(Math.max(0, at - client.latestReceivedAt) / 1000, MAX_EXTRAPOLATION_S) * frame.effectiveSpeed
     for (let i = 0; i < n; i++) {
       scratchX[i] = frame.x[i] + frame.vx[i] * ahead
       scratchY[i] = frame.y[i] + frame.vy[i] * ahead
@@ -187,33 +303,28 @@ function start(): void {
     return { count: n, kind: frame.kind, x: scratchX, y: scratchY, radius: frame.radius, mass: frame.mass }
   }
 
-  const countStars = (frame: FrameData | null): number => {
-    if (!frame) {
-      return 0
-    }
-    let stars = 0
-    for (let i = 0; i < frame.count; i++) {
-      if (frame.kind[i] === Kind.Star) {
-        stars++
-      }
-    }
-    return stars
-  }
+  const markerOf = (view: BodyView, index: number): BodyMarker => ({
+    x: view.x[index],
+    y: view.y[index],
+    r: view.radius[index],
+  })
 
   let lastFrameMs = performance.now()
   let fps = 60
 
   const tick = (): void => {
-    const now = performance.now()
-    const realTime = now / 1000
-    const elapsedMs = now - lastFrameMs
-    lastFrameMs = now
+    const at = now()
+    const realTime = at / 1000
+    const elapsedMs = at - lastFrameMs
+    lastFrameMs = at
     if (elapsedMs > 0) {
       fps += (1000 / elapsedMs - fps) * FPS_SMOOTHING
     }
 
     for (const event of client.drainEvents()) {
+      toasts.push(toastPolicy.onEvent(event, at))
       if (event.type === 'bang') {
+        onboarding.notify('bang', at)
         scene.effects.add({
           kind: 'shockwave',
           x: 0,
@@ -233,6 +344,7 @@ function start(): void {
           color: C.white,
         })
       } else if (event.type === 'starBorn') {
+        onboarding.notify('firstStar', at)
         scene.effects.add({
           kind: 'flash',
           x: event.x,
@@ -280,10 +392,62 @@ function start(): void {
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
     let view: BodyView = EMPTY_VIEW
     if (frame) {
-      view = epoch === 'cosmos' ? extrapolatedView(frame, now) : frame
+      view = epoch === 'cosmos' ? extrapolatedView(frame, at) : frame
     }
-    const state: SceneState = { epoch, time: frame ? frame.time : 0, realTime, showDarkMatter }
 
+    let selected: BodyMarker | undefined
+    let hover: BodyMarker | undefined
+    const starCount = countStars(frame)
+    if (frame) {
+      if (starCount > 0) {
+        onboarding.notify('firstStar', at)
+      }
+      const index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
+      const status = selection.observe(index >= 0, at)
+      if (index >= 0) {
+        selected = markerOf(view, index)
+        if (selection.following) {
+          const dt = Math.min(MAX_FRAME_DT_S, Math.max(0, elapsedMs) / 1000)
+          camera.follow(view.x[index], view.y[index], FOLLOW_RATE, dt)
+          camera.snapToPixels()
+        }
+        card.show(
+          cardLines(frame.kind[index], frame.id[index], frame.mass[index], frame.vx[index], frame.vy[index], frame.x[index], frame.y[index]),
+          selection.following,
+          false,
+        )
+      } else if (selection.id !== null && status === 'absorbed') {
+        card.show(null, false, true)
+      } else {
+        card.hide()
+      }
+
+      if (pointer) {
+        const hoverIndex = pickBody(
+          { count: frame.count, id: frame.id, kind: frame.kind, x: view.x, y: view.y, radius: view.radius },
+          camera,
+          pointer.x,
+          pointer.y,
+        )
+        if (hoverIndex >= 0) {
+          hover = markerOf(view, hoverIndex)
+          tooltip.show(
+            describeBody(frame.kind[hoverIndex], frame.mass[hoverIndex]),
+            pointer.x * ART_SCALE,
+            pointer.y * ART_SCALE,
+          )
+        } else {
+          tooltip.hide()
+        }
+      } else {
+        tooltip.hide()
+      }
+    } else {
+      card.hide()
+      tooltip.hide()
+    }
+
+    const state: SceneState = { epoch, time: frame ? frame.time : 0, realTime, showDarkMatter, selected, hover }
     scene.draw(view, camera, state)
     presenter.present(scene.fb, scene.bloom)
     hud.update({
@@ -292,14 +456,22 @@ function start(): void {
       count: frame ? frame.count : 0,
       dustCount: frame ? frame.dustCount : 0,
       dustCap: frame ? frame.dustCap : 0,
-      starCount: countStars(frame),
-      speed,
+      starCount,
+      speed: speed.speed,
       effectiveSpeed: frame ? frame.effectiveSpeed : 0,
       fps,
       stepMs: client.stats.stepMs,
       darkMatter: showDarkMatter,
     })
-    hud.setHint(epoch === 'singularity' ? 'click the singularity' : null)
+    controls.update({
+      speed: speed.effective,
+      paused: speed.paused,
+      darkMatter: showDarkMatter,
+      canSlower: speed.canSlower,
+      canFaster: speed.canFaster,
+    })
+    onboarding.notify('tick', at)
+    hints.show(onboarding.hint)
 
     requestAnimationFrame(tick)
   }

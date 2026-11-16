@@ -1,0 +1,136 @@
+import { C, PALETTE_HEX } from '../render/palette'
+import { element, iconButton } from './dom'
+
+export interface HelpHandlers {
+  onShowTips(): void
+}
+
+interface Entry {
+  keys: string
+  text: string
+}
+
+const CONTROLS: readonly Entry[] = [
+  { keys: 'Drag', text: 'pan the view (touch: one finger)' },
+  { keys: 'Scroll / pinch', text: 'zoom around the pointer' },
+  { keys: 'Click / tap', text: 'select a body · empty space deselects' },
+  { keys: 'Space', text: 'pause or resume' },
+  { keys: '[ and ]', text: 'slower and faster' },
+  { keys: 'D', text: 'dark matter view' },
+  { keys: 'F', text: 'follow the selected body' },
+  { keys: '+ / -  0', text: 'zoom in or out · reset view' },
+  { keys: 'H or ?', text: 'this help' },
+  { keys: 'Esc', text: 'close help or deselect' },
+]
+
+interface LegendEntry {
+  swatch: string
+  ring?: string
+  name: string
+  note: string
+}
+
+const LEGEND: readonly LegendEntry[] = [
+  { swatch: PALETTE_HEX[C.cyan], name: 'Gas & dust', note: 'the raw material of the cosmos' },
+  {
+    swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.starDeepRed]}, ${PALETTE_HEX[C.starYellow]}, ${PALETTE_HEX[C.starBlue]})`,
+    name: 'Stars',
+    note: 'red = small & cool, blue = massive & hot',
+  },
+  { swatch: PALETTE_HEX[C.void], ring: PALETTE_HEX[C.orchid], name: 'Black hole', note: 'a ring marks the event horizon' },
+  { swatch: PALETTE_HEX[C.violet], name: 'Dark matter', note: 'visible in DM view (D)' },
+  { swatch: PALETTE_HEX[C.orchid], name: 'Nebula', note: 'left behind by star collisions' },
+  { swatch: PALETTE_HEX[C.slate], name: 'Distant sky', note: 'decorative background' },
+]
+
+export class HelpOverlay {
+  private readonly parent: HTMLElement
+  private readonly root: HTMLDivElement
+  private open = false
+
+  constructor(parent: HTMLElement, handlers: HelpHandlers) {
+    this.parent = parent
+    this.root = element('div', 'modal')
+    this.root.addEventListener('click', (event) => {
+      if (event.target === this.root) {
+        this.close()
+      }
+    })
+
+    const panel = element('div', 'panel help')
+    const head = element('div', 'card-head')
+    head.append(element('div', 'title', 'LIFE-BORN · HELP'))
+    const close = iconButton('close', 'Close help (Esc)')
+    close.addEventListener('click', () => {
+      this.close()
+    })
+    head.append(close)
+
+    panel.append(head, this.section('CONTROLS', this.controlRows()), this.section('LEGEND', this.legendRows()))
+
+    const footer = element('div', 'card-actions')
+    const tips = element('button', 'btn-text', 'Show tips again')
+    tips.type = 'button'
+    tips.addEventListener('click', () => {
+      handlers.onShowTips()
+    })
+    footer.append(tips)
+    panel.append(footer)
+
+    this.root.append(panel)
+  }
+
+  get isOpen(): boolean {
+    return this.open
+  }
+
+  toggle(): void {
+    if (this.open) {
+      this.close()
+    } else {
+      this.show()
+    }
+  }
+
+  close(): void {
+    this.open = false
+    this.root.remove()
+  }
+
+  private show(): void {
+    this.open = true
+    this.parent.append(this.root)
+  }
+
+  private section(title: string, body: HTMLElement): HTMLElement {
+    const wrap = element('div', 'help-section')
+    wrap.append(element('div', 'title', title), body)
+    return wrap
+  }
+
+  private controlRows(): HTMLElement {
+    const list = element('dl', 'help-keys')
+    for (const entry of CONTROLS) {
+      list.append(element('dt', '', entry.keys), element('dd', '', entry.text))
+    }
+    return list
+  }
+
+  private legendRows(): HTMLElement {
+    const list = element('div', 'help-legend')
+    for (const entry of LEGEND) {
+      const row = element('div', 'legend-row')
+      const swatch = element('span', 'swatch')
+      swatch.style.background = entry.swatch
+      if (entry.ring) {
+        swatch.classList.add('round')
+        swatch.style.borderColor = entry.ring
+      }
+      const text = element('span', 'legend-text')
+      text.append(element('span', 'legend-name', entry.name), element('span', 'legend-note', entry.note))
+      row.append(swatch, text)
+      list.append(row)
+    }
+    return list
+  }
+}

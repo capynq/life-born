@@ -40,13 +40,11 @@ export class Hud {
   private readonly speed: HTMLDivElement
   private readonly perf: HTMLDivElement
   private readonly dark: HTMLDivElement
-  private readonly hint: HTMLDivElement
   private lastWrite = Number.NEGATIVE_INFINITY
-  private hintText: string | null = null
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(root: HTMLElement) {
-    const panel = element('panel')
+    const panel = element('panel hud')
     const title = element('title')
     title.textContent = 'LIFE-BORN'
     this.clock = element('line')
@@ -58,10 +56,7 @@ export class Hud {
     this.dark = element('line')
     this.dark.hidden = true
     panel.append(title, this.clock, this.bodies, this.dust, this.stars, this.speed, this.perf, this.dark)
-
-    this.hint = element('hint')
-    this.hint.hidden = true
-    root.append(panel, this.hint)
+    root.append(panel)
   }
 
   update(info: HudInfo): void {
@@ -92,19 +87,5 @@ export class Hud {
       this.dust.classList.remove('flash')
       this.dustFlashTimer = null
     }, DUST_FLASH_MS)
-  }
-
-  setHint(text: string | null): void {
-    if (text === this.hintText) {
-      return
-    }
-    this.hintText = text
-    if (text === null) {
-      this.hint.hidden = true
-      this.hint.textContent = ''
-      return
-    }
-    this.hint.textContent = text
-    this.hint.hidden = false
   }
 }

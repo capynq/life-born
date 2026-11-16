@@ -11,11 +11,19 @@ import { circle, ditherCircle, emitDisc, fillCircle, ring } from './raster'
 import { drawStar } from './stars'
 import type { BodyView } from './view'
 
+export interface BodyMarker {
+  x: number
+  y: number
+  r: number
+}
+
 export interface SceneState {
   epoch: 'singularity' | 'inflation' | 'cosmos'
   time: number
   realTime: number
   showDarkMatter: boolean
+  selected?: BodyMarker
+  hover?: BodyMarker
 }
 
 const BLOOM_FACTOR = 4
@@ -29,6 +37,13 @@ const RING_MAX_RADIUS = 16
 const RING_HALF_THICKNESS = 0.5
 const RING_PEAK_DENSITY = 0.8
 const SPARKLE_COUNT = 4
+const BRACKET_LENGTH = 3
+const BRACKET_MIN_REACH = 4
+const BRACKET_PAD = 3
+const BRACKET_PULSE_RATE = 3
+const HOVER_MIN_REACH = 3
+const HOVER_PAD = 2
+const HOVER_DENSITY = 0.5
 
 export class SceneRenderer {
   readonly fb: Framebuffer
@@ -65,7 +80,44 @@ export class SceneRenderer {
     this.drawBodies(view, camera, state.realTime)
     this.effects.update(state.realTime)
     this.effects.draw(fb, camera, state.realTime)
+    if (state.hover) {
+      this.drawHover(state.hover, camera)
+    }
+    if (state.selected) {
+      this.drawSelected(state.selected, camera, state.realTime)
+    }
     this.bloom.process(fb, 1)
+  }
+
+  private drawSelected(marker: BodyMarker, camera: Camera, realTime: number): void {
+    const { fb } = this
+    const cx = camera.worldToScreenX(marker.x)
+    const cy = camera.worldToScreenY(marker.y)
+    const pulse = Math.round(Math.sin(realTime * BRACKET_PULSE_RATE))
+    const reach = Math.max(BRACKET_MIN_REACH, marker.r * camera.zoom + BRACKET_PAD) + pulse
+    for (let sy = -1; sy <= 1; sy += 2) {
+      for (let sx = -1; sx <= 1; sx += 2) {
+        const cornerX = Math.round(cx + sx * reach)
+        const cornerY = Math.round(cy + sy * reach)
+        for (let k = 0; k < BRACKET_LENGTH; k++) {
+          fb.set(cornerX - sx * k, cornerY, C.ice)
+          fb.set(cornerX, cornerY - sy * k, C.ice)
+        }
+      }
+    }
+  }
+
+  private drawHover(marker: BodyMarker, camera: Camera): void {
+    const radius = Math.max(HOVER_MIN_REACH, marker.r * camera.zoom + HOVER_PAD)
+    ring(
+      this.fb,
+      camera.worldToScreenX(marker.x),
+      camera.worldToScreenY(marker.y),
+      radius - RING_HALF_THICKNESS,
+      radius + RING_HALF_THICKNESS,
+      C.steel,
+      HOVER_DENSITY,
+    )
   }
 
   private drawBodies(view: BodyView, camera: Camera, realTime: number): void {

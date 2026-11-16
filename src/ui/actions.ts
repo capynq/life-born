@@ -1,0 +1,52 @@
+export type Action =
+  | 'pause'
+  | 'slower'
+  | 'faster'
+  | 'toggleDarkMatter'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'resetView'
+  | 'help'
+  | 'follow'
+  | 'deselect'
+
+export interface ActionLabel {
+  label: string
+  hotkey: string
+}
+
+const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
+  [' ', 'pause'],
+  ['[', 'slower'],
+  [']', 'faster'],
+  ['d', 'toggleDarkMatter'],
+  ['D', 'toggleDarkMatter'],
+  ['+', 'zoomIn'],
+  ['=', 'zoomIn'],
+  ['-', 'zoomOut'],
+  ['_', 'zoomOut'],
+  ['0', 'resetView'],
+  ['h', 'help'],
+  ['H', 'help'],
+  ['?', 'help'],
+  ['f', 'follow'],
+  ['F', 'follow'],
+  ['Escape', 'deselect'],
+])
+
+export function actionForKey(key: string): Action | null {
+  return KEY_ACTIONS.get(key) ?? null
+}
+
+export const ACTION_LABELS: Record<Action, ActionLabel> = {
+  pause: { label: 'Pause', hotkey: 'Space' },
+  slower: { label: 'Slower', hotkey: '[' },
+  faster: { label: 'Faster', hotkey: ']' },
+  toggleDarkMatter: { label: 'Dark matter view', hotkey: 'D' },
+  zoomIn: { label: 'Zoom in', hotkey: '+' },
+  zoomOut: { label: 'Zoom out', hotkey: '-' },
+  resetView: { label: 'Reset view', hotkey: '0' },
+  help: { label: 'Help', hotkey: 'H' },
+  follow: { label: 'Follow', hotkey: 'F' },
+  deselect: { label: 'Deselect', hotkey: 'Esc' },
+}
