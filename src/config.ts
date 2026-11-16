@@ -31,3 +31,7 @@ export const BANG = {
 export const HALO = { velocity: 4, coreRadius: 220 } as const
 
 export const LIMITS = { maxBodies: 5000, maxDust: 2500 } as const
+
+export const COLLISION = { cellSize: 16 } as const
+
+export const ACCRETION = { stick: 2.0, damp: 0.15, starMass: 12 } as const

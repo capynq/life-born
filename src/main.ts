@@ -1,5 +1,6 @@
 import './ui/style.css'
 import { BANG } from './config'
+import { Kind } from './sim/bodies'
 import { Camera } from './render/camera'
 import { C } from './render/palette'
 import { Presenter } from './render/present'
@@ -20,6 +21,8 @@ const MAX_EXTRAPOLATION_S = 0.05
 const SHOCKWAVE_DURATION = 2.2
 const FLASH_DURATION = 1.2
 const FLASH_RADIUS = 40
+const STAR_FLASH_RADIUS = 12
+const STAR_FLASH_DURATION = 0.9
 const FPS_SMOOTHING = 0.1
 const RANDOM_SEED_RANGE = 4294967296
 
@@ -171,7 +174,20 @@ function start(): void {
       scratchX[i] = frame.x[i] + frame.vx[i] * ahead
       scratchY[i] = frame.y[i] + frame.vy[i] * ahead
     }
-    return { count: n, kind: frame.kind, x: scratchX, y: scratchY, radius: frame.radius }
+    return { count: n, kind: frame.kind, x: scratchX, y: scratchY, radius: frame.radius, mass: frame.mass }
+  }
+
+  const countStars = (frame: FrameData | null): number => {
+    if (!frame) {
+      return 0
+    }
+    let stars = 0
+    for (let i = 0; i < frame.count; i++) {
+      if (frame.kind[i] === Kind.Star) {
+        stars++
+      }
+    }
+    return stars
   }
 
   let lastFrameMs = performance.now()
@@ -206,6 +222,16 @@ function start(): void {
           radius: FLASH_RADIUS,
           color: C.white,
         })
+      } else if (event.type === 'starBorn') {
+        scene.effects.add({
+          kind: 'flash',
+          x: event.x,
+          y: event.y,
+          born: realTime,
+          duration: STAR_FLASH_DURATION,
+          radius: STAR_FLASH_RADIUS,
+          color: C.starPale,
+        })
       }
     }
 
@@ -224,6 +250,7 @@ function start(): void {
       epoch,
       count: frame ? frame.count : 0,
       dustCount: frame ? frame.dustCount : 0,
+      starCount: countStars(frame),
       speed,
       effectiveSpeed: frame ? frame.effectiveSpeed : 0,
       fps,

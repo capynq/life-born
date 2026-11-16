@@ -48,7 +48,7 @@ describe('SimHost', () => {
     expect(frame.effectiveSpeed).toBe(0)
   })
 
-  test('bang command produces 400 dust, cosmos epoch, and one bang and one inflationEnd event', () => {
+  test('bang command conserves 400 mass, reaches cosmos epoch, emits one bang and one inflationEnd', () => {
     const host = new SimHost({ seed: 1, budgetMs: Infinity })
     host.speed = 1
     host.handle({ type: 'command', command: { type: 'bang' } })
@@ -60,8 +60,15 @@ describe('SimHost', () => {
       frame = result.frame
     }
     expect(frame).not.toBeNull()
-    expect(frame?.count).toBe(400)
-    expect(frame?.dustCount).toBe(400)
+    const f = frame as FrameData
+    expect(f.count).toBeGreaterThan(0)
+    expect(f.count).toBeLessThanOrEqual(400)
+    expect(f.dustCount).toBeLessThanOrEqual(f.count)
+    let mass = 0
+    for (let i = 0; i < f.count; i++) {
+      mass += f.mass[i]
+    }
+    expect(Math.abs(mass - 400)).toBeLessThanOrEqual(1e-3)
     expect(frame?.epoch).toBe('cosmos')
     expect(events.filter((e) => e.type === 'bang')).toHaveLength(1)
     expect(events.filter((e) => e.type === 'inflationEnd')).toHaveLength(1)

@@ -1,5 +1,7 @@
 import { SIM } from '../config'
+import { accretionFeature } from '../features/accretion'
 import { bangEpoch, bangFeature } from '../features/bang'
+import { collisionsFeature } from '../features/collisions'
 import { haloFeature } from '../features/halo'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
@@ -97,6 +99,8 @@ export class SimHost {
     this.region = new Region(options.seed, SIM, { solver: new AutoGravity() })
       .install(haloFeature())
       .install(bangFeature)
+      .install(collisionsFeature)
+      .install(accretionFeature)
   }
 
   handle(message: ToWorker): void {

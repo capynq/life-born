@@ -5,8 +5,10 @@ import type { Camera } from './camera'
 import { DustLayer } from './dust'
 import { Effects } from './effects'
 import { Framebuffer } from './framebuffer'
-import { C, RAMP } from './palette'
-import { circle, ditherCircle, emitDisc, fillCircle, ring, rampCircle } from './raster'
+import { ACCRETION } from '../config'
+import { C } from './palette'
+import { circle, ditherCircle, emitDisc, fillCircle, ring } from './raster'
+import { drawStar } from './stars'
 import type { BodyView } from './view'
 
 export interface SceneState {
@@ -25,9 +27,6 @@ const RING_MIN_RADIUS = 4
 const RING_MAX_RADIUS = 16
 const RING_HALF_THICKNESS = 0.5
 const RING_PEAK_DENSITY = 0.8
-const STAR_TONE = 0.6
-const STAR_HALO_FACTOR = 6
-const STAR_EMIT = 1.2
 const SPARKLE_COUNT = 4
 
 export class SceneRenderer {
@@ -57,13 +56,13 @@ export class SceneRenderer {
       this.drawSingularity(camera, state.realTime)
     }
     this.dust.draw(fb, view, camera)
-    this.drawBodies(view, camera)
+    this.drawBodies(view, camera, state.realTime)
     this.effects.update(state.realTime)
     this.effects.draw(fb, camera, state.realTime)
     this.bloom.process(fb, 1)
   }
 
-  private drawBodies(view: BodyView, camera: Camera): void {
+  private drawBodies(view: BodyView, camera: Camera, realTime: number): void {
     const { fb } = this
     for (let i = 0; i < view.count; i++) {
       const kind = view.kind[i]
@@ -75,8 +74,7 @@ export class SceneRenderer {
       const size = Math.max(1, view.radius[i] * camera.zoom)
       switch (kind) {
         case Kind.Star:
-          rampCircle(fb, sx, sy, size, RAMP.star, STAR_TONE)
-          emitDisc(fb, sx, sy, STAR_HALO_FACTOR * size, C.starYellow, STAR_EMIT)
+          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime)
           break
         case Kind.Planet:
           fillCircle(fb, sx, sy, size, C.ocean)

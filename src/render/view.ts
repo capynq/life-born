@@ -4,4 +4,5 @@ export interface BodyView {
   x: ArrayLike<number>
   y: ArrayLike<number>
   radius: ArrayLike<number>
+  mass?: ArrayLike<number>
 }

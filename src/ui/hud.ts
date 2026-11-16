@@ -3,6 +3,7 @@ export interface HudInfo {
   epoch: string
   count: number
   dustCount: number
+  starCount: number
   speed: number
   effectiveSpeed: number
   fps: number
@@ -31,6 +32,7 @@ function formatSpeed(speed: number): string {
 export class Hud {
   private readonly clock: HTMLDivElement
   private readonly bodies: HTMLDivElement
+  private readonly stars: HTMLDivElement
   private readonly speed: HTMLDivElement
   private readonly perf: HTMLDivElement
   private readonly hint: HTMLDivElement
@@ -43,9 +45,10 @@ export class Hud {
     title.textContent = 'LIFE-BORN'
     this.clock = element('line')
     this.bodies = element('line')
+    this.stars = element('line')
     this.speed = element('line')
     this.perf = element('line')
-    panel.append(title, this.clock, this.bodies, this.speed, this.perf)
+    panel.append(title, this.clock, this.bodies, this.stars, this.speed, this.perf)
 
     this.hint = element('hint')
     this.hint.hidden = true
@@ -60,6 +63,7 @@ export class Hud {
     this.lastWrite = now
     this.clock.textContent = `T ${formatClock(info.time)}`
     this.bodies.textContent = `BODIES ${info.count} · DUST ${info.dustCount}`
+    this.stars.textContent = `STARS ${info.starCount}`
     this.speed.textContent =
       info.speed === 0
         ? 'PAUSED'

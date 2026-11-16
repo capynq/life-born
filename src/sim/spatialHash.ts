@@ -1,0 +1,208 @@
+import type { Bodies } from './bodies'
+
+const MIN_TABLE = 16
+const EMPTY = -1
+const HASH_MUL_X = 0x9e3779b1
+const HASH_MUL_Y = 0x85ebca6b
+
+export function overlaps(b: Bodies, i: number, j: number): boolean {
+  const dx = b.x[i] - b.x[j]
+  const dy = b.y[i] - b.y[j]
+  return Math.hypot(dx, dy) < b.radius[i] + b.radius[j]
+}
+
+function capacityFor(current: number, needed: number): number {
+  let capacity = Math.max(MIN_TABLE, current)
+  while (capacity < needed) {
+    capacity *= 2
+  }
+  return capacity
+}
+
+function ensureInt32(current: Int32Array, needed: number): Int32Array {
+  return current.length >= needed ? current : new Int32Array(capacityFor(current.length, needed))
+}
+
+function ensureUint32(current: Uint32Array, needed: number): Uint32Array {
+  return current.length >= needed ? current : new Uint32Array(capacityFor(current.length, needed))
+}
+
+function ensureFloat64(current: Float64Array, needed: number): Float64Array {
+  return current.length >= needed ? current : new Float64Array(capacityFor(current.length, needed))
+}
+
+function cellHash(cx: number, cy: number): number {
+  const h = Math.imul(cx | 0, HASH_MUL_X) ^ Math.imul(cy | 0, HASH_MUL_Y)
+  return h ^ (h >>> 15)
+}
+
+export class SpatialHash {
+  private readonly inverse: number
+  private readonly half: number
+  private links: Int32Array = new Int32Array(0)
+  private keyX: Float64Array = new Float64Array(0)
+  private keyY: Float64Array = new Float64Array(0)
+  private cellX: Float64Array = new Float64Array(0)
+  private cellY: Float64Array = new Float64Array(0)
+  private head: Int32Array = new Int32Array(0)
+  private smalls: Int32Array = new Int32Array(0)
+  private bigs: Int32Array = new Int32Array(0)
+  private pairA: Uint32Array = new Uint32Array(0)
+  private pairB: Uint32Array = new Uint32Array(0)
+  private order: Uint32Array = new Uint32Array(0)
+  private pairCount = 0
+  private tableMask = 0
+
+  constructor(cellSize: number) {
+    this.inverse = 1 / cellSize
+    this.half = cellSize / 2
+  }
+
+  findOverlaps(b: Bodies, include: (index: number) => boolean, out: Int32Array | null): Uint32Array {
+    const n = b.count
+    this.links = out !== null && out.length >= n ? out : ensureInt32(this.links, n)
+    this.cellX = ensureFloat64(this.cellX, n)
+    this.cellY = ensureFloat64(this.cellY, n)
+    this.smalls = ensureInt32(this.smalls, n)
+    this.bigs = ensureInt32(this.bigs, n)
+    this.pairCount = 0
+
+    let smallCount = 0
+    let bigCount = 0
+    for (let i = 0; i < n; i++) {
+      if (!include(i)) {
+        continue
+      }
+      if (b.radius[i] > this.half) {
+        this.bigs[bigCount++] = i
+      } else {
+        this.cellX[i] = Math.floor(b.x[i] * this.inverse)
+        this.cellY[i] = Math.floor(b.y[i] * this.inverse)
+        this.smalls[smallCount++] = i
+      }
+    }
+
+    this.buildTable(smallCount)
+    this.collectSmallPairs(b, smallCount)
+    this.collectBigPairs(b, bigCount)
+    return this.sortedPairs()
+  }
+
+  private buildTable(smallCount: number): void {
+    let size = MIN_TABLE
+    while (size < smallCount * 2) {
+      size *= 2
+    }
+    this.head = ensureInt32(this.head, size)
+    this.keyX = ensureFloat64(this.keyX, size)
+    this.keyY = ensureFloat64(this.keyY, size)
+    this.head.fill(EMPTY, 0, size)
+    this.tableMask = size - 1
+    for (let s = 0; s < smallCount; s++) {
+      const i = this.smalls[s]
+      const cx = this.cellX[i]
+      const cy = this.cellY[i]
+      let slot = cellHash(cx, cy) & this.tableMask
+      while (this.head[slot] !== EMPTY && (this.keyX[slot] !== cx || this.keyY[slot] !== cy)) {
+        slot = (slot + 1) & this.tableMask
+      }
+      this.keyX[slot] = cx
+      this.keyY[slot] = cy
+      this.links[i] = this.head[slot]
+      this.head[slot] = i
+    }
+  }
+
+  private cellHead(cx: number, cy: number): number {
+    let slot = cellHash(cx, cy) & this.tableMask
+    while (this.head[slot] !== EMPTY) {
+      if (this.keyX[slot] === cx && this.keyY[slot] === cy) {
+        return this.head[slot]
+      }
+      slot = (slot + 1) & this.tableMask
+    }
+    return EMPTY
+  }
+
+  private collectSmallPairs(b: Bodies, smallCount: number): void {
+    for (let s = 0; s < smallCount; s++) {
+      const i = this.smalls[s]
+      const cx = this.cellX[i]
+      const cy = this.cellY[i]
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let j = this.cellHead(cx + dx, cy + dy); j !== EMPTY; j = this.links[j]) {
+            if (j > i && overlaps(b, i, j)) {
+              this.push(b, i, j)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private collectBigPairs(b: Bodies, bigCount: number): void {
+    for (let s = 0; s < bigCount; s++) {
+      const big = this.bigs[s]
+      const reach = b.radius[big] + this.half
+      const x0 = Math.floor((b.x[big] - reach) * this.inverse) - 1
+      const x1 = Math.floor((b.x[big] + reach) * this.inverse) + 1
+      const y0 = Math.floor((b.y[big] - reach) * this.inverse) - 1
+      const y1 = Math.floor((b.y[big] + reach) * this.inverse) + 1
+      for (let cx = x0; cx <= x1; cx++) {
+        for (let cy = y0; cy <= y1; cy++) {
+          for (let j = this.cellHead(cx, cy); j !== EMPTY; j = this.links[j]) {
+            if (overlaps(b, big, j)) {
+              this.push(b, big, j)
+            }
+          }
+        }
+      }
+    }
+    for (let p = 0; p < bigCount; p++) {
+      for (let q = p + 1; q < bigCount; q++) {
+        const i = this.bigs[p]
+        const j = this.bigs[q]
+        if (overlaps(b, i, j)) {
+          this.push(b, i, j)
+        }
+      }
+    }
+  }
+
+  private push(b: Bodies, i: number, j: number): void {
+    if (this.pairCount === this.pairA.length) {
+      const capacity = capacityFor(this.pairA.length, this.pairCount + 1)
+      const nextA = new Uint32Array(capacity)
+      const nextB = new Uint32Array(capacity)
+      nextA.set(this.pairA.subarray(0, this.pairCount))
+      nextB.set(this.pairB.subarray(0, this.pairCount))
+      this.pairA = nextA
+      this.pairB = nextB
+    }
+    const idI = b.id[i]
+    const idJ = b.id[j]
+    this.pairA[this.pairCount] = idI < idJ ? idI : idJ
+    this.pairB[this.pairCount] = idI < idJ ? idJ : idI
+    this.pairCount++
+  }
+
+  private sortedPairs(): Uint32Array {
+    const m = this.pairCount
+    this.order = ensureUint32(this.order, m)
+    const order = this.order.subarray(0, m)
+    const a = this.pairA
+    const bb = this.pairB
+    for (let k = 0; k < m; k++) {
+      order[k] = k
+    }
+    order.sort((p, q) => a[p] - a[q] || bb[p] - bb[q])
+    const result = new Uint32Array(m * 2)
+    for (let k = 0; k < m; k++) {
+      const p = order[k]
+      result[2 * k] = a[p]
+      result[2 * k + 1] = bb[p]
+    }
+    return result
+  }
+}

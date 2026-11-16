@@ -10,7 +10,8 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "bench": "bun run scripts/bench.ts",
-    "sample": "bun run scripts/render-sample.ts"
+    "sample": "bun run scripts/render-sample.ts",
+    "tune": "bun run scripts/tune.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",
