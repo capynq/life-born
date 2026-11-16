@@ -32,6 +32,7 @@ export interface ProfileRun {
   dt: number
   runtime: string
   checkpoints: ProfileCheckpoint[]
+  stopReason?: string
 }
 
 export interface ProfileOptions {
@@ -40,6 +41,9 @@ export interface ProfileOptions {
   runtime: string
   clock?: () => number
   onCheckpoint?: (checkpoint: ProfileCheckpoint) => void
+  checkpointS?: number
+  stopMeanMs?: number
+  wallLimitS?: number
 }
 
 export interface ProfileStart {
@@ -78,11 +82,18 @@ export function runProfile(options: ProfileOptions): ProfileRun {
 
   const dt = region.config.dt
   const totalSteps = Math.round(options.duration / dt)
-  const windowSteps = Math.round(PROFILE_CHECKPOINT_S / dt)
+  const windowSteps = Math.round((options.checkpointS ?? PROFILE_CHECKPOINT_S) / dt)
+  const wallStart = clock()
+  const wallLimitMs = options.wallLimitS === undefined ? Infinity : options.wallLimitS * 1000
   const checkpoints: ProfileCheckpoint[] = []
   let windowStart = 0
+  let stopReason: string | undefined
 
   for (let s = 1; s <= totalSteps; s++) {
+    if (clock() - wallStart >= wallLimitMs) {
+      stopReason = `wall limit ${options.wallLimitS}s reached at sim t=${Math.round(region.time)}s`
+      break
+    }
     profiler.begin(PROFILE_STEP_LABEL)
     region.step()
     profiler.end(PROFILE_STEP_LABEL)
@@ -114,9 +125,29 @@ export function runProfile(options: ProfileOptions): ProfileRun {
     options.onCheckpoint?.(checkpoint)
     profiler.reset()
     windowStart = s
+    if (options.stopMeanMs !== undefined && checkpoint.meanStepMs > options.stopMeanMs) {
+      stopReason = `mean step ${checkpoint.meanStepMs.toFixed(3)}ms exceeded ${options.stopMeanMs}ms at sim t=${checkpoint.simTime}s`
+      break
+    }
   }
 
-  return { seed: options.seed, duration: options.duration, dt, runtime: options.runtime, checkpoints }
+  return {
+    seed: options.seed,
+    duration: options.duration,
+    dt,
+    runtime: options.runtime,
+    checkpoints,
+    stopReason,
+  }
+}
+
+export function formatCheckpointLine(cp: ProfileCheckpoint): string {
+  const top = [...cp.labels]
+    .sort((a, b) => b.msPerStep - a.msPerStep)
+    .slice(0, TOP_N)
+    .map((row) => `${row.label}=${row.msPerStep.toFixed(3)}`)
+    .join(', ')
+  return `t=${cp.simTime}s steps=${cp.steps} bodies=${cp.bodies} dust=${cp.dust} stars=${cp.stars} dm=${cp.darkMatter} mean=${cp.meanStepMs.toFixed(3)}ms | ${top}`
 }
 
 function labelWidth(run: ProfileRun): number {
@@ -138,6 +169,9 @@ export function formatProfile(run: ProfileRun): string {
   const width = labelWidth(run)
   const lines: string[] = []
   lines.push(`profile seed=${run.seed} duration=${run.duration}s dt=${run.dt.toFixed(4)}s runtime=${run.runtime}`)
+  if (run.stopReason !== undefined) {
+    lines.push(`stopped: ${run.stopReason}`)
+  }
   lines.push('')
   lines.push(`${'sim t (s)'.padEnd(width)}${cps.map((cp) => cell(String(cp.simTime))).join('')}`)
   lines.push(`${'bodies'.padEnd(width)}${cps.map((cp) => cell(String(cp.bodies))).join('')}`)

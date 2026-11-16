@@ -1,5 +1,25 @@
 import { chromium } from 'playwright-core'
-import { formatProfile, runProfile } from '../src/bench/profileRun'
+import { ACCRETION } from '../src/config'
+import { formatCheckpointLine, formatProfile, runProfile } from '../src/bench/profileRun'
+
+function numberEnv(name: string): number | undefined {
+  const raw = process.env[name]
+  if (raw === undefined || raw.trim() === '') {
+    return undefined
+  }
+  const value = Number(raw)
+  if (!Number.isFinite(value)) {
+    throw new Error(`${name} must be a finite number, got ${raw}`)
+  }
+  return value
+}
+
+function override(name: string, target: object, key: string): void {
+  const value = numberEnv(name)
+  if (value !== undefined) {
+    Object.assign(target, { [key]: value })
+  }
+}
 
 const args = process.argv.slice(2)
 const useBun = args.includes('--bun')
@@ -11,7 +31,16 @@ const FAILED_TITLE = 'profile-failed'
 const WAIT_MS = 15 * 60 * 1000
 
 if (useBun) {
-  const run = runProfile({ seed, duration, runtime: `bun ${Bun.version}` })
+  override('STAR_STICK', ACCRETION, 'starStick')
+  const run = runProfile({
+    seed,
+    duration,
+    runtime: `bun ${Bun.version}`,
+    checkpointS: numberEnv('CHECKPOINT'),
+    stopMeanMs: numberEnv('STOP_MS'),
+    wallLimitS: numberEnv('WALL_S'),
+    onCheckpoint: (cp) => console.log(formatCheckpointLine(cp)),
+  })
   console.log(formatProfile(run))
 } else {
   const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
