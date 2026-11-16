@@ -14,6 +14,16 @@ declare module '../engine/events' {
   }
 }
 
+const EJECTA_ESCAPE_FACTOR = 2.5
+
+export function isFreshDust(bodies: Bodies, index: number): boolean {
+  return bodies.kind[index] === Kind.Dust && bodies.age[index] < ACCRETION.freshAge
+}
+
+export function isSettledDust(bodies: Bodies, index: number): boolean {
+  return bodies.kind[index] === Kind.Dust && bodies.age[index] >= ACCRETION.freshAge
+}
+
 function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
@@ -40,11 +50,27 @@ const absorbFirst: InteractionHandler = (region, keep, victim) => {
   absorb(region, keep, victim)
 }
 
+const absorbUnlessFresh: InteractionHandler = (region, keep, victim) => {
+  if (isFreshDust(region.bodies, victim)) {
+    return
+  }
+  absorb(region, keep, victim)
+}
+
+function escapeSpeed(region: Region, i: number, j: number): number {
+  const { bodies } = region
+  return Math.sqrt((2 * region.config.G * (bodies.mass[i] + bodies.mass[j])) / (bodies.radius[i] + bodies.radius[j]))
+}
+
+function relativeSpeed(bodies: Bodies, i: number, j: number): number {
+  return Math.hypot(bodies.vx[j] - bodies.vx[i], bodies.vy[j] - bodies.vy[i])
+}
+
 function shouldIgnite(bodies: Bodies, index: number): boolean {
   return bodies.kind[index] === Kind.Dust && bodies.mass[index] >= ACCRETION.starMass
 }
 
-function ignite(region: Region, index: number): void {
+export function ignite(region: Region, index: number): void {
   const { bodies } = region
   const id = bodies.id[index]
   bodies.kind[index] = Kind.Star
@@ -55,10 +81,7 @@ function ignite(region: Region, index: number): void {
 
 const dustPair: InteractionHandler = (region, i, j) => {
   const { bodies } = region
-  const vRel = Math.hypot(bodies.vx[j] - bodies.vx[i], bodies.vy[j] - bodies.vy[i])
-  const mass = bodies.mass[i] + bodies.mass[j]
-  const vEscape = Math.sqrt((2 * region.config.G * mass) / (bodies.radius[i] + bodies.radius[j]))
-  if (vRel >= ACCRETION.stick * vEscape) {
+  if (isFreshDust(bodies, i) || isFreshDust(bodies, j) || relativeSpeed(bodies, i, j) >= ACCRETION.stick * escapeSpeed(region, i, j)) {
     dampRelativeVelocity(bodies, i, j, ACCRETION.damp)
     return
   }
@@ -67,6 +90,17 @@ const dustPair: InteractionHandler = (region, i, j) => {
   if (shouldIgnite(region.bodies, survivor)) {
     ignite(region, survivor)
   }
+}
+
+const starDust: InteractionHandler = (region, star, dust) => {
+  const { bodies } = region
+  if (isFreshDust(bodies, dust)) {
+    return
+  }
+  if (relativeSpeed(bodies, star, dust) >= ACCRETION.starStick * escapeSpeed(region, star, dust)) {
+    return
+  }
+  absorb(region, star, dust)
 }
 
 const starStar: InteractionHandler = (region, i, j) => {
@@ -78,12 +112,14 @@ const starStar: InteractionHandler = (region, i, j) => {
   const y = (mi * bodies.y[i] + mj * bodies.y[j]) / total
   const vx = (mi * bodies.vx[i] + mj * bodies.vx[j]) / total
   const vy = (mi * bodies.vy[i] + mj * bodies.vy[j]) / total
+  const separation = bodies.radius[i] + bodies.radius[j]
+  const ejectaSpeed = Math.max(DUST_CAP.ejectaSpeed, EJECTA_ESCAPE_FACTOR * escapeSpeed(region, i, j))
   region.removeBody(Math.max(i, j))
   region.removeBody(Math.min(i, j))
 
   const formsHole = total >= BLACK_HOLE.formationMass
   const holeMass = formsHole ? total / 2 : 0
-  const ejecta = emitEjecta(region, x, y, vx, vy, total - holeMass, DUST_CAP.ejectaSpeed)
+  const ejecta = emitEjecta(region, x, y, vx, vy, total - holeMass, ejectaSpeed, separation)
   const remnantId = formsHole
     ? spawnRemnant(region, x, y, vx, vy, holeMass + ejecta.remnantMass, Kind.BlackHole)
     : spawnRemnant(region, x, y, vx, vy, ejecta.remnantMass)
@@ -108,15 +144,15 @@ const igniteSystem: System = {
 
 const interactions: { a: number; b: number; handler: InteractionHandler }[] = [
   { a: Kind.Dust, b: Kind.Dust, handler: dustPair },
-  { a: Kind.Star, b: Kind.Dust, handler: absorbFirst },
-  { a: Kind.Star, b: Kind.Comet, handler: absorbFirst },
+  { a: Kind.Star, b: Kind.Dust, handler: starDust },
+  { a: Kind.Star, b: Kind.Comet, handler: absorbUnlessFresh },
   { a: Kind.Star, b: Kind.Planet, handler: absorbFirst },
-  { a: Kind.Planet, b: Kind.Dust, handler: absorbFirst },
-  { a: Kind.Planet, b: Kind.Comet, handler: absorbFirst },
-  { a: Kind.BlackHole, b: Kind.Dust, handler: absorbFirst },
+  { a: Kind.Planet, b: Kind.Dust, handler: absorbUnlessFresh },
+  { a: Kind.Planet, b: Kind.Comet, handler: absorbUnlessFresh },
+  { a: Kind.BlackHole, b: Kind.Dust, handler: absorbUnlessFresh },
   { a: Kind.BlackHole, b: Kind.Planet, handler: absorbFirst },
   { a: Kind.BlackHole, b: Kind.Star, handler: absorbFirst },
-  { a: Kind.BlackHole, b: Kind.Comet, handler: absorbFirst },
+  { a: Kind.BlackHole, b: Kind.Comet, handler: absorbUnlessFresh },
   { a: Kind.BlackHole, b: Kind.BlackHole, handler: mergeHeavier },
   { a: Kind.Star, b: Kind.Star, handler: starStar },
   { a: Kind.Planet, b: Kind.Planet, handler: mergeHeavier },

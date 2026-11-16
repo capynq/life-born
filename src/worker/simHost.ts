@@ -3,8 +3,11 @@ import { accretionFeature } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
+import { coolingFeature } from '../features/cooling'
 import { dustCap, dustCapFeature } from '../features/dustCap'
 import { expansionFeature } from '../features/expansion'
+import { inflowFeature } from '../features/inflow'
+import { starFormationFeature } from '../features/starFormation'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
 import { AutoGravity } from '../sim/autoGravity'
@@ -18,6 +21,9 @@ export function createGameRegion(seed: number): Region {
     .install(collisionsFeature)
     .install(dustCapFeature)
     .install(accretionFeature)
+    .install(coolingFeature)
+    .install(starFormationFeature)
+    .install(inflowFeature)
 }
 
 export interface SimHostOptions {

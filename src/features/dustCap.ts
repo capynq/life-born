@@ -81,8 +81,9 @@ export function emitEjecta(
   vy: number,
   totalMass: number,
   speed: number,
+  offset = EJECTA_OFFSET,
 ): EjectaResult {
-  let n = Math.min(headroom(region), Math.floor(totalMass / DUST_CAP.ejectaMinMass))
+  let n = Math.min(headroom(region), Math.floor(totalMass / DUST_CAP.ejectaMinMass), LIMITS.maxBodies - region.bodies.count)
   if (n % 2 === 1) {
     n -= 1
   }
@@ -95,8 +96,8 @@ export function emitEjecta(
     const ux = Math.cos(theta)
     const uy = Math.sin(theta)
     const s = speed * (0.5 + 0.5 * region.rng.next())
-    const ox = ux * EJECTA_OFFSET
-    const oy = uy * EJECTA_OFFSET
+    const ox = ux * offset
+    const oy = uy * offset
     addParticle(region, x + ox, y + oy, vx + s * ux, vy + s * uy, m)
     addParticle(region, x - ox, y - oy, vx - s * ux, vy - s * uy, m)
   }

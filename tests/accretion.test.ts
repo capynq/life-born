@@ -96,6 +96,8 @@ describe('dust accretion', () => {
     const region = pairRegion()
     region.addBody({ kind: Kind.Dust, x: 0, y: 0, vx: 0.3, vy: 0.1, mass: 3 })
     region.addBody({ kind: Kind.Dust, x: 1, y: 0, vx: 0.2, vy: -0.05, mass: 3 })
+    region.bodies.age[0] = 5
+    region.bodies.age[1] = 5
     const before = region.bodies.momentum()
     const scale = 3 * Math.hypot(0.3, 0.1) + 3 * Math.hypot(0.2, -0.05)
     region.step()
@@ -121,6 +123,8 @@ describe('dust accretion', () => {
     const region = pairRegion()
     region.addBody({ kind: Kind.Dust, x: 0, y: 0, mass: 11.5 })
     region.addBody({ kind: Kind.Dust, x: 1, y: 0, mass: 1 })
+    region.bodies.age[0] = 5
+    region.bodies.age[1] = 5
     region.step()
     expect(region.bodies.count).toBe(1)
     expect(region.bodies.kind[0]).toBe(Kind.Star)
@@ -132,10 +136,11 @@ describe('dust accretion', () => {
 })
 
 describe('star accretion', () => {
-  test('a star absorbs fast dust that crosses it', () => {
+  test('a star absorbs slow settled dust that crosses it', () => {
     const region = pairRegion()
     region.addBody({ kind: Kind.Star, x: 0, y: 0, mass: 20 })
-    region.addBody({ kind: Kind.Dust, x: 3, y: 0, vx: -200, mass: 1 })
+    region.addBody({ kind: Kind.Dust, x: 3, y: 0, vx: -2, mass: 1 })
+    region.bodies.age[1] = 5
     region.step()
     expect(region.bodies.count).toBe(1)
     expect(region.bodies.kind[0]).toBe(Kind.Star)

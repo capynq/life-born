@@ -34,7 +34,7 @@ export const LIMITS = { maxBodies: 5000, maxDust: 2500 } as const
 
 export const COLLISION = { cellSize: 16 } as const
 
-export const ACCRETION = { stick: 2.6, damp: 0.15, starMass: 12 } as const
+export const ACCRETION = { stick: 2.6, damp: 0.15, starMass: 12, freshAge: 3, starStick: 3 } as const
 
 export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4 } as const
 
@@ -58,3 +58,7 @@ export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness
 
 export const DUST_CAP = { growth: 1.5, ejectaMinMass: 0.25, ejectaMaxMass: 2, ejectaSpeed: 14 } as const
 export const BLACK_HOLE = { formationMass: 150 } as const
+
+export const COOLING = { radius: 40, rate: 1.5 } as const
+export const STAR_FORMATION = { radius: 20, densityMass: 15, timescale: 40, maxDispersion: 2, minStarMass: 1 } as const
+export const INFLOW = { baseRate: 1.5, radius: 1800, speed: 10, spread: 0.08, swirl: 2, filaments: 4 } as const

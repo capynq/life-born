@@ -2,33 +2,30 @@ import type { Framebuffer } from './framebuffer'
 import { C, RAMP } from './palette'
 import { emitDisc, rampCircle } from './raster'
 
-const TONE_LOW_MASS = 12
-const TONE_MID_MASS = 40
-const TONE_HIGH_MASS = 150
-const TONE_LOW = 0.25
-const TONE_MID = 0.6
-const TONE_HIGH = 1
-const LOG_LOW = Math.log10(TONE_LOW_MASS)
-const LOG_MID = Math.log10(TONE_MID_MASS)
-const LOG_HIGH = Math.log10(TONE_HIGH_MASS)
+const TONE_MASSES = [1, 3, 12, 40, 150]
+const TONE_VALUES = [0, 0.3, 0.55, 0.8, 1]
+const TONE_LOG_MASSES = TONE_MASSES.map((mass) => Math.log10(mass))
 const HALO_BASE = 4
 const HALO_PER_PIXEL = 3
 const HALO_MASS_GAIN = 0.4
-const HALO_MASS_BASE = 0.6
+const HALO_MASS_BASE = 0.3
 const TWINKLE_RATE = 2 * Math.PI
 const TWINKLE_THRESHOLD = 0.97
 const TWINKLE_ARM = 2
 
-function clamp01(t: number): number {
-  return t < 0 ? 0 : t > 1 ? 1 : t
-}
-
 export function starTone(mass: number): number {
   const x = Math.log10(Math.max(mass, 1))
-  if (x < LOG_MID) {
-    return clamp01(TONE_LOW + ((TONE_MID - TONE_LOW) * (x - LOG_LOW)) / (LOG_MID - LOG_LOW))
+  const last = TONE_LOG_MASSES.length - 1
+  if (x <= TONE_LOG_MASSES[0]) {
+    return TONE_VALUES[0]
   }
-  return clamp01(TONE_MID + ((TONE_HIGH - TONE_MID) * (x - LOG_MID)) / (LOG_HIGH - LOG_MID))
+  for (let k = 1; k <= last; k++) {
+    if (x <= TONE_LOG_MASSES[k]) {
+      const t = (x - TONE_LOG_MASSES[k - 1]) / (TONE_LOG_MASSES[k] - TONE_LOG_MASSES[k - 1])
+      return TONE_VALUES[k - 1] + t * (TONE_VALUES[k] - TONE_VALUES[k - 1])
+    }
+  }
+  return TONE_VALUES[last]
 }
 
 export function drawStar(
@@ -47,7 +44,7 @@ export function drawStar(
     sy,
     HALO_BASE + HALO_PER_PIXEL * core,
     C.starYellow,
-    HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(Math.max(mass, 1)),
+    HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + mass),
   )
   if (Math.sin(realTime * TWINKLE_RATE + mass) > TWINKLE_THRESHOLD) {
     drawTwinkle(fb, sx, sy, TWINKLE_ARM + core)
