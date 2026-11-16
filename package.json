@@ -12,7 +12,8 @@
     "bench": "bun run scripts/bench.ts",
     "sample": "bun run scripts/render-sample.ts",
     "tune": "bun run scripts/tune.ts",
-    "shoot": "bun run scripts/shoot.ts"
+    "shoot": "bun run scripts/shoot.ts",
+    "profile": "bun run scripts/profile.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",

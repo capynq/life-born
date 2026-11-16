@@ -13,6 +13,7 @@ import { Hud } from './ui/hud'
 import { attachInput } from './ui/input'
 import { parseParams } from './ui/params'
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
+import { runProfileLab } from './bench/profileLab'
 import { actionForKey, type Action } from './ui/actions'
 import { cardLines, describe as describeBody } from './ui/describe'
 import { ControlBar } from './ui/controls'
@@ -111,6 +112,10 @@ function start(): void {
   const params = parseParams(location.search, () => (Math.random() * RANDOM_SEED_RANGE) >>> 0)
   if (params.lab === 'bench') {
     runBench()
+    return
+  }
+  if (params.lab === 'profile') {
+    runProfileLab()
     return
   }
   const client = SimClient.create(params.seed)

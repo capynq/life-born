@@ -2,6 +2,11 @@ import type { Region } from './region'
 
 export type SystemPhase = 'pre' | 'afterDrift' | 'post'
 
+export interface StepProfiler {
+  begin(label: string): void
+  end(label: string): void
+}
+
 export interface System {
   id: string
   phase: SystemPhase
@@ -36,19 +41,19 @@ export class Scheduler {
     this.systems.sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   }
 
-  run(region: Region, phase: SystemPhase, dt: number): void {
+  run(region: Region, phase: SystemPhase, dt: number, profiler: StepProfiler | null = null): void {
     for (const system of this.systems) {
       if (system.phase !== phase) {
         continue
       }
       if (system.rateHz === undefined) {
-        this.invoke(system, region, dt)
+        this.invoke(system, region, dt, profiler)
         continue
       }
       const acc = (this.accumulators.get(system.id) ?? 0) + dt
       if (acc + RATE_EPSILON >= 1 / system.rateHz) {
         this.accumulators.set(system.id, 0)
-        this.invoke(system, region, acc)
+        this.invoke(system, region, acc, profiler)
       } else {
         this.accumulators.set(system.id, acc)
       }
@@ -66,10 +71,16 @@ export class Scheduler {
     }
   }
 
-  private invoke(system: System, region: Region, dt: number): void {
+  private invoke(system: System, region: Region, dt: number, profiler: StepProfiler | null): void {
+    if (profiler !== null) {
+      profiler.begin(system.id)
+    }
     const started = performance.now()
     system.update(region, dt)
     const elapsed = performance.now() - started
+    if (profiler !== null) {
+      profiler.end(system.id)
+    }
     const record = this.stats.get(system.id)
     if (record) {
       record.calls++

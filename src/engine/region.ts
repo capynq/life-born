@@ -10,7 +10,7 @@ import { EventBus } from './events'
 import { CORE_KINDS, KindRegistry } from './kinds'
 import { InteractionTable } from './interactions'
 import type { Snapshot } from './snapshot'
-import { Scheduler, type ForceField } from './systems'
+import { Scheduler, type ForceField, type StepProfiler } from './systems'
 
 export interface RegionConfig {
   G: number
@@ -19,6 +19,11 @@ export interface RegionConfig {
 }
 
 type AnyCommandHandler = (region: Region, command: Command) => void
+
+function gravityLabel(solver: GravitySolver): string {
+  const mode = (solver as GravitySolver & { lastMode?: string }).lastMode
+  return mode === undefined ? 'gravity' : `gravity:${mode}`
+}
 
 export class Region {
   readonly bodies = new Bodies()
@@ -38,6 +43,7 @@ export class Region {
   readonly commandLog: StampedCommand[] = []
   readonly installed: string[] = []
   readonly settings: SettingDef[] = []
+  profiler: StepProfiler | null = null
 
   private readonly components = new Map<string, ComponentTable<unknown>>()
   private readonly commandHandlers = new Map<string, AnyCommandHandler>()
@@ -146,28 +152,58 @@ export class Region {
   }
 
   computeAccelerations(): void {
+    const profiler = this.profiler
+    if (profiler !== null) {
+      profiler.begin('gravity')
+    }
     this.solver.compute(this.bodies, this.config.G, this.config.softening)
+    if (profiler !== null) {
+      profiler.end(gravityLabel(this.solver))
+      profiler.begin('forces')
+    }
     for (const force of this.forces) {
       force.apply(this)
+    }
+    if (profiler !== null) {
+      profiler.end('forces')
     }
     this.accelDirty = false
   }
 
   step(): void {
+    const profiler = this.profiler
+    if (profiler !== null) {
+      profiler.begin('commands')
+    }
     this.applyDueCommands()
+    if (profiler !== null) {
+      profiler.end('commands')
+    }
     const { dt } = this.config
-    this.scheduler.run(this, 'pre', dt)
+    this.scheduler.run(this, 'pre', dt, profiler)
     if (this.physicsEnabled) {
       if (this.accelDirty) {
         this.computeAccelerations()
       }
+      if (profiler !== null) {
+        profiler.begin('integrate')
+      }
       kick(this.bodies, dt / 2)
       drift(this.bodies, dt)
-      this.scheduler.run(this, 'afterDrift', dt)
+      if (profiler !== null) {
+        profiler.end('integrate')
+      }
+      this.scheduler.run(this, 'afterDrift', dt, profiler)
       this.computeAccelerations()
+      if (profiler !== null) {
+        profiler.begin('integrate')
+      }
       kick(this.bodies, dt / 2)
+      if (profiler !== null) {
+        profiler.end('integrate')
+      }
     }
-    this.scheduler.run(this, 'post', dt)
+    this.scheduler.run(this, 'post', dt, profiler)
     const n = this.bodies.count
     const age = this.bodies.age
     for (let i = 0; i < n; i++) {
