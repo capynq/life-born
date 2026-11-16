@@ -3,12 +3,31 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
+import { halos } from '../sim/fof'
 import { dustCap, headroom } from './dustCap'
 
 declare module '../engine/events' {
   interface EventMap {
     inflowStarted: { angles: number[] }
+    inflowSpawn: { parcels: InflowParcel[] }
   }
+}
+
+export interface InflowParcel {
+  x: number
+  y: number
+  cx: number
+  cy: number
+  r90: number
+}
+
+interface HaloTarget {
+  cx: number
+  cy: number
+  mass: number
+  r90: number
+  vx: number
+  vy: number
 }
 
 interface InflowState {
@@ -17,11 +36,17 @@ interface InflowState {
   accumulator: number
   spawned: number
   inflowMass: number
+  targets: HaloTarget[]
+  haloTime: number
 }
 
 const BIN_COUNT = 36
 const TWO_PI = 2 * Math.PI
 const BIN_WIDTH = TWO_PI / BIN_COUNT
+const HALO_REFRESH_SECONDS = 10
+const HALO_LINKING = 0.2
+const HALO_MIN_MEMBERS = 20
+const HALO_JITTER = 0.05
 
 function inflowState(region: Region): InflowState {
   return region.state<InflowState>('inflow', () => ({
@@ -30,6 +55,8 @@ function inflowState(region: Region): InflowState {
     accumulator: 0,
     spawned: 0,
     inflowMass: 0,
+    targets: [],
+    haloTime: -Infinity,
   }))
 }
 
@@ -78,7 +105,58 @@ function filamentAngles(region: Region): number[] {
   return chosen.map((b) => (b + 0.5) * BIN_WIDTH)
 }
 
-function spawnParcel(region: Region, state: InflowState, angles: number[]): void {
+function refreshTargets(region: Region, state: InflowState): void {
+  const { bodies } = region
+  state.haloTime = region.time
+  const found = halos(bodies, Kind.DarkMatter, HALO_LINKING, HALO_MIN_MEMBERS).sort((a, b) => b.mass - a.mass)
+  if (found.length === 0) {
+    return
+  }
+  state.targets = found.slice(0, INFLOW.targets).map((halo) => {
+    let mass = 0
+    let px = 0
+    let py = 0
+    for (const id of halo.members) {
+      const i = bodies.indexOf(id)
+      mass += bodies.mass[i]
+      px += bodies.mass[i] * bodies.vx[i]
+      py += bodies.mass[i] * bodies.vy[i]
+    }
+    return { cx: halo.cx, cy: halo.cy, mass: halo.mass, r90: halo.radius90, vx: px / mass, vy: py / mass }
+  })
+}
+
+function wrapAngle(a: number): number {
+  const w = (a + Math.PI) % TWO_PI
+  return (w < 0 ? w + TWO_PI : w) - Math.PI
+}
+
+function nearestAngle(angles: number[], direction: number): number {
+  let best = angles[0]
+  let bestGap = Infinity
+  for (const a of angles) {
+    const gap = Math.abs(wrapAngle(a - direction))
+    if (gap < bestGap) {
+      best = a
+      bestGap = gap
+    }
+  }
+  return best
+}
+
+function pickTarget(region: Region, targets: HaloTarget[]): HaloTarget {
+  const total = targets.reduce((sum, t) => sum + t.mass, 0)
+  let pick = region.rng.next() * total
+  for (const t of targets) {
+    pick -= t.mass
+    if (pick < 0) {
+      return t
+    }
+  }
+  return targets[targets.length - 1]
+}
+
+function spawnFromOrigin(region: Region, state: InflowState, angles: number[]): void {
   const filament = angles[state.spawned % angles.length]
   if (state.spawned === 0) {
     region.events.emit('inflowStarted', { angles: [...angles] })
@@ -100,6 +178,32 @@ function spawnParcel(region: Region, state: InflowState, angles: number[]): void
   state.inflowMass += COSMIC.gasMass
 }
 
+function spawnAroundHalo(region: Region, state: InflowState, angles: number[]): InflowParcel {
+  const target = pickTarget(region, state.targets)
+  const base = angles.length > 0 ? nearestAngle(angles, Math.atan2(target.cy, target.cx)) : TWO_PI * region.rng.next()
+  if (state.spawned === 0) {
+    region.events.emit('inflowStarted', { angles: [...angles] })
+  }
+  state.spawned++
+  const angle = base + INFLOW.spread * region.rng.gaussian()
+  const distance = INFLOW.haloDistance * target.r90 * (1 + HALO_JITTER * (2 * region.rng.next() - 1))
+  const speed = INFLOW.speed * (1 + 0.1 * region.rng.gaussian())
+  const c = Math.cos(angle)
+  const s = Math.sin(angle)
+  const x = target.cx + distance * c
+  const y = target.cy + distance * s
+  region.addBody({
+    kind: Kind.Dust,
+    x,
+    y,
+    vx: target.vx - c * speed - s * INFLOW.swirl,
+    vy: target.vy - s * speed + c * INFLOW.swirl,
+    mass: COSMIC.gasMass,
+  })
+  state.inflowMass += COSMIC.gasMass
+  return { x, y, cx: target.cx, cy: target.cy, r90: target.r90 }
+}
+
 const spawnSystem: System = {
   id: 'inflow.spawn',
   phase: 'pre',
@@ -108,19 +212,35 @@ const spawnSystem: System = {
   update(region: Region, dt: number): void {
     const state = inflowState(region)
     const angles = state.angles
-    if (angles === null || angles.length === 0) {
+    const haloMode = INFLOW.mode === 'halos'
+    if (angles === null || (!haloMode && angles.length === 0)) {
       return
+    }
+    const refreshDue = Math.floor(region.time / HALO_REFRESH_SECONDS) > Math.floor(state.haloTime / HALO_REFRESH_SECONDS)
+    if (haloMode && (refreshDue || state.targets.length === 0)) {
+      refreshTargets(region, state)
     }
     const ratio = state.initialCap > 0 ? dustCap(region) / state.initialCap : 1
     state.accumulator += INFLOW.baseRate * Math.sqrt(ratio) * dt
     const room = headroom(region)
-    const n = Math.max(0, Math.min(Math.floor(state.accumulator), room, LIMITS.maxBodies - region.bodies.count))
+    const blocked = haloMode && state.targets.length === 0
+    const n = blocked
+      ? 0
+      : Math.max(0, Math.min(Math.floor(state.accumulator), room, LIMITS.maxBodies - region.bodies.count))
+    const parcels: InflowParcel[] = []
     for (let k = 0; k < n; k++) {
-      spawnParcel(region, state, angles)
+      if (haloMode) {
+        parcels.push(spawnAroundHalo(region, state, angles))
+      } else {
+        spawnFromOrigin(region, state, angles)
+      }
     }
     state.accumulator -= n
-    if (room === 0) {
+    if (room === 0 || blocked) {
       state.accumulator = Math.min(state.accumulator, 1)
+    }
+    if (parcels.length > 0) {
+      region.events.emit('inflowSpawn', { parcels })
     }
   },
 }
@@ -135,7 +255,11 @@ export const inflowFeature: Feature = defineFeature({
       inflowState(region).initialCap = dustCap(region)
     })
     region.events.on('inflationEnd', () => {
-      inflowState(region).angles = filamentAngles(region)
+      const state = inflowState(region)
+      state.angles = filamentAngles(region)
+      if (INFLOW.mode === 'halos') {
+        refreshTargets(region, state)
+      }
     })
   },
 })

@@ -105,6 +105,9 @@ const starDust: InteractionHandler = (region, star, dust) => {
 
 const starStar: InteractionHandler = (region, i, j) => {
   const { bodies } = region
+  if (Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i]) > ACCRETION.starHitScale * (bodies.radius[i] + bodies.radius[j])) {
+    return
+  }
   const mi = bodies.mass[i]
   const mj = bodies.mass[j]
   const total = mi + mj

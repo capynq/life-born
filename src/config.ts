@@ -34,7 +34,7 @@ export const LIMITS = { maxBodies: 5000, maxDust: 2500 } as const
 
 export const COLLISION = { cellSize: 16 } as const
 
-export const ACCRETION = { stick: 2.6, damp: 0.15, starMass: 12, freshAge: 3, starStick: 3 } as const
+export const ACCRETION = { stick: 2.6, damp: 0.15, starMass: 12, freshAge: 3, starStick: 3, starHitScale: 0.1 } as const
 
 export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4 } as const
 
@@ -44,21 +44,39 @@ export const COSMIC = {
   dmMass: 15,
   gasMass: 2.5,
   modes: 32,
-  minWavelength: 150,
+  minWavelength: 450,
   maxWavelength: 900,
   spectralIndex: 1.0,
   displacementRms: 0.05,
   growthRate: 0.05,
-  hubbleFraction: 0.8,
+  hubbleFraction: 0.5,
   spinFraction: 0.3,
   inflationDuration: 1.5,
 } as const
 
 export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness: 0.001 } as const
 
-export const DUST_CAP = { growth: 1.5, ejectaMinMass: 0.25, ejectaMaxMass: 2, ejectaSpeed: 14 } as const
+export const DUST_CAP = { growth: 1.1, ejectaMinMass: 0.25, ejectaMaxMass: 2, ejectaSpeed: 14 } as const
 export const BLACK_HOLE = { formationMass: 150 } as const
 
-export const COOLING = { radius: 40, rate: 1.5 } as const
-export const STAR_FORMATION = { radius: 20, densityMass: 15, timescale: 40, maxDispersion: 2, minStarMass: 1 } as const
-export const INFLOW = { baseRate: 1.5, radius: 1800, speed: 10, spread: 0.08, swirl: 2, filaments: 4 } as const
+export const COOLING = { radius: 40, rate: 1.5, minDarkMass: 60 } as const
+export const STAR_FORMATION = {
+  radius: 20,
+  densityMass: 15,
+  timescale: 40,
+  maxDispersion: 2,
+  minStarMass: 1,
+  minDarkMass: 60,
+  darkRadius: 40,
+} as const
+export const INFLOW = {
+  baseRate: 1.5,
+  radius: 1800,
+  speed: 10,
+  spread: 0.08,
+  swirl: 2,
+  filaments: 4,
+  mode: 'halos' as 'origin' | 'halos',
+  targets: 3,
+  haloDistance: 2.5,
+} as const

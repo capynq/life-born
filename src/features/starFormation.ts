@@ -3,7 +3,8 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import type { Bodies } from '../sim/bodies'
-import { pairsWithin } from '../sim/neighbors'
+import { buildMassGrid, massWithin, pairsWithin } from '../sim/neighbors'
+import { Kind } from '../sim/bodies'
 import { ignite, isSettledDust } from './accretion'
 
 interface LocalStats {
@@ -76,6 +77,8 @@ const formationSystem: System = {
     const pairs = pairsWithin(bodies, (i) => isSettledDust(bodies, i), STAR_FORMATION.radius)
     const { mass, sigma } = localStats(bodies, pairs)
     const probability = 1 - Math.exp(-dt / STAR_FORMATION.timescale)
+    const minDark = STAR_FORMATION.minDarkMass
+    const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius) : null
     for (let i = 0; i < bodies.count; i++) {
       if (!isSettledDust(bodies, i)) {
         continue
@@ -85,7 +88,11 @@ const formationSystem: System = {
         mass[i] >= STAR_FORMATION.densityMass &&
         sigma[i] <= STAR_FORMATION.maxDispersion &&
         bodies.mass[i] >= STAR_FORMATION.minStarMass
-      if (eligible && draw < probability) {
+      if (
+        eligible &&
+        draw < probability &&
+        (dark === null || massWithin(dark, bodies, bodies.x[i], bodies.y[i], STAR_FORMATION.darkRadius) >= minDark)
+      ) {
         ignite(region, i)
       }
     }

@@ -5,6 +5,7 @@ import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
 import { coolingFeature } from '../features/cooling'
 import { dustCap, dustCapFeature } from '../features/dustCap'
+import type { Feature } from '../engine/feature'
 import { expansionFeature } from '../features/expansion'
 import { inflowFeature } from '../features/inflow'
 import { starFormationFeature } from '../features/starFormation'
@@ -14,16 +15,29 @@ import { AutoGravity } from '../sim/autoGravity'
 import { Kind } from '../sim/bodies'
 import type { FrameData, FrameStats, ToWorker } from './protocol'
 
-export function createGameRegion(seed: number): Region {
-  return new Region(seed, GAME_SIM, { solver: new AutoGravity() })
-    .install(cosmicBangFeature)
-    .install(expansionFeature())
-    .install(collisionsFeature)
-    .install(dustCapFeature)
-    .install(accretionFeature)
-    .install(coolingFeature)
-    .install(starFormationFeature)
-    .install(inflowFeature)
+export interface GameRegionOptions {
+  disable?: string[]
+}
+
+export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
+  const off = new Set(options.disable ?? [])
+  const region = new Region(seed, GAME_SIM, { solver: new AutoGravity() })
+  const features: Feature[] = [
+    cosmicBangFeature,
+    expansionFeature(),
+    collisionsFeature,
+    dustCapFeature,
+    accretionFeature,
+    coolingFeature,
+    starFormationFeature,
+    inflowFeature,
+  ]
+  for (const feature of features) {
+    if (!off.has(feature.id)) {
+      region.install(feature)
+    }
+  }
+  return region
 }
 
 export interface SimHostOptions {

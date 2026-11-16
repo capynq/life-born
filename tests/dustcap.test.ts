@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test'
-import { DUST_CAP, GAME_SIM, LIMITS } from '../src/config'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { ACCRETION, DUST_CAP, GAME_SIM, LIMITS } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
 import { collisionsFeature } from '../src/features/collisions'
@@ -102,23 +102,50 @@ describe('dust cap ejecta', () => {
     const region = makeRegion()
     setCap(region, 400)
     const caps: number[] = []
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 25; k++) {
       growCap(region)
       caps.push(dustCap(region))
     }
-    expect(caps).toEqual([600, 900, 1350, 2025, 2500, 2500])
+    expect(caps).toEqual([
+      441, 486, 535, 589, 648, 713, 785, 864, 951, 1047, 1152, 1268, 1395, 1535, 1689, 1858, 2044, 2249, 2474, 2500, 2500,
+      2500, 2500, 2500, 2500,
+    ])
     const grew = region.events.drain().flatMap((e) => (e.type === 'capGrew' ? [e] : []))
     expect(grew.map((e) => [e.cap, e.previous])).toEqual([
-      [600, 400],
-      [900, 600],
-      [1350, 900],
-      [2025, 1350],
-      [2500, 2025],
+      [441, 400],
+      [486, 441],
+      [535, 486],
+      [589, 535],
+      [648, 589],
+      [713, 648],
+      [785, 713],
+      [864, 785],
+      [951, 864],
+      [1047, 951],
+      [1152, 1047],
+      [1268, 1152],
+      [1395, 1268],
+      [1535, 1395],
+      [1689, 1535],
+      [1858, 1689],
+      [2044, 1858],
+      [2249, 2044],
+      [2474, 2249],
+      [2500, 2474],
     ])
   })
 })
 
 describe('star-star collisions', () => {
+  let savedHitScale = 1
+  beforeEach(() => {
+    savedHitScale = ACCRETION.starHitScale
+    Object.assign(ACCRETION, { starHitScale: 1 })
+  })
+  afterEach(() => {
+    Object.assign(ACCRETION, { starHitScale: savedHitScale })
+  })
+
   test('two stars burst into fine ejecta with mass, momentum and cap growth conserved', () => {
     const region = makeRegion()
     setCap(region, 400)
@@ -137,7 +164,7 @@ describe('star-star collisions', () => {
     expect(Math.abs(bodies.totalMass() - 45)).toBeLessThan(1e-9)
     const after = bodies.momentum()
     expect(Math.hypot(after.px - before.px, after.py - before.py)).toBeLessThanOrEqual(1e-9 * (20 + 25))
-    expect(dustCap(region)).toBe(600)
+    expect(dustCap(region)).toBe(441)
 
     const events = region.events.drain()
     expect(events.filter((e) => e.type === 'starCollision')).toHaveLength(1)

@@ -1,5 +1,5 @@
-import { describe, expect, test } from 'bun:test'
-import { BANG, COSMIC, GAME_SIM, INFLOW, LIMITS } from '../src/config'
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { BANG, COOLING, COSMIC, GAME_SIM, INFLOW, LIMITS, STAR_FORMATION } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
 import { bangEpoch } from '../src/features/bang'
@@ -114,6 +114,15 @@ describe('pairsWithin', () => {
 })
 
 describe('gas cooling', () => {
+  let savedMinDark = 0
+  beforeEach(() => {
+    savedMinDark = COOLING.minDarkMass
+    Object.assign(COOLING, { minDarkMass: 0 })
+  })
+  afterEach(() => {
+    Object.assign(COOLING, { minDarkMass: savedMinDark })
+  })
+
   test('cooling conserves momentum and shrinks the velocity dispersion', () => {
     const region = new Region(11, { G: 0, dt: 1 / 30, softening: 4 }).install(coolingFeature)
     const rng = new Rng(11)
@@ -139,6 +148,15 @@ describe('gas cooling', () => {
 })
 
 describe('star formation', () => {
+  let savedMinDark = 0
+  beforeEach(() => {
+    savedMinDark = STAR_FORMATION.minDarkMass
+    Object.assign(STAR_FORMATION, { minDarkMass: 0 })
+  })
+  afterEach(() => {
+    Object.assign(STAR_FORMATION, { minDarkMass: savedMinDark })
+  })
+
   function denseRegion(sigma: number): Region {
     const region = new Region(21, { G: 0, dt: 1 / 30, softening: 4 }).install(starFormationFeature)
     const rng = new Rng(21)

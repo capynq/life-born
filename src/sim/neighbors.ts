@@ -1,5 +1,51 @@
 import type { Bodies } from './bodies'
 
+export interface MassGrid {
+  cell: number
+  cells: Map<string, number[]>
+}
+
+function cellKey(cx: number, cy: number): string {
+  return `${cx},${cy}`
+}
+
+export function buildMassGrid(b: Bodies, kind: number, cell: number): MassGrid {
+  const cells = new Map<string, number[]>()
+  for (let i = 0; i < b.count; i++) {
+    if (b.kind[i] !== kind) {
+      continue
+    }
+    const key = cellKey(Math.floor(b.x[i] / cell), Math.floor(b.y[i] / cell))
+    const members = cells.get(key)
+    if (members) {
+      members.push(i)
+    } else {
+      cells.set(key, [i])
+    }
+  }
+  return { cell, cells }
+}
+
+export function massWithin(grid: MassGrid, b: Bodies, x: number, y: number, radius: number): number {
+  const cx = Math.floor(x / grid.cell)
+  const cy = Math.floor(y / grid.cell)
+  let total = 0
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const members = grid.cells.get(cellKey(cx + dx, cy + dy))
+      if (!members) {
+        continue
+      }
+      for (const j of members) {
+        if (Math.hypot(b.x[j] - x, b.y[j] - y) < radius) {
+          total += b.mass[j]
+        }
+      }
+    }
+  }
+  return total
+}
+
 export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance: number): Uint32Array {
   const members: number[] = []
   for (let i = 0; i < b.count; i++) {
