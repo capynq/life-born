@@ -7,7 +7,23 @@ import { halos, type Halo } from '../src/sim/fof'
 import { createGameRegion } from '../src/worker/simHost'
 
 const env = process.env
-const SEEDS = env.SEEDS !== undefined ? env.SEEDS.split(',').map((s) => Number(s.trim())) : [1, 2, 3]
+
+function parseSeeds(raw: string | undefined): number[] {
+  if (raw === undefined) {
+    return [1, 2, 3]
+  }
+  return raw.split(',').flatMap((part) => {
+    const range = /^\s*(\d+)\s*\.\.\s*(\d+)\s*$/.exec(part)
+    if (range !== null) {
+      const lo = Number(range[1])
+      const hi = Number(range[2])
+      return Array.from({ length: hi - lo + 1 }, (_, k) => lo + k)
+    }
+    return [Number(part.trim())]
+  })
+}
+
+const SEEDS = parseSeeds(env.SEEDS)
 const SIM_SECONDS = env.DURATION !== undefined ? Number(env.DURATION) : 600
 const DISABLE = env.DISABLE !== undefined ? env.DISABLE.split(',').map((s) => s.trim()).filter((s) => s.length > 0) : []
 
@@ -31,6 +47,7 @@ function override(name: string, target: object, key: string): void {
 }
 
 override('STAR_HIT', ACCRETION, 'starHitScale')
+override('STAR_STICK', ACCRETION, 'starStick')
 override('INFLOW_RATE', INFLOW, 'baseRate')
 override('MIN_WAVELENGTH', COSMIC, 'minWavelength')
 override('MAX_WAVELENGTH', COSMIC, 'maxWavelength')
@@ -50,6 +67,7 @@ override('EJECTA_FLOOR', DUST_CAP, 'ejectaSpeed')
 override('EJECTA_ESCAPE', DUST_CAP, 'ejectaEscapeFactor')
 override('BH_STICK', BLACK_HOLE, 'absorbStick')
 override('BH_HIT', BLACK_HOLE, 'radiusScale')
+override('BH_FORM', BLACK_HOLE, 'formationMass')
 override('HALO_DRAG', COOLING, 'haloDrag')
 override('HALO_DRAG_MIN_DARK', COOLING, 'haloDragMinDark')
 if (env.INFLOW_MODE !== undefined) {
@@ -74,6 +92,8 @@ if (env.HALO_DRAG_MODE !== undefined) {
 const SNAP_SECONDS = 30
 const HALO_MIN_MEMBERS = 20
 const HALO_LINKING = 0.2
+const YOUNG_AGE = 10
+const NEAR_HOLE = 20
 
 const TARGET = {
   firstStarMin: 10,
@@ -129,6 +149,11 @@ interface Birth {
 
 interface Collision extends Birth {
   remnantKind: number
+  mass: number
+  youngAge: number
+  oldAge: number
+  speedRatio: number
+  holeDistance: number
 }
 
 interface SeedResult {
@@ -140,8 +165,10 @@ interface SeedResult {
   collisions: number
   inCollisions: number
   remnants: Map<string, number>
+  log: Collision[]
   snapshots: Map<number, Snapshot>
   end: Snapshot
+  endStarMasses: number[]
   stepMs: number
   ledger: StarLedger
 }
@@ -220,6 +247,17 @@ function massByKind(region: Region): KindMass {
     }
   }
   return totals
+}
+
+function starMasses(region: Region): number[] {
+  const { bodies } = region
+  const out: number[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] === Kind.Star) {
+      out.push(bodies.mass[i])
+    }
+  }
+  return out
 }
 
 function holeStats(region: Region, found: Halo[]): HoleStats {
@@ -333,7 +371,17 @@ function runSeed(seed: number): SeedResult {
         births.push({ t: event.time, x: event.x, y: event.y })
       }
       if (event.type === 'starCollision') {
-        collisions.push({ t: event.time, x: event.x, y: event.y, remnantKind: event.remnantKind })
+        collisions.push({
+          t: event.time,
+          x: event.x,
+          y: event.y,
+          remnantKind: event.remnantKind,
+          mass: event.mass,
+          youngAge: event.youngAge,
+          oldAge: event.oldAge,
+          speedRatio: event.speedRatio,
+          holeDistance: event.holeDistance,
+        })
         const label = kindLabel(event.remnantKind)
         remnants.set(label, (remnants.get(label) ?? 0) + 1)
       }
@@ -355,17 +403,31 @@ function runSeed(seed: number): SeedResult {
     collisions: collisions.length,
     inCollisions: countInHalos(snapshots, collisions),
     remnants,
+    log: collisions,
     snapshots,
     end: snapshotOf(region),
+    endStarMasses: starMasses(region),
     stepMs: stepMs / totalSteps,
     ledger: { ...starLedger(region) },
   }
 }
 
-function median(values: number[]): number {
+function quantile(values: number[], q: number): number {
+  if (values.length === 0) {
+    return NaN
+  }
   const sorted = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+  const pos = (sorted.length - 1) * q
+  const lo = Math.floor(pos)
+  const hi = Math.ceil(pos)
+  if (sorted[lo] === sorted[hi]) {
+    return sorted[lo]
+  }
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo)
+}
+
+function median(values: number[]): number {
+  return quantile(values, 0.5)
 }
 
 function formatTime(seconds: number): string {
@@ -374,6 +436,16 @@ function formatTime(seconds: number): string {
 
 function formatFraction(value: number | undefined): string {
   return value === undefined || Number.isNaN(value) ? 'n/a' : value.toFixed(3)
+}
+
+function fmt(x: number): string {
+  if (Number.isNaN(x)) {
+    return 'n/a'
+  }
+  if (!Number.isFinite(x)) {
+    return x > 0 ? 'never' : '-inf'
+  }
+  return Number.isInteger(x) ? String(x) : x.toFixed(3)
 }
 
 function snapAt(r: SeedResult, t: number): Snapshot | undefined {
@@ -394,6 +466,60 @@ function topCounts(s: Snapshot | undefined): string {
 
 function formatRemnants(map: Map<string, number>): string {
   return [...map.entries()].map(([k, v]) => `${k}:${v}`).join(' ') || 'none'
+}
+
+interface LogStats {
+  young: number
+  nearBh: number
+  mass: number
+  speed: number
+  oldAge: number
+}
+
+function logStats(log: Collision[]): LogStats {
+  const n = log.length
+  return {
+    young: n === 0 ? NaN : log.filter((c) => c.youngAge < YOUNG_AGE).length / n,
+    nearBh: n === 0 ? NaN : log.filter((c) => c.holeDistance < NEAR_HOLE).length / n,
+    mass: median(log.map((c) => c.mass)),
+    speed: median(log.map((c) => c.speedRatio)),
+    oldAge: median(log.map((c) => c.oldAge)),
+  }
+}
+
+function formatLog(s: LogStats): string {
+  return `young<${YOUNG_AGE}s ${formatFraction(s.young)} nearBH<${NEAR_HOLE} ${formatFraction(s.nearBh)} mass-med ${fmt(s.mass)} speed/esc-med ${formatFraction(s.speed)} old-age-med ${fmt(s.oldAge)}`
+}
+
+function seedMetrics(r: SeedResult): Record<string, number> {
+  const { masses: m, holes: h } = r.end
+  const baryons = m.dust + m.star + m.bh
+  const stats = logStats(r.log)
+  return {
+    'first-star': r.firstStar,
+    'cap-max': r.capMax,
+    'stars@300': snapAt(r, 300)?.stars ?? NaN,
+    'stars@end': r.end.stars,
+    'largest-galaxy': r.end.largestGalaxy,
+    'stars-in-halos': r.end.starsInHalos,
+    'gas-in-halos': r.end.gasInHalos,
+    collisions: r.collisions,
+    bodies: r.end.bodies,
+    'bh-count': h.count,
+    'bh-mass': h.mass,
+    'share-dust': m.dust / baryons,
+    'share-star': m.star / baryons,
+    'share-bh': m.bh / baryons,
+    'star-mass-p50': quantile(r.endStarMasses, 0.5),
+    'star-mass-p90': quantile(r.endStarMasses, 0.9),
+    'bh-formations': r.log.filter((c) => c.remnantKind === Kind.BlackHole).length,
+    'bh-absorbed': r.ledger.blackHoleAbsorbed,
+    'young-under-10s': stats.young,
+    'near-bh-20': stats.nearBh,
+    'collision-mass-med': stats.mass,
+    'collision-speed-med': stats.speed,
+    'collision-old-age-med': stats.oldAge,
+  }
 }
 
 function formatSeed(r: SeedResult): string {
@@ -437,8 +563,8 @@ function knobSummary(): string {
     `cosmic lambda[${COSMIC.minWavelength},${COSMIC.maxWavelength}] spectral ${COSMIC.spectralIndex} disp ${COSMIC.displacementRms} hubble ${COSMIC.hubbleFraction}`,
     `expansion lambda ${EXPANSION.lambda}`,
     `cap growth ${DUST_CAP.growth} ejecta floor ${DUST_CAP.ejectaSpeed} escape ${DUST_CAP.ejectaEscapeFactor}`,
-    `starHitScale ${ACCRETION.starHitScale}`,
-    `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale}`,
+    `starHitScale ${ACCRETION.starHitScale} starStick ${ACCRETION.starStick}`,
+    `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale} formMass ${BLACK_HOLE.formationMass}`,
     `star-formation minDark ${STAR_FORMATION.minDarkMass} darkRadius ${STAR_FORMATION.darkRadius}`,
     `cooling minDark ${COOLING.minDarkMass} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
     `inflow mode ${INFLOW.mode} speed ${INFLOW.speedMode} baseRate ${INFLOW.baseRate} targets ${INFLOW.targets} haloDistance ${INFLOW.haloDistance} bound ${INFLOW.boundFactor} spin ${INFLOW.spinFactor}`,
@@ -467,6 +593,16 @@ function ledgerLine(r: SeedResult): string {
   ].join('  ')
 }
 
+function collisionLine(r: SeedResult): string {
+  const starMass = r.endStarMasses
+  return [
+    `seed ${r.seed} collision-log`,
+    formatLog(logStats(r.log)),
+    `star-mass min ${fmt(Math.min(...starMass))} p50 ${fmt(quantile(starMass, 0.5))} p90 ${fmt(quantile(starMass, 0.9))} max ${fmt(Math.max(...starMass))}`,
+    `bh-formations ${r.log.filter((c) => c.remnantKind === Kind.BlackHole).length}`,
+  ].join('  ')
+}
+
 const results: SeedResult[] = []
 console.log(
   `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${COSMIC.dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
@@ -477,6 +613,7 @@ for (const seed of SEEDS) {
   results.push(result)
   console.log(formatSeed(result))
   console.log(ledgerLine(result))
+  console.log(collisionLine(result))
 }
 
 const medFirst = median(results.map((r) => r.firstStar))
@@ -528,4 +665,26 @@ console.log(
     `ledger residual max ${Math.max(...results.map((r) => Math.abs(r.end.stars - expectedStars(r))))}`,
     `mass residual max ${Math.max(...results.map((r) => Math.abs(massResidual(r.end)))).toFixed(6)}`,
   ].join('  |  '),
+)
+
+const perSeed = results.map(seedMetrics)
+const metricKeys = Object.keys(perSeed[0] ?? {})
+const spreadOf = (key: string): [number, number, number] => {
+  const values = perSeed.map((row) => row[key])
+  return [quantile(values, 0.5), quantile(values, 0.25), quantile(values, 0.75)]
+}
+console.log(`spread over ${results.length} seeds, median [p25-p75]:`)
+for (const key of metricKeys) {
+  const [med, p25, p75] = spreadOf(key)
+  console.log(`  ${key} ${fmt(med)} [${fmt(p25)}-${fmt(p75)}]`)
+}
+const pooled = logStats(results.flatMap((r) => r.log))
+console.log(`pooled collision-log (n=${results.reduce((sum, r) => sum + r.log.length, 0)}): ${formatLog(pooled)}`)
+console.log(
+  `metrics-json ${JSON.stringify({
+    seeds: SEEDS,
+    duration: SIM_SECONDS,
+    perSeed: Object.fromEntries(metricKeys.map((key) => [key, perSeed.map((row) => row[key])])),
+    pooled,
+  })}`,
 )

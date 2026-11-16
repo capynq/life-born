@@ -5,10 +5,17 @@ import { Kind } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { noteRemnantStar } from './starLedger'
 
+export interface StarCollisionLog {
+  youngAge: number
+  oldAge: number
+  speedRatio: number
+  holeDistance: number
+}
+
 declare module '../engine/events' {
   interface EventMap {
     capGrew: { cap: number; previous: number }
-    starCollision: { x: number; y: number; mass: number; ejecta: number; remnantKind: number }
+    starCollision: { x: number; y: number; mass: number; ejecta: number; remnantKind: number } & StarCollisionLog
   }
 }
 

@@ -158,6 +158,21 @@ describe('black hole capture', () => {
       expect(Math.abs(slow.bodies.totalMass() - 212)).toBeLessThan(1e-9)
     })
   })
+
+  test('with absorbStick 0 a slow star touching a hole is not absorbed, while absorbStick 1 absorbs the same pair', () => {
+    withKnobs(BLACK_HOLE, { absorbStick: 0, radiusScale: 1 }, () => {
+      const held = holeAndStar(0.5)
+      held.step()
+      expect(held.bodies.count).toBe(2)
+      expect(held.bodies.kind[held.bodies.indexOf(2)]).toBe(Kind.Star)
+      expect(held.bodies.mass[held.bodies.indexOf(1)]).toBe(200)
+    })
+    withKnobs(BLACK_HOLE, { absorbStick: 1, radiusScale: 1 }, () => {
+      const control = holeAndStar(0.5)
+      control.step()
+      expect(control.bodies.count).toBe(1)
+    })
+  })
 })
 
 describe('halo drag', () => {

@@ -160,6 +160,10 @@ describe('ToastPolicy', () => {
     mass: 30,
     ejecta: 4,
     remnantKind,
+    youngAge: 0,
+    oldAge: 0,
+    speedRatio: 0,
+    holeDistance: Infinity,
   })
 
   test('first star, quiet middle, then the tenth-star milestone', () => {

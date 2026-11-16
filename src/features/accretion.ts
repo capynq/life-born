@@ -6,7 +6,7 @@ import type { System } from '../engine/systems'
 import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
-import { emitEjecta, noteStarCollision, spawnRemnant } from './dustCap'
+import { emitEjecta, noteStarCollision, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteStarAbsorbed, noteStarStarCollision } from './starLedger'
 
 declare module '../engine/events' {
@@ -119,6 +119,22 @@ const starDust: InteractionHandler = (region, star, dust) => {
   absorb(region, star, dust)
 }
 
+function starCollisionLog(region: Region, i: number, j: number, x: number, y: number): StarCollisionLog {
+  const { bodies } = region
+  let holeDistance = Infinity
+  for (let k = 0; k < bodies.count; k++) {
+    if (bodies.kind[k] === Kind.BlackHole) {
+      holeDistance = Math.min(holeDistance, Math.hypot(bodies.x[k] - x, bodies.y[k] - y))
+    }
+  }
+  return {
+    youngAge: Math.min(bodies.age[i], bodies.age[j]),
+    oldAge: Math.max(bodies.age[i], bodies.age[j]),
+    speedRatio: relativeSpeed(bodies, i, j) / escapeSpeed(region, i, j),
+    holeDistance,
+  }
+}
+
 const starStar: InteractionHandler = (region, i, j) => {
   const { bodies } = region
   if (Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i]) > ACCRETION.starHitScale * (bodies.radius[i] + bodies.radius[j])) {
@@ -133,6 +149,7 @@ const starStar: InteractionHandler = (region, i, j) => {
   const vy = (mi * bodies.vy[i] + mj * bodies.vy[j]) / total
   const separation = bodies.radius[i] + bodies.radius[j]
   const ejectaSpeed = Math.max(DUST_CAP.ejectaSpeed, DUST_CAP.ejectaEscapeFactor * escapeSpeed(region, i, j))
+  const log = starCollisionLog(region, i, j, x, y)
   region.removeBody(Math.max(i, j))
   region.removeBody(Math.min(i, j))
   noteStarStarCollision(region)
@@ -145,7 +162,7 @@ const starStar: InteractionHandler = (region, i, j) => {
     : spawnRemnant(region, x, y, vx, vy, ejecta.remnantMass)
   noteStarCollision(region)
   const remnantKind = remnantId === null ? -1 : bodies.kind[bodies.indexOf(remnantId)]
-  region.events.emit('starCollision', { x, y, mass: total, ejecta: ejecta.emitted, remnantKind })
+  region.events.emit('starCollision', { x, y, mass: total, ejecta: ejecta.emitted, remnantKind, ...log })
 }
 
 const igniteSystem: System = {
