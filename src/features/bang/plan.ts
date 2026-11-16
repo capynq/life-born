@@ -1,4 +1,5 @@
 import { BANG } from '../../config'
+import { Kind } from '../../sim/bodies'
 import type { Rng } from '../../sim/rng'
 
 export interface BangPlan {
@@ -6,6 +7,8 @@ export interface BangPlan {
   ty: Float64Array
   vx: Float64Array
   vy: Float64Array
+  kind: Uint8Array
+  mass: Float64Array
 }
 
 export interface HaloParams {
@@ -55,8 +58,10 @@ export function planBigBang(
   const ty = new Float64Array(count)
   const vx = new Float64Array(count)
   const vy = new Float64Array(count)
+  const kind = new Uint8Array(count).fill(Kind.Dust)
+  const mass = new Float64Array(count).fill(1)
   if (count === 0) {
-    return { tx, ty, vx, vy }
+    return { tx, ty, vx, vy, kind, mass }
   }
 
   const clumpTotal = rng.int(params.clumpCountMin, params.clumpCountMax + 1)
@@ -157,5 +162,5 @@ export function planBigBang(
     vy[i] -= meanVy
   }
 
-  return { tx, ty, vx, vy }
+  return { tx, ty, vx, vy, kind, mass }
 }

@@ -3,9 +3,16 @@ import { Kind } from '../../sim/bodies'
 import { defineFeature, type Feature } from '../../engine/feature'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
-import { planBigBang, type HaloParams } from './plan'
+import { planBigBang, type BangPlan, type HaloParams } from './plan'
 
 export type Epoch = 'singularity' | 'inflation' | 'cosmos'
+
+export type BangPlanner = (region: Region, count: number) => BangPlan
+
+export interface BangFeatureOptions {
+  inflationDuration?: number
+  id?: string
+}
 
 interface Inflation {
   ids: Uint32Array
@@ -38,33 +45,12 @@ function haloParams(region: Region): HaloParams | undefined {
   return region.installed.includes('halo') ? (region.featureState.halo as HaloParams) : undefined
 }
 
-export function bangEpoch(region: Region): Epoch {
-  return bangState(region).epoch
+function classicPlanner(region: Region, count: number): BangPlan {
+  return planBigBang(region.rng, count, region.config.G, haloParams(region))
 }
 
-function startBang(region: Region, count: number): void {
-  const plan = planBigBang(region.rng, count, region.config.G, haloParams(region))
-  const ids = new Uint32Array(count)
-  for (let i = 0; i < count; i++) {
-    const tx = plan.tx[i]
-    const ty = plan.ty[i]
-    const r = Math.hypot(tx, ty)
-    const scale = r > POSITION_EPSILON ? BANG_SPAWN_RADIUS / r : 0
-    ids[i] = region.addBody({ kind: Kind.Dust, x: tx * scale, y: ty * scale, mass: 1 })
-  }
-  const state = bangState(region)
-  state.inflation = {
-    ids,
-    tx: plan.tx,
-    ty: plan.ty,
-    fvx: plan.vx,
-    fvy: plan.vy,
-    elapsed: 0,
-    duration: BANG.inflationDuration,
-  }
-  state.epoch = 'inflation'
-  region.events.emit('bang', { count })
-  region.markAccelDirty()
+export function bangEpoch(region: Region): Epoch {
+  return bangState(region).epoch
 }
 
 function placeInflation(region: Region, inflation: Inflation, scale: number, velocities: boolean): void {
@@ -81,25 +67,27 @@ function placeInflation(region: Region, inflation: Inflation, scale: number, vel
   }
 }
 
-const inflationSystem: System = {
-  id: 'bang.inflation',
-  phase: 'pre',
-  order: 0,
-  update(region: Region, dt: number): void {
-    const state = bangState(region)
-    const inflation = state.inflation
-    if (state.epoch !== 'inflation' || !inflation) {
-      return
-    }
-    inflation.elapsed += dt
-    if (inflation.elapsed < inflation.duration) {
-      placeInflation(region, inflation, easeOutCubic(inflation.elapsed / inflation.duration), false)
-      return
-    }
-    placeInflation(region, inflation, 1, true)
-    state.epoch = 'cosmos'
-    region.events.emit('inflationEnd', {})
-  },
+function inflationSystem(): System {
+  return {
+    id: 'bang.inflation',
+    phase: 'pre',
+    order: 0,
+    update(region: Region, dt: number): void {
+      const state = bangState(region)
+      const inflation = state.inflation
+      if (state.epoch !== 'inflation' || !inflation) {
+        return
+      }
+      inflation.elapsed += dt
+      if (inflation.elapsed < inflation.duration) {
+        placeInflation(region, inflation, easeOutCubic(inflation.elapsed / inflation.duration), false)
+        return
+      }
+      placeInflation(region, inflation, 1, true)
+      state.epoch = 'cosmos'
+      region.events.emit('inflationEnd', {})
+    },
+  }
 }
 
 const settleSystem: System = {
@@ -117,19 +105,55 @@ const settleSystem: System = {
   },
 }
 
-export const bangFeature: Feature = defineFeature({
-  id: 'bang',
-  systems: [inflationSystem, settleSystem],
-  commands: {
-    bang: (region: Region, command: { type: 'bang'; count?: number }): void => {
-      if (bangState(region).epoch !== 'singularity' || region.bodies.count !== 0) {
-        return
-      }
-      startBang(region, command.count ?? BANG.initialDust)
+function startBang(region: Region, planner: BangPlanner, duration: number, count: number): void {
+  const plan = planner(region, count)
+  const n = plan.tx.length
+  const ids = new Uint32Array(n)
+  for (let i = 0; i < n; i++) {
+    const tx = plan.tx[i]
+    const ty = plan.ty[i]
+    const r = Math.hypot(tx, ty)
+    const scale = r > POSITION_EPSILON ? BANG_SPAWN_RADIUS / r : 0
+    ids[i] = region.addBody({
+      kind: plan.kind[i] as Kind,
+      x: tx * scale,
+      y: ty * scale,
+      mass: plan.mass[i],
+    })
+  }
+  const state = bangState(region)
+  state.inflation = {
+    ids,
+    tx: plan.tx,
+    ty: plan.ty,
+    fvx: plan.vx,
+    fvy: plan.vy,
+    elapsed: 0,
+    duration,
+  }
+  state.epoch = 'inflation'
+  region.events.emit('bang', { count: n })
+  region.markAccelDirty()
+}
+
+export function createBangFeature(planner: BangPlanner, options: BangFeatureOptions = {}): Feature {
+  const duration = options.inflationDuration ?? BANG.inflationDuration
+  return defineFeature({
+    id: options.id ?? 'bang',
+    systems: [inflationSystem(), settleSystem],
+    commands: {
+      bang: (region: Region, command: { type: 'bang'; count?: number }): void => {
+        if (bangState(region).epoch !== 'singularity' || region.bodies.count !== 0) {
+          return
+        }
+        startBang(region, planner, duration, command.count ?? BANG.initialDust)
+      },
     },
-  },
-  init(region: Region): void {
-    region.physicsEnabled = false
-    bangState(region)
-  },
-})
+    init(region: Region): void {
+      region.physicsEnabled = false
+      bangState(region)
+    },
+  })
+}
+
+export const bangFeature: Feature = createBangFeature(classicPlanner)

@@ -1,13 +1,22 @@
-import { SIM } from '../config'
+import { GAME_SIM } from '../config'
 import { accretionFeature } from '../features/accretion'
-import { bangEpoch, bangFeature } from '../features/bang'
+import { bangEpoch } from '../features/bang'
+import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
-import { haloFeature } from '../features/halo'
+import { expansionFeature } from '../features/expansion'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
 import { AutoGravity } from '../sim/autoGravity'
 import { Kind } from '../sim/bodies'
 import type { FrameData, FrameStats, ToWorker } from './protocol'
+
+export function createGameRegion(seed: number): Region {
+  return new Region(seed, GAME_SIM, { solver: new AutoGravity() })
+    .install(cosmicBangFeature)
+    .install(expansionFeature())
+    .install(collisionsFeature)
+    .install(accretionFeature)
+}
 
 export interface SimHostOptions {
   seed: number
@@ -96,11 +105,7 @@ export class SimHost {
   constructor(options: SimHostOptions) {
     this.maxStepsPerTick = options.maxStepsPerTick ?? 12
     this.budgetMs = options.budgetMs ?? 10
-    this.region = new Region(options.seed, SIM, { solver: new AutoGravity() })
-      .install(haloFeature())
-      .install(bangFeature)
-      .install(collisionsFeature)
-      .install(accretionFeature)
+    this.region = createGameRegion(options.seed)
   }
 
   handle(message: ToWorker): void {

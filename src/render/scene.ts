@@ -2,7 +2,7 @@ import { Kind } from '../sim/bodies'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import type { Camera } from './camera'
-import { DustLayer } from './dust'
+import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
 import { Framebuffer } from './framebuffer'
 import { ACCRETION } from '../config'
@@ -15,6 +15,7 @@ export interface SceneState {
   epoch: 'singularity' | 'inflation' | 'cosmos'
   time: number
   realTime: number
+  showDarkMatter: boolean
 }
 
 const BLOOM_FACTOR = 4
@@ -35,6 +36,7 @@ export class SceneRenderer {
   readonly effects: Effects
   private readonly starfield: Starfield
   private readonly dust: DustLayer
+  private readonly darkMatter: DarkMatterLayer
 
   constructor(width: number, height: number, seed: number) {
     this.fb = new Framebuffer(width, height)
@@ -42,6 +44,7 @@ export class SceneRenderer {
     this.effects = new Effects()
     this.starfield = new Starfield(seed)
     this.dust = new DustLayer()
+    this.darkMatter = new DarkMatterLayer()
   }
 
   resize(width: number, height: number): void {
@@ -54,6 +57,9 @@ export class SceneRenderer {
     this.starfield.draw(fb, camera, state.realTime)
     if (state.epoch === 'singularity') {
       this.drawSingularity(camera, state.realTime)
+    }
+    if (state.showDarkMatter) {
+      this.darkMatter.draw(fb, view, camera)
     }
     this.dust.draw(fb, view, camera)
     this.drawBodies(view, camera, state.realTime)

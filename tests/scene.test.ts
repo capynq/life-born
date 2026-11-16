@@ -26,7 +26,7 @@ describe('SceneRenderer', () => {
   test('singularity is drawn at the origin with a palette-only framebuffer', () => {
     const scene = new SceneRenderer(WIDTH, HEIGHT, 1)
     const camera = centredCamera()
-    scene.draw(EMPTY_VIEW, camera, { epoch: 'singularity', time: 0, realTime: 0.3 })
+    scene.draw(EMPTY_VIEW, camera, { epoch: 'singularity', time: 0, realTime: 0.3, showDarkMatter: false })
 
     expect(scene.fb.get(100, 60)).toBe(C.white)
 
@@ -49,7 +49,12 @@ describe('SceneRenderer', () => {
     expect(bangEpoch(region)).toBe('cosmos')
 
     const scene = new SceneRenderer(WIDTH, HEIGHT, 2)
-    scene.draw(region.bodies, centredCamera(), { epoch: 'cosmos', time: region.time, realTime: 0.3 })
+    scene.draw(region.bodies, centredCamera(), {
+      epoch: 'cosmos',
+      time: region.time,
+      realTime: 0.3,
+      showDarkMatter: false,
+    })
 
     for (let i = 0; i < scene.fb.pixels.length; i++) {
       expect(scene.fb.pixels[i]).toBeLessThan(48)
@@ -67,7 +72,7 @@ describe('SceneRenderer', () => {
 
   test('the singularity is not drawn once the cosmos epoch begins', () => {
     const scene = new SceneRenderer(WIDTH, HEIGHT, 3)
-    scene.draw(EMPTY_VIEW, centredCamera(), { epoch: 'cosmos', time: 0, realTime: 0.3 })
+    scene.draw(EMPTY_VIEW, centredCamera(), { epoch: 'cosmos', time: 0, realTime: 0.3, showDarkMatter: false })
     expect(scene.fb.get(100, 60)).not.toBe(C.white)
   })
 })

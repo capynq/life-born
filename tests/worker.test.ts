@@ -1,28 +1,31 @@
 import { describe, expect, test } from 'bun:test'
-import { SIM } from '../src/config'
+import { COSMIC, GAME_SIM } from '../src/config'
 import { SimHost } from '../src/worker/simHost'
 import { frameTransferables, type FrameData } from '../src/worker/protocol'
 import type { SimEvent } from '../src/engine/events'
 
 const FRAME_MS = 1000 / 60
+const STEP_MS = 1000 * GAME_SIM.dt
+const TOTAL_BODIES = COSMIC.dmCount + 400
+const TOTAL_MASS = COSMIC.dmCount * COSMIC.dmMass + 400 * COSMIC.gasMass
 
 describe('SimHost', () => {
-  test('one real frame at speed 1 performs exactly one step', () => {
+  test('one step-length of real time at speed 1 performs exactly one step', () => {
     const host = new SimHost({ seed: 1, budgetMs: Infinity })
     host.speed = 1
-    const { frame } = host.tick(FRAME_MS)
+    const { frame } = host.tick(STEP_MS)
     expect(frame.steps).toBe(1)
     expect(host.region.steps).toBe(1)
     expect(frame.epoch).toBe('singularity')
     expect(frame.count).toBe(0)
   })
 
-  test('speed 4 for 100 ms performs 24 steps', () => {
+  test('speed 4 for 100 ms performs 4 * 0.1 / dt steps', () => {
     const host = new SimHost({ seed: 1, budgetMs: Infinity, maxStepsPerTick: 64 })
     host.speed = 4
     const before = host.region.steps
     host.tick(100)
-    expect(host.region.steps - before).toBe(24)
+    expect(host.region.steps - before).toBe(Math.round(0.4 / GAME_SIM.dt))
   })
 
   test('budget caps steps per tick and effectiveSpeed reflects the cap', () => {
@@ -31,7 +34,7 @@ describe('SimHost', () => {
     const first = host.tick(1000)
     expect(first.stats.stepsThisTick).toBe(8)
     expect(first.frame.steps).toBe(8)
-    expect(Math.abs(first.frame.effectiveSpeed - 8 / 60)).toBeLessThan(1e-9)
+    expect(Math.abs(first.frame.effectiveSpeed - 8 * GAME_SIM.dt)).toBeLessThan(1e-9)
 
     const second = host.tick(0)
     expect(second.stats.stepsThisTick).toBeLessThanOrEqual(8)
@@ -48,7 +51,7 @@ describe('SimHost', () => {
     expect(frame.effectiveSpeed).toBe(0)
   })
 
-  test('bang command conserves 400 mass, reaches cosmos epoch, emits one bang and one inflationEnd', () => {
+  test('cosmic bang conserves total mass, reaches cosmos epoch, emits one bang and one inflationEnd', () => {
     const host = new SimHost({ seed: 1, budgetMs: Infinity })
     host.speed = 1
     host.handle({ type: 'command', command: { type: 'bang' } })
@@ -62,13 +65,13 @@ describe('SimHost', () => {
     expect(frame).not.toBeNull()
     const f = frame as FrameData
     expect(f.count).toBeGreaterThan(0)
-    expect(f.count).toBeLessThanOrEqual(400)
+    expect(f.count).toBeLessThanOrEqual(TOTAL_BODIES)
     expect(f.dustCount).toBeLessThanOrEqual(f.count)
     let mass = 0
     for (let i = 0; i < f.count; i++) {
       mass += f.mass[i]
     }
-    expect(Math.abs(mass - 400)).toBeLessThanOrEqual(1e-3)
+    expect(Math.abs(mass - TOTAL_MASS)).toBeLessThanOrEqual(1e-3)
     expect(frame?.epoch).toBe('cosmos')
     expect(events.filter((e) => e.type === 'bang')).toHaveLength(1)
     expect(events.filter((e) => e.type === 'inflationEnd')).toHaveLength(1)
@@ -144,6 +147,6 @@ describe('SimHost', () => {
 describe('SimHost configuration', () => {
   test('uses the shared simulation config', () => {
     const host = new SimHost({ seed: 1 })
-    expect(host.region.config.dt).toBe(SIM.dt)
+    expect(host.region.config.dt).toBe(GAME_SIM.dt)
   })
 })

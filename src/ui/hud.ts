@@ -8,6 +8,7 @@ export interface HudInfo {
   effectiveSpeed: number
   fps: number
   stepMs: number
+  darkMatter: boolean
 }
 
 const UPDATE_INTERVAL_MS = 250
@@ -35,6 +36,7 @@ export class Hud {
   private readonly stars: HTMLDivElement
   private readonly speed: HTMLDivElement
   private readonly perf: HTMLDivElement
+  private readonly dark: HTMLDivElement
   private readonly hint: HTMLDivElement
   private lastWrite = Number.NEGATIVE_INFINITY
   private hintText: string | null = null
@@ -48,7 +50,9 @@ export class Hud {
     this.stars = element('line')
     this.speed = element('line')
     this.perf = element('line')
-    panel.append(title, this.clock, this.bodies, this.stars, this.speed, this.perf)
+    this.dark = element('line')
+    this.dark.hidden = true
+    panel.append(title, this.clock, this.bodies, this.stars, this.speed, this.perf, this.dark)
 
     this.hint = element('hint')
     this.hint.hidden = true
@@ -69,6 +73,8 @@ export class Hud {
         ? 'PAUSED'
         : `SPEED ${formatSpeed(info.speed)}x · EFF ${info.effectiveSpeed.toFixed(1)}x`
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
+    this.dark.hidden = !info.darkMatter
+    this.dark.textContent = info.darkMatter ? 'DM ON' : ''
   }
 
   setHint(text: string | null): void {

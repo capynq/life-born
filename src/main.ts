@@ -1,5 +1,5 @@
 import './ui/style.css'
-import { BANG } from './config'
+import { COSMIC } from './config'
 import { Kind } from './sim/bodies'
 import { Camera } from './render/camera'
 import { C } from './render/palette'
@@ -15,7 +15,7 @@ import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './
 
 const MIN_SPEED = 0.25
 const MAX_SPEED = 8
-const FIT_FRACTION = 0.42
+const FIT_FRACTION = 0.45
 const SINGULARITY_CLICK_RADIUS = 14
 const MAX_EXTRAPOLATION_S = 0.05
 const SHOCKWAVE_DURATION = 2.2
@@ -83,6 +83,7 @@ function start(): void {
 
   let speed = params.speed
   let lastSpeed = params.speed > 0 ? params.speed : 1
+  let showDarkMatter = false
   const setSpeed = (next: number): void => {
     speed = next
     if (next > 0) {
@@ -104,7 +105,7 @@ function start(): void {
   let artW = 1
   let artH = 1
   let fitted = false
-  const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / BANG.discRadius
+  const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / COSMIC.radius
 
   const resize = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio)
@@ -155,6 +156,9 @@ function start(): void {
           camera.x = 0
           camera.y = 0
           camera.zoom = fitZoom()
+          break
+        case 'd':
+          showDarkMatter = !showDarkMatter
           break
       }
     },
@@ -210,7 +214,7 @@ function start(): void {
           y: 0,
           born: realTime,
           duration: SHOCKWAVE_DURATION,
-          maxRadius: BANG.discRadius * 1.1,
+          maxRadius: COSMIC.radius * 1.1,
           color: C.ice,
         })
         scene.effects.add({
@@ -241,7 +245,7 @@ function start(): void {
     if (frame) {
       view = epoch === 'cosmos' ? extrapolatedView(frame, now) : frame
     }
-    const state: SceneState = { epoch, time: frame ? frame.time : 0, realTime }
+    const state: SceneState = { epoch, time: frame ? frame.time : 0, realTime, showDarkMatter }
 
     scene.draw(view, camera, state)
     presenter.present(scene.fb, scene.bloom)
@@ -255,6 +259,7 @@ function start(): void {
       effectiveSpeed: frame ? frame.effectiveSpeed : 0,
       fps,
       stepMs: client.stats.stepMs,
+      darkMatter: showDarkMatter,
     })
     hud.setHint(epoch === 'singularity' ? 'click the singularity' : null)
 

@@ -34,4 +34,24 @@ export const LIMITS = { maxBodies: 5000, maxDust: 2500 } as const
 
 export const COLLISION = { cellSize: 16 } as const
 
-export const ACCRETION = { stick: 2.0, damp: 0.15, starMass: 12 } as const
+export const ACCRETION = { stick: 2.6, damp: 0.15, starMass: 12 } as const
+
+export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4 } as const
+
+export const COSMIC = {
+  radius: 1200,
+  dmCount: 1000,
+  dmMass: 15,
+  gasMass: 2.5,
+  modes: 32,
+  minWavelength: 150,
+  maxWavelength: 900,
+  spectralIndex: 1.0,
+  displacementRms: 0.05,
+  growthRate: 0.05,
+  hubbleFraction: 0.8,
+  spinFraction: 0.3,
+  inflationDuration: 1.5,
+} as const
+
+export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness: 0.001 } as const
