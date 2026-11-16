@@ -1,0 +1,80 @@
+@import '@fontsource/pixelify-sans/400.css';
+
+:root {
+  color-scheme: dark;
+}
+
+#view {
+  touch-action: none;
+}
+
+#ui {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.panel {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  pointer-events: auto;
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 16px;
+  line-height: 1.25;
+  color: #c0cbdc;
+  background: rgba(5, 6, 11, 0.72);
+  border: 2px solid #3a4466;
+  box-shadow: 0 0 0 2px #05060b, inset 0 0 0 2px #141a2e;
+  padding: 8px 12px;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+}
+
+.panel .title {
+  color: #9fe0e6;
+  margin-bottom: 4px;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 16px;
+  line-height: 1.25;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  color: #c0cbdc;
+  background: rgba(5, 6, 11, 0.72);
+  border: 2px solid #3a4466;
+  box-shadow: 0 0 0 2px #05060b, inset 0 0 0 2px #141a2e;
+  padding: 6px 12px;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  text-rendering: optimizeSpeed;
+  animation: hint-pulse 2.4s ease-in-out infinite;
+}
+
+.hint[hidden] {
+  display: none;
+}
+
+@keyframes hint-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 480px) {
+  .panel,
+  .hint {
+    font-size: 14px;
+  }
+}

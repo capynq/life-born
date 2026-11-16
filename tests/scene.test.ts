@@ -1,0 +1,98 @@
+import { describe, expect, test } from 'bun:test'
+import { SIM } from '../src/config'
+import { bangEpoch, bangFeature } from '../src/features/bang'
+import { haloFeature } from '../src/features/halo'
+import { Camera } from '../src/render/camera'
+import { SceneRenderer } from '../src/render/scene'
+import { C, RAMP } from '../src/render/palette'
+import { Region } from '../src/engine/region'
+import { parseParams } from '../src/ui/params'
+
+const WIDTH = 200
+const HEIGHT = 120
+const EMPTY_VIEW = { count: 0, kind: new Uint8Array(0), x: new Float64Array(0), y: new Float64Array(0), radius: new Float64Array(0) }
+const MAX_STEPS = 600
+
+function centredCamera(): Camera {
+  const camera = new Camera()
+  camera.setView(WIDTH, HEIGHT)
+  camera.zoom = 0.25
+  camera.x = 0
+  camera.y = 0
+  return camera
+}
+
+describe('SceneRenderer', () => {
+  test('singularity is drawn at the origin with a palette-only framebuffer', () => {
+    const scene = new SceneRenderer(WIDTH, HEIGHT, 1)
+    const camera = centredCamera()
+    scene.draw(EMPTY_VIEW, camera, { epoch: 'singularity', time: 0, realTime: 0.3 })
+
+    expect(scene.fb.get(100, 60)).toBe(C.white)
+
+    const bloomCentre = (15 * scene.bloom.width + 25) * 4
+    expect(scene.bloom.rgba[bloomCentre]).toBeGreaterThan(0)
+
+    for (let i = 0; i < scene.fb.pixels.length; i++) {
+      expect(scene.fb.pixels[i]).toBeLessThan(48)
+    }
+  })
+
+  test('a cosmos after the bang draws dust with palette indices only', () => {
+    const region = new Region(2, { ...SIM }).install(haloFeature()).install(bangFeature)
+    region.enqueue({ type: 'bang' })
+    let steps = 0
+    while (bangEpoch(region) !== 'cosmos' && steps < MAX_STEPS) {
+      region.step()
+      steps++
+    }
+    expect(bangEpoch(region)).toBe('cosmos')
+
+    const scene = new SceneRenderer(WIDTH, HEIGHT, 2)
+    scene.draw(region.bodies, centredCamera(), { epoch: 'cosmos', time: region.time, realTime: 0.3 })
+
+    for (let i = 0; i < scene.fb.pixels.length; i++) {
+      expect(scene.fb.pixels[i]).toBeLessThan(48)
+    }
+
+    let visible = 0
+    for (let i = 0; i < scene.fb.pixels.length; i++) {
+      const index = scene.fb.pixels[i]
+      if (index !== C.void && (RAMP.dust as readonly number[]).includes(index)) {
+        visible++
+      }
+    }
+    expect(visible).toBeGreaterThanOrEqual(50)
+  })
+
+  test('the singularity is not drawn once the cosmos epoch begins', () => {
+    const scene = new SceneRenderer(WIDTH, HEIGHT, 3)
+    scene.draw(EMPTY_VIEW, centredCamera(), { epoch: 'cosmos', time: 0, realTime: 0.3 })
+    expect(scene.fb.get(100, 60)).not.toBe(C.white)
+  })
+})
+
+describe('parseParams', () => {
+  test('reads explicit seed, autobang and speed', () => {
+    expect(parseParams('?seed=42&autobang=1&speed=4', () => 7)).toEqual({
+      seed: 42,
+      autobang: true,
+      speed: 4,
+      lab: null,
+    })
+  })
+
+  test('falls back to the random seed and clamps speed', () => {
+    const params = parseParams('?seed=abc&speed=99', () => 7)
+    expect(params.seed).toBe(7)
+    expect(params.speed).toBe(8)
+  })
+
+  test('defaults when no parameters are given', () => {
+    expect(parseParams('', () => 7)).toEqual({ seed: 7, autobang: false, speed: 1, lab: null })
+  })
+
+  test('reads the lab parameter', () => {
+    expect(parseParams('?lab=planets', () => 7).lab).toBe('planets')
+  })
+})

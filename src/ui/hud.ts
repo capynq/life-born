@@ -1,0 +1,83 @@
+export interface HudInfo {
+  time: number
+  epoch: string
+  count: number
+  dustCount: number
+  speed: number
+  effectiveSpeed: number
+  fps: number
+  stepMs: number
+}
+
+const UPDATE_INTERVAL_MS = 250
+
+function element(className: string): HTMLDivElement {
+  const node = document.createElement('div')
+  node.className = className
+  return node
+}
+
+function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  const minutes = Math.floor(total / 60)
+  const secs = total % 60
+  return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+function formatSpeed(speed: number): string {
+  return String(Math.round(speed * 100) / 100)
+}
+
+export class Hud {
+  private readonly clock: HTMLDivElement
+  private readonly bodies: HTMLDivElement
+  private readonly speed: HTMLDivElement
+  private readonly perf: HTMLDivElement
+  private readonly hint: HTMLDivElement
+  private lastWrite = Number.NEGATIVE_INFINITY
+  private hintText: string | null = null
+
+  constructor(root: HTMLElement) {
+    const panel = element('panel')
+    const title = element('title')
+    title.textContent = 'LIFE-BORN'
+    this.clock = element('line')
+    this.bodies = element('line')
+    this.speed = element('line')
+    this.perf = element('line')
+    panel.append(title, this.clock, this.bodies, this.speed, this.perf)
+
+    this.hint = element('hint')
+    this.hint.hidden = true
+    root.append(panel, this.hint)
+  }
+
+  update(info: HudInfo): void {
+    const now = performance.now()
+    if (now - this.lastWrite < UPDATE_INTERVAL_MS) {
+      return
+    }
+    this.lastWrite = now
+    this.clock.textContent = `T ${formatClock(info.time)}`
+    this.bodies.textContent = `BODIES ${info.count} · DUST ${info.dustCount}`
+    this.speed.textContent =
+      info.speed === 0
+        ? 'PAUSED'
+        : `SPEED ${formatSpeed(info.speed)}x · EFF ${info.effectiveSpeed.toFixed(1)}x`
+    this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
+  }
+
+  setHint(text: string | null): void {
+    if (text === this.hintText) {
+      return
+    }
+    this.hintText = text
+    if (text === null) {
+      this.hint.hidden = true
+      this.hint.textContent = ''
+      return
+    }
+    this.hint.textContent = text
+    this.hint.hidden = false
+  }
+}

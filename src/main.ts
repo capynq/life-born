@@ -1,4 +1,42 @@
-import { ART_SCALE, SPACE_COLOR } from './config'
+import './ui/style.css'
+import { BANG } from './config'
+import { Camera } from './render/camera'
+import { C } from './render/palette'
+import { Presenter } from './render/present'
+import { SceneRenderer, type SceneState } from './render/scene'
+import type { BodyView } from './render/view'
+import { SimClient } from './worker/client'
+import type { FrameData } from './worker/protocol'
+import { Hud } from './ui/hud'
+import { attachInput } from './ui/input'
+import { parseParams } from './ui/params'
+
+const MIN_SPEED = 0.25
+const MAX_SPEED = 8
+const FIT_FRACTION = 0.42
+const SINGULARITY_CLICK_RADIUS = 14
+const MAX_EXTRAPOLATION_S = 0.05
+const SHOCKWAVE_DURATION = 2.2
+const FLASH_DURATION = 1.2
+const FLASH_RADIUS = 40
+const FPS_SMOOTHING = 0.1
+const RANDOM_SEED_RANGE = 4294967296
+
+const EMPTY_VIEW: BodyView = {
+  count: 0,
+  kind: new Uint8Array(0),
+  x: new Float64Array(0),
+  y: new Float64Array(0),
+  radius: new Float64Array(0),
+}
+
+function requireElement(id: string): HTMLElement {
+  const element = document.getElementById(id)
+  if (!element) {
+    throw new Error(`Life-Born: element with id "${id}" was not found`)
+  }
+  return element
+}
 
 function requireCanvas(id: string): HTMLCanvasElement {
   const element = document.getElementById(id)
@@ -8,28 +46,166 @@ function requireCanvas(id: string): HTMLCanvasElement {
   return element
 }
 
-function requireContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
-  const context = canvas.getContext('2d')
-  if (!context) {
-    throw new Error('Life-Born: 2D rendering context is unavailable')
-  }
-  return context
-}
-
 function start(): void {
-  const canvas: HTMLCanvasElement = requireCanvas('view')
-  const context: CanvasRenderingContext2D = requireContext(canvas)
+  const params = parseParams(location.search, () => (Math.random() * RANDOM_SEED_RANGE) >>> 0)
+  const client = SimClient.create(params.seed)
+
+  let speed = params.speed
+  let lastSpeed = params.speed > 0 ? params.speed : 1
+  const setSpeed = (next: number): void => {
+    speed = next
+    if (next > 0) {
+      lastSpeed = next
+    }
+    client.setSpeed(next)
+  }
+  setSpeed(speed)
+  if (params.autobang) {
+    client.command({ type: 'bang' })
+  }
+
+  const canvas = requireCanvas('view')
+  const presenter = new Presenter(canvas)
+  const scene = new SceneRenderer(1, 1, params.seed)
+  const camera = new Camera()
+  const hud = new Hud(requireElement('ui'))
+
+  let artW = 1
+  let artH = 1
+  let fitted = false
+  const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / BANG.discRadius
 
   const resize = (): void => {
-    canvas.width = Math.ceil(window.innerWidth / ART_SCALE)
-    canvas.height = Math.ceil(window.innerHeight / ART_SCALE)
-    context.imageSmoothingEnabled = false
-    context.fillStyle = SPACE_COLOR
-    context.fillRect(0, 0, canvas.width, canvas.height)
+    const size = presenter.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio)
+    artW = size.artW
+    artH = size.artH
+    scene.resize(artW, artH)
+    camera.setView(artW, artH)
+    if (!fitted) {
+      fitted = true
+      camera.x = 0
+      camera.y = 0
+      camera.zoom = fitZoom()
+    }
   }
-
   resize()
   window.addEventListener('resize', resize)
+
+  attachInput(canvas, {
+    onPan: (dx, dy) => {
+      camera.panBy(dx, dy)
+    },
+    onZoom: (ax, ay, factor) => {
+      camera.zoomAt(ax, ay, factor)
+    },
+    onClick: (ax, ay) => {
+      const frame = client.latest
+      if (frame && frame.epoch !== 'singularity') {
+        return
+      }
+      const sx = camera.worldToScreenX(0)
+      const sy = camera.worldToScreenY(0)
+      if (Math.hypot(ax - sx, ay - sy) <= SINGULARITY_CLICK_RADIUS) {
+        client.command({ type: 'bang' })
+      }
+    },
+    onKey: (key) => {
+      switch (key) {
+        case ' ':
+          setSpeed(speed > 0 ? 0 : lastSpeed)
+          break
+        case ']':
+          setSpeed(Math.min(MAX_SPEED, (speed > 0 ? speed : lastSpeed) * 2))
+          break
+        case '[':
+          setSpeed(Math.max(MIN_SPEED, (speed > 0 ? speed : lastSpeed) / 2))
+          break
+        case '0':
+          camera.x = 0
+          camera.y = 0
+          camera.zoom = fitZoom()
+          break
+      }
+    },
+  })
+
+  let scratchX = new Float64Array(0)
+  let scratchY = new Float64Array(0)
+  const extrapolatedView = (frame: FrameData, now: number): BodyView => {
+    const n = frame.count
+    if (scratchX.length < n) {
+      scratchX = new Float64Array(Math.max(n, scratchX.length * 2))
+      scratchY = new Float64Array(scratchX.length)
+    }
+    const ahead =
+      Math.min(Math.max(0, now - client.latestReceivedAt) / 1000, MAX_EXTRAPOLATION_S) * frame.effectiveSpeed
+    for (let i = 0; i < n; i++) {
+      scratchX[i] = frame.x[i] + frame.vx[i] * ahead
+      scratchY[i] = frame.y[i] + frame.vy[i] * ahead
+    }
+    return { count: n, kind: frame.kind, x: scratchX, y: scratchY, radius: frame.radius }
+  }
+
+  let lastFrameMs = performance.now()
+  let fps = 60
+
+  const tick = (): void => {
+    const now = performance.now()
+    const realTime = now / 1000
+    const elapsedMs = now - lastFrameMs
+    lastFrameMs = now
+    if (elapsedMs > 0) {
+      fps += (1000 / elapsedMs - fps) * FPS_SMOOTHING
+    }
+
+    for (const event of client.drainEvents()) {
+      if (event.type === 'bang') {
+        scene.effects.add({
+          kind: 'shockwave',
+          x: 0,
+          y: 0,
+          born: realTime,
+          duration: SHOCKWAVE_DURATION,
+          maxRadius: BANG.discRadius * 1.1,
+          color: C.ice,
+        })
+        scene.effects.add({
+          kind: 'flash',
+          x: 0,
+          y: 0,
+          born: realTime,
+          duration: FLASH_DURATION,
+          radius: FLASH_RADIUS,
+          color: C.white,
+        })
+      }
+    }
+
+    const frame = client.latest
+    const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
+    let view: BodyView = EMPTY_VIEW
+    if (frame) {
+      view = epoch === 'cosmos' ? extrapolatedView(frame, now) : frame
+    }
+    const state: SceneState = { epoch, time: frame ? frame.time : 0, realTime }
+
+    scene.draw(view, camera, state)
+    presenter.present(scene.fb, scene.bloom)
+    hud.update({
+      time: state.time,
+      epoch,
+      count: frame ? frame.count : 0,
+      dustCount: frame ? frame.dustCount : 0,
+      speed,
+      effectiveSpeed: frame ? frame.effectiveSpeed : 0,
+      fps,
+      stepMs: client.stats.stepMs,
+    })
+    hud.setHint(epoch === 'singularity' ? 'click the singularity' : null)
+
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
 }
 
 start()

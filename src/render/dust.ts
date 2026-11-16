@@ -1,9 +1,10 @@
-import { Bodies, Kind } from '../sim/bodies'
+import { Kind } from '../sim/bodies'
 import { rampIndex } from './dither'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { RAMP } from './palette'
 import { rampCircle } from './raster'
+import type { BodyView } from './view'
 
 const LARGE_DUST_PX = 1.5
 const LARGE_DUST_MAX_RADIUS = 3
@@ -17,7 +18,7 @@ export class DustLayer {
   private touched: Uint32Array = new Uint32Array(0)
   private touchedCount = 0
 
-  draw(fb: Framebuffer, bodies: Bodies, cam: Camera): void {
+  draw(fb: Framebuffer, bodies: BodyView, cam: Camera): void {
     this.ensure(fb.width, fb.height)
     const w = fb.width
     const h = fb.height
