@@ -19,12 +19,18 @@ export interface InflowParcel {
   cx: number
   cy: number
   r90: number
+  vx: number
+  vy: number
+  hvx: number
+  hvy: number
+  haloMass: number
 }
 
 interface HaloTarget {
   cx: number
   cy: number
   mass: number
+  count: number
   r90: number
   vx: number
   vy: number
@@ -122,7 +128,15 @@ function refreshTargets(region: Region, state: InflowState): void {
       px += bodies.mass[i] * bodies.vx[i]
       py += bodies.mass[i] * bodies.vy[i]
     }
-    return { cx: halo.cx, cy: halo.cy, mass: halo.mass, r90: halo.radius90, vx: px / mass, vy: py / mass }
+    return {
+      cx: halo.cx,
+      cy: halo.cy,
+      mass: halo.mass,
+      count: halo.members.length,
+      r90: halo.radius90,
+      vx: px / mass,
+      vy: py / mass,
+    }
   })
 }
 
@@ -187,21 +201,20 @@ function spawnAroundHalo(region: Region, state: InflowState, angles: number[]): 
   state.spawned++
   const angle = base + INFLOW.spread * region.rng.gaussian()
   const distance = INFLOW.haloDistance * target.r90 * (1 + HALO_JITTER * (2 * region.rng.next() - 1))
-  const speed = INFLOW.speed * (1 + 0.1 * region.rng.gaussian())
+  const haloMass = target.count * COSMIC.dmMass
+  const circular = Math.sqrt((region.config.G * haloMass) / distance)
+  const bound = INFLOW.speedMode === 'bound'
+  const speed = (bound ? INFLOW.boundFactor * circular : INFLOW.speed) * (1 + 0.1 * region.rng.gaussian())
+  const swirl = bound ? INFLOW.spinFactor * circular : INFLOW.swirl
   const c = Math.cos(angle)
   const s = Math.sin(angle)
   const x = target.cx + distance * c
   const y = target.cy + distance * s
-  region.addBody({
-    kind: Kind.Dust,
-    x,
-    y,
-    vx: target.vx - c * speed - s * INFLOW.swirl,
-    vy: target.vy - s * speed + c * INFLOW.swirl,
-    mass: COSMIC.gasMass,
-  })
+  const vx = target.vx - c * speed - s * swirl
+  const vy = target.vy - s * speed + c * swirl
+  region.addBody({ kind: Kind.Dust, x, y, vx, vy, mass: COSMIC.gasMass })
   state.inflowMass += COSMIC.gasMass
-  return { x, y, cx: target.cx, cy: target.cy, r90: target.r90 }
+  return { x, y, cx: target.cx, cy: target.cy, r90: target.r90, vx, vy, hvx: target.vx, hvy: target.vy, haloMass }
 }
 
 const spawnSystem: System = {

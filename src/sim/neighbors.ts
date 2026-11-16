@@ -46,6 +46,26 @@ export function massWithin(grid: MassGrid, b: Bodies, x: number, y: number, radi
   return total
 }
 
+export function membersWithin(grid: MassGrid, b: Bodies, x: number, y: number, radius: number): number[] {
+  const cx = Math.floor(x / grid.cell)
+  const cy = Math.floor(y / grid.cell)
+  const found: number[] = []
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      const members = grid.cells.get(cellKey(cx + dx, cy + dy))
+      if (!members) {
+        continue
+      }
+      for (const j of members) {
+        if (Math.hypot(b.x[j] - x, b.y[j] - y) < radius) {
+          found.push(j)
+        }
+      }
+    }
+  }
+  return found.sort((p, q) => p - q)
+}
+
 export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance: number): Uint32Array {
   const members: number[] = []
   for (let i = 0; i < b.count; i++) {

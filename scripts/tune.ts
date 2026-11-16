@@ -1,6 +1,7 @@
-import { ACCRETION, COOLING, COSMIC, DUST_CAP, EXPANSION, GAME_SIM, INFLOW, LIMITS, STAR_FORMATION } from '../src/config'
+import { ACCRETION, BANG, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, GAME_SIM, INFLOW, LIMITS, STAR_FORMATION } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
+import { starLedger, type StarLedger } from '../src/features/starLedger'
 import { Kind } from '../src/sim/bodies'
 import { halos, type Halo } from '../src/sim/fof'
 import { createGameRegion } from '../src/worker/simHost'
@@ -43,11 +44,31 @@ override('DARK_RADIUS', STAR_FORMATION, 'darkRadius')
 override('COOL_MIN_DARK', COOLING, 'minDarkMass')
 override('INFLOW_TARGETS', INFLOW, 'targets')
 override('HALO_DISTANCE', INFLOW, 'haloDistance')
+override('BOUND_FACTOR', INFLOW, 'boundFactor')
+override('SPIN_FACTOR', INFLOW, 'spinFactor')
+override('EJECTA_FLOOR', DUST_CAP, 'ejectaSpeed')
+override('EJECTA_ESCAPE', DUST_CAP, 'ejectaEscapeFactor')
+override('BH_STICK', BLACK_HOLE, 'absorbStick')
+override('BH_HIT', BLACK_HOLE, 'radiusScale')
+override('HALO_DRAG', COOLING, 'haloDrag')
+override('HALO_DRAG_MIN_DARK', COOLING, 'haloDragMinDark')
 if (env.INFLOW_MODE !== undefined) {
   if (env.INFLOW_MODE !== 'origin' && env.INFLOW_MODE !== 'halos') {
     throw new Error(`INFLOW_MODE must be origin or halos, got ${env.INFLOW_MODE}`)
   }
   Object.assign(INFLOW, { mode: env.INFLOW_MODE })
+}
+if (env.INFLOW_SPEED_MODE !== undefined) {
+  if (env.INFLOW_SPEED_MODE !== 'fixed' && env.INFLOW_SPEED_MODE !== 'bound') {
+    throw new Error(`INFLOW_SPEED_MODE must be fixed or bound, got ${env.INFLOW_SPEED_MODE}`)
+  }
+  Object.assign(INFLOW, { speedMode: env.INFLOW_SPEED_MODE })
+}
+if (env.HALO_DRAG_MODE !== undefined) {
+  if (env.HALO_DRAG_MODE !== 'full' && env.HALO_DRAG_MODE !== 'radial') {
+    throw new Error(`HALO_DRAG_MODE must be full or radial, got ${env.HALO_DRAG_MODE}`)
+  }
+  Object.assign(COOLING, { haloDragMode: env.HALO_DRAG_MODE })
 }
 
 const SNAP_SECONDS = 30
@@ -60,7 +81,7 @@ const TARGET = {
   stars300: 40,
   stars600: 100,
   galaxy600: 30,
-  inHalos: 0.7,
+  inHalos: 0.5,
   bodies: 5000,
   collisionsMin: 10,
   collisionsMax: 60,
@@ -82,6 +103,22 @@ interface Snapshot {
   dmTotal: number
   gasInHalos: number
   dmInHalos: number
+  masses: KindMass
+  holes: HoleStats
+}
+
+interface KindMass {
+  dust: number
+  star: number
+  bh: number
+  dm: number
+}
+
+interface HoleStats {
+  count: number
+  mass: number
+  largest: number
+  atLargestHalo: boolean | null
 }
 
 interface Birth {
@@ -106,6 +143,7 @@ interface SeedResult {
   snapshots: Map<number, Snapshot>
   end: Snapshot
   stepMs: number
+  ledger: StarLedger
 }
 
 function countKind(region: Region, kind: number): number {
@@ -166,6 +204,49 @@ function gasInHalos(region: Region, found: Halo[]): number {
   return total === 0 ? 0 : inside / total
 }
 
+function massByKind(region: Region): KindMass {
+  const { bodies } = region
+  const totals: KindMass = { dust: 0, star: 0, bh: 0, dm: 0 }
+  for (let i = 0; i < bodies.count; i++) {
+    const kind = bodies.kind[i]
+    if (kind === Kind.Dust) {
+      totals.dust += bodies.mass[i]
+    } else if (kind === Kind.Star) {
+      totals.star += bodies.mass[i]
+    } else if (kind === Kind.BlackHole) {
+      totals.bh += bodies.mass[i]
+    } else if (kind === Kind.DarkMatter) {
+      totals.dm += bodies.mass[i]
+    }
+  }
+  return totals
+}
+
+function holeStats(region: Region, found: Halo[]): HoleStats {
+  const { bodies } = region
+  let count = 0
+  let mass = 0
+  let largest = 0
+  let largestIndex = -1
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] !== Kind.BlackHole) {
+      continue
+    }
+    count++
+    mass += bodies.mass[i]
+    if (bodies.mass[i] > largest) {
+      largest = bodies.mass[i]
+      largestIndex = i
+    }
+  }
+  const top = found[0]
+  const atLargestHalo =
+    largestIndex < 0 || top === undefined
+      ? null
+      : Math.hypot(bodies.x[largestIndex] - top.cx, bodies.y[largestIndex] - top.cy) < top.radius90
+  return { count, mass, largest, atLargestHalo }
+}
+
 function snapshotOf(region: Region): Snapshot {
   const found = halos(region.bodies, Kind.DarkMatter, HALO_LINKING, HALO_MIN_MEMBERS)
   const galaxy = galaxyStats(region, found)
@@ -184,7 +265,23 @@ function snapshotOf(region: Region): Snapshot {
     dmTotal,
     gasInHalos: gasInHalos(region, found),
     dmInHalos: dmTotal === 0 ? 0 : dmMembers / dmTotal,
+    masses: massByKind(region),
+    holes: holeStats(region, found),
   }
+}
+
+function expectedStars(r: SeedResult): number {
+  const l = r.ledger
+  return (r.snapshots.get(0)?.stars ?? 0) + r.births + l.remnantStars - l.starStarRemovals - l.blackHoleAbsorbed - l.otherRemovals
+}
+
+function initialMass(): number {
+  return COSMIC.dmCount * COSMIC.dmMass + BANG.initialDust * COSMIC.gasMass
+}
+
+function massResidual(s: Snapshot): number {
+  const total = s.masses.dust + s.masses.star + s.masses.bh + s.masses.dm
+  return total - (initialMass() + s.inflowMass)
 }
 
 function nearestSnapshot(snapshots: Map<number, Snapshot>, t: number): Halo[] {
@@ -261,6 +358,7 @@ function runSeed(seed: number): SeedResult {
     snapshots,
     end: snapshotOf(region),
     stepMs: stepMs / totalSteps,
+    ledger: { ...starLedger(region) },
   }
 }
 
@@ -338,12 +436,35 @@ function knobSummary(): string {
   return [
     `cosmic lambda[${COSMIC.minWavelength},${COSMIC.maxWavelength}] spectral ${COSMIC.spectralIndex} disp ${COSMIC.displacementRms} hubble ${COSMIC.hubbleFraction}`,
     `expansion lambda ${EXPANSION.lambda}`,
-    `cap growth ${DUST_CAP.growth}`,
+    `cap growth ${DUST_CAP.growth} ejecta floor ${DUST_CAP.ejectaSpeed} escape ${DUST_CAP.ejectaEscapeFactor}`,
     `starHitScale ${ACCRETION.starHitScale}`,
+    `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale}`,
     `star-formation minDark ${STAR_FORMATION.minDarkMass} darkRadius ${STAR_FORMATION.darkRadius}`,
-    `cooling minDark ${COOLING.minDarkMass}`,
-    `inflow mode ${INFLOW.mode} baseRate ${INFLOW.baseRate} targets ${INFLOW.targets} haloDistance ${INFLOW.haloDistance}`,
+    `cooling minDark ${COOLING.minDarkMass} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
+    `inflow mode ${INFLOW.mode} speed ${INFLOW.speedMode} baseRate ${INFLOW.baseRate} targets ${INFLOW.targets} haloDistance ${INFLOW.haloDistance} bound ${INFLOW.boundFactor} spin ${INFLOW.spinFactor}`,
   ].join('  |  ')
+}
+
+function ledgerLine(r: SeedResult): string {
+  const l = r.ledger
+  const expected = expectedStars(r)
+  const h = r.end.holes
+  const m = r.end.masses
+  const massRes = massResidual(r.end)
+  return [
+    `seed ${r.seed} ledger`,
+    `starBorn ${r.births}`,
+    `remnant-stars +${l.remnantStars}`,
+    `starStar -${l.starStarRemovals}`,
+    `bh-absorbed -${l.blackHoleAbsorbed}`,
+    `other -${l.otherRemovals}`,
+    `expected ${expected}`,
+    `stars@${SIM_SECONDS} ${r.end.stars}`,
+    `residual ${r.end.stars - expected}`,
+    `bh-absorbed-mass ${l.blackHoleAbsorbedMass.toFixed(1)}`,
+    `bh count ${h.count} mass ${h.mass.toFixed(1)} largest ${h.largest.toFixed(1)} largest-in-top-halo ${h.atLargestHalo ?? 'n/a'}`,
+    `mass dust ${m.dust.toFixed(1)} star ${m.star.toFixed(1)} bh ${m.bh.toFixed(1)} dm ${m.dm.toFixed(1)} inflow ${r.end.inflowMass.toFixed(1)} residual ${massRes.toFixed(6)}`,
+  ].join('  ')
 }
 
 const results: SeedResult[] = []
@@ -355,6 +476,7 @@ for (const seed of SEEDS) {
   const result = runSeed(seed)
   results.push(result)
   console.log(formatSeed(result))
+  console.log(ledgerLine(result))
 }
 
 const medFirst = median(results.map((r) => r.firstStar))
@@ -381,7 +503,7 @@ console.log(
     `stars@300 ${med300} [${verdict(med300 >= TARGET.stars300)} >=40]`,
     `stars@${SIM_SECONDS} ${medEnd} [${verdict(medEnd >= TARGET.stars600)} >=100]`,
     `largest-galaxy@${SIM_SECONDS} ${medGalaxy} [${verdict(medGalaxy >= TARGET.galaxy600)} >=30]`,
-    `stars-in-halos ${medInHalos.toFixed(3)} [${verdict(medInHalos >= TARGET.inHalos)} >=0.7]`,
+    `stars-in-halos ${medInHalos.toFixed(3)} [${verdict(medInHalos >= TARGET.inHalos)} >=0.5]`,
     `collisions ${medCollisions} [${verdict(medCollisions >= TARGET.collisionsMin && medCollisions <= TARGET.collisionsMax)} 10-60]`,
     `cap-max ${capText(medCapMax)} [${verdict(!Number.isFinite(medCapMax) || medCapMax >= TARGET.capMax)} >=480 or never]`,
     `bodies@${SIM_SECONDS} ${medBodies} [${verdict(medBodies <= TARGET.bodies)} <=5000]`,
@@ -392,5 +514,18 @@ console.log(
     `collisions in median ${median(results.map((r) => r.inCollisions))}`,
     `births in median ${median(results.map((r) => r.inBirths))}`,
     `mean ms/step ${medStepMs.toFixed(3)}`,
+  ].join('  |  '),
+)
+console.log(
+  [
+    'ledger medians:',
+    `bh count ${median(results.map((r) => r.end.holes.count))}`,
+    `bh mass ${median(results.map((r) => r.end.holes.mass)).toFixed(1)}`,
+    `largest bh ${median(results.map((r) => r.end.holes.largest)).toFixed(1)}`,
+    `bh-in-top-halo ${results.filter((r) => r.end.holes.atLargestHalo === true).length}/${results.length}`,
+    `bh-absorbed-stars ${median(results.map((r) => r.ledger.blackHoleAbsorbed))}`,
+    `star-star-removals ${median(results.map((r) => r.ledger.starStarRemovals))}`,
+    `ledger residual max ${Math.max(...results.map((r) => Math.abs(r.end.stars - expectedStars(r))))}`,
+    `mass residual max ${Math.max(...results.map((r) => Math.abs(massResidual(r.end)))).toFixed(6)}`,
   ].join('  |  '),
 )

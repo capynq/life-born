@@ -3,9 +3,82 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { dampRelativeVelocity } from '../sim/merge'
-import { buildMassGrid, massWithin, pairsWithin } from '../sim/neighbors'
+import { buildMassGrid, massWithin, membersWithin, pairsWithin } from '../sim/neighbors'
 import { Kind } from '../sim/bodies'
+import type { Bodies } from '../sim/bodies'
 import { isSettledDust } from './accretion'
+
+interface HaloDragKick {
+  gas: number
+  dvx: number
+  dvy: number
+  dark: number[]
+  darkMass: number
+}
+
+function haloDragKicks(bodies: Bodies, dt: number): HaloDragKick[] {
+  const radius = STAR_FORMATION.darkRadius
+  const grid = buildMassGrid(bodies, Kind.DarkMatter, radius)
+  const fraction = 1 - Math.exp(-COOLING.haloDrag * dt)
+  const radial = COOLING.haloDragMode === 'radial'
+  const kicks: HaloDragKick[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (!isSettledDust(bodies, i)) {
+      continue
+    }
+    const members = membersWithin(grid, bodies, bodies.x[i], bodies.y[i], radius)
+    let mass = 0
+    let px = 0
+    let py = 0
+    let mx = 0
+    let my = 0
+    for (const k of members) {
+      mass += bodies.mass[k]
+      px += bodies.mass[k] * bodies.vx[k]
+      py += bodies.mass[k] * bodies.vy[k]
+      mx += bodies.mass[k] * bodies.x[k]
+      my += bodies.mass[k] * bodies.y[k]
+    }
+    if (mass <= 0 || mass < COOLING.haloDragMinDark) {
+      continue
+    }
+    let dvx = (px / mass - bodies.vx[i]) * fraction
+    let dvy = (py / mass - bodies.vy[i]) * fraction
+    if (radial) {
+      const rx = mx / mass - bodies.x[i]
+      const ry = my / mass - bodies.y[i]
+      const d = Math.hypot(rx, ry)
+      if (d === 0) {
+        continue
+      }
+      const along = (dvx * rx + dvy * ry) / d
+      dvx = (along * rx) / d
+      dvy = (along * ry) / d
+    }
+    kicks.push({ gas: i, dvx, dvy, dark: members, darkMass: mass })
+  }
+  return kicks
+}
+
+export function applyHaloDrag(region: Region, dt: number): void {
+  if (COOLING.haloDrag <= 0) {
+    return
+  }
+  const { bodies } = region
+  const kicks = haloDragKicks(bodies, dt)
+  for (const kick of kicks) {
+    const { gas } = kick
+    const m = bodies.mass[gas]
+    bodies.vx[gas] += kick.dvx
+    bodies.vy[gas] += kick.dvy
+    const ax = (-m * kick.dvx) / kick.darkMass
+    const ay = (-m * kick.dvy) / kick.darkMass
+    for (const k of kick.dark) {
+      bodies.vx[k] += ax
+      bodies.vy[k] += ay
+    }
+  }
+}
 
 const coolingSystem: System = {
   id: 'cooling.damp',
@@ -32,6 +105,7 @@ const coolingSystem: System = {
       const fraction = 1 - Math.exp(-COOLING.rate * w * dt)
       dampRelativeVelocity(bodies, i, j, fraction)
     }
+    applyHaloDrag(region, dt)
   },
 }
 

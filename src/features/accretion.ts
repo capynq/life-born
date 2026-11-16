@@ -7,14 +7,13 @@ import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { emitEjecta, noteStarCollision, spawnRemnant } from './dustCap'
+import { noteStarAbsorbed, noteStarStarCollision } from './starLedger'
 
 declare module '../engine/events' {
   interface EventMap {
     starBorn: { id: number; x: number; y: number; mass: number }
   }
 }
-
-const EJECTA_ESCAPE_FACTOR = 2.5
 
 export function isFreshDust(bodies: Bodies, index: number): boolean {
   return bodies.kind[index] === Kind.Dust && bodies.age[index] < ACCRETION.freshAge
@@ -27,6 +26,9 @@ export function isSettledDust(bodies: Bodies, index: number): boolean {
 function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
+  if (bodies.kind[victim] === Kind.Star) {
+    noteStarAbsorbed(region, bodies.kind[keep] === Kind.BlackHole, bodies.mass[victim])
+  }
   mergeInto(bodies, keep, victim)
   region.removeBody(victim)
   return bodies.indexOf(keepId)
@@ -64,6 +66,20 @@ function escapeSpeed(region: Region, i: number, j: number): number {
 
 function relativeSpeed(bodies: Bodies, i: number, j: number): number {
   return Math.hypot(bodies.vx[j] - bodies.vx[i], bodies.vy[j] - bodies.vy[i])
+}
+
+function blackHoleCapture(inner: InteractionHandler): InteractionHandler {
+  return (region, hole, other) => {
+    const { bodies } = region
+    const { radiusScale, absorbStick } = BLACK_HOLE
+    if (Math.hypot(bodies.x[other] - bodies.x[hole], bodies.y[other] - bodies.y[hole]) > radiusScale * (bodies.radius[hole] + bodies.radius[other])) {
+      return
+    }
+    if (Number.isFinite(absorbStick) && relativeSpeed(bodies, hole, other) >= absorbStick * escapeSpeed(region, hole, other)) {
+      return
+    }
+    inner(region, hole, other)
+  }
 }
 
 function shouldIgnite(bodies: Bodies, index: number): boolean {
@@ -116,9 +132,10 @@ const starStar: InteractionHandler = (region, i, j) => {
   const vx = (mi * bodies.vx[i] + mj * bodies.vx[j]) / total
   const vy = (mi * bodies.vy[i] + mj * bodies.vy[j]) / total
   const separation = bodies.radius[i] + bodies.radius[j]
-  const ejectaSpeed = Math.max(DUST_CAP.ejectaSpeed, EJECTA_ESCAPE_FACTOR * escapeSpeed(region, i, j))
+  const ejectaSpeed = Math.max(DUST_CAP.ejectaSpeed, DUST_CAP.ejectaEscapeFactor * escapeSpeed(region, i, j))
   region.removeBody(Math.max(i, j))
   region.removeBody(Math.min(i, j))
+  noteStarStarCollision(region)
 
   const formsHole = total >= BLACK_HOLE.formationMass
   const holeMass = formsHole ? total / 2 : 0
@@ -152,10 +169,10 @@ const interactions: { a: number; b: number; handler: InteractionHandler }[] = [
   { a: Kind.Star, b: Kind.Planet, handler: absorbFirst },
   { a: Kind.Planet, b: Kind.Dust, handler: absorbUnlessFresh },
   { a: Kind.Planet, b: Kind.Comet, handler: absorbUnlessFresh },
-  { a: Kind.BlackHole, b: Kind.Dust, handler: absorbUnlessFresh },
-  { a: Kind.BlackHole, b: Kind.Planet, handler: absorbFirst },
-  { a: Kind.BlackHole, b: Kind.Star, handler: absorbFirst },
-  { a: Kind.BlackHole, b: Kind.Comet, handler: absorbUnlessFresh },
+  { a: Kind.BlackHole, b: Kind.Dust, handler: blackHoleCapture(absorbUnlessFresh) },
+  { a: Kind.BlackHole, b: Kind.Planet, handler: blackHoleCapture(absorbFirst) },
+  { a: Kind.BlackHole, b: Kind.Star, handler: blackHoleCapture(absorbFirst) },
+  { a: Kind.BlackHole, b: Kind.Comet, handler: blackHoleCapture(absorbUnlessFresh) },
   { a: Kind.BlackHole, b: Kind.BlackHole, handler: mergeHeavier },
   { a: Kind.Star, b: Kind.Star, handler: starStar },
   { a: Kind.Planet, b: Kind.Planet, handler: mergeHeavier },
