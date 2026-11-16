@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "bench": "bun run scripts/bench.ts"
+    "bench": "bun run scripts/bench.ts",
+    "sample": "bun run scripts/render-sample.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",

@@ -10,3 +10,20 @@ export const RADIUS_FACTOR: Readonly<Record<number, number>> = {
   3: 0.8,
   4: 1.2,
 }
+
+export const BANG = {
+  initialDust: 400,
+  inflationDuration: 1.2,
+  discRadius: 320,
+  clumpCountMin: 4,
+  clumpCountMax: 7,
+  clumpFraction: 0.6,
+  clumpRadiusMin: 18,
+  clumpRadiusMax: 45,
+  rotationFraction: 0.75,
+  radialFraction: 0.08,
+  noiseFraction: 0.12,
+  clumpDispersion: 0.3,
+} as const
+
+export const HALO = { velocity: 4, coreRadius: 220 } as const
