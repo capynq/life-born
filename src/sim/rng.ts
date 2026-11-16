@@ -23,6 +23,14 @@ export class Rng {
     return (t ^ (t >>> 14)) >>> 0
   }
 
+  getState(): number {
+    return this.state
+  }
+
+  setState(state: number): void {
+    this.state = state >>> 0
+  }
+
   next(): number {
     return this.nextU32() / 4294967296
   }

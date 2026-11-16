@@ -1,5 +1,5 @@
-import { BANG } from '../config'
-import type { Rng } from './rng'
+import { BANG } from '../../config'
+import type { Rng } from '../../sim/rng'
 
 export interface BangPlan {
   tx: Float64Array

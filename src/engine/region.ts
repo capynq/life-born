@@ -1,0 +1,264 @@
+import { SIM } from '../config'
+import { Bodies, type BodyInit } from '../sim/bodies'
+import { DirectGravity, potentialEnergy, type GravitySolver } from '../sim/gravity'
+import { drift, kick } from '../sim/integrator'
+import { Rng } from '../sim/rng'
+import type { Command, StampedCommand } from './commands'
+import { ComponentTable } from './components'
+import type { Feature, SettingDef } from './feature'
+import { EventBus } from './events'
+import { CORE_KINDS, KindRegistry } from './kinds'
+import { InteractionTable } from './interactions'
+import type { Snapshot } from './snapshot'
+import { Scheduler, type ForceField } from './systems'
+
+export interface RegionConfig {
+  G: number
+  dt: number
+  softening: number
+}
+
+type AnyCommandHandler = (region: Region, command: Command) => void
+
+export class Region {
+  readonly bodies = new Bodies()
+  readonly rng: Rng
+  readonly config: RegionConfig
+  private seedValue: number
+  time = 0
+  steps = 0
+  physicsEnabled = true
+  readonly events: EventBus
+  readonly kinds = new KindRegistry()
+  readonly interactions = new InteractionTable()
+  readonly scheduler = new Scheduler()
+  solver: GravitySolver
+  readonly forces: ForceField[] = []
+  readonly featureState: Record<string, unknown> = {}
+  readonly commandLog: StampedCommand[] = []
+  readonly installed: string[] = []
+  readonly settings: SettingDef[] = []
+
+  private readonly components = new Map<string, ComponentTable<unknown>>()
+  private readonly commandHandlers = new Map<string, AnyCommandHandler>()
+  private pending: StampedCommand[] = []
+  private accelDirty = true
+
+  constructor(seed: number, config: RegionConfig = SIM, options: { solver?: GravitySolver } = {}) {
+    this.seedValue = seed
+    this.rng = new Rng(seed)
+    this.config = config
+    this.solver = options.solver ?? new DirectGravity()
+    this.events = new EventBus(() => this.time)
+    for (const def of CORE_KINDS) {
+      this.kinds.register(def)
+    }
+  }
+
+  get seed(): number {
+    return this.seedValue
+  }
+
+  install(feature: Feature): this {
+    if (this.installed.includes(feature.id)) {
+      throw new Error(`Feature ${feature.id} is already installed`)
+    }
+    for (const dep of feature.dependsOn ?? []) {
+      if (!this.installed.includes(dep)) {
+        throw new Error(`Feature ${feature.id} requires ${dep}`)
+      }
+    }
+    for (const kind of feature.kinds ?? []) {
+      this.kinds.register(kind)
+    }
+    for (const name of feature.components ?? []) {
+      if (this.components.has(name)) {
+        throw new Error(`Component ${name} is already registered`)
+      }
+      this.components.set(name, new ComponentTable<unknown>(name))
+    }
+    for (const system of feature.systems ?? []) {
+      this.scheduler.add(system)
+    }
+    for (const force of feature.forces ?? []) {
+      this.forces.push(force)
+    }
+    for (const link of feature.interactions ?? []) {
+      this.interactions.set(link.a, link.b, link.handler)
+    }
+    for (const [type, handler] of Object.entries(feature.commands ?? {})) {
+      if (!handler) {
+        continue
+      }
+      if (this.commandHandlers.has(type)) {
+        throw new Error(`Command ${type} already has a handler`)
+      }
+      this.commandHandlers.set(type, handler as unknown as AnyCommandHandler)
+    }
+    this.settings.push(...(feature.settings ?? []))
+    this.installed.push(feature.id)
+    feature.init?.(this)
+    return this
+  }
+
+  state<T>(featureId: string, init: () => T): T {
+    if (!Object.hasOwn(this.featureState, featureId)) {
+      this.featureState[featureId] = init()
+    }
+    return this.featureState[featureId] as T
+  }
+
+  component<T>(name: string): ComponentTable<T> {
+    const table = this.components.get(name)
+    if (!table) {
+      throw new Error(`Component ${name} is not registered`)
+    }
+    return table as ComponentTable<T>
+  }
+
+  addBody(init: BodyInit): number {
+    const id = this.bodies.add(init)
+    this.accelDirty = true
+    return id
+  }
+
+  removeBody(index: number): void {
+    const id = this.bodies.id[index]
+    this.bodies.remove(index)
+    for (const table of this.components.values()) {
+      table.delete(id)
+    }
+    this.accelDirty = true
+  }
+
+  markAccelDirty(): void {
+    this.accelDirty = true
+  }
+
+  enqueue(command: Command): void {
+    this.pending.push({ step: this.steps, command })
+  }
+
+  scheduleCommands(log: StampedCommand[]): void {
+    for (const entry of log) {
+      this.pending.push(structuredClone(entry))
+    }
+  }
+
+  computeAccelerations(): void {
+    this.solver.compute(this.bodies, this.config.G, this.config.softening)
+    for (const force of this.forces) {
+      force.apply(this)
+    }
+    this.accelDirty = false
+  }
+
+  step(): void {
+    this.applyDueCommands()
+    const { dt } = this.config
+    this.scheduler.run(this, 'pre', dt)
+    if (this.physicsEnabled) {
+      if (this.accelDirty) {
+        this.computeAccelerations()
+      }
+      kick(this.bodies, dt / 2)
+      drift(this.bodies, dt)
+      this.scheduler.run(this, 'afterDrift', dt)
+      this.computeAccelerations()
+      kick(this.bodies, dt / 2)
+    }
+    this.scheduler.run(this, 'post', dt)
+    const n = this.bodies.count
+    const age = this.bodies.age
+    for (let i = 0; i < n; i++) {
+      age[i] += dt
+    }
+    this.time += dt
+    this.steps++
+  }
+
+  totalEnergy(): number {
+    const { G, softening } = this.config
+    let energy = this.bodies.kineticEnergy() + potentialEnergy(this.bodies, G, softening)
+    for (const force of this.forces) {
+      if (force.potential) {
+        energy += force.potential(this)
+      }
+    }
+    return energy
+  }
+
+  snapshot(): Snapshot {
+    const components: Record<string, [number, unknown][]> = {}
+    for (const [name, table] of this.components) {
+      components[name] = table.exportState()
+    }
+    return {
+      version: 1,
+      seed: this.seedValue,
+      rngState: this.rng.getState(),
+      time: this.time,
+      steps: this.steps,
+      physicsEnabled: this.physicsEnabled,
+      accelDirty: this.accelDirty,
+      bodies: this.bodies.exportState(),
+      components,
+      scheduler: this.scheduler.exportState(),
+      featureState: structuredClone(this.featureState),
+      commandLog: structuredClone(this.commandLog),
+      pending: structuredClone(this.pending),
+    }
+  }
+
+  restore(s: Snapshot): void {
+    if (s.version !== 1) {
+      throw new Error(`Unsupported snapshot version ${s.version}`)
+    }
+    const copy = structuredClone(s)
+    for (const name of Object.keys(copy.components)) {
+      if (!this.components.has(name)) {
+        throw new Error(`Snapshot component ${name} is not registered in this region`)
+      }
+    }
+    this.seedValue = copy.seed
+    this.rng.setState(copy.rngState)
+    this.time = copy.time
+    this.steps = copy.steps
+    this.physicsEnabled = copy.physicsEnabled
+    this.accelDirty = copy.accelDirty
+    this.bodies.importState(copy.bodies)
+    for (const [name, table] of this.components) {
+      table.importState(copy.components[name] ?? [])
+    }
+    this.scheduler.importState(copy.scheduler)
+    for (const key of Object.keys(this.featureState)) {
+      delete this.featureState[key]
+    }
+    Object.assign(this.featureState, copy.featureState)
+    this.commandLog.length = 0
+    this.commandLog.push(...copy.commandLog)
+    this.pending = copy.pending
+    this.events.clear()
+  }
+
+  private applyDueCommands(): void {
+    const due: StampedCommand[] = []
+    const rest: StampedCommand[] = []
+    for (const entry of this.pending) {
+      if (entry.step <= this.steps) {
+        due.push(entry)
+      } else {
+        rest.push(entry)
+      }
+    }
+    this.pending = rest
+    for (const entry of due) {
+      const handler = this.commandHandlers.get(entry.command.type)
+      if (!handler) {
+        throw new Error(`Unknown command type ${entry.command.type}`)
+      }
+      this.commandLog.push(entry)
+      handler(this, entry.command)
+    }
+  }
+}

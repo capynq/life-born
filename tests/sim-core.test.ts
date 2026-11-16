@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
+import { Region } from '../src/engine/region'
 import { Bodies, Kind } from '../src/sim/bodies'
 import { hash32, Rng } from '../src/sim/rng'
-import { World } from '../src/sim/world'
 
 describe('Rng', () => {
   test('is deterministic for a given seed and differs across seeds', () => {
@@ -114,27 +114,27 @@ describe('Bodies', () => {
   })
 })
 
-describe('World', () => {
+describe('Region', () => {
   test('conserves linear momentum under pairwise gravity', () => {
-    const world = new World(1)
+    const region = new Region(1)
     for (let i = 0; i < 50; i++) {
-      world.addBody({
+      region.addBody({
         kind: Kind.Dust,
-        x: world.rng.range(-100, 100),
-        y: world.rng.range(-100, 100),
-        vx: world.rng.range(-5, 5),
-        vy: world.rng.range(-5, 5),
-        mass: world.rng.range(1, 10),
+        x: region.rng.range(-100, 100),
+        y: region.rng.range(-100, 100),
+        vx: region.rng.range(-5, 5),
+        vy: region.rng.range(-5, 5),
+        mass: region.rng.range(1, 10),
       })
     }
-    const b = world.bodies
+    const b = region.bodies
     let scale = 0
     for (let i = 0; i < b.count; i++) {
       scale += b.mass[i] * Math.hypot(b.vx[i], b.vy[i])
     }
     const p0 = b.momentum()
     for (let s = 0; s < 1000; s++) {
-      world.step()
+      region.step()
     }
     const p1 = b.momentum()
     expect(Math.abs(p1.px - p0.px)).toBeLessThanOrEqual(1e-9 * scale)
@@ -144,7 +144,7 @@ describe('World', () => {
   test('circular orbit keeps energy drift small and separation bounded', () => {
     const G = 50
     const eps = 2
-    const world = new World(3, { G, dt: 1 / 60, softening: eps })
+    const region = new Region(3, { G, dt: 1 / 60, softening: eps })
     const M = 1000
     const m = 1
     const r = 100
@@ -153,17 +153,17 @@ describe('World', () => {
     const planetX = (M * r) / (M + m)
     const starVy = (-m * vrel) / (M + m)
     const planetVy = (M * vrel) / (M + m)
-    world.addBody({ kind: Kind.Star, x: starX, y: 0, vx: 0, vy: starVy, mass: M })
-    world.addBody({ kind: Kind.Planet, x: planetX, y: 0, vx: 0, vy: planetVy, mass: m })
+    region.addBody({ kind: Kind.Star, x: starX, y: 0, vx: 0, vy: starVy, mass: M })
+    region.addBody({ kind: Kind.Planet, x: planetX, y: 0, vx: 0, vy: planetVy, mass: m })
 
-    const e0 = world.totalEnergy()
+    const e0 = region.totalEnergy()
     let maxRelDrift = 0
     let minSep = Infinity
     let maxSep = -Infinity
     for (let s = 0; s < 10000; s++) {
-      world.step()
-      const b = world.bodies
-      const drift = Math.abs(world.totalEnergy() - e0) / Math.abs(e0)
+      region.step()
+      const b = region.bodies
+      const drift = Math.abs(region.totalEnergy() - e0) / Math.abs(e0)
       if (drift > maxRelDrift) maxRelDrift = drift
       const sep = Math.hypot(b.x[1] - b.x[0], b.y[1] - b.y[0])
       if (sep < minSep) minSep = sep
@@ -175,19 +175,19 @@ describe('World', () => {
   })
 
   test('identical seeds and initialization produce identical trajectories', () => {
-    const build = (): World => {
-      const world = new World(9)
+    const build = (): Region => {
+      const region = new Region(9)
       for (let i = 0; i < 60; i++) {
-        world.addBody({
+        region.addBody({
           kind: Kind.Dust,
-          x: world.rng.range(-200, 200),
-          y: world.rng.range(-200, 200),
-          vx: world.rng.range(-3, 3),
-          vy: world.rng.range(-3, 3),
-          mass: world.rng.range(0.5, 5),
+          x: region.rng.range(-200, 200),
+          y: region.rng.range(-200, 200),
+          vx: region.rng.range(-3, 3),
+          vy: region.rng.range(-3, 3),
+          mass: region.rng.range(0.5, 5),
         })
       }
-      return world
+      return region
     }
     const a = build()
     const b = build()

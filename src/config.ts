@@ -9,6 +9,8 @@ export const RADIUS_FACTOR: Readonly<Record<number, number>> = {
   2: 2.2,
   3: 0.8,
   4: 1.2,
+  5: 0.5,
+  6: 0.3,
 }
 
 export const BANG = {

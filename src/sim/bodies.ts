@@ -1,6 +1,14 @@
 import { RADIUS_FACTOR } from '../config'
 
-export const Kind = { Dust: 0, Planet: 1, Star: 2, BlackHole: 3, Comet: 4 } as const
+export const Kind = {
+  Dust: 0,
+  Planet: 1,
+  Star: 2,
+  BlackHole: 3,
+  Comet: 4,
+  DarkMatter: 5,
+  Probe: 6,
+} as const
 export type Kind = (typeof Kind)[keyof typeof Kind]
 
 export const Flag = { Icy: 1 } as const
@@ -20,8 +28,22 @@ export interface BodyInit {
   flags?: number
 }
 
+export type ColumnArray = Float64Array | Uint32Array | Uint8Array
+
+export interface BodiesState {
+  count: number
+  nextId: number
+  arrays: Record<string, ColumnArray>
+}
+
 export function radiusFor(kind: Kind, mass: number): number {
   return RADIUS_FACTOR[kind] * Math.cbrt(mass)
+}
+
+function fitColumn<T extends ColumnArray>(source: T, capacity: number, count: number): T {
+  const next = new (source.constructor as new (length: number) => T)(capacity)
+  next.set(source.subarray(0, count))
+  return next
 }
 
 export class Bodies {
@@ -175,33 +197,75 @@ export class Bodies {
     return ke
   }
 
-  private columns(): (Uint32Array | Uint8Array | Float64Array)[] {
+  exportState(): BodiesState {
+    const arrays: Record<string, ColumnArray> = {}
+    for (const [name, column] of this.namedColumns()) {
+      arrays[name] = column.slice(0, this.count)
+    }
+    return { count: this.count, nextId: this.nextId, arrays }
+  }
+
+  importState(s: BodiesState): void {
+    const capacity = Math.max(1, s.count)
+    const fit = <T extends ColumnArray>(name: string): T => {
+      const source = s.arrays[name]
+      if (!source) {
+        throw new Error(`Bodies.importState: missing column ${name}`)
+      }
+      return fitColumn(source as T, capacity, s.count)
+    }
+    this.id = fit<Uint32Array>('id')
+    this.kind = fit<Uint8Array>('kind')
+    this.flags = fit<Uint8Array>('flags')
+    this.seed = fit<Uint32Array>('seed')
+    this.x = fit<Float64Array>('x')
+    this.y = fit<Float64Array>('y')
+    this.vx = fit<Float64Array>('vx')
+    this.vy = fit<Float64Array>('vy')
+    this.ax = fit<Float64Array>('ax')
+    this.ay = fit<Float64Array>('ay')
+    this.mass = fit<Float64Array>('mass')
+    this.radius = fit<Float64Array>('radius')
+    this.age = fit<Float64Array>('age')
+    this.water = fit<Float64Array>('water')
+    this.tilt = fit<Float64Array>('tilt')
+    this.spin = fit<Float64Array>('spin')
+    this.capacity = capacity
+    this.count = s.count
+    this.nextId = s.nextId
+    this.indexById = new Map<number, number>()
+    for (let i = 0; i < this.count; i++) {
+      this.indexById.set(this.id[i], i)
+    }
+  }
+
+  private namedColumns(): [string, ColumnArray][] {
     return [
-      this.id,
-      this.kind,
-      this.flags,
-      this.seed,
-      this.x,
-      this.y,
-      this.vx,
-      this.vy,
-      this.ax,
-      this.ay,
-      this.mass,
-      this.radius,
-      this.age,
-      this.water,
-      this.tilt,
-      this.spin,
+      ['id', this.id],
+      ['kind', this.kind],
+      ['flags', this.flags],
+      ['seed', this.seed],
+      ['x', this.x],
+      ['y', this.y],
+      ['vx', this.vx],
+      ['vy', this.vy],
+      ['ax', this.ax],
+      ['ay', this.ay],
+      ['mass', this.mass],
+      ['radius', this.radius],
+      ['age', this.age],
+      ['water', this.water],
+      ['tilt', this.tilt],
+      ['spin', this.spin],
     ]
   }
 
+  private columns(): ColumnArray[] {
+    return this.namedColumns().map(([, column]) => column)
+  }
+
   private grow(newCapacity: number): void {
-    const resize = <T extends Uint32Array | Uint8Array | Float64Array>(source: T): T => {
-      const next = new (source.constructor as new (length: number) => T)(newCapacity)
-      next.set(source.subarray(0, this.count))
-      return next
-    }
+    const resize = <T extends ColumnArray>(source: T): T => fitColumn(source, newCapacity, this.count)
     this.id = resize(this.id)
     this.kind = resize(this.kind)
     this.flags = resize(this.flags)

@@ -1,11 +1,19 @@
 import { describe, expect, test } from 'bun:test'
 import { BANG, HALO, SIM } from '../src/config'
-import { planBigBang } from '../src/sim/bang'
+import { Region } from '../src/engine/region'
+import { bangEpoch, bangFeature } from '../src/features/bang'
+import { planBigBang } from '../src/features/bang/plan'
+import { haloFeature } from '../src/features/halo'
 import { Kind } from '../src/sim/bodies'
 import { Rng } from '../src/sim/rng'
-import { World } from '../src/sim/world'
 
-const WITH_HALO = { ...SIM, halo: HALO }
+function haloRegion(seed: number): Region {
+  return new Region(seed, SIM).install(haloFeature())
+}
+
+function bangRegion(seed: number): Region {
+  return haloRegion(seed).install(bangFeature)
+}
 
 describe('planBigBang', () => {
   test('produces finite, centred, momentum-free plans with net rotation', () => {
@@ -55,34 +63,37 @@ describe('planBigBang', () => {
   })
 })
 
-describe('World big bang flow', () => {
+describe('Region big bang flow', () => {
   test('bang is one-shot and emits a bang event with the dust count', () => {
-    const world = new World(3, WITH_HALO)
-    expect(world.epoch).toBe('singularity')
+    const region = bangRegion(3)
+    expect(bangEpoch(region)).toBe('singularity')
     for (let s = 0; s < 10; s++) {
-      world.step()
+      region.step()
     }
-    expect(world.bodies.count).toBe(0)
-    expect(world.epoch).toBe('singularity')
-    expect(world.time).toBeCloseTo(10 * SIM.dt, 9)
+    expect(region.bodies.count).toBe(0)
+    expect(bangEpoch(region)).toBe('singularity')
+    expect(region.time).toBeCloseTo(10 * SIM.dt, 9)
 
-    expect(world.bang()).toBe(true)
-    expect(world.bang()).toBe(false)
-    expect(world.events.drain()).toEqual([{ type: 'bang', time: 10 * SIM.dt, count: 400 }])
-    expect(world.bodies.count).toBe(400)
+    region.enqueue({ type: 'bang' })
+    region.step()
+    expect(region.bodies.count).toBe(400)
+    region.enqueue({ type: 'bang' })
+    region.step()
+    expect(region.bodies.count).toBe(400)
+    expect(region.events.drain()).toEqual([{ type: 'bang', time: 10 * SIM.dt, count: 400 }])
   })
 
   test('mid-inflation distances stay within their targets and below the final radii', () => {
-    const world = new World(5, WITH_HALO)
-    expect(world.bang()).toBe(true)
+    const region = bangRegion(5)
+    region.enqueue({ type: 'bang' })
     const halfSteps = Math.round(BANG.inflationDuration / 2 / SIM.dt)
     for (let s = 0; s < halfSteps; s++) {
-      world.step()
+      region.step()
     }
-    expect(world.epoch).toBe('inflation')
+    expect(bangEpoch(region)).toBe('inflation')
 
     const target = planBigBang(new Rng(5), 400, SIM.G, HALO)
-    const b = world.bodies
+    const b = region.bodies
     let midMean = 0
     let targetMean = 0
     for (let i = 0; i < b.count; i++) {
@@ -97,17 +108,17 @@ describe('World big bang flow', () => {
   })
 
   test('inflation ends in the cosmos epoch with momentum removed and positive angular momentum', () => {
-    const world = new World(5, WITH_HALO)
-    world.bang()
+    const region = bangRegion(5)
+    region.enqueue({ type: 'bang' })
     let steps = 0
-    while (world.epoch !== 'cosmos' && steps < 1000) {
-      world.step()
+    while (bangEpoch(region) !== 'cosmos' && steps < 1000) {
+      region.step()
       steps++
     }
-    expect(world.epoch).toBe('cosmos')
-    expect(world.events.drain().some((e) => e.type === 'inflationEnd')).toBe(true)
+    expect(bangEpoch(region)).toBe('cosmos')
+    expect(region.events.drain().some((e) => e.type === 'inflationEnd')).toBe(true)
 
-    const b = world.bodies
+    const b = region.bodies
     const { px, py } = b.momentum()
     let scale = 0
     for (let i = 0; i < b.count; i++) {
@@ -117,14 +128,14 @@ describe('World big bang flow', () => {
     expect(b.angularMomentum()).toBeGreaterThan(0)
   })
 
-  test('identically seeded worlds produce identical trajectories', () => {
-    const build = (): World => {
-      const world = new World(5, WITH_HALO)
-      world.bang()
+  test('identically seeded regions produce identical trajectories', () => {
+    const build = (): Region => {
+      const region = bangRegion(5)
+      region.enqueue({ type: 'bang' })
       for (let s = 0; s < 300; s++) {
-        world.step()
+        region.step()
       }
-      return world
+      return region
     }
     const a = build()
     const b = build()
@@ -135,29 +146,29 @@ describe('World big bang flow', () => {
     }
   })
 
-  test('addBody switches a fresh world into the cosmos epoch', () => {
-    const world = new World(1)
-    expect(world.epoch).toBe('singularity')
-    world.addBody({ kind: Kind.Dust, x: 1, y: 2, mass: 1 })
-    expect(world.epoch).toBe('cosmos')
+  test('a region without the bang feature runs physics from the start', () => {
+    const region = new Region(1)
+    expect(region.physicsEnabled).toBe(true)
+    region.addBody({ kind: Kind.Dust, x: 1, y: 2, mass: 1 })
+    expect(region.physicsEnabled).toBe(true)
   })
 })
 
 describe('halo', () => {
   test('pulls a body at rest towards the origin only along x', () => {
-    const world = new World(1, WITH_HALO)
-    world.addBody({ kind: Kind.Dust, x: 300, y: 0, mass: 1 })
-    world.computeAccelerations()
-    expect(world.bodies.ax[0]).toBeLessThan(0)
-    expect(world.bodies.ay[0]).toBe(0)
+    const region = haloRegion(1)
+    region.addBody({ kind: Kind.Dust, x: 300, y: 0, mass: 1 })
+    region.computeAccelerations()
+    expect(region.bodies.ax[0]).toBeLessThan(0)
+    expect(region.bodies.ay[0]).toBe(0)
   })
 
   test('without a halo a lone body feels no acceleration', () => {
-    const world = new World(1)
-    world.addBody({ kind: Kind.Dust, x: 300, y: 0, mass: 1 })
-    world.computeAccelerations()
-    expect(world.bodies.ax[0]).toBe(0)
-    expect(world.bodies.ay[0]).toBe(0)
+    const region = new Region(1)
+    region.addBody({ kind: Kind.Dust, x: 300, y: 0, mass: 1 })
+    region.computeAccelerations()
+    expect(region.bodies.ax[0]).toBe(0)
+    expect(region.bodies.ay[0]).toBe(0)
   })
 
   test('a circular orbit in the halo conserves energy and radius', () => {
@@ -165,17 +176,17 @@ describe('halo', () => {
     const v = HALO.velocity
     const rc = HALO.coreRadius
     const speed = Math.sqrt((v * v * r * r) / (r * r + rc * rc))
-    const world = new World(1, WITH_HALO)
-    world.addBody({ kind: Kind.Dust, x: r, y: 0, vx: 0, vy: speed, mass: 1 })
+    const region = haloRegion(1)
+    region.addBody({ kind: Kind.Dust, x: r, y: 0, vx: 0, vy: speed, mass: 1 })
 
-    const e0 = world.totalEnergy()
+    const e0 = region.totalEnergy()
     let maxRelDrift = 0
     let minR = Infinity
     let maxR = -Infinity
     for (let s = 0; s < 5000; s++) {
-      world.step()
-      const b = world.bodies
-      const drift = Math.abs(world.totalEnergy() - e0) / Math.abs(e0)
+      region.step()
+      const b = region.bodies
+      const drift = Math.abs(region.totalEnergy() - e0) / Math.abs(e0)
       if (drift > maxRelDrift) maxRelDrift = drift
       const radius = Math.hypot(b.x[0], b.y[0])
       if (radius < minR) minR = radius
