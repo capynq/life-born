@@ -5,6 +5,7 @@ import { accretionFeature } from '../src/features/accretion'
 import { bangEpoch } from '../src/features/bang'
 import { cosmicBangFeature, displacementField, lagrangianPoints, planCosmicWeb } from '../src/features/bang/cosmic'
 import { collisionsFeature } from '../src/features/collisions'
+import { dustCapFeature } from '../src/features/dustCap'
 import { expansionFeature } from '../src/features/expansion'
 import { Kind } from '../src/sim/bodies'
 import { AutoGravity } from '../src/sim/autoGravity'
@@ -20,6 +21,7 @@ function cosmicRegion(seed: number): Region {
     .install(cosmicBangFeature)
     .install(expansionFeature())
     .install(collisionsFeature)
+    .install(dustCapFeature)
     .install(accretionFeature)
 }
 

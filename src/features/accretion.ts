@@ -1,4 +1,4 @@
-import { ACCRETION } from '../config'
+import { ACCRETION, BLACK_HOLE, DUST_CAP } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { InteractionHandler } from '../engine/interactions'
 import type { Region } from '../engine/region'
@@ -6,6 +6,7 @@ import type { System } from '../engine/systems'
 import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
+import { emitEjecta, noteStarCollision, spawnRemnant } from './dustCap'
 
 declare module '../engine/events' {
   interface EventMap {
@@ -68,6 +69,29 @@ const dustPair: InteractionHandler = (region, i, j) => {
   }
 }
 
+const starStar: InteractionHandler = (region, i, j) => {
+  const { bodies } = region
+  const mi = bodies.mass[i]
+  const mj = bodies.mass[j]
+  const total = mi + mj
+  const x = (mi * bodies.x[i] + mj * bodies.x[j]) / total
+  const y = (mi * bodies.y[i] + mj * bodies.y[j]) / total
+  const vx = (mi * bodies.vx[i] + mj * bodies.vx[j]) / total
+  const vy = (mi * bodies.vy[i] + mj * bodies.vy[j]) / total
+  region.removeBody(Math.max(i, j))
+  region.removeBody(Math.min(i, j))
+
+  const formsHole = total >= BLACK_HOLE.formationMass
+  const holeMass = formsHole ? total / 2 : 0
+  const ejecta = emitEjecta(region, x, y, vx, vy, total - holeMass, DUST_CAP.ejectaSpeed)
+  const remnantId = formsHole
+    ? spawnRemnant(region, x, y, vx, vy, holeMass + ejecta.remnantMass, Kind.BlackHole)
+    : spawnRemnant(region, x, y, vx, vy, ejecta.remnantMass)
+  noteStarCollision(region)
+  const remnantKind = remnantId === null ? -1 : bodies.kind[bodies.indexOf(remnantId)]
+  region.events.emit('starCollision', { x, y, mass: total, ejecta: ejecta.emitted, remnantKind })
+}
+
 const igniteSystem: System = {
   id: 'accretion.ignite',
   phase: 'post',
@@ -94,13 +118,13 @@ const interactions: { a: number; b: number; handler: InteractionHandler }[] = [
   { a: Kind.BlackHole, b: Kind.Star, handler: absorbFirst },
   { a: Kind.BlackHole, b: Kind.Comet, handler: absorbFirst },
   { a: Kind.BlackHole, b: Kind.BlackHole, handler: mergeHeavier },
-  { a: Kind.Star, b: Kind.Star, handler: mergeHeavier },
+  { a: Kind.Star, b: Kind.Star, handler: starStar },
   { a: Kind.Planet, b: Kind.Planet, handler: mergeHeavier },
 ]
 
 export const accretionFeature: Feature = defineFeature({
   id: 'accretion',
-  dependsOn: ['collisions'],
+  dependsOn: ['collisions', 'dustCap'],
   systems: [igniteSystem],
   interactions,
 })

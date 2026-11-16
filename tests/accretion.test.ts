@@ -4,6 +4,7 @@ import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
 import { bangFeature } from '../src/features/bang'
 import { collisionsFeature } from '../src/features/collisions'
+import { dustCapFeature } from '../src/features/dustCap'
 import { haloFeature } from '../src/features/halo'
 import { Bodies, Kind, radiusFor } from '../src/sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../src/sim/merge'
@@ -11,7 +12,7 @@ import { Rng } from '../src/sim/rng'
 import { SpatialHash } from '../src/sim/spatialHash'
 
 function pairRegion(): Region {
-  return new Region(1).install(collisionsFeature).install(accretionFeature)
+  return new Region(1).install(collisionsFeature).install(dustCapFeature).install(accretionFeature)
 }
 
 function fullRegion(seed: number): Region {
@@ -19,6 +20,7 @@ function fullRegion(seed: number): Region {
     .install(haloFeature())
     .install(bangFeature)
     .install(collisionsFeature)
+    .install(dustCapFeature)
     .install(accretionFeature)
 }
 

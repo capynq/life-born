@@ -10,6 +10,7 @@ export interface FrameData {
   speed: number
   effectiveSpeed: number
   dustCount: number
+  dustCap: number
   count: number
   id: Uint32Array
   kind: Uint8Array

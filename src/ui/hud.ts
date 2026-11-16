@@ -3,6 +3,7 @@ export interface HudInfo {
   epoch: string
   count: number
   dustCount: number
+  dustCap: number
   starCount: number
   speed: number
   effectiveSpeed: number
@@ -12,6 +13,7 @@ export interface HudInfo {
 }
 
 const UPDATE_INTERVAL_MS = 250
+const DUST_FLASH_MS = 1500
 
 function element(className: string): HTMLDivElement {
   const node = document.createElement('div')
@@ -33,6 +35,7 @@ function formatSpeed(speed: number): string {
 export class Hud {
   private readonly clock: HTMLDivElement
   private readonly bodies: HTMLDivElement
+  private readonly dust: HTMLDivElement
   private readonly stars: HTMLDivElement
   private readonly speed: HTMLDivElement
   private readonly perf: HTMLDivElement
@@ -40,6 +43,7 @@ export class Hud {
   private readonly hint: HTMLDivElement
   private lastWrite = Number.NEGATIVE_INFINITY
   private hintText: string | null = null
+  private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(root: HTMLElement) {
     const panel = element('panel')
@@ -47,12 +51,13 @@ export class Hud {
     title.textContent = 'LIFE-BORN'
     this.clock = element('line')
     this.bodies = element('line')
+    this.dust = element('line')
     this.stars = element('line')
     this.speed = element('line')
     this.perf = element('line')
     this.dark = element('line')
     this.dark.hidden = true
-    panel.append(title, this.clock, this.bodies, this.stars, this.speed, this.perf, this.dark)
+    panel.append(title, this.clock, this.bodies, this.dust, this.stars, this.speed, this.perf, this.dark)
 
     this.hint = element('hint')
     this.hint.hidden = true
@@ -66,7 +71,8 @@ export class Hud {
     }
     this.lastWrite = now
     this.clock.textContent = `T ${formatClock(info.time)}`
-    this.bodies.textContent = `BODIES ${info.count} · DUST ${info.dustCount}`
+    this.bodies.textContent = `BODIES ${info.count}`
+    this.dust.textContent = `DUST ${info.dustCount} / ${info.dustCap}`
     this.stars.textContent = `STARS ${info.starCount}`
     this.speed.textContent =
       info.speed === 0
@@ -75,6 +81,17 @@ export class Hud {
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
     this.dark.hidden = !info.darkMatter
     this.dark.textContent = info.darkMatter ? 'DM ON' : ''
+  }
+
+  flashDust(): void {
+    this.dust.classList.add('flash')
+    if (this.dustFlashTimer !== null) {
+      clearTimeout(this.dustFlashTimer)
+    }
+    this.dustFlashTimer = setTimeout(() => {
+      this.dust.classList.remove('flash')
+      this.dustFlashTimer = null
+    }, DUST_FLASH_MS)
   }
 
   setHint(text: string | null): void {

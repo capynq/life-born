@@ -23,6 +23,12 @@ const FLASH_DURATION = 1.2
 const FLASH_RADIUS = 40
 const STAR_FLASH_RADIUS = 12
 const STAR_FLASH_DURATION = 0.9
+const COLLISION_FLASH_RADIUS = 16
+const COLLISION_FLASH_DURATION = 1
+const COLLISION_SHOCK_RADIUS = 60
+const COLLISION_SHOCK_DURATION = 1.6
+const COLLISION_NEBULA_RADIUS = 80
+const COLLISION_NEBULA_DURATION = 60
 const FPS_SMOOTHING = 0.1
 const RANDOM_SEED_RANGE = 4294967296
 
@@ -236,6 +242,37 @@ function start(): void {
           radius: STAR_FLASH_RADIUS,
           color: C.starPale,
         })
+      } else if (event.type === 'starCollision') {
+        scene.effects.add({
+          kind: 'flash',
+          x: event.x,
+          y: event.y,
+          born: realTime,
+          duration: COLLISION_FLASH_DURATION,
+          radius: COLLISION_FLASH_RADIUS,
+          color: C.white,
+        })
+        scene.effects.add({
+          kind: 'shockwave',
+          x: event.x,
+          y: event.y,
+          born: realTime,
+          duration: COLLISION_SHOCK_DURATION,
+          maxRadius: COLLISION_SHOCK_RADIUS,
+          color: C.peach,
+        })
+        scene.effects.add({
+          kind: 'nebula',
+          x: event.x,
+          y: event.y,
+          born: realTime,
+          duration: COLLISION_NEBULA_DURATION,
+          radius: COLLISION_NEBULA_RADIUS,
+          ramp: event.remnantKind === Kind.BlackHole ? 'warm' : 'magenta',
+          seed: Math.round(event.time * 1000) >>> 0,
+        })
+      } else if (event.type === 'capGrew') {
+        hud.flashDust()
       }
     }
 
@@ -254,6 +291,7 @@ function start(): void {
       epoch,
       count: frame ? frame.count : 0,
       dustCount: frame ? frame.dustCount : 0,
+      dustCap: frame ? frame.dustCap : 0,
       starCount: countStars(frame),
       speed,
       effectiveSpeed: frame ? frame.effectiveSpeed : 0,

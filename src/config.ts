@@ -55,3 +55,6 @@ export const COSMIC = {
 } as const
 
 export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness: 0.001 } as const
+
+export const DUST_CAP = { growth: 1.5, ejectaMinMass: 0.25, ejectaMaxMass: 2, ejectaSpeed: 14 } as const
+export const BLACK_HOLE = { formationMass: 150 } as const

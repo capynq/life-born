@@ -3,6 +3,7 @@ import { accretionFeature } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
+import { dustCap, dustCapFeature } from '../features/dustCap'
 import { expansionFeature } from '../features/expansion'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
@@ -15,6 +16,7 @@ export function createGameRegion(seed: number): Region {
     .install(cosmicBangFeature)
     .install(expansionFeature())
     .install(collisionsFeature)
+    .install(dustCapFeature)
     .install(accretionFeature)
 }
 
@@ -69,6 +71,7 @@ function allocateFrame(capacity: number): FrameData {
     speed: 0,
     effectiveSpeed: 0,
     dustCount: 0,
+    dustCap: 0,
     count: 0,
     ...allocateArrays(capacity),
   }
@@ -195,5 +198,6 @@ export class SimHost {
       }
     }
     frame.dustCount = dust
+    frame.dustCap = dustCap(this.region)
   }
 }

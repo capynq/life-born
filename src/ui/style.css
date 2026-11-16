@@ -37,6 +37,10 @@
   margin-bottom: 4px;
 }
 
+.panel .flash {
+  color: #ffc65c;
+}
+
 .hint {
   position: absolute;
   left: 50%;
