@@ -181,4 +181,9 @@ export class FollowCentre {
   release(): void {
     this.key = ''
   }
+
+  adopt(key: string): void {
+    this.key = key
+    this.startMs = Number.NEGATIVE_INFINITY
+  }
 }

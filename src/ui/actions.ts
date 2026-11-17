@@ -30,9 +30,10 @@ export interface EscapeState {
   following: boolean
   settingsOpen?: boolean
   uiHidden?: boolean
+  closeUp?: boolean
 }
 
-export type EscapeStep = 'closeSettings' | 'showUi' | 'closeHelp' | 'closeLog' | 'stopFollowing' | 'deselect'
+export type EscapeStep = 'closeSettings' | 'showUi' | 'closeHelp' | 'closeLog' | 'leaveCloseUp' | 'stopFollowing' | 'deselect'
 
 export function escapeStep(state: EscapeState): EscapeStep {
   if (state.settingsOpen) {
@@ -46,6 +47,9 @@ export function escapeStep(state: EscapeState): EscapeStep {
   }
   if (state.logOpen) {
     return 'closeLog'
+  }
+  if (state.closeUp) {
+    return 'leaveCloseUp'
   }
   if (state.following) {
     return 'stopFollowing'
@@ -105,7 +109,7 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   help: { label: 'Help', hotkey: 'H' },
   follow: { label: 'Follow', hotkey: 'F' },
   deselect: { label: 'Deselect', hotkey: 'Esc' },
-  diveIn: { label: 'Dive into star', hotkey: 'Enter' },
+  diveIn: { label: 'Dive in', hotkey: 'Enter' },
   diveOut: { label: 'Zoom back out', hotkey: 'Backspace' },
   planetOverlay: { label: 'Planets overlay', hotkey: 'P' },
   nextWorld: { label: 'Next habitable world', hotkey: 'N' },

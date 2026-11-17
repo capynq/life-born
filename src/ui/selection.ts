@@ -14,6 +14,14 @@ export function retarget(selection: Selection, id: number, keepFollow: boolean, 
   }
 }
 
+export function lockFollowBody(selection: Selection): void {
+  if (selection.following) {
+    selection.setFollowBody(true)
+  } else {
+    selection.toggleFollow(true)
+  }
+}
+
 export function indexOfId(ids: ArrayLike<number>, count: number, id: number): number {
   for (let i = 0; i < count; i++) {
     if (ids[i] === id) {

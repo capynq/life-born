@@ -1,0 +1,230 @@
+import { describe, expect, test } from 'bun:test'
+import { Camera, GLIDE_MS } from '../src/render/camera'
+import {
+  CloseGlide,
+  Z0,
+  backStop,
+  bodyRadiusPx,
+  closeFillPx,
+  diveStop,
+  doubleClickStep,
+  dropsLock,
+  familyZoom,
+  lockedMaxZoom,
+  lostBodyExit,
+  glideDurationMs,
+  stopOf,
+  wheelLockAction,
+  type Stop,
+} from '../src/render/closeup'
+import { handoffMs, moonMove, selectionMove, stripMove } from '../src/render/selectionMove'
+import { escapeStep } from '../src/ui/actions'
+import { Selection, lockFollowBody, retarget } from '../src/ui/selection'
+
+const ART_W = 427
+const ART_H = 240
+const TARGET = { basePx: 2.5, ringOuter: 0 }
+
+describe('close lock zoom gate', () => {
+  test('no body target keeps the free max at Z0', () => {
+    expect(Z0).toBe(new Camera().maxZoom)
+    expect(lockedMaxZoom(null, ART_W, ART_H)).toBe(Z0)
+    const cam = new Camera()
+    cam.maxZoom = lockedMaxZoom(null, ART_W, ART_H)
+    cam.zoomAt(cam.viewW / 2, cam.viewH / 2, 1e6)
+    expect(cam.zoom).toBe(Z0)
+  })
+
+  test('a planet target lifts the max to the fill zoom, where the globe is R_FILL', () => {
+    const max = lockedMaxZoom(TARGET, ART_W, ART_H)
+    expect(max).toBeGreaterThan(Z0)
+    expect(Math.abs(bodyRadiusPx(TARGET.basePx, max) - closeFillPx(ART_W, ART_H, 0))).toBeLessThan(0.5)
+    const cam = new Camera()
+    cam.maxZoom = max
+    cam.zoomAt(cam.viewW / 2, cam.viewH / 2, 1e9)
+    expect(cam.zoom).toBe(max)
+  })
+
+  test('the lock sets an explicit body follow on the selected body', () => {
+    const selection = new Selection()
+    selection.select(7)
+    lockFollowBody(selection)
+    expect(selection.following).toBe(true)
+    expect(selection.followsBody).toBe(true)
+  })
+
+  test('wheel-in at the cap enters the lock only with a body, and is blocked without one', () => {
+    expect(wheelLockAction({ factor: 1.25, zoom: Z0, hasBody: true, followsBody: false })).toBe('enter')
+    expect(wheelLockAction({ factor: 1.25, zoom: Z0, hasBody: false, followsBody: false })).toBe('blocked')
+    expect(wheelLockAction({ factor: 1.25, zoom: Z0, hasBody: true, followsBody: true })).toBe('none')
+    expect(wheelLockAction({ factor: 1.25, zoom: Z0 * 0.5, hasBody: true, followsBody: false })).toBe('none')
+    expect(wheelLockAction({ factor: 0.8, zoom: Z0, hasBody: true, followsBody: false })).toBe('none')
+  })
+
+  test('wheel-out below Z0 drops the lock and keeps the follow', () => {
+    const selection = new Selection()
+    selection.select(7)
+    lockFollowBody(selection)
+    expect(dropsLock(Z0 * 3, Z0 * 0.9, selection.followsBody)).toBe(true)
+    selection.setFollowBody(false)
+    expect(selection.following).toBe(true)
+    expect(selection.followsBody).toBe(false)
+  })
+
+  test('a system-stop wheel-out below Z0 with a body follow is not a lock drop', () => {
+    expect(dropsLock(Z0 * 0.5, Z0 * 0.4, true)).toBe(false)
+    expect(dropsLock(Z0 * 3, Z0 * 3.1, true)).toBe(false)
+  })
+})
+
+describe('close-up glide', () => {
+  test('duration follows GLIDE_MS times the clamped log ratio', () => {
+    expect(glideDurationMs(1, 4, GLIDE_MS)).toBe(GLIDE_MS)
+    expect(glideDurationMs(1, 64, GLIDE_MS)).toBeCloseTo(GLIDE_MS * 2, 6)
+    expect(glideDurationMs(1, 1e9, GLIDE_MS)).toBeCloseTo(GLIDE_MS * 2.5, 6)
+    expect(glideDurationMs(1e9, 1, GLIDE_MS)).toBeCloseTo(GLIDE_MS * 2.5, 6)
+  })
+
+  test('the on-screen offset of a moving target never grows during the glide', () => {
+    const glide = new CloseGlide()
+    const from = { x: 0, y: 0, zoom: 1 }
+    glide.start(from, 40, -25, 8e4, 1000, GLIDE_MS)
+    const span = glideDurationMs(1, 8e4, GLIDE_MS)
+    let previous = Infinity
+    for (let t = 0; t <= span + 200; t += 16) {
+      const tx = 40 + 3 * Math.sin(t / 90)
+      const ty = -25 + 2 * Math.cos(t / 70)
+      const pose = glide.step(1000 + t, tx, ty)
+      if (pose === null) {
+        break
+      }
+      const offset = Math.hypot((tx - pose.x) * pose.zoom, (ty - pose.y) * pose.zoom)
+      expect(offset).toBeLessThanOrEqual(previous + 1e-9)
+      previous = offset
+    }
+    expect(glide.active).toBe(false)
+  })
+
+  test('the glide ends exactly on the target at the goal zoom', () => {
+    const glide = new CloseGlide()
+    glide.start({ x: 0, y: 0, zoom: 1 }, 5, 6, 3000, 0, GLIDE_MS)
+    const last = glide.step(1e9, 5, 6)
+    expect(last).toEqual({ x: 5, y: 6, zoom: 3000 })
+    expect(glide.active).toBe(false)
+  })
+
+  test('reduced motion makes the close glide instant', () => {
+    const glide = new CloseGlide()
+    glide.setInstant(true)
+    glide.start({ x: 0, y: 0, zoom: 1 }, 5, 6, 3000, 0, GLIDE_MS)
+    expect(glide.step(1, 5, 6)).toEqual({ x: 5, y: 6, zoom: 3000 })
+    expect(glide.active).toBe(false)
+  })
+
+  test('a lost body exits the lock only when the zoom is above Z0', () => {
+    expect(lostBodyExit(true, false, Z0 * 10)).toBe(true)
+    expect(lostBodyExit(true, false, Z0 * 0.5)).toBe(false)
+    expect(lostBodyExit(true, true, Z0 * 10)).toBe(false)
+    expect(lostBodyExit(false, false, Z0 * 10)).toBe(false)
+  })
+})
+
+describe('family stop', () => {
+  test('family zoom stays above Z0 for every planet size', () => {
+    for (const base of [0.5, 1.5, 3, 6]) {
+      expect(familyZoom(base, 0, ART_W, ART_H)).toBeGreaterThan(Z0)
+      expect(familyZoom(base, 0.3, ART_W, ART_H)).toBeGreaterThan(Z0)
+    }
+  })
+
+  test('stops: system, family and close follow the lock and the pin', () => {
+    expect(stopOf(false, false)).toBe('system')
+    expect(stopOf(true, false)).toBe('family')
+    expect(stopOf(true, true)).toBe('close')
+  })
+})
+
+describe('dive, back and Esc', () => {
+  test('Enter steps system to family to close and stays at close', () => {
+    const seen: Stop[] = []
+    let stop: Stop = 'system'
+    for (let k = 0; k < 4; k++) {
+      stop = diveStop(stop)
+      seen.push(stop)
+    }
+    expect(seen).toEqual(['family', 'close', 'close', 'close'])
+  })
+
+  test('Backspace steps close to family to system, then gives up to the old back-out', () => {
+    const seen: (Stop | null)[] = []
+    let stop: Stop | null = 'close'
+    for (let k = 0; k < 4 && stop !== null; k++) {
+      stop = backStop(stop)
+      seen.push(stop)
+    }
+    expect(seen).toEqual(['family', 'system', null])
+    expect(backStop('system')).toBeNull()
+  })
+
+  test('Esc order: settings, UI, help, log, close-up, follow, then deselect', () => {
+    const steps: string[] = []
+    let state = { helpOpen: true, logOpen: true, following: true, settingsOpen: true, uiHidden: true, closeUp: true }
+    for (let k = 0; k < 7; k++) {
+      const step = escapeStep(state)
+      steps.push(step)
+      if (step === 'closeSettings') state = { ...state, settingsOpen: false }
+      else if (step === 'showUi') state = { ...state, uiHidden: false }
+      else if (step === 'closeHelp') state = { ...state, helpOpen: false }
+      else if (step === 'closeLog') state = { ...state, logOpen: false }
+      else if (step === 'leaveCloseUp') state = { ...state, closeUp: false }
+      else if (step === 'stopFollowing') state = { ...state, following: false }
+    }
+    expect(steps).toEqual(['closeSettings', 'showUi', 'closeHelp', 'closeLog', 'leaveCloseUp', 'stopFollowing', 'deselect'])
+  })
+
+  test('Esc from close-up returns to the system stop before dropping the follow', () => {
+    expect(escapeStep({ helpOpen: false, logOpen: false, following: true, closeUp: true })).toBe('leaveCloseUp')
+    expect(escapeStep({ helpOpen: false, logOpen: false, following: true, closeUp: false })).toBe('stopFollowing')
+  })
+})
+
+describe('same-system picks in close-up', () => {
+  test('a sibling pick in close-up is a pin: selection only, no transfer', () => {
+    const move = selectionMove({ sameSystem: true, following: true, followsBody: true, closeUp: true })
+    expect(move).toBe('pin')
+    expect(stripMove(move, false)).toBe('hold')
+    expect(moonMove(move, false, Z0 * 4, 50)).toBe('hold')
+    expect(handoffMs(move)).toBeGreaterThan(0)
+  })
+
+  test('the pin leaves the followed body in place when the selection moves to a sibling', () => {
+    const selection = new Selection()
+    selection.select(7)
+    lockFollowBody(selection)
+    retarget(selection, 7, true, true)
+    expect(selection.followsBody).toBe(true)
+    expect(selection.id).toBe(7)
+  })
+
+  test('a different system keeps the legacy path even in close-up', () => {
+    expect(selectionMove({ sameSystem: false, following: true, followsBody: true, closeUp: true })).toBe('legacy')
+  })
+})
+
+describe('double-click dives', () => {
+  test('a planet or moon dives to close-up, a star dives, empty space backs out', () => {
+    expect(doubleClickStep('planet')).toBe('close')
+    expect(doubleClickStep('moon')).toBe('close')
+    expect(doubleClickStep('star')).toBe('dive')
+    expect(doubleClickStep('none')).toBe('back')
+    expect(doubleClickStep('body')).toBe('ignore')
+  })
+})
+
+describe('size law unchanged at and below Z0', () => {
+  test('bodies keep their base radius up to Z0 and grow above it', () => {
+    expect(bodyRadiusPx(3, Z0)).toBe(3)
+    expect(bodyRadiusPx(3, 0.5 * Z0)).toBe(3)
+    expect(bodyRadiusPx(3, 2 * Z0)).toBeCloseTo(6, 9)
+  })
+})
