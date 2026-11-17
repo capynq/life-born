@@ -31,6 +31,12 @@ export interface SystemRecord {
   mask: number
   cut: number
   rogueIdx: number
+  guard?: number
+}
+
+export interface ReleaseOptions {
+  guard?: number
+  unbindMass?: number
 }
 
 export interface PlanetLedger {
@@ -132,7 +138,7 @@ function isLost(record: SystemRecord, planet: PlanetSpec): boolean {
   return (record.mask & (1 << planet.index)) !== 0 || planet.x < record.cut
 }
 
-function spawnRogue(region: Region, sysId: number, planet: PlanetSpec, source: Source, passer: Source | null): number | null {
+function spawnRogue(region: Region, sysId: number, planet: PlanetSpec, source: Source, passer: Source | null, options: ReleaseOptions): number | null {
   const ledger = ledgerOf(region)
   const { bodies } = region
   if (rogueCount(region) >= ROGUE.maxActive || bodies.count >= LIMITS.maxBodies) {
@@ -164,7 +170,11 @@ function spawnRogue(region: Region, sysId: number, planet: PlanetSpec, source: S
   const sin = Math.sin(jitter)
   const dirX = ux * cos - uy * sin
   const dirY = ux * sin + uy * cos
-  const speed = ROGUE.kick * Math.sqrt((region.config.G * source.mass) / displayRadius(planet.x))
+  let speed = ROGUE.kick * Math.sqrt((region.config.G * source.mass) / displayRadius(planet.x))
+  if (options.unbindMass !== undefined) {
+    const r = Math.hypot(offset.dx, offset.dy) || displayRadius(planet.x)
+    speed = Math.max(speed, ROGUE.unbindFactor * Math.sqrt((2 * region.config.G * options.unbindMass) / r))
+  }
   const id = region.addBody({
     kind: Kind.Planet,
     x: source.x + offset.dx,
@@ -176,7 +186,7 @@ function spawnRogue(region: Region, sysId: number, planet: PlanetSpec, source: S
     flags: Flag.Rogue,
   })
   bodies.seed[bodies.indexOf(id)] = hash32(region.seed, id)
-  setRecord(region, id, { sysId, mask: 0, cut: 0, rogueIdx: planet.index })
+  setRecord(region, id, { sysId, mask: 0, cut: 0, rogueIdx: planet.index, ...(options.guard === undefined ? {} : { guard: options.guard }) })
   ledger.rogueSpawned++
   return id
 }
@@ -189,25 +199,26 @@ function release(
   cause: StripCause,
   passer: Source | null,
   chance: number,
+  options: ReleaseOptions = {},
 ): void {
   const ledger = ledgerOf(region)
   ledger.stripped[cause]++
   const becomes = chance >= 1 || draw(region) < chance
-  const rogueId = becomes ? spawnRogue(region, sysId, planet, source, passer) : null
+  const rogueId = becomes ? spawnRogue(region, sysId, planet, source, passer, options) : null
   if (rogueId === null) {
     ledger.destroyed++
   }
   region.events.emit('planetStripped', { sysId, index: planet.index, cause, rogueId, x: source.x, y: source.y })
 }
 
-function releaseAll(region: Region, host: HostState, cause: StripCause, chance: number, passer: Source | null): void {
+function releaseAll(region: Region, host: HostState, cause: StripCause, chance: number, passer: Source | null, options: ReleaseOptions = {}): void {
   const { record } = host
   if (record === undefined) {
     return
   }
   for (const planet of planetsOf(region, record)) {
     if (!isLost(record, planet)) {
-      release(region, record.sysId, planet, host, cause, passer, chance)
+      release(region, record.sysId, planet, host, cause, passer, chance, options)
     }
   }
 }
@@ -230,9 +241,10 @@ export function noteStarStarMerger(
   if (starRemnant && heavy.record !== undefined) {
     setRecord(region, remnantId, { ...heavy.record, rogueIdx: NO_ROGUE })
   }
-  releaseAll(region, light, 'merger', ROGUE.mergerChance, heavy)
+  const guard = remnantId ?? undefined
+  releaseAll(region, light, 'merger', ROGUE.mergerChance, heavy, { guard })
   if (!starRemnant) {
-    releaseAll(region, heavy, 'merger', ROGUE.mergerChance, light)
+    releaseAll(region, heavy, 'merger', ROGUE.mergerChance, light, { guard })
   }
 }
 
@@ -242,7 +254,8 @@ export function noteStarDeath(region: Region, host: HostState, remnantId: number
   }
   const { record } = host
   if (remnantKind !== Kind.WhiteDwarf) {
-    releaseAll(region, host, 'supernova', ROGUE.supernovaChance, null)
+    const remnantMass = region.bodies.mass[region.bodies.indexOf(remnantId)]
+    releaseAll(region, host, 'supernova', ROGUE.supernovaChance, null, { guard: remnantId, unbindMass: remnantMass })
     return
   }
   const cut = Math.max(record.cut, engulfX(host.mass))
@@ -268,9 +281,9 @@ export function noteAbsorption(region: Region, keep: number, victim: number): vo
   }
   const host = captureHost(region, victim)
   if (bodies.kind[keep] === Kind.BlackHole) {
-    releaseAll(region, host, 'swallowed', ROGUE.swallowChance, null)
+    releaseAll(region, host, 'swallowed', ROGUE.swallowChance, null, { guard: bodies.id[keep] })
   } else {
-    releaseAll(region, host, 'merger', ROGUE.mergerChance, null)
+    releaseAll(region, host, 'merger', ROGUE.mergerChance, null, { guard: bodies.id[keep] })
   }
 }
 
@@ -284,11 +297,27 @@ export function passRogues(inner: InteractionHandler): InteractionHandler {
   }
 }
 
+function inOwnWindow(region: Region, keep: number, victim: number): boolean {
+  const { bodies } = region
+  const record = recordOf(region, bodies.id[victim])
+  const keepId = bodies.id[keep]
+  return bodies.age[victim] < ROGUE.selfCaptureWindow && record !== undefined && (record.sysId === keepId || record.guard === keepId)
+}
+
+export function guardRogues(inner: InteractionHandler): InteractionHandler {
+  return (region, keep, victim) => {
+    if (isRogue(region.bodies, victim) && inOwnWindow(region, keep, victim)) {
+      return
+    }
+    inner(region, keep, victim)
+  }
+}
+
 export function captureRogues(inner: InteractionHandler): InteractionHandler {
   return (region, keep, victim) => {
     const { bodies } = region
     if (isRogue(bodies, victim)) {
-      if (bodies.age[victim] < ROGUE.selfCaptureWindow && recordOf(region, bodies.id[victim])?.sysId === bodies.id[keep]) {
+      if (inOwnWindow(region, keep, victim)) {
         return
       }
       const dist = Math.hypot(bodies.x[victim] - bodies.x[keep], bodies.y[victim] - bodies.y[keep])

@@ -69,7 +69,6 @@ function collapse(region: Region, id: number): void {
   noteStarExit(region, id, 'oldAge', bodies.age[index], mass)
   region.removeBody(index)
   const remnantId = region.addBody({ kind: outcome.kind, x, y, vx, vy, mass: outcome.remnantMass })
-  noteStarDeath(region, host, remnantId, outcome.kind)
   const ejecta = emitEjecta(
     region,
     x,
@@ -86,6 +85,7 @@ function collapse(region: Region, id: number): void {
   bodies.radius[remnant] = radiusFor(outcome.kind, bodies.mass[remnant])
   bodies.seed[remnant] = hash32(region.seed, remnantId)
   region.markAccelDirty()
+  noteStarDeath(region, host, remnantId, outcome.kind)
 
   const remnantMass = bodies.mass[remnant]
   if (outcome.kind === Kind.BlackHole) {

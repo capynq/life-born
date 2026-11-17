@@ -1,4 +1,5 @@
-import { COSMIC } from '../../config'
+import { COSMIC, WORLD } from '../../config'
+import { scaledCosmic } from '../world'
 import { Kind } from '../../sim/bodies'
 import type { Rng } from '../../sim/rng'
 import { createBangFeature } from './index'
@@ -99,13 +100,7 @@ function evaluate(modes: Modes, qx: number, qy: number): [number, number] {
   return [dx, dy]
 }
 
-export function displacementField(
-  rng: Rng,
-  params: CosmicParams,
-  qx: ArrayLike<number>,
-  qy: ArrayLike<number>,
-): DisplacementField {
-  const modes = drawModes(rng, params)
+function normaliseTo(modes: Modes, qx: ArrayLike<number>, qy: ArrayLike<number>, target: number): void {
   const n = qx.length
   let sumSq = 0
   for (let i = 0; i < n; i++) {
@@ -113,11 +108,58 @@ export function displacementField(
     sumSq += dx * dx + dy * dy
   }
   const rms = n > 0 ? Math.sqrt(sumSq / n) : 0
-  const target = params.displacementRms * params.radius
   const scale = rms > 0 ? target / rms : 0
   for (let k = 0; k < modes.amplitude.length; k++) {
     modes.amplitude[k] *= scale
   }
+}
+
+function drawVoidModes(rng: Rng, params: CosmicParams): Modes {
+  const m = WORLD.voidModes
+  const modes: Modes = {
+    ux: new Float64Array(m),
+    uy: new Float64Array(m),
+    wavenumber: new Float64Array(m),
+    phase: new Float64Array(m),
+    amplitude: new Float64Array(m),
+  }
+  for (let k = 0; k < m; k++) {
+    const wavelength = params.radius * (WORLD.voidMin + (WORLD.voidMax - WORLD.voidMin) * rng.next())
+    const theta = TWO_PI * rng.next()
+    modes.ux[k] = Math.cos(theta)
+    modes.uy[k] = Math.sin(theta)
+    modes.wavenumber[k] = TWO_PI / wavelength
+    modes.phase[k] = TWO_PI * rng.next()
+    modes.amplitude[k] = 1
+  }
+  return modes
+}
+
+function concatModes(a: Modes, b: Modes): Modes {
+  const cat = (x: Float64Array, y: Float64Array): Float64Array => Float64Array.from([...x, ...y])
+  return {
+    ux: cat(a.ux, b.ux),
+    uy: cat(a.uy, b.uy),
+    wavenumber: cat(a.wavenumber, b.wavenumber),
+    phase: cat(a.phase, b.phase),
+    amplitude: cat(a.amplitude, b.amplitude),
+  }
+}
+
+export function displacementField(
+  rng: Rng,
+  params: CosmicParams,
+  qx: ArrayLike<number>,
+  qy: ArrayLike<number>,
+): DisplacementField {
+  const base = drawModes(rng, params)
+  normaliseTo(base, qx, qy, params.displacementRms * params.radius)
+  if (WORLD.voidContrast <= 0) {
+    return (x: number, y: number) => evaluate(base, x, y)
+  }
+  const voids = drawVoidModes(rng, params)
+  normaliseTo(voids, qx, qy, WORLD.voidContrast * params.radius)
+  const modes = concatModes(base, voids)
   return (x: number, y: number) => evaluate(modes, x, y)
 }
 
@@ -125,7 +167,7 @@ export function planCosmicWeb(
   rng: Rng,
   gasCount: number,
   G: number,
-  params: CosmicParams = COSMIC,
+  params: CosmicParams = scaledCosmic(),
 ): BangPlan {
   const { dmCount, radius } = params
   const dm = lagrangianPoints(rng, dmCount, radius)

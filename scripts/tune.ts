@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, STAR_FORMATION, STELLAR, STRIP } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, STAR_FORMATION, STELLAR, STRIP, WORLD } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { planetLedger, planetRetention, stripReach, type PlanetCounts } from '../src/features/planetSystems'
@@ -106,6 +106,8 @@ override('ST_NS_MAX', STELLAR, 'nsMax')
 override('ST_BH_FRAC', STELLAR, 'bhFraction')
 override('STRIP_K', STRIP, 'k')
 override('STRIP_SCALE', STRIP, 'scale')
+override('WORLD_SCALE', WORLD, 'scale')
+override('VOID_CONTRAST', WORLD, 'voidContrast')
 if (env.PLANET_SYSTEMS === '1') {
   Object.assign(PLANET_SYSTEMS, { enabled: true })
 }
@@ -266,6 +268,74 @@ interface SeedResult {
   survival: SurvivalRecord
   systems600: SystemsSample
   systemsEnd: SystemsSample
+  world: WorldMetrics
+}
+
+interface WorldMetrics {
+  galaxies: number
+  voidFraction: number
+  galaxyPairMedian: number
+  starGalaxyMedian: number
+  starGalaxyP5: number
+}
+
+const VOID_GRID = 24
+const VOID_BORDER = 1
+
+function worldMetrics(region: Region, found: Halo[]): WorldMetrics {
+  const { bodies } = region
+  const stellar: number[] = []
+  const stars: number[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (STELLAR_KINDS.includes(bodies.kind[i])) {
+      stellar.push(i)
+    }
+    if (bodies.kind[i] === Kind.Star) {
+      stars.push(i)
+    }
+  }
+  const xs = stellar.map((i) => bodies.x[i])
+  const ys = stellar.map((i) => bodies.y[i])
+  const x0 = quantile(xs, 0.05)
+  const x1 = quantile(xs, 0.95)
+  const y0 = quantile(ys, 0.05)
+  const y1 = quantile(ys, 0.95)
+  const occupied = new Uint8Array(VOID_GRID * VOID_GRID)
+  for (const i of stellar) {
+    const cx = Math.min(VOID_GRID - 1, Math.max(0, Math.floor(((bodies.x[i] - x0) / (x1 - x0 || 1)) * VOID_GRID)))
+    const cy = Math.min(VOID_GRID - 1, Math.max(0, Math.floor(((bodies.y[i] - y0) / (y1 - y0 || 1)) * VOID_GRID)))
+    occupied[cy * VOID_GRID + cx] = 1
+  }
+  let interior = 0
+  let empty = 0
+  for (let cy = VOID_BORDER; cy < VOID_GRID - VOID_BORDER; cy++) {
+    for (let cx = VOID_BORDER; cx < VOID_GRID - VOID_BORDER; cx++) {
+      interior++
+      if (occupied[cy * VOID_GRID + cx] === 0) {
+        empty++
+      }
+    }
+  }
+  const pairs: number[] = []
+  for (let a = 0; a < found.length; a++) {
+    for (let b = a + 1; b < found.length; b++) {
+      pairs.push(Math.hypot(found[a].cx - found[b].cx, found[a].cy - found[b].cy))
+    }
+  }
+  const nearest = stars.map((i) => {
+    let best = Infinity
+    for (const h of found) {
+      best = Math.min(best, Math.hypot(bodies.x[i] - h.cx, bodies.y[i] - h.cy))
+    }
+    return best
+  })
+  return {
+    galaxies: found.length,
+    voidFraction: interior === 0 ? NaN : empty / interior,
+    galaxyPairMedian: median(pairs),
+    starGalaxyMedian: median(nearest),
+    starGalaxyP5: quantile(nearest, 0.05),
+  }
 }
 
 interface SystemsSample {
@@ -736,6 +806,7 @@ function runSeed(seed: number): SeedResult {
     survival: survivalOf(seed, region, ledger, probe, alive600),
     systems600,
     systemsEnd,
+    world: worldMetrics(region, end.halos),
   }
 }
 
@@ -1005,6 +1076,7 @@ for (const seed of SEEDS) {
     console.log(`lb-ledger ${JSON.stringify(recordJson(result, record))}`)
   }
   console.log(`lb-survival ${JSON.stringify(result.survival)}`)
+  console.log(`lb-world ${JSON.stringify({ seed: result.seed, scale: WORLD.scale, voidContrast: WORLD.voidContrast, ...result.world })}`)
   console.log(`lb-systems ${JSON.stringify({ seed: result.seed, enabled: PLANET_SYSTEMS.enabled, scale: STRIP.scale, k: STRIP.k, reach: stripReach(), at600: result.systems600, end: result.systemsEnd })}`)
   console.log(traceLine(result))
   if (TIME_FROM !== undefined) {

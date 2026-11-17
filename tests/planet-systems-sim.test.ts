@@ -443,3 +443,48 @@ describe('planet systems: capture window and gravity mode', () => {
     expect(stripReach()).toBe(STRIP.maxRange)
   })
 })
+
+describe('planet systems: released rogues and their remnant', () => {
+  test('no rogue released at a supernova is absorbed by that remnant within 10 s, and it is kicked above escape', () => {
+    const { region, death } = firstSupernovaWithRogues()
+    const remnant = region.bodies.id[indexOfKind(region, Kind.NeutronStar)]
+    const released = death
+      .filter((e): e is Extract<SimEvent, { type: 'planetStripped' }> => e.type === 'planetStripped' && e.rogueId !== null)
+      .map((e) => e.rogueId as number)
+    expect(released.length).toBeGreaterThan(0)
+    const startRadius = new Map<number, number>()
+    const startIndex = region.bodies.indexOf(remnant)
+    for (const id of released) {
+      const index = region.bodies.indexOf(id)
+      if (index >= 0) {
+        startRadius.set(id, Math.hypot(region.bodies.x[index] - region.bodies.x[startIndex], region.bodies.y[index] - region.bodies.y[startIndex]))
+      }
+    }
+    const window = Math.round(ROGUE.selfCaptureWindow / GAME_SIM.dt)
+    const after = stepFor(region, window)
+    const absorbedByRemnant = after.filter(
+      (e) => e.type === 'rogueAbsorbed' && e.byId === remnant && released.includes(e.rogueId),
+    )
+    expect(absorbedByRemnant).toHaveLength(0)
+    const remnantIndex = region.bodies.indexOf(remnant)
+    for (const id of released) {
+      const index = region.bodies.indexOf(id)
+      if (index >= 0) {
+        const r = Math.hypot(region.bodies.x[index] - region.bodies.x[remnantIndex], region.bodies.y[index] - region.bodies.y[remnantIndex])
+        expect(r).toBeGreaterThan(startRadius.get(id) ?? Infinity)
+      }
+    }
+  })
+})
+
+function firstSupernovaWithRogues(): { seed: number; region: Region; death: SimEvent[] } {
+  for (let seed = 1; ; seed++) {
+    const region = regionWith(seed)
+    const star = addBornStar(region, 0, 0, 40)
+    setFuel(region, star, 1)
+    const death = stepUntil(region, () => indexOfKind(region, Kind.NeutronStar) >= 0, 120)
+    if (death.some((e) => e.type === 'planetStripped' && e.rogueId !== null)) {
+      return { seed, region, death }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import { BANG } from '../../config'
+import { scaledBang, type BangConfig } from '../world'
 import { Kind } from '../../sim/bodies'
 import type { Rng } from '../../sim/rng'
 
@@ -52,7 +52,7 @@ export function planBigBang(
   count: number,
   G: number,
   halo?: HaloParams,
-  params: typeof BANG = BANG,
+  params: BangConfig = scaledBang(),
 ): BangPlan {
   const tx = new Float64Array(count)
   const ty = new Float64Array(count)

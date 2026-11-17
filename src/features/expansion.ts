@@ -1,4 +1,4 @@
-import { EXPANSION } from '../config'
+import { scaledExpansion } from './world'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { ForceField } from '../engine/systems'
@@ -9,7 +9,7 @@ export interface ExpansionParams {
   boundaryStiffness: number
 }
 
-export function expansionFeature(params: ExpansionParams = EXPANSION): Feature {
+export function expansionFeature(params: ExpansionParams = scaledExpansion()): Feature {
   const darkEnergy: ForceField = {
     id: 'expansion.darkEnergy',
     apply(region: Region): void {

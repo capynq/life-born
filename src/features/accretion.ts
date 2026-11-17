@@ -10,7 +10,7 @@ import { blackHoleJetSystem, noteBodyAbsorbed } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath } from './starLedger'
 import { fuelOf, setFuel } from './stellarFuel'
-import { captureHost, captureRogues, noteAbsorption, noteStarStarMerger, passRogues, type HostState } from './planetSystems'
+import { captureHost, captureRogues, guardRogues, noteAbsorption, noteStarStarMerger, passRogues, type HostState } from './planetSystems'
 
 declare module '../engine/events' {
   interface EventMap {
@@ -243,7 +243,7 @@ const interactions: { a: number; b: number; handler: InteractionHandler }[] = [
   { a: Kind.Planet, b: Kind.Dust, handler: passRogues(absorbUnlessFresh) },
   { a: Kind.Planet, b: Kind.Comet, handler: passRogues(absorbUnlessFresh) },
   { a: Kind.BlackHole, b: Kind.Dust, handler: blackHoleCapture(absorbUnlessFresh) },
-  { a: Kind.BlackHole, b: Kind.Planet, handler: blackHoleCapture(absorbFirst) },
+  { a: Kind.BlackHole, b: Kind.Planet, handler: blackHoleCapture(guardRogues(absorbFirst)) },
   { a: Kind.BlackHole, b: Kind.Star, handler: blackHoleCapture(absorbFirst) },
   { a: Kind.BlackHole, b: Kind.Comet, handler: blackHoleCapture(absorbUnlessFresh) },
   { a: Kind.BlackHole, b: Kind.BlackHole, handler: mergeHeavier },

@@ -1,4 +1,4 @@
-import { COSMIC, INFLOW, LIMITS } from '../config'
+import { COSMIC, INFLOW, LIMITS, WORLD } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
@@ -77,8 +77,8 @@ function binOf(x: number, y: number): number {
 
 function filamentAngles(region: Region): number[] {
   const { bodies } = region
-  const inner = 0.5 * COSMIC.radius
-  const outer = 1.5 * COSMIC.radius
+  const inner = 0.5 * COSMIC.radius * WORLD.scale
+  const outer = 1.5 * COSMIC.radius * WORLD.scale
   const hist = new Float64Array(BIN_COUNT)
   for (let i = 0; i < bodies.count; i++) {
     if (bodies.kind[i] !== Kind.DarkMatter) {
@@ -177,7 +177,7 @@ function spawnFromOrigin(region: Region, state: InflowState, angles: number[]): 
   }
   state.spawned++
   const angle = filament + INFLOW.spread * region.rng.gaussian()
-  const radius = INFLOW.radius * (1 + 0.05 * region.rng.gaussian())
+  const radius = INFLOW.radius * WORLD.scale * (1 + 0.05 * region.rng.gaussian())
   const speed = INFLOW.speed * (1 + 0.1 * region.rng.gaussian())
   const c = Math.cos(angle)
   const s = Math.sin(angle)

@@ -165,4 +165,7 @@ export const ROGUE = {
   mergerChance: 0.3,
   swallowChance: 0.3,
   selfCaptureWindow: 10,
+  unbindFactor: 1.5,
 } as const
+
+export const WORLD = { scale: 1, voidContrast: 0, voidModes: 8, voidMin: 0.5, voidMax: 1.5 }
