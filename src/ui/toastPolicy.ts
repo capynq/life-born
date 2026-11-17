@@ -1,6 +1,7 @@
 import type { SimEvent } from '../engine/events'
 import { Kind } from '../sim/bodies'
 import type { Census } from './census'
+import type { KeyValueStorage } from './onboarding'
 
 export const TOAST_RATE_MS = 5000
 const STAR_MILESTONES: readonly number[] = [10, 50, 100, 250, 500, 1000]
@@ -84,5 +85,59 @@ export class ToastPolicy {
     }
     this.lastShown.set(key, now)
     return [message]
+  }
+}
+
+export interface PlanetObservation {
+  systemVisible: boolean
+  habitableVisible: boolean
+  lavaVisible: boolean
+}
+
+interface PlanetToast {
+  id: string
+  visible: keyof PlanetObservation
+  text: string
+}
+
+const PLANET_TOAST_PREFIX = 'lifeborn.planetToast.'
+const PLANET_TOASTS: readonly PlanetToast[] = [
+  {
+    id: 'system',
+    visible: 'systemVisible',
+    text: 'A planetary system — the green band is where water can stay liquid',
+  },
+  {
+    id: 'habitable',
+    visible: 'habitableVisible',
+    text: 'A temperate world in the habitable zone — a place life could start',
+  },
+  { id: 'lava', visible: 'lavaVisible', text: 'A lava world, scorched by its star' },
+]
+
+export class PlanetToasts {
+  private readonly queue: PlanetToast[] = []
+
+  constructor(private readonly store: KeyValueStorage) {}
+
+  observe(o: PlanetObservation): string[] {
+    for (const toast of PLANET_TOASTS) {
+      if (o[toast.visible] && !this.queue.includes(toast) && !this.announced(toast)) {
+        this.queue.push(toast)
+      }
+    }
+    let next = this.queue.shift()
+    while (next !== undefined && this.announced(next)) {
+      next = this.queue.shift()
+    }
+    if (next === undefined) {
+      return []
+    }
+    this.store.set(PLANET_TOAST_PREFIX + next.id, 'shown')
+    return [next.text]
+  }
+
+  private announced(toast: PlanetToast): boolean {
+    return this.store.get(PLANET_TOAST_PREFIX + toast.id) !== null
   }
 }

@@ -1,4 +1,5 @@
 import { Flag, Kind } from '../sim/bodies'
+import type { PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Dust, 'GAS CLOUD'],
@@ -113,4 +114,80 @@ export function cardLines(
     lines.remnant = 'remains of a dead star'
   }
   return lines
+}
+
+export const PLANET_CLASS_LABEL: Record<PlanetClass, string> = {
+  lava: 'LAVA WORLD',
+  desert: 'DESERT WORLD',
+  ocean: 'OCEAN WORLD',
+  temperate: 'TEMPERATE WORLD',
+  frozen: 'FROZEN WORLD',
+  'super-earth': 'SUPER-EARTH',
+  'gas-giant': 'GAS GIANT',
+  'ice-giant': 'ICE GIANT',
+}
+
+const JUPITER_IN_EARTHS = 318
+const JUPITER_LABEL_FROM_EARTHS = 100
+const LIQUID_WATER_MAX_K = 373.15
+const KELVIN_TO_CELSIUS = 273.15
+
+export interface PlanetCardLines {
+  title: string
+  cls: string
+  mass: string
+  radius: string
+  orbit: string
+  temp: string
+  zone: string
+  moons: string
+  host: string
+}
+
+function massLabel(massEarth: number): string {
+  if (massEarth >= JUPITER_LABEL_FROM_EARTHS) {
+    return `MASS ${Math.round(massEarth)} EARTH · ${(massEarth / JUPITER_IN_EARTHS).toFixed(2)} JUPITER`
+  }
+  return `MASS ${massEarth.toFixed(1)} EARTH`
+}
+
+function zoneLabel(st: PlanetState, light?: Pick<StarLight, 'hzInnerAU'>): string {
+  if (st.inHabitableZone) {
+    return 'IN HABITABLE ZONE'
+  }
+  const tooHot = light !== undefined ? st.aAU < light.hzInnerAU : st.tempK > LIQUID_WATER_MAX_K
+  return tooHot ? 'OUTSIDE HABITABLE ZONE · too hot' : 'OUTSIDE HABITABLE ZONE · too cold'
+}
+
+export function planetCardLines(
+  p: PlanetSpec,
+  st: PlanetState,
+  hostName: string,
+  light?: Pick<StarLight, 'hzInnerAU'>,
+): PlanetCardLines {
+  return {
+    title: p.name,
+    cls: PLANET_CLASS_LABEL[st.cls],
+    mass: massLabel(p.massEarth),
+    radius: `RADIUS ${p.radiusEarth.toFixed(2)} EARTH`,
+    orbit: `ORBIT ${st.aAU.toFixed(2)} AU · year ${formatAge(p.period)}`,
+    temp: `TEMP ${Math.round(st.tempK)} K (${Math.round(st.tempK - KELVIN_TO_CELSIUS)} °C)`,
+    zone: zoneLabel(st, light),
+    moons: `MOONS ${p.moons.length}`,
+    host: `ORBITS ${hostName}`,
+  }
+}
+
+function isHabitable(st: PlanetState): boolean {
+  return st.inHabitableZone && (st.cls === 'ocean' || st.cls === 'temperate')
+}
+
+export function systemSummary(spec: SystemSpec, states: readonly PlanetState[]): string {
+  const count = spec.planets.length
+  if (count === 0) {
+    return 'NO PLANETS'
+  }
+  const habitable = states.filter(isHabitable).length
+  const tail = habitable === 0 ? 'none habitable' : `${habitable} in habitable zone`
+  return `PLANETS ${count} · ${tail}`
 }

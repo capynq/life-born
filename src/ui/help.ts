@@ -10,11 +10,12 @@ interface Entry {
   text: string
 }
 
-const CONTROLS: readonly Entry[] = [
+export const CONTROLS: readonly Entry[] = [
   { keys: 'Drag', text: 'pan the view (touch: one finger)' },
   { keys: 'Scroll / pinch', text: 'zoom around the pointer' },
   { keys: 'Click / tap', text: 'select a body · empty space deselects' },
   { keys: 'Double-click / double-tap a star', text: 'dive in and follow it' },
+  { keys: 'Click a planet', text: 'inspect it (in a close-up of a star)' },
   { keys: 'Enter', text: 'dive into the selected star' },
   { keys: 'Backspace', text: 'zoom back out · double-click empty space' },
   { keys: 'Space', text: 'pause or resume' },
@@ -34,7 +35,7 @@ interface LegendEntry {
   note: string
 }
 
-const LEGEND: readonly LegendEntry[] = [
+export const LEGEND: readonly LegendEntry[] = [
   { swatch: PALETTE_HEX[C.cyan], name: 'Gas & dust', note: 'the raw material of the cosmos' },
   {
     swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.starDeepRed]}, ${PALETTE_HEX[C.starYellow]}, ${PALETTE_HEX[C.starBlue]})`,
@@ -74,6 +75,19 @@ const LEGEND: readonly LegendEntry[] = [
   },
   { swatch: PALETTE_HEX[C.violet], name: 'Dark matter', note: 'visible in DM view (D)' },
   { swatch: PALETTE_HEX[C.orchid], name: 'Nebula', note: 'left behind by star collisions' },
+  {
+    swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.lava]}, ${PALETTE_HEX[C.desert]}, ${PALETTE_HEX[C.ocean]}, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.snow]}, ${PALETTE_HEX[C.sand]}, ${PALETTE_HEX[C.ice]})`,
+    round: true,
+    name: 'Planets',
+    note: 'colour shows the world type',
+  },
+  { swatch: PALETTE_HEX[C.taiga], name: 'Habitable zone', note: 'where water can stay liquid' },
+  { swatch: PALETTE_HEX[C.indigo], name: 'Frost line', note: 'beyond it, ice and giant planets form' },
+  {
+    swatch: `radial-gradient(circle at 25% 30%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px), radial-gradient(circle at 70% 65%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px), radial-gradient(circle at 45% 80%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px)`,
+    name: 'Belts',
+    note: 'asteroids and icy leftovers',
+  },
   { swatch: PALETTE_HEX[C.slate], name: 'Distant sky', note: 'decorative background' },
 ]
 
