@@ -69,6 +69,10 @@ override('EJECTA_ESCAPE', DUST_CAP, 'ejectaEscapeFactor')
 override('BH_STICK', BLACK_HOLE, 'absorbStick')
 override('BH_HIT', BLACK_HOLE, 'radiusScale')
 override('BH_FORM', BLACK_HOLE, 'formationMass')
+override('BH_RETAIN', BLACK_HOLE, 'retain')
+override('BH_JET_SPEED', BLACK_HOLE, 'jetSpeedFactor')
+override('BH_JET_SPREAD', BLACK_HOLE, 'jetSpread')
+override('BH_JET_PRECESS', BLACK_HOLE, 'jetPrecess')
 override('HALO_DRAG', COOLING, 'haloDrag')
 override('HALO_DRAG_MIN_DARK', COOLING, 'haloDragMinDark')
 override('GAS_COUNT', COSMIC, 'gasCount')
@@ -525,7 +529,8 @@ function recordJson(r: SeedResult, record: LedgerRecord): Record<string, unknown
       swallowedDust: { count: l.holeSwallowedDust, mass: l.holeSwallowedDustMass },
       swallowedOther: { count: l.holeSwallowedOther, mass: l.holeSwallowedOtherMass },
       merges: { count: l.holeMerges, mass: l.holeMergedMass },
-      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + swallowed),
+      outflow: { count: l.holeOutflowParcels, mass: l.holeOutflowMass },
+      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + swallowed - l.holeOutflowMass),
     },
   }
 }
@@ -704,11 +709,38 @@ function formatLog(s: LogStats): string {
   return `young<${YOUNG_AGE}s ${formatFraction(s.young)} nearBH<${NEAR_HOLE} ${formatFraction(s.nearBh)} mass-med ${fmt(s.mass)} speed/esc-med ${formatFraction(s.speed)} old-age-med ${fmt(s.oldAge)}`
 }
 
+function checkpointMetrics(r: SeedResult, t: number): Record<string, number> {
+  const snap = t === SIM_SECONDS ? r.end : snapAt(r, t)
+  const record = r.records.find((rec) => Math.abs(rec.t - t) < 0.5)
+  if (snap === undefined || record === undefined) {
+    return {}
+  }
+  const baryons = snap.masses.dust + snap.masses.star + snap.masses.bh
+  const l = record.ledger
+  return {
+    [`share-bh@${t}`]: snap.masses.bh / baryons,
+    [`bh-mass@${t}`]: snap.masses.bh,
+    [`bh-formed@${t}`]: l.holeFormedMass,
+    [`bh-swallowed-stars@${t}`]: l.blackHoleAbsorbedMass,
+    [`bh-swallowed-dust@${t}`]: l.holeSwallowedDustMass,
+    [`bh-outflow@${t}`]: l.holeOutflowMass,
+    [`stars@${t}`]: snap.stars,
+    [`largest-galaxy@${t}`]: snap.largestGalaxy,
+    [`stars-in-halos@${t}`]: snap.starsInHalos,
+    [`collisions@${t}`]: r.log.filter((c) => c.t <= t + 0.5).length,
+    [`bodies@${t}`]: snap.bodies,
+    [`dust@${t}`]: snap.dust,
+    [`cap@${t}`]: snap.cap,
+  }
+}
+
 function seedMetrics(r: SeedResult): Record<string, number> {
   const { masses: m, holes: h } = r.end
   const baryons = m.dust + m.star + m.bh
   const stats = logStats(r.log)
   return {
+    ...checkpointMetrics(r, CHECKPOINT_SECONDS),
+    ...checkpointMetrics(r, SIM_SECONDS),
     'first-star': r.firstStar,
     'cap-max': r.capMax,
     'stars@300': snapAt(r, 300)?.stars ?? NaN,
@@ -783,7 +815,7 @@ function knobSummary(): string {
     `expansion lambda ${EXPANSION.lambda}`,
     `cap growth ${DUST_CAP.growth} ejecta floor ${DUST_CAP.ejectaSpeed} escape ${DUST_CAP.ejectaEscapeFactor}`,
     `starHitScale ${ACCRETION.starHitScale} starStick ${ACCRETION.starStick}`,
-    `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale} formMass ${BLACK_HOLE.formationMass}`,
+    `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale} formMass ${BLACK_HOLE.formationMass} retain ${BLACK_HOLE.retain} jetSpeed ${BLACK_HOLE.jetSpeedFactor} jetSpread ${BLACK_HOLE.jetSpread} jetPrecess ${BLACK_HOLE.jetPrecess}`,
     `star-formation minDark ${STAR_FORMATION.minDarkMass} darkRadius ${STAR_FORMATION.darkRadius}`,
     `cooling minDark ${COOLING.minDarkMass} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
     `inflow mode ${INFLOW.mode} speed ${INFLOW.speedMode} baseRate ${INFLOW.baseRate} targets ${INFLOW.targets} haloDistance ${INFLOW.haloDistance} bound ${INFLOW.boundFactor} spin ${INFLOW.spinFactor}`,
@@ -806,6 +838,7 @@ function ledgerLine(r: SeedResult): string {
     `remnant-stars +${l.remnantStars}`,
     `starStar -${l.starStarRemovals}`,
     `bh-absorbed -${l.blackHoleAbsorbed}`,
+    `bh-outflow -${l.holeOutflowParcels} (${l.holeOutflowMass.toFixed(1)})`,
     `other -${l.otherRemovals}`,
     `expected ${expected}`,
     `stars@${SIM_SECONDS} ${r.end.stars}`,

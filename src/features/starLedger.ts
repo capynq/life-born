@@ -29,6 +29,8 @@ export interface StarLedger {
   holeSwallowedOtherMass: number
   holeMerges: number
   holeMergedMass: number
+  holeOutflowParcels: number
+  holeOutflowMass: number
   births: BirthCounts
   birthMasses: number[]
 }
@@ -51,6 +53,8 @@ export function starLedger(region: Region): StarLedger {
     holeSwallowedOtherMass: 0,
     holeMerges: 0,
     holeMergedMass: 0,
+    holeOutflowParcels: 0,
+    holeOutflowMass: 0,
     births: { pairs: 0, accretion: 0, sweep: 0, grid: 0, jeans: 0, remnant: 0 },
     birthMasses: [],
   }))
@@ -93,6 +97,12 @@ export function noteAbsorbed(region: Region, keepKind: number, victimKind: numbe
     ledger.holeSwallowedOther++
     ledger.holeSwallowedOtherMass += mass
   }
+}
+
+export function noteOutflow(region: Region, parcels: number, mass: number): void {
+  const ledger = starLedger(region)
+  ledger.holeOutflowParcels += parcels
+  ledger.holeOutflowMass += mass
 }
 
 export function noteHoleFormed(region: Region, mass: number): void {

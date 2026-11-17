@@ -6,6 +6,7 @@ import type { System } from '../engine/systems'
 import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
+import { blackHoleJetSystem, noteBodyAbsorbed } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteStarStarCollision, type BirthPath } from './starLedger'
 
@@ -27,6 +28,7 @@ function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
   noteAbsorbed(region, bodies.kind[keep], bodies.kind[victim], bodies.mass[victim])
+  noteBodyAbsorbed(region, keepId, bodies.kind[keep], bodies.id[victim], bodies.kind[victim], bodies.mass[victim])
   mergeInto(bodies, keep, victim)
   region.removeBody(victim)
   return bodies.indexOf(keepId)
@@ -198,6 +200,6 @@ const interactions: { a: number; b: number; handler: InteractionHandler }[] = [
 export const accretionFeature: Feature = defineFeature({
   id: 'accretion',
   dependsOn: ['collisions', 'dustCap'],
-  systems: [igniteSystem],
+  systems: [igniteSystem, blackHoleJetSystem],
   interactions,
 })

@@ -28,6 +28,12 @@ export interface DustCapState {
 export interface EjectaResult {
   remnantMass: number
   emitted: number
+  emittedMass: number
+}
+
+export interface JetAxis {
+  angle: number
+  spread: number
 }
 
 const REMNANT_EPSILON = 1e-9
@@ -90,26 +96,27 @@ export function emitEjecta(
   totalMass: number,
   speed: number,
   offset = EJECTA_OFFSET,
+  axis?: JetAxis,
 ): EjectaResult {
   let n = Math.min(headroom(region), Math.floor(totalMass / DUST_CAP.ejectaMinMass), LIMITS.maxBodies - region.bodies.count)
   if (n % 2 === 1) {
     n -= 1
   }
   if (n <= 0) {
-    return { remnantMass: Math.max(0, totalMass), emitted: 0 }
+    return { remnantMass: Math.max(0, totalMass), emitted: 0, emittedMass: 0 }
   }
   const m = clamp(totalMass / n, DUST_CAP.ejectaMinMass, DUST_CAP.ejectaMaxMass)
   for (let k = 0; k < n / 2; k++) {
-    const theta = TWO_PI * region.rng.next()
+    const theta = axis === undefined ? TWO_PI * region.rng.next() : axis.angle + axis.spread * (2 * region.rng.next() - 1)
     const ux = Math.cos(theta)
     const uy = Math.sin(theta)
-    const s = speed * (0.5 + 0.5 * region.rng.next())
+    const s = axis === undefined ? speed * (0.5 + 0.5 * region.rng.next()) : speed
     const ox = ux * offset
     const oy = uy * offset
     addParticle(region, x + ox, y + oy, vx + s * ux, vy + s * uy, m)
     addParticle(region, x - ox, y - oy, vx - s * ux, vy - s * uy, m)
   }
-  return { remnantMass: Math.max(0, totalMass - n * m), emitted: n }
+  return { remnantMass: Math.max(0, totalMass - n * m), emitted: n, emittedMass: n * m }
 }
 
 export function remnantKindFor(mass: number): Kind {

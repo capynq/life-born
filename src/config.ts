@@ -72,7 +72,16 @@ export const DUST_CAP = {
   ejectaSpeed: 3,
   ejectaEscapeFactor: 1.2,
 } as const
-export const BLACK_HOLE = { formationMass: 150, absorbStick: 1, radiusScale: 0.3 } as const
+export const BLACK_HOLE = {
+  formationMass: 150,
+  absorbStick: 1,
+  radiusScale: 0.3,
+  retain: 0.5,
+  jetSpeedFactor: 1.5,
+  jetSpread: 0.15,
+  jetPrecess: 0.05,
+  jetRateHz: 4,
+} as const
 
 export const COOLING = {
   radius: 40,
