@@ -252,3 +252,69 @@ describe('shading inputs', () => {
     expect(shadowedSum / shadowed).toBeGreaterThan(0)
   })
 })
+
+describe('ring occlusion against the planet disc', () => {
+  const R = 100
+  const cx = 150
+  const RING_PALETTE: number[] = [...RING_RAMP, RING_DARK]
+
+  function bareSlot(slot: PortraitSurface): PortraitSurface {
+    return { current: { ...(slot.current as Surface), rings: null }, climateMap: slot.climateMap, day: slot.day, season: slot.season, tilt: slot.tilt, orbitSeasonAt: (t: number) => slot.orbitSeasonAt(t) } as unknown as PortraitSurface
+  }
+
+  for (const [label, index] of [
+    ['open ring', ringedIndex()],
+    ['steep ring', 6],
+  ] as const) {
+    test(`far half hidden under the disc, near half drawn over it, gaps transparent (${label})`, () => {
+      const slot = selectSlot('gas-giant', index)
+      const ring = (slot.current as Surface).rings as RingSpec
+      expect(ring).not.toBeNull()
+      const bare = bareSlot(slot)
+      const withRing = frame(R)
+      const without = frame(R)
+      const withGlobe = new CloseGlobe()
+      const bareGlobe = new CloseGlobe()
+      withGlobe.settle(slot, R)
+      bareGlobe.settle(bare, R)
+      withGlobe.draw(withRing, cx, cx, R, slot, lightAt(200), 0)
+      bareGlobe.draw(without, cx, cx, R, bare, lightAt(200), 0)
+
+      const cosT = Math.cos(ring.tilt)
+      const sinT = Math.sin(ring.tilt)
+      const width = withRing.width
+      const pixelAt = (u: number, v: number): number => Math.floor(cx - v * R) * width + Math.floor(cx + u * R)
+
+      const farRho = ring.inner + 0.03
+      const farV = -farRho * cosT
+      expect(farV * farV < 1).toBe(true)
+      expect(withRing.pixels[pixelAt(0, farV)]).toBe(without.pixels[pixelAt(0, farV)])
+
+      let frontPainted = 0
+      for (let py = 0; py < withRing.height; py++) {
+        for (let px = 0; px < width; px++) {
+          const o = py * width + px
+          const u = (px + 0.5 - cx) / R
+          const v = -(py + 0.5 - cx) / R
+          const b = v / cosT
+          const rho = Math.sqrt(u * u + b * b)
+          const depth = b * sinT
+          const inDisc = u * u + v * v < 1
+          if (!inDisc || rho < ring.inner || rho > ring.outer) {
+            continue
+          }
+          const inGap = rho > ring.gapInner + 0.01 && rho < ring.gapOuter - 0.01
+          if (depth < 0 || inGap) {
+            expect(withRing.pixels[o]).toBe(without.pixels[o])
+            continue
+          }
+          if (withRing.pixels[o] !== without.pixels[o]) {
+            frontPainted++
+            expect(RING_PALETTE.includes(withRing.pixels[o])).toBe(true)
+          }
+        }
+      }
+      expect(frontPainted).toBeGreaterThan(0)
+    })
+  }
+})

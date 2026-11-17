@@ -33,6 +33,9 @@ const SHEAR_TABLE = (() => {
   return out
 })()
 
+const NO_CLOUD = new Float32Array(0)
+const NO_CELLS = new Float32Array(0)
+
 const LIGHT_SCRATCH: GlobeLight = { x: 0, y: 0, z: 0 }
 const LIGHT_DIR_SCRATCH = { x: 0, y: 0 }
 const POINT_SCRATCH = { lonTurns: 0, latFrac: 0 }
@@ -67,24 +70,22 @@ function surfacePointInto(u: number, v: number, z: number): void {
 }
 
 interface SpriteTable {
-  readonly R: number
-  readonly half: number
-  readonly count: number
-  readonly sx: Int32Array
-  readonly sy: Int32Array
-  readonly u: Float64Array
-  readonly v: Float64Array
-  readonly z: Float64Array
-  readonly disc: Uint8Array
-  readonly edge: Float64Array
-  readonly lonTurns: Float64Array
-  readonly latFrac: Float64Array
+  R: number
+  half: number
+  count: number
+  sx: Int32Array
+  sy: Int32Array
+  u: Float64Array
+  v: Float64Array
+  z: Float64Array
+  disc: Uint8Array
+  edge: Float64Array
+  lonTurns: Float64Array
+  latFrac: Float64Array
 }
 
-function buildTable(R: number, half: number): SpriteTable {
+function tableCount(R: number, half: number): number {
   const size = 2 * half
-  const invR = 1 / R
-  const R2 = R * R
   const Rr = (R + 1) * (R + 1)
   let count = 0
   for (let py = 0; py < size; py++) {
@@ -96,9 +97,13 @@ function buildTable(R: number, half: number): SpriteTable {
       }
     }
   }
-  const table: SpriteTable = {
-    R,
-    half,
+  return count
+}
+
+function makeTable(count: number): SpriteTable {
+  return {
+    R: 0,
+    half: 0,
     count,
     sx: new Int32Array(count),
     sy: new Int32Array(count),
@@ -110,6 +115,15 @@ function buildTable(R: number, half: number): SpriteTable {
     lonTurns: new Float64Array(count),
     latFrac: new Float64Array(count),
   }
+}
+
+function fillTable(table: SpriteTable, R: number, half: number): void {
+  const size = 2 * half
+  const invR = 1 / R
+  const R2 = R * R
+  const Rr = (R + 1) * (R + 1)
+  table.R = R
+  table.half = half
   let e = 0
   for (let py = 0; py < size; py++) {
     const dy = py + 0.5 - half
@@ -133,27 +147,19 @@ function buildTable(R: number, half: number): SpriteTable {
         table.edge[e] = R - Math.sqrt(d2)
         table.lonTurns[e] = POINT_SCRATCH.lonTurns
         table.latFrac[e] = POINT_SCRATCH.latFrac
+      } else {
+        table.disc[e] = 0
       }
       e++
     }
   }
-  return table
+  table.count = e
 }
 
-function sampleCloud(grid: Float32Array, cols: number, rows: number, lf: number, lat: number): number {
-  const fc = lf * cols - 0.5
-  const c0 = Math.floor(fc)
-  const tc = fc - c0
-  const ca = ((c0 % cols) + cols) % cols
-  const cb = (ca + 1) % cols
-  const fr = lat * rows - 0.5
-  const r0 = Math.floor(fr)
-  const tr = fr - r0
-  const ra = r0 < 0 ? 0 : r0 >= rows ? rows - 1 : r0
-  const rb = r0 + 1 < 0 ? 0 : r0 + 1 >= rows ? rows - 1 : r0 + 1
-  const top = grid[ra * cols + ca] * (1 - tc) + grid[ra * cols + cb] * tc
-  const bottom = grid[rb * cols + ca] * (1 - tc) + grid[rb * cols + cb] * tc
-  return top * (1 - tr) + bottom * tr
+function buildTable(R: number, half: number): SpriteTable {
+  const table = makeTable(tableCount(R, half))
+  fillTable(table, R, half)
+  return table
 }
 
 interface FrameKey {
@@ -233,6 +239,8 @@ export class CloseGlobe {
   private detailSource: Surface | null = null
   private detailClimate: Climate | undefined = undefined
   private table: SpriteTable | null = null
+  private scratch: SpriteTable | null = null
+  private direct = false
   private lastR = Number.NaN
   private readonly sh: Shading = blankShading()
   private capacity = 0
@@ -243,6 +251,7 @@ export class CloseGlobe {
   private emissive = new Float32Array(0)
   private spanLo = new Int32Array(0)
   private spanHi = new Int32Array(0)
+  private emissiveLive = false
   private key: FrameKey | null = null
 
   constructor(options: CloseGlobeOptions = {}) {
@@ -286,7 +295,7 @@ export class CloseGlobe {
     }
     let rendered = false
     if (!sameKey(this.key, key)) {
-      const table = this.tableFor(R, half)
+      const table = this.geometryFor(R, half)
       this.render(table, surface, climate, map, ring, key, day, time)
       this.key = key
       rendered = true
@@ -329,9 +338,10 @@ export class CloseGlobe {
     return this.detail
   }
 
-  private tableFor(R: number, half: number): SpriteTable | null {
+  private geometryFor(R: number, half: number): SpriteTable {
     const cached = this.table
     if (cached !== null && cached.R === R && cached.half === half) {
+      this.direct = false
       return cached
     }
     const sameR = R === this.lastR
@@ -339,10 +349,23 @@ export class CloseGlobe {
     if (sameR && this.useLut) {
       this.table = buildTable(R, half)
       this.stats.tableBuilds++
+      this.direct = false
       return this.table
     }
     this.table = null
-    return null
+    this.direct = true
+    return this.scratchFor(R, half)
+  }
+
+  private scratchFor(R: number, half: number): SpriteTable {
+    const count = tableCount(R, half)
+    let scratch = this.scratch
+    if (scratch === null || scratch.sx.length < count) {
+      scratch = makeTable(count)
+      this.scratch = scratch
+    }
+    fillTable(scratch, R, half)
+    return scratch
   }
 
   private ensureSprite(size: number): void {
@@ -364,7 +387,7 @@ export class CloseGlobe {
   }
 
   private render(
-    table: SpriteTable | null,
+    table: SpriteTable,
     surface: Surface,
     climate: Climate | undefined,
     map: DetailMap,
@@ -374,8 +397,7 @@ export class CloseGlobe {
     time: number,
   ): void {
     const R = key.R
-    const half = key.half
-    this.ensureSprite(2 * half)
+    this.ensureSprite(2 * key.half)
     const s = this.sh
     const angle = (key.angle * LIGHT_QUANTUM_DEG * Math.PI) / 180
     LIGHT_DIR_SCRATCH.x = Math.cos(angle)
@@ -404,19 +426,17 @@ export class CloseGlobe {
     s.emScale = Math.min(1, Math.max(EMISSIVE_MIN, EMISSIVE_REF_R / R))
     s.rimW = Math.max(1, R / 40)
 
-    if (table !== null) {
-      this.renderTable(table)
-    } else {
-      this.renderDirect(R, half)
+    this.shade(table, s)
+    if (this.direct) {
       this.stats.directRenders++
     }
     if (ring !== null) {
-      this.ringPass(ring, R, half, s)
+      this.ringPass(ring, R, key.half, s)
     }
   }
 
-  private renderTable(table: SpriteTable): void {
-    const s = this.sh
+  private shade(table: SpriteTable, s: Shading): void {
+    const count = table.count
     const sx = table.sx
     const sy = table.sy
     const U = table.u
@@ -424,107 +444,148 @@ export class CloseGlobe {
     const Z = table.z
     const disc = table.disc
     const edge = table.edge
-    const lonTurns = table.lonTurns
-    const latFrac = table.latFrac
-    for (let e = 0; e < table.count; e++) {
+    const lonA = table.lonTurns
+    const latA = table.latFrac
+    const index = this.index
+    const cover = this.cover
+    const emissive = this.emissive
+    const spanLo = this.spanLo
+    const spanHi = this.spanHi
+    const stride = this.stride
+    const lx = s.lx
+    const ly = s.ly
+    const lz = s.lz
+    const phX = s.phX
+    const phY = s.phY
+    const rot = s.rotTurns
+    const shearAmp = s.shearAmp
+    const hasShear = shearAmp !== 0
+    const W = s.W
+    const H = s.H
+    const code = s.code
+    const cols = s.cols
+    const rows = s.rows
+    const hasCloud = s.cloud !== undefined
+    const cloudGrid = s.cloud ?? NO_CLOUD
+    const ramp = s.ramp
+    const night = s.night
+    const hasCells = s.hasCells
+    const hasSplash = s.splash !== undefined
+    const splash = s.splash ?? NO_CELLS
+    const hasGlow = s.glow !== undefined
+    const glow = s.glow ?? NO_CELLS
+    const atmosphere = s.atmosphere
+    const emScale = s.emScale
+    const rimW = s.rimW
+    let prevRow = -1
+    let live = false
+    for (let e = 0; e < count; e++) {
+      const px = sx[e]
+      const py = sy[e]
+      if (py !== prevRow) {
+        spanLo[py] = px
+        prevRow = py
+      }
+      spanHi[py] = px
+      const u = U[e]
+      const v = V[e]
+      const k = py * stride + px
       if (disc[e] === 0) {
-        this.shadeRim(sx[e], sy[e], U[e], V[e])
+        if (atmosphere) {
+          index[k] = u * lx + v * ly > 0 ? RIM_DAY : RIM_NIGHT
+          cover[k] = 1
+          const o = k * 3
+          emissive[o] = 0
+          emissive[o + 1] = 0
+          emissive[o + 2] = 0
+        }
+        continue
+      }
+      const z = Z[e]
+      const ed = edge[e]
+      const dot = u * lx + v * ly
+      const lit = dot + z * lz
+      const bayer = BAYER4[(((py + phY) & 3) << 2) | ((px + phX) & 3)]
+      let colour = 0
+      let strength = 0
+      if (atmosphere && ed < rimW && bayer < RIM_DITHER * (1 - ed / rimW)) {
+        colour = dot > 0 ? RIM_DAY : RIM_NIGHT
       } else {
-        this.shadeDisc(s, sx[e], sy[e], U[e], V[e], Z[e], edge[e], lonTurns[e], latFrac[e])
+        let lf = lonA[e] + rot
+        const latF = latA[e]
+        if (hasShear) {
+          lf += shearAmp * SHEAR_TABLE[Math.min(SHEAR_BANDS - 1, (latF * SHEAR_BANDS) | 0)]
+        }
+        lf -= Math.floor(lf)
+        let col = Math.floor(lf * W)
+        if (col >= W) {
+          col = W - 1
+        }
+        let row = Math.floor(latF * H)
+        if (row >= H) {
+          row = H - 1
+        }
+        const tcode = code[row * W + col]
+        let cell = -1
+        if (hasCells) {
+          const cc = Math.min(cols - 1, Math.floor(lf * cols))
+          const cr = Math.min(rows - 1, Math.floor(latF * rows))
+          cell = cr * cols + cc
+        }
+        const glowHere = hasGlow && cell >= 0 ? glow[cell] : 0
+        let cloudHit = false
+        if (hasCloud) {
+          const fc = lf * cols - 0.5
+          const c0 = Math.floor(fc)
+          const tc = fc - c0
+          const ca = ((c0 % cols) + cols) % cols
+          const cb = ca + 1 === cols ? 0 : ca + 1
+          const fr = latF * rows - 0.5
+          const r0 = Math.floor(fr)
+          const tr = fr - r0
+          const ra = r0 < 0 ? 0 : r0 >= rows ? rows - 1 : r0
+          const rb1 = r0 + 1
+          const rb = rb1 < 0 ? 0 : rb1 >= rows ? rows - 1 : rb1
+          const ia = ra * cols
+          const ib = rb * cols
+          const top = cloudGrid[ia + ca] * (1 - tc) + cloudGrid[ia + cb] * tc
+          const bottom = cloudGrid[ib + ca] * (1 - tc) + cloudGrid[ib + cb] * tc
+          cloudHit = top * (1 - tr) + bottom * tr > bayer
+        }
+        if (cloudHit) {
+          colour = lit <= 0 ? CLOUD_NIGHT : CLOUD_DAY_RAMP[Math.min(3, Math.floor(lit * SHADE_STEPS))]
+        } else if (lit <= 0) {
+          strength = (tcode === TERRAIN.lava ? LAVA_NIGHT_GLOW : 0) + glowHere * FRESH_GLOW
+          const useRamp = lit > -TWILIGHT_BAND && bayer < 1 + lit / TWILIGHT_BAND
+          colour = useRamp ? ramp[tcode * SHADE_STEPS] : night[tcode]
+        } else if (hasSplash && cell >= 0 && splash[cell] > bayer) {
+          colour = C.white
+        } else {
+          const sh = lit * SHADE_STEPS
+          let kk = Math.floor(sh)
+          if (kk >= SHADE_STEPS) {
+            kk = SHADE_STEPS - 1
+          }
+          const f = sh - Math.floor(sh)
+          if (kk < SHADE_STEPS - 1 && f > 1 - DITHER_BAND && bayer < (f - (1 - DITHER_BAND)) / DITHER_BAND) {
+            kk++
+          }
+          strength = (tcode === TERRAIN.lava ? LAVA_DAY_GLOW : 0) + glowHere * FRESH_GLOW
+          colour = ramp[tcode * SHADE_STEPS + kk]
+        }
+      }
+      index[k] = colour
+      cover[k] = 1
+      const o = k * 3
+      const em = strength * emScale
+      emissive[o] = LAVA_R * em
+      emissive[o + 1] = LAVA_G * em
+      emissive[o + 2] = LAVA_B * em
+      if (em !== 0) {
+        live = true
       }
     }
-  }
-
-  private renderDirect(R: number, half: number): void {
-    const s = this.sh
-    const size = 2 * half
-    const invR = 1 / R
-    const R2 = R * R
-    const Rr = (R + 1) * (R + 1)
-    for (let py = 0; py < size; py++) {
-      const dy = py + 0.5 - half
-      for (let px = 0; px < size; px++) {
-        const dx = px + 0.5 - half
-        const d2 = dx * dx + dy * dy
-        if (d2 >= Rr) {
-          continue
-        }
-        const u = dx * invR
-        const v = -dy * invR
-        if (d2 >= R2) {
-          this.shadeRim(px, py, u, v)
-          continue
-        }
-        const z = Math.sqrt(1 - d2 * invR * invR)
-        surfacePointInto(u, v, z)
-        this.shadeDisc(s, px, py, u, v, z, R - Math.sqrt(d2), POINT_SCRATCH.lonTurns, POINT_SCRATCH.latFrac)
-      }
-    }
-  }
-
-  private shadeRim(px: number, py: number, u: number, v: number): void {
-    const s = this.sh
-    if (s.atmosphere) {
-      this.paint(px, py, u * s.lx + v * s.ly > 0 ? RIM_DAY : RIM_NIGHT, 0)
-    }
-  }
-
-  private shadeDisc(s: Shading, px: number, py: number, u: number, v: number, z: number, edge: number, lonT: number, latF: number): void {
-    const dot = u * s.lx + v * s.ly
-    const lit = dot + z * s.lz
-    const bayer = BAYER4[(((py + s.phY) & 3) << 2) | ((px + s.phX) & 3)]
-    if (s.atmosphere && edge < s.rimW && bayer < RIM_DITHER * (1 - edge / s.rimW)) {
-      this.paint(px, py, dot > 0 ? RIM_DAY : RIM_NIGHT, 0)
-      return
-    }
-    let lf = lonT + s.rotTurns
-    if (s.shearAmp !== 0) {
-      lf += s.shearAmp * SHEAR_TABLE[Math.min(SHEAR_BANDS - 1, (latF * SHEAR_BANDS) | 0)]
-    }
-    lf -= Math.floor(lf)
-    let col = Math.floor(lf * s.W)
-    if (col >= s.W) {
-      col = s.W - 1
-    }
-    let row = Math.floor(latF * s.H)
-    if (row >= s.H) {
-      row = s.H - 1
-    }
-    const tcode = s.code[row * s.W + col]
-    let cell = -1
-    if (s.hasCells) {
-      const cc = Math.min(s.cols - 1, Math.floor(lf * s.cols))
-      const cr = Math.min(s.rows - 1, Math.floor(latF * s.rows))
-      cell = cr * s.cols + cc
-    }
-    if (s.cloud !== undefined && sampleCloud(s.cloud, s.cols, s.rows, lf, latF) > bayer) {
-      this.paint(px, py, lit <= 0 ? CLOUD_NIGHT : CLOUD_DAY_RAMP[Math.min(3, Math.floor(lit * SHADE_STEPS))], 0)
-      return
-    }
-    const glowHere = s.glow !== undefined && cell >= 0 ? s.glow[cell] : 0
-    if (lit <= 0) {
-      let strength = tcode === TERRAIN.lava ? LAVA_NIGHT_GLOW : 0
-      strength += glowHere * FRESH_GLOW
-      const useRamp = lit > -TWILIGHT_BAND && bayer < 1 + lit / TWILIGHT_BAND
-      this.paint(px, py, useRamp ? s.ramp[tcode * SHADE_STEPS] : s.night[tcode], strength * s.emScale)
-      return
-    }
-    if (s.splash !== undefined && cell >= 0 && s.splash[cell] > bayer) {
-      this.paint(px, py, C.white, 0)
-      return
-    }
-    const sh = lit * SHADE_STEPS
-    let k = Math.floor(sh)
-    if (k >= SHADE_STEPS) {
-      k = SHADE_STEPS - 1
-    }
-    const f = sh - Math.floor(sh)
-    if (k < SHADE_STEPS - 1 && f > 1 - DITHER_BAND && bayer < (f - (1 - DITHER_BAND)) / DITHER_BAND) {
-      k++
-    }
-    let strength = tcode === TERRAIN.lava ? LAVA_DAY_GLOW : 0
-    strength += glowHere * FRESH_GLOW
-    this.paint(px, py, s.ramp[tcode * SHADE_STEPS + k], strength * s.emScale)
+    this.emissiveLive = live
   }
 
   private ringPass(ring: RingSpec, R: number, half: number, s: Shading): void {
@@ -543,6 +604,17 @@ export class CloseGlobe {
     const reach = outerE * R
     const yLo = Math.max(0, Math.floor(half - reach * cosT) - 1)
     const yHi = Math.min(size - 1, Math.ceil(half + reach * cosT) + 1)
+    const lx = s.lx
+    const ly = s.ly
+    const lz = s.lz
+    const phX = s.phX
+    const phY = s.phY
+    const index = this.index
+    const cover = this.cover
+    const emissive = this.emissive
+    const spanLo = this.spanLo
+    const spanHi = this.spanHi
+    const stride = this.stride
     for (let py = yLo; py <= yHi; py++) {
       const v = -(py + 0.5 - half) / R
       const b = v / cosT
@@ -553,6 +625,12 @@ export class CloseGlobe {
       const uOut = Math.sqrt(outerE2 - b2)
       const uInSq = innerE2 - b2
       const uIn = uInSq > 0 ? Math.sqrt(uInSq) : 0
+      const depth = b * sinT
+      const screenBase = v * v
+      const bayerRow = ((py + phY) & 3) << 2
+      const discU = b < 0 && 1 - screenBase > 0 ? Math.sqrt(1 - screenBase) : 0
+      let rowLo = spanLo[py]
+      let rowHi = spanHi[py]
       for (let seg = 0; seg < 2; seg++) {
         let lo: number
         let hi: number
@@ -566,51 +644,68 @@ export class CloseGlobe {
           lo = -uOut
           hi = uOut
         }
-        const x0 = Math.max(0, Math.floor(half + lo * R - 0.5) - 1)
-        const x1 = Math.min(size - 1, Math.ceil(half + hi * R - 0.5) + 1)
-        for (let px = x0; px <= x1; px++) {
-          const u = (px + 0.5 - half) / R
-          const rho2 = u * u + b2
-          if (rho2 < innerE2 || rho2 > outerE2) {
+        for (let part = 0; part < 2; part++) {
+          let pLo = lo
+          let pHi = hi
+          if (discU > 0) {
+            if (part === 0) {
+              pHi = Math.min(hi, -discU)
+            } else {
+              pLo = Math.max(lo, discU)
+            }
+          } else if (part === 1) {
+            break
+          }
+          if (pHi < pLo) {
             continue
           }
-          const depth = b * sinT
-          const screen2 = u * u + v * v
-          const inDisc = screen2 < 1
-          if (depth >= 0) {
-            if (inDisc && depth <= Math.sqrt(1 - screen2)) {
+          const x0 = Math.max(0, Math.floor(half + pLo * R - 0.5) - 1)
+          const x1 = Math.min(size - 1, Math.ceil(half + pHi * R - 0.5) + 1)
+          for (let px = x0; px <= x1; px++) {
+            const u = (px + 0.5 - half) / R
+            const rho2 = u * u + b2
+            if (rho2 < innerE2 || rho2 > outerE2) {
               continue
             }
-          } else if (inDisc) {
-            continue
+            const screen2 = u * u + screenBase
+            if (depth >= 0) {
+              if (screen2 < 1 && depth <= Math.sqrt(1 - screen2)) {
+                continue
+              }
+            } else if (screen2 < 1) {
+              continue
+            }
+            const rho = Math.sqrt(rho2)
+            let ti = ((rho - ring.inner) * tableScale + 0.5) | 0
+            ti = ti < 0 ? 0 : ti >= RING_TABLE_SIZE ? RING_TABLE_SIZE - 1 : ti
+            if (table[ti] <= BAYER4[bayerRow | ((px + phX) & 3)]) {
+              continue
+            }
+            let colour: number = RING_RAMP[0]
+            if (faceLit) {
+              const dot = u * lx + v * ly + depth * lz
+              const pp = u * u + screenBase + depth * depth
+              const shadowed = dot < 0 && pp - dot * dot < 1
+              colour = shadowed ? RING_DARK : RING_RAMP[((rho * RING_BANDS_PER_RADIUS) | 0) & 3]
+            }
+            const k = py * stride + px
+            index[k] = colour
+            cover[k] = 1
+            const o = k * 3
+            emissive[o] = 0
+            emissive[o + 1] = 0
+            emissive[o + 2] = 0
+            if (px < rowLo) {
+              rowLo = px
+            }
+            if (px > rowHi) {
+              rowHi = px
+            }
           }
-          const rho = Math.sqrt(rho2)
-          let ti = Math.round((rho - ring.inner) * tableScale)
-          ti = ti < 0 ? 0 : ti >= RING_TABLE_SIZE ? RING_TABLE_SIZE - 1 : ti
-          if (table[ti] <= BAYER4[(((py + s.phY) & 3) << 2) | ((px + s.phX) & 3)]) {
-            continue
-          }
-          const band = RING_RAMP[Math.floor(rho * RING_BANDS_PER_RADIUS) & 3]
-          const colour = !faceLit ? RING_RAMP[0] : ringShadowed(u, v, depth, s.lx, s.ly, s.lz) ? RING_DARK : band
-          this.paint(px, py, colour, 0)
         }
       }
-    }
-  }
-
-  private paint(px: number, py: number, colour: number, strength: number): void {
-    const k = py * this.stride + px
-    this.index[k] = colour
-    this.cover[k] = 1
-    const o = k * 3
-    this.emissive[o] = LAVA_R * strength
-    this.emissive[o + 1] = LAVA_G * strength
-    this.emissive[o + 2] = LAVA_B * strength
-    if (px < this.spanLo[py]) {
-      this.spanLo[py] = px
-    }
-    if (px > this.spanHi[py]) {
-      this.spanHi[py] = px
+      spanLo[py] = rowLo
+      spanHi[py] = rowHi
     }
   }
 
@@ -622,6 +717,7 @@ export class CloseGlobe {
     const index = this.index
     const cover = this.cover
     const sEm = this.emissive
+    const live = this.emissiveLive
     for (let y = 0; y < this.size; y++) {
       const lo = this.spanLo[y]
       const hi = this.spanHi[y]
@@ -643,9 +739,11 @@ export class CloseGlobe {
         pixels[o] = index[k]
         const e = o * 3
         const s = k * 3
-        emissive[e] += sEm[s]
-        emissive[e + 1] += sEm[s + 1]
-        emissive[e + 2] += sEm[s + 2]
+        if (live) {
+          emissive[e] += sEm[s]
+          emissive[e + 1] += sEm[s + 1]
+          emissive[e + 2] += sEm[s + 2]
+        }
       }
     }
   }
