@@ -21,6 +21,7 @@ import { emitDisc, fillCircle } from './raster'
 import { starTone } from './stars'
 import { ringSpecFor } from '../surface/rings'
 import { isHabitable } from './planetOverlay'
+import { bodyRadiusPx, moonBasePx, Z0 } from './closeup'
 
 export interface SystemLabel {
   text: string
@@ -51,7 +52,7 @@ export interface FrontOptions {
   gapSpec?: SystemSpec
 }
 
-interface Look {
+export interface Look {
   lit: number
   shade: number
 }
@@ -115,6 +116,17 @@ export function planetRadiusPx(radiusEarth: number): number {
   return Math.min(PLANET_MAX_PX, Math.max(PLANET_MIN_PX, 1 + PLANET_LOG_GAIN * Math.log10(1 + radiusEarth)))
 }
 
+export function lookFor(cls: PlanetClass): Look {
+  return LOOK[cls]
+}
+
+export function moonDrawPx(planetBasePx: number, moon: MoonSpec, planetRadiusEarth: number, zoom: number): number {
+  if (zoom <= Z0) {
+    return 0
+  }
+  return Math.max(MOON_DOT_PX, bodyRadiusPx(moonBasePx(planetBasePx, moon.radiusEarth, planetRadiusEarth), zoom))
+}
+
 export function moonBoundPx(spec: SystemSpec, planetIndex: number, ppw: number): number {
   return MOON_HILL_FRACTION * orbitGapWorld(spec, planetIndex) * ppw
 }
@@ -149,6 +161,18 @@ function put(fb: Framebuffer, x: number, y: number, index: number, alpha: number
   if (alpha >= 1 || alpha > bayer(Math.floor(x), Math.floor(y))) {
     fb.set(x, y, index)
   }
+}
+
+function reachesFramebuffer(fb: Framebuffer, x: number, y: number, reach: number): boolean {
+  return x + reach >= 0 && x - reach <= fb.width && y + reach >= 0 && y - reach <= fb.height
+}
+
+function outermostMoonPx(planetPx: number, p: PlanetSpec, boundPx: number): number {
+  let outer = 0
+  for (const m of p.moons) {
+    outer = Math.max(outer, moonOrbitPx(planetPx, m, boundPx))
+  }
+  return outer
 }
 
 export function drawSystemBack(
@@ -193,11 +217,16 @@ export function drawSystemFront(
     const p = spec.planets[k]
     const state = planetStateFor(p, light)
     planetAnchorInto(anchor, cx, cy, ppw, p, t)
-    const r = planetRadiusPx(p.radiusEarth)
-    drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
-    drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
-    if (p.moons.length > 0) {
-      drawMoons(fb, anchor.x, anchor.y, r, p, moonBoundPx(gapSpec, gapSpec.planets.indexOf(p), ppw), t, alpha)
+    const base = planetRadiusPx(p.radiusEarth)
+    const r = bodyRadiusPx(base, ppw)
+    const bound = p.moons.length > 0 ? moonBoundPx(gapSpec, gapSpec.planets.indexOf(p), ppw) : 0
+    const reach = r + RING_HINT_PAD_PX + outermostMoonPx(r, p, bound)
+    if (reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
+      drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
+      drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
+      if (p.moons.length > 0) {
+        drawMoons(fb, anchor.x, anchor.y, r, base, p, bound, ppw, t, alpha)
+      }
     }
     if (options.visibility !== null) {
       if (state.cls === 'lava') {
@@ -383,7 +412,7 @@ function drawRingHint(fb: Framebuffer, sx: number, sy: number, r: number, p: Pla
   }
 }
 
-function disc(
+export function disc(
   fb: Framebuffer,
   sx: number,
   sy: number,
@@ -397,8 +426,12 @@ function disc(
   const ccy = Math.round(sy)
   const reach = Math.ceil(r)
   const rr = r * r
-  for (let py = ccy - reach; py <= ccy + reach; py++) {
-    for (let px = ccx - reach; px <= ccx + reach; px++) {
+  const x0 = Math.max(0, ccx - reach)
+  const x1 = Math.min(fb.width - 1, ccx + reach)
+  const y0 = Math.max(0, ccy - reach)
+  const y1 = Math.min(fb.height - 1, ccy + reach)
+  for (let py = y0; py <= y1; py++) {
+    for (let px = x0; px <= x1; px++) {
       const dx = px - ccx
       const dy = py - ccy
       if (dx * dx + dy * dy > rr) {
@@ -431,7 +464,18 @@ function drawBands(fb: Framebuffer, sx: number, sy: number, r: number, look: Loo
   }
 }
 
-function drawMoons(fb: Framebuffer, sx: number, sy: number, planetPx: number, p: PlanetSpec, boundPx: number, t: number, alpha: number): void {
+function drawMoons(
+  fb: Framebuffer,
+  sx: number,
+  sy: number,
+  planetPx: number,
+  planetBasePx: number,
+  p: PlanetSpec,
+  boundPx: number,
+  zoom: number,
+  t: number,
+  alpha: number,
+): void {
   for (const m of p.moons) {
     const orbit = moonOrbitPx(planetPx, m, boundPx)
     if (!moonVisible(orbit) || alpha <= 0) {
@@ -443,6 +487,12 @@ function drawMoons(fb: Framebuffer, sx: number, sy: number, planetPx: number, p:
       put(fb, sx + orbit * Math.cos(a), sy + orbit * Math.sin(a), MOON_INDEX, alpha * MOON_INDEX_ALPHA)
     }
     moonAnchorInto(scratchPoint, sx, sy, orbit, m, t)
-    put(fb, scratchPoint.x, scratchPoint.y, MOON_INDEX, alpha)
+    const moonPx = moonDrawPx(planetBasePx, m, p.radiusEarth, zoom)
+    if (moonPx > MOON_DOT_PX) {
+      const look = LOOK.barren
+      disc(fb, scratchPoint.x, scratchPoint.y, moonPx, look.shade, look.lit, PLANET_LIT_T, alpha)
+    } else {
+      put(fb, scratchPoint.x, scratchPoint.y, MOON_INDEX, alpha)
+    }
   }
 }

@@ -1,5 +1,6 @@
 import { Rng } from '../sim/rng'
 import type { Camera } from './camera'
+import { Z0 } from './closeup'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 
@@ -63,7 +64,7 @@ export class Starfield {
 
   draw(fb: Framebuffer, cam: Camera, time: number): void {
     const tile = this.tileSize
-    const zoomScale = Math.pow(cam.zoom, 0.25)
+    const zoomScale = Math.pow(Math.min(cam.zoom, Z0), 0.25)
     for (let s = 0; s < this.count; s++) {
       const shift = PARALLAX[this.layers[s]] * zoomScale
       const wx = Math.round(positiveMod(this.xs[s] - cam.x * shift, tile)) % tile

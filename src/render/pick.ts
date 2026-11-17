@@ -1,7 +1,8 @@
 import { Kind } from '../sim/bodies'
 import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE } from '../config'
-import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonOrbitPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
+import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
+import { bodyRadiusPx } from './closeup'
 import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
 import { hostsSystem, lostCause, systemOfStar } from '../systems'
 
@@ -132,7 +133,6 @@ function pickPlanet(
   const collect = systemCollectRadiusPx(camera.zoom)
   const anchor: Point = { x: 0, y: 0 }
   const moonAnchor: Point = { x: 0, y: 0 }
-  const moonReach = planetHitReachPx(MOON_DOT_PX, touch)
   let best: { hit: PickHit; ratio: number } | null = null
   let bestRatio = Number.POSITIVE_INFINITY
   for (let i = 0; i < view.count; i++) {
@@ -154,7 +154,7 @@ function pickPlanet(
         continue
       }
       planetAnchorInto(anchor, starX, starY, camera.zoom, p, systemTime)
-      const planetPx = planetRadiusPx(p.radiusEarth)
+      const planetPx = bodyRadiusPx(planetRadiusPx(p.radiusEarth), camera.zoom)
       const distance = Math.hypot(anchor.x - sx, anchor.y - sy)
       const reach = planetHitReachPx(planetPx, touch)
       const ratio = distance / reach
@@ -171,6 +171,7 @@ function pickPlanet(
         }
         moonAnchorInto(moonAnchor, anchor.x, anchor.y, orbit, moon, systemTime)
         const moonDistance = Math.hypot(moonAnchor.x - sx, moonAnchor.y - sy)
+        const moonReach = planetHitReachPx(Math.max(MOON_DOT_PX, moonDrawPx(planetRadiusPx(p.radiusEarth), moon, p.radiusEarth, camera.zoom)), touch)
         const moonRatio = moonDistance / moonReach
         if (moonDistance <= moonReach && moonRatio < bestRatio) {
           bestRatio = moonRatio

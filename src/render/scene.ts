@@ -2,12 +2,14 @@ import { Flag, Kind } from '../sim/bodies'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { systemViewAlpha, type Camera } from './camera'
+import { closeAlpha } from './closeup'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
 import { IDLE_RING_PERIOD, SINGULARITY_HOVER_GLOW, singularityRings, type BangLook, type SingularityLook } from './bangFx'
 import { GalaxyBorders } from './galaxyBorders'
 import { Framebuffer } from './framebuffer'
 import { ACCRETION, ART_SCALE } from '../config'
+import { bayer } from './dither'
 import { C } from './palette'
 import { drawPlanetMarks, type HabitabilityCache } from './planetOverlay'
 import { circle, ditherCircle, emitDisc, fillCircle, fillRect, ring } from './raster'
@@ -73,6 +75,7 @@ const HOVER_MIN_REACH = 3
 const HOVER_PAD = RING_CORE_PAD_PX
 const HOVER_DENSITY = 0.5
 export const BLACK_HOLE_CAP_PX = 5
+const LABEL_MIN_CLOSE_ALPHA = 0.5
 export const SYSTEM_DRAW_CAP = 24
 const SYSTEM_SCREEN_MARGIN_PX = 4
 const SYSTEM_LABEL_MIN_ALPHA = 1
@@ -125,6 +128,12 @@ function drawRogue(fb: Framebuffer, sx: number, sy: number): void {
   ring(fb, sx, sy, ROGUE_RING_INNER_PX, ROGUE_RING_OUTER_PX, ROGUE_RING_COLOR, ROGUE_RING_DENSITY)
 }
 
+function fadeSet(fb: Framebuffer, x: number, y: number, index: number, alpha: number): void {
+  if (alpha >= 1 || alpha > bayer(Math.floor(x), Math.floor(y))) {
+    fb.set(x, y, index)
+  }
+}
+
 export class SceneRenderer {
   readonly fb: Framebuffer
   readonly bloom: Bloom
@@ -134,6 +143,7 @@ export class SceneRenderer {
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
   private readonly worldSeed: number
+  resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
   private readonly active: ActiveSystem[] = []
   private activeCount = 0
   private labelCandidates: LabelCandidate[] = []
@@ -168,14 +178,15 @@ export class SceneRenderer {
       this.darkMatter.draw(fb, view, camera)
     }
     const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
+    const close = closeAlpha(camera.zoom)
     this.collectSystems(view, camera, alpha)
     for (let k = 0; k < this.activeCount; k++) {
       const sys = this.active[k]
-      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * this.systemDim(sys, state))
+      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * close * this.systemDim(sys, state))
     }
     this.dust.draw(fb, view, camera)
     this.borders.draw(fb, camera, 1 - alpha)
-    this.drawSystemFronts(camera, state, alpha)
+    this.drawSystemFronts(camera, state, alpha, close)
     this.drawBodies(view, camera, state.realTime, state.focusStarId, otherStarDim(alpha))
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha)
@@ -186,10 +197,10 @@ export class SceneRenderer {
       this.drawBang(camera, state.bang)
     }
     if (state.hover) {
-      this.drawHover(state.hover, camera)
+      this.drawHover(state.hover, camera, close)
     }
     if (state.selected) {
-      this.drawSelected(state.selected, camera, state.realTime)
+      this.drawSelected(state.selected, camera, state.realTime, close)
     }
     this.bloom.process(fb, 1)
   }
@@ -216,7 +227,7 @@ export class SceneRenderer {
       }
       const id = view.id ? view.id[i] : i
       const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : id
-      const full = systemOfStar(this.worldSeed, sysId)
+      const full = this.resolveSystem(sysId)
       const spec = visibleSpec(full, view.sysMask ? view.sysMask[i] : 0, view.sysCut ? view.sysCut[i] : 0)
       const reach = systemReachWorld(full) * camera.zoom + SYSTEM_SCREEN_MARGIN_PX
       if (sx + reach < 0 || sx - reach > vw || sy + reach < 0 || sy - reach > vh) {
@@ -254,8 +265,8 @@ export class SceneRenderer {
     slot.light = starLight(mass)
   }
 
-  private drawSystemFronts(camera: Camera, state: SceneState, alpha: number): void {
-    const labelled = alpha >= SYSTEM_LABEL_MIN_ALPHA && state.labelStarId !== undefined
+  private drawSystemFronts(camera: Camera, state: SceneState, alpha: number, close: number): void {
+    const labelled = alpha >= SYSTEM_LABEL_MIN_ALPHA && close >= LABEL_MIN_CLOSE_ALPHA && state.labelStarId !== undefined
     this.labelCandidates.length = 0
     for (let k = 0; k < this.activeCount; k++) {
       const sys = this.active[k]
@@ -273,7 +284,10 @@ export class SceneRenderer {
     this.systemLabels = labelled && this.labelCandidates.length > 0 ? placeLabels(this.labelCandidates) : []
   }
 
-  private drawSelected(marker: BodyMarker, camera: Camera, realTime: number): void {
+  private drawSelected(marker: BodyMarker, camera: Camera, realTime: number, close: number): void {
+    if (close <= 0) {
+      return
+    }
     const { fb } = this
     const cx = camera.worldToScreenX(marker.x)
     const cy = camera.worldToScreenY(marker.y)
@@ -284,14 +298,17 @@ export class SceneRenderer {
         const cornerX = Math.round(cx + sx * reach)
         const cornerY = Math.round(cy + sy * reach)
         for (let k = 0; k < BRACKET_LENGTH; k++) {
-          fb.set(cornerX - sx * k, cornerY, C.ice)
-          fb.set(cornerX, cornerY - sy * k, C.ice)
+          fadeSet(fb, cornerX - sx * k, cornerY, C.ice, close)
+          fadeSet(fb, cornerX, cornerY - sy * k, C.ice, close)
         }
       }
     }
   }
 
-  private drawHover(marker: BodyMarker, camera: Camera): void {
+  private drawHover(marker: BodyMarker, camera: Camera, close: number): void {
+    if (close <= 0) {
+      return
+    }
     const radius = markerReachPx(markerPx(marker, camera), HOVER_PAD, HOVER_MIN_REACH)
     ring(
       this.fb,
@@ -300,7 +317,7 @@ export class SceneRenderer {
       radius - RING_HALF_THICKNESS,
       radius + RING_HALF_THICKNESS,
       C.steel,
-      HOVER_DENSITY,
+      HOVER_DENSITY * close,
     )
   }
 
