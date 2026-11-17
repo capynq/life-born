@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, STAR_FORMATION } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PRESSURE, STAR_FORMATION } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { starLedger, type StarLedger } from '../src/features/starLedger'
@@ -81,6 +81,12 @@ override('SF_MAX_STAR', STAR_FORMATION, 'maxStarMass')
 override('SF_GATHER', STAR_FORMATION, 'gatherRadius')
 override('SF_MAX_DISP', STAR_FORMATION, 'maxDispersion')
 override('SF_TIMESCALE', STAR_FORMATION, 'timescale')
+override('SF_JEANS', STAR_FORMATION, 'jeansFactor')
+override('P_CS', PRESSURE, 'soundSpeed')
+override('P_CELL', PRESSURE, 'cell')
+override('P_HII_CS', PRESSURE, 'hiiSoundSpeed')
+override('P_HII_R', PRESSURE, 'hiiRadius')
+override('P_HII_AGE', PRESSURE, 'hiiMaxAge')
 if (env.COOL_MODE !== undefined) {
   if (env.COOL_MODE !== 'pairs' && env.COOL_MODE !== 'grid') {
     throw new Error(`COOL_MODE must be pairs or grid, got ${env.COOL_MODE}`)
@@ -88,8 +94,8 @@ if (env.COOL_MODE !== undefined) {
   Object.assign(COOLING, { mode: env.COOL_MODE })
 }
 if (env.SF_MODE !== undefined) {
-  if (env.SF_MODE !== 'pairs' && env.SF_MODE !== 'grid') {
-    throw new Error(`SF_MODE must be pairs or grid, got ${env.SF_MODE}`)
+  if (env.SF_MODE !== 'pairs' && env.SF_MODE !== 'grid' && env.SF_MODE !== 'jeans') {
+    throw new Error(`SF_MODE must be pairs, grid or jeans, got ${env.SF_MODE}`)
   }
   Object.assign(STAR_FORMATION, { mode: env.SF_MODE })
 }
@@ -751,7 +757,8 @@ function knobSummary(): string {
     `inflow mode ${INFLOW.mode} speed ${INFLOW.speedMode} baseRate ${INFLOW.baseRate} targets ${INFLOW.targets} haloDistance ${INFLOW.haloDistance} bound ${INFLOW.boundFactor} spin ${INFLOW.spinFactor}`,
     `gas ${COSMIC.gasCount} dust-dust ${ACCRETION.dustDust} cooling ${COOLING.mode} cell ${COOLING.cell} gridRate ${COOLING.gridRate}`,
     `feedback radius ${FEEDBACK.radius} age ${FEEDBACK.age}`,
-    `star-formation ${STAR_FORMATION.mode} gridDensity ${STAR_FORMATION.gridDensity} efficiency ${STAR_FORMATION.efficiency} timescale ${STAR_FORMATION.timescale} maxDisp ${STAR_FORMATION.maxDispersion} maxStar ${STAR_FORMATION.maxStarMass} gather ${STAR_FORMATION.gatherRadius}`,
+    `star-formation ${STAR_FORMATION.mode} gridDensity ${STAR_FORMATION.gridDensity} efficiency ${STAR_FORMATION.efficiency} timescale ${STAR_FORMATION.timescale} maxDisp ${STAR_FORMATION.maxDispersion} maxStar ${STAR_FORMATION.maxStarMass} gather ${STAR_FORMATION.gatherRadius} jeans ${STAR_FORMATION.jeansFactor}`,
+    `pressure soundSpeed ${PRESSURE.soundSpeed} cell ${PRESSURE.cell} hii soundSpeed ${PRESSURE.hiiSoundSpeed} radius ${PRESSURE.hiiRadius} maxAge ${PRESSURE.hiiMaxAge}`,
   ].join('  |  ')
 }
 

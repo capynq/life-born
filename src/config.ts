@@ -86,6 +86,7 @@ export const COOLING = {
   gridRate: 0.5,
 } as const
 export const FEEDBACK = { radius: 0, age: 30 } as const
+export const PRESSURE = { soundSpeed: 0, cell: 8, hiiSoundSpeed: 0, hiiRadius: 3, hiiMaxAge: 1e9 }
 export const STAR_FORMATION = {
   radius: 20,
   densityMass: 15,
@@ -94,7 +95,8 @@ export const STAR_FORMATION = {
   minStarMass: 1,
   minDarkMass: 0,
   darkRadius: 40,
-  mode: 'pairs' as 'pairs' | 'grid',
+  mode: 'pairs' as 'pairs' | 'grid' | 'jeans',
+  jeansFactor: 1,
   gridDensity: 1,
   efficiency: 0.05,
   maxStarMass: 40,

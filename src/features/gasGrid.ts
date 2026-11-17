@@ -18,6 +18,11 @@ export function nodeKey(ix: number, iy: number): number {
   return (ix + KEY_OFFSET) * KEY_SPAN + (iy + KEY_OFFSET)
 }
 
+export function nodeIndices(key: number): [number, number] {
+  const ix = Math.floor(key / KEY_SPAN) - KEY_OFFSET
+  return [ix, key - (ix + KEY_OFFSET) * KEY_SPAN - KEY_OFFSET]
+}
+
 function slotFor(grid: GasGrid, ix: number, iy: number): number {
   const key = nodeKey(ix, iy)
   const found = grid.slots.get(key)

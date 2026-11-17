@@ -7,6 +7,7 @@ import { coolingFeature } from '../features/cooling'
 import { dustCap, dustCapFeature } from '../features/dustCap'
 import type { Feature } from '../engine/feature'
 import { expansionFeature } from '../features/expansion'
+import { pressureFeature } from '../features/pressure'
 import { inflowFeature } from '../features/inflow'
 import { starFormationFeature } from '../features/starFormation'
 import { Region } from '../engine/region'
@@ -25,6 +26,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   const features: Feature[] = [
     cosmicBangFeature,
     expansionFeature(),
+    pressureFeature,
     collisionsFeature,
     dustCapFeature,
     accretionFeature,
