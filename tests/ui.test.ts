@@ -270,6 +270,9 @@ describe('describe', () => {
       mass: 'MASS 14.2',
       speed: 'SPEED 5.0',
       position: 'POSITION 10, -3',
+      age: 'AGE 00:00',
+      stage: 'STAGE main sequence',
+      life: 'LIFE ≈ 100% left',
     })
     expect(speedLabel(1, false)).toBe('1x')
     expect(speedLabel(0.25, false)).toBe('0.25x')

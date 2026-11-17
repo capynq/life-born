@@ -5,6 +5,7 @@ export interface HudInfo {
   dustCount: number
   dustCap: number
   starCount: number
+  remnantCount: number
   speed: number
   effectiveSpeed: number
   fps: number
@@ -32,11 +33,16 @@ function formatSpeed(speed: number): string {
   return String(Math.round(speed * 100) / 100)
 }
 
+export function remnantsLine(count: number): string {
+  return `REMNANTS ${count}`
+}
+
 export class Hud {
   private readonly clock: HTMLDivElement
   private readonly bodies: HTMLDivElement
   private readonly dust: HTMLDivElement
   private readonly stars: HTMLDivElement
+  private readonly remnants: HTMLDivElement
   private readonly speed: HTMLDivElement
   private readonly perf: HTMLDivElement
   private readonly dark: HTMLDivElement
@@ -51,11 +57,22 @@ export class Hud {
     this.bodies = element('line')
     this.dust = element('line')
     this.stars = element('line')
+    this.remnants = element('line')
     this.speed = element('line')
     this.perf = element('line')
     this.dark = element('line')
     this.dark.hidden = true
-    panel.append(title, this.clock, this.bodies, this.dust, this.stars, this.speed, this.perf, this.dark)
+    panel.append(
+      title,
+      this.clock,
+      this.bodies,
+      this.dust,
+      this.stars,
+      this.remnants,
+      this.speed,
+      this.perf,
+      this.dark,
+    )
     root.append(panel)
   }
 
@@ -69,6 +86,7 @@ export class Hud {
     this.bodies.textContent = `BODIES ${info.count}`
     this.dust.textContent = `DUST ${info.dustCount} / ${info.dustCap}`
     this.stars.textContent = `STARS ${info.starCount}`
+    this.remnants.textContent = remnantsLine(info.remnantCount)
     this.speed.textContent =
       info.speed === 0
         ? 'PAUSED'

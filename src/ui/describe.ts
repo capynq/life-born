@@ -1,4 +1,4 @@
-import { Kind } from '../sim/bodies'
+import { Flag, Kind } from '../sim/bodies'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Dust, 'GAS CLOUD'],
@@ -12,19 +12,33 @@ const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.NeutronStar, 'PULSAR'],
 ])
 
+const SECONDS_PER_MINUTE = 60
+const SECONDS_PER_HOUR = 3600
+
 export interface CardLines {
   title: string
   mass: string
   speed: string
   position: string
+  age: string
+  stage?: string
+  life?: string
+  remnant?: string
 }
 
-export function kindName(kind: number): string {
+export function isGiant(kind: number, flags: number): boolean {
+  return kind === Kind.Star && (flags & Flag.Giant) !== 0
+}
+
+export function kindName(kind: number, flags = 0): string {
+  if (isGiant(kind, flags)) {
+    return 'RED GIANT'
+  }
   return KIND_NAMES.get(kind) ?? 'BODY'
 }
 
-export function describe(kind: number, mass: number): string {
-  return `${kindName(kind)} · ${mass.toFixed(1)}`
+export function describe(kind: number, mass: number, flags = 0): string {
+  return `${kindName(kind, flags)} · ${mass.toFixed(1)}`
 }
 
 export function speedLabel(speed: number, paused: boolean): string {
@@ -32,6 +46,41 @@ export function speedLabel(speed: number, paused: boolean): string {
     return 'PAUSED'
   }
   return `${Math.round(speed * 100) / 100}x`
+}
+
+export function stageOf(kind: number, flags = 0): string | undefined {
+  if (isGiant(kind, flags)) {
+    return 'red giant'
+  }
+  switch (kind) {
+    case Kind.Star:
+      return 'main sequence'
+    case Kind.WhiteDwarf:
+      return 'white dwarf'
+    case Kind.NeutronStar:
+      return 'pulsar'
+    case Kind.BlackHole:
+      return 'black hole'
+  }
+  return undefined
+}
+
+export function formatAge(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds))
+  if (total >= SECONDS_PER_HOUR) {
+    const hours = Math.floor(total / SECONDS_PER_HOUR)
+    const minutes = Math.floor((total % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE)
+    const secs = total % SECONDS_PER_MINUTE
+    return `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+  }
+  const minutes = Math.floor(total / SECONDS_PER_MINUTE)
+  const secs = total % SECONDS_PER_MINUTE
+  return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
+}
+
+export function lifeLabel(life: number): string {
+  const left = Math.round(Math.min(1, Math.max(0, 1 - life)) * 100)
+  return `LIFE ≈ ${left}% left`
 }
 
 export function cardLines(
@@ -42,11 +91,26 @@ export function cardLines(
   vy: number,
   x: number,
   y: number,
+  flags = 0,
+  age = 0,
+  life = 0,
 ): CardLines {
-  return {
-    title: `${kindName(kind)} #${id}`,
+  const lines: CardLines = {
+    title: `${kindName(kind, flags)} #${id}`,
     mass: `MASS ${mass.toFixed(1)}`,
     speed: `SPEED ${Math.hypot(vx, vy).toFixed(1)}`,
     position: `POSITION ${Math.round(x)}, ${Math.round(y)}`,
+    age: `AGE ${formatAge(age)}`,
   }
+  const stage = stageOf(kind, flags)
+  if (stage !== undefined) {
+    lines.stage = `STAGE ${stage}`
+  }
+  if (kind === Kind.Star) {
+    lines.life = lifeLabel(life)
+  }
+  if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {
+    lines.remnant = 'remains of a dead star'
+  }
+  return lines
 }

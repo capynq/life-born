@@ -6,6 +6,11 @@ export interface InfoCardHandlers {
   onClose(): void
 }
 
+function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
+  node.hidden = text === undefined
+  setText(node, text ?? '')
+}
+
 export class InfoCard {
   private readonly parent: HTMLElement
   private readonly root: HTMLDivElement
@@ -13,6 +18,10 @@ export class InfoCard {
   private readonly mass: HTMLDivElement
   private readonly speed: HTMLDivElement
   private readonly position: HTMLDivElement
+  private readonly stage: HTMLDivElement
+  private readonly age: HTMLDivElement
+  private readonly life: HTMLDivElement
+  private readonly remnant: HTMLDivElement
   private readonly status: HTMLDivElement
   private readonly followButton: HTMLButtonElement
 
@@ -31,6 +40,10 @@ export class InfoCard {
     this.mass = element('div', 'line')
     this.speed = element('div', 'line')
     this.position = element('div', 'line')
+    this.stage = element('div', 'line')
+    this.age = element('div', 'line')
+    this.life = element('div', 'line')
+    this.remnant = element('div', 'line')
     this.status = element('div', 'line flash')
     this.status.hidden = true
 
@@ -43,7 +56,18 @@ export class InfoCard {
 
     const actions = element('div', 'card-actions')
     actions.append(this.followButton)
-    this.root.append(head, this.mass, this.speed, this.position, this.status, actions)
+    this.root.append(
+      head,
+      this.mass,
+      this.speed,
+      this.position,
+      this.stage,
+      this.age,
+      this.life,
+      this.remnant,
+      this.status,
+      actions,
+    )
   }
 
   show(lines: CardLines | null, following: boolean, absorbed: boolean): void {
@@ -55,6 +79,10 @@ export class InfoCard {
       setText(this.mass, lines.mass)
       setText(this.speed, lines.speed)
       setText(this.position, lines.position)
+      setText(this.age, lines.age)
+      setOptionalLine(this.stage, lines.stage)
+      setOptionalLine(this.life, lines.life)
+      setOptionalLine(this.remnant, lines.remnant)
     }
     this.followButton.setAttribute('aria-pressed', String(following))
     this.followButton.classList.toggle('active', following)

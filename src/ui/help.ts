@@ -26,6 +26,7 @@ const CONTROLS: readonly Entry[] = [
 interface LegendEntry {
   swatch: string
   ring?: string
+  round?: boolean
   name: string
   note: string
 }
@@ -37,7 +38,37 @@ const LEGEND: readonly LegendEntry[] = [
     name: 'Stars',
     note: 'red = small & cool, blue = massive & hot',
   },
+  { swatch: PALETTE_HEX[C.starRed], round: true, name: 'Red giant', note: 'an old star swelling before it dies' },
+  {
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.white]}, ${PALETTE_HEX[C.starBlue]})`,
+    round: true,
+    name: 'White dwarf',
+    note: 'the small hot core a gentle star leaves behind',
+  },
+  {
+    swatch: PALETTE_HEX[C.cyan],
+    ring: PALETTE_HEX[C.teal],
+    name: 'Pulsar',
+    note: 'a spinning neutron star left by a supernova',
+  },
   { swatch: PALETTE_HEX[C.void], ring: PALETTE_HEX[C.orchid], name: 'Black hole', note: 'a ring marks the event horizon' },
+  {
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.white]}, ${PALETTE_HEX[C.peach]}, ${PALETTE_HEX[C.orchid]})`,
+    round: true,
+    name: 'Supernova',
+    note: 'a massive star explodes — its gas seeds new stars',
+  },
+  {
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.teal]}, ${PALETTE_HEX[C.jungle]})`,
+    round: true,
+    name: 'Planetary nebula',
+    note: 'the glowing shell a small star sheds',
+  },
+  {
+    swatch: `linear-gradient(0deg, ${PALETTE_HEX[C.ice]}, transparent)`,
+    name: 'Black-hole jets',
+    note: "what a black hole couldn't swallow, blown back out",
+  },
   { swatch: PALETTE_HEX[C.violet], name: 'Dark matter', note: 'visible in DM view (D)' },
   { swatch: PALETTE_HEX[C.orchid], name: 'Nebula', note: 'left behind by star collisions' },
   { swatch: PALETTE_HEX[C.slate], name: 'Distant sky', note: 'decorative background' },
@@ -122,8 +153,10 @@ export class HelpOverlay {
       const row = element('div', 'legend-row')
       const swatch = element('span', 'swatch')
       swatch.style.background = entry.swatch
-      if (entry.ring) {
+      if (entry.round || entry.ring) {
         swatch.classList.add('round')
+      }
+      if (entry.ring) {
         swatch.style.borderColor = entry.ring
       }
       const text = element('span', 'legend-text')

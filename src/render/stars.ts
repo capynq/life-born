@@ -23,6 +23,8 @@ const GIANT_HALO_STRENGTH = 1.1
 const GIANT_HALO_FLOOR = 0.7
 const WHITE_DWARF_HALO_RADIUS = 3
 const WHITE_DWARF_HALO_STRENGTH = 0.35
+const PULSAR_GLOW_RADIUS = 1.5
+const PULSAR_GLOW_STRENGTH = 0.25
 const PULSAR_MIN_PERIOD = 0.6
 const PULSAR_PERIOD_SPAN = 1.4
 const PULSAR_SALT = 0x51a7
@@ -97,8 +99,14 @@ export function drawGiant(
 }
 
 export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number): void {
+  const cx = Math.round(sx)
+  const cy = Math.round(sy)
   emitDisc(fb, sx, sy, WHITE_DWARF_HALO_RADIUS, C.starBlue, WHITE_DWARF_HALO_STRENGTH)
-  fb.set(Math.round(sx), Math.round(sy), C.white)
+  fb.set(cx + 1, cy, C.ice)
+  fb.set(cx - 1, cy, C.ice)
+  fb.set(cx, cy + 1, C.ice)
+  fb.set(cx, cy - 1, C.ice)
+  fb.set(cx, cy, C.white)
 }
 
 export function pulsarPeriod(id: number): number {
@@ -113,6 +121,11 @@ export function drawPulsar(fb: Framebuffer, sx: number, sy: number, id: number, 
   const angle = (2 * Math.PI * realTime) / period + phase
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
+  emitDisc(fb, sx, sy, PULSAR_GLOW_RADIUS, C.cyan, PULSAR_GLOW_STRENGTH)
+  fb.set(cx + 1, cy, C.teal)
+  fb.set(cx - 1, cy, C.teal)
+  fb.set(cx, cy + 1, C.teal)
+  fb.set(cx, cy - 1, C.teal)
   for (const sign of [1, -1]) {
     const dx = cos * sign
     const dy = sin * sign
@@ -122,7 +135,7 @@ export function drawPulsar(fb: Framebuffer, sx: number, sy: number, id: number, 
       Math.round(cy + dy * PULSAR_BEAM_NEAR),
       Math.round(cx + dx * PULSAR_BEAM_FAR),
       Math.round(cy + dy * PULSAR_BEAM_FAR),
-      C.teal,
+      C.cyan,
     )
   }
   const sweep = Math.pow(Math.max(0, cos), PULSAR_SWEEP_SHARPNESS)

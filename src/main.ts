@@ -27,6 +27,7 @@ import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
 import { ToastPolicy } from './ui/toastPolicy'
+import { takeCensus } from './ui/census'
 import { Selection, indexOfId } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
@@ -96,19 +97,6 @@ function runBench(): void {
   worker.onerror = (event: ErrorEvent) => {
     output.textContent = `benchmark failed: ${event.message}`
   }
-}
-
-function countStars(frame: FrameData | null): number {
-  if (!frame) {
-    return 0
-  }
-  let stars = 0
-  for (let i = 0; i < frame.count; i++) {
-    if (frame.kind[i] === Kind.Star) {
-      stars++
-    }
-  }
-  return stars
 }
 
 function start(): void {
@@ -428,8 +416,10 @@ function start(): void {
 
     let selected: BodyMarker | undefined
     let hover: BodyMarker | undefined
-    const starCount = countStars(frame)
+    const census = takeCensus(frame)
+    const starCount = census.stars
     if (frame) {
+      toasts.push(toastPolicy.onCensus(census))
       if (starCount > 0) {
         onboarding.notify('firstStar', at)
       }
@@ -443,7 +433,18 @@ function start(): void {
           camera.snapToPixels()
         }
         card.show(
-          cardLines(frame.kind[index], frame.id[index], frame.mass[index], frame.vx[index], frame.vy[index], frame.x[index], frame.y[index]),
+          cardLines(
+            frame.kind[index],
+            frame.id[index],
+            frame.mass[index],
+            frame.vx[index],
+            frame.vy[index],
+            frame.x[index],
+            frame.y[index],
+            frame.flags[index],
+            frame.age[index],
+            frame.life[index],
+          ),
           selection.following,
           false,
         )
@@ -463,7 +464,7 @@ function start(): void {
         if (hoverIndex >= 0) {
           hover = markerOf(view, hoverIndex)
           tooltip.show(
-            describeBody(frame.kind[hoverIndex], frame.mass[hoverIndex]),
+            describeBody(frame.kind[hoverIndex], frame.mass[hoverIndex], frame.flags[hoverIndex]),
             pointer.x * ART_SCALE,
             pointer.y * ART_SCALE,
           )
@@ -488,6 +489,7 @@ function start(): void {
       dustCount: frame ? frame.dustCount : 0,
       dustCap: frame ? frame.dustCap : 0,
       starCount,
+      remnantCount: census.remnants,
       speed: speed.speed,
       effectiveSpeed: frame ? frame.effectiveSpeed : 0,
       fps,

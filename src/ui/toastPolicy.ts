@@ -1,11 +1,15 @@
 import type { SimEvent } from '../engine/events'
 import { Kind } from '../sim/bodies'
+import type { Census } from './census'
 
 export const TOAST_RATE_MS = 5000
 const STAR_MILESTONES: readonly number[] = [10, 50, 100, 250, 500, 1000]
+const SUPERNOVA_MILESTONES: readonly number[] = [10, 50, 100]
 
 export class ToastPolicy {
   private stars = 0
+  private supernovae = 0
+  private readonly announced = new Set<string>()
   private readonly lastShown = new Map<string, number>()
 
   onEvent(e: SimEvent, now: number): string[] {
@@ -25,8 +29,14 @@ export class ToastPolicy {
       }
       case 'capGrew':
         return this.limited('capGrew', now, `Dust cap grew to ${e.cap}`)
+      case 'starDied':
+        return this.starDied(e)
     }
     return []
+  }
+
+  onCensus(census: Census): string[] {
+    return census.giant ? this.once('redGiant', 'A star is swelling into a red giant') : []
   }
 
   private starBorn(): string[] {
@@ -38,6 +48,33 @@ export class ToastPolicy {
       return [`${this.stars} stars have been born`]
     }
     return []
+  }
+
+  private starDied(e: Extract<SimEvent, { type: 'starDied' }>): string[] {
+    const messages: string[] = []
+    if (e.supernova) {
+      this.supernovae++
+      messages.push(...this.once('supernova', 'Supernova! A massive star exploded'))
+      if (SUPERNOVA_MILESTONES.includes(this.supernovae)) {
+        messages.push(`${this.supernovae} supernovae so far`)
+      }
+    }
+    if (e.end === 'whiteDwarf') {
+      messages.push(...this.once('whiteDwarf', 'A star faded into a white dwarf'))
+    } else if (e.end === 'neutronStar') {
+      messages.push(...this.once('pulsar', 'A pulsar is born'))
+    } else if (e.end === 'blackHole') {
+      messages.push(...this.once('stellarBlackHole', 'A dying star collapsed into a black hole'))
+    }
+    return messages
+  }
+
+  private once(key: string, message: string): string[] {
+    if (this.announced.has(key)) {
+      return []
+    }
+    this.announced.add(key)
+    return [message]
   }
 
   private limited(key: string, now: number, message: string): string[] {
