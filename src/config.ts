@@ -92,7 +92,7 @@ export const STELLAR = {
   exponent: 2.5,
   minLifetime: 20,
   giantFrom: 0.9,
-  wdMax: 25,
+  wdMax: 35,
   nsMax: 60,
   wdBase: 1.5,
   wdSlope: 0.1,
