@@ -38,7 +38,7 @@ export const TERRAIN_RAMP: readonly (readonly [number, number, number, number])[
   [C.darkRock, C.crust, C.crust, C.rock],
   [C.ochre, C.desert, C.desert, C.sand],
   [C.glacier, C.glacier, C.ice, C.snow],
-  [C.steel, C.haze, C.haze, C.mist],
+  [C.ochre, C.desert, C.sand, C.sand],
   [C.taiga, C.tundra, C.tundra, C.rock],
   [C.rust, C.rust, C.ember, C.peach],
   [C.ember, C.peach, C.peach, C.sand],

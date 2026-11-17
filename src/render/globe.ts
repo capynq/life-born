@@ -1,4 +1,5 @@
-import type { Surface } from '../surface/types'
+import type { Climate, Surface } from '../surface/types'
+import { CELL_NIGHT, CELL_RAMP_FLAT, RIVER_SHADE } from '../surface/biomes'
 import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
 import { C, PALETTE_RGB } from './palette'
 import { bayer } from './dither'
@@ -31,6 +32,7 @@ export function drawGlobe(
   radiusPx: number,
   surface: Surface,
   opts: GlobeOptions,
+  climate?: Climate,
 ): void {
   const R = radiusPx
   if (!(R >= 1)) {
@@ -59,7 +61,11 @@ export function drawGlobe(
   const pixels = fb.pixels
   const cols = surface.cols
   const rows = surface.rows
-  const terrain = surface.terrain
+  const ramp = climate === undefined ? TERRAIN_RAMP_FLAT : CELL_RAMP_FLAT
+  const night = climate === undefined ? TERRAIN_NIGHT : CELL_NIGHT
+  const cellCodes = climate === undefined ? surface.terrain : climate.shade
+  const riverCells = climate?.river
+  const riverFloor = R >= 80 ? 1 : R >= 40 ? 2 : 4
   const atmosphere = surface.atmosphere
   const colScale = cols / TAU
   const rowScale = rows / Math.PI
@@ -100,10 +106,14 @@ export function drawGlobe(
       } else if (row >= rows) {
         row = rows - 1
       }
-      const code = terrain[row * cols + col]
+      const cell = row * cols + col
+      let code = cellCodes[cell]
+      if (riverCells !== undefined && riverCells[cell] >= riverFloor) {
+        code = RIVER_SHADE
+      }
       const o = rowBase + px
       if (lit <= 0) {
-        pixels[o] = TERRAIN_NIGHT[code]
+        pixels[o] = night[code]
         if (code === TERRAIN.lava && emissive !== undefined) {
           addGlow(emissive, o, LAVA_NIGHT_GLOW)
         }
@@ -118,7 +128,7 @@ export function drawGlobe(
       if (k < SHADE_STEPS - 1 && f > 1 - DITHER_BAND && bayer(px, py) < (f - (1 - DITHER_BAND)) / DITHER_BAND) {
         k++
       }
-      pixels[o] = TERRAIN_RAMP_FLAT[code * SHADE_STEPS + k]
+      pixels[o] = ramp[code * SHADE_STEPS + k]
       if (code === TERRAIN.lava && emissive !== undefined) {
         addGlow(emissive, o, LAVA_DAY_GLOW)
       }

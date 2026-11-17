@@ -17,7 +17,7 @@ interface Recipe {
 }
 
 const WATER_TEMPERATE: Recipe = { mode: 'water', seaLo: 0.55, seaHi: 0.7, relief: 1, capLat: 1.25, atmosphere: true }
-const DESERT: Recipe = { mode: 'desert', seaLo: 0, seaHi: 0.08, relief: 1, capLat: Infinity, atmosphere: false }
+const DESERT: Recipe = { mode: 'desert', seaLo: 0, seaHi: 0.06, relief: 1, capLat: Infinity, atmosphere: false }
 
 const RECIPES: Record<Exclude<PlanetClass, 'gas-giant' | 'ice-giant'>, Recipe> = {
   temperate: WATER_TEMPERATE,

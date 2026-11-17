@@ -16,3 +16,16 @@ export interface Surface {
   lavaCells: number
   atmosphere: boolean
 }
+
+export interface Climate {
+  temp: Float32Array
+  precip: Float32Array
+  biome: Uint8Array
+  river: Uint8Array
+  lake: Uint8Array
+  shade: Uint8Array
+  filled: Float32Array
+  downstream: Int32Array
+  liquidFraction: number
+  iceFraction: number
+}

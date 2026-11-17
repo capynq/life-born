@@ -4,7 +4,7 @@ import { drawGlobe } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
-import { dayLength, generateSurface, planetSeed, samplePlanet } from '../surface'
+import { dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, samplePlanet } from '../surface'
 import type { PlanetClass } from '../systems/types'
 
 const COLS = 4
@@ -110,9 +110,11 @@ export function runPlanetsLab(): void {
     fb.clear(C.void)
     cells.forEach((cell, index) => {
       const c = cellCenter(index)
-      const surface = generateSurface(samplePlanet(cell.cls, cell.seed), cell.cls, cell.seed)
+      const planet = samplePlanet(cell.cls, cell.seed)
+      const surface = generateSurface(planet, cell.cls, cell.seed)
+      const climate = generateClimate(surface, planet, representativeTempK(cell.cls))
       const rotation = ((t * TAU) / cell.day) * SPEED
-      drawGlobe(fb, fb.emissive, c.x, c.y, radius, surface, { rotation, lightDir: LIGHT })
+      drawGlobe(fb, fb.emissive, c.x, c.y, radius, surface, { rotation, lightDir: LIGHT }, climate)
     })
     bloom.process(fb, 1)
     presenter.present(fb, bloom)

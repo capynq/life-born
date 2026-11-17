@@ -1,0 +1,314 @@
+import type { PlanetClass, PlanetSpec } from '../systems/types'
+import { BIOME, biomeShade, type BiomeCode } from './biomes'
+import { buildHydrology } from './hydrology'
+import { TERRAIN } from './terrain'
+import type { Climate, Surface } from './types'
+
+const CACHE_LIMIT = 64
+const GREENHOUSE_WET_K = 15
+const GREENHOUSE_THICK_K = 6
+const GREENHOUSE_THICK_MAX_K = 10
+const INSOLATION_SPAN_K = 75
+const OCEAN_HEAT_SHARE = 0.7
+const ARID_START_K = 290
+const ARID_RANGE_K = 60
+const ARID_FLOOR = 0.3
+const PRECIP_BASE = 0.05
+const LAPSE_K = 35
+const ICE_K = 252
+const SEA_ICE_K = 271
+const LIQUID_K = 273
+const POLAR_K = 268
+const TEMPERATE_K = 280
+const WARM_K = 292
+const EVAP_FLOOR_K = 255
+const EVAP_RANGE_K = 40
+const EVAP_MIX = 0.35
+const DRY_BUDGET = 0.4
+const DESERT_BUDGET = 0.2
+const UPLIFT_SCALE = 0.12
+const UPLIFT_RAIN = 0.25
+const TRADE_DEG = 30
+const MID_DEG = 62
+const ALPINE_REL = 0.8
+const WETLAND_REL = 0.2
+const SHRUB_PRECIP = 0.14
+const LAKE_PRECIP = 0.15
+const LAKE_EPS = 0.006
+const PLAYA_EPS = 0.12
+const RIVER_MIN = 2
+const CACHE_STEP_K = 5
+
+const BAND: readonly (readonly [number, number])[] = [
+  [0, 1],
+  [12, 0.92],
+  [30, 0.22],
+  [45, 0.45],
+  [58, 0.7],
+  [72, 0.45],
+  [90, 0.18],
+]
+
+const REPRESENTATIVE_K: Record<PlanetClass, number> = {
+  temperate: 278,
+  ocean: 282,
+  desert: 330,
+  frozen: 190,
+  lava: 1100,
+  'super-earth': 278,
+  'gas-giant': 110,
+  'ice-giant': 60,
+}
+
+const cache = new Map<string, Climate>()
+
+export function representativeTempK(cls: PlanetClass): number {
+  return REPRESENTATIVE_K[cls]
+}
+
+export function generateClimate(surface: Surface, planet: PlanetSpec, tempK: number): Climate {
+  const bucket = Math.round(tempK / CACHE_STEP_K)
+  const key = `${surface.seed}|${surface.cls}|${planet.wet ? 1 : 0}|${Math.round(planet.massEarth * 4)}|${bucket}`
+  const hit = cache.get(key)
+  if (hit !== undefined) {
+    cache.delete(key)
+    cache.set(key, hit)
+    return hit
+  }
+  const climate =
+    surface.cls === 'lava' || surface.cls === 'gas-giant' || surface.cls === 'ice-giant'
+      ? trivialClimate(surface, bucket * CACHE_STEP_K)
+      : computeClimate(surface, planet, bucket * CACHE_STEP_K)
+  cache.set(key, climate)
+  if (cache.size > CACHE_LIMIT) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) {
+      cache.delete(oldest)
+    }
+  }
+  return climate
+}
+
+export function clearClimateCache(): void {
+  cache.clear()
+}
+
+function clamp(x: number, lo: number, hi: number): number {
+  return x < lo ? lo : x > hi ? hi : x
+}
+
+function bandAt(deg: number): number {
+  for (let k = 1; k < BAND.length; k++) {
+    const [d1, v1] = BAND[k]
+    if (deg <= d1) {
+      const [d0, v0] = BAND[k - 1]
+      return v0 + ((v1 - v0) * (deg - d0)) / (d1 - d0)
+    }
+  }
+  return BAND[BAND.length - 1][1]
+}
+
+function trivialClimate(surface: Surface, tempK: number): Climate {
+  const n = surface.cols * surface.rows
+  return {
+    temp: new Float32Array(n).fill(tempK),
+    precip: new Float32Array(n),
+    biome: new Uint8Array(n).fill(BIOME.alpine),
+    river: new Uint8Array(n),
+    lake: new Uint8Array(n),
+    shade: Uint8Array.from(surface.terrain),
+    filled: new Float32Array(n),
+    downstream: new Int32Array(n).fill(-1),
+    liquidFraction: 0,
+    iceFraction: 0,
+  }
+}
+
+function landBiome(code: number, t: number, p: number, rel: number, river: number, playa: number): BiomeCode {
+  if (code === TERRAIN.ice) {
+    return BIOME.iceSheet
+  }
+  if (code === TERRAIN.mountain || rel > ALPINE_REL) {
+    return t >= TEMPERATE_K && p < SHRUB_PRECIP ? BIOME.hotDesert : BIOME.alpine
+  }
+  if (code === TERRAIN.snow) {
+    return t < POLAR_K ? BIOME.iceSheet : BIOME.alpine
+  }
+  if (t < ICE_K) {
+    return BIOME.iceSheet
+  }
+  if (playa === 1 && p < LAKE_PRECIP && t >= LIQUID_K) {
+    return BIOME.saltFlat
+  }
+  if (code === TERRAIN.beach && t >= POLAR_K) {
+    return BIOME.beach
+  }
+  if (code === TERRAIN.dune && t >= POLAR_K) {
+    return BIOME.hotDesert
+  }
+  if (t < POLAR_K) {
+    return p < 0.08 ? BIOME.alpine : BIOME.tundra
+  }
+  if (rel < WETLAND_REL && ((river >= 2 && p > 0.2) || (p > 0.7 && rel < 0.06))) {
+    return BIOME.wetland
+  }
+  if (river >= 1 && p < SHRUB_PRECIP) {
+    return BIOME.grassland
+  }
+  if (t < TEMPERATE_K) {
+    return p > 0.3 ? BIOME.taiga : p > 0.12 ? BIOME.tundra : BIOME.alpine
+  }
+  if (t < WARM_K) {
+    return p > 0.6
+      ? BIOME.temperateForest
+      : p > 0.3
+        ? BIOME.grassland
+        : p > SHRUB_PRECIP
+          ? BIOME.shrubland
+          : BIOME.hotDesert
+  }
+  return p > 0.6 ? BIOME.rainforest : p > 0.3 ? BIOME.savanna : p > SHRUB_PRECIP ? BIOME.shrubland : BIOME.hotDesert
+}
+
+function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number): Climate {
+  const { cols, rows, height, terrain, seaLevel } = surface
+  const n = cols * rows
+  const cls = surface.cls
+  const budget = cls === 'desert' ? DESERT_BUDGET : planet.wet ? 1 : DRY_BUDGET
+  const greenhouse =
+    (planet.wet ? GREENHOUSE_WET_K : 0) +
+    clamp((planet.massEarth - 1) * GREENHOUSE_THICK_K, 0, GREENHOUSE_THICK_MAX_K)
+  const meanK = tempK + greenhouse
+
+  let maxH = seaLevel
+  for (let i = 0; i < n; i++) {
+    if (height[i] > maxH) {
+      maxH = height[i]
+    }
+  }
+  const landRange = Math.max(1e-6, maxH - seaLevel)
+
+  const sea = new Uint8Array(n)
+  const rel = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const code = terrain[i]
+    if (code === TERRAIN.deepWater || code === TERRAIN.shallowWater) {
+      sea[i] = 1
+    } else {
+      rel[i] = clamp((height[i] - seaLevel) / landRange, 0, 1)
+    }
+  }
+
+  const latDeg = new Float64Array(rows)
+  const insol = new Float64Array(rows)
+  const wind = new Int8Array(rows)
+  const band = new Float64Array(rows)
+  let weightSum = 0
+  let insolSum = 0
+  for (let row = 0; row < rows; row++) {
+    const lat = Math.abs(Math.PI / 2 - ((row + 0.5) * Math.PI) / rows)
+    const w = Math.cos(lat)
+    insol[row] = Math.pow(w, 0.25)
+    weightSum += w
+    insolSum += w * insol[row]
+    latDeg[row] = (lat * 180) / Math.PI
+  }
+  const insolMean = insolSum / weightSum
+  for (let row = 0; row < rows; row++) {
+    band[row] = bandAt(latDeg[row])
+    wind[row] = latDeg[row] < TRADE_DEG || latDeg[row] >= MID_DEG ? -1 : 1
+  }
+
+  const temp = new Float32Array(n)
+  for (let row = 0; row < rows; row++) {
+    const zonal = INSOLATION_SPAN_K * (insol[row] - insolMean)
+    for (let col = 0; col < cols; col++) {
+      const i = row * cols + col
+      if (sea[i] === 1) {
+        temp[i] = meanK + OCEAN_HEAT_SHARE * zonal
+      } else {
+        temp[i] = meanK + zonal - LAPSE_K * rel[i]
+      }
+    }
+  }
+
+  const precip = new Float32Array(n)
+  for (let row = 0; row < rows; row++) {
+    const dir = wind[row]
+    let moisture = 0
+    for (let s = 0; s < 2 * cols; s++) {
+      const step = s % cols
+      const col = dir > 0 ? step : cols - 1 - step
+      const i = row * cols + col
+      const prevCol = dir > 0 ? (col + cols - 1) % cols : (col + 1) % cols
+      const second = s >= cols
+      if (sea[i] === 1) {
+        const evap = budget * clamp((temp[i] - EVAP_FLOOR_K) / EVAP_RANGE_K, 0, 1)
+        moisture += (evap - moisture) * EVAP_MIX
+        if (second) {
+          precip[i] = band[row] * (0.4 + 0.6 * evap)
+        }
+      } else {
+        const up = clamp((height[i] - height[row * cols + prevCol]) / UPLIFT_SCALE, 0, 1)
+        if (second) {
+          const arid = clamp(1 - (temp[i] - ARID_START_K) / ARID_RANGE_K, ARID_FLOOR, 1)
+          precip[i] = clamp(band[row] * (PRECIP_BASE + 0.85 * moisture) * arid + UPLIFT_RAIN * up * moisture, 0, 1)
+        }
+        const rainout = clamp(0.03 + 0.45 * up + 0.12 * rel[i], 0, 0.9)
+        moisture *= 1 - rainout
+      }
+    }
+  }
+
+  const riverOk = new Uint8Array(n)
+  const lakeOk = new Uint8Array(n)
+  const riverAllowed = cls !== 'frozen' ? 1 : 0
+  for (let i = 0; i < n; i++) {
+    riverOk[i] = riverAllowed
+    lakeOk[i] = riverAllowed === 1 && temp[i] >= LIQUID_K ? 1 : 0
+  }
+  const hydro = buildHydrology(height, cols, rows, sea, precip, riverOk, lakeOk, {
+    eps: LAKE_EPS,
+    playaEps: PLAYA_EPS,
+    riverMin: RIVER_MIN / (budget * budget),
+    lakeMinPrecip: LAKE_PRECIP,
+  })
+
+  const biome = new Uint8Array(n)
+  const shade = new Uint8Array(n)
+  let ice = 0
+  let liquidCount = 0
+  for (let i = 0; i < n; i++) {
+    const t = temp[i]
+    const p = precip[i]
+    let b: BiomeCode
+    if (sea[i] === 1) {
+      b = t < SEA_ICE_K ? BIOME.seaIce : BIOME.ocean
+    } else if (hydro.lake[i] === 1) {
+      b = BIOME.lake
+    } else {
+      b = landBiome(terrain[i], t, p, rel[i], hydro.river[i], hydro.playa[i])
+    }
+    biome[i] = b
+    shade[i] = b === BIOME.ocean ? terrain[i] : biomeShade(b)
+    if (b === BIOME.iceSheet || b === BIOME.seaIce) {
+      ice++
+    }
+    if (b === BIOME.ocean || b === BIOME.lake) {
+      liquidCount++
+    }
+  }
+
+  return {
+    temp,
+    precip,
+    biome,
+    river: hydro.river,
+    lake: hydro.lake,
+    shade,
+    filled: hydro.filled,
+    downstream: hydro.downstream,
+    liquidFraction: liquidCount / n,
+    iceFraction: ice / n,
+  }
+}
