@@ -50,6 +50,7 @@ export interface FrontOptions {
   labels: LabelCandidate[] | null
   visibility: SystemVisibility | null
   gapSpec?: SystemSpec
+  skipPlanet?: number
 }
 
 export interface Look {
@@ -221,7 +222,7 @@ export function drawSystemFront(
     const r = bodyRadiusPx(base, ppw)
     const bound = p.moons.length > 0 ? moonBoundPx(gapSpec, gapSpec.planets.indexOf(p), ppw) : 0
     const reach = r + RING_HINT_PAD_PX + outermostMoonPx(r, p, bound)
-    if (reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
+    if (k !== options.skipPlanet && reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
       drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
       drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
       if (p.moons.length > 0) {
@@ -464,6 +465,26 @@ function drawBands(fb: Framebuffer, sx: number, sy: number, r: number, look: Loo
   }
 }
 
+export function drawMoonRing(
+  fb: Framebuffer,
+  sx: number,
+  sy: number,
+  orbit: number,
+  alpha: number,
+  blocked: ((x: number, y: number) => boolean) | null,
+): void {
+  const dots = Math.min(ORBIT_MAX_DOTS, Math.max(12, Math.ceil((TAU * orbit) / MOON_RING_STEP_PX)))
+  for (let k = 0; k < dots; k++) {
+    const a = (TAU * k) / dots
+    const x = sx + orbit * Math.cos(a)
+    const y = sy + orbit * Math.sin(a)
+    if (blocked !== null && blocked(x, y)) {
+      continue
+    }
+    put(fb, x, y, MOON_INDEX, alpha * MOON_INDEX_ALPHA)
+  }
+}
+
 function drawMoons(
   fb: Framebuffer,
   sx: number,
@@ -478,13 +499,14 @@ function drawMoons(
 ): void {
   for (const m of p.moons) {
     const orbit = moonOrbitPx(planetPx, m, boundPx)
+    if (moonVisible(orbit) && alpha > 0) {
+      drawMoonRing(fb, sx, sy, orbit, alpha, null)
+    }
+  }
+  for (const m of p.moons) {
+    const orbit = moonOrbitPx(planetPx, m, boundPx)
     if (!moonVisible(orbit) || alpha <= 0) {
       continue
-    }
-    const dots = Math.min(ORBIT_MAX_DOTS, Math.max(12, Math.ceil((TAU * orbit) / MOON_RING_STEP_PX)))
-    for (let k = 0; k < dots; k++) {
-      const a = (TAU * k) / dots
-      put(fb, sx + orbit * Math.cos(a), sy + orbit * Math.sin(a), MOON_INDEX, alpha * MOON_INDEX_ALPHA)
     }
     moonAnchorInto(scratchPoint, sx, sy, orbit, m, t)
     const moonPx = moonDrawPx(planetBasePx, m, p.radiusEarth, zoom)

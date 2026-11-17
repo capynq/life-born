@@ -3,6 +3,7 @@ import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { systemViewAlpha, type Camera } from './camera'
 import { closeAlpha } from './closeup'
+import { drawCloseScene, type CloseScene } from './closeScene'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
 import { IDLE_RING_PERIOD, SINGULARITY_HOVER_GLOW, singularityRings, type BangLook, type SingularityLook } from './bangFx'
@@ -45,6 +46,7 @@ export interface SceneState {
   planetMarks?: HabitabilityCache
   singularity?: SingularityLook
   bang?: BangLook
+  close?: CloseScene
 }
 
 interface ActiveSystem {
@@ -187,6 +189,9 @@ export class SceneRenderer {
     this.dust.draw(fb, view, camera)
     this.borders.draw(fb, camera, 1 - alpha)
     this.drawSystemFronts(camera, state, alpha, close)
+    if (state.close !== undefined) {
+      drawCloseScene(fb, state.close, close)
+    }
     this.drawBodies(view, camera, state.realTime, state.focusStarId, otherStarDim(alpha))
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha)
@@ -279,6 +284,7 @@ export class SceneRenderer {
         labels: isLabelled ? this.labelCandidates : null,
         visibility: this.systemVisibility,
         gapSpec: sys.full,
+        skipPlanet: state.close !== undefined && sys.id === state.close.starId ? state.close.planetIndex : undefined,
       })
     }
     this.systemLabels = labelled && this.labelCandidates.length > 0 ? placeLabels(this.labelCandidates) : []

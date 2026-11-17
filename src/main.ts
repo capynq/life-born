@@ -23,6 +23,7 @@ import {
   type CloseTarget,
   type Stop,
 } from './render/closeup'
+import { buildCloseScene, CloseRigs, type CloseScene } from './render/closeScene'
 import { ringSpecFor } from './surface/rings'
 import { C } from './render/palette'
 import { pickTarget, type PickHit, type PickView } from './render/pick'
@@ -401,6 +402,7 @@ function start(): void {
   const closeFixed = { x: 0, y: 0 }
   const focusAt = { x: 0, y: 0 }
   const closeGlide = new CloseGlide()
+  const closeRigs = new CloseRigs()
   let lockWas = false
   let lastFollowKey: string | null = null
   let focusScreen: { x: number; y: number } | null = null
@@ -766,6 +768,29 @@ function start(): void {
   }
 
   const inCloseLock = (): boolean => planetSel !== null && selection.followsBody && camera.zoom > Z0
+
+  const buildCloseFocus = (frame: FrameData, systemTime: number): CloseScene | null => {
+    if (planetSel === null || selection.id === null) {
+      return null
+    }
+    const starId = selection.id
+    const at = indexOfId(frame.id, frame.count, starId)
+    if (at < 0) {
+      return null
+    }
+    return buildCloseScene(closeRigs, {
+      starId,
+      spec: systemAround(starId),
+      starSeed: starSystemSeed(params.seed, systemIdOfBody(starId)),
+      planetIndex: planetSel.index,
+      moonIndex: planetSel.moon ?? -1,
+      mass: frame.mass[at],
+      zoom: camera.zoom,
+      time: systemTime,
+      viewW: camera.viewW,
+      viewH: camera.viewH,
+    })
+  }
 
   const currentStop = (): Stop => (closeGlide.active ? closeGoalStop : stopOf(inCloseLock(), closeBody !== null))
 
@@ -1524,7 +1549,9 @@ function start(): void {
           }
           card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), planetSel.index, planetInfo.tempK)
           drawnOffsetInto(portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
-          card.portrait.frame(systemTime, portraitLightInto(portraitLight, portraitOffset), at)
+          if (!inCloseLock()) {
+            card.portrait.frame(systemTime, portraitLightInto(portraitLight, portraitOffset), at)
+          }
         } else if (frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0) {
           const origin = host.designation
           const cause = rogueCause.get(`${sysId}:${frame.rogueIdx[index]}`)?.cause ?? 'ejected'
@@ -1678,8 +1705,11 @@ function start(): void {
       camera.zoom = dolly
     }
 
+    closeRigs.beginFrame()
+    const closeScene = frame !== null && planetSel !== null && selection.id !== null && (inCloseLock() || closeGlide.active) ? buildCloseFocus(frame, systemTime) : null
     const state: SceneState = {
       epoch,
+      close: closeScene ?? undefined,
       time: frame ? frame.time : 0,
       realTime,
       showDarkMatter,
