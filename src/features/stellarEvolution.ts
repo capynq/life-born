@@ -7,6 +7,7 @@ import { hash32 } from '../sim/rng'
 import { emitEjecta } from './dustCap'
 import { noteDeath, noteStarExit, noteStellarHole, type DeathEnd } from './starLedger'
 import { fuelOf, FUEL_COMPONENT, setFuel } from './stellarFuel'
+import { captureHost, noteStarDeath } from './planetSystems'
 
 declare module '../engine/events' {
   interface EventMap {
@@ -64,9 +65,11 @@ function collapse(region: Region, id: number): void {
   const vy = bodies.vy[index]
   const outcome = outcomeOf(mass)
 
+  const host = captureHost(region, index)
   noteStarExit(region, id, 'oldAge', bodies.age[index], mass)
   region.removeBody(index)
   const remnantId = region.addBody({ kind: outcome.kind, x, y, vx, vy, mass: outcome.remnantMass })
+  noteStarDeath(region, host, remnantId, outcome.kind)
   const ejecta = emitEjecta(
     region,
     x,

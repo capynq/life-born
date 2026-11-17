@@ -23,6 +23,10 @@ export interface FrameData {
   flags: Uint8Array
   age: Float32Array
   life: Float32Array
+  sysId: Int32Array
+  sysMask: Uint32Array
+  sysCut: Float32Array
+  rogueIdx: Uint8Array
 }
 
 export interface FrameStats {
@@ -53,6 +57,10 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.flags,
     frame.age,
     frame.life,
+    frame.sysId,
+    frame.sysMask,
+    frame.sysCut,
+    frame.rogueIdx,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

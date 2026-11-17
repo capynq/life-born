@@ -10,6 +10,7 @@ import { blackHoleJetSystem, noteBodyAbsorbed } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath } from './starLedger'
 import { fuelOf, setFuel } from './stellarFuel'
+import { captureHost, captureRogues, noteAbsorption, noteStarStarMerger, passRogues, type HostState } from './planetSystems'
 
 declare module '../engine/events' {
   interface EventMap {
@@ -41,6 +42,7 @@ function absorb(region: Region, keep: number, victim: number): number {
   if (bodies.kind[victim] === Kind.WhiteDwarf || bodies.kind[victim] === Kind.NeutronStar) {
     noteRemnantRemoved(region, bodies.kind[keep], bodies.age[victim])
   }
+  noteAbsorption(region, keep, victim)
   noteBodyAbsorbed(region, keepId, bodies.kind[keep], bodies.id[victim], bodies.kind[victim], bodies.mass[victim])
   mergeInto(bodies, keep, victim)
   region.removeBody(victim)
@@ -180,6 +182,10 @@ const starStar: InteractionHandler = (region, i, j) => {
   const vx = (mi * bodies.vx[i] + mj * bodies.vx[j]) / total
   const vy = (mi * bodies.vy[i] + mj * bodies.vy[j]) / total
   const fuel = (mi * fuelOf(region, bodies.id[i]) + mj * fuelOf(region, bodies.id[j])) / total
+  const hostI = captureHost(region, i)
+  const hostJ = captureHost(region, j)
+  const heavy: HostState = mi >= mj ? hostI : hostJ
+  const light: HostState = heavy === hostI ? hostJ : hostI
   const separation = bodies.radius[i] + bodies.radius[j]
   const ejectaSpeed = Math.max(DUST_CAP.ejectaSpeed, DUST_CAP.ejectaEscapeFactor * escapeSpeed(region, i, j))
   const log = starCollisionLog(region, i, j, x, y)
@@ -195,6 +201,7 @@ const starStar: InteractionHandler = (region, i, j) => {
   const remnantMass = holeMass + ejecta.remnantMass
   const outcomeKind = formsHole ? Kind.BlackHole : remnantKindFor(remnantMass)
   const remnantId = spawnRemnant(region, x, y, vx, vy, remnantMass, outcomeKind, fuel)
+  noteStarStarMerger(region, heavy, light, remnantId, outcomeKind)
   noteStarCollision(region)
   const remnantKind = remnantId === null ? -1 : bodies.kind[bodies.indexOf(remnantId)]
   region.events.emit('starCollision', { x, y, mass: total, ejecta: ejecta.emitted, remnantKind, ...log })
@@ -218,16 +225,18 @@ const interactions: { a: number; b: number; handler: InteractionHandler }[] = [
   { a: Kind.Dust, b: Kind.Dust, handler: dustPair },
   { a: Kind.Star, b: Kind.Dust, handler: starDust },
   { a: Kind.Star, b: Kind.Comet, handler: absorbUnlessFresh },
-  { a: Kind.Star, b: Kind.Planet, handler: absorbFirst },
-  { a: Kind.Planet, b: Kind.Dust, handler: absorbUnlessFresh },
-  { a: Kind.Planet, b: Kind.Comet, handler: absorbUnlessFresh },
+  { a: Kind.Star, b: Kind.Planet, handler: captureRogues(absorbFirst) },
+  { a: Kind.WhiteDwarf, b: Kind.Planet, handler: captureRogues(absorbFirst) },
+  { a: Kind.NeutronStar, b: Kind.Planet, handler: captureRogues(absorbFirst) },
+  { a: Kind.Planet, b: Kind.Dust, handler: passRogues(absorbUnlessFresh) },
+  { a: Kind.Planet, b: Kind.Comet, handler: passRogues(absorbUnlessFresh) },
   { a: Kind.BlackHole, b: Kind.Dust, handler: blackHoleCapture(absorbUnlessFresh) },
   { a: Kind.BlackHole, b: Kind.Planet, handler: blackHoleCapture(absorbFirst) },
   { a: Kind.BlackHole, b: Kind.Star, handler: blackHoleCapture(absorbFirst) },
   { a: Kind.BlackHole, b: Kind.Comet, handler: blackHoleCapture(absorbUnlessFresh) },
   { a: Kind.BlackHole, b: Kind.BlackHole, handler: mergeHeavier },
   { a: Kind.Star, b: Kind.Star, handler: starStar },
-  { a: Kind.Planet, b: Kind.Planet, handler: mergeHeavier },
+  { a: Kind.Planet, b: Kind.Planet, handler: passRogues(mergeHeavier) },
   { a: Kind.BlackHole, b: Kind.WhiteDwarf, handler: blackHoleCapture(absorbFirst) },
   { a: Kind.BlackHole, b: Kind.NeutronStar, handler: blackHoleCapture(absorbFirst) },
   { a: Kind.WhiteDwarf, b: Kind.WhiteDwarf, handler: mergeHeavier },

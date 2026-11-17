@@ -1,6 +1,7 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PRESSURE, STAR_FORMATION, STELLAR } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, STAR_FORMATION, STELLAR, STRIP } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
+import { planetLedger, planetRetention, stripReach, type PlanetCounts } from '../src/features/planetSystems'
 import { cloneLedger, type StarLedger } from '../src/features/starLedger'
 import { Kind } from '../src/sim/bodies'
 import { halos, type Halo } from '../src/sim/fof'
@@ -103,6 +104,11 @@ override('ST_EXP', STELLAR, 'exponent')
 override('ST_WD_MAX', STELLAR, 'wdMax')
 override('ST_NS_MAX', STELLAR, 'nsMax')
 override('ST_BH_FRAC', STELLAR, 'bhFraction')
+override('STRIP_K', STRIP, 'k')
+override('STRIP_SCALE', STRIP, 'scale')
+if (env.PLANET_SYSTEMS === '1') {
+  Object.assign(PLANET_SYSTEMS, { enabled: true })
+}
 if (env.STELLAR === '0') {
   Object.assign(STELLAR, { enabled: false })
 }
@@ -258,6 +264,19 @@ interface SeedResult {
   windowSteps: number
   records: LedgerRecord[]
   survival: SurvivalRecord
+  systems600: SystemsSample
+  systemsEnd: SystemsSample
+}
+
+interface SystemsSample {
+  retention: { stars: number; median: number }
+  ledger: PlanetCounts | null
+}
+
+const RETENTION_AGE = 300
+
+function systemsSample(region: Region): SystemsSample {
+  return { retention: planetRetention(region, RETENTION_AGE), ledger: planetLedger(region) }
 }
 
 interface Quantiles {
@@ -622,6 +641,7 @@ function runSeed(seed: number): SeedResult {
   const sampleSteps = Math.round(0.5 / GAME_SIM.dt)
   const probe = new PassProbe(sampleSteps * GAME_SIM.dt)
   let alive600: StarSample[] = []
+  let systems600: SystemsSample = systemsSample(region)
   const records: LedgerRecord[] = []
   const snapshots = new Map<number, Snapshot>([[0, snapshotOf(region)]])
   const initialHoleMass = snapshots.get(0)?.masses.bh ?? 0
@@ -685,11 +705,13 @@ function runSeed(seed: number): SeedResult {
     if (s === checkpointSteps) {
       records.push(ledgerRecord(region, births.length, initialHoleMass))
       alive600 = starsAt(region)
+      systems600 = systemsSample(region)
     }
   }
 
   const end = snapshotOf(region)
   const ledger = cloneLedger(region)
+  const systemsEnd = systemsSample(region)
   return {
     seed,
     firstStar,
@@ -712,6 +734,8 @@ function runSeed(seed: number): SeedResult {
     windowSteps,
     records: [...records, ledgerRecord(region, births.length, initialHoleMass)],
     survival: survivalOf(seed, region, ledger, probe, alive600),
+    systems600,
+    systemsEnd,
   }
 }
 
@@ -981,6 +1005,7 @@ for (const seed of SEEDS) {
     console.log(`lb-ledger ${JSON.stringify(recordJson(result, record))}`)
   }
   console.log(`lb-survival ${JSON.stringify(result.survival)}`)
+  console.log(`lb-systems ${JSON.stringify({ seed: result.seed, enabled: PLANET_SYSTEMS.enabled, scale: STRIP.scale, k: STRIP.k, reach: stripReach(), at600: result.systems600, end: result.systemsEnd })}`)
   console.log(traceLine(result))
   if (TIME_FROM !== undefined) {
     console.log(

@@ -1,4 +1,4 @@
-import { GAME_SIM, STELLAR } from '../config'
+import { GAME_SIM, PLANET_SYSTEMS, STELLAR } from '../config'
 import { accretionFeature } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
@@ -11,6 +11,7 @@ import { pressureFeature } from '../features/pressure'
 import { inflowFeature } from '../features/inflow'
 import { starFormationFeature } from '../features/starFormation'
 import { stellarEvolutionFeature } from '../features/stellarEvolution'
+import { NO_ROGUE, planetSystemsFeature, recordOf } from '../features/planetSystems'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
 import { fuelOf } from '../features/stellarFuel'
@@ -39,6 +40,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if (STELLAR.enabled) {
     features.push(stellarEvolutionFeature)
   }
+  if (PLANET_SYSTEMS.enabled) {
+    features.push(planetSystemsFeature)
+  }
   for (const feature of features) {
     if (!off.has(feature.id)) {
       region.install(feature)
@@ -60,7 +64,10 @@ export interface TickResult {
   stats: FrameStats
 }
 
-type FrameArrays = Pick<FrameData, 'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'radius' | 'mass' | 'flags' | 'age' | 'life'>
+type FrameArrays = Pick<
+  FrameData,
+  'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'radius' | 'mass' | 'flags' | 'age' | 'life' | 'sysId' | 'sysMask' | 'sysCut' | 'rogueIdx'
+>
 
 const MAX_SPEED = 20
 const FRAME_POOL_LIMIT = 3
@@ -113,6 +120,10 @@ function allocateArrays(capacity: number): FrameArrays {
     flags: new Uint8Array(capacity),
     age: new Float32Array(capacity),
     life: new Float32Array(capacity),
+    sysId: new Int32Array(capacity),
+    sysMask: new Uint32Array(capacity),
+    sysCut: new Float32Array(capacity),
+    rogueIdx: new Uint8Array(capacity),
   }
 }
 
@@ -259,6 +270,11 @@ export class SimHost {
         dust++
       }
       frame.life[i] = frame.kind[i] === Kind.Star ? fuelOf(this.region, bodies.id[i]) : 0
+      const record = recordOf(this.region, bodies.id[i])
+      frame.sysId[i] = record === undefined ? -1 : record.sysId
+      frame.sysMask[i] = record === undefined ? 0 : record.mask
+      frame.sysCut[i] = record === undefined ? 0 : record.cut
+      frame.rogueIdx[i] = record === undefined ? NO_ROGUE : record.rogueIdx
     }
     frame.dustCount = dust
     frame.dustCap = dustCap(this.region)

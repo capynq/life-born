@@ -13,7 +13,7 @@ export const Kind = {
 } as const
 export type Kind = (typeof Kind)[keyof typeof Kind]
 
-export const Flag = { Icy: 1, Giant: 2 } as const
+export const Flag = { Icy: 1, Giant: 2, Rogue: 4 } as const
 
 export interface BodyInit {
   kind: Kind

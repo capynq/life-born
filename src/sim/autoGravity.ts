@@ -4,6 +4,16 @@ import { DirectGravity, type GravitySolver } from './gravity'
 
 export const TREE_THRESHOLD = 450
 
+function massiveCount(b: Bodies): number {
+  let n = 0
+  for (let i = 0; i < b.count; i++) {
+    if (b.mass[i] > 0) {
+      n++
+    }
+  }
+  return n
+}
+
 export class AutoGravity implements GravitySolver {
   lastMode: 'direct' | 'tree' = 'direct'
   private readonly threshold: number
@@ -16,7 +26,7 @@ export class AutoGravity implements GravitySolver {
   }
 
   compute(b: Bodies, G: number, softening: number): void {
-    if (b.count < this.threshold) {
+    if (massiveCount(b) < this.threshold) {
       this.lastMode = 'direct'
       this.direct.compute(b, G, softening)
     } else {

@@ -151,3 +151,18 @@ export const INFLOW = {
   boundFactor: 0.6,
   spinFactor: 0.5,
 } as const
+
+export const PLANET_SYSTEMS = { enabled: true as boolean }
+export const STRIP = { scale: 0.1, k: 1 / 3, maxRange: 6, rateHz: 2, ratioMin: 0.6, ratioMax: 1.6 } as const
+export const ROGUE = {
+  maxActive: 64,
+  mass: 0,
+  radius: 0.2,
+  kick: 0.5,
+  angleJitter: 0.1,
+  hostCapture: 0.1,
+  supernovaChance: 0.5,
+  mergerChance: 0.3,
+  swallowChance: 0.3,
+  selfCaptureWindow: 10,
+} as const
