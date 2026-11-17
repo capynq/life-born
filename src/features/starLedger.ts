@@ -55,6 +55,15 @@ export interface StarLedger {
   deathSites: DeathSite[]
   births: BirthCounts
   birthMasses: number[]
+  remnantRemovals: RemnantRemovals
+  remnantRemovalAges: number[]
+}
+
+export interface RemnantRemovals {
+  star: number
+  blackHole: number
+  remnant: number
+  other: number
 }
 
 export function starLedger(region: Region): StarLedger {
@@ -91,6 +100,8 @@ export function starLedger(region: Region): StarLedger {
     deathSites: [],
     births: { pairs: 0, accretion: 0, sweep: 0, grid: 0, jeans: 0, remnant: 0 },
     birthMasses: [],
+    remnantRemovals: { star: 0, blackHole: 0, remnant: 0, other: 0 },
+    remnantRemovalAges: [],
   }))
 }
 
@@ -130,6 +141,21 @@ export function noteAbsorbed(region: Region, keepKind: number, victimKind: numbe
     ledger.holeSwallowedOther++
     ledger.holeSwallowedOtherMass += mass
   }
+}
+
+export function noteRemnantRemoved(region: Region, keepKind: number, age: number): void {
+  const ledger = starLedger(region)
+  const removals = ledger.remnantRemovals
+  if (keepKind === Kind.Star) {
+    removals.star++
+  } else if (keepKind === Kind.BlackHole) {
+    removals.blackHole++
+  } else if (keepKind === Kind.WhiteDwarf || keepKind === Kind.NeutronStar) {
+    removals.remnant++
+  } else {
+    removals.other++
+  }
+  ledger.remnantRemovalAges.push(age)
 }
 
 export function noteOutflow(region: Region, parcels: number, mass: number): void {

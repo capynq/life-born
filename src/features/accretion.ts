@@ -8,7 +8,7 @@ import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { blackHoleJetSystem, noteBodyAbsorbed } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
-import { noteAbsorbed, noteBirth, noteStarStarCollision, type BirthPath } from './starLedger'
+import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarStarCollision, type BirthPath } from './starLedger'
 import { fuelOf, setFuel } from './stellarFuel'
 
 declare module '../engine/events' {
@@ -29,6 +29,9 @@ function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
   noteAbsorbed(region, bodies.kind[keep], bodies.kind[victim], bodies.mass[victim])
+  if (bodies.kind[victim] === Kind.WhiteDwarf || bodies.kind[victim] === Kind.NeutronStar) {
+    noteRemnantRemoved(region, bodies.kind[keep], bodies.age[victim])
+  }
   noteBodyAbsorbed(region, keepId, bodies.kind[keep], bodies.id[victim], bodies.kind[victim], bodies.mass[victim])
   mergeInto(bodies, keep, victim)
   region.removeBody(victim)
@@ -200,8 +203,6 @@ const interactions: { a: number; b: number; handler: InteractionHandler }[] = [
   { a: Kind.Planet, b: Kind.Planet, handler: mergeHeavier },
   { a: Kind.BlackHole, b: Kind.WhiteDwarf, handler: blackHoleCapture(absorbFirst) },
   { a: Kind.BlackHole, b: Kind.NeutronStar, handler: blackHoleCapture(absorbFirst) },
-  { a: Kind.Star, b: Kind.WhiteDwarf, handler: mergeHeavier },
-  { a: Kind.Star, b: Kind.NeutronStar, handler: mergeHeavier },
   { a: Kind.WhiteDwarf, b: Kind.WhiteDwarf, handler: mergeHeavier },
   { a: Kind.WhiteDwarf, b: Kind.NeutronStar, handler: mergeHeavier },
   { a: Kind.NeutronStar, b: Kind.NeutronStar, handler: mergeHeavier },

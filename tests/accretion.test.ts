@@ -155,6 +155,24 @@ describe('star accretion', () => {
     expect(region.bodies.kind[0]).toBe(Kind.Star)
     expect(region.bodies.mass[0]).toBe(21)
   })
+
+  test('a star overlapping a white dwarf passes through it: both survive with mass and momentum unchanged', () => {
+    const region = pairRegion()
+    const starId = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 0.5, vy: 0, mass: 20 })
+    const wdId = region.addBody({ kind: Kind.WhiteDwarf, x: 0.1, y: 0, vx: -0.5, vy: 0, mass: 2 })
+    const before = region.bodies.momentum()
+    region.step()
+    expect(region.bodies.count).toBe(2)
+    const star = region.bodies.indexOf(starId)
+    const wd = region.bodies.indexOf(wdId)
+    expect(region.bodies.kind[star]).toBe(Kind.Star)
+    expect(region.bodies.kind[wd]).toBe(Kind.WhiteDwarf)
+    expect(region.bodies.mass[star]).toBe(20)
+    expect(region.bodies.mass[wd]).toBe(2)
+    const after = region.bodies.momentum()
+    expect(Math.abs(after.px - before.px)).toBeLessThan(1e-9)
+    expect(Math.abs(after.py - before.py)).toBeLessThan(1e-9)
+  })
 })
 
 describe('determinism and smoke', () => {

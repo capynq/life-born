@@ -242,22 +242,22 @@ describe('collision remnants and compact accretion', () => {
     expect(starLedger(region).holeSwallowedOther).toBeGreaterThanOrEqual(1)
   })
 
-  test('the heavier body absorbs the lighter for star versus white dwarf in both directions', () => {
+  test('a star and a white dwarf pass through each other in either mass order without merging', () => {
     const starHeavy = stellarRegion(10)
     starHeavy.addBody({ kind: Kind.Star, x: 0, y: 0, mass: 20 })
     starHeavy.addBody({ kind: Kind.WhiteDwarf, x: 0, y: 0, mass: 2 })
     starHeavy.step()
-    expect(starHeavy.bodies.count).toBe(1)
-    expect(starHeavy.bodies.kind[0]).toBe(Kind.Star)
-    expect(starHeavy.bodies.mass[0]).toBeCloseTo(22, 9)
+    expect(starHeavy.bodies.count).toBe(2)
+    expect(kindCount(starHeavy, Kind.Star)).toBe(1)
+    expect(kindCount(starHeavy, Kind.WhiteDwarf)).toBe(1)
 
     const compactHeavy = stellarRegion(10)
     compactHeavy.addBody({ kind: Kind.Star, x: 0, y: 0, mass: 3 })
     compactHeavy.addBody({ kind: Kind.WhiteDwarf, x: 0, y: 0, mass: 4 })
     compactHeavy.step()
-    expect(compactHeavy.bodies.count).toBe(1)
-    expect(compactHeavy.bodies.kind[0]).toBe(Kind.WhiteDwarf)
-    expect(compactHeavy.bodies.mass[0]).toBeCloseTo(7, 9)
+    expect(compactHeavy.bodies.count).toBe(2)
+    expect(kindCount(compactHeavy, Kind.Star)).toBe(1)
+    expect(kindCount(compactHeavy, Kind.WhiteDwarf)).toBe(1)
   })
 })
 

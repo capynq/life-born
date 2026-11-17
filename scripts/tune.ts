@@ -180,6 +180,8 @@ const TARGET = {
 interface Snapshot {
   halos: Halo[]
   stars: number
+  whiteDwarfs: number
+  neutronStars: number
   stellar: number
   dust: number
   cap: number
@@ -395,6 +397,8 @@ function snapshotOf(region: Region): Snapshot {
   return {
     halos: found,
     stars: countKind(region, Kind.Star),
+    whiteDwarfs: countKind(region, Kind.WhiteDwarf),
+    neutronStars: countKind(region, Kind.NeutronStar),
     stellar: STELLAR_KINDS.reduce((sum, kind) => sum + countKind(region, kind), 0),
     dust: dustCount(region),
     cap: dustCap(region),
@@ -549,6 +553,11 @@ function recordJson(r: SeedResult, record: LedgerRecord): Record<string, unknown
     starBornEvents: record.starBorn,
     births: { ...l.births, total: pathSum },
     birthMass: quantiles(l.birthMasses),
+    remnants: {
+      created: { whiteDwarf: l.deathWhiteDwarf, neutronStar: l.deathNeutronStar },
+      removed: { ...l.remnantRemovals, total: l.remnantRemovalAges.length },
+      removedAge: quantiles(l.remnantRemovalAges),
+    },
     living: quantiles(record.living),
     bh: {
       holes: record.holes,
@@ -896,12 +905,15 @@ function ledgerLine(r: SeedResult): string {
     `remnant-stars +${l.remnantStars}`,
     `starStar -${l.starStarRemovals}`,
     `bh-absorbed -${l.blackHoleAbsorbed}`,
+    `remnant-created wd ${l.deathWhiteDwarf} ns ${l.deathNeutronStar}`,
+    `remnant-removed star -${l.remnantRemovals.star} bh -${l.remnantRemovals.blackHole} remnant -${l.remnantRemovals.remnant} other -${l.remnantRemovals.other} age p50 ${fmt(quantile(l.remnantRemovalAges, 0.5))} max ${fmt(Math.max(...l.remnantRemovalAges))}`,
     `bh-outflow -${l.holeOutflowParcels} (${l.holeOutflowMass.toFixed(1)})`,
     `other -${l.otherRemovals}`,
     `deaths -${deathCount(l)} (wd ${l.deathWhiteDwarf} ns ${l.deathNeutronStar} bh ${l.deathBlackHole}) ejecta ${l.deathEjectaMass.toFixed(1)} joined ${l.deathJoinedMass.toFixed(1)} supernovae ${l.supernovae} first-sn ${l.firstSupernovaTime.toFixed(2)} reignitions ${l.reignitions}`,
     `stellar-holes ${l.stellarHoles} (${l.stellarHoleMass.toFixed(1)}) hole-residual ${(r.end.masses.bh - ((r.snapshots.get(0)?.masses.bh ?? 0) + l.holeFormedMass + l.stellarHoleMass + l.blackHoleAbsorbedMass + l.holeSwallowedDustMass + l.holeSwallowedOtherMass - l.holeOutflowMass)).toFixed(6)}`,
     `expected ${expected}`,
     `stars@${SIM_SECONDS} ${r.end.stars}`,
+    `remnants@${SIM_SECONDS} wd ${r.end.whiteDwarfs} ns ${r.end.neutronStars}`,
     `residual ${r.end.stars - expected}`,
     `bh-absorbed-mass ${l.blackHoleAbsorbedMass.toFixed(1)}`,
     `bh count ${h.count} mass ${h.mass.toFixed(1)} largest ${h.largest.toFixed(1)} largest-in-top-halo ${h.atLargestHalo ?? 'n/a'}`,
