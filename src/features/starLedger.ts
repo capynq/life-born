@@ -57,6 +57,7 @@ export interface StarLedger {
   birthMasses: number[]
   remnantRemovals: RemnantRemovals
   remnantRemovalAges: number[]
+  starExits: StarExitRecord[]
 }
 
 export interface RemnantRemovals {
@@ -64,6 +65,15 @@ export interface RemnantRemovals {
   blackHole: number
   remnant: number
   other: number
+}
+
+export type StarExit = 'starStar' | 'blackHole' | 'absorbed' | 'oldAge'
+
+export interface StarExitRecord {
+  id: number
+  cause: StarExit
+  age: number
+  mass: number
 }
 
 export function starLedger(region: Region): StarLedger {
@@ -102,7 +112,12 @@ export function starLedger(region: Region): StarLedger {
     birthMasses: [],
     remnantRemovals: { star: 0, blackHole: 0, remnant: 0, other: 0 },
     remnantRemovalAges: [],
+    starExits: [],
   }))
+}
+
+export function noteStarExit(region: Region, id: number, cause: StarExit, age: number, mass: number): void {
+  starLedger(region).starExits.push({ id, cause, age, mass })
 }
 
 export function cloneLedger(region: Region): StarLedger {

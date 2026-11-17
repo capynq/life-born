@@ -8,7 +8,7 @@ import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { blackHoleJetSystem, noteBodyAbsorbed } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
-import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarStarCollision, type BirthPath } from './starLedger'
+import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath } from './starLedger'
 import { fuelOf, setFuel } from './stellarFuel'
 
 declare module '../engine/events' {
@@ -29,6 +29,15 @@ function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
   noteAbsorbed(region, bodies.kind[keep], bodies.kind[victim], bodies.mass[victim])
+  if (bodies.kind[victim] === Kind.Star) {
+    noteStarExit(
+      region,
+      bodies.id[victim],
+      bodies.kind[keep] === Kind.BlackHole ? 'blackHole' : 'absorbed',
+      bodies.age[victim],
+      bodies.mass[victim],
+    )
+  }
   if (bodies.kind[victim] === Kind.WhiteDwarf || bodies.kind[victim] === Kind.NeutronStar) {
     noteRemnantRemoved(region, bodies.kind[keep], bodies.age[victim])
   }
@@ -158,6 +167,8 @@ const starStar: InteractionHandler = (region, i, j) => {
   const separation = bodies.radius[i] + bodies.radius[j]
   const ejectaSpeed = Math.max(DUST_CAP.ejectaSpeed, DUST_CAP.ejectaEscapeFactor * escapeSpeed(region, i, j))
   const log = starCollisionLog(region, i, j, x, y)
+  noteStarExit(region, bodies.id[i], 'starStar', bodies.age[i], mi)
+  noteStarExit(region, bodies.id[j], 'starStar', bodies.age[j], mj)
   region.removeBody(Math.max(i, j))
   region.removeBody(Math.min(i, j))
   noteStarStarCollision(region)

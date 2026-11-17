@@ -6,6 +6,7 @@ import { Kind } from '../src/sim/bodies'
 import { halos, type Halo } from '../src/sim/fof'
 import { createGameRegion } from '../src/worker/simHost'
 import { halfMassRadius, spinOf } from './discSpin'
+import { PassProbe, starsAt, survivalOf, type StarSample, type SurvivalRecord } from './survivalProbe'
 
 const env = process.env
 
@@ -253,6 +254,7 @@ interface SeedResult {
   windowStepMs: number
   windowSteps: number
   records: LedgerRecord[]
+  survival: SurvivalRecord
 }
 
 interface Quantiles {
@@ -596,6 +598,9 @@ function runSeed(seed: number): SeedResult {
   const snapEvery = Math.round(SNAP_SECONDS / GAME_SIM.dt)
   const blockSteps = Math.round(CHECK_SECONDS / GAME_SIM.dt)
   const checkpointSteps = Math.round(CHECKPOINT_SECONDS / GAME_SIM.dt)
+  const sampleSteps = Math.round(0.5 / GAME_SIM.dt)
+  const probe = new PassProbe(sampleSteps * GAME_SIM.dt)
+  let alive600: StarSample[] = []
   const records: LedgerRecord[] = []
   const snapshots = new Map<number, Snapshot>([[0, snapshotOf(region)]])
   const initialHoleMass = snapshots.get(0)?.masses.bh ?? 0
@@ -623,6 +628,9 @@ function runSeed(seed: number): SeedResult {
     if (s % blockSteps === 0) {
       maxBlockMs = Math.max(maxBlockMs, blockMs / blockSteps)
       blockMs = 0
+    }
+    if (s % sampleSteps === 0) {
+      probe.sample(region)
     }
     for (const event of region.events.drain()) {
       if (event.type === 'starBorn') {
@@ -655,10 +663,12 @@ function runSeed(seed: number): SeedResult {
     }
     if (s === checkpointSteps) {
       records.push(ledgerRecord(region, births.length, initialHoleMass))
+      alive600 = starsAt(region)
     }
   }
 
   const end = snapshotOf(region)
+  const ledger = cloneLedger(region)
   return {
     seed,
     firstStar,
@@ -676,10 +686,11 @@ function runSeed(seed: number): SeedResult {
     maxBlockMs: maxBlockMs > 0 ? maxBlockMs : stepMs / totalSteps,
     dynamics: galaxyDynamics(region, end.halos),
     haloDensity: haloGasDensity(region, end.halos),
-    ledger: cloneLedger(region),
+    ledger,
     windowStepMs: windowSteps > 0 ? windowMs / windowSteps : NaN,
     windowSteps,
     records: [...records, ledgerRecord(region, births.length, initialHoleMass)],
+    survival: survivalOf(seed, region, ledger, probe, alive600),
   }
 }
 
@@ -948,6 +959,7 @@ for (const seed of SEEDS) {
   for (const record of result.records) {
     console.log(`lb-ledger ${JSON.stringify(recordJson(result, record))}`)
   }
+  console.log(`lb-survival ${JSON.stringify(result.survival)}`)
   if (TIME_FROM !== undefined) {
     console.log(
       `seed ${result.seed} window t>=${TIME_FROM}s steps ${result.windowSteps} mean ${result.windowStepMs.toFixed(3)} ms/step bodies ${result.end.bodies}`,

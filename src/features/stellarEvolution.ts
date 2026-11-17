@@ -5,7 +5,7 @@ import type { System } from '../engine/systems'
 import { Flag, Kind, radiusFor } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { emitEjecta } from './dustCap'
-import { noteDeath, noteStellarHole, type DeathEnd } from './starLedger'
+import { noteDeath, noteStarExit, noteStellarHole, type DeathEnd } from './starLedger'
 import { fuelOf, FUEL_COMPONENT, setFuel } from './stellarFuel'
 
 declare module '../engine/events' {
@@ -64,6 +64,7 @@ function collapse(region: Region, id: number): void {
   const vy = bodies.vy[index]
   const outcome = outcomeOf(mass)
 
+  noteStarExit(region, id, 'oldAge', bodies.age[index], mass)
   region.removeBody(index)
   const remnantId = region.addBody({ kind: outcome.kind, x, y, vx, vy, mass: outcome.remnantMass })
   const ejecta = emitEjecta(
