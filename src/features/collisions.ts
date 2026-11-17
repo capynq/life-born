@@ -7,16 +7,31 @@ import { overlaps, SpatialHash } from '../sim/spatialHash'
 
 interface CollisionState {
   hash: SpatialHash
+  stamp: number
+  touched: Uint32Array
 }
 
 const KIND_SLOTS = 256
 
-function hashOf(region: Region): SpatialHash {
-  const state = region.state<CollisionState>('collisions', () => ({ hash: new SpatialHash(COLLISION.cellSize) }))
+function stateOf(region: Region): CollisionState {
+  const state = region.state<CollisionState>('collisions', () => ({ hash: new SpatialHash(COLLISION.cellSize), stamp: 0, touched: new Uint32Array(0) }))
   if (!(state.hash instanceof SpatialHash)) {
     state.hash = new SpatialHash(COLLISION.cellSize)
   }
-  return state.hash
+  return state
+}
+
+function markTouched(state: CollisionState, id: number, stamp: number): void {
+  if (id >= state.touched.length) {
+    const next = new Uint32Array(Math.max(id + 1, state.touched.length * 2))
+    next.set(state.touched)
+    state.touched = next
+  }
+  state.touched[id] = stamp
+}
+
+function isTouched(state: CollisionState, id: number, stamp: number): boolean {
+  return id < state.touched.length && state.touched[id] === stamp
 }
 
 function mergeSortedPairs(lists: Uint32Array[]): Uint32Array {
@@ -45,7 +60,7 @@ function collidableTable(region: Region): Uint8Array {
 
 export function contactPairs(region: Region): Uint32Array {
   const { bodies } = region
-  const hash = hashOf(region)
+  const hash = stateOf(region).hash
   const table = collidableTable(region)
   const collidable = (i: number): boolean => table[bodies.kind[i]] === 1
   if (ACCRETION.dustDust === 'merge') {
@@ -63,13 +78,25 @@ const resolveSystem: System = {
   update(region: Region): void {
     const { bodies } = region
     const pairs = contactPairs(region)
+    const state = stateOf(region)
+    const stamp = ++state.stamp
     for (let k = 0; k < pairs.length; k += 2) {
-      const i = bodies.indexOf(pairs[k])
-      const j = bodies.indexOf(pairs[k + 1])
-      if (i < 0 || j < 0 || !overlaps(bodies, i, j)) {
+      const idI = pairs[k]
+      const idJ = pairs[k + 1]
+      const i = bodies.indexOf(idI)
+      const j = bodies.indexOf(idJ)
+      if (i < 0 || j < 0) {
         continue
       }
+      if ((isTouched(state, idI, stamp) || isTouched(state, idJ, stamp)) && !overlaps(bodies, i, j)) {
+        continue
+      }
+      const removals = bodies.removals
       region.interactions.resolve(region, i, j)
+      if (bodies.removals !== removals) {
+        markTouched(state, idI, stamp)
+        markTouched(state, idJ, stamp)
+      }
     }
   },
 }

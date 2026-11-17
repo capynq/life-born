@@ -5,11 +5,17 @@ const EMPTY = -1
 const HASH_MUL_X = 0x9e3779b1
 const HASH_MUL_Y = 0x85ebca6b
 const KEY_SCALE = 2 ** 26
+const FORWARD_NEIGHBOURS = [1, -1, 1, 0, 1, 1, 0, 1]
+const COUNTING_SLACK = 16384
 
 export function overlaps(b: Bodies, i: number, j: number): boolean {
   const dx = b.x[i] - b.x[j]
   const dy = b.y[i] - b.y[j]
-  return Math.hypot(dx, dy) < b.radius[i] + b.radius[j]
+  const reach = b.radius[i] + b.radius[j]
+  if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) {
+    return false
+  }
+  return Math.hypot(dx, dy) < reach
 }
 
 function capacityFor(current: number, needed: number): number {
@@ -53,6 +59,8 @@ export class SpatialHash {
   private order: Uint32Array = new Uint32Array(0)
   private keys: Float64Array = new Float64Array(0)
   private pairCount = 0
+  private hist: Int32Array = new Int32Array(0)
+  private scratch: Uint32Array = new Uint32Array(0)
   private tableMask = 0
 
   constructor(cellSize: number) {
@@ -85,7 +93,7 @@ export class SpatialHash {
     }
 
     this.buildTable(smallCount)
-    this.collectSmallPairs(b, smallCount)
+    this.collectSmallPairs(b)
     this.collectBigPairs(b, bigCount)
     return this.sortedPairs()
   }
@@ -195,15 +203,30 @@ export class SpatialHash {
     return EMPTY
   }
 
-  private collectSmallPairs(b: Bodies, smallCount: number): void {
-    for (let s = 0; s < smallCount; s++) {
-      const i = this.smalls[s]
-      const cx = this.cellX[i]
-      const cy = this.cellY[i]
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let j = this.cellHead(cx + dx, cy + dy); j !== EMPTY; j = this.links[j]) {
-            if (j > i && overlaps(b, i, j)) {
+  private collectSmallPairs(b: Bodies): void {
+    const size = this.tableMask + 1
+    for (let slot = 0; slot < size; slot++) {
+      const head = this.head[slot]
+      if (head === EMPTY) {
+        continue
+      }
+      for (let i = head; i !== EMPTY; i = this.links[i]) {
+        for (let j = this.links[i]; j !== EMPTY; j = this.links[j]) {
+          if (overlaps(b, i, j)) {
+            this.push(b, i, j)
+          }
+        }
+      }
+      const cx = this.keyX[slot]
+      const cy = this.keyY[slot]
+      for (let f = 0; f < FORWARD_NEIGHBOURS.length; f += 2) {
+        const neighbour = this.cellHead(cx + FORWARD_NEIGHBOURS[f], cy + FORWARD_NEIGHBOURS[f + 1])
+        if (neighbour === EMPTY) {
+          continue
+        }
+        for (let i = head; i !== EMPTY; i = this.links[i]) {
+          for (let j = neighbour; j !== EMPTY; j = this.links[j]) {
+            if (overlaps(b, i, j)) {
               this.push(b, i, j)
             }
           }
@@ -258,6 +281,45 @@ export class SpatialHash {
     this.pairCount++
   }
 
+  private countingSortedPairs(result: Uint32Array, m: number, maxId: number): Uint32Array {
+    const a = this.pairA
+    const bb = this.pairB
+    const size = maxId + 2
+    this.hist = ensureInt32(this.hist, size)
+    this.scratch = ensureUint32(this.scratch, m)
+    this.order = ensureUint32(this.order, m)
+    const hist = this.hist
+    const byB = this.scratch
+    const order = this.order
+    hist.fill(0, 0, size)
+    for (let k = 0; k < m; k++) {
+      hist[bb[k] + 1]++
+    }
+    for (let v = 1; v < size; v++) {
+      hist[v] += hist[v - 1]
+    }
+    for (let k = 0; k < m; k++) {
+      byB[hist[bb[k]]++] = k
+    }
+    hist.fill(0, 0, size)
+    for (let k = 0; k < m; k++) {
+      hist[a[k] + 1]++
+    }
+    for (let v = 1; v < size; v++) {
+      hist[v] += hist[v - 1]
+    }
+    for (let t = 0; t < m; t++) {
+      const p = byB[t]
+      order[hist[a[p]]++] = p
+    }
+    for (let k = 0; k < m; k++) {
+      const p = order[k]
+      result[2 * k] = a[p]
+      result[2 * k + 1] = bb[p]
+    }
+    return result
+  }
+
   private sortedPairs(): Uint32Array {
     const m = this.pairCount
     const a = this.pairA
@@ -268,6 +330,9 @@ export class SpatialHash {
       if (bb[k] > maxB) {
         maxB = bb[k]
       }
+    }
+    if (maxB <= 2 * m + COUNTING_SLACK) {
+      return this.countingSortedPairs(result, m, maxB)
     }
     if (maxB < KEY_SCALE) {
       this.keys = ensureFloat64(this.keys, m)

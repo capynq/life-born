@@ -38,6 +38,23 @@ export interface BodiesState {
   arrays: Record<string, ColumnArray>
 }
 
+const SLOT_EMPTY = 0
+const MIN_SLOT_TABLE = 16
+const SLOT_MUL = 0x9e3779b1
+
+function slotHash(id: number): number {
+  const h = Math.imul(id, SLOT_MUL)
+  return h ^ (h >>> 16)
+}
+
+function slotCapacityFor(count: number): number {
+  let capacity = MIN_SLOT_TABLE
+  while (capacity < count * 2) {
+    capacity *= 2
+  }
+  return capacity
+}
+
 export function radiusFor(kind: Kind, mass: number): number {
   return RADIUS_FACTOR[kind] * Math.cbrt(mass)
 }
@@ -50,6 +67,7 @@ function fitColumn<T extends ColumnArray>(source: T, capacity: number, count: nu
 
 export class Bodies {
   count = 0
+  removals = 0
   capacity: number
   id: Uint32Array
   kind: Uint8Array
@@ -69,7 +87,9 @@ export class Bodies {
   spin: Float64Array
 
   private nextId = 1
-  private indexById = new Map<number, number>()
+  private slotKeys = new Uint32Array(MIN_SLOT_TABLE)
+  private slotVals = new Int32Array(MIN_SLOT_TABLE)
+  private slotCount = 0
 
   constructor(initialCapacity = 1024) {
     this.capacity = Math.max(1, initialCapacity)
@@ -113,7 +133,7 @@ export class Bodies {
     this.water[i] = init.water ?? 0
     this.tilt[i] = init.tilt ?? 0
     this.spin[i] = init.spin ?? 0
-    this.indexById.set(id, i)
+    this.setSlot(id, i)
     this.count = i + 1
     return id
   }
@@ -128,14 +148,19 @@ export class Bodies {
       for (const column of this.columns()) {
         column[index] = column[last]
       }
-      this.indexById.set(this.id[index], index)
+      this.setSlot(this.id[index], index)
     }
-    this.indexById.delete(removedId)
+    this.deleteSlot(removedId)
     this.count = last
+    this.removals++
   }
 
   indexOf(id: number): number {
-    return this.indexById.get(id) ?? -1
+    if (id === SLOT_EMPTY) {
+      return -1
+    }
+    const at = this.findSlot(id)
+    return at < 0 ? -1 : this.slotVals[at]
   }
 
   totalMass(): number {
@@ -235,10 +260,84 @@ export class Bodies {
     this.capacity = capacity
     this.count = s.count
     this.nextId = s.nextId
-    this.indexById = new Map<number, number>()
+    this.slotKeys = new Uint32Array(slotCapacityFor(this.count))
+    this.slotVals = new Int32Array(this.slotKeys.length)
+    this.slotCount = 0
     for (let i = 0; i < this.count; i++) {
-      this.indexById.set(this.id[i], i)
+      this.setSlot(this.id[i], i)
     }
+  }
+
+  private findSlot(id: number): number {
+    const keys = this.slotKeys
+    const mask = keys.length - 1
+    let at = slotHash(id) & mask
+    while (keys[at] !== SLOT_EMPTY) {
+      if (keys[at] === id) {
+        return at
+      }
+      at = (at + 1) & mask
+    }
+    return -1
+  }
+
+  private setSlot(id: number, index: number): void {
+    const existing = this.findSlot(id)
+    if (existing >= 0) {
+      this.slotVals[existing] = index
+      return
+    }
+    if ((this.slotCount + 1) * 2 > this.slotKeys.length) {
+      this.rehashSlots(this.slotKeys.length * 2)
+    }
+    this.placeSlot(id, index)
+    this.slotCount++
+  }
+
+  private placeSlot(id: number, index: number): void {
+    const keys = this.slotKeys
+    const mask = keys.length - 1
+    let at = slotHash(id) & mask
+    while (keys[at] !== SLOT_EMPTY) {
+      at = (at + 1) & mask
+    }
+    keys[at] = id
+    this.slotVals[at] = index
+  }
+
+  private rehashSlots(capacity: number): void {
+    const oldKeys = this.slotKeys
+    const oldVals = this.slotVals
+    this.slotKeys = new Uint32Array(capacity)
+    this.slotVals = new Int32Array(capacity)
+    for (let at = 0; at < oldKeys.length; at++) {
+      if (oldKeys[at] !== SLOT_EMPTY) {
+        this.placeSlot(oldKeys[at], oldVals[at])
+      }
+    }
+  }
+
+  private deleteSlot(id: number): void {
+    let hole = this.findSlot(id)
+    if (hole < 0) {
+      return
+    }
+    const keys = this.slotKeys
+    const vals = this.slotVals
+    const mask = keys.length - 1
+    let at = (hole + 1) & mask
+    while (keys[at] !== SLOT_EMPTY) {
+      const home = slotHash(keys[at]) & mask
+      const stays = hole <= at ? home > hole && home <= at : home > hole || home <= at
+      if (!stays) {
+        keys[hole] = keys[at]
+        vals[hole] = vals[at]
+        hole = at
+      }
+      at = (at + 1) & mask
+    }
+    keys[hole] = SLOT_EMPTY
+    this.slotCount--
   }
 
   private namedColumns(): [string, ColumnArray][] {
