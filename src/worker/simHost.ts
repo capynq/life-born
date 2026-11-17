@@ -1,4 +1,4 @@
-import { GAME_SIM } from '../config'
+import { GAME_SIM, STELLAR } from '../config'
 import { accretionFeature } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
@@ -10,6 +10,7 @@ import { expansionFeature } from '../features/expansion'
 import { pressureFeature } from '../features/pressure'
 import { inflowFeature } from '../features/inflow'
 import { starFormationFeature } from '../features/starFormation'
+import { stellarEvolutionFeature } from '../features/stellarEvolution'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
 import { AutoGravity } from '../sim/autoGravity'
@@ -34,6 +35,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     starFormationFeature,
     inflowFeature,
   ]
+  if (STELLAR.enabled) {
+    features.push(stellarEvolutionFeature)
+  }
   for (const feature of features) {
     if (!off.has(feature.id)) {
       region.install(feature)

@@ -8,10 +8,12 @@ export const Kind = {
   Comet: 4,
   DarkMatter: 5,
   Probe: 6,
+  WhiteDwarf: 7,
+  NeutronStar: 8,
 } as const
 export type Kind = (typeof Kind)[keyof typeof Kind]
 
-export const Flag = { Icy: 1 } as const
+export const Flag = { Icy: 1, Giant: 2 } as const
 
 export interface BodyInit {
   kind: Kind

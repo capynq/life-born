@@ -42,4 +42,6 @@ export const CORE_KINDS: KindDef[] = [
   { id: 4, name: 'Comet', collidable: true, visible: true, massless: false },
   { id: 5, name: 'DarkMatter', collidable: false, visible: false, massless: false },
   { id: 6, name: 'Probe', collidable: false, visible: true, massless: true },
+  { id: 7, name: 'WhiteDwarf', collidable: true, visible: true, massless: false },
+  { id: 8, name: 'NeutronStar', collidable: true, visible: true, massless: false },
 ]

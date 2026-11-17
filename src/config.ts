@@ -11,6 +11,8 @@ export const RADIUS_FACTOR: Readonly<Record<number, number>> = {
   4: 1.2,
   5: 0.5,
   6: 0.3,
+  7: 0.5,
+  8: 0.3,
 }
 
 export const BANG = {
@@ -83,6 +85,24 @@ export const BLACK_HOLE = {
   jetRateHz: 4,
 } as const
 
+export const STELLAR = {
+  enabled: true as boolean,
+  tauRef: 3600,
+  massRef: 12,
+  exponent: 2.5,
+  minLifetime: 20,
+  giantFrom: 0.9,
+  wdMax: 25,
+  nsMax: 60,
+  wdBase: 1.5,
+  wdSlope: 0.1,
+  wdLimit: 4.2,
+  nsMass: 4.2,
+  bhFraction: 0.35,
+  nebulaSpeed: 0.8,
+  supernovaSpeed: 6,
+  rateHz: 2,
+}
 export const COOLING = {
   radius: 40,
   rate: 1.5,

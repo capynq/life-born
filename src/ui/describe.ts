@@ -8,6 +8,8 @@ const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Comet, 'COMET'],
   [Kind.DarkMatter, 'DARK MATTER'],
   [Kind.Probe, 'PROBE'],
+  [Kind.WhiteDwarf, 'WHITE DWARF'],
+  [Kind.NeutronStar, 'PULSAR'],
 ])
 
 export interface CardLines {

@@ -16,6 +16,8 @@ function priorityOf(kind: number): number {
   switch (kind) {
     case Kind.Star:
     case Kind.BlackHole:
+    case Kind.WhiteDwarf:
+    case Kind.NeutronStar:
       return 2
     case Kind.Planet:
     case Kind.Comet:

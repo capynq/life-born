@@ -4,6 +4,7 @@ import type { Region } from '../engine/region'
 import { Kind } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { noteHoleFormed, noteRemnantStar } from './starLedger'
+import { setFuel } from './stellarFuel'
 
 export interface StarCollisionLog {
   youngAge: number
@@ -137,6 +138,7 @@ export function spawnRemnant(
   vy: number,
   mass: number,
   kind: Kind = remnantKindFor(mass),
+  fuel = 0,
 ): number | null {
   if (mass < REMNANT_EPSILON) {
     return null
@@ -145,7 +147,8 @@ export function spawnRemnant(
   if (kind === Kind.Star) {
     const { bodies } = region
     bodies.seed[bodies.indexOf(id)] = hash32(region.seed, id)
-    noteRemnantStar(region, mass)
+    setFuel(region, id, fuel)
+    noteRemnantStar(region, mass, x, y)
   }
   if (kind === Kind.BlackHole) {
     noteHoleFormed(region, mass)

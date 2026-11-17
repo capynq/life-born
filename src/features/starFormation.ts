@@ -9,6 +9,7 @@ import { ignite, isSettledDust } from './accretion'
 import { depositGas, feedbackMask, nearestNode, nodeKey, type GasGrid } from './gasGrid'
 import { gasNodes, type GasNodes } from './pressure'
 import { noteAssembledStar, noteBirth, type BirthPath } from './starLedger'
+import { setFuel } from './stellarFuel'
 
 interface LocalStats {
   mass: Float64Array
@@ -219,8 +220,9 @@ function applyAssemblies(region: Region, assemblies: Assembly[], path: BirthPath
       mass: assembly.mass,
     })
     bodies.seed[bodies.indexOf(id)] = hash32(region.seed, id)
+    setFuel(region, id, 0)
     noteAssembledStar(region, assembly.ids.length, assembly.mass)
-    noteBirth(region, path, assembly.mass)
+    noteBirth(region, path, assembly.mass, assembly.x, assembly.y)
     region.events.emit('starBorn', { id, x: assembly.x, y: assembly.y, mass: assembly.mass })
   }
 }

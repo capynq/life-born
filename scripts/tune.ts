@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PRESSURE, STAR_FORMATION } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PRESSURE, STAR_FORMATION, STELLAR } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { cloneLedger, type StarLedger } from '../src/features/starLedger'
@@ -92,6 +92,13 @@ override('P_CELL', PRESSURE, 'cell')
 override('P_HII_CS', PRESSURE, 'hiiSoundSpeed')
 override('P_HII_R', PRESSURE, 'hiiRadius')
 override('P_HII_AGE', PRESSURE, 'hiiMaxAge')
+override('ST_TAU', STELLAR, 'tauRef')
+override('ST_EXP', STELLAR, 'exponent')
+override('ST_WD_MAX', STELLAR, 'wdMax')
+override('ST_NS_MAX', STELLAR, 'nsMax')
+if (env.STELLAR === '0') {
+  Object.assign(STELLAR, { enabled: false })
+}
 const RES = numberEnv('RES') ?? 1
 if (!Number.isInteger(RES) || RES < 1) {
   throw new Error(`RES must be a positive integer, got ${RES}`)
@@ -172,12 +179,15 @@ const TARGET = {
 interface Snapshot {
   halos: Halo[]
   stars: number
+  stellar: number
   dust: number
   cap: number
   inflowMass: number
   bodies: number
   largestGalaxy: number
   starsInHalos: number
+  largestStellar: number
+  stellarInHalos: number
   dmTotal: number
   gasInHalos: number
   dmInHalos: number
@@ -189,8 +199,11 @@ interface KindMass {
   dust: number
   star: number
   bh: number
+  compact: number
   dm: number
 }
+
+const STELLAR_KINDS: readonly number[] = [Kind.Star, Kind.WhiteDwarf, Kind.NeutronStar]
 
 interface HoleStats {
   count: number
@@ -268,13 +281,13 @@ function countKind(region: Region, kind: number): number {
   return n
 }
 
-function galaxyStats(region: Region, found: Halo[]): { largest: number; inHalos: number } {
+function galaxyStats(region: Region, found: Halo[], kinds: readonly number[]): { largest: number; inHalos: number } {
   const { bodies } = region
   const perHalo = found.map(() => 0)
   let stars = 0
   let inside = 0
   for (let i = 0; i < bodies.count; i++) {
-    if (bodies.kind[i] !== Kind.Star) {
+    if (!kinds.includes(bodies.kind[i])) {
       continue
     }
     stars++
@@ -317,7 +330,7 @@ function gasInHalos(region: Region, found: Halo[]): number {
 
 function massByKind(region: Region): KindMass {
   const { bodies } = region
-  const totals: KindMass = { dust: 0, star: 0, bh: 0, dm: 0 }
+  const totals: KindMass = { dust: 0, star: 0, bh: 0, compact: 0, dm: 0 }
   for (let i = 0; i < bodies.count; i++) {
     const kind = bodies.kind[i]
     if (kind === Kind.Dust) {
@@ -326,6 +339,8 @@ function massByKind(region: Region): KindMass {
       totals.star += bodies.mass[i]
     } else if (kind === Kind.BlackHole) {
       totals.bh += bodies.mass[i]
+    } else if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {
+      totals.compact += bodies.mass[i]
     } else if (kind === Kind.DarkMatter) {
       totals.dm += bodies.mass[i]
     }
@@ -371,19 +386,23 @@ function holeStats(region: Region, found: Halo[]): HoleStats {
 
 function snapshotOf(region: Region): Snapshot {
   const found = halos(region.bodies, Kind.DarkMatter, HALO_LINKING, HALO_MIN_MEMBERS)
-  const galaxy = galaxyStats(region, found)
+  const galaxy = galaxyStats(region, found, [Kind.Star])
+  const stellarGalaxy = galaxyStats(region, found, STELLAR_KINDS)
   const inflow = region.featureState.inflow as { inflowMass: number } | undefined
   const dmTotal = countKind(region, Kind.DarkMatter)
   const dmMembers = found.reduce((sum, h) => sum + h.members.length, 0)
   return {
     halos: found,
     stars: countKind(region, Kind.Star),
+    stellar: STELLAR_KINDS.reduce((sum, kind) => sum + countKind(region, kind), 0),
     dust: dustCount(region),
     cap: dustCap(region),
     inflowMass: inflow?.inflowMass ?? 0,
     bodies: region.bodies.count,
     largestGalaxy: galaxy.largest,
     starsInHalos: galaxy.inHalos,
+    largestStellar: stellarGalaxy.largest,
+    stellarInHalos: stellarGalaxy.inHalos,
     dmTotal,
     gasInHalos: gasInHalos(region, found),
     dmInHalos: dmTotal === 0 ? 0 : dmMembers / dmTotal,
@@ -392,9 +411,21 @@ function snapshotOf(region: Region): Snapshot {
   }
 }
 
+function deathCount(l: StarLedger): number {
+  return l.deathWhiteDwarf + l.deathNeutronStar + l.deathBlackHole
+}
+
 function expectedStars(r: SeedResult): number {
   const l = r.ledger
-  return (r.snapshots.get(0)?.stars ?? 0) + r.births + l.remnantStars - l.starStarRemovals - l.blackHoleAbsorbed - l.otherRemovals
+  return (
+    (r.snapshots.get(0)?.stars ?? 0) +
+    r.births +
+    l.remnantStars -
+    l.starStarRemovals -
+    l.blackHoleAbsorbed -
+    l.otherRemovals -
+    deathCount(l)
+  )
 }
 
 function initialMass(): number {
@@ -402,7 +433,7 @@ function initialMass(): number {
 }
 
 function massResidual(s: Snapshot): number {
-  const total = s.masses.dust + s.masses.star + s.masses.bh + s.masses.dm
+  const total = s.masses.dust + s.masses.star + s.masses.bh + s.masses.compact + s.masses.dm
   return total - (initialMass() + s.inflowMass)
 }
 
@@ -530,7 +561,17 @@ function recordJson(r: SeedResult, record: LedgerRecord): Record<string, unknown
       swallowedOther: { count: l.holeSwallowedOther, mass: l.holeSwallowedOtherMass },
       merges: { count: l.holeMerges, mass: l.holeMergedMass },
       outflow: { count: l.holeOutflowParcels, mass: l.holeOutflowMass },
-      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + swallowed - l.holeOutflowMass),
+      stellar: { count: l.stellarHoles, mass: l.stellarHoleMass },
+      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + l.stellarHoleMass + swallowed - l.holeOutflowMass),
+    },
+    stellar: {
+      deaths: { whiteDwarf: l.deathWhiteDwarf, neutronStar: l.deathNeutronStar, blackHole: l.deathBlackHole },
+      ejectaMass: l.deathEjectaMass,
+      joinedMass: l.deathJoinedMass,
+      remnantMass: l.deathRemnantMass,
+      supernovae: l.supernovae,
+      firstSupernova: l.firstSupernovaTime,
+      reignitions: l.reignitions,
     },
   }
 }
@@ -715,7 +756,7 @@ function checkpointMetrics(r: SeedResult, t: number): Record<string, number> {
   if (snap === undefined || record === undefined) {
     return {}
   }
-  const baryons = snap.masses.dust + snap.masses.star + snap.masses.bh
+  const baryons = snap.masses.dust + snap.masses.star + snap.masses.bh + snap.masses.compact
   const l = record.ledger
   return {
     [`share-bh@${t}`]: snap.masses.bh / baryons,
@@ -723,10 +764,24 @@ function checkpointMetrics(r: SeedResult, t: number): Record<string, number> {
     [`bh-formed@${t}`]: l.holeFormedMass,
     [`bh-swallowed-stars@${t}`]: l.blackHoleAbsorbedMass,
     [`bh-swallowed-dust@${t}`]: l.holeSwallowedDustMass,
+    [`bh-swallowed-other@${t}`]: l.holeSwallowedOtherMass,
     [`bh-outflow@${t}`]: l.holeOutflowMass,
+    [`bh-stellar@${t}`]: l.stellarHoleMass,
     [`stars@${t}`]: snap.stars,
+    [`stellar-objects@${t}`]: snap.stellar,
+    [`compact-mass@${t}`]: snap.masses.compact,
     [`largest-galaxy@${t}`]: snap.largestGalaxy,
+    [`largest-stellar@${t}`]: snap.largestStellar,
     [`stars-in-halos@${t}`]: snap.starsInHalos,
+    [`stellar-in-halos@${t}`]: snap.stellarInHalos,
+    [`deaths@${t}`]: deathCount(l),
+    [`wd-deaths@${t}`]: l.deathWhiteDwarf,
+    [`ns-deaths@${t}`]: l.deathNeutronStar,
+    [`bh-deaths@${t}`]: l.deathBlackHole,
+    [`supernovae@${t}`]: l.supernovae,
+    [`reignitions@${t}`]: l.reignitions,
+    [`ejecta-mass@${t}`]: l.deathEjectaMass,
+    [`joined-mass@${t}`]: l.deathJoinedMass,
     [`collisions@${t}`]: r.log.filter((c) => c.t <= t + 0.5).length,
     [`bodies@${t}`]: snap.bodies,
     [`dust@${t}`]: snap.dust,
@@ -736,12 +791,13 @@ function checkpointMetrics(r: SeedResult, t: number): Record<string, number> {
 
 function seedMetrics(r: SeedResult): Record<string, number> {
   const { masses: m, holes: h } = r.end
-  const baryons = m.dust + m.star + m.bh
+  const baryons = m.dust + m.star + m.bh + m.compact
   const stats = logStats(r.log)
   return {
     ...checkpointMetrics(r, CHECKPOINT_SECONDS),
     ...checkpointMetrics(r, SIM_SECONDS),
     'first-star': r.firstStar,
+    'first-supernova': r.ledger.firstSupernovaTime < 0 ? Infinity : r.ledger.firstSupernovaTime,
     'cap-max': r.capMax,
     'stars@300': snapAt(r, 300)?.stars ?? NaN,
     'stars@end': r.end.stars,
@@ -810,6 +866,7 @@ function formatSeed(r: SeedResult): string {
 
 function knobSummary(): string {
   return [
+    `stellar ${STELLAR.enabled ? 'on' : 'off'} tau ${STELLAR.tauRef} massRef ${STELLAR.massRef} exp ${STELLAR.exponent} minLife ${STELLAR.minLifetime} giant ${STELLAR.giantFrom} wdMax ${STELLAR.wdMax} nsMax ${STELLAR.nsMax} bhFrac ${STELLAR.bhFraction} nebula ${STELLAR.nebulaSpeed} sn ${STELLAR.supernovaSpeed} rateHz ${STELLAR.rateHz}`,
     `res ${RES}  dark-matter ${COSMIC.dmCount} x ${COSMIC.dmMass}  gas ${COSMIC.gasCount} x ${COSMIC.gasMass}  mass-total ${initialMass().toFixed(1)}  maxDust ${LIMITS.maxDust} maxBodies ${LIMITS.maxBodies}  ejecta ${DUST_CAP.ejectaMinMass}-${DUST_CAP.ejectaMaxMass}  inflow ${INFLOW.baseRate}/s parcel ${COSMIC.gasMass}  imf-min ${STAR_FORMATION.imfMinMass}`,
     `cosmic lambda[${COSMIC.minWavelength},${COSMIC.maxWavelength}] spectral ${COSMIC.spectralIndex} disp ${COSMIC.displacementRms} hubble ${COSMIC.hubbleFraction}`,
     `expansion lambda ${EXPANSION.lambda}`,
@@ -840,6 +897,8 @@ function ledgerLine(r: SeedResult): string {
     `bh-absorbed -${l.blackHoleAbsorbed}`,
     `bh-outflow -${l.holeOutflowParcels} (${l.holeOutflowMass.toFixed(1)})`,
     `other -${l.otherRemovals}`,
+    `deaths -${deathCount(l)} (wd ${l.deathWhiteDwarf} ns ${l.deathNeutronStar} bh ${l.deathBlackHole}) ejecta ${l.deathEjectaMass.toFixed(1)} joined ${l.deathJoinedMass.toFixed(1)} supernovae ${l.supernovae} first-sn ${l.firstSupernovaTime.toFixed(2)} reignitions ${l.reignitions}`,
+    `stellar-holes ${l.stellarHoles} (${l.stellarHoleMass.toFixed(1)}) hole-residual ${(r.end.masses.bh - ((r.snapshots.get(0)?.masses.bh ?? 0) + l.holeFormedMass + l.stellarHoleMass + l.blackHoleAbsorbedMass + l.holeSwallowedDustMass + l.holeSwallowedOtherMass - l.holeOutflowMass)).toFixed(6)}`,
     `expected ${expected}`,
     `stars@${SIM_SECONDS} ${r.end.stars}`,
     `residual ${r.end.stars - expected}`,

@@ -44,6 +44,8 @@ const BRACKET_PULSE_RATE = 3
 const HOVER_MIN_REACH = 3
 const HOVER_PAD = 2
 const HOVER_DENSITY = 0.5
+const WHITE_DWARF_GLOW_RADIUS = 2.5
+const WHITE_DWARF_GLOW_STRENGTH = 0.3
 
 export class SceneRenderer {
   readonly fb: Framebuffer
@@ -133,6 +135,13 @@ export class SceneRenderer {
       switch (kind) {
         case Kind.Star:
           drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime)
+          break
+        case Kind.WhiteDwarf:
+          emitDisc(fb, sx, sy, WHITE_DWARF_GLOW_RADIUS, C.starWhiteBlue, WHITE_DWARF_GLOW_STRENGTH)
+          fb.set(Math.round(sx), Math.round(sy), C.white)
+          break
+        case Kind.NeutronStar:
+          fb.set(Math.round(sx), Math.round(sy), C.cyan)
           break
         case Kind.Planet:
           fillCircle(fb, sx, sy, size, C.ocean)

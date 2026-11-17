@@ -114,6 +114,10 @@ export class Region {
     return this.featureState[featureId] as T
   }
 
+  hasComponent(name: string): boolean {
+    return this.components.has(name)
+  }
+
   component<T>(name: string): ComponentTable<T> {
     const table = this.components.get(name)
     if (!table) {
