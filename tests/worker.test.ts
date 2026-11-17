@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { COSMIC, GAME_SIM } from '../src/config'
-import { SimHost } from '../src/worker/simHost'
+import { SimHost, Smoother } from '../src/worker/simHost'
 import { frameTransferables, type FrameData } from '../src/worker/protocol'
 import type { SimEvent } from '../src/engine/events'
 
@@ -37,9 +37,50 @@ describe('SimHost', () => {
     expect(Math.abs(first.frame.effectiveSpeed - 8 * GAME_SIM.dt)).toBeLessThan(1e-9)
 
     const second = host.tick(0)
-    expect(second.stats.stepsThisTick).toBeLessThanOrEqual(8)
     expect(second.stats.stepsThisTick).toBe(0)
-    expect(second.frame.effectiveSpeed).toBe(0)
+    expect(Math.abs(second.frame.effectiveSpeed - 8 * GAME_SIM.dt)).toBeLessThan(1e-9)
+  })
+
+  test('effective speed decays toward zero over zero-step time with a one-second time constant', () => {
+    const host = new SimHost({ seed: 1, budgetMs: Infinity, maxStepsPerTick: 8 })
+    host.speed = 8
+    const first = host.tick(1000)
+    const initial = first.frame.effectiveSpeed
+    host.speed = 0
+    const decayed = host.tick(1000).frame.effectiveSpeed
+    expect(decayed).toBeCloseTo(initial * Math.exp(-1), 9)
+  })
+
+  test('step time is a moving average that ignores ticks with no steps', () => {
+    const host = new SimHost({ seed: 1, budgetMs: Infinity })
+    host.speed = 1
+    expect(host.tick(0).stats.stepMs).toBe(0)
+    const stepped = host.tick(STEP_MS * 2)
+    expect(stepped.stats.stepsThisTick).toBeGreaterThan(0)
+    expect(host.tick(0).stats.stepMs).toBe(stepped.stats.stepMs)
+  })
+
+  test('a host with a 13 ms budget runs more steps per tick than one with 10 ms when steps are slow', () => {
+    const stepsWithBudget = (budgetMs: number): number => {
+      let now = 0
+      const host = new SimHost({ seed: 1, budgetMs, maxStepsPerTick: 12, clock: () => now })
+      host.speed = 1
+      host.region.step = () => {
+        now += 4
+      }
+      return host.tick(1000).stats.stepsThisTick
+    }
+    expect(stepsWithBudget(13)).toBeGreaterThan(stepsWithBudget(10))
+  })
+
+  test('the default budget is 13 ms', () => {
+    let now = 0
+    const host = new SimHost({ seed: 1, maxStepsPerTick: 12, clock: () => now })
+    host.speed = 1
+    host.region.step = () => {
+      now += 4
+    }
+    expect(host.tick(1000).stats.stepsThisTick).toBe(4)
   })
 
   test('paused host performs no steps', () => {
@@ -141,6 +182,22 @@ describe('SimHost', () => {
     expect(a.count).toBe(b.count)
     expect(Array.from(a.x.subarray(0, a.count))).toEqual(Array.from(b.x.subarray(0, b.count)))
     expect(Array.from(a.y.subarray(0, a.count))).toEqual(Array.from(b.y.subarray(0, b.count)))
+  })
+})
+
+describe('Smoother', () => {
+  test('converges toward a constant input and decays by exp(-dt / tau) from a step change', () => {
+    const smoother = new Smoother(1000)
+    expect(smoother.push(10, 0)).toBe(10)
+    let value = 0
+    for (let i = 0; i < 2000; i++) {
+      value = smoother.push(2, 16)
+    }
+    expect(value).toBeCloseTo(2, 4)
+
+    const decay = new Smoother(1000)
+    decay.push(1, 0)
+    expect(decay.push(0, 1000)).toBeCloseTo(Math.exp(-1), 9)
   })
 })
 

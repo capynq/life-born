@@ -44,6 +44,7 @@ export interface SimHostOptions {
   seed: number
   maxStepsPerTick?: number
   budgetMs?: number
+  clock?: () => number
 }
 
 export interface TickResult {
@@ -57,6 +58,28 @@ type FrameArrays = Pick<FrameData, 'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'ra
 const MAX_SPEED = 8
 const FRAME_POOL_LIMIT = 3
 const ACCUMULATOR_EPSILON = 1e-12
+const SMOOTHING_MS = 1000
+
+export class Smoother {
+  private value: number | null = null
+  private readonly timeConstantMs: number
+
+  constructor(timeConstantMs: number) {
+    this.timeConstantMs = timeConstantMs
+  }
+
+  push(sample: number, dtMs: number): number {
+    const previous = this.value
+    const next =
+      previous === null ? sample : previous + (1 - Math.exp(-Math.max(0, dtMs) / this.timeConstantMs)) * (sample - previous)
+    this.value = next
+    return next
+  }
+
+  current(): number {
+    return this.value ?? 0
+  }
+}
 
 function clampSpeed(speed: number): number {
   return Math.min(MAX_SPEED, Math.max(0, speed))
@@ -122,12 +145,16 @@ export class SimHost {
 
   private readonly maxStepsPerTick: number
   private readonly budgetMs: number
+  private readonly clock: () => number
+  private readonly stepSmoother = new Smoother(SMOOTHING_MS)
+  private readonly speedSmoother = new Smoother(SMOOTHING_MS)
   private accumulator = 0
   private readonly pool: FrameData[] = []
 
   constructor(options: SimHostOptions) {
     this.maxStepsPerTick = options.maxStepsPerTick ?? 12
-    this.budgetMs = options.budgetMs ?? 10
+    this.budgetMs = options.budgetMs ?? 13
+    this.clock = options.clock ?? (() => performance.now())
     this.region = createGameRegion(options.seed)
   }
 
@@ -159,19 +186,19 @@ export class SimHost {
     this.accumulator = Math.min(this.accumulator + (elapsedReal / 1000) * rate, stepCap)
 
     const timed = Number.isFinite(this.budgetMs)
-    const start = performance.now()
+    const start = this.clock()
     let steps = 0
     while (
       rate > 0 &&
       steps < this.maxStepsPerTick &&
       this.accumulator >= dt - ACCUMULATOR_EPSILON &&
-      (!timed || performance.now() - start < this.budgetMs)
+      (!timed || this.clock() - start < this.budgetMs)
     ) {
       region.step()
       this.accumulator -= dt
       steps++
     }
-    const elapsedSteps = performance.now() - start
+    const elapsedSteps = this.clock() - start
 
     const frame = this.acquireFrame(region.bodies.count)
     this.fillFrame(frame)
@@ -179,12 +206,15 @@ export class SimHost {
     frame.steps = region.steps
     frame.epoch = bangEpoch(region)
     frame.speed = rate
-    frame.effectiveSpeed = realMs > 0 ? (steps * dt) / (realMs / 1000) : 0
+    const rawEffective = realMs > 0 ? (steps * dt) / (realMs / 1000) : 0
+    frame.effectiveSpeed = this.speedSmoother.push(rawEffective, elapsedReal)
+    const stepMs =
+      steps > 0 ? this.stepSmoother.push(elapsedSteps / steps, elapsedReal) : this.stepSmoother.current()
 
     return {
       frame,
       events: region.events.drain(),
-      stats: { stepMs: steps > 0 ? elapsedSteps / steps : 0, stepsThisTick: steps },
+      stats: { stepMs, stepsThisTick: steps },
     }
   }
 

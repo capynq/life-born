@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { SIM } from '../src/config'
 import { Region } from '../src/engine/region'
-import { AutoGravity } from '../src/sim/autoGravity'
+import { AutoGravity, TREE_THRESHOLD } from '../src/sim/autoGravity'
 import { BarnesHutGravity } from '../src/sim/barnesHut'
 import { Bodies, Kind } from '../src/sim/bodies'
 import { DirectGravity, type GravitySolver } from '../src/sim/gravity'
@@ -155,11 +155,11 @@ describe('BarnesHutGravity', () => {
     expect(second.ay).toEqual(first.ay)
   })
 
-  test('AutoGravity uses direct below 800 bodies and tree from 800', () => {
+  test('AutoGravity uses direct below TREE_THRESHOLD bodies and tree from TREE_THRESHOLD', () => {
     const solver = new AutoGravity()
-    solver.compute(cloud(new Rng(1), 799), G, SOFTENING)
+    solver.compute(cloud(new Rng(1), TREE_THRESHOLD - 1), G, SOFTENING)
     expect(solver.lastMode).toBe('direct')
-    solver.compute(cloud(new Rng(1), 800), G, SOFTENING)
+    solver.compute(cloud(new Rng(1), TREE_THRESHOLD), G, SOFTENING)
     expect(solver.lastMode).toBe('tree')
   })
 
