@@ -1,6 +1,8 @@
 import type { Climate, Surface } from '../surface/types'
 import { CELL_NIGHT, CELL_RAMP_FLAT, RIVER_SHADE } from '../surface/biomes'
 import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
+import { subSolarLatitude } from '../surface/season'
+import { cloudCover } from '../surface/weather'
 import { C, PALETTE_RGB } from './palette'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
@@ -9,18 +11,28 @@ export interface GlobeOptions {
   rotation: number
   tilt?: number
   lightDir: { x: number; y: number }
+  axialTilt?: number
+  season?: number
+  clouds?: boolean
+  gameTime?: number
+  dayLength?: number
 }
 
 const DEFAULT_TILT = 0.41
+const DEFAULT_DAY_LENGTH = 60
 const LIGHT_Z = 0.55
 const SHADE_STEPS = 4
 const DITHER_BAND = 0.15
 const LAVA_DAY_GLOW = 0.18
 const LAVA_NIGHT_GLOW = 0.7
 const LAVA_GLOW_INDEX = C.lavaBright
+const FRESH_GLOW = 1
 const RIM_DAY = C.cyan
 const RIM_NIGHT = C.indigo
+const TWILIGHT_BAND = 0.06
 const TAU = 2 * Math.PI
+const CLOUD_DAY_RAMP = [C.slate, C.haze, C.mist, C.white] as const
+const CLOUD_NIGHT = C.navy
 
 export const NIGHT_CITY_GLOW = 0
 
@@ -48,7 +60,26 @@ export function drawGlobe(
   const ll = Math.hypot(lx, ly, lz0)
   lx /= ll
   ly /= ll
-  const lz = lz0 / ll
+  let lz = lz0 / ll
+  const axial = opts.axialTilt ?? 0
+  if (opts.season !== undefined && axial !== 0) {
+    const sd = Math.sin(subSolarLatitude(axial, opts.season))
+    ly += sd * ct
+    lz += -sd * st
+    const nl = Math.hypot(lx, ly, lz)
+    lx /= nl
+    ly /= nl
+    lz /= nl
+  }
+
+  const dayLength = opts.dayLength ?? DEFAULT_DAY_LENGTH
+  const cloudGrid =
+    climate !== undefined && (opts.clouds ?? true)
+      ? cloudCover(surface, climate, opts.gameTime ?? 0, dayLength)
+      : undefined
+  const splash = surface.splash
+  const glow = surface.glow
+  const terrainNow = surface.terrain
 
   const invR = 1 / R
   const R2 = R * R
@@ -108,15 +139,33 @@ export function drawGlobe(
       }
       const cell = row * cols + col
       let code = cellCodes[cell]
+      if (climate !== undefined && terrainNow[cell] === TERRAIN.scar) {
+        code = TERRAIN.scar
+      }
       if (riverCells !== undefined && riverCells[cell] >= riverFloor) {
         code = RIVER_SHADE
       }
       const o = rowBase + px
+      if (cloudGrid !== undefined && cloudGrid[cell] > bayer(px, py)) {
+        pixels[o] = lit <= 0 ? CLOUD_NIGHT : CLOUD_DAY_RAMP[Math.min(3, Math.floor(lit * SHADE_STEPS))]
+        continue
+      }
       if (lit <= 0) {
-        pixels[o] = night[code]
+        if (lit > -TWILIGHT_BAND && bayer(px, py) < 1 + lit / TWILIGHT_BAND) {
+          pixels[o] = ramp[code * SHADE_STEPS]
+        } else {
+          pixels[o] = night[code]
+        }
         if (code === TERRAIN.lava && emissive !== undefined) {
           addGlow(emissive, o, LAVA_NIGHT_GLOW)
         }
+        if (glow !== undefined && glow[cell] > 0 && emissive !== undefined) {
+          addGlow(emissive, o, glow[cell] * FRESH_GLOW)
+        }
+        continue
+      }
+      if (splash !== undefined && splash[cell] > bayer(px, py)) {
+        pixels[o] = C.white
         continue
       }
       const s = lit * SHADE_STEPS
@@ -131,6 +180,9 @@ export function drawGlobe(
       pixels[o] = ramp[code * SHADE_STEPS + k]
       if (code === TERRAIN.lava && emissive !== undefined) {
         addGlow(emissive, o, LAVA_DAY_GLOW)
+      }
+      if (glow !== undefined && glow[cell] > 0 && emissive !== undefined) {
+        addGlow(emissive, o, glow[cell] * FRESH_GLOW)
       }
     }
   }

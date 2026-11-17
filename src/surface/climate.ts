@@ -2,6 +2,7 @@ import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { BIOME, biomeShade, type BiomeCode } from './biomes'
 import { buildHydrology } from './hydrology'
 import { TERRAIN } from './terrain'
+import { axialTiltRad, MAX_AXIAL_TILT, seasonBucket, seasonOfBucket } from './season'
 import type { Climate, Surface } from './types'
 
 const CACHE_LIMIT = 64
@@ -16,6 +17,7 @@ const ARID_FLOOR = 0.3
 const PRECIP_BASE = 0.12
 const PRECIP_MOISTURE = 1.6
 const LAPSE_K = 35
+const SEASON_SPAN_K = 25
 const ICE_K = 252
 const SEA_ICE_K = 271
 const LIQUID_K = 273
@@ -71,9 +73,17 @@ export function representativeTempK(cls: PlanetClass): number {
   return REPRESENTATIVE_K[cls]
 }
 
-export function generateClimate(surface: Surface, planet: PlanetSpec, tempK: number): Climate {
+export function generateClimate(
+  surface: Surface,
+  planet: PlanetSpec,
+  tempK: number,
+  season = 0,
+  axialTilt: number = axialTiltRad(surface.seed),
+): Climate {
   const bucket = Math.round(tempK / CACHE_STEP_K)
-  const key = `${surface.seed}|${surface.cls}|${planet.wet ? 1 : 0}|${Math.round(planet.massEarth * 4)}|${bucket}`
+  const phase = seasonBucket(season)
+  const tiltKey = Math.round((axialTilt * 1000) / MAX_AXIAL_TILT)
+  const key = `${surface.seed}|${surface.cls}|${planet.wet ? 1 : 0}|${Math.round(planet.massEarth * 4)}|${bucket}|${phase}|${tiltKey}`
   const hit = cache.get(key)
   if (hit !== undefined) {
     cache.delete(key)
@@ -83,7 +93,7 @@ export function generateClimate(surface: Surface, planet: PlanetSpec, tempK: num
   const climate =
     surface.cls === 'lava' || surface.cls === 'gas-giant' || surface.cls === 'ice-giant'
       ? trivialClimate(surface, bucket * CACHE_STEP_K)
-      : computeClimate(surface, planet, bucket * CACHE_STEP_K)
+      : computeClimate(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt)
   cache.set(key, climate)
   if (cache.size > CACHE_LIMIT) {
     const oldest = cache.keys().next().value
@@ -184,7 +194,7 @@ function landBiome(code: number, t: number, p: number, rel: number, river: numbe
         : BIOME.hotDesert
 }
 
-function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number): Climate {
+function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, season: number, axialTilt: number): Climate {
   const { cols, rows, height, terrain, seaLevel } = surface
   const n = cols * rows
   const cls = surface.cls
@@ -234,14 +244,17 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number): Cl
   }
 
   const temp = new Float32Array(n)
+  const seasonAmp = SEASON_SPAN_K * (axialTilt / MAX_AXIAL_TILT) * Math.sin(2 * Math.PI * season)
   for (let row = 0; row < rows; row++) {
     const zonal = INSOLATION_SPAN_K * (insol[row] - insolMean)
+    const lat = Math.PI / 2 - ((row + 0.5) * Math.PI) / rows
+    const seasonal = seasonAmp * Math.sin(lat)
     for (let col = 0; col < cols; col++) {
       const i = row * cols + col
       if (sea[i] === 1) {
-        temp[i] = meanK + OCEAN_HEAT_SHARE * zonal
+        temp[i] = meanK + OCEAN_HEAT_SHARE * zonal + seasonal
       } else {
-        temp[i] = meanK + zonal - LAPSE_K * rel[i]
+        temp[i] = meanK + zonal - LAPSE_K * rel[i] + seasonal
       }
     }
   }

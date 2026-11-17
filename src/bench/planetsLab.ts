@@ -4,13 +4,15 @@ import { drawGlobe } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
-import { dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, samplePlanet } from '../surface'
+import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, samplePlanet } from '../surface'
 import type { PlanetClass } from '../systems/types'
 
 const COLS = 4
 const ROWS = 3
 const MAX_RADIUS = 48
 const SPEED = 24
+const SEASON_SECONDS = 30
+const GAME_SPEED = 3
 const TAU = 2 * Math.PI
 const LIGHT = { x: -1, y: 0 }
 const CLASS_ORDER: readonly PlanetClass[] = [
@@ -112,9 +114,28 @@ export function runPlanetsLab(): void {
       const c = cellCenter(index)
       const planet = samplePlanet(cell.cls, cell.seed)
       const surface = generateSurface(planet, cell.cls, cell.seed)
-      const climate = generateClimate(surface, planet, representativeTempK(cell.cls))
+      const season = (t / SEASON_SECONDS) % 1
+      const tilt = axialTiltRad(cell.seed)
+      const climate = generateClimate(surface, planet, representativeTempK(cell.cls), season, tilt)
       const rotation = ((t * TAU) / cell.day) * SPEED
-      drawGlobe(fb, fb.emissive, c.x, c.y, radius, surface, { rotation, lightDir: LIGHT }, climate)
+      drawGlobe(
+        fb,
+        fb.emissive,
+        c.x,
+        c.y,
+        radius,
+        surface,
+        {
+          rotation,
+          lightDir: LIGHT,
+          axialTilt: tilt,
+          season,
+          clouds: true,
+          gameTime: t * GAME_SPEED,
+          dayLength: cell.day,
+        },
+        climate,
+      )
     })
     bloom.process(fb, 1)
     presenter.present(fb, bloom)

@@ -15,6 +15,8 @@ export interface Surface {
   iceFraction: number
   lavaCells: number
   atmosphere: boolean
+  glow?: Float32Array
+  splash?: Float32Array
 }
 
 export interface Climate {
