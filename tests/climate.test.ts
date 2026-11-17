@@ -230,6 +230,50 @@ describe('climate physics', () => {
   })
 })
 
+function landShares(cls: PlanetClass, tempK: number, seeds: number[]): { vegetated: number; desert: number; coldCover: number } {
+  const veg: number[] = []
+  const desert: number[] = []
+  const cold: number[] = []
+  for (const seed of seeds) {
+    const { climate } = build(cls, seed, tempK)
+    const counts = new Map<number, number>()
+    let land = 0
+    for (let i = 0; i < N; i++) {
+      const b = climate.biome[i]
+      if (LAND_BIOMES_EXCLUDED.includes(b)) {
+        continue
+      }
+      counts.set(b, (counts.get(b) ?? 0) + 1)
+      land++
+    }
+    const share = (...codes: number[]): number => codes.reduce((sum, c) => sum + (counts.get(c) ?? 0), 0) / land
+    veg.push(share(BIOME.rainforest, BIOME.temperateForest, BIOME.taiga, BIOME.grassland, BIOME.savanna, BIOME.wetland, BIOME.shrubland))
+    desert.push(share(BIOME.hotDesert))
+    cold.push(share(BIOME.iceSheet, BIOME.tundra, BIOME.taiga))
+  }
+  return { vegetated: median(veg), desert: median(desert), coldCover: median(cold) }
+}
+
+describe('climate biome shares over ten wet temperate seeds', () => {
+  test('288 K: vegetated biomes at least 60% of land and hot desert at most 20%', () => {
+    const shares = landShares('temperate', 288, TEN_SEEDS)
+    console.log(`288 K vegetated ${shares.vegetated.toFixed(2)} hot desert ${shares.desert.toFixed(2)}`)
+    expect(shares.vegetated).toBeGreaterThanOrEqual(0.6)
+    expect(shares.desert).toBeLessThanOrEqual(0.2)
+  })
+
+  test('310 K: hot desert between 35% and 50% of land', () => {
+    const shares = landShares('temperate', 310, TEN_SEEDS)
+    expect(shares.desert).toBeGreaterThanOrEqual(0.35)
+    expect(shares.desert).toBeLessThanOrEqual(0.5)
+  })
+
+  test('250 K: ice, tundra and taiga dominate land', () => {
+    const shares = landShares('temperate', 250, TEN_SEEDS)
+    expect(shares.coldCover).toBeGreaterThanOrEqual(0.5)
+  })
+})
+
 describe('climate timing', () => {
   test('generateClimate median is under 40 ms over 10 seeds', () => {
     const times: number[] = []

@@ -10,17 +10,18 @@ const GREENHOUSE_THICK_K = 6
 const GREENHOUSE_THICK_MAX_K = 10
 const INSOLATION_SPAN_K = 75
 const OCEAN_HEAT_SHARE = 0.7
-const ARID_START_K = 290
-const ARID_RANGE_K = 60
+const ARID_START_K = 300
+const ARID_RANGE_K = 55
 const ARID_FLOOR = 0.3
-const PRECIP_BASE = 0.05
+const PRECIP_BASE = 0.12
+const PRECIP_MOISTURE = 1.6
 const LAPSE_K = 35
 const ICE_K = 252
 const SEA_ICE_K = 271
 const LIQUID_K = 273
 const POLAR_K = 268
 const TEMPERATE_K = 280
-const WARM_K = 292
+const WARM_K = 300
 const EVAP_FLOOR_K = 255
 const EVAP_RANGE_K = 40
 const EVAP_MIX = 0.35
@@ -30,9 +31,13 @@ const UPLIFT_SCALE = 0.12
 const UPLIFT_RAIN = 0.25
 const TRADE_DEG = 30
 const MID_DEG = 62
-const ALPINE_REL = 0.8
+const ALPINE_REL = 0.93
 const WETLAND_REL = 0.2
-const SHRUB_PRECIP = 0.14
+const SHRUB_PRECIP = 0.09
+const GRASS_PRECIP = 0.22
+const FOREST_PRECIP = 0.38
+const SAVANNA_PRECIP = 0.25
+const RAIN_PRECIP = 0.5
 const LAKE_PRECIP = 0.15
 const LAKE_EPS = 0.006
 const PLAYA_EPS = 0.12
@@ -128,11 +133,14 @@ function landBiome(code: number, t: number, p: number, rel: number, river: numbe
   if (code === TERRAIN.ice) {
     return BIOME.iceSheet
   }
-  if (code === TERRAIN.mountain || rel > ALPINE_REL) {
-    return t >= TEMPERATE_K && p < SHRUB_PRECIP ? BIOME.hotDesert : BIOME.alpine
+  if (rel > ALPINE_REL || (code === TERRAIN.mountain && t < TEMPERATE_K)) {
+    return BIOME.alpine
   }
-  if (code === TERRAIN.snow) {
-    return t < POLAR_K ? BIOME.iceSheet : BIOME.alpine
+  if (code === TERRAIN.mountain && t >= TEMPERATE_K && p < SHRUB_PRECIP) {
+    return BIOME.hotDesert
+  }
+  if (code === TERRAIN.snow && t < POLAR_K) {
+    return BIOME.iceSheet
   }
   if (t < ICE_K) {
     return BIOME.iceSheet
@@ -159,15 +167,21 @@ function landBiome(code: number, t: number, p: number, rel: number, river: numbe
     return p > 0.3 ? BIOME.taiga : p > 0.12 ? BIOME.tundra : BIOME.alpine
   }
   if (t < WARM_K) {
-    return p > 0.6
+    return p > FOREST_PRECIP
       ? BIOME.temperateForest
-      : p > 0.3
+      : p > GRASS_PRECIP
         ? BIOME.grassland
         : p > SHRUB_PRECIP
           ? BIOME.shrubland
           : BIOME.hotDesert
   }
-  return p > 0.6 ? BIOME.rainforest : p > 0.3 ? BIOME.savanna : p > SHRUB_PRECIP ? BIOME.shrubland : BIOME.hotDesert
+  return p > RAIN_PRECIP
+    ? BIOME.rainforest
+    : p > SAVANNA_PRECIP
+      ? BIOME.savanna
+      : p > SHRUB_PRECIP
+        ? BIOME.shrubland
+        : BIOME.hotDesert
 }
 
 function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number): Climate {
@@ -251,10 +265,10 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number): Cl
       } else {
         const up = clamp((height[i] - height[row * cols + prevCol]) / UPLIFT_SCALE, 0, 1)
         if (second) {
-          const arid = clamp(1 - (temp[i] - ARID_START_K) / ARID_RANGE_K, ARID_FLOOR, 1)
-          precip[i] = clamp(band[row] * (PRECIP_BASE + 0.85 * moisture) * arid + UPLIFT_RAIN * up * moisture, 0, 1)
+          const arid = clamp(1 - (meanK - ARID_START_K) / ARID_RANGE_K, ARID_FLOOR, 1)
+          precip[i] = clamp(band[row] * (PRECIP_BASE + PRECIP_MOISTURE * moisture) * arid + UPLIFT_RAIN * up * moisture, 0, 1)
         }
-        const rainout = clamp(0.03 + 0.45 * up + 0.12 * rel[i], 0, 0.9)
+        const rainout = clamp(0.015 + 0.45 * up + 0.12 * rel[i], 0, 0.9)
         moisture *= 1 - rainout
       }
     }
