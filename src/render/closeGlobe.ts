@@ -3,6 +3,7 @@ import { cloudCover } from '../surface'
 import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
 import { RING_TABLE_SIZE, ringTable, type RingSpec } from '../surface/rings'
 import type { Climate, Surface } from '../surface/types'
+import { buildLightCells, orbitAngle, orbitSample, orbitVisibility, ORBIT_BACK, ORBIT_FRONT, type BodyOverlay, type LightCells, type OrbitSample, type OrbitSprite, type PaintLayer, type SurfaceLayer } from '../surface/overlay'
 import { BAYER4 } from './dither'
 import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, GIANT_CLASSES, GIANT_SHEAR, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_NIGHT, RING_BANDS_PER_RADIUS, RING_DARK, RING_RAMP, SHADE_STEPS, TAU, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
 import { detailWidthFor, GlobeDetail, type DetailMap } from './globeDetail'
@@ -17,6 +18,9 @@ const EMISSIVE_REF_R = 21
 const EMISSIVE_MIN = 0.25
 const LIGHT_QUANTUM_DEG = 1
 const SEASON_STEPS = 360
+const ORBIT_ARC_MAX = 512
+const ORBIT_GLOW = 0.6
+const CROSS_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1]
 
 const LAVA_R = PALETTE_RGB[LAVA_GLOW_INDEX * 3] / 255
 const LAVA_G = PALETTE_RGB[LAVA_GLOW_INDEX * 3 + 1] / 255
@@ -35,6 +39,10 @@ const SHEAR_TABLE = (() => {
 
 const NO_CLOUD = new Float32Array(0)
 const NO_CELLS = new Float32Array(0)
+const NO_BYTES = new Uint8Array(0)
+const NO_PAINT: readonly PaintLayer[] = []
+const NO_ORBITS: readonly OrbitSprite[] = []
+const ORBIT_SCRATCH: OrbitSample = { u: 0, v: 0, depth: 0 }
 
 const LIGHT_SCRATCH: GlobeLight = { x: 0, y: 0, z: 0 }
 const LIGHT_DIR_SCRATCH = { x: 0, y: 0 }
@@ -44,11 +52,20 @@ export interface CloseGlobeOptions {
   lut?: boolean
 }
 
+export interface CloseDrawOptions {
+  overlay?: BodyOverlay
+  viewLon?: number
+}
+
 export interface CloseGlobeStats {
   renders: number
   directRenders: number
   blits: number
   tableBuilds: number
+}
+
+function wrapTurns(a: number): number {
+  return a - TAU * Math.floor(a / TAU)
 }
 
 export function closeLightInto(out: GlobeLight, light: { x: number; y: number }, axialTilt: number, season: number): GlobeLight {
@@ -165,6 +182,8 @@ function buildTable(R: number, half: number): SpriteTable {
 interface FrameKey {
   surface: Surface
   climate: Climate | undefined
+  layers: readonly SurfaceLayer[] | undefined
+  body: number
   axial: number
   R: number
   half: number
@@ -202,6 +221,11 @@ interface Shading {
   atmosphere: boolean
   emScale: number
   rimW: number
+  lightOn: boolean
+  lAlways: Float32Array
+  lAlwaysCol: Uint8Array
+  lNight: Float32Array
+  lNightCol: Uint8Array
 }
 
 function blankShading(): Shading {
@@ -228,6 +252,11 @@ function blankShading(): Shading {
     atmosphere: false,
     emScale: 1,
     rimW: 1,
+    lightOn: false,
+    lAlways: NO_CELLS,
+    lAlwaysCol: NO_BYTES,
+    lNight: NO_CELLS,
+    lNightCol: NO_BYTES,
   }
 }
 
@@ -253,17 +282,24 @@ export class CloseGlobe {
   private spanHi = new Int32Array(0)
   private emissiveLive = false
   private key: FrameKey | null = null
+  private bodyVersion = 0
+  private builtFor: readonly SurfaceLayer[] | undefined = undefined
+  private builtCount = -1
+  private lightCells: LightCells | null = null
+  private paintSet: readonly PaintLayer[] = NO_PAINT
+  private orbits: readonly OrbitSprite[] = NO_ORBITS
 
   constructor(options: CloseGlobeOptions = {}) {
     this.useLut = options.lut !== false
   }
 
-  draw(fb: Framebuffer, cx: number, cy: number, R: number, slot: PortraitSurface, light: { x: number; y: number }, time: number): boolean {
+  draw(fb: Framebuffer, cx: number, cy: number, R: number, slot: PortraitSurface, light: { x: number; y: number }, time: number, options: CloseDrawOptions = {}): boolean {
     const surface = slot.current
     if (surface === null || !(R >= 1)) {
       return false
     }
     const climate = slot.climateMap ?? undefined
+    this.prepareOverlay(options.overlay, surface)
     const map = this.mapFor(surface, climate, R)
     const day = slot.day
     const ring = surface.rings ?? null
@@ -271,7 +307,8 @@ export class CloseGlobe {
     const ix = Math.round(cx) - half
     const iy = Math.round(cy) - half
 
-    const rotQ = Math.round((TAU * time) / day * R)
+    const view = wrapTurns(options.viewLon ?? 0)
+    const rotQ = Math.round(((TAU * time) / day + view) * R)
     const shearRate = GIANT_CLASSES.has(surface.cls) ? (TAU / day) * GIANT_SHEAR * time : 0
     const shearQ = Math.round(shearRate * R)
     const angleQ = Math.round((Math.atan2(light.y, light.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
@@ -280,6 +317,8 @@ export class CloseGlobe {
     const key: FrameKey = {
       surface,
       climate,
+      layers: this.builtFor,
+      body: this.bodyVersion,
       axial: slot.tilt,
       R,
       half,
@@ -301,23 +340,56 @@ export class CloseGlobe {
       rendered = true
       this.stats.renders++
     }
+    const hasOrbits = this.orbits.length > 0
+    const ox = Math.round(cx)
+    const oy = Math.round(cy)
+    const glow = Math.min(1, Math.max(EMISSIVE_MIN, EMISSIVE_REF_R / R))
+    if (hasOrbits) {
+      this.orbitPass(fb, ox, oy, R, time, ORBIT_BACK, glow)
+    }
     this.blit(fb, ix, iy)
     this.stats.blits++
+    if (hasOrbits) {
+      this.orbitPass(fb, ox, oy, R, time, ORBIT_FRONT, glow)
+    }
     return rendered
   }
 
-  settle(slot: PortraitSurface, R: number): void {
+  settle(slot: PortraitSurface, R: number, options: CloseDrawOptions = {}): void {
     const surface = slot.current
     if (surface === null) {
       return
     }
+    this.prepareOverlay(options.overlay, surface)
     const detail = this.detailFor(surface, slot.climateMap ?? undefined)
+    detail.setPaint(this.paintSet, this.bodyVersion)
     detail.request(detailWidthFor(R))
     detail.bakeAll()
   }
 
+  private prepareOverlay(overlay: BodyOverlay | undefined, surface: Surface): void {
+    const layers = overlay?.layers
+    this.bodyVersion = overlay?.version ?? 0
+    const count = surface.cols * surface.rows
+    if (layers === this.builtFor && count === this.builtCount) {
+      return
+    }
+    this.builtFor = layers
+    this.builtCount = count
+    if (layers === undefined) {
+      this.lightCells = null
+      this.paintSet = NO_PAINT
+      this.orbits = NO_ORBITS
+      return
+    }
+    this.lightCells = buildLightCells(layers, count)
+    this.paintSet = layers.filter((layer): layer is PaintLayer => layer.kind === 'paint')
+    this.orbits = layers.flatMap((layer) => (layer.kind === 'orbit' ? layer.sprites : []))
+  }
+
   private mapFor(surface: Surface, climate: Climate | undefined, R: number): DetailMap {
     const detail = this.detailFor(surface, climate)
+    detail.setPaint(this.paintSet, this.bodyVersion)
     const want = detailWidthFor(R)
     if (want > 0) {
       detail.request(want)
@@ -425,6 +497,11 @@ export class CloseGlobe {
     s.atmosphere = surface.atmosphere
     s.emScale = Math.min(1, Math.max(EMISSIVE_MIN, EMISSIVE_REF_R / R))
     s.rimW = Math.max(1, R / 40)
+    s.lightOn = this.lightCells !== null
+    s.lAlways = this.lightCells?.always ?? NO_CELLS
+    s.lAlwaysCol = this.lightCells?.alwaysColour ?? NO_BYTES
+    s.lNight = this.lightCells?.night ?? NO_CELLS
+    s.lNightCol = this.lightCells?.nightColour ?? NO_BYTES
 
     this.shade(table, s)
     if (this.direct) {
@@ -477,6 +554,11 @@ export class CloseGlobe {
     const atmosphere = s.atmosphere
     const emScale = s.emScale
     const rimW = s.rimW
+    const hasLight = s.lightOn
+    const lAlways = s.lAlways
+    const lAlwaysCol = s.lAlwaysCol
+    const lNight = s.lNight
+    const lNightCol = s.lNightCol
     let prevRow = -1
     let live = false
     for (let e = 0; e < count; e++) {
@@ -508,6 +590,8 @@ export class CloseGlobe {
       const bayer = BAYER4[(((py + phY) & 3) << 2) | ((px + phX) & 3)]
       let colour = 0
       let strength = 0
+      let lightCol = -1
+      let lightAmt = 0
       if (atmosphere && ed < rimW && bayer < RIM_DITHER * (1 - ed / rimW)) {
         colour = dot > 0 ? RIM_DAY : RIM_NIGHT
       } else {
@@ -527,7 +611,7 @@ export class CloseGlobe {
         }
         const tcode = code[row * W + col]
         let cell = -1
-        if (hasCells) {
+        if (hasCells || hasLight) {
           const cc = Math.min(cols - 1, Math.floor(lf * cols))
           const cr = Math.min(rows - 1, Math.floor(latF * rows))
           cell = cr * cols + cc
@@ -573,15 +657,37 @@ export class CloseGlobe {
           strength = (tcode === TERRAIN.lava ? LAVA_DAY_GLOW : 0) + glowHere * FRESH_GLOW
           colour = ramp[tcode * SHADE_STEPS + kk]
         }
+        if (hasLight && !cloudHit && cell >= 0) {
+          let lvl = lAlways[cell]
+          let lcol = lAlwaysCol[cell]
+          if (lit <= 0 && lNight[cell] > lvl) {
+            lvl = lNight[cell]
+            lcol = lNightCol[cell]
+          }
+          if (lvl > bayer) {
+            lightCol = lcol
+            lightAmt = lvl
+            colour = lcol
+          }
+        }
       }
       index[k] = colour
       cover[k] = 1
       const o = k * 3
       const em = strength * emScale
-      emissive[o] = LAVA_R * em
-      emissive[o + 1] = LAVA_G * em
-      emissive[o + 2] = LAVA_B * em
-      if (em !== 0) {
+      if (lightCol < 0) {
+        emissive[o] = LAVA_R * em
+        emissive[o + 1] = LAVA_G * em
+        emissive[o + 2] = LAVA_B * em
+        if (em !== 0) {
+          live = true
+        }
+      } else {
+        const le = lightAmt * emScale
+        const lp = lightCol * 3
+        emissive[o] = LAVA_R * em + (PALETTE_RGB[lp] / 255) * le
+        emissive[o + 1] = LAVA_G * em + (PALETTE_RGB[lp + 1] / 255) * le
+        emissive[o + 2] = LAVA_B * em + (PALETTE_RGB[lp + 2] / 255) * le
         live = true
       }
     }
@@ -709,6 +815,40 @@ export class CloseGlobe {
     }
   }
 
+  private orbitPass(fb: Framebuffer, cx: number, cy: number, R: number, time: number, pass: number, glow: number): void {
+    for (const sprite of this.orbits) {
+      const angle = orbitAngle(sprite, time)
+      if (sprite.glyph === 'arc') {
+        const span = sprite.arc ?? 0
+        const steps = Math.min(ORBIT_ARC_MAX, Math.ceil(Math.abs(span) * sprite.a * R))
+        for (let i = 0; i <= steps; i++) {
+          this.orbitGlyph(fb, cx, cy, R, sprite, angle - span * (i / Math.max(1, steps)), pass, glow, false)
+        }
+      } else {
+        this.orbitGlyph(fb, cx, cy, R, sprite, angle, pass, glow, sprite.glyph === 'cross')
+      }
+    }
+  }
+
+  private orbitGlyph(fb: Framebuffer, cx: number, cy: number, R: number, sprite: OrbitSprite, angle: number, pass: number, glow: number, cross: boolean): void {
+    const sample = orbitSample(sprite, angle, ORBIT_SCRATCH)
+    if (orbitVisibility(sample) !== pass) {
+      return
+    }
+    const x = Math.floor(cx + sample.u * R)
+    const y = Math.floor(cy - sample.v * R)
+    fb.set(x, y, sprite.color)
+    fb.emit(x, y, sprite.color, glow * ORBIT_GLOW)
+    if (cross) {
+      for (let k = 0; k < CROSS_OFFSETS.length; k += 2) {
+        const gx = x + CROSS_OFFSETS[k]
+        const gy = y + CROSS_OFFSETS[k + 1]
+        fb.set(gx, gy, sprite.color)
+        fb.emit(gx, gy, sprite.color, glow * ORBIT_GLOW)
+      }
+    }
+  }
+
   private blit(fb: Framebuffer, ix: number, iy: number): void {
     const stride = this.stride
     const W = fb.width
@@ -760,6 +900,8 @@ function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a !== null &&
     a.surface === b.surface &&
     a.climate === b.climate &&
+    a.layers === b.layers &&
+    a.body === b.body &&
     a.axial === b.axial &&
     a.R === b.R &&
     a.half === b.half &&

@@ -1,7 +1,9 @@
 import { RIVER_SHADE } from '../surface/biomes'
 import { ValueNoise3 } from '../surface/noise'
+import type { PaintLayer } from '../surface/overlay'
 import { TERRAIN } from '../surface/terrain'
 import type { Climate, Surface } from '../surface/types'
+import { bayer } from './dither'
 
 export const DETAIL_SLICE_ROWS = 64
 export const DETAIL_WIDTHS: readonly number[] = [256, 512, 1024]
@@ -14,6 +16,7 @@ const WARP_OCTAVES = 3
 const WARP_GAIN = 2.5
 const NOISE_SALT_X = 0x6c0b3e5d
 const NOISE_SALT_Y = 0x1f83d9ab
+const NO_PAINT: readonly PaintLayer[] = []
 
 export interface DetailMap {
   readonly width: number
@@ -51,6 +54,21 @@ export function detailWidthFor(radiusPx: number): number {
   return 1024
 }
 
+export function paintedCode(paint: readonly PaintLayer[], cell: number, base: number, x: number, y: number): number {
+  let code = base
+  for (const layer of paint) {
+    const painted = layer.code[cell]
+    if (!(painted > 0)) {
+      continue
+    }
+    const cover = layer.cover === undefined ? 1 : layer.cover[cell]
+    if (cover > bayer(x, y)) {
+      code = painted - 1
+    }
+  }
+  return code
+}
+
 export function cellCodesFor(surface: Surface, climate?: Climate): Uint8Array {
   const count = surface.cols * surface.rows
   const out = new Uint8Array(count)
@@ -84,6 +102,8 @@ export class GlobeDetail {
   private target = 0
   private fresh: number
   private stale = false
+  private paint: readonly PaintLayer[] = NO_PAINT
+  private paintVersion = -1
 
   constructor(surface: Surface, climate?: Climate, warm?: GlobeDetail) {
     this.cols = surface.cols
@@ -107,6 +127,26 @@ export class GlobeDetail {
 
   get best(): DetailMap {
     return this.ready
+  }
+
+  setPaint(layers: readonly PaintLayer[], version: number): void {
+    if (layers === this.paint && version === this.paintVersion) {
+      return
+    }
+    const wasEmpty = this.paint.length === 0
+    this.paint = layers
+    this.paintVersion = version
+    if (wasEmpty && layers.length === 0) {
+      return
+    }
+    this.baking = null
+    this.fresh = 0
+    if (this.ready.width === this.cols) {
+      this.ready = { width: this.cols, height: this.rows, code: this.canonicalCodes() }
+      this.stale = false
+    } else {
+      this.stale = true
+    }
   }
 
   get pending(): boolean {
@@ -154,6 +194,17 @@ export class GlobeDetail {
       continue
     }
     return this.ready
+  }
+
+  private canonicalCodes(): Uint8Array {
+    if (this.paint.length === 0) {
+      return this.cellCode
+    }
+    const out = Uint8Array.from(this.cellCode)
+    for (let cell = 0; cell < out.length; cell++) {
+      out[cell] = paintedCode(this.paint, cell, this.cellCode[cell], cell % this.cols, Math.floor(cell / this.cols))
+    }
+    return out
   }
 
   private ensureWarp(): void {
@@ -246,6 +297,8 @@ export class GlobeDetail {
     const warpY = this.warpY as Float32Array
     const out = bake.code
     const cellCode = this.cellCode
+    const paint = this.paint
+    const hasPaint = paint.length > 0
     for (let x = 0; x < width; x++) {
       const cx = bake.colBase[x]
       const fx = bake.colFrac[x]
@@ -266,7 +319,8 @@ export class GlobeDetail {
       }
       const wrapCol = ((col % cols) + cols) % cols
       const clampRow = row < 0 ? 0 : row >= rows ? rows - 1 : row
-      out[y * width + x] = cellCode[clampRow * cols + wrapCol]
+      const cell = clampRow * cols + wrapCol
+      out[y * width + x] = hasPaint ? paintedCode(paint, cell, cellCode[cell], x, y) : cellCode[cell]
     }
   }
 }

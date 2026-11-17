@@ -3,7 +3,8 @@ import { dirname, join } from 'node:path'
 import { Bloom } from '../src/render/bloom'
 import { composeRGBA } from '../src/render/compose'
 import { drawGlobe } from '../src/render/globe'
-import { CloseGlobe } from '../src/render/closeGlobe'
+import { CloseGlobe, type CloseDrawOptions } from '../src/render/closeGlobe'
+import { cityLightsLayer, craterLayers, ashLayers, lifeLayer, satelliteLayer } from '../src/bench/overlayDemo'
 import { PortraitSurface } from '../src/render/surfaceSlot'
 import { Framebuffer } from '../src/render/framebuffer'
 import { encodePNG } from '../src/render/png'
@@ -23,11 +24,17 @@ import {
   spawnedCyclones,
   TERRAIN,
 } from '../src/surface'
+import { bodyKey, SurfaceState, type LayerSpec } from '../src/surface/overlay'
 import type { Climate, Surface } from '../src/surface/types'
 import type { MoonSpec, PlanetClass, PlanetSpec } from '../src/systems/types'
 
 if (process.argv.includes('--closeup')) {
   writeCloseupSheet()
+  process.exit(0)
+}
+
+if (process.argv.includes('--overlays')) {
+  writeOverlaySheet()
   process.exit(0)
 }
 
@@ -367,4 +374,64 @@ function writeCloseupSheet(): void {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, encodePNG(width, height, composeRGBA(fb, bloom, 1)))
   console.log(`wrote ${path} (${width}x${height}) ringed index ${ringed}`)
+}
+
+function writeOverlaySheet(): void {
+  const star = 101
+  const index = 3
+  const cls = 'temperate'
+  const size = 260
+  const R = 100
+  const cols = 3
+  const path = join(process.env.CLAUDE_JOB_DIR ?? 'out', 'tmp', 'c4', 'overlay-sheet.png')
+  const width = cols * size
+  const height = 2 * size
+  const fb = new Framebuffer(width, height)
+  fb.clear(C.void)
+  const slot = new PortraitSurface()
+  slot.select(samplePlanet(cls, planetSeed(star, index)), cls, star, index, representativeTempK(cls), 0.25)
+  const surface = slot.current as Surface
+  const light = { x: -1, y: -0.2 }
+  const state = new SurfaceState()
+  const globe = new CloseGlobe()
+  const place = (col: number, row: number, key: string, options: CloseDrawOptions): void => {
+    const x0 = col * size
+    const y0 = row * size
+    const full: CloseDrawOptions = { ...options, overlay: state.overlay(key) }
+    globe.settle(slot, R, full)
+    globe.draw(fb, x0 + size / 2, y0 + size / 2, R, slot, light, 0.3 * slot.day, full)
+  }
+  const addAll = (key: string, specs: LayerSpec[]): void => {
+    for (const spec of specs) {
+      state.add(key, spec)
+    }
+  }
+
+  const lifeKey = bodyKey(1, index)
+  addAll(lifeKey, [lifeLayer(surface, 0.2)])
+  const lifeLevels = [0.2, 0.6, 1]
+  lifeLevels.forEach((level, col) => {
+    if (col > 0) {
+      state.update(lifeKey, 'life', lifeLayer(surface, level))
+    }
+    place(col, 0, lifeKey, {})
+  })
+
+  const nightKey = bodyKey(1, index, 0)
+  addAll(nightKey, [cityLightsLayer(surface), satelliteLayer()])
+  place(0, 1, nightKey, {})
+
+  const craterKey = bodyKey(1, index, 1)
+  addAll(craterKey, craterLayers(surface))
+  place(1, 1, craterKey, {})
+
+  const ashKey = bodyKey(1, index, 2)
+  addAll(ashKey, ashLayers(surface))
+  place(2, 1, ashKey, {})
+
+  const bloom = new Bloom(4)
+  bloom.process(fb, 1)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, encodePNG(width, height, composeRGBA(fb, bloom, 1)))
+  console.log(`wrote ${path} (${width}x${height})`)
 }

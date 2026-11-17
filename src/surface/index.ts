@@ -12,3 +12,4 @@ export { ringSpecFor, ringHit, ringOpacity, RING_NONE, RING_BACK, RING_FRONT, ty
 export { moonSurface, moonKind, type MoonKind } from './moons'
 export { dayLength } from './rotation'
 export { samplePlanet, SAMPLE_CLASSES } from './samples'
+export { SurfaceState, bodyKey, buildLightCells, orbitAngle, orbitSample, orbitVisibility, ORBIT_BACK, ORBIT_FRONT, ORBIT_HIDDEN, type BodyOverlay, type LayerSpec, type LightCells, type LightLayer, type OrbitLayer, type OrbitSample, type OrbitSprite, type PaintLayer, type SurfaceLayer } from './overlay'

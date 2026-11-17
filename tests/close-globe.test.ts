@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { closeLightInto, CloseGlobe, ringShadowed } from '../src/render/closeGlobe'
+import { closeLightInto, CloseGlobe, ringShadowed, type CloseDrawOptions } from '../src/render/closeGlobe'
 import { globeLightInto, RING_DARK, RING_RAMP } from '../src/render/globe'
 import { Framebuffer } from '../src/render/framebuffer'
 import { PortraitSurface } from '../src/render/surfaceSlot'
 import { generateSurface, planetSeed, representativeTempK, samplePlanet, seasonBucket, type Surface } from '../src/surface'
 import { seasonOfBucket } from '../src/surface/season'
 import type { RingSpec } from '../src/surface/rings'
+import { bodyKey, SurfaceState } from '../src/surface/overlay'
 
 const STAR = 101
 const TAU = 2 * Math.PI
@@ -317,4 +318,99 @@ describe('ring occlusion against the planet disc', () => {
       expect(frontPainted).toBeGreaterThan(0)
     })
   }
+})
+
+type GoldenCase = [cls: 'temperate' | 'gas-giant', index: number | 'RINGED', R: number, deg: number, frac: number, digest: string]
+
+const GOLDEN_HEAD: GoldenCase[] = [
+  ['temperate', 3, 30, 30, 0.37, '2a1576bb5d792c84b5f090011860d7822f9572f6ec8d37ec310aa4b88f31975d'],
+  ['temperate', 2, 30, 200, 0.81, 'eae78da838f4cab036ac274ee9611a7d632387999a4f51b973e47100cee7df33'],
+  ['gas-giant', 'RINGED', 30, 115, 0.2, 'e37c72ff059655331c065865949d1c1a8ec555ceed49b8c551d3d48856befcd9'],
+  ['temperate', 3, 60, 30, 0.37, 'd98843fe6df507ec48d12b4a939b5afc7da3776ec61d2dbed7a59da8a74a9fe5'],
+  ['temperate', 2, 60, 200, 0.81, '4af2c1f1a4aaef0b6274eddbfc0a52005722dac3049b18ab233863ce8e963c4e'],
+  ['gas-giant', 'RINGED', 60, 115, 0.2, 'dde793618184ffdb27e8f86857f8caf61ba18071cad1c545c054e55732712dd3'],
+  ['temperate', 3, 100, 30, 0.37, '617abd09219648b69dc31361fcde48d421511ed27719314a64bef6822d01d461'],
+  ['temperate', 2, 100, 200, 0.81, 'bfb5e9e21f258ebf1bdd939410d6e353ef93d8367e62c5b106a02ffb9b228e2d'],
+  ['gas-giant', 'RINGED', 100, 115, 0.2, '06f128495ad0b91d1ef7859000a6888a89bd78aba5ec063aeae35c48c84c4a15'],
+  ['temperate', 3, 150, 30, 0.37, 'bc46dd6bfe81962796c4679d5df86a154240cffb5c6c3835370dcb44e51df157'],
+  ['temperate', 2, 150, 200, 0.81, '648c38a45fc83bb4a5d2f72a1cecb83081e739109624e8f13beb2cc67908b1c1'],
+  ['gas-giant', 'RINGED', 150, 115, 0.2, '611ff94d782031a4da0f895cc9fc184325a34179454438b42196fb472149e167'],
+  ['temperate', 3, 200, 30, 0.37, '327078ebbb1b2f715fc81758457283dd81224d385c0186845d090c52d98c4093'],
+  ['temperate', 2, 200, 200, 0.81, '83e5c9013778ca2dfd9056792d3b2788064085426fce6a7ce43b60a44f2e2724'],
+  ['gas-giant', 'RINGED', 200, 115, 0.2, '2ef1f21ac3e544374d131709f973c1ae58c2d428f8e799abcd5692df7f684cda'],
+  ['temperate', 3, 100, 0, 0, '3860ca7055517a91ec2607f8f8726e3ab977e4416256a080b873bc8f118f6bc5'],
+  ['temperate', 3, 100, 0, 1.5, 'cd1ad4172cea9563a1419854a30435e46860b331b6a4805bf949a63d2898f1c9'],
+  ['temperate', 2, 40, 90, 0.5, 'fa2d57fad34feba010204341c92bd8965744a4f2e5744731f735fd88f40aba2c'],
+  ['gas-giant', 'RINGED', 120, 250, 0.66, '94a9387e450675e4203107ade54774b1ce9632ff51ed83920a4bbb79884f97f2'],
+  ['temperate', 3, 80, 330, 2.25, '559d0734ca0aae031ca8b904a70c9c2dc5a6288675baae8a406c6aae2a96370d'],
+]
+
+function digestFrames(cls: 'temperate' | 'gas-giant', index: number, R: number, deg: number, frac: number, options: CloseDrawOptions = {}): string {
+  const slot = selectSlot(cls, index)
+  const globe = new CloseGlobe()
+  globe.settle(slot, R, options)
+  const size = Math.ceil(R * 2.5) + 8
+  const fb = new Framebuffer(size, size)
+  const c = size / 2
+  const light = lightAt(deg)
+  globe.draw(fb, c, c, R, slot, light, frac * slot.day, options)
+  globe.draw(fb, c, c, R, slot, light, frac * slot.day + 0.4 * slot.day, options)
+  const hasher = new Bun.CryptoHasher('sha256')
+  hasher.update(fb.pixels)
+  hasher.update(new Uint8Array(fb.emissive.buffer))
+  return hasher.digest('hex')
+}
+
+describe('CloseGlobe without overlays matches the committed renderer', () => {
+  for (const [cls, index, R, deg, frac, digest] of GOLDEN_HEAD) {
+    const resolved = index === 'RINGED' ? ringedIndex() : index
+    test(`${cls} ${resolved} R ${R} light ${deg} t ${frac}`, () => {
+      expect(digestFrames(cls, resolved, R, deg, frac)).toBe(digest)
+    })
+  }
+
+  test('an empty overlay is the same as no overlay', () => {
+    const state = new SurfaceState()
+    const key = bodyKey(1, 3)
+    for (const [cls, index, R, deg, frac, digest] of GOLDEN_HEAD.slice(0, 6)) {
+      const resolved = index === 'RINGED' ? ringedIndex() : index
+      expect(digestFrames(cls, resolved, R, deg, frac, { overlay: state.overlay(key) })).toBe(digest)
+    }
+  })
+})
+
+describe('CloseGlobe view longitude', () => {
+  test('zero is the default, and a full turn is identical to zero', () => {
+    const slot = selectSlot('temperate', 3)
+    const R = 100
+    const size = 260
+    const light = lightAt(30)
+    const render = (viewLon?: number): Framebuffer => {
+      const globe = new CloseGlobe()
+      globe.settle(slot, R)
+      const fb = new Framebuffer(size, size)
+      globe.draw(fb, 130, 130, R, slot, light, 0.37 * slot.day, viewLon === undefined ? {} : { viewLon })
+      return fb
+    }
+    const base = render()
+    const zero = render(0)
+    const full = render(TAU)
+    expect(Buffer.compare(Buffer.from(zero.pixels), Buffer.from(base.pixels))).toBe(0)
+    expect(Buffer.compare(Buffer.from(zero.emissive.buffer), Buffer.from(base.emissive.buffer))).toBe(0)
+    expect(Buffer.compare(Buffer.from(full.pixels), Buffer.from(base.pixels))).toBe(0)
+    expect(Buffer.compare(Buffer.from(full.emissive.buffer), Buffer.from(base.emissive.buffer))).toBe(0)
+    const turned = render(Math.PI / 2)
+    expect(Buffer.compare(Buffer.from(turned.pixels), Buffer.from(base.pixels))).not.toBe(0)
+  })
+
+  test('a turn of the view moves the surface and keeps the sprite cache keyed on it', () => {
+    const slot = selectSlot('temperate', 3)
+    const R = 100
+    const globe = new CloseGlobe()
+    globe.settle(slot, R)
+    const fb = frame(R)
+    expect(globe.draw(fb, 125, 125, R, slot, lightAt(30), 0, { viewLon: 0.5 })).toBe(true)
+    expect(globe.draw(fb, 125, 125, R, slot, lightAt(30), 0, { viewLon: 0.5 })).toBe(false)
+    expect(globe.draw(fb, 125, 125, R, slot, lightAt(30), 0, { viewLon: 0.7 })).toBe(true)
+  })
 })

@@ -6,6 +6,8 @@ import { drawGlobe } from '../render/globe'
 import { drawSystem, drawSystemBack, drawSystemFront } from '../render/planets'
 import { applyImpacts, axialTiltRad, cloudCover, clearClimateCache, clearSurfaceCache, dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, samplePlanet, type Climate, type Impact, type RingSpec, type Surface } from '../surface'
 import { generateSystem, starLight, type SystemSpec } from '../systems'
+import { bodyKey, SurfaceState, type PaintLayer } from '../surface/overlay'
+import { benchLayers } from './overlayDemo'
 
 export interface BenchRow {
   name: string
@@ -138,6 +140,7 @@ export function runRenderBench(options: BenchOptions = {}): BenchRow[] {
     }),
   )
   addCloseGlobeRows(rows, iterations)
+  addOverlayRows(rows, iterations)
   return rows
 }
 
@@ -250,6 +253,69 @@ function addCloseGlobeRows(rows: BenchRow[], iterations: number): void {
       full.bakeAll()
     }),
   )
+}
+
+function addOverlayRows(rows: BenchRow[], iterations: number): void {
+  const temperate = closeSlot('temperate', CLOSE_TEMPERATE_INDEX)
+  const surface = temperate.current
+  const climate = temperate.climateMap ?? undefined
+  if (surface === null) {
+    return
+  }
+  const state = new SurfaceState()
+  const key = bodyKey(1, CLOSE_TEMPERATE_INDEX)
+  for (const spec of benchLayers(surface)) {
+    state.add(key, spec)
+  }
+  const overlay = state.overlay(key)
+  const paint = overlay.layers.filter((layer): layer is PaintLayer => layer.kind === 'paint')
+  for (const R of [150, 200]) {
+    const globe = new CloseGlobe()
+    globe.settle(temperate, R, { overlay })
+    const size = Math.ceil(R * 2.5)
+    const fb = new Framebuffer(size, size)
+    const step = ((1.2 / R) * temperate.day) / TAU
+    for (let i = 0; i < WARM_DRAWS; i++) {
+      globe.draw(fb, size / 2, size / 2, R, temperate, CLOSE_LIGHT, step * (-i - 1), { overlay })
+    }
+    rows.push(
+      timeIt(`closeGlobe R=${R} + 3 layers (full re-render, rotation advancing)`, iterations, (i) => {
+        globe.draw(fb, size / 2, size / 2, R, temperate, CLOSE_LIGHT, step * (i + 1), { overlay })
+      }),
+    )
+  }
+  const cached = new CloseGlobe()
+  cached.settle(temperate, 200, { overlay })
+  const cachedSize = Math.ceil(200 * 2.5)
+  const cachedFb = new Framebuffer(cachedSize, cachedSize)
+  cached.draw(cachedFb, cachedSize / 2, cachedSize / 2, 200, temperate, CLOSE_LIGHT, 0, { overlay })
+  rows.push(
+    timeIt('closeGlobe R=200 + 3 layers blit only (sprite cached, orbit drawn)', iterations, (i) => {
+      cached.draw(cachedFb, cachedSize / 2, cachedSize / 2, 200, temperate, CLOSE_LIGHT, i * 0.001, { overlay })
+    }),
+  )
+  const paintSlices: number[] = []
+  const repaint = (): GlobeDetail => {
+    const detail = freshBake(surface, climate)
+    detail.setPaint(paint, 1)
+    return detail
+  }
+  let detail = repaint()
+  for (let i = 0; i < iterations * BAKE_SLICE_LEVELS; i++) {
+    if (!detail.pending) {
+      detail = repaint()
+    }
+    const t0 = performance.now()
+    detail.step()
+    paintSlices.push(performance.now() - t0)
+  }
+  paintSlices.sort((a, b) => a - b)
+  rows.push({
+    name: 'detail re-bake slice with paint, 1024x512 (64 rows)',
+    median: percentile(paintSlices, 0.5),
+    p95: percentile(paintSlices, 0.95),
+    iterations: paintSlices.length,
+  })
 }
 
 function freshBake(surface: Surface, climate: Climate | undefined): GlobeDetail {
