@@ -43,6 +43,7 @@ export class GalaxyTrack {
   cx = 0
   cy = 0
   meanMass = 1
+  galaxyCount = 0
   presence = 0
   n = 0
   px = new Float64Array(0)
@@ -139,6 +140,7 @@ export class GalaxyFrame {
       this.tracks.set(g.uid, t)
     }
     t.active = true
+    t.galaxyCount = g.count
     for (const slot of t.slots.values()) {
       slot.live = false
     }

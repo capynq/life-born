@@ -15,6 +15,24 @@ export const MIN_CELL_PX = 2
 const MIN_KERNEL_CELLS = 1.5
 const DASH_MASK = 3
 const DASH_ON = 2
+export const DASH_MIN_PERIMETER_PX = 120
+
+export interface BorderStat {
+  uid: number
+  members: number
+  mapped: number
+  weightSum: number
+  radiusPx: number
+  cells: number
+  contours: number
+  perimeterPx: number
+  pixelsDrawn: number
+  dashed: boolean
+}
+
+export function dashedFor(perimeterPx: number, highlighted: boolean): boolean {
+  return !highlighted && perimeterPx >= DASH_MIN_PERIMETER_PX
+}
 const DASHED_COLOUR = C.teal
 const SOLID_COLOUR = C.cyan
 const SEG_CAP = GRID_CAP * GRID_CAP * 2
@@ -169,7 +187,8 @@ function plotLine(
   index: number,
   dashed: boolean,
   fade: number,
-): void {
+): number {
+  let written = 0
   let x = Math.round(x0)
   let y = Math.round(y0)
   const tx = Math.round(x1)
@@ -187,9 +206,11 @@ function plotLine(
       if (dashed) {
         if (((x + y) & DASH_MASK) < DASH_ON) {
           pixels[y * w + x] = index
+          written++
         }
       } else if (!completesBlock(pixels, w, h, x, y, index)) {
         pixels[y * w + x] = index
+        written++
       }
     }
     if (x === tx && y === ty) {
@@ -205,6 +226,38 @@ function plotLine(
       y += sy
     }
   }
+  return written
+}
+
+function countLoops(keys: Int32Array, count: number, parent: Int32Array): number {
+  const first = new Map<number, number>()
+  for (let s = 0; s < count; s++) {
+    parent[s] = s
+  }
+  const find = (s: number): number => {
+    let r = s
+    while (parent[r] !== r) {
+      r = parent[r]
+    }
+    return r
+  }
+  for (let s = 0; s < count; s++) {
+    for (const k of [keys[2 * s], keys[2 * s + 1]]) {
+      const other = first.get(k)
+      if (other === undefined) {
+        first.set(k, s)
+      } else {
+        parent[find(s)] = find(other)
+      }
+    }
+  }
+  let roots = 0
+  for (let s = 0; s < count; s++) {
+    if (find(s) === s) {
+      roots++
+    }
+  }
+  return roots
 }
 
 function grow(array: Float64Array<ArrayBuffer>, n: number): Float64Array<ArrayBuffer> {
@@ -220,6 +273,13 @@ export class GalaxyBorders {
   private screenY = new Float64Array(0)
   private linkWorld = 0
   private highlight: number | null = null
+  private readonly parent = new Int32Array(SEG_CAP)
+  private readonly stats: BorderStat[] = []
+  statsEnabled = false
+
+  lastStats(): readonly BorderStat[] {
+    return this.stats
+  }
 
   update(view: FrameBodies, galaxies: readonly Galaxy[], linkWorld: number, nowMs: number, highlight: number | null): void {
     this.frame.update(view, galaxies, nowMs)
@@ -232,12 +292,13 @@ export class GalaxyBorders {
   }
 
   draw(fb: Framebuffer, camera: Camera, fade: number): void {
+    this.stats.length = 0
     if (fade <= 0) {
       return
     }
     const radius = Math.max(R_MIN_PX, this.linkWorld * camera.zoom * LINK_RADIUS_FACTOR)
     for (const track of this.frame.drawn) {
-      if (track.n < MIN_MEMBERS) {
+      if (track.galaxyCount < MIN_MEMBERS) {
         continue
       }
       this.drawTrack(fb, camera, track, fade, radius)
@@ -280,11 +341,16 @@ export class GalaxyBorders {
     this.field.fill(0, 0, w * h)
     splatKernels(this.field, w, h, sx, sy, track.pw, n, radius / cell)
     const count = marchSquares(this.field, w, h, CONTOUR_THRESHOLD, this.segs, this.keys)
-    const dashed = track.uid !== this.highlight
-    const colour = dashed ? DASHED_COLOUR : SOLID_COLOUR
     const segs = this.segs
+    let perimeter = 0
     for (let s = 0; s < count; s++) {
-      plotLine(
+      perimeter += cell * Math.hypot(segs[4 * s + 2] - segs[4 * s], segs[4 * s + 3] - segs[4 * s + 1])
+    }
+    const dashed = dashedFor(perimeter, track.uid === this.highlight)
+    const colour = track.uid === this.highlight ? SOLID_COLOUR : DASHED_COLOUR
+    let drawn = 0
+    for (let s = 0; s < count; s++) {
+      drawn += plotLine(
         fb,
         x0 + segs[4 * s] * cell,
         y0 + segs[4 * s + 1] * cell,
@@ -294,6 +360,24 @@ export class GalaxyBorders {
         dashed,
         fade,
       )
+    }
+    if (this.statsEnabled) {
+      let weightSum = 0
+      for (let k = 0; k < n; k++) {
+        weightSum += track.pw[k]
+      }
+      this.stats.push({
+        uid: track.uid,
+        members: track.slots.size,
+        mapped: n,
+        weightSum,
+        radiusPx: radius,
+        cells: w * h,
+        contours: countLoops(this.keys, count, this.parent),
+        perimeterPx: perimeter,
+        pixelsDrawn: drawn,
+        dashed,
+      })
     }
   }
 }

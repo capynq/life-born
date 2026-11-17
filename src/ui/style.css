@@ -511,3 +511,163 @@
     display: none;
   }
 }
+
+.feed {
+  position: absolute;
+  left: 16px;
+  bottom: 262px;
+  width: 300px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.feed-head .title {
+  margin: 0;
+}
+
+.feed-head .btn {
+  width: 22px;
+  height: 22px;
+}
+
+.feed-chips {
+  display: flex;
+  gap: 4px;
+}
+
+.feed-chip {
+  flex: 1;
+  height: 24px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 14px;
+  color: #8b9bb4;
+  background: rgba(5, 6, 11, 0.72);
+  border: 2px solid #3a4466;
+  cursor: pointer;
+}
+
+.feed-chip:hover:not([aria-pressed='true']),
+.feed-chip:focus-visible {
+  border-color: #9fe0e6;
+  outline: none;
+}
+
+.feed-chip[aria-pressed='true'] {
+  color: #c0cbdc;
+  background: #1d2f4f;
+  border-color: #9fe0e6;
+}
+
+.feed-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.feed-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 4px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  color: #8b9bb4;
+  background: none;
+  border: 0;
+  border-left: 2px solid transparent;
+  cursor: pointer;
+}
+
+.feed-row:hover:not(:disabled),
+.feed-row:focus-visible {
+  color: #c0cbdc;
+  background: rgba(29, 47, 79, 0.5);
+  border-left-color: #9fe0e6;
+  outline: none;
+}
+
+.feed-row:disabled {
+  cursor: default;
+}
+
+.feed-row[data-tier='critical'] {
+  color: #ffc65c;
+}
+
+.feed-row[data-tier='routine'] {
+  color: #6b7893;
+}
+
+.feed-time {
+  color: #6b7893;
+  font-variant-numeric: tabular-nums;
+}
+
+.feed-mark {
+  min-width: 16px;
+}
+
+.feed-text {
+  overflow-wrap: anywhere;
+}
+
+.feed-row[data-gone='true'] .feed-text {
+  opacity: 0.6;
+}
+
+.feed-gone {
+  font-size: 12px;
+  color: #4a5570;
+}
+
+.feed-empty {
+  padding: 8px 4px;
+  font-size: 14px;
+  color: #6b7893;
+}
+
+.btn .badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  font-size: 12px;
+  line-height: 12px;
+  text-align: center;
+  color: #05060b;
+  background: #ffc65c;
+  border: 1px solid #05060b;
+  pointer-events: none;
+}
+
+@media (max-width: 520px) {
+  .feed {
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 64px;
+    width: auto;
+    max-height: 42vh;
+  }
+}

@@ -24,7 +24,8 @@ const CROSS_REACH = 2
 const CLIMATE_BUCKET_K = 5
 const NO_SEED = -1
 
-export type SlotStatus = 'present' | 'lost' | 'engulfed'
+export type SlotStatus = 'present' | 'lost' | 'engulfed' | 'stripped'
+export type GhostStatus = 'stripped' | 'engulfed'
 export type HabitableMark = 'none' | 'zone' | 'habitable'
 
 export interface SlotStyle {
@@ -38,6 +39,7 @@ export interface StripSystem {
   starSeed: number
   planets: readonly PlanetSpec[]
   states: readonly PlanetState[]
+  statuses?: readonly SlotStatus[]
 }
 
 interface Look {
@@ -62,6 +64,7 @@ const SLOT_STYLE: Record<SlotStatus, SlotStyle> = {
   present: { filled: true, cross: false, note: '' },
   lost: { filled: false, cross: true, note: 'lost' },
   engulfed: { filled: false, cross: true, note: 'engulfed by its star' },
+  stripped: { filled: false, cross: false, note: 'stripped (now a rogue)' },
 }
 
 export function slotStyleFor(status: SlotStatus): SlotStyle {
@@ -87,6 +90,16 @@ export function slotTooltip(name: string, state: Pick<PlanetState, 'cls' | 'temp
   const note = SLOT_STYLE[status].note
   const base = `${name} · ${PLANET_CLASS_LABEL[state.cls]} · ${Math.round(state.tempK)} K`
   return note === '' ? base : `${base} · ${note}`
+}
+
+export function ghostTooltip(name: string, status: GhostStatus): string {
+  const letter = name.slice(name.lastIndexOf(' ') + 1)
+  const reason = status === 'stripped' ? SLOT_STYLE.stripped.note : SLOT_STYLE.engulfed.note
+  return `${letter} — ${reason}`
+}
+
+export function isGhostStatus(status: SlotStatus): status is GhostStatus {
+  return status === 'stripped' || status === 'engulfed'
 }
 
 export class UpgradeSchedule {
@@ -183,6 +196,9 @@ export class PlanetStrip {
     }
     this.planets = system.planets
     this.states = system.states
+    for (let k = 0; k < STRIP_MAX_SLOTS; k++) {
+      this.statuses[k] = system.statuses?.[k] ?? 'present'
+    }
     this.count = count
     this.fit()
     while (this.slots.length < count) {
@@ -241,7 +257,9 @@ export class PlanetStrip {
     button.style.gridColumn = String(col + 1)
     button.addEventListener('click', () => {
       this.tooltip.hide()
-      this.onSelect(index)
+      if (!isGhostStatus(this.statuses[index])) {
+        this.onSelect(index)
+      }
     })
     const showTip = (event: PointerEvent): void => {
       this.tooltip.show(this.tipText(index), event.clientX, event.clientY)
@@ -256,7 +274,11 @@ export class PlanetStrip {
   }
 
   private tipText(index: number): string {
-    return slotTooltip(this.planets[index].name, this.states[index], this.statuses[index])
+    const status = this.statuses[index]
+    if (isGhostStatus(status)) {
+      return ghostTooltip(this.planets[index].name, status)
+    }
+    return slotTooltip(this.planets[index].name, this.states[index], status)
   }
 
   private refresh(index: number): void {
@@ -310,10 +332,12 @@ export class PlanetStrip {
           }
         }
       }
-      const c = Math.floor(SLOT_CENTER)
-      for (let k = -CROSS_REACH; k <= CROSS_REACH; k++) {
-        fb.set(c + k, c + k, C.rust)
-        fb.set(c + k, c - k, C.rust)
+      if (slotStyleFor(status).cross) {
+        const c = Math.floor(SLOT_CENTER)
+        for (let k = -CROSS_REACH; k <= CROSS_REACH; k++) {
+          fb.set(c + k, c + k, C.rust)
+          fb.set(c + k, c - k, C.rust)
+        }
       }
     }
     slot.presenter.present(fb, this.bloom)

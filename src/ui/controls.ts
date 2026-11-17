@@ -30,6 +30,8 @@ export class ControlBar {
   private readonly darkButton: HTMLButtonElement
   private readonly overlayButton: HTMLButtonElement
   private readonly nextWorldButton: HTMLButtonElement
+  private readonly feedButton: HTMLButtonElement
+  private readonly feedBadge: HTMLSpanElement
   private readonly diveButton: HTMLButtonElement
   private readonly speedText: HTMLSpanElement
   private paused: boolean | null = null
@@ -54,6 +56,10 @@ export class ControlBar {
     this.diveButton.disabled = true
     this.nextWorldButton = this.bind('nextWorld', 'nextWorld', dispatch)
     const reset = this.bind('resetView', 'reset', dispatch)
+    this.feedButton = this.bind('eventLog', 'log', dispatch)
+    this.feedBadge = element('span', 'badge')
+    this.feedBadge.hidden = true
+    this.feedButton.append(this.feedBadge)
     const help = this.bind('help', 'help', dispatch)
 
     root.append(
@@ -68,6 +74,7 @@ export class ControlBar {
       this.diveButton,
       this.nextWorldButton,
       reset,
+      this.feedButton,
       help,
     )
     parent.append(root)
@@ -93,6 +100,11 @@ export class ControlBar {
     this.diveButton.disabled = !state.canDive
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))
     this.overlayButton.setAttribute('aria-pressed', String(state.planetOverlay))
+  }
+
+  setFeedBadge(unread: number): void {
+    this.feedBadge.hidden = unread === 0
+    setText(this.feedBadge, unread > 0 ? String(Math.min(unread, 99)) : '')
   }
 
   private bind(action: Action, icon: IconName, dispatch: (action: Action) => void): HTMLButtonElement {

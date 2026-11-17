@@ -8,4 +8,7 @@ export interface BodyView {
   id?: ArrayLike<number>
   flags?: ArrayLike<number>
   life?: ArrayLike<number>
+  sysId?: ArrayLike<number>
+  sysMask?: ArrayLike<number>
+  sysCut?: ArrayLike<number>
 }

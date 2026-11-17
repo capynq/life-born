@@ -5,8 +5,8 @@ import { pinchStep, type Point } from './pinch'
 export interface InputHandlers {
   onPan(dx: number, dy: number): void
   onZoom(ax: number, ay: number, factor: number): void
-  onClick(ax: number, ay: number): void
-  onDoubleClick(ax: number, ay: number): void
+  onClick(ax: number, ay: number, touch: boolean): void
+  onDoubleClick(ax: number, ay: number, touch: boolean): void
   onHover(ax: number, ay: number): void
   onHoverEnd(): void
   onKey(key: string): void
@@ -117,14 +117,15 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
     release(event.pointerId)
     if (gesture && gesture.id === event.pointerId) {
       if (!gesture.dragging && !wasPinching && event.type === 'pointerup') {
-        handlers.onClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE)
+        const touch = event.pointerType === 'touch'
+        handlers.onClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE, touch)
         const repeat =
           lastTap !== null &&
           event.timeStamp - lastTap.time <= DOUBLE_TAP_MS &&
           Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= DOUBLE_TAP_CSS_PX
         if (repeat) {
           lastTap = null
-          handlers.onDoubleClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE)
+          handlers.onDoubleClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE, touch)
         } else {
           lastTap = { time: event.timeStamp, x: event.clientX, y: event.clientY }
         }

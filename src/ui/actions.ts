@@ -13,6 +13,7 @@ export type Action =
   | 'diveOut'
   | 'planetOverlay'
   | 'nextWorld'
+  | 'eventLog'
 
 export interface ActionLabel {
   label: string
@@ -42,6 +43,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['P', 'planetOverlay'],
   ['n', 'nextWorld'],
   ['N', 'nextWorld'],
+  ['l', 'eventLog'],
+  ['L', 'eventLog'],
 ])
 
 export function actionForKey(key: string): Action | null {
@@ -63,4 +66,5 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   diveOut: { label: 'Zoom back out', hotkey: 'Backspace' },
   planetOverlay: { label: 'Planets overlay', hotkey: 'P' },
   nextWorld: { label: 'Next habitable world', hotkey: 'N' },
+  eventLog: { label: 'Event log', hotkey: 'L' },
 }

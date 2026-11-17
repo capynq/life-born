@@ -1,9 +1,9 @@
 import { Kind } from '../sim/bodies'
 import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE } from '../config'
-import { planetAnchorInto, planetPickReachPx, type Point } from './planets'
+import { planetAnchorInto, planetRadiusPx, type Point } from './planets'
 import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
-import { systemOfStar } from '../systems'
+import { hostsSystem, lostCause, systemOfStar } from '../systems'
 
 export interface PickView {
   count: number
@@ -13,6 +13,9 @@ export interface PickView {
   y: ArrayLike<number>
   radius: ArrayLike<number>
   flags?: ArrayLike<number>
+  sysId?: ArrayLike<number>
+  sysMask?: ArrayLike<number>
+  sysCut?: ArrayLike<number>
 }
 
 export type PickHit =
@@ -23,6 +26,14 @@ const PICK_RADIUS_PAD_PX = 2
 const STAR_PICK_PAD_PX = 3
 const MIN_BODY_PICK_PX = 6
 const SYSTEM_PICK_MIN_ALPHA = 0.5
+const PLANET_HIT_MIN_CSS = 12
+const PLANET_HIT_MIN_TOUCH_CSS = 20
+const PLANET_HIT_PAD_CSS = 6
+
+export function planetHitReachPx(drawnPx: number, touch: boolean): number {
+  const minCss = touch ? PLANET_HIT_MIN_TOUCH_CSS : PLANET_HIT_MIN_CSS
+  return Math.max(drawnPx * ART_SCALE + PLANET_HIT_PAD_CSS, minCss) / ART_SCALE
+}
 
 function priorityOf(kind: number): number {
   switch (kind) {
@@ -88,16 +99,24 @@ export function pickTarget(
   systemTime: number,
   worldSeed: number,
   realTime = 0,
+  touch = false,
 ): PickHit | null {
   const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
-  if (alpha >= SYSTEM_PICK_MIN_ALPHA) {
-    const planet = pickPlanet(view, camera, sx, sy, systemTime, worldSeed)
-    if (planet !== null) {
-      return planet
-    }
-  }
+  const planet = alpha >= SYSTEM_PICK_MIN_ALPHA ? pickPlanet(view, camera, sx, sy, systemTime, worldSeed, touch) : null
   const index = pickBody(view, camera, sx, sy, realTime)
-  return index < 0 ? null : { kind: 'body', index }
+  if (index < 0) {
+    return planet === null ? null : planet.hit
+  }
+  if (planet !== null && planet.ratio <= bodyRatio(view, camera, index, sx, sy, realTime)) {
+    return planet.hit
+  }
+  return { kind: 'body', index }
+}
+
+function bodyRatio(view: PickView, camera: Camera, index: number, sx: number, sy: number, realTime: number): number {
+  const distance = Math.hypot(camera.worldToScreenX(view.x[index]) - sx, camera.worldToScreenY(view.y[index]) - sy)
+  const flags = view.flags ? view.flags[index] : 0
+  return distance / bodyReachPx(view.kind[index], flags, view.radius[index], camera.zoom, realTime)
 }
 
 function pickPlanet(
@@ -107,13 +126,14 @@ function pickPlanet(
   sy: number,
   systemTime: number,
   worldSeed: number,
-): PickHit | null {
+  touch: boolean,
+): { hit: PickHit; ratio: number } | null {
   const collect = systemCollectRadiusPx(camera.zoom)
   const anchor: Point = { x: 0, y: 0 }
-  let best: PickHit | null = null
-  let bestDistance = Number.POSITIVE_INFINITY
+  let best: { hit: PickHit; ratio: number } | null = null
+  let bestRatio = Number.POSITIVE_INFINITY
   for (let i = 0; i < view.count; i++) {
-    if (view.kind[i] !== Kind.Star) {
+    if (!hostsSystem(view.kind[i], view.sysId ? view.sysId[i] : -1)) {
       continue
     }
     const starX = camera.worldToScreenX(view.x[i])
@@ -121,14 +141,22 @@ function pickPlanet(
     if (Math.hypot(starX - sx, starY - sy) > collect) {
       continue
     }
-    const spec = systemOfStar(worldSeed, view.id[i])
+    const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : view.id[i]
+    const mask = view.sysMask ? view.sysMask[i] : 0
+    const cut = view.sysCut ? view.sysCut[i] : 0
+    const spec = systemOfStar(worldSeed, sysId)
     for (let k = 0; k < spec.planets.length; k++) {
       const p = spec.planets[k]
+      if (lostCause(p, mask, cut) !== null) {
+        continue
+      }
       planetAnchorInto(anchor, starX, starY, camera.zoom, p, systemTime)
       const distance = Math.hypot(anchor.x - sx, anchor.y - sy)
-      if (distance <= planetPickReachPx(p.radiusEarth) && distance < bestDistance) {
-        bestDistance = distance
-        best = { kind: 'planet', starIndex: i, starId: view.id[i], planetIndex: k }
+      const reach = planetHitReachPx(planetRadiusPx(p.radiusEarth), touch)
+      const ratio = distance / reach
+      if (distance <= reach && ratio < bestRatio) {
+        bestRatio = ratio
+        best = { hit: { kind: 'planet', starIndex: i, starId: view.id[i], planetIndex: k }, ratio }
       }
     }
   }

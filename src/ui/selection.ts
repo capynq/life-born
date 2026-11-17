@@ -2,6 +2,13 @@ export const ABSORB_HOLD_MS = 2000
 
 export type SelectionStatus = 'none' | 'tracking' | 'absorbed' | 'closed'
 
+export function retarget(selection: Selection, id: number, keepFollow: boolean): void {
+  selection.select(id)
+  if (keepFollow && !selection.following) {
+    selection.toggleFollow()
+  }
+}
+
 export function indexOfId(ids: ArrayLike<number>, count: number, id: number): number {
   for (let i = 0; i < count; i++) {
     if (ids[i] === id) {
@@ -60,7 +67,6 @@ export class Selection {
     }
     if (this.missingSince === null) {
       this.missingSince = now
-      this.followed = false
     }
     if (now - this.missingSince >= ABSORB_HOLD_MS) {
       this.clear()

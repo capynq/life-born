@@ -7,6 +7,7 @@ export const SYSTEM_FADE_FROM_PX = 12
 export const SYSTEM_FADE_TO_PX = 40
 export const GLIDE_MS = 600
 export const FOLLOW_BLEND_MS = 300
+export const STRIP_ZOOM_STEP = 1.35
 
 export interface ViewPose {
   x: number
@@ -80,6 +81,10 @@ export class Camera {
 
   systemViewZoom(): number {
     return Math.min(this.maxZoom, Math.max(this.minZoom, Math.min(this.viewW, this.viewH) / 2 / SYSTEM_WORLD_SPAN))
+  }
+
+  stripZoom(): number {
+    return Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom * STRIP_ZOOM_STEP, this.systemViewZoom()))
   }
 }
 

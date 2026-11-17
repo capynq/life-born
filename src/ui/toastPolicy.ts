@@ -204,3 +204,18 @@ export class OverlayToasts {
     return [OVERLAY_TOAST_TEXT]
   }
 }
+
+export interface ToastSink {
+  push(messages: readonly string[]): void
+}
+
+export function observedToasts(toasts: ToastSink, observe: (message: string) => void): ToastSink {
+  return {
+    push(messages) {
+      for (const message of messages) {
+        observe(message)
+      }
+      toasts.push(messages)
+    },
+  }
+}

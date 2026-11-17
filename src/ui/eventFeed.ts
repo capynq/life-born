@@ -1,0 +1,221 @@
+import { element, iconButton } from './dom'
+import {
+  FEED_FILTERS,
+  FeedLog,
+  TIER_MARK,
+  WorldWatch,
+  galaxyDraft,
+  recordDraft,
+  refreshEntry,
+  stampOf,
+  toastDraft,
+  worldDraft,
+  type FeedEntry,
+  type FeedFilter,
+  type FeedWorld,
+  type WorldCandidateLike,
+} from './feedPolicy'
+import type { KeyValueStorage } from './onboarding'
+import type { FeedRecord } from '../worker/feed'
+import type { GalaxyEvent } from '../galaxies/tracker'
+
+export const FEED_FILTER_KEY = 'lifeborn.feedFilter'
+const DEFAULT_FILTER: FeedFilter = 'notable'
+const REFRESH_MS = 1000
+const PANEL_GAP = 12
+const CHIP_LABEL: Record<FeedFilter, string> = { critical: 'Critical', notable: 'Notable+', all: 'All' }
+
+export class EventFeed {
+  readonly log = new FeedLog()
+  private readonly root: HTMLElement
+  private readonly list: HTMLOListElement
+  private readonly empty: HTMLElement
+  private readonly chips = new Map<FeedFilter, HTMLButtonElement>()
+  private readonly watch = new WorldWatch()
+  private filter: FeedFilter
+  private open = false
+  private dirty = true
+  private nextRefreshAt = Number.NEGATIVE_INFINITY
+  private readonly anchor: HTMLElement | null
+
+  constructor(
+    parent: HTMLElement,
+    private readonly store: KeyValueStorage,
+    private readonly world: FeedWorld,
+    private readonly onActivate: (entry: FeedEntry) => void,
+  ) {
+    const saved = store.get(FEED_FILTER_KEY)
+    this.filter = FEED_FILTERS.find((f) => f === saved) ?? DEFAULT_FILTER
+
+    this.root = element('section', 'panel feed')
+    this.root.hidden = true
+    this.root.setAttribute('aria-label', 'Event log')
+
+    const head = element('div', 'feed-head')
+    head.append(element('span', 'title', 'Event log'))
+    const close = iconButton('close', 'Close event log')
+    close.addEventListener('click', () => {
+      this.setOpen(false)
+    })
+    head.append(close)
+
+    const chipRow = element('div', 'feed-chips')
+    for (const filter of FEED_FILTERS) {
+      const chip = element('button', 'feed-chip', CHIP_LABEL[filter])
+      chip.type = 'button'
+      chip.addEventListener('click', () => {
+        this.setFilter(filter)
+      })
+      this.chips.set(filter, chip)
+      chipRow.append(chip)
+    }
+
+    this.list = element('ol', 'feed-list')
+    this.empty = element('div', 'feed-empty', 'Nothing yet. The universe is young.')
+    this.root.append(head, chipRow, this.list, this.empty)
+    parent.append(this.root)
+    this.syncChips()
+    this.anchor = parent.querySelector<HTMLElement>('.hud')
+    this.place()
+    if (this.anchor !== null && typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => {
+        this.place()
+      }).observe(this.anchor)
+    }
+    window.addEventListener('resize', () => {
+      this.place()
+    })
+  }
+
+  private place(): void {
+    const narrow = window.matchMedia('(max-width: 520px)').matches
+    if (narrow || this.anchor === null) {
+      this.root.style.top = ''
+      return
+    }
+    this.root.style.top = `${this.anchor.offsetTop + this.anchor.offsetHeight + PANEL_GAP}px`
+  }
+
+  get unread(): number {
+    return this.log.unread
+  }
+
+  get isOpen(): boolean {
+    return this.open
+  }
+
+  toggle(): boolean {
+    this.setOpen(!this.open)
+    return this.open
+  }
+
+  setOpen(open: boolean): void {
+    this.open = open
+    this.root.hidden = !open
+    this.log.setOpen(open)
+    if (open) {
+      this.dirty = true
+      this.render()
+    }
+  }
+
+  setFilter(filter: FeedFilter): void {
+    this.filter = filter
+    this.store.set(FEED_FILTER_KEY, filter)
+    this.syncChips()
+    this.dirty = true
+    this.render()
+  }
+
+  pushRecords(records: readonly FeedRecord[]): void {
+    for (const r of records) {
+      this.log.push(recordDraft(r, this.world))
+    }
+    if (records.length > 0) {
+      this.dirty = true
+    }
+  }
+
+  pushGalaxies(events: readonly GalaxyEvent[]): void {
+    for (const e of events) {
+      this.log.push(galaxyDraft(e, this.world))
+    }
+    if (events.length > 0) {
+      this.dirty = true
+    }
+  }
+
+  pushToast(text: string): void {
+    const draft = toastDraft(text, this.world.now())
+    if (draft !== null) {
+      this.log.push(draft)
+      this.dirty = true
+    }
+  }
+
+  tick(at: number, candidates: () => readonly WorldCandidateLike[]): void {
+    if (at < this.nextRefreshAt) {
+      return
+    }
+    this.nextRefreshAt = at + REFRESH_MS
+    this.place()
+    for (const entry of this.log.entries) {
+      if (entry.gone || entry.subject.kind === 'none') {
+        continue
+      }
+      const wasGone = entry.gone
+      refreshEntry(entry, this.world)
+      if (entry.gone !== wasGone) {
+        this.dirty = true
+      }
+    }
+    for (const c of this.watch.observe(candidates(), at)) {
+      const body = this.world.bodyAt(c.id)
+      if (body === undefined) {
+        continue
+      }
+      this.log.push(worldDraft(this.world.planetName(c.id, c.bestIndex), body.sysId, c.bestIndex, body.x, body.y, this.world.now()))
+      this.dirty = true
+    }
+    if (this.dirty) {
+      this.render()
+    }
+  }
+
+  private syncChips(): void {
+    for (const [filter, chip] of this.chips) {
+      chip.setAttribute('aria-pressed', String(filter === this.filter))
+    }
+  }
+
+  private render(): void {
+    if (!this.open) {
+      return
+    }
+    const rows = this.log.visible(this.filter)
+    this.list.replaceChildren(...rows.map((entry) => this.row(entry)))
+    this.empty.hidden = rows.length > 0
+    this.dirty = false
+  }
+
+  private row(entry: FeedEntry): HTMLLIElement {
+    const item = element('li')
+    const button = element('button', 'feed-row')
+    button.type = 'button'
+    button.dataset.tier = entry.tier
+    button.disabled = entry.subject.kind === 'none'
+    if (entry.gone) {
+      button.dataset.gone = 'true'
+    }
+    button.append(element('span', 'feed-time', stampOf(entry.time)), element('span', 'feed-mark', TIER_MARK[entry.tier]))
+    button.append(element('span', 'feed-text', entry.text))
+    if (entry.gone) {
+      button.append(element('span', 'feed-gone', '(gone)'))
+    }
+    button.addEventListener('click', () => {
+      this.onActivate(entry)
+    })
+    item.append(button)
+    return item
+  }
+}

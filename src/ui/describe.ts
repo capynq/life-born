@@ -127,6 +127,27 @@ export function cardLines(
   return lines
 }
 
+export function rogueCardLines(
+  id: number,
+  mass: number,
+  vx: number,
+  vy: number,
+  x: number,
+  y: number,
+  age: number,
+  origin: string,
+  rogueIdx: number,
+  cause: string,
+): CardLines {
+  const lines = cardLines(Kind.Planet, id, mass, vx, vy, x, y, Flag.Rogue, age)
+  return {
+    ...lines,
+    title: `Rogue planet — ${origin} ${planetLetter(rogueIdx)}`,
+    kind: `FROM ${origin} · ${cause}`,
+    remnant: 'drifting, frozen',
+  }
+}
+
 export const PLANET_CLASS_LABEL: Record<PlanetClass, string> = {
   lava: 'LAVA WORLD',
   desert: 'DESERT WORLD',

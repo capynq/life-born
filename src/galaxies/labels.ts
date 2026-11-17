@@ -34,13 +34,16 @@ export function layoutGalaxyLabels(
   view: LabelView,
   out: GalaxyLabel[],
   anchors?: LabelAnchors,
+  keepUid: number | null = null,
 ): GalaxyLabel[] {
   out.length = 0
   const fade = 1 - systemViewAlpha(view.zoom * ART_SCALE)
   if (fade < LABEL_MIN_ALPHA) {
     return out
   }
-  const ordered = [...galaxies].sort((a, b) => b.count - a.count || a.uid - b.uid)
+  const ordered = [...galaxies].sort(
+    (a, b) => (b.uid === keepUid ? 1 : 0) - (a.uid === keepUid ? 1 : 0) || b.count - a.count || a.uid - b.uid,
+  )
   for (const g of ordered) {
     if (out.length >= GALAXY_LABEL_MAX) {
       break
@@ -54,7 +57,7 @@ export function layoutGalaxyLabels(
       continue
     }
     const radiusPx = g.radius * view.zoom * ART_SCALE
-    if (radiusPx < LABEL_MIN_RADIUS_PX) {
+    if (radiusPx < LABEL_MIN_RADIUS_PX && g.uid !== keepUid) {
       continue
     }
     const x = view.worldToScreenX(anchor.x) * ART_SCALE

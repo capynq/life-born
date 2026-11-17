@@ -53,6 +53,8 @@ const FLASH_EMIT = 3
 const MIN_FILL_RADIUS = 0.75
 const NEBULA_EMIT = 0.05
 const NEBULA_THRESHOLD = 0.9
+const NEBULA_THIN_SALT = 0x6e6562
+const UINT32_RANGE = 4294967296
 const NEBULA_OCTAVES: readonly { cell: number; weight: number }[] = [
   { cell: 24, weight: 0.6 },
   { cell: 9, weight: 0.4 },
@@ -135,7 +137,7 @@ export class Effects {
     }
   }
 
-  draw(fb: Framebuffer, cam: Camera, time: number): void {
+  draw(fb: Framebuffer, cam: Camera, time: number, nebulaKeep = 1): void {
     for (const e of this.list) {
       const p = progressOf(e, time)
       const sx = Math.round(cam.worldToScreenX(e.x))
@@ -148,7 +150,7 @@ export class Effects {
           drawFlash(fb, cam, e, p, sx, sy)
           break
         case 'nebula':
-          drawNebula(fb, cam, e, p, sx, sy)
+          drawNebula(fb, cam, e, p, sx, sy, nebulaKeep)
           break
         case 'burst':
           drawBurst(fb, e, time, sx, sy)
@@ -252,6 +254,7 @@ function drawNebula(
   p: number,
   sx: number,
   sy: number,
+  keep: number,
 ): void {
   const radius = e.radius * cam.zoom
   if (radius <= 0) {
@@ -269,7 +272,7 @@ function drawNebula(
     for (let px = x0; px <= x1; px++) {
       const dx = px - sx
       const d = Math.sqrt(dx * dx + dy * dy)
-      if (d >= radius) {
+      if (d >= radius || (keep < 1 && hash32(e.seed ^ NEBULA_THIN_SALT, py * fb.width + px) / UINT32_RANGE >= keep)) {
         continue
       }
       const falloff = 1 - d / radius

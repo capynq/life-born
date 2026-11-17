@@ -19,7 +19,7 @@ import {
   type SystemLabel,
   type SystemVisibility,
 } from './planets'
-import { starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, type StarLight, type SystemSpec } from '../systems'
+import { hostsSystem, starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, visibleSpec, type StarLight, type SystemSpec } from '../systems'
 import type { BodyView } from './view'
 
 export interface BodyMarker {
@@ -103,6 +103,15 @@ export function systemCollectRadiusPx(zoomPxPerWorld: number): number {
 }
 
 const EMPTY_SPEC: SystemSpec = { designation: '', planets: [], belts: [] }
+const NEBULA_THIN_IN_SYSTEM = 0.8
+const ROGUE_COLOR = C.slate
+
+function drawRogue(fb: Framebuffer, sx: number, sy: number): void {
+  const x = Math.round(sx)
+  const y = Math.round(sy)
+  fb.set(x, y, ROGUE_COLOR)
+  fb.set(x + 1, y, ROGUE_COLOR)
+}
 
 export class SceneRenderer {
   readonly fb: Framebuffer
@@ -160,7 +169,7 @@ export class SceneRenderer {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha)
     }
     this.effects.update(state.realTime)
-    this.effects.draw(fb, camera, state.realTime)
+    this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha)
     if (state.hover) {
       this.drawHover(state.hover, camera)
     }
@@ -182,7 +191,7 @@ export class SceneRenderer {
     const vh = camera.viewH
     const collect = systemCollectRadiusPx(camera.zoom)
     for (let i = 0; i < view.count; i++) {
-      if (view.kind[i] !== Kind.Star) {
+      if (!hostsSystem(view.kind[i], view.sysId ? view.sysId[i] : -1)) {
         continue
       }
       const sx = camera.worldToScreenX(view.x[i])
@@ -191,8 +200,10 @@ export class SceneRenderer {
         continue
       }
       const id = view.id ? view.id[i] : i
-      const spec = systemOfStar(this.worldSeed, id)
-      const reach = systemReachWorld(spec) * camera.zoom + SYSTEM_SCREEN_MARGIN_PX
+      const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : id
+      const full = systemOfStar(this.worldSeed, sysId)
+      const spec = visibleSpec(full, view.sysMask ? view.sysMask[i] : 0, view.sysCut ? view.sysCut[i] : 0)
+      const reach = systemReachWorld(full) * camera.zoom + SYSTEM_SCREEN_MARGIN_PX
       if (sx + reach < 0 || sx - reach > vw || sy + reach < 0 || sy - reach > vh) {
         continue
       }
@@ -301,7 +312,11 @@ export class SceneRenderer {
           drawPulsar(fb, sx, sy, view.id ? view.id[i] : i, realTime)
           break
         case Kind.Planet:
-          fillCircle(fb, sx, sy, size, C.ocean)
+          if (view.flags && view.flags[i] & Flag.Rogue) {
+            drawRogue(fb, sx, sy)
+          } else {
+            fillCircle(fb, sx, sy, size, C.ocean)
+          }
           break
         case Kind.BlackHole: {
           const holeRadius = blackHoleRadiusPx(size)

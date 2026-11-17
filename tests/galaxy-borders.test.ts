@@ -1,7 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
 import { Framebuffer } from '../src/render/framebuffer'
-import { CONTOUR_THRESHOLD, GalaxyBorders, LINK_RADIUS_FACTOR, marchSquares, splatKernels } from '../src/render/galaxyBorders'
+import {
+  CONTOUR_THRESHOLD,
+  DASH_MIN_PERIMETER_PX,
+  GalaxyBorders,
+  LINK_RADIUS_FACTOR,
+  dashedFor,
+  marchSquares,
+  splatKernels,
+} from '../src/render/galaxyBorders'
 import { C } from '../src/render/palette'
 import { GalaxyFrame, type FrameBodies } from '../src/galaxies/membership'
 import { Kind } from '../src/sim/bodies'
@@ -351,6 +359,33 @@ describe('connectivity and eligibility', () => {
     fb.clear(C.void)
     borders.draw(fb, camera, 1)
     expect(countIndex(fb, C.teal) + countIndex(fb, C.cyan)).toBe(0)
+  })
+})
+
+describe('far zoom style', () => {
+  test('a contour is solid below the dash perimeter and dashed above it unless selected', () => {
+    expect(dashedFor(DASH_MIN_PERIMETER_PX - 1, false)).toBe(false)
+    expect(dashedFor(DASH_MIN_PERIMETER_PX, false)).toBe(true)
+    expect(dashedFor(500, true)).toBe(false)
+  })
+
+  test('a compact ten-member group at far zoom keeps one contour of at least 24 px', () => {
+    const camera = new Camera()
+    camera.setView(240, 240)
+    camera.zoom = 0.5
+    const members = blob(0, 0, 10, 10, 1)
+    const borders = new GalaxyBorders()
+    borders.statsEnabled = true
+    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 8, null)
+    const fb = new Framebuffer(240, 240)
+    fb.clear(C.void)
+    borders.draw(fb, camera, 1)
+    const stats = borders.lastStats()
+    expect(stats.length).toBe(1)
+    expect(stats[0].contours).toBe(1)
+    expect(stats[0].perimeterPx).toBeGreaterThanOrEqual(24)
+    expect(stats[0].dashed).toBe(false)
+    expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
   })
 })
 
