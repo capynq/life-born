@@ -3,7 +3,6 @@ import { ACCRETION, BLACK_HOLE, EXPANSION, GAME_SIM } from '../src/config'
 import type { Region } from '../src/engine/region'
 import type { Snapshot } from '../src/engine/snapshot'
 import type { ForceField, System } from '../src/engine/systems'
-import { AutoGravity, TREE_THRESHOLD } from '../src/sim/autoGravity'
 import { type Bodies, Kind, radiusFor } from '../src/sim/bodies'
 import { halos, type Halo } from '../src/sim/fof'
 import { Rng } from '../src/sim/rng'
@@ -42,8 +41,9 @@ function numberEnv(name: string, fallback: number): number {
 
 const SEEDS = parseSeeds(env.SEEDS)
 const PRE_SECONDS = numberEnv('PRE', 300)
-const POST_SECONDS = numberEnv('POST', 300)
+const POST_SECONDS = numberEnv('POST', 600)
 const WALL_CAP_SECONDS = numberEnv('WALL', 1500)
+const FULL_DISC = numberEnv('FULL_DISC', 0.2)
 const OUT = env.OUT
 const MERGE = env.MERGE
 
@@ -54,85 +54,89 @@ const HALO_LINKING = 0.2
 const HALO_MIN_MEMBERS = 20
 const SHRINK = 0.7
 const CORE_FRACTION = 0.2
-const DISC_SCALE = 0.2
 const PROBE_PAIRS = 25
-const LIGHT_PROBE_MASS = 0.5
+const TEST_MASS = 0.005
+const GAME_MASS = 3
 const DISPERSION = 0.05
 const PROBE_SEED = 7919
-const THRESHOLDS = [5, 3, 1.5]
-const SUMMARY_TIMES = [120, 300]
+const TOOMRE_SEED = 104729
+const TOOMRE_Q = 1.5
+const THRESHOLDS = [3, 1.5, 1.0]
+const SUMMARY_TIMES = [120, 300, 600]
 const FIDELITY_STEPS = 100
 const SOFTENING = GAME_SIM.softening
 const FIELD_BINS = 64
-const PROBE_MASS = 3
 const SELF_CONSISTENT = env.LAUNCH !== 'analytic'
-const NON_DM_KINDS: number[] = [Kind.Dust, Kind.Star, Kind.BlackHole, Kind.Planet, Kind.Comet]
+
+const NON_DM: number[] = [Kind.Dust, Kind.Star, Kind.BlackHole, Kind.Planet, Kind.Comet]
+const ALL_KINDS: number[] = [...NON_DM, Kind.DarkMatter]
+
+interface PruneRule {
+  kinds: number[]
+  inner: number
+  outer: number
+  exceptHalo: boolean
+}
+
+function rule(kinds: number[], inner = 0, outer = Infinity, exceptHalo = false): PruneRule {
+  return { kinds, inner, outer, exceptHalo }
+}
+
+const ISO_RULES: PruneRule[] = [rule(ALL_KINDS)]
 
 interface VariantSpec {
   name: string
   mass: number
-  pick: 'main' | 'bhFree'
   smooth: boolean
-  frozen: boolean
-  theta: number | null
+  inflow: boolean
+  launch: 'cold' | 'toomre'
+  discScale: number
+  rules: PruneRule[]
   collisions: 'off' | 'on'
   hitScale: number
-  prune: number[]
-  pruneReach: number
-  inflow: boolean
+  stickZero: boolean
 }
 
 function variant(name: string, overrides: Partial<VariantSpec> = {}): VariantSpec {
   return {
     name,
-    mass: PROBE_MASS,
-    pick: 'main',
-    smooth: false,
-    frozen: false,
-    theta: null,
-    collisions: 'on',
+    mass: TEST_MASS,
+    smooth: true,
+    inflow: false,
+    launch: 'cold',
+    discScale: 0.2,
+    rules: [],
+    collisions: 'off',
     hitScale: ACCRETION.starHitScale,
-    prune: [],
-    pruneReach: 2,
-    inflow: true,
+    stickZero: false,
     ...overrides,
   }
 }
 
-function withoutKind(kind: number): number[] {
-  return NON_DM_KINDS.filter((k) => k !== kind)
-}
+const TOOMRE_ISO = { mass: GAME_MASS, launch: 'toomre' as const, rules: ISO_RULES }
+const FULL_ENV = { smooth: false, inflow: true, rules: [] as PruneRule[], mass: GAME_MASS, launch: 'toomre' as const, discScale: FULL_DISC }
 
 const VARIANTS: VariantSpec[] = [
-  variant('main'),
-  variant('SMOOTH', { smooth: true }),
-  variant('FROZEN', { frozen: true }),
-  variant('THETA', { theta: 0.6 }),
-  variant('NOCOLLIDE', { collisions: 'off' }),
-  variant('SMOOTH+NOCOLLIDE', { smooth: true, collisions: 'off' }),
-  variant('B', { pick: 'bhFree' }),
-  variant('C', { mass: LIGHT_PROBE_MASS }),
-  variant('CLEAN', { smooth: true, collisions: 'off', prune: NON_DM_KINDS }),
-  variant('L1', { smooth: true, collisions: 'off', prune: withoutKind(Kind.Dust) }),
-  variant('L2', { smooth: true, collisions: 'off', prune: withoutKind(Kind.Star) }),
-  variant('L3', { smooth: true, collisions: 'off', prune: withoutKind(Kind.BlackHole) }),
-  variant('L4', { collisions: 'off', prune: NON_DM_KINDS }),
-  variant('L5', { collisions: 'off' }),
-  variant('L6-0.03', { hitScale: 0.03 }),
-  variant('L6-0.01', { hitScale: 0.01 }),
-  variant('L6-0.003', { hitScale: 0.003 }),
-  variant('CLEAN-m0.5', { smooth: true, collisions: 'off', prune: NON_DM_KINDS, mass: 0.5 }),
-  variant('CLEAN-m0.05', { smooth: true, collisions: 'off', prune: NON_DM_KINDS, mass: 0.05 }),
-  variant('CLEAN-m0.005', { smooth: true, collisions: 'off', prune: NON_DM_KINDS, mass: 0.005 }),
-  variant('ISO', { smooth: true, collisions: 'off', prune: [...NON_DM_KINDS, Kind.DarkMatter], pruneReach: Infinity }),
-  variant('ISO-noinflow', { smooth: true, collisions: 'off', prune: [...NON_DM_KINDS, Kind.DarkMatter], pruneReach: Infinity, inflow: false }),
-  variant('CLEAN-noinflow', { smooth: true, collisions: 'off', prune: NON_DM_KINDS, inflow: false }),
-  variant('ISO-m0.005', { smooth: true, collisions: 'off', prune: [...NON_DM_KINDS, Kind.DarkMatter], pruneReach: Infinity, mass: 0.005 }),
-  variant('ISO-noinflow-m0.005', { smooth: true, collisions: 'off', prune: [...NON_DM_KINDS, Kind.DarkMatter], pruneReach: Infinity, mass: 0.005, inflow: false }),
-  variant('CLEAN-noinflow-m0.005', { smooth: true, collisions: 'off', prune: NON_DM_KINDS, mass: 0.005, inflow: false }),
+  variant('CLEAN-noinflow-m0.005', { rules: [rule(NON_DM, 0, 2)] }),
+  variant('ISO-m0.005', { rules: ISO_RULES }),
+  variant('R1', { smooth: false, rules: [rule(NON_DM), rule([Kind.DarkMatter], 0, Infinity, true)] }),
+  variant('R2', { rules: [rule([Kind.Star, Kind.BlackHole, Kind.Planet, Kind.Comet, Kind.DarkMatter]), rule([Kind.Dust], 2)] }),
+  variant('R3', { rules: [rule([Kind.Dust, Kind.Planet, Kind.Comet, Kind.DarkMatter]), rule([Kind.Star, Kind.BlackHole], 2)] }),
+  variant('R4', { rules: [rule(NON_DM, 0, 2)] }),
+  variant('R5', { inflow: true, rules: ISO_RULES }),
+  variant('R6', { smooth: false, inflow: true }),
+  variant('S1', { ...TOOMRE_ISO }),
+  variant('S2', { ...TOOMRE_ISO, discScale: 0.1 }),
+  variant('S3', { discScale: 0.1, rules: ISO_RULES }),
+  variant('C1', { ...TOOMRE_ISO, collisions: 'on', hitScale: 0.03, stickZero: true }),
+  variant('C2', { ...TOOMRE_ISO, collisions: 'on', hitScale: 0.01, stickZero: true }),
+  variant('C3', { ...TOOMRE_ISO, collisions: 'on', hitScale: 0.003, stickZero: true }),
+  variant('F-C1', { ...FULL_ENV, collisions: 'on', hitScale: 0.03, stickZero: true }),
+  variant('F-C2', { ...FULL_ENV, collisions: 'on', hitScale: 0.01, stickZero: true }),
+  variant('F-C3', { ...FULL_ENV, collisions: 'on', hitScale: 0.003, stickZero: true }),
 ]
 
-const DEFAULT_ACTIVE = ['CLEAN', 'L1', 'L2', 'L3', 'L4', 'L5', 'L6-0.03', 'L6-0.01', 'L6-0.003']
+const DEFAULT_ACTIVE = ['ISO-m0.005', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'S1', 'S2', 'S3', 'C1', 'C2', 'C3']
 
 function selectVariants(raw: string | undefined): VariantSpec[] {
   const names = raw === undefined || raw.trim() === '' ? DEFAULT_ACTIVE : raw.split(',').map((name) => name.trim())
@@ -312,6 +316,10 @@ function enclosedMass(profile: Profile, r: number): number {
   return lo === 0 ? 0 : profile.cumulative[lo - 1]
 }
 
+function probeEnclosedFraction(x: number): number {
+  return 1 - (1 + x) * Math.exp(-x)
+}
+
 function circularSpeed(massAt: MassAt, r: number): number {
   const r2 = r * r
   return Math.sqrt((GAME_SIM.G * massAt(r) * r2) / Math.pow(r2 + SOFTENING * SOFTENING, 1.5))
@@ -361,6 +369,18 @@ function absorbHaloIntoField(region: Region, halo: Halo, cx: number, cy: number)
   return table
 }
 
+function expansionAccelerationAt(x: number, y: number): { ax: number; ay: number } {
+  let ax = EXPANSION.lambda * x
+  let ay = EXPANSION.lambda * y
+  const r = Math.hypot(x, y)
+  if (r > EXPANSION.boundaryRadius) {
+    const f = (-EXPANSION.boundaryStiffness * (r - EXPANSION.boundaryRadius)) / r
+    ax += f * x
+    ay += f * y
+  }
+  return { ax, ay }
+}
+
 function smoothHalo(table: FieldTable, centre: Centre): { field: ForceField; system: System } {
   const field: ForceField = {
     id: 'probe.smoothHalo',
@@ -401,37 +421,6 @@ function smoothHalo(table: FieldTable, centre: Centre): { field: ForceField; sys
     },
   }
   return { field, system }
-}
-
-function expansionAccelerationAt(x: number, y: number): { ax: number; ay: number } {
-  let ax = EXPANSION.lambda * x
-  let ay = EXPANSION.lambda * y
-  const r = Math.hypot(x, y)
-  if (r > EXPANSION.boundaryRadius) {
-    const f = (-EXPANSION.boundaryStiffness * (r - EXPANSION.boundaryRadius)) / r
-    ax += f * x
-    ay += f * y
-  }
-  return { ax, ay }
-}
-
-function frozenHalo(memberIds: number[]): ForceField {
-  return {
-    id: 'probe.frozenHalo',
-    apply(region: Region): void {
-      const { bodies } = region
-      for (const id of memberIds) {
-        const i = bodies.indexOf(id)
-        if (i < 0) {
-          continue
-        }
-        bodies.vx[i] = 0
-        bodies.vy[i] = 0
-        bodies.ax[i] = 0
-        bodies.ay[i] = 0
-      }
-    },
-  }
 }
 
 function meanVelocityWithin(bodies: Bodies, cx: number, cy: number, radius: number): { vx: number; vy: number } {
@@ -490,12 +479,25 @@ function refreshCentre(bodies: Bodies, halo: Halo, centre: Centre, smooth: boole
   }
 }
 
-function pruneWithin(region: Region, kinds: number[], cx: number, cy: number, radius: number): number {
+function pruneByRules(region: Region, rules: PruneRule[], halo: Halo, cx: number, cy: number, r90: number): number {
   const { bodies } = region
+  const members = new Set(halo.members)
   const doomed: number[] = []
   for (let i = 0; i < bodies.count; i++) {
-    if (kinds.includes(bodies.kind[i]) && Math.hypot(bodies.x[i] - cx, bodies.y[i] - cy) < radius) {
-      doomed.push(bodies.id[i])
+    const kind = bodies.kind[i]
+    const id = bodies.id[i]
+    const dist = Math.hypot(bodies.x[i] - cx, bodies.y[i] - cy)
+    for (const r of rules) {
+      if (!r.kinds.includes(kind)) {
+        continue
+      }
+      if (r.exceptHalo && members.has(id)) {
+        continue
+      }
+      if (dist >= r.inner * r90 && dist < r.outer * r90) {
+        doomed.push(id)
+        break
+      }
     }
   }
   for (const id of doomed) {
@@ -504,16 +506,7 @@ function pruneWithin(region: Region, kinds: number[], cx: number, cy: number, ra
   return doomed.length
 }
 
-function addProbes(
-  region: Region,
-  halo: Halo,
-  centre: { cx: number; cy: number },
-  massAt: MassAt,
-  hv: { vx: number; vy: number },
-  mass: number,
-  rng: Rng,
-): number[] {
-  const rd = DISC_SCALE * halo.radius90
+function addProbes(region: Region, halo: Halo, rd: number, centre: { cx: number; cy: number }, massAt: MassAt, hv: { vx: number; vy: number }, mass: number, rng: Rng): number[] {
   const rMax = 2 * halo.radius90
   const radius = radiusFor(Kind.Star, mass)
   const ids: number[] = []
@@ -561,6 +554,45 @@ function setCircularSpeeds(region: Region, ids: number[], cx: number, cy: number
   }
 }
 
+function toomreDispersion(massAt: MassAt, r: number, rd: number, mtot: number): { sigR: number; sigPhi: number } {
+  const h = 0.01 * r
+  const v = circularSpeed(massAt, r)
+  const dv = (circularSpeed(massAt, r + h) - circularSpeed(massAt, r - h)) / (2 * h)
+  const kappa = Math.sqrt(Math.max(1e-12, (2 * v / r) * (v / r + dv)))
+  const surface = (mtot / (2 * Math.PI * rd * rd)) * Math.exp(-r / rd)
+  const sigR = (TOOMRE_Q * 3.36 * GAME_SIM.G * surface) / kappa
+  const omega = v / r
+  return { sigR, sigPhi: (sigR * kappa) / (2 * omega) }
+}
+
+function setToomreVelocities(region: Region, ids: number[], hv: { vx: number; vy: number }, cx: number, cy: number, massAt: MassAt, rd: number, mtot: number): void {
+  const { bodies } = region
+  const rng = new Rng(TOOMRE_SEED)
+  for (let p = 0; p < ids.length; p += 2) {
+    const i = bodies.indexOf(ids[p])
+    const rx = bodies.x[i] - cx
+    const ry = bodies.y[i] - cy
+    const r = Math.hypot(rx, ry)
+    const rhx = rx / r
+    const rhy = ry / r
+    const ux = -ry / r
+    const uy = rx / r
+    const aIn = -(bodies.ax[i] * rhx + bodies.ay[i] * rhy)
+    const { sigR, sigPhi } = toomreDispersion(massAt, r, rd, mtot)
+    const drift = sigR * sigR * (2 * r / rd - 0.5)
+    const vt = Math.sqrt(Math.max(0, r * aIn - drift))
+    const vr = sigR * rng.gaussian()
+    const vtRes = sigPhi * rng.gaussian()
+    const relX = vr * rhx + (vt + vtRes) * ux
+    const relY = vr * rhy + (vt + vtRes) * uy
+    bodies.vx[i] = hv.vx + relX
+    bodies.vy[i] = hv.vy + relY
+    const j = bodies.indexOf(ids[p + 1])
+    bodies.vx[j] = hv.vx - relX
+    bodies.vy[j] = hv.vy - relY
+  }
+}
+
 function launchBalance(region: Region, ids: number[], cx: number, cy: number, massAt: MassAt): number {
   const { bodies } = region
   const ratios: number[] = []
@@ -570,7 +602,7 @@ function launchBalance(region: Region, ids: number[], cx: number, cy: number, ma
     const ry = bodies.y[i] - cy
     const r = Math.hypot(rx, ry)
     const aIn = -(bodies.ax[i] * rx + bodies.ay[i] * ry) / r
-    ratios.push(aIn / ((circularSpeed(massAt, r) ** 2) / r))
+    ratios.push(aIn / (circularSpeed(massAt, r) ** 2 / r))
   }
   return median(ratios)
 }
@@ -592,10 +624,6 @@ function probeDisc(bodies: Bodies, ids: Iterable<number>): { cx: number; cy: num
   const { cx, cy } = centreOf(bodies, alive)
   const dist = alive.map((i) => Math.hypot(bodies.x[i] - cx, bodies.y[i] - cy)).sort((a, b) => a - b)
   return { cx, cy, r90: dist[Math.min(dist.length - 1, Math.ceil(0.9 * dist.length) - 1)] }
-}
-
-function lossTotal(tally: Tally): number {
-  return 2 * tally.ssProbePair + tally.ssProbeOther + tally.blackHole + tally.other
 }
 
 function sq(x: number): number {
@@ -649,22 +677,12 @@ function kinematics(bodies: Bodies, alive: number[], frame: Centre, massAt: Mass
   }
 }
 
-function measure(
-  region: Region,
-  ids: number[],
-  massAt: MassAt,
-  t: number,
-  tally: Tally,
-  centre: Centre,
-  r90: number,
-  rd: number,
-  vcRd: number,
-): Sample {
+function measure(region: Region, ids: number[], massAt: MassAt, t: number, tally: Tally, centre: Centre, r90: number, rd: number, vcRd: number): Sample {
   const { bodies } = region
   const alive = indicesOf(bodies, ids).filter((i) => bodies.kind[i] === Kind.Star)
   const probeCentre = centreOf(bodies, alive)
   const frameB: Centre = { x: probeCentre.cx, y: probeCentre.cy, vx: probeCentre.mvx, vy: probeCentre.mvy }
-  const inside = alive.filter((i) => Math.hypot(bodies.x[i] - centre.x, bodies.y[i] - centre.y) < r90).length
+  const inside = alive.filter((i) => Math.hypot(bodies.x[i] - frameB.x, bodies.y[i] - frameB.y) < r90).length
   return {
     t,
     survivors: alive.length,
@@ -730,7 +748,7 @@ function withCollisionSettings<T>(spec: VariantSpec, run: () => T): T {
     Object.assign(ACCRETION, { starHitScale: 0, starStick: 0 })
     Object.assign(BLACK_HOLE, { absorbStick: 0 })
   } else {
-    Object.assign(ACCRETION, { starHitScale: spec.hitScale })
+    Object.assign(ACCRETION, { starHitScale: spec.hitScale, starStick: spec.stickZero ? 0 : saved.starStick })
   }
   try {
     return run()
@@ -745,17 +763,19 @@ function simulateVariant(seed: number, snapshot: Snapshot, spec: VariantSpec, ca
   const region = createGameRegion(seed, spec.inflow ? {} : { disable: ['inflow'] })
   region.restore(snapshot)
   const { halo, cx, cy, hole } = candidate
-  const rd = DISC_SCALE * halo.radius90
+  const r90 = halo.radius90
+  const rd = spec.discScale * r90
   const hv = haloVelocity(region.bodies, halo)
-  const core = meanVelocityWithin(region.bodies, cx, cy, CORE_FRACTION * halo.radius90)
+  const core = meanVelocityWithin(region.bodies, cx, cy, CORE_FRACTION * r90)
   const table = spec.smooth ? absorbHaloIntoField(region, halo, cx, cy) : null
-  const pruned = spec.prune.length === 0 ? 0 : pruneWithin(region, spec.prune, cx, cy, spec.pruneReach * halo.radius90)
+  const pruned = pruneByRules(region, spec.rules, halo, cx, cy, r90)
   const tally: Tally = { ssProbePair: 0, ssProbeOther: 0, blackHole: 0, other: 0, discAll: 0, discProbe: 0 }
   const probeIds = new Set<number>()
   instrumentLosses(region, probeIds, tally)
 
   const profile = enclosedProfile(region.bodies, cx, cy)
-  const massAt: MassAt = (r) => enclosedMass(profile, r) + (table === null ? 0 : fieldEnclosed(table, r))
+  const probeMass = 2 * PROBE_PAIRS * spec.mass
+  const massAt: MassAt = (r) => enclosedMass(profile, r) + (table === null ? 0 : fieldEnclosed(table, r)) + probeMass * probeEnclosedFraction(r / rd)
   const vcRd = circularSpeed(massAt, rd)
   const coreOffset = Math.hypot(core.vx - hv.vx, core.vy - hv.vy) / vcRd
   const fieldMass = massAt(rd)
@@ -766,21 +786,15 @@ function simulateVariant(seed: number, snapshot: Snapshot, spec: VariantSpec, ca
     region.forces.push(field)
     region.scheduler.add(system)
   }
-  if (spec.frozen) {
-    region.forces.push(frozenHalo(halo.members))
-  }
-  if (spec.theta !== null) {
-    region.solver = new AutoGravity(TREE_THRESHOLD, spec.theta)
-  }
-
-  const ids = addProbes(region, halo, { cx, cy }, massAt, hv, spec.mass, new Rng(PROBE_SEED))
+  const ids = addProbes(region, halo, rd, { cx, cy }, massAt, hv, spec.mass, new Rng(PROBE_SEED))
   for (const id of ids) {
     probeIds.add(id)
   }
-  const r90 = halo.radius90
   refreshCentre(region.bodies, halo, centre, table !== null)
   region.computeAccelerations()
-  if (SELF_CONSISTENT) {
+  if (spec.launch === 'toomre') {
+    setToomreVelocities(region, ids, hv, cx, cy, massAt, rd, probeMass)
+  } else if (SELF_CONSISTENT) {
     setCircularSpeeds(region, ids, cx, cy, massAt)
   }
   const launchRatio = launchBalance(region, ids, cx, cy, massAt)
@@ -813,7 +827,7 @@ function simulateVariant(seed: number, snapshot: Snapshot, spec: VariantSpec, ca
     coreOffset,
     probes: ids.length,
     pruned,
-    probeMass: ids.length * spec.mass,
+    probeMass,
     fieldMass,
     launchRatio,
     wall: (performance.now() - started) / 1000,
@@ -894,7 +908,7 @@ const CELLS: { head: string; width: number; digits: number }[] = [
   { head: 'b.sig', width: 7, digits: 2 },
   { head: 'b.v/s', width: 7, digits: 2 },
   { head: 'rHalf', width: 6, digits: 1 },
-  { head: 'inR90', width: 6, digits: 3 },
+  { head: 'inR90b', width: 7, digits: 3 },
   { head: 'off/Rd', width: 7, digits: 3 },
   { head: 'dvRel', width: 7, digits: 3 },
   { head: 'ssPP', width: 5, digits: 0 },
@@ -971,7 +985,7 @@ function printRun(run: VariantRun): void {
   const hole = run.hole === null ? 'none' : `mass ${fmt(run.hole, 1)}`
   const cut = run.truncatedAt === null ? '' : ` WALL-CAP at ${run.truncatedAt}s`
   console.log(
-    `seed ${run.seed} variant ${run.name}: halo members ${run.members} r90 ${fmt(run.r90, 1)} BH-in-r90 ${hole} pruned ${run.pruned} Rd ${fmt(run.rd, 1)} vc(Rd) ${fmt(run.vcRd, 3)} period ${fmt(run.period, 1)}s core-offset/vc(Rd) ${fmt(run.coreOffset, 3)} probes ${run.probes} probe-mass ${fmt(run.probeMass, 1)} enclosed-mass-in-Rd ${fmt(run.fieldMass, 1)} launch a_in/(vc^2/r) ${fmt(run.launchRatio, 3)} launch ${SELF_CONSISTENT ? 'self-consistent' : 'analytic'} wall ${run.wall.toFixed(0)}s${cut}`,
+    `seed ${run.seed} variant ${run.name}: halo members ${run.members} r90 ${fmt(run.r90, 1)} BH-in-r90 ${hole} pruned ${run.pruned} Rd ${fmt(run.rd, 1)} vc(Rd) ${fmt(run.vcRd, 3)} period ${fmt(run.period, 1)}s core-offset/vc(Rd) ${fmt(run.coreOffset, 3)} probes ${run.probes} probe-mass ${fmt(run.probeMass, 1)} enclosed-mass-in-Rd ${fmt(run.fieldMass, 1)} launch a_in/(vc^2/r) ${fmt(run.launchRatio, 3)} wall ${run.wall.toFixed(0)}s${cut}`,
   )
   console.log(tableHeader())
   for (const values of seriesOf(run)) {
@@ -985,68 +999,47 @@ function firstBelow(rows: Sample[], pick: (row: Sample) => number, threshold: nu
 }
 
 function atCheckpoint(group: VariantRun[], t: number, pick: (row: Sample) => number): number {
-  return median(group.map((r) => {
-    const row = r.rows.find((x) => x.t === t)
-    return row === undefined ? NaN : pick(row)
-  }))
+  return median(
+    group.map((r) => {
+      const row = r.rows.find((x) => x.t === t)
+      return row === undefined ? NaN : pick(row)
+    }),
+  )
 }
 
-const METRICS: { label: string; pick: (row: Sample) => number }[] = [
-  { label: 'v/sig_local frame a (field centre)', pick: (row) => row.a.vOverSigma },
-  { label: 'v/sig_local frame b (probe CM)', pick: (row) => row.b.vOverSigma },
-]
-
-function aggregate(runs: VariantRun[]): void {
-  const specs = VARIANTS.filter((spec) => runs.some((r) => r.name === spec.name && r.available))
-  for (const spec of specs) {
+function summarize(runs: VariantRun[]): void {
+  for (const spec of VARIANTS) {
     const group = runs.filter((r) => r.name === spec.name && r.available)
-    const seeds = group.map((r) => r.seed).join(',')
-    const capped = group.filter((r) => r.truncatedAt !== null).map((r) => `seed ${r.seed} at ${r.truncatedAt}s`)
-    console.log(
-      `variant ${spec.name} median over seeds [${seeds}]  period ${fmt(median(group.map((r) => r.period)), 1)}s  vc(Rd) ${fmt(median(group.map((r) => r.vcRd)), 3)}  core-offset ${fmt(median(group.map((r) => r.coreOffset)), 3)}  pruned ${fmt(median(group.map((r) => r.pruned)), 0)}  enclosed-mass-in-Rd ${fmt(median(group.map((r) => r.fieldMass)), 1)}  probe-mass ${fmt(median(group.map((r) => r.probeMass)), 1)}  wall-capped: ${capped.length === 0 ? 'none' : capped.join('; ')}`,
-    )
-    console.log(tableHeader())
-    const all = group.map(seriesOf)
-    const length = Math.max(...group.map((r) => r.rows.length))
-    for (let k = 0; k < length; k++) {
-      const present = all.filter((s) => s.length > k)
-      const values = CELLS.map((_, c) => median(present.map((s) => s[k][c])))
-      console.log(tableLine(values))
+    if (group.length === 0) {
+      continue
     }
-    for (const metric of METRICS) {
-      for (const threshold of THRESHOLDS) {
-        const times = group.map((r) => firstBelow(r.rows, (row) => metric.pick(row), threshold))
-        const orbits = group.map((r, k) => (Number.isFinite(times[k]) ? times[k] / r.period : Infinity))
-        console.log(
-          `  first ${metric.label} < ${threshold}: median ${fmtSeconds(median(times))} = ${fmt(median(orbits), 2)} orbits at R_d (per seed ${times.map(fmtSeconds).join(', ')}; orbits ${orbits.map((o) => fmt(o, 2)).join(', ')})`,
-        )
-      }
+    const seeds = group.map((r) => r.seed).join(',')
+    const pickB = (row: Sample): number => row.b.vOverSigma
+    const pickA = (row: Sample): number => row.a.vOverSigma
+    console.log(`${spec.name} seeds [${seeds}]  Rd ${fmt(median(group.map((r) => r.rd)), 1)}  period ${fmt(median(group.map((r) => r.period)), 1)}s  probe-mass ${fmt(median(group.map((r) => r.probeMass)), 1)}  enclosed-in-Rd ${fmt(median(group.map((r) => r.fieldMass)), 1)}  launch-ratio ${fmt(median(group.map((r) => r.launchRatio)), 3)}  pruned ${fmt(median(group.map((r) => r.pruned)), 0)}`)
+    console.log(`  frame b (probe CM) v/sig at t=0 median ${fmt(atCheckpoint(group, 0, pickB), 2)}`)
+    for (const threshold of THRESHOLDS) {
+      const times = group.map((r) => firstBelow(r.rows, pickB, threshold))
+      const orbits = group.map((r, k) => (Number.isFinite(times[k]) ? times[k] / r.period : Infinity))
+      console.log(`  b v/sig < ${threshold}: median ${fmtSeconds(median(times))} = ${fmt(median(orbits), 2)} orb  per-seed ${times.map(fmtSeconds).join(' ')}  orbits ${orbits.map((o) => fmt(o, 2)).join(' ')}`)
+    }
+    for (const threshold of [1.0]) {
+      const times = group.map((r) => firstBelow(r.rows, pickA, threshold))
+      console.log(`  a v/sig < ${threshold}: median ${fmtSeconds(median(times))}  per-seed ${times.map(fmtSeconds).join(' ')}`)
     }
     for (const t of SUMMARY_TIMES) {
       console.log(
-        `  at ${t} s medians over seeds: inR90 ${fmt(atCheckpoint(group, t, (row) => row.inR90), 3)}  rHalf ${fmt(atCheckpoint(group, t, (row) => row.rHalf), 1)}  a.v/s ${fmt(atCheckpoint(group, t, (row) => row.a.vOverSigma), 2)}  b.v/s ${fmt(atCheckpoint(group, t, (row) => row.b.vOverSigma), 2)}  a.vrR ${fmt(atCheckpoint(group, t, (row) => row.a.vrRms), 3)}  b.vrR ${fmt(atCheckpoint(group, t, (row) => row.b.vrRms), 3)}  offset ${fmt(atCheckpoint(group, t, (row) => row.offset), 3)}`,
+        `  t=${t}: b v/sig ${fmt(atCheckpoint(group, t, pickB), 2)}  a v/sig ${fmt(atCheckpoint(group, t, pickA), 2)}  inR90(b) ${fmt(atCheckpoint(group, t, (row) => row.inR90), 3)}  rHalf(b) ${fmt(atCheckpoint(group, t, (row) => row.rHalf), 1)}  survivors ${fmt(atCheckpoint(group, t, (row) => row.survivors), 0)}`,
       )
     }
+    const survivorsEnd = group.map((r) => r.rows[r.rows.length - 1].survivors)
     const finals = group.map((r) => r.rows[r.rows.length - 1].losses)
     const pool = (pick: (t: Tally) => number): number => finals.reduce((sum, t) => sum + pick(t), 0)
-    const pp = pool((t) => t.ssProbePair)
-    const po = pool((t) => t.ssProbeOther)
-    const bh = pool((t) => t.blackHole)
-    const other = pool((t) => t.other)
-    const total = 2 * pp + po + bh + other
-    const share = (count: number): string => (total > 0 ? `${((100 * count) / total).toFixed(1)}%` : 'n/a')
-    const residual = Math.max(...group.map((r) => Math.max(...r.rows.map((row) => Math.abs(r.probes - row.survivors - lossTotal(row.losses))))))
-    const pooledStarSeconds = group.reduce((sum, r) => sum + starSecondsOf(r), 0)
-    const pooledDisc = pool((t) => t.discAll)
-    const perSeedRate = group.map((r) => {
-      const seconds = starSecondsOf(r)
-      return seconds > 0 ? r.rows[r.rows.length - 1].losses.discAll / (seconds / 100) : NaN
-    })
+    const events = pool((t) => t.ssProbePair + t.ssProbeOther)
+    const removals = pool((t) => 2 * t.ssProbePair + t.ssProbeOther + t.blackHole + t.other)
+    const starSeconds = group.reduce((sum, r) => sum + starSecondsOf(r), 0)
     console.log(
-      `  losses over all seeds (final checkpoint, pooled): total ${total}  star-star p-p ${pp} (${share(2 * pp)} of losses as probe stars)  star-star p-x ${po} (${share(po)})  BH-absorbed ${bh} (${share(bh)})  other ${other} (${share(other)})  star-star share ${share(2 * pp + po)}`,
-    )
-    console.log(
-      `  disc star-star collisions (CM inside probe r90), pooled: ${pooledDisc} in ${fmt(pooledStarSeconds / 100, 0)} probe-star*100s; per star per 100 s pooled ${fmt(pooledDisc / (pooledStarSeconds / 100), 3)}, median per seed ${fmt(median(perSeedRate), 3)}; loss-ledger residual max ${residual}`,
+      `  survivors at end per seed ${survivorsEnd.join(' ')} (median ${fmt(median(survivorsEnd), 0)}); collisions ${events} (probe-probe ${pool((t) => t.ssProbePair)}, probe-other ${pool((t) => t.ssProbeOther)}); removals ${removals}; collisions per star per 100 s ${fmt(events / (starSeconds / 100), 4)}; wall-capped ${group.filter((r) => r.truncatedAt !== null).map((r) => `seed ${r.seed} at ${r.truncatedAt}s`).join('; ') || 'none'}`,
     )
   }
 }
@@ -1061,21 +1054,18 @@ function runSeed(seed: number): VariantRun[] {
   const scan = createGameRegion(seed)
   scan.restore(snapshot)
   const candidates = halos(scan.bodies, Kind.DarkMatter, HALO_LINKING, HALO_MIN_MEMBERS).map((h) => candidateOf(scan.bodies, h))
-  const bhFree = candidates.findIndex((c) => c.hole === null)
   console.log(
-    `seed ${seed} at t=${PRE_SECONDS}s: halos ${candidates.length} members [${candidates.map((c) => c.halo.members.length).join(' ')}] BH-in-r90 [${candidates.map((c) => (c.hole === null ? 'none' : fmt(c.hole, 1))).join(' ')}] B target ${bhFree < 0 ? 'n/a' : bhFree === 0 ? 'same as main (largest halo is BH-free)' : `halo index ${bhFree}`}`,
+    `seed ${seed} at t=${PRE_SECONDS}s: halos ${candidates.length} members [${candidates.map((c) => c.halo.members.length).join(' ')}] BH-in-r90 [${candidates.map((c) => (c.hole === null ? 'none' : fmt(c.hole, 1))).join(' ')}]`,
   )
   const runs = ACTIVE.map((spec) => {
-    const candidate = spec.pick === 'main' ? candidates[0] : bhFree >= 0 ? candidates[bhFree] : undefined
-    const run = runVariant(seed, snapshot, spec, candidate)
+    const run = runVariant(seed, snapshot, spec, candidates[0])
     printRun(run)
     if (OUT !== undefined) {
       appendFileSync(OUT, `probe-json ${JSON.stringify(run)}\n`)
     }
     return run
   })
-  const steps = Math.round(PRE_SECONDS / GAME_SIM.dt) + ACTIVE.length * Math.round(POST_SECONDS / GAME_SIM.dt)
-  console.log(`seed ${seed} wall ${((performance.now() - started) / 1000).toFixed(1)} s, approx ${((performance.now() - started) / steps).toFixed(2)} ms/step`)
+  console.log(`seed ${seed} wall ${((performance.now() - started) / 1000).toFixed(1)} s`)
   return runs
 }
 
@@ -1088,11 +1078,11 @@ if (MERGE !== undefined) {
       }
     }
   }
-  aggregate(runs)
+  summarize(runs)
 } else {
   const all: VariantRun[] = []
   for (const seed of SEEDS) {
     all.push(...runSeed(seed))
   }
-  aggregate(all)
+  summarize(all)
 }
