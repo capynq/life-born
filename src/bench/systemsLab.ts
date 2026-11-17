@@ -104,7 +104,7 @@ export function runSystemsLab(): void {
   }
 
   const layout = (): void => {
-    const size = presenter.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio)
+    const size = presenter.resize(window.innerWidth, window.innerHeight)
     const artW = size.artW
     const artH = size.artH
     fb.resize(artW, artH)

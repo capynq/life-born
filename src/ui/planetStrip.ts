@@ -170,7 +170,6 @@ export class PlanetStrip {
   private key = Number.NaN
   private starSeed = 0
   private count = 0
-  private dpr = 0
   private queued = false
 
   constructor(parent: HTMLElement, onSelect: (index: number) => void) {
@@ -200,7 +199,6 @@ export class PlanetStrip {
       this.statuses[k] = system.statuses?.[k] ?? 'present'
     }
     this.count = count
-    this.fit()
     while (this.slots.length < count) {
       this.slots.push(this.createSlot(this.slots.length))
     }
@@ -239,7 +237,7 @@ export class PlanetStrip {
     canvas.setAttribute('aria-hidden', 'true')
     button.append(canvas, element('span', 'strip-cap', planetLetter(index)))
     const presenter = new Presenter(canvas)
-    presenter.resize(SLOT_CSS_SIZE, SLOT_CSS_SIZE, this.dpr)
+    presenter.resize(SLOT_CSS_SIZE, SLOT_CSS_SIZE)
     const slot: Slot = {
       button,
       canvas,
@@ -372,17 +370,5 @@ export class PlanetStrip {
     }
     this.queued = true
     requestAnimationFrame(this.tick)
-  }
-
-  private fit(): void {
-    const dpr = window.devicePixelRatio || 1
-    if (dpr === this.dpr) {
-      return
-    }
-    this.dpr = dpr
-    for (const slot of this.slots) {
-      slot.presenter.resize(SLOT_CSS_SIZE, SLOT_CSS_SIZE, dpr)
-      slot.seed = NO_SEED
-    }
   }
 }

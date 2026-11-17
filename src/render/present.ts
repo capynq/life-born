@@ -19,7 +19,6 @@ export class Presenter {
   private readonly bloomContext: CanvasRenderingContext2D
   private artImage: ImageData | null = null
   private bloomImage: ImageData | null = null
-  private dpr = 1
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -30,12 +29,13 @@ export class Presenter {
     this.bloomContext = requireContext(this.bloomCanvas)
   }
 
-  resize(cssWidth: number, cssHeight: number, dpr: number): { artW: number; artH: number } {
-    this.canvas.width = Math.round(cssWidth * dpr)
-    this.canvas.height = Math.round(cssHeight * dpr)
-    this.dpr = dpr
+  resize(cssWidth: number, cssHeight: number): { artW: number; artH: number } {
     const artW = Math.ceil(cssWidth / ART_SCALE)
     const artH = Math.ceil(cssHeight / ART_SCALE)
+    this.canvas.width = artW
+    this.canvas.height = artH
+    this.canvas.style.width = `${artW * ART_SCALE}px`
+    this.canvas.style.height = `${artH * ART_SCALE}px`
     this.artFor(artW, artH)
     return { artW, artH }
   }
@@ -46,9 +46,8 @@ export class Presenter {
     this.artContext.putImageData(art, 0, 0)
 
     const ctx = this.display
-    ctx.imageSmoothingEnabled = false
     ctx.globalCompositeOperation = 'source-over'
-    ctx.drawImage(this.artCanvas, 0, 0, fb.width * ART_SCALE * this.dpr, fb.height * ART_SCALE * this.dpr)
+    ctx.drawImage(this.artCanvas, 0, 0)
 
     if (bloom.width === 0 || bloom.height === 0) {
       return
@@ -60,13 +59,7 @@ export class Presenter {
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
     ctx.globalCompositeOperation = 'lighter'
-    ctx.drawImage(
-      this.bloomCanvas,
-      0,
-      0,
-      bloom.width * bloom.factor * ART_SCALE * this.dpr,
-      bloom.height * bloom.factor * ART_SCALE * this.dpr,
-    )
+    ctx.drawImage(this.bloomCanvas, 0, 0, bloom.width * bloom.factor, bloom.height * bloom.factor)
     ctx.globalCompositeOperation = 'source-over'
   }
 

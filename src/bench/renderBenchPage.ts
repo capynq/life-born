@@ -33,7 +33,7 @@ export function mountRenderBench(): void {
 function startFrameReadout(canvas: HTMLCanvasElement, readout: HTMLElement): void {
   const presenter = new Presenter(canvas)
   const bloom = new Bloom(4)
-  const size = presenter.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio)
+  const size = presenter.resize(window.innerWidth, window.innerHeight)
   const fb = new Framebuffer(size.artW, size.artH)
   const planet = samplePlanet('temperate', DEMO_SEED)
   const base = generateSurface(planet, 'temperate', DEMO_SEED)

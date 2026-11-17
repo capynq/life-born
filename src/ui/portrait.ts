@@ -136,7 +136,6 @@ export class PlanetPortrait {
   private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 }, clouds: true }
   private planet: PlanetSpec | null = null
   private tilt = 0
-  private dpr = 0
   private dirty = true
   private lastClimate: Climate | null = null
   private lastMs = Number.NEGATIVE_INFINITY
@@ -151,7 +150,7 @@ export class PlanetPortrait {
     this.canvas.setAttribute('role', 'img')
     this.canvas.setAttribute('aria-label', 'Planet portrait')
     this.presenter = new Presenter(this.canvas)
-    this.fit()
+    this.presenter.resize(PORTRAIT_CSS_SIZE, PORTRAIT_CSS_SIZE)
   }
 
   show(planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number): void {
@@ -182,9 +181,6 @@ export class PlanetPortrait {
     if (nowMs - this.lastMs < FRAME_MS) {
       return
     }
-    if (window.devicePixelRatio !== this.dpr) {
-      this.fit()
-    }
     const opts = this.globeOptions
     opts.rotation = rotation
     opts.lightDir.x = light.x
@@ -212,9 +208,4 @@ export class PlanetPortrait {
     return phase - Math.floor(phase)
   }
 
-  private fit(): void {
-    this.dpr = window.devicePixelRatio || 1
-    this.presenter.resize(PORTRAIT_CSS_SIZE, PORTRAIT_CSS_SIZE, this.dpr)
-    this.dirty = true
-  }
 }

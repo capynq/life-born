@@ -86,7 +86,7 @@ export function runStellarLab(): void {
   })
 
   const layout = (): void => {
-    const size = presenter.resize(window.innerWidth, window.innerHeight, window.devicePixelRatio)
+    const size = presenter.resize(window.innerWidth, window.innerHeight)
     artW = size.artW
     artH = size.artH
     scene.resize(artW, artH)
