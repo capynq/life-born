@@ -46,7 +46,7 @@ export const ACCRETION = {
   dustDust: 'merge' as 'merge' | 'none',
 } as const
 
-export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4 } as const
+export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4, theta: 1.3 } as const
 
 export const COSMIC = {
   radius: 1200,
@@ -106,6 +106,7 @@ export const STELLAR = {
 export const COOLING = {
   radius: 40,
   rate: 1.5,
+  rateHz: 10,
   minDarkMass: 0,
   haloDrag: 0.2,
   haloDragMode: 'radial' as 'full' | 'radial',

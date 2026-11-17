@@ -14,7 +14,7 @@ import { stellarEvolutionFeature } from '../features/stellarEvolution'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
 import { fuelOf } from '../features/stellarFuel'
-import { AutoGravity } from '../sim/autoGravity'
+import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
 import { Kind } from '../sim/bodies'
 import type { FrameData, FrameStats, ToWorker } from './protocol'
 
@@ -24,7 +24,7 @@ export interface GameRegionOptions {
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
   const off = new Set(options.disable ?? [])
-  const region = new Region(seed, GAME_SIM, { solver: new AutoGravity() })
+  const region = new Region(seed, GAME_SIM, { solver: new AutoGravity(TREE_THRESHOLD, GAME_SIM.theta) })
   const features: Feature[] = [
     cosmicBangFeature,
     expansionFeature(),

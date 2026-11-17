@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { SIM } from '../src/config'
+import { GAME_SIM, SIM } from '../src/config'
 import { Region } from '../src/engine/region'
 import { AutoGravity, TREE_THRESHOLD } from '../src/sim/autoGravity'
 import { BarnesHutGravity } from '../src/sim/barnesHut'
@@ -161,6 +161,17 @@ describe('BarnesHutGravity', () => {
     expect(solver.lastMode).toBe('direct')
     solver.compute(cloud(new Rng(1), TREE_THRESHOLD), G, SOFTENING)
     expect(solver.lastMode).toBe('tree')
+  })
+
+  test('the theta knob reaches the tree: GAME_SIM.theta matches the default, another theta changes forces', () => {
+    const bodies = cloud(new Rng(5), 600)
+    const defaults = solve(new AutoGravity(), bodies)
+    const configured = solve(new AutoGravity(TREE_THRESHOLD, GAME_SIM.theta), bodies)
+    const wider = solve(new AutoGravity(TREE_THRESHOLD, 1.5), bodies)
+    expect(Array.from(configured.ax)).toEqual(Array.from(defaults.ax))
+    expect(Array.from(configured.ay)).toEqual(Array.from(defaults.ay))
+    const diff = Array.from(wider.ax).reduce((max, v, i) => Math.max(max, Math.abs(v - configured.ax[i])), 0)
+    expect(diff).toBeGreaterThan(0)
   })
 
   test('tree-driven rotating disc keeps energy drift within 2% over 600 steps', () => {

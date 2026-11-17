@@ -122,11 +122,13 @@ export function coolGrid(
   }
 }
 
-const coolingSystem: System = {
+export const coolingSystem: System = {
   id: 'cooling.damp',
   phase: 'post',
   order: 30,
-  rateHz: 10,
+  get rateHz(): number | undefined {
+    return COOLING.rateHz > 0 ? COOLING.rateHz : undefined
+  },
   update(region: Region, dt: number): void {
     const { bodies } = region
     const mask = feedbackMask(region)

@@ -60,6 +60,8 @@ override('CAP_GROWTH', DUST_CAP, 'growth')
 override('SF_MIN_DARK', STAR_FORMATION, 'minDarkMass')
 override('DARK_RADIUS', STAR_FORMATION, 'darkRadius')
 override('COOL_MIN_DARK', COOLING, 'minDarkMass')
+override('COOL_HZ', COOLING, 'rateHz')
+override('THETA', GAME_SIM, 'theta')
 override('INFLOW_TARGETS', INFLOW, 'targets')
 override('HALO_DISTANCE', INFLOW, 'haloDistance')
 override('BOUND_FACTOR', INFLOW, 'boundFactor')
@@ -884,7 +886,8 @@ function knobSummary(): string {
     `starHitScale ${ACCRETION.starHitScale} starStick ${ACCRETION.starStick}`,
     `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale} formMass ${BLACK_HOLE.formationMass} retain ${BLACK_HOLE.retain} jetSpeed ${BLACK_HOLE.jetSpeedFactor} jetSpread ${BLACK_HOLE.jetSpread} jetPrecess ${BLACK_HOLE.jetPrecess}`,
     `star-formation minDark ${STAR_FORMATION.minDarkMass} darkRadius ${STAR_FORMATION.darkRadius}`,
-    `cooling minDark ${COOLING.minDarkMass} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
+    `cooling minDark ${COOLING.minDarkMass} rateHz ${COOLING.rateHz} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
+    `solver theta ${GAME_SIM.theta}`,
     `inflow mode ${INFLOW.mode} speed ${INFLOW.speedMode} baseRate ${INFLOW.baseRate} targets ${INFLOW.targets} haloDistance ${INFLOW.haloDistance} bound ${INFLOW.boundFactor} spin ${INFLOW.spinFactor}`,
     `gas ${COSMIC.gasCount} dust-dust ${ACCRETION.dustDust} cooling ${COOLING.mode} cell ${COOLING.cell} gridRate ${COOLING.gridRate}`,
     `feedback radius ${FEEDBACK.radius} age ${FEEDBACK.age}`,
