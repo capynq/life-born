@@ -10,11 +10,17 @@ const HALO_BASE = 4
 const HALO_PER_PIXEL = 3
 const HALO_MASS_GAIN = 0.4
 const HALO_MASS_BASE = 0.3
-const TWINKLE_RATE = 2 * Math.PI
-const TWINKLE_THRESHOLD = 0.97
+const TAU = 2 * Math.PI
+const TWINKLE_PERIOD_S = 3.5
+const TWINKLE_PERIOD_SPREAD = 0.4
+const TWINKLE_SALT = 0x7e11
+const TWINKLE_THRESHOLD = 0.99
+const TWINKLE_TONE_AMP = 0.08
 const TWINKLE_ARM = 2
 const GIANT_SCALE = 2.5
-const GIANT_PULSE_PERIOD = 3
+const GIANT_PULSE_PERIOD = 5
+const GIANT_PULSE_SPREAD = 0.3
+const GIANT_PULSE_SALT = 0x3c6e
 const GIANT_PULSE_DEPTH = 0.1
 const GIANT_TONE = 0.12
 const GIANT_HALO_BASE = 6
@@ -57,8 +63,27 @@ export function starCorePx(radiusPx: number): number {
   return Math.max(1, Math.min(radiusPx, STAR_CORE_CAP_PX))
 }
 
-export function giantPulse(realTime: number): number {
-  return 1 + GIANT_PULSE_DEPTH * Math.sin((2 * Math.PI * realTime) / GIANT_PULSE_PERIOD)
+function unitHash(id: number, salt: number): number {
+  return hash32(id, salt) * UINT32_SCALE
+}
+
+export function twinkleAngle(id: number, realTime: number): number {
+  const period = TWINKLE_PERIOD_S * (1 + TWINKLE_PERIOD_SPREAD * (2 * unitHash(id, TWINKLE_SALT) - 1))
+  return (TAU * realTime) / period + TAU * unitHash(id, TWINKLE_SALT + 1)
+}
+
+export function twinkleWave(id: number, realTime: number): number {
+  return Math.sin(twinkleAngle(id, realTime))
+}
+
+export function twinkleBright(id: number, realTime: number): boolean {
+  return twinkleWave(id, realTime) > TWINKLE_THRESHOLD
+}
+
+export function giantPulse(realTime: number, id = 0): number {
+  const period = GIANT_PULSE_PERIOD * (1 + GIANT_PULSE_SPREAD * (2 * unitHash(id, GIANT_PULSE_SALT) - 1))
+  const phase = TAU * unitHash(id, GIANT_PULSE_SALT + 1)
+  return 1 + GIANT_PULSE_DEPTH * Math.sin((TAU * realTime) / period + phase)
 }
 
 export function giantCorePx(radiusPx: number, pulse: number): number {
@@ -72,9 +97,11 @@ export function drawStar(
   radiusPx: number,
   mass: number,
   realTime: number,
+  id: number,
 ): void {
   const core = starCorePx(radiusPx)
-  rampCircle(fb, sx, sy, core, RAMP.star, starTone(mass))
+  const wave = twinkleWave(id, realTime)
+  rampCircle(fb, sx, sy, core, RAMP.star, starTone(mass) + TWINKLE_TONE_AMP * wave)
   emitDisc(
     fb,
     sx,
@@ -83,7 +110,7 @@ export function drawStar(
     C.starYellow,
     HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + mass),
   )
-  if (Math.sin(realTime * TWINKLE_RATE + mass) > TWINKLE_THRESHOLD) {
+  if (wave > TWINKLE_THRESHOLD) {
     drawTwinkle(fb, sx, sy, TWINKLE_ARM + core)
   }
 }
@@ -104,8 +131,9 @@ export function drawGiant(
   radiusPx: number,
   life: number,
   realTime: number,
+  id: number,
 ): void {
-  const pulse = giantPulse(realTime)
+  const pulse = giantPulse(realTime, id)
   const core = giantCorePx(radiusPx, pulse)
   rampCircle(fb, sx, sy, core, RAMP.star, GIANT_TONE)
   const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))

@@ -281,9 +281,9 @@ export class SceneRenderer {
       switch (kind) {
         case Kind.Star:
           if (view.flags && view.flags[i] & Flag.Giant) {
-            drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime)
+            drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, view.id ? view.id[i] : i)
           } else {
-            drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime)
+            drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, view.id ? view.id[i] : i)
           }
           break
         case Kind.WhiteDwarf:
