@@ -1,0 +1,142 @@
+import { describe, expect, test } from 'bun:test'
+import { Kind } from '../src/sim/bodies'
+import { cardLines, planetLetter } from '../src/ui/describe'
+import {
+  habitableMark,
+  slotCount,
+  slotPlacement,
+  slotStyleFor,
+  slotTooltip,
+  STRIP_MAX_SLOTS,
+  UpgradeSchedule,
+} from '../src/ui/planetStrip'
+
+describe('slot count and wrapping', () => {
+  test('one slot per planet, capped at eight', () => {
+    expect(slotCount(0)).toBe(0)
+    expect(slotCount(3)).toBe(3)
+    expect(slotCount(8)).toBe(STRIP_MAX_SLOTS)
+    expect(slotCount(11)).toBe(STRIP_MAX_SLOTS)
+  })
+
+  test('slots fill rows of four in orbit order', () => {
+    expect(slotPlacement(0)).toEqual({ row: 0, col: 0 })
+    expect(slotPlacement(3)).toEqual({ row: 0, col: 3 })
+    expect(slotPlacement(4)).toEqual({ row: 1, col: 0 })
+    expect(slotPlacement(7)).toEqual({ row: 1, col: 3 })
+  })
+})
+
+describe('habitable mark', () => {
+  test('ocean and temperate worlds in the zone are the strong mark', () => {
+    expect(habitableMark({ inHabitableZone: true, cls: 'ocean' })).toBe('habitable')
+    expect(habitableMark({ inHabitableZone: true, cls: 'temperate' })).toBe('habitable')
+  })
+
+  test('other planets in the zone get the dim mark', () => {
+    expect(habitableMark({ inHabitableZone: true, cls: 'lava' })).toBe('zone')
+    expect(habitableMark({ inHabitableZone: true, cls: 'barren' })).toBe('zone')
+  })
+
+  test('planets outside the zone get no mark, even when ocean', () => {
+    expect(habitableMark({ inHabitableZone: false, cls: 'ocean' })).toBe('none')
+    expect(habitableMark({ inHabitableZone: false, cls: 'frozen' })).toBe('none')
+  })
+
+  test('lost or engulfed planets get no mark', () => {
+    expect(habitableMark({ inHabitableZone: true, cls: 'temperate' }, 'lost')).toBe('none')
+    expect(habitableMark({ inHabitableZone: true, cls: 'ocean' }, 'engulfed')).toBe('none')
+  })
+})
+
+describe('status render paths', () => {
+  test('present slots draw a solid disc with no cross or note', () => {
+    expect(slotStyleFor('present')).toEqual({ filled: true, cross: false, note: '' })
+  })
+
+  test('lost slots draw a dim outline with a cross and the lost note', () => {
+    expect(slotStyleFor('lost')).toEqual({ filled: false, cross: true, note: 'lost' })
+  })
+
+  test('engulfed slots draw a dim outline with a cross and the engulfed note', () => {
+    expect(slotStyleFor('engulfed')).toEqual({ filled: false, cross: true, note: 'engulfed by its star' })
+  })
+
+  test('tooltip reads planet name, class, temperature and status note', () => {
+    const state = { cls: 'ocean' as const, tempK: 281.4 }
+    expect(slotTooltip('LB-9193 c', state)).toBe('LB-9193 c · OCEAN WORLD · 281 K')
+    expect(slotTooltip('LB-9193 c', state, 'lost')).toBe('LB-9193 c · OCEAN WORLD · 281 K · lost')
+    expect(slotTooltip('LB-9193 b', state, 'engulfed')).toBe('LB-9193 b · OCEAN WORLD · 281 K · engulfed by its star')
+  })
+})
+
+describe('progressive upgrade schedule', () => {
+  test('upgrades one slot per step, in order, then stops', () => {
+    const schedule = new UpgradeSchedule()
+    schedule.markAll(3)
+    const seen: number[] = []
+    const upgrade = (index: number): void => {
+      seen.push(index)
+    }
+    expect(schedule.step(upgrade)).toBe(true)
+    expect(seen).toEqual([0])
+    expect(schedule.step(upgrade)).toBe(true)
+    expect(schedule.step(upgrade)).toBe(false)
+    expect(seen).toEqual([0, 1, 2])
+    expect(schedule.remaining).toBe(0)
+    expect(schedule.step(upgrade)).toBe(false)
+    expect(seen).toEqual([0, 1, 2])
+  })
+
+  test('clearing on a selection change drops pending work, then a fresh mark restarts it', () => {
+    const schedule = new UpgradeSchedule()
+    schedule.markAll(4)
+    schedule.step(() => undefined)
+    schedule.clear()
+    expect(schedule.remaining).toBe(0)
+    const seen: number[] = []
+    schedule.markAll(2)
+    schedule.step((index) => {
+      seen.push(index)
+    })
+    schedule.step((index) => {
+      seen.push(index)
+    })
+    expect(seen).toEqual([0, 1])
+  })
+
+  test('a single marked slot is upgraded once', () => {
+    const schedule = new UpgradeSchedule()
+    schedule.mark(5)
+    const seen: number[] = []
+    expect(schedule.step((index) => seen.push(index))).toBe(false)
+    expect(seen).toEqual([5])
+  })
+})
+
+describe('designation in the star card', () => {
+  test('star card title is the system designation and the kind line carries the id', () => {
+    const lines = cardLines(Kind.Star, 2194, 14.2, 0, 0, 0, 0, 0, 0, 0, 'LB-9193')
+    expect(lines.title).toBe('LB-9193')
+    expect(lines.kind).toBe('STAR · #2194')
+    expect(lines.stage).toBe('STAGE main sequence')
+  })
+
+  test('star card without a designation keeps the kind and id title', () => {
+    const lines = cardLines(Kind.Star, 42, 14.23, 3, 4, 10.4, -2.6)
+    expect(lines.title).toBe('STAR #42')
+    expect(lines.kind).toBeUndefined()
+  })
+
+  test('planet letters run in orbit order from b', () => {
+    expect(planetLetter(0)).toBe('b')
+    expect(planetLetter(1)).toBe('c')
+    expect(planetLetter(7)).toBe('i')
+  })
+
+  test('non-star bodies keep the kind and id title', () => {
+    const lines = cardLines(Kind.Comet, 7, 1, 0, 0, 0, 0)
+    expect(lines.title).toBe('COMET #7')
+    expect(lines.kind).toBeUndefined()
+  })
+})

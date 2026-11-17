@@ -16,9 +16,11 @@ const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
 
 const SECONDS_PER_MINUTE = 60
 const SECONDS_PER_HOUR = 3600
+const FIRST_PLANET_CODE = 'b'.charCodeAt(0)
 
 export interface CardLines {
   title: string
+  kind?: string
   mass: string
   speed: string
   position: string
@@ -26,6 +28,10 @@ export interface CardLines {
   stage?: string
   life?: string
   remnant?: string
+}
+
+export function planetLetter(index: number): string {
+  return String.fromCharCode(FIRST_PLANET_CODE + index)
 }
 
 export function isGiant(kind: number, flags: number): boolean {
@@ -96,9 +102,10 @@ export function cardLines(
   flags = 0,
   age = 0,
   life = 0,
+  designation?: string,
 ): CardLines {
   const lines: CardLines = {
-    title: `${kindName(kind, flags)} #${id}`,
+    title: kind === Kind.Star && designation !== undefined ? designation : `${kindName(kind, flags)} #${id}`,
     mass: `MASS ${mass.toFixed(1)}`,
     speed: `SPEED ${Math.hypot(vx, vy).toFixed(1)}`,
     position: `POSITION ${Math.round(x)}, ${Math.round(y)}`,
@@ -109,6 +116,9 @@ export function cardLines(
     lines.stage = `STAGE ${stage}`
   }
   if (kind === Kind.Star) {
+    if (designation !== undefined) {
+      lines.kind = `${kindName(kind, flags)} · #${id}`
+    }
     lines.life = lifeLabel(life)
   }
   if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {

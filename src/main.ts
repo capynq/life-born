@@ -1,12 +1,14 @@
 import './ui/style.css'
 import { ART_SCALE, COSMIC } from './config'
 import { Kind } from './sim/bodies'
-import { Camera, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
+import { Camera, FollowCentre, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
 import { C } from './render/palette'
 import { pickTarget, type PickHit } from './render/pick'
 import { Presenter } from './render/present'
 import { SceneRenderer, clampedRadiusPx, type BodyMarker, type SceneState } from './render/scene'
 import { planetAnchorInto, planetRadiusPx, type Point } from './render/planets'
+import { followStats, type ProbeSample, type ProbeStats } from './render/followProbe'
+import { FrameClock } from './render/frameClock'
 import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
@@ -21,7 +23,7 @@ import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor } from './render/effects'
 import { actionForKey, type Action } from './ui/actions'
-import { cardLines, describe as describeBody, galaxyCardLines, kindName, planetCardLines, systemSummary } from './ui/describe'
+import { cardLines, describe as describeBody, galaxyCardLines, planetCardLines, systemSummary } from './ui/describe'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
 import { LiveMeasure, emptyLive, type LiveGalaxy } from './galaxies/measure'
 import { layoutGalaxyLabels, type GalaxyLabel } from './galaxies/labels'
@@ -53,9 +55,6 @@ import { Selection, indexOfId } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 
-const MAX_EXTRAPOLATION_S = 0.05
-const MAX_FRAME_DT_S = 0.1
-const FOLLOW_RATE = 6
 const FIT_FRACTION = 0.45
 const SINGULARITY_CLICK_RADIUS = 14
 const SHOCKWAVE_DURATION = 2.2
@@ -73,6 +72,7 @@ const FPS_SMOOTHING = 0.1
 const SYSTEM_PICK_ALPHA = 0.5
 const RANDOM_SEED_RANGE = 4294967296
 const PLANET_COUNT_INTERVAL_MS = 1000
+const PROBE_SETTLE_MS = 500
 
 const EMPTY_VIEW: BodyView = {
   count: 0,
@@ -80,6 +80,12 @@ const EMPTY_VIEW: BodyView = {
   x: new Float64Array(0),
   y: new Float64Array(0),
   radius: new Float64Array(0),
+}
+
+interface RenderFrame {
+  view: BodyView
+  time: number
+  alpha: number
 }
 
 function requireElement(id: string): HTMLElement {
@@ -148,6 +154,10 @@ function start(): void {
     return
   }
   const client = SimClient.create(params.seed)
+  const clock = new FrameClock()
+  client.onFrame = (frame) => {
+    clock.push(frame)
+  }
 
   const speed = new SpeedControl(speedFromSearch(location.search))
   const lag = new SpeedLag()
@@ -179,6 +189,16 @@ function start(): void {
     onClose: () => {
       clearSelection()
     },
+    onSelectPlanet: (index) => {
+      if (selection.id !== null) {
+        selectPlanet(selection.id, index, systemOfStar(params.seed, selection.id).planets[index].name)
+      }
+    },
+    onBack: () => {
+      if (selection.id !== null) {
+        selectStar(selection.id)
+      }
+    },
   })
   const tooltip = new BodyTooltip(ui)
   const toasts = new Toasts(ui)
@@ -209,6 +229,7 @@ function start(): void {
   const portraitLight: Vec2 = { x: 0, y: 0 }
   let planetCount = 0
   let nextPlanetCountMs = 0
+  let probe: { wanted: number; mode: 'star' | 'planet'; from: number; samples: ProbeSample[]; resolve: (s: ProbeStats) => void } | null = null
 
   let artW = 1
   let artH = 1
@@ -275,22 +296,58 @@ function start(): void {
     selectStar(frame.id[hit.index])
   }
 
-  const aheadSeconds = (frame: FrameData, at: number): number =>
-    Math.min(Math.max(0, at - client.latestReceivedAt) / 1000, MAX_EXTRAPOLATION_S) * frame.effectiveSpeed
+  const followCentre = new FollowCentre()
+  const followOffset: Offset = { dx: 0, dy: 0 }
 
-  const systemTimeOf = (frame: FrameData, at: number): number =>
-    frame.epoch === 'cosmos' ? frame.time + aheadSeconds(frame, at) : frame.time
+  const plainView = (frame: FrameData): BodyView => ({
+    count: frame.count,
+    kind: frame.kind,
+    x: frame.x,
+    y: frame.y,
+    radius: frame.radius,
+    mass: frame.mass,
+    id: frame.id,
+    flags: frame.flags,
+    life: frame.life,
+  })
 
-  const hitAt = (view: BodyView, frame: FrameData, ax: number, ay: number, at: number): PickHit | null =>
+  const renderFrame = (frame: FrameData, at: number): RenderFrame => {
+    const sample = clock.sample(at)
+    if (sample === null || sample.count !== frame.count) {
+      return { view: plainView(frame), time: frame.time, alpha: 1 }
+    }
+    return {
+      view: {
+        count: frame.count,
+        kind: frame.kind,
+        x: sample.x,
+        y: sample.y,
+        radius: frame.radius,
+        mass: frame.mass,
+        id: frame.id,
+        flags: frame.flags,
+        life: frame.life,
+      },
+      time: sample.time,
+      alpha: sample.alpha,
+    }
+  }
+
+  const hitAt = (view: BodyView, frame: FrameData, ax: number, ay: number, at: number, time: number): PickHit | null =>
     pickTarget(
       { count: frame.count, id: frame.id, kind: frame.kind, x: view.x, y: view.y, radius: frame.radius, flags: frame.flags },
       camera,
       ax,
       ay,
-      systemTimeOf(frame, at),
+      time,
       params.seed,
       at / 1000,
     )
+
+  const pickAt = (frame: FrameData, ax: number, ay: number, at: number): PickHit | null => {
+    const rendered = renderFrame(frame, at)
+    return hitAt(rendered.view, frame, ax, ay, at, rendered.time)
+  }
 
   const planetAnchor: Point = { x: 0, y: 0 }
   const planetMarker = (view: BodyView, starIndex: number, starId: number, planetIndex: number, t: number): { marker: BodyMarker; planet: PlanetSpec } => {
@@ -489,7 +546,7 @@ function start(): void {
         clearSelection()
         return
       }
-      const hit = hitAt(frame, frame, ax, ay, now())
+      const hit = pickAt(frame, ax, ay, now())
       if (hit === null) {
         clearSelection()
         return
@@ -499,7 +556,7 @@ function start(): void {
     },
     onDoubleClick: (ax, ay) => {
       const frame = client.latest
-      const hit = frame ? hitAt(frame, frame, ax, ay, now()) : null
+      const hit = frame ? pickAt(frame, ax, ay, now()) : null
       if (!frame || hit === null) {
         backOut()
         return
@@ -522,32 +579,6 @@ function start(): void {
       }
     },
   })
-
-  let scratchX = new Float64Array(0)
-  let scratchY = new Float64Array(0)
-  const extrapolatedView = (frame: FrameData, at: number): BodyView => {
-    const n = frame.count
-    if (scratchX.length < n) {
-      scratchX = new Float64Array(Math.max(n, scratchX.length * 2))
-      scratchY = new Float64Array(scratchX.length)
-    }
-    const ahead = aheadSeconds(frame, at)
-    for (let i = 0; i < n; i++) {
-      scratchX[i] = frame.x[i] + frame.vx[i] * ahead
-      scratchY[i] = frame.y[i] + frame.vy[i] * ahead
-    }
-    return {
-      count: n,
-      kind: frame.kind,
-      x: scratchX,
-      y: scratchY,
-      radius: frame.radius,
-      mass: frame.mass,
-      id: frame.id,
-      flags: frame.flags,
-      life: frame.life,
-    }
-  }
 
   let lastFrameMs = performance.now()
   let fps = 60
@@ -646,14 +677,21 @@ function start(): void {
     }
     galaxyNow = frame && trackedGalaxy !== undefined ? galaxyMeasure.measure(frame, trackedGalaxy.members, galaxyLive) : null
     let view: BodyView = EMPTY_VIEW
+    let systemTime = 0
+    let renderAlpha = 1
     if (frame) {
-      view = epoch === 'cosmos' ? extrapolatedView(frame, at) : frame
+      const rendered = renderFrame(frame, at)
+      view = rendered.view
+      systemTime = rendered.time
+      renderAlpha = rendered.alpha
+    }
+    if (!selection.following || glide.active) {
+      followCentre.release()
     }
 
     let selected: BodyMarker | undefined
     let hover: BodyMarker | undefined
     let labelStarId: number | undefined
-    const systemTime = frame ? systemTimeOf(frame, at) : 0
     const systemAlpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const census = takeCensus(frame)
     const starCount = census.stars
@@ -694,22 +732,24 @@ function start(): void {
           selected = planetMarker(view, index, frame.id[index], planetSel.index, systemTime).marker
         }
         if (selection.following && !glide.active) {
-          const dt = Math.min(MAX_FRAME_DT_S, Math.max(0, elapsedMs) / 1000)
-          const lead = frame.effectiveSpeed / FOLLOW_RATE
-          camera.follow(
-            view.x[index] + frame.vx[index] * lead,
-            view.y[index] + frame.vy[index] * lead,
-            FOLLOW_RATE,
-            dt,
-          )
-          camera.snapToPixels()
+          let tx = view.x[index]
+          let ty = view.y[index]
+          let key = `s${selection.id}`
+          if (planetSel !== null) {
+            const planet = host.planets[planetSel.index]
+            displayOffsetInto(followOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
+            tx += followOffset.dx
+            ty += followOffset.dy
+            key = `p${selection.id}:${planetSel.index}`
+          }
+          followCentre.follow(key, tx, ty, camera, at)
         }
         if (planetSel !== null) {
           const planet = host.planets[planetSel.index]
-          const hostName = `${kindName(Kind.Star, frame.flags[index])} #${frame.id[index]}`
+          const hostName = host.designation
           const mass = frame.mass[index]
           const planetInfo = planetState(planet, mass)
-          card.showPlanet(planetCardLines(planet, planetInfo, hostName, starLight(mass)), selection.following)
+          card.showPlanet(planetCardLines(planet, planetInfo, hostName, starLight(mass)), selection.following, hostName)
           card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, frame.id[index]), planetSel.index, planetInfo.tempK)
           displayOffsetInto(portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
           card.portrait.frame(systemTime, portraitLightInto(portraitLight, portraitOffset), at)
@@ -727,10 +767,12 @@ function start(): void {
               frame.flags[index],
               frame.age[index],
               frame.life[index],
+              host.designation,
             ),
             selection.following,
             false,
             systemSummary(host, states),
+            { key: frame.id[index], starSeed: starSystemSeed(params.seed, frame.id[index]), planets: host.planets, states },
           )
         }
       } else if (trackedGalaxy !== undefined && galaxySel !== null && galaxyNow !== null) {
@@ -739,10 +781,7 @@ function start(): void {
           galaxySel.following,
         )
         if (galaxySel.following && !glide.active) {
-          const dt = Math.min(MAX_FRAME_DT_S, Math.max(0, elapsedMs) / 1000)
-          const lead = frame.effectiveSpeed / FOLLOW_RATE
-          camera.follow(galaxyNow.x + galaxyNow.vx * lead, galaxyNow.y + galaxyNow.vy * lead, FOLLOW_RATE, dt)
-          camera.snapToPixels()
+          followCentre.follow(`g${galaxySel.uid}`, galaxyNow.x, galaxyNow.y, camera, at)
         }
       } else if (selection.id !== null && status === 'absorbed') {
         card.show(null, false, true)
@@ -750,8 +789,35 @@ function start(): void {
         card.hide()
       }
 
+      if (probe !== null && at >= probe.from && index >= 0 && selection.following && !glide.active && systemOfStar(params.seed, frame.id[index]).planets.length > 0) {
+        const k = planetSel !== null ? planetSel.index : 0
+        const pm = planetMarker(view, index, frame.id[index], k, systemTime).marker
+        const starX = camera.worldToScreenX(view.x[index])
+        const starY = camera.worldToScreenY(view.y[index])
+        const planetX = camera.worldToScreenX(pm.x)
+        const planetY = camera.worldToScreenY(pm.y)
+        const sample: ProbeSample = {
+          starX,
+          starY,
+          planetX,
+          planetY,
+          targetX: probe.mode === 'planet' ? planetX : starX,
+          targetY: probe.mode === 'planet' ? planetY : starY,
+          camX: camera.x,
+          camY: camera.y,
+          alpha: renderAlpha,
+          simTime: systemTime,
+          dtMs: elapsedMs,
+        }
+        probe.samples.push(sample)
+        if (probe.samples.length >= probe.wanted) {
+          probe.resolve(followStats(probe.samples))
+          probe = null
+        }
+      }
+
       if (pointer) {
-        const hit = hitAt(view, frame, pointer.x, pointer.y, at)
+        const hit = hitAt(view, frame, pointer.x, pointer.y, at, systemTime)
         if (hit !== null && hit.kind === 'planet') {
           const hovered = planetMarker(view, hit.starIndex, hit.starId, hit.planetIndex, systemTime)
           hover = hovered.marker
@@ -822,8 +888,24 @@ function start(): void {
     requestAnimationFrame(tick)
   }
   if (import.meta.env.DEV) {
-    const debugWindow = window as Window & { __lifeborn?: { selectPlanet(): string | null; selectGalaxy(): string | null } }
+    const debugWindow = window as Window & {
+      __lifeborn?: {
+        selectPlanet(): string | null
+        selectGalaxy(): string | null
+        followProbe(frames: number, mode: 'star' | 'planet'): Promise<ProbeStats>
+      }
+    }
     debugWindow.__lifeborn = {
+      followProbe: (frames: number, mode: 'star' | 'planet'): Promise<ProbeStats> =>
+        new Promise<ProbeStats>((resolve) => {
+          if (mode === 'star') {
+            planetSel = null
+          }
+          if (selection.id !== null && !selection.following) {
+            selection.toggleFollow()
+          }
+          probe = { wanted: frames, mode, from: now() + PROBE_SETTLE_MS, samples: [], resolve }
+        }),
       selectPlanet: (): string | null => {
         const frame = client.latest
         if (!frame || frame.epoch !== 'cosmos') {

@@ -119,6 +119,11 @@ describe('generateSystem', () => {
     expect(planetPeriod(0.03)).toBeLessThan(planetPeriod(0.031))
   })
 
+  test('the innermost planet orbits in at least 3 real seconds at 20x (60 game seconds)', () => {
+    expect(planetPeriod(0.03)).toBeGreaterThanOrEqual(60)
+    expect(planetPeriod(0.03) / 20).toBeGreaterThanOrEqual(3)
+  })
+
   test('the first planet lies in the inner range [0.03, 0.25] for every seed', () => {
     for (let seed = 1; seed <= 500; seed++) {
       const { planets } = generateSystem(seed)

@@ -1,0 +1,364 @@
+import { ART_SCALE } from '../config'
+import { Bloom } from '../render/bloom'
+import { drawGlobe, type GlobeOptions } from '../render/globe'
+import { Framebuffer } from '../render/framebuffer'
+import { C } from '../render/palette'
+import { Presenter } from '../render/present'
+import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
+import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
+import { PLANET_CLASS_LABEL, planetLetter } from './describe'
+import { element } from './dom'
+import { BodyTooltip } from './tooltip'
+
+export const STRIP_MAX_SLOTS = 8
+export const STRIP_COLS = 4
+export const SLOT_ART_SIZE = 14
+export const SLOT_CSS_SIZE = SLOT_ART_SIZE * ART_SCALE
+
+const SLOT_CENTER = SLOT_ART_SIZE / 2
+const SLOT_RADIUS = SLOT_CENTER - 0.5
+const SLOT_RADIUS_SQ = SLOT_RADIUS * SLOT_RADIUS
+const SLOT_RIM_SQ = (SLOT_RADIUS - 1) * (SLOT_RADIUS - 1)
+const LIT_TERMINATOR = -0.2
+const CROSS_REACH = 2
+const CLIMATE_BUCKET_K = 5
+const NO_SEED = -1
+
+export type SlotStatus = 'present' | 'lost' | 'engulfed'
+export type HabitableMark = 'none' | 'zone' | 'habitable'
+
+export interface SlotStyle {
+  filled: boolean
+  cross: boolean
+  note: string
+}
+
+export interface StripSystem {
+  key: number
+  starSeed: number
+  planets: readonly PlanetSpec[]
+  states: readonly PlanetState[]
+}
+
+interface Look {
+  lit: number
+  shade: number
+}
+
+const DISC_LOOK: Record<PlanetClass, Look> = {
+  lava: { lit: C.lava, shade: C.crust },
+  desert: { lit: C.desert, shade: C.ochre },
+  ocean: { lit: C.ocean, shade: C.oceanMid },
+  temperate: { lit: C.cyan, shade: C.teal },
+  frozen: { lit: C.snow, shade: C.glacier },
+  'super-earth': { lit: C.rock, shade: C.darkRock },
+  'gas-giant': { lit: C.sand, shade: C.peach },
+  'ice-giant': { lit: C.ice, shade: C.cyan },
+  barren: { lit: C.rock, shade: C.darkRock },
+  greenhouse: { lit: C.white, shade: C.sand },
+}
+
+const SLOT_STYLE: Record<SlotStatus, SlotStyle> = {
+  present: { filled: true, cross: false, note: '' },
+  lost: { filled: false, cross: true, note: 'lost' },
+  engulfed: { filled: false, cross: true, note: 'engulfed by its star' },
+}
+
+export function slotStyleFor(status: SlotStatus): SlotStyle {
+  return SLOT_STYLE[status]
+}
+
+export function slotCount(planets: number): number {
+  return Math.max(0, Math.min(planets, STRIP_MAX_SLOTS))
+}
+
+export function slotPlacement(index: number, cols = STRIP_COLS): { row: number; col: number } {
+  return { row: Math.floor(index / cols), col: index % cols }
+}
+
+export function habitableMark(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>, status: SlotStatus = 'present'): HabitableMark {
+  if (!state.inHabitableZone || status !== 'present') {
+    return 'none'
+  }
+  return state.cls === 'ocean' || state.cls === 'temperate' ? 'habitable' : 'zone'
+}
+
+export function slotTooltip(name: string, state: Pick<PlanetState, 'cls' | 'tempK'>, status: SlotStatus = 'present'): string {
+  const note = SLOT_STYLE[status].note
+  const base = `${name} · ${PLANET_CLASS_LABEL[state.cls]} · ${Math.round(state.tempK)} K`
+  return note === '' ? base : `${base} · ${note}`
+}
+
+export class UpgradeSchedule {
+  private readonly pending: boolean[] = new Array<boolean>(STRIP_MAX_SLOTS).fill(false)
+
+  get remaining(): number {
+    let total = 0
+    for (const flag of this.pending) {
+      if (flag) {
+        total++
+      }
+    }
+    return total
+  }
+
+  mark(index: number): void {
+    if (index >= 0 && index < STRIP_MAX_SLOTS) {
+      this.pending[index] = true
+    }
+  }
+
+  markAll(count: number): void {
+    for (let i = 0; i < slotCount(count); i++) {
+      this.pending[i] = true
+    }
+  }
+
+  clear(): void {
+    this.pending.fill(false)
+  }
+
+  step(upgrade: (index: number) => void): boolean {
+    for (let i = 0; i < STRIP_MAX_SLOTS; i++) {
+      if (this.pending[i]) {
+        this.pending[i] = false
+        upgrade(i)
+        break
+      }
+    }
+    return this.remaining > 0
+  }
+}
+
+interface Slot {
+  button: HTMLButtonElement
+  canvas: HTMLCanvasElement
+  presenter: Presenter
+  fb: Framebuffer
+  seed: number
+  cls: PlanetClass | null
+  wet: boolean
+  bucket: number
+  status: SlotStatus
+  mark: HabitableMark | ''
+}
+
+export class PlanetStrip {
+  readonly node: HTMLDivElement
+  private readonly onSelect: (index: number) => void
+  private readonly tooltip: BodyTooltip
+  private readonly slots: Slot[] = []
+  private readonly statuses: SlotStatus[] = new Array<SlotStatus>(STRIP_MAX_SLOTS).fill('present')
+  private readonly schedule = new UpgradeSchedule()
+  private readonly bloom = new Bloom(1)
+  private readonly opts: GlobeOptions = { rotation: 0, lightDir: { x: -1, y: 0 }, clouds: true, gameTime: 0, season: 0 }
+  private planets: readonly PlanetSpec[] = []
+  private states: readonly PlanetState[] = []
+  private key = Number.NaN
+  private starSeed = 0
+  private count = 0
+  private dpr = 0
+  private queued = false
+
+  constructor(parent: HTMLElement, onSelect: (index: number) => void) {
+    this.onSelect = onSelect
+    this.node = element('div', 'strip')
+    this.node.hidden = true
+    this.tooltip = new BodyTooltip(parent)
+  }
+
+  setSystem(system: StripSystem): void {
+    const count = slotCount(system.planets.length)
+    if (count === 0) {
+      this.hide()
+      return
+    }
+    if (system.key !== this.key || system.starSeed !== this.starSeed) {
+      this.key = system.key
+      this.starSeed = system.starSeed
+      this.schedule.clear()
+      for (const slot of this.slots) {
+        slot.seed = NO_SEED
+      }
+    }
+    this.planets = system.planets
+    this.states = system.states
+    this.count = count
+    this.fit()
+    while (this.slots.length < count) {
+      this.slots.push(this.createSlot(this.slots.length))
+    }
+    this.slots.forEach((slot, i) => {
+      slot.button.hidden = i >= count
+      if (i < count) {
+        this.refresh(i)
+      }
+    })
+    this.node.hidden = false
+    this.kick()
+  }
+
+  setStatus(index: number, status: SlotStatus): void {
+    if (index < 0 || index >= STRIP_MAX_SLOTS) {
+      return
+    }
+    this.statuses[index] = status
+    if (index < this.count) {
+      this.refresh(index)
+      this.kick()
+    }
+  }
+
+  hide(): void {
+    this.node.hidden = true
+    this.tooltip.hide()
+  }
+
+  private createSlot(index: number): Slot {
+    const button = element('button', 'strip-slot')
+    button.type = 'button'
+    button.setAttribute('aria-label', `Planet ${planetLetter(index)}`)
+    const canvas = document.createElement('canvas')
+    canvas.className = 'strip-canvas'
+    canvas.setAttribute('aria-hidden', 'true')
+    button.append(canvas, element('span', 'strip-cap', planetLetter(index)))
+    const presenter = new Presenter(canvas)
+    presenter.resize(SLOT_CSS_SIZE, SLOT_CSS_SIZE, this.dpr)
+    const slot: Slot = {
+      button,
+      canvas,
+      presenter,
+      fb: new Framebuffer(SLOT_ART_SIZE, SLOT_ART_SIZE),
+      seed: NO_SEED,
+      cls: null,
+      wet: false,
+      bucket: 0,
+      status: 'present',
+      mark: '',
+    }
+    const { row, col } = slotPlacement(index)
+    button.style.gridRow = String(row + 1)
+    button.style.gridColumn = String(col + 1)
+    button.addEventListener('click', () => {
+      this.tooltip.hide()
+      this.onSelect(index)
+    })
+    const showTip = (event: PointerEvent): void => {
+      this.tooltip.show(this.tipText(index), event.clientX, event.clientY)
+    }
+    button.addEventListener('pointerenter', showTip)
+    button.addEventListener('pointermove', showTip)
+    button.addEventListener('pointerleave', () => {
+      this.tooltip.hide()
+    })
+    this.node.append(button)
+    return slot
+  }
+
+  private tipText(index: number): string {
+    return slotTooltip(this.planets[index].name, this.states[index], this.statuses[index])
+  }
+
+  private refresh(index: number): void {
+    const slot = this.slots[index]
+    const planet = this.planets[index]
+    const state = this.states[index]
+    const status = this.statuses[index]
+    const seed = planetSeed(this.starSeed, index)
+    const bucket = Math.round(state.tempK / CLIMATE_BUCKET_K)
+    const mark = habitableMark(state, status)
+    if (slot.mark !== mark) {
+      slot.mark = mark
+      slot.button.dataset.mark = mark
+    }
+    if (seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet && bucket === slot.bucket && status === slot.status) {
+      return
+    }
+    slot.seed = seed
+    slot.cls = state.cls
+    slot.wet = planet.wet
+    slot.bucket = bucket
+    slot.status = status
+    slot.button.classList.toggle('is-lost', status !== 'present')
+    this.drawDisc(slot, state.cls, status)
+    this.schedule.mark(index)
+  }
+
+  private drawDisc(slot: Slot, cls: PlanetClass, status: SlotStatus): void {
+    const fb = slot.fb
+    fb.clear(C.void)
+    if (slotStyleFor(status).filled) {
+      const look = DISC_LOOK[cls]
+      for (let y = 0; y < SLOT_ART_SIZE; y++) {
+        for (let x = 0; x < SLOT_ART_SIZE; x++) {
+          const dx = x + 0.5 - SLOT_CENTER
+          const dy = y + 0.5 - SLOT_CENTER
+          if (dx * dx + dy * dy > SLOT_RADIUS_SQ) {
+            continue
+          }
+          fb.set(x, y, -dx / SLOT_RADIUS > LIT_TERMINATOR ? look.lit : look.shade)
+        }
+      }
+    } else {
+      for (let y = 0; y < SLOT_ART_SIZE; y++) {
+        for (let x = 0; x < SLOT_ART_SIZE; x++) {
+          const dx = x + 0.5 - SLOT_CENTER
+          const dy = y + 0.5 - SLOT_CENTER
+          const d2 = dx * dx + dy * dy
+          if (d2 <= SLOT_RADIUS_SQ && d2 >= SLOT_RIM_SQ) {
+            fb.set(x, y, C.slate)
+          }
+        }
+      }
+      const c = Math.floor(SLOT_CENTER)
+      for (let k = -CROSS_REACH; k <= CROSS_REACH; k++) {
+        fb.set(c + k, c + k, C.rust)
+        fb.set(c + k, c - k, C.rust)
+      }
+    }
+    slot.presenter.present(fb, this.bloom)
+  }
+
+  private readonly upgradeSlot = (index: number): void => {
+    const slot = this.slots[index]
+    if (slot === undefined || index >= this.count || slot.status !== 'present' || slot.cls === null) {
+      return
+    }
+    const planet = this.planets[index]
+    const tilt = axialTiltRad(slot.seed)
+    const surface = generateSurface(planet, slot.cls, slot.seed)
+    const climate = generateClimate(surface, planet, slot.bucket * CLIMATE_BUCKET_K, 0, tilt)
+    this.opts.axialTilt = tilt
+    this.opts.dayLength = dayLength(planet, slot.seed)
+    slot.fb.clear(C.void)
+    drawGlobe(slot.fb, slot.fb.emissive, SLOT_CENTER, SLOT_CENTER, SLOT_RADIUS, surface, this.opts, climate)
+    slot.presenter.present(slot.fb, this.bloom)
+  }
+
+  private readonly tick = (): void => {
+    this.queued = false
+    if (this.schedule.step(this.upgradeSlot)) {
+      this.kick()
+    }
+  }
+
+  private kick(): void {
+    if (this.queued || this.schedule.remaining === 0) {
+      return
+    }
+    this.queued = true
+    requestAnimationFrame(this.tick)
+  }
+
+  private fit(): void {
+    const dpr = window.devicePixelRatio || 1
+    if (dpr === this.dpr) {
+      return
+    }
+    this.dpr = dpr
+    for (const slot of this.slots) {
+      slot.presenter.resize(SLOT_CSS_SIZE, SLOT_CSS_SIZE, dpr)
+      slot.seed = NO_SEED
+    }
+  }
+}

@@ -1,10 +1,13 @@
 import type { CardLines, GalaxyCardLines, PlanetCardLines } from './describe'
 import { element, iconButton, setText } from './dom'
 import { PlanetPortrait } from './portrait'
+import { PlanetStrip, type StripSystem } from './planetStrip'
 
 export interface InfoCardHandlers {
   onFollow(): void
   onClose(): void
+  onSelectPlanet(index: number): void
+  onBack(): void
 }
 
 type Mode = 'star' | 'planet' | 'galaxy'
@@ -21,6 +24,7 @@ export class InfoCard {
   private readonly parent: HTMLElement
   private readonly root: HTMLDivElement
   private readonly title: HTMLDivElement
+  private readonly kind: HTMLDivElement
   private readonly mass: HTMLDivElement
   private readonly speed: HTMLDivElement
   private readonly position: HTMLDivElement
@@ -33,14 +37,19 @@ export class InfoCard {
   private readonly galaxyRows: HTMLDivElement[]
   private readonly status: HTMLDivElement
   private readonly followButton: HTMLButtonElement
+  private readonly backLink: HTMLButtonElement
   private readonly starRows: HTMLDivElement[]
   readonly portrait: PlanetPortrait
+  readonly strip: PlanetStrip
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers) {
     this.parent = parent
     this.root = element('div', 'panel card')
     this.portrait = new PlanetPortrait()
     this.portrait.canvas.hidden = true
+    this.strip = new PlanetStrip(parent, (index) => {
+      handlers.onSelectPlanet(index)
+    })
 
     const head = element('div', 'card-head')
     this.title = element('div', 'title')
@@ -50,6 +59,14 @@ export class InfoCard {
     })
     head.append(this.title, close)
 
+    this.backLink = element('button', 'btn-text back-link')
+    this.backLink.type = 'button'
+    this.backLink.hidden = true
+    this.backLink.addEventListener('click', () => {
+      handlers.onBack()
+    })
+
+    this.kind = element('div', 'line')
     this.mass = element('div', 'line')
     this.speed = element('div', 'line')
     this.position = element('div', 'line')
@@ -62,7 +79,7 @@ export class InfoCard {
     this.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
     this.status = element('div', 'line flash')
     this.status.hidden = true
-    this.starRows = [this.mass, this.speed, this.position, this.stage, this.age, this.life, this.remnant, this.summary]
+    this.starRows = [this.kind, this.mass, this.speed, this.position, this.stage, this.age, this.life, this.remnant, this.summary]
 
     this.followButton = element('button', 'btn-text', 'Follow')
     this.followButton.type = 'button'
@@ -75,8 +92,10 @@ export class InfoCard {
     actions.append(this.followButton)
     this.root.append(
       head,
+      this.backLink,
       this.portrait.canvas,
       ...this.starRows,
+      this.strip.node,
       ...this.planetRows,
       ...this.galaxyRows,
       this.status,
@@ -84,11 +103,12 @@ export class InfoCard {
     )
   }
 
-  show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string): void {
+  show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string, system?: StripSystem): void {
     this.attach()
     this.setMode('star')
     if (lines) {
       setText(this.title, lines.title)
+      setOptionalLine(this.kind, lines.kind)
       setText(this.mass, lines.mass)
       setText(this.speed, lines.speed)
       setText(this.position, lines.position)
@@ -98,13 +118,19 @@ export class InfoCard {
       setOptionalLine(this.remnant, lines.remnant)
     }
     setOptionalLine(this.summary, summary)
+    if (system) {
+      this.strip.setSystem(system)
+    } else {
+      this.strip.hide()
+    }
     this.setStatus(following, absorbed)
   }
 
-  showPlanet(lines: PlanetCardLines, following: boolean): void {
+  showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string): void {
     this.attach()
     this.setMode('planet')
     setText(this.title, lines.title)
+    setText(this.backLink, `◀ ${backLabel}`)
     const values = [lines.cls, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.zone, lines.moons, lines.host]
     this.planetRows.forEach((node, k) => {
       setText(node, values[k])
@@ -124,6 +150,7 @@ export class InfoCard {
   }
 
   hide(): void {
+    this.strip.hide()
     this.root.remove()
   }
 
@@ -135,6 +162,10 @@ export class InfoCard {
 
   private setMode(mode: Mode): void {
     this.portrait.canvas.hidden = mode !== 'planet'
+    this.backLink.hidden = mode !== 'planet'
+    if (mode !== 'star') {
+      this.strip.hide()
+    }
     for (const node of this.starRows) {
       node.hidden = mode !== 'star'
     }

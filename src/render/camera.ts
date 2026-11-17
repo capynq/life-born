@@ -6,6 +6,7 @@ export const SYSTEM_WORLD_SPAN = 4
 export const SYSTEM_FADE_FROM_PX = 12
 export const SYSTEM_FADE_TO_PX = 40
 export const GLIDE_MS = 600
+export const FOLLOW_BLEND_MS = 300
 
 export interface ViewPose {
   x: number
@@ -67,17 +68,6 @@ export class Camera {
     this.y -= dsy / this.zoom
   }
 
-  follow(wx: number, wy: number, rate: number, dt: number): void {
-    const a = 1 - Math.exp(-rate * dt)
-    this.x += (wx - this.x) * a
-    this.y += (wy - this.y) * a
-  }
-
-  snapToPixels(): void {
-    this.x = Math.round(this.x * this.zoom) / this.zoom
-    this.y = Math.round(this.y * this.zoom) / this.zoom
-  }
-
   pose(): ViewPose {
     return { x: this.x, y: this.y, zoom: this.zoom }
   }
@@ -126,5 +116,28 @@ export class ViewGlide {
       y: this.from.y + (goal.y - this.from.y) * e,
       zoom: this.from.zoom * Math.pow(goal.zoom / this.from.zoom, e),
     }
+  }
+}
+
+export class FollowCentre {
+  private key = ''
+  private fromX = 0
+  private fromY = 0
+  private startMs = 0
+
+  follow(key: string, tx: number, ty: number, camera: Camera, nowMs: number): void {
+    if (key !== this.key) {
+      this.key = key
+      this.fromX = camera.x
+      this.fromY = camera.y
+      this.startMs = nowMs
+    }
+    const w = 1 - easeInOut((nowMs - this.startMs) / FOLLOW_BLEND_MS)
+    camera.x = tx + (this.fromX - tx) * w
+    camera.y = ty + (this.fromY - ty) * w
+  }
+
+  release(): void {
+    this.key = ''
   }
 }

@@ -1,7 +1,7 @@
 export const WORLD_PER_X = 1
 export const AU_PER_X = 2.7
 export const P0 = 600
-export const MIN_PERIOD = 20
+export const MIN_PERIOD = 60
 export const MOON_P0 = 30
 export const MOON_XM_REF = 0.05
 export const MOON_MIN_PERIOD = 10
