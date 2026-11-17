@@ -1,4 +1,5 @@
 import { Flag, Kind } from '../sim/bodies'
+import type { LiveGalaxy } from '../galaxies/measure'
 import type { PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
@@ -192,4 +193,31 @@ export function systemSummary(spec: SystemSpec, states: readonly PlanetState[]):
   const habitable = states.filter(isHabitable).length
   const tail = habitable === 0 ? 'none habitable' : `${habitable} in habitable zone`
   return `PLANETS ${count} · ${tail}`
+}
+
+export interface GalaxyCardLines {
+  title: string
+  type: string
+  members: string
+  mass: string
+  planets: string
+  habitable: string
+  age: string
+}
+
+export function galaxyCardLines(
+  identity: { name: string; tag: string },
+  morph: string,
+  live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'stellarMass' | 'planets' | 'habitable' | 'age'>,
+): GalaxyCardLines {
+  const remnants = live.whiteDwarfs + live.neutronStars
+  return {
+    title: `${identity.name} · ${identity.tag}`,
+    type: `TYPE ${morph}`,
+    members: `STARS ${live.stars} · REMNANTS ${remnants} · BLACK HOLES ${live.blackHoles}`,
+    mass: `STELLAR MASS ${live.stellarMass.toFixed(1)}`,
+    planets: `PLANETS ${live.planets}`,
+    habitable: `HABITABLE WORLDS ${live.habitable}`,
+    age: `AGE ${formatAge(live.age)}`,
+  }
 }

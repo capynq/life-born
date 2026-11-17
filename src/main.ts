@@ -21,7 +21,12 @@ import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor } from './render/effects'
 import { actionForKey, type Action } from './ui/actions'
-import { cardLines, describe as describeBody, kindName, planetCardLines, systemSummary } from './ui/describe'
+import { cardLines, describe as describeBody, galaxyCardLines, kindName, planetCardLines, systemSummary } from './ui/describe'
+import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
+import { LiveMeasure, emptyLive, type LiveGalaxy } from './galaxies/measure'
+import { layoutGalaxyLabels, type GalaxyLabel } from './galaxies/labels'
+import { morphLabel } from './galaxies/morphology'
+import { GalaxyLabels } from './ui/galaxyLabels'
 import {
   displayOffsetInto,
   countPlanets,
@@ -40,7 +45,7 @@ import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
-import { PlanetToasts, ToastPolicy } from './ui/toastPolicy'
+import { GalaxyToasts, PlanetToasts, ToastPolicy } from './ui/toastPolicy'
 import { SystemLabels } from './ui/systemLabels'
 import { portraitLightInto, type Vec2 } from './ui/portrait'
 import { takeCensus } from './ui/census'
@@ -189,6 +194,16 @@ function start(): void {
   const toastPolicy = new ToastPolicy()
   const planetToasts = new PlanetToasts(storage)
   const systemLabels = new SystemLabels(ui)
+  const galaxies = new GalaxyTracker(params.seed)
+  const galaxyMeasure = new LiveMeasure(params.seed)
+  const galaxyToasts = new GalaxyToasts(storage)
+  const galaxyLabels = new GalaxyLabels(ui, (uid) => {
+    selectGalaxyUid(uid)
+  })
+  const galaxyLive = emptyLive()
+  const galaxyLabelList: GalaxyLabel[] = []
+  let galaxySel: { uid: number; following: boolean } | null = null
+  let galaxyNow: LiveGalaxy | null = null
   let planetSel: { index: number; name: string } | null = null
   const portraitOffset: Offset = { dx: 0, dy: 0 }
   const portraitLight: Vec2 = { x: 0, y: 0 }
@@ -217,15 +232,36 @@ function start(): void {
 
   const clearSelection = (): void => {
     planetSel = null
+    galaxySel = null
     selection.clear()
+  }
+
+  const stopFollowing = (): void => {
+    selection.stopFollowing()
+    if (galaxySel !== null) {
+      galaxySel.following = false
+    }
+  }
+
+  const selectedGalaxy = (): Galaxy | undefined => (galaxySel === null ? undefined : galaxies.find(galaxySel.uid))
+
+  const galaxyFitZoom = (radius: number): number =>
+    Math.min(camera.maxZoom, Math.max(camera.minZoom, (Math.min(artW, artH) * FIT_FRACTION) / Math.max(radius, 1)))
+
+  const selectGalaxyUid = (uid: number): void => {
+    planetSel = null
+    selection.clear()
+    galaxySel = { uid, following: false }
   }
 
   const selectStar = (id: number): void => {
     planetSel = null
+    galaxySel = null
     selection.select(id)
   }
 
   const selectPlanet = (starId: number, planetIndex: number, name: string): void => {
+    galaxySel = null
     selection.select(starId)
     planetSel = { index: planetIndex, name }
   }
@@ -291,7 +327,8 @@ function start(): void {
   }
 
   const dive = (): void => {
-    if (selectedStarIndex() < 0) {
+    const diveable = galaxySel !== null ? selectedGalaxy() !== undefined : selectedStarIndex() >= 0
+    if (!diveable) {
       return
     }
     if (returnPose === null) {
@@ -301,7 +338,7 @@ function start(): void {
   }
 
   const backOut = (): void => {
-    selection.stopFollowing()
+    stopFollowing()
     if (returnPose === null) {
       glide.cancel()
       camera.zoomAt(camera.viewW / 2, camera.viewH / 2, 1 / ZOOM_STEP)
@@ -312,6 +349,10 @@ function start(): void {
 
   const settleGlide = (): void => {
     if (glideToStar) {
+      if (galaxySel !== null) {
+        galaxySel.following = true
+        return
+      }
       if (!selection.following) {
         selection.toggleFollow()
       }
@@ -323,6 +364,13 @@ function start(): void {
   const glideGoal = (index: number, view: BodyView): ViewPose => {
     if (!glideToStar) {
       return returnPose ?? camera.pose()
+    }
+    if (galaxySel !== null) {
+      const galaxy = selectedGalaxy()
+      if (galaxy !== undefined && galaxyNow !== null) {
+        return { x: galaxyNow.x, y: galaxyNow.y, zoom: galaxyFitZoom(galaxy.radius) }
+      }
+      return { x: camera.x, y: camera.y, zoom: camera.zoom }
     }
     const zoom = camera.systemViewZoom()
     if (index >= 0) {
@@ -337,7 +385,7 @@ function start(): void {
     camera.x = 0
     camera.y = 0
     camera.zoom = fitZoom()
-    selection.stopFollowing()
+    stopFollowing()
   }
 
   const dispatch = (action: Action): void => {
@@ -384,7 +432,11 @@ function start(): void {
         help.toggle()
         break
       case 'follow':
-        selection.toggleFollow()
+        if (galaxySel !== null) {
+          galaxySel.following = !galaxySel.following
+        } else {
+          selection.toggleFollow()
+        }
         break
       case 'deselect':
         if (help.isOpen) {
@@ -414,7 +466,7 @@ function start(): void {
     onPan: (dx, dy) => {
       glide.cancel()
       camera.panBy(dx, dy)
-      selection.stopFollowing()
+      stopFollowing()
       pointer = null
       onboarding.notify('panned', now())
     },
@@ -582,6 +634,17 @@ function start(): void {
 
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
+    if (frame) {
+      const galaxyEvents = galaxies.observe(frame, frame.time, at)
+      if (galaxyEvents !== null) {
+        toasts.push(galaxyToasts.observe(galaxyEvents, at))
+      }
+    }
+    const trackedGalaxy = selectedGalaxy()
+    if (galaxySel !== null && trackedGalaxy === undefined) {
+      clearSelection()
+    }
+    galaxyNow = frame && trackedGalaxy !== undefined ? galaxyMeasure.measure(frame, trackedGalaxy.members, galaxyLive) : null
     let view: BodyView = EMPTY_VIEW
     if (frame) {
       view = epoch === 'cosmos' ? extrapolatedView(frame, at) : frame
@@ -670,6 +733,17 @@ function start(): void {
             systemSummary(host, states),
           )
         }
+      } else if (trackedGalaxy !== undefined && galaxySel !== null && galaxyNow !== null) {
+        card.showGalaxy(
+          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow),
+          galaxySel.following,
+        )
+        if (galaxySel.following && !glide.active) {
+          const dt = Math.min(MAX_FRAME_DT_S, Math.max(0, elapsedMs) / 1000)
+          const lead = frame.effectiveSpeed / FOLLOW_RATE
+          camera.follow(galaxyNow.x + galaxyNow.vx * lead, galaxyNow.y + galaxyNow.vy * lead, FOLLOW_RATE, dt)
+          camera.snapToPixels()
+        }
       } else if (selection.id !== null && status === 'absorbed') {
         card.show(null, false, true)
       } else {
@@ -712,10 +786,12 @@ function start(): void {
     }
     scene.draw(view, camera, state)
     systemLabels.update(scene.systemLabels)
+    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList))
     toasts.push(planetToasts.observe(scene.systemVisibility))
     presenter.present(scene.fb, scene.bloom)
     hud.update({
       planetCount,
+      galaxyCount: galaxies.list.length,
       time: state.time,
       epoch,
       count: frame ? frame.count : 0,
@@ -738,7 +814,7 @@ function start(): void {
       darkMatter: showDarkMatter,
       canSlower: speed.canSlower,
       canFaster: speed.canFaster,
-      canDive: selectedStarIndex() >= 0,
+      canDive: selectedStarIndex() >= 0 || galaxySel !== null,
     })
     onboarding.notify('tick', at)
     hints.show(onboarding.hint)
@@ -746,7 +822,7 @@ function start(): void {
     requestAnimationFrame(tick)
   }
   if (import.meta.env.DEV) {
-    const debugWindow = window as Window & { __lifeborn?: { selectPlanet(): string | null } }
+    const debugWindow = window as Window & { __lifeborn?: { selectPlanet(): string | null; selectGalaxy(): string | null } }
     debugWindow.__lifeborn = {
       selectPlanet: (): string | null => {
         const frame = client.latest
@@ -791,7 +867,28 @@ function start(): void {
         camera.y = frame.y[chosen.index]
         camera.zoom = camera.systemViewZoom()
         selectPlanet(starId, chosen.planet, planet.name)
+        if (!selection.following) {
+          selection.toggleFollow()
+        }
         return planet.name
+      },
+      selectGalaxy: (): string | null => {
+        let largest: Galaxy | undefined
+        for (const g of galaxies.list) {
+          if (largest === undefined || g.count > largest.count) {
+            largest = g
+          }
+        }
+        if (largest === undefined) {
+          return null
+        }
+        glide.cancel()
+        returnPose = camera.pose()
+        camera.x = largest.cx
+        camera.y = largest.cy
+        camera.zoom = galaxyFitZoom(largest.radius)
+        selectGalaxyUid(largest.uid)
+        return largest.name
       },
     }
   }

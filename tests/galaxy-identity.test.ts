@@ -1,0 +1,306 @@
+import { describe, expect, test } from 'bun:test'
+import { Kind } from '../src/sim/bodies'
+import { ClusterFinder, summarize, type GalaxySource } from '../src/galaxies/cluster'
+import { identityOf } from '../src/galaxies/names'
+import { shapeOf, sizeClassOf } from '../src/galaxies/morphology'
+import { GalaxyTracker, RUN_INTERVAL_MS, type Galaxy, type GalaxyEvent } from '../src/galaxies/tracker'
+import { GALAXY_LABEL_MAX, layoutGalaxyLabels, type LabelView } from '../src/galaxies/labels'
+import { GalaxyToasts } from '../src/ui/toastPolicy'
+import type { KeyValueStorage } from '../src/ui/onboarding'
+
+const SEED = 7
+
+function mulberry32(seed: number): () => number {
+  let s = seed >>> 0
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0
+    let t = s
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function gaussian(rand: () => number): number {
+  const u = Math.max(rand(), 1e-12)
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand())
+}
+
+interface Body {
+  id: number
+  kind: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  mass: number
+  age: number
+}
+
+function sourceOf(bodies: readonly Body[]): GalaxySource {
+  const n = bodies.length
+  const source = {
+    count: n,
+    id: new Uint32Array(n),
+    kind: new Uint8Array(n),
+    x: new Float64Array(n),
+    y: new Float64Array(n),
+    vx: new Float32Array(n),
+    vy: new Float32Array(n),
+    mass: new Float32Array(n),
+    age: new Float32Array(n),
+  }
+  bodies.forEach((b, i) => {
+    source.id[i] = b.id
+    source.kind[i] = b.kind
+    source.x[i] = b.x
+    source.y[i] = b.y
+    source.vx[i] = b.vx
+    source.vy[i] = b.vy
+    source.mass[i] = b.mass
+    source.age[i] = b.age
+  })
+  return source
+}
+
+function clump(first: number, n: number, cx: number, cy: number, rand: () => number, spread = 0.05): Body[] {
+  return Array.from({ length: n }, (_, k) => ({
+    id: first + k,
+    kind: Kind.Star,
+    x: cx + (rand() - 0.5) * spread,
+    y: cy + (rand() - 0.5) * spread,
+    vx: 0,
+    vy: 0,
+    mass: 1,
+    age: 1,
+  }))
+}
+
+function field(rand: () => number, n = 40): Body[] {
+  return Array.from({ length: n }, (_, k) => ({
+    id: 1000 + k,
+    kind: Kind.Star,
+    x: (rand() - 0.5) * 2000,
+    y: (rand() - 0.5) * 2000,
+    vx: 0,
+    vy: 0,
+    mass: 1,
+    age: 1,
+  }))
+}
+
+function fakeGalaxy(uid: number, count: number, cx: number, radius: number): Galaxy {
+  return {
+    uid,
+    name: `G${uid}`,
+    tag: `LBG-${String(uid).padStart(4, '0')}`,
+    anchorId: uid,
+    count,
+    members: new Set<number>(),
+    cx,
+    cy: 0,
+    vx: 0,
+    vy: 0,
+    stellarMass: count,
+    stars: count,
+    whiteDwarfs: 0,
+    neutronStars: 0,
+    blackHoles: 0,
+    radius,
+    morph: 'ELLIPTICAL',
+    vOverSigma: 0,
+    axisRatio: 1,
+    size: sizeClassOf(count),
+  }
+}
+
+function memoryStore(): KeyValueStorage {
+  const map = new Map<string, string>()
+  return {
+    get: (key) => map.get(key) ?? null,
+    set: (key, value) => {
+      map.set(key, value)
+    },
+  }
+}
+
+describe('friends-of-friends clustering', () => {
+  test('two separated blobs give two galaxies, and fewer than eight members give none', () => {
+    const rand = mulberry32(1)
+    const bodies = [...clump(1, 10, 0, 0, rand), ...clump(11, 10, 100, 0, rand)]
+    const groups = new ClusterFinder().find(sourceOf(bodies))
+    expect(groups.map((g) => g.length).sort((a, b) => a - b)).toEqual([10, 10])
+
+    const few = new ClusterFinder().find(sourceOf(clump(1, 7, 0, 0, rand)))
+    expect(few).toEqual([])
+  })
+})
+
+describe('galaxy identity', () => {
+  test('names are deterministic for (worldSeed, anchorId) and carry a catalogue tag', () => {
+    const first = identityOf(SEED, 42)
+    expect(identityOf(SEED, 42)).toEqual(first)
+    expect(first.tag).toMatch(/^LBG-\d{4}$/)
+    expect(first.name).toMatch(/^[A-Z][a-z]+$/)
+    const distinct = new Set<string>()
+    for (let anchor = 1; anchor <= 50; anchor++) {
+      distinct.add(identityOf(SEED, anchor).name)
+    }
+    expect(distinct.size).toBeGreaterThan(40)
+  })
+
+  test('the anchor is the most massive black hole, otherwise the smallest id', () => {
+    const rand = mulberry32(2)
+    const bodies = clump(1, 10, 0, 0, rand)
+    expect(summarize(sourceOf(bodies), bodies.map((_, i) => i)).anchorId).toBe(1)
+    bodies[6] = { ...bodies[6], kind: Kind.BlackHole, mass: 9 }
+    bodies[2] = { ...bodies[2], kind: Kind.BlackHole, mass: 4 }
+    expect(summarize(sourceOf(bodies), bodies.map((_, i) => i)).anchorId).toBe(7)
+  })
+
+  test('a new cluster inherits the name at 50% overlap or more, and gets a fresh name below', () => {
+    const rand = mulberry32(3)
+    const tracker = new GalaxyTracker(SEED)
+    const background = field(rand)
+    tracker.observe(sourceOf([...clump(1, 10, 0, 0, rand), ...background]), 1, 0)
+    const original = tracker.list[0]
+    expect(original.name).toBe(identityOf(SEED, 1).name)
+
+    const kept = [...clump(1, 6, 0, 0, rand), ...clump(11, 4, 0, 0, rand), ...background]
+    const events = tracker.observe(sourceOf(kept), 2, RUN_INTERVAL_MS)
+    expect(events).toEqual([])
+    expect(tracker.list[0].uid).toBe(original.uid)
+    expect(tracker.list[0].name).toBe(original.name)
+
+    const scattered = [...clump(7, 4, 0, 0, rand), ...clump(21, 6, 0, 0, rand), ...background]
+    const next = tracker.observe(sourceOf(scattered), 3, 2 * RUN_INTERVAL_MS)
+    expect(next).not.toBeNull()
+    expect(next).toContainEqual({ type: 'dispersed', name: original.name })
+    expect(tracker.list[0].uid).not.toBe(original.uid)
+    expect(tracker.list[0].name).toBe(identityOf(SEED, 7).name)
+  })
+
+  test('runs are throttled to the two-second interval', () => {
+    const rand = mulberry32(4)
+    const tracker = new GalaxyTracker(SEED)
+    const source = sourceOf([...clump(1, 10, 0, 0, rand), ...field(rand)])
+    expect(tracker.observe(source, 1, 0)).not.toBeNull()
+    expect(tracker.observe(source, 2, RUN_INTERVAL_MS - 1)).toBeNull()
+    expect(tracker.observe(source, 3, RUN_INTERVAL_MS)).not.toBeNull()
+  })
+})
+
+describe('merger detection', () => {
+  test('a cluster holding 30% or more of two previous galaxies keeps the larger name and emits a merger', () => {
+    const rand = mulberry32(5)
+    const tracker = new GalaxyTracker(SEED)
+    tracker.observe(sourceOf([...clump(1, 12, 0, 0, rand), ...clump(21, 10, 100, 0, rand), ...field(rand)]), 1, 0)
+    expect(tracker.list.length).toBe(2)
+    const [larger, smaller] = [...tracker.list].sort((a, b) => b.count - a.count)
+    expect(larger.count).toBe(12)
+
+    const merged = [...clump(1, 12, 0, 0, rand), ...clump(21, 10, 0, 0, rand), ...field(rand)]
+    const events = tracker.observe(sourceOf(merged), 2, RUN_INTERVAL_MS) as GalaxyEvent[]
+    expect(events).toContainEqual({ type: 'merged', into: larger.name, absorbed: smaller.name })
+    expect(events.some((e) => e.type === 'dispersed')).toBe(false)
+    expect(tracker.list.length).toBe(1)
+    expect(tracker.list[0].name).toBe(larger.name)
+    expect(tracker.list[0].uid).toBe(larger.uid)
+  })
+})
+
+describe('morphology', () => {
+  test('a rotating disc reads as DISC', () => {
+    const rand = mulberry32(6)
+    const bodies: Body[] = []
+    for (let i = 0; i < 300; i++) {
+      const r = 10 * Math.sqrt(rand())
+      const a = rand() * Math.PI * 2
+      const x = r * Math.cos(a)
+      const y = r * Math.sin(a)
+      const v = 1 + 0.02 * gaussian(rand)
+      bodies.push({ id: i + 1, kind: Kind.Star, x, y, vx: (-y / r) * v, vy: (x / r) * v, mass: 1, age: 1 })
+    }
+    const source = sourceOf(bodies)
+    const members = bodies.map((_, i) => i)
+    const centre = summarize(source, members)
+    const shape = shapeOf(source, members, centre.cx, centre.cy, centre.vx, centre.vy)
+    expect(shape.morph).toBe('DISC')
+    expect(shape.vOverSigma).toBeGreaterThan(1)
+  })
+
+  test('an isotropic random blob reads as ELLIPTICAL', () => {
+    const rand = mulberry32(8)
+    const bodies: Body[] = []
+    for (let i = 0; i < 300; i++) {
+      bodies.push({
+        id: i + 1,
+        kind: Kind.Star,
+        x: 5 * gaussian(rand),
+        y: 5 * gaussian(rand),
+        vx: gaussian(rand),
+        vy: gaussian(rand),
+        mass: 1,
+        age: 1,
+      })
+    }
+    const source = sourceOf(bodies)
+    const members = bodies.map((_, i) => i)
+    const centre = summarize(source, members)
+    const shape = shapeOf(source, members, centre.cx, centre.cy, centre.vx, centre.vy)
+    expect(shape.morph).toBe('ELLIPTICAL')
+    expect(shape.vOverSigma).toBeLessThan(1)
+  })
+
+  test('size classes split at 20 and 80 members', () => {
+    expect(sizeClassOf(19)).toBe('DWARF')
+    expect(sizeClassOf(20)).toBe('STANDARD')
+    expect(sizeClassOf(80)).toBe('STANDARD')
+    expect(sizeClassOf(81)).toBe('GIANT')
+  })
+})
+
+describe('galaxy labels', () => {
+  const view: LabelView = {
+    zoom: 1,
+    viewW: 1000,
+    viewH: 1000,
+    worldToScreenX: (wx) => wx + 500,
+    worldToScreenY: (wy) => wy + 500,
+  }
+
+  test('at most twelve labels, larger galaxies first, tiny ones skipped', () => {
+    const galaxies: Galaxy[] = []
+    for (let k = 0; k < 15; k++) {
+      galaxies.push(fakeGalaxy(k + 1, 8 + k, k * 10 - 70, 5))
+    }
+    galaxies.push(fakeGalaxy(99, 200, 0, 0.1))
+    const labels = layoutGalaxyLabels(galaxies, view, [])
+    expect(labels.length).toBe(GALAXY_LABEL_MAX)
+    expect(labels.map((l) => l.uid)).not.toContain(99)
+    const counts = labels.map((l) => galaxies.find((g) => g.uid === l.uid)?.count ?? 0)
+    expect(counts).toEqual([...counts].sort((a, b) => b - a))
+    expect(counts[0]).toBe(22)
+  })
+
+  test('labels fade out as the system view takes over', () => {
+    const galaxies = [fakeGalaxy(1, 10, 0, 5)]
+    expect(layoutGalaxyLabels(galaxies, { ...view, zoom: 100 }, [])).toEqual([])
+    const lowZoom = layoutGalaxyLabels(galaxies, view, [])
+    expect(lowZoom[0].alpha).toBe(1)
+  })
+})
+
+describe('galaxy toasts', () => {
+  test('formed and first merger are persistent once; later mergers are rate-limited', () => {
+    const toasts = new GalaxyToasts(memoryStore())
+    const formed: GalaxyEvent = { type: 'formed', name: 'Velor' }
+    expect(toasts.observe([formed], 0)).toEqual(['A galaxy has formed — Velor'])
+    expect(toasts.observe([formed], 10000)).toEqual([])
+
+    const merge: GalaxyEvent = { type: 'merged', into: 'Velor', absorbed: 'Ashka' }
+    expect(toasts.observe([merge], 0)).toEqual(['Velor and Ashka are merging'])
+    expect(toasts.observe([merge], 1000)).toEqual([])
+    expect(toasts.observe([merge], 6000)).toEqual(['Velor and Ashka are merging'])
+  })
+})

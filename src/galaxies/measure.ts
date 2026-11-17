@@ -1,0 +1,127 @@
+import { Kind } from '../sim/bodies'
+import { planetState, systemOfStar, type SystemSpec } from '../systems'
+import { isStellar, massWeight, type GalaxySource } from './cluster'
+
+export interface LiveGalaxy {
+  present: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  stellarMass: number
+  stars: number
+  whiteDwarfs: number
+  neutronStars: number
+  blackHoles: number
+  age: number
+  planets: number
+  habitable: number
+}
+
+interface SystemMemo {
+  spec: SystemSpec
+  mass: number
+  habitable: number
+}
+
+const MEMO_LIMIT = 4096
+const HABITABLE_CLASSES: ReadonlySet<string> = new Set(['ocean', 'temperate'])
+
+export function emptyLive(): LiveGalaxy {
+  return {
+    present: 0,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    stellarMass: 0,
+    stars: 0,
+    whiteDwarfs: 0,
+    neutronStars: 0,
+    blackHoles: 0,
+    age: 0,
+    planets: 0,
+    habitable: 0,
+  }
+}
+
+export class LiveMeasure {
+  private readonly memo = new Map<number, SystemMemo>()
+
+  constructor(private readonly worldSeed: number) {}
+
+  measure(source: GalaxySource, members: ReadonlySet<number>, out: LiveGalaxy): LiveGalaxy | null {
+    out.present = 0
+    out.stellarMass = 0
+    out.stars = 0
+    out.whiteDwarfs = 0
+    out.neutronStars = 0
+    out.blackHoles = 0
+    out.age = 0
+    out.planets = 0
+    out.habitable = 0
+    let weight = 0
+    let sx = 0
+    let sy = 0
+    let svx = 0
+    let svy = 0
+    for (let i = 0; i < source.count; i++) {
+      const id = source.id[i]
+      const kind = source.kind[i]
+      if (!members.has(id) || !isStellar(kind)) {
+        continue
+      }
+      const mass = source.mass[i]
+      const w = massWeight(mass)
+      out.present++
+      weight += w
+      sx += w * source.x[i]
+      sy += w * source.y[i]
+      svx += w * source.vx[i]
+      svy += w * source.vy[i]
+      out.stellarMass += mass
+      if (kind === Kind.Star) {
+        out.stars++
+        out.age = Math.max(out.age, source.age[i])
+        const memo = this.systemOf(id, mass)
+        out.planets += memo.spec.planets.length
+        out.habitable += memo.habitable
+      } else if (kind === Kind.WhiteDwarf) {
+        out.whiteDwarfs++
+      } else if (kind === Kind.NeutronStar) {
+        out.neutronStars++
+      } else if (kind === Kind.BlackHole) {
+        out.blackHoles++
+      }
+    }
+    if (out.present === 0) {
+      return null
+    }
+    out.x = sx / weight
+    out.y = sy / weight
+    out.vx = svx / weight
+    out.vy = svy / weight
+    return out
+  }
+
+  private systemOf(starId: number, mass: number): SystemMemo {
+    const cached = this.memo.get(starId)
+    if (cached !== undefined && cached.mass === mass) {
+      return cached
+    }
+    if (this.memo.size >= MEMO_LIMIT) {
+      this.memo.clear()
+    }
+    const spec = cached?.spec ?? systemOfStar(this.worldSeed, starId)
+    let habitable = 0
+    for (const p of spec.planets) {
+      const st = planetState(p, mass)
+      if (st.inHabitableZone && HABITABLE_CLASSES.has(st.cls)) {
+        habitable++
+      }
+    }
+    const entry: SystemMemo = { spec, mass, habitable }
+    this.memo.set(starId, entry)
+    return entry
+  }
+}

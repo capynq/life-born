@@ -2,6 +2,7 @@ import type { SimEvent } from '../engine/events'
 import { Kind } from '../sim/bodies'
 import type { Census } from './census'
 import type { KeyValueStorage } from './onboarding'
+import type { GalaxyEvent } from '../galaxies/tracker'
 
 export const TOAST_RATE_MS = 5000
 const STAR_MILESTONES: readonly number[] = [10, 50, 100, 250, 500, 1000]
@@ -139,5 +140,52 @@ export class PlanetToasts {
 
   private announced(toast: PlanetToast): boolean {
     return this.store.get(PLANET_TOAST_PREFIX + toast.id) !== null
+  }
+}
+
+const GALAXY_TOAST_PREFIX = 'lifeborn.galaxyToast.'
+
+export class GalaxyToasts {
+  private readonly lastShown = new Map<string, number>()
+
+  constructor(private readonly store: KeyValueStorage) {}
+
+  observe(events: readonly GalaxyEvent[], now: number): string[] {
+    const messages: string[] = []
+    for (const e of events) {
+      if (e.type === 'formed') {
+        messages.push(...this.once('formed', `A galaxy has formed — ${e.name}`))
+      } else if (e.type === 'merged') {
+        const text = `${e.into} and ${e.absorbed} are merging`
+        const first = this.once('merger', text)
+        if (first.length > 0) {
+          this.lastShown.set('merger', now)
+          messages.push(...first)
+        } else {
+          messages.push(...this.limited('merger', now, text))
+        }
+      } else {
+        messages.push(...this.limited('dispersed', now, `${e.name} has dispersed`))
+      }
+    }
+    return messages
+  }
+
+  private once(key: string, message: string): string[] {
+    const storageKey = GALAXY_TOAST_PREFIX + key
+    if (this.store.get(storageKey) !== null) {
+      return []
+    }
+    this.store.set(storageKey, 'shown')
+    return [message]
+  }
+
+  private limited(key: string, now: number, message: string): string[] {
+    const last = this.lastShown.get(key)
+    if (last !== undefined && now - last < TOAST_RATE_MS) {
+      return []
+    }
+    this.lastShown.set(key, now)
+    return [message]
   }
 }

@@ -14,6 +14,7 @@ export const CONTROLS: readonly Entry[] = [
   { keys: 'Drag', text: 'pan the view (touch: one finger)' },
   { keys: 'Scroll / pinch', text: 'zoom around the pointer' },
   { keys: 'Click / tap', text: 'select a body · empty space deselects' },
+  { keys: 'Click a galaxy name', text: 'inspect a galaxy' },
   { keys: 'Double-click / double-tap a star', text: 'dive in and follow it' },
   { keys: 'Click a planet', text: 'inspect it (in a close-up of a star)' },
   { keys: 'Enter', text: 'dive into the selected star' },
@@ -87,6 +88,12 @@ export const LEGEND: readonly LegendEntry[] = [
     swatch: `radial-gradient(circle at 25% 30%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px), radial-gradient(circle at 70% 65%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px), radial-gradient(circle at 45% 80%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px)`,
     name: 'Belts',
     note: 'asteroids and icy leftovers',
+  },
+  {
+    swatch: PALETTE_HEX[C.mist],
+    round: true,
+    name: 'Galaxy names',
+    note: 'groups of stars bound together; click a name to inspect',
   },
   { swatch: PALETTE_HEX[C.slate], name: 'Distant sky', note: 'decorative background' },
 ]
