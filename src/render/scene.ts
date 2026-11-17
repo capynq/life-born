@@ -4,6 +4,7 @@ import { Bloom } from './bloom'
 import { systemViewAlpha, type Camera } from './camera'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
+import type { BangLook, SingularityLook } from './bangFx'
 import { GalaxyBorders } from './galaxyBorders'
 import { Framebuffer } from './framebuffer'
 import { ACCRETION, ART_SCALE } from '../config'
@@ -40,6 +41,8 @@ export interface SceneState {
   selected?: BodyMarker
   hover?: BodyMarker
   planetMarks?: HabitabilityCache
+  singularity?: SingularityLook
+  bang?: BangLook
 }
 
 interface ActiveSystem {
@@ -163,7 +166,7 @@ export class SceneRenderer {
     fb.clear(C.void)
     this.starfield.draw(fb, camera, state.realTime)
     if (state.epoch === 'singularity') {
-      this.drawSingularity(camera, state.realTime)
+      this.drawSingularity(camera, state.realTime, state.singularity)
     }
     if (state.showDarkMatter) {
       this.darkMatter.draw(fb, view, camera)
@@ -183,6 +186,9 @@ export class SceneRenderer {
     }
     this.effects.update(state.realTime)
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha)
+    if (state.bang !== undefined) {
+      this.drawBang(camera, state.bang)
+    }
     if (state.hover) {
       this.drawHover(state.hover, camera)
     }
@@ -352,24 +358,42 @@ export class SceneRenderer {
     }
   }
 
-  private drawSingularity(camera: Camera, t: number): void {
+  private drawSingularity(camera: Camera, t: number, look: SingularityLook | undefined): void {
     const { fb } = this
     const cx = camera.worldToScreenX(0)
     const cy = camera.worldToScreenY(0)
+    const gather = look?.gather ?? 0
+    const hovered = look?.hovered ?? false
+    const ringPeriod = look?.ringPeriod ?? RING_PERIOD
 
     ditherCircle(fb, cx, cy, SINGULARITY_DITHER_RADIUS, C.void, C.starWhiteBlue, 0.45)
-    emitDisc(fb, cx, cy, SINGULARITY_DISC_RADIUS, C.starWhiteBlue, 1.4 + 0.5 * Math.sin(t * 2.1))
+    const discStrength = 1.4 + 0.5 * Math.sin(t * 2.1)
+    emitDisc(fb, cx, cy, SINGULARITY_DISC_RADIUS, hovered ? C.white : C.starWhiteBlue, discStrength + (3 - discStrength) * gather)
     fillCircle(fb, cx, cy, SINGULARITY_CORE_RADIUS, C.white)
 
-    const orbit = SINGULARITY_SPARKLE_BASE + Math.sin(t * 1.3)
+    const idleOrbit = SINGULARITY_SPARKLE_BASE + Math.sin(t * 1.3)
+    const orbit = idleOrbit + (1 - idleOrbit) * gather
+    const spin = t * (0.7 + 4 * gather)
     for (let k = 0; k < SPARKLE_COUNT; k++) {
-      const angle = t * 0.7 + (k * Math.PI) / 2
+      const angle = spin + (k * Math.PI) / 2
       fb.set(Math.round(cx + Math.cos(angle) * orbit), Math.round(cy + Math.sin(angle) * orbit), C.ice)
     }
 
-    const phase = (t % RING_PERIOD) / RING_PERIOD
-    const radius = RING_MIN_RADIUS + (RING_MAX_RADIUS - RING_MIN_RADIUS) * phase
+    const phase = (t % ringPeriod) / ringPeriod
+    const radius = (RING_MIN_RADIUS + (RING_MAX_RADIUS - RING_MIN_RADIUS) * phase) * (1 - 0.5 * gather)
     const density = RING_PEAK_DENSITY * (1 - phase)
     ring(fb, cx, cy, radius - RING_HALF_THICKNESS, radius + RING_HALF_THICKNESS, C.cyan, density)
+  }
+
+  private drawBang(camera: Camera, look: BangLook): void {
+    const { fb } = this
+    const cx = camera.worldToScreenX(0)
+    const cy = camera.worldToScreenY(0)
+    if (look.glow !== null && look.glow.radius > 0 && look.glow.strength > 0) {
+      emitDisc(fb, cx, cy, look.glow.radius, C.starWhiteBlue, look.glow.strength)
+    }
+    for (const r of look.rings) {
+      ring(fb, cx, cy, r.radius - r.thickness / 2, r.radius + r.thickness / 2, C.ice, r.density)
+    }
   }
 }

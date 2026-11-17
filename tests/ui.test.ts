@@ -22,7 +22,7 @@ import {
   snapToRung,
   speedFromSearch,
 } from '../src/ui/speed'
-import { ToastPolicy } from '../src/ui/toastPolicy'
+import { ToastPolicy, observedToasts } from '../src/ui/toastPolicy'
 
 const WIDTH = 320
 const HEIGHT = 180
@@ -181,13 +181,18 @@ describe('ToastPolicy', () => {
     holeDistance: Infinity,
   })
 
-  test('first star, quiet middle, then the tenth-star milestone', () => {
+  test('star births and dust growth are log-only routine events, never toasts', () => {
     const policy = new ToastPolicy()
-    expect(policy.onEvent(starBorn(1), 0)).toEqual(['First star ignited'])
-    for (let n = 2; n <= 9; n++) {
-      expect(policy.onEvent(starBorn(n), 0)).toEqual([])
-    }
-    expect(policy.onEvent(starBorn(10), 0)).toEqual(['10 stars have been born'])
+    expect(policy.onEvent(starBorn(1), 0)).toEqual([])
+    expect(policy.onEvent(starBorn(10), 0)).toEqual([])
+    expect(policy.onEvent(capGrew(10), 0)).toEqual([])
+  })
+
+  test('the Big Bang and inflation end are routed to the log only', () => {
+    const policy = new ToastPolicy()
+    const bang = { type: 'bang', time: 0 } as SimEvent
+    expect(policy.onEvent(bang, 0)).toEqual([])
+    expect(policy.logOnly(bang, 0)).toEqual(['The Big Bang — matter rushes outward'])
   })
 
   test('a collision that leaves a black hole toasts both messages', () => {
@@ -198,11 +203,22 @@ describe('ToastPolicy', () => {
     ])
   })
 
-  test('repeated dust cap growth is rate limited to once per 5 seconds', () => {
-    const policy = new ToastPolicy()
-    expect(policy.onEvent(capGrew(10), 0)).toEqual(['Dust cap grew to 10'])
-    expect(policy.onEvent(capGrew(15), 1000)).toEqual([])
-    expect(policy.onEvent(capGrew(22), 5000)).toEqual(['Dust cap grew to 22'])
+  test('observed toasts log every message but show only while the log is closed', () => {
+    const shown: string[] = []
+    const logged: string[] = []
+    let open = false
+    const sink = observedToasts({ push: (m) => shown.push(...m) }, (t) => logged.push(t), () => open)
+    sink.push(['Two stars collided — dust scattered'])
+    open = true
+    sink.push(['A planet was lost'])
+    sink.hint('Esc or ✕ to stop following')
+    sink.log(['The Big Bang — matter rushes outward'])
+    expect(shown).toEqual(['Two stars collided — dust scattered', 'Esc or ✕ to stop following'])
+    expect(logged).toEqual([
+      'Two stars collided — dust scattered',
+      'A planet was lost',
+      'The Big Bang — matter rushes outward',
+    ])
   })
 })
 
@@ -225,7 +241,7 @@ describe('Onboarding', () => {
     expect(onboarding.hint).toBe('Press D to reveal the dark matter')
 
     onboarding.notify('darkMatterToggled', 0)
-    expect(onboarding.hint).toBe('Click a star to inspect it')
+    expect(onboarding.hint).toBe('Click a star to inspect it · ? for all controls')
 
     onboarding.notify('selected', 0)
     expect(onboarding.hint).toBeNull()
@@ -242,13 +258,13 @@ describe('Onboarding', () => {
     expect(storage.data.get(ONBOARDING_KEY)).toBe('done')
   })
 
-  test('a step auto-advances after 20 seconds of ticks', () => {
+  test('a step auto-advances after 45 seconds of ticks', () => {
     const onboarding = new Onboarding(memoryStorage())
     onboarding.notify('bang', 0)
     onboarding.notify('tick', 1000)
-    onboarding.notify('tick', 20999)
+    onboarding.notify('tick', 45999)
     expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
-    onboarding.notify('tick', 21000)
+    onboarding.notify('tick', 46000)
     expect(onboarding.hint).toBe('Space pauses · [ and ] change speed')
   })
 
@@ -272,11 +288,9 @@ describe('describe', () => {
   })
 
   test('card lines and speed labels', () => {
-    expect(cardLines(Kind.Star, 42, 14.23, 3, 4, 10.4, -2.6)).toEqual({
-      title: 'STAR #42',
-      mass: 'MASS 14.2',
-      speed: 'SPEED 5.0',
-      position: 'POSITION 10, -3',
+    expect(cardLines(Kind.Star, 14.23)).toEqual({
+      title: 'STAR',
+      mass: 'MASS 1.2 M☉',
       age: 'AGE 00:00',
       stage: 'STAGE main sequence',
       life: 'LIFE ≈ 100% left',

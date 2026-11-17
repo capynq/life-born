@@ -31,8 +31,12 @@ function isTextEntry(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
 }
 
+function isButton(target: EventTarget | null): boolean {
+  return target instanceof HTMLButtonElement
+}
+
 function isNativeActivation(target: EventTarget | null, key: string): boolean {
-  return target instanceof HTMLButtonElement && (key === ' ' || key === 'Enter')
+  return isButton(target) && key === 'Enter'
 }
 
 export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers): () => void {
@@ -167,6 +171,18 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
     handlers.onKey(event.key)
   }
 
+  const onKeyUp = (event: KeyboardEvent): void => {
+    if (event.key === ' ' && isButton(event.target)) {
+      event.preventDefault()
+    }
+  }
+
+  const onClick = (event: MouseEvent): void => {
+    if (event.detail > 0 && event.target instanceof Element) {
+      event.target.closest('button')?.blur()
+    }
+  }
+
   canvas.addEventListener('pointerdown', onPointerDown)
   canvas.addEventListener('pointermove', onPointerMove)
   canvas.addEventListener('pointerup', onPointerUp)
@@ -174,8 +190,12 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
   canvas.addEventListener('pointerleave', onPointerLeave)
   canvas.addEventListener('wheel', onWheel, { passive: false })
   window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('keyup', onKeyUp)
+  window.addEventListener('click', onClick)
 
   return () => {
+    window.removeEventListener('click', onClick)
+    window.removeEventListener('keyup', onKeyUp)
     canvas.removeEventListener('pointerdown', onPointerDown)
     canvas.removeEventListener('pointermove', onPointerMove)
     canvas.removeEventListener('pointerup', onPointerUp)

@@ -29,8 +29,8 @@ describe('stellar names', () => {
 
 describe('stellar card lines', () => {
   test('a main-sequence star shows stage, age and remaining life', () => {
-    expect(cardLines(Kind.Star, 4, 2, 0, 0, 0, 0, 0, 75, 0.3)).toMatchObject({
-      title: 'STAR #4',
+    expect(cardLines(Kind.Star, 2, 0, 75, 0.3)).toMatchObject({
+      title: 'STAR',
       stage: 'STAGE main sequence',
       age: 'AGE 01:15',
       life: 'LIFE ≈ 70% left',
@@ -38,8 +38,8 @@ describe('stellar card lines', () => {
   })
 
   test('a red giant is titled and staged as a giant', () => {
-    const lines = cardLines(Kind.Star, 7, 3, 0, 0, 0, 0, Flag.Giant, 600, 0.9)
-    expect(lines.title).toBe('RED GIANT #7')
+    const lines = cardLines(Kind.Star, 3, Flag.Giant, 600, 0.9)
+    expect(lines.title).toBe('RED GIANT')
     expect(lines.stage).toBe('STAGE red giant')
     expect(lines.age).toBe('AGE 10:00')
     expect(lines.life).toBe('LIFE ≈ 10% left')
@@ -47,7 +47,7 @@ describe('stellar card lines', () => {
   })
 
   test('a white dwarf has a stage and a remnant line but no life line', () => {
-    const lines = cardLines(Kind.WhiteDwarf, 9, 0.7, 0, 0, 0, 0, 0, 4000)
+    const lines = cardLines(Kind.WhiteDwarf, 0.7, 0, 4000)
     expect(lines.stage).toBe('STAGE white dwarf')
     expect(lines.remnant).toBe('remains of a dead star')
     expect(lines.life).toBeUndefined()
@@ -55,21 +55,21 @@ describe('stellar card lines', () => {
   })
 
   test('a pulsar has a stage and a remnant line but no life line', () => {
-    const lines = cardLines(Kind.NeutronStar, 10, 1.4, 0, 0, 0, 0)
+    const lines = cardLines(Kind.NeutronStar, 1.4)
     expect(lines.stage).toBe('STAGE pulsar')
     expect(lines.remnant).toBe('remains of a dead star')
     expect(lines.life).toBeUndefined()
   })
 
   test('a black hole has a stage only', () => {
-    const lines = cardLines(Kind.BlackHole, 11, 40, 0, 0, 0, 0)
+    const lines = cardLines(Kind.BlackHole, 40)
     expect(lines.stage).toBe('STAGE black hole')
     expect(lines.life).toBeUndefined()
     expect(lines.remnant).toBeUndefined()
   })
 
   test('dust has no stage, life or remnant line', () => {
-    const lines = cardLines(Kind.Dust, 12, 2, 0, 0, 0, 0)
+    const lines = cardLines(Kind.Dust, 2)
     expect(lines.stage).toBeUndefined()
     expect(lines.life).toBeUndefined()
     expect(lines.remnant).toBeUndefined()
@@ -147,29 +147,25 @@ describe('ToastPolicy stellar messages', () => {
     expect(policy.onEvent(died('blackHole', false), 10000)).toEqual([])
   })
 
-  test('supernova milestones fire at 10, 50 and 100 and the first-only messages never repeat', () => {
+  test('supernova counts are log-only and the first-only messages never repeat', () => {
     const policy = new ToastPolicy()
     const all: string[] = []
     for (let n = 1; n <= 100; n++) {
       all.push(...policy.onEvent(died('neutronStar', true), n * 10000))
     }
-    expect(all.filter((message) => message.includes('supernovae so far'))).toEqual([
-      '10 supernovae so far',
-      '50 supernovae so far',
-      '100 supernovae so far',
-    ])
+    expect(all.filter((message) => message.includes('supernovae so far'))).toEqual([])
     expect(all.filter((message) => message === DEATH_SUPERNOVA_PULSAR)).toHaveLength(1)
     expect(all.filter((message) => message === 'A pulsar is born')).toHaveLength(1)
   })
 
-  test('a burst inside the rate window adds no repeats, and the milestone still lands', () => {
+  test('a burst inside the rate window adds no repeats and no count toast', () => {
     const policy = new ToastPolicy()
     const burst: string[] = []
     for (let n = 1; n <= 9; n++) {
       burst.push(...policy.onEvent(died('blackHole', true), n * 100))
     }
     expect(burst).toEqual([DEATH_SUPERNOVA_PULSAR, 'A dying star collapsed into a black hole'])
-    expect(policy.onEvent(died('blackHole', true), 1000)).toEqual(['10 supernovae so far'])
+    expect(policy.onEvent(died('blackHole', true), 1000)).toEqual([])
   })
 
   test('first-only messages do not return once the rate window has passed', () => {

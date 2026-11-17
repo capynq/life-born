@@ -40,7 +40,7 @@ export interface WorldCandidate {
   bestIndex: number
 }
 
-export function isHabitable(state: PlanetState): boolean {
+export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>): boolean {
   return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate')
 }
 

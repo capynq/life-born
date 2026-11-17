@@ -123,14 +123,14 @@ describe('ghost slots in the strip', () => {
 
 describe('rogue planets', () => {
   test('the card title carries the origin designation and planet letter', () => {
-    const lines = rogueCardLines(55, 0, 0, 0, 10, 20, 3, 'LB-4242', 2, 'stripped by a close pass')
+    const lines = rogueCardLines(55, 3, 'LB-4242', 2, 'stripped by a close pass')
     expect(lines.title).toBe('Rogue planet — LB-4242 d')
     expect(lines.kind).toBe('FROM LB-4242 · stripped by a close pass')
     expect(lines.remnant).toBe('drifting, frozen')
   })
 
   test('the default cause for a rogue is ejected', () => {
-    const lines = rogueCardLines(55, 0, 0, 0, 10, 20, 3, 'LB-4242', 1, 'ejected')
+    const lines = rogueCardLines(55, 3, 'LB-4242', 1, 'ejected')
     expect(lines.kind).toBe('FROM LB-4242 · ejected')
   })
 

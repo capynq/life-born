@@ -1,4 +1,5 @@
 import { element, setText } from './dom'
+import type { HintLine } from './onboarding'
 
 export class Hints {
   private readonly root: HTMLDivElement
@@ -18,16 +19,18 @@ export class Hints {
     parent.append(this.root)
   }
 
-  show(text: string | null): void {
-    if (text === this.shown) {
+  show(line: HintLine | null): void {
+    const key = line === null ? null : `${line.prompt ? 'p' : 's'}${line.text}`
+    if (key === this.shown) {
       return
     }
-    this.shown = text
-    if (text === null) {
+    this.shown = key
+    if (line === null) {
       this.root.hidden = true
       return
     }
-    setText(this.text, text)
+    setText(this.text, line.text)
+    this.root.classList.toggle('hint-prompt', line.prompt)
     this.root.hidden = false
   }
 }

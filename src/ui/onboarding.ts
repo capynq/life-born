@@ -20,9 +20,15 @@ interface Step {
   needsFirstStar: boolean
 }
 
+export interface HintLine {
+  text: string
+  prompt: boolean
+}
+
 export const ONBOARDING_KEY = 'lifeborn.onboarding'
 const DONE = 'done'
-const AUTO_ADVANCE_MS = 20000
+const AUTO_ADVANCE_MS = 45000
+const HOLD_AFTER_BANG_MS = 4000
 
 const STEPS: readonly Step[] = [
   { hint: 'Click the Singularity to begin', completes: ['bang'], autoAdvance: false, needsFirstStar: false },
@@ -44,7 +50,12 @@ const STEPS: readonly Step[] = [
     autoAdvance: true,
     needsFirstStar: true,
   },
-  { hint: 'Click a star to inspect it', completes: ['selected'], autoAdvance: true, needsFirstStar: false },
+  {
+    hint: 'Click a star to inspect it · ? for all controls',
+    completes: ['selected'],
+    autoAdvance: true,
+    needsFirstStar: false,
+  },
 ]
 
 function readStep(raw: string | null): number {
@@ -59,6 +70,7 @@ export class Onboarding {
   private step: number
   private sawFirstStar = false
   private stepSince: number | null = null
+  private holdUntil: number | null = null
 
   constructor(private readonly storage: KeyValueStorage) {
     this.step = readStep(storage.get(ONBOARDING_KEY))
@@ -71,7 +83,18 @@ export class Onboarding {
     return STEPS[this.step].hint
   }
 
+  lineAt(now: number): HintLine | null {
+    if (this.holdUntil !== null && now < this.holdUntil) {
+      return null
+    }
+    const text = this.hint
+    return text === null ? null : { text, prompt: false }
+  }
+
   notify(signal: OnboardingSignal, now: number): void {
+    if (signal === 'bang') {
+      this.holdUntil = now + HOLD_AFTER_BANG_MS
+    }
     if (signal === 'firstStar') {
       this.sawFirstStar = true
       return

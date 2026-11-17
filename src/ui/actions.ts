@@ -14,10 +14,36 @@ export type Action =
   | 'planetOverlay'
   | 'nextWorld'
   | 'eventLog'
+  | 'stats'
 
 export interface ActionLabel {
   label: string
   hotkey: string
+}
+
+export interface EscapeState {
+  helpOpen: boolean
+  logOpen: boolean
+  following: boolean
+}
+
+export type EscapeStep = 'closeHelp' | 'closeLog' | 'stopFollowing' | 'deselect'
+
+export function escapeStep(state: EscapeState): EscapeStep {
+  if (state.helpOpen) {
+    return 'closeHelp'
+  }
+  if (state.logOpen) {
+    return 'closeLog'
+  }
+  if (state.following) {
+    return 'stopFollowing'
+  }
+  return 'deselect'
+}
+
+export function allowedWhileHelp(action: Action): boolean {
+  return action === 'help' || action === 'deselect'
 }
 
 const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
@@ -45,6 +71,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['N', 'nextWorld'],
   ['l', 'eventLog'],
   ['L', 'eventLog'],
+  ['i', 'stats'],
+  ['I', 'stats'],
 ])
 
 export function actionForKey(key: string): Action | null {
@@ -67,4 +95,5 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   planetOverlay: { label: 'Planets overlay', hotkey: 'P' },
   nextWorld: { label: 'Next habitable world', hotkey: 'N' },
   eventLog: { label: 'Event log', hotkey: 'L' },
+  stats: { label: 'Stats', hotkey: 'I' },
 }

@@ -138,23 +138,27 @@ describe('systemSummary', () => {
       state('frozen', false),
       state('super-earth', false),
     ]
-    expect(systemSummary(system(planets), states)).toBe('PLANETS 5 · 1 in habitable zone')
+    expect(systemSummary(system(planets), states)).toBe('PLANETS 5 · 1 HABITABLE')
   })
 
   test('an ocean world in the zone is habitable; a desert in the zone is not', () => {
     const planets = [planet({ name: 'a' }), planet({ name: 'b' })]
-    expect(systemSummary(system(planets), [state('ocean', true), state('desert', true)])).toBe(
-      'PLANETS 2 · 1 in habitable zone',
-    )
-    expect(systemSummary(system(planets), [state('ocean', false), state('temperate', false)])).toBe(
-      'PLANETS 2 · none habitable',
-    )
+    expect(systemSummary(system(planets), [state('ocean', true), state('desert', true)])).toBe('PLANETS 2 · 1 HABITABLE')
+    expect(systemSummary(system(planets), [state('ocean', false), state('temperate', false)])).toBe('PLANETS 2 · NONE HABITABLE')
   })
 
   test('planets but none habitable', () => {
     const planets = [planet({ name: 'a' }), planet({ name: 'b' }), planet({ name: 'c' })]
     const states = [state('frozen', false), state('lava', false), state('gas-giant', false)]
-    expect(systemSummary(system(planets), states)).toBe('PLANETS 3 · none habitable')
+    expect(systemSummary(system(planets), states)).toBe('PLANETS 3 · NONE HABITABLE')
+  })
+
+  test('an in-zone frozen world is not habitable and its zone line names the shortfall', () => {
+    const p = planet({ name: 'Frost', x: 0.5, period: 754, wet: false, composition: 'icy', massEarth: 1, radiusEarth: 1 })
+    const st = planetState(p, 12)
+    expect(st.inHabitableZone).toBe(true)
+    expect(st.cls).toBe('frozen')
+    expect(planetCardLines(p, st, HOST, starLight(12)).zone).toBe('IN ZONE · TOO COLD')
   })
 })
 

@@ -1,3 +1,4 @@
+import type { WorldParams } from '../worker/protocol'
 import { MAX_SPEED } from './speed'
 
 export interface Params {
@@ -5,7 +6,11 @@ export interface Params {
   autobang: boolean
   speed: number
   lab: string | null
+  debug?: boolean
 }
+
+export const WORLD_SCALE_RANGE = { min: 1, max: 2, fallback: 1 } as const
+export const VOID_CONTRAST_RANGE = { min: 0, max: 0.2, fallback: 0 } as const
 
 const MAX_SEED = 4294967295
 const MIN_SPEED = 0
@@ -26,5 +31,27 @@ export function parseParams(search: string, randomSeed: () => number): Params {
     ? Math.min(MAX_SPEED, Math.max(MIN_SPEED, parsedSpeed))
     : DEFAULT_SPEED
 
-  return { seed, autobang, speed, lab: query.get('lab') }
+  const rawDebug = query.get('debug')
+  const debug = rawDebug !== null && rawDebug !== '0' && rawDebug !== 'false'
+
+  return { seed, autobang, speed, lab: query.get('lab'), debug }
+}
+
+export function parseWorldParams(search: string): WorldParams {
+  const query = new URLSearchParams(search)
+  return {
+    scale: boundedNumber(query.get('world'), WORLD_SCALE_RANGE),
+    voidContrast: boundedNumber(query.get('voids'), VOID_CONTRAST_RANGE),
+  }
+}
+
+function boundedNumber(raw: string | null, range: { min: number; max: number; fallback: number }): number {
+  if (raw === null || raw.trim() === '') {
+    return range.fallback
+  }
+  const value = Number(raw)
+  if (!Number.isFinite(value)) {
+    return range.fallback
+  }
+  return Math.min(range.max, Math.max(range.min, value))
 }

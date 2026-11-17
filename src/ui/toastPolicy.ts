@@ -5,23 +5,13 @@ import type { KeyValueStorage } from './onboarding'
 import type { GalaxyEvent } from '../galaxies/tracker'
 
 export const TOAST_RATE_MS = 5000
-const STAR_MILESTONES: readonly number[] = [10, 50, 100, 250, 500, 1000]
-const SUPERNOVA_MILESTONES: readonly number[] = [10, 50, 100]
 
 export class ToastPolicy {
-  private stars = 0
-  private supernovae = 0
   private readonly announced = new Set<string>()
   private readonly lastShown = new Map<string, number>()
 
   onEvent(e: SimEvent, now: number): string[] {
     switch (e.type) {
-      case 'bang':
-        return this.limited('bang', now, 'The Big Bang — matter rushes outward')
-      case 'inflationEnd':
-        return this.limited('inflationEnd', now, 'Inflation ends — gravity takes over')
-      case 'starBorn':
-        return this.starBorn()
       case 'starCollision': {
         const messages = this.limited('starCollision', now, 'Two stars collided — dust scattered')
         if (e.remnantKind === Kind.BlackHole) {
@@ -29,10 +19,18 @@ export class ToastPolicy {
         }
         return messages
       }
-      case 'capGrew':
-        return this.limited('capGrew', now, `Dust cap grew to ${e.cap}`)
       case 'starDied':
         return this.starDied(e)
+    }
+    return []
+  }
+
+  logOnly(e: SimEvent, now: number): string[] {
+    switch (e.type) {
+      case 'bang':
+        return this.limited('bang', now, 'The Big Bang — matter rushes outward')
+      case 'inflationEnd':
+        return this.limited('inflationEnd', now, 'Inflation ends — gravity takes over')
     }
     return []
   }
@@ -41,25 +39,10 @@ export class ToastPolicy {
     return census.giant ? this.once('redGiant', 'A star is swelling into a red giant') : []
   }
 
-  private starBorn(): string[] {
-    this.stars++
-    if (this.stars === 1) {
-      return ['First star ignited']
-    }
-    if (STAR_MILESTONES.includes(this.stars)) {
-      return [`${this.stars} stars have been born`]
-    }
-    return []
-  }
-
   private starDied(e: Extract<SimEvent, { type: 'starDied' }>): string[] {
     const messages: string[] = []
     if (e.supernova) {
-      this.supernovae++
       messages.push(...this.once('supernova', 'Supernova! A massive star exploded'))
-      if (SUPERNOVA_MILESTONES.includes(this.supernovae)) {
-        messages.push(`${this.supernovae} supernovae so far`)
-      }
     }
     if (e.end === 'whiteDwarf') {
       messages.push(...this.once('whiteDwarf', 'A star faded into a white dwarf'))
@@ -205,17 +188,33 @@ export class OverlayToasts {
   }
 }
 
-export interface ToastSink {
+export interface ToastDisplay {
   push(messages: readonly string[]): void
 }
 
-export function observedToasts(toasts: ToastSink, observe: (message: string) => void): ToastSink {
+export interface ToastSink {
+  push(messages: readonly string[]): void
+  log(messages: readonly string[]): void
+  hint(text: string): void
+}
+
+export function observedToasts(display: ToastDisplay, observe: (message: string) => void, logOpen: () => boolean): ToastSink {
   return {
     push(messages) {
       for (const message of messages) {
         observe(message)
       }
-      toasts.push(messages)
+      if (!logOpen()) {
+        display.push(messages)
+      }
+    },
+    log(messages) {
+      for (const message of messages) {
+        observe(message)
+      }
+    },
+    hint(text) {
+      display.push([text])
     },
   }
 }

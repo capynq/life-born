@@ -84,6 +84,7 @@ describe('parseParams', () => {
       autobang: true,
       speed: 4,
       lab: null,
+      debug: false,
     })
   })
 
@@ -103,7 +104,7 @@ describe('parseParams', () => {
   })
 
   test('defaults when no parameters are given', () => {
-    expect(parseParams('', () => 7)).toEqual({ seed: 7, autobang: false, speed: 1, lab: null })
+    expect(parseParams('', () => 7)).toEqual({ seed: 7, autobang: false, speed: 1, lab: null, debug: false })
   })
 
   test('reads the lab parameter', () => {

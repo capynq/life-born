@@ -2,9 +2,6 @@ import type { SystemLabel } from '../render/planets'
 import { ART_SCALE } from '../config'
 import { element, setText } from './dom'
 
-const LABEL_FONT = "12px 'Pixelify Sans', ui-monospace, Menlo, monospace"
-const LABEL_COLOR = '#c0cbdc'
-
 export class SystemLabels {
   private readonly layer: HTMLDivElement
   private readonly nodes: HTMLDivElement[] = []
@@ -18,8 +15,7 @@ export class SystemLabels {
   update(labels: readonly SystemLabel[]): void {
     for (let k = 0; k < labels.length; k++) {
       if (this.nodes.length <= k) {
-        const node = element('div')
-        node.style.cssText = `position:absolute;white-space:nowrap;font:${LABEL_FONT};color:${LABEL_COLOR};`
+        const node = element('div', 'system-label')
         this.layer.append(node)
         this.nodes.push(node)
       }

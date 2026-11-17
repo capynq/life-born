@@ -1,5 +1,7 @@
 import { Flag, Kind } from '../sim/bodies'
 import type { LiveGalaxy } from '../galaxies/measure'
+import { isHabitable } from '../render/planetOverlay'
+import { GAME_MASS_PER_SUN } from '../systems/star'
 import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
@@ -17,13 +19,12 @@ const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
 const SECONDS_PER_MINUTE = 60
 const SECONDS_PER_HOUR = 3600
 const FIRST_PLANET_CODE = 'b'.charCodeAt(0)
+const TINY_MAGNITUDE = 0.01
 
 export interface CardLines {
   title: string
   kind?: string
   mass: string
-  speed: string
-  position: string
   age: string
   stage?: string
   life?: string
@@ -86,39 +87,40 @@ export function formatAge(seconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
+export function formatMagnitude(value: number): string {
+  if (value < TINY_MAGNITUDE) {
+    return `<${TINY_MAGNITUDE.toFixed(2)}`
+  }
+  if (value < 1) {
+    return value.toFixed(2)
+  }
+  if (value < 10) {
+    return value.toFixed(1)
+  }
+  return String(Math.round(value))
+}
+
 export function lifeLabel(life: number): string {
   const left = Math.round(Math.min(1, Math.max(0, 1 - life)) * 100)
   return `LIFE ≈ ${left}% left`
 }
 
-export function cardLines(
-  kind: number,
-  id: number,
-  mass: number,
-  vx: number,
-  vy: number,
-  x: number,
-  y: number,
-  flags = 0,
-  age = 0,
-  life = 0,
-  designation?: string,
-): CardLines {
+export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, designation?: string): CardLines {
+  const isStar = kind === Kind.Star
+  const named = isStar && designation !== undefined
   const lines: CardLines = {
-    title: kind === Kind.Star && designation !== undefined ? designation : `${kindName(kind, flags)} #${id}`,
-    mass: `MASS ${mass.toFixed(1)}`,
-    speed: `SPEED ${Math.hypot(vx, vy).toFixed(1)}`,
-    position: `POSITION ${Math.round(x)}, ${Math.round(y)}`,
+    title: named ? designation : kindName(kind, flags),
+    mass: isStar ? `MASS ${formatMagnitude(mass / GAME_MASS_PER_SUN)} M☉` : `MASS ${formatMagnitude(mass)}`,
     age: `AGE ${formatAge(age)}`,
   }
   const stage = stageOf(kind, flags)
   if (stage !== undefined) {
     lines.stage = `STAGE ${stage}`
   }
-  if (kind === Kind.Star) {
-    if (designation !== undefined) {
-      lines.kind = `${kindName(kind, flags)} · #${id}`
-    }
+  if (named) {
+    lines.kind = kindName(kind, flags)
+  }
+  if (isStar) {
     lines.life = lifeLabel(life)
   }
   if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {
@@ -127,19 +129,8 @@ export function cardLines(
   return lines
 }
 
-export function rogueCardLines(
-  id: number,
-  mass: number,
-  vx: number,
-  vy: number,
-  x: number,
-  y: number,
-  age: number,
-  origin: string,
-  rogueIdx: number,
-  cause: string,
-): CardLines {
-  const lines = cardLines(Kind.Planet, id, mass, vx, vy, x, y, Flag.Rogue, age)
+export function rogueCardLines(mass: number, age: number, origin: string, rogueIdx: number, cause: string): CardLines {
+  const lines = cardLines(Kind.Planet, mass, Flag.Rogue, age)
   return {
     ...lines,
     title: `Rogue planet — ${origin} ${planetLetter(rogueIdx)}`,
@@ -165,6 +156,12 @@ const JUPITER_IN_EARTHS = 318
 const JUPITER_LABEL_FROM_EARTHS = 100
 const LIQUID_WATER_MAX_K = 373.15
 const KELVIN_TO_CELSIUS = 273.15
+const IN_ZONE_SHORTFALL: Partial<Record<PlanetClass, string>> = {
+  desert: 'TOO DRY',
+  barren: 'TOO DRY',
+  lava: 'TOO HOT',
+  greenhouse: 'TOO HOT',
+}
 
 export interface PlanetCardLines {
   title: string
@@ -204,7 +201,7 @@ function massLabel(massEarth: number): string {
 
 function zoneLabel(st: PlanetState, light?: Pick<StarLight, 'hzInnerAU'>): string {
   if (st.inHabitableZone) {
-    return 'IN HABITABLE ZONE'
+    return isHabitable(st) ? 'IN HABITABLE ZONE' : `IN ZONE · ${IN_ZONE_SHORTFALL[st.cls] ?? 'TOO COLD'}`
   }
   const tooHot = light !== undefined ? st.aAU < light.hzInnerAU : st.tempK > LIQUID_WATER_MAX_K
   return tooHot ? 'OUTSIDE HABITABLE ZONE · too hot' : 'OUTSIDE HABITABLE ZONE · too cold'
@@ -230,17 +227,13 @@ export function planetCardLines(
   }
 }
 
-function isHabitable(st: PlanetState): boolean {
-  return st.inHabitableZone && (st.cls === 'ocean' || st.cls === 'temperate')
-}
-
 export function systemSummary(spec: SystemSpec, states: readonly PlanetState[]): string {
   const count = spec.planets.length
   if (count === 0) {
     return 'NO PLANETS'
   }
-  const habitable = states.filter(isHabitable).length
-  const tail = habitable === 0 ? 'none habitable' : `${habitable} in habitable zone`
+  const habitable = states.filter((st) => isHabitable(st)).length
+  const tail = habitable === 0 ? 'NONE HABITABLE' : `${habitable} HABITABLE`
   return `PLANETS ${count} · ${tail}`
 }
 

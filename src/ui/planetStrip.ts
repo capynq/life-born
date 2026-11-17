@@ -6,6 +6,7 @@ import { C } from '../render/palette'
 import { Presenter } from '../render/present'
 import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
+import { isHabitable } from '../render/planetOverlay'
 import { PLANET_CLASS_LABEL, planetLetter } from './describe'
 import { element } from './dom'
 import { BodyTooltip } from './tooltip'
@@ -83,7 +84,7 @@ export function habitableMark(state: Pick<PlanetState, 'inHabitableZone' | 'cls'
   if (!state.inHabitableZone || status !== 'present') {
     return 'none'
   }
-  return state.cls === 'ocean' || state.cls === 'temperate' ? 'habitable' : 'zone'
+  return isHabitable(state) ? 'habitable' : 'zone'
 }
 
 export function slotTooltip(name: string, state: Pick<PlanetState, 'cls' | 'tempK'>, status: SlotStatus = 'present'): string {

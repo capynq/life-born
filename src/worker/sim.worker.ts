@@ -1,4 +1,4 @@
-import { frameTransferables, type FromWorker, type ToWorker } from './protocol'
+import { frameTransferables, type FromWorker, type ToWorker, type WorldParams } from './protocol'
 import { SimHost, startTickLoop } from './simHost'
 
 const scope = self as unknown as {
@@ -14,8 +14,8 @@ function post(message: FromWorker): void {
   scope.postMessage(message, transfer)
 }
 
-function start(seed: number): void {
-  const created = new SimHost({ seed })
+function start(seed: number, world: WorldParams | undefined): void {
+  const created = new SimHost({ seed, world })
   host = created
   for (const message of buffered.splice(0)) {
     created.handle(message)
@@ -30,7 +30,7 @@ scope.onmessage = (event: MessageEvent<ToWorker>): void => {
   const message = event.data
   if (message.type === 'init') {
     if (!host) {
-      start(message.seed)
+      start(message.seed, message.world)
     }
     return
   }

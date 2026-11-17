@@ -1,4 +1,4 @@
-import { element, iconButton } from './dom'
+import { element, iconButton, setText } from './dom'
 import {
   FEED_FILTERS,
   FeedLog,
@@ -24,6 +24,11 @@ const DEFAULT_FILTER: FeedFilter = 'notable'
 const REFRESH_MS = 1000
 const PANEL_GAP = 12
 const CHIP_LABEL: Record<FeedFilter, string> = { critical: 'Critical', notable: 'Notable+', all: 'All' }
+const EMPTY_TEXT: Record<FeedFilter, string> = {
+  critical: 'No critical events yet.',
+  notable: 'Nothing notable yet. The universe is young.',
+  all: 'Nothing yet.',
+}
 
 export class EventFeed {
   readonly log = new FeedLog()
@@ -51,7 +56,7 @@ export class EventFeed {
     this.root.hidden = true
     this.root.setAttribute('aria-label', 'Event log')
 
-    const head = element('div', 'feed-head')
+    const head = element('div', 'panel-head')
     head.append(element('span', 'title', 'Event log'))
     const close = iconButton('close', 'Close event log')
     close.addEventListener('click', () => {
@@ -71,7 +76,7 @@ export class EventFeed {
     }
 
     this.list = element('ol', 'feed-list')
-    this.empty = element('div', 'feed-empty', 'Nothing yet. The universe is young.')
+    this.empty = element('div', 'feed-empty')
     this.root.append(head, chipRow, this.list, this.empty)
     parent.append(this.root)
     this.syncChips()
@@ -90,10 +95,11 @@ export class EventFeed {
   private place(): void {
     const narrow = window.matchMedia('(max-width: 520px)').matches
     if (narrow || this.anchor === null) {
-      this.root.style.top = ''
+      this.root.style.removeProperty('--feed-top')
       return
     }
-    this.root.style.top = `${this.anchor.offsetTop + this.anchor.offsetHeight + PANEL_GAP}px`
+    const scale = parseFloat(getComputedStyle(this.anchor).getPropertyValue('--ui-scale')) || 1
+    this.root.style.setProperty('--feed-top', `${this.anchor.offsetTop + this.anchor.offsetHeight + PANEL_GAP * scale}px`)
   }
 
   get unread(): number {
@@ -194,6 +200,7 @@ export class EventFeed {
     }
     const rows = this.log.visible(this.filter)
     this.list.replaceChildren(...rows.map((entry) => this.row(entry)))
+    setText(this.empty, EMPTY_TEXT[this.filter])
     this.empty.hidden = rows.length > 0
     this.dirty = false
   }

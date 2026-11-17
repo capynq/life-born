@@ -20,6 +20,7 @@ import { C, RAMP } from './palette'
 import { emitDisc, fillCircle } from './raster'
 import { starTone } from './stars'
 import { ringSpecFor } from '../surface/rings'
+import { isHabitable } from './planetOverlay'
 
 export interface SystemLabel {
   text: string
@@ -202,7 +203,7 @@ export function drawSystemFront(
       if (state.cls === 'lava') {
         options.visibility.lavaVisible = true
       }
-      if ((state.cls === 'temperate' || state.cls === 'ocean') && state.inHabitableZone) {
+      if (isHabitable(state)) {
         options.visibility.habitableVisible = true
       }
     }

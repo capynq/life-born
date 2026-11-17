@@ -2,7 +2,7 @@ import type { StarLight } from './types'
 
 import { AU_PER_X } from './constants'
 
-const GAME_MASS_PER_SUN = 12
+export const GAME_MASS_PER_SUN = 12
 const SUN_MASS_MIN = 0.08
 const SUN_MASS_MAX = 60
 const LUM_EXPONENT = 3.5

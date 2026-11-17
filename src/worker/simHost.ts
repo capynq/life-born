@@ -1,4 +1,4 @@
-import { GAME_SIM, PLANET_SYSTEMS, STELLAR } from '../config'
+import { GAME_SIM, PLANET_SYSTEMS, STELLAR, WORLD } from '../config'
 import { accretionFeature } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
@@ -18,7 +18,7 @@ import type { SimEvent } from '../engine/events'
 import { fuelOf } from '../features/stellarFuel'
 import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
 import { Kind } from '../sim/bodies'
-import type { FrameData, FrameStats, ToWorker } from './protocol'
+import type { FrameData, FrameStats, ToWorker, WorldParams } from './protocol'
 
 export interface GameRegionOptions {
   disable?: string[]
@@ -54,6 +54,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
 
 export interface SimHostOptions {
   seed: number
+  world?: WorldParams
   maxStepsPerTick?: number
   budgetMs?: number
   clock?: () => number
@@ -179,6 +180,9 @@ export class SimHost {
     this.maxStepsPerTick = options.maxStepsPerTick ?? 24
     this.budgetMs = options.budgetMs ?? 13
     this.clock = options.clock ?? (() => performance.now())
+    if (options.world !== undefined) {
+      Object.assign(WORLD, options.world)
+    }
     this.region = createGameRegion(options.seed)
   }
 

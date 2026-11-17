@@ -1,6 +1,6 @@
 import { element, setText } from './dom'
 
-export const TOOLTIP_OFFSET_PX = 14
+export const TOOLTIP_OFFSET_PX = 12
 
 export class BodyTooltip {
   private readonly node: HTMLDivElement

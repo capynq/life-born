@@ -36,8 +36,13 @@ export interface FrameStats {
   stepsThisTick: number
 }
 
+export interface WorldParams {
+  scale: number
+  voidContrast: number
+}
+
 export type ToWorker =
-  | { type: 'init'; seed: number }
+  | { type: 'init'; seed: number; world?: WorldParams }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }

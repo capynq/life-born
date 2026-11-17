@@ -1,6 +1,6 @@
 import { element } from './dom'
 
-const MAX_VISIBLE = 4
+const MAX_VISIBLE = 2
 const LIFETIME_MS = 4000
 
 export class Toasts {

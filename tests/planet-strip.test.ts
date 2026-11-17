@@ -115,16 +115,17 @@ describe('progressive upgrade schedule', () => {
 })
 
 describe('designation in the star card', () => {
-  test('star card title is the system designation and the kind line carries the id', () => {
-    const lines = cardLines(Kind.Star, 2194, 14.2, 0, 0, 0, 0, 0, 0, 0, 'LB-9193')
+  test('star card title is the system designation and the kind line names the kind', () => {
+    const lines = cardLines(Kind.Star, 14.2, 0, 0, 0, 'LB-9193')
     expect(lines.title).toBe('LB-9193')
-    expect(lines.kind).toBe('STAR · #2194')
+    expect(lines.kind).toBe('STAR')
     expect(lines.stage).toBe('STAGE main sequence')
   })
 
-  test('star card without a designation keeps the kind and id title', () => {
-    const lines = cardLines(Kind.Star, 42, 14.23, 3, 4, 10.4, -2.6)
-    expect(lines.title).toBe('STAR #42')
+  test('star card without a designation keeps the kind title', () => {
+    const lines = cardLines(Kind.Star, 14.23)
+    expect(lines.title).toBe('STAR')
+    expect(lines.mass).toBe('MASS 1.2 M☉')
     expect(lines.kind).toBeUndefined()
   })
 
@@ -134,9 +135,9 @@ describe('designation in the star card', () => {
     expect(planetLetter(7)).toBe('i')
   })
 
-  test('non-star bodies keep the kind and id title', () => {
-    const lines = cardLines(Kind.Comet, 7, 1, 0, 0, 0, 0)
-    expect(lines.title).toBe('COMET #7')
+  test('non-star bodies keep the kind title', () => {
+    const lines = cardLines(Kind.Comet, 1)
+    expect(lines.title).toBe('COMET')
     expect(lines.kind).toBeUndefined()
   })
 })

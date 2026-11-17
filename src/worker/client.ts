@@ -1,7 +1,7 @@
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import { FeedQueue, type FeedRecord } from './feed'
-import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ToWorker } from './protocol'
+import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ToWorker, type WorldParams } from './protocol'
 import { SimHost, startTickLoop, type TickLoop } from './simHost'
 
 interface Transport {
@@ -13,13 +13,13 @@ type TransportFactory = (onMessage: (message: FromWorker) => void) => Transport
 
 const EMPTY_STATS: FrameStats = { stepMs: 0, stepsThisTick: 0 }
 
-function createWorkerTransport(seed: number): TransportFactory {
+function createWorkerTransport(seed: number, world: WorldParams | undefined): TransportFactory {
   return (onMessage) => {
     const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
       onMessage(event.data)
     }
-    worker.postMessage({ type: 'init', seed }, [])
+    worker.postMessage({ type: 'init', seed, world }, [])
     return {
       send(message, transfer) {
         worker.postMessage(message, transfer)
@@ -31,9 +31,9 @@ function createWorkerTransport(seed: number): TransportFactory {
   }
 }
 
-function createInlineTransport(seed: number): TransportFactory {
+function createInlineTransport(seed: number, world: WorldParams | undefined): TransportFactory {
   return (onMessage) => {
-    const host = new SimHost({ seed })
+    const host = new SimHost({ seed, world })
     const loop: TickLoop = startTickLoop(host, ({ frame, events, stats }) => {
       onMessage({ type: 'frame', frame, events, stats })
     })
@@ -49,15 +49,15 @@ function createInlineTransport(seed: number): TransportFactory {
 }
 
 export class SimClient {
-  static create(seed: number, options: { inline?: boolean } = {}): SimClient {
+  static create(seed: number, options: { inline?: boolean; world?: WorldParams } = {}): SimClient {
     if (!options.inline && typeof Worker !== 'undefined') {
       try {
-        return new SimClient(seed, createWorkerTransport(seed))
+        return new SimClient(seed, createWorkerTransport(seed, options.world))
       } catch {
-        return new SimClient(seed, createInlineTransport(seed))
+        return new SimClient(seed, createInlineTransport(seed, options.world))
       }
     }
-    return new SimClient(seed, createInlineTransport(seed))
+    return new SimClient(seed, createInlineTransport(seed, options.world))
   }
 
   readonly seed: number

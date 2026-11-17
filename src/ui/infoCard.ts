@@ -30,8 +30,6 @@ export class InfoCard {
   private readonly title: HTMLDivElement
   private readonly kind: HTMLDivElement
   private readonly mass: HTMLDivElement
-  private readonly speed: HTMLDivElement
-  private readonly position: HTMLDivElement
   private readonly stage: HTMLDivElement
   private readonly age: HTMLDivElement
   private readonly life: HTMLDivElement
@@ -81,8 +79,6 @@ export class InfoCard {
 
     this.kind = element('div', 'line')
     this.mass = element('div', 'line')
-    this.speed = element('div', 'line')
-    this.position = element('div', 'line')
     this.stage = element('div', 'line')
     this.age = element('div', 'line')
     this.life = element('div', 'line')
@@ -95,7 +91,7 @@ export class InfoCard {
     this.moonList.hidden = true
     this.status = element('div', 'line flash')
     this.status.hidden = true
-    this.starRows = [this.kind, this.mass, this.speed, this.position, this.stage, this.age, this.life, this.remnant, this.summary]
+    this.starRows = [this.kind, this.mass, this.stage, this.age, this.life, this.remnant, this.summary]
 
     this.followButton = element('button', 'btn-text', 'Follow')
     this.followButton.type = 'button'
@@ -128,8 +124,6 @@ export class InfoCard {
       setText(this.title, lines.title)
       setOptionalLine(this.kind, lines.kind)
       setText(this.mass, lines.mass)
-      setText(this.speed, lines.speed)
-      setText(this.position, lines.position)
       setText(this.age, lines.age)
       setOptionalLine(this.stage, lines.stage)
       setOptionalLine(this.life, lines.life)

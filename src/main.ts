@@ -16,7 +16,7 @@ import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
 import { Hud } from './ui/hud'
 import { attachInput } from './ui/input'
-import { parseParams } from './ui/params'
+import { parseParams, parseWorldParams } from './ui/params'
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
 import { runProfileLab } from './bench/profileLab'
 import { runGravityLab } from './bench/gravityLab'
@@ -24,8 +24,8 @@ import { runStellarLab } from './bench/stellarLab'
 import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor } from './render/effects'
-import { HabitabilityCache, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, summarizeStar, type WorldCandidate } from './render/planetOverlay'
-import { actionForKey, type Action } from './ui/actions'
+import { HabitabilityCache, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, isHabitable, summarizeStar, type WorldCandidate } from './render/planetOverlay'
+import { actionForKey, allowedWhileHelp, escapeStep, type Action } from './ui/actions'
 import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, planetCardLines, rogueCardLines, systemSummary } from './ui/describe'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
 import { followHeir } from './galaxies/follow'
@@ -61,12 +61,13 @@ import { takeCensus } from './ui/census'
 import { Selection, indexOfId, retarget } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
+import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
+import { BIG_BANG, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
+import { Milestones, type FirstKind } from './ui/milestones'
 
 const FIT_FRACTION = 0.45
-const SINGULARITY_CLICK_RADIUS = 14
-const SHOCKWAVE_DURATION = 2.2
-const FLASH_DURATION = 1.2
-const FLASH_RADIUS = 40
+const SINGULARITY_TIP = 'The Singularity · click to begin'
+const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD }
 const STAR_FLASH_RADIUS = 12
 const STAR_FLASH_DURATION = 0.9
 const COLLISION_FLASH_RADIUS = 16
@@ -79,7 +80,7 @@ const FPS_SMOOTHING = 0.1
 const SYSTEM_PICK_ALPHA = 0.5
 const CLEAR_LOG_MAX = 200
 const MISS_GRACE_MS = 500
-const FOLLOW_CLICK_HINT = 'Esc or ✕ to stop following'
+const FOLLOW_CLICK_HINT = 'Esc stops following'
 
 interface SelectionSnapshot {
   star: number | null
@@ -172,7 +173,8 @@ function start(): void {
     runPlanetsLab()
     return
   }
-  const client = SimClient.create(params.seed)
+  const world = parseWorldParams(location.search)
+  const client = SimClient.create(params.seed, { world })
   const clock = new FrameClock()
   client.onFrame = (frame) => {
     clock.push(frame)
@@ -194,7 +196,7 @@ function start(): void {
   const scene = new SceneRenderer(1, 1, params.seed)
   const camera = new Camera()
   const ui = requireElement('ui')
-  const hud = new Hud(ui)
+  const hud = new Hud(ui, browserStorage(), params.debug)
   const controls = new ControlBar(ui, (action) => {
     dispatch(action)
   })
@@ -263,9 +265,16 @@ function start(): void {
     },
   })
   const tooltip = new BodyTooltip(ui)
-  const toasts = observedToasts(new Toasts(ui), (text) => {
-    feed.pushToast(text)
-  })
+  const titleCard = new TitleCard(ui)
+  const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const bangFx = new BangFx(reducedMotion)
+  const toasts = observedToasts(
+    new Toasts(ui),
+    (text) => {
+      feed.pushToast(text)
+    },
+    () => feed.isOpen,
+  )
   const help = new HelpOverlay(ui, {
     onShowTips: () => {
       onboarding.reset()
@@ -274,6 +283,9 @@ function start(): void {
 
   const storage = browserStorage()
   const onboarding = new Onboarding(storage)
+  const milestones = new Milestones((kind) => {
+    titleCard.request(FIRST_BEATS[kind], performance.now())
+  })
   const selection = new Selection()
   const toastPolicy = new ToastPolicy()
   const planetToasts = new PlanetToasts(storage)
@@ -336,7 +348,9 @@ function start(): void {
   let planetMissingSince: number | null = null
   let followHintShown = false
   const now = (): number => performance.now()
-  const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / COSMIC.radius
+  const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / (COSMIC.radius * world.scale)
+  const singularityDistance = (ax: number, ay: number): number =>
+    Math.hypot(ax - camera.worldToScreenX(0), ay - camera.worldToScreenY(0))
 
   let returnPose: ViewPose | null = null
   let glideToStar = true
@@ -648,7 +662,7 @@ function start(): void {
     const candidates: readonly WorldCandidate[] = frame && frame.epoch === 'cosmos' ? habitability.candidates(frame, worldCandidates) : []
     const pick = worldCycle.next(candidates, camera.x, camera.y)
     if (pick === null) {
-      toasts.push([NO_HABITABLE_WORLDS])
+      toasts.hint(NO_HABITABLE_WORLDS)
       return
     }
     selectPlanet(pick.id, pick.bestIndex, systemOfStar(params.seed, systemIdOfBody(pick.id)).planets[pick.bestIndex].name)
@@ -699,7 +713,13 @@ function start(): void {
     dive()
   }
 
+  let statsOn = hud.stats
+
   const dispatch = (action: Action): void => {
+    bangFx.cancelDolly()
+    if (help.isOpen && !allowedWhileHelp(action)) {
+      return
+    }
     switch (action) {
       case 'pause':
         speed.togglePause()
@@ -753,6 +773,10 @@ function start(): void {
       case 'eventLog':
         feed.toggle()
         break
+      case 'stats':
+        statsOn = !statsOn
+        hud.setStats(statsOn)
+        break
       case 'follow':
         if (galaxySel !== null) {
           galaxySel.following = !galaxySel.following
@@ -761,10 +785,19 @@ function start(): void {
         }
         break
       case 'deselect':
-        if (help.isOpen) {
-          help.close()
-        } else {
-          clearSelection('key-deselect')
+        switch (escapeStep({ helpOpen: help.isOpen, logOpen: feed.isOpen, following: selectionSnapshot().following })) {
+          case 'closeHelp':
+            help.close()
+            break
+          case 'closeLog':
+            feed.setOpen(false)
+            break
+          case 'stopFollowing':
+            stopFollowing('key-escape')
+            break
+          case 'deselect':
+            clearSelection('key-deselect')
+            break
         }
         break
     }
@@ -786,6 +819,7 @@ function start(): void {
 
   attachInput(canvas, {
     onPan: (dx, dy) => {
+      bangFx.cancelDolly()
       glide.cancel()
       camera.panBy(dx, dy)
       stopFollowing('pan')
@@ -793,17 +827,17 @@ function start(): void {
       onboarding.notify('panned', now())
     },
     onZoom: (ax, ay, factor) => {
+      bangFx.cancelDolly()
       glide.cancel()
       camera.zoomAt(ax, ay, factor)
       onboarding.notify('zoomed', now())
     },
     onClick: (ax, ay, touch) => {
+      bangFx.cancelDolly()
       const frame = client.latest
       if (!frame || frame.epoch === 'singularity') {
-        const sx = camera.worldToScreenX(0)
-        const sy = camera.worldToScreenY(0)
-        if (Math.hypot(ax - sx, ay - sy) <= SINGULARITY_CLICK_RADIUS) {
-          client.command({ type: 'bang' })
+        if (singularityDistance(ax, ay) <= SINGULARITY_REACH_ART) {
+          bangFx.press(now())
           return
         }
       }
@@ -812,7 +846,7 @@ function start(): void {
         if (selectionSnapshot().following) {
           if (!followHintShown) {
             followHintShown = true
-            toasts.push([FOLLOW_CLICK_HINT])
+            toasts.hint(FOLLOW_CLICK_HINT)
           }
           return
         }
@@ -823,6 +857,7 @@ function start(): void {
       onboarding.notify('selected', now())
     },
     onDoubleClick: (ax, ay, touch) => {
+      bangFx.cancelDolly()
       const frame = client.latest
       const hit = pickDrawn(ax, ay, touch)
       if (!frame || drawn === null || hit === null) {
@@ -860,30 +895,19 @@ function start(): void {
       fps += (1000 / elapsedMs - fps) * FPS_SMOOTHING
     }
 
+    if (bangFx.poll(at)) {
+      client.command({ type: 'bang' })
+    }
     const feedBatch = client.drainFeed()
     feed.pushRecords(feedBatch)
     for (const event of client.drainEvents()) {
       toasts.push(toastPolicy.onEvent(event, at))
+      toasts.log(toastPolicy.logOnly(event, at))
       if (event.type === 'bang') {
         onboarding.notify('bang', at)
-        scene.effects.add({
-          kind: 'shockwave',
-          x: 0,
-          y: 0,
-          born: realTime,
-          duration: SHOCKWAVE_DURATION,
-          maxRadius: COSMIC.radius * 1.1,
-          color: C.ice,
-        })
-        scene.effects.add({
-          kind: 'flash',
-          x: 0,
-          y: 0,
-          born: realTime,
-          duration: FLASH_DURATION,
-          radius: FLASH_RADIUS,
-          color: C.white,
-        })
+        milestones.notify('bang', at)
+        bangFx.bang(at)
+        titleCard.request(BIG_BANG, at, true)
       } else if (event.type === 'starBorn') {
         onboarding.notify('firstStar', at)
         scene.effects.add({
@@ -949,6 +973,9 @@ function start(): void {
         feed.pushGalaxies(galaxyEvents)
       }
     }
+    if (galaxies.list.length > 0) {
+      milestones.notify('galaxy', at)
+    }
     let trackedGalaxy = selectedGalaxy()
     if (galaxySel !== null && trackedGalaxy === undefined) {
       const heir = followHeir(galaxySel.members, galaxies.list)
@@ -999,8 +1026,12 @@ function start(): void {
       toasts.push(toastPolicy.onCensus(census))
       if (starCount > 0) {
         onboarding.notify('firstStar', at)
+        milestones.notify('star', at)
       }
       habitability.refresh(frame, at)
+      if (habitability.habitableTotal > 0) {
+        milestones.notify('habitable', at)
+      }
       feed.tick(at, () => habitability.candidates(frame, worldCandidates))
       if (frame && at >= nextPlanetCountMs) {
         planetCount = countPlanets(frame, params.seed)
@@ -1112,12 +1143,7 @@ function start(): void {
           const cause = rogueCause.get(`${sysId}:${frame.rogueIdx[index]}`) ?? 'ejected'
           card.show(
             rogueCardLines(
-              frame.id[index],
               frame.mass[index],
-              frame.vx[index],
-              frame.vy[index],
-              frame.x[index],
-              frame.y[index],
               frame.age[index],
               origin,
               frame.rogueIdx[index],
@@ -1133,12 +1159,7 @@ function start(): void {
           const states = allStates.filter((_, k) => lostCause(host.planets[k], mask, cut) === null)
           const lines = cardLines(
             frame.kind[index],
-            frame.id[index],
             frame.mass[index],
-            frame.vx[index],
-            frame.vy[index],
-            frame.x[index],
-            frame.y[index],
             frame.flags[index],
             frame.age[index],
             frame.life[index],
@@ -1225,7 +1246,7 @@ function start(): void {
         }
       }
 
-      if (pointer) {
+      if (pointer && !bangFx.tooltipQuiet(at)) {
         const hit = hitAt(view, frame, pointer.x, pointer.y, at, systemTime)
         if (hit !== null && hit.kind !== 'body') {
           const hovered = planetMarker(
@@ -1256,6 +1277,17 @@ function start(): void {
       tooltip.hide()
     }
 
+    const overSingularity =
+      pointer !== null && epoch === 'singularity' && singularityDistance(pointer.x, pointer.y) <= SINGULARITY_REACH_ART
+    canvas.style.cursor = overSingularity ? 'pointer' : ''
+    if (overSingularity && pointer !== null) {
+      tooltip.show(SINGULARITY_TIP, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+    }
+    const dolly = bangFx.zoomFor(at, fitZoom())
+    if (dolly !== null) {
+      camera.zoom = dolly
+    }
+
     const state: SceneState = {
       epoch,
       time: frame ? frame.time : 0,
@@ -1267,10 +1299,12 @@ function start(): void {
       selected,
       hover,
       planetMarks: overlayPrefs.enabled ? habitability : undefined,
+      singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,
+      bang: bangFx.look(at, Math.min(artW, artH)) ?? undefined,
     }
     scene.draw(view, camera, state)
     systemLabels.update(scene.systemLabels)
-    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null))
+    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null), galaxySel?.uid ?? null)
     toasts.push(planetToasts.observe(scene.systemVisibility))
     presenter.present(scene.fb, scene.bloom)
     hud.update({
@@ -1293,6 +1327,12 @@ function start(): void {
       darkMatter: showDarkMatter,
     })
     const lagReading = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at)
+    if (feed.unread > 0) {
+      milestones.notify('logBadge', at)
+    }
+    if (milestones.takePulse() !== null) {
+      controls.pulseNextWorld()
+    }
     controls.setFeedBadge(feed.unread)
     controls.update({
       speed: speed.effective,
@@ -1304,9 +1344,12 @@ function start(): void {
       canSlower: speed.canSlower,
       canFaster: speed.canFaster,
       canDive: selectedStarIndex() >= 0 || galaxySel !== null,
+      canNext: habitability.habitableTotal > 0,
     })
     onboarding.notify('tick', at)
-    hints.show(onboarding.hint)
+    milestones.notify('tick', at)
+    titleCard.update(at)
+    hints.show(milestones.line ?? onboarding.lineAt(at))
 
     requestAnimationFrame(tick)
   }
@@ -1453,7 +1496,7 @@ function start(): void {
               ? host.planets.findIndex((p) => p.moons.length > 0)
               : host.planets.findIndex((p) => {
                   const st = planetState(p, frame.mass[c.index])
-                  return (st.cls === 'ocean' || st.cls === 'temperate') && st.inHabitableZone
+                  return isHabitable(st)
                 })
             if (k >= 0) {
               return { index: c.index, planet: k }

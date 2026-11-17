@@ -1,3 +1,6 @@
+import type { KeyValueStorage } from './onboarding'
+import { LAG_RATIO } from './speed'
+
 export interface HudInfo {
   time: number
   epoch: string
@@ -18,6 +21,9 @@ export interface HudInfo {
   darkMatter: boolean
 }
 
+export const STATS_KEY = 'lifeborn.stats'
+const STATS_ON = 'on'
+const STATS_OFF = 'off'
 const UPDATE_INTERVAL_MS = 250
 const DUST_FLASH_MS = 1500
 
@@ -65,12 +71,17 @@ export class Hud {
   private readonly speed: HTMLDivElement
   private readonly perf: HTMLDivElement
   private readonly dark: HTMLDivElement
+  private readonly debugLines: HTMLDivElement[]
+  private readonly store: KeyValueStorage
+  private statsOn: boolean
   private lastWrite = Number.NEGATIVE_INFINITY
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, store: KeyValueStorage, forced = false) {
+    this.store = store
+    this.statsOn = forced || store.get(STATS_KEY) === STATS_ON
     const panel = element('panel hud')
-    const title = element('title')
+    const title = element('panel-head')
     title.textContent = 'LIFE-BORN'
     this.clock = element('line')
     this.bodies = element('line')
@@ -80,28 +91,37 @@ export class Hud {
     this.planets = element('line')
     this.moons = element('line')
     this.rogues = element('line')
-    this.rogues.hidden = true
     this.galaxies = element('line')
     this.speed = element('line')
     this.perf = element('line')
     this.dark = element('line')
-    this.dark.hidden = true
+    this.debugLines = [this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
     panel.append(
       title,
       this.clock,
-      this.bodies,
-      this.dust,
       this.stars,
-      this.remnants,
       this.planets,
-      this.moons,
-      this.rogues,
       this.galaxies,
       this.speed,
+      this.bodies,
+      this.dust,
+      this.remnants,
+      this.moons,
+      this.rogues,
       this.perf,
       this.dark,
     )
     root.append(panel)
+  }
+
+  get stats(): boolean {
+    return this.statsOn
+  }
+
+  setStats(on: boolean): void {
+    this.statsOn = on
+    this.store.set(STATS_KEY, on ? STATS_ON : STATS_OFF)
+    this.lastWrite = Number.NEGATIVE_INFINITY
   }
 
   update(info: HudInfo): void {
@@ -110,7 +130,17 @@ export class Hud {
       return
     }
     this.lastWrite = now
-    this.clock.textContent = `T ${formatClock(info.time)}`
+    const started = info.epoch !== 'singularity'
+    const debug = started && this.statsOn
+    for (const node of this.debugLines) {
+      node.hidden = !debug
+    }
+    this.clock.hidden = !started
+    this.stars.hidden = !started
+    this.planets.hidden = !started
+    this.galaxies.hidden = !started
+    this.speed.hidden = !started
+    this.clock.textContent = `AGE ${formatClock(info.time)}`
     this.bodies.textContent = `BODIES ${info.count}`
     this.dust.textContent = `DUST ${info.dustCount} / ${info.dustCap}`
     this.stars.textContent = `STARS ${info.starCount}`
@@ -118,16 +148,19 @@ export class Hud {
     this.planets.textContent = `PLANETS ${info.planetCount} · ${info.habitableCount} HABITABLE`
     this.moons.textContent = `MOONS ${info.moonCount ?? 0}`
     const rogueCount = info.rogueCount ?? 0
-    this.rogues.hidden = rogueCount === 0
+    this.rogues.hidden = !debug || rogueCount === 0
     this.rogues.textContent = `ROGUES ${rogueCount}`
     this.galaxies.textContent = `GALAXIES ${info.galaxyCount}`
+    const lagging = info.speed > 0 && info.effectiveSpeed < info.speed * LAG_RATIO
     this.speed.textContent =
       info.speed === 0
         ? 'PAUSED'
-        : `SPEED ${formatSpeed(info.speed)}x · EFF ${formatEffective(info.effectiveSpeed)}x`
+        : lagging
+          ? `${formatSpeed(info.speed)}x (running at ${formatEffective(info.effectiveSpeed)}x)`
+          : `${formatSpeed(info.speed)}x`
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
-    this.dark.hidden = !info.darkMatter
-    this.dark.textContent = info.darkMatter ? 'DM ON' : ''
+    this.dark.hidden = !started || !info.darkMatter
+    this.dark.textContent = info.darkMatter ? 'DARK MATTER VIEW' : ''
   }
 
   flashDust(): void {

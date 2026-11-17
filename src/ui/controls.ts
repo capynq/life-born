@@ -13,7 +13,10 @@ export interface ControlState {
   canSlower: boolean
   canFaster: boolean
   canDive: boolean
+  canNext: boolean
 }
+
+const NO_HABITABLE_TIP = 'No habitable worlds yet'
 
 const LAG_TIP = (effective: string, requested: number): string =>
   `Running at ${effective} — this device can't keep up with ${speedLabel(requested, false)} right now`
@@ -35,6 +38,7 @@ export class ControlBar {
   private readonly diveButton: HTMLButtonElement
   private readonly speedText: HTMLSpanElement
   private paused: boolean | null = null
+  private nextAvailable: boolean | null = null
 
   constructor(parent: HTMLElement, dispatch: (action: Action) => void) {
     const root = element('div', 'controls')
@@ -98,8 +102,23 @@ export class ControlBar {
     this.slowerButton.disabled = !state.canSlower
     this.fasterButton.disabled = !state.canFaster
     this.diveButton.disabled = !state.canDive
+    if (this.nextAvailable !== state.canNext) {
+      this.nextAvailable = state.canNext
+      this.nextWorldButton.disabled = !state.canNext
+      if (state.canNext) {
+        this.decorate(this.nextWorldButton, ACTION_LABELS.nextWorld.label, 'nextWorld')
+      } else {
+        this.nextWorldButton.dataset.tip = NO_HABITABLE_TIP
+      }
+    }
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))
     this.overlayButton.setAttribute('aria-pressed', String(state.planetOverlay))
+  }
+
+  pulseNextWorld(): void {
+    this.nextWorldButton.classList.remove('btn-nudge')
+    void this.nextWorldButton.offsetWidth
+    this.nextWorldButton.classList.add('btn-nudge')
   }
 
   setFeedBadge(unread: number): void {
