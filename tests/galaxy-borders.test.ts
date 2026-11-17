@@ -3,10 +3,8 @@ import { Camera } from '../src/render/camera'
 import { Framebuffer } from '../src/render/framebuffer'
 import {
   CONTOUR_THRESHOLD,
-  DASH_MIN_PERIMETER_PX,
   GalaxyBorders,
   LINK_RADIUS_FACTOR,
-  dashedFor,
   marchSquares,
   splatKernels,
 } from '../src/render/galaxyBorders'
@@ -208,7 +206,7 @@ describe('border drawing', () => {
       const camera = new Camera()
       camera.setView(240, 240)
       camera.zoom = zoom
-      const members = blob(0, 0, 24, 40, 1)
+      const members = blob(0, 0, 24, 8, 1)
       const borders = new GalaxyBorders()
       settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 12, null)
       const fb = new Framebuffer(240, 240)
@@ -363,12 +361,6 @@ describe('connectivity and eligibility', () => {
 })
 
 describe('far zoom style', () => {
-  test('a contour is solid below the dash perimeter and dashed above it unless selected', () => {
-    expect(dashedFor(DASH_MIN_PERIMETER_PX - 1, false)).toBe(false)
-    expect(dashedFor(DASH_MIN_PERIMETER_PX, false)).toBe(true)
-    expect(dashedFor(500, true)).toBe(false)
-  })
-
   test('a compact ten-member group at far zoom keeps one contour of at least 24 px', () => {
     const camera = new Camera()
     camera.setView(240, 240)
@@ -384,8 +376,71 @@ describe('far zoom style', () => {
     expect(stats.length).toBe(1)
     expect(stats[0].contours).toBe(1)
     expect(stats[0].perimeterPx).toBeGreaterThanOrEqual(24)
-    expect(stats[0].dashed).toBe(false)
     expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
+  })
+})
+
+describe('one contour per galaxy', () => {
+  test('a chain drifted to 1.3 linking lengths after a refresh still gives one contour', () => {
+    const camera = new Camera()
+    camera.setView(400, 200)
+    camera.zoom = 1
+    const linkWorld = 10
+    const members = Array.from({ length: 12 }, (_, k) => ({ x: k * 13 - 70, y: 0, id: k + 1 }))
+    const borders = new GalaxyBorders()
+    borders.statsEnabled = true
+    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], linkWorld, null)
+    const fb = new Framebuffer(400, 200)
+    borders.draw(fb, camera, 1)
+    expect(borders.lastStats().map((s) => s.contours)).toEqual([1])
+    expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
+  })
+
+  test('a small far island below the weight threshold is dropped, while its members still count', () => {
+    const camera = new Camera()
+    camera.setView(600, 400)
+    camera.zoom = 1
+    const chain = Array.from({ length: 12 }, (_, k) => ({ x: k * 9 - 50, y: 0, id: k + 1 }))
+    const island = [
+      { x: 250, y: 0, id: 13 },
+      { x: 252, y: 0, id: 14 },
+    ]
+    const members = [...chain, ...island]
+    const borders = new GalaxyBorders()
+    borders.statsEnabled = true
+    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 10, null)
+    const fb = new Framebuffer(600, 400)
+    fb.clear(C.void)
+    borders.draw(fb, camera, 1)
+    const [stat] = borders.lastStats()
+    expect(stat.contours).toBe(1)
+    expect(stat.mapped).toBe(members.length)
+    let nearIsland = 0
+    for (let y = 180; y < 220; y++) {
+      for (let x = 530; x < 580; x++) {
+        if (fb.pixels[y * 600 + x] !== C.void) {
+          nearIsland++
+        }
+      }
+    }
+    expect(nearIsland).toBe(0)
+  })
+
+  test('a ring of members with an empty centre is one contour with the hole filled', () => {
+    const camera = new Camera()
+    camera.setView(300, 300)
+    camera.zoom = 1
+    const members = Array.from({ length: 24 }, (_, k) => ({
+      x: 20 * Math.cos((k * 2 * Math.PI) / 24),
+      y: 20 * Math.sin((k * 2 * Math.PI) / 24),
+      id: k + 1,
+    }))
+    const borders = new GalaxyBorders()
+    borders.statsEnabled = true
+    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 10, null)
+    const fb = new Framebuffer(300, 300)
+    borders.draw(fb, camera, 1)
+    expect(borders.lastStats().map((s) => s.contours)).toEqual([1])
   })
 })
 

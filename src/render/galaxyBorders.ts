@@ -7,15 +7,16 @@ import { GalaxyFrame, type Anchor, type FrameBodies, type GalaxyTrack } from '..
 import type { Galaxy } from '../galaxies/tracker'
 
 export const R_MIN_PX = 6
-export const LINK_RADIUS_FACTOR = 0.75
+export const LINK_RADIUS_FACTOR = 1
 export const CONTOUR_THRESHOLD = 0.2
 export const GRID_SPAN = 60
 export const GRID_CAP = 64
 export const MIN_CELL_PX = 2
 const MIN_KERNEL_CELLS = 1.5
-const DASH_MASK = 3
-const DASH_ON = 2
-export const DASH_MIN_PERIMETER_PX = 120
+const FILL_VALUE = 1
+const BORDER_COLOUR = C.teal
+const SELECTED_COLOUR = C.cyan
+const SEG_CAP = GRID_CAP * GRID_CAP * 2
 
 export interface BorderStat {
   uid: number
@@ -27,15 +28,7 @@ export interface BorderStat {
   contours: number
   perimeterPx: number
   pixelsDrawn: number
-  dashed: boolean
 }
-
-export function dashedFor(perimeterPx: number, highlighted: boolean): boolean {
-  return !highlighted && perimeterPx >= DASH_MIN_PERIMETER_PX
-}
-const DASHED_COLOUR = C.teal
-const SOLID_COLOUR = C.cyan
-const SEG_CAP = GRID_CAP * GRID_CAP * 2
 
 const CASES: readonly (readonly (readonly [number, number])[])[] = [
   [],
@@ -185,7 +178,6 @@ function plotLine(
   x1: number,
   y1: number,
   index: number,
-  dashed: boolean,
   fade: number,
 ): number {
   let written = 0
@@ -203,12 +195,7 @@ function plotLine(
   let err = dx + dy
   for (;;) {
     if (x >= 0 && y >= 0 && x < w && y < h && (fade >= 1 || fade > bayer(x, y))) {
-      if (dashed) {
-        if (((x + y) & DASH_MASK) < DASH_ON) {
-          pixels[y * w + x] = index
-          written++
-        }
-      } else if (!completesBlock(pixels, w, h, x, y, index)) {
+      if (!completesBlock(pixels, w, h, x, y, index)) {
         pixels[y * w + x] = index
         written++
       }
@@ -260,6 +247,118 @@ function countLoops(keys: Int32Array, count: number, parent: Int32Array): number
   return roots
 }
 
+interface RegionScratch {
+  labels: Int32Array
+  stack: Int32Array
+  mass: Float64Array
+  reached: Uint8Array
+}
+
+function isolateRegion(
+  field: Float32Array,
+  w: number,
+  h: number,
+  threshold: number,
+  gx: Float64Array,
+  gy: Float64Array,
+  weight: Float64Array,
+  n: number,
+  scratch: RegionScratch,
+): boolean {
+  const { labels, stack, mass, reached } = scratch
+  const cells = w * h
+  labels.fill(0, 0, cells)
+  let components = 0
+  for (let p = 0; p < cells; p++) {
+    if (field[p] <= threshold || labels[p] !== 0) {
+      continue
+    }
+    components++
+    labels[p] = components
+    let top = 0
+    stack[top++] = p
+    while (top > 0) {
+      const q = stack[--top]
+      const x = q % w
+      if (x > 0 && field[q - 1] > threshold && labels[q - 1] === 0) {
+        labels[q - 1] = components
+        stack[top++] = q - 1
+      }
+      if (x < w - 1 && field[q + 1] > threshold && labels[q + 1] === 0) {
+        labels[q + 1] = components
+        stack[top++] = q + 1
+      }
+      if (q >= w && field[q - w] > threshold && labels[q - w] === 0) {
+        labels[q - w] = components
+        stack[top++] = q - w
+      }
+      if (q + w < cells && field[q + w] > threshold && labels[q + w] === 0) {
+        labels[q + w] = components
+        stack[top++] = q + w
+      }
+    }
+  }
+  if (components === 0) {
+    return false
+  }
+  mass.fill(0, 0, components + 1)
+  for (let k = 0; k < n; k++) {
+    const i = Math.min(w - 1, Math.max(0, Math.round(gx[k])))
+    const j = Math.min(h - 1, Math.max(0, Math.round(gy[k])))
+    const lab = labels[j * w + i]
+    if (lab > 0) {
+      mass[lab] += weight[k]
+    }
+  }
+  let keep = 1
+  for (let c = 2; c <= components; c++) {
+    if (mass[c] > mass[keep]) {
+      keep = c
+    }
+  }
+  for (let p = 0; p < cells; p++) {
+    if (labels[p] > 0 && labels[p] !== keep) {
+      field[p] = 0
+    }
+  }
+  reached.fill(0, 0, cells)
+  let top = 0
+  for (let p = 0; p < cells; p++) {
+    const x = p % w
+    const y = (p - x) / w
+    if ((x === 0 || y === 0 || x === w - 1 || y === h - 1) && field[p] <= threshold) {
+      reached[p] = 1
+      stack[top++] = p
+    }
+  }
+  while (top > 0) {
+    const q = stack[--top]
+    const x = q % w
+    if (x > 0 && !reached[q - 1] && field[q - 1] <= threshold) {
+      reached[q - 1] = 1
+      stack[top++] = q - 1
+    }
+    if (x < w - 1 && !reached[q + 1] && field[q + 1] <= threshold) {
+      reached[q + 1] = 1
+      stack[top++] = q + 1
+    }
+    if (q >= w && !reached[q - w] && field[q - w] <= threshold) {
+      reached[q - w] = 1
+      stack[top++] = q - w
+    }
+    if (q + w < cells && !reached[q + w] && field[q + w] <= threshold) {
+      reached[q + w] = 1
+      stack[top++] = q + w
+    }
+  }
+  for (let p = 0; p < cells; p++) {
+    if (field[p] <= threshold && !reached[p]) {
+      field[p] = FILL_VALUE
+    }
+  }
+  return true
+}
+
 function grow(array: Float64Array<ArrayBuffer>, n: number): Float64Array<ArrayBuffer> {
   return array.length >= n ? array : new Float64Array(Math.max(n, array.length * 2))
 }
@@ -274,6 +373,12 @@ export class GalaxyBorders {
   private linkWorld = 0
   private highlight: number | null = null
   private readonly parent = new Int32Array(SEG_CAP)
+  private readonly region: RegionScratch = {
+    labels: new Int32Array(GRID_CAP * GRID_CAP),
+    stack: new Int32Array(GRID_CAP * GRID_CAP),
+    mass: new Float64Array(GRID_CAP * GRID_CAP + 1),
+    reached: new Uint8Array(GRID_CAP * GRID_CAP),
+  }
   private readonly stats: BorderStat[] = []
   statsEnabled = false
 
@@ -340,14 +445,14 @@ export class GalaxyBorders {
     }
     this.field.fill(0, 0, w * h)
     splatKernels(this.field, w, h, sx, sy, track.pw, n, radius / cell)
-    const count = marchSquares(this.field, w, h, CONTOUR_THRESHOLD, this.segs, this.keys)
+    const isolated = isolateRegion(this.field, w, h, CONTOUR_THRESHOLD, sx, sy, track.pw, n, this.region)
+    const count = isolated ? marchSquares(this.field, w, h, CONTOUR_THRESHOLD, this.segs, this.keys) : 0
     const segs = this.segs
     let perimeter = 0
     for (let s = 0; s < count; s++) {
       perimeter += cell * Math.hypot(segs[4 * s + 2] - segs[4 * s], segs[4 * s + 3] - segs[4 * s + 1])
     }
-    const dashed = dashedFor(perimeter, track.uid === this.highlight)
-    const colour = track.uid === this.highlight ? SOLID_COLOUR : DASHED_COLOUR
+    const colour = track.uid === this.highlight ? SELECTED_COLOUR : BORDER_COLOUR
     let drawn = 0
     for (let s = 0; s < count; s++) {
       drawn += plotLine(
@@ -357,7 +462,6 @@ export class GalaxyBorders {
         x0 + segs[4 * s + 2] * cell,
         y0 + segs[4 * s + 3] * cell,
         colour,
-        dashed,
         fade,
       )
     }
@@ -376,7 +480,6 @@ export class GalaxyBorders {
         contours: countLoops(this.keys, count, this.parent),
         perimeterPx: perimeter,
         pixelsDrawn: drawn,
-        dashed,
       })
     }
   }
