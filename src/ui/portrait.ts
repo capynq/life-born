@@ -4,8 +4,11 @@ import { drawGlobe, type GlobeOptions } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
-import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, seasonBucket, type Climate, type Surface } from '../surface'
+import { PortraitSurface } from '../render/surfaceSlot'
+import { axialTiltRad, planetSeed, type Climate } from '../surface'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
+
+export { PortraitSurface }
 
 export interface Vec2 {
   x: number
@@ -27,7 +30,6 @@ const FRAME_MS = 1000 / PORTRAIT_FPS
 const BLOOM_FACTOR = 4
 const TAU = 2 * Math.PI
 const DEFAULT_LIGHT: Readonly<Vec2> = { x: -1, y: 0 }
-const CLIMATE_BUCKET_K = 5
 
 export function portraitLightInto(out: Vec2, offset: OffsetLike): Vec2 {
   const len = Math.hypot(offset.dx, offset.dy)
@@ -47,84 +49,6 @@ export function portraitLight(offset: OffsetLike): Vec2 {
 
 export function portraitRotation(gameTime: number, day: number): number {
   return (TAU * gameTime) / day
-}
-
-export class PortraitSurface {
-  private surface: Surface | null = null
-  private planet: PlanetSpec | null = null
-  private seed = 0
-  private cls: PlanetClass | null = null
-  private wet = false
-  private period = 1
-  private bucket = Number.NaN
-  private phase = -1
-  private season = 0
-  private tilt = 0
-  private climate: Climate | null = null
-
-  get current(): Surface | null {
-    return this.surface
-  }
-
-  get day(): number {
-    return this.period
-  }
-
-  get climateMap(): Climate | null {
-    return this.climate
-  }
-
-  select(
-    planet: PlanetSpec,
-    cls: PlanetClass,
-    starSeed: number,
-    planetIndex: number,
-    tempK: number,
-    season = 0,
-    axialTilt?: number,
-  ): Surface {
-    const seed = planetSeed(starSeed, planetIndex)
-    const bucket = Math.round(tempK / CLIMATE_BUCKET_K)
-    const tilt = axialTilt ?? axialTiltRad(seed)
-    if (this.surface !== null && seed === this.seed && cls === this.cls && planet.wet === this.wet) {
-      if (bucket !== this.bucket || tilt !== this.tilt || seasonBucket(season) !== this.phase) {
-        this.bucket = bucket
-        this.tilt = tilt
-        this.season = season
-        this.planet = planet
-        this.refreshClimate()
-      }
-      return this.surface
-    }
-    this.surface = generateSurface(planet, cls, seed)
-    this.planet = planet
-    this.seed = seed
-    this.cls = cls
-    this.wet = planet.wet
-    this.period = dayLength(planet, seed)
-    this.bucket = bucket
-    this.tilt = tilt
-    this.season = season
-    this.refreshClimate()
-    return this.surface
-  }
-
-  setSeason(season: number): boolean {
-    if (this.surface === null || this.planet === null || seasonBucket(season) === this.phase) {
-      return false
-    }
-    this.season = season
-    this.refreshClimate()
-    return true
-  }
-
-  private refreshClimate(): void {
-    if (this.surface === null || this.planet === null) {
-      return
-    }
-    this.phase = seasonBucket(this.season)
-    this.climate = generateClimate(this.surface, this.planet, this.bucket * CLIMATE_BUCKET_K, this.season, this.tilt)
-  }
 }
 
 export class PlanetPortrait {
@@ -207,5 +131,4 @@ export class PlanetPortrait {
     const phase = gameTime / this.planet.period + this.planet.m0 / TAU
     return phase - Math.floor(phase)
   }
-
 }

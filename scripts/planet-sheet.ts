@@ -3,6 +3,8 @@ import { dirname, join } from 'node:path'
 import { Bloom } from '../src/render/bloom'
 import { composeRGBA } from '../src/render/compose'
 import { drawGlobe } from '../src/render/globe'
+import { CloseGlobe } from '../src/render/closeGlobe'
+import { PortraitSurface } from '../src/render/surfaceSlot'
 import { Framebuffer } from '../src/render/framebuffer'
 import { encodePNG } from '../src/render/png'
 import { C } from '../src/render/palette'
@@ -23,6 +25,11 @@ import {
 } from '../src/surface'
 import type { Climate, Surface } from '../src/surface/types'
 import type { MoonSpec, PlanetClass, PlanetSpec } from '../src/systems/types'
+
+if (process.argv.includes('--closeup')) {
+  writeCloseupSheet()
+  process.exit(0)
+}
 
 const outPath = process.argv[2] ?? 'out/planets.png'
 const climatePath = join(dirname(outPath), 'planets-climate.png')
@@ -318,3 +325,46 @@ giantsBloom.process(giantsFb, 1)
 const giantsPath = join(dirname(outPath), 'planets-giants.png')
 writeFileSync(giantsPath, encodePNG(giantsFb.width, giantsFb.height, composeRGBA(giantsFb, giantsBloom, 1)))
 console.log(`wrote ${giantsPath} (${giantsFb.width}x${giantsFb.height})`)
+
+function writeCloseupSheet(): void {
+  const closeupStars = [101, 202, 303]
+  const cellSmall = 240
+  const cellBig = 480
+  const radiusSmall = 100
+  const radiusBig = 200
+  const sheetCols = 5
+  const season = 0.25
+  const light = { x: -1, y: -0.2 }
+  const path = join(process.env.CLAUDE_JOB_DIR ?? 'out', 'tmp', 'c2', 'closeup-sheet.png')
+  const width = sheetCols * cellSmall
+  const height = 2 * cellSmall + cellBig
+  const fb = new Framebuffer(width, height)
+  fb.clear(C.void)
+  const slot = new PortraitSurface()
+  const renderer = new CloseGlobe()
+  const place = (cls: PlanetClass, starSeed: number, index: number, R: number, x0: number, y0: number, cell: number): void => {
+    const seed = planetSeed(starSeed, index)
+    slot.select(samplePlanet(cls, seed), cls, starSeed, index, representativeTempK(cls), season)
+    renderer.settle(slot, R)
+    renderer.draw(fb, x0 + cell / 2, y0 + cell / 2, R, slot, light, 0.3 * slot.day)
+  }
+  SAMPLE_CLASSES.forEach((cls, i) => {
+    const col = i % sheetCols
+    const row = Math.floor(i / sheetCols)
+    place(cls, closeupStars[i % 3], i, radiusSmall, col * cellSmall, row * cellSmall, cellSmall)
+  })
+  place('temperate', closeupStars[0], 1, radiusBig, 0, 2 * cellSmall, cellBig)
+  let ringed = -1
+  for (let index = 0; index < 500 && ringed < 0; index++) {
+    const seed = planetSeed(closeupStars[0], index)
+    if (generateSurface(samplePlanet('gas-giant', seed), 'gas-giant', seed).rings != null) {
+      ringed = index
+    }
+  }
+  place('gas-giant', closeupStars[0], ringed, radiusSmall, cellBig, 2 * cellSmall, cellBig)
+  const bloom = new Bloom(4)
+  bloom.process(fb, 1)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, encodePNG(width, height, composeRGBA(fb, bloom, 1)))
+  console.log(`wrote ${path} (${width}x${height}) ringed index ${ringed}`)
+}

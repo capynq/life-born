@@ -20,28 +20,66 @@ export interface GlobeOptions {
   rings?: boolean
 }
 
-const DEFAULT_TILT = 0.41
-const DEFAULT_DAY_LENGTH = 60
-const LIGHT_Z = 0.55
-const SHADE_STEPS = 4
-const DITHER_BAND = 0.15
-const LAVA_DAY_GLOW = 0.18
-const LAVA_NIGHT_GLOW = 0.7
-const LAVA_GLOW_INDEX = C.lavaBright
-const FRESH_GLOW = 1
-const RIM_DAY = C.cyan
-const RIM_NIGHT = C.indigo
-const TWILIGHT_BAND = 0.06
-const TAU = 2 * Math.PI
-const CLOUD_DAY_RAMP = [C.slate, C.haze, C.mist, C.white] as const
-const CLOUD_NIGHT = C.navy
-const RING_RAMP = [C.haze, C.mist, C.sand, C.white] as const
-const RING_DARK = C.slate
-const RING_BANDS_PER_RADIUS = 29
-const GIANT_SHEAR = 0.15
-const GIANT_CLASSES = new Set(['gas-giant', 'ice-giant', 'greenhouse'])
+export const DEFAULT_TILT = 0.41
+export const DEFAULT_DAY_LENGTH = 60
+export const LIGHT_Z = 0.55
+export const SHADE_STEPS = 4
+export const DITHER_BAND = 0.15
+export const LAVA_DAY_GLOW = 0.18
+export const LAVA_NIGHT_GLOW = 0.7
+export const LAVA_GLOW_INDEX = C.lavaBright
+export const FRESH_GLOW = 1
+export const RIM_DAY = C.cyan
+export const RIM_NIGHT = C.indigo
+export const TWILIGHT_BAND = 0.06
+export const TAU = 2 * Math.PI
+export const CLOUD_DAY_RAMP = [C.slate, C.haze, C.mist, C.white] as const
+export const CLOUD_NIGHT = C.navy
+export const RING_RAMP = [C.haze, C.mist, C.sand, C.white] as const
+export const RING_DARK = C.slate
+export const RING_BANDS_PER_RADIUS = 29
+export const GIANT_SHEAR = 0.15
+export const GIANT_CLASSES = new Set(['gas-giant', 'ice-giant', 'greenhouse'])
 
 export const NIGHT_CITY_GLOW = 0
+
+export interface GlobeLight {
+  x: number
+  y: number
+  z: number
+}
+
+const LIGHT_SCRATCH: GlobeLight = { x: 0, y: 0, z: 0 }
+
+export function globeLightInto(
+  out: GlobeLight,
+  lightDir: { x: number; y: number },
+  tilt: number,
+  axialTilt: number,
+  season: number | undefined,
+): GlobeLight {
+  const ct = Math.cos(tilt)
+  const st = Math.sin(tilt)
+  let lx = lightDir.x
+  let ly = -lightDir.y
+  const ll = Math.hypot(lx, ly, LIGHT_Z)
+  lx /= ll
+  ly /= ll
+  let lz = LIGHT_Z / ll
+  if (season !== undefined && axialTilt !== 0) {
+    const sd = Math.sin(subSolarLatitude(axialTilt, season))
+    ly += sd * ct
+    lz += -sd * st
+    const nl = Math.hypot(lx, ly, lz)
+    lx /= nl
+    ly /= nl
+    lz /= nl
+  }
+  out.x = lx
+  out.y = ly
+  out.z = lz
+  return out
+}
 
 export function drawGlobe(
   fb: Framebuffer,
@@ -61,23 +99,10 @@ export function drawGlobe(
   const ct = Math.cos(tilt)
   const st = Math.sin(tilt)
   const rot = opts.rotation
-  let lx = opts.lightDir.x
-  let ly = -opts.lightDir.y
-  const lz0 = LIGHT_Z
-  const ll = Math.hypot(lx, ly, lz0)
-  lx /= ll
-  ly /= ll
-  let lz = lz0 / ll
-  const axial = opts.axialTilt ?? 0
-  if (opts.season !== undefined && axial !== 0) {
-    const sd = Math.sin(subSolarLatitude(axial, opts.season))
-    ly += sd * ct
-    lz += -sd * st
-    const nl = Math.hypot(lx, ly, lz)
-    lx /= nl
-    ly /= nl
-    lz /= nl
-  }
+  const light = globeLightInto(LIGHT_SCRATCH, opts.lightDir, tilt, opts.axialTilt ?? 0, opts.season)
+  const lx = light.x
+  const ly = light.y
+  const lz = light.z
 
   const dayLength = opts.dayLength ?? DEFAULT_DAY_LENGTH
   const cloudGrid =
@@ -253,7 +278,7 @@ function drawRing(
   }
 }
 
-function addGlow(emissive: Float32Array, pixel: number, strength: number): void {
+export function addGlow(emissive: Float32Array, pixel: number, strength: number): void {
   const o = pixel * 3
   const p = LAVA_GLOW_INDEX * 3
   emissive[o] += (PALETTE_RGB[p] / 255) * strength

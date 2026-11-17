@@ -1,0 +1,283 @@
+import { RIVER_SHADE } from '../surface/biomes'
+import { ValueNoise3 } from '../surface/noise'
+import { TERRAIN } from '../surface/terrain'
+import type { Climate, Surface } from '../surface/types'
+
+export const DETAIL_SLICE_ROWS = 64
+export const DETAIL_WIDTHS: readonly number[] = [256, 512, 1024]
+
+const TAU = 2 * Math.PI
+const WARP_CELLS = 0.4
+const WARP_GRID_COLS = 256
+const WARP_GRID_ROWS = 128
+const WARP_OCTAVES = 3
+const WARP_GAIN = 2.5
+const NOISE_SALT_X = 0x6c0b3e5d
+const NOISE_SALT_Y = 0x1f83d9ab
+
+export interface DetailMap {
+  readonly width: number
+  readonly height: number
+  readonly code: Uint8Array
+}
+
+interface Bake {
+  readonly width: number
+  readonly height: number
+  readonly code: Uint8Array
+  readonly colBase: Int32Array
+  readonly colFrac: Float64Array
+  readonly colGrid0: Int32Array
+  readonly colGrid1: Int32Array
+  readonly colGridT: Float64Array
+  readonly rowBase: Int32Array
+  readonly rowFrac: Float64Array
+  readonly rowGrid0: Int32Array
+  readonly rowGrid1: Int32Array
+  readonly rowGridT: Float64Array
+  row: number
+}
+
+export function detailWidthFor(radiusPx: number): number {
+  if (radiusPx < 28) {
+    return 0
+  }
+  if (radiusPx < 56) {
+    return 256
+  }
+  if (radiusPx < 112) {
+    return 512
+  }
+  return 1024
+}
+
+export function cellCodesFor(surface: Surface, climate?: Climate): Uint8Array {
+  const count = surface.cols * surface.rows
+  const out = new Uint8Array(count)
+  const shade = climate === undefined ? surface.terrain : climate.shade
+  const river = climate?.river
+  for (let cell = 0; cell < count; cell++) {
+    let code = shade[cell]
+    if (climate !== undefined && surface.terrain[cell] === TERRAIN.scar) {
+      code = TERRAIN.scar
+    }
+    if (river !== undefined && river[cell] >= 1) {
+      code = RIVER_SHADE
+    }
+    out[cell] = code
+  }
+  return out
+}
+
+export class GlobeDetail {
+  private readonly cols: number
+  private readonly rows: number
+  private readonly freq: number
+  readonly seedKey: number
+  private readonly noiseX: ValueNoise3
+  private readonly noiseY: ValueNoise3
+  private readonly cellCode: Uint8Array
+  private warpX: Float32Array | null = null
+  private warpY: Float32Array | null = null
+  private ready: DetailMap
+  private baking: Bake | null = null
+  private target = 0
+  private fresh: number
+  private stale = false
+
+  constructor(surface: Surface, climate?: Climate, warm?: GlobeDetail) {
+    this.cols = surface.cols
+    this.rows = surface.rows
+    this.freq = surface.cols / TAU
+    this.seedKey = surface.seed
+    this.noiseX = new ValueNoise3(surface.seed ^ NOISE_SALT_X)
+    this.noiseY = new ValueNoise3(surface.seed ^ NOISE_SALT_Y)
+    this.cellCode = cellCodesFor(surface, climate)
+    if (warm !== undefined && warm.seedKey === surface.seed) {
+      this.warpX = warm.warpX
+      this.warpY = warm.warpY
+      this.ready = warm.ready
+      this.stale = true
+      this.fresh = 0
+    } else {
+      this.ready = { width: this.cols, height: this.rows, code: this.cellCode }
+      this.fresh = this.cols
+    }
+  }
+
+  get best(): DetailMap {
+    return this.ready
+  }
+
+  get pending(): boolean {
+    return this.baking !== null || this.target > this.fresh
+  }
+
+  get bakingWidth(): number {
+    return this.baking === null ? 0 : this.baking.width
+  }
+
+  request(width: number): void {
+    if (width > this.target) {
+      this.target = width
+    }
+  }
+
+  step(rows: number = DETAIL_SLICE_ROWS): boolean {
+    if (this.baking === null) {
+      const width = DETAIL_WIDTHS.find((w) => w > this.fresh && w <= this.target)
+      if (width === undefined) {
+        return false
+      }
+      this.ensureWarp()
+      this.baking = this.startBake(width)
+    }
+    const bake = this.baking
+    const end = Math.min(bake.height, bake.row + rows)
+    for (let y = bake.row; y < end; y++) {
+      this.bakeRow(bake, y)
+    }
+    bake.row = end
+    if (end >= bake.height) {
+      this.fresh = bake.width
+      if (!this.stale || bake.width >= this.ready.width) {
+        this.ready = { width: bake.width, height: bake.height, code: bake.code }
+        this.stale = false
+      }
+      this.baking = null
+    }
+    return this.pending
+  }
+
+  bakeAll(): DetailMap {
+    while (this.step()) {
+      continue
+    }
+    return this.ready
+  }
+
+  private ensureWarp(): void {
+    if (this.warpX !== null && this.warpY !== null) {
+      return
+    }
+    const gw = WARP_GRID_COLS
+    const gh = WARP_GRID_ROWS
+    const wx = new Float32Array(gw * gh)
+    const wy = new Float32Array(gw * gh)
+    for (let j = 0; j < gh; j++) {
+      const lat = Math.PI / 2 - ((j + 0.5) * Math.PI) / gh
+      const cl = Math.cos(lat)
+      const dy = Math.sin(lat) * this.freq
+      for (let i = 0; i < gw; i++) {
+        const lon = -Math.PI + ((i + 0.5) * TAU) / gw
+        const dx = cl * Math.cos(lon) * this.freq
+        const dz = cl * Math.sin(lon) * this.freq
+        wx[j * gw + i] = warpValue(this.noiseX.fbm(dx, dy, dz, WARP_OCTAVES))
+        wy[j * gw + i] = warpValue(this.noiseY.fbm(dx, dy, dz, WARP_OCTAVES))
+      }
+    }
+    this.warpX = wx
+    this.warpY = wy
+  }
+
+  private startBake(width: number): Bake {
+    const height = width / 2
+    const colBase = new Int32Array(width)
+    const colFrac = new Float64Array(width)
+    const colGrid0 = new Int32Array(width)
+    const colGrid1 = new Int32Array(width)
+    const colGridT = new Float64Array(width)
+    for (let x = 0; x < width; x++) {
+      const fx = ((x + 0.5) / width) * this.cols - 0.5
+      const base = Math.floor(fx)
+      colBase[x] = base
+      colFrac[x] = fx - base
+      const gx = ((x + 0.5) / width) * WARP_GRID_COLS - 0.5
+      const g0 = Math.floor(gx)
+      colGrid0[x] = ((g0 % WARP_GRID_COLS) + WARP_GRID_COLS) % WARP_GRID_COLS
+      colGrid1[x] = (colGrid0[x] + 1) % WARP_GRID_COLS
+      colGridT[x] = gx - g0
+    }
+    const rowBase = new Int32Array(height)
+    const rowFrac = new Float64Array(height)
+    const rowGrid0 = new Int32Array(height)
+    const rowGrid1 = new Int32Array(height)
+    const rowGridT = new Float64Array(height)
+    for (let y = 0; y < height; y++) {
+      const fy = ((y + 0.5) / height) * this.rows - 0.5
+      const base = Math.floor(fy)
+      rowBase[y] = base
+      rowFrac[y] = fy - base
+      const gy = ((y + 0.5) / height) * WARP_GRID_ROWS - 0.5
+      const h0 = Math.floor(gy)
+      rowGrid0[y] = h0 < 0 ? 0 : h0 >= WARP_GRID_ROWS ? WARP_GRID_ROWS - 1 : h0
+      const h1 = h0 + 1
+      rowGrid1[y] = h1 < 0 ? 0 : h1 >= WARP_GRID_ROWS ? WARP_GRID_ROWS - 1 : h1
+      rowGridT[y] = gy - h0
+    }
+    return {
+      width,
+      height,
+      code: new Uint8Array(width * height),
+      colBase,
+      colFrac,
+      colGrid0,
+      colGrid1,
+      colGridT,
+      rowBase,
+      rowFrac,
+      rowGrid0,
+      rowGrid1,
+      rowGridT,
+      row: 0,
+    }
+  }
+
+  private bakeRow(bake: Bake, y: number): void {
+    const width = bake.width
+    const cols = this.cols
+    const rows = this.rows
+    const ry = bake.rowBase[y]
+    const fy = bake.rowFrac[y]
+    const gr0 = bake.rowGrid0[y]
+    const gr1 = bake.rowGrid1[y]
+    const grt = bake.rowGridT[y]
+    const warpX = this.warpX as Float32Array
+    const warpY = this.warpY as Float32Array
+    const out = bake.code
+    const cellCode = this.cellCode
+    for (let x = 0; x < width; x++) {
+      const cx = bake.colBase[x]
+      const fx = bake.colFrac[x]
+      const gc0 = bake.colGrid0[x]
+      const gc1 = bake.colGrid1[x]
+      const gct = bake.colGridT[x]
+      let col = cx
+      if (fx >= 0.5 + WARP_CELLS) {
+        col = cx + 1
+      } else if (fx >= 0.5 - WARP_CELLS) {
+        col = fx + WARP_CELLS * bilerp(warpX, gc0, gc1, gct, gr0, gr1, grt) >= 0.5 ? cx + 1 : cx
+      }
+      let row = ry
+      if (fy >= 0.5 + WARP_CELLS) {
+        row = ry + 1
+      } else if (fy >= 0.5 - WARP_CELLS) {
+        row = fy + WARP_CELLS * bilerp(warpY, gc0, gc1, gct, gr0, gr1, grt) >= 0.5 ? ry + 1 : ry
+      }
+      const wrapCol = ((col % cols) + cols) % cols
+      const clampRow = row < 0 ? 0 : row >= rows ? rows - 1 : row
+      out[y * width + x] = cellCode[clampRow * cols + wrapCol]
+    }
+  }
+}
+
+function warpValue(raw: number): number {
+  const scaled = raw * WARP_GAIN
+  return scaled < -1 ? -1 : scaled > 1 ? 1 : scaled
+}
+
+function bilerp(grid: Float32Array, c0: number, c1: number, tc: number, r0: number, r1: number, tr: number): number {
+  const top = grid[r0 * WARP_GRID_COLS + c0] * (1 - tc) + grid[r0 * WARP_GRID_COLS + c1] * tc
+  const bottom = grid[r1 * WARP_GRID_COLS + c0] * (1 - tc) + grid[r1 * WARP_GRID_COLS + c1] * tc
+  return top * (1 - tr) + bottom * tr
+}

@@ -1,7 +1,10 @@
+import { CloseGlobe } from '../render/closeGlobe'
+import { GlobeDetail } from '../render/globeDetail'
 import { Framebuffer } from '../render/framebuffer'
+import { PortraitSurface } from '../render/surfaceSlot'
 import { drawGlobe } from '../render/globe'
 import { drawSystem, drawSystemBack, drawSystemFront } from '../render/planets'
-import { applyImpacts, axialTiltRad, cloudCover, clearClimateCache, clearSurfaceCache, dayLength, generateClimate, generateSurface, representativeTempK, samplePlanet, type Impact, type RingSpec } from '../surface'
+import { applyImpacts, axialTiltRad, cloudCover, clearClimateCache, clearSurfaceCache, dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, samplePlanet, type Climate, type Impact, type RingSpec, type Surface } from '../surface'
 import { generateSystem, starLight, type SystemSpec } from '../systems'
 
 export interface BenchRow {
@@ -134,6 +137,7 @@ export function runRenderBench(options: BenchOptions = {}): BenchRow[] {
       drawSystem(sysFb, cx, cy, SYSTEM_PX_PER_WORLD, spec, SYSTEM_GAME_MASS, i * 0.5)
     }),
   )
+  addCloseGlobeRows(rows, iterations)
   return rows
 }
 
@@ -144,4 +148,120 @@ export function formatBenchTable(rows: readonly BenchRow[]): string {
     lines.push(`${r.name.padEnd(width)}  ${r.median.toFixed(3).padStart(9)}  ${r.p95.toFixed(3).padStart(8)}  ${String(r.iterations).padStart(3)}`)
   }
   return lines.join('\n')
+}
+
+const WARM_DRAWS = 60
+const CLOSE_STARS = 101
+const CLOSE_RADII = [100, 150, 200]
+const CLOSE_TEMPERATE_INDEX = 3
+const TAU = 2 * Math.PI
+const CLOSE_LIGHT = { x: -1, y: -0.2 }
+const BAKE_LEVEL = 1024
+const BAKE_SLICE_LEVELS = 8
+
+function closeSlot(cls: 'temperate' | 'gas-giant', index: number): PortraitSurface {
+  const seed = planetSeed(CLOSE_STARS, index)
+  const slot = new PortraitSurface()
+  slot.select(samplePlanet(cls, seed), cls, CLOSE_STARS, index, representativeTempK(cls), 0.25)
+  return slot
+}
+
+function ringedGiantIndex(): number {
+  for (let index = 0; index < 500; index++) {
+    const seed = planetSeed(CLOSE_STARS, index)
+    if (generateSurface(samplePlanet('gas-giant', seed), 'gas-giant', seed).rings != null) {
+      return index
+    }
+  }
+  return 0
+}
+
+function addCloseGlobeRows(rows: BenchRow[], iterations: number): void {
+  const temperate = closeSlot('temperate', CLOSE_TEMPERATE_INDEX)
+  for (const R of CLOSE_RADII) {
+    const globe = new CloseGlobe()
+    globe.settle(temperate, R)
+    const size = Math.ceil(R * 2.5)
+    const fb = new Framebuffer(size, size)
+    const step = ((1.2 / R) * temperate.day) / TAU
+    warmDraws(globe, fb, R, temperate, step, size)
+    rows.push(
+      timeIt(`closeGlobe R=${R} (full re-render, rotation advancing)`, iterations, (i) => {
+        globe.draw(fb, size / 2, size / 2, R, temperate, CLOSE_LIGHT, step * (i + 1))
+      }),
+    )
+  }
+  const ringed = closeSlot('gas-giant', ringedGiantIndex())
+  const ringR = 200
+  const ringGlobe = new CloseGlobe()
+  ringGlobe.settle(ringed, ringR)
+  const ringSize = Math.ceil(ringR * 2.5)
+  const ringFb = new Framebuffer(ringSize, ringSize)
+  const ringStep = ((1.2 / ringR) * ringed.day) / TAU
+  warmDraws(ringGlobe, ringFb, ringR, ringed, ringStep, ringSize)
+  rows.push(
+    timeIt(`closeGlobe R=${ringR} ringed (full re-render, rings + shadow)`, iterations, (i) => {
+      ringGlobe.draw(ringFb, ringSize / 2, ringSize / 2, ringR, ringed, CLOSE_LIGHT, ringStep * (i + 1))
+    }),
+  )
+  const blitGlobe = new CloseGlobe()
+  blitGlobe.settle(temperate, 200)
+  const blitFb = new Framebuffer(Math.ceil(200 * 2.5), Math.ceil(200 * 2.5))
+  blitGlobe.draw(blitFb, blitFb.width / 2, blitFb.height / 2, 200, temperate, CLOSE_LIGHT, 0)
+  rows.push(
+    timeIt('closeGlobe R=200 blit only (sprite cached)', iterations, () => {
+      blitGlobe.draw(blitFb, blitFb.width / 2, blitFb.height / 2, 200, temperate, CLOSE_LIGHT, 0)
+    }),
+  )
+
+  const bakeSurface = closeSlot('temperate', CLOSE_TEMPERATE_INDEX).current
+  const bakeClimate = closeSlot('temperate', CLOSE_TEMPERATE_INDEX).climateMap ?? undefined
+  if (bakeSurface === null) {
+    return
+  }
+  rows.push(
+    timeIt('detail bake, first slice (warp field + 256 level)', iterations, () => {
+      const detail = new GlobeDetail(bakeSurface, bakeClimate)
+      detail.request(256)
+      detail.step()
+    }),
+  )
+  const sliceTimes: number[] = []
+  let detail = freshBake(bakeSurface, bakeClimate)
+  for (let i = 0; i < iterations * BAKE_SLICE_LEVELS; i++) {
+    if (!detail.pending) {
+      detail = freshBake(bakeSurface, bakeClimate)
+    }
+    const t0 = performance.now()
+    detail.step()
+    sliceTimes.push(performance.now() - t0)
+  }
+  sliceTimes.sort((a, b) => a - b)
+  rows.push({
+    name: `detail bake slice, 1024x512 (64 rows)`,
+    median: percentile(sliceTimes, 0.5),
+    p95: percentile(sliceTimes, 0.95),
+    iterations: sliceTimes.length,
+  })
+  rows.push(
+    timeIt('detail bake, full 1024x512 (all levels from canonical)', iterations, () => {
+      const full = new GlobeDetail(bakeSurface, bakeClimate)
+      full.request(BAKE_LEVEL)
+      full.bakeAll()
+    }),
+  )
+}
+
+function freshBake(surface: Surface, climate: Climate | undefined): GlobeDetail {
+  const detail = new GlobeDetail(surface, climate)
+  detail.request(512)
+  detail.bakeAll()
+  detail.request(BAKE_LEVEL)
+  return detail
+}
+
+function warmDraws(globe: CloseGlobe, fb: Framebuffer, R: number, slot: PortraitSurface, step: number, size: number): void {
+  for (let i = 0; i < WARM_DRAWS; i++) {
+    globe.draw(fb, size / 2, size / 2, R, slot, CLOSE_LIGHT, step * (-i - 1))
+  }
 }
