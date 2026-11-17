@@ -1,6 +1,7 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, FEEDBACK, STAR_FORMATION } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, FEEDBACK, STAR_FORMATION } from '../src/config'
 
 const LEGACY: [object, Record<string, unknown>][] = [
+  [DUST_CAP, { growth: 1.02 }],
   [COSMIC, { gasCount: 400 }],
   [COOLING, { mode: 'pairs', cell: 12, gridRate: 0.5, haloDrag: 0.2 }],
   [FEEDBACK, { radius: 0 }],

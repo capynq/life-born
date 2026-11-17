@@ -45,7 +45,7 @@ export const ACCRETION = {
   starHitScale: 0.03,
   settleStart: 30,
   settleEnd: 90,
-  oldHitFactor: 1,
+  oldHitFactor: 0.1,
   dustDust: 'merge' as 'merge' | 'none',
 } as const
 
@@ -71,7 +71,7 @@ export const COSMIC = {
 export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness: 0.001 } as const
 
 export const DUST_CAP = {
-  growth: 1.02,
+  growth: 1.07,
   ejectaMinMass: 0.25,
   ejectaMaxMass: 2,
   ejectaSpeed: 3,
