@@ -22,6 +22,7 @@ import { runStellarLab } from './bench/stellarLab'
 import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor } from './render/effects'
+import { HabitabilityCache, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, type Action } from './ui/actions'
 import { cardLines, describe as describeBody, galaxyCardLines, planetCardLines, systemSummary } from './ui/describe'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
@@ -47,7 +48,7 @@ import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
-import { GalaxyToasts, PlanetToasts, ToastPolicy } from './ui/toastPolicy'
+import { GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy } from './ui/toastPolicy'
 import { SystemLabels } from './ui/systemLabels'
 import { portraitLightInto, type Vec2 } from './ui/portrait'
 import { takeCensus } from './ui/census'
@@ -213,6 +214,11 @@ function start(): void {
   const selection = new Selection()
   const toastPolicy = new ToastPolicy()
   const planetToasts = new PlanetToasts(storage)
+  const overlayPrefs = new OverlayPrefs(storage)
+  const overlayToasts = new OverlayToasts(storage)
+  const habitability = new HabitabilityCache((id, mass) => summarizeStar(params.seed, id, mass))
+  const worldCandidates: WorldCandidate[] = []
+  const worldCycle = new WorldCycle()
   const systemLabels = new SystemLabels(ui)
   const galaxies = new GalaxyTracker(params.seed)
   const galaxyMeasure = new LiveMeasure(params.seed)
@@ -445,6 +451,18 @@ function start(): void {
     stopFollowing()
   }
 
+  const nextHabitableWorld = (): void => {
+    const frame = client.latest
+    const candidates: readonly WorldCandidate[] = frame && frame.epoch === 'cosmos' ? habitability.candidates(frame, worldCandidates) : []
+    const pick = worldCycle.next(candidates, camera.x, camera.y)
+    if (pick === null) {
+      toasts.push([NO_HABITABLE_WORLDS])
+      return
+    }
+    selectPlanet(pick.id, pick.bestIndex, systemOfStar(params.seed, pick.id).planets[pick.bestIndex].name)
+    dive()
+  }
+
   const dispatch = (action: Action): void => {
     switch (action) {
       case 'pause':
@@ -487,6 +505,14 @@ function start(): void {
         break
       case 'help':
         help.toggle()
+        break
+      case 'planetOverlay':
+        if (overlayPrefs.toggle()) {
+          toasts.push(overlayToasts.onEnabled())
+        }
+        break
+      case 'nextWorld':
+        nextHabitableWorld()
         break
       case 'follow':
         if (galaxySel !== null) {
@@ -700,6 +726,7 @@ function start(): void {
       if (starCount > 0) {
         onboarding.notify('firstStar', at)
       }
+      habitability.refresh(frame, at)
       if (frame && at >= nextPlanetCountMs) {
         planetCount = countPlanets(frame, params.seed)
         nextPlanetCountMs = at + PLANET_COUNT_INTERVAL_MS
@@ -849,14 +876,17 @@ function start(): void {
       labelStarId,
       selected,
       hover,
+      planetMarks: overlayPrefs.enabled ? habitability : undefined,
     }
+    scene.borders.update(view, galaxies.list, galaxies.linkWorld, at, galaxySel?.uid ?? galaxyLabels.hovered)
     scene.draw(view, camera, state)
     systemLabels.update(scene.systemLabels)
-    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList))
+    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders))
     toasts.push(planetToasts.observe(scene.systemVisibility))
     presenter.present(scene.fb, scene.bloom)
     hud.update({
       planetCount,
+      habitableCount: habitability.habitableTotal,
       galaxyCount: galaxies.list.length,
       time: state.time,
       epoch,
@@ -878,6 +908,7 @@ function start(): void {
       lagging: lagReading.lagging,
       paused: speed.paused,
       darkMatter: showDarkMatter,
+      planetOverlay: overlayPrefs.enabled,
       canSlower: speed.canSlower,
       canFaster: speed.canFaster,
       canDive: selectedStarIndex() >= 0 || galaxySel !== null,

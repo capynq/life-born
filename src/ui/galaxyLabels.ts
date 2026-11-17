@@ -15,6 +15,11 @@ interface Node {
 export class GalaxyLabels {
   private readonly layer: HTMLDivElement
   private readonly nodes: Node[] = []
+  private hover: number | null = null
+
+  get hovered(): number | null {
+    return this.hover
+  }
 
   constructor(parent: HTMLElement, onSelect: (uid: number) => void) {
     this.layer = element('div')
@@ -70,6 +75,12 @@ export class GalaxyLabels {
     button.style.cssText =
       `position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;` +
       `background:none;border:0;padding:0;white-space:nowrap;font:${LABEL_FONT};color:${LABEL_COLOR};`
+    button.addEventListener('pointerenter', () => {
+      this.hover = Number(button.dataset.uid)
+    })
+    button.addEventListener('pointerleave', () => {
+      this.hover = null
+    })
     this.layer.append(ring, button)
     return { button, ring }
   }

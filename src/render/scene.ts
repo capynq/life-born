@@ -4,9 +4,11 @@ import { Bloom } from './bloom'
 import { systemViewAlpha, type Camera } from './camera'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
+import { GalaxyBorders } from './galaxyBorders'
 import { Framebuffer } from './framebuffer'
 import { ACCRETION, ART_SCALE } from '../config'
 import { C } from './palette'
+import { drawPlanetMarks, type HabitabilityCache } from './planetOverlay'
 import { circle, ditherCircle, emitDisc, fillCircle, ring } from './raster'
 import { drawGiant, drawPulsar, drawStar, drawWhiteDwarf, giantCorePx, giantPulse, starCorePx } from './stars'
 import {
@@ -36,6 +38,7 @@ export interface SceneState {
   labelStarId?: number
   selected?: BodyMarker
   hover?: BodyMarker
+  planetMarks?: HabitabilityCache
 }
 
 interface ActiveSystem {
@@ -108,6 +111,7 @@ export class SceneRenderer {
   private readonly starfield: Starfield
   private readonly dust: DustLayer
   private readonly darkMatter: DarkMatterLayer
+  readonly borders = new GalaxyBorders()
   private readonly worldSeed: number
   private readonly active: ActiveSystem[] = []
   private activeCount = 0
@@ -149,8 +153,12 @@ export class SceneRenderer {
       drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha)
     }
     this.dust.draw(fb, view, camera)
+    this.borders.draw(fb, camera, 1 - alpha)
     this.drawSystemFronts(camera, state, alpha)
     this.drawBodies(view, camera, state.realTime)
+    if (state.planetMarks !== undefined) {
+      drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha)
+    }
     this.effects.update(state.realTime)
     this.effects.draw(fb, camera, state.realTime)
     if (state.hover) {

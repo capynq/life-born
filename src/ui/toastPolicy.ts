@@ -189,3 +189,18 @@ export class GalaxyToasts {
     return [message]
   }
 }
+
+const OVERLAY_TOAST_KEY = 'lifeborn.overlayToast'
+const OVERLAY_TOAST_TEXT = 'Green rings mark stars with habitable worlds'
+
+export class OverlayToasts {
+  constructor(private readonly store: KeyValueStorage) {}
+
+  onEnabled(): string[] {
+    if (this.store.get(OVERLAY_TOAST_KEY) !== null) {
+      return []
+    }
+    this.store.set(OVERLAY_TOAST_KEY, 'shown')
+    return [OVERLAY_TOAST_TEXT]
+  }
+}

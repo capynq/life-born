@@ -64,6 +64,10 @@ export class GalaxyTracker {
     return this.galaxies
   }
 
+  get linkWorld(): number {
+    return this.finder.linkLength
+  }
+
   find(uid: number): Galaxy | undefined {
     return this.galaxies.find((g) => g.uid === uid)
   }

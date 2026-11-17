@@ -7,6 +7,7 @@ export interface HudInfo {
   starCount: number
   remnantCount: number
   planetCount: number
+  habitableCount: number
   galaxyCount: number
   speed: number
   effectiveSpeed: number
@@ -105,7 +106,7 @@ export class Hud {
     this.dust.textContent = `DUST ${info.dustCount} / ${info.dustCap}`
     this.stars.textContent = `STARS ${info.starCount}`
     this.remnants.textContent = remnantsLine(info.remnantCount)
-    this.planets.textContent = `PLANETS ${info.planetCount}`
+    this.planets.textContent = `PLANETS ${info.planetCount} · ${info.habitableCount} HABITABLE`
     this.galaxies.textContent = `GALAXIES ${info.galaxyCount}`
     this.speed.textContent =
       info.speed === 0

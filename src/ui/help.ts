@@ -22,6 +22,8 @@ export const CONTROLS: readonly Entry[] = [
   { keys: 'Space', text: 'pause or resume' },
   { keys: '[ and ]', text: 'slower and faster (¼x – 20x)' },
   { keys: 'D', text: 'dark matter view' },
+  { keys: 'P', text: 'planets overlay · green rings mark stars with habitable worlds' },
+  { keys: 'N', text: 'next habitable world · dives to it and follows its best planet' },
   { keys: 'F', text: 'follow the selected body' },
   { keys: '+ / -  0', text: 'zoom in or out · reset view' },
   { keys: 'H or ?', text: 'this help' },
@@ -85,6 +87,13 @@ export const LEGEND: readonly LegendEntry[] = [
   { swatch: PALETTE_HEX[C.taiga], name: 'Habitable zone', note: 'where water can stay liquid' },
   { swatch: PALETTE_HEX[C.indigo], name: 'Frost line', note: 'beyond it, ice and giant planets form' },
   {
+    swatch: 'transparent',
+    ring: PALETTE_HEX[C.forest],
+    round: true,
+    name: 'Habitable world',
+    note: 'a green ring (P): this star has a planet where water can stay liquid',
+  },
+  {
     swatch: `radial-gradient(circle at 25% 30%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px), radial-gradient(circle at 70% 65%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px), radial-gradient(circle at 45% 80%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px)`,
     name: 'Belts',
     note: 'asteroids and icy leftovers',
@@ -93,7 +102,7 @@ export const LEGEND: readonly LegendEntry[] = [
     swatch: PALETTE_HEX[C.mist],
     round: true,
     name: 'Galaxy names',
-    note: 'groups of stars bound together; click a name to inspect',
+    note: 'groups of stars bound together, traced by a dotted border; click a name to inspect',
   },
   { swatch: PALETTE_HEX[C.slate], name: 'Distant sky', note: 'decorative background' },
 ]

@@ -1,0 +1,299 @@
+import type { Camera } from './camera'
+import { bayer } from './dither'
+import type { Framebuffer } from './framebuffer'
+import { C } from './palette'
+import { MIN_MEMBERS } from '../galaxies/cluster'
+import { GalaxyFrame, type Anchor, type FrameBodies, type GalaxyTrack } from '../galaxies/membership'
+import type { Galaxy } from '../galaxies/tracker'
+
+export const R_MIN_PX = 6
+export const LINK_RADIUS_FACTOR = 0.75
+export const CONTOUR_THRESHOLD = 0.2
+export const GRID_SPAN = 60
+export const GRID_CAP = 64
+export const MIN_CELL_PX = 2
+const MIN_KERNEL_CELLS = 1.5
+const DASH_MASK = 3
+const DASH_ON = 2
+const DASHED_COLOUR = C.teal
+const SOLID_COLOUR = C.cyan
+const SEG_CAP = GRID_CAP * GRID_CAP * 2
+
+const CASES: readonly (readonly (readonly [number, number])[])[] = [
+  [],
+  [[0, 3]],
+  [[0, 1]],
+  [[1, 3]],
+  [[1, 2]],
+  [],
+  [[0, 2]],
+  [[2, 3]],
+  [[2, 3]],
+  [[0, 2]],
+  [],
+  [[1, 2]],
+  [[1, 3]],
+  [[0, 1]],
+  [[0, 3]],
+  [],
+]
+
+const edgeX = new Float64Array(4)
+const edgeY = new Float64Array(4)
+const edgeKey = new Int32Array(4)
+
+export function splatKernels(
+  field: Float32Array,
+  w: number,
+  h: number,
+  gx: Float64Array,
+  gy: Float64Array,
+  weight: Float64Array,
+  n: number,
+  radiusCells: number,
+): void {
+  const rc = Math.max(MIN_KERNEL_CELLS, radiusCells)
+  const rc2 = rc * rc
+  for (let k = 0; k < n; k++) {
+    const cx = gx[k]
+    const cy = gy[k]
+    const wt = weight[k]
+    const i0 = Math.max(0, Math.ceil(cx - rc))
+    const i1 = Math.min(w - 1, Math.floor(cx + rc))
+    const j0 = Math.max(0, Math.ceil(cy - rc))
+    const j1 = Math.min(h - 1, Math.floor(cy + rc))
+    for (let j = j0; j <= j1; j++) {
+      const dy = j - cy
+      for (let i = i0; i <= i1; i++) {
+        const dx = i - cx
+        const t = (dx * dx + dy * dy) / rc2
+        if (t < 1) {
+          const q = 1 - t
+          field[j * w + i] += wt * q * q
+        }
+      }
+    }
+  }
+}
+
+export function marchSquares(
+  field: Float32Array,
+  w: number,
+  h: number,
+  threshold: number,
+  segs: Float64Array,
+  keys: Int32Array,
+): number {
+  let count = 0
+  for (let j = 0; j < h - 1; j++) {
+    for (let i = 0; i < w - 1; i++) {
+      const p = j * w + i
+      const a = field[p]
+      const b = field[p + 1]
+      const c = field[p + w + 1]
+      const d = field[p + w]
+      const code = (a > threshold ? 1 : 0) | (b > threshold ? 2 : 0) | (c > threshold ? 4 : 0) | (d > threshold ? 8 : 0)
+      if (code === 0 || code === 15) {
+        continue
+      }
+      edgeX[0] = i + (threshold - a) / (b - a)
+      edgeY[0] = j
+      edgeKey[0] = 2 * p
+      edgeX[1] = i + 1
+      edgeY[1] = j + (threshold - b) / (c - b)
+      edgeKey[1] = 2 * (p + 1) + 1
+      edgeX[2] = i + (threshold - d) / (c - d)
+      edgeY[2] = j + 1
+      edgeKey[2] = 2 * (p + w)
+      edgeX[3] = i
+      edgeY[3] = j + (threshold - a) / (d - a)
+      edgeKey[3] = 2 * p + 1
+      let pairs: readonly (readonly [number, number])[] = CASES[code]
+      if (code === 5 || code === 10) {
+        const centre = (a + b + c + d) / 4 > threshold
+        const separate = (code === 5) === centre
+        pairs = separate ? [[0, 1], [2, 3]] : [[0, 3], [1, 2]]
+      }
+      for (const [e, f] of pairs) {
+        segs[4 * count] = edgeX[e]
+        segs[4 * count + 1] = edgeY[e]
+        segs[4 * count + 2] = edgeX[f]
+        segs[4 * count + 3] = edgeY[f]
+        keys[2 * count] = edgeKey[e]
+        keys[2 * count + 1] = edgeKey[f]
+        count++
+      }
+    }
+  }
+  return count
+}
+
+function blockSolidAround(pixels: Uint8Array, w: number, bx: number, by: number, x: number, y: number, index: number): boolean {
+  for (let j = 0; j < 2; j++) {
+    for (let i = 0; i < 2; i++) {
+      const px = bx + i
+      const py = by + j
+      if (px === x && py === y) {
+        continue
+      }
+      if (pixels[py * w + px] !== index) {
+        return false
+      }
+    }
+  }
+  return true
+}
+
+function completesBlock(pixels: Uint8Array, w: number, h: number, x: number, y: number, index: number): boolean {
+  for (let oy = -1; oy <= 0; oy++) {
+    for (let ox = -1; ox <= 0; ox++) {
+      const bx = x + ox
+      const by = y + oy
+      if (bx < 0 || by < 0 || bx + 1 >= w || by + 1 >= h) {
+        continue
+      }
+      if (blockSolidAround(pixels, w, bx, by, x, y, index)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+function plotLine(
+  fb: Framebuffer,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  index: number,
+  dashed: boolean,
+  fade: number,
+): void {
+  let x = Math.round(x0)
+  let y = Math.round(y0)
+  const tx = Math.round(x1)
+  const ty = Math.round(y1)
+  const dx = Math.abs(tx - x)
+  const dy = -Math.abs(ty - y)
+  const sx = x < tx ? 1 : -1
+  const sy = y < ty ? 1 : -1
+  const w = fb.width
+  const h = fb.height
+  const pixels = fb.pixels
+  let err = dx + dy
+  for (;;) {
+    if (x >= 0 && y >= 0 && x < w && y < h && (fade >= 1 || fade > bayer(x, y))) {
+      if (dashed) {
+        if (((x + y) & DASH_MASK) < DASH_ON) {
+          pixels[y * w + x] = index
+        }
+      } else if (!completesBlock(pixels, w, h, x, y, index)) {
+        pixels[y * w + x] = index
+      }
+    }
+    if (x === tx && y === ty) {
+      break
+    }
+    const e2 = 2 * err
+    if (e2 >= dy) {
+      err += dy
+      x += sx
+    }
+    if (e2 <= dx) {
+      err += dx
+      y += sy
+    }
+  }
+}
+
+function grow(array: Float64Array<ArrayBuffer>, n: number): Float64Array<ArrayBuffer> {
+  return array.length >= n ? array : new Float64Array(Math.max(n, array.length * 2))
+}
+
+export class GalaxyBorders {
+  private readonly frame = new GalaxyFrame()
+  private readonly field = new Float32Array(GRID_CAP * GRID_CAP)
+  private readonly segs = new Float64Array(SEG_CAP * 4)
+  private readonly keys = new Int32Array(SEG_CAP * 2)
+  private screenX = new Float64Array(0)
+  private screenY = new Float64Array(0)
+  private linkWorld = 0
+  private highlight: number | null = null
+
+  update(view: FrameBodies, galaxies: readonly Galaxy[], linkWorld: number, nowMs: number, highlight: number | null): void {
+    this.frame.update(view, galaxies, nowMs)
+    this.linkWorld = linkWorld
+    this.highlight = highlight
+  }
+
+  anchorOf(uid: number): Anchor | undefined {
+    return this.frame.anchorOf(uid)
+  }
+
+  draw(fb: Framebuffer, camera: Camera, fade: number): void {
+    if (fade <= 0) {
+      return
+    }
+    const radius = Math.max(R_MIN_PX, this.linkWorld * camera.zoom * LINK_RADIUS_FACTOR)
+    for (const track of this.frame.drawn) {
+      if (track.n < MIN_MEMBERS) {
+        continue
+      }
+      this.drawTrack(fb, camera, track, fade, radius)
+    }
+  }
+
+  private drawTrack(fb: Framebuffer, camera: Camera, track: GalaxyTrack, fade: number, radius: number): void {
+    const n = track.n
+    this.screenX = grow(this.screenX, n)
+    this.screenY = grow(this.screenY, n)
+    const sx = this.screenX
+    const sy = this.screenY
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (let k = 0; k < n; k++) {
+      const x = camera.worldToScreenX(track.px[k])
+      const y = camera.worldToScreenY(track.py[k])
+      sx[k] = x
+      sy[k] = y
+      minX = Math.min(minX, x)
+      maxX = Math.max(maxX, x)
+      minY = Math.min(minY, y)
+      maxY = Math.max(maxY, y)
+    }
+    if (maxX + radius < 0 || minX - radius > camera.viewW || maxY + radius < 0 || minY - radius > camera.viewH) {
+      return
+    }
+    const extent = Math.max(maxX - minX, maxY - minY) + 2 * radius
+    const cell = Math.max(MIN_CELL_PX, Math.ceil(extent / GRID_SPAN))
+    const x0 = minX - radius - cell
+    const y0 = minY - radius - cell
+    const w = Math.ceil((maxX - minX + 2 * radius + 2 * cell) / cell) + 1
+    const h = Math.ceil((maxY - minY + 2 * radius + 2 * cell) / cell) + 1
+    for (let k = 0; k < n; k++) {
+      sx[k] = (sx[k] - x0) / cell
+      sy[k] = (sy[k] - y0) / cell
+    }
+    this.field.fill(0, 0, w * h)
+    splatKernels(this.field, w, h, sx, sy, track.pw, n, radius / cell)
+    const count = marchSquares(this.field, w, h, CONTOUR_THRESHOLD, this.segs, this.keys)
+    const dashed = track.uid !== this.highlight
+    const colour = dashed ? DASHED_COLOUR : SOLID_COLOUR
+    const segs = this.segs
+    for (let s = 0; s < count; s++) {
+      plotLine(
+        fb,
+        x0 + segs[4 * s] * cell,
+        y0 + segs[4 * s + 1] * cell,
+        x0 + segs[4 * s + 2] * cell,
+        y0 + segs[4 * s + 3] * cell,
+        colour,
+        dashed,
+        fade,
+      )
+    }
+  }
+}

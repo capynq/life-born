@@ -9,6 +9,7 @@ export interface ControlState {
   lagging: boolean
   paused: boolean
   darkMatter: boolean
+  planetOverlay: boolean
   canSlower: boolean
   canFaster: boolean
   canDive: boolean
@@ -27,6 +28,8 @@ export class ControlBar {
   private readonly slowerButton: HTMLButtonElement
   private readonly fasterButton: HTMLButtonElement
   private readonly darkButton: HTMLButtonElement
+  private readonly overlayButton: HTMLButtonElement
+  private readonly nextWorldButton: HTMLButtonElement
   private readonly diveButton: HTMLButtonElement
   private readonly speedText: HTMLSpanElement
   private paused: boolean | null = null
@@ -43,10 +46,13 @@ export class ControlBar {
     this.fasterButton = this.bind('faster', 'faster', dispatch)
     this.darkButton = this.bind('toggleDarkMatter', 'darkMatter', dispatch)
     this.darkButton.setAttribute('aria-pressed', 'false')
+    this.overlayButton = this.bind('planetOverlay', 'planets', dispatch)
+    this.overlayButton.setAttribute('aria-pressed', 'false')
     const zoomOut = this.bind('zoomOut', 'zoomOut', dispatch)
     const zoomIn = this.bind('zoomIn', 'zoomIn', dispatch)
     this.diveButton = this.bind('diveIn', 'follow', dispatch)
     this.diveButton.disabled = true
+    this.nextWorldButton = this.bind('nextWorld', 'nextWorld', dispatch)
     const reset = this.bind('resetView', 'reset', dispatch)
     const help = this.bind('help', 'help', dispatch)
 
@@ -56,9 +62,11 @@ export class ControlBar {
       this.speedText,
       this.fasterButton,
       this.darkButton,
+      this.overlayButton,
       zoomOut,
       zoomIn,
       this.diveButton,
+      this.nextWorldButton,
       reset,
       help,
     )
@@ -84,6 +92,7 @@ export class ControlBar {
     this.fasterButton.disabled = !state.canFaster
     this.diveButton.disabled = !state.canDive
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))
+    this.overlayButton.setAttribute('aria-pressed', String(state.planetOverlay))
   }
 
   private bind(action: Action, icon: IconName, dispatch: (action: Action) => void): HTMLButtonElement {

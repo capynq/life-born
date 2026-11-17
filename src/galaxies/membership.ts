@@ -1,0 +1,223 @@
+import { isStellar, massWeight } from './cluster'
+import type { Galaxy } from './tracker'
+
+export const EASE_MS = 1000
+export const RATIO_MIN = 0.5
+export const RATIO_MAX = 2
+export const MIN_DRAW_WEIGHT = 0.01
+const MAX_STEP_MS = 100
+
+export interface FrameBodies {
+  count: number
+  kind: ArrayLike<number>
+  x: ArrayLike<number>
+  y: ArrayLike<number>
+  id?: ArrayLike<number>
+  mass?: ArrayLike<number>
+}
+
+export interface Anchor {
+  x: number
+  y: number
+  presence: number
+}
+
+interface Slot {
+  weight: number
+  live: boolean
+  mass: number
+}
+
+function grow(array: Float64Array<ArrayBuffer>, n: number): Float64Array<ArrayBuffer> {
+  return array.length >= n ? array : new Float64Array(Math.max(n, array.length * 2))
+}
+
+function growInt(array: Int32Array<ArrayBuffer>, n: number): Int32Array<ArrayBuffer> {
+  return array.length >= n ? array : new Int32Array(Math.max(n, array.length * 2))
+}
+
+export class GalaxyTrack {
+  readonly slots = new Map<number, Slot>()
+  active = false
+  hasCentre = false
+  cx = 0
+  cy = 0
+  meanMass = 1
+  presence = 0
+  n = 0
+  px = new Float64Array(0)
+  py = new Float64Array(0)
+  pw = new Float64Array(0)
+
+  constructor(readonly uid: number) {}
+}
+
+export class GalaxyFrame {
+  private readonly tracks = new Map<number, GalaxyTrack>()
+  private readonly drawnTracks: GalaxyTrack[] = []
+  private stellarIds = new Float64Array(0)
+  private stellarSrc = new Int32Array(0)
+  private stellarCount = 0
+  private readonly lookup = new Map<number, number>()
+  private lastMs = Number.NaN
+
+  get drawn(): readonly GalaxyTrack[] {
+    return this.drawnTracks
+  }
+
+  update(view: FrameBodies, galaxies: readonly Galaxy[], nowMs: number): void {
+    const dtMs = this.elapsedMs(nowMs)
+    this.scan(view)
+    for (const t of this.tracks.values()) {
+      t.active = false
+    }
+    for (const g of galaxies) {
+      this.gather(view, g)
+    }
+    this.drawnTracks.length = 0
+    for (const t of this.tracks.values()) {
+      this.ease(t, dtMs)
+      if (t.slots.size === 0 && !t.active) {
+        this.tracks.delete(t.uid)
+        continue
+      }
+      this.collect(view, t)
+      if (t.n > 0) {
+        this.drawnTracks.push(t)
+      }
+    }
+  }
+
+  anchorOf(uid: number): Anchor | undefined {
+    const t = this.tracks.get(uid)
+    if (t === undefined || !t.active || !t.hasCentre) {
+      return undefined
+    }
+    return { x: t.cx, y: t.cy, presence: t.presence }
+  }
+
+  private elapsedMs(nowMs: number): number {
+    const dt = Number.isNaN(this.lastMs) ? 0 : Math.min(MAX_STEP_MS, Math.max(0, nowMs - this.lastMs))
+    this.lastMs = nowMs
+    return dt
+  }
+
+  private scan(view: FrameBodies): void {
+    const n = view.count
+    this.stellarIds = grow(this.stellarIds, n)
+    this.stellarSrc = growInt(this.stellarSrc, n)
+    let m = 0
+    let changed = false
+    for (let i = 0; i < n; i++) {
+      if (!isStellar(view.kind[i])) {
+        continue
+      }
+      const id = view.id ? view.id[i] : i
+      if (m >= this.stellarCount || this.stellarIds[m] !== id) {
+        changed = true
+      }
+      this.stellarIds[m] = id
+      this.stellarSrc[m] = i
+      m++
+    }
+    if (m !== this.stellarCount) {
+      changed = true
+    }
+    this.stellarCount = m
+    if (changed) {
+      this.lookup.clear()
+      for (let k = 0; k < m; k++) {
+        this.lookup.set(this.stellarIds[k], k)
+      }
+    }
+  }
+
+  private gather(view: FrameBodies, g: Galaxy): void {
+    let t = this.tracks.get(g.uid)
+    if (t === undefined) {
+      t = new GalaxyTrack(g.uid)
+      this.tracks.set(g.uid, t)
+    }
+    t.active = true
+    for (const slot of t.slots.values()) {
+      slot.live = false
+    }
+    let weight = 0
+    let sx = 0
+    let sy = 0
+    let massSum = 0
+    let count = 0
+    for (const id of g.members) {
+      const k = this.lookup.get(id)
+      if (k === undefined) {
+        continue
+      }
+      const i = this.stellarSrc[k]
+      const w = massWeight(view.mass ? view.mass[i] : 0)
+      weight += w
+      sx += w * view.x[i]
+      sy += w * view.y[i]
+      massSum += w
+      count++
+      let slot = t.slots.get(id)
+      if (slot === undefined) {
+        slot = { weight: 0, live: false, mass: w }
+        t.slots.set(id, slot)
+      }
+      slot.live = true
+      slot.mass = w
+    }
+    t.hasCentre = count > 0
+    if (count > 0) {
+      t.cx = sx / weight
+      t.cy = sy / weight
+      t.meanMass = massSum / count
+    }
+  }
+
+  private ease(t: GalaxyTrack, dtMs: number): void {
+    const step = dtMs / EASE_MS
+    let presence = 0
+    let live = 0
+    for (const [id, slot] of t.slots) {
+      const target = t.active && slot.live ? 1 : 0
+      if (slot.weight < target) {
+        slot.weight = Math.min(target, slot.weight + step)
+      } else {
+        slot.weight = Math.max(target, slot.weight - step)
+      }
+      if (target === 0 && slot.weight <= 0) {
+        t.slots.delete(id)
+        continue
+      }
+      if (target === 1) {
+        presence += slot.weight
+        live++
+      }
+    }
+    t.presence = live > 0 ? presence / live : 0
+  }
+
+  private collect(view: FrameBodies, t: GalaxyTrack): void {
+    t.px = grow(t.px, t.slots.size)
+    t.py = grow(t.py, t.slots.size)
+    t.pw = grow(t.pw, t.slots.size)
+    let n = 0
+    for (const [id, slot] of t.slots) {
+      if (slot.weight < MIN_DRAW_WEIGHT) {
+        continue
+      }
+      const k = this.lookup.get(id)
+      if (k === undefined) {
+        continue
+      }
+      const i = this.stellarSrc[k]
+      const ratio = Math.min(RATIO_MAX, Math.max(RATIO_MIN, Math.sqrt(slot.mass / t.meanMass)))
+      t.px[n] = view.x[i]
+      t.py[n] = view.y[i]
+      t.pw[n] = slot.weight * ratio
+      n++
+    }
+    t.n = n
+  }
+}

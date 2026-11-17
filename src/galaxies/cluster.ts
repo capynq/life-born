@@ -31,10 +31,16 @@ export class ClusterFinder {
   private xs = new Float64Array(0)
   private ys = new Float64Array(0)
   private ids = new Float64Array(0)
+  private linking = 0
+
+  get linkLength(): number {
+    return this.linking
+  }
 
   find(source: GalaxySource): number[][] {
     const index = this.index
     index.length = 0
+    this.linking = 0
     for (let i = 0; i < source.count; i++) {
       if (isStellar(source.kind[i])) {
         index.push(i)
@@ -66,12 +72,8 @@ export class ClusterFinder {
     const width = Math.max(maxX - minX, BOX_EPSILON)
     const height = Math.max(maxY - minY, BOX_EPSILON)
     const spacing = Math.sqrt((width * height) / n)
-    const { groups } = friendsOfFriends(
-      this.xs.subarray(0, n),
-      this.ys.subarray(0, n),
-      this.ids.subarray(0, n),
-      LINKING_FACTOR * spacing,
-    )
+    this.linking = LINKING_FACTOR * spacing
+    const { groups } = friendsOfFriends(this.xs.subarray(0, n), this.ys.subarray(0, n), this.ids.subarray(0, n), this.linking)
     const clusters: number[][] = []
     for (const group of groups) {
       if (group.length >= MIN_MEMBERS) {
