@@ -115,7 +115,7 @@ describe('ghost slots in the strip', () => {
 
   test('ghost tooltips read like the design brief', () => {
     expect(ghostTooltip('LB-9193 b', 'stripped')).toBe('b — stripped (now a rogue)')
-    expect(ghostTooltip('LB-9193 c', 'engulfed')).toBe('c — engulfed by its star')
+    expect(ghostTooltip('LB-9193 c', 'engulfed')).toBe('c — swallowed by its star')
     expect(isGhostStatus('stripped')).toBe(true)
     expect(isGhostStatus('present')).toBe(false)
   })

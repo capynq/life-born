@@ -27,6 +27,9 @@ import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor } from './render/effects'
 import { HabitabilityCache, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, isHabitable, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, escapeStep, type Action } from './ui/actions'
+import { onMotionChange, reducedMotion } from './ui/motion'
+import { SettingsPanel } from './ui/settings'
+import { setTwinkleStill } from './render/stars'
 import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, planetCardLines, rogueCardLines, systemSummary } from './ui/describe'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
 import { followHeir } from './galaxies/follow'
@@ -53,7 +56,8 @@ import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
 import { GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts } from './ui/toastPolicy'
-import { say } from './ui/messages'
+import { planetLossMessage, say } from './ui/messages'
+import { lostSlotStatus } from './ui/planetStrip'
 import { EventFeed } from './ui/eventFeed'
 import { findHostStar, resolveSubject, type FeedEntry, type FeedWorld } from './ui/feedPolicy'
 import { SystemLabels } from './ui/systemLabels'
@@ -199,9 +203,17 @@ function start(): void {
   const camera = new Camera()
   const ui = requireElement('ui')
   const hud = new Hud(ui, browserStorage(), params.debug)
-  const controls = new ControlBar(ui, (action) => {
-    dispatch(action)
-  })
+  const controls = new ControlBar(
+    ui,
+    (action) => {
+      dispatch(action)
+    },
+    (rate) => {
+      speed.setRate(rate)
+      syncSpeed()
+      onboarding.notify('speedChanged', now())
+    },
+  )
   const hints = new Hints(ui, () => {
     onboarding.skip()
   })
@@ -271,10 +283,10 @@ function start(): void {
     onCrumb(level)
   })
   const titleCard = new TitleCard(ui)
-  const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const bangFx = new BangFx(reducedMotion)
+  const bangFx = new BangFx(reducedMotion())
+  const toastDisplay = new Toasts(ui)
   const toasts = observedToasts(
-    new Toasts(ui),
+    toastDisplay,
     (message) => {
       feed.pushToast(message)
     },
@@ -339,7 +351,7 @@ function start(): void {
   let planetCount = 0
   let moonCount = 0
   let rogueCount = 0
-  const rogueCause = new Map<string, string>()
+  const rogueCause = new Map<string, { cause: string; rogue: boolean }>()
   let nextPlanetCountMs = 0
   let probe: { wanted: number; mode: 'star' | 'planet' | 'galaxy'; from: number; samples: ProbeSample[]; resolve: (s: ProbeStats) => void } | null = null
 
@@ -361,6 +373,13 @@ function start(): void {
   let glideToStar = true
   let feedGoal: ViewPose | null = null
   const glide = new ViewGlide()
+  onMotionChange((reduced) => {
+    ui.classList.toggle('reduce-motion', reduced)
+    bangFx.setReducedMotion(reduced)
+    glide.setInstant(reduced)
+    setTwinkleStill(reduced)
+  })
+  const settingsPanel = new SettingsPanel(ui, storage, { get: () => hud.stats, set: (on) => hud.setStats(on) }, () => ui.querySelector<HTMLElement>('[data-action="settings"]'))
 
   const selectedStarIndex = (): number => {
     const frame = client.latest
@@ -465,6 +484,7 @@ function start(): void {
       const uid = galaxySel?.uid ?? (selection.id === null ? undefined : galaxyOfStar(selection.id)?.uid)
       if (uid !== undefined) {
         selectGalaxyUid(uid)
+        dive()
       }
       return
     }
@@ -474,6 +494,7 @@ function start(): void {
     }
     if (level === 'star') {
       selectStar(starId)
+      dive()
     } else if (level === 'planet' && planetSel !== null) {
       selectPlanet(starId, planetSel.index, planetSel.name)
     }
@@ -786,8 +807,6 @@ function start(): void {
     dive()
   }
 
-  let statsOn = hud.stats
-
   const dispatch = (action: Action): void => {
     bangFx.cancelDolly()
     if (help.isOpen && !allowedWhileHelp(action)) {
@@ -803,6 +822,10 @@ function start(): void {
         speed.slower()
         syncSpeed()
         onboarding.notify('speedChanged', now())
+        break
+      case 'resetSpeed':
+        speed.reset()
+        syncSpeed()
         break
       case 'faster':
         speed.faster()
@@ -846,11 +869,18 @@ function start(): void {
         milestones.markDone('habitable')
         break
       case 'eventLog':
-        feed.toggle()
+        if (feed.toggle()) {
+          toastDisplay.clearEvents()
+        }
         break
       case 'stats':
-        statsOn = !statsOn
-        hud.setStats(statsOn)
+        hud.setStats(!hud.stats)
+        break
+      case 'settings':
+        settingsPanel.toggle()
+        break
+      case 'hideUi':
+        settingsPanel.toggleHidden()
         break
       case 'follow':
         if (galaxySel !== null) {
@@ -860,7 +890,13 @@ function start(): void {
         }
         break
       case 'deselect':
-        switch (escapeStep({ helpOpen: help.isOpen, logOpen: feed.isOpen, following: selectionSnapshot().following })) {
+        switch (escapeStep({ helpOpen: help.isOpen, logOpen: feed.isOpen, following: selectionSnapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden })) {
+          case 'closeSettings':
+            settingsPanel.close()
+            break
+          case 'showUi':
+            settingsPanel.setHidden(false)
+            break
           case 'closeHelp':
             help.close()
             break
@@ -1040,7 +1076,7 @@ function start(): void {
 
     for (const record of feedBatch) {
       if (record.type === 'planetStripped') {
-        rogueCause.set(`${record.subjectId}:${record.value}`, String(record.extra?.cause ?? 'ejected'))
+        rogueCause.set(`${record.subjectId}:${record.value}`, { cause: String(record.extra?.cause ?? 'ejected'), rogue: record.otherId >= 0 })
       }
     }
     const frame = client.latest
@@ -1138,7 +1174,7 @@ function start(): void {
           }
           toasts.push([say('planetRogue', name)])
         } else {
-          toasts.push([say('planetSwallowed', name)])
+          toasts.push([planetLossMessage(name, rogueCause.get(`${hostSystemId(frame, index)}:${planetSel.index}`)?.cause)])
           clearSelection('planet-lost-mask')
         }
         index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
@@ -1149,7 +1185,8 @@ function start(): void {
         }
         index = -1
         if (at - planetMissingSince >= MISS_GRACE_MS) {
-          toasts.push([say('planetSwallowed', planetSel.name)])
+          const lostSys = selection.id === null ? -1 : systemIdOfBody(selection.id)
+          toasts.push([planetLossMessage(planetSel.name, rogueCause.get(`${lostSys}:${planetSel.index}`)?.cause)])
           clearSelection('planet-missing-500ms')
           planetMissingSince = null
         }
@@ -1227,7 +1264,7 @@ function start(): void {
           card.portrait.frame(systemTime, portraitLightInto(portraitLight, portraitOffset), at)
         } else if (frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0) {
           const origin = host.designation
-          const cause = rogueCause.get(`${sysId}:${frame.rogueIdx[index]}`) ?? 'ejected'
+          const cause = rogueCause.get(`${sysId}:${frame.rogueIdx[index]}`)?.cause ?? 'ejected'
           card.show(
             rogueCardLines(
               frame.mass[index],
@@ -1241,7 +1278,10 @@ function start(): void {
           )
         } else {
           const visible = visibleSpec(host, mask, cut)
-          const statuses = host.planets.map((p) => lostCause(p, mask, cut) ?? 'present')
+          const statuses = host.planets.map((p) => {
+            const entry = rogueCause.get(`${sysId}:${p.index}`)
+            return lostSlotStatus(lostCause(p, mask, cut), entry?.cause, entry?.rogue ?? false)
+          })
           const allStates = host.planets.map((p) => planetState(p, frame.mass[index]))
           const states = allStates.filter((_, k) => lostCause(host.planets[k], mask, cut) === null)
           const lines = cardLines(

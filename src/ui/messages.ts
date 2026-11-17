@@ -1,3 +1,10 @@
+export const LOSS_PHRASE = {
+  engulfed: 'swallowed by its star',
+  supernova: 'lost when its star explodes',
+  blackHole: 'falls into a black hole with its star',
+  lost: 'lost',
+} as const
+
 export const MESSAGE_TEXT = {
   bang: () => 'The Big Bang · matter rushes outward',
   inflationEnd: () => 'Inflation ends · gravity takes over',
@@ -13,7 +20,10 @@ export const MESSAGE_TEXT = {
   blackHoleSwallows: () => 'A black hole swallows a star',
   blackHoleJet: () => 'A black hole jet fires',
   planetRogue: (name: string) => `${name} becomes a rogue planet`,
-  planetSwallowed: (name: string) => `${name} is swallowed by its star`,
+  planetSwallowed: (name: string) => `${name} is ${LOSS_PHRASE.engulfed}`,
+  planetSupernova: (name: string) => `${name} is ${LOSS_PHRASE.supernova}`,
+  planetBlackHole: (name: string) => `${name} ${LOSS_PHRASE.blackHole}`,
+  planetLost: (name: string) => `${name} is ${LOSS_PHRASE.lost}`,
   rogueSwallowed: (by: string) => `A rogue planet is swallowed by a ${by}`,
   gasRoom: (n: number) => `Room for gas clouds grows to ${n}`,
   gasRoomBurst: (n: number) => `Room for gas clouds grows ${n} times`,
@@ -37,4 +47,17 @@ export interface Message {
 export function say<K extends MessageKey>(key: K, ...args: Parameters<(typeof MESSAGE_TEXT)[K]>): Message {
   const render = MESSAGE_TEXT[key] as (...values: Parameters<(typeof MESSAGE_TEXT)[K]>) => string
   return { key, text: render(...args) }
+}
+
+export function planetLossMessage(name: string, cause: string | undefined): Message {
+  if (cause === 'engulfed') {
+    return say('planetSwallowed', name)
+  }
+  if (cause === 'supernova') {
+    return say('planetSupernova', name)
+  }
+  if (cause === 'swallowed') {
+    return say('planetBlackHole', name)
+  }
+  return say('planetLost', name)
 }

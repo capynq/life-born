@@ -293,7 +293,7 @@ describe('onboarding tips complete when their action already happened', () => {
     const onboarding = new Onboarding(memoryStorage())
     onboarding.notify('panned', 0)
     onboarding.notify('bang', 0)
-    expect(onboarding.hint).toBe('Space pauses · [ and ] change speed')
+    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
   })
 
   test('a completed step is persisted past it', () => {
@@ -312,7 +312,7 @@ describe('onboarding tips complete when their action already happened', () => {
     onboarding.notify('bang', 0)
     onboarding.notify('zoomed', 1)
     onboarding.reset()
-    expect(onboarding.hint).toBe('Space pauses · [ and ] change speed')
+    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
   })
 
   test('show tips again after everything is done shows nothing, never a tip that cannot complete', () => {

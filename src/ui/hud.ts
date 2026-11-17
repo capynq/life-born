@@ -48,6 +48,16 @@ export function formatEffective(effective: number): string {
   return oneDecimal
 }
 
+export function speedReadout(speed: number, effective: number, lagging: boolean): string {
+  if (speed === 0) {
+    return 'PAUSED'
+  }
+  if (lagging) {
+    return `SPEED ${formatSpeed(speed)}x (running at ${formatEffective(effective)}x)`
+  }
+  return `SPEED ${formatSpeed(speed)}x`
+}
+
 export function remnantsLine(count: number): string {
   return `DEAD STARS ${formatCount(count)}`
 }
@@ -168,12 +178,7 @@ export class Hud {
     this.rogues.textContent = `ROGUES ${rogueCount}`
     this.galaxies.textContent = `GALAXIES ${formatCount(info.galaxyCount)}`
     const lagging = this.lag.update(info.speed, info.effectiveSpeed, now).lagging
-    this.speed.textContent =
-      info.speed === 0
-        ? 'SPEED PAUSED'
-        : lagging
-          ? `SPEED ${formatSpeed(info.speed)}x (running at ${formatEffective(info.effectiveSpeed)}x)`
-          : `SPEED ${formatSpeed(info.speed)}x`
+    this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, lagging)
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
     this.dark.hidden = !started || !info.darkMatter
     this.dark.textContent = info.darkMatter ? 'DARK MATTER VIEW' : ''

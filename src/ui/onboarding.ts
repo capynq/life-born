@@ -39,7 +39,7 @@ const STEPS: readonly Step[] = [
     needsFirstStar: false,
   },
   {
-    hint: 'Space pauses · [ and ] change speed',
+    hint: 'Space pauses · [ ] or the slider change speed · \\ resets',
     completes: ['speedChanged'],
     autoAdvance: true,
     needsFirstStar: false,

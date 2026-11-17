@@ -50,7 +50,11 @@ export class BangFx {
   private bangAt: number | null = null
   private dollying = false
 
-  constructor(private readonly reducedMotion: boolean) {}
+  constructor(private reducedMotion: boolean) {}
+
+  setReducedMotion(on: boolean): void {
+    this.reducedMotion = on
+  }
 
   press(at: number): boolean {
     if (this.gatherSince !== null || this.bangAt !== null) {

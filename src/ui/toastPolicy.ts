@@ -182,6 +182,7 @@ export class OverlayToasts {
 
 export interface ToastDisplay {
   push(messages: readonly string[]): void
+  hint?(text: string): void
 }
 
 export interface ToastSink {
@@ -206,6 +207,10 @@ export function observedToasts(display: ToastDisplay, observe: (message: Message
       }
     },
     hint(text) {
+      if (display.hint) {
+        display.hint(text)
+        return
+      }
       display.push([text])
     },
   }

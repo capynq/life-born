@@ -67,9 +67,16 @@ function unitHash(id: number, salt: number): number {
   return hash32(id, salt) * UINT32_SCALE
 }
 
+let twinkleStill = false
+
+export function setTwinkleStill(on: boolean): void {
+  twinkleStill = on
+}
+
 export function twinkleAngle(id: number, realTime: number): number {
   const period = TWINKLE_PERIOD_S * (1 + TWINKLE_PERIOD_SPREAD * (2 * unitHash(id, TWINKLE_SALT) - 1))
-  return (TAU * realTime) / period + TAU * unitHash(id, TWINKLE_SALT + 1)
+  const t = twinkleStill ? 0 : realTime
+  return (TAU * t) / period + TAU * unitHash(id, TWINKLE_SALT + 1)
 }
 
 export function twinkleWave(id: number, realTime: number): number {

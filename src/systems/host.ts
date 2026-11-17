@@ -46,10 +46,6 @@ export function countMoons(source: StarSource, worldSeed: number): number {
   return total
 }
 
-export function planetLostMessage(name: string): string {
-  return `${name} was lost with its star`
-}
-
 export function hostIsStar(kind: number): boolean {
   return kind === Kind.Star
 }

@@ -5,10 +5,12 @@ import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
 import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
+import type { LostCause } from '../systems/lost'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { isHabitable } from '../render/planetOverlay'
 import { PLANET_CLASS_LABEL, planetLetter } from './describe'
 import { element } from './dom'
+import { LOSS_PHRASE } from './messages'
 import { BodyTooltip } from './tooltip'
 
 export const STRIP_MAX_SLOTS = 8
@@ -25,7 +27,7 @@ const CROSS_REACH = 2
 const CLIMATE_BUCKET_K = 5
 const NO_SEED = -1
 
-export type SlotStatus = 'present' | 'lost' | 'engulfed' | 'stripped'
+export type SlotStatus = 'present' | 'lost' | 'engulfed' | 'stripped' | 'supernova' | 'blackHole'
 export type GhostStatus = 'stripped' | 'engulfed'
 export type HabitableMark = 'none' | 'zone' | 'habitable'
 
@@ -63,13 +65,34 @@ const DISC_LOOK: Record<PlanetClass, Look> = {
 
 const SLOT_STYLE: Record<SlotStatus, SlotStyle> = {
   present: { filled: true, cross: false, note: '' },
-  lost: { filled: false, cross: true, note: 'lost' },
-  engulfed: { filled: false, cross: true, note: 'engulfed by its star' },
+  lost: { filled: false, cross: true, note: LOSS_PHRASE.lost },
+  engulfed: { filled: false, cross: true, note: LOSS_PHRASE.engulfed },
   stripped: { filled: false, cross: false, note: 'stripped (now a rogue)' },
+  supernova: { filled: false, cross: true, note: LOSS_PHRASE.supernova },
+  blackHole: { filled: false, cross: true, note: LOSS_PHRASE.blackHole },
 }
 
 export function slotStyleFor(status: SlotStatus): SlotStyle {
   return SLOT_STYLE[status]
+}
+
+export function lostSlotStatus(lost: LostCause | null, cause: string | undefined, rogue: boolean): SlotStatus {
+  if (lost === null) {
+    return 'present'
+  }
+  if (lost === 'engulfed') {
+    return 'engulfed'
+  }
+  if (rogue) {
+    return 'stripped'
+  }
+  if (cause === 'supernova') {
+    return 'supernova'
+  }
+  if (cause === 'swallowed') {
+    return 'blackHole'
+  }
+  return 'lost'
 }
 
 export function slotCount(planets: number): number {
@@ -95,8 +118,7 @@ export function slotTooltip(name: string, state: Pick<PlanetState, 'cls' | 'temp
 
 export function ghostTooltip(name: string, status: GhostStatus): string {
   const letter = name.slice(name.lastIndexOf(' ') + 1)
-  const reason = status === 'stripped' ? SLOT_STYLE.stripped.note : SLOT_STYLE.engulfed.note
-  return `${letter} — ${reason}`
+  return `${letter} — ${SLOT_STYLE[status].note}`
 }
 
 export function isGhostStatus(status: SlotStatus): status is GhostStatus {

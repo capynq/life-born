@@ -1,7 +1,7 @@
 import { ACTION_LABELS, type Action } from './actions'
-import { speedLabel } from './describe'
 import { element, iconButton, setText } from './dom'
 import { iconSvg, type IconName } from './icons'
+import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
 
 export interface ControlState {
   speed: number
@@ -17,19 +17,61 @@ export interface ControlState {
 }
 
 const NO_HABITABLE_TIP = 'No habitable worlds yet'
+const RESET_TIP = 'Reset speed to 1x (\\)'
+const THUMB_PX = 8
+const FRACTION_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
+  [0.25, '¼x'],
+  [0.5, '½x'],
+])
 
-const LAG_TIP = (effective: string, requested: number): string =>
-  `Running at ${effective} — this device can't keep up with ${speedLabel(requested, false)} right now`
+export function rungIndex(rate: number): number {
+  return SPEED_LADDER.indexOf(snapToRung(rate))
+}
 
-function coarseRate(rate: number): string {
+export function rateAtIndex(index: number): number {
+  const clamped = Math.min(SPEED_LADDER.length - 1, Math.max(0, Math.round(index)))
+  return SPEED_LADDER[clamped]
+}
+
+export function rateFraction(rate: number): number {
+  if (rate <= 0) {
+    return 0
+  }
+  const low = Math.log2(MIN_SPEED)
+  const high = Math.log2(MAX_SPEED)
+  return Math.min(1, Math.max(0, (Math.log2(rate) - low) / (high - low)))
+}
+
+export function resetDisabled(rate: number): boolean {
+  return rate === DEFAULT_SPEED
+}
+
+export function rateLabel(rate: number): string {
+  const named = FRACTION_LABELS.get(rate)
+  if (named !== undefined) {
+    return named
+  }
   const shown = rate >= 10 ? Math.round(rate) : Math.round(rate * 10) / 10
   return `${shown}x`
+}
+
+export function sliderValueText(rate: number): string {
+  return `${rate} times`
+}
+
+export function lagTip(effective: number, requested: number): string {
+  return `Running at ${rateLabel(effective)} · your computer can't keep up with ${rateLabel(requested)}`
+}
+
+function stopLeft(fraction: number): string {
+  return `calc(${THUMB_PX / 2}px * var(--ui-scale) + ${fraction} * (100% - ${THUMB_PX}px * var(--ui-scale)))`
 }
 
 export class ControlBar {
   private readonly playButton: HTMLButtonElement
   private readonly slowerButton: HTMLButtonElement
   private readonly fasterButton: HTMLButtonElement
+  private readonly resetButton: HTMLButtonElement
   private readonly darkButton: HTMLButtonElement
   private readonly overlayButton: HTMLButtonElement
   private readonly nextWorldButton: HTMLButtonElement
@@ -37,26 +79,55 @@ export class ControlBar {
   private readonly feedBadge: HTMLSpanElement
   private readonly diveButton: HTMLButtonElement
   private readonly speedText: HTMLSpanElement
+  private readonly track: HTMLDivElement
+  private readonly slider: HTMLInputElement
+  private readonly lagMarker: HTMLSpanElement
+  private readonly pill: HTMLButtonElement
   private paused: boolean | null = null
   private nextAvailable: boolean | null = null
 
-  constructor(parent: HTMLElement, dispatch: (action: Action) => void) {
+  constructor(parent: HTMLElement, dispatch: (action: Action) => void, setRate: (rate: number) => void) {
     const root = element('div', 'controls')
-    root.setAttribute('role', 'toolbar')
-    root.setAttribute('aria-label', 'Simulation controls')
 
     this.playButton = this.bind('pause', 'pause', dispatch)
     this.slowerButton = this.bind('slower', 'slower', dispatch)
     this.speedText = element('span', 'speed')
     this.speedText.setAttribute('aria-live', 'polite')
+    this.track = element('div', 'speed-track')
+    this.slider = element('input', 'speed-slider')
+    this.slider.type = 'range'
+    this.slider.min = '0'
+    this.slider.max = String(SPEED_LADDER.length - 1)
+    this.slider.step = '1'
+    this.slider.setAttribute('aria-label', 'Simulation speed')
+    this.slider.addEventListener('input', () => {
+      setRate(rateAtIndex(Number(this.slider.value)))
+    })
+    const ticks = element('div', 'speed-ticks')
+    for (let index = 0; index < SPEED_LADDER.length; index++) {
+      const tick = element('span', 'speed-tick')
+      tick.style.left = stopLeft(index / (SPEED_LADDER.length - 1))
+      ticks.append(tick)
+    }
+    this.lagMarker = element('span', 'speed-lag')
+    this.lagMarker.hidden = true
+    this.track.append(this.slider, ticks, this.lagMarker)
+
     this.fasterButton = this.bind('faster', 'faster', dispatch)
+    this.resetButton = element('button', 'btn speed-reset', '1x')
+    this.resetButton.type = 'button'
+    this.resetButton.setAttribute('aria-label', ACTION_LABELS.resetSpeed.label)
+    this.resetButton.dataset.tip = RESET_TIP
+    this.resetButton.addEventListener('click', () => {
+      dispatch('resetSpeed')
+    })
     this.darkButton = this.bind('toggleDarkMatter', 'darkMatter', dispatch)
     this.darkButton.setAttribute('aria-pressed', 'false')
     this.overlayButton = this.bind('planetOverlay', 'planets', dispatch)
     this.overlayButton.setAttribute('aria-pressed', 'false')
     const zoomOut = this.bind('zoomOut', 'zoomOut', dispatch)
     const zoomIn = this.bind('zoomIn', 'zoomIn', dispatch)
-    this.diveButton = this.bind('diveIn', 'follow', dispatch)
+    this.diveButton = this.bind('diveIn', 'dive', dispatch)
     this.diveButton.disabled = true
     this.nextWorldButton = this.bind('nextWorld', 'nextWorld', dispatch)
     const reset = this.bind('resetView', 'reset', dispatch)
@@ -64,13 +135,16 @@ export class ControlBar {
     this.feedBadge = element('span', 'badge')
     this.feedBadge.hidden = true
     this.feedButton.append(this.feedBadge)
+    const settings = this.bind('settings', 'gear', dispatch)
     const help = this.bind('help', 'help', dispatch)
 
     root.append(
       this.playButton,
       this.slowerButton,
       this.speedText,
+      this.track,
       this.fasterButton,
+      this.resetButton,
       this.darkButton,
       this.overlayButton,
       zoomOut,
@@ -79,26 +153,44 @@ export class ControlBar {
       this.nextWorldButton,
       reset,
       this.feedButton,
+      settings,
       help,
     )
-    parent.append(root)
+
+    this.pill = element('button', 'speed-pill', 'PAUSED')
+    this.pill.type = 'button'
+    this.pill.hidden = true
+    this.pill.setAttribute('aria-label', 'Paused, resume')
+    this.pill.addEventListener('click', () => {
+      dispatch('pause')
+    })
+    parent.append(root, this.pill)
   }
 
   update(state: ControlState): void {
     if (this.paused !== state.paused) {
       this.paused = state.paused
       this.playButton.innerHTML = iconSvg(state.paused ? 'play' : 'pause')
+      this.playButton.classList.toggle('is-paused', state.paused)
       this.decorate(this.playButton, state.paused ? 'Play' : ACTION_LABELS.pause.label, 'pause')
+      this.pill.hidden = !state.paused
     }
-    if (state.lagging && !state.paused) {
-      setText(this.speedText, `${speedLabel(state.speed, false)}›${coarseRate(state.effective)}`)
-      this.speedText.classList.add('lagging')
-      this.speedText.dataset.tip = LAG_TIP(coarseRate(state.effective), state.speed)
+    setText(this.speedText, rateLabel(state.speed))
+    const lagging = state.lagging && !state.paused
+    this.speedText.classList.toggle('lagging', lagging)
+    this.lagMarker.hidden = !lagging
+    if (lagging) {
+      this.lagMarker.style.left = stopLeft(rateFraction(state.effective))
+      this.track.dataset.tip = lagTip(state.effective, state.speed)
     } else {
-      setText(this.speedText, speedLabel(state.speed, state.paused))
-      this.speedText.classList.remove('lagging')
-      delete this.speedText.dataset.tip
+      delete this.track.dataset.tip
     }
+    const index = String(rungIndex(state.speed))
+    if (this.slider.value !== index) {
+      this.slider.value = index
+    }
+    this.slider.setAttribute('aria-valuetext', sliderValueText(state.speed))
+    this.resetButton.disabled = resetDisabled(state.speed)
     this.slowerButton.disabled = !state.canSlower
     this.fasterButton.disabled = !state.canFaster
     this.diveButton.disabled = !state.canDive
@@ -128,6 +220,7 @@ export class ControlBar {
 
   private bind(action: Action, icon: IconName, dispatch: (action: Action) => void): HTMLButtonElement {
     const button = iconButton(icon, ACTION_LABELS[action].label)
+    button.dataset.action = action
     this.decorate(button, ACTION_LABELS[action].label, action)
     button.addEventListener('click', () => {
       dispatch(action)

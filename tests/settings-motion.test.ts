@@ -1,0 +1,108 @@
+import { describe, expect, test } from 'bun:test'
+import { escapeStep, type EscapeState } from '../src/ui/actions'
+import { reducedMotion, resolveReducedMotion, setMotionSetting, motionSetting } from '../src/ui/motion'
+import { DEFAULT_SETTINGS, SETTINGS_KEY, UI_SCALES, loadSettings, parseSettings, saveSettings, uiScaleLabel, type Settings } from '../src/ui/settings'
+import type { KeyValueStorage } from '../src/ui/onboarding'
+import { ViewGlide } from '../src/render/camera'
+import { setTwinkleStill, twinkleAngle } from '../src/render/stars'
+
+function memoryStorage(): KeyValueStorage & { data: Map<string, string> } {
+  const data = new Map<string, string>()
+  return {
+    data,
+    get: (key) => data.get(key) ?? null,
+    set: (key, value) => {
+      data.set(key, value)
+    },
+  }
+}
+
+describe('settings persistence', () => {
+  test('a saved settings object loads back unchanged', () => {
+    const store = memoryStorage()
+    const saved: Settings = { uiScale: 1.25, motion: 'off' }
+    saveSettings(store, saved)
+    expect(loadSettings(store)).toEqual(saved)
+    expect(store.data.has(SETTINGS_KEY)).toBe(true)
+  })
+
+  test('a missing or corrupt record falls back to the defaults', () => {
+    expect(loadSettings(memoryStorage())).toEqual(DEFAULT_SETTINGS)
+    expect(parseSettings('{not json')).toEqual(DEFAULT_SETTINGS)
+    expect(parseSettings('null')).toEqual(DEFAULT_SETTINGS)
+  })
+
+  test('unknown scale or motion values are replaced by defaults', () => {
+    expect(parseSettings(JSON.stringify({ uiScale: 2, motion: 'loud' }))).toEqual(DEFAULT_SETTINGS)
+    expect(parseSettings(JSON.stringify({ uiScale: 1.5, motion: 'on' }))).toEqual({ uiScale: 1.5, motion: 'on' })
+  })
+})
+
+describe('UI scale', () => {
+  test('offers 1, 1.25 and 1.5 with matching labels, defaulting to 1', () => {
+    expect([...UI_SCALES]).toEqual([1, 1.25, 1.5])
+    expect(uiScaleLabel(1)).toBe('1×')
+    expect(uiScaleLabel(1.25)).toBe('1.25×')
+    expect(uiScaleLabel(1.5)).toBe('1.5×')
+    expect(DEFAULT_SETTINGS.uiScale).toBe(1)
+    expect(DEFAULT_SETTINGS.motion).toBe('auto')
+  })
+})
+
+describe('escapeStep layering', () => {
+  const base: EscapeState = { helpOpen: false, logOpen: false, following: false }
+
+  test('settings and hidden UI sit above help, log, follow and deselect', () => {
+    const all: EscapeState = { helpOpen: true, logOpen: true, following: true, settingsOpen: true, uiHidden: true }
+    expect(escapeStep(all)).toBe('closeSettings')
+    expect(escapeStep({ ...all, settingsOpen: false })).toBe('showUi')
+    expect(escapeStep({ ...all, settingsOpen: false, uiHidden: false })).toBe('closeHelp')
+    expect(escapeStep({ ...base, logOpen: true, uiHidden: false })).toBe('closeLog')
+    expect(escapeStep({ ...base, following: true })).toBe('stopFollowing')
+    expect(escapeStep(base)).toBe('deselect')
+  })
+
+  test('hidden UI wins over an open help overlay', () => {
+    expect(escapeStep({ ...base, helpOpen: true, uiHidden: true })).toBe('showUi')
+  })
+})
+
+describe('reduced motion precedence', () => {
+  test('an explicit override beats the OS preference', () => {
+    expect(resolveReducedMotion('on', false)).toBe(true)
+    expect(resolveReducedMotion('off', true)).toBe(false)
+  })
+
+  test('auto follows the OS preference', () => {
+    expect(resolveReducedMotion('auto', true)).toBe(true)
+    expect(resolveReducedMotion('auto', false)).toBe(false)
+  })
+
+  test('the module source applies the stored setting without a window', () => {
+    setMotionSetting('off')
+    expect(motionSetting()).toBe('off')
+    expect(reducedMotion()).toBe(false)
+    setMotionSetting('on')
+    expect(reducedMotion()).toBe(true)
+    setMotionSetting('auto')
+    expect(reducedMotion()).toBe(false)
+  })
+})
+
+describe('reduced motion effects', () => {
+  test('a still twinkle does not change with time', () => {
+    setTwinkleStill(true)
+    expect(twinkleAngle(7, 1.3)).toBe(twinkleAngle(7, 9.1))
+    setTwinkleStill(false)
+    expect(twinkleAngle(7, 1.3)).not.toBe(twinkleAngle(7, 9.1))
+  })
+
+  test('an instant glide jumps straight to the goal', () => {
+    const glide = new ViewGlide()
+    glide.setInstant(true)
+    const goal = { x: 5, y: -3, zoom: 2 }
+    glide.start({ x: 0, y: 0, zoom: 1 }, 0)
+    expect(glide.step(10, goal)).toEqual(goal)
+    expect(glide.active).toBe(false)
+  })
+})

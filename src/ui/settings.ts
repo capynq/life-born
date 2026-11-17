@@ -1,0 +1,295 @@
+import { element, iconButton, setText } from './dom'
+import { MOTION_SETTINGS, setMotionSetting, type MotionSetting } from './motion'
+import type { KeyValueStorage } from './onboarding'
+
+export const SETTINGS_KEY = 'lifeborn.settings'
+export const UI_SCALES: readonly number[] = [1, 1.25, 1.5]
+export const DEFAULT_UI_SCALE = 1
+
+export interface Settings {
+  uiScale: number
+  motion: MotionSetting
+}
+
+export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto' }
+
+export interface StatsControl {
+  get(): boolean
+  set(on: boolean): void
+}
+
+const SCALE_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
+  [1, '1×'],
+  [1.25, '1.25×'],
+  [1.5, '1.5×'],
+])
+const MOTION_LABELS: Record<MotionSetting, string> = { auto: 'Auto', on: 'On', off: 'Off' }
+const NOTE_HOLD_MS = 2000
+const NOTE_FADE_MS = 400
+const COPY_NOTE_MS = 1500
+const ANCHOR_GAP_PX = 8
+
+export function parseSettings(raw: string | null): Settings {
+  if (raw === null) {
+    return { ...DEFAULT_SETTINGS }
+  }
+  try {
+    const data = JSON.parse(raw) as Partial<Record<keyof Settings, unknown>> | null
+    return {
+      uiScale: UI_SCALES.includes(data?.uiScale as number) ? (data?.uiScale as number) : DEFAULT_UI_SCALE,
+      motion: MOTION_SETTINGS.includes(data?.motion as MotionSetting) ? (data?.motion as MotionSetting) : DEFAULT_SETTINGS.motion,
+    }
+  } catch {
+    return { ...DEFAULT_SETTINGS }
+  }
+}
+
+export function loadSettings(store: KeyValueStorage): Settings {
+  return parseSettings(store.get(SETTINGS_KEY))
+}
+
+export function saveSettings(store: KeyValueStorage, settings: Settings): void {
+  store.set(SETTINGS_KEY, JSON.stringify(settings))
+}
+
+export function uiScaleLabel(scale: number): string {
+  return SCALE_LABELS.get(scale) ?? `${scale}×`
+}
+
+export function motionLabel(setting: MotionSetting): string {
+  return MOTION_LABELS[setting]
+}
+
+export function applyUiScale(root: HTMLElement, scale: number): void {
+  root.style.setProperty('--ui-scale', String(scale))
+}
+
+type Segment = [string, boolean, () => void]
+
+export class SettingsPanel {
+  private readonly root: HTMLElement
+  private readonly store: KeyValueStorage
+  private readonly stats: StatsControl
+  private readonly anchorFor: () => HTMLElement | null
+  private readonly panel: HTMLDivElement
+  private readonly note: HTMLDivElement
+  private settings: Settings
+  private open = false
+  private hidden = false
+  private anchor: HTMLElement | null = null
+  private noteTimers: ReturnType<typeof setTimeout>[] = []
+  private copyTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly onPointer = (event: PointerEvent): void => {
+    const target = event.target instanceof Node ? event.target : null
+    if (target !== null && (this.panel.contains(target) || (this.anchor !== null && this.anchor.contains(target)))) {
+      return
+    }
+    this.close()
+  }
+
+  constructor(root: HTMLElement, store: KeyValueStorage, stats: StatsControl, anchorFor: () => HTMLElement | null) {
+    this.root = root
+    this.store = store
+    this.stats = stats
+    this.anchorFor = anchorFor
+    this.settings = loadSettings(store)
+    applyUiScale(root, this.settings.uiScale)
+    setMotionSetting(this.settings.motion)
+    this.panel = element('div', 'panel settings')
+    this.panel.setAttribute('role', 'dialog')
+    this.panel.setAttribute('aria-label', 'Settings')
+    this.panel.hidden = true
+    this.note = element('div', 'ui-note', 'U shows UI')
+    this.note.hidden = true
+    root.append(this.panel, this.note)
+  }
+
+  get isOpen(): boolean {
+    return this.open
+  }
+
+  get uiHidden(): boolean {
+    return this.hidden
+  }
+
+  get current(): Settings {
+    return { ...this.settings }
+  }
+
+  toggle(): void {
+    if (this.open) {
+      this.close()
+      return
+    }
+    this.setHidden(false)
+    this.show()
+  }
+
+  close(): void {
+    if (!this.open) {
+      return
+    }
+    this.open = false
+    this.panel.hidden = true
+    this.anchor = null
+    document.removeEventListener('pointerdown', this.onPointer, true)
+  }
+
+  setHidden(on: boolean): void {
+    if (on === this.hidden) {
+      return
+    }
+    this.hidden = on
+    this.close()
+    this.root.classList.toggle('ui-hidden', on)
+    this.clearNoteTimers()
+    this.note.classList.remove('is-fading')
+    this.note.hidden = !on
+    if (on) {
+      this.noteTimers.push(
+        setTimeout(() => {
+          this.note.classList.add('is-fading')
+        }, NOTE_HOLD_MS),
+        setTimeout(() => {
+          this.note.hidden = true
+        }, NOTE_HOLD_MS + NOTE_FADE_MS),
+      )
+    }
+  }
+
+  toggleHidden(): void {
+    this.setHidden(!this.hidden)
+  }
+
+  private show(): void {
+    this.anchor = this.anchorFor()
+    this.open = true
+    this.render()
+    this.panel.hidden = false
+    this.position()
+    document.addEventListener('pointerdown', this.onPointer, true)
+  }
+
+  private position(): void {
+    const rect = this.anchor?.getBoundingClientRect()
+    if (rect === undefined || rect.width === 0) {
+      this.panel.style.right = ''
+      this.panel.style.bottom = ''
+      return
+    }
+    this.panel.style.right = `${Math.max(0, window.innerWidth - rect.right)}px`
+    this.panel.style.bottom = `${Math.max(0, window.innerHeight - rect.top + ANCHOR_GAP_PX)}px`
+  }
+
+  private render(): void {
+    const head = element('div', 'card-head')
+    const close = iconButton('close', 'Close settings (Esc)')
+    close.addEventListener('click', () => {
+      this.close()
+    })
+    head.append(element('div', 'title', 'SETTINGS'), close)
+    const scales = this.segments(UI_SCALES.map((scale): Segment => [uiScaleLabel(scale), scale === this.settings.uiScale, () => this.setScale(scale)]))
+    const motion = this.segments(MOTION_SETTINGS.map((setting): Segment => [motionLabel(setting), setting === this.settings.motion, () => this.setMotion(setting)]))
+    const hide = this.actionButton('Hide (U)', () => this.setHidden(true))
+    const stats = this.actionButton(this.stats.get() ? 'On (I)' : 'Off (I)', () => this.toggleStats())
+    this.panel.replaceChildren(
+      head,
+      this.row('UI scale', scales),
+      this.row('Hide UI', hide),
+      this.row('Reduced motion', motion),
+      this.row('Stats', stats),
+      this.row('Link', this.copyRow()),
+    )
+  }
+
+  private row(label: string, control: HTMLElement): HTMLElement {
+    const wrap = element('div', 'settings-row')
+    const holder = element('div', 'settings-seg')
+    holder.append(control)
+    wrap.append(element('div', 'settings-label', label), holder)
+    return wrap
+  }
+
+  private segments(items: Segment[]): HTMLElement {
+    const group = element('div', 'settings-seg')
+    for (const [text, pressed, action] of items) {
+      const button = element('button', 'btn', text)
+      button.type = 'button'
+      button.setAttribute('aria-pressed', String(pressed))
+      button.addEventListener('click', action)
+      group.append(button)
+    }
+    return group
+  }
+
+  private actionButton(text: string, action: () => void): HTMLElement {
+    const button = element('button', 'btn', text)
+    button.type = 'button'
+    button.addEventListener('click', action)
+    return button
+  }
+
+  private copyRow(): HTMLElement {
+    const group = element('div', 'settings-seg')
+    const status = element('span', 'settings-copy')
+    group.append(
+      this.actionButton('Copy link', () => {
+        this.copyLink(status)
+      }),
+      status,
+    )
+    return group
+  }
+
+  private setScale(scale: number): void {
+    this.settings = { ...this.settings, uiScale: scale }
+    applyUiScale(this.root, scale)
+    saveSettings(this.store, this.settings)
+    this.render()
+  }
+
+  private setMotion(motion: MotionSetting): void {
+    this.settings = { ...this.settings, motion }
+    saveSettings(this.store, this.settings)
+    setMotionSetting(motion)
+    this.render()
+  }
+
+  private toggleStats(): void {
+    this.stats.set(!this.stats.get())
+    this.render()
+  }
+
+  private copyLink(status: HTMLElement): void {
+    const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
+    const report = (text: string): void => {
+      setText(status, text)
+      if (this.copyTimer !== null) {
+        clearTimeout(this.copyTimer)
+      }
+      this.copyTimer = setTimeout(() => {
+        setText(status, '')
+        this.copyTimer = null
+      }, COPY_NOTE_MS)
+    }
+    if (clipboard === undefined) {
+      report('Copy failed')
+      return
+    }
+    clipboard.writeText(location.href).then(
+      () => {
+        report('Link copied')
+      },
+      () => {
+        report('Copy failed')
+      },
+    )
+  }
+
+  private clearNoteTimers(): void {
+    for (const timer of this.noteTimers) {
+      clearTimeout(timer)
+    }
+    this.noteTimers = []
+  }
+}

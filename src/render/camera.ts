@@ -111,9 +111,14 @@ export class ViewGlide {
   private running = false
   private startMs = 0
   private from: ViewPose = { x: 0, y: 0, zoom: 1 }
+  private instant = false
 
   get active(): boolean {
     return this.running
+  }
+
+  setInstant(on: boolean): void {
+    this.instant = on
   }
 
   start(from: ViewPose, nowMs: number): void {
@@ -129,6 +134,10 @@ export class ViewGlide {
   step(nowMs: number, goal: ViewPose): ViewPose | null {
     if (!this.running) {
       return null
+    }
+    if (this.instant) {
+      this.running = false
+      return goal
     }
     const t = Math.min(1, Math.max(0, (nowMs - this.startMs) / GLIDE_MS))
     const e = easeInOut(t)

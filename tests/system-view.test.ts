@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
-import { R_IN, WORLD_PER_X, displayOffset, displayRadius, drawnOffsetInto, orbitOffset, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, generateSystem, hostIsStar, planetLostMessage, planetPeriod, starSystemSeed, systemOfStar } from '../src/systems'
+import { R_IN, WORLD_PER_X, displayOffset, displayRadius, drawnOffsetInto, orbitOffset, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, generateSystem, hostIsStar, planetPeriod, starSystemSeed, systemOfStar } from '../src/systems'
 import { planetAnchorInto, planetRadiusPx } from '../src/render/planets'
 import { clampedRadiusPx, markerReachPx, SYSTEM_DRAW_CAP } from '../src/render/scene'
 import { STAR_CORE_CAP_PX, GIANT_CORE_CAP_PX } from '../src/render/stars'
@@ -55,10 +55,9 @@ describe('star seeds and host helpers', () => {
     expect(systemOfStar(42, 7)).toEqual(systemOfStar(42, 7))
   })
 
-  test('the host check and loss message', () => {
+  test('the host check', () => {
     expect(hostIsStar(Kind.Star)).toBe(true)
     expect(hostIsStar(Kind.WhiteDwarf)).toBe(false)
-    expect(planetLostMessage('LB-0001 B')).toBe('LB-0001 B was lost with its star')
   })
 })
 

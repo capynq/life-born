@@ -67,7 +67,9 @@ export class SpeedControl {
 
   setRate(value: number): void {
     const rung = snapToRung(value)
-    this.current = rung
+    if (this.current > 0) {
+      this.current = rung
+    }
     this.last = rung
   }
 

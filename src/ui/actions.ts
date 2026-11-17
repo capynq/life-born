@@ -15,6 +15,9 @@ export type Action =
   | 'nextWorld'
   | 'eventLog'
   | 'stats'
+  | 'resetSpeed'
+  | 'settings'
+  | 'hideUi'
 
 export interface ActionLabel {
   label: string
@@ -25,11 +28,19 @@ export interface EscapeState {
   helpOpen: boolean
   logOpen: boolean
   following: boolean
+  settingsOpen?: boolean
+  uiHidden?: boolean
 }
 
-export type EscapeStep = 'closeHelp' | 'closeLog' | 'stopFollowing' | 'deselect'
+export type EscapeStep = 'closeSettings' | 'showUi' | 'closeHelp' | 'closeLog' | 'stopFollowing' | 'deselect'
 
 export function escapeStep(state: EscapeState): EscapeStep {
+  if (state.settingsOpen) {
+    return 'closeSettings'
+  }
+  if (state.uiHidden) {
+    return 'showUi'
+  }
   if (state.helpOpen) {
     return 'closeHelp'
   }
@@ -73,6 +84,10 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['L', 'eventLog'],
   ['i', 'stats'],
   ['I', 'stats'],
+  ['\\', 'resetSpeed'],
+  [',', 'settings'],
+  ['u', 'hideUi'],
+  ['U', 'hideUi'],
 ])
 
 export function actionForKey(key: string): Action | null {
@@ -96,4 +111,7 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   nextWorld: { label: 'Next habitable world', hotkey: 'N' },
   eventLog: { label: 'Event log', hotkey: 'L' },
   stats: { label: 'Stats', hotkey: 'I' },
+  resetSpeed: { label: 'Reset speed', hotkey: '\\' },
+  settings: { label: 'Settings', hotkey: ',' },
+  hideUi: { label: 'Hide UI', hotkey: 'U' },
 }

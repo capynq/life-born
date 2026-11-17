@@ -226,7 +226,7 @@ describe('Onboarding', () => {
     expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
 
     onboarding.notify('zoomed', 0)
-    expect(onboarding.hint).toBe('Space pauses · [ and ] change speed')
+    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
 
     onboarding.notify('speedChanged', 0)
     expect(onboarding.hint).toBeNull()
@@ -259,7 +259,7 @@ describe('Onboarding', () => {
     onboarding.notify('tick', 45999)
     expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
     onboarding.notify('tick', 46000)
-    expect(onboarding.hint).toBe('Space pauses · [ and ] change speed')
+    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
   })
 
   test('reset restarts from the first step', () => {

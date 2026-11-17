@@ -59,14 +59,14 @@ describe('status render paths', () => {
   })
 
   test('engulfed slots draw a dim outline with a cross and the engulfed note', () => {
-    expect(slotStyleFor('engulfed')).toEqual({ filled: false, cross: true, note: 'engulfed by its star' })
+    expect(slotStyleFor('engulfed')).toEqual({ filled: false, cross: true, note: 'swallowed by its star' })
   })
 
   test('tooltip reads planet name, class, temperature and status note', () => {
     const state = { cls: 'ocean' as const, tempK: 281.4 }
     expect(slotTooltip('LB-9193 c', state)).toBe('LB-9193 c · OCEAN WORLD · 281 K')
     expect(slotTooltip('LB-9193 c', state, 'lost')).toBe('LB-9193 c · OCEAN WORLD · 281 K · lost')
-    expect(slotTooltip('LB-9193 b', state, 'engulfed')).toBe('LB-9193 b · OCEAN WORLD · 281 K · engulfed by its star')
+    expect(slotTooltip('LB-9193 b', state, 'engulfed')).toBe('LB-9193 b · OCEAN WORLD · 281 K · swallowed by its star')
   })
 })
 

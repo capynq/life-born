@@ -99,6 +99,19 @@ function isTextEntry(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement
 }
 
+const SLIDER_NAV_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'])
+
+function isSliderTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLInputElement && target.type === 'range'
+}
+
+function ownsKey(target: EventTarget | null, key: string): boolean {
+  if (isSliderTarget(target)) {
+    return SLIDER_NAV_KEYS.has(key)
+  }
+  return isTextEntry(target)
+}
+
 function isButton(target: EventTarget | null): boolean {
   return target instanceof HTMLButtonElement
 }
@@ -251,7 +264,7 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
   }
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (isTextEntry(event.target) || isNativeActivation(event.target, event.key)) {
+    if (ownsKey(event.target, event.key) || isNativeActivation(event.target, event.key)) {
       return
     }
     if (event.ctrlKey || event.metaKey || event.altKey) {
