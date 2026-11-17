@@ -310,3 +310,54 @@ describe('SimHost configuration', () => {
     expect(host.region.config.dt).toBe(GAME_SIM.dt)
   })
 })
+
+describe('effective speed on a fake wall clock', () => {
+  const FRAME_WALL_MS = 1000 / 60
+  const fakeHost = (speed: number): SimHost => {
+    const host = new SimHost({ seed: 1, budgetMs: Infinity, maxStepsPerTick: 4096 })
+    host.handle({ type: 'setSpeed', speed })
+    host.region.step = () => {
+      host.region.time += GAME_SIM.dt
+      host.region.steps += 1
+    }
+    host.anchor(0)
+    return host
+  }
+
+  test('effective speed is sim seconds advanced over wall time between posts, idle and yield gaps included', () => {
+    const host = fakeHost(64)
+    host.advance(4, Infinity)
+    host.advance(1.5, Infinity)
+    host.advance(3.5, Infinity)
+    host.advance(100, Infinity)
+    const frame = host.snapshot(109).frame
+    const simSeconds = host.region.time
+    expect(simSeconds).toBeGreaterThan(0)
+    expect(frame.effectiveSpeed).toBeCloseTo(simSeconds / 0.109, 9)
+    expect(frame.effectiveSpeed).toBeLessThanOrEqual(64 + 1e-9)
+  })
+
+  test('a sustainable 1x run reports about 1 with yields between slices', () => {
+    const host = fakeHost(1)
+    let last = 0
+    let now = 0
+    let nextFrame = FRAME_WALL_MS
+    let tailSum = 0
+    let tailCount = 0
+    for (let slice = 0; slice < 20000; slice++) {
+      now += 1
+      host.advance(now - last, Infinity)
+      last = now
+      if (now >= nextFrame) {
+        const effective = host.snapshot(now).frame.effectiveSpeed
+        if (now > 10000) {
+          tailSum += effective
+          tailCount++
+        }
+        nextFrame += FRAME_WALL_MS
+      }
+    }
+    expect(Math.abs(host.region.time / (now / 1000) - 1)).toBeLessThan(0.01)
+    expect(Math.abs(tailSum / tailCount - 1)).toBeLessThan(0.02)
+  })
+})

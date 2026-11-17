@@ -177,6 +177,8 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void)
     }
   }
 
+  host.anchor(last)
+
   const pump = (): void => {
     timer = null
     if (stopped) {
@@ -186,8 +188,9 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void)
     const realMs = now - last
     last = now
     const backlog = host.advance(realMs, SLICE_MS)
+    const postedAt = performance.now()
     if (now >= nextFrameAt) {
-      emit(host.snapshot())
+      emit(host.snapshot(postedAt))
       nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed), now)
     }
     if (backlog) {
@@ -231,6 +234,9 @@ export class SimHost {
   private windowRealMs = 0
   private windowSteps = 0
   private windowStepMs = 0
+  private virtualWallMs = 0
+  private postedWallMs = 0
+  private postedSimTime = 0
   private readonly pool: FrameData[] = []
   private readonly jetLastAt = new Map<number, number>()
 
@@ -300,6 +306,11 @@ export class SimHost {
     return rate > 0 && this.accumulator >= dt - ACCUMULATOR_EPSILON
   }
 
+  anchor(atMs: number): void {
+    this.postedWallMs = atMs
+    this.postedSimTime = this.region.time
+  }
+
   msUntilNextStep(): number {
     const rate = clampSpeed(this.speed)
     if (rate <= 0) {
@@ -308,9 +319,8 @@ export class SimHost {
     return Math.max(0, ((this.region.config.dt - this.accumulator) / rate) * 1000)
   }
 
-  snapshot(): TickResult {
+  snapshot(atMs: number = this.virtualWallMs): TickResult {
     const { region } = this
-    const dt = region.config.dt
     const drained = region.events.drain()
     const frame = this.acquireFrame(region.bodies.count)
     this.fillFrame(frame)
@@ -319,9 +329,15 @@ export class SimHost {
     frame.steps = region.steps
     frame.epoch = bangEpoch(region)
     frame.speed = clampSpeed(this.speed)
+    const wallMs = Math.max(0, atMs - this.postedWallMs)
+    const simSeconds = region.time - this.postedSimTime
+    const wallSeconds = wallMs / 1000
+    const ceiling = clampSpeed(this.speed) + region.config.dt / wallSeconds
+    const rawEffective = wallMs > 0 ? Math.min(ceiling, simSeconds / wallSeconds) : 0
+    frame.effectiveSpeed = this.speedSmoother.push(rawEffective, wallMs)
+    this.postedWallMs = atMs
+    this.postedSimTime = region.time
     const windowMs = this.windowRealMs
-    const rawEffective = windowMs > 0 ? (this.windowSteps * dt) / (windowMs / 1000) : 0
-    frame.effectiveSpeed = this.speedSmoother.push(rawEffective, windowMs)
     const stepMs =
       this.windowSteps > 0
         ? this.stepSmoother.push(this.windowStepMs / this.windowSteps, windowMs)
@@ -340,7 +356,8 @@ export class SimHost {
 
   tick(realMs: number): TickResult {
     this.advance(realMs)
-    return this.snapshot()
+    this.virtualWallMs += Math.max(0, realMs)
+    return this.snapshot(this.virtualWallMs)
   }
 
   private acquireFrame(count: number): FrameData {
