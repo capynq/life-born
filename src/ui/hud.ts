@@ -6,6 +6,7 @@ export interface HudInfo {
   dustCap: number
   starCount: number
   remnantCount: number
+  planetCount: number
   speed: number
   effectiveSpeed: number
   fps: number
@@ -43,6 +44,7 @@ export class Hud {
   private readonly dust: HTMLDivElement
   private readonly stars: HTMLDivElement
   private readonly remnants: HTMLDivElement
+  private readonly planets: HTMLDivElement
   private readonly speed: HTMLDivElement
   private readonly perf: HTMLDivElement
   private readonly dark: HTMLDivElement
@@ -58,6 +60,7 @@ export class Hud {
     this.dust = element('line')
     this.stars = element('line')
     this.remnants = element('line')
+    this.planets = element('line')
     this.speed = element('line')
     this.perf = element('line')
     this.dark = element('line')
@@ -69,6 +72,7 @@ export class Hud {
       this.dust,
       this.stars,
       this.remnants,
+      this.planets,
       this.speed,
       this.perf,
       this.dark,
@@ -87,6 +91,7 @@ export class Hud {
     this.dust.textContent = `DUST ${info.dustCount} / ${info.dustCap}`
     this.stars.textContent = `STARS ${info.starCount}`
     this.remnants.textContent = remnantsLine(info.remnantCount)
+    this.planets.textContent = `PLANETS ${info.planetCount}`
     this.speed.textContent =
       info.speed === 0
         ? 'PAUSED'

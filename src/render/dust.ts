@@ -1,6 +1,7 @@
 import { Kind } from '../sim/bodies'
-import { rampIndex } from './dither'
-import type { Camera } from './camera'
+import { bayer, rampIndex } from './dither'
+import { systemViewAlpha, type Camera } from './camera'
+import { ART_SCALE } from '../config'
 import type { Framebuffer } from './framebuffer'
 import { RAMP } from './palette'
 import { rampCircle } from './raster'
@@ -8,6 +9,7 @@ import type { BodyView } from './view'
 
 const LARGE_DUST_PX = 1.5
 const LARGE_DUST_MAX_RADIUS = 3
+const SYSTEM_THIN_MAX = 0.7
 const DENSITY_CAP = 65535
 const EMIT_MIN_DENSITY = 3
 const EMIT_STRENGTH = 0.06
@@ -37,6 +39,7 @@ export class DensityLayer {
     const { kind, ramp, largeTone, emissive, floor, span } = this.style
     const w = fb.width
     const h = fb.height
+    const keep = 1 - SYSTEM_THIN_MAX * systemViewAlpha(cam.zoom * ART_SCALE)
     for (let i = 0; i < bodies.count; i++) {
       if (bodies.kind[i] !== kind) {
         continue
@@ -45,10 +48,18 @@ export class DensityLayer {
       const sy = Math.round(cam.worldToScreenY(bodies.y[i]))
       const size = cam.zoom * bodies.radius[i]
       if (size >= LARGE_DUST_PX) {
-        rampCircle(fb, sx, sy, Math.min(LARGE_DUST_MAX_RADIUS, size * 0.5), ramp, largeTone)
+        const radius = Math.min(LARGE_DUST_MAX_RADIUS, size * 0.5)
+        if (keep >= 1) {
+          rampCircle(fb, sx, sy, radius, ramp, largeTone)
+        } else {
+          rampDiscKept(fb, sx, sy, radius, ramp, largeTone, keep)
+        }
         continue
       }
       if (sx < 0 || sy < 0 || sx >= w || sy >= h) {
+        continue
+      }
+      if (keep < 1 && keep <= bayer(sx, sy)) {
         continue
       }
       const idx = sy * w + sx
@@ -86,6 +97,35 @@ export class DensityLayer {
     this.density = new Uint16Array(width * height)
     this.touched = new Uint32Array(width * height)
     this.touchedCount = 0
+  }
+}
+
+function rampDiscKept(
+  fb: Framebuffer,
+  cx: number,
+  cy: number,
+  r: number,
+  ramp: readonly number[],
+  t: number,
+  keep: number,
+): void {
+  const ccx = Math.round(cx)
+  const ccy = Math.round(cy)
+  const reach = Math.ceil(r)
+  const rr = r * r
+  const x0 = Math.max(0, ccx - reach)
+  const x1 = Math.min(fb.width - 1, ccx + reach)
+  const y0 = Math.max(0, ccy - reach)
+  const y1 = Math.min(fb.height - 1, ccy + reach)
+  for (let py = y0; py <= y1; py++) {
+    const dy = py - ccy
+    for (let px = x0; px <= x1; px++) {
+      const dx = px - ccx
+      if (dx * dx + dy * dy > rr || keep <= bayer(px, py)) {
+        continue
+      }
+      fb.pixels[py * fb.width + px] = rampIndex(ramp, t, px, py)
+    }
   }
 }
 

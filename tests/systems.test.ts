@@ -6,6 +6,7 @@ import {
   WORLD_PER_X,
   generateSystem,
   orbitOffset,
+  planetPeriod,
   planetState,
   solveKepler,
   starLight,
@@ -108,14 +109,24 @@ describe('generateSystem', () => {
     expect(empty / 2000).toBeLessThanOrEqual(0.2)
   })
 
-  test('planet periods follow P0 x^1.5 with the floor', () => {
+  test('planet periods follow MIN_PERIOD + P0 x^1.5 and rise strictly with x', () => {
     for (let seed = 1; seed <= 300; seed++) {
       for (const p of generateSystem(seed).planets) {
-        expect(p.period).toBeCloseTo(Math.max(MIN_PERIOD, P0 * Math.pow(p.x, 1.5)), 9)
-        expect(p.period).toBeGreaterThanOrEqual(MIN_PERIOD)
+        expect(p.period).toBeCloseTo(MIN_PERIOD + P0 * Math.pow(p.x, 1.5), 9)
       }
     }
-    expect(Math.max(MIN_PERIOD, P0 * Math.pow(0.08, 1.5))).toBe(MIN_PERIOD)
+    expect(planetPeriod(0.03)).toBeGreaterThan(MIN_PERIOD)
+    expect(planetPeriod(0.03)).toBeLessThan(planetPeriod(0.031))
+  })
+
+  test('the first planet lies in the inner range [0.03, 0.25] for every seed', () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      const { planets } = generateSystem(seed)
+      if (planets.length > 0) {
+        expect(planets[0].x).toBeGreaterThanOrEqual(0.03)
+        expect(planets[0].x).toBeLessThanOrEqual(0.25)
+      }
+    }
   })
 
   test('moons follow the 10 s floor and planets have ordered x values', () => {

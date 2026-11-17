@@ -24,14 +24,15 @@ export function solveKepler(M: number, e: number): number {
 }
 
 export function planetPeriod(x: number): number {
-  return Math.max(MIN_PERIOD, P0 * Math.pow(x, 1.5))
+  return MIN_PERIOD + P0 * Math.pow(x, 1.5)
 }
 
 export function moonPeriod(xm: number): number {
-  return Math.max(MOON_MIN_PERIOD, MOON_P0 * Math.pow(xm / MOON_XM_REF, 1.5))
+  return MOON_MIN_PERIOD + MOON_P0 * Math.pow(xm / MOON_XM_REF, 1.5)
 }
 
-export function orbitOffset(
+export function orbitOffsetInto(
+  out: Offset,
   x: number,
   e: number,
   omega: number,
@@ -45,5 +46,18 @@ export function orbitOffset(
   const py = a * Math.sqrt(1 - e * e) * Math.sin(E)
   const c = Math.cos(omega)
   const s = Math.sin(omega)
-  return { dx: px * c - py * s, dy: px * s + py * c }
+  out.dx = px * c - py * s
+  out.dy = px * s + py * c
+  return out
+}
+
+export function orbitOffset(
+  x: number,
+  e: number,
+  omega: number,
+  m0: number,
+  period: number,
+  t: number,
+): Offset {
+  return orbitOffsetInto({ dx: 0, dy: 0 }, x, e, omega, m0, period, t)
 }

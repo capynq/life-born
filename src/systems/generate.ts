@@ -8,7 +8,7 @@ const SALT_SYSTEM = 0x5a17c0de
 const SALT_NAME = 0x3c9d1f27
 const EMPTY_CHANCE = 0.15
 const COUNT_WEIGHTS = [2, 4, 8, 12, 12, 8, 4, 2]
-const X_FIRST: [number, number] = [0.08, 0.25]
+const X_FIRST: [number, number] = [0.03, 0.25]
 const X_SPACING: [number, number] = [1.4, 2.2]
 const ECC: [number, number] = [0, 0.15]
 const ECC_RARE: [number, number] = [0.15, 0.4]
@@ -73,7 +73,7 @@ function buildPlanets(rng: Rng, designation: string): PlanetSpec[] {
   const planets: PlanetSpec[] = []
   let x = 0
   for (let i = 0; i < count; i++) {
-    x = i === 0 ? rng.range(X_FIRST[0], X_FIRST[1]) : x * rng.range(X_SPACING[0], X_SPACING[1])
+    x = i === 0 ? logUniform(rng, X_FIRST) : x * rng.range(X_SPACING[0], X_SPACING[1])
     planets.push(buildPlanet(rng, designation, i, x))
   }
   return planets

@@ -1,10 +1,12 @@
-import type { CardLines } from './describe'
+import type { CardLines, PlanetCardLines } from './describe'
 import { element, iconButton, setText } from './dom'
 
 export interface InfoCardHandlers {
   onFollow(): void
   onClose(): void
 }
+
+const PLANET_ROW_KEYS = ['cls', 'mass', 'radius', 'orbit', 'temp', 'zone', 'moons', 'host'] as const
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
   node.hidden = text === undefined
@@ -22,8 +24,11 @@ export class InfoCard {
   private readonly age: HTMLDivElement
   private readonly life: HTMLDivElement
   private readonly remnant: HTMLDivElement
+  private readonly summary: HTMLDivElement
+  private readonly planetRows: HTMLDivElement[]
   private readonly status: HTMLDivElement
   private readonly followButton: HTMLButtonElement
+  private readonly starRows: HTMLDivElement[]
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers) {
     this.parent = parent
@@ -44,8 +49,11 @@ export class InfoCard {
     this.age = element('div', 'line')
     this.life = element('div', 'line')
     this.remnant = element('div', 'line')
+    this.summary = element('div', 'line')
+    this.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
     this.status = element('div', 'line flash')
     this.status.hidden = true
+    this.starRows = [this.mass, this.speed, this.position, this.stage, this.age, this.life, this.remnant, this.summary]
 
     this.followButton = element('button', 'btn-text', 'Follow')
     this.followButton.type = 'button'
@@ -58,22 +66,16 @@ export class InfoCard {
     actions.append(this.followButton)
     this.root.append(
       head,
-      this.mass,
-      this.speed,
-      this.position,
-      this.stage,
-      this.age,
-      this.life,
-      this.remnant,
+      ...this.starRows,
+      ...this.planetRows,
       this.status,
       actions,
     )
   }
 
-  show(lines: CardLines | null, following: boolean, absorbed: boolean): void {
-    if (!this.root.isConnected) {
-      this.parent.append(this.root)
-    }
+  show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string): void {
+    this.attach()
+    this.setPlanetMode(false)
     if (lines) {
       setText(this.title, lines.title)
       setText(this.mass, lines.mass)
@@ -84,14 +86,45 @@ export class InfoCard {
       setOptionalLine(this.life, lines.life)
       setOptionalLine(this.remnant, lines.remnant)
     }
+    setOptionalLine(this.summary, summary)
+    this.setStatus(following, absorbed)
+  }
+
+  showPlanet(lines: PlanetCardLines, following: boolean): void {
+    this.attach()
+    this.setPlanetMode(true)
+    setText(this.title, lines.title)
+    const values = [lines.cls, lines.mass, lines.radius, lines.orbit, lines.temp, lines.zone, lines.moons, lines.host]
+    this.planetRows.forEach((node, k) => {
+      setText(node, values[k])
+    })
+    this.setStatus(following, false)
+  }
+
+  hide(): void {
+    this.root.remove()
+  }
+
+  private attach(): void {
+    if (!this.root.isConnected) {
+      this.parent.append(this.root)
+    }
+  }
+
+  private setPlanetMode(planet: boolean): void {
+    for (const node of this.starRows) {
+      node.hidden = planet
+    }
+    for (const node of this.planetRows) {
+      node.hidden = !planet
+    }
+  }
+
+  private setStatus(following: boolean, absorbed: boolean): void {
     this.followButton.setAttribute('aria-pressed', String(following))
     this.followButton.classList.toggle('active', following)
     this.followButton.disabled = absorbed
     this.status.hidden = !absorbed
     setText(this.status, absorbed ? 'Absorbed' : '')
-  }
-
-  hide(): void {
-    this.root.remove()
   }
 }

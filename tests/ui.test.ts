@@ -109,9 +109,13 @@ describe('pickBody', () => {
     expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(-1)
   })
 
-  test('a large star is picked from 18 px away when radius times zoom is 20', () => {
+  test('a large star is picked only within its clamped core plus 3 px, at normal and max zoom', () => {
     const view = pickView([{ id: 2, kind: Kind.Star, x: 0, y: 0, radius: 20 }])
-    expect(pickBody(view, centredCamera(1), origin.cx + 18, origin.cy)).toBe(0)
+    expect(pickBody(view, centredCamera(1), origin.cx + 18, origin.cy)).toBe(-1)
+    expect(pickBody(view, centredCamera(1), origin.cx + 7, origin.cy)).toBe(0)
+    const maxZoom = centredCamera().maxZoom
+    expect(pickBody(view, centredCamera(maxZoom), origin.cx + 7, origin.cy)).toBe(0)
+    expect(pickBody(view, centredCamera(maxZoom), origin.cx + 9, origin.cy)).toBe(-1)
   })
 
   test('equal priority and distance resolves to the lower id', () => {

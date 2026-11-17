@@ -1,20 +1,30 @@
 import { Flag, Kind } from '../sim/bodies'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
-import type { Camera } from './camera'
+import { systemViewAlpha, type Camera } from './camera'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
 import { Framebuffer } from './framebuffer'
-import { ACCRETION } from '../config'
+import { ACCRETION, ART_SCALE } from '../config'
 import { C } from './palette'
 import { circle, ditherCircle, emitDisc, fillCircle, ring } from './raster'
-import { drawGiant, drawPulsar, drawStar, drawWhiteDwarf } from './stars'
+import { drawGiant, drawPulsar, drawStar, drawWhiteDwarf, giantCorePx, giantPulse, starCorePx } from './stars'
+import {
+  drawSystemBack,
+  drawSystemFront,
+  placeLabels,
+  type LabelCandidate,
+  type SystemLabel,
+  type SystemVisibility,
+} from './planets'
+import { starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, type StarLight, type SystemSpec } from '../systems'
 import type { BodyView } from './view'
 
 export interface BodyMarker {
   x: number
   y: number
   r: number
+  px?: number
 }
 
 export interface SceneState {
@@ -22,8 +32,21 @@ export interface SceneState {
   time: number
   realTime: number
   showDarkMatter: boolean
+  systemTime?: number
+  labelStarId?: number
   selected?: BodyMarker
   hover?: BodyMarker
+}
+
+interface ActiveSystem {
+  index: number
+  id: number
+  sx: number
+  sy: number
+  dist: number
+  spec: SystemSpec
+  light: StarLight
+  mass: number
 }
 
 const BLOOM_FACTOR = 4
@@ -37,18 +60,46 @@ const RING_MAX_RADIUS = 16
 const RING_HALF_THICKNESS = 0.5
 const RING_PEAK_DENSITY = 0.8
 const SPARKLE_COUNT = 4
+const RING_CORE_PAD_PX = 2
 const BRACKET_LENGTH = 3
 const BRACKET_MIN_REACH = 4
-const BRACKET_PAD = 3
+const BRACKET_PAD = RING_CORE_PAD_PX
 const BRACKET_PULSE_RATE = 3
 const HOVER_MIN_REACH = 3
-const HOVER_PAD = 2
+const HOVER_PAD = RING_CORE_PAD_PX
 const HOVER_DENSITY = 0.5
 export const BLACK_HOLE_CAP_PX = 5
+export const SYSTEM_DRAW_CAP = 24
+const SYSTEM_SCREEN_MARGIN_PX = 4
+const SYSTEM_LABEL_MIN_ALPHA = 1
 
 export function blackHoleRadiusPx(radiusPx: number): number {
   return Math.min(Math.max(1, radiusPx), BLACK_HOLE_CAP_PX)
 }
+
+export function clampedRadiusPx(kind: number, flags: number, radiusPx: number, realTime: number): number {
+  if (kind === Kind.Star) {
+    return flags & Flag.Giant ? giantCorePx(radiusPx, giantPulse(realTime)) : starCorePx(radiusPx)
+  }
+  if (kind === Kind.BlackHole) {
+    return blackHoleRadiusPx(radiusPx)
+  }
+  return Math.max(1, radiusPx)
+}
+
+export function markerPx(marker: BodyMarker, camera: Camera): number {
+  return marker.px ?? marker.r * camera.zoom
+}
+
+export function markerReachPx(px: number, pad: number, min: number): number {
+  return Math.max(min, px + pad)
+}
+
+export function systemCollectRadiusPx(zoomPxPerWorld: number): number {
+  return SYSTEM_REACH_BOUND_WORLD * zoomPxPerWorld + SYSTEM_SCREEN_MARGIN_PX
+}
+
+const EMPTY_SPEC: SystemSpec = { designation: '', planets: [], belts: [] }
 
 export class SceneRenderer {
   readonly fb: Framebuffer
@@ -57,6 +108,12 @@ export class SceneRenderer {
   private readonly starfield: Starfield
   private readonly dust: DustLayer
   private readonly darkMatter: DarkMatterLayer
+  private readonly worldSeed: number
+  private readonly active: ActiveSystem[] = []
+  private activeCount = 0
+  private labelCandidates: LabelCandidate[] = []
+  readonly systemVisibility: SystemVisibility = { systemVisible: false, habitableVisible: false, lavaVisible: false }
+  systemLabels: SystemLabel[] = []
 
   constructor(width: number, height: number, seed: number) {
     this.fb = new Framebuffer(width, height)
@@ -65,6 +122,10 @@ export class SceneRenderer {
     this.starfield = new Starfield(seed)
     this.dust = new DustLayer()
     this.darkMatter = new DarkMatterLayer()
+    this.worldSeed = seed
+    for (let k = 0; k < SYSTEM_DRAW_CAP; k++) {
+      this.active.push({ index: 0, id: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, light: starLight(0), mass: 0 })
+    }
   }
 
   resize(width: number, height: number): void {
@@ -81,7 +142,14 @@ export class SceneRenderer {
     if (state.showDarkMatter) {
       this.darkMatter.draw(fb, view, camera)
     }
+    const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
+    this.collectSystems(view, camera, alpha)
+    for (let k = 0; k < this.activeCount; k++) {
+      const sys = this.active[k]
+      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha)
+    }
     this.dust.draw(fb, view, camera)
+    this.drawSystemFronts(camera, state, alpha)
     this.drawBodies(view, camera, state.realTime)
     this.effects.update(state.realTime)
     this.effects.draw(fb, camera, state.realTime)
@@ -94,12 +162,87 @@ export class SceneRenderer {
     this.bloom.process(fb, 1)
   }
 
+  private collectSystems(view: BodyView, camera: Camera, alpha: number): void {
+    this.activeCount = 0
+    this.systemVisibility.systemVisible = false
+    this.systemVisibility.habitableVisible = false
+    this.systemVisibility.lavaVisible = false
+    if (alpha <= 0) {
+      return
+    }
+    const vw = camera.viewW
+    const vh = camera.viewH
+    const collect = systemCollectRadiusPx(camera.zoom)
+    for (let i = 0; i < view.count; i++) {
+      if (view.kind[i] !== Kind.Star) {
+        continue
+      }
+      const sx = camera.worldToScreenX(view.x[i])
+      const sy = camera.worldToScreenY(view.y[i])
+      if (sx < -collect || sx > vw + collect || sy < -collect || sy > vh + collect) {
+        continue
+      }
+      const id = view.id ? view.id[i] : i
+      const spec = systemOfStar(this.worldSeed, id)
+      const reach = systemReachWorld(spec) * camera.zoom + SYSTEM_SCREEN_MARGIN_PX
+      if (sx + reach < 0 || sx - reach > vw || sy + reach < 0 || sy - reach > vh) {
+        continue
+      }
+      const mass = view.mass ? view.mass[i] : ACCRETION.starMass
+      const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
+      this.offer(i, id, sx, sy, dist, spec, mass)
+    }
+    this.systemVisibility.systemVisible = this.activeCount > 0 && alpha >= 0.5
+  }
+
+  private offer(index: number, id: number, sx: number, sy: number, dist: number, spec: SystemSpec, mass: number): void {
+    if (this.activeCount === SYSTEM_DRAW_CAP && dist >= this.active[SYSTEM_DRAW_CAP - 1].dist) {
+      return
+    }
+    let k = this.activeCount < SYSTEM_DRAW_CAP ? this.activeCount : SYSTEM_DRAW_CAP - 1
+    if (this.activeCount < SYSTEM_DRAW_CAP) {
+      this.activeCount++
+    }
+    let slot = this.active[k]
+    while (k > 0 && this.active[k - 1].dist > dist) {
+      this.active[k] = this.active[k - 1]
+      k--
+    }
+    this.active[k] = slot
+    slot.index = index
+    slot.id = id
+    slot.sx = sx
+    slot.sy = sy
+    slot.dist = dist
+    slot.spec = spec
+    slot.mass = mass
+    slot.light = starLight(mass)
+  }
+
+  private drawSystemFronts(camera: Camera, state: SceneState, alpha: number): void {
+    const labelled = alpha >= SYSTEM_LABEL_MIN_ALPHA && state.labelStarId !== undefined
+    this.labelCandidates.length = 0
+    for (let k = 0; k < this.activeCount; k++) {
+      const sys = this.active[k]
+      const isLabelled = labelled && sys.id === state.labelStarId
+      if (isLabelled) {
+        this.labelCandidates.length = 0
+      }
+      drawSystemFront(this.fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, state.systemTime ?? 0, alpha, {
+        emissive: true,
+        labels: isLabelled ? this.labelCandidates : null,
+        visibility: this.systemVisibility,
+      })
+    }
+    this.systemLabels = labelled && this.labelCandidates.length > 0 ? placeLabels(this.labelCandidates) : []
+  }
+
   private drawSelected(marker: BodyMarker, camera: Camera, realTime: number): void {
     const { fb } = this
     const cx = camera.worldToScreenX(marker.x)
     const cy = camera.worldToScreenY(marker.y)
     const pulse = Math.round(Math.sin(realTime * BRACKET_PULSE_RATE))
-    const reach = Math.max(BRACKET_MIN_REACH, marker.r * camera.zoom + BRACKET_PAD) + pulse
+    const reach = markerReachPx(markerPx(marker, camera), BRACKET_PAD, BRACKET_MIN_REACH) + pulse
     for (let sy = -1; sy <= 1; sy += 2) {
       for (let sx = -1; sx <= 1; sx += 2) {
         const cornerX = Math.round(cx + sx * reach)
@@ -113,7 +256,7 @@ export class SceneRenderer {
   }
 
   private drawHover(marker: BodyMarker, camera: Camera): void {
-    const radius = Math.max(HOVER_MIN_REACH, marker.r * camera.zoom + HOVER_PAD)
+    const radius = markerReachPx(markerPx(marker, camera), HOVER_PAD, HOVER_MIN_REACH)
     ring(
       this.fb,
       camera.worldToScreenX(marker.x),

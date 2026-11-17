@@ -1,9 +1,12 @@
 import { AU_PER_X, FROZEN_K, LAVA_K, SUPER_EARTH_MASS, T_EQ_K } from './constants'
 import { starLight } from './star'
-import type { PlanetClass, PlanetSpec, PlanetState } from './types'
+import type { PlanetClass, PlanetSpec, PlanetState, StarLight } from './types'
 
 export function planetState(p: PlanetSpec, gameMass: number): PlanetState {
-  const light = starLight(gameMass)
+  return planetStateFor(p, starLight(gameMass))
+}
+
+export function planetStateFor(p: PlanetSpec, light: StarLight): PlanetState {
   const aAU = p.x * AU_PER_X
   const tempK = (T_EQ_K * Math.pow(light.lum, 0.25)) / Math.sqrt(aAU)
   const inHabitableZone = aAU >= light.hzInnerAU && aAU <= light.hzOuterAU

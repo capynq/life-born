@@ -1,11 +1,12 @@
 import './ui/style.css'
 import { ART_SCALE, COSMIC } from './config'
 import { Kind } from './sim/bodies'
-import { Camera, ViewGlide, ZOOM_STEP, type ViewPose } from './render/camera'
+import { Camera, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
 import { C } from './render/palette'
-import { pickBody } from './render/pick'
+import { pickTarget, type PickHit } from './render/pick'
 import { Presenter } from './render/present'
-import { SceneRenderer, type BodyMarker, type SceneState } from './render/scene'
+import { SceneRenderer, clampedRadiusPx, type BodyMarker, type SceneState } from './render/scene'
+import { planetAnchorInto, planetRadiusPx, type Point } from './render/planets'
 import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
@@ -19,7 +20,8 @@ import { runStellarLab } from './bench/stellarLab'
 import { runSystemsLab } from './bench/systemsLab'
 import { effectsFor } from './render/effects'
 import { actionForKey, type Action } from './ui/actions'
-import { cardLines, describe as describeBody } from './ui/describe'
+import { cardLines, describe as describeBody, kindName, planetCardLines, systemSummary } from './ui/describe'
+import { planetState, starLight, systemOfStar, countPlanets, planetLostMessage, type PlanetSpec } from './systems'
 import { ControlBar } from './ui/controls'
 import { BodyTooltip } from './ui/tooltip'
 import { InfoCard } from './ui/infoCard'
@@ -27,7 +29,8 @@ import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
-import { ToastPolicy } from './ui/toastPolicy'
+import { PlanetToasts, ToastPolicy } from './ui/toastPolicy'
+import { SystemLabels } from './ui/systemLabels'
 import { takeCensus } from './ui/census'
 import { Selection, indexOfId } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
@@ -50,7 +53,9 @@ const COLLISION_SHOCK_DURATION = 1.6
 const COLLISION_NEBULA_RADIUS = 80
 const COLLISION_NEBULA_DURATION = 60
 const FPS_SMOOTHING = 0.1
+const SYSTEM_PICK_ALPHA = 0.5
 const RANDOM_SEED_RANGE = 4294967296
+const PLANET_COUNT_INTERVAL_MS = 1000
 
 const EMPTY_VIEW: BodyView = {
   count: 0,
@@ -151,7 +156,7 @@ function start(): void {
       dispatch('follow')
     },
     onClose: () => {
-      selection.clear()
+      clearSelection()
     },
   })
   const tooltip = new BodyTooltip(ui)
@@ -166,6 +171,11 @@ function start(): void {
   const onboarding = new Onboarding(storage)
   const selection = new Selection()
   const toastPolicy = new ToastPolicy()
+  const planetToasts = new PlanetToasts(storage)
+  const systemLabels = new SystemLabels(ui)
+  let planetSel: { index: number; name: string } | null = null
+  let planetCount = 0
+  let nextPlanetCountMs = 0
 
   let artW = 1
   let artH = 1
@@ -185,6 +195,76 @@ function start(): void {
     }
     const index = indexOfId(frame.id, frame.count, selection.id)
     return index >= 0 && frame.kind[index] === Kind.Star ? index : -1
+  }
+
+  const clearSelection = (): void => {
+    planetSel = null
+    selection.clear()
+  }
+
+  const selectStar = (id: number): void => {
+    planetSel = null
+    selection.select(id)
+  }
+
+  const selectPlanet = (starId: number, planetIndex: number, name: string): void => {
+    selection.select(starId)
+    planetSel = { index: planetIndex, name }
+  }
+
+  const selectHit = (frame: FrameData, hit: PickHit): void => {
+    if (hit.kind === 'planet') {
+      const p = systemOfStar(params.seed, hit.starId).planets[hit.planetIndex]
+      selectPlanet(hit.starId, hit.planetIndex, p.name)
+      return
+    }
+    selectStar(frame.id[hit.index])
+  }
+
+  const aheadSeconds = (frame: FrameData, at: number): number =>
+    Math.min(Math.max(0, at - client.latestReceivedAt) / 1000, MAX_EXTRAPOLATION_S) * frame.effectiveSpeed
+
+  const systemTimeOf = (frame: FrameData, at: number): number =>
+    frame.epoch === 'cosmos' ? frame.time + aheadSeconds(frame, at) : frame.time
+
+  const hitAt = (view: BodyView, frame: FrameData, ax: number, ay: number, at: number): PickHit | null =>
+    pickTarget(
+      { count: frame.count, id: frame.id, kind: frame.kind, x: view.x, y: view.y, radius: frame.radius, flags: frame.flags },
+      camera,
+      ax,
+      ay,
+      systemTimeOf(frame, at),
+      params.seed,
+      at / 1000,
+    )
+
+  const planetAnchor: Point = { x: 0, y: 0 }
+  const planetMarker = (view: BodyView, starIndex: number, starId: number, planetIndex: number, t: number): { marker: BodyMarker; planet: PlanetSpec } => {
+    const planet = systemOfStar(params.seed, starId).planets[planetIndex]
+    const sx = camera.worldToScreenX(view.x[starIndex])
+    const sy = camera.worldToScreenY(view.y[starIndex])
+    planetAnchorInto(planetAnchor, sx, sy, camera.zoom, planet, t)
+    const radiusPx = planetRadiusPx(planet.radiusEarth)
+    return {
+      marker: {
+        x: camera.screenToWorldX(planetAnchor.x),
+        y: camera.screenToWorldY(planetAnchor.y),
+        r: radiusPx / camera.zoom,
+        px: radiusPx,
+      },
+      planet,
+    }
+  }
+
+  const bodyMarker = (view: BodyView, index: number, realTime: number): BodyMarker => {
+    const size = Math.max(1, view.radius[index] * camera.zoom)
+    const flags = view.flags ? view.flags[index] : 0
+    return {
+      x: view.x[index],
+      y: view.y[index],
+      r: view.radius[index],
+      px: clampedRadiusPx(view.kind[index], flags, size, realTime),
+    }
   }
 
   const startGlide = (toStar: boolean): void => {
@@ -292,7 +372,7 @@ function start(): void {
         if (help.isOpen) {
           help.close()
         } else {
-          selection.clear()
+          clearSelection()
         }
         break
     }
@@ -336,38 +416,26 @@ function start(): void {
         }
       }
       if (!frame) {
-        selection.clear()
+        clearSelection()
         return
       }
-      const index = pickBody(
-        { count: frame.count, id: frame.id, kind: frame.kind, x: frame.x, y: frame.y, radius: frame.radius },
-        camera,
-        ax,
-        ay,
-      )
-      if (index < 0) {
-        selection.clear()
+      const hit = hitAt(frame, frame, ax, ay, now())
+      if (hit === null) {
+        clearSelection()
         return
       }
-      selection.select(frame.id[index])
+      selectHit(frame, hit)
       onboarding.notify('selected', now())
     },
     onDoubleClick: (ax, ay) => {
       const frame = client.latest
-      const index = frame
-        ? pickBody(
-            { count: frame.count, id: frame.id, kind: frame.kind, x: frame.x, y: frame.y, radius: frame.radius },
-            camera,
-            ax,
-            ay,
-          )
-        : -1
-      if (!frame || index < 0) {
+      const hit = frame ? hitAt(frame, frame, ax, ay, now()) : null
+      if (!frame || hit === null) {
         backOut()
         return
       }
-      if (frame.kind[index] === Kind.Star) {
-        selection.select(frame.id[index])
+      if (hit.kind === 'planet' || frame.kind[hit.index] === Kind.Star) {
+        selectHit(frame, hit)
         dive()
       }
     },
@@ -393,8 +461,7 @@ function start(): void {
       scratchX = new Float64Array(Math.max(n, scratchX.length * 2))
       scratchY = new Float64Array(scratchX.length)
     }
-    const ahead =
-      Math.min(Math.max(0, at - client.latestReceivedAt) / 1000, MAX_EXTRAPOLATION_S) * frame.effectiveSpeed
+    const ahead = aheadSeconds(frame, at)
     for (let i = 0; i < n; i++) {
       scratchX[i] = frame.x[i] + frame.vx[i] * ahead
       scratchY[i] = frame.y[i] + frame.vy[i] * ahead
@@ -411,12 +478,6 @@ function start(): void {
       life: frame.life,
     }
   }
-
-  const markerOf = (view: BodyView, index: number): BodyMarker => ({
-    x: view.x[index],
-    y: view.y[index],
-    r: view.radius[index],
-  })
 
   let lastFrameMs = performance.now()
   let fps = 60
@@ -510,6 +571,9 @@ function start(): void {
 
     let selected: BodyMarker | undefined
     let hover: BodyMarker | undefined
+    let labelStarId: number | undefined
+    const systemTime = frame ? systemTimeOf(frame, at) : 0
+    const systemAlpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const census = takeCensus(frame)
     const starCount = census.stars
     if (frame) {
@@ -517,7 +581,16 @@ function start(): void {
       if (starCount > 0) {
         onboarding.notify('firstStar', at)
       }
-      const index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
+      if (frame && at >= nextPlanetCountMs) {
+        planetCount = countPlanets(frame, params.seed)
+        nextPlanetCountMs = at + PLANET_COUNT_INTERVAL_MS
+      }
+      let index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
+      if (planetSel !== null && (index < 0 || frame.kind[index] !== Kind.Star)) {
+        toasts.push([planetLostMessage(planetSel.name)])
+        clearSelection()
+        index = -1
+      }
       if (glide.active) {
         const pose = glide.step(at, glideGoal(index, view))
         if (pose) {
@@ -528,8 +601,17 @@ function start(): void {
         }
       }
       const status = selection.observe(index >= 0, at)
+      if (selection.id === null) {
+        planetSel = null
+      }
       if (index >= 0) {
-        selected = markerOf(view, index)
+        labelStarId = selection.id ?? undefined
+        const starMarker = bodyMarker(view, index, realTime)
+        selected = starMarker
+        const host = systemOfStar(params.seed, frame.id[index])
+        if (planetSel !== null && systemAlpha >= SYSTEM_PICK_ALPHA) {
+          selected = planetMarker(view, index, frame.id[index], planetSel.index, systemTime).marker
+        }
         if (selection.following && !glide.active) {
           const dt = Math.min(MAX_FRAME_DT_S, Math.max(0, elapsedMs) / 1000)
           const lead = frame.effectiveSpeed / FOLLOW_RATE
@@ -541,22 +623,34 @@ function start(): void {
           )
           camera.snapToPixels()
         }
-        card.show(
-          cardLines(
-            frame.kind[index],
-            frame.id[index],
-            frame.mass[index],
-            frame.vx[index],
-            frame.vy[index],
-            frame.x[index],
-            frame.y[index],
-            frame.flags[index],
-            frame.age[index],
-            frame.life[index],
-          ),
-          selection.following,
-          false,
-        )
+        if (planetSel !== null) {
+          const planet = host.planets[planetSel.index]
+          const hostName = `${kindName(Kind.Star, frame.flags[index])} #${frame.id[index]}`
+          const mass = frame.mass[index]
+          card.showPlanet(
+            planetCardLines(planet, planetState(planet, mass), hostName, starLight(mass)),
+            selection.following,
+          )
+        } else {
+          const states = host.planets.map((p) => planetState(p, frame.mass[index]))
+          card.show(
+            cardLines(
+              frame.kind[index],
+              frame.id[index],
+              frame.mass[index],
+              frame.vx[index],
+              frame.vy[index],
+              frame.x[index],
+              frame.y[index],
+              frame.flags[index],
+              frame.age[index],
+              frame.life[index],
+            ),
+            selection.following,
+            false,
+            systemSummary(host, states),
+          )
+        }
       } else if (selection.id !== null && status === 'absorbed') {
         card.show(null, false, true)
       } else {
@@ -564,16 +658,15 @@ function start(): void {
       }
 
       if (pointer) {
-        const hoverIndex = pickBody(
-          { count: frame.count, id: frame.id, kind: frame.kind, x: view.x, y: view.y, radius: view.radius },
-          camera,
-          pointer.x,
-          pointer.y,
-        )
-        if (hoverIndex >= 0) {
-          hover = markerOf(view, hoverIndex)
+        const hit = hitAt(view, frame, pointer.x, pointer.y, at)
+        if (hit !== null && hit.kind === 'planet') {
+          const hovered = planetMarker(view, hit.starIndex, hit.starId, hit.planetIndex, systemTime)
+          hover = hovered.marker
+          tooltip.show(hovered.planet.name, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+        } else if (hit !== null) {
+          hover = bodyMarker(view, hit.index, realTime)
           tooltip.show(
-            describeBody(frame.kind[hoverIndex], frame.mass[hoverIndex], frame.flags[hoverIndex]),
+            describeBody(frame.kind[hit.index], frame.mass[hit.index], frame.flags[hit.index]),
             pointer.x * ART_SCALE,
             pointer.y * ART_SCALE,
           )
@@ -588,10 +681,22 @@ function start(): void {
       tooltip.hide()
     }
 
-    const state: SceneState = { epoch, time: frame ? frame.time : 0, realTime, showDarkMatter, selected, hover }
+    const state: SceneState = {
+      epoch,
+      time: frame ? frame.time : 0,
+      realTime,
+      showDarkMatter,
+      systemTime,
+      labelStarId,
+      selected,
+      hover,
+    }
     scene.draw(view, camera, state)
+    systemLabels.update(scene.systemLabels)
+    toasts.push(planetToasts.observe(scene.systemVisibility))
     presenter.present(scene.fb, scene.bloom)
     hud.update({
+      planetCount,
       time: state.time,
       epoch,
       count: frame ? frame.count : 0,
