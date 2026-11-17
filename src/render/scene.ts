@@ -4,7 +4,7 @@ import { Bloom } from './bloom'
 import { systemViewAlpha, type Camera } from './camera'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
-import type { BangLook, SingularityLook } from './bangFx'
+import { IDLE_RING_PERIOD, SINGULARITY_HOVER_GLOW, singularityRings, type BangLook, type SingularityLook } from './bangFx'
 import { GalaxyBorders } from './galaxyBorders'
 import { Framebuffer } from './framebuffer'
 import { ACCRETION, ART_SCALE } from '../config'
@@ -62,11 +62,7 @@ const SINGULARITY_DISC_RADIUS = 18
 const SINGULARITY_CORE_RADIUS = 2
 const SINGULARITY_DITHER_RADIUS = 4
 const SINGULARITY_SPARKLE_BASE = 6
-const RING_PERIOD = 3
-const RING_MIN_RADIUS = 4
-const RING_MAX_RADIUS = 16
 const RING_HALF_THICKNESS = 0.5
-const RING_PEAK_DENSITY = 0.8
 const SPARKLE_COUNT = 4
 const RING_CORE_PAD_PX = 2
 const BRACKET_LENGTH = 3
@@ -363,12 +359,14 @@ export class SceneRenderer {
     const cx = camera.worldToScreenX(0)
     const cy = camera.worldToScreenY(0)
     const gather = look?.gather ?? 0
-    const hovered = look?.hovered ?? false
-    const ringPeriod = look?.ringPeriod ?? RING_PERIOD
+    const hover = look?.hover ?? 0
+    const rings = look?.rings ?? singularityRings(t / IDLE_RING_PERIOD, 0, false)
 
     ditherCircle(fb, cx, cy, SINGULARITY_DITHER_RADIUS, C.void, C.starWhiteBlue, 0.45)
     const discStrength = 1.4 + 0.5 * Math.sin(t * 2.1)
-    emitDisc(fb, cx, cy, SINGULARITY_DISC_RADIUS, hovered ? C.white : C.starWhiteBlue, discStrength + (3 - discStrength) * gather)
+    const glow = (discStrength + (3 - discStrength) * gather) * (1 + SINGULARITY_HOVER_GLOW * hover)
+    emitDisc(fb, cx, cy, SINGULARITY_DISC_RADIUS, C.starWhiteBlue, glow * (1 - hover))
+    emitDisc(fb, cx, cy, SINGULARITY_DISC_RADIUS, C.white, glow * hover)
     fillCircle(fb, cx, cy, SINGULARITY_CORE_RADIUS, C.white)
 
     const idleOrbit = SINGULARITY_SPARKLE_BASE + Math.sin(t * 1.3)
@@ -379,10 +377,10 @@ export class SceneRenderer {
       fb.set(Math.round(cx + Math.cos(angle) * orbit), Math.round(cy + Math.sin(angle) * orbit), C.ice)
     }
 
-    const phase = (t % ringPeriod) / ringPeriod
-    const radius = (RING_MIN_RADIUS + (RING_MAX_RADIUS - RING_MIN_RADIUS) * phase) * (1 - 0.5 * gather)
-    const density = RING_PEAK_DENSITY * (1 - phase)
-    ring(fb, cx, cy, radius - RING_HALF_THICKNESS, radius + RING_HALF_THICKNESS, C.cyan, density)
+    for (const r of rings) {
+      const radius = r.radius * (1 - 0.5 * gather)
+      ring(fb, cx, cy, radius - RING_HALF_THICKNESS, radius + RING_HALF_THICKNESS, C.cyan, r.density)
+    }
   }
 
   private drawBang(camera: Camera, look: BangLook): void {

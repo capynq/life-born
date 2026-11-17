@@ -41,11 +41,17 @@ describe('bang gather and send', () => {
     expect(fx.gatherProgress(10 * GATHER_MS)).toBe(1)
   })
 
-  test('the singularity hover reach and ring period are set', () => {
+  test('the singularity hover reach is set and the ring period eases between idle and hover', () => {
     expect(SINGULARITY_REACH_ART).toBe(20)
     const fx = new BangFx(false)
-    expect(fx.singularity(0, true).ringPeriod).toBe(1.5)
-    expect(fx.singularity(0, false).ringPeriod).toBe(3)
+    for (let t = 0; t <= 5000; t += 16) {
+      fx.singularity(t, true)
+    }
+    expect(fx.singularity(5016, true).ringPeriod).toBeCloseTo(1.5, 3)
+    for (let t = 5032; t <= 10000; t += 16) {
+      fx.singularity(t, false)
+    }
+    expect(fx.singularity(10016, false).ringPeriod).toBeCloseTo(3, 3)
   })
 
   test('body tooltips are quiet for 3 s after the bang', () => {
