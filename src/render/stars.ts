@@ -1,6 +1,7 @@
+import { hash32 } from '../sim/rng'
 import type { Framebuffer } from './framebuffer'
 import { C, RAMP } from './palette'
-import { emitDisc, rampCircle } from './raster'
+import { emitDisc, line, rampCircle } from './raster'
 
 const TONE_MASSES = [1, 3, 12, 40, 150]
 const TONE_VALUES = [0, 0.3, 0.55, 0.8, 1]
@@ -12,6 +13,26 @@ const HALO_MASS_BASE = 0.3
 const TWINKLE_RATE = 2 * Math.PI
 const TWINKLE_THRESHOLD = 0.97
 const TWINKLE_ARM = 2
+const GIANT_SCALE = 2.5
+const GIANT_PULSE_PERIOD = 3
+const GIANT_PULSE_DEPTH = 0.1
+const GIANT_TONE = 0.12
+const GIANT_HALO_BASE = 6
+const GIANT_HALO_PER_PIXEL = 4
+const GIANT_HALO_STRENGTH = 1.1
+const GIANT_HALO_FLOOR = 0.7
+const WHITE_DWARF_HALO_RADIUS = 3
+const WHITE_DWARF_HALO_STRENGTH = 0.35
+const PULSAR_MIN_PERIOD = 0.6
+const PULSAR_PERIOD_SPAN = 1.4
+const PULSAR_SALT = 0x51a7
+const PULSAR_BEAM_NEAR = 2
+const PULSAR_BEAM_FAR = 5
+const PULSAR_SWEEP_SHARPNESS = 12
+const PULSAR_FLASH_THRESHOLD = 0.5
+const PULSAR_FLASH_RADIUS = 1.5
+const PULSAR_FLASH_STRENGTH = 0.9
+const UINT32_SCALE = 1 / 4294967296
 
 export function starTone(mass: number): number {
   const x = Math.log10(Math.max(mass, 1))
@@ -57,5 +78,58 @@ function drawTwinkle(fb: Framebuffer, sx: number, sy: number, arm: number): void
   for (let k = -arm; k <= arm; k++) {
     fb.set(cx + k, cy, C.white)
     fb.set(cx, cy + k, C.white)
+  }
+}
+
+export function drawGiant(
+  fb: Framebuffer,
+  sx: number,
+  sy: number,
+  radiusPx: number,
+  life: number,
+  realTime: number,
+): void {
+  const pulse = 1 + GIANT_PULSE_DEPTH * Math.sin((2 * Math.PI * realTime) / GIANT_PULSE_PERIOD)
+  const core = Math.max(1, radiusPx) * GIANT_SCALE * pulse
+  rampCircle(fb, sx, sy, core, RAMP.star, GIANT_TONE)
+  const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))
+  emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse)
+}
+
+export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number): void {
+  emitDisc(fb, sx, sy, WHITE_DWARF_HALO_RADIUS, C.starBlue, WHITE_DWARF_HALO_STRENGTH)
+  fb.set(Math.round(sx), Math.round(sy), C.white)
+}
+
+export function pulsarPeriod(id: number): number {
+  return PULSAR_MIN_PERIOD + PULSAR_PERIOD_SPAN * hash32(id, PULSAR_SALT) * UINT32_SCALE
+}
+
+export function drawPulsar(fb: Framebuffer, sx: number, sy: number, id: number, realTime: number): void {
+  const cx = Math.round(sx)
+  const cy = Math.round(sy)
+  const period = pulsarPeriod(id)
+  const phase = hash32(id, PULSAR_SALT + 1) * UINT32_SCALE * 2 * Math.PI
+  const angle = (2 * Math.PI * realTime) / period + phase
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  for (const sign of [1, -1]) {
+    const dx = cos * sign
+    const dy = sin * sign
+    line(
+      fb,
+      Math.round(cx + dx * PULSAR_BEAM_NEAR),
+      Math.round(cy + dy * PULSAR_BEAM_NEAR),
+      Math.round(cx + dx * PULSAR_BEAM_FAR),
+      Math.round(cy + dy * PULSAR_BEAM_FAR),
+      C.teal,
+    )
+  }
+  const sweep = Math.pow(Math.max(0, cos), PULSAR_SWEEP_SHARPNESS)
+  if (sweep > PULSAR_FLASH_THRESHOLD) {
+    fb.set(cx, cy, C.white)
+    emitDisc(fb, sx, sy, PULSAR_FLASH_RADIUS, C.cyan, PULSAR_FLASH_STRENGTH * sweep)
+  } else {
+    fb.set(cx, cy, C.cyan)
   }
 }

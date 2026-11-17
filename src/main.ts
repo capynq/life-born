@@ -15,6 +15,8 @@ import { parseParams } from './ui/params'
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
 import { runProfileLab } from './bench/profileLab'
 import { runGravityLab } from './bench/gravityLab'
+import { runStellarLab } from './bench/stellarLab'
+import { effectsFor } from './render/effects'
 import { actionForKey, type Action } from './ui/actions'
 import { cardLines, describe as describeBody } from './ui/describe'
 import { ControlBar } from './ui/controls'
@@ -121,6 +123,10 @@ function start(): void {
   }
   if (params.lab === 'gravity') {
     runGravityLab()
+    return
+  }
+  if (params.lab === 'stellar') {
+    runStellarLab()
     return
   }
   const client = SimClient.create(params.seed)
@@ -311,7 +317,17 @@ function start(): void {
       scratchX[i] = frame.x[i] + frame.vx[i] * ahead
       scratchY[i] = frame.y[i] + frame.vy[i] * ahead
     }
-    return { count: n, kind: frame.kind, x: scratchX, y: scratchY, radius: frame.radius, mass: frame.mass }
+    return {
+      count: n,
+      kind: frame.kind,
+      x: scratchX,
+      y: scratchY,
+      radius: frame.radius,
+      mass: frame.mass,
+      id: frame.id,
+      flags: frame.flags,
+      life: frame.life,
+    }
   }
 
   const markerOf = (view: BodyView, index: number): BodyMarker => ({
@@ -396,6 +412,10 @@ function start(): void {
         })
       } else if (event.type === 'capGrew') {
         hud.flashDust()
+      } else {
+        for (const effect of effectsFor(event, realTime)) {
+          scene.effects.add(effect)
+        }
       }
     }
 

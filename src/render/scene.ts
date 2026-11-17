@@ -1,4 +1,4 @@
-import { Kind } from '../sim/bodies'
+import { Flag, Kind } from '../sim/bodies'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import type { Camera } from './camera'
@@ -8,7 +8,7 @@ import { Framebuffer } from './framebuffer'
 import { ACCRETION } from '../config'
 import { C } from './palette'
 import { circle, ditherCircle, emitDisc, fillCircle, ring } from './raster'
-import { drawStar } from './stars'
+import { drawGiant, drawPulsar, drawStar, drawWhiteDwarf } from './stars'
 import type { BodyView } from './view'
 
 export interface BodyMarker {
@@ -44,8 +44,6 @@ const BRACKET_PULSE_RATE = 3
 const HOVER_MIN_REACH = 3
 const HOVER_PAD = 2
 const HOVER_DENSITY = 0.5
-const WHITE_DWARF_GLOW_RADIUS = 2.5
-const WHITE_DWARF_GLOW_STRENGTH = 0.3
 
 export class SceneRenderer {
   readonly fb: Framebuffer
@@ -134,14 +132,17 @@ export class SceneRenderer {
       const size = Math.max(1, view.radius[i] * camera.zoom)
       switch (kind) {
         case Kind.Star:
-          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime)
+          if (view.flags && view.flags[i] & Flag.Giant) {
+            drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime)
+          } else {
+            drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime)
+          }
           break
         case Kind.WhiteDwarf:
-          emitDisc(fb, sx, sy, WHITE_DWARF_GLOW_RADIUS, C.starWhiteBlue, WHITE_DWARF_GLOW_STRENGTH)
-          fb.set(Math.round(sx), Math.round(sy), C.white)
+          drawWhiteDwarf(fb, sx, sy)
           break
         case Kind.NeutronStar:
-          fb.set(Math.round(sx), Math.round(sy), C.cyan)
+          drawPulsar(fb, sx, sy, view.id ? view.id[i] : i, realTime)
           break
         case Kind.Planet:
           fillCircle(fb, sx, sy, size, C.ocean)

@@ -2,6 +2,8 @@ import { describe, expect, test, afterAll, beforeAll } from 'bun:test'
 import { pinLegacyKnobs } from './legacy-knobs'
 import { COSMIC, GAME_SIM } from '../src/config'
 import { SimHost, Smoother } from '../src/worker/simHost'
+import { Flag, Kind } from '../src/sim/bodies'
+import { setFuel } from '../src/features/stellarFuel'
 import { frameTransferables, type FrameData } from '../src/worker/protocol'
 import type { SimEvent } from '../src/engine/events'
 
@@ -169,8 +171,56 @@ describe('SimHost', () => {
     const host = new SimHost({ seed: 1, budgetMs: Infinity })
     const { frame } = host.tick(FRAME_MS)
     const buffers = frameTransferables(frame)
-    expect(buffers).toHaveLength(8)
-    expect(new Set(buffers).size).toBe(8)
+    expect(buffers).toHaveLength(11)
+    expect(new Set(buffers).size).toBe(11)
+    expect(buffers).toContain(frame.flags.buffer as ArrayBuffer)
+    expect(buffers).toContain(frame.age.buffer as ArrayBuffer)
+    expect(buffers).toContain(frame.life.buffer as ArrayBuffer)
+  })
+
+  test('frame carries flags, age and life; life is fuel for stars and zero otherwise', () => {
+    const host = new SimHost({ seed: 1, budgetMs: Infinity })
+    host.speed = 0
+    const { region } = host
+    const giant = region.addBody({ kind: Kind.Star, x: 1e6, y: 1e6, mass: 3 })
+    const dwarf = region.addBody({ kind: Kind.WhiteDwarf, x: 1e6 + 10, y: 1e6, mass: 0.7 })
+    const { bodies } = region
+    bodies.flags[bodies.indexOf(giant)] |= Flag.Giant
+    setFuel(region, giant, 0.75)
+    setFuel(region, dwarf, 0.5)
+    const { frame } = host.tick(FRAME_MS)
+    const at = (id: number): number => {
+      for (let i = 0; i < frame.count; i++) {
+        if (frame.id[i] === id) {
+          return i
+        }
+      }
+      return -1
+    }
+    const gi = at(giant)
+    const di = at(dwarf)
+    expect(gi).toBeGreaterThanOrEqual(0)
+    expect(frame.flags[gi] & Flag.Giant).toBe(Flag.Giant)
+    expect(frame.flags[di]).toBe(0)
+    expect(frame.life[gi]).toBeCloseTo(0.75, 5)
+    expect(frame.life[di]).toBe(0)
+    expect(frame.age[gi]).toBeCloseTo(bodies.age[bodies.indexOf(giant)], 2)
+    expect(frameTransferables(frame)).toHaveLength(11)
+  })
+
+  test('recycled frame overwrites stale life values', () => {
+    const host = new SimHost({ seed: 1, budgetMs: Infinity })
+    host.speed = 0
+    const { region } = host
+    const star = region.addBody({ kind: Kind.Star, x: 1e6, y: 1e6, mass: 3 })
+    setFuel(region, star, 0.9)
+    const first = host.tick(FRAME_MS).frame
+    host.handle({ type: 'recycle', frame: first })
+    setFuel(region, star, 0.2)
+    const second = host.tick(FRAME_MS).frame
+    expect(second).toBe(first)
+    const i = second.id.subarray(0, second.count).indexOf(star)
+    expect(second.life[i]).toBeCloseTo(0.2, 5)
   })
 
   test('two hosts with the same seed and commands stay identical', () => {

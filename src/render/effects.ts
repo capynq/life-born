@@ -1,11 +1,32 @@
+import type { SimEvent } from '../engine/events'
 import { hash32 } from '../sim/rng'
 import { bayer, rampIndex } from './dither'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
-import { RAMP } from './palette'
-import { emitDisc, fillCircle } from './raster'
+import { C, RAMP } from './palette'
+import { emitDisc, fillCircle, line } from './raster'
 
 export type NebulaRamp = 'magenta' | 'warm' | 'cool'
+
+export const EFFECT_CAP = 32
+
+export const EFFECT_TIMINGS = {
+  burst: 1.2,
+  shell: 3,
+  haze: 5,
+  jet: 0.6,
+} as const
+
+export const BURST_GROW_S = 0.4
+const BURST_PX = 12
+const BURST_EMIT = 3
+const SHELL_PX = 24
+const SHELL_RAMP: readonly number[] = [C.peach, C.orchid, C.violet]
+const HAZE_PX = 18
+const HAZE_RAMP: readonly number[] = [C.cyan, C.teal, C.jungle]
+const HAZE_EMIT = 0.25
+const JET_PX = 16
+const JET_EMIT = 0.15
 
 export type Effect =
   | { kind: 'shockwave'; x: number; y: number; born: number; duration: number; maxRadius: number; color: number }
@@ -20,9 +41,14 @@ export type Effect =
       ramp: NebulaRamp
       seed: number
     }
+  | { kind: 'burst'; x: number; y: number; born: number; duration: number; radius: number; color: number }
+  | { kind: 'shell'; x: number; y: number; born: number; duration: number; maxRadius: number }
+  | { kind: 'haze'; x: number; y: number; born: number; duration: number; maxRadius: number }
+  | { kind: 'jet'; x: number; y: number; born: number; duration: number; angle: number; holeId: number }
 
 const RING_HALF_THICKNESS = 1.5
 const SHOCK_EMIT = 0.4
+const SHELL_EMIT = 0.5
 const FLASH_EMIT = 3
 const MIN_FILL_RADIUS = 0.75
 const NEBULA_EMIT = 0.05
@@ -42,11 +68,62 @@ function progressOf(e: Effect, time: number): number {
   return p < 0 ? 0 : p > 1 ? 1 : p
 }
 
+export function effectsFor(event: SimEvent, born: number): Effect[] {
+  if (event.type === 'starDied') {
+    if (event.supernova) {
+      return [
+        {
+          kind: 'burst',
+          x: event.x,
+          y: event.y,
+          born,
+          duration: EFFECT_TIMINGS.burst,
+          radius: BURST_PX,
+          color: C.white,
+        },
+        { kind: 'shell', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.shell, maxRadius: SHELL_PX },
+      ]
+    }
+    if (event.end === 'whiteDwarf') {
+      return [{ kind: 'haze', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.haze, maxRadius: HAZE_PX }]
+    }
+    return []
+  }
+  if (event.type === 'blackHoleJet') {
+    return [
+      {
+        kind: 'jet',
+        x: event.x,
+        y: event.y,
+        born,
+        duration: EFFECT_TIMINGS.jet,
+        angle: event.angle,
+        holeId: event.id,
+      },
+    ]
+  }
+  return []
+}
+
 export class Effects {
   readonly list: Effect[] = []
 
   add(e: Effect): void {
+    if (e.kind === 'jet') {
+      this.removeWhere((other) => other.kind === 'jet' && other.holeId === e.holeId)
+    }
+    while (this.list.length >= EFFECT_CAP) {
+      this.list.shift()
+    }
     this.list.push(e)
+  }
+
+  private removeWhere(predicate: (e: Effect) => boolean): void {
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      if (predicate(this.list[i])) {
+        this.list.splice(i, 1)
+      }
+    }
   }
 
   update(time: number): void {
@@ -72,6 +149,18 @@ export class Effects {
           break
         case 'nebula':
           drawNebula(fb, cam, e, p, sx, sy)
+          break
+        case 'burst':
+          drawBurst(fb, e, time, sx, sy)
+          break
+        case 'shell':
+          drawShell(fb, e, p, sx, sy)
+          break
+        case 'haze':
+          drawHaze(fb, e, p, sx, sy)
+          break
+        case 'jet':
+          drawJet(fb, e, p, sx, sy)
           break
       }
     }
@@ -195,6 +284,81 @@ function drawNebula(
       const index = rampIndex(ramp, density, px, py)
       fb.set(px, py, index)
       fb.emit(px, py, index, NEBULA_EMIT * density)
+    }
+  }
+}
+
+function drawBurst(fb: Framebuffer, e: Extract<Effect, { kind: 'burst' }>, time: number, sx: number, sy: number): void {
+  const age = time - e.born
+  if (age < 0) {
+    return
+  }
+  const grow = Math.min(1, age / BURST_GROW_S)
+  const radius = e.radius * (1 - Math.pow(1 - grow, 3))
+  const fade = age <= BURST_GROW_S ? 1 : Math.max(0, 1 - (age - BURST_GROW_S) / (e.duration - BURST_GROW_S))
+  emitDisc(fb, sx, sy, radius, e.color, BURST_EMIT * fade)
+  if (radius >= MIN_FILL_RADIUS) {
+    fillCircle(fb, sx, sy, radius * fade, e.color)
+  }
+}
+
+function drawShell(fb: Framebuffer, e: Extract<Effect, { kind: 'shell' }>, p: number, sx: number, sy: number): void {
+  const radius = Math.max(1, e.maxRadius * (1 - Math.pow(1 - p, 2)))
+  const density = 1 - p
+  ringDithered(fb, sx, sy, radius, density, SHELL_RAMP, p, SHELL_EMIT * (1 - p))
+}
+
+function drawHaze(fb: Framebuffer, e: Extract<Effect, { kind: 'haze' }>, p: number, sx: number, sy: number): void {
+  const radius = Math.max(1, e.maxRadius * (1 - Math.pow(1 - p, 2)))
+  ringDithered(fb, sx, sy, radius, 0.45 * (1 - p), HAZE_RAMP, p, HAZE_EMIT * (1 - p))
+}
+
+function drawJet(fb: Framebuffer, e: Extract<Effect, { kind: 'jet' }>, p: number, sx: number, sy: number): void {
+  const density = 0.8 * (1 - p)
+  const length = JET_PX * Math.min(1, p * 2)
+  const dx = Math.cos(e.angle)
+  const dy = Math.sin(e.angle)
+  for (const sign of [1, -1]) {
+    const tipX = Math.round(sx + dx * length * sign)
+    const tipY = Math.round(sy + dy * length * sign)
+    line(fb, Math.round(sx + dx * 2 * sign), Math.round(sy + dy * 2 * sign), tipX, tipY, C.ice)
+    emitDisc(fb, tipX, tipY, 2, C.ice, JET_EMIT * density)
+  }
+}
+
+function ringDithered(
+  fb: Framebuffer,
+  sx: number,
+  sy: number,
+  radius: number,
+  density: number,
+  ramp: readonly number[],
+  p: number,
+  emit: number,
+): void {
+  if (density <= 0) {
+    return
+  }
+  const inner = radius - RING_HALF_THICKNESS
+  const outer = radius + RING_HALF_THICKNESS
+  const reach = Math.ceil(outer)
+  const x0 = Math.max(0, Math.round(sx) - reach)
+  const x1 = Math.min(fb.width - 1, Math.round(sx) + reach)
+  const y0 = Math.max(0, Math.round(sy) - reach)
+  const y1 = Math.min(fb.height - 1, Math.round(sy) + reach)
+  const cx = Math.round(sx)
+  const cy = Math.round(sy)
+  for (let py = y0; py <= y1; py++) {
+    const dy = py - cy
+    for (let px = x0; px <= x1; px++) {
+      const dx = px - cx
+      const d = Math.sqrt(dx * dx + dy * dy)
+      if (d < inner || d > outer || density <= bayer(px, py)) {
+        continue
+      }
+      const index = rampIndex(ramp, p, px, py)
+      fb.set(px, py, index)
+      fb.emit(px, py, index, emit)
     }
   }
 }

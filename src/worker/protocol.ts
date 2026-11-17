@@ -20,6 +20,9 @@ export interface FrameData {
   vy: Float32Array
   radius: Float32Array
   mass: Float32Array
+  flags: Uint8Array
+  age: Float32Array
+  life: Float32Array
 }
 
 export interface FrameStats {
@@ -38,7 +41,19 @@ export type FromWorker =
   | { type: 'frame'; frame: FrameData; events: SimEvent[]; stats: FrameStats }
 
 export function frameTransferables(frame: FrameData): ArrayBuffer[] {
-  const views: ArrayBufferView[] = [frame.id, frame.kind, frame.x, frame.y, frame.vx, frame.vy, frame.radius, frame.mass]
+  const views: ArrayBufferView[] = [
+    frame.id,
+    frame.kind,
+    frame.x,
+    frame.y,
+    frame.vx,
+    frame.vy,
+    frame.radius,
+    frame.mass,
+    frame.flags,
+    frame.age,
+    frame.life,
+  ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {
     buffers.add(view.buffer as ArrayBuffer)

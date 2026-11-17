@@ -13,6 +13,7 @@ import { starFormationFeature } from '../features/starFormation'
 import { stellarEvolutionFeature } from '../features/stellarEvolution'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
+import { fuelOf } from '../features/stellarFuel'
 import { AutoGravity } from '../sim/autoGravity'
 import { Kind } from '../sim/bodies'
 import type { FrameData, FrameStats, ToWorker } from './protocol'
@@ -59,7 +60,7 @@ export interface TickResult {
   stats: FrameStats
 }
 
-type FrameArrays = Pick<FrameData, 'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'radius' | 'mass'>
+type FrameArrays = Pick<FrameData, 'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'radius' | 'mass' | 'flags' | 'age' | 'life'>
 
 const MAX_SPEED = 20
 const FRAME_POOL_LIMIT = 3
@@ -109,6 +110,9 @@ function allocateArrays(capacity: number): FrameArrays {
     vy: new Float32Array(capacity),
     radius: new Float32Array(capacity),
     mass: new Float32Array(capacity),
+    flags: new Uint8Array(capacity),
+    age: new Float32Array(capacity),
+    life: new Float32Array(capacity),
   }
 }
 
@@ -247,11 +251,14 @@ export class SimHost {
     frame.vy.set(bodies.vy.subarray(0, n))
     frame.radius.set(bodies.radius.subarray(0, n))
     frame.mass.set(bodies.mass.subarray(0, n))
+    frame.flags.set(bodies.flags.subarray(0, n))
+    frame.age.set(bodies.age.subarray(0, n))
     let dust = 0
     for (let i = 0; i < n; i++) {
       if (frame.kind[i] === Kind.Dust) {
         dust++
       }
+      frame.life[i] = frame.kind[i] === Kind.Star ? fuelOf(this.region, bodies.id[i]) : 0
     }
     frame.dustCount = dust
     frame.dustCap = dustCap(this.region)
