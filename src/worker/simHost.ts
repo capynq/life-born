@@ -55,7 +55,7 @@ export interface TickResult {
 
 type FrameArrays = Pick<FrameData, 'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'radius' | 'mass'>
 
-const MAX_SPEED = 8
+const MAX_SPEED = 20
 const FRAME_POOL_LIMIT = 3
 const ACCUMULATOR_EPSILON = 1e-12
 const SMOOTHING_MS = 1000
@@ -152,7 +152,7 @@ export class SimHost {
   private readonly pool: FrameData[] = []
 
   constructor(options: SimHostOptions) {
-    this.maxStepsPerTick = options.maxStepsPerTick ?? 12
+    this.maxStepsPerTick = options.maxStepsPerTick ?? 24
     this.budgetMs = options.budgetMs ?? 13
     this.clock = options.clock ?? (() => performance.now())
     this.region = createGameRegion(options.seed)

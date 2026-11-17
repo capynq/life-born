@@ -185,6 +185,50 @@ describe('SimHost', () => {
   })
 })
 
+describe('speed ladder ticks', () => {
+  const TICK_MS = 16
+  const TICKS = 60
+  const averageSteps = (host: SimHost, realMs: number, ticks: number): number => {
+    let total = 0
+    for (let i = 0; i < ticks; i++) {
+      total += host.tick(realMs).stats.stepsThisTick
+    }
+    return total / ticks
+  }
+  const cheapHost = (speed: number): SimHost => {
+    const host = new SimHost({ seed: 1, clock: () => 0 })
+    host.handle({ type: 'setSpeed', speed })
+    return host
+  }
+
+  test('speed 20 with cheap steps runs the rate-implied steps per 16 ms tick', () => {
+    const expected = (20 * TICK_MS) / 1000 / GAME_SIM.dt
+    expect(averageSteps(cheapHost(20), TICK_MS, TICKS)).toBeCloseTo(expected, 0)
+  })
+
+  test('with 4 ms steps the budget, not the speed, bounds steps per tick', () => {
+    const budgetSteps = (speed: number): number => {
+      let now = 0
+      const host = new SimHost({ seed: 1, clock: () => now })
+      host.handle({ type: 'setSpeed', speed })
+      host.region.step = () => {
+        now += 4
+      }
+      return host.tick(1000).stats.stepsThisTick
+    }
+    expect(budgetSteps(20)).toBe(4)
+    expect(budgetSteps(8)).toBe(budgetSteps(20))
+  })
+
+  test('a speed above 20 is clamped to 20', () => {
+    const over = new SimHost({ seed: 1, clock: () => 0 })
+    over.handle({ type: 'setSpeed', speed: 25 })
+    expect(over.speed).toBe(20)
+    expect(over.tick(TICK_MS).frame.speed).toBe(20)
+    expect(averageSteps(cheapHost(25), TICK_MS, TICKS)).toBe(averageSteps(cheapHost(20), TICK_MS, TICKS))
+  })
+})
+
 describe('Smoother', () => {
   test('converges toward a constant input and decays by exp(-dt / tau) from a step change', () => {
     const smoother = new Smoother(1000)

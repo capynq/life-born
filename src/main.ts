@@ -26,7 +26,7 @@ import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
 import { ToastPolicy } from './ui/toastPolicy'
 import { Selection, indexOfId } from './ui/selection'
-import { SpeedControl } from './ui/speed'
+import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 
 const MAX_EXTRAPOLATION_S = 0.05
@@ -125,7 +125,8 @@ function start(): void {
   }
   const client = SimClient.create(params.seed)
 
-  const speed = new SpeedControl(params.speed)
+  const speed = new SpeedControl(speedFromSearch(location.search))
+  const lag = new SpeedLag()
   let showDarkMatter = false
   const syncSpeed = (): void => {
     client.setSpeed(speed.speed)
@@ -473,8 +474,11 @@ function start(): void {
       stepMs: client.stats.stepMs,
       darkMatter: showDarkMatter,
     })
+    const lagReading = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at)
     controls.update({
       speed: speed.effective,
+      effective: frame ? frame.effectiveSpeed : 0,
+      lagging: lagReading.lagging,
       paused: speed.paused,
       darkMatter: showDarkMatter,
       canSlower: speed.canSlower,

@@ -5,10 +5,20 @@ import { iconSvg, type IconName } from './icons'
 
 export interface ControlState {
   speed: number
+  effective: number
+  lagging: boolean
   paused: boolean
   darkMatter: boolean
   canSlower: boolean
   canFaster: boolean
+}
+
+const LAG_TIP = (effective: string, requested: number): string =>
+  `Running at ${effective} — this device can't keep up with ${speedLabel(requested, false)} right now`
+
+function coarseRate(rate: number): string {
+  const shown = rate >= 10 ? Math.round(rate) : Math.round(rate * 10) / 10
+  return `${shown}x`
 }
 
 export class ControlBar {
@@ -56,7 +66,15 @@ export class ControlBar {
       this.playButton.innerHTML = iconSvg(state.paused ? 'play' : 'pause')
       this.decorate(this.playButton, state.paused ? 'Play' : ACTION_LABELS.pause.label, 'pause')
     }
-    setText(this.speedText, speedLabel(state.speed, state.paused))
+    if (state.lagging && !state.paused) {
+      setText(this.speedText, `${speedLabel(state.speed, false)}›${coarseRate(state.effective)}`)
+      this.speedText.classList.add('lagging')
+      this.speedText.dataset.tip = LAG_TIP(coarseRate(state.effective), state.speed)
+    } else {
+      setText(this.speedText, speedLabel(state.speed, state.paused))
+      this.speedText.classList.remove('lagging')
+      delete this.speedText.dataset.tip
+    }
     this.slowerButton.disabled = !state.canSlower
     this.fasterButton.disabled = !state.canFaster
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))

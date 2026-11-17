@@ -15,7 +15,7 @@ const CONTROLS: readonly Entry[] = [
   { keys: 'Scroll / pinch', text: 'zoom around the pointer' },
   { keys: 'Click / tap', text: 'select a body · empty space deselects' },
   { keys: 'Space', text: 'pause or resume' },
-  { keys: '[ and ]', text: 'slower and faster' },
+  { keys: '[ and ]', text: 'slower and faster (¼x – 20x)' },
   { keys: 'D', text: 'dark matter view' },
   { keys: 'F', text: 'follow the selected body' },
   { keys: '+ / -  0', text: 'zoom in or out · reset view' },

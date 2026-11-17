@@ -13,7 +13,15 @@ import { iconSvg } from '../src/ui/icons'
 import { Onboarding, ONBOARDING_KEY, type KeyValueStorage } from '../src/ui/onboarding'
 import { pinchStep } from '../src/ui/pinch'
 import { Selection, indexOfId, ABSORB_HOLD_MS } from '../src/ui/selection'
-import { SpeedControl, MAX_SPEED, MIN_SPEED } from '../src/ui/speed'
+import {
+  MAX_SPEED,
+  MIN_SPEED,
+  SPEED_LADDER,
+  SpeedControl,
+  SpeedLag,
+  snapToRung,
+  speedFromSearch,
+} from '../src/ui/speed'
 import { ToastPolicy } from '../src/ui/toastPolicy'
 
 const WIDTH = 320
@@ -350,6 +358,106 @@ describe('speed control', () => {
     }
     expect(speed.effective).toBe(MIN_SPEED)
     expect(speed.canSlower).toBe(false)
+  })
+
+  test('the ladder is exact and exported', () => {
+    expect(SPEED_LADDER).toEqual([0.25, 0.5, 1, 2, 4, 8, 12, 16, 20])
+    expect(MIN_SPEED).toBe(0.25)
+    expect(MAX_SPEED).toBe(20)
+  })
+
+  test('faster and slower walk one rung at a time', () => {
+    const speed = new SpeedControl(1)
+    const up: number[] = []
+    while (speed.canFaster) {
+      speed.faster()
+      up.push(speed.speed)
+    }
+    expect(up).toEqual([2, 4, 8, 12, 16, 20])
+    const down: number[] = []
+    while (speed.canSlower) {
+      speed.slower()
+      down.push(speed.speed)
+    }
+    expect(down).toEqual([16, 12, 8, 4, 2, 1, 0.5, 0.25])
+  })
+
+  test('canSlower is false at 0.25 and canFaster is false at 20', () => {
+    expect(new SpeedControl(0.25).canSlower).toBe(false)
+    expect(new SpeedControl(0.5).canSlower).toBe(true)
+    expect(new SpeedControl(20).canFaster).toBe(false)
+    expect(new SpeedControl(16).canFaster).toBe(true)
+  })
+
+  test('pause and resume restore the rung', () => {
+    const speed = new SpeedControl(16)
+    speed.togglePause()
+    expect(speed.paused).toBe(true)
+    expect(speed.effective).toBe(16)
+    speed.togglePause()
+    expect(speed.speed).toBe(16)
+  })
+
+  test('URL speed snaps to the nearest rung, with ties going to the slower rung', () => {
+    expect(snapToRung(7)).toBe(8)
+    expect(snapToRung(18)).toBe(16)
+    expect(snapToRung(10)).toBe(8)
+    expect(snapToRung(99)).toBe(20)
+    expect(snapToRung(0.01)).toBe(0.25)
+    expect(speedFromSearch('?speed=7')).toBe(8)
+    expect(speedFromSearch('?speed=18')).toBe(16)
+    expect(speedFromSearch('?speed=20')).toBe(20)
+    expect(speedFromSearch('?speed=99')).toBe(20)
+    expect(speedFromSearch('?speed=0')).toBe(0)
+    expect(speedFromSearch('?speed=abc')).toBe(1)
+    expect(speedFromSearch('')).toBe(1)
+  })
+})
+
+describe('SpeedLag', () => {
+  test('no flag before two seconds below 85 percent', () => {
+    const lag = new SpeedLag()
+    expect(lag.update(20, 10, 0).lagging).toBe(false)
+    expect(lag.update(20, 10, 1999).lagging).toBe(false)
+    expect(lag.update(20, 10, 2000).lagging).toBe(true)
+  })
+
+  test('the flag survives brief recoveries and clears after two seconds at or above 85 percent', () => {
+    const lag = new SpeedLag()
+    lag.update(20, 10, 0)
+    expect(lag.update(20, 10, 2000).lagging).toBe(true)
+    expect(lag.update(20, 20, 3000).lagging).toBe(true)
+    expect(lag.update(20, 10, 4000).lagging).toBe(true)
+    expect(lag.update(20, 20, 5000).lagging).toBe(true)
+    expect(lag.update(20, 20, 6999).lagging).toBe(true)
+    expect(lag.update(20, 20, 7000).lagging).toBe(false)
+  })
+
+  test('exactly 85 percent counts as caught up', () => {
+    const lag = new SpeedLag()
+    lag.update(20, 17, 0)
+    expect(lag.update(20, 17, 5000).lagging).toBe(false)
+  })
+
+  test('a catch-up that takes about 1.9 seconds after unpausing never shows the flag', () => {
+    const lag = new SpeedLag()
+    let flagged = false
+    for (let t = 0; t <= 6000; t += 100) {
+      const effective = 20 * (1 - Math.exp(-t / 1000))
+      flagged = flagged || lag.update(20, effective, t).lagging
+    }
+    expect(flagged).toBe(false)
+  })
+
+  test('a speed change restarts the hold clock and paused resets it', () => {
+    const lag = new SpeedLag()
+    lag.update(20, 10, 0)
+    expect(lag.update(20, 10, 2000).lagging).toBe(true)
+    expect(lag.update(16, 10, 2100).lagging).toBe(false)
+    expect(lag.update(16, 10, 4000).lagging).toBe(false)
+    expect(lag.update(16, 10, 4100).lagging).toBe(true)
+    expect(lag.update(0, 0, 4200).lagging).toBe(false)
+    expect(lag.update(20, 10, 4300).lagging).toBe(false)
   })
 })
 
