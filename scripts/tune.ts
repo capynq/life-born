@@ -88,6 +88,23 @@ override('P_CELL', PRESSURE, 'cell')
 override('P_HII_CS', PRESSURE, 'hiiSoundSpeed')
 override('P_HII_R', PRESSURE, 'hiiRadius')
 override('P_HII_AGE', PRESSURE, 'hiiMaxAge')
+const RES = numberEnv('RES') ?? 1
+if (!Number.isInteger(RES) || RES < 1) {
+  throw new Error(`RES must be a positive integer, got ${RES}`)
+}
+Object.assign(COSMIC, {
+  dmCount: COSMIC.dmCount * RES,
+  dmMass: COSMIC.dmMass / RES,
+  gasCount: COSMIC.gasCount * RES,
+  gasMass: COSMIC.gasMass / RES,
+})
+Object.assign(LIMITS, { maxDust: LIMITS.maxDust * RES, maxBodies: LIMITS.maxBodies * RES })
+Object.assign(DUST_CAP, {
+  ejectaMinMass: DUST_CAP.ejectaMinMass / RES,
+  ejectaMaxMass: DUST_CAP.ejectaMaxMass / RES,
+})
+Object.assign(INFLOW, { baseRate: INFLOW.baseRate * RES })
+const TIME_FROM = numberEnv('TIME_FROM')
 if (env.COOL_MODE !== undefined) {
   if (env.COOL_MODE !== 'pairs' && env.COOL_MODE !== 'grid') {
     throw new Error(`COOL_MODE must be pairs or grid, got ${env.COOL_MODE}`)
@@ -211,6 +228,8 @@ interface SeedResult {
   dynamics: Dynamics
   haloDensity: number
   ledger: StarLedger
+  windowStepMs: number
+  windowSteps: number
 }
 
 function countKind(region: Region, kind: number): number {
@@ -457,6 +476,8 @@ function runSeed(seed: number): SeedResult {
   let stepMs = 0
   let blockMs = 0
   let maxBlockMs = 0
+  let windowMs = 0
+  let windowSteps = 0
 
   for (let s = 1; s <= totalSteps; s++) {
     const started = performance.now()
@@ -464,6 +485,10 @@ function runSeed(seed: number): SeedResult {
     const spent = performance.now() - started
     stepMs += spent
     blockMs += spent
+    if (TIME_FROM !== undefined && region.time >= TIME_FROM) {
+      windowMs += spent
+      windowSteps++
+    }
     if (s % blockSteps === 0) {
       maxBlockMs = Math.max(maxBlockMs, blockMs / blockSteps)
       blockMs = 0
@@ -518,6 +543,8 @@ function runSeed(seed: number): SeedResult {
     dynamics: galaxyDynamics(region, end.halos),
     haloDensity: haloGasDensity(region, end.halos),
     ledger: { ...starLedger(region) },
+    windowStepMs: windowSteps > 0 ? windowMs / windowSteps : NaN,
+    windowSteps,
   }
 }
 
@@ -674,6 +701,7 @@ function formatSeed(r: SeedResult): string {
 
 function knobSummary(): string {
   return [
+    `res ${RES}  dark-matter ${COSMIC.dmCount} x ${COSMIC.dmMass}  gas ${COSMIC.gasCount} x ${COSMIC.gasMass}  mass-total ${initialMass().toFixed(1)}  maxDust ${LIMITS.maxDust} maxBodies ${LIMITS.maxBodies}  ejecta ${DUST_CAP.ejectaMinMass}-${DUST_CAP.ejectaMaxMass}  inflow ${INFLOW.baseRate}/s parcel ${COSMIC.gasMass}  imf-min ${STAR_FORMATION.imfMinMass}`,
     `cosmic lambda[${COSMIC.minWavelength},${COSMIC.maxWavelength}] spectral ${COSMIC.spectralIndex} disp ${COSMIC.displacementRms} hubble ${COSMIC.hubbleFraction}`,
     `expansion lambda ${EXPANSION.lambda}`,
     `cap growth ${DUST_CAP.growth} ejecta floor ${DUST_CAP.ejectaSpeed} escape ${DUST_CAP.ejectaEscapeFactor}`,
@@ -732,6 +760,11 @@ for (const seed of SEEDS) {
   console.log(formatSeed(result))
   console.log(ledgerLine(result))
   console.log(collisionLine(result))
+  if (TIME_FROM !== undefined) {
+    console.log(
+      `seed ${result.seed} window t>=${TIME_FROM}s steps ${result.windowSteps} mean ${result.windowStepMs.toFixed(3)} ms/step bodies ${result.end.bodies}`,
+    )
+  }
 }
 
 const medFirst = median(results.map((r) => r.firstStar))

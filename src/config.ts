@@ -102,6 +102,7 @@ export const STAR_FORMATION = {
   maxStarMass: 40,
   gatherRadius: 10,
   salpeterSlope: 2.35,
+  imfMinMass: 2.5,
 } as const
 export const INFLOW = {
   baseRate: 1.5,

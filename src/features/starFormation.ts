@@ -1,4 +1,4 @@
-import { COOLING, COSMIC, PRESSURE, STAR_FORMATION } from '../config'
+import { COOLING, PRESSURE, STAR_FORMATION } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
@@ -114,7 +114,7 @@ function chooseConversions(region: Region, grid: GasGrid, free: (index: number) 
     if (region.rng.next() >= probability) {
       continue
     }
-    const target = salpeterMass(region.rng.next(), COSMIC.gasMass, STAR_FORMATION.maxStarMass, STAR_FORMATION.salpeterSlope)
+    const target = salpeterMass(region.rng.next(), STAR_FORMATION.imfMinMass, STAR_FORMATION.maxStarMass, STAR_FORMATION.salpeterSlope)
     conversions.push({ id: bodies.id[i], target })
   }
   return conversions
@@ -271,7 +271,7 @@ function formJeans(region: Region, dt: number): void {
     if (region.rng.next() >= probability) {
       continue
     }
-    const target = salpeterMass(region.rng.next(), COSMIC.gasMass, STAR_FORMATION.maxStarMass, STAR_FORMATION.salpeterSlope)
+    const target = salpeterMass(region.rng.next(), STAR_FORMATION.imfMinMass, STAR_FORMATION.maxStarMass, STAR_FORMATION.salpeterSlope)
     conversions.push({ id: bodies.id[i], target })
   }
   if (conversions.length === 0) {
