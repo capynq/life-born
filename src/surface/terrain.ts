@@ -29,9 +29,10 @@ export const TERRAIN = {
   sulphur: 25,
   gasDeep: 26,
   gasPale: 27,
+  ejecta: 28,
 } as const
 
-export const TERRAIN_COUNT = 28
+export const TERRAIN_COUNT = 29
 
 export const TERRAIN_RAMP: readonly (readonly [number, number, number, number])[] = [
   [C.oceanDeep, C.oceanDeep, C.oceanMid, C.ocean],
@@ -56,12 +57,13 @@ export const TERRAIN_RAMP: readonly (readonly [number, number, number, number])[
   [C.cyan, C.ice, C.ice, C.white],
   [C.teal, C.cyan, C.ice, C.white],
   [C.crust, C.darkRock, C.darkRock, C.rock],
-  [C.darkRock, C.darkRock, C.rock, C.mist],
+  [C.darkRock, C.darkRock, C.rock, C.rock],
   [C.sand, C.sand, C.white, C.white],
   [C.desert, C.desert, C.sand, C.sand],
   [C.ochre, C.sulfur, C.sand, C.sand],
   [C.plum, C.maroon, C.rust, C.ember],
   [C.white, C.sand, C.sand, C.white],
+  [C.darkRock, C.rock, C.rock, C.rock],
 ]
 
 export const TERRAIN_NIGHT: Uint8Array = Uint8Array.from([
@@ -73,6 +75,7 @@ export const TERRAIN_NIGHT: Uint8Array = Uint8Array.from([
   C.deep,
   C.deep,
   C.crust,
+  C.deep,
   C.deep,
   C.deep,
   C.deep,

@@ -1,3 +1,5 @@
+import { MAX_SPEED } from './speed'
+
 export interface Params {
   seed: number
   autobang: boolean
@@ -7,7 +9,6 @@ export interface Params {
 
 const MAX_SEED = 4294967295
 const MIN_SPEED = 0
-const MAX_SPEED = 8
 const DEFAULT_SPEED = 1
 
 export function parseParams(search: string, randomSeed: () => number): Params {

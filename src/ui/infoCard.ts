@@ -9,7 +9,7 @@ export interface InfoCardHandlers {
 
 type Mode = 'star' | 'planet' | 'galaxy'
 
-const PLANET_ROW_KEYS = ['cls', 'mass', 'radius', 'orbit', 'temp', 'zone', 'moons', 'host'] as const
+const PLANET_ROW_KEYS = ['cls', 'mass', 'radius', 'orbit', 'year', 'temp', 'zone', 'moons', 'host'] as const
 const GALAXY_ROW_KEYS = ['type', 'members', 'mass', 'planets', 'habitable', 'age'] as const
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
@@ -105,7 +105,7 @@ export class InfoCard {
     this.attach()
     this.setMode('planet')
     setText(this.title, lines.title)
-    const values = [lines.cls, lines.mass, lines.radius, lines.orbit, lines.temp, lines.zone, lines.moons, lines.host]
+    const values = [lines.cls, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.zone, lines.moons, lines.host]
     this.planetRows.forEach((node, k) => {
       setText(node, values[k])
     })

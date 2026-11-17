@@ -35,6 +35,16 @@ function formatSpeed(speed: number): string {
   return String(Math.round(speed * 100) / 100)
 }
 
+const EFF_INTEGER_FROM = 10
+
+export function formatEffective(effective: number): string {
+  const oneDecimal = effective.toFixed(1)
+  if (Number(oneDecimal) >= EFF_INTEGER_FROM) {
+    return String(Math.round(effective))
+  }
+  return oneDecimal
+}
+
 export function remnantsLine(count: number): string {
   return `REMNANTS ${count}`
 }
@@ -100,7 +110,7 @@ export class Hud {
     this.speed.textContent =
       info.speed === 0
         ? 'PAUSED'
-        : `SPEED ${formatSpeed(info.speed)}x · EFF ${info.effectiveSpeed.toFixed(1)}x`
+        : `SPEED ${formatSpeed(info.speed)}x · EFF ${formatEffective(info.effectiveSpeed)}x`
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
     this.dark.hidden = !info.darkMatter
     this.dark.textContent = info.darkMatter ? 'DM ON' : ''

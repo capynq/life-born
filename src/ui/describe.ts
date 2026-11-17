@@ -141,6 +141,7 @@ export interface PlanetCardLines {
   mass: string
   radius: string
   orbit: string
+  year: string
   temp: string
   zone: string
   moons: string
@@ -173,7 +174,8 @@ export function planetCardLines(
     cls: PLANET_CLASS_LABEL[st.cls],
     mass: massLabel(p.massEarth),
     radius: `RADIUS ${p.radiusEarth.toFixed(2)} EARTH`,
-    orbit: `ORBIT ${st.aAU.toFixed(2)} AU · year ${formatAge(p.period)}`,
+    orbit: `ORBIT ${st.aAU.toFixed(2)} AU`,
+    year: `YEAR ${formatAge(p.period)}`,
     temp: `TEMP ${Math.round(st.tempK)} K (${Math.round(st.tempK - KELVIN_TO_CELSIUS)} °C)`,
     zone: zoneLabel(st, light),
     moons: `MOONS ${p.moons.length}`,

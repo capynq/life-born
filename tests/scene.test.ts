@@ -99,7 +99,7 @@ describe('parseParams', () => {
   test('falls back to the random seed and clamps speed', () => {
     const params = parseParams('?seed=abc&speed=99', () => 7)
     expect(params.seed).toBe(7)
-    expect(params.speed).toBe(8)
+    expect(params.speed).toBe(20)
   })
 
   test('defaults when no parameters are given', () => {

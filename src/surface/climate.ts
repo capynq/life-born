@@ -93,7 +93,11 @@ export function generateClimate(
     return hit
   }
   const climate =
-    surface.cls === 'lava' || surface.cls === 'gas-giant' || surface.cls === 'ice-giant' || surface.cls === 'greenhouse'
+    surface.cls === 'lava' ||
+    surface.cls === 'barren' ||
+    surface.cls === 'gas-giant' ||
+    surface.cls === 'ice-giant' ||
+    surface.cls === 'greenhouse'
       ? trivialClimate(surface, bucket * CACHE_STEP_K)
       : computeClimate(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt)
   cache.set(key, climate)

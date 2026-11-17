@@ -1,6 +1,6 @@
 import { hash32 } from '../sim/rng'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
-import { applyImpacts, type Impact } from './impacts'
+import { type Crater, stampCraters } from './impacts'
 import { unitDirection } from './geometry'
 import { buildGiantMap, type GiantKind } from './giants'
 import { ValueNoise3 } from './noise'
@@ -26,10 +26,8 @@ const WATER_TEMPERATE: Recipe = { mode: 'water', seaLo: 0.55, seaHi: 0.7, relief
 const DESERT: Recipe = { mode: 'desert', seaLo: 0, seaHi: 0.06, relief: 1, capLat: Infinity, atmosphere: false }
 const BARREN: Recipe = { mode: 'barren', seaLo: 0, seaHi: 0, relief: 1.1, capLat: Infinity, atmosphere: false }
 const BARREN_CRATERS = 70
-const OLD_IMPACT_TIME = 1e6
 const CRATER_MIN_CELLS = 1.2
-const CRATER_RANGE_CELLS = 3.8
-const DAY_FALLBACK = 60
+const CRATER_MAX_CELLS = 5
 
 const RECIPES: Record<Exclude<PlanetClass, 'gas-giant' | 'ice-giant' | 'greenhouse'>, Recipe> = {
   temperate: WATER_TEMPERATE,
@@ -197,7 +195,7 @@ function landTerrain(mode: Mode, s: LandSample): number {
     return s.ridge > 0.62 && s.rel > 0.3 ? TERRAIN.mountain : TERRAIN.crust
   }
   if (mode === 'barren') {
-    return s.ridge > 0.62 && s.rel > 0.3 ? TERRAIN.mountain : TERRAIN.regolith
+    return TERRAIN.regolith
   }
   if (mode === 'desert') {
     if (s.belowBasin) {
@@ -237,20 +235,29 @@ function buildGiant(kind: GiantKind, seed: number, cols: number, rows: number): 
   }
 }
 
-export function craterField(surface: Surface, seed: number, count: number): Surface {
-  const impacts: Impact[] = []
+const RADIUS_RAW_MIN = 1 / (CRATER_MIN_CELLS * CRATER_MIN_CELLS)
+const RADIUS_RAW_MAX = 1 / (CRATER_MAX_CELLS * CRATER_MAX_CELLS)
+
+function craterSpecs(seed: number, count: number): Crater[] {
+  const craters: Crater[] = []
   for (let k = 0; k < count; k++) {
     const h1 = hash32(seed ^ 0x6f3d, k) / 4294967296
     const h2 = hash32(seed ^ 0x2a7b, k) / 4294967296
     const h3 = hash32(seed ^ 0x9c1e, k) / 4294967296
-    impacts.push({
+    craters.push({
       lat: Math.asin(2 * h1 - 1),
       lon: h2 * 2 * Math.PI - Math.PI,
-      radiusCells: CRATER_MIN_CELLS + CRATER_RANGE_CELLS * h3 * h3,
-      time: -OLD_IMPACT_TIME,
+      radiusCells: 1 / Math.sqrt(RADIUS_RAW_MIN - h3 * (RADIUS_RAW_MIN - RADIUS_RAW_MAX)),
     })
   }
-  return applyImpacts(surface, impacts, 0, DAY_FALLBACK)
+  return craters
+}
+
+export function craterField(surface: Surface, seed: number, count: number): Surface {
+  const height = Float32Array.from(surface.height)
+  const terrain = Uint8Array.from(surface.terrain)
+  stampCraters(height, terrain, surface.cols, surface.rows, craterSpecs(seed, count))
+  return { ...surface, height, terrain }
 }
 
 export function buildSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {

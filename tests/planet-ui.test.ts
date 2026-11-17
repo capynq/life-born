@@ -62,7 +62,8 @@ describe('planetCardLines', () => {
       cls: 'TEMPERATE WORLD',
       mass: 'MASS 1.0 EARTH',
       radius: 'RADIUS 1.00 EARTH',
-      orbit: 'ORBIT 1.35 AU · year 12:34',
+      orbit: 'ORBIT 1.35 AU',
+      year: 'YEAR 12:34',
       temp: 'TEMP 239 K (-34 °C)',
       zone: 'IN HABITABLE ZONE',
       moons: 'MOONS 0',
@@ -78,7 +79,8 @@ describe('planetCardLines', () => {
     const lines = planetCardLines(p, st, HOST, starLight(12))
     expect(lines.cls).toBe('LAVA WORLD')
     expect(lines.zone).toBe('OUTSIDE HABITABLE ZONE · too hot')
-    expect(lines.orbit).toBe('ORBIT 0.05 AU · year 00:40')
+    expect(lines.orbit).toBe('ORBIT 0.05 AU')
+    expect(lines.year).toBe('YEAR 00:40')
     expect(planetCardLines(p, st, HOST).zone).toBe('OUTSIDE HABITABLE ZONE · too hot')
   })
 
@@ -99,7 +101,8 @@ describe('planetCardLines', () => {
     expect(lines.cls).toBe('GAS GIANT')
     expect(lines.mass).toBe('MASS 318 EARTH · 1.00 JUPITER')
     expect(lines.radius).toBe('RADIUS 11.21 EARTH')
-    expect(lines.orbit).toBe('ORBIT 8.10 AU · year 1:06:40')
+    expect(lines.orbit).toBe('ORBIT 8.10 AU')
+    expect(lines.year).toBe('YEAR 1:06:40')
     expect(lines.zone).toBe('OUTSIDE HABITABLE ZONE · too cold')
     expect(lines.moons).toBe('MOONS 1')
     expect(lines.host).toBe('ORBITS Hearth')

@@ -9,6 +9,8 @@ export interface Impact {
   time: number
 }
 
+export type Crater = Pick<Impact, 'lat' | 'lon' | 'radiusCells'>
+
 const RIM_WIDTH = 0.25
 const CRATER_DEPTH = 0.22
 const RIM_HEIGHT = 0.07
@@ -23,6 +25,8 @@ const SPLASH_HALF_WIDTH = 0.6
 const MEMO_LIMIT = 24
 const TIME_BUCKETS_PER_DAY = 16
 const TAU = 2 * Math.PI
+const RAY_TERRAIN_LEVEL = 0.85
+const RAY_TERRAIN_REACH = 2.2
 
 const memo = new WeakMap<Surface, Map<string, Surface>>()
 
@@ -125,8 +129,7 @@ export function applyImpacts(surface: Surface, impacts: readonly Impact[], gameT
         const a = dirs[o] * east[0] + dirs[o + 1] * east[1] + dirs[o + 2] * east[2]
         const b = dirs[o] * north[0] + dirs[o + 1] * north[1] + dirs[o + 2] * north[2]
         const theta = Math.atan2(b, a)
-        const rays = 0.5 + 0.5 * Math.cos(RAYS * theta)
-        height[i] += (EJECTA_HEIGHT * rays) / (x * x)
+        height[i] += (EJECTA_HEIGHT * rayShape(theta)) / (x * x)
       }
     }
   }
@@ -140,4 +143,69 @@ export function applyImpacts(surface: Surface, impacts: readonly Impact[], gameT
   }
   cache.set(key, derived)
   return derived
+}
+
+function rayShape(theta: number): number {
+  return 0.5 + 0.5 * Math.cos(RAYS * theta)
+}
+
+export function stampCraters(height: Float32Array, terrain: Uint8Array, cols: number, rows: number, craters: readonly Crater[]): void {
+  const cellRad = Math.PI / rows
+  const colRad = TAU / cols
+  const dir = new Float64Array(3)
+  for (const crater of craters) {
+    const cl = Math.cos(crater.lat)
+    const cx = cl * Math.cos(crater.lon)
+    const cy = Math.sin(crater.lat)
+    const cz = cl * Math.sin(crater.lon)
+    const radRad = crater.radiusCells * cellRad
+    const reachRad = Math.min(Math.PI, EJECTA_SPAN * radRad)
+    const cosReach = Math.cos(reachRad)
+    const lonSpan = Math.sin(reachRad) / Math.max(cl, 1e-9)
+    const halfCols = lonSpan >= 1 ? cols : Math.min(cols, Math.ceil(Math.asin(lonSpan) / colRad) + 1)
+    const halfRows = Math.ceil(reachRad / cellRad) + 1
+    const centerRow = Math.min(rows - 1, Math.max(0, Math.floor(((Math.PI / 2 - crater.lat) / Math.PI) * rows)))
+    const centerCol = Math.floor(((crater.lon + Math.PI) / TAU) * cols) % cols
+    const wide = 2 * halfCols + 1 >= cols
+    const span = wide ? cols : 2 * halfCols + 1
+    const firstCol = centerCol - halfCols
+    const east0 = -Math.sin(crater.lon)
+    const east2 = Math.cos(crater.lon)
+    const north0 = -cy * Math.cos(crater.lon)
+    const north1 = cl
+    const north2 = -cy * Math.sin(crater.lon)
+
+    for (let row = Math.max(0, centerRow - halfRows); row <= Math.min(rows - 1, centerRow + halfRows); row++) {
+      for (let s = 0; s < span; s++) {
+        const col = wide ? s : (((firstCol + s) % cols) + cols) % cols
+        unitDirection(col, row, cols, rows, dir)
+        const dot = dir[0] * cx + dir[1] * cy + dir[2] * cz
+        if (dot < cosReach) {
+          continue
+        }
+        const x = Math.acos(Math.min(1, Math.max(-1, dot))) / radRad
+        if (x > EJECTA_SPAN) {
+          continue
+        }
+        const i = row * cols + col
+        if (x < 1) {
+          height[i] -= CRATER_DEPTH * (1 - x * x)
+        }
+        if (x < SCAR_EXTENT) {
+          terrain[i] = TERRAIN.scar
+        }
+        if (x < 1 + RIM_WIDTH && x > 1 - RIM_WIDTH) {
+          height[i] += RIM_HEIGHT * (1 - Math.abs(x - 1) / RIM_WIDTH)
+        } else if (x >= 1 + RIM_WIDTH) {
+          const a = dir[0] * east0 + dir[2] * east2
+          const b = dir[0] * north0 + dir[1] * north1 + dir[2] * north2
+          const rays = rayShape(Math.atan2(b, a))
+          height[i] += (EJECTA_HEIGHT * rays) / (x * x)
+          if (rays > RAY_TERRAIN_LEVEL && x < RAY_TERRAIN_REACH && terrain[i] === TERRAIN.regolith) {
+            terrain[i] = TERRAIN.ejecta
+          }
+        }
+      }
+    }
+  }
 }

@@ -4,7 +4,7 @@ import { drawGlobe, type GlobeOptions } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
-import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, type Climate, type Surface } from '../surface'
+import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, seasonBucket, type Climate, type Surface } from '../surface'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 
 export interface Vec2 {
@@ -51,11 +51,15 @@ export function portraitRotation(gameTime: number, day: number): number {
 
 export class PortraitSurface {
   private surface: Surface | null = null
+  private planet: PlanetSpec | null = null
   private seed = 0
   private cls: PlanetClass | null = null
   private wet = false
   private period = 1
   private bucket = Number.NaN
+  private phase = -1
+  private season = 0
+  private tilt = 0
   private climate: Climate | null = null
 
   get current(): Surface | null {
@@ -70,24 +74,56 @@ export class PortraitSurface {
     return this.climate
   }
 
-  select(planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number): Surface {
+  select(
+    planet: PlanetSpec,
+    cls: PlanetClass,
+    starSeed: number,
+    planetIndex: number,
+    tempK: number,
+    season = 0,
+    axialTilt?: number,
+  ): Surface {
     const seed = planetSeed(starSeed, planetIndex)
     const bucket = Math.round(tempK / CLIMATE_BUCKET_K)
+    const tilt = axialTilt ?? axialTiltRad(seed)
     if (this.surface !== null && seed === this.seed && cls === this.cls && planet.wet === this.wet) {
-      if (bucket !== this.bucket) {
+      if (bucket !== this.bucket || tilt !== this.tilt || seasonBucket(season) !== this.phase) {
         this.bucket = bucket
-        this.climate = generateClimate(this.surface, planet, bucket * CLIMATE_BUCKET_K)
+        this.tilt = tilt
+        this.season = season
+        this.planet = planet
+        this.refreshClimate()
       }
       return this.surface
     }
     this.surface = generateSurface(planet, cls, seed)
+    this.planet = planet
     this.seed = seed
     this.cls = cls
     this.wet = planet.wet
     this.period = dayLength(planet, seed)
     this.bucket = bucket
-    this.climate = generateClimate(this.surface, planet, bucket * CLIMATE_BUCKET_K)
+    this.tilt = tilt
+    this.season = season
+    this.refreshClimate()
     return this.surface
+  }
+
+  setSeason(season: number): boolean {
+    if (this.surface === null || this.planet === null || seasonBucket(season) === this.phase) {
+      return false
+    }
+    this.season = season
+    this.refreshClimate()
+    return true
+  }
+
+  private refreshClimate(): void {
+    if (this.surface === null || this.planet === null) {
+      return
+    }
+    this.phase = seasonBucket(this.season)
+    this.climate = generateClimate(this.surface, this.planet, this.bucket * CLIMATE_BUCKET_K, this.season, this.tilt)
   }
 }
 
@@ -107,6 +143,7 @@ export class PlanetPortrait {
   private lastRotation = Number.NaN
   private lastLightX = Number.NaN
   private lastLightY = Number.NaN
+  private gameTime = 0
 
   constructor() {
     this.canvas = document.createElement('canvas')
@@ -121,7 +158,7 @@ export class PlanetPortrait {
     this.planet = planet
     this.tilt = axialTiltRad(planetSeed(starSeed, planetIndex))
     const before = this.slot.current
-    if (this.slot.select(planet, cls, starSeed, planetIndex, tempK) !== before || this.slot.climateMap !== this.lastClimate) {
+    if (this.slot.select(planet, cls, starSeed, planetIndex, tempK, this.orbitSeason(this.gameTime), this.tilt) !== before || this.slot.climateMap !== this.lastClimate) {
       this.lastClimate = this.slot.climateMap
       this.dirty = true
     }
@@ -129,8 +166,13 @@ export class PlanetPortrait {
 
   frame(gameTime: number, light: Vec2, nowMs: number = performance.now()): void {
     const surface = this.slot.current
+    this.gameTime = gameTime
     if (surface === null || this.canvas.hidden) {
       return
+    }
+    if (this.slot.setSeason(this.orbitSeason(gameTime))) {
+      this.lastClimate = this.slot.climateMap
+      this.dirty = true
     }
     const rotation = portraitRotation(gameTime, this.slot.day)
     const moved = rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
