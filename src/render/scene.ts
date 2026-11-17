@@ -44,6 +44,11 @@ const BRACKET_PULSE_RATE = 3
 const HOVER_MIN_REACH = 3
 const HOVER_PAD = 2
 const HOVER_DENSITY = 0.5
+export const BLACK_HOLE_CAP_PX = 5
+
+export function blackHoleRadiusPx(radiusPx: number): number {
+  return Math.min(Math.max(1, radiusPx), BLACK_HOLE_CAP_PX)
+}
 
 export class SceneRenderer {
   readonly fb: Framebuffer
@@ -147,10 +152,12 @@ export class SceneRenderer {
         case Kind.Planet:
           fillCircle(fb, sx, sy, size, C.ocean)
           break
-        case Kind.BlackHole:
-          fillCircle(fb, sx, sy, size, C.void)
-          circle(fb, sx, sy, size + 1, C.orchid)
+        case Kind.BlackHole: {
+          const holeRadius = blackHoleRadiusPx(size)
+          fillCircle(fb, sx, sy, holeRadius, C.void)
+          circle(fb, sx, sy, holeRadius + 1, C.orchid)
           break
+        }
         case Kind.Comet:
           fillCircle(fb, sx, sy, size, C.ice)
           break

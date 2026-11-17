@@ -11,6 +11,7 @@ export interface ControlState {
   darkMatter: boolean
   canSlower: boolean
   canFaster: boolean
+  canDive: boolean
 }
 
 const LAG_TIP = (effective: string, requested: number): string =>
@@ -26,6 +27,7 @@ export class ControlBar {
   private readonly slowerButton: HTMLButtonElement
   private readonly fasterButton: HTMLButtonElement
   private readonly darkButton: HTMLButtonElement
+  private readonly diveButton: HTMLButtonElement
   private readonly speedText: HTMLSpanElement
   private paused: boolean | null = null
 
@@ -43,6 +45,8 @@ export class ControlBar {
     this.darkButton.setAttribute('aria-pressed', 'false')
     const zoomOut = this.bind('zoomOut', 'zoomOut', dispatch)
     const zoomIn = this.bind('zoomIn', 'zoomIn', dispatch)
+    this.diveButton = this.bind('diveIn', 'follow', dispatch)
+    this.diveButton.disabled = true
     const reset = this.bind('resetView', 'reset', dispatch)
     const help = this.bind('help', 'help', dispatch)
 
@@ -54,6 +58,7 @@ export class ControlBar {
       this.darkButton,
       zoomOut,
       zoomIn,
+      this.diveButton,
       reset,
       help,
     )
@@ -77,6 +82,7 @@ export class ControlBar {
     }
     this.slowerButton.disabled = !state.canSlower
     this.fasterButton.disabled = !state.canFaster
+    this.diveButton.disabled = !state.canDive
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))
   }
 

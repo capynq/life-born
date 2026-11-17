@@ -1,17 +1,22 @@
 import { ART_SCALE } from '../config'
+import { ZOOM_STEP } from '../render/camera'
 import { pinchStep, type Point } from './pinch'
 
 export interface InputHandlers {
   onPan(dx: number, dy: number): void
   onZoom(ax: number, ay: number, factor: number): void
   onClick(ax: number, ay: number): void
+  onDoubleClick(ax: number, ay: number): void
   onHover(ax: number, ay: number): void
   onHoverEnd(): void
   onKey(key: string): void
 }
 
 const DRAG_THRESHOLD_CSS_PX = 4
-const WHEEL_ZOOM_RATE = 0.0015
+const WHEEL_NOTCH_DELTA = 100
+const WHEEL_ZOOM_RATE = Math.log(ZOOM_STEP) / WHEEL_NOTCH_DELTA
+const DOUBLE_TAP_MS = 350
+const DOUBLE_TAP_CSS_PX = 24
 
 interface Gesture {
   id: number
@@ -34,6 +39,7 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
   const pointers = new Map<number, Point>()
   let gesture: Gesture | null = null
   let pinchDistance = 0
+  let lastTap: { time: number; x: number; y: number } | null = null
 
   const release = (id: number): void => {
     if (canvas.hasPointerCapture(id)) {
@@ -112,6 +118,16 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
     if (gesture && gesture.id === event.pointerId) {
       if (!gesture.dragging && !wasPinching && event.type === 'pointerup') {
         handlers.onClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE)
+        const repeat =
+          lastTap !== null &&
+          event.timeStamp - lastTap.time <= DOUBLE_TAP_MS &&
+          Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= DOUBLE_TAP_CSS_PX
+        if (repeat) {
+          lastTap = null
+          handlers.onDoubleClick(event.clientX / ART_SCALE, event.clientY / ART_SCALE)
+        } else {
+          lastTap = { time: event.timeStamp, x: event.clientX, y: event.clientY }
+        }
       }
       gesture = null
     }

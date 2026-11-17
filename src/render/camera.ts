@@ -1,3 +1,29 @@
+import { ART_SCALE } from '../config'
+
+export const MAX_PX_PER_WORLD_CSS = 300
+export const ZOOM_STEP = 1.25
+export const SYSTEM_WORLD_SPAN = 4
+export const SYSTEM_FADE_FROM_PX = 12
+export const SYSTEM_FADE_TO_PX = 40
+export const GLIDE_MS = 600
+
+export interface ViewPose {
+  x: number
+  y: number
+  zoom: number
+}
+
+export function easeInOut(t: number): number {
+  const c = Math.min(1, Math.max(0, t))
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2
+}
+
+export function systemViewAlpha(pxPerWorld: number): number {
+  const t = (pxPerWorld - SYSTEM_FADE_FROM_PX) / (SYSTEM_FADE_TO_PX - SYSTEM_FADE_FROM_PX)
+  const c = Math.min(1, Math.max(0, t))
+  return c * c * (3 - 2 * c)
+}
+
 export class Camera {
   x = 0
   y = 0
@@ -5,7 +31,7 @@ export class Camera {
   viewW = 0
   viewH = 0
   minZoom = 0.05
-  maxZoom = 64
+  maxZoom = MAX_PX_PER_WORLD_CSS / ART_SCALE
 
   setView(w: number, h: number): void {
     this.viewW = w
@@ -50,5 +76,55 @@ export class Camera {
   snapToPixels(): void {
     this.x = Math.round(this.x * this.zoom) / this.zoom
     this.y = Math.round(this.y * this.zoom) / this.zoom
+  }
+
+  pose(): ViewPose {
+    return { x: this.x, y: this.y, zoom: this.zoom }
+  }
+
+  setPose(pose: ViewPose): void {
+    this.x = pose.x
+    this.y = pose.y
+    this.zoom = Math.min(this.maxZoom, Math.max(this.minZoom, pose.zoom))
+  }
+
+  systemViewZoom(): number {
+    return Math.min(this.maxZoom, Math.max(this.minZoom, Math.min(this.viewW, this.viewH) / 2 / SYSTEM_WORLD_SPAN))
+  }
+}
+
+export class ViewGlide {
+  private running = false
+  private startMs = 0
+  private from: ViewPose = { x: 0, y: 0, zoom: 1 }
+
+  get active(): boolean {
+    return this.running
+  }
+
+  start(from: ViewPose, nowMs: number): void {
+    this.from = from
+    this.startMs = nowMs
+    this.running = true
+  }
+
+  cancel(): void {
+    this.running = false
+  }
+
+  step(nowMs: number, goal: ViewPose): ViewPose | null {
+    if (!this.running) {
+      return null
+    }
+    const t = Math.min(1, Math.max(0, (nowMs - this.startMs) / GLIDE_MS))
+    const e = easeInOut(t)
+    if (t >= 1) {
+      this.running = false
+    }
+    return {
+      x: this.from.x + (goal.x - this.from.x) * e,
+      y: this.from.y + (goal.y - this.from.y) * e,
+      zoom: this.from.zoom * Math.pow(goal.zoom / this.from.zoom, e),
+    }
   }
 }

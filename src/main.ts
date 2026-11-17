@@ -1,7 +1,7 @@
 import './ui/style.css'
 import { ART_SCALE, COSMIC } from './config'
 import { Kind } from './sim/bodies'
-import { Camera } from './render/camera'
+import { Camera, ViewGlide, ZOOM_STEP, type ViewPose } from './render/camera'
 import { C } from './render/palette'
 import { pickBody } from './render/pick'
 import { Presenter } from './render/present'
@@ -35,7 +35,6 @@ import { browserStorage } from './ui/storage'
 const MAX_EXTRAPOLATION_S = 0.05
 const MAX_FRAME_DT_S = 0.1
 const FOLLOW_RATE = 6
-const ZOOM_STEP = 1.25
 const FIT_FRACTION = 0.45
 const SINGULARITY_CLICK_RADIUS = 14
 const SHOCKWAVE_DURATION = 2.2
@@ -170,7 +169,68 @@ function start(): void {
   const now = (): number => performance.now()
   const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / COSMIC.radius
 
+  let returnPose: ViewPose | null = null
+  let glideToStar = true
+  const glide = new ViewGlide()
+
+  const selectedStarIndex = (): number => {
+    const frame = client.latest
+    if (!frame || selection.id === null) {
+      return -1
+    }
+    const index = indexOfId(frame.id, frame.count, selection.id)
+    return index >= 0 && frame.kind[index] === Kind.Star ? index : -1
+  }
+
+  const startGlide = (toStar: boolean): void => {
+    glideToStar = toStar
+    glide.start(camera.pose(), now())
+  }
+
+  const dive = (): void => {
+    if (selectedStarIndex() < 0) {
+      return
+    }
+    if (returnPose === null) {
+      returnPose = camera.pose()
+    }
+    startGlide(true)
+  }
+
+  const backOut = (): void => {
+    selection.stopFollowing()
+    if (returnPose === null) {
+      glide.cancel()
+      camera.zoomAt(camera.viewW / 2, camera.viewH / 2, 1 / ZOOM_STEP)
+      return
+    }
+    startGlide(false)
+  }
+
+  const settleGlide = (): void => {
+    if (glideToStar) {
+      if (!selection.following) {
+        selection.toggleFollow()
+      }
+      return
+    }
+    returnPose = null
+  }
+
+  const glideGoal = (index: number, view: BodyView): ViewPose => {
+    if (!glideToStar) {
+      return returnPose ?? camera.pose()
+    }
+    const zoom = camera.systemViewZoom()
+    if (index >= 0) {
+      return { x: view.x[index], y: view.y[index], zoom }
+    }
+    return { x: camera.x, y: camera.y, zoom }
+  }
+
   const resetView = (): void => {
+    glide.cancel()
+    returnPose = null
     camera.x = 0
     camera.y = 0
     camera.zoom = fitZoom()
@@ -199,15 +259,23 @@ function start(): void {
         onboarding.notify('darkMatterToggled', now())
         break
       case 'zoomIn':
+        glide.cancel()
         camera.zoomAt(camera.viewW / 2, camera.viewH / 2, ZOOM_STEP)
         onboarding.notify('zoomed', now())
         break
       case 'zoomOut':
+        glide.cancel()
         camera.zoomAt(camera.viewW / 2, camera.viewH / 2, 1 / ZOOM_STEP)
         onboarding.notify('zoomed', now())
         break
       case 'resetView':
         resetView()
+        break
+      case 'diveIn':
+        dive()
+        break
+      case 'diveOut':
+        backOut()
         break
       case 'help':
         help.toggle()
@@ -241,12 +309,14 @@ function start(): void {
 
   attachInput(canvas, {
     onPan: (dx, dy) => {
+      glide.cancel()
       camera.panBy(dx, dy)
       selection.stopFollowing()
       pointer = null
       onboarding.notify('panned', now())
     },
     onZoom: (ax, ay, factor) => {
+      glide.cancel()
       camera.zoomAt(ax, ay, factor)
       onboarding.notify('zoomed', now())
     },
@@ -276,6 +346,25 @@ function start(): void {
       }
       selection.select(frame.id[index])
       onboarding.notify('selected', now())
+    },
+    onDoubleClick: (ax, ay) => {
+      const frame = client.latest
+      const index = frame
+        ? pickBody(
+            { count: frame.count, id: frame.id, kind: frame.kind, x: frame.x, y: frame.y, radius: frame.radius },
+            camera,
+            ax,
+            ay,
+          )
+        : -1
+      if (!frame || index < 0) {
+        backOut()
+        return
+      }
+      if (frame.kind[index] === Kind.Star) {
+        selection.select(frame.id[index])
+        dive()
+      }
     },
     onHover: (ax, ay) => {
       pointer = { x: ax, y: ay }
@@ -424,12 +513,27 @@ function start(): void {
         onboarding.notify('firstStar', at)
       }
       const index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
+      if (glide.active) {
+        const pose = glide.step(at, glideGoal(index, view))
+        if (pose) {
+          camera.setPose(pose)
+        }
+        if (!glide.active) {
+          settleGlide()
+        }
+      }
       const status = selection.observe(index >= 0, at)
       if (index >= 0) {
         selected = markerOf(view, index)
-        if (selection.following) {
+        if (selection.following && !glide.active) {
           const dt = Math.min(MAX_FRAME_DT_S, Math.max(0, elapsedMs) / 1000)
-          camera.follow(view.x[index], view.y[index], FOLLOW_RATE, dt)
+          const lead = frame.effectiveSpeed / FOLLOW_RATE
+          camera.follow(
+            view.x[index] + frame.vx[index] * lead,
+            view.y[index] + frame.vy[index] * lead,
+            FOLLOW_RATE,
+            dt,
+          )
           camera.snapToPixels()
         }
         card.show(
@@ -505,6 +609,7 @@ function start(): void {
       darkMatter: showDarkMatter,
       canSlower: speed.canSlower,
       canFaster: speed.canFaster,
+      canDive: selectedStarIndex() >= 0,
     })
     onboarding.notify('tick', at)
     hints.show(onboarding.hint)

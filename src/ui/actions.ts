@@ -9,6 +9,8 @@ export type Action =
   | 'help'
   | 'follow'
   | 'deselect'
+  | 'diveIn'
+  | 'diveOut'
 
 export interface ActionLabel {
   label: string
@@ -32,6 +34,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['f', 'follow'],
   ['F', 'follow'],
   ['Escape', 'deselect'],
+  ['Enter', 'diveIn'],
+  ['Backspace', 'diveOut'],
 ])
 
 export function actionForKey(key: string): Action | null {
@@ -49,4 +53,6 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   help: { label: 'Help', hotkey: 'H' },
   follow: { label: 'Follow', hotkey: 'F' },
   deselect: { label: 'Deselect', hotkey: 'Esc' },
+  diveIn: { label: 'Dive into star', hotkey: 'Enter' },
+  diveOut: { label: 'Zoom back out', hotkey: 'Backspace' },
 }

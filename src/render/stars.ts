@@ -35,6 +35,8 @@ const PULSAR_FLASH_THRESHOLD = 0.5
 const PULSAR_FLASH_RADIUS = 1.5
 const PULSAR_FLASH_STRENGTH = 0.9
 const UINT32_SCALE = 1 / 4294967296
+export const STAR_CORE_CAP_PX = 5
+export const GIANT_CORE_CAP_PX = 2 * STAR_CORE_CAP_PX
 
 export function starTone(mass: number): number {
   const x = Math.log10(Math.max(mass, 1))
@@ -51,6 +53,18 @@ export function starTone(mass: number): number {
   return TONE_VALUES[last]
 }
 
+export function starCorePx(radiusPx: number): number {
+  return Math.max(1, Math.min(radiusPx, STAR_CORE_CAP_PX))
+}
+
+export function giantPulse(realTime: number): number {
+  return 1 + GIANT_PULSE_DEPTH * Math.sin((2 * Math.PI * realTime) / GIANT_PULSE_PERIOD)
+}
+
+export function giantCorePx(radiusPx: number, pulse: number): number {
+  return Math.max(1, Math.min(radiusPx * GIANT_SCALE * pulse, GIANT_CORE_CAP_PX))
+}
+
 export function drawStar(
   fb: Framebuffer,
   sx: number,
@@ -59,7 +73,7 @@ export function drawStar(
   mass: number,
   realTime: number,
 ): void {
-  const core = Math.max(1, radiusPx)
+  const core = starCorePx(radiusPx)
   rampCircle(fb, sx, sy, core, RAMP.star, starTone(mass))
   emitDisc(
     fb,
@@ -91,8 +105,8 @@ export function drawGiant(
   life: number,
   realTime: number,
 ): void {
-  const pulse = 1 + GIANT_PULSE_DEPTH * Math.sin((2 * Math.PI * realTime) / GIANT_PULSE_PERIOD)
-  const core = Math.max(1, radiusPx) * GIANT_SCALE * pulse
+  const pulse = giantPulse(realTime)
+  const core = giantCorePx(radiusPx, pulse)
   rampCircle(fb, sx, sy, core, RAMP.star, GIANT_TONE)
   const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))
   emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse)
