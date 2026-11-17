@@ -1,5 +1,6 @@
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
+import type { FeedRecord } from './feed'
 
 export type Epoch = 'singularity' | 'inflation' | 'cosmos'
 
@@ -27,6 +28,7 @@ export interface FrameData {
   sysMask: Uint32Array
   sysCut: Float32Array
   rogueIdx: Uint8Array
+  events: FeedRecord[]
 }
 
 export interface FrameStats {

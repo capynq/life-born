@@ -1,5 +1,6 @@
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
+import { FeedQueue, type FeedRecord } from './feed'
 import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ToWorker } from './protocol'
 import { SimHost, startTickLoop, type TickLoop } from './simHost'
 
@@ -67,6 +68,7 @@ export class SimClient {
 
   private readonly transport: Transport
   private readonly queuedEvents: SimEvent[] = []
+  private readonly feed = new FeedQueue()
   private disposed = false
 
   constructor(seed: number, createTransport: TransportFactory) {
@@ -88,6 +90,10 @@ export class SimClient {
     return this.queuedEvents.splice(0)
   }
 
+  drainFeed(): FeedRecord[] {
+    return this.feed.take()
+  }
+
   dispose(): void {
     this.disposed = true
     this.transport.dispose()
@@ -102,6 +108,7 @@ export class SimClient {
     this.latestReceivedAt = performance.now()
     this.stats = message.stats
     this.queuedEvents.push(...message.events)
+    this.feed.push(message.frame.events)
     if (previous) {
       this.transport.send({ type: 'recycle', frame: previous }, frameTransferables(previous))
     }

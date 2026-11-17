@@ -16,7 +16,7 @@ export interface StarCollisionLog {
 declare module '../engine/events' {
   interface EventMap {
     capGrew: { cap: number; previous: number }
-    starCollision: { x: number; y: number; mass: number; ejecta: number; remnantKind: number } & StarCollisionLog
+    starCollision: { x: number; y: number; mass: number; ejecta: number; remnantKind: number; aId: number; bId: number; remnantId: number } & StarCollisionLog
   }
 }
 

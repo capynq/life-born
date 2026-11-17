@@ -1,0 +1,137 @@
+import type { SimEvent } from '../engine/events'
+
+export const FEED_TYPES = [
+  'starBorn',
+  'starDied',
+  'starCollision',
+  'blackHoleCapture',
+  'blackHoleJet',
+  'planetStripped',
+  'rogueAbsorbed',
+  'capGrew',
+] as const
+
+export type FeedType = (typeof FEED_TYPES)[number]
+
+export interface FeedRecord {
+  type: FeedType
+  time: number
+  subjectId: number
+  otherId: number
+  x: number
+  y: number
+  value: number
+  extra?: Record<string, number | string | boolean>
+}
+
+export const JET_MIN_INTERVAL = 10
+const NO_ID = -1
+
+export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number, number>): FeedRecord[] {
+  const out: FeedRecord[] = []
+  for (const event of events) {
+    switch (event.type) {
+      case 'starBorn':
+        out.push({ type: 'starBorn', time: event.time, subjectId: event.id, otherId: NO_ID, x: event.x, y: event.y, value: event.mass })
+        break
+      case 'starDied':
+        out.push({
+          type: 'starDied',
+          time: event.time,
+          subjectId: event.id,
+          otherId: event.remnantId,
+          x: event.x,
+          y: event.y,
+          value: event.mass,
+          extra: { end: event.end, supernova: event.supernova },
+        })
+        break
+      case 'starCollision':
+        out.push({
+          type: 'starCollision',
+          time: event.time,
+          subjectId: event.aId,
+          otherId: event.bId,
+          x: event.x,
+          y: event.y,
+          value: event.mass,
+          extra: { remnantId: event.remnantId, remnantKind: event.remnantKind },
+        })
+        break
+      case 'blackHoleCapture':
+        out.push({
+          type: 'blackHoleCapture',
+          time: event.time,
+          subjectId: event.holeId,
+          otherId: event.starId,
+          x: event.x,
+          y: event.y,
+          value: event.mass,
+        })
+        break
+      case 'blackHoleJet': {
+        const last = lastJetAt.get(event.id)
+        if (last !== undefined && event.time - last < JET_MIN_INTERVAL) {
+          break
+        }
+        lastJetAt.set(event.id, event.time)
+        out.push({
+          type: 'blackHoleJet',
+          time: event.time,
+          subjectId: event.id,
+          otherId: NO_ID,
+          x: event.x,
+          y: event.y,
+          value: event.mass,
+          extra: { angle: event.angle },
+        })
+        break
+      }
+      case 'planetStripped':
+        out.push({
+          type: 'planetStripped',
+          time: event.time,
+          subjectId: event.sysId,
+          otherId: event.rogueId ?? NO_ID,
+          x: event.x,
+          y: event.y,
+          value: event.index,
+          extra: { cause: event.cause },
+        })
+        break
+      case 'rogueAbsorbed':
+        out.push({
+          type: 'rogueAbsorbed',
+          time: event.time,
+          subjectId: event.rogueId,
+          otherId: event.byId,
+          x: event.x,
+          y: event.y,
+          value: 0,
+        })
+        break
+      case 'capGrew':
+        out.push({ type: 'capGrew', time: event.time, subjectId: NO_ID, otherId: NO_ID, x: 0, y: 0, value: event.cap, extra: { previous: event.previous } })
+        break
+      default:
+        break
+    }
+  }
+  return out
+}
+
+export class FeedQueue {
+  private readonly items: FeedRecord[] = []
+
+  push(records: readonly FeedRecord[]): void {
+    this.items.push(...records)
+  }
+
+  take(): FeedRecord[] {
+    return this.items.splice(0)
+  }
+
+  get size(): number {
+    return this.items.length
+  }
+}

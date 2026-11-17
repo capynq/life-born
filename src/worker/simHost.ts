@@ -12,6 +12,7 @@ import { inflowFeature } from '../features/inflow'
 import { starFormationFeature } from '../features/starFormation'
 import { stellarEvolutionFeature } from '../features/stellarEvolution'
 import { NO_ROGUE, planetSystemsFeature, recordOf } from '../features/planetSystems'
+import { toFeedRecords } from './feed'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
 import { fuelOf } from '../features/stellarFuel'
@@ -137,6 +138,7 @@ function allocateFrame(capacity: number): FrameData {
     dustCount: 0,
     dustCap: 0,
     count: 0,
+    events: [],
     ...allocateArrays(capacity),
   }
 }
@@ -171,6 +173,7 @@ export class SimHost {
   private readonly speedSmoother = new Smoother(SMOOTHING_MS)
   private accumulator = 0
   private readonly pool: FrameData[] = []
+  private readonly jetLastAt = new Map<number, number>()
 
   constructor(options: SimHostOptions) {
     this.maxStepsPerTick = options.maxStepsPerTick ?? 24
@@ -221,8 +224,10 @@ export class SimHost {
     }
     const elapsedSteps = this.clock() - start
 
+    const drained = region.events.drain()
     const frame = this.acquireFrame(region.bodies.count)
     this.fillFrame(frame)
+    frame.events = toFeedRecords(drained, this.jetLastAt)
     frame.time = region.time
     frame.steps = region.steps
     frame.epoch = bangEpoch(region)
@@ -234,7 +239,7 @@ export class SimHost {
 
     return {
       frame,
-      events: region.events.drain(),
+      events: drained,
       stats: { stepMs, stepsThisTick: steps },
     }
   }

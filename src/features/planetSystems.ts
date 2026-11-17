@@ -14,8 +14,8 @@ export type StripCause = 'pass' | 'supernova' | 'merger' | 'swallowed'
 
 declare module '../engine/events' {
   interface EventMap {
-    planetStripped: { sysId: number; index: number; cause: StripCause; rogueId: number | null }
-    rogueAbsorbed: { rogueId: number; byId: number }
+    planetStripped: { sysId: number; index: number; cause: StripCause; rogueId: number | null; x: number; y: number }
+    rogueAbsorbed: { rogueId: number; byId: number; x: number; y: number }
   }
 }
 
@@ -197,7 +197,7 @@ function release(
   if (rogueId === null) {
     ledger.destroyed++
   }
-  region.events.emit('planetStripped', { sysId, index: planet.index, cause, rogueId })
+  region.events.emit('planetStripped', { sysId, index: planet.index, cause, rogueId, x: source.x, y: source.y })
 }
 
 function releaseAll(region: Region, host: HostState, cause: StripCause, chance: number, passer: Source | null): void {
@@ -260,7 +260,7 @@ export function noteAbsorption(region: Region, keep: number, victim: number): vo
   const { bodies } = region
   if (isRogue(bodies, victim)) {
     ledgerOf(region).rogueAbsorbed++
-    region.events.emit('rogueAbsorbed', { rogueId: bodies.id[victim], byId: bodies.id[keep] })
+    region.events.emit('rogueAbsorbed', { rogueId: bodies.id[victim], byId: bodies.id[keep], x: bodies.x[victim], y: bodies.y[victim] })
     return
   }
   if (!HOST_KINDS.includes(bodies.kind[victim])) {
@@ -312,6 +312,10 @@ function passerCutoff(region: Region, host: number, passer: number, distance: nu
   return distance * STRIP.k * ratio
 }
 
+function cellKey(cx: number, cy: number): string {
+  return `${cx},${cy}`
+}
+
 const stripSystem: System = {
   id: 'planetSystems.strip',
   phase: 'post',
@@ -324,10 +328,16 @@ const stripSystem: System = {
     const { bodies } = region
     const reach = stripReach()
     const hostIds: number[] = []
-    const massive: number[] = []
+    const cells = new Map<string, number[]>()
     for (let i = 0; i < bodies.count; i++) {
       if (MASSIVE_KINDS.includes(bodies.kind[i])) {
-        massive.push(i)
+        const key = cellKey(Math.floor(bodies.x[i] / reach), Math.floor(bodies.y[i] / reach))
+        const bucket = cells.get(key)
+        if (bucket === undefined) {
+          cells.set(key, [i])
+        } else {
+          bucket.push(i)
+        }
       }
       if (HOST_KINDS.includes(bodies.kind[i]) && recordOf(region, bodies.id[i]) !== undefined) {
         hostIds.push(bodies.id[i])
@@ -341,7 +351,19 @@ const stripSystem: System = {
       }
       let cutoff = Infinity
       let passer = -1
-      for (const j of massive) {
+      const cx = Math.floor(bodies.x[h] / reach)
+      const cy = Math.floor(bodies.y[h] / reach)
+      const candidates: number[] = []
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const bucket = cells.get(cellKey(cx + dx, cy + dy))
+          if (bucket !== undefined) {
+            candidates.push(...bucket)
+          }
+        }
+      }
+      candidates.sort((a, b) => a - b)
+      for (const j of candidates) {
         if (j === h) {
           continue
         }

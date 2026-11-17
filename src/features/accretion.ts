@@ -15,6 +15,7 @@ import { captureHost, captureRogues, noteAbsorption, noteStarStarMerger, passRog
 declare module '../engine/events' {
   interface EventMap {
     starBorn: { id: number; x: number; y: number; mass: number }
+    blackHoleCapture: { holeId: number; starId: number; x: number; y: number; mass: number }
   }
 }
 
@@ -29,6 +30,15 @@ export function isSettledDust(bodies: Bodies, index: number): boolean {
 function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
+  if (bodies.kind[keep] === Kind.BlackHole && bodies.kind[victim] === Kind.Star) {
+    region.events.emit('blackHoleCapture', {
+      holeId: keepId,
+      starId: bodies.id[victim],
+      x: bodies.x[victim],
+      y: bodies.y[victim],
+      mass: bodies.mass[victim],
+    })
+  }
   noteAbsorbed(region, bodies.kind[keep], bodies.kind[victim], bodies.mass[victim])
   if (bodies.kind[victim] === Kind.Star) {
     noteStarExit(
@@ -171,6 +181,8 @@ function starCollisionLog(region: Region, i: number, j: number, x: number, y: nu
 
 const starStar: InteractionHandler = (region, i, j) => {
   const { bodies } = region
+  const aId = bodies.id[i]
+  const bId = bodies.id[j]
   if (Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i]) > starContactScale(bodies.age[i], bodies.age[j]) * (bodies.radius[i] + bodies.radius[j])) {
     return
   }
@@ -204,7 +216,7 @@ const starStar: InteractionHandler = (region, i, j) => {
   noteStarStarMerger(region, heavy, light, remnantId, outcomeKind)
   noteStarCollision(region)
   const remnantKind = remnantId === null ? -1 : bodies.kind[bodies.indexOf(remnantId)]
-  region.events.emit('starCollision', { x, y, mass: total, ejecta: ejecta.emitted, remnantKind, ...log })
+  region.events.emit('starCollision', { x, y, mass: total, ejecta: ejecta.emitted, remnantKind, aId, bId, remnantId: remnantId ?? -1, ...log })
 }
 
 const igniteSystem: System = {
