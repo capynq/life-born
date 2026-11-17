@@ -1,4 +1,5 @@
 import type { PlanetClass } from '../systems/types'
+import type { RingSpec } from './rings'
 
 export const MAP_COLS = 128
 export const MAP_ROWS = 64
@@ -17,6 +18,7 @@ export interface Surface {
   atmosphere: boolean
   glow?: Float32Array
   splash?: Float32Array
+  rings?: RingSpec | null
 }
 
 export interface Climate {

@@ -17,6 +17,7 @@ import type { Framebuffer } from './framebuffer'
 import { C, RAMP } from './palette'
 import { emitDisc, fillCircle } from './raster'
 import { starTone } from './stars'
+import { ringSpecFor } from '../surface/rings'
 
 export interface SystemLabel {
   text: string
@@ -62,6 +63,8 @@ const LOOK: Record<PlanetClass, Look> = {
   'super-earth': { lit: C.rock, shade: C.darkRock },
   'gas-giant': { lit: C.sand, shade: C.peach },
   'ice-giant': { lit: C.ice, shade: C.cyan },
+  barren: { lit: C.rock, shade: C.darkRock },
+  greenhouse: { lit: C.white, shade: C.sand },
 }
 const ORBIT_INDEX = C.navy
 const ORBIT_ALPHA = 0.9
@@ -78,6 +81,9 @@ const BELT_ALPHA = 0.7
 const BELT_INDEX: Record<'asteroid' | 'kuiper', number> = { asteroid: C.navy, kuiper: C.deep }
 const BELT_SALT: Record<'asteroid' | 'kuiper', number> = { asteroid: 0x2b, kuiper: 0x7d }
 const MOON_INDEX = C.haze
+const RING_HINT_INDEX = C.sand
+const RING_HINT_MIN_PX = 3
+const RING_HINT_PAD_PX = 2
 const MOON_MIN_PPW = 24
 const PLANET_MIN_PX = 1
 const PLANET_MAX_PX = 6
@@ -159,6 +165,7 @@ export function drawSystemFront(
     planetAnchorInto(anchor, cx, cy, ppw, p, t)
     const r = planetRadiusPx(p.radiusEarth)
     drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
+    drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
     if (ppw >= MOON_MIN_PPW) {
       drawMoons(fb, anchor.x, anchor.y, ppw, p, t, alpha)
     }
@@ -324,6 +331,25 @@ function drawPlanet(
   }
   if (emissive && cls === 'lava') {
     emitDisc(fb, sx, sy, r + LAVA_GLOW_PAD, C.lava, LAVA_GLOW_STRENGTH * alpha)
+  }
+}
+
+function drawRingHint(fb: Framebuffer, sx: number, sy: number, r: number, p: PlanetSpec, cls: PlanetClass, alpha: number): void {
+  if (r < RING_HINT_MIN_PX) {
+    return
+  }
+  const ring = ringSpecFor(p, cls)
+  if (ring === null) {
+    return
+  }
+  const rx = r + RING_HINT_PAD_PX
+  const ry = rx * Math.cos(ring.tilt)
+  const dots = Math.ceil(TAU * rx)
+  for (let k = 0; k < dots; k++) {
+    const a = (TAU * k) / dots
+    const dx = rx * Math.cos(a)
+    const dy = ry * Math.sin(a)
+    put(fb, sx + dx, sy + dy, RING_HINT_INDEX, alpha)
   }
 }
 

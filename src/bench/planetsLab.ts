@@ -24,8 +24,8 @@ const CLASS_ORDER: readonly PlanetClass[] = [
   'super-earth',
   'gas-giant',
   'ice-giant',
-  'temperate',
-  'lava',
+  'barren',
+  'greenhouse',
   'frozen',
   'desert',
 ]

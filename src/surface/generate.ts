@@ -1,13 +1,19 @@
+import { hash32 } from '../sim/rng'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
-import { buildGiantMap } from './giants'
+import { applyImpacts, type Impact } from './impacts'
+import { unitDirection } from './geometry'
+import { buildGiantMap, type GiantKind } from './giants'
 import { ValueNoise3 } from './noise'
 import { unitFrom } from './seed'
 import { TERRAIN } from './terrain'
+import { ringSpecFor } from './rings'
 import { MAP_COLS, MAP_ROWS, type Surface } from './types'
 
-type Mode = 'water' | 'desert' | 'ice' | 'lava'
+export { unitDirection } from './geometry'
 
-interface Recipe {
+type Mode = 'water' | 'desert' | 'ice' | 'lava' | 'barren'
+
+export interface Recipe {
   mode: Mode
   seaLo: number
   seaHi: number
@@ -18,14 +24,21 @@ interface Recipe {
 
 const WATER_TEMPERATE: Recipe = { mode: 'water', seaLo: 0.55, seaHi: 0.7, relief: 1, capLat: 1.25, atmosphere: true }
 const DESERT: Recipe = { mode: 'desert', seaLo: 0, seaHi: 0.06, relief: 1, capLat: Infinity, atmosphere: false }
+const BARREN: Recipe = { mode: 'barren', seaLo: 0, seaHi: 0, relief: 1.1, capLat: Infinity, atmosphere: false }
+const BARREN_CRATERS = 70
+const OLD_IMPACT_TIME = 1e6
+const CRATER_MIN_CELLS = 1.2
+const CRATER_RANGE_CELLS = 3.8
+const DAY_FALLBACK = 60
 
-const RECIPES: Record<Exclude<PlanetClass, 'gas-giant' | 'ice-giant'>, Recipe> = {
+const RECIPES: Record<Exclude<PlanetClass, 'gas-giant' | 'ice-giant' | 'greenhouse'>, Recipe> = {
   temperate: WATER_TEMPERATE,
   ocean: { mode: 'water', seaLo: 0.88, seaHi: 0.97, relief: 0.8, capLat: 1.35, atmosphere: true },
   desert: DESERT,
   frozen: { mode: 'ice', seaLo: 0.62, seaHi: 0.72, relief: 0.9, capLat: 0.75, atmosphere: true },
   lava: { mode: 'lava', seaLo: 0.08, seaHi: 0.14, relief: 1.2, capLat: Infinity, atmosphere: false },
   'super-earth': WATER_TEMPERATE,
+  barren: BARREN,
 }
 
 const BASIN_QUANTILE = 0.3
@@ -38,7 +51,7 @@ function recipeFor(planet: PlanetSpec, cls: PlanetClass): Recipe {
       ? { ...WATER_TEMPERATE, relief: 1.5 }
       : { ...DESERT, relief: 1.5 }
   }
-  if (cls === 'gas-giant' || cls === 'ice-giant') {
+  if (cls === 'gas-giant' || cls === 'ice-giant' || cls === 'greenhouse') {
     return DESERT
   }
   return RECIPES[cls]
@@ -52,16 +65,7 @@ function quantileIndex(n: number, frac: number): number {
   return Math.min(n - 1, Math.max(0, Math.floor(frac * n)))
 }
 
-export function unitDirection(col: number, row: number, cols: number, rows: number, out: Float64Array): void {
-  const lat = Math.PI / 2 - ((row + 0.5) * Math.PI) / rows
-  const lon = -Math.PI + ((col + 0.5) * 2 * Math.PI) / cols
-  const cl = Math.cos(lat)
-  out[0] = cl * Math.cos(lon)
-  out[1] = Math.sin(lat)
-  out[2] = cl * Math.sin(lon)
-}
-
-function buildTerrestrial(recipe: Recipe, cls: PlanetClass, seed: number, cols: number, rows: number): Surface {
+export function buildTerrestrial(recipe: Recipe, cls: PlanetClass, seed: number, cols: number, rows: number): Surface {
   const n = cols * rows
   const noise = new ValueNoise3(seed)
   const height = new Float32Array(n)
@@ -171,6 +175,9 @@ function belowSea(mode: Mode, depth: number, depthRange: number): number {
   if (mode === 'ice') {
     return TERRAIN.ice
   }
+  if (mode === 'barren') {
+    return TERRAIN.regolith
+  }
   return depth > 0.25 * depthRange ? TERRAIN.deepWater : TERRAIN.shallowWater
 }
 
@@ -188,6 +195,9 @@ function landTerrain(mode: Mode, s: LandSample): number {
       return TERRAIN.lava
     }
     return s.ridge > 0.62 && s.rel > 0.3 ? TERRAIN.mountain : TERRAIN.crust
+  }
+  if (mode === 'barren') {
+    return s.ridge > 0.62 && s.rel > 0.3 ? TERRAIN.mountain : TERRAIN.regolith
   }
   if (mode === 'desert') {
     if (s.belowBasin) {
@@ -210,10 +220,10 @@ function landTerrain(mode: Mode, s: LandSample): number {
   return s.rel < 0.35 ? TERRAIN.lowland : TERRAIN.highland
 }
 
-function buildGiant(cls: 'gas-giant' | 'ice-giant', seed: number, cols: number, rows: number): Surface {
-  const map = buildGiantMap(cls, seed, cols, rows)
+function buildGiant(kind: GiantKind, seed: number, cols: number, rows: number): Surface {
+  const map = buildGiantMap(kind, seed, cols, rows)
   return {
-    cls,
+    cls: kind,
     seed,
     cols,
     rows,
@@ -223,15 +233,36 @@ function buildGiant(cls: 'gas-giant' | 'ice-giant', seed: number, cols: number, 
     waterFraction: 0,
     iceFraction: 0,
     lavaCells: 0,
-    atmosphere: false,
+    atmosphere: kind !== 'gas-giant',
   }
 }
 
-export function buildSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {
-  if (cls === 'gas-giant' || cls === 'ice-giant') {
-    return buildGiant(cls, seed, MAP_COLS, MAP_ROWS)
+export function craterField(surface: Surface, seed: number, count: number): Surface {
+  const impacts: Impact[] = []
+  for (let k = 0; k < count; k++) {
+    const h1 = hash32(seed ^ 0x6f3d, k) / 4294967296
+    const h2 = hash32(seed ^ 0x2a7b, k) / 4294967296
+    const h3 = hash32(seed ^ 0x9c1e, k) / 4294967296
+    impacts.push({
+      lat: Math.asin(2 * h1 - 1),
+      lon: h2 * 2 * Math.PI - Math.PI,
+      radiusCells: CRATER_MIN_CELLS + CRATER_RANGE_CELLS * h3 * h3,
+      time: -OLD_IMPACT_TIME,
+    })
   }
-  return buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS)
+  return applyImpacts(surface, impacts, 0, DAY_FALLBACK)
+}
+
+export function buildSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {
+  let surface: Surface
+  if (cls === 'gas-giant' || cls === 'ice-giant' || cls === 'greenhouse') {
+    surface = buildGiant(cls, seed, MAP_COLS, MAP_ROWS)
+  } else if (cls === 'barren') {
+    surface = craterField(buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS), seed, BARREN_CRATERS)
+  } else {
+    surface = buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS)
+  }
+  return { ...surface, rings: ringSpecFor(planet, cls) }
 }
 
 export function generateSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {

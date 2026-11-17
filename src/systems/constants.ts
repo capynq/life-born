@@ -10,3 +10,7 @@ export const T_EQ_K = 278
 export const LAVA_K = 1000
 export const FROZEN_K = 200
 export const SUPER_EARTH_MASS = 2.5
+export const BARREN_MASS = 0.2
+export const GREENHOUSE_MASS = 0.5
+export const GREENHOUSE_HZ_LOW = 0.6
+export const GREENHOUSE_BOOST_K = 400

@@ -65,6 +65,8 @@ const REPRESENTATIVE_K: Record<PlanetClass, number> = {
   'super-earth': 278,
   'gas-giant': 110,
   'ice-giant': 60,
+  barren: 250,
+  greenhouse: 740,
 }
 
 const cache = new Map<string, Climate>()
@@ -91,7 +93,7 @@ export function generateClimate(
     return hit
   }
   const climate =
-    surface.cls === 'lava' || surface.cls === 'gas-giant' || surface.cls === 'ice-giant'
+    surface.cls === 'lava' || surface.cls === 'gas-giant' || surface.cls === 'ice-giant' || surface.cls === 'greenhouse'
       ? trivialClimate(surface, bucket * CACHE_STEP_K)
       : computeClimate(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt)
   cache.set(key, climate)

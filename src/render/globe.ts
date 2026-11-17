@@ -3,6 +3,7 @@ import { CELL_NIGHT, CELL_RAMP_FLAT, RIVER_SHADE } from '../surface/biomes'
 import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
 import { subSolarLatitude } from '../surface/season'
 import { cloudCover } from '../surface/weather'
+import { RING_BACK, RING_FRONT, RING_TABLE_SIZE, ringTable, type RingSpec } from '../surface/rings'
 import { C, PALETTE_RGB } from './palette'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
@@ -16,6 +17,7 @@ export interface GlobeOptions {
   clouds?: boolean
   gameTime?: number
   dayLength?: number
+  rings?: boolean
 }
 
 const DEFAULT_TILT = 0.41
@@ -33,6 +35,11 @@ const TWILIGHT_BAND = 0.06
 const TAU = 2 * Math.PI
 const CLOUD_DAY_RAMP = [C.slate, C.haze, C.mist, C.white] as const
 const CLOUD_NIGHT = C.navy
+const RING_RAMP = [C.haze, C.mist, C.sand, C.white] as const
+const RING_DARK = C.slate
+const RING_BANDS_PER_RADIUS = 29
+const GIANT_SHEAR = 0.15
+const GIANT_CLASSES = new Set(['gas-giant', 'ice-giant', 'greenhouse'])
 
 export const NIGHT_CITY_GLOW = 0
 
@@ -84,6 +91,12 @@ export function drawGlobe(
   const invR = 1 / R
   const R2 = R * R
   const Rr = (R + 1) * (R + 1)
+  const ring = opts.rings === false ? null : surface.rings ?? null
+  if (ring !== null) {
+    drawRing(fb, cx, cy, R, ring, RING_BACK, lx, ly)
+  }
+  const shearRate =
+    GIANT_CLASSES.has(surface.cls) && opts.gameTime !== undefined ? (TAU / dayLength) * GIANT_SHEAR * opts.gameTime : 0
   const W = fb.width
   const x0 = Math.max(0, Math.floor(cx - R - 1))
   const x1 = Math.min(W - 1, Math.ceil(cx + R + 1))
@@ -125,7 +138,7 @@ export function drawGlobe(
       const qy = v * ct - z * st
       const qz = v * st + z * ct
       const lat = Math.asin(qy > 1 ? 1 : qy < -1 ? -1 : qy)
-      let lon = Math.atan2(qz, u) + rot
+      let lon = Math.atan2(qz, u) + rot + (shearRate === 0 ? 0 : shearRate * Math.cos(2 * lat))
       lon -= TAU * Math.floor((lon + Math.PI) / TAU)
       let col = Math.floor((lon + lonOffset) * colScale)
       if (col >= cols) {
@@ -184,6 +197,58 @@ export function drawGlobe(
       if (glow !== undefined && glow[cell] > 0 && emissive !== undefined) {
         addGlow(emissive, o, glow[cell] * FRESH_GLOW)
       }
+    }
+  }
+  if (ring !== null) {
+    drawRing(fb, cx, cy, R, ring, RING_FRONT, lx, ly)
+  }
+}
+
+function drawRing(
+  fb: Framebuffer,
+  cx: number,
+  cy: number,
+  R: number,
+  ring: RingSpec,
+  want: number,
+  lx: number,
+  ly: number,
+): void {
+  const reach = ring.outer * R
+  const cosT = Math.cos(ring.tilt)
+  const sinT = Math.sin(ring.tilt)
+  const table = ringTable(ring)
+  const span = ring.outer - ring.inner
+  const tableScale = (RING_TABLE_SIZE - 1) / span
+  const W = fb.width
+  const x0 = Math.max(0, Math.floor(cx - reach))
+  const x1 = Math.min(W - 1, Math.ceil(cx + reach))
+  const y0 = Math.max(0, Math.floor(cy - reach * cosT))
+  const y1 = Math.min(fb.height - 1, Math.ceil(cy + reach * cosT))
+  const pixels = fb.pixels
+  for (let py = y0; py <= y1; py++) {
+    const v = -(py + 0.5 - cy) / R
+    for (let px = x0; px <= x1; px++) {
+      const u = (px + 0.5 - cx) / R
+      const b = v / cosT
+      const rho = Math.sqrt(u * u + b * b)
+      if (rho < ring.inner || rho > ring.outer) {
+        continue
+      }
+      const depth = b * sinT
+      const hit = depth >= 0 ? RING_FRONT : RING_BACK
+      if (hit !== want) {
+        continue
+      }
+      const screen2 = u * u + v * v
+      if (hit === RING_FRONT && screen2 < 1 && depth <= Math.sqrt(1 - screen2)) {
+        continue
+      }
+      const opacity = table[Math.round((rho - ring.inner) * tableScale)]
+      if (opacity <= bayer(px, py)) {
+        continue
+      }
+      pixels[py * W + px] = u * lx + v * ly > 0 ? RING_RAMP[Math.floor(rho * RING_BANDS_PER_RADIUS) & 3] : RING_DARK
     }
   }
 }

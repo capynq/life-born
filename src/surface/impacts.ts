@@ -1,4 +1,4 @@
-import { unitDirection } from './generate'
+import { unitDirection } from './geometry'
 import { TERRAIN } from './terrain'
 import type { Surface } from './types'
 
@@ -86,9 +86,14 @@ export function applyImpacts(surface: Surface, impacts: readonly Impact[], gameT
     const east = [-Math.sin(impact.lon), 0, Math.cos(impact.lon)]
     const north = [-Math.sin(impact.lat) * Math.cos(impact.lon), Math.cos(impact.lat), -Math.sin(impact.lat) * Math.sin(impact.lon)]
 
+    const reachRad = Math.min(Math.PI, EJECTA_SPAN * radRad)
+    const cosReach = Math.cos(reachRad)
     for (let i = 0; i < n; i++) {
       const o = i * 3
       const dot = dirs[o] * cx + dirs[o + 1] * cy + dirs[o + 2] * cz
+      if (dot < cosReach) {
+        continue
+      }
       const x = Math.acos(dot > 1 ? 1 : dot < -1 ? -1 : dot) / radRad
       if (x > EJECTA_SPAN) {
         continue

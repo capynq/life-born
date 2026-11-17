@@ -12,6 +12,8 @@ import {
   generateClimate,
   generateSurface,
   type Impact,
+  moonKind,
+  moonSurface,
   planetSeed,
   representativeTempK,
   samplePlanet,
@@ -20,14 +22,14 @@ import {
   TERRAIN,
 } from '../src/surface'
 import type { Climate, Surface } from '../src/surface/types'
-import type { PlanetClass, PlanetSpec } from '../src/systems/types'
+import type { MoonSpec, PlanetClass, PlanetSpec } from '../src/systems/types'
 
 const outPath = process.argv[2] ?? 'out/planets.png'
 const climatePath = join(dirname(outPath), 'planets-climate.png')
 const CELL = 96
 const RADIUS = 40
 const COLS = 6
-const ROWS = 4
+const ROWS = 5
 const STAR_SEEDS = [101, 202, 303]
 const CLIMATE_TEMPS_K = [200, 240, 270, 290, 310, 340]
 const CLIMATE_SEED = 4242
@@ -225,3 +227,94 @@ weatherBloom.process(weatherFb, 1)
 mkdirSync(dirname(weatherPath), { recursive: true })
 writeFileSync(weatherPath, encodePNG(weatherFb.width, weatherFb.height, composeRGBA(weatherFb, weatherBloom, 1)))
 console.log(`wrote ${weatherPath} (${weatherFb.width}x${weatherFb.height})`)
+
+interface GiantSlot {
+  surface: Surface
+  climate: Climate | undefined
+  gameTime: number
+  dayLen: number
+}
+
+function findSeed(limit: number, accept: (seed: number) => boolean): number {
+  for (let seed = 1; seed < limit; seed++) {
+    if (accept(seed)) {
+      return seed
+    }
+  }
+  return 1
+}
+
+function hasStorm(surface: Surface): boolean {
+  return surface.terrain.includes(TERRAIN.gasStorm) || surface.terrain.includes(TERRAIN.iceStorm)
+}
+
+const GIANT_SEEDS = 500
+const GIANT_RADIUS = 24
+const gasSeeds: number[] = []
+for (let seed = 1; seed < GIANT_SEEDS && gasSeeds.length < 4; seed++) {
+  const planet = samplePlanet('gas-giant', seed)
+  const surface = generateSurface(planet, 'gas-giant', seed)
+  if (surface.rings != null && hasStorm(surface)) {
+    gasSeeds.push(seed)
+  }
+}
+const iceSeeds: number[] = []
+for (let seed = 1; seed < GIANT_SEEDS && iceSeeds.length < 2; seed++) {
+  const planet = samplePlanet('ice-giant', seed)
+  if (generateSurface(planet, 'ice-giant', seed).rings != null) {
+    iceSeeds.push(seed)
+  }
+}
+const moonSpec: MoonSpec = { name: 'moon', xm: 0.05, e: 0, omega: 0, m0: 0, period: 1, radiusEarth: 0.3 }
+const volcanicMoonSeed = findSeed(GIANT_SEEDS, (seed) => moonKind(moonSpec, 'gas-giant', seed) === 'volcanic')
+const icyMoonSeed = findSeed(GIANT_SEEDS, (seed) => moonKind(moonSpec, 'gas-giant', seed) === 'icy')
+
+function giantSlot(cls: PlanetClass, seed: number): GiantSlot {
+  const planet = samplePlanet(cls, seed)
+  const surface = generateSurface(planet, cls, seed)
+  return {
+    surface,
+    climate: generateClimate(surface, planet, representativeTempK(cls)),
+    gameTime: 0.3 * dayLength(planet, seed),
+    dayLen: dayLength(planet, seed),
+  }
+}
+
+const giantSlots: GiantSlot[] = [
+  ...gasSeeds.map((seed) => giantSlot('gas-giant', seed)),
+  ...iceSeeds.slice(0, 1).map((seed) => giantSlot('ice-giant', seed)),
+  ...iceSeeds.slice(1).map((seed) => giantSlot('ice-giant', seed)),
+]
+const moonSlots: GiantSlot[] = [volcanicMoonSeed, icyMoonSeed].map((seed) => {
+  const surface = moonSurface(moonSpec, 'gas-giant', seed)
+  return { surface, climate: undefined, gameTime: 0, dayLen: WEATHER_DAY }
+})
+const barrenSeed = 2000
+const greenhouseSeed = 3000
+const extraSlots: GiantSlot[] = [
+  giantSlot('barren', barrenSeed),
+  giantSlot('greenhouse', greenhouseSeed),
+]
+const giantCells = [...giantSlots.slice(0, 5), ...giantSlots.slice(5), ...moonSlots, ...extraSlots]
+
+const giantsFb = new Framebuffer(5 * CELL, 2 * CELL)
+giantsFb.clear(C.void)
+giantCells.forEach((slot, index) => {
+  const col = index % 5
+  const row = Math.floor(index / 5)
+  drawGlobe(
+    giantsFb,
+    giantsFb.emissive,
+    col * CELL + CELL / 2,
+    row * CELL + CELL / 2,
+    GIANT_RADIUS,
+    slot.surface,
+    { rotation: 0.4 * index, lightDir: { x: -1, y: -0.2 }, gameTime: slot.gameTime, dayLength: slot.dayLen, rings: true },
+    slot.climate,
+  )
+})
+const giantsBloom = new Bloom(4)
+giantsBloom.process(giantsFb, 1)
+const giantsPath = join(dirname(outPath), 'planets-giants.png')
+writeFileSync(giantsPath, encodePNG(giantsFb.width, giantsFb.height, composeRGBA(giantsFb, giantsBloom, 1)))
+console.log(`wrote ${giantsPath} (${giantsFb.width}x${giantsFb.height})`)

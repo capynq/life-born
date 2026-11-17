@@ -9,6 +9,8 @@ export type PlanetClass =
   | 'super-earth'
   | 'gas-giant'
   | 'ice-giant'
+  | 'barren'
+  | 'greenhouse'
 
 export interface MoonSpec {
   name: string

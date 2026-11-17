@@ -4,7 +4,7 @@ import { drawGlobe, type GlobeOptions } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
-import { dayLength, generateClimate, generateSurface, planetSeed, type Climate, type Surface } from '../surface'
+import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, type Climate, type Surface } from '../surface'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 
 export interface Vec2 {
@@ -97,7 +97,9 @@ export class PlanetPortrait {
   private readonly bloom = new Bloom(BLOOM_FACTOR)
   private readonly fb = new Framebuffer(PORTRAIT_ART_SIZE, PORTRAIT_ART_SIZE)
   private readonly slot = new PortraitSurface()
-  private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 } }
+  private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 }, clouds: true }
+  private planet: PlanetSpec | null = null
+  private tilt = 0
   private dpr = 0
   private dirty = true
   private lastClimate: Climate | null = null
@@ -116,6 +118,8 @@ export class PlanetPortrait {
   }
 
   show(planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number): void {
+    this.planet = planet
+    this.tilt = axialTiltRad(planetSeed(starSeed, planetIndex))
     const before = this.slot.current
     if (this.slot.select(planet, cls, starSeed, planetIndex, tempK) !== before || this.slot.climateMap !== this.lastClimate) {
       this.lastClimate = this.slot.climateMap
@@ -143,6 +147,10 @@ export class PlanetPortrait {
     opts.rotation = rotation
     opts.lightDir.x = light.x
     opts.lightDir.y = light.y
+    opts.gameTime = gameTime
+    opts.dayLength = this.slot.day
+    opts.axialTilt = this.tilt
+    opts.season = this.orbitSeason(gameTime)
     this.fb.clear(C.void)
     drawGlobe(this.fb, this.fb.emissive, PORTRAIT_CENTER, PORTRAIT_CENTER, PORTRAIT_RADIUS, surface, opts, this.slot.climateMap ?? undefined)
     this.bloom.process(this.fb, 1)
@@ -152,6 +160,14 @@ export class PlanetPortrait {
     this.lastLightX = light.x
     this.lastLightY = light.y
     this.dirty = false
+  }
+
+  private orbitSeason(gameTime: number): number {
+    if (this.planet === null || !(this.planet.period > 0)) {
+      return 0
+    }
+    const phase = gameTime / this.planet.period + this.planet.m0 / TAU
+    return phase - Math.floor(phase)
   }
 
   private fit(): void {

@@ -115,6 +115,8 @@ describe('planetCardLines', () => {
       'super-earth': 'SUPER-EARTH',
       'gas-giant': 'GAS GIANT',
       'ice-giant': 'ICE GIANT',
+      barren: 'BARREN WORLD',
+      greenhouse: 'GREENHOUSE WORLD',
     })
   })
 })

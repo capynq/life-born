@@ -125,6 +125,8 @@ export const PLANET_CLASS_LABEL: Record<PlanetClass, string> = {
   'super-earth': 'SUPER-EARTH',
   'gas-giant': 'GAS GIANT',
   'ice-giant': 'ICE GIANT',
+  barren: 'BARREN WORLD',
+  greenhouse: 'GREENHOUSE WORLD',
 }
 
 const JUPITER_IN_EARTHS = 318

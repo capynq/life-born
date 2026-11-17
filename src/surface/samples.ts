@@ -10,14 +10,24 @@ export const SAMPLE_CLASSES: readonly PlanetClass[] = [
   'super-earth',
   'gas-giant',
   'ice-giant',
+  'barren',
+  'greenhouse',
 ]
 
 export function samplePlanet(cls: PlanetClass, seed: number): PlanetSpec {
   const composition: Composition =
     cls === 'gas-giant' ? 'gasGiant' : cls === 'ice-giant' ? 'iceGiant' : cls === 'frozen' ? 'icy' : 'rocky'
   const giant = composition === 'gasGiant' || composition === 'iceGiant'
-  const wet = cls === 'temperate' || cls === 'ocean' || (cls === 'super-earth' && unitFrom(seed, 0x77) < 0.5)
-  const radiusEarth = giant ? 4 + 7 * unitFrom(seed, 0x21) : 0.6 + 1.1 * unitFrom(seed, 0x21)
+  const wet =
+    cls === 'temperate' || cls === 'ocean' || cls === 'greenhouse' || (cls === 'super-earth' && unitFrom(seed, 0x77) < 0.5)
+  const radiusEarth =
+    cls === 'barren'
+      ? 0.12 + 0.06 * unitFrom(seed, 0x21)
+      : cls === 'greenhouse'
+        ? 0.95 + 0.4 * unitFrom(seed, 0x21)
+        : giant
+          ? 4 + 7 * unitFrom(seed, 0x21)
+          : 0.6 + 1.1 * unitFrom(seed, 0x21)
   return {
     name: `sample-${seed.toString(16)}`,
     index: 0,
