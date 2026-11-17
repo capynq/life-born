@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test, afterAll, beforeAll } from 'bun:test'
+import { pinLegacyKnobs } from './legacy-knobs'
 import { SIM } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
@@ -23,6 +24,14 @@ function fullRegion(seed: number): Region {
     .install(dustCapFeature)
     .install(accretionFeature)
 }
+
+let unpinLegacy: () => void = () => {}
+beforeAll(() => {
+  unpinLegacy = pinLegacyKnobs()
+})
+afterAll(() => {
+  unpinLegacy()
+})
 
 describe('mergeInto', () => {
   test('combines mass, centre of mass and momentum-weighted velocity into keep', () => {

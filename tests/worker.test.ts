@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test, afterAll, beforeAll } from 'bun:test'
+import { pinLegacyKnobs } from './legacy-knobs'
 import { COSMIC, GAME_SIM } from '../src/config'
 import { SimHost, Smoother } from '../src/worker/simHost'
 import { frameTransferables, type FrameData } from '../src/worker/protocol'
@@ -8,6 +9,14 @@ const FRAME_MS = 1000 / 60
 const STEP_MS = 1000 * GAME_SIM.dt
 const TOTAL_BODIES = COSMIC.dmCount + 400
 const TOTAL_MASS = COSMIC.dmCount * COSMIC.dmMass + 400 * COSMIC.gasMass
+
+let unpinLegacy: () => void = () => {}
+beforeAll(() => {
+  unpinLegacy = pinLegacyKnobs()
+})
+afterAll(() => {
+  unpinLegacy()
+})
 
 describe('SimHost', () => {
   test('one step-length of real time at speed 1 performs exactly one step', () => {

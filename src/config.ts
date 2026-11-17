@@ -34,7 +34,15 @@ export const LIMITS = { maxBodies: 5000, maxDust: 2500 } as const
 
 export const COLLISION = { cellSize: 16 } as const
 
-export const ACCRETION = { stick: 2.6, damp: 0.15, starMass: 12, freshAge: 3, starStick: 3, starHitScale: 0.1 } as const
+export const ACCRETION = {
+  stick: 2.6,
+  damp: 0.15,
+  starMass: 12,
+  freshAge: 3,
+  starStick: 3,
+  starHitScale: 0.03,
+  dustDust: 'merge' as 'merge' | 'none',
+} as const
 
 export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4 } as const
 
@@ -43,6 +51,7 @@ export const COSMIC = {
   dmCount: 1000,
   dmMass: 15,
   gasMass: 2.5,
+  gasCount: 400,
   modes: 32,
   minWavelength: 450,
   maxWavelength: 900,
@@ -57,7 +66,7 @@ export const COSMIC = {
 export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness: 0.001 } as const
 
 export const DUST_CAP = {
-  growth: 1.1,
+  growth: 1.02,
   ejectaMinMass: 0.25,
   ejectaMaxMass: 2,
   ejectaSpeed: 3,
@@ -72,7 +81,11 @@ export const COOLING = {
   haloDrag: 0.2,
   haloDragMode: 'radial' as 'full' | 'radial',
   haloDragMinDark: 60,
+  mode: 'pairs' as 'pairs' | 'grid',
+  cell: 12,
+  gridRate: 0.5,
 } as const
+export const FEEDBACK = { radius: 0, age: 30 } as const
 export const STAR_FORMATION = {
   radius: 20,
   densityMass: 15,
@@ -81,6 +94,12 @@ export const STAR_FORMATION = {
   minStarMass: 1,
   minDarkMass: 0,
   darkRadius: 40,
+  mode: 'pairs' as 'pairs' | 'grid',
+  gridDensity: 1,
+  efficiency: 0.05,
+  maxStarMass: 40,
+  gatherRadius: 10,
+  salpeterSlope: 2.35,
 } as const
 export const INFLOW = {
   baseRate: 1.5,

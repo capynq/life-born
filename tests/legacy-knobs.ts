@@ -1,0 +1,27 @@
+import { ACCRETION, COOLING, COSMIC, FEEDBACK, STAR_FORMATION } from '../src/config'
+
+const LEGACY: [object, Record<string, unknown>][] = [
+  [COSMIC, { gasCount: 400 }],
+  [COOLING, { mode: 'pairs', cell: 12, gridRate: 0.5, haloDrag: 0.2 }],
+  [FEEDBACK, { radius: 0 }],
+  [STAR_FORMATION, { mode: 'pairs', gridDensity: 1, efficiency: 0.05 }],
+  [ACCRETION, { dustDust: 'merge', starStick: 3, starHitScale: 0.1 }],
+]
+
+export function pinLegacyKnobs(): () => void {
+  const restores: (() => void)[] = []
+  for (const [target, values] of LEGACY) {
+    const record = target as Record<string, unknown>
+    const saved: Record<string, unknown> = {}
+    for (const key of Object.keys(values)) {
+      saved[key] = record[key]
+    }
+    Object.assign(record, values)
+    restores.push(() => Object.assign(record, saved))
+  }
+  return () => {
+    for (const restore of restores) {
+      restore()
+    }
+  }
+}

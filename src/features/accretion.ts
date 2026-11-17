@@ -90,6 +90,7 @@ export function ignite(region: Region, index: number): void {
   const { bodies } = region
   const id = bodies.id[index]
   bodies.kind[index] = Kind.Star
+  bodies.age[index] = 0
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   bodies.seed[index] = hash32(region.seed, id)
   region.events.emit('starBorn', { id, x: bodies.x[index], y: bodies.y[index], mass: bodies.mass[index] })

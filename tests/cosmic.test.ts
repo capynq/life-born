@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test, afterAll, beforeAll } from 'bun:test'
+import { pinLegacyKnobs } from './legacy-knobs'
 import { COSMIC, EXPANSION, GAME_SIM } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
@@ -60,6 +61,14 @@ function bruteForceGroups(x: number[], y: number[], linkingLength: number): numb
   }
   return groups
 }
+
+let unpinLegacy: () => void = () => {}
+beforeAll(() => {
+  unpinLegacy = pinLegacyKnobs()
+})
+afterAll(() => {
+  unpinLegacy()
+})
 
 describe('planCosmicWeb', () => {
   test('produces dark matter and gas with exact kinds and masses, centred with spin and Hubble flow', () => {

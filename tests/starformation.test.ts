@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test, afterAll, beforeAll } from 'bun:test'
+import { pinLegacyKnobs } from './legacy-knobs'
 import { BANG, COOLING, COSMIC, GAME_SIM, INFLOW, LIMITS, STAR_FORMATION } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
@@ -54,6 +55,14 @@ function countKind(region: Region, kind: number): number {
   }
   return n
 }
+
+let unpinLegacy: () => void = () => {}
+beforeAll(() => {
+  unpinLegacy = pinLegacyKnobs()
+})
+afterAll(() => {
+  unpinLegacy()
+})
 
 describe('fresh no-stick window', () => {
   test('fresh slow dust pairs bounce without merging, settled pairs merge', () => {

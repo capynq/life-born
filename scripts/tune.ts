@@ -1,8 +1,8 @@
-import { ACCRETION, BANG, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, GAME_SIM, INFLOW, LIMITS, STAR_FORMATION } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, STAR_FORMATION } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { starLedger, type StarLedger } from '../src/features/starLedger'
-import { Kind } from '../src/sim/bodies'
+import { type Bodies, Kind } from '../src/sim/bodies'
 import { halos, type Halo } from '../src/sim/fof'
 import { createGameRegion } from '../src/worker/simHost'
 
@@ -70,6 +70,35 @@ override('BH_HIT', BLACK_HOLE, 'radiusScale')
 override('BH_FORM', BLACK_HOLE, 'formationMass')
 override('HALO_DRAG', COOLING, 'haloDrag')
 override('HALO_DRAG_MIN_DARK', COOLING, 'haloDragMinDark')
+override('GAS_COUNT', COSMIC, 'gasCount')
+override('COOL_CELL', COOLING, 'cell')
+override('COOL_GRID_RATE', COOLING, 'gridRate')
+override('FB_RADIUS', FEEDBACK, 'radius')
+override('FB_AGE', FEEDBACK, 'age')
+override('SF_GRID_DENSITY', STAR_FORMATION, 'gridDensity')
+override('SF_EFFICIENCY', STAR_FORMATION, 'efficiency')
+override('SF_MAX_STAR', STAR_FORMATION, 'maxStarMass')
+override('SF_GATHER', STAR_FORMATION, 'gatherRadius')
+override('SF_MAX_DISP', STAR_FORMATION, 'maxDispersion')
+override('SF_TIMESCALE', STAR_FORMATION, 'timescale')
+if (env.COOL_MODE !== undefined) {
+  if (env.COOL_MODE !== 'pairs' && env.COOL_MODE !== 'grid') {
+    throw new Error(`COOL_MODE must be pairs or grid, got ${env.COOL_MODE}`)
+  }
+  Object.assign(COOLING, { mode: env.COOL_MODE })
+}
+if (env.SF_MODE !== undefined) {
+  if (env.SF_MODE !== 'pairs' && env.SF_MODE !== 'grid') {
+    throw new Error(`SF_MODE must be pairs or grid, got ${env.SF_MODE}`)
+  }
+  Object.assign(STAR_FORMATION, { mode: env.SF_MODE })
+}
+if (env.DUST_DUST !== undefined) {
+  if (env.DUST_DUST !== 'merge' && env.DUST_DUST !== 'none') {
+    throw new Error(`DUST_DUST must be merge or none, got ${env.DUST_DUST}`)
+  }
+  Object.assign(ACCRETION, { dustDust: env.DUST_DUST })
+}
 if (env.INFLOW_MODE !== undefined) {
   if (env.INFLOW_MODE !== 'origin' && env.INFLOW_MODE !== 'halos') {
     throw new Error(`INFLOW_MODE must be origin or halos, got ${env.INFLOW_MODE}`)
@@ -90,6 +119,7 @@ if (env.HALO_DRAG_MODE !== undefined) {
 }
 
 const SNAP_SECONDS = 30
+const CHECK_SECONDS = 60
 const HALO_MIN_MEMBERS = 20
 const HALO_LINKING = 0.2
 const YOUNG_AGE = 10
@@ -170,6 +200,9 @@ interface SeedResult {
   end: Snapshot
   endStarMasses: number[]
   stepMs: number
+  maxBlockMs: number
+  dynamics: Dynamics
+  haloDensity: number
   ledger: StarLedger
 }
 
@@ -314,7 +347,7 @@ function expectedStars(r: SeedResult): number {
 }
 
 function initialMass(): number {
-  return COSMIC.dmCount * COSMIC.dmMass + BANG.initialDust * COSMIC.gasMass
+  return COSMIC.dmCount * COSMIC.dmMass + COSMIC.gasCount * COSMIC.gasMass
 }
 
 function massResidual(s: Snapshot): number {
@@ -345,12 +378,143 @@ function kindLabel(kind: number): string {
   return Object.entries(Kind).find(([, v]) => v === kind)?.[0] ?? String(kind)
 }
 
+interface Dynamics {
+  rHalf: number
+  starSpin: number
+  gasSpin: number
+}
+
+function largestGalaxy(region: Region, found: Halo[]): Halo | undefined {
+  const { bodies } = region
+  let best: Halo | undefined
+  let bestCount = -1
+  for (const h of found) {
+    let count = 0
+    for (let i = 0; i < bodies.count; i++) {
+      if (bodies.kind[i] === Kind.Star && Math.hypot(bodies.x[i] - h.cx, bodies.y[i] - h.cy) < h.radius90) {
+        count++
+      }
+    }
+    if (count > bestCount) {
+      bestCount = count
+      best = h
+    }
+  }
+  return best
+}
+
+function membersInside(region: Region, h: Halo, kind: number): number[] {
+  const { bodies } = region
+  const out: number[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] === kind && Math.hypot(bodies.x[i] - h.cx, bodies.y[i] - h.cy) < h.radius90) {
+      out.push(i)
+    }
+  }
+  return out
+}
+
+function centreOf(bodies: Bodies, indices: number[]): { total: number; cx: number; cy: number; mvx: number; mvy: number } {
+  let total = 0
+  let cx = 0
+  let cy = 0
+  let mvx = 0
+  let mvy = 0
+  for (const i of indices) {
+    const m = bodies.mass[i]
+    total += m
+    cx += m * bodies.x[i]
+    cy += m * bodies.y[i]
+    mvx += m * bodies.vx[i]
+    mvy += m * bodies.vy[i]
+  }
+  return total > 0 ? { total, cx: cx / total, cy: cy / total, mvx: mvx / total, mvy: mvy / total } : { total, cx: 0, cy: 0, mvx: 0, mvy: 0 }
+}
+
+function halfMassRadius(bodies: Bodies, indices: number[]): number {
+  const { total, cx, cy } = centreOf(bodies, indices)
+  if (indices.length === 0 || total <= 0) {
+    return NaN
+  }
+  const radii = indices
+    .map((i) => ({ r: Math.hypot(bodies.x[i] - cx, bodies.y[i] - cy), m: bodies.mass[i] }))
+    .sort((p, q) => p.r - q.r)
+  let acc = 0
+  for (const e of radii) {
+    acc += e.m
+    if (acc >= total / 2) {
+      return e.r
+    }
+  }
+  return radii[radii.length - 1].r
+}
+
+function spinOf(bodies: Bodies, indices: number[]): number {
+  const { total, cx, cy, mvx, mvy } = centreOf(bodies, indices)
+  if (indices.length < 3 || total <= 0) {
+    return NaN
+  }
+  const parts: { m: number; ux: number; uy: number; dvx: number; dvy: number; vt: number }[] = []
+  let weight = 0
+  let tangential = 0
+  for (const i of indices) {
+    const rx = bodies.x[i] - cx
+    const ry = bodies.y[i] - cy
+    const r = Math.hypot(rx, ry)
+    if (r === 0) {
+      continue
+    }
+    const ux = -ry / r
+    const uy = rx / r
+    const dvx = bodies.vx[i] - mvx
+    const dvy = bodies.vy[i] - mvy
+    const m = bodies.mass[i]
+    const vt = dvx * ux + dvy * uy
+    parts.push({ m, ux, uy, dvx, dvy, vt })
+    weight += m
+    tangential += m * vt
+  }
+  if (weight <= 0) {
+    return NaN
+  }
+  const meanT = tangential / weight
+  let resSq = 0
+  for (const p of parts) {
+    const ex = p.dvx - meanT * p.ux
+    const ey = p.dvy - meanT * p.uy
+    resSq += p.m * (ex * ex + ey * ey)
+  }
+  const sigma = Math.sqrt(resSq / weight)
+  return sigma > 0 ? Math.abs(meanT) / sigma : NaN
+}
+
+function galaxyDynamics(region: Region, found: Halo[]): Dynamics {
+  const { bodies } = region
+  const top = largestGalaxy(region, found)
+  if (top === undefined) {
+    return { rHalf: NaN, starSpin: NaN, gasSpin: NaN }
+  }
+  const stars = membersInside(region, top, Kind.Star)
+  const gas = membersInside(region, top, Kind.Dust)
+  return {
+    rHalf: halfMassRadius(bodies, stars),
+    starSpin: spinOf(bodies, stars),
+    gasSpin: spinOf(bodies, gas),
+  }
+}
+
+function haloGasDensity(region: Region, found: Halo[]): number {
+  const usable = found.filter((h) => h.radius90 > 0)
+  return median(usable.map((h) => membersInside(region, h, Kind.Dust).reduce((sum, i) => sum + region.bodies.mass[i], 0) / (Math.PI * h.radius90 * h.radius90)))
+}
+
 function runSeed(seed: number): SeedResult {
   const region = createGameRegion(seed, { disable: DISABLE })
   region.enqueue({ type: 'bang' })
 
   const totalSteps = Math.round(SIM_SECONDS / GAME_SIM.dt)
   const snapEvery = Math.round(SNAP_SECONDS / GAME_SIM.dt)
+  const blockSteps = Math.round(CHECK_SECONDS / GAME_SIM.dt)
   const snapshots = new Map<number, Snapshot>([[0, snapshotOf(region)]])
   const births: Birth[] = []
   const collisions: Collision[] = []
@@ -358,11 +522,19 @@ function runSeed(seed: number): SeedResult {
   let firstStar = Infinity
   let capMax = Infinity
   let stepMs = 0
+  let blockMs = 0
+  let maxBlockMs = 0
 
   for (let s = 1; s <= totalSteps; s++) {
     const started = performance.now()
     region.step()
-    stepMs += performance.now() - started
+    const spent = performance.now() - started
+    stepMs += spent
+    blockMs += spent
+    if (s % blockSteps === 0) {
+      maxBlockMs = Math.max(maxBlockMs, blockMs / blockSteps)
+      blockMs = 0
+    }
     for (const event of region.events.drain()) {
       if (event.type === 'starBorn') {
         if (firstStar === Infinity) {
@@ -394,6 +566,7 @@ function runSeed(seed: number): SeedResult {
     }
   }
 
+  const end = snapshotOf(region)
   return {
     seed,
     firstStar,
@@ -405,9 +578,12 @@ function runSeed(seed: number): SeedResult {
     remnants,
     log: collisions,
     snapshots,
-    end: snapshotOf(region),
+    end,
     endStarMasses: starMasses(region),
     stepMs: stepMs / totalSteps,
+    maxBlockMs: maxBlockMs > 0 ? maxBlockMs : stepMs / totalSteps,
+    dynamics: galaxyDynamics(region, end.halos),
+    haloDensity: haloGasDensity(region, end.halos),
     ledger: { ...starLedger(region) },
   }
 }
@@ -519,6 +695,11 @@ function seedMetrics(r: SeedResult): Record<string, number> {
     'collision-mass-med': stats.mass,
     'collision-speed-med': stats.speed,
     'collision-old-age-med': stats.oldAge,
+    'r-half': r.dynamics.rHalf,
+    'star-vrot-sigma': r.dynamics.starSpin,
+    'gas-vrot-sigma': r.dynamics.gasSpin,
+    'halo-gas-density': r.haloDensity,
+    'max-ms-step': r.maxBlockMs,
   }
 }
 
@@ -568,6 +749,9 @@ function knobSummary(): string {
     `star-formation minDark ${STAR_FORMATION.minDarkMass} darkRadius ${STAR_FORMATION.darkRadius}`,
     `cooling minDark ${COOLING.minDarkMass} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
     `inflow mode ${INFLOW.mode} speed ${INFLOW.speedMode} baseRate ${INFLOW.baseRate} targets ${INFLOW.targets} haloDistance ${INFLOW.haloDistance} bound ${INFLOW.boundFactor} spin ${INFLOW.spinFactor}`,
+    `gas ${COSMIC.gasCount} dust-dust ${ACCRETION.dustDust} cooling ${COOLING.mode} cell ${COOLING.cell} gridRate ${COOLING.gridRate}`,
+    `feedback radius ${FEEDBACK.radius} age ${FEEDBACK.age}`,
+    `star-formation ${STAR_FORMATION.mode} gridDensity ${STAR_FORMATION.gridDensity} efficiency ${STAR_FORMATION.efficiency} timescale ${STAR_FORMATION.timescale} maxDisp ${STAR_FORMATION.maxDispersion} maxStar ${STAR_FORMATION.maxStarMass} gather ${STAR_FORMATION.gatherRadius}`,
   ].join('  |  ')
 }
 

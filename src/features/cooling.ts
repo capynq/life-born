@@ -7,6 +7,7 @@ import { buildMassGrid, massWithin, membersWithin, pairsWithin } from '../sim/ne
 import { Kind } from '../sim/bodies'
 import type { Bodies } from '../sim/bodies'
 import { isSettledDust } from './accretion'
+import { depositGas, feedbackMask, meanVelocityAt } from './gasGrid'
 
 interface HaloDragKick {
   gas: number
@@ -80,6 +81,47 @@ export function applyHaloDrag(region: Region, dt: number): void {
   }
 }
 
+function coolPairs(region: Region, dt: number, include: (index: number) => boolean): void {
+  const { bodies } = region
+  const pairs = pairsWithin(bodies, include, COOLING.radius)
+  const minDark = COOLING.minDarkMass
+  const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius) : null
+  for (let k = 0; k < pairs.length; k += 2) {
+    const i = pairs[k]
+    const j = pairs[k + 1]
+    if (dark !== null) {
+      const mx = (bodies.x[i] + bodies.x[j]) / 2
+      const my = (bodies.y[i] + bodies.y[j]) / 2
+      if (massWithin(dark, bodies, mx, my, STAR_FORMATION.darkRadius) < minDark) {
+        continue
+      }
+    }
+    const r = Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i])
+    const w = (1 - r / COOLING.radius) ** 2
+    const fraction = 1 - Math.exp(-COOLING.rate * w * dt)
+    dampRelativeVelocity(bodies, i, j, fraction)
+  }
+}
+
+export function coolGrid(
+  bodies: Bodies,
+  include: (index: number) => boolean,
+  dt: number,
+  cell: number = COOLING.cell,
+  gridRate: number = COOLING.gridRate,
+): void {
+  const grid = depositGas(bodies, include, cell)
+  const fraction = 1 - Math.exp(-gridRate * dt)
+  for (let i = 0; i < bodies.count; i++) {
+    if (!include(i)) {
+      continue
+    }
+    const [ux, uy] = meanVelocityAt(grid, bodies.x[i], bodies.y[i])
+    bodies.vx[i] += (ux - bodies.vx[i]) * fraction
+    bodies.vy[i] += (uy - bodies.vy[i]) * fraction
+  }
+}
+
 const coolingSystem: System = {
   id: 'cooling.damp',
   phase: 'post',
@@ -87,23 +129,12 @@ const coolingSystem: System = {
   rateHz: 10,
   update(region: Region, dt: number): void {
     const { bodies } = region
-    const pairs = pairsWithin(bodies, (i) => isSettledDust(bodies, i), COOLING.radius)
-    const minDark = COOLING.minDarkMass
-    const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius) : null
-    for (let k = 0; k < pairs.length; k += 2) {
-      const i = pairs[k]
-      const j = pairs[k + 1]
-      if (dark !== null) {
-        const mx = (bodies.x[i] + bodies.x[j]) / 2
-        const my = (bodies.y[i] + bodies.y[j]) / 2
-        if (massWithin(dark, bodies, mx, my, STAR_FORMATION.darkRadius) < minDark) {
-          continue
-        }
-      }
-      const r = Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i])
-      const w = (1 - r / COOLING.radius) ** 2
-      const fraction = 1 - Math.exp(-COOLING.rate * w * dt)
-      dampRelativeVelocity(bodies, i, j, fraction)
+    const mask = feedbackMask(region)
+    const include = (i: number): boolean => isSettledDust(bodies, i) && (mask === null || mask[i] === 0)
+    if (COOLING.mode === 'grid') {
+      coolGrid(bodies, include, dt)
+    } else {
+      coolPairs(region, dt, include)
     }
     applyHaloDrag(region, dt)
   },

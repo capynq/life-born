@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, test, afterAll, beforeAll } from 'bun:test'
+import { pinLegacyKnobs } from './legacy-knobs'
 import { BLACK_HOLE, COOLING, GAME_SIM, INFLOW, STAR_FORMATION } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
@@ -64,6 +65,14 @@ function coldGasBlob(seed: number, darkClump: boolean): Region {
   }
   return region
 }
+
+let unpinLegacy: () => void = () => {}
+beforeAll(() => {
+  unpinLegacy = pinLegacyKnobs()
+})
+afterAll(() => {
+  unpinLegacy()
+})
 
 describe('dark-matter gated star formation', () => {
   test('a cold dense gas blob with no dark matter nearby forms no stars, the same blob inside a dark clump forms stars', () => {

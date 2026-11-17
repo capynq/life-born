@@ -6,6 +6,9 @@ export interface StarLedger {
   blackHoleAbsorbedMass: number
   otherRemovals: number
   remnantStars: number
+  assembledStars: number
+  assembledDustParcels: number
+  assembledDustMass: number
 }
 
 export function starLedger(region: Region): StarLedger {
@@ -15,7 +18,17 @@ export function starLedger(region: Region): StarLedger {
     blackHoleAbsorbedMass: 0,
     otherRemovals: 0,
     remnantStars: 0,
+    assembledStars: 0,
+    assembledDustParcels: 0,
+    assembledDustMass: 0,
   }))
+}
+
+export function noteAssembledStar(region: Region, dustParcels: number, dustMass: number): void {
+  const ledger = starLedger(region)
+  ledger.assembledStars++
+  ledger.assembledDustParcels += dustParcels
+  ledger.assembledDustMass += dustMass
 }
 
 export function noteStarStarCollision(region: Region): void {

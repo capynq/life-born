@@ -12,6 +12,7 @@ export type BangPlanner = (region: Region, count: number) => BangPlan
 export interface BangFeatureOptions {
   inflationDuration?: number
   id?: string
+  defaultCount?: () => number
 }
 
 interface Inflation {
@@ -138,6 +139,7 @@ function startBang(region: Region, planner: BangPlanner, duration: number, count
 
 export function createBangFeature(planner: BangPlanner, options: BangFeatureOptions = {}): Feature {
   const duration = options.inflationDuration ?? BANG.inflationDuration
+  const defaultCount = options.defaultCount ?? (() => BANG.initialDust)
   return defineFeature({
     id: options.id ?? 'bang',
     systems: [inflationSystem(), settleSystem],
@@ -146,7 +148,7 @@ export function createBangFeature(planner: BangPlanner, options: BangFeatureOpti
         if (bangState(region).epoch !== 'singularity' || region.bodies.count !== 0) {
           return
         }
-        startBang(region, planner, duration, command.count ?? BANG.initialDust)
+        startBang(region, planner, duration, command.count ?? defaultCount())
       },
     },
     init(region: Region): void {

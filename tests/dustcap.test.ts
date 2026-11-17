@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, test, afterAll, beforeAll } from 'bun:test'
+import { pinLegacyKnobs } from './legacy-knobs'
 import { ACCRETION, DUST_CAP, GAME_SIM, LIMITS } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
@@ -48,6 +49,14 @@ function addStars(region: Region, massA: number, massB: number): void {
 function starsColliding(region: Region): void {
   region.step()
 }
+
+let unpinLegacy: () => void = () => {}
+beforeAll(() => {
+  unpinLegacy = pinLegacyKnobs()
+})
+afterAll(() => {
+  unpinLegacy()
+})
 
 describe('dust cap ejecta', () => {
   test('emitEjecta emits symmetric fine pairs that fit the headroom and conserve mass and momentum', () => {
@@ -107,32 +116,15 @@ describe('dust cap ejecta', () => {
       caps.push(dustCap(region))
     }
     expect(caps).toEqual([
-      441, 486, 535, 589, 648, 713, 785, 864, 951, 1047, 1152, 1268, 1395, 1535, 1689, 1858, 2044, 2249, 2474, 2500, 2500,
-      2500, 2500, 2500, 2500,
+      408, 417, 426, 435, 444, 453, 463, 473, 483, 493, 503, 514, 525, 536, 547, 558, 570, 582, 594, 606, 619, 632, 645, 658, 672,
     ])
+    setCap(region, 2490)
+    growCap(region)
+    expect(dustCap(region)).toBe(2500)
+    growCap(region)
+    expect(dustCap(region)).toBe(2500)
     const grew = region.events.drain().flatMap((e) => (e.type === 'capGrew' ? [e] : []))
-    expect(grew.map((e) => [e.cap, e.previous])).toEqual([
-      [441, 400],
-      [486, 441],
-      [535, 486],
-      [589, 535],
-      [648, 589],
-      [713, 648],
-      [785, 713],
-      [864, 785],
-      [951, 864],
-      [1047, 951],
-      [1152, 1047],
-      [1268, 1152],
-      [1395, 1268],
-      [1535, 1395],
-      [1689, 1535],
-      [1858, 1689],
-      [2044, 1858],
-      [2249, 2044],
-      [2474, 2249],
-      [2500, 2474],
-    ])
+    expect(grew.map((e) => [e.cap, e.previous])).toEqual([[408, 400], [417, 408], [426, 417], [435, 426], [444, 435], [453, 444], [463, 453], [473, 463], [483, 473], [493, 483], [503, 493], [514, 503], [525, 514], [536, 525], [547, 536], [558, 547], [570, 558], [582, 570], [594, 582], [606, 594], [619, 606], [632, 619], [645, 632], [658, 645], [672, 658], [2500, 2490]])
   })
 })
 
@@ -164,7 +156,7 @@ describe('star-star collisions', () => {
     expect(Math.abs(bodies.totalMass() - 45)).toBeLessThan(1e-9)
     const after = bodies.momentum()
     expect(Math.hypot(after.px - before.px, after.py - before.py)).toBeLessThanOrEqual(1e-9 * (20 + 25))
-    expect(dustCap(region)).toBe(441)
+    expect(dustCap(region)).toBe(408)
 
     const events = region.events.drain()
     expect(events.filter((e) => e.type === 'starCollision')).toHaveLength(1)

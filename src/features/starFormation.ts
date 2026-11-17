@@ -1,15 +1,38 @@
-import { STAR_FORMATION } from '../config'
+import { COOLING, COSMIC, STAR_FORMATION } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
-import type { Bodies } from '../sim/bodies'
+import { Kind, type Bodies } from '../sim/bodies'
 import { buildMassGrid, massWithin, pairsWithin } from '../sim/neighbors'
-import { Kind } from '../sim/bodies'
+import { hash32 } from '../sim/rng'
 import { ignite, isSettledDust } from './accretion'
+import { depositGas, feedbackMask, nearestNode, nodeKey, type GasGrid } from './gasGrid'
+import { noteAssembledStar } from './starLedger'
 
 interface LocalStats {
   mass: Float64Array
   sigma: Float64Array
+}
+
+interface Conversion {
+  id: number
+  target: number
+}
+
+interface Assembly {
+  ids: number[]
+  x: number
+  y: number
+  vx: number
+  vy: number
+  mass: number
+}
+
+export function salpeterMass(u: number, lo: number, hi: number, slope: number): number {
+  const e = 1 - slope
+  const a = lo ** e
+  const b = hi ** e
+  return (a + u * (b - a)) ** (1 / e)
 }
 
 function localStats(bodies: Bodies, pairs: Uint32Array): LocalStats {
@@ -67,14 +90,152 @@ function localStats(bodies: Bodies, pairs: Uint32Array): LocalStats {
   return { mass, sigma }
 }
 
+function chooseConversions(region: Region, grid: GasGrid, free: (index: number) => boolean, dt: number): Conversion[] {
+  const { bodies } = region
+  const probability = 1 - Math.exp(-(STAR_FORMATION.efficiency * dt) / STAR_FORMATION.timescale)
+  const floor = STAR_FORMATION.gridDensity * grid.cell * grid.cell
+  const conversions: Conversion[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (!free(i)) {
+      continue
+    }
+    const slot = nearestNode(grid, bodies.x[i], bodies.y[i])
+    if (slot === undefined) {
+      continue
+    }
+    const mass = grid.mass[slot]
+    const mvx = grid.px[slot] / mass
+    const mvy = grid.py[slot] / mass
+    const sigma = Math.sqrt(Math.max(0, grid.sq[slot] / mass - (mvx * mvx + mvy * mvy)))
+    if (mass < floor || sigma > STAR_FORMATION.maxDispersion) {
+      continue
+    }
+    if (region.rng.next() >= probability) {
+      continue
+    }
+    const target = salpeterMass(region.rng.next(), COSMIC.gasMass, STAR_FORMATION.maxStarMass, STAR_FORMATION.salpeterSlope)
+    conversions.push({ id: bodies.id[i], target })
+  }
+  return conversions
+}
+
+function gatherAssemblies(region: Region, conversions: Conversion[], free: (index: number) => boolean): Assembly[] {
+  const { bodies } = region
+  const radius = STAR_FORMATION.gatherRadius
+  const bins = new Map<number, number[]>()
+  for (let i = 0; i < bodies.count; i++) {
+    if (!free(i)) {
+      continue
+    }
+    const key = nodeKey(Math.floor(bodies.x[i] / radius), Math.floor(bodies.y[i] / radius))
+    const bin = bins.get(key)
+    if (bin) {
+      bin.push(i)
+    } else {
+      bins.set(key, [i])
+    }
+  }
+  const used = new Set<number>()
+  const assemblies: Assembly[] = []
+  for (const { id, target } of conversions) {
+    if (used.has(id)) {
+      continue
+    }
+    const seedIndex = bodies.indexOf(id)
+    const members = [seedIndex]
+    let mass = bodies.mass[seedIndex]
+    if (mass < target) {
+      const ix = Math.floor(bodies.x[seedIndex] / radius)
+      const iy = Math.floor(bodies.y[seedIndex] / radius)
+      const near: { j: number; d: number }[] = []
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (const j of bins.get(nodeKey(ix + dx, iy + dy)) ?? []) {
+            if (j === seedIndex || used.has(bodies.id[j])) {
+              continue
+            }
+            const d = Math.hypot(bodies.x[j] - bodies.x[seedIndex], bodies.y[j] - bodies.y[seedIndex])
+            if (d < radius) {
+              near.push({ j, d })
+            }
+          }
+        }
+      }
+      near.sort((p, q) => p.d - q.d || bodies.id[p.j] - bodies.id[q.j])
+      for (const { j } of near) {
+        if (mass >= target) {
+          break
+        }
+        members.push(j)
+        mass += bodies.mass[j]
+      }
+    }
+    let total = 0
+    let mx = 0
+    let my = 0
+    let px = 0
+    let py = 0
+    const ids: number[] = []
+    for (const m of members) {
+      const w = bodies.mass[m]
+      total += w
+      mx += w * bodies.x[m]
+      my += w * bodies.y[m]
+      px += w * bodies.vx[m]
+      py += w * bodies.vy[m]
+      ids.push(bodies.id[m])
+      used.add(bodies.id[m])
+    }
+    assemblies.push({ ids, x: mx / total, y: my / total, vx: px / total, vy: py / total, mass: total })
+  }
+  return assemblies
+}
+
+export function formGrid(region: Region, dt: number): void {
+  const { bodies } = region
+  const mask = feedbackMask(region)
+  const free = (i: number): boolean => isSettledDust(bodies, i) && (mask === null || mask[i] === 0)
+  const grid = depositGas(bodies, free, COOLING.cell)
+  const conversions = chooseConversions(region, grid, free, dt)
+  if (conversions.length === 0) {
+    return
+  }
+  const assemblies = gatherAssemblies(region, conversions, free)
+  for (const assembly of assemblies) {
+    for (const id of assembly.ids) {
+      region.removeBody(bodies.indexOf(id))
+    }
+    const id = region.addBody({
+      kind: Kind.Star,
+      x: assembly.x,
+      y: assembly.y,
+      vx: assembly.vx,
+      vy: assembly.vy,
+      mass: assembly.mass,
+    })
+    bodies.seed[bodies.indexOf(id)] = hash32(region.seed, id)
+    noteAssembledStar(region, assembly.ids.length, assembly.mass)
+    region.events.emit('starBorn', { id, x: assembly.x, y: assembly.y, mass: assembly.mass })
+  }
+}
+
 const formationSystem: System = {
   id: 'starFormation.form',
   phase: 'post',
   order: 40,
   rateHz: 4,
   update(region: Region, dt: number): void {
+    if (STAR_FORMATION.mode === 'grid') {
+      formGrid(region, dt)
+      return
+    }
     const { bodies } = region
-    const pairs = pairsWithin(bodies, (i) => isSettledDust(bodies, i), STAR_FORMATION.radius)
+    const mask = feedbackMask(region)
+    const pairs = pairsWithin(
+      bodies,
+      (i) => isSettledDust(bodies, i) && (mask === null || mask[i] === 0),
+      STAR_FORMATION.radius,
+    )
     const { mass, sigma } = localStats(bodies, pairs)
     const probability = 1 - Math.exp(-dt / STAR_FORMATION.timescale)
     const minDark = STAR_FORMATION.minDarkMass
@@ -87,7 +248,8 @@ const formationSystem: System = {
       const eligible =
         mass[i] >= STAR_FORMATION.densityMass &&
         sigma[i] <= STAR_FORMATION.maxDispersion &&
-        bodies.mass[i] >= STAR_FORMATION.minStarMass
+        bodies.mass[i] >= STAR_FORMATION.minStarMass &&
+        (mask === null || mask[i] === 0)
       if (
         eligible &&
         draw < probability &&

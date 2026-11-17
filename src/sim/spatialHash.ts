@@ -88,6 +88,75 @@ export class SpatialHash {
     return this.sortedPairs()
   }
 
+  findProbeOverlaps(b: Bodies, probe: (index: number) => boolean, target: (index: number) => boolean): Uint32Array {
+    const n = b.count
+    this.links = ensureInt32(this.links, n)
+    this.cellX = ensureFloat64(this.cellX, n)
+    this.cellY = ensureFloat64(this.cellY, n)
+    this.smalls = ensureInt32(this.smalls, n)
+    this.bigs = ensureInt32(this.bigs, n)
+    this.pairCount = 0
+
+    let smallCount = 0
+    let bigCount = 0
+    for (let i = 0; i < n; i++) {
+      if (!target(i)) {
+        continue
+      }
+      if (b.radius[i] > this.half) {
+        this.bigs[bigCount++] = i
+      } else {
+        this.cellX[i] = Math.floor(b.x[i] * this.inverse)
+        this.cellY[i] = Math.floor(b.y[i] * this.inverse)
+        this.smalls[smallCount++] = i
+      }
+    }
+
+    this.buildTable(smallCount)
+    for (let i = 0; i < n; i++) {
+      if (!probe(i)) {
+        continue
+      }
+      if (b.radius[i] > this.half) {
+        this.probeAgainstAllTargets(b, i, smallCount, bigCount)
+        continue
+      }
+      const cx = Math.floor(b.x[i] * this.inverse)
+      const cy = Math.floor(b.y[i] * this.inverse)
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let j = this.cellHead(cx + dx, cy + dy); j !== EMPTY; j = this.links[j]) {
+            if (j !== i && overlaps(b, i, j)) {
+              this.push(b, i, j)
+            }
+          }
+        }
+      }
+      for (let s = 0; s < bigCount; s++) {
+        const big = this.bigs[s]
+        if (big !== i && overlaps(b, i, big)) {
+          this.push(b, i, big)
+        }
+      }
+    }
+    return this.sortedPairs()
+  }
+
+  private probeAgainstAllTargets(b: Bodies, probe: number, smallCount: number, bigCount: number): void {
+    for (let s = 0; s < smallCount; s++) {
+      const j = this.smalls[s]
+      if (j !== probe && overlaps(b, probe, j)) {
+        this.push(b, probe, j)
+      }
+    }
+    for (let s = 0; s < bigCount; s++) {
+      const j = this.bigs[s]
+      if (j !== probe && overlaps(b, probe, j)) {
+        this.push(b, probe, j)
+      }
+    }
+  }
+
   private buildTable(smallCount: number): void {
     let size = MIN_TABLE
     while (size < smallCount * 2) {
