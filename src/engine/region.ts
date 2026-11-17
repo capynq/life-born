@@ -32,6 +32,7 @@ export class Region {
   private seedValue: number
   time = 0
   steps = 0
+  private epochElapsed = 0
   physicsEnabled = true
   readonly events: EventBus
   readonly kinds = new KindRegistry()
@@ -63,6 +64,15 @@ export class Region {
 
   get seed(): number {
     return this.seedValue
+  }
+
+  epochTime(): number {
+    return this.epochElapsed
+  }
+
+  startEpoch(): void {
+    this.epochElapsed = 0
+    this.scheduler.resetAccumulators()
   }
 
   install(feature: Feature): this {
@@ -214,6 +224,7 @@ export class Region {
       age[i] += dt
     }
     this.time += dt
+    this.epochElapsed += dt
     this.steps++
   }
 
@@ -238,6 +249,7 @@ export class Region {
       seed: this.seedValue,
       rngState: this.rng.getState(),
       time: this.time,
+      epochElapsed: this.epochElapsed,
       steps: this.steps,
       physicsEnabled: this.physicsEnabled,
       accelDirty: this.accelDirty,
@@ -263,6 +275,7 @@ export class Region {
     this.seedValue = copy.seed
     this.rng.setState(copy.rngState)
     this.time = copy.time
+    this.epochElapsed = copy.epochElapsed ?? 0
     this.steps = copy.steps
     this.physicsEnabled = copy.physicsEnabled
     this.accelDirty = copy.accelDirty

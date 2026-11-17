@@ -52,7 +52,7 @@ function emitJet(region: Region, id: number): void {
   const vy = bodies.vy[hole]
   const launchRadius = Math.max(3 * bodies.radius[hole], 2 * region.config.softening)
   const speed = BLACK_HOLE.jetSpeedFactor * Math.sqrt((2 * region.config.G * holeMass) / launchRadius)
-  const angle = TWO_PI * (hash32(region.seed, id) / UINT32_RANGE) + BLACK_HOLE.jetPrecess * region.time
+  const angle = TWO_PI * (hash32(region.seed, id) / UINT32_RANGE) + BLACK_HOLE.jetPrecess * region.epochTime()
   const result = emitEjecta(region, x, y, vx, vy, pending, speed, launchRadius, { angle, spread: BLACK_HOLE.jetSpread })
   if (result.emitted === 0) {
     return

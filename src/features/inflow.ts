@@ -113,7 +113,7 @@ function filamentAngles(region: Region): number[] {
 
 function refreshTargets(region: Region, state: InflowState): void {
   const { bodies } = region
-  state.haloTime = region.time
+  state.haloTime = region.epochTime()
   const found = halos(bodies, Kind.DarkMatter, HALO_LINKING, HALO_MIN_MEMBERS).sort((a, b) => b.mass - a.mass)
   if (found.length === 0) {
     return
@@ -229,7 +229,7 @@ const spawnSystem: System = {
     if (angles === null || (!haloMode && angles.length === 0)) {
       return
     }
-    const refreshDue = Math.floor(region.time / HALO_REFRESH_SECONDS) > Math.floor(state.haloTime / HALO_REFRESH_SECONDS)
+    const refreshDue = Math.floor(region.epochTime() / HALO_REFRESH_SECONDS) > Math.floor(state.haloTime / HALO_REFRESH_SECONDS)
     if (haloMode && (refreshDue || state.targets.length === 0)) {
       refreshTargets(region, state)
     }

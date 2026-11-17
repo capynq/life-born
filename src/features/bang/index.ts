@@ -148,6 +148,7 @@ export function createBangFeature(planner: BangPlanner, options: BangFeatureOpti
         if (bangState(region).epoch !== 'singularity' || region.bodies.count !== 0) {
           return
         }
+        region.startEpoch()
         startBang(region, planner, duration, command.count ?? defaultCount())
       },
     },

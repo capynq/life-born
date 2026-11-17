@@ -145,7 +145,7 @@ function spawnRogue(region: Region, sysId: number, planet: PlanetSpec, source: S
     ledger.capHits++
     return null
   }
-  const offset = displayOffset(planet.x, planet.e, planet.omega, planet.m0, planet.period, region.time)
+  const offset = displayOffset(planet.x, planet.e, planet.omega, planet.m0, planet.period, region.epochTime())
   let ux = 0
   let uy = 0
   if (passer !== null && (source.x !== passer.x || source.y !== passer.y)) {

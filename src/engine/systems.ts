@@ -61,6 +61,10 @@ export class Scheduler {
     }
   }
 
+  resetAccumulators(): void {
+    this.accumulators.clear()
+  }
+
   exportState(): Record<string, number> {
     return Object.fromEntries(this.accumulators)
   }

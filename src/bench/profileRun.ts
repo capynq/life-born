@@ -1,4 +1,5 @@
 import { Kind } from '../sim/bodies'
+import { bodyStateHash } from '../sim/stateHash'
 import type { AutoGravity } from '../sim/autoGravity'
 import { createGameRegion } from '../worker/simHost'
 import { Profiler } from './profiler'
@@ -19,6 +20,7 @@ export interface ProfileCheckpoint {
   simTime: number
   steps: number
   bodies: number
+  hash: string
   dust: number
   stars: number
   darkMatter: number
@@ -118,6 +120,7 @@ export function runProfile(options: ProfileOptions): ProfileRun {
       simTime: Math.round(region.time),
       steps,
       bodies: bodies.count,
+      hash: bodyStateHash(bodies),
       dust: kinds.dust,
       stars: kinds.stars,
       darkMatter: kinds.darkMatter,

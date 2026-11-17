@@ -211,14 +211,14 @@ export function noteDeath(
   if (end !== 'whiteDwarf') {
     ledger.supernovae++
     if (ledger.firstSupernovaTime < 0) {
-      ledger.firstSupernovaTime = region.time
+      ledger.firstSupernovaTime = region.epochTime()
     }
   }
   ledger.deathEjectaMass += ejectaMass
   ledger.deathJoinedMass += joinedMass
   ledger.deathRemnantMass += remnantMass
-  pruneDeathSites(ledger, region.time)
-  ledger.deathSites.push({ t: region.time, x, y })
+  pruneDeathSites(ledger, region.epochTime())
+  ledger.deathSites.push({ t: region.epochTime(), x, y })
 }
 
 function pruneDeathSites(ledger: StarLedger, now: number): void {
@@ -232,7 +232,7 @@ export function noteBirth(region: Region, path: BirthPath, mass: number, x: numb
   if (ledger.deathSites.length === 0) {
     return
   }
-  pruneDeathSites(ledger, region.time)
+  pruneDeathSites(ledger, region.epochTime())
   if (ledger.deathSites.some((site) => Math.hypot(site.x - x, site.y - y) < REIGNITION_RADIUS)) {
     ledger.reignitions++
   }
