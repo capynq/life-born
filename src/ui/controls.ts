@@ -1,6 +1,7 @@
 import { ACTION_LABELS, type Action } from './actions'
 import { element, iconButton, setText } from './dom'
 import { iconSvg, type IconName } from './icons'
+import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
 
 export interface ControlState {
@@ -82,11 +83,13 @@ export class ControlBar {
   private readonly track: HTMLDivElement
   private readonly slider: HTMLInputElement
   private readonly lagMarker: HTMLSpanElement
+  private readonly tips: TipLayer
   private readonly pill: HTMLButtonElement
   private paused: boolean | null = null
   private nextAvailable: boolean | null = null
 
-  constructor(parent: HTMLElement, dispatch: (action: Action) => void, setRate: (rate: number) => void) {
+  constructor(parent: HTMLElement, dispatch: (action: Action) => void, setRate: (rate: number) => void, tips: TipLayer) {
+    this.tips = tips
     const root = element('div', 'controls')
 
     this.playButton = this.bind('pause', 'pause', dispatch)
@@ -112,12 +115,14 @@ export class ControlBar {
     this.lagMarker = element('span', 'speed-lag')
     this.lagMarker.hidden = true
     this.track.append(this.slider, ticks, this.lagMarker)
+    attachElementTip(this.tips, this.track)
 
     this.fasterButton = this.bind('faster', 'faster', dispatch)
     this.resetButton = element('button', 'btn speed-reset', '1x')
     this.resetButton.type = 'button'
     this.resetButton.setAttribute('aria-label', ACTION_LABELS.resetSpeed.label)
     this.resetButton.dataset.tip = RESET_TIP
+    attachElementTip(this.tips, this.resetButton)
     this.resetButton.addEventListener('click', () => {
       dispatch('resetSpeed')
     })
@@ -182,9 +187,12 @@ export class ControlBar {
     if (lagging) {
       this.lagMarker.style.left = stopLeft(rateFraction(state.effective))
       this.track.dataset.tip = lagTip(state.effective, state.speed)
+      this.track.dataset.tipTone = 'warn'
     } else {
       delete this.track.dataset.tip
+      delete this.track.dataset.tipTone
     }
+    refreshElementTip(this.tips, this.track)
     const index = String(rungIndex(state.speed))
     if (this.slider.value !== index) {
       this.slider.value = index
@@ -201,6 +209,7 @@ export class ControlBar {
         this.decorate(this.nextWorldButton, ACTION_LABELS.nextWorld.label, 'nextWorld')
       } else {
         this.nextWorldButton.dataset.tip = NO_HABITABLE_TIP
+        refreshElementTip(this.tips, this.nextWorldButton)
       }
     }
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))
@@ -222,6 +231,7 @@ export class ControlBar {
     const button = iconButton(icon, ACTION_LABELS[action].label)
     button.dataset.action = action
     this.decorate(button, ACTION_LABELS[action].label, action)
+    attachElementTip(this.tips, button)
     button.addEventListener('click', () => {
       dispatch(action)
     })
@@ -231,5 +241,6 @@ export class ControlBar {
   private decorate(button: HTMLButtonElement, label: string, action: Action): void {
     button.setAttribute('aria-label', label)
     button.dataset.tip = `${label} — ${ACTION_LABELS[action].hotkey}`
+    refreshElementTip(this.tips, button)
   }
 }

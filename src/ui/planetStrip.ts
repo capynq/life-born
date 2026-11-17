@@ -11,7 +11,7 @@ import { isHabitable } from '../render/planetOverlay'
 import { PLANET_CLASS_LABEL, planetLetter } from './describe'
 import { element } from './dom'
 import { LOSS_PHRASE } from './messages'
-import { BodyTooltip } from './tooltip'
+import { BodyTooltip, type TipLayer } from './tooltip'
 
 export const STRIP_MAX_SLOTS = 8
 export const STRIP_COLS = 4
@@ -195,11 +195,11 @@ export class PlanetStrip {
   private count = 0
   private queued = false
 
-  constructor(parent: HTMLElement, onSelect: (index: number) => void) {
+  constructor(tips: TipLayer, onSelect: (index: number) => void) {
     this.onSelect = onSelect
     this.node = element('div', 'strip')
     this.node.hidden = true
-    this.tooltip = new BodyTooltip(parent)
+    this.tooltip = new BodyTooltip(tips)
   }
 
   setSystem(system: StripSystem): void {

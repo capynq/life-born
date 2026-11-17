@@ -2,7 +2,8 @@ import './ui/style.css'
 import { ART_SCALE, COSMIC } from './config'
 import { Flag, Kind } from './sim/bodies'
 import { cardSystem, countRogues, findRogue, hostCut, hostMask, hostSystemId, hostsSystem, lostCause, visibleSpec } from './systems'
-import { Camera, FollowCentre, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
+import { Camera, FOLLOW_BLEND_MS, FollowCentre, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
+import { handoffMs, moonMove, selectionMove, stripMove, type SelectionMove } from './render/selectionMove'
 import { C } from './render/palette'
 import { pickTarget, type PickHit, type PickView } from './render/pick'
 import { snapshotForPick } from './render/pickSnapshot'
@@ -49,7 +50,7 @@ import {
   type PlanetSpec,
 } from './systems'
 import { ControlBar } from './ui/controls'
-import { BodyTooltip } from './ui/tooltip'
+import { BodyTooltip, createTipLayer } from './ui/tooltip'
 import { InfoCard } from './ui/infoCard'
 import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
@@ -203,6 +204,7 @@ function start(): void {
   const camera = new Camera()
   const ui = requireElement('ui')
   const hud = new Hud(ui, browserStorage(), params.debug)
+  const tips = createTipLayer(ui)
   const controls = new ControlBar(
     ui,
     (action) => {
@@ -213,6 +215,7 @@ function start(): void {
       syncSpeed()
       onboarding.notify('speedChanged', now())
     },
+    tips,
   )
   const hints = new Hints(ui, () => {
     onboarding.skip()
@@ -239,8 +242,15 @@ function start(): void {
       if (planet === undefined || planet.moons[index] === undefined) {
         return
       }
-      selectMoon(starId, planetSel.index, index)
-      glideToPlanet(zoomToRevealMoons(systemOfStar(params.seed, starId), planetSel.index))
+      const move = moveTo(starId)
+      const framing = camera.framesSystem(systemOfStar(params.seed, systemIdOfBody(starId)))
+      const revealSpec = systemOfStar(params.seed, starId)
+      const revealPlanet = planetSel.index
+      const revealZoom = zoomToRevealMoons(revealSpec, revealPlanet)
+      selectMoon(starId, revealPlanet, index)
+      if (moonMove(move, framing, camera.zoom, revealZoom) === 'glide') {
+        glideToPlanet(revealZoom)
+      }
     },
     onBackToPlanet: () => {
       if (selection.id === null || planetSel === null) {
@@ -262,8 +272,12 @@ function start(): void {
       if (planet === undefined || lostCause(planet, hostMask(frame, at), hostCut(frame, at)) !== null) {
         return
       }
+      const move = moveTo(starId)
+      const framing = camera.framesSystem(systemOfStar(params.seed, systemIdOfBody(starId)))
       selectPlanet(starId, index, planet.name)
-      glideToPlanet()
+      if (stripMove(move, framing) === 'glide') {
+        glideToPlanet()
+      }
     },
     onBack: () => {
       if (selection.id !== null) {
@@ -277,8 +291,8 @@ function start(): void {
         }
       }
     },
-  })
-  const tooltip = new BodyTooltip(ui)
+  }, tips)
+  const tooltip = new BodyTooltip(tips)
   const breadcrumb = new Breadcrumb(ui, (level) => {
     onCrumb(level)
   })
@@ -502,8 +516,17 @@ function start(): void {
 
   const followKept = (): boolean => selection.following || (galaxySel?.following ?? false)
 
+  let followHandoffMs = FOLLOW_BLEND_MS
+  const moveTo = (starId: number): SelectionMove =>
+    selectionMove({
+      sameSystem: selection.id !== null && systemIdOfBody(selection.id) === systemIdOfBody(starId),
+      following: selection.following,
+      followsBody: selection.followsBody,
+    })
+
   const selectStar = (id: number): void => {
     const keepFollow = followKept()
+    followHandoffMs = handoffMs(moveTo(id))
     planetSel = null
     galaxySel = null
     retarget(selection, id, keepFollow)
@@ -511,16 +534,18 @@ function start(): void {
 
   const selectPlanet = (starId: number, planetIndex: number, name: string): void => {
     const keepFollow = followKept()
+    followHandoffMs = handoffMs(moveTo(starId))
     galaxySel = null
-    retarget(selection, starId, keepFollow)
+    retarget(selection, starId, keepFollow, true)
     planetSel = { index: planetIndex, name, moon: null }
   }
 
   const selectMoon = (starId: number, planetIndex: number, moonIndex: number): void => {
     const keepFollow = followKept()
+    followHandoffMs = handoffMs(moveTo(starId))
     galaxySel = null
     const planet = systemOfStar(params.seed, starId).planets[planetIndex]
-    retarget(selection, starId, keepFollow)
+    retarget(selection, starId, keepFollow, true)
     planetSel = { index: planetIndex, name: planet.name, moon: moonIndex }
   }
 
@@ -701,8 +726,10 @@ function start(): void {
         galaxySel.following = true
         return
       }
-      if (!selection.following) {
-        selection.toggleFollow()
+      if (selection.following) {
+        selection.setFollowBody(planetSel !== null)
+      } else {
+        selection.toggleFollow(planetSel !== null)
       }
       return
     }
@@ -886,7 +913,7 @@ function start(): void {
         if (galaxySel !== null) {
           galaxySel.following = !galaxySel.following
         } else {
-          selection.toggleFollow()
+          selection.toggleFollow(planetSel !== null)
         }
         break
       case 'deselect':
@@ -1227,7 +1254,7 @@ function start(): void {
           let tx = view.x[index]
           let ty = view.y[index]
           let key = `s${selection.id}`
-          if (planetSel !== null) {
+          if (planetSel !== null && selection.followsBody) {
             const planet = host.planets[planetSel.index]
             drawnOffsetInto(followOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
             tx += followOffset.dx
@@ -1242,7 +1269,7 @@ function start(): void {
               key = `m${selection.id}:${planetSel.index}:${planetSel.moon}`
             }
           }
-          followCentre.follow(key, tx, ty, camera, at)
+          followCentre.follow(key, tx, ty, camera, at, followHandoffMs)
         }
         if (planetSel !== null) {
           const planet = host.planets[planetSel.index]
@@ -1499,6 +1526,7 @@ function start(): void {
         selectBody(id: number, follow: boolean): boolean
         bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; rogueIdx: number; x: number; y: number }>
         diveIn(): void
+        cameraPose(id: number): { x: number; y: number; zoom: number; bodyX: number; bodyY: number; artScale: number; following: boolean; followsBody: boolean }
         gravityThreads(): number
         gravityPooled(): number
       }
@@ -1538,6 +1566,20 @@ function start(): void {
       },
       diveIn: (): void => {
         dive()
+      },
+      cameraPose: (id: number) => {
+        const frame = client.latest
+        const at = frame ? indexOfId(frame.id, frame.count, id) : -1
+        return {
+          x: camera.x,
+          y: camera.y,
+          zoom: camera.zoom,
+          bodyX: at >= 0 && frame ? frame.x[at] : NaN,
+          bodyY: at >= 0 && frame ? frame.y[at] : NaN,
+          artScale: ART_SCALE,
+          following: selection.following,
+          followsBody: selection.followsBody,
+        }
       },
       selectBody: (id: number, follow: boolean): boolean => {
         const frame = client.latest

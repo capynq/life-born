@@ -10,6 +10,8 @@ export const SYSTEM_FADE_FROM_PX = 12 / DRAW_SCALE
 export const SYSTEM_FADE_TO_PX = 40 / DRAW_SCALE
 export const GLIDE_MS = 600
 export const FOLLOW_BLEND_MS = 300
+export const FOLLOW_TRANSFER_MS = 600
+export const FRAMING_TOLERANCE = 0.95
 export const STRIP_ZOOM_STEP = 1.35
 export const FRAME_FRACTION = 0.38
 export const SYSTEM_GAP_MIN_PX = 2
@@ -101,6 +103,10 @@ export class Camera {
     return Math.min(this.maxZoom, Math.max(this.minZoom, zoom))
   }
 
+  framesSystem(spec: SystemSpec): boolean {
+    return this.zoom >= this.systemFrameZoom(spec) * FRAMING_TOLERANCE
+  }
+
   stripZoom(spec?: SystemSpec): number {
     const frame = spec === undefined ? this.systemViewZoom() : this.systemFrameZoom(spec)
     return Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom * STRIP_ZOOM_STEP, frame))
@@ -157,15 +163,17 @@ export class FollowCentre {
   private fromX = 0
   private fromY = 0
   private startMs = 0
+  private spanMs = FOLLOW_BLEND_MS
 
-  follow(key: string, tx: number, ty: number, camera: Camera, nowMs: number): void {
+  follow(key: string, tx: number, ty: number, camera: Camera, nowMs: number, transferMs = FOLLOW_BLEND_MS): void {
     if (key !== this.key) {
+      this.spanMs = this.key === '' ? FOLLOW_BLEND_MS : transferMs
       this.key = key
       this.fromX = camera.x
       this.fromY = camera.y
       this.startMs = nowMs
     }
-    const w = 1 - easeInOut((nowMs - this.startMs) / FOLLOW_BLEND_MS)
+    const w = 1 - easeInOut((nowMs - this.startMs) / this.spanMs)
     camera.x = tx + (this.fromX - tx) * w
     camera.y = ty + (this.fromY - ty) * w
   }

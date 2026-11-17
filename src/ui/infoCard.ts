@@ -2,6 +2,7 @@ import type { CardLines, GalaxyCardLines, MoonCardLines, PlanetCardLines } from 
 import { element, iconButton, setText } from './dom'
 import { PlanetPortrait } from './portrait'
 import { PlanetStrip, type StripSystem } from './planetStrip'
+import type { TipLayer } from './tooltip'
 
 export interface InfoCardHandlers {
   onFollow(): void
@@ -48,13 +49,13 @@ export class InfoCard {
   readonly portrait: PlanetPortrait
   readonly strip: PlanetStrip
 
-  constructor(parent: HTMLElement, handlers: InfoCardHandlers) {
+  constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
     this.handlers = handlers
     this.root = element('div', 'panel card')
     this.portrait = new PlanetPortrait()
     this.portrait.canvas.hidden = true
-    this.strip = new PlanetStrip(parent, (index) => {
+    this.strip = new PlanetStrip(tips, (index) => {
       handlers.onSelectPlanet(index)
     })
 

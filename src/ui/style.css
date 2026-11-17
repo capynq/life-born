@@ -29,6 +29,11 @@
   --ink-soft: #9fb0c8;
   --shade: #05060b;
   --panel-bg: rgba(5, 6, 11, 0.88);
+  --z-canvas: 1;
+  --z-panel: 10;
+  --z-hint: 20;
+  --z-popover: 30;
+  --z-tip: 40;
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -82,6 +87,7 @@
 
 .hud {
   position: absolute;
+  z-index: var(--z-panel);
   top: var(--gutter);
   left: var(--gutter);
   width: var(--col);
@@ -132,22 +138,6 @@
   cursor: default;
 }
 
-.btn[data-tip]:hover::after,
-.btn[data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
-  white-space: nowrap;
-  color: #c0cbdc;
-  background: var(--panel-bg);
-  border: 2px solid #3a4466;
-  box-shadow: 0 0 0 2px #05060b;
-  pointer-events: none;
-}
-
 .btn-text {
   box-sizing: border-box;
   height: var(--tap);
@@ -176,6 +166,7 @@
 
 .controls {
   position: absolute;
+  z-index: var(--z-panel);
   left: 50%;
   bottom: var(--gutter);
   transform: translateX(-50%);
@@ -202,24 +193,9 @@
   color: #ffc65c;
 }
 
-.controls .speed[data-tip]:hover::after,
-.controls .speed[data-tip]:focus-visible::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
-  white-space: nowrap;
-  color: #c0cbdc;
-  background: var(--panel-bg);
-  border: 2px solid #3a4466;
-  box-shadow: 0 0 0 2px #05060b;
-  pointer-events: none;
-}
-
 .hint {
   position: absolute;
+  z-index: var(--z-hint);
   left: 50%;
   bottom: var(--dock);
   transform: translateX(-50%);
@@ -262,8 +238,17 @@
   }
 }
 
+.tooltip[data-tone='warn'] {
+  color: #ffc65c;
+}
+
+.tooltip[data-anchor='element'] {
+  pointer-events: auto;
+}
+
 .tooltip {
   position: absolute;
+  z-index: var(--z-tip);
   padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
   white-space: nowrap;
   pointer-events: none;
@@ -275,6 +260,7 @@
 
 .card {
   position: absolute;
+  z-index: var(--z-panel);
   top: var(--gutter);
   right: var(--gutter);
   width: var(--col);
@@ -388,6 +374,7 @@
 
 .toasts {
   position: absolute;
+  z-index: var(--z-hint);
   left: var(--gutter);
   bottom: var(--dock);
   display: flex;
@@ -420,7 +407,7 @@
 .modal {
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: var(--z-popover);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -569,6 +556,7 @@
 
 .galaxy-label {
   position: absolute;
+  z-index: var(--z-canvas);
   transform: translate(-50%, -50%);
   padding: 0;
   white-space: nowrap;
@@ -588,6 +576,7 @@
 
 .system-label {
   position: absolute;
+  z-index: var(--z-canvas);
   white-space: nowrap;
   font-size: var(--fs-xs);
   color: #c0cbdc;
@@ -595,6 +584,7 @@
 
 .feed {
   position: absolute;
+  z-index: var(--z-panel);
   left: var(--gutter);
   top: var(--feed-top, 0px);
   width: var(--col-log);
@@ -745,6 +735,7 @@
 
 .title-card {
   position: absolute;
+  z-index: var(--z-panel);
   left: 50%;
   top: 12%;
   transform: translateX(-50%);
@@ -803,6 +794,7 @@
 
 .breadcrumb {
   position: absolute;
+  z-index: var(--z-panel);
   top: var(--gutter);
   left: 50%;
   transform: translateX(-50%);
@@ -862,21 +854,6 @@
   flex: none;
   width: calc(128px * var(--ui-scale));
   height: calc(14px * var(--ui-scale));
-}
-
-.speed-track[data-tip]:hover::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 12px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
-  white-space: nowrap;
-  color: #ffc65c;
-  background: var(--panel-bg);
-  border: 2px solid #3a4466;
-  box-shadow: 0 0 0 2px #05060b;
-  pointer-events: none;
 }
 
 .speed-slider {
@@ -978,6 +955,7 @@
 
 .speed-pill {
   position: absolute;
+  z-index: var(--z-panel);
   top: calc(var(--gutter) + var(--tap) + 8px * var(--ui-scale));
   left: 50%;
   transform: translateX(-50%);
@@ -1008,6 +986,7 @@
 
 .ui-note {
   position: fixed;
+  z-index: var(--z-hint);
   left: var(--gutter);
   bottom: var(--gutter);
   padding: calc(4px * var(--ui-scale)) calc(8px * var(--ui-scale));
@@ -1029,6 +1008,7 @@
 
 .settings {
   position: fixed;
+  z-index: var(--z-popover);
   right: var(--gutter);
   bottom: calc(var(--dock) + var(--gutter));
   width: calc(280px * var(--ui-scale));

@@ -2,10 +2,15 @@ export const ABSORB_HOLD_MS = 2000
 
 export type SelectionStatus = 'none' | 'tracking' | 'absorbed' | 'closed'
 
-export function retarget(selection: Selection, id: number, keepFollow: boolean): void {
+export function retarget(selection: Selection, id: number, keepFollow: boolean, onBody = false): void {
   selection.select(id)
-  if (keepFollow && !selection.following) {
-    selection.toggleFollow()
+  if (!keepFollow) {
+    return
+  }
+  if (selection.following) {
+    selection.setFollowBody(selection.followsBody && onBody)
+  } else {
+    selection.toggleFollow(onBody)
   }
 }
 
@@ -21,6 +26,7 @@ export function indexOfId(ids: ArrayLike<number>, count: number, id: number): nu
 export class Selection {
   private selectedId: number | null = null
   private followed = false
+  private onBody = false
   private missingSince: number | null = null
 
   get id(): number | null {
@@ -31,9 +37,14 @@ export class Selection {
     return this.followed
   }
 
+  get followsBody(): boolean {
+    return this.followed && this.onBody
+  }
+
   select(id: number): void {
     if (id !== this.selectedId) {
       this.followed = false
+      this.onBody = false
     }
     this.selectedId = id
     this.missingSince = null
@@ -42,19 +53,26 @@ export class Selection {
   clear(): void {
     this.selectedId = null
     this.followed = false
+    this.onBody = false
     this.missingSince = null
   }
 
-  toggleFollow(): boolean {
+  toggleFollow(onBody = false): boolean {
     if (this.selectedId === null) {
       return false
     }
     this.followed = !this.followed
+    this.onBody = this.followed && onBody
     return this.followed
+  }
+
+  setFollowBody(onBody: boolean): void {
+    this.onBody = this.followed && onBody
   }
 
   stopFollowing(): void {
     this.followed = false
+    this.onBody = false
   }
 
   observe(present: boolean, now: number): SelectionStatus {

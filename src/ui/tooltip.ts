@@ -1,31 +1,161 @@
 import { element, setText } from './dom'
 
 export const TOOLTIP_OFFSET_PX = 12
+export const TOOLTIP_EDGE_PX = 4
+export const TOOLTIP_FLIP_PX = 220
+
+export const Z_SCALE = {
+  canvas: 1,
+  panel: 10,
+  hint: 20,
+  popover: 30,
+  tip: 40,
+} as const
+
+export interface Box {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+}
+
+export interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+export type TipAnchor = { readonly kind: 'point'; readonly x: number; readonly y: number } | { readonly kind: 'element'; readonly box: Box }
+
+export type TipTone = 'plain' | 'warn'
+
+export type TipOwner = object
+
+export function anchorPlacement(anchor: Box, tip: Size, view: Size): { left: number; top: number } {
+  const maxLeft = Math.max(TOOLTIP_EDGE_PX, view.width - tip.width - TOOLTIP_EDGE_PX)
+  const centred = anchor.left + anchor.width / 2 - tip.width / 2
+  const left = Math.min(maxLeft, Math.max(TOOLTIP_EDGE_PX, centred))
+  const above = anchor.top - TOOLTIP_OFFSET_PX - tip.height
+  const top = above >= TOOLTIP_EDGE_PX ? above : anchor.top + anchor.height + TOOLTIP_OFFSET_PX
+  return { left, top }
+}
+
+export function pointFlips(cssX: number, viewWidth: number): boolean {
+  return cssX > viewWidth - TOOLTIP_FLIP_PX
+}
+
+function currentViewport(): Size {
+  return { width: window.innerWidth, height: window.innerHeight }
+}
+
+export class TipLayer {
+  private readonly node: HTMLDivElement
+  private readonly viewport: () => Size
+  private owner: TipOwner | null = null
+
+  constructor(node: HTMLDivElement, viewport: () => Size = currentViewport) {
+    this.node = node
+    this.viewport = viewport
+    this.node.hidden = true
+  }
+
+  owns(owner: TipOwner): boolean {
+    return this.owner === owner
+  }
+
+  show(owner: TipOwner, text: string, anchor: TipAnchor, tone: TipTone = 'plain'): void {
+    this.owner = owner
+    setText(this.node, text)
+    this.node.dataset.tone = tone
+    this.node.hidden = false
+    if (anchor.kind === 'point') {
+      this.placePoint(anchor.x, anchor.y)
+    } else {
+      this.placeAbove(anchor.box)
+    }
+  }
+
+  hide(owner: TipOwner): void {
+    if (this.owner !== owner) {
+      return
+    }
+    this.owner = null
+    this.node.hidden = true
+  }
+
+  private placePoint(cssX: number, cssY: number): void {
+    const flip = pointFlips(cssX, this.viewport().width)
+    this.node.dataset.anchor = 'point'
+    setStyle(this.node, 'left', `${cssX + (flip ? -TOOLTIP_OFFSET_PX : TOOLTIP_OFFSET_PX)}px`)
+    setStyle(this.node, 'top', `${cssY + TOOLTIP_OFFSET_PX}px`)
+    setStyle(this.node, 'transform', flip ? 'translateX(-100%)' : 'none')
+  }
+
+  private placeAbove(box: Box): void {
+    const size = { width: this.node.offsetWidth, height: this.node.offsetHeight }
+    const at = anchorPlacement(box, size, this.viewport())
+    this.node.dataset.anchor = 'element'
+    setStyle(this.node, 'left', `${at.left}px`)
+    setStyle(this.node, 'top', `${at.top}px`)
+    setStyle(this.node, 'transform', 'none')
+  }
+}
+
+export function createTipLayer(parent: HTMLElement): TipLayer {
+  const node = element('div', 'tooltip')
+  parent.append(node)
+  return new TipLayer(node)
+}
 
 export class BodyTooltip {
-  private readonly node: HTMLDivElement
+  private readonly layer: TipLayer
 
-  constructor(parent: HTMLElement) {
-    this.node = element('div', 'tooltip')
-    this.node.hidden = true
-    parent.append(this.node)
+  constructor(layer: TipLayer) {
+    this.layer = layer
   }
 
   show(text: string, cssX: number, cssY: number): void {
-    setText(this.node, text)
-    const flipLeft = cssX > window.innerWidth - 220
-    setStyle(this.node, 'left', `${cssX + (flipLeft ? -TOOLTIP_OFFSET_PX : TOOLTIP_OFFSET_PX)}px`)
-    setStyle(this.node, 'top', `${cssY + TOOLTIP_OFFSET_PX}px`)
-    setStyle(this.node, 'transform', flipLeft ? 'translateX(-100%)' : 'none')
-    if (this.node.hidden) {
-      this.node.hidden = false
-    }
+    this.layer.show(this, text, { kind: 'point', x: cssX, y: cssY })
   }
 
   hide(): void {
-    if (!this.node.hidden) {
-      this.node.hidden = true
+    this.layer.hide(this)
+  }
+}
+
+export function showElementTip(layer: TipLayer, el: HTMLElement): void {
+  const text = el.dataset.tip
+  if (!text) {
+    return
+  }
+  const tone: TipTone = el.dataset.tipTone === 'warn' ? 'warn' : 'plain'
+  layer.show(el, text, { kind: 'element', box: el.getBoundingClientRect() }, tone)
+}
+
+export function attachElementTip(layer: TipLayer, el: HTMLElement): void {
+  el.addEventListener('pointerenter', () => {
+    showElementTip(layer, el)
+  })
+  el.addEventListener('pointerleave', () => {
+    layer.hide(el)
+  })
+  el.addEventListener('focus', () => {
+    if (el.matches(':focus-visible')) {
+      showElementTip(layer, el)
     }
+  })
+  el.addEventListener('blur', () => {
+    layer.hide(el)
+  })
+}
+
+export function refreshElementTip(layer: TipLayer, el: HTMLElement): void {
+  if (!layer.owns(el)) {
+    return
+  }
+  if (el.dataset.tip) {
+    showElementTip(layer, el)
+  } else {
+    layer.hide(el)
   }
 }
 
