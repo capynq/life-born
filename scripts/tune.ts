@@ -50,6 +50,9 @@ function override(name: string, target: object, key: string): void {
 
 override('STAR_HIT', ACCRETION, 'starHitScale')
 override('STAR_STICK', ACCRETION, 'starStick')
+override('OLD_HIT', ACCRETION, 'oldHitFactor')
+override('SETTLE_START', ACCRETION, 'settleStart')
+override('SETTLE_END', ACCRETION, 'settleEnd')
 override('INFLOW_RATE', INFLOW, 'baseRate')
 override('MIN_WAVELENGTH', COSMIC, 'minWavelength')
 override('MAX_WAVELENGTH', COSMIC, 'maxWavelength')
@@ -590,6 +593,24 @@ function recordJson(r: SeedResult, record: LedgerRecord): Record<string, unknown
   }
 }
 
+function traceLine(r: SeedResult): string {
+  const snapshots = [...r.snapshots].map(([t, s]) => ({
+    t,
+    cap: s.cap,
+    dust: s.dust,
+    stars: s.stars,
+    stellar: s.stellar,
+    largestGalaxy: s.largestGalaxy,
+    largestStellar: s.largestStellar,
+    starsInHalos: s.starsInHalos,
+    bodies: s.bodies,
+    bh: s.masses.bh,
+    star: s.masses.star,
+  }))
+  const exits600 = r.records[0]?.ledger.starExits ?? []
+  return `lb-trace ${JSON.stringify({ seed: r.seed, collisions: r.log.map((c) => c.t), exits600, stepMs: r.stepMs, maxBlockMs: r.maxBlockMs, snapshots })}`
+}
+
 function runSeed(seed: number): SeedResult {
   const region = createGameRegion(seed, { disable: DISABLE })
   region.enqueue({ type: 'bang' })
@@ -894,7 +915,7 @@ function knobSummary(): string {
     `cosmic lambda[${COSMIC.minWavelength},${COSMIC.maxWavelength}] spectral ${COSMIC.spectralIndex} disp ${COSMIC.displacementRms} hubble ${COSMIC.hubbleFraction}`,
     `expansion lambda ${EXPANSION.lambda}`,
     `cap growth ${DUST_CAP.growth} ejecta floor ${DUST_CAP.ejectaSpeed} escape ${DUST_CAP.ejectaEscapeFactor}`,
-    `starHitScale ${ACCRETION.starHitScale} starStick ${ACCRETION.starStick}`,
+    `starHitScale ${ACCRETION.starHitScale} starStick ${ACCRETION.starStick} settle ${ACCRETION.settleStart}-${ACCRETION.settleEnd} oldHit ${ACCRETION.oldHitFactor}`,
     `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale} formMass ${BLACK_HOLE.formationMass} retain ${BLACK_HOLE.retain} jetSpeed ${BLACK_HOLE.jetSpeedFactor} jetSpread ${BLACK_HOLE.jetSpread} jetPrecess ${BLACK_HOLE.jetPrecess}`,
     `star-formation minDark ${STAR_FORMATION.minDarkMass} darkRadius ${STAR_FORMATION.darkRadius}`,
     `cooling minDark ${COOLING.minDarkMass} rateHz ${COOLING.rateHz} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
@@ -960,6 +981,7 @@ for (const seed of SEEDS) {
     console.log(`lb-ledger ${JSON.stringify(recordJson(result, record))}`)
   }
   console.log(`lb-survival ${JSON.stringify(result.survival)}`)
+  console.log(traceLine(result))
   if (TIME_FROM !== undefined) {
     console.log(
       `seed ${result.seed} window t>=${TIME_FROM}s steps ${result.windowSteps} mean ${result.windowStepMs.toFixed(3)} ms/step bodies ${result.end.bodies}`,

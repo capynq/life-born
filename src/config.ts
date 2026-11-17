@@ -43,6 +43,9 @@ export const ACCRETION = {
   freshAge: 3,
   starStick: 3,
   starHitScale: 0.03,
+  settleStart: 30,
+  settleEnd: 90,
+  oldHitFactor: 1,
   dustDust: 'merge' as 'merge' | 'none',
 } as const
 

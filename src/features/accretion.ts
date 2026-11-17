@@ -135,6 +135,22 @@ const starDust: InteractionHandler = (region, star, dust) => {
   absorb(region, star, dust)
 }
 
+export function settleFactor(age: number): number {
+  if (age <= ACCRETION.settleStart) {
+    return 1
+  }
+  if (age >= ACCRETION.settleEnd) {
+    return ACCRETION.oldHitFactor
+  }
+  const t = (age - ACCRETION.settleStart) / (ACCRETION.settleEnd - ACCRETION.settleStart)
+  const s = t * t * (3 - 2 * t)
+  return 1 + (ACCRETION.oldHitFactor - 1) * s
+}
+
+export function starContactScale(ageA: number, ageB: number): number {
+  return ACCRETION.starHitScale * Math.sqrt(settleFactor(ageA) * settleFactor(ageB))
+}
+
 function starCollisionLog(region: Region, i: number, j: number, x: number, y: number): StarCollisionLog {
   const { bodies } = region
   let holeDistance = Infinity
@@ -153,7 +169,7 @@ function starCollisionLog(region: Region, i: number, j: number, x: number, y: nu
 
 const starStar: InteractionHandler = (region, i, j) => {
   const { bodies } = region
-  if (Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i]) > ACCRETION.starHitScale * (bodies.radius[i] + bodies.radius[j])) {
+  if (Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i]) > starContactScale(bodies.age[i], bodies.age[j]) * (bodies.radius[i] + bodies.radius[j])) {
     return
   }
   const mi = bodies.mass[i]
