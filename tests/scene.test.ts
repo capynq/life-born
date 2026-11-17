@@ -87,6 +87,15 @@ describe('parseParams', () => {
     })
   })
 
+  test('a bare autobang flag turns the bang on', () => {
+    expect(parseParams('?seed=1&autobang&speed=20', () => 7).autobang).toBe(true)
+  })
+
+  test('autobang=0 and autobang=false leave the bang off', () => {
+    expect(parseParams('?autobang=0', () => 7).autobang).toBe(false)
+    expect(parseParams('?autobang=false', () => 7).autobang).toBe(false)
+  })
+
   test('falls back to the random seed and clamps speed', () => {
     const params = parseParams('?seed=abc&speed=99', () => 7)
     expect(params.seed).toBe(7)

@@ -17,7 +17,7 @@ export function parseParams(search: string, randomSeed: () => number): Params {
   const seed = rawSeed !== null && /^\d+$/.test(rawSeed) && Number(rawSeed) <= MAX_SEED ? Number(rawSeed) : randomSeed()
 
   const rawAutobang = query.get('autobang')
-  const autobang = rawAutobang === '1' || rawAutobang === 'true'
+  const autobang = rawAutobang !== null && rawAutobang !== '0' && rawAutobang !== 'false'
 
   const rawSpeed = query.get('speed')
   const parsedSpeed = rawSpeed === null || rawSpeed.trim() === '' ? Number.NaN : Number(rawSpeed)
