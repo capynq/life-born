@@ -16,6 +16,7 @@ import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './
 import { runProfileLab } from './bench/profileLab'
 import { runGravityLab } from './bench/gravityLab'
 import { runStellarLab } from './bench/stellarLab'
+import { runSystemsLab } from './bench/systemsLab'
 import { effectsFor } from './render/effects'
 import { actionForKey, type Action } from './ui/actions'
 import { cardLines, describe as describeBody } from './ui/describe'
@@ -114,6 +115,10 @@ function start(): void {
   }
   if (params.lab === 'stellar') {
     runStellarLab()
+    return
+  }
+  if (params.lab === 'systems') {
+    runSystemsLab()
     return
   }
   const client = SimClient.create(params.seed)

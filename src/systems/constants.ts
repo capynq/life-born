@@ -1,0 +1,12 @@
+export const WORLD_PER_X = 1
+export const AU_PER_X = 2.7
+export const P0 = 600
+export const MIN_PERIOD = 20
+export const MOON_P0 = 30
+export const MOON_XM_REF = 0.05
+export const MOON_MIN_PERIOD = 10
+export const LRU_CAPACITY = 512
+export const T_EQ_K = 278
+export const LAVA_K = 1000
+export const FROZEN_K = 200
+export const SUPER_EARTH_MASS = 2.5
