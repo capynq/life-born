@@ -1,4 +1,5 @@
 import { Kind } from '../sim/bodies'
+import type { AutoGravity } from '../sim/autoGravity'
 import { createGameRegion } from '../worker/simHost'
 import { Profiler } from './profiler'
 
@@ -33,6 +34,8 @@ export interface ProfileRun {
   runtime: string
   checkpoints: ProfileCheckpoint[]
   stopReason?: string
+  gravityThreads: number
+  pooledEvaluations: number
 }
 
 export interface ProfileOptions {
@@ -44,6 +47,7 @@ export interface ProfileOptions {
   checkpointS?: number
   stopMeanMs?: number
   wallLimitS?: number
+  threads?: number
 }
 
 export interface ProfileStart {
@@ -75,7 +79,7 @@ function countKinds(kind: Uint8Array, count: number): { dust: number; stars: num
 
 export function runProfile(options: ProfileOptions): ProfileRun {
   const clock = options.clock ?? (() => performance.now())
-  const region = createGameRegion(options.seed)
+  const region = createGameRegion(options.seed, { threads: options.threads ?? 0 })
   const profiler = new Profiler(clock)
   region.profiler = profiler
   region.enqueue({ type: 'bang' })
@@ -131,7 +135,13 @@ export function runProfile(options: ProfileOptions): ProfileRun {
     }
   }
 
+  const gravity = region.solver as AutoGravity
+  const gravityThreads = gravity.helperCount
+  const pooledEvaluations = gravity.pooledEvaluations
+  gravity.dispose()
   return {
+    gravityThreads,
+    pooledEvaluations,
     seed: options.seed,
     duration: options.duration,
     dt,

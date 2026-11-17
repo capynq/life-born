@@ -59,18 +59,21 @@ function absorb(region: Region, keep: number, victim: number): number {
   return bodies.indexOf(keepId)
 }
 
-function heavierFirst(bodies: Bodies, i: number, j: number): [number, number] {
+function iIsHeavier(bodies: Bodies, i: number, j: number): boolean {
   const mi = bodies.mass[i]
   const mj = bodies.mass[j]
   if (mi !== mj) {
-    return mi > mj ? [i, j] : [j, i]
+    return mi > mj
   }
-  return bodies.id[i] < bodies.id[j] ? [i, j] : [j, i]
+  return bodies.id[i] < bodies.id[j]
 }
 
 function mergeHeavier(region: Region, i: number, j: number): void {
-  const [keep, victim] = heavierFirst(region.bodies, i, j)
-  absorb(region, keep, victim)
+  if (iIsHeavier(region.bodies, i, j)) {
+    absorb(region, i, j)
+  } else {
+    absorb(region, j, i)
+  }
 }
 
 const absorbFirst: InteractionHandler = (region, keep, victim) => {
@@ -129,8 +132,7 @@ const dustPair: InteractionHandler = (region, i, j) => {
     dampRelativeVelocity(bodies, i, j, ACCRETION.damp)
     return
   }
-  const [keep, victim] = heavierFirst(bodies, i, j)
-  const survivor = absorb(region, keep, victim)
+  const survivor = iIsHeavier(bodies, i, j) ? absorb(region, i, j) : absorb(region, j, i)
   if (shouldIgnite(region.bodies, survivor)) {
     ignite(region, survivor, 'accretion')
   }

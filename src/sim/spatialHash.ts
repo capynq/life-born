@@ -4,6 +4,7 @@ const MIN_TABLE = 16
 const EMPTY = -1
 const HASH_MUL_X = 0x9e3779b1
 const HASH_MUL_Y = 0x85ebca6b
+const KEY_SCALE = 2 ** 26
 
 export function overlaps(b: Bodies, i: number, j: number): boolean {
   const dx = b.x[i] - b.x[j]
@@ -50,6 +51,7 @@ export class SpatialHash {
   private pairA: Uint32Array = new Uint32Array(0)
   private pairB: Uint32Array = new Uint32Array(0)
   private order: Uint32Array = new Uint32Array(0)
+  private keys: Float64Array = new Float64Array(0)
   private pairCount = 0
   private tableMask = 0
 
@@ -258,15 +260,36 @@ export class SpatialHash {
 
   private sortedPairs(): Uint32Array {
     const m = this.pairCount
-    this.order = ensureUint32(this.order, m)
-    const order = this.order.subarray(0, m)
     const a = this.pairA
     const bb = this.pairB
+    const result = new Uint32Array(m * 2)
+    let maxB = 0
+    for (let k = 0; k < m; k++) {
+      if (bb[k] > maxB) {
+        maxB = bb[k]
+      }
+    }
+    if (maxB < KEY_SCALE) {
+      this.keys = ensureFloat64(this.keys, m)
+      const keys = this.keys.subarray(0, m)
+      for (let k = 0; k < m; k++) {
+        keys[k] = a[k] * KEY_SCALE + bb[k]
+      }
+      keys.sort()
+      for (let k = 0; k < m; k++) {
+        const key = keys[k]
+        const first = Math.floor(key / KEY_SCALE)
+        result[2 * k] = first
+        result[2 * k + 1] = key - first * KEY_SCALE
+      }
+      return result
+    }
+    this.order = ensureUint32(this.order, m)
+    const order = this.order.subarray(0, m)
     for (let k = 0; k < m; k++) {
       order[k] = k
     }
     order.sort((p, q) => a[p] - a[q] || bb[p] - bb[q])
-    const result = new Uint32Array(m * 2)
     for (let k = 0; k < m; k++) {
       const p = order[k]
       result[2 * k] = a[p]

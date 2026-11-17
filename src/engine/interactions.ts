@@ -10,23 +10,30 @@ interface Entry {
 }
 
 export class InteractionTable {
-  private readonly entries = new Map<string, Entry>()
+  private stride = 0
+  private table: (Entry | undefined)[] = []
 
   set(kindA: number, kindB: number, handler: InteractionHandler): void {
-    this.entries.set(InteractionTable.key(kindA, kindB), { a: kindA, b: kindB, handler })
+    const hi = kindA <= kindB ? kindB : kindA
+    if (hi >= this.stride) {
+      this.grow(hi + 1)
+    }
+    const lo = kindA <= kindB ? kindA : kindB
+    this.table[lo * this.stride + hi] = { a: kindA, b: kindB, handler }
   }
 
   get(kindA: number, kindB: number): InteractionHandler | undefined {
-    return this.entries.get(InteractionTable.key(kindA, kindB))?.handler
+    return this.entry(kindA, kindB)?.handler
   }
 
   resolve(region: Region, i: number, j: number): boolean {
     const bodies: Bodies = region.bodies
-    const entry = this.entries.get(InteractionTable.key(bodies.kind[i], bodies.kind[j]))
+    const kindI = bodies.kind[i]
+    const entry = this.entry(kindI, bodies.kind[j])
     if (!entry) {
       return false
     }
-    if (bodies.kind[i] === entry.a) {
+    if (kindI === entry.a) {
       entry.handler(region, i, j)
     } else {
       entry.handler(region, j, i)
@@ -34,7 +41,27 @@ export class InteractionTable {
     return true
   }
 
-  private static key(kindA: number, kindB: number): string {
-    return kindA <= kindB ? `${kindA}:${kindB}` : `${kindB}:${kindA}`
+  private entry(kindA: number, kindB: number): Entry | undefined {
+    const hi = kindA <= kindB ? kindB : kindA
+    if (hi >= this.stride) {
+      return undefined
+    }
+    const lo = kindA <= kindB ? kindA : kindB
+    return this.table[lo * this.stride + hi]
+  }
+
+  private grow(size: number): void {
+    const previous = this.table
+    const oldStride = this.stride
+    this.stride = size
+    this.table = new Array<Entry | undefined>(size * size)
+    for (let lo = 0; lo < oldStride; lo++) {
+      for (let hi = lo; hi < oldStride; hi++) {
+        const entry = previous[lo * oldStride + hi]
+        if (entry !== undefined) {
+          this.table[lo * size + hi] = entry
+        }
+      }
+    }
   }
 }

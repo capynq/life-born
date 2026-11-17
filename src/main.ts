@@ -16,7 +16,7 @@ import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
 import { Hud } from './ui/hud'
 import { attachInput, startsUniverse } from './ui/input'
-import { parseParams, parseWorldParams, syncSeedUrl } from './ui/params'
+import { parseParams, parseThreads, parseWorldParams, syncSeedUrl } from './ui/params'
 import { Breadcrumb, breadcrumbParts, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
 import { runProfileLab } from './bench/profileLab'
@@ -176,7 +176,7 @@ function start(): void {
     return
   }
   const world = parseWorldParams(location.search)
-  const client = SimClient.create(params.seed, { world })
+  const client = SimClient.create(params.seed, { world, threads: parseThreads(location.search) })
   const clock = new FrameClock()
   client.onFrame = (frame) => {
     clock.push(frame)
@@ -1459,10 +1459,14 @@ function start(): void {
         selectBody(id: number, follow: boolean): boolean
         bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; rogueIdx: number; x: number; y: number }>
         diveIn(): void
+        gravityThreads(): number
+        gravityPooled(): number
       }
     }
     scene.borders.statsEnabled = true
     debugWindow.__lifeborn = {
+      gravityThreads: () => client.stats.gravityThreads ?? 0,
+      gravityPooled: () => client.stats.gravityPooled ?? 0,
       borderStats: () => scene.borders.lastStats().map((s) => ({ ...s })),
       galaxyAnchor: (): { x: number; y: number } | null => {
         if (galaxySel === null) {

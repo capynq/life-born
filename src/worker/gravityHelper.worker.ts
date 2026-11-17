@@ -1,0 +1,43 @@
+import { BarnesHutGravity } from '../sim/barnesHut'
+import { CTRL, type HelperInit } from '../sim/gravityPool'
+
+const SPIN_LIMIT = 4000
+
+const scope = self as unknown as { onmessage: ((event: MessageEvent<HelperInit>) => void) | null }
+
+scope.onmessage = (event: MessageEvent<HelperInit>): void => {
+  const { index, ctrl, params, view } = event.data
+  const solver = new BarnesHutGravity(view.theta, { quadrupole: view.quadrupole, leafSize: view.leafSize })
+  solver.adoptShared(view)
+  let seen = Atomics.load(ctrl, CTRL.SEQ)
+  Atomics.add(ctrl, CTRL.READY, 1)
+  Atomics.notify(ctrl, CTRL.READY)
+  for (;;) {
+    let current = Atomics.load(ctrl, CTRL.SEQ)
+    for (let spin = 0; spin < SPIN_LIMIT && current === seen; spin++) {
+      current = Atomics.load(ctrl, CTRL.SEQ)
+    }
+    while (current === seen) {
+      Atomics.wait(ctrl, CTRL.SEQ, seen)
+      current = Atomics.load(ctrl, CTRL.SEQ)
+    }
+    seen = current
+    if (Atomics.load(ctrl, CTRL.STOP) !== 0) {
+      return
+    }
+    try {
+      solver.solveLeaves(
+        ctrl[CTRL.CHUNK + 2 * index],
+        ctrl[CTRL.CHUNK + 2 * index + 1],
+        params[0],
+        params[1],
+        view.outAx,
+        view.outAy,
+      )
+    } catch {
+      Atomics.store(ctrl, CTRL.FAILED, 1)
+    }
+    Atomics.add(ctrl, CTRL.DONE, 1)
+    Atomics.notify(ctrl, CTRL.DONE)
+  }
+}

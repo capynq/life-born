@@ -13,13 +13,13 @@ type TransportFactory = (onMessage: (message: FromWorker) => void) => Transport
 
 const EMPTY_STATS: FrameStats = { stepMs: 0, stepsThisTick: 0 }
 
-function createWorkerTransport(seed: number, world: WorldParams | undefined): TransportFactory {
+function createWorkerTransport(seed: number, world: WorldParams | undefined, threads: number | undefined): TransportFactory {
   return (onMessage) => {
     const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
       onMessage(event.data)
     }
-    worker.postMessage({ type: 'init', seed, world }, [])
+    worker.postMessage({ type: 'init', seed, world, threads }, [])
     return {
       send(message, transfer) {
         worker.postMessage(message, transfer)
@@ -49,10 +49,10 @@ function createInlineTransport(seed: number, world: WorldParams | undefined): Tr
 }
 
 export class SimClient {
-  static create(seed: number, options: { inline?: boolean; world?: WorldParams } = {}): SimClient {
+  static create(seed: number, options: { inline?: boolean; world?: WorldParams; threads?: number } = {}): SimClient {
     if (!options.inline && typeof Worker !== 'undefined') {
       try {
-        return new SimClient(seed, createWorkerTransport(seed, options.world))
+        return new SimClient(seed, createWorkerTransport(seed, options.world, options.threads))
       } catch {
         return new SimClient(seed, createInlineTransport(seed, options.world))
       }

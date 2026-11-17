@@ -43,10 +43,12 @@ if (useBun) {
     runtime: `bun ${Bun.version}`,
     checkpointS: numberEnv('CHECKPOINT'),
     stopMeanMs: numberEnv('STOP_MS'),
+    threads: numberEnv('THREADS'),
     wallLimitS: numberEnv('WALL_S'),
     onCheckpoint: (cp) => console.log(formatCheckpointLine(cp)),
   })
   console.log(formatProfile(run))
+  console.log(`gravity threads=${run.gravityThreads} pooled evaluations=${run.pooledEvaluations}`)
 } else {
   const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   const url = `http://localhost:5173/?lab=profile&seed=${seed}&duration=${duration}`

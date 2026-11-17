@@ -1,20 +1,9 @@
-export const SPEED_LADDER: readonly number[] = [0.25, 0.5, 1, 2, 4, 8, 12, 16, 20]
-export const MIN_SPEED = SPEED_LADDER[0]
-export const MAX_SPEED = SPEED_LADDER[SPEED_LADDER.length - 1]
-export const DEFAULT_SPEED = 1
+import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
+
+export { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung }
+
 export const LAG_RATIO = 0.85
 export const LAG_HOLD_MS = 2000
-
-/* Distance ties go to the slower rung: strict comparison keeps the first (lowest) match. */
-export function snapToRung(value: number): number {
-  let best = SPEED_LADDER[0]
-  for (const rung of SPEED_LADDER) {
-    if (Math.abs(rung - value) < Math.abs(best - value)) {
-      best = rung
-    }
-  }
-  return best
-}
 
 export function speedFromSearch(search: string): number {
   const raw = new URLSearchParams(search).get('speed')
@@ -76,13 +65,22 @@ export class SpeedControl {
     this.setRate(SPEED_LADDER[Math.min(SPEED_LADDER.length - 1, index + 1)])
   }
 
-  private rungIndex(): number {
-    return SPEED_LADDER.indexOf(snapToRung(this.effective))
+  setRate(value: number): void {
+    const rung = snapToRung(value)
+    this.current = rung
+    this.last = rung
   }
 
-  private setRate(next: number): void {
-    this.current = next
-    this.last = next
+  reset(): void {
+    if (this.current > 0) {
+      this.setRate(DEFAULT_SPEED)
+      return
+    }
+    this.last = DEFAULT_SPEED
+  }
+
+  private rungIndex(): number {
+    return SPEED_LADDER.indexOf(snapToRung(this.effective))
   }
 }
 

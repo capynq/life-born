@@ -18,15 +18,20 @@ import type { SimEvent } from '../engine/events'
 import { fuelOf } from '../features/stellarFuel'
 import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
 import { Kind } from '../sim/bodies'
+import { MAX_SPEED } from '../speedLadder'
 import type { FrameData, FrameStats, ToWorker, WorldParams } from './protocol'
 
 export interface GameRegionOptions {
   disable?: string[]
+  threads?: number
+  parallelMinMassive?: number
 }
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
   const off = new Set(options.disable ?? [])
-  const region = new Region(seed, GAME_SIM, { solver: new AutoGravity(TREE_THRESHOLD, GAME_SIM.theta) })
+  const region = new Region(seed, GAME_SIM, {
+    solver: new AutoGravity(TREE_THRESHOLD, GAME_SIM.theta, { threads: options.threads, parallelMinMassive: options.parallelMinMassive }),
+  })
   const features: Feature[] = [
     cosmicBangFeature,
     expansionFeature(),
@@ -58,6 +63,7 @@ export interface SimHostOptions {
   maxStepsPerTick?: number
   budgetMs?: number
   clock?: () => number
+  threads?: number
 }
 
 export interface TickResult {
@@ -71,10 +77,14 @@ type FrameArrays = Pick<
   'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'radius' | 'mass' | 'flags' | 'age' | 'life' | 'sysId' | 'sysMask' | 'sysCut' | 'rogueIdx'
 >
 
-const MAX_SPEED = 20
+const MAX_STEPS_PER_TICK = 128
 const FRAME_POOL_LIMIT = 3
 const ACCUMULATOR_EPSILON = 1e-12
 const SMOOTHING_MS = 1000
+const FRAME_HZ = 60
+const FAST_FRAME_HZ = 30
+const FAST_FRAME_ABOVE = 16
+const SLICE_MS = 8
 
 export class Smoother {
   private value: number | null = null
@@ -148,17 +158,62 @@ export interface TickLoop {
   stop(): void
 }
 
-export function startTickLoop(host: SimHost, emit: (result: TickResult) => void, intervalMs = 16): TickLoop {
+function frameIntervalMs(speed: number): number {
+  return 1000 / (speed > FAST_FRAME_ABOVE ? FAST_FRAME_HZ : FRAME_HZ)
+}
+
+export function startTickLoop(host: SimHost, emit: (result: TickResult) => void): TickLoop {
+  const channel = typeof MessageChannel === 'undefined' ? null : new MessageChannel()
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let stopped = false
   let last = performance.now()
-  const timer = setInterval(() => {
+  let nextFrameAt = last
+
+  const yieldNow = (): void => {
+    if (channel !== null) {
+      channel.port2.postMessage(null)
+    } else {
+      timer = setTimeout(pump, 0)
+    }
+  }
+
+  const pump = (): void => {
+    timer = null
+    if (stopped) {
+      return
+    }
     const now = performance.now()
     const realMs = now - last
     last = now
-    emit(host.tick(realMs))
-  }, intervalMs)
+    const backlog = host.advance(realMs, SLICE_MS)
+    if (now >= nextFrameAt) {
+      emit(host.snapshot())
+      nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed), now)
+    }
+    if (backlog) {
+      yieldNow()
+      return
+    }
+    const untilFrame = nextFrameAt - performance.now()
+    timer = setTimeout(pump, Math.max(0, Math.min(untilFrame, host.msUntilNextStep())))
+  }
+
+  if (channel !== null) {
+    channel.port1.onmessage = (): void => {
+      pump()
+    }
+  }
+  yieldNow()
+
   return {
     stop: () => {
-      clearInterval(timer)
+      stopped = true
+      if (timer !== null) {
+        clearTimeout(timer)
+        timer = null
+      }
+      channel?.port1.close()
+      channel?.port2.close()
     },
   }
 }
@@ -173,17 +228,28 @@ export class SimHost {
   private readonly stepSmoother = new Smoother(SMOOTHING_MS)
   private readonly speedSmoother = new Smoother(SMOOTHING_MS)
   private accumulator = 0
+  private windowRealMs = 0
+  private windowSteps = 0
+  private windowStepMs = 0
   private readonly pool: FrameData[] = []
   private readonly jetLastAt = new Map<number, number>()
 
   constructor(options: SimHostOptions) {
-    this.maxStepsPerTick = options.maxStepsPerTick ?? 24
+    this.maxStepsPerTick = options.maxStepsPerTick ?? MAX_STEPS_PER_TICK
     this.budgetMs = options.budgetMs ?? 13
     this.clock = options.clock ?? (() => performance.now())
     if (options.world !== undefined) {
       Object.assign(WORLD, options.world)
     }
-    this.region = createGameRegion(options.seed)
+    this.region = createGameRegion(options.seed, { threads: options.threads ?? 0 })
+  }
+
+  get gravityThreads(): number {
+    return (this.region.solver as AutoGravity).helperCount
+  }
+
+  get gravityPooled(): number {
+    return (this.region.solver as AutoGravity).pooledEvaluations
   }
 
   handle(message: ToWorker): void {
@@ -204,7 +270,7 @@ export class SimHost {
     }
   }
 
-  tick(realMs: number): TickResult {
+  advance(realMs: number, budgetMs: number = this.budgetMs): boolean {
     const { region } = this
     const dt = region.config.dt
     const rate = clampSpeed(this.speed)
@@ -213,14 +279,14 @@ export class SimHost {
 
     this.accumulator = Math.min(this.accumulator + (elapsedReal / 1000) * rate, stepCap)
 
-    const timed = Number.isFinite(this.budgetMs)
+    const timed = Number.isFinite(budgetMs)
     const start = this.clock()
     let steps = 0
     while (
       rate > 0 &&
       steps < this.maxStepsPerTick &&
       this.accumulator >= dt - ACCUMULATOR_EPSILON &&
-      (!timed || this.clock() - start < this.budgetMs)
+      (!timed || this.clock() - start < budgetMs)
     ) {
       region.step()
       this.accumulator -= dt
@@ -228,6 +294,23 @@ export class SimHost {
     }
     const elapsedSteps = this.clock() - start
 
+    this.windowRealMs += elapsedReal
+    this.windowSteps += steps
+    this.windowStepMs += elapsedSteps
+    return rate > 0 && this.accumulator >= dt - ACCUMULATOR_EPSILON
+  }
+
+  msUntilNextStep(): number {
+    const rate = clampSpeed(this.speed)
+    if (rate <= 0) {
+      return Infinity
+    }
+    return Math.max(0, ((this.region.config.dt - this.accumulator) / rate) * 1000)
+  }
+
+  snapshot(): TickResult {
+    const { region } = this
+    const dt = region.config.dt
     const drained = region.events.drain()
     const frame = this.acquireFrame(region.bodies.count)
     this.fillFrame(frame)
@@ -235,17 +318,29 @@ export class SimHost {
     frame.time = region.time
     frame.steps = region.steps
     frame.epoch = bangEpoch(region)
-    frame.speed = rate
-    const rawEffective = realMs > 0 ? (steps * dt) / (realMs / 1000) : 0
-    frame.effectiveSpeed = this.speedSmoother.push(rawEffective, elapsedReal)
+    frame.speed = clampSpeed(this.speed)
+    const windowMs = this.windowRealMs
+    const rawEffective = windowMs > 0 ? (this.windowSteps * dt) / (windowMs / 1000) : 0
+    frame.effectiveSpeed = this.speedSmoother.push(rawEffective, windowMs)
     const stepMs =
-      steps > 0 ? this.stepSmoother.push(elapsedSteps / steps, elapsedReal) : this.stepSmoother.current()
+      this.windowSteps > 0
+        ? this.stepSmoother.push(this.windowStepMs / this.windowSteps, windowMs)
+        : this.stepSmoother.current()
+    const stepsThisTick = this.windowSteps
+    this.windowRealMs = 0
+    this.windowSteps = 0
+    this.windowStepMs = 0
 
     return {
       frame,
       events: drained,
-      stats: { stepMs, stepsThisTick: steps },
+      stats: { stepMs, stepsThisTick, gravityThreads: this.gravityThreads, gravityPooled: this.gravityPooled },
     }
+  }
+
+  tick(realMs: number): TickResult {
+    this.advance(realMs)
+    return this.snapshot()
   }
 
   private acquireFrame(count: number): FrameData {

@@ -9,6 +9,8 @@ interface CollisionState {
   hash: SpatialHash
 }
 
+const KIND_SLOTS = 256
+
 function hashOf(region: Region): SpatialHash {
   const state = region.state<CollisionState>('collisions', () => ({ hash: new SpatialHash(COLLISION.cellSize) }))
   if (!(state.hash instanceof SpatialHash)) {
@@ -33,10 +35,19 @@ function mergeSortedPairs(lists: Uint32Array[]): Uint32Array {
   return out
 }
 
+function collidableTable(region: Region): Uint8Array {
+  const table = new Uint8Array(KIND_SLOTS)
+  for (let kind = 0; kind < KIND_SLOTS; kind++) {
+    table[kind] = region.kinds.get(kind)?.collidable === true ? 1 : 0
+  }
+  return table
+}
+
 export function contactPairs(region: Region): Uint32Array {
   const { bodies } = region
   const hash = hashOf(region)
-  const collidable = (i: number): boolean => region.kinds.get(bodies.kind[i])?.collidable === true
+  const table = collidableTable(region)
+  const collidable = (i: number): boolean => table[bodies.kind[i]] === 1
   if (ACCRETION.dustDust === 'merge') {
     return hash.findOverlaps(bodies, collidable, null)
   }

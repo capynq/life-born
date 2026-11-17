@@ -30,6 +30,7 @@ const RATE_EPSILON = 1e-12
 
 export class Scheduler {
   readonly stats = new Map<string, SystemStats>()
+  recordStats = false
   private readonly systems: System[] = []
   private readonly accumulators = new Map<string, number>()
 
@@ -72,6 +73,10 @@ export class Scheduler {
   }
 
   private invoke(system: System, region: Region, dt: number, profiler: StepProfiler | null): void {
+    if (profiler === null && !this.recordStats) {
+      system.update(region, dt)
+      return
+    }
     if (profiler !== null) {
       profiler.begin(system.id)
     }

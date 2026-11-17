@@ -13,7 +13,7 @@ interface HaloDragKick {
   gas: number
   dvx: number
   dvy: number
-  dark: number[]
+  dark: Int32Array
   darkMass: number
 }
 

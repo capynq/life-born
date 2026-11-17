@@ -125,9 +125,9 @@ describe('PortraitSurface seasons', () => {
 
 describe('speed and HUD labels', () => {
   test('the ?speed= param clamps to the game maximum', () => {
-    expect(MAX_SPEED).toBe(20)
-    expect(parseParams('?speed=50', () => 1).speed).toBe(MAX_SPEED)
-    expect(parseParams('?speed=12', () => 1).speed).toBe(12)
+    expect(MAX_SPEED).toBe(64)
+    expect(parseParams('?speed=99', () => 1).speed).toBe(MAX_SPEED)
+    expect(parseParams('?speed=16', () => 1).speed).toBe(16)
   })
 
   test('EFF shows one decimal below 10x and an integer from 10x up', () => {

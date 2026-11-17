@@ -1,3 +1,4 @@
+import { defaultHelperCount } from '../sim/gravityPool'
 import { frameTransferables, type FromWorker, type ToWorker, type WorldParams } from './protocol'
 import { SimHost, startTickLoop } from './simHost'
 
@@ -14,8 +15,8 @@ function post(message: FromWorker): void {
   scope.postMessage(message, transfer)
 }
 
-function start(seed: number, world: WorldParams | undefined): void {
-  const created = new SimHost({ seed, world })
+function start(seed: number, world: WorldParams | undefined, threads: number | undefined): void {
+  const created = new SimHost({ seed, world, threads: threads ?? defaultHelperCount() })
   host = created
   for (const message of buffered.splice(0)) {
     created.handle(message)
@@ -30,7 +31,7 @@ scope.onmessage = (event: MessageEvent<ToWorker>): void => {
   const message = event.data
   if (message.type === 'init') {
     if (!host) {
-      start(message.seed, message.world)
+      start(message.seed, message.world, message.threads)
     }
     return
   }

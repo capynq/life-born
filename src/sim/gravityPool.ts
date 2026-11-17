@@ -1,0 +1,164 @@
+import type { BarnesHutGravity, SharedTreeArrays } from './barnesHut'
+
+export interface SharedView {
+  theta: number
+  quadrupole: boolean
+  leafSize: number
+  tree: SharedTreeArrays
+  outAx: Float64Array
+  outAy: Float64Array
+}
+
+export interface HelperInit {
+  type: 'init'
+  index: number
+  ctrl: Int32Array
+  params: Float64Array
+  view: SharedView
+}
+
+export const MAX_HELPERS = 3
+export const CTRL = { SEQ: 0, DONE: 1, READY: 2, FAILED: 3, STOP: 4, CHUNK: 8 } as const
+const CTRL_LENGTH = CTRL.CHUNK + 2 * MAX_HELPERS
+const SPIN_LIMIT = 4000
+const START_LIMIT_MS = 10000
+const WAIT_LIMIT_MS = 10000
+const WAIT_SLICE_MS = 200
+
+export function defaultHelperCount(): number {
+  const cores = typeof navigator === 'undefined' ? 2 : (navigator.hardwareConcurrency ?? 2)
+  return Math.min(MAX_HELPERS, Math.max(1, cores - 2))
+}
+
+export function canUseGravityPool(): boolean {
+  const scope = globalThis as { crossOriginIsolated?: boolean; window?: unknown }
+  return (
+    typeof SharedArrayBuffer !== 'undefined' &&
+    typeof Atomics !== 'undefined' &&
+    typeof Worker !== 'undefined' &&
+    typeof scope.window === 'undefined' &&
+    scope.crossOriginIsolated !== false
+  )
+}
+
+export class GravityPool {
+  dispatches = 0
+  pooledEvaluations = 0
+  private alive = true
+  private closed = false
+  private readonly helpers: number
+  private readonly bounds = new Int32Array(MAX_HELPERS + 2)
+  private readonly workers: Worker[]
+  private readonly view: SharedView
+  private readonly ctrl: Int32Array
+  private readonly params: Float64Array
+  private readonly startDeadline: number
+
+  private constructor(view: SharedView, ctrl: Int32Array, params: Float64Array, workers: Worker[]) {
+    this.view = view
+    this.ctrl = ctrl
+    this.params = params
+    this.workers = workers
+    this.helpers = workers.length
+    this.startDeadline = performance.now() + START_LIMIT_MS
+  }
+
+  static start(view: SharedView, helpers: number): GravityPool | null {
+    if (!canUseGravityPool() || helpers < 1) {
+      return null
+    }
+    const count = Math.min(MAX_HELPERS, helpers)
+    const ctrl = new Int32Array(new SharedArrayBuffer(CTRL_LENGTH * Int32Array.BYTES_PER_ELEMENT))
+    const params = new Float64Array(new SharedArrayBuffer(2 * Float64Array.BYTES_PER_ELEMENT))
+    const workers: Worker[] = []
+    try {
+      for (let j = 0; j < count; j++) {
+        const worker = new Worker(new URL('../worker/gravityHelper.worker.ts', import.meta.url), { type: 'module' })
+        const init: HelperInit = { type: 'init', index: j, ctrl, params, view }
+        worker.postMessage(init)
+        workers.push(worker)
+        ;(worker as unknown as { unref?: () => void }).unref?.()
+      }
+    } catch {
+      for (const worker of workers) {
+        worker.terminate()
+      }
+      return null
+    }
+    return new GravityPool(view, ctrl, params, workers)
+  }
+
+  get helperCount(): number {
+    return this.helpers
+  }
+
+  get ready(): boolean {
+    return Atomics.load(this.ctrl, CTRL.READY) >= this.helpers
+  }
+
+  run(solver: BarnesHutGravity, G: number, eps2: number): boolean {
+    if (!this.alive || !solver.matches(this.view)) {
+      return false
+    }
+    if (!this.ready) {
+      if (performance.now() > this.startDeadline) {
+        this.alive = false
+      }
+      return false
+    }
+    const ctrl = this.ctrl
+    const bounds = solver.leafBounds(this.helpers + 1, this.bounds)
+    for (let j = 0; j < this.helpers; j++) {
+      ctrl[CTRL.CHUNK + 2 * j] = bounds[j + 1]
+      ctrl[CTRL.CHUNK + 2 * j + 1] = bounds[j + 2]
+    }
+    this.params[0] = G
+    this.params[1] = eps2
+    Atomics.store(ctrl, CTRL.DONE, 0)
+    Atomics.add(ctrl, CTRL.SEQ, 1)
+    Atomics.notify(ctrl, CTRL.SEQ)
+    this.dispatches++
+    solver.solveLeaves(bounds[0], bounds[1], G, eps2, this.view.outAx, this.view.outAy)
+    if (!this.awaitDone() || Atomics.load(ctrl, CTRL.FAILED) !== 0) {
+      this.alive = false
+      return false
+    }
+    this.pooledEvaluations++
+    return true
+  }
+
+  close(): void {
+    if (this.closed) {
+      return
+    }
+    this.closed = true
+    this.alive = false
+    Atomics.store(this.ctrl, CTRL.STOP, 1)
+    Atomics.add(this.ctrl, CTRL.SEQ, 1)
+    Atomics.notify(this.ctrl, CTRL.SEQ)
+    for (const worker of this.workers) {
+      worker.terminate()
+    }
+  }
+
+  private awaitDone(): boolean {
+    const ctrl = this.ctrl
+    const target = this.helpers
+    for (let spin = 0; spin < SPIN_LIMIT; spin++) {
+      if (Atomics.load(ctrl, CTRL.DONE) >= target) {
+        return true
+      }
+    }
+    const limit = performance.now() + WAIT_LIMIT_MS
+    for (;;) {
+      const seen = Atomics.load(ctrl, CTRL.DONE)
+      if (seen >= target) {
+        return true
+      }
+      if (performance.now() >= limit) {
+        return false
+      }
+      Atomics.wait(ctrl, CTRL.DONE, seen, WAIT_SLICE_MS)
+    }
+  }
+}

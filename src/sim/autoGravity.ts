@@ -1,8 +1,14 @@
 import { BarnesHutGravity } from './barnesHut'
 import type { Bodies } from './bodies'
 import { DirectGravity, type GravitySolver } from './gravity'
+import { GravityPool, canUseGravityPool } from './gravityPool'
 
 export const TREE_THRESHOLD = 450
+
+export interface AutoGravityOptions {
+  threads?: number
+  parallelMinMassive?: number
+}
 
 function massiveCount(b: Bodies): number {
   let n = 0
@@ -19,10 +25,35 @@ export class AutoGravity implements GravitySolver {
   private readonly threshold: number
   private readonly direct = new DirectGravity()
   private readonly tree: BarnesHutGravity
+  private pool: GravityPool | null = null
 
-  constructor(threshold = TREE_THRESHOLD, theta = 1.3) {
+  constructor(threshold = TREE_THRESHOLD, theta = 1.3, options: AutoGravityOptions = {}) {
     this.threshold = threshold
-    this.tree = new BarnesHutGravity(theta)
+    const threads = options.threads ?? 0
+    const shared = threads > 0 && canUseGravityPool()
+    this.tree = new BarnesHutGravity(theta, { shared, parallelMinMassive: options.parallelMinMassive })
+    if (shared) {
+      this.pool = GravityPool.start(this.tree.sharedView(), threads)
+      this.tree.attachPool(this.pool)
+    }
+  }
+
+  get helperCount(): number {
+    return this.pool === null ? 0 : this.pool.helperCount
+  }
+
+  get poolReady(): boolean {
+    return this.pool !== null && this.pool.ready
+  }
+
+  get pooledEvaluations(): number {
+    return this.pool === null ? 0 : this.pool.pooledEvaluations
+  }
+
+  dispose(): void {
+    this.tree.attachPool(null)
+    this.pool?.close()
+    this.pool = null
   }
 
   compute(b: Bodies, G: number, softening: number): void {

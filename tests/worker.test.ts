@@ -279,12 +279,12 @@ describe('speed ladder ticks', () => {
     expect(budgetSteps(8)).toBe(budgetSteps(20))
   })
 
-  test('a speed above 20 is clamped to 20', () => {
+  test('a speed above the 64x maximum is clamped to 64', () => {
     const over = new SimHost({ seed: 1, clock: () => 0 })
-    over.handle({ type: 'setSpeed', speed: 25 })
-    expect(over.speed).toBe(20)
-    expect(over.tick(TICK_MS).frame.speed).toBe(20)
-    expect(averageSteps(cheapHost(25), TICK_MS, TICKS)).toBe(averageSteps(cheapHost(20), TICK_MS, TICKS))
+    over.handle({ type: 'setSpeed', speed: 70 })
+    expect(over.speed).toBe(64)
+    expect(over.tick(TICK_MS).frame.speed).toBe(64)
+    expect(averageSteps(cheapHost(70), TICK_MS, TICKS)).toBe(averageSteps(cheapHost(64), TICK_MS, TICKS))
   })
 })
 

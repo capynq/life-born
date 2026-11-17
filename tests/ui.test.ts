@@ -379,9 +379,9 @@ describe('speed control', () => {
   })
 
   test('the ladder is exact and exported', () => {
-    expect(SPEED_LADDER).toEqual([0.25, 0.5, 1, 2, 4, 8, 12, 16, 20])
+    expect(SPEED_LADDER).toEqual([0.25, 0.5, 1, 2, 4, 8, 16, 32, 64])
     expect(MIN_SPEED).toBe(0.25)
-    expect(MAX_SPEED).toBe(20)
+    expect(MAX_SPEED).toBe(64)
   })
 
   test('faster and slower walk one rung at a time', () => {
@@ -391,19 +391,19 @@ describe('speed control', () => {
       speed.faster()
       up.push(speed.speed)
     }
-    expect(up).toEqual([2, 4, 8, 12, 16, 20])
+    expect(up).toEqual([2, 4, 8, 16, 32, 64])
     const down: number[] = []
     while (speed.canSlower) {
       speed.slower()
       down.push(speed.speed)
     }
-    expect(down).toEqual([16, 12, 8, 4, 2, 1, 0.5, 0.25])
+    expect(down).toEqual([32, 16, 8, 4, 2, 1, 0.5, 0.25])
   })
 
-  test('canSlower is false at 0.25 and canFaster is false at 20', () => {
+  test('canSlower is false at 0.25 and canFaster is false at 64', () => {
     expect(new SpeedControl(0.25).canSlower).toBe(false)
     expect(new SpeedControl(0.5).canSlower).toBe(true)
-    expect(new SpeedControl(20).canFaster).toBe(false)
+    expect(new SpeedControl(64).canFaster).toBe(false)
     expect(new SpeedControl(16).canFaster).toBe(true)
   })
 
@@ -420,12 +420,12 @@ describe('speed control', () => {
     expect(snapToRung(7)).toBe(8)
     expect(snapToRung(18)).toBe(16)
     expect(snapToRung(10)).toBe(8)
-    expect(snapToRung(99)).toBe(20)
+    expect(snapToRung(99)).toBe(64)
     expect(snapToRung(0.01)).toBe(0.25)
     expect(speedFromSearch('?speed=7')).toBe(8)
     expect(speedFromSearch('?speed=18')).toBe(16)
-    expect(speedFromSearch('?speed=20')).toBe(20)
-    expect(speedFromSearch('?speed=99')).toBe(20)
+    expect(speedFromSearch('?speed=40')).toBe(32)
+    expect(speedFromSearch('?speed=99')).toBe(64)
     expect(speedFromSearch('?speed=0')).toBe(0)
     expect(speedFromSearch('?speed=abc')).toBe(1)
     expect(speedFromSearch('')).toBe(1)

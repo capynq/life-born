@@ -1,11 +1,38 @@
 import type { Bodies } from './bodies'
 import type { GravitySolver } from './gravity'
+import type { GravityPool, SharedView } from './gravityPool'
+import { partitionLeaves } from './partition'
 
 export interface BarnesHutOptions {
   leafSize?: number
   quadrupole?: boolean
   grouped?: boolean
+  shared?: boolean
+  parallelMinMassive?: number
 }
+
+export interface SharedTreeArrays {
+  nodeX: Float64Array
+  nodeY: Float64Array
+  nodeMass: Float64Array
+  nodeSxx: Float64Array
+  nodeSxy: Float64Array
+  nodeSyy: Float64Array
+  nodeHalf: Float64Array
+  nodeOffset: Float64Array
+  nodeFirst: Int32Array
+  nodeStart: Int32Array
+  nodeEnd: Int32Array
+  leafNodes: Int32Array
+  leafCost: Float64Array
+  sortedX: Float64Array
+  sortedY: Float64Array
+  sortedM: Float64Array
+  order: Int32Array
+}
+
+export const SHARED_NODE_CAPACITY = 32768
+export const SHARED_BODY_CAPACITY = 8192
 
 const KEY_BITS = 16
 const KEY_SCALE = 65536
@@ -16,10 +43,11 @@ const BOX_PADDING = 1.0001
 const MIN_SPAN = 1
 const DEFAULT_LEAF_SIZE = 24
 const DEFAULT_THETA = 1.3
+const DEFAULT_PARALLEL_MIN_MASSIVE = 600
 const INITIAL_CAPACITY = 256
 const STACK_SIZE = 4 * (KEY_BITS + 1) + 8
 
-function grow<T extends Float64Array | Int32Array | Uint32Array>(source: T, capacity: number): T {
+function copyGrow<T extends Float64Array | Int32Array>(source: T, capacity: number): T {
   const next = new (source.constructor as new (length: number) => T)(capacity)
   next.set(source)
   return next
@@ -38,49 +66,68 @@ function quantize(value: number): number {
   return Math.min(KEY_MAX, Math.max(0, Math.floor(value)))
 }
 
+function sharedFloat64(length: number): Float64Array {
+  return new Float64Array(new SharedArrayBuffer(length * Float64Array.BYTES_PER_ELEMENT))
+}
+
+function sharedInt32(length: number): Int32Array {
+  return new Int32Array(new SharedArrayBuffer(length * Int32Array.BYTES_PER_ELEMENT))
+}
+
+function sharedUint32(length: number): Uint32Array {
+  return new Uint32Array(new SharedArrayBuffer(length * Uint32Array.BYTES_PER_ELEMENT))
+}
+
 export class BarnesHutGravity implements GravitySolver {
   lastInteractions = 0
+  readonly theta: number
   private readonly invTheta: number
   private readonly leafSize: number
   private readonly quadrupole: boolean
   private readonly grouped: boolean
+  private readonly shared: boolean
+  private readonly parallelMinMassive: number
+  private pool: GravityPool | null = null
 
   private nodeCapacity = 0
   private nodeCount = 0
   private leafCount = 0
   private massiveCount = 0
-  private nodeX = new Float64Array(0)
-  private nodeY = new Float64Array(0)
-  private nodeMass = new Float64Array(0)
-  private nodeSxx = new Float64Array(0)
-  private nodeSxy = new Float64Array(0)
-  private nodeSyy = new Float64Array(0)
-  private nodeHalf = new Float64Array(0)
-  private nodeOffset = new Float64Array(0)
-  private nodeFirst = new Int32Array(0)
-  private nodeStart = new Int32Array(0)
-  private nodeEnd = new Int32Array(0)
-  private leafNodes = new Int32Array(0)
-  private listNodes = new Int32Array(0)
-  private rangeStart = new Int32Array(0)
-  private rangeEnd = new Int32Array(0)
+  private nodeX: Float64Array = new Float64Array(0)
+  private nodeY: Float64Array = new Float64Array(0)
+  private nodeMass: Float64Array = new Float64Array(0)
+  private nodeSxx: Float64Array = new Float64Array(0)
+  private nodeSxy: Float64Array = new Float64Array(0)
+  private nodeSyy: Float64Array = new Float64Array(0)
+  private nodeHalf: Float64Array = new Float64Array(0)
+  private nodeOffset: Float64Array = new Float64Array(0)
+  private nodeFirst: Int32Array = new Int32Array(0)
+  private nodeStart: Int32Array = new Int32Array(0)
+  private nodeEnd: Int32Array = new Int32Array(0)
+  private leafNodes: Int32Array = new Int32Array(0)
+  private leafCost: Float64Array = new Float64Array(0)
+  private listNodes: Int32Array = new Int32Array(0)
+  private rangeStart: Int32Array = new Int32Array(0)
+  private rangeEnd: Int32Array = new Int32Array(0)
 
   private bodyCapacity = 0
-  private keysA = new Uint32Array(0)
-  private keysB = new Uint32Array(0)
-  private orderA = new Int32Array(0)
-  private orderB = new Int32Array(0)
-  private sortedX = new Float64Array(0)
-  private sortedY = new Float64Array(0)
-  private sortedM = new Float64Array(0)
+  private keysA: Uint32Array = new Uint32Array(0)
+  private keysB: Uint32Array = new Uint32Array(0)
+  private orderA: Int32Array = new Int32Array(0)
+  private orderB: Int32Array = new Int32Array(0)
+  private sortedX: Float64Array = new Float64Array(0)
+  private sortedY: Float64Array = new Float64Array(0)
+  private sortedM: Float64Array = new Float64Array(0)
+  private outAx: Float64Array = new Float64Array(0)
+  private outAy: Float64Array = new Float64Array(0)
   private readonly histogram = new Uint32Array(RADIX_BUCKETS)
   private readonly stack = new Int32Array(STACK_SIZE)
-  private gatherX = new Float64Array(0)
-  private gatherY = new Float64Array(0)
-  private gatherM = new Float64Array(0)
-  private gatherSxx = new Float64Array(0)
-  private gatherSxy = new Float64Array(0)
-  private gatherSyy = new Float64Array(0)
+  private gatherX: Float64Array = new Float64Array(0)
+  private gatherY: Float64Array = new Float64Array(0)
+  private gatherM: Float64Array = new Float64Array(0)
+  private gatherSxx: Float64Array = new Float64Array(0)
+  private gatherSxy: Float64Array = new Float64Array(0)
+  private gatherSyy: Float64Array = new Float64Array(0)
 
   private listNodeCount = 0
   private rangeCount = 0
@@ -89,10 +136,101 @@ export class BarnesHutGravity implements GravitySolver {
   private accY = 0
 
   constructor(theta = DEFAULT_THETA, options: BarnesHutOptions = {}) {
+    this.theta = theta
     this.invTheta = theta > 0 ? 1 / theta : Infinity
     this.leafSize = Math.max(1, Math.floor(options.leafSize ?? DEFAULT_LEAF_SIZE))
     this.quadrupole = options.quadrupole ?? true
     this.grouped = options.grouped ?? true
+    this.shared = options.shared ?? false
+    this.parallelMinMassive = options.parallelMinMassive ?? DEFAULT_PARALLEL_MIN_MASSIVE
+    if (this.shared) {
+      this.growNodes(SHARED_NODE_CAPACITY)
+      this.ensureBodies(SHARED_BODY_CAPACITY)
+      this.outAx = sharedFloat64(SHARED_BODY_CAPACITY)
+      this.outAy = sharedFloat64(SHARED_BODY_CAPACITY)
+    }
+  }
+
+  leafBounds(parts: number, out: Int32Array): Int32Array {
+    return partitionLeaves(this.leafNodes, this.nodeStart, this.nodeEnd, this.leafCount, parts, out)
+  }
+
+  attachPool(pool: GravityPool | null): void {
+    this.pool = pool
+  }
+
+  sharedView(): SharedView {
+    const tree: SharedTreeArrays = {
+      nodeX: this.nodeX,
+      nodeY: this.nodeY,
+      nodeMass: this.nodeMass,
+      nodeSxx: this.nodeSxx,
+      nodeSxy: this.nodeSxy,
+      nodeSyy: this.nodeSyy,
+      nodeHalf: this.nodeHalf,
+      nodeOffset: this.nodeOffset,
+      nodeFirst: this.nodeFirst,
+      nodeStart: this.nodeStart,
+      nodeEnd: this.nodeEnd,
+      leafNodes: this.leafNodes,
+      leafCost: this.leafCost,
+      sortedX: this.sortedX,
+      sortedY: this.sortedY,
+      sortedM: this.sortedM,
+      order: this.orderA,
+    }
+    return { theta: this.theta, quadrupole: this.quadrupole, leafSize: this.leafSize, tree, outAx: this.outAx, outAy: this.outAy }
+  }
+
+  adoptShared(view: SharedView): void {
+    const t = view.tree
+    this.nodeX = t.nodeX
+    this.nodeY = t.nodeY
+    this.nodeMass = t.nodeMass
+    this.nodeSxx = t.nodeSxx
+    this.nodeSxy = t.nodeSxy
+    this.nodeSyy = t.nodeSyy
+    this.nodeHalf = t.nodeHalf
+    this.nodeOffset = t.nodeOffset
+    this.nodeFirst = t.nodeFirst
+    this.nodeStart = t.nodeStart
+    this.nodeEnd = t.nodeEnd
+    this.leafNodes = t.leafNodes
+    this.leafCost = t.leafCost
+    this.sortedX = t.sortedX
+    this.sortedY = t.sortedY
+    this.sortedM = t.sortedM
+    this.orderA = t.order
+    this.nodeCapacity = t.nodeX.length
+    this.bodyCapacity = t.sortedX.length
+    this.outAx = view.outAx
+    this.outAy = view.outAy
+    this.growScratch(this.nodeCapacity)
+  }
+
+  matches(view: SharedView): boolean {
+    const t = view.tree
+    return (
+      t.nodeX === this.nodeX &&
+      t.nodeY === this.nodeY &&
+      t.nodeMass === this.nodeMass &&
+      t.nodeSxx === this.nodeSxx &&
+      t.nodeSxy === this.nodeSxy &&
+      t.nodeSyy === this.nodeSyy &&
+      t.nodeHalf === this.nodeHalf &&
+      t.nodeOffset === this.nodeOffset &&
+      t.nodeFirst === this.nodeFirst &&
+      t.nodeStart === this.nodeStart &&
+      t.nodeEnd === this.nodeEnd &&
+      t.leafNodes === this.leafNodes &&
+      t.leafCost === this.leafCost &&
+      t.sortedX === this.sortedX &&
+      t.sortedY === this.sortedY &&
+      t.sortedM === this.sortedM &&
+      t.order === this.orderA &&
+      view.outAx === this.outAx &&
+      view.outAy === this.outAy
+    )
   }
 
   compute(b: Bodies, G: number, softening: number): void {
@@ -156,6 +294,16 @@ export class BarnesHutGravity implements GravitySolver {
     }
     const capacity = Math.max(INITIAL_CAPACITY, m)
     this.bodyCapacity = capacity
+    if (this.shared) {
+      this.keysA = sharedUint32(capacity)
+      this.keysB = sharedUint32(capacity)
+      this.orderA = sharedInt32(capacity)
+      this.orderB = sharedInt32(capacity)
+      this.sortedX = sharedFloat64(capacity)
+      this.sortedY = sharedFloat64(capacity)
+      this.sortedM = sharedFloat64(capacity)
+      return
+    }
     this.keysA = new Uint32Array(capacity)
     this.keysB = new Uint32Array(capacity)
     this.orderA = new Int32Array(capacity)
@@ -214,27 +362,50 @@ export class BarnesHutGravity implements GravitySolver {
       capacity *= 2
     }
     this.nodeCapacity = capacity
-    this.nodeX = grow(this.nodeX, capacity)
-    this.nodeY = grow(this.nodeY, capacity)
-    this.nodeMass = grow(this.nodeMass, capacity)
-    this.nodeSxx = grow(this.nodeSxx, capacity)
-    this.nodeSxy = grow(this.nodeSxy, capacity)
-    this.nodeSyy = grow(this.nodeSyy, capacity)
-    this.nodeHalf = grow(this.nodeHalf, capacity)
-    this.nodeOffset = grow(this.nodeOffset, capacity)
-    this.nodeFirst = grow(this.nodeFirst, capacity)
-    this.nodeStart = grow(this.nodeStart, capacity)
-    this.nodeEnd = grow(this.nodeEnd, capacity)
-    this.leafNodes = grow(this.leafNodes, capacity)
-    this.gatherX = grow(this.gatherX, capacity)
-    this.gatherY = grow(this.gatherY, capacity)
-    this.gatherM = grow(this.gatherM, capacity)
-    this.gatherSxx = grow(this.gatherSxx, capacity)
-    this.gatherSxy = grow(this.gatherSxy, capacity)
-    this.gatherSyy = grow(this.gatherSyy, capacity)
-    this.listNodes = grow(this.listNodes, capacity)
-    this.rangeStart = grow(this.rangeStart, capacity)
-    this.rangeEnd = grow(this.rangeEnd, capacity)
+    this.nodeX = this.growF64(this.nodeX, capacity)
+    this.nodeY = this.growF64(this.nodeY, capacity)
+    this.nodeMass = this.growF64(this.nodeMass, capacity)
+    this.nodeSxx = this.growF64(this.nodeSxx, capacity)
+    this.nodeSxy = this.growF64(this.nodeSxy, capacity)
+    this.nodeSyy = this.growF64(this.nodeSyy, capacity)
+    this.nodeHalf = this.growF64(this.nodeHalf, capacity)
+    this.nodeOffset = this.growF64(this.nodeOffset, capacity)
+    this.nodeFirst = this.growI32(this.nodeFirst, capacity)
+    this.nodeStart = this.growI32(this.nodeStart, capacity)
+    this.nodeEnd = this.growI32(this.nodeEnd, capacity)
+    this.leafNodes = this.growI32(this.leafNodes, capacity)
+    this.leafCost = this.growF64(this.leafCost, capacity)
+    this.growScratch(capacity)
+  }
+
+  private growScratch(capacity: number): void {
+    this.gatherX = copyGrow(this.gatherX, capacity)
+    this.gatherY = copyGrow(this.gatherY, capacity)
+    this.gatherM = copyGrow(this.gatherM, capacity)
+    this.gatherSxx = copyGrow(this.gatherSxx, capacity)
+    this.gatherSxy = copyGrow(this.gatherSxy, capacity)
+    this.gatherSyy = copyGrow(this.gatherSyy, capacity)
+    this.listNodes = copyGrow(this.listNodes, capacity)
+    this.rangeStart = copyGrow(this.rangeStart, capacity)
+    this.rangeEnd = copyGrow(this.rangeEnd, capacity)
+  }
+
+  private growF64(source: Float64Array, capacity: number): Float64Array {
+    if (!this.shared) {
+      return copyGrow(source, capacity)
+    }
+    const next = sharedFloat64(capacity)
+    next.set(source)
+    return next
+  }
+
+  private growI32(source: Int32Array, capacity: number): Int32Array {
+    if (!this.shared) {
+      return copyGrow(source, capacity)
+    }
+    const next = sharedInt32(capacity)
+    next.set(source)
+    return next
   }
 
   private buildNode(node: number, start: number, end: number, level: number, cx: number, cy: number, half: number): void {
@@ -353,13 +524,26 @@ export class BarnesHutGravity implements GravitySolver {
     const eps2 = softening * softening
     const order = this.orderA
     if (this.grouped) {
-      for (let l = 0; l < this.leafCount; l++) {
-        const leaf = this.leafNodes[l]
-        this.solveGroup(this.nodeStart[leaf], this.nodeEnd[leaf], G, eps2, ax, ay, order)
+      if (this.pool !== null && m >= this.parallelMinMassive && n <= this.outAx.length && this.pool.run(this, G, eps2)) {
+        const outAx = this.outAx
+        const outAy = this.outAy
+        let interactions = 0
+        for (let p = 0; p < m; p++) {
+          const i = order[p]
+          ax[i] = outAx[i]
+          ay[i] = outAy[i]
+        }
+        for (let l = 0; l < this.leafCount; l++) {
+          interactions += this.leafCost[l]
+        }
+        this.lastInteractions = interactions
+      } else {
+        this.lastInteractions = 0
+        this.solveLeaves(0, this.leafCount, G, eps2, ax, ay)
       }
     } else {
       for (let p = 0; p < m; p++) {
-        this.solveGroup(p, p + 1, G, eps2, ax, ay, order)
+        this.lastInteractions += this.solveGroup(p, p + 1, G, eps2, ax, ay, order)
       }
     }
     for (let i = 0; i < n; i++) {
@@ -374,7 +558,17 @@ export class BarnesHutGravity implements GravitySolver {
     }
   }
 
-  private solveGroup(start: number, end: number, G: number, eps2: number, ax: Float64Array, ay: Float64Array, order: Int32Array): void {
+  solveLeaves(from: number, to: number, G: number, eps2: number, ax: Float64Array, ay: Float64Array): void {
+    const order = this.orderA
+    for (let l = from; l < to; l++) {
+      const leaf = this.leafNodes[l]
+      const cost = this.solveGroup(this.nodeStart[leaf], this.nodeEnd[leaf], G, eps2, ax, ay, order)
+      this.leafCost[l] = cost
+      this.lastInteractions += cost
+    }
+  }
+
+  private solveGroup(start: number, end: number, G: number, eps2: number, ax: Float64Array, ay: Float64Array, order: Int32Array): number {
     const xs = this.sortedX
     const ys = this.sortedY
     let minX = Infinity
@@ -389,12 +583,12 @@ export class BarnesHutGravity implements GravitySolver {
     }
     this.walk(minX, maxX, minY, maxY)
     this.gather()
-    this.lastInteractions += (this.listNodeCount + this.rangeBodyCount) * (end - start)
     for (let p = start; p < end; p++) {
       this.accumulate(xs[p], ys[p], p, G, eps2)
       ax[order[p]] = this.accX
       ay[order[p]] = this.accY
     }
+    return (this.listNodeCount + this.rangeBodyCount) * (end - start)
   }
 
   private gather(): void {
