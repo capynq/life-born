@@ -2,7 +2,7 @@ import { Kind } from '../sim/bodies'
 import type { GalaxyEvent } from '../galaxies/tracker'
 import type { FeedRecord } from '../worker/feed'
 import { formatAge } from './describe'
-import { say, type Message, type MessageKey } from './messages'
+import { planetLossMessage, say, type Message, type MessageKey } from './messages'
 
 export type FeedTier = 'critical' | 'notable' | 'routine'
 export type FeedFilter = 'critical' | 'notable' | 'all'
@@ -156,9 +156,11 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
       return { text: say('blackHoleJet').text, subject: starSubject(r.subjectId), burst: 'jet' }
     case 'planetStripped': {
       const name = w.planetName(w.hostStarOf(r.subjectId) ?? r.subjectId, r.value)
-      const rogue = r.otherId >= 0 && w.bodyAt(r.otherId) !== undefined
-      const subject: FeedSubject = rogue ? { kind: 'rogue', id: r.otherId } : { kind: 'system', id: r.subjectId, sysId: r.subjectId }
-      return { text: say('planetRogue', name).text, subject }
+      if (r.otherId >= 0 && w.bodyAt(r.otherId) !== undefined) {
+        return { text: say('planetRogue', name).text, subject: { kind: 'rogue', id: r.otherId } }
+      }
+      const cause = r.extra?.cause
+      return { text: planetLossMessage(name, typeof cause === 'string' ? cause : undefined).text, subject: { kind: 'system', id: r.subjectId, sysId: r.subjectId } }
     }
     case 'rogueAbsorbed': {
       const by = w.bodyAt(r.otherId)?.kind === Kind.BlackHole ? 'black hole' : 'star'

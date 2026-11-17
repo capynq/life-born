@@ -126,6 +126,25 @@ describe('subject mapping', () => {
     expect(recordDraft(rec('planetStripped', { subjectId: 10, otherId: 99, value: 0 }), w).subject).toEqual({ kind: 'system', id: 10, sysId: 10 })
   })
 
+  test('planetStripped wording: a spawned rogue wins over any cause', () => {
+    const w = world()
+    for (const cause of ['pass', 'supernova', 'merger', 'swallowed']) {
+      const d = recordDraft(rec('planetStripped', { subjectId: 10, otherId: 11, value: 0, extra: { cause } }), w)
+      expect(d.text).toBe('LB-10 b becomes a rogue planet')
+    }
+  })
+
+  test('planetStripped wording without a rogue follows the cause', () => {
+    const w = world()
+    const text = (cause: string) => recordDraft(rec('planetStripped', { subjectId: 10, otherId: -1, value: 0, extra: { cause } }), w).text
+    expect(text('pass')).toBe('LB-10 b is lost')
+    expect(text('merger')).toBe('LB-10 b is lost')
+    expect(text('supernova')).toBe('LB-10 b is lost when its star explodes')
+    expect(text('swallowed')).toBe('LB-10 b falls into a black hole with its star')
+    expect(text('engulfed')).toBe('LB-10 b is swallowed by its star')
+    expect(recordDraft(rec('planetStripped', { subjectId: 10, otherId: -1, value: 0 }), w).text).toBe('LB-10 b is lost')
+  })
+
   test('rogueAbsorbed points at the rogue; capGrew has no subject', () => {
     const w = world()
     expect(recordDraft(rec('rogueAbsorbed', { subjectId: 11, otherId: 10 }), w).subject).toEqual({ kind: 'rogue', id: 11 })

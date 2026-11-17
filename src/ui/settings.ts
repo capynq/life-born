@@ -64,6 +64,15 @@ export function applyUiScale(root: HTMLElement, scale: number): void {
   root.style.setProperty('--ui-scale', String(scale))
 }
 
+export function uiScaleOf(computed: string): number {
+  const value = Number.parseFloat(computed)
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_UI_SCALE
+}
+
+export function anchorGapPx(scale: number): number {
+  return ANCHOR_GAP_PX * scale
+}
+
 type Segment = [string, boolean, () => void]
 
 export class SettingsPanel {
@@ -178,7 +187,8 @@ export class SettingsPanel {
       return
     }
     this.panel.style.right = `${Math.max(0, window.innerWidth - rect.right)}px`
-    this.panel.style.bottom = `${Math.max(0, window.innerHeight - rect.top + ANCHOR_GAP_PX)}px`
+    const scale = uiScaleOf(getComputedStyle(this.root).getPropertyValue('--ui-scale'))
+    this.panel.style.bottom = `${Math.max(0, window.innerHeight - rect.top + anchorGapPx(scale))}px`
   }
 
   private render(): void {

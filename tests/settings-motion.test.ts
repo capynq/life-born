@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { escapeStep, type EscapeState } from '../src/ui/actions'
 import { reducedMotion, resolveReducedMotion, setMotionSetting, motionSetting } from '../src/ui/motion'
-import { DEFAULT_SETTINGS, SETTINGS_KEY, UI_SCALES, loadSettings, parseSettings, saveSettings, uiScaleLabel, type Settings } from '../src/ui/settings'
+import { DEFAULT_SETTINGS, SETTINGS_KEY, UI_SCALES, anchorGapPx, loadSettings, parseSettings, saveSettings, uiScaleLabel, uiScaleOf, type Settings } from '../src/ui/settings'
 import type { KeyValueStorage } from '../src/ui/onboarding'
 import { ViewGlide } from '../src/render/camera'
 import { setTwinkleStill, twinkleAngle } from '../src/render/stars'
@@ -46,6 +46,15 @@ describe('UI scale', () => {
     expect(uiScaleLabel(1.5)).toBe('1.5×')
     expect(DEFAULT_SETTINGS.uiScale).toBe(1)
     expect(DEFAULT_SETTINGS.motion).toBe('auto')
+  })
+
+  test('popover gap scales with the computed --ui-scale, falling back to 1', () => {
+    expect(uiScaleOf(' 1.25 ')).toBe(1.25)
+    expect(uiScaleOf('')).toBe(1)
+    expect(uiScaleOf('abc')).toBe(1)
+    expect(uiScaleOf('0')).toBe(1)
+    expect(anchorGapPx(1)).toBe(8)
+    expect(anchorGapPx(1.5)).toBe(12)
   })
 })
 
