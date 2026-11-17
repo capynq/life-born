@@ -37,6 +37,20 @@ export function parseParams(search: string, randomSeed: () => number): Params {
   return { seed, autobang, speed, lab: query.get('lab'), debug }
 }
 
+export function withSeed(search: string, seed: number): string {
+  const query = new URLSearchParams(search)
+  query.set('seed', String(seed))
+  return `?${query.toString()}`
+}
+
+export function syncSeedUrl(seed: number): void {
+  try {
+    history.replaceState(history.state, '', `${location.pathname}${withSeed(location.search, seed)}${location.hash}`)
+  } catch {
+    return
+  }
+}
+
 export function parseWorldParams(search: string): WorldParams {
   const query = new URLSearchParams(search)
   return {

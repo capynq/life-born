@@ -5,6 +5,7 @@ import { PlanetToasts } from '../src/ui/toastPolicy'
 import type { KeyValueStorage } from '../src/ui/onboarding'
 import { planetState, starLight } from '../src/systems'
 import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, SystemSpec } from '../src/systems/types'
+import { say } from '../src/ui/messages'
 
 const HOST = 'Hearth'
 
@@ -46,9 +47,9 @@ class MemoryStore implements KeyValueStorage {
   }
 }
 
-const TOAST_SYSTEM = 'A planetary system — the green band is where water can stay liquid'
-const TOAST_HABITABLE = 'A temperate world in the habitable zone — a place life could start'
-const TOAST_LAVA = 'A lava world, scorched by its star'
+const TOAST_SYSTEM = say('planetarySystem')
+const TOAST_HABITABLE = say('temperateHabitable')
+const TOAST_LAVA = say('lavaWorld')
 
 describe('planetCardLines', () => {
   test('a temperate world in the habitable zone at mass 12', () => {

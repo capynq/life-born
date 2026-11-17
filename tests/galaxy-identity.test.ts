@@ -6,6 +6,7 @@ import { shapeOf, sizeClassOf } from '../src/galaxies/morphology'
 import { GalaxyTracker, RUN_INTERVAL_MS, type Galaxy, type GalaxyEvent } from '../src/galaxies/tracker'
 import { GALAXY_LABEL_MAX, layoutGalaxyLabels, type LabelView } from '../src/galaxies/labels'
 import { GalaxyToasts } from '../src/ui/toastPolicy'
+import { say } from '../src/ui/messages'
 import type { KeyValueStorage } from '../src/ui/onboarding'
 
 const SEED = 7
@@ -295,12 +296,12 @@ describe('galaxy toasts', () => {
   test('formed and first merger are persistent once; later mergers are rate-limited', () => {
     const toasts = new GalaxyToasts(memoryStore())
     const formed: GalaxyEvent = { type: 'formed', name: 'Velor' }
-    expect(toasts.observe([formed], 0)).toEqual(['A galaxy has formed — Velor'])
+    expect(toasts.observe([formed], 0)).toEqual([say('galaxyForms', 'Velor')])
     expect(toasts.observe([formed], 10000)).toEqual([])
 
     const merge: GalaxyEvent = { type: 'merged', into: 'Velor', absorbed: 'Ashka' }
-    expect(toasts.observe([merge], 0)).toEqual(['Velor and Ashka are merging'])
+    expect(toasts.observe([merge], 0)).toEqual([say('galaxyMerging', 'Velor', 'Ashka')])
     expect(toasts.observe([merge], 1000)).toEqual([])
-    expect(toasts.observe([merge], 6000)).toEqual(['Velor and Ashka are merging'])
+    expect(toasts.observe([merge], 6000)).toEqual([say('galaxyMerging', 'Velor', 'Ashka')])
   })
 })

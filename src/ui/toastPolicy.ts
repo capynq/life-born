@@ -3,6 +3,7 @@ import { Kind } from '../sim/bodies'
 import type { Census } from './census'
 import type { KeyValueStorage } from './onboarding'
 import type { GalaxyEvent } from '../galaxies/tracker'
+import { say, type Message } from './messages'
 
 export const TOAST_RATE_MS = 5000
 
@@ -10,12 +11,12 @@ export class ToastPolicy {
   private readonly announced = new Set<string>()
   private readonly lastShown = new Map<string, number>()
 
-  onEvent(e: SimEvent, now: number): string[] {
+  onEvent(e: SimEvent, now: number): Message[] {
     switch (e.type) {
       case 'starCollision': {
-        const messages = this.limited('starCollision', now, 'Two stars collided — dust scattered')
+        const messages = this.limited('starCollision', now, say('starCollision'))
         if (e.remnantKind === Kind.BlackHole) {
-          messages.push(...this.limited('blackHole', now, 'A black hole is born'))
+          messages.push(...this.limited('mergeBlackHole', now, say('mergeBlackHole')))
         }
         return messages
       }
@@ -25,36 +26,36 @@ export class ToastPolicy {
     return []
   }
 
-  logOnly(e: SimEvent, now: number): string[] {
+  logOnly(e: SimEvent, now: number): Message[] {
     switch (e.type) {
       case 'bang':
-        return this.limited('bang', now, 'The Big Bang — matter rushes outward')
+        return this.limited('bang', now, say('bang'))
       case 'inflationEnd':
-        return this.limited('inflationEnd', now, 'Inflation ends — gravity takes over')
+        return this.limited('inflationEnd', now, say('inflationEnd'))
     }
     return []
   }
 
-  onCensus(census: Census): string[] {
-    return census.giant ? this.once('redGiant', 'A star is swelling into a red giant') : []
+  onCensus(census: Census): Message[] {
+    return census.giant ? this.once('redGiant', say('redGiant')) : []
   }
 
-  private starDied(e: Extract<SimEvent, { type: 'starDied' }>): string[] {
-    const messages: string[] = []
+  private starDied(e: Extract<SimEvent, { type: 'starDied' }>): Message[] {
+    const messages: Message[] = []
     if (e.supernova) {
-      messages.push(...this.once('supernova', 'Supernova! A massive star exploded'))
+      messages.push(...this.once('supernova', say('supernova')))
     }
     if (e.end === 'whiteDwarf') {
-      messages.push(...this.once('whiteDwarf', 'A star faded into a white dwarf'))
+      messages.push(...this.once('whiteDwarf', say('whiteDwarf')))
     } else if (e.end === 'neutronStar') {
-      messages.push(...this.once('pulsar', 'A pulsar is born'))
+      messages.push(...this.once('pulsar', say('pulsar')))
     } else if (e.end === 'blackHole') {
-      messages.push(...this.once('stellarBlackHole', 'A dying star collapsed into a black hole'))
+      messages.push(...this.once('stellarBlackHole', say('stellarBlackHole')))
     }
     return messages
   }
 
-  private once(key: string, message: string): string[] {
+  private once(key: string, message: Message): Message[] {
     if (this.announced.has(key)) {
       return []
     }
@@ -62,7 +63,7 @@ export class ToastPolicy {
     return [message]
   }
 
-  private limited(key: string, now: number, message: string): string[] {
+  private limited(key: string, now: number, message: Message): Message[] {
     const last = this.lastShown.get(key)
     if (last !== undefined && now - last < TOAST_RATE_MS) {
       return []
@@ -81,22 +82,14 @@ export interface PlanetObservation {
 interface PlanetToast {
   id: string
   visible: keyof PlanetObservation
-  text: string
+  key: 'planetarySystem' | 'temperateHabitable' | 'lavaWorld'
 }
 
 const PLANET_TOAST_PREFIX = 'lifeborn.planetToast.'
 const PLANET_TOASTS: readonly PlanetToast[] = [
-  {
-    id: 'system',
-    visible: 'systemVisible',
-    text: 'A planetary system — the green band is where water can stay liquid',
-  },
-  {
-    id: 'habitable',
-    visible: 'habitableVisible',
-    text: 'A temperate world in the habitable zone — a place life could start',
-  },
-  { id: 'lava', visible: 'lavaVisible', text: 'A lava world, scorched by its star' },
+  { id: 'system', visible: 'systemVisible', key: 'planetarySystem' },
+  { id: 'habitable', visible: 'habitableVisible', key: 'temperateHabitable' },
+  { id: 'lava', visible: 'lavaVisible', key: 'lavaWorld' },
 ]
 
 export class PlanetToasts {
@@ -104,7 +97,7 @@ export class PlanetToasts {
 
   constructor(private readonly store: KeyValueStorage) {}
 
-  observe(o: PlanetObservation): string[] {
+  observe(o: PlanetObservation): Message[] {
     for (const toast of PLANET_TOASTS) {
       if (o[toast.visible] && !this.queue.includes(toast) && !this.announced(toast)) {
         this.queue.push(toast)
@@ -118,7 +111,7 @@ export class PlanetToasts {
       return []
     }
     this.store.set(PLANET_TOAST_PREFIX + next.id, 'shown')
-    return [next.text]
+    return [say(next.key)]
   }
 
   private announced(toast: PlanetToast): boolean {
@@ -133,28 +126,28 @@ export class GalaxyToasts {
 
   constructor(private readonly store: KeyValueStorage) {}
 
-  observe(events: readonly GalaxyEvent[], now: number): string[] {
-    const messages: string[] = []
+  observe(events: readonly GalaxyEvent[], now: number): Message[] {
+    const messages: Message[] = []
     for (const e of events) {
       if (e.type === 'formed') {
-        messages.push(...this.once('formed', `A galaxy has formed — ${e.name}`))
+        messages.push(...this.once('formed', say('galaxyForms', e.name)))
       } else if (e.type === 'merged') {
-        const text = `${e.into} and ${e.absorbed} are merging`
-        const first = this.once('merger', text)
+        const message = say('galaxyMerging', e.into, e.absorbed)
+        const first = this.once('merger', message)
         if (first.length > 0) {
           this.lastShown.set('merger', now)
           messages.push(...first)
         } else {
-          messages.push(...this.limited('merger', now, text))
+          messages.push(...this.limited('merger', now, message))
         }
       } else {
-        messages.push(...this.limited('dispersed', now, `${e.name} has dispersed`))
+        messages.push(...this.limited('dispersed', now, say('galaxyDispersed', e.name)))
       }
     }
     return messages
   }
 
-  private once(key: string, message: string): string[] {
+  private once(key: string, message: Message): Message[] {
     const storageKey = GALAXY_TOAST_PREFIX + key
     if (this.store.get(storageKey) !== null) {
       return []
@@ -163,7 +156,7 @@ export class GalaxyToasts {
     return [message]
   }
 
-  private limited(key: string, now: number, message: string): string[] {
+  private limited(key: string, now: number, message: Message): Message[] {
     const last = this.lastShown.get(key)
     if (last !== undefined && now - last < TOAST_RATE_MS) {
       return []
@@ -174,17 +167,16 @@ export class GalaxyToasts {
 }
 
 const OVERLAY_TOAST_KEY = 'lifeborn.overlayToast'
-const OVERLAY_TOAST_TEXT = 'Green rings mark stars with habitable worlds'
 
 export class OverlayToasts {
   constructor(private readonly store: KeyValueStorage) {}
 
-  onEnabled(): string[] {
+  onEnabled(): Message[] {
     if (this.store.get(OVERLAY_TOAST_KEY) !== null) {
       return []
     }
     this.store.set(OVERLAY_TOAST_KEY, 'shown')
-    return [OVERLAY_TOAST_TEXT]
+    return [say('overlayRings')]
   }
 }
 
@@ -193,19 +185,19 @@ export interface ToastDisplay {
 }
 
 export interface ToastSink {
-  push(messages: readonly string[]): void
-  log(messages: readonly string[]): void
+  push(messages: readonly Message[]): void
+  log(messages: readonly Message[]): void
   hint(text: string): void
 }
 
-export function observedToasts(display: ToastDisplay, observe: (message: string) => void, logOpen: () => boolean): ToastSink {
+export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean): ToastSink {
   return {
     push(messages) {
       for (const message of messages) {
         observe(message)
       }
       if (!logOpen()) {
-        display.push(messages)
+        display.push(messages.map((message) => message.text))
       }
     },
     log(messages) {

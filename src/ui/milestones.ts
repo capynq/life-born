@@ -21,20 +21,26 @@ export class Milestones {
   private sawStar = false
   private readonly fired = new Set<PromptId>()
   private readonly firsts = new Set<FirstKind>()
-  private readonly queue: string[] = []
-  private active: { text: string; until: number } | null = null
+  private readonly queue: PromptId[] = []
+  private readonly satisfied = new Set<PromptId>()
+  private active: { id: PromptId; until: number } | null = null
   private pendingPulse: 'nextWorld' | null = null
 
   constructor(private readonly onFirst: (kind: FirstKind, at: number) => void) {}
 
   get line(): HintLine | null {
-    return this.active !== null && this.now < this.active.until ? { text: this.active.text, prompt: true } : null
+    return this.active !== null && this.now < this.active.until ? { text: PROMPT_TEXT[this.active.id], prompt: true } : null
   }
 
   takePulse(): 'nextWorld' | null {
     const pulse = this.pendingPulse
     this.pendingPulse = null
     return pulse
+  }
+
+  markDone(id: PromptId): void {
+    this.satisfied.add(id)
+    this.advance()
   }
 
   notify(signal: MilestoneSignal, now: number): void {
@@ -70,22 +76,25 @@ export class Milestones {
   }
 
   private prompt(id: PromptId): boolean {
-    if (this.fired.has(id)) {
+    if (this.fired.has(id) || this.satisfied.has(id)) {
       return false
     }
     this.fired.add(id)
-    this.queue.push(PROMPT_TEXT[id])
+    this.queue.push(id)
     return true
   }
 
   private advance(): void {
-    if (this.active !== null && this.now >= this.active.until) {
+    if (this.active !== null && (this.now >= this.active.until || this.satisfied.has(this.active.id))) {
       this.active = null
     }
-    if (this.active === null) {
-      const text = this.queue.shift()
-      if (text !== undefined) {
-        this.active = { text, until: this.now + PROMPT_HOLD_MS }
+    while (this.active === null) {
+      const id = this.queue.shift()
+      if (id === undefined) {
+        return
+      }
+      if (!this.satisfied.has(id)) {
+        this.active = { id, until: this.now + PROMPT_HOLD_MS }
       }
     }
   }

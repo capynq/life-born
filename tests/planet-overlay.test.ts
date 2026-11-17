@@ -22,6 +22,7 @@ import { starLight } from '../src/systems'
 import type { PlanetSpec, SystemSpec } from '../src/systems'
 import { OverlayToasts } from '../src/ui/toastPolicy'
 import type { KeyValueStorage } from '../src/ui/onboarding'
+import { say } from '../src/ui/messages'
 
 const SUN_MASS = 12
 
@@ -233,7 +234,7 @@ describe('overlay toggle and first-use toast', () => {
   test('the first-use toast shows once per browser', () => {
     const store = memoryStore()
     const toasts = new OverlayToasts(store)
-    expect(toasts.onEnabled()).toEqual(['Green rings mark stars with habitable worlds'])
+    expect(toasts.onEnabled()).toEqual([say('overlayRings')])
     expect(new OverlayToasts(store).onEnabled()).toEqual([])
   })
 })

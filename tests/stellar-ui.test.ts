@@ -5,8 +5,7 @@ import { cardLines, describe as describeBody, formatAge, kindName, lifeLabel } f
 import { remnantsLine } from '../src/ui/hud'
 import { ToastPolicy } from '../src/ui/toastPolicy'
 import { Flag, Kind } from '../src/sim/bodies'
-
-const DEATH_SUPERNOVA_PULSAR = 'Supernova! A massive star exploded'
+import { say, type Message } from '../src/ui/messages'
 
 function died(end: 'whiteDwarf' | 'neutronStar' | 'blackHole', supernova: boolean): SimEvent {
   return { type: 'starDied', time: 0, id: 1, x: 0, y: 0, mass: 20, end, remnantId: 2, ejectaMass: 1, supernova }
@@ -49,7 +48,7 @@ describe('stellar card lines', () => {
   test('a white dwarf has a stage and a remnant line but no life line', () => {
     const lines = cardLines(Kind.WhiteDwarf, 0.7, 0, 4000)
     expect(lines.stage).toBe('STAGE white dwarf')
-    expect(lines.remnant).toBe('remains of a dead star')
+    expect(lines.remnant).toBe('the core a dead star leaves behind')
     expect(lines.life).toBeUndefined()
     expect(lines.age).toBe('AGE 1:06:40')
   })
@@ -57,7 +56,7 @@ describe('stellar card lines', () => {
   test('a pulsar has a stage and a remnant line but no life line', () => {
     const lines = cardLines(Kind.NeutronStar, 1.4)
     expect(lines.stage).toBe('STAGE pulsar')
-    expect(lines.remnant).toBe('remains of a dead star')
+    expect(lines.remnant).toBe('the core a dead star leaves behind')
     expect(lines.life).toBeUndefined()
   })
 
@@ -127,44 +126,44 @@ describe('takeCensus', () => {
 
 describe('remnantsLine', () => {
   test('formats the remnant count for the HUD', () => {
-    expect(remnantsLine(0)).toBe('REMNANTS 0')
-    expect(remnantsLine(12)).toBe('REMNANTS 12')
+    expect(remnantsLine(0)).toBe('DEAD STARS 0')
+    expect(remnantsLine(12)).toBe('DEAD STARS 12')
   })
 })
 
 describe('ToastPolicy stellar messages', () => {
   test('the first supernova toasts with the pulsar it leaves', () => {
     const policy = new ToastPolicy()
-    expect(policy.onEvent(died('neutronStar', true), 0)).toEqual([DEATH_SUPERNOVA_PULSAR, 'A pulsar is born'])
+    expect(policy.onEvent(died('neutronStar', true), 0)).toEqual([say('supernova'), say('pulsar')])
     expect(policy.onEvent(died('neutronStar', true), 100)).toEqual([])
   })
 
   test('the first white dwarf, pulsar and dying-star black hole each toast once', () => {
     const policy = new ToastPolicy()
-    expect(policy.onEvent(died('whiteDwarf', false), 0)).toEqual(['A star faded into a white dwarf'])
+    expect(policy.onEvent(died('whiteDwarf', false), 0)).toEqual([say('whiteDwarf')])
     expect(policy.onEvent(died('whiteDwarf', false), 10000)).toEqual([])
-    expect(policy.onEvent(died('blackHole', false), 0)).toEqual(['A dying star collapsed into a black hole'])
+    expect(policy.onEvent(died('blackHole', false), 0)).toEqual([say('stellarBlackHole')])
     expect(policy.onEvent(died('blackHole', false), 10000)).toEqual([])
   })
 
   test('supernova counts are log-only and the first-only messages never repeat', () => {
     const policy = new ToastPolicy()
-    const all: string[] = []
+    const all: Message[] = []
     for (let n = 1; n <= 100; n++) {
       all.push(...policy.onEvent(died('neutronStar', true), n * 10000))
     }
-    expect(all.filter((message) => message.includes('supernovae so far'))).toEqual([])
-    expect(all.filter((message) => message === DEATH_SUPERNOVA_PULSAR)).toHaveLength(1)
-    expect(all.filter((message) => message === 'A pulsar is born')).toHaveLength(1)
+    expect(all.filter((message) => message.text.includes('supernovae so far'))).toEqual([])
+    expect(all.filter((message) => message.key === 'supernova')).toHaveLength(1)
+    expect(all.filter((message) => message.key === 'pulsar')).toHaveLength(1)
   })
 
   test('a burst inside the rate window adds no repeats and no count toast', () => {
     const policy = new ToastPolicy()
-    const burst: string[] = []
+    const burst: Message[] = []
     for (let n = 1; n <= 9; n++) {
       burst.push(...policy.onEvent(died('blackHole', true), n * 100))
     }
-    expect(burst).toEqual([DEATH_SUPERNOVA_PULSAR, 'A dying star collapsed into a black hole'])
+    expect(burst).toEqual([say('supernova'), say('stellarBlackHole')])
     expect(policy.onEvent(died('blackHole', true), 1000)).toEqual([])
   })
 
@@ -177,9 +176,7 @@ describe('ToastPolicy stellar messages', () => {
   test('the first red giant is announced from a census once', () => {
     const policy = new ToastPolicy()
     expect(policy.onCensus({ stars: 3, remnants: 0, giant: false })).toEqual([])
-    expect(policy.onCensus({ stars: 3, remnants: 0, giant: true })).toEqual([
-      'A star is swelling into a red giant',
-    ])
+    expect(policy.onCensus({ stars: 3, remnants: 0, giant: true })).toEqual([say('redGiant')])
     expect(policy.onCensus({ stars: 3, remnants: 0, giant: true })).toEqual([])
   })
 })

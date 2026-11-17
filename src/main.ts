@@ -15,8 +15,9 @@ import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
 import { Hud } from './ui/hud'
-import { attachInput } from './ui/input'
-import { parseParams, parseWorldParams } from './ui/params'
+import { attachInput, startsUniverse } from './ui/input'
+import { parseParams, parseWorldParams, syncSeedUrl } from './ui/params'
+import { Breadcrumb, breadcrumbParts, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
 import { runProfileLab } from './bench/profileLab'
 import { runGravityLab } from './bench/gravityLab'
@@ -37,7 +38,6 @@ import {
   drawnOffsetInto,
   countMoons,
   countPlanets,
-  planetLostMessage,
   planetState,
   starLight,
   starSystemSeed,
@@ -53,6 +53,7 @@ import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
 import { GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts } from './ui/toastPolicy'
+import { say } from './ui/messages'
 import { EventFeed } from './ui/eventFeed'
 import { findHostStar, resolveSubject, type FeedEntry, type FeedWorld } from './ui/feedPolicy'
 import { SystemLabels } from './ui/systemLabels'
@@ -149,6 +150,7 @@ function runBench(): void {
 
 function start(): void {
   const params = parseParams(location.search, () => (Math.random() * RANDOM_SEED_RANGE) >>> 0)
+  syncSeedUrl(params.seed)
   if (params.lab === 'bench') {
     runBench()
     return
@@ -265,13 +267,16 @@ function start(): void {
     },
   })
   const tooltip = new BodyTooltip(ui)
+  const breadcrumb = new Breadcrumb(ui, (level) => {
+    onCrumb(level)
+  })
   const titleCard = new TitleCard(ui)
   const reducedMotion = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const bangFx = new BangFx(reducedMotion)
   const toasts = observedToasts(
     new Toasts(ui),
-    (text) => {
-      feed.pushToast(text)
+    (message) => {
+      feed.pushToast(message)
     },
     () => feed.isOpen,
   )
@@ -410,6 +415,68 @@ function start(): void {
     selection.clear()
     const picked = galaxies.find(uid)
     galaxySel = { uid, name: picked?.name ?? '', members: picked?.members ?? new Set<number>(), following: false }
+    milestones.markDone('galaxy')
+  }
+
+  const galaxyOfStar = (starId: number): Galaxy | undefined => galaxies.list.find((galaxy) => galaxy.members.has(starId))
+
+  let systemMemo: { sysId: number; spec: ReturnType<typeof systemOfStar> } | null = null
+  const systemAround = (starId: number): ReturnType<typeof systemOfStar> => {
+    const sysId = systemIdOfBody(starId)
+    if (systemMemo === null || systemMemo.sysId !== sysId) {
+      systemMemo = { sysId, spec: systemOfStar(params.seed, sysId) }
+    }
+    return systemMemo.spec
+  }
+
+  const bodyTitle = (starId: number): string => {
+    const designation = systemAround(starId).designation
+    const frame = client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, starId) : -1
+    if (!frame || index < 0) {
+      return designation
+    }
+    return cardLines(frame.kind[index], frame.mass[index], frame.flags[index], 0, 0, designation).title
+  }
+
+  const crumbSource = (): CrumbSource => {
+    const starId = selection.id
+    if (starId === null) {
+      return { galaxy: galaxySel !== null && galaxySel.name !== '' ? galaxySel.name : null, star: null, planet: null, moon: null }
+    }
+    const moon =
+      planetSel !== null && planetSel.moon !== null
+        ? systemAround(starId).planets[planetSel.index]?.moons[planetSel.moon]?.name ?? null
+        : null
+    return {
+      galaxy: galaxyOfStar(starId)?.name ?? null,
+      star: bodyTitle(starId),
+      planet: planetSel?.name ?? null,
+      moon,
+    }
+  }
+
+  const onCrumb = (level: CrumbLevel): void => {
+    if (level === 'universe') {
+      resetView()
+      return
+    }
+    if (level === 'galaxy') {
+      const uid = galaxySel?.uid ?? (selection.id === null ? undefined : galaxyOfStar(selection.id)?.uid)
+      if (uid !== undefined) {
+        selectGalaxyUid(uid)
+      }
+      return
+    }
+    const starId = selection.id
+    if (starId === null) {
+      return
+    }
+    if (level === 'star') {
+      selectStar(starId)
+    } else if (level === 'planet' && planetSel !== null) {
+      selectPlanet(starId, planetSel.index, planetSel.name)
+    }
   }
 
   const followKept = (): boolean => selection.following || (galaxySel?.following ?? false)
@@ -648,13 +715,19 @@ function start(): void {
     return { x: camera.x, y: camera.y, zoom }
   }
 
-  const resetView = (): void => {
+  const frameHome = (): void => {
     glide.cancel()
     returnPose = null
     camera.x = 0
     camera.y = 0
     camera.zoom = fitZoom()
-    stopFollowing('reset-view')
+  }
+
+  const resetView = (): void => {
+    frameHome()
+    if (selection.id !== null || galaxySel !== null) {
+      clearSelection('reset-view')
+    }
   }
 
   const nextHabitableWorld = (): void => {
@@ -735,6 +808,7 @@ function start(): void {
         speed.faster()
         syncSpeed()
         onboarding.notify('speedChanged', now())
+        milestones.markDone('stars')
         break
       case 'toggleDarkMatter':
         showDarkMatter = !showDarkMatter
@@ -769,6 +843,7 @@ function start(): void {
         break
       case 'nextWorld':
         nextHabitableWorld()
+        milestones.markDone('habitable')
         break
       case 'eventLog':
         feed.toggle()
@@ -811,7 +886,7 @@ function start(): void {
     camera.setView(artW, artH)
     if (!fitted) {
       fitted = true
-      resetView()
+      frameHome()
     }
   }
   resize()
@@ -876,11 +951,17 @@ function start(): void {
       pointer = null
     },
     onKey: (key) => {
+      const frame = client.latest
+      if (startsUniverse(key, !frame || frame.epoch === 'singularity', help.isOpen)) {
+        bangFx.press(now())
+        return
+      }
       const action = actionForKey(key)
       if (action !== null) {
         dispatch(action)
       }
     },
+    panBlocked: () => help.isOpen,
   })
 
   let lastFrameMs = performance.now()
@@ -988,7 +1069,7 @@ function start(): void {
           galaxyMissingSince = at
         }
         if (at - galaxyMissingSince >= MISS_GRACE_MS) {
-          toasts.push([`${galaxySel.name} dissolved`])
+          toasts.push([say('galaxyDispersed', galaxySel.name)])
           clearSelection('galaxy-dissolved')
           galaxyMissingSince = null
         }
@@ -1022,6 +1103,12 @@ function start(): void {
     const systemAlpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const census = takeCensus(frame)
     const starCount = census.stars
+    const overSingularity = pointer !== null && epoch === 'singularity' && singularityDistance(pointer.x, pointer.y) <= SINGULARITY_REACH_ART
+    const showSingularityTip = (): void => {
+      if (pointer !== null) {
+        tooltip.show(SINGULARITY_TIP, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+      }
+    }
     if (frame) {
       toasts.push(toastPolicy.onCensus(census))
       if (starCount > 0) {
@@ -1049,9 +1136,9 @@ function start(): void {
           if (wasFollowing) {
             selection.toggleFollow()
           }
-          toasts.push([`${name} was torn from its star`])
+          toasts.push([say('planetRogue', name)])
         } else {
-          toasts.push([`${name} was lost`])
+          toasts.push([say('planetSwallowed', name)])
           clearSelection('planet-lost-mask')
         }
         index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
@@ -1062,7 +1149,7 @@ function start(): void {
         }
         index = -1
         if (at - planetMissingSince >= MISS_GRACE_MS) {
-          toasts.push([planetLostMessage(planetSel.name)])
+          toasts.push([say('planetSwallowed', planetSel.name)])
           clearSelection('planet-missing-500ms')
           planetMissingSince = null
         }
@@ -1246,7 +1333,9 @@ function start(): void {
         }
       }
 
-      if (pointer && !bangFx.tooltipQuiet(at)) {
+      if (overSingularity) {
+        showSingularityTip()
+      } else if (pointer && !bangFx.tooltipQuiet(at)) {
         const hit = hitAt(view, frame, pointer.x, pointer.y, at, systemTime)
         if (hit !== null && hit.kind !== 'body') {
           const hovered = planetMarker(
@@ -1274,15 +1363,13 @@ function start(): void {
       }
     } else {
       card.hide()
-      tooltip.hide()
+      if (overSingularity) {
+        showSingularityTip()
+      } else {
+        tooltip.hide()
+      }
     }
-
-    const overSingularity =
-      pointer !== null && epoch === 'singularity' && singularityDistance(pointer.x, pointer.y) <= SINGULARITY_REACH_ART
     canvas.style.cursor = overSingularity ? 'pointer' : ''
-    if (overSingularity && pointer !== null) {
-      tooltip.show(SINGULARITY_TIP, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
-    }
     const dolly = bangFx.zoomFor(at, fitZoom())
     if (dolly !== null) {
       camera.zoom = dolly
@@ -1346,9 +1433,13 @@ function start(): void {
       canDive: selectedStarIndex() >= 0 || galaxySel !== null,
       canNext: habitability.habitableTotal > 0,
     })
+    if (feed.isOpen) {
+      milestones.markDone('log')
+    }
     onboarding.notify('tick', at)
     milestones.notify('tick', at)
     titleCard.update(at)
+    breadcrumb.update(breadcrumbParts(crumbSource()))
     hints.show(milestones.line ?? onboarding.lineAt(at))
 
     requestAnimationFrame(tick)

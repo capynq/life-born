@@ -8,6 +8,8 @@ export class Toasts {
 
   constructor(parent: HTMLElement) {
     this.root = element('div', 'toasts')
+    this.root.setAttribute('role', 'status')
+    this.root.setAttribute('aria-live', 'polite')
     parent.append(this.root)
   }
 

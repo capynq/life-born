@@ -87,6 +87,10 @@ export function formatAge(seconds: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 }
 
+export function formatCount(value: number): string {
+  return String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+}
+
 export function formatMagnitude(value: number): string {
   if (value < TINY_MAGNITUDE) {
     return `<${TINY_MAGNITUDE.toFixed(2)}`
@@ -124,7 +128,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
     lines.life = lifeLabel(life)
   }
   if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {
-    lines.remnant = 'remains of a dead star'
+    lines.remnant = 'the core a dead star leaves behind'
   }
   return lines
 }
@@ -252,14 +256,14 @@ export function galaxyCardLines(
   morph: string,
   live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'stellarMass' | 'planets' | 'habitable' | 'age'>,
 ): GalaxyCardLines {
-  const remnants = live.whiteDwarfs + live.neutronStars
+  const deadStars = live.whiteDwarfs + live.neutronStars
   return {
     title: `${identity.name} · ${identity.tag}`,
     type: `TYPE ${morph}`,
-    members: `STARS ${live.stars} · REMNANTS ${remnants} · BLACK HOLES ${live.blackHoles}`,
+    members: `${formatCount(live.stars)} STARS · ${formatCount(deadStars)} DEAD STARS · ${formatCount(live.blackHoles)} BLACK HOLES`,
     mass: `STELLAR MASS ${live.stellarMass.toFixed(1)}`,
-    planets: `PLANETS ${live.planets}`,
-    habitable: `HABITABLE WORLDS ${live.habitable}`,
+    planets: `PLANETS ${formatCount(live.planets)}`,
+    habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
     age: `AGE ${formatAge(live.age)}`,
   }
 }

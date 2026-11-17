@@ -1,6 +1,8 @@
 import { Kind } from '../sim/bodies'
 import type { GalaxyEvent } from '../galaxies/tracker'
 import type { FeedRecord } from '../worker/feed'
+import { formatAge } from './describe'
+import { say, type Message, type MessageKey } from './messages'
 
 export type FeedTier = 'critical' | 'notable' | 'routine'
 export type FeedFilter = 'critical' | 'notable' | 'all'
@@ -16,9 +18,9 @@ export const TIER_MARK: Record<FeedTier, string> = { critical: '!!', notable: '!
 const TIER_RANK: Record<FeedTier, number> = { routine: 0, notable: 1, critical: 2 }
 const FILTER_FLOOR: Record<FeedFilter, FeedTier> = { critical: 'critical', notable: 'notable', all: 'routine' }
 const BURST_LABEL: Record<BurstKey, (count: number) => string> = {
-  starBorn: (n) => `${n} stars ignited`,
-  jet: (n) => `${n} black hole jets fired`,
-  cap: (n) => `Dust cap grew ${n} times`,
+  starBorn: (n) => `${n} stars ignite`,
+  jet: (n) => `${n} black hole jets fire`,
+  cap: (n) => say('gasRoomBurst', n).text,
 }
 
 export function passesFilter(filter: FeedFilter, tier: FeedTier): boolean {
@@ -94,23 +96,19 @@ const RECORD_RULES: readonly RecordRule[] = [
 export const GALAXY_TIER: Record<GalaxyEvent['type'], FeedTier> = { formed: 'notable', merged: 'critical', dispersed: 'routine' }
 export const WORLD_TIER: FeedTier = 'critical'
 
-const TOAST_SKIP: readonly RegExp[] = [
-  /stars have been born/,
-  /First star ignited/,
-  /supernovae so far/,
-  /Supernova!/,
-  /pulsar is born/,
-  /collapsed into a black hole/,
-  /faded into a white dwarf/,
-  /black hole is born/,
-  /collided/,
-  /Dust cap grew/,
-  /galaxy has formed/,
-  /are merging/,
-  /has dispersed/,
-  /temperate world/,
-]
-const TOAST_TIER: readonly { match: RegExp; tier: FeedTier }[] = [{ match: /Big Bang|Inflation ends/, tier: 'notable' }]
+const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
+  'starCollision',
+  'mergeBlackHole',
+  'supernova',
+  'whiteDwarf',
+  'pulsar',
+  'stellarBlackHole',
+  'galaxyForms',
+  'galaxyMerging',
+  'galaxyDispersed',
+  'temperateHabitable',
+])
+const TOAST_TIER: Partial<Record<MessageKey, FeedTier>> = { bang: 'notable', inflationEnd: 'notable' }
 
 export function tierOfRecord(r: FeedRecord, w: FeedWorld): FeedTier {
   for (const rule of RECORD_RULES) {
@@ -123,18 +121,18 @@ export function tierOfRecord(r: FeedRecord, w: FeedWorld): FeedTier {
 
 function deathText(r: FeedRecord): string {
   if (r.extra?.end === 'blackHole') {
-    return 'A star collapses into a black hole'
+    return say('stellarBlackHole').text
   }
   if (r.extra?.supernova === true) {
-    return 'Supernova — a massive star explodes'
+    return say('supernova').text
   }
   if (r.extra?.end === 'neutronStar') {
-    return 'A pulsar is born'
+    return say('pulsar').text
   }
   if (r.extra?.end === 'whiteDwarf') {
-    return 'A star fades into a white dwarf'
+    return say('whiteDwarf').text
   }
-  return 'A star dies'
+  return say('starDies').text
 }
 
 function starSubject(id: number): FeedSubject {
@@ -144,30 +142,30 @@ function starSubject(id: number): FeedSubject {
 export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; subject: FeedSubject; burst?: BurstKey } {
   switch (r.type) {
     case 'starBorn':
-      return { text: 'A star ignites', subject: starSubject(r.subjectId), burst: 'starBorn' }
+      return { text: say('starIgnites').text, subject: starSubject(r.subjectId), burst: 'starBorn' }
     case 'starDied':
       return { text: deathText(r), subject: r.otherId >= 0 ? starSubject(r.otherId) : noSubject() }
     case 'starCollision': {
       const remnant = r.extra?.remnantId
-      const text = r.extra?.remnantKind === Kind.BlackHole ? 'Two stars merge into a black hole' : 'Two stars collide'
+      const text = r.extra?.remnantKind === Kind.BlackHole ? say('mergeBlackHole').text : say('starCollision').text
       return { text, subject: typeof remnant === 'number' && remnant >= 0 ? starSubject(remnant) : noSubject() }
     }
     case 'blackHoleCapture':
-      return { text: 'A black hole swallows a star', subject: starSubject(r.subjectId) }
+      return { text: say('blackHoleSwallows').text, subject: starSubject(r.subjectId) }
     case 'blackHoleJet':
-      return { text: 'A black hole jet fires', subject: starSubject(r.subjectId), burst: 'jet' }
+      return { text: say('blackHoleJet').text, subject: starSubject(r.subjectId), burst: 'jet' }
     case 'planetStripped': {
       const name = w.planetName(w.hostStarOf(r.subjectId) ?? r.subjectId, r.value)
       const rogue = r.otherId >= 0 && w.bodyAt(r.otherId) !== undefined
       const subject: FeedSubject = rogue ? { kind: 'rogue', id: r.otherId } : { kind: 'system', id: r.subjectId, sysId: r.subjectId }
-      return { text: `Planet ${name} torn loose from its star`, subject }
+      return { text: say('planetRogue', name).text, subject }
     }
     case 'rogueAbsorbed': {
       const by = w.bodyAt(r.otherId)?.kind === Kind.BlackHole ? 'black hole' : 'star'
-      return { text: `A rogue planet is swallowed by a ${by}`, subject: { kind: 'rogue', id: r.subjectId } }
+      return { text: say('rogueSwallowed', by).text, subject: { kind: 'rogue', id: r.subjectId } }
     }
     case 'capGrew':
-      return { text: `Dust cap grows to ${r.value}`, subject: noSubject(), burst: 'cap' }
+      return { text: say('gasRoom', r.value).text, subject: noSubject(), burst: 'cap' }
   }
 }
 
@@ -201,26 +199,25 @@ function galaxyFeed(tier: FeedTier, text: string, uid: number | undefined, w: Fe
 export function galaxyDraft(e: GalaxyEvent, w: FeedWorld): FeedDraft {
   switch (e.type) {
     case 'formed':
-      return galaxyFeed(GALAXY_TIER.formed, `A galaxy has formed — ${e.name}`, w.galaxyUid(e.name), w)
+      return galaxyFeed(GALAXY_TIER.formed, say('galaxyForms', e.name).text, w.galaxyUid(e.name), w)
     case 'merged':
-      return galaxyFeed(GALAXY_TIER.merged, `${e.into} and ${e.absorbed} are merging`, w.galaxyUid(e.into), w)
+      return galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', e.into, e.absorbed).text, w.galaxyUid(e.into), w)
     case 'dispersed':
-      return galaxyFeed(GALAXY_TIER.dispersed, `${e.name} has dispersed`, undefined, w)
+      return galaxyFeed(GALAXY_TIER.dispersed, say('galaxyDispersed', e.name).text, undefined, w)
   }
 }
 
-export function toastDraft(text: string, time: number): FeedDraft | null {
-  if (TOAST_SKIP.some((re) => re.test(text))) {
+export function toastDraft(message: Message, time: number): FeedDraft | null {
+  if (LOGGED_BY_FEED.has(message.key)) {
     return null
   }
-  const hit = TOAST_TIER.find((rule) => rule.match.test(text))
-  return { tier: hit?.tier ?? 'routine', text, time, subject: noSubject(), source: 'toast' }
+  return { tier: TOAST_TIER[message.key] ?? 'routine', text: message.text, time, subject: noSubject(), source: 'toast' }
 }
 
 export function worldDraft(planetName: string, sysId: number, planetIndex: number, x: number, y: number, time: number): FeedDraft {
   return {
     tier: WORLD_TIER,
-    text: `A habitable world appeared: ${planetName}`,
+    text: say('habitableWorld', planetName).text,
     time,
     subject: { kind: 'planet', id: sysId, sysId, planetIndex },
     x,
@@ -426,8 +423,5 @@ export class WorldWatch {
 }
 
 export function stampOf(time: number): string {
-  const total = Math.max(0, Math.floor(time))
-  const minutes = Math.floor(total / 60)
-  const seconds = total % 60
-  return `T ${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
+  return formatAge(time)
 }

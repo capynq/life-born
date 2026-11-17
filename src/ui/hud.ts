@@ -1,5 +1,6 @@
+import { formatAge, formatCount } from './describe'
 import type { KeyValueStorage } from './onboarding'
-import { LAG_RATIO } from './speed'
+import { SpeedLag } from './speed'
 
 export interface HudInfo {
   time: number
@@ -33,13 +34,6 @@ function element(className: string): HTMLDivElement {
   return node
 }
 
-function formatClock(seconds: number): string {
-  const total = Math.max(0, Math.floor(seconds))
-  const minutes = Math.floor(total / 60)
-  const secs = total % 60
-  return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-}
-
 function formatSpeed(speed: number): string {
   return String(Math.round(speed * 100) / 100)
 }
@@ -55,11 +49,25 @@ export function formatEffective(effective: number): string {
 }
 
 export function remnantsLine(count: number): string {
-  return `REMNANTS ${count}`
+  return `DEAD STARS ${formatCount(count)}`
+}
+
+export function eraLabel(info: Pick<HudInfo, 'starCount' | 'galaxyCount' | 'habitableCount'>): string {
+  if (info.habitableCount > 0) {
+    return 'ERA · WORLDS'
+  }
+  if (info.galaxyCount > 0) {
+    return 'ERA · GALAXIES'
+  }
+  if (info.starCount > 0) {
+    return 'ERA · FIRST STARS'
+  }
+  return 'ERA · DARK AGES'
 }
 
 export class Hud {
   private readonly clock: HTMLDivElement
+  private readonly era: HTMLDivElement
   private readonly bodies: HTMLDivElement
   private readonly dust: HTMLDivElement
   private readonly stars: HTMLDivElement
@@ -76,6 +84,7 @@ export class Hud {
   private statsOn: boolean
   private lastWrite = Number.NEGATIVE_INFINITY
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
+  private readonly lag = new SpeedLag()
 
   constructor(root: HTMLElement, store: KeyValueStorage, forced = false) {
     this.store = store
@@ -84,6 +93,7 @@ export class Hud {
     const title = element('panel-head')
     title.textContent = 'LIFE-BORN'
     this.clock = element('line')
+    this.era = element('line')
     this.bodies = element('line')
     this.dust = element('line')
     this.stars = element('line')
@@ -99,6 +109,7 @@ export class Hud {
     panel.append(
       title,
       this.clock,
+      this.era,
       this.stars,
       this.planets,
       this.galaxies,
@@ -136,28 +147,33 @@ export class Hud {
       node.hidden = !debug
     }
     this.clock.hidden = !started
+    this.era.hidden = !started
     this.stars.hidden = !started
     this.planets.hidden = !started
     this.galaxies.hidden = !started
     this.speed.hidden = !started
-    this.clock.textContent = `AGE ${formatClock(info.time)}`
-    this.bodies.textContent = `BODIES ${info.count}`
-    this.dust.textContent = `DUST ${info.dustCount} / ${info.dustCap}`
-    this.stars.textContent = `STARS ${info.starCount}`
+    this.clock.textContent = `AGE ${formatAge(info.time)}`
+    this.era.textContent = eraLabel(info)
+    this.bodies.textContent = `BODIES ${formatCount(info.count)}`
+    this.dust.textContent = `GAS CLOUDS ${formatCount(info.dustCount)} / ${formatCount(info.dustCap)}`
+    this.stars.textContent = `STARS ${formatCount(info.starCount)}`
     this.remnants.textContent = remnantsLine(info.remnantCount)
-    this.planets.textContent = `PLANETS ${info.planetCount} · ${info.habitableCount} HABITABLE`
-    this.moons.textContent = `MOONS ${info.moonCount ?? 0}`
+    this.planets.textContent =
+      info.planetCount > 0
+        ? `PLANETS ${formatCount(info.planetCount)} · ${formatCount(info.habitableCount)} HABITABLE`
+        : `PLANETS ${formatCount(info.planetCount)}`
+    this.moons.textContent = `MOONS ${formatCount(info.moonCount ?? 0)}`
     const rogueCount = info.rogueCount ?? 0
     this.rogues.hidden = !debug || rogueCount === 0
     this.rogues.textContent = `ROGUES ${rogueCount}`
-    this.galaxies.textContent = `GALAXIES ${info.galaxyCount}`
-    const lagging = info.speed > 0 && info.effectiveSpeed < info.speed * LAG_RATIO
+    this.galaxies.textContent = `GALAXIES ${formatCount(info.galaxyCount)}`
+    const lagging = this.lag.update(info.speed, info.effectiveSpeed, now).lagging
     this.speed.textContent =
       info.speed === 0
-        ? 'PAUSED'
+        ? 'SPEED PAUSED'
         : lagging
-          ? `${formatSpeed(info.speed)}x (running at ${formatEffective(info.effectiveSpeed)}x)`
-          : `${formatSpeed(info.speed)}x`
+          ? `SPEED ${formatSpeed(info.speed)}x (running at ${formatEffective(info.effectiveSpeed)}x)`
+          : `SPEED ${formatSpeed(info.speed)}x`
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
     this.dark.hidden = !started || !info.darkMatter
     this.dark.textContent = info.darkMatter ? 'DARK MATTER VIEW' : ''

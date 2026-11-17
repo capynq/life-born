@@ -14,8 +14,8 @@ export interface InfoCardHandlers {
 
 type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
-const PLANET_ROW_KEYS = ['cls', 'mass', 'radius', 'orbit', 'year', 'temp', 'zone', 'moons', 'host'] as const
-const GALAXY_ROW_KEYS = ['type', 'members', 'mass', 'planets', 'habitable', 'age'] as const
+const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host'] as const
+const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'mass', 'planets', 'age'] as const
 const MOON_ROW_KEYS = ['parent', 'size', 'period'] as const
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
@@ -143,7 +143,7 @@ export class InfoCard {
     this.setMode('planet', 'star')
     setText(this.title, lines.title)
     setText(this.backLink, `◀ ${backLabel}`)
-    const values = [lines.cls, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.zone, lines.moons, lines.host]
+    const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host]
     this.planetRows.forEach((node, k) => {
       setText(node, values[k])
     })
@@ -167,7 +167,7 @@ export class InfoCard {
     this.attach()
     this.setMode('galaxy', 'star')
     setText(this.title, lines.title)
-    const values = [lines.type, lines.members, lines.mass, lines.planets, lines.habitable, lines.age]
+    const values = [lines.habitable, lines.type, lines.members, lines.mass, lines.planets, lines.age]
     this.galaxyRows.forEach((node, k) => {
       setText(node, values[k])
     })
@@ -230,6 +230,6 @@ export class InfoCard {
     this.followButton.classList.toggle('active', following)
     this.followButton.disabled = absorbed
     this.status.hidden = !absorbed
-    setText(this.status, absorbed ? 'Absorbed' : '')
+    setText(this.status, absorbed ? 'Swallowed' : '')
   }
 }

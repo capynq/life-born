@@ -16,6 +16,7 @@ import {
   type WorldCandidateLike,
 } from './feedPolicy'
 import type { KeyValueStorage } from './onboarding'
+import type { Message } from './messages'
 import type { FeedRecord } from '../worker/feed'
 import type { GalaxyEvent } from '../galaxies/tracker'
 
@@ -23,11 +24,22 @@ export const FEED_FILTER_KEY = 'lifeborn.feedFilter'
 const DEFAULT_FILTER: FeedFilter = 'notable'
 const REFRESH_MS = 1000
 const PANEL_GAP = 12
+const FADE_SLACK_PX = 2
 const CHIP_LABEL: Record<FeedFilter, string> = { critical: 'Critical', notable: 'Notable+', all: 'All' }
 const EMPTY_TEXT: Record<FeedFilter, string> = {
   critical: 'No critical events yet.',
   notable: 'Nothing notable yet. The universe is young.',
   all: 'Nothing yet.',
+}
+
+interface RowView {
+  readonly item: HTMLLIElement
+  readonly button: HTMLButtonElement
+  readonly time: HTMLSpanElement
+  readonly mark: HTMLSpanElement
+  readonly text: HTMLSpanElement
+  readonly gone: HTMLSpanElement
+  entry: FeedEntry
 }
 
 export class EventFeed {
@@ -36,6 +48,7 @@ export class EventFeed {
   private readonly list: HTMLOListElement
   private readonly empty: HTMLElement
   private readonly chips = new Map<FeedFilter, HTMLButtonElement>()
+  private readonly rows = new Map<number, RowView>()
   private readonly watch = new WorldWatch()
   private filter: FeedFilter
   private open = false
@@ -76,6 +89,9 @@ export class EventFeed {
     }
 
     this.list = element('ol', 'feed-list')
+    this.list.addEventListener('scroll', () => {
+      this.updateFade()
+    })
     this.empty = element('div', 'feed-empty')
     this.root.append(head, chipRow, this.list, this.empty)
     parent.append(this.root)
@@ -93,6 +109,7 @@ export class EventFeed {
   }
 
   private place(): void {
+    this.updateFade()
     const narrow = window.matchMedia('(max-width: 520px)').matches
     if (narrow || this.anchor === null) {
       this.root.style.removeProperty('--feed-top')
@@ -151,8 +168,8 @@ export class EventFeed {
     }
   }
 
-  pushToast(text: string): void {
-    const draft = toastDraft(text, this.world.now())
+  pushToast(message: Message): void {
+    const draft = toastDraft(message, this.world.now())
     if (draft !== null) {
       this.log.push(draft)
       this.dirty = true
@@ -199,30 +216,74 @@ export class EventFeed {
       return
     }
     const rows = this.log.visible(this.filter)
-    this.list.replaceChildren(...rows.map((entry) => this.row(entry)))
+    const live = new Set(rows.map((entry) => entry.id))
+    for (const [id, view] of this.rows) {
+      if (!live.has(id)) {
+        view.item.remove()
+        this.rows.delete(id)
+      }
+    }
+    rows.forEach((entry, index) => {
+      const view = this.rowFor(entry)
+      if (this.list.children[index] !== view.item) {
+        const focused = document.activeElement
+        this.list.insertBefore(view.item, this.list.children[index] ?? null)
+        if (focused instanceof HTMLElement && view.item.contains(focused)) {
+          focused.focus({ preventScroll: true })
+        }
+      }
+    })
     setText(this.empty, EMPTY_TEXT[this.filter])
     this.empty.hidden = rows.length > 0
     this.dirty = false
+    this.updateFade()
   }
 
-  private row(entry: FeedEntry): HTMLLIElement {
+  private rowFor(entry: FeedEntry): RowView {
+    let view = this.rows.get(entry.id)
+    if (view === undefined) {
+      view = this.createRow(entry)
+      this.rows.set(entry.id, view)
+    }
+    view.entry = entry
+    this.paintRow(view)
+    return view
+  }
+
+  private createRow(entry: FeedEntry): RowView {
     const item = element('li')
     const button = element('button', 'feed-row')
     button.type = 'button'
-    button.dataset.tier = entry.tier
-    button.disabled = entry.subject.kind === 'none'
-    if (entry.gone) {
-      button.dataset.gone = 'true'
-    }
-    button.append(element('span', 'feed-time', stampOf(entry.time)), element('span', 'feed-mark', TIER_MARK[entry.tier]))
-    button.append(element('span', 'feed-text', entry.text))
-    if (entry.gone) {
-      button.append(element('span', 'feed-gone', '(gone)'))
-    }
-    button.addEventListener('click', () => {
-      this.onActivate(entry)
-    })
+    const time = element('span', 'feed-time')
+    const mark = element('span', 'feed-mark')
+    const text = element('span', 'feed-text')
+    const gone = element('span', 'feed-gone', '(gone)')
+    button.append(time, mark, text, gone)
     item.append(button)
-    return item
+    const view: RowView = { item, button, time, mark, text, gone, entry }
+    button.addEventListener('click', () => {
+      this.onActivate(view.entry)
+    })
+    return view
+  }
+
+  private paintRow(view: RowView): void {
+    const { entry } = view
+    view.button.dataset.tier = entry.tier
+    view.button.disabled = entry.subject.kind === 'none'
+    if (entry.gone) {
+      view.button.dataset.gone = 'true'
+    } else {
+      delete view.button.dataset.gone
+    }
+    setText(view.time, stampOf(entry.time))
+    setText(view.mark, TIER_MARK[entry.tier])
+    setText(view.text, entry.text)
+    view.gone.hidden = !entry.gone
+  }
+
+  private updateFade(): void {
+    const more = this.list.scrollTop + this.list.clientHeight < this.list.scrollHeight - FADE_SLACK_PX
+    this.root.dataset.more = String(more)
   }
 }

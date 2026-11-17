@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
 import type { FeedRecord, FeedType } from '../src/worker/feed'
 import type { FeedTier } from '../src/ui/feedPolicy'
+import { say } from '../src/ui/messages'
 import {
   BURST_WINDOW,
   FEED_CAPACITY,
@@ -147,7 +148,7 @@ describe('feed log', () => {
     const entries = log.visible('all')
     expect(entries).toHaveLength(1)
     expect(entries[0].count).toBe(12)
-    expect(entries[0].text).toBe('12 stars ignited')
+    expect(entries[0].text).toBe('12 stars ignite')
   })
 
   test('bursts outside the window start a new entry', () => {
@@ -216,17 +217,17 @@ describe('feed log', () => {
 
 describe('toast and sim dedupe', () => {
   test('toasts that have a sim or galaxy equivalent are not copied into the feed', () => {
-    expect(toastDraft('Supernova! A massive star exploded', 0)).toBeNull()
-    expect(toastDraft('2 stars have been born', 0)).toBeNull()
-    expect(toastDraft('Two stars collided — dust scattered', 0)).toBeNull()
-    expect(toastDraft('A galaxy has formed — Andromeda', 0)).toBeNull()
-    expect(toastDraft('Andromeda and Milky are merging', 0)).toBeNull()
+    expect(toastDraft(say('supernova'), 0)).toBeNull()
+    expect(toastDraft(say('pulsar'), 0)).toBeNull()
+    expect(toastDraft(say('starCollision'), 0)).toBeNull()
+    expect(toastDraft(say('galaxyForms', 'Andromeda'), 0)).toBeNull()
+    expect(toastDraft(say('galaxyMerging', 'Andromeda', 'Milky'), 0)).toBeNull()
   })
 
   test('other toasts reach the feed with their tier', () => {
-    expect(toastDraft('The Big Bang — matter rushes outward', 0)?.tier).toBe('notable')
-    expect(toastDraft('A star is swelling into a red giant', 0)?.tier).toBe('routine')
-    expect(toastDraft('Green rings mark stars with habitable worlds', 0)?.source).toBe('toast')
+    expect(toastDraft(say('bang'), 0)?.tier).toBe('notable')
+    expect(toastDraft(say('redGiant'), 0)?.tier).toBe('routine')
+    expect(toastDraft(say('overlayRings'), 0)?.source).toBe('toast')
   })
 })
 

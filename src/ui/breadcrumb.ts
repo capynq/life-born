@@ -1,0 +1,88 @@
+import { element } from './dom'
+
+export type CrumbLevel = 'universe' | 'galaxy' | 'star' | 'planet' | 'moon'
+
+export interface Crumb {
+  level: CrumbLevel
+  label: string
+}
+
+export interface CrumbSource {
+  galaxy: string | null
+  star: string | null
+  planet: string | null
+  moon: string | null
+}
+
+export const UNIVERSE_LABEL = 'Universe'
+
+export function breadcrumbParts(source: CrumbSource): Crumb[] {
+  const parts: Crumb[] = []
+  if (source.galaxy === null && source.star === null && source.planet === null && source.moon === null) {
+    return parts
+  }
+  parts.push({ level: 'universe', label: UNIVERSE_LABEL })
+  if (source.galaxy !== null) {
+    parts.push({ level: 'galaxy', label: source.galaxy })
+  }
+  if (source.star !== null) {
+    parts.push({ level: 'star', label: source.star })
+  }
+  if (source.planet !== null) {
+    parts.push({ level: 'planet', label: source.planet })
+  }
+  if (source.moon !== null) {
+    parts.push({ level: 'moon', label: source.moon })
+  }
+  return parts
+}
+
+function partsKey(parts: readonly Crumb[]): string {
+  return parts.map((part) => `${part.level}:${part.label}`).join('|')
+}
+
+export class Breadcrumb {
+  private readonly root: HTMLElement
+  private key = ''
+
+  constructor(
+    parent: HTMLElement,
+    private readonly onStep: (level: CrumbLevel) => void,
+  ) {
+    this.root = element('nav', 'breadcrumb')
+    this.root.setAttribute('aria-label', 'Where you are')
+    this.root.hidden = true
+    parent.append(this.root)
+  }
+
+  update(parts: readonly Crumb[]): void {
+    const key = partsKey(parts)
+    if (key === this.key) {
+      return
+    }
+    this.key = key
+    this.root.replaceChildren()
+    if (parts.length === 0) {
+      this.root.hidden = true
+      return
+    }
+    parts.forEach((part, index) => {
+      if (index > 0) {
+        this.root.append(element('span', 'crumb-sep', '›'))
+      }
+      if (index === parts.length - 1) {
+        const current = element('span', 'crumb is-current', part.label)
+        current.setAttribute('aria-current', 'page')
+        this.root.append(current)
+        return
+      }
+      const button = element('button', 'crumb', part.label)
+      button.type = 'button'
+      button.addEventListener('click', () => {
+        this.onStep(part.level)
+      })
+      this.root.append(button)
+    })
+    this.root.hidden = false
+  }
+}

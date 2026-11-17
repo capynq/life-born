@@ -71,6 +71,7 @@ export class Onboarding {
   private sawFirstStar = false
   private stepSince: number | null = null
   private holdUntil: number | null = null
+  private readonly done = new Set<OnboardingSignal>()
 
   constructor(private readonly storage: KeyValueStorage) {
     this.step = readStep(storage.get(ONBOARDING_KEY))
@@ -103,9 +104,8 @@ export class Onboarding {
       this.tick(now)
       return
     }
-    if (!this.isDone() && STEPS[this.step].completes.includes(signal)) {
-      this.advance()
-    }
+    this.done.add(signal)
+    this.settle()
   }
 
   skip(): void {
@@ -117,7 +117,20 @@ export class Onboarding {
   reset(): void {
     this.step = 0
     this.stepSince = null
+    this.settle()
     this.persist()
+  }
+
+  private settle(): void {
+    let moved = false
+    while (!this.isDone() && STEPS[this.step].completes.some((signal) => this.done.has(signal))) {
+      this.step++
+      this.stepSince = null
+      moved = true
+    }
+    if (moved) {
+      this.persist()
+    }
   }
 
   private isDone(): boolean {

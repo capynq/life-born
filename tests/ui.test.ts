@@ -23,6 +23,7 @@ import {
   speedFromSearch,
 } from '../src/ui/speed'
 import { ToastPolicy, observedToasts } from '../src/ui/toastPolicy'
+import { say, type Message } from '../src/ui/messages'
 
 const WIDTH = 320
 const HEIGHT = 180
@@ -192,33 +193,26 @@ describe('ToastPolicy', () => {
     const policy = new ToastPolicy()
     const bang = { type: 'bang', time: 0 } as SimEvent
     expect(policy.onEvent(bang, 0)).toEqual([])
-    expect(policy.logOnly(bang, 0)).toEqual(['The Big Bang — matter rushes outward'])
+    expect(policy.logOnly(bang, 0)).toEqual([say('bang')])
   })
 
   test('a collision that leaves a black hole toasts both messages', () => {
     const policy = new ToastPolicy()
-    expect(policy.onEvent(collision(Kind.BlackHole), 0)).toEqual([
-      'Two stars collided — dust scattered',
-      'A black hole is born',
-    ])
+    expect(policy.onEvent(collision(Kind.BlackHole), 0)).toEqual([say('starCollision'), say('mergeBlackHole')])
   })
 
   test('observed toasts log every message but show only while the log is closed', () => {
     const shown: string[] = []
-    const logged: string[] = []
+    const logged: Message[] = []
     let open = false
     const sink = observedToasts({ push: (m) => shown.push(...m) }, (t) => logged.push(t), () => open)
-    sink.push(['Two stars collided — dust scattered'])
+    sink.push([say('starCollision')])
     open = true
-    sink.push(['A planet was lost'])
+    sink.push([say('planetSwallowed', 'A planet')])
     sink.hint('Esc or ✕ to stop following')
-    sink.log(['The Big Bang — matter rushes outward'])
-    expect(shown).toEqual(['Two stars collided — dust scattered', 'Esc or ✕ to stop following'])
-    expect(logged).toEqual([
-      'Two stars collided — dust scattered',
-      'A planet was lost',
-      'The Big Bang — matter rushes outward',
-    ])
+    sink.log([say('bang')])
+    expect(shown).toEqual([say('starCollision').text, 'Esc or ✕ to stop following'])
+    expect(logged).toEqual([say('starCollision'), say('planetSwallowed', 'A planet'), say('bang')])
   })
 })
 

@@ -37,8 +37,24 @@ interface LegendEntry {
   ring?: string
   round?: boolean
   dim?: boolean
+  dashed?: boolean
   name: string
   note: string
+}
+
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+export function nextFocusIndex(count: number, current: number, backwards: boolean): number {
+  if (count === 0) {
+    return -1
+  }
+  if (current < 0 || current >= count) {
+    return backwards ? count - 1 : 0
+  }
+  if (backwards) {
+    return current === 0 ? count - 1 : current - 1
+  }
+  return current === count - 1 ? 0 : current + 1
 }
 
 export const LEGEND: readonly LegendEntry[] = [
@@ -125,13 +141,27 @@ export const LEGEND: readonly LegendEntry[] = [
     note: 'groups of stars bound together; click a name to inspect',
   },
   { swatch: PALETTE_HEX[C.teal], name: 'Galaxy border', note: 'a solid outline around a galaxy; cyan when selected' },
-  { swatch: PALETTE_HEX[C.slate], dim: true, name: 'Distant sky', note: 'decorative background, not an object' },
+  { swatch: PALETTE_HEX[C.slate], dim: true, dashed: true, name: 'Distant sky', note: 'decorative background, not an object' },
 ]
 
 export class HelpOverlay {
   private readonly parent: HTMLElement
   private readonly root: HTMLDivElement
+  private readonly panel: HTMLElement
+  private readonly closeButton: HTMLButtonElement
+  private opener: HTMLElement | null = null
   private open = false
+
+  private readonly onKey = (event: KeyboardEvent): void => {
+    if (event.key !== 'Tab') {
+      return
+    }
+    event.preventDefault()
+    const stops = [...this.panel.querySelectorAll<HTMLElement>(FOCUSABLE)]
+    const current = stops.indexOf(document.activeElement as HTMLElement)
+    const next = nextFocusIndex(stops.length, current, event.shiftKey)
+    stops[next]?.focus()
+  }
 
   constructor(parent: HTMLElement, handlers: HelpHandlers) {
     this.parent = parent
@@ -142,16 +172,21 @@ export class HelpOverlay {
       }
     })
 
-    const panel = element('div', 'panel help')
+    this.panel = element('div', 'panel help')
+    this.panel.setAttribute('role', 'dialog')
+    this.panel.setAttribute('aria-modal', 'true')
+    this.panel.setAttribute('aria-labelledby', 'help-title')
     const head = element('div', 'card-head')
-    head.append(element('div', 'title', 'LIFE-BORN · HELP'))
-    const close = iconButton('close', 'Close help (Esc)')
-    close.addEventListener('click', () => {
+    const title = element('div', 'title', 'LIFE-BORN · HELP')
+    title.id = 'help-title'
+    head.append(title)
+    this.closeButton = iconButton('close', 'Close help (Esc)')
+    this.closeButton.addEventListener('click', () => {
       this.close()
     })
-    head.append(close)
+    head.append(this.closeButton)
 
-    panel.append(head, this.section('CONTROLS', this.controlRows()), this.section('LEGEND', this.legendRows()))
+    this.panel.append(head, this.section('CONTROLS', this.controlRows()), this.section('LEGEND', this.legendRows()))
 
     const footer = element('div', 'card-actions')
     const tips = element('button', 'btn-text', 'Show tips again')
@@ -160,9 +195,9 @@ export class HelpOverlay {
       handlers.onShowTips()
     })
     footer.append(tips)
-    panel.append(footer)
+    this.panel.append(footer)
 
-    this.root.append(panel)
+    this.root.append(this.panel)
   }
 
   get isOpen(): boolean {
@@ -178,13 +213,25 @@ export class HelpOverlay {
   }
 
   close(): void {
+    if (!this.open) {
+      return
+    }
     this.open = false
     this.root.remove()
+    document.removeEventListener('keydown', this.onKey, true)
+    const opener = this.opener
+    this.opener = null
+    if (opener !== null && opener.isConnected) {
+      opener.focus({ preventScroll: true })
+    }
   }
 
   private show(): void {
+    this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     this.open = true
     this.parent.append(this.root)
+    document.addEventListener('keydown', this.onKey, true)
+    this.closeButton.focus({ preventScroll: true })
   }
 
   private section(title: string, body: HTMLElement): HTMLElement {
@@ -215,6 +262,9 @@ export class HelpOverlay {
       }
       if (entry.dim) {
         swatch.style.opacity = '0.4'
+      }
+      if (entry.dashed) {
+        swatch.classList.add('dashed')
       }
       const text = element('span', 'legend-text')
       text.append(element('span', 'legend-name', entry.name), element('span', 'legend-note', entry.note))

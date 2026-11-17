@@ -14,13 +14,23 @@ export class BodyTooltip {
   show(text: string, cssX: number, cssY: number): void {
     setText(this.node, text)
     const flipLeft = cssX > window.innerWidth - 220
-    this.node.style.left = `${cssX + (flipLeft ? -TOOLTIP_OFFSET_PX : TOOLTIP_OFFSET_PX)}px`
-    this.node.style.top = `${cssY + TOOLTIP_OFFSET_PX}px`
-    this.node.style.transform = flipLeft ? 'translateX(-100%)' : 'none'
-    this.node.hidden = false
+    setStyle(this.node, 'left', `${cssX + (flipLeft ? -TOOLTIP_OFFSET_PX : TOOLTIP_OFFSET_PX)}px`)
+    setStyle(this.node, 'top', `${cssY + TOOLTIP_OFFSET_PX}px`)
+    setStyle(this.node, 'transform', flipLeft ? 'translateX(-100%)' : 'none')
+    if (this.node.hidden) {
+      this.node.hidden = false
+    }
   }
 
   hide(): void {
-    this.node.hidden = true
+    if (!this.node.hidden) {
+      this.node.hidden = true
+    }
+  }
+}
+
+function setStyle(node: HTMLElement, property: 'left' | 'top' | 'transform', value: string): void {
+  if (node.style[property] !== value) {
+    node.style[property] = value
   }
 }
