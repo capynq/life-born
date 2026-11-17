@@ -96,6 +96,7 @@ override('ST_TAU', STELLAR, 'tauRef')
 override('ST_EXP', STELLAR, 'exponent')
 override('ST_WD_MAX', STELLAR, 'wdMax')
 override('ST_NS_MAX', STELLAR, 'nsMax')
+override('ST_BH_FRAC', STELLAR, 'bhFraction')
 if (env.STELLAR === '0') {
   Object.assign(STELLAR, { enabled: false })
 }
