@@ -370,7 +370,18 @@
   color: #8b9bb4;
 }
 
-@media (max-width: 560px) {
+.card-portrait {
+  display: block;
+  width: 144px;
+  height: 144px;
+  margin: 0 auto 8px;
+  image-rendering: pixelated;
+  border: 2px solid #3a4466;
+  box-shadow: 0 0 0 2px #05060b;
+  background: #05060b;
+}
+
+@media (max-width: 520px) {
   #ui {
     font-size: 14px;
   }
@@ -381,5 +392,46 @@
     left: 16px;
     bottom: 72px;
     width: auto;
+    max-height: max(120px, calc(100vh - 344px));
+    max-height: max(120px, calc(100dvh - 344px));
+    overflow-y: auto;
+  }
+
+  .toasts {
+    top: 232px;
+    bottom: auto;
+    right: 16px;
+    max-width: none;
+    align-items: stretch;
+  }
+
+  .toast {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .toast:not(:last-child) {
+    display: none;
+  }
+
+  .controls {
+    gap: 2px;
+    padding: 4px;
+  }
+
+  .controls .speed {
+    min-width: 72px;
+  }
+
+  .hint {
+    left: 16px;
+    right: 16px;
+    transform: none;
+    white-space: normal;
+  }
+
+  #ui:has(> .card) .hint {
+    display: none;
   }
 }

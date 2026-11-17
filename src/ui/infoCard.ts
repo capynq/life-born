@@ -1,5 +1,6 @@
 import type { CardLines, PlanetCardLines } from './describe'
 import { element, iconButton, setText } from './dom'
+import { PlanetPortrait } from './portrait'
 
 export interface InfoCardHandlers {
   onFollow(): void
@@ -29,10 +30,13 @@ export class InfoCard {
   private readonly status: HTMLDivElement
   private readonly followButton: HTMLButtonElement
   private readonly starRows: HTMLDivElement[]
+  readonly portrait: PlanetPortrait
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers) {
     this.parent = parent
     this.root = element('div', 'panel card')
+    this.portrait = new PlanetPortrait()
+    this.portrait.canvas.hidden = true
 
     const head = element('div', 'card-head')
     this.title = element('div', 'title')
@@ -66,6 +70,7 @@ export class InfoCard {
     actions.append(this.followButton)
     this.root.append(
       head,
+      this.portrait.canvas,
       ...this.starRows,
       ...this.planetRows,
       this.status,
@@ -112,6 +117,7 @@ export class InfoCard {
   }
 
   private setPlanetMode(planet: boolean): void {
+    this.portrait.canvas.hidden = !planet
     for (const node of this.starRows) {
       node.hidden = planet
     }

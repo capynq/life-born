@@ -18,10 +18,21 @@ import { runProfileLab } from './bench/profileLab'
 import { runGravityLab } from './bench/gravityLab'
 import { runStellarLab } from './bench/stellarLab'
 import { runSystemsLab } from './bench/systemsLab'
+import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor } from './render/effects'
 import { actionForKey, type Action } from './ui/actions'
 import { cardLines, describe as describeBody, kindName, planetCardLines, systemSummary } from './ui/describe'
-import { planetState, starLight, systemOfStar, countPlanets, planetLostMessage, type PlanetSpec } from './systems'
+import {
+  displayOffsetInto,
+  countPlanets,
+  planetLostMessage,
+  planetState,
+  starLight,
+  starSystemSeed,
+  systemOfStar,
+  type Offset,
+  type PlanetSpec,
+} from './systems'
 import { ControlBar } from './ui/controls'
 import { BodyTooltip } from './ui/tooltip'
 import { InfoCard } from './ui/infoCard'
@@ -31,6 +42,7 @@ import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
 import { PlanetToasts, ToastPolicy } from './ui/toastPolicy'
 import { SystemLabels } from './ui/systemLabels'
+import { portraitLightInto, type Vec2 } from './ui/portrait'
 import { takeCensus } from './ui/census'
 import { Selection, indexOfId } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
@@ -126,6 +138,10 @@ function start(): void {
     runSystemsLab()
     return
   }
+  if (params.lab === 'planets') {
+    runPlanetsLab()
+    return
+  }
   const client = SimClient.create(params.seed)
 
   const speed = new SpeedControl(speedFromSearch(location.search))
@@ -174,6 +190,8 @@ function start(): void {
   const planetToasts = new PlanetToasts(storage)
   const systemLabels = new SystemLabels(ui)
   let planetSel: { index: number; name: string } | null = null
+  const portraitOffset: Offset = { dx: 0, dy: 0 }
+  const portraitLight: Vec2 = { x: 0, y: 0 }
   let planetCount = 0
   let nextPlanetCountMs = 0
 
@@ -627,10 +645,11 @@ function start(): void {
           const planet = host.planets[planetSel.index]
           const hostName = `${kindName(Kind.Star, frame.flags[index])} #${frame.id[index]}`
           const mass = frame.mass[index]
-          card.showPlanet(
-            planetCardLines(planet, planetState(planet, mass), hostName, starLight(mass)),
-            selection.following,
-          )
+          const planetInfo = planetState(planet, mass)
+          card.showPlanet(planetCardLines(planet, planetInfo, hostName, starLight(mass)), selection.following)
+          card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, frame.id[index]), planetSel.index, planetInfo.tempK)
+          displayOffsetInto(portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
+          card.portrait.frame(systemTime, portraitLightInto(portraitLight, portraitOffset), at)
         } else {
           const states = host.planets.map((p) => planetState(p, frame.mass[index]))
           card.show(
@@ -725,6 +744,56 @@ function start(): void {
     hints.show(onboarding.hint)
 
     requestAnimationFrame(tick)
+  }
+  if (import.meta.env.DEV) {
+    const debugWindow = window as Window & { __lifeborn?: { selectPlanet(): string | null } }
+    debugWindow.__lifeborn = {
+      selectPlanet: (): string | null => {
+        const frame = client.latest
+        if (!frame || frame.epoch !== 'cosmos') {
+          return null
+        }
+        const cx = camera.viewW / 2
+        const cy = camera.viewH / 2
+        const stars: { index: number; dist: number }[] = []
+        for (let i = 0; i < frame.count; i++) {
+          if (frame.kind[i] !== Kind.Star) {
+            continue
+          }
+          const sx = camera.worldToScreenX(frame.x[i]) - cx
+          const sy = camera.worldToScreenY(frame.y[i]) - cy
+          stars.push({ index: i, dist: Math.hypot(sx, sy) })
+        }
+        stars.sort((a, b) => a.dist - b.dist)
+        const candidates = stars.filter((c) => systemOfStar(params.seed, frame.id[c.index]).planets.length > 0)
+        if (candidates.length === 0) {
+          return null
+        }
+        const pick = (): { index: number; planet: number } | null => {
+          for (const c of candidates.slice(0, 20)) {
+            const host = systemOfStar(params.seed, frame.id[c.index])
+            const k = host.planets.findIndex((p) => {
+              const st = planetState(p, frame.mass[c.index])
+              return (st.cls === 'ocean' || st.cls === 'temperate') && st.inHabitableZone
+            })
+            if (k >= 0) {
+              return { index: c.index, planet: k }
+            }
+          }
+          return null
+        }
+        const chosen = pick() ?? { index: candidates[0].index, planet: 0 }
+        const starId = frame.id[chosen.index]
+        const planet = systemOfStar(params.seed, starId).planets[chosen.planet]
+        glide.cancel()
+        returnPose = camera.pose()
+        camera.x = frame.x[chosen.index]
+        camera.y = frame.y[chosen.index]
+        camera.zoom = camera.systemViewZoom()
+        selectPlanet(starId, chosen.planet, planet.name)
+        return planet.name
+      },
+    }
   }
   requestAnimationFrame(tick)
 }
