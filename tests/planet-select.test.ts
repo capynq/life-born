@@ -3,7 +3,7 @@ import { ART_SCALE } from '../src/config'
 import { Kind } from '../src/sim/bodies'
 import { Camera, FollowCentre, ViewGlide } from '../src/render/camera'
 import { pickTarget, planetHitReachPx, type PickView } from '../src/render/pick'
-import { planetAnchorInto, planetRadiusPx, type Point } from '../src/render/planets'
+import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonOrbitPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../src/render/planets'
 import { ABSORB_HOLD_MS, retarget, Selection } from '../src/ui/selection'
 import { systemOfStar } from '../src/systems'
 
@@ -33,20 +33,70 @@ function findStarWithPlanets(from = 1): number {
   throw new Error('no system found')
 }
 
+function zoneCovers(spec: ReturnType<typeof systemOfStar>, camera: Camera, starX: number, starY: number, x: number, y: number, touch: boolean): boolean {
+  if (Math.hypot(starX - x, starY - y) <= STAR_PROBE_CLEAR_PX) {
+    return true
+  }
+  const anchor: Point = { x: 0, y: 0 }
+  const moonAt: Point = { x: 0, y: 0 }
+  for (let k = 0; k < spec.planets.length; k++) {
+    const p = spec.planets[k]
+    planetAnchorInto(anchor, starX, starY, camera.zoom, p, TIME)
+    const px = planetRadiusPx(p.radiusEarth)
+    if (Math.hypot(anchor.x - x, anchor.y - y) <= planetHitReachPx(px, touch)) {
+      return true
+    }
+    const bound = p.moons.length > 0 ? moonBoundPx(spec, k, camera.zoom) : 0
+    for (const moon of p.moons) {
+      const orbit = moonOrbitPx(px, moon, bound)
+      if (!moonVisible(orbit)) {
+        continue
+      }
+      moonAnchorInto(moonAt, anchor.x, anchor.y, orbit, moon, TIME)
+      if (Math.hypot(moonAt.x - x, moonAt.y - y) <= planetHitReachPx(MOON_DOT_PX, touch)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+function probeBeyondZones(id: number, camera: Camera, from: number, to: number, touch: boolean): { x: number; y: number; d: number } {
+  const spec = systemOfStar(WORLD_SEED, id)
+  const starX = camera.worldToScreenX(0)
+  const starY = camera.worldToScreenY(0)
+  const anchor = planetAnchorInto({ x: 0, y: 0 }, starX, starY, camera.zoom, spec.planets[0], TIME)
+  for (let d = from; d <= to; d += PROBE_STEP_PX) {
+    for (let k = 0; k < PROBE_ANGLES; k++) {
+      const a = (2 * Math.PI * k) / PROBE_ANGLES
+      const x = anchor.x + d * Math.cos(a)
+      const y = anchor.y + d * Math.sin(a)
+      if (!zoneCovers(spec, camera, starX, starY, x, y, touch)) {
+        return { x, y, d }
+      }
+    }
+  }
+  throw new Error('no probe point outside every zone')
+}
+
+const STAR_PROBE_CLEAR_PX = 6
+const PROBE_STEP_PX = 0.25
+const PROBE_ANGLES = 72
+
 describe('planet hit zone', () => {
   test('the zone is at least 12 CSS px for a mouse', () => {
     expect(planetHitReachPx(0, false) * ART_SCALE).toBe(12)
     expect(planetHitReachPx(1, false) * ART_SCALE).toBe(12)
   })
 
-  test('the zone is the drawn radius plus 6 CSS px when that is larger', () => {
-    expect(planetHitReachPx(10, false) * ART_SCALE).toBe(10 * ART_SCALE + 6)
+  test('the zone is the drawn radius plus 9 CSS px when that is larger', () => {
+    expect(planetHitReachPx(10, false) * ART_SCALE).toBe(10 * ART_SCALE + 9)
   })
 
   test('a touch pointer gets at least 20 CSS px', () => {
     expect(planetHitReachPx(0, true) * ART_SCALE).toBe(20)
     expect(planetHitReachPx(2, true) * ART_SCALE).toBe(20)
-    expect(planetHitReachPx(10, true) * ART_SCALE).toBe(10 * ART_SCALE + 6)
+    expect(planetHitReachPx(10, true) * ART_SCALE).toBe(10 * ART_SCALE + 9)
   })
 
   test('a planet next to a big star is still picked when the pointer is on the planet', () => {
@@ -67,7 +117,8 @@ describe('planet hit zone', () => {
     const anchor: Point = planetAnchorInto({ x: 0, y: 0 }, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, planet, TIME)
     const tiny = oneStar(id, 0.0001)
     expect(pickTarget(tiny, camera, anchor.x + reach * 0.95, anchor.y, TIME, WORLD_SEED, 0)?.kind).toBe('planet')
-    expect(pickTarget(tiny, camera, anchor.x + reach + 0.5, anchor.y, TIME, WORLD_SEED, 0)).toBeNull()
+    const beyond = probeBeyondZones(id, camera, reach + 0.5, reach + 200, false)
+    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED, 0)).toBeNull()
   })
 
   test('a touch pointer reaches a planet that a mouse pointer misses', () => {
@@ -79,10 +130,11 @@ describe('planet hit zone', () => {
     const mouseReach = planetHitReachPx(drawn, false)
     const touchReach = planetHitReachPx(drawn, true)
     const anchor: Point = planetAnchorInto({ x: 0, y: 0 }, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, planet, TIME)
-    const offset = (mouseReach + touchReach) / 2
     const tiny = oneStar(id, 0.0001)
-    expect(pickTarget(tiny, camera, anchor.x + offset, anchor.y, TIME, WORLD_SEED, 0, false)).toBeNull()
-    expect(pickTarget(tiny, camera, anchor.x + offset, anchor.y, TIME, WORLD_SEED, 0, true)?.kind).toBe('planet')
+    const beyond = probeBeyondZones(id, camera, mouseReach + 0.5, touchReach - 0.5, false)
+    expect(anchor.x + beyond.d).toBeLessThan(anchor.x + touchReach)
+    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED, 0, false)).toBeNull()
+    expect(pickTarget(tiny, camera, beyond.x, beyond.y, TIME, WORLD_SEED, 0, true)?.kind).toBe('planet')
   })
 })
 
@@ -161,12 +213,12 @@ describe('strip zoom target', () => {
   })
 
   test('a deeper view steps by 1.35', () => {
-    const camera = cameraAt(50)
-    expect(camera.stripZoom()).toBeCloseTo(50 * 1.35, 9)
+    const camera = cameraAt(200)
+    expect(camera.stripZoom()).toBeCloseTo(200 * 1.35, 9)
   })
 
   test('the step is capped at the maximum zoom', () => {
-    const camera = cameraAt(90)
+    const camera = cameraAt(300)
     expect(camera.stripZoom()).toBe(camera.maxZoom)
   })
 })

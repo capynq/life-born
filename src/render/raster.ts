@@ -157,7 +157,7 @@ export function ditherCircle(
   }
 }
 
-export function rampCircle(fb: Framebuffer, cx: number, cy: number, r: number, ramp: readonly number[], t: number): void {
+export function rampCircle(fb: Framebuffer, cx: number, cy: number, r: number, ramp: readonly number[], t: number, dim = 1): void {
   const ccx = Math.round(cx)
   const ccy = Math.round(cy)
   const reach = Math.ceil(r)
@@ -170,7 +170,7 @@ export function rampCircle(fb: Framebuffer, cx: number, cy: number, r: number, r
     const dy = py - ccy
     for (let px = x0; px <= x1; px++) {
       const dx = px - ccx
-      if (dx * dx + dy * dy <= rr) {
+      if (dx * dx + dy * dy <= rr && (dim >= 1 || dim > bayer(px, py))) {
         fb.pixels[py * fb.width + px] = rampIndex(ramp, t, px, py)
       }
     }

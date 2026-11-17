@@ -16,9 +16,9 @@ import { GIANT_CORE_CAP_PX, STAR_CORE_CAP_PX, giantCorePx, giantPulse, starCoreP
 import { BLACK_HOLE_CAP_PX, blackHoleRadiusPx } from '../src/render/scene'
 
 describe('zoom range', () => {
-  test('max zoom is 300 CSS px per world unit at the 3x art scale, min is unchanged', () => {
+  test('max zoom is 1200 CSS px per world unit at the 3x art scale (300 before the 0.25 draw scale), min is unchanged', () => {
     const cam = new Camera()
-    expect(MAX_PX_PER_WORLD_CSS).toBe(300)
+    expect(MAX_PX_PER_WORLD_CSS).toBe(1200)
     expect(cam.maxZoom * ART_SCALE).toBe(MAX_PX_PER_WORLD_CSS)
     expect(cam.minZoom).toBe(0.05)
   })
@@ -105,23 +105,23 @@ describe('star size clamp', () => {
 })
 
 describe('system view', () => {
-  test('systemViewAlpha is 0 at and below 12 px per unit, 1 at and above 40', () => {
+  test('systemViewAlpha is 0 at and below 48 px per unit, 1 at and above 160 (12 and 40 before the draw scale)', () => {
     expect(systemViewAlpha(0)).toBe(0)
-    expect(systemViewAlpha(12)).toBe(0)
-    expect(systemViewAlpha(40)).toBe(1)
+    expect(systemViewAlpha(48)).toBe(0)
+    expect(systemViewAlpha(160)).toBe(1)
     expect(systemViewAlpha(500)).toBe(1)
   })
 
   test('systemViewAlpha is monotonic and bounded', () => {
     let previous = -1
-    for (let p = 0; p <= 80; p += 0.25) {
+    for (let p = 0; p <= 320; p += 0.25) {
       const a = systemViewAlpha(p)
       expect(a).toBeGreaterThanOrEqual(previous)
       expect(a).toBeGreaterThanOrEqual(0)
       expect(a).toBeLessThanOrEqual(1)
       previous = a
     }
-    expect(systemViewAlpha(26)).toBeCloseTo(0.5, 12)
+    expect(systemViewAlpha(104)).toBeCloseTo(0.5, 12)
   })
 
   test('easeInOut runs 0 to 1 and is monotonic', () => {

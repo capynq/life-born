@@ -98,19 +98,20 @@ export function drawStar(
   mass: number,
   realTime: number,
   id: number,
+  dim = 1,
 ): void {
   const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
-  rampCircle(fb, sx, sy, core, RAMP.star, starTone(mass) + TWINKLE_TONE_AMP * wave)
+  rampCircle(fb, sx, sy, core, RAMP.star, starTone(mass) + TWINKLE_TONE_AMP * wave, dim)
   emitDisc(
     fb,
     sx,
     sy,
     HALO_BASE + HALO_PER_PIXEL * core,
     C.starYellow,
-    HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + mass),
+    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + mass)) * dim,
   )
-  if (wave > TWINKLE_THRESHOLD) {
+  if (wave > TWINKLE_THRESHOLD && dim >= 1) {
     drawTwinkle(fb, sx, sy, TWINKLE_ARM + core)
   }
 }
@@ -132,12 +133,13 @@ export function drawGiant(
   life: number,
   realTime: number,
   id: number,
+  dim = 1,
 ): void {
   const pulse = giantPulse(realTime, id)
   const core = giantCorePx(radiusPx, pulse)
-  rampCircle(fb, sx, sy, core, RAMP.star, GIANT_TONE)
+  rampCircle(fb, sx, sy, core, RAMP.star, GIANT_TONE, dim)
   const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))
-  emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse)
+  emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse * dim)
 }
 
 export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number): void {

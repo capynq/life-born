@@ -1,4 +1,4 @@
-import type { CardLines, GalaxyCardLines, PlanetCardLines } from './describe'
+import type { CardLines, GalaxyCardLines, MoonCardLines, PlanetCardLines } from './describe'
 import { element, iconButton, setText } from './dom'
 import { PlanetPortrait } from './portrait'
 import { PlanetStrip, type StripSystem } from './planetStrip'
@@ -7,13 +7,16 @@ export interface InfoCardHandlers {
   onFollow(): void
   onClose(): void
   onSelectPlanet(index: number): void
+  onSelectMoon(index: number): void
   onBack(): void
+  onBackToPlanet(): void
 }
 
-type Mode = 'star' | 'planet' | 'galaxy'
+type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
 const PLANET_ROW_KEYS = ['cls', 'mass', 'radius', 'orbit', 'year', 'temp', 'zone', 'moons', 'host'] as const
 const GALAXY_ROW_KEYS = ['type', 'members', 'mass', 'planets', 'habitable', 'age'] as const
+const MOON_ROW_KEYS = ['parent', 'size', 'period'] as const
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
   node.hidden = text === undefined
@@ -22,6 +25,7 @@ function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
 
 export class InfoCard {
   private readonly parent: HTMLElement
+  private readonly handlers: InfoCardHandlers
   private readonly root: HTMLDivElement
   private readonly title: HTMLDivElement
   private readonly kind: HTMLDivElement
@@ -35,6 +39,10 @@ export class InfoCard {
   private readonly summary: HTMLDivElement
   private readonly planetRows: HTMLDivElement[]
   private readonly galaxyRows: HTMLDivElement[]
+  private readonly moonRows: HTMLDivElement[]
+  private readonly moonList: HTMLDivElement
+  private moonListKey = ''
+  private backTarget: 'star' | 'planet' = 'star'
   private readonly status: HTMLDivElement
   private readonly followButton: HTMLButtonElement
   private readonly backLink: HTMLButtonElement
@@ -44,6 +52,7 @@ export class InfoCard {
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers) {
     this.parent = parent
+    this.handlers = handlers
     this.root = element('div', 'panel card')
     this.portrait = new PlanetPortrait()
     this.portrait.canvas.hidden = true
@@ -63,7 +72,11 @@ export class InfoCard {
     this.backLink.type = 'button'
     this.backLink.hidden = true
     this.backLink.addEventListener('click', () => {
-      handlers.onBack()
+      if (this.backTarget === 'planet') {
+        handlers.onBackToPlanet()
+      } else {
+        handlers.onBack()
+      }
     })
 
     this.kind = element('div', 'line')
@@ -77,6 +90,9 @@ export class InfoCard {
     this.summary = element('div', 'line')
     this.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
     this.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
+    this.moonRows = MOON_ROW_KEYS.map(() => element('div', 'line'))
+    this.moonList = element('div', 'card-moons')
+    this.moonList.hidden = true
     this.status = element('div', 'line flash')
     this.status.hidden = true
     this.starRows = [this.kind, this.mass, this.speed, this.position, this.stage, this.age, this.life, this.remnant, this.summary]
@@ -97,7 +113,9 @@ export class InfoCard {
       ...this.starRows,
       this.strip.node,
       ...this.planetRows,
+      this.moonList,
       ...this.galaxyRows,
+      ...this.moonRows,
       this.status,
       actions,
     )
@@ -105,7 +123,7 @@ export class InfoCard {
 
   show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string, system?: StripSystem): void {
     this.attach()
-    this.setMode('star')
+    this.setMode('star', 'star')
     if (lines) {
       setText(this.title, lines.title)
       setOptionalLine(this.kind, lines.kind)
@@ -126,13 +144,26 @@ export class InfoCard {
     this.setStatus(following, absorbed)
   }
 
-  showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string): void {
+  showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string, moons: readonly string[]): void {
     this.attach()
-    this.setMode('planet')
+    this.setMode('planet', 'star')
     setText(this.title, lines.title)
     setText(this.backLink, `◀ ${backLabel}`)
     const values = [lines.cls, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.zone, lines.moons, lines.host]
     this.planetRows.forEach((node, k) => {
+      setText(node, values[k])
+    })
+    this.setMoonList(moons)
+    this.setStatus(following, false)
+  }
+
+  showMoon(lines: MoonCardLines, following: boolean, parentLabel: string): void {
+    this.attach()
+    this.setMode('moon', 'planet')
+    setText(this.title, lines.title)
+    setText(this.backLink, `◀ ${parentLabel}`)
+    const values = [lines.parent, lines.size, lines.period]
+    this.moonRows.forEach((node, k) => {
       setText(node, values[k])
     })
     this.setStatus(following, false)
@@ -140,7 +171,7 @@ export class InfoCard {
 
   showGalaxy(lines: GalaxyCardLines, following: boolean): void {
     this.attach()
-    this.setMode('galaxy')
+    this.setMode('galaxy', 'star')
     setText(this.title, lines.title)
     const values = [lines.type, lines.members, lines.mass, lines.planets, lines.habitable, lines.age]
     this.galaxyRows.forEach((node, k) => {
@@ -160,9 +191,10 @@ export class InfoCard {
     }
   }
 
-  private setMode(mode: Mode): void {
+  private setMode(mode: Mode, back: 'star' | 'planet'): void {
+    this.backTarget = back
     this.portrait.canvas.hidden = mode !== 'planet'
-    this.backLink.hidden = mode !== 'planet'
+    this.backLink.hidden = mode !== 'planet' && mode !== 'moon'
     if (mode !== 'star') {
       this.strip.hide()
     }
@@ -172,9 +204,31 @@ export class InfoCard {
     for (const node of this.planetRows) {
       node.hidden = mode !== 'planet'
     }
+    this.moonList.hidden = mode !== 'planet' || this.moonList.childElementCount === 0
     for (const node of this.galaxyRows) {
       node.hidden = mode !== 'galaxy'
     }
+    for (const node of this.moonRows) {
+      node.hidden = mode !== 'moon'
+    }
+  }
+
+  private setMoonList(moons: readonly string[]): void {
+    const key = moons.join('|')
+    if (key !== this.moonListKey) {
+      this.moonListKey = key
+      this.moonList.replaceChildren(
+        ...moons.map((name, index) => {
+          const button = element('button', 'btn-text moon-link', name)
+          button.type = 'button'
+          button.addEventListener('click', () => {
+            this.handlers.onSelectMoon(index)
+          })
+          return button
+        }),
+      )
+    }
+    this.moonList.hidden = moons.length === 0
   }
 
   private setStatus(following: boolean, absorbed: boolean): void {

@@ -86,6 +86,7 @@ export const LEGEND: readonly LegendEntry[] = [
     name: 'Planets',
     note: 'colour shows the world type; a dim outline in the strip is a lost world (hover it)',
   },
+  { swatch: PALETTE_HEX[C.haze], round: true, name: 'Moon', note: 'orbits a planet; click one in the planet card to select it' },
   { swatch: PALETTE_HEX[C.taiga], name: 'Habitable zone', note: 'where water can stay liquid' },
   { swatch: PALETTE_HEX[C.indigo], name: 'Frost line', note: 'beyond it, ice and giant planets form' },
   {

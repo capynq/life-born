@@ -7,6 +7,7 @@ export interface HudInfo {
   starCount: number
   remnantCount: number
   planetCount: number
+  moonCount?: number
   habitableCount: number
   rogueCount?: number
   galaxyCount: number
@@ -58,6 +59,7 @@ export class Hud {
   private readonly stars: HTMLDivElement
   private readonly remnants: HTMLDivElement
   private readonly planets: HTMLDivElement
+  private readonly moons: HTMLDivElement
   private readonly rogues: HTMLDivElement
   private readonly galaxies: HTMLDivElement
   private readonly speed: HTMLDivElement
@@ -76,6 +78,7 @@ export class Hud {
     this.stars = element('line')
     this.remnants = element('line')
     this.planets = element('line')
+    this.moons = element('line')
     this.rogues = element('line')
     this.rogues.hidden = true
     this.galaxies = element('line')
@@ -91,6 +94,7 @@ export class Hud {
       this.stars,
       this.remnants,
       this.planets,
+      this.moons,
       this.rogues,
       this.galaxies,
       this.speed,
@@ -112,6 +116,7 @@ export class Hud {
     this.stars.textContent = `STARS ${info.starCount}`
     this.remnants.textContent = remnantsLine(info.remnantCount)
     this.planets.textContent = `PLANETS ${info.planetCount} · ${info.habitableCount} HABITABLE`
+    this.moons.textContent = `MOONS ${info.moonCount ?? 0}`
     const rogueCount = info.rogueCount ?? 0
     this.rogues.hidden = rogueCount === 0
     this.rogues.textContent = `ROGUES ${rogueCount}`

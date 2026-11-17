@@ -1,6 +1,6 @@
 import { Flag, Kind } from '../sim/bodies'
 import type { LiveGalaxy } from '../galaxies/measure'
-import type { PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
+import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Dust, 'GAS CLOUD'],
@@ -177,6 +177,22 @@ export interface PlanetCardLines {
   zone: string
   moons: string
   host: string
+}
+
+export interface MoonCardLines {
+  title: string
+  parent: string
+  size: string
+  period: string
+}
+
+export function moonCardLines(moon: MoonSpec, parentName: string): MoonCardLines {
+  return {
+    title: moon.name,
+    parent: `ORBITS ${parentName}`,
+    size: `RADIUS ${moon.radiusEarth.toFixed(2)} EARTH`,
+    period: `PERIOD ${formatAge(moon.period)}`,
+  }
 }
 
 function massLabel(massEarth: number): string {

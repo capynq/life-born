@@ -1,13 +1,18 @@
 import { ART_SCALE } from '../config'
+import { DRAW_SCALE, minOrbitGapWorld } from '../systems/drawn'
+import { systemReachWorld } from '../systems/reach'
+import type { SystemSpec } from '../systems/types'
 
-export const MAX_PX_PER_WORLD_CSS = 300
+export const MAX_PX_PER_WORLD_CSS = 300 / DRAW_SCALE
 export const ZOOM_STEP = 1.25
-export const SYSTEM_WORLD_SPAN = 4
-export const SYSTEM_FADE_FROM_PX = 12
-export const SYSTEM_FADE_TO_PX = 40
+export const SYSTEM_WORLD_SPAN = 4 * DRAW_SCALE
+export const SYSTEM_FADE_FROM_PX = 12 / DRAW_SCALE
+export const SYSTEM_FADE_TO_PX = 40 / DRAW_SCALE
 export const GLIDE_MS = 600
 export const FOLLOW_BLEND_MS = 300
 export const STRIP_ZOOM_STEP = 1.35
+export const FRAME_FRACTION = 0.38
+export const SYSTEM_GAP_MIN_PX = 2
 
 export interface ViewPose {
   x: number
@@ -83,8 +88,22 @@ export class Camera {
     return Math.min(this.maxZoom, Math.max(this.minZoom, Math.min(this.viewW, this.viewH) / 2 / SYSTEM_WORLD_SPAN))
   }
 
-  stripZoom(): number {
-    return Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom * STRIP_ZOOM_STEP, this.systemViewZoom()))
+  systemFrameZoom(spec: SystemSpec): number {
+    if (spec.planets.length === 0 && spec.belts.length === 0) {
+      return this.systemViewZoom()
+    }
+    const reach = Math.max(systemReachWorld(spec), Number.MIN_VALUE)
+    let zoom = (FRAME_FRACTION * Math.min(this.viewW, this.viewH)) / reach
+    const gap = minOrbitGapWorld(spec)
+    if (gap > 0) {
+      zoom = Math.max(zoom, SYSTEM_GAP_MIN_PX / gap)
+    }
+    return Math.min(this.maxZoom, Math.max(this.minZoom, zoom))
+  }
+
+  stripZoom(spec?: SystemSpec): number {
+    const frame = spec === undefined ? this.systemViewZoom() : this.systemFrameZoom(spec)
+    return Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom * STRIP_ZOOM_STEP, frame))
   }
 }
 

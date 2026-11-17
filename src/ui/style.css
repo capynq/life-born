@@ -249,6 +249,17 @@
   margin: 0 0 6px;
 }
 
+.card-moons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin: 2px 0 4px;
+}
+
+.moon-link {
+  padding: 0;
+}
+
 .strip {
   display: grid;
   grid-template-columns: repeat(4, 42px);

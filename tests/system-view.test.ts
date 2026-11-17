@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
-import { R_IN, WORLD_PER_X, displayOffset, displayRadius, orbitOffset, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, generateSystem, hostIsStar, planetLostMessage, planetPeriod, starSystemSeed, systemOfStar } from '../src/systems'
+import { R_IN, WORLD_PER_X, displayOffset, displayRadius, drawnOffsetInto, orbitOffset, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, generateSystem, hostIsStar, planetLostMessage, planetPeriod, starSystemSeed, systemOfStar } from '../src/systems'
 import { planetAnchorInto, planetRadiusPx } from '../src/render/planets'
 import { clampedRadiusPx, markerReachPx, SYSTEM_DRAW_CAP } from '../src/render/scene'
 import { STAR_CORE_CAP_PX, GIANT_CORE_CAP_PX } from '../src/render/stars'
@@ -74,9 +74,9 @@ describe('ring and hover radius', () => {
     expect(markerReachPx(giant, 2, 4)).toBeLessThanOrEqual(GIANT_CORE_CAP_PX * 1.1 + 2)
   })
 
-  test('the system draw cap is 24 and the max zoom is 300 CSS px per world', () => {
+  test('the system draw cap is 24 and the max zoom is 1200 CSS px per world', () => {
     expect(SYSTEM_DRAW_CAP).toBe(24)
-    expect(MAX_PX_PER_WORLD_CSS).toBe(300)
+    expect(MAX_PX_PER_WORLD_CSS).toBe(1200)
     expect(ART_SCALE).toBeGreaterThan(0)
   })
 })
@@ -86,7 +86,7 @@ describe('planet anchors', () => {
     const spec = generateSystem(starSystemSeed(1, 5))
     const p = spec.planets[0] ?? generateSystem(3).planets[0]
     const anchor = planetAnchorInto({ x: 0, y: 0 }, 100, 50, 20, p, 2)
-    const offset = displayOffset(p.x, p.e, p.omega, p.m0, p.period, 2)
+    const offset = drawnOffsetInto({ dx: 0, dy: 0 }, p.x, p.e, p.omega, p.m0, p.period, 2)
     expect(anchor.x).toBeCloseTo(100 + offset.dx * 20, 9)
     expect(anchor.y).toBeCloseTo(50 + offset.dy * 20, 9)
     expect(planetRadiusPx(p.radiusEarth)).toBeGreaterThanOrEqual(1)

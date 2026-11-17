@@ -9,7 +9,7 @@ import { Framebuffer } from './framebuffer'
 import { ACCRETION, ART_SCALE } from '../config'
 import { C } from './palette'
 import { drawPlanetMarks, type HabitabilityCache } from './planetOverlay'
-import { circle, ditherCircle, emitDisc, fillCircle, ring } from './raster'
+import { circle, ditherCircle, emitDisc, fillCircle, fillRect, ring } from './raster'
 import { drawGiant, drawPulsar, drawStar, drawWhiteDwarf, giantCorePx, giantPulse, starCorePx } from './stars'
 import {
   drawSystemBack,
@@ -36,6 +36,7 @@ export interface SceneState {
   showDarkMatter: boolean
   systemTime?: number
   labelStarId?: number
+  focusStarId?: number
   selected?: BodyMarker
   hover?: BodyMarker
   planetMarks?: HabitabilityCache
@@ -48,6 +49,7 @@ interface ActiveSystem {
   sy: number
   dist: number
   spec: SystemSpec
+  full: SystemSpec
   light: StarLight
   mass: number
 }
@@ -75,6 +77,15 @@ export const BLACK_HOLE_CAP_PX = 5
 export const SYSTEM_DRAW_CAP = 24
 const SYSTEM_SCREEN_MARGIN_PX = 4
 const SYSTEM_LABEL_MIN_ALPHA = 1
+const FOCUS_DIM = 0.35
+
+export function focusDimFor(id: number, focusId: number | undefined): number {
+  return focusId === undefined || id === focusId ? 1 : FOCUS_DIM
+}
+
+export function otherStarDim(alpha: number): number {
+  return 1 - (1 - FOCUS_DIM) * alpha
+}
 
 export function blackHoleRadiusPx(radiusPx: number): number {
   return Math.min(Math.max(1, radiusPx), BLACK_HOLE_CAP_PX)
@@ -104,13 +115,15 @@ export function systemCollectRadiusPx(zoomPxPerWorld: number): number {
 
 const EMPTY_SPEC: SystemSpec = { designation: '', planets: [], belts: [] }
 const NEBULA_THIN_IN_SYSTEM = 0.8
-const ROGUE_COLOR = C.slate
+const ROGUE_CORE_COLOR = C.ice
+const ROGUE_RING_COLOR = C.slate
+const ROGUE_RING_DENSITY = 0.5
+const ROGUE_RING_INNER_PX = 2.5
+const ROGUE_RING_OUTER_PX = 3.5
 
 function drawRogue(fb: Framebuffer, sx: number, sy: number): void {
-  const x = Math.round(sx)
-  const y = Math.round(sy)
-  fb.set(x, y, ROGUE_COLOR)
-  fb.set(x + 1, y, ROGUE_COLOR)
+  fillRect(fb, Math.round(sx) - 1, Math.round(sy) - 1, 2, 2, ROGUE_CORE_COLOR)
+  ring(fb, sx, sy, ROGUE_RING_INNER_PX, ROGUE_RING_OUTER_PX, ROGUE_RING_COLOR, ROGUE_RING_DENSITY)
 }
 
 export class SceneRenderer {
@@ -137,7 +150,7 @@ export class SceneRenderer {
     this.darkMatter = new DarkMatterLayer()
     this.worldSeed = seed
     for (let k = 0; k < SYSTEM_DRAW_CAP; k++) {
-      this.active.push({ index: 0, id: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, light: starLight(0), mass: 0 })
+      this.active.push({ index: 0, id: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, full: EMPTY_SPEC, light: starLight(0), mass: 0 })
     }
   }
 
@@ -159,12 +172,12 @@ export class SceneRenderer {
     this.collectSystems(view, camera, alpha)
     for (let k = 0; k < this.activeCount; k++) {
       const sys = this.active[k]
-      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha)
+      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * this.systemDim(sys, state))
     }
     this.dust.draw(fb, view, camera)
     this.borders.draw(fb, camera, 1 - alpha)
     this.drawSystemFronts(camera, state, alpha)
-    this.drawBodies(view, camera, state.realTime)
+    this.drawBodies(view, camera, state.realTime, state.focusStarId, otherStarDim(alpha))
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha)
     }
@@ -209,12 +222,12 @@ export class SceneRenderer {
       }
       const mass = view.mass ? view.mass[i] : ACCRETION.starMass
       const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
-      this.offer(i, id, sx, sy, dist, spec, mass)
+      this.offer(i, id, sx, sy, dist, spec, full, mass)
     }
     this.systemVisibility.systemVisible = this.activeCount > 0 && alpha >= 0.5
   }
 
-  private offer(index: number, id: number, sx: number, sy: number, dist: number, spec: SystemSpec, mass: number): void {
+  private offer(index: number, id: number, sx: number, sy: number, dist: number, spec: SystemSpec, full: SystemSpec, mass: number): void {
     if (this.activeCount === SYSTEM_DRAW_CAP && dist >= this.active[SYSTEM_DRAW_CAP - 1].dist) {
       return
     }
@@ -234,6 +247,7 @@ export class SceneRenderer {
     slot.sy = sy
     slot.dist = dist
     slot.spec = spec
+    slot.full = full
     slot.mass = mass
     slot.light = starLight(mass)
   }
@@ -247,10 +261,11 @@ export class SceneRenderer {
       if (isLabelled) {
         this.labelCandidates.length = 0
       }
-      drawSystemFront(this.fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, state.systemTime ?? 0, alpha, {
+      drawSystemFront(this.fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, state.systemTime ?? 0, alpha * this.systemDim(sys, state), {
         emissive: true,
         labels: isLabelled ? this.labelCandidates : null,
         visibility: this.systemVisibility,
+        gapSpec: sys.full,
       })
     }
     this.systemLabels = labelled && this.labelCandidates.length > 0 ? placeLabels(this.labelCandidates) : []
@@ -287,7 +302,11 @@ export class SceneRenderer {
     )
   }
 
-  private drawBodies(view: BodyView, camera: Camera, realTime: number): void {
+  private systemDim(sys: ActiveSystem, state: SceneState): number {
+    return focusDimFor(sys.id, state.focusStarId)
+  }
+
+  private drawBodies(view: BodyView, camera: Camera, realTime: number, focusStarId: number | undefined, starDim: number): void {
     const { fb } = this
     for (let i = 0; i < view.count; i++) {
       const kind = view.kind[i]
@@ -299,10 +318,12 @@ export class SceneRenderer {
       const size = Math.max(1, view.radius[i] * camera.zoom)
       switch (kind) {
         case Kind.Star:
+          const starId = view.id ? view.id[i] : i
+          const dim = focusDimFor(starId, focusStarId) === 1 ? 1 : starDim
           if (view.flags && view.flags[i] & Flag.Giant) {
-            drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, view.id ? view.id[i] : i)
+            drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim)
           } else {
-            drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, view.id ? view.id[i] : i)
+            drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim)
           }
           break
         case Kind.WhiteDwarf:

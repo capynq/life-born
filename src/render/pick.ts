@@ -1,7 +1,7 @@
 import { Kind } from '../sim/bodies'
 import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE } from '../config'
-import { planetAnchorInto, planetRadiusPx, type Point } from './planets'
+import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonOrbitPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
 import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
 import { hostsSystem, lostCause, systemOfStar } from '../systems'
 
@@ -21,6 +21,7 @@ export interface PickView {
 export type PickHit =
   | { kind: 'body'; index: number }
   | { kind: 'planet'; starIndex: number; starId: number; planetIndex: number }
+  | { kind: 'moon'; starIndex: number; starId: number; planetIndex: number; moonIndex: number }
 
 const PICK_RADIUS_PAD_PX = 2
 const STAR_PICK_PAD_PX = 3
@@ -28,7 +29,7 @@ const MIN_BODY_PICK_PX = 6
 const SYSTEM_PICK_MIN_ALPHA = 0.5
 const PLANET_HIT_MIN_CSS = 12
 const PLANET_HIT_MIN_TOUCH_CSS = 20
-const PLANET_HIT_PAD_CSS = 6
+const PLANET_HIT_PAD_CSS = 9
 
 export function planetHitReachPx(drawnPx: number, touch: boolean): number {
   const minCss = touch ? PLANET_HIT_MIN_TOUCH_CSS : PLANET_HIT_MIN_CSS
@@ -130,6 +131,8 @@ function pickPlanet(
 ): { hit: PickHit; ratio: number } | null {
   const collect = systemCollectRadiusPx(camera.zoom)
   const anchor: Point = { x: 0, y: 0 }
+  const moonAnchor: Point = { x: 0, y: 0 }
+  const moonReach = planetHitReachPx(MOON_DOT_PX, touch)
   let best: { hit: PickHit; ratio: number } | null = null
   let bestRatio = Number.POSITIVE_INFINITY
   for (let i = 0; i < view.count; i++) {
@@ -151,12 +154,31 @@ function pickPlanet(
         continue
       }
       planetAnchorInto(anchor, starX, starY, camera.zoom, p, systemTime)
+      const planetPx = planetRadiusPx(p.radiusEarth)
       const distance = Math.hypot(anchor.x - sx, anchor.y - sy)
-      const reach = planetHitReachPx(planetRadiusPx(p.radiusEarth), touch)
+      const reach = planetHitReachPx(planetPx, touch)
       const ratio = distance / reach
       if (distance <= reach && ratio < bestRatio) {
         bestRatio = ratio
         best = { hit: { kind: 'planet', starIndex: i, starId: view.id[i], planetIndex: k }, ratio }
+      }
+      const bound = p.moons.length > 0 ? moonBoundPx(spec, k, camera.zoom) : 0
+      for (let m = 0; m < p.moons.length; m++) {
+        const moon = p.moons[m]
+        const orbit = moonOrbitPx(planetPx, moon, bound)
+        if (!moonVisible(orbit)) {
+          continue
+        }
+        moonAnchorInto(moonAnchor, anchor.x, anchor.y, orbit, moon, systemTime)
+        const moonDistance = Math.hypot(moonAnchor.x - sx, moonAnchor.y - sy)
+        const moonRatio = moonDistance / moonReach
+        if (moonDistance <= moonReach && moonRatio < bestRatio) {
+          bestRatio = moonRatio
+          best = {
+            hit: { kind: 'moon', starIndex: i, starId: view.id[i], planetIndex: k, moonIndex: m },
+            ratio: moonRatio,
+          }
+        }
       }
     }
   }

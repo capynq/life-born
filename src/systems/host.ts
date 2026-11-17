@@ -27,6 +27,25 @@ export function countPlanets(source: StarSource, worldSeed: number): number {
   return total
 }
 
+export function countMoons(source: StarSource, worldSeed: number): number {
+  let total = 0
+  for (let i = 0; i < source.count; i++) {
+    const raw = source.sysId === undefined ? -1 : source.sysId[i]
+    if (!hostsSystem(source.kind[i], raw)) {
+      continue
+    }
+    const spec = systemOfStar(worldSeed, hostSystemId(source, i))
+    const mask = hostMask(source, i)
+    const cut = hostCut(source, i)
+    for (const planet of spec.planets) {
+      if (lostCause(planet, mask, cut) === null) {
+        total += planet.moons.length
+      }
+    }
+  }
+  return total
+}
+
 export function planetLostMessage(name: string): string {
   return `${name} was lost with its star`
 }

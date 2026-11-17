@@ -1,14 +1,16 @@
 import { hash32 } from '../sim/rng'
 import { bayer, ditherPick } from './dither'
 import {
+  MOON_XM_REF,
+  orbitGapWorld,
   WORLD_PER_X,
-  displayOffsetInto,
-  displayRadius,
-  orbitOffsetInto,
+  drawnOffsetInto,
+  drawnOrbitRadius,
   planetStateFor,
   starLight,
   type Offset,
   type PlanetClass,
+  type MoonSpec,
   type PlanetSpec,
   type StarLight,
   type SystemSpec,
@@ -45,6 +47,7 @@ export interface FrontOptions {
   emissive: boolean
   labels: LabelCandidate[] | null
   visibility: SystemVisibility | null
+  gapSpec?: SystemSpec
 }
 
 interface Look {
@@ -84,12 +87,16 @@ const MOON_INDEX = C.haze
 const RING_HINT_INDEX = C.sand
 const RING_HINT_MIN_PX = 3
 const RING_HINT_PAD_PX = 2
-const MOON_MIN_PPW = 24
+const MOON_ORBIT_PX_PER_PLANET_PX = 8
+export const MOON_MIN_ORBIT_PX = 3
+export const MOON_HILL_FRACTION = 0.35
+export const MOON_DOT_PX = 1
+const MOON_INDEX_ALPHA = 0.35
+const MOON_RING_STEP_PX = 3
 const PLANET_MIN_PX = 1
 const PLANET_MAX_PX = 6
 const PLANET_LIT_T = 0.65
 const PLANET_LOG_GAIN = 2.5
-const PLANET_PICK_PAD_PX = 3
 const LAVA_GLOW_STRENGTH = 0.5
 const LAVA_GLOW_PAD = 1
 const LABEL_GAP_PX = 3
@@ -101,17 +108,37 @@ const STAR_GLOW_RADIUS_MULT = 3
 const STAR_GLOW = 0.6
 
 const scratchOffset: Offset = { dx: 0, dy: 0 }
+const scratchPoint: Point = { x: 0, y: 0 }
 
 export function planetRadiusPx(radiusEarth: number): number {
   return Math.min(PLANET_MAX_PX, Math.max(PLANET_MIN_PX, 1 + PLANET_LOG_GAIN * Math.log10(1 + radiusEarth)))
 }
 
-export function planetPickReachPx(radiusEarth: number): number {
-  return planetRadiusPx(radiusEarth) + PLANET_PICK_PAD_PX
+export function moonBoundPx(spec: SystemSpec, planetIndex: number, ppw: number): number {
+  return MOON_HILL_FRACTION * orbitGapWorld(spec, planetIndex) * ppw
+}
+
+export function moonOrbitPx(planetPx: number, moon: MoonSpec, boundPx: number): number {
+  return Math.min(planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moon.xm / MOON_XM_REF), boundPx)
+}
+
+export function moonVisible(orbitPx: number): boolean {
+  return orbitPx >= MOON_MIN_ORBIT_PX
+}
+
+export function zoomToRevealMoons(spec: SystemSpec, planetIndex: number): number {
+  return MOON_MIN_ORBIT_PX / (MOON_HILL_FRACTION * orbitGapWorld(spec, planetIndex))
+}
+
+export function moonAnchorInto(out: Point, planetX: number, planetY: number, orbitPx: number, moon: MoonSpec, t: number): Point {
+  const angle = moon.m0 + (TAU * t) / moon.period
+  out.x = planetX + orbitPx * Math.cos(angle)
+  out.y = planetY + orbitPx * Math.sin(angle)
+  return out
 }
 
 export function planetAnchorInto(out: Point, cx: number, cy: number, ppw: number, p: PlanetSpec, t: number): Point {
-  displayOffsetInto(scratchOffset, p.x, p.e, p.omega, p.m0, p.period, t)
+  drawnOffsetInto(scratchOffset, p.x, p.e, p.omega, p.m0, p.period, t)
   out.x = cx + scratchOffset.dx * ppw
   out.y = cy + scratchOffset.dy * ppw
   return out
@@ -135,8 +162,8 @@ export function drawSystemBack(
   if (alpha <= 0) {
     return
   }
-  ring(fb, cx, cy, displayRadius(light.hzInnerX) * ppw, displayRadius(light.hzOuterX) * ppw, HZ_INDEX, HZ_DENSITY * alpha)
-  drawFrost(fb, cx, cy, displayRadius(light.frostX) * ppw, alpha * FROST_ALPHA)
+  ring(fb, cx, cy, drawnOrbitRadius(light.hzInnerX) * ppw, drawnOrbitRadius(light.hzOuterX) * ppw, HZ_INDEX, HZ_DENSITY * alpha)
+  drawFrost(fb, cx, cy, drawnOrbitRadius(light.frostX) * ppw, alpha * FROST_ALPHA)
   for (const p of spec.planets) {
     drawOrbit(fb, cx, cy, ppw, p, alpha * ORBIT_ALPHA)
   }
@@ -160,14 +187,16 @@ export function drawSystemFront(
     return
   }
   const anchor: Point = { x: 0, y: 0 }
-  for (const p of spec.planets) {
+  const gapSpec = options.gapSpec ?? spec
+  for (let k = 0; k < spec.planets.length; k++) {
+    const p = spec.planets[k]
     const state = planetStateFor(p, light)
     planetAnchorInto(anchor, cx, cy, ppw, p, t)
     const r = planetRadiusPx(p.radiusEarth)
     drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
     drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
-    if (ppw >= MOON_MIN_PPW) {
-      drawMoons(fb, anchor.x, anchor.y, ppw, p, t, alpha)
+    if (p.moons.length > 0) {
+      drawMoons(fb, anchor.x, anchor.y, r, p, moonBoundPx(gapSpec, gapSpec.planets.indexOf(p), ppw), t, alpha)
     }
     if (options.visibility !== null) {
       if (state.cls === 'lava') {
@@ -268,7 +297,7 @@ function drawOrbit(fb: Framebuffer, cx: number, cy: number, ppw: number, p: Plan
   const b = a * Math.sqrt(1 - p.e * p.e)
   const cosW = Math.cos(p.omega)
   const sinW = Math.sin(p.omega)
-  const extent = displayRadius(a * (1 + p.e)) * ppw
+  const extent = drawnOrbitRadius(a * (1 + p.e)) * ppw
   const dots = Math.min(ORBIT_MAX_DOTS, Math.max(12, Math.ceil((TAU * extent) / ORBIT_STEP_PX)))
   for (let k = 0; k < dots; k++) {
     const E = (TAU * k) / dots
@@ -277,7 +306,7 @@ function drawOrbit(fb: Framebuffer, cx: number, cy: number, ppw: number, p: Plan
     const dx = px * cosW - py * sinW
     const dy = px * sinW + py * cosW
     const len = Math.hypot(px, py)
-    const s = (displayRadius(len / WORLD_PER_X) / len) * ppw
+    const s = (drawnOrbitRadius(len / WORLD_PER_X) / len) * ppw
     put(fb, cx + dx * s, cy + dy * s, ORBIT_INDEX, alpha)
   }
 }
@@ -297,7 +326,7 @@ function drawBelt(
   for (let i = 0; i < count; i++) {
     const angle = (hash32(i, salt) * UINT32_SCALE) * TAU
     const radial = x0 + (x1 - x0) * (hash32(i, salt ^ 0x9e37) * UINT32_SCALE)
-    const r = displayRadius(radial) * ppw
+    const r = drawnOrbitRadius(radial) * ppw
     put(fb, cx + r * Math.cos(angle), cy + r * Math.sin(angle), BELT_INDEX[kind], alpha)
   }
 }
@@ -401,9 +430,18 @@ function drawBands(fb: Framebuffer, sx: number, sy: number, r: number, look: Loo
   }
 }
 
-function drawMoons(fb: Framebuffer, sx: number, sy: number, ppw: number, p: PlanetSpec, t: number, alpha: number): void {
+function drawMoons(fb: Framebuffer, sx: number, sy: number, planetPx: number, p: PlanetSpec, boundPx: number, t: number, alpha: number): void {
   for (const m of p.moons) {
-    orbitOffsetInto(scratchOffset, m.xm, m.e, m.omega, m.m0, m.period, t)
-    put(fb, sx + scratchOffset.dx * ppw, sy + scratchOffset.dy * ppw, MOON_INDEX, alpha)
+    const orbit = moonOrbitPx(planetPx, m, boundPx)
+    if (!moonVisible(orbit) || alpha <= 0) {
+      continue
+    }
+    const dots = Math.min(ORBIT_MAX_DOTS, Math.max(12, Math.ceil((TAU * orbit) / MOON_RING_STEP_PX)))
+    for (let k = 0; k < dots; k++) {
+      const a = (TAU * k) / dots
+      put(fb, sx + orbit * Math.cos(a), sy + orbit * Math.sin(a), MOON_INDEX, alpha * MOON_INDEX_ALPHA)
+    }
+    moonAnchorInto(scratchPoint, sx, sy, orbit, m, t)
+    put(fb, scratchPoint.x, scratchPoint.y, MOON_INDEX, alpha)
   }
 }
