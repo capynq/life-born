@@ -8,7 +8,7 @@ import { hash32 } from '../sim/rng'
 import { ignite, isSettledDust } from './accretion'
 import { depositGas, feedbackMask, nearestNode, nodeKey, type GasGrid } from './gasGrid'
 import { gasNodes, type GasNodes } from './pressure'
-import { noteAssembledStar } from './starLedger'
+import { noteAssembledStar, noteBirth, type BirthPath } from './starLedger'
 
 interface LocalStats {
   mass: Float64Array
@@ -201,10 +201,10 @@ export function formGrid(region: Region, dt: number): void {
   if (conversions.length === 0) {
     return
   }
-  applyAssemblies(region, gatherAssemblies(region, conversions, free))
+  applyAssemblies(region, gatherAssemblies(region, conversions, free), 'grid')
 }
 
-function applyAssemblies(region: Region, assemblies: Assembly[]): void {
+function applyAssemblies(region: Region, assemblies: Assembly[], path: BirthPath): void {
   const { bodies } = region
   for (const assembly of assemblies) {
     for (const id of assembly.ids) {
@@ -220,6 +220,7 @@ function applyAssemblies(region: Region, assemblies: Assembly[]): void {
     })
     bodies.seed[bodies.indexOf(id)] = hash32(region.seed, id)
     noteAssembledStar(region, assembly.ids.length, assembly.mass)
+    noteBirth(region, path, assembly.mass)
     region.events.emit('starBorn', { id, x: assembly.x, y: assembly.y, mass: assembly.mass })
   }
 }
@@ -284,7 +285,7 @@ function formJeans(region: Region, dt: number): void {
     const slot = nearestNode(nodes.grid, bodies.x[i], bodies.y[i])
     return slot === undefined || nodes.hot[slot] === 0
   }
-  applyAssemblies(region, gatherAssemblies(region, conversions, free))
+  applyAssemblies(region, gatherAssemblies(region, conversions, free), 'jeans')
 }
 
 const formationSystem: System = {
@@ -327,7 +328,7 @@ const formationSystem: System = {
         draw < probability &&
         (dark === null || massWithin(dark, bodies, bodies.x[i], bodies.y[i], STAR_FORMATION.darkRadius) >= minDark)
       ) {
-        ignite(region, i)
+        ignite(region, i, 'pairs')
       }
     }
   },

@@ -1,7 +1,7 @@
 import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PRESSURE, STAR_FORMATION } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
-import { starLedger, type StarLedger } from '../src/features/starLedger'
+import { cloneLedger, type StarLedger } from '../src/features/starLedger'
 import { Kind } from '../src/sim/bodies'
 import { halos, type Halo } from '../src/sim/fof'
 import { createGameRegion } from '../src/worker/simHost'
@@ -230,7 +230,28 @@ interface SeedResult {
   ledger: StarLedger
   windowStepMs: number
   windowSteps: number
+  records: LedgerRecord[]
 }
+
+interface Quantiles {
+  n: number
+  p10: number
+  p50: number
+  p90: number
+  max: number
+}
+
+interface LedgerRecord {
+  t: number
+  starBorn: number
+  living: number[]
+  holeMass: number
+  holes: number
+  initialHoleMass: number
+  ledger: StarLedger
+}
+
+const CHECKPOINT_SECONDS = 600
 
 function countKind(region: Region, kind: number): number {
   const { bodies } = region
@@ -460,6 +481,55 @@ function haloGasDensity(region: Region, found: Halo[]): number {
   return median(usable.map((h) => membersInside(region, h, Kind.Dust).reduce((sum, i) => sum + region.bodies.mass[i], 0) / (Math.PI * h.radius90 * h.radius90)))
 }
 
+function ledgerRecord(region: Region, starBorn: number, initialHoleMass: number): LedgerRecord {
+  return {
+    t: region.time,
+    starBorn,
+    living: starMasses(region),
+    holeMass: massByKind(region).bh,
+    holes: countKind(region, Kind.BlackHole),
+    initialHoleMass,
+    ledger: cloneLedger(region),
+  }
+}
+
+function quantiles(values: number[]): Quantiles {
+  return {
+    n: values.length,
+    p10: quantile(values, 0.1),
+    p50: quantile(values, 0.5),
+    p90: quantile(values, 0.9),
+    max: values.length === 0 ? NaN : Math.max(...values),
+  }
+}
+
+function recordJson(r: SeedResult, record: LedgerRecord): Record<string, unknown> {
+  const l = record.ledger
+  const swallowed = l.blackHoleAbsorbedMass + l.holeSwallowedDustMass + l.holeSwallowedOtherMass
+  const pathSum = l.births.pairs + l.births.accretion + l.births.sweep + l.births.grid + l.births.jeans + l.births.remnant
+  return {
+    seed: r.seed,
+    t: record.t,
+    starBornEvents: record.starBorn,
+    births: { ...l.births, total: pathSum },
+    birthMass: quantiles(l.birthMasses),
+    living: quantiles(record.living),
+    bh: {
+      holes: record.holes,
+      mass: record.holeMass,
+      initialMass: record.initialHoleMass,
+      formations: l.holeFormations,
+      formedMass: l.holeFormedMass,
+      formationsFromLog: r.log.filter((c) => c.t <= record.t && c.remnantKind === Kind.BlackHole).length,
+      swallowedStars: { count: l.blackHoleAbsorbed, mass: l.blackHoleAbsorbedMass },
+      swallowedDust: { count: l.holeSwallowedDust, mass: l.holeSwallowedDustMass },
+      swallowedOther: { count: l.holeSwallowedOther, mass: l.holeSwallowedOtherMass },
+      merges: { count: l.holeMerges, mass: l.holeMergedMass },
+      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + swallowed),
+    },
+  }
+}
+
 function runSeed(seed: number): SeedResult {
   const region = createGameRegion(seed, { disable: DISABLE })
   region.enqueue({ type: 'bang' })
@@ -467,7 +537,10 @@ function runSeed(seed: number): SeedResult {
   const totalSteps = Math.round(SIM_SECONDS / GAME_SIM.dt)
   const snapEvery = Math.round(SNAP_SECONDS / GAME_SIM.dt)
   const blockSteps = Math.round(CHECK_SECONDS / GAME_SIM.dt)
+  const checkpointSteps = Math.round(CHECKPOINT_SECONDS / GAME_SIM.dt)
+  const records: LedgerRecord[] = []
   const snapshots = new Map<number, Snapshot>([[0, snapshotOf(region)]])
+  const initialHoleMass = snapshots.get(0)?.masses.bh ?? 0
   const births: Birth[] = []
   const collisions: Collision[] = []
   const remnants = new Map<string, number>()
@@ -522,6 +595,9 @@ function runSeed(seed: number): SeedResult {
     if (s % snapEvery === 0) {
       snapshots.set(Math.round(region.time), snapshotOf(region))
     }
+    if (s === checkpointSteps) {
+      records.push(ledgerRecord(region, births.length, initialHoleMass))
+    }
   }
 
   const end = snapshotOf(region)
@@ -542,9 +618,10 @@ function runSeed(seed: number): SeedResult {
     maxBlockMs: maxBlockMs > 0 ? maxBlockMs : stepMs / totalSteps,
     dynamics: galaxyDynamics(region, end.halos),
     haloDensity: haloGasDensity(region, end.halos),
-    ledger: { ...starLedger(region) },
+    ledger: cloneLedger(region),
     windowStepMs: windowSteps > 0 ? windowMs / windowSteps : NaN,
     windowSteps,
+    records: [...records, ledgerRecord(region, births.length, initialHoleMass)],
   }
 }
 
@@ -760,6 +837,9 @@ for (const seed of SEEDS) {
   console.log(formatSeed(result))
   console.log(ledgerLine(result))
   console.log(collisionLine(result))
+  for (const record of result.records) {
+    console.log(`lb-ledger ${JSON.stringify(recordJson(result, record))}`)
+  }
   if (TIME_FROM !== undefined) {
     console.log(
       `seed ${result.seed} window t>=${TIME_FROM}s steps ${result.windowSteps} mean ${result.windowStepMs.toFixed(3)} ms/step bodies ${result.end.bodies}`,

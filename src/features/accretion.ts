@@ -7,7 +7,7 @@ import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { emitEjecta, noteStarCollision, spawnRemnant, type StarCollisionLog } from './dustCap'
-import { noteStarAbsorbed, noteStarStarCollision } from './starLedger'
+import { noteAbsorbed, noteBirth, noteStarStarCollision, type BirthPath } from './starLedger'
 
 declare module '../engine/events' {
   interface EventMap {
@@ -26,9 +26,7 @@ export function isSettledDust(bodies: Bodies, index: number): boolean {
 function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
-  if (bodies.kind[victim] === Kind.Star) {
-    noteStarAbsorbed(region, bodies.kind[keep] === Kind.BlackHole, bodies.mass[victim])
-  }
+  noteAbsorbed(region, bodies.kind[keep], bodies.kind[victim], bodies.mass[victim])
   mergeInto(bodies, keep, victim)
   region.removeBody(victim)
   return bodies.indexOf(keepId)
@@ -86,13 +84,14 @@ function shouldIgnite(bodies: Bodies, index: number): boolean {
   return bodies.kind[index] === Kind.Dust && bodies.mass[index] >= ACCRETION.starMass
 }
 
-export function ignite(region: Region, index: number): void {
+export function ignite(region: Region, index: number, path: BirthPath): void {
   const { bodies } = region
   const id = bodies.id[index]
   bodies.kind[index] = Kind.Star
   bodies.age[index] = 0
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   bodies.seed[index] = hash32(region.seed, id)
+  noteBirth(region, path, bodies.mass[index])
   region.events.emit('starBorn', { id, x: bodies.x[index], y: bodies.y[index], mass: bodies.mass[index] })
 }
 
@@ -105,7 +104,7 @@ const dustPair: InteractionHandler = (region, i, j) => {
   const [keep, victim] = heavierFirst(bodies, i, j)
   const survivor = absorb(region, keep, victim)
   if (shouldIgnite(region.bodies, survivor)) {
-    ignite(region, survivor)
+    ignite(region, survivor, 'accretion')
   }
 }
 
@@ -174,7 +173,7 @@ const igniteSystem: System = {
     const { bodies } = region
     for (let i = 0; i < bodies.count; i++) {
       if (shouldIgnite(bodies, i)) {
-        ignite(region, i)
+        ignite(region, i, 'sweep')
       }
     }
   },

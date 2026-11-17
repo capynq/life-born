@@ -3,7 +3,7 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import { Kind } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
-import { noteRemnantStar } from './starLedger'
+import { noteHoleFormed, noteRemnantStar } from './starLedger'
 
 export interface StarCollisionLog {
   youngAge: number
@@ -138,7 +138,10 @@ export function spawnRemnant(
   if (kind === Kind.Star) {
     const { bodies } = region
     bodies.seed[bodies.indexOf(id)] = hash32(region.seed, id)
-    noteRemnantStar(region)
+    noteRemnantStar(region, mass)
+  }
+  if (kind === Kind.BlackHole) {
+    noteHoleFormed(region, mass)
   }
   return id
 }

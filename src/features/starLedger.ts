@@ -1,4 +1,16 @@
 import type { Region } from '../engine/region'
+import { Kind } from '../sim/bodies'
+
+export type BirthPath = 'pairs' | 'accretion' | 'sweep' | 'grid' | 'jeans' | 'remnant'
+
+export interface BirthCounts {
+  pairs: number
+  accretion: number
+  sweep: number
+  grid: number
+  jeans: number
+  remnant: number
+}
 
 export interface StarLedger {
   starStarRemovals: number
@@ -9,6 +21,16 @@ export interface StarLedger {
   assembledStars: number
   assembledDustParcels: number
   assembledDustMass: number
+  holeFormations: number
+  holeFormedMass: number
+  holeSwallowedDust: number
+  holeSwallowedDustMass: number
+  holeSwallowedOther: number
+  holeSwallowedOtherMass: number
+  holeMerges: number
+  holeMergedMass: number
+  births: BirthCounts
+  birthMasses: number[]
 }
 
 export function starLedger(region: Region): StarLedger {
@@ -21,7 +43,22 @@ export function starLedger(region: Region): StarLedger {
     assembledStars: 0,
     assembledDustParcels: 0,
     assembledDustMass: 0,
+    holeFormations: 0,
+    holeFormedMass: 0,
+    holeSwallowedDust: 0,
+    holeSwallowedDustMass: 0,
+    holeSwallowedOther: 0,
+    holeSwallowedOtherMass: 0,
+    holeMerges: 0,
+    holeMergedMass: 0,
+    births: { pairs: 0, accretion: 0, sweep: 0, grid: 0, jeans: 0, remnant: 0 },
+    birthMasses: [],
   }))
+}
+
+export function cloneLedger(region: Region): StarLedger {
+  const ledger = starLedger(region)
+  return { ...ledger, births: { ...ledger.births }, birthMasses: ledger.birthMasses.slice() }
 }
 
 export function noteAssembledStar(region: Region, dustParcels: number, dustMass: number): void {
@@ -35,16 +72,42 @@ export function noteStarStarCollision(region: Region): void {
   starLedger(region).starStarRemovals += 2
 }
 
-export function noteStarAbsorbed(region: Region, byBlackHole: boolean, mass: number): void {
+export function noteAbsorbed(region: Region, keepKind: number, victimKind: number, mass: number): void {
   const ledger = starLedger(region)
-  if (byBlackHole) {
+  if (keepKind !== Kind.BlackHole) {
+    if (victimKind === Kind.Star) {
+      ledger.otherRemovals++
+    }
+    return
+  }
+  if (victimKind === Kind.Star) {
     ledger.blackHoleAbsorbed++
     ledger.blackHoleAbsorbedMass += mass
+  } else if (victimKind === Kind.Dust) {
+    ledger.holeSwallowedDust++
+    ledger.holeSwallowedDustMass += mass
+  } else if (victimKind === Kind.BlackHole) {
+    ledger.holeMerges++
+    ledger.holeMergedMass += mass
   } else {
-    ledger.otherRemovals++
+    ledger.holeSwallowedOther++
+    ledger.holeSwallowedOtherMass += mass
   }
 }
 
-export function noteRemnantStar(region: Region): void {
+export function noteHoleFormed(region: Region, mass: number): void {
+  const ledger = starLedger(region)
+  ledger.holeFormations++
+  ledger.holeFormedMass += mass
+}
+
+export function noteBirth(region: Region, path: BirthPath, mass: number): void {
+  const ledger = starLedger(region)
+  ledger.births[path]++
+  ledger.birthMasses.push(mass)
+}
+
+export function noteRemnantStar(region: Region, mass: number): void {
   starLedger(region).remnantStars++
+  noteBirth(region, 'remnant', mass)
 }
