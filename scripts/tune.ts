@@ -7,6 +7,7 @@ import { planetLedger, planetRetention, recordOf, stripReach, type PlanetCounts 
 import { binaryCounters, cloneLedger, type StarLedger } from '../src/features/starLedger'
 import { Kind } from '../src/sim/bodies'
 import { halos, type Halo } from '../src/sim/fof'
+import { applyMatterEnv } from './matterEnv'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { createGameRegion } from '../src/worker/simHost'
 import { keepsPlanet, stableRange, systemLight, type PairStageLabel } from '../src/systems/binary'
@@ -137,6 +138,7 @@ Object.assign(DUST_CAP, {
   ejectaMaxMass: DUST_CAP.ejectaMaxMass / RES,
 })
 Object.assign(INFLOW, { baseRate: INFLOW.baseRate * RES })
+applyMatterEnv()
 const TIME_FROM = numberEnv('TIME_FROM')
 if (env.COOL_MODE !== undefined) {
   if (env.COOL_MODE !== 'pairs' && env.COOL_MODE !== 'grid') {

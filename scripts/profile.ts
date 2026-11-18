@@ -1,6 +1,7 @@
 import { chromium } from 'playwright-core'
-import { ACCRETION, BINARY, COOLING, GAME_SIM, PLANET_SYSTEMS } from '../src/config'
+import { ACCRETION, BINARY, COOLING, DUST_CAP, GAME_SIM, PLANET_SYSTEMS, WORLD } from '../src/config'
 import { formatCheckpointLine, formatProfile, runProfile } from '../src/bench/profileRun'
+import { applyMatterEnv } from './matterEnv'
 
 function numberEnv(name: string): number | undefined {
   const raw = process.env[name]
@@ -40,6 +41,10 @@ if (useBun) {
   override('STAR_STICK', ACCRETION, 'starStick')
   override('COOL_HZ', COOLING, 'rateHz')
   override('THETA', GAME_SIM, 'theta')
+  override('WORLD_SCALE', WORLD, 'scale')
+  override('VOID_CONTRAST', WORLD, 'voidContrast')
+  override('CAP_GROWTH', DUST_CAP, 'growth')
+  applyMatterEnv()
   const run = runProfile({
     seed,
     duration,
