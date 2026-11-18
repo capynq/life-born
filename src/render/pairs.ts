@@ -34,7 +34,7 @@ export interface PairEdgeMark extends EdgeCrossing {
 }
 
 export const EDGE_INSET_PX = 6
-const EDGE_CHEVRON_LEN = 3
+const EDGE_CHEVRON_LEN = 9
 
 const scratch: PairPoints = { ax: 0, ay: 0, bx: 0, by: 0 }
 
@@ -188,4 +188,8 @@ export function drawPairSuns(
     drawStreamLine(fb, p, dim)
     emitDisc(fb, p.ax, p.ay, STREAM_GLOW_PX, C.cyan, STREAM_GLOW * dim)
   }
+}
+
+export function edgeTargetOf(px: number, py: number, viewW: number, viewH: number, inset: number): EdgeCrossing | null {
+  return edgeCrossing(viewW / 2, viewH / 2, px, py, inset, inset, viewW - inset, viewH - inset)
 }

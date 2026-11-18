@@ -156,14 +156,14 @@ export class CloseGlide {
     this.instant = on
   }
 
-  start(from: GlidePose, tx: number, ty: number, toZoom: number, nowMs: number, baseMs: number): void {
+  start(from: GlidePose, tx: number, ty: number, toZoom: number, nowMs: number, baseMs: number, exact = false): void {
     this.from = { x: from.x, y: from.y, zoom: from.zoom }
     this.offX = (tx - from.x) * from.zoom
     this.offY = (ty - from.y) * from.zoom
     this.pending = true
     this.toZoom = toZoom
     this.startMs = nowMs
-    this.spanMs = glideDurationMs(from.zoom, toZoom, baseMs)
+    this.spanMs = exact ? baseMs : glideDurationMs(from.zoom, toZoom, baseMs)
     this.running = true
   }
 

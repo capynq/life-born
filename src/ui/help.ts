@@ -21,6 +21,7 @@ export const CONTROLS: readonly Entry[] = [
   { keys: 'Enter', text: 'Dive in: the selected star, then its planet or moon, one step at a time' },
   { keys: 'Backspace', text: 'zoom back out · double-click empty space' },
   { keys: 'In a close-up', text: 'Enter dives in · Backspace steps out · drag or ← → turns the globe · C toggles the clouds' },
+  { keys: 'K', text: 'up to the parent planet from a moon close-up (or click the edge marker)' },
   { keys: 'Space', text: 'pause or resume (also with a button focused)' },
   { keys: '[ and ]', text: 'slower and faster (¼x – 64x)' },
   { keys: 'Speed slider', text: 'drag or use arrow keys · the hollow mark shows the speed this device actually runs' },

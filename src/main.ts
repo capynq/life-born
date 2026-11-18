@@ -3,6 +3,9 @@ import { ART_SCALE, COSMIC, SMBH } from './config'
 import { Flag, Kind } from './sim/bodies'
 import { cardSystem, countRogues, findRogue, hostCut, hostMask, hostSystemId, hostsSystem, lostCause, visibleSpec } from './systems'
 import { Camera, FOLLOW_BLEND_MS, FollowCentre, GLIDE_MS, TRAVEL_ACROSS_MS, TRAVEL_IN_MS, TRAVEL_OUT_MS, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
+import { fitTravelZoom, travelPhase, type TravelPoint } from './render/travelFit'
+import { edgeTargetOf } from './render/pairs'
+import { EdgeMarker } from './ui/edgeMarker'
 import { handoffMs, moonMove, selectionMove, stripMove, type SelectionMove } from './render/selectionMove'
 import {
   CloseGlide,
@@ -498,7 +501,7 @@ function start(): void {
   const closeFixed = { x: 0, y: 0 }
   const focusAt = { x: 0, y: 0 }
   const closeGlide = new CloseGlide()
-  let closeTravel: { to: CloseBody; stage: 'out' | 'across' } | null = null
+  let closeTravel: { to: CloseBody; stage: 'out' | 'across'; zoom: number } | null = null
   const closeRigs = new CloseRigs()
   let lockWas = false
   let lastFollowKey: string | null = null
@@ -1010,7 +1013,7 @@ function start(): void {
     return true
   }
 
-  const startClose = (goal: CloseBody | null, toZoom: number, goalStop: Stop, baseMs = GLIDE_MS): void => {
+  const startClose = (goal: CloseBody | null, toZoom: number, goalStop: Stop, baseMs = GLIDE_MS, exact = false): void => {
     glide.cancel()
     closeGlide.cancel()
     closeGoal = goal
@@ -1022,14 +1025,14 @@ function start(): void {
       closeFixed.x = camera.x
       closeFixed.y = camera.y
     }
-    closeGlide.start(camera.pose(), closeFixed.x, closeFixed.y, toZoom, now(), baseMs)
+    closeGlide.start(camera.pose(), closeFixed.x, closeFixed.y, toZoom, now(), baseMs, exact)
   }
 
-  const closeInto = (b: CloseBody, baseMs = GLIDE_MS): void => {
+  const closeInto = (b: CloseBody, baseMs = GLIDE_MS, exact = false): void => {
     closeTravel = null
     enterLock()
     closeBody = b
-    startClose(b, closeMaxOf(b), 'close', baseMs)
+    startClose(b, closeMaxOf(b), 'close', baseMs, exact)
   }
 
   const leaveTo = (to: 'family' | 'system'): void => {
@@ -1056,6 +1059,22 @@ function start(): void {
     }
   }
 
+  const travelFocusPoints = (from: CloseBody, target: CloseBody): TravelPoint[] => {
+    const points: TravelPoint[] = []
+    if (drawn === null) {
+      return points
+    }
+    const out = { x: 0, y: 0 }
+    for (const b of [from, target]) {
+      for (const body of b.moonIndex === null ? [b] : [b, { ...b, moonIndex: null }]) {
+        if (focusWorld(body, drawn.pick, drawn.systemTime, out)) {
+          points.push({ x: out.x, y: out.y })
+        }
+      }
+    }
+    return points
+  }
+
   const travelTo = (target: CloseBody): boolean => {
     const from = bodyOfSelection()
     if (from === null || (closeBody === null && closeTravel === null)) {
@@ -1064,9 +1083,10 @@ function start(): void {
     if (closeTravel === null && sameBody(from, target)) {
       return false
     }
-    closeTravel = { to: target, stage: 'out' }
+    const zoom = fitTravelZoom(travelFocusPoints(from, target), camera.viewW, camera.viewH, camera.zoom, camera.minZoom)
+    closeTravel = { to: target, stage: 'out', zoom }
     closeBody = null
-    startClose(from, familyZoomOf(from), 'close', TRAVEL_OUT_MS)
+    startClose(from, zoom, 'close', TRAVEL_OUT_MS, true)
     return true
   }
 
@@ -1079,13 +1099,50 @@ function start(): void {
       closeTravel = null
       return
     }
-    if (travel.stage === 'out') {
-      closeTravel = { to: travel.to, stage: 'across' }
-      applyBody(travel.to)
-      startClose(travel.to, familyZoomOf(travel.to), 'close', TRAVEL_ACROSS_MS)
+    const phase = travelPhase(travel.stage)
+    if (phase.next === 'across') {
+      closeTravel = { to: travel.to, stage: 'across', zoom: travel.zoom }
+      startClose(travel.to, travel.zoom, 'close', TRAVEL_ACROSS_MS, true)
       return
     }
-    closeInto(travel.to, TRAVEL_IN_MS)
+    if (phase.applySelection) {
+      applyBody(travel.to)
+    }
+    closeInto(travel.to, TRAVEL_IN_MS, true)
+  }
+
+  const toParent = (): void => {
+    const b = bodyOfSelection()
+    if (b === null || b.moonIndex === null) {
+      return
+    }
+    const parent: CloseBody = { starId: b.starId, planetIndex: b.planetIndex, moonIndex: null }
+    if (travelTo(parent)) {
+      return
+    }
+    selectPlanet(parent.starId, parent.planetIndex, systemAround(parent.starId).planets[parent.planetIndex].name)
+  }
+
+  const parentMarker = new EdgeMarker(ui, tips, toParent)
+  const PARENT_MARK_INSET_PX = 14
+  const updateParentMarker = (): void => {
+    const b = bodyOfSelection()
+    if (drawn === null || b === null || b.moonIndex === null || closeBody === null || closeTravel !== null || closeGlide.active) {
+      parentMarker.hide()
+      return
+    }
+    const out = { x: 0, y: 0 }
+    if (!focusWorld({ starId: b.starId, planetIndex: b.planetIndex, moonIndex: null }, drawn.pick, drawn.systemTime, out)) {
+      parentMarker.hide()
+      return
+    }
+    const hit = edgeTargetOf(camera.worldToScreenX(out.x), camera.worldToScreenY(out.y), camera.viewW, camera.viewH, PARENT_MARK_INSET_PX)
+    if (hit === null) {
+      parentMarker.hide()
+      return
+    }
+    const name = systemAround(b.starId).planets[b.planetIndex].name
+    parentMarker.show(hit.x, hit.y, Math.atan2(hit.dy, hit.dx), name, `Up to ${name}`)
   }
 
   const zoomBy = (ax: number, ay: number, factor: number): void => {
@@ -1380,6 +1437,9 @@ function start(): void {
         break
       case 'hideUi':
         settingsPanel.toggleHidden()
+        break
+      case 'toParent':
+        toParent()
         break
       case 'follow':
         if (galaxySel !== null) {
@@ -1808,6 +1868,7 @@ function start(): void {
           lastFollowKey = key
           followCentre.follow(key, tx, ty, camera, at, followHandoffMs)
         }
+        updateParentMarker()
         if (planetSel !== null) {
           const planet = host.planets[planetSel.index]
           const hostName = host.designation

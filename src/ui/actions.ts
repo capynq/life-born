@@ -21,6 +21,7 @@ export type Action =
   | 'resetSpeed'
   | 'settings'
   | 'hideUi'
+  | 'toParent'
 
 export interface ActionLabel {
   label: string
@@ -106,6 +107,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   [',', 'settings'],
   ['u', 'hideUi'],
   ['U', 'hideUi'],
+  ['k', 'toParent'],
+  ['K', 'toParent'],
 ])
 
 export function actionForKey(key: string): Action | null {
@@ -133,4 +136,5 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   resetSpeed: { label: 'Reset speed', hotkey: '\\' },
   settings: { label: 'Settings', hotkey: ',' },
   hideUi: { label: 'Hide UI', hotkey: 'U' },
+  toParent: { label: 'Up to parent planet', hotkey: 'K' },
 }
