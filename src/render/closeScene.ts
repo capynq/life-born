@@ -1,4 +1,4 @@
-import { CloseGlobe, type CloseDrawOptions } from './closeGlobe'
+import { CloseGlobe, type CloseDrawOptions, type CompanionLight } from './closeGlobe'
 import { bodyRadiusPx, closeFrameFor, closeScreenInto, moonBasePx, Z0, type CloseFrame, type ClosePoint } from './closeup'
 import { Framebuffer } from './framebuffer'
 import { bayer, ditherPick } from './dither'
@@ -6,7 +6,7 @@ import { C, PALETTE_RGB } from './palette'
 import { disc, drawMoonRing, lookFor, moonAnchorInto, moonBoundPx, moonVisible, moonWorldOrbitsPx, planetRadiusPx, type Point } from './planets'
 import { PortraitSurface } from './surfaceSlot'
 import { drawnOffsetInto, planetState, type MoonSpec, type Offset, type PlanetSpec, type SystemSpec } from '../systems'
-import { pairPhase, type PairDisplay } from '../systems/pairDisplay'
+import { companionStrength, pairPhase, type PairDisplay } from '../systems/pairDisplay'
 import type { PlanetClass } from '../systems/types'
 import { drawStar, drawWhiteDwarf } from './stars'
 
@@ -389,7 +389,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     fallback: lookFor(moon === undefined ? focusCls : 'barren').lit,
     light: focusLight,
     time,
-    draw: { viewLon: input.viewLon ?? 0, clouds: input.clouds ?? true },
+    draw: focusDrawOptions(input, time),
   })
 
   const suns = moon === undefined ? sunsFor(input, cx, cy, focusR, focusLight) : []
@@ -439,6 +439,20 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     pushMoonActor(actors, rigs, input, planetIndex, j, scratchOffset, scratchPoint, r, LAYER_BACK)
   })
   return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns }
+}
+
+function focusDrawOptions(input: CloseInput, time: number): CloseDrawOptions {
+  const companion = companionLightFor(input.pair ?? null, time)
+  const base = { viewLon: input.viewLon ?? 0, clouds: input.clouds ?? true }
+  return companion === null ? base : { ...base, companion }
+}
+
+export function companionLightFor(pair: PairDisplay | null, time: number): CompanionLight | null {
+  if (pair === null || pair.regime === 'close') {
+    return null
+  }
+  const phase = pairPhase(pair, time)
+  return { x: Math.cos(phase), y: Math.sin(phase), strength: companionStrength(pair) }
 }
 
 function sunsFor(input: CloseInput, cx: number, cy: number, focusR: number, light: Light): CloseSun[] {

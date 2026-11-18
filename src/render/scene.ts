@@ -25,7 +25,8 @@ import {
 } from './planets'
 import { hostsSystem, lightOfLum, starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, visibleSpec, type StarLight, type SystemSpec } from '../systems'
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
-import { drawPairDot, drawPairSuns } from './pairs'
+import { GAME_MASS_PER_SUN } from '../systems/star'
+import { drawEdgeChevron, drawPairDot, drawPairSuns, edgeCrossing, EDGE_INSET_PX, pairPoints, type PairEdgeMark } from './pairs'
 import type { BodyView } from './view'
 
 export interface BodyMarker {
@@ -86,6 +87,7 @@ export const SYSTEM_DRAW_CAP = 24
 const SYSTEM_SCREEN_MARGIN_PX = 4
 const SYSTEM_LABEL_MIN_ALPHA = 1
 const FOCUS_DIM = 0.35
+const PAIR_EDGE_ALPHA = 0.6
 
 export function focusDimFor(id: number, focusId: number | undefined): number {
   return focusId === undefined || id === focusId ? 1 : FOCUS_DIM
@@ -155,6 +157,7 @@ export class SceneRenderer {
   private labelCandidates: LabelCandidate[] = []
   readonly systemVisibility: SystemVisibility = { systemVisible: false, habitableVisible: false, lavaVisible: false }
   systemLabels: SystemLabel[] = []
+  pairEdge: PairEdgeMark | null = null
 
   constructor(width: number, height: number, seed: number) {
     this.fb = new Framebuffer(width, height)
@@ -207,6 +210,10 @@ export class SceneRenderer {
     }
     if (state.hover) {
       this.drawHover(state.hover, camera, close)
+    }
+    this.pairEdge = this.pairEdgeFor(camera, state, alpha)
+    if (this.pairEdge !== null) {
+      drawEdgeChevron(fb, this.pairEdge, C.starYellow, alpha * PAIR_EDGE_ALPHA)
     }
     if (state.selected) {
       this.drawSelected(state.selected, camera, state.realTime, close)
@@ -307,6 +314,25 @@ export class SceneRenderer {
       })
     }
     this.systemLabels = labelled && this.labelCandidates.length > 0 ? placeLabels(this.labelCandidates) : []
+  }
+
+  private pairEdgeFor(camera: Camera, state: SceneState, alpha: number): PairEdgeMark | null {
+    if (state.focusStarId === undefined || alpha < SYSTEM_PAIR_MIN_ALPHA) {
+      return null
+    }
+    for (let k = 0; k < this.activeCount; k++) {
+      const sys = this.active[k]
+      if (sys.id !== state.focusStarId) {
+        continue
+      }
+      if (sys.pair === null || sys.pair.regime === 'close') {
+        return null
+      }
+      const p = pairPoints(sys.pair, sys.sx, sys.sy, camera.zoom, state.systemTime ?? 0)
+      const hit = edgeCrossing(sys.sx, sys.sy, p.bx, p.by, EDGE_INSET_PX, EDGE_INSET_PX, camera.viewW - EDGE_INSET_PX, camera.viewH - EDGE_INSET_PX)
+      return hit === null ? null : { ...hit, massSuns: sys.pair.mB / GAME_MASS_PER_SUN }
+    }
+    return null
   }
 
   private drawSelected(marker: BodyMarker, camera: Camera, realTime: number, close: number): void {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { closeLightInto, CloseGlobe, ringShadowed, type CloseDrawOptions } from '../src/render/closeGlobe'
-import { globeLightInto, RING_DARK, RING_RAMP } from '../src/render/globe'
+import { closeLightInto, CloseGlobe, ringShadowed, RING_SHADOW, type CloseDrawOptions } from '../src/render/closeGlobe'
+import { globeLightInto, RING_RAMP } from '../src/render/globe'
 import { Framebuffer } from '../src/render/framebuffer'
 import { PortraitSurface } from '../src/render/surfaceSlot'
 import { generateSurface, planetSeed, representativeTempK, samplePlanet, seasonBucket, type Surface } from '../src/surface'
@@ -240,7 +240,7 @@ describe('shading inputs', () => {
           continue
         }
         const colour = fb.pixels[py * fb.width + px]
-        if (colour === RING_DARK) {
+        if (colour === RING_SHADOW) {
           shadowed++
           shadowedSum += u
         } else if (RING_RAMP.includes(colour as (typeof RING_RAMP)[number])) {
@@ -257,7 +257,7 @@ describe('shading inputs', () => {
 describe('ring occlusion against the planet disc', () => {
   const R = 100
   const cx = 150
-  const RING_PALETTE: number[] = [...RING_RAMP, RING_DARK]
+  const RING_PALETTE: number[] = [...RING_RAMP, RING_SHADOW]
 
   function bareSlot(slot: PortraitSurface): PortraitSurface {
     return { current: { ...(slot.current as Surface), rings: null }, climateMap: slot.climateMap, day: slot.day, season: slot.season, tilt: slot.tilt, orbitSeasonAt: (t: number) => slot.orbitSeasonAt(t) } as unknown as PortraitSurface
@@ -341,7 +341,7 @@ const GOLDEN_HEAD: GoldenCase[] = [
   ['temperate', 3, 100, 0, 0, '3860ca7055517a91ec2607f8f8726e3ab977e4416256a080b873bc8f118f6bc5'],
   ['temperate', 3, 100, 0, 1.5, 'cd1ad4172cea9563a1419854a30435e46860b331b6a4805bf949a63d2898f1c9'],
   ['temperate', 2, 40, 90, 0.5, 'fa2d57fad34feba010204341c92bd8965744a4f2e5744731f735fd88f40aba2c'],
-  ['gas-giant', 'RINGED', 120, 250, 0.66, '94a9387e450675e4203107ade54774b1ce9632ff51ed83920a4bbb79884f97f2'],
+  ['gas-giant', 'RINGED', 120, 250, 0.66, '35eaf752ff7ef7e908675293f15a7450b782e270db529b88c9b2b7957fd0c08a'],
   ['temperate', 3, 80, 330, 2.25, '559d0734ca0aae031ca8b904a70c9c2dc5a6288675baae8a406c6aae2a96370d'],
 ]
 

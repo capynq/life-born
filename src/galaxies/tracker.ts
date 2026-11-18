@@ -14,6 +14,7 @@ export const MERGE_MIN_AGE_RUNS = 15
 export const MERGE_QUIET_RUNS = 30
 
 export interface Galaxy {
+  established?: boolean
   uid: number
   name: string
   tag: string
@@ -125,6 +126,7 @@ export class GalaxyTracker {
   private readonly born = new Map<number, { time: number; run: number }>()
   private run = 0
   private readonly loud = new Set<number>()
+  private readonly settled = new Map<number, number>()
   private readonly initial = new Set<number>()
   private started = false
   private lastRunMs = Number.NEGATIVE_INFINITY
@@ -148,6 +150,10 @@ export class GalaxyTracker {
 
   get established(): boolean {
     return this.galaxies.some((g) => this.lived(g.uid, this.lastTime, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS))
+  }
+
+  isEstablished(uid: number): boolean {
+    return this.settled.has(uid)
   }
 
   get rewinds(): number {
@@ -175,6 +181,7 @@ export class GalaxyTracker {
       this.held = []
       this.born.clear()
       this.loud.clear()
+      this.settled.clear()
       this.initial.clear()
       this.started = false
     }
@@ -286,6 +293,18 @@ export class GalaxyTracker {
       return this.galaxyOf(c, uid, identity.name, identity.tag)
     })
     this.started = true
+
+    for (const uid of [...this.settled.keys()]) {
+      if (!this.galaxies.some((g) => g.uid === uid)) {
+        this.settled.delete(uid)
+      }
+    }
+    for (const g of this.galaxies) {
+      if (!this.settled.has(g.uid) && this.lived(g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)) {
+        this.settled.set(g.uid, time)
+      }
+      g.established = this.settled.has(g.uid)
+    }
 
     for (const g of this.galaxies) {
       if (

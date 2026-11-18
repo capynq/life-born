@@ -12,7 +12,7 @@ import {
   type Galaxy,
   type GalaxyEvent,
 } from '../src/galaxies/tracker'
-import { GALAXY_LABEL_MAX, layoutGalaxyLabels, type LabelView } from '../src/galaxies/labels'
+import { GALAXY_LABEL_MAX, LABEL_FADE_CALLS, layoutGalaxyLabels, type LabelView } from '../src/galaxies/labels'
 import { GalaxyToasts } from '../src/ui/toastPolicy'
 import { say } from '../src/ui/messages'
 import type { KeyValueStorage } from '../src/ui/onboarding'
@@ -477,7 +477,10 @@ describe('galaxy labels', () => {
   test('labels fade out as the system view takes over', () => {
     const galaxies = [fakeGalaxy(1, 10, 0, 5)]
     expect(layoutGalaxyLabels(galaxies, { ...view, zoom: 100 }, [])).toEqual([])
-    const lowZoom = layoutGalaxyLabels(galaxies, view, [])
+    let lowZoom = layoutGalaxyLabels(galaxies, view, [])
+    for (let k = 0; k < LABEL_FADE_CALLS; k++) {
+      lowZoom = layoutGalaxyLabels(galaxies, view, [])
+    }
     expect(lowZoom[0].alpha).toBe(1)
   })
 })

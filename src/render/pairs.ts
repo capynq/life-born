@@ -22,7 +22,82 @@ export interface PairPoints {
   by: number
 }
 
+export interface EdgeCrossing {
+  x: number
+  y: number
+  dx: number
+  dy: number
+}
+
+export interface PairEdgeMark extends EdgeCrossing {
+  massSuns: number
+}
+
+export const EDGE_INSET_PX = 6
+const EDGE_CHEVRON_LEN = 3
+
 const scratch: PairPoints = { ax: 0, ay: 0, bx: 0, by: 0 }
+
+export function edgeCrossing(sx: number, sy: number, bx: number, by: number, left: number, top: number, right: number, bottom: number): EdgeCrossing | null {
+  if (bx >= left && bx <= right && by >= top && by <= bottom) {
+    return null
+  }
+  const dx = bx - sx
+  const dy = by - sy
+  const len = Math.hypot(dx, dy)
+  if (len === 0) {
+    return null
+  }
+  let t0 = 0
+  let t1 = 1
+  const clip = (p: number, q: number): boolean => {
+    if (p === 0) {
+      return q >= 0
+    }
+    const r = q / p
+    if (p < 0) {
+      if (r > t1) {
+        return false
+      }
+      if (r > t0) {
+        t0 = r
+      }
+    } else {
+      if (r < t0) {
+        return false
+      }
+      if (r < t1) {
+        t1 = r
+      }
+    }
+    return true
+  }
+  if (!clip(-dx, sx - left) || !clip(dx, right - sx) || !clip(-dy, sy - top) || !clip(dy, bottom - sy)) {
+    return null
+  }
+  return { x: sx + dx * t1, y: sy + dy * t1, dx: dx / len, dy: dy / len }
+}
+
+export function drawEdgeChevron(fb: Framebuffer, mark: EdgeCrossing, index: number, alpha: number): void {
+  const px = Math.round(mark.x)
+  const py = Math.round(mark.y)
+  const nx = -mark.dy
+  const ny = mark.dx
+  for (let k = 0; k <= EDGE_CHEVRON_LEN; k++) {
+    const bx = px - mark.dx * k
+    const by = py - mark.dy * k
+    for (const side of [1, -1]) {
+      const x = Math.round(bx + nx * k * side)
+      const y = Math.round(by + ny * k * side)
+      if (alpha >= 1 || alpha > bayer(x, y)) {
+        fb.set(x, y, index)
+      }
+    }
+  }
+  if (alpha >= 1 || alpha > bayer(px, py)) {
+    fb.set(px, py, index)
+  }
+}
 
 export function glowMassOf(pair: PairDisplay): number {
   const lumA = pair.mA > 0 ? starLight(pair.mA).lum : 0

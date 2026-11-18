@@ -2,7 +2,8 @@ import { TDE } from '../config'
 import { drawnOrbitRadius } from './drawn'
 import { planetPeriod } from './kepler'
 import { keepsPlanet, orbitOf, PAIR_STAGE_CODE, regimeOf, stableRange, systemLight, type PairOrbit, type PairStageLabel, type Regime } from './binary'
-import { GAME_MASS_PER_SUN } from './star'
+import { AU_PER_X } from './constants'
+import { GAME_MASS_PER_SUN, starLight } from './star'
 import type { PlanetSpec } from './types'
 
 export interface PairDisplay {
@@ -20,6 +21,7 @@ export interface PairDisplay {
 }
 
 const LUM_EXPONENT = 3.5
+const COMPANION_GAIN = 1e4
 const STAGE_BY_CODE: readonly PairStageLabel[] = (Object.keys(PAIR_STAGE_CODE) as PairStageLabel[]).sort(
   (a, b) => PAIR_STAGE_CODE[a] - PAIR_STAGE_CODE[b],
 )
@@ -97,6 +99,14 @@ export function pairKeepsPlanet(pair: PairDisplay, p: PlanetSpec): boolean {
 
 export function companionRadius(pair: PairDisplay): number {
   return drawnOrbitRadius(pair.a0)
+}
+
+export function companionStrength(pair: PairDisplay): number {
+  const dAU = pair.a0 * AU_PER_X
+  if (!(dAU > 0)) {
+    return 0
+  }
+  return (COMPANION_GAIN * starLight(pair.mB).lum) / (dAU * dAU)
 }
 
 export function pairPeriod(pair: PairDisplay): number {

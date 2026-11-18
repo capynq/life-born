@@ -5,7 +5,7 @@ import { RING_TABLE_SIZE, ringTable, type RingSpec } from '../surface/rings'
 import type { Climate, Surface } from '../surface/types'
 import { buildLightCells, orbitAngle, orbitSample, orbitVisibility, ORBIT_BACK, ORBIT_FRONT, type BodyOverlay, type LightCells, type OrbitSample, type OrbitSprite, type PaintLayer, type SurfaceLayer } from '../surface/overlay'
 import { BAYER4 } from './dither'
-import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, GIANT_CLASSES, GIANT_SHEAR, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_NIGHT, RING_BANDS_PER_RADIUS, RING_DARK, RING_RAMP, SHADE_STEPS, TAU, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
+import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, GIANT_CLASSES, GIANT_SHEAR, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_NIGHT, RING_BANDS_PER_RADIUS, RING_RAMP, SHADE_STEPS, TAU, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
 import { detailWidthFor, GlobeDetail, type DetailMap } from './globeDetail'
 import type { Framebuffer } from './framebuffer'
 import { C, PALETTE_RGB } from './palette'
@@ -21,6 +21,11 @@ const SEASON_STEPS = 360
 const ORBIT_ARC_MAX = 512
 const ORBIT_GLOW = 0.6
 const CROSS_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1]
+const COMPANION_CAP = 0.05
+const COMPANION_QUANT = 1000
+const COMPANION_SPREAD = 0.2
+const RING_UNLIT_FACE = C.mist
+export const RING_SHADOW = C.steel
 
 const LAVA_R = PALETTE_RGB[LAVA_GLOW_INDEX * 3] / 255
 const LAVA_G = PALETTE_RGB[LAVA_GLOW_INDEX * 3 + 1] / 255
@@ -46,16 +51,25 @@ const ORBIT_SCRATCH: OrbitSample = { u: 0, v: 0, depth: 0 }
 
 const LIGHT_SCRATCH: GlobeLight = { x: 0, y: 0, z: 0 }
 const LIGHT_DIR_SCRATCH = { x: 0, y: 0 }
+const COMP_LIGHT_SCRATCH: GlobeLight = { x: 0, y: 0, z: 0 }
+const COMP_DIR_SCRATCH = { x: 0, y: 0 }
 const POINT_SCRATCH = { lonTurns: 0, latFrac: 0 }
 
 export interface CloseGlobeOptions {
   lut?: boolean
 }
 
+export interface CompanionLight {
+  x: number
+  y: number
+  strength: number
+}
+
 export interface CloseDrawOptions {
   overlay?: BodyOverlay
   viewLon?: number
   clouds?: boolean
+  companion?: CompanionLight | null
 }
 
 export interface CloseGlobeStats {
@@ -198,6 +212,8 @@ interface FrameKey {
   level: number
   phaseX: number
   phaseY: number
+  compAngle: number
+  compAmt: number
 }
 
 interface Shading {
@@ -228,6 +244,10 @@ interface Shading {
   lAlwaysCol: Uint8Array
   lNight: Float32Array
   lNightCol: Uint8Array
+  cx: number
+  cy: number
+  cz: number
+  compAmt: number
 }
 
 function blankShading(): Shading {
@@ -259,6 +279,10 @@ function blankShading(): Shading {
     lAlwaysCol: NO_BYTES,
     lNight: NO_CELLS,
     lNightCol: NO_BYTES,
+    cx: 0,
+    cy: 0,
+    cz: 0,
+    compAmt: 0,
   }
 }
 
@@ -316,6 +340,9 @@ export class CloseGlobe {
     const angleQ = Math.round((Math.atan2(light.y, light.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const season = Math.round(slot.orbitSeasonAt(time) * SEASON_STEPS)
     const clouds = options.clouds ?? true
+    const companion = options.companion ?? null
+    const compAmt = companion === null ? 0 : Math.round(Math.min(COMPANION_CAP, Math.max(0, companion.strength)) * COMPANION_QUANT)
+    const compAngle = compAmt === 0 || companion === null ? 0 : Math.round((Math.atan2(companion.y, companion.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const cloud = climate === undefined || !clouds ? -1 : Math.floor((time / day) * CLOUD_BUCKETS_PER_DAY)
     const key: FrameKey = {
       surface,
@@ -335,6 +362,8 @@ export class CloseGlobe {
       level: map.width,
       phaseX: ix & 3,
       phaseY: iy & 3,
+      compAngle,
+      compAmt,
     }
     let rendered = false
     if (!sameKey(this.key, key)) {
@@ -506,6 +535,18 @@ export class CloseGlobe {
     s.lAlwaysCol = this.lightCells?.alwaysColour ?? NO_BYTES
     s.lNight = this.lightCells?.night ?? NO_CELLS
     s.lNightCol = this.lightCells?.nightColour ?? NO_BYTES
+    if (key.compAmt > 0) {
+      const ca = (key.compAngle * LIGHT_QUANTUM_DEG * Math.PI) / 180
+      COMP_DIR_SCRATCH.x = Math.cos(ca)
+      COMP_DIR_SCRATCH.y = Math.sin(ca)
+      const comp = closeLightInto(COMP_LIGHT_SCRATCH, COMP_DIR_SCRATCH, key.axial, key.season / SEASON_STEPS)
+      s.cx = comp.x
+      s.cy = comp.y
+      s.cz = comp.z
+      s.compAmt = key.compAmt / COMPANION_QUANT
+    } else {
+      s.compAmt = 0
+    }
 
     this.shade(table, s)
     if (this.direct) {
@@ -563,6 +604,11 @@ export class CloseGlobe {
     const lAlwaysCol = s.lAlwaysCol
     const lNight = s.lNight
     const lNightCol = s.lNightCol
+    const hasComp = s.compAmt > 0
+    const cdx = s.cx
+    const cdy = s.cy
+    const cdz = s.cz
+    const compSpread = s.compAmt / COMPANION_SPREAD
     let prevRow = -1
     let live = false
     for (let e = 0; e < count; e++) {
@@ -645,7 +691,14 @@ export class CloseGlobe {
         } else if (lit <= 0) {
           strength = (tcode === TERRAIN.lava ? LAVA_NIGHT_GLOW : 0) + glowHere * FRESH_GLOW
           const useRamp = lit > -TWILIGHT_BAND && bayer < 1 + lit / TWILIGHT_BAND
-          colour = useRamp ? ramp[tcode * SHADE_STEPS] : night[tcode]
+          let faint = 0
+          if (hasComp) {
+            const facing = u * cdx + v * cdy + z * cdz
+            if (facing > 0) {
+              faint = facing * compSpread
+            }
+          }
+          colour = useRamp || bayer < faint ? ramp[tcode * SHADE_STEPS] : night[tcode]
         } else if (hasSplash && cell >= 0 && splash[cell] > bayer) {
           colour = C.white
         } else {
@@ -791,12 +844,12 @@ export class CloseGlobe {
             if (table[ti] <= BAYER4[bayerRow | ((px + phX) & 3)]) {
               continue
             }
-            let colour: number = RING_RAMP[0]
+            let colour: number = RING_UNLIT_FACE
             if (faceLit) {
               const dot = u * lx + v * ly + depth * lz
               const pp = u * u + screenBase + depth * depth
               const shadowed = dot < 0 && pp - dot * dot < 1
-              colour = shadowed ? RING_DARK : RING_RAMP[((rho * RING_BANDS_PER_RADIUS) | 0) & 3]
+              colour = shadowed ? RING_SHADOW : RING_RAMP[((rho * RING_BANDS_PER_RADIUS) | 0) & 3]
             }
             const k = py * stride + px
             index[k] = colour
@@ -918,7 +971,9 @@ function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.overlay === b.overlay &&
     a.level === b.level &&
     a.phaseX === b.phaseX &&
-    a.phaseY === b.phaseY
+    a.phaseY === b.phaseY &&
+    a.compAngle === b.compAngle &&
+    a.compAmt === b.compAmt
   )
 }
 

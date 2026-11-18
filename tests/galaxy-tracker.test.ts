@@ -193,3 +193,18 @@ describe('galaxy tracker identity and lines', () => {
     expect(d.tracker.announced).toEqual([])
   })
 })
+
+describe('galaxy label gate', () => {
+  test('a 9-member galaxy is established only after 30 sim-s and 15 runs, below the 12-member bar', () => {
+    const d = driver()
+    d.step([range(0, 9)], 14)
+    const uid = d.tracker.list[0].uid
+    expect(d.tracker.isEstablished(uid)).toBe(false)
+    expect(d.tracker.list[0].established).toBe(false)
+    d.step([range(0, 9)], 20)
+    expect(d.tracker.list[0].count).toBe(9)
+    expect(d.tracker.isEstablished(uid)).toBe(true)
+    expect(d.tracker.list[0].established).toBe(true)
+    expect(d.tracker.announced).toEqual([])
+  })
+})
