@@ -222,7 +222,7 @@ describe('nebula and frame output', () => {
         lit++
       }
     }
-    expect(max).toBeLessThan(48)
+    expect(max).toBeLessThan(49)
     expect(lit).toBeGreaterThanOrEqual(30)
   })
 

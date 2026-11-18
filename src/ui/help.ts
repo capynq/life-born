@@ -65,6 +65,7 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
 
 export const LEGEND: readonly LegendEntry[] = [
   { swatch: PALETTE_HEX[C.cyan], name: 'Gas & dust', note: 'the raw material of the cosmos' },
+  { swatch: PALETTE_HEX[C.rockyDust], name: 'Rocky dust', note: 'grey grit that still feeds older stars' },
   {
     swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.starDeepRed]}, ${PALETTE_HEX[C.starYellow]}, ${PALETTE_HEX[C.starBlue]})`,
     name: 'Stars',

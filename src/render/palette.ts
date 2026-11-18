@@ -47,6 +47,7 @@ export const C = {
   lavaBright: 45,
   sulfur: 46,
   toxic: 47,
+  rockyDust: 48,
 } as const
 
 export const PALETTE_HEX: readonly string[] = [
@@ -98,9 +99,10 @@ export const PALETTE_HEX: readonly string[] = [
   '#ffd23f',
   '#a8b84a',
   '#6d7a2a',
+  '#7d7062',
 ]
 
-export const PALETTE_SIZE = 48
+export const PALETTE_SIZE = 49
 
 export const PALETTE_RGB = new Uint8Array(PALETTE_SIZE * 3)
 export const PALETTE_ABGR = new Uint32Array(PALETTE_SIZE)
@@ -119,6 +121,7 @@ for (let i = 0; i < PALETTE_SIZE; i++) {
 export const RAMP = {
   space: [0, 1, 2, 3, 4, 5, 6, 7, 8],
   dust: [13, 14, 15, 16, 7, 8],
+  rockyDust: [40, 48, 39],
   warm: [9, 10, 11, 12],
   cool: [13, 14, 15, 16],
   magenta: [17, 18, 19],

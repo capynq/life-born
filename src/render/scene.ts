@@ -149,6 +149,7 @@ export class SceneRenderer {
   readonly effects: Effects
   private readonly starfield: Starfield
   private readonly dust: DustLayer
+  private readonly rockyDust: DustLayer
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
   private readonly worldSeed: number
@@ -166,6 +167,7 @@ export class SceneRenderer {
     this.effects = new Effects()
     this.starfield = new Starfield(seed)
     this.dust = new DustLayer()
+    this.rockyDust = new DustLayer(true)
     this.darkMatter = new DarkMatterLayer()
     this.worldSeed = seed
     for (let k = 0; k < SYSTEM_DRAW_CAP; k++) {
@@ -195,6 +197,7 @@ export class SceneRenderer {
       drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * close * this.systemDim(sys, state), sys.pair)
     }
     this.dust.draw(fb, view, camera)
+    this.rockyDust.draw(fb, view, camera)
     this.borders.draw(fb, camera, 1 - alpha)
     this.drawSystemFronts(camera, state, alpha, close)
     if (state.close !== undefined) {

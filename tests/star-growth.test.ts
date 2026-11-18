@@ -46,7 +46,7 @@ describe('star growth switch', () => {
   test('a protostar still absorbs dust when birth mass is kept', () => {
     const region = pairRegion()
     region.state(STAR_GROWTH_ID, () => true)
-    crossing(region, Kind.Star, 20, 10)
+    crossing(region, Kind.Star, 20, 2)
     region.step()
     expect(region.bodies.count).toBe(1)
     expect(region.bodies.kind[0]).toBe(Kind.Star)

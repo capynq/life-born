@@ -7,7 +7,7 @@ const SHORT_STEPS = 9000
 const LONG_STEPS = 36000
 
 function bodyHashAfter(seed: number, steps: number): string {
-  const host = new SimHost({ seed, threads: 0 })
+  const host = new SimHost({ seed, threads: 0, ...PRE_FLIP })
   host.handle({ type: 'command', command: { type: 'bang' } })
   const { region } = host
   while (region.steps < steps) {
@@ -15,6 +15,8 @@ function bodyHashAfter(seed: number, steps: number): string {
   }
   return bodyStateHash(region.bodies)
 }
+
+const PRE_FLIP = { smbh: false, keepBirthMass: false } as const
 
 describe('halos-off golden universe, long run', () => {
   test('seed 2, bang at step 0, 300 sim-s (9,000 steps) pins the exact body state', () => {

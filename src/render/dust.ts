@@ -4,6 +4,7 @@ import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE, HALOS } from '../config'
 import type { Framebuffer } from './framebuffer'
 import { RAMP } from './palette'
+import { isRockyDust } from '../features/rockyDust'
 import { rampCircle } from './raster'
 import type { BodyView } from './view'
 
@@ -34,6 +35,7 @@ interface DensityStyle {
   span: number
   largeTone: number
   emissive: boolean
+  accepts?: (id: number) => boolean
 }
 
 export class DensityLayer {
@@ -58,12 +60,12 @@ export class DensityLayer {
 
   draw(fb: Framebuffer, bodies: BodyView, cam: Camera, halos?: ArrayLike<number>): void {
     this.ensure(fb.width, fb.height)
-    const { kind, ramp, largeTone, emissive, floor, span } = this.style
+    const { kind, ramp, largeTone, emissive, floor, span, accepts } = this.style
     const w = fb.width
     const h = fb.height
     const keep = 1 - SYSTEM_THIN_MAX * systemViewAlpha(cam.zoom * ART_SCALE)
     for (let i = 0; i < bodies.count; i++) {
-      if (bodies.kind[i] !== kind) {
+      if (bodies.kind[i] !== kind || (accepts !== undefined && !accepts(bodies.id?.[i] ?? 0))) {
         continue
       }
       const sx = Math.round(cam.worldToScreenX(bodies.x[i]))
@@ -153,8 +155,16 @@ function rampDiscKept(
 }
 
 export class DustLayer extends DensityLayer {
-  constructor() {
-    super({ kind: Kind.Dust, ramp: RAMP.dust, floor: 0.15, span: 0.85, largeTone: 0.75, emissive: true })
+  constructor(rocky = false) {
+    super({
+      kind: Kind.Dust,
+      ramp: rocky ? RAMP.rockyDust : RAMP.dust,
+      floor: 0.15,
+      span: 0.85,
+      largeTone: 0.75,
+      emissive: !rocky,
+      accepts: (id) => isRockyDust(id) === rocky,
+    })
   }
 }
 

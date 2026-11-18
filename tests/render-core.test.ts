@@ -35,15 +35,15 @@ function countNonZero(fb: Framebuffer): number {
 }
 
 describe('palette', () => {
-  test('48 distinct hex colours, ABGR matches RGB, ramps in range', () => {
-    expect(PALETTE_SIZE).toBe(48)
-    expect(PALETTE_HEX.length).toBe(48)
+  test('49 distinct hex colours, ABGR matches RGB, ramps in range', () => {
+    expect(PALETTE_SIZE).toBe(49)
+    expect(PALETTE_HEX.length).toBe(49)
     for (const hex of PALETTE_HEX) {
       expect(hex).toMatch(/^#[0-9a-f]{6}$/)
     }
-    expect(new Set(PALETTE_HEX).size).toBe(48)
+    expect(new Set(PALETTE_HEX).size).toBe(49)
 
-    for (let i = 0; i < 48; i++) {
+    for (let i = 0; i < 49; i++) {
       const abgr = PALETTE_ABGR[i]
       expect(abgr & 0xff).toBe(PALETTE_RGB[i * 3])
       expect((abgr >>> 8) & 0xff).toBe(PALETTE_RGB[i * 3 + 1])
@@ -54,7 +54,7 @@ describe('palette', () => {
     for (const ramp of Object.values(RAMP)) {
       for (const value of ramp) {
         expect(Number.isInteger(value)).toBe(true)
-        expect(value >= 0 && value < 48).toBe(true)
+        expect(value >= 0 && value < 49).toBe(true)
       }
     }
     expect(C.toxic).toBe(47)
@@ -141,7 +141,7 @@ describe('palette invariant', () => {
     effects.draw(fb, cam, 0.7)
 
     for (let i = 0; i < fb.pixels.length; i++) {
-      expect(fb.pixels[i]).toBeLessThan(48)
+      expect(fb.pixels[i]).toBeLessThan(49)
     }
 
     const out = new Uint8Array(width * height * 4)

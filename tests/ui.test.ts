@@ -313,7 +313,7 @@ describe('scene markers', () => {
     for (let y = 0; y < HEIGHT; y++) {
       for (let x = 0; x < WIDTH; x++) {
         const index = scene.fb.get(x, y)
-        expect(index).toBeLessThan(48)
+        expect(index).toBeLessThan(49)
         if (index !== C.ice) {
           continue
         }

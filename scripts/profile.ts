@@ -38,8 +38,8 @@ if (process.env.BINARIES === '1') {
   Object.assign(BINARY, { enabled: true })
 }
 override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')
-if (process.env.KEEP_BIRTH === '1') {
-  Object.assign(STAR_GROWTH, { keepBirthMass: true })
+if (process.env.KEEP_BIRTH === '1' || process.env.KEEP_BIRTH === '0') {
+  Object.assign(STAR_GROWTH, { keepBirthMass: process.env.KEEP_BIRTH === '1' })
 }
 if (process.env.COMPACT_ACCRETES === '0') {
   Object.assign(STAR_GROWTH, { compactAccretes: false })
@@ -47,8 +47,8 @@ if (process.env.COMPACT_ACCRETES === '0') {
 if (process.env.HALOS === '1') {
   Object.assign(HALOS, { enabled: true })
 }
-if (process.env.SMBH === '1') {
-  Object.assign(SMBH, { enabled: true })
+if (process.env.SMBH === '1' || process.env.SMBH === '0') {
+  Object.assign(SMBH, { enabled: process.env.SMBH === '1' })
 }
 if (process.env.SMBH_RULE !== undefined) {
   if (process.env.SMBH_RULE !== 'vent' && process.env.SMBH_RULE !== 'decline') {

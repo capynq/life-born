@@ -34,7 +34,7 @@ describe('SceneRenderer', () => {
     expect(scene.bloom.rgba[bloomCentre]).toBeGreaterThan(0)
 
     for (let i = 0; i < scene.fb.pixels.length; i++) {
-      expect(scene.fb.pixels[i]).toBeLessThan(48)
+      expect(scene.fb.pixels[i]).toBeLessThan(49)
     }
   })
 
@@ -57,7 +57,7 @@ describe('SceneRenderer', () => {
     })
 
     for (let i = 0; i < scene.fb.pixels.length; i++) {
-      expect(scene.fb.pixels[i]).toBeLessThan(48)
+      expect(scene.fb.pixels[i]).toBeLessThan(49)
     }
 
     let visible = 0

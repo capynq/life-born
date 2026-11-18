@@ -19,6 +19,12 @@ describe('cap page parameters', () => {
     expect(parseSmbh('?seed=3')).toBeUndefined()
   })
 
+  test('birthmass is on at 1 and forced off at 0, and unset otherwise', () => {
+    expect(parseBirthMass('?birthmass=1')).toBe(true)
+    expect(parseBirthMass('?birthmass=0')).toBe(false)
+    expect(parseBirthMass('?seed=3')).toBeUndefined()
+  })
+
   test('bhrule accepts only vent or decline', () => {
     expect(parseBhRule('?bhrule=vent')).toBe('vent')
     expect(parseBhRule('?bhrule=decline')).toBe('decline')
@@ -47,8 +53,10 @@ describe('cap page parameters', () => {
     expect(host.region.installed).toContain(SMBH_FEATURE_ID)
     expect(Object.hasOwn(host.region.featureState, STAR_GROWTH_ID)).toBe(true)
     expect(SMBH.fullRule).toBe('decline')
-    const off = initMessage(7, { smbh: parseSmbh('?smbh=0') })
-    const plain = new SimHost({ seed: off.seed, threads: 0, smbh: off.smbh })
+    const off = initMessage(7, { smbh: parseSmbh('?smbh=0'), keepBirthMass: parseBirthMass('?birthmass=0') })
+    expect(off.smbh).toBe(false)
+    expect(off.keepBirthMass).toBe(false)
+    const plain = new SimHost({ seed: off.seed, threads: 0, smbh: off.smbh, keepBirthMass: off.keepBirthMass })
     expect(plain.region.installed).not.toContain(SMBH_FEATURE_ID)
     expect(Object.hasOwn(plain.region.featureState, STAR_GROWTH_ID)).toBe(false)
   })

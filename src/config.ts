@@ -51,8 +51,8 @@ export const ACCRETION = {
 } as const
 
 export const STAR_GROWTH = {
-  keepBirthMass: false as boolean,
-  protostarAge: 30,
+  keepBirthMass: true as boolean,
+  protostarAge: 5,
   compactAccretes: true as boolean,
   rockyShare: 0.1,
 }
@@ -204,7 +204,7 @@ export const HALOS = {
 } as const
 
 export const SMBH = {
-  enabled: false as boolean,
+  enabled: true as boolean,
   share: 0.1,
   floorMass: 150,
   hostLink: 89.5,

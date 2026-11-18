@@ -167,7 +167,7 @@ describe('globe renderer', () => {
             expect(fb.emissive[o * 3]).toBe(0)
           } else if (d < R) {
             inside++
-            expect(fb.pixels[o]).toBeLessThan(48)
+            expect(fb.pixels[o]).toBeLessThan(49)
           }
         }
       }

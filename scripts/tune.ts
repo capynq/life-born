@@ -65,8 +65,8 @@ override('STAR_HIT', ACCRETION, 'starHitScale')
 override('STAR_STICK', ACCRETION, 'starStick')
 override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')
 override('ROCKY_SHARE', STAR_GROWTH, 'rockyShare')
-if (env.KEEP_BIRTH === '1') {
-  Object.assign(STAR_GROWTH, { keepBirthMass: true })
+if (env.KEEP_BIRTH === '1' || env.KEEP_BIRTH === '0') {
+  Object.assign(STAR_GROWTH, { keepBirthMass: env.KEEP_BIRTH === '1' })
 }
 if (env.COMPACT_ACCRETES === '0') {
   Object.assign(STAR_GROWTH, { compactAccretes: false })
@@ -131,8 +131,8 @@ override('VOID_CONTRAST', WORLD, 'voidContrast')
 if (env.HALOS === '1') {
   Object.assign(HALOS, { enabled: true })
 }
-if (env.SMBH === '1') {
-  Object.assign(SMBH, { enabled: true })
+if (env.SMBH === '1' || env.SMBH === '0') {
+  Object.assign(SMBH, { enabled: env.SMBH === '1' })
 }
 if (env.SMBH_RULE !== undefined) {
   if (env.SMBH_RULE !== 'vent' && env.SMBH_RULE !== 'decline') {
