@@ -3,87 +3,87 @@
   "threads": 0,
   "checkpointS": 60,
   "duration": 600,
-  "source": "scripts/profile.ts runProfile, flag off, recorded before B1 edits",
+  "source": "scripts/profile.ts runProfile, default world (world 1.5, voids 0.08, matter scaled by world area), re-recorded for the new default",
   "checkpoints": [
     {
       "simTime": 60,
       "steps": 1800,
-      "bodies": 1419,
-      "dust": 399,
-      "stars": 18,
-      "hash": "b06e6633984f4257"
+      "bodies": 2881,
+      "dust": 572,
+      "stars": 42,
+      "hash": "40f26ffd24b02501"
     },
     {
       "simTime": 120,
       "steps": 1800,
-      "bodies": 1194,
-      "dust": 141,
-      "stars": 39,
-      "hash": "23980bacd542d8c8"
+      "bodies": 2719,
+      "dust": 333,
+      "stars": 89,
+      "hash": "34e0cf5e3831d832"
     },
     {
       "simTime": 180,
       "steps": 1800,
-      "bodies": 1217,
-      "dust": 142,
-      "stars": 43,
-      "hash": "ca77c5b097e13ab4"
+      "bodies": 2705,
+      "dust": 303,
+      "stars": 96,
+      "hash": "f2c2e1136746588f"
     },
     {
       "simTime": 240,
       "steps": 1800,
-      "bodies": 1188,
-      "dust": 105,
-      "stars": 48,
-      "hash": "90b4cad668a078a2"
+      "bodies": 3047,
+      "dust": 591,
+      "stars": 132,
+      "hash": "403cfa79ecdbcdd5"
     },
     {
       "simTime": 300,
       "steps": 1800,
-      "bodies": 1386,
-      "dust": 291,
-      "stars": 53,
-      "hash": "3ee97dcf81a3d123"
+      "bodies": 2984,
+      "dust": 514,
+      "stars": 141,
+      "hash": "ce3fdfd8fccc515c"
     },
     {
       "simTime": 360,
       "steps": 1800,
-      "bodies": 1472,
-      "dust": 354,
-      "stars": 61,
-      "hash": "f79fe3e803a92734"
+      "bodies": 3371,
+      "dust": 874,
+      "stars": 172,
+      "hash": "c2b0ee00f3f5417c"
     },
     {
       "simTime": 420,
       "steps": 1800,
-      "bodies": 1325,
-      "dust": 192,
-      "stars": 72,
-      "hash": "ab5cd6d96dc61ee5"
+      "bodies": 2787,
+      "dust": 249,
+      "stars": 214,
+      "hash": "0c18505b63351edf"
     },
     {
       "simTime": 480,
       "steps": 1800,
-      "bodies": 1270,
-      "dust": 124,
-      "stars": 88,
-      "hash": "3ad41c03d81cf15f"
+      "bodies": 3511,
+      "dust": 970,
+      "stars": 211,
+      "hash": "dbf301c2f665acb6"
     },
     {
       "simTime": 540,
       "steps": 1800,
-      "bodies": 1575,
-      "dust": 400,
-      "stars": 104,
-      "hash": "565e3c6e47c04c3a"
+      "bodies": 2917,
+      "dust": 341,
+      "stars": 241,
+      "hash": "4e3ad0279a4dd603"
     },
     {
       "simTime": 600,
       "steps": 1800,
-      "bodies": 1319,
-      "dust": 126,
-      "stars": 127,
-      "hash": "aaf0f01d9d076181"
+      "bodies": 3169,
+      "dust": 578,
+      "stars": 252,
+      "hash": "9c22b1d5bfb04841"
     }
   ]
 }

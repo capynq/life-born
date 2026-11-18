@@ -59,7 +59,8 @@ if (useBun) {
   console.log(`gravity threads=${run.gravityThreads} pooled evaluations=${run.pooledEvaluations}`)
 } else {
   const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  const url = `http://localhost:5173/?lab=profile&seed=${seed}&duration=${duration}`
+  const query = new URLSearchParams({ lab: 'profile', seed: String(seed), duration: String(duration), world: String(WORLD.scale), voids: String(WORLD.voidContrast) })
+  const url = `http://localhost:5173/?${query.toString()}`
   const browser = await chromium.launch({ executablePath: CHROME, headless: true })
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })).newPage()
   const problems: string[] = []

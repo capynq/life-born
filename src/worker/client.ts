@@ -1,3 +1,4 @@
+import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import { FeedQueue, type FeedRecord } from './feed'
@@ -21,7 +22,7 @@ export interface SimInitOptions {
 }
 
 export function initMessage(seed: number, options: SimInitOptions): Extract<ToWorker, { type: 'init' }> {
-  return { type: 'init', seed, world: options.world, threads: options.threads, spin: options.spin, binaries: options.binaries }
+  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries }
 }
 
 function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {

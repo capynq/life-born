@@ -216,8 +216,12 @@ describe('onboarding hold and fallback', () => {
 })
 
 describe('world and void URL params', () => {
-  test('defaults are unchanged', () => {
-    expect(parseWorldParams('?seed=1')).toEqual({ scale: 1, voidContrast: 0 })
+  test('defaults are the bigger void world', () => {
+    expect(parseWorldParams('?seed=1')).toEqual({ scale: 1.5, voidContrast: 0.08 })
+  })
+
+  test('world=1 voids=0 is the old universe', () => {
+    expect(parseWorldParams('?world=1&voids=0')).toEqual({ scale: 1, voidContrast: 0 })
   })
 
   test('valid values pass through', () => {
@@ -230,6 +234,6 @@ describe('world and void URL params', () => {
   })
 
   test('non-numeric values fall back to the defaults', () => {
-    expect(parseWorldParams('?world=big&voids=')).toEqual({ scale: 1, voidContrast: 0 })
+    expect(parseWorldParams('?world=big&voids=')).toEqual({ scale: 1.5, voidContrast: 0.08 })
   })
 })

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { BANG, COSMIC, EXPANSION, WORLD } from '../src/config'
+import { BANG, COSMIC, EXPANSION, VOID_CONTRAST_DEFAULT, WORLD, WORLD_SCALE_DEFAULT } from '../src/config'
 import { displacementField, lagrangianPoints, type CosmicParams } from '../src/features/bang/cosmic'
 import { expansionEquilibrium, scaledBang, scaledCosmic, scaledExpansion } from '../src/features/world'
+import { parseWorldParams } from '../src/ui/params'
 import { Rng } from '../src/sim/rng'
 
 const original = { scale: WORLD.scale, voidContrast: WORLD.voidContrast }
@@ -11,7 +12,17 @@ afterEach(() => {
 })
 
 describe('world scale switch', () => {
-  test('at the default scale the scaled parameters equal the originals', () => {
+  test('the default world is the bigger void world', () => {
+    expect(WORLD_SCALE_DEFAULT).toBe(1.5)
+    expect(VOID_CONTRAST_DEFAULT).toBe(0.08)
+    expect(WORLD.scale).toBe(WORLD_SCALE_DEFAULT)
+    expect(WORLD.voidContrast).toBe(VOID_CONTRAST_DEFAULT)
+    expect(parseWorldParams('')).toEqual({ scale: 1.5, voidContrast: 0.08 })
+  })
+
+  test('the old world (world=1, voids=0) is one scale unit with no void modes', () => {
+    expect(parseWorldParams('?world=1&voids=0')).toEqual({ scale: 1, voidContrast: 0 })
+    Object.assign(WORLD, { scale: 1, voidContrast: 0 })
     expect(scaledCosmic()).toEqual({ ...COSMIC })
     expect(scaledExpansion()).toEqual({ ...EXPANSION })
     expect(scaledBang()).toEqual({ ...BANG })

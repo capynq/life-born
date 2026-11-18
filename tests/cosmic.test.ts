@@ -1,6 +1,6 @@
 import { describe, expect, test, afterAll, beforeAll } from 'bun:test'
 import { pinLegacyKnobs } from './legacy-knobs'
-import { COSMIC, EXPANSION, GAME_SIM } from '../src/config'
+import { COSMIC, EXPANSION, GAME_SIM, WORLD } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
 import { bangEpoch } from '../src/features/bang'
@@ -8,6 +8,7 @@ import { cosmicBangFeature, displacementField, lagrangianPoints, planCosmicWeb }
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
 import { expansionFeature } from '../src/features/expansion'
+import { scaledCosmic, scaledExpansion } from '../src/features/world'
 import { Kind } from '../src/sim/bodies'
 import { AutoGravity } from '../src/sim/autoGravity'
 import { friendsOfFriends } from '../src/sim/fof'
@@ -73,6 +74,7 @@ afterAll(() => {
 describe('planCosmicWeb', () => {
   test('produces dark matter and gas with exact kinds and masses, centred with spin and Hubble flow', () => {
     const plan = planCosmicWeb(new Rng(1), GAS_COUNT, 3.3)
+    const radius = scaledCosmic().radius
     expect(plan.tx).toHaveLength(TOTAL_BODIES)
     expect(plan.kind).toHaveLength(TOTAL_BODIES)
     expect(plan.mass).toHaveLength(TOTAL_BODIES)
@@ -112,13 +114,13 @@ describe('planCosmicWeb', () => {
       if (r > 0) {
         radialVelocity += (m * (vx * x + vy * y)) / r
       }
-      if (r <= 1.3 * COSMIC.radius) {
+      if (r <= 1.3 * radius) {
         inside++
       }
     }
 
-    expect(Math.abs(cx / totalMass)).toBeLessThanOrEqual(1e-9 * COSMIC.radius)
-    expect(Math.abs(cy / totalMass)).toBeLessThanOrEqual(1e-9 * COSMIC.radius)
+    expect(Math.abs(cx / totalMass)).toBeLessThanOrEqual(1e-9 * radius)
+    expect(Math.abs(cy / totalMass)).toBeLessThanOrEqual(1e-9 * radius)
     expect(Math.abs(px)).toBeLessThanOrEqual(1e-9 * sumSpeedMass)
     expect(Math.abs(py)).toBeLessThanOrEqual(1e-9 * sumSpeedMass)
     expect(angular).toBeGreaterThan(0)
@@ -127,17 +129,24 @@ describe('planCosmicWeb', () => {
   })
 
   test('displacement RMS over the dark matter points equals displacementRms times the radius', () => {
-    const rng = new Rng(7)
-    const q = lagrangianPoints(rng, COSMIC.dmCount, COSMIC.radius)
-    const psi = displacementField(rng, COSMIC, q.x, q.y)
-    let sumSq = 0
-    for (let i = 0; i < COSMIC.dmCount; i++) {
-      const [dx, dy] = psi(q.x[i], q.y[i])
-      sumSq += dx * dx + dy * dy
+    const params = scaledCosmic()
+    const voidContrast = WORLD.voidContrast
+    Object.assign(WORLD, { voidContrast: 0 })
+    try {
+      const rng = new Rng(7)
+      const q = lagrangianPoints(rng, COSMIC.dmCount, params.radius)
+      const psi = displacementField(rng, params, q.x, q.y)
+      let sumSq = 0
+      for (let i = 0; i < COSMIC.dmCount; i++) {
+        const [dx, dy] = psi(q.x[i], q.y[i])
+        sumSq += dx * dx + dy * dy
+      }
+      const rms = Math.sqrt(sumSq / COSMIC.dmCount)
+      const target = COSMIC.displacementRms * params.radius
+      expect(Math.abs(rms - target) / target).toBeLessThan(1e-6)
+    } finally {
+      Object.assign(WORLD, { voidContrast })
     }
-    const rms = Math.sqrt(sumSq / COSMIC.dmCount)
-    const target = COSMIC.displacementRms * COSMIC.radius
-    expect(Math.abs(rms - target) / target).toBeLessThan(1e-6)
   })
 
   test('same seed gives bitwise-identical plans and different seeds differ', () => {
@@ -198,10 +207,11 @@ describe('expansion', () => {
 
   test('beyond the boundary the soft wall adds a restoring pull proportional to the overshoot', () => {
     const region = new Region(1).install(expansionFeature())
-    const x = EXPANSION.boundaryRadius + 100
+    const boundary = scaledExpansion().boundaryRadius
+    const x = boundary + 100
     region.addBody({ kind: Kind.Dust, x, y: 0, mass: 1 })
     region.computeAccelerations()
-    const expected = EXPANSION.lambda * x - EXPANSION.boundaryStiffness * 100
+    const expected = EXPANSION.lambda * x - EXPANSION.boundaryStiffness * (x - boundary)
     expect(Math.abs(region.bodies.ax[0] - expected)).toBeLessThan(1e-12)
   })
 })

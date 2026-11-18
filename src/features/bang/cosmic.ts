@@ -234,5 +234,5 @@ export function planCosmicWeb(
 
 export const cosmicBangFeature = createBangFeature(
   (region, count) => planCosmicWeb(region.rng, count, region.config.G),
-  { inflationDuration: COSMIC.inflationDuration, id: 'bang', defaultCount: () => COSMIC.gasCount },
+  { inflationDuration: COSMIC.inflationDuration, id: 'bang', defaultCount: () => scaledCosmic().gasCount },
 )

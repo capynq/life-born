@@ -197,4 +197,6 @@ export const ROGUE = {
   unbindFactor: 1.5,
 } as const
 
-export const WORLD = { scale: 1, voidContrast: 0, voidModes: 8, voidMin: 0.5, voidMax: 1.5 }
+export const WORLD_SCALE_DEFAULT = 1.5
+export const VOID_CONTRAST_DEFAULT = 0.08
+export const WORLD = { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT, voidModes: 8, voidMin: 0.5, voidMax: 1.5 }

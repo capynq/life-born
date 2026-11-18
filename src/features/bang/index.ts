@@ -3,6 +3,7 @@ import { Kind } from '../../sim/bodies'
 import { defineFeature, type Feature } from '../../engine/feature'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
+import { scaledBang } from '../world'
 import { planBigBang, type BangPlan, type HaloParams } from './plan'
 
 export type Epoch = 'singularity' | 'inflation' | 'cosmos'
@@ -139,7 +140,7 @@ function startBang(region: Region, planner: BangPlanner, duration: number, count
 
 export function createBangFeature(planner: BangPlanner, options: BangFeatureOptions = {}): Feature {
   const duration = options.inflationDuration ?? BANG.inflationDuration
-  const defaultCount = options.defaultCount ?? (() => BANG.initialDust)
+  const defaultCount = options.defaultCount ?? (() => scaledBang().initialDust)
   return defineFeature({
     id: options.id ?? 'bang',
     systems: [inflationSystem(), settleSystem],

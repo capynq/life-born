@@ -4,6 +4,7 @@ import { Region } from '../src/engine/region'
 import { bangEpoch, bangFeature } from '../src/features/bang'
 import { planBigBang } from '../src/features/bang/plan'
 import { haloFeature } from '../src/features/halo'
+import { scaledBang } from '../src/features/world'
 import { Kind } from '../src/sim/bodies'
 import { Rng } from '../src/sim/rng'
 
@@ -48,7 +49,7 @@ describe('planBigBang', () => {
       angular += plan.tx[i] * plan.vy[i] - plan.ty[i] * plan.vx[i]
       const r = Math.hypot(plan.tx[i], plan.ty[i])
       sumRSpeed += r * speed
-      if (r <= 1.5 * BANG.discRadius) {
+      if (r <= 1.5 * scaledBang().discRadius) {
         inside++
       }
     }
@@ -75,12 +76,13 @@ describe('Region big bang flow', () => {
     expect(region.time).toBeCloseTo(10 * SIM.dt, 9)
 
     region.enqueue({ type: 'bang' })
+    const dust = scaledBang().initialDust
     region.step()
-    expect(region.bodies.count).toBe(400)
+    expect(region.bodies.count).toBe(dust)
     region.enqueue({ type: 'bang' })
     region.step()
-    expect(region.bodies.count).toBe(400)
-    expect(region.events.drain()).toEqual([{ type: 'bang', time: 10 * SIM.dt, count: 400 }])
+    expect(region.bodies.count).toBe(dust)
+    expect(region.events.drain()).toEqual([{ type: 'bang', time: 10 * SIM.dt, count: dust }])
   })
 
   test('mid-inflation distances stay within their targets and below the final radii', () => {
@@ -92,7 +94,7 @@ describe('Region big bang flow', () => {
     }
     expect(bangEpoch(region)).toBe('inflation')
 
-    const target = planBigBang(new Rng(5), 400, SIM.G, HALO)
+    const target = planBigBang(new Rng(5), scaledBang().initialDust, SIM.G, HALO)
     const b = region.bodies
     let midMean = 0
     let targetMean = 0
@@ -100,7 +102,7 @@ describe('Region big bang flow', () => {
       const d = Math.hypot(b.x[i], b.y[i])
       const td = Math.hypot(target.tx[i], target.ty[i])
       expect(d).toBeLessThanOrEqual(td + 1e-9)
-      expect(d).toBeLessThanOrEqual(1.5 * BANG.discRadius)
+      expect(d).toBeLessThanOrEqual(1.5 * scaledBang().discRadius)
       midMean += d
       targetMean += td
     }

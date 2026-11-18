@@ -13,6 +13,7 @@ function factorEnv(name: string): number {
 }
 
 export function applyMatterEnv(): void {
+  /* Extra multiplier on top of the world-area count scale (matterScale in src/features/world.ts, WORLD.scale squared). */
   const count = factorEnv('MATTER_COUNT')
   const mass = factorEnv('MATTER_MASS')
   if (count !== 1) {

@@ -1,6 +1,7 @@
 import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, STAR_FORMATION, STELLAR, STRIP, WORLD } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
+import { scaledCosmic } from '../src/features/world'
 import { BINARY_COMPONENT, type PairRecord } from '../src/features/binaries'
 import { lostCause } from '../src/systems/lost'
 import { planetLedger, planetRetention, recordOf, stripReach, type PlanetCounts } from '../src/features/planetSystems'
@@ -698,6 +699,7 @@ function traceLine(r: SeedResult): string {
     dust: s.dust,
     stars: s.stars,
     stellar: s.stellar,
+    halos: s.halos.length,
     largestGalaxy: s.largestGalaxy,
     largestStellar: s.largestStellar,
     starsInHalos: s.starsInHalos,
@@ -1015,7 +1017,7 @@ function formatSeed(r: SeedResult): string {
 function knobSummary(): string {
   return [
     `stellar ${STELLAR.enabled ? 'on' : 'off'} tau ${STELLAR.tauRef} massRef ${STELLAR.massRef} exp ${STELLAR.exponent} minLife ${STELLAR.minLifetime} giant ${STELLAR.giantFrom} wdMax ${STELLAR.wdMax} nsMax ${STELLAR.nsMax} bhFrac ${STELLAR.bhFraction} nebula ${STELLAR.nebulaSpeed} sn ${STELLAR.supernovaSpeed} rateHz ${STELLAR.rateHz}`,
-    `res ${RES}  dark-matter ${COSMIC.dmCount} x ${COSMIC.dmMass}  gas ${COSMIC.gasCount} x ${COSMIC.gasMass}  mass-total ${initialMass().toFixed(1)}  maxDust ${LIMITS.maxDust} maxBodies ${LIMITS.maxBodies}  ejecta ${DUST_CAP.ejectaMinMass}-${DUST_CAP.ejectaMaxMass}  inflow ${INFLOW.baseRate}/s parcel ${COSMIC.gasMass}  imf-min ${STAR_FORMATION.imfMinMass}`,
+    `res ${RES}  dark-matter ${scaledCosmic().dmCount} x ${COSMIC.dmMass}  gas ${scaledCosmic().gasCount} x ${COSMIC.gasMass}  mass-total ${initialMass().toFixed(1)}  maxDust ${LIMITS.maxDust} maxBodies ${LIMITS.maxBodies}  ejecta ${DUST_CAP.ejectaMinMass}-${DUST_CAP.ejectaMaxMass}  inflow ${INFLOW.baseRate}/s parcel ${COSMIC.gasMass}  imf-min ${STAR_FORMATION.imfMinMass}`,
     `cosmic lambda[${COSMIC.minWavelength},${COSMIC.maxWavelength}] spectral ${COSMIC.spectralIndex} disp ${COSMIC.displacementRms} hubble ${COSMIC.hubbleFraction}`,
     `expansion lambda ${EXPANSION.lambda}`,
     `cap growth ${DUST_CAP.growth} ejecta floor ${DUST_CAP.ejectaSpeed} escape ${DUST_CAP.ejectaEscapeFactor}`,
@@ -1207,7 +1209,7 @@ if (env.BINARIES === '1') {
 
 const results: SeedResult[] = []
 console.log(
-  `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${COSMIC.dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
+  `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${scaledCosmic().dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
 )
 console.log(`knobs: ${knobSummary()}`)
 for (const seed of SEEDS) {

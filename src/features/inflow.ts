@@ -5,6 +5,7 @@ import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
 import { halos } from '../sim/fof'
 import { dustCap, headroom } from './dustCap'
+import { scaledInflowRate } from './world'
 
 declare module '../engine/events' {
   interface EventMap {
@@ -234,7 +235,7 @@ const spawnSystem: System = {
       refreshTargets(region, state)
     }
     const ratio = state.initialCap > 0 ? dustCap(region) / state.initialCap : 1
-    state.accumulator += INFLOW.baseRate * Math.sqrt(ratio) * dt
+    state.accumulator += scaledInflowRate() * Math.sqrt(ratio) * dt
     const room = headroom(region)
     const blocked = haloMode && state.targets.length === 0
     const n = blocked

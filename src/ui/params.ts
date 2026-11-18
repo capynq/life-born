@@ -1,3 +1,4 @@
+import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { WorldParams } from '../worker/protocol'
 import { MAX_SPEED } from './speed'
 
@@ -9,8 +10,8 @@ export interface Params {
   debug?: boolean
 }
 
-export const WORLD_SCALE_RANGE = { min: 1, max: 2, fallback: 1 } as const
-export const VOID_CONTRAST_RANGE = { min: 0, max: 0.2, fallback: 0 } as const
+export const WORLD_SCALE_RANGE = { min: 1, max: 2, fallback: WORLD_SCALE_DEFAULT } as const
+export const VOID_CONTRAST_RANGE = { min: 0, max: 0.2, fallback: VOID_CONTRAST_DEFAULT } as const
 
 const MAX_SEED = 4294967295
 const MIN_SPEED = 0
