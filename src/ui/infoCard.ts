@@ -157,6 +157,7 @@ export class InfoCard {
 
   setCloseUp(view: CloseCardView): void {
     this.compact = view.inClose
+    this.root.classList.toggle('is-compact', view.inClose)
     this.portrait.canvas.hidden = view.inClose || this.mode !== 'planet'
     this.cloudsButton.hidden = !view.inClose
     const key = `${view.label}|${view.chip}|${view.inClose}|${view.clouds}`
@@ -190,7 +191,7 @@ export class InfoCard {
     this.setStatus(following, absorbed)
   }
 
-  showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string, moons: readonly string[]): void {
+  showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string, moons: readonly string[], system?: StripSystem): void {
     this.attach()
     this.setMode('planet', 'star')
     setText(this.title, lines.title)
@@ -199,11 +200,12 @@ export class InfoCard {
     this.planetRows.forEach((node, k) => {
       setText(node, values[k])
     })
+    this.setSiblings(system)
     this.setMoonList(moons)
     this.setStatus(following, false)
   }
 
-  showMoon(lines: MoonCardLines, following: boolean, parentLabel: string): void {
+  showMoon(lines: MoonCardLines, following: boolean, parentLabel: string, system?: StripSystem): void {
     this.attach()
     this.setMode('moon', 'planet')
     setText(this.title, lines.title)
@@ -212,11 +214,13 @@ export class InfoCard {
     this.moonRows.forEach((node, k) => {
       setText(node, values[k])
     })
+    this.setSiblings(system)
     this.setStatus(following, false)
   }
 
   showGalaxy(lines: GalaxyCardLines, following: boolean): void {
     this.attach()
+    this.strip.hide()
     this.setMode('galaxy', 'star')
     setText(this.title, lines.title)
     const values = [lines.habitable, lines.type, lines.members, lines.mass, lines.planets, lines.age]
@@ -243,9 +247,6 @@ export class InfoCard {
     this.portrait.canvas.hidden = mode !== 'planet' || this.compact
     this.closeRow.hidden = mode !== 'planet' && mode !== 'moon'
     this.backLink.hidden = mode !== 'planet' && mode !== 'moon'
-    if (mode !== 'star') {
-      this.strip.hide()
-    }
     for (const node of this.starRows) {
       node.hidden = mode !== 'star'
     }
@@ -258,6 +259,14 @@ export class InfoCard {
     }
     for (const node of this.moonRows) {
       node.hidden = mode !== 'moon'
+    }
+  }
+
+  private setSiblings(system: StripSystem | undefined): void {
+    if (system) {
+      this.strip.setSystem(system)
+    } else {
+      this.strip.hide()
     }
   }
 

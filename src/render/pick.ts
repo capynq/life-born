@@ -1,7 +1,7 @@
 import { Kind } from '../sim/bodies'
 import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE } from '../config'
-import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
+import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
 import { bodyRadiusPx } from './closeup'
 import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
 import { hostsSystem, lostCause, systemOfStar } from '../systems'
@@ -164,7 +164,7 @@ function pickPlanet(
         best = { hit: { kind: 'planet', starIndex: i, starId: view.id[i], planetIndex: k }, ratio }
       }
       const bound = p.moons.length > 0 ? moonBoundPx(spec, k, camera.zoom) : 0
-      const orbits = moonOrbitsPx(planetPx, p, bound, moonOrbitScratch)
+      const orbits = moonOrbitsBlendPx(planetPx, p, bound, camera.zoom, moonOrbitScratch)
       for (let m = 0; m < p.moons.length; m++) {
         const moon = p.moons[m]
         const orbit = orbits[m]

@@ -117,6 +117,9 @@ const STAR_GLOW = 0.6
 
 const scratchOffset: Offset = { dx: 0, dy: 0 }
 const scratchPoint: Point = { x: 0, y: 0 }
+const MOON_BLEND_START = 0.5
+const moonBlendWorldScratch: number[] = []
+const moonBlendSystemScratch: number[] = []
 
 export function planetRadiusPx(radiusEarth: number): number {
   return Math.min(PLANET_MAX_PX, Math.max(PLANET_MIN_PX, 1 + PLANET_LOG_GAIN * Math.log10(1 + radiusEarth)))
@@ -205,6 +208,34 @@ export function moonVisible(orbitPx: number): boolean {
   return orbitPx >= MOON_MIN_ORBIT_PX
 }
 
+export function moonLayoutBlend(zoom: number): number {
+  const t = (zoom / Z0 - MOON_BLEND_START) / (1 - MOON_BLEND_START)
+  const c = Math.min(1, Math.max(0, t))
+  return c * c * (3 - 2 * c)
+}
+
+export function moonOrbitsBlendPx(planetPx: number, planet: PlanetSpec, boundPx: number, zoom: number, out: number[]): number[] {
+  const w = moonLayoutBlend(zoom)
+  if (w <= 0 || planet.moons.length === 0) {
+    return moonOrbitsPx(planetPx, planet, boundPx, out)
+  }
+  const scale = zoom / Z0
+  const world = moonWorldOrbitsPx(planetRadiusPx(planet.radiusEarth), planet, boundPx / scale, moonBlendWorldScratch)
+  if (w >= 1) {
+    out.length = planet.moons.length
+    for (let i = 0; i < planet.moons.length; i++) {
+      out[i] = world[i] * scale
+    }
+    return out
+  }
+  const system = moonOrbitsPx(planetPx, planet, boundPx, moonBlendSystemScratch)
+  out.length = planet.moons.length
+  for (let i = 0; i < planet.moons.length; i++) {
+    out[i] = system[i] + (world[i] * scale - system[i]) * w
+  }
+  return out
+}
+
 export function zoomToRevealMoons(spec: SystemSpec, planetIndex: number): number {
   return MOON_MIN_ORBIT_PX / (MOON_HILL_FRACTION * orbitGapWorld(spec, planetIndex))
 }
@@ -235,9 +266,9 @@ function reachesFramebuffer(fb: Framebuffer, x: number, y: number, reach: number
 
 const moonOrbitScratch: number[] = []
 
-function outermostMoonPx(planetPx: number, p: PlanetSpec, boundPx: number): number {
+function outermostMoonPx(planetPx: number, p: PlanetSpec, boundPx: number, zoom: number): number {
   let outer = 0
-  for (const o of moonOrbitsPx(planetPx, p, boundPx, moonOrbitScratch)) {
+  for (const o of moonOrbitsBlendPx(planetPx, p, boundPx, zoom, moonOrbitScratch)) {
     outer = Math.max(outer, o)
   }
   return outer
@@ -295,7 +326,7 @@ export function drawSystemFront(
     const base = planetRadiusPx(p.radiusEarth)
     const r = bodyRadiusPx(base, ppw)
     const bound = p.moons.length > 0 ? moonBoundPx(gapSpec, gapSpec.planets.indexOf(p), ppw) : 0
-    const reach = r + RING_HINT_PAD_PX + outermostMoonPx(r, p, bound)
+    const reach = r + RING_HINT_PAD_PX + outermostMoonPx(r, p, bound, ppw)
     if (k !== options.skipPlanet && reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
       drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
       drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
@@ -571,7 +602,7 @@ function drawMoons(
   t: number,
   alpha: number,
 ): void {
-  const orbits = moonOrbitsPx(planetPx, p, boundPx, moonOrbitScratch)
+  const orbits = moonOrbitsBlendPx(planetPx, p, boundPx, zoom, moonOrbitScratch)
   for (const orbit of orbits) {
     if (moonVisible(orbit) && alpha > 0) {
       drawMoonRing(fb, sx, sy, orbit, alpha, null)

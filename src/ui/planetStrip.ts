@@ -26,6 +26,7 @@ const LIT_TERMINATOR = -0.2
 const CROSS_REACH = 2
 const CLIMATE_BUCKET_K = 5
 const NO_SEED = -1
+const NO_CURRENT = -1
 
 export type SlotStatus = 'present' | 'lost' | 'engulfed' | 'stripped' | 'supernova' | 'blackHole'
 export type GhostStatus = 'stripped' | 'engulfed'
@@ -43,6 +44,7 @@ export interface StripSystem {
   planets: readonly PlanetSpec[]
   states: readonly PlanetState[]
   statuses?: readonly SlotStatus[]
+  current?: number
 }
 
 interface Look {
@@ -222,11 +224,13 @@ export class PlanetStrip {
       this.statuses[k] = system.statuses?.[k] ?? 'present'
     }
     this.count = count
+    const current = system.current ?? NO_CURRENT
     while (this.slots.length < count) {
       this.slots.push(this.createSlot(this.slots.length))
     }
     this.slots.forEach((slot, i) => {
       slot.button.hidden = i >= count
+      slot.button.classList.toggle('is-current', i === current)
       if (i < count) {
         this.refresh(i)
       }

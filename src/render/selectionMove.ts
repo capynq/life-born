@@ -1,6 +1,6 @@
 import { FOLLOW_BLEND_MS, FOLLOW_TRANSFER_MS } from './camera'
 
-export type SelectionMove = 'hold' | 'transfer' | 'legacy' | 'pin'
+export type SelectionMove = 'hold' | 'transfer' | 'legacy' | 'travel'
 export type StripMove = 'hold' | 'transfer' | 'glide'
 
 export interface SelectionMoveState {
@@ -11,11 +11,11 @@ export interface SelectionMoveState {
 }
 
 export function selectionMove(state: SelectionMoveState): SelectionMove {
+  if (state.closeUp === true) {
+    return 'travel'
+  }
   if (!state.sameSystem) {
     return 'legacy'
-  }
-  if (state.closeUp === true) {
-    return 'pin'
   }
   return state.following && state.followsBody ? 'transfer' : 'hold'
 }
@@ -25,9 +25,6 @@ export function handoffMs(move: SelectionMove): number {
 }
 
 export function stripMove(move: SelectionMove, framing: boolean): StripMove {
-  if (move === 'pin') {
-    return 'hold'
-  }
   if (move === 'transfer') {
     return 'transfer'
   }
@@ -38,7 +35,7 @@ export function stripMove(move: SelectionMove, framing: boolean): StripMove {
 }
 
 export function moonMove(move: SelectionMove, framing: boolean, zoom: number, revealZoom: number): StripMove {
-  if (zoom < revealZoom && move !== 'pin') {
+  if (zoom < revealZoom) {
     return 'glide'
   }
   return stripMove(move, framing)

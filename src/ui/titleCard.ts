@@ -96,6 +96,10 @@ export class TitleCard {
     this.scheduler.request(beat, at, urgent)
   }
 
+  setCompact(on: boolean): void {
+    this.root.classList.toggle('title-card-compact', on)
+  }
+
   update(at: number): void {
     const frame = this.scheduler.update(at)
     if (frame === null) {

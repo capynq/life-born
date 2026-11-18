@@ -188,26 +188,34 @@ describe('dive, back and Esc', () => {
   })
 })
 
-describe('same-system picks in close-up', () => {
-  test('a sibling pick in close-up is a pin: selection only, no transfer', () => {
+describe('picks in close-up travel to the new body', () => {
+  test('a sibling pick in close-up is a travel, and glides whatever the framing or reveal zoom', () => {
     const move = selectionMove({ sameSystem: true, following: true, followsBody: true, closeUp: true })
-    expect(move).toBe('pin')
-    expect(stripMove(move, false)).toBe('hold')
-    expect(moonMove(move, false, Z0 * 4, 50)).toBe('hold')
+    expect(move).toBe('travel')
+    expect(stripMove(move, false)).toBe('glide')
+    expect(stripMove(move, true)).toBe('glide')
+    expect(moonMove(move, false, Z0 * 4, 50)).toBe('glide')
+    expect(moonMove(move, false, 60, 50)).toBe('glide')
     expect(handoffMs(move)).toBeGreaterThan(0)
   })
 
-  test('the pin leaves the followed body in place when the selection moves to a sibling', () => {
+  test('a pick in close-up travels across systems too', () => {
+    expect(selectionMove({ sameSystem: false, following: true, followsBody: true, closeUp: true })).toBe('travel')
+  })
+
+  test('outside close-up the same-system rule is unchanged', () => {
+    expect(selectionMove({ sameSystem: true, following: true, followsBody: true, closeUp: false })).toBe('transfer')
+    expect(selectionMove({ sameSystem: true, following: true, followsBody: false, closeUp: false })).toBe('hold')
+    expect(selectionMove({ sameSystem: false, following: true, followsBody: true })).toBe('legacy')
+  })
+
+  test('retargeting during a travel keeps the followed body until the new globe is reached', () => {
     const selection = new Selection()
     selection.select(7)
     lockFollowBody(selection)
     retarget(selection, 7, true, true)
     expect(selection.followsBody).toBe(true)
     expect(selection.id).toBe(7)
-  })
-
-  test('a different system keeps the legacy path even in close-up', () => {
-    expect(selectionMove({ sameSystem: false, following: true, followsBody: true, closeUp: true })).toBe('legacy')
   })
 })
 
