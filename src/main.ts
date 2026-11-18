@@ -457,6 +457,7 @@ function start(): void {
     return target === null ? 0 : bodyRadiusPx(target.basePx, camera.zoom)
   }
   let galaxyMissingSince: number | null = null
+  let galaxyRewinds = 0
   let planetMissingSince: number | null = null
   let followHintShown = false
   const now = (): number => performance.now()
@@ -1480,9 +1481,11 @@ function start(): void {
         feed.pushGalaxies(galaxyEvents)
       }
     }
-    if (galaxies.announced.length > 0) {
+    if (galaxies.established) {
       milestones.notify('galaxy', at)
     }
+    const rewound = galaxyRewinds !== galaxies.rewinds
+    galaxyRewinds = galaxies.rewinds
     let trackedGalaxy = selectedGalaxy()
     if (galaxySel !== null && trackedGalaxy === undefined) {
       const heir = followHeir(galaxySel.members, galaxies.list)
@@ -1490,6 +1493,9 @@ function start(): void {
         galaxySel.uid = heir.uid
         galaxySel.name = heir.name
         trackedGalaxy = heir
+      } else if (rewound) {
+        galaxyMissingSince = null
+        clearSelection('galaxy-rewound')
       } else {
         if (galaxyMissingSince === null) {
           galaxyMissingSince = at

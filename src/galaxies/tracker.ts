@@ -75,11 +75,6 @@ interface HeldJoin {
   quietRun: number
 }
 
-interface Join {
-  winner: Galaxy
-  absorbed: Galaxy
-}
-
 function overlapOf(ids: readonly number[], members: ReadonlySet<number>): number {
   let shared = 0
   for (const id of ids) {
@@ -88,6 +83,39 @@ function overlapOf(ids: readonly number[], members: ReadonlySet<number>): number
     }
   }
   return shared
+}
+
+export function overlapMatrix(candidates: readonly (readonly number[])[], previous: readonly ReadonlySet<number>[]): number[][] {
+  const owner = new Map<number, number>()
+  previous.forEach((members, pi) => {
+    for (const id of members) {
+      owner.set(id, pi)
+    }
+  })
+  return candidates.map((ids) => {
+    const row = previous.map(() => 0)
+    for (const id of ids) {
+      const pi = owner.get(id)
+      if (pi !== undefined) {
+        row[pi]++
+      }
+    }
+    return row
+  })
+}
+
+function successorOf(gone: Galaxy, galaxies: readonly Galaxy[]): Galaxy | undefined {
+  const ids = [...gone.members]
+  let best: Galaxy | undefined
+  let bestShared = 0
+  for (const g of galaxies) {
+    const shared = overlapOf(ids, g.members)
+    if (shared > bestShared) {
+      best = g
+      bestShared = shared
+    }
+  }
+  return best !== undefined && bestShared >= INHERIT_SHARE * gone.count ? best : undefined
 }
 
 export class GalaxyTracker {
@@ -102,6 +130,7 @@ export class GalaxyTracker {
   private lastRunMs = Number.NEGATIVE_INFINITY
   private lastTime = Number.NEGATIVE_INFINITY
   private lastRunSim = Number.NEGATIVE_INFINITY
+  private rewindCount = 0
   private nextUid = 1
 
   constructor(
@@ -115,6 +144,14 @@ export class GalaxyTracker {
 
   get announced(): readonly Galaxy[] {
     return this.galaxies.filter((g) => this.loud.has(g.uid))
+  }
+
+  get established(): boolean {
+    return this.galaxies.some((g) => this.lived(g.uid, this.lastTime, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS))
+  }
+
+  get rewinds(): number {
+    return this.rewindCount
   }
 
   get linkWorld(): number {
@@ -133,6 +170,7 @@ export class GalaxyTracker {
     this.lastRunSim = time
     this.run++
     if (time < this.lastTime) {
+      this.rewindCount++
       this.galaxies = []
       this.held = []
       this.born.clear()
@@ -149,10 +187,13 @@ export class GalaxyTracker {
     const previous = this.galaxies
     const events: GalaxyEvent[] = []
     const claimed = previous.map(() => false)
-    const overlaps = candidates.map((c) => previous.map((p) => overlapOf(c.ids, p.members)))
+    const overlaps = overlapMatrix(
+      candidates.map((c) => c.ids),
+      previous.map((p) => p.members),
+    )
     const heirs: (Galaxy | undefined)[] = candidates.map(() => undefined)
 
-    const joins: Join[] = []
+    const joins: HeldJoin[] = []
     candidates.forEach((_, ci) => {
       const hits: number[] = []
       previous.forEach((p, pi) => {
@@ -169,7 +210,7 @@ export class GalaxyTracker {
       claimed[hits[0]] = true
       for (const pi of hits.slice(1)) {
         claimed[pi] = true
-        joins.push({ winner, absorbed: previous[pi] })
+        joins.push(this.joinOf(winner, previous[pi], time))
       }
     })
 
@@ -196,11 +237,12 @@ export class GalaxyTracker {
 
     const returned = new Map<number, Galaxy>()
     const reversed = new Set<HeldJoin>()
+    const pool = [...this.held, ...joins]
     candidates.forEach((c, ci) => {
       if (heirs[ci] !== undefined) {
         return
       }
-      const join = this.held.find(
+      const join = pool.find(
         (j) => !reversed.has(j) && overlapOf(c.ids, j.absorbed.members) >= INHERIT_SHARE * j.absorbed.count,
       )
       if (join !== undefined) {
@@ -208,15 +250,17 @@ export class GalaxyTracker {
         returned.set(ci, join.absorbed)
       }
     })
-    this.held = this.held.filter((j) => !reversed.has(j))
-
-    for (const { winner, absorbed } of joins) {
-      const major = this.isMajorJoin(winner, absorbed, time)
-      if (major) {
-        this.held = this.held.map((j) => (j.winnerUid === winner.uid ? { ...j, quietSince: time, quietRun: this.run } : j))
+    let kept = this.held.filter((j) => !reversed.has(j))
+    for (const j of joins) {
+      if (reversed.has(j)) {
+        continue
       }
-      this.held.push({ winnerUid: winner.uid, into: winner.name, absorbed, major, quietSince: time, quietRun: this.run })
+      if (j.major) {
+        kept = kept.map((h) => (h.winnerUid === j.winnerUid ? { ...h, quietSince: time, quietRun: this.run } : h))
+      }
+      kept.push(j)
     }
+    this.held = kept
 
     previous.forEach((p, pi) => {
       if (claimed[pi]) {
@@ -254,8 +298,20 @@ export class GalaxyTracker {
       }
     }
 
+    this.held = this.held.map((j) => {
+      if (this.galaxies.some((g) => g.uid === j.winnerUid)) {
+        return j
+      }
+      const gone = previous.find((p) => p.uid === j.winnerUid)
+      const heir = gone === undefined ? undefined : successorOf(gone, this.galaxies)
+      return heir === undefined ? j : { ...j, winnerUid: heir.uid, into: heir.name }
+    })
+
     this.held = this.held.filter((j) => {
       if (!this.galaxies.some((g) => g.uid === j.winnerUid)) {
+        if (this.loud.has(j.absorbed.uid)) {
+          events.push({ type: 'dispersed', name: j.absorbed.name })
+        }
         return false
       }
       if (!this.quiet(j, time)) {
@@ -268,7 +324,42 @@ export class GalaxyTracker {
       }
       return false
     })
+    this.prune()
     return events
+  }
+
+  private joinOf(winner: Galaxy, absorbed: Galaxy, time: number): HeldJoin {
+    return {
+      winnerUid: winner.uid,
+      into: winner.name,
+      absorbed,
+      major: this.isMajorJoin(winner, absorbed, time),
+      quietSince: time,
+      quietRun: this.run,
+    }
+  }
+
+  private prune(): void {
+    const keep = new Set<number>(this.galaxies.map((g) => g.uid))
+    for (const j of this.held) {
+      keep.add(j.winnerUid)
+      keep.add(j.absorbed.uid)
+    }
+    for (const uid of this.born.keys()) {
+      if (!keep.has(uid)) {
+        this.born.delete(uid)
+      }
+    }
+    for (const uid of this.loud) {
+      if (!keep.has(uid)) {
+        this.loud.delete(uid)
+      }
+    }
+    for (const uid of this.initial) {
+      if (!keep.has(uid)) {
+        this.initial.delete(uid)
+      }
+    }
   }
 
   private galaxyOf(c: Candidate, uid: number, name: string, tag: string): Galaxy {
