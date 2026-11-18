@@ -64,6 +64,7 @@ import { followHeir } from './galaxies/follow'
 import { LiveMeasure, emptyLive, type LiveGalaxy } from './galaxies/measure'
 import { layoutGalaxyLabels, type GalaxyLabel } from './galaxies/labels'
 import { morphLabel } from './galaxies/morphology'
+import { settleStarGalaxy, type GalaxyHold } from './galaxies/starGalaxy'
 import { GalaxyLabels } from './ui/galaxyLabels'
 import {
   drawnOffsetInto,
@@ -521,7 +522,17 @@ function start(): void {
     milestones.markDone('galaxy')
   }
 
-  const galaxyOfStar = (starId: number): Galaxy | undefined => galaxies.list.find((galaxy) => galaxy.members.has(starId))
+  let starGalaxy: { starId: number; hold: GalaxyHold | null } | null = null
+  const galaxyOfStar = (starId: number): GalaxyHold | null => {
+    const held = starGalaxy !== null && starGalaxy.starId === starId ? starGalaxy.hold : null
+    const hold = settleStarGalaxy(
+      galaxies.list.filter((galaxy) => galaxy.members.has(starId)),
+      held,
+      now(),
+    )
+    starGalaxy = { starId, hold }
+    return hold
+  }
 
   let systemMemo: { sysId: number; spec: ReturnType<typeof systemOfStar> } | null = null
   const systemAround = (starId: number): ReturnType<typeof systemOfStar> => {
