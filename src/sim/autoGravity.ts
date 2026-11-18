@@ -7,6 +7,7 @@ export const TREE_THRESHOLD = 450
 
 export interface AutoGravityOptions {
   threads?: number
+  spin?: number
   parallelMinMassive?: number
 }
 
@@ -33,7 +34,7 @@ export class AutoGravity implements GravitySolver {
     const shared = threads > 0 && canUseGravityPool()
     this.tree = new BarnesHutGravity(theta, { shared, parallelMinMassive: options.parallelMinMassive })
     if (shared) {
-      this.pool = GravityPool.start(this.tree.sharedView(), threads)
+      this.pool = GravityPool.start(this.tree.sharedView(), threads, options.spin)
       this.tree.attachPool(this.pool)
     }
   }

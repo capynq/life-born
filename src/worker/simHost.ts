@@ -24,13 +24,18 @@ import type { FrameData, FrameStats, ToWorker, WorldParams } from './protocol'
 export interface GameRegionOptions {
   disable?: string[]
   threads?: number
+  spin?: number
   parallelMinMassive?: number
 }
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
   const off = new Set(options.disable ?? [])
   const region = new Region(seed, GAME_SIM, {
-    solver: new AutoGravity(TREE_THRESHOLD, GAME_SIM.theta, { threads: options.threads, parallelMinMassive: options.parallelMinMassive }),
+    solver: new AutoGravity(TREE_THRESHOLD, GAME_SIM.theta, {
+      threads: options.threads,
+      spin: options.spin,
+      parallelMinMassive: options.parallelMinMassive,
+    }),
   })
   const features: Feature[] = [
     cosmicBangFeature,
@@ -64,6 +69,7 @@ export interface SimHostOptions {
   budgetMs?: number
   clock?: () => number
   threads?: number
+  spin?: number
 }
 
 export interface TickResult {
@@ -228,12 +234,13 @@ export class SimHost {
   private readonly maxStepsPerTick: number
   private readonly budgetMs: number
   private readonly clock: () => number
-  private readonly stepSmoother = new Smoother(SMOOTHING_MS)
   private readonly speedSmoother = new Smoother(SMOOTHING_MS)
   private accumulator = 0
-  private windowRealMs = 0
-  private windowSteps = 0
-  private windowStepMs = 0
+  private busyMsTotal = 0
+  private stepsTotal = 0
+  private postedBusyMs = 0
+  private postedSteps = 0
+  private stepMs = 0
   private virtualWallMs = 0
   private postedWallMs = 0
   private postedSimTime = 0
@@ -247,7 +254,7 @@ export class SimHost {
     if (options.world !== undefined) {
       Object.assign(WORLD, options.world)
     }
-    this.region = createGameRegion(options.seed, { threads: options.threads ?? 0 })
+    this.region = createGameRegion(options.seed, { threads: options.threads ?? 0, spin: options.spin })
   }
 
   get gravityThreads(): number {
@@ -298,11 +305,8 @@ export class SimHost {
       this.accumulator -= dt
       steps++
     }
-    const elapsedSteps = this.clock() - start
-
-    this.windowRealMs += elapsedReal
-    this.windowSteps += steps
-    this.windowStepMs += elapsedSteps
+    this.busyMsTotal += this.clock() - start
+    this.stepsTotal += steps
     return rate > 0 && this.accumulator >= dt - ACCUMULATOR_EPSILON
   }
 
@@ -337,20 +341,24 @@ export class SimHost {
     frame.effectiveSpeed = this.speedSmoother.push(rawEffective, wallMs)
     this.postedWallMs = atMs
     this.postedSimTime = region.time
-    const windowMs = this.windowRealMs
-    const stepMs =
-      this.windowSteps > 0
-        ? this.stepSmoother.push(this.windowStepMs / this.windowSteps, windowMs)
-        : this.stepSmoother.current()
-    const stepsThisTick = this.windowSteps
-    this.windowRealMs = 0
-    this.windowSteps = 0
-    this.windowStepMs = 0
+    const stepsThisTick = this.stepsTotal - this.postedSteps
+    if (stepsThisTick > 0) {
+      this.stepMs = (this.busyMsTotal - this.postedBusyMs) / stepsThisTick
+    }
+    this.postedSteps = this.stepsTotal
+    this.postedBusyMs = this.busyMsTotal
 
     return {
       frame,
       events: drained,
-      stats: { stepMs, stepsThisTick, gravityThreads: this.gravityThreads, gravityPooled: this.gravityPooled },
+      stats: {
+        stepMs: this.stepMs,
+        stepsThisTick,
+        busyMs: this.busyMsTotal,
+        steps: this.stepsTotal,
+        gravityThreads: this.gravityThreads,
+        gravityPooled: this.gravityPooled,
+      },
     }
   }
 

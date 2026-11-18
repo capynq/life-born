@@ -34,6 +34,8 @@ export interface FrameData {
 export interface FrameStats {
   stepMs: number
   stepsThisTick: number
+  busyMs: number
+  steps: number
   gravityThreads?: number
   gravityPooled?: number
 }
@@ -44,7 +46,7 @@ export interface WorldParams {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }

@@ -15,19 +15,27 @@ export interface HelperInit {
   ctrl: Int32Array
   params: Float64Array
   view: SharedView
+  spin: number
 }
 
-export const MAX_HELPERS = 3
+export const MAX_HELPERS = 9
+export const DEFAULT_SPIN_LIMIT = 0
 export const CTRL = { SEQ: 0, DONE: 1, READY: 2, FAILED: 3, STOP: 4, CHUNK: 8 } as const
 const CTRL_LENGTH = CTRL.CHUNK + 2 * MAX_HELPERS
-const SPIN_LIMIT = 4000
 const START_LIMIT_MS = 10000
 const WAIT_LIMIT_MS = 10000
 const WAIT_SLICE_MS = 200
 
-export function defaultHelperCount(): number {
-  const cores = typeof navigator === 'undefined' ? 2 : (navigator.hardwareConcurrency ?? 2)
-  return Math.min(MAX_HELPERS, Math.max(1, cores - 2))
+export function hardwareCores(): number {
+  return typeof navigator === 'undefined' ? 2 : (navigator.hardwareConcurrency ?? 2)
+}
+
+export function maxHelperCount(cores: number = hardwareCores()): number {
+  return Math.min(MAX_HELPERS, Math.max(1, cores - 1))
+}
+
+export function defaultHelperCount(cores: number = hardwareCores()): number {
+  return Math.min(6, Math.max(1, Math.min(3, cores - 2), cores - 4))
 }
 
 export function canUseGravityPool(): boolean {
@@ -53,28 +61,31 @@ export class GravityPool {
   private readonly ctrl: Int32Array
   private readonly params: Float64Array
   private readonly startDeadline: number
+  private readonly spinLimit: number
 
-  private constructor(view: SharedView, ctrl: Int32Array, params: Float64Array, workers: Worker[]) {
+  private constructor(view: SharedView, ctrl: Int32Array, params: Float64Array, workers: Worker[], spinLimit: number) {
     this.view = view
     this.ctrl = ctrl
     this.params = params
     this.workers = workers
     this.helpers = workers.length
+    this.spinLimit = spinLimit
     this.startDeadline = performance.now() + START_LIMIT_MS
   }
 
-  static start(view: SharedView, helpers: number): GravityPool | null {
+  static start(view: SharedView, helpers: number, spin: number = DEFAULT_SPIN_LIMIT): GravityPool | null {
     if (!canUseGravityPool() || helpers < 1) {
       return null
     }
     const count = Math.min(MAX_HELPERS, helpers)
+    const spinLimit = Math.max(0, Math.floor(spin))
     const ctrl = new Int32Array(new SharedArrayBuffer(CTRL_LENGTH * Int32Array.BYTES_PER_ELEMENT))
     const params = new Float64Array(new SharedArrayBuffer(2 * Float64Array.BYTES_PER_ELEMENT))
     const workers: Worker[] = []
     try {
       for (let j = 0; j < count; j++) {
         const worker = new Worker(new URL('../worker/gravityHelper.worker.ts', import.meta.url), { type: 'module' })
-        const init: HelperInit = { type: 'init', index: j, ctrl, params, view }
+        const init: HelperInit = { type: 'init', index: j, ctrl, params, view, spin: spinLimit }
         worker.postMessage(init)
         workers.push(worker)
         ;(worker as unknown as { unref?: () => void }).unref?.()
@@ -85,7 +96,7 @@ export class GravityPool {
       }
       return null
     }
-    return new GravityPool(view, ctrl, params, workers)
+    return new GravityPool(view, ctrl, params, workers, spinLimit)
   }
 
   get helperCount(): number {
@@ -144,7 +155,7 @@ export class GravityPool {
   private awaitDone(): boolean {
     const ctrl = this.ctrl
     const target = this.helpers
-    for (let spin = 0; spin < SPIN_LIMIT; spin++) {
+    for (let spin = 0; spin < this.spinLimit; spin++) {
       if (Atomics.load(ctrl, CTRL.DONE) >= target) {
         return true
       }

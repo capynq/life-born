@@ -15,8 +15,8 @@ function post(message: FromWorker): void {
   scope.postMessage(message, transfer)
 }
 
-function start(seed: number, world: WorldParams | undefined, threads: number | undefined): void {
-  const created = new SimHost({ seed, world, threads: threads ?? defaultHelperCount() })
+function start(seed: number, world: WorldParams | undefined, threads: number | undefined, spin: number | undefined): void {
+  const created = new SimHost({ seed, world, threads: threads ?? defaultHelperCount(), spin })
   host = created
   for (const message of buffered.splice(0)) {
     created.handle(message)
@@ -31,7 +31,7 @@ scope.onmessage = (event: MessageEvent<ToWorker>): void => {
   const message = event.data
   if (message.type === 'init') {
     if (!host) {
-      start(message.seed, message.world, message.threads)
+      start(message.seed, message.world, message.threads, message.spin)
     }
     return
   }

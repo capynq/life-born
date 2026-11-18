@@ -13,7 +13,6 @@ export const WORLD_SCALE_RANGE = { min: 1, max: 2, fallback: 1 } as const
 export const VOID_CONTRAST_RANGE = { min: 0, max: 0.2, fallback: 0 } as const
 
 const MAX_SEED = 4294967295
-const MAX_THREADS = 3
 const MIN_SPEED = 0
 const DEFAULT_SPEED = 1
 
@@ -52,8 +51,8 @@ export function syncSeedUrl(seed: number): void {
   }
 }
 
-export function parseThreads(search: string): number | undefined {
-  const raw = new URLSearchParams(search).get('threads')
+function parseCount(search: string, key: string): number | undefined {
+  const raw = new URLSearchParams(search).get(key)
   if (raw === null || raw.trim() === '') {
     return undefined
   }
@@ -61,7 +60,16 @@ export function parseThreads(search: string): number | undefined {
   if (!Number.isFinite(value)) {
     return undefined
   }
-  return Math.min(MAX_THREADS, Math.max(0, Math.floor(value)))
+  return Math.max(0, Math.floor(value))
+}
+
+export function parseThreads(search: string, cap: number): number | undefined {
+  const value = parseCount(search, 'threads')
+  return value === undefined ? undefined : Math.min(cap, value)
+}
+
+export function parseSpin(search: string): number | undefined {
+  return parseCount(search, 'spin')
 }
 
 export function parseWorldParams(search: string): WorldParams {
