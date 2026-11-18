@@ -163,18 +163,18 @@ describe('galaxy identity', () => {
     const rand = mulberry32(3)
     const tracker = new GalaxyTracker(SEED)
     const background = field(rand)
-    tracker.observe(sourceOf([...clump(1, 10, 0, 0, rand), ...background]), 1, 0)
+    tracker.observe(sourceOf([...clump(1, 12, 0, 0, rand), ...background]), 1, 0)
     const original = tracker.list[0]
     expect(original.name).toBe(identityOf(SEED, 1).name)
 
-    const kept = [...clump(1, 6, 0, 0, rand), ...clump(11, 4, 0, 0, rand), ...background]
-    const events = tracker.observe(sourceOf(kept), 2, RUN_INTERVAL_MS)
-    expect(events).toEqual([])
+    const kept = [...clump(1, 8, 0, 0, rand), ...clump(11, 4, 0, 0, rand), ...background]
+    const events = tracker.observe(sourceOf(kept), 31, RUN_INTERVAL_MS)
+    expect(events).toEqual([{ type: 'formed', name: original.name }])
     expect(tracker.list[0].uid).toBe(original.uid)
     expect(tracker.list[0].name).toBe(original.name)
 
     const scattered = [...clump(7, 4, 0, 0, rand), ...clump(21, 6, 0, 0, rand), ...background]
-    const next = tracker.observe(sourceOf(scattered), 3, 2 * RUN_INTERVAL_MS)
+    const next = tracker.observe(sourceOf(scattered), 33, 2 * RUN_INTERVAL_MS)
     expect(next).not.toBeNull()
     expect(next).toContainEqual({ type: 'dispersed', name: original.name })
     expect(tracker.list[0].uid).not.toBe(original.uid)
@@ -200,7 +200,8 @@ describe('merger detection', () => {
     const [larger, smaller] = [...tracker.list].sort((a, b) => a.uid - b.uid)
 
     const merged = [...clump(1, 12, 0, 0, rand), ...clump(21, 12, 0, 0, rand), ...field(rand)]
-    expect(tracker.observe(sourceOf(merged), 31, RUN_INTERVAL_MS)).toEqual([])
+    const early = tracker.observe(sourceOf(merged), 31, RUN_INTERVAL_MS) as GalaxyEvent[]
+    expect(early.filter((e) => e.type !== 'formed')).toEqual([])
     const events = tracker.observe(sourceOf(merged), 91, 2 * RUN_INTERVAL_MS) as GalaxyEvent[]
     expect(events).toEqual([{ type: 'merged', into: larger.name, absorbed: smaller.name }])
     expect(tracker.list.length).toBe(1)
@@ -209,12 +210,17 @@ describe('merger detection', () => {
   })
 })
 
+
 describe('merger hold', () => {
   function twoGroups(rand: () => number, background: Body[], together: boolean, sizeB = 12): GalaxySource {
     return sourceOf([...clump(1, 12, 0, 0, rand), ...clump(101, sizeB, together ? 0 : 100, 0, rand), ...background])
   }
 
-  test('a pair that flaps every two seconds announces nothing and keeps both identities', () => {
+  function at(ids: number[], cx: number, rand: () => number): Body[] {
+    return ids.map((id) => ({ id, kind: Kind.Star, x: cx + (rand() - 0.5) * 0.05, y: (rand() - 0.5) * 0.05, vx: 0, vy: 0, mass: 1, age: 1 }))
+  }
+
+  test('a pair that flaps every two seconds announces only the two early formations', () => {
     const rand = mulberry32(9)
     const tracker = new GalaxyTracker(SEED)
     const background = field(rand)
@@ -231,7 +237,10 @@ describe('merger hold', () => {
       }
     }
     expect(counts).toEqual(new Set([1, 2]))
-    expect(announced).toEqual([])
+    expect(announced).toEqual([
+      { type: 'formed', name: identityOf(SEED, 1).name },
+      { type: 'formed', name: identityOf(SEED, 101).name },
+    ])
     const both = [identityOf(SEED, 1).name, identityOf(SEED, 101).name].sort()
     for (const names of separated) {
       expect(names).toEqual(both)
@@ -253,7 +262,9 @@ describe('merger hold', () => {
     for (let k = 1; k <= 40; k++) {
       events.push(...(tracker.observe(twoGroups(rand, background, k >= 5), 2 * k, RUN_INTERVAL_MS * k) ?? []))
     }
-    expect(events).toEqual([{ type: 'absorbed', into: identityOf(SEED, 1).name, absorbed: identityOf(SEED, 101).name }])
+    expect(events.filter((e) => e.type !== 'formed')).toEqual([
+      { type: 'absorbed', into: identityOf(SEED, 1).name, absorbed: identityOf(SEED, 101).name },
+    ])
   })
 
   test('a small group joining gives a routine absorption line and no toast', () => {
@@ -265,8 +276,68 @@ describe('merger hold', () => {
     for (let k = 1; k <= 60; k++) {
       events.push(...(tracker.observe(twoGroups(rand, background, k >= 20, 9), 2 * k, RUN_INTERVAL_MS * k) ?? []))
     }
-    expect(events).toEqual([{ type: 'absorbed', into: identityOf(SEED, 1).name, absorbed: identityOf(SEED, 101).name }])
-    expect(new GalaxyToasts(memoryStore()).observe(events, 0)).toEqual([])
+    const joins = events.filter((e) => e.type !== 'formed')
+    expect(joins).toEqual([{ type: 'absorbed', into: identityOf(SEED, 1).name, absorbed: identityOf(SEED, 101).name }])
+    expect(new GalaxyToasts(memoryStore()).observe(joins, 0)).toEqual([])
+  })
+
+  test('a held merge survives a small unrelated fragment splitting off the winner', () => {
+    const rand = mulberry32(13)
+    const tracker = new GalaxyTracker(SEED)
+    const background = field(rand)
+    const groupA = Array.from({ length: 12 }, (_, k) => k + 1)
+    const groupB = Array.from({ length: 12 }, (_, k) => k + 101)
+    const fragment = [1, 2, 3, 4, 101, 102, 103, 104]
+    const scene = (k: number): Body[] => {
+      if (k < 20) {
+        return [...at(groupA, 0, rand), ...at(groupB, 100, rand), ...background]
+      }
+      if (k === 20) {
+        return [...at(groupA, 0, rand), ...at(groupB, 0, rand), ...background]
+      }
+      return [
+        ...at(groupA.slice(4), 0, rand),
+        ...at(groupB.slice(4), 0, rand),
+        ...at(fragment, 300, rand),
+        ...background,
+      ]
+    }
+    const events: GalaxyEvent[] = []
+    tracker.observe(sourceOf(scene(0)), 0, 0)
+    for (let k = 1; k <= 50; k++) {
+      const found = tracker.observe(sourceOf(scene(k)), 2 * k, RUN_INTERVAL_MS * k) ?? []
+      if (k >= 20) {
+        events.push(...found)
+      }
+    }
+    expect(events).toEqual([{ type: 'merged', into: identityOf(SEED, 1).name, absorbed: identityOf(SEED, 101).name }])
+  })
+
+  test('a flickering small group yields no formed or dispersed lines', () => {
+    const rand = mulberry32(12)
+    const tracker = new GalaxyTracker(SEED)
+    const background = field(rand)
+    tracker.observe(sourceOf(background), 0, 0)
+    const all: GalaxyEvent[] = []
+    for (let k = 1; k <= 60; k++) {
+      const group = k % 2 === 1 ? clump(201, 9, 500, 0, rand) : []
+      all.push(...(tracker.observe(sourceOf([...group, ...background]), 2 * k, RUN_INTERVAL_MS * k) ?? []))
+    }
+    expect(all).toEqual([])
+  })
+
+  test('a stable galaxy is announced once, after it has lived 30 s', () => {
+    const rand = mulberry32(14)
+    const tracker = new GalaxyTracker(SEED)
+    const background = field(rand)
+    const found: { time: number; event: GalaxyEvent }[] = []
+    for (let k = 0; k <= 40; k++) {
+      const source = sourceOf([...clump(1, 12, 0, 0, rand), ...background])
+      for (const event of tracker.observe(source, 2 * k, RUN_INTERVAL_MS * k) ?? []) {
+        found.push({ time: 2 * k, event })
+      }
+    }
+    expect(found).toEqual([{ time: 30, event: { type: 'formed', name: identityOf(SEED, 1).name } }])
   })
 })
 

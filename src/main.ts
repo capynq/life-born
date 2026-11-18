@@ -1480,7 +1480,7 @@ function start(): void {
         feed.pushGalaxies(galaxyEvents)
       }
     }
-    if (galaxies.list.length > 0) {
+    if (galaxies.announced.length > 0) {
       milestones.notify('galaxy', at)
     }
     let trackedGalaxy = selectedGalaxy()

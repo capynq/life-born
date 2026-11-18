@@ -73,6 +73,9 @@ export class GalaxyTracker {
   private galaxies: Galaxy[] = []
   private held: HeldJoin[] = []
   private readonly born = new Map<number, number>()
+  private readonly loud = new Set<number>()
+  private readonly initial = new Set<number>()
+  private started = false
   private lastRunMs = Number.NEGATIVE_INFINITY
   private lastTime = Number.NEGATIVE_INFINITY
   private nextUid = 1
@@ -81,6 +84,10 @@ export class GalaxyTracker {
 
   get list(): readonly Galaxy[] {
     return this.galaxies
+  }
+
+  get announced(): readonly Galaxy[] {
+    return this.galaxies.filter((g) => this.loud.has(g.uid))
   }
 
   get linkWorld(): number {
@@ -100,6 +107,9 @@ export class GalaxyTracker {
       this.galaxies = []
       this.held = []
       this.born.clear()
+      this.loud.clear()
+      this.initial.clear()
+      this.started = false
     }
     this.lastTime = time
 
@@ -112,16 +122,6 @@ export class GalaxyTracker {
     const claimed = previous.map(() => false)
     const overlaps = candidates.map((c) => previous.map((p) => overlapOf(c.ids, p.members)))
     const heirs: (Galaxy | undefined)[] = candidates.map(() => undefined)
-
-    const splitting = new Set<number>()
-    previous.forEach((p, pi) => {
-      const sharing = overlaps.filter((row) => row[pi] >= MERGE_SHARE * p.count).length
-      if (sharing >= 2) {
-        splitting.add(p.uid)
-      }
-    })
-    const orphans = this.held.filter((j) => splitting.has(j.winnerUid))
-    this.held = this.held.filter((j) => !splitting.has(j.winnerUid))
 
     const joins: Join[] = []
     candidates.forEach((_, ci) => {
@@ -165,72 +165,61 @@ export class GalaxyTracker {
       claimed[pair.pi] = true
     }
 
+    const returned = new Map<number, Galaxy>()
+    const reversed = new Set<HeldJoin>()
+    candidates.forEach((c, ci) => {
+      if (heirs[ci] !== undefined) {
+        return
+      }
+      const join = this.held.find(
+        (j) => !reversed.has(j) && overlapOf(c.ids, j.absorbed.members) >= INHERIT_SHARE * j.absorbed.count,
+      )
+      if (join !== undefined) {
+        reversed.add(join)
+        returned.set(ci, join.absorbed)
+      }
+    })
+    this.held = this.held.filter((j) => !reversed.has(j))
+
     for (const { winner, absorbed } of joins) {
-      this.held = this.held.map((j) => (j.winnerUid === winner.uid ? { ...j, quietSince: time } : j))
-      this.held.push({
-        winnerUid: winner.uid,
-        into: winner.name,
-        absorbed,
-        major: this.isMajorJoin(winner, absorbed, time),
-        quietSince: time,
-      })
+      const major = this.isMajorJoin(winner, absorbed, time)
+      if (major) {
+        this.held = this.held.map((j) => (j.winnerUid === winner.uid ? { ...j, quietSince: time } : j))
+      }
+      this.held.push({ winnerUid: winner.uid, into: winner.name, absorbed, major, quietSince: time })
     }
 
     previous.forEach((p, pi) => {
-      if (!claimed[pi]) {
+      if (claimed[pi]) {
+        return
+      }
+      if (this.loud.has(p.uid) || (this.initial.has(p.uid) && this.age(p.uid, time) >= MERGE_MIN_AGE_S)) {
         events.push({ type: 'dispersed', name: p.name })
       }
+      this.loud.delete(p.uid)
     })
 
-    const returnable = [...orphans]
     this.galaxies = candidates.map((c, ci) => {
-      const heir = heirs[ci]
-      let uid: number
-      let name: string
-      let tag: string
-      if (heir !== undefined) {
-        uid = heir.uid
-        name = heir.name
-        tag = heir.tag
-      } else {
-        const back = returnable.findIndex((j) => overlapOf(c.ids, j.absorbed.members) >= INHERIT_SHARE * j.absorbed.count)
-        if (back >= 0) {
-          const [returned] = returnable.splice(back, 1)
-          uid = returned.absorbed.uid
-          name = returned.absorbed.name
-          tag = returned.absorbed.tag
-        } else {
-          const identity = identityOf(this.worldSeed, c.summary.anchorId)
-          uid = this.nextUid++
-          name = identity.name
-          tag = identity.tag
-          this.born.set(uid, time)
-          events.push({ type: 'formed', name })
-        }
+      const given = heirs[ci] ?? returned.get(ci)
+      if (given !== undefined) {
+        return this.galaxyOf(c, given.uid, given.name, given.tag)
       }
-      return {
-        uid,
-        name,
-        tag,
-        anchorId: c.summary.anchorId,
-        count: c.ids.length,
-        members: c.members,
-        cx: c.summary.cx,
-        cy: c.summary.cy,
-        vx: c.summary.vx,
-        vy: c.summary.vy,
-        stellarMass: c.summary.stellarMass,
-        stars: c.summary.stars,
-        whiteDwarfs: c.summary.whiteDwarfs,
-        neutronStars: c.summary.neutronStars,
-        blackHoles: c.summary.blackHoles,
-        radius: c.summary.radius,
-        morph: c.shape.morph,
-        vOverSigma: c.shape.vOverSigma,
-        axisRatio: c.shape.axisRatio,
-        size: sizeClassOf(c.ids.length),
+      const identity = identityOf(this.worldSeed, c.summary.anchorId)
+      const uid = this.nextUid++
+      this.born.set(uid, time)
+      if (!this.started) {
+        this.initial.add(uid)
       }
+      return this.galaxyOf(c, uid, identity.name, identity.tag)
     })
+    this.started = true
+
+    for (const g of this.galaxies) {
+      if (!this.loud.has(g.uid) && g.count >= MERGE_MIN_MEMBERS && this.age(g.uid, time) >= MERGE_MIN_AGE_S) {
+        this.loud.add(g.uid)
+        events.push({ type: 'formed', name: g.name })
+      }
+    }
 
     this.held = this.held.filter((j) => {
       if (!this.galaxies.some((g) => g.uid === j.winnerUid)) {
@@ -246,12 +235,42 @@ export class GalaxyTracker {
     return events
   }
 
+  private galaxyOf(c: Candidate, uid: number, name: string, tag: string): Galaxy {
+    return {
+      uid,
+      name,
+      tag,
+      anchorId: c.summary.anchorId,
+      count: c.ids.length,
+      members: c.members,
+      cx: c.summary.cx,
+      cy: c.summary.cy,
+      vx: c.summary.vx,
+      vy: c.summary.vy,
+      stellarMass: c.summary.stellarMass,
+      stars: c.summary.stars,
+      whiteDwarfs: c.summary.whiteDwarfs,
+      neutronStars: c.summary.neutronStars,
+      blackHoles: c.summary.blackHoles,
+      radius: c.summary.radius,
+      morph: c.shape.morph,
+      vOverSigma: c.shape.vOverSigma,
+      axisRatio: c.shape.axisRatio,
+      size: sizeClassOf(c.ids.length),
+    }
+  }
+
+  private age(uid: number, time: number): number {
+    const born = this.born.get(uid)
+    return born === undefined ? 0 : time - born
+  }
+
   private isMajorJoin(winner: Galaxy, absorbed: Galaxy, time: number): boolean {
     return (
       winner.count >= MERGE_MIN_MEMBERS &&
       absorbed.count >= MERGE_MIN_MEMBERS &&
-      time - (this.born.get(winner.uid) ?? time) >= MERGE_MIN_AGE_S &&
-      time - (this.born.get(absorbed.uid) ?? time) >= MERGE_MIN_AGE_S
+      this.age(winner.uid, time) >= MERGE_MIN_AGE_S &&
+      this.age(absorbed.uid, time) >= MERGE_MIN_AGE_S
     )
   }
 
