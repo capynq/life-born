@@ -3,11 +3,15 @@ import { identityOf } from './names'
 import { shapeOf, sizeClassOf, type Morphology, type Shape, type SizeClass } from './morphology'
 
 export const RUN_INTERVAL_MS = 2000
+export const RUN_WALL_FLOOR_MS = 250
+export const RUN_SIM_STEP_S = 16
 export const INHERIT_SHARE = 0.5
 export const MERGE_SHARE = 0.3
 export const MERGE_MIN_MEMBERS = 12
 export const MERGE_MIN_AGE_S = 30
 export const MERGE_QUIET_S = 60
+export const MERGE_MIN_AGE_RUNS = 15
+export const MERGE_QUIET_RUNS = 30
 
 export interface Galaxy {
   uid: number
@@ -38,6 +42,23 @@ export type GalaxyEvent =
   | { type: 'absorbed'; into: string; absorbed: string }
   | { type: 'dispersed'; name: string }
 
+export function shouldRunTracker(
+  wallNow: number,
+  lastWall: number,
+  simNow: number,
+  lastSim: number,
+  simStep: number = RUN_SIM_STEP_S,
+): boolean {
+  if (simNow < lastSim) {
+    return true
+  }
+  const wall = wallNow - lastWall
+  if (wall >= RUN_INTERVAL_MS) {
+    return true
+  }
+  return wall >= RUN_WALL_FLOOR_MS && simNow - lastSim >= simStep
+}
+
 interface Candidate {
   ids: number[]
   members: Set<number>
@@ -51,6 +72,7 @@ interface HeldJoin {
   absorbed: Galaxy
   major: boolean
   quietSince: number
+  quietRun: number
 }
 
 interface Join {
@@ -72,15 +94,20 @@ export class GalaxyTracker {
   private readonly finder = new ClusterFinder()
   private galaxies: Galaxy[] = []
   private held: HeldJoin[] = []
-  private readonly born = new Map<number, number>()
+  private readonly born = new Map<number, { time: number; run: number }>()
+  private run = 0
   private readonly loud = new Set<number>()
   private readonly initial = new Set<number>()
   private started = false
   private lastRunMs = Number.NEGATIVE_INFINITY
   private lastTime = Number.NEGATIVE_INFINITY
+  private lastRunSim = Number.NEGATIVE_INFINITY
   private nextUid = 1
 
-  constructor(private readonly worldSeed: number) {}
+  constructor(
+    private readonly worldSeed: number,
+    private readonly runSimStep: number = RUN_SIM_STEP_S,
+  ) {}
 
   get list(): readonly Galaxy[] {
     return this.galaxies
@@ -99,10 +126,12 @@ export class GalaxyTracker {
   }
 
   observe(source: GalaxySource, time: number, nowMs: number): GalaxyEvent[] | null {
-    if (nowMs - this.lastRunMs < RUN_INTERVAL_MS) {
+    if (!shouldRunTracker(nowMs, this.lastRunMs, time, this.lastRunSim, this.runSimStep)) {
       return null
     }
     this.lastRunMs = nowMs
+    this.lastRunSim = time
+    this.run++
     if (time < this.lastTime) {
       this.galaxies = []
       this.held = []
@@ -184,16 +213,16 @@ export class GalaxyTracker {
     for (const { winner, absorbed } of joins) {
       const major = this.isMajorJoin(winner, absorbed, time)
       if (major) {
-        this.held = this.held.map((j) => (j.winnerUid === winner.uid ? { ...j, quietSince: time } : j))
+        this.held = this.held.map((j) => (j.winnerUid === winner.uid ? { ...j, quietSince: time, quietRun: this.run } : j))
       }
-      this.held.push({ winnerUid: winner.uid, into: winner.name, absorbed, major, quietSince: time })
+      this.held.push({ winnerUid: winner.uid, into: winner.name, absorbed, major, quietSince: time, quietRun: this.run })
     }
 
     previous.forEach((p, pi) => {
       if (claimed[pi]) {
         return
       }
-      if (this.loud.has(p.uid) || (this.initial.has(p.uid) && this.age(p.uid, time) >= MERGE_MIN_AGE_S)) {
+      if (this.loud.has(p.uid) || (this.initial.has(p.uid) && this.lived(p.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS))) {
         events.push({ type: 'dispersed', name: p.name })
       }
       this.loud.delete(p.uid)
@@ -206,7 +235,7 @@ export class GalaxyTracker {
       }
       const identity = identityOf(this.worldSeed, c.summary.anchorId)
       const uid = this.nextUid++
-      this.born.set(uid, time)
+      this.born.set(uid, { time, run: this.run })
       if (!this.started) {
         this.initial.add(uid)
       }
@@ -215,7 +244,11 @@ export class GalaxyTracker {
     this.started = true
 
     for (const g of this.galaxies) {
-      if (!this.loud.has(g.uid) && g.count >= MERGE_MIN_MEMBERS && this.age(g.uid, time) >= MERGE_MIN_AGE_S) {
+      if (
+        !this.loud.has(g.uid) &&
+        g.count >= MERGE_MIN_MEMBERS &&
+        this.lived(g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)
+      ) {
         this.loud.add(g.uid)
         events.push({ type: 'formed', name: g.name })
       }
@@ -225,11 +258,14 @@ export class GalaxyTracker {
       if (!this.galaxies.some((g) => g.uid === j.winnerUid)) {
         return false
       }
-      if (time - j.quietSince < MERGE_QUIET_S) {
+      if (!this.quiet(j, time)) {
         return true
       }
-      const kind = j.major ? 'merged' : 'absorbed'
-      events.push({ type: kind, into: j.into, absorbed: j.absorbed.name })
+      if (j.major) {
+        events.push({ type: 'merged', into: j.into, absorbed: j.absorbed.name })
+      } else if (this.loud.has(j.absorbed.uid)) {
+        events.push({ type: 'absorbed', into: j.into, absorbed: j.absorbed.name })
+      }
       return false
     })
     return events
@@ -260,17 +296,24 @@ export class GalaxyTracker {
     }
   }
 
-  private age(uid: number, time: number): number {
-    const born = this.born.get(uid)
-    return born === undefined ? 0 : time - born
+  private lived(uid: number, time: number, seconds: number, runs: number): boolean {
+    const birth = this.born.get(uid)
+    if (birth === undefined) {
+      return false
+    }
+    return Math.max(0, time - birth.time) >= seconds && this.run - birth.run >= runs
+  }
+
+  private quiet(join: HeldJoin, time: number): boolean {
+    return Math.max(0, time - join.quietSince) >= MERGE_QUIET_S && this.run - join.quietRun >= MERGE_QUIET_RUNS
   }
 
   private isMajorJoin(winner: Galaxy, absorbed: Galaxy, time: number): boolean {
     return (
       winner.count >= MERGE_MIN_MEMBERS &&
       absorbed.count >= MERGE_MIN_MEMBERS &&
-      this.age(winner.uid, time) >= MERGE_MIN_AGE_S &&
-      this.age(absorbed.uid, time) >= MERGE_MIN_AGE_S
+      this.lived(winner.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS) &&
+      this.lived(absorbed.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)
     )
   }
 

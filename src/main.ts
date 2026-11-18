@@ -1862,7 +1862,7 @@ function start(): void {
       focusBody !== null && focusWorld(focusBody, view, systemTime, focusAt)
         ? { x: camera.worldToScreenX(focusAt.x), y: camera.worldToScreenY(focusAt.y) }
         : null
-    const drawBegin = performance.now()
+    const drawBegin = import.meta.env.DEV ? performance.now() : 0
     scene.draw(view, camera, state)
     if (import.meta.env.DEV) {
       drawSamples.push(performance.now() - drawBegin)
