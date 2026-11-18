@@ -67,6 +67,7 @@ export class TipLayer {
     setText(this.node, text)
     this.node.dataset.tone = tone
     this.node.hidden = false
+    this.raise()
     if (anchor.kind === 'point') {
       this.placePoint(anchor.x, anchor.y)
     } else {
@@ -80,6 +81,13 @@ export class TipLayer {
     }
     this.owner = null
     this.node.hidden = true
+  }
+
+  private raise(): void {
+    const parent = this.node.parentElement
+    if (parent !== null && parent.lastElementChild !== this.node) {
+      parent.append(this.node)
+    }
   }
 
   private placePoint(cssX: number, cssY: number): void {

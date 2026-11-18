@@ -32,9 +32,27 @@ class StubElement {
   }
 }
 
+class StubParent {
+  readonly children: StubNode[] = []
+
+  get lastElementChild(): StubNode | null {
+    return this.children[this.children.length - 1] ?? null
+  }
+
+  append(node: StubNode): void {
+    const at = this.children.indexOf(node)
+    if (at >= 0) {
+      this.children.splice(at, 1)
+    }
+    this.children.push(node)
+    node.parentElement = this
+  }
+}
+
 class StubNode {
   hidden = false
   textContent = ''
+  parentElement: StubParent | null = null
   readonly dataset: Record<string, string | undefined> = {}
   readonly style: Record<string, string> = {}
   readonly offsetWidth = 120
@@ -76,6 +94,34 @@ describe('z-order scale', () => {
 
   test('the ::after tooltip rules are gone', () => {
     expect(STYLE_CSS).not.toContain('attr(data-tip)')
+  })
+
+  test('tips sit on the top layer, above the panels and hints', () => {
+    expect(Z_SCALE.tip).toBeGreaterThan(Z_SCALE.popover)
+    expect(STYLE_CSS).toMatch(/\.tooltip\s*\{[^}]*z-index:\s*var\(--z-tip\)/)
+  })
+})
+
+describe('tips never take the pointer', () => {
+  test('every tip is pointer-events none, element-anchored tips included', () => {
+    const tipRule = STYLE_CSS.match(/\.tooltip\s*\{([^}]*)\}/)
+    expect(tipRule).not.toBeNull()
+    expect(tipRule![1]).toMatch(/pointer-events:\s*none;/)
+    expect(tipRule![1]).not.toMatch(/pointer-events:\s*auto/)
+    expect(STYLE_CSS).not.toMatch(/\.tooltip\[data-anchor='element'\][^}]*pointer-events:\s*auto/)
+  })
+
+  test('showing a tip moves its node to the end of #ui, so it stacks last', () => {
+    const { node, layer, button } = fixture()
+    const ui = new StubParent()
+    ui.append(new StubNode())
+    ui.append(node)
+    ui.append(new StubNode())
+    button.fire('pointerenter')
+    expect(ui.lastElementChild).toBe(node)
+    expect(node.hidden).toBe(false)
+    layer.hide(button as unknown as HTMLElement)
+    expect(node.hidden).toBe(true)
   })
 })
 

@@ -6,7 +6,7 @@ import { CONTROLS } from '../src/ui/help'
 import { Milestones } from '../src/ui/milestones'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, parseSettings, saveSettings, updateSettings } from '../src/ui/settings'
 import type { KeyValueStorage } from '../src/ui/onboarding'
-import { CLOSE_TURN_STEP_RAD, CloseGlide, hidesFocusTip, keyTurn, settledTurn, turnedViewLon, type CloseBody } from '../src/render/closeup'
+import { CLOSE_TURN_STEP_RAD, CloseGlide, cardCloseStep, hidesFocusTip, keyTurn, settledTurn, turnedViewLon, type CloseBody } from '../src/render/closeup'
 import { CloseRigs, buildCloseScene } from '../src/render/closeScene'
 import { generateSystem, starSystemSeed } from '../src/systems'
 
@@ -26,6 +26,23 @@ describe('close-up card button', () => {
     expect(closeButtonFor('system')).toEqual({ label: 'Close-up', chip: 'Enter' })
     expect(closeButtonFor('family')).toEqual({ label: 'Close-up', chip: 'Enter' })
     expect(closeButtonFor('close')).toEqual({ label: 'Back to system', chip: 'Esc' })
+  })
+})
+
+describe('card close-up button glides all the way', () => {
+  test('from the system or the family stop it glides straight to the close-up when a body is picked', () => {
+    expect(cardCloseStep('system', true)).toBe('glide')
+    expect(cardCloseStep('family', true)).toBe('glide')
+  })
+
+  test('inside the close-up it leaves to the system', () => {
+    expect(cardCloseStep('close', true)).toBe('leave')
+    expect(cardCloseStep('close', false)).toBe('leave')
+  })
+
+  test('with no body picked it keeps the step-by-step dive', () => {
+    expect(cardCloseStep('system', false)).toBe('step')
+    expect(cardCloseStep('family', false)).toBe('step')
   })
 })
 

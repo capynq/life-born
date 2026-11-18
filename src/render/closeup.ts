@@ -230,6 +230,15 @@ export function doubleClickStep(target: DoubleClickTarget): 'close' | 'dive' | '
   return target === 'none' ? 'back' : 'ignore'
 }
 
+export type CardCloseStep = 'leave' | 'glide' | 'step'
+
+export function cardCloseStep(stop: Stop, hasBody: boolean): CardCloseStep {
+  if (stop === 'close') {
+    return 'leave'
+  }
+  return hasBody ? 'glide' : 'step'
+}
+
 export const CLOSE_TURN_STEP_RAD = 0.05
 
 export function turnedViewLon(viewLon: number, dx: number, radiusPx: number): number {

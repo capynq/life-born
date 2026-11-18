@@ -242,10 +242,6 @@
   color: #ffc65c;
 }
 
-.tooltip[data-anchor='element'] {
-  pointer-events: auto;
-}
-
 .tooltip {
   position: absolute;
   z-index: var(--z-tip);

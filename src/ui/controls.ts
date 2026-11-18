@@ -118,9 +118,7 @@ export class ControlBar {
     attachElementTip(this.tips, this.track)
 
     this.fasterButton = this.bind('faster', 'faster', dispatch)
-    this.resetButton = element('button', 'btn speed-reset', '1x')
-    this.resetButton.type = 'button'
-    this.resetButton.setAttribute('aria-label', ACTION_LABELS.resetSpeed.label)
+    this.resetButton = iconButton('resetSpeed', ACTION_LABELS.resetSpeed.label, 'btn speed-reset')
     this.resetButton.dataset.tip = RESET_TIP
     attachElementTip(this.tips, this.resetButton)
     this.resetButton.addEventListener('click', () => {

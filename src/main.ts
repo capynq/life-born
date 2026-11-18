@@ -10,6 +10,7 @@ import {
   backStop,
   bodyRadiusPx,
   diveStop,
+  cardCloseStep,
   doubleClickStep,
   dropsLock,
   familyZoom,
@@ -1005,11 +1006,15 @@ function start(): void {
   }
 
   const closeButtonPress = (): void => {
-    if (currentStop() === 'close') {
+    const b = bodyOfSelection()
+    const step = cardCloseStep(currentStop(), b !== null)
+    if (step === 'leave') {
       leaveTo('system')
-      return
+    } else if (step === 'glide' && b !== null) {
+      closeInto(b)
+    } else {
+      diveIn()
     }
-    diveIn()
   }
 
   const settleGlide = (): void => {
