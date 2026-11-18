@@ -10,6 +10,7 @@ export const Kind = {
   Probe: 6,
   WhiteDwarf: 7,
   NeutronStar: 8,
+  Halo: 9,
 } as const
 export type Kind = (typeof Kind)[keyof typeof Kind]
 

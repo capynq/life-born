@@ -22,6 +22,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     threads: init.threads ?? defaultHelperCount(),
     spin: init.spin,
     binaries: init.binaries,
+    halos: init.halos,
   })
   host = created
   for (const message of buffered.splice(0)) {

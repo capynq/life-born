@@ -388,7 +388,7 @@ export class SceneRenderer {
     const { fb } = this
     for (let i = 0; i < view.count; i++) {
       const kind = view.kind[i]
-      if (kind === Kind.Dust || kind === Kind.DarkMatter || kind === Kind.Probe) {
+      if (kind === Kind.Dust || kind === Kind.DarkMatter || kind === Kind.Probe || kind === Kind.Halo) {
         continue
       }
       const sx = camera.worldToScreenX(view.x[i])

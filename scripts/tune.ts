@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, STAR_FORMATION, STELLAR, STRIP, WORLD } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, HALOS, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, SMBH, STAR_FORMATION, STELLAR, STRIP, WORLD } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { scaledCosmic } from '../src/features/world'
@@ -118,6 +118,12 @@ override('STRIP_K', STRIP, 'k')
 override('STRIP_SCALE', STRIP, 'scale')
 override('WORLD_SCALE', WORLD, 'scale')
 override('VOID_CONTRAST', WORLD, 'voidContrast')
+if (env.HALOS === '1') {
+  Object.assign(HALOS, { enabled: true })
+}
+if (env.SMBH === '1') {
+  Object.assign(SMBH, { enabled: true })
+}
 if (env.PLANET_SYSTEMS === '1') {
   Object.assign(PLANET_SYSTEMS, { enabled: true })
 }

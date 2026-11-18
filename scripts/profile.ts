@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-import { ACCRETION, BINARY, COOLING, DUST_CAP, GAME_SIM, PLANET_SYSTEMS, WORLD } from '../src/config'
+import { ACCRETION, BINARY, COOLING, DUST_CAP, GAME_SIM, HALOS, PLANET_SYSTEMS, SMBH, WORLD } from '../src/config'
 import { formatCheckpointLine, formatProfile, runProfile } from '../src/bench/profileRun'
 import { applyMatterEnv } from './matterEnv'
 
@@ -36,6 +36,12 @@ if (process.env.PLANET_SYSTEMS === '0') {
 }
 if (process.env.BINARIES === '1') {
   Object.assign(BINARY, { enabled: true })
+}
+if (process.env.HALOS === '1') {
+  Object.assign(HALOS, { enabled: true })
+}
+if (process.env.SMBH === '1') {
+  Object.assign(SMBH, { enabled: true })
 }
 if (useBun) {
   override('STAR_STICK', ACCRETION, 'starStick')

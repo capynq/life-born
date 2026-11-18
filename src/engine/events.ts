@@ -1,6 +1,11 @@
+import type { HaloEncounter, HalosMerged, HolesMerged } from '../features/smbh'
+
 export interface EventMap {
   bang: { count: number }
   inflationEnd: Record<never, never>
+  holesMerged: HolesMerged
+  haloEncounter: HaloEncounter
+  halosMerged: HalosMerged
 }
 
 export type EventType = keyof EventMap

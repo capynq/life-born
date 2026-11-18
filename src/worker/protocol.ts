@@ -33,6 +33,8 @@ export interface FrameData {
   pairMassA: Float32Array
   pairMassB: Float32Array
   pairSep: Float32Array
+  holeState: Uint8Array
+  halos: Float32Array
   events: FeedRecord[]
 }
 
@@ -51,7 +53,7 @@ export interface WorldParams {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }
@@ -81,6 +83,8 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.pairMassA,
     frame.pairMassB,
     frame.pairSep,
+    frame.holeState,
+    frame.halos,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

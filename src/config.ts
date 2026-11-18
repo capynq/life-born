@@ -13,6 +13,7 @@ export const RADIUS_FACTOR: Readonly<Record<number, number>> = {
   6: 0.3,
   7: 0.5,
   8: 0.3,
+  9: 0.3,
 }
 
 export const BANG = {
@@ -179,6 +180,33 @@ export const BINARY = {
   chandra: 5,
   novaEta: 0.4,
   novaEtaCore: 3.5,
+} as const
+
+export const HALOS = {
+  enabled: false as boolean,
+  concentration: 6,
+  minGrains: 40,
+  stablePasses: 3,
+  overlap: 0.5,
+  sizeFactor: 12,
+  drainShare: 0.25,
+  friction: 1,
+  mergeFraction: 0.25,
+  censusSeconds: 10,
+  maxHalos: 16,
+} as const
+
+export const SMBH = {
+  enabled: false as boolean,
+  share: 0.1,
+  floorMass: 150,
+  hostRadius: 80,
+  centralFraction: 0.25,
+  censusHz: 0.5,
+  ventDelay: 2,
+  friction: 0,
+  frictionMass: 300,
+  shockCooling: 1,
 } as const
 
 export const TDE = { hillsMass: 400 } as const

@@ -1,4 +1,4 @@
-import { BINARY, GAME_SIM, PLANET_SYSTEMS, STELLAR, WORLD } from '../config'
+import { BINARY, GAME_SIM, HALOS, PLANET_SYSTEMS, SMBH, STELLAR, WORLD } from '../config'
 import { accretionFeature } from '../features/accretion'
 import { BINARY_COMPONENT, binariesFeature, pairFrameOf } from '../features/binaries'
 import { bangEpoch } from '../features/bang'
@@ -28,6 +28,15 @@ export interface GameRegionOptions {
   spin?: number
   parallelMinMassive?: number
   binaries?: boolean
+  halos?: boolean
+}
+
+function haloFeatureSlot(): Feature[] {
+  return []
+}
+
+function capFeatureSlot(): Feature[] {
+  return []
 }
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
@@ -39,8 +48,11 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
       parallelMinMassive: options.parallelMinMassive,
     }),
   })
+  const halos = options.halos ?? HALOS.enabled
+  const capOn = options.halos ?? SMBH.enabled
   const features: Feature[] = [
     cosmicBangFeature,
+    ...(halos ? haloFeatureSlot() : []),
     expansionFeature(),
     pressureFeature,
     collisionsFeature,
@@ -59,6 +71,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if (options.binaries ?? BINARY.enabled) {
     features.push(binariesFeature)
   }
+  if (capOn) {
+    features.push(...capFeatureSlot())
+  }
   for (const feature of features) {
     if (!off.has(feature.id)) {
       region.install(feature)
@@ -76,6 +91,7 @@ export interface SimHostOptions {
   threads?: number
   spin?: number
   binaries?: boolean
+  halos?: boolean
 }
 
 export interface TickResult {
@@ -105,6 +121,7 @@ type FrameArrays = Pick<
   | 'pairMassA'
   | 'pairMassB'
   | 'pairSep'
+  | 'holeState'
 >
 
 const MAX_STEPS_PER_TICK = 128
@@ -170,6 +187,7 @@ function allocateArrays(capacity: number): FrameArrays {
     pairMassA: new Float32Array(capacity),
     pairMassB: new Float32Array(capacity),
     pairSep: new Float32Array(capacity),
+    holeState: new Uint8Array(capacity),
   }
 }
 
@@ -185,6 +203,7 @@ function allocateFrame(capacity: number): FrameData {
     dustCap: 0,
     count: 0,
     events: [],
+    halos: new Float32Array(0),
     ...allocateArrays(capacity),
   }
 }
@@ -283,7 +302,12 @@ export class SimHost {
     if (options.world !== undefined) {
       Object.assign(WORLD, options.world)
     }
-    this.region = createGameRegion(options.seed, { threads: options.threads ?? 0, spin: options.spin, binaries: options.binaries })
+    this.region = createGameRegion(options.seed, {
+      threads: options.threads ?? 0,
+      spin: options.spin,
+      binaries: options.binaries,
+      halos: options.halos,
+    })
   }
 
   get gravityThreads(): number {
@@ -425,6 +449,8 @@ export class SimHost {
     frame.pairMassA.fill(0, 0, n)
     frame.pairMassB.fill(0, 0, n)
     frame.pairSep.fill(0, 0, n)
+    frame.holeState.fill(0, 0, n)
+    frame.halos = new Float32Array(0)
     if (this.region.hasComponent(BINARY_COMPONENT)) {
       for (let i = 0; i < n; i++) {
         const pair = pairFrameOf(this.region, bodies.id[i])

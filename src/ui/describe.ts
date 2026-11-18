@@ -17,6 +17,7 @@ const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Probe, 'PROBE'],
   [Kind.WhiteDwarf, 'WHITE DWARF'],
   [Kind.NeutronStar, 'PULSAR'],
+  [Kind.Halo, 'HALO'],
 ])
 
 const SECONDS_PER_MINUTE = 60
