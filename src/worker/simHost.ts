@@ -1,6 +1,6 @@
 import { BINARY, GAME_SIM, PLANET_SYSTEMS, STELLAR, WORLD } from '../config'
 import { accretionFeature } from '../features/accretion'
-import { binariesFeature } from '../features/binaries'
+import { BINARY_COMPONENT, binariesFeature, pairFrameOf } from '../features/binaries'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
@@ -425,6 +425,17 @@ export class SimHost {
     frame.pairMassA.fill(0, 0, n)
     frame.pairMassB.fill(0, 0, n)
     frame.pairSep.fill(0, 0, n)
+    if (this.region.hasComponent(BINARY_COMPONENT)) {
+      for (let i = 0; i < n; i++) {
+        const pair = pairFrameOf(this.region, bodies.id[i])
+        if (pair !== undefined) {
+          frame.pairStage[i] = pair.stage
+          frame.pairMassA[i] = pair.mA
+          frame.pairMassB[i] = pair.mB
+          frame.pairSep[i] = pair.sep
+        }
+      }
+    }
     frame.flags.set(bodies.flags.subarray(0, n))
     frame.age.set(bodies.age.subarray(0, n))
     let dust = 0

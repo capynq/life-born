@@ -32,6 +32,8 @@ export interface SystemRecord {
   cut: number
   rogueIdx: number
   guard?: number
+  hidden?: number
+  scorchedAt?: number
 }
 
 export interface ReleaseOptions {
@@ -131,7 +133,33 @@ export function captureHost(region: Region, index: number): HostState {
 }
 
 function planetsOf(region: Region, record: SystemRecord): PlanetSpec[] {
-  return systemOfStar(region.seed, record.sysId).planets
+  const planets = systemOfStar(region.seed, record.sysId).planets
+  const hidden = record.hidden ?? 0
+  if (hidden === 0) {
+    return planets
+  }
+  return planets.filter((planet) => ((hidden >>> planet.index) & 1) === 0)
+}
+
+export function hideOrbits(region: Region, id: number, hidden: number): void {
+  const record = recordOf(region, id)
+  if (record !== undefined && hidden !== 0) {
+    setRecord(region, id, { ...record, hidden: (record.hidden ?? 0) | hidden })
+  }
+}
+
+export function markScorched(region: Region, id: number, time: number): void {
+  const record = recordOf(region, id)
+  if (record !== undefined) {
+    setRecord(region, id, { ...record, scorchedAt: time })
+  }
+}
+
+export function retireSystem(region: Region, id: number): void {
+  const record = recordOf(region, id)
+  if (record !== undefined) {
+    setRecord(region, id, { ...record, mask: 0xffffffff })
+  }
 }
 
 function isLost(record: SystemRecord, planet: PlanetSpec): boolean {

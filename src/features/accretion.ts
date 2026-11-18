@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, DUST_CAP } from '../config'
+import { ACCRETION, BLACK_HOLE, DUST_CAP, TDE } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { InteractionHandler } from '../engine/interactions'
 import type { Region } from '../engine/region'
@@ -6,6 +6,7 @@ import type { System } from '../engine/systems'
 import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
+import { creditAccretion, type TidalFields } from './binaries'
 import { blackHoleJetSystem, noteBodyAbsorbed } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath } from './starLedger'
@@ -15,7 +16,7 @@ import { captureHost, captureRogues, guardRogues, noteAbsorption, noteStarStarMe
 declare module '../engine/events' {
   interface EventMap {
     starBorn: { id: number; x: number; y: number; mass: number }
-    blackHoleCapture: { holeId: number; starId: number; x: number; y: number; mass: number }
+    blackHoleCapture: { holeId: number; starId: number; x: number; y: number; mass: number } & TidalFields
   }
 }
 
@@ -37,6 +38,8 @@ function absorb(region: Region, keep: number, victim: number): number {
       x: bodies.x[victim],
       y: bodies.y[victim],
       mass: bodies.mass[victim],
+      tidal: bodies.mass[keep] < TDE.hillsMass,
+      angle: Math.atan2(bodies.vy[victim] - bodies.vy[keep], bodies.vx[victim] - bodies.vx[keep]),
     })
   }
   noteAbsorbed(region, bodies.kind[keep], bodies.kind[victim], bodies.mass[victim])
@@ -54,7 +57,9 @@ function absorb(region: Region, keep: number, victim: number): number {
   }
   noteAbsorption(region, keep, victim)
   noteBodyAbsorbed(region, keepId, bodies.kind[keep], bodies.id[victim], bodies.kind[victim], bodies.mass[victim])
+  const keepMass = bodies.mass[keep]
   mergeInto(bodies, keep, victim)
+  creditAccretion(region, keepId, bodies.mass[keep] - keepMass)
   region.removeBody(victim)
   return bodies.indexOf(keepId)
 }

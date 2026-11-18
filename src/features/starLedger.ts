@@ -1,5 +1,6 @@
 import type { Region } from '../engine/region'
 import { Kind } from '../sim/bodies'
+import type { Regime } from '../systems/binary'
 
 export type BirthPath = 'pairs' | 'accretion' | 'sweep' | 'grid' | 'jeans' | 'remnant'
 export type DeathEnd = 'whiteDwarf' | 'neutronStar' | 'blackHole'
@@ -58,7 +59,27 @@ export interface StarLedger {
   remnantRemovals: RemnantRemovals
   remnantRemovalAges: number[]
   starExits: StarExitRecord[]
+  binaries?: BinaryCounters
 }
+
+export interface BinaryCounters {
+  born: number
+  bornByRegime: Record<Regime, number>
+  bornByMass: number[]
+  commonEnvelopes: number
+  accretionStarts: number
+  wdDeaths: number
+  pairBreaks: number
+  typeIa: number
+  runaways: number
+  novae: number
+  firstNovaTime: number
+  owedPeak: number
+}
+
+export type BinaryCountKey = 'commonEnvelopes' | 'accretionStarts' | 'wdDeaths' | 'pairBreaks' | 'typeIa' | 'runaways' | 'novae'
+
+const MASS_BIN_EDGES = [4, 8, 19] as const
 
 export interface RemnantRemovals {
   star: number
@@ -114,6 +135,52 @@ export function starLedger(region: Region): StarLedger {
     remnantRemovalAges: [],
     starExits: [],
   }))
+}
+
+export function binaryCounters(region: Region): BinaryCounters {
+  const ledger = starLedger(region)
+  if (ledger.binaries === undefined) {
+    ledger.binaries = {
+      born: 0,
+      bornByRegime: { close: 0, mid: 0, wide: 0 },
+      bornByMass: [0, 0, 0, 0],
+      commonEnvelopes: 0,
+      accretionStarts: 0,
+      wdDeaths: 0,
+      pairBreaks: 0,
+      typeIa: 0,
+      runaways: 0,
+      novae: 0,
+      firstNovaTime: -1,
+      owedPeak: 0,
+    }
+  }
+  return ledger.binaries
+}
+
+export function noteBinaryBorn(region: Region, regime: Regime, mass: number): void {
+  const counters = binaryCounters(region)
+  counters.born++
+  counters.bornByRegime[regime]++
+  const bin = MASS_BIN_EDGES.findIndex((edge) => mass < edge)
+  counters.bornByMass[bin < 0 ? MASS_BIN_EDGES.length : bin]++
+}
+
+export function noteBinaryCount(region: Region, key: BinaryCountKey): void {
+  binaryCounters(region)[key]++
+}
+
+export function noteNova(region: Region): void {
+  const counters = binaryCounters(region)
+  counters.novae++
+  if (counters.firstNovaTime < 0) {
+    counters.firstNovaTime = region.epochTime()
+  }
+}
+
+export function noteOwed(region: Region, owed: number): void {
+  const counters = binaryCounters(region)
+  counters.owedPeak = Math.max(counters.owedPeak, owed)
 }
 
 export function noteStarExit(region: Region, id: number, cause: StarExit, age: number, mass: number): void {

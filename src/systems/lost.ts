@@ -1,4 +1,5 @@
 import { Kind } from '../sim/bodies'
+import { keepsPlanet, type PlanetRange } from './binary'
 import type { PlanetSpec, SystemSpec } from './types'
 
 export type LostCause = 'stripped' | 'engulfed'
@@ -39,11 +40,11 @@ export function lostCause(planet: PlanetSpec, mask: number, cut: number): LostCa
   return null
 }
 
-export function visibleSpec(spec: SystemSpec, mask: number, cut: number): SystemSpec {
-  if (mask === 0 && cut <= 0) {
+export function visibleSpec(spec: SystemSpec, mask: number, cut: number, range?: PlanetRange): SystemSpec {
+  if (mask === 0 && cut <= 0 && range === undefined) {
     return spec
   }
-  const planets = spec.planets.filter((p) => lostCause(p, mask, cut) === null)
+  const planets = spec.planets.filter((p) => lostCause(p, mask, cut) === null && (range === undefined || keepsPlanet(range, p.x)))
   if (planets.length === spec.planets.length) {
     return spec
   }
