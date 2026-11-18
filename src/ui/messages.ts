@@ -37,6 +37,7 @@ export const MESSAGE_TEXT = {
   overlayRings: () => 'Green rings mark stars with habitable worlds',
   nova: () => 'A white dwarf flares as a nova',
   novaBurst: (n: number) => `${n} novae flare`,
+  novaRepeat: (n: number) => `A white dwarf flares again · ${n} novae`,
   typeIa: () => 'A white dwarf ends in a Type Ia supernova · a standard candle',
   tidalDisruption: () => 'A black hole tears a star apart',
   pairBroken: () => 'A binary pair comes apart',

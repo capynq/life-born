@@ -61,5 +61,6 @@ describe('binary events reach the feed', () => {
     }
     expect(log.entries.length).toBe(1)
     expect(log.entries[0].count).toBe(3)
+    expect(log.entries[0].text).toBe(say('novaRepeat', 3).text)
   })
 })

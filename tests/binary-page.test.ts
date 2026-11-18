@@ -78,6 +78,7 @@ describe('feed tiers for pairs and disruptions', () => {
     expect(again.id).toBe(first.id)
     expect(again.count).toBe(2)
     expect(again.tier).toBe('notable')
+    expect(again.text).toBe(say('novaRepeat', 2).text)
     expect(other.tier).toBe('notable')
     expect(log.entries.length).toBe(2)
   })
@@ -88,7 +89,21 @@ describe('feed tiers for pairs and disruptions', () => {
     log.push(recordDraft(rec('nova', { subjectId: 7, time: 10, extra: { sysId: 3 } }), w))
     const merged = log.push(recordDraft(rec('nova', { subjectId: 9, time: 900, extra: { sysId: 3 } }), w))
     expect(merged.count).toBe(2)
+    expect(merged.text).toBe(say('novaRepeat', 2).text)
     expect(log.entries.length).toBe(1)
+  })
+
+  test('a repeat from one system reads as a flare again until another system joins the line', () => {
+    const log = new FeedLog()
+    const w = world()
+    log.push(recordDraft(rec('nova', { subjectId: 7, time: 10 }), w))
+    const repeat = log.push(recordDraft(rec('nova', { subjectId: 7, time: 20 }), w))
+    expect(repeat.text).toBe('A white dwarf flares again · 2 novae')
+    const mixed = log.push(recordDraft(rec('nova', { subjectId: 8, time: 25 }), w))
+    expect(mixed.text).toBe(say('novaBurst', 3).text)
+    const back = log.push(recordDraft(rec('nova', { subjectId: 7, time: 30 }), w))
+    expect(back.count).toBe(4)
+    expect(back.text).toBe(say('novaBurst', 4).text)
   })
 
   test('novae inside one burst window collapse into one counted line, keeping the higher tier', () => {

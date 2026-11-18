@@ -25,6 +25,13 @@ const BURST_LABEL: Record<BurstKey, (count: number) => string> = {
   nova: (n) => say('novaBurst', n).text,
 }
 
+function burstText(burst: BurstKey, count: number, mixed: boolean): string {
+  if (burst === 'nova' && !mixed) {
+    return say('novaRepeat', count).text
+  }
+  return BURST_LABEL[burst](count)
+}
+
 export function passesFilter(filter: FeedFilter, tier: FeedTier): boolean {
   return TIER_RANK[tier] >= TIER_RANK[FILTER_FLOOR[filter]]
 }
@@ -72,6 +79,7 @@ export interface FeedEntry extends FeedDraft {
   id: number
   count: number
   gone: boolean
+  mixed?: boolean | undefined
   lastX?: number | undefined
   lastY?: number | undefined
 }
@@ -326,12 +334,14 @@ export class FeedLog {
     this.items.splice(index, 1)
     const count = prev.count + 1
     const hasSubject = draft.subject.kind !== 'none'
+    const mixed = prev.mixed === true || draft.firstKey !== prev.firstKey
     const entry: FeedEntry = {
       ...prev,
       tier: TIER_RANK[draft.tier] > TIER_RANK[prev.tier] ? draft.tier : prev.tier,
-      text: BURST_LABEL[burst](count),
+      text: burstText(burst, count, mixed),
       time: draft.time,
       count,
+      mixed,
       subject: { ...draft.subject },
       gone: false,
       lastX: hasSubject ? draft.x : prev.lastX,
@@ -442,6 +452,7 @@ export function findHostStar(cols: StarColumns, sysId: number): number | undefin
 
 export const WORLD_CHECK_MS = 1000
 export const WORLD_COOLDOWN_MS = 60000
+export const WORLD_ANNOUNCE_CAP = 4096
 
 export interface WorldCandidateLike {
   id: number
@@ -453,23 +464,48 @@ export class WorldWatch {
   private readonly announced = new Map<number, number>()
   private nextAt = Number.NEGATIVE_INFINITY
 
+  get tracked(): number {
+    return this.announced.size
+  }
+
   observe(candidates: readonly WorldCandidateLike[], at: number): WorldCandidateLike[] {
     if (at < this.nextAt) {
       return []
     }
     this.nextAt = at + WORLD_CHECK_MS
+    this.forgetExpired(at)
     const fresh: WorldCandidateLike[] = []
     if (this.known !== null) {
       for (const c of candidates) {
         const last = this.announced.get(c.id)
         if (!this.known.has(c.id) && (last === undefined || at - last >= WORLD_COOLDOWN_MS)) {
           fresh.push({ id: c.id, bestIndex: c.bestIndex })
-          this.announced.set(c.id, at)
+          this.remember(c.id, at)
         }
       }
     }
     this.known = new Set(candidates.map((c) => c.id))
     return fresh
+  }
+
+  private forgetExpired(at: number): void {
+    for (const [id, last] of this.announced) {
+      if (at - last >= WORLD_COOLDOWN_MS) {
+        this.announced.delete(id)
+      }
+    }
+  }
+
+  private remember(id: number, at: number): void {
+    this.announced.delete(id)
+    this.announced.set(id, at)
+    while (this.announced.size > WORLD_ANNOUNCE_CAP) {
+      const oldest = this.announced.keys().next()
+      if (oldest.done === true) {
+        return
+      }
+      this.announced.delete(oldest.value)
+    }
   }
 }
 

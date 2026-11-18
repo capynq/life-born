@@ -80,6 +80,7 @@ import {
 } from './systems'
 import { ControlBar } from './ui/controls'
 import { BodyTooltip, createTipLayer } from './ui/tooltip'
+import { RogueCauses } from './ui/rogueCauses'
 import { InfoCard } from './ui/infoCard'
 import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
@@ -416,7 +417,7 @@ function start(): void {
   let planetCount = 0
   let moonCount = 0
   let rogueCount = 0
-  const rogueCause = new Map<string, { cause: string; rogue: boolean }>()
+  const rogueCauses = new RogueCauses()
   let nextPlanetCountMs = 0
   let probe: { wanted: number; mode: 'star' | 'planet' | 'galaxy'; from: number; samples: ProbeSample[]; resolve: (s: ProbeStats) => void } | null = null
 
@@ -1459,7 +1460,7 @@ function start(): void {
 
     for (const record of feedBatch) {
       if (record.type === 'planetStripped') {
-        rogueCause.set(`${record.subjectId}:${record.value}`, { cause: String(record.extra?.cause ?? 'ejected'), rogue: record.otherId >= 0 })
+        rogueCauses.record(record.subjectId, record.value, { cause: String(record.extra?.cause ?? 'ejected'), rogue: record.otherId >= 0 })
       }
     }
     const frame = client.latest
@@ -1557,7 +1558,7 @@ function start(): void {
           }
           toasts.push([say('planetRogue', name)])
         } else {
-          toasts.push([planetLossMessage(name, rogueCause.get(`${hostSystemId(frame, index)}:${planetSel.index}`)?.cause)])
+          toasts.push([planetLossMessage(name, rogueCauses.get(hostSystemId(frame, index), planetSel.index)?.cause)])
           clearSelection('planet-lost-mask')
         }
         index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
@@ -1569,7 +1570,7 @@ function start(): void {
         index = -1
         if (at - planetMissingSince >= MISS_GRACE_MS) {
           const lostSys = selection.id === null ? -1 : systemIdOfBody(selection.id)
-          toasts.push([planetLossMessage(planetSel.name, rogueCause.get(`${lostSys}:${planetSel.index}`)?.cause)])
+          toasts.push([planetLossMessage(planetSel.name, rogueCauses.get(lostSys, planetSel.index)?.cause)])
           clearSelection('planet-missing-500ms')
           planetMissingSince = null
         }
@@ -1666,7 +1667,7 @@ function start(): void {
           }
         } else if (frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0) {
           const origin = host.designation
-          const cause = rogueCause.get(`${sysId}:${frame.rogueIdx[index]}`)?.cause ?? 'ejected'
+          const cause = rogueCauses.get(sysId, frame.rogueIdx[index])?.cause ?? 'ejected'
           card.show(
             rogueCardLines(
               frame.mass[index],
@@ -1681,7 +1682,7 @@ function start(): void {
         } else {
           const visible = visibleSpec(host, mask, cut)
           const statuses = host.planets.map((p) => {
-            const entry = rogueCause.get(`${sysId}:${p.index}`)
+            const entry = rogueCauses.get(sysId, p.index)
             return lostSlotStatus(lostCause(p, mask, cut), entry?.cause, entry?.rogue ?? false)
           })
           const allStates = host.planets.map((p) => planetState(p, lightMassOf(frame, index)))
