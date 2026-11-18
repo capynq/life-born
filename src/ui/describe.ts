@@ -3,6 +3,9 @@ import type { LiveGalaxy } from '../galaxies/measure'
 import { isHabitable } from '../render/planetOverlay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
+import { AU_PER_X } from '../systems/constants'
+import type { PairDisplay } from '../systems/pairDisplay'
+import type { PairStageLabel } from '../systems/binary'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Dust, 'GAS CLOUD'],
@@ -107,6 +110,27 @@ export function formatMagnitude(value: number): string {
 export function lifeLabel(life: number): string {
   const left = Math.round(Math.min(1, Math.max(0, 1 - life)) * 100)
   return `LIFE ≈ ${left}% left`
+}
+
+const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
+  commonEnvelope: 'common envelope',
+  wdStar: 'white dwarf and star',
+  accreting: 'feeding a white dwarf',
+}
+
+function sunsOf(gameMass: number): string {
+  return formatMagnitude(gameMass / GAME_MASS_PER_SUN)
+}
+
+export function pairCardLine(pair: PairDisplay): string {
+  const note = PAIR_STAGE_NOTE[pair.stage]
+  const orbit = pair.regime === 'close' ? 'planets orbit both' : 'planets orbit A'
+  const parts = [`Binary · A ${sunsOf(pair.mA)} M☉ + B ${sunsOf(pair.mB)} M☉`]
+  if (note !== undefined) {
+    parts.push(note)
+  }
+  parts.push(`${formatMagnitude(pair.a0 * AU_PER_X)} AU`, orbit)
+  return parts.join(' · ')
 }
 
 export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, designation?: string): CardLines {

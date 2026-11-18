@@ -99,25 +99,46 @@ export function regimeOf(seed: number, starId: number): Regime {
   return 'wide'
 }
 
-export function pairOf(seed: number, starId: number, mass: number): StarPair {
-  if (!isBinary(seed, starId, mass)) {
-    return { binary: false, mA: mass, mB: 0 }
-  }
+export interface PairOrbit {
+  regime: Regime
+  q: number
+  a0: number
+  e: number
+  omega: number
+  m0: number
+}
+
+export function orbitOf(seed: number, starId: number): PairOrbit {
   const q = massRatioOf(seed, starId)
   const regime = regimeOf(seed, starId)
   const range = BINARY.separation[regime]
   const a0 = range.min * Math.pow(range.max / range.min, unitOf(seed, starId, SALT.separation))
   const e = regime === 'close' ? 0 : BINARY.maxEccentricity * unitOf(seed, starId, SALT.eccentricity)
   return {
-    binary: true,
     regime,
-    mA: mass / (1 + q),
-    mB: (mass * q) / (1 + q),
     q,
     a0,
     e,
     omega: TAU * unitOf(seed, starId, SALT.omega),
     m0: TAU * unitOf(seed, starId, SALT.anomaly),
+  }
+}
+
+export function pairOf(seed: number, starId: number, mass: number): StarPair {
+  if (!isBinary(seed, starId, mass)) {
+    return { binary: false, mA: mass, mB: 0 }
+  }
+  const orbit = orbitOf(seed, starId)
+  return {
+    binary: true,
+    regime: orbit.regime,
+    mA: mass / (1 + orbit.q),
+    mB: (mass * orbit.q) / (1 + orbit.q),
+    q: orbit.q,
+    a0: orbit.a0,
+    e: orbit.e,
+    omega: orbit.omega,
+    m0: orbit.m0,
   }
 }
 

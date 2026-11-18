@@ -6,6 +6,7 @@ import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { ring } from './raster'
 import type { BodyView } from './view'
+import { pairKeepsPlanet, type PairDisplay } from '../systems/pairDisplay'
 
 export const HABITABILITY_INTERVAL_MS = 1000
 const MASS_BUCKETS_PER_OCTAVE = 4
@@ -31,6 +32,11 @@ export interface StarFrame extends HostColumns {
   mass: ArrayLike<number>
   x: ArrayLike<number>
   y: ArrayLike<number>
+  id: ArrayLike<number>
+  pairStage?: ArrayLike<number> | undefined
+  pairMassA?: ArrayLike<number> | undefined
+  pairMassB?: ArrayLike<number> | undefined
+  pairSep?: ArrayLike<number> | undefined
 }
 
 export interface WorldCandidate {
@@ -44,7 +50,7 @@ export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>)
   return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate')
 }
 
-export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 0): SystemSummary {
+export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null): SystemSummary {
   const light: StarLight = starLight(mass)
   const centreAU = (light.hzInnerAU + light.hzOuterAU) / 2
   let planets = 0
@@ -52,7 +58,7 @@ export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 
   let bestIndex = -1
   let bestGap = Number.POSITIVE_INFINITY
   for (let k = 0; k < spec.planets.length; k++) {
-    if (lostCause(spec.planets[k], mask, cut) !== null) {
+    if (lostCause(spec.planets[k], mask, cut) !== null || (pair !== null && !pairKeepsPlanet(pair, spec.planets[k]))) {
       continue
     }
     planets++
@@ -73,8 +79,8 @@ export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 
   return { planets, habitable, bestIndex }
 }
 
-export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0): SystemSummary {
-  return summarizeSystem(systemOfStar(worldSeed, sysId), mass, mask, cut)
+export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null): SystemSummary {
+  return summarizeSystem(systemOfStar(worldSeed, sysId), mass, mask, cut, pair)
 }
 
 export function markerStyleFor(summary: SystemSummary): MarkerStyle | null {
@@ -90,6 +96,7 @@ interface CacheEntry {
   sysId: number
   mask: number
   cut: number
+  stage: string
   summary: SystemSummary
   seen: number
 }
@@ -100,7 +107,10 @@ export class HabitabilityCache {
   private generation = 0
   private habitableCount = 0
 
-  constructor(private readonly summarize: (starId: number, mass: number, sysId: number, mask: number, cut: number) => SystemSummary) {}
+  constructor(
+    private readonly summarize: (starId: number, mass: number, sysId: number, mask: number, cut: number, pair: PairDisplay | null) => SystemSummary,
+    private readonly pairOfIndex: (frame: StarFrame, index: number) => PairDisplay | null = () => null,
+  ) {}
 
   get habitableTotal(): number {
     return this.habitableCount
@@ -122,22 +132,25 @@ export class HabitabilityCache {
         continue
       }
       const id = frame.id[i]
-      const mass = frame.mass[i]
+      const pair = this.pairOfIndex(frame, i)
+      const mass = pair === null ? frame.mass[i] : pair.lightMass
+      const stage = pair === null ? '' : pair.stage
       const sysId = hostSystemId(frame, i)
       const mask = hostMask(frame, i)
       const cut = hostCut(frame, i)
       const bucket = massBucket(mass)
       let entry = this.entries.get(id)
       if (entry === undefined) {
-        entry = { bucket: Number.NaN, sysId: -1, mask: -1, cut: Number.NaN, summary: EMPTY_SUMMARY, seen: 0 }
+        entry = { bucket: Number.NaN, sysId: -1, mask: -1, cut: Number.NaN, stage: '', summary: EMPTY_SUMMARY, seen: 0 }
         this.entries.set(id, entry)
       }
-      if (entry.bucket !== bucket || entry.sysId !== sysId || entry.mask !== mask || entry.cut !== cut) {
+      if (entry.bucket !== bucket || entry.sysId !== sysId || entry.mask !== mask || entry.cut !== cut || entry.stage !== stage) {
         entry.bucket = bucket
         entry.sysId = sysId
         entry.mask = mask
         entry.cut = cut
-        entry.summary = this.summarize(id, mass, sysId, mask, cut)
+        entry.stage = stage
+        entry.summary = this.summarize(id, mass, sysId, mask, cut, pair)
       }
       entry.seen = this.generation
       habitable += entry.summary.habitable

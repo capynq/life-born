@@ -74,7 +74,7 @@ describe('tier classification', () => {
       [rec('starDied', { extra: { end: 'whiteDwarf', supernova: false } }), 'notable'],
       [rec('starDied', { extra: { end: 'neutronStar', supernova: false } }), 'notable'],
       [rec('starCollision', { extra: { remnantId: 4, remnantKind: Kind.Star } }), 'notable'],
-      [rec('blackHoleCapture', { subjectId: 12, otherId: 10 }), 'critical'],
+      [rec('blackHoleCapture', { subjectId: 12, otherId: 10 }), 'notable'],
       [rec('blackHoleJet', { subjectId: 12 }), 'routine'],
       [rec('planetStripped', { subjectId: 50, otherId: 11, value: 1 }), 'notable'],
       [rec('rogueAbsorbed', { subjectId: 11, otherId: 10 }), 'notable'],

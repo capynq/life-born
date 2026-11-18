@@ -9,11 +9,34 @@ import {
   SUPER_EARTH_MASS,
   T_EQ_K,
 } from './constants'
-import { starLight } from './star'
+import { systemLight } from './binary'
+import { GAME_MASS_PER_SUN, starLight } from './star'
 import type { PlanetClass, PlanetSpec, PlanetState, StarLight } from './types'
 
+const LIGHT_BASE = starLight(GAME_MASS_PER_SUN)
+
 export function planetState(p: PlanetSpec, gameMass: number): PlanetState {
-  return planetStateFor(p, starLight(gameMass))
+  return planetStateFromLight(p, systemLight(gameMass, 0, 'wide', 'single'))
+}
+
+export function planetStateFromLight(p: PlanetSpec, lum: number): PlanetState {
+  return planetStateFor(p, lightOfLum(lum))
+}
+
+export function lightOfLum(lum: number): StarLight {
+  const root = Math.sqrt(lum)
+  const frostAU = LIGHT_BASE.frostAU * root
+  const hzInnerAU = LIGHT_BASE.hzInnerAU * root
+  const hzOuterAU = LIGHT_BASE.hzOuterAU * root
+  return {
+    lum,
+    frostAU,
+    hzInnerAU,
+    hzOuterAU,
+    frostX: frostAU / AU_PER_X,
+    hzInnerX: hzInnerAU / AU_PER_X,
+    hzOuterX: hzOuterAU / AU_PER_X,
+  }
 }
 
 export function planetStateFor(p: PlanetSpec, light: StarLight): PlanetState {

@@ -23,7 +23,9 @@ import {
   type SystemLabel,
   type SystemVisibility,
 } from './planets'
-import { hostsSystem, starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, visibleSpec, type StarLight, type SystemSpec } from '../systems'
+import { hostsSystem, lightOfLum, starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, visibleSpec, type StarLight, type SystemSpec } from '../systems'
+import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
+import { drawPairSuns } from './pairs'
 import type { BodyView } from './view'
 
 export interface BodyMarker {
@@ -59,9 +61,11 @@ interface ActiveSystem {
   full: SystemSpec
   light: StarLight
   mass: number
+  pair: PairDisplay | null
 }
 
 const BLOOM_FACTOR = 4
+const SYSTEM_PAIR_MIN_ALPHA = 0.5
 const SINGULARITY_DISC_RADIUS = 18
 const SINGULARITY_CORE_RADIUS = 2
 const SINGULARITY_DITHER_RADIUS = 4
@@ -161,7 +165,7 @@ export class SceneRenderer {
     this.darkMatter = new DarkMatterLayer()
     this.worldSeed = seed
     for (let k = 0; k < SYSTEM_DRAW_CAP; k++) {
-      this.active.push({ index: 0, id: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, full: EMPTY_SPEC, light: starLight(0), mass: 0 })
+      this.active.push({ index: 0, id: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, full: EMPTY_SPEC, light: starLight(0), mass: 0, pair: null })
     }
   }
 
@@ -184,7 +188,7 @@ export class SceneRenderer {
     this.collectSystems(view, camera, alpha)
     for (let k = 0; k < this.activeCount; k++) {
       const sys = this.active[k]
-      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * close * this.systemDim(sys, state))
+      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * close * this.systemDim(sys, state), sys.pair)
     }
     this.dust.draw(fb, view, camera)
     this.borders.draw(fb, camera, 1 - alpha)
@@ -192,7 +196,7 @@ export class SceneRenderer {
     if (state.close !== undefined) {
       drawCloseScene(fb, state.close, close)
     }
-    this.drawBodies(view, camera, state.realTime, state.focusStarId, otherStarDim(alpha))
+    this.drawBodies(view, camera, state.realTime, state.focusStarId, otherStarDim(alpha), alpha, state.systemTime ?? 0)
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha)
     }
@@ -234,18 +238,31 @@ export class SceneRenderer {
       const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : id
       const full = this.resolveSystem(sysId)
       const spec = visibleSpec(full, view.sysMask ? view.sysMask[i] : 0, view.sysCut ? view.sysCut[i] : 0)
-      const reach = systemReachWorld(full) * camera.zoom + SYSTEM_SCREEN_MARGIN_PX
+      const starId = view.id ? view.id[i] : i
+      const pair = pairAt(this.worldSeed, view, i, starId)
+      const reachWorld = pair !== null && pair.regime !== 'close' ? Math.max(systemReachWorld(full), companionRadius(pair)) : systemReachWorld(full)
+      const reach = reachWorld * camera.zoom + SYSTEM_SCREEN_MARGIN_PX
       if (sx + reach < 0 || sx - reach > vw || sy + reach < 0 || sy - reach > vh) {
         continue
       }
       const mass = view.mass ? view.mass[i] : ACCRETION.starMass
       const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
-      this.offer(i, id, sx, sy, dist, spec, full, mass)
+      this.offer(i, id, sx, sy, dist, spec, full, mass, pair)
     }
     this.systemVisibility.systemVisible = this.activeCount > 0 && alpha >= 0.5
   }
 
-  private offer(index: number, id: number, sx: number, sy: number, dist: number, spec: SystemSpec, full: SystemSpec, mass: number): void {
+  private offer(
+    index: number,
+    id: number,
+    sx: number,
+    sy: number,
+    dist: number,
+    spec: SystemSpec,
+    full: SystemSpec,
+    mass: number,
+    pair: PairDisplay | null,
+  ): void {
     if (this.activeCount === SYSTEM_DRAW_CAP && dist >= this.active[SYSTEM_DRAW_CAP - 1].dist) {
       return
     }
@@ -267,7 +284,8 @@ export class SceneRenderer {
     slot.spec = spec
     slot.full = full
     slot.mass = mass
-    slot.light = starLight(mass)
+    slot.pair = pair
+    slot.light = pair === null ? starLight(mass) : lightOfLum(pair.lum)
   }
 
   private drawSystemFronts(camera: Camera, state: SceneState, alpha: number, close: number): void {
@@ -284,6 +302,7 @@ export class SceneRenderer {
         labels: isLabelled ? this.labelCandidates : null,
         visibility: this.systemVisibility,
         gapSpec: sys.full,
+        pair: sys.pair,
         skipPlanet: state.close !== undefined && sys.id === state.close.starId ? state.close.planetIndex : undefined,
       })
     }
@@ -331,7 +350,15 @@ export class SceneRenderer {
     return focusDimFor(sys.id, state.focusStarId)
   }
 
-  private drawBodies(view: BodyView, camera: Camera, realTime: number, focusStarId: number | undefined, starDim: number): void {
+  private drawBodies(
+    view: BodyView,
+    camera: Camera,
+    realTime: number,
+    focusStarId: number | undefined,
+    starDim: number,
+    systemAlpha: number,
+    systemTime: number,
+  ): void {
     const { fb } = this
     for (let i = 0; i < view.count; i++) {
       const kind = view.kind[i]
@@ -342,15 +369,21 @@ export class SceneRenderer {
       const sy = camera.worldToScreenY(view.y[i])
       const size = Math.max(1, view.radius[i] * camera.zoom)
       switch (kind) {
-        case Kind.Star:
+        case Kind.Star: {
           const starId = view.id ? view.id[i] : i
           const dim = focusDimFor(starId, focusStarId) === 1 ? 1 : starDim
-          if (view.flags && view.flags[i] & Flag.Giant) {
+          const pair = pairAt(this.worldSeed, view, i, starId)
+          if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
+            drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim)
+          } else if (pair !== null) {
+            drawStar(fb, sx, sy, size, pair.mA, realTime, starId, dim, pair.lightMass)
+          } else if (view.flags && view.flags[i] & Flag.Giant) {
             drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim)
           } else {
             drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim)
           }
           break
+        }
         case Kind.WhiteDwarf:
           drawWhiteDwarf(fb, sx, sy)
           break

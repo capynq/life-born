@@ -106,6 +106,7 @@ export function drawStar(
   realTime: number,
   id: number,
   dim = 1,
+  haloMass = mass,
 ): void {
   const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
@@ -116,7 +117,7 @@ export function drawStar(
     sy,
     HALO_BASE + HALO_PER_PIXEL * core,
     C.starYellow,
-    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + mass)) * dim,
+    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * dim,
   )
   if (wave > TWINKLE_THRESHOLD && dim >= 1) {
     drawTwinkle(fb, sx, sy, TWINKLE_ARM + core)

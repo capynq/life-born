@@ -52,13 +52,14 @@ import { runGravityLab } from './bench/gravityLab'
 import { runStellarLab } from './bench/stellarLab'
 import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
-import { effectsFor } from './render/effects'
+import { effectsFor, FAST_EFFECT_SPEED, type EffectContext } from './render/effects'
 import { HabitabilityCache, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, isHabitable, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
 import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
-import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, planetCardLines, rogueCardLines, systemSummary } from './ui/describe'
+import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from './ui/describe'
+import { lightMassAt, pairAt } from './systems/pairDisplay'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
 import { followHeir } from './galaxies/follow'
 import { LiveMeasure, emptyLive, type LiveGalaxy } from './galaxies/measure'
@@ -362,7 +363,10 @@ function start(): void {
   const planetToasts = new PlanetToasts(storage)
   const overlayPrefs = new OverlayPrefs(storage)
   const overlayToasts = new OverlayToasts(storage)
-  const habitability = new HabitabilityCache((_id, mass, sysId, mask, cut) => summarizeStar(params.seed, sysId, mass, mask, cut))
+  const habitability = new HabitabilityCache(
+    (_id, mass, sysId, mask, cut, pair) => summarizeStar(params.seed, sysId, mass, mask, cut, pair),
+    (frame, index) => pairAt(params.seed, frame, index, frame.id[index]),
+  )
   const worldCandidates: WorldCandidate[] = []
   const worldCycle = new WorldCycle()
   const systemLabels = new SystemLabels(ui)
@@ -374,12 +378,19 @@ function start(): void {
   })
   const galaxyLive = emptyLive()
   const galaxyLabelList: GalaxyLabel[] = []
+  const massOfBody = (id: number): number | undefined => {
+    const frame = client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
+    return frame && index >= 0 ? frame.mass[index] : undefined
+  }
   const feedWorld: FeedWorld = {
     now: () => (client.latest ? client.latest.time : 0),
     bodyAt: (id) => {
       const frame = client.latest
       const index = frame ? indexOfId(frame.id, frame.count, id) : -1
-      return frame && index >= 0 ? { x: frame.x[index], y: frame.y[index], kind: frame.kind[index], sysId: frame.sysId[index] } : undefined
+      return frame && index >= 0
+        ? { x: frame.x[index], y: frame.y[index], kind: frame.kind[index], sysId: frame.sysId[index], mass: frame.mass[index] }
+        : undefined
     },
     hostStarOf: (sysId) => (client.latest ? findHostStar(client.latest, sysId) : undefined),
     systemHabitable: (sysId) => {
@@ -675,7 +686,13 @@ function start(): void {
     sysId: frame.sysId,
     sysMask: frame.sysMask,
     sysCut: frame.sysCut,
+    pairStage: frame.pairStage,
+    pairMassA: frame.pairMassA,
+    pairMassB: frame.pairMassB,
+    pairSep: frame.pairSep,
   })
+
+  const lightMassOf = (frame: FrameData, index: number): number => lightMassAt(params.seed, frame, index, frame.id[index], frame.mass[index])
 
   const renderFrame = (frame: FrameData, at: number): RenderFrame => {
     const sample = clock.sample(at)
@@ -696,6 +713,10 @@ function start(): void {
         sysId: frame.sysId,
         sysMask: frame.sysMask,
         sysCut: frame.sysCut,
+        pairStage: frame.pairStage,
+        pairMassA: frame.pairMassA,
+        pairMassB: frame.pairMassB,
+        pairSep: frame.pairSep,
       },
       epochTime: sample.epochTime,
       alpha: sample.alpha,
@@ -795,7 +816,7 @@ function start(): void {
       const moon = planet.moons[b.moonIndex]
       return moon === undefined ? null : { basePx: moonBasePx(base, moon.radiusEarth, planet.radiusEarth), ringOuter: 0 }
     }
-    const ring = ringSpecFor(planet, planetState(planet, frame.mass[at]).cls)
+    const ring = ringSpecFor(planet, planetState(planet, lightMassOf(frame, at)).cls)
     return { basePx: base, ringOuter: ring?.outer ?? 0 }
   }
 
@@ -837,7 +858,7 @@ function start(): void {
       starSeed: starSystemSeed(params.seed, systemIdOfBody(starId)),
       planetIndex: planetSel.index,
       moonIndex: planetSel.moon ?? -1,
-      mass: frame.mass[at],
+      mass: lightMassOf(frame, at),
       zoom: camera.zoom,
       time: systemTime,
       viewW: camera.viewW,
@@ -1373,8 +1394,11 @@ function start(): void {
     }
     const feedBatch = client.drainFeed()
     feed.pushRecords(feedBatch)
+    const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
-      toasts.push(toastPolicy.onEvent(event, at))
+      const holeMass = event.type === 'blackHoleCapture' ? massOfBody(event.holeId) : undefined
+      const effectContext: EffectContext = { fast: fastEffects, holeMass }
+      toasts.push(toastPolicy.onEvent(event, at, holeMass))
       toasts.log(toastPolicy.logOnly(event, at))
       if (event.type === 'bang') {
         onboarding.notify('bang', at)
@@ -1424,7 +1448,7 @@ function start(): void {
       } else if (event.type === 'capGrew') {
         hud.flashDust()
       } else {
-        for (const effect of effectsFor(event, realTime)) {
+        for (const effect of effectsFor(event, realTime, effectContext)) {
           scene.effects.add(effect)
         }
       }
@@ -1618,7 +1642,7 @@ function start(): void {
         if (planetSel !== null) {
           const planet = host.planets[planetSel.index]
           const hostName = host.designation
-          const mass = frame.mass[index]
+          const mass = lightMassOf(frame, index)
           const planetInfo = planetState(planet, mass)
           if (planetSel.moon !== null && planet.moons[planetSel.moon] !== undefined) {
             card.showMoon(moonCardLines(planet.moons[planetSel.moon], planet.name), selection.following, planet.name)
@@ -1657,7 +1681,7 @@ function start(): void {
             const entry = rogueCause.get(`${sysId}:${p.index}`)
             return lostSlotStatus(lostCause(p, mask, cut), entry?.cause, entry?.rogue ?? false)
           })
-          const allStates = host.planets.map((p) => planetState(p, frame.mass[index]))
+          const allStates = host.planets.map((p) => planetState(p, lightMassOf(frame, index)))
           const states = allStates.filter((_, k) => lostCause(host.planets[k], mask, cut) === null)
           const lines = cardLines(
             frame.kind[index],
@@ -1669,6 +1693,10 @@ function start(): void {
           )
           if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
             lines.kind = 'WHITE DWARF · frozen worlds'
+          }
+          const pair = pairAt(params.seed, frame, index, frame.id[index])
+          if (pair !== null) {
+            lines.kind = pairCardLine(pair)
           }
           if (shown === null && frame.sysId[index] >= 0) {
             lines.kind = 'PLANETS lost in the collapse'
@@ -1821,6 +1849,9 @@ function start(): void {
     systemLabels.update(scene.systemLabels)
     galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null), galaxySel?.uid ?? null)
     toasts.push(planetToasts.observe(scene.systemVisibility))
+    if (client.latest) {
+      toasts.push(toastPolicy.onPairs(client.latest))
+    }
     presenter.present(scene.fb, scene.bloom)
     hud.update({
       planetCount,
@@ -2046,7 +2077,7 @@ function start(): void {
             const k = moon
               ? host.planets.findIndex((p) => p.moons.length > 0)
               : host.planets.findIndex((p) => {
-                  const st = planetState(p, frame.mass[c.index])
+                  const st = planetState(p, lightMassOf(frame, c.index))
                   return isHabitable(st)
                 })
             if (k >= 0) {

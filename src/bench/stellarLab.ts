@@ -3,9 +3,14 @@ import { Camera } from '../render/camera'
 import { effectsFor } from '../render/effects'
 import { Presenter } from '../render/present'
 import { SceneRenderer } from '../render/scene'
+import { drawPairSuns } from '../render/pairs'
+import { drawSystemBack, drawSystemFront } from '../render/planets'
 import type { BodyView } from '../render/view'
 import { Flag, Kind } from '../sim/bodies'
 import type { SimEvent } from '../engine/events'
+import { PAIR_STAGE_CODE, regimeOf, type PairStageLabel, type Regime } from '../systems/binary'
+import { companionRadius, pairDisplayOf, type PairDisplay } from '../systems/pairDisplay'
+import { lightOfLum, systemOfStar, systemReachWorld, type SystemSpec } from '../systems'
 
 interface Body {
   id: number
@@ -16,19 +21,38 @@ interface Body {
   life: number
 }
 
+type LoopKind = 'supernova' | 'haze' | 'typeIa' | 'nova' | 'tidal'
+
+interface PairCell {
+  regime: Regime
+  stage: PairStageLabel
+  mA: number
+  mB: number
+  sep: number
+}
+
 interface Sample {
   label: string
   body?: Body
   jet?: boolean
-  loop?: 'supernova' | 'haze'
+  loop?: LoopKind
+  loopS?: number
+  pair?: PairCell
 }
 
-const COLS = 3
+const COLS = 5
 const ROWS = 3
 const LOOP_S = 5
+const NOVA_LOOP_S = 9
+const TIDAL_LOOP_S = 6
 const JET_EVERY_S = 1.2
 const JET_ANGLE = -0.7
 const LABEL_OFFSET = 26
+const LAB_SEED = 1
+const PAIR_ID_START = 100
+const PAIR_RADIUS_PX = 2
+const PAIR_SPAN = 0.3
+const PAIR_HOLE_MASS = 100
 
 const SAMPLES: readonly Sample[] = [
   { label: 'small star, 1 M', body: { id: 11, kind: Kind.Star, mass: 1, radius: 1, flags: 0, life: 0.1 } },
@@ -38,8 +62,14 @@ const SAMPLES: readonly Sample[] = [
   { label: 'white dwarf', body: { id: 15, kind: Kind.WhiteDwarf, mass: 0.7, radius: 0.4, flags: 0, life: 0 } },
   { label: 'pulsar', body: { id: 16, kind: Kind.NeutronStar, mass: 1.4, radius: 0.5, flags: 0, life: 0 } },
   { label: 'black hole, jet', body: { id: 17, kind: Kind.BlackHole, mass: 40, radius: 3, flags: 0, life: 0 }, jet: true },
-  { label: 'supernova', loop: 'supernova' },
-  { label: 'planetary nebula', loop: 'haze' },
+  { label: 'supernova (core collapse)', loop: 'supernova', loopS: LOOP_S },
+  { label: 'Type Ia, same every time', loop: 'typeIa', loopS: LOOP_S },
+  { label: 'planetary nebula', loop: 'haze', loopS: LOOP_S },
+  { label: 'nova', loop: 'nova', loopS: NOVA_LOOP_S },
+  { label: 'star torn apart', loop: 'tidal', loopS: TIDAL_LOOP_S },
+  { label: 'close pair, 18 + 12 M', pair: { regime: 'close', stage: 'pair', mA: 18, mB: 12, sep: 0.06 } },
+  { label: 'white dwarf + stream', pair: { regime: 'mid', stage: 'accreting', mA: 6, mB: 15, sep: 0 } },
+  { label: 'wide pair, companion outside', pair: { regime: 'wide', stage: 'pair', mA: 18, mB: 12, sep: 0 } },
 ]
 
 function starDied(x: number, y: number, supernova: boolean): SimEvent {
@@ -57,13 +87,36 @@ function starDied(x: number, y: number, supernova: boolean): SimEvent {
   }
 }
 
+function loopEvents(loop: LoopKind, id: number, x: number, y: number): SimEvent[] {
+  switch (loop) {
+    case 'supernova':
+      return [starDied(x, y, true)]
+    case 'haze':
+      return [starDied(x, y, false)]
+    case 'typeIa':
+      return [{ type: 'typeIa', time: 0, id, x, y, core: 4 } as unknown as SimEvent]
+    case 'nova':
+      return [{ type: 'nova', time: 0, id, sysId: id, x, y, count: 1, core: 2.3 } as unknown as SimEvent]
+    case 'tidal':
+      return [{ type: 'blackHoleCapture', time: 0, holeId: id, starId: id + 1, x, y, mass: 1 } as unknown as SimEvent]
+  }
+}
+
+function idForRegime(regime: Regime): number {
+  for (let id = PAIR_ID_START; ; id++) {
+    if (regimeOf(LAB_SEED, id) === regime) {
+      return id
+    }
+  }
+}
+
 export function runStellarLab(): void {
   const canvas = document.getElementById('view')
   if (!(canvas instanceof HTMLCanvasElement)) {
     throw new Error('Life-Born: canvas element with id "view" was not found')
   }
   const presenter = new Presenter(canvas)
-  const scene = new SceneRenderer(1, 1, 1)
+  const scene = new SceneRenderer(1, 1, LAB_SEED)
   const camera = new Camera()
   const captions = document.createElement('div')
   captions.style.cssText =
@@ -76,6 +129,21 @@ export function runStellarLab(): void {
     captions.appendChild(el)
     return el
   })
+
+  const pairIds = new Map<Regime, number>()
+  const pairOf = (cell: PairCell): PairDisplay => {
+    if (!pairIds.has(cell.regime)) {
+      pairIds.set(cell.regime, idForRegime(cell.regime))
+    }
+    const id = pairIds.get(cell.regime) ?? PAIR_ID_START
+    const code = PAIR_STAGE_CODE[cell.stage]
+    const display = pairDisplayOf(LAB_SEED, id, code, cell.mA, cell.mB, cell.sep)
+    if (display === null) {
+      throw new Error('Life-Born: stellar lab pair did not form')
+    }
+    return display
+  }
+  const specOf = (cell: PairCell): SystemSpec => systemOfStar(LAB_SEED, pairIds.get(cell.regime) ?? PAIR_ID_START)
 
   let view: BodyView = { count: 0, kind: new Uint8Array(0), x: new Float64Array(0), y: new Float64Array(0), radius: new Float32Array(0) }
   let artW = 1
@@ -144,11 +212,32 @@ export function runStellarLab(): void {
         }
       }
       if (sample.loop && realTime >= nextLoop[index]) {
-        nextLoop[index] = realTime + LOOP_S
-        for (const effect of effectsFor(starDied(x, y, sample.loop === 'supernova'), realTime)) {
-          scene.effects.add(effect)
+        nextLoop[index] = realTime + (sample.loopS ?? LOOP_S)
+        for (const event of loopEvents(sample.loop, 1000 + index, x, y)) {
+          for (const effect of effectsFor(event, realTime, { fast: false, holeMass: PAIR_HOLE_MASS })) {
+            scene.effects.add(effect)
+          }
         }
       }
+    })
+  }
+
+  const drawPairCells = (realTime: number): void => {
+    SAMPLES.forEach((sample, index) => {
+      if (sample.pair === undefined) {
+        return
+      }
+      const pair = pairOf(sample.pair)
+      const spec = specOf(sample.pair)
+      const light = lightOfLum(pair.lum)
+      const cell = cellOf(index)
+      const extent = Math.max(systemReachWorld(spec), sample.pair.regime === 'close' ? 0 : companionRadius(pair), 1e-6)
+      const ppw = (Math.min(artW / COLS, artH / ROWS) * PAIR_SPAN) / extent
+      const t = realTime * 20
+      const id = pairIds.get(sample.pair.regime) ?? PAIR_ID_START
+      drawSystemBack(scene.fb, cell.x, cell.y, ppw, spec, light, 1, pair)
+      drawPairSuns(scene.fb, cell.x, cell.y, ppw, pair, PAIR_RADIUS_PX, realTime, id, t, 1)
+      drawSystemFront(scene.fb, cell.x, cell.y, ppw, spec, light, t, 1, { emissive: true, labels: null, visibility: null, pair })
     })
   }
 
@@ -156,6 +245,7 @@ export function runStellarLab(): void {
     const realTime = now / 1000
     fire(realTime)
     scene.draw(view, camera, { epoch: 'cosmos', time: realTime, realTime, showDarkMatter: false })
+    drawPairCells(realTime)
     presenter.present(scene.fb, scene.bloom)
     requestAnimationFrame(frame)
   }

@@ -21,6 +21,8 @@ import { emitDisc, fillCircle } from './raster'
 import { starTone } from './stars'
 import { ringSpecFor } from '../surface/rings'
 import { isHabitable } from './planetOverlay'
+import { pairKeepsPlanet, type PairDisplay } from '../systems/pairDisplay'
+import { drawPairOrbit } from './pairs'
 import { bodyRadiusPx, moonBasePx, Z0 } from './closeup'
 
 export interface SystemLabel {
@@ -51,6 +53,7 @@ export interface FrontOptions {
   visibility: SystemVisibility | null
   gapSpec?: SystemSpec
   skipPlanet?: number
+  pair?: PairDisplay | null
 }
 
 export interface Look {
@@ -248,6 +251,7 @@ export function drawSystemBack(
   spec: SystemSpec,
   light: StarLight,
   alpha: number,
+  pair: PairDisplay | null = null,
 ): void {
   if (alpha <= 0) {
     return
@@ -259,6 +263,9 @@ export function drawSystemBack(
   }
   for (const belt of spec.belts) {
     drawBelt(fb, cx, cy, ppw, belt.kind, belt.x0, belt.x1, belt.count, alpha * BELT_ALPHA)
+  }
+  if (pair !== null) {
+    drawPairOrbit(fb, cx, cy, ppw, pair, alpha)
   }
 }
 
@@ -280,6 +287,9 @@ export function drawSystemFront(
   const gapSpec = options.gapSpec ?? spec
   for (let k = 0; k < spec.planets.length; k++) {
     const p = spec.planets[k]
+    if (options.pair && !pairKeepsPlanet(options.pair, p)) {
+      continue
+    }
     const state = planetStateFor(p, light)
     planetAnchorInto(anchor, cx, cy, ppw, p, t)
     const base = planetRadiusPx(p.radiusEarth)

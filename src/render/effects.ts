@@ -1,5 +1,7 @@
 import type { SimEvent } from '../engine/events'
+import type { TidalFields } from '../features/binaries'
 import { hash32 } from '../sim/rng'
+import { isDisruption } from '../systems/pairDisplay'
 import { bayer, rampIndex } from './dither'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
@@ -9,6 +11,8 @@ import { emitDisc, fillCircle, line } from './raster'
 export type NebulaRamp = 'magenta' | 'warm' | 'cool'
 
 export const EFFECT_CAP = 32
+export const EFFECT_TYPE_CAP = 6
+export const FAST_EFFECT_SPEED = 16
 
 export const EFFECT_TIMINGS = {
   burst: 1.2,
@@ -27,6 +31,31 @@ const HAZE_RAMP: readonly number[] = [C.cyan, C.teal, C.jungle]
 const HAZE_EMIT = 0.25
 const JET_PX = 16
 const JET_EMIT = 0.15
+const NOVA_S = 20
+const NOVA_RISE_S = 1.5
+const NOVA_GLOW_PX = 9
+const NOVA_GLOW_EMIT = 1.4
+const NOVA_SHELL_PX = 16
+const NOVA_SHELL_EMIT = 0.45
+const NOVA_RAMP: readonly number[] = [C.ice, C.cyan, C.teal]
+const TYPE_IA_S = 1.6
+const TYPE_IA_PX = 9
+const TYPE_IA_EMIT = 2.4
+const DISRUPT_S = 20
+const FLARE_S = 0.6
+const STREAM_S = 3
+const STREAM_PX = 14
+const STREAM_BEND_PX = 4
+const STREAM_DENSITY = 0.6
+const STREAM_EMIT = 0.3
+const FLARE_PX = 6
+const FLARE_EMIT = 2.2
+const ACCRETION_GLOW_PX = 3
+const ACCRETION_GLOW_EMIT = 0.8
+const ACCRETION_DECAY = 5 / 3
+const ACCRETION_FLOOR = 0.02
+const FAST_S = 0.6
+const ANGLE_SALT = 0x5d1f
 
 export type Effect =
   | { kind: 'shockwave'; x: number; y: number; born: number; duration: number; maxRadius: number; color: number }
@@ -45,6 +74,17 @@ export type Effect =
   | { kind: 'shell'; x: number; y: number; born: number; duration: number; maxRadius: number }
   | { kind: 'haze'; x: number; y: number; born: number; duration: number; maxRadius: number }
   | { kind: 'jet'; x: number; y: number; born: number; duration: number; angle: number; holeId: number }
+  | { kind: 'nova'; x: number; y: number; born: number; duration: number; shellMax: number }
+  | { kind: 'typeIa'; x: number; y: number; born: number; duration: number }
+  | { kind: 'disruption'; x: number; y: number; born: number; duration: number; angle: number; streamS: number }
+
+export interface EffectContext {
+  fast: boolean
+  holeMass?: number | undefined
+}
+
+const NORMAL_EFFECTS: EffectContext = { fast: false }
+const LIMITED_KINDS: ReadonlySet<Effect['kind']> = new Set<Effect['kind']>(['nova', 'typeIa', 'disruption'])
 
 const RING_HALF_THICKNESS = 1.5
 const SHOCK_EMIT = 0.4
@@ -70,7 +110,44 @@ function progressOf(e: Effect, time: number): number {
   return p < 0 ? 0 : p > 1 ? 1 : p
 }
 
-export function effectsFor(event: SimEvent, born: number): Effect[] {
+function holeAngle(holeId: number): number {
+  return (2 * Math.PI * hash32(holeId, ANGLE_SALT)) / 4294967296
+}
+
+export function effectsFor(event: SimEvent, born: number, context: EffectContext = NORMAL_EFFECTS): Effect[] {
+  if (event.type === 'nova') {
+    return [
+      {
+        kind: 'nova',
+        x: event.x,
+        y: event.y,
+        born,
+        duration: context.fast ? FAST_S : NOVA_S,
+        shellMax: context.fast ? 0 : NOVA_SHELL_PX,
+      },
+    ]
+  }
+  if (event.type === 'typeIa') {
+    return [{ kind: 'typeIa', x: event.x, y: event.y, born, duration: context.fast ? FAST_S : TYPE_IA_S }]
+  }
+  if (event.type === 'blackHoleCapture') {
+    const tidal = (event as Partial<TidalFields> & typeof event).tidal
+    if (!isDisruption(tidal, context.holeMass)) {
+      return []
+    }
+    const angle = (event as Partial<TidalFields> & typeof event).angle ?? holeAngle(event.holeId)
+    return [
+      {
+        kind: 'disruption',
+        x: event.x,
+        y: event.y,
+        born,
+        duration: context.fast ? FLARE_S : DISRUPT_S,
+        angle,
+        streamS: context.fast ? 0 : STREAM_S,
+      },
+    ]
+  }
   if (event.type === 'starDied') {
     if (event.supernova) {
       return [
@@ -114,10 +191,30 @@ export class Effects {
     if (e.kind === 'jet') {
       this.removeWhere((other) => other.kind === 'jet' && other.holeId === e.holeId)
     }
+    if (LIMITED_KINDS.has(e.kind)) {
+      this.trimKind(e.kind, EFFECT_TYPE_CAP - 1)
+    }
     while (this.list.length >= EFFECT_CAP) {
       this.list.shift()
     }
     this.list.push(e)
+  }
+
+  private trimKind(kind: Effect['kind'], keep: number): void {
+    let count = 0
+    for (const other of this.list) {
+      if (other.kind === kind) {
+        count++
+      }
+    }
+    for (let i = 0; i < this.list.length && count > keep; ) {
+      if (this.list[i].kind === kind) {
+        this.list.splice(i, 1)
+        count--
+      } else {
+        i++
+      }
+    }
   }
 
   private removeWhere(predicate: (e: Effect) => boolean): void {
@@ -163,6 +260,15 @@ export class Effects {
           break
         case 'jet':
           drawJet(fb, e, p, sx, sy)
+          break
+        case 'nova':
+          drawNova(fb, e, p, sx, sy)
+          break
+        case 'typeIa':
+          drawTypeIa(fb, p, sx, sy)
+          break
+        case 'disruption':
+          drawDisruption(fb, e, time, sx, sy)
           break
       }
     }
@@ -326,6 +432,67 @@ function drawJet(fb: Framebuffer, e: Extract<Effect, { kind: 'jet' }>, p: number
     const tipY = Math.round(sy + dy * length * sign)
     line(fb, Math.round(sx + dx * 2 * sign), Math.round(sy + dy * 2 * sign), tipX, tipY, C.ice)
     emitDisc(fb, tipX, tipY, 2, C.ice, JET_EMIT * density)
+  }
+}
+
+function drawNova(fb: Framebuffer, e: Extract<Effect, { kind: 'nova' }>, p: number, sx: number, sy: number): void {
+  const age = p * e.duration
+  const rise = Math.min(1, age / Math.min(NOVA_RISE_S, e.duration))
+  const brighten = 1 - Math.pow(1 - rise, 3)
+  emitDisc(fb, sx, sy, NOVA_GLOW_PX, C.starYellow, NOVA_GLOW_EMIT * brighten * (1 - p))
+  if (e.shellMax > 0) {
+    const radius = Math.max(1, e.shellMax * (1 - Math.pow(1 - p, 2)))
+    ringDithered(fb, sx, sy, radius, 1 - p, NOVA_RAMP, p, NOVA_SHELL_EMIT * (1 - p))
+  }
+}
+
+function drawTypeIa(fb: Framebuffer, p: number, sx: number, sy: number): void {
+  const fade = 1 - p
+  emitDisc(fb, sx, sy, TYPE_IA_PX, C.white, TYPE_IA_EMIT * fade * fade)
+  const core = TYPE_IA_PX * 0.3 * fade
+  if (core >= MIN_FILL_RADIUS) {
+    fillCircle(fb, sx, sy, core, C.white)
+  }
+  ringDithered(fb, sx, sy, Math.max(1, TYPE_IA_PX * (0.4 + 0.6 * p)), fade, [C.starWhiteBlue], p, SHOCK_EMIT * fade)
+}
+
+function drawDisruption(fb: Framebuffer, e: Extract<Effect, { kind: 'disruption' }>, time: number, sx: number, sy: number): void {
+  const age = time - e.born
+  if (age < FLARE_S) {
+    const f = 1 - age / FLARE_S
+    emitDisc(fb, sx, sy, FLARE_PX, C.ice, FLARE_EMIT * f)
+    if (FLARE_PX * f >= MIN_FILL_RADIUS) {
+      fillCircle(fb, sx, sy, FLARE_PX * f * 0.4, C.white)
+    }
+  }
+  if (e.streamS > 0 && age > FLARE_S) {
+    const q = Math.min(1, (age - FLARE_S) / e.streamS)
+    drawStream(fb, sx, sy, e.angle, q)
+  }
+  const after = age - FLARE_S - e.streamS
+  if (e.streamS > 0 && after > 0) {
+    const fade = Math.min(1, Math.pow(1 + after, -ACCRETION_DECAY))
+    if (fade >= ACCRETION_FLOOR) {
+      emitDisc(fb, sx, sy, ACCRETION_GLOW_PX, C.cyan, ACCRETION_GLOW_EMIT * fade)
+    }
+  }
+}
+
+function drawStream(fb: Framebuffer, sx: number, sy: number, angle: number, q: number): void {
+  const dx = Math.cos(angle)
+  const dy = Math.sin(angle)
+  const samples = Math.ceil(q * STREAM_PX * 2)
+  for (let k = 0; k <= samples; k++) {
+    const s = k / Math.max(1, samples)
+    const along = STREAM_PX * (1 - s)
+    const bend = STREAM_BEND_PX * Math.sin(Math.PI * s)
+    const px = Math.round(sx + dx * along - dy * bend)
+    const py = Math.round(sy + dy * along + dx * bend)
+    if (px < 0 || py < 0 || px >= fb.width || py >= fb.height || STREAM_DENSITY <= bayer(px, py)) {
+      continue
+    }
+    fb.set(px, py, C.ice)
+    fb.emit(px, py, C.ice, STREAM_EMIT)
   }
 }
 

@@ -1,10 +1,14 @@
 import { ART_SCALE } from '../config'
 import { Bloom } from '../render/bloom'
+import { drawPairSuns } from '../render/pairs'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
-import { drawSystem, type SystemLabel } from '../render/planets'
+import { drawSystem, drawSystemBack, drawSystemFront, placeLabels as placeSystemLabels, type SystemLabel } from '../render/planets'
 import { Presenter } from '../render/present'
-import { generateSystem, planetState, type SystemSpec } from '../systems'
+import { generateSystem, lightOfLum, planetState, systemOfStar, systemReachWorld, type SystemSpec } from '../systems'
+import { orbitOf, regimeOf, PAIR_STAGE_CODE, type Regime } from '../systems/binary'
+import { pairCardLine } from '../ui/describe'
+import { companionRadius, pairDisplayOf, type PairDisplay } from '../systems/pairDisplay'
 
 const CLOCK_SPEED = 20
 const COLS = 3
@@ -25,6 +29,41 @@ const KUIPER_OUTER_FACTOR = 2
 interface Pick {
   spec: SystemSpec
   mass: number
+  pair?: PairDisplay
+  starId?: number
+}
+
+const PAIR_LAB_SEED = 1
+const PAIR_ID_START = 100
+const PAIR_MASS_A = 18
+const PAIR_MASS_B = 12
+const PAIR_FIT = 0.42
+const PAIR_RADIUS_PX = 2
+const REGIMES: readonly Regime[] = ['close', 'mid', 'wide']
+
+function pairRegimeParam(search: string): Regime | null {
+  const raw = new URLSearchParams(search).get('pair')
+  return REGIMES.find((regime) => regime === raw) ?? null
+}
+
+function pairExtent(spec: SystemSpec, pair: PairDisplay): number {
+  return Math.max(systemReachWorld(spec), pair.regime === 'close' ? 0 : companionRadius(pair), 1e-6)
+}
+
+function pickPairs(regime: Regime): Pick[] {
+  const picks: Pick[] = []
+  for (let id = PAIR_ID_START; picks.length < CELLS; id++) {
+    if (regimeOf(PAIR_LAB_SEED, id) !== regime) {
+      continue
+    }
+    const orbit = orbitOf(PAIR_LAB_SEED, id)
+    const pair = pairDisplayOf(PAIR_LAB_SEED, id, PAIR_STAGE_CODE.pair, PAIR_MASS_A, PAIR_MASS_B, orbit.a0)
+    if (pair === null) {
+      continue
+    }
+    picks.push({ spec: systemOfStar(PAIR_LAB_SEED, id), mass: PAIR_MASS_A + PAIR_MASS_B, pair, starId: id })
+  }
+  return picks
 }
 
 interface Cell extends Pick {
@@ -55,6 +94,10 @@ function pickSystems(): Pick[] {
 }
 
 function captionText(pick: Pick): string {
+  if (pick.pair !== undefined) {
+    const planets = pick.spec.planets.filter((p) => planetState(p, pick.mass).cls !== 'lava')
+    return [pick.spec.designation, pairCardLine(pick.pair), `${planets.length} planets listed`].join('\n')
+  }
   const hz = pick.spec.planets.find((p) => planetState(p, pick.mass).inHabitableZone)
   return [
     pick.spec.designation,
@@ -76,7 +119,9 @@ export function runSystemsLab(): void {
   overlay.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;'
   document.body.appendChild(overlay)
 
-  const cells: Cell[] = pickSystems().map((pick) => {
+  const pairRegime = pairRegimeParam(location.search)
+  const picks = pairRegime === null ? pickSystems() : pickPairs(pairRegime)
+  const cells: Cell[] = picks.map((pick) => {
     const caption = document.createElement('div')
     caption.style.cssText = `position:absolute;white-space:pre;font:${CAPTION_FONT};color:${CAPTION_COLOR};`
     caption.textContent = captionText(pick)
@@ -115,17 +160,39 @@ export function runSystemsLab(): void {
       cell.row = Math.floor(i / COLS)
       cell.cx = (cell.col + 0.5) * cellW
       cell.cy = (cell.row + 0.5) * cellH + CAPTION_TOP_ART / 2
-      const extent = Math.max(outerX(cell.spec) * KUIPER_OUTER_FACTOR, 1e-6)
-      cell.ppw = (Math.min(cellW, cellH) * FIT_FRACTION) / extent
+      if (cell.pair !== undefined) {
+        cell.ppw = (Math.min(cellW, cellH) * PAIR_FIT) / pairExtent(cell.spec, cell.pair)
+      } else {
+        const extent = Math.max(outerX(cell.spec) * KUIPER_OUTER_FACTOR, 1e-6)
+        cell.ppw = (Math.min(cellW, cellH) * FIT_FRACTION) / extent
+      }
       cell.caption.style.left = `${(cell.col * cellW + CAPTION_PAD_ART) * ART_SCALE}px`
       cell.caption.style.top = `${(cell.row * cellH + CAPTION_PAD_ART) * ART_SCALE}px`
     })
+  }
+
+  const drawPairCell = (cell: Cell, pair: PairDisplay, t: number): void => {
+    const light = lightOfLum(pair.lum)
+    drawSystemBack(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, 1, pair)
+    drawPairSuns(fb, cell.cx, cell.cy, cell.ppw, pair, PAIR_RADIUS_PX, t, cell.starId ?? PAIR_ID_START, t, 1)
+    const candidates: { label: SystemLabel; radius: number }[] = []
+    drawSystemFront(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, t, 1, {
+      emissive: true,
+      labels: candidates,
+      visibility: null,
+      pair,
+    })
+    placeLabels(cell, placeSystemLabels(candidates))
   }
 
   const frame = (now: number): void => {
     const t = (now / 1000) * CLOCK_SPEED
     fb.clear(C.void)
     for (const cell of cells) {
+      if (cell.pair !== undefined) {
+        drawPairCell(cell, cell.pair, t)
+        continue
+      }
       placeLabels(cell, drawSystem(fb, cell.cx, cell.cy, cell.ppw, cell.spec, cell.mass, t, { labels: true, emissive: true }))
     }
     bloom.process(fb, 1)

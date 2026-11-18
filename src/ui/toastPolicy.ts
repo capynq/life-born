@@ -3,6 +3,8 @@ import { Kind } from '../sim/bodies'
 import type { Census } from './census'
 import type { KeyValueStorage } from './onboarding'
 import type { GalaxyEvent } from '../galaxies/tracker'
+import type { TidalFields } from '../features/binaries'
+import { isDisruption } from '../systems/pairDisplay'
 import { say, type Message } from './messages'
 
 export const TOAST_RATE_MS = 5000
@@ -11,8 +13,14 @@ export class ToastPolicy {
   private readonly announced = new Set<string>()
   private readonly lastShown = new Map<string, number>()
 
-  onEvent(e: SimEvent, now: number): Message[] {
+  onEvent(e: SimEvent, now: number, holeMass?: number): Message[] {
     switch (e.type) {
+      case 'nova':
+        return this.once('firstNova', say('firstNova'))
+      case 'typeIa':
+        return this.limited('typeIa', now, say('typeIa'))
+      case 'blackHoleCapture':
+        return isDisruption((e as Partial<TidalFields>).tidal, holeMass) ? this.once('firstTidal', say('firstTidal')) : []
       case 'starCollision': {
         const messages = this.limited('starCollision', now, say('starCollision'))
         if (e.remnantKind === Kind.BlackHole) {
@@ -32,6 +40,18 @@ export class ToastPolicy {
         return this.limited('bang', now, say('bang'))
       case 'inflationEnd':
         return this.limited('inflationEnd', now, say('inflationEnd'))
+    }
+    return []
+  }
+
+  onPairs(frame: { count: number; pairStage: ArrayLike<number> }): Message[] {
+    if (this.announced.has('firstBinary')) {
+      return []
+    }
+    for (let i = 0; i < frame.count; i++) {
+      if (frame.pairStage[i] > 0) {
+        return this.once('firstBinary', say('firstBinary'))
+      }
     }
     return []
   }

@@ -2,13 +2,14 @@ import { Kind } from '../sim/bodies'
 import type { GalaxyEvent } from '../galaxies/tracker'
 import type { FeedRecord } from '../worker/feed'
 import { formatAge } from './describe'
+import { isDisruption } from '../systems/pairDisplay'
 import { planetLossMessage, say, type Message, type MessageKey } from './messages'
 
 export type FeedTier = 'critical' | 'notable' | 'routine'
 export type FeedFilter = 'critical' | 'notable' | 'all'
 export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
 export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
-export type BurstKey = 'starBorn' | 'jet' | 'cap'
+export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova'
 
 export const FEED_FILTERS: readonly FeedFilter[] = ['critical', 'notable', 'all']
 export const FEED_CAPACITY = 400
@@ -21,6 +22,7 @@ const BURST_LABEL: Record<BurstKey, (count: number) => string> = {
   starBorn: (n) => `${n} stars ignite`,
   jet: (n) => `${n} black hole jets fire`,
   cap: (n) => say('gasRoomBurst', n).text,
+  nova: (n) => say('novaBurst', n).text,
 }
 
 export function passesFilter(filter: FeedFilter, tier: FeedTier): boolean {
@@ -40,6 +42,7 @@ export interface BodyPoint {
   y: number
   kind: number
   sysId: number
+  mass?: number | undefined
 }
 
 export interface FeedWorld {
@@ -61,6 +64,7 @@ export interface FeedDraft {
   x?: number | undefined
   y?: number | undefined
   burst?: BurstKey | undefined
+  firstKey?: string | undefined
   source: FeedSource
 }
 
@@ -87,8 +91,9 @@ interface RecordRule {
 
 const RECORD_RULES: readonly RecordRule[] = [
   { tier: 'critical', when: (r) => r.type === 'starDied' && (r.extra?.end === 'blackHole' || r.extra?.supernova === true) },
-  { tier: 'critical', when: (r) => r.type === 'blackHoleCapture' },
+  { tier: 'critical', when: (r) => r.type === 'typeIa' },
   { tier: 'critical', when: (r, w) => r.type === 'planetStripped' && w.systemHabitable(r.subjectId) },
+  { tier: 'notable', when: (r) => r.type === 'blackHoleCapture' || r.type === 'pairBroken' },
   { tier: 'notable', when: (r) => r.type === 'starDied' || r.type === 'starCollision' || r.type === 'planetStripped' },
   { tier: 'notable', when: (r, w) => r.type === 'rogueAbsorbed' && isStellar(w.bodyAt(r.otherId)?.kind) },
 ]
@@ -107,6 +112,12 @@ const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'galaxyMerging',
   'galaxyDispersed',
   'temperateHabitable',
+  'nova',
+  'typeIa',
+  'tidalDisruption',
+  'firstNova',
+  'firstTidal',
+  'firstBinary',
 ])
 const TOAST_TIER: Partial<Record<MessageKey, FeedTier>> = { bang: 'notable', inflationEnd: 'notable' }
 
@@ -139,12 +150,6 @@ function starSubject(id: number): FeedSubject {
   return { kind: 'star', id }
 }
 
-const PLACEHOLDER_TEXT = {
-  nova: 'A white dwarf flares as a nova.',
-  typeIa: 'A white dwarf ends in a Type Ia supernova.',
-  pairBroken: 'A binary pair comes apart.',
-} as const
-
 export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; subject: FeedSubject; burst?: BurstKey } {
   switch (r.type) {
     case 'starBorn':
@@ -156,8 +161,11 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
       const text = r.extra?.remnantKind === Kind.BlackHole ? say('mergeBlackHole').text : say('starCollision').text
       return { text, subject: typeof remnant === 'number' && remnant >= 0 ? starSubject(remnant) : noSubject() }
     }
-    case 'blackHoleCapture':
-      return { text: say('blackHoleSwallows').text, subject: starSubject(r.subjectId) }
+    case 'blackHoleCapture': {
+      const holeMass = w.bodyAt(r.subjectId)?.mass
+      const key = isDisruption(typeof r.extra?.tidal === 'boolean' ? r.extra.tidal : undefined, holeMass) ? 'tidalDisruption' : 'blackHoleSwallows'
+      return { text: say(key).text, subject: starSubject(r.subjectId) }
+    }
     case 'blackHoleJet':
       return { text: say('blackHoleJet').text, subject: starSubject(r.subjectId), burst: 'jet' }
     case 'planetStripped': {
@@ -175,11 +183,11 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     case 'capGrew':
       return { text: say('gasRoom', r.value).text, subject: noSubject(), burst: 'cap' }
     case 'nova':
-      return { text: PLACEHOLDER_TEXT.nova, subject: starSubject(r.subjectId) }
+      return { text: say('nova').text, subject: starSubject(r.subjectId), burst: 'nova' }
     case 'typeIa':
-      return { text: PLACEHOLDER_TEXT.typeIa, subject: starSubject(r.subjectId) }
+      return { text: say('typeIa').text, subject: starSubject(r.subjectId) }
     case 'pairBroken':
-      return { text: PLACEHOLDER_TEXT.pairBroken, subject: starSubject(r.subjectId) }
+      return { text: say('pairBroken').text, subject: starSubject(r.subjectId) }
   }
 }
 
@@ -190,6 +198,7 @@ export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
     text: made.text,
     subject: made.subject,
     burst: made.burst,
+    firstKey: r.type === 'nova' ? `nova:${r.subjectId}` : undefined,
     time: r.time,
     x: r.x,
     y: r.y,
@@ -243,6 +252,7 @@ export function worldDraft(planetName: string, sysId: number, planetIndex: numbe
 export class FeedLog {
   private readonly items: FeedEntry[] = []
   private nextId = 1
+  private readonly seenKeys = new Set<string>()
   private unreadCount = 0
   private opened = false
 
@@ -268,6 +278,9 @@ export class FeedLog {
   }
 
   push(draft: FeedDraft): FeedEntry {
+    if (draft.firstKey !== undefined) {
+      draft = { ...draft, tier: this.firstSeen(draft.firstKey) ? draft.tier : 'notable' }
+    }
     if (draft.burst !== undefined) {
       const merged = this.merge(draft, draft.burst)
       if (merged !== null) {
@@ -291,6 +304,14 @@ export class FeedLog {
     return entry
   }
 
+  private firstSeen(key: string): boolean {
+    if (this.seenKeys.has(key)) {
+      return true
+    }
+    this.seenKeys.add(key)
+    return false
+  }
+
   private merge(draft: FeedDraft, burst: BurstKey): FeedEntry | null {
     let index = -1
     for (let i = this.items.length - 1; i >= 0; i--) {
@@ -308,6 +329,7 @@ export class FeedLog {
     const hasSubject = draft.subject.kind !== 'none'
     const entry: FeedEntry = {
       ...prev,
+      tier: TIER_RANK[draft.tier] > TIER_RANK[prev.tier] ? draft.tier : prev.tier,
       text: BURST_LABEL[burst](count),
       time: draft.time,
       count,
