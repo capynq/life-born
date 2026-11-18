@@ -6,7 +6,7 @@ import { CONTROLS } from '../src/ui/help'
 import { Milestones } from '../src/ui/milestones'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, parseSettings, saveSettings, updateSettings } from '../src/ui/settings'
 import type { KeyValueStorage } from '../src/ui/onboarding'
-import { CLOSE_TURN_STEP_RAD, CloseGlide, cardCloseStep, hidesFocusTip, keyTurn, settledTurn, turnedViewLon, type CloseBody } from '../src/render/closeup'
+import { CLOSE_TURN_STEP_RAD, CloseGlide, cardCloseStep, hidesFocusTip, keyTurn, settledTurn, turnedViewLon, type CloseBody, type TipBody } from '../src/render/closeup'
 import { CloseRigs, buildCloseScene } from '../src/render/closeScene'
 import { generateSystem, starSystemSeed } from '../src/systems'
 
@@ -110,6 +110,15 @@ describe('focus tooltip', () => {
     expect(hidesFocusTip(focus, { starId: 7, planetIndex: 3, moonIndex: null }, true)).toBe(false)
     expect(hidesFocusTip(focus, { starId: 7, planetIndex: 2, moonIndex: 0 }, true)).toBe(false)
     expect(hidesFocusTip(null, { starId: 7, planetIndex: 2, moonIndex: null }, true)).toBe(false)
+  })
+
+  test('hides a focused star tip during a star glide and keeps other star and planet tips', () => {
+    const star: TipBody = { starId: 7, planetIndex: null, moonIndex: null }
+    expect(hidesFocusTip(star, { starId: 7, planetIndex: null, moonIndex: null }, true)).toBe(true)
+    expect(hidesFocusTip(star, { starId: 7, planetIndex: null, moonIndex: null }, false)).toBe(false)
+    expect(hidesFocusTip(star, { starId: 8, planetIndex: null, moonIndex: null }, true)).toBe(false)
+    expect(hidesFocusTip(star, { starId: 7, planetIndex: 2, moonIndex: null }, true)).toBe(false)
+    expect(hidesFocusTip(focus, { starId: 7, planetIndex: null, moonIndex: null }, true)).toBe(false)
   })
 })
 

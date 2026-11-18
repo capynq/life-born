@@ -253,10 +253,16 @@ export function settledTurn(viewLon: number, inLock: boolean, gliding: boolean):
   return inLock || gliding ? viewLon : 0
 }
 
-export function isFocusBody(focus: CloseBody | null, starId: number, planetIndex: number, moonIndex: number | null): boolean {
+export interface TipBody {
+  starId: number
+  planetIndex: number | null
+  moonIndex: number | null
+}
+
+export function isFocusBody(focus: TipBody | null, starId: number, planetIndex: number | null, moonIndex: number | null): boolean {
   return focus !== null && focus.starId === starId && focus.planetIndex === planetIndex && focus.moonIndex === moonIndex
 }
 
-export function hidesFocusTip(focus: CloseBody | null, hit: { starId: number; planetIndex: number; moonIndex: number | null }, closing: boolean): boolean {
-  return closing && isFocusBody(focus, hit.starId, hit.planetIndex, hit.moonIndex)
+export function hidesFocusTip(focus: TipBody | null, hit: TipBody, gliding: boolean): boolean {
+  return gliding && isFocusBody(focus, hit.starId, hit.planetIndex, hit.moonIndex)
 }

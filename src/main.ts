@@ -18,6 +18,7 @@ import {
   lostBodyExit,
   hidesFocusTip,
   keyTurn,
+  type TipBody,
   moonBasePx,
   settledTurn,
   stopOf,
@@ -438,6 +439,7 @@ function start(): void {
   const closeRigs = new CloseRigs()
   let lockWas = false
   let lastFollowKey: string | null = null
+  let transferUntil = 0
   let focusScreen: { x: number; y: number } | null = null
   const closeHints = new CloseHints(storage, (text) => {
     toasts.hint(text)
@@ -802,6 +804,10 @@ function start(): void {
 
   const bodyOfSelection = (): CloseBody | null =>
     selection.id === null || planetSel === null ? null : { starId: selection.id, planetIndex: planetSel.index, moonIndex: planetSel.moon }
+
+  const starOfSelection = (): TipBody | null => (selection.id === null || planetSel !== null ? null : { starId: selection.id, planetIndex: null, moonIndex: null })
+
+  const glidingToward = (at: number): boolean => (glide.active && glideToStar) || at < transferUntil
 
   const bodyKey = (b: CloseBody): string => (b.moonIndex === null ? `p${b.starId}:${b.planetIndex}` : `m${b.starId}:${b.planetIndex}:${b.moonIndex}`)
 
@@ -1640,6 +1646,9 @@ function start(): void {
             ty = focusAt.y
             key = bodyKey(body)
           }
+          if (key !== lastFollowKey) {
+            transferUntil = at + followHandoffMs
+          }
           lastFollowKey = key
           followCentre.follow(key, tx, ty, camera, at, followHandoffMs)
         }
@@ -1795,18 +1804,22 @@ function start(): void {
           )
           hover = hovered.marker
           const hitMoon = hit.kind === 'moon' ? hit.moonIndex : null
-          if (hidesFocusTip(bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeGlide.active || inCloseLock())) {
+          if (hidesFocusTip(bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeGlide.active || inCloseLock() || glidingToward(at))) {
             tooltip.hide()
           } else {
             tooltip.show(hovered.name, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
           }
         } else if (hit !== null) {
           hover = bodyMarker(view, hit.index, realTime)
-          tooltip.show(
-            describeBody(frame.kind[hit.index], frame.mass[hit.index], frame.flags[hit.index]),
-            pointer.x * ART_SCALE,
-            pointer.y * ART_SCALE,
-          )
+          if (hidesFocusTip(starOfSelection(), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, glidingToward(at))) {
+            tooltip.hide()
+          } else {
+            tooltip.show(
+              describeBody(frame.kind[hit.index], frame.mass[hit.index], frame.flags[hit.index]),
+              pointer.x * ART_SCALE,
+              pointer.y * ART_SCALE,
+            )
+          }
         } else {
           tooltip.hide()
         }
