@@ -16,6 +16,18 @@ export interface CrumbSource {
 
 export const UNIVERSE_LABEL = 'Universe'
 
+export type CrumbAction = CrumbLevel | 'toSystem' | 'toPlanetClose'
+
+export function crumbAction(level: CrumbLevel, state: { inClose: boolean; fromMoon: boolean }): CrumbAction {
+  if (level === 'star' && state.inClose) {
+    return 'toSystem'
+  }
+  if (level === 'planet' && state.fromMoon) {
+    return 'toPlanetClose'
+  }
+  return level
+}
+
 export function breadcrumbParts(source: CrumbSource): Crumb[] {
   const parts: Crumb[] = []
   if (source.galaxy === null && source.star === null && source.planet === null && source.moon === null) {

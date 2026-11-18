@@ -15,9 +15,12 @@ import {
   familyZoom,
   lockedMaxZoom,
   lostBodyExit,
+  hidesFocusTip,
+  keyTurn,
   moonBasePx,
-  onCloseDrag,
+  settledTurn,
   stopOf,
+  turnedViewLon,
   wheelLockAction,
   type CloseBody,
   type CloseTarget,
@@ -39,7 +42,8 @@ import type { FrameData } from './worker/protocol'
 import { Hud } from './ui/hud'
 import { attachInput, startsUniverse } from './ui/input'
 import { parseParams, parseThreads, parseWorldParams, syncSeedUrl } from './ui/params'
-import { Breadcrumb, breadcrumbParts, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
+import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
+import { CloseHints } from './ui/closeHints'
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
 import { runProfileLab } from './bench/profileLab'
 import { runGravityLab } from './bench/gravityLab'
@@ -48,9 +52,9 @@ import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor } from './render/effects'
 import { HabitabilityCache, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, isHabitable, summarizeStar, type WorldCandidate } from './render/planetOverlay'
-import { actionForKey, allowedWhileHelp, escapeStep, type Action } from './ui/actions'
+import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
 import { onMotionChange, reducedMotion } from './ui/motion'
-import { SettingsPanel } from './ui/settings'
+import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
 import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, planetCardLines, rogueCardLines, systemSummary } from './ui/describe'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
@@ -89,12 +93,12 @@ import { Selection, indexOfId, lockFollowBody, retarget } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
-import { BIG_BANG, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
+import { BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
 
 const FIT_FRACTION = 0.45
 const SINGULARITY_TIP = 'The Singularity · click to begin'
-const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD }
+const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 const STAR_FLASH_RADIUS = 12
 const STAR_FLASH_DURATION = 0.9
 const COLLISION_FLASH_RADIUS = 16
@@ -301,6 +305,12 @@ function start(): void {
         glideToPlanet()
       }
     },
+    onCloseButton: () => {
+      closeButtonPress()
+    },
+    onToggleClouds: () => {
+      setClouds(!cloudsOn)
+    },
     onBack: () => {
       if (selection.id !== null) {
         if (planetGlideZoom !== null) {
@@ -400,6 +410,8 @@ function start(): void {
   let closeBody: CloseBody | null = null
   let closeGoal: CloseBody | null = null
   let closeGoalStop: Stop = 'system'
+  let closeTurn = 0
+  let cloudsOn = loadSettings(storage).clouds
   const closeFixed = { x: 0, y: 0 }
   const focusAt = { x: 0, y: 0 }
   const closeGlide = new CloseGlide()
@@ -407,7 +419,21 @@ function start(): void {
   let lockWas = false
   let lastFollowKey: string | null = null
   let focusScreen: { x: number; y: number } | null = null
-  const onCloseupBlocked = (): void => {}
+  const closeHints = new CloseHints(storage, (text) => {
+    toasts.hint(text)
+  })
+  const onCloseupBlocked = (): void => {
+    closeHints.fire('wheelBlocked')
+  }
+  const setClouds = (on: boolean): void => {
+    cloudsOn = on
+    updateSettings(storage, { clouds: on })
+  }
+  const closeRadius = (): number => {
+    const b = bodyOfSelection()
+    const target = b === null ? null : closeTargetOf(b)
+    return target === null ? 0 : bodyRadiusPx(target.basePx, camera.zoom)
+  }
   let galaxyMissingSince: number | null = null
   let planetMissingSince: number | null = null
   let followHintShown = false
@@ -544,7 +570,15 @@ function start(): void {
     if (starId === null) {
       return
     }
-    if (level === 'star') {
+    const stop = currentStop()
+    const action = crumbAction(level, { inClose: stop === 'close', fromMoon: planetSel !== null && planetSel.moon !== null && stop === 'close' })
+    if (action === 'toSystem') {
+      leaveTo('system')
+    } else if (action === 'toPlanetClose' && planetSel !== null) {
+      const planetIndex = planetSel.index
+      selectPlanet(starId, planetIndex, planetSel.name)
+      closeInto({ starId, planetIndex, moonIndex: null })
+    } else if (level === 'star') {
       selectStar(starId)
       dive()
     } else if (level === 'planet' && planetSel !== null) {
@@ -790,6 +824,8 @@ function start(): void {
       time: systemTime,
       viewW: camera.viewW,
       viewH: camera.viewH,
+      viewLon: closeTurn,
+      clouds: cloudsOn,
     })
   }
 
@@ -963,6 +999,14 @@ function start(): void {
     leaveTo(to)
   }
 
+  const closeButtonPress = (): void => {
+    if (currentStop() === 'close') {
+      leaveTo('system')
+      return
+    }
+    diveIn()
+  }
+
   const settleGlide = (): void => {
     feedGoal = null
     planetGlideZoom = null
@@ -1124,6 +1168,9 @@ function start(): void {
       case 'diveOut':
         backOutStep()
         break
+      case 'clouds':
+        setClouds(!cloudsOn)
+        break
       case 'help':
         help.toggle()
         break
@@ -1202,7 +1249,7 @@ function start(): void {
   attachInput(canvas, {
     onPan: (dx, dy) => {
       if (inCloseLock()) {
-        onCloseDrag(dx, dy)
+        closeTurn = turnedViewLon(closeTurn, dx, closeRadius())
         return
       }
       bangFx.cancelDolly()
@@ -1278,6 +1325,13 @@ function start(): void {
       }
     },
     panBlocked: () => help.isOpen,
+    turnKey: (key) => {
+      if (help.isOpen || !inCloseLock() || (key !== 'ArrowLeft' && key !== 'ArrowRight')) {
+        return false
+      }
+      closeTurn = keyTurn(closeTurn, key === 'ArrowRight' ? 1 : -1)
+      return true
+    },
   })
 
   let lastFrameMs = performance.now()
@@ -1479,6 +1533,7 @@ function start(): void {
         startClose(null, camera.systemViewZoom(), 'system')
       }
       lockWas = lockNow
+      closeTurn = settledTurn(closeTurn, lockNow, closeGlide.active)
       if (closeGlide.active) {
         if (closeGoal !== null) {
           followCentre.adopt(bodyKey(closeGoal))
@@ -1553,6 +1608,8 @@ function start(): void {
               planet.moons.map((m) => m.name),
             )
           }
+          const stopNow = currentStop()
+          card.setCloseUp({ ...closeButtonFor(stopNow), inClose: stopNow === 'close', clouds: cloudsOn })
           card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), planetSel.index, planetInfo.tempK)
           drawnOffsetInto(portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
           if (!inCloseLock()) {
@@ -1683,7 +1740,12 @@ function start(): void {
             hit.kind === 'moon' ? hit.moonIndex : null,
           )
           hover = hovered.marker
-          tooltip.show(hovered.name, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+          const hitMoon = hit.kind === 'moon' ? hit.moonIndex : null
+          if (hidesFocusTip(bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeGlide.active || inCloseLock())) {
+            tooltip.hide()
+          } else {
+            tooltip.show(hovered.name, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+          }
         } else if (hit !== null) {
           hover = bodyMarker(view, hit.index, realTime)
           tooltip.show(
@@ -1779,6 +1841,10 @@ function start(): void {
     })
     if (feed.isOpen) {
       milestones.markDone('log')
+    }
+    if (!closeGlide.active && currentStop() === 'close') {
+      closeHints.fire('firstClose')
+      milestones.notify('closeup', at)
     }
     onboarding.notify('tick', at)
     milestones.notify('tick', at)

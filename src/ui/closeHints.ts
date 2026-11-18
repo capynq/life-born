@@ -1,0 +1,34 @@
+import { say } from './messages'
+import type { KeyValueStorage } from './onboarding'
+
+export const CLOSE_HINT_PREFIX = 'lifeborn.closeHint.'
+
+export type CloseHintId = 'wheelBlocked' | 'firstClose'
+
+const HINT_TEXT: Record<CloseHintId, () => string> = {
+  wheelBlocked: () => say('closeWheelBlocked').text,
+  firstClose: () => say('closeFirstHint').text,
+}
+
+export class CloseHints {
+  private readonly fired = new Set<CloseHintId>()
+
+  constructor(
+    private readonly store: KeyValueStorage,
+    private readonly show: (text: string) => void,
+  ) {}
+
+  fire(id: CloseHintId): boolean {
+    if (this.fired.has(id)) {
+      return false
+    }
+    this.fired.add(id)
+    const key = CLOSE_HINT_PREFIX + id
+    if (this.store.get(key) !== null) {
+      return false
+    }
+    this.store.set(key, 'shown')
+    this.show(HINT_TEXT[id]())
+    return true
+  }
+}

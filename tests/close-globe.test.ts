@@ -414,3 +414,11 @@ describe('CloseGlobe view longitude', () => {
     expect(globe.draw(fb, 125, 125, R, slot, lightAt(30), 0, { viewLon: 0.7 })).toBe(true)
   })
 })
+
+describe('cloud toggle', () => {
+  test('clouds on is the default and clouds off draws a different frame', () => {
+    const on = digestFrames('temperate', 3, 30, 30, 0.37, { clouds: true })
+    expect(on).toBe(GOLDEN_HEAD[0][5])
+    expect(digestFrames('temperate', 3, 30, 30, 0.37, { clouds: false })).not.toBe(on)
+  })
+})

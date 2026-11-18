@@ -230,4 +230,24 @@ export function doubleClickStep(target: DoubleClickTarget): 'close' | 'dive' | '
   return target === 'none' ? 'back' : 'ignore'
 }
 
-export function onCloseDrag(_dx: number, _dy: number): void {}
+export const CLOSE_TURN_STEP_RAD = 0.05
+
+export function turnedViewLon(viewLon: number, dx: number, radiusPx: number): number {
+  return radiusPx > 0 ? viewLon + dx / radiusPx : viewLon
+}
+
+export function keyTurn(viewLon: number, direction: 1 | -1): number {
+  return viewLon + direction * CLOSE_TURN_STEP_RAD
+}
+
+export function settledTurn(viewLon: number, inLock: boolean, gliding: boolean): number {
+  return inLock || gliding ? viewLon : 0
+}
+
+export function isFocusBody(focus: CloseBody | null, starId: number, planetIndex: number, moonIndex: number | null): boolean {
+  return focus !== null && focus.starId === starId && focus.planetIndex === planetIndex && focus.moonIndex === moonIndex
+}
+
+export function hidesFocusTip(focus: CloseBody | null, hit: { starId: number; planetIndex: number; moonIndex: number | null }, closing: boolean): boolean {
+  return closing && isFocusBody(focus, hit.starId, hit.planetIndex, hit.moonIndex)
+}

@@ -35,6 +35,8 @@ export const MESSAGE_TEXT = {
   temperateHabitable: () => 'A temperate world in the habitable zone · a place life could start',
   lavaWorld: () => 'A lava world is scorched by its star',
   overlayRings: () => 'Green rings mark stars with habitable worlds',
+  closeWheelBlocked: () => 'Select a planet, then keep zooming to see its surface',
+  closeFirstHint: () => 'Drag to turn · Backspace steps out · Esc back to the system',
 } as const
 
 export type MessageKey = keyof typeof MESSAGE_TEXT

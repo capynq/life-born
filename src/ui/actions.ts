@@ -1,3 +1,5 @@
+import type { Stop } from '../render/closeup'
+
 export type Action =
   | 'pause'
   | 'slower'
@@ -11,6 +13,7 @@ export type Action =
   | 'deselect'
   | 'diveIn'
   | 'diveOut'
+  | 'clouds'
   | 'planetOverlay'
   | 'nextWorld'
   | 'eventLog'
@@ -22,6 +25,15 @@ export type Action =
 export interface ActionLabel {
   label: string
   hotkey: string
+}
+
+export interface CloseButton {
+  label: string
+  chip: string
+}
+
+export function closeButtonFor(stop: Stop): CloseButton {
+  return stop === 'close' ? { label: 'Back to system', chip: 'Esc' } : { label: 'Close-up', chip: 'Enter' }
 }
 
 export interface EscapeState {
@@ -80,6 +92,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['Escape', 'deselect'],
   ['Enter', 'diveIn'],
   ['Backspace', 'diveOut'],
+  ['c', 'clouds'],
+  ['C', 'clouds'],
   ['p', 'planetOverlay'],
   ['P', 'planetOverlay'],
   ['n', 'nextWorld'],
@@ -111,6 +125,7 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   deselect: { label: 'Deselect', hotkey: 'Esc' },
   diveIn: { label: 'Dive in', hotkey: 'Enter' },
   diveOut: { label: 'Zoom back out', hotkey: 'Backspace' },
+  clouds: { label: 'Clouds', hotkey: 'C' },
   planetOverlay: { label: 'Planets overlay', hotkey: 'P' },
   nextWorld: { label: 'Next habitable world', hotkey: 'N' },
   eventLog: { label: 'Event log', hotkey: 'L' },

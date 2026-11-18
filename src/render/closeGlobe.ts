@@ -55,6 +55,7 @@ export interface CloseGlobeOptions {
 export interface CloseDrawOptions {
   overlay?: BodyOverlay
   viewLon?: number
+  clouds?: boolean
 }
 
 export interface CloseGlobeStats {
@@ -192,6 +193,7 @@ interface FrameKey {
   angle: number
   season: number
   cloud: number
+  clouds: boolean
   overlay: number
   level: number
   phaseX: number
@@ -313,7 +315,8 @@ export class CloseGlobe {
     const shearQ = Math.round(shearRate * R)
     const angleQ = Math.round((Math.atan2(light.y, light.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const season = Math.round(slot.orbitSeasonAt(time) * SEASON_STEPS)
-    const cloud = climate === undefined ? -1 : Math.floor((time / day) * CLOUD_BUCKETS_PER_DAY)
+    const clouds = options.clouds ?? true
+    const cloud = climate === undefined || !clouds ? -1 : Math.floor((time / day) * CLOUD_BUCKETS_PER_DAY)
     const key: FrameKey = {
       surface,
       climate,
@@ -327,6 +330,7 @@ export class CloseGlobe {
       angle: angleQ,
       season,
       cloud,
+      clouds,
       overlay: this.overlayVersion,
       level: map.width,
       phaseX: ix & 3,
@@ -488,7 +492,7 @@ export class CloseGlobe {
     s.code = map.code
     s.cols = surface.cols
     s.rows = surface.rows
-    s.cloud = climate === undefined ? undefined : cloudCover(surface, climate, time, day)
+    s.cloud = climate === undefined || !key.clouds ? undefined : cloudCover(surface, climate, time, day)
     s.ramp = climate === undefined ? TERRAIN_RAMP_FLAT : CELL_RAMP_FLAT
     s.night = climate === undefined ? TERRAIN_NIGHT : CELL_NIGHT
     s.splash = surface.splash
@@ -910,6 +914,7 @@ function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.angle === b.angle &&
     a.season === b.season &&
     a.cloud === b.cloud &&
+    a.clouds === b.clouds &&
     a.overlay === b.overlay &&
     a.level === b.level &&
     a.phaseX === b.phaseX &&

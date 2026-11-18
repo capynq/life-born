@@ -3,8 +3,8 @@ import type { HintLine } from './onboarding'
 export const STAR_PROMPT_AFTER_MS = 40000
 export const PROMPT_HOLD_MS = 10000
 
-export type MilestoneSignal = 'bang' | 'star' | 'galaxy' | 'habitable' | 'logBadge' | 'tick'
-export type FirstKind = 'star' | 'galaxy' | 'habitable'
+export type MilestoneSignal = 'bang' | 'star' | 'galaxy' | 'habitable' | 'closeup' | 'logBadge' | 'tick'
+export type FirstKind = 'star' | 'galaxy' | 'habitable' | 'closeup'
 
 export const PROMPT_TEXT = {
   stars: 'Stars take a while · ] speeds time up',
@@ -58,6 +58,8 @@ export class Milestones {
       if (this.prompt('habitable')) {
         this.pendingPulse = 'nextWorld'
       }
+    } else if (signal === 'closeup') {
+      this.first('closeup', now)
     } else if (signal === 'logBadge') {
       this.prompt('log')
     }

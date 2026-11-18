@@ -11,6 +11,7 @@ export interface InputHandlers {
   onHoverEnd(): void
   onKey(key: string): void
   panBlocked?(): boolean
+  turnKey?(key: string): boolean
 }
 
 const DRAG_THRESHOLD_CSS_PX = 4
@@ -271,6 +272,10 @@ export function attachInput(canvas: HTMLCanvasElement, handlers: InputHandlers):
       return
     }
     if (isArrowKey(event.key)) {
+      if (handlers.turnKey?.(event.key) === true) {
+        event.preventDefault()
+        return
+      }
       if (handlers.panBlocked?.() !== true) {
         event.preventDefault()
         arrows.press(event.key)

@@ -9,9 +9,10 @@ export const DEFAULT_UI_SCALE = 1
 export interface Settings {
   uiScale: number
   motion: MotionSetting
+  clouds: boolean
 }
 
-export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto' }
+export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto', clouds: true }
 
 export interface StatsControl {
   get(): boolean
@@ -38,6 +39,7 @@ export function parseSettings(raw: string | null): Settings {
     return {
       uiScale: UI_SCALES.includes(data?.uiScale as number) ? (data?.uiScale as number) : DEFAULT_UI_SCALE,
       motion: MOTION_SETTINGS.includes(data?.motion as MotionSetting) ? (data?.motion as MotionSetting) : DEFAULT_SETTINGS.motion,
+      clouds: typeof data?.clouds === 'boolean' ? data.clouds : DEFAULT_SETTINGS.clouds,
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -50,6 +52,12 @@ export function loadSettings(store: KeyValueStorage): Settings {
 
 export function saveSettings(store: KeyValueStorage, settings: Settings): void {
   store.set(SETTINGS_KEY, JSON.stringify(settings))
+}
+
+export function updateSettings(store: KeyValueStorage, patch: Partial<Settings>): Settings {
+  const next = { ...loadSettings(store), ...patch }
+  saveSettings(store, next)
+  return next
 }
 
 export function uiScaleLabel(scale: number): string {
@@ -252,15 +260,13 @@ export class SettingsPanel {
   }
 
   private setScale(scale: number): void {
-    this.settings = { ...this.settings, uiScale: scale }
+    this.settings = updateSettings(this.store, { uiScale: scale })
     applyUiScale(this.root, scale)
-    saveSettings(this.store, this.settings)
     this.render()
   }
 
   private setMotion(motion: MotionSetting): void {
-    this.settings = { ...this.settings, motion }
-    saveSettings(this.store, this.settings)
+    this.settings = updateSettings(this.store, { motion })
     setMotionSetting(motion)
     this.render()
   }

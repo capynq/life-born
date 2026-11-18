@@ -2,7 +2,7 @@ import type { CardLines, GalaxyCardLines, MoonCardLines, PlanetCardLines } from 
 import { element, iconButton, setText } from './dom'
 import { PlanetPortrait } from './portrait'
 import { PlanetStrip, type StripSystem } from './planetStrip'
-import type { TipLayer } from './tooltip'
+import { attachElementTip, type TipLayer } from './tooltip'
 
 export interface InfoCardHandlers {
   onFollow(): void
@@ -11,7 +11,18 @@ export interface InfoCardHandlers {
   onSelectMoon(index: number): void
   onBack(): void
   onBackToPlanet(): void
+  onCloseButton(): void
+  onToggleClouds(): void
 }
+
+export interface CloseCardView {
+  label: string
+  chip: string
+  inClose: boolean
+  clouds: boolean
+}
+
+export const PORTRAIT_TIP = 'Zoom to the surface'
 
 type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
@@ -46,6 +57,12 @@ export class InfoCard {
   private readonly followButton: HTMLButtonElement
   private readonly backLink: HTMLButtonElement
   private readonly starRows: HTMLDivElement[]
+  private readonly closeRow: HTMLDivElement
+  private readonly closeButton: HTMLButtonElement
+  private readonly cloudsButton: HTMLButtonElement
+  private closeKey = ''
+  private mode: Mode = 'star'
+  private compact = false
   readonly portrait: PlanetPortrait
   readonly strip: PlanetStrip
 
@@ -55,6 +72,11 @@ export class InfoCard {
     this.root = element('div', 'panel card')
     this.portrait = new PlanetPortrait()
     this.portrait.canvas.hidden = true
+    this.portrait.canvas.dataset.tip = PORTRAIT_TIP
+    attachElementTip(tips, this.portrait.canvas)
+    this.portrait.canvas.addEventListener('click', () => {
+      handlers.onCloseButton()
+    })
     this.strip = new PlanetStrip(tips, (index) => {
       handlers.onSelectPlanet(index)
     })
@@ -101,6 +123,20 @@ export class InfoCard {
       handlers.onFollow()
     })
 
+    this.closeButton = element('button', 'btn-text close-button')
+    this.closeButton.type = 'button'
+    this.closeButton.addEventListener('click', () => {
+      handlers.onCloseButton()
+    })
+    this.cloudsButton = element('button', 'btn-text clouds-button', 'Clouds')
+    this.cloudsButton.type = 'button'
+    this.cloudsButton.addEventListener('click', () => {
+      handlers.onToggleClouds()
+    })
+    this.closeRow = element('div', 'card-close')
+    this.closeRow.hidden = true
+    this.closeRow.append(this.closeButton, this.cloudsButton)
+
     const actions = element('div', 'card-actions')
     actions.append(this.followButton)
     this.root.append(
@@ -114,8 +150,23 @@ export class InfoCard {
       ...this.galaxyRows,
       ...this.moonRows,
       this.status,
+      this.closeRow,
       actions,
     )
+  }
+
+  setCloseUp(view: CloseCardView): void {
+    this.compact = view.inClose
+    this.portrait.canvas.hidden = view.inClose || this.mode !== 'planet'
+    this.cloudsButton.hidden = !view.inClose
+    const key = `${view.label}|${view.chip}|${view.inClose}|${view.clouds}`
+    if (key === this.closeKey) {
+      return
+    }
+    this.closeKey = key
+    this.closeButton.replaceChildren(document.createTextNode(view.label), element('kbd', 'key-chip', view.chip))
+    setText(this.cloudsButton, view.clouds ? 'Clouds · on' : 'Clouds · off')
+    this.cloudsButton.setAttribute('aria-pressed', String(view.clouds))
   }
 
   show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string, system?: StripSystem): void {
@@ -188,7 +239,9 @@ export class InfoCard {
 
   private setMode(mode: Mode, back: 'star' | 'planet'): void {
     this.backTarget = back
-    this.portrait.canvas.hidden = mode !== 'planet'
+    this.mode = mode
+    this.portrait.canvas.hidden = mode !== 'planet' || this.compact
+    this.closeRow.hidden = mode !== 'planet' && mode !== 'moon'
     this.backLink.hidden = mode !== 'planet' && mode !== 'moon'
     if (mode !== 'star') {
       this.strip.hide()

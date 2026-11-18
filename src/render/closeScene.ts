@@ -1,4 +1,4 @@
-import { CloseGlobe } from './closeGlobe'
+import { CloseGlobe, type CloseDrawOptions } from './closeGlobe'
 import { bodyRadiusPx, closeFrameFor, closeScreenInto, moonBasePx, Z0, type CloseFrame, type ClosePoint } from './closeup'
 import { Framebuffer } from './framebuffer'
 import { bayer, ditherPick } from './dither'
@@ -278,6 +278,7 @@ export interface CloseActor {
   fallback: number
   light: Light
   time: number
+  draw?: CloseDrawOptions
 }
 
 export interface CloseRing {
@@ -306,6 +307,8 @@ export interface CloseInput {
   time: number
   viewW: number
   viewH: number
+  viewLon?: number
+  clouds?: boolean
 }
 
 const scratchOffset: Offset = { dx: 0, dy: 0 }
@@ -369,6 +372,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     fallback: lookFor(moon === undefined ? focusCls : 'barren').lit,
     light: focusLight,
     time,
+    draw: { viewLon: input.viewLon ?? 0, clouds: input.clouds ?? true },
   })
 
   if (moon === undefined) {
@@ -507,11 +511,11 @@ function drawActor(fb: Framebuffer, a: CloseActor): void {
     return
   }
   if (share >= 1) {
-    rig.globe.draw(fb, cx, cy, a.r, rig.slot, a.light, a.time)
+    rig.globe.draw(fb, cx, cy, a.r, rig.slot, a.light, a.time, a.draw)
     return
   }
   disc(fb, cx, cy, a.r, rig.discA, rig.discB, rig.discT, 1)
-  rig.globe.draw(fb, cx, cy, a.r, rig.slot, a.light, a.time)
+  rig.globe.draw(fb, cx, cy, a.r, rig.slot, a.light, a.time, a.draw)
   clearDiscOutsideShare(fb, cx, cy, a.r, share, rig)
 }
 

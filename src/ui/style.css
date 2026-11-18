@@ -372,6 +372,27 @@
   margin-top: calc(8px * var(--ui-scale));
 }
 
+.card-close {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--ui-scale));
+  margin-top: calc(8px * var(--ui-scale));
+}
+
+.close-button {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+}
+
+.key-chip {
+  font: inherit;
+  padding: 0 calc(4px * var(--ui-scale));
+  border: 1px solid #3a4466;
+  color: #9fe0e6;
+  line-height: 1.4;
+}
+
 .toasts {
   position: absolute;
   z-index: var(--z-hint);
@@ -490,6 +511,7 @@
 
 .card-portrait {
   display: block;
+  cursor: pointer;
   width: calc(144px * var(--ui-scale));
   height: calc(144px * var(--ui-scale));
   margin: 0 auto calc(8px * var(--ui-scale));

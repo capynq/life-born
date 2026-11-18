@@ -16,6 +16,7 @@ export const BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'matter rushes 
 export const FIRST_STAR: TitleBeat = { title: 'FIRST STAR', sub: 'a star ignites' }
 export const FIRST_GALAXY: TitleBeat = { title: 'FIRST GALAXY', sub: 'matter gathers into a galaxy' }
 export const FIRST_WORLD: TitleBeat = { title: 'FIRST HABITABLE WORLD', sub: 'a place where life could begin' }
+export const FIRST_CLOSEUP: TitleBeat = { title: 'FIRST CLOSE-UP', sub: 'the surface of a world, up close' }
 
 export function titleOpacity(elapsed: number): number {
   if (elapsed < 0 || elapsed >= TITLE_TOTAL_MS) {
