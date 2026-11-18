@@ -30,6 +30,7 @@ import {
   type CloseBody,
   type CloseTarget,
   type Stop,
+  type GlidePose,
 } from './render/closeup'
 import { buildCloseScene, CloseRigs, moonWorldOrbit, type CloseScene } from './render/closeScene'
 import { ringSpecFor } from './surface/rings'
@@ -502,6 +503,7 @@ function start(): void {
   const focusAt = { x: 0, y: 0 }
   const closeGlide = new CloseGlide()
   let closeTravel: { to: CloseBody; stage: 'out' | 'across'; zoom: number } | null = null
+  let liveLeg: { from: CloseBody; to: CloseBody; stage: 'out' | 'across' | 'in'; zoomOut: number; zoomIn: number } | null = null
   const closeRigs = new CloseRigs()
   let lockWas = false
   let lastFollowKey: string | null = null
@@ -537,6 +539,7 @@ function start(): void {
   const glide = new ViewGlide()
   const cancelMotion = (): void => {
     closeTravel = null
+    liveLeg = null
     glide.cancel()
     closeGlide.cancel()
   }
@@ -1000,15 +1003,10 @@ function start(): void {
     out.y = view.y[at] + followOffset.dy
     const moonIndex = b.moonIndex
     const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
-    if (moon !== undefined && moonIndex !== null && camera.zoom > Z0) {
+    if (moon !== undefined && moonIndex !== null) {
       moonAnchorInto(planetAnchor, 0, 0, moonWorldOrbit(spec, b.planetIndex, moonIndex), moon, systemTime)
       out.x += planetAnchor.x
       out.y += planetAnchor.y
-    } else if (moon !== undefined && moonIndex !== null) {
-      const orbit = moonOrbitsBlendPx(drawnPlanetPx(planet), planet, moonBoundPx(spec, b.planetIndex, camera.zoom), camera.zoom, moonOrbitScratch)[moonIndex]
-      moonAnchorInto(planetAnchor, 0, 0, orbit, moon, systemTime)
-      out.x += planetAnchor.x / camera.zoom
-      out.y += planetAnchor.y / camera.zoom
     }
     return true
   }
@@ -1016,6 +1014,7 @@ function start(): void {
   const startClose = (goal: CloseBody | null, toZoom: number, goalStop: Stop, baseMs = GLIDE_MS, exact = false): void => {
     glide.cancel()
     closeGlide.cancel()
+    liveLeg = null
     closeGoal = goal
     closeGoalStop = goalStop
     if (goal !== null && drawn !== null && focusWorld(goal, drawn.pick, drawn.systemTime, focusAt)) {
@@ -1059,20 +1058,49 @@ function start(): void {
     }
   }
 
-  const travelFocusPoints = (from: CloseBody, target: CloseBody): TravelPoint[] => {
+  const travelPointsAt = (from: CloseBody, target: CloseBody, view: { count: number; id?: ArrayLike<number>; x: ArrayLike<number>; y: ArrayLike<number> }, systemTime: number): TravelPoint[] => {
     const points: TravelPoint[] = []
-    if (drawn === null) {
-      return points
-    }
     const out = { x: 0, y: 0 }
     for (const b of [from, target]) {
       for (const body of b.moonIndex === null ? [b] : [b, { ...b, moonIndex: null }]) {
-        if (focusWorld(body, drawn.pick, drawn.systemTime, out)) {
+        if (focusWorld(body, view, systemTime, out)) {
           points.push({ x: out.x, y: out.y })
         }
       }
     }
     return points
+  }
+
+  const travelFocusPoints = (from: CloseBody, target: CloseBody): TravelPoint[] =>
+    drawn === null ? [] : travelPointsAt(from, target, drawn.pick, drawn.systemTime)
+
+  const startTravelLeg = (stage: 'out' | 'across' | 'in', from: CloseBody, to: CloseBody, zoomOut: number, zoomIn: number): void => {
+    glide.cancel()
+    liveLeg = { from, to, stage, zoomOut, zoomIn }
+    closeGoal = stage === 'out' ? from : to
+    closeGoalStop = 'close'
+    closeGlide.startLive(camera.pose(), now(), stage === 'out' ? TRAVEL_OUT_MS : stage === 'across' ? TRAVEL_ACROSS_MS : TRAVEL_IN_MS)
+  }
+
+  const stepLiveTravel = (view: { count: number; id?: ArrayLike<number>; x: ArrayLike<number>; y: ArrayLike<number> }, systemTime: number, at: number): GlidePose | null => {
+    const leg = liveLeg
+    if (leg === null) {
+      return null
+    }
+    const out = { x: 0, y: 0 }
+    if (!focusWorld(leg.from, view, systemTime, out)) {
+      return null
+    }
+    const ax = out.x
+    const ay = out.y
+    if (!focusWorld(leg.to, view, systemTime, out)) {
+      return null
+    }
+    const stage = leg.stage
+    const bx = stage === 'out' ? ax : out.x
+    const by = stage === 'out' ? ay : out.y
+    const zoom = stage === 'out' ? leg.zoomOut : stage === 'in' ? leg.zoomIn : fitTravelZoom(travelPointsAt(leg.from, leg.to, view, systemTime), camera.viewW, camera.viewH, leg.zoomOut, camera.minZoom)
+    return closeGlide.stepLive(at, ax, ay, bx, by, zoom, stage === 'in')
   }
 
   const travelTo = (target: CloseBody): boolean => {
@@ -1086,7 +1114,7 @@ function start(): void {
     const zoom = fitTravelZoom(travelFocusPoints(from, target), camera.viewW, camera.viewH, camera.zoom, camera.minZoom)
     closeTravel = { to: target, stage: 'out', zoom }
     closeBody = null
-    startClose(from, zoom, 'close', TRAVEL_OUT_MS, true)
+    startTravelLeg('out', from, target, zoom, zoom)
     return true
   }
 
@@ -1095,20 +1123,23 @@ function start(): void {
     if (travel === null) {
       return
     }
-    if (bodyOfSelection() === null) {
+    if (bodyOfSelection() === null || liveLeg === null) {
       closeTravel = null
       return
     }
     const phase = travelPhase(travel.stage)
     if (phase.next === 'across') {
       closeTravel = { to: travel.to, stage: 'across', zoom: travel.zoom }
-      startClose(travel.to, travel.zoom, 'close', TRAVEL_ACROSS_MS, true)
+      startTravelLeg('across', liveLeg.from, travel.to, travel.zoom, travel.zoom)
       return
     }
     if (phase.applySelection) {
       applyBody(travel.to)
     }
-    closeInto(travel.to, TRAVEL_IN_MS, true)
+    closeTravel = null
+    enterLock()
+    closeBody = travel.to
+    startTravelLeg('in', travel.to, travel.to, travel.zoom, closeMaxOf(travel.to))
   }
 
   const toParent = (): void => {
@@ -1806,6 +1837,9 @@ function start(): void {
       }
       lockWas = lockNow
       closeTurn = settledTurn(closeTurn, lockNow, closeGlide.active)
+      if (!closeGlide.active) {
+        liveLeg = null
+      }
       if (closeGlide.active) {
         if (closeGoal !== null) {
           followCentre.adopt(bodyKey(closeGoal))
@@ -1813,7 +1847,7 @@ function start(): void {
           followCentre.release()
         }
         const goalAt = closeGoal !== null && focusWorld(closeGoal, view, systemTime, focusAt) ? focusAt : closeFixed
-        const pose = closeGlide.step(at, goalAt.x, goalAt.y)
+        const pose = liveLeg !== null ? stepLiveTravel(view, systemTime, at) : closeGlide.step(at, goalAt.x, goalAt.y)
         if (pose) {
           camera.x = pose.x
           camera.y = pose.y
