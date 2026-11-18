@@ -138,7 +138,7 @@ const EMPTY_VIEW: BodyView = {
 
 interface RenderFrame {
   view: BodyView
-  time: number
+  epochTime: number
   alpha: number
 }
 
@@ -668,7 +668,7 @@ function start(): void {
   const renderFrame = (frame: FrameData, at: number): RenderFrame => {
     const sample = clock.sample(at)
     if (sample === null || sample.count !== frame.count) {
-      return { view: plainView(frame), time: frame.time, alpha: 1 }
+      return { view: plainView(frame), epochTime: frame.epochTime, alpha: 1 }
     }
     return {
       view: {
@@ -685,7 +685,7 @@ function start(): void {
         sysMask: frame.sysMask,
         sysCut: frame.sysCut,
       },
-      time: sample.time,
+      epochTime: sample.epochTime,
       alpha: sample.alpha,
     }
   }
@@ -1467,7 +1467,7 @@ function start(): void {
     if (frame) {
       const rendered = renderFrame(frame, at)
       view = rendered.view
-      systemTime = rendered.time
+      systemTime = rendered.epochTime
       renderAlpha = rendered.alpha
       drawn = { pick: snapshotForPick(view, frame), at, systemTime }
     }
@@ -1788,7 +1788,7 @@ function start(): void {
     const state: SceneState = {
       epoch,
       close: closeScene ?? undefined,
-      time: frame ? frame.time : 0,
+      time: frame ? frame.epochTime : 0,
       realTime,
       showDarkMatter,
       systemTime,

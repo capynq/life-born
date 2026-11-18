@@ -9,6 +9,7 @@ const GROSS_RESET_FRAMES = 60
 
 export interface FrameSource {
   time: number
+  epochTime: number
   effectiveSpeed: number
   count: number
   id: Uint32Array
@@ -18,6 +19,7 @@ export interface FrameSource {
 
 export interface ClockSample {
   time: number
+  epochTime: number
   alpha: number
   x: Float64Array
   y: Float64Array
@@ -26,6 +28,7 @@ export interface ClockSample {
 
 interface Keyframe {
   time: number
+  epochTime: number
   count: number
   id: Uint32Array
   x: Float64Array
@@ -33,7 +36,7 @@ interface Keyframe {
 }
 
 function emptyKey(): Keyframe {
-  return { time: 0, count: 0, id: new Uint32Array(0), x: new Float64Array(0), y: new Float64Array(0) }
+  return { time: 0, epochTime: 0, count: 0, id: new Uint32Array(0), x: new Float64Array(0), y: new Float64Array(0) }
 }
 
 function grow<T extends Float64Array | Uint32Array>(array: T, n: number): T {
@@ -66,6 +69,7 @@ export class FrameClock {
   push(frame: FrameSource): void {
     const key = (this.keys.length >= KEY_COUNT ? this.keys.shift() : undefined) ?? emptyKey()
     key.time = frame.time
+    key.epochTime = frame.epochTime
     key.count = frame.count
     key.id = grow(key.id, frame.count)
     key.x = grow(key.x, frame.count)
@@ -126,6 +130,7 @@ export class FrameClock {
       raw = (s - from.time) / (to.time - from.time)
     }
     const alpha = Math.min(MAX_ALPHA, Math.max(0, raw))
+    const epochTime = from.epochTime + (to.epochTime - from.epochTime) * raw
     const latest = this.keys[n - 1]
     const count = latest.count
     this.outX = grow(this.outX, count)
@@ -142,6 +147,6 @@ export class FrameClock {
       this.outX.set(latest.x.subarray(0, count))
       this.outY.set(latest.y.subarray(0, count))
     }
-    return { time: s, alpha, x: this.outX, y: this.outY, count }
+    return { time: s, epochTime, alpha, x: this.outX, y: this.outY, count }
   }
 }

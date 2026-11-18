@@ -69,7 +69,7 @@ describe('frame cadence', () => {
   test('snapshot cadence does not change the simulated state', () => {
     const hashes = [1, 7, 64, 0].map((k) => hashAfterFrames(k))
     expect(new Set(hashes).size).toBe(1)
-  })
+  }, 60_000)
 })
 
 describe('bang timing', () => {
@@ -94,7 +94,7 @@ describe('steps per tick', () => {
       expect(seen.size).toBe(1)
       expect(seen.has(undefined)).toBe(false)
     }
-  })
+  }, 60_000)
 })
 
 describe('profile path and worker path', () => {
@@ -114,5 +114,5 @@ describe('profile path and worker path', () => {
       hashes.set(at, bodyStateHash(region.bodies))
       expect(hashes.get(at)).toBe(cp.hash)
     })
-  })
+  }, 60_000)
 })

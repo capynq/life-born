@@ -148,6 +148,7 @@ function allocateArrays(capacity: number): FrameArrays {
 function allocateFrame(capacity: number): FrameData {
   return {
     time: 0,
+    epochTime: 0,
     steps: 0,
     epoch: 'singularity',
     speed: 0,
@@ -330,6 +331,7 @@ export class SimHost {
     this.fillFrame(frame)
     frame.events = toFeedRecords(drained, this.jetLastAt)
     frame.time = region.time
+    frame.epochTime = region.epochTime()
     frame.steps = region.steps
     frame.epoch = bangEpoch(region)
     frame.speed = clampSpeed(this.speed)

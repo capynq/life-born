@@ -13,7 +13,7 @@ function frameAt(time: number, effectiveSpeed: number, count: number): FrameSour
     x[i] = Math.cos(time + i) * 10 + i
     y[i] = Math.sin(time * 1.3 + i) * 10
   }
-  return { time, effectiveSpeed, count, id, x, y }
+  return { time, epochTime: time, effectiveSpeed, count, id, x, y }
 }
 
 describe('follow camera', () => {

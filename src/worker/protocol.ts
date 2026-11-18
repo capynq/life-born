@@ -6,6 +6,7 @@ export type Epoch = 'singularity' | 'inflation' | 'cosmos'
 
 export interface FrameData {
   time: number
+  epochTime: number
   steps: number
   epoch: Epoch
   speed: number
