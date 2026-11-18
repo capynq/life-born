@@ -2,7 +2,7 @@ import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import { FeedQueue, type FeedRecord } from './feed'
-import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ToWorker, type WorldParams } from './protocol'
+import { frameTransferables, type BlackHoleRule, type FrameData, type FrameStats, type FromWorker, type ToWorker, type WorldParams } from './protocol'
 import { SimHost, startTickLoop, type TickLoop } from './simHost'
 
 interface Transport {
@@ -20,11 +20,13 @@ export interface SimInitOptions {
   spin?: number
   binaries?: boolean
   halos?: boolean
+  smbh?: boolean
   keepBirthMass?: boolean
+  bhRule?: BlackHoleRule
 }
 
 export function initMessage(seed: number, options: SimInitOptions): Extract<ToWorker, { type: 'init' }> {
-  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries, halos: options.halos, keepBirthMass: options.keepBirthMass }
+  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries, halos: options.halos, smbh: options.smbh, keepBirthMass: options.keepBirthMass, bhRule: options.bhRule }
 }
 
 function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
@@ -47,7 +49,7 @@ function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
 
 function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
   return (onMessage) => {
-    const host = new SimHost({ seed: init.seed, world: init.world, binaries: init.binaries, halos: init.halos, keepBirthMass: init.keepBirthMass })
+    const host = new SimHost({ seed: init.seed, world: init.world, binaries: init.binaries, halos: init.halos, smbh: init.smbh, keepBirthMass: init.keepBirthMass, bhRule: init.bhRule })
     const loop: TickLoop = startTickLoop(host, ({ frame, events, stats }) => {
       onMessage({ type: 'frame', frame, events, stats })
     })

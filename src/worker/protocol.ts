@@ -48,13 +48,15 @@ export interface FrameStats {
   gravityPooled?: number
 }
 
+export type BlackHoleRule = 'vent' | 'decline'
+
 export interface WorldParams {
   scale: number
   voidContrast: number
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; keepBirthMass?: boolean }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; bhRule?: BlackHoleRule }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }

@@ -1,5 +1,6 @@
 import { Flag, Kind } from '../sim/bodies'
 import type { LiveGalaxy } from '../galaxies/measure'
+import type { CentralHoleFacts, FullRule } from '../galaxies/centralHole'
 import { isHabitable } from '../render/planetOverlay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
@@ -281,7 +282,11 @@ export interface GalaxyCardLines {
 export interface HaloFacts {
   mass: number
   stellarMass: number
-  holeMass: number | undefined
+}
+
+const FULL_NOTE: Record<FullRule, string> = {
+  vent: 'FULL, BLOWING OUT EXCESS',
+  decline: 'FULL, REFUSING MORE',
 }
 
 export function galaxyCardLines(
@@ -289,6 +294,7 @@ export function galaxyCardLines(
   morph: string,
   live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'stellarMass' | 'planets' | 'habitable' | 'age'>,
   halo?: HaloFacts,
+  hole?: CentralHoleFacts,
 ): GalaxyCardLines {
   const deadStars = live.whiteDwarfs + live.neutronStars
   const lines: GalaxyCardLines = {
@@ -302,9 +308,10 @@ export function galaxyCardLines(
   }
   if (halo !== undefined && halo.stellarMass > 0) {
     lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`
-    if (halo.holeMass !== undefined) {
-      lines.hole = `CENTRAL BLACK HOLE ${Math.round((100 * halo.holeMass) / halo.stellarMass)}% OF ITS STARS`
-    }
+  }
+  if (hole !== undefined && hole.stellarMass > 0) {
+    const share = `CENTRAL BLACK HOLE ${Math.round((100 * hole.mass) / hole.stellarMass)}% OF ITS STARS`
+    lines.hole = hole.full === false ? share : `${share} · ${FULL_NOTE[hole.full]}`
   }
   return lines
 }

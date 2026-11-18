@@ -9,6 +9,7 @@ export interface LiveGalaxy {
   vx: number
   vy: number
   stellarMass: number
+  nonHoleMass: number
   stars: number
   whiteDwarfs: number
   neutronStars: number
@@ -35,6 +36,7 @@ export function emptyLive(): LiveGalaxy {
     vx: 0,
     vy: 0,
     stellarMass: 0,
+    nonHoleMass: 0,
     stars: 0,
     whiteDwarfs: 0,
     neutronStars: 0,
@@ -53,6 +55,7 @@ export class LiveMeasure {
   measure(source: GalaxySource, members: ReadonlySet<number>, out: LiveGalaxy): LiveGalaxy | null {
     out.present = 0
     out.stellarMass = 0
+    out.nonHoleMass = 0
     out.stars = 0
     out.whiteDwarfs = 0
     out.neutronStars = 0
@@ -80,6 +83,9 @@ export class LiveMeasure {
       svx += w * source.vx[i]
       svy += w * source.vy[i]
       out.stellarMass += mass
+      if (kind !== Kind.BlackHole) {
+        out.nonHoleMass += mass
+      }
       if (kind === Kind.Star) {
         out.stars++
         out.age = Math.max(out.age, source.age[i])

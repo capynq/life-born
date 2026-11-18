@@ -1,5 +1,5 @@
 import './ui/style.css'
-import { ART_SCALE, COSMIC } from './config'
+import { ART_SCALE, COSMIC, SMBH } from './config'
 import { Flag, Kind } from './sim/bodies'
 import { cardSystem, countRogues, findRogue, hostCut, hostMask, hostSystemId, hostsSystem, lostCause, visibleSpec } from './systems'
 import { Camera, FOLLOW_BLEND_MS, FollowCentre, GLIDE_MS, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
@@ -43,7 +43,7 @@ import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
 import { Hud } from './ui/hud'
 import { attachInput, startsUniverse } from './ui/input'
-import { parseBinaries, parseBirthMass, parseHalos, parseParams, parseSpin, parseThreads, parseWorldParams, syncSeedUrl } from './ui/params'
+import { parseBhRule, parseBinaries, parseBirthMass, parseHalos, parseParams, parseSmbh, parseSpin, parseThreads, parseWorldParams, syncSeedUrl } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
 import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
@@ -60,9 +60,10 @@ import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
 import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type HaloFacts } from './ui/describe'
+import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
-import { HOLE_CAPPED, haloHintsOf, haloRowsOf } from './galaxies/haloRows'
+import { HOLE_CAPPED, haloHintsOf, haloRowsOf, type HaloRow } from './galaxies/haloRows'
 import type { AvoidRect } from './galaxies/labels'
 import { HaloPairs } from './galaxies/haloPairs'
 import { followHeir } from './galaxies/follow'
@@ -224,7 +225,9 @@ function start(): void {
     spin: parseSpin(location.search),
     binaries: parseBinaries(location.search),
     halos: parseHalos(location.search),
+    smbh: parseSmbh(location.search),
     keepBirthMass: parseBirthMass(location.search),
+    bhRule: parseBhRule(location.search),
   })
   const clock = new FrameClock()
   client.onFrame = (frame) => {
@@ -408,13 +411,27 @@ function start(): void {
     const index = frame ? indexOfId(frame.id, frame.count, id) : -1
     return frame && index >= 0 && frame.kind[index] === Kind.BlackHole ? frame.mass[index] : undefined
   }
-  const haloFactsOf = (galaxyUid: number): HaloFacts | undefined => {
+  const fullRule = parseBhRule(location.search) ?? SMBH.fullRule
+  const haloRowOf = (galaxyUid: number): HaloRow | undefined => {
     const haloUid = galaxies.coveringHalo(galaxyUid)
-    const row = haloUid === undefined || !client.latest ? undefined : haloRowsOf(client.latest.halos).find((r) => r.uid === haloUid)
-    if (row === undefined) {
+    return haloUid === undefined || !client.latest ? undefined : haloRowsOf(client.latest.halos).find((r) => r.uid === haloUid)
+  }
+  const haloFactsOf = (galaxyUid: number): HaloFacts | undefined => {
+    const row = haloRowOf(galaxyUid)
+    return row === undefined ? undefined : { mass: row.mass, stellarMass: row.stellarMass }
+  }
+  const holeFactsOf = (galaxy: Galaxy, live: LiveGalaxy): CentralHoleFacts | undefined => {
+    const frame = client.latest
+    if (!frame) {
       return undefined
     }
-    return { mass: row.mass, stellarMass: row.stellarMass, holeMass: row.centralHoleId < 0 ? undefined : blackHoleMassOf(row.centralHoleId) }
+    const row = haloRowOf(galaxy.uid)
+    if (row !== undefined) {
+      const mass = row.centralHoleId < 0 ? undefined : blackHoleMassOf(row.centralHoleId)
+      const full = row.centralHoleId >= 0 && holeStateOf(row.centralHoleId) === HOLE_CAPPED
+      return mass === undefined ? undefined : { mass, stellarMass: row.stellarMass, full: full ? fullRule : false }
+    }
+    return centralHoleFacts(frame, galaxy, live.nonHoleMass, fullRule)
   }
   const haloPairs = new HaloPairs()
   let avoidRects: AvoidRect[] = []
@@ -1865,7 +1882,7 @@ function start(): void {
         }
       } else if (trackedGalaxy !== undefined && galaxySel !== null && galaxyNow !== null) {
         card.showGalaxy(
-          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, haloFactsOf(trackedGalaxy.uid)),
+          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, haloFactsOf(trackedGalaxy.uid), holeFactsOf(trackedGalaxy, galaxyNow)),
           galaxySel.following,
         )
         if (galaxySel.following && !glide.active) {

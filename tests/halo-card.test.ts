@@ -7,23 +7,39 @@ const LIVE = { stars: 120, whiteDwarfs: 4, neutronStars: 1, blackHoles: 2, stell
 const IDENTITY = { name: 'Vorlor', tag: 'LBG-0042' }
 
 describe('galaxy card halo lines', () => {
-  test('without a halo row the card shows no dark halo or hole lines', () => {
+  test('without a halo row or a hole the card shows no dark halo or hole lines', () => {
     const lines = galaxyCardLines(IDENTITY, 'ELLIPTICAL', LIVE)
     expect(lines.dark).toBeUndefined()
     expect(lines.hole).toBeUndefined()
   })
 
   test('the dark halo reads as a multiple of its stars and the hole as a true share with no cap', () => {
-    const lines = galaxyCardLines(IDENTITY, 'ELLIPTICAL', LIVE, { mass: 6000, stellarMass: 800, holeMass: 2400 })
+    const lines = galaxyCardLines(IDENTITY, 'ELLIPTICAL', LIVE, { mass: 6000, stellarMass: 800 }, { mass: 2400, stellarMass: 800, full: false })
     expect(lines.dark).toBe('DARK HALO 7.5× ITS STARS')
     expect(lines.hole).toBe('CENTRAL BLACK HOLE 300% OF ITS STARS')
   })
 
-  test('an unknown hole mass drops only the hole line, and an empty star count drops both', () => {
-    const noHole = galaxyCardLines(IDENTITY, 'DISC', LIVE, { mass: 6000, stellarMass: 800, holeMass: undefined })
-    expect(noHole.dark).toBeDefined()
-    expect(noHole.hole).toBeUndefined()
-    const empty = galaxyCardLines(IDENTITY, 'DISC', LIVE, { mass: 6000, stellarMass: 0, holeMass: 10 })
+  test('a central hole shows with halos off, since it needs no halo row', () => {
+    const lines = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, { mass: 150, stellarMass: 800, full: false })
+    expect(lines.dark).toBeUndefined()
+    expect(lines.hole).toBe('CENTRAL BLACK HOLE 19% OF ITS STARS')
+  })
+
+  test('a full hole adds a note matching the rule it runs under', () => {
+    const vent = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, { mass: 150, stellarMass: 800, full: 'vent' })
+    expect(vent.hole).toBe('CENTRAL BLACK HOLE 19% OF ITS STARS · FULL, BLOWING OUT EXCESS')
+    const decline = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, { mass: 150, stellarMass: 800, full: 'decline' })
+    expect(decline.hole).toBe('CENTRAL BLACK HOLE 19% OF ITS STARS · FULL, REFUSING MORE')
+  })
+
+  test('a halo with no central hole shows the dark line and no hole line', () => {
+    const lines = galaxyCardLines(IDENTITY, 'DISC', LIVE, { mass: 6000, stellarMass: 800 })
+    expect(lines.dark).toBe('DARK HALO 7.5× ITS STARS')
+    expect(lines.hole).toBeUndefined()
+  })
+
+  test('an empty star count drops the hole line and the dark line', () => {
+    const empty = galaxyCardLines(IDENTITY, 'DISC', LIVE, { mass: 6000, stellarMass: 0 }, { mass: 10, stellarMass: 0, full: false })
     expect(empty.dark).toBeUndefined()
     expect(empty.hole).toBeUndefined()
   })

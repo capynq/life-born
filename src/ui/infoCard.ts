@@ -1,3 +1,4 @@
+import { SMBH } from '../config'
 import type { CardLines, GalaxyCardLines, MoonCardLines, PlanetCardLines } from './describe'
 import { element, iconButton, setText } from './dom'
 import { PlanetPortrait } from './portrait'
@@ -28,7 +29,7 @@ type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
 const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host'] as const
 const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'mass', 'dark', 'hole', 'planets', 'age'] as const
-const HOLE_CAP_TITLE = 'Feeding stops at 10% of its stars. Black holes that merge in can take the share higher.'
+const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
 const MOON_ROW_KEYS = ['parent', 'size', 'period'] as const
 

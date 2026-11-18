@@ -100,7 +100,9 @@ export interface SimHostOptions {
   spin?: number
   binaries?: boolean
   halos?: boolean
+  smbh?: boolean
   keepBirthMass?: boolean
+  bhRule?: 'vent' | 'decline'
 }
 
 export interface TickResult {
@@ -316,8 +318,12 @@ export class SimHost {
       spin: options.spin,
       binaries: options.binaries,
       halos: options.halos,
+      smbh: options.smbh,
       keepBirthMass: options.keepBirthMass,
     })
+    if (options.bhRule !== undefined) {
+      Object.assign(SMBH, { fullRule: options.bhRule })
+    }
   }
 
   get gravityThreads(): number {

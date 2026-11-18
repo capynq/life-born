@@ -97,6 +97,19 @@ export function parseHalos(search: string): boolean | undefined {
   return raw !== '0' && raw !== 'false'
 }
 
+export function parseSmbh(search: string): boolean | undefined {
+  const raw = new URLSearchParams(search).get('smbh')
+  if (raw === null || raw.trim() === '') {
+    return undefined
+  }
+  return raw !== '0' && raw !== 'false'
+}
+
+export function parseBhRule(search: string): 'vent' | 'decline' | undefined {
+  const raw = new URLSearchParams(search).get('bhrule')
+  return raw === 'vent' || raw === 'decline' ? raw : undefined
+}
+
 export function parseWorldParams(search: string): WorldParams {
   const query = new URLSearchParams(search)
   return {

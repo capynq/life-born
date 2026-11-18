@@ -1,3 +1,4 @@
+import { SMBH } from '../config'
 import { C, PALETTE_HEX } from '../render/palette'
 import { element, iconButton } from './dom'
 
@@ -119,7 +120,7 @@ export const LEGEND: readonly LegendEntry[] = [
     swatch: `radial-gradient(circle, ${PALETTE_HEX[C.violet]}, transparent)`,
     round: true,
     name: 'Dark halo',
-    note: 'the unseen mass around a galaxy. Its central black hole stops feeding at 10% of the stars',
+    note: `the unseen mass around a galaxy. Its central black hole stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass.`,
   },
   { swatch: PALETTE_HEX[C.orchid], name: 'Nebula', note: 'left behind by star collisions' },
   { swatch: PALETTE_HEX[C.slate], round: true, name: 'Rogue planet', note: 'a world torn loose from its star, drifting cold' },
