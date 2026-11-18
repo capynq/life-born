@@ -12,6 +12,7 @@ import {
   pullFactor,
   relaxRadius,
   sizeTarget,
+  truePotential,
 } from '../src/features/halos/model'
 import { targetFor } from '../src/features/smbh'
 import { Rng } from '../src/sim/rng'
@@ -155,5 +156,28 @@ describe('halo records', () => {
     const region = new Region(3, GAME_SIM)
     expect(haloRecords(region)).toEqual([])
     expect(Object.hasOwn(region.featureState, 'halos')).toBe(false)
+  })
+})
+
+describe('true potential table', () => {
+  test('matches potentialAt to 1e-4 of the potential scale, inside and outside r_t', () => {
+    for (let i = 0; i <= 1000; i++) {
+      const x = i / 500
+      const exact = potentialAt(1, 1, x, 1)
+      expect(Math.abs(truePotential(1, 1, x, 1) - exact)).toBeLessThan(1e-4 * Math.max(1, Math.abs(exact)))
+    }
+  })
+
+  test('a circular-orbit grain at 0.35 r_t is bound, and one at 1.5x escape speed is not', () => {
+    const rt = 1
+    const wellDepth = -G * M / rt
+    const r = 0.35 * rt
+    const vCirc2 = (G * M * enclosedFraction(r / rt)) / r
+    const boundEnergy = 0.5 * vCirc2 + truePotential(M, rt, r, G)
+    expect(boundEnergy).toBeLessThan(wellDepth)
+
+    const vEsc = Math.sqrt(-2 * truePotential(M, rt, r, G))
+    const fastEnergy = 0.5 * (1.5 * vEsc) ** 2 + truePotential(M, rt, r, G)
+    expect(fastEnergy).toBeGreaterThanOrEqual(wellDepth)
   })
 })

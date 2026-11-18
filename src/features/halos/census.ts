@@ -8,6 +8,7 @@ import {
   relaxRadius,
   shallowPotential,
   sizeTarget,
+  truePotential,
   type Candidate,
   type Capture,
   type HaloRecord,
@@ -231,7 +232,7 @@ function drainPass(region: Region, state: HaloState): void {
       const dy = bodies.y[i] - bodies.y[a]
       const dvx = bodies.vx[i] - bodies.vx[a]
       const dvy = bodies.vy[i] - bodies.vy[a]
-      const energy = 0.5 * (dvx * dvx + dvy * dvy) + shallowPotential(rec.massRef, rec.r_t, Math.hypot(dx, dy), G)
+      const energy = 0.5 * (dvx * dvx + dvy * dvy) + truePotential(rec.massRef, rec.r_t, Math.hypot(dx, dy), G)
       return { id, energy }
     })
     ranked.sort((p, q) => p.energy - q.energy || p.id - q.id)
@@ -270,7 +271,7 @@ function capturePass(region: Region, state: HaloState): void {
       }
       const dvx = bodies.vx[i] - bodies.vx[a]
       const dvy = bodies.vy[i] - bodies.vy[a]
-      const energy = 0.5 * (dvx * dvx + dvy * dvy) + shallowPotential(rec.M, rec.r_t, r, G)
+      const energy = 0.5 * (dvx * dvx + dvy * dvy) + truePotential(rec.M, rec.r_t, r, G)
       if (!(energy < wellDepth)) {
         continue
       }

@@ -67,11 +67,42 @@ function buildTable(value: number): Float64Array {
   return table
 }
 
+function buildPotentialTable(value: number): Float64Array {
+  const table = new Float64Array(TABLE_STEPS + 1)
+  const norm = mu(value)
+  const edge = value / (1 + value)
+  for (let i = 0; i <= TABLE_STEPS; i++) {
+    const x = i / TABLE_STEPS
+    const inner = x > 0 ? Math.log(1 + value * x) / x : value
+    table[i] = -(inner - edge) / norm
+  }
+  table[TABLE_STEPS] = -1
+  return table
+}
+
 let TABLE = buildTable(concentration)
+let POTENTIAL = buildPotentialTable(concentration)
 
 export function rebuildTable(): void {
   concentration = HALOS.concentration
   TABLE = buildTable(concentration)
+  POTENTIAL = buildPotentialTable(concentration)
+}
+
+export function potentialFraction(x: number): number {
+  if (x >= 1) {
+    return -1 / x
+  }
+  if (x <= 0) {
+    return POTENTIAL[0]
+  }
+  const s = x * TABLE_STEPS
+  const i = Math.floor(s)
+  return POTENTIAL[i] + (s - i) * (POTENTIAL[i + 1] - POTENTIAL[i])
+}
+
+export function truePotential(M: number, rt: number, r: number, G: number): number {
+  return (G * M / rt) * potentialFraction(r / rt)
 }
 
 export function enclosedTable(): Float64Array {
