@@ -7,7 +7,8 @@ import { lostCause } from '../src/systems/lost'
 import { planetLedger, planetRetention, recordOf, stripReach, type PlanetCounts } from '../src/features/planetSystems'
 import { binaryCounters, cloneLedger, type StarLedger } from '../src/features/starLedger'
 import { Kind } from '../src/sim/bodies'
-import { halos, type Halo } from '../src/sim/fof'
+import { friendsOfFriends, halos, type Halo } from '../src/sim/fof'
+import { MERGE_MIN_MEMBERS } from '../src/galaxies/tracker'
 import { applyMatterEnv } from './matterEnv'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { createGameRegion } from '../src/worker/simHost'
@@ -279,6 +280,7 @@ interface SeedResult {
   systems600: SystemsSample
   systemsEnd: SystemsSample
   world: WorldMetrics
+  groupSamples: Map<number, GroupSample>
 }
 
 interface WorldMetrics {
@@ -375,6 +377,69 @@ interface LedgerRecord {
   holes: number
   initialHoleMass: number
   ledger: StarLedger
+}
+
+const GROUP_SAMPLES: readonly number[] = [300, 600, 1200, 1800, 2400]
+const RETAIN_FROM = 1800
+const RETAIN_TO = 2400
+/* Frozen for every run and sample so on and off compare: median of the page rule (0.2 x star spacing) at 600-2400 s, seeds 1-2. */
+const STAR_LINKING = 89.5
+
+interface GroupSample {
+  groups: number[][]
+  stars: Set<number>
+  grains: number
+}
+
+function starGroupSample(region: Region): GroupSample {
+  const { bodies } = region
+  const rows: number[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] === Kind.Star) {
+      rows.push(i)
+    }
+  }
+  const xs = Float64Array.from(rows, (i) => bodies.x[i])
+  const ys = Float64Array.from(rows, (i) => bodies.y[i])
+  const ids = Float64Array.from(rows, (i) => bodies.id[i])
+  const { groups } = friendsOfFriends(xs, ys, ids, STAR_LINKING)
+  return {
+    groups: groups.filter((g) => g.length >= MERGE_MIN_MEMBERS).map((g) => g.map((k) => ids[k])),
+    stars: new Set(ids),
+    grains: countKind(region, Kind.DarkMatter),
+  }
+}
+
+function largestGroupOf(sample: GroupSample): number[] {
+  return sample.groups.reduce<number[]>((best, g) => (g.length > best.length ? g : best), [])
+}
+
+function boundRetention(samples: Map<number, GroupSample>): { share: number; gone: number } {
+  const before = samples.get(RETAIN_FROM)
+  const after = samples.get(RETAIN_TO)
+  const members = before === undefined ? [] : largestGroupOf(before)
+  if (after === undefined || members.length === 0) {
+    return { share: NaN, gone: NaN }
+  }
+  const grouped = new Set(after.groups.flat())
+  return {
+    share: members.filter((id) => grouped.has(id)).length / members.length,
+    gone: members.filter((id) => !after.stars.has(id)).length,
+  }
+}
+
+function groupMetrics(samples: Map<number, GroupSample>): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [t, sample] of samples) {
+    out[`star-groups@${t}`] = sample.groups.length
+    out[`largest-group@${t}`] = largestGroupOf(sample).length
+    out[`stars-in-groups@${t}`] = sample.groups.reduce((sum, g) => sum + g.length, 0)
+    out[`grains@${t}`] = sample.grains
+  }
+  const retention = boundRetention(samples)
+  out['bound-retention'] = retention.share
+  out['bound-gone'] = retention.gone
+  return out
 }
 
 const CHECKPOINT_SECONDS = 600
@@ -540,7 +605,8 @@ function expectedStars(r: SeedResult): number {
 }
 
 function initialMass(): number {
-  return COSMIC.dmCount * COSMIC.dmMass + COSMIC.gasCount * COSMIC.gasMass
+  const cosmic = scaledCosmic()
+  return cosmic.dmCount * cosmic.dmMass + cosmic.gasCount * cosmic.gasMass
 }
 
 function massResidual(s: Snapshot): number {
@@ -725,6 +791,10 @@ function runSeed(seed: number): SeedResult {
   let systems600: SystemsSample = systemsSample(region)
   const records: LedgerRecord[] = []
   const snapshots = new Map<number, Snapshot>([[0, snapshotOf(region)]])
+  const groupSamples = new Map<number, GroupSample>()
+  const groupSteps = new Map<number, number>(
+    GROUP_SAMPLES.filter((t) => t <= SIM_SECONDS).map((t): [number, number] => [Math.round(t / GAME_SIM.dt), t]),
+  )
   const initialHoleMass = snapshots.get(0)?.masses.bh ?? 0
   const births: Birth[] = []
   const collisions: Collision[] = []
@@ -783,6 +853,10 @@ function runSeed(seed: number): SeedResult {
     if (s % snapEvery === 0) {
       snapshots.set(Math.round(region.time), snapshotOf(region))
     }
+    const groupAt = groupSteps.get(s)
+    if (groupAt !== undefined) {
+      groupSamples.set(groupAt, starGroupSample(region))
+    }
     if (s === checkpointSteps) {
       records.push(ledgerRecord(region, births.length, initialHoleMass))
       alive600 = starsAt(region)
@@ -818,6 +892,7 @@ function runSeed(seed: number): SeedResult {
     systems600,
     systemsEnd,
     world: worldMetrics(region, end.halos),
+    groupSamples,
   }
 }
 
@@ -946,6 +1021,7 @@ function seedMetrics(r: SeedResult): Record<string, number> {
   return {
     ...checkpointMetrics(r, CHECKPOINT_SECONDS),
     ...checkpointMetrics(r, SIM_SECONDS),
+    ...groupMetrics(r.groupSamples),
     'first-star': r.firstStar,
     'first-supernova': r.ledger.firstSupernovaTime < 0 ? Infinity : r.ledger.firstSupernovaTime,
     'cap-max': r.capMax,
@@ -1280,6 +1356,18 @@ console.log(
     `star-star-removals ${median(results.map((r) => r.ledger.starStarRemovals))}`,
     `ledger residual max ${Math.max(...results.map((r) => Math.abs(r.end.stars - expectedStars(r))))}`,
     `mass residual max ${Math.max(...results.map((r) => Math.abs(massResidual(r.end)))).toFixed(6)}`,
+  ].join('  |  '),
+)
+
+const groupRows = results.map((r) => groupMetrics(r.groupSamples))
+console.log(
+  [
+    'star-group medians:',
+    ...GROUP_SAMPLES.filter((t) => t <= SIM_SECONDS).map(
+      (t) =>
+        `@${t}s groups ${median(groupRows.map((row) => row[`star-groups@${t}`]))} largest ${median(groupRows.map((row) => row[`largest-group@${t}`]))} in-groups ${median(groupRows.map((row) => row[`stars-in-groups@${t}`]))} grains ${median(groupRows.map((row) => row[`grains@${t}`]))}`,
+    ),
+    `bound-retention ${formatFraction(median(groupRows.map((row) => row['bound-retention'])))} gone ${fmt(median(groupRows.map((row) => row['bound-gone'])))}`,
   ].join('  |  '),
 )
 
