@@ -54,7 +54,7 @@ export interface WorldParams {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; keepBirthMass?: boolean }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }

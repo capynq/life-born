@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, HALOS, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, SMBH, STAR_FORMATION, STELLAR, STRIP, WORLD } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, HALOS, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, SMBH, STAR_FORMATION, STAR_GROWTH, STELLAR, STRIP, WORLD } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { scaledCosmic } from '../src/features/world'
@@ -63,6 +63,13 @@ function override(name: string, target: object, key: string): void {
 
 override('STAR_HIT', ACCRETION, 'starHitScale')
 override('STAR_STICK', ACCRETION, 'starStick')
+override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')
+if (env.KEEP_BIRTH === '1') {
+  Object.assign(STAR_GROWTH, { keepBirthMass: true })
+}
+if (env.COMPACT_ACCRETES === '0') {
+  Object.assign(STAR_GROWTH, { compactAccretes: false })
+}
 override('OLD_HIT', ACCRETION, 'oldHitFactor')
 override('SETTLE_START', ACCRETION, 'settleStart')
 override('SETTLE_END', ACCRETION, 'settleEnd')
@@ -284,6 +291,7 @@ interface SeedResult {
   seed: number
   firstStar: number
   capMax: number
+  deaths: { t: number; mass: number }[]
   births: number
   inBirths: number
   collisions: number
@@ -418,6 +426,7 @@ interface GroupSample {
   groups: number[][]
   stars: Set<number>
   grains: number
+  positions: Map<number, [number, number]>
 }
 
 function starGroupSample(region: Region): GroupSample {
@@ -436,6 +445,7 @@ function starGroupSample(region: Region): GroupSample {
     groups: groups.filter((g) => g.length >= MERGE_MIN_MEMBERS).map((g) => g.map((k) => ids[k])),
     stars: new Set(ids),
     grains: countKind(region, Kind.DarkMatter),
+    positions: new Map(rows.map((i): [number, [number, number]] => [bodies.id[i], [bodies.x[i], bodies.y[i]]])),
   }
 }
 
@@ -455,6 +465,38 @@ function boundRetention(samples: Map<number, GroupSample>): { share: number; gon
     share: members.filter((id) => grouped.has(id)).length / members.length,
     gone: members.filter((id) => !after.stars.has(id)).length,
   }
+}
+
+function cohortOf(samples: Map<number, GroupSample>): { alive: number; near: number } {
+  const before = samples.get(RETAIN_FROM)
+  const after = samples.get(RETAIN_TO)
+  const members = before === undefined ? [] : largestGroupOf(before)
+  if (after === undefined || members.length === 0) {
+    return { alive: NaN, near: NaN }
+  }
+  const survivors = members.filter((id) => after.stars.has(id))
+  const surviving = new Set(survivors)
+  let home: number[] = []
+  let homeCount = -1
+  for (const group of after.groups) {
+    const count = group.filter((id) => surviving.has(id)).length
+    if (count > homeCount) {
+      home = group
+      homeCount = count
+    }
+  }
+  const homePoints = home.map((id) => after.positions.get(id)).filter((p): p is [number, number] => p !== undefined)
+  if (homePoints.length === 0) {
+    return { alive: survivors.length / members.length, near: 0 }
+  }
+  const cx = homePoints.reduce((sum, p) => sum + p[0], 0) / homePoints.length
+  const cy = homePoints.reduce((sum, p) => sum + p[1], 0) / homePoints.length
+  const r90 = quantile(homePoints.map((p) => Math.hypot(p[0] - cx, p[1] - cy)), 0.9)
+  const near = survivors.filter((id) => {
+    const p = after.positions.get(id)
+    return p !== undefined && Math.hypot(p[0] - cx, p[1] - cy) <= 2 * r90
+  })
+  return { alive: survivors.length / members.length, near: near.length / members.length }
 }
 
 function groupMetrics(samples: Map<number, GroupSample>): Record<string, number> {
@@ -1169,6 +1211,7 @@ function runSeed(seed: number): SeedResult {
   )
   const initialHoleMass = snapshots.get(0)?.masses.bh ?? 0
   const births: Birth[] = []
+  const deaths: { t: number; mass: number }[] = []
   const collisions: Collision[] = []
   const remnants = new Map<string, number>()
   let firstStar = Infinity
@@ -1201,6 +1244,9 @@ function runSeed(seed: number): SeedResult {
       trackPairs(region, pairs)
     }
     for (const event of region.events.drain()) {
+      if (event.type === 'starDied') {
+        deaths.push({ t: event.time, mass: event.mass })
+      }
       if (event.type === 'starBorn') {
         if (firstStar === Infinity) {
           firstStar = region.time
@@ -1249,6 +1295,7 @@ function runSeed(seed: number): SeedResult {
     seed,
     firstStar,
     capMax,
+    deaths,
     births: births.length,
     inBirths: countInHalos(snapshots, births),
     collisions: collisions.length,
@@ -1434,6 +1481,38 @@ function seedMetrics(r: SeedResult): Record<string, number> {
     'halo-gas-density': r.haloDensity,
     'max-ms-step': r.maxBlockMs,
   }
+}
+
+function growthMetrics(r: SeedResult): Record<string, number> {
+  const at = (t: number): Snapshot | undefined => (t > SIM_SECONDS ? undefined : t === SIM_SECONDS ? r.end : snapAt(r, t))
+  const out: Record<string, number> = {}
+  for (const t of [600, 1200, 2400]) {
+    const snap = at(t)
+    out[`stars@${t}`] = snap?.stars ?? NaN
+    out[`dust@${t}`] = snap?.dust ?? NaN
+    out[`bodies@${t}`] = snap?.bodies ?? NaN
+    out[`cap@${t}`] = snap?.cap ?? NaN
+    out[`largest-group@${t}`] = r.groupSamples.has(t) ? largestGroupOf(r.groupSamples.get(t) as GroupSample).length : NaN
+    out[`stars-in-groups@${t}`] = r.groupSamples.has(t) ? (r.groupSamples.get(t) as GroupSample).groups.reduce((sum, g) => sum + g.length, 0) : NaN
+  }
+  const final = at(2400)
+  out['remnant-wd@2400'] = final?.whiteDwarfs ?? NaN
+  out['remnant-ns@2400'] = final?.neutronStars ?? NaN
+  out['remnant-bh@2400'] = final?.holes.count ?? NaN
+  const window = r.deaths.filter((d) => d.t >= 1200 && d.t <= 2400).map((d) => d.mass)
+  out['death-count-1200-2400'] = window.length
+  out['death-mass-med'] = median(window)
+  out['death-mass-msun-med'] = median(window) / 12
+  out['deaths@2400'] = deathCount(r.ledger)
+  out['supernovae'] = r.ledger.supernovae
+  out['central-hole-mass'] = r.end.holes.largest
+  const cohort = cohortOf(r.groupSamples)
+  out['cohort-alive'] = cohort.alive
+  out['cohort-near'] = cohort.near
+  out['star-star-collisions'] = r.collisions
+  out['cap-max'] = r.capMax
+  out['ms-step'] = r.stepMs
+  return out
 }
 
 function formatSeed(r: SeedResult): string {
@@ -1713,6 +1792,7 @@ console.log(
   `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${scaledCosmic().dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
 )
 console.log(`knobs: ${knobSummary()}`)
+console.log(`star-growth keepBirthMass ${STAR_GROWTH.keepBirthMass ? 'on' : 'off'} protostarAge ${STAR_GROWTH.protostarAge} compactAccretes ${STAR_GROWTH.compactAccretes ? 'on' : 'off'}`)
 console.log(`switches: halos ${HALOS.enabled ? 'on' : 'off'} smbh ${SMBH.enabled ? 'on' : 'off'} rule ${SMBH.fullRule}`)
 for (const seed of SEEDS) {
   const result = runSeed(seed)
@@ -1835,5 +1915,16 @@ console.log(
     duration: SIM_SECONDS,
     perSeed: Object.fromEntries(metricKeys.map((key) => [key, perSeed.map((row) => row[key])])),
     pooled,
+  })}`,
+)
+const growthRows = results.map(growthMetrics)
+console.log(
+  `growth-json ${JSON.stringify({
+    keepBirthMass: STAR_GROWTH.keepBirthMass,
+    protostarAge: STAR_GROWTH.protostarAge,
+    compactAccretes: STAR_GROWTH.compactAccretes,
+    seeds: SEEDS,
+    duration: SIM_SECONDS,
+    perSeed: Object.fromEntries(Object.keys(growthRows[0] ?? {}).map((key) => [key, growthRows.map((row) => row[key])])),
   })}`,
 )

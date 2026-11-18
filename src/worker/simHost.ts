@@ -1,6 +1,7 @@
-import { BINARY, GAME_SIM, HALOS, PLANET_SYSTEMS, SMBH, STELLAR, WORLD } from '../config'
+import { BINARY, GAME_SIM, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, STELLAR, WORLD } from '../config'
 import { accretionFeature } from '../features/accretion'
 import { BINARY_COMPONENT, binariesFeature, pairFrameOf } from '../features/binaries'
+import { STAR_GROWTH_ID } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
@@ -32,6 +33,7 @@ export interface GameRegionOptions {
   binaries?: boolean
   halos?: boolean
   smbh?: boolean
+  keepBirthMass?: boolean
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -82,6 +84,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
       region.install(feature)
     }
   }
+  if (options.keepBirthMass ?? STAR_GROWTH.keepBirthMass) {
+    region.state(STAR_GROWTH_ID, () => true)
+  }
   return region
 }
 
@@ -95,6 +100,7 @@ export interface SimHostOptions {
   spin?: number
   binaries?: boolean
   halos?: boolean
+  keepBirthMass?: boolean
 }
 
 export interface TickResult {
@@ -310,6 +316,7 @@ export class SimHost {
       spin: options.spin,
       binaries: options.binaries,
       halos: options.halos,
+      keepBirthMass: options.keepBirthMass,
     })
   }
 

@@ -23,6 +23,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     spin: init.spin,
     binaries: init.binaries,
     halos: init.halos,
+    keepBirthMass: init.keepBirthMass,
   })
   host = created
   for (const message of buffered.splice(0)) {

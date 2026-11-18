@@ -81,6 +81,14 @@ export function parseBinaries(search: string): boolean | undefined {
   return raw !== '0' && raw !== 'false'
 }
 
+export function parseBirthMass(search: string): boolean | undefined {
+  const raw = new URLSearchParams(search).get('birthmass')
+  if (raw === null || raw.trim() === '') {
+    return undefined
+  }
+  return raw !== '0' && raw !== 'false'
+}
+
 export function parseHalos(search: string): boolean | undefined {
   const raw = new URLSearchParams(search).get('halos')
   if (raw === null || raw.trim() === '') {

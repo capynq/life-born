@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, DUST_CAP, TDE } from '../config'
+import { ACCRETION, BLACK_HOLE, DUST_CAP, STAR_GROWTH, TDE } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { InteractionHandler } from '../engine/interactions'
 import type { Region } from '../engine/region'
@@ -29,10 +29,28 @@ export function isSettledDust(bodies: Bodies, index: number): boolean {
   return bodies.kind[index] === Kind.Dust && bodies.age[index] >= ACCRETION.freshAge
 }
 
+export const STAR_GROWTH_ID = 'starGrowth'
+
+export function growthHeld(region: Region, keep: number, victim: number): boolean {
+  const { bodies } = region
+  const victimKind = bodies.kind[victim]
+  if (victimKind !== Kind.Dust && victimKind !== Kind.Comet && victimKind !== Kind.Planet) {
+    return false
+  }
+  const keepKind = bodies.kind[keep]
+  if (keepKind === Kind.Star) {
+    return Object.hasOwn(region.featureState, STAR_GROWTH_ID) && bodies.age[keep] > STAR_GROWTH.protostarAge
+  }
+  if (keepKind === Kind.WhiteDwarf || keepKind === Kind.NeutronStar) {
+    return !STAR_GROWTH.compactAccretes
+  }
+  return false
+}
+
 function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
-  if (refusesMeal(region, keep, victim)) {
+  if (refusesMeal(region, keep, victim) || growthHeld(region, keep, victim)) {
     return keep
   }
   const tracked = capActive(region) && bodies.kind[keep] === Kind.BlackHole
