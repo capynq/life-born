@@ -2,7 +2,7 @@ import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, 
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { scaledCosmic } from '../src/features/world'
-import { capActive, capState, type CapState, type EaterClass, type Source } from '../src/features/blackHoleJets'
+import { capActive, capState, fedOf, type CapState, type EaterClass, type Source } from '../src/features/blackHoleJets'
 import { enclosedFraction, HALOS_FEATURE_ID, haloRecords, type HaloRecord } from '../src/features/halos/model'
 import { BINARY_COMPONENT, type PairRecord } from '../src/features/binaries'
 import { lostCause } from '../src/systems/lost'
@@ -524,6 +524,15 @@ interface HaloSample {
   vented: number
   jetDust: number
   probe: CentralProbe | undefined
+  centralFlagged: number
+  censusFed: number
+  censusTotal: number
+}
+
+interface CentralShare {
+  flagged: number
+  fed: number
+  total: number
 }
 
 interface CentralProbe {
@@ -611,8 +620,30 @@ function stellarWithin(region: Region, x: number, y: number, radius: number): nu
   return total
 }
 
+function centralShareOf(region: Region): CentralShare {
+  if (!capActive(region)) {
+    return { flagged: NaN, fed: NaN, total: NaN }
+  }
+  const state = capState(region)
+  const { bodies } = region
+  let best = -1
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] === Kind.BlackHole && state.central[bodies.id[i]] === true && (best < 0 || bodies.mass[i] > bodies.mass[best])) {
+      best = i
+    }
+  }
+  const last = state.centralLog[state.centralLog.length - 1]
+  const flagged = last === undefined ? NaN : last[1]
+  if (best < 0) {
+    return { flagged, fed: NaN, total: NaN }
+  }
+  const host = state.hosts[bodies.id[best]]
+  return { flagged, fed: fedOf(region, bodies.id[best]) / host, total: bodies.mass[best] / host }
+}
+
 function haloSampleOf(region: Region, p0: Momentum): HaloSample {
   const clumps = haloCatalog(region)
+  const share = centralShareOf(region)
   const ledger = cloneLedger(region)
   const now = momentumOf(region)
   const offsets: number[] = []
@@ -643,6 +674,9 @@ function haloSampleOf(region: Region, p0: Momentum): HaloSample {
     vented: ventedOf(region),
     jetDust: ledger.holeOutflowMass,
     probe,
+    centralFlagged: share.flagged,
+    censusFed: share.fed,
+    censusTotal: share.total,
   }
 }
 
@@ -734,7 +768,9 @@ function haloMetrics(samples: Map<number, HaloSample>, pairTime: number): Record
     out[`halo-count@${t}`] = s.count
     out[`halo-mass@${t}`] = s.mass
     out[`condensed-share@${t}`] = s.condensed
-    out[`central-hole-fed-share@${t}`] = NaN
+    out[`central-count@${t}`] = s.centralFlagged
+    out[`central-hole-fed-share@${t}`] = s.censusFed
+    out[`central-census-total-share@${t}`] = s.censusTotal
     out[`central-hole-total-share@${t}`] = s.centralTotal
     out[`hole-offset@${t}`] = s.offset
     out[`stars-eaten@${t}`] = s.starsEaten
@@ -1442,6 +1478,31 @@ function checkpointMetrics(r: SeedResult, t: number): Record<string, number> {
   }
 }
 
+function capMetrics(r: SeedResult): Record<string, number> {
+  const c = r.capSplit
+  if (c === undefined) {
+    return {}
+  }
+  const counts = c.centralLog.map((entry) => entry[1])
+  const out: Record<string, number> = {
+    'central-count-med': median(counts),
+    'central-count-max': counts.length === 0 ? NaN : Math.max(...counts),
+    'merged-mass': c.mergedMass,
+    'vented-total': c.ventedToVoid,
+  }
+  for (const k of Object.keys(c.ventBy) as Source[]) {
+    out[`vented-${k}`] = c.ventBy[k]
+  }
+  for (const k of Object.keys(c.eatenBy) as EaterClass[]) {
+    out[`eaten-${k}`] = c.eatenBy[k].count
+    out[`eaten-mass-${k}`] = c.eatenBy[k].mass
+  }
+  const refused = Object.values(c.refusedBy).reduce((sum, t) => sum + t.count, 0)
+  out.refusals = refused
+  out['refusals-per-s'] = refused / SIM_SECONDS
+  return out
+}
+
 function seedMetrics(r: SeedResult): Record<string, number> {
   const { masses: m, holes: h } = r.end
   const baryons = m.dust + m.star + m.bh + m.compact
@@ -1451,6 +1512,7 @@ function seedMetrics(r: SeedResult): Record<string, number> {
     ...checkpointMetrics(r, SIM_SECONDS),
     ...groupMetrics(r.groupSamples),
     ...haloMetrics(r.haloSamples, r.pairTime),
+    ...capMetrics(r),
     'first-star': r.firstStar,
     'first-supernova': r.ledger.firstSupernovaTime < 0 ? Infinity : r.ledger.firstSupernovaTime,
     'cap-max': r.capMax,

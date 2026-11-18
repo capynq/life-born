@@ -33,6 +33,10 @@ export interface CapState {
   targets: Record<number, number>
   central: Record<number, boolean>
   hosts: Record<number, number>
+  merged: Record<number, number>
+  mergedMass: number
+  ventedFrom: Record<number, number>
+  centralLog: [number, number][]
   ventBy: Record<Source, number>
   eatenBy: Record<EaterClass, Tally>
   refusedBy: Record<VictimClass, Tally>
@@ -50,6 +54,10 @@ function freshCapState(): CapState {
     targets: {},
     central: {},
     hosts: {},
+    merged: {},
+    mergedMass: 0,
+    ventedFrom: {},
+    centralLog: [],
     ventBy: { star: 0, dust: 0, darkMatter: 0, compact: 0, other: 0, holeMerge: 0, stellarHole: 0, census: 0 },
     eatenBy: { centralBelow: emptyTally(), centralAtCap: emptyTally(), nonCentral: emptyTally(), stellar: emptyTally() },
     refusedBy: { star: emptyTally(), dust: emptyTally(), darkMatter: emptyTally(), compact: emptyTally(), other: emptyTally() },
@@ -75,16 +83,41 @@ export function capState(region: Region): CapState {
   return region.state<CapState>(SMBH_FEATURE_ID, freshCapState)
 }
 
+export function isCapped(region: Region, id: number): boolean {
+  return capState(region).central[id] === true
+}
+
 export function capTargetOf(region: Region, id: number): number {
   return capState(region).targets[id] ?? SMBH.floorMass
 }
 
+export function mergedOf(region: Region, id: number): number {
+  return capState(region).merged[id] ?? 0
+}
+
+export function fedOf(region: Region, id: number): number {
+  return region.bodies.mass[region.bodies.indexOf(id)] - mergedOf(region, id)
+}
+
 export function retainedOf(region: Region, id: number): number {
-  return region.bodies.mass[region.bodies.indexOf(id)] - (jetState(region).owed[id] ?? 0)
+  return fedOf(region, id) - (jetState(region).owed[id] ?? 0)
 }
 
 export function atCapOf(region: Region, id: number): boolean {
-  return retainedOf(region, id) >= capTargetOf(region, id) - VENT_EPSILON
+  return isCapped(region, id) && retainedOf(region, id) >= capTargetOf(region, id) - VENT_EPSILON
+}
+
+export function grossOf(region: Region, id: number): number {
+  return region.bodies.mass[region.bodies.indexOf(id)] + (capState(region).ventedFrom[id] ?? 0)
+}
+
+export function noteMergedHole(region: Region, keepId: number, victimId: number, mass: number): void {
+  const state = capState(region)
+  state.merged[keepId] = mergedOf(region, keepId) + mass
+  state.mergedMass += mass
+  delete state.merged[victimId]
+  state.ventedFrom[keepId] = (state.ventedFrom[keepId] ?? 0) + (state.ventedFrom[victimId] ?? 0)
+  delete state.ventedFrom[victimId]
 }
 
 function owedShare(region: Region, keepId: number, keepKind: number, mass: number): number {
@@ -187,17 +220,17 @@ export function sourceOf(region: Region, victim: number): Source {
   if (bodies.kind[victim] !== Kind.BlackHole) {
     return victimClassOf(bodies.kind[victim])
   }
-  return capState(region).targets[bodies.id[victim]] === undefined ? 'stellarHole' : 'holeMerge'
+  return capState(region).central[bodies.id[victim]] === undefined ? 'stellarHole' : 'holeMerge'
 }
 
 export function eaterOf(region: Region, keep: number): EaterClass {
   const { bodies } = region
   const id = bodies.id[keep]
-  const state = capState(region)
-  if (state.targets[id] === undefined) {
+  const flag = capState(region).central[id]
+  if (flag === undefined) {
     return 'stellar'
   }
-  if (state.central[id] !== true) {
+  if (flag !== true) {
     return 'nonCentral'
   }
   return atCapOf(region, id) ? 'centralAtCap' : 'centralBelow'
@@ -238,14 +271,18 @@ export function ventSurplus(region: Region, id: number, source: Source, meal: nu
   if (hole < 0 || bodies.kind[hole] !== Kind.BlackHole) {
     return
   }
-  const state = capState(region)
-  if (SMBH.fullRule === 'decline') {
-    if (state.central[id] === true) {
-      state.excessMax = Math.max(state.excessMax, retainedOf(region, id) - capTargetOf(region, id))
-    }
+  if (!isCapped(region, id)) {
     return
   }
-  const kept = (jetState(region).owed[id] ?? 0) + capTargetOf(region, id)
+  const state = capState(region)
+  if (SMBH.fullRule === 'decline') {
+    state.excessMax = Math.max(state.excessMax, retainedOf(region, id) - capTargetOf(region, id))
+    return
+  }
+  if (source === 'holeMerge' || source === 'stellarHole') {
+    return
+  }
+  const kept = mergedOf(region, id) + (jetState(region).owed[id] ?? 0) + capTargetOf(region, id)
   const surplus = bodies.mass[hole] - kept
   if (!(surplus > VENT_EPSILON)) {
     return
@@ -254,6 +291,7 @@ export function ventSurplus(region: Region, id: number, source: Source, meal: nu
   bodies.radius[hole] = radiusFor(Kind.BlackHole, kept)
   region.markAccelDirty()
   state.ventedToVoid += surplus
+  state.ventedFrom[id] = (state.ventedFrom[id] ?? 0) + surplus
   const fromMeal = Math.min(surplus, meal)
   state.ventBy[source] += fromMeal
   state.ventBy.census += surplus - fromMeal

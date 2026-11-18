@@ -3,7 +3,8 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
-import { atCapOf, capActive, capState, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
+import { friendsOfFriends } from '../sim/fof'
+import { atCapOf, capActive, capState, grossOf, noteMergedHole, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
 import { frictionKick, frictionRate, haloRecords } from './halos/model'
 
 export const HOLE_STATE = {
@@ -14,6 +15,7 @@ export const HOLE_STATE = {
 } as const
 
 const FRICTION_HZ = 10
+const STELLAR_HOST_KINDS: readonly number[] = [Kind.Star, Kind.WhiteDwarf, Kind.NeutronStar]
 
 export interface HoleSpot {
   id: number
@@ -43,6 +45,11 @@ export interface HalosMerged {
   lostUid: number
   massKeep: number
   massLost: number
+}
+
+interface StellarGroup {
+  hostMass: number
+  members: number[]
 }
 
 export function targetFor(hostMass: number): number {
@@ -96,6 +103,47 @@ function hostMassWithin(region: Region, x: number, y: number, radius: number): n
   return total
 }
 
+function stellarGroups(region: Region): StellarGroup[] {
+  const { bodies } = region
+  const pool: number[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (STELLAR_HOST_KINDS.includes(bodies.kind[i])) {
+      pool.push(i)
+    }
+  }
+  const xs = pool.map((i) => bodies.x[i])
+  const ys = pool.map((i) => bodies.y[i])
+  const ids = pool.map((i) => bodies.id[i])
+  const { groups } = friendsOfFriends(xs, ys, ids, SMBH.hostLink)
+  const out: StellarGroup[] = []
+  for (const group of groups) {
+    let stars = 0
+    let hostMass = 0
+    for (const k of group) {
+      if (bodies.kind[pool[k]] === Kind.Star) {
+        stars++
+      }
+      hostMass += bodies.mass[pool[k]]
+    }
+    if (stars >= SMBH.hostMinStars) {
+      out.push({ hostMass, members: group.map((k) => pool[k]) })
+    }
+  }
+  return out
+}
+
+function heldBy(region: Region, hole: number, group: StellarGroup): boolean {
+  const { bodies } = region
+  return group.members.some((m) => Math.hypot(bodies.x[m] - bodies.x[hole], bodies.y[m] - bodies.y[hole]) <= SMBH.hostLink)
+}
+
+function heavier(region: Region, i: number, j: number): boolean {
+  const { bodies } = region
+  const gi = grossOf(region, bodies.id[i])
+  const gj = grossOf(region, bodies.id[j])
+  return gi > gj || (gi === gj && bodies.id[i] < bodies.id[j])
+}
+
 function runCensus(region: Region): void {
   const { bodies } = region
   const holes = holeIndices(region)
@@ -106,8 +154,10 @@ function runCensus(region: Region): void {
 
   const settle = (id: number, isCentralHole: boolean, hostMass: number): void => {
     central[id] = isCentralHole
-    targets[id] = isCentralHole ? targetFor(hostMass) : SMBH.floorMass
-    hosts[id] = hostMass
+    if (isCentralHole) {
+      targets[id] = targetFor(hostMass)
+      hosts[id] = hostMass
+    }
   }
 
   for (const record of haloRecords(region)) {
@@ -131,21 +181,34 @@ function runCensus(region: Region): void {
     }
   }
 
-  for (let k = 0; k < holes.length; k++) {
-    const index = holes[k]
-    const id = bodies.id[index]
-    if (claimed.has(id)) {
+  for (const group of stellarGroups(region)) {
+    const members = holes.filter((i) => !claimed.has(bodies.id[i]) && heldBy(region, i, group))
+    if (members.length === 0) {
       continue
     }
-    const spots = spotsAround(region, holes, bodies.x[index], bodies.y[index])
-    const host = hostMassWithin(region, bodies.x[index], bodies.y[index], SMBH.hostRadius)
-    settle(id, isCentral(spots[k], SMBH.hostRadius, spots), host)
+    let heaviest = members[0]
+    for (const i of members) {
+      if (heavier(region, i, heaviest)) {
+        heaviest = i
+      }
+    }
+    for (const i of members) {
+      claimed.add(bodies.id[i])
+      settle(bodies.id[i], i === heaviest, group.hostMass)
+    }
+  }
+
+  for (const i of holes) {
+    if (!claimed.has(bodies.id[i])) {
+      settle(bodies.id[i], false, 0)
+    }
   }
 
   const state = capState(region)
   state.targets = targets
   state.central = central
   state.hosts = hosts
+  state.centralLog.push([region.time, Object.values(central).filter((flag) => flag).length])
   for (const index of holes) {
     ventSurplus(region, bodies.id[index], 'census', 0)
   }
@@ -176,9 +239,11 @@ export function noteHoleMerge(region: Region, keep: number, victim: number): voi
   }
   const { bodies } = region
   const keepId = bodies.id[keep]
+  const lostId = bodies.id[victim]
+  noteMergedHole(region, keepId, lostId, bodies.mass[victim])
   region.events.emit('holesMerged', {
     keepId,
-    lostId: bodies.id[victim],
+    lostId,
     x: bodies.x[keep],
     y: bodies.y[keep],
     massKeep: bodies.mass[keep],
