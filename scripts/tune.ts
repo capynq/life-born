@@ -2,12 +2,14 @@ import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, 
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { scaledCosmic } from '../src/features/world'
+import { capActive, capState } from '../src/features/blackHoleJets'
+import { enclosedFraction, HALOS_FEATURE_ID, haloRecords, type HaloRecord } from '../src/features/halos/model'
 import { BINARY_COMPONENT, type PairRecord } from '../src/features/binaries'
 import { lostCause } from '../src/systems/lost'
 import { planetLedger, planetRetention, recordOf, stripReach, type PlanetCounts } from '../src/features/planetSystems'
 import { binaryCounters, cloneLedger, type StarLedger } from '../src/features/starLedger'
 import { Kind } from '../src/sim/bodies'
-import { friendsOfFriends, halos, type Halo } from '../src/sim/fof'
+import { friendsOfFriends, halos, spacingOf, type Halo } from '../src/sim/fof'
 import { MERGE_MIN_MEMBERS } from '../src/galaxies/tracker'
 import { applyMatterEnv } from './matterEnv'
 import { bodyStateHash } from '../src/sim/stateHash'
@@ -208,8 +210,19 @@ const TARGET = {
   haloCountMax: 8,
 } as const
 
+interface Clump {
+  cx: number
+  cy: number
+  mass: number
+  count: number
+  radius90: number
+  rt: number | null
+}
+
 interface Snapshot {
-  halos: Halo[]
+  halos: Clump[]
+  bound: number
+  vented: number
   stars: number
   whiteDwarfs: number
   neutronStars: number
@@ -287,6 +300,8 @@ interface SeedResult {
   systemsEnd: SystemsSample
   world: WorldMetrics
   groupSamples: Map<number, GroupSample>
+  haloSamples: Map<number, HaloSample>
+  pairTime: number
 }
 
 interface WorldMetrics {
@@ -300,7 +315,7 @@ interface WorldMetrics {
 const VOID_GRID = 24
 const VOID_BORDER = 1
 
-function worldMetrics(region: Region, found: Halo[]): WorldMetrics {
+function worldMetrics(region: Region, found: Clump[]): WorldMetrics {
   const { bodies } = region
   const stellar: number[] = []
   const stars: number[] = []
@@ -382,6 +397,7 @@ interface LedgerRecord {
   holeMass: number
   holes: number
   initialHoleMass: number
+  vented: number
   ledger: StarLedger
 }
 
@@ -448,6 +464,207 @@ function groupMetrics(samples: Map<number, GroupSample>): Record<string, number>
   return out
 }
 
+interface HaloSample {
+  count: number
+  mass: number
+  condensed: number
+  offset: number
+  centralTotal: number
+  momentum: number
+  starsEaten: number
+  vented: number
+  jetDust: number
+}
+
+interface PairRun {
+  start: number
+  last: number
+}
+
+interface PairTracker {
+  open: Map<string, PairRun>
+  longest: number
+}
+
+function initialDarkMass(): number {
+  const cosmic = scaledCosmic()
+  return cosmic.dmCount * cosmic.dmMass
+}
+
+interface Momentum {
+  px: number
+  py: number
+  speed: number
+}
+
+function momentumOf(region: Region): Momentum {
+  const { bodies } = region
+  let px = 0
+  let py = 0
+  let speed = 0
+  for (let i = 0; i < bodies.count; i++) {
+    px += bodies.mass[i] * bodies.vx[i]
+    py += bodies.mass[i] * bodies.vy[i]
+    speed += bodies.mass[i] * Math.hypot(bodies.vx[i], bodies.vy[i])
+  }
+  for (const rec of haloRecords(region)) {
+    const a = bodies.indexOf(rec.anchorId)
+    if (a >= 0) {
+      px += rec.M * bodies.vx[a]
+      py += rec.M * bodies.vy[a]
+      speed += rec.M * Math.hypot(bodies.vx[a], bodies.vy[a])
+    }
+  }
+  return { px, py, speed }
+}
+
+function heaviestHoleWithin(region: Region, x: number, y: number, radius: number): { mass: number; distance: number } | undefined {
+  const { bodies } = region
+  let best: { id: number; mass: number; distance: number } | undefined
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] !== Kind.BlackHole) {
+      continue
+    }
+    const distance = Math.hypot(bodies.x[i] - x, bodies.y[i] - y)
+    if (distance > radius) {
+      continue
+    }
+    const mass = bodies.mass[i]
+    const id = bodies.id[i]
+    if (best === undefined || mass > best.mass || (mass === best.mass && id < best.id)) {
+      best = { id, mass, distance }
+    }
+  }
+  return best
+}
+
+function stellarWithin(region: Region, x: number, y: number, radius: number): number {
+  const { bodies } = region
+  let total = 0
+  for (let i = 0; i < bodies.count; i++) {
+    if (STELLAR_KINDS.includes(bodies.kind[i]) && Math.hypot(bodies.x[i] - x, bodies.y[i] - y) <= radius) {
+      total += bodies.mass[i]
+    }
+  }
+  return total
+}
+
+function haloSampleOf(region: Region, p0: Momentum): HaloSample {
+  const clumps = haloCatalog(region)
+  const ledger = cloneLedger(region)
+  const now = momentumOf(region)
+  const offsets: number[] = []
+  let central = NaN
+  let bestStellar = -1
+  for (const c of clumps) {
+    const radius = c.rt ?? c.radius90
+    const hole = heaviestHoleWithin(region, c.cx, c.cy, radius)
+    const stellar = stellarWithin(region, c.cx, c.cy, radius)
+    if (hole !== undefined && c.rt !== null) {
+      offsets.push(hole.distance / (c.rt / HALOS.concentration))
+    }
+    if (stellar > bestStellar) {
+      bestStellar = stellar
+      central = hole === undefined || stellar === 0 ? NaN : hole.mass / stellar
+    }
+  }
+  return {
+    count: clumps.length,
+    mass: clumps.reduce((sum, c) => sum + c.mass, 0),
+    condensed: boundMassOf(region) / initialDarkMass(),
+    offset: median(offsets),
+    centralTotal: central,
+    momentum: now.speed > 0 ? Math.hypot(now.px - p0.px, now.py - p0.py) / now.speed : NaN,
+    starsEaten: ledger.blackHoleAbsorbed,
+    vented: ventedOf(region),
+    jetDust: ledger.holeOutflowMass,
+  }
+}
+
+function pairKey(a: number, b: number): string {
+  return a < b ? `${a}:${b}` : `${b}:${a}`
+}
+
+function scaleAt(region: Region, x: number, y: number): number | undefined {
+  const { bodies } = region
+  for (const rec of haloRecords(region)) {
+    const a = bodies.indexOf(rec.anchorId)
+    if (a >= 0 && Math.hypot(x - bodies.x[a], y - bodies.y[a]) < rec.r_t) {
+      return rec.r_t / HALOS.concentration
+    }
+  }
+  return undefined
+}
+
+function closeRun(region: Region, tracker: PairTracker, key: string, run: PairRun): void {
+  const { bodies } = region
+  const alive = key.split(':').every((part) => {
+    const i = bodies.indexOf(Number(part))
+    return i >= 0 && bodies.kind[i] === Kind.BlackHole
+  })
+  if (alive) {
+    tracker.longest = Math.max(tracker.longest, run.last - run.start)
+  }
+  tracker.open.delete(key)
+}
+
+function trackPairs(region: Region, tracker: PairTracker): void {
+  const { bodies } = region
+  const holes: number[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] === Kind.BlackHole && bodies.mass[i] > SMBH.frictionMass) {
+      holes.push(i)
+    }
+  }
+  const inRange = new Set<string>()
+  for (let a = 0; a < holes.length; a++) {
+    for (let b = a + 1; b < holes.length; b++) {
+      const i = holes[a]
+      const j = holes[b]
+      const rs = scaleAt(region, (bodies.x[i] + bodies.x[j]) / 2, (bodies.y[i] + bodies.y[j]) / 2)
+      if (rs === undefined || Math.hypot(bodies.x[i] - bodies.x[j], bodies.y[i] - bodies.y[j]) >= 2 * rs) {
+        continue
+      }
+      const key = pairKey(bodies.id[i], bodies.id[j])
+      inRange.add(key)
+      const run = tracker.open.get(key)
+      if (run === undefined) {
+        tracker.open.set(key, { start: region.time, last: region.time })
+      } else {
+        run.last = region.time
+      }
+    }
+  }
+  for (const [key, run] of tracker.open) {
+    if (!inRange.has(key)) {
+      closeRun(region, tracker, key, run)
+    }
+  }
+}
+
+function finishPairs(region: Region, tracker: PairTracker): void {
+  for (const [key, run] of tracker.open) {
+    closeRun(region, tracker, key, run)
+  }
+}
+
+function haloMetrics(samples: Map<number, HaloSample>, pairTime: number): Record<string, number> {
+  const out: Record<string, number> = { 'hole-pair-time': pairTime, 'field-ms': NaN }
+  for (const [t, s] of samples) {
+    out[`halo-count@${t}`] = s.count
+    out[`halo-mass@${t}`] = s.mass
+    out[`condensed-share@${t}`] = s.condensed
+    out[`central-hole-fed-share@${t}`] = NaN
+    out[`central-hole-total-share@${t}`] = s.centralTotal
+    out[`hole-offset@${t}`] = s.offset
+    out[`stars-eaten@${t}`] = s.starsEaten
+    out[`vented-to-void@${t}`] = s.vented
+    out[`jet-dust@${t}`] = s.jetDust
+    out[`momentum-drift@${t}`] = s.momentum
+  }
+  return out
+}
+
 const CHECKPOINT_SECONDS = 600
 
 function countKind(region: Region, kind: number): number {
@@ -461,7 +678,7 @@ function countKind(region: Region, kind: number): number {
   return n
 }
 
-function galaxyStats(region: Region, found: Halo[], kinds: readonly number[]): { largest: number; inHalos: number } {
+function galaxyStats(region: Region, found: Clump[], kinds: readonly number[]): { largest: number; inHalos: number } {
   const { bodies } = region
   const perHalo = found.map(() => 0)
   let stars = 0
@@ -488,11 +705,11 @@ function galaxyStats(region: Region, found: Halo[], kinds: readonly number[]): {
   }
 }
 
-function inAnyHalo(found: Halo[], x: number, y: number): boolean {
+function inAnyHalo(found: Clump[], x: number, y: number): boolean {
   return found.some((h) => Math.hypot(x - h.cx, y - h.cy) < h.radius90)
 }
 
-function gasInHalos(region: Region, found: Halo[]): number {
+function gasInHalos(region: Region, found: Clump[]): number {
   const { bodies } = region
   let total = 0
   let inside = 0
@@ -539,7 +756,7 @@ function starMasses(region: Region): number[] {
   return out
 }
 
-function holeStats(region: Region, found: Halo[]): HoleStats {
+function holeStats(region: Region, found: Clump[]): HoleStats {
   const { bodies } = region
   let count = 0
   let mass = 0
@@ -564,15 +781,122 @@ function holeStats(region: Region, found: Halo[]): HoleStats {
   return { count, mass, largest, atLargestHalo }
 }
 
+function fofClump(h: Halo): Clump {
+  return { cx: h.cx, cy: h.cy, mass: h.mass, count: h.members.length, radius90: h.radius90, rt: null }
+}
+
+function r90Fraction(): number {
+  let lo = 0
+  let hi = 1
+  for (let k = 0; k < 60; k++) {
+    const mid = (lo + hi) / 2
+    if (enclosedFraction(mid) < 0.9) {
+      lo = mid
+    } else {
+      hi = mid
+    }
+  }
+  return hi
+}
+
+function recordClumps(region: Region): Clump[] {
+  const { bodies } = region
+  const out: Clump[] = []
+  for (const rec of haloRecords(region)) {
+    const a = bodies.indexOf(rec.anchorId)
+    if (a < 0) {
+      continue
+    }
+    out.push({
+      cx: bodies.x[a],
+      cy: bodies.y[a],
+      mass: rec.M,
+      count: rec.grainsAbsorbed + rec.members.length,
+      radius90: rec.r_t * r90Fraction(),
+      rt: rec.r_t,
+    })
+  }
+  return out
+}
+
+function leftoverClumps(region: Region, records: Clump[]): Clump[] {
+  const { bodies } = region
+  const bound = new Set<number>(haloRecords(region).flatMap((rec: HaloRecord) => rec.members))
+  const rows: number[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] === Kind.DarkMatter && !bound.has(bodies.id[i])) {
+      rows.push(i)
+    }
+  }
+  if (rows.length === 0) {
+    return []
+  }
+  const xs = Float64Array.from(rows, (i) => bodies.x[i])
+  const ys = Float64Array.from(rows, (i) => bodies.y[i])
+  const ms = Float64Array.from(rows, (i) => bodies.mass[i])
+  const ids = Float64Array.from(rows, (i) => bodies.id[i])
+  const { groups } = friendsOfFriends(xs, ys, ids, HALO_LINKING * spacingOf(bodies, Kind.DarkMatter))
+  const out: Clump[] = []
+  for (const group of groups) {
+    if (group.length < HALO_MIN_MEMBERS) {
+      continue
+    }
+    let mass = 0
+    let sx = 0
+    let sy = 0
+    for (const k of group) {
+      mass += ms[k]
+      sx += ms[k] * xs[k]
+      sy += ms[k] * ys[k]
+    }
+    const cx = mass > 0 ? sx / mass : 0
+    const cy = mass > 0 ? sy / mass : 0
+    if (records.some((r) => r.rt !== null && Math.hypot(cx - r.cx, cy - r.cy) < r.rt)) {
+      continue
+    }
+    out.push({
+      cx,
+      cy,
+      mass,
+      count: group.length,
+      radius90: quantile(group.map((k) => Math.hypot(xs[k] - cx, ys[k] - cy)), 0.9),
+      rt: null,
+    })
+  }
+  return out
+}
+
+function haloCatalog(region: Region): Clump[] {
+  if (!Object.hasOwn(region.featureState, HALOS_FEATURE_ID)) {
+    return halos(region.bodies, Kind.DarkMatter, HALO_LINKING, HALO_MIN_MEMBERS).map(fofClump)
+  }
+  const records = recordClumps(region)
+  return [...records, ...leftoverClumps(region, records)]
+}
+
+function absorbedGrains(region: Region): number {
+  return haloRecords(region).reduce((sum, rec) => sum + rec.grainsAbsorbed, 0)
+}
+
+function boundMassOf(region: Region): number {
+  return haloRecords(region).reduce((sum, rec) => sum + rec.M, 0)
+}
+
+function ventedOf(region: Region): number {
+  return capActive(region) ? capState(region).ventedToVoid : 0
+}
+
 function snapshotOf(region: Region): Snapshot {
-  const found = halos(region.bodies, Kind.DarkMatter, HALO_LINKING, HALO_MIN_MEMBERS)
+  const found = haloCatalog(region)
   const galaxy = galaxyStats(region, found, [Kind.Star])
   const stellarGalaxy = galaxyStats(region, found, STELLAR_KINDS)
   const inflow = region.featureState.inflow as { inflowMass: number } | undefined
-  const dmTotal = countKind(region, Kind.DarkMatter)
-  const dmMembers = found.reduce((sum, h) => sum + h.members.length, 0)
+  const dmTotal = countKind(region, Kind.DarkMatter) + absorbedGrains(region)
+  const dmMembers = found.reduce((sum, h) => sum + h.count, 0)
   return {
     halos: found,
+    bound: boundMassOf(region),
+    vented: ventedOf(region),
     stars: countKind(region, Kind.Star),
     whiteDwarfs: countKind(region, Kind.WhiteDwarf),
     neutronStars: countKind(region, Kind.NeutronStar),
@@ -616,11 +940,11 @@ function initialMass(): number {
 }
 
 function massResidual(s: Snapshot): number {
-  const total = s.masses.dust + s.masses.star + s.masses.bh + s.masses.compact + s.masses.dm
+  const total = s.masses.dust + s.masses.star + s.masses.bh + s.masses.compact + s.masses.dm + s.bound + s.vented
   return total - (initialMass() + s.inflowMass)
 }
 
-function nearestSnapshot(snapshots: Map<number, Snapshot>, t: number): Halo[] {
+function nearestSnapshot(snapshots: Map<number, Snapshot>, t: number): Clump[] {
   const last = Math.max(...snapshots.keys())
   const key = Math.min(last, Math.round(t / SNAP_SECONDS) * SNAP_SECONDS)
   return snapshots.get(key)?.halos ?? []
@@ -649,9 +973,9 @@ interface Dynamics {
   gasSpin: number
 }
 
-function largestGalaxy(region: Region, found: Halo[]): Halo | undefined {
+function largestGalaxy(region: Region, found: Clump[]): Clump | undefined {
   const { bodies } = region
-  let best: Halo | undefined
+  let best: Clump | undefined
   let bestCount = -1
   for (const h of found) {
     let count = 0
@@ -668,7 +992,7 @@ function largestGalaxy(region: Region, found: Halo[]): Halo | undefined {
   return best
 }
 
-function membersInside(region: Region, h: Halo, kind: number): number[] {
+function membersInside(region: Region, h: Clump, kind: number): number[] {
   const { bodies } = region
   const out: number[] = []
   for (let i = 0; i < bodies.count; i++) {
@@ -679,7 +1003,7 @@ function membersInside(region: Region, h: Halo, kind: number): number[] {
   return out
 }
 
-function galaxyDynamics(region: Region, found: Halo[]): Dynamics {
+function galaxyDynamics(region: Region, found: Clump[]): Dynamics {
   const { bodies } = region
   const top = largestGalaxy(region, found)
   if (top === undefined) {
@@ -694,7 +1018,7 @@ function galaxyDynamics(region: Region, found: Halo[]): Dynamics {
   }
 }
 
-function haloGasDensity(region: Region, found: Halo[]): number {
+function haloGasDensity(region: Region, found: Clump[]): number {
   const usable = found.filter((h) => h.radius90 > 0)
   return median(usable.map((h) => membersInside(region, h, Kind.Dust).reduce((sum, i) => sum + region.bodies.mass[i], 0) / (Math.PI * h.radius90 * h.radius90)))
 }
@@ -707,6 +1031,7 @@ function ledgerRecord(region: Region, starBorn: number, initialHoleMass: number)
     holeMass: massByKind(region).bh,
     holes: countKind(region, Kind.BlackHole),
     initialHoleMass,
+    vented: ventedOf(region),
     ledger: cloneLedger(region),
   }
 }
@@ -750,7 +1075,7 @@ function recordJson(r: SeedResult, record: LedgerRecord): Record<string, unknown
       merges: { count: l.holeMerges, mass: l.holeMergedMass },
       outflow: { count: l.holeOutflowParcels, mass: l.holeOutflowMass },
       stellar: { count: l.stellarHoles, mass: l.stellarHoleMass },
-      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + l.stellarHoleMass + swallowed - l.holeOutflowMass),
+      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + l.stellarHoleMass + swallowed - l.holeOutflowMass - record.vented),
     },
     stellar: {
       deaths: { whiteDwarf: l.deathWhiteDwarf, neutronStar: l.deathNeutronStar, blackHole: l.deathBlackHole },
@@ -798,6 +1123,9 @@ function runSeed(seed: number): SeedResult {
   const records: LedgerRecord[] = []
   const snapshots = new Map<number, Snapshot>([[0, snapshotOf(region)]])
   const groupSamples = new Map<number, GroupSample>()
+  const haloSamples = new Map<number, HaloSample>()
+  const pairs: PairTracker = { open: new Map(), longest: 0 }
+  let p0: Momentum = { px: 0, py: 0, speed: 0 }
   const groupSteps = new Map<number, number>(
     GROUP_SAMPLES.filter((t) => t <= SIM_SECONDS).map((t): [number, number] => [Math.round(t / GAME_SIM.dt), t]),
   )
@@ -827,8 +1155,12 @@ function runSeed(seed: number): SeedResult {
       maxBlockMs = Math.max(maxBlockMs, blockMs / blockSteps)
       blockMs = 0
     }
+    if (s === 1) {
+      p0 = momentumOf(region)
+    }
     if (s % sampleSteps === 0) {
       probe.sample(region)
+      trackPairs(region, pairs)
     }
     for (const event of region.events.drain()) {
       if (event.type === 'starBorn') {
@@ -862,6 +1194,7 @@ function runSeed(seed: number): SeedResult {
     const groupAt = groupSteps.get(s)
     if (groupAt !== undefined) {
       groupSamples.set(groupAt, starGroupSample(region))
+      haloSamples.set(groupAt, haloSampleOf(region, p0))
     }
     if (s === checkpointSteps) {
       records.push(ledgerRecord(region, births.length, initialHoleMass))
@@ -872,6 +1205,7 @@ function runSeed(seed: number): SeedResult {
 
   const end = snapshotOf(region)
   const ledger = cloneLedger(region)
+  finishPairs(region, pairs)
   const systemsEnd = systemsSample(region)
   return {
     seed,
@@ -899,6 +1233,8 @@ function runSeed(seed: number): SeedResult {
     systemsEnd,
     world: worldMetrics(region, end.halos),
     groupSamples,
+    haloSamples,
+    pairTime: pairs.longest,
   }
 }
 
@@ -947,11 +1283,11 @@ function largestShare(s: Snapshot | undefined): number {
     return NaN
   }
   const top = s.halos[0]
-  return top === undefined ? 0 : top.members.length / s.dmTotal
+  return top === undefined ? 0 : top.count / s.dmTotal
 }
 
 function topCounts(s: Snapshot | undefined): string {
-  return `[${(s?.halos.slice(0, 3) ?? []).map((h) => h.members.length).join(' ')}]`
+  return `[${(s?.halos.slice(0, 3) ?? []).map((h) => h.count).join(' ')}]`
 }
 
 function formatRemnants(map: Map<string, number>): string {
@@ -1028,6 +1364,7 @@ function seedMetrics(r: SeedResult): Record<string, number> {
     ...checkpointMetrics(r, CHECKPOINT_SECONDS),
     ...checkpointMetrics(r, SIM_SECONDS),
     ...groupMetrics(r.groupSamples),
+    ...haloMetrics(r.haloSamples, r.pairTime),
     'first-star': r.firstStar,
     'first-supernova': r.ledger.firstSupernovaTime < 0 ? Infinity : r.ledger.firstSupernovaTime,
     'cap-max': r.capMax,
@@ -1133,7 +1470,7 @@ function ledgerLine(r: SeedResult): string {
     `bh-outflow -${l.holeOutflowParcels} (${l.holeOutflowMass.toFixed(1)})`,
     `other -${l.otherRemovals}`,
     `deaths -${deathCount(l)} (wd ${l.deathWhiteDwarf} ns ${l.deathNeutronStar} bh ${l.deathBlackHole}) ejecta ${l.deathEjectaMass.toFixed(1)} joined ${l.deathJoinedMass.toFixed(1)} supernovae ${l.supernovae} first-sn ${l.firstSupernovaTime.toFixed(2)} reignitions ${l.reignitions}`,
-    `stellar-holes ${l.stellarHoles} (${l.stellarHoleMass.toFixed(1)}) hole-residual ${(r.end.masses.bh - ((r.snapshots.get(0)?.masses.bh ?? 0) + l.holeFormedMass + l.stellarHoleMass + l.blackHoleAbsorbedMass + l.holeSwallowedDustMass + l.holeSwallowedOtherMass - l.holeOutflowMass)).toFixed(6)}`,
+    `stellar-holes ${l.stellarHoles} (${l.stellarHoleMass.toFixed(1)}) hole-residual ${(r.end.masses.bh - ((r.snapshots.get(0)?.masses.bh ?? 0) + l.holeFormedMass + l.stellarHoleMass + l.blackHoleAbsorbedMass + l.holeSwallowedDustMass + l.holeSwallowedOtherMass - l.holeOutflowMass - r.end.vented)).toFixed(6)}`,
     `expected ${expected}`,
     `stars@${SIM_SECONDS} ${r.end.stars}`,
     `remnants@${SIM_SECONDS} wd ${r.end.whiteDwarfs} ns ${r.end.neutronStars}`,
@@ -1289,11 +1626,28 @@ if (env.BINARIES === '1') {
   process.exit(0)
 }
 
+function divergenceVsOff(seed: number): string {
+  const on = createGameRegion(seed, { threads: 0 })
+  const off = createGameRegion(seed, { threads: 0, halos: false, smbh: false })
+  on.enqueue({ type: 'bang' })
+  off.enqueue({ type: 'bang' })
+  const totalSteps = Math.round(SIM_SECONDS / GAME_SIM.dt)
+  for (let s = 1; s <= totalSteps; s++) {
+    on.step()
+    off.step()
+    if (bodyStateHash(on.bodies) !== bodyStateHash(off.bodies)) {
+      return `compare-off seed ${seed}: first divergence at ${on.time.toFixed(2)}s (step ${s})`
+    }
+  }
+  return `compare-off seed ${seed}: identical to ${SIM_SECONDS}s`
+}
+
 const results: SeedResult[] = []
 console.log(
   `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${scaledCosmic().dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
 )
 console.log(`knobs: ${knobSummary()}`)
+console.log(`switches: halos ${HALOS.enabled ? 'on' : 'off'} smbh ${SMBH.enabled ? 'on' : 'off'}`)
 for (const seed of SEEDS) {
   const result = runSeed(seed)
   results.push(result)
@@ -1307,6 +1661,9 @@ for (const seed of SEEDS) {
   console.log(`lb-world ${JSON.stringify({ seed: result.seed, scale: WORLD.scale, voidContrast: WORLD.voidContrast, ...result.world })}`)
   console.log(`lb-systems ${JSON.stringify({ seed: result.seed, enabled: PLANET_SYSTEMS.enabled, scale: STRIP.scale, k: STRIP.k, reach: stripReach(), at600: result.systems600, end: result.systemsEnd })}`)
   console.log(traceLine(result))
+  if (env.COMPARE_OFF === '1') {
+    console.log(divergenceVsOff(seed))
+  }
   if (TIME_FROM !== undefined) {
     console.log(
       `seed ${result.seed} window t>=${TIME_FROM}s steps ${result.windowSteps} mean ${result.windowStepMs.toFixed(3)} ms/step bodies ${result.end.bodies}`,
@@ -1374,6 +1731,19 @@ console.log(
         `@${t}s groups ${median(groupRows.map((row) => row[`star-groups@${t}`]))} largest ${median(groupRows.map((row) => row[`largest-group@${t}`]))} in-groups ${median(groupRows.map((row) => row[`stars-in-groups@${t}`]))} grains ${median(groupRows.map((row) => row[`grains@${t}`]))}`,
     ),
     `bound-retention ${formatFraction(median(groupRows.map((row) => row['bound-retention'])))} gone ${fmt(median(groupRows.map((row) => row['bound-gone'])))}`,
+  ].join('  |  '),
+)
+
+const haloRows = results.map((r) => haloMetrics(r.haloSamples, r.pairTime))
+const haloMed = (key: string): number => median(haloRows.map((row) => row[key]))
+console.log(
+  [
+    'halo medians:',
+    ...GROUP_SAMPLES.filter((t) => t <= SIM_SECONDS).map(
+      (t) =>
+        `@${t}s count ${fmt(haloMed(`halo-count@${t}`))} mass ${fmt(haloMed(`halo-mass@${t}`))} condensed ${formatFraction(haloMed(`condensed-share@${t}`))} central-total ${formatFraction(haloMed(`central-hole-total-share@${t}`))} offset ${formatFraction(haloMed(`hole-offset@${t}`))} eaten ${fmt(haloMed(`stars-eaten@${t}`))} vented ${fmt(haloMed(`vented-to-void@${t}`))} jet-dust ${fmt(haloMed(`jet-dust@${t}`))} drift ${formatFraction(haloMed(`momentum-drift@${t}`))}`,
+    ),
+    `hole-pair-time ${fmt(haloMed('hole-pair-time'))} field-ms n/a`,
   ].join('  |  '),
 )
 

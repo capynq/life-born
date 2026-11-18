@@ -2,6 +2,7 @@ import { Kind } from '../sim/bodies'
 import { bodyStateHash } from '../sim/stateHash'
 import type { AutoGravity } from '../sim/autoGravity'
 import { createGameRegion } from '../worker/simHost'
+import { haloRecords } from '../features/halos/model'
 import { Profiler } from './profiler'
 
 export const PROFILE_CHECKPOINT_S = 60
@@ -24,6 +25,8 @@ export interface ProfileCheckpoint {
   dust: number
   stars: number
   darkMatter: number
+  halos: number
+  haloMass: number
   meanStepMs: number
   unattributedMsPerStep: number
   labels: ProfileLabelRow[]
@@ -110,6 +113,7 @@ export function runProfile(options: ProfileOptions): ProfileRun {
     }
     const { bodies } = region
     const kinds = countKinds(bodies.kind, bodies.count)
+    const records = haloRecords(region)
     const snapshot = profiler.snapshot()
     const stepTotal = snapshot.find((row) => row.label === PROFILE_STEP_LABEL)?.ms ?? 0
     const labels = snapshot
@@ -124,6 +128,8 @@ export function runProfile(options: ProfileOptions): ProfileRun {
       dust: kinds.dust,
       stars: kinds.stars,
       darkMatter: kinds.darkMatter,
+      halos: records.length,
+      haloMass: records.reduce((sum, rec) => sum + rec.M, 0),
       meanStepMs: stepTotal / steps,
       unattributedMsPerStep: stepTotal / steps - attributed,
       labels,
@@ -160,7 +166,7 @@ export function formatCheckpointLine(cp: ProfileCheckpoint): string {
     .slice(0, TOP_N)
     .map((row) => `${row.label}=${row.msPerStep.toFixed(3)}`)
     .join(', ')
-  return `t=${cp.simTime}s steps=${cp.steps} bodies=${cp.bodies} dust=${cp.dust} stars=${cp.stars} dm=${cp.darkMatter} mean=${cp.meanStepMs.toFixed(3)}ms | ${top}`
+  return `t=${cp.simTime}s steps=${cp.steps} bodies=${cp.bodies} dust=${cp.dust} stars=${cp.stars} dm=${cp.darkMatter} halos=${cp.halos} halo-mass=${cp.haloMass.toFixed(1)} mean=${cp.meanStepMs.toFixed(3)}ms | ${top}`
 }
 
 function labelWidth(run: ProfileRun): number {
@@ -191,6 +197,8 @@ export function formatProfile(run: ProfileRun): string {
   lines.push(`${'dust'.padEnd(width)}${cps.map((cp) => cell(String(cp.dust))).join('')}`)
   lines.push(`${'stars'.padEnd(width)}${cps.map((cp) => cell(String(cp.stars))).join('')}`)
   lines.push(`${'dark matter'.padEnd(width)}${cps.map((cp) => cell(String(cp.darkMatter))).join('')}`)
+  lines.push(`${'halos'.padEnd(width)}${cps.map((cp) => cell(String(cp.halos))).join('')}`)
+  lines.push(`${'halo mass'.padEnd(width)}${cps.map((cp) => cell(cp.haloMass.toFixed(1))).join('')}`)
   lines.push(`${'steps in window'.padEnd(width)}${cps.map((cp) => cell(String(cp.steps))).join('')}`)
   lines.push(`${'MEAN STEP (ms)'.padEnd(width)}${cps.map((cp) => cell(cp.meanStepMs.toFixed(3))).join('')}`)
   lines.push('')
