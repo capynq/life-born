@@ -153,6 +153,35 @@ export const INFLOW = {
 } as const
 
 export const PLANET_SYSTEMS = { enabled: true as boolean }
+
+export const BINARY = {
+  enabled: false as boolean,
+  fractionLowMass: 4,
+  fractionMidMass: 12,
+  fractionHighMass: 30,
+  fractionLow: 0.25,
+  fractionMid: 0.45,
+  fractionHigh: 0.7,
+  twinFraction: 0.2,
+  minMassRatio: 0.2,
+  separation: {
+    close: { min: 0.02, max: 0.12 },
+    mid: { min: 1, max: 30 },
+    wide: { min: 60, max: 400 },
+  },
+  closeShare: 0.3,
+  midShare: 0.25,
+  maxEccentricity: 0.6,
+  circumbinaryFactor: 3,
+  sTypeFactor: 0.3,
+  shellRef: 0.05,
+  mdot: 0.001,
+  chandra: 5,
+  novaEta: 0.4,
+  novaEtaCore: 3.5,
+} as const
+
+export const TDE = { hillsMass: 400 } as const
 export const STRIP = { scale: 0.1, k: 1 / 3, maxRange: 6, rateHz: 2, ratioMin: 0.6, ratioMax: 1.6 } as const
 export const ROGUE = {
   maxActive: 64,

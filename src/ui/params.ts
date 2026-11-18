@@ -72,6 +72,14 @@ export function parseSpin(search: string): number | undefined {
   return parseCount(search, 'spin')
 }
 
+export function parseBinaries(search: string): boolean | undefined {
+  const raw = new URLSearchParams(search).get('binaries')
+  if (raw === null || raw.trim() === '') {
+    return undefined
+  }
+  return raw !== '0' && raw !== 'false'
+}
+
 export function parseWorldParams(search: string): WorldParams {
   const query = new URLSearchParams(search)
   return {

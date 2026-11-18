@@ -1,5 +1,6 @@
-import { GAME_SIM, PLANET_SYSTEMS, STELLAR, WORLD } from '../config'
+import { BINARY, GAME_SIM, PLANET_SYSTEMS, STELLAR, WORLD } from '../config'
 import { accretionFeature } from '../features/accretion'
+import { binariesFeature } from '../features/binaries'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
@@ -26,6 +27,7 @@ export interface GameRegionOptions {
   threads?: number
   spin?: number
   parallelMinMassive?: number
+  binaries?: boolean
 }
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
@@ -54,6 +56,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if (PLANET_SYSTEMS.enabled) {
     features.push(planetSystemsFeature)
   }
+  if (options.binaries ?? BINARY.enabled) {
+    features.push(binariesFeature)
+  }
   for (const feature of features) {
     if (!off.has(feature.id)) {
       region.install(feature)
@@ -70,6 +75,7 @@ export interface SimHostOptions {
   clock?: () => number
   threads?: number
   spin?: number
+  binaries?: boolean
 }
 
 export interface TickResult {
@@ -80,7 +86,25 @@ export interface TickResult {
 
 type FrameArrays = Pick<
   FrameData,
-  'id' | 'kind' | 'x' | 'y' | 'vx' | 'vy' | 'radius' | 'mass' | 'flags' | 'age' | 'life' | 'sysId' | 'sysMask' | 'sysCut' | 'rogueIdx'
+  | 'id'
+  | 'kind'
+  | 'x'
+  | 'y'
+  | 'vx'
+  | 'vy'
+  | 'radius'
+  | 'mass'
+  | 'flags'
+  | 'age'
+  | 'life'
+  | 'sysId'
+  | 'sysMask'
+  | 'sysCut'
+  | 'rogueIdx'
+  | 'pairStage'
+  | 'pairMassA'
+  | 'pairMassB'
+  | 'pairSep'
 >
 
 const MAX_STEPS_PER_TICK = 128
@@ -142,6 +166,10 @@ function allocateArrays(capacity: number): FrameArrays {
     sysMask: new Uint32Array(capacity),
     sysCut: new Float32Array(capacity),
     rogueIdx: new Uint8Array(capacity),
+    pairStage: new Uint8Array(capacity),
+    pairMassA: new Float32Array(capacity),
+    pairMassB: new Float32Array(capacity),
+    pairSep: new Float32Array(capacity),
   }
 }
 
@@ -255,7 +283,7 @@ export class SimHost {
     if (options.world !== undefined) {
       Object.assign(WORLD, options.world)
     }
-    this.region = createGameRegion(options.seed, { threads: options.threads ?? 0, spin: options.spin })
+    this.region = createGameRegion(options.seed, { threads: options.threads ?? 0, spin: options.spin, binaries: options.binaries })
   }
 
   get gravityThreads(): number {
@@ -393,6 +421,10 @@ export class SimHost {
     frame.vy.set(bodies.vy.subarray(0, n))
     frame.radius.set(bodies.radius.subarray(0, n))
     frame.mass.set(bodies.mass.subarray(0, n))
+    frame.pairStage.fill(0, 0, n)
+    frame.pairMassA.fill(0, 0, n)
+    frame.pairMassB.fill(0, 0, n)
+    frame.pairSep.fill(0, 0, n)
     frame.flags.set(bodies.flags.subarray(0, n))
     frame.age.set(bodies.age.subarray(0, n))
     let dust = 0

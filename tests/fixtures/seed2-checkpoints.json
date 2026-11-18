@@ -1,0 +1,89 @@
+{
+  "seed": 2,
+  "threads": 0,
+  "checkpointS": 60,
+  "duration": 600,
+  "source": "scripts/profile.ts runProfile, flag off, recorded before B1 edits",
+  "checkpoints": [
+    {
+      "simTime": 60,
+      "steps": 1800,
+      "bodies": 1419,
+      "dust": 399,
+      "stars": 18,
+      "hash": "b06e6633984f4257"
+    },
+    {
+      "simTime": 120,
+      "steps": 1800,
+      "bodies": 1194,
+      "dust": 141,
+      "stars": 39,
+      "hash": "23980bacd542d8c8"
+    },
+    {
+      "simTime": 180,
+      "steps": 1800,
+      "bodies": 1217,
+      "dust": 142,
+      "stars": 43,
+      "hash": "ca77c5b097e13ab4"
+    },
+    {
+      "simTime": 240,
+      "steps": 1800,
+      "bodies": 1188,
+      "dust": 105,
+      "stars": 48,
+      "hash": "90b4cad668a078a2"
+    },
+    {
+      "simTime": 300,
+      "steps": 1800,
+      "bodies": 1386,
+      "dust": 291,
+      "stars": 53,
+      "hash": "3ee97dcf81a3d123"
+    },
+    {
+      "simTime": 360,
+      "steps": 1800,
+      "bodies": 1472,
+      "dust": 354,
+      "stars": 61,
+      "hash": "f79fe3e803a92734"
+    },
+    {
+      "simTime": 420,
+      "steps": 1800,
+      "bodies": 1325,
+      "dust": 192,
+      "stars": 72,
+      "hash": "ab5cd6d96dc61ee5"
+    },
+    {
+      "simTime": 480,
+      "steps": 1800,
+      "bodies": 1270,
+      "dust": 124,
+      "stars": 88,
+      "hash": "3ad41c03d81cf15f"
+    },
+    {
+      "simTime": 540,
+      "steps": 1800,
+      "bodies": 1575,
+      "dust": 400,
+      "stars": 104,
+      "hash": "565e3c6e47c04c3a"
+    },
+    {
+      "simTime": 600,
+      "steps": 1800,
+      "bodies": 1319,
+      "dust": 126,
+      "stars": 127,
+      "hash": "aaf0f01d9d076181"
+    }
+  ]
+}

@@ -29,6 +29,10 @@ export interface FrameData {
   sysMask: Uint32Array
   sysCut: Float32Array
   rogueIdx: Uint8Array
+  pairStage: Uint8Array
+  pairMassA: Float32Array
+  pairMassB: Float32Array
+  pairSep: Float32Array
   events: FeedRecord[]
 }
 
@@ -47,7 +51,7 @@ export interface WorldParams {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }
@@ -73,6 +77,10 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.sysMask,
     frame.sysCut,
     frame.rogueIdx,
+    frame.pairStage,
+    frame.pairMassA,
+    frame.pairMassB,
+    frame.pairSep,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

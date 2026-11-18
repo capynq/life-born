@@ -13,18 +13,24 @@ type TransportFactory = (onMessage: (message: FromWorker) => void) => Transport
 
 const EMPTY_STATS: FrameStats = { stepMs: 0, stepsThisTick: 0, busyMs: 0, steps: 0 }
 
-function createWorkerTransport(
-  seed: number,
-  world: WorldParams | undefined,
-  threads: number | undefined,
-  spin: number | undefined,
-): TransportFactory {
+export interface SimInitOptions {
+  world?: WorldParams
+  threads?: number
+  spin?: number
+  binaries?: boolean
+}
+
+export function initMessage(seed: number, options: SimInitOptions): Extract<ToWorker, { type: 'init' }> {
+  return { type: 'init', seed, world: options.world, threads: options.threads, spin: options.spin, binaries: options.binaries }
+}
+
+function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
   return (onMessage) => {
     const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
       onMessage(event.data)
     }
-    worker.postMessage({ type: 'init', seed, world, threads, spin }, [])
+    worker.postMessage(init, [])
     return {
       send(message, transfer) {
         worker.postMessage(message, transfer)
@@ -36,9 +42,9 @@ function createWorkerTransport(
   }
 }
 
-function createInlineTransport(seed: number, world: WorldParams | undefined): TransportFactory {
+function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
   return (onMessage) => {
-    const host = new SimHost({ seed, world })
+    const host = new SimHost({ seed: init.seed, world: init.world, binaries: init.binaries })
     const loop: TickLoop = startTickLoop(host, ({ frame, events, stats }) => {
       onMessage({ type: 'frame', frame, events, stats })
     })
@@ -54,18 +60,16 @@ function createInlineTransport(seed: number, world: WorldParams | undefined): Tr
 }
 
 export class SimClient {
-  static create(
-    seed: number,
-    options: { inline?: boolean; world?: WorldParams; threads?: number; spin?: number } = {},
-  ): SimClient {
+  static create(seed: number, options: SimInitOptions & { inline?: boolean } = {}): SimClient {
+    const init = initMessage(seed, options)
     if (!options.inline && typeof Worker !== 'undefined') {
       try {
-        return new SimClient(seed, createWorkerTransport(seed, options.world, options.threads, options.spin))
+        return new SimClient(seed, createWorkerTransport(init))
       } catch {
-        return new SimClient(seed, createInlineTransport(seed, options.world))
+        return new SimClient(seed, createInlineTransport(init))
       }
     }
-    return new SimClient(seed, createInlineTransport(seed, options.world))
+    return new SimClient(seed, createInlineTransport(init))
   }
 
   readonly seed: number

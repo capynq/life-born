@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-import { ACCRETION, COOLING, GAME_SIM, PLANET_SYSTEMS } from '../src/config'
+import { ACCRETION, BINARY, COOLING, GAME_SIM, PLANET_SYSTEMS } from '../src/config'
 import { formatCheckpointLine, formatProfile, runProfile } from '../src/bench/profileRun'
 
 function numberEnv(name: string): number | undefined {
@@ -32,6 +32,9 @@ const WAIT_MS = 15 * 60 * 1000
 
 if (process.env.PLANET_SYSTEMS === '0') {
   Object.assign(PLANET_SYSTEMS, { enabled: false })
+}
+if (process.env.BINARIES === '1') {
+  Object.assign(BINARY, { enabled: true })
 }
 if (useBun) {
   override('STAR_STICK', ACCRETION, 'starStick')

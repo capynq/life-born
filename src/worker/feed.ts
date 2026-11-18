@@ -9,6 +9,9 @@ export const FEED_TYPES = [
   'planetStripped',
   'rogueAbsorbed',
   'capGrew',
+  'nova',
+  'typeIa',
+  'pairBroken',
 ] as const
 
 export type FeedType = (typeof FEED_TYPES)[number]

@@ -139,6 +139,12 @@ function starSubject(id: number): FeedSubject {
   return { kind: 'star', id }
 }
 
+const PLACEHOLDER_TEXT = {
+  nova: 'A white dwarf flares as a nova.',
+  typeIa: 'A white dwarf ends in a Type Ia supernova.',
+  pairBroken: 'A binary pair comes apart.',
+} as const
+
 export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; subject: FeedSubject; burst?: BurstKey } {
   switch (r.type) {
     case 'starBorn':
@@ -168,6 +174,12 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     }
     case 'capGrew':
       return { text: say('gasRoom', r.value).text, subject: noSubject(), burst: 'cap' }
+    case 'nova':
+      return { text: PLACEHOLDER_TEXT.nova, subject: starSubject(r.subjectId) }
+    case 'typeIa':
+      return { text: PLACEHOLDER_TEXT.typeIa, subject: starSubject(r.subjectId) }
+    case 'pairBroken':
+      return { text: PLACEHOLDER_TEXT.pairBroken, subject: starSubject(r.subjectId) }
   }
 }
 
