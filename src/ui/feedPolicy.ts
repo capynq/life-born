@@ -191,6 +191,11 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
   }
 }
 
+function systemOfRecord(r: FeedRecord): number {
+  const sysId = r.extra?.sysId
+  return typeof sysId === 'number' ? sysId : r.subjectId
+}
+
 export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
   const made = describeRecord(r, w)
   return {
@@ -198,7 +203,7 @@ export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
     text: made.text,
     subject: made.subject,
     burst: made.burst,
-    firstKey: r.type === 'nova' ? `nova:${r.subjectId}` : undefined,
+    firstKey: r.type === 'nova' ? `nova:${systemOfRecord(r)}` : undefined,
     time: r.time,
     x: r.x,
     y: r.y,
@@ -313,14 +318,8 @@ export class FeedLog {
   }
 
   private merge(draft: FeedDraft, burst: BurstKey): FeedEntry | null {
-    let index = -1
-    for (let i = this.items.length - 1; i >= 0; i--) {
-      if (this.items[i].burst === burst) {
-        index = i
-        break
-      }
-    }
-    if (index < 0 || Math.abs(draft.time - this.items[index].time) > BURST_WINDOW) {
+    const index = this.mergeTarget(draft, burst)
+    if (index < 0) {
       return null
     }
     const prev = this.items[index]
@@ -340,6 +339,22 @@ export class FeedLog {
     }
     this.items.push(entry)
     return entry
+  }
+
+  private mergeTarget(draft: FeedDraft, burst: BurstKey): number {
+    if (draft.firstKey !== undefined) {
+      for (let i = this.items.length - 1; i >= 0; i--) {
+        if (this.items[i].burst === burst && this.items[i].firstKey === draft.firstKey) {
+          return i
+        }
+      }
+    }
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      if (this.items[i].burst === burst) {
+        return Math.abs(draft.time - this.items[i].time) > BURST_WINDOW ? -1 : i
+      }
+    }
+    return -1
   }
 
   private evict(): void {

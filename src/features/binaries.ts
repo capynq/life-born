@@ -178,16 +178,20 @@ export function noteBorn(region: Region, id: number, mass: number): void {
   }
   const mA = pair.mA
   const mB = mass - mA
+  hideOrbits(region, id, hiddenMaskOf(region.seed, id, pair))
+  attachPair(region, id, { regime: pair.regime, a0: pair.a0, e: pair.e, mA, mB })
+  noteBinaryBorn(region, pair.regime, mass)
+}
+
+export function hiddenMaskOf(seed: number, id: number, pair: { regime: Regime; a0: number; e: number }): number {
   const range = stableRange(pair.a0, pair.e, pair.regime)
   let hidden = 0
-  for (const planet of systemOfStar(region.seed, id).planets) {
+  for (const planet of systemOfStar(seed, id).planets) {
     if (planet.index < 32 && !keepsPlanet(range, planet.x)) {
       hidden |= 1 << planet.index
     }
   }
-  hideOrbits(region, id, hidden >>> 0)
-  attachPair(region, id, { regime: pair.regime, a0: pair.a0, e: pair.e, mA, mB })
-  noteBinaryBorn(region, pair.regime, mass)
+  return hidden >>> 0
 }
 
 export function attachPair(region: Region, id: number, pair: { regime: Regime; a0: number; e: number; mA: number; mB: number }): void {

@@ -70,6 +70,42 @@ export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number
           x: event.x,
           y: event.y,
           value: event.mass,
+          extra: { tidal: event.tidal, angle: event.angle },
+        })
+        break
+      case 'nova':
+        out.push({
+          type: 'nova',
+          time: event.time,
+          subjectId: event.id,
+          otherId: NO_ID,
+          x: event.x,
+          y: event.y,
+          value: event.count,
+          extra: { sysId: event.sysId, core: event.core },
+        })
+        break
+      case 'typeIa':
+        out.push({
+          type: 'typeIa',
+          time: event.time,
+          subjectId: event.id,
+          otherId: NO_ID,
+          x: event.x,
+          y: event.y,
+          value: event.core,
+        })
+        break
+      case 'pairBroken':
+        out.push({
+          type: 'pairBroken',
+          time: event.time,
+          subjectId: event.id,
+          otherId: NO_ID,
+          x: event.x,
+          y: event.y,
+          value: 0,
+          extra: { cause: event.cause, regime: event.regime },
         })
         break
       case 'blackHoleJet': {

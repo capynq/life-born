@@ -68,15 +68,27 @@ describe('feed tiers for pairs and disruptions', () => {
     expect(tierOfRecord(rec('nova', { subjectId: 3 }), w)).toBe('routine')
   })
 
-  test('the first nova of each star is notable, repeats are routine', () => {
+  test('the first nova of each system is notable, and repeats from it collapse into its one line', () => {
     const log = new FeedLog()
     const w = world()
     const first = log.push(recordDraft(rec('nova', { subjectId: 7, time: 10 }), w))
     const again = log.push(recordDraft(rec('nova', { subjectId: 7, time: 500 }), w))
-    const other = log.push(recordDraft(rec('nova', { subjectId: 8, time: 500 }), w))
+    const other = log.push(recordDraft(rec('nova', { subjectId: 8, time: 900 }), w))
     expect(first.tier).toBe('notable')
-    expect(again.tier).toBe('routine')
+    expect(again.id).toBe(first.id)
+    expect(again.count).toBe(2)
+    expect(again.tier).toBe('notable')
     expect(other.tier).toBe('notable')
+    expect(log.entries.length).toBe(2)
+  })
+
+  test('novae are keyed by system, so two stars of one system share a line', () => {
+    const log = new FeedLog()
+    const w = world()
+    log.push(recordDraft(rec('nova', { subjectId: 7, time: 10, extra: { sysId: 3 } }), w))
+    const merged = log.push(recordDraft(rec('nova', { subjectId: 9, time: 900, extra: { sysId: 3 } }), w))
+    expect(merged.count).toBe(2)
+    expect(log.entries.length).toBe(1)
   })
 
   test('novae inside one burst window collapse into one counted line, keeping the higher tier', () => {

@@ -144,7 +144,7 @@ function planetsOf(region: Region, record: SystemRecord): PlanetSpec[] {
 export function hideOrbits(region: Region, id: number, hidden: number): void {
   const record = recordOf(region, id)
   if (record !== undefined && hidden !== 0) {
-    setRecord(region, id, { ...record, hidden: (record.hidden ?? 0) | hidden })
+    setRecord(region, id, { ...record, hidden: (record.hidden ?? 0) | hidden, mask: (record.mask | hidden) >>> 0 })
   }
 }
 
