@@ -5,6 +5,7 @@ import { scaledCosmic } from '../src/features/world'
 import { capActive, capState, fedOf, type CapState, type EaterClass, type Source } from '../src/features/blackHoleJets'
 import { enclosedFraction, HALOS_FEATURE_ID, haloRecords, type HaloRecord } from '../src/features/halos/model'
 import { BINARY_COMPONENT, type PairRecord } from '../src/features/binaries'
+import { envelopeLedgerOf, type EnvelopeLedger } from '../src/features/stellarEvolution'
 import { lostCause } from '../src/systems/lost'
 import { planetLedger, planetRetention, recordOf, stripReach, type PlanetCounts } from '../src/features/planetSystems'
 import { binaryCounters, cloneLedger, type StarLedger } from '../src/features/starLedger'
@@ -130,6 +131,10 @@ override('ST_EXP', STELLAR, 'exponent')
 override('ST_WD_MAX', STELLAR, 'wdMax')
 override('ST_NS_MAX', STELLAR, 'nsMax')
 override('ST_BH_FRAC', STELLAR, 'bhFraction')
+override('ENVELOPE_FACTOR', STELLAR, 'envelopeEscapeFactor')
+if (env.ENVELOPE_ESCAPES === '1') {
+  Object.assign(STELLAR, { envelopeEscapes: true })
+}
 override('STRIP_K', STRIP, 'k')
 override('STRIP_SCALE', STRIP, 'scale')
 override('WORLD_SCALE', WORLD, 'scale')
@@ -324,6 +329,7 @@ interface SeedResult {
   haloSamples: Map<number, HaloSample>
   pairTime: number
   capSplit: CapState | undefined
+  envelope: EnvelopeLedger
 }
 
 interface WorldMetrics {
@@ -1364,6 +1370,7 @@ function runSeed(seed: number): SeedResult {
     haloSamples,
     pairTime: pairs.longest,
     capSplit: capActive(region) ? structuredClone(capState(region)) : undefined,
+    envelope: { ...envelopeLedgerOf(region) },
   }
 }
 
@@ -1651,6 +1658,11 @@ function knobSummary(): string {
   ].join('  |  ')
 }
 
+function envelopeLine(r: SeedResult): string {
+  const e = r.envelope
+  return `seed ${r.seed} envelope deaths ${e.deaths} zero-headroom ${e.zeroHeadroom} emitted ${e.emitted.toFixed(1)} deposited ${e.deposited.toFixed(1)} kept-on-remnant ${e.kept.toFixed(1)}`
+}
+
 function ledgerLine(r: SeedResult): string {
   const l = r.ledger
   const expected = expectedStars(r)
@@ -1879,6 +1891,7 @@ for (const seed of SEEDS) {
   results.push(result)
   console.log(formatSeed(result))
   console.log(ledgerLine(result))
+  console.log(envelopeLine(result))
   console.log(impactLine(result))
   console.log(collisionLine(result))
   for (const line of capLines(result)) {

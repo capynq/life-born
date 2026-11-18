@@ -68,6 +68,76 @@ export function outcomeOf(mass: number): Outcome {
   return { end: 'blackHole', kind: Kind.BlackHole, remnantMass: STELLAR.bhFraction * mass, speed: STELLAR.supernovaSpeed }
 }
 
+export interface EnvelopeLedger {
+  deaths: number
+  zeroHeadroom: number
+  emitted: number
+  deposited: number
+  kept: number
+}
+
+export function envelopeLedgerOf(region: Region): EnvelopeLedger {
+  return region.state<EnvelopeLedger>('envelopeLedger', () => ({ deaths: 0, zeroHeadroom: 0, emitted: 0, deposited: 0, kept: 0 }))
+}
+
+function depositOnto(region: Region, centre: number, amount: number, vx: number, vy: number): number {
+  const { bodies } = region
+  const cx = bodies.x[centre]
+  const cy = bodies.y[centre]
+  const clear = STELLAR.envelopeDepositClear * bodies.radius[centre]
+  const candidates: { i: number; d: number }[] = []
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] !== Kind.Dust) {
+      continue
+    }
+    const d = Math.hypot(bodies.x[i] - cx, bodies.y[i] - cy)
+    if (d >= clear && d <= STELLAR.envelopeDepositReach) {
+      candidates.push({ i, d })
+    }
+  }
+  if (candidates.length === 0) {
+    return 0
+  }
+  candidates.sort((a, b) => a.d - b.d || bodies.id[a.i] - bodies.id[b.i])
+  const chosen = candidates.slice(0, STELLAR.envelopeDepositCount)
+  let total = 0
+  for (const { i } of chosen) {
+    total += bodies.mass[i]
+  }
+  for (const { i } of chosen) {
+    const m = bodies.mass[i]
+    const dm = (amount * m) / total
+    const next = m + dm
+    bodies.vx[i] = (m * bodies.vx[i] + dm * vx) / next
+    bodies.vy[i] = (m * bodies.vy[i] + dm * vy) / next
+    bodies.mass[i] = next
+    bodies.radius[i] = radiusFor(Kind.Dust, next)
+  }
+  region.markAccelDirty()
+  return amount
+}
+
+function settleEnvelope(region: Region, centre: number, leftover: number, vx: number, vy: number, emitted: number): number {
+  const ledger = envelopeLedgerOf(region)
+  ledger.deaths++
+  if (emitted === 0 && leftover > 0) {
+    ledger.zeroHeadroom++
+  }
+  const deposited = STELLAR.envelopeEscapes && leftover > 0 ? depositOnto(region, centre, leftover, vx, vy) : 0
+  const kept = leftover - deposited
+  ledger.emitted += emitted
+  ledger.deposited += deposited
+  ledger.kept += kept
+  return kept
+}
+
+function launchSpeed(region: Region, reach: number, dyingMass: number, speed: number): number {
+  if (!STELLAR.envelopeEscapes) {
+    return speed
+  }
+  return Math.max(speed, STELLAR.envelopeEscapeFactor * Math.sqrt((2 * region.config.G * dyingMass) / reach))
+}
+
 function collapse(region: Region, id: number): void {
   const { bodies } = region
   const index = bodies.indexOf(id)
@@ -85,6 +155,7 @@ function collapse(region: Region, id: number): void {
   noteStarExit(region, id, 'oldAge', bodies.age[index], mass)
   region.removeBody(index)
   const remnantId = region.addBody({ kind: outcome.kind, x, y, vx, vy, mass: outcome.remnantMass })
+  const reach = radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE
   const ejecta = emitEjecta(
     region,
     x,
@@ -92,12 +163,15 @@ function collapse(region: Region, id: number): void {
     vx,
     vy,
     mass - outcome.remnantMass,
-    outcome.speed,
-    radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE,
+    launchSpeed(region, reach, mass, outcome.speed),
+    reach,
+    undefined,
+    STELLAR.envelopeEscapes,
   )
 
   const remnant = bodies.indexOf(remnantId)
-  bodies.mass[remnant] += ejecta.remnantMass
+  const leftover = settleEnvelope(region, remnant, ejecta.remnantMass, vx, vy, ejecta.emittedMass)
+  bodies.mass[remnant] += leftover
   bodies.radius[remnant] = radiusFor(outcome.kind, bodies.mass[remnant])
   bodies.seed[remnant] = hash32(region.seed, remnantId)
   region.markAccelDirty()
@@ -107,7 +181,7 @@ function collapse(region: Region, id: number): void {
   if (outcome.kind === Kind.BlackHole) {
     noteStellarHole(region, remnantMass)
   }
-  noteDeath(region, x, y, outcome.end, ejecta.emittedMass, ejecta.remnantMass, remnantMass)
+  noteDeath(region, x, y, outcome.end, ejecta.emittedMass, leftover, remnantMass)
   region.events.emit('starDied', {
     id,
     x,
@@ -158,13 +232,26 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   const y = bodies.y[index]
   const vx = bodies.vx[index]
   const vy = bodies.vy[index]
+  const reach = radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE
   const ejecta = withStream(region, () =>
-    emitEjecta(region, x, y, vx, vy, dying - outcome.remnantMass, outcome.speed, radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE),
+    emitEjecta(
+      region,
+      x,
+      y,
+      vx,
+      vy,
+      dying - outcome.remnantMass,
+      launchSpeed(region, reach, dying, outcome.speed),
+      reach,
+      undefined,
+      STELLAR.envelopeEscapes,
+    ),
   )
   const kick = kickOf(region.seed, id, PAIR.runawayKick)
   const ux = kick.kx / PAIR.runawayKick
   const uy = kick.ky / PAIR.runawayKick
-  const owedAfter = record.owed + ejecta.remnantMass
+  const leftover = settleEnvelope(region, index, ejecta.remnantMass, vx, vy, ejecta.emittedMass)
+  const owedAfter = record.owed + leftover
   const bodyMass = survivor + owedAfter
   const separation = radiusFor(Kind.Star, bodyMass) + radiusFor(outcome.kind, outcome.remnantMass) + PAIR.ejectaClearance
   const span = bodyMass + outcome.remnantMass
@@ -195,7 +282,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   region.markAccelDirty()
   noteStarDeath(region, host, remnantId, outcome.kind)
   retireSystem(region, id)
-  noteDeath(region, x, y, outcome.end, ejecta.emittedMass, ejecta.remnantMass, outcome.remnantMass)
+  noteDeath(region, x, y, outcome.end, ejecta.emittedMass, leftover, outcome.remnantMass)
   if (outcome.kind === Kind.BlackHole) {
     noteStellarHole(region, outcome.remnantMass)
   }
@@ -232,11 +319,14 @@ function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0
       dying - core,
       envelopeSpeed(bodies, index, dying, region.config.G),
       bodies.radius[index] + EJECTA_CLEARANCE,
+      undefined,
+      STELLAR.envelopeEscapes,
     ),
   )
   bodies.mass[index] -= ejecta.emittedMass
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
-  record.owed += ejecta.remnantMass
+  const leftover = settleEnvelope(region, index, ejecta.remnantMass, bodies.vx[index], bodies.vy[index], ejecta.emittedMass)
+  record.owed += leftover
   setMassAt(record, which, core)
   setDeadAt(record, which, true)
   record.core = core
@@ -248,7 +338,7 @@ function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0
     noteBinaryCount(region, 'accretionStarts')
   }
   flagGiant(bodies, index, fuelOf(region, id))
-  noteDeath(region, x, y, 'whiteDwarf', ejecta.emittedMass, ejecta.remnantMass, core)
+  noteDeath(region, x, y, 'whiteDwarf', ejecta.emittedMass, leftover, core)
   noteStarDeath(region, host, id, Kind.WhiteDwarf)
   noteBinaryCount(region, 'wdDeaths')
   region.events.emit('starDied', {

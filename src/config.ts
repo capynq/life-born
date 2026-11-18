@@ -115,6 +115,11 @@ export const STELLAR = {
   nebulaSpeed: 0.8,
   supernovaSpeed: 6,
   rateHz: 2,
+  envelopeEscapes: false as boolean,
+  envelopeEscapeFactor: 1.2,
+  envelopeDepositCount: 6,
+  envelopeDepositClear: 5,
+  envelopeDepositReach: 60,
 }
 export const COOLING = {
   radius: 40,

@@ -98,6 +98,7 @@ export function emitEjecta(
   speed: number,
   offset = EJECTA_OFFSET,
   axis?: JetAxis,
+  exact = false,
 ): EjectaResult {
   let n = Math.min(headroom(region), Math.floor(totalMass / DUST_CAP.ejectaMinMass), LIMITS.maxBodies - region.bodies.count)
   if (n % 2 === 1) {
@@ -111,7 +112,7 @@ export function emitEjecta(
     const theta = axis === undefined ? TWO_PI * region.rng.next() : axis.angle + axis.spread * (2 * region.rng.next() - 1)
     const ux = Math.cos(theta)
     const uy = Math.sin(theta)
-    const s = axis === undefined ? speed * (0.5 + 0.5 * region.rng.next()) : speed
+    const s = axis === undefined && !exact ? speed * (0.5 + 0.5 * region.rng.next()) : speed
     const ox = ux * offset
     const oy = uy * offset
     addParticle(region, x + ox, y + oy, vx + s * ux, vy + s * uy, m)
