@@ -7,7 +7,7 @@ import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { creditAccretion, type TidalFields } from './binaries'
-import { blackHoleJetSystem, noteBodyAbsorbed } from './blackHoleJets'
+import { blackHoleJetSystem, noteBodyAbsorbed, ventSurplus } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath } from './starLedger'
 import { noteHoleMerge } from './smbh'
@@ -65,6 +65,7 @@ function absorb(region: Region, keep: number, victim: number): number {
   mergeInto(bodies, keep, victim)
   creditAccretion(region, keepId, bodies.mass[keep] - keepMass)
   region.removeBody(victim)
+  ventSurplus(region, keepId)
   return bodies.indexOf(keepId)
 }
 

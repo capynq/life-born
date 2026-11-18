@@ -74,6 +74,10 @@ export function rebuildTable(): void {
   TABLE = buildTable(concentration)
 }
 
+export function enclosedTable(): Float64Array {
+  return TABLE
+}
+
 export function enclosedFraction(x: number): number {
   if (x <= 0) {
     return 0

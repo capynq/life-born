@@ -413,7 +413,7 @@ function start(): void {
     if (row === undefined) {
       return undefined
     }
-    return { mass: row.mass, stellarMass: row.stellarMass, holeMass: blackHoleMassOf(row.centralHoleId) }
+    return { mass: row.mass, stellarMass: row.stellarMass, holeMass: row.centralHoleId < 0 ? undefined : blackHoleMassOf(row.centralHoleId) }
   }
   const haloPairs = new HaloPairs()
   let avoidRects: AvoidRect[] = []

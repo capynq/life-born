@@ -48,7 +48,7 @@ export function addHalo(region: Region, spec: HaloSpec): number {
     stellarMass: 0,
     starCount: 0,
     gasMass: 0,
-    centralHoleId: 0,
+    centralHoleId: -1,
     members: spec.members ?? [],
     massRef: spec.M,
   })

@@ -3,10 +3,8 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
-import { capActive, capState, capTargetOf, jetState, SMBH_FEATURE_ID, ventSystem, type CapState } from './blackHoleJets'
+import { atCapOf, capActive, capState, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
 import { frictionKick, frictionRate, haloRecords } from './halos/model'
-
-export const VENT_COUNTER = 'ventedToVoid'
 
 export const HOLE_STATE = {
   none: 0,
@@ -16,17 +14,6 @@ export const HOLE_STATE = {
 } as const
 
 const FRICTION_HZ = 10
-
-export interface VentStall {
-  holeId: number
-  excess: number
-  since: number
-}
-
-export interface VentLedger {
-  ventedToVoid: number
-  stalls: VentStall[]
-}
 
 export interface HoleSpot {
   id: number
@@ -153,18 +140,12 @@ function runCensus(region: Region): void {
     settle(id, isCentral(spots[k], SMBH.hostRadius, spots), host)
   }
 
-  const owed = jetState(region).owed
-  for (const index of holes) {
-    const id = bodies.id[index]
-    const surplus = bodies.mass[index] - (owed[id] ?? 0) - targets[id]
-    if (surplus > 0) {
-      owed[id] = (owed[id] ?? 0) + surplus
-    }
-  }
-
   const state = capState(region)
   state.targets = targets
   state.central = central
+  for (const index of holes) {
+    ventSurplus(region, bodies.id[index])
+  }
 }
 
 export function fillHoleStates(region: Region, out: Uint8Array): void {
@@ -181,7 +162,7 @@ export function fillHoleStates(region: Region, out: Uint8Array): void {
     if (state.central[id] !== true) {
       out[i] = HOLE_STATE.nonCentral
     } else {
-      out[i] = bodies.mass[i] >= capTargetOf(region, id) ? HOLE_STATE.atCap : HOLE_STATE.belowTarget
+      out[i] = atCapOf(region, id) ? HOLE_STATE.atCap : HOLE_STATE.belowTarget
     }
   }
 }
@@ -262,7 +243,7 @@ const frictionSystem: System = {
 export const smbhFeature: Feature = defineFeature({
   id: SMBH_FEATURE_ID,
   dependsOn: ['accretion'],
-  systems: [censusSystem, ventSystem, frictionSystem],
+  systems: [censusSystem, frictionSystem],
   init(region: Region): void {
     capState(region)
   },

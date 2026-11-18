@@ -120,7 +120,7 @@ function promote(region: Region, state: HaloState, group: Group): void {
     stellarMass: 0,
     starCount: 0,
     gasMass: 0,
-    centralHoleId: 0,
+    centralHoleId: -1,
     members: group.ids.slice(),
     massRef: group.mass,
   })
@@ -420,7 +420,7 @@ export function runFacts(region: Region): void {
     let stellarMass = 0
     let starCount = 0
     let gasMass = 0
-    let holeId = 0
+    let holeId = -1
     let holeMass = -1
     for (let i = 0; i < bodies.count; i++) {
       const kind = bodies.kind[i]

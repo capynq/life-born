@@ -1,11 +1,10 @@
-import { BLACK_HOLE, DUST_CAP, LIMITS, SMBH } from '../config'
+import { BLACK_HOLE, DUST_CAP, SMBH } from '../config'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind, radiusFor } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { emitEjecta, headroom } from './dustCap'
 import { noteOutflow } from './starLedger'
-import type { VentLedger, VentStall } from './smbh'
 
 declare module '../engine/events' {
   interface EventMap {
@@ -19,7 +18,8 @@ export interface JetState {
 
 export const SMBH_FEATURE_ID = 'smbh'
 
-export interface CapState extends VentLedger {
+export interface CapState {
+  ventedToVoid: number
   targets: Record<number, number>
   central: Record<number, boolean>
 }
@@ -27,7 +27,7 @@ export interface CapState extends VentLedger {
 const TWO_PI = 2 * Math.PI
 const UINT32_RANGE = 4294967296
 const MIN_JET_MASS = 2 * DUST_CAP.ejectaMinMass
-const VENT_EPSILON = 1e-9
+export const VENT_EPSILON = 1e-9
 
 export function jetState(region: Region): JetState {
   return region.state<JetState>('blackHoleJets', () => ({ owed: {} }))
@@ -38,20 +38,27 @@ export function capActive(region: Region): boolean {
 }
 
 export function capState(region: Region): CapState {
-  return region.state<CapState>(SMBH_FEATURE_ID, () => ({ ventedToVoid: 0, stalls: [], targets: {}, central: {} }))
+  return region.state<CapState>(SMBH_FEATURE_ID, () => ({ ventedToVoid: 0, targets: {}, central: {} }))
 }
 
 export function capTargetOf(region: Region, id: number): number {
   return capState(region).targets[id] ?? SMBH.floorMass
 }
 
+export function retainedOf(region: Region, id: number): number {
+  return region.bodies.mass[region.bodies.indexOf(id)] - (jetState(region).owed[id] ?? 0)
+}
+
+export function atCapOf(region: Region, id: number): boolean {
+  return retainedOf(region, id) >= capTargetOf(region, id) - VENT_EPSILON
+}
+
 function owedShare(region: Region, keepId: number, keepKind: number, mass: number): number {
-  const retained = (1 - BLACK_HOLE.retain) * mass
+  const jetted = (1 - BLACK_HOLE.retain) * mass
   if (keepKind !== Kind.BlackHole || !capActive(region)) {
-    return retained
+    return jetted
   }
-  const { bodies } = region
-  return bodies.mass[bodies.indexOf(keepId)] >= capTargetOf(region, keepId) ? mass : retained
+  return atCapOf(region, keepId) ? 0 : jetted
 }
 
 export function noteBodyAbsorbed(region: Region, keepId: number, keepKind: number, victimId: number, victimKind: number, mass: number): void {
@@ -125,68 +132,22 @@ export const blackHoleJetSystem: System = {
   },
 }
 
-function jetsBlocked(region: Region): boolean {
-  return headroom(region) <= 0 || region.bodies.count >= LIMITS.maxBodies
-}
-
-function ventExcess(region: Region, id: number): void {
-  const { bodies } = region
-  const { owed } = jetState(region)
-  const hole = bodies.indexOf(id)
-  const pending = owed[id] ?? 0
-  const excess = Math.min(pending, bodies.mass[hole] - capTargetOf(region, id))
-  if (!(excess > 0)) {
+export function ventSurplus(region: Region, id: number): void {
+  if (!capActive(region)) {
     return
   }
-  bodies.mass[hole] -= excess
-  bodies.radius[hole] = radiusFor(Kind.BlackHole, bodies.mass[hole])
-  region.markAccelDirty()
-  const remaining = pending - excess
-  if (remaining > 0) {
-    owed[id] = remaining
-  } else {
-    delete owed[id]
+  const { bodies } = region
+  const hole = bodies.indexOf(id)
+  if (hole < 0 || bodies.kind[hole] !== Kind.BlackHole) {
+    return
   }
-  capState(region).ventedToVoid += excess
-}
-
-export const ventSystem: System = {
-  id: 'blackHoleJets.vent',
-  phase: 'post',
-  order: 35,
-  update(region: Region): void {
-    if (!capActive(region)) {
-      return
-    }
-    const cap = capState(region)
-    const { owed } = jetState(region)
-    const { bodies } = region
-    const keys = Object.keys(owed)
-    const blocked = keys.length > 0 && jetsBlocked(region)
-    const stalls: VentStall[] = []
-    if (blocked) {
-      for (const key of keys) {
-        const holeId = Number(key)
-        const hole = bodies.indexOf(holeId)
-        if (hole < 0 || bodies.kind[hole] !== Kind.BlackHole) {
-          continue
-        }
-        const excess = bodies.mass[hole] - capTargetOf(region, holeId)
-        if (excess <= 0) {
-          continue
-        }
-        const prior = cap.stalls.find((stall) => stall.holeId === holeId)
-        stalls.push({ holeId, excess, since: prior?.since ?? region.time })
-      }
-    }
-    const waiting: VentStall[] = []
-    for (const stall of stalls) {
-      if (region.time - stall.since < SMBH.ventDelay - VENT_EPSILON) {
-        waiting.push(stall)
-      } else {
-        ventExcess(region, stall.holeId)
-      }
-    }
-    cap.stalls = waiting
-  },
+  const kept = (jetState(region).owed[id] ?? 0) + capTargetOf(region, id)
+  const surplus = bodies.mass[hole] - kept
+  if (!(surplus > VENT_EPSILON)) {
+    return
+  }
+  bodies.mass[hole] = kept
+  bodies.radius[hole] = radiusFor(Kind.BlackHole, kept)
+  region.markAccelDirty()
+  capState(region).ventedToVoid += surplus
 }

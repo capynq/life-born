@@ -3,7 +3,7 @@ import { BLACK_HOLE, GAME_SIM, SMBH } from '../src/config'
 import type { SimEvent } from '../src/engine/events'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
-import { capState, jetState } from '../src/features/blackHoleJets'
+import { capState, jetState, retainedOf } from '../src/features/blackHoleJets'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
 import type { HaloRecord, HaloState } from '../src/features/halos/model'
@@ -12,8 +12,7 @@ import { Kind, radiusFor } from '../src/sim/bodies'
 import { createGameRegion } from '../src/worker/simHost'
 
 const MEAL = 12
-const DT = GAME_SIM.dt
-const VENT_STEPS = Math.ceil(SMBH.ventDelay / DT) + 2
+const ODD_MEAL = 12.3
 const CENSUS_EVERY_STEP = 1000
 
 function makeRegion(seed = 5): Region {
@@ -29,7 +28,6 @@ function withSmbh(values: Partial<Record<keyof typeof SMBH, number>>, body: () =
     censusHz: SMBH.censusHz,
     friction: SMBH.friction,
     frictionMass: SMBH.frictionMass,
-    ventDelay: SMBH.ventDelay,
   }
   const savedBh = { absorbStick: BLACK_HOLE.absorbStick, radiusScale: BLACK_HOLE.radiusScale, retain: BLACK_HOLE.retain }
   Object.assign(SMBH, values)
@@ -84,31 +82,57 @@ describe('central black hole cap', () => {
     expect(on.installed.includes('smbh')).toBe(true)
   })
 
-  test('a central hole fed meals sends the whole meal to owed and jets return it as dust when headroom exists', () => {
+  test('a meal at target goes whole to void, with no new jet dust', () => {
     withSmbh({ censusHz: CENSUS_EVERY_STEP }, () => {
       const region = makeRegion()
       setCap(region, 2500)
-      const id = addHole(region, targetFor(0))
       const target = targetFor(0)
+      const id = addHole(region, target)
       const start = totalWithVented(region)
       let added = 0
-      let peak = 0
       let jets = 0
       for (let k = 0; k < 40; k++) {
         feedMeal(region, id)
         added += MEAL
-        const events = idle(region, 12)
-        jets += events.filter((e) => e.type === 'blackHoleJet').length
-        peak = Math.max(peak, massOf(region, id) - target)
+        jets += idle(region, 12).flatMap((e) => (e.type === 'blackHoleJet' ? [e] : [])).length
+        expect(massOf(region, id)).toBeLessThanOrEqual(target + 1e-9)
       }
-      expect(jets).toBeGreaterThan(0)
-      expect(capState(region).ventedToVoid).toBe(0)
-      expect(peak).toBeLessThanOrEqual(MEAL + 1e-9)
+      expect(jets).toBe(0)
+      expect(ownedOf(region, id)).toBe(0)
+      expect(capState(region).ventedToVoid).toBeCloseTo(40 * MEAL, 6)
       expect(Math.abs(totalWithVented(region) - (start + added))).toBeLessThanOrEqual(1e-9 * (start + added))
     })
   })
 
-  test('a central hole fed 200 meals with no jet headroom stays at or below target plus one meal once ventDelay has passed', () => {
+  test('a hole below target sends only its below-target share to jets, and vents the rest once it reaches target', () => {
+    withSmbh({ censusHz: CENSUS_EVERY_STEP }, () => {
+      const region = makeRegion()
+      setCap(region, 2500)
+      const target = targetFor(0)
+      const id = addHole(region, target - 7.3)
+      const start = totalWithVented(region)
+      let added = 0
+      let belowMeals = 0
+      let jetMass = 0
+      for (let k = 0; k < 80; k++) {
+        if (retainedOf(region, id) < target - 1e-6) {
+          belowMeals++
+        }
+        feedMeal(region, id, ODD_MEAL)
+        added += ODD_MEAL
+        jetMass += idle(region, 12).reduce((sum, e) => (e.type === 'blackHoleJet' ? sum + e.mass : sum), 0)
+        expect(retainedOf(region, id)).toBeLessThanOrEqual(target + 1e-9)
+      }
+      const owedShare = (1 - BLACK_HOLE.retain) * ODD_MEAL * belowMeals
+      expect(jetMass + ownedOf(region, id)).toBeCloseTo(owedShare, 6)
+      expect(jetMass).toBeGreaterThan(0)
+      expect(capState(region).ventedToVoid).toBeGreaterThan(0)
+      expect(massOf(region, id) - ownedOf(region, id)).toBeCloseTo(target, 6)
+      expect(Math.abs(totalWithVented(region) - (start + added))).toBeLessThanOrEqual(1e-9 * (start + added))
+    })
+  })
+
+  test('a central hole fed 200 meals with no jet headroom never exceeds target and sends all of it to void', () => {
     withSmbh({ censusHz: CENSUS_EVERY_STEP }, () => {
       const region = makeRegion()
       setCap(region, 0)
@@ -116,32 +140,26 @@ describe('central black hole cap', () => {
       const id = addHole(region, target)
       const start = totalWithVented(region)
       let added = 0
-      let worst = 0
       for (let k = 0; k < 200; k++) {
         feedMeal(region, id)
         added += MEAL
-        idle(region, VENT_STEPS, () => {
-          const over = massOf(region, id) - target
-          worst = Math.max(worst, over)
+        idle(region, 4, () => {
+          expect(massOf(region, id)).toBeLessThanOrEqual(target + 1e-9)
         })
-        expect(massOf(region, id)).toBeLessThanOrEqual(target + MEAL + 1e-9)
       }
-      expect(capState(region).ventedToVoid).toBeGreaterThan(0)
-      expect(worst).toBeGreaterThan(0)
+      expect(capState(region).ventedToVoid).toBeCloseTo(200 * MEAL, 6)
       expect(Math.abs(totalWithVented(region) - (start + added))).toBeLessThanOrEqual(1e-9 * (start + added))
     })
   })
 
-  test('with no headroom an excess above target returns to target plus one meal within ventDelay', () => {
+  test('with no headroom a meal above target leaves for void at once, not after a delay', () => {
     withSmbh({ censusHz: CENSUS_EVERY_STEP }, () => {
       const region = makeRegion()
       setCap(region, 0)
       const target = targetFor(0)
       const id = addHole(region, target)
       feedMeal(region, id)
-      expect(massOf(region, id)).toBeGreaterThan(target)
-      idle(region, VENT_STEPS)
-      expect(massOf(region, id)).toBeLessThanOrEqual(target + MEAL + 1e-9)
+      expect(massOf(region, id)).toBeCloseTo(target, 9)
       expect(capState(region).ventedToVoid).toBeCloseTo(MEAL, 9)
       expect(ownedOf(region, id)).toBe(0)
     })
@@ -160,15 +178,15 @@ describe('central black hole cap', () => {
     })
   })
 
-  test('the whole excess above target leaves as jet dust, never as void, with headroom', () => {
+  test('an excess above target found by the census leaves for void, with no jet dust', () => {
     withSmbh({ censusHz: CENSUS_EVERY_STEP }, () => {
       const region = makeRegion()
       setCap(region, 2500)
       const id = addHole(region, 170)
-      idle(region, 60)
+      const events = idle(region, 60)
       expect(massOf(region, id)).toBeCloseTo(targetFor(0), 6)
-      expect(capState(region).ventedToVoid).toBe(0)
-      expect(region.bodies.count).toBeGreaterThan(1)
+      expect(capState(region).ventedToVoid).toBeCloseTo(170 - targetFor(0), 6)
+      expect(events.filter((e) => e.type === 'blackHoleJet').length).toBe(0)
     })
   })
 
@@ -185,7 +203,7 @@ describe('central black hole cap', () => {
       expect(mergedA.length).toBe(1)
       expect(mergedA[0].keepId).toBe(keepA)
       expect(mergedA[0].central).toBe(true)
-      expect(mergedA[0].massKeep).toBeCloseTo(200, 9)
+      expect(mergedA[0].massKeep).toBeCloseTo(targetFor(0), 9)
       expect(mergedA[0].massLost).toBeCloseTo(100, 9)
 
       const crowded = makeRegion(8)
@@ -208,7 +226,7 @@ describe('central black hole cap', () => {
   test('friction at zero leaves a moving hole untouched, and friction above zero slows it without reversing it', () => {
     const run = (friction: number): number => {
       let vx = 0
-      withSmbh({ censusHz: CENSUS_EVERY_STEP, friction, frictionMass: 300 }, () => {
+      withSmbh({ censusHz: CENSUS_EVERY_STEP, friction, frictionMass: 100 }, () => {
         const region = makeRegion(9)
         setCap(region, 2500)
         const halo: HaloRecord = {

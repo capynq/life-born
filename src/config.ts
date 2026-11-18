@@ -203,7 +203,6 @@ export const SMBH = {
   hostRadius: 80,
   centralFraction: 0.25,
   censusHz: 0.5,
-  ventDelay: 2,
   friction: 0,
   frictionMass: 300,
   shockCooling: 1,

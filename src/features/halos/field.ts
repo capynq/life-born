@@ -1,7 +1,76 @@
 import type { Region } from '../../engine/region'
 import type { ForceField } from '../../engine/systems'
 import { Kind } from '../../sim/bodies'
-import { haloRecords, pairForceOnA, potentialAt, pullFactor } from './model'
+import { enclosedTable, haloRecords, pairForceOnA, potentialAt } from './model'
+
+const TABLE_STEPS = 256
+
+let anchorOf = new Int32Array(0)
+let anchorX = new Float64Array(0)
+let anchorY = new Float64Array(0)
+let gmOf = new Float64Array(0)
+let massOf = new Float64Array(0)
+let rtOf = new Float64Array(0)
+
+function reserve(n: number): void {
+  if (anchorOf.length >= n) {
+    return
+  }
+  anchorOf = new Int32Array(n)
+  anchorX = new Float64Array(n)
+  anchorY = new Float64Array(n)
+  gmOf = new Float64Array(n)
+  massOf = new Float64Array(n)
+  rtOf = new Float64Array(n)
+}
+
+function pullAll(region: Region, h: number, table: Float64Array, soft2: number): void {
+  const { bodies } = region
+  const { x, y, mass, kind, ax, ay, count } = bodies
+  const a = anchorOf[h]
+  const xa = anchorX[h]
+  const ya = anchorY[h]
+  const gm = gmOf[h]
+  const M = massOf[h]
+  const rt = rtOf[h]
+  const rt2 = rt * rt
+  let sx = 0
+  let sy = 0
+  for (let i = 0; i < count; i++) {
+    if (kind[i] === Kind.Halo) {
+      continue
+    }
+    const dx = x[i] - xa
+    const dy = y[i] - ya
+    const r2 = dx * dx + dy * dy
+    const denom = r2 + soft2
+    if (denom <= 0) {
+      continue
+    }
+    let m = 1
+    if (r2 < rt2) {
+      const xr = Math.sqrt(r2) / rt
+      if (xr <= 0) {
+        continue
+      }
+      if (xr < 1) {
+        const s = xr * TABLE_STEPS
+        const j = Math.floor(s)
+        m = table[j] + (s - j) * (table[j + 1] - table[j])
+      }
+    }
+    const f = (gm * m) / (denom * Math.sqrt(denom))
+    const fx = f * dx
+    const fy = f * dy
+    ax[i] += fx
+    ay[i] += fy
+    const k = mass[i] / M
+    sx -= k * fx
+    sy -= k * fy
+  }
+  ax[a] = sx
+  ay[a] = sy
+}
 
 export const haloField: ForceField = {
   id: 'halos.field',
@@ -13,47 +82,37 @@ export const haloField: ForceField = {
     const { bodies } = region
     const G = region.config.G
     const soft2 = region.config.softening * region.config.softening
-    const anchors = records.map((rec) => bodies.indexOf(rec.anchorId))
-    for (const a of anchors) {
+    reserve(records.length)
+    const table = enclosedTable()
+    let live = 0
+    for (let h = 0; h < records.length; h++) {
+      const rec = records[h]
+      const a = bodies.indexOf(rec.anchorId)
       if (a >= 0) {
         bodies.ax[a] = 0
         bodies.ay[a] = 0
       }
-    }
-    for (let h = 0; h < records.length; h++) {
-      const rec = records[h]
-      const a = anchors[h]
       if (a < 0 || !(rec.M > 0)) {
         continue
       }
-      const xa = bodies.x[a]
-      const ya = bodies.y[a]
-      for (let i = 0; i < bodies.count; i++) {
-        if (i === a || bodies.kind[i] === Kind.Halo) {
-          continue
-        }
-        const dx = bodies.x[i] - xa
-        const dy = bodies.y[i] - ya
-        const f = pullFactor(rec.M, rec.r_t, dx * dx + dy * dy, G, soft2)
-        if (f === 0) {
-          continue
-        }
-        const fx = f * dx
-        const fy = f * dy
-        bodies.ax[i] += fx
-        bodies.ay[i] += fy
-        const k = bodies.mass[i] / rec.M
-        bodies.ax[a] -= k * fx
-        bodies.ay[a] -= k * fy
-      }
+      anchorOf[live] = a
+      anchorX[live] = bodies.x[a]
+      anchorY[live] = bodies.y[a]
+      gmOf[live] = -G * rec.M
+      massOf[live] = rec.M
+      rtOf[live] = rec.r_t
+      live++
+    }
+    for (let h = 0; h < live; h++) {
+      pullAll(region, h, table, soft2)
     }
     const out = new Float64Array(2)
     for (let h = 0; h < records.length; h++) {
       for (let g = h + 1; g < records.length; g++) {
         const A = records[h]
         const B = records[g]
-        const ia = anchors[h]
-        const ib = anchors[g]
+        const ia = bodies.indexOf(A.anchorId)
+        const ib = bodies.indexOf(B.anchorId)
         if (ia < 0 || ib < 0 || !(A.M > 0) || !(B.M > 0)) {
           continue
         }
