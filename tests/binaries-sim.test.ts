@@ -11,7 +11,7 @@ import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
 import { binaryCounters } from '../src/features/starLedger'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
-import { Kind } from '../src/sim/bodies'
+import { Kind, radiusFor } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { SimHost } from '../src/worker/simHost'
 import { novaThreshold } from '../src/systems/binary'
@@ -59,6 +59,69 @@ function handRegion(seed: number, dustCap = 1000): Region {
 
 function stateOf(region: Region): string {
   return `${bodyStateHash(region.bodies)}|${JSON.stringify(region.component<PairRecord>(BINARY_COMPONENT).entries())}`
+}
+
+function totalMomentum(region: Region): [number, number] {
+  const { bodies } = region
+  let px = 0
+  let py = 0
+  for (let i = 0; i < bodies.count; i++) {
+    px += bodies.mass[i] * bodies.vx[i]
+    py += bodies.mass[i] * bodies.vy[i]
+  }
+  return [px, py]
+}
+
+function momentumAcross(region: Region, fired: () => boolean, limit: number): { before: [number, number]; after: [number, number] } {
+  for (let s = 0; s < limit; s++) {
+    const before = totalMomentum(region)
+    region.step()
+    if (fired()) {
+      return { before, after: totalMomentum(region) }
+    }
+  }
+  throw new Error('event did not fire')
+}
+
+function expectMomentumConserved(across: { before: [number, number]; after: [number, number] }): void {
+  const scale = Math.hypot(...across.before)
+  const drift = Math.hypot(across.after[0] - across.before[0], across.after[1] - across.before[1])
+  expect(drift).toBeLessThanOrEqual(1e-9 * scale)
+}
+
+function owedOf(region: Region, id: number): number {
+  return region.component<PairRecord>(BINARY_COMPONENT).get(id)?.owed ?? 0
+}
+
+function expectRadiusFresh(region: Region, id: number): void {
+  const index = region.bodies.indexOf(id)
+  expect(index).toBeGreaterThanOrEqual(0)
+  expect(region.bodies.radius[index]).toBe(radiusFor(Kind.Star, region.bodies.mass[index]))
+}
+
+function blackHolePair(dustCap: number): { region: Region; id: number } {
+  const region = handRegion(7, dustCap)
+  region.physicsEnabled = true
+  const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 2, vy: 1, mass: 90 })
+  attachPair(region, id, { regime: 'wide', a0: 100, e: 0, mA: 70, mB: 20 })
+  setFuel(region, id, 0.995)
+  return { region, id }
+}
+
+function typeIaPair(dustCap: number): { region: Region; id: number } {
+  const region = handRegion(7, dustCap)
+  region.physicsEnabled = true
+  const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 2, vy: 1, mass: 8.5 })
+  attachPair(region, id, { regime: 'close', a0: 0.05, e: 0, mA: 5.5, mB: 3 })
+  const record = region.component<PairRecord>(BINARY_COMPONENT).get(id)
+  if (record === undefined) {
+    throw new Error('pair record missing')
+  }
+  record.deadA = true
+  record.stage = 'accreting'
+  record.core = 5.2
+  setFuel(region, id, 0.1)
+  return { region, id }
 }
 
 describe('binaries sim, switch on', () => {
@@ -189,6 +252,137 @@ describe('binaries sim, switch on', () => {
       return bodyStateHash(host.region.bodies)
     })
     expect(hashes[0]).toBe(hashes[1])
+  }, LONG)
+
+  test('a black-hole pair supernova leaves the survivor alone through the death tick and 5 s after', () => {
+    const { region, id } = blackHolePair(0)
+    const captures: unknown[] = []
+    const breaks: Extract<SimEvent, { type: 'starDied' }>[] = []
+    region.events.on('blackHoleCapture', (event) => captures.push(event))
+    region.events.on('starDied', (event) => {
+      if (event.pair === true) {
+        breaks.push(event)
+      }
+    })
+    while (breaks.length === 0 && region.time < 60) {
+      region.step()
+    }
+    expect(breaks[0]?.end).toBe('blackHole')
+    for (let s = 0; s < 150; s++) {
+      region.step()
+    }
+    expect(captures.length).toBe(0)
+    const survivor = region.bodies.indexOf(id)
+    expect(survivor).toBeGreaterThanOrEqual(0)
+    expect(region.bodies.kind[survivor]).toBe(Kind.Star)
+  }, LONG)
+
+  test('a pair supernova conserves total momentum with owed = 0', () => {
+    const { region, id } = blackHolePair(1000)
+    let fired = 0
+    region.events.on('starDied', (event) => {
+      if (event.pair === true) {
+        fired++
+      }
+    })
+    const across = momentumAcross(region, () => fired > 0, 4000)
+    expect(owedOf(region, id)).toBeLessThan(1e-9)
+    expectMomentumConserved(across)
+  }, LONG)
+
+  test('a pair supernova conserves total momentum with owed > 0', () => {
+    const { region, id } = blackHolePair(2)
+    let fired = 0
+    region.events.on('starDied', (event) => {
+      if (event.pair === true) {
+        fired++
+      }
+    })
+    const across = momentumAcross(region, () => fired > 0, 4000)
+    expect(owedOf(region, id)).toBeGreaterThan(1)
+    expectMomentumConserved(across)
+  }, LONG)
+
+  test('a Type Ia conserves total momentum with owed = 0', () => {
+    const { region, id } = typeIaPair(1000)
+    let fired = 0
+    region.events.on('typeIa', () => {
+      fired++
+    })
+    const across = momentumAcross(region, () => fired > 0, 2000)
+    expect(owedOf(region, id)).toBeLessThan(1e-9)
+    expectMomentumConserved(across)
+  }, LONG)
+
+  test('a Type Ia conserves total momentum with owed > 0', () => {
+    const { region, id } = typeIaPair(2)
+    let fired = 0
+    region.events.on('typeIa', () => {
+      fired++
+    })
+    const across = momentumAcross(region, () => fired > 0, 2000)
+    expect(owedOf(region, id)).toBeGreaterThan(1)
+    expectMomentumConserved(across)
+  }, LONG)
+
+  test('the survivor radius is fresh after a pair supernova', () => {
+    const { region, id } = blackHolePair(1000)
+    let fired = 0
+    region.events.on('starDied', (event) => {
+      if (event.pair === true) {
+        fired++
+      }
+    })
+    momentumAcross(region, () => fired > 0, 4000)
+    expectRadiusFresh(region, id)
+  }, LONG)
+
+  test('the survivor radius is fresh after a Type Ia', () => {
+    const { region, id } = typeIaPair(1000)
+    let fired = 0
+    region.events.on('typeIa', () => {
+      fired++
+    })
+    momentumAcross(region, () => fired > 0, 2000)
+    expectRadiusFresh(region, id)
+  }, LONG)
+
+  test('the survivor radius is fresh after a white-dwarf death', () => {
+    const region = handRegion(5)
+    const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 0, vy: 0, mass: 15 })
+    attachPair(region, id, { regime: 'close', a0: 0.05, e: 0, mA: 12, mB: 3 })
+    setFuel(region, id, 0.95)
+    let whiteDwarfDeaths = 0
+    region.events.on('starDied', (event) => {
+      if (event.pair === true && event.end === 'whiteDwarf') {
+        whiteDwarfDeaths++
+      }
+    })
+    while (whiteDwarfDeaths === 0 && region.time < 200) {
+      region.step()
+    }
+    expect(whiteDwarfDeaths).toBe(1)
+    expectRadiusFresh(region, id)
+  }, LONG)
+
+  test('the survivor radius is fresh after an owed drain', () => {
+    const { region, id } = blackHolePair(2)
+    let fired = 0
+    region.events.on('starDied', (event) => {
+      if (event.pair === true) {
+        fired++
+      }
+    })
+    momentumAcross(region, () => fired > 0, 4000)
+    const owedBefore = owedOf(region, id)
+    expect(owedBefore).toBeGreaterThan(1)
+    region.state<DustCapState>('dustCap', () => ({ cap: 0, maxCap: LIMITS.maxDust, collisions: 0 })).cap = 1000
+    for (let s = 0; s < 200 && owedOf(region, id) > 0; s++) {
+      region.step()
+    }
+    expect(owedOf(region, id)).toBe(0)
+    expectRadiusFresh(region, id)
+    expect(region.bodies.mass[region.bodies.indexOf(id)]).toBeCloseTo(20, 9)
   }, LONG)
 })
 

@@ -2,7 +2,7 @@ import { BINARY, DUST_CAP, STELLAR } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
-import { Flag, Kind, type Bodies } from '../sim/bodies'
+import { Flag, Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { giantEngulfX } from '../systems/engulf'
 import { keepsPlanet, novaThreshold, PAIR_STAGE_CODE, pairOf, rocheLobe, stableRange, type PairStageLabel, type Regime } from '../systems/binary'
@@ -228,6 +228,7 @@ function drainOwed(region: Region, id: number, record: PairRecord): void {
   const index = bodies.indexOf(id)
   const result = emitDust(region, index, bodies.vx[index], bodies.vy[index], record.owed, DUST_CAP.ejectaSpeed)
   bodies.mass[index] -= result.emittedMass
+  bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   record.owed = result.remnantMass
   if (record.owed < DUST_CAP.ejectaMinMass) {
     const p = primaryOf(record)
@@ -262,10 +263,12 @@ function typeIa(region: Region, id: number, record: PairRecord): void {
       bodies.radius[index] + PAIR.ejectaClearance,
     ),
   )
+  const owedAfter = record.owed + result.remnantMass
   bodies.mass[index] -= result.emittedMass
-  bodies.vx[index] += kick.kx
-  bodies.vy[index] += kick.ky
-  record.owed += result.remnantMass
+  bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
+  bodies.vx[index] += (kick.kx * survivorMass * result.emittedMass) / (dwarfMass * (survivorMass + owedAfter))
+  bodies.vy[index] += (kick.ky * survivorMass * result.emittedMass) / (dwarfMass * (survivorMass + owedAfter))
+  record.owed = owedAfter
   record.mA = survivorMass
   record.mB = 0
   record.deadA = false

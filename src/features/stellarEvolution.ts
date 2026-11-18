@@ -162,18 +162,27 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
     emitEjecta(region, x, y, vx, vy, dying - outcome.remnantMass, outcome.speed, radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE),
   )
   const kick = kickOf(region.seed, id, PAIR.runawayKick)
+  const ux = kick.kx / PAIR.runawayKick
+  const uy = kick.ky / PAIR.runawayKick
+  const owedAfter = record.owed + ejecta.remnantMass
+  const bodyMass = survivor + owedAfter
+  const separation = radiusFor(Kind.Star, bodyMass) + radiusFor(outcome.kind, outcome.remnantMass) + PAIR.ejectaClearance
+  const span = bodyMass + outcome.remnantMass
   const remnantId = region.addBody({
     kind: outcome.kind,
-    x,
-    y,
+    x: x + (ux * bodyMass * separation) / span,
+    y: y + (uy * bodyMass * separation) / span,
     vx: vx - (survivor / outcome.remnantMass) * kick.kx,
     vy: vy - (survivor / outcome.remnantMass) * kick.ky,
     mass: outcome.remnantMass,
   })
   bodies.seed[bodies.indexOf(remnantId)] = hash32(region.seed, remnantId)
   bodies.mass[index] -= outcome.remnantMass + ejecta.emittedMass
-  bodies.vx[index] += kick.kx
-  bodies.vy[index] += kick.ky
+  bodies.x[index] = x - (ux * outcome.remnantMass * separation) / span
+  bodies.y[index] = y - (uy * outcome.remnantMass * separation) / span
+  bodies.vx[index] += (kick.kx * survivor) / bodyMass
+  bodies.vy[index] += (kick.ky * survivor) / bodyMass
+  bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   if (other === 1) {
     handOverFuel(region, id, record)
   }
@@ -181,7 +190,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   record.mB = 0
   record.deadA = false
   record.deadB = true
-  record.owed += ejecta.remnantMass
+  record.owed = owedAfter
   record.stage = 'single'
   region.markAccelDirty()
   noteStarDeath(region, host, remnantId, outcome.kind)
@@ -226,6 +235,7 @@ function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0
     ),
   )
   bodies.mass[index] -= ejecta.emittedMass
+  bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   record.owed += ejecta.remnantMass
   setMassAt(record, which, core)
   setDeadAt(record, which, true)
