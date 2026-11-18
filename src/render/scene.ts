@@ -25,7 +25,7 @@ import {
 } from './planets'
 import { hostsSystem, lightOfLum, starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, visibleSpec, type StarLight, type SystemSpec } from '../systems'
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
-import { drawPairSuns } from './pairs'
+import { drawPairDot, drawPairSuns } from './pairs'
 import type { BodyView } from './view'
 
 export interface BodyMarker {
@@ -376,7 +376,7 @@ export class SceneRenderer {
           if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
             drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim)
           } else if (pair !== null) {
-            drawStar(fb, sx, sy, size, pair.mA, realTime, starId, dim, pair.lightMass)
+            drawPairDot(fb, sx, sy, size, pair, realTime, starId, dim)
           } else if (view.flags && view.flags[i] & Flag.Giant) {
             drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim)
           } else {

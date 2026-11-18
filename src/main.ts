@@ -865,6 +865,7 @@ function start(): void {
       viewH: camera.viewH,
       viewLon: closeTurn,
       clouds: cloudsOn,
+      pair: pairAt(params.seed, frame, at, starId),
     })
   }
 
@@ -1379,6 +1380,8 @@ function start(): void {
 
   let lastFrameMs = performance.now()
   let fps = 60
+  const drawSamples: number[] = []
+  const DRAW_SAMPLE_LIMIT = 600
 
   const tick = (): void => {
     const at = now()
@@ -1845,7 +1848,14 @@ function start(): void {
       focusBody !== null && focusWorld(focusBody, view, systemTime, focusAt)
         ? { x: camera.worldToScreenX(focusAt.x), y: camera.worldToScreenY(focusAt.y) }
         : null
+    const drawBegin = performance.now()
     scene.draw(view, camera, state)
+    if (import.meta.env.DEV) {
+      drawSamples.push(performance.now() - drawBegin)
+      if (drawSamples.length > DRAW_SAMPLE_LIMIT) {
+        drawSamples.shift()
+      }
+    }
     systemLabels.update(scene.systemLabels)
     galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null), galaxySel?.uid ?? null)
     toasts.push(planetToasts.observe(scene.systemVisibility))
@@ -1926,6 +1936,9 @@ function start(): void {
         gravityThreads(): number
         gravityPooled(): number
         cameraState(): { zoom: number; maxZoom: number; lock: boolean; followKey: string | null; followsBody: boolean; targetScreen: [number, number] | null }
+        pairs(): { id: number; stage: number; mA: number; mB: number; sep: number; regime: string }[]
+        simTime(): number
+        drawSamples(): number[]
       }
     }
     scene.borders.statsEnabled = true
@@ -1972,6 +1985,25 @@ function start(): void {
         followsBody: selection.followsBody,
         targetScreen: focusScreen === null ? null : [focusScreen.x * ART_SCALE, focusScreen.y * ART_SCALE],
       }),
+      pairs: () => {
+        const frame = client.latest
+        const out: { id: number; stage: number; mA: number; mB: number; sep: number; regime: string }[] = []
+        for (let i = 0; frame && i < frame.count; i++) {
+          if (frame.pairStage[i] > 0) {
+            out.push({
+              id: frame.id[i],
+              stage: frame.pairStage[i],
+              mA: frame.pairMassA[i],
+              mB: frame.pairMassB[i],
+              sep: frame.pairSep[i],
+              regime: pairAt(params.seed, frame, i, frame.id[i])?.regime ?? '',
+            })
+          }
+        }
+        return out
+      },
+      simTime: () => client.latest?.time ?? 0,
+      drawSamples: () => drawSamples.slice(),
       cameraPose: (id: number) => {
         const frame = client.latest
         const at = frame ? indexOfId(frame.id, frame.count, id) : -1

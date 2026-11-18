@@ -6,7 +6,9 @@ import { C, PALETTE_RGB } from './palette'
 import { disc, drawMoonRing, lookFor, moonAnchorInto, moonBoundPx, moonVisible, moonWorldOrbitsPx, planetRadiusPx, type Point } from './planets'
 import { PortraitSurface } from './surfaceSlot'
 import { drawnOffsetInto, planetState, type MoonSpec, type Offset, type PlanetSpec, type SystemSpec } from '../systems'
+import { pairPhase, type PairDisplay } from '../systems/pairDisplay'
 import type { PlanetClass } from '../systems/types'
+import { drawStar, drawWhiteDwarf } from './stars'
 
 const TAU = 2 * Math.PI
 
@@ -20,6 +22,10 @@ export const RIGS_MAX = 16
 export const BUILDS_PER_FRAME = 1
 const SAMPLE_SIZE = 32
 const SAMPLE_CENTRE = SAMPLE_SIZE / 2
+export const SUN_RADIUS_PX = 2
+export const SUN_SKY_GAP_PX = 6
+export const SUN_PAIR_SPACING_PX = 6
+const SUN_COMPANION_SALT = 0x3b9a
 
 export const LAYER_SKY = 0
 export const LAYER_BACK = 1
@@ -287,6 +293,15 @@ export interface CloseRing {
   r: number
 }
 
+export interface CloseSun {
+  x: number
+  y: number
+  mass: number
+  dwarf: boolean
+  id: number
+  time: number
+}
+
 export interface CloseScene {
   starId: number
   planetIndex: number
@@ -294,6 +309,7 @@ export interface CloseScene {
   frame: CloseFrame
   actors: CloseActor[]
   rings: CloseRing[]
+  suns: CloseSun[]
 }
 
 export interface CloseInput {
@@ -309,6 +325,7 @@ export interface CloseInput {
   viewH: number
   viewLon?: number
   clouds?: boolean
+  pair?: PairDisplay | null
 }
 
 const scratchOffset: Offset = { dx: 0, dy: 0 }
@@ -375,6 +392,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     draw: { viewLon: input.viewLon ?? 0, clouds: input.clouds ?? true },
   })
 
+  const suns = moon === undefined ? sunsFor(input, cx, cy, focusR, focusLight) : []
   if (moon === undefined) {
     planet.moons.forEach((m, j) => {
       moonOffsetInto(scratchOffset, spec, planetIndex, j, time)
@@ -387,7 +405,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
         rings.push({ cx, cy, r: orbitPx })
       }
     })
-    return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings }
+    return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns }
   }
 
   planetOffsetInto(scratchOffset, spec, planetIndex, time)
@@ -420,7 +438,42 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     const r = bodyRadiusPx(moonBasePx(planetBase, m.radiusEarth, planet.radiusEarth), zoom)
     pushMoonActor(actors, rigs, input, planetIndex, j, scratchOffset, scratchPoint, r, LAYER_BACK)
   })
-  return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings }
+  return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns }
+}
+
+function sunsFor(input: CloseInput, cx: number, cy: number, focusR: number, light: Light): CloseSun[] {
+  const pair = input.pair
+  if (pair === undefined || pair === null) {
+    return []
+  }
+  const edge = Math.min(input.viewW, input.viewH) / 2
+  const reach = focusR + Math.max(SUN_SKY_GAP_PX, (edge - focusR) / 2)
+  const phase = pairPhase(pair, input.time)
+  const ux = Math.cos(phase)
+  const uy = Math.sin(phase)
+  if (pair.regime !== 'close') {
+    const mx = cx + ux * reach
+    const my = cy + uy * reach
+    return [{ x: mx, y: my, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, time: input.time }]
+  }
+  const mx = cx + light.x * reach
+  const my = cy + light.y * reach
+  const total = pair.mA + pair.mB
+  const shareA = total > 0 ? pair.mB / total : 0.5
+  const shareB = total > 0 ? pair.mA / total : 0.5
+  const dwarfA = pair.stage === 'wdStar' || pair.stage === 'accreting'
+  return [
+    { x: mx + ux * SUN_PAIR_SPACING_PX * shareA, y: my + uy * SUN_PAIR_SPACING_PX * shareA, mass: pair.mA, dwarf: dwarfA, id: input.starId, time: input.time },
+    { x: mx - ux * SUN_PAIR_SPACING_PX * shareB, y: my - uy * SUN_PAIR_SPACING_PX * shareB, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, time: input.time },
+  ]
+}
+
+function drawCloseSun(fb: Framebuffer, sun: CloseSun): void {
+  if (sun.dwarf) {
+    drawWhiteDwarf(fb, sun.x, sun.y)
+    return
+  }
+  drawStar(fb, sun.x, sun.y, SUN_RADIUS_PX, sun.mass, sun.time, sun.id, 1)
 }
 
 function pushMoonActor(
@@ -520,6 +573,9 @@ function drawActor(fb: Framebuffer, a: CloseActor): void {
 }
 
 export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number): void {
+  for (const sun of scene.suns) {
+    drawCloseSun(fb, sun)
+  }
   const discs = closeDiscs(scene)
   const blocked = (x: number, y: number): boolean => insideAnyDisc(discs, x, y)
   for (const ring of scene.rings) {

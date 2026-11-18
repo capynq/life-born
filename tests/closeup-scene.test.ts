@@ -69,7 +69,7 @@ function flatActor(layer: number, sx: number, sy: number, r: number, colour: num
 }
 
 function flatScene(actors: CloseActor[], rings: { cx: number; cy: number; r: number }[] = []): CloseScene {
-  return { starId: 1, planetIndex: 0, moonIndex: -1, frame: closeFrameFor(0, 0, { dx: 0, dy: 0 }, 1, VIEW_W, VIEW_H), actors, rings }
+  return { starId: 1, planetIndex: 0, moonIndex: -1, frame: closeFrameFor(0, 0, { dx: 0, dy: 0 }, 1, VIEW_W, VIEW_H), actors, rings, suns: [] }
 }
 
 function countIndex(fb: Framebuffer, index: number, cx: number, cy: number, r: number): number {

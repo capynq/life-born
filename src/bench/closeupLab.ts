@@ -8,12 +8,17 @@ import { Presenter } from '../render/present'
 import { SceneRenderer, type SceneState } from '../render/scene'
 import type { BodyView } from '../render/view'
 import { generateSystem, planetState, type Offset, type SystemSpec } from '../systems'
+import { orbitOf, PAIR_STAGE_CODE, regimeOf, type Regime } from '../systems/binary'
+import { pairDisplayOf, type PairDisplay } from '../systems/pairDisplay'
 import { ringSpecFor } from '../surface/rings'
 
 const RINGED = { seed: 21, planet: 4 }
 const TEMPERATE = { seed: 32, planet: 2 }
 const DEFAULT_MASS = 12
 const STAR_ID = 1
+const PAIR_ID_START = 1000
+const PAIR_COMPANION_RATIO = 0.6
+const REGIMES: readonly Regime[] = ['close', 'mid', 'wide']
 const STAR_ART_BASE = 2
 const STAR_ART_PER_LOG10_MASS = 0.5
 const STOPS = ['system', 'family', 'close'] as const
@@ -33,6 +38,7 @@ interface LabParams {
   mass: number
   hold: boolean
   r: number | null
+  pair: Regime | null
 }
 
 function parseParams(search: string): LabParams {
@@ -41,6 +47,7 @@ function parseParams(search: string): LabParams {
   const stop: Stop = STOPS.find((s) => s === stopParam) ?? 'close'
   const preset = q.get('preset') === 'temperate' ? TEMPERATE : RINGED
   const rParam = q.get('r')
+  const pairParam = q.get('pair')
   return {
     sys: Number(q.get('sys') ?? preset.seed),
     planet: Number(q.get('planet') ?? preset.planet),
@@ -50,6 +57,19 @@ function parseParams(search: string): LabParams {
     mass: Number(q.get('mass') ?? DEFAULT_MASS),
     hold: q.get('hold') === '1',
     r: rParam === null ? null : Number(rParam),
+    pair: REGIMES.find((regime) => regime === pairParam) ?? null,
+  }
+}
+
+function labPairOf(seed: number, regime: Regime, mass: number): PairDisplay {
+  for (let id = PAIR_ID_START; ; id++) {
+    if (regimeOf(seed, id) !== regime) {
+      continue
+    }
+    const pair = pairDisplayOf(seed, id, PAIR_STAGE_CODE.pair, mass, mass * PAIR_COMPANION_RATIO, orbitOf(seed, id).a0)
+    if (pair !== null) {
+      return pair
+    }
   }
 }
 
@@ -78,6 +98,7 @@ export function runCloseupLab(): void {
     throw new Error('Life-Born: canvas element with id "view" was not found')
   }
   const params = parseParams(window.location.search)
+  const pair = params.pair === null ? null : labPairOf(params.sys, params.pair, params.mass)
   const spec: SystemSpec = generateSystem(params.sys)
   const planetIndex = params.planet
   const planet = spec.planets[planetIndex]
@@ -170,11 +191,12 @@ export function runCloseupLab(): void {
       starSeed: params.sys,
       planetIndex,
       moonIndex,
-      mass: params.mass,
+      mass: pair === null ? params.mass : pair.lightMass,
       zoom,
       time: t,
       viewW: camera.viewW,
       viewH: camera.viewH,
+      pair,
     })
     current = close
     if (params.stop === 'system') {
@@ -216,6 +238,7 @@ export function runCloseupLab(): void {
     zoom: () => zoom,
     viewport: () => ({ w: scene.fb.width, h: scene.fb.height, viewW: camera.viewW, viewH: camera.viewH }),
     drawCount: () => drawMs.length,
+    suns: () => current?.suns.map((sun) => ({ x: Math.round(sun.x), y: Math.round(sun.y), mass: sun.mass, dwarf: sun.dwarf })) ?? [],
     medianDrawMs: () => median(drawMs),
     focus: () => {
       const a = current?.actors.find((actor) => actor.layer === 2 || actor.layer === 4)

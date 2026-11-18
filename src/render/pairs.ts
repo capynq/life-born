@@ -1,4 +1,5 @@
-import { companionRadius, pairPhase, type PairDisplay } from '../systems/pairDisplay'
+import { companionRadius, equivalentMass, pairPhase, type PairDisplay } from '../systems/pairDisplay'
+import { starLight } from '../systems/star'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
@@ -22,6 +23,16 @@ export interface PairPoints {
 }
 
 const scratch: PairPoints = { ax: 0, ay: 0, bx: 0, by: 0 }
+
+export function glowMassOf(pair: PairDisplay): number {
+  const lumA = pair.mA > 0 ? starLight(pair.mA).lum : 0
+  const lumB = pair.mB > 0 ? starLight(pair.mB).lum : 0
+  return equivalentMass(lumA + lumB)
+}
+
+export function drawPairDot(fb: Framebuffer, sx: number, sy: number, radiusPx: number, pair: PairDisplay, realTime: number, id: number, dim: number): void {
+  drawStar(fb, sx, sy, radiusPx, pair.mA, realTime, id, dim, glowMassOf(pair))
+}
 
 export function pairPoints(pair: PairDisplay, cx: number, cy: number, ppw: number, t: number, out: PairPoints = scratch): PairPoints {
   const phase = pairPhase(pair, t)
