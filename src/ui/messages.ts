@@ -29,6 +29,7 @@ export const MESSAGE_TEXT = {
   gasRoomBurst: (n: number) => `Room for gas clouds grows ${n} times`,
   galaxyForms: (name: string) => `A galaxy forms · ${name}`,
   galaxyMerging: (into: string, absorbed: string) => `${into} and ${absorbed} merge`,
+  galaxyAbsorbs: (into: string) => `${into} absorbs a small group`,
   galaxyDispersed: (name: string) => `${name} disperses`,
   habitableWorld: (name: string) => `A habitable world appears · ${name}`,
   planetarySystem: () => 'A planetary system · the green band is where water stays liquid',

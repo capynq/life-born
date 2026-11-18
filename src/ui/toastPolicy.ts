@@ -160,7 +160,7 @@ export class GalaxyToasts {
         } else {
           messages.push(...this.limited('merger', now, message))
         }
-      } else {
+      } else if (e.type === 'dispersed') {
         messages.push(...this.limited('dispersed', now, say('galaxyDispersed', e.name)))
       }
     }

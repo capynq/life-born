@@ -106,7 +106,12 @@ const RECORD_RULES: readonly RecordRule[] = [
   { tier: 'notable', when: (r, w) => r.type === 'rogueAbsorbed' && isStellar(w.bodyAt(r.otherId)?.kind) },
 ]
 
-export const GALAXY_TIER: Record<GalaxyEvent['type'], FeedTier> = { formed: 'notable', merged: 'critical', dispersed: 'routine' }
+export const GALAXY_TIER: Record<GalaxyEvent['type'], FeedTier> = {
+  formed: 'notable',
+  merged: 'critical',
+  absorbed: 'routine',
+  dispersed: 'routine',
+}
 export const WORLD_TIER: FeedTier = 'critical'
 
 const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
@@ -238,6 +243,8 @@ export function galaxyDraft(e: GalaxyEvent, w: FeedWorld): FeedDraft {
       return galaxyFeed(GALAXY_TIER.formed, say('galaxyForms', e.name).text, w.galaxyUid(e.name), w)
     case 'merged':
       return galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', e.into, e.absorbed).text, w.galaxyUid(e.into), w)
+    case 'absorbed':
+      return galaxyFeed(GALAXY_TIER.absorbed, say('galaxyAbsorbs', e.into).text, w.galaxyUid(e.into), w)
     case 'dispersed':
       return galaxyFeed(GALAXY_TIER.dispersed, say('galaxyDispersed', e.name).text, undefined, w)
   }

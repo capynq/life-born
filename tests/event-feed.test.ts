@@ -99,6 +99,7 @@ describe('tier classification', () => {
     expect(galaxyDraft({ type: 'merged', into: 'A', absorbed: 'B' }, w).tier).toBe('critical')
     expect(galaxyDraft({ type: 'formed', name: 'A' }, w).tier).toBe('notable')
     expect(galaxyDraft({ type: 'dispersed', name: 'A' }, w).tier).toBe('routine')
+    expect(galaxyDraft({ type: 'absorbed', into: 'A', absorbed: 'B' }, w).tier).toBe('routine')
   })
 })
 

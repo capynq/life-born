@@ -195,18 +195,78 @@ describe('merger detection', () => {
   test('a cluster holding 30% or more of two previous galaxies keeps the larger name and emits a merger', () => {
     const rand = mulberry32(5)
     const tracker = new GalaxyTracker(SEED)
-    tracker.observe(sourceOf([...clump(1, 12, 0, 0, rand), ...clump(21, 10, 100, 0, rand), ...field(rand)]), 1, 0)
+    tracker.observe(sourceOf([...clump(1, 12, 0, 0, rand), ...clump(21, 12, 100, 0, rand), ...field(rand)]), 1, 0)
     expect(tracker.list.length).toBe(2)
-    const [larger, smaller] = [...tracker.list].sort((a, b) => b.count - a.count)
-    expect(larger.count).toBe(12)
+    const [larger, smaller] = [...tracker.list].sort((a, b) => a.uid - b.uid)
 
-    const merged = [...clump(1, 12, 0, 0, rand), ...clump(21, 10, 0, 0, rand), ...field(rand)]
-    const events = tracker.observe(sourceOf(merged), 2, RUN_INTERVAL_MS) as GalaxyEvent[]
-    expect(events).toContainEqual({ type: 'merged', into: larger.name, absorbed: smaller.name })
-    expect(events.some((e) => e.type === 'dispersed')).toBe(false)
+    const merged = [...clump(1, 12, 0, 0, rand), ...clump(21, 12, 0, 0, rand), ...field(rand)]
+    expect(tracker.observe(sourceOf(merged), 31, RUN_INTERVAL_MS)).toEqual([])
+    const events = tracker.observe(sourceOf(merged), 91, 2 * RUN_INTERVAL_MS) as GalaxyEvent[]
+    expect(events).toEqual([{ type: 'merged', into: larger.name, absorbed: smaller.name }])
     expect(tracker.list.length).toBe(1)
     expect(tracker.list[0].name).toBe(larger.name)
     expect(tracker.list[0].uid).toBe(larger.uid)
+  })
+})
+
+describe('merger hold', () => {
+  function twoGroups(rand: () => number, background: Body[], together: boolean, sizeB = 12): GalaxySource {
+    return sourceOf([...clump(1, 12, 0, 0, rand), ...clump(101, sizeB, together ? 0 : 100, 0, rand), ...background])
+  }
+
+  test('a pair that flaps every two seconds announces nothing and keeps both identities', () => {
+    const rand = mulberry32(9)
+    const tracker = new GalaxyTracker(SEED)
+    const background = field(rand)
+    tracker.observe(twoGroups(rand, background, false), 0, 0)
+    const announced: GalaxyEvent[] = []
+    const counts = new Set<number>()
+    const separated: string[][] = []
+    for (let k = 1; k <= 120; k++) {
+      const together = k > 20 && k % 2 === 0
+      announced.push(...(tracker.observe(twoGroups(rand, background, together), 2 * k, RUN_INTERVAL_MS * k) ?? []))
+      counts.add(tracker.list.length)
+      if (!together) {
+        separated.push(tracker.list.map((g) => g.name).sort())
+      }
+    }
+    expect(counts).toEqual(new Set([1, 2]))
+    expect(announced).toEqual([])
+    const both = [identityOf(SEED, 1).name, identityOf(SEED, 101).name].sort()
+    for (const names of separated) {
+      expect(names).toEqual(both)
+    }
+
+    const stable: GalaxyEvent[] = []
+    for (let k = 121; k <= 160; k++) {
+      stable.push(...(tracker.observe(twoGroups(rand, background, true), 2 * k, RUN_INTERVAL_MS * k) ?? []))
+    }
+    expect(stable).toEqual([{ type: 'merged', into: identityOf(SEED, 1).name, absorbed: identityOf(SEED, 101).name }])
+  })
+
+  test('a pair too young to count joins as a routine absorption, not a merger', () => {
+    const rand = mulberry32(10)
+    const tracker = new GalaxyTracker(SEED)
+    const background = field(rand)
+    tracker.observe(twoGroups(rand, background, false), 0, 0)
+    const events: GalaxyEvent[] = []
+    for (let k = 1; k <= 40; k++) {
+      events.push(...(tracker.observe(twoGroups(rand, background, k >= 5), 2 * k, RUN_INTERVAL_MS * k) ?? []))
+    }
+    expect(events).toEqual([{ type: 'absorbed', into: identityOf(SEED, 1).name, absorbed: identityOf(SEED, 101).name }])
+  })
+
+  test('a small group joining gives a routine absorption line and no toast', () => {
+    const rand = mulberry32(11)
+    const tracker = new GalaxyTracker(SEED)
+    const background = field(rand)
+    tracker.observe(twoGroups(rand, background, false, 9), 0, 0)
+    const events: GalaxyEvent[] = []
+    for (let k = 1; k <= 60; k++) {
+      events.push(...(tracker.observe(twoGroups(rand, background, k >= 20, 9), 2 * k, RUN_INTERVAL_MS * k) ?? []))
+    }
+    expect(events).toEqual([{ type: 'absorbed', into: identityOf(SEED, 1).name, absorbed: identityOf(SEED, 101).name }])
+    expect(new GalaxyToasts(memoryStore()).observe(events, 0)).toEqual([])
   })
 })
 

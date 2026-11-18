@@ -5,6 +5,9 @@ import { shapeOf, sizeClassOf, type Morphology, type Shape, type SizeClass } fro
 export const RUN_INTERVAL_MS = 2000
 export const INHERIT_SHARE = 0.5
 export const MERGE_SHARE = 0.3
+export const MERGE_MIN_MEMBERS = 12
+export const MERGE_MIN_AGE_S = 30
+export const MERGE_QUIET_S = 60
 
 export interface Galaxy {
   uid: number
@@ -32,6 +35,7 @@ export interface Galaxy {
 export type GalaxyEvent =
   | { type: 'formed'; name: string }
   | { type: 'merged'; into: string; absorbed: string }
+  | { type: 'absorbed'; into: string; absorbed: string }
   | { type: 'dispersed'; name: string }
 
 interface Candidate {
@@ -39,6 +43,19 @@ interface Candidate {
   members: Set<number>
   summary: Summary
   shape: Shape
+}
+
+interface HeldJoin {
+  winnerUid: number
+  into: string
+  absorbed: Galaxy
+  major: boolean
+  quietSince: number
+}
+
+interface Join {
+  winner: Galaxy
+  absorbed: Galaxy
 }
 
 function overlapOf(ids: readonly number[], members: ReadonlySet<number>): number {
@@ -54,6 +71,8 @@ function overlapOf(ids: readonly number[], members: ReadonlySet<number>): number
 export class GalaxyTracker {
   private readonly finder = new ClusterFinder()
   private galaxies: Galaxy[] = []
+  private held: HeldJoin[] = []
+  private readonly born = new Map<number, number>()
   private lastRunMs = Number.NEGATIVE_INFINITY
   private lastTime = Number.NEGATIVE_INFINITY
   private nextUid = 1
@@ -79,6 +98,8 @@ export class GalaxyTracker {
     this.lastRunMs = nowMs
     if (time < this.lastTime) {
       this.galaxies = []
+      this.held = []
+      this.born.clear()
     }
     this.lastTime = time
 
@@ -92,6 +113,17 @@ export class GalaxyTracker {
     const overlaps = candidates.map((c) => previous.map((p) => overlapOf(c.ids, p.members)))
     const heirs: (Galaxy | undefined)[] = candidates.map(() => undefined)
 
+    const splitting = new Set<number>()
+    previous.forEach((p, pi) => {
+      const sharing = overlaps.filter((row) => row[pi] >= MERGE_SHARE * p.count).length
+      if (sharing >= 2) {
+        splitting.add(p.uid)
+      }
+    })
+    const orphans = this.held.filter((j) => splitting.has(j.winnerUid))
+    this.held = this.held.filter((j) => !splitting.has(j.winnerUid))
+
+    const joins: Join[] = []
     candidates.forEach((_, ci) => {
       const hits: number[] = []
       previous.forEach((p, pi) => {
@@ -108,7 +140,7 @@ export class GalaxyTracker {
       claimed[hits[0]] = true
       for (const pi of hits.slice(1)) {
         claimed[pi] = true
-        events.push({ type: 'merged', into: winner.name, absorbed: previous[pi].name })
+        joins.push({ winner, absorbed: previous[pi] })
       }
     })
 
@@ -133,12 +165,24 @@ export class GalaxyTracker {
       claimed[pair.pi] = true
     }
 
+    for (const { winner, absorbed } of joins) {
+      this.held = this.held.map((j) => (j.winnerUid === winner.uid ? { ...j, quietSince: time } : j))
+      this.held.push({
+        winnerUid: winner.uid,
+        into: winner.name,
+        absorbed,
+        major: this.isMajorJoin(winner, absorbed, time),
+        quietSince: time,
+      })
+    }
+
     previous.forEach((p, pi) => {
       if (!claimed[pi]) {
         events.push({ type: 'dispersed', name: p.name })
       }
     })
 
+    const returnable = [...orphans]
     this.galaxies = candidates.map((c, ci) => {
       const heir = heirs[ci]
       let uid: number
@@ -149,11 +193,20 @@ export class GalaxyTracker {
         name = heir.name
         tag = heir.tag
       } else {
-        const identity = identityOf(this.worldSeed, c.summary.anchorId)
-        uid = this.nextUid++
-        name = identity.name
-        tag = identity.tag
-        events.push({ type: 'formed', name })
+        const back = returnable.findIndex((j) => overlapOf(c.ids, j.absorbed.members) >= INHERIT_SHARE * j.absorbed.count)
+        if (back >= 0) {
+          const [returned] = returnable.splice(back, 1)
+          uid = returned.absorbed.uid
+          name = returned.absorbed.name
+          tag = returned.absorbed.tag
+        } else {
+          const identity = identityOf(this.worldSeed, c.summary.anchorId)
+          uid = this.nextUid++
+          name = identity.name
+          tag = identity.tag
+          this.born.set(uid, time)
+          events.push({ type: 'formed', name })
+        }
       }
       return {
         uid,
@@ -178,7 +231,28 @@ export class GalaxyTracker {
         size: sizeClassOf(c.ids.length),
       }
     })
+
+    this.held = this.held.filter((j) => {
+      if (!this.galaxies.some((g) => g.uid === j.winnerUid)) {
+        return false
+      }
+      if (time - j.quietSince < MERGE_QUIET_S) {
+        return true
+      }
+      const kind = j.major ? 'merged' : 'absorbed'
+      events.push({ type: kind, into: j.into, absorbed: j.absorbed.name })
+      return false
+    })
     return events
+  }
+
+  private isMajorJoin(winner: Galaxy, absorbed: Galaxy, time: number): boolean {
+    return (
+      winner.count >= MERGE_MIN_MEMBERS &&
+      absorbed.count >= MERGE_MIN_MEMBERS &&
+      time - (this.born.get(winner.uid) ?? time) >= MERGE_MIN_AGE_S &&
+      time - (this.born.get(absorbed.uid) ?? time) >= MERGE_MIN_AGE_S
+    )
   }
 
   private candidateOf(source: GalaxySource, members: number[]): Candidate {
