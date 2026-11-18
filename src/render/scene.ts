@@ -27,6 +27,7 @@ import { hostsSystem, lightOfLum, starLight, systemOfStar, systemReachWorld, SYS
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { drawEdgeChevron, drawPairDot, drawPairSuns, edgeCrossing, EDGE_INSET_PX, pairPoints, type PairEdgeMark } from './pairs'
+import { clampToFree, type BoxRect } from './edgeClamp'
 import type { BodyView } from './view'
 
 export interface BodyMarker {
@@ -89,6 +90,7 @@ const SYSTEM_SCREEN_MARGIN_PX = 4
 const SYSTEM_LABEL_MIN_ALPHA = 1
 const FOCUS_DIM = 0.35
 const PAIR_EDGE_ALPHA = 0.6
+const PAIR_CLEAR_PAD_PX = 5
 
 export function focusDimFor(id: number, focusId: number | undefined): number {
   return focusId === undefined || id === focusId ? 1 : FOCUS_DIM
@@ -160,6 +162,7 @@ export class SceneRenderer {
   readonly systemVisibility: SystemVisibility = { systemVisible: false, habitableVisible: false, lavaVisible: false }
   systemLabels: SystemLabel[] = []
   pairEdge: PairEdgeMark | null = null
+  freeBoxes: readonly BoxRect[] = []
 
   constructor(width: number, height: number, seed: number) {
     this.fb = new Framebuffer(width, height)
@@ -334,7 +337,11 @@ export class SceneRenderer {
       }
       const p = pairPoints(sys.pair, sys.sx, sys.sy, camera.zoom, state.systemTime ?? 0)
       const hit = edgeCrossing(sys.sx, sys.sy, p.bx, p.by, EDGE_INSET_PX, EDGE_INSET_PX, camera.viewW - EDGE_INSET_PX, camera.viewH - EDGE_INSET_PX)
-      return hit === null ? null : { ...hit, massSuns: sys.pair.mB / GAME_MASS_PER_SUN }
+      if (hit === null) {
+        return null
+      }
+      const free = clampToFree(hit.x, hit.y, { left: EDGE_INSET_PX, top: EDGE_INSET_PX, right: camera.viewW - EDGE_INSET_PX, bottom: camera.viewH - EDGE_INSET_PX }, this.freeBoxes, PAIR_CLEAR_PAD_PX)
+      return free === null ? null : { ...hit, x: free.x, y: free.y, massSuns: sys.pair.mB / GAME_MASS_PER_SUN }
     }
     return null
   }

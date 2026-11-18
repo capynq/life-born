@@ -6,6 +6,8 @@ import { Camera, FOLLOW_BLEND_MS, FollowCentre, GLIDE_MS, TRAVEL_ACROSS_MS, TRAV
 import { fitTravelZoom, travelPhase, type TravelPoint } from './render/travelFit'
 import { edgeTargetOf } from './render/pairs'
 import { EdgeMarker } from './ui/edgeMarker'
+import { HudBoxes } from './ui/hudBoxes'
+import { clampToFree } from './render/edgeClamp'
 import { handoffMs, moonMove, selectionMove, stripMove, type SelectionMove } from './render/selectionMove'
 import {
   CloseGlide,
@@ -1155,7 +1157,9 @@ function start(): void {
   }
 
   const parentMarker = new EdgeMarker(ui, tips, toParent)
+  const hudBoxes = new HudBoxes(ui)
   const PARENT_MARK_INSET_PX = 14
+  const PARENT_MARK_CLEAR_PAD_PX = 10
   const updateParentMarker = (): void => {
     const b = bodyOfSelection()
     if (drawn === null || b === null || b.moonIndex === null || closeBody === null || closeTravel !== null || closeGlide.active) {
@@ -1172,8 +1176,13 @@ function start(): void {
       parentMarker.hide()
       return
     }
+    const free = clampToFree(hit.x, hit.y, { left: PARENT_MARK_INSET_PX, top: PARENT_MARK_INSET_PX, right: camera.viewW - PARENT_MARK_INSET_PX, bottom: camera.viewH - PARENT_MARK_INSET_PX }, hudBoxes.boxes(now()), PARENT_MARK_CLEAR_PAD_PX)
+    if (free === null) {
+      parentMarker.hide()
+      return
+    }
     const name = systemAround(b.starId).planets[b.planetIndex].name
-    parentMarker.show(hit.x, hit.y, Math.atan2(hit.dy, hit.dx), name, `Up to ${name}`)
+    parentMarker.show(free.x, free.y, Math.atan2(hit.dy, hit.dx), name, `Up to ${name}`)
   }
 
   const zoomBy = (ax: number, ay: number, factor: number): void => {
@@ -2117,6 +2126,7 @@ function start(): void {
         ? { x: camera.worldToScreenX(focusAt.x), y: camera.worldToScreenY(focusAt.y) }
         : null
     const drawBegin = import.meta.env.DEV ? performance.now() : 0
+    scene.freeBoxes = hudBoxes.boxes(at)
     scene.draw(view, camera, state)
     if (import.meta.env.DEV) {
       drawSamples.push(performance.now() - drawBegin)
