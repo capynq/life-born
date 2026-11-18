@@ -41,6 +41,7 @@ export interface SceneState {
   time: number
   realTime: number
   showDarkMatter: boolean
+  halos?: ArrayLike<number>
   systemTime?: number
   labelStarId?: number
   focusStarId?: number
@@ -184,7 +185,7 @@ export class SceneRenderer {
       this.drawSingularity(camera, state.realTime, state.singularity)
     }
     if (state.showDarkMatter) {
-      this.darkMatter.draw(fb, view, camera)
+      this.darkMatter.draw(fb, view, camera, state.halos)
     }
     const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const close = closeAlpha(camera.zoom)

@@ -4,6 +4,7 @@ import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
 import { halos } from '../sim/fof'
+import { enclosedFraction, haloRecords } from './halos/model'
 import { dustCap, headroom } from './dustCap'
 import { scaledInflowRate } from './world'
 
@@ -35,6 +36,8 @@ interface HaloTarget {
   r90: number
   vx: number
   vy: number
+  M?: number
+  rt?: number
 }
 
 interface InflowState {
@@ -112,9 +115,37 @@ function filamentAngles(region: Region): number[] {
   return chosen.map((b) => (b + 0.5) * BIN_WIDTH)
 }
 
+function recordTargets(region: Region): HaloTarget[] {
+  const { bodies } = region
+  return haloRecords(region)
+    .filter((rec) => rec.M > 0 && bodies.indexOf(rec.anchorId) >= 0)
+    .slice()
+    .sort((p, q) => q.M - p.M || p.uid - q.uid)
+    .slice(0, INFLOW.targets)
+    .map((rec) => {
+      const a = bodies.indexOf(rec.anchorId)
+      return {
+        cx: bodies.x[a],
+        cy: bodies.y[a],
+        mass: rec.M,
+        count: rec.members.length,
+        r90: 0.6 * rec.r_t,
+        vx: bodies.vx[a],
+        vy: bodies.vy[a],
+        M: rec.M,
+        rt: rec.r_t,
+      }
+    })
+}
+
 function refreshTargets(region: Region, state: InflowState): void {
   const { bodies } = region
   state.haloTime = region.epochTime()
+  const fromRecords = recordTargets(region)
+  if (fromRecords.length > 0) {
+    state.targets = fromRecords
+    return
+  }
   const found = halos(bodies, Kind.DarkMatter, HALO_LINKING, HALO_MIN_MEMBERS).sort((a, b) => b.mass - a.mass)
   if (found.length === 0) {
     return
@@ -202,7 +233,10 @@ function spawnAroundHalo(region: Region, state: InflowState, angles: number[]): 
   state.spawned++
   const angle = base + INFLOW.spread * region.rng.gaussian()
   const distance = INFLOW.haloDistance * target.r90 * (1 + HALO_JITTER * (2 * region.rng.next() - 1))
-  const haloMass = target.count * COSMIC.dmMass
+  const haloMass =
+    target.M !== undefined && target.rt !== undefined
+      ? target.M * enclosedFraction(distance / target.rt)
+      : target.count * COSMIC.dmMass
   const circular = Math.sqrt((region.config.G * haloMass) / distance)
   const bound = INFLOW.speedMode === 'bound'
   const speed = (bound ? INFLOW.boundFactor * circular : INFLOW.speed) * (1 + 0.1 * region.rng.gaussian())

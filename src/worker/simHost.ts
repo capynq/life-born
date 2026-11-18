@@ -8,10 +8,12 @@ import { coolingFeature } from '../features/cooling'
 import { dustCap, dustCapFeature } from '../features/dustCap'
 import type { Feature } from '../engine/feature'
 import { expansionFeature } from '../features/expansion'
+import { haloFeature, haloFrame } from '../features/halos'
 import { pressureFeature } from '../features/pressure'
 import { inflowFeature } from '../features/inflow'
 import { starFormationFeature } from '../features/starFormation'
 import { stellarEvolutionFeature } from '../features/stellarEvolution'
+import { fillHoleStates, smbhFeature } from '../features/smbh'
 import { NO_ROGUE, planetSystemsFeature, recordOf } from '../features/planetSystems'
 import { toFeedRecords } from './feed'
 import { Region } from '../engine/region'
@@ -29,14 +31,15 @@ export interface GameRegionOptions {
   parallelMinMassive?: number
   binaries?: boolean
   halos?: boolean
+  smbh?: boolean
 }
 
 function haloFeatureSlot(): Feature[] {
-  return []
+  return [haloFeature()]
 }
 
 function capFeatureSlot(): Feature[] {
-  return []
+  return [smbhFeature]
 }
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
@@ -49,7 +52,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     }),
   })
   const halos = options.halos ?? HALOS.enabled
-  const capOn = options.halos ?? SMBH.enabled
+  const capOn = options.smbh ?? options.halos ?? SMBH.enabled
   const features: Feature[] = [
     cosmicBangFeature,
     ...(halos ? haloFeatureSlot() : []),
@@ -450,7 +453,8 @@ export class SimHost {
     frame.pairMassB.fill(0, 0, n)
     frame.pairSep.fill(0, 0, n)
     frame.holeState.fill(0, 0, n)
-    frame.halos = new Float32Array(0)
+    fillHoleStates(this.region, frame.holeState)
+    frame.halos = haloFrame(this.region)
     if (this.region.hasComponent(BINARY_COMPONENT)) {
       for (let i = 0; i < n; i++) {
         const pair = pairFrameOf(this.region, bodies.id[i])

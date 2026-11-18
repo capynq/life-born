@@ -59,9 +59,12 @@ import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action
 import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
-import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from './ui/describe'
+import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type HaloFacts } from './ui/describe'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
+import { HOLE_CAPPED, haloHintsOf, haloRowsOf } from './galaxies/haloRows'
+import type { AvoidRect } from './galaxies/labels'
+import { HaloPairs } from './galaxies/haloPairs'
 import { followHeir } from './galaxies/follow'
 import { LiveMeasure, emptyLive, type LiveGalaxy } from './galaxies/measure'
 import { layoutGalaxyLabels, type GalaxyLabel } from './galaxies/labels'
@@ -104,6 +107,7 @@ import { BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCa
 import { Milestones, type FirstKind } from './ui/milestones'
 
 const FIT_FRACTION = 0.45
+const AVOID_REFRESH_MS = 500
 const SINGULARITY_TIP = 'The Singularity · click to begin'
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 const STAR_FLASH_RADIUS = 12
@@ -393,6 +397,36 @@ function start(): void {
     const index = frame ? indexOfId(frame.id, frame.count, id) : -1
     return frame && index >= 0 ? frame.mass[index] : undefined
   }
+  const holeStateOf = (id: number): number | undefined => {
+    const frame = client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
+    return frame && index >= 0 ? frame.holeState[index] : undefined
+  }
+  const blackHoleMassOf = (id: number): number | undefined => {
+    const frame = client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
+    return frame && index >= 0 && frame.kind[index] === Kind.BlackHole ? frame.mass[index] : undefined
+  }
+  const haloFactsOf = (galaxyUid: number): HaloFacts | undefined => {
+    const haloUid = galaxies.coveringHalo(galaxyUid)
+    const row = haloUid === undefined || !client.latest ? undefined : haloRowsOf(client.latest.halos).find((r) => r.uid === haloUid)
+    if (row === undefined) {
+      return undefined
+    }
+    return { mass: row.mass, stellarMass: row.stellarMass, holeMass: blackHoleMassOf(row.centralHoleId) }
+  }
+  const haloPairs = new HaloPairs()
+  let avoidRects: AvoidRect[] = []
+  let avoidAt = Number.NEGATIVE_INFINITY
+  const galaxyAvoid = (at: number): AvoidRect[] => {
+    if (at - avoidAt < AVOID_REFRESH_MS) {
+      return avoidRects
+    }
+    avoidAt = at
+    const panel = ui.querySelector<HTMLElement>('.hud')
+    avoidRects = panel === null || panel.hidden ? [] : [{ x: panel.offsetLeft, y: panel.offsetTop, w: panel.offsetWidth, h: panel.offsetHeight }]
+    return avoidRects
+  }
   const feedWorld: FeedWorld = {
     now: () => (client.latest ? client.latest.time : 0),
     bodyAt: (id) => {
@@ -412,6 +446,8 @@ function start(): void {
       return galaxy === undefined ? undefined : { x: galaxy.cx, y: galaxy.cy }
     },
     galaxyUid: (name) => galaxies.list.find((g) => g.name === name)?.uid,
+    haloName: (uid) => galaxies.haloName(uid),
+    galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
     designation: (starId) => systemOfStar(params.seed, starId).designation,
     planetName: (starId, index) => systemOfStar(params.seed, starId).planets[index]?.name ?? '',
   }
@@ -1489,8 +1525,18 @@ function start(): void {
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
       const holeMass = event.type === 'blackHoleCapture' ? massOfBody(event.holeId) : undefined
-      const effectContext: EffectContext = { fast: fastEffects, holeMass }
-      toasts.push(toastPolicy.onEvent(event, at, holeMass))
+      const capped = event.type === 'blackHoleJet' && holeStateOf(event.id) === HOLE_CAPPED
+      const effectContext: EffectContext = { fast: fastEffects, holeMass, capped }
+      if (event.type === 'haloEncounter' || event.type === 'halosMerged') {
+        const a = event.type === 'haloEncounter' ? event.aUid : event.keepUid
+        const b = event.type === 'haloEncounter' ? event.bUid : event.lostUid
+        const nameA = galaxies.haloName(a)
+        const nameB = galaxies.haloName(b)
+        if (nameA !== undefined && nameB !== undefined) {
+          haloPairs.note(nameA, nameB, event.time)
+        }
+      }
+      toasts.push(toastPolicy.onEvent(event, at, holeMass, feedWorld))
       toasts.log(toastPolicy.logOnly(event, at))
       if (event.type === 'bang') {
         onboarding.notify('bang', at)
@@ -1553,9 +1599,11 @@ function start(): void {
     }
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
+    const haloRows = frame ? haloRowsOf(frame.halos) : []
     if (frame) {
-      const galaxyEvents = galaxies.observe(frame, frame.time, at)
-      if (galaxyEvents !== null) {
+      const observed = galaxies.observe(frame, frame.time, at, haloHintsOf(haloRows))
+      if (observed !== null) {
+        const galaxyEvents = haloPairs.filter(observed, frame.time, haloRows.length > 0)
         const followedGone = galaxySel !== null && selectedGalaxy() === undefined
         const shown = followedGone ? galaxyEvents.filter((e) => !(e.type === 'dispersed' && e.name === galaxySel?.name)) : galaxyEvents
         toasts.push(galaxyToasts.observe(shown, at))
@@ -1816,7 +1864,7 @@ function start(): void {
         }
       } else if (trackedGalaxy !== undefined && galaxySel !== null && galaxyNow !== null) {
         card.showGalaxy(
-          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow),
+          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, haloFactsOf(trackedGalaxy.uid)),
           galaxySel.following,
         )
         if (galaxySel.following && !glide.active) {
@@ -1940,6 +1988,7 @@ function start(): void {
       time: frame ? frame.epochTime : 0,
       realTime,
       showDarkMatter,
+      halos: haloRows.length > 0 ? frame?.halos : undefined,
       systemTime,
       labelStarId,
       focusStarId: selection.id ?? undefined,
@@ -1963,7 +2012,7 @@ function start(): void {
       }
     }
     systemLabels.update(scene.systemLabels)
-    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null), galaxySel?.uid ?? null)
+    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null, galaxyAvoid(at)), galaxySel?.uid ?? null)
     toasts.push(planetToasts.observe(scene.systemVisibility))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))

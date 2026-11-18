@@ -48,6 +48,8 @@ function world(): FakeWorld {
     galaxyUid: (name) => (name === 'Andromeda' ? 7 : undefined),
     designation: (id) => `LB-${id}`,
     planetName: (id, index) => `LB-${id} ${'bcdef'[index] ?? 'z'}`,
+    haloName: () => undefined,
+    galaxyNameOfBody: () => undefined,
   }
   w.bodies.set(10, { x: 1, y: 2, kind: Kind.Star, sysId: 10 })
   w.bodies.set(11, { x: 5, y: 6, kind: Kind.Planet, sysId: 11 })

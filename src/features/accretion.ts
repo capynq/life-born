@@ -10,6 +10,7 @@ import { creditAccretion, type TidalFields } from './binaries'
 import { blackHoleJetSystem, noteBodyAbsorbed } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath } from './starLedger'
+import { noteHoleMerge } from './smbh'
 import { fuelOf, setFuel } from './stellarFuel'
 import { captureHost, captureRogues, guardRogues, noteAbsorption, noteStarStarMerger, passRogues, type HostState } from './planetSystems'
 
@@ -57,6 +58,9 @@ function absorb(region: Region, keep: number, victim: number): number {
   }
   noteAbsorption(region, keep, victim)
   noteBodyAbsorbed(region, keepId, bodies.kind[keep], bodies.id[victim], bodies.kind[victim], bodies.mass[victim])
+  if (bodies.kind[keep] === Kind.BlackHole && bodies.kind[victim] === Kind.BlackHole) {
+    noteHoleMerge(region, keep, victim)
+  }
   const keepMass = bodies.mass[keep]
   mergeInto(bodies, keep, victim)
   creditAccretion(region, keepId, bodies.mass[keep] - keepMass)

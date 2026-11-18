@@ -27,7 +27,9 @@ export const PORTRAIT_TIP = 'Zoom to the surface'
 type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
 const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host'] as const
-const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'mass', 'planets', 'age'] as const
+const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'mass', 'dark', 'hole', 'planets', 'age'] as const
+const HOLE_CAP_TITLE = 'Feeding stops at 10% of its stars. Black holes that merge in can take the share higher.'
+const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
 const MOON_ROW_KEYS = ['parent', 'size', 'period'] as const
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
@@ -109,6 +111,8 @@ export class InfoCard {
     this.summary = element('div', 'line')
     this.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
     this.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
+    this.galaxyRows[GALAXY_HOLE_ROW].dataset.tip = HOLE_CAP_TITLE
+    attachElementTip(tips, this.galaxyRows[GALAXY_HOLE_ROW])
     this.moonRows = MOON_ROW_KEYS.map(() => element('div', 'line'))
     this.moonList = element('div', 'card-moons')
     this.moonList.hidden = true
@@ -223,9 +227,9 @@ export class InfoCard {
     this.strip.hide()
     this.setMode('galaxy', 'star')
     setText(this.title, lines.title)
-    const values = [lines.habitable, lines.type, lines.members, lines.mass, lines.planets, lines.age]
+    const values = [lines.habitable, lines.type, lines.members, lines.mass, lines.dark, lines.hole, lines.planets, lines.age]
     this.galaxyRows.forEach((node, k) => {
-      setText(node, values[k])
+      setOptionalLine(node, values[k])
     })
     this.setStatus(following, false)
   }

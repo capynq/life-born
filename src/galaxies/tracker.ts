@@ -1,5 +1,6 @@
 import { ClusterFinder, summarize, type GalaxySource, type Summary } from './cluster'
-import { identityOf } from './names'
+import { identityOf, type Identity } from './names'
+import { nearestHalo, type HaloHint } from './haloRows'
 import { shapeOf, sizeClassOf, type Morphology, type Shape, type SizeClass } from './morphology'
 
 export const RUN_INTERVAL_MS = 2000
@@ -12,6 +13,7 @@ export const MERGE_MIN_AGE_S = 30
 export const MERGE_QUIET_S = 60
 export const MERGE_MIN_AGE_RUNS = 15
 export const MERGE_QUIET_RUNS = 30
+export const HALO_NAME_LIMIT = 256
 
 export interface Galaxy {
   established?: boolean
@@ -67,6 +69,10 @@ interface Candidate {
   shape: Shape
 }
 
+function haloKey(uid: number): number {
+  return -1 - uid
+}
+
 interface HeldJoin {
   winnerUid: number
   into: string
@@ -105,6 +111,24 @@ export function overlapMatrix(candidates: readonly (readonly number[])[], previo
   })
 }
 
+function haloOwners(candidates: readonly Candidate[], halos: readonly HaloHint[]): Map<number, number> {
+  const owners = new Map<number, number>()
+  if (halos.length === 0) {
+    return owners
+  }
+  candidates.forEach((c, ci) => {
+    const hint = nearestHalo(c.summary.cx, c.summary.cy, halos)
+    if (hint === undefined) {
+      return
+    }
+    const best = owners.get(hint.uid)
+    if (best === undefined || c.ids.length > candidates[best].ids.length) {
+      owners.set(hint.uid, ci)
+    }
+  })
+  return owners
+}
+
 function successorOf(gone: Galaxy, galaxies: readonly Galaxy[]): Galaxy | undefined {
   const ids = [...gone.members]
   let best: Galaxy | undefined
@@ -134,6 +158,8 @@ export class GalaxyTracker {
   private lastRunSim = Number.NEGATIVE_INFINITY
   private rewindCount = 0
   private nextUid = 1
+  private readonly haloNames = new Map<number, Identity>()
+  private covering = new Map<number, number>()
 
   constructor(
     private readonly worldSeed: number,
@@ -168,7 +194,19 @@ export class GalaxyTracker {
     return this.galaxies.find((g) => g.uid === uid)
   }
 
-  observe(source: GalaxySource, time: number, nowMs: number): GalaxyEvent[] | null {
+  haloName(uid: number): string | undefined {
+    return this.haloNames.get(uid)?.name
+  }
+
+  coveringHalo(galaxyUid: number): number | undefined {
+    return this.covering.get(galaxyUid)
+  }
+
+  galaxyNameOfBody(id: number): string | undefined {
+    return this.galaxies.find((g) => g.members.has(id))?.name
+  }
+
+  observe(source: GalaxySource, time: number, nowMs: number, halos: readonly HaloHint[] = []): GalaxyEvent[] | null {
     if (!shouldRunTracker(nowMs, this.lastRunMs, time, this.lastRunSim, this.runSimStep)) {
       return null
     }
@@ -183,6 +221,8 @@ export class GalaxyTracker {
       this.loud.clear()
       this.settled.clear()
       this.initial.clear()
+      this.haloNames.clear()
+      this.covering = new Map()
       this.started = false
     }
     this.lastTime = time
@@ -279,12 +319,13 @@ export class GalaxyTracker {
       this.loud.delete(p.uid)
     })
 
+    const owners = haloOwners(candidates, halos)
     this.galaxies = candidates.map((c, ci) => {
       const given = heirs[ci] ?? returned.get(ci)
       if (given !== undefined) {
         return this.galaxyOf(c, given.uid, given.name, given.tag)
       }
-      const identity = identityOf(this.worldSeed, c.summary.anchorId)
+      const identity = this.identityFor(c.summary, ci, owners, halos)
       const uid = this.nextUid++
       this.born.set(uid, { time, run: this.run })
       if (!this.started) {
@@ -293,6 +334,7 @@ export class GalaxyTracker {
       return this.galaxyOf(c, uid, identity.name, identity.tag)
     })
     this.started = true
+    this.bindHalos(halos)
 
     for (const uid of [...this.settled.keys()]) {
       if (!this.galaxies.some((g) => g.uid === uid)) {
@@ -345,6 +387,45 @@ export class GalaxyTracker {
     })
     this.prune()
     return events
+  }
+
+  private identityFor(summary: Summary, ci: number, owners: ReadonlyMap<number, number>, halos: readonly HaloHint[]): Identity {
+    const hint = nearestHalo(summary.cx, summary.cy, halos)
+    if (hint === undefined || owners.get(hint.uid) !== ci) {
+      return identityOf(this.worldSeed, summary.anchorId)
+    }
+    return this.haloNames.get(hint.uid) ?? identityOf(this.worldSeed, haloKey(hint.uid))
+  }
+
+  private bindHalos(halos: readonly HaloHint[]): void {
+    this.covering = new Map()
+    const largest = new Map<number, Galaxy>()
+    for (const g of this.galaxies) {
+      const hint = nearestHalo(g.cx, g.cy, halos)
+      if (hint === undefined) {
+        continue
+      }
+      this.covering.set(g.uid, hint.uid)
+      const current = largest.get(hint.uid)
+      if (current === undefined || g.count > current.count || (g.count === current.count && g.uid < current.uid)) {
+        largest.set(hint.uid, g)
+      }
+    }
+    for (const [haloUid, g] of largest) {
+      this.nameHalo(haloUid, g.name, g.tag)
+    }
+  }
+
+  private nameHalo(uid: number, name: string, tag: string): void {
+    this.haloNames.delete(uid)
+    this.haloNames.set(uid, { name, tag })
+    while (this.haloNames.size > HALO_NAME_LIMIT) {
+      const oldest = this.haloNames.keys().next()
+      if (oldest.done === true) {
+        break
+      }
+      this.haloNames.delete(oldest.value)
+    }
   }
 
   private joinOf(winner: Galaxy, absorbed: Galaxy, time: number): HeldJoin {

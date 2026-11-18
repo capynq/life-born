@@ -123,7 +123,31 @@ function percentileDistance(distances: number[], fraction: number): number {
   return distances[Math.max(0, index)]
 }
 
-export function halos(b: Bodies, kind: number, linkingFactor = 0.2, minMembers = 20): Halo[] {
+export function spacingOf(b: Bodies, kind: number): number {
+  let n = 0
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (let i = 0; i < b.count; i++) {
+    if (b.kind[i] !== kind) {
+      continue
+    }
+    n++
+    minX = Math.min(minX, b.x[i])
+    maxX = Math.max(maxX, b.x[i])
+    minY = Math.min(minY, b.y[i])
+    maxY = Math.max(maxY, b.y[i])
+  }
+  if (n === 0) {
+    return 0
+  }
+  const width = Math.max(maxX - minX, BOX_EPSILON)
+  const height = Math.max(maxY - minY, BOX_EPSILON)
+  return Math.sqrt((width * height) / n)
+}
+
+export function halos(b: Bodies, kind: number, linkingFactor = 0.2, minMembers = 20, fixedLength?: number): Halo[] {
   const indices: number[] = []
   for (let i = 0; i < b.count; i++) {
     if (b.kind[i] === kind) {
@@ -156,7 +180,7 @@ export function halos(b: Bodies, kind: number, linkingFactor = 0.2, minMembers =
   const height = Math.max(maxY - minY, BOX_EPSILON)
   const spacing = Math.sqrt((width * height) / n)
 
-  const { groups } = friendsOfFriends(xs, ys, ids, linkingFactor * spacing)
+  const { groups } = friendsOfFriends(xs, ys, ids, fixedLength ?? linkingFactor * spacing)
   const result: Halo[] = []
   for (const group of groups) {
     if (group.length < minMembers) {

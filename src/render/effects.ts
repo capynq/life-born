@@ -31,6 +31,9 @@ const HAZE_RAMP: readonly number[] = [C.cyan, C.teal, C.jungle]
 const HAZE_EMIT = 0.25
 const JET_PX = 16
 const JET_EMIT = 0.15
+const VENT_JET_DURATION = 1.25
+const VENT_JET_BOOST = 1.3
+const VENT_JET_LENGTH = 1.25
 const NOVA_S = 20
 const NOVA_RISE_S = 1.5
 const NOVA_GLOW_PX = 9
@@ -73,7 +76,7 @@ export type Effect =
   | { kind: 'burst'; x: number; y: number; born: number; duration: number; radius: number; color: number }
   | { kind: 'shell'; x: number; y: number; born: number; duration: number; maxRadius: number }
   | { kind: 'haze'; x: number; y: number; born: number; duration: number; maxRadius: number }
-  | { kind: 'jet'; x: number; y: number; born: number; duration: number; angle: number; holeId: number }
+  | { kind: 'jet'; x: number; y: number; born: number; duration: number; angle: number; holeId: number; vent?: boolean }
   | { kind: 'nova'; x: number; y: number; born: number; duration: number; shellMax: number }
   | { kind: 'typeIa'; x: number; y: number; born: number; duration: number }
   | { kind: 'disruption'; x: number; y: number; born: number; duration: number; angle: number; streamS: number }
@@ -81,6 +84,7 @@ export type Effect =
 export interface EffectContext {
   fast: boolean
   holeMass?: number | undefined
+  capped?: boolean
 }
 
 const NORMAL_EFFECTS: EffectContext = { fast: false }
@@ -169,15 +173,17 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
     return []
   }
   if (event.type === 'blackHoleJet') {
+    const vent = context.capped === true
     return [
       {
         kind: 'jet',
         x: event.x,
         y: event.y,
         born,
-        duration: EFFECT_TIMINGS.jet,
+        duration: vent ? EFFECT_TIMINGS.jet * VENT_JET_DURATION : EFFECT_TIMINGS.jet,
         angle: event.angle,
         holeId: event.id,
+        vent,
       },
     ]
   }
@@ -423,8 +429,9 @@ function drawHaze(fb: Framebuffer, e: Extract<Effect, { kind: 'haze' }>, p: numb
 }
 
 function drawJet(fb: Framebuffer, e: Extract<Effect, { kind: 'jet' }>, p: number, sx: number, sy: number): void {
-  const density = 0.8 * (1 - p)
-  const length = JET_PX * Math.min(1, p * 2)
+  const boost = e.vent === true ? VENT_JET_BOOST : 1
+  const density = 0.8 * (1 - p) * boost
+  const length = JET_PX * Math.min(1, p * 2) * (e.vent === true ? VENT_JET_LENGTH : 1)
   const dx = Math.cos(e.angle)
   const dy = Math.sin(e.angle)
   for (const sign of [1, -1]) {

@@ -7,6 +7,8 @@ export const GALAXY_LABEL_MAX = 12
 export const LABEL_MIN_RADIUS_PX = 12
 export const LABEL_EDGE_MARGIN_PX = 40
 export const LABEL_FADE_CALLS = 24
+export const LABEL_GAP_PX = 10
+export const LABEL_CLAMP_PX = 14
 const LABEL_MIN_ALPHA = 0.02
 
 export interface LabelView {
@@ -26,11 +28,32 @@ export interface GalaxyLabel {
   alpha: number
 }
 
+export interface AvoidRect {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export const LABEL_BOX_PX = { w: 96, h: 18 }
+
 export interface LabelAnchors {
   anchorOf(uid: number): Anchor | undefined
 }
 
 let shownCalls = new Map<number, number>()
+
+export function clampY(y: number, view: LabelView): number {
+  const pad = LABEL_CLAMP_PX * ART_SCALE
+  return Math.min(Math.max(y, pad), view.viewH * ART_SCALE - pad)
+}
+
+function hitsAny(x: number, y: number, avoid: readonly AvoidRect[]): boolean {
+  return avoid.some(
+    (r) =>
+      Math.abs(x - (r.x + r.w / 2)) < (r.w + LABEL_BOX_PX.w) / 2 && Math.abs(y - (r.y + r.h / 2)) < (r.h + LABEL_BOX_PX.h) / 2,
+  )
+}
 
 export function layoutGalaxyLabels(
   galaxies: readonly Galaxy[],
@@ -38,6 +61,7 @@ export function layoutGalaxyLabels(
   out: GalaxyLabel[],
   anchors?: LabelAnchors,
   keepUid: number | null = null,
+  avoid: readonly AvoidRect[] = [],
 ): GalaxyLabel[] {
   out.length = 0
   const fade = 1 - systemViewAlpha(view.zoom * ART_SCALE)
@@ -78,7 +102,11 @@ export function layoutGalaxyLabels(
     const calls = Math.min(LABEL_FADE_CALLS, (previous.get(g.uid) ?? 0) + 1)
     next.set(g.uid, calls)
     const ramp = Math.min(1, calls / LABEL_FADE_CALLS)
-    out.push({ uid: g.uid, name: g.name, x, y, radiusPx, alpha: alpha * ramp })
+    const gap = radiusPx + LABEL_GAP_PX * ART_SCALE
+    const above = clampY(y - gap, view)
+    const below = clampY(y + gap, view)
+    const top = hitsAny(x, above, avoid) && !hitsAny(x, below, avoid) ? below : above
+    out.push({ uid: g.uid, name: g.name, x, y: top, radiusPx, alpha: alpha * ramp })
   }
   shownCalls = next
   return out

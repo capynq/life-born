@@ -5,6 +5,13 @@ export const LOSS_PHRASE = {
   lost: 'lost',
 } as const
 
+function centralMergeText(a?: string, b?: string): string {
+  if (a !== undefined && b !== undefined) {
+    return a === b ? `The central black holes of ${a} merge` : `The central black holes of ${a} and ${b} merge`
+  }
+  return 'The central black holes merge'
+}
+
 export const MESSAGE_TEXT = {
   bang: () => 'The Big Bang · matter rushes outward',
   inflationEnd: () => 'Inflation ends · gravity takes over',
@@ -46,6 +53,12 @@ export const MESSAGE_TEXT = {
   firstNova: () => 'First nova',
   firstTidal: () => 'First star torn apart',
   firstBinary: () => 'First binary star',
+  haloEncounter: (a: string, b: string) => `${a} and ${b} begin to merge`,
+  haloMerged: (a: string, b: string) => `${a} and ${b} have merged`,
+  haloSmallJoin: () => 'A small halo joins a larger one',
+  holeMerge: () => 'Two black holes merge',
+  holeMerges: (n: number) => `${n} black holes merge`,
+  centralHolesMerge: (a?: string, b?: string) => centralMergeText(a, b),
   closeWheelBlocked: () => 'Select a planet, then keep zooming to see its surface',
   closeFirstHint: () => 'Drag to turn · Backspace steps out · Esc back to the system',
 } as const

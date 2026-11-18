@@ -1,7 +1,7 @@
 import { Kind } from '../sim/bodies'
-import { bayer, rampIndex } from './dither'
+import { BAYER4, bayer, rampIndex } from './dither'
 import { systemViewAlpha, type Camera } from './camera'
-import { ART_SCALE } from '../config'
+import { ART_SCALE, HALOS } from '../config'
 import type { Framebuffer } from './framebuffer'
 import { RAMP } from './palette'
 import { rampCircle } from './raster'
@@ -15,6 +15,17 @@ const EMIT_MIN_DENSITY = 3
 const EMIT_STRENGTH = 0.06
 const EMIT_MAX_DENSITY = 12
 const LOG_RANGE = 4
+const HALO_ROW = 8
+const HALO_PEAK = 9
+const HALO_MAX_PX = 64
+const HALO_MIN_PX = 1
+const HALO_STAMP_LIMIT = 32
+const NFW_CUSP_FLOOR = 1e-3
+const NFW_PROFILE_CAP = 4
+const NFW_EDGE = 1 / 3
+const HALO_REACH = 0.5
+const HALO_BUCKET = 1.06
+const PROFILE_SAMPLES = 512
 
 interface DensityStyle {
   kind: number
@@ -28,13 +39,24 @@ interface DensityStyle {
 export class DensityLayer {
   private width = 0
   private height = 0
-  private density: Uint16Array = new Uint16Array(0)
+  protected density: Uint16Array = new Uint16Array(0)
   private touched: Uint32Array = new Uint32Array(0)
   private touchedCount = 0
 
   constructor(private readonly style: DensityStyle) {}
 
-  draw(fb: Framebuffer, bodies: BodyView, cam: Camera): void {
+  protected deposit(idx: number, amount: number): void {
+    const d = this.density[idx]
+    if (d === 0) {
+      this.touched[this.touchedCount++] = idx
+    }
+    const next = d + amount
+    this.density[idx] = next > DENSITY_CAP ? DENSITY_CAP : next
+  }
+
+  protected beforeFlush(_fb: Framebuffer, _cam: Camera, _halos: ArrayLike<number> | undefined): void {}
+
+  draw(fb: Framebuffer, bodies: BodyView, cam: Camera, halos?: ArrayLike<number>): void {
     this.ensure(fb.width, fb.height)
     const { kind, ramp, largeTone, emissive, floor, span } = this.style
     const w = fb.width
@@ -72,6 +94,7 @@ export class DensityLayer {
       }
     }
 
+    this.beforeFlush(fb, cam, halos)
     for (let k = 0; k < this.touchedCount; k++) {
       const idx = this.touched[k]
       const d = this.density[idx]
@@ -135,8 +158,148 @@ export class DustLayer extends DensityLayer {
   }
 }
 
+interface HaloStamp {
+  dx: Int16Array
+  v: Float32Array
+  rowDy: Int16Array
+  rowStart: Int32Array
+  rowEnd: Int32Array
+}
+
 export class DarkMatterLayer extends DensityLayer {
+  private readonly stamps = new Map<number, HaloStamp>()
+
   constructor() {
     super({ kind: Kind.DarkMatter, ramp: RAMP.magenta, floor: 0.1, span: 0.9, largeTone: 0.4, emissive: false })
   }
+
+  protected beforeFlush(fb: Framebuffer, cam: Camera, halos: ArrayLike<number> | undefined): void {
+    if (halos === undefined || halos.length < HALO_ROW) {
+      return
+    }
+    const keep = 1 - SYSTEM_THIN_MAX * systemViewAlpha(cam.zoom * ART_SCALE)
+    if (keep <= 0) {
+      return
+    }
+    for (let k = 0; k + HALO_ROW <= halos.length; k += HALO_ROW) {
+      const radius = Math.min(HALO_MAX_PX, Math.round(cam.zoom * halos[k + 5]))
+      if (radius < HALO_MIN_PX) {
+        continue
+      }
+      this.splatHalo(fb, cam.worldToScreenX(halos[k + 2]), cam.worldToScreenY(halos[k + 3]), radius, keep)
+    }
+  }
+
+  private splatHalo(fb: Framebuffer, cx: number, cy: number, radius: number, keep: number): void {
+    const stamp = this.stampFor(bucketRadius(radius))
+    const sx = Math.round(cx)
+    const sy = Math.round(cy)
+    const w = fb.width
+    const h = fb.height
+    const scale = HALO_PEAK * keep
+    for (let row = 0; row < stamp.rowDy.length; row++) {
+      const py = sy + stamp.rowDy[row]
+      if (py < 0 || py >= h) {
+        continue
+      }
+      const end = stamp.rowEnd[row]
+      for (let k = stamp.rowStart[row]; k < end; k++) {
+        const px = sx + stamp.dx[k]
+        if (px < 0 || px >= w) {
+          continue
+        }
+        const amount = (scale * stamp.v[k] + BAYER4[((py & 3) << 2) | (px & 3)]) | 0
+        if (amount > 0) {
+          this.deposit(py * w + px, amount)
+        }
+      }
+    }
+  }
+
+  private stampFor(radius: number): HaloStamp {
+    const cached = this.stamps.get(radius)
+    if (cached !== undefined) {
+      return cached
+    }
+    if (this.stamps.size >= HALO_STAMP_LIMIT) {
+      this.stamps.clear()
+    }
+    const reach = Math.max(1, Math.round(radius * HALO_REACH))
+    const dx: number[] = []
+    const dy: number[] = []
+    const v: number[] = []
+    const rowDy: number[] = []
+    const rowStart: number[] = []
+    const rowEnd: number[] = []
+    for (let j = -reach; j <= reach; j++) {
+      const start = dx.length
+      for (let i = -reach; i <= reach; i++) {
+        const r = Math.hypot(i, j)
+        if (r > reach) {
+          continue
+        }
+        const taper = 1 - (r / reach) * (r / reach)
+        const value = tabulatedProfile((r / radius) * HALOS.concentration) * taper * taper
+        if (value <= 0) {
+          continue
+        }
+        dx.push(i)
+        dy.push(j)
+        v.push(value)
+      }
+      if (dx.length > start) {
+        rowDy.push(j)
+        rowStart.push(start)
+        rowEnd.push(dx.length)
+      }
+    }
+    const made: HaloStamp = {
+      dx: Int16Array.from(dx),
+      v: Float32Array.from(v),
+      rowDy: Int16Array.from(rowDy),
+      rowStart: Int32Array.from(rowStart),
+      rowEnd: Int32Array.from(rowEnd),
+    }
+    this.stamps.set(radius, made)
+    return made
+  }
+}
+
+export function nfwProjected(x: number): number {
+  const u = Math.max(NFW_CUSP_FLOOR, x)
+  if (Math.abs(u - 1) < 1e-6) {
+    return NFW_EDGE
+  }
+  const sq = u * u - 1
+  if (u < 1) {
+    return (1 - (2 / Math.sqrt(1 - u * u)) * Math.atanh(Math.sqrt((1 - u) / (1 + u)))) / sq
+  }
+  return (1 - (2 / Math.sqrt(sq)) * Math.atan(Math.sqrt((u - 1) / (u + 1)))) / sq
+}
+
+export function haloProfile(x: number): number {
+  return Math.min(NFW_PROFILE_CAP, nfwProjected(x) / NFW_EDGE)
+}
+
+let profileTable: Float32Array | null = null
+
+function tabulatedProfile(x: number): number {
+  const top = HALOS.concentration * HALO_REACH
+  if (profileTable === null) {
+    profileTable = new Float32Array(PROFILE_SAMPLES)
+    for (let i = 0; i < PROFILE_SAMPLES; i++) {
+      profileTable[i] = haloProfile(Math.max(1e-6, (i / (PROFILE_SAMPLES - 1)) * top))
+    }
+  }
+  if (x >= top) {
+    return profileTable[PROFILE_SAMPLES - 1]
+  }
+  const at = (x / top) * (PROFILE_SAMPLES - 1)
+  const i = Math.floor(at)
+  const frac = at - i
+  return profileTable[i] + (profileTable[i + 1] - profileTable[i]) * frac
+}
+
+export function bucketRadius(radius: number): number {
+  return Math.max(HALO_MIN_PX, Math.round(Math.pow(HALO_BUCKET, Math.round(Math.log(radius) / Math.log(HALO_BUCKET)))))
 }

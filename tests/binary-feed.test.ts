@@ -16,6 +16,8 @@ function world(holeMass: number): FeedWorld {
     galaxyUid: () => undefined,
     designation: () => 'X',
     planetName: () => 'P',
+    haloName: () => undefined,
+    galaxyNameOfBody: () => undefined,
   }
 }
 

@@ -9,7 +9,7 @@ export type FeedTier = 'critical' | 'notable' | 'routine'
 export type FeedFilter = 'critical' | 'notable' | 'all'
 export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
 export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
-export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair'
+export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair' | 'hole'
 
 export const FEED_FILTERS: readonly FeedFilter[] = ['critical', 'notable', 'all']
 export const FEED_CAPACITY = 400
@@ -24,6 +24,7 @@ const BURST_LABEL: Record<BurstKey, (count: number) => string> = {
   cap: (n) => say('gasRoomBurst', n).text,
   nova: (n) => say('novaBurst', n).text,
   pair: (n) => say('pairBursts', n).text,
+  hole: (n) => say('holeMerges', n).text,
 }
 
 function burstText(burst: BurstKey, count: number, mixed: boolean): string {
@@ -62,6 +63,8 @@ export interface FeedWorld {
   galaxyUid(name: string): number | undefined
   designation(starId: number): string
   planetName(starId: number, index: number): string
+  haloName(uid: number): string | undefined
+  galaxyNameOfBody(id: number): string | undefined
 }
 
 export interface FeedDraft {
@@ -105,7 +108,19 @@ const RECORD_RULES: readonly RecordRule[] = [
   { tier: 'notable', when: (r) => r.type === 'blackHoleCapture' },
   { tier: 'notable', when: (r) => r.type === 'starDied' || r.type === 'starCollision' || r.type === 'planetStripped' },
   { tier: 'notable', when: (r, w) => r.type === 'rogueAbsorbed' && isStellar(w.bodyAt(r.otherId)?.kind) },
+  { tier: 'critical', when: (r) => r.type === 'holesMerged' && r.extra?.central === true },
+  { tier: 'notable', when: (r, w) => (r.type === 'haloEncounter' || r.type === 'halosMerged') && haloPairNamed(r, w) },
 ]
+
+function haloPairNamed(r: FeedRecord, w: FeedWorld): boolean {
+  return w.haloName(r.subjectId) !== undefined && w.haloName(r.otherId) !== undefined
+}
+
+function haloPairText(key: 'haloEncounter' | 'haloMerged', r: FeedRecord, w: FeedWorld): string {
+  const a = w.haloName(r.subjectId)
+  const b = w.haloName(r.otherId)
+  return a !== undefined && b !== undefined ? say(key, a, b).text : say('haloSmallJoin').text
+}
 
 export const GALAXY_TIER: Record<GalaxyEvent['type'], FeedTier> = {
   formed: 'notable',
@@ -116,6 +131,7 @@ export const GALAXY_TIER: Record<GalaxyEvent['type'], FeedTier> = {
 export const WORLD_TIER: FeedTier = 'critical'
 
 const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
+  'centralHolesMerge',
   'starCollision',
   'mergeBlackHole',
   'supernova',
@@ -202,6 +218,16 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
       return { text: say('typeIa').text, subject: starSubject(r.subjectId) }
     case 'pairBroken':
       return { text: say('pairBroken').text, subject: starSubject(r.subjectId), burst: 'pair' }
+    case 'haloEncounter':
+      return { text: haloPairText('haloEncounter', r, w), subject: noSubject() }
+    case 'halosMerged':
+      return { text: haloPairText('haloMerged', r, w), subject: noSubject() }
+    case 'holesMerged': {
+      if (r.extra?.central === true) {
+        return { text: say('centralHolesMerge', w.galaxyNameOfBody(r.subjectId), w.galaxyNameOfBody(r.otherId)).text, subject: starSubject(r.subjectId) }
+      }
+      return { text: say('holeMerge').text, subject: starSubject(r.subjectId), burst: 'hole' }
+    }
   }
 }
 

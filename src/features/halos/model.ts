@@ -4,7 +4,7 @@ import type { Region } from '../../engine/region'
 export const HALOS_FEATURE_ID = 'halos'
 export const HALO_COLUMNS = 8
 const TABLE_STEPS = 256
-const CONCENTRATION = HALOS.concentration
+let concentration: number = HALOS.concentration
 
 export interface MergedFrom {
   uid: number
@@ -24,28 +24,55 @@ export interface HaloRecord {
   starCount: number
   gasMass: number
   centralHoleId: number
+  members: number[]
+  massRef: number
+}
+
+export interface Candidate {
+  members: number[]
+  streak: number
+}
+
+export interface Capture {
+  id: number
+  uid: number
+  passes: number
+}
+
+export interface Encounter {
+  hostUid: number
+  satUid: number
 }
 
 export interface HaloState {
   nextUid: number
   records: HaloRecord[]
+  frozenLength: number
+  candidates: Candidate[]
+  captures: Capture[]
+  encounters: Encounter[]
 }
 
 function mu(y: number): number {
   return Math.log(1 + y) - y / (1 + y)
 }
 
-function buildTable(concentration: number): Float64Array {
+function buildTable(value: number): Float64Array {
   const table = new Float64Array(TABLE_STEPS + 1)
-  const norm = mu(concentration)
+  const norm = mu(value)
   for (let i = 0; i <= TABLE_STEPS; i++) {
-    table[i] = mu((concentration * i) / TABLE_STEPS) / norm
+    table[i] = mu((value * i) / TABLE_STEPS) / norm
   }
   table[TABLE_STEPS] = 1
   return table
 }
 
-const TABLE = buildTable(CONCENTRATION)
+let TABLE = buildTable(concentration)
+
+export function rebuildTable(): void {
+  concentration = HALOS.concentration
+  TABLE = buildTable(concentration)
+}
 
 export function enclosedFraction(x: number): number {
   if (x <= 0) {
@@ -100,16 +127,20 @@ export function pairForceOnA(
   out[1] = f * dy
 }
 
+export function shallowPotential(M: number, rt: number, r: number, G: number): number {
+  return (-G * M * enclosedFraction(r / rt)) / Math.max(r, 1e-9)
+}
+
 export function potentialAt(M: number, rt: number, r: number, G: number): number {
   if (r >= rt) {
     return r > 0 ? -G * M / r : -Infinity
   }
-  const rs = rt / CONCENTRATION
+  const rs = rt / concentration
   const outer = 1 / (rs + rt)
   if (r <= 0) {
-    return (-G * M / mu(CONCENTRATION)) * (1 / rs - outer)
+    return (-G * M / mu(concentration)) * (1 / rs - outer)
   }
-  return (-G * M / mu(CONCENTRATION)) * (Math.log(1 + r / rs) / r - outer)
+  return (-G * M / mu(concentration)) * (Math.log(1 + r / rs) / r - outer)
 }
 
 export function densityAt(M: number, rt: number, r: number): number {
@@ -120,7 +151,7 @@ export function densityAt(M: number, rt: number, r: number): number {
 }
 
 export function dispersionSq(M: number, rt: number, G: number): number {
-  return (G * M * enclosedFraction(1 / CONCENTRATION)) / (rt / CONCENTRATION)
+  return (G * M * enclosedFraction(1 / concentration)) / (rt / concentration)
 }
 
 export function frictionRate(knob: number, satelliteMass: number, hostMass: number, hostRt: number, r: number, vRel2: number, G: number): number {
@@ -153,9 +184,17 @@ export function relaxRadius(rt: number, M: number, G: number, dt: number, target
   return rt + (target - rt) * (1 - Math.exp(-dt / tDyn))
 }
 
+export function emptyHaloState(): HaloState {
+  return { nextUid: 0, records: [], frozenLength: 0, candidates: [], captures: [], encounters: [] }
+}
+
+export function haloStateOf(region: Region): HaloState {
+  return region.state<HaloState>(HALOS_FEATURE_ID, emptyHaloState)
+}
+
 export function haloRecords(region: Region): readonly HaloRecord[] {
   if (!Object.hasOwn(region.featureState, HALOS_FEATURE_ID)) {
     return []
   }
-  return region.state<HaloState>(HALOS_FEATURE_ID, () => ({ nextUid: 0, records: [] })).records
+  return haloStateOf(region).records
 }

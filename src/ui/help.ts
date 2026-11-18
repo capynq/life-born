@@ -115,6 +115,12 @@ export const LEGEND: readonly LegendEntry[] = [
   { swatch: PALETTE_HEX[C.ice], name: 'Debris stream', note: 'a star torn apart by a black hole, or gas pouring onto a white dwarf' },
   { swatch: PALETTE_HEX[C.cyan], ring: PALETTE_HEX[C.teal], round: true, name: 'Nova shell', note: 'a white dwarf flares as a nova: a thin ring spreads out' },
   { swatch: PALETTE_HEX[C.violet], name: 'Dark matter', note: 'visible in DM view (D)' },
+  {
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.violet]}, transparent)`,
+    round: true,
+    name: 'Dark halo',
+    note: 'the unseen mass around a galaxy. Its central black hole stops feeding at 10% of the stars',
+  },
   { swatch: PALETTE_HEX[C.orchid], name: 'Nebula', note: 'left behind by star collisions' },
   { swatch: PALETTE_HEX[C.slate], round: true, name: 'Rogue planet', note: 'a world torn loose from its star, drifting cold' },
   {

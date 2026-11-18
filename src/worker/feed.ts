@@ -12,6 +12,9 @@ export const FEED_TYPES = [
   'nova',
   'typeIa',
   'pairBroken',
+  'haloEncounter',
+  'halosMerged',
+  'holesMerged',
 ] as const
 
 export type FeedType = (typeof FEED_TYPES)[number]
@@ -151,6 +154,32 @@ export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number
         break
       case 'capGrew':
         out.push({ type: 'capGrew', time: event.time, subjectId: NO_ID, otherId: NO_ID, x: 0, y: 0, value: event.cap, extra: { previous: event.previous } })
+        break
+      case 'haloEncounter':
+        out.push({ type: 'haloEncounter', time: event.time, subjectId: event.aUid, otherId: event.bUid, x: event.x, y: event.y, value: 0 })
+        break
+      case 'halosMerged':
+        out.push({
+          type: 'halosMerged',
+          time: event.time,
+          subjectId: event.keepUid,
+          otherId: event.lostUid,
+          x: 0,
+          y: 0,
+          value: event.massKeep + event.massLost,
+        })
+        break
+      case 'holesMerged':
+        out.push({
+          type: 'holesMerged',
+          time: event.time,
+          subjectId: event.keepId,
+          otherId: event.lostId,
+          x: event.x,
+          y: event.y,
+          value: event.massKeep + event.massLost,
+          extra: { central: event.central },
+        })
         break
       default:
         break

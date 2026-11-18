@@ -3,11 +3,12 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { dampRelativeVelocity } from '../sim/merge'
-import { buildMassGrid, massWithin, membersWithin, pairsWithin } from '../sim/neighbors'
+import { buildMassGrid, membersWithin, pairsWithin } from '../sim/neighbors'
 import { Kind } from '../sim/bodies'
 import type { Bodies } from '../sim/bodies'
 import { isSettledDust } from './accretion'
 import { depositGas, feedbackMask, meanVelocityAt } from './gasGrid'
+import { darkMassNear, haloShare, haloViews, starburstFactor, type HaloView } from './halos/darkNear'
 
 interface HaloDragKick {
   gas: number
@@ -15,9 +16,10 @@ interface HaloDragKick {
   dvy: number
   dark: Int32Array
   darkMass: number
+  anchors: { view: HaloView; share: number }[]
 }
 
-function haloDragKicks(bodies: Bodies, dt: number): HaloDragKick[] {
+function haloDragKicks(bodies: Bodies, dt: number, views: readonly HaloView[]): HaloDragKick[] {
   const radius = STAR_FORMATION.darkRadius
   const grid = buildMassGrid(bodies, Kind.DarkMatter, radius)
   const fraction = 1 - Math.exp(-COOLING.haloDrag * dt)
@@ -40,6 +42,18 @@ function haloDragKicks(bodies: Bodies, dt: number): HaloDragKick[] {
       mx += bodies.mass[k] * bodies.x[k]
       my += bodies.mass[k] * bodies.y[k]
     }
+    const anchors: { view: HaloView; share: number }[] = []
+    for (const view of views) {
+      const share = haloShare(view, bodies.x[i], bodies.y[i], radius)
+      if (share > 0) {
+        anchors.push({ view, share })
+        mass += share
+        px += share * view.vx
+        py += share * view.vy
+        mx += share * view.x
+        my += share * view.y
+      }
+    }
     if (mass <= 0 || mass < COOLING.haloDragMinDark) {
       continue
     }
@@ -56,7 +70,7 @@ function haloDragKicks(bodies: Bodies, dt: number): HaloDragKick[] {
       dvx = (along * rx) / d
       dvy = (along * ry) / d
     }
-    kicks.push({ gas: i, dvx, dvy, dark: members, darkMass: mass })
+    kicks.push({ gas: i, dvx, dvy, dark: members, darkMass: mass, anchors })
   }
   return kicks
 }
@@ -66,7 +80,7 @@ export function applyHaloDrag(region: Region, dt: number): void {
     return
   }
   const { bodies } = region
-  const kicks = haloDragKicks(bodies, dt)
+  const kicks = haloDragKicks(bodies, dt, haloViews(region))
   for (const kick of kicks) {
     const { gas } = kick
     const m = bodies.mass[gas]
@@ -78,6 +92,11 @@ export function applyHaloDrag(region: Region, dt: number): void {
       bodies.vx[k] += ax
       bodies.vy[k] += ay
     }
+    const scale = -m / kick.darkMass
+    for (const { view, share } of kick.anchors) {
+      bodies.vx[view.index] += (scale * kick.dvx * share) / view.M
+      bodies.vy[view.index] += (scale * kick.dvy * share) / view.M
+    }
   }
 }
 
@@ -86,19 +105,19 @@ function coolPairs(region: Region, dt: number, include: (index: number) => boole
   const pairs = pairsWithin(bodies, include, COOLING.radius)
   const minDark = COOLING.minDarkMass
   const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius) : null
+  const views = haloViews(region)
   for (let k = 0; k < pairs.length; k += 2) {
     const i = pairs[k]
     const j = pairs[k + 1]
-    if (dark !== null) {
-      const mx = (bodies.x[i] + bodies.x[j]) / 2
-      const my = (bodies.y[i] + bodies.y[j]) / 2
-      if (massWithin(dark, bodies, mx, my, STAR_FORMATION.darkRadius) < minDark) {
-        continue
-      }
+    const mx = (bodies.x[i] + bodies.x[j]) / 2
+    const my = (bodies.y[i] + bodies.y[j]) / 2
+    if (dark !== null && darkMassNear(views, dark, bodies, mx, my, STAR_FORMATION.darkRadius) < minDark) {
+      continue
     }
     const r = Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i])
     const w = (1 - r / COOLING.radius) ** 2
-    const fraction = 1 - Math.exp(-COOLING.rate * w * dt)
+    const boost = starburstFactor(region, mx, my)
+    const fraction = 1 - Math.exp(-COOLING.rate * boost * w * dt)
     dampRelativeVelocity(bodies, i, j, fraction)
   }
 }

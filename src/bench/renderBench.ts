@@ -1,6 +1,8 @@
 import { CloseGlobe } from '../render/closeGlobe'
 import { GlobeDetail } from '../render/globeDetail'
 import { Framebuffer } from '../render/framebuffer'
+import { Camera } from '../render/camera'
+import { DarkMatterLayer } from '../render/dust'
 import { PortraitSurface } from '../render/surfaceSlot'
 import { drawGlobe } from '../render/globe'
 import { drawSystem, drawSystemBack, drawSystemFront } from '../render/planets'
@@ -62,9 +64,33 @@ function findEightPlanetSystem(): SystemSpec {
   return generateSystem(1)
 }
 
+export const GLOW_WIDTH = 480
+export const GLOW_HEIGHT = 360
+export const GLOW_ZOOM = 0.35
+export const GLOW_HALOS = 8
+export const GLOW_RT = 114
+
+export function benchHaloGlow(iterations: number): BenchRow {
+  const fb = new Framebuffer(GLOW_WIDTH, GLOW_HEIGHT)
+  const cam = new Camera()
+  cam.setView(GLOW_WIDTH, GLOW_HEIGHT)
+  cam.zoom = GLOW_ZOOM
+  const halos = new Float32Array(GLOW_HALOS * 8)
+  for (let h = 0; h < GLOW_HALOS; h++) {
+    const angle = (h / GLOW_HALOS) * Math.PI * 2
+    const dist = 60 + (h % 3) * 40
+    halos.set([h + 1, 0, Math.cos(angle) * dist, Math.sin(angle) * dist * 0.7, 6000, GLOW_RT, 800, -1], h * 8)
+  }
+  const empty = { count: 0, kind: new Uint8Array(0), x: new Float64Array(0), y: new Float64Array(0), radius: new Float32Array(0) }
+  const layer = new DarkMatterLayer()
+  return timeIt(`dark-matter halo glow, ${GLOW_HALOS} halos (${GLOW_WIDTH}x${GLOW_HEIGHT}, zoom ${GLOW_ZOOM}, r_t ${GLOW_RT})`, iterations, () => {
+    layer.draw(fb, empty, cam, halos)
+  })
+}
+
 export function runRenderBench(options: BenchOptions = {}): BenchRow[] {
   const iterations = options.quick === true ? QUICK_ITERATIONS : FULL_ITERATIONS
-  const rows: BenchRow[] = []
+  const rows: BenchRow[] = [benchHaloGlow(iterations)]
 
   const planet = samplePlanet('temperate', DEMO_SEED)
   const surface = { ...generateSurface(planet, 'temperate', DEMO_SEED), rings: DEMO_RING }

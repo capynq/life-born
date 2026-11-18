@@ -274,15 +274,24 @@ export interface GalaxyCardLines {
   planets: string
   habitable: string
   age: string
+  dark?: string
+  hole?: string
+}
+
+export interface HaloFacts {
+  mass: number
+  stellarMass: number
+  holeMass: number | undefined
 }
 
 export function galaxyCardLines(
   identity: { name: string; tag: string },
   morph: string,
   live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'stellarMass' | 'planets' | 'habitable' | 'age'>,
+  halo?: HaloFacts,
 ): GalaxyCardLines {
   const deadStars = live.whiteDwarfs + live.neutronStars
-  return {
+  const lines: GalaxyCardLines = {
     title: `${identity.name} · ${identity.tag}`,
     type: `TYPE ${morph}`,
     members: `${formatCount(live.stars)} STARS · ${formatCount(deadStars)} DEAD STARS · ${formatCount(live.blackHoles)} BLACK HOLES`,
@@ -291,4 +300,11 @@ export function galaxyCardLines(
     habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
     age: `AGE ${formatAge(live.age)}`,
   }
+  if (halo !== undefined && halo.stellarMass > 0) {
+    lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`
+    if (halo.holeMass !== undefined) {
+      lines.hole = `CENTRAL BLACK HOLE ${Math.round((100 * halo.holeMass) / halo.stellarMass)}% OF ITS STARS`
+    }
+  }
+  return lines
 }

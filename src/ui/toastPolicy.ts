@@ -7,14 +7,26 @@ import type { TidalFields } from '../features/binaries'
 import { isDisruption } from '../systems/pairDisplay'
 import { say, type Message } from './messages'
 
+export interface HoleNames {
+  galaxyNameOfBody(id: number): string | undefined
+}
+
 export const TOAST_RATE_MS = 5000
 
 export class ToastPolicy {
   private readonly announced = new Set<string>()
   private readonly lastShown = new Map<string, number>()
 
-  onEvent(e: SimEvent, now: number, holeMass?: number): Message[] {
+  onEvent(e: SimEvent, now: number, holeMass?: number, names?: HoleNames): Message[] {
     switch (e.type) {
+      case 'holesMerged': {
+        if (!e.central) {
+          return []
+        }
+        const a = names?.galaxyNameOfBody(e.keepId)
+        const b = names?.galaxyNameOfBody(e.lostId)
+        return this.limited('centralHolesMerge', now, say('centralHolesMerge', a, b))
+      }
       case 'nova':
         return this.once('firstNova', say('firstNova'))
       case 'typeIa':

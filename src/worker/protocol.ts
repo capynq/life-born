@@ -33,6 +33,7 @@ export interface FrameData {
   pairMassA: Float32Array
   pairMassB: Float32Array
   pairSep: Float32Array
+  /* 0 not a hole, 1 central hole below its target, 2 central hole at its cap, 3 non-central hole */
   holeState: Uint8Array
   halos: Float32Array
   events: FeedRecord[]

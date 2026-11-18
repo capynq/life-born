@@ -3,9 +3,10 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind, type Bodies } from '../sim/bodies'
-import { buildMassGrid, massWithin, pairsWithin } from '../sim/neighbors'
+import { buildMassGrid, pairsWithin } from '../sim/neighbors'
 import { hash32 } from '../sim/rng'
 import { ignite, isSettledDust } from './accretion'
+import { darkMassNear, haloViews } from './halos/darkNear'
 import { depositGas, feedbackMask, nearestNode, nodeKey, type GasGrid } from './gasGrid'
 import { gasNodes, type GasNodes } from './pressure'
 import { noteAssembledStar, noteBirth, type BirthPath } from './starLedger'
@@ -315,6 +316,7 @@ const formationSystem: System = {
     const probability = 1 - Math.exp(-dt / STAR_FORMATION.timescale)
     const minDark = STAR_FORMATION.minDarkMass
     const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius) : null
+    const views = dark !== null ? haloViews(region) : []
     for (let i = 0; i < bodies.count; i++) {
       if (!isSettledDust(bodies, i)) {
         continue
@@ -328,7 +330,7 @@ const formationSystem: System = {
       if (
         eligible &&
         draw < probability &&
-        (dark === null || massWithin(dark, bodies, bodies.x[i], bodies.y[i], STAR_FORMATION.darkRadius) >= minDark)
+        (dark === null || darkMassNear(views, dark, bodies, bodies.x[i], bodies.y[i], STAR_FORMATION.darkRadius) >= minDark)
       ) {
         ignite(region, i, 'pairs')
       }
