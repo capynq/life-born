@@ -2,7 +2,7 @@ import './ui/style.css'
 import { ART_SCALE, COSMIC, SMBH } from './config'
 import { Flag, Kind } from './sim/bodies'
 import { cardSystem, countRogues, findRogue, hostCut, hostMask, hostSystemId, hostsSystem, lostCause, visibleSpec } from './systems'
-import { Camera, FOLLOW_BLEND_MS, FollowCentre, GLIDE_MS, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
+import { Camera, FOLLOW_BLEND_MS, FollowCentre, GLIDE_MS, TRAVEL_ACROSS_MS, TRAVEL_IN_MS, TRAVEL_OUT_MS, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
 import { handoffMs, moonMove, selectionMove, stripMove, type SelectionMove } from './render/selectionMove'
 import {
   CloseGlide,
@@ -1010,7 +1010,7 @@ function start(): void {
     return true
   }
 
-  const startClose = (goal: CloseBody | null, toZoom: number, goalStop: Stop): void => {
+  const startClose = (goal: CloseBody | null, toZoom: number, goalStop: Stop, baseMs = GLIDE_MS): void => {
     glide.cancel()
     closeGlide.cancel()
     closeGoal = goal
@@ -1022,14 +1022,14 @@ function start(): void {
       closeFixed.x = camera.x
       closeFixed.y = camera.y
     }
-    closeGlide.start(camera.pose(), closeFixed.x, closeFixed.y, toZoom, now(), GLIDE_MS)
+    closeGlide.start(camera.pose(), closeFixed.x, closeFixed.y, toZoom, now(), baseMs)
   }
 
-  const closeInto = (b: CloseBody): void => {
+  const closeInto = (b: CloseBody, baseMs = GLIDE_MS): void => {
     closeTravel = null
     enterLock()
     closeBody = b
-    startClose(b, closeMaxOf(b), 'close')
+    startClose(b, closeMaxOf(b), 'close', baseMs)
   }
 
   const leaveTo = (to: 'family' | 'system'): void => {
@@ -1066,7 +1066,7 @@ function start(): void {
     }
     closeTravel = { to: target, stage: 'out' }
     closeBody = null
-    startClose(from, familyZoomOf(from), 'close')
+    startClose(from, familyZoomOf(from), 'close', TRAVEL_OUT_MS)
     return true
   }
 
@@ -1082,10 +1082,10 @@ function start(): void {
     if (travel.stage === 'out') {
       closeTravel = { to: travel.to, stage: 'across' }
       applyBody(travel.to)
-      startClose(travel.to, familyZoomOf(travel.to), 'close')
+      startClose(travel.to, familyZoomOf(travel.to), 'close', TRAVEL_ACROSS_MS)
       return
     }
-    closeInto(travel.to)
+    closeInto(travel.to, TRAVEL_IN_MS)
   }
 
   const zoomBy = (ax: number, ay: number, factor: number): void => {

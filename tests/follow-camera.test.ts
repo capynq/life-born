@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { Camera, FOLLOW_BLEND_MS, FollowCentre, ViewGlide, GLIDE_MS } from '../src/render/camera'
+import { Camera, FOLLOW_BLEND_MS, FOLLOW_TRANSFER_MS, FollowCentre, ViewGlide, GLIDE_MS } from '../src/render/camera'
 import { FrameClock, KEY_COUNT, MAX_ALPHA, type FrameSource } from '../src/render/frameClock'
 import { planetAnchorInto, type Point } from '../src/render/planets'
 import { generateSystem, type PlanetSpec } from '../src/systems'
@@ -147,5 +147,40 @@ describe('planet anchor', () => {
     planetAnchorInto(shifted, cx + 2, cy, ppw, planet, 12.5)
     expect(shifted.x - out.x).toBeCloseTo(2, 9)
     expect(shifted.y - out.y).toBeCloseTo(0, 9)
+  })
+})
+
+describe('switching the follow target keeps the camera where it was', () => {
+  test('the switch frame leaves the camera at its previous position', () => {
+    const camera = new Camera()
+    camera.setView(400, 300)
+    camera.zoom = 100
+    camera.x = 7
+    camera.y = -3
+    const follow = new FollowCentre()
+    follow.follow('p1:0', 7, -3, camera, 0)
+    const before = { x: camera.x, y: camera.y }
+    follow.follow('p1:1', 9.5, 2, camera, 1000, FOLLOW_TRANSFER_MS)
+    expect(camera.x).toBeCloseTo(before.x, 9)
+    expect(camera.y).toBeCloseTo(before.y, 9)
+  })
+
+  test('after the switch the camera eases monotonically to the new target', () => {
+    const camera = new Camera()
+    camera.setView(400, 300)
+    camera.zoom = 100
+    camera.x = 0
+    camera.y = 0
+    const follow = new FollowCentre()
+    follow.follow('p1:0', 0, 0, camera, 0)
+    follow.follow('p1:1', 4, 0, camera, 100, FOLLOW_TRANSFER_MS)
+    let last = camera.x
+    for (let t = 116; t <= 100 + FOLLOW_TRANSFER_MS; t += 16) {
+      follow.follow('p1:1', 4, 0, camera, t, FOLLOW_TRANSFER_MS)
+      expect(camera.x).toBeGreaterThanOrEqual(last - 1e-9)
+      last = camera.x
+    }
+    follow.follow('p1:1', 4, 0, camera, 100 + FOLLOW_TRANSFER_MS, FOLLOW_TRANSFER_MS)
+    expect(camera.x).toBeCloseTo(4, 9)
   })
 })

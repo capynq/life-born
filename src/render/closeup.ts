@@ -144,6 +144,7 @@ export class CloseGlide {
   private from: GlidePose = { x: 0, y: 0, zoom: 1 }
   private offX = 0
   private offY = 0
+  private pending = false
   private toZoom = 1
   private instant = false
 
@@ -159,6 +160,7 @@ export class CloseGlide {
     this.from = { x: from.x, y: from.y, zoom: from.zoom }
     this.offX = (tx - from.x) * from.zoom
     this.offY = (ty - from.y) * from.zoom
+    this.pending = true
     this.toZoom = toZoom
     this.startMs = nowMs
     this.spanMs = glideDurationMs(from.zoom, toZoom, baseMs)
@@ -176,6 +178,11 @@ export class CloseGlide {
     if (this.instant) {
       this.running = false
       return { x: tx, y: ty, zoom: this.toZoom }
+    }
+    if (this.pending) {
+      this.offX = (tx - this.from.x) * this.from.zoom
+      this.offY = (ty - this.from.y) * this.from.zoom
+      this.pending = false
     }
     const t = Math.min(1, Math.max(0, (nowMs - this.startMs) / this.spanMs))
     if (t >= 1) {

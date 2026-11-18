@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
-import { pickBody, pickTarget, type PickView } from '../src/render/pick'
-import { planetAnchorInto } from '../src/render/planets'
+import { pickBody, pickTarget, planetHitReachPx, type PickView } from '../src/render/pick'
+import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx } from '../src/render/planets'
+import { bodyRadiusPx } from '../src/render/closeup'
 import { Camera } from '../src/render/camera'
 import { starSystemSeed, systemOfStar } from '../src/systems'
 
@@ -89,3 +90,82 @@ describe('pick at normal zoom', () => {
 function camera_max(): number {
   return new Camera().maxZoom
 }
+
+describe('pick with a selected moon', () => {
+  interface Geometry {
+    id: number
+    k: number
+    zoom: number
+    planetX: number
+    planetY: number
+    moonX: number
+    moonY: number
+    moonReach: number
+    reach: number
+    edgeX: number
+    edgeY: number
+  }
+
+  function findGeometry(): Geometry {
+    for (let id = 1; id < 4000; id++) {
+      const spec = systemOfStar(WORLD_SEED, id)
+      for (let k = 0; k < spec.planets.length; k++) {
+        const planet = spec.planets[k]
+        for (let m = 0; m < planet.moons.length; m++) {
+          const moon = planet.moons[m]
+          for (let zoom = 20; zoom < 60000; zoom *= 1.04) {
+            const planetPx = bodyRadiusPx(planetRadiusPx(planet.radiusEarth), zoom)
+            const orbits = moonOrbitsBlendPx(planetPx, planet, moonBoundPx(spec, k, zoom), zoom, [])
+            const orbit = orbits[m]
+            if (!moonVisible(orbit)) {
+              continue
+            }
+            const moonPx = Math.max(MOON_DOT_PX, moonDrawPx(planetRadiusPx(planet.radiusEarth), moon, planet.radiusEarth, zoom))
+            const moonReach = planetHitReachPx(moonPx, false)
+            const reach = planetHitReachPx(planetPx, false)
+            const off = moonReach * 0.6
+            const dEdge = orbit - off
+            if (dEdge > reach * 0.6 && dEdge <= reach) {
+              const centre = planetAnchorInto({ x: 0, y: 0 }, VIEW_W / 2, VIEW_H / 2, zoom, planet, TIME)
+              const moonAt = moonAnchorInto({ x: 0, y: 0 }, centre.x, centre.y, orbit, moon, TIME)
+              const ux = (moonAt.x - centre.x) / orbit
+              const uy = (moonAt.y - centre.y) / orbit
+              return {
+                id,
+                k,
+                zoom,
+                planetX: centre.x,
+                planetY: centre.y,
+                moonX: moonAt.x,
+                moonY: moonAt.y,
+                moonReach,
+                reach,
+                edgeX: moonAt.x - ux * off,
+                edgeY: moonAt.y - uy * off,
+              }
+            }
+          }
+        }
+      }
+    }
+    throw new Error('no geometry with a moon inside the parent reach')
+  }
+
+  test('a click on the moon itself still picks the moon', () => {
+    const g = findGeometry()
+    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.moonX, g.moonY, TIME, WORLD_SEED, 0)
+    expect(hit).toEqual({ kind: 'moon', starIndex: 0, starId: g.id, planetIndex: g.k, moonIndex: 0 })
+  })
+
+  test('a click inside the parent disc, away from the moon core, picks the parent', () => {
+    const g = findGeometry()
+    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.edgeX, g.edgeY, TIME, WORLD_SEED, 0)
+    expect(hit).toEqual({ kind: 'planet', starIndex: 0, starId: g.id, planetIndex: g.k })
+  })
+
+  test('a click on the planet centre picks the planet while its moon is selected', () => {
+    const g = findGeometry()
+    const hit = pickTarget(oneStar(g.id, 1), cameraAt(g.zoom), g.planetX, g.planetY, TIME, WORLD_SEED, 0)
+    expect(hit).toEqual({ kind: 'planet', starIndex: 0, starId: g.id, planetIndex: g.k })
+  })
+})

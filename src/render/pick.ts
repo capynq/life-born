@@ -32,6 +32,7 @@ const SYSTEM_PICK_MIN_ALPHA = 0.5
 const PLANET_HIT_MIN_CSS = 12
 const PLANET_HIT_MIN_TOUCH_CSS = 20
 const PLANET_HIT_PAD_CSS = 9
+const MOON_CORE_SHARE = 0.5
 
 export function planetHitReachPx(drawnPx: number, touch: boolean): number {
   const minCss = touch ? PLANET_HIT_MIN_TOUCH_CSS : PLANET_HIT_MIN_CSS
@@ -175,7 +176,8 @@ function pickPlanet(
         const moonDistance = Math.hypot(moonAnchor.x - sx, moonAnchor.y - sy)
         const moonReach = planetHitReachPx(Math.max(MOON_DOT_PX, moonDrawPx(planetRadiusPx(p.radiusEarth), moon, p.radiusEarth, camera.zoom)), touch)
         const moonRatio = moonDistance / moonReach
-        if (moonDistance <= moonReach && moonRatio < bestRatio) {
+        const onParent = distance <= reach && moonDistance > moonReach * MOON_CORE_SHARE
+        if (moonDistance <= moonReach && moonRatio < bestRatio && !onParent) {
           bestRatio = moonRatio
           best = {
             hit: { kind: 'moon', starIndex: i, starId: view.id[i], planetIndex: k, moonIndex: m },

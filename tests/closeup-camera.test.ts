@@ -18,6 +18,7 @@ import {
   type Stop,
 } from '../src/render/closeup'
 import { handoffMs, moonMove, selectionMove, stripMove } from '../src/render/selectionMove'
+import { TRAVEL_ACROSS_MS, TRAVEL_IN_MS, TRAVEL_OUT_MS } from '../src/render/camera'
 import { escapeStep } from '../src/ui/actions'
 import { Selection, lockFollowBody, retarget } from '../src/ui/selection'
 
@@ -234,5 +235,37 @@ describe('size law unchanged at and below Z0', () => {
     expect(bodyRadiusPx(3, Z0)).toBe(3)
     expect(bodyRadiusPx(3, 0.5 * Z0)).toBe(3)
     expect(bodyRadiusPx(3, 2 * Z0)).toBeCloseTo(6, 9)
+  })
+})
+
+describe('focus switches start where the camera is', () => {
+  test('the first step lands on the camera pose even when the goal moved since start', () => {
+    const glide = new CloseGlide()
+    const from = { x: 3, y: -2, zoom: 40 }
+    glide.start(from, 10, 5, 4000, 500, GLIDE_MS)
+    const first = glide.step(500, 13.5, 4.25)
+    expect(first).not.toBeNull()
+    expect(first!.x).toBeCloseTo(from.x, 9)
+    expect(first!.y).toBeCloseTo(from.y, 9)
+    expect(first!.zoom).toBeCloseTo(from.zoom, 9)
+  })
+
+  test('the eased glide advances monotonically toward the goal', () => {
+    const glide = new CloseGlide()
+    glide.start({ x: 0, y: 0, zoom: 10 }, 50, 0, 1000, 0, GLIDE_MS)
+    const span = glideDurationMs(10, 1000, GLIDE_MS)
+    let last = -Infinity
+    for (let t = 0; t <= span; t += 16) {
+      const pose = glide.step(t, 50, 0)
+      expect(pose).not.toBeNull()
+      expect(pose!.x).toBeGreaterThanOrEqual(last - 1e-9)
+      last = pose!.x
+    }
+    expect(last).toBeCloseTo(50, 9)
+  })
+
+  test('the three travel legs together stay inside the 400 ms transition budget', () => {
+    expect(TRAVEL_OUT_MS + TRAVEL_ACROSS_MS + TRAVEL_IN_MS).toBeLessThanOrEqual(400)
+    expect(TRAVEL_OUT_MS + TRAVEL_ACROSS_MS + TRAVEL_IN_MS).toBeGreaterThanOrEqual(250)
   })
 })
