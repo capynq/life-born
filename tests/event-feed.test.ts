@@ -205,6 +205,34 @@ describe('feed log', () => {
     expect(log.entries.length).toBe(FEED_CAPACITY)
   })
 
+  test('eviction drops routine rows before notable and critical ones', () => {
+    const log = new FeedLog()
+    for (let i = 0; i < FEED_CAPACITY; i++) {
+      log.push(draft({ tier: 'routine', text: `r${i}`, time: i }))
+    }
+    for (const text of ['galaxy A', 'galaxy B', 'galaxy C']) {
+      log.push(draft({ tier: 'notable', text, time: 1000 }))
+    }
+    log.push(draft({ tier: 'critical', text: 'merger', time: 1001 }))
+    for (let i = 0; i < 100; i++) {
+      log.push(draft({ tier: 'routine', text: `late ${i}`, time: 2000 + i }))
+    }
+    expect(log.entries.length).toBe(FEED_CAPACITY)
+    expect(log.entries.filter((e) => e.tier !== 'routine').map((e) => e.text)).toEqual(['galaxy A', 'galaxy B', 'galaxy C', 'merger'])
+  })
+
+  test('a burst of broken pairs collapses into one routine line', () => {
+    const log = new FeedLog()
+    const w = world()
+    for (let i = 0; i < 70; i++) {
+      log.push(recordDraft(rec('pairBroken', { subjectId: 10, time: 100 + i * 0.1 }), w))
+    }
+    expect(log.entries.length).toBe(1)
+    expect(log.entries[0].text).toBe('70 binary pairs come apart')
+    expect(log.entries[0].tier).toBe('routine')
+    expect(log.visible('notable')).toEqual([])
+  })
+
   test('filter chips show the right tiers, newest first', () => {
     const log = new FeedLog()
     log.push(draft({ tier: 'routine', text: 'r', time: 1 }))

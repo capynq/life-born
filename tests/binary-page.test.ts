@@ -61,10 +61,10 @@ describe('feed tiers for pairs and disruptions', () => {
     expect(tierOfRecord(rec('planetStripped', { subjectId: 50, value: 1 }), habitable)).toBe('critical')
   })
 
-  test('Type Ia is critical, a broken pair is notable, novae are routine', () => {
+  test('Type Ia is critical, a broken pair and a nova are routine', () => {
     const w = world()
     expect(tierOfRecord(rec('typeIa', { subjectId: 3 }), w)).toBe('critical')
-    expect(tierOfRecord(rec('pairBroken', { subjectId: 3 }), w)).toBe('notable')
+    expect(tierOfRecord(rec('pairBroken', { subjectId: 3 }), w)).toBe('routine')
     expect(tierOfRecord(rec('nova', { subjectId: 3 }), w)).toBe('routine')
   })
 

@@ -9,7 +9,7 @@ export type FeedTier = 'critical' | 'notable' | 'routine'
 export type FeedFilter = 'critical' | 'notable' | 'all'
 export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
 export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
-export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova'
+export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair'
 
 export const FEED_FILTERS: readonly FeedFilter[] = ['critical', 'notable', 'all']
 export const FEED_CAPACITY = 400
@@ -23,6 +23,7 @@ const BURST_LABEL: Record<BurstKey, (count: number) => string> = {
   jet: (n) => `${n} black hole jets fire`,
   cap: (n) => say('gasRoomBurst', n).text,
   nova: (n) => say('novaBurst', n).text,
+  pair: (n) => say('pairBursts', n).text,
 }
 
 function burstText(burst: BurstKey, count: number, mixed: boolean): string {
@@ -101,7 +102,7 @@ const RECORD_RULES: readonly RecordRule[] = [
   { tier: 'critical', when: (r) => r.type === 'starDied' && (r.extra?.end === 'blackHole' || r.extra?.supernova === true) },
   { tier: 'critical', when: (r) => r.type === 'typeIa' },
   { tier: 'critical', when: (r, w) => r.type === 'planetStripped' && w.systemHabitable(r.subjectId) },
-  { tier: 'notable', when: (r) => r.type === 'blackHoleCapture' || r.type === 'pairBroken' },
+  { tier: 'notable', when: (r) => r.type === 'blackHoleCapture' },
   { tier: 'notable', when: (r) => r.type === 'starDied' || r.type === 'starCollision' || r.type === 'planetStripped' },
   { tier: 'notable', when: (r, w) => r.type === 'rogueAbsorbed' && isStellar(w.bodyAt(r.otherId)?.kind) },
 ]
@@ -200,7 +201,7 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     case 'typeIa':
       return { text: say('typeIa').text, subject: starSubject(r.subjectId) }
     case 'pairBroken':
-      return { text: say('pairBroken').text, subject: starSubject(r.subjectId) }
+      return { text: say('pairBroken').text, subject: starSubject(r.subjectId), burst: 'pair' }
   }
 }
 

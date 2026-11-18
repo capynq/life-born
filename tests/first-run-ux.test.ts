@@ -3,7 +3,7 @@ import { BangFx, DOLLY_MS, DOLLY_ZOOM, GATHER_MS, GLOW_FRACTION, RING_STAGGER_MS
 import { parseWorldParams } from '../src/ui/params'
 import { Milestones, PROMPT_HOLD_MS, STAR_PROMPT_AFTER_MS, type FirstKind } from '../src/ui/milestones'
 import { Onboarding, ONBOARDING_KEY, type KeyValueStorage } from '../src/ui/onboarding'
-import { BIG_BANG, FIRST_STAR, TITLE_GAP_MS, TITLE_TOTAL_MS, TitleScheduler, titleOpacity } from '../src/ui/titleCard'
+import { BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TITLE_GAP_MS, TITLE_TOTAL_MS, TitleScheduler, titleOpacity } from '../src/ui/titleCard'
 
 function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage {
   const data = new Map<string, string>(Object.entries(initial))
@@ -122,6 +122,22 @@ describe('title card', () => {
     expect(scheduler.update(5000 + TITLE_TOTAL_MS)).toBeNull()
     expect(scheduler.update(TITLE_GAP_MS - 1)).toBeNull()
     expect(scheduler.update(TITLE_GAP_MS)?.beat.title).toBe('FIRST STAR')
+  })
+
+  test('a burst of the four firsts shows all four, in order, 20 s apart', () => {
+    const scheduler = new TitleScheduler()
+    const firsts = [FIRST_STAR, FIRST_GALAXY, FIRST_WORLD, FIRST_CLOSEUP]
+    for (const beat of firsts) {
+      scheduler.request(beat, 0)
+    }
+    const shown: string[] = []
+    for (let at = 0; at <= firsts.length * TITLE_GAP_MS; at += 100) {
+      const title = scheduler.update(at)?.beat.title
+      if (title !== undefined && title !== shown[shown.length - 1]) {
+        shown.push(title)
+      }
+    }
+    expect(shown).toEqual(firsts.map((beat) => beat.title))
   })
 
   test('the first cards are rate limited to one per 20 s', () => {

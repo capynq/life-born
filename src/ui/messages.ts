@@ -42,6 +42,7 @@ export const MESSAGE_TEXT = {
   typeIa: () => 'A white dwarf ends in a Type Ia supernova · a standard candle',
   tidalDisruption: () => 'A black hole tears a star apart',
   pairBroken: () => 'A binary pair comes apart',
+  pairBursts: (n: number) => `${n} binary pairs come apart`,
   firstNova: () => 'First nova',
   firstTidal: () => 'First star torn apart',
   firstBinary: () => 'First binary star',
