@@ -54,6 +54,7 @@ export const STAR_GROWTH = {
   keepBirthMass: false as boolean,
   protostarAge: 30,
   compactAccretes: true as boolean,
+  rockyShare: 0.1,
 }
 
 export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4, theta: 1.3 } as const

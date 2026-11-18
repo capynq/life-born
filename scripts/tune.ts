@@ -64,6 +64,7 @@ function override(name: string, target: object, key: string): void {
 override('STAR_HIT', ACCRETION, 'starHitScale')
 override('STAR_STICK', ACCRETION, 'starStick')
 override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')
+override('ROCKY_SHARE', STAR_GROWTH, 'rockyShare')
 if (env.KEEP_BIRTH === '1') {
   Object.assign(STAR_GROWTH, { keepBirthMass: true })
 }
@@ -1532,6 +1533,12 @@ function seedMetrics(r: SeedResult): Record<string, number> {
     'star-mass-p90': quantile(r.endStarMasses, 0.9),
     'bh-formations': r.log.filter((c) => c.remnantKind === Kind.BlackHole).length,
     'bh-absorbed': r.ledger.blackHoleAbsorbed,
+    'impact-comet-count': r.ledger.impactFeed.comet.count,
+    'impact-comet-mass': r.ledger.impactFeed.comet.mass,
+    'impact-planet-count': r.ledger.impactFeed.planet.count,
+    'impact-planet-mass': r.ledger.impactFeed.planet.mass,
+    'impact-rocky-count': r.ledger.impactFeed.rockyDust.count,
+    'impact-rocky-mass': r.ledger.impactFeed.rockyDust.mass,
     'young-under-10s': stats.young,
     'near-bh-20': stats.nearBh,
     'collision-mass-med': stats.mass,
@@ -1575,6 +1582,11 @@ function growthMetrics(r: SeedResult): Record<string, number> {
   out['cap-max'] = r.capMax
   out['ms-step'] = r.stepMs
   return out
+}
+
+function impactLine(r: SeedResult): string {
+  const feed = r.ledger.impactFeed
+  return `impact-feed seed ${r.seed} comet ${feed.comet.count}/${fmt(feed.comet.mass)} planet ${feed.planet.count}/${fmt(feed.planet.mass)} rocky-dust ${feed.rockyDust.count}/${fmt(feed.rockyDust.mass)}`
 }
 
 function formatSeed(r: SeedResult): string {
@@ -1854,13 +1866,14 @@ console.log(
   `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${scaledCosmic().dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
 )
 console.log(`knobs: ${knobSummary()}`)
-console.log(`star-growth keepBirthMass ${STAR_GROWTH.keepBirthMass ? 'on' : 'off'} protostarAge ${STAR_GROWTH.protostarAge} compactAccretes ${STAR_GROWTH.compactAccretes ? 'on' : 'off'}`)
+console.log(`star-growth keepBirthMass ${STAR_GROWTH.keepBirthMass ? 'on' : 'off'} protostarAge ${STAR_GROWTH.protostarAge} compactAccretes ${STAR_GROWTH.compactAccretes ? 'on' : 'off'} rockyShare ${STAR_GROWTH.rockyShare}`)
 console.log(`switches: halos ${HALOS.enabled ? 'on' : 'off'} smbh ${SMBH.enabled ? 'on' : 'off'} rule ${SMBH.fullRule}`)
 for (const seed of SEEDS) {
   const result = runSeed(seed)
   results.push(result)
   console.log(formatSeed(result))
   console.log(ledgerLine(result))
+  console.log(impactLine(result))
   console.log(collisionLine(result))
   for (const line of capLines(result)) {
     console.log(line)
@@ -1985,6 +1998,7 @@ console.log(
     keepBirthMass: STAR_GROWTH.keepBirthMass,
     protostarAge: STAR_GROWTH.protostarAge,
     compactAccretes: STAR_GROWTH.compactAccretes,
+    rockyShare: STAR_GROWTH.rockyShare,
     seeds: SEEDS,
     duration: SIM_SECONDS,
     perSeed: Object.fromEntries(Object.keys(growthRows[0] ?? {}).map((key) => [key, growthRows.map((row) => row[key])])),

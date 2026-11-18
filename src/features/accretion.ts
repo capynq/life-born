@@ -9,8 +9,9 @@ import { hash32 } from '../sim/rng'
 import { creditAccretion, type TidalFields } from './binaries'
 import { blackHoleJetSystem, capActive, noteBodyAbsorbed, noteEaten, refusesMeal, sourceOf, ventSurplus } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
-import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath } from './starLedger'
+import { noteAbsorbed, noteBirth, noteImpactFeed, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath, type ImpactSource } from './starLedger'
 import { noteHoleMerge } from './smbh'
+import { isRockyDust } from './rockyDust'
 import { fuelOf, setFuel } from './stellarFuel'
 import { captureHost, captureRogues, guardRogues, noteAbsorption, noteStarStarMerger, passRogues, type HostState } from './planetSystems'
 
@@ -31,10 +32,27 @@ export function isSettledDust(bodies: Bodies, index: number): boolean {
 
 export const STAR_GROWTH_ID = 'starGrowth'
 
+export function impactSource(bodies: Bodies, victim: number): ImpactSource | undefined {
+  const victimKind = bodies.kind[victim]
+  if (victimKind === Kind.Comet) {
+    return 'comet'
+  }
+  if (victimKind === Kind.Planet) {
+    return 'planet'
+  }
+  if (victimKind === Kind.Dust && isRockyDust(bodies.id[victim])) {
+    return 'rockyDust'
+  }
+  return undefined
+}
+
 export function growthHeld(region: Region, keep: number, victim: number): boolean {
   const { bodies } = region
   const victimKind = bodies.kind[victim]
   if (victimKind !== Kind.Dust && victimKind !== Kind.Comet && victimKind !== Kind.Planet) {
+    return false
+  }
+  if (Object.hasOwn(region.featureState, STAR_GROWTH_ID) && impactSource(bodies, victim) !== undefined) {
     return false
   }
   const keepKind = bodies.kind[keep]
@@ -45,6 +63,10 @@ export function growthHeld(region: Region, keep: number, victim: number): boolea
     return !STAR_GROWTH.compactAccretes
   }
   return false
+}
+
+function isCompact(kind: number): boolean {
+  return kind === Kind.Star || kind === Kind.WhiteDwarf || kind === Kind.NeutronStar
 }
 
 function absorb(region: Region, keep: number, victim: number): number {
@@ -71,6 +93,10 @@ function absorb(region: Region, keep: number, victim: number): number {
     })
   }
   noteAbsorbed(region, bodies.kind[keep], bodies.kind[victim], bodies.mass[victim])
+  const feed = isCompact(bodies.kind[keep]) ? impactSource(bodies, victim) : undefined
+  if (feed !== undefined) {
+    noteImpactFeed(region, feed, bodies.mass[victim])
+  }
   if (bodies.kind[victim] === Kind.Star) {
     noteStarExit(
       region,

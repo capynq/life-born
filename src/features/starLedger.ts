@@ -4,6 +4,14 @@ import type { Regime } from '../systems/binary'
 
 export type BirthPath = 'pairs' | 'accretion' | 'sweep' | 'grid' | 'jeans' | 'remnant'
 export type DeathEnd = 'whiteDwarf' | 'neutronStar' | 'blackHole'
+export type ImpactSource = 'comet' | 'planet' | 'rockyDust'
+
+export interface ImpactTally {
+  count: number
+  mass: number
+}
+
+export type ImpactFeed = Record<ImpactSource, ImpactTally>
 
 export interface BirthCounts {
   pairs: number
@@ -59,6 +67,7 @@ export interface StarLedger {
   remnantRemovals: RemnantRemovals
   remnantRemovalAges: number[]
   starExits: StarExitRecord[]
+  impactFeed: ImpactFeed
   binaries?: BinaryCounters
 }
 
@@ -134,6 +143,7 @@ export function starLedger(region: Region): StarLedger {
     remnantRemovals: { star: 0, blackHole: 0, remnant: 0, other: 0 },
     remnantRemovalAges: [],
     starExits: [],
+    impactFeed: { comet: { count: 0, mass: 0 }, planet: { count: 0, mass: 0 }, rockyDust: { count: 0, mass: 0 } },
   }))
 }
 
@@ -223,6 +233,12 @@ export function noteAbsorbed(region: Region, keepKind: number, victimKind: numbe
     ledger.holeSwallowedOther++
     ledger.holeSwallowedOtherMass += mass
   }
+}
+
+export function noteImpactFeed(region: Region, source: ImpactSource, mass: number): void {
+  const tally = starLedger(region).impactFeed[source]
+  tally.count++
+  tally.mass += mass
 }
 
 export function noteRemnantRemoved(region: Region, keepKind: number, age: number): void {
