@@ -30,7 +30,7 @@ import { pickTarget, type PickHit, type PickView } from './render/pick'
 import { snapshotForPick } from './render/pickSnapshot'
 import { Presenter } from './render/present'
 import { SceneRenderer, clampedRadiusPx, type BodyMarker, type SceneState } from './render/scene'
-import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
+import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
 import { followStats, type ProbeSample, type ProbeStats } from './render/followProbe'
 import { FrameClock } from './render/frameClock'
 import type { BodyView } from './render/view'
@@ -119,6 +119,7 @@ const RANDOM_SEED_RANGE = 4294967296
 const PLANET_COUNT_INTERVAL_MS = 1000
 const PROBE_SETTLE_MS = 500
 
+const moonOrbitScratch: number[] = []
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
 const EMPTY_VIEW: BodyView = {
@@ -692,8 +693,8 @@ function start(): void {
     planetAnchorInto(planetAnchor, sx, sy, camera.zoom, planet, t)
     const radiusPx = drawnPlanetPx(planet)
     const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
-    if (moon !== undefined) {
-      const orbit = moonOrbitPx(radiusPx, moon, moonBoundPx(host, planetIndex, camera.zoom))
+    if (moon !== undefined && moonIndex !== null) {
+      const orbit = moonOrbitsPx(radiusPx, planet, moonBoundPx(host, planetIndex, camera.zoom), moonOrbitScratch)[moonIndex]
       moonAnchorInto(planetAnchor, planetAnchor.x, planetAnchor.y, orbit, moon, t)
       const moonPx = Math.max(MOON_DOT_PX, moonDrawPx(planetRadiusPx(planet.radiusEarth), moon, planet.radiusEarth, camera.zoom))
       return {
@@ -756,8 +757,8 @@ function start(): void {
     }
     const base = planetRadiusPx(planet.radiusEarth)
     let outer = 0
-    for (const moon of planet.moons) {
-      outer = Math.max(outer, moonOrbitPx(base, moon, moonBoundPx(spec, b.planetIndex, Z0)))
+    for (const o of moonOrbitsPx(base, planet, moonBoundPx(spec, b.planetIndex, Z0), moonOrbitScratch)) {
+      outer = Math.max(outer, o)
     }
     return familyZoom(base, outer / Z0, artW, artH)
   }
@@ -826,9 +827,10 @@ function start(): void {
     drawnOffsetInto(followOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
     out.x = view.x[at] + followOffset.dx
     out.y = view.y[at] + followOffset.dy
-    const moon = b.moonIndex === null ? undefined : planet.moons[b.moonIndex]
-    if (moon !== undefined) {
-      const orbit = moonOrbitPx(drawnPlanetPx(planet), moon, moonBoundPx(spec, b.planetIndex, camera.zoom))
+    const moonIndex = b.moonIndex
+    const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
+    if (moon !== undefined && moonIndex !== null) {
+      const orbit = moonOrbitsPx(drawnPlanetPx(planet), planet, moonBoundPx(spec, b.planetIndex, camera.zoom), moonOrbitScratch)[moonIndex]
       moonAnchorInto(planetAnchor, 0, 0, orbit, moon, systemTime)
       out.x += planetAnchor.x / camera.zoom
       out.y += planetAnchor.y / camera.zoom

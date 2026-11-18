@@ -91,6 +91,7 @@ const RING_HINT_INDEX = C.sand
 const RING_HINT_MIN_PX = 3
 const RING_HINT_PAD_PX = 2
 const MOON_ORBIT_PX_PER_PLANET_PX = 8
+const MOON_CLEAR_PLANET_MULT = 1.5
 export const MOON_MIN_ORBIT_PX = 3
 export const MOON_HILL_FRACTION = 0.35
 export const MOON_DOT_PX = 1
@@ -136,6 +137,33 @@ export function moonOrbitPx(planetPx: number, moon: MoonSpec, boundPx: number): 
   return Math.min(planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moon.xm / MOON_XM_REF), boundPx)
 }
 
+export function moonOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx: number, out: number[]): number[] {
+  const moons = planet.moons
+  let freeMin = Infinity
+  let freeMax = -Infinity
+  let inner = 0
+  for (let i = 0; i < moons.length; i++) {
+    const free = planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moons[i].xm / MOON_XM_REF)
+    out[i] = free
+    if (free < freeMin) {
+      freeMin = free
+      inner = i
+    }
+    freeMax = Math.max(freeMax, free)
+  }
+  out.length = moons.length
+  if (moons.length === 0 || freeMax <= boundPx) {
+    return out
+  }
+  const clearPx = planetPx * MOON_CLEAR_PLANET_MULT + moonBasePx(planetPx, moons[inner].radiusEarth, planet.radiusEarth)
+  const lo = Math.min(Math.max(clearPx, MOON_MIN_ORBIT_PX), boundPx)
+  const span = freeMax - freeMin
+  for (let i = 0; i < moons.length; i++) {
+    out[i] = span > 0 ? lo + ((boundPx - lo) * (out[i] - freeMin)) / span : lo
+  }
+  return out
+}
+
 export function moonVisible(orbitPx: number): boolean {
   return orbitPx >= MOON_MIN_ORBIT_PX
 }
@@ -168,10 +196,12 @@ function reachesFramebuffer(fb: Framebuffer, x: number, y: number, reach: number
   return x + reach >= 0 && x - reach <= fb.width && y + reach >= 0 && y - reach <= fb.height
 }
 
+const moonOrbitScratch: number[] = []
+
 function outermostMoonPx(planetPx: number, p: PlanetSpec, boundPx: number): number {
   let outer = 0
-  for (const m of p.moons) {
-    outer = Math.max(outer, moonOrbitPx(planetPx, m, boundPx))
+  for (const o of moonOrbitsPx(planetPx, p, boundPx, moonOrbitScratch)) {
+    outer = Math.max(outer, o)
   }
   return outer
 }
@@ -497,14 +527,15 @@ function drawMoons(
   t: number,
   alpha: number,
 ): void {
-  for (const m of p.moons) {
-    const orbit = moonOrbitPx(planetPx, m, boundPx)
+  const orbits = moonOrbitsPx(planetPx, p, boundPx, moonOrbitScratch)
+  for (const orbit of orbits) {
     if (moonVisible(orbit) && alpha > 0) {
       drawMoonRing(fb, sx, sy, orbit, alpha, null)
     }
   }
-  for (const m of p.moons) {
-    const orbit = moonOrbitPx(planetPx, m, boundPx)
+  for (let j = 0; j < p.moons.length; j++) {
+    const m = p.moons[j]
+    const orbit = orbits[j]
     if (!moonVisible(orbit) || alpha <= 0) {
       continue
     }
