@@ -23,14 +23,14 @@ import {
   type CloseTarget,
   type Stop,
 } from './render/closeup'
-import { buildCloseScene, CloseRigs, type CloseScene } from './render/closeScene'
+import { buildCloseScene, CloseRigs, moonWorldOrbit, type CloseScene } from './render/closeScene'
 import { ringSpecFor } from './surface/rings'
 import { C } from './render/palette'
 import { pickTarget, type PickHit, type PickView } from './render/pick'
 import { snapshotForPick } from './render/pickSnapshot'
 import { Presenter } from './render/present'
 import { SceneRenderer, clampedRadiusPx, type BodyMarker, type SceneState } from './render/scene'
-import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
+import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsPx, moonWorldOrbitsPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
 import { followStats, type ProbeSample, type ProbeStats } from './render/followProbe'
 import { FrameClock } from './render/frameClock'
 import type { BodyView } from './render/view'
@@ -757,7 +757,7 @@ function start(): void {
     }
     const base = planetRadiusPx(planet.radiusEarth)
     let outer = 0
-    for (const o of moonOrbitsPx(base, planet, moonBoundPx(spec, b.planetIndex, Z0), moonOrbitScratch)) {
+    for (const o of moonWorldOrbitsPx(base, planet, moonBoundPx(spec, b.planetIndex, Z0), moonOrbitScratch)) {
       outer = Math.max(outer, o)
     }
     return familyZoom(base, outer / Z0, artW, artH)
@@ -829,7 +829,11 @@ function start(): void {
     out.y = view.y[at] + followOffset.dy
     const moonIndex = b.moonIndex
     const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
-    if (moon !== undefined && moonIndex !== null) {
+    if (moon !== undefined && moonIndex !== null && camera.zoom > Z0) {
+      moonAnchorInto(planetAnchor, 0, 0, moonWorldOrbit(spec, b.planetIndex, moonIndex), moon, systemTime)
+      out.x += planetAnchor.x
+      out.y += planetAnchor.y
+    } else if (moon !== undefined && moonIndex !== null) {
       const orbit = moonOrbitsPx(drawnPlanetPx(planet), planet, moonBoundPx(spec, b.planetIndex, camera.zoom), moonOrbitScratch)[moonIndex]
       moonAnchorInto(planetAnchor, 0, 0, orbit, moon, systemTime)
       out.x += planetAnchor.x / camera.zoom

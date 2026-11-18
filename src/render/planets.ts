@@ -92,6 +92,7 @@ const RING_HINT_MIN_PX = 3
 const RING_HINT_PAD_PX = 2
 const MOON_ORBIT_PX_PER_PLANET_PX = 8
 const MOON_CLEAR_PLANET_MULT = 1.5
+const MOON_DISTINCT_GAP_DIAMS = 2.5
 export const MOON_MIN_ORBIT_PX = 3
 export const MOON_HILL_FRACTION = 0.35
 export const MOON_DOT_PX = 1
@@ -160,6 +161,39 @@ export function moonOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx: numb
   const span = freeMax - freeMin
   for (let i = 0; i < moons.length; i++) {
     out[i] = span > 0 ? lo + ((boundPx - lo) * (out[i] - freeMin)) / span : lo
+  }
+  return out
+}
+
+export function moonWorldOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx: number, out: number[]): number[] {
+  const moons = planet.moons
+  moonOrbitsPx(planetPx, planet, boundPx, out)
+  if (moons.length === 0) {
+    return out
+  }
+  let inner = 0
+  let freeMax = -Infinity
+  let diamPx = 0
+  for (let i = 0; i < moons.length; i++) {
+    if (moons[i].xm < moons[inner].xm) {
+      inner = i
+    }
+    freeMax = Math.max(freeMax, planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moons[i].xm / MOON_XM_REF))
+    diamPx = Math.max(diamPx, 2 * moonBasePx(planetPx, moons[i].radiusEarth, planet.radiusEarth))
+  }
+  const clearPx = planetPx * MOON_CLEAR_PLANET_MULT + moonBasePx(planetPx, moons[inner].radiusEarth, planet.radiusEarth)
+  if (!(freeMax > boundPx) || Math.max(clearPx, MOON_MIN_ORBIT_PX) < boundPx) {
+    return out
+  }
+  const step = MOON_DISTINCT_GAP_DIAMS * diamPx
+  for (let i = 0; i < moons.length; i++) {
+    let rank = 0
+    for (let j = 0; j < moons.length; j++) {
+      if (moons[j].xm < moons[i].xm || (moons[j].xm === moons[i].xm && j < i)) {
+        rank++
+      }
+    }
+    out[i] = clearPx + rank * step
   }
   return out
 }

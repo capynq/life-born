@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
-import { MOON_XM_REF, generateSystem, type PlanetSpec } from '../src/systems'
-import { Z0, moonBasePx } from '../src/render/closeup'
-import { MOON_MIN_ORBIT_PX, moonBoundPx, moonOrbitsPx, planetRadiusPx, zoomToRevealMoons } from '../src/render/planets'
+import { MOON_XM_REF, generateSystem, type PlanetSpec, type SystemSpec } from '../src/systems'
+import { FAMILY_FRAME_FRACTION, FAMILY_RADIUS_MIN_PX, Z0, familyZoom, moonBasePx } from '../src/render/closeup'
+import { MOON_MIN_ORBIT_PX, moonBoundPx, moonOrbitsPx, moonWorldOrbitsPx, planetRadiusPx, zoomToRevealMoons } from '../src/render/planets'
 import { moonWorldOrbit } from '../src/render/closeScene'
 
 const SYSTEMS = 200
@@ -18,6 +18,17 @@ function freeOrbitPx(planetPx: number, xm: number): number {
 
 function isClamped(planetPx: number, p: PlanetSpec, boundPx: number): boolean {
   return p.moons.some((m) => freeOrbitPx(planetPx, m.xm) > boundPx)
+}
+
+function isPinned(p: PlanetSpec, k: number, spec: SystemSpec): boolean {
+  const base = planetRadiusPx(p.radiusEarth)
+  const bound = moonBoundPx(spec, k, Z0)
+  if (!isClamped(base, p, bound)) {
+    return false
+  }
+  const inner = p.moons.reduce((a, m) => (m.xm < a.xm ? m : a))
+  const clearPx = base * 1.5 + moonBasePx(base, inner.radiusEarth, p.radiusEarth)
+  return Math.max(clearPx, MOON_MIN_ORBIT_PX) >= bound
 }
 
 describe('moon orbit compression', () => {
@@ -103,15 +114,84 @@ describe('moon orbit compression', () => {
     }
   })
 
-  test('the close scene world orbit is the shared law at Z0, scaled by zoom', () => {
-    for (let id = 1; id <= 60; id++) {
+  test('unpinned planets keep the system layout as their world layout', () => {
+    let checked = 0
+    for (let id = 1; id <= SYSTEMS; id++) {
       const spec = generateSystem(id)
       spec.planets.forEach((p, k) => {
+        if (p.moons.length === 0 || isPinned(p, k, spec)) {
+          return
+        }
         const base = planetRadiusPx(p.radiusEarth)
-        const orbits = moonOrbitsPx(base, p, moonBoundPx(spec, k, Z0), [])
+        const bound = moonBoundPx(spec, k, Z0)
+        const orbits = moonOrbitsPx(base, p, bound, [])
+        const world = moonWorldOrbitsPx(base, p, bound, [])
         p.moons.forEach((_m, j) => {
+          expect(world[j]).toBe(orbits[j])
           expect(moonWorldOrbit(spec, k, j)).toBe(orbits[j] / Z0)
+          checked++
         })
+      })
+    }
+    expect(checked).toBeGreaterThan(0)
+  })
+
+  test('pinned planets lay their moons out distinct, outward from the clearance radius', () => {
+    let pinnedCount = 0
+    for (let id = 1; id <= SYSTEMS; id++) {
+      const spec = generateSystem(id)
+      spec.planets.forEach((p, k) => {
+        if (p.moons.length === 0 || !isPinned(p, k, spec)) {
+          return
+        }
+        pinnedCount++
+        const base = planetRadiusPx(p.radiusEarth)
+        const bound = moonBoundPx(spec, k, Z0)
+        const radii = moonWorldOrbitsPx(base, p, bound, [])
+        const diam = Math.max(...p.moons.map((m) => 2 * moonBasePx(base, m.radiusEarth, p.radiusEarth)))
+        const order = p.moons.map((_m, j) => j).sort((a, b) => p.moons[a].xm - p.moons[b].xm || a - b)
+        const inner = order[0]
+        const clearPx = base * 1.5 + moonBasePx(base, p.moons[inner].radiusEarth, p.radiusEarth)
+        expect(radii[inner]).toBeGreaterThanOrEqual(clearPx - 1e-9)
+        for (let n = 1; n < order.length; n++) {
+          const gap = radii[order[n]] - radii[order[n - 1]]
+          expect(gap).toBeGreaterThanOrEqual(2.5 * diam - 1e-9)
+        }
+      })
+    }
+    expect(pinnedCount).toBeGreaterThan(0)
+  })
+
+  test('the close scene world orbit of a pinned planet follows the distinct layout, scaled by zoom', () => {
+    for (let id = 1; id <= SYSTEMS; id++) {
+      const spec = generateSystem(id)
+      spec.planets.forEach((p, k) => {
+        if (p.moons.length === 0 || !isPinned(p, k, spec)) {
+          return
+        }
+        const base = planetRadiusPx(p.radiusEarth)
+        const world = moonWorldOrbitsPx(base, p, moonBoundPx(spec, k, Z0), [])
+        p.moons.forEach((_m, j) => {
+          expect(moonWorldOrbit(spec, k, j)).toBe(world[j] / Z0)
+        })
+      })
+    }
+  })
+
+  test('family framing fits the outermost moon of the world layout', () => {
+    const artW = 1000
+    const artH = 800
+    for (let id = 1; id <= SYSTEMS; id++) {
+      const spec = generateSystem(id)
+      spec.planets.forEach((p, k) => {
+        if (p.moons.length === 0) {
+          return
+        }
+        const base = planetRadiusPx(p.radiusEarth)
+        const outer = Math.max(...p.moons.map((_m, j) => moonWorldOrbit(spec, k, j)))
+        const zoom = familyZoom(base, outer, artW, artH)
+        const minZoom = (FAMILY_RADIUS_MIN_PX * Z0) / base
+        expect(zoom === minZoom || outer * zoom <= FAMILY_FRAME_FRACTION * Math.min(artW, artH) + 1e-9).toBe(true)
       })
     }
   })

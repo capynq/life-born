@@ -3,7 +3,7 @@ import { bodyRadiusPx, closeFrameFor, closeScreenInto, moonBasePx, Z0, type Clos
 import { Framebuffer } from './framebuffer'
 import { bayer, ditherPick } from './dither'
 import { C, PALETTE_RGB } from './palette'
-import { disc, drawMoonRing, lookFor, moonAnchorInto, moonBoundPx, moonOrbitsPx, moonVisible, planetRadiusPx, type Point } from './planets'
+import { disc, drawMoonRing, lookFor, moonAnchorInto, moonBoundPx, moonVisible, moonWorldOrbitsPx, planetRadiusPx, type Point } from './planets'
 import { PortraitSurface } from './surfaceSlot'
 import { drawnOffsetInto, planetState, type MoonSpec, type Offset, type PlanetSpec, type SystemSpec } from '../systems'
 import type { PlanetClass } from '../systems/types'
@@ -92,7 +92,7 @@ const worldOrbitScratch: number[] = []
 export function moonWorldOrbit(spec: SystemSpec, planetIndex: number, moonIndex: number): number {
   const planet = spec.planets[planetIndex]
   const bound = moonBoundPx(spec, planetIndex, Z0)
-  const orbits = moonOrbitsPx(bodyRadiusPx(planetRadiusPx(planet.radiusEarth), Z0), planet, bound, worldOrbitScratch)
+  const orbits = moonWorldOrbitsPx(bodyRadiusPx(planetRadiusPx(planet.radiusEarth), Z0), planet, bound, worldOrbitScratch)
   return orbits[moonIndex] / Z0
 }
 
