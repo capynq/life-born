@@ -10,7 +10,7 @@ interface BaselineFixture {
 
 const fixture: BaselineFixture = JSON.parse(readFileSync(new URL('./fixtures/seed2-checkpoints.json', import.meta.url), 'utf8'))
 
-describe('seed 2 baseline with the binaries flag off', () => {
+describe('seed 2 baseline, default universe', () => {
   test('the 60 s checkpoint hash matches the recorded fixture', () => {
     const run = runProfile({ seed: fixture.seed, duration: 60, runtime: 'test', checkpointS: 60, threads: fixture.threads })
     const expected = fixture.checkpoints.find((cp) => cp.simTime === 60)

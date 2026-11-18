@@ -84,14 +84,14 @@ describe('mass split and twins', () => {
     expect(Math.abs(twins / pairs.length - BINARY.twinFraction)).toBeLessThanOrEqual(0.03)
   })
 
-  test('separation regimes follow the 30 / 25 / 45 split and stay in their ranges', () => {
+  test('separation regimes follow the 15 / 50 / 35 split and stay in their ranges', () => {
     const counts: Record<Regime, number> = { close: 0, mid: 0, wide: 0 }
     for (let id = 1; id <= IDS; id++) {
       counts[regimeOf(SEED, id)]++
     }
-    expect(Math.abs(counts.close / IDS - 0.3)).toBeLessThanOrEqual(0.03)
-    expect(Math.abs(counts.mid / IDS - 0.25)).toBeLessThanOrEqual(0.03)
-    expect(Math.abs(counts.wide / IDS - 0.45)).toBeLessThanOrEqual(0.03)
+    expect(Math.abs(counts.close / IDS - 0.15)).toBeLessThanOrEqual(0.03)
+    expect(Math.abs(counts.mid / IDS - 0.5)).toBeLessThanOrEqual(0.03)
+    expect(Math.abs(counts.wide / IDS - 0.35)).toBeLessThanOrEqual(0.03)
     for (const pair of binaryPairs(12, 2000)) {
       const range = BINARY.separation[pair.regime]
       expect(pair.a0).toBeGreaterThanOrEqual(range.min)
@@ -157,7 +157,8 @@ describe('binaries flag plumbing', () => {
   })
 
   test('the feature is installed only when the flag is on', () => {
-    expect(createGameRegion(SEED, { threads: 0 }).installed).not.toContain('binaries')
+    expect(createGameRegion(SEED, { threads: 0, binaries: false }).installed).not.toContain('binaries')
+    expect(createGameRegion(SEED, { threads: 0 }).installed).toContain('binaries')
     expect(createGameRegion(SEED, { threads: 0, binaries: true }).installed).toContain('binaries')
   })
 

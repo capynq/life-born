@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, GRAVITY, HALOS, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, SMBH, STAR_FORMATION, STAR_GROWTH, STELLAR, STRIP, WORLD } from '../src/config'
+import { ACCRETION, BINARY, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, GRAVITY, HALOS, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, SMBH, STAR_FORMATION, STAR_GROWTH, STELLAR, STRIP, WORLD } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { scaledCosmic } from '../src/features/world'
@@ -72,6 +72,9 @@ override('STAR_HIT', ACCRETION, 'starHitScale')
 override('STAR_STICK', ACCRETION, 'starStick')
 override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')
 override('ROCKY_SHARE', STAR_GROWTH, 'rockyShare')
+if (env.BINARIES === '1' || env.BINARIES === '0') {
+  Object.assign(BINARY, { enabled: env.BINARIES === '1' })
+}
 if (env.KEEP_BIRTH === '1' || env.KEEP_BIRTH === '0') {
   Object.assign(STAR_GROWTH, { keepBirthMass: env.KEEP_BIRTH === '1' })
 }
@@ -1732,14 +1735,22 @@ const HABITABLE_CLASSES: readonly string[] = ['ocean', 'temperate']
 const HOLE_BINS = [150, 400, 1000, 2500] as const
 
 function habitableWorlds(region: Region): number {
-  if (!region.hasComponent(BINARY_COMPONENT)) {
-    return countHabitable(region, () => null)
-  }
-  const pairs = region.component<PairRecord>(BINARY_COMPONENT)
-  return countHabitable(region, (id) => pairs.get(id) ?? null)
+  return countWorlds(region, true)
 }
 
-function countHabitable(region: Region, pairOf: (id: number) => PairRecord | null): number {
+function planetsPresent(region: Region): number {
+  return countWorlds(region, false)
+}
+
+function countWorlds(region: Region, habitableOnly: boolean): number {
+  if (!region.hasComponent(BINARY_COMPONENT)) {
+    return countHabitable(region, () => null, habitableOnly)
+  }
+  const pairs = region.component<PairRecord>(BINARY_COMPONENT)
+  return countHabitable(region, (id) => pairs.get(id) ?? null, habitableOnly)
+}
+
+function countHabitable(region: Region, pairOf: (id: number) => PairRecord | null, habitableOnly: boolean): number {
   const { bodies } = region
   let count = 0
   for (let i = 0; i < bodies.count; i++) {
@@ -1761,7 +1772,7 @@ function countHabitable(region: Region, pairOf: (id: number) => PairRecord | nul
       if (range !== undefined && !keepsPlanet(range, planet.x)) {
         continue
       }
-      if (HABITABLE_CLASSES.includes(planetStateFromLight(planet, lum).cls)) {
+      if (!habitableOnly || HABITABLE_CLASSES.includes(planetStateFromLight(planet, lum).cls)) {
         count++
       }
     }
@@ -1853,7 +1864,7 @@ function binaryTune(): void {
       `  first divergence vs off ${firstDivergence < 0 ? 'none' : `${firstDivergence.toFixed(1)}s`} | mean step ms on ${(onMs / steps).toFixed(3)} off ${(offMs / steps).toFixed(3)} (+${(((onMs - offMs) / offMs) * 100).toFixed(1)}%)`,
     )
     console.log(
-      `  habitable worlds on ${habitableWorlds(on)} off ${habitableWorlds(off)} | stars older than 300 s on ${olderOn} off ${olderOff}`,
+      `  planets present on ${planetsPresent(on)} off ${planetsPresent(off)} | habitable worlds on ${habitableWorlds(on)} off ${habitableWorlds(off)} | stars older than 300 s on ${olderOn} off ${olderOff}`,
     )
   }
 }

@@ -3,87 +3,87 @@
   "threads": 0,
   "checkpointS": 60,
   "duration": 600,
-  "source": "src/bench/profileRun runProfile, seed 2, threads 0, default config (world 1.5, voids 0.08; central cap on; birth mass kept), re-recorded for the flipped default",
+  "source": "src/bench/profileRun runProfile, seed 2, threads 0, default config (world 1.5, voids 0.08; central cap on; birth mass kept; binaries on), re-recorded for the binaries flip",
   "checkpoints": [
     {
       "simTime": 60,
       "steps": 1800,
-      "bodies": 3630,
-      "dust": 1274,
-      "stars": 64,
-      "hash": "a7dbe3465ecaa61a"
+      "bodies": 3524,
+      "dust": 1184,
+      "stars": 62,
+      "hash": "be6d8484a105b098"
     },
     {
       "simTime": 120,
       "steps": 1800,
-      "bodies": 3133,
-      "dust": 713,
-      "stars": 109,
-      "hash": "911948e765026c23"
+      "bodies": 3807,
+      "dust": 1405,
+      "stars": 97,
+      "hash": "0f90600345fbe557"
     },
     {
       "simTime": 180,
       "steps": 1800,
-      "bodies": 2760,
-      "dust": 289,
-      "stars": 157,
-      "hash": "13658bca273d9c46"
+      "bodies": 3393,
+      "dust": 942,
+      "stars": 141,
+      "hash": "15d71dfaced67c0e"
     },
     {
       "simTime": 240,
       "steps": 1800,
-      "bodies": 3507,
-      "dust": 1013,
+      "bodies": 3138,
+      "dust": 653,
       "stars": 176,
-      "hash": "46dad3dd81e65c99"
+      "hash": "9383fb20b53a3bcc"
     },
     {
       "simTime": 300,
       "steps": 1800,
-      "bodies": 3309,
-      "dust": 784,
-      "stars": 212,
-      "hash": "2d0cb0031c58122f"
+      "bodies": 2902,
+      "dust": 354,
+      "stars": 233,
+      "hash": "82d6d8c7a3aae43b"
     },
     {
       "simTime": 360,
       "steps": 1800,
-      "bodies": 2920,
-      "dust": 356,
-      "stars": 245,
-      "hash": "8f58ed74055e8f88"
+      "bodies": 3211,
+      "dust": 622,
+      "stars": 270,
+      "hash": "15f63b80e15159a4"
     },
     {
       "simTime": 420,
       "steps": 1800,
-      "bodies": 2982,
-      "dust": 381,
-      "stars": 279,
-      "hash": "244a8e0674e0e7aa"
+      "bodies": 3170,
+      "dust": 544,
+      "stars": 316,
+      "hash": "130f5f20068397b4"
     },
     {
       "simTime": 480,
       "steps": 1800,
-      "bodies": 3129,
-      "dust": 502,
-      "stars": 305,
-      "hash": "2c61cb41862c1825"
+      "bodies": 3001,
+      "dust": 320,
+      "stars": 363,
+      "hash": "d57bfa8e3b90ef0a"
     },
     {
       "simTime": 540,
       "steps": 1800,
-      "bodies": 3110,
-      "dust": 451,
-      "stars": 333,
-      "hash": "32120da5ebd4ff81"
+      "bodies": 3131,
+      "dust": 429,
+      "stars": 386,
+      "hash": "2a472832d2744006"
     },
     {
       "simTime": 600,
       "steps": 1800,
-      "bodies": 3112,
-      "dust": 424,
-      "stars": 365,
-      "hash": "077ada1dc292f3a9"
+      "bodies": 3391,
+      "dust": 656,
+      "stars": 415,
+      "hash": "bb989859270dccbd"
     }
   ]
 }

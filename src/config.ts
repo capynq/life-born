@@ -170,7 +170,7 @@ export const INFLOW = {
 export const PLANET_SYSTEMS = { enabled: true as boolean }
 
 export const BINARY = {
-  enabled: false as boolean,
+  enabled: true as boolean,
   fractionLowMass: 4,
   fractionMidMass: 12,
   fractionHighMass: 30,
@@ -184,8 +184,8 @@ export const BINARY = {
     mid: { min: 1, max: 30 },
     wide: { min: 60, max: 400 },
   },
-  closeShare: 0.3,
-  midShare: 0.25,
+  closeShare: 0.15,
+  midShare: 0.5,
   maxEccentricity: 0.6,
   circumbinaryFactor: 3,
   sTypeFactor: 0.3,

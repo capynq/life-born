@@ -280,7 +280,14 @@ describe('systemLight call sites', () => {
   test('a single star row reads its body mass, a pair reads its equivalent mass', () => {
     const view = { pairStage: Uint8Array.from([0, 1]), pairMassA: Float32Array.from([0, 12]), pairMassB: Float32Array.from([0, 12]), pairSep: Float32Array.from([0, 0.05]) }
     expect(lightMassAt(2, view, 0, 5, 40)).toBe(40)
-    expect(lightMassAt(2, view, 1, 6, 24)).toBeCloseTo(equivalentMass(2 * starLight(12).lum), 6)
+    const closeId = Array.from({ length: 400 }, (_, k) => k + 1).find((id) => {
+      const pair = pairOf(2, id, 12)
+      return pair.binary && pair.regime === 'close'
+    })
+    if (closeId === undefined) {
+      throw new Error('no close pair among the first 400 ids of seed 2')
+    }
+    expect(lightMassAt(2, view, 1, closeId, 24)).toBeCloseTo(equivalentMass(2 * starLight(12).lum), 6)
   })
 
   test('a planet summary of a pair skips the planets the pair could never hold', () => {

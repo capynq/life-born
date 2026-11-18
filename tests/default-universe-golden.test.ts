@@ -16,16 +16,16 @@ function bodyHashAfter(seed: number, steps: number): string {
   return bodyStateHash(region.bodies)
 }
 
-describe('default universe golden, central cap and birth mass on', () => {
+describe('default universe golden, central cap, birth mass and binaries on', () => {
   test('seed 2, bang at step 0, 300 sim-s (9,000 steps) pins the exact body state', () => {
-    expect(bodyHashAfter(2, SHORT_STEPS)).toBe('2d0cb0031c58122f')
+    expect(bodyHashAfter(2, SHORT_STEPS)).toBe('82d6d8c7a3aae43b')
   }, 60_000)
 
   test.skipIf(!LONG)('seed 1, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(1, LONG_STEPS)).toBe('28532e84f2a0ec18')
+    expect(bodyHashAfter(1, LONG_STEPS)).toBe('50f1cc2d5d008a59')
   }, 300_000)
 
   test.skipIf(!LONG)('seed 2, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(2, LONG_STEPS)).toBe('5ffa6bcdd3b6c101')
+    expect(bodyHashAfter(2, LONG_STEPS)).toBe('5b191d9b511385df')
   }, 300_000)
 })

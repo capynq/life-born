@@ -42,8 +42,8 @@ if (process.env.BLOCK === '1') {
 if (process.env.PLANET_SYSTEMS === '0') {
   Object.assign(PLANET_SYSTEMS, { enabled: false })
 }
-if (process.env.BINARIES === '1') {
-  Object.assign(BINARY, { enabled: true })
+if (process.env.BINARIES === '1' || process.env.BINARIES === '0') {
+  Object.assign(BINARY, { enabled: process.env.BINARIES === '1' })
 }
 override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')
 if (process.env.KEEP_BIRTH === '1' || process.env.KEEP_BIRTH === '0') {
