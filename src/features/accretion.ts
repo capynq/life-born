@@ -7,7 +7,7 @@ import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { creditAccretion, type TidalFields } from './binaries'
-import { blackHoleJetSystem, noteBodyAbsorbed, ventSurplus } from './blackHoleJets'
+import { blackHoleJetSystem, capActive, noteBodyAbsorbed, noteEaten, refusesMeal, sourceOf, ventSurplus } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath } from './starLedger'
 import { noteHoleMerge } from './smbh'
@@ -32,6 +32,15 @@ export function isSettledDust(bodies: Bodies, index: number): boolean {
 function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
+  if (refusesMeal(region, keep, victim)) {
+    return keep
+  }
+  const tracked = capActive(region) && bodies.kind[keep] === Kind.BlackHole
+  const source = tracked ? sourceOf(region, victim) : 'census'
+  const meal = bodies.mass[victim]
+  if (tracked && bodies.kind[victim] === Kind.Star) {
+    noteEaten(region, keep, meal)
+  }
   if (bodies.kind[keep] === Kind.BlackHole && bodies.kind[victim] === Kind.Star) {
     region.events.emit('blackHoleCapture', {
       holeId: keepId,
@@ -65,7 +74,7 @@ function absorb(region: Region, keep: number, victim: number): number {
   mergeInto(bodies, keep, victim)
   creditAccretion(region, keepId, bodies.mass[keep] - keepMass)
   region.removeBody(victim)
-  ventSurplus(region, keepId)
+  ventSurplus(region, keepId, source, meal)
   return bodies.indexOf(keepId)
 }
 

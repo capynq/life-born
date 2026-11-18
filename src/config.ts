@@ -206,6 +206,7 @@ export const SMBH = {
   friction: 0,
   frictionMass: 300,
   shockCooling: 1,
+  fullRule: 'vent' as 'vent' | 'decline',
 } as const
 
 export const TDE = { hillsMass: 400 } as const

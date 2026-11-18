@@ -43,6 +43,12 @@ if (process.env.HALOS === '1') {
 if (process.env.SMBH === '1') {
   Object.assign(SMBH, { enabled: true })
 }
+if (process.env.SMBH_RULE !== undefined) {
+  if (process.env.SMBH_RULE !== 'vent' && process.env.SMBH_RULE !== 'decline') {
+    throw new Error(`SMBH_RULE must be vent or decline, got ${process.env.SMBH_RULE}`)
+  }
+  Object.assign(SMBH, { fullRule: process.env.SMBH_RULE })
+}
 if (useBun) {
   override('STAR_STICK', ACCRETION, 'starStick')
   override('COOL_HZ', COOLING, 'rateHz')

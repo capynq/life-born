@@ -101,11 +101,13 @@ function runCensus(region: Region): void {
   const holes = holeIndices(region)
   const targets: Record<number, number> = {}
   const central: Record<number, boolean> = {}
+  const hosts: Record<number, number> = {}
   const claimed = new Set<number>()
 
   const settle = (id: number, isCentralHole: boolean, hostMass: number): void => {
     central[id] = isCentralHole
     targets[id] = isCentralHole ? targetFor(hostMass) : SMBH.floorMass
+    hosts[id] = hostMass
   }
 
   for (const record of haloRecords(region)) {
@@ -143,8 +145,9 @@ function runCensus(region: Region): void {
   const state = capState(region)
   state.targets = targets
   state.central = central
+  state.hosts = hosts
   for (const index of holes) {
-    ventSurplus(region, bodies.id[index])
+    ventSurplus(region, bodies.id[index], 'census', 0)
   }
 }
 

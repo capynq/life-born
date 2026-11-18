@@ -23,11 +23,12 @@ function setCap(region: Region, cap: number): void {
   region.state<DustCapState>('dustCap', () => ({ cap: 0, maxCap: 2500, collisions: 0 })).cap = cap
 }
 
-function withSmbh(values: Partial<Record<keyof typeof SMBH, number>>, body: () => void): void {
+function withSmbh(values: Partial<Record<keyof typeof SMBH, number | 'vent' | 'decline'>>, body: () => void): void {
   const saved = {
     censusHz: SMBH.censusHz,
     friction: SMBH.friction,
     frictionMass: SMBH.frictionMass,
+    fullRule: SMBH.fullRule,
   }
   const savedBh = { absorbStick: BLACK_HOLE.absorbStick, radiusScale: BLACK_HOLE.radiusScale, retain: BLACK_HOLE.retain }
   Object.assign(SMBH, values)
@@ -38,6 +39,13 @@ function withSmbh(values: Partial<Record<keyof typeof SMBH, number>>, body: () =
     Object.assign(SMBH, saved)
     Object.assign(BLACK_HOLE, savedBh)
   }
+}
+
+function feedStar(region: Region, holeId: number, mass = MEAL): number {
+  const { bodies } = region
+  const hole = bodies.indexOf(holeId)
+  const reach = 0.5 * (bodies.radius[hole] + radiusFor(Kind.Star, mass))
+  return region.addBody({ kind: Kind.Star, x: bodies.x[hole] + reach, y: bodies.y[hole], vx: 0, vy: 0, mass })
 }
 
 function addHole(region: Region, mass: number, x = 0, y = 0, vx = 0, vy = 0): number {
@@ -270,6 +278,93 @@ describe('central black hole cap', () => {
       expect(states[region.bodies.indexOf(heavy)]).toBe(HOLE_STATE.atCap)
       expect(states[region.bodies.indexOf(inner)]).toBe(HOLE_STATE.nonCentral)
       expect(states[region.bodies.indexOf(light)]).toBe(HOLE_STATE.belowTarget)
+    })
+  })
+
+  test('under decline a capped central hole refuses a star: both survive and the hole keeps its mass', () => {
+    withSmbh({ censusHz: CENSUS_EVERY_STEP, fullRule: 'decline' }, () => {
+      const region = makeRegion()
+      setCap(region, 2500)
+      const target = targetFor(0)
+      const id = addHole(region, target)
+      idle(region, 1)
+      const star = feedStar(region, id)
+      const events = idle(region, 60)
+      expect(region.bodies.indexOf(star)).toBeGreaterThanOrEqual(0)
+      expect(region.bodies.indexOf(id)).toBeGreaterThanOrEqual(0)
+      expect(massOf(region, id)).toBeCloseTo(target, 12)
+      expect(events.filter((e) => e.type === 'blackHoleCapture').length).toBe(0)
+      expect(capState(region).refusedBy.star.count).toBeGreaterThan(0)
+      expect(capState(region).refusedIds.has(region.bodies.id[region.bodies.indexOf(star)])).toBe(true)
+      expect(capState(region).ventedToVoid).toBe(0)
+    })
+  })
+
+  test('under decline a central hole below target still eats, and keeps the overshoot instead of venting it', () => {
+    withSmbh({ censusHz: CENSUS_EVERY_STEP, fullRule: 'decline' }, () => {
+      const region = makeRegion()
+      setCap(region, 2500)
+      const target = targetFor(0)
+      const id = addHole(region, target - 1)
+      idle(region, 1)
+      const star = feedStar(region, id)
+      idle(region, 2)
+      expect(region.bodies.indexOf(star)).toBe(-1)
+      expect(retainedOf(region, id)).toBeCloseTo(target + MEAL / 2 - 1, 6)
+      expect(capState(region).ventedToVoid).toBe(0)
+      expect(capState(region).eatenBy.centralBelow.count).toBe(1)
+      expect(capState(region).excessMax).toBeCloseTo(5, 6)
+    })
+  })
+
+  test('under decline a hole-hole merge into a capped central hole is accepted and nothing is vented', () => {
+    withSmbh({ censusHz: CENSUS_EVERY_STEP, fullRule: 'decline' }, () => {
+      const region = makeRegion(7)
+      setCap(region, 2500)
+      const target = targetFor(0)
+      const keep = addHole(region, target, 0, 0)
+      const lost = addHole(region, 40, 300, 0)
+      idle(region, 2)
+      expect(capState(region).central[keep]).toBe(true)
+      region.bodies.x[region.bodies.indexOf(lost)] = 2
+      const merged = idle(region, 3).flatMap((e) => (e.type === 'holesMerged' ? [e] : []))
+      expect(merged.length).toBe(1)
+      expect(region.bodies.indexOf(lost)).toBe(-1)
+      expect(massOf(region, keep)).toBeCloseTo(target + 40, 9)
+      expect(capState(region).ventedToVoid).toBe(0)
+    })
+  })
+
+  test('under decline no hole vents, and a non-central hole keeps its excess above the floor', () => {
+    withSmbh({ censusHz: CENSUS_EVERY_STEP, fullRule: 'decline' }, () => {
+      const region = makeRegion(8)
+      setCap(region, 2500)
+      const heavy = addHole(region, 300, 0, 0)
+      const inner = addHole(region, 200, 0, 16)
+      idle(region, 2)
+      expect(capState(region).central[heavy]).toBe(true)
+      expect(capState(region).central[inner]).toBe(false)
+      expect(massOf(region, heavy)).toBeCloseTo(300, 9)
+      expect(massOf(region, inner)).toBeCloseTo(200, 9)
+      expect(capState(region).ventedToVoid).toBe(0)
+    })
+  })
+
+  test('under decline the mass of refused stars stays in the galaxy: nothing is vented and total mass is conserved', () => {
+    withSmbh({ censusHz: CENSUS_EVERY_STEP, fullRule: 'decline' }, () => {
+      const region = makeRegion()
+      setCap(region, 2500)
+      const id = addHole(region, targetFor(0))
+      idle(region, 1)
+      const start = totalWithVented(region)
+      let added = 0
+      for (let k = 0; k < 20; k++) {
+        feedStar(region, id)
+        added += MEAL
+        idle(region, 12)
+      }
+      expect(capState(region).ventedToVoid).toBe(0)
+      expect(Math.abs(totalWithVented(region) - (start + added))).toBeLessThanOrEqual(1e-9 * (start + added))
     })
   })
 })

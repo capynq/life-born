@@ -2,7 +2,7 @@ import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, 
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { scaledCosmic } from '../src/features/world'
-import { capActive, capState } from '../src/features/blackHoleJets'
+import { capActive, capState, type CapState, type EaterClass, type Source } from '../src/features/blackHoleJets'
 import { enclosedFraction, HALOS_FEATURE_ID, haloRecords, type HaloRecord } from '../src/features/halos/model'
 import { BINARY_COMPONENT, type PairRecord } from '../src/features/binaries'
 import { lostCause } from '../src/systems/lost'
@@ -125,6 +125,12 @@ if (env.HALOS === '1') {
 }
 if (env.SMBH === '1') {
   Object.assign(SMBH, { enabled: true })
+}
+if (env.SMBH_RULE !== undefined) {
+  if (env.SMBH_RULE !== 'vent' && env.SMBH_RULE !== 'decline') {
+    throw new Error(`SMBH_RULE must be vent or decline, got ${env.SMBH_RULE}`)
+  }
+  Object.assign(SMBH, { fullRule: env.SMBH_RULE })
 }
 if (env.PLANET_SYSTEMS === '1') {
   Object.assign(PLANET_SYSTEMS, { enabled: true })
@@ -302,6 +308,7 @@ interface SeedResult {
   groupSamples: Map<number, GroupSample>
   haloSamples: Map<number, HaloSample>
   pairTime: number
+  capSplit: CapState | undefined
 }
 
 interface WorldMetrics {
@@ -474,6 +481,19 @@ interface HaloSample {
   starsEaten: number
   vented: number
   jetDust: number
+  probe: CentralProbe | undefined
+}
+
+interface CentralProbe {
+  hole: number
+  holeMass: number
+  distance: number
+  radius: number
+  stellar: number
+  target: number
+  host: number
+  central: boolean
+  records: number
 }
 
 interface PairRun {
@@ -518,7 +538,7 @@ function momentumOf(region: Region): Momentum {
   return { px, py, speed }
 }
 
-function heaviestHoleWithin(region: Region, x: number, y: number, radius: number): { mass: number; distance: number } | undefined {
+function heaviestHoleWithin(region: Region, x: number, y: number, radius: number): { id: number; mass: number; distance: number } | undefined {
   const { bodies } = region
   let best: { id: number; mass: number; distance: number } | undefined
   for (let i = 0; i < bodies.count; i++) {
@@ -556,6 +576,7 @@ function haloSampleOf(region: Region, p0: Momentum): HaloSample {
   const offsets: number[] = []
   let central = NaN
   let bestStellar = -1
+  let probe: CentralProbe | undefined
   for (const c of clumps) {
     const radius = c.rt ?? c.radius90
     const hole = heaviestHoleWithin(region, c.cx, c.cy, radius)
@@ -566,6 +587,7 @@ function haloSampleOf(region: Region, p0: Momentum): HaloSample {
     if (stellar > bestStellar) {
       bestStellar = stellar
       central = hole === undefined || stellar === 0 ? NaN : hole.mass / stellar
+      probe = hole === undefined ? undefined : centralProbeOf(region, hole, radius, stellar)
     }
   }
   return {
@@ -578,6 +600,22 @@ function haloSampleOf(region: Region, p0: Momentum): HaloSample {
     starsEaten: ledger.blackHoleAbsorbed,
     vented: ventedOf(region),
     jetDust: ledger.holeOutflowMass,
+    probe,
+  }
+}
+
+function centralProbeOf(region: Region, hole: { id: number; mass: number; distance: number }, radius: number, stellar: number): CentralProbe {
+  const state = capActive(region) ? capState(region) : undefined
+  return {
+    hole: hole.id,
+    holeMass: hole.mass,
+    distance: hole.distance,
+    radius,
+    stellar,
+    target: state?.targets[hole.id] ?? NaN,
+    host: state?.hosts[hole.id] ?? NaN,
+    central: state?.central[hole.id] === true,
+    records: haloRecords(region).length,
   }
 }
 
@@ -1235,6 +1273,7 @@ function runSeed(seed: number): SeedResult {
     groupSamples,
     haloSamples,
     pairTime: pairs.longest,
+    capSplit: capActive(region) ? structuredClone(capState(region)) : undefined,
   }
 }
 
@@ -1491,6 +1530,33 @@ function collisionLine(r: SeedResult): string {
   ].join('  ')
 }
 
+function capLines(r: SeedResult): string[] {
+  const c = r.capSplit
+  if (c === undefined) {
+    return []
+  }
+  const sources = Object.keys(c.ventBy) as Source[]
+  const classes = Object.keys(c.eatenBy) as EaterClass[]
+  const refusedCount = Object.values(c.refusedBy).reduce((sum, t) => sum + t.count, 0)
+  const refusedMass = Object.values(c.refusedBy).reduce((sum, t) => sum + t.mass, 0)
+  const eatenCount = classes.reduce((sum, k) => sum + c.eatenBy[k].count, 0)
+  const starMass = r.end.masses.star
+  const lines = [
+    `seed ${r.seed} vent-split total ${fmt(c.ventedToVoid)} x-star-mass ${fmt(c.ventedToVoid / starMass)} by-source ${sources.map((k) => `${k} ${fmt(c.ventBy[k])}`).join(' ')}`,
+    `seed ${r.seed} eaten-split total ${eatenCount} vs ledger ${r.ledger.blackHoleAbsorbed} by-class ${classes.map((k) => `${k} ${c.eatenBy[k].count} (${fmt(c.eatenBy[k].mass)})`).join(' ')}`,
+    `seed ${r.seed} refusals ${refusedCount} (${fmt(refusedCount / SIM_SECONDS)}/sim-s) bodies ${c.refusedIds.size} mass ${fmt(refusedMass)} excess-max ${fmt(c.excessMax)} by-class ${(Object.keys(c.refusedBy) as Array<keyof typeof c.refusedBy>).map((k) => `${k} ${c.refusedBy[k].count}`).join(' ')}`,
+  ]
+  for (const [t, s] of r.haloSamples) {
+    const p = s.probe
+    lines.push(
+      p === undefined
+        ? `seed ${r.seed} central-probe@${t} none`
+        : `seed ${r.seed} central-probe@${t} hole ${p.hole} mass ${fmt(p.holeMass)} target ${fmt(p.target)} host ${fmt(p.host)} stellar-in-radius ${fmt(p.stellar)} radius ${fmt(p.radius)} distance ${fmt(p.distance)} central ${p.central} records ${p.records} host-share ${fmt(p.holeMass / p.stellar)}`,
+    )
+  }
+  return lines
+}
+
 const HABITABLE_CLASSES: readonly string[] = ['ocean', 'temperate']
 const HOLE_BINS = [150, 400, 1000, 2500] as const
 
@@ -1647,13 +1713,16 @@ console.log(
   `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${scaledCosmic().dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
 )
 console.log(`knobs: ${knobSummary()}`)
-console.log(`switches: halos ${HALOS.enabled ? 'on' : 'off'} smbh ${SMBH.enabled ? 'on' : 'off'}`)
+console.log(`switches: halos ${HALOS.enabled ? 'on' : 'off'} smbh ${SMBH.enabled ? 'on' : 'off'} rule ${SMBH.fullRule}`)
 for (const seed of SEEDS) {
   const result = runSeed(seed)
   results.push(result)
   console.log(formatSeed(result))
   console.log(ledgerLine(result))
   console.log(collisionLine(result))
+  for (const line of capLines(result)) {
+    console.log(line)
+  }
   for (const record of result.records) {
     console.log(`lb-ledger ${JSON.stringify(recordJson(result, record))}`)
   }
