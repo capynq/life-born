@@ -1,4 +1,4 @@
-import { BINARY, GAME_SIM, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, STELLAR, WORLD } from '../config'
+import { BINARY, GAME_SIM, GRAVITY, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, STELLAR, WORLD } from '../config'
 import { accretionFeature } from '../features/accretion'
 import { BINARY_COMPONENT, binariesFeature, pairFrameOf } from '../features/binaries'
 import { STAR_GROWTH_ID } from '../features/accretion'
@@ -52,6 +52,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
       spin: options.spin,
       parallelMinMassive: options.parallelMinMassive,
     }),
+    blocks: GRAVITY.blockSteps ? { eta: GRAVITY.eta, maxRung: GRAVITY.maxRung, speedEta: GRAVITY.speedEta } : null,
   })
   const halos = options.halos ?? HALOS.enabled
   const capOn = options.smbh ?? options.halos ?? SMBH.enabled

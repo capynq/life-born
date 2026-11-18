@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, HALOS, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, SMBH, STAR_FORMATION, STAR_GROWTH, STELLAR, STRIP, WORLD } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, GRAVITY, HALOS, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, SMBH, STAR_FORMATION, STAR_GROWTH, STELLAR, STRIP, WORLD } from '../src/config'
 import type { Region } from '../src/engine/region'
 import { dustCap, dustCount } from '../src/features/dustCap'
 import { scaledCosmic } from '../src/features/world'
@@ -61,6 +61,12 @@ function override(name: string, target: object, key: string): void {
   }
 }
 
+if (env.BLOCK === '1') {
+  Object.assign(GRAVITY, { blockSteps: true })
+}
+override('ETA', GRAVITY, 'eta')
+override('MAXR', GRAVITY, 'maxRung')
+override('SPEED_ETA', GRAVITY, 'speedEta')
 override('STAR_HIT', ACCRETION, 'starHitScale')
 override('STAR_STICK', ACCRETION, 'starStick')
 override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')

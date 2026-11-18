@@ -59,6 +59,8 @@ export const STAR_GROWTH = {
 
 export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4, theta: 1.3 } as const
 
+export const GRAVITY = { blockSteps: false, eta: 0.25, maxRung: 2, speedEta: 0.25 }
+
 export const COSMIC = {
   radius: 1200,
   dmCount: 1000,

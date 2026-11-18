@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-import { ACCRETION, BINARY, COOLING, DUST_CAP, GAME_SIM, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, WORLD } from '../src/config'
+import { ACCRETION, BINARY, COOLING, DUST_CAP, GAME_SIM, GRAVITY, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, WORLD } from '../src/config'
 import { formatCheckpointLine, formatProfile, runProfile } from '../src/bench/profileRun'
 import { applyMatterEnv } from './matterEnv'
 
@@ -31,6 +31,14 @@ const DONE_TITLE = 'profile-done'
 const FAILED_TITLE = 'profile-failed'
 const WAIT_MS = 15 * 60 * 1000
 
+if (process.env.BLOCK === '1') {
+  Object.assign(GRAVITY, {
+    blockSteps: true,
+    eta: Number(process.env.ETA ?? GRAVITY.eta),
+    maxRung: Number(process.env.MAXR ?? GRAVITY.maxRung),
+    speedEta: Number(process.env.SPEED_ETA ?? GRAVITY.speedEta),
+  })
+}
 if (process.env.PLANET_SYSTEMS === '0') {
   Object.assign(PLANET_SYSTEMS, { enabled: false })
 }

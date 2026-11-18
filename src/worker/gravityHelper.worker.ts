@@ -24,13 +24,14 @@ scope.onmessage = (event: MessageEvent<HelperInit>): void => {
       return
     }
     try {
-      solver.solveLeaves(
+      solver.solveRange(
         ctrl[CTRL.CHUNK + 2 * index],
         ctrl[CTRL.CHUNK + 2 * index + 1],
         params[0],
         params[1],
         view.outAx,
         view.outAy,
+        Atomics.load(ctrl, CTRL.MODE) !== 0,
       )
     } catch {
       Atomics.store(ctrl, CTRL.FAILED, 1)

@@ -7,6 +7,7 @@ export interface SharedView {
   tree: SharedTreeArrays
   outAx: Float64Array
   outAy: Float64Array
+  due: Uint8Array
 }
 
 export interface HelperInit {
@@ -20,7 +21,7 @@ export interface HelperInit {
 
 export const MAX_HELPERS = 9
 export const DEFAULT_SPIN_LIMIT = 0
-export const CTRL = { SEQ: 0, DONE: 1, READY: 2, FAILED: 3, STOP: 4, CHUNK: 8 } as const
+export const CTRL = { SEQ: 0, DONE: 1, READY: 2, FAILED: 3, STOP: 4, MODE: 5, CHUNK: 8 } as const
 const CTRL_LENGTH = CTRL.CHUNK + 2 * MAX_HELPERS
 const START_LIMIT_MS = 10000
 const WAIT_LIMIT_MS = 10000
@@ -107,7 +108,7 @@ export class GravityPool {
     return Atomics.load(this.ctrl, CTRL.READY) >= this.helpers
   }
 
-  run(solver: BarnesHutGravity, G: number, eps2: number): boolean {
+  run(solver: BarnesHutGravity, G: number, eps2: number, dueMode = false): boolean {
     if (!this.alive || !solver.matches(this.view)) {
       return false
     }
@@ -125,11 +126,12 @@ export class GravityPool {
     }
     this.params[0] = G
     this.params[1] = eps2
+    Atomics.store(ctrl, CTRL.MODE, dueMode ? 1 : 0)
     Atomics.store(ctrl, CTRL.DONE, 0)
     Atomics.add(ctrl, CTRL.SEQ, 1)
     Atomics.notify(ctrl, CTRL.SEQ)
     this.dispatches++
-    solver.solveLeaves(bounds[0], bounds[1], G, eps2, this.view.outAx, this.view.outAy)
+    solver.solveRange(bounds[0], bounds[1], G, eps2, this.view.outAx, this.view.outAy, dueMode)
     if (!this.awaitDone() || Atomics.load(ctrl, CTRL.FAILED) !== 0) {
       this.alive = false
       return false

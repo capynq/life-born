@@ -74,6 +74,10 @@ function sharedInt32(length: number): Int32Array {
   return new Int32Array(new SharedArrayBuffer(length * Int32Array.BYTES_PER_ELEMENT))
 }
 
+function sharedUint8(length: number): Uint8Array {
+  return new Uint8Array(new SharedArrayBuffer(length))
+}
+
 function sharedUint32(length: number): Uint32Array {
   return new Uint32Array(new SharedArrayBuffer(length * Uint32Array.BYTES_PER_ELEMENT))
 }
@@ -120,6 +124,7 @@ export class BarnesHutGravity implements GravitySolver {
   private sortedM: Float64Array = new Float64Array(0)
   private outAx: Float64Array = new Float64Array(0)
   private outAy: Float64Array = new Float64Array(0)
+  private dueBuffer: Uint8Array = new Uint8Array(0)
   private readonly histogram = new Uint32Array(RADIX_BUCKETS)
   private readonly stack = new Int32Array(STACK_SIZE)
   private gatherX: Float64Array = new Float64Array(0)
@@ -148,6 +153,7 @@ export class BarnesHutGravity implements GravitySolver {
       this.ensureBodies(SHARED_BODY_CAPACITY)
       this.outAx = sharedFloat64(SHARED_BODY_CAPACITY)
       this.outAy = sharedFloat64(SHARED_BODY_CAPACITY)
+      this.dueBuffer = sharedUint8(SHARED_BODY_CAPACITY)
     }
   }
 
@@ -179,7 +185,7 @@ export class BarnesHutGravity implements GravitySolver {
       sortedM: this.sortedM,
       order: this.orderA,
     }
-    return { theta: this.theta, quadrupole: this.quadrupole, leafSize: this.leafSize, tree, outAx: this.outAx, outAy: this.outAy }
+    return { theta: this.theta, quadrupole: this.quadrupole, leafSize: this.leafSize, tree, outAx: this.outAx, outAy: this.outAy, due: this.dueBuffer }
   }
 
   adoptShared(view: SharedView): void {
@@ -205,6 +211,7 @@ export class BarnesHutGravity implements GravitySolver {
     this.bodyCapacity = t.sortedX.length
     this.outAx = view.outAx
     this.outAy = view.outAy
+    this.dueBuffer = view.due
     this.growScratch(this.nodeCapacity)
   }
 
@@ -229,13 +236,102 @@ export class BarnesHutGravity implements GravitySolver {
       t.sortedM === this.sortedM &&
       t.order === this.orderA &&
       view.outAx === this.outAx &&
-      view.outAy === this.outAy
+      view.outAy === this.outAy &&
+      view.due === this.dueBuffer
     )
   }
 
   compute(b: Bodies, G: number, softening: number): void {
     this.build(b)
     this.evaluate(b, G, softening)
+  }
+
+  computeDue(b: Bodies, G: number, softening: number, mask: Uint8Array, ax: Float64Array, ay: Float64Array): void {
+    this.stageDue(b.count, mask)
+    this.build(b)
+    this.evaluateDue(b, G, softening, ax, ay)
+  }
+
+  solveRange(from: number, to: number, G: number, eps2: number, ax: Float64Array, ay: Float64Array, dueMode: boolean): void {
+    if (dueMode) {
+      this.solveLeavesDue(from, to, G, eps2, ax, ay, this.dueBuffer)
+      return
+    }
+    this.solveLeaves(from, to, G, eps2, ax, ay)
+  }
+
+  private stageDue(n: number, mask: Uint8Array): void {
+    if (this.dueBuffer.length < n) {
+      this.dueBuffer = new Uint8Array(n)
+    }
+    this.dueBuffer.set(mask.subarray(0, n))
+  }
+
+  private evaluateDue(b: Bodies, G: number, softening: number, ax: Float64Array, ay: Float64Array): void {
+    const n = b.count
+    const { x, y, mass } = b
+    const due = this.dueBuffer
+    const eps2 = softening * softening
+    const m = this.massiveCount
+    this.lastInteractions = 0
+    if (m > 0) {
+      let dueMassive = 0
+      for (let p = 0; p < m; p++) {
+        if (due[this.orderA[p]] !== 0) {
+          dueMassive++
+        }
+      }
+      if (this.pool !== null && dueMassive >= this.parallelMinMassive / 2 && n <= this.outAx.length && this.pool.run(this, G, eps2, true)) {
+        const outAx = this.outAx
+        const outAy = this.outAy
+        const order = this.orderA
+        for (let p = 0; p < m; p++) {
+          const i = order[p]
+          if (due[i] !== 0) {
+            ax[i] = outAx[i]
+            ay[i] = outAy[i]
+          }
+        }
+        for (let l = 0; l < this.leafCount; l++) {
+          this.lastInteractions += this.leafCost[l]
+        }
+      } else {
+        this.solveLeavesDue(0, this.leafCount, G, eps2, ax, ay, due)
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      if (due[i] !== 0 && !(mass[i] > 0)) {
+        this.walk(x[i], x[i], y[i], y[i])
+        this.gather()
+        this.lastInteractions += this.listNodeCount + this.rangeBodyCount
+        this.accumulate(x[i], y[i], -1, G, eps2)
+        ax[i] = this.accX
+        ay[i] = this.accY
+      }
+    }
+  }
+
+  private solveLeavesDue(from: number, to: number, G: number, eps2: number, ax: Float64Array, ay: Float64Array, mask: Uint8Array): void {
+    const order = this.orderA
+    for (let l = from; l < to; l++) {
+      const leaf = this.leafNodes[l]
+      const start = this.nodeStart[leaf]
+      const end = this.nodeEnd[leaf]
+      let active = false
+      for (let p = start; p < end; p++) {
+        if (mask[order[p]] !== 0) {
+          active = true
+          break
+        }
+      }
+      if (!active) {
+        this.leafCost[l] = 0
+        continue
+      }
+      const cost = this.solveGroup(start, end, G, eps2, ax, ay, order, mask)
+      this.leafCost[l] = cost
+      this.lastInteractions += cost
+    }
   }
 
   build(b: Bodies): void {
@@ -543,7 +639,7 @@ export class BarnesHutGravity implements GravitySolver {
       }
     } else {
       for (let p = 0; p < m; p++) {
-        this.lastInteractions += this.solveGroup(p, p + 1, G, eps2, ax, ay, order)
+        this.lastInteractions += this.solveGroup(p, p + 1, G, eps2, ax, ay, order, null)
       }
     }
     for (let i = 0; i < n; i++) {
@@ -562,13 +658,22 @@ export class BarnesHutGravity implements GravitySolver {
     const order = this.orderA
     for (let l = from; l < to; l++) {
       const leaf = this.leafNodes[l]
-      const cost = this.solveGroup(this.nodeStart[leaf], this.nodeEnd[leaf], G, eps2, ax, ay, order)
+      const cost = this.solveGroup(this.nodeStart[leaf], this.nodeEnd[leaf], G, eps2, ax, ay, order, null)
       this.leafCost[l] = cost
       this.lastInteractions += cost
     }
   }
 
-  private solveGroup(start: number, end: number, G: number, eps2: number, ax: Float64Array, ay: Float64Array, order: Int32Array): number {
+  private solveGroup(
+    start: number,
+    end: number,
+    G: number,
+    eps2: number,
+    ax: Float64Array,
+    ay: Float64Array,
+    order: Int32Array,
+    mask: Uint8Array | null,
+  ): number {
     const xs = this.sortedX
     const ys = this.sortedY
     let minX = Infinity
@@ -583,12 +688,18 @@ export class BarnesHutGravity implements GravitySolver {
     }
     this.walk(minX, maxX, minY, maxY)
     this.gather()
+    let count = 0
     for (let p = start; p < end; p++) {
+      const i = order[p]
+      if (mask !== null && mask[i] === 0) {
+        continue
+      }
       this.accumulate(xs[p], ys[p], p, G, eps2)
-      ax[order[p]] = this.accX
-      ay[order[p]] = this.accY
+      ax[i] = this.accX
+      ay[i] = this.accY
+      count++
     }
-    return (this.listNodeCount + this.rangeBodyCount) * (end - start)
+    return (this.listNodeCount + this.rangeBodyCount) * count
   }
 
   private gather(): void {

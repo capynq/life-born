@@ -86,6 +86,16 @@ export class Bodies {
   water: Float64Array
   tilt: Float64Array
   spin: Float64Array
+  rung: Uint8Array
+  lastStep: Float64Array
+  nextStep: Float64Array
+  heldX: Float64Array
+  heldY: Float64Array
+  evalMass: Float64Array
+  evalKind: Uint8Array
+  kickVx: Float64Array
+  kickVy: Float64Array
+  touched: Uint8Array
 
   private nextId = 1
   private slotKeys = new Uint32Array(MIN_SLOT_TABLE)
@@ -110,6 +120,16 @@ export class Bodies {
     this.water = new Float64Array(this.capacity)
     this.tilt = new Float64Array(this.capacity)
     this.spin = new Float64Array(this.capacity)
+    this.rung = new Uint8Array(this.capacity)
+    this.lastStep = new Float64Array(this.capacity)
+    this.nextStep = new Float64Array(this.capacity)
+    this.heldX = new Float64Array(this.capacity)
+    this.heldY = new Float64Array(this.capacity)
+    this.evalMass = new Float64Array(this.capacity)
+    this.evalKind = new Uint8Array(this.capacity)
+    this.kickVx = new Float64Array(this.capacity)
+    this.kickVy = new Float64Array(this.capacity)
+    this.touched = new Uint8Array(this.capacity)
   }
 
   add(init: BodyInit): number {
@@ -134,6 +154,16 @@ export class Bodies {
     this.water[i] = init.water ?? 0
     this.tilt[i] = init.tilt ?? 0
     this.spin[i] = init.spin ?? 0
+    this.rung[i] = 0
+    this.lastStep[i] = 0
+    this.nextStep[i] = 0
+    this.heldX[i] = 0
+    this.heldY[i] = 0
+    this.evalMass[i] = init.mass
+    this.evalKind[i] = init.kind
+    this.kickVx[i] = this.vx[i]
+    this.kickVy[i] = this.vy[i]
+    this.touched[i] = 0
     this.setSlot(id, i)
     this.count = i + 1
     return id
@@ -258,6 +288,16 @@ export class Bodies {
     this.water = fit<Float64Array>('water')
     this.tilt = fit<Float64Array>('tilt')
     this.spin = fit<Float64Array>('spin')
+    this.rung = s.arrays.rung ? fit<Uint8Array>('rung') : new Uint8Array(capacity)
+    this.lastStep = s.arrays.lastStep ? fit<Float64Array>('lastStep') : new Float64Array(capacity)
+    this.nextStep = s.arrays.nextStep ? fit<Float64Array>('nextStep') : new Float64Array(capacity)
+    this.heldX = s.arrays.heldX ? fit<Float64Array>('heldX') : new Float64Array(capacity)
+    this.heldY = s.arrays.heldY ? fit<Float64Array>('heldY') : new Float64Array(capacity)
+    this.evalMass = s.arrays.evalMass ? fit<Float64Array>('evalMass') : fitColumn(this.mass, capacity, s.count)
+    this.evalKind = s.arrays.evalKind ? fit<Uint8Array>('evalKind') : fitColumn(this.kind, capacity, s.count)
+    this.kickVx = s.arrays.kickVx ? fit<Float64Array>('kickVx') : fitColumn(this.vx, capacity, s.count)
+    this.kickVy = s.arrays.kickVy ? fit<Float64Array>('kickVy') : fitColumn(this.vy, capacity, s.count)
+    this.touched = s.arrays.touched ? fit<Uint8Array>('touched') : new Uint8Array(capacity)
     this.capacity = capacity
     this.count = s.count
     this.nextId = s.nextId
@@ -359,6 +399,16 @@ export class Bodies {
       ['water', this.water],
       ['tilt', this.tilt],
       ['spin', this.spin],
+      ['rung', this.rung],
+      ['lastStep', this.lastStep],
+      ['nextStep', this.nextStep],
+      ['heldX', this.heldX],
+      ['heldY', this.heldY],
+      ['evalMass', this.evalMass],
+      ['evalKind', this.evalKind],
+      ['kickVx', this.kickVx],
+      ['kickVy', this.kickVy],
+      ['touched', this.touched],
     ]
   }
 
@@ -384,6 +434,16 @@ export class Bodies {
     this.water = resize(this.water)
     this.tilt = resize(this.tilt)
     this.spin = resize(this.spin)
+    this.kickVx = resize(this.kickVx)
+    this.kickVy = resize(this.kickVy)
+    this.touched = resize(this.touched)
+    this.rung = resize(this.rung)
+    this.lastStep = resize(this.lastStep)
+    this.nextStep = resize(this.nextStep)
+    this.heldX = resize(this.heldX)
+    this.heldY = resize(this.heldY)
+    this.evalMass = resize(this.evalMass)
+    this.evalKind = resize(this.evalKind)
     this.capacity = newCapacity
   }
 }

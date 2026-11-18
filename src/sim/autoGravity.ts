@@ -1,6 +1,6 @@
 import { BarnesHutGravity } from './barnesHut'
 import type { Bodies } from './bodies'
-import { DirectGravity, type GravitySolver } from './gravity'
+import { DirectGravity, dueDirect, type GravitySolver } from './gravity'
 import { GravityPool, canUseGravityPool } from './gravityPool'
 
 export const TREE_THRESHOLD = 450
@@ -55,6 +55,16 @@ export class AutoGravity implements GravitySolver {
     this.tree.attachPool(null)
     this.pool?.close()
     this.pool = null
+  }
+
+  computeDue(b: Bodies, G: number, softening: number, mask: Uint8Array, ax: Float64Array, ay: Float64Array): void {
+    if (massiveCount(b) < this.threshold) {
+      this.lastMode = 'direct'
+      dueDirect(b, G, softening, mask, ax, ay)
+    } else {
+      this.lastMode = 'tree'
+      this.tree.computeDue(b, G, softening, mask, ax, ay)
+    }
   }
 
   compute(b: Bodies, G: number, softening: number): void {
