@@ -221,7 +221,10 @@ export const SMBH = {
   friction: 0,
   frictionMass: 300,
   shockCooling: 1,
-  fullRule: 'vent' as 'vent' | 'decline',
+  fullRule: 'vent' as 'vent' | 'decline' | 'feedback',
+  rainTime: 60,
+  rainDistance: 700,
+  rainSpread: 0.08,
 } as const
 
 export const TDE = { hillsMass: 400 } as const

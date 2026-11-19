@@ -26,6 +26,7 @@ export interface UniverseOptions {
   envelopeEscapes: boolean
   bhRule: 'vent' | 'decline'
   spin: number | null
+  quasar?: boolean
 }
 
 export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
@@ -34,11 +35,14 @@ export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'envelopeEscapes',
   'halos',
   'keepBirthMass',
+  'quasar',
   'scale',
   'smbh',
   'spin',
   'voidContrast',
 ]
+
+const OMITTED_WHEN: Partial<Pick<UniverseOptions, 'quasar'>> = { quasar: false }
 
 function hashText(text: string): number {
   let h = 0x811c9dc5
@@ -51,6 +55,9 @@ function hashText(text: string): number {
 export function universeKey(seed: number, options: UniverseOptions): string {
   const canonical: Record<string, unknown> = {}
   for (const key of [...UNIVERSE_OPTION_KEYS].sort()) {
+    if (key in OMITTED_WHEN && options[key] === OMITTED_WHEN[key as keyof typeof OMITTED_WHEN]) {
+      continue
+    }
     canonical[key] = options[key]
   }
   return `${seed}.${hashText(JSON.stringify(canonical)).toString(16).padStart(8, '0')}`

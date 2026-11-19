@@ -1,4 +1,4 @@
-import { BLACK_HOLE, DUST_CAP, SMBH } from '../config'
+import { BLACK_HOLE, COSMIC, DUST_CAP, INFLOW, LIMITS, SMBH } from '../config'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind, radiusFor } from '../sim/bodies'
@@ -9,6 +9,7 @@ import { noteOutflow } from './starLedger'
 declare module '../engine/events' {
   interface EventMap {
     blackHoleJet: { id: number; x: number; y: number; angle: number; mass: number }
+    quasarWind: { holeId: number; mass: number; meals: number; x: number; y: number; time: number }
   }
 }
 
@@ -16,7 +17,18 @@ export interface JetState {
   owed: Record<number, number>
 }
 
+export interface HotHalo {
+  held: Record<number, number>
+  due: Record<number, number>
+  window: Record<number, Tally>
+  blown: number
+  rained: number
+  parcels: number
+}
+
 export const SMBH_FEATURE_ID = 'smbh'
+export const QUASAR_ID = 'quasarFeedback'
+const HOT_ID = 'quasarHotHalo'
 
 export const VICTIM_CLASSES = ['star', 'dust', 'darkMatter', 'compact', 'other'] as const
 export type VictimClass = (typeof VICTIM_CLASSES)[number]
@@ -107,8 +119,39 @@ export function atCapOf(region: Region, id: number): boolean {
   return isCapped(region, id) && retainedOf(region, id) >= capTargetOf(region, id) - VENT_EPSILON
 }
 
+export function feedbackOn(region: Region): boolean {
+  return region.featureState[QUASAR_ID] === true || SMBH.fullRule === 'feedback'
+}
+
+export function hotHalo(region: Region): HotHalo {
+  return region.state<HotHalo>(HOT_ID, () => ({ held: {}, due: {}, window: {}, blown: 0, rained: 0, parcels: 0 }))
+}
+
+export function hotHeld(region: Region): number {
+  if (!Object.hasOwn(region.featureState, HOT_ID)) {
+    return 0
+  }
+  return Object.values(hotHalo(region).held).reduce((sum, mass) => sum + mass, 0)
+}
+
 export function grossOf(region: Region, id: number): number {
   return region.bodies.mass[region.bodies.indexOf(id)] + (capState(region).ventedFrom[id] ?? 0)
+}
+
+function moveHot(hot: HotHalo, keepId: number, lostId: number): void {
+  if (hot.held[lostId] !== undefined) {
+    hot.held[keepId] = (hot.held[keepId] ?? 0) + hot.held[lostId]
+    hot.due[keepId] = (hot.due[keepId] ?? 0) + (hot.due[lostId] ?? 0)
+  }
+  const lost = hot.window[lostId]
+  if (lost !== undefined) {
+    const kept = (hot.window[keepId] ??= emptyTally())
+    kept.count += lost.count
+    kept.mass += lost.mass
+  }
+  delete hot.held[lostId]
+  delete hot.due[lostId]
+  delete hot.window[lostId]
 }
 
 export function noteMergedHole(region: Region, keepId: number, victimId: number, mass: number): void {
@@ -118,6 +161,9 @@ export function noteMergedHole(region: Region, keepId: number, victimId: number,
   delete state.merged[victimId]
   state.ventedFrom[keepId] = (state.ventedFrom[keepId] ?? 0) + (state.ventedFrom[victimId] ?? 0)
   delete state.ventedFrom[victimId]
+  if (feedbackOn(region)) {
+    moveHot(hotHalo(region), keepId, victimId)
+  }
 }
 
 function owedShare(region: Region, keepId: number, keepKind: number, mass: number): number {
@@ -275,7 +321,8 @@ export function ventSurplus(region: Region, id: number, source: Source, meal: nu
     return
   }
   const state = capState(region)
-  if (SMBH.fullRule === 'decline') {
+  const feedback = feedbackOn(region)
+  if (!feedback && SMBH.fullRule === 'decline') {
     state.excessMax = Math.max(state.excessMax, retainedOf(region, id) - capTargetOf(region, id))
     return
   }
@@ -290,9 +337,128 @@ export function ventSurplus(region: Region, id: number, source: Source, meal: nu
   bodies.mass[hole] = kept
   bodies.radius[hole] = radiusFor(Kind.BlackHole, kept)
   region.markAccelDirty()
-  state.ventedToVoid += surplus
+  if (feedback) {
+    holdHot(region, id, surplus)
+  } else {
+    state.ventedToVoid += surplus
+  }
   state.ventedFrom[id] = (state.ventedFrom[id] ?? 0) + surplus
   const fromMeal = Math.min(surplus, meal)
   state.ventBy[source] += fromMeal
   state.ventBy.census += surplus - fromMeal
+}
+
+function holdHot(region: Region, id: number, mass: number): void {
+  const hot = hotHalo(region)
+  hot.held[id] = (hot.held[id] ?? 0) + mass
+  hot.blown += mass
+  const tally = (hot.window[id] ??= emptyTally())
+  tally.count++
+  tally.mass += mass
+}
+
+function enclosedMass(region: Region, hole: number, reach: number): number {
+  const { bodies } = region
+  const hx = bodies.x[hole]
+  const hy = bodies.y[hole]
+  let total = 0
+  for (let j = 0; j < bodies.count; j++) {
+    const dx = bodies.x[j] - hx
+    const dy = bodies.y[j] - hy
+    if (dx * dx + dy * dy <= reach * reach) {
+      total += bodies.mass[j]
+    }
+  }
+  return total
+}
+
+function rainAround(region: Region, hole: number, parcels: number): void {
+  const { bodies } = region
+  const reach = SMBH.rainDistance
+  const circular = Math.sqrt((region.config.G * enclosedMass(region, hole, reach)) / reach)
+  const inward = INFLOW.boundFactor * circular
+  const swirl = INFLOW.spinFactor * circular
+  const hx = bodies.x[hole]
+  const hy = bodies.y[hole]
+  const hvx = bodies.vx[hole]
+  const hvy = bodies.vy[hole]
+  const stream = TWO_PI * region.rng.next()
+  for (let k = 0; k < parcels; k++) {
+    const angle = stream + SMBH.rainSpread * region.rng.gaussian()
+    const c = Math.cos(angle)
+    const s = Math.sin(angle)
+    region.addBody({ kind: Kind.Dust, x: hx + reach * c, y: hy + reach * s, vx: hvx - c * inward - s * swirl, vy: hvy - s * inward + c * swirl, mass: COSMIC.gasMass })
+  }
+}
+
+function withholdInflow(region: Region, parcels: number): void {
+  const inflow = region.featureState.inflow as { accumulator: number } | undefined
+  if (inflow !== undefined) {
+    inflow.accumulator -= parcels
+  }
+}
+
+function heaviestHole(region: Region): number {
+  const { bodies } = region
+  let best = -1
+  for (let i = 0; i < bodies.count; i++) {
+    if (bodies.kind[i] === Kind.BlackHole && (best < 0 || bodies.mass[i] > bodies.mass[best])) {
+      best = i
+    }
+  }
+  return best
+}
+
+/* a full hole's surplus joins its galaxy's hot halo, gas too hot to draw as grains; it cools back as streams that fall in from rainDistance, and each returned parcel replaces one inflow parcel */
+export function quasarCensus(region: Region, dt: number): void {
+  const { bodies } = region
+  const hot = hotHalo(region)
+  for (const key of Object.keys(hot.window)) {
+    const id = Number(key)
+    const hole = bodies.indexOf(id)
+    const tally = hot.window[id]
+    if (hole >= 0) {
+      region.events.emit('quasarWind', { holeId: id, mass: tally.mass, meals: tally.count, x: bodies.x[hole], y: bodies.y[hole], time: region.time })
+    }
+    delete hot.window[id]
+  }
+  for (const key of Object.keys(hot.held)) {
+    const id = Number(key)
+    const hole = bodies.indexOf(id)
+    if (hole >= 0 && bodies.kind[hole] === Kind.BlackHole) {
+      continue
+    }
+    const heir = heaviestHole(region)
+    if (heir >= 0) {
+      moveHot(hot, bodies.id[heir], id)
+    }
+  }
+  const fade = 1 - Math.exp(-dt / SMBH.rainTime)
+  let room = Math.min(headroom(region), LIMITS.maxBodies - bodies.count)
+  for (const key of Object.keys(hot.held)) {
+    const id = Number(key)
+    const hole = bodies.indexOf(id)
+    if (hole < 0) {
+      continue
+    }
+    const held = hot.held[id]
+    const due = Math.min(held, (hot.due[id] ?? 0) + held * fade)
+    const parcels = Math.max(0, Math.min(Math.floor(due / COSMIC.gasMass), room))
+    const mass = parcels * COSMIC.gasMass
+    hot.due[id] = due - mass
+    if (held <= VENT_EPSILON) {
+      delete hot.held[id]
+      delete hot.due[id]
+      continue
+    }
+    if (parcels === 0) {
+      continue
+    }
+    rainAround(region, hole, parcels)
+    room -= parcels
+    hot.held[id] = held - mass
+    hot.rained += mass
+    hot.parcels += parcels
+    withholdInflow(region, parcels)
+  }
 }

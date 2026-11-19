@@ -62,8 +62,8 @@ if (process.env.SMBH === '1' || process.env.SMBH === '0') {
   Object.assign(SMBH, { enabled: process.env.SMBH === '1' })
 }
 if (process.env.SMBH_RULE !== undefined) {
-  if (process.env.SMBH_RULE !== 'vent' && process.env.SMBH_RULE !== 'decline') {
-    throw new Error(`SMBH_RULE must be vent or decline, got ${process.env.SMBH_RULE}`)
+  if (process.env.SMBH_RULE !== 'vent' && process.env.SMBH_RULE !== 'decline' && process.env.SMBH_RULE !== 'feedback') {
+    throw new Error(`SMBH_RULE must be vent, decline or feedback, got ${process.env.SMBH_RULE}`)
   }
   Object.assign(SMBH, { fullRule: process.env.SMBH_RULE })
 }

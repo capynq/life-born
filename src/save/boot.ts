@@ -1,5 +1,5 @@
 import { BINARY, HALOS, SMBH, STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
-import { parseBhRule, parseBinaries, parseBirthMass, parseEnvelope, parseHalos, parseParams, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
+import { parseBhRule, parseBinaries, parseBirthMass, parseEnvelope, parseHalos, parseParams, parseQuasar, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
 import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
 
 export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord }
@@ -13,8 +13,9 @@ export function configUniverseDefaults(): UniverseOptions {
     smbh: SMBH.enabled,
     keepBirthMass: STAR_GROWTH.keepBirthMass,
     envelopeEscapes: STELLAR.envelopeEscapes,
-    bhRule: SMBH.fullRule,
+    bhRule: SMBH.fullRule === 'decline' ? 'decline' : 'vent',
     spin: null,
+    quasar: false,
   }
 }
 
@@ -31,6 +32,7 @@ export function optionsFromSearch(search: string, defaults: UniverseOptions): Un
     envelopeEscapes: parseEnvelope(search) ?? defaults.envelopeEscapes,
     bhRule: parseBhRule(search) ?? defaults.bhRule,
     spin: parseSpin(search) ?? defaults.spin,
+    quasar: parseQuasar(search) ?? defaults.quasar ?? false,
   }
 }
 

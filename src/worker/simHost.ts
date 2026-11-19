@@ -13,6 +13,7 @@ import { haloFeature, haloFrame } from '../features/halos'
 import { pressureFeature } from '../features/pressure'
 import { inflowFeature } from '../features/inflow'
 import { starFormationFeature } from '../features/starFormation'
+import { QUASAR_ID } from '../features/blackHoleJets'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { fillHoleStates, smbhFeature } from '../features/smbh'
 import { NO_ROGUE, planetSystemsFeature, recordOf } from '../features/planetSystems'
@@ -35,6 +36,7 @@ export interface GameRegionOptions {
   smbh?: boolean
   keepBirthMass?: boolean
   envelopeEscapes?: boolean
+  quasar?: boolean
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -90,6 +92,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     region.state(STAR_GROWTH_ID, () => true)
   }
   region.state(ENVELOPE_ESCAPES_ID, () => options.envelopeEscapes ?? STELLAR.envelopeEscapes)
+  if (options.quasar === true) {
+    region.state(QUASAR_ID, () => true)
+  }
   return region
 }
 
@@ -107,6 +112,7 @@ export interface SimHostOptions {
   keepBirthMass?: boolean
   envelopeEscapes?: boolean
   bhRule?: 'vent' | 'decline'
+  quasar?: boolean
   resume?: ResumeState
   autosaveMs?: number
 }
@@ -350,6 +356,7 @@ export class SimHost {
       smbh: options.smbh,
       keepBirthMass: options.keepBirthMass,
       envelopeEscapes: options.envelopeEscapes,
+      quasar: options.quasar,
     })
     if (options.bhRule !== undefined) {
       Object.assign(SMBH, { fullRule: options.bhRule })

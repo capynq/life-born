@@ -4,7 +4,7 @@ import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
 import { friendsOfFriends } from '../sim/fof'
-import { atCapOf, capActive, capState, grossOf, noteMergedHole, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
+import { atCapOf, capActive, capState, feedbackOn, grossOf, noteMergedHole, quasarCensus, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
 import { frictionKick, frictionRate, haloRecords } from './halos/model'
 
 export const HOLE_STATE = {
@@ -211,6 +211,9 @@ function runCensus(region: Region): void {
   state.centralLog.push([region.time, Object.values(central).filter((flag) => flag).length])
   for (const index of holes) {
     ventSurplus(region, bodies.id[index], 'census', 0)
+  }
+  if (feedbackOn(region)) {
+    quasarCensus(region, 1 / SMBH.censusHz)
   }
 }
 
