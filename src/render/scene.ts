@@ -3,7 +3,7 @@ import { namedVisible } from '../names/namedSystem'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { CLOUD_FACTOR, CloudLayer, type NebulaeLevel } from './cloudLayer'
-import { FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, reddened, redshiftTint, type FirstLightPose, type OpeningLook } from './opening'
+import { FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, shiftedTint, type FirstLightPose, type OpeningLook } from './opening'
 import { NEAR_FLOOR_ZOOM, systemViewAlpha, type Camera } from './camera'
 import { MIN_MEMBERS } from '../galaxies/cluster'
 import type { Galaxy } from '../galaxies/tracker'
@@ -64,6 +64,7 @@ export interface SceneState {
   opening?: OpeningLook
   firstLight?: FirstLightPose
   redshift?: number
+  borderFade?: number
 }
 
 const FIRST_LIGHT_STAR_EMIT = 2
@@ -285,7 +286,7 @@ export class SceneRenderer {
     if (starAlpha < 1 && state.galaxies !== undefined) {
       this.drawGlows(state.galaxies, camera, 1 - starAlpha, clouds, state.redshift)
     }
-    this.borders.draw(fb, camera, galaxyBorderFade(alpha) * starAlpha)
+    this.borders.draw(fb, camera, galaxyBorderFade(alpha) * starAlpha * (state.borderFade ?? 1))
     this.drawSystemFronts(camera, state, alpha, close)
     if (state.close !== undefined) {
       drawCloseScene(fb, state.close, close)
@@ -529,7 +530,7 @@ export class SceneRenderer {
       const amount = mix * GLOW_GAIN * Math.log1p(g.stellarMass / GLOW_MASS_REF)
       const base = g.morph === 'ELLIPTICAL' ? WARM_WHITE : BLUER_WHITE
       if (clouds !== null) {
-        const tint = redshift === undefined ? base : reddened(base, redshiftTint(Math.hypot(g.cx - camera.x, g.cy - camera.y), redshift))
+        const tint = redshift === undefined ? base : shiftedTint(base, Math.hypot(g.cx - camera.x, g.cy - camera.y), redshift)
         clouds.depositBlob(cx / CLOUD_FACTOR, cy / CLOUD_FACTOR, sigma / CLOUD_FACTOR, tint[0], tint[1], tint[2], amount)
       } else {
         this.dotGlow(cx, cy, sigma, amount)

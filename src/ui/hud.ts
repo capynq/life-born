@@ -22,6 +22,7 @@ export interface HudInfo {
   stepMs: number
   darkMatter: boolean
   scale?: number
+  scaleNote?: string
 }
 
 export const STATS_KEY = 'lifeborn.stats'
@@ -33,7 +34,10 @@ const DUST_FLASH_MS = 1500
 const SCALE_INTERVAL_MS = 1000
 export const SCALE_TIP = 'How much space has stretched since the Big Bang'
 
-export function scaleReadout(scale: number): string {
+export function scaleReadout(scale: number, note?: string): string {
+  if (note !== undefined) {
+    return `Space ×${scale.toFixed(1)} · ${note}`
+  }
   return `Space ×${scale.toFixed(1)} since the beginning`
 }
 
@@ -243,7 +247,7 @@ export class Hud {
       this.space.hidden = !started || info.scale === undefined
       if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {
         this.spaceWritten = now
-        this.space.textContent = scaleReadout(info.scale)
+        this.space.textContent = scaleReadout(info.scale, info.scaleNote)
       }
     }
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`

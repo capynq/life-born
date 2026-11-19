@@ -51,7 +51,7 @@ import type { FrameData, WorkerSave } from './worker/protocol'
 import type { FeedRecord } from './worker/feed'
 import { Hud } from './ui/hud'
 import { attachInput, startsUniverse } from './ui/input'
-import { parseParams, parseThreads, syncSeedUrl } from './ui/params'
+import { parseParams, parseThreads, syncSeedUrl, withSeed } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
 import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
@@ -127,6 +127,8 @@ import { commitSave, forgetAll, openSaveStore, readIndex, type SaveStore } from 
 import { isReadableRecord, localIndexStorage, rememberResumeFailure, storiesSince, takeResumeFailure } from './save/persist'
 import { showWelcome, type WelcomeView } from './ui/welcome'
 import { renameStillValid } from './ui/nameEdit'
+import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, type FateBeat } from './ui/fate'
+import { FatePicker, showFateEnd } from './ui/fatePanels'
 
 const FIT_FRACTION = 0.45
 const AVOID_REFRESH_MS = 500
@@ -329,6 +331,17 @@ function start(plan: BootPlan, env: StartEnv): void {
     onboarding.skip()
     toasts.hint('Tips off · ? then Show tips again brings them back')
   })
+  const reloadWith = (search: string): void => {
+    location.replace(`${location.pathname}${search}${location.hash}`)
+  }
+  const fate = options.fate ?? 'lambda'
+  const fatePicker = cosmos
+    ? new FatePicker(ui, fate, tips, (chosen) => {
+        reloadWith(fateSearch(location.search, chosen))
+      })
+    : null
+  const fateDirector = new FateDirector(fate)
+  const fateEnd = new FateEndLatch()
   const card = new InfoCard(ui, {
     onRenameStart: () => {
       renameBody = selection.id
@@ -2055,6 +2068,35 @@ function start(plan: BootPlan, env: StartEnv): void {
   }
   const endingOfSelection = (): string | undefined => (selection.id === null ? undefined : names.endingOf(selection.id))
 
+  const applyFateBeat = (beat: FateBeat): void => {
+    if (beat.messages.length > 0) {
+      toasts.push(beat.messages)
+    }
+    if (beat.rate !== undefined) {
+      speed.setRate(beat.rate)
+      syncSpeed()
+    }
+  }
+  const showFateEndPanel = (frame: FrameData): void => {
+    const end = frame.fateEnd
+    if (end === null) {
+      return
+    }
+    const census = takeCensus(frame)
+    const stats = fateStatLines(frame.epochTime, census.stars, galaxies.list.length, countPlanets(frame, params.seed))
+    showFateEnd(
+      ui,
+      fateEndView(end),
+      stats,
+      () => {
+        reloadWith(fateSearch(withSeed(location.search, randomSeed()), fate))
+      },
+      () => {
+        fateEnd.lookAround()
+      },
+    )
+  }
+
   const tick = (): void => {
     const at = now()
     const realTime = at / 1000
@@ -2086,6 +2128,10 @@ function start(plan: BootPlan, env: StartEnv): void {
     showStories(pendingStoryToasts.splice(0), false)
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
+      if (event.type === 'cosmicFate') {
+        applyFateBeat(fateDirector.onEvent(event.kind))
+        continue
+      }
       const holeMass = event.type === 'blackHoleCapture' ? massOfBody(event.holeId) : undefined
       const capped = event.type === 'blackHoleJet' && holeStateOf(event.id) === HOLE_CAPPED
       const effectContext: EffectContext = { fast: fastEffects, holeMass, capped, clouds: scene.cloudLevel !== 'off' }
@@ -2167,6 +2213,16 @@ function start(plan: BootPlan, env: StartEnv): void {
     }
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
+    if (frame !== null) {
+      const cap = fateDirector.onFrame(frame, speed.speed)
+      if (cap !== null) {
+        applyFateBeat(cap)
+      }
+      if (fateEnd.observe(frame.fateEnd)) {
+        client.requestSave()
+        showFateEndPanel(frame)
+      }
+    }
     const haloRows = frame ? haloRowsOf(frame.halos) : []
     if (frame) {
       const observed = galaxies.observe(frame, frame.time, at, haloHintsOf(haloRows))
@@ -2604,6 +2660,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       opening: cosmicOn ? openingLook(cosmicAge) : undefined,
       firstLight: firstLightNow ?? undefined,
       redshift: cosmicOn && frame ? frame.hubble * frame.scale : undefined,
+      borderFade: cosmicOn ? fateDirector.borderFade(cosmicAge, at) : undefined,
     }
     const focusBody = selection.followsBody && frame ? (closeBody ?? bodyOfSelection()) : null
     focusScreen =
@@ -2646,6 +2703,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       stepMs: client.stats.stepMs,
       darkMatter: showDarkMatter,
       scale: cosmicOn && frame ? frame.scale : undefined,
+      scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime) : undefined,
     })
     const lagReading = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at)
     if (feed.unread > 0) {
@@ -2683,6 +2741,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     titleCard.update(at)
     breadcrumb.update(breadcrumbParts(crumbSource()))
     hints.show(quietOn ? null : (milestones.line ?? darkLine ?? onboarding.lineAt(at)))
+    fatePicker?.setVisible(epoch === 'singularity')
 
     requestAnimationFrame(tick)
   }

@@ -47,6 +47,7 @@ export const CONTROLS: readonly Entry[] = [
 export const COSMOS_CONTROLS: readonly Entry[] = [
   { keys: 'Space ×N', text: 'how much space has stretched since the Big Bang · the readout in the top panel updates about once a second' },
   { keys: 'Afterglow', text: 'the faint, mottled warmth across the view is the light left over from the first moments · Nebulae Off hides it' },
+  { keys: 'Fate', text: 'how the universe ends, picked on the Singularity before the Big Bang · Realistic never ends, Freeze never ends with slowing expansion, Crunch falls back together at 60 minutes, Rip tears everything apart near 65 · the top panel says shrinking or tearing once that starts' },
 ]
 
 interface LegendEntry {

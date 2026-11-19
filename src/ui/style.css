@@ -1407,6 +1407,54 @@
   white-space: nowrap;
 }
 
+.fate-picker {
+  position: absolute;
+  z-index: var(--z-hint);
+  left: 50%;
+  bottom: calc(var(--dock) + 36px * var(--ui-scale));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+  padding: 0 calc(8px * var(--ui-scale));
+  pointer-events: auto;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: #6f7f98;
+  opacity: 0.85;
+}
+
+.fate-sep {
+  color: #4a5670;
+}
+
+.fate-option {
+  padding: 0 calc(2px * var(--ui-scale));
+  color: #9fb0c8;
+  background: none;
+  border: none;
+  border-bottom: 1px solid transparent;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.fate-option:hover:not(:disabled),
+.fate-option:focus-visible {
+  color: #e6f3f7;
+  border-bottom-color: #9fe0e6;
+  outline: none;
+}
+
+.fate-option[aria-pressed='true'] {
+  color: #e6f3f7;
+  border-bottom-color: #9fe0e6;
+  cursor: default;
+}
+
+.fate-stat {
+  color: var(--ink-soft);
+}
+
 .settings-save {
   display: flex;
   flex-direction: column;

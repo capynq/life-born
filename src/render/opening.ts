@@ -23,6 +23,7 @@ const MOTTLE_FROM_S = 8
 const MOTTLE_FULL_S = 16
 const MOTTLE_CELLS = 4
 const REDDEN_TO: readonly [number, number, number] = [1, 0.45, 0.3]
+const BLUE_TO: readonly [number, number, number] = [0.6, 0.8, 1]
 export const REDSHIFT_SPEED_REF = 10
 export const REDSHIFT_CAP = 0.5
 
@@ -151,14 +152,25 @@ export function firstLightLines(kind: FirstKind, cosmos: boolean): Message[] {
 }
 
 export function redshiftTint(distance: number, speed: number): number {
-  if (!(distance > 0) || !(speed > 0)) {
+  const rate = Math.abs(speed)
+  if (!(distance > 0) || !(rate > 0)) {
     return 0
   }
-  return Math.min(REDSHIFT_CAP, (distance * speed) / REDSHIFT_SPEED_REF)
+  return Math.min(REDSHIFT_CAP, (distance * rate) / REDSHIFT_SPEED_REF)
 }
 
 export function reddened(rgb: readonly number[], amount: number): [number, number, number] {
   return mix(rgb, REDDEN_TO, amount)
+}
+
+export function bluened(rgb: readonly number[], amount: number): [number, number, number] {
+  return mix(rgb, BLUE_TO, amount)
+}
+
+/* A contracting box (H < 0) blueshifts far light, the mirror of the redshift. */
+export function shiftedTint(rgb: readonly number[], distance: number, hubble: number): [number, number, number] {
+  const amount = redshiftTint(distance, hubble)
+  return hubble < 0 ? bluened(rgb, amount) : reddened(rgb, amount)
 }
 
 function lattice(ix: number, iy: number): number {

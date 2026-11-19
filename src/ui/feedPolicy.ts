@@ -183,7 +183,7 @@ const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'firstTidal',
   'firstBinary',
 ])
-const TOAST_TIER: Partial<Record<MessageKey, FeedTier>> = { bang: 'notable', inflationEnd: 'notable' }
+const TOAST_TIER: Partial<Record<MessageKey, FeedTier>> = { bang: 'notable', inflationEnd: 'notable', fateTurnaround: 'notable', fateRipGalaxies: 'notable', fateRipSystems: 'notable' }
 
 export function tierOfRecord(r: FeedRecord, w: FeedWorld): FeedTier {
   for (const rule of RECORD_RULES) {
