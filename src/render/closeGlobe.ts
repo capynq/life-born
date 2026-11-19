@@ -23,7 +23,7 @@ const ORBIT_GLOW = 0.6
 const CROSS_OFFSETS = [1, 0, -1, 0, 0, 1, 0, -1]
 const COMPANION_CAP = 0.05
 const COMPANION_QUANT = 1000
-const COMPANION_SPREAD = 0.2
+const COMPANION_SPREAD = 0.4
 const RING_UNLIT_FACE = C.mist
 export const RING_SHADOW = C.steel
 
@@ -695,7 +695,7 @@ export class CloseGlobe {
           if (hasComp) {
             const facing = u * cdx + v * cdy + z * cdz
             if (facing > 0) {
-              faint = facing * compSpread
+              faint = facing * facing * compSpread
             }
           }
           colour = useRamp || bayer < faint ? ramp[tcode * SHADE_STEPS] : night[tcode]

@@ -16,6 +16,7 @@ export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair' | 'hole' | '
 export const FEED_FILTERS: readonly FeedFilter[] = ['critical', 'notable', 'all']
 export const FEED_CAPACITY = 400
 export const BURST_WINDOW = 10
+export const TIDAL_REPEAT_S = 300
 export const TIER_MARK: Record<FeedTier, string> = { critical: '!!', notable: '!', routine: '·' }
 
 const TIER_RANK: Record<FeedTier, number> = { routine: 0, notable: 1, critical: 2 }
@@ -87,6 +88,7 @@ export interface FeedDraft {
   group?: string | undefined
   groupLabel?: string | undefined
   cause?: string | undefined
+  tidalGalaxy?: string | undefined
   source: FeedSource
 }
 
@@ -265,6 +267,13 @@ function pinOfRecord(r: FeedRecord): PinKey | undefined {
   }
 }
 
+function tidalGalaxyOf(r: FeedRecord, w: FeedWorld): string | undefined {
+  if (r.type !== 'blackHoleCapture' || !isDisruption(tidalOf(r), w.bodyAt(r.subjectId)?.mass)) {
+    return undefined
+  }
+  return w.galaxyNameOfBody(r.subjectId)
+}
+
 function lossGroupOf(r: FeedRecord, w: FeedWorld): Pick<FeedDraft, 'group' | 'groupLabel' | 'cause'> {
   if (r.type !== 'planetStripped' || (r.otherId >= 0 && w.bodyAt(r.otherId) !== undefined)) {
     return {}
@@ -287,6 +296,7 @@ export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
     firstKey: r.type === 'nova' ? `nova:${systemOfRecord(r)}` : undefined,
     pin: pinOfRecord(r),
     ...lossGroupOf(r, w),
+    tidalGalaxy: tidalGalaxyOf(r, w),
     time: r.time,
     x: r.x,
     y: r.y,
@@ -345,6 +355,7 @@ export class FeedLog {
   private readonly items: FeedEntry[] = []
   private nextId = 1
   private readonly seenKeys = new Set<string>()
+  private readonly tidalNotableAt = new Map<string, number>()
   private unreadCount = 0
   private opened = false
 
@@ -370,6 +381,9 @@ export class FeedLog {
   }
 
   push(draft: FeedDraft): FeedEntry {
+    if (draft.tidalGalaxy !== undefined) {
+      draft = this.tidalTier(draft, draft.tidalGalaxy)
+    }
     if (draft.firstKey !== undefined) {
       draft = { ...draft, tier: this.firstSeen(draft.firstKey) ? draft.tier : 'notable' }
     }
@@ -406,6 +420,17 @@ export class FeedLog {
     }
     this.evict()
     return entry
+  }
+
+  private tidalTier(draft: FeedDraft, galaxy: string): FeedDraft {
+    const last = this.tidalNotableAt.get(galaxy)
+    if (last !== undefined && Math.abs(draft.time - last) < TIDAL_REPEAT_S) {
+      return { ...draft, tier: 'routine' }
+    }
+    if (draft.tier === 'notable') {
+      this.tidalNotableAt.set(galaxy, draft.time)
+    }
+    return draft
   }
 
   private firstSeen(key: string): boolean {

@@ -442,7 +442,7 @@ export class SceneRenderer {
         case Kind.BlackHole: {
           const holeRadius = blackHoleRadiusPx(size)
           fillCircle(fb, sx, sy, holeRadius, C.void)
-          circle(fb, sx, sy, holeRadius + 1, C.orchid)
+          circle(fb, sx, sy, holeRadius + 1, C.starPale)
           break
         }
         case Kind.Comet:

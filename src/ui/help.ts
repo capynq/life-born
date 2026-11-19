@@ -93,10 +93,10 @@ export const LEGEND: readonly LegendEntry[] = [
   },
   {
     swatch: PALETTE_HEX[C.void],
-    ring: PALETTE_HEX[C.orchid],
+    ring: PALETTE_HEX[C.starPale],
     round: true,
     name: 'Black hole',
-    note: 'a dark core with a magenta rim: the event horizon',
+    note: 'a dark core with a pale gold rim: the event horizon',
   },
   {
     swatch: `radial-gradient(circle, ${PALETTE_HEX[C.white]}, ${PALETTE_HEX[C.peach]}, ${PALETTE_HEX[C.orchid]})`,

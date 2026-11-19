@@ -2,6 +2,7 @@ import { ART_SCALE } from '../config'
 import { DRAW_SCALE, minOrbitGapWorld } from '../systems/drawn'
 import { systemReachWorld } from '../systems/reach'
 import type { SystemSpec } from '../systems/types'
+import { clampToFree, type BoxRect } from './edgeClamp'
 
 export const MAX_PX_PER_WORLD_CSS = 300 / DRAW_SCALE
 export const ZOOM_STEP = 1.25
@@ -28,6 +29,15 @@ export interface ViewPose {
 export function easeInOut(t: number): number {
   const c = Math.min(1, Math.max(0, t))
   return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2
+}
+
+export function freeFramePose(worldX: number, worldY: number, zoom: number, viewW: number, viewH: number, reachWorld: number, boxes: readonly BoxRect[]): ViewPose {
+  const reachPx = Math.max(0, reachWorld * zoom)
+  const inset = { left: reachPx, top: reachPx, right: viewW - reachPx, bottom: viewH - reachPx }
+  const centre = { x: viewW / 2, y: viewH / 2 }
+  const free = inset.right > inset.left && inset.bottom > inset.top ? clampToFree(centre.x, centre.y, inset, boxes, reachPx) : null
+  const at = free ?? centre
+  return { x: worldX - (at.x - viewW / 2) / zoom, y: worldY - (at.y - viewH / 2) / zoom, zoom }
 }
 
 export function systemViewAlpha(pxPerWorld: number): number {
