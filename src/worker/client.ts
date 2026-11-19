@@ -83,6 +83,7 @@ export class SimClient {
   latestReceivedAt = 0
   stats: FrameStats = EMPTY_STATS
   onFrame: ((frame: FrameData) => void) | null = null
+  onFeed: ((records: readonly FeedRecord[]) => void) | null = null
 
   private readonly transport: Transport
   private readonly queuedEvents: SimEvent[] = []
@@ -112,6 +113,10 @@ export class SimClient {
     return this.feed.take()
   }
 
+  peekFeed(): readonly FeedRecord[] {
+    return this.feed.peek()
+  }
+
   dispose(): void {
     this.disposed = true
     this.transport.dispose()
@@ -130,6 +135,7 @@ export class SimClient {
     if (previous) {
       this.transport.send({ type: 'recycle', frame: previous }, frameTransferables(previous))
     }
+    this.onFeed?.(message.frame.events)
     this.onFrame?.(message.frame)
   }
 }

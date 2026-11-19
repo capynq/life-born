@@ -1,4 +1,5 @@
 import type { SimEvent } from '../engine/events'
+import type { FeedNames } from '../names/book'
 
 export const FEED_TYPES = [
   'starBorn',
@@ -28,6 +29,7 @@ export interface FeedRecord {
   y: number
   value: number
   extra?: Record<string, number | string | boolean>
+  names?: FeedNames
 }
 
 export const JET_MIN_INTERVAL = 10
@@ -49,7 +51,7 @@ export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number
           x: event.x,
           y: event.y,
           value: event.mass,
-          extra: { end: event.end, supernova: event.supernova },
+          extra: event.pair === true ? { end: event.end, supernova: event.supernova, pair: true, which: event.which ?? 0 } : { end: event.end, supernova: event.supernova },
         })
         break
       case 'starCollision':
@@ -61,7 +63,7 @@ export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number
           x: event.x,
           y: event.y,
           value: event.mass,
-          extra: { remnantId: event.remnantId, remnantKind: event.remnantKind },
+          extra: { remnantId: event.remnantId, remnantKind: event.remnantKind, heavyId: event.heavyId },
         })
         break
       case 'blackHoleCapture':
@@ -108,7 +110,7 @@ export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number
           x: event.x,
           y: event.y,
           value: 0,
-          extra: { cause: event.cause, regime: event.regime },
+          extra: { cause: event.cause, regime: event.regime, lost: event.lost },
         })
         break
       case 'blackHoleJet': {
@@ -197,6 +199,10 @@ export class FeedQueue {
 
   take(): FeedRecord[] {
     return this.items.splice(0)
+  }
+
+  peek(): FeedRecord[] {
+    return this.items.slice()
   }
 
   get size(): number {

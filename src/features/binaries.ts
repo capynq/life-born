@@ -23,7 +23,7 @@ declare module '../engine/events' {
   interface EventMap {
     nova: { id: number; sysId: number; x: number; y: number; count: number; core: number }
     typeIa: { id: number; x: number; y: number; core: number }
-    pairBroken: { id: number; x: number; y: number; cause: PairBreakCause; regime: Regime }
+    pairBroken: { id: number; x: number; y: number; cause: PairBreakCause; regime: Regime; lost: 0 | 1 }
   }
 }
 
@@ -282,7 +282,7 @@ function typeIa(region: Region, id: number, record: PairRecord): void {
   noteBinaryCount(region, 'pairBreaks')
   noteBinaryCount(region, 'runaways')
   region.events.emit('typeIa', { id, x, y, core })
-  region.events.emit('pairBroken', { id, x, y, cause: 'typeIa', regime })
+  region.events.emit('pairBroken', { id, x, y, cause: 'typeIa', regime, lost: w })
 }
 
 function nova(region: Region, id: number, record: PairRecord, p: 0 | 1, w: 0 | 1, shell: number): void {

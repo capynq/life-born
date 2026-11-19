@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import type { SimEvent } from '../src/engine/events'
-import { toFeedRecords } from '../src/worker/feed'
+import { Region } from '../src/engine/region'
+import { accretionFeature } from '../src/features/accretion'
+import { attachPair, BINARY_COMPONENT, binariesFeature, type PairRecord } from '../src/features/binaries'
+import { collisionsFeature } from '../src/features/collisions'
+import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
+import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
+import { setFuel } from '../src/features/stellarFuel'
+import { toFeedRecords, type FeedRecord, type FeedType } from '../src/worker/feed'
+import { GAME_SIM, LIMITS } from '../src/config'
 import { describeRecord, recordDraft, FeedLog, type FeedWorld } from '../src/ui/feedPolicy'
 import { say } from '../src/ui/messages'
 import { Kind } from '../src/sim/bodies'
@@ -65,4 +73,57 @@ describe('binary events reach the feed', () => {
     expect(log.entries[0].count).toBe(3)
     expect(log.entries[0].text).toBe(say('novaRepeat', 3).text)
   })
+})
+
+describe('pair deaths name the component that died and the one that was lost', () => {
+  function pairRegion(seed: number, dustCap: number): Region {
+    const region = new Region(seed, GAME_SIM)
+      .install(collisionsFeature)
+      .install(dustCapFeature)
+      .install(accretionFeature)
+      .install(stellarEvolutionFeature)
+      .install(binariesFeature)
+    region.state<DustCapState>('dustCap', () => ({ cap: 0, maxCap: LIMITS.maxDust, collisions: 0 })).cap = dustCap
+    region.physicsEnabled = true
+    return region
+  }
+
+  function feedUntil(region: Region, type: FeedType, limit: number): FeedRecord[] {
+    const records: FeedRecord[] = []
+    while (!records.some((r) => r.type === type) && region.time < limit) {
+      region.step()
+      records.push(...toFeedRecords(region.events.drain(), new Map()))
+    }
+    return records
+  }
+
+  test('a pair supernova reports which component died and which was lost', () => {
+    const region = pairRegion(7, 1000)
+    const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 2, vy: 1, mass: 90 })
+    attachPair(region, id, { regime: 'wide', a0: 100, e: 0, mA: 70, mB: 20 })
+    setFuel(region, id, 0.995)
+    const records = feedUntil(region, 'pairBroken', 60)
+    const died = records.find((r) => r.type === 'starDied' && r.extra?.pair === true)
+    const broken = records.find((r) => r.type === 'pairBroken')
+    expect(died?.extra).toEqual({ end: 'blackHole', supernova: true, pair: true, which: 0 })
+    expect(broken?.extra?.lost).toBe(died?.extra?.which)
+  }, 60_000)
+
+  test('Type Ia reports the dwarf as lost', () => {
+    const region = pairRegion(7, 1000)
+    const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 2, vy: 1, mass: 8.5 })
+    attachPair(region, id, { regime: 'close', a0: 0.05, e: 0, mA: 5.5, mB: 3 })
+    const record = region.component<PairRecord>(BINARY_COMPONENT).get(id)
+    if (record === undefined) {
+      throw new Error('pair record missing')
+    }
+    record.deadA = true
+    record.stage = 'accreting'
+    record.core = 5.2
+    setFuel(region, id, 0.1)
+    const records = feedUntil(region, 'typeIa', 10)
+    const broken = records.find((r) => r.type === 'pairBroken')
+    expect(records.some((r) => r.type === 'typeIa')).toBe(true)
+    expect(broken?.extra?.lost).toBe(0)
+  }, 60_000)
 })

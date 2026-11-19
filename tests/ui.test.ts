@@ -173,6 +173,7 @@ describe('ToastPolicy', () => {
     mass: 30,
     aId: 1,
     bId: 2,
+    heavyId: 1,
     remnantId: 3,
     ejecta: 4,
     remnantKind,

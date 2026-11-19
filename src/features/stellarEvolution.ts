@@ -36,6 +36,7 @@ declare module '../engine/events' {
       ejectaMass: number
       supernova: boolean
       pair?: boolean
+      which?: 0 | 1
     }
   }
 }
@@ -304,8 +305,9 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
     ejectaMass: ejecta.emittedMass,
     supernova: true,
     pair: true,
+    which,
   })
-  region.events.emit('pairBroken', { id, x, y, cause: 'supernova', regime: record.regime })
+  region.events.emit('pairBroken', { id, x, y, cause: 'supernova', regime: record.regime, lost: which })
 }
 
 function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0 | 1, outcome: Outcome, host: HostState): void {
@@ -357,6 +359,7 @@ function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0
     ejectaMass: ejecta.emittedMass,
     supernova: false,
     pair: true,
+    which,
   })
 }
 

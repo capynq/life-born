@@ -7,6 +7,7 @@ import { dustCapFeature } from '../src/features/dustCap'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { planetSystemsFeature } from '../src/features/planetSystems'
 import { GAME_SIM } from '../src/config'
+import { smbhFeature } from '../src/features/smbh'
 import { Kind } from '../src/sim/bodies'
 import { FeedQueue, JET_MIN_INTERVAL, toFeedRecords, type FeedRecord } from '../src/worker/feed'
 import { SimHost } from '../src/worker/simHost'
@@ -132,5 +133,58 @@ describe('frame events', () => {
     const second = host.tick(FRAME_MS).frame
     expect(second).toBe(first)
     expect(second.events).toEqual([])
+  })
+})
+
+describe('compact absorption and heavier-star fields', () => {
+  test('a star collision names the heavier star', () => {
+    const region = plainRegion(5)
+    const heavy = region.addBody({ kind: Kind.Dust, x: 0, y: 0, mass: 20 })
+    ignite(region, region.bodies.indexOf(heavy), 'pairs')
+    const light = region.addBody({ kind: Kind.Dust, x: 0, y: 0, mass: 14 })
+    ignite(region, region.bodies.indexOf(light), 'pairs')
+    const records: FeedRecord[] = []
+    for (let s = 0; s < 2; s++) {
+      region.step()
+      records.push(...toFeedRecords(region.events.drain(), new Map()))
+    }
+    const collision = records.find((r) => r.type === 'starCollision')
+    expect(collision?.extra?.heavyId).toBe(heavy)
+  })
+
+  test('a dwarf swallowed by a hole emits the compactAbsorbed sim event', () => {
+    const region = plainRegion(6)
+    const holeId = region.addBody({ kind: Kind.BlackHole, x: 0, y: 0, mass: 200 })
+    const dwarfId = region.addBody({ kind: Kind.WhiteDwarf, x: 0.1, y: 0, mass: 1 })
+    region.step()
+    const absorbed = region.events.drain().filter((e) => e.type === 'compactAbsorbed')
+    expect(absorbed).toHaveLength(1)
+    expect(absorbed[0]).toMatchObject({ type: 'compactAbsorbed', keepId: holeId, lostId: dwarfId, keepKind: Kind.BlackHole, lostKind: Kind.WhiteDwarf })
+  })
+
+  test('a hole merger with the cap off emits compactAbsorbed, with the cap on it does not', () => {
+    const off = plainRegion(7)
+    off.addBody({ kind: Kind.BlackHole, x: 0, y: 0, mass: 200 })
+    const lostOff = off.addBody({ kind: Kind.BlackHole, x: 0.1, y: 0, mass: 100 })
+    off.step()
+    const offEvents = off.events.drain()
+    expect(offEvents.filter((e) => e.type === 'compactAbsorbed')).toEqual([expect.objectContaining({ lostId: lostOff, lostKind: Kind.BlackHole })])
+
+    const on = new Region(7, GAME_SIM)
+      .install(collisionsFeature)
+      .install(dustCapFeature)
+      .install(accretionFeature)
+      .install(smbhFeature)
+    on.addBody({ kind: Kind.BlackHole, x: 0, y: 0, mass: 200 })
+    on.addBody({ kind: Kind.BlackHole, x: 0.1, y: 0, mass: 100 })
+    on.step()
+    const onEvents = on.events.drain()
+    expect(onEvents.some((e) => e.type === 'holesMerged')).toBe(true)
+    expect(onEvents.some((e) => e.type === 'compactAbsorbed')).toBe(false)
+  })
+
+  test('toFeedRecords drops compactAbsorbed for now', () => {
+    const event = { type: 'compactAbsorbed', time: 1, keepId: 1, lostId: 2, keepKind: Kind.BlackHole, lostKind: Kind.WhiteDwarf, x: 0, y: 0, mass: 1 } as SimEvent
+    expect(toFeedRecords([event], new Map())).toEqual([])
   })
 })

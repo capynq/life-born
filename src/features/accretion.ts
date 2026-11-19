@@ -19,6 +19,7 @@ declare module '../engine/events' {
   interface EventMap {
     starBorn: { id: number; x: number; y: number; mass: number }
     blackHoleCapture: { holeId: number; starId: number; x: number; y: number; mass: number } & TidalFields
+    compactAbsorbed: { keepId: number; lostId: number; keepKind: number; lostKind: number; x: number; y: number; mass: number }
   }
 }
 
@@ -69,6 +70,13 @@ function isCompact(kind: number): boolean {
   return kind === Kind.Star || kind === Kind.WhiteDwarf || kind === Kind.NeutronStar
 }
 
+function isAbsorbedCompact(region: Region, victimKind: number): boolean {
+  if (victimKind === Kind.WhiteDwarf || victimKind === Kind.NeutronStar) {
+    return true
+  }
+  return victimKind === Kind.BlackHole && !capActive(region)
+}
+
 function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
@@ -113,6 +121,17 @@ function absorb(region: Region, keep: number, victim: number): number {
   noteBodyAbsorbed(region, keepId, bodies.kind[keep], bodies.id[victim], bodies.kind[victim], bodies.mass[victim])
   if (bodies.kind[keep] === Kind.BlackHole && bodies.kind[victim] === Kind.BlackHole) {
     noteHoleMerge(region, keep, victim)
+  }
+  if (isAbsorbedCompact(region, bodies.kind[victim])) {
+    region.events.emit('compactAbsorbed', {
+      keepId,
+      lostId: bodies.id[victim],
+      keepKind: bodies.kind[keep],
+      lostKind: bodies.kind[victim],
+      x: bodies.x[victim],
+      y: bodies.y[victim],
+      mass: bodies.mass[victim],
+    })
   }
   const keepMass = bodies.mass[keep]
   mergeInto(bodies, keep, victim)
@@ -281,7 +300,7 @@ const starStar: InteractionHandler = (region, i, j) => {
   noteStarStarMerger(region, heavy, light, remnantId, outcomeKind)
   noteStarCollision(region)
   const remnantKind = remnantId === null ? -1 : bodies.kind[bodies.indexOf(remnantId)]
-  region.events.emit('starCollision', { x, y, mass: total, ejecta: ejecta.emitted, remnantKind, aId, bId, remnantId: remnantId ?? -1, ...log })
+  region.events.emit('starCollision', { x, y, mass: total, ejecta: ejecta.emitted, remnantKind, aId, bId, heavyId: mi >= mj ? aId : bId, remnantId: remnantId ?? -1, ...log })
 }
 
 const igniteSystem: System = {
