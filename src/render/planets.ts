@@ -76,7 +76,7 @@ const LOOK: Record<PlanetClass, Look> = {
   greenhouse: { lit: C.white, shade: C.sand },
 }
 const ORBIT_INDEX = C.navy
-const ORBIT_ALPHA = 0.9
+export const SYSTEM_ORBIT_ALPHA = 0.4
 const ORBIT_STEP_PX = 3
 const ORBIT_MAX_DOTS = 2000
 const FROST_INDEX = C.indigo
@@ -114,6 +114,9 @@ const LABEL_MAX = 10
 const BAND_PHASE = 0
 const STAR_GLOW_RADIUS_MULT = 3
 const STAR_GLOW = 0.6
+const STAR_CORE_BASE_PX = 2
+const STAR_CORE_LOG_GAIN = 1.2
+const STAR_CORE_MAX_PX = 6
 
 const scratchOffset: Offset = { dx: 0, dy: 0 }
 const scratchPoint: Point = { x: 0, y: 0 }
@@ -290,7 +293,7 @@ export function drawSystemBack(
   ring(fb, cx, cy, drawnOrbitRadius(light.hzInnerX) * ppw, drawnOrbitRadius(light.hzOuterX) * ppw, HZ_INDEX, HZ_DENSITY * alpha)
   drawFrost(fb, cx, cy, drawnOrbitRadius(light.frostX) * ppw, alpha * FROST_ALPHA)
   for (const p of spec.planets) {
-    drawOrbit(fb, cx, cy, ppw, p, alpha * ORBIT_ALPHA)
+    drawOrbit(fb, cx, cy, ppw, p, alpha * SYSTEM_ORBIT_ALPHA)
   }
   for (const belt of spec.belts) {
     drawBelt(fb, cx, cy, ppw, belt.kind, belt.x0, belt.x1, belt.count, alpha * BELT_ALPHA)
@@ -467,11 +470,15 @@ function drawBelt(
   }
 }
 
+export function systemStarRadiusPx(gameMass: number): number {
+  return Math.min(STAR_CORE_MAX_PX, Math.round(STAR_CORE_BASE_PX + STAR_CORE_LOG_GAIN * Math.log10(Math.max(gameMass, 1))))
+}
+
 function drawStarDisc(fb: Framebuffer, cx: number, cy: number, gameMass: number): void {
   const tone = starTone(gameMass)
   const ramp = RAMP.star
   const index = ramp[Math.min(ramp.length - 1, Math.round(tone * (ramp.length - 1)))]
-  const radius = Math.round(2 + 0.5 * Math.log10(Math.max(gameMass, 1)))
+  const radius = systemStarRadiusPx(gameMass)
   emitDisc(fb, cx, cy, radius * STAR_GLOW_RADIUS_MULT, index, STAR_GLOW)
   fillCircle(fb, cx, cy, radius, index)
 }

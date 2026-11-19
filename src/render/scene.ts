@@ -91,6 +91,11 @@ const SYSTEM_LABEL_MIN_ALPHA = 1
 const FOCUS_DIM = 0.35
 const PAIR_EDGE_ALPHA = 0.6
 const PAIR_CLEAR_PAD_PX = 5
+const BORDER_HIDE_SYSTEM_ALPHA = 0.8
+
+export function galaxyBorderFade(systemAlpha: number): number {
+  return systemAlpha >= BORDER_HIDE_SYSTEM_ALPHA ? 0 : 1 - systemAlpha
+}
 
 export function focusDimFor(id: number, focusId: number | undefined): number {
   return focusId === undefined || id === focusId ? 1 : FOCUS_DIM
@@ -201,7 +206,7 @@ export class SceneRenderer {
     }
     this.dust.draw(fb, view, camera)
     this.rockyDust.draw(fb, view, camera)
-    this.borders.draw(fb, camera, 1 - alpha)
+    this.borders.draw(fb, camera, galaxyBorderFade(alpha))
     this.drawSystemFronts(camera, state, alpha, close)
     if (state.close !== undefined) {
       drawCloseScene(fb, state.close, close)
