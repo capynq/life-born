@@ -70,6 +70,7 @@ export class Camera {
     this.viewW = w
     this.viewH = h
     this.minZoom = this.fitZoom()
+    this.holdPeriodFloor()
   }
 
   setPeriod(period: number): void {
@@ -78,6 +79,13 @@ export class Camera {
     }
     this.period = period
     this.minZoom = this.fitZoom()
+    this.holdPeriodFloor()
+  }
+
+  holdPeriodFloor(): void {
+    if (this.period > 0 && this.zoom < this.minZoom) {
+      this.zoom = this.minZoom
+    }
   }
 
   private fitZoom(): number {

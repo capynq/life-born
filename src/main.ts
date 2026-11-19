@@ -114,7 +114,7 @@ import { Selection, indexOfId, lockFollowBody, retarget } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
-import { darkAgesLine, firstLightLines, openingLook } from './render/opening'
+import { darkAgesLine, firstLightLines, firstLightPose, openingLook, type FirstLightMark } from './render/opening'
 import { cosmicHubble, cosmicScale } from './features/cosmos'
 import { BIG_BANG, COSMOS_BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
@@ -135,8 +135,6 @@ const SINGULARITY_TIP = 'The Singularity · click to begin'
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 const STAR_FLASH_RADIUS = 12
 const STAR_FLASH_DURATION = 0.9
-const FIRST_LIGHT_FLASH_RADIUS = 18
-const FIRST_LIGHT_FLASH_S = 2.5
 const COLLISION_FLASH_RADIUS = 16
 const COLLISION_FLASH_DURATION = 1
 const COLLISION_SHOCK_RADIUS = 60
@@ -658,6 +656,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   let lastFollowKey: string | null = null
   let transferUntil = 0
   let focusScreen: { x: number; y: number } | null = null
+  let firstLight: FirstLightMark | null = null
   let quietOn = loadSettings(storage).quiet === true
   const nextHold = new HabitableHold()
   const closeHints = new CloseHints(storage, (text) => {
@@ -2109,16 +2108,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       } else if (event.type === 'starBorn') {
         onboarding.notify('firstStar', at)
         if (cosmos && !milestones.has('star')) {
-          const period = client.latest?.period ?? 0
-          scene.effects.add({
-            kind: 'flash',
-            x: nearImage(event.x, camera.x, period),
-            y: nearImage(event.y, camera.y, period),
-            born: realTime,
-            duration: FIRST_LIGHT_FLASH_S,
-            radius: FIRST_LIGHT_FLASH_RADIUS,
-            color: C.starPale,
-          })
+          firstLight = { id: event.id, born: realTime, x: event.x, y: event.y }
         }
         scene.effects.add({
           kind: 'flash',
@@ -2229,6 +2219,7 @@ function start(plan: BootPlan, env: StartEnv): void {
         camera.wrapToBox(frame.originX, frame.originY, frame.period)
       }
       camera.setPeriod(frame.period)
+      camera.holdPeriodFloor()
       const rendered = renderFrame(frame, at)
       view = rendered.view
       systemTime = rendered.epochTime
@@ -2344,6 +2335,7 @@ function start(plan: BootPlan, env: StartEnv): void {
           settleGlide()
         }
       }
+      camera.holdPeriodFloor()
       const beforeStatus = selectionSnapshot()
       const status = selection.observe(index >= 0, at)
       if (status === 'closed') {
@@ -2590,6 +2582,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     const cosmicOn = cosmos && epoch === 'cosmos'
     const cosmicAge = frame ? frame.epochTime : 0
     const darkLine = cosmicOn ? darkAgesLine(cosmicAge, milestones.has('star')) : null
+    const firstLightNow = cosmicOn ? firstLightPose(firstLight, realTime, frame, camera.x, camera.y) : null
     const state: SceneState = {
       epoch,
       close: closeScene ?? undefined,
@@ -2609,6 +2602,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       bang: bangFx.look(at, Math.min(artW, artH)) ?? undefined,
       galaxies: galaxiesImaged,
       opening: cosmicOn ? openingLook(cosmicAge) : undefined,
+      firstLight: firstLightNow ?? undefined,
       redshift: cosmicOn ? cosmicHubble(cosmicAge) * cosmicScale(cosmicAge) : undefined,
     }
     const focusBody = selection.followsBody && frame ? (closeBody ?? bodyOfSelection()) : null

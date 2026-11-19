@@ -1,9 +1,18 @@
 import { clamp01, smoothstep } from './bangFx'
+import { nearImage } from './period'
 import { say, type Message } from '../ui/messages'
 import type { FirstKind } from '../ui/milestones'
 import type { HintLine } from '../ui/onboarding'
 
 export const COOL_S = 12
+const BANG_FLASH_S = 3
+const BANG_FLASH_RISE_S = 0.3
+const BANG_FLASH_PEAK = 0.25
+export const FIRST_LIGHT_S = 2.5
+const FIRST_LIGHT_RISE_S = 0.3
+export const FIRST_LIGHT_PEAK = 0.5
+export const FIRST_LIGHT_RADIUS_PX = 16
+export const FIRST_LIGHT_RGB: readonly [number, number, number] = [1, 0.86, 0.55]
 const FLASH_S = 0.6
 const FADE_FROM = 0.2
 const HOT_ALPHA = 0.95
@@ -37,6 +46,28 @@ export interface OpeningLook {
   hot: Rgba
   afterglow: Rgba
   mottle: number
+  bangFlash: number
+}
+
+export interface FirstLightMark {
+  id: number
+  born: number
+  x: number
+  y: number
+}
+
+export interface FirstLightFrame {
+  count: number
+  id: ArrayLike<number>
+  x: ArrayLike<number>
+  y: ArrayLike<number>
+  period: number
+}
+
+export interface FirstLightPose {
+  x: number
+  y: number
+  age: number
 }
 
 function mix(a: readonly number[], b: readonly number[], f: number): [number, number, number] {
@@ -55,6 +86,47 @@ function coolRgb(p: number): [number, number, number] {
   return [...COOL_STOPS[COOL_STOPS.length - 1].rgb]
 }
 
+export function bangFlashAlpha(t: number): number {
+  if (!(t > 0) || t >= BANG_FLASH_S) {
+    return 0
+  }
+  return BANG_FLASH_PEAK * smoothstep(0, BANG_FLASH_RISE_S, t) * (1 - smoothstep(BANG_FLASH_RISE_S, BANG_FLASH_S, t))
+}
+
+export function firstLightAlpha(t: number): number {
+  if (!(t > 0) || t >= FIRST_LIGHT_S) {
+    return 0
+  }
+  return FIRST_LIGHT_PEAK * smoothstep(0, FIRST_LIGHT_RISE_S, t) * (1 - smoothstep(FIRST_LIGHT_RISE_S, FIRST_LIGHT_S, t))
+}
+
+export function firstLightPose(
+  mark: FirstLightMark | null,
+  now: number,
+  frame: FirstLightFrame | null | undefined,
+  camX: number,
+  camY: number,
+): FirstLightPose | null {
+  if (mark === null) {
+    return null
+  }
+  const age = now - mark.born
+  if (age < 0 || age >= FIRST_LIGHT_S) {
+    return null
+  }
+  if (frame) {
+    for (let i = 0; i < frame.count; i++) {
+      if (frame.id[i] === mark.id) {
+        mark.x = frame.x[i]
+        mark.y = frame.y[i]
+        break
+      }
+    }
+  }
+  const period = frame ? frame.period : 0
+  return { x: nearImage(mark.x, camX, period), y: nearImage(mark.y, camY, period), age }
+}
+
 export function openingLook(t: number): OpeningLook {
   const age = Math.max(0, t)
   const p = age / COOL_S
@@ -66,6 +138,7 @@ export function openingLook(t: number): OpeningLook {
     hot: { r, g, b, a: HOT_ALPHA * rise * fade },
     afterglow: { r: AFTER_RGB[0], g: AFTER_RGB[1], b: AFTER_RGB[2], a: after },
     mottle: smoothstep(MOTTLE_FROM_S, MOTTLE_FULL_S, age),
+    bangFlash: bangFlashAlpha(age),
   }
 }
 

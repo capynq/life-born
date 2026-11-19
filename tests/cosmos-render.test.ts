@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { ART_SCALE } from '../src/config'
 import { ClusterFinder, summarize, type GalaxySource } from '../src/galaxies/cluster'
-import { Camera, FollowCentre } from '../src/render/camera'
+import { Camera, FollowCentre, ViewGlide } from '../src/render/camera'
 import { FrameClock, type FrameSource } from '../src/render/frameClock'
 import { SceneRenderer } from '../src/render/scene'
 import { ImagedPositions, nearImage, wrapCoord } from '../src/render/period'
@@ -148,6 +148,39 @@ describe('cosmos render and camera', () => {
     const off = new Camera()
     off.setView(800, 600)
     expect(camera.minZoom).toBeCloseTo(off.minZoom, 12)
+  })
+
+  test('the view never shows more than one box: after setPeriod and through a bang glide the zoom stays at or above max(viewW, viewH) / L', () => {
+    const camera = new Camera()
+    camera.setView(1280, 800)
+    camera.zoom = 0.2
+    camera.setPeriod(3600)
+    const floor = Math.max(camera.viewW, camera.viewH) / 3600
+    expect(camera.zoom).toBeCloseTo(floor, 12)
+
+    const glide = new ViewGlide()
+    glide.start({ x: 0, y: 0, zoom: camera.zoom }, 0)
+    const goal = { x: 1200, y: -400, zoom: 0.05 }
+    let steps = 0
+    for (let t = 0; t <= 800; t += 16) {
+      camera.setPeriod(3600)
+      camera.holdPeriodFloor()
+      const pose = glide.step(t, goal)
+      if (pose) {
+        camera.setPose(pose)
+      }
+      camera.holdPeriodFloor()
+      expect(camera.zoom).toBeGreaterThanOrEqual(floor - 1e-12)
+      steps++
+    }
+    expect(steps).toBeGreaterThan(40)
+    expect(camera.zoom).toBeCloseTo(floor, 12)
+
+    const off = new Camera()
+    off.setView(1280, 800)
+    off.zoom = 0.2
+    off.holdPeriodFloor()
+    expect(off.zoom).toBe(0.2)
   })
 
   test('cosmos off draws identically', () => {

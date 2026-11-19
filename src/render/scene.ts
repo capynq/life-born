@@ -3,7 +3,7 @@ import { namedVisible } from '../names/namedSystem'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { CLOUD_FACTOR, CloudLayer, type NebulaeLevel } from './cloudLayer'
-import { reddened, redshiftTint, type OpeningLook } from './opening'
+import { FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, reddened, redshiftTint, type FirstLightPose, type OpeningLook } from './opening'
 import { NEAR_FLOOR_ZOOM, systemViewAlpha, type Camera } from './camera'
 import { MIN_MEMBERS } from '../galaxies/cluster'
 import type { Galaxy } from '../galaxies/tracker'
@@ -62,8 +62,12 @@ export interface SceneState {
   close?: CloseScene
   galaxies?: readonly Galaxy[]
   opening?: OpeningLook
+  firstLight?: FirstLightPose
   redshift?: number
 }
+
+const FIRST_LIGHT_STAR_EMIT = 2
+const BANG_FLASH_EMIT = 2.5
 
 interface ActiveSystem {
   index: number
@@ -290,6 +294,9 @@ export class SceneRenderer {
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha, { realTime: state.realTime, hiddenId: state.focusStarId, highlight: state.planetHighlight === true })
     }
+    if (state.firstLight !== undefined) {
+      this.drawFirstLight(camera, state.firstLight, clouds)
+    }
     this.effects.update(state.realTime, state.simTime)
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)
     if (state.bang !== undefined) {
@@ -307,8 +314,44 @@ export class SceneRenderer {
     }
     if (clouds !== null) {
       clouds.finish()
+    } else if (state.opening !== undefined) {
+      this.drawBangFlash(state.opening.bangFlash)
     }
     this.bloom.process(fb, 1)
+  }
+
+  private drawFirstLight(camera: Camera, pose: FirstLightPose, clouds: CloudLayer | null): void {
+    const alpha = firstLightAlpha(pose.age)
+    if (alpha <= 0) {
+      return
+    }
+    const sx = camera.worldToScreenX(pose.x)
+    const sy = camera.worldToScreenY(pose.y)
+    if (clouds !== null) {
+      clouds.setSpot(sx, sy, FIRST_LIGHT_RADIUS_PX / ART_SCALE, alpha, FIRST_LIGHT_RGB)
+    }
+    const px = Math.round(sx)
+    const py = Math.round(sy)
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const centre = dx === 0 && dy === 0
+        fadeSet(this.fb, px + dx, py + dy, C.starPale, centre ? Math.min(1, alpha * 2) : alpha)
+      }
+    }
+    this.fb.emit(px, py, C.starPale, alpha * FIRST_LIGHT_STAR_EMIT)
+  }
+
+  private drawBangFlash(alpha: number): void {
+    if (alpha <= 0) {
+      return
+    }
+    const { fb } = this
+    const strength = alpha * BANG_FLASH_EMIT
+    for (let y = 0; y < fb.height; y++) {
+      for (let x = 0; x < fb.width; x++) {
+        fb.emit(x, y, C.starPale, strength)
+      }
+    }
   }
 
   private collectSystems(view: BodyView, camera: Camera, alpha: number): void {

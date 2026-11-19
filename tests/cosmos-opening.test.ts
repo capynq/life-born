@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { cosmicHubble, cosmicScale } from '../src/features/cosmos'
 import { Camera } from '../src/render/camera'
-import { COOL_S, DARK_AGES_TEXT, REDSHIFT_CAP, darkAgesLine, firstLightLines, openingLook, redshiftTint } from '../src/render/opening'
+import { COOL_S, DARK_AGES_TEXT, REDSHIFT_CAP, darkAgesLine, firstLightAlpha, firstLightLines, firstLightPose, openingLook, redshiftTint, type FirstLightPose } from '../src/render/opening'
 import { SceneRenderer } from '../src/render/scene'
 import { MESSAGE_TEXT } from '../src/ui/messages'
 import { CONTROLS, LEGEND } from '../src/ui/help'
@@ -104,7 +104,7 @@ describe('cosmos opening', () => {
       scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, opening })
       return { pixels: fnv(scene.fb.pixels), backdrop: scene.clouds.hasBackdrop }
     }
-    const off = drawWith('off', openingLook(2))
+    const off = drawWith('off', openingLook(4))
     expect(off.backdrop).toBe(false)
     expect(off.pixels).toBe(drawWith('off', undefined).pixels)
     expect(drawWith('normal', openingLook(2)).backdrop).toBe(true)
@@ -146,6 +146,89 @@ describe('cosmos opening', () => {
     expect(milestones.has('star')).toBe(true)
     expect(firstLightLines('star', false)).toEqual([])
     expect(firstLightLines('galaxy', true)).toEqual([])
+  })
+
+  test('first light glow peaks then fades within 3 s and follows the star', () => {
+    const curve = [0, 0.1, 0.3, 1, 2, 2.4, 2.5, 3].map((t) => firstLightAlpha(t))
+    expect(curve[0]).toBe(0)
+    expect(curve[1]).toBeLessThan(curve[2])
+    expect(curve[2]).toBeCloseTo(0.5, 6)
+    for (let k = 3; k < curve.length; k++) {
+      expect(curve[k]).toBeLessThanOrEqual(curve[k - 1] + 1e-9)
+    }
+    expect(firstLightAlpha(2.5)).toBe(0)
+    expect(firstLightAlpha(3)).toBe(0)
+
+    const frame = { count: 2, id: [7, 9], x: [40, 300], y: [-20, 80], period: 0 }
+    const mark = { id: 7, born: 10, x: 0, y: 0 }
+    const start = firstLightPose(mark, 10.3, frame, 12, -7)
+    expect(start?.x).toBe(40)
+    expect(start?.y).toBe(-20)
+    expect(start?.age).toBeCloseTo(0.3, 9)
+    frame.x[0] = 55
+    expect(firstLightPose(mark, 10.5, frame, 12, -7)?.x).toBe(55)
+    expect(firstLightPose(mark, 12.6, frame, 12, -7)).toBeNull()
+    expect(firstLightPose(null, 10, frame, 0, 0)).toBeNull()
+    const wrapped = firstLightPose({ id: 1, born: 0, x: 980, y: 0 }, 0.5, { count: 0, id: [], x: [], y: [], period: 1000 }, -10, 0)
+    expect(wrapped?.x).toBe(-20)
+
+    const spotAt = (cam: Camera, pose: FirstLightPose) => {
+      const scene = new SceneRenderer(240, 160, 3)
+      scene.draw(view, cam, { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, firstLight: pose })
+      const { spot, spotWidth, spotHeight } = scene.clouds
+      let best = 0
+      let at = 0
+      for (let i = 0; i < spotWidth * spotHeight; i++) {
+        if (spot[i * 4 + 3] > best) {
+          best = spot[i * 4 + 3]
+          at = i
+        }
+      }
+      return { x: at % spotWidth, y: Math.floor(at / spotWidth), alpha: best / 255, has: scene.clouds.hasSpot }
+    }
+    const pose: FirstLightPose = { x: 40, y: -20, age: 0.3 }
+    const left = camera(0.9)
+    const right = camera(0.9)
+    right.x = 60
+    const a = spotAt(left, pose)
+    const b = spotAt(right, pose)
+    expect(a.has).toBe(true)
+    expect(a.alpha).toBeGreaterThan(0.4)
+    expect(Math.abs(a.x + 0.5 - left.worldToScreenX(40))).toBeLessThan(1)
+    expect(Math.abs(a.y + 0.5 - left.worldToScreenY(-20))).toBeLessThan(1)
+    expect(Math.abs(b.x + 0.5 - right.worldToScreenX(40))).toBeLessThan(1)
+    expect(b.x).not.toBe(a.x)
+  })
+
+  test('Nebulae Off cosmos bang shows a brief uniform flash that ends by 3 s', () => {
+    const render = (opening?: ReturnType<typeof openingLook>) => {
+      const scene = new SceneRenderer(240, 160, 3)
+      scene.cloudLevel = 'off'
+      scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 0.5, realTime: 1, showDarkMatter: false, opening })
+      return { glow: Array.from(scene.bloom.rgba), width: scene.bloom.width, height: scene.bloom.height, backdrop: scene.clouds.hasBackdrop }
+    }
+    const plain = render()
+    const early = render(openingLook(0.5))
+    const late = render(openingLook(3))
+    expect(early.backdrop).toBe(false)
+    expect(early.glow).not.toEqual(plain.glow)
+    expect(late.glow).toEqual(plain.glow)
+    expect(openingLook(0).bangFlash).toBe(0)
+    const quadrants = [0, 0, 0, 0]
+    const totals = [0, 0, 0, 0]
+    for (let y = 0; y < early.height; y++) {
+      for (let x = 0; x < early.width; x++) {
+        const i = (y * early.width + x) * 4
+        const q = (y < early.height / 2 ? 0 : 2) + (x < early.width / 2 ? 0 : 1)
+        totals[q]++
+        if (early.glow[i] !== plain.glow[i] || early.glow[i + 1] !== plain.glow[i + 1] || early.glow[i + 2] !== plain.glow[i + 2]) {
+          quadrants[q]++
+        }
+      }
+    }
+    for (let q = 0; q < 4; q++) {
+      expect(quadrants[q] / totals[q]).toBeGreaterThan(0.5)
+    }
   })
 
   test('the scale readout matches a(t)', () => {

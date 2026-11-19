@@ -41,6 +41,11 @@ export class CloudLayer {
   shade: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
   hasBackdrop = false
   backdrop: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
+  hasSpot = false
+  spot: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
+  spotWidth = 0
+  spotHeight = 0
+  private spotDirty = false
   private backdropOn = false
   private hot: Rgba = NO_RGBA
   private afterglow: Rgba = NO_RGBA
@@ -53,6 +58,12 @@ export class CloudLayer {
   private fieldScratch: Float32Array = new Float32Array(0)
 
   ensure(artWidth: number, artHeight: number): void {
+    if (artWidth !== this.spotWidth || artHeight !== this.spotHeight) {
+      this.spotWidth = artWidth
+      this.spotHeight = artHeight
+      this.spot = new Uint8ClampedArray(artWidth * artHeight * 4)
+      this.spotDirty = false
+    }
     const w = Math.ceil(artWidth / CLOUD_FACTOR)
     const h = Math.ceil(artHeight / CLOUD_FACTOR)
     if (w === this.width && h === this.height) {
@@ -74,6 +85,7 @@ export class CloudLayer {
     this.hasEmission = false
     this.hasAbsorb = false
     this.hasBackdrop = false
+    this.hasSpot = false
     this.backdropOn = false
   }
 
@@ -95,13 +107,51 @@ export class CloudLayer {
       this.glow.fill(0)
       this.field.fill(0)
     }
+    if (this.spotDirty) {
+      this.spot.fill(0)
+    }
     this.glowDirty = false
     this.absorbDirty = false
+    this.spotDirty = false
     this.backdropOn = false
     this.active = false
     this.hasEmission = false
     this.hasAbsorb = false
     this.hasBackdrop = false
+    this.hasSpot = false
+  }
+
+  setSpot(cx: number, cy: number, radius: number, alpha: number, rgb: readonly number[]): void {
+    if (alpha <= 0 || radius <= 0 || this.spotWidth === 0) {
+      return
+    }
+    const w = this.spotWidth
+    const h = this.spotHeight
+    const x0 = Math.max(0, Math.floor(cx - radius))
+    const x1 = Math.min(w - 1, Math.ceil(cx + radius))
+    const y0 = Math.max(0, Math.floor(cy - radius))
+    const y1 = Math.min(h - 1, Math.ceil(cy + radius))
+    for (let y = y0; y <= y1; y++) {
+      const dy = y + 0.5 - cy
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - cx
+        const t = 1 - Math.sqrt(dx * dx + dy * dy) / radius
+        if (t <= 0) {
+          continue
+        }
+        const a = alpha * t * t * (3 - 2 * t)
+        const q = (y * w + x) * 4
+        if (channelByte(a) <= this.spot[q + 3]) {
+          continue
+        }
+        this.spot[q] = channelByte(rgb[0])
+        this.spot[q + 1] = channelByte(rgb[1])
+        this.spot[q + 2] = channelByte(rgb[2])
+        this.spot[q + 3] = channelByte(a)
+      }
+    }
+    this.spotDirty = true
+    this.hasSpot = true
   }
 
   depositGlow(cx: number, cy: number, r: number, g: number, b: number, amount: number): void {
@@ -164,7 +214,7 @@ export class CloudLayer {
     this.hasEmission = this.glowDirty
     this.hasAbsorb = this.absorbDirty
     this.hasBackdrop = this.backdropOn
-    this.active = this.hasEmission || this.hasAbsorb || this.hasBackdrop
+    this.active = this.hasEmission || this.hasAbsorb || this.hasBackdrop || this.hasSpot
     if (!this.active) {
       return
     }

@@ -56,6 +56,7 @@ export class Presenter {
   private readonly backdropPlane: CloudPlane = makePlane()
   private readonly emissionPlane: CloudPlane = makePlane()
   private readonly shadePlane: CloudPlane = makePlane()
+  private readonly spotPlane: CloudPlane = makePlane()
   private artImage: ImageData | null = null
   private bloomImage: ImageData | null = null
 
@@ -93,6 +94,9 @@ export class Presenter {
     }
     if (clouds !== null && clouds.hasEmission) {
       drawPlane(this.display, this.emissionPlane, clouds.rgba, clouds.width, clouds.height, 'screen', fb.width, fb.height)
+    }
+    if (clouds !== null && clouds.hasSpot) {
+      drawPlane(this.display, this.spotPlane, clouds.spot, clouds.spotWidth, clouds.spotHeight, 'screen', fb.width, fb.height)
     }
     if (clouds !== null && clouds.hasAbsorb) {
       drawPlane(this.display, this.shadePlane, clouds.shade, clouds.width, clouds.height, 'source-over', fb.width, fb.height)
