@@ -21,9 +21,16 @@ export const NAME_MAX = 20
 export const NAME_CHARS = /^[A-Za-z0-9 '\-]+$/
 export const MAX_ATTEMPTS = 16
 
-export const BLOCKED: readonly string[] = [
-  'nazi', 'hitler', 'fuck', 'shit', 'cunt', 'dick', 'cock', 'rape', 'whore', 'slut', 'porn', 'bitch', 'faggot', 'nigg', 'kike',
+export const BLOCKED_WORDS: readonly string[] = [
+  'nazi', 'shit', 'cunt', 'dick', 'cock', 'rape', 'slut', 'porn', 'kike',
 ]
+
+export const BLOCKED_STEMS: readonly string[] = [
+  'fuck', 'hitler', 'whore', 'bitch', 'faggot', 'nigg',
+]
+
+/* Letters are the only word characters, so start, end, space, apostrophe, hyphen and digit all separate words; a trailing s is allowed for plurals. */
+const BLOCKED_WORD_PATTERN = new RegExp(`(?<![a-z])(?:${BLOCKED_WORDS.join('|')})s?(?![a-z])`)
 
 const NAME_SALT = 0x6e5a1d3b
 const SHORT_POOL_LIMIT = 768
@@ -62,7 +69,7 @@ export function tierFor(attempt: number, shortUsed: number): Tier {
 
 export function isBlocked(name: string): boolean {
   const lower = name.toLowerCase()
-  return BLOCKED.some((word) => lower.includes(word))
+  return BLOCKED_WORD_PATTERN.test(lower) || BLOCKED_STEMS.some((stem) => lower.includes(stem))
 }
 
 export function isUsableName(name: string, used: ReadonlySet<string>, allow?: string): boolean {

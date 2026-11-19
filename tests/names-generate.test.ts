@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  BLOCKED,
+  BLOCKED_STEMS,
+  BLOCKED_WORDS,
   candidateName,
   cleanGiven,
   HEADS,
@@ -65,7 +66,8 @@ describe('name generator tables', () => {
   })
 
   test('blocked substrings are skipped', () => {
-    expect(BLOCKED.every((word) => word === word.toLowerCase())).toBe(true)
+    const lists = [...BLOCKED_WORDS, ...BLOCKED_STEMS]
+    expect(lists.every((word) => word === word.toLowerCase())).toBe(true)
     expect(isBlocked('Fuckra')).toBe(true)
     expect(isBlocked('SYRANOLIS-NAZI')).toBe(true)
     expect(isBlocked('Syranolis')).toBe(false)
@@ -73,6 +75,27 @@ describe('name generator tables', () => {
     expect(isUsableName('Syranolis', new Set())).toBe(true)
     expect(isUsableName('vela', new Set(['vela']))).toBe(false)
     expect(isUsableName('vela', new Set(['vela']), 'vela')).toBe(true)
+  })
+
+  test('real names that contain a short blocked word are allowed', () => {
+    for (const name of ['Trapezium', 'Grape', 'Hancock', 'Dickens', 'Scunthorpe', 'Cockatoo', 'Ashkenazi', 'Shitara', 'Pornic']) {
+      expect(isBlocked(name)).toBe(false)
+      expect(isUsableName(name, new Set())).toBe(true)
+    }
+  })
+
+  test('a short blocked word on its own or between separators is refused', () => {
+    for (const name of ['Rape', 'big-dick', 'cock 2', "Shit's", 'Porn', 'the 4nazi', 'Dicks', 'the sluts']) {
+      expect(isBlocked(name)).toBe(true)
+      expect(isUsableName(name, new Set())).toBe(false)
+    }
+  })
+
+  test('a slur stem is refused anywhere', () => {
+    for (const name of ['Hitlerville', 'Xnigguz', 'Bitchora', 'Faggotia', 'ZWhoreon', 'Fucker']) {
+      expect(isBlocked(name)).toBe(true)
+      expect(isUsableName(name, new Set())).toBe(false)
+    }
   })
 
   test('cleanGiven trims and collapses inner spaces', () => {
