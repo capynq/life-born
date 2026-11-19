@@ -135,7 +135,7 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   diveIn: { label: 'Dive in', hotkey: 'Enter' },
   diveOut: { label: 'Zoom back out', hotkey: 'Backspace' },
   clouds: { label: 'Clouds', hotkey: 'C' },
-  planetOverlay: { label: 'Planets overlay', hotkey: 'P' },
+  planetOverlay: { label: 'Highlight habitable', hotkey: 'P' },
   nextWorld: { label: 'Next habitable world', hotkey: 'N' },
   eventLog: { label: 'Event log', hotkey: 'L' },
   stats: { label: 'Stats', hotkey: 'I' },

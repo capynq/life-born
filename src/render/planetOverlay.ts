@@ -1,18 +1,16 @@
 import { Kind } from '../sim/bodies'
 import { hostCut, hostMask, hostSystemId, hostsSystem, lostCause, planetStateFor, starLight, systemOfStar, type HostColumns, type PlanetState, type StarLight, type SystemSpec } from '../systems'
 import type { KeyValueStorage } from '../ui/onboarding'
-import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { ring } from './raster'
-import type { BodyView } from './view'
 import { pairKeepsPlanet, type PairDisplay } from '../systems/pairDisplay'
 
 export const HABITABILITY_INTERVAL_MS = 1000
 const MASS_BUCKETS_PER_OCTAVE = 4
 const MASS_FLOOR = 1e-6
-const MIN_FADE = 0.02
-const EDGE_MARGIN_PX = 12
+const HABITABLE_RING_GAP_PX = 6
+const HABITABLE_RING_DENSITY = 0.6
 export const OVERLAY_KEY = 'lifeborn.planetOverlay'
 export const NO_HABITABLE_WORLDS = 'No habitable worlds yet — give the universe time'
 
@@ -23,8 +21,6 @@ export interface SystemSummary {
 }
 
 export const EMPTY_SUMMARY: SystemSummary = { planets: 0, habitable: 0, bestIndex: -1 }
-
-export type MarkerStyle = 'habitable'
 
 export interface StarFrame extends HostColumns {
   count: number
@@ -96,10 +92,6 @@ export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 
 
 export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null): SystemSummary {
   return summarizeSystem(systemOfStar(worldSeed, sysId), mass, mask, cut, pair)
-}
-
-export function markerStyleFor(summary: SystemSummary): MarkerStyle | null {
-  return summary.habitable > 0 ? 'habitable' : null
 }
 
 export function massBucket(mass: number): number {
@@ -254,31 +246,7 @@ export class OverlayPrefs {
   }
 }
 
-const MARK: Record<MarkerStyle, { radius: number; colour: number; density: number }> = {
-  habitable: { radius: 9, colour: C.grass, density: 1 },
-}
-
-export function drawPlanetMarks(fb: Framebuffer, view: BodyView, camera: Camera, cache: HabitabilityCache, fade: number): void {
-  if (fade < MIN_FADE) {
-    return
-  }
-  const vw = camera.viewW
-  const vh = camera.viewH
-  for (let i = 0; i < view.count; i++) {
-    if (view.kind[i] !== Kind.Star) {
-      continue
-    }
-    const summary = cache.get(view.id ? view.id[i] : i)
-    const style = summary === undefined ? null : markerStyleFor(summary)
-    if (style === null) {
-      continue
-    }
-    const sx = camera.worldToScreenX(view.x[i])
-    const sy = camera.worldToScreenY(view.y[i])
-    if (sx < -EDGE_MARGIN_PX || sx > vw + EDGE_MARGIN_PX || sy < -EDGE_MARGIN_PX || sy > vh + EDGE_MARGIN_PX) {
-      continue
-    }
-    const mark = MARK[style]
-    ring(fb, sx, sy, mark.radius - 0.5, mark.radius + 0.5, mark.colour, mark.density * fade)
-  }
+export function drawHabitableRing(fb: Framebuffer, sx: number, sy: number, starPx: number, fade: number): void {
+  const r = starPx + HABITABLE_RING_GAP_PX
+  ring(fb, sx, sy, r - 0.5, r + 0.5, C.grass, HABITABLE_RING_DENSITY * fade)
 }

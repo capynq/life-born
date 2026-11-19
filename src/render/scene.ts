@@ -14,7 +14,8 @@ import { Framebuffer } from './framebuffer'
 import { ACCRETION, ART_SCALE } from '../config'
 import { bayer } from './dither'
 import { C } from './palette'
-import { drawPlanetMarks, type HabitabilityCache } from './planetOverlay'
+import { drawPlanetMarks } from './planetMarks'
+import type { HabitabilityCache } from './planetOverlay'
 import { circle, ditherCircle, emitDisc, fillCircle, fillRect, ring } from './raster'
 import { drawGiant, drawPulsar, drawStar, drawWhiteDwarf, giantCorePx, giantPulse, starCorePx } from './stars'
 import {
@@ -51,6 +52,7 @@ export interface SceneState {
   selected?: BodyMarker
   hover?: BodyMarker
   planetMarks?: HabitabilityCache
+  planetHighlight?: boolean
   singularity?: SingularityLook
   bang?: BangLook
   close?: CloseScene
@@ -229,7 +231,7 @@ export class SceneRenderer {
     }
     this.drawBodies(view, camera, state.realTime, state.focusStarId, otherStarDim(alpha), alpha, state.systemTime ?? 0)
     if (state.planetMarks !== undefined) {
-      drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha)
+      drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha, { realTime: state.realTime, hiddenId: state.focusStarId, highlight: state.planetHighlight === true })
     }
     this.effects.update(state.realTime)
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)

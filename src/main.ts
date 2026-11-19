@@ -2571,7 +2571,8 @@ function start(plan: BootPlan, env: StartEnv): void {
       focusStarId: selection.id ?? undefined,
       selected,
       hover,
-      planetMarks: overlayPrefs.enabled ? habitability : undefined,
+      planetMarks: habitability,
+      planetHighlight: overlayPrefs.enabled,
       singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,
       bang: bangFx.look(at, Math.min(artW, artH)) ?? undefined,
     }

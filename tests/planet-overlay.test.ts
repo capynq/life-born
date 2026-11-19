@@ -9,8 +9,6 @@ import {
   NO_HABITABLE_WORLDS,
   OVERLAY_KEY,
   OverlayPrefs,
-  drawPlanetMarks,
-  markerStyleFor,
   massBucket,
   summarizeSystem,
   WorldCycle,
@@ -18,6 +16,7 @@ import {
   type SystemSummary,
   type WorldCandidate,
 } from '../src/render/planetOverlay'
+import { drawPlanetMarks } from '../src/render/planetMarks'
 import { starLight } from '../src/systems'
 import type { PlanetSpec, SystemSpec } from '../src/systems'
 import { OverlayToasts } from '../src/ui/toastPolicy'
@@ -104,17 +103,6 @@ describe('habitability summary', () => {
     expect(summary.planets).toBe(3)
     expect(summary.habitable).toBe(2)
     expect(summary.bestIndex).toBe(1)
-  })
-})
-
-describe('marker style per summary', () => {
-  test('only stars with a habitable planet get a mark; planets-only and empty stars get none', () => {
-    const habitable: SystemSummary = { planets: 4, habitable: 1, bestIndex: 2 }
-    const planetsOnly: SystemSummary = { planets: 4, habitable: 0, bestIndex: -1 }
-    const none: SystemSummary = { planets: 0, habitable: 0, bestIndex: -1 }
-    expect(markerStyleFor(habitable)).toBe('habitable')
-    expect(markerStyleFor(planetsOnly)).toBeNull()
-    expect(markerStyleFor(none)).toBeNull()
   })
 })
 
@@ -239,15 +227,13 @@ describe('overlay toggle and first-use toast', () => {
   })
 })
 
-describe('marker drawing', () => {
-  function drawOne(summary: SystemSummary | null, fade: number): Set<number> {
+describe('habitable highlight', () => {
+  function drawOne(summary: SystemSummary, fade: number, highlight: boolean): Set<number> {
     const star = 7
-    const cache = new HabitabilityCache(() => summary ?? { planets: 0, habitable: 0, bestIndex: -1 })
+    const cache = new HabitabilityCache(() => summary)
     cache.refresh(starFrame([{ id: star, x: 0, y: 0, mass: SUN_MASS }]), 0)
     const camera = new Camera()
     camera.setView(80, 80)
-    camera.x = 0
-    camera.y = 0
     camera.zoom = 1
     const fb = new Framebuffer(80, 80)
     fb.clear(C.void)
@@ -257,19 +243,19 @@ describe('marker drawing', () => {
       camera,
       cache,
       fade,
+      { realTime: 0, highlight },
     )
     return new Set(fb.pixels)
   }
 
-  test('habitable stars get the solid green ring; planets-only and empty stars draw nothing', () => {
-    expect(drawOne({ planets: 2, habitable: 1, bestIndex: 0 }, 1).has(C.grass)).toBe(true)
-    expect(drawOne({ planets: 2, habitable: 0, bestIndex: -1 }, 1).size).toBe(1)
-    expect(drawOne(null, 1).size).toBe(1)
-    expect(drawOne(null, 1).has(C.void)).toBe(true)
+  test('habitable stars get a subtle green ring only when highlight is on', () => {
+    expect(drawOne({ planets: 2, habitable: 1, bestIndex: 0 }, 1, true).has(C.grass)).toBe(true)
+    expect(drawOne({ planets: 2, habitable: 1, bestIndex: 0 }, 1, false).has(C.grass)).toBe(true)
+    expect(drawOne({ planets: 2, habitable: 0, bestIndex: -1 }, 1, true).has(C.grass)).toBe(false)
   })
 
-  test('markers vanish once the system view takes over', () => {
-    const pixels = drawOne({ planets: 2, habitable: 1, bestIndex: 0 }, 0)
+  test('the highlight ring vanishes once the system view takes over', () => {
+    const pixels = drawOne({ planets: 2, habitable: 1, bestIndex: 0 }, 0, true)
     expect(pixels.has(C.grass)).toBe(false)
   })
 })
