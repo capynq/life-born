@@ -4,6 +4,7 @@ import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { dampRelativeVelocity } from '../sim/merge'
 import { buildMassGrid, membersWithin, pairsWithin } from '../sim/neighbors'
+import { toNearestImage, wrapDelta, type Period } from '../sim/period'
 import { Kind } from '../sim/bodies'
 import type { Bodies } from '../sim/bodies'
 import { isSettledDust } from './accretion'
@@ -19,9 +20,10 @@ interface HaloDragKick {
   anchors: { view: HaloView; share: number }[]
 }
 
-function haloDragKicks(bodies: Bodies, dt: number, views: readonly HaloView[]): HaloDragKick[] {
+function haloDragKicks(bodies: Bodies, dt: number, views: readonly HaloView[], period: Period | null): HaloDragKick[] {
   const radius = STAR_FORMATION.darkRadius
-  const grid = buildMassGrid(bodies, Kind.DarkMatter, radius)
+  const size = period === null ? 0 : period.size
+  const grid = buildMassGrid(bodies, Kind.DarkMatter, radius, period)
   const fraction = 1 - Math.exp(-COOLING.haloDrag * dt)
   const radial = COOLING.haloDragMode === 'radial'
   const kicks: HaloDragKick[] = []
@@ -29,7 +31,9 @@ function haloDragKicks(bodies: Bodies, dt: number, views: readonly HaloView[]): 
     if (!isSettledDust(bodies, i)) {
       continue
     }
-    const members = membersWithin(grid, bodies, bodies.x[i], bodies.y[i], radius)
+    const xi = bodies.x[i]
+    const yi = bodies.y[i]
+    const members = membersWithin(grid, bodies, xi, yi, radius)
     let mass = 0
     let px = 0
     let py = 0
@@ -39,19 +43,19 @@ function haloDragKicks(bodies: Bodies, dt: number, views: readonly HaloView[]): 
       mass += bodies.mass[k]
       px += bodies.mass[k] * bodies.vx[k]
       py += bodies.mass[k] * bodies.vy[k]
-      mx += bodies.mass[k] * bodies.x[k]
-      my += bodies.mass[k] * bodies.y[k]
+      mx += bodies.mass[k] * (size === 0 ? bodies.x[k] : xi + wrapDelta(bodies.x[k] - xi, size))
+      my += bodies.mass[k] * (size === 0 ? bodies.y[k] : yi + wrapDelta(bodies.y[k] - yi, size))
     }
     const anchors: { view: HaloView; share: number }[] = []
     for (const view of views) {
-      const share = haloShare(view, bodies.x[i], bodies.y[i], radius)
+      const share = haloShare(view, xi, yi, radius, size)
       if (share > 0) {
         anchors.push({ view, share })
         mass += share
         px += share * view.vx
         py += share * view.vy
-        mx += share * view.x
-        my += share * view.y
+        mx += share * (size === 0 ? view.x : xi + wrapDelta(view.x - xi, size))
+        my += share * (size === 0 ? view.y : yi + wrapDelta(view.y - yi, size))
       }
     }
     if (mass <= 0 || mass < COOLING.haloDragMinDark) {
@@ -80,7 +84,7 @@ export function applyHaloDrag(region: Region, dt: number): void {
     return
   }
   const { bodies } = region
-  const kicks = haloDragKicks(bodies, dt, haloViews(region))
+  const kicks = haloDragKicks(bodies, dt, haloViews(region), region.period())
   for (const kick of kicks) {
     const { gas } = kick
     const m = bodies.mass[gas]
@@ -102,16 +106,21 @@ export function applyHaloDrag(region: Region, dt: number): void {
 
 function coolPairs(region: Region, dt: number, include: (index: number) => boolean): void {
   const { bodies } = region
-  const pairs = pairsWithin(bodies, include, COOLING.radius)
+  const period = region.period()
+  const size = period === null ? 0 : period.size
+  const pairs = pairsWithin(bodies, include, COOLING.radius, period)
   const minDark = COOLING.minDarkMass
-  const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius) : null
+  const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius, period) : null
   const views = haloViews(region)
   for (let k = 0; k < pairs.length; k += 2) {
     const i = pairs[k]
     const j = pairs[k + 1]
+    if (size > 0) {
+      toNearestImage(bodies, j, bodies.x[i], bodies.y[i], size)
+    }
     const mx = (bodies.x[i] + bodies.x[j]) / 2
     const my = (bodies.y[i] + bodies.y[j]) / 2
-    if (dark !== null && darkMassNear(views, dark, bodies, mx, my, STAR_FORMATION.darkRadius) < minDark) {
+    if (dark !== null && darkMassNear(views, dark, bodies, mx, my, STAR_FORMATION.darkRadius, size) < minDark) {
       continue
     }
     const r = Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i])
@@ -128,8 +137,9 @@ export function coolGrid(
   dt: number,
   cell: number = COOLING.cell,
   gridRate: number = COOLING.gridRate,
+  period: Period | null = null,
 ): void {
-  const grid = depositGas(bodies, include, cell)
+  const grid = depositGas(bodies, include, cell, period)
   const fraction = 1 - Math.exp(-gridRate * dt)
   for (let i = 0; i < bodies.count; i++) {
     if (!include(i)) {
@@ -153,7 +163,7 @@ export const coolingSystem: System = {
     const mask = feedbackMask(region)
     const include = (i: number): boolean => isSettledDust(bodies, i) && (mask === null || mask[i] === 0)
     if (COOLING.mode === 'grid') {
-      coolGrid(bodies, include, dt)
+      coolGrid(bodies, include, dt, COOLING.cell, COOLING.gridRate, region.period())
     } else {
       coolPairs(region, dt, include)
     }

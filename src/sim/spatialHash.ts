@@ -1,4 +1,5 @@
 import type { Bodies } from './bodies'
+import { cellsAcross, wrapDelta, wrapIndex, type Period } from './period'
 
 const MIN_TABLE = 16
 const EMPTY = -1
@@ -11,6 +12,16 @@ const COUNTING_SLACK = 16384
 export function overlaps(b: Bodies, i: number, j: number): boolean {
   const dx = b.x[i] - b.x[j]
   const dy = b.y[i] - b.y[j]
+  const reach = b.radius[i] + b.radius[j]
+  if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) {
+    return false
+  }
+  return Math.hypot(dx, dy) < reach
+}
+
+export function overlapsWrapped(b: Bodies, i: number, j: number, size: number): boolean {
+  const dx = wrapDelta(b.x[i] - b.x[j], size)
+  const dy = wrapDelta(b.y[i] - b.y[j], size)
   const reach = b.radius[i] + b.radius[j]
   if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) {
     return false
@@ -62,13 +73,55 @@ export class SpatialHash {
   private hist: Int32Array = new Int32Array(0)
   private scratch: Uint32Array = new Uint32Array(0)
   private tableMask = 0
+  private readonly cellSize: number
+  private wrapN = 0
+  private wrapInverse = 0
+  private size = 0
+  private originX = 0
+  private originY = 0
 
   constructor(cellSize: number) {
+    this.cellSize = cellSize
     this.inverse = 1 / cellSize
     this.half = cellSize / 2
   }
 
-  findOverlaps(b: Bodies, include: (index: number) => boolean, out: Int32Array | null): Uint32Array {
+  /* In a periodic box the cells tile the period (n cells of side size / n, at least cellSize) and cell indices and separations wrap. */
+  private setPeriod(period: Period | null): void {
+    if (period === null) {
+      this.wrapN = 0
+      this.size = 0
+      return
+    }
+    this.wrapN = cellsAcross(period.size, this.cellSize)
+    this.wrapInverse = this.wrapN / period.size
+    this.size = period.size
+    this.originX = period.lowX
+    this.originY = period.lowY
+  }
+
+  private colRaw(x: number): number {
+    return this.wrapN === 0 ? Math.floor(x * this.inverse) : Math.floor((x - this.originX) * this.wrapInverse)
+  }
+
+  private rowRaw(y: number): number {
+    return this.wrapN === 0 ? Math.floor(y * this.inverse) : Math.floor((y - this.originY) * this.wrapInverse)
+  }
+
+  private colOf(x: number): number {
+    return this.wrapN === 0 ? Math.floor(x * this.inverse) : wrapIndex(this.colRaw(x), this.wrapN)
+  }
+
+  private rowOf(y: number): number {
+    return this.wrapN === 0 ? Math.floor(y * this.inverse) : wrapIndex(this.rowRaw(y), this.wrapN)
+  }
+
+  private meets(b: Bodies, i: number, j: number): boolean {
+    return this.size === 0 ? overlaps(b, i, j) : overlapsWrapped(b, i, j, this.size)
+  }
+
+  findOverlaps(b: Bodies, include: (index: number) => boolean, out: Int32Array | null, period: Period | null = null): Uint32Array {
+    this.setPeriod(period)
     const n = b.count
     this.links = out !== null && out.length >= n ? out : ensureInt32(this.links, n)
     this.cellX = ensureFloat64(this.cellX, n)
@@ -86,8 +139,8 @@ export class SpatialHash {
       if (b.radius[i] > this.half) {
         this.bigs[bigCount++] = i
       } else {
-        this.cellX[i] = Math.floor(b.x[i] * this.inverse)
-        this.cellY[i] = Math.floor(b.y[i] * this.inverse)
+        this.cellX[i] = this.colOf(b.x[i])
+        this.cellY[i] = this.rowOf(b.y[i])
         this.smalls[smallCount++] = i
       }
     }
@@ -98,7 +151,8 @@ export class SpatialHash {
     return this.sortedPairs()
   }
 
-  findProbeOverlaps(b: Bodies, probe: (index: number) => boolean, target: (index: number) => boolean): Uint32Array {
+  findProbeOverlaps(b: Bodies, probe: (index: number) => boolean, target: (index: number) => boolean, period: Period | null = null): Uint32Array {
+    this.setPeriod(period)
     const n = b.count
     this.links = ensureInt32(this.links, n)
     this.cellX = ensureFloat64(this.cellX, n)
@@ -116,8 +170,8 @@ export class SpatialHash {
       if (b.radius[i] > this.half) {
         this.bigs[bigCount++] = i
       } else {
-        this.cellX[i] = Math.floor(b.x[i] * this.inverse)
-        this.cellY[i] = Math.floor(b.y[i] * this.inverse)
+        this.cellX[i] = this.colOf(b.x[i])
+        this.cellY[i] = this.rowOf(b.y[i])
         this.smalls[smallCount++] = i
       }
     }
@@ -131,12 +185,12 @@ export class SpatialHash {
         this.probeAgainstAllTargets(b, i, smallCount, bigCount)
         continue
       }
-      const cx = Math.floor(b.x[i] * this.inverse)
-      const cy = Math.floor(b.y[i] * this.inverse)
+      const cx = this.colOf(b.x[i])
+      const cy = this.rowOf(b.y[i])
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
           for (let j = this.cellHead(cx + dx, cy + dy); j !== EMPTY; j = this.links[j]) {
-            if (j !== i && overlaps(b, i, j)) {
+            if (j !== i && this.meets(b, i, j)) {
               this.push(b, i, j)
             }
           }
@@ -144,7 +198,7 @@ export class SpatialHash {
       }
       for (let s = 0; s < bigCount; s++) {
         const big = this.bigs[s]
-        if (big !== i && overlaps(b, i, big)) {
+        if (big !== i && this.meets(b, i, big)) {
           this.push(b, i, big)
         }
       }
@@ -155,13 +209,13 @@ export class SpatialHash {
   private probeAgainstAllTargets(b: Bodies, probe: number, smallCount: number, bigCount: number): void {
     for (let s = 0; s < smallCount; s++) {
       const j = this.smalls[s]
-      if (j !== probe && overlaps(b, probe, j)) {
+      if (j !== probe && this.meets(b, probe, j)) {
         this.push(b, probe, j)
       }
     }
     for (let s = 0; s < bigCount; s++) {
       const j = this.bigs[s]
-      if (j !== probe && overlaps(b, probe, j)) {
+      if (j !== probe && this.meets(b, probe, j)) {
         this.push(b, probe, j)
       }
     }
@@ -193,6 +247,10 @@ export class SpatialHash {
   }
 
   private cellHead(cx: number, cy: number): number {
+    if (this.wrapN > 0) {
+      cx = wrapIndex(cx, this.wrapN)
+      cy = wrapIndex(cy, this.wrapN)
+    }
     let slot = cellHash(cx, cy) & this.tableMask
     while (this.head[slot] !== EMPTY) {
       if (this.keyX[slot] === cx && this.keyY[slot] === cy) {
@@ -212,7 +270,7 @@ export class SpatialHash {
       }
       for (let i = head; i !== EMPTY; i = this.links[i]) {
         for (let j = this.links[i]; j !== EMPTY; j = this.links[j]) {
-          if (overlaps(b, i, j)) {
+          if (this.meets(b, i, j)) {
             this.push(b, i, j)
           }
         }
@@ -226,7 +284,7 @@ export class SpatialHash {
         }
         for (let i = head; i !== EMPTY; i = this.links[i]) {
           for (let j = neighbour; j !== EMPTY; j = this.links[j]) {
-            if (overlaps(b, i, j)) {
+            if (this.meets(b, i, j)) {
               this.push(b, i, j)
             }
           }
@@ -239,14 +297,22 @@ export class SpatialHash {
     for (let s = 0; s < bigCount; s++) {
       const big = this.bigs[s]
       const reach = b.radius[big] + this.half
-      const x0 = Math.floor((b.x[big] - reach) * this.inverse) - 1
-      const x1 = Math.floor((b.x[big] + reach) * this.inverse) + 1
-      const y0 = Math.floor((b.y[big] - reach) * this.inverse) - 1
-      const y1 = Math.floor((b.y[big] + reach) * this.inverse) + 1
+      let x0 = this.colRaw(b.x[big] - reach) - 1
+      let x1 = this.colRaw(b.x[big] + reach) + 1
+      let y0 = this.rowRaw(b.y[big] - reach) - 1
+      let y1 = this.rowRaw(b.y[big] + reach) + 1
+      if (this.wrapN > 0 && x1 - x0 >= this.wrapN) {
+        x0 = 0
+        x1 = this.wrapN - 1
+      }
+      if (this.wrapN > 0 && y1 - y0 >= this.wrapN) {
+        y0 = 0
+        y1 = this.wrapN - 1
+      }
       for (let cx = x0; cx <= x1; cx++) {
         for (let cy = y0; cy <= y1; cy++) {
           for (let j = this.cellHead(cx, cy); j !== EMPTY; j = this.links[j]) {
-            if (overlaps(b, big, j)) {
+            if (this.meets(b, big, j)) {
               this.push(b, big, j)
             }
           }
@@ -257,7 +323,7 @@ export class SpatialHash {
       for (let q = p + 1; q < bigCount; q++) {
         const i = this.bigs[p]
         const j = this.bigs[q]
-        if (overlaps(b, i, j)) {
+        if (this.meets(b, i, j)) {
           this.push(b, i, j)
         }
       }

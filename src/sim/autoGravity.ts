@@ -1,4 +1,4 @@
-import { BarnesHutGravity } from './barnesHut'
+import { BarnesHutGravity, type PeriodicBox } from './barnesHut'
 import type { Bodies } from './bodies'
 import { DirectGravity, dueDirect, type GravitySolver } from './gravity'
 import { GravityPool, canUseGravityPool } from './gravityPool'
@@ -37,6 +37,10 @@ export class AutoGravity implements GravitySolver {
       this.pool = GravityPool.start(this.tree.sharedView(), threads, options.spin)
       this.tree.attachPool(this.pool)
     }
+  }
+
+  get periodic(): PeriodicBox {
+    return this.tree.periodic
   }
 
   get helperCount(): number {

@@ -2,6 +2,7 @@ import { BLACK_HOLE, COSMIC, DUST_CAP, INFLOW, LIMITS, SMBH } from '../config'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind, radiusFor } from '../sim/bodies'
+import { wrapDelta } from '../sim/period'
 import { hash32 } from '../sim/rng'
 import { emitEjecta, headroom } from './dustCap'
 import { noteOutflow } from './starLedger'
@@ -361,10 +362,11 @@ function enclosedMass(region: Region, hole: number, reach: number): number {
   const { bodies } = region
   const hx = bodies.x[hole]
   const hy = bodies.y[hole]
+  const size = region.period()?.size ?? 0
   let total = 0
   for (let j = 0; j < bodies.count; j++) {
-    const dx = bodies.x[j] - hx
-    const dy = bodies.y[j] - hy
+    const dx = size > 0 ? wrapDelta(bodies.x[j] - hx, size) : bodies.x[j] - hx
+    const dy = size > 0 ? wrapDelta(bodies.y[j] - hy, size) : bodies.y[j] - hy
     if (dx * dx + dy * dy <= reach * reach) {
       total += bodies.mass[j]
     }
@@ -377,7 +379,8 @@ function rainAround(region: Region, hole: number, parcels: number): void {
   const reach = SMBH.rainDistance
   const circular = Math.sqrt((region.config.G * enclosedMass(region, hole, reach)) / reach)
   const inward = INFLOW.boundFactor * circular
-  const swirl = INFLOW.spinFactor * circular
+  const sense = region.cosmic === null ? 1 : region.rng.next() < 0.5 ? -1 : 1
+  const swirl = sense * INFLOW.spinFactor * circular
   const hx = bodies.x[hole]
   const hy = bodies.y[hole]
   const hvx = bodies.vx[hole]

@@ -22,6 +22,8 @@ export interface HelperInit {
 export const MAX_HELPERS = 9
 export const DEFAULT_SPIN_LIMIT = 0
 export const CTRL = { SEQ: 0, DONE: 1, READY: 2, FAILED: 3, STOP: 4, MODE: 5, CHUNK: 8 } as const
+export const PARAM = { G: 0, EPS2: 1, PERIODIC: 2, SIZE: 3, CX: 4, CY: 5 } as const
+const PARAM_LENGTH = 6
 const CTRL_LENGTH = CTRL.CHUNK + 2 * MAX_HELPERS
 const START_LIMIT_MS = 10000
 const WAIT_LIMIT_MS = 10000
@@ -81,7 +83,7 @@ export class GravityPool {
     const count = Math.min(MAX_HELPERS, helpers)
     const spinLimit = Math.max(0, Math.floor(spin))
     const ctrl = new Int32Array(new SharedArrayBuffer(CTRL_LENGTH * Int32Array.BYTES_PER_ELEMENT))
-    const params = new Float64Array(new SharedArrayBuffer(2 * Float64Array.BYTES_PER_ELEMENT))
+    const params = new Float64Array(new SharedArrayBuffer(PARAM_LENGTH * Float64Array.BYTES_PER_ELEMENT))
     const workers: Worker[] = []
     try {
       for (let j = 0; j < count; j++) {
@@ -124,8 +126,13 @@ export class GravityPool {
       ctrl[CTRL.CHUNK + 2 * j] = bounds[j + 1]
       ctrl[CTRL.CHUNK + 2 * j + 1] = bounds[j + 2]
     }
-    this.params[0] = G
-    this.params[1] = eps2
+    const box = solver.periodic
+    this.params[PARAM.G] = G
+    this.params[PARAM.EPS2] = eps2
+    this.params[PARAM.PERIODIC] = box.on ? 1 : 0
+    this.params[PARAM.SIZE] = box.size
+    this.params[PARAM.CX] = box.cx
+    this.params[PARAM.CY] = box.cy
     Atomics.store(ctrl, CTRL.MODE, dueMode ? 1 : 0)
     Atomics.store(ctrl, CTRL.DONE, 0)
     Atomics.add(ctrl, CTRL.SEQ, 1)

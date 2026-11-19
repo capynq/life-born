@@ -113,6 +113,14 @@ export function parseQuasar(search: string): boolean | undefined {
   return raw !== '0' && raw !== 'false'
 }
 
+export function parseCosmos(search: string): boolean | undefined {
+  const raw = new URLSearchParams(search).get('cosmos')
+  if (raw === null || raw.trim() === '') {
+    return undefined
+  }
+  return raw !== '0' && raw !== 'false'
+}
+
 export function parseSmbh(search: string): boolean | undefined {
   const raw = new URLSearchParams(search).get('smbh')
   if (raw === null || raw.trim() === '') {

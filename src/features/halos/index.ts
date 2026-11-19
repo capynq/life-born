@@ -2,7 +2,7 @@ import { defineFeature, type Feature } from '../../engine/feature'
 import type { Region } from '../../engine/region'
 import { Kind } from '../../sim/bodies'
 import { spacingOf } from '../../sim/fof'
-import { HALO_LINKING, censusSystem, factsSystem } from './census'
+import { HALO_LINKING, censusSystem, factsSystem, scaleOf } from './census'
 import { haloField } from './field'
 import { frictionSystem } from './friction'
 import { haloStateOf, rebuildTable, sizeTarget } from './model'
@@ -18,7 +18,7 @@ export function haloFeature(): Feature {
       rebuildTable()
       haloStateOf(region)
       region.events.on('inflationEnd', () => {
-        haloStateOf(region).frozenLength = HALO_LINKING * spacingOf(region.bodies, Kind.DarkMatter)
+        haloStateOf(region).frozenLength = (HALO_LINKING * spacingOf(region.bodies, Kind.DarkMatter)) / scaleOf(region)
       })
     },
   })

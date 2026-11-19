@@ -3,7 +3,7 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { ForceField } from '../engine/systems'
 import { Kind } from '../sim/bodies'
-import { depositGas, nodeIndices, nodeKey, type GasGrid } from './gasGrid'
+import { depositGas, latticeX, latticeY, nodeAt, nodeIndices, type GasGrid } from './gasGrid'
 
 export interface GasNodes {
   grid: GasGrid
@@ -14,20 +14,23 @@ export interface GasNodes {
 
 function markHii(region: Region, grid: GasGrid, hot: Uint8Array): void {
   const { bodies } = region
-  const { cell, hiiRadius, hiiMaxAge } = PRESSURE
+  const { hiiRadius, hiiMaxAge } = PRESSURE
+  const cell = grid.wrap === 0 ? PRESSURE.cell : grid.cell
+  const ox = grid.wrap === 0 ? 0 : grid.originX
+  const oy = grid.wrap === 0 ? 0 : grid.originY
   for (let i = 0; i < bodies.count; i++) {
     if (bodies.kind[i] !== Kind.Star || !(bodies.age[i] < hiiMaxAge)) {
       continue
     }
-    const x = bodies.x[i]
-    const y = bodies.y[i]
+    const x = bodies.x[i] - ox
+    const y = bodies.y[i] - oy
     const r = hiiRadius * Math.cbrt(bodies.mass[i])
     for (let ix = Math.ceil((x - r) / cell); ix <= Math.floor((x + r) / cell); ix++) {
       for (let iy = Math.ceil((y - r) / cell); iy <= Math.floor((y + r) / cell); iy++) {
         if (Math.hypot(ix * cell - x, iy * cell - y) >= r) {
           continue
         }
-        const slot = grid.slots.get(nodeKey(ix, iy))
+        const slot = nodeAt(grid, ix, iy)
         if (slot !== undefined) {
           hot[slot] = 1
         }
@@ -38,7 +41,7 @@ function markHii(region: Region, grid: GasGrid, hot: Uint8Array): void {
 
 export function gasNodes(region: Region, cell: number = PRESSURE.cell): GasNodes {
   const { bodies } = region
-  const grid = depositGas(bodies, (i) => bodies.kind[i] === Kind.Dust, cell)
+  const grid = depositGas(bodies, (i) => bodies.kind[i] === Kind.Dust, cell, region.period())
   const n = grid.mass.length
   const coords: [number, number][] = new Array(n)
   for (const [key, slot] of grid.slots) {
@@ -62,8 +65,8 @@ const gasPressure: ForceField = {
       return
     }
     const { bodies } = region
-    const cell = PRESSURE.cell
-    const { grid, coords, sound } = gasNodes(region, cell)
+    const { grid, coords, sound } = gasNodes(region, PRESSURE.cell)
+    const cell = grid.cell
     const n = grid.mass.length
     const pressure = new Float64Array(n)
     for (let s = 0; s < n; s++) {
@@ -74,13 +77,13 @@ const gasPressure: ForceField = {
     const half = cell / 2
     for (let s = 0; s < n; s++) {
       const [ix, iy] = coords[s]
-      const right = grid.slots.get(nodeKey(ix + 1, iy))
+      const right = nodeAt(grid, ix + 1, iy)
       if (right !== undefined) {
         const f = half * (pressure[s] + pressure[right])
         fx[s] -= f
         fx[right] += f
       }
-      const up = grid.slots.get(nodeKey(ix, iy + 1))
+      const up = nodeAt(grid, ix, iy + 1)
       if (up !== undefined) {
         const f = half * (pressure[s] + pressure[up])
         fy[s] -= f
@@ -91,8 +94,8 @@ const gasPressure: ForceField = {
       if (bodies.kind[i] !== Kind.Dust) {
         continue
       }
-      const fxp = bodies.x[i] / cell
-      const fyp = bodies.y[i] / cell
+      const fxp = latticeX(grid, bodies.x[i])
+      const fyp = latticeY(grid, bodies.y[i])
       const ix = Math.floor(fxp)
       const iy = Math.floor(fyp)
       const tx = fxp - ix
@@ -105,7 +108,7 @@ const gasPressure: ForceField = {
           if (w === 0) {
             continue
           }
-          const s = grid.slots.get(nodeKey(ix + dx, iy + dy))
+          const s = nodeAt(grid, ix + dx, iy + dy)
           if (s === undefined) {
             continue
           }

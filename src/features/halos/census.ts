@@ -130,7 +130,7 @@ function promote(region: Region, state: HaloState, group: Group): void {
 function promotionPass(region: Region, state: HaloState): void {
   const { bodies } = region
   const claimed = claimedIds(state)
-  const groups = halos(bodies, Kind.DarkMatter, HALO_LINKING, HALOS.minGrains, state.frozenLength)
+  const groups = halos(bodies, Kind.DarkMatter, HALO_LINKING, HALOS.minGrains, state.frozenLength * scaleOf(region))
   const ranked: { group: Group; streak: number }[] = []
   const next: Candidate[] = []
   const used = new Set<number>()
@@ -393,11 +393,16 @@ function relaxPass(region: Region, state: HaloState, dt: number): void {
   }
 }
 
+/* In an expanding box the frozen link is kept comoving and stretched by a(t); without one a is 1 and the link stays the physical one frozen at the first census. */
+export function scaleOf(region: Region): number {
+  return region.cosmic === null ? 1 : region.cosmic.scale(region.epochTime())
+}
+
 export function runCensus(region: Region, dt: number): void {
   const state = haloStateOf(region)
   const { bodies } = region
   if (state.frozenLength <= 0) {
-    state.frozenLength = HALO_LINKING * spacingOf(bodies, Kind.DarkMatter)
+    state.frozenLength = (HALO_LINKING * spacingOf(bodies, Kind.DarkMatter)) / scaleOf(region)
   }
   pruneGone(bodies, state)
   promotionPass(region, state)

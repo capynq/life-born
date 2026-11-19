@@ -2,6 +2,7 @@ import { SMBH } from '../../config'
 import type { Region } from '../../engine/region'
 import type { Bodies } from '../../sim/bodies'
 import { massWithin, type MassGrid } from '../../sim/neighbors'
+import { wrapDelta } from '../../sim/period'
 import { enclosedFraction, haloRecords, haloStateOf } from './model'
 
 export interface HaloView {
@@ -40,18 +41,18 @@ export function haloViews(region: Region): HaloView[] {
   return views
 }
 
-export function haloShare(view: HaloView, x: number, y: number, radius: number): number {
-  const d = Math.hypot(view.x - x, view.y - y)
+export function haloShare(view: HaloView, x: number, y: number, radius: number, size = 0): number {
+  const d = size === 0 ? Math.hypot(view.x - x, view.y - y) : Math.hypot(wrapDelta(view.x - x, size), wrapDelta(view.y - y, size))
   if (d >= radius + view.rt) {
     return 0
   }
   return view.M * enclosedFraction(Math.max(d, radius) / view.rt)
 }
 
-export function darkMassNear(views: readonly HaloView[], grid: MassGrid, bodies: Bodies, x: number, y: number, radius: number): number {
+export function darkMassNear(views: readonly HaloView[], grid: MassGrid, bodies: Bodies, x: number, y: number, radius: number, size = 0): number {
   let total = massWithin(grid, bodies, x, y, radius)
   for (const view of views) {
-    total += haloShare(view, x, y, radius)
+    total += haloShare(view, x, y, radius, size)
   }
   return total
 }
@@ -66,13 +67,16 @@ export function starburstFactor(region: Region, x: number, y: number): number {
     return 1
   }
   const { bodies } = region
+  const size = region.period()?.size ?? 0
   for (const encounter of state.encounters) {
     const host = state.records.find((rec) => rec.uid === encounter.hostUid)
     if (host === undefined) {
       continue
     }
     const a = bodies.indexOf(host.anchorId)
-    if (a >= 0 && Math.hypot(x - bodies.x[a], y - bodies.y[a]) < host.r_t) {
+    const dx = size === 0 ? x - bodies.x[a] : wrapDelta(x - bodies.x[a], size)
+    const dy = size === 0 ? y - bodies.y[a] : wrapDelta(y - bodies.y[a], size)
+    if (a >= 0 && Math.hypot(dx, dy) < host.r_t) {
       return factor
     }
   }

@@ -273,6 +273,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     envelopeEscapes: options.envelopeEscapes,
     bhRule: options.bhRule,
     quasar: options.quasar,
+    cosmos: options.cosmos,
     resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host } : undefined,
     autosaveMs: autosaveOn ? SAVE_INTERVAL_MS : 0,
   })

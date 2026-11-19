@@ -1,10 +1,13 @@
 import { FEEDBACK } from '../config'
 import type { Region } from '../engine/region'
 import { Kind, type Bodies } from '../sim/bodies'
+import { CellGrid, membersWithin } from '../sim/neighbors'
+import { cellsAcross, wrapIndex, type Period } from '../sim/period'
 
 const KEY_OFFSET = 2 ** 20
 const KEY_SPAN = 2 ** 21
 
+/* In a periodic box the lattice has `wrap` nodes per axis, spaced cell = size / wrap from the window's low corner, and node indices wrap; an open lattice has wrap 0. */
 export interface GasGrid {
   cell: number
   slots: Map<number, number>
@@ -12,6 +15,9 @@ export interface GasGrid {
   px: number[]
   py: number[]
   sq: number[]
+  wrap: number
+  originX: number
+  originY: number
 }
 
 export function nodeKey(ix: number, iy: number): number {
@@ -23,8 +29,23 @@ export function nodeIndices(key: number): [number, number] {
   return [ix, key - (ix + KEY_OFFSET) * KEY_SPAN - KEY_OFFSET]
 }
 
+export function latticeX(grid: GasGrid, x: number): number {
+  return grid.wrap === 0 ? x / grid.cell : (x - grid.originX) / grid.cell
+}
+
+export function latticeY(grid: GasGrid, y: number): number {
+  return grid.wrap === 0 ? y / grid.cell : (y - grid.originY) / grid.cell
+}
+
+export function nodeAt(grid: GasGrid, ix: number, iy: number): number | undefined {
+  if (grid.wrap > 0) {
+    return grid.slots.get(nodeKey(wrapIndex(ix, grid.wrap), wrapIndex(iy, grid.wrap)))
+  }
+  return grid.slots.get(nodeKey(ix, iy))
+}
+
 function slotFor(grid: GasGrid, ix: number, iy: number): number {
-  const key = nodeKey(ix, iy)
+  const key = grid.wrap > 0 ? nodeKey(wrapIndex(ix, grid.wrap), wrapIndex(iy, grid.wrap)) : nodeKey(ix, iy)
   const found = grid.slots.get(key)
   if (found !== undefined) {
     return found
@@ -38,8 +59,19 @@ function slotFor(grid: GasGrid, ix: number, iy: number): number {
   return slot
 }
 
-export function depositGas(bodies: Bodies, include: (index: number) => boolean, cell: number): GasGrid {
-  const grid: GasGrid = { cell, slots: new Map(), mass: [], px: [], py: [], sq: [] }
+export function depositGas(bodies: Bodies, include: (index: number) => boolean, cell: number, period: Period | null = null): GasGrid {
+  const wrap = period === null ? 0 : cellsAcross(period.size, cell)
+  const grid: GasGrid = {
+    cell: period === null ? cell : period.size / wrap,
+    slots: new Map(),
+    mass: [],
+    px: [],
+    py: [],
+    sq: [],
+    wrap,
+    originX: period === null ? 0 : period.lowX,
+    originY: period === null ? 0 : period.lowY,
+  }
   for (let i = 0; i < bodies.count; i++) {
     if (!include(i)) {
       continue
@@ -47,8 +79,8 @@ export function depositGas(bodies: Bodies, include: (index: number) => boolean, 
     const m = bodies.mass[i]
     const vx = bodies.vx[i]
     const vy = bodies.vy[i]
-    const fx = bodies.x[i] / cell
-    const fy = bodies.y[i] / cell
+    const fx = latticeX(grid, bodies.x[i])
+    const fy = latticeY(grid, bodies.y[i])
     const ix = Math.floor(fx)
     const iy = Math.floor(fy)
     const tx = fx - ix
@@ -71,8 +103,8 @@ export function depositGas(bodies: Bodies, include: (index: number) => boolean, 
 }
 
 export function meanVelocityAt(grid: GasGrid, x: number, y: number): [number, number] {
-  const fx = x / grid.cell
-  const fy = y / grid.cell
+  const fx = latticeX(grid, x)
+  const fy = latticeY(grid, y)
   const ix = Math.floor(fx)
   const iy = Math.floor(fy)
   const tx = fx - ix
@@ -85,7 +117,7 @@ export function meanVelocityAt(grid: GasGrid, x: number, y: number): [number, nu
       if (w === 0) {
         continue
       }
-      const s = grid.slots.get(nodeKey(ix + dx, iy + dy))
+      const s = nodeAt(grid, ix + dx, iy + dy)
       if (s === undefined || grid.mass[s] <= 0) {
         continue
       }
@@ -97,7 +129,7 @@ export function meanVelocityAt(grid: GasGrid, x: number, y: number): [number, nu
 }
 
 export function nearestNode(grid: GasGrid, x: number, y: number): number | undefined {
-  return grid.slots.get(nodeKey(Math.round(x / grid.cell), Math.round(y / grid.cell)))
+  return nodeAt(grid, Math.round(latticeX(grid, x)), Math.round(latticeY(grid, y)))
 }
 
 export function feedbackMask(region: Region): Uint8Array | null {
@@ -107,6 +139,16 @@ export function feedbackMask(region: Region): Uint8Array | null {
   }
   const { bodies } = region
   const mask = new Uint8Array(bodies.count)
+  const period = region.period()
+  if (period !== null) {
+    const young = new CellGrid(bodies, (i) => bodies.kind[i] === Kind.Star && bodies.age[i] < FEEDBACK.age, radius, period)
+    for (let i = 0; i < bodies.count; i++) {
+      if (bodies.kind[i] === Kind.Dust) {
+        mask[i] = membersWithin(young, bodies, bodies.x[i], bodies.y[i], radius).length > 0 ? 1 : 0
+      }
+    }
+    return mask
+  }
   const bins = new Map<number, number[]>()
   let youngCount = 0
   for (let i = 0; i < bodies.count; i++) {

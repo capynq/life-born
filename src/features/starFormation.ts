@@ -1,13 +1,14 @@
-import { COOLING, PRESSURE, STAR_FORMATION } from '../config'
+import { COOLING, STAR_FORMATION } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind, type Bodies } from '../sim/bodies'
-import { buildMassGrid, pairsWithin } from '../sim/neighbors'
+import { buildMassGrid, CellGrid, membersWithin, pairsWithin } from '../sim/neighbors'
+import { toNearestImage } from '../sim/period'
 import { hash32 } from '../sim/rng'
 import { ignite, isSettledDust } from './accretion'
 import { darkMassNear, haloViews } from './halos/darkNear'
-import { depositGas, feedbackMask, nearestNode, nodeKey, type GasGrid } from './gasGrid'
+import { depositGas, feedbackMask, nearestNode, nodeAt, nodeKey, type GasGrid } from './gasGrid'
 import { gasNodes, type GasNodes } from './pressure'
 import { noteAssembledStar, noteBirth, type BirthPath } from './starLedger'
 import { setFuel } from './stellarFuel'
@@ -122,12 +123,27 @@ function chooseConversions(region: Region, grid: GasGrid, free: (index: number) 
   return conversions
 }
 
+function freeNear(region: Region, wrapped: CellGrid, seedIndex: number, radius: number, used: Set<number>, size: number): { j: number; d: number }[] {
+  const { bodies } = region
+  const near: { j: number; d: number }[] = []
+  for (const j of membersWithin(wrapped, bodies, bodies.x[seedIndex], bodies.y[seedIndex], radius)) {
+    if (j === seedIndex || used.has(bodies.id[j])) {
+      continue
+    }
+    toNearestImage(bodies, j, bodies.x[seedIndex], bodies.y[seedIndex], size)
+    near.push({ j, d: Math.hypot(bodies.x[j] - bodies.x[seedIndex], bodies.y[j] - bodies.y[seedIndex]) })
+  }
+  return near
+}
+
 function gatherAssemblies(region: Region, conversions: Conversion[], free: (index: number) => boolean): Assembly[] {
   const { bodies } = region
   const radius = STAR_FORMATION.gatherRadius
+  const period = region.period()
+  const wrapped = period === null ? null : new CellGrid(bodies, free, radius, period)
   const bins = new Map<number, number[]>()
   for (let i = 0; i < bodies.count; i++) {
-    if (!free(i)) {
+    if (wrapped !== null || !free(i)) {
       continue
     }
     const key = nodeKey(Math.floor(bodies.x[i] / radius), Math.floor(bodies.y[i] / radius))
@@ -150,7 +166,7 @@ function gatherAssemblies(region: Region, conversions: Conversion[], free: (inde
     if (mass < target) {
       const ix = Math.floor(bodies.x[seedIndex] / radius)
       const iy = Math.floor(bodies.y[seedIndex] / radius)
-      const near: { j: number; d: number }[] = []
+      const near: { j: number; d: number }[] = wrapped === null || period === null ? [] : freeNear(region, wrapped, seedIndex, radius, used, period.size)
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
           for (const j of bins.get(nodeKey(ix + dx, iy + dy)) ?? []) {
@@ -198,7 +214,7 @@ export function formGrid(region: Region, dt: number): void {
   const { bodies } = region
   const mask = feedbackMask(region)
   const free = (i: number): boolean => isSettledDust(bodies, i) && (mask === null || mask[i] === 0)
-  const grid = depositGas(bodies, free, COOLING.cell)
+  const grid = depositGas(bodies, free, COOLING.cell, region.period())
   const conversions = chooseConversions(region, grid, free, dt)
   if (conversions.length === 0) {
     return
@@ -247,10 +263,10 @@ function jeansUnstable(nodes: GasNodes, G: number, cell: number): Uint8Array {
       continue
     }
     const [ix, iy] = coords[s]
-    const right = grid.slots.get(nodeKey(ix + 1, iy))
-    const left = grid.slots.get(nodeKey(ix - 1, iy))
-    const up = grid.slots.get(nodeKey(ix, iy + 1))
-    const down = grid.slots.get(nodeKey(ix, iy - 1))
+    const right = nodeAt(grid, ix + 1, iy)
+    const left = nodeAt(grid, ix - 1, iy)
+    const up = nodeAt(grid, ix, iy + 1)
+    const down = nodeAt(grid, ix, iy - 1)
     const dudx = ((right === undefined ? ux[s] : ux[right]) - (left === undefined ? ux[s] : ux[left])) / (2 * cell)
     const dvdy = ((up === undefined ? uy[s] : uy[up]) - (down === undefined ? uy[s] : uy[down])) / (2 * cell)
     unstable[s] = dudx + dvdy < 0 ? 1 : 0
@@ -261,7 +277,7 @@ function jeansUnstable(nodes: GasNodes, G: number, cell: number): Uint8Array {
 function formJeans(region: Region, dt: number): void {
   const { bodies } = region
   const nodes = gasNodes(region)
-  const unstable = jeansUnstable(nodes, region.config.G, PRESSURE.cell)
+  const unstable = jeansUnstable(nodes, region.config.G, nodes.grid.cell)
   const probability = 1 - Math.exp(-(STAR_FORMATION.efficiency * dt) / STAR_FORMATION.timescale)
   const conversions: Conversion[] = []
   for (let i = 0; i < bodies.count; i++) {
@@ -307,15 +323,17 @@ const formationSystem: System = {
     }
     const { bodies } = region
     const mask = feedbackMask(region)
+    const period = region.period()
     const pairs = pairsWithin(
       bodies,
       (i) => isSettledDust(bodies, i) && (mask === null || mask[i] === 0),
       STAR_FORMATION.radius,
+      period,
     )
     const { mass, sigma } = localStats(bodies, pairs)
     const probability = 1 - Math.exp(-dt / STAR_FORMATION.timescale)
     const minDark = STAR_FORMATION.minDarkMass
-    const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius) : null
+    const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius, period) : null
     const views = dark !== null ? haloViews(region) : []
     for (let i = 0; i < bodies.count; i++) {
       if (!isSettledDust(bodies, i)) {
@@ -330,7 +348,7 @@ const formationSystem: System = {
       if (
         eligible &&
         draw < probability &&
-        (dark === null || darkMassNear(views, dark, bodies, bodies.x[i], bodies.y[i], STAR_FORMATION.darkRadius) >= minDark)
+        (dark === null || darkMassNear(views, dark, bodies, bodies.x[i], bodies.y[i], STAR_FORMATION.darkRadius, period?.size ?? 0) >= minDark)
       ) {
         ignite(region, i, 'pairs')
       }

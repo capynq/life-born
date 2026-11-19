@@ -1,4 +1,5 @@
 import type { Bodies } from './bodies'
+import { cellsAcross, wrapDelta, wrapIndex, type Period } from './period'
 
 const EMPTY = -1
 const HASH_MUL_X = 0x9e3779b1
@@ -19,9 +20,20 @@ export class CellGrid {
   private readonly table: Int32Array
   private readonly mask: number
   private cells = 0
+  private readonly wrapN: number
+  private readonly wrapInverse: number
+  private readonly originX: number
+  private readonly originY: number
+  private readonly size: number
 
-  constructor(b: Bodies, include: (index: number) => boolean, cell: number) {
+  /* In a periodic box the cells tile the period (n cells of side size / n, at least `cell`) and cell indices and separations wrap. */
+  constructor(b: Bodies, include: (index: number) => boolean, cell: number, period: Period | null = null) {
     this.cell = cell
+    this.wrapN = period === null ? 0 : cellsAcross(period.size, cell)
+    this.wrapInverse = period === null ? 0 : this.wrapN / period.size
+    this.originX = period === null ? 0 : period.lowX
+    this.originY = period === null ? 0 : period.lowY
+    this.size = period === null ? 0 : period.size
     const selected = new Int32Array(b.count)
     let n = 0
     for (let i = 0; i < b.count; i++) {
@@ -41,7 +53,7 @@ export class CellGrid {
     const cellOf = new Int32Array(n)
     for (let k = 0; k < n; k++) {
       const i = this.ascending[k]
-      cellOf[k] = this.intern(Math.floor(b.x[i] / cell), Math.floor(b.y[i] / cell))
+      cellOf[k] = this.intern(this.colOf(b.x[i]), this.rowOf(b.y[i]))
     }
     const starts = new Int32Array(this.cells + 1)
     for (let k = 0; k < n; k++) {
@@ -59,7 +71,23 @@ export class CellGrid {
     this.members = members
   }
 
+  colOf(x: number): number {
+    return this.wrapN === 0 ? Math.floor(x / this.cell) : wrapIndex(Math.floor((x - this.originX) * this.wrapInverse), this.wrapN)
+  }
+
+  rowOf(y: number): number {
+    return this.wrapN === 0 ? Math.floor(y / this.cell) : wrapIndex(Math.floor((y - this.originY) * this.wrapInverse), this.wrapN)
+  }
+
+  separation(b: Bodies, j: number, x: number, y: number): number {
+    return this.size === 0 ? Math.hypot(b.x[j] - x, b.y[j] - y) : Math.hypot(wrapDelta(b.x[j] - x, this.size), wrapDelta(b.y[j] - y, this.size))
+  }
+
   cellAt(cx: number, cy: number): number {
+    if (this.wrapN > 0) {
+      cx = wrapIndex(cx, this.wrapN)
+      cy = wrapIndex(cy, this.wrapN)
+    }
     let slot = cellHash(cx, cy) & this.mask
     for (;;) {
       const c = this.table[slot]
@@ -96,13 +124,13 @@ export type MassGrid = CellGrid
 
 let memberScratch = new Int32Array(256)
 
-export function buildMassGrid(b: Bodies, kind: number, cell: number): MassGrid {
-  return new CellGrid(b, (i) => b.kind[i] === kind, cell)
+export function buildMassGrid(b: Bodies, kind: number, cell: number, period: Period | null = null): MassGrid {
+  return new CellGrid(b, (i) => b.kind[i] === kind, cell, period)
 }
 
 export function massWithin(grid: MassGrid, b: Bodies, x: number, y: number, radius: number): number {
-  const cx = Math.floor(x / grid.cell)
-  const cy = Math.floor(y / grid.cell)
+  const cx = grid.colOf(x)
+  const cy = grid.rowOf(y)
   let total = 0
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
@@ -112,7 +140,7 @@ export function massWithin(grid: MassGrid, b: Bodies, x: number, y: number, radi
       }
       for (let p = grid.starts[c]; p < grid.starts[c + 1]; p++) {
         const j = grid.members[p]
-        if (Math.hypot(b.x[j] - x, b.y[j] - y) < radius) {
+        if (grid.separation(b, j, x, y) < radius) {
           total += b.mass[j]
         }
       }
@@ -122,8 +150,8 @@ export function massWithin(grid: MassGrid, b: Bodies, x: number, y: number, radi
 }
 
 export function membersWithin(grid: MassGrid, b: Bodies, x: number, y: number, radius: number): Int32Array {
-  const cx = Math.floor(x / grid.cell)
-  const cy = Math.floor(y / grid.cell)
+  const cx = grid.colOf(x)
+  const cy = grid.rowOf(y)
   let count = 0
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
@@ -133,7 +161,7 @@ export function membersWithin(grid: MassGrid, b: Bodies, x: number, y: number, r
       }
       for (let p = grid.starts[c]; p < grid.starts[c + 1]; p++) {
         const j = grid.members[p]
-        if (Math.hypot(b.x[j] - x, b.y[j] - y) < radius) {
+        if (grid.separation(b, j, x, y) < radius) {
           if (count === memberScratch.length) {
             const grown = new Int32Array(memberScratch.length * 2)
             grown.set(memberScratch)
@@ -149,15 +177,15 @@ export function membersWithin(grid: MassGrid, b: Bodies, x: number, y: number, r
   return found
 }
 
-export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance: number): Uint32Array {
-  const grid = new CellGrid(b, include, distance)
+export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance: number, period: Period | null = null): Uint32Array {
+  const grid = new CellGrid(b, include, distance, period)
   let found = new Int32Array(64)
   let out = new Uint32Array(128)
   let len = 0
   for (let k = 0; k < grid.ascending.length; k++) {
     const i = grid.ascending[k]
-    const cx = Math.floor(b.x[i] / distance)
-    const cy = Math.floor(b.y[i] / distance)
+    const cx = grid.colOf(b.x[i])
+    const cy = grid.rowOf(b.y[i])
     let count = 0
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
@@ -167,7 +195,7 @@ export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance
         }
         for (let p = grid.starts[c]; p < grid.starts[c + 1]; p++) {
           const j = grid.members[p]
-          if (j > i && Math.hypot(b.x[j] - b.x[i], b.y[j] - b.y[i]) < distance) {
+          if (j > i && grid.separation(b, j, b.x[i], b.y[i]) < distance) {
             if (count === found.length) {
               const grown = new Int32Array(found.length * 2)
               grown.set(found)

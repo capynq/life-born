@@ -15,6 +15,7 @@ const coversInit: Same<keyof UniverseOptions, UniverseInitKey> = true
 const initKeys: Record<UniverseInitKey, true> = {
   binaries: true,
   bhRule: true,
+  cosmos: true,
   envelopeEscapes: true,
   halos: true,
   keepBirthMass: true,
@@ -36,6 +37,7 @@ const OPTIONS: UniverseOptions = {
   bhRule: 'vent',
   spin: null,
   quasar: false,
+  cosmos: false,
 }
 
 function memoryStorage(): NameStorage & { raw: Map<string, string> } {

@@ -28,6 +28,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     envelopeEscapes: init.envelopeEscapes,
     bhRule: init.bhRule,
     quasar: init.quasar,
+    cosmos: init.cosmos,
     resume: init.resume,
     autosaveMs: init.autosaveMs,
   })

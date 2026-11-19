@@ -80,6 +80,27 @@ export const COSMIC = {
 
 export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness: 0.001 } as const
 
+/* The expanding periodic box (?cosmos=1). a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime. */
+export const COSMOS = {
+  size: 3600,
+  timeOffset: 305,
+  lateHubble: 3e-4,
+  delta: 0.4,
+  minWave: 450,
+  maxWave: 3600,
+  jitter: 0.15,
+  dmCount: 2250,
+  dmMass: 15,
+  gasCount: 1146,
+  darkPerBaryon: 2.5,
+  feedGain: 0.8,
+  coolTime: 300,
+  feedJitter: 10,
+  feedSeconds: 1,
+  seamSeconds: 5,
+  seamBins: 64,
+}
+
 export const DUST_CAP = {
   growth: 1.07,
   ejectaMinMass: 0.25,

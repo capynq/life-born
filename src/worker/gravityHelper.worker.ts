@@ -1,5 +1,5 @@
 import { BarnesHutGravity } from '../sim/barnesHut'
-import { CTRL, type HelperInit } from '../sim/gravityPool'
+import { CTRL, PARAM, type HelperInit } from '../sim/gravityPool'
 
 const scope = self as unknown as { onmessage: ((event: MessageEvent<HelperInit>) => void) | null }
 
@@ -24,11 +24,16 @@ scope.onmessage = (event: MessageEvent<HelperInit>): void => {
       return
     }
     try {
+      const box = solver.periodic
+      box.on = params[PARAM.PERIODIC] !== 0
+      box.size = params[PARAM.SIZE]
+      box.cx = params[PARAM.CX]
+      box.cy = params[PARAM.CY]
       solver.solveRange(
         ctrl[CTRL.CHUNK + 2 * index],
         ctrl[CTRL.CHUNK + 2 * index + 1],
-        params[0],
-        params[1],
+        params[PARAM.G],
+        params[PARAM.EPS2],
         view.outAx,
         view.outAy,
         Atomics.load(ctrl, CTRL.MODE) !== 0,

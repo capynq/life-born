@@ -5,6 +5,7 @@ import { STAR_GROWTH_ID } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
+import { cosmosBangFeature, cosmosFeature } from '../features/cosmos'
 import { coolingFeature } from '../features/cooling'
 import { dustCap, dustCapFeature } from '../features/dustCap'
 import type { Feature } from '../engine/feature'
@@ -37,6 +38,7 @@ export interface GameRegionOptions {
   keepBirthMass?: boolean
   envelopeEscapes?: boolean
   quasar?: boolean
+  cosmos?: boolean
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -47,30 +49,38 @@ function capFeatureSlot(): Feature[] {
   return [smbhFeature]
 }
 
+/* The expanding periodic box: always the tree, no block steps, analytic halos and the central cap with quasar feedback on; no wall, no dark-energy push and no inflow, since a closed box has nowhere to inflow from. */
+function cosmosFeatures(): Feature[] {
+  return [cosmosBangFeature, cosmosFeature, ...haloFeatureSlot(), pressureFeature, collisionsFeature, dustCapFeature, accretionFeature, coolingFeature, starFormationFeature]
+}
+
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
   const off = new Set(options.disable ?? [])
+  const cosmos = options.cosmos === true
   const region = new Region(seed, GAME_SIM, {
-    solver: new AutoGravity(TREE_THRESHOLD, GAME_SIM.theta, {
+    solver: new AutoGravity(cosmos ? 0 : TREE_THRESHOLD, GAME_SIM.theta, {
       threads: options.threads,
       spin: options.spin,
       parallelMinMassive: options.parallelMinMassive,
     }),
-    blocks: GRAVITY.blockSteps ? { eta: GRAVITY.eta, maxRung: GRAVITY.maxRung, speedEta: GRAVITY.speedEta } : null,
+    blocks: GRAVITY.blockSteps && !cosmos ? { eta: GRAVITY.eta, maxRung: GRAVITY.maxRung, speedEta: GRAVITY.speedEta } : null,
   })
-  const halos = options.halos ?? HALOS.enabled
-  const capOn = options.smbh ?? options.halos ?? SMBH.enabled
-  const features: Feature[] = [
-    cosmicBangFeature,
-    ...(halos ? haloFeatureSlot() : []),
-    expansionFeature(),
-    pressureFeature,
-    collisionsFeature,
-    dustCapFeature,
-    accretionFeature,
-    coolingFeature,
-    starFormationFeature,
-    inflowFeature,
-  ]
+  const halos = cosmos || (options.halos ?? HALOS.enabled)
+  const capOn = cosmos || (options.smbh ?? options.halos ?? SMBH.enabled)
+  const features: Feature[] = cosmos
+    ? cosmosFeatures()
+    : [
+        cosmicBangFeature,
+        ...(halos ? haloFeatureSlot() : []),
+        expansionFeature(),
+        pressureFeature,
+        collisionsFeature,
+        dustCapFeature,
+        accretionFeature,
+        coolingFeature,
+        starFormationFeature,
+        inflowFeature,
+      ]
   if (STELLAR.enabled) {
     features.push(stellarEvolutionFeature)
   }
@@ -92,7 +102,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     region.state(STAR_GROWTH_ID, () => true)
   }
   region.state(ENVELOPE_ESCAPES_ID, () => options.envelopeEscapes ?? STELLAR.envelopeEscapes)
-  if (options.quasar === true) {
+  if (options.quasar === true || cosmos) {
     region.state(QUASAR_ID, () => true)
   }
   return region
@@ -113,6 +123,7 @@ export interface SimHostOptions {
   envelopeEscapes?: boolean
   bhRule?: 'vent' | 'decline'
   quasar?: boolean
+  cosmos?: boolean
   resume?: ResumeState
   autosaveMs?: number
 }
@@ -357,6 +368,7 @@ export class SimHost {
       keepBirthMass: options.keepBirthMass,
       envelopeEscapes: options.envelopeEscapes,
       quasar: options.quasar,
+      cosmos: options.cosmos,
     })
     if (options.bhRule !== undefined) {
       Object.assign(SMBH, { fullRule: options.bhRule })

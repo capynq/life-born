@@ -3,6 +3,7 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
+import { toNearestImage } from '../sim/period'
 import { overlaps, SpatialHash } from '../sim/spatialHash'
 
 interface CollisionState {
@@ -63,12 +64,13 @@ export function contactPairs(region: Region): Uint32Array {
   const hash = stateOf(region).hash
   const table = collidableTable(region)
   const collidable = (i: number): boolean => table[bodies.kind[i]] === 1
+  const period = region.period()
   if (ACCRETION.dustDust === 'merge') {
-    return hash.findOverlaps(bodies, collidable, null)
+    return hash.findOverlaps(bodies, collidable, null, period)
   }
   const nonDust = (i: number): boolean => collidable(i) && bodies.kind[i] !== Kind.Dust
   const dust = (i: number): boolean => collidable(i) && bodies.kind[i] === Kind.Dust
-  return mergeSortedPairs([hash.findOverlaps(bodies, nonDust, null), hash.findProbeOverlaps(bodies, dust, nonDust)])
+  return mergeSortedPairs([hash.findOverlaps(bodies, nonDust, null, period), hash.findProbeOverlaps(bodies, dust, nonDust, period)])
 }
 
 const resolveSystem: System = {
@@ -80,6 +82,7 @@ const resolveSystem: System = {
     const pairs = contactPairs(region)
     const state = stateOf(region)
     const stamp = ++state.stamp
+    const size = region.period()?.size ?? 0
     for (let k = 0; k < pairs.length; k += 2) {
       const idI = pairs[k]
       const idJ = pairs[k + 1]
@@ -87,6 +90,9 @@ const resolveSystem: System = {
       const j = bodies.indexOf(idJ)
       if (i < 0 || j < 0) {
         continue
+      }
+      if (size > 0) {
+        toNearestImage(bodies, j, bodies.x[i], bodies.y[i], size)
       }
       if ((isTouched(state, idI, stamp) || isTouched(state, idJ, stamp)) && !overlaps(bodies, i, j)) {
         continue

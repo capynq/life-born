@@ -1,6 +1,7 @@
 import type { Region } from '../../engine/region'
 import type { ForceField } from '../../engine/systems'
 import { Kind } from '../../sim/bodies'
+import { wrapDelta } from '../../sim/period'
 import { enclosedTable, haloRecords, pairForceOnA, potentialAt } from './model'
 
 const TABLE_STEPS = 256
@@ -24,7 +25,7 @@ function reserve(n: number): void {
   rtOf = new Float64Array(n)
 }
 
-function pullAll(region: Region, h: number, table: Float64Array, soft2: number): void {
+function pullAll(region: Region, h: number, table: Float64Array, soft2: number, size: number): void {
   const { bodies } = region
   const { x, y, mass, kind, ax, ay, count } = bodies
   const a = anchorOf[h]
@@ -40,8 +41,8 @@ function pullAll(region: Region, h: number, table: Float64Array, soft2: number):
     if (kind[i] === Kind.Halo) {
       continue
     }
-    const dx = x[i] - xa
-    const dy = y[i] - ya
+    const dx = size === 0 ? x[i] - xa : wrapDelta(x[i] - xa, size)
+    const dy = size === 0 ? y[i] - ya : wrapDelta(y[i] - ya, size)
     const r2 = dx * dx + dy * dy
     const denom = r2 + soft2
     if (denom <= 0) {
@@ -82,6 +83,7 @@ export const haloField: ForceField = {
     const { bodies } = region
     const G = region.config.G
     const soft2 = region.config.softening * region.config.softening
+    const size = region.period()?.size ?? 0
     reserve(records.length)
     const table = enclosedTable()
     let live = 0
@@ -104,7 +106,7 @@ export const haloField: ForceField = {
       live++
     }
     for (let h = 0; h < live; h++) {
-      pullAll(region, h, table, soft2)
+      pullAll(region, h, table, soft2, size)
     }
     const out = new Float64Array(2)
     for (let h = 0; h < records.length; h++) {
@@ -116,7 +118,9 @@ export const haloField: ForceField = {
         if (ia < 0 || ib < 0 || !(A.M > 0) || !(B.M > 0)) {
           continue
         }
-        pairForceOnA(out, A.M, A.r_t, B.M, B.r_t, bodies.x[ib] - bodies.x[ia], bodies.y[ib] - bodies.y[ia], G, soft2)
+        const dx = size === 0 ? bodies.x[ib] - bodies.x[ia] : wrapDelta(bodies.x[ib] - bodies.x[ia], size)
+        const dy = size === 0 ? bodies.y[ib] - bodies.y[ia] : wrapDelta(bodies.y[ib] - bodies.y[ia], size)
+        pairForceOnA(out, A.M, A.r_t, B.M, B.r_t, dx, dy, G, soft2)
         bodies.ax[ia] += out[0] / A.M
         bodies.ay[ia] += out[1] / A.M
         bodies.ax[ib] -= out[0] / B.M

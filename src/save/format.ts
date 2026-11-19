@@ -27,11 +27,13 @@ export interface UniverseOptions {
   bhRule: 'vent' | 'decline'
   spin: number | null
   quasar?: boolean
+  cosmos?: boolean
 }
 
 export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'binaries',
   'bhRule',
+  'cosmos',
   'envelopeEscapes',
   'halos',
   'keepBirthMass',
@@ -42,7 +44,7 @@ export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'voidContrast',
 ]
 
-const OMITTED_WHEN: Partial<Pick<UniverseOptions, 'quasar'>> = { quasar: false }
+const OMITTED_WHEN: Partial<Pick<UniverseOptions, 'quasar' | 'cosmos'>> = { quasar: false, cosmos: false }
 
 function hashText(text: string): number {
   let h = 0x811c9dc5

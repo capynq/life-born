@@ -29,6 +29,15 @@ export interface SharedTreeArrays {
   sortedY: Float64Array
   sortedM: Float64Array
   order: Int32Array
+  nodeCX: Float64Array
+  nodeCY: Float64Array
+}
+
+export interface PeriodicBox {
+  on: boolean
+  size: number
+  cx: number
+  cy: number
 }
 
 export const SHARED_NODE_CAPACITY = 32768
@@ -105,6 +114,8 @@ export class BarnesHutGravity implements GravitySolver {
   private nodeSyy: Float64Array = new Float64Array(0)
   private nodeHalf: Float64Array = new Float64Array(0)
   private nodeOffset: Float64Array = new Float64Array(0)
+  private nodeCX: Float64Array = new Float64Array(0)
+  private nodeCY: Float64Array = new Float64Array(0)
   private nodeFirst: Int32Array = new Int32Array(0)
   private nodeStart: Int32Array = new Int32Array(0)
   private nodeEnd: Int32Array = new Int32Array(0)
@@ -113,6 +124,13 @@ export class BarnesHutGravity implements GravitySolver {
   private listNodes: Int32Array = new Int32Array(0)
   private rangeStart: Int32Array = new Int32Array(0)
   private rangeEnd: Int32Array = new Int32Array(0)
+  private listShiftX: Float64Array = new Float64Array(0)
+  private listShiftY: Float64Array = new Float64Array(0)
+  private rangeShiftX: Float64Array = new Float64Array(0)
+  private rangeShiftY: Float64Array = new Float64Array(0)
+  private rangeWrap: Int32Array = new Int32Array(0)
+  /* a periodic box of side `size` centred on (cx, cy): the root cell is the box and every pull uses the nearest image */
+  readonly periodic: PeriodicBox = { on: false, size: 0, cx: 0, cy: 0 }
 
   private bodyCapacity = 0
   private keysA: Uint32Array = new Uint32Array(0)
@@ -184,6 +202,8 @@ export class BarnesHutGravity implements GravitySolver {
       sortedY: this.sortedY,
       sortedM: this.sortedM,
       order: this.orderA,
+      nodeCX: this.nodeCX,
+      nodeCY: this.nodeCY,
     }
     return { theta: this.theta, quadrupole: this.quadrupole, leafSize: this.leafSize, tree, outAx: this.outAx, outAy: this.outAy, due: this.dueBuffer }
   }
@@ -207,6 +227,8 @@ export class BarnesHutGravity implements GravitySolver {
     this.sortedY = t.sortedY
     this.sortedM = t.sortedM
     this.orderA = t.order
+    this.nodeCX = t.nodeCX
+    this.nodeCY = t.nodeCY
     this.nodeCapacity = t.nodeX.length
     this.bodyCapacity = t.sortedX.length
     this.outAx = view.outAx
@@ -235,6 +257,8 @@ export class BarnesHutGravity implements GravitySolver {
       t.sortedY === this.sortedY &&
       t.sortedM === this.sortedM &&
       t.order === this.orderA &&
+      t.nodeCX === this.nodeCX &&
+      t.nodeCY === this.nodeCY &&
       view.outAx === this.outAx &&
       view.outAy === this.outAy &&
       view.due === this.dueBuffer
@@ -358,6 +382,10 @@ export class BarnesHutGravity implements GravitySolver {
       return
     }
     this.ensureBodies(m)
+    if (this.periodic.on) {
+      this.buildPeriodic(b)
+      return
+    }
     const span = Math.max(maxX - minX, maxY - minY, MIN_SPAN)
     const half = 0.5 * span * BOX_PADDING
     const cx = (minX + maxX) / 2
@@ -378,6 +406,38 @@ export class BarnesHutGravity implements GravitySolver {
       const i = this.orderA[p]
       this.sortedX[p] = x[i]
       this.sortedY[p] = y[i]
+      this.sortedM[p] = mass[i]
+    }
+    this.allocateNodes(1)
+    this.buildNode(0, 0, m, 0, cx, cy, half)
+  }
+
+  private buildPeriodic(b: Bodies): void {
+    const n = b.count
+    const { x, y, mass } = b
+    const m = this.massiveCount
+    const { size, cx, cy } = this.periodic
+    const half = 0.5 * size * BOX_PADDING
+    const scale = KEY_SCALE / (2 * half)
+    const originX = cx - half
+    const originY = cy - half
+    const lowX = cx - 0.5 * size
+    const lowY = cy - 0.5 * size
+    let k = 0
+    for (let i = 0; i < n; i++) {
+      if (mass[i] > 0) {
+        const wx = x[i] - size * Math.floor((x[i] - lowX) / size)
+        const wy = y[i] - size * Math.floor((y[i] - lowY) / size)
+        this.keysA[k] = spreadBits(quantize((wx - originX) * scale)) | (spreadBits(quantize((wy - originY) * scale)) << 1)
+        this.orderA[k] = i
+        k++
+      }
+    }
+    this.sortByKey(m)
+    for (let p = 0; p < m; p++) {
+      const i = this.orderA[p]
+      this.sortedX[p] = x[i] - size * Math.floor((x[i] - lowX) / size)
+      this.sortedY[p] = y[i] - size * Math.floor((y[i] - lowY) / size)
       this.sortedM[p] = mass[i]
     }
     this.allocateNodes(1)
@@ -466,6 +526,8 @@ export class BarnesHutGravity implements GravitySolver {
     this.nodeSyy = this.growF64(this.nodeSyy, capacity)
     this.nodeHalf = this.growF64(this.nodeHalf, capacity)
     this.nodeOffset = this.growF64(this.nodeOffset, capacity)
+    this.nodeCX = this.growF64(this.nodeCX, capacity)
+    this.nodeCY = this.growF64(this.nodeCY, capacity)
     this.nodeFirst = this.growI32(this.nodeFirst, capacity)
     this.nodeStart = this.growI32(this.nodeStart, capacity)
     this.nodeEnd = this.growI32(this.nodeEnd, capacity)
@@ -484,6 +546,11 @@ export class BarnesHutGravity implements GravitySolver {
     this.listNodes = copyGrow(this.listNodes, capacity)
     this.rangeStart = copyGrow(this.rangeStart, capacity)
     this.rangeEnd = copyGrow(this.rangeEnd, capacity)
+    this.listShiftX = copyGrow(this.listShiftX, capacity)
+    this.listShiftY = copyGrow(this.listShiftY, capacity)
+    this.rangeShiftX = copyGrow(this.rangeShiftX, capacity)
+    this.rangeShiftY = copyGrow(this.rangeShiftY, capacity)
+    this.rangeWrap = copyGrow(this.rangeWrap, capacity)
   }
 
   private growF64(source: Float64Array, capacity: number): Float64Array {
@@ -506,6 +573,8 @@ export class BarnesHutGravity implements GravitySolver {
 
   private buildNode(node: number, start: number, end: number, level: number, cx: number, cy: number, half: number): void {
     this.nodeHalf[node] = half
+    this.nodeCX[node] = cx
+    this.nodeCY[node] = cy
     this.nodeStart[node] = start
     this.nodeEnd[node] = end
     this.nodeFirst[node] = -1
@@ -703,6 +772,10 @@ export class BarnesHutGravity implements GravitySolver {
   }
 
   private gather(): void {
+    if (this.periodic.on) {
+      this.gatherPeriodic()
+      return
+    }
     const { nodeMass, nodeX, nodeY, nodeSxx, nodeSxy, nodeSyy, listNodes, gatherX, gatherY, gatherM, gatherSxx, gatherSxy, gatherSyy } = this
     for (let k = 0; k < this.listNodeCount; k++) {
       const v = listNodes[k]
@@ -716,6 +789,10 @@ export class BarnesHutGravity implements GravitySolver {
   }
 
   private walk(minX: number, maxX: number, minY: number, maxY: number): void {
+    if (this.periodic.on) {
+      this.walkPeriodic(minX, maxX, minY, maxY)
+      return
+    }
     const { nodeMass, nodeX, nodeY, nodeHalf, nodeOffset, nodeFirst, nodeStart, nodeEnd, listNodes, rangeStart, rangeEnd, stack, invTheta } = this
     let listCount = 0
     let ranges = 0
@@ -755,6 +832,10 @@ export class BarnesHutGravity implements GravitySolver {
   }
 
   private accumulate(xi: number, yi: number, self: number, G: number, eps2: number): void {
+    if (this.periodic.on) {
+      this.accumulatePeriodic(xi, yi, self, G, eps2)
+      return
+    }
     const { gatherX, gatherY, gatherM, gatherSxx, gatherSxy, gatherSyy, rangeStart, rangeEnd, sortedX, sortedY, sortedM } = this
     const listCount = this.listNodeCount
     const ranges = this.rangeCount
@@ -793,6 +874,139 @@ export class BarnesHutGravity implements GravitySolver {
         }
         const dx = sortedX[j] - xi
         const dy = sortedY[j] - yi
+        const r2 = dx * dx + dy * dy + eps2
+        const inv = 1 / (r2 * Math.sqrt(r2))
+        const f = G * sortedM[j] * inv
+        axi += f * dx
+        ayi += f * dy
+      }
+    }
+    this.accX = axi
+    this.accY = ayi
+  }
+
+  private gatherPeriodic(): void {
+    const { nodeMass, nodeX, nodeY, nodeSxx, nodeSxy, nodeSyy, listNodes, listShiftX, listShiftY, gatherX, gatherY, gatherM, gatherSxx, gatherSxy, gatherSyy } = this
+    for (let k = 0; k < this.listNodeCount; k++) {
+      const v = listNodes[k]
+      gatherX[k] = nodeX[v] + listShiftX[k]
+      gatherY[k] = nodeY[v] + listShiftY[k]
+      gatherM[k] = nodeMass[v]
+      gatherSxx[k] = nodeSxx[v]
+      gatherSxy[k] = nodeSxy[v]
+      gatherSyy[k] = nodeSyy[v]
+    }
+  }
+
+  /* Minimum image about the group centre: an accepted node pulls from its centre of mass's nearest image; a leaf is shifted whole by its cell's nearest image, or pair by pair when its cell, widened by the group's half-extent, reaches past half the period. */
+  private walkPeriodic(minX: number, maxX: number, minY: number, maxY: number): void {
+    const { nodeMass, nodeX, nodeY, nodeHalf, nodeOffset, nodeFirst, nodeStart, nodeEnd, nodeCX, nodeCY, listNodes, listShiftX, listShiftY, rangeStart, rangeEnd, rangeShiftX, rangeShiftY, rangeWrap, stack, invTheta } = this
+    const size = this.periodic.size
+    const halfSize = 0.5 * size
+    const gx = 0.5 * (minX + maxX)
+    const gy = 0.5 * (minY + maxY)
+    const ex = 0.5 * (maxX - minX)
+    const ey = 0.5 * (maxY - minY)
+    let listCount = 0
+    let ranges = 0
+    let rangeBodies = 0
+    let top = 0
+    stack[top++] = 0
+    while (top > 0) {
+      const node = stack[--top]
+      if (nodeMass[node] === 0) {
+        continue
+      }
+      const mdx = nodeX[node] - gx
+      const mdy = nodeY[node] - gy
+      const mx = mdx > halfSize ? -size : mdx < -halfSize ? size : 0
+      const my = mdy > halfSize ? -size : mdy < -halfSize ? size : 0
+      const px = nodeX[node] + mx
+      const py = nodeY[node] + my
+      const dx = px < minX ? minX - px : px > maxX ? px - maxX : 0
+      const dy = py < minY ? minY - py : py > maxY ? py - maxY : 0
+      const lim = 2 * nodeHalf[node] * invTheta + nodeOffset[node]
+      if (dx * dx + dy * dy > lim * lim) {
+        listNodes[listCount] = node
+        listShiftX[listCount] = mx
+        listShiftY[listCount] = my
+        listCount++
+        continue
+      }
+      const first = nodeFirst[node]
+      if (first === -1) {
+        const h = nodeHalf[node]
+        const cdx = nodeCX[node] - gx
+        const cdy = nodeCY[node] - gy
+        const sx = cdx > halfSize ? -size : cdx < -halfSize ? size : 0
+        const sy = cdy > halfSize ? -size : cdy < -halfSize ? size : 0
+        rangeStart[ranges] = nodeStart[node]
+        rangeEnd[ranges] = nodeEnd[node]
+        rangeShiftX[ranges] = sx
+        rangeShiftY[ranges] = sy
+        rangeWrap[ranges] = Math.abs(cdx + sx) + h + ex > halfSize || Math.abs(cdy + sy) + h + ey > halfSize ? 1 : 0
+        rangeBodies += nodeEnd[node] - nodeStart[node]
+        ranges++
+        continue
+      }
+      stack[top++] = first + 3
+      stack[top++] = first + 2
+      stack[top++] = first + 1
+      stack[top++] = first
+    }
+    this.listNodeCount = listCount
+    this.rangeCount = ranges
+    this.rangeBodyCount = rangeBodies
+  }
+
+  private accumulatePeriodic(xi: number, yi: number, self: number, G: number, eps2: number): void {
+    const { gatherX, gatherY, gatherM, gatherSxx, gatherSxy, gatherSyy, rangeStart, rangeEnd, rangeShiftX, rangeShiftY, rangeWrap, sortedX, sortedY, sortedM } = this
+    const size = this.periodic.size
+    const invSize = 1 / size
+    const listCount = this.listNodeCount
+    const ranges = this.rangeCount
+    let axi = 0
+    let ayi = 0
+    const quadrupole = this.quadrupole
+    for (let k = 0; k < listCount; k++) {
+      const dx = gatherX[k] - xi
+      const dy = gatherY[k] - yi
+      const r2 = dx * dx + dy * dy + eps2
+      const inv = 1 / (r2 * Math.sqrt(r2))
+      const f = G * gatherM[k] * inv
+      axi += f * dx
+      ayi += f * dy
+      if (quadrupole) {
+        const bq = inv / r2
+        const cq = bq / r2
+        const sxx = gatherSxx[k]
+        const sxy = gatherSxy[k]
+        const syy = gatherSyy[k]
+        const sdx = sxx * dx + sxy * dy
+        const sdy = sxy * dx + syy * dy
+        const q = dx * sdx + dy * sdy
+        const trace = sxx + syy
+        const c = 7.5 * q * cq - 1.5 * trace * bq
+        axi += G * (c * dx - 3 * sdx * bq)
+        ayi += G * (c * dy - 3 * sdy * bq)
+      }
+    }
+    for (let r = 0; r < ranges; r++) {
+      const ox = rangeShiftX[r] - xi
+      const oy = rangeShiftY[r] - yi
+      const wrap = rangeWrap[r] === 1
+      for (let j = rangeStart[r]; j < rangeEnd[r]; j++) {
+        if (j === self) {
+          continue
+        }
+        let dx = sortedX[j] + ox
+        let dy = sortedY[j] + oy
+        if (wrap) {
+          dx = sortedX[j] - xi
+          dy = sortedY[j] - yi
+          dx -= size * Math.round(dx * invSize)
+          dy -= size * Math.round(dy * invSize)
+        }
         const r2 = dx * dx + dy * dy + eps2
         const inv = 1 / (r2 * Math.sqrt(r2))
         const f = G * sortedM[j] * inv

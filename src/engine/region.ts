@@ -1,7 +1,8 @@
 import { SIM } from '../config'
 import { Bodies, type BodyInit } from '../sim/bodies'
 import { DirectGravity, potentialEnergy, type GravitySolver } from '../sim/gravity'
-import { drift, kick } from '../sim/integrator'
+import { cosmicDrift, cosmicKick, drift, kick } from '../sim/integrator'
+import type { Period } from '../sim/period'
 import { alignedRung, gravityRung, type BlockSettings } from '../sim/blockSteps'
 import { Rng } from '../sim/rng'
 import type { Command, StampedCommand } from './commands'
@@ -12,6 +13,14 @@ import { CORE_KINDS, KindRegistry } from './kinds'
 import { InteractionTable } from './interactions'
 import type { Snapshot } from './snapshot'
 import { Scheduler, type ForceField, type StepProfiler } from './systems'
+
+/* An expanding periodic frame: H(t) and a(t) are pure functions of epoch time; `settle` wraps bodies into the box at time t and sets up the solver; `period` is the box the bodies were last settled into. */
+export interface CosmicFrame {
+  hubble(t: number): number
+  scale(t: number): number
+  settle(region: Region, t: number): void
+  period(region: Region): Period
+}
 
 export interface RegionConfig {
   G: number
@@ -46,6 +55,7 @@ export class Region {
   readonly installed: string[] = []
   readonly settings: SettingDef[] = []
   profiler: StepProfiler | null = null
+  cosmic: CosmicFrame | null = null
 
   private readonly components = new Map<string, ComponentTable<unknown>>()
   private readonly commandHandlers = new Map<string, AnyCommandHandler>()
@@ -79,6 +89,10 @@ export class Region {
 
   epochTime(): number {
     return this.epochElapsed
+  }
+
+  period(): Period | null {
+    return this.cosmic === null ? null : this.cosmic.period(this)
   }
 
   startEpoch(): void {
@@ -212,7 +226,9 @@ export class Region {
     }
     const { dt } = this.config
     this.scheduler.run(this, 'pre', dt, profiler)
-    if (this.physicsEnabled && this.blocks !== null) {
+    if (this.physicsEnabled && this.cosmic !== null) {
+      this.stepCosmic(dt, this.cosmic, profiler)
+    } else if (this.physicsEnabled && this.blocks !== null) {
       this.stepBlocks(dt, profiler)
     } else if (this.physicsEnabled) {
       if (this.accelDirty) {
@@ -249,6 +265,35 @@ export class Region {
     this.epochElapsed += dt
     this.steps++
     this.stepPhase = 0
+  }
+
+  private stepCosmic(dt: number, cosmic: CosmicFrame, profiler: StepProfiler | null): void {
+    if (this.blocks !== null) {
+      throw new Error('block steps are not supported in the expanding box')
+    }
+    const t0 = this.epochElapsed
+    cosmic.settle(this, t0)
+    if (this.accelDirty) {
+      this.computeAccelerations()
+    }
+    if (profiler !== null) {
+      profiler.begin('integrate')
+    }
+    cosmicKick(this.bodies, dt / 2, cosmic.hubble(t0))
+    cosmicDrift(this.bodies, dt, cosmic.hubble(t0 + dt / 2))
+    cosmic.settle(this, t0 + dt)
+    if (profiler !== null) {
+      profiler.end('integrate')
+    }
+    this.scheduler.run(this, 'afterDrift', dt, profiler)
+    this.computeAccelerations()
+    if (profiler !== null) {
+      profiler.begin('integrate')
+    }
+    cosmicKick(this.bodies, dt / 2, cosmic.hubble(t0 + dt))
+    if (profiler !== null) {
+      profiler.end('integrate')
+    }
   }
 
   private resetSchedule(): void {
