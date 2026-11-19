@@ -42,7 +42,7 @@ describe('stellar card lines', () => {
     expect(lines.stage).toBe('STAGE red giant')
     expect(lines.age).toBe('AGE 10:00')
     expect(lines.life).toBe('LIFE ≈ 10% left')
-    expect(lines.remnant).toBeUndefined()
+    expect(lines.remnant).toBe('an old star, swollen and cooling')
   })
 
   test('a white dwarf has a stage and a remnant line but no life line', () => {
@@ -56,22 +56,23 @@ describe('stellar card lines', () => {
   test('a pulsar has a stage and a remnant line but no life line', () => {
     const lines = cardLines(Kind.NeutronStar, 1.4)
     expect(lines.stage).toBe('STAGE pulsar')
-    expect(lines.remnant).toBe('the core a dead star leaves behind')
+    expect(lines.remnant).toBe('a spinning dead star sweeping a beam')
     expect(lines.life).toBeUndefined()
   })
 
-  test('a black hole has a stage only', () => {
-    const lines = cardLines(Kind.BlackHole, 40)
+  test('a black hole has a stage and a note, with its mass in suns', () => {
+    const lines = cardLines(Kind.BlackHole, 36)
     expect(lines.stage).toBe('STAGE black hole')
+    expect(lines.mass).toBe('MASS 3.0 M☉')
     expect(lines.life).toBeUndefined()
-    expect(lines.remnant).toBeUndefined()
+    expect(lines.remnant).toBe('gravity so strong that light cannot leave')
   })
 
-  test('dust has no stage, life or remnant line', () => {
+  test('dust has no stage or life line, and a note saying what it is for', () => {
     const lines = cardLines(Kind.Dust, 2)
     expect(lines.stage).toBeUndefined()
     expect(lines.life).toBeUndefined()
-    expect(lines.remnant).toBeUndefined()
+    expect(lines.remnant).toBe('the raw material of stars')
   })
 })
 

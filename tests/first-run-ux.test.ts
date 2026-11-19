@@ -114,17 +114,17 @@ describe('title card', () => {
     expect(titleOpacity(TITLE_TOTAL_MS)).toBe(0)
   })
 
-  test('an urgent beat starts at once and the queued firsts wait 20 s', () => {
+  test('an urgent beat starts at once and the queued firsts wait 8 s', () => {
     const scheduler = new TitleScheduler()
     scheduler.request(BIG_BANG, 0, true)
     expect(scheduler.update(0)?.beat.title).toBe('THE BIG BANG')
     scheduler.request(FIRST_STAR, 5000)
-    expect(scheduler.update(5000 + TITLE_TOTAL_MS)).toBeNull()
+    expect(scheduler.update(5000)).toBeNull()
     expect(scheduler.update(TITLE_GAP_MS - 1)).toBeNull()
     expect(scheduler.update(TITLE_GAP_MS)?.beat.title).toBe('FIRST STAR')
   })
 
-  test('a burst of the four firsts shows all four, in order, 20 s apart', () => {
+  test('a burst of the four firsts shows all four, in order, 8 s apart', () => {
     const scheduler = new TitleScheduler()
     const firsts = [FIRST_STAR, FIRST_GALAXY, FIRST_WORLD, FIRST_CLOSEUP]
     for (const beat of firsts) {
@@ -140,7 +140,7 @@ describe('title card', () => {
     expect(shown).toEqual(firsts.map((beat) => beat.title))
   })
 
-  test('the first cards are rate limited to one per 20 s', () => {
+  test('the first cards are rate limited to one per 8 s', () => {
     const scheduler = new TitleScheduler()
     scheduler.request(FIRST_STAR, 0)
     expect(scheduler.update(0)?.beat.title).toBe('FIRST STAR')

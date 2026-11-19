@@ -27,7 +27,7 @@ export interface HintLine {
 
 export const ONBOARDING_KEY = 'lifeborn.onboarding'
 const DONE = 'done'
-const AUTO_ADVANCE_MS = 45000
+const AUTO_ADVANCE_MS = 20000
 const HOLD_AFTER_BANG_MS = 4000
 
 const STEPS: readonly Step[] = [
@@ -39,6 +39,12 @@ const STEPS: readonly Step[] = [
     needsFirstStar: false,
   },
   {
+    hint: 'Click a star to inspect it · ? for all controls',
+    completes: ['selected'],
+    autoAdvance: true,
+    needsFirstStar: true,
+  },
+  {
     hint: 'Space pauses · [ ] or the slider change speed · \\ resets',
     completes: ['speedChanged'],
     autoAdvance: true,
@@ -47,12 +53,6 @@ const STEPS: readonly Step[] = [
   {
     hint: 'Press D to reveal the dark matter',
     completes: ['darkMatterToggled'],
-    autoAdvance: true,
-    needsFirstStar: true,
-  },
-  {
-    hint: 'Click a star to inspect it · ? for all controls',
-    completes: ['selected'],
     autoAdvance: true,
     needsFirstStar: false,
   },
@@ -102,6 +102,9 @@ export class Onboarding {
     }
     if (signal === 'tick') {
       this.tick(now)
+      return
+    }
+    if (signal === 'selected' && !this.sawFirstStar) {
       return
     }
     this.done.add(signal)
@@ -158,6 +161,7 @@ export class Onboarding {
   private advance(): void {
     this.step++
     this.stepSince = null
+    this.settle()
     this.persist()
   }
 

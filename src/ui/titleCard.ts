@@ -9,7 +9,7 @@ export const TITLE_FADE_IN_MS = 400
 export const TITLE_HOLD_MS = 2200
 export const TITLE_FADE_OUT_MS = 1000
 export const TITLE_TOTAL_MS = TITLE_FADE_IN_MS + TITLE_HOLD_MS + TITLE_FADE_OUT_MS
-export const TITLE_GAP_MS = 20000
+export const TITLE_GAP_MS = 8000
 export const TITLE_QUEUE_MAX = 4
 
 export const BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'matter rushes outward' }

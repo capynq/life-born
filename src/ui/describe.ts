@@ -135,12 +135,31 @@ export function pairCardLine(pair: PairDisplay): string {
   return parts.join(' · ')
 }
 
+const SOLAR_MASS_KINDS: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar])
+
+function noteOf(kind: number, flags: number): string | undefined {
+  if (isGiant(kind, flags)) {
+    return 'an old star, swollen and cooling'
+  }
+  switch (kind) {
+    case Kind.Dust:
+      return 'the raw material of stars'
+    case Kind.WhiteDwarf:
+      return 'the core a dead star leaves behind'
+    case Kind.NeutronStar:
+      return 'a spinning dead star sweeping a beam'
+    case Kind.BlackHole:
+      return 'gravity so strong that light cannot leave'
+  }
+  return undefined
+}
+
 export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, designation?: string): CardLines {
   const isStar = kind === Kind.Star
   const named = isStar && designation !== undefined
   const lines: CardLines = {
     title: named ? designation : kindName(kind, flags),
-    mass: isStar ? `MASS ${formatMagnitude(mass / GAME_MASS_PER_SUN)} M☉` : `MASS ${formatMagnitude(mass)}`,
+    mass: SOLAR_MASS_KINDS.has(kind) ? `MASS ${sunsOf(mass)} M☉` : `MASS ${formatMagnitude(mass)}`,
     age: `AGE ${formatAge(age)}`,
   }
   const stage = stageOf(kind, flags)
@@ -153,8 +172,9 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   if (isStar) {
     lines.life = lifeLabel(life)
   }
-  if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {
-    lines.remnant = 'the core a dead star leaves behind'
+  const note = noteOf(kind, flags)
+  if (note !== undefined) {
+    lines.remnant = note
   }
   return lines
 }
@@ -263,7 +283,11 @@ export function systemSummary(spec: SystemSpec, states: readonly PlanetState[]):
     return 'NO PLANETS'
   }
   const habitable = states.filter((st) => isHabitable(st)).length
-  const tail = habitable === 0 ? 'NONE HABITABLE' : `${habitable} HABITABLE`
+  if (habitable > 0) {
+    return `PLANETS ${count} · ${habitable} HABITABLE`
+  }
+  const inZone = states.filter((st) => st.inHabitableZone).length
+  const tail = inZone === 0 ? 'NONE HABITABLE' : `${inZone} IN THE ZONE, NONE HABITABLE`
   return `PLANETS ${count} · ${tail}`
 }
 
@@ -289,6 +313,21 @@ const FULL_NOTE: Record<FullRule, string> = {
   decline: 'FULL, REFUSING MORE',
 }
 
+const MORPH_GLOSS: Partial<Record<string, string>> = {
+  DISC: 'spinning, still making stars',
+  ELLIPTICAL: 'grew by mergers',
+  IRREGULAR: 'young or disturbed',
+}
+
+function countOf(value: number, word: string): string {
+  return `${formatCount(value)} ${value === 1 ? word : `${word}S`}`
+}
+
+function sunsPhrase(gameMass: number): string {
+  const suns = Math.round(gameMass / GAME_MASS_PER_SUN)
+  return `${formatCount(suns)} ${suns === 1 ? 'SUN' : 'SUNS'}`
+}
+
 export function galaxyCardLines(
   identity: { name: string; tag: string },
   morph: string,
@@ -297,11 +336,12 @@ export function galaxyCardLines(
   hole?: CentralHoleFacts,
 ): GalaxyCardLines {
   const deadStars = live.whiteDwarfs + live.neutronStars
+  const gloss = MORPH_GLOSS[morph.split(' ').pop() ?? '']
   const lines: GalaxyCardLines = {
     title: `${identity.name} · ${identity.tag}`,
-    type: `TYPE ${morph}`,
-    members: `${formatCount(live.stars)} STARS · ${formatCount(deadStars)} DEAD STARS · ${formatCount(live.blackHoles)} BLACK HOLES`,
-    mass: `STELLAR MASS ${live.stellarMass.toFixed(1)}`,
+    type: gloss === undefined ? `TYPE ${morph}` : `TYPE ${morph} · ${gloss}`,
+    members: `${countOf(live.stars, 'STAR')} · ${countOf(deadStars, 'DEAD STAR')} · ${countOf(live.blackHoles, 'BLACK HOLE')}`,
+    mass: `STARS WEIGH ABOUT ${sunsPhrase(live.stellarMass)}`,
     planets: `PLANETS ${formatCount(live.planets)}`,
     habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
     age: `AGE ${formatAge(live.age)}`,

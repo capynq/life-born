@@ -62,17 +62,42 @@ export function remnantsLine(count: number): string {
   return `DEAD STARS ${formatCount(count)}`
 }
 
-export function eraLabel(info: Pick<HudInfo, 'starCount' | 'galaxyCount' | 'habitableCount'>): string {
+const ERA_NAMES = ['ERA · DARK AGES', 'ERA · FIRST STARS', 'ERA · GALAXIES', 'ERA · WORLDS'] as const
+
+type EraInfo = Pick<HudInfo, 'starCount' | 'galaxyCount' | 'habitableCount'>
+
+export function eraRank(info: EraInfo): number {
   if (info.habitableCount > 0) {
-    return 'ERA · WORLDS'
+    return 3
   }
   if (info.galaxyCount > 0) {
-    return 'ERA · GALAXIES'
+    return 2
   }
   if (info.starCount > 0) {
-    return 'ERA · FIRST STARS'
+    return 1
   }
-  return 'ERA · DARK AGES'
+  return 0
+}
+
+export function eraLabel(info: EraInfo): string {
+  return ERA_NAMES[eraRank(info)]
+}
+
+export class EraLatch {
+  private rank = 0
+
+  observe(info: EraInfo): number {
+    this.rank = Math.max(this.rank, eraRank(info))
+    return this.rank
+  }
+
+  name(): string {
+    return ERA_NAMES[this.rank]
+  }
+
+  reset(): void {
+    this.rank = 0
+  }
 }
 
 export class Hud {
@@ -95,6 +120,7 @@ export class Hud {
   private lastWrite = Number.NEGATIVE_INFINITY
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
   private readonly lag = new SpeedLag()
+  private readonly eraLatch = new EraLatch()
 
   constructor(root: HTMLElement, store: KeyValueStorage, forced = false) {
     this.store = store
@@ -163,7 +189,12 @@ export class Hud {
     this.galaxies.hidden = !started
     this.speed.hidden = !started
     this.clock.textContent = `AGE ${formatAge(info.time)}`
-    this.era.textContent = eraLabel(info)
+    if (started) {
+      this.eraLatch.observe(info)
+      this.era.textContent = this.eraLatch.name()
+    } else {
+      this.eraLatch.reset()
+    }
     this.bodies.textContent = `BODIES ${formatCount(info.count)}`
     this.dust.textContent = `GAS CLOUDS ${formatCount(info.dustCount)} / ${formatCount(info.dustCap)}`
     this.stars.textContent = `STARS ${formatCount(info.starCount)}`

@@ -226,18 +226,18 @@ describe('Onboarding', () => {
     expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
 
     onboarding.notify('zoomed', 0)
-    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
-
-    onboarding.notify('speedChanged', 0)
     expect(onboarding.hint).toBeNull()
 
     onboarding.notify('firstStar', 0)
-    expect(onboarding.hint).toBe('Press D to reveal the dark matter')
-
-    onboarding.notify('darkMatterToggled', 0)
     expect(onboarding.hint).toBe('Click a star to inspect it · ? for all controls')
 
     onboarding.notify('selected', 0)
+    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
+
+    onboarding.notify('speedChanged', 0)
+    expect(onboarding.hint).toBe('Press D to reveal the dark matter')
+
+    onboarding.notify('darkMatterToggled', 0)
     expect(onboarding.hint).toBeNull()
     expect(storage.data.get(ONBOARDING_KEY)).toBe('done')
 
@@ -252,14 +252,15 @@ describe('Onboarding', () => {
     expect(storage.data.get(ONBOARDING_KEY)).toBe('done')
   })
 
-  test('a step auto-advances after 45 seconds of ticks', () => {
+  test('a step auto-advances after 20 seconds of ticks', () => {
     const onboarding = new Onboarding(memoryStorage())
     onboarding.notify('bang', 0)
+    onboarding.notify('firstStar', 0)
     onboarding.notify('tick', 1000)
-    onboarding.notify('tick', 45999)
+    onboarding.notify('tick', 20999)
     expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
-    onboarding.notify('tick', 46000)
-    expect(onboarding.hint).toBe('Space pauses · [ ] or the slider change speed · \\ resets')
+    onboarding.notify('tick', 21000)
+    expect(onboarding.hint).toBe('Click a star to inspect it · ? for all controls')
   })
 
   test('reset restarts from the first step', () => {
