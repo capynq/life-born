@@ -31,8 +31,8 @@ describe('stellar card lines', () => {
     expect(cardLines(Kind.Star, 2, 0, 75, 0.3)).toMatchObject({
       title: 'STAR',
       stage: 'STAGE main sequence',
-      age: 'AGE 01:15',
-      life: 'LIFE ≈ 70% left',
+      age: 'AGE 210 MILLION YEARS',
+      life: 'ABOUT 620 BILLION YEARS LEFT',
     })
   })
 
@@ -40,8 +40,8 @@ describe('stellar card lines', () => {
     const lines = cardLines(Kind.Star, 3, Flag.Giant, 600, 0.9)
     expect(lines.title).toBe('RED GIANT')
     expect(lines.stage).toBe('STAGE red giant')
-    expect(lines.age).toBe('AGE 10:00')
-    expect(lines.life).toBe('LIFE ≈ 10% left')
+    expect(lines.age).toBe('AGE 1.7 BILLION YEARS')
+    expect(lines.life).toBe('ABOUT 32 BILLION YEARS LEFT')
     expect(lines.remnant).toBe('an old star, swollen and cooling')
   })
 
@@ -50,7 +50,7 @@ describe('stellar card lines', () => {
     expect(lines.stage).toBe('STAGE white dwarf')
     expect(lines.remnant).toBe('the core a dead star leaves behind')
     expect(lines.life).toBeUndefined()
-    expect(lines.age).toBe('AGE 1:06:40')
+    expect(lines.age).toBe('AGE 11 BILLION YEARS')
   })
 
   test('a pulsar has a stage and a remnant line but no life line', () => {
@@ -88,11 +88,11 @@ describe('formatAge', () => {
 })
 
 describe('lifeLabel', () => {
-  test('percentage left is 1 - life and is clamped to 0..100', () => {
-    expect(lifeLabel(0)).toBe('LIFE ≈ 100% left')
-    expect(lifeLabel(0.5)).toBe('LIFE ≈ 50% left')
-    expect(lifeLabel(1.2)).toBe('LIFE ≈ 0% left')
-    expect(lifeLabel(-0.1)).toBe('LIFE ≈ 100% left')
+  test('years left are (1 - life) of the star lifetime, clamped to 0..1', () => {
+    expect(lifeLabel(0, 12)).toBe('ABOUT 10 BILLION YEARS LEFT')
+    expect(lifeLabel(0.5, 12)).toBe('ABOUT 5 BILLION YEARS LEFT')
+    expect(lifeLabel(1.2, 12)).toBe('NEARLY SPENT')
+    expect(lifeLabel(-0.1, 12)).toBe('ABOUT 10 BILLION YEARS LEFT')
   })
 })
 

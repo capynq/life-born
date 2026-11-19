@@ -66,6 +66,7 @@ import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
 import { cardLines, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type HaloFacts } from './ui/describe'
+import { keplerYears } from './ui/timeScale'
 import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
@@ -1956,12 +1957,13 @@ function start(): void {
           const hostName = host.designation
           const mass = lightMassOf(frame, index)
           const planetInfo = planetState(planet, mass)
+          const planetYears = keplerYears(planetInfo.aAU, mass)
           const strip = shown === null ? undefined : siblingStrip(frame, index, host, sysId, mask, cut, planetSel.index)
           if (planetSel.moon !== null && planet.moons[planetSel.moon] !== undefined) {
-            card.showMoon(moonCardLines(planet.moons[planetSel.moon], planet.name), selection.following, planet.name, strip)
+            card.showMoon(moonCardLines(planet.moons[planetSel.moon], planet.name, planetYears, planet.period), selection.following, planet.name, strip)
           } else {
             card.showPlanet(
-              planetCardLines(planet, planetInfo, hostName, starLight(mass)),
+              planetCardLines(planet, planetInfo, hostName, starLight(mass), mass),
               selection.following,
               hostName,
               planet.moons.map((m) => m.name),

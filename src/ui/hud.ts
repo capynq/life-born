@@ -1,4 +1,5 @@
-import { formatAge, formatCount } from './describe'
+import { formatCount } from './describe'
+import { formatYears, yearsOf } from './timeScale'
 import type { KeyValueStorage } from './onboarding'
 import { SpeedLag } from './speed'
 
@@ -188,7 +189,8 @@ export class Hud {
     this.planets.hidden = !started
     this.galaxies.hidden = !started
     this.speed.hidden = !started
-    this.clock.textContent = `AGE ${formatAge(info.time)}`
+    this.clock.textContent = `AGE ${formatYears(yearsOf(info.time))}`
+    this.clock.dataset.ageSeconds = String(info.time)
     if (started) {
       this.eraLatch.observe(info)
       this.era.textContent = this.eraLatch.name()

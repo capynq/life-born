@@ -7,6 +7,7 @@ import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemS
 import { AU_PER_X } from '../systems/constants'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
+import { formatOrbit, formatYears, keplerYears, starLifetimeYears, yearsOf } from './timeScale'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Dust, 'GAS CLOUD'],
@@ -109,9 +110,14 @@ export function formatMagnitude(value: number): string {
   return String(Math.round(value))
 }
 
-export function lifeLabel(life: number): string {
-  const left = Math.round(Math.min(1, Math.max(0, 1 - life)) * 100)
-  return `LIFE ≈ ${left}% left`
+const NEARLY_SPENT_YEARS = 1
+
+export function lifeLabel(life: number, gameMass: number): string {
+  const leftYears = Math.min(1, Math.max(0, 1 - life)) * starLifetimeYears(gameMass)
+  if (leftYears < NEARLY_SPENT_YEARS) {
+    return 'NEARLY SPENT'
+  }
+  return `ABOUT ${formatYears(leftYears)} LEFT`
 }
 
 const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
@@ -160,7 +166,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   const lines: CardLines = {
     title: named ? designation : kindName(kind, flags),
     mass: SOLAR_MASS_KINDS.has(kind) ? `MASS ${sunsOf(mass)} M☉` : `MASS ${formatMagnitude(mass)}`,
-    age: `AGE ${formatAge(age)}`,
+    age: `AGE ${formatYears(yearsOf(age))}`,
   }
   const stage = stageOf(kind, flags)
   if (stage !== undefined) {
@@ -170,7 +176,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
     lines.kind = kindName(kind, flags)
   }
   if (isStar) {
-    lines.life = lifeLabel(life)
+    lines.life = lifeLabel(life, mass)
   }
   const note = noteOf(kind, flags)
   if (note !== undefined) {
@@ -233,12 +239,12 @@ export interface MoonCardLines {
   period: string
 }
 
-export function moonCardLines(moon: MoonSpec, parentName: string): MoonCardLines {
+export function moonCardLines(moon: MoonSpec, parentName: string, parentYears: number, parentPeriod: number): MoonCardLines {
   return {
     title: moon.name,
     parent: `ORBITS ${parentName}`,
     size: `RADIUS ${moon.radiusEarth.toFixed(2)} EARTH`,
-    period: `PERIOD ${formatAge(moon.period)}`,
+    period: `PERIOD ${formatOrbit((moon.period * parentYears) / parentPeriod)}`,
   }
 }
 
@@ -262,6 +268,7 @@ export function planetCardLines(
   st: PlanetState,
   hostName: string,
   light?: Pick<StarLight, 'hzInnerAU'>,
+  starGameMass: number = GAME_MASS_PER_SUN,
 ): PlanetCardLines {
   return {
     title: p.name,
@@ -269,7 +276,7 @@ export function planetCardLines(
     mass: massLabel(p.massEarth),
     radius: `RADIUS ${p.radiusEarth.toFixed(2)} EARTH`,
     orbit: `ORBIT ${st.aAU.toFixed(2)} AU`,
-    year: `YEAR ${formatAge(p.period)}`,
+    year: `YEAR ${formatOrbit(keplerYears(st.aAU, starGameMass))}`,
     temp: `TEMP ${Math.round(st.tempK)} K (${Math.round(st.tempK - KELVIN_TO_CELSIUS)} °C)`,
     zone: zoneLabel(st, light),
     moons: `MOONS ${p.moons.length}`,
@@ -344,7 +351,7 @@ export function galaxyCardLines(
     mass: `STARS WEIGH ABOUT ${sunsPhrase(live.stellarMass)}`,
     planets: `PLANETS ${formatCount(live.planets)}`,
     habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
-    age: `AGE ${formatAge(live.age)}`,
+    age: `AGE ${formatYears(yearsOf(live.age))}`,
   }
   if (halo !== undefined && halo.stellarMass > 0) {
     lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`

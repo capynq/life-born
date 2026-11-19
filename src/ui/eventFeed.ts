@@ -7,7 +7,6 @@ import {
   galaxyDraft,
   recordDraft,
   refreshEntry,
-  stampOf,
   toastDraft,
   worldDraft,
   type FeedEntry,
@@ -16,6 +15,7 @@ import {
   type WorldCandidateLike,
 } from './feedPolicy'
 import type { KeyValueStorage } from './onboarding'
+import { formatYearsShort, yearsOf } from './timeScale'
 import type { Message } from './messages'
 import type { FeedRecord } from '../worker/feed'
 import type { GalaxyEvent } from '../galaxies/tracker'
@@ -278,7 +278,7 @@ export class EventFeed {
     } else {
       delete view.button.dataset.gone
     }
-    setText(view.time, stampOf(entry.time))
+    setText(view.time, formatYearsShort(yearsOf(entry.time)))
     setText(view.mark, TIER_MARK[entry.tier])
     setText(view.text, entry.text)
     view.first.hidden = entry.pinned !== true

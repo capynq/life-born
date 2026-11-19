@@ -286,9 +286,9 @@ describe('describe', () => {
     expect(cardLines(Kind.Star, 14.23)).toEqual({
       title: 'STAR',
       mass: 'MASS 1.2 M☉',
-      age: 'AGE 00:00',
+      age: 'AGE 0 YEARS',
       stage: 'STAGE main sequence',
-      life: 'LIFE ≈ 100% left',
+      life: 'ABOUT 6.5 BILLION YEARS LEFT',
     })
     expect(speedLabel(1, false)).toBe('1x')
     expect(speedLabel(0.25, false)).toBe('0.25x')
