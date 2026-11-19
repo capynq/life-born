@@ -1,10 +1,15 @@
 import { ART_SCALE } from '../config'
+import { scaledExpansion } from '../features/world'
 import { DRAW_SCALE, minOrbitGapWorld } from '../systems/drawn'
 import { systemReachWorld } from '../systems/reach'
 import type { SystemSpec } from '../systems/types'
 import { clampToFree, type BoxRect } from './edgeClamp'
 
 export const MAX_PX_PER_WORLD_CSS = 300 / DRAW_SCALE
+export const WORLD_RADIUS = scaledExpansion().boundaryRadius
+export const WORLD_FIT_FRACTION = 0.9
+export const REFERENCE_VIEW_MIN_PX = Math.ceil(800 / ART_SCALE)
+export const NEAR_FLOOR_ZOOM = 0.05
 export const ZOOM_STEP = 1.25
 export const SYSTEM_WORLD_SPAN = 4 * DRAW_SCALE
 export const SYSTEM_FADE_FROM_PX = 12 / DRAW_SCALE
@@ -24,6 +29,10 @@ export interface ViewPose {
   x: number
   y: number
   zoom: number
+}
+
+export function worldFitZoom(viewMinPx: number): number {
+  return (viewMinPx * WORLD_FIT_FRACTION) / (2 * WORLD_RADIUS)
 }
 
 export function easeInOut(t: number): number {
@@ -52,12 +61,13 @@ export class Camera {
   zoom = 1
   viewW = 0
   viewH = 0
-  minZoom = 0.05
+  minZoom = worldFitZoom(REFERENCE_VIEW_MIN_PX)
   maxZoom = MAX_PX_PER_WORLD_CSS / ART_SCALE
 
   setView(w: number, h: number): void {
     this.viewW = w
     this.viewH = h
+    this.minZoom = worldFitZoom(Math.min(w, h))
   }
 
   worldToScreenX(wx: number): number {

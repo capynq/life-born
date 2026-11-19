@@ -62,6 +62,7 @@ export function layoutGalaxyLabels(
   anchors?: LabelAnchors,
   keepUid: number | null = null,
   avoid: readonly AvoidRect[] = [],
+  far = false,
 ): GalaxyLabel[] {
   out.length = 0
   const fade = 1 - systemViewAlpha(view.zoom * ART_SCALE)
@@ -90,7 +91,7 @@ export function layoutGalaxyLabels(
       continue
     }
     const radiusPx = g.radius * view.zoom * ART_SCALE
-    if (radiusPx < LABEL_MIN_RADIUS_PX && g.uid !== keepUid) {
+    if (!far && radiusPx < LABEL_MIN_RADIUS_PX && g.uid !== keepUid) {
       continue
     }
     const x = view.worldToScreenX(anchor.x) * ART_SCALE

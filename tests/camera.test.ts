@@ -11,16 +11,17 @@ import {
   ZOOM_STEP,
   easeInOut,
   systemViewAlpha,
+  worldFitZoom,
 } from '../src/render/camera'
 import { GIANT_CORE_CAP_PX, STAR_CORE_CAP_PX, giantCorePx, giantPulse, starCorePx } from '../src/render/stars'
 import { BLACK_HOLE_CAP_PX, blackHoleRadiusPx } from '../src/render/scene'
 
 describe('zoom range', () => {
-  test('max zoom is 1200 CSS px per world unit at the 3x art scale (300 before the 0.25 draw scale), min is unchanged', () => {
+  test('max zoom is 1200 CSS px per world unit at the 3x art scale (300 before the 0.25 draw scale), min fits the whole world', () => {
     const cam = new Camera()
     expect(MAX_PX_PER_WORLD_CSS).toBe(1200)
     expect(cam.maxZoom * ART_SCALE).toBe(MAX_PX_PER_WORLD_CSS)
-    expect(cam.minZoom).toBe(0.05)
+    expect(cam.minZoom).toBe(worldFitZoom(Math.ceil(800 / ART_SCALE)))
   })
 
   test('zoomAt clamps at the max and min', () => {

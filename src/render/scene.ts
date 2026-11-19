@@ -2,8 +2,10 @@ import { Flag, Kind } from '../sim/bodies'
 import { namedVisible } from '../names/namedSystem'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
-import { CloudLayer, type NebulaeLevel } from './cloudLayer'
-import { systemViewAlpha, type Camera } from './camera'
+import { CLOUD_FACTOR, CloudLayer, type NebulaeLevel } from './cloudLayer'
+import { NEAR_FLOOR_ZOOM, systemViewAlpha, type Camera } from './camera'
+import { MIN_MEMBERS } from '../galaxies/cluster'
+import type { Galaxy } from '../galaxies/tracker'
 import { closeAlpha } from './closeup'
 import { drawCloseScene, type CloseScene } from './closeScene'
 import { DarkMatterLayer, DustLayer } from './dust'
@@ -56,6 +58,7 @@ export interface SceneState {
   singularity?: SingularityLook
   bang?: BangLook
   close?: CloseScene
+  galaxies?: readonly Galaxy[]
 }
 
 interface ActiveSystem {
@@ -100,6 +103,49 @@ const BORDER_HIDE_SYSTEM_ALPHA = 0.8
 
 export function galaxyBorderFade(systemAlpha: number): number {
   return systemAlpha >= BORDER_HIDE_SYSTEM_ALPHA ? 0 : 1 - systemAlpha
+}
+
+export const FAR_SPACING_PX = 2
+export const FAR_BAND_RATIO = 0.6
+export const FAR_BRIGHT_MASS = 40
+export const GLOW_GAIN = 0.8
+export const GLOW_MASS_REF = 200
+export const GLOW_MIN_SIGMA_PX = 1.5
+export const GLOW_RADIUS_SCALE = 0.5
+const GLOW_CUTOFF_SIGMA = 2
+const GLOW_DOT_MAX_SIGMA = 40
+const WARM_WHITE: readonly number[] = [1, 0.92, 0.8]
+const BLUER_WHITE: readonly number[] = [0.86, 0.93, 1]
+
+export function farZoomOf(galaxies: readonly Galaxy[] | undefined): number {
+  if (galaxies === undefined) {
+    return 0
+  }
+  let densest = Infinity
+  for (let k = 0; k < galaxies.length; k++) {
+    const g = galaxies[k]
+    if (g.count < MIN_MEMBERS || g.established === false || g.radius <= 0) {
+      continue
+    }
+    densest = Math.min(densest, Math.sqrt((Math.PI * g.radius * g.radius) / g.count))
+  }
+  if (densest === Infinity) {
+    return 0
+  }
+  return Math.min(NEAR_FLOOR_ZOOM, FAR_SPACING_PX / densest)
+}
+
+export function starLodAlpha(zoom: number, farZoom: number): number {
+  if (farZoom <= 0) {
+    return 1
+  }
+  const lo = farZoom * FAR_BAND_RATIO
+  const t = Math.min(1, Math.max(0, (zoom - lo) / (farZoom - lo)))
+  return t * t * (3 - 2 * t)
+}
+
+export function isBrightStar(view: BodyView, i: number): boolean {
+  return (view.flags !== undefined && (view.flags[i] & Flag.Giant) !== 0) || (view.mass !== undefined && view.mass[i] >= FAR_BRIGHT_MASS)
 }
 
 export function focusDimFor(id: number, focusId: number | undefined): number {
@@ -224,12 +270,16 @@ export class SceneRenderer {
     }
     this.dust.draw(fb, view, camera, undefined, clouds)
     this.rockyDust.draw(fb, view, camera, undefined, clouds)
-    this.borders.draw(fb, camera, galaxyBorderFade(alpha))
+    const starAlpha = starLodAlpha(camera.zoom, farZoomOf(state.galaxies))
+    if (starAlpha < 1 && state.galaxies !== undefined) {
+      this.drawGlows(state.galaxies, camera, 1 - starAlpha, clouds)
+    }
+    this.borders.draw(fb, camera, galaxyBorderFade(alpha) * starAlpha)
     this.drawSystemFronts(camera, state, alpha, close)
     if (state.close !== undefined) {
       drawCloseScene(fb, state.close, close)
     }
-    this.drawBodies(view, camera, state.realTime, state.focusStarId, otherStarDim(alpha), alpha, state.systemTime ?? 0)
+    this.drawBodies(view, camera, state.realTime, state.focusStarId, otherStarDim(alpha), alpha, state.systemTime ?? 0, starAlpha)
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha, { realTime: state.realTime, hiddenId: state.focusStarId, highlight: state.planetHighlight === true })
     }
@@ -417,6 +467,46 @@ export class SceneRenderer {
     return focusDimFor(sys.id, state.focusStarId)
   }
 
+  private drawGlows(galaxies: readonly Galaxy[], camera: Camera, mix: number, clouds: CloudLayer | null): void {
+    for (let k = 0; k < galaxies.length; k++) {
+      const g = galaxies[k]
+      if (g.count < MIN_MEMBERS || g.established === false) {
+        continue
+      }
+      const cx = camera.worldToScreenX(g.cx)
+      const cy = camera.worldToScreenY(g.cy)
+      const sigma = Math.max(GLOW_MIN_SIGMA_PX, g.radius * camera.zoom * GLOW_RADIUS_SCALE)
+      const amount = mix * GLOW_GAIN * Math.log1p(g.stellarMass / GLOW_MASS_REF)
+      const tint = g.morph === 'ELLIPTICAL' ? WARM_WHITE : BLUER_WHITE
+      if (clouds !== null) {
+        clouds.depositBlob(cx / CLOUD_FACTOR, cy / CLOUD_FACTOR, sigma / CLOUD_FACTOR, tint[0], tint[1], tint[2], amount)
+      } else {
+        this.dotGlow(cx, cy, sigma, amount)
+      }
+    }
+  }
+
+  private dotGlow(cx: number, cy: number, sigma: number, amount: number): void {
+    const { fb } = this
+    const s = Math.min(sigma, GLOW_DOT_MAX_SIGMA)
+    const reach = GLOW_CUTOFF_SIGMA * s
+    const x0 = Math.max(0, Math.floor(cx - reach))
+    const x1 = Math.min(fb.width - 1, Math.ceil(cx + reach))
+    const y0 = Math.max(0, Math.floor(cy - reach))
+    const y1 = Math.min(fb.height - 1, Math.ceil(cy + reach))
+    const inv = 1 / (2 * s * s)
+    for (let y = y0; y <= y1; y++) {
+      const dy = y + 0.5 - cy
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - cx
+        const p = Math.min(1, amount * Math.exp(-(dx * dx + dy * dy) * inv))
+        if (p > 0) {
+          fadeSet(fb, x, y, C.starPale, p)
+        }
+      }
+    }
+  }
+
   private drawBodies(
     view: BodyView,
     camera: Camera,
@@ -425,11 +515,19 @@ export class SceneRenderer {
     starDim: number,
     systemAlpha: number,
     systemTime: number,
+    starAlpha: number,
   ): void {
     const { fb } = this
     for (let i = 0; i < view.count; i++) {
       const kind = view.kind[i]
       if (kind === Kind.Dust || kind === Kind.DarkMatter || kind === Kind.Probe || kind === Kind.Halo) {
+        continue
+      }
+      const lod = starAlpha < 1 && (kind !== Kind.Star || !isBrightStar(view, i)) ? starAlpha : 1
+      if (lod <= 0) {
+        continue
+      }
+      if (lod < 1 && kind !== Kind.Star && lod <= bayer(Math.floor(camera.worldToScreenX(view.x[i])), Math.floor(camera.worldToScreenY(view.y[i])))) {
         continue
       }
       const sx = camera.worldToScreenX(view.x[i])
@@ -438,7 +536,7 @@ export class SceneRenderer {
       switch (kind) {
         case Kind.Star: {
           const starId = view.id ? view.id[i] : i
-          const dim = focusDimFor(starId, focusStarId) === 1 ? 1 : starDim
+          const dim = (focusDimFor(starId, focusStarId) === 1 ? 1 : starDim) * lod
           const pair = pairAt(this.worldSeed, view, i, starId)
           if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
             drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim)

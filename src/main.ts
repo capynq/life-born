@@ -40,7 +40,7 @@ import { C } from './render/palette'
 import { pickTarget, type PickHit, type PickView } from './render/pick'
 import { snapshotForPick } from './render/pickSnapshot'
 import { Presenter } from './render/present'
-import { SceneRenderer, clampedRadiusPx, type BodyMarker, type SceneState } from './render/scene'
+import { SceneRenderer, clampedRadiusPx, farZoomOf, starLodAlpha, type BodyMarker, type SceneState } from './render/scene'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonWorldOrbitsPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
 import { followStats, type ProbeSample, type ProbeStats } from './render/followProbe'
 import { FrameClock } from './render/frameClock'
@@ -2575,6 +2575,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       planetHighlight: overlayPrefs.enabled,
       singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,
       bang: bangFx.look(at, Math.min(artW, artH)) ?? undefined,
+      galaxies: galaxies.list,
     }
     const focusBody = selection.followsBody && frame ? (closeBody ?? bodyOfSelection()) : null
     focusScreen =
@@ -2591,7 +2592,8 @@ function start(plan: BootPlan, env: StartEnv): void {
       }
     }
     systemLabels.update(scene.systemLabels)
-    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null, galaxyAvoid(at)), galaxySel?.uid ?? null)
+    const farGlows = starLodAlpha(camera.zoom, farZoomOf(galaxies.list)) < 1
+    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null, galaxyAvoid(at), farGlows), galaxySel?.uid ?? null)
     toasts.push(planetToasts.observe(scene.systemVisibility))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))

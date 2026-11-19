@@ -17,10 +17,13 @@ interface HazeStyle {
 const HAZE: Readonly<Record<CloudLevel, HazeStyle>> = {
   low: { cap: 0.2, gain: 0.6 },
   normal: { cap: 0.35, gain: 1 },
-  vivid: { cap: 0.55, gain: 1.5 },
+  vivid: { cap: 0.55, gain: 1.7 },
 }
 const ABSORB_CAP_RATIO = 0.6
 const ABSORB_GAIN = 1.2
+const BLOB_MAX_SIGMA = 24
+const BLOB_CUTOFF_SIGMA = 2
+const BLOB_MIN_WEIGHT = 1e-3
 
 export class CloudLayer {
   width = 0
@@ -77,6 +80,29 @@ export class CloudLayer {
     this.glow[o + 2] += b * amount
     this.field[o] += amount
     this.dirty = true
+  }
+
+  depositBlob(cx: number, cy: number, sigma: number, r: number, g: number, b: number, amount: number): void {
+    if (amount <= 0 || sigma <= 0) {
+      return
+    }
+    const s = Math.min(sigma, BLOB_MAX_SIGMA)
+    const reach = BLOB_CUTOFF_SIGMA * s
+    const x0 = Math.max(0, Math.floor(cx - reach))
+    const x1 = Math.min(this.width - 1, Math.ceil(cx + reach))
+    const y0 = Math.max(0, Math.floor(cy - reach))
+    const y1 = Math.min(this.height - 1, Math.ceil(cy + reach))
+    const inv = 1 / (2 * s * s)
+    for (let y = y0; y <= y1; y++) {
+      const dy = y + 0.5 - cy
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - cx
+        const w = Math.exp(-(dx * dx + dy * dy) * inv)
+        if (w >= BLOB_MIN_WEIGHT) {
+          this.depositGlow(x, y, r, g, b, amount * w)
+        }
+      }
+    }
   }
 
   depositAbsorb(cx: number, cy: number, amount: number): void {
