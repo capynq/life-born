@@ -1,5 +1,6 @@
 import { hash32 } from '../sim/rng'
 import type { Framebuffer } from './framebuffer'
+import { bayer } from './dither'
 import { C, RAMP } from './palette'
 import { emitDisc, line, rampCircle } from './raster'
 
@@ -15,7 +16,7 @@ const TWINKLE_PERIOD_S = 3.5
 const TWINKLE_PERIOD_SPREAD = 0.4
 const TWINKLE_SALT = 0x7e11
 const TWINKLE_THRESHOLD = 0.99
-const TWINKLE_TONE_AMP = 0.08
+const STAR_POINT_CORE_PX = 1.25
 const TWINKLE_HALO_GAIN = 0.15
 const TWINKLE_CROSS_START = 0.9
 const TWINKLE_CROSS_MIN_CORE = 3
@@ -107,6 +108,23 @@ export function giantCorePx(radiusPx: number, pulse: number): number {
   return Math.max(1, Math.min(radiusPx * GIANT_SCALE * pulse, GIANT_CORE_CAP_PX))
 }
 
+function snappedStarIndex(t: number): number {
+  const clamped = t < 0 ? 0 : t > 1 ? 1 : t
+  return RAMP.star[Math.round(clamped * (RAMP.star.length - 1))]
+}
+
+function drawStarCore(fb: Framebuffer, sx: number, sy: number, core: number, colour: number, dim: number): void {
+  if (core < STAR_POINT_CORE_PX) {
+    const px = Math.round(sx)
+    const py = Math.round(sy)
+    if (dim >= 1 || dim > bayer(px, py)) {
+      fb.set(px, py, colour)
+    }
+    return
+  }
+  rampCircle(fb, sx, sy, core, [colour], 0, dim)
+}
+
 export function drawStar(
   fb: Framebuffer,
   sx: number,
@@ -120,7 +138,7 @@ export function drawStar(
 ): void {
   const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
-  rampCircle(fb, sx, sy, core, RAMP.star, starTone(mass) + TWINKLE_TONE_AMP * wave, dim)
+  drawStarCore(fb, sx, sy, core, snappedStarIndex(starTone(mass)), dim)
   emitDisc(
     fb,
     sx,
@@ -158,7 +176,7 @@ export function drawGiant(
 ): void {
   const pulse = giantPulse(realTime, id)
   const core = giantCorePx(radiusPx, pulse)
-  rampCircle(fb, sx, sy, core, RAMP.star, GIANT_TONE, dim)
+  drawStarCore(fb, sx, sy, core, snappedStarIndex(GIANT_TONE), dim)
   const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))
   emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse * dim)
 }

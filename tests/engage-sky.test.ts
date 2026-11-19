@@ -3,7 +3,7 @@ import { Bloom, BLOOM_PEAK } from '../src/render/bloom'
 import { Camera } from '../src/render/camera'
 import { Effects, EFFECT_TIMINGS } from '../src/render/effects'
 import { Framebuffer } from '../src/render/framebuffer'
-import { C, PALETTE_RGB } from '../src/render/palette'
+import { C, PALETTE_RGB, RAMP } from '../src/render/palette'
 import { drawPulsar, drawStar, giantPulse, pulsarPeriod, setTwinkleStill, twinkleWave } from '../src/render/stars'
 
 const SIZE = 64
@@ -188,5 +188,49 @@ describe('reduced motion pulsars and giants', () => {
       flashed = countIndex(fb, C.white) > 0
     }
     expect(flashed).toBe(true)
+  })
+})
+
+describe('star shapes', () => {
+  test('a core-1 star writes exactly one opaque pixel', () => {
+    const fb = new Framebuffer(SIZE, SIZE)
+    drawStar(fb, CENTRE, CENTRE, 1, 1, 0, 5)
+    let lit = 0
+    for (let i = 0; i < fb.pixels.length; i++) {
+      if (fb.pixels[i] !== 0) {
+        lit++
+      }
+    }
+    expect(lit).toBe(1)
+  })
+
+  test('a large star core is one flat palette colour, set by its mass', () => {
+    const id = 13
+    const fb = new Framebuffer(SIZE, SIZE)
+    drawStar(fb, CENTRE, CENTRE, 4, 150, troughTime(id), id)
+    const seen = new Set<number>()
+    for (let i = 0; i < fb.pixels.length; i++) {
+      if (fb.pixels[i] !== 0) {
+        seen.add(fb.pixels[i])
+      }
+    }
+    expect([...seen]).toEqual([RAMP.star[RAMP.star.length - 1]])
+  })
+
+  test('a dim point-star is dithered out in places, not a solid pixel', () => {
+    const fb = new Framebuffer(SIZE, SIZE)
+    for (let y = 0; y < 8; y++) {
+      for (let x = 0; x < 8; x++) {
+        drawStar(fb, 8 + x * 3, 8 + y * 3, 1, 1, 0, 5, 0.3)
+      }
+    }
+    let lit = 0
+    for (let i = 0; i < fb.pixels.length; i++) {
+      if (fb.pixels[i] !== 0) {
+        lit++
+      }
+    }
+    expect(lit).toBeGreaterThan(0)
+    expect(lit).toBeLessThan(64)
   })
 })
