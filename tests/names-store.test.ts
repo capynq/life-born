@@ -66,11 +66,13 @@ describe('save format and names store', () => {
       galaxyNameOfBody: () => undefined,
       heartTitleOf: () => null,
       hostOfSystem: () => undefined,
+      massOf: () => undefined,
     })
     fresh.apply([{ type: 'starBorn', time: 1, subjectId: 4, otherId: -1, x: 0, y: 0, value: 0 }], {
       galaxyNameOfBody: () => undefined,
       heartTitleOf: () => null,
       hostOfSystem: () => undefined,
+      massOf: () => undefined,
     })
     expect(stale.recordOfBody(4)?.given).toBeUndefined()
     expect(stale.recordOfBody(4)?.auto).toBe(fresh.recordOfBody(4)?.auto)

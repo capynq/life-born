@@ -1,6 +1,7 @@
 import { HOLE_STATE } from '../features/smbh'
 import { SIM_FINGERPRINT } from '../save/format'
 import { Flag, Kind } from '../sim/bodies'
+import { isDisruption } from '../systems/pairDisplay'
 import { systemOfStar } from '../systems/seed'
 import type { FeedRecord } from '../worker/feed'
 import { candidateName, cleanGiven, isBlocked, isUsableName, MAX_ATTEMPTS, NAME_CHARS, NAME_MAX, tierFor, type Tier } from './generate'
@@ -48,20 +49,18 @@ export interface BookContext {
   galaxyNameOfBody(id: number): string | undefined
   heartTitleOf(holeId: number): string | null
   hostOfSystem(sysId: number): number | undefined
+  massOf(id: number): number | undefined
 }
 
 export interface FeedNames {
   subject?: string
+  planet?: string
   other?: string
   remnant?: string
   hole?: string
   winner?: 'subject' | 'other'
   outcome?: 'absorbs' | 'scattered' | 'swallowed' | 'torn'
   adopted?: number
-}
-
-export interface NamedFeedRecord extends FeedRecord {
-  names?: FeedNames
 }
 
 export interface CompactAbsorbedInput {
@@ -76,7 +75,32 @@ export interface CompactAbsorbedInput {
   names?: FeedNames
 }
 
-export type BookInput = NamedFeedRecord | CompactAbsorbedInput
+export type BookInput = FeedRecord | CompactAbsorbedInput
+
+interface CompactParts {
+  time: number
+  x: number
+  y: number
+  keepId: number
+  lostId: number
+  keepKind: number
+  lostKind: number
+}
+
+function compactPartsOf(input: BookInput): CompactParts {
+  if ('keepId' in input) {
+    return input
+  }
+  return {
+    time: input.time,
+    x: input.x,
+    y: input.y,
+    keepId: input.subjectId,
+    lostId: input.otherId,
+    keepKind: numberExtra(input, 'keepKind') ?? -1,
+    lostKind: numberExtra(input, 'lostKind') ?? -1,
+  }
+}
 
 export interface BookChange {
   key: number
@@ -254,6 +278,11 @@ export class NameBook {
       }
     }
     return out
+  }
+
+  baseOfBody(id: number): string | undefined {
+    const rec = this.recordOfBody(id)
+    return rec === undefined ? undefined : rec.given ?? rec.auto
   }
 
   observeFrame(frame: NameFrame, nowMs: number, ctx: BookContext): BookChange[] {
@@ -455,7 +484,7 @@ export class NameBook {
     return { v: SAVE_V, fingerprint: SIM_FINGERPRINT, given, everGiven: [...this.everGiven] }
   }
 
-  private onFeed(r: NamedFeedRecord, ctx: BookContext, out: BookChange[]): void {
+  private onFeed(r: FeedRecord, ctx: BookContext, out: BookChange[]): void {
     switch (r.type) {
       case 'starBorn':
         this.onBorn(r)
@@ -482,9 +511,11 @@ export class NameBook {
       case 'pairBroken':
         this.onPairBroken(r, ctx, out)
         return
-      case 'planetStripped':
-        r.names = { subject: this.hostName(r.subjectId, ctx) }
+      case 'planetStripped': {
+        const subject = this.hostName(r.subjectId, ctx)
+        r.names = { subject, planet: subject === undefined ? undefined : this.planetNameOf(r.subjectId, r.value, subject) }
         return
+      }
       case 'blackHoleJet':
         r.names = { hole: this.holeLabel(r.subjectId, ctx) }
         return
@@ -496,12 +527,12 @@ export class NameBook {
     }
   }
 
-  private onBorn(r: NamedFeedRecord): void {
+  private onBorn(r: FeedRecord): void {
     const rec = this.recordOfBody(r.subjectId) ?? this.birth(r.subjectId, r.time, r.x, r.y, r.subjectId)
     r.names = { subject: displayName(rec) }
   }
 
-  private onDied(r: NamedFeedRecord, out: BookChange[]): void {
+  private onDied(r: FeedRecord, out: BookChange[]): void {
     const id = r.subjectId
     const remnantId = r.otherId
     const at: At = { time: r.time, x: r.x, y: r.y }
@@ -549,7 +580,7 @@ export class NameBook {
     r.names = { subject: before, remnant: displayName(rec), adopted }
   }
 
-  private splitPair(rec: NameRecord, remnantId: number, which: number, r: NamedFeedRecord, out: BookChange[]): void {
+  private splitPair(rec: NameRecord, remnantId: number, which: number, r: FeedRecord, out: BookChange[]): void {
     const at: At = { time: r.time, x: r.x, y: r.y }
     const deadLetter = letterOf(which)
     const survivorLetter = letterOf(1 - which)
@@ -590,7 +621,7 @@ export class NameBook {
     }
   }
 
-  private onCollision(r: NamedFeedRecord, out: BookChange[]): void {
+  private onCollision(r: FeedRecord, out: BookChange[]): void {
     const aId = r.subjectId
     const bId = r.otherId
     const at: At = { time: r.time, x: r.x, y: r.y }
@@ -625,11 +656,11 @@ export class NameBook {
     names.remnant = displayName(win)
   }
 
-  private onCapture(r: NamedFeedRecord, ctx: BookContext, out: BookChange[]): void {
+  private onCapture(r: FeedRecord, ctx: BookContext, out: BookChange[]): void {
     const holeId = r.subjectId
     const starId = r.otherId
     const at: At = { time: r.time, x: r.x, y: r.y }
-    const tidal = flagExtra(r, 'tidal')
+    const tidal = isDisruption(flagExtra(r, 'tidal'), ctx.massOf(holeId))
     const hole = this.ensure(holeId, at.time, at.x, at.y)
     const star = this.recordOfBody(starId)
     const label = this.holeLabel(holeId, ctx) ?? displayName(hole)
@@ -648,18 +679,19 @@ export class NameBook {
     }
   }
 
-  private onHolesMerged(r: NamedFeedRecord, out: BookChange[]): void {
+  private onHolesMerged(r: FeedRecord, out: BookChange[]): void {
     const keep = this.ensure(r.subjectId, r.time, r.x, r.y)
     const lost = this.recordOfBody(r.otherId)
     this.mergeCompact(r, r.subjectId, keep, lost, out)
   }
 
-  private onCompact(input: CompactAbsorbedInput, ctx: BookContext, out: BookChange[]): void {
-    const at: At = { time: input.time, x: input.x, y: input.y }
-    if (input.keepKind === Kind.BlackHole) {
-      const hole = this.ensure(input.keepId, at.time, at.x, at.y)
-      const victim = this.recordOfBody(input.lostId)
-      const label = this.holeLabel(input.keepId, ctx) ?? displayName(hole)
+  private onCompact(input: BookInput, ctx: BookContext, out: BookChange[]): void {
+    const parts = compactPartsOf(input)
+    const at: At = { time: parts.time, x: parts.x, y: parts.y }
+    if (parts.keepKind === Kind.BlackHole) {
+      const hole = this.ensure(parts.keepId, at.time, at.x, at.y)
+      const victim = this.recordOfBody(parts.lostId)
+      const label = this.holeLabel(parts.keepId, ctx) ?? displayName(hole)
       const victimName = victim === undefined ? undefined : displayName(victim)
       input.names = {
         subject: displayName(hole),
@@ -675,9 +707,9 @@ export class NameBook {
       }
       return
     }
-    const keep = this.ensure(input.keepId, at.time, at.x, at.y)
-    const lost = this.recordOfBody(input.lostId)
-    this.mergeCompact(input, input.keepId, keep, lost, out)
+    const keep = this.ensure(parts.keepId, at.time, at.x, at.y)
+    const lost = this.recordOfBody(parts.lostId)
+    this.mergeCompact(input, parts.keepId, keep, lost, out)
   }
 
   private mergeCompact(
@@ -704,7 +736,7 @@ export class NameBook {
     this.absorb(win, lose, keepId, at, out)
   }
 
-  private onNova(r: NamedFeedRecord, out: BookChange[]): void {
+  private onNova(r: FeedRecord, out: BookChange[]): void {
     const rec = this.recordOfBody(r.subjectId)
     if (rec === undefined) {
       r.names = {}
@@ -716,7 +748,7 @@ export class NameBook {
     }
   }
 
-  private onPairBroken(r: NamedFeedRecord, ctx: BookContext, out: BookChange[]): void {
+  private onPairBroken(r: FeedRecord, ctx: BookContext, out: BookChange[]): void {
     const id = r.subjectId
     const typeIa = this.typeIaPending.delete(id)
     const rec = this.recordOfBody(id)
@@ -921,16 +953,25 @@ export class NameBook {
     return ctx.heartTitleOf(holeId) ?? this.nameOfBody(holeId)
   }
 
+  private planetNameOf(sysId: number, index: number, base: string): string | undefined {
+    const spec = systemOfStar(this.seed, sysId).planets[index]
+    if (spec === undefined) {
+      return undefined
+    }
+    const cut = spec.name.lastIndexOf(' ')
+    return `${base} ${cut < 0 ? spec.name : spec.name.slice(cut + 1)}`
+  }
+
   private hostName(sysId: number, ctx: BookContext): string | undefined {
     const host = ctx.hostOfSystem(sysId)
     if (host !== undefined) {
-      const name = this.nameOfBody(host)
+      const name = this.baseOfBody(host)
       if (name !== undefined) {
         return name
       }
     }
     const rec = this.byKey.get(sysId)
-    return rec === undefined ? undefined : displayName(rec)
+    return rec === undefined ? undefined : rec.given ?? rec.auto
   }
 
   private ownNames(forKey: number): Set<string> {

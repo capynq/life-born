@@ -115,6 +115,8 @@ function tidalOf(r: FeedRecord): boolean | undefined {
   return typeof r.extra?.tidal === 'boolean' ? r.extra.tidal : undefined
 }
 
+const HEART_PREFIX = 'Heart of '
+
 const RECORD_RULES: readonly RecordRule[] = [
   { tier: 'notable', when: (r) => r.type === 'starDied' && (r.extra?.end === 'blackHole' || r.extra?.supernova === true) },
   { tier: 'notable', when: (r) => r.type === 'typeIa' },
@@ -191,7 +193,49 @@ function deathClause(r: FeedRecord): string {
 
 function deathText(r: FeedRecord, w: FeedWorld): string {
   const suns = formatMagnitude(r.value / GAME_MASS_PER_SUN)
-  return `${w.designation(r.subjectId)} ${deathClause(r)} · ${suns} M☉`
+  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · ${suns} M☉`
+}
+
+function definiteHole(label: string): string {
+  return label.startsWith(HEART_PREFIX) ? `The ${label}` : label
+}
+
+function collisionText(r: FeedRecord): string | undefined {
+  const names = r.names
+  if (names?.subject === undefined || names.other === undefined) {
+    return undefined
+  }
+  if (names.outcome === 'absorbs' && names.winner !== undefined) {
+    const winner = names.winner === 'subject' ? names.subject : names.other
+    const loser = names.winner === 'subject' ? names.other : names.subject
+    return say('starAbsorbs', winner, loser, r.extra?.remnantKind === Kind.BlackHole).text
+  }
+  if (names.outcome === 'scattered') {
+    return say('starsCollide', names.subject, names.other).text
+  }
+  return undefined
+}
+
+function holeEventText(r: FeedRecord, torn: boolean): string | undefined {
+  const hole = r.names?.hole
+  const star = r.names?.other
+  if (hole === undefined || star === undefined) {
+    return undefined
+  }
+  return torn ? say('holeTearsNamed', definiteHole(hole), star).text : say('holeSwallowsNamed', definiteHole(hole), star).text
+}
+
+function compactText(r: FeedRecord): string {
+  if (r.extra?.keepKind === Kind.BlackHole) {
+    return holeEventText(r, false) ?? say('blackHoleSwallows').text
+  }
+  const names = r.names
+  if (names?.subject !== undefined && names.other !== undefined && names.winner !== undefined) {
+    const winner = names.winner === 'subject' ? names.subject : names.other
+    const loser = names.winner === 'subject' ? names.other : names.subject
+    return say('starAbsorbs', winner, loser, false).text
+  }
+  return say('compactAbsorbed').text
 }
 
 function starSubject(id: number): FeedSubject {
@@ -206,18 +250,20 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
       return { text: deathText(r, w), subject: r.otherId >= 0 ? starSubject(r.otherId) : noSubject() }
     case 'starCollision': {
       const remnant = r.extra?.remnantId
-      const text = r.extra?.remnantKind === Kind.BlackHole ? say('mergeBlackHole').text : say('starCollision').text
-      return { text, subject: typeof remnant === 'number' && remnant >= 0 ? starSubject(remnant) : noSubject() }
+      const fallback = r.extra?.remnantKind === Kind.BlackHole ? say('mergeBlackHole').text : say('starCollision').text
+      return { text: collisionText(r) ?? fallback, subject: typeof remnant === 'number' && remnant >= 0 ? starSubject(remnant) : noSubject() }
     }
     case 'blackHoleCapture': {
-      const holeMass = w.bodyAt(r.subjectId)?.mass
-      const text = isDisruption(tidalOf(r), holeMass) ? say('tidalDisruption', w.galaxyNameOfBody(r.subjectId)).text : say('blackHoleSwallows').text
-      return { text, subject: starSubject(r.subjectId) }
+      const torn = isDisruption(tidalOf(r), w.bodyAt(r.subjectId)?.mass)
+      const fallback = torn ? say('tidalDisruption', w.galaxyNameOfBody(r.subjectId)).text : say('blackHoleSwallows').text
+      return { text: holeEventText(r, torn) ?? fallback, subject: starSubject(r.subjectId) }
     }
+    case 'compactAbsorbed':
+      return { text: compactText(r), subject: starSubject(r.subjectId) }
     case 'blackHoleJet':
       return { text: say('blackHoleJet').text, subject: starSubject(r.subjectId), burst: 'jet' }
     case 'planetStripped': {
-      const name = w.planetName(w.hostStarOf(r.subjectId) ?? r.subjectId, r.value)
+      const name = r.names?.planet ?? w.planetName(w.hostStarOf(r.subjectId) ?? r.subjectId, r.value)
       if (r.otherId >= 0 && w.bodyAt(r.otherId) !== undefined) {
         return { text: say('planetRogue', name).text, subject: { kind: 'rogue', id: r.otherId } }
       }
@@ -281,7 +327,7 @@ function lossGroupOf(r: FeedRecord, w: FeedWorld): Pick<FeedDraft, 'group' | 'gr
   const cause = r.extra?.cause
   return {
     group: `loss:${r.subjectId}`,
-    groupLabel: w.designation(w.hostStarOf(r.subjectId) ?? r.subjectId),
+    groupLabel: r.names?.subject ?? w.designation(w.hostStarOf(r.subjectId) ?? r.subjectId),
     cause: typeof cause === 'string' ? cause : undefined,
   }
 }

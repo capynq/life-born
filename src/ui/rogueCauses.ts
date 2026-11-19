@@ -1,6 +1,7 @@
 export interface RogueCause {
   cause: string
   rogue: boolean
+  origin?: string | undefined
 }
 
 export const ROGUE_CAUSE_CAP = 1024

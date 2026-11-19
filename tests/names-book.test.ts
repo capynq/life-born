@@ -1,12 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
-import { NameBook, type BookContext, type BookInput, type NameFrame, type NamedFeedRecord, type NameBookState } from '../src/names/book'
-import type { FeedType } from '../src/worker/feed'
+import { NameBook, type BookContext, type BookInput, type NameFrame, type NameBookState } from '../src/names/book'
+import type { FeedRecord, FeedType } from '../src/worker/feed'
+
+type NamedFeedRecord = FeedRecord
 
 const NO_CTX: BookContext = {
   galaxyNameOfBody: () => undefined,
   heartTitleOf: () => null,
   hostOfSystem: () => undefined,
+  massOf: () => undefined,
 }
 
 function fr(

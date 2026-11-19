@@ -183,8 +183,10 @@ describe('compact absorption and heavier-star fields', () => {
     expect(onEvents.some((e) => e.type === 'compactAbsorbed')).toBe(false)
   })
 
-  test('toFeedRecords drops compactAbsorbed for now', () => {
+  test('toFeedRecords turns compactAbsorbed into a feed record that names the keeper and the lost body', () => {
     const event = { type: 'compactAbsorbed', time: 1, keepId: 1, lostId: 2, keepKind: Kind.BlackHole, lostKind: Kind.WhiteDwarf, x: 0, y: 0, mass: 1 } as SimEvent
-    expect(toFeedRecords([event], new Map())).toEqual([])
+    expect(toFeedRecords([event], new Map())).toEqual([
+      expect.objectContaining({ type: 'compactAbsorbed', subjectId: 1, otherId: 2, extra: { keepKind: Kind.BlackHole, lostKind: Kind.WhiteDwarf } }),
+    ])
   })
 })

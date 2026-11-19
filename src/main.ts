@@ -65,7 +65,7 @@ import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action
 import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
-import { cardLines, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type HaloFacts } from './ui/describe'
+import { cardLines, galaxyCardLines, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type HaloFacts } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
 import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
@@ -113,6 +113,12 @@ import { browserStorage } from './ui/storage'
 import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
 import { BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
+import { NameBook, displayName, type BookContext, type BookInput, type RenameResult } from './names/book'
+import { NamedSystems } from './names/namedSystem'
+import { loadSavedNames, saveSavedNames } from './names/store'
+import { universeKey } from './save/format'
+import { configUniverseDefaults, optionsFromSearch } from './save/boot'
+import { renameStillValid } from './ui/nameEdit'
 
 const FIT_FRACTION = 0.45
 const AVOID_REFRESH_MS = 500
@@ -277,6 +283,14 @@ function start(): void {
     toasts.hint('Tips off · ? then Show tips again brings them back')
   })
   const card = new InfoCard(ui, {
+    onRenameStart: () => {
+      renameBody = selection.id
+    },
+    checkName: (text) => {
+      const rec = selection.id === null ? undefined : names.recordOfBody(selection.id)
+      return names.validate(text, rec === undefined ? -1 : rec.key)
+    },
+    onRename: (text) => renameSelected(text),
     onFollow: () => {
       dispatch('follow')
     },
@@ -293,7 +307,7 @@ function start(): void {
       if (at < 0 || !hostsSystem(frame.kind[at], frame.sysId[at])) {
         return
       }
-      const host = systemOfStar(params.seed, hostSystemId(frame, at))
+      const host = hostAt(frame, at)
       const planet = host.planets[planetSel.index]
       if (planet === undefined || planet.moons[index] === undefined) {
         return
@@ -327,7 +341,7 @@ function start(): void {
       if (at < 0 || !hostsSystem(frame.kind[at], frame.sysId[at])) {
         return
       }
-      const planet = systemOfStar(params.seed, hostSystemId(frame, at)).planets[index]
+      const planet = hostAt(frame, at).planets[index]
       if (planet === undefined || lostCause(planet, hostMask(frame, at), hostCut(frame, at)) !== null) {
         return
       }
@@ -381,6 +395,16 @@ function start(): void {
   })
 
   const storage = browserStorage()
+  const namesKey = `lifeborn.names.${universeKey(params.seed, optionsFromSearch(location.search, configUniverseDefaults()))}`
+  const nameStore = {
+    getItem: (key: string) => storage.get(key),
+    setItem: (key: string, value: string) => storage.set(key, value),
+  }
+  const names = new NameBook(params.seed, loadSavedNames(nameStore, namesKey))
+  const namedSystems = new NamedSystems(params.seed)
+  const saveNames = (): void => {
+    saveSavedNames(nameStore, namesKey, names.savedNames())
+  }
   const onboarding = new Onboarding(storage)
   const milestones = new Milestones((kind) => {
     titleCard.request(FIRST_BEATS[kind], performance.now())
@@ -475,8 +499,8 @@ function start(): void {
     galaxyUid: (name) => galaxies.list.find((g) => g.name === name)?.uid,
     haloName: (uid) => galaxies.haloName(uid),
     galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
-    designation: (starId) => systemOfStar(params.seed, starId).designation,
-    planetName: (starId, index) => systemOfStar(params.seed, starId).planets[index]?.name ?? '',
+    designation: (starId) => names.baseOfBody(starId) ?? systemOfStar(params.seed, starId).designation,
+    planetName: (starId, index) => systemAround(starId).planets[index]?.name ?? '',
   }
   const feed = new EventFeed(ui, storage, feedWorld, (entry) => {
     focusFeedEntry(entry)
@@ -484,6 +508,19 @@ function start(): void {
   let galaxySel: { uid: number; name: string; members: ReadonlySet<number>; following: boolean } | null = null
   let galaxyNow: LiveGalaxy | null = null
   let planetSel: { index: number; name: string; moon: number | null } | null = null
+  let renameBody: number | null = null
+  const renameSelected = (text: string): RenameResult => {
+    const id = selection.id
+    if (id === null) {
+      return { ok: false, reason: 'noBody' }
+    }
+    const frame = client.latest
+    const result = names.rename(id, text, frame ? frame.time : 0)
+    if (result.ok) {
+      saveNames()
+    }
+    return result
+  }
   const portraitOffset: Offset = { dx: 0, dy: 0 }
   const portraitLight: Vec2 = { x: 0, y: 0 }
   let planetCount = 0
@@ -650,14 +687,13 @@ function start(): void {
     return hold
   }
 
-  let systemMemo: { sysId: number; spec: ReturnType<typeof systemOfStar> } | null = null
-  const systemAround = (starId: number): ReturnType<typeof systemOfStar> => {
-    const sysId = systemIdOfBody(starId)
-    if (systemMemo === null || systemMemo.sysId !== sysId) {
-      systemMemo = { sysId, spec: systemOfStar(params.seed, sysId) }
-    }
-    return systemMemo.spec
+  const baseNameOfSys = (sysId: number, bodyId?: number): string => {
+    const body = bodyId ?? (client.latest ? findHostStar(client.latest, sysId) : undefined)
+    return (body === undefined ? undefined : names.baseOfBody(body)) ?? systemOfStar(params.seed, sysId).designation
   }
+  const hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => namedSystems.of(sysId, baseNameOfSys(sysId, bodyId))
+  const systemAround = (starId: number): SystemSpec => hostSpecOf(systemIdOfBody(starId), starId)
+  const hostAt = (frame: FrameData, index: number): SystemSpec => hostSpecOf(hostSystemId(frame, index), frame.id[index])
 
   const heartTitleOf = (holeId: number): string | null => {
     const galaxy = galaxies.list.find((g) => g.members.has(holeId))
@@ -670,13 +706,56 @@ function start(): void {
   }
 
   const bodyTitle = (starId: number): string => {
-    const designation = systemAround(starId).designation
+    const named = names.nameOfBody(starId)
+    if (named !== undefined) {
+      return named
+    }
+    const designation = systemOfStar(params.seed, systemIdOfBody(starId)).designation
     const frame = client.latest
     const index = frame ? indexOfId(frame.id, frame.count, starId) : -1
     if (!frame || index < 0) {
       return designation
     }
-    return cardLines(frame.kind[index], frame.mass[index], frame.flags[index], 0, 0, designation).title
+    return frame.kind[index] === Kind.Star ? designation : kindName(frame.kind[index], frame.flags[index])
+  }
+
+  const currentPlanetName = (): string => {
+    if (planetSel === null || selection.id === null) {
+      return ''
+    }
+    return systemAround(selection.id).planets[planetSel.index]?.name ?? planetSel.name
+  }
+
+  const namingOf = (bodyId: number, kind: number, fallback: string, heart: string | null): CardNaming | undefined => {
+    const rec = names.recordOfBody(bodyId)
+    const beneath = heart === null ? undefined : 'black hole'
+    if (rec === undefined) {
+      return kind === Kind.Star ? { name: fallback, tag: '', generated: fallback, editable: false, beneath } : undefined
+    }
+    return {
+      name: displayName(rec),
+      tag: systemOfStar(params.seed, rec.origin).designation,
+      generated: rec.auto,
+      editable: true,
+      beneath,
+    }
+  }
+
+  const notesOf = (bodyId: number): string[] => {
+    const rec = names.recordOfBody(bodyId)
+    if (rec === undefined) {
+      return []
+    }
+    return [swallowedNote(rec.swallowed, rec.swallowedCount), runawayNote(rec.runawayFrom)].filter((note): note is string => note !== undefined)
+  }
+
+  const hoverOf = (frame: FrameData, index: number): string => {
+    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index])
+    const rec = names.recordOfBody(frame.id[index])
+    if (rec === undefined) {
+      return base
+    }
+    return namedHoverText({ name: displayName(rec), tag: systemOfStar(params.seed, rec.origin).designation }, base)
   }
 
   const crumbSource = (): CrumbSource => {
@@ -691,10 +770,21 @@ function start(): void {
     return {
       galaxy: galaxyOfStar(starId)?.name ?? null,
       star: bodyTitle(starId),
-      planet: planetSel?.name ?? null,
+      planet: planetSel === null ? null : currentPlanetName(),
       moon,
     }
   }
+
+  const bookContext: BookContext = {
+    galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
+    heartTitleOf,
+    hostOfSystem: (sysId) => (client.latest ? findHostStar(client.latest, sysId) : undefined),
+    massOf: (id) => massOfBody(id),
+  }
+  client.onFeed = (records: readonly BookInput[]) => {
+    names.apply(records, bookContext)
+  }
+  scene.nameSystem = (sysId, starId) => hostSpecOf(sysId, starId)
 
   const onCrumb = (level: CrumbLevel): void => {
     if (level === 'universe') {
@@ -760,7 +850,7 @@ function start(): void {
     const keepFollow = followKept()
     followHandoffMs = handoffMs(moveTo(starId))
     galaxySel = null
-    const planet = systemOfStar(params.seed, starId).planets[planetIndex]
+    const planet = systemAround(starId).planets[planetIndex]
     retarget(selection, starId, keepFollow, true)
     planetSel = { index: planetIndex, name: planet.name, moon: moonIndex }
   }
@@ -770,7 +860,7 @@ function start(): void {
       if (travelTo({ starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: null })) {
         return
       }
-      const p = systemOfStar(params.seed, hostSystemId(frame, hit.starIndex)).planets[hit.planetIndex]
+      const p = hostSpecOf(hostSystemId(frame, hit.starIndex), hit.starId).planets[hit.planetIndex]
       selectPlanet(hit.starId, hit.planetIndex, p.name)
       return
     }
@@ -893,7 +983,7 @@ function start(): void {
     t: number,
     moonIndex: number | null = null,
   ): { marker: BodyMarker; planet: PlanetSpec; name: string } => {
-    const host = systemOfStar(params.seed, starId)
+    const host = hostSpecOf(starId, view.id ? view.id[starIndex] : undefined)
     const planet = host.planets[planetIndex]
     const sx = camera.worldToScreenX(view.x[starIndex])
     const sy = camera.worldToScreenY(view.y[starIndex])
@@ -1349,7 +1439,7 @@ function start(): void {
       return returnPose ?? camera.pose()
     }
     if (planetGlideZoom !== null && planetSel !== null && selection.id !== null && index >= 0) {
-      const planet = systemOfStar(params.seed, systemIdOfBody(selection.id)).planets[planetSel.index]
+      const planet = systemAround(selection.id).planets[planetSel.index]
       drawnOffsetInto(followOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
       return { x: view.x[index] + followOffset.dx, y: view.y[index] + followOffset.dy, zoom: planetGlideZoom }
     }
@@ -1394,7 +1484,7 @@ function start(): void {
     if (travelTo({ starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null })) {
       return
     }
-    selectPlanet(pick.id, pick.bestIndex, systemOfStar(params.seed, systemIdOfBody(pick.id)).planets[pick.bestIndex].name)
+    selectPlanet(pick.id, pick.bestIndex, systemAround(pick.id).planets[pick.bestIndex].name)
     dive()
   }
 
@@ -1424,7 +1514,7 @@ function start(): void {
     }
     const host = target.starId
     if (subject.kind === 'planet' && subject.planetIndex !== undefined) {
-      const planet = systemOfStar(params.seed, host).planets[subject.planetIndex]
+      const planet = systemAround(host).planets[subject.planetIndex]
       if (planet !== undefined) {
         selectPlanet(host, subject.planetIndex, planet.name)
         dive()
@@ -1753,7 +1843,7 @@ function start(): void {
 
     for (const record of feedBatch) {
       if (record.type === 'planetStripped') {
-        rogueCauses.record(record.subjectId, record.value, { cause: String(record.extra?.cause ?? 'ejected'), rogue: record.otherId >= 0 })
+        rogueCauses.record(record.subjectId, record.value, { cause: String(record.extra?.cause ?? 'ejected'), rogue: record.otherId >= 0, origin: record.names?.subject })
       }
     }
     const frame = client.latest
@@ -1851,7 +1941,7 @@ function start(): void {
       }
       let index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
       if (planetSel !== null && index >= 0 && hostsSystem(frame.kind[index], frame.sysId[index]) && ((hostMask(frame, index) >>> planetSel.index) & 1) !== 0) {
-        const name = planetSel.name
+        const name = currentPlanetName()
         const wasFollowing = selection.following
         const rogue = findRogue(frame, hostSystemId(frame, index), planetSel.index)
         if (rogue >= 0) {
@@ -1873,7 +1963,7 @@ function start(): void {
         index = -1
         if (at - planetMissingSince >= MISS_GRACE_MS) {
           const lostSys = selection.id === null ? -1 : systemIdOfBody(selection.id)
-          toasts.push([planetLossMessage(planetSel.name, rogueCauses.get(lostSys, planetSel.index)?.cause)])
+          toasts.push([planetLossMessage(currentPlanetName(), rogueCauses.get(lostSys, planetSel.index)?.cause)])
           clearSelection('planet-missing-500ms')
           planetMissingSince = null
         }
@@ -1928,9 +2018,12 @@ function start(): void {
         const starMarker = bodyMarker(view, index, realTime)
         selected = starMarker
         const sysId = hostSystemId(frame, index)
+        if (card.renaming && !renameStillValid(renameBody, selection.id)) {
+          card.cancelRename()
+        }
         const rogueHere = frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0
         const shown = cardSystem(params.seed, frame.kind[index], frame.sysId[index], frame.id[index], rogueHere)
-        const host = shown ?? NO_HOST
+        const host = shown === null ? NO_HOST : hostSpecOf(sysId, rogueHere ? undefined : frame.id[index])
         const mask = hostMask(frame, index)
         const cut = hostCut(frame, index)
         if (planetSel !== null && systemAlpha >= SYSTEM_PICK_ALPHA) {
@@ -1979,7 +2072,7 @@ function start(): void {
             card.portrait.frame(systemTime, portraitLightInto(portraitLight, portraitOffset), at)
           }
         } else if (frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0) {
-          const origin = host.designation
+          const origin = rogueCauses.get(sysId, frame.rogueIdx[index])?.origin ?? host.designation
           const cause = rogueCauses.get(sysId, frame.rogueIdx[index])?.cause ?? 'ejected'
           card.show(
             rogueCardLines(
@@ -2000,17 +2093,19 @@ function start(): void {
           })
           const allStates = host.planets.map((p) => planetState(p, lightMassOf(frame, index)))
           const states = allStates.filter((_, k) => lostCause(host.planets[k], mask, cut) === null)
+          const heart = frame.kind[index] === Kind.BlackHole ? heartTitleOf(frame.id[index]) : null
           const lines = cardLines(
             frame.kind[index],
             frame.mass[index],
             frame.flags[index],
             frame.age[index],
             frame.life[index],
-            host.designation,
+            namingOf(frame.id[index], frame.kind[index], host.designation, heart),
           )
-          if (frame.kind[index] === Kind.BlackHole) {
-            lines.title = heartTitleOf(frame.id[index]) ?? lines.title
+          if (heart !== null) {
+            lines.title = heart
           }
+          lines.notes = notesOf(frame.id[index])
           if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
             lines.kind = 'WHITE DWARF · frozen worlds'
           }
@@ -2121,7 +2216,7 @@ function start(): void {
           if (hidesFocusTip(starOfSelection(), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, glidingToward(at))) {
             tooltip.hide()
           } else {
-            tooltip.show(hoverTextOf(frame.kind[hit.index], frame.mass[hit.index], frame.flags[hit.index]), pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+            tooltip.show(hoverOf(frame, hit.index), pointer.x * ART_SCALE, pointer.y * ART_SCALE)
           }
         } else {
           tooltip.hide()
@@ -2363,7 +2458,7 @@ function start(): void {
           return null
         }
         const starIndex = indexOfId(drawn.pick.id, drawn.pick.count, hostId)
-        const planet = systemOfStar(params.seed, systemIdOfBody(hostId)).planets[index]
+        const planet = systemAround(hostId).planets[index]
         if (starIndex < 0 || !planet) {
           return null
         }
@@ -2443,7 +2538,7 @@ function start(): void {
         }
         const chosen = pick() ?? { index: candidates[0].index, planet: 0 }
         const starId = frame.id[chosen.index]
-        const planet = systemOfStar(params.seed, hostSystemId(frame, chosen.index)).planets[chosen.planet]
+        const planet = hostAt(frame, chosen.index).planets[chosen.planet]
         if (planet === undefined || (moon && planet.moons.length === 0)) {
           return null
         }

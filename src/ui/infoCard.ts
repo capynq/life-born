@@ -1,9 +1,12 @@
 import { SMBH } from '../config'
-import type { CardLines, GalaxyCardLines, MoonCardLines, PlanetCardLines } from './describe'
+import { iconSvg } from './icons'
+import type { CardLines, CardNaming, GalaxyCardLines, MoonCardLines, PlanetCardLines } from './describe'
 import { element, iconButton, setText } from './dom'
+import { NameEdit, nameWriteOf, type NameEditOutcome } from './nameEdit'
 import { PlanetPortrait } from './portrait'
 import { PlanetStrip, type StripSystem } from './planetStrip'
 import { attachElementTip, type TipLayer } from './tooltip'
+import type { RenameCheck, RenameResult } from '../names/book'
 
 export interface InfoCardHandlers {
   onFollow(): void
@@ -14,7 +17,12 @@ export interface InfoCardHandlers {
   onBackToPlanet(): void
   onCloseButton(): void
   onToggleClouds(): void
+  onRenameStart(): void
+  checkName(text: string): RenameCheck
+  onRename(text: string): RenameResult
 }
+
+export const RENAME_TIP = 'Click to rename'
 
 export interface CloseCardView {
   label: string
@@ -32,6 +40,7 @@ const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'mass', 'dark', 'hole',
 const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
 const MOON_ROW_KEYS = ['parent', 'size', 'period'] as const
+const NOTE_ROWS = 3
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
   node.hidden = text === undefined
@@ -43,6 +52,17 @@ export class InfoCard {
   private readonly handlers: InfoCardHandlers
   private readonly root: HTMLDivElement
   private readonly title: HTMLDivElement
+  private readonly titleText: HTMLSpanElement
+  private readonly nameHost: HTMLSpanElement
+  private readonly nameButton: HTMLButtonElement
+  private readonly nameText: HTMLSpanElement
+  private readonly edit: NameEdit
+  private readonly tagNode: HTMLSpanElement
+  private readonly subtitle: HTMLDivElement
+  private readonly beneathText: HTMLSpanElement
+  private readonly noteRows: HTMLDivElement[]
+  private namingKey = ''
+  private naming: CardNaming | undefined
   private readonly kind: HTMLDivElement
   private readonly mass: HTMLDivElement
   private readonly stage: HTMLDivElement
@@ -86,6 +106,31 @@ export class InfoCard {
 
     const head = element('div', 'card-head')
     this.title = element('div', 'title')
+    this.titleText = element('span', 'title-text')
+    this.nameHost = element('span', 'name-host')
+    this.nameButton = element('button', 'name-button')
+    this.nameButton.type = 'button'
+    this.nameButton.dataset.tip = RENAME_TIP
+    attachElementTip(tips, this.nameButton)
+    this.nameText = element('span', 'name-text')
+    const pencil = element('span', 'name-pencil')
+    pencil.innerHTML = iconSvg('edit')
+    this.nameButton.append(this.nameText, pencil)
+    this.nameButton.addEventListener('click', () => {
+      this.beginRename()
+    })
+    this.edit = new NameEdit()
+    this.nameHost.append(this.nameButton, this.edit.node)
+    this.tagNode = element('span', 'name-tag')
+    this.subtitle = element('div', 'line subtitle')
+    this.subtitle.hidden = true
+    this.beneathText = element('span', 'name-beneath')
+    this.noteRows = Array.from({ length: NOTE_ROWS }, () => {
+      const row = element('div', 'line note')
+      row.hidden = true
+      return row
+    })
+    this.title.append(this.titleText)
     const close = iconButton('close', 'Close (Esc)')
     close.addEventListener('click', () => {
       handlers.onClose()
@@ -146,9 +191,11 @@ export class InfoCard {
     actions.append(this.followButton)
     this.root.append(
       head,
+      this.subtitle,
       this.backLink,
       this.portrait.canvas,
       ...this.starRows,
+      ...this.noteRows,
       this.strip.node,
       ...this.planetRows,
       this.moonList,
@@ -175,17 +222,32 @@ export class InfoCard {
     this.cloudsButton.setAttribute('aria-pressed', String(view.clouds))
   }
 
+  get renaming(): boolean {
+    return this.edit.active
+  }
+
+  cancelRename(): void {
+    if (!this.edit.active) {
+      return
+    }
+    this.edit.close()
+    this.nameButton.hidden = false
+  }
+
   show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string, system?: StripSystem): void {
     this.attach()
     this.setMode('star', 'star')
     if (lines) {
-      setText(this.title, lines.title)
+      this.showNaming(lines)
       setOptionalLine(this.kind, lines.kind)
       setText(this.mass, lines.mass)
       setText(this.age, lines.age)
       setOptionalLine(this.stage, lines.stage)
       setOptionalLine(this.life, lines.life)
       setOptionalLine(this.remnant, lines.remnant)
+      this.showNotes(lines.notes ?? [])
+    } else {
+      this.cancelRename()
     }
     setOptionalLine(this.summary, summary)
     if (system) {
@@ -199,7 +261,7 @@ export class InfoCard {
   showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string, moons: readonly string[], system?: StripSystem): void {
     this.attach()
     this.setMode('planet', 'star')
-    setText(this.title, lines.title)
+    this.showPlainTitle(lines.title)
     setText(this.backLink, `◀ ${backLabel}`)
     const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host]
     this.planetRows.forEach((node, k) => {
@@ -213,7 +275,7 @@ export class InfoCard {
   showMoon(lines: MoonCardLines, following: boolean, parentLabel: string, system?: StripSystem): void {
     this.attach()
     this.setMode('moon', 'planet')
-    setText(this.title, lines.title)
+    this.showPlainTitle(lines.title)
     setText(this.backLink, `◀ ${parentLabel}`)
     const values = [lines.parent, lines.size, lines.period]
     this.moonRows.forEach((node, k) => {
@@ -227,7 +289,7 @@ export class InfoCard {
     this.attach()
     this.strip.hide()
     this.setMode('galaxy', 'star')
-    setText(this.title, lines.title)
+    this.showPlainTitle(lines.title)
     const values = [lines.habitable, lines.type, lines.members, lines.mass, lines.dark, lines.hole, lines.planets, lines.age]
     this.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
@@ -236,8 +298,92 @@ export class InfoCard {
   }
 
   hide(): void {
+    this.cancelRename()
     this.strip.hide()
     this.root.remove()
+  }
+
+  private beginRename(): void {
+    const naming = this.naming
+    if (this.edit.active || naming === undefined || !naming.editable) {
+      return
+    }
+    this.handlers.onRenameStart()
+    this.nameButton.hidden = true
+    this.edit.open(naming.name, naming.generated, {
+      validate: (text) => this.handlers.checkName(text),
+      commit: (text): NameEditOutcome => {
+        const result = this.handlers.onRename(text)
+        if (result.ok) {
+          this.nameButton.hidden = false
+          return { ok: true }
+        }
+        return { ok: false, reason: result.reason }
+      },
+      cancel: () => {
+        this.nameButton.hidden = false
+      },
+    })
+  }
+
+  private showNaming(lines: CardLines): void {
+    const naming = lines.naming
+    this.naming = naming
+    if (naming === undefined) {
+      this.clearNaming()
+      this.showPlainTitle(lines.title)
+      return
+    }
+    const beneath = naming.beneath !== undefined
+    const key = `${beneath}|${naming.editable}|${naming.tag}`
+    if (key !== this.namingKey) {
+      this.namingKey = key
+      this.placeNaming(beneath, naming)
+    }
+    this.titleText.hidden = !beneath
+    setText(this.titleText, beneath ? lines.title : '')
+    if (beneath) {
+      setText(this.beneathText, ` · ${naming.beneath}`)
+    }
+    const written = nameWriteOf(this.edit.active, naming.name)
+    if (written !== undefined) {
+      setText(this.nameText, written)
+    }
+    setText(this.tagNode, naming.tag)
+  }
+
+  private placeNaming(beneath: boolean, naming: CardNaming): void {
+    this.nameButton.hidden = !naming.editable
+    this.nameHost.hidden = false
+    this.tagNode.hidden = naming.tag === ''
+    if (beneath) {
+      this.subtitle.replaceChildren(this.nameHost, this.beneathText, this.tagNode)
+      this.subtitle.hidden = false
+    } else {
+      this.subtitle.hidden = true
+      this.title.replaceChildren(this.titleText, this.nameHost, this.tagNode)
+    }
+  }
+
+  private clearNaming(): void {
+    this.namingKey = ''
+    this.naming = undefined
+    this.cancelRename()
+    this.subtitle.hidden = true
+    this.title.replaceChildren(this.titleText)
+    this.titleText.hidden = false
+  }
+
+  private showPlainTitle(text: string): void {
+    this.cancelRename()
+    this.clearNaming()
+    setText(this.titleText, text)
+  }
+
+  private showNotes(notes: readonly string[]): void {
+    this.noteRows.forEach((row, k) => {
+      setOptionalLine(row, notes[k])
+    })
   }
 
   private attach(): void {
@@ -264,6 +410,9 @@ export class InfoCard {
     }
     for (const node of this.moonRows) {
       node.hidden = mode !== 'moon'
+    }
+    for (const node of this.noteRows) {
+      node.hidden = mode !== 'star' || node.textContent === ''
     }
   }
 

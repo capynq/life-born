@@ -27,6 +27,14 @@ const SECONDS_PER_HOUR = 3600
 const FIRST_PLANET_CODE = 'b'.charCodeAt(0)
 const TINY_MAGNITUDE = 0.01
 
+export interface CardNaming {
+  name: string
+  tag: string
+  generated: string
+  editable: boolean
+  beneath?: string
+}
+
 export interface CardLines {
   title: string
   kind?: string
@@ -35,6 +43,40 @@ export interface CardLines {
   stage?: string
   life?: string
   remnant?: string
+  naming?: CardNaming
+  notes?: string[]
+}
+
+const SWALLOWED_LISTED = 2
+const SWALLOWED_ALL = 3
+
+export function swallowedNote(names: readonly string[], count: number): string | undefined {
+  if (count <= 0 || names.length === 0) {
+    return undefined
+  }
+  if (count <= SWALLOWED_ALL) {
+    return `Swallowed ${joinNames(names.slice(-count))}`
+  }
+  const listed = names.slice(-SWALLOWED_LISTED)
+  return `Swallowed ${listed.join(', ')} and ${count - listed.length} more`
+}
+
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) {
+    return names.join('')
+  }
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
+export function runawayNote(from: string | undefined): string | undefined {
+  if (from === undefined) {
+    return undefined
+  }
+  return from === '' ? 'Runaway' : `Runaway from ${from}`
+}
+
+export function namedHoverText(naming: Pick<CardNaming, 'name' | 'tag'>, kindText: string): string {
+  return `${naming.name} · ${kindText} · ${naming.tag}`
 }
 
 export function planetLetter(index: number): string {
@@ -160,11 +202,10 @@ function noteOf(kind: number, flags: number): string | undefined {
   return undefined
 }
 
-export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, designation?: string): CardLines {
+export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, naming?: CardNaming): CardLines {
   const isStar = kind === Kind.Star
-  const named = isStar && designation !== undefined
   const lines: CardLines = {
-    title: named ? designation : kindName(kind, flags),
+    title: naming === undefined ? kindName(kind, flags) : naming.name,
     mass: SOLAR_MASS_KINDS.has(kind) ? `MASS ${sunsOf(mass)} M☉` : `MASS ${formatMagnitude(mass)}`,
     age: `AGE ${formatYears(yearsOf(age))}`,
   }
@@ -172,8 +213,11 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   if (stage !== undefined) {
     lines.stage = `STAGE ${stage}`
   }
-  if (named) {
-    lines.kind = kindName(kind, flags)
+  if (naming !== undefined) {
+    lines.naming = naming
+    if (naming.beneath === undefined) {
+      lines.kind = kindName(kind, flags)
+    }
   }
   if (isStar) {
     lines.life = lifeLabel(life, mass)

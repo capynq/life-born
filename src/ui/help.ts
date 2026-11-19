@@ -18,6 +18,7 @@ export const CONTROLS: readonly Entry[] = [
   { keys: 'Click a galaxy name', text: 'inspect a galaxy' },
   { keys: 'Double-click / double-tap a star', text: 'dive in and follow it' },
   { keys: 'Click a planet', text: 'inspect it (in a close-up of a star)' },
+  { keys: "Click a star's name", text: 'rename it on its card · Enter saves, Esc cancels, empty restores the generated name' },
   { keys: 'Enter', text: 'Dive in: the selected star, then its planet or moon, one step at a time' },
   { keys: 'Backspace', text: 'zoom back out · double-click empty space' },
   { keys: 'In a close-up', text: 'Enter dives in · Backspace steps out · drag or ← → turns the globe · C toggles the clouds' },

@@ -1,4 +1,5 @@
 import { Flag, Kind } from '../sim/bodies'
+import { namedVisible } from '../names/namedSystem'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { systemViewAlpha, type Camera } from './camera'
@@ -57,6 +58,7 @@ export interface SceneState {
 interface ActiveSystem {
   index: number
   id: number
+  sysId: number
   sx: number
   sy: number
   dist: number
@@ -161,6 +163,7 @@ export class SceneRenderer {
   readonly borders = new GalaxyBorders()
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
+  nameSystem: ((sysId: number, starId: number) => SystemSpec) | null = null
   private readonly active: ActiveSystem[] = []
   private activeCount = 0
   private labelCandidates: LabelCandidate[] = []
@@ -179,7 +182,7 @@ export class SceneRenderer {
     this.darkMatter = new DarkMatterLayer()
     this.worldSeed = seed
     for (let k = 0; k < SYSTEM_DRAW_CAP; k++) {
-      this.active.push({ index: 0, id: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, full: EMPTY_SPEC, light: starLight(0), mass: 0, pair: null })
+      this.active.push({ index: 0, id: 0, sysId: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, full: EMPTY_SPEC, light: starLight(0), mass: 0, pair: null })
     }
   }
 
@@ -266,7 +269,7 @@ export class SceneRenderer {
       }
       const mass = view.mass ? view.mass[i] : ACCRETION.starMass
       const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
-      this.offer(i, id, sx, sy, dist, spec, full, mass, pair)
+      this.offer(i, id, sysId, sx, sy, dist, spec, full, mass, pair)
     }
     this.systemVisibility.systemVisible = this.activeCount > 0 && alpha >= 0.5
   }
@@ -274,6 +277,7 @@ export class SceneRenderer {
   private offer(
     index: number,
     id: number,
+    sysId: number,
     sx: number,
     sy: number,
     dist: number,
@@ -297,6 +301,7 @@ export class SceneRenderer {
     this.active[k] = slot
     slot.index = index
     slot.id = id
+    slot.sysId = sysId
     slot.sx = sx
     slot.sy = sy
     slot.dist = dist
@@ -316,11 +321,13 @@ export class SceneRenderer {
       if (isLabelled) {
         this.labelCandidates.length = 0
       }
-      drawSystemFront(this.fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, state.systemTime ?? 0, alpha * this.systemDim(sys, state), {
+      const named = isLabelled && this.nameSystem !== null ? this.nameSystem(sys.sysId, sys.id) : null
+      const spec = named === null ? sys.spec : namedVisible(sys.spec, sys.full, named)
+      drawSystemFront(this.fb, sys.sx, sys.sy, camera.zoom, spec, sys.light, state.systemTime ?? 0, alpha * this.systemDim(sys, state), {
         emissive: true,
         labels: isLabelled ? this.labelCandidates : null,
         visibility: this.systemVisibility,
-        gapSpec: sys.full,
+        gapSpec: named === null ? sys.full : named,
         pair: sys.pair,
         skipPlanet: state.close !== undefined && sys.id === state.close.starId ? state.close.planetIndex : undefined,
       })

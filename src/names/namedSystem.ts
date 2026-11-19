@@ -25,6 +25,14 @@ export function namedSystem(spec: SystemSpec, starName: string): SystemSpec {
   }
 }
 
+export function namedVisible(visible: SystemSpec, full: SystemSpec, named: SystemSpec): SystemSpec {
+  const planets = visible.planets.map((planet) => {
+    const index = full.planets.indexOf(planet)
+    return index < 0 ? planet : named.planets[index]
+  })
+  return { designation: named.designation, planets, belts: visible.belts }
+}
+
 export class NamedSystems {
   private readonly seed: number
   private readonly memo = new Map<number, { starName: string; spec: SystemSpec }>()

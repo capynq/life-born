@@ -115,9 +115,10 @@ describe('progressive upgrade schedule', () => {
 })
 
 describe('designation in the star card', () => {
-  test('star card title is the system designation and the kind line names the kind', () => {
-    const lines = cardLines(Kind.Star, 14.2, 0, 0, 0, 'LB-9193')
-    expect(lines.title).toBe('LB-9193')
+  test('star card title is the star name, with the LB tag beside it, and the kind line names the kind', () => {
+    const lines = cardLines(Kind.Star, 14.2, 0, 0, 0, { name: 'Vela', tag: 'LB-9193', generated: 'Vela', editable: true })
+    expect(lines.title).toBe('Vela')
+    expect(lines.naming).toMatchObject({ tag: 'LB-9193', editable: true })
     expect(lines.kind).toBe('STAR')
     expect(lines.stage).toBe('STAGE main sequence')
   })
