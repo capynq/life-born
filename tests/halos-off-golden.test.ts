@@ -7,7 +7,7 @@ const SHORT_STEPS = 9000
 const LONG_STEPS = 36000
 
 function bodyHashAfter(seed: number, steps: number): string {
-  const host = new SimHost({ seed, threads: 0, ...PRE_FLIP })
+  const host = new SimHost({ seed, threads: 0, cosmos: false, ...PRE_FLIP })
   host.handle({ type: 'command', command: { type: 'bang' } })
   const { region } = host
   while (region.steps < steps) {

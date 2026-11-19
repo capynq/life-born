@@ -21,7 +21,7 @@ interface Run {
 }
 
 function runSeed2(subscribe: boolean): Run {
-  const host = new SimHost({ seed: 2, threads: 0 })
+  const host = new SimHost({ seed: 2, threads: 0, cosmos: false })
   host.handle({ type: 'command', command: { type: 'bang' } })
   const seen: Record<string, number> = {}
   if (subscribe) {
@@ -70,7 +70,7 @@ describe('names events leave the universe unchanged', () => {
   })
 
   test('onFeed delivers each record once, in order, after latest is set and before onFrame', () => {
-    const host = new SimHost({ seed: 1, budgetMs: Infinity })
+    const host = new SimHost({ seed: 1, budgetMs: Infinity, cosmos: false })
     host.speed = 0
     const results: TickResult[] = []
     for (let k = 0; k < 3; k++) {

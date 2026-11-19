@@ -303,7 +303,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     client.command({ type: 'bang' })
   }
 
-  const cosmos = options.cosmos === true
+  const cosmos = options.cosmos
   const canvas = requireCanvas('view')
   const presenter = new Presenter(canvas)
   const scene = new SceneRenderer(1, 1, params.seed)
@@ -334,7 +334,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const reloadWith = (search: string): void => {
     location.replace(`${location.pathname}${search}${location.hash}`)
   }
-  const fate = options.fate ?? 'lambda'
+  const fate = options.fate
   const fatePicker = cosmos
     ? new FatePicker(ui, fate, tips, (chosen) => {
         reloadWith(fateSearch(location.search, chosen))

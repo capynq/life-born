@@ -302,17 +302,16 @@ describe('the fate option', () => {
     expect(parseFate('?seed=3')).toBeUndefined()
     const defaults = configUniverseDefaults()
     expect(defaults.fate).toBe('lambda')
-    const before: UniverseOptions = { ...defaults }
-    delete before.fate
+    const legacy: UniverseOptions = { ...defaults, cosmos: false }
+    const before = { ...defaults, fate: undefined } as unknown as UniverseOptions
     expect(universeKey(2, defaults)).toBe(universeKey(2, before))
-    expect(universeKey(2, { ...defaults, fate: 'crunch' })).toBe(universeKey(2, before))
+    expect(universeKey(2, { ...legacy, fate: 'crunch' })).toBe(universeKey(2, legacy))
     const box: UniverseOptions = { ...defaults, cosmos: true }
-    const older: UniverseOptions = { ...box }
-    delete older.fate
+    const older = { ...box, fate: undefined } as unknown as UniverseOptions
     expect(universeKey(2, box)).toBe(universeKey(2, older))
     expect(universeKey(2, { ...box, fate: 'crunch' })).not.toBe(universeKey(2, box))
     expect(universeKey(2, { ...box, fate: 'rip' })).not.toBe(universeKey(2, { ...box, fate: 'crunch' }))
-    expect(optionsFromSearch('?fate=rip', defaults).fate).toBe('lambda')
+    expect(optionsFromSearch('?fate=rip', legacy).fate).toBe('lambda')
     expect(optionsFromSearch('?cosmos=1&fate=rip', defaults).fate).toBe('rip')
     expect(optionsFromSearch('?cosmos=1', defaults).fate).toBe('lambda')
   })

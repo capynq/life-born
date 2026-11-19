@@ -227,7 +227,7 @@ describe('nebula and frame output', () => {
   })
 
   test('the worker frame reports the cap right after the big bang', () => {
-    const host = new SimHost({ seed: 1, budgetMs: Infinity })
+    const host = new SimHost({ seed: 1, budgetMs: Infinity, cosmos: false })
     host.speed = 1
     host.handle({ type: 'command', command: { type: 'bang' } })
     let frame: FrameData | null = null

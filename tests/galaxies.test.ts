@@ -95,7 +95,7 @@ describe('dark-matter gated star formation', () => {
 describe('halo-seeded cosmic inflow', () => {
   test('every parcel spawned around a target halo starts within haloDistance times its r90, within 5 percent', () => {
     withKnobs(INFLOW, { mode: 'halos' }, () => {
-      const region = createGameRegion(3)
+      const region = createGameRegion(3, { cosmos: false })
       const parcels: InflowParcel[] = []
       region.events.on('inflowSpawn', (event) => {
         parcels.push(...event.parcels)
@@ -119,7 +119,7 @@ describe('halo-seeded cosmic inflow', () => {
 describe('bound halo inflow', () => {
   test('every parcel spawned in bound mode moves slower than the escape speed of its halo, relative to the halo mean velocity', () => {
     withKnobs(INFLOW, { mode: 'halos', speedMode: 'bound' }, () => {
-      const region = createGameRegion(3)
+      const region = createGameRegion(3, { cosmos: false })
       const parcels: InflowParcel[] = []
       region.events.on('inflowSpawn', (event) => {
         parcels.push(...event.parcels)

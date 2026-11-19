@@ -9,7 +9,7 @@ const OLD_WORLD_HASH = '65551a9e8475d5b2'
 const PRE_FLIP = { smbh: false, keepBirthMass: false, binaries: false, envelopeEscapes: false } as const
 
 function bodyHashAt600Steps(extra: Partial<SimHostOptions> = {}): string {
-  const host = new SimHost({ seed: 2, threads: 0, ...extra })
+  const host = new SimHost({ seed: 2, threads: 0, cosmos: false, ...extra })
   host.handle({ type: 'command', command: { type: 'bang' } })
   const { region } = host
   while (region.steps < 600) {

@@ -391,7 +391,7 @@ describe('binaries sim, switch on', () => {
 
 describe('binaries sim, switch off', () => {
   test('the pre-flip golden universe hash holds with the cap and birth mass switched off', () => {
-    const host = new SimHost({ seed: 2, threads: 0, smbh: false, keepBirthMass: false, binaries: false, envelopeEscapes: false })
+    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, smbh: false, keepBirthMass: false, binaries: false, envelopeEscapes: false })
     host.handle({ type: 'command', command: { type: 'bang' } })
     while (host.region.steps < 600) {
       host.region.step()
@@ -401,7 +401,7 @@ describe('binaries sim, switch off', () => {
 
   test('the 60 s seed 2 fixture checkpoint (default universe, binaries on) is unchanged', () => {
     const fixture: BaselineFixture = JSON.parse(readFileSync(new URL('./fixtures/seed2-checkpoints.json', import.meta.url), 'utf8'))
-    const run = runProfile({ seed: fixture.seed, duration: 60, runtime: 'test', checkpointS: 60, threads: fixture.threads })
+    const run = runProfile({ seed: fixture.seed, duration: 60, runtime: 'test', checkpointS: 60, threads: fixture.threads, cosmos: false })
     const expected = fixture.checkpoints.find((cp) => cp.simTime === 60)
     const [checkpoint] = run.checkpoints
     expect(expected).toBeDefined()

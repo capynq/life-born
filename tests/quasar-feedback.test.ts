@@ -15,7 +15,7 @@ import { createGameRegion } from '../src/worker/simHost'
 const HOLE_MASS = 200
 const TARGET = targetFor(0)
 const SURPLUS = HOLE_MASS - TARGET
-const DEFAULT_KEY = '2.e27414f3'
+const LEGACY_KEY = '2.e27414f3'
 const LONG = 1e6
 
 function makeRegion(quasar: boolean): Region {
@@ -111,7 +111,7 @@ describe('quasar feedback', () => {
   })
 
   test('returned gas replaces inflow one parcel for one, and is a no-op without inflow', () => {
-    const region = createGameRegion(7, { threads: 0, quasar: true })
+    const region = createGameRegion(7, { threads: 0, quasar: true, cosmos: false })
     setCap(region, 2500)
     const inflow = region.featureState.inflow as { accumulator: number }
     const id = centralHole(region, HOLE_MASS, 0, 0)
@@ -175,9 +175,10 @@ describe('quasar feedback', () => {
   test('vent stays the default and the universe is unchanged', () => {
     expect(SMBH.fullRule).toBe('vent')
     const defaults = configUniverseDefaults()
+    const legacy = { ...defaults, cosmos: false }
     expect(defaults.quasar).toBe(false)
-    expect(universeKey(2, defaults)).toBe(DEFAULT_KEY)
-    expect(universeKey(2, { ...defaults, quasar: true })).not.toBe(DEFAULT_KEY)
+    expect(universeKey(2, legacy)).toBe(LEGACY_KEY)
+    expect(universeKey(2, { ...legacy, quasar: true })).not.toBe(LEGACY_KEY)
 
     const region = makeRegion(false)
     setCap(region, 2500)
@@ -192,7 +193,7 @@ describe('quasar feedback', () => {
     expect(Object.hasOwn(region.featureState, QUASAR_ID)).toBe(false)
     expect(Object.hasOwn(region.featureState, 'quasarHotHalo')).toBe(false)
 
-    expect(Object.hasOwn(createGameRegion(7, { threads: 0 }).featureState, QUASAR_ID)).toBe(false)
-    expect(createGameRegion(7, { threads: 0, quasar: true }).featureState[QUASAR_ID]).toBe(true)
+    expect(Object.hasOwn(createGameRegion(7, { threads: 0, cosmos: false }).featureState, QUASAR_ID)).toBe(false)
+    expect(createGameRegion(7, { threads: 0, quasar: true, cosmos: false }).featureState[QUASAR_ID]).toBe(true)
   })
 })

@@ -80,7 +80,9 @@ export const COSMIC = {
 
 export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness: 0.001 } as const
 
-/* The expanding periodic box (?cosmos=1). a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime, the whole box no faster than coolRate mass per second. Halos here are deeper than the parked default: a dark grain within haloReach r_t whose energy is below haloCapture times -GM/r_t is captured, and haloDrain of the captured grains merge into the analytic halo per census. */
+export const COSMOS_BY_DEFAULT = true
+
+/* The expanding periodic box, the default universe (?cosmos=0 keeps the legacy one). a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime, the whole box no faster than coolRate mass per second. Halos here are deeper than the parked default: a dark grain within haloReach r_t whose energy is below haloCapture times -GM/r_t is captured, and haloDrain of the captured grains merge into the analytic halo per census. */
 export const COSMOS = {
   size: 3600,
   timeOffset: 305,
@@ -105,7 +107,7 @@ export const COSMOS = {
   haloDrain: 0.5,
 }
 
-/* The fate of the box (?cosmos=1&fate=...). Every fate follows Lambda's a(t) through `from` seconds, then its own branch with a and H continuous. Freeze: matter only, a = a_s (1 + 1.5 H_s tau)^(2/3), slowing forever. Crunch: a closed cycloid that turns around at `turnaround` s and ends when a falls back to `endScale` (the bang's box, which every cell size and link already handles). Rip: Lambda times a phantom factor (T / (T - tau))^power e^(-power tau / T), T = at - from, so H grows as power / (at - t) toward a rip at `at` s. The background tide a''/a tears bound things by itself; ripGalaxies fires when it passes galaxyTide (1/s^2, a quarter of a galaxy's bound stars loose in the probe) and ripSystems at systemTide (G M / x^3 of a world about 3 units from a star of mass 5). The end comes when H dt reaches endStep or a reaches maxScale (gas lattice keys need L / 8 < 2^20). */
+/* The fate of the box (?fate=...). Every fate follows Lambda's a(t) through `from` seconds, then its own branch with a and H continuous. Freeze: matter only, a = a_s (1 + 1.5 H_s tau)^(2/3), slowing forever. Crunch: a closed cycloid that turns around at `turnaround` s and ends when a falls back to `endScale` (the bang's box, which every cell size and link already handles). Rip: Lambda times a phantom factor (T / (T - tau))^power e^(-power tau / T), T = at - from, so H grows as power / (at - t) toward a rip at `at` s. The background tide a''/a tears bound things by itself; ripGalaxies fires when it passes galaxyTide (1/s^2, a quarter of a galaxy's bound stars loose in the probe) and ripSystems at systemTide (G M / x^3 of a world about 3 units from a star of mass 5). The end comes when H dt reaches endStep or a reaches maxScale (gas lattice keys need L / 8 < 2^20). */
 export const FATE = {
   from: 60,
   crunch: { turnaround: 1800, endScale: 1 },

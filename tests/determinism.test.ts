@@ -12,7 +12,7 @@ const BANG_STEPS = [0, 37, 500] as const
 const BANG = { type: 'bang' } as const
 
 function hostFor(threads: number, clock?: () => number, budgetMs?: number, seed = SEED): SimHost {
-  return new SimHost({ seed, threads, clock, budgetMs })
+  return new SimHost({ seed, threads, clock, budgetMs, cosmos: false })
 }
 
 function hashAfterFrames(k: number): string {
@@ -99,7 +99,7 @@ describe('steps per tick', () => {
 
 describe('profile path and worker path', () => {
   test('runProfile and SimHost produce the same state for the same seed and bang step', () => {
-    const profile = runProfile({ seed: SEED, duration: 60, runtime: 'test', checkpointS: 30, threads: 0 })
+    const profile = runProfile({ seed: SEED, duration: 60, runtime: 'test', checkpointS: 30, threads: 0, cosmos: false })
     const host = hostFor(0)
     host.handle({ type: 'command', command: BANG })
     const { region } = host

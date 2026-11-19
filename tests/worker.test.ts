@@ -104,7 +104,7 @@ describe('SimHost', () => {
   })
 
   test('cosmic bang conserves total mass, reaches cosmos epoch, emits one bang and one inflationEnd', () => {
-    const host = new SimHost({ seed: 1, budgetMs: Infinity })
+    const host = new SimHost({ seed: 1, budgetMs: Infinity, cosmos: false })
     host.speed = 1
     host.handle({ type: 'command', command: { type: 'bang' } })
     const events: SimEvent[] = []

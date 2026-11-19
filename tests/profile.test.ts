@@ -34,7 +34,7 @@ describe('Profiler', () => {
 })
 
 function bangedRegion(seed: number, withProfiler: boolean): { region: ReturnType<typeof createGameRegion>; profiler: Profiler | null } {
-  const region = createGameRegion(seed)
+  const region = createGameRegion(seed, { cosmos: false })
   const profiler = withProfiler ? new Profiler(() => performance.now()) : null
   region.profiler = profiler
   region.enqueue({ type: 'bang' })

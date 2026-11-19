@@ -9,8 +9,8 @@ import { cosmicHubble, cosmicScale, cosmosFeature, cosmosState, feedState, planP
 import { dustCapFeature } from '../src/features/dustCap'
 import { haloRecords } from '../src/features/halos/model'
 import { pressureFeature } from '../src/features/pressure'
-import { configUniverseDefaults } from '../src/save/boot'
-import { universeKey } from '../src/save/format'
+import { configUniverseDefaults, optionsFromSearch } from '../src/save/boot'
+import { universeKey, type UniverseOptions } from '../src/save/format'
 import { AutoGravity } from '../src/sim/autoGravity'
 import { BarnesHutGravity } from '../src/sim/barnesHut'
 import { Bodies, Kind } from '../src/sim/bodies'
@@ -24,7 +24,7 @@ import { createGameRegion, SimHost } from '../src/worker/simHost'
 
 const G = GAME_SIM.G
 const EPS = GAME_SIM.softening
-const DEFAULT_KEY = '2.e27414f3'
+const LEGACY_KEY = '2.e27414f3'
 const TODAY_SEED1_3000 = '9efdcb269d73beb2'
 
 function forces(b: Bodies): Float64Array[] {
@@ -444,14 +444,20 @@ function cosmosHost(seed: number, resume?: ResumeState): SimHost {
 }
 
 describe('the cosmos switch', () => {
-  test('off is the default, keeps the universe key, and runs bit-identical to today', () => {
+  test('the cosmos is the default, ?cosmos=0 is the legacy universe that runs bit-identical to today', () => {
     const defaults = configUniverseDefaults()
-    expect(defaults.cosmos).toBe(false)
-    expect(universeKey(2, defaults)).toBe(DEFAULT_KEY)
-    expect(universeKey(2, { ...defaults, cosmos: true })).not.toBe(DEFAULT_KEY)
+    expect(defaults.cosmos).toBe(true)
+    expect(defaults.fate).toBe('lambda')
+    expect(optionsFromSearch('?seed=2', defaults).cosmos).toBe(true)
+    expect(optionsFromSearch('?seed=2&cosmos=1', defaults).cosmos).toBe(true)
+    expect(optionsFromSearch('?seed=2&cosmos=0', defaults).cosmos).toBe(false)
+    expect(optionsFromSearch('?seed=2&cosmos=false', defaults).cosmos).toBe(false)
+    expect(universeKey(2, { ...defaults, cosmos: false })).toBe(LEGACY_KEY)
     expect(parseCosmos('?cosmos=1')).toBe(true)
     expect(parseCosmos('?cosmos=0')).toBe(false)
+    expect(parseCosmos('?cosmos=false')).toBe(false)
     expect(parseCosmos('?seed=3')).toBeUndefined()
+    expect(createGameRegion(1, { threads: 0 }).cosmic).not.toBeNull()
     const region = createGameRegion(1, { threads: 0, cosmos: false })
     expect(region.cosmic).toBeNull()
     region.enqueue({ type: 'bang' })
@@ -460,6 +466,31 @@ describe('the cosmos switch', () => {
     }
     expect(bodyStateHash(region.bodies)).toBe(TODAY_SEED1_3000)
   }, 60_000)
+
+  test('a universe key names one universe: the cosmos and the legacy never share a key, and Lambda keys are unchanged', () => {
+    const defaults = configUniverseDefaults()
+    const legacy: UniverseOptions = { ...defaults, cosmos: false }
+    const box: UniverseOptions = { ...defaults, cosmos: true }
+    const variants: UniverseOptions[] = [
+      legacy,
+      { ...legacy, halos: true },
+      box,
+      { ...box, halos: true },
+      { ...box, fate: 'freeze' },
+      { ...box, fate: 'crunch' },
+      { ...box, fate: 'rip' },
+    ]
+    const keys = new Set<string>()
+    for (const seed of [1, 2, 3]) {
+      for (const options of variants) {
+        keys.add(universeKey(seed, options))
+      }
+    }
+    expect(keys.size).toBe(3 * variants.length)
+    expect(universeKey(2, legacy).startsWith('2.c')).toBe(false)
+    expect(universeKey(2, box).startsWith('2.c')).toBe(true)
+    expect(universeKey(2, { ...box, fate: 'lambda' })).toBe(universeKey(2, box))
+  })
 
   test('on, the page defaults still get halos, the quasar rule and the tree, with no wall or inflow', () => {
     const host = cosmosHost(4)

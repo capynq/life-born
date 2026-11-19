@@ -1,4 +1,4 @@
-import { BINARY, GAME_SIM, GRAVITY, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, STELLAR, WORLD } from '../config'
+import { BINARY, COSMOS_BY_DEFAULT, GAME_SIM, GRAVITY, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, STELLAR, WORLD } from '../config'
 import { accretionFeature } from '../features/accretion'
 import { BINARY_COMPONENT, binariesFeature, pairFrameOf } from '../features/binaries'
 import { STAR_GROWTH_ID } from '../features/accretion'
@@ -58,7 +58,7 @@ function cosmosFeatures(fate: Fate): Feature[] {
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
   const off = new Set(options.disable ?? [])
-  const cosmos = options.cosmos === true
+  const cosmos = options.cosmos ?? COSMOS_BY_DEFAULT
   const region = new Region(seed, GAME_SIM, {
     solver: new AutoGravity(cosmos ? 0 : TREE_THRESHOLD, GAME_SIM.theta, {
       threads: options.threads,

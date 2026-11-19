@@ -13,7 +13,7 @@ import type { AwayTally } from './away'
 
 export const SAVE_FORMAT = 1
 
-export const DEFAULT_GOLDEN = 'c87498457357b741'
+export const DEFAULT_GOLDEN = '0cb43a73ebcb1927'
 export const HALOS_OFF_GOLDEN = 'ce3fdfd8fccc515c'
 export const SIM_FINGERPRINT = `${DEFAULT_GOLDEN}.${HALOS_OFF_GOLDEN}`
 
@@ -28,8 +28,8 @@ export interface UniverseOptions {
   bhRule: 'vent' | 'decline'
   spin: number | null
   quasar?: boolean
-  cosmos?: boolean
-  fate?: Fate
+  cosmos: boolean
+  fate: Fate
 }
 
 export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
@@ -47,8 +47,6 @@ export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'voidContrast',
 ]
 
-const OMITTED_WHEN: Partial<Pick<UniverseOptions, 'quasar' | 'cosmos' | 'fate'>> = { quasar: false, cosmos: false, fate: 'lambda' }
-
 function hashText(text: string): number {
   let h = 0x811c9dc5
   for (let i = 0; i < text.length; i++) {
@@ -60,15 +58,16 @@ function hashText(text: string): number {
 export function universeKey(seed: number, options: UniverseOptions): string {
   const canonical: Record<string, unknown> = {}
   for (const key of [...UNIVERSE_OPTION_KEYS].sort()) {
-    if (key in OMITTED_WHEN && options[key] === OMITTED_WHEN[key as keyof typeof OMITTED_WHEN]) {
-      continue
-    }
-    if (key === 'fate' && options.cosmos !== true) {
+    if (key === 'cosmos' || key === 'fate' || (key === 'quasar' && options.quasar === false)) {
       continue
     }
     canonical[key] = options[key]
   }
-  return `${seed}.${hashText(JSON.stringify(canonical)).toString(16).padStart(8, '0')}`
+  if (options.cosmos && options.fate !== 'lambda') {
+    canonical.fate = options.fate
+  }
+  const digest = hashText(JSON.stringify(canonical)).toString(16).padStart(8, '0')
+  return options.cosmos ? `${seed}.c${digest}` : `${seed}.${digest}`
 }
 
 export interface SaveSummary {

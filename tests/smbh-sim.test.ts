@@ -132,9 +132,9 @@ function centralCount(region: Region): number {
 
 describe('central black hole cap', () => {
   test('the switch off installs nothing', () => {
-    const region = createGameRegion(2, { threads: 0, smbh: false })
+    const region = createGameRegion(2, { threads: 0, cosmos: false, smbh: false })
     expect(region.installed.includes('smbh')).toBe(false)
-    const on = createGameRegion(2, { threads: 0, smbh: true })
+    const on = createGameRegion(2, { threads: 0, cosmos: false, smbh: true })
     expect(on.installed.includes('smbh')).toBe(true)
   })
 

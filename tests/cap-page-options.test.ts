@@ -69,14 +69,14 @@ describe('cap page parameters', () => {
 
   test('the options a worker hands to simHost install the cap and keep birth mass', () => {
     const on = initMessage(7, { smbh: parseSmbh('?smbh=1'), keepBirthMass: parseBirthMass('?birthmass=1'), bhRule: parseBhRule('?bhrule=decline') })
-    const host = new SimHost({ seed: on.seed, threads: 0, smbh: on.smbh, keepBirthMass: on.keepBirthMass, bhRule: on.bhRule })
+    const host = new SimHost({ seed: on.seed, threads: 0, cosmos: false, smbh: on.smbh, keepBirthMass: on.keepBirthMass, bhRule: on.bhRule })
     expect(host.region.installed).toContain(SMBH_FEATURE_ID)
     expect(Object.hasOwn(host.region.featureState, STAR_GROWTH_ID)).toBe(true)
     expect(SMBH.fullRule).toBe('decline')
     const off = initMessage(7, { smbh: parseSmbh('?smbh=0'), keepBirthMass: parseBirthMass('?birthmass=0') })
     expect(off.smbh).toBe(false)
     expect(off.keepBirthMass).toBe(false)
-    const plain = new SimHost({ seed: off.seed, threads: 0, smbh: off.smbh, keepBirthMass: off.keepBirthMass })
+    const plain = new SimHost({ seed: off.seed, threads: 0, cosmos: false, smbh: off.smbh, keepBirthMass: off.keepBirthMass })
     expect(plain.region.installed).not.toContain(SMBH_FEATURE_ID)
     expect(Object.hasOwn(plain.region.featureState, STAR_GROWTH_ID)).toBe(false)
   })

@@ -206,7 +206,7 @@ describe('star formation', () => {
 
 describe('cosmic inflow', () => {
   test('inflow keeps dust under the cap and adds exactly the spawned mass', () => {
-    const region = createGameRegion(3)
+    const region = createGameRegion(3, { cosmos: false })
     region.enqueue({ type: 'bang' })
     let steps = 0
     while (bangEpoch(region) !== 'cosmos' && steps < 200) {

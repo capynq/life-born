@@ -18,6 +18,8 @@ const OPTIONS: UniverseOptions = {
   envelopeEscapes: true,
   bhRule: 'vent',
   spin: null,
+  cosmos: true,
+  fate: 'lambda',
 }
 
 function recordFor(seed: number, savedAt: number): SaveRecord {

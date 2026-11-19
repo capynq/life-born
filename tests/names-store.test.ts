@@ -111,6 +111,6 @@ describe('save format and names store', () => {
   })
 
   test('the fingerprint is the two short goldens joined', () => {
-    expect(SIM_FINGERPRINT).toBe('c87498457357b741.ce3fdfd8fccc515c')
+    expect(SIM_FINGERPRINT).toBe('0cb43a73ebcb1927.ce3fdfd8fccc515c')
   })
 })

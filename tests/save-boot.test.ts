@@ -46,6 +46,16 @@ describe('save boot offers', () => {
     expect(saveOffer('?seed=2&resume=0', index, DEFAULTS)).toBeNull()
   })
 
+  test('a cosmos save and a ?cosmos=0 save are offered only to their own URL', () => {
+    const cosmos = entryFor(2, 1)
+    const legacy = entryFor(2, 2, { ...DEFAULTS, cosmos: false })
+    expect(legacy.key).not.toBe(cosmos.key)
+    const index = [cosmos, legacy]
+    expect(saveOffer('?seed=2', index, DEFAULTS)).toEqual(cosmos)
+    expect(saveOffer('?seed=2&cosmos=1', index, DEFAULTS)).toEqual(cosmos)
+    expect(saveOffer('?seed=2&cosmos=0', index, DEFAULTS)).toEqual(legacy)
+  })
+
   test('a save with another fingerprint or format is not loadable', () => {
     expect(isLoadable(entryFor(2, 1))).toBe(true)
     expect(isLoadable(entryFor(2, 1, DEFAULTS, { fingerprint: 'another-build' }))).toBe(false)
