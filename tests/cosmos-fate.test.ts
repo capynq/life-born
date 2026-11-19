@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { FATE, GAME_SIM } from '../src/config'
+import { COSMOS, FATE, GAME_SIM } from '../src/config'
 import type { SimEvent } from '../src/engine/events'
 import { Region } from '../src/engine/region'
 import { cosmosState, createCosmosFeature } from '../src/features/cosmos'
@@ -19,7 +19,7 @@ import { createGameRegion, SimHost } from '../src/worker/simHost'
 const G = GAME_SIM.G
 const EPS = GAME_SIM.softening
 const TODAY_SEED1_3000 = '9efdcb269d73beb2'
-const LAMBDA_BOX_SEED1_3000 = 'fcd6feb6bdf403a2'
+const LAMBDA_BOX_SEED1_3000 = '015cfd8bb152f3b7'
 
 function lightRegion(fate: Fate): Region {
   const region = new Region(1, GAME_SIM, { solver: new BarnesHutGravity(GAME_SIM.theta) })
@@ -202,7 +202,7 @@ describe('fate in the box', () => {
     expect(Math.abs(at[0] - turn.at)).toBeLessThan(2 * GAME_SIM.dt)
     expect(Math.abs(at[1] - end.at)).toBeLessThan(2 * GAME_SIM.dt)
     expect(fateEndOf(region)).toBe('crunch')
-    expect(cosmosState(region).box.size / 3600).toBeCloseTo(FATE.crunch.endScale, 2)
+    expect(cosmosState(region).box.size / COSMOS.size).toBeCloseTo(FATE.crunch.endScale, 2)
     const steps = region.steps
     const hash = bodyStateHash(region.bodies)
     const time = region.epochTime()

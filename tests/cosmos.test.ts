@@ -5,7 +5,7 @@ import { accretionFeature } from '../src/features/accretion'
 import { QUASAR_ID } from '../src/features/blackHoleJets'
 import { collisionsFeature } from '../src/features/collisions'
 import { coolingSystem } from '../src/features/cooling'
-import { cosmicHubble, cosmicScale, cosmosFeature, cosmosState, feedState, planPeriodicCosmos } from '../src/features/cosmos'
+import { coolLimit, cosmicHubble, cosmicScale, cosmosFeature, cosmosState, drawModes, feedState, planPeriodicCosmos } from '../src/features/cosmos'
 import { dustCapFeature } from '../src/features/dustCap'
 import { haloRecords } from '../src/features/halos/model'
 import { pressureFeature } from '../src/features/pressure'
@@ -428,13 +428,43 @@ describe('initial conditions', () => {
     }
     expect(Math.abs(px) / m).toBeLessThan(1e-12)
     expect(Math.abs(py) / m).toBeLessThan(1e-12)
-    expect(gas).toBe(1146)
+    expect(gas).toBe(2292)
     expect(Math.round((900 * COSMOS.size * COSMOS.size) / (Math.PI * 1800 * 1800))).toBe(gas)
     let speed = 0
     for (let i = 0; i < plan.kind.length; i++) {
       speed += plan.mass[i] * Math.hypot(plan.vx[i], plan.vy[i]) * Math.hypot(plan.tx[i], plan.ty[i])
     }
     expect(Math.abs(lz) / speed).toBeLessThan(0.05)
+  })
+
+  test('the box is twice the old area at the same density, and its modes stop at a third of the box', () => {
+    expect(COSMOS.size * COSMOS.size).toBeCloseTo(2 * 3600 * 3600, -4)
+    expect((COSMOS.dmCount * COSMOS.dmMass) / (COSMOS.size * COSMOS.size)).toBeCloseTo((2250 * 15) / (3600 * 3600), 6)
+    const modes = drawModes(new Rng(5), G, 0.0027)
+    expect(modes.length).toBeGreaterThan(20)
+    for (const m of modes) {
+      const wave = (2 * Math.PI) / m.k
+      expect(wave).toBeGreaterThanOrEqual(COSMOS.minWave - 1e-9)
+      expect(wave).toBeLessThanOrEqual(COSMOS.maxWave + 1e-9)
+      expect(wave).toBeLessThanOrEqual(COSMOS.size / 2.9)
+    }
+  })
+
+  test('power per ln k follows k^tilt: each mode carries contrast k^((tilt - 2) / 2) for a fixed draw', () => {
+    const flat = { next: (): number => Math.exp(-1), gaussian: (): number => 0 } as unknown as Rng
+    const modes = drawModes(flat, G, 0.0027)
+    const lo = modes.reduce((p, q) => (q.k < p.k ? q : p))
+    const hi = modes.reduce((p, q) => (q.k > p.k ? q : p))
+    const ratio = (hi.amp * hi.k) / (lo.amp * lo.k)
+    expect(ratio).toBeCloseTo(Math.pow(hi.k / lo.k, 0.5 * COSMOS.tilt - 1), 9)
+  })
+})
+
+describe('the halo feed', () => {
+  test('the box cools no faster than coolRate a^-coolSlope, slower as the box grows', () => {
+    expect(coolLimit(10, 1)).toBeCloseTo(10 * COSMOS.coolRate, 9)
+    expect(coolLimit(10, 2)).toBeCloseTo(10 * COSMOS.coolRate * Math.pow(2, -COSMOS.coolSlope), 9)
+    expect(coolLimit(10, 4)).toBeLessThan(coolLimit(10, 2))
   })
 })
 
@@ -518,8 +548,8 @@ describe('the cosmos switch', () => {
 })
 
 describe('cosmos resume is exact', () => {
-  const SAVE_STEP = 4500
-  const RESUME_STEP = 5400
+  const SAVE_STEP = 5400
+  const RESUME_STEP = 6300
 
   function runTo(host: SimHost, steps: number): void {
     while (host.region.steps < steps) {

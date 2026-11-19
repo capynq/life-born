@@ -82,18 +82,19 @@ export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness
 
 export const COSMOS_BY_DEFAULT = true
 
-/* The expanding periodic box, the default universe (?cosmos=0 keeps the legacy one). a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime, the whole box no faster than coolRate mass per second. Halos here are deeper than the parked default: a dark grain within haloReach r_t whose energy is below haloCapture times -GM/r_t is captured, and haloDrain of the captured grains merge into the analytic halo per census. */
+/* The expanding periodic box, the default universe (?cosmos=0 keeps the legacy one). a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). The box is a local group: twice the old 3,600 box's area at the same density, with dark grains twice as heavy so the early body count holds. Its modes span minWave..maxWave (no wave longer than a third of the box, so several halos grow instead of one) with power per ln k tilted as k^tilt (red, so the web shows threads). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime, the whole box no faster than coolRate a^-coolSlope mass per second (hot gas thins as the box grows). Halos here are deeper than the parked default: a dark grain within haloReach r_t whose energy is below haloCapture times -GM/r_t is captured, and haloDrain of the captured grains merge into the analytic halo per census. */
 export const COSMOS = {
-  size: 3600,
+  size: 5091,
   timeOffset: 305,
   lateHubble: 3e-4,
-  delta: 0.4,
+  delta: 0.32,
   minWave: 450,
-  maxWave: 3600,
+  maxWave: 1700,
+  tilt: -1,
   jitter: 0.15,
   dmCount: 2250,
-  dmMass: 15,
-  gasCount: 1146,
+  dmMass: 30,
+  gasCount: 2292,
   darkPerBaryon: 2.5,
   feedGain: 0.8,
   coolTime: 300,
@@ -101,7 +102,8 @@ export const COSMOS = {
   feedSeconds: 1,
   seamSeconds: 5,
   seamBins: 64,
-  coolRate: 10,
+  coolRate: 15.5,
+  coolSlope: 0.75,
   haloCapture: 0,
   haloReach: 1.5,
   haloDrain: 0.5,

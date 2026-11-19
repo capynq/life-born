@@ -249,14 +249,19 @@ function accrete(region: Region, feed: FeedState): void {
   }
 }
 
-/* Hot gas cools at 1 - e^(-dt / coolTime), and the box as a whole cools no faster than coolRate mass per second (0: no limit), shared in proportion. */
-function cool(feed: FeedState, elapsed: number): void {
+/* The most mass the whole box may cool in `elapsed` seconds at scale a: coolRate a^-coolSlope per second, since hot halo gas thins as the box grows (0: no limit). */
+export function coolLimit(elapsed: number, a: number): number {
+  return COSMOS.coolRate > 0 ? COSMOS.coolRate * Math.pow(a, -COSMOS.coolSlope) * elapsed : Infinity
+}
+
+/* Hot gas cools at 1 - e^(-dt / coolTime), and the box as a whole cools no faster than coolLimit, shared in proportion. */
+function cool(feed: FeedState, elapsed: number, a: number): void {
   const share = COSMOS.coolTime > 0 ? 1 - Math.exp(-elapsed / COSMOS.coolTime) : 1
   let total = 0
   for (const owed of Object.values(feed.owed)) {
     total += owed * share
   }
-  const limit = COSMOS.coolRate > 0 ? COSMOS.coolRate * elapsed : Infinity
+  const limit = coolLimit(elapsed, a)
   const scale = total > limit ? limit / total : 1
   for (const key of Object.keys(feed.owed)) {
     const uid = Number(key)
@@ -341,7 +346,7 @@ const feedSystem: System = {
     }
     feed.lastT = t
     accrete(region, feed)
-    cool(feed, Number.isFinite(elapsed) ? elapsed : COSMOS.feedSeconds)
+    cool(feed, Number.isFinite(elapsed) ? elapsed : COSMOS.feedSeconds, region.cosmic === null ? 1 : region.cosmic.scale(t))
     spawn(region, feed)
   },
 }
@@ -364,7 +369,7 @@ export function createCosmosFeature(fate: Fate): Feature {
 
 export const cosmosFeature: Feature = createCosmosFeature('lambda')
 
-interface Mode {
+export interface Mode {
   kx: number
   ky: number
   k: number
@@ -401,8 +406,8 @@ function latticePoints(rng: Rng, count: number, size: number): { x: Float64Array
   return { x, y }
 }
 
-/* Zel'dovich modes that fit the box: wavevectors on the integer lattice with wavelengths in [minWave, maxWave], Rayleigh amplitudes, flat power per ln k, rms contrast `delta`. Each mode moves with the growing mode of the thin sheet, d'' + 2 H d' = 2 pi G Sigma k d. */
-function drawModes(rng: Rng, G: number, surfaceDensity: number): Mode[] {
+/* Zel'dovich modes that fit the box: wavevectors on the integer lattice with wavelengths in [minWave, maxWave], Rayleigh amplitudes, power per ln k as k^tilt (0: flat), rms contrast `delta`. Each mode moves with the growing mode of the thin sheet, d'' + 2 H d' = 2 pi G Sigma k d. */
+export function drawModes(rng: Rng, G: number, surfaceDensity: number): Mode[] {
   const size = COSMOS.size
   const nMax = Math.ceil(size / COSMOS.minWave)
   const h0 = cosmicHubble(0)
@@ -422,7 +427,7 @@ function drawModes(rng: Rng, G: number, surfaceDensity: number): Mode[] {
       const omega2 = TWO_PI * G * surfaceDensity * k
       const growth = -h0 + Math.sqrt(h0 * h0 + omega2)
       const rayleigh = Math.sqrt(-Math.log(Math.max(rng.next(), 1e-12)))
-      modes.push({ kx, ky, k, amp: rayleigh / (k * k), phase: TWO_PI * rng.next(), growth })
+      modes.push({ kx, ky, k, amp: (rayleigh * Math.pow(k, 0.5 * COSMOS.tilt)) / (k * k), phase: TWO_PI * rng.next(), growth })
     }
   }
   let sumSq = 0
