@@ -1,6 +1,7 @@
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import type { Snapshot } from '../engine/snapshot'
+import type { Fate, FateEnd } from '../features/fate'
 import type { FeedRecord } from './feed'
 
 export type Epoch = 'singularity' | 'inflation' | 'cosmos'
@@ -20,6 +21,10 @@ export interface FrameData {
   originY: number
   /* Hubble rate H(t) of the box, 0 when it is off; the page adds H dr to peculiar velocities when it tests binding. */
   hubble: number
+  /* Scale factor a(t) of the box (1 at the bang, 1 when the box is off), from the universe's fate. */
+  scale: number
+  /* Set once a crunch or a rip has ended the universe: the sim no longer steps, and a save keeps it ended. */
+  fateEnd: FateEnd | null
   count: number
   id: Uint32Array
   kind: Uint8Array
@@ -80,7 +85,7 @@ export interface WorkerSave {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule; quasar?: boolean; cosmos?: boolean; resume?: ResumeState; autosaveMs?: number }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule; quasar?: boolean; cosmos?: boolean; fate?: Fate; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }

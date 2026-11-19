@@ -1,4 +1,5 @@
 import type { Snapshot } from '../engine/snapshot'
+import type { Fate } from '../features/fate'
 import type { NameBookState } from '../names/book'
 import { hash32 } from '../sim/rng'
 import type { GalaxyTrackerState } from '../galaxies/tracker'
@@ -28,6 +29,7 @@ export interface UniverseOptions {
   spin: number | null
   quasar?: boolean
   cosmos?: boolean
+  fate?: Fate
 }
 
 export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
@@ -35,6 +37,7 @@ export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'bhRule',
   'cosmos',
   'envelopeEscapes',
+  'fate',
   'halos',
   'keepBirthMass',
   'quasar',
@@ -44,7 +47,7 @@ export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'voidContrast',
 ]
 
-const OMITTED_WHEN: Partial<Pick<UniverseOptions, 'quasar' | 'cosmos'>> = { quasar: false, cosmos: false }
+const OMITTED_WHEN: Partial<Pick<UniverseOptions, 'quasar' | 'cosmos' | 'fate'>> = { quasar: false, cosmos: false, fate: 'lambda' }
 
 function hashText(text: string): number {
   let h = 0x811c9dc5
@@ -58,6 +61,9 @@ export function universeKey(seed: number, options: UniverseOptions): string {
   const canonical: Record<string, unknown> = {}
   for (const key of [...UNIVERSE_OPTION_KEYS].sort()) {
     if (key in OMITTED_WHEN && options[key] === OMITTED_WHEN[key as keyof typeof OMITTED_WHEN]) {
+      continue
+    }
+    if (key === 'fate' && options.cosmos !== true) {
       continue
     }
     canonical[key] = options[key]

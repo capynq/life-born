@@ -14,12 +14,13 @@ import { InteractionTable } from './interactions'
 import type { Snapshot } from './snapshot'
 import { Scheduler, type ForceField, type StepProfiler } from './systems'
 
-/* An expanding periodic frame: H(t) and a(t) are pure functions of epoch time; `settle` wraps bodies into the box at time t and sets up the solver; `period` is the box the bodies were last settled into. */
+/* An expanding periodic frame: H(t) and a(t) are pure functions of epoch time; `settle` wraps bodies into the box at time t and sets up the solver; `period` is the box the bodies were last settled into; `halted`, when present and true, means the universe has ended and the region no longer steps. */
 export interface CosmicFrame {
   hubble(t: number): number
   scale(t: number): number
   settle(region: Region, t: number): void
   period(region: Region): Period
+  halted?: (region: Region) => boolean
 }
 
 export interface RegionConfig {
@@ -215,7 +216,14 @@ export class Region {
     this.accelDirty = false
   }
 
+  halted(): boolean {
+    return this.cosmic !== null && this.cosmic.halted !== undefined && this.cosmic.halted(this)
+  }
+
   step(): void {
+    if (this.halted()) {
+      return
+    }
     const profiler = this.profiler
     if (profiler !== null) {
       profiler.begin('commands')

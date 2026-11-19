@@ -105,6 +105,13 @@ export const COSMOS = {
   haloDrain: 0.5,
 }
 
+/* The fate of the box (?cosmos=1&fate=...). Every fate follows Lambda's a(t) through `from` seconds, then its own branch with a and H continuous. Freeze: matter only, a = a_s (1 + 1.5 H_s tau)^(2/3), slowing forever. Crunch: a closed cycloid that turns around at `turnaround` s and ends when a falls back to `endScale` (the bang's box, which every cell size and link already handles). Rip: Lambda times a phantom factor (T / (T - tau))^power e^(-power tau / T), T = at - from, so H grows as power / (at - t) toward a rip at `at` s. The background tide a''/a tears bound things by itself; ripGalaxies fires when it passes galaxyTide (1/s^2, a quarter of a galaxy's bound stars loose in the probe) and ripSystems at systemTide (G M / x^3 of a world about 3 units from a star of mass 5). The end comes when H dt reaches endStep or a reaches maxScale (gas lattice keys need L / 8 < 2^20). */
+export const FATE = {
+  from: 60,
+  crunch: { turnaround: 1800, endScale: 1 },
+  rip: { at: 3900, power: 0.5, galaxyTide: 1e-3, systemTide: 0.5, endStep: 0.05, maxScale: 1000 },
+}
+
 export const DUST_CAP = {
   growth: 1.07,
   ejectaMinMass: 0.25,

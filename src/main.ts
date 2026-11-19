@@ -115,7 +115,6 @@ import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
 import { darkAgesLine, firstLightLines, firstLightPose, openingLook, type FirstLightMark } from './render/opening'
-import { cosmicHubble, cosmicScale } from './features/cosmos'
 import { BIG_BANG, COSMOS_BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
 import { NameBook, displayName, type BookChange, type BookContext, type NameRecord, type RenameResult } from './names/book'
@@ -277,6 +276,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     bhRule: options.bhRule,
     quasar: options.quasar,
     cosmos: options.cosmos,
+    fate: options.fate,
     resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host } : undefined,
     autosaveMs: autosaveOn ? SAVE_INTERVAL_MS : 0,
   })
@@ -2603,7 +2603,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       galaxies: galaxiesImaged,
       opening: cosmicOn ? openingLook(cosmicAge) : undefined,
       firstLight: firstLightNow ?? undefined,
-      redshift: cosmicOn ? cosmicHubble(cosmicAge) * cosmicScale(cosmicAge) : undefined,
+      redshift: cosmicOn && frame ? frame.hubble * frame.scale : undefined,
     }
     const focusBody = selection.followsBody && frame ? (closeBody ?? bodyOfSelection()) : null
     focusScreen =
@@ -2645,7 +2645,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       fps,
       stepMs: client.stats.stepMs,
       darkMatter: showDarkMatter,
-      scale: cosmicOn ? cosmicScale(cosmicAge) : undefined,
+      scale: cosmicOn && frame ? frame.scale : undefined,
     })
     const lagReading = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at)
     if (feed.unread > 0) {

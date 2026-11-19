@@ -35,12 +35,12 @@ export function cosmicKick(b: Bodies, dt: number, hubble: number): void {
   }
 }
 
-/* physical position r' = H r + u, exact for H constant over the step */
+/* physical position r' = H r + u, exact for H constant over the step, of either sign */
 export function cosmicDrift(b: Bodies, dt: number, hubble: number): void {
   const n = b.count
   const { x, y, vx, vy } = b
   const stretch = Math.exp(hubble * dt)
-  const carry = hubble > 0 ? (stretch - 1) / hubble : dt
+  const carry = hubble !== 0 ? (stretch - 1) / hubble : dt
   for (let i = 0; i < n; i++) {
     x[i] = x[i] * stretch + vx[i] * carry
     y[i] = y[i] * stretch + vy[i] * carry

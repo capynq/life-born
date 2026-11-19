@@ -1,4 +1,5 @@
 import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
+import type { Fate } from '../features/fate'
 import type { WorldParams } from '../worker/protocol'
 import { MAX_SPEED } from './speed'
 
@@ -119,6 +120,11 @@ export function parseCosmos(search: string): boolean | undefined {
     return undefined
   }
   return raw !== '0' && raw !== 'false'
+}
+
+export function parseFate(search: string): Fate | undefined {
+  const raw = new URLSearchParams(search).get('fate')
+  return raw === 'lambda' || raw === 'freeze' || raw === 'crunch' || raw === 'rip' ? raw : undefined
 }
 
 export function parseSmbh(search: string): boolean | undefined {

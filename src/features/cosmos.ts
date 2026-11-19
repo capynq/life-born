@@ -8,12 +8,15 @@ import { Kind } from '../sim/bodies'
 import { wrapDelta, type Period } from '../sim/period'
 import type { Rng } from '../sim/rng'
 import { createBangFeature } from './bang'
+import { cosmicHubble, cosmicScale, fateEndOf, fateHubble, fateScale, fateState, fateSystem, type Fate } from './fate'
 import type { BangPlan } from './bang/plan'
 import { headroom } from './dustCap'
 import { haloRecords } from './halos/model'
 
 export const COSMOS_ID = 'cosmos'
 export const FEED_ID = 'cosmos.feed'
+
+export { cosmicHubble, cosmicScale }
 
 interface CosmosState {
   cx: number
@@ -36,21 +39,6 @@ export interface FeedState {
 }
 
 const TWO_PI = 2 * Math.PI
-
-function shape(s: number): number {
-  const h = COSMOS.lateHubble
-  return h > 0 ? Math.pow(Math.sinh(1.5 * h * s), 2 / 3) : Math.pow(s, 2 / 3)
-}
-
-export function cosmicScale(t: number): number {
-  return shape(t + COSMOS.timeOffset) / shape(COSMOS.timeOffset)
-}
-
-export function cosmicHubble(t: number): number {
-  const s = t + COSMOS.timeOffset
-  const h = COSMOS.lateHubble
-  return h > 0 ? h / Math.tanh(1.5 * h * s) : 2 / (3 * s)
-}
 
 export function cosmosState(region: Region): CosmosState {
   return region.state<CosmosState>(COSMOS_ID, () => ({
@@ -90,40 +78,52 @@ function wrapInto(v: number, centre: number, size: number): number {
   return v - size * Math.floor((v - centre) / size + 0.5)
 }
 
-const frame: CosmicFrame = {
-  hubble: cosmicHubble,
-  scale: cosmicScale,
-  settle(region: Region, t: number): void {
-    const a = cosmicScale(t)
-    const size = COSMOS.size * a
-    const st = cosmosState(region)
-    const cx = st.cx * a
-    const cy = st.cy * a
-    const lowX = cx - 0.5 * size
-    const lowY = cy - 0.5 * size
-    const { bodies } = region
-    for (let i = 0; i < bodies.count; i++) {
-      const x = bodies.x[i]
-      const y = bodies.y[i]
-      if (x < lowX || x >= lowX + size) {
-        bodies.x[i] = wrapInto(x, cx, size)
-      }
-      if (y < lowY || y >= lowY + size) {
-        bodies.y[i] = wrapInto(y, cy, size)
-      }
+/* The box's frame for one fate. Lambda keeps the module functions themselves; a crunch or a rip halts the region once its end has fired. */
+function frameFor(fate: Fate): CosmicFrame {
+  const scale = fate === 'lambda' ? cosmicScale : (t: number): number => fateScale(fate, t)
+  const hubble = fate === 'lambda' ? cosmicHubble : (t: number): number => fateHubble(fate, t)
+  const frame: CosmicFrame = {
+    hubble,
+    scale,
+    settle(region: Region, t: number): void {
+      settleBox(region, scale(t))
+    },
+    period(region: Region): Period {
+      return cosmosState(region).box
+    },
+  }
+  if (fate === 'crunch' || fate === 'rip') {
+    frame.halted = (region: Region): boolean => fateEndOf(region) !== null
+  }
+  return frame
+}
+
+function settleBox(region: Region, a: number): void {
+  const size = COSMOS.size * a
+  const st = cosmosState(region)
+  const cx = st.cx * a
+  const cy = st.cy * a
+  const lowX = cx - 0.5 * size
+  const lowY = cy - 0.5 * size
+  const { bodies } = region
+  for (let i = 0; i < bodies.count; i++) {
+    const x = bodies.x[i]
+    const y = bodies.y[i]
+    if (x < lowX || x >= lowX + size) {
+      bodies.x[i] = wrapInto(x, cx, size)
     }
-    st.box.size = size
-    st.box.lowX = lowX
-    st.box.lowY = lowY
-    const box = boxOf(region)
-    box.on = true
-    box.size = size
-    box.cx = cx
-    box.cy = cy
-  },
-  period(region: Region): Period {
-    return cosmosState(region).box
-  },
+    if (y < lowY || y >= lowY + size) {
+      bodies.y[i] = wrapInto(y, cy, size)
+    }
+  }
+  st.box.size = size
+  st.box.lowX = lowX
+  st.box.lowY = lowY
+  const box = boxOf(region)
+  box.on = true
+  box.size = size
+  box.cx = cx
+  box.cy = cy
 }
 
 function since(now: number, last: number): number {
@@ -178,7 +178,7 @@ const seamSystem: System = {
       return
     }
     st.lastSeam = t
-    const a = cosmicScale(t)
+    const a = region.cosmic === null ? 1 : region.cosmic.scale(t)
     const nx = seamAxis(region, a, st.cx, 'x')
     const ny = seamAxis(region, a, st.cy, 'y')
     if (nx !== st.cx || ny !== st.cy) {
@@ -346,15 +346,23 @@ const feedSystem: System = {
   },
 }
 
-export const cosmosFeature: Feature = defineFeature({
-  id: COSMOS_ID,
-  systems: [seamSystem, feedSystem],
-  init(region: Region): void {
-    cosmosState(region)
-    feedState(region)
-    region.cosmic = frame
-  },
-})
+export function createCosmosFeature(fate: Fate): Feature {
+  const ends = fate === 'crunch' || fate === 'rip'
+  return defineFeature({
+    id: COSMOS_ID,
+    systems: ends ? [seamSystem, feedSystem, fateSystem(fate)] : [seamSystem, feedSystem],
+    init(region: Region): void {
+      cosmosState(region)
+      feedState(region)
+      if (ends) {
+        fateState(region)
+      }
+      region.cosmic = frameFor(fate)
+    },
+  })
+}
+
+export const cosmosFeature: Feature = createCosmosFeature('lambda')
 
 interface Mode {
   kx: number

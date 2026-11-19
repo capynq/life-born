@@ -5,7 +5,8 @@ import { STAR_GROWTH_ID } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
-import { COSMOS_ID, cosmosBangFeature, cosmosFeature, cosmosState } from '../features/cosmos'
+import { COSMOS_ID, cosmosBangFeature, cosmosState, createCosmosFeature } from '../features/cosmos'
+import { fateEndOf, type Fate } from '../features/fate'
 import { coolingFeature } from '../features/cooling'
 import { dustCap, dustCapFeature } from '../features/dustCap'
 import type { Feature } from '../engine/feature'
@@ -39,6 +40,7 @@ export interface GameRegionOptions {
   envelopeEscapes?: boolean
   quasar?: boolean
   cosmos?: boolean
+  fate?: Fate
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -49,9 +51,9 @@ function capFeatureSlot(): Feature[] {
   return [smbhFeature]
 }
 
-/* The expanding periodic box: always the tree, no block steps, analytic halos and the central cap with quasar feedback on; no wall, no dark-energy push and no inflow, since a closed box has nowhere to inflow from. */
-function cosmosFeatures(): Feature[] {
-  return [cosmosBangFeature, cosmosFeature, ...haloFeatureSlot(), pressureFeature, collisionsFeature, dustCapFeature, accretionFeature, coolingFeature, starFormationFeature]
+/* The expanding periodic box: always the tree, no block steps, analytic halos and the central cap with quasar feedback on; no wall, no dark-energy push and no inflow, since a closed box has nowhere to inflow from. The fate picks its a(t). */
+function cosmosFeatures(fate: Fate): Feature[] {
+  return [cosmosBangFeature, createCosmosFeature(fate), ...haloFeatureSlot(), pressureFeature, collisionsFeature, dustCapFeature, accretionFeature, coolingFeature, starFormationFeature]
 }
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
@@ -68,7 +70,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   const halos = cosmos || (options.halos ?? HALOS.enabled)
   const capOn = cosmos || (options.smbh ?? options.halos ?? SMBH.enabled)
   const features: Feature[] = cosmos
-    ? cosmosFeatures()
+    ? cosmosFeatures(options.fate ?? 'lambda')
     : [
         cosmicBangFeature,
         ...(halos ? haloFeatureSlot() : []),
@@ -124,6 +126,7 @@ export interface SimHostOptions {
   bhRule?: 'vent' | 'decline'
   quasar?: boolean
   cosmos?: boolean
+  fate?: Fate
   resume?: ResumeState
   autosaveMs?: number
 }
@@ -254,6 +257,8 @@ function allocateFrame(capacity: number): FrameData {
     originX: 0,
     originY: 0,
     hubble: 0,
+    scale: 1,
+    fateEnd: null,
     count: 0,
     events: [],
     halos: new Float32Array(0),
@@ -373,6 +378,7 @@ export class SimHost {
       envelopeEscapes: options.envelopeEscapes,
       quasar: options.quasar,
       cosmos: options.cosmos,
+      fate: options.fate,
     })
     if (options.bhRule !== undefined) {
       Object.assign(SMBH, { fullRule: options.bhRule })
@@ -474,7 +480,8 @@ export class SimHost {
       rate > 0 &&
       steps < this.maxStepsPerTick &&
       this.accumulator >= dt - ACCUMULATOR_EPSILON &&
-      (!timed || this.clock() - start < budgetMs)
+      (!timed || this.clock() - start < budgetMs) &&
+      fateEndOf(region) === null
     ) {
       region.step()
       this.accumulator -= dt
@@ -482,6 +489,10 @@ export class SimHost {
     }
     this.busyMsTotal += this.clock() - start
     this.stepsTotal += steps
+    if (fateEndOf(region) !== null) {
+      this.accumulator = 0
+      return false
+    }
     return rate > 0 && this.accumulator >= dt - ACCUMULATOR_EPSILON
   }
 
@@ -492,7 +503,7 @@ export class SimHost {
 
   msUntilNextStep(): number {
     const rate = clampSpeed(this.speed)
-    if (rate <= 0) {
+    if (rate <= 0 || fateEndOf(this.region) !== null) {
       return Infinity
     }
     return Math.max(0, ((this.region.config.dt - this.accumulator) / rate) * 1000)
@@ -609,6 +620,8 @@ export class SimHost {
     frame.originX = 0
     frame.originY = 0
     frame.hubble = 0
+    frame.scale = 1
+    frame.fateEnd = fateEndOf(this.region)
     if (!this.region.installed.includes(COSMOS_ID) || bangEpoch(this.region) !== 'cosmos') {
       return
     }
@@ -617,5 +630,6 @@ export class SimHost {
     frame.originX = box.lowX
     frame.originY = box.lowY
     frame.hubble = this.region.cosmic?.hubble(this.region.epochTime()) ?? 0
+    frame.scale = this.region.cosmic?.scale(this.region.epochTime()) ?? 1
   }
 }

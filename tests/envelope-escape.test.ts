@@ -86,11 +86,12 @@ function envelopeOf(region: Region, remnantId: number): { mass: number; beyondFi
 }
 
 describe('envelope escape', () => {
+  const original = STELLAR.envelopeEscapes
   beforeAll(() => {
     Object.assign(STELLAR, { envelopeEscapes: true })
   })
   afterAll(() => {
-    Object.assign(STELLAR, { envelopeEscapes: false })
+    Object.assign(STELLAR, { envelopeEscapes: original })
   })
 
   test.each([
