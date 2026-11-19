@@ -94,10 +94,13 @@ const RING_HALF_THICKNESS = 1.5
 const SHOCK_EMIT = 0.4
 const SHELL_EMIT = 0.5
 const FLASH_EMIT = 3
+const FLASH_CORE_CAP_PX = 32
+const FLASH_GLOW_CAP_PX = 40
 const MIN_FILL_RADIUS = 0.75
 const NEBULA_EMIT = 0.05
 const NEBULA_THRESHOLD = 0.9
 const NEBULA_THIN_SALT = 0x6e6562
+const NEBULA_MIN_KEEP = 0.15
 const UINT32_RANGE = 4294967296
 const NEBULA_OCTAVES: readonly { cell: number; weight: number }[] = [
   { cell: 24, weight: 0.6 },
@@ -323,8 +326,8 @@ function drawFlash(
 ): void {
   const radius = e.radius * cam.zoom
   const fade = 1 - p
-  emitDisc(fb, sx, sy, radius, e.color, FLASH_EMIT * fade * fade)
-  const core = radius * fade
+  emitDisc(fb, sx, sy, Math.min(radius, FLASH_GLOW_CAP_PX), e.color, FLASH_EMIT * fade * fade)
+  const core = Math.min(radius, FLASH_CORE_CAP_PX) * fade
   if (core >= MIN_FILL_RADIUS) {
     fillCircle(fb, sx, sy, core, e.color)
   }
@@ -359,6 +362,12 @@ function cloudNoise(px: number, py: number, seed: number): number {
   return sum
 }
 
+/* Once the cloud's screen radius passes the view half-diagonal, dot density falls as H / R, floored so the haze never vanishes. */
+function nebulaHazeKeep(radius: number, width: number, height: number): number {
+  const halfDiagonal = Math.hypot(width, height) / 2
+  return Math.max(NEBULA_MIN_KEEP, Math.min(1, halfDiagonal / radius))
+}
+
 function drawNebula(
   fb: Framebuffer,
   cam: Camera,
@@ -372,6 +381,7 @@ function drawNebula(
   if (radius <= 0) {
     return
   }
+  const thin = Math.min(keep, nebulaHazeKeep(radius, fb.width, fb.height))
   const fade = (1 - p) * (1 - p)
   const ramp = RAMP[e.ramp]
   const reach = Math.ceil(radius)
@@ -384,7 +394,7 @@ function drawNebula(
     for (let px = x0; px <= x1; px++) {
       const dx = px - sx
       const d = Math.sqrt(dx * dx + dy * dy)
-      if (d >= radius || (keep < 1 && hash32(e.seed ^ NEBULA_THIN_SALT, py * fb.width + px) / UINT32_RANGE >= keep)) {
+      if (d >= radius || (thin < 1 && hash32(e.seed ^ NEBULA_THIN_SALT, py * fb.width + px) / UINT32_RANGE >= thin)) {
         continue
       }
       const falloff = 1 - d / radius
