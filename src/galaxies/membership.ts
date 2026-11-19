@@ -1,4 +1,5 @@
 import { isStellar, massWeight } from './cluster'
+import { nearImage } from '../render/period'
 import { MERGE_MIN_MEMBERS, type Galaxy } from './tracker'
 
 export const EASE_MS = 1000
@@ -67,14 +68,14 @@ export class GalaxyFrame {
     return this.drawnTracks
   }
 
-  update(view: FrameBodies, galaxies: readonly Galaxy[], nowMs: number): void {
+  update(view: FrameBodies, galaxies: readonly Galaxy[], nowMs: number, period = 0): void {
     const dtMs = this.elapsedMs(nowMs)
     this.scan(view)
     for (const t of this.tracks.values()) {
       t.active = false
     }
     for (const g of galaxies) {
-      this.gather(view, g)
+      this.gather(view, g, period)
     }
     this.drawnTracks.length = 0
     for (const t of this.tracks.values()) {
@@ -83,7 +84,7 @@ export class GalaxyFrame {
         this.tracks.delete(t.uid)
         continue
       }
-      this.collect(view, t)
+      this.collect(view, t, period)
       if (t.active && t.announced && t.n > 0) {
         this.drawnTracks.push(t)
       }
@@ -134,7 +135,7 @@ export class GalaxyFrame {
     }
   }
 
-  private gather(view: FrameBodies, g: Galaxy): void {
+  private gather(view: FrameBodies, g: Galaxy, period: number): void {
     let t = this.tracks.get(g.uid)
     if (t === undefined) {
       t = new GalaxyTrack(g.uid)
@@ -161,8 +162,8 @@ export class GalaxyFrame {
       const i = this.stellarSrc[k]
       const w = massWeight(view.mass ? view.mass[i] : 0)
       weight += w
-      sx += w * view.x[i]
-      sy += w * view.y[i]
+      sx += w * nearImage(view.x[i], g.cx, period)
+      sy += w * nearImage(view.y[i], g.cy, period)
       massSum += w
       count++
       let slot = t.slots.get(id)
@@ -204,7 +205,7 @@ export class GalaxyFrame {
     t.presence = live > 0 ? presence / live : 0
   }
 
-  private collect(view: FrameBodies, t: GalaxyTrack): void {
+  private collect(view: FrameBodies, t: GalaxyTrack, period: number): void {
     t.px = grow(t.px, t.slots.size)
     t.py = grow(t.py, t.slots.size)
     t.pw = grow(t.pw, t.slots.size)
@@ -219,8 +220,8 @@ export class GalaxyFrame {
       }
       const i = this.stellarSrc[k]
       const ratio = Math.min(RATIO_MAX, Math.max(RATIO_MIN, Math.sqrt(slot.mass / t.meanMass)))
-      t.px[n] = view.x[i]
-      t.py[n] = view.y[i]
+      t.px[n] = nearImage(view.x[i], t.cx, period)
+      t.py[n] = nearImage(view.y[i], t.cy, period)
       t.pw[n] = slot.weight * ratio
       n++
     }

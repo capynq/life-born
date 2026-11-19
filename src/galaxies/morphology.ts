@@ -1,4 +1,5 @@
 import type { GalaxySource } from './cluster'
+import { nearImage } from '../render/period'
 
 export type Morphology = 'DISC' | 'IRREGULAR' | 'ELLIPTICAL'
 export type SizeClass = 'DWARF' | 'STANDARD' | 'GIANT'
@@ -26,7 +27,7 @@ export function sizeClassOf(count: number): SizeClass {
 }
 
 export function shapeOf(
-  source: Pick<GalaxySource, 'x' | 'y' | 'vx' | 'vy' | 'mass'>,
+  source: Pick<GalaxySource, 'x' | 'y' | 'vx' | 'vy' | 'mass' | 'period'>,
   members: readonly number[],
   cx: number,
   cy: number,
@@ -34,14 +35,15 @@ export function shapeOf(
   bulkVy: number,
 ): Shape {
   const n = members.length
+  const period = source.period ?? 0
   let rotSum = 0
   let relSq = 0
   let sxx = 0
   let syy = 0
   let sxy = 0
   for (const i of members) {
-    const rx = source.x[i] - cx
-    const ry = source.y[i] - cy
+    const rx = nearImage(source.x[i], cx, period) - cx
+    const ry = nearImage(source.y[i], cy, period) - cy
     const ux = source.vx[i] - bulkVx
     const uy = source.vy[i] - bulkVy
     sxx += rx * rx

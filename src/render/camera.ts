@@ -4,6 +4,7 @@ import { DRAW_SCALE, minOrbitGapWorld } from '../systems/drawn'
 import { systemReachWorld } from '../systems/reach'
 import type { SystemSpec } from '../systems/types'
 import { clampToFree, type BoxRect } from './edgeClamp'
+import { wrapCoord } from './period'
 
 export const MAX_PX_PER_WORLD_CSS = 300 / DRAW_SCALE
 export const WORLD_RADIUS = scaledExpansion().boundaryRadius
@@ -63,11 +64,29 @@ export class Camera {
   viewH = 0
   minZoom = worldFitZoom(REFERENCE_VIEW_MIN_PX)
   maxZoom = MAX_PX_PER_WORLD_CSS / ART_SCALE
+  period = 0
 
   setView(w: number, h: number): void {
     this.viewW = w
     this.viewH = h
-    this.minZoom = worldFitZoom(Math.min(w, h))
+    this.minZoom = this.fitZoom()
+  }
+
+  setPeriod(period: number): void {
+    if (period === this.period) {
+      return
+    }
+    this.period = period
+    this.minZoom = this.fitZoom()
+  }
+
+  private fitZoom(): number {
+    return this.period > 0 ? Math.max(this.viewW, this.viewH) / this.period : worldFitZoom(Math.min(this.viewW, this.viewH))
+  }
+
+  wrapToBox(originX: number, originY: number, period: number): void {
+    this.x = wrapCoord(this.x, originX, period)
+    this.y = wrapCoord(this.y, originY, period)
   }
 
   worldToScreenX(wx: number): number {

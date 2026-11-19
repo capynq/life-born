@@ -1,5 +1,6 @@
 import { Kind } from '../sim/bodies'
 import { HOLE_STATE } from '../features/smbh'
+import { nearImage } from '../render/period'
 
 export interface HoleSource {
   count: number
@@ -9,6 +10,7 @@ export interface HoleSource {
   y: ArrayLike<number>
   mass: ArrayLike<number>
   holeState: ArrayLike<number>
+  period?: number
 }
 
 export interface HoleGalaxy {
@@ -51,6 +53,7 @@ export function centralHoleFacts(source: HoleSource, galaxy: HoleGalaxy, stellar
   }
   let member: Candidate | undefined
   let near: Candidate | undefined
+  const period = source.period ?? 0
   for (let i = 0; i < source.count; i++) {
     const state = source.holeState[i]
     if (source.kind[i] !== Kind.BlackHole || !isCentralState(state)) {
@@ -60,7 +63,7 @@ export function centralHoleFacts(source: HoleSource, galaxy: HoleGalaxy, stellar
       id: source.id[i],
       mass: source.mass[i],
       state,
-      distance: Math.hypot(source.x[i] - galaxy.cx, source.y[i] - galaxy.cy),
+      distance: Math.hypot(nearImage(source.x[i], galaxy.cx, period) - galaxy.cx, nearImage(source.y[i], galaxy.cy, period) - galaxy.cy),
     }
     if (galaxy.members.has(candidate.id)) {
       if (prefers(candidate, member)) {

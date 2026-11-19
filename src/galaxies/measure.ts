@@ -1,6 +1,7 @@
 import { Kind } from '../sim/bodies'
 import { planetState, systemOfStar, type SystemSpec } from '../systems'
 import { isStellar, massWeight, type GalaxySource } from './cluster'
+import { nearImage } from '../render/period'
 
 export interface LiveGalaxy {
   present: number
@@ -68,6 +69,9 @@ export class LiveMeasure {
     let sy = 0
     let svx = 0
     let svy = 0
+    const period = source.period ?? 0
+    let refX = 0
+    let refY = 0
     for (let i = 0; i < source.count; i++) {
       const id = source.id[i]
       const kind = source.kind[i]
@@ -76,10 +80,14 @@ export class LiveMeasure {
       }
       const mass = source.mass[i]
       const w = massWeight(mass)
+      if (out.present === 0) {
+        refX = source.x[i]
+        refY = source.y[i]
+      }
       out.present++
       weight += w
-      sx += w * source.x[i]
-      sy += w * source.y[i]
+      sx += w * nearImage(source.x[i], refX, period)
+      sy += w * nearImage(source.y[i], refY, period)
       svx += w * source.vx[i]
       svy += w * source.vy[i]
       out.stellarMass += mass

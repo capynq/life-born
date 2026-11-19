@@ -262,8 +262,8 @@ export class GalaxyBorders {
     return this.stats
   }
 
-  update(view: FrameBodies, galaxies: readonly Galaxy[], linkWorld: number, nowMs: number, highlight: number | null): void {
-    this.frame.update(view, galaxies, nowMs)
+  update(view: FrameBodies, galaxies: readonly Galaxy[], linkWorld: number, nowMs: number, highlight: number | null, period = 0): void {
+    this.frame.update(view, galaxies, nowMs, period)
     this.highlight = highlight
     const dtMs = Number.isNaN(this.lastMs) ? 0 : Math.min(MAX_STEP_MS, Math.max(0, nowMs - this.lastMs))
     this.lastMs = nowMs

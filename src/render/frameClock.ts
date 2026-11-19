@@ -1,3 +1,5 @@
+import { wrapDelta } from '../sim/period'
+
 export const MAX_ALPHA = 2
 export const KEY_COUNT = 7
 export const FRAME_MS = 16
@@ -15,6 +17,7 @@ export interface FrameSource {
   id: Uint32Array
   x: Float64Array
   y: Float64Array
+  period?: number
 }
 
 export interface ClockSample {
@@ -33,10 +36,11 @@ interface Keyframe {
   id: Uint32Array
   x: Float64Array
   y: Float64Array
+  period: number
 }
 
 function emptyKey(): Keyframe {
-  return { time: 0, epochTime: 0, count: 0, id: new Uint32Array(0), x: new Float64Array(0), y: new Float64Array(0) }
+  return { time: 0, epochTime: 0, count: 0, id: new Uint32Array(0), x: new Float64Array(0), y: new Float64Array(0), period: 0 }
 }
 
 function grow<T extends Float64Array | Uint32Array>(array: T, n: number): T {
@@ -71,6 +75,7 @@ export class FrameClock {
     key.time = frame.time
     key.epochTime = frame.epochTime
     key.count = frame.count
+    key.period = frame.period ?? 0
     key.id = grow(key.id, frame.count)
     key.x = grow(key.x, frame.count)
     key.y = grow(key.y, frame.count)
@@ -140,8 +145,8 @@ export class FrameClock {
       this.outY.set(from.y.subarray(0, count))
     } else if (sameBodies(from, to) && from.count === latest.count && sameBodies(to, latest)) {
       for (let i = 0; i < count; i++) {
-        this.outX[i] = from.x[i] + (to.x[i] - from.x[i]) * alpha
-        this.outY[i] = from.y[i] + (to.y[i] - from.y[i]) * alpha
+        this.outX[i] = from.period > 0 ? from.x[i] + wrapDelta(to.x[i] - from.x[i], from.period) * alpha : from.x[i] + (to.x[i] - from.x[i]) * alpha
+        this.outY[i] = from.period > 0 ? from.y[i] + wrapDelta(to.y[i] - from.y[i], from.period) * alpha : from.y[i] + (to.y[i] - from.y[i]) * alpha
       }
     } else {
       this.outX.set(latest.x.subarray(0, count))

@@ -14,6 +14,10 @@ export interface FrameData {
   effectiveSpeed: number
   dustCount: number
   dustCap: number
+  /* Expanding box: side L in sim units, 0 when the box is off or not yet in the cosmos epoch; originX/Y is the low corner of the window. */
+  period: number
+  originX: number
+  originY: number
   count: number
   id: Uint32Array
   kind: Uint8Array

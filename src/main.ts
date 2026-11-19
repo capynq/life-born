@@ -44,6 +44,7 @@ import { SceneRenderer, clampedRadiusPx, farZoomOf, starLodAlpha, type BodyMarke
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonWorldOrbitsPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
 import { followStats, type ProbeSample, type ProbeStats } from './render/followProbe'
 import { FrameClock } from './render/frameClock'
+import { ImagedPositions, imagedGalaxies, nearImage } from './render/period'
 import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
 import type { FrameData, WorkerSave } from './worker/protocol'
@@ -529,7 +530,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       const frame = client.latest
       const index = frame ? indexOfId(frame.id, frame.count, id) : -1
       return frame && index >= 0
-        ? { x: frame.x[index], y: frame.y[index], kind: frame.kind[index], sysId: frame.sysId[index], mass: frame.mass[index] }
+        ? { x: nearImage(frame.x[index], camera.x, frame.period), y: nearImage(frame.y[index], camera.y, frame.period), kind: frame.kind[index], sysId: frame.sysId[index], mass: frame.mass[index] }
         : undefined
     },
     hostStarOf: (sysId) => (client.latest ? findHostStar(client.latest, sysId) : undefined),
@@ -1094,11 +1095,11 @@ function start(plan: BootPlan, env: StartEnv): void {
     return index < 0 || !frame ? bodyId : hostSystemId(frame, index)
   }
 
-  const plainView = (frame: FrameData): BodyView => ({
+  const viewOf = (frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>): BodyView => ({
     count: frame.count,
     kind: frame.kind,
-    x: frame.x,
-    y: frame.y,
+    x: xs,
+    y: ys,
     radius: frame.radius,
     mass: frame.mass,
     id: frame.id,
@@ -1129,33 +1130,19 @@ function start(plan: BootPlan, env: StartEnv): void {
     }
   }
 
+  const viewImages = new ImagedPositions()
   const renderFrame = (frame: FrameData, at: number): RenderFrame => {
     const sample = clock.sample(at)
-    if (sample === null || sample.count !== frame.count) {
-      return { view: plainView(frame), epochTime: frame.epochTime, alpha: 1 }
+    const live = sample !== null && sample.count === frame.count
+    const xs = sample !== null && live ? sample.x : frame.x
+    const ys = sample !== null && live ? sample.y : frame.y
+    const epochTime = sample !== null && live ? sample.epochTime : frame.epochTime
+    const alpha = sample !== null && live ? sample.alpha : 1
+    if (frame.period > 0) {
+      viewImages.take(frame.count, xs, ys, camera.x, camera.y, frame.period)
+      return { view: viewOf(frame, viewImages.x, viewImages.y), epochTime, alpha }
     }
-    return {
-      view: {
-        count: frame.count,
-        kind: frame.kind,
-        x: sample.x,
-        y: sample.y,
-        radius: frame.radius,
-        mass: frame.mass,
-        id: frame.id,
-        flags: frame.flags,
-        life: frame.life,
-        sysId: frame.sysId,
-        sysMask: frame.sysMask,
-        sysCut: frame.sysCut,
-        pairStage: frame.pairStage,
-        pairMassA: frame.pairMassA,
-        pairMassB: frame.pairMassB,
-        pairSep: frame.pairSep,
-      },
-      epochTime: sample.epochTime,
-      alpha: sample.alpha,
-    }
+    return { view: viewOf(frame, xs, ys), epochTime, alpha }
   }
 
   const hitAt = (view: BodyView, frame: FrameData, ax: number, ay: number, at: number, time: number, touch = false): PickHit | null =>
@@ -1687,6 +1674,10 @@ function start(plan: BootPlan, env: StartEnv): void {
   const nextHabitableWorld = (): void => {
     const frame = client.latest
     const candidates: readonly WorldCandidate[] = frame && frame.epoch === 'cosmos' ? habitability.candidates(frame, worldCandidates) : []
+    for (const c of candidates) {
+      c.x = nearImage(c.x, camera.x, frame ? frame.period : 0)
+      c.y = nearImage(c.y, camera.y, frame ? frame.period : 0)
+    }
     const pick = worldCycle.next(candidates, camera.x, camera.y)
     if (pick === null) {
       toasts.hint(NO_HABITABLE_WORLDS)
@@ -2204,13 +2195,18 @@ function start(plan: BootPlan, env: StartEnv): void {
     let systemTime = 0
     let renderAlpha = 1
     if (frame) {
+      if (frame.period > 0 && !glide.active && !closeGlide.active && !selection.following && (galaxySel === null || !galaxySel.following)) {
+        camera.wrapToBox(frame.originX, frame.originY, frame.period)
+      }
+      camera.setPeriod(frame.period)
       const rendered = renderFrame(frame, at)
       view = rendered.view
       systemTime = rendered.epochTime
       renderAlpha = rendered.alpha
       drawn = { pick: snapshotForPick(view, frame), at, systemTime }
     }
-    scene.borders.update(view, galaxies.list, galaxies.linkWorld, at, galaxySel?.uid ?? galaxyLabels.hovered)
+    const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
+    scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxySel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxySel !== null && galaxySel.following
     if ((!selection.following && !galaxyFollowing) || glide.active) {
       followCentre.release()
@@ -2452,7 +2448,7 @@ function start(plan: BootPlan, env: StartEnv): void {
         )
         if (galaxySel.following && !glide.active) {
           const anchor = scene.borders.anchorOf(galaxySel.uid)
-          followCentre.follow(`g${galaxySel.uid}`, anchor?.x ?? galaxyNow.x, anchor?.y ?? galaxyNow.y, camera, at)
+          followCentre.follow(`g${galaxySel.uid}`, anchor?.x ?? nearImage(galaxyNow.x, camera.x, frame?.period ?? 0), anchor?.y ?? nearImage(galaxyNow.y, camera.y, frame?.period ?? 0), camera, at)
         }
       } else if (selection.id !== null && status === 'absorbed') {
         card.showEnded(endedStatusText(endingOfSelection()))
@@ -2578,7 +2574,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       planetHighlight: overlayPrefs.enabled,
       singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,
       bang: bangFx.look(at, Math.min(artW, artH)) ?? undefined,
-      galaxies: galaxies.list,
+      galaxies: galaxiesImaged,
     }
     const focusBody = selection.followsBody && frame ? (closeBody ?? bodyOfSelection()) : null
     focusScreen =
@@ -2596,7 +2592,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     }
     systemLabels.update(scene.systemLabels)
     const farGlows = starLodAlpha(camera.zoom, farZoomOf(galaxies.list)) < 1
-    galaxyLabels.update(layoutGalaxyLabels(galaxies.list, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null, galaxyAvoid(at), farGlows), galaxySel?.uid ?? null)
+    galaxyLabels.update(layoutGalaxyLabels(galaxiesImaged, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null, galaxyAvoid(at), farGlows), galaxySel?.uid ?? null)
     toasts.push(planetToasts.observe(scene.systemVisibility))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))
@@ -2754,8 +2750,8 @@ function start(plan: BootPlan, env: StartEnv): void {
           x: camera.x,
           y: camera.y,
           zoom: camera.zoom,
-          bodyX: at >= 0 && frame ? frame.x[at] : NaN,
-          bodyY: at >= 0 && frame ? frame.y[at] : NaN,
+          bodyX: at >= 0 && frame ? nearImage(frame.x[at], camera.x, frame.period) : NaN,
+          bodyY: at >= 0 && frame ? nearImage(frame.y[at], camera.y, frame.period) : NaN,
           artScale: ART_SCALE,
           following: selection.following,
           followsBody: selection.followsBody,
@@ -2837,8 +2833,8 @@ function start(plan: BootPlan, env: StartEnv): void {
           if (frame.kind[i] !== Kind.Star) {
             continue
           }
-          const sx = camera.worldToScreenX(frame.x[i]) - cx
-          const sy = camera.worldToScreenY(frame.y[i]) - cy
+          const sx = camera.worldToScreenX(nearImage(frame.x[i], camera.x, frame.period)) - cx
+          const sy = camera.worldToScreenY(nearImage(frame.y[i], camera.y, frame.period)) - cy
           stars.push({ index: i, dist: Math.hypot(sx, sy) })
         }
         stars.sort((a, b) => a.dist - b.dist)
@@ -2869,8 +2865,8 @@ function start(plan: BootPlan, env: StartEnv): void {
         }
         cancelMotion()
         returnPose = camera.pose()
-        camera.x = frame.x[chosen.index]
-        camera.y = frame.y[chosen.index]
+        camera.x = nearImage(frame.x[chosen.index], camera.x, frame.period)
+        camera.y = nearImage(frame.y[chosen.index], camera.y, frame.period)
         const frameSpec = systemOfStar(params.seed, hostSystemId(frame, chosen.index))
         camera.zoom = camera.systemFrameZoom(frameSpec)
         if (moon) {
@@ -2898,8 +2894,8 @@ function start(plan: BootPlan, env: StartEnv): void {
         }
         cancelMotion()
         returnPose = camera.pose()
-        camera.x = largest.cx
-        camera.y = largest.cy
+        camera.x = nearImage(largest.cx, camera.x, client.latest?.period ?? 0)
+        camera.y = nearImage(largest.cy, camera.y, client.latest?.period ?? 0)
         camera.zoom = galaxyFitZoom(largest.radius)
         selectGalaxyUid(largest.uid)
         return largest.name

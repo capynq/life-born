@@ -5,7 +5,7 @@ import { STAR_GROWTH_ID } from '../features/accretion'
 import { bangEpoch } from '../features/bang'
 import { cosmicBangFeature } from '../features/bang/cosmic'
 import { collisionsFeature } from '../features/collisions'
-import { cosmosBangFeature, cosmosFeature } from '../features/cosmos'
+import { COSMOS_ID, cosmosBangFeature, cosmosFeature, cosmosState } from '../features/cosmos'
 import { coolingFeature } from '../features/cooling'
 import { dustCap, dustCapFeature } from '../features/dustCap'
 import type { Feature } from '../engine/feature'
@@ -250,6 +250,9 @@ function allocateFrame(capacity: number): FrameData {
     effectiveSpeed: 0,
     dustCount: 0,
     dustCap: 0,
+    period: 0,
+    originX: 0,
+    originY: 0,
     count: 0,
     events: [],
     halos: new Float32Array(0),
@@ -597,5 +600,19 @@ export class SimHost {
     }
     frame.dustCount = dust
     frame.dustCap = dustCap(this.region)
+    this.fillBox(frame)
+  }
+
+  private fillBox(frame: FrameData): void {
+    frame.period = 0
+    frame.originX = 0
+    frame.originY = 0
+    if (!this.region.installed.includes(COSMOS_ID) || bangEpoch(this.region) !== 'cosmos') {
+      return
+    }
+    const box = cosmosState(this.region).box
+    frame.period = box.size
+    frame.originX = box.lowX
+    frame.originY = box.lowY
   }
 }
