@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { DEFAULT_GOLDEN } from '../src/save/format'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { SimHost } from '../src/worker/simHost'
 
@@ -18,7 +19,7 @@ function bodyHashAfter(seed: number, steps: number): string {
 
 describe('default universe golden, central cap, birth mass and binaries on', () => {
   test('seed 2, bang at step 0, 300 sim-s (9,000 steps) pins the exact body state', () => {
-    expect(bodyHashAfter(2, SHORT_STEPS)).toBe('c87498457357b741')
+    expect(bodyHashAfter(2, SHORT_STEPS)).toBe(DEFAULT_GOLDEN)
   }, 60_000)
 
   test.skipIf(!LONG)('seed 1, bang at step 0, 1200 sim-s pins the exact body state', () => {

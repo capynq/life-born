@@ -1,0 +1,55 @@
+import { BINARY, HALOS, SMBH, STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
+import { parseBhRule, parseBinaries, parseBirthMass, parseEnvelope, parseHalos, parseParams, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
+import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
+
+export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord }
+
+export function configUniverseDefaults(): UniverseOptions {
+  return {
+    scale: WORLD_SCALE_DEFAULT,
+    voidContrast: VOID_CONTRAST_DEFAULT,
+    binaries: BINARY.enabled,
+    halos: HALOS.enabled,
+    smbh: SMBH.enabled,
+    keepBirthMass: STAR_GROWTH.keepBirthMass,
+    envelopeEscapes: STELLAR.envelopeEscapes,
+    bhRule: SMBH.fullRule,
+    spin: null,
+  }
+}
+
+export function optionsFromSearch(search: string, defaults: UniverseOptions): UniverseOptions {
+  const world = parseWorldParams(search)
+  const halos = parseHalos(search)
+  return {
+    scale: world.scale,
+    voidContrast: world.voidContrast,
+    binaries: parseBinaries(search) ?? defaults.binaries,
+    halos: halos ?? defaults.halos,
+    smbh: parseSmbh(search) ?? halos ?? defaults.smbh,
+    keepBirthMass: parseBirthMass(search) ?? defaults.keepBirthMass,
+    envelopeEscapes: parseEnvelope(search) ?? defaults.envelopeEscapes,
+    bhRule: parseBhRule(search) ?? defaults.bhRule,
+    spin: parseSpin(search) ?? defaults.spin,
+  }
+}
+
+function newest(index: readonly SaveIndexEntry[]): SaveIndexEntry | null {
+  return [...index].sort((a, b) => b.savedAt - a.savedAt)[0] ?? null
+}
+
+export function saveOffer(search: string, index: readonly SaveIndexEntry[], defaults: UniverseOptions): SaveIndexEntry | null {
+  const params = parseParams(search, () => Number.NaN)
+  if (params.lab !== null || params.autobang || new URLSearchParams(search).get('resume') === '0') {
+    return null
+  }
+  if (Number.isNaN(params.seed)) {
+    return newest(index)
+  }
+  const key = universeKey(params.seed, optionsFromSearch(search, defaults))
+  return index.find((entry) => entry.key === key) ?? null
+}
+
+export function isLoadable(entry: SaveIndexEntry): boolean {
+  return entry.format === SAVE_FORMAT && entry.fingerprint === SIM_FINGERPRINT
+}

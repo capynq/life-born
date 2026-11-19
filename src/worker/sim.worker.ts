@@ -1,6 +1,6 @@
 import { defaultHelperCount } from '../sim/gravityPool'
-import { frameTransferables, type FromWorker, type ToWorker } from './protocol'
-import { SimHost, startTickLoop } from './simHost'
+import { frameTransferables, saveTransferables, type FromWorker, type ToWorker } from './protocol'
+import { openSimHost, SimHost, startTickLoop } from './simHost'
 
 const scope = self as unknown as {
   postMessage(message: FromWorker, transfer: Transferable[]): void
@@ -11,12 +11,12 @@ let host: SimHost | null = null
 const buffered: ToWorker[] = []
 
 function post(message: FromWorker): void {
-  const transfer = message.type === 'frame' ? frameTransferables(message.frame) : []
+  const transfer = message.type === 'frame' ? frameTransferables(message.frame) : message.type === 'saved' ? saveTransferables(message.save) : []
   scope.postMessage(message, transfer)
 }
 
 function start(init: Extract<ToWorker, { type: 'init' }>): void {
-  const created = new SimHost({
+  const opened = openSimHost({
     seed: init.seed,
     world: init.world,
     threads: init.threads ?? defaultHelperCount(),
@@ -27,15 +27,28 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     keepBirthMass: init.keepBirthMass,
     envelopeEscapes: init.envelopeEscapes,
     bhRule: init.bhRule,
+    resume: init.resume,
+    autosaveMs: init.autosaveMs,
   })
+  if (!opened.ok) {
+    post({ type: 'resumeFailed', reason: opened.reason })
+    return
+  }
+  const created = opened.host
   host = created
   for (const message of buffered.splice(0)) {
     created.handle(message)
   }
-  post({ type: 'ready', seed: init.seed })
-  startTickLoop(created, ({ frame, events, stats }) => {
-    post({ type: 'frame', frame, events, stats })
-  })
+  post({ type: 'ready', seed: init.seed, resumed: init.resume !== undefined })
+  startTickLoop(
+    created,
+    ({ frame, events, stats }) => {
+      post({ type: 'frame', frame, events, stats })
+    },
+    (save) => {
+      post({ type: 'saved', save })
+    },
+  )
 }
 
 scope.onmessage = (event: MessageEvent<ToWorker>): void => {

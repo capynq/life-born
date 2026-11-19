@@ -2,8 +2,8 @@ import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import { FeedQueue, type FeedRecord } from './feed'
-import { frameTransferables, type BlackHoleRule, type FrameData, type FrameStats, type FromWorker, type ToWorker, type WorldParams } from './protocol'
-import { SimHost, startTickLoop, type TickLoop } from './simHost'
+import { frameTransferables, type BlackHoleRule, type FrameData, type FrameStats, type FromWorker, type ResumeState, type ToWorker, type WorkerSave, type WorldParams } from './protocol'
+import { openSimHost, startTickLoop, type TickLoop } from './simHost'
 
 interface Transport {
   send(message: ToWorker, transfer: ArrayBuffer[]): void
@@ -26,8 +26,14 @@ export interface SimInitOptions {
   bhRule?: BlackHoleRule
 }
 
-export function initMessage(seed: number, options: SimInitOptions): Extract<ToWorker, { type: 'init' }> {
-  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries, halos: options.halos, smbh: options.smbh, keepBirthMass: options.keepBirthMass, envelopeEscapes: options.envelopeEscapes, bhRule: options.bhRule }
+export interface SimCreateOptions extends SimInitOptions {
+  inline?: boolean
+  resume?: ResumeState
+  autosaveMs?: number
+}
+
+export function initMessage(seed: number, options: SimCreateOptions): Extract<ToWorker, { type: 'init' }> {
+  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries, halos: options.halos, smbh: options.smbh, keepBirthMass: options.keepBirthMass, envelopeEscapes: options.envelopeEscapes, bhRule: options.bhRule, resume: options.resume, autosaveMs: options.autosaveMs }
 }
 
 function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
@@ -50,10 +56,24 @@ function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
 
 function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
   return (onMessage) => {
-    const host = new SimHost({ seed: init.seed, world: init.world, binaries: init.binaries, halos: init.halos, smbh: init.smbh, keepBirthMass: init.keepBirthMass, envelopeEscapes: init.envelopeEscapes, bhRule: init.bhRule })
-    const loop: TickLoop = startTickLoop(host, ({ frame, events, stats }) => {
-      onMessage({ type: 'frame', frame, events, stats })
-    })
+    const opened = openSimHost({ seed: init.seed, world: init.world, binaries: init.binaries, halos: init.halos, smbh: init.smbh, keepBirthMass: init.keepBirthMass, envelopeEscapes: init.envelopeEscapes, bhRule: init.bhRule, resume: init.resume, autosaveMs: init.autosaveMs })
+    if (!opened.ok) {
+      const reason = opened.reason
+      queueMicrotask(() => {
+        onMessage({ type: 'resumeFailed', reason })
+      })
+      return { send() {}, dispose() {} }
+    }
+    const { host } = opened
+    const loop: TickLoop = startTickLoop(
+      host,
+      ({ frame, events, stats }) => {
+        onMessage({ type: 'frame', frame, events, stats })
+      },
+      (save) => {
+        onMessage({ type: 'saved', save })
+      },
+    )
     return {
       send(message) {
         host.handle(message)
@@ -66,7 +86,7 @@ function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
 }
 
 export class SimClient {
-  static create(seed: number, options: SimInitOptions & { inline?: boolean } = {}): SimClient {
+  static create(seed: number, options: SimCreateOptions = {}): SimClient {
     const init = initMessage(seed, options)
     if (!options.inline && typeof Worker !== 'undefined') {
       try {
@@ -84,6 +104,8 @@ export class SimClient {
   stats: FrameStats = EMPTY_STATS
   onFrame: ((frame: FrameData) => void) | null = null
   onFeed: ((records: readonly FeedRecord[]) => void) | null = null
+  onSave: ((save: WorkerSave) => void) | null = null
+  onResumeFailed: ((reason: string) => void) | null = null
 
   private readonly transport: Transport
   private readonly queuedEvents: SimEvent[] = []
@@ -117,15 +139,40 @@ export class SimClient {
     return this.feed.peek()
   }
 
+  requestSave(): void {
+    this.transport.send({ type: 'save' }, [])
+  }
+
+  setAutosave(ms: number): void {
+    this.transport.send({ type: 'autosave', ms }, [])
+  }
+
   dispose(): void {
     this.disposed = true
     this.transport.dispose()
   }
 
   private receive(message: FromWorker): void {
-    if (this.disposed || message.type !== 'frame') {
+    if (this.disposed) {
       return
     }
+    switch (message.type) {
+      case 'frame':
+        this.receiveFrame(message)
+        return
+      case 'saved':
+        this.onSave?.(message.save)
+        return
+      case 'resumeFailed':
+        this.dispose()
+        this.onResumeFailed?.(message.reason)
+        return
+      case 'ready':
+        return
+    }
+  }
+
+  private receiveFrame(message: Extract<FromWorker, { type: 'frame' }>): void {
     const previous = this.latest
     this.latest = message.frame
     this.latestReceivedAt = performance.now()

@@ -23,7 +23,7 @@ import { fuelOf } from '../features/stellarFuel'
 import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
 import { Kind } from '../sim/bodies'
 import { MAX_SPEED } from '../speedLadder'
-import type { FrameData, FrameStats, ToWorker, WorldParams } from './protocol'
+import type { FrameData, FrameStats, ResumeState, ToWorker, WorkerSave, WorldParams } from './protocol'
 
 export interface GameRegionOptions {
   disable?: string[]
@@ -107,6 +107,21 @@ export interface SimHostOptions {
   keepBirthMass?: boolean
   envelopeEscapes?: boolean
   bhRule?: 'vent' | 'decline'
+  resume?: ResumeState
+  autosaveMs?: number
+}
+
+export type OpenedHost = { ok: true; host: SimHost } | { ok: false; reason: string }
+
+export function openSimHost(options: SimHostOptions): OpenedHost {
+  if (options.resume === undefined) {
+    return { ok: true, host: new SimHost(options) }
+  }
+  try {
+    return { ok: true, host: new SimHost(options) }
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) }
+  }
 }
 
 export interface TickResult {
@@ -147,6 +162,8 @@ const FRAME_HZ = 60
 const FAST_FRAME_HZ = 30
 const FAST_FRAME_ABOVE = 16
 const SLICE_MS = 8
+const SAVE_MIN_SIM_S = 30
+const COLLISIONS_STATE = 'collisions'
 
 export class Smoother {
   private value: number | null = null
@@ -231,7 +248,7 @@ function frameIntervalMs(speed: number): number {
   return 1000 / (speed > FAST_FRAME_ABOVE ? FAST_FRAME_HZ : FRAME_HZ)
 }
 
-export function startTickLoop(host: SimHost, emit: (result: TickResult) => void): TickLoop {
+export function startTickLoop(host: SimHost, emit: (result: TickResult) => void, emitSave?: (save: WorkerSave) => void): TickLoop {
   const channel = typeof MessageChannel === 'undefined' ? null : new MessageChannel()
   let timer: ReturnType<typeof setTimeout> | null = null
   let stopped = false
@@ -258,9 +275,13 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void)
     last = now
     const backlog = host.advance(realMs, SLICE_MS)
     const postedAt = performance.now()
-    if (now >= nextFrameAt) {
+    const saving = emitSave !== undefined && host.wantsSave(postedAt)
+    if (saving || now >= nextFrameAt) {
       emit(host.snapshot(postedAt))
       nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed), now)
+    }
+    if (saving) {
+      emitSave(host.takeSave(postedAt))
     }
     if (backlog) {
       yieldNow()
@@ -309,6 +330,10 @@ export class SimHost {
   private postedSimTime = 0
   private readonly pool: FrameData[] = []
   private readonly jetLastAt = new Map<number, number>()
+  saveRequested = false
+  autosaveMs = 0
+  private lastSaveAt = Number.NEGATIVE_INFINITY
+  private lastSaveSteps = -1
 
   constructor(options: SimHostOptions) {
     this.maxStepsPerTick = options.maxStepsPerTick ?? MAX_STEPS_PER_TICK
@@ -328,6 +353,53 @@ export class SimHost {
     })
     if (options.bhRule !== undefined) {
       Object.assign(SMBH, { fullRule: options.bhRule })
+    }
+    this.autosaveMs = Math.max(0, options.autosaveMs ?? 0)
+    if (options.resume !== undefined) {
+      this.restoreFrom(options.resume)
+    }
+  }
+
+  private restoreFrom(resume: ResumeState): void {
+    const expected = Object.keys(this.region.snapshot().components).sort()
+    const given = Object.keys(resume.snapshot.components).sort()
+    if (expected.join() !== given.join()) {
+      throw new Error(`save feature components [${given.join(', ')}] differ from this universe [${expected.join(', ')}]`)
+    }
+    this.region.restore(resume.snapshot)
+    for (const [id, at] of resume.host.jetLastAt) {
+      this.jetLastAt.set(id, at)
+    }
+  }
+
+  saveEligible(): boolean {
+    return bangEpoch(this.region) === 'cosmos' && this.region.time >= SAVE_MIN_SIM_S
+  }
+
+  wantsSave(atMs: number): boolean {
+    if (!this.saveEligible()) {
+      this.saveRequested = false
+      return false
+    }
+    if (this.saveRequested) {
+      return true
+    }
+    return this.autosaveMs > 0 && atMs - this.lastSaveAt >= this.autosaveMs && this.region.steps > this.lastSaveSteps
+  }
+
+  takeSave(atMs: number = this.clock()): WorkerSave {
+    const { region } = this
+    const snapshot = region.snapshot()
+    delete snapshot.featureState[COLLISIONS_STATE]
+    this.saveRequested = false
+    this.lastSaveAt = atMs
+    this.lastSaveSteps = region.steps
+    return {
+      snapshot,
+      host: { jetLastAt: [...this.jetLastAt] },
+      steps: region.steps,
+      time: region.time,
+      epochTime: region.epochTime(),
     }
   }
 
@@ -351,6 +423,12 @@ export class SimHost {
         if (this.pool.length < FRAME_POOL_LIMIT) {
           this.pool.push(message.frame)
         }
+        return
+      case 'save':
+        this.saveRequested = true
+        return
+      case 'autosave':
+        this.autosaveMs = Math.max(0, message.ms)
         return
       case 'init':
         return

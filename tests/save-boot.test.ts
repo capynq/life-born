@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'bun:test'
+import { configUniverseDefaults, isLoadable, saveOffer } from '../src/save/boot'
+import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type UniverseOptions } from '../src/save/format'
+
+const DEFAULTS: UniverseOptions = configUniverseDefaults()
+
+function entryFor(seed: number, savedAt: number, options: UniverseOptions = DEFAULTS, overrides: Partial<SaveIndexEntry> = {}): SaveIndexEntry {
+  return {
+    key: universeKey(seed, options),
+    seed,
+    options,
+    savedAt,
+    steps: 9000,
+    format: SAVE_FORMAT,
+    fingerprint: SIM_FINGERPRINT,
+    summary: { simTime: 300, epochTime: 300, stars: 10, galaxies: 1, habitable: 0, yourStars: 0, heading: 'h' },
+    ...overrides,
+  }
+}
+
+describe('save boot offers', () => {
+  test('a bare URL offers the newest save', () => {
+    const older = entryFor(5, 1)
+    const newer = entryFor(9, 2)
+    expect(saveOffer('', [older, newer], DEFAULTS)).toEqual(newer)
+    expect(saveOffer('', [], DEFAULTS)).toBeNull()
+  })
+
+  test('a seed URL offers only its own universe', () => {
+    const two = entryFor(2, 1)
+    const seven = entryFor(7, 2)
+    const index = [seven, two]
+    expect(saveOffer('?seed=7', index, DEFAULTS)).toEqual(seven)
+    expect(saveOffer('?seed=3', index, DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&halos=1', index, DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&halos=0', index, DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&halos=0&smbh=1', index, DEFAULTS)).toEqual(two)
+  })
+
+  test('labs, autobang and resume=0 never offer', () => {
+    const index = [entryFor(2, 1)]
+    expect(saveOffer('?lab=bench', index, DEFAULTS)).toBeNull()
+    expect(saveOffer('?autobang=1', index, DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&autobang=1', index, DEFAULTS)).toBeNull()
+    expect(saveOffer('?resume=0', index, DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&resume=0', index, DEFAULTS)).toBeNull()
+  })
+
+  test('a save with another fingerprint or format is not loadable', () => {
+    expect(isLoadable(entryFor(2, 1))).toBe(true)
+    expect(isLoadable(entryFor(2, 1, DEFAULTS, { fingerprint: 'another-build' }))).toBe(false)
+    expect(isLoadable(entryFor(2, 1, DEFAULTS, { format: SAVE_FORMAT + 1 }))).toBe(false)
+  })
+})

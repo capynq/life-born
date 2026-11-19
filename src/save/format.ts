@@ -1,4 +1,11 @@
+import type { Snapshot } from '../engine/snapshot'
+import type { NameBookState } from '../names/book'
 import { hash32 } from '../sim/rng'
+import type { FeedRecord } from '../worker/feed'
+import type { HostSaveState } from '../worker/protocol'
+import type { AwayTally } from './away'
+
+export const SAVE_FORMAT = 1
 
 export const DEFAULT_GOLDEN = 'c87498457357b741'
 export const HALOS_OFF_GOLDEN = 'ce3fdfd8fccc515c'
@@ -43,3 +50,45 @@ export function universeKey(seed: number, options: UniverseOptions): string {
   }
   return `${seed}.${hashText(JSON.stringify(canonical)).toString(16).padStart(8, '0')}`
 }
+
+export interface SaveSummary {
+  simTime: number
+  epochTime: number
+  stars: number
+  galaxies: number
+  habitable: number
+  yourStars: number
+  heading: string
+}
+
+export interface SaveIndexEntry {
+  key: string
+  seed: number
+  options: UniverseOptions
+  savedAt: number
+  steps: number
+  format: number
+  fingerprint: string
+  summary: SaveSummary
+}
+
+export function entryOf(record: SaveRecord): SaveIndexEntry {
+  const { key, seed, options, savedAt, steps, format, fingerprint, summary } = record
+  return { key, seed, options, savedAt, steps, format, fingerprint, summary }
+}
+
+export interface PageState {
+  names: NameBookState
+  pendingFeed: FeedRecord[]
+  away: AwayTally
+  lastSeen: { steps: number; simTime: number; wallMs: number }
+  view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean }
+}
+
+export interface SaveRecord extends SaveIndexEntry {
+  snapshot: Snapshot
+  host: HostSaveState
+  page: PageState
+}
+
+export const migrations: Record<number, (old: unknown) => unknown> = {}

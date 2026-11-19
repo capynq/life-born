@@ -1,5 +1,6 @@
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
+import type { Snapshot } from '../engine/snapshot'
 import type { FeedRecord } from './feed'
 
 export type Epoch = 'singularity' | 'inflation' | 'cosmos'
@@ -55,15 +56,36 @@ export interface WorldParams {
   voidContrast: number
 }
 
+export interface HostSaveState {
+  jetLastAt: [number, number][]
+}
+
+export interface ResumeState {
+  snapshot: Snapshot
+  host: HostSaveState
+}
+
+export interface WorkerSave {
+  snapshot: Snapshot
+  host: HostSaveState
+  steps: number
+  time: number
+  epochTime: number
+}
+
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }
+  | { type: 'save' }
+  | { type: 'autosave'; ms: number }
 
 export type FromWorker =
-  | { type: 'ready'; seed: number }
+  | { type: 'ready'; seed: number; resumed: boolean }
   | { type: 'frame'; frame: FrameData; events: SimEvent[]; stats: FrameStats }
+  | { type: 'saved'; save: WorkerSave }
+  | { type: 'resumeFailed'; reason: string }
 
 export function frameTransferables(frame: FrameData): ArrayBuffer[] {
   const views: ArrayBufferView[] = [
@@ -92,6 +114,14 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {
     buffers.add(view.buffer as ArrayBuffer)
+  }
+  return Array.from(buffers)
+}
+
+export function saveTransferables(save: WorkerSave): ArrayBuffer[] {
+  const buffers = new Set<ArrayBuffer>()
+  for (const column of Object.values(save.snapshot.bodies.arrays)) {
+    buffers.add(column.buffer as ArrayBuffer)
   }
   return Array.from(buffers)
 }

@@ -1,0 +1,138 @@
+import { describe, expect, test } from 'bun:test'
+import { serialize } from 'node:v8'
+import { bodyStateHash } from '../src/sim/stateHash'
+import type { WorkerSave } from '../src/worker/protocol'
+import { openSimHost, SimHost, startTickLoop } from '../src/worker/simHost'
+
+const SEED = 2
+const SAVE_STEP = 3000
+const RESUME_STEP = 3900
+const FULL_STEP = 9000
+const TIMEOUT = 120_000
+
+function bangedHost(options: { binaries?: boolean } = {}): SimHost {
+  const host = new SimHost({ seed: SEED, threads: 0, binaries: options.binaries })
+  host.handle({ type: 'command', command: { type: 'bang' } })
+  return host
+}
+
+function runTo(host: SimHost, steps: number): void {
+  while (host.region.steps < steps) {
+    host.region.step()
+  }
+}
+
+function resumeFrom(save: WorkerSave): SimHost {
+  return new SimHost({ seed: SEED, threads: 0, resume: { snapshot: save.snapshot, host: save.host } })
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function until(condition: () => boolean, limitMs: number): Promise<void> {
+  const started = performance.now()
+  while (!condition()) {
+    if (performance.now() - started > limitMs) {
+      throw new Error('condition not reached in time')
+    }
+    await sleep(5)
+  }
+}
+
+describe('resume is exact', () => {
+  test('a lean save at step 3,000 continued 900 steps matches the uninterrupted hash', () => {
+    const straight = bangedHost()
+    runTo(straight, RESUME_STEP)
+    const expected = bodyStateHash(straight.region.bodies)
+
+    const live = bangedHost()
+    runTo(live, SAVE_STEP)
+    const save = live.takeSave(0)
+    runTo(live, RESUME_STEP)
+    expect(bodyStateHash(live.region.bodies)).toBe(expected)
+
+    const resumed = resumeFrom(save)
+    expect(resumed.region.steps).toBe(SAVE_STEP)
+    runTo(resumed, RESUME_STEP)
+    expect(bodyStateHash(resumed.region.bodies)).toBe(expected)
+  }, TIMEOUT)
+
+  test('the same holds through a structured-clone round trip into a new SimHost', () => {
+    const straight = bangedHost()
+    runTo(straight, RESUME_STEP)
+    const expected = bodyStateHash(straight.region.bodies)
+
+    const live = bangedHost()
+    runTo(live, SAVE_STEP)
+    const copy = structuredClone(live.takeSave(0))
+    const resumed = new SimHost({ seed: SEED, threads: 0, resume: { snapshot: copy.snapshot, host: copy.host } })
+    runTo(resumed, RESUME_STEP)
+    expect(bodyStateHash(resumed.region.bodies)).toBe(expected)
+  }, TIMEOUT)
+
+  test('the lean snapshot has no collisions state and is under 2 MB at 9,000 steps', () => {
+    const host = bangedHost()
+    runTo(host, FULL_STEP)
+    const save = host.takeSave(0)
+    expect(Object.hasOwn(save.snapshot.featureState, 'collisions')).toBe(false)
+    expect(Object.hasOwn(host.region.featureState, 'collisions')).toBe(true)
+    expect(serialize(save.snapshot).byteLength).toBeLessThan(2 * 1024 * 1024)
+  }, TIMEOUT)
+
+  test('a save is emitted right after a frame with the same step', async () => {
+    const host = bangedHost()
+    let guard = 0
+    while (!host.saveEligible() && guard++ < 60_000) {
+      host.region.step()
+    }
+    expect(host.saveEligible()).toBe(true)
+
+    const order: string[] = []
+    let frameSteps = -1
+    let saveSteps = -2
+    let frameBeforeSave = -3
+    const loop = startTickLoop(
+      host,
+      (result) => {
+        order.push('frame')
+        frameSteps = result.frame.steps
+      },
+      (save) => {
+        order.push('save')
+        saveSteps = save.steps
+        frameBeforeSave = frameSteps
+      },
+    )
+    host.handle({ type: 'save' })
+    await until(() => order.includes('save'), 10_000)
+    loop.stop()
+    expect(order[order.indexOf('save') - 1]).toBe('frame')
+    expect(saveSteps).toBe(frameBeforeSave)
+    expect(order.filter((name) => name === 'save')).toHaveLength(1)
+  }, TIMEOUT)
+
+  test('no save before the bang or before 30 sim-seconds', () => {
+    const fresh = new SimHost({ seed: SEED, threads: 0 })
+    fresh.handle({ type: 'save' })
+    expect(fresh.wantsSave(0)).toBe(false)
+
+    const early = bangedHost()
+    runTo(early, 600)
+    expect(early.region.time).toBeLessThan(30)
+    early.handle({ type: 'save' })
+    expect(early.wantsSave(0)).toBe(false)
+    expect(early.saveRequested).toBe(false)
+  }, TIMEOUT)
+
+  test('a snapshot from other feature switches reports resumeFailed', () => {
+    const host = bangedHost({ binaries: true })
+    runTo(host, 300)
+    const save = host.takeSave(0)
+    const opened = openSimHost({ seed: SEED, threads: 0, binaries: false, resume: { snapshot: save.snapshot, host: save.host } })
+    expect(opened.ok).toBe(false)
+    if (!opened.ok) {
+      expect(opened.reason).toContain('binary')
+    }
+  }, TIMEOUT)
+})
