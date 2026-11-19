@@ -78,3 +78,22 @@ export function shapeOf(
 export function morphLabel(morph: Morphology, size: SizeClass): string {
   return `${size} ${morph}`
 }
+
+export const MORPH_WINS = 3
+
+export interface MorphTrack {
+  morph: Morphology
+  pending: Morphology
+  wins: number
+}
+
+export function settleMorph(previous: MorphTrack | undefined, observed: Morphology): MorphTrack {
+  if (previous === undefined || observed === previous.morph) {
+    return { morph: observed, pending: observed, wins: 0 }
+  }
+  const wins = observed === previous.pending ? previous.wins + 1 : 1
+  if (wins >= MORPH_WINS) {
+    return { morph: observed, pending: observed, wins: 0 }
+  }
+  return { morph: previous.morph, pending: observed, wins }
+}

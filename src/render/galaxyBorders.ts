@@ -7,16 +7,19 @@ import { GalaxyFrame, type Anchor, type FrameBodies, type GalaxyTrack } from '..
 import type { Galaxy } from '../galaxies/tracker'
 
 export const R_MIN_PX = 6
-export const LINK_RADIUS_FACTOR = 1
-export const CONTOUR_THRESHOLD = 0.2
-export const GRID_SPAN = 60
-export const GRID_CAP = 64
-export const MIN_CELL_PX = 2
-const MIN_KERNEL_CELLS = 1.5
-const FILL_VALUE = 1
+export const OUTLINE_BINS = 32
+export const OUTLINE_LEN = OUTLINE_BINS + 2
+export const OUTLINE_PERCENTILE = 0.85
+export const OUTLINE_PAD = 0.5
+export const OUTLINE_FLOOR = 0.5
+export const OUTLINE_CEIL = 3
+export const EASE_TAU_MS = 600
+export const DIM_STRENGTH = 0.4
+const MIN_BIN_MEMBERS = 2
+const MAX_STEP_MS = 100
+const TAU = Math.PI * 2
 const BORDER_COLOUR = C.teal
 const SELECTED_COLOUR = C.cyan
-const SEG_CAP = GRID_CAP * GRID_CAP * 2
 
 export interface BorderStat {
   uid: number
@@ -24,119 +27,147 @@ export interface BorderStat {
   mapped: number
   weightSum: number
   radiusPx: number
-  cells: number
+  maxRadiusPx: number
   contours: number
   perimeterPx: number
   pixelsDrawn: number
 }
 
-const CASES: readonly (readonly (readonly [number, number])[])[] = [
-  [],
-  [[0, 3]],
-  [[0, 1]],
-  [[1, 3]],
-  [[1, 2]],
-  [],
-  [[0, 2]],
-  [[2, 3]],
-  [[2, 3]],
-  [[0, 2]],
-  [],
-  [[1, 2]],
-  [[1, 3]],
-  [[0, 1]],
-  [[0, 3]],
-  [],
-]
+interface Outline {
+  shape: Float64Array
+}
 
-const edgeX = new Float64Array(4)
-const edgeY = new Float64Array(4)
-const edgeKey = new Int32Array(4)
+export function binAngle(bin: number): number {
+  return ((bin + 0.5) / OUTLINE_BINS) * TAU - Math.PI
+}
 
-export function splatKernels(
-  field: Float32Array,
-  w: number,
-  h: number,
-  gx: Float64Array,
-  gy: Float64Array,
-  weight: Float64Array,
-  n: number,
-  radiusCells: number,
-): void {
-  const rc = Math.max(MIN_KERNEL_CELLS, radiusCells)
-  const rc2 = rc * rc
-  for (let k = 0; k < n; k++) {
-    const cx = gx[k]
-    const cy = gy[k]
-    const wt = weight[k]
-    const i0 = Math.max(0, Math.ceil(cx - rc))
-    const i1 = Math.min(w - 1, Math.floor(cx + rc))
-    const j0 = Math.max(0, Math.ceil(cy - rc))
-    const j1 = Math.min(h - 1, Math.floor(cy + rc))
-    for (let j = j0; j <= j1; j++) {
-      const dy = j - cy
-      for (let i = i0; i <= i1; i++) {
-        const dx = i - cx
-        const t = (dx * dx + dy * dy) / rc2
-        if (t < 1) {
-          const q = 1 - t
-          field[j * w + i] += wt * q * q
-        }
-      }
+function fillGaps(out: Float64Array, fallback: number): void {
+  let first = -1
+  for (let b = 0; b < OUTLINE_BINS; b++) {
+    if (!Number.isNaN(out[b])) {
+      first = b
+      break
     }
+  }
+  if (first < 0) {
+    out.fill(fallback)
+    return
+  }
+  let prev = first
+  for (let step = 1; step <= OUTLINE_BINS; step++) {
+    const b = (first + step) % OUTLINE_BINS
+    if (Number.isNaN(out[b])) {
+      continue
+    }
+    const len = ((b - prev + OUTLINE_BINS) % OUTLINE_BINS) || OUTLINE_BINS
+    for (let g = 1; g < len; g++) {
+      out[(prev + g) % OUTLINE_BINS] = out[prev] + ((out[b] - out[prev]) * g) / len
+    }
+    prev = b
   }
 }
 
-export function marchSquares(
-  field: Float32Array,
-  w: number,
-  h: number,
-  threshold: number,
-  segs: Float64Array,
-  keys: Int32Array,
-): number {
+function radialLayout(px: ArrayLike<number>, py: ArrayLike<number>, n: number, cx: number, cy: number): { radii: Float64Array; bins: Int32Array } {
+  const radii = new Float64Array(n)
+  const bins = new Int32Array(n)
+  for (let k = 0; k < n; k++) {
+    const dx = px[k] - cx
+    const dy = py[k] - cy
+    radii[k] = Math.hypot(dx, dy)
+    bins[k] = Math.min(OUTLINE_BINS - 1, Math.floor(((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS))
+  }
+  return { radii, bins }
+}
+
+function medianOf(values: Float64Array): number {
+  return values.slice().sort()[values.length >> 1]
+}
+
+function trimmedCentre(px: ArrayLike<number>, py: ArrayLike<number>, n: number, cx: number, cy: number, hi: number): [number, number] {
+  let sx = 0
+  let sy = 0
   let count = 0
-  for (let j = 0; j < h - 1; j++) {
-    for (let i = 0; i < w - 1; i++) {
-      const p = j * w + i
-      const a = field[p]
-      const b = field[p + 1]
-      const c = field[p + w + 1]
-      const d = field[p + w]
-      const code = (a > threshold ? 1 : 0) | (b > threshold ? 2 : 0) | (c > threshold ? 4 : 0) | (d > threshold ? 8 : 0)
-      if (code === 0 || code === 15) {
-        continue
-      }
-      edgeX[0] = i + (threshold - a) / (b - a)
-      edgeY[0] = j
-      edgeKey[0] = 2 * p
-      edgeX[1] = i + 1
-      edgeY[1] = j + (threshold - b) / (c - b)
-      edgeKey[1] = 2 * (p + 1) + 1
-      edgeX[2] = i + (threshold - d) / (c - d)
-      edgeY[2] = j + 1
-      edgeKey[2] = 2 * (p + w)
-      edgeX[3] = i
-      edgeY[3] = j + (threshold - a) / (d - a)
-      edgeKey[3] = 2 * p + 1
-      let pairs: readonly (readonly [number, number])[] = CASES[code]
-      if (code === 5 || code === 10) {
-        const centre = (a + b + c + d) / 4 > threshold
-        const separate = (code === 5) === centre
-        pairs = separate ? [[0, 1], [2, 3]] : [[0, 3], [1, 2]]
-      }
-      for (const [e, f] of pairs) {
-        segs[4 * count] = edgeX[e]
-        segs[4 * count + 1] = edgeY[e]
-        segs[4 * count + 2] = edgeX[f]
-        segs[4 * count + 3] = edgeY[f]
-        keys[2 * count] = edgeKey[e]
-        keys[2 * count + 1] = edgeKey[f]
-        count++
-      }
+  for (let k = 0; k < n; k++) {
+    if (Math.hypot(px[k] - cx, py[k] - cy) <= hi) {
+      sx += px[k]
+      sy += py[k]
+      count++
     }
   }
-  return count
+  return count === 0 ? [cx, cy] : [sx / count, sy / count]
+}
+
+export function profileOf(
+  px: ArrayLike<number>,
+  py: ArrayLike<number>,
+  n: number,
+  cx0: number,
+  cy0: number,
+  linkWorld: number,
+  out: Float64Array,
+): void {
+  const seedRef = Math.max(medianOf(radialLayout(px, py, n, cx0, cy0).radii), linkWorld)
+  const [cx, cy] = trimmedCentre(px, py, n, cx0, cy0, OUTLINE_CEIL * seedRef)
+  const { radii, bins } = radialLayout(px, py, n, cx, cy)
+  const pad = OUTLINE_PAD * linkWorld
+  const ref = Math.max(medianOf(radii), linkWorld)
+  const hi = OUTLINE_CEIL * ref
+  const lo = OUTLINE_FLOOR * ref
+  const starts = new Int32Array(OUTLINE_BINS + 1)
+  let kept = 0
+  let sum = 0
+  for (let k = 0; k < n; k++) {
+    if (radii[k] <= hi) {
+      starts[bins[k] + 1]++
+      kept++
+      sum += radii[k]
+    }
+  }
+  for (let b = 0; b < OUTLINE_BINS; b++) {
+    starts[b + 1] += starts[b]
+  }
+  const cursor = starts.slice(0, OUTLINE_BINS)
+  const flat = new Float64Array(kept)
+  for (let k = 0; k < n; k++) {
+    if (radii[k] <= hi) {
+      flat[cursor[bins[k]]++] = radii[k]
+    }
+  }
+  for (let b = 0; b < OUTLINE_BINS; b++) {
+    const start = starts[b]
+    const count = starts[b + 1] - start
+    if (count < MIN_BIN_MEMBERS) {
+      out[b] = Number.NaN
+      continue
+    }
+    const sorted = flat.subarray(start, start + count).sort()
+    out[b] = sorted[Math.min(count - 1, Math.floor(OUTLINE_PERCENTILE * count))] + pad
+  }
+  fillGaps(out, sum / kept + pad)
+  for (let b = 0; b < OUTLINE_BINS; b++) {
+    out[b] = Math.min(hi, Math.max(lo, out[b]))
+  }
+  const src = out.slice(0, OUTLINE_BINS)
+  for (let b = 0; b < OUTLINE_BINS; b++) {
+    out[b] = 0.25 * src[(b + OUTLINE_BINS - 1) % OUTLINE_BINS] + 0.5 * src[b] + 0.25 * src[(b + 1) % OUTLINE_BINS]
+  }
+  out[OUTLINE_BINS] = cx
+  out[OUTLINE_BINS + 1] = cy
+}
+
+function chaikin(src: Float64Array, n: number, dst: Float64Array): number {
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n
+    const px = src[2 * i]
+    const py = src[2 * i + 1]
+    const qx = src[2 * j]
+    const qy = src[2 * j + 1]
+    dst[4 * i] = 0.75 * px + 0.25 * qx
+    dst[4 * i + 1] = 0.75 * py + 0.25 * qy
+    dst[4 * i + 2] = 0.25 * px + 0.75 * qx
+    dst[4 * i + 3] = 0.25 * py + 0.75 * qy
+  }
+  return 2 * n
 }
 
 function blockSolidAround(pixels: Uint8Array, w: number, bx: number, by: number, x: number, y: number, index: number): boolean {
@@ -216,169 +247,14 @@ function plotLine(
   return written
 }
 
-function countLoops(keys: Int32Array, count: number, parent: Int32Array): number {
-  const first = new Map<number, number>()
-  for (let s = 0; s < count; s++) {
-    parent[s] = s
-  }
-  const find = (s: number): number => {
-    let r = s
-    while (parent[r] !== r) {
-      r = parent[r]
-    }
-    return r
-  }
-  for (let s = 0; s < count; s++) {
-    for (const k of [keys[2 * s], keys[2 * s + 1]]) {
-      const other = first.get(k)
-      if (other === undefined) {
-        first.set(k, s)
-      } else {
-        parent[find(s)] = find(other)
-      }
-    }
-  }
-  let roots = 0
-  for (let s = 0; s < count; s++) {
-    if (find(s) === s) {
-      roots++
-    }
-  }
-  return roots
-}
-
-interface RegionScratch {
-  labels: Int32Array
-  stack: Int32Array
-  mass: Float64Array
-  reached: Uint8Array
-}
-
-function isolateRegion(
-  field: Float32Array,
-  w: number,
-  h: number,
-  threshold: number,
-  gx: Float64Array,
-  gy: Float64Array,
-  weight: Float64Array,
-  n: number,
-  scratch: RegionScratch,
-): boolean {
-  const { labels, stack, mass, reached } = scratch
-  const cells = w * h
-  labels.fill(0, 0, cells)
-  let components = 0
-  for (let p = 0; p < cells; p++) {
-    if (field[p] <= threshold || labels[p] !== 0) {
-      continue
-    }
-    components++
-    labels[p] = components
-    let top = 0
-    stack[top++] = p
-    while (top > 0) {
-      const q = stack[--top]
-      const x = q % w
-      if (x > 0 && field[q - 1] > threshold && labels[q - 1] === 0) {
-        labels[q - 1] = components
-        stack[top++] = q - 1
-      }
-      if (x < w - 1 && field[q + 1] > threshold && labels[q + 1] === 0) {
-        labels[q + 1] = components
-        stack[top++] = q + 1
-      }
-      if (q >= w && field[q - w] > threshold && labels[q - w] === 0) {
-        labels[q - w] = components
-        stack[top++] = q - w
-      }
-      if (q + w < cells && field[q + w] > threshold && labels[q + w] === 0) {
-        labels[q + w] = components
-        stack[top++] = q + w
-      }
-    }
-  }
-  if (components === 0) {
-    return false
-  }
-  mass.fill(0, 0, components + 1)
-  for (let k = 0; k < n; k++) {
-    const i = Math.min(w - 1, Math.max(0, Math.round(gx[k])))
-    const j = Math.min(h - 1, Math.max(0, Math.round(gy[k])))
-    const lab = labels[j * w + i]
-    if (lab > 0) {
-      mass[lab] += weight[k]
-    }
-  }
-  let keep = 1
-  for (let c = 2; c <= components; c++) {
-    if (mass[c] > mass[keep]) {
-      keep = c
-    }
-  }
-  for (let p = 0; p < cells; p++) {
-    if (labels[p] > 0 && labels[p] !== keep) {
-      field[p] = 0
-    }
-  }
-  reached.fill(0, 0, cells)
-  let top = 0
-  for (let p = 0; p < cells; p++) {
-    const x = p % w
-    const y = (p - x) / w
-    if ((x === 0 || y === 0 || x === w - 1 || y === h - 1) && field[p] <= threshold) {
-      reached[p] = 1
-      stack[top++] = p
-    }
-  }
-  while (top > 0) {
-    const q = stack[--top]
-    const x = q % w
-    if (x > 0 && !reached[q - 1] && field[q - 1] <= threshold) {
-      reached[q - 1] = 1
-      stack[top++] = q - 1
-    }
-    if (x < w - 1 && !reached[q + 1] && field[q + 1] <= threshold) {
-      reached[q + 1] = 1
-      stack[top++] = q + 1
-    }
-    if (q >= w && !reached[q - w] && field[q - w] <= threshold) {
-      reached[q - w] = 1
-      stack[top++] = q - w
-    }
-    if (q + w < cells && !reached[q + w] && field[q + w] <= threshold) {
-      reached[q + w] = 1
-      stack[top++] = q + w
-    }
-  }
-  for (let p = 0; p < cells; p++) {
-    if (field[p] <= threshold && !reached[p]) {
-      field[p] = FILL_VALUE
-    }
-  }
-  return true
-}
-
-function grow(array: Float64Array<ArrayBuffer>, n: number): Float64Array<ArrayBuffer> {
-  return array.length >= n ? array : new Float64Array(Math.max(n, array.length * 2))
-}
-
 export class GalaxyBorders {
   private readonly frame = new GalaxyFrame()
-  private readonly field = new Float32Array(GRID_CAP * GRID_CAP)
-  private readonly segs = new Float64Array(SEG_CAP * 4)
-  private readonly keys = new Int32Array(SEG_CAP * 2)
-  private screenX = new Float64Array(0)
-  private screenY = new Float64Array(0)
-  private linkWorld = 0
+  private readonly outlines = new Map<number, Outline>()
+  private readonly target = new Float64Array(OUTLINE_LEN)
+  private readonly ringA = new Float64Array(8 * OUTLINE_BINS)
+  private readonly ringB = new Float64Array(8 * OUTLINE_BINS)
   private highlight: number | null = null
-  private readonly parent = new Int32Array(SEG_CAP)
-  private readonly region: RegionScratch = {
-    labels: new Int32Array(GRID_CAP * GRID_CAP),
-    stack: new Int32Array(GRID_CAP * GRID_CAP),
-    mass: new Float64Array(GRID_CAP * GRID_CAP + 1),
-    reached: new Uint8Array(GRID_CAP * GRID_CAP),
-  }
+  private lastMs = Number.NaN
   private readonly stats: BorderStat[] = []
   statsEnabled = false
 
@@ -388,12 +264,36 @@ export class GalaxyBorders {
 
   update(view: FrameBodies, galaxies: readonly Galaxy[], linkWorld: number, nowMs: number, highlight: number | null): void {
     this.frame.update(view, galaxies, nowMs)
-    this.linkWorld = linkWorld
     this.highlight = highlight
+    const dtMs = Number.isNaN(this.lastMs) ? 0 : Math.min(MAX_STEP_MS, Math.max(0, nowMs - this.lastMs))
+    this.lastMs = nowMs
+    const alpha = 1 - Math.exp(-dtMs / EASE_TAU_MS)
+    const seen = new Set<number>()
+    for (const track of this.frame.drawn) {
+      seen.add(track.uid)
+      this.ease(track, linkWorld, alpha)
+    }
+    for (const uid of this.outlines.keys()) {
+      if (!seen.has(uid)) {
+        this.outlines.delete(uid)
+      }
+    }
   }
 
   anchorOf(uid: number): Anchor | undefined {
     return this.frame.anchorOf(uid)
+  }
+
+  private ease(track: GalaxyTrack, linkWorld: number, alpha: number): void {
+    profileOf(track.px, track.py, track.n, track.cx, track.cy, linkWorld, this.target)
+    const current = this.outlines.get(track.uid)
+    if (current === undefined) {
+      this.outlines.set(track.uid, { shape: this.target.slice() })
+      return
+    }
+    for (let k = 0; k < OUTLINE_LEN; k++) {
+      current.shape[k] += (this.target[k] - current.shape[k]) * alpha
+    }
   }
 
   draw(fb: Framebuffer, camera: Camera, fade: number): void {
@@ -401,83 +301,73 @@ export class GalaxyBorders {
     if (fade <= 0) {
       return
     }
-    const radius = Math.max(R_MIN_PX, this.linkWorld * camera.zoom * LINK_RADIUS_FACTOR)
     for (const track of this.frame.drawn) {
-      if (track.galaxyCount < MIN_MEMBERS) {
+      const outline = this.outlines.get(track.uid)
+      if (track.galaxyCount < MIN_MEMBERS || outline === undefined) {
         continue
       }
-      this.drawTrack(fb, camera, track, fade, radius)
+      this.drawOutline(fb, camera, track, outline, fade)
     }
   }
 
-  private drawTrack(fb: Framebuffer, camera: Camera, track: GalaxyTrack, fade: number, radius: number): void {
-    const n = track.n
-    this.screenX = grow(this.screenX, n)
-    this.screenY = grow(this.screenY, n)
-    const sx = this.screenX
-    const sy = this.screenY
+  private drawOutline(fb: Framebuffer, camera: Camera, track: GalaxyTrack, outline: Outline, fade: number): void {
+    const shape = outline.shape
+    const cx = camera.worldToScreenX(shape[OUTLINE_BINS])
+    const cy = camera.worldToScreenY(shape[OUTLINE_BINS + 1])
+    const ring = this.ringA
     let minX = Infinity
     let minY = Infinity
     let maxX = -Infinity
     let maxY = -Infinity
-    for (let k = 0; k < n; k++) {
-      const x = camera.worldToScreenX(track.px[k])
-      const y = camera.worldToScreenY(track.py[k])
-      sx[k] = x
-      sy[k] = y
+    let radiusSum = 0
+    let maxRadius = 0
+    for (let b = 0; b < OUTLINE_BINS; b++) {
+      const r = Math.max(R_MIN_PX, shape[b] * camera.zoom)
+      const a = binAngle(b)
+      const x = cx + Math.cos(a) * r
+      const y = cy + Math.sin(a) * r
+      ring[2 * b] = x
+      ring[2 * b + 1] = y
       minX = Math.min(minX, x)
       maxX = Math.max(maxX, x)
       minY = Math.min(minY, y)
       maxY = Math.max(maxY, y)
+      radiusSum += r
+      maxRadius = Math.max(maxRadius, r)
     }
-    if (maxX + radius < 0 || minX - radius > camera.viewW || maxY + radius < 0 || minY - radius > camera.viewH) {
+    if (maxX < 0 || minX > camera.viewW || maxY < 0 || minY > camera.viewH) {
       return
     }
-    const extent = Math.max(maxX - minX, maxY - minY) + 2 * radius
-    const cell = Math.max(MIN_CELL_PX, Math.ceil(extent / GRID_SPAN))
-    const x0 = minX - radius - cell
-    const y0 = minY - radius - cell
-    const w = Math.ceil((maxX - minX + 2 * radius + 2 * cell) / cell) + 1
-    const h = Math.ceil((maxY - minY + 2 * radius + 2 * cell) / cell) + 1
-    for (let k = 0; k < n; k++) {
-      sx[k] = (sx[k] - x0) / cell
-      sy[k] = (sy[k] - y0) / cell
-    }
-    this.field.fill(0, 0, w * h)
-    splatKernels(this.field, w, h, sx, sy, track.pw, n, radius / cell)
-    const isolated = isolateRegion(this.field, w, h, CONTOUR_THRESHOLD, sx, sy, track.pw, n, this.region)
-    const count = isolated ? marchSquares(this.field, w, h, CONTOUR_THRESHOLD, this.segs, this.keys) : 0
-    const segs = this.segs
+    let n = chaikin(ring, OUTLINE_BINS, this.ringB)
+    n = chaikin(this.ringB, n, this.ringA)
+    const points = this.ringA
+    const focused = track.uid === this.highlight
+    const colour = focused ? SELECTED_COLOUR : BORDER_COLOUR
+    const strength = focused ? fade : fade * DIM_STRENGTH
     let perimeter = 0
-    for (let s = 0; s < count; s++) {
-      perimeter += cell * Math.hypot(segs[4 * s + 2] - segs[4 * s], segs[4 * s + 3] - segs[4 * s + 1])
-    }
-    const colour = track.uid === this.highlight ? SELECTED_COLOUR : BORDER_COLOUR
     let drawn = 0
-    for (let s = 0; s < count; s++) {
-      drawn += plotLine(
-        fb,
-        x0 + segs[4 * s] * cell,
-        y0 + segs[4 * s + 1] * cell,
-        x0 + segs[4 * s + 2] * cell,
-        y0 + segs[4 * s + 3] * cell,
-        colour,
-        fade,
-      )
+    for (let s = 0; s < n; s++) {
+      const t = (s + 1) % n
+      const x0 = points[2 * s]
+      const y0 = points[2 * s + 1]
+      const x1 = points[2 * t]
+      const y1 = points[2 * t + 1]
+      perimeter += Math.hypot(x1 - x0, y1 - y0)
+      drawn += plotLine(fb, x0, y0, x1, y1, colour, strength)
     }
     if (this.statsEnabled) {
       let weightSum = 0
-      for (let k = 0; k < n; k++) {
+      for (let k = 0; k < track.n; k++) {
         weightSum += track.pw[k]
       }
       this.stats.push({
         uid: track.uid,
         members: track.slots.size,
-        mapped: n,
+        mapped: track.n,
         weightSum,
-        radiusPx: radius,
-        cells: w * h,
-        contours: countLoops(this.keys, count, this.parent),
+        radiusPx: radiusSum / OUTLINE_BINS,
+        maxRadiusPx: maxRadius,
+        contours: 1,
         perimeterPx: perimeter,
         pixelsDrawn: drawn,
       })

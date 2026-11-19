@@ -1,7 +1,7 @@
 import { ClusterFinder, summarize, type GalaxySource, type Summary } from './cluster'
 import { identityOf, type Identity } from './names'
 import { nearestHalo, type HaloHint } from './haloRows'
-import { shapeOf, sizeClassOf, type Morphology, type Shape, type SizeClass } from './morphology'
+import { settleMorph, shapeOf, sizeClassOf, type MorphTrack, type Morphology, type Shape, type SizeClass } from './morphology'
 
 export const RUN_INTERVAL_MS = 2000
 export const RUN_WALL_FLOOR_MS = 250
@@ -170,6 +170,7 @@ export interface GalaxyTrackerState {
   nextUid: number
   haloNames: [number, Identity][]
   covering: [number, number][]
+  morphs?: [number, MorphTrack][]
 }
 
 function serialGalaxy(g: Galaxy): SerialGalaxy {
@@ -197,6 +198,7 @@ export class GalaxyTracker {
   private nextUid = 1
   private readonly haloNames = new Map<number, Identity>()
   private covering = new Map<number, number>()
+  private readonly morphs = new Map<number, MorphTrack>()
 
   constructor(
     private readonly worldSeed: number,
@@ -258,6 +260,7 @@ export class GalaxyTracker {
       nextUid: this.nextUid,
       haloNames: [...this.haloNames].map(([uid, identity]): [number, Identity] => [uid, { ...identity }]),
       covering: [...this.covering],
+      morphs: [...this.morphs].map(([uid, track]): [number, MorphTrack] => [uid, { ...track }]),
     }
   }
 
@@ -292,6 +295,13 @@ export class GalaxyTracker {
       this.haloNames.set(uid, { ...identity })
     }
     this.covering = new Map(state.covering)
+    this.morphs.clear()
+    for (const g of this.galaxies) {
+      this.morphs.set(g.uid, { morph: g.morph, pending: g.morph, wins: 0 })
+    }
+    for (const [uid, track] of state.morphs ?? []) {
+      this.morphs.set(uid, { ...track })
+    }
   }
 
   observe(source: GalaxySource, time: number, nowMs: number, halos: readonly HaloHint[] = []): GalaxyEvent[] | null {
@@ -311,6 +321,7 @@ export class GalaxyTracker {
       this.initial.clear()
       this.haloNames.clear()
       this.covering = new Map()
+      this.morphs.clear()
       this.started = false
     }
     this.lastTime = time
@@ -429,6 +440,17 @@ export class GalaxyTracker {
         this.settled.delete(uid)
       }
     }
+    for (const g of this.galaxies) {
+      const track = settleMorph(this.morphs.get(g.uid), g.morph)
+      this.morphs.set(g.uid, track)
+      g.morph = track.morph
+    }
+    for (const uid of [...this.morphs.keys()]) {
+      if (!this.galaxies.some((g) => g.uid === uid)) {
+        this.morphs.delete(uid)
+      }
+    }
+
     for (const g of this.galaxies) {
       if (!this.settled.has(g.uid) && this.lived(g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)) {
         this.settled.set(g.uid, time)

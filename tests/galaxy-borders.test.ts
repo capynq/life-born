@@ -1,26 +1,14 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
 import { Framebuffer } from '../src/render/framebuffer'
-import {
-  CONTOUR_THRESHOLD,
-  GalaxyBorders,
-  LINK_RADIUS_FACTOR,
-  marchSquares,
-  splatKernels,
-} from '../src/render/galaxyBorders'
+import { GalaxyBorders } from '../src/render/galaxyBorders'
 import { C } from '../src/render/palette'
 import { GalaxyFrame, type FrameBodies } from '../src/galaxies/membership'
 import { Kind } from '../src/sim/bodies'
 import type { Galaxy } from '../src/galaxies/tracker'
 
-const SEG_CAP = 64 * 64 * 2
 const EASE_STEPS = 50
 const TIMING_GUARD_MS = 3
-
-interface Point {
-  x: number
-  y: number
-}
 
 function viewOf(points: { x: number; y: number; mass?: number; id: number }[]): FrameBodies {
   return {
@@ -34,7 +22,7 @@ function viewOf(points: { x: number; y: number; mass?: number; id: number }[]): 
 }
 
 function galaxyOf(uid: number, ids: readonly number[]): Galaxy {
-  return { uid, members: new Set(ids), count: ids.length } as unknown as Galaxy
+  return { uid, established: true, members: new Set(ids), count: ids.length } as unknown as Galaxy
 }
 
 function blob(cx: number, cy: number, n: number, spread: number, firstId: number): { x: number; y: number; id: number }[] {
@@ -47,21 +35,6 @@ function blob(cx: number, cy: number, n: number, spread: number, firstId: number
   return out
 }
 
-function blobField(w: number, h: number, blobs: [number, number, number][]): Float32Array {
-  const field = new Float32Array(w * h)
-  for (const [cx, cy, r] of blobs) {
-    for (let j = 0; j < h; j++) {
-      for (let i = 0; i < w; i++) {
-        const t = ((i - cx) * (i - cx) + (j - cy) * (j - cy)) / (r * r)
-        if (t < 1) {
-          field[j * w + i] += (1 - t) * (1 - t)
-        }
-      }
-    }
-  }
-  return field
-}
-
 function settle(
   borders: GalaxyBorders,
   view: FrameBodies,
@@ -72,63 +45,6 @@ function settle(
   for (let k = 0; k <= EASE_STEPS; k++) {
     borders.update(view, galaxies, linkWorld, (k * 1000) / EASE_STEPS, highlight)
   }
-}
-
-function traceLoops(segs: Float64Array, keys: Int32Array, count: number): Point[][] {
-  const byKey = new Map<number, number[]>()
-  for (let s = 0; s < count; s++) {
-    for (const end of [0, 1]) {
-      const k = keys[2 * s + end]
-      const list = byKey.get(k)
-      if (list === undefined) {
-        byKey.set(k, [s])
-      } else {
-        list.push(s)
-      }
-    }
-  }
-  const used = new Uint8Array(count)
-  const loops: Point[][] = []
-  for (let s0 = 0; s0 < count; s0++) {
-    if (used[s0]) {
-      continue
-    }
-    const loop: Point[] = []
-    let s = s0
-    let entry = 0
-    for (;;) {
-      used[s] = 1
-      loop.push({ x: segs[4 * s + 2 * entry], y: segs[4 * s + 2 * entry + 1] })
-      const exitKey = keys[2 * s + (1 - entry)]
-      const next = (byKey.get(exitKey) ?? []).find((o) => !used[o])
-      if (next === undefined) {
-        break
-      }
-      entry = keys[2 * next] === exitKey ? 0 : 1
-      s = next
-    }
-    loops.push(loop)
-  }
-  return loops
-}
-
-function insidePolygon(p: Point, poly: Point[]): boolean {
-  let inside = false
-  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const a = poly[i]
-    const b = poly[j]
-    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) {
-      inside = !inside
-    }
-  }
-  return inside
-}
-
-function contoursOf(field: Float32Array, w: number, h: number): Point[][] {
-  const segs = new Float64Array(SEG_CAP * 4)
-  const keys = new Int32Array(SEG_CAP * 2)
-  const count = marchSquares(field, w, h, CONTOUR_THRESHOLD, segs, keys)
-  return traceLoops(segs, keys, count)
 }
 
 function countSolidBlocks(fb: Framebuffer, index: number): number {
@@ -158,46 +74,6 @@ function countIndex(fb: Framebuffer, index: number): number {
   }
   return n
 }
-
-describe('marching squares contours', () => {
-  test('a single blob gives one closed contour enclosing every member', () => {
-    const w = 60
-    const h = 60
-    const field = blobField(w, h, [[30, 30, 12]])
-    const loops = contoursOf(field, w, h)
-    expect(loops.length).toBe(1)
-    const poly = loops[0]
-    expect(poly.length).toBeGreaterThan(4)
-    for (const member of [
-      { x: 30, y: 30 },
-      { x: 36, y: 30 },
-      { x: 24, y: 33 },
-      { x: 30, y: 24 },
-    ]) {
-      expect(insidePolygon(member, poly)).toBe(true)
-    }
-  })
-
-  test('two far blobs give two contours', () => {
-    const w = 80
-    const h = 60
-    const field = blobField(w, h, [
-      [20, 30, 8],
-      [60, 30, 8],
-    ])
-    expect(contoursOf(field, w, h).length).toBe(2)
-  })
-
-  test('two close blobs give one contour', () => {
-    const w = 80
-    const h = 60
-    const field = blobField(w, h, [
-      [32, 30, 8],
-      [42, 30, 8],
-    ])
-    expect(contoursOf(field, w, h).length).toBe(1)
-  })
-})
 
 describe('border drawing', () => {
   const zooms = [0.6, 2, 6]
@@ -327,25 +203,6 @@ describe('membership easing and centre of mass', () => {
 })
 
 describe('connectivity and eligibility', () => {
-  test('a chain spaced just under the linking length is one contour', () => {
-    const linkWorld = 10
-    const radius = LINK_RADIUS_FACTOR * linkWorld
-    const count = 12
-    const spacing = 0.95 * linkWorld
-    const pad = radius + 2
-    const w = Math.ceil((count - 1) * spacing + 2 * pad) + 1
-    const h = Math.ceil(2 * pad) + 1
-    const gx = Float64Array.from({ length: count }, (_, k) => k * spacing + pad)
-    const gy = Float64Array.from({ length: count }, () => pad)
-    const weight = Float64Array.from({ length: count }, () => 1)
-    const field = new Float32Array(w * h)
-    splatKernels(field, w, h, gx, gy, weight, count, radius)
-    const segs = new Float64Array(SEG_CAP * 4)
-    const keys = new Int32Array(SEG_CAP * 2)
-    const segCount = marchSquares(field, w, h, CONTOUR_THRESHOLD, segs, keys)
-    expect(traceLoops(segs, keys, segCount).length).toBe(1)
-  })
-
   test('a group below the galaxy minimum draws no border', () => {
     const camera = new Camera()
     camera.setView(240, 240)
@@ -361,11 +218,11 @@ describe('connectivity and eligibility', () => {
 })
 
 describe('far zoom style', () => {
-  test('a compact ten-member group at far zoom keeps one contour of at least 24 px', () => {
+  test('a compact twelve-member group at far zoom keeps one contour of at least 24 px', () => {
     const camera = new Camera()
     camera.setView(240, 240)
     camera.zoom = 0.5
-    const members = blob(0, 0, 10, 10, 1)
+    const members = blob(0, 0, 12, 10, 1)
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
     settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 8, null)

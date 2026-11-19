@@ -1,5 +1,5 @@
 import { isStellar, massWeight } from './cluster'
-import type { Galaxy } from './tracker'
+import { MERGE_MIN_MEMBERS, type Galaxy } from './tracker'
 
 export const EASE_MS = 1000
 export const RATIO_MIN = 0.5
@@ -39,6 +39,7 @@ function growInt(array: Int32Array<ArrayBuffer>, n: number): Int32Array<ArrayBuf
 export class GalaxyTrack {
   readonly slots = new Map<number, Slot>()
   active = false
+  announced = false
   hasCentre = false
   cx = 0
   cy = 0
@@ -83,7 +84,7 @@ export class GalaxyFrame {
         continue
       }
       this.collect(view, t)
-      if (t.n > 0) {
+      if (t.active && t.announced && t.n > 0) {
         this.drawnTracks.push(t)
       }
     }
@@ -141,6 +142,9 @@ export class GalaxyFrame {
     }
     t.active = true
     t.galaxyCount = g.count
+    if (g.established === true && g.count >= MERGE_MIN_MEMBERS) {
+      t.announced = true
+    }
     for (const slot of t.slots.values()) {
       slot.live = false
     }
