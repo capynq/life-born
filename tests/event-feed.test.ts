@@ -71,16 +71,16 @@ describe('tier classification', () => {
     const w = world()
     const table: [FeedRecord, FeedTier][] = [
       [rec('starBorn'), 'routine'],
-      [rec('starDied', { extra: { end: 'blackHole', supernova: false } }), 'critical'],
-      [rec('starDied', { extra: { end: 'neutronStar', supernova: true } }), 'critical'],
-      [rec('starDied', { extra: { end: 'whiteDwarf', supernova: false } }), 'notable'],
-      [rec('starDied', { extra: { end: 'neutronStar', supernova: false } }), 'notable'],
-      [rec('starCollision', { extra: { remnantId: 4, remnantKind: Kind.Star } }), 'notable'],
-      [rec('blackHoleCapture', { subjectId: 12, otherId: 10 }), 'notable'],
+      [rec('starDied', { extra: { end: 'blackHole', supernova: false } }), 'notable'],
+      [rec('starDied', { extra: { end: 'neutronStar', supernova: true } }), 'notable'],
+      [rec('starDied', { extra: { end: 'whiteDwarf', supernova: false } }), 'routine'],
+      [rec('starDied', { extra: { end: 'neutronStar', supernova: false } }), 'routine'],
+      [rec('starCollision', { extra: { remnantId: 4, remnantKind: Kind.Star } }), 'routine'],
+      [rec('blackHoleCapture', { subjectId: 12, otherId: 10 }), 'routine'],
       [rec('blackHoleJet', { subjectId: 12 }), 'routine'],
-      [rec('planetStripped', { subjectId: 50, otherId: 11, value: 1 }), 'notable'],
-      [rec('rogueAbsorbed', { subjectId: 11, otherId: 10 }), 'notable'],
-      [rec('rogueAbsorbed', { subjectId: 11, otherId: 12 }), 'notable'],
+      [rec('planetStripped', { subjectId: 50, otherId: 11, value: 1 }), 'routine'],
+      [rec('rogueAbsorbed', { subjectId: 11, otherId: 10 }), 'routine'],
+      [rec('rogueAbsorbed', { subjectId: 11, otherId: 12 }), 'routine'],
       [rec('rogueAbsorbed', { subjectId: 11, otherId: 99 }), 'routine'],
       [rec('capGrew', { value: 420 }), 'routine'],
     ]
@@ -93,7 +93,7 @@ describe('tier classification', () => {
     const w = world()
     w.habitableSystems.add(50)
     expect(tierOfRecord(rec('planetStripped', { subjectId: 50, otherId: 11, value: 0 }), w)).toBe('critical')
-    expect(tierOfRecord(rec('planetStripped', { subjectId: 51, otherId: 11, value: 0 }), w)).toBe('notable')
+    expect(tierOfRecord(rec('planetStripped', { subjectId: 51, otherId: 11, value: 0 }), w)).toBe('routine')
   })
 
   test('the galaxy merger is critical, formation notable, dispersal routine', () => {

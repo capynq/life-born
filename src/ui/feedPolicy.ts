@@ -1,15 +1,17 @@
 import { Kind } from '../sim/bodies'
 import type { GalaxyEvent } from '../galaxies/tracker'
 import type { FeedRecord } from '../worker/feed'
-import { formatAge } from './describe'
+import { formatAge, formatMagnitude } from './describe'
 import { isDisruption } from '../systems/pairDisplay'
-import { planetLossMessage, say, type Message, type MessageKey } from './messages'
+import { GAME_MASS_PER_SUN } from '../systems/star'
+import { DEATH_CLAUSE, planetLossMessage, say, type Message, type MessageKey } from './messages'
 
 export type FeedTier = 'critical' | 'notable' | 'routine'
 export type FeedFilter = 'critical' | 'notable' | 'all'
 export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
+export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld'
 export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
-export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair' | 'hole'
+export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair' | 'hole' | 'world'
 
 export const FEED_FILTERS: readonly FeedFilter[] = ['critical', 'notable', 'all']
 export const FEED_CAPACITY = 400
@@ -25,6 +27,7 @@ const BURST_LABEL: Record<BurstKey, (count: number) => string> = {
   nova: (n) => say('novaBurst', n).text,
   pair: (n) => say('pairBursts', n).text,
   hole: (n) => say('holeMerges', n).text,
+  world: (n) => say('habitableWorlds', n).text,
 }
 
 function burstText(burst: BurstKey, count: number, mixed: boolean): string {
@@ -36,6 +39,10 @@ function burstText(burst: BurstKey, count: number, mixed: boolean): string {
 
 export function passesFilter(filter: FeedFilter, tier: FeedTier): boolean {
   return TIER_RANK[tier] >= TIER_RANK[FILTER_FLOOR[filter]]
+}
+
+function highestTier(...tiers: FeedTier[]): FeedTier {
+  return tiers.reduce((a, b) => (TIER_RANK[b] > TIER_RANK[a] ? b : a))
 }
 
 export interface FeedSubject {
@@ -76,6 +83,10 @@ export interface FeedDraft {
   y?: number | undefined
   burst?: BurstKey | undefined
   firstKey?: string | undefined
+  pin?: PinKey | undefined
+  group?: string | undefined
+  groupLabel?: string | undefined
+  cause?: string | undefined
   source: FeedSource
 }
 
@@ -84,6 +95,7 @@ export interface FeedEntry extends FeedDraft {
   count: number
   gone: boolean
   mixed?: boolean | undefined
+  pinned?: boolean | undefined
   lastX?: number | undefined
   lastY?: number | undefined
 }
@@ -92,22 +104,20 @@ export function noSubject(): FeedSubject {
   return { kind: 'none', id: -1 }
 }
 
-function isStellar(kind: number | undefined): boolean {
-  return kind === Kind.Star || kind === Kind.BlackHole
-}
-
 interface RecordRule {
   tier: FeedTier
   when(r: FeedRecord, w: FeedWorld): boolean
 }
 
+function tidalOf(r: FeedRecord): boolean | undefined {
+  return typeof r.extra?.tidal === 'boolean' ? r.extra.tidal : undefined
+}
+
 const RECORD_RULES: readonly RecordRule[] = [
-  { tier: 'critical', when: (r) => r.type === 'starDied' && (r.extra?.end === 'blackHole' || r.extra?.supernova === true) },
-  { tier: 'critical', when: (r) => r.type === 'typeIa' },
+  { tier: 'notable', when: (r) => r.type === 'starDied' && (r.extra?.end === 'blackHole' || r.extra?.supernova === true) },
+  { tier: 'notable', when: (r) => r.type === 'typeIa' },
   { tier: 'critical', when: (r, w) => r.type === 'planetStripped' && w.systemHabitable(r.subjectId) },
-  { tier: 'notable', when: (r) => r.type === 'blackHoleCapture' },
-  { tier: 'notable', when: (r) => r.type === 'starDied' || r.type === 'starCollision' || r.type === 'planetStripped' },
-  { tier: 'notable', when: (r, w) => r.type === 'rogueAbsorbed' && isStellar(w.bodyAt(r.otherId)?.kind) },
+  { tier: 'notable', when: (r, w) => r.type === 'blackHoleCapture' && isDisruption(tidalOf(r), w.bodyAt(r.subjectId)?.mass) },
   { tier: 'critical', when: (r) => r.type === 'holesMerged' && r.extra?.central === true },
   { tier: 'notable', when: (r, w) => (r.type === 'haloEncounter' || r.type === 'halosMerged') && haloPairNamed(r, w) },
 ]
@@ -128,7 +138,8 @@ export const GALAXY_TIER: Record<GalaxyEvent['type'], FeedTier> = {
   absorbed: 'routine',
   dispersed: 'routine',
 }
-export const WORLD_TIER: FeedTier = 'critical'
+export const WORLD_TIER: FeedTier = 'notable'
+const PIN_TIER: Partial<Record<PinKey, FeedTier>> = { habitableWorld: 'critical' }
 
 const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'centralHolesMerge',
@@ -160,20 +171,25 @@ export function tierOfRecord(r: FeedRecord, w: FeedWorld): FeedTier {
   return 'routine'
 }
 
-function deathText(r: FeedRecord): string {
+function deathClause(r: FeedRecord): string {
   if (r.extra?.end === 'blackHole') {
-    return say('stellarBlackHole').text
+    return DEATH_CLAUSE.blackHole
   }
   if (r.extra?.supernova === true) {
-    return say('supernova').text
+    return DEATH_CLAUSE.supernova
   }
   if (r.extra?.end === 'neutronStar') {
-    return say('pulsar').text
+    return DEATH_CLAUSE.neutronStar
   }
   if (r.extra?.end === 'whiteDwarf') {
-    return say('whiteDwarf').text
+    return DEATH_CLAUSE.whiteDwarf
   }
-  return say('starDies').text
+  return DEATH_CLAUSE.plain
+}
+
+function deathText(r: FeedRecord, w: FeedWorld): string {
+  const suns = formatMagnitude(r.value / GAME_MASS_PER_SUN)
+  return `${w.designation(r.subjectId)} ${deathClause(r)} · ${suns} M☉`
 }
 
 function starSubject(id: number): FeedSubject {
@@ -185,7 +201,7 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     case 'starBorn':
       return { text: say('starIgnites').text, subject: starSubject(r.subjectId), burst: 'starBorn' }
     case 'starDied':
-      return { text: deathText(r), subject: r.otherId >= 0 ? starSubject(r.otherId) : noSubject() }
+      return { text: deathText(r, w), subject: r.otherId >= 0 ? starSubject(r.otherId) : noSubject() }
     case 'starCollision': {
       const remnant = r.extra?.remnantId
       const text = r.extra?.remnantKind === Kind.BlackHole ? say('mergeBlackHole').text : say('starCollision').text
@@ -193,8 +209,8 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     }
     case 'blackHoleCapture': {
       const holeMass = w.bodyAt(r.subjectId)?.mass
-      const key = isDisruption(typeof r.extra?.tidal === 'boolean' ? r.extra.tidal : undefined, holeMass) ? 'tidalDisruption' : 'blackHoleSwallows'
-      return { text: say(key).text, subject: starSubject(r.subjectId) }
+      const text = isDisruption(tidalOf(r), holeMass) ? say('tidalDisruption', w.galaxyNameOfBody(r.subjectId)).text : say('blackHoleSwallows').text
+      return { text, subject: starSubject(r.subjectId) }
     }
     case 'blackHoleJet':
       return { text: say('blackHoleJet').text, subject: starSubject(r.subjectId), burst: 'jet' }
@@ -236,6 +252,31 @@ function systemOfRecord(r: FeedRecord): number {
   return typeof sysId === 'number' ? sysId : r.subjectId
 }
 
+function pinOfRecord(r: FeedRecord): PinKey | undefined {
+  switch (r.type) {
+    case 'starBorn':
+      return 'starBorn'
+    case 'starDied':
+      return r.extra?.supernova === true ? 'supernova' : undefined
+    case 'holesMerged':
+      return r.extra?.central === true ? 'centralMerge' : undefined
+    default:
+      return undefined
+  }
+}
+
+function lossGroupOf(r: FeedRecord, w: FeedWorld): Pick<FeedDraft, 'group' | 'groupLabel' | 'cause'> {
+  if (r.type !== 'planetStripped' || (r.otherId >= 0 && w.bodyAt(r.otherId) !== undefined)) {
+    return {}
+  }
+  const cause = r.extra?.cause
+  return {
+    group: `loss:${r.subjectId}`,
+    groupLabel: w.designation(w.hostStarOf(r.subjectId) ?? r.subjectId),
+    cause: typeof cause === 'string' ? cause : undefined,
+  }
+}
+
 export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
   const made = describeRecord(r, w)
   return {
@@ -244,6 +285,8 @@ export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
     subject: made.subject,
     burst: made.burst,
     firstKey: r.type === 'nova' ? `nova:${systemOfRecord(r)}` : undefined,
+    pin: pinOfRecord(r),
+    ...lossGroupOf(r, w),
     time: r.time,
     x: r.x,
     y: r.y,
@@ -267,7 +310,7 @@ function galaxyFeed(tier: FeedTier, text: string, uid: number | undefined, w: Fe
 export function galaxyDraft(e: GalaxyEvent, w: FeedWorld): FeedDraft {
   switch (e.type) {
     case 'formed':
-      return galaxyFeed(GALAXY_TIER.formed, say('galaxyForms', e.name).text, w.galaxyUid(e.name), w)
+      return { ...galaxyFeed(GALAXY_TIER.formed, say('galaxyForms', e.name).text, w.galaxyUid(e.name), w), pin: 'galaxyFormed' }
     case 'merged':
       return galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', e.into, e.absorbed).text, w.galaxyUid(e.into), w)
     case 'absorbed':
@@ -292,6 +335,8 @@ export function worldDraft(planetName: string, sysId: number, planetIndex: numbe
     subject: { kind: 'planet', id: sysId, sysId, planetIndex },
     x,
     y,
+    burst: 'world',
+    pin: 'habitableWorld',
     source: 'world',
   }
 }
@@ -321,17 +366,28 @@ export class FeedLog {
   }
 
   visible(filter: FeedFilter): FeedEntry[] {
-    return this.items.filter((e) => passesFilter(filter, e.tier)).reverse()
+    return this.items.filter((e) => e.pinned === true || passesFilter(filter, e.tier)).reverse()
   }
 
   push(draft: FeedDraft): FeedEntry {
     if (draft.firstKey !== undefined) {
       draft = { ...draft, tier: this.firstSeen(draft.firstKey) ? draft.tier : 'notable' }
     }
-    if (draft.burst !== undefined) {
+    let pinned = false
+    if (draft.pin !== undefined && !this.firstSeen(`pin:${draft.pin}`)) {
+      pinned = true
+      draft = { ...draft, tier: PIN_TIER[draft.pin] ?? draft.tier }
+    }
+    if (draft.burst !== undefined && !pinned) {
       const merged = this.merge(draft, draft.burst)
       if (merged !== null) {
         return merged
+      }
+    }
+    if (draft.group !== undefined) {
+      const grouped = this.mergeGroup(draft)
+      if (grouped !== null) {
+        return grouped
       }
     }
     const entry: FeedEntry = {
@@ -340,6 +396,7 @@ export class FeedLog {
       id: this.nextId++,
       count: 1,
       gone: false,
+      pinned,
       lastX: draft.subject.kind === 'none' ? undefined : draft.x,
       lastY: draft.subject.kind === 'none' ? undefined : draft.y,
     }
@@ -385,16 +442,47 @@ export class FeedLog {
     return entry
   }
 
+  private mergeGroup(draft: FeedDraft): FeedEntry | null {
+    let index = -1
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      if (this.items[i].group === draft.group) {
+        index = i
+        break
+      }
+    }
+    if (index < 0 || Math.abs(draft.time - this.items[index].time) > BURST_WINDOW) {
+      return null
+    }
+    const prev = this.items[index]
+    this.items.splice(index, 1)
+    const count = prev.count + 1
+    const mixed = prev.mixed === true || draft.cause !== prev.cause
+    const cause = mixed ? undefined : draft.cause
+    const floor: FeedTier = count >= 3 ? 'notable' : 'routine'
+    const entry: FeedEntry = {
+      ...prev,
+      tier: highestTier(prev.tier, draft.tier, floor),
+      text: say('systemLosses', draft.groupLabel ?? '', count, cause).text,
+      time: draft.time,
+      count,
+      mixed,
+      lastX: draft.x ?? prev.lastX,
+      lastY: draft.y ?? prev.lastY,
+    }
+    this.items.push(entry)
+    return entry
+  }
+
   private mergeTarget(draft: FeedDraft, burst: BurstKey): number {
     if (draft.firstKey !== undefined) {
       for (let i = this.items.length - 1; i >= 0; i--) {
-        if (this.items[i].burst === burst && this.items[i].firstKey === draft.firstKey) {
+        if (this.items[i].burst === burst && this.items[i].firstKey === draft.firstKey && this.items[i].pinned !== true) {
           return i
         }
       }
     }
     for (let i = this.items.length - 1; i >= 0; i--) {
-      if (this.items[i].burst === burst) {
+      if (this.items[i].burst === burst && this.items[i].pinned !== true) {
         return Math.abs(draft.time - this.items[i].time) > BURST_WINDOW ? -1 : i
       }
     }
@@ -408,12 +496,16 @@ export class FeedLog {
   }
 
   private victimIndex(): number {
-    const routine = this.items.findIndex((e) => e.tier === 'routine')
+    const routine = this.items.findIndex((e) => e.tier === 'routine' && e.pinned !== true)
     if (routine >= 0) {
       return routine
     }
-    const notable = this.items.findIndex((e) => e.tier === 'notable')
-    return notable >= 0 ? notable : 0
+    const notable = this.items.findIndex((e) => e.tier === 'notable' && e.pinned !== true)
+    if (notable >= 0) {
+      return notable
+    }
+    const any = this.items.findIndex((e) => e.pinned !== true)
+    return any >= 0 ? any : 0
   }
 }
 

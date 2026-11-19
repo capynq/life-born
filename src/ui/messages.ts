@@ -38,7 +38,9 @@ export const MESSAGE_TEXT = {
   galaxyMerging: (into: string, absorbed: string) => `${into} and ${absorbed} merge`,
   galaxyAbsorbs: (into: string) => `${into} absorbs a small group`,
   galaxyDispersed: (name: string) => `${name} disperses`,
-  habitableWorld: (name: string) => `A habitable world appears · ${name}`,
+  habitableWorld: (name: string) => `A habitable world is found · ${name}`,
+  habitableWorlds: (n: number) => `${n} habitable worlds found`,
+  systemLosses: (label: string, count: number, cause?: string) => systemLossText(label, count, cause),
   planetarySystem: () => 'A planetary system · the green band is where water stays liquid',
   temperateHabitable: () => 'A temperate world in the habitable zone · a place life could start',
   lavaWorld: () => 'A lava world is scorched by its star',
@@ -47,7 +49,7 @@ export const MESSAGE_TEXT = {
   novaBurst: (n: number) => `${n} novae flare`,
   novaRepeat: (n: number) => `A white dwarf flares again · ${n} novae`,
   typeIa: () => 'A white dwarf ends in a Type Ia supernova · a standard candle',
-  tidalDisruption: () => 'A black hole tears a star apart',
+  tidalDisruption: (galaxy?: string) => (galaxy === undefined ? 'A black hole tears a star apart' : `A black hole tears a star apart in ${galaxy}`),
   pairBroken: () => 'A binary pair comes apart',
   pairBursts: (n: number) => `${n} binary pairs come apart`,
   firstNova: () => 'First nova',
@@ -74,6 +76,25 @@ export function say<K extends MessageKey>(key: K, ...args: Parameters<(typeof ME
   const render = MESSAGE_TEXT[key] as (...values: Parameters<(typeof MESSAGE_TEXT)[K]>) => string
   return { key, text: render(...args) }
 }
+
+const SYSTEM_LOSS_PHRASE = new Map<string, string>([
+  ['engulfed', 'its star swallows them'],
+  ['supernova', 'its star explodes'],
+  ['swallowed', 'its star falls into a black hole'],
+])
+
+export function systemLossText(label: string, count: number, cause: string | undefined): string {
+  const phrase = cause === undefined ? undefined : SYSTEM_LOSS_PHRASE.get(cause)
+  return phrase === undefined ? `${label} loses ${count} planets` : `${label} loses ${count} planets · ${phrase}`
+}
+
+export const DEATH_CLAUSE = {
+  blackHole: 'collapses into a black hole',
+  supernova: 'explodes as a supernova',
+  neutronStar: 'becomes a pulsar',
+  whiteDwarf: 'fades into a white dwarf',
+  plain: 'dies',
+} as const
 
 export function planetLossMessage(name: string, cause: string | undefined): Message {
   if (cause === 'engulfed') {

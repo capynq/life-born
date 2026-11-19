@@ -12,6 +12,7 @@ export interface HoleNames {
 }
 
 export const TOAST_RATE_MS = 5000
+export const MERGE_HOLE_RATE_MS = 60000
 
 export class ToastPolicy {
   private readonly announced = new Set<string>()
@@ -34,9 +35,9 @@ export class ToastPolicy {
       case 'blackHoleCapture':
         return isDisruption((e as Partial<TidalFields>).tidal, holeMass) ? this.once('firstTidal', say('firstTidal')) : []
       case 'starCollision': {
-        const messages = this.limited('starCollision', now, say('starCollision'))
+        const messages = this.once('starCollision', say('starCollision'))
         if (e.remnantKind === Kind.BlackHole) {
-          messages.push(...this.limited('mergeBlackHole', now, say('mergeBlackHole')))
+          messages.push(...this.limited('mergeBlackHole', now, say('mergeBlackHole'), MERGE_HOLE_RATE_MS))
         }
         return messages
       }
@@ -95,9 +96,9 @@ export class ToastPolicy {
     return [message]
   }
 
-  private limited(key: string, now: number, message: Message): Message[] {
+  private limited(key: string, now: number, message: Message, rateMs = TOAST_RATE_MS): Message[] {
     const last = this.lastShown.get(key)
-    if (last !== undefined && now - last < TOAST_RATE_MS) {
+    if (last !== undefined && now - last < rateMs) {
       return []
     }
     this.lastShown.set(key, now)
@@ -172,8 +173,6 @@ export class GalaxyToasts {
         } else {
           messages.push(...this.limited('merger', now, message))
         }
-      } else if (e.type === 'dispersed') {
-        messages.push(...this.limited('dispersed', now, say('galaxyDispersed', e.name)))
       }
     }
     return messages

@@ -37,6 +37,7 @@ interface RowView {
   readonly button: HTMLButtonElement
   readonly time: HTMLSpanElement
   readonly mark: HTMLSpanElement
+  readonly first: HTMLSpanElement
   readonly text: HTMLSpanElement
   readonly gone: HTMLSpanElement
   entry: FeedEntry
@@ -256,11 +257,12 @@ export class EventFeed {
     button.type = 'button'
     const time = element('span', 'feed-time')
     const mark = element('span', 'feed-mark')
+    const first = element('span', 'feed-first', 'FIRST')
     const text = element('span', 'feed-text')
     const gone = element('span', 'feed-gone', '(gone)')
-    button.append(time, mark, text, gone)
+    button.append(time, mark, first, text, gone)
     item.append(button)
-    const view: RowView = { item, button, time, mark, text, gone, entry }
+    const view: RowView = { item, button, time, mark, first, text, gone, entry }
     button.addEventListener('click', () => {
       this.onActivate(view.entry)
     })
@@ -279,6 +281,7 @@ export class EventFeed {
     setText(view.time, stampOf(entry.time))
     setText(view.mark, TIER_MARK[entry.tier])
     setText(view.text, entry.text)
+    view.first.hidden = entry.pinned !== true
     view.gone.hidden = !entry.gone
   }
 
