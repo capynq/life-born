@@ -475,6 +475,9 @@ export class InfoCard {
     this.followButton.classList.toggle('active', following)
     setText(this.followButton, following ? 'Following · F stops' : 'Follow')
     this.followButton.disabled = absorbed
+    this.followButton.hidden = absorbed
+    this.nameButton.disabled = absorbed
+    this.nameButton.dataset.tip = absorbed ? '' : RENAME_TIP
     this.releaseButton.hidden = absorbed || this.mode !== 'star' || this.naming?.adopted !== true
     this.status.hidden = true
     setText(this.status, '')

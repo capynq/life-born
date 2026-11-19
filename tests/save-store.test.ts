@@ -2,6 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import type { Snapshot } from '../src/engine/snapshot'
 import { commitSave, memorySaveStore, memoryStorage, openSaveStore, readIndex, KEEP_UNIVERSES } from '../src/save/db'
 import { universeKey, type SaveRecord, type UniverseOptions } from '../src/save/format'
+import { FeedLog } from '../src/ui/feedPolicy'
+import { Milestones } from '../src/ui/milestones'
+import { RogueCauses } from '../src/ui/rogueCauses'
+import { ToastPolicy } from '../src/ui/toastPolicy'
+import { GalaxyTracker } from '../src/galaxies/tracker'
 
 const OPTIONS: UniverseOptions = {
   scale: 1.5,
@@ -38,7 +43,12 @@ function recordFor(seed: number, savedAt: number): SaveRecord {
     host: { jetLastAt: [[7, 2.5]] },
     page: {
       names: { v: 1, records: [], retired: [], recent: [], everGiven: [], bornCount: 0, shortUsed: 0, moved: [], used: [] },
+      feed: new FeedLog().exportState(),
       pendingFeed: [],
+      galaxies: new GalaxyTracker(seed).exportState(),
+      milestones: new Milestones(() => undefined).exportState(),
+      toasts: new ToastPolicy().exportState(),
+      rogueCauses: new RogueCauses().exportState(),
       away: { sinceSimTime: 0, starsBorn: 0, supernovae: 0, starsLost: 0, holeMerges: 0, novae: 0 },
       lastSeen: { steps: 9000, simTime: 300, wallMs: 0 },
       view: { x: 0, y: 0, zoom: 1, speed: 1, selectedBody: null, following: false },

@@ -82,7 +82,7 @@ function durationText(ms: number): string {
 }
 
 function universeLine(summary: SaveSummary): string {
-  const age = formatYears(yearsOf(summary.simTime)).toLowerCase()
+  const age = formatYears(yearsOf(summary.epochTime)).toLowerCase()
   const parts = [`Your universe is ${age} old`, plural(summary.stars, 'star', 'stars'), plural(summary.galaxies, 'galaxy', 'galaxies')]
   if (summary.yourStars > 0) {
     parts.push(`${summary.yourStars.toLocaleString('en-US')} of your stars shining`)
@@ -123,5 +123,7 @@ export function awayNote(input: AwayInput): AwayNote {
   } else if (stories.length === 0) {
     lines.push('It waited for you, exactly as you left it.')
   }
-  return { heading: `Welcome back · away ${durationText(input.nowMs - input.savedAt)}`, lines }
+  const elapsed = input.nowMs - input.savedAt
+  const heading = elapsed < MINUTE_MS ? 'Welcome back' : `Welcome back · away ${durationText(elapsed)}`
+  return { heading, lines }
 }

@@ -1,6 +1,11 @@
 import type { Snapshot } from '../engine/snapshot'
 import type { NameBookState } from '../names/book'
 import { hash32 } from '../sim/rng'
+import type { GalaxyTrackerState } from '../galaxies/tracker'
+import type { FeedLogState } from '../ui/feedPolicy'
+import type { MilestonesState } from '../ui/milestones'
+import type { RogueCausesState } from '../ui/rogueCauses'
+import type { ToastPolicyState } from '../ui/toastPolicy'
 import type { FeedRecord } from '../worker/feed'
 import type { HostSaveState } from '../worker/protocol'
 import type { AwayTally } from './away'
@@ -79,7 +84,12 @@ export function entryOf(record: SaveRecord): SaveIndexEntry {
 
 export interface PageState {
   names: NameBookState
+  feed: FeedLogState
   pendingFeed: FeedRecord[]
+  galaxies: GalaxyTrackerState
+  milestones: MilestonesState
+  toasts: ToastPolicyState
+  rogueCauses: RogueCausesState
   away: AwayTally
   lastSeen: { steps: number; simTime: number; wallMs: number }
   view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean }

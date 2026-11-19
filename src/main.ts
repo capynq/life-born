@@ -1,5 +1,5 @@
 import './ui/style.css'
-import { ART_SCALE, COSMIC, SMBH } from './config'
+import { ART_SCALE, COSMIC } from './config'
 import { Flag, Kind } from './sim/bodies'
 import { cardSystem, countRogues, findRogue, hostCut, hostMask, hostSystemId, hostsSystem, lostCause, visibleSpec } from './systems'
 import { Camera, FOLLOW_BLEND_MS, FollowCentre, GLIDE_MS, TRAVEL_ACROSS_MS, TRAVEL_IN_MS, TRAVEL_OUT_MS, ViewGlide, ZOOM_STEP, systemViewAlpha, type ViewPose } from './render/camera'
@@ -46,10 +46,11 @@ import { followStats, type ProbeSample, type ProbeStats } from './render/followP
 import { FrameClock } from './render/frameClock'
 import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
-import type { FrameData } from './worker/protocol'
+import type { FrameData, WorkerSave } from './worker/protocol'
+import type { FeedRecord } from './worker/feed'
 import { Hud } from './ui/hud'
 import { attachInput, startsUniverse } from './ui/input'
-import { parseBhRule, parseBinaries, parseBirthMass, parseEnvelope, parseHalos, parseParams, parseSmbh, parseSpin, parseThreads, parseWorldParams, syncSeedUrl } from './ui/params'
+import { parseParams, parseThreads, syncSeedUrl } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
 import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
@@ -63,7 +64,7 @@ import { effectsFor, FAST_EFFECT_SPEED, type EffectContext } from './render/effe
 import { HabitabilityCache, HabitableHold, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, isHabitable, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
 import { onMotionChange, reducedMotion } from './ui/motion'
-import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
+import { SettingsPanel, loadSettings, updateSettings, type SaveControls } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
 import { cardLines, endedStatusText, galaxyCardLines, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type HaloFacts } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
@@ -114,11 +115,15 @@ import { browserStorage } from './ui/storage'
 import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
 import { BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
-import { NameBook, displayName, type BookChange, type BookContext, type BookInput, type NameRecord, type RenameResult } from './names/book'
+import { NameBook, displayName, type BookChange, type BookContext, type NameRecord, type RenameResult } from './names/book'
 import { NamedSystems } from './names/namedSystem'
 import { loadSavedNames, saveSavedNames } from './names/store'
-import { universeKey } from './save/format'
-import { configUniverseDefaults, optionsFromSearch } from './save/boot'
+import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type UniverseOptions } from './save/format'
+import { configUniverseDefaults, isLoadable, optionsFromSearch, saveOffer, type BootPlan } from './save/boot'
+import { awayNote, emptyTally, tallyRecords, type AwayTally } from './save/away'
+import { commitSave, forgetAll, openSaveStore, readIndex, type SaveStore } from './save/db'
+import { isReadableRecord, localIndexStorage, rememberResumeFailure, storiesSince, takeResumeFailure } from './save/persist'
+import { showWelcome, type WelcomeView } from './ui/welcome'
 import { renameStillValid } from './ui/nameEdit'
 
 const FIT_FRACTION = 0.45
@@ -142,6 +147,11 @@ const NAME_HINT = "Click a star's name to make it yours"
 const YOUR_STARS_REFRESH_MS = 500
 const MISS_GRACE_MS = 500
 const FOLLOW_CLICK_HINT = 'Esc stops following'
+const SAVE_INTERVAL_MS = 60000
+const PENDING_FEED_CAP = 500
+const SAVE_FAILED_HINT = 'Could not save this universe · storage is full or blocked'
+const SAVE_FORGOTTEN_HINT = 'Saved universes forgotten'
+const RESUME_FAILED_NOTICE = 'That saved universe could not be resumed · it began again from the same seed'
 
 interface SelectionSnapshot {
   star: number | null
@@ -209,9 +219,20 @@ function runBench(): void {
   }
 }
 
-function start(): void {
-  const params = parseParams(location.search, () => (Math.random() * RANDOM_SEED_RANGE) >>> 0)
-  syncSeedUrl(params.seed)
+interface StartEnv {
+  store: SaveStore | null
+  notice: string | null
+}
+
+function randomSeed(): number {
+  return (Math.random() * RANDOM_SEED_RANGE) >>> 0
+}
+
+function start(plan: BootPlan, env: StartEnv): void {
+  const seed = plan.kind === 'resume' ? plan.record.seed : plan.seed
+  const options: UniverseOptions = plan.kind === 'resume' ? plan.record.options : plan.options
+  const params = { ...parseParams(location.search, () => seed), seed }
+  syncSeedUrl(seed)
   if (params.lab === 'bench') {
     runBench()
     return
@@ -236,18 +257,29 @@ function start(): void {
     runPlanetsLab()
     return
   }
-  const world = parseWorldParams(location.search)
-  const client = SimClient.create(params.seed, {
+  const storage = browserStorage()
+  const world = { scale: options.scale, voidContrast: options.voidContrast }
+  let autosaveOn = loadSettings(storage).autosave !== false
+  let away: AwayTally = plan.kind === 'resume' ? plan.record.page.away : emptyTally(0)
+  let lastSeen: PageState['lastSeen'] = plan.kind === 'resume' ? plan.record.page.lastSeen : { steps: 0, simTime: 0, wallMs: 0 }
+  const client = SimClient.create(seed, {
     world,
     threads: parseThreads(location.search, maxHelperCount()),
-    spin: parseSpin(location.search),
-    binaries: parseBinaries(location.search),
-    halos: parseHalos(location.search),
-    smbh: parseSmbh(location.search),
-    keepBirthMass: parseBirthMass(location.search),
-    envelopeEscapes: parseEnvelope(location.search),
-    bhRule: parseBhRule(location.search),
+    spin: options.spin ?? undefined,
+    binaries: options.binaries,
+    halos: options.halos,
+    smbh: options.smbh,
+    keepBirthMass: options.keepBirthMass,
+    envelopeEscapes: options.envelopeEscapes,
+    bhRule: options.bhRule,
+    resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host } : undefined,
+    autosaveMs: autosaveOn ? SAVE_INTERVAL_MS : 0,
   })
+  client.onResumeFailed = (reason) => {
+    console.warn(`Life-Born: could not resume the saved universe (${reason}); beginning it again`)
+    rememberResumeFailure({ seed, options })
+    location.reload()
+  }
   const clock = new FrameClock()
   client.onFrame = (frame) => {
     clock.push(frame)
@@ -402,13 +434,15 @@ function start(): void {
     },
   })
 
-  const storage = browserStorage()
-  const namesKey = `lifeborn.names.${universeKey(params.seed, optionsFromSearch(location.search, configUniverseDefaults()))}`
+  const namesKey = `lifeborn.names.${universeKey(seed, options)}`
   const nameStore = {
     getItem: (key: string) => storage.get(key),
     setItem: (key: string, value: string) => storage.set(key, value),
   }
-  const names = new NameBook(params.seed, loadSavedNames(nameStore, namesKey))
+  const names = new NameBook(seed, loadSavedNames(nameStore, namesKey))
+  if (plan.kind === 'resume') {
+    names.importState(plan.record.page.names)
+  }
   const namedSystems = new NamedSystems(params.seed)
   const saveNames = (): void => {
     saveSavedNames(nameStore, namesKey, names.savedNames())
@@ -452,7 +486,7 @@ function start(): void {
     const index = frame ? indexOfId(frame.id, frame.count, id) : -1
     return frame && index >= 0 && frame.kind[index] === Kind.BlackHole ? frame.mass[index] : undefined
   }
-  const fullRule = parseBhRule(location.search) ?? SMBH.fullRule
+  const fullRule = options.bhRule
   const haloRowOf = (galaxyUid: number): HaloRow | undefined => {
     const haloUid = galaxies.coveringHalo(galaxyUid)
     return haloUid === undefined || !client.latest ? undefined : haloRowsOf(client.latest.halos).find((r) => r.uid === haloUid)
@@ -562,6 +596,22 @@ function start(): void {
   let moonCount = 0
   let rogueCount = 0
   const rogueCauses = new RogueCauses()
+  if (plan.kind === 'resume') {
+    onboarding.skip()
+    const page = plan.record.page
+    if (page.galaxies !== undefined) {
+      galaxies.importState(page.galaxies)
+    }
+    if (page.milestones !== undefined) {
+      milestones.importState(page.milestones)
+    }
+    if (page.toasts !== undefined) {
+      toastPolicy.importState(page.toasts)
+    }
+    if (page.rogueCauses !== undefined) {
+      rogueCauses.importState(page.rogueCauses)
+    }
+  }
   let nextPlanetCountMs = 0
   let probe: { wanted: number; mode: 'star' | 'planet' | 'galaxy'; from: number; samples: ProbeSample[]; resolve: (s: ProbeStats) => void } | null = null
 
@@ -645,6 +695,45 @@ function start(): void {
     closeGlide.setInstant(reduced)
     setTwinkleStill(reduced)
   })
+  const saveStore = env.store
+  let lastSavedAt: number | null = null
+  let saveFailedShown = false
+  const saveStatus = (): string => {
+    if (saveStore === null) {
+      return 'unavailable in this browser'
+    }
+    if (!autosaveOn) {
+      return 'off'
+    }
+    if (lastSavedAt === null) {
+      return 'on · not saved yet'
+    }
+    return `on · saved ${Math.max(0, Math.round((Date.now() - lastSavedAt) / 1000))} s ago`
+  }
+  const setAutosave = (on: boolean): void => {
+    autosaveOn = on
+    updateSettings(storage, { autosave: on })
+    client.setAutosave(on ? SAVE_INTERVAL_MS : 0)
+  }
+  const forgetSaves = (): void => {
+    if (saveStore === null) {
+      return
+    }
+    forgetAll(saveStore, localIndexStorage()).then(
+      () => {
+        lastSavedAt = null
+        toasts.hint(SAVE_FORGOTTEN_HINT)
+      },
+      () => {
+        toasts.hint(SAVE_FAILED_HINT)
+      },
+    )
+  }
+  const saveControls: SaveControls = {
+    autosave: { get: () => autosaveOn, set: setAutosave },
+    status: saveStatus,
+    forget: forgetSaves,
+  }
   const settingsPanel = new SettingsPanel(
     ui,
     storage,
@@ -652,6 +741,7 @@ function start(): void {
     () => ui.querySelector<HTMLElement>('[data-action="settings"]'),
     { get: () => quietOn, set: setQuiet },
     tips,
+    saveControls,
   )
 
   const selectedStarIndex = (): number => {
@@ -817,10 +907,89 @@ function start(): void {
     hostOfSystem: (sysId) => (client.latest ? findHostStar(client.latest, sysId) : undefined),
     massOf: (id) => massOfBody(id),
   }
-  client.onFeed = (records: readonly BookInput[]) => {
+  client.onFeed = (records: readonly FeedRecord[]) => {
+    if (document.hidden) {
+      tallyRecords(away, records)
+    }
     pendingStoryToasts.push(...names.apply(records, bookContext))
   }
   scene.nameSystem = (sysId, starId) => hostSpecOf(sysId, starId)
+
+  const buildRecord = (save: WorkerSave, frame: FrameData): SaveRecord => {
+    let liveStars = 0
+    let habitableStars = 0
+    for (let i = 0; i < frame.count; i++) {
+      if (frame.kind[i] === Kind.Star) {
+        liveStars++
+        if ((habitability.get(frame.id[i])?.habitable ?? 0) > 0) {
+          habitableStars++
+        }
+      }
+    }
+    const summary: SaveSummary = {
+      simTime: save.time,
+      epochTime: save.epochTime,
+      stars: liveStars,
+      galaxies: galaxies.list.length,
+      habitable: habitableStars,
+      yourStars: names.adopted().filter((rec) => rec.ended === undefined).length,
+      heading: `Seed ${seed}`,
+    }
+    const page: PageState = {
+      names: names.exportState(),
+      feed: feed.log.exportState(),
+      pendingFeed: client.peekFeed().slice(-PENDING_FEED_CAP) as FeedRecord[],
+      galaxies: galaxies.exportState(),
+      milestones: milestones.exportState(),
+      toasts: toastPolicy.exportState(),
+      rogueCauses: rogueCauses.exportState(),
+      away,
+      lastSeen,
+      view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following },
+    }
+    return {
+      key: universeKey(seed, options),
+      seed,
+      options,
+      savedAt: Date.now(),
+      steps: save.steps,
+      format: SAVE_FORMAT,
+      fingerprint: SIM_FINGERPRINT,
+      summary,
+      snapshot: save.snapshot,
+      host: save.host,
+      page,
+    }
+  }
+  client.onSave = (save) => {
+    const frame = client.latest
+    if (!autosaveOn || saveStore === null || frame === null) {
+      return
+    }
+    showStories(names.observeFrame(frame, now(), bookContext), true)
+    commitSave(saveStore, localIndexStorage(), buildRecord(save, frame)).then(
+      () => {
+        lastSavedAt = Date.now()
+        hud.flashSaved()
+      },
+      () => {
+        if (!saveFailedShown) {
+          saveFailedShown = true
+          toasts.hint(SAVE_FAILED_HINT)
+        }
+      },
+    )
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && autosaveOn) {
+      client.requestSave()
+    }
+  })
+  window.addEventListener('pagehide', () => {
+    if (autosaveOn) {
+      client.requestSave()
+    }
+  })
 
   const onCrumb = (level: CrumbLevel): void => {
     if (level === 'universe') {
@@ -1726,6 +1895,26 @@ function start(): void {
   }
   resize()
   window.addEventListener('resize', resize)
+  let pendingSelect: { id: number; following: boolean } | null = null
+  if (plan.kind === 'resume') {
+    const view = plan.record.page.view
+    camera.x = view.x
+    camera.y = view.y
+    camera.zoom = view.zoom
+    speed.setRate(view.speed)
+    syncSpeed()
+    pendingSelect = view.selectedBody === null ? null : { id: view.selectedBody, following: view.following }
+  }
+  if (env.notice !== null) {
+    toasts.hint(env.notice)
+  }
+  if (plan.kind === 'resume') {
+    const page = plan.record.page
+    if (page.feed !== undefined) {
+      feed.log.importState(page.feed)
+    }
+    feed.pushRecords(page.pendingFeed ?? [])
+  }
 
   attachInput(canvas, {
     onPan: (dx, dy) => {
@@ -1863,6 +2052,20 @@ function start(): void {
 
     if (bangFx.poll(at)) {
       client.command({ type: 'bang' })
+    }
+    if (!document.hidden && client.latest) {
+      away = emptyTally(client.latest.time)
+      lastSeen = { steps: client.latest.steps, simTime: client.latest.time, wallMs: Date.now() }
+    }
+    if (pendingSelect !== null && client.latest) {
+      const pick = pendingSelect
+      pendingSelect = null
+      if (indexOfId(client.latest.id, client.latest.count, pick.id) >= 0) {
+        selectStar(pick.id)
+        if (pick.following && !selection.following) {
+          selection.toggleFollow()
+        }
+      }
     }
     const feedBatch = client.drainFeed()
     feed.pushRecords(feedBatch)
@@ -2693,4 +2896,51 @@ function start(): void {
   requestAnimationFrame(tick)
 }
 
-start()
+async function boot(): Promise<void> {
+  const search = location.search
+  const defaults = configUniverseDefaults()
+  const failure = takeResumeFailure()
+  if (failure !== null) {
+    start({ kind: 'fresh', seed: failure.seed, options: failure.options }, { store: await openSaveStore(), notice: RESUME_FAILED_NOTICE })
+    return
+  }
+  const params = parseParams(search, randomSeed)
+  const options = optionsFromSearch(search, defaults)
+  const store = await openSaveStore()
+  const offer = saveOffer(search, readIndex(localIndexStorage()), defaults)
+  if (offer === null) {
+    start({ kind: 'fresh', seed: params.seed, options }, { store, notice: null })
+    return
+  }
+  const loadable = isLoadable(offer)
+  const stored = loadable && store !== null ? await store.get(offer.key).catch(() => undefined) : undefined
+  const record = stored !== undefined && isReadableRecord(stored) ? stored : undefined
+  if (loadable && record !== undefined) {
+    const note = awayNote({
+      nowMs: Date.now(),
+      savedAt: record.savedAt,
+      summary: record.summary,
+      tally: record.page.away,
+      stories: storiesSince(record.page.names, record.page.lastSeen.simTime),
+    })
+    const choice = await showWelcome(requireElement('ui'), { heading: note.heading, lines: note.lines, canContinue: true, seed: offer.seed })
+    if (choice === 'continue') {
+      start({ kind: 'resume', record }, { store, notice: null })
+      return
+    }
+    start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: null })
+    return
+  }
+  const lines = loadable
+    ? ['This saved universe could not be read.']
+    : ['This universe was made by an earlier version of Life-Born and cannot be reopened.']
+  const view: WelcomeView = { heading: 'Welcome back', lines, canContinue: false, seed: offer.seed }
+  const choice = await showWelcome(requireElement('ui'), view)
+  if (choice === 'again') {
+    start({ kind: 'fresh', seed: offer.seed, options: offer.options }, { store, notice: null })
+    return
+  }
+  start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: null })
+}
+
+void boot()

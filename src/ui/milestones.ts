@@ -15,6 +15,18 @@ export const PROMPT_TEXT = {
 
 export type PromptId = keyof typeof PROMPT_TEXT
 
+export interface MilestonesState {
+  bangAt: number | null
+  now: number
+  sawStar: boolean
+  fired: PromptId[]
+  firsts: FirstKind[]
+  queue: PromptId[]
+  satisfied: PromptId[]
+  active: { id: PromptId; until: number } | null
+  pendingPulse: 'nextWorld' | null
+}
+
 export class Milestones {
   private bangAt: number | null = null
   private now = 0
@@ -27,6 +39,41 @@ export class Milestones {
   private pendingPulse: 'nextWorld' | null = null
 
   constructor(private readonly onFirst: (kind: FirstKind, at: number) => void) {}
+
+  exportState(): MilestonesState {
+    return {
+      bangAt: this.bangAt,
+      now: this.now,
+      sawStar: this.sawStar,
+      fired: [...this.fired],
+      firsts: [...this.firsts],
+      queue: [...this.queue],
+      satisfied: [...this.satisfied],
+      active: this.active === null ? null : { ...this.active },
+      pendingPulse: this.pendingPulse,
+    }
+  }
+
+  importState(state: MilestonesState): void {
+    this.bangAt = state.bangAt
+    this.now = state.now
+    this.sawStar = state.sawStar
+    this.fired.clear()
+    for (const id of state.fired) {
+      this.fired.add(id)
+    }
+    this.firsts.clear()
+    for (const kind of state.firsts) {
+      this.firsts.add(kind)
+    }
+    this.queue.splice(0, this.queue.length, ...state.queue)
+    this.satisfied.clear()
+    for (const id of state.satisfied) {
+      this.satisfied.add(id)
+    }
+    this.active = state.active === null ? null : { ...state.active }
+    this.pendingPulse = state.pendingPulse
+  }
 
   get line(): HintLine | null {
     return this.active !== null && this.now < this.active.until ? { text: PROMPT_TEXT[this.active.id], prompt: true } : null

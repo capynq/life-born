@@ -6,10 +6,25 @@ export interface RogueCause {
 
 export const ROGUE_CAUSE_CAP = 1024
 
+export interface RogueCausesState {
+  entries: [string, RogueCause][]
+}
+
 export class RogueCauses {
   private readonly entries = new Map<string, RogueCause>()
 
   constructor(private readonly cap = ROGUE_CAUSE_CAP) {}
+
+  exportState(): RogueCausesState {
+    return { entries: [...this.entries].map(([key, cause]): [string, RogueCause] => [key, { ...cause }]) }
+  }
+
+  importState(state: RogueCausesState): void {
+    this.entries.clear()
+    for (const [key, cause] of state.entries) {
+      this.entries.set(key, { ...cause })
+    }
+  }
 
   get size(): number {
     return this.entries.size

@@ -27,6 +27,7 @@ export const STATS_KEY = 'lifeborn.stats'
 const STATS_ON = 'on'
 const STATS_OFF = 'off'
 const UPDATE_INTERVAL_MS = 250
+const SAVED_FLASH_MS = 2000
 const DUST_FLASH_MS = 1500
 
 function element(className: string): HTMLDivElement {
@@ -119,7 +120,9 @@ export class Hud {
   private readonly store: KeyValueStorage
   private statsOn: boolean
   private lastWrite = Number.NEGATIVE_INFINITY
+  private readonly saved: HTMLDivElement
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
+  private savedFlashTimer: ReturnType<typeof setTimeout> | null = null
   private readonly lag = new SpeedLag()
   private readonly eraLatch = new EraLatch()
 
@@ -142,6 +145,8 @@ export class Hud {
     this.speed = element('line')
     this.perf = element('line')
     this.dark = element('line')
+    this.saved = element('line')
+    this.saved.hidden = true
     this.debugLines = [this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
     panel.append(
       title,
@@ -158,6 +163,7 @@ export class Hud {
       this.rogues,
       this.perf,
       this.dark,
+      this.saved,
     )
     root.append(panel)
   }
@@ -226,5 +232,17 @@ export class Hud {
       this.dust.classList.remove('flash')
       this.dustFlashTimer = null
     }, DUST_FLASH_MS)
+  }
+
+  flashSaved(): void {
+    this.saved.textContent = 'saved'
+    this.saved.hidden = false
+    if (this.savedFlashTimer !== null) {
+      clearTimeout(this.savedFlashTimer)
+    }
+    this.savedFlashTimer = setTimeout(() => {
+      this.saved.hidden = true
+      this.savedFlashTimer = null
+    }, SAVED_FLASH_MS)
   }
 }

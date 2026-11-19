@@ -435,6 +435,19 @@ export function worldDraft(planetName: string, sysId: number, planetIndex: numbe
   }
 }
 
+export interface FeedLogState {
+  items: FeedEntry[]
+  nextId: number
+  seenKeys: string[]
+  tidalNotableAt: [string, number][]
+  unreadCount: number
+  opened: boolean
+}
+
+function copyEntry(e: FeedEntry): FeedEntry {
+  return { ...e, subject: { ...e.subject } }
+}
+
 export class FeedLog {
   private readonly items: FeedEntry[] = []
   private nextId = 1
@@ -451,6 +464,32 @@ export class FeedLog {
 
   get unread(): number {
     return this.unreadCount
+  }
+
+  exportState(): FeedLogState {
+    return {
+      items: this.items.map(copyEntry),
+      nextId: this.nextId,
+      seenKeys: [...this.seenKeys],
+      tidalNotableAt: [...this.tidalNotableAt],
+      unreadCount: this.unreadCount,
+      opened: this.opened,
+    }
+  }
+
+  importState(state: FeedLogState): void {
+    this.items.splice(0, this.items.length, ...state.items.map(copyEntry))
+    this.nextId = state.nextId
+    this.seenKeys.clear()
+    for (const key of state.seenKeys) {
+      this.seenKeys.add(key)
+    }
+    this.tidalNotableAt.clear()
+    for (const [galaxy, time] of state.tidalNotableAt) {
+      this.tidalNotableAt.set(galaxy, time)
+    }
+    this.unreadCount = state.unreadCount
+    this.opened = state.opened
   }
 
   setOpen(open: boolean): void {

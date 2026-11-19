@@ -60,9 +60,24 @@ export interface HoleNames {
 export const TOAST_RATE_MS = 5000
 export const MERGE_HOLE_RATE_MS = 60000
 
+export interface ToastPolicyState {
+  announced: string[]
+}
+
 export class ToastPolicy {
   private readonly announced = new Set<string>()
   private readonly lastShown = new Map<string, number>()
+
+  exportState(): ToastPolicyState {
+    return { announced: [...this.announced] }
+  }
+
+  importState(state: ToastPolicyState): void {
+    this.announced.clear()
+    for (const key of state.announced) {
+      this.announced.add(key)
+    }
+  }
 
   onEvent(e: SimEvent, now: number, holeMass?: number, names?: HoleNames): Message[] {
     switch (e.type) {

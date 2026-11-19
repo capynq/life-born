@@ -11,7 +11,7 @@ function simTimeForYears(years: number): number {
 }
 
 function summaryAt(years: number, overrides: Partial<SaveSummary> = {}): SaveSummary {
-  return { simTime: simTimeForYears(years), epochTime: 0, stars: 1321, galaxies: 3, habitable: 0, yourStars: 4, heading: 'h', ...overrides }
+  return { simTime: simTimeForYears(years), epochTime: simTimeForYears(years), stars: 1321, galaxies: 3, habitable: 0, yourStars: 4, heading: 'h', ...overrides }
 }
 
 function input(overrides: Partial<AwayInput> & { tally?: AwayTally }): AwayInput {
@@ -62,6 +62,17 @@ describe('away note', () => {
     expect(second).toBe(first + 1)
     expect(tallyLine).toBeGreaterThan(second)
     expect(note.lines).not.toContain('Vela went supernova')
+  })
+
+  test('under a minute the heading is only Welcome back', () => {
+    expect(awayNote(input({ nowMs: 0 })).heading).toBe('Welcome back')
+    expect(awayNote(input({ nowMs: 59_000 })).heading).toBe('Welcome back')
+    expect(awayNote(input({ nowMs: MINUTE_MS })).heading).toBe('Welcome back · away 1 min')
+  })
+
+  test('the age line reads the same years as the HUD, from the epoch time', () => {
+    const note = awayNote(input({ summary: summaryAt(1.8e9, { simTime: simTimeForYears(1.2e9) }) }))
+    expect(note.lines[0].startsWith('Your universe is 1.8 billion years old')).toBe(true)
   })
 
   test('durations read as minutes, hours and days', () => {

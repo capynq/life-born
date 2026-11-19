@@ -143,6 +143,43 @@ function successorOf(gone: Galaxy, galaxies: readonly Galaxy[]): Galaxy | undefi
   return best !== undefined && bestShared >= INHERIT_SHARE * gone.count ? best : undefined
 }
 
+interface SerialGalaxy extends Omit<Galaxy, 'members'> {
+  members: number[]
+}
+
+interface SerialJoin {
+  winnerUid: number
+  into: string
+  absorbed: SerialGalaxy
+  major: boolean
+  quietSince: number
+  quietRun: number
+}
+
+export interface GalaxyTrackerState {
+  galaxies: SerialGalaxy[]
+  held: SerialJoin[]
+  born: [number, { time: number; run: number }][]
+  run: number
+  loud: number[]
+  settled: [number, number][]
+  initial: number[]
+  started: boolean
+  lastTime: number | null
+  rewindCount: number
+  nextUid: number
+  haloNames: [number, Identity][]
+  covering: [number, number][]
+}
+
+function serialGalaxy(g: Galaxy): SerialGalaxy {
+  return { ...g, members: [...g.members] }
+}
+
+function galaxyOfSerial(g: SerialGalaxy): Galaxy {
+  return { ...g, members: new Set(g.members) }
+}
+
 export class GalaxyTracker {
   private readonly finder = new ClusterFinder()
   private galaxies: Galaxy[] = []
@@ -204,6 +241,57 @@ export class GalaxyTracker {
 
   galaxyNameOfBody(id: number): string | undefined {
     return this.galaxies.find((g) => g.members.has(id))?.name
+  }
+
+  exportState(): GalaxyTrackerState {
+    return {
+      galaxies: this.galaxies.map(serialGalaxy),
+      held: this.held.map((j) => ({ ...j, absorbed: serialGalaxy(j.absorbed) })),
+      born: [...this.born].map(([uid, birth]): [number, { time: number; run: number }] => [uid, { ...birth }]),
+      run: this.run,
+      loud: [...this.loud],
+      settled: [...this.settled],
+      initial: [...this.initial],
+      started: this.started,
+      lastTime: Number.isFinite(this.lastTime) ? this.lastTime : null,
+      rewindCount: this.rewindCount,
+      nextUid: this.nextUid,
+      haloNames: [...this.haloNames].map(([uid, identity]): [number, Identity] => [uid, { ...identity }]),
+      covering: [...this.covering],
+    }
+  }
+
+  importState(state: GalaxyTrackerState): void {
+    this.galaxies = state.galaxies.map(galaxyOfSerial)
+    this.held = state.held.map((j) => ({ ...j, absorbed: galaxyOfSerial(j.absorbed) }))
+    this.born.clear()
+    for (const [uid, birth] of state.born) {
+      this.born.set(uid, { ...birth })
+    }
+    this.run = state.run
+    this.loud.clear()
+    for (const uid of state.loud) {
+      this.loud.add(uid)
+    }
+    this.settled.clear()
+    for (const [uid, time] of state.settled) {
+      this.settled.set(uid, time)
+    }
+    this.initial.clear()
+    for (const uid of state.initial) {
+      this.initial.add(uid)
+    }
+    this.started = state.started
+    this.lastRunMs = Number.NEGATIVE_INFINITY
+    this.lastRunSim = Number.NEGATIVE_INFINITY
+    this.lastTime = state.lastTime ?? Number.NEGATIVE_INFINITY
+    this.rewindCount = state.rewindCount
+    this.nextUid = state.nextUid
+    this.haloNames.clear()
+    for (const [uid, identity] of state.haloNames) {
+      this.haloNames.set(uid, { ...identity })
+    }
+    this.covering = new Map(state.covering)
   }
 
   observe(source: GalaxySource, time: number, nowMs: number, halos: readonly HaloHint[] = []): GalaxyEvent[] | null {

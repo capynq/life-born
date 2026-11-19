@@ -12,9 +12,16 @@ export interface Settings {
   motion: MotionSetting
   clouds: boolean
   quiet?: boolean
+  autosave?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto', clouds: true, quiet: false }
+
+export interface SaveControls {
+  autosave: Toggle
+  status(): string
+  forget(): void
+}
 
 export interface StatsControl {
   get(): boolean
@@ -24,6 +31,7 @@ export interface StatsControl {
 export type Toggle = StatsControl
 
 const QUIET_TIP = 'Quiet · Q hides pop-ups; the event log keeps recording and the title cards still show'
+const AUTOSAVE_TIP = 'Autosave keeps this universe in this browser, so it can be picked up again on your next visit'
 
 const SCALE_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
   [1, '1×'],
@@ -47,6 +55,7 @@ export function parseSettings(raw: string | null): Settings {
       motion: MOTION_SETTINGS.includes(data?.motion as MotionSetting) ? (data?.motion as MotionSetting) : DEFAULT_SETTINGS.motion,
       clouds: typeof data?.clouds === 'boolean' ? data.clouds : DEFAULT_SETTINGS.clouds,
       quiet: typeof data?.quiet === 'boolean' ? data.quiet : DEFAULT_SETTINGS.quiet,
+      ...(typeof data?.autosave === 'boolean' ? { autosave: data.autosave } : {}),
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -96,6 +105,7 @@ export class SettingsPanel {
   private readonly stats: StatsControl
   private readonly anchorFor: () => HTMLElement | null
   private readonly quiet: Toggle | null
+  private readonly saves: SaveControls | null
   private readonly tips: TipLayer | null
   private readonly panel: HTMLDivElement
   private readonly note: HTMLDivElement
@@ -120,12 +130,14 @@ export class SettingsPanel {
     anchorFor: () => HTMLElement | null,
     quiet: Toggle | null = null,
     tips: TipLayer | null = null,
+    saves: SaveControls | null = null,
   ) {
     this.root = root
     this.store = store
     this.stats = stats
     this.anchorFor = anchorFor
     this.quiet = quiet
+    this.saves = saves
     this.tips = tips
     this.settings = loadSettings(store)
     applyUiScale(root, this.settings.uiScale)
@@ -238,7 +250,39 @@ export class SettingsPanel {
     if (this.quiet !== null) {
       rows.push(this.quietRow(this.quiet))
     }
+    if (this.saves !== null) {
+      rows.push(this.autosaveRow(this.saves))
+    }
     this.panel.replaceChildren(head, ...rows, this.row('Stats', stats), this.row('Link', this.copyRow()))
+  }
+
+  private autosaveRow(saves: SaveControls): HTMLElement {
+    const on = saves.autosave.get()
+    const group = this.segments([
+      ['Off', !on, () => this.setAutosave(saves, false)],
+      ['On', on, () => this.setAutosave(saves, true)],
+    ])
+    for (const button of group.querySelectorAll<HTMLElement>('button')) {
+      button.dataset.tip = AUTOSAVE_TIP
+      if (this.tips !== null) {
+        attachElementTip(this.tips, button)
+      }
+    }
+    const wrap = element('div', 'settings-save')
+    wrap.append(this.row('Autosave', group), element('div', 'settings-note', saves.status()))
+    const forget = element('button', 'btn-text', 'Forget saved universes')
+    forget.type = 'button'
+    forget.addEventListener('click', () => {
+      saves.forget()
+      this.render()
+    })
+    wrap.append(forget)
+    return wrap
+  }
+
+  private setAutosave(saves: SaveControls, on: boolean): void {
+    saves.autosave.set(on)
+    this.render()
   }
 
   private row(label: string, control: HTMLElement): HTMLElement {
