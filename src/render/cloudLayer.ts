@@ -31,8 +31,12 @@ export class CloudLayer {
   height = 0
   level: CloudLevel = 'normal'
   active = false
+  hasEmission = false
+  hasAbsorb = false
   rgba: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
-  private dirty = false
+  shade: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
+  private glowDirty = false
+  private absorbDirty = false
   private glow: Float32Array = new Float32Array(0)
   private glowScratch: Float32Array = new Float32Array(0)
   private field: Float32Array = new Float32Array(0)
@@ -52,8 +56,12 @@ export class CloudLayer {
     this.field = new Float32Array(n * 3)
     this.fieldScratch = new Float32Array(n * 3)
     this.rgba = new Uint8ClampedArray(n * 4)
-    this.dirty = false
+    this.shade = new Uint8ClampedArray(n * 4)
+    this.glowDirty = false
+    this.absorbDirty = false
     this.active = false
+    this.hasEmission = false
+    this.hasAbsorb = false
   }
 
   setLevel(level: NebulaeLevel): void {
@@ -63,12 +71,15 @@ export class CloudLayer {
   }
 
   clear(): void {
-    if (this.dirty) {
+    if (this.glowDirty || this.absorbDirty) {
       this.glow.fill(0)
       this.field.fill(0)
-      this.dirty = false
     }
+    this.glowDirty = false
+    this.absorbDirty = false
     this.active = false
+    this.hasEmission = false
+    this.hasAbsorb = false
   }
 
   depositGlow(cx: number, cy: number, r: number, g: number, b: number, amount: number): void {
@@ -80,7 +91,7 @@ export class CloudLayer {
     this.glow[o + 1] += g * amount
     this.glow[o + 2] += b * amount
     this.field[o] += amount
-    this.dirty = true
+    this.glowDirty = true
   }
 
   depositBlob(cx: number, cy: number, sigma: number, r: number, g: number, b: number, amount: number): void {
@@ -124,12 +135,14 @@ export class CloudLayer {
       return
     }
     this.field[(cy * this.width + cx) * 3 + 1] += amount
-    this.dirty = true
+    this.absorbDirty = true
   }
 
   finish(): void {
-    this.active = this.dirty
-    if (!this.dirty) {
+    this.hasEmission = this.glowDirty
+    this.hasAbsorb = this.absorbDirty
+    this.active = this.hasEmission || this.hasAbsorb
+    if (!this.active) {
       return
     }
     const w = this.width
@@ -140,27 +153,21 @@ export class CloudLayer {
     }
     const style = HAZE[this.level]
     const absorbCap = style.cap * ABSORB_CAP_RATIO
-    const out = this.rgba
+    const emission = this.rgba
+    const shade = this.shade
     const n = w * h
     for (let i = 0; i < n; i++) {
       const o = i * 3
       const q = i * 4
       const d = this.field[o]
+      const hazeA = d > 0 ? style.cap * (1 - Math.exp(-style.gain * d)) : 0
       const absorbA = this.field[o + 1] > 0 ? absorbCap * (1 - Math.exp(-ABSORB_GAIN * this.field[o + 1])) : 0
-      let hazeA = d > 0 ? style.cap * (1 - Math.exp(-style.gain * d)) : 0
-      if (absorbA > 0 && hazeA > 0) {
-        hazeA = Math.min(hazeA, 1 - (1 - style.cap) / (1 - absorbA))
-      }
-      const total = 1 - (1 - hazeA) * (1 - absorbA)
-      if (total <= 0) {
-        out[q + 3] = 0
-        continue
-      }
-      const scale = hazeA > 0 ? hazeA / (d * total) : 0
-      out[q] = channelByte(this.glow[o] * scale)
-      out[q + 1] = channelByte(this.glow[o + 1] * scale)
-      out[q + 2] = channelByte(this.glow[o + 2] * scale)
-      out[q + 3] = channelByte(total)
+      const scale = hazeA > 0 ? 1 / d : 0
+      emission[q] = channelByte(this.glow[o] * scale)
+      emission[q + 1] = channelByte(this.glow[o + 1] * scale)
+      emission[q + 2] = channelByte(this.glow[o + 2] * scale)
+      emission[q + 3] = channelByte(hazeA)
+      shade[q + 3] = channelByte(absorbA)
     }
   }
 }

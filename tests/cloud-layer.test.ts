@@ -175,7 +175,7 @@ describe('cloud layer and the dithered path', () => {
     new DustLayer(true).draw(fb, grains(true, 200), camera(1), undefined, layer)
     layer.finish()
     expect(fb.pixels.every((v) => v === 0)).toBe(true)
-    expect(maxAlpha(layer.rgba)).toBeGreaterThan(0)
+    expect(maxAlpha(layer.shade)).toBeGreaterThan(0)
     expect(maxRGB(layer.rgba)).toBe(0)
   })
 
@@ -250,6 +250,6 @@ describe('absorption', () => {
     }
     expect(darker).toBeGreaterThan(0)
     expect(maxRGB(layer.rgba)).toBe(0)
-    expect(maxAlpha(layer.rgba)).toBeGreaterThan(0)
+    expect(maxAlpha(layer.shade)).toBeGreaterThan(0)
   })
 })

@@ -18,6 +18,34 @@ interface CloudPlane {
   source: Uint8ClampedArray<ArrayBuffer> | null
 }
 
+function makePlane(): CloudPlane {
+  const canvas = document.createElement('canvas')
+  return { canvas, context: requireContext(canvas), image: null, source: null }
+}
+
+function drawPlane(
+  display: CanvasRenderingContext2D,
+  plane: CloudPlane,
+  rgba: Uint8ClampedArray<ArrayBuffer>,
+  w: number,
+  h: number,
+  composite: GlobalCompositeOperation,
+  width: number,
+  height: number,
+): void {
+  if (plane.source !== rgba || plane.image === null || plane.image.width !== w || plane.image.height !== h) {
+    plane.canvas.width = w
+    plane.canvas.height = h
+    plane.image = new ImageData(rgba, w, h)
+    plane.source = rgba
+  }
+  plane.context.putImageData(plane.image, 0, 0)
+  display.imageSmoothingEnabled = true
+  display.imageSmoothingQuality = 'high'
+  display.globalCompositeOperation = composite
+  display.drawImage(plane.canvas, 0, 0, width, height)
+}
+
 export class Presenter {
   private readonly canvas: HTMLCanvasElement
   private readonly display: CanvasRenderingContext2D
@@ -25,8 +53,8 @@ export class Presenter {
   private readonly artContext: CanvasRenderingContext2D
   private readonly bloomCanvas: HTMLCanvasElement
   private readonly bloomContext: CanvasRenderingContext2D
-  private readonly cloudCanvas: HTMLCanvasElement = document.createElement('canvas')
-  private readonly cloudPlane: CloudPlane = { canvas: this.cloudCanvas, context: requireContext(this.cloudCanvas), image: null, source: null }
+  private readonly emissionPlane: CloudPlane = makePlane()
+  private readonly shadePlane: CloudPlane = makePlane()
   private artImage: ImageData | null = null
   private bloomImage: ImageData | null = null
 
@@ -59,8 +87,11 @@ export class Presenter {
     ctx.globalCompositeOperation = 'source-over'
     ctx.drawImage(this.artCanvas, 0, 0)
 
-    if (clouds !== null && clouds.active) {
-      this.drawClouds(clouds, fb.width, fb.height)
+    if (clouds !== null && clouds.hasEmission) {
+      drawPlane(this.display, this.emissionPlane, clouds.rgba, clouds.width, clouds.height, 'screen', fb.width, fb.height)
+    }
+    if (clouds !== null && clouds.hasAbsorb) {
+      drawPlane(this.display, this.shadePlane, clouds.shade, clouds.width, clouds.height, 'source-over', fb.width, fb.height)
     }
 
     if (bloom.width === 0 || bloom.height === 0) {
@@ -75,22 +106,6 @@ export class Presenter {
     ctx.globalCompositeOperation = 'lighter'
     ctx.drawImage(this.bloomCanvas, 0, 0, bloom.width * bloom.factor, bloom.height * bloom.factor)
     ctx.globalCompositeOperation = 'source-over'
-  }
-
-  private drawClouds(clouds: CloudLayer, width: number, height: number): void {
-    const plane = this.cloudPlane
-    if (plane.source !== clouds.rgba || plane.image === null || plane.image.width !== clouds.width || plane.image.height !== clouds.height) {
-      plane.canvas.width = clouds.width
-      plane.canvas.height = clouds.height
-      plane.image = new ImageData(clouds.rgba, clouds.width, clouds.height)
-      plane.source = clouds.rgba
-    }
-    plane.context.putImageData(plane.image, 0, 0)
-    const ctx = this.display
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = 'high'
-    ctx.globalCompositeOperation = 'source-over'
-    ctx.drawImage(plane.canvas, 0, 0, width, height)
   }
 
   private artFor(width: number, height: number): ImageData {

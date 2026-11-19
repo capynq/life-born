@@ -56,9 +56,18 @@ export function composeRGBA(fb: Framebuffer, bloom: Bloom | null, scale: number,
 }
 
 function blendClouds(out: Uint8Array, outW: number, outH: number, scale: number, clouds: CloudLayer): void {
-  const cw = clouds.width
-  const ch = clouds.height
-  const src = clouds.rgba
+  if (clouds.hasEmission) {
+    blendPlane(out, outW, outH, scale, clouds.width, clouds.height, clouds.rgba, EMISSION)
+  }
+  if (clouds.hasAbsorb) {
+    blendPlane(out, outW, outH, scale, clouds.width, clouds.height, clouds.shade, ABSORPTION)
+  }
+}
+
+const EMISSION = 0
+const ABSORPTION = 1
+
+function blendPlane(out: Uint8Array, outW: number, outH: number, scale: number, cw: number, ch: number, src: Uint8ClampedArray, mode: number): void {
   for (let oy = 0; oy < outH; oy++) {
     const cy = clamp(((oy + 0.5) / scale) / CLOUD_FACTOR - 0.5, 0, ch - 1)
     const y0 = Math.floor(cy)
@@ -78,9 +87,17 @@ function blendClouds(out: Uint8Array, outW: number, outH: number, scale: number,
         continue
       }
       const o = (oy * outW + ox) * 4
+      if (mode === ABSORPTION) {
+        const keep = 1 - a
+        for (let k = 0; k < 3; k++) {
+          out[o + k] = Math.round(out[o + k] * keep)
+        }
+        continue
+      }
       for (let k = 0; k < 3; k++) {
         const c = bilerp(src[i00 + k], src[i01 + k], src[i10 + k], src[i11 + k], fx, fy)
-        out[o + k] = Math.round(out[o + k] * (1 - a) + c * a)
+        const b = out[o + k]
+        out[o + k] = Math.round(b + a * (c - (b * c) / 255))
       }
     }
   }

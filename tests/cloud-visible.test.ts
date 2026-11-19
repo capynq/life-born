@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
-import { CloudLayer } from '../src/render/cloudLayer'
+import { CLOUD_FACTOR, CLOUD_SHIFT, CloudLayer } from '../src/render/cloudLayer'
+import { composeRGBA } from '../src/render/compose'
+import { Framebuffer } from '../src/render/framebuffer'
+import { C, PALETTE_RGB } from '../src/render/palette'
 import { MEMORY_S } from '../src/render/effects'
 import { SceneRenderer, type SceneState } from '../src/render/scene'
 import type { BodyView } from '../src/render/view'
@@ -217,7 +220,7 @@ describe('gas drawing by setting', () => {
     const scene = new SceneRenderer(WIDTH, HEIGHT, 1)
     scene.cloudLevel = 'normal'
     scene.draw(view, camera(CLOSE_ZOOM), state())
-    const rocky = scene.clouds.rgba
+    const rocky = scene.clouds.shade
     let colour = 0
     let alpha = 0
     for (let i = 0; i < rocky.length; i += 4) {
@@ -235,5 +238,80 @@ describe('gas drawing by setting', () => {
     layer.clear()
     layer.finish()
     expect(layer.active).toBe(false)
+  })
+})
+
+describe('emission and absorption planes', () => {
+  function layerWith(deposit: (layer: CloudLayer) => void): CloudLayer {
+    const layer = new CloudLayer()
+    layer.ensure(WIDTH, HEIGHT)
+    layer.setLevel('normal')
+    layer.clear()
+    deposit(layer)
+    layer.finish()
+    return layer
+  }
+
+  test('a bright star pixel under Normal emission haze keeps every channel >= its original value', () => {
+    const starX = 240
+    const starY = 160
+    const fb = new Framebuffer(WIDTH, HEIGHT)
+    fb.set(starX, starY, C.starYellow)
+    const layer = layerWith((l) => {
+      l.depositBlob(starX / CLOUD_FACTOR, starY / CLOUD_FACTOR, 3, 0.62, 0.6, 0.98, 4)
+    })
+    const cell = (starY >> CLOUD_SHIFT) * layer.width + (starX >> CLOUD_SHIFT)
+    expect(layer.rgba[cell * 4 + 3]).toBeGreaterThan(0)
+    const out = composeRGBA(fb, null, 1, layer)
+    const o = (starY * WIDTH + starX) * 4
+    for (let k = 0; k < 3; k++) {
+      expect(out[o + k]).toBeGreaterThanOrEqual(PALETTE_RGB[C.starYellow * 3 + k])
+    }
+  })
+
+  test('emission lifts dark sky and never darkens it', () => {
+    const fb = new Framebuffer(WIDTH, HEIGHT)
+    fb.clear(C.void)
+    const layer = layerWith((l) => {
+      l.depositBlob(40, 40, 3, 0.62, 0.6, 0.98, 4)
+    })
+    const base = composeRGBA(fb, null, 1, null)
+    const out = composeRGBA(fb, null, 1, layer)
+    let lifted = 0
+    for (let i = 0; i < out.length; i += 4) {
+      for (let k = 0; k < 3; k++) {
+        expect(out[i + k]).toBeGreaterThanOrEqual(base[i + k])
+      }
+      if (out[i + 2] > base[i + 2]) {
+        lifted++
+      }
+    }
+    expect(lifted).toBeGreaterThan(0)
+  })
+
+  test('absorption still darkens a bright pixel', () => {
+    const fb = new Framebuffer(WIDTH, HEIGHT)
+    fb.set(240, 160, C.starYellow)
+    const layer = layerWith((l) => {
+      l.depositAbsorbBlob(240 / CLOUD_FACTOR, 160 / CLOUD_FACTOR, 3, 4)
+    })
+    const out = composeRGBA(fb, null, 1, layer)
+    const o = (160 * WIDTH + 240) * 4
+    expect(out[o]).toBeLessThan(PALETTE_RGB[C.starYellow * 3])
+    expect(out[o + 1]).toBeLessThan(PALETTE_RGB[C.starYellow * 3 + 1])
+  })
+
+  test('Off leaves the scene untouched and composes as with no layer', () => {
+    const { view } = filament(CLOSE_ZOOM, CLOSE_GRAIN_RADIUS)
+    const scene = new SceneRenderer(WIDTH, HEIGHT, 1)
+    scene.cloudLevel = 'off'
+    scene.draw(view, camera(CLOSE_ZOOM), state())
+    expect(scene.activeClouds()).toBeNull()
+    expect(scene.clouds.hasEmission).toBe(false)
+    expect(scene.clouds.hasAbsorb).toBe(false)
+    expect(scene.clouds.width).toBe(0)
+    const plain = composeRGBA(scene.fb, null, 1, null)
+    const withOff = composeRGBA(scene.fb, null, 1, scene.activeClouds())
+    expect(Buffer.from(withOff).equals(Buffer.from(plain))).toBe(true)
   })
 })
