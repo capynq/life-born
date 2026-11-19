@@ -22,11 +22,12 @@ export interface SimInitOptions {
   halos?: boolean
   smbh?: boolean
   keepBirthMass?: boolean
+  envelopeEscapes?: boolean
   bhRule?: BlackHoleRule
 }
 
 export function initMessage(seed: number, options: SimInitOptions): Extract<ToWorker, { type: 'init' }> {
-  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries, halos: options.halos, smbh: options.smbh, keepBirthMass: options.keepBirthMass, bhRule: options.bhRule }
+  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries, halos: options.halos, smbh: options.smbh, keepBirthMass: options.keepBirthMass, envelopeEscapes: options.envelopeEscapes, bhRule: options.bhRule }
 }
 
 function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
@@ -49,7 +50,7 @@ function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
 
 function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
   return (onMessage) => {
-    const host = new SimHost({ seed: init.seed, world: init.world, binaries: init.binaries, halos: init.halos, smbh: init.smbh, keepBirthMass: init.keepBirthMass, bhRule: init.bhRule })
+    const host = new SimHost({ seed: init.seed, world: init.world, binaries: init.binaries, halos: init.halos, smbh: init.smbh, keepBirthMass: init.keepBirthMass, envelopeEscapes: init.envelopeEscapes, bhRule: init.bhRule })
     const loop: TickLoop = startTickLoop(host, ({ frame, events, stats }) => {
       onMessage({ type: 'frame', frame, events, stats })
     })

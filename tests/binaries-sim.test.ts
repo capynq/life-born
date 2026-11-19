@@ -391,7 +391,7 @@ describe('binaries sim, switch on', () => {
 
 describe('binaries sim, switch off', () => {
   test('the pre-flip golden universe hash holds with the cap and birth mass switched off', () => {
-    const host = new SimHost({ seed: 2, threads: 0, smbh: false, keepBirthMass: false, binaries: false })
+    const host = new SimHost({ seed: 2, threads: 0, smbh: false, keepBirthMass: false, binaries: false, envelopeEscapes: false })
     host.handle({ type: 'command', command: { type: 'bang' } })
     while (host.region.steps < 600) {
       host.region.step()

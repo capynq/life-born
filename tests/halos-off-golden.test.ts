@@ -16,7 +16,7 @@ function bodyHashAfter(seed: number, steps: number): string {
   return bodyStateHash(region.bodies)
 }
 
-const PRE_FLIP = { smbh: false, keepBirthMass: false, binaries: false } as const
+const PRE_FLIP = { smbh: false, keepBirthMass: false, binaries: false, envelopeEscapes: false } as const
 
 describe('halos-off golden universe, long run', () => {
   test('seed 2, bang at step 0, 300 sim-s (9,000 steps) pins the exact body state', () => {

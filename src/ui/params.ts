@@ -97,6 +97,14 @@ export function parseHalos(search: string): boolean | undefined {
   return raw !== '0' && raw !== 'false'
 }
 
+export function parseEnvelope(search: string): boolean | undefined {
+  const raw = new URLSearchParams(search).get('envelope')
+  if (raw === null || raw.trim() === '') {
+    return undefined
+  }
+  return raw !== '0' && raw !== 'false'
+}
+
 export function parseSmbh(search: string): boolean | undefined {
   const raw = new URLSearchParams(search).get('smbh')
   if (raw === null || raw.trim() === '') {

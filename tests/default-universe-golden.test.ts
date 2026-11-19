@@ -18,14 +18,14 @@ function bodyHashAfter(seed: number, steps: number): string {
 
 describe('default universe golden, central cap, birth mass and binaries on', () => {
   test('seed 2, bang at step 0, 300 sim-s (9,000 steps) pins the exact body state', () => {
-    expect(bodyHashAfter(2, SHORT_STEPS)).toBe('82d6d8c7a3aae43b')
+    expect(bodyHashAfter(2, SHORT_STEPS)).toBe('c87498457357b741')
   }, 60_000)
 
   test.skipIf(!LONG)('seed 1, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(1, LONG_STEPS)).toBe('50f1cc2d5d008a59')
+    expect(bodyHashAfter(1, LONG_STEPS)).toBe('cc8bd7d5d3ec3121')
   }, 300_000)
 
   test.skipIf(!LONG)('seed 2, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(2, LONG_STEPS)).toBe('5b191d9b511385df')
+    expect(bodyHashAfter(2, LONG_STEPS)).toBe('e1351cf281f7a4ae')
   }, 300_000)
 })

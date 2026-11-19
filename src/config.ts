@@ -115,7 +115,7 @@ export const STELLAR = {
   nebulaSpeed: 0.8,
   supernovaSpeed: 6,
   rateHz: 2,
-  envelopeEscapes: false as boolean,
+  envelopeEscapes: true as boolean,
   envelopeEscapeFactor: 1.2,
   envelopeDepositCount: 6,
   envelopeDepositClear: 5,

@@ -135,8 +135,8 @@ override('ST_WD_MAX', STELLAR, 'wdMax')
 override('ST_NS_MAX', STELLAR, 'nsMax')
 override('ST_BH_FRAC', STELLAR, 'bhFraction')
 override('ENVELOPE_FACTOR', STELLAR, 'envelopeEscapeFactor')
-if (env.ENVELOPE_ESCAPES === '1') {
-  Object.assign(STELLAR, { envelopeEscapes: true })
+if (env.ENVELOPE_ESCAPES === '1' || env.ENVELOPE_ESCAPES === '0') {
+  Object.assign(STELLAR, { envelopeEscapes: env.ENVELOPE_ESCAPES === '1' })
 }
 override('STRIP_K', STRIP, 'k')
 override('STRIP_SCALE', STRIP, 'scale')

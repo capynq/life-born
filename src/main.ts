@@ -49,7 +49,7 @@ import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
 import { Hud } from './ui/hud'
 import { attachInput, startsUniverse } from './ui/input'
-import { parseBhRule, parseBinaries, parseBirthMass, parseHalos, parseParams, parseSmbh, parseSpin, parseThreads, parseWorldParams, syncSeedUrl } from './ui/params'
+import { parseBhRule, parseBinaries, parseBirthMass, parseEnvelope, parseHalos, parseParams, parseSmbh, parseSpin, parseThreads, parseWorldParams, syncSeedUrl } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
 import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
@@ -234,6 +234,7 @@ function start(): void {
     halos: parseHalos(location.search),
     smbh: parseSmbh(location.search),
     keepBirthMass: parseBirthMass(location.search),
+    envelopeEscapes: parseEnvelope(location.search),
     bhRule: parseBhRule(location.search),
   })
   const clock = new FrameClock()

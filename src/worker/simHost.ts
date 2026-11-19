@@ -13,7 +13,7 @@ import { haloFeature, haloFrame } from '../features/halos'
 import { pressureFeature } from '../features/pressure'
 import { inflowFeature } from '../features/inflow'
 import { starFormationFeature } from '../features/starFormation'
-import { stellarEvolutionFeature } from '../features/stellarEvolution'
+import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { fillHoleStates, smbhFeature } from '../features/smbh'
 import { NO_ROGUE, planetSystemsFeature, recordOf } from '../features/planetSystems'
 import { toFeedRecords } from './feed'
@@ -34,6 +34,7 @@ export interface GameRegionOptions {
   halos?: boolean
   smbh?: boolean
   keepBirthMass?: boolean
+  envelopeEscapes?: boolean
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -88,6 +89,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if (options.keepBirthMass ?? STAR_GROWTH.keepBirthMass) {
     region.state(STAR_GROWTH_ID, () => true)
   }
+  region.state(ENVELOPE_ESCAPES_ID, () => options.envelopeEscapes ?? STELLAR.envelopeEscapes)
   return region
 }
 
@@ -103,6 +105,7 @@ export interface SimHostOptions {
   halos?: boolean
   smbh?: boolean
   keepBirthMass?: boolean
+  envelopeEscapes?: boolean
   bhRule?: 'vent' | 'decline'
 }
 
@@ -321,6 +324,7 @@ export class SimHost {
       halos: options.halos,
       smbh: options.smbh,
       keepBirthMass: options.keepBirthMass,
+      envelopeEscapes: options.envelopeEscapes,
     })
     if (options.bhRule !== undefined) {
       Object.assign(SMBH, { fullRule: options.bhRule })

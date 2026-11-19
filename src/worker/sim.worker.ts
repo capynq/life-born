@@ -25,6 +25,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     halos: init.halos,
     smbh: init.smbh,
     keepBirthMass: init.keepBirthMass,
+    envelopeEscapes: init.envelopeEscapes,
     bhRule: init.bhRule,
   })
   host = created
