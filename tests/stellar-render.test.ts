@@ -94,11 +94,11 @@ describe('effectsFor', () => {
 })
 
 describe('pulsar period', () => {
-  test('is deterministic per id and inside [0.6, 2] seconds', () => {
+  test('is deterministic per id and inside [1.2, 2.6] seconds', () => {
     for (let id = 0; id < 2000; id++) {
       const period = pulsarPeriod(id)
-      expect(period).toBeGreaterThanOrEqual(0.6)
-      expect(period).toBeLessThanOrEqual(2)
+      expect(period).toBeGreaterThanOrEqual(1.2)
+      expect(period).toBeLessThanOrEqual(2.6)
       expect(pulsarPeriod(id)).toBe(period)
     }
   })

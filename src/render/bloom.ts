@@ -1,6 +1,8 @@
 import type { Framebuffer } from './framebuffer'
 
 const BLUR_RADIUS = 2
+export const BLOOM_PEAK = 170
+const BLOOM_GAIN = 1.1
 
 function blurPass(src: Float32Array, dst: Float32Array, w: number, h: number, horizontal: boolean): void {
   const norm = 1 / (2 * BLUR_RADIUS + 1)
@@ -59,14 +61,19 @@ export class Bloom {
     blurPass(this.buffer, this.scratch, w, h, true)
     blurPass(this.scratch, this.buffer, w, h, false)
 
-    const gain = intensity * 1.5
+    const gain = intensity * BLOOM_GAIN
     const n = w * h
     for (let i = 0; i < n; i++) {
       const o = i * 3
       const q = i * 4
-      this.rgba[q] = 255 * (1 - Math.exp(-this.buffer[o] * gain))
-      this.rgba[q + 1] = 255 * (1 - Math.exp(-this.buffer[o + 1] * gain))
-      this.rgba[q + 2] = 255 * (1 - Math.exp(-this.buffer[o + 2] * gain))
+      const r = this.buffer[o] * gain
+      const g = this.buffer[o + 1] * gain
+      const b = this.buffer[o + 2] * gain
+      const m = Math.max(r, g, b)
+      const scale = m > 0 ? (BLOOM_PEAK * (1 - Math.exp(-m))) / m : 0
+      this.rgba[q] = r * scale
+      this.rgba[q + 1] = g * scale
+      this.rgba[q + 2] = b * scale
       this.rgba[q + 3] = 255
     }
   }

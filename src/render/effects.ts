@@ -15,15 +15,15 @@ export const EFFECT_TYPE_CAP = 6
 export const FAST_EFFECT_SPEED = 16
 
 export const EFFECT_TIMINGS = {
-  burst: 1.2,
+  burst: 2,
   shell: 3,
   haze: 5,
   jet: 0.6,
 } as const
 
 export const BURST_GROW_S = 0.4
-const BURST_PX = 12
-const BURST_EMIT = 3
+const BURST_PX = 8
+const BURST_EMIT = 2
 const SHELL_PX = 24
 const SHELL_RAMP: readonly number[] = [C.peach, C.orchid, C.violet]
 const HAZE_PX = 18
@@ -41,9 +41,9 @@ const NOVA_GLOW_EMIT = 1.4
 const NOVA_SHELL_PX = 16
 const NOVA_SHELL_EMIT = 0.45
 const NOVA_RAMP: readonly number[] = [C.ice, C.cyan, C.teal]
-const TYPE_IA_S = 1.6
-const TYPE_IA_PX = 9
-const TYPE_IA_EMIT = 2.4
+const TYPE_IA_S = 2.2
+const TYPE_IA_PX = 7
+const TYPE_IA_EMIT = 2
 const DISRUPT_S = 20
 const FLARE_S = 0.6
 const STREAM_S = 3
@@ -411,9 +411,11 @@ function drawBurst(fb: Framebuffer, e: Extract<Effect, { kind: 'burst' }>, time:
   const grow = Math.min(1, age / BURST_GROW_S)
   const radius = e.radius * (1 - Math.pow(1 - grow, 3))
   const fade = age <= BURST_GROW_S ? 1 : Math.max(0, 1 - (age - BURST_GROW_S) / (e.duration - BURST_GROW_S))
-  emitDisc(fb, sx, sy, radius, e.color, BURST_EMIT * fade)
+  const hot = age * 3 <= e.duration || e.color !== C.white
+  const colour = hot ? e.color : C.starYellow
+  emitDisc(fb, sx, sy, radius, colour, BURST_EMIT * fade)
   if (radius >= MIN_FILL_RADIUS) {
-    fillCircle(fb, sx, sy, radius * fade, e.color)
+    fillCircle(fb, sx, sy, radius * fade, colour)
   }
 }
 

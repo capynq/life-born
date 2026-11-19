@@ -16,7 +16,9 @@ const TWINKLE_PERIOD_SPREAD = 0.4
 const TWINKLE_SALT = 0x7e11
 const TWINKLE_THRESHOLD = 0.99
 const TWINKLE_TONE_AMP = 0.08
-const TWINKLE_ARM = 2
+const TWINKLE_HALO_GAIN = 0.15
+const TWINKLE_CROSS_START = 0.9
+const TWINKLE_CROSS_MIN_CORE = 3
 const GIANT_SCALE = 2.5
 const GIANT_PULSE_PERIOD = 5
 const GIANT_PULSE_SPREAD = 0.3
@@ -31,7 +33,7 @@ const WHITE_DWARF_HALO_RADIUS = 3
 const WHITE_DWARF_HALO_STRENGTH = 0.35
 const PULSAR_GLOW_RADIUS = 1.5
 const PULSAR_GLOW_STRENGTH = 0.25
-const PULSAR_MIN_PERIOD = 0.6
+const PULSAR_MIN_PERIOD = 1.2
 const PULSAR_PERIOD_SPAN = 1.4
 const PULSAR_SALT = 0x51a7
 const PULSAR_BEAM_NEAR = 2
@@ -39,7 +41,7 @@ const PULSAR_BEAM_FAR = 5
 const PULSAR_SWEEP_SHARPNESS = 12
 const PULSAR_FLASH_THRESHOLD = 0.5
 const PULSAR_FLASH_RADIUS = 1.5
-const PULSAR_FLASH_STRENGTH = 0.9
+const PULSAR_FLASH_STRENGTH = 0.5
 const UINT32_SCALE = 1 / 4294967296
 export const STAR_CORE_CAP_PX = 5
 export const GIANT_CORE_CAP_PX = 2 * STAR_CORE_CAP_PX
@@ -87,7 +89,15 @@ export function twinkleBright(id: number, realTime: number): boolean {
   return twinkleWave(id, realTime) > TWINKLE_THRESHOLD
 }
 
+function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
+  return t * t * (3 - 2 * t)
+}
+
 export function giantPulse(realTime: number, id = 0): number {
+  if (twinkleStill) {
+    return 1
+  }
   const period = GIANT_PULSE_PERIOD * (1 + GIANT_PULSE_SPREAD * (2 * unitHash(id, GIANT_PULSE_SALT) - 1))
   const phase = TAU * unitHash(id, GIANT_PULSE_SALT + 1)
   return 1 + GIANT_PULSE_DEPTH * Math.sin((TAU * realTime) / period + phase)
@@ -117,10 +127,13 @@ export function drawStar(
     sy,
     HALO_BASE + HALO_PER_PIXEL * core,
     C.starYellow,
-    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * dim,
+    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * dim * (1 + TWINKLE_HALO_GAIN * wave),
   )
-  if (wave > TWINKLE_THRESHOLD && dim >= 1) {
-    drawTwinkle(fb, sx, sy, TWINKLE_ARM + core)
+  if (core >= TWINKLE_CROSS_MIN_CORE && dim >= 1) {
+    const arm = Math.round((1 + core) * smoothstep(TWINKLE_CROSS_START, 1, wave))
+    if (arm > 0) {
+      drawTwinkle(fb, sx, sy, arm)
+    }
   }
 }
 
@@ -128,8 +141,8 @@ function drawTwinkle(fb: Framebuffer, sx: number, sy: number, arm: number): void
   const cx = Math.round(sx)
   const cy = Math.round(sy)
   for (let k = -arm; k <= arm; k++) {
-    fb.set(cx + k, cy, C.white)
-    fb.set(cx, cy + k, C.white)
+    fb.set(cx + k, cy, C.ice)
+    fb.set(cx, cy + k, C.ice)
   }
 }
 
@@ -170,7 +183,8 @@ export function drawPulsar(fb: Framebuffer, sx: number, sy: number, id: number, 
   const cy = Math.round(sy)
   const period = pulsarPeriod(id)
   const phase = hash32(id, PULSAR_SALT + 1) * UINT32_SCALE * 2 * Math.PI
-  const angle = (2 * Math.PI * realTime) / period + phase
+  const t = twinkleStill ? 0 : realTime
+  const angle = (2 * Math.PI * t) / period + phase
   const cos = Math.cos(angle)
   const sin = Math.sin(angle)
   emitDisc(fb, sx, sy, PULSAR_GLOW_RADIUS, C.cyan, PULSAR_GLOW_STRENGTH)
@@ -191,7 +205,7 @@ export function drawPulsar(fb: Framebuffer, sx: number, sy: number, id: number, 
     )
   }
   const sweep = Math.pow(Math.max(0, cos), PULSAR_SWEEP_SHARPNESS)
-  if (sweep > PULSAR_FLASH_THRESHOLD) {
+  if (!twinkleStill && sweep > PULSAR_FLASH_THRESHOLD) {
     fb.set(cx, cy, C.white)
     emitDisc(fb, sx, sy, PULSAR_FLASH_RADIUS, C.cyan, PULSAR_FLASH_STRENGTH * sweep)
   } else {
