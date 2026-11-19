@@ -234,3 +234,34 @@ describe('star shapes', () => {
     expect(lit).toBeLessThan(64)
   })
 })
+
+function haloDirection(mass: number): number[] {
+  const id = 9
+  const fb = new Framebuffer(SIZE, SIZE)
+  drawStar(fb, CENTRE, CENTRE, 2, mass, troughTime(id), id)
+  const o = (CENTRE * SIZE + CENTRE) * 3
+  const v = [fb.emissive[o], fb.emissive[o + 1], fb.emissive[o + 2]]
+  const max = Math.max(...v)
+  return v.map((c) => c / max)
+}
+
+function paletteDirection(index: number): number[] {
+  const rgb = [PALETTE_RGB[index * 3], PALETTE_RGB[index * 3 + 1], PALETTE_RGB[index * 3 + 2]]
+  const max = Math.max(...rgb)
+  return rgb.map((c) => c / max)
+}
+
+describe('halo colour', () => {
+  test('a mass-1 star glows in the first ramp colour, deep red', () => {
+    const got = haloDirection(1)
+    const want = paletteDirection(RAMP.star[0])
+    for (let c = 0; c < 3; c++) {
+      expect(got[c]).toBeCloseTo(want[c], 2)
+    }
+  })
+
+  test('a very massive star glows blue, not red', () => {
+    const got = haloDirection(150)
+    expect(got[2]).toBeGreaterThan(got[0])
+  })
+})

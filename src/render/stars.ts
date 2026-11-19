@@ -138,13 +138,14 @@ export function drawStar(
 ): void {
   const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
-  drawStarCore(fb, sx, sy, core, snappedStarIndex(starTone(mass)), dim)
+  const colour = snappedStarIndex(starTone(mass))
+  drawStarCore(fb, sx, sy, core, colour, dim)
   emitDisc(
     fb,
     sx,
     sy,
     HALO_BASE + HALO_PER_PIXEL * core,
-    C.starYellow,
+    colour,
     (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * dim * (1 + TWINKLE_HALO_GAIN * wave),
   )
   if (core >= TWINKLE_CROSS_MIN_CORE && dim >= 1) {
