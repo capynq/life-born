@@ -44,6 +44,11 @@ export const CONTROLS: readonly Entry[] = [
   { keys: 'Esc', text: 'close the top layer: help, then the log, then stop following, then deselect' },
 ]
 
+export const COSMOS_CONTROLS: readonly Entry[] = [
+  { keys: 'Space ×N', text: 'how much space has stretched since the Big Bang · the readout in the top panel updates about once a second' },
+  { keys: 'Afterglow', text: 'the faint, mottled warmth across the view is the light left over from the first moments · Nebulae Off hides it' },
+]
+
 interface LegendEntry {
   swatch: string
   ring?: string
@@ -181,6 +186,7 @@ export const LEGEND: readonly LegendEntry[] = [
 
 export class HelpOverlay {
   private readonly parent: HTMLElement
+  private readonly cosmos: boolean
   private readonly root: HTMLDivElement
   private readonly panel: HTMLElement
   private readonly closeButton: HTMLButtonElement
@@ -198,8 +204,9 @@ export class HelpOverlay {
     stops[next]?.focus()
   }
 
-  constructor(parent: HTMLElement, handlers: HelpHandlers) {
+  constructor(parent: HTMLElement, handlers: HelpHandlers, cosmos = false) {
     this.parent = parent
+    this.cosmos = cosmos
     this.root = element('div', 'modal')
     this.root.addEventListener('click', (event) => {
       if (event.target === this.root) {
@@ -277,7 +284,7 @@ export class HelpOverlay {
 
   private controlRows(): HTMLElement {
     const list = element('dl', 'help-keys')
-    for (const entry of CONTROLS) {
+    for (const entry of this.cosmos ? [...CONTROLS, ...COSMOS_CONTROLS] : CONTROLS) {
       list.append(element('dt', '', entry.keys), element('dd', '', entry.text))
     }
     return list

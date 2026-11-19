@@ -14,11 +14,13 @@ function centralMergeText(a?: string, b?: string): string {
 
 export const MESSAGE_TEXT = {
   bang: () => 'The Big Bang · matter rushes outward',
+  cosmosBang: () => 'The Big Bang · space itself begins to stretch',
   inflationEnd: () => 'Inflation ends · gravity takes over',
   redGiant: () => 'A star swells into a red giant',
   supernova: () => 'A supernova · a massive star explodes',
   whiteDwarf: () => 'A star fades into a white dwarf',
   pulsar: () => 'A pulsar is born',
+  firstLight: () => 'First light — the first star is born',
   starDies: () => 'A star dies',
   stellarBlackHole: () => 'A star collapses into a black hole',
   starIgnites: () => 'A star ignites',

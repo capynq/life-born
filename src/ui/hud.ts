@@ -21,6 +21,7 @@ export interface HudInfo {
   fps: number
   stepMs: number
   darkMatter: boolean
+  scale?: number
 }
 
 export const STATS_KEY = 'lifeborn.stats'
@@ -29,6 +30,12 @@ const STATS_OFF = 'off'
 const UPDATE_INTERVAL_MS = 250
 const SAVED_FLASH_MS = 2000
 const DUST_FLASH_MS = 1500
+const SCALE_INTERVAL_MS = 1000
+export const SCALE_TIP = 'How much space has stretched since the Big Bang'
+
+export function scaleReadout(scale: number): string {
+  return `Space ×${scale.toFixed(1)} since the beginning`
+}
 
 function element(className: string): HTMLDivElement {
   const node = document.createElement('div')
@@ -121,12 +128,14 @@ export class Hud {
   private statsOn: boolean
   private lastWrite = Number.NEGATIVE_INFINITY
   private readonly saved: HTMLDivElement
+  private readonly space: HTMLDivElement | null
+  private spaceWritten = Number.NEGATIVE_INFINITY
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
   private savedFlashTimer: ReturnType<typeof setTimeout> | null = null
   private readonly lag = new SpeedLag()
   private readonly eraLatch = new EraLatch()
 
-  constructor(root: HTMLElement, store: KeyValueStorage, forced = false) {
+  constructor(root: HTMLElement, store: KeyValueStorage, forced = false, cosmos = false) {
     this.store = store
     this.statsOn = forced || store.get(STATS_KEY) === STATS_ON
     const panel = element('panel hud')
@@ -147,6 +156,11 @@ export class Hud {
     this.dark = element('line')
     this.saved = element('line')
     this.saved.hidden = true
+    this.space = cosmos ? element('line') : null
+    if (this.space !== null) {
+      this.space.hidden = true
+      this.space.dataset.tip = SCALE_TIP
+    }
     this.debugLines = [this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
     panel.append(
       title,
@@ -165,7 +179,14 @@ export class Hud {
       this.dark,
       this.saved,
     )
+    if (this.space !== null) {
+      panel.insertBefore(this.space, this.speed)
+    }
     root.append(panel)
+  }
+
+  get scaleElement(): HTMLElement | null {
+    return this.space
   }
 
   get stats(): boolean {
@@ -218,6 +239,13 @@ export class Hud {
     this.galaxies.textContent = `GALAXIES ${formatCount(info.galaxyCount)}`
     const lagging = this.lag.update(info.speed, info.effectiveSpeed, now).lagging
     this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, lagging)
+    if (this.space !== null) {
+      this.space.hidden = !started || info.scale === undefined
+      if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {
+        this.spaceWritten = now
+        this.space.textContent = scaleReadout(info.scale)
+      }
+    }
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
     this.dark.hidden = !started || !info.darkMatter
     this.dark.textContent = info.darkMatter ? 'DARK MATTER VIEW' : ''

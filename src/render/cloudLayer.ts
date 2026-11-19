@@ -1,4 +1,5 @@
 import { blurPass } from './bloom'
+import { afterglowMottle, type OpeningLook, type Rgba } from './opening'
 
 export const CLOUD_SHIFT = 2
 export const CLOUD_FACTOR = 1 << CLOUD_SHIFT
@@ -19,6 +20,9 @@ const HAZE: Readonly<Record<CloudLevel, HazeStyle>> = {
   normal: { cap: 0.35, gain: 1 },
   vivid: { cap: 0.55, gain: 1.7 },
 }
+const BACKDROP_GAIN: Readonly<Record<CloudLevel, number>> = { low: 0.6, normal: 1, vivid: 1.4 }
+const BACKDROP_MOTTLE = 0.5
+const NO_RGBA: Rgba = { r: 0, g: 0, b: 0, a: 0 }
 const ABSORB_CAP_RATIO = 0.6
 const ABSORB_GAIN = 1.2
 const BLOB_MAX_SIGMA = 24
@@ -35,6 +39,12 @@ export class CloudLayer {
   hasAbsorb = false
   rgba: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
   shade: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
+  hasBackdrop = false
+  backdrop: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
+  private backdropOn = false
+  private hot: Rgba = NO_RGBA
+  private afterglow: Rgba = NO_RGBA
+  private mottle = 0
   private glowDirty = false
   private absorbDirty = false
   private glow: Float32Array = new Float32Array(0)
@@ -57,17 +67,27 @@ export class CloudLayer {
     this.fieldScratch = new Float32Array(n * 3)
     this.rgba = new Uint8ClampedArray(n * 4)
     this.shade = new Uint8ClampedArray(n * 4)
+    this.backdrop = new Uint8ClampedArray(n * 4)
     this.glowDirty = false
     this.absorbDirty = false
     this.active = false
     this.hasEmission = false
     this.hasAbsorb = false
+    this.hasBackdrop = false
+    this.backdropOn = false
   }
 
   setLevel(level: NebulaeLevel): void {
     if (level !== 'off') {
       this.level = level
     }
+  }
+
+  setBackdrop(look: OpeningLook): void {
+    this.hot = look.hot
+    this.afterglow = look.afterglow
+    this.mottle = look.mottle
+    this.backdropOn = true
   }
 
   clear(): void {
@@ -77,9 +97,11 @@ export class CloudLayer {
     }
     this.glowDirty = false
     this.absorbDirty = false
+    this.backdropOn = false
     this.active = false
     this.hasEmission = false
     this.hasAbsorb = false
+    this.hasBackdrop = false
   }
 
   depositGlow(cx: number, cy: number, r: number, g: number, b: number, amount: number): void {
@@ -141,8 +163,15 @@ export class CloudLayer {
   finish(): void {
     this.hasEmission = this.glowDirty
     this.hasAbsorb = this.absorbDirty
-    this.active = this.hasEmission || this.hasAbsorb
+    this.hasBackdrop = this.backdropOn
+    this.active = this.hasEmission || this.hasAbsorb || this.hasBackdrop
     if (!this.active) {
+      return
+    }
+    if (this.hasBackdrop) {
+      this.composeBackdrop()
+    }
+    if (!this.hasEmission && !this.hasAbsorb) {
       return
     }
     const w = this.width
@@ -168,6 +197,31 @@ export class CloudLayer {
       emission[q + 2] = channelByte(this.glow[o + 2] * scale)
       emission[q + 3] = channelByte(hazeA)
       shade[q + 3] = channelByte(absorbA)
+    }
+  }
+
+  private composeBackdrop(): void {
+    const w = this.width
+    const h = this.height
+    const gain = BACKDROP_GAIN[this.level]
+    const out = this.backdrop
+    const hot = this.hot
+    const after = this.afterglow
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const q = (y * w + x) * 4
+        const hotA = hot.a * gain
+        const afterA = after.a * gain * (1 + this.mottle * BACKDROP_MOTTLE * afterglowMottle(x, y, w, h))
+        const total = hotA + afterA
+        if (total <= 0) {
+          out[q + 3] = 0
+          continue
+        }
+        out[q] = channelByte((hot.r * hotA + after.r * afterA) / total)
+        out[q + 1] = channelByte((hot.g * hotA + after.g * afterA) / total)
+        out[q + 2] = channelByte((hot.b * hotA + after.b * afterA) / total)
+        out[q + 3] = channelByte(total)
+      }
     }
   }
 }

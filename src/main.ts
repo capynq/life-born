@@ -93,7 +93,7 @@ import {
   type PlanetSpec,
 } from './systems'
 import { ControlBar } from './ui/controls'
-import { BodyTooltip, createTipLayer, hoverTextOf } from './ui/tooltip'
+import { BodyTooltip, attachElementTip, createTipLayer, hoverTextOf } from './ui/tooltip'
 import { RogueCauses } from './ui/rogueCauses'
 import { InfoCard } from './ui/infoCard'
 import { Toasts } from './ui/toasts'
@@ -114,7 +114,9 @@ import { Selection, indexOfId, lockFollowBody, retarget } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
-import { BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
+import { darkAgesLine, firstLightLines, openingLook } from './render/opening'
+import { cosmicHubble, cosmicScale } from './features/cosmos'
+import { BIG_BANG, COSMOS_BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
 import { NameBook, displayName, type BookChange, type BookContext, type NameRecord, type RenameResult } from './names/book'
 import { NamedSystems } from './names/namedSystem'
@@ -133,6 +135,8 @@ const SINGULARITY_TIP = 'The Singularity · click to begin'
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 const STAR_FLASH_RADIUS = 12
 const STAR_FLASH_DURATION = 0.9
+const FIRST_LIGHT_FLASH_RADIUS = 18
+const FIRST_LIGHT_FLASH_S = 2.5
 const COLLISION_FLASH_RADIUS = 16
 const COLLISION_FLASH_DURATION = 1
 const COLLISION_SHOCK_RADIUS = 60
@@ -299,14 +303,18 @@ function start(plan: BootPlan, env: StartEnv): void {
     client.command({ type: 'bang' })
   }
 
+  const cosmos = options.cosmos === true
   const canvas = requireCanvas('view')
   const presenter = new Presenter(canvas)
   const scene = new SceneRenderer(1, 1, params.seed)
   scene.cloudLevel = nebulaeOf(loadSettings(storage))
   const camera = new Camera()
   const ui = requireElement('ui')
-  const hud = new Hud(ui, browserStorage(), params.debug)
+  const hud = new Hud(ui, browserStorage(), params.debug, cosmos)
   const tips = createTipLayer(ui)
+  if (hud.scaleElement !== null) {
+    attachElementTip(tips, hud.scaleElement)
+  }
   const controls = new ControlBar(
     ui,
     (action) => {
@@ -424,6 +432,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const titleCard = new TitleCard(ui)
   const bangFx = new BangFx(reducedMotion())
+  bangFx.setCosmos(cosmos)
   const toastDisplay = new Toasts(ui)
   const toasts = observedToasts(
     toastDisplay,
@@ -432,11 +441,15 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
     () => feed.isOpen || quietOn,
   )
-  const help = new HelpOverlay(ui, {
-    onShowTips: () => {
-      onboarding.reset()
+  const help = new HelpOverlay(
+    ui,
+    {
+      onShowTips: () => {
+        onboarding.reset()
+      },
     },
-  })
+    cosmos,
+  )
 
   const namesKey = `lifeborn.names.${universeKey(seed, options)}`
   const nameStore = {
@@ -453,10 +466,15 @@ function start(plan: BootPlan, env: StartEnv): void {
   }
   const onboarding = new Onboarding(storage)
   const milestones = new Milestones((kind) => {
-    titleCard.request(FIRST_BEATS[kind], performance.now())
+    const messages = firstLightLines(kind, cosmos)
+    if (messages.length > 0) {
+      toasts.push(messages)
+    } else {
+      titleCard.request(FIRST_BEATS[kind], performance.now())
+    }
   })
   const selection = new Selection()
-  const toastPolicy = new ToastPolicy()
+  const toastPolicy = new ToastPolicy(cosmos)
   const planetToasts = new PlanetToasts(storage)
   const overlayPrefs = new OverlayPrefs(storage)
   const overlayToasts = new OverlayToasts(storage)
@@ -2087,9 +2105,21 @@ function start(plan: BootPlan, env: StartEnv): void {
         onboarding.notify('bang', at)
         milestones.notify('bang', at)
         bangFx.bang(at)
-        titleCard.request(BIG_BANG, at, true)
+        titleCard.request(cosmos ? COSMOS_BIG_BANG : BIG_BANG, at, true)
       } else if (event.type === 'starBorn') {
         onboarding.notify('firstStar', at)
+        if (cosmos && !milestones.has('star')) {
+          const period = client.latest?.period ?? 0
+          scene.effects.add({
+            kind: 'flash',
+            x: nearImage(event.x, camera.x, period),
+            y: nearImage(event.y, camera.y, period),
+            born: realTime,
+            duration: FIRST_LIGHT_FLASH_S,
+            radius: FIRST_LIGHT_FLASH_RADIUS,
+            color: C.starPale,
+          })
+        }
         scene.effects.add({
           kind: 'flash',
           x: event.x,
@@ -2557,6 +2587,9 @@ function start(plan: BootPlan, env: StartEnv): void {
 
     closeRigs.beginFrame()
     const closeScene = frame !== null && planetSel !== null && selection.id !== null && (inCloseLock() || closeGlide.active) ? buildCloseFocus(frame, systemTime) : null
+    const cosmicOn = cosmos && epoch === 'cosmos'
+    const cosmicAge = frame ? frame.epochTime : 0
+    const darkLine = cosmicOn ? darkAgesLine(cosmicAge, milestones.has('star')) : null
     const state: SceneState = {
       epoch,
       close: closeScene ?? undefined,
@@ -2575,6 +2608,8 @@ function start(plan: BootPlan, env: StartEnv): void {
       singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,
       bang: bangFx.look(at, Math.min(artW, artH)) ?? undefined,
       galaxies: galaxiesImaged,
+      opening: cosmicOn ? openingLook(cosmicAge) : undefined,
+      redshift: cosmicOn ? cosmicHubble(cosmicAge) * cosmicScale(cosmicAge) : undefined,
     }
     const focusBody = selection.followsBody && frame ? (closeBody ?? bodyOfSelection()) : null
     focusScreen =
@@ -2616,6 +2651,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       fps,
       stepMs: client.stats.stepMs,
       darkMatter: showDarkMatter,
+      scale: cosmicOn ? cosmicScale(cosmicAge) : undefined,
     })
     const lagReading = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at)
     if (feed.unread > 0) {
@@ -2652,7 +2688,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     titleCard.setCompact(currentStop() !== 'system')
     titleCard.update(at)
     breadcrumb.update(breadcrumbParts(crumbSource()))
-    hints.show(quietOn ? null : (milestones.line ?? onboarding.lineAt(at)))
+    hints.show(quietOn ? null : (milestones.line ?? darkLine ?? onboarding.lineAt(at)))
 
     requestAnimationFrame(tick)
   }

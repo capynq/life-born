@@ -96,11 +96,16 @@ export class BangFx {
   private hoverLevel = 0
   private ringPeriodNow = IDLE_RING_PERIOD
   private ringPhase = 0
+  private cosmos = false
 
   constructor(private reducedMotion: boolean) {}
 
   setReducedMotion(on: boolean): void {
     this.reducedMotion = on
+  }
+
+  setCosmos(on: boolean): void {
+    this.cosmos = on
   }
 
   press(at: number): boolean {
@@ -122,7 +127,7 @@ export class BangFx {
   bang(at: number): void {
     this.gatherSince = null
     this.bangAt = at
-    this.dollying = !this.reducedMotion
+    this.dollying = !this.reducedMotion && !this.cosmos
   }
 
   cancelDolly(): void {
@@ -171,7 +176,7 @@ export class BangFx {
   }
 
   look(at: number, shortAxis: number): BangLook | null {
-    if (this.bangAt === null) {
+    if (this.bangAt === null || this.cosmos) {
       return null
     }
     const age = at - this.bangAt

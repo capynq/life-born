@@ -53,6 +53,7 @@ export class Presenter {
   private readonly artContext: CanvasRenderingContext2D
   private readonly bloomCanvas: HTMLCanvasElement
   private readonly bloomContext: CanvasRenderingContext2D
+  private readonly backdropPlane: CloudPlane = makePlane()
   private readonly emissionPlane: CloudPlane = makePlane()
   private readonly shadePlane: CloudPlane = makePlane()
   private artImage: ImageData | null = null
@@ -87,6 +88,9 @@ export class Presenter {
     ctx.globalCompositeOperation = 'source-over'
     ctx.drawImage(this.artCanvas, 0, 0)
 
+    if (clouds !== null && clouds.hasBackdrop) {
+      drawPlane(this.display, this.backdropPlane, clouds.backdrop, clouds.width, clouds.height, 'screen', fb.width, fb.height)
+    }
     if (clouds !== null && clouds.hasEmission) {
       drawPlane(this.display, this.emissionPlane, clouds.rgba, clouds.width, clouds.height, 'screen', fb.width, fb.height)
     }

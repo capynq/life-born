@@ -13,6 +13,7 @@ export const TITLE_GAP_MS = 8000
 export const TITLE_QUEUE_MAX = 4
 
 export const BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'matter rushes outward' }
+export const COSMOS_BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'space itself begins to stretch' }
 export const FIRST_STAR: TitleBeat = { title: 'FIRST STAR', sub: 'a star ignites' }
 export const FIRST_GALAXY: TitleBeat = { title: 'FIRST GALAXY', sub: 'matter gathers into a galaxy' }
 export const FIRST_WORLD: TitleBeat = { title: 'FIRST HABITABLE WORLD', sub: 'a place where life could begin' }

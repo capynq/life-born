@@ -3,6 +3,7 @@ import { namedVisible } from '../names/namedSystem'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { CLOUD_FACTOR, CloudLayer, type NebulaeLevel } from './cloudLayer'
+import { reddened, redshiftTint, type OpeningLook } from './opening'
 import { NEAR_FLOOR_ZOOM, systemViewAlpha, type Camera } from './camera'
 import { MIN_MEMBERS } from '../galaxies/cluster'
 import type { Galaxy } from '../galaxies/tracker'
@@ -60,6 +61,8 @@ export interface SceneState {
   bang?: BangLook
   close?: CloseScene
   galaxies?: readonly Galaxy[]
+  opening?: OpeningLook
+  redshift?: number
 }
 
 interface ActiveSystem {
@@ -254,6 +257,9 @@ export class SceneRenderer {
       clouds.ensure(fb.width, fb.height)
       clouds.clear()
       clouds.setLevel(this.cloudLevel)
+      if (state.opening !== undefined) {
+        clouds.setBackdrop(state.opening)
+      }
     }
     this.starfield.draw(fb, camera, state.realTime)
     if (state.epoch === 'singularity') {
@@ -273,7 +279,7 @@ export class SceneRenderer {
     this.rockyDust.draw(fb, view, camera, undefined, clouds)
     const starAlpha = starLodAlpha(camera.zoom, farZoomOf(state.galaxies))
     if (starAlpha < 1 && state.galaxies !== undefined) {
-      this.drawGlows(state.galaxies, camera, 1 - starAlpha, clouds)
+      this.drawGlows(state.galaxies, camera, 1 - starAlpha, clouds, state.redshift)
     }
     this.borders.draw(fb, camera, galaxyBorderFade(alpha) * starAlpha)
     this.drawSystemFronts(camera, state, alpha, close)
@@ -468,7 +474,7 @@ export class SceneRenderer {
     return focusDimFor(sys.id, state.focusStarId)
   }
 
-  private drawGlows(galaxies: readonly Galaxy[], camera: Camera, mix: number, clouds: CloudLayer | null): void {
+  private drawGlows(galaxies: readonly Galaxy[], camera: Camera, mix: number, clouds: CloudLayer | null, redshift?: number): void {
     for (let k = 0; k < galaxies.length; k++) {
       const g = galaxies[k]
       if (g.count < MIN_MEMBERS || g.established === false) {
@@ -478,8 +484,9 @@ export class SceneRenderer {
       const cy = camera.worldToScreenY(g.cy)
       const sigma = Math.max(GLOW_MIN_SIGMA_PX, g.radius * camera.zoom * GLOW_RADIUS_SCALE)
       const amount = mix * GLOW_GAIN * Math.log1p(g.stellarMass / GLOW_MASS_REF)
-      const tint = g.morph === 'ELLIPTICAL' ? WARM_WHITE : BLUER_WHITE
+      const base = g.morph === 'ELLIPTICAL' ? WARM_WHITE : BLUER_WHITE
       if (clouds !== null) {
+        const tint = redshift === undefined ? base : reddened(base, redshiftTint(Math.hypot(g.cx - camera.x, g.cy - camera.y), redshift))
         clouds.depositBlob(cx / CLOUD_FACTOR, cy / CLOUD_FACTOR, sigma / CLOUD_FACTOR, tint[0], tint[1], tint[2], amount)
       } else {
         this.dotGlow(cx, cy, sigma, amount)

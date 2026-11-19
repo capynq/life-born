@@ -79,6 +79,10 @@ export class Milestones {
     return this.active !== null && this.now < this.active.until ? { text: PROMPT_TEXT[this.active.id], prompt: true } : null
   }
 
+  has(kind: FirstKind): boolean {
+    return this.firsts.has(kind)
+  }
+
   takePulse(): 'nextWorld' | null {
     const pulse = this.pendingPulse
     this.pendingPulse = null

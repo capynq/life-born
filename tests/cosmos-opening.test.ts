@@ -1,0 +1,204 @@
+import { describe, expect, test } from 'bun:test'
+import { cosmicHubble, cosmicScale } from '../src/features/cosmos'
+import { Camera } from '../src/render/camera'
+import { COOL_S, DARK_AGES_TEXT, REDSHIFT_CAP, darkAgesLine, firstLightLines, openingLook, redshiftTint } from '../src/render/opening'
+import { SceneRenderer } from '../src/render/scene'
+import { MESSAGE_TEXT } from '../src/ui/messages'
+import { CONTROLS, LEGEND } from '../src/ui/help'
+import { SCALE_TIP, scaleReadout } from '../src/ui/hud'
+import { Milestones } from '../src/ui/milestones'
+import { ToastPolicy } from '../src/ui/toastPolicy'
+import { BIG_BANG, COSMOS_BIG_BANG } from '../src/ui/titleCard'
+import type { BodyView } from '../src/render/view'
+import type { Galaxy } from '../src/galaxies/tracker'
+import { Kind } from '../src/sim/bodies'
+
+function fnv(bytes: Uint8Array | Uint8ClampedArray | string): number {
+  const data = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes
+  let h = 0x811c9dc5
+  for (let i = 0; i < data.length; i++) {
+    h ^= data[i]
+    h = Math.imul(h, 0x01000193) >>> 0
+  }
+  return h >>> 0
+}
+
+const xs = [-60, -20, 10, 40, 70, 25, -35, 5, 300, -210, 95, 120, 30, -15, 55, -80, 12, 44]
+const ys = [-30, 20, -10, 35, 5, -45, 50, 60, -40, 80, -130, 150, 90, -70, -20, 10, 66, -55]
+const n = xs.length
+const view: BodyView = {
+  count: n,
+  kind: Array.from({ length: n }, (_, i) => (i % 4 === 3 ? Kind.Planet : i >= 12 ? Kind.Dust : Kind.Star)),
+  x: Float64Array.from(xs),
+  y: Float64Array.from(ys),
+  radius: Float64Array.from(xs.map((_, i) => 1.2 + (i % 3) * 0.4)),
+  mass: Float64Array.from(xs.map((_, i) => 6 + i * 2)),
+  id: Float64Array.from(xs.map((_, i) => i + 1)),
+  flags: Float64Array.from(xs.map(() => 0)),
+}
+const galaxy: Galaxy = {
+  uid: 1, name: 'Testia', tag: 'T', anchorId: 1, count: 8, members: new Set<number>(), cx: 0, cy: 0, vx: 0, vy: 0,
+  stellarMass: 3000, stars: 8, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, radius: 120, morph: 'DISC', vOverSigma: 1,
+  axisRatio: 1, size: 'STANDARD', established: true,
+}
+const far: Galaxy = { ...galaxy, uid: 2, cx: 400, cy: -250, radius: 90, morph: 'ELLIPTICAL' }
+
+function camera(zoom: number): Camera {
+  const cam = new Camera()
+  cam.setView(240, 160)
+  cam.zoom = zoom
+  cam.x = 12
+  cam.y = -7
+  return cam
+}
+
+function luminance(c: { r: number; g: number; b: number; a: number }): number {
+  return c.a * (c.r + c.g + c.b) / 3
+}
+
+describe('cosmos opening', () => {
+  test('the glow cools from gold to near-black and then holds a dim afterglow', () => {
+    const at = (t: number) => openingLook(t)
+    const samples = [1, 3, 5, 7, 9, 11, COOL_S].map((t) => luminance(at(t).hot))
+    for (let k = 1; k < samples.length; k++) {
+      expect(samples[k]).toBeLessThanOrEqual(samples[k - 1] + 1e-9)
+    }
+    const gold = at(1).hot
+    expect(gold.r).toBeGreaterThan(0.9)
+    expect(gold.g).toBeGreaterThan(0.8)
+    expect(gold.b).toBeGreaterThan(0.5)
+    const orange = at(0.35 * COOL_S).hot
+    expect(orange.g).toBeGreaterThan(0.4)
+    expect(orange.g).toBeLessThan(0.6)
+    expect(orange.b).toBeLessThan(0.2)
+    const red = at(0.7 * COOL_S).hot
+    expect(red.r).toBeGreaterThan(0.4)
+    expect(red.g).toBeLessThan(0.1)
+    expect(red.b).toBeLessThan(0.05)
+    expect(at(COOL_S).hot.a).toBeLessThan(0.01)
+    expect(at(COOL_S + 30).hot.a).toBe(0)
+    const after = at(40).afterglow
+    expect(after.a).toBeGreaterThan(0.05)
+    expect(after.a).toBeLessThanOrEqual(0.1)
+    expect(at(0).afterglow.a).toBe(0)
+  })
+
+  test('the glow is uniform across the view (no centre) while it burns', () => {
+    const scene = new SceneRenderer(240, 160, 3)
+    scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, opening: openingLook(2) })
+    const { backdrop, width, height } = scene.clouds
+    const cells = width * height
+    expect(scene.clouds.hasBackdrop).toBe(true)
+    const alpha = backdrop[3]
+    for (let i = 0; i < cells; i++) {
+      expect(backdrop[i * 4 + 3]).toBe(alpha)
+      expect(backdrop[i * 4]).toBe(backdrop[0])
+    }
+    expect(alpha).toBeGreaterThan(200)
+  })
+
+  test('Nebulae Off shows no glow', () => {
+    const drawWith = (level: 'off' | 'normal', opening: ReturnType<typeof openingLook> | undefined) => {
+      const scene = new SceneRenderer(240, 160, 3)
+      scene.cloudLevel = level
+      scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, opening })
+      return { pixels: fnv(scene.fb.pixels), backdrop: scene.clouds.hasBackdrop }
+    }
+    const off = drawWith('off', openingLook(2))
+    expect(off.backdrop).toBe(false)
+    expect(off.pixels).toBe(drawWith('off', undefined).pixels)
+    expect(drawWith('normal', openingLook(2)).backdrop).toBe(true)
+  })
+
+  test('the afterglow is mottled but dim', () => {
+    const scene = new SceneRenderer(240, 160, 3)
+    scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 40, realTime: 1, showDarkMatter: false, opening: openingLook(40) })
+    const { backdrop, width, height } = scene.clouds
+    let lo = 1
+    let hi = 0
+    for (let i = 0; i < width * height; i++) {
+      const a = backdrop[i * 4 + 3] / 255
+      lo = Math.min(lo, a)
+      hi = Math.max(hi, a)
+    }
+    expect(hi).toBeLessThan(0.15)
+    expect(hi - lo).toBeGreaterThan(0)
+  })
+
+  test('the dark-ages hint shows after the glow and before the first star', () => {
+    expect(darkAgesLine(COOL_S - 1, false)).toBeNull()
+    expect(darkAgesLine(COOL_S, false)).toEqual({ text: DARK_AGES_TEXT, prompt: false })
+    expect(darkAgesLine(40, false)).not.toBeNull()
+    expect(darkAgesLine(70, true)).toBeNull()
+    expect(DARK_AGES_TEXT).toBe('The dark ages — gravity gathers gas into a cosmic web. The first stars are coming.')
+  })
+
+  test('first light toasts once', () => {
+    const lines: string[] = []
+    const milestones = new Milestones((kind) => {
+      lines.push(...firstLightLines(kind, true).map((m) => m.text))
+    })
+    expect(milestones.has('star')).toBe(false)
+    milestones.notify('star', 1000)
+    milestones.notify('star', 2000)
+    milestones.notify('star', 3000)
+    expect(lines).toEqual(['First light — the first star is born'])
+    expect(milestones.has('star')).toBe(true)
+    expect(firstLightLines('star', false)).toEqual([])
+    expect(firstLightLines('galaxy', true)).toEqual([])
+  })
+
+  test('the scale readout matches a(t)', () => {
+    for (const t of [0, 30, 55, 300, 2400]) {
+      const a = cosmicScale(t)
+      expect(scaleReadout(a)).toBe(`Space ×${a.toFixed(1)} since the beginning`)
+    }
+    expect(scaleReadout(cosmicScale(55))).toBe('Space ×1.1 since the beginning')
+    expect(scaleReadout(cosmicScale(0))).toBe('Space ×1.0 since the beginning')
+    expect(SCALE_TIP).toBe('How much space has stretched since the Big Bang')
+  })
+
+  test('redshift tint grows with distance and is zero at the centre', () => {
+    const speed = cosmicHubble(300) * cosmicScale(300)
+    expect(redshiftTint(0, speed)).toBe(0)
+    expect(redshiftTint(300, speed)).toBeLessThan(0.1)
+    expect(redshiftTint(900, speed)).toBeLessThan(redshiftTint(1800, speed))
+    expect(redshiftTint(1800, speed)).toBeGreaterThan(0.15)
+    expect(redshiftTint(1e6, speed)).toBe(REDSHIFT_CAP)
+  })
+
+  test('cosmos off: the help rows and scene are unchanged', () => {
+    expect(fnv(JSON.stringify(CONTROLS))).toBe(432620951)
+    expect(fnv(JSON.stringify(LEGEND))).toBe(2265648204)
+    const expected: [string, string, number, number, number][] = [
+      ['off', 'zoom 0.5', 1869610585, 2166136261, 2166136261],
+      ['normal', 'zoom 0.5', 582852098, 2692504938, 241023941],
+      ['normal', 'zoom 0.9', 3828679198, 1951106153, 241023941],
+      ['normal', 'zoom 1.6', 2553559596, 4092509382, 241023941],
+      ['vivid', 'zoom 1.6', 2553559596, 1697927457, 241023941],
+    ]
+    const galaxies = [galaxy, far]
+    const zooms: Record<string, number> = { 'zoom 0.5': 0.5, 'zoom 0.9': 0.9, 'zoom 1.6': 1.6 }
+    for (const [level, zoomName, pixels, rgba, shade] of expected) {
+      const scene = new SceneRenderer(240, 160, 3)
+      scene.cloudLevel = level as 'off' | 'normal' | 'vivid'
+      scene.draw(view, camera(zooms[zoomName]), { epoch: 'cosmos', time: 0, realTime: 0.7, showDarkMatter: false, galaxies })
+      expect(fnv(scene.fb.pixels)).toBe(pixels)
+      expect(fnv(scene.clouds.rgba)).toBe(rgba)
+      expect(fnv(scene.clouds.shade)).toBe(shade)
+    }
+  })
+
+  test('the Big Bang texts say space stretches in cosmos and keep the explosion wording otherwise', () => {
+    const bang = { type: 'bang', time: 0, count: 1 } as const
+    const cosmosToast = new ToastPolicy(true).logOnly(bang, 0)[0].text
+    const plainToast = new ToastPolicy().logOnly(bang, 0)[0].text
+    for (const text of [COSMOS_BIG_BANG.sub, cosmosToast]) {
+      expect(text).toContain('stretch')
+      expect(text).not.toContain('outward')
+    }
+    expect(cosmosToast).toBe(MESSAGE_TEXT.cosmosBang())
+    expect(BIG_BANG.sub).toBe('matter rushes outward')
+    expect(plainToast).toBe('The Big Bang · matter rushes outward')
+  })
+})
