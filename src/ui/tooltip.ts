@@ -1,4 +1,17 @@
+import { Kind } from '../sim/bodies'
+import { GAME_MASS_PER_SUN } from '../systems/star'
 import { element, setText } from './dom'
+import { formatMagnitude, kindName } from './describe'
+
+const SOLAR_MASS_HOVER: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar])
+
+export function hoverTextOf(kind: number, mass: number, flags = 0): string {
+  const name = kindName(kind, flags)
+  if (!SOLAR_MASS_HOVER.has(kind)) {
+    return name
+  }
+  return `${name} · ${formatMagnitude(mass / GAME_MASS_PER_SUN)} M☉`
+}
 
 export const TOOLTIP_OFFSET_PX = 12
 export const TOOLTIP_EDGE_PX = 4

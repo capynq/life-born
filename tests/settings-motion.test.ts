@@ -20,7 +20,7 @@ function memoryStorage(): KeyValueStorage & { data: Map<string, string> } {
 describe('settings persistence', () => {
   test('a saved settings object loads back unchanged', () => {
     const store = memoryStorage()
-    const saved: Settings = { uiScale: 1.25, motion: 'off', clouds: false }
+    const saved: Settings = { uiScale: 1.25, motion: 'off', clouds: false, quiet: false }
     saveSettings(store, saved)
     expect(loadSettings(store)).toEqual(saved)
     expect(store.data.has(SETTINGS_KEY)).toBe(true)
@@ -34,7 +34,7 @@ describe('settings persistence', () => {
 
   test('unknown scale or motion values are replaced by defaults', () => {
     expect(parseSettings(JSON.stringify({ uiScale: 2, motion: 'loud' }))).toEqual(DEFAULT_SETTINGS)
-    expect(parseSettings(JSON.stringify({ uiScale: 1.5, motion: 'on' }))).toEqual({ uiScale: 1.5, motion: 'on', clouds: true })
+    expect(parseSettings(JSON.stringify({ uiScale: 1.5, motion: 'on' }))).toEqual({ uiScale: 1.5, motion: 'on', clouds: true, quiet: false })
   })
 })
 

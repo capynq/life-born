@@ -296,6 +296,7 @@ export class InfoCard {
   private setStatus(following: boolean, absorbed: boolean): void {
     this.followButton.setAttribute('aria-pressed', String(following))
     this.followButton.classList.toggle('active', following)
+    setText(this.followButton, following ? 'Following · F stops' : 'Follow')
     this.followButton.disabled = absorbed
     this.status.hidden = !absorbed
     setText(this.status, absorbed ? 'Swallowed' : '')

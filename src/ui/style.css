@@ -602,8 +602,8 @@
   background: rgba(5, 7, 12, 0.62);
   border: 0;
   border-radius: 3px;
-  font-size: var(--fs-xs);
-  color: #aab5c8;
+  font-size: var(--fs-sm);
+  color: #c0cbdc;
   opacity: calc(var(--label-alpha, 1) * 0.75);
 }
 
@@ -735,6 +735,12 @@
 .feed-gone {
   font-size: var(--fs-xs);
   color: #6b7893;
+}
+
+.feed-first {
+  font-size: var(--fs-xs);
+  color: #6b7893;
+  letter-spacing: 0.08em;
 }
 
 .feed-empty {

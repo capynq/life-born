@@ -1,6 +1,7 @@
 import { element, iconButton, setText } from './dom'
 import { MOTION_SETTINGS, setMotionSetting, type MotionSetting } from './motion'
 import type { KeyValueStorage } from './onboarding'
+import { attachElementTip, type TipLayer } from './tooltip'
 
 export const SETTINGS_KEY = 'lifeborn.settings'
 export const UI_SCALES: readonly number[] = [1, 1.25, 1.5]
@@ -10,14 +11,19 @@ export interface Settings {
   uiScale: number
   motion: MotionSetting
   clouds: boolean
+  quiet?: boolean
 }
 
-export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto', clouds: true }
+export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto', clouds: true, quiet: false }
 
 export interface StatsControl {
   get(): boolean
   set(on: boolean): void
 }
+
+export type Toggle = StatsControl
+
+const QUIET_TIP = 'Quiet · Q hides pop-ups; the event log keeps recording and the title cards still show'
 
 const SCALE_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
   [1, '1×'],
@@ -40,6 +46,7 @@ export function parseSettings(raw: string | null): Settings {
       uiScale: UI_SCALES.includes(data?.uiScale as number) ? (data?.uiScale as number) : DEFAULT_UI_SCALE,
       motion: MOTION_SETTINGS.includes(data?.motion as MotionSetting) ? (data?.motion as MotionSetting) : DEFAULT_SETTINGS.motion,
       clouds: typeof data?.clouds === 'boolean' ? data.clouds : DEFAULT_SETTINGS.clouds,
+      quiet: typeof data?.quiet === 'boolean' ? data.quiet : DEFAULT_SETTINGS.quiet,
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -88,6 +95,8 @@ export class SettingsPanel {
   private readonly store: KeyValueStorage
   private readonly stats: StatsControl
   private readonly anchorFor: () => HTMLElement | null
+  private readonly quiet: Toggle | null
+  private readonly tips: TipLayer | null
   private readonly panel: HTMLDivElement
   private readonly note: HTMLDivElement
   private settings: Settings
@@ -104,11 +113,20 @@ export class SettingsPanel {
     this.close()
   }
 
-  constructor(root: HTMLElement, store: KeyValueStorage, stats: StatsControl, anchorFor: () => HTMLElement | null) {
+  constructor(
+    root: HTMLElement,
+    store: KeyValueStorage,
+    stats: StatsControl,
+    anchorFor: () => HTMLElement | null,
+    quiet: Toggle | null = null,
+    tips: TipLayer | null = null,
+  ) {
     this.root = root
     this.store = store
     this.stats = stats
     this.anchorFor = anchorFor
+    this.quiet = quiet
+    this.tips = tips
     this.settings = loadSettings(store)
     applyUiScale(root, this.settings.uiScale)
     setMotionSetting(this.settings.motion)
@@ -178,6 +196,12 @@ export class SettingsPanel {
     this.setHidden(!this.hidden)
   }
 
+  refresh(): void {
+    if (this.open) {
+      this.render()
+    }
+  }
+
   private show(): void {
     this.anchor = this.anchorFor()
     this.open = true
@@ -210,14 +234,11 @@ export class SettingsPanel {
     const motion = this.segments(MOTION_SETTINGS.map((setting): Segment => [motionLabel(setting), setting === this.settings.motion, () => this.setMotion(setting)]))
     const hide = this.actionButton('Hide (U)', () => this.setHidden(true))
     const stats = this.actionButton(this.stats.get() ? 'On (I)' : 'Off (I)', () => this.toggleStats())
-    this.panel.replaceChildren(
-      head,
-      this.row('UI scale', scales),
-      this.row('Hide UI', hide),
-      this.row('Reduced motion', motion),
-      this.row('Stats', stats),
-      this.row('Link', this.copyRow()),
-    )
+    const rows = [this.row('UI scale', scales), this.row('Hide UI', hide), this.row('Reduced motion', motion)]
+    if (this.quiet !== null) {
+      rows.push(this.quietRow(this.quiet))
+    }
+    this.panel.replaceChildren(head, ...rows, this.row('Stats', stats), this.row('Link', this.copyRow()))
   }
 
   private row(label: string, control: HTMLElement): HTMLElement {
@@ -226,6 +247,26 @@ export class SettingsPanel {
     holder.append(control)
     wrap.append(element('div', 'settings-label', label), holder)
     return wrap
+  }
+
+  private quietRow(quiet: Toggle): HTMLElement {
+    const on = quiet.get()
+    const group = this.segments([
+      ['Off', !on, () => this.setQuiet(quiet, false)],
+      ['On (Q)', on, () => this.setQuiet(quiet, true)],
+    ])
+    if (this.tips !== null) {
+      for (const button of group.querySelectorAll<HTMLElement>('button')) {
+        button.dataset.tip = QUIET_TIP
+        attachElementTip(this.tips, button)
+      }
+    }
+    return this.row('Quiet · no pop-ups', group)
+  }
+
+  private setQuiet(quiet: Toggle, on: boolean): void {
+    quiet.set(on)
+    this.render()
   }
 
   private segments(items: Segment[]): HTMLElement {

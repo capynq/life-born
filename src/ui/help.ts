@@ -32,6 +32,8 @@ export const CONTROLS: readonly Entry[] = [
   { keys: 'P', text: 'planets overlay · green rings mark stars with habitable worlds' },
   { keys: 'N', text: 'next habitable world · dives to it and follows its best planet' },
   { keys: 'L', text: 'event log · filter to critical events; click an entry to go there' },
+  { keys: 'Q', text: 'quiet: hides pop-ups and the hint line, the log keeps recording · the same switch is in settings' },
+  { keys: 'Gear · Settings', text: 'UI scale, reduced motion, Quiet, stats and the link' },
   { keys: 'F', text: 'follow the selected body' },
   { keys: 'I', text: 'stats: show or hide the counters' },
   { keys: '+ / -  0', text: 'zoom in or out · reset view' },
@@ -65,7 +67,11 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
 }
 
 export const LEGEND: readonly LegendEntry[] = [
-  { swatch: PALETTE_HEX[C.cyan], name: 'Gas & dust', note: 'the raw material of the cosmos' },
+  {
+    swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.indigo]}, ${PALETTE_HEX[C.teal]}, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.ice]}, ${PALETTE_HEX[C.mist]}, ${PALETTE_HEX[C.white]})`,
+    name: 'Gas & dust',
+    note: 'the raw material of the cosmos · indigo to white, denser is brighter',
+  },
   { swatch: PALETTE_HEX[C.rockyDust], name: 'Rocky dust', note: 'grey grit that still feeds older stars' },
   {
     swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.starDeepRed]}, ${PALETTE_HEX[C.starYellow]}, ${PALETTE_HEX[C.starBlue]})`,
@@ -117,7 +123,11 @@ export const LEGEND: readonly LegendEntry[] = [
   },
   { swatch: PALETTE_HEX[C.ice], name: 'Debris stream', note: 'a star torn apart by a black hole, or gas pouring onto a white dwarf' },
   { swatch: PALETTE_HEX[C.cyan], ring: PALETTE_HEX[C.teal], round: true, name: 'Nova shell', note: 'a white dwarf flares as a nova: a thin ring spreads out' },
-  { swatch: PALETTE_HEX[C.violet], name: 'Dark matter', note: 'visible in DM view (D)' },
+  {
+    swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.plum]}, ${PALETTE_HEX[C.violet]}, ${PALETTE_HEX[C.orchid]})`,
+    name: 'Dark matter',
+    note: 'visible in DM view (D) · plum to orchid',
+  },
   {
     swatch: `radial-gradient(circle, ${PALETTE_HEX[C.violet]}, transparent)`,
     round: true,

@@ -60,12 +60,12 @@ import { runStellarLab } from './bench/stellarLab'
 import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor, FAST_EFFECT_SPEED, type EffectContext } from './render/effects'
-import { HabitabilityCache, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, isHabitable, summarizeStar, type WorldCandidate } from './render/planetOverlay'
+import { HabitabilityCache, HabitableHold, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, isHabitable, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
 import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
-import { cardLines, describe as describeBody, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type HaloFacts } from './ui/describe'
+import { cardLines, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type HaloFacts } from './ui/describe'
 import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
@@ -90,7 +90,7 @@ import {
   type PlanetSpec,
 } from './systems'
 import { ControlBar } from './ui/controls'
-import { BodyTooltip, createTipLayer } from './ui/tooltip'
+import { BodyTooltip, createTipLayer, hoverTextOf } from './ui/tooltip'
 import { RogueCauses } from './ui/rogueCauses'
 import { InfoCard } from './ui/infoCard'
 import { Toasts } from './ui/toasts'
@@ -272,6 +272,7 @@ function start(): void {
   )
   const hints = new Hints(ui, () => {
     onboarding.skip()
+    toasts.hint('Tips off · ? then Show tips again brings them back')
   })
   const card = new InfoCard(ui, {
     onFollow: () => {
@@ -369,7 +370,7 @@ function start(): void {
     (message) => {
       feed.pushToast(message)
     },
-    () => feed.isOpen,
+    () => feed.isOpen || quietOn,
   )
   const help = new HelpOverlay(ui, {
     onShowTips: () => {
@@ -511,8 +512,12 @@ function start(): void {
   let lastFollowKey: string | null = null
   let transferUntil = 0
   let focusScreen: { x: number; y: number } | null = null
+  let quietOn = loadSettings(storage).quiet === true
+  const nextHold = new HabitableHold()
   const closeHints = new CloseHints(storage, (text) => {
-    toasts.hint(text)
+    if (!quietOn) {
+      toasts.hint(text)
+    }
   })
   const onCloseupBlocked = (): void => {
     closeHints.fire('wheelBlocked')
@@ -520,6 +525,20 @@ function start(): void {
   const setClouds = (on: boolean): void => {
     cloudsOn = on
     updateSettings(storage, { clouds: on })
+  }
+  const setQuiet = (on: boolean): void => {
+    quietOn = on
+    updateSettings(storage, { quiet: on })
+    settingsPanel.refresh()
+    toasts.hint(on ? 'Quiet on · pop-ups hidden, the log keeps recording · Q brings them back' : 'Pop-ups back')
+  }
+  const DIVE_HINT_KEY = 'lifeborn.diveHint'
+  const diveHint = (): void => {
+    if (quietOn || storage.get(DIVE_HINT_KEY) !== null) {
+      return
+    }
+    storage.set(DIVE_HINT_KEY, 'shown')
+    toasts.hint('Backspace or the path above goes back')
   }
   const closeRadius = (): number => {
     const b = bodyOfSelection()
@@ -552,7 +571,14 @@ function start(): void {
     closeGlide.setInstant(reduced)
     setTwinkleStill(reduced)
   })
-  const settingsPanel = new SettingsPanel(ui, storage, { get: () => hud.stats, set: (on) => hud.setStats(on) }, () => ui.querySelector<HTMLElement>('[data-action="settings"]'))
+  const settingsPanel = new SettingsPanel(
+    ui,
+    storage,
+    { get: () => hud.stats, set: (on) => hud.setStats(on) },
+    () => ui.querySelector<HTMLElement>('[data-action="settings"]'),
+    { get: () => quietOn, set: setQuiet },
+    tips,
+  )
 
   const selectedStarIndex = (): number => {
     const frame = client.latest
@@ -629,6 +655,15 @@ function start(): void {
       systemMemo = { sysId, spec: systemOfStar(params.seed, sysId) }
     }
     return systemMemo.spec
+  }
+
+  const heartTitleOf = (holeId: number): string | null => {
+    const galaxy = galaxies.list.find((g) => g.members.has(holeId))
+    if (galaxy === undefined || galaxy.name === '') {
+      return null
+    }
+    const row = haloRowOf(galaxy.uid)
+    return row !== undefined && row.centralHoleId === holeId ? `Heart of ${galaxy.name}` : null
   }
 
   const bodyTitle = (starId: number): string => {
@@ -1472,6 +1507,9 @@ function start(): void {
       case 'stats':
         hud.setStats(!hud.stats)
         break
+      case 'quiet':
+        setQuiet(!quietOn)
+        break
       case 'settings':
         settingsPanel.toggle()
         break
@@ -1966,6 +2004,9 @@ function start(): void {
             frame.life[index],
             host.designation,
           )
+          if (frame.kind[index] === Kind.BlackHole) {
+            lines.title = heartTitleOf(frame.id[index]) ?? lines.title
+          }
           if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
             lines.kind = 'WHITE DWARF · frozen worlds'
           }
@@ -2076,11 +2117,7 @@ function start(): void {
           if (hidesFocusTip(starOfSelection(), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, glidingToward(at))) {
             tooltip.hide()
           } else {
-            tooltip.show(
-              describeBody(frame.kind[hit.index], frame.mass[hit.index], frame.flags[hit.index]),
-              pointer.x * ART_SCALE,
-              pointer.y * ART_SCALE,
-            )
+            tooltip.show(hoverTextOf(frame.kind[hit.index], frame.mass[hit.index], frame.flags[hit.index]), pointer.x * ART_SCALE, pointer.y * ART_SCALE)
           }
         } else {
           tooltip.hide()
@@ -2167,7 +2204,7 @@ function start(): void {
     if (milestones.takePulse() !== null) {
       controls.pulseNextWorld()
     }
-    controls.setFeedBadge(feed.unread)
+    controls.setFeedBadge(quietOn ? 0 : feed.unread)
     controls.update({
       speed: speed.effective,
       effective: frame ? frame.effectiveSpeed : 0,
@@ -2178,7 +2215,7 @@ function start(): void {
       canSlower: speed.canSlower,
       canFaster: speed.canFaster,
       canDive: selectedStarIndex() >= 0 || galaxySel !== null,
-      canNext: habitability.habitableTotal > 0,
+      canNext: nextHold.update(habitability.habitableTotal, at),
     })
     if (feed.isOpen) {
       milestones.markDone('log')
@@ -2187,12 +2224,15 @@ function start(): void {
       closeHints.fire('firstClose')
       milestones.notify('closeup', at)
     }
+    if (!closeGlide.active && currentStop() === 'family') {
+      diveHint()
+    }
     onboarding.notify('tick', at)
     milestones.notify('tick', at)
     titleCard.setCompact(currentStop() !== 'system')
     titleCard.update(at)
     breadcrumb.update(breadcrumbParts(crumbSource()))
-    hints.show(milestones.line ?? onboarding.lineAt(at))
+    hints.show(quietOn ? null : (milestones.line ?? onboarding.lineAt(at)))
 
     requestAnimationFrame(tick)
   }

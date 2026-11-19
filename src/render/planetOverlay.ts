@@ -46,6 +46,21 @@ export interface WorldCandidate {
   bestIndex: number
 }
 
+export const HABITABLE_HOLD_MS = 10000
+
+export class HabitableHold {
+  private lastSeen = Number.NEGATIVE_INFINITY
+
+  constructor(private readonly holdMs: number = HABITABLE_HOLD_MS) {}
+
+  update(total: number, nowMs: number): boolean {
+    if (total > 0) {
+      this.lastSeen = nowMs
+    }
+    return nowMs - this.lastSeen < this.holdMs
+  }
+}
+
 export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>): boolean {
   return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate')
 }

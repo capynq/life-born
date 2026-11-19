@@ -151,7 +151,7 @@ describe('clouds setting', () => {
     const store = memoryStorage()
     saveSettings(store, { uiScale: 1.25, motion: 'off', clouds: true })
     updateSettings(store, { clouds: false })
-    expect(loadSettings(store)).toEqual({ uiScale: 1.25, motion: 'off', clouds: false })
+    expect(loadSettings(store)).toEqual({ uiScale: 1.25, motion: 'off', clouds: false, quiet: false })
   })
 
   test('a non-boolean clouds value falls back to on', () => {
