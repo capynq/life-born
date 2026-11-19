@@ -2,6 +2,7 @@ import type { Camera } from './camera'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
+import { nearImage } from './period'
 import { MIN_MEMBERS } from '../galaxies/cluster'
 import { GalaxyFrame, type Anchor, type FrameBodies, type GalaxyTrack } from '../galaxies/membership'
 import type { Galaxy } from '../galaxies/tracker'
@@ -14,6 +15,7 @@ export const OUTLINE_PAD = 0.5
 export const OUTLINE_FLOOR = 0.5
 export const OUTLINE_CEIL = 3
 export const EASE_TAU_MS = 600
+export const APPEAR_MS = 400
 export const DIM_STRENGTH = 0.4
 const MIN_BIN_MEMBERS = 2
 const MAX_STEP_MS = 100
@@ -31,10 +33,17 @@ export interface BorderStat {
   contours: number
   perimeterPx: number
   pixelsDrawn: number
+  centreXPx: number
+  centreYPx: number
+  minXPx: number
+  minYPx: number
+  maxXPx: number
+  maxYPx: number
 }
 
 interface Outline {
   shape: Float64Array
+  bornMs: number
 }
 
 export function binAngle(bin: number): number {
@@ -255,6 +264,7 @@ export class GalaxyBorders {
   private readonly ringB = new Float64Array(8 * OUTLINE_BINS)
   private highlight: number | null = null
   private lastMs = Number.NaN
+  private nowMs = 0
   private readonly stats: BorderStat[] = []
   statsEnabled = false
 
@@ -267,11 +277,12 @@ export class GalaxyBorders {
     this.highlight = highlight
     const dtMs = Number.isNaN(this.lastMs) ? 0 : Math.min(MAX_STEP_MS, Math.max(0, nowMs - this.lastMs))
     this.lastMs = nowMs
+    this.nowMs = nowMs
     const alpha = 1 - Math.exp(-dtMs / EASE_TAU_MS)
     const seen = new Set<number>()
     for (const track of this.frame.drawn) {
       seen.add(track.uid)
-      this.ease(track, linkWorld, alpha)
+      this.ease(track, linkWorld, alpha, period)
     }
     for (const uid of this.outlines.keys()) {
       if (!seen.has(uid)) {
@@ -284,16 +295,23 @@ export class GalaxyBorders {
     return this.frame.anchorOf(uid)
   }
 
-  private ease(track: GalaxyTrack, linkWorld: number, alpha: number): void {
+  private ease(track: GalaxyTrack, linkWorld: number, alpha: number, period: number): void {
     profileOf(track.px, track.py, track.n, track.cx, track.cy, linkWorld, this.target)
     const current = this.outlines.get(track.uid)
     if (current === undefined) {
-      this.outlines.set(track.uid, { shape: this.target.slice() })
+      this.outlines.set(track.uid, { shape: this.target.slice(), bornMs: this.nowMs })
       return
     }
+    const shape = current.shape
+    shape[OUTLINE_BINS] = nearImage(shape[OUTLINE_BINS], this.target[OUTLINE_BINS], period)
+    shape[OUTLINE_BINS + 1] = nearImage(shape[OUTLINE_BINS + 1], this.target[OUTLINE_BINS + 1], period)
     for (let k = 0; k < OUTLINE_LEN; k++) {
-      current.shape[k] += (this.target[k] - current.shape[k]) * alpha
+      shape[k] += (this.target[k] - shape[k]) * alpha
     }
+  }
+
+  private appearOf(outline: Outline): number {
+    return Math.min(1, Math.max(0, (this.nowMs - outline.bornMs) / APPEAR_MS))
   }
 
   draw(fb: Framebuffer, camera: Camera, fade: number): void {
@@ -306,7 +324,7 @@ export class GalaxyBorders {
       if (track.galaxyCount < MIN_MEMBERS || outline === undefined) {
         continue
       }
-      this.drawOutline(fb, camera, track, outline, fade)
+      this.drawOutline(fb, camera, track, outline, fade * this.appearOf(outline))
     }
   }
 
@@ -335,25 +353,25 @@ export class GalaxyBorders {
       radiusSum += r
       maxRadius = Math.max(maxRadius, r)
     }
-    if (maxX < 0 || minX > camera.viewW || maxY < 0 || minY > camera.viewH) {
-      return
-    }
-    let n = chaikin(ring, OUTLINE_BINS, this.ringB)
-    n = chaikin(this.ringB, n, this.ringA)
-    const points = this.ringA
-    const focused = track.uid === this.highlight
-    const colour = focused ? SELECTED_COLOUR : BORDER_COLOUR
-    const strength = focused ? fade : fade * DIM_STRENGTH
+    const onScreen = !(maxX < 0 || minX > camera.viewW || maxY < 0 || minY > camera.viewH)
     let perimeter = 0
     let drawn = 0
-    for (let s = 0; s < n; s++) {
-      const t = (s + 1) % n
-      const x0 = points[2 * s]
-      const y0 = points[2 * s + 1]
-      const x1 = points[2 * t]
-      const y1 = points[2 * t + 1]
-      perimeter += Math.hypot(x1 - x0, y1 - y0)
-      drawn += plotLine(fb, x0, y0, x1, y1, colour, strength)
+    if (onScreen) {
+      let n = chaikin(ring, OUTLINE_BINS, this.ringB)
+      n = chaikin(this.ringB, n, this.ringA)
+      const points = this.ringA
+      const focused = track.uid === this.highlight
+      const colour = focused ? SELECTED_COLOUR : BORDER_COLOUR
+      const strength = focused ? fade : fade * DIM_STRENGTH
+      for (let s = 0; s < n; s++) {
+        const t = (s + 1) % n
+        const x0 = points[2 * s]
+        const y0 = points[2 * s + 1]
+        const x1 = points[2 * t]
+        const y1 = points[2 * t + 1]
+        perimeter += Math.hypot(x1 - x0, y1 - y0)
+        drawn += plotLine(fb, x0, y0, x1, y1, colour, strength)
+      }
     }
     if (this.statsEnabled) {
       let weightSum = 0
@@ -367,9 +385,15 @@ export class GalaxyBorders {
         weightSum,
         radiusPx: radiusSum / OUTLINE_BINS,
         maxRadiusPx: maxRadius,
-        contours: 1,
+        contours: onScreen ? 1 : 0,
         perimeterPx: perimeter,
         pixelsDrawn: drawn,
+        centreXPx: cx,
+        centreYPx: cy,
+        minXPx: minX,
+        minYPx: minY,
+        maxXPx: maxX,
+        maxYPx: maxY,
       })
     }
   }
