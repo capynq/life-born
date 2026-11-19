@@ -2566,6 +2566,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       realTime,
       showDarkMatter,
       halos: haloRows.length > 0 ? frame?.halos : undefined,
+      simTime: frame?.time,
       systemTime,
       labelStarId,
       focusStarId: selection.id ?? undefined,

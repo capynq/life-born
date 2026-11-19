@@ -47,6 +47,7 @@ export interface SceneState {
   time: number
   realTime: number
   showDarkMatter: boolean
+  simTime?: number
   halos?: ArrayLike<number>
   systemTime?: number
   labelStarId?: number
@@ -283,7 +284,7 @@ export class SceneRenderer {
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha, { realTime: state.realTime, hiddenId: state.focusStarId, highlight: state.planetHighlight === true })
     }
-    this.effects.update(state.realTime)
+    this.effects.update(state.realTime, state.simTime)
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)
     if (state.bang !== undefined) {
       this.drawBang(camera, state.bang)

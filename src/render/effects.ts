@@ -64,6 +64,7 @@ export const MEMORY_S = 7
 export const MEMORY_RAMP_S = 1.5
 export const MEMORY_TAU_S = 1.2
 export const MEMORY_CAP = 24
+const HAZE_STALL_S = 0.25
 const MEMORY_KINDS: ReadonlySet<Effect['kind']> = new Set<Effect['kind']>(['nursery', 'remnant', 'planetary'])
 const NURSERY_PX = 14
 const NURSERY_GAIN = 0.9
@@ -230,8 +231,14 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
 export class Effects {
   readonly list: Effect[] = []
   readonly memories: Effect[] = []
+  private frozen = 0
+  private lastTime = Number.NaN
+  private simSeen: number | undefined = undefined
+  private simMoved = Number.NaN
+  private readonly frozenAtBirth = new WeakMap<Effect, number>()
 
   add(e: Effect): void {
+    this.frozenAtBirth.set(e, this.frozen)
     if (MEMORY_KINDS.has(e.kind)) {
       while (this.memories.length >= MEMORY_CAP) {
         this.memories.shift()
@@ -276,19 +283,37 @@ export class Effects {
     }
   }
 
-  update(time: number): void {
+  update(time: number, sim?: number): void {
+    this.advanceFrozen(time, sim)
     for (let i = this.list.length - 1; i >= 0; i--) {
       const e = this.list[i]
-      if (time - e.born >= e.duration) {
+      const done = e.kind === 'nebula' ? this.ageOf(e, time) >= e.duration : time - e.born >= e.duration
+      if (done) {
         this.list.splice(i, 1)
       }
     }
     for (let i = this.memories.length - 1; i >= 0; i--) {
       const e = this.memories[i]
-      if (time - e.born >= e.duration) {
+      if (this.ageOf(e, time) >= e.duration) {
         this.memories.splice(i, 1)
       }
     }
+  }
+
+  private advanceFrozen(time: number, sim: number | undefined): void {
+    if (sim === undefined || sim !== this.simSeen) {
+      this.simSeen = sim
+      this.simMoved = time
+    }
+    const from = Math.max(this.lastTime, this.simMoved + HAZE_STALL_S)
+    if (time > from) {
+      this.frozen += time - from
+    }
+    this.lastTime = time
+  }
+
+  private ageOf(e: Effect, time: number): number {
+    return time - e.born - (this.frozen - (this.frozenAtBirth.get(e) ?? this.frozen))
   }
 
   draw(fb: Framebuffer, cam: Camera, time: number, nebulaKeep = 1, clouds: CloudLayer | null = null): void {
@@ -305,7 +330,7 @@ export class Effects {
           break
         case 'nebula':
           if (clouds !== null) {
-            drawNebulaCloud(fb, clouds, cam, e, memoryEnvelope(time - e.born, e.duration), sx, sy, nebulaKeep)
+            drawNebulaCloud(fb, clouds, cam, e, memoryEnvelope(this.ageOf(e, time), e.duration), sx, sy, nebulaKeep)
           } else {
             drawNebula(fb, cam, e, p, sx, sy, nebulaKeep)
           }
@@ -341,7 +366,7 @@ export class Effects {
       return
     }
     for (const e of this.memories) {
-      const age = time - e.born
+      const age = this.ageOf(e, time)
       const env = memoryEnvelope(age, e.duration)
       if (env <= 0) {
         continue

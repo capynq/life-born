@@ -28,10 +28,14 @@ const NFW_EDGE = 1 / 3
 const HALO_REACH = 0.5
 const HALO_BUCKET = 1.06
 const PROFILE_SAMPLES = 512
-const CLOUD_GAS_CELL = 0.5
+const CLOUD_GAS_CELL = 26
 const CLOUD_ABSORB_CELL = 0.5
 const CLOUD_PIXEL_SHARE = 1 / (CLOUD_FACTOR * CLOUD_FACTOR)
 const GAS_TINT: readonly [number, number, number] = [0.62, 0.6, 0.98]
+const GRAIN_MIN_SIGMA = 1.5
+const GRAIN_SIGMA_PER_PX = 2.5
+const GRAIN_GLOW_AMOUNT = 0.1
+const GRAIN_ABSORB_AMOUNT = 0.1
 
 interface DensityStyle {
   kind: number
@@ -75,12 +79,16 @@ export class DensityLayer {
       if (bodies.kind[i] !== kind || (accepts !== undefined && !accepts(bodies.id?.[i] ?? 0))) {
         continue
       }
-      const sx = Math.round(cam.worldToScreenX(bodies.x[i]))
-      const sy = Math.round(cam.worldToScreenY(bodies.y[i]))
+      const fx = cam.worldToScreenX(bodies.x[i])
+      const fy = cam.worldToScreenY(bodies.y[i])
+      const sx = Math.round(fx)
+      const sy = Math.round(fy)
       const size = cam.zoom * bodies.radius[i]
       if (size >= LARGE_DUST_PX) {
         const radius = Math.min(LARGE_DUST_MAX_RADIUS, size * 0.5)
-        if (keep >= 1) {
+        if (soft && cloud !== null) {
+          this.softGrain(cloud, fx / CLOUD_FACTOR, fy / CLOUD_FACTOR, radius, keep)
+        } else if (keep >= 1) {
           rampCircle(fb, sx, sy, radius, ramp, largeTone)
         } else {
           rampDiscKept(fb, sx, sy, radius, ramp, largeTone, keep)
@@ -122,6 +130,15 @@ export class DensityLayer {
       }
     }
     this.touchedCount = 0
+  }
+
+  private softGrain(cloud: CloudLayer, cx: number, cy: number, radius: number, keep: number): void {
+    const sigma = Math.max(GRAIN_MIN_SIGMA, radius * GRAIN_SIGMA_PER_PX)
+    if (this.style.cloud === 'glow') {
+      cloud.depositBlob(cx, cy, sigma, GAS_TINT[0], GAS_TINT[1], GAS_TINT[2], GRAIN_GLOW_AMOUNT * keep)
+    } else {
+      cloud.depositAbsorbBlob(cx, cy, sigma, GRAIN_ABSORB_AMOUNT * keep)
+    }
   }
 
   private flushSoft(cloud: CloudLayer, w: number, keep: number): void {

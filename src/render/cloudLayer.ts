@@ -24,6 +24,7 @@ const ABSORB_GAIN = 1.2
 const BLOB_MAX_SIGMA = 24
 const BLOB_CUTOFF_SIGMA = 2
 const BLOB_MIN_WEIGHT = 1e-3
+const BLUR_PASSES = 2
 
 export class CloudLayer {
   width = 0
@@ -83,6 +84,14 @@ export class CloudLayer {
   }
 
   depositBlob(cx: number, cy: number, sigma: number, r: number, g: number, b: number, amount: number): void {
+    this.splat(cx, cy, sigma, amount, r, g, b, false)
+  }
+
+  depositAbsorbBlob(cx: number, cy: number, sigma: number, amount: number): void {
+    this.splat(cx, cy, sigma, amount, 0, 0, 0, true)
+  }
+
+  private splat(cx: number, cy: number, sigma: number, amount: number, r: number, g: number, b: number, absorb: boolean): void {
     if (amount <= 0 || sigma <= 0) {
       return
     }
@@ -98,7 +107,12 @@ export class CloudLayer {
       for (let x = x0; x <= x1; x++) {
         const dx = x + 0.5 - cx
         const w = Math.exp(-(dx * dx + dy * dy) * inv)
-        if (w >= BLOB_MIN_WEIGHT) {
+        if (w < BLOB_MIN_WEIGHT) {
+          continue
+        }
+        if (absorb) {
+          this.depositAbsorb(x, y, amount * w)
+        } else {
           this.depositGlow(x, y, r, g, b, amount * w)
         }
       }
@@ -120,8 +134,10 @@ export class CloudLayer {
     }
     const w = this.width
     const h = this.height
-    blurPlane(this.glow, this.glowScratch, w, h)
-    blurPlane(this.field, this.fieldScratch, w, h)
+    for (let pass = 0; pass < BLUR_PASSES; pass++) {
+      blurPlane(this.glow, this.glowScratch, w, h)
+      blurPlane(this.field, this.fieldScratch, w, h)
+    }
     const style = HAZE[this.level]
     const absorbCap = style.cap * ABSORB_CAP_RATIO
     const out = this.rgba
