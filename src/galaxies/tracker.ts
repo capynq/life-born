@@ -265,6 +265,7 @@ export class GalaxyTracker {
   }
 
   importState(state: GalaxyTrackerState): void {
+    this.finder.reset()
     this.galaxies = state.galaxies.map(galaxyOfSerial)
     this.held = state.held.map((j) => ({ ...j, absorbed: galaxyOfSerial(j.absorbed) }))
     this.born.clear()
@@ -327,7 +328,7 @@ export class GalaxyTracker {
     this.lastTime = time
 
     const candidates = this.finder
-      .find(source)
+      .find(source, { previous: this.galaxies, halos, time })
       .map((members) => this.candidateOf(source, members))
       .sort((a, b) => b.ids.length - a.ids.length || a.summary.anchorId - b.summary.anchorId)
     const previous = this.galaxies

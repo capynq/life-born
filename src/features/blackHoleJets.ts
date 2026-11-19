@@ -96,8 +96,14 @@ export function capState(region: Region): CapState {
   return region.state<CapState>(SMBH_FEATURE_ID, freshCapState)
 }
 
+/* In the expanding box every hole the census has placed is capped: a non-central hole at the floor, so births and non-central meals count against the cap, and a merged hole's mass is no longer exempt. */
+function capsAll(region: Region): boolean {
+  return region.cosmic !== null
+}
+
 export function isCapped(region: Region, id: number): boolean {
-  return capState(region).central[id] === true
+  const flag = capState(region).central[id]
+  return flag === true || (flag === false && capsAll(region))
 }
 
 export function capTargetOf(region: Region, id: number): number {
@@ -108,8 +114,12 @@ export function mergedOf(region: Region, id: number): number {
   return capState(region).merged[id] ?? 0
 }
 
+function exemptOf(region: Region, id: number): number {
+  return capsAll(region) ? 0 : mergedOf(region, id)
+}
+
 export function fedOf(region: Region, id: number): number {
-  return region.bodies.mass[region.bodies.indexOf(id)] - mergedOf(region, id)
+  return region.bodies.mass[region.bodies.indexOf(id)] - exemptOf(region, id)
 }
 
 export function retainedOf(region: Region, id: number): number {
@@ -327,10 +337,10 @@ export function ventSurplus(region: Region, id: number, source: Source, meal: nu
     state.excessMax = Math.max(state.excessMax, retainedOf(region, id) - capTargetOf(region, id))
     return
   }
-  if (source === 'holeMerge' || source === 'stellarHole') {
+  if ((source === 'holeMerge' || source === 'stellarHole') && !capsAll(region)) {
     return
   }
-  const kept = mergedOf(region, id) + (jetState(region).owed[id] ?? 0) + capTargetOf(region, id)
+  const kept = exemptOf(region, id) + (jetState(region).owed[id] ?? 0) + capTargetOf(region, id)
   const surplus = bodies.mass[hole] - kept
   if (!(surplus > VENT_EPSILON)) {
     return

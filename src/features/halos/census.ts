@@ -1,4 +1,4 @@
-import { HALOS, SMBH } from '../../config'
+import { COSMOS, HALOS, SMBH } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
 import { Kind, type Bodies } from '../../sim/bodies'
@@ -236,7 +236,8 @@ function drainPass(region: Region, state: HaloState): void {
       return { id, energy }
     })
     ranked.sort((p, q) => p.energy - q.energy || p.id - q.id)
-    const take = Math.min(count0, Math.ceil(HALOS.drainShare * count0))
+    const share = region.cosmic === null ? HALOS.drainShare : COSMOS.haloDrain
+    const take = Math.min(count0, Math.ceil(share * count0))
     for (let k = 0; k < take; k++) {
       absorb(region, rec, ranked[k].id)
     }
@@ -254,7 +255,8 @@ function capturePass(region: Region, state: HaloState): void {
       continue
     }
     const a = anchorIndex(bodies, rec)
-    const wellDepth = -G * rec.M / rec.r_t
+    const wellDepth = (region.cosmic === null ? 1 : COSMOS.haloCapture) * (-G * rec.M / rec.r_t)
+    const reach = (region.cosmic === null ? 1 : COSMOS.haloReach) * rec.r_t
     for (let i = 0; i < bodies.count; i++) {
       if (bodies.kind[i] !== Kind.DarkMatter) {
         continue
@@ -266,7 +268,7 @@ function capturePass(region: Region, state: HaloState): void {
       const dx = bodies.x[i] - bodies.x[a]
       const dy = bodies.y[i] - bodies.y[a]
       const r = Math.hypot(dx, dy)
-      if (r >= rec.r_t) {
+      if (r >= reach) {
         continue
       }
       const dvx = bodies.vx[i] - bodies.vx[a]

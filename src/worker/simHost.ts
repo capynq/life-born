@@ -253,6 +253,7 @@ function allocateFrame(capacity: number): FrameData {
     period: 0,
     originX: 0,
     originY: 0,
+    hubble: 0,
     count: 0,
     events: [],
     halos: new Float32Array(0),
@@ -607,6 +608,7 @@ export class SimHost {
     frame.period = 0
     frame.originX = 0
     frame.originY = 0
+    frame.hubble = 0
     if (!this.region.installed.includes(COSMOS_ID) || bangEpoch(this.region) !== 'cosmos') {
       return
     }
@@ -614,5 +616,6 @@ export class SimHost {
     frame.period = box.size
     frame.originX = box.lowX
     frame.originY = box.lowY
+    frame.hubble = this.region.cosmic?.hubble(this.region.epochTime()) ?? 0
   }
 }

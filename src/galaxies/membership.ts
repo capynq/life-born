@@ -7,6 +7,8 @@ export const RATIO_MIN = 0.5
 export const RATIO_MAX = 2
 export const MIN_DRAW_WEIGHT = 0.01
 const MAX_STEP_MS = 100
+/* In the expanding box members are bound stars, some far out on wide orbits; the outline and centre use those within OUTLINE_REACH galaxy radii. */
+export const OUTLINE_REACH = 2
 
 export interface FrameBodies {
   count: number
@@ -154,12 +156,16 @@ export class GalaxyFrame {
     let sy = 0
     let massSum = 0
     let count = 0
+    const reach = period > 0 ? OUTLINE_REACH * g.radius : Infinity
     for (const id of g.members) {
       const k = this.lookup.get(id)
       if (k === undefined) {
         continue
       }
       const i = this.stellarSrc[k]
+      if (reach < Infinity && Math.hypot(nearImage(view.x[i], g.cx, period) - g.cx, nearImage(view.y[i], g.cy, period) - g.cy) > reach) {
+        continue
+      }
       const w = massWeight(view.mass ? view.mass[i] : 0)
       weight += w
       sx += w * nearImage(view.x[i], g.cx, period)

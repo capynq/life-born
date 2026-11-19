@@ -1,11 +1,14 @@
 import { Kind } from '../sim/bodies'
 import { friendsOfFriends } from '../sim/fof'
 import { nearImage } from '../render/period'
+import { BIND, Binder, type BindContext } from './binding'
 
 export const LINKING_FACTOR = 0.2
 export const MIN_MEMBERS = 8
 const BOX_EPSILON = 1e-9
 const RADIUS_PERCENTILE = 0.9
+/* Bound members reach far past the visible body, so in the expanding box a galaxy's radius is its half-member radius, which matches the old link-based r90. */
+const BOUND_RADIUS_PERCENTILE = 0.5
 
 export interface GalaxySource {
   count: number
@@ -20,6 +23,7 @@ export interface GalaxySource {
   period?: number
   originX?: number
   originY?: number
+  hubble?: number
 }
 
 export function isStellar(kind: number): boolean {
@@ -47,12 +51,24 @@ export class ClusterFinder {
   private ys = new Float64Array(0)
   private ids = new Float64Array(0)
   private linking = 0
+  private readonly binder = new Binder()
 
   get linkLength(): number {
     return this.linking
   }
 
-  find(source: GalaxySource): number[][] {
+  reset(): void {
+    this.binder.reset()
+  }
+
+  find(source: GalaxySource, context?: BindContext): number[][] {
+    if (context === undefined || !((source.period ?? 0) > 0)) {
+      return this.fofGroups(source, MIN_MEMBERS)
+    }
+    return this.binder.groups(source, this.fofGroups(source, BIND.minMembers), context)
+  }
+
+  private fofGroups(source: GalaxySource, minMembers: number): number[][] {
     const index = this.index
     index.length = 0
     this.linking = 0
@@ -62,7 +78,7 @@ export class ClusterFinder {
       }
     }
     const n = index.length
-    if (n < MIN_MEMBERS) {
+    if (n < minMembers) {
       return []
     }
     if (this.xs.length < n) {
@@ -90,19 +106,19 @@ export class ClusterFinder {
     this.linking = LINKING_FACTOR * spacing
     const period = source.period ?? 0
     if (period > 0) {
-      return this.wrappedClusters(source, n, period)
+      return this.wrappedClusters(source, n, period, minMembers)
     }
     const { groups } = friendsOfFriends(this.xs.subarray(0, n), this.ys.subarray(0, n), this.ids.subarray(0, n), this.linking)
     const clusters: number[][] = []
     for (const group of groups) {
-      if (group.length >= MIN_MEMBERS) {
+      if (group.length >= minMembers) {
         clusters.push(group.map((k) => index[k]))
       }
     }
     return clusters
   }
 
-  private wrappedClusters(source: GalaxySource, n: number, period: number): number[][] {
+  private wrappedClusters(source: GalaxySource, n: number, period: number, minMembers: number): number[][] {
     const index = this.index
     const linking = this.linking
     const originX = source.originX ?? 0
@@ -165,7 +181,7 @@ export class ClusterFinder {
     })
     const clusters: number[][] = []
     for (const bodies of merged.values()) {
-      if (bodies.size >= MIN_MEMBERS) {
+      if (bodies.size >= minMembers) {
         clusters.push([...bodies].sort((a, b) => source.id[a] - source.id[b]))
       }
     }
@@ -239,7 +255,8 @@ export function summarize(source: GalaxySource, members: readonly number[]): Sum
   const cy = sy / weight
   const distances = members.map((i) => Math.hypot(nearImage(source.x[i], cx, period) - cx, nearImage(source.y[i], cy, period) - cy))
   distances.sort((a, b) => a - b)
-  const index = Math.min(distances.length - 1, Math.ceil(RADIUS_PERCENTILE * distances.length) - 1)
+  const percentile = period > 0 ? BOUND_RADIUS_PERCENTILE : RADIUS_PERCENTILE
+  const index = Math.min(distances.length - 1, Math.ceil(percentile * distances.length) - 1)
   return {
     ids,
     anchorId: holeId >= 0 ? holeId : anchorId,

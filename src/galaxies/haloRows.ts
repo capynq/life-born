@@ -18,6 +18,9 @@ export interface HaloHint {
   x: number
   y: number
   rs: number
+  mass?: number
+  rt?: number
+  anchorId?: number
 }
 
 export function haloRowsOf(rows: ArrayLike<number> | undefined): HaloRow[] {
@@ -41,7 +44,7 @@ export function haloRowsOf(rows: ArrayLike<number> | undefined): HaloRow[] {
 }
 
 export function haloHintsOf(rows: readonly HaloRow[]): HaloHint[] {
-  return rows.map((r) => ({ uid: r.uid, x: r.x, y: r.y, rs: r.rt / HALOS.concentration }))
+  return rows.map((r) => ({ uid: r.uid, x: r.x, y: r.y, rs: r.rt / HALOS.concentration, mass: r.mass, rt: r.rt, anchorId: r.anchorId }))
 }
 
 export function nearestHalo(x: number, y: number, hints: readonly HaloHint[]): HaloHint | undefined {

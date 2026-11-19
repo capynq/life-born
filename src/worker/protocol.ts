@@ -18,6 +18,8 @@ export interface FrameData {
   period: number
   originX: number
   originY: number
+  /* Hubble rate H(t) of the box, 0 when it is off; the page adds H dr to peculiar velocities when it tests binding. */
+  hubble: number
   count: number
   id: Uint32Array
   kind: Uint8Array

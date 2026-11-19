@@ -249,12 +249,19 @@ function accrete(region: Region, feed: FeedState): void {
   }
 }
 
+/* Hot gas cools at 1 - e^(-dt / coolTime), and the box as a whole cools no faster than coolRate mass per second (0: no limit), shared in proportion. */
 function cool(feed: FeedState, elapsed: number): void {
   const share = COSMOS.coolTime > 0 ? 1 - Math.exp(-elapsed / COSMOS.coolTime) : 1
+  let total = 0
+  for (const owed of Object.values(feed.owed)) {
+    total += owed * share
+  }
+  const limit = COSMOS.coolRate > 0 ? COSMOS.coolRate * elapsed : Infinity
+  const scale = total > limit ? limit / total : 1
   for (const key of Object.keys(feed.owed)) {
     const uid = Number(key)
     const owed = feed.owed[uid]
-    const cooled = owed * share
+    const cooled = owed * share * scale
     feed.owed[uid] = owed - cooled
     feed.due[uid] = (feed.due[uid] ?? 0) + cooled
   }
