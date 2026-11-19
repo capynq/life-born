@@ -61,3 +61,7 @@ export function nearestHalo(x: number, y: number, hints: readonly HaloHint[]): H
 }
 
 export const HOLE_CAPPED = HOLE_STATE.atCap
+
+export function isCentralHoleState(state: number | undefined): boolean {
+  return state === HOLE_STATE.belowTarget || state === HOLE_STATE.atCap
+}

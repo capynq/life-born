@@ -69,7 +69,7 @@ import { cardLines, galaxyCardLines, moonCardLines, pairCardLine, planetCardLine
 import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
-import { HOLE_CAPPED, haloHintsOf, haloRowsOf, type HaloRow } from './galaxies/haloRows'
+import { HOLE_CAPPED, haloHintsOf, haloRowsOf, isCentralHoleState, type HaloRow } from './galaxies/haloRows'
 import type { AvoidRect } from './galaxies/labels'
 import { HaloPairs } from './galaxies/haloPairs'
 import { followHeir } from './galaxies/follow'
@@ -663,7 +663,8 @@ function start(): void {
       return null
     }
     const row = haloRowOf(galaxy.uid)
-    return row !== undefined && row.centralHoleId === holeId ? `Heart of ${galaxy.name}` : null
+    const isCentral = (row !== undefined && row.centralHoleId === holeId) || isCentralHoleState(holeStateOf(holeId))
+    return isCentral ? `Heart of ${galaxy.name}` : null
   }
 
   const bodyTitle = (starId: number): string => {

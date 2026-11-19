@@ -8,6 +8,8 @@ import { DEFAULT_SETTINGS, parseSettings } from '../src/ui/settings'
 import { observedToasts, type ToastDisplay } from '../src/ui/toastPolicy'
 import { HabitableHold } from '../src/render/planetOverlay'
 import type { Message } from '../src/ui/messages'
+import { isCentralHoleState } from '../src/galaxies/haloRows'
+import { HOLE_STATE } from '../src/features/smbh'
 
 describe('N button hold', () => {
   test('a habitable count that flickers 21 to 0 to 21 inside 3 s keeps N enabled', () => {
@@ -105,5 +107,15 @@ describe('legend truth', () => {
     expect(gas?.note).toContain('indigo to white')
     expect(dark?.swatch.startsWith('linear-gradient')).toBe(true)
     expect(dark?.note).toContain('plum to orchid')
+  })
+})
+
+describe('central hole state', () => {
+  test('belowTarget and atCap mark a galaxy heart, none and nonCentral do not', () => {
+    expect(isCentralHoleState(HOLE_STATE.none)).toBe(false)
+    expect(isCentralHoleState(HOLE_STATE.belowTarget)).toBe(true)
+    expect(isCentralHoleState(HOLE_STATE.atCap)).toBe(true)
+    expect(isCentralHoleState(HOLE_STATE.nonCentral)).toBe(false)
+    expect(isCentralHoleState(undefined)).toBe(false)
   })
 })
