@@ -77,6 +77,7 @@ export class ControlBar {
   private readonly overlayButton: HTMLButtonElement
   private readonly nextWorldButton: HTMLButtonElement
   private readonly feedButton: HTMLButtonElement
+  private readonly starsButton: HTMLButtonElement
   private readonly feedBadge: HTMLSpanElement
   private readonly diveButton: HTMLButtonElement
   private readonly speedText: HTMLSpanElement
@@ -138,6 +139,7 @@ export class ControlBar {
     this.feedBadge = element('span', 'badge')
     this.feedBadge.hidden = true
     this.feedButton.append(this.feedBadge)
+    this.starsButton = this.bind('yourStars', 'star', dispatch)
     const settings = this.bind('settings', 'gear', dispatch)
     const help = this.bind('help', 'help', dispatch)
 
@@ -156,6 +158,7 @@ export class ControlBar {
       this.nextWorldButton,
       reset,
       this.feedButton,
+      this.starsButton,
       settings,
       help,
     )

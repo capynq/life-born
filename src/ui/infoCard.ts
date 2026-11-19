@@ -20,9 +20,11 @@ export interface InfoCardHandlers {
   onRenameStart(): void
   checkName(text: string): RenameCheck
   onRename(text: string): RenameResult
+  onRelease(): void
 }
 
 export const RENAME_TIP = 'Click to rename'
+export const RELEASE_TIP = 'Let go · this star stops being yours · your earlier log rows stay'
 
 export interface CloseCardView {
   label: string
@@ -78,6 +80,7 @@ export class InfoCard {
   private backTarget: 'star' | 'planet' = 'star'
   private readonly status: HTMLDivElement
   private readonly followButton: HTMLButtonElement
+  private readonly releaseButton: HTMLButtonElement
   private readonly backLink: HTMLButtonElement
   private readonly starRows: HTMLDivElement[]
   private readonly closeRow: HTMLDivElement
@@ -173,6 +176,15 @@ export class InfoCard {
       handlers.onFollow()
     })
 
+    this.releaseButton = element('button', 'btn-text release-button', 'Let go')
+    this.releaseButton.type = 'button'
+    this.releaseButton.hidden = true
+    this.releaseButton.dataset.tip = RELEASE_TIP
+    attachElementTip(tips, this.releaseButton)
+    this.releaseButton.addEventListener('click', () => {
+      handlers.onRelease()
+    })
+
     this.closeButton = element('button', 'btn-text close-button')
     this.closeButton.type = 'button'
     this.closeButton.addEventListener('click', () => {
@@ -188,7 +200,7 @@ export class InfoCard {
     this.closeRow.append(this.closeButton, this.cloudsButton)
 
     const actions = element('div', 'card-actions')
-    actions.append(this.followButton)
+    actions.append(this.followButton, this.releaseButton)
     this.root.append(
       head,
       this.subtitle,
@@ -232,6 +244,22 @@ export class InfoCard {
     }
     this.edit.close()
     this.nameButton.hidden = false
+  }
+
+  showEnded(ending: string): void {
+    this.attach()
+    this.setMode('star', 'star')
+    for (const node of this.starRows) {
+      node.hidden = true
+    }
+    for (const node of this.noteRows) {
+      node.hidden = true
+    }
+    this.strip.hide()
+    this.moonList.hidden = true
+    this.setStatus(false, true)
+    this.status.hidden = false
+    setText(this.status, ending)
   }
 
   show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string, system?: StripSystem): void {
@@ -447,7 +475,8 @@ export class InfoCard {
     this.followButton.classList.toggle('active', following)
     setText(this.followButton, following ? 'Following · F stops' : 'Follow')
     this.followButton.disabled = absorbed
-    this.status.hidden = !absorbed
-    setText(this.status, absorbed ? 'Swallowed' : '')
+    this.releaseButton.hidden = absorbed || this.mode !== 'star' || this.naming?.adopted !== true
+    this.status.hidden = true
+    setText(this.status, '')
   }
 }

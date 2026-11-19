@@ -6,6 +6,52 @@ import type { GalaxyEvent } from '../galaxies/tracker'
 import type { TidalFields } from '../features/binaries'
 import { isDisruption } from '../systems/pairDisplay'
 import { say, type Message } from './messages'
+import type { BookChange, StoryKind } from '../names/book'
+
+type StoryLineKey =
+  | 'yourStarGiant'
+  | 'yourStarRemnant'
+  | 'yourStarSupernova'
+  | 'yourStarNova'
+  | 'yourStarAbsorbs'
+  | 'yourStarMerged'
+  | 'yourStarScattered'
+  | 'yourStarSwallowed'
+  | 'yourStarTorn'
+  | 'yourStarRunaway'
+  | 'yourStarHeart'
+  | 'yourStarLost'
+
+const STORY_LINE: Record<Exclude<StoryKind, 'adopted'>, StoryLineKey> = {
+  giant: 'yourStarGiant',
+  whiteDwarf: 'yourStarRemnant',
+  neutronStar: 'yourStarRemnant',
+  blackHole: 'yourStarRemnant',
+  supernova: 'yourStarSupernova',
+  typeIa: 'yourStarSupernova',
+  absorbed: 'yourStarAbsorbs',
+  nova: 'yourStarNova',
+  pairSplit: 'yourStarRunaway',
+  runaway: 'yourStarRunaway',
+  heart: 'yourStarHeart',
+  mergedInto: 'yourStarMerged',
+  scattered: 'yourStarScattered',
+  swallowed: 'yourStarSwallowed',
+  torn: 'yourStarTorn',
+  lost: 'yourStarLost',
+}
+
+export function storyMessage(change: BookChange): Message {
+  const kind = change.story.kind
+  if (kind === 'adopted') {
+    return say('starAdopted', change.name)
+  }
+  return say(STORY_LINE[kind], change.story.text)
+}
+
+export function storyMessages(changes: readonly BookChange[]): Message[] {
+  return changes.map((change) => storyMessage(change))
+}
 
 export interface HoleNames {
   galaxyNameOfBody(id: number): string | undefined

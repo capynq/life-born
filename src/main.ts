@@ -65,7 +65,7 @@ import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action
 import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, updateSettings } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
-import { cardLines, galaxyCardLines, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type HaloFacts } from './ui/describe'
+import { cardLines, endedStatusText, galaxyCardLines, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type HaloFacts } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
 import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
@@ -98,11 +98,12 @@ import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
-import { GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts } from './ui/toastPolicy'
+import { GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, storyMessages } from './ui/toastPolicy'
 import { planetLossMessage, say } from './ui/messages'
 import { lostSlotStatus, type StripSystem } from './ui/planetStrip'
 import type { SystemSpec } from './systems/types'
 import { EventFeed } from './ui/eventFeed'
+import { YourStars, endingLine, livingLine, yourStarRows } from './ui/yourStars'
 import { findHostStar, resolveSubject, type FeedEntry, type FeedWorld } from './ui/feedPolicy'
 import { SystemLabels } from './ui/systemLabels'
 import { portraitLightInto, type Vec2 } from './ui/portrait'
@@ -113,7 +114,7 @@ import { browserStorage } from './ui/storage'
 import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
 import { BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
-import { NameBook, displayName, type BookContext, type BookInput, type RenameResult } from './names/book'
+import { NameBook, displayName, type BookChange, type BookContext, type BookInput, type NameRecord, type RenameResult } from './names/book'
 import { NamedSystems } from './names/namedSystem'
 import { loadSavedNames, saveSavedNames } from './names/store'
 import { universeKey } from './save/format'
@@ -135,6 +136,10 @@ const COLLISION_NEBULA_DURATION = 60
 const FPS_SMOOTHING = 0.1
 const SYSTEM_PICK_ALPHA = 0.5
 const CLEAR_LOG_MAX = 200
+const NAME_HINT_KEY = 'lifeborn.nameHint'
+const NAME_HINT_MS = 5000
+const NAME_HINT = "Click a star's name to make it yours"
+const YOUR_STARS_REFRESH_MS = 500
 const MISS_GRACE_MS = 500
 const FOLLOW_CLICK_HINT = 'Esc stops following'
 
@@ -291,6 +296,9 @@ function start(): void {
       return names.validate(text, rec === undefined ? -1 : rec.key)
     },
     onRename: (text) => renameSelected(text),
+    onRelease: () => {
+      renameSelected('')
+    },
     onFollow: () => {
       dispatch('follow')
     },
@@ -505,19 +513,46 @@ function start(): void {
   const feed = new EventFeed(ui, storage, feedWorld, (entry) => {
     focusFeedEntry(entry)
   })
+  const yourStars = new YourStars(
+    (key) => {
+      jumpToStar(key)
+    },
+    (key) => {
+      showPlaceOf(key)
+    },
+    storage,
+  )
+  feed.mountStars(yourStars.node)
   let galaxySel: { uid: number; name: string; members: ReadonlySet<number>; following: boolean } | null = null
   let galaxyNow: LiveGalaxy | null = null
   let planetSel: { index: number; name: string; moon: number | null } | null = null
   let renameBody: number | null = null
+  const pendingStoryToasts: BookChange[] = []
+  const showStories = (changes: readonly BookChange[], rows: boolean): void => {
+    if (rows) {
+      for (const change of changes) {
+        feed.pushStory(change, names.record(change.key)?.body ?? null)
+      }
+    }
+    if (changes.length > 0) {
+      toasts.push(storyMessages(changes))
+    }
+  }
   const renameSelected = (text: string): RenameResult => {
     const id = selection.id
     if (id === null) {
       return { ok: false, reason: 'noBody' }
     }
     const frame = client.latest
+    const wasAdopted = names.recordOfBody(id)?.adoptedAt !== undefined
     const result = names.rename(id, text, frame ? frame.time : 0)
     if (result.ok) {
       saveNames()
+      if (!result.restored) {
+        showStories(result.changes, true)
+      } else if (wasAdopted && !quietOn) {
+        toasts.hint(`${result.record.auto} is no longer one of your stars`)
+      }
     }
     return result
   }
@@ -738,6 +773,7 @@ function start(): void {
       generated: rec.auto,
       editable: true,
       beneath,
+      adopted: rec.adoptedAt !== undefined,
     }
   }
 
@@ -782,7 +818,7 @@ function start(): void {
     massOf: (id) => massOfBody(id),
   }
   client.onFeed = (records: readonly BookInput[]) => {
-    names.apply(records, bookContext)
+    pendingStoryToasts.push(...names.apply(records, bookContext))
   }
   scene.nameSystem = (sysId, starId) => hostSpecOf(sysId, starId)
 
@@ -1488,6 +1524,15 @@ function start(): void {
     dive()
   }
 
+  const glideToPlace = (x: number, y: number, reason: string): void => {
+    clearSelection(reason)
+    feedGoal = { x, y, zoom: camera.systemViewZoom() }
+    if (returnPose === null) {
+      returnPose = camera.pose()
+    }
+    startGlide(true)
+  }
+
   const focusFeedEntry = (entry: FeedEntry): void => {
     feedGoal = null
     const subject = entry.subject
@@ -1496,12 +1541,7 @@ function start(): void {
       if (entry.lastX === undefined || entry.lastY === undefined) {
         return
       }
-      clearSelection('feed-focus-gone')
-      feedGoal = { x: entry.lastX, y: entry.lastY, zoom: camera.systemViewZoom() }
-      if (returnPose === null) {
-        returnPose = camera.pose()
-      }
-      startGlide(true)
+      glideToPlace(entry.lastX, entry.lastY, 'feed-focus-gone')
       return
     }
     if (subject.kind === 'galaxy' && subject.uid !== undefined) {
@@ -1530,6 +1570,25 @@ function start(): void {
       return
     }
     dive()
+  }
+
+  const jumpToStar = (key: number): void => {
+    const body = names.record(key)?.body
+    if (body === undefined || body === null) {
+      return
+    }
+    selectStar(body)
+    if (!selection.following) {
+      selection.toggleFollow()
+    }
+    dive()
+  }
+
+  const showPlaceOf = (key: number): void => {
+    const ended = names.record(key)?.ended
+    if (ended !== undefined) {
+      glideToPlace(ended.x, ended.y, 'show-place')
+    }
   }
 
   const dispatch = (action: Action): void => {
@@ -1596,6 +1655,13 @@ function start(): void {
         if (feed.toggle()) {
           toastDisplay.clearEvents()
         }
+        break
+      case 'yourStars':
+        if (!feed.isOpen) {
+          feed.setOpen(true)
+          toastDisplay.clearEvents()
+        }
+        yourStars.reveal()
         break
       case 'stats':
         hud.setStats(!hud.stats)
@@ -1757,6 +1823,35 @@ function start(): void {
   const drawSamples: number[] = []
   const DRAW_SAMPLE_LIMIT = 600
 
+  let starCard: { id: number; since: number } | null = null
+  let nextStarsAt = Number.NEGATIVE_INFINITY
+  const noteStarCard = (at: number): void => {
+    const id = selection.id
+    if (id === null || names.recordOfBody(id) === undefined) {
+      starCard = null
+      return
+    }
+    if (starCard === null || starCard.id !== id) {
+      starCard = { id, since: at }
+      return
+    }
+    if (!quietOn && at - starCard.since >= NAME_HINT_MS && storage.get(NAME_HINT_KEY) === null) {
+      storage.set(NAME_HINT_KEY, 'shown')
+      toasts.hint(NAME_HINT)
+    }
+  }
+  const stateOfStar = (rec: NameRecord): string => {
+    if (rec.ended !== undefined) {
+      return endingLine(rec)
+    }
+    const frame = client.latest
+    const index = frame && rec.body !== null ? indexOfId(frame.id, frame.count, rec.body) : -1
+    const kind = frame && index >= 0 ? kindName(frame.kind[index], frame.flags[index]) : ''
+    const galaxy = rec.body === null ? undefined : galaxies.galaxyNameOfBody(rec.body)
+    return livingLine(kind, galaxy)
+  }
+  const endingOfSelection = (): string | undefined => (selection.id === null ? undefined : names.endingOf(selection.id))
+
   const tick = (): void => {
     const at = now()
     const realTime = at / 1000
@@ -1771,6 +1866,7 @@ function start(): void {
     }
     const feedBatch = client.drainFeed()
     feed.pushRecords(feedBatch)
+    showStories(pendingStoryToasts.splice(0), false)
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
       const holeMass = event.type === 'blackHoleCapture' ? massOfBody(event.holeId) : undefined
@@ -1852,6 +1948,7 @@ function start(): void {
     if (frame) {
       const observed = galaxies.observe(frame, frame.time, at, haloHintsOf(haloRows))
       if (observed !== null) {
+        showStories(names.observeFrame(frame, at, bookContext), true)
         const galaxyEvents = haloPairs.filter(observed, frame.time, haloRows.length > 0)
         const followedGone = galaxySel !== null && selectedGalaxy() === undefined
         const shown = followedGone ? galaxyEvents.filter((e) => !(e.type === 'dispersed' && e.name === galaxySel?.name)) : galaxyEvents
@@ -1940,6 +2037,13 @@ function start(): void {
         advanceTravel()
       }
       let index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
+      if (index < 0 && selection.id !== null && planetSel === null) {
+        const successor = names.successorOf(selection.id)
+        if (successor !== null && successor !== selection.id && indexOfId(frame.id, frame.count, successor) >= 0) {
+          selectStar(successor)
+          index = indexOfId(frame.id, frame.count, successor)
+        }
+      }
       if (planetSel !== null && index >= 0 && hostsSystem(frame.kind[index], frame.sysId[index]) && ((hostMask(frame, index) >>> planetSel.index) & 1) !== 0) {
         const name = currentPlanetName()
         const wasFollowing = selection.following
@@ -2006,6 +2110,11 @@ function start(): void {
       const status = selection.observe(index >= 0, at)
       if (status === 'closed') {
         noteClear('subject-absent-2s', beforeStatus)
+      }
+      noteStarCard(at)
+      if (feed.isOpen && at >= nextStarsAt) {
+        nextStarsAt = at + YOUR_STARS_REFRESH_MS
+        yourStars.update(yourStarRows(names.adopted(), stateOfStar))
       }
       if (selection.id === null) {
         planetSel = null
@@ -2134,7 +2243,7 @@ function start(): void {
           followCentre.follow(`g${galaxySel.uid}`, anchor?.x ?? galaxyNow.x, anchor?.y ?? galaxyNow.y, camera, at)
         }
       } else if (selection.id !== null && status === 'absorbed') {
-        card.show(null, false, true)
+        card.showEnded(endedStatusText(endingOfSelection()))
       } else {
         card.hide()
       }

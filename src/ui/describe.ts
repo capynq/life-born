@@ -27,12 +27,19 @@ const SECONDS_PER_HOUR = 3600
 const FIRST_PLANET_CODE = 'b'.charCodeAt(0)
 const TINY_MAGNITUDE = 0.01
 
+export const NO_LONGER_IN_VIEW = 'No longer in view'
+
+export function endedStatusText(ending: string | undefined): string {
+  return ending ?? NO_LONGER_IN_VIEW
+}
+
 export interface CardNaming {
   name: string
   tag: string
   generated: string
   editable: boolean
   beneath?: string
+  adopted?: boolean
 }
 
 export interface CardLines {

@@ -33,6 +33,7 @@ export const CONTROLS: readonly Entry[] = [
   { keys: 'P', text: 'planets overlay · green rings mark stars with habitable worlds' },
   { keys: 'N', text: 'next habitable world · dives to it and follows its best planet' },
   { keys: 'L', text: 'event log · filter to critical events; click an entry to go there' },
+  { keys: 'Y', text: "your stars: the stars you named, and how each one's life went · Let go on a star's card gives it back" },
   { keys: 'Q', text: 'quiet: hides pop-ups and the hint line, the log keeps recording · the same switch is in settings' },
   { keys: 'Gear · Settings', text: 'UI scale, reduced motion, Quiet, stats and the link' },
   { keys: 'F', text: 'follow the selected body' },

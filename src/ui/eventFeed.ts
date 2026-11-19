@@ -7,6 +7,7 @@ import {
   galaxyDraft,
   recordDraft,
   refreshEntry,
+  storyDraft,
   toastDraft,
   worldDraft,
   type FeedEntry,
@@ -19,6 +20,7 @@ import { formatYearsShort, yearsOf } from './timeScale'
 import type { Message } from './messages'
 import type { FeedRecord } from '../worker/feed'
 import type { GalaxyEvent } from '../galaxies/tracker'
+import type { BookChange } from '../names/book'
 
 export const FEED_FILTER_KEY = 'lifeborn.feedFilter'
 const DEFAULT_FILTER: FeedFilter = 'notable'
@@ -38,6 +40,7 @@ interface RowView {
   readonly time: HTMLSpanElement
   readonly mark: HTMLSpanElement
   readonly first: HTMLSpanElement
+  readonly yours: HTMLSpanElement
   readonly text: HTMLSpanElement
   readonly gone: HTMLSpanElement
   entry: FeedEntry
@@ -169,6 +172,15 @@ export class EventFeed {
     }
   }
 
+  mountStars(node: HTMLElement): void {
+    this.root.insertBefore(node, this.list)
+  }
+
+  pushStory(change: BookChange, body: number | null): void {
+    this.log.push(storyDraft(change, body))
+    this.dirty = true
+  }
+
   pushToast(message: Message): void {
     const draft = toastDraft(message, this.world.now())
     if (draft !== null) {
@@ -258,11 +270,12 @@ export class EventFeed {
     const time = element('span', 'feed-time')
     const mark = element('span', 'feed-mark')
     const first = element('span', 'feed-first', 'FIRST')
+    const yours = element('span', 'feed-yours', 'YOURS')
     const text = element('span', 'feed-text')
     const gone = element('span', 'feed-gone', '(gone)')
-    button.append(time, mark, first, text, gone)
+    button.append(time, mark, first, yours, text, gone)
     item.append(button)
-    const view: RowView = { item, button, time, mark, first, text, gone, entry }
+    const view: RowView = { item, button, time, mark, first, yours, text, gone, entry }
     button.addEventListener('click', () => {
       this.onActivate(view.entry)
     })
@@ -281,7 +294,14 @@ export class EventFeed {
     setText(view.time, formatYearsShort(yearsOf(entry.time)))
     setText(view.mark, TIER_MARK[entry.tier])
     setText(view.text, entry.text)
-    view.first.hidden = entry.pinned !== true
+    const adopted = entry.adopted !== undefined
+    view.first.hidden = entry.pinned !== true || adopted
+    view.yours.hidden = !adopted
+    if (adopted) {
+      view.button.dataset.adopted = 'true'
+    } else {
+      delete view.button.dataset.adopted
+    }
     view.gone.hidden = !entry.gone
   }
 

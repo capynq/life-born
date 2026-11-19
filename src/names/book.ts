@@ -104,6 +104,7 @@ function compactPartsOf(input: BookInput): CompactParts {
 
 export interface BookChange {
   key: number
+  name: string
   story: StoryEntry
   ended: boolean
 }
@@ -122,7 +123,7 @@ export interface NameFrame {
 
 export type RenameCheck = { ok: true; name: string } | { ok: false; reason: 'tooLong' | 'badChars' | 'taken' }
 export type RenameResult =
-  | { ok: true; record: NameRecord; restored: boolean }
+  | { ok: true; record: NameRecord; restored: boolean; changes: BookChange[] }
   | { ok: false; reason: 'tooLong' | 'badChars' | 'taken' | 'noBody' }
 
 export interface NameBookState {
@@ -249,6 +250,7 @@ export class NameBook {
   private readonly missingSince = new Map<number, number>()
   private readonly lastSeen = new Map<number, { x: number; y: number }>()
   private readonly typeIaPending = new Set<number>()
+  private readonly endings = new Map<number, string>()
   private everGiven: string[] = []
   private retired: string[] = []
   private bornCount = 0
@@ -304,7 +306,7 @@ export class NameBook {
       }
       const x = frame.x?.[i] ?? 0
       const y = frame.y?.[i] ?? 0
-      const rec = this.ensure(id, nowMs, x, y)
+      const rec = this.ensure(id, frame.time, x, y)
       if (rec.adoptedAt !== undefined) {
         this.lastSeen.set(id, { x, y })
       }
@@ -406,17 +408,22 @@ export class NameBook {
       delete rec.adoptedAt
       rec.story = []
       this.lastSeen.delete(bodyId)
-      return { ok: true, record: rec, restored: true }
+      return { ok: true, record: rec, restored: true, changes: [] }
     }
     rec.givenShared = rec.letter === undefined && this.pairBodies.has(bodyId)
     rec.given = check.name
+    const changes: BookChange[] = []
     if (rec.adoptedAt === undefined) {
       rec.adoptedAt = time
       const at = this.lastSeen.get(bodyId) ?? { x: 0, y: 0 }
-      this.addStory(rec, 'adopted', `You named this star ${check.name}`, { time, ...at })
+      this.addStory(rec, 'adopted', `You named this star ${check.name}`, { time, ...at }, changes)
     }
     this.reserveGiven(check.name)
-    return { ok: true, record: rec, restored: false }
+    return { ok: true, record: rec, restored: false, changes }
+  }
+
+  endingOf(id: number): string | undefined {
+    return this.endings.get(id)
   }
 
   adopted(): NameRecord[] {
@@ -513,7 +520,7 @@ export class NameBook {
         return
       case 'planetStripped': {
         const subject = this.hostName(r.subjectId, ctx)
-        r.names = { subject, planet: subject === undefined ? undefined : this.planetNameOf(r.subjectId, r.value, subject) }
+        r.names = { subject, planet: subject === undefined ? undefined : this.planetNameOf(r.subjectId, r.value, subject), adopted: this.hostAdopted(r.subjectId, ctx) }
         return
       }
       case 'blackHoleJet':
@@ -529,7 +536,7 @@ export class NameBook {
 
   private onBorn(r: FeedRecord): void {
     const rec = this.recordOfBody(r.subjectId) ?? this.birth(r.subjectId, r.time, r.x, r.y, r.subjectId)
-    r.names = { subject: displayName(rec) }
+    r.names = { subject: displayName(rec), adopted: adoptedOf(rec) }
   }
 
   private onDied(r: FeedRecord, out: BookChange[]): void {
@@ -812,6 +819,9 @@ export class NameBook {
   private end(rec: NameRecord, kind: EndKind, text: string, at: At, out: BookChange[], link: EndLink = {}): void {
     const name = displayName(rec)
     rec.ended = { kind, time: at.time, x: at.x, y: at.y }
+    if (rec.body !== null) {
+      setCapped(this.endings, rec.body, text, RECENT_CAP)
+    }
     if (link.by !== undefined) {
       rec.ended.by = link.by
     }
@@ -946,7 +956,7 @@ export class NameBook {
     const entry: StoryEntry = { kind, time: at.time, text, x: at.x, y: at.y }
     rec.story.push(entry)
     trimStory(rec.story)
-    out?.push({ key: rec.key, story: entry, ended: isEnding(kind) })
+    out?.push({ key: rec.key, name: displayName(rec), story: entry, ended: isEnding(kind) })
   }
 
   private holeLabel(holeId: number, ctx: BookContext): string | undefined {
@@ -960,6 +970,11 @@ export class NameBook {
     }
     const cut = spec.name.lastIndexOf(' ')
     return `${base} ${cut < 0 ? spec.name : spec.name.slice(cut + 1)}`
+  }
+
+  private hostAdopted(sysId: number, ctx: BookContext): number | undefined {
+    const host = ctx.hostOfSystem(sysId)
+    return adoptedOf(host === undefined ? this.byKey.get(sysId) : this.recordOfBody(host))
   }
 
   private hostName(sysId: number, ctx: BookContext): string | undefined {
