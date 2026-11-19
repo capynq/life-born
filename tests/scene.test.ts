@@ -49,6 +49,7 @@ describe('SceneRenderer', () => {
     expect(bangEpoch(region)).toBe('cosmos')
 
     const scene = new SceneRenderer(WIDTH, HEIGHT, 2)
+    scene.cloudLevel = 'off'
     scene.draw(region.bodies, centredCamera(), {
       epoch: 'cosmos',
       time: region.time,
@@ -68,6 +69,32 @@ describe('SceneRenderer', () => {
       }
     }
     expect(visible).toBeGreaterThanOrEqual(50)
+  })
+
+  test('at Normal the cosmos gas goes to the cloud layer, not palette pixels', () => {
+    const region = new Region(2, { ...SIM }).install(haloFeature()).install(bangFeature)
+    region.enqueue({ type: 'bang' })
+    let steps = 0
+    while (bangEpoch(region) !== 'cosmos' && steps < MAX_STEPS) {
+      region.step()
+      steps++
+    }
+    const scene = new SceneRenderer(WIDTH, HEIGHT, 2)
+    scene.cloudLevel = 'normal'
+    scene.draw(region.bodies, centredCamera(), {
+      epoch: 'cosmos',
+      time: region.time,
+      realTime: 0.3,
+      showDarkMatter: false,
+    })
+    expect(scene.clouds.active).toBe(true)
+    let lit = 0
+    for (let i = 0; i < scene.clouds.rgba.length; i += 4) {
+      if (scene.clouds.rgba[i + 3] > 0) {
+        lit++
+      }
+    }
+    expect(lit).toBeGreaterThan(0)
   })
 
   test('the singularity is not drawn once the cosmos epoch begins', () => {

@@ -4,7 +4,7 @@ const BLUR_RADIUS = 2
 export const BLOOM_PEAK = 170
 const BLOOM_GAIN = 1.1
 
-function blurPass(src: Float32Array, dst: Float32Array, w: number, h: number, horizontal: boolean): void {
+export function blurPass(src: Float32Array, dst: Float32Array, w: number, h: number, horizontal: boolean): void {
   const norm = 1 / (2 * BLUR_RADIUS + 1)
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {

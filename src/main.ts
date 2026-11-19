@@ -60,11 +60,11 @@ import { runGravityLab } from './bench/gravityLab'
 import { runStellarLab } from './bench/stellarLab'
 import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
-import { effectsFor, FAST_EFFECT_SPEED, type EffectContext } from './render/effects'
+import { effectsFor, FAST_EFFECT_SPEED, MEMORY_S, type EffectContext } from './render/effects'
 import { HabitabilityCache, HabitableHold, NO_HABITABLE_WORLDS, OverlayPrefs, WorldCycle, isHabitable, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
 import { onMotionChange, reducedMotion } from './ui/motion'
-import { SettingsPanel, loadSettings, updateSettings, type SaveControls } from './ui/settings'
+import { SettingsPanel, loadSettings, nebulaeOf, updateSettings, type SaveControls } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
 import { cardLines, endedStatusText, galaxyCardLines, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type HaloFacts } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
@@ -137,7 +137,7 @@ const COLLISION_FLASH_DURATION = 1
 const COLLISION_SHOCK_RADIUS = 60
 const COLLISION_SHOCK_DURATION = 1.6
 const COLLISION_NEBULA_RADIUS = 80
-const COLLISION_NEBULA_DURATION = 60
+const COLLISION_NEBULA_DURATION = MEMORY_S
 const FPS_SMOOTHING = 0.1
 const SYSTEM_PICK_ALPHA = 0.5
 const CLEAR_LOG_MAX = 200
@@ -299,6 +299,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const canvas = requireCanvas('view')
   const presenter = new Presenter(canvas)
   const scene = new SceneRenderer(1, 1, params.seed)
+  scene.cloudLevel = nebulaeOf(loadSettings(storage))
   const camera = new Camera()
   const ui = requireElement('ui')
   const hud = new Hud(ui, browserStorage(), params.debug)
@@ -743,6 +744,9 @@ function start(plan: BootPlan, env: StartEnv): void {
     tips,
     saveControls,
   )
+  settingsPanel.onChange = (settings) => {
+    scene.cloudLevel = nebulaeOf(settings)
+  }
 
   const selectedStarIndex = (): number => {
     const frame = client.latest
@@ -2074,7 +2078,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     for (const event of client.drainEvents()) {
       const holeMass = event.type === 'blackHoleCapture' ? massOfBody(event.holeId) : undefined
       const capped = event.type === 'blackHoleJet' && holeStateOf(event.id) === HOLE_CAPPED
-      const effectContext: EffectContext = { fast: fastEffects, holeMass, capped }
+      const effectContext: EffectContext = { fast: fastEffects, holeMass, capped, clouds: scene.cloudLevel !== 'off' }
       if (event.type === 'haloEncounter' || event.type === 'halosMerged') {
         const a = event.type === 'haloEncounter' ? event.aUid : event.keepUid
         const b = event.type === 'haloEncounter' ? event.bUid : event.lostUid
@@ -2102,6 +2106,9 @@ function start(plan: BootPlan, env: StartEnv): void {
           radius: STAR_FLASH_RADIUS,
           color: C.starPale,
         })
+        for (const effect of effectsFor(event, realTime, effectContext)) {
+          scene.effects.add(effect)
+        }
       } else if (event.type === 'starCollision') {
         scene.effects.add({
           kind: 'flash',
@@ -2588,7 +2595,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))
     }
-    presenter.present(scene.fb, scene.bloom)
+    presenter.present(scene.fb, scene.bloom, scene.activeClouds())
     hud.update({
       planetCount,
       moonCount,

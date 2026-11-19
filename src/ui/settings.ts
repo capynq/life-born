@@ -1,3 +1,4 @@
+import { DEFAULT_NEBULAE, NEBULAE_LEVELS, type NebulaeLevel } from '../render/cloudLayer'
 import { element, iconButton, setText } from './dom'
 import { MOTION_SETTINGS, setMotionSetting, type MotionSetting } from './motion'
 import type { KeyValueStorage } from './onboarding'
@@ -13,6 +14,7 @@ export interface Settings {
   clouds: boolean
   quiet?: boolean
   autosave?: boolean
+  nebulae?: NebulaeLevel
 }
 
 export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto', clouds: true, quiet: false }
@@ -32,6 +34,8 @@ export type Toggle = StatsControl
 
 const QUIET_TIP = 'Quiet · Q hides pop-ups; the event log keeps recording and the title cards still show'
 const AUTOSAVE_TIP = 'Autosave keeps this universe in this browser, so it can be picked up again on your next visit'
+const NEBULAE_TIP = 'Nebulae · how strong the see-through haze of gas and nebulae is; stars and systems always show through'
+const NEBULAE_LABELS: Record<NebulaeLevel, string> = { off: 'Off', low: 'Low', normal: 'Normal', vivid: 'Vivid' }
 
 const SCALE_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
   [1, '1×'],
@@ -56,6 +60,7 @@ export function parseSettings(raw: string | null): Settings {
       clouds: typeof data?.clouds === 'boolean' ? data.clouds : DEFAULT_SETTINGS.clouds,
       quiet: typeof data?.quiet === 'boolean' ? data.quiet : DEFAULT_SETTINGS.quiet,
       ...(typeof data?.autosave === 'boolean' ? { autosave: data.autosave } : {}),
+      ...(isNebulae(data?.nebulae) && data.nebulae !== DEFAULT_NEBULAE ? { nebulae: data.nebulae } : {}),
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -71,9 +76,20 @@ export function saveSettings(store: KeyValueStorage, settings: Settings): void {
 }
 
 export function updateSettings(store: KeyValueStorage, patch: Partial<Settings>): Settings {
-  const next = { ...loadSettings(store), ...patch }
+  const next: Settings = { ...loadSettings(store), ...patch }
+  if (next.nebulae === DEFAULT_NEBULAE) {
+    delete next.nebulae
+  }
   saveSettings(store, next)
   return next
+}
+
+export function nebulaeOf(settings: Settings): NebulaeLevel {
+  return settings.nebulae ?? DEFAULT_NEBULAE
+}
+
+function isNebulae(value: unknown): value is NebulaeLevel {
+  return NEBULAE_LEVELS.includes(value as NebulaeLevel)
 }
 
 export function uiScaleLabel(scale: number): string {
@@ -115,6 +131,7 @@ export class SettingsPanel {
   private anchor: HTMLElement | null = null
   private noteTimers: ReturnType<typeof setTimeout>[] = []
   private copyTimer: ReturnType<typeof setTimeout> | null = null
+  onChange: ((settings: Settings) => void) | null = null
   private readonly onPointer = (event: PointerEvent): void => {
     const target = event.target instanceof Node ? event.target : null
     if (target !== null && (this.panel.contains(target) || (this.anchor !== null && this.anchor.contains(target)))) {
@@ -246,7 +263,14 @@ export class SettingsPanel {
     const motion = this.segments(MOTION_SETTINGS.map((setting): Segment => [motionLabel(setting), setting === this.settings.motion, () => this.setMotion(setting)]))
     const hide = this.actionButton('Hide (U)', () => this.setHidden(true))
     const stats = this.actionButton(this.stats.get() ? 'On (I)' : 'Off (I)', () => this.toggleStats())
-    const rows = [this.row('UI scale', scales), this.row('Hide UI', hide), this.row('Reduced motion', motion)]
+    const nebulae = this.segments(NEBULAE_LEVELS.map((level): Segment => [NEBULAE_LABELS[level], level === nebulaeOf(this.settings), () => this.setNebulae(level)]))
+    for (const button of nebulae.querySelectorAll<HTMLElement>('button')) {
+      button.dataset.tip = NEBULAE_TIP
+      if (this.tips !== null) {
+        attachElementTip(this.tips, button)
+      }
+    }
+    const rows = [this.row('UI scale', scales), this.row('Hide UI', hide), this.row('Reduced motion', motion), this.row('Nebulae', nebulae)]
     if (this.quiet !== null) {
       rows.push(this.quietRow(this.quiet))
     }
@@ -347,6 +371,12 @@ export class SettingsPanel {
   private setScale(scale: number): void {
     this.settings = updateSettings(this.store, { uiScale: scale })
     applyUiScale(this.root, scale)
+    this.render()
+  }
+
+  private setNebulae(level: NebulaeLevel): void {
+    this.settings = updateSettings(this.store, { nebulae: level })
+    this.onChange?.(this.current)
     this.render()
   }
 

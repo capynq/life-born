@@ -4,8 +4,9 @@ import { hash32 } from '../sim/rng'
 import { isDisruption } from '../systems/pairDisplay'
 import { bayer, rampIndex } from './dither'
 import type { Camera } from './camera'
+import { CLOUD_FACTOR, CLOUD_SHIFT, type CloudLayer } from './cloudLayer'
 import type { Framebuffer } from './framebuffer'
-import { C, RAMP } from './palette'
+import { C, PALETTE_RGB, RAMP } from './palette'
 import { emitDisc, fillCircle, line } from './raster'
 
 export type NebulaRamp = 'magenta' | 'warm' | 'cool'
@@ -59,6 +60,24 @@ const ACCRETION_DECAY = 5 / 3
 const ACCRETION_FLOOR = 0.02
 const FAST_S = 0.6
 const ANGLE_SALT = 0x5d1f
+export const MEMORY_S = 7
+export const MEMORY_RAMP_S = 1.5
+export const MEMORY_TAU_S = 1.2
+export const MEMORY_CAP = 24
+const MEMORY_KINDS: ReadonlySet<Effect['kind']> = new Set<Effect['kind']>(['nursery', 'remnant', 'planetary'])
+const NURSERY_PX = 14
+const NURSERY_GAIN = 0.9
+const NURSERY_RGB: readonly [number, number, number] = [1, 0.45, 0.72]
+const REMNANT_MIN_PX = 4
+const REMNANT_MAX_PX = 26
+const REMNANT_WIDTH_PX = 2.2
+const REMNANT_GAIN = 0.9
+const REMNANT_RGB: readonly [number, number, number] = [0.8, 0.95, 1]
+const PLANETARY_PX = 7
+const PLANETARY_GROW_PX = 2.5
+const PLANETARY_WIDTH_PX = 1.3
+const PLANETARY_GAIN = 0.8
+const PLANETARY_RGB: readonly [number, number, number] = [0.45, 0.9, 0.85]
 
 export type Effect =
   | { kind: 'shockwave'; x: number; y: number; born: number; duration: number; maxRadius: number; color: number }
@@ -78,6 +97,9 @@ export type Effect =
   | { kind: 'haze'; x: number; y: number; born: number; duration: number; maxRadius: number }
   | { kind: 'jet'; x: number; y: number; born: number; duration: number; angle: number; holeId: number; vent?: boolean }
   | { kind: 'nova'; x: number; y: number; born: number; duration: number; shellMax: number }
+  | { kind: 'nursery'; x: number; y: number; born: number; duration: number }
+  | { kind: 'remnant'; x: number; y: number; born: number; duration: number }
+  | { kind: 'planetary'; x: number; y: number; born: number; duration: number }
   | { kind: 'typeIa'; x: number; y: number; born: number; duration: number }
   | { kind: 'disruption'; x: number; y: number; born: number; duration: number; angle: number; streamS: number }
 
@@ -85,6 +107,7 @@ export interface EffectContext {
   fast: boolean
   holeMass?: number | undefined
   capped?: boolean
+  clouds?: boolean
 }
 
 const NORMAL_EFFECTS: EffectContext = { fast: false }
@@ -155,9 +178,12 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
       },
     ]
   }
+  if (event.type === 'starBorn') {
+    return context.clouds === true ? [{ kind: 'nursery', x: event.x, y: event.y, born, duration: MEMORY_S }] : []
+  }
   if (event.type === 'starDied') {
     if (event.supernova) {
-      return [
+      const shell: Effect[] = [
         {
           kind: 'burst',
           x: event.x,
@@ -169,9 +195,17 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
         },
         { kind: 'shell', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.shell, maxRadius: SHELL_PX },
       ]
+      if (context.clouds === true) {
+        shell.push({ kind: 'remnant', x: event.x, y: event.y, born, duration: MEMORY_S })
+      }
+      return shell
     }
     if (event.end === 'whiteDwarf') {
-      return [{ kind: 'haze', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.haze, maxRadius: HAZE_PX }]
+      const dwarf: Effect[] = [{ kind: 'haze', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.haze, maxRadius: HAZE_PX }]
+      if (context.clouds === true) {
+        dwarf.push({ kind: 'planetary', x: event.x, y: event.y, born, duration: MEMORY_S })
+      }
+      return dwarf
     }
     return []
   }
@@ -195,8 +229,16 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
 
 export class Effects {
   readonly list: Effect[] = []
+  readonly memories: Effect[] = []
 
   add(e: Effect): void {
+    if (MEMORY_KINDS.has(e.kind)) {
+      while (this.memories.length >= MEMORY_CAP) {
+        this.memories.shift()
+      }
+      this.memories.push(e)
+      return
+    }
     if (e.kind === 'jet') {
       this.removeWhere((other) => other.kind === 'jet' && other.holeId === e.holeId)
     }
@@ -241,9 +283,15 @@ export class Effects {
         this.list.splice(i, 1)
       }
     }
+    for (let i = this.memories.length - 1; i >= 0; i--) {
+      const e = this.memories[i]
+      if (time - e.born >= e.duration) {
+        this.memories.splice(i, 1)
+      }
+    }
   }
 
-  draw(fb: Framebuffer, cam: Camera, time: number, nebulaKeep = 1): void {
+  draw(fb: Framebuffer, cam: Camera, time: number, nebulaKeep = 1, clouds: CloudLayer | null = null): void {
     for (const e of this.list) {
       const p = progressOf(e, time)
       const sx = Math.round(cam.worldToScreenX(e.x))
@@ -256,16 +304,24 @@ export class Effects {
           drawFlash(fb, cam, e, p, sx, sy)
           break
         case 'nebula':
-          drawNebula(fb, cam, e, p, sx, sy, nebulaKeep)
+          if (clouds !== null) {
+            drawNebulaCloud(fb, clouds, cam, e, memoryEnvelope(time - e.born, e.duration), sx, sy, nebulaKeep)
+          } else {
+            drawNebula(fb, cam, e, p, sx, sy, nebulaKeep)
+          }
           break
         case 'burst':
           drawBurst(fb, e, time, sx, sy)
           break
         case 'shell':
-          drawShell(fb, e, p, sx, sy)
+          if (clouds === null) {
+            drawShell(fb, e, p, sx, sy)
+          }
           break
         case 'haze':
-          drawHaze(fb, e, p, sx, sy)
+          if (clouds === null) {
+            drawHaze(fb, e, p, sx, sy)
+          }
           break
         case 'jet':
           drawJet(fb, e, p, sx, sy)
@@ -281,7 +337,133 @@ export class Effects {
           break
       }
     }
+    if (clouds === null) {
+      return
+    }
+    for (const e of this.memories) {
+      const age = time - e.born
+      const env = memoryEnvelope(age, e.duration)
+      if (env <= 0) {
+        continue
+      }
+      const sx = Math.round(cam.worldToScreenX(e.x))
+      const sy = Math.round(cam.worldToScreenY(e.y))
+      switch (e.kind) {
+        case 'nursery':
+          drawNursery(clouds, env, sx, sy)
+          break
+        case 'remnant':
+          drawRemnant(clouds, env, age, sx, sy)
+          break
+        case 'planetary':
+          drawPlanetary(clouds, env, age, sx, sy)
+          break
+      }
+    }
   }
+}
+
+export function memoryEnvelope(age: number, duration: number): number {
+  if (age < 0 || age >= duration) {
+    return 0
+  }
+  const rise = Math.min(1, age / MEMORY_RAMP_S)
+  const smooth = rise * rise * (3 - 2 * rise)
+  return smooth * Math.exp(-Math.max(0, age - MEMORY_RAMP_S) / MEMORY_TAU_S)
+}
+
+function drawNebulaCloud(
+  fb: Framebuffer,
+  clouds: CloudLayer,
+  cam: Camera,
+  e: Extract<Effect, { kind: 'nebula' }>,
+  fade: number,
+  sx: number,
+  sy: number,
+  keep: number,
+): void {
+  const radius = e.radius * cam.zoom
+  if (radius <= 0 || fade <= 0) {
+    return
+  }
+  const thin = Math.min(keep, nebulaHazeKeep(radius, fb.width, fb.height))
+  const ramp = RAMP[e.ramp]
+  const reach = Math.ceil(radius)
+  const cx0 = Math.max(0, sx - reach) >> CLOUD_SHIFT
+  const cx1 = Math.min(fb.width - 1, sx + reach) >> CLOUD_SHIFT
+  const cy0 = Math.max(0, sy - reach) >> CLOUD_SHIFT
+  const cy1 = Math.min(fb.height - 1, sy + reach) >> CLOUD_SHIFT
+  for (let cy = cy0; cy <= cy1; cy++) {
+    const py = cy * CLOUD_FACTOR + CLOUD_FACTOR / 2
+    const dy = py - sy
+    for (let cx = cx0; cx <= cx1; cx++) {
+      const px = cx * CLOUD_FACTOR + CLOUD_FACTOR / 2
+      const dx = px - sx
+      const d = Math.sqrt(dx * dx + dy * dy)
+      if (d >= radius || (thin < 1 && hash32(e.seed ^ NEBULA_THIN_SALT, cy * clouds.width + cx) / UINT32_RANGE >= thin)) {
+        continue
+      }
+      const falloff = 1 - d / radius
+      const density = falloff * falloff * fade * cloudNoise(px, py, e.seed)
+      if (density <= 0) {
+        continue
+      }
+      const index = ramp[Math.min(ramp.length - 1, Math.floor(density * ramp.length))]
+      const p = index * 3
+      clouds.depositGlow(cx, cy, PALETTE_RGB[p] / 255, PALETTE_RGB[p + 1] / 255, PALETTE_RGB[p + 2] / 255, density)
+      fb.emit(px, py, index, NEBULA_EMIT * density)
+    }
+  }
+}
+
+function forEachCell(clouds: CloudLayer, sx: number, sy: number, reach: number, visit: (cx: number, cy: number, dx: number, dy: number) => void): void {
+  const cx0 = Math.max(0, sx - reach) >> CLOUD_SHIFT
+  const cx1 = Math.min(clouds.width * CLOUD_FACTOR - 1, sx + reach) >> CLOUD_SHIFT
+  const cy0 = Math.max(0, sy - reach) >> CLOUD_SHIFT
+  const cy1 = Math.min(clouds.height * CLOUD_FACTOR - 1, sy + reach) >> CLOUD_SHIFT
+  for (let cy = cy0; cy <= cy1; cy++) {
+    const dy = cy * CLOUD_FACTOR + CLOUD_FACTOR / 2 - sy
+    for (let cx = cx0; cx <= cx1; cx++) {
+      visit(cx, cy, cx * CLOUD_FACTOR + CLOUD_FACTOR / 2 - sx, dy)
+    }
+  }
+}
+
+function drawNursery(clouds: CloudLayer, env: number, sx: number, sy: number): void {
+  const sigma = NURSERY_PX / 2
+  forEachCell(clouds, sx, sy, NURSERY_PX, (cx, cy, dx, dy) => {
+    const r2 = (dx * dx + dy * dy) / (sigma * sigma)
+    if (r2 > 9) {
+      return
+    }
+    clouds.depositGlow(cx, cy, NURSERY_RGB[0], NURSERY_RGB[1], NURSERY_RGB[2], Math.exp(-r2 / 2) * env * NURSERY_GAIN)
+  })
+}
+
+function drawRemnant(clouds: CloudLayer, env: number, age: number, sx: number, sy: number): void {
+  const grow = 1 - Math.exp(-age / MEMORY_RAMP_S)
+  const radius = REMNANT_MIN_PX + (REMNANT_MAX_PX - REMNANT_MIN_PX) * grow
+  forEachCell(clouds, sx, sy, Math.ceil(radius + REMNANT_WIDTH_PX * 2), (cx, cy, dx, dy) => {
+    const d = Math.sqrt(dx * dx + dy * dy)
+    const shell = Math.exp(-(((d - radius) / REMNANT_WIDTH_PX) ** 2))
+    const core = 0.25 * Math.exp(-((d / radius) ** 2))
+    const amount = (shell + core) * env * REMNANT_GAIN
+    if (amount > 0) {
+      clouds.depositGlow(cx, cy, REMNANT_RGB[0], REMNANT_RGB[1], REMNANT_RGB[2], amount)
+    }
+  })
+}
+
+function drawPlanetary(clouds: CloudLayer, env: number, age: number, sx: number, sy: number): void {
+  const radius = PLANETARY_PX + PLANETARY_GROW_PX * Math.min(1, age / MEMORY_S)
+  forEachCell(clouds, sx, sy, Math.ceil(radius + PLANETARY_WIDTH_PX * 3), (cx, cy, dx, dy) => {
+    const d = Math.sqrt(dx * dx + dy * dy)
+    const ring = Math.exp(-(((d - radius) / PLANETARY_WIDTH_PX) ** 2))
+    if (ring < 0.01) {
+      return
+    }
+    clouds.depositGlow(cx, cy, PLANETARY_RGB[0], PLANETARY_RGB[1], PLANETARY_RGB[2], ring * env * PLANETARY_GAIN)
+  })
 }
 
 function drawShockwave(

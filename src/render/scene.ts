@@ -2,6 +2,7 @@ import { Flag, Kind } from '../sim/bodies'
 import { namedVisible } from '../names/namedSystem'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
+import { CloudLayer, type NebulaeLevel } from './cloudLayer'
 import { systemViewAlpha, type Camera } from './camera'
 import { closeAlpha } from './closeup'
 import { drawCloseScene, type CloseScene } from './closeScene'
@@ -156,6 +157,8 @@ export class SceneRenderer {
   readonly fb: Framebuffer
   readonly bloom: Bloom
   readonly effects: Effects
+  readonly clouds = new CloudLayer()
+  cloudLevel: NebulaeLevel = 'normal'
   private readonly starfield: Starfield
   private readonly dust: DustLayer
   private readonly rockyDust: DustLayer
@@ -190,9 +193,19 @@ export class SceneRenderer {
     this.fb.resize(width, height)
   }
 
+  activeClouds(): CloudLayer | null {
+    return this.cloudLevel === 'off' ? null : this.clouds
+  }
+
   draw(view: BodyView, camera: Camera, state: SceneState): void {
     const { fb } = this
     fb.clear(C.void)
+    const clouds = this.activeClouds()
+    if (clouds !== null) {
+      clouds.ensure(fb.width, fb.height)
+      clouds.clear()
+      clouds.setLevel(this.cloudLevel)
+    }
     this.starfield.draw(fb, camera, state.realTime)
     if (state.epoch === 'singularity') {
       this.drawSingularity(camera, state.realTime, state.singularity)
@@ -207,8 +220,8 @@ export class SceneRenderer {
       const sys = this.active[k]
       drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * close * this.systemDim(sys, state), sys.pair)
     }
-    this.dust.draw(fb, view, camera)
-    this.rockyDust.draw(fb, view, camera)
+    this.dust.draw(fb, view, camera, undefined, clouds)
+    this.rockyDust.draw(fb, view, camera, undefined, clouds)
     this.borders.draw(fb, camera, galaxyBorderFade(alpha))
     this.drawSystemFronts(camera, state, alpha, close)
     if (state.close !== undefined) {
@@ -219,7 +232,7 @@ export class SceneRenderer {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha)
     }
     this.effects.update(state.realTime)
-    this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha)
+    this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)
     if (state.bang !== undefined) {
       this.drawBang(camera, state.bang)
     }
@@ -232,6 +245,9 @@ export class SceneRenderer {
     }
     if (state.selected) {
       this.drawSelected(state.selected, camera, state.realTime, close)
+    }
+    if (clouds !== null) {
+      clouds.finish()
     }
     this.bloom.process(fb, 1)
   }

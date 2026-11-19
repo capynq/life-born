@@ -2,6 +2,7 @@ import { Kind } from '../sim/bodies'
 import { BAYER4, bayer, rampIndex } from './dither'
 import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE, HALOS } from '../config'
+import { CLOUD_FACTOR, CLOUD_SHIFT, type CloudLayer } from './cloudLayer'
 import type { Framebuffer } from './framebuffer'
 import { RAMP } from './palette'
 import { isRockyDust } from '../features/rockyDust'
@@ -27,6 +28,10 @@ const NFW_EDGE = 1 / 3
 const HALO_REACH = 0.5
 const HALO_BUCKET = 1.06
 const PROFILE_SAMPLES = 512
+const CLOUD_GAS_CELL = 0.5
+const CLOUD_ABSORB_CELL = 0.5
+const CLOUD_PIXEL_SHARE = 1 / (CLOUD_FACTOR * CLOUD_FACTOR)
+const GAS_TINT: readonly [number, number, number] = [0.62, 0.6, 0.98]
 
 interface DensityStyle {
   kind: number
@@ -36,6 +41,7 @@ interface DensityStyle {
   largeTone: number
   emissive: boolean
   accepts?: (id: number) => boolean
+  cloud?: 'glow' | 'absorb'
 }
 
 export class DensityLayer {
@@ -58,12 +64,13 @@ export class DensityLayer {
 
   protected beforeFlush(_fb: Framebuffer, _cam: Camera, _halos: ArrayLike<number> | undefined): void {}
 
-  draw(fb: Framebuffer, bodies: BodyView, cam: Camera, halos?: ArrayLike<number>): void {
+  draw(fb: Framebuffer, bodies: BodyView, cam: Camera, halos?: ArrayLike<number>, cloud: CloudLayer | null = null): void {
     this.ensure(fb.width, fb.height)
     const { kind, ramp, largeTone, emissive, floor, span, accepts } = this.style
     const w = fb.width
     const h = fb.height
     const keep = 1 - SYSTEM_THIN_MAX * systemViewAlpha(cam.zoom * ART_SCALE)
+    const soft = cloud !== null && this.style.cloud !== undefined
     for (let i = 0; i < bodies.count; i++) {
       if (bodies.kind[i] !== kind || (accepts !== undefined && !accepts(bodies.id?.[i] ?? 0))) {
         continue
@@ -83,7 +90,7 @@ export class DensityLayer {
       if (sx < 0 || sy < 0 || sx >= w || sy >= h) {
         continue
       }
-      if (keep < 1 && keep <= bayer(sx, sy)) {
+      if (!soft && keep < 1 && keep <= bayer(sx, sy)) {
         continue
       }
       const idx = sy * w + sx
@@ -97,6 +104,10 @@ export class DensityLayer {
     }
 
     this.beforeFlush(fb, cam, halos)
+    if (soft && cloud !== null) {
+      this.flushSoft(cloud, w, keep)
+      return
+    }
     for (let k = 0; k < this.touchedCount; k++) {
       const idx = this.touched[k]
       const d = this.density[idx]
@@ -108,6 +119,25 @@ export class DensityLayer {
       fb.set(x, y, color)
       if (emissive && d >= EMIT_MIN_DENSITY) {
         fb.emit(x, y, color, EMIT_STRENGTH * Math.min(d, EMIT_MAX_DENSITY))
+      }
+    }
+    this.touchedCount = 0
+  }
+
+  private flushSoft(cloud: CloudLayer, w: number, keep: number): void {
+    const glow = this.style.cloud === 'glow'
+    const gain = (glow ? CLOUD_GAS_CELL : CLOUD_ABSORB_CELL) * CLOUD_PIXEL_SHARE * keep
+    for (let k = 0; k < this.touchedCount; k++) {
+      const idx = this.touched[k]
+      const d = this.density[idx]
+      this.density[idx] = 0
+      const x = idx % w
+      const y = (idx - x) / w
+      const amount = Math.min(1, Math.log2(1 + d) / LOG_RANGE) * gain
+      if (glow) {
+        cloud.depositGlow(x >> CLOUD_SHIFT, y >> CLOUD_SHIFT, GAS_TINT[0], GAS_TINT[1], GAS_TINT[2], amount)
+      } else {
+        cloud.depositAbsorb(x >> CLOUD_SHIFT, y >> CLOUD_SHIFT, amount)
       }
     }
     this.touchedCount = 0
@@ -164,6 +194,7 @@ export class DustLayer extends DensityLayer {
       largeTone: 0.75,
       emissive: !rocky,
       accepts: (id) => isRockyDust(id) === rocky,
+      cloud: rocky ? 'absorb' : 'glow',
     })
   }
 }

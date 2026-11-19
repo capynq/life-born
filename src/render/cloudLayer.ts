@@ -1,0 +1,133 @@
+import { blurPass } from './bloom'
+
+export const CLOUD_SHIFT = 2
+export const CLOUD_FACTOR = 1 << CLOUD_SHIFT
+
+export type NebulaeLevel = 'off' | 'low' | 'normal' | 'vivid'
+export type CloudLevel = Exclude<NebulaeLevel, 'off'>
+
+export const NEBULAE_LEVELS: readonly NebulaeLevel[] = ['off', 'low', 'normal', 'vivid']
+export const DEFAULT_NEBULAE: NebulaeLevel = 'normal'
+
+interface HazeStyle {
+  cap: number
+  gain: number
+}
+
+const HAZE: Readonly<Record<CloudLevel, HazeStyle>> = {
+  low: { cap: 0.2, gain: 0.6 },
+  normal: { cap: 0.35, gain: 1 },
+  vivid: { cap: 0.55, gain: 1.5 },
+}
+const ABSORB_CAP_RATIO = 0.6
+const ABSORB_GAIN = 1.2
+
+export class CloudLayer {
+  width = 0
+  height = 0
+  level: CloudLevel = 'normal'
+  active = false
+  rgba: Uint8ClampedArray<ArrayBuffer> = new Uint8ClampedArray(0)
+  private dirty = false
+  private glow: Float32Array = new Float32Array(0)
+  private glowScratch: Float32Array = new Float32Array(0)
+  private field: Float32Array = new Float32Array(0)
+  private fieldScratch: Float32Array = new Float32Array(0)
+
+  ensure(artWidth: number, artHeight: number): void {
+    const w = Math.ceil(artWidth / CLOUD_FACTOR)
+    const h = Math.ceil(artHeight / CLOUD_FACTOR)
+    if (w === this.width && h === this.height) {
+      return
+    }
+    this.width = w
+    this.height = h
+    const n = w * h
+    this.glow = new Float32Array(n * 3)
+    this.glowScratch = new Float32Array(n * 3)
+    this.field = new Float32Array(n * 3)
+    this.fieldScratch = new Float32Array(n * 3)
+    this.rgba = new Uint8ClampedArray(n * 4)
+    this.dirty = false
+    this.active = false
+  }
+
+  setLevel(level: NebulaeLevel): void {
+    if (level !== 'off') {
+      this.level = level
+    }
+  }
+
+  clear(): void {
+    if (this.dirty) {
+      this.glow.fill(0)
+      this.field.fill(0)
+      this.dirty = false
+    }
+    this.active = false
+  }
+
+  depositGlow(cx: number, cy: number, r: number, g: number, b: number, amount: number): void {
+    if (amount <= 0 || cx < 0 || cy < 0 || cx >= this.width || cy >= this.height) {
+      return
+    }
+    const o = (cy * this.width + cx) * 3
+    this.glow[o] += r * amount
+    this.glow[o + 1] += g * amount
+    this.glow[o + 2] += b * amount
+    this.field[o] += amount
+    this.dirty = true
+  }
+
+  depositAbsorb(cx: number, cy: number, amount: number): void {
+    if (amount <= 0 || cx < 0 || cy < 0 || cx >= this.width || cy >= this.height) {
+      return
+    }
+    this.field[(cy * this.width + cx) * 3 + 1] += amount
+    this.dirty = true
+  }
+
+  finish(): void {
+    this.active = this.dirty
+    if (!this.dirty) {
+      return
+    }
+    const w = this.width
+    const h = this.height
+    blurPlane(this.glow, this.glowScratch, w, h)
+    blurPlane(this.field, this.fieldScratch, w, h)
+    const style = HAZE[this.level]
+    const absorbCap = style.cap * ABSORB_CAP_RATIO
+    const out = this.rgba
+    const n = w * h
+    for (let i = 0; i < n; i++) {
+      const o = i * 3
+      const q = i * 4
+      const d = this.field[o]
+      const absorbA = this.field[o + 1] > 0 ? absorbCap * (1 - Math.exp(-ABSORB_GAIN * this.field[o + 1])) : 0
+      let hazeA = d > 0 ? style.cap * (1 - Math.exp(-style.gain * d)) : 0
+      if (absorbA > 0 && hazeA > 0) {
+        hazeA = Math.min(hazeA, 1 - (1 - style.cap) / (1 - absorbA))
+      }
+      const total = 1 - (1 - hazeA) * (1 - absorbA)
+      if (total <= 0) {
+        out[q + 3] = 0
+        continue
+      }
+      const scale = hazeA > 0 ? hazeA / (d * total) : 0
+      out[q] = channelByte(this.glow[o] * scale)
+      out[q + 1] = channelByte(this.glow[o + 1] * scale)
+      out[q + 2] = channelByte(this.glow[o + 2] * scale)
+      out[q + 3] = channelByte(total)
+    }
+  }
+}
+
+function blurPlane(a: Float32Array, b: Float32Array, w: number, h: number): void {
+  blurPass(a, b, w, h, true)
+  blurPass(b, a, w, h, false)
+}
+
+function channelByte(v: number): number {
+  return v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255)
+}
