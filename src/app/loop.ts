@@ -1,0 +1,101 @@
+import type { LoopDeps } from './loopDeps'
+import type { LoopState } from './loopState'
+import { TickContext } from './tickContext'
+import { CameraPhase } from './phases/cameraPhase'
+import { CardPhase } from './phases/cardPhase'
+import { CensusPhase } from './phases/censusPhase'
+import { DrawPhase } from './phases/drawPhase'
+import { EventsPhase } from './phases/eventsPhase'
+import { GalaxyPhase } from './phases/galaxyPhase'
+import { HoverPhase } from './phases/hoverPhase'
+import { HudPhase } from './phases/hudPhase'
+import { SelectionPhase } from './phases/selectionPhase'
+import { ViewPhase } from './phases/viewPhase'
+
+const FPS_SMOOTHING = 0.1
+
+/* The per-frame orchestrator. Each call below is one step of the documented tick order (tick-order.md, T0 to T27); the steps hand values on through the one TickContext and must not be merged or reordered. */
+export class FrameLoop {
+  private readonly ctx = new TickContext()
+  private readonly now: () => number
+  private readonly events: EventsPhase
+  private readonly galaxy: GalaxyPhase
+  private readonly view: ViewPhase
+  private readonly census: CensusPhase
+  private readonly selection: SelectionPhase
+  private readonly camera: CameraPhase
+  private readonly card: CardPhase
+  private readonly hover: HoverPhase
+  private readonly draw: DrawPhase
+  private readonly hud: HudPhase
+
+  constructor(deps: LoopDeps, ls: LoopState) {
+    this.now = deps.now
+    this.events = new EventsPhase(deps, ls)
+    this.galaxy = new GalaxyPhase(deps)
+    this.view = new ViewPhase(deps, ls)
+    this.census = new CensusPhase(deps, ls)
+    this.selection = new SelectionPhase(deps, ls)
+    this.camera = new CameraPhase(deps, ls)
+    this.card = new CardPhase(deps, ls)
+    this.hover = new HoverPhase(deps, ls)
+    this.draw = new DrawPhase(deps, ls)
+    this.hud = new HudPhase(deps)
+  }
+
+  start(): void {
+    requestAnimationFrame(this.step)
+  }
+
+  drawTimes(): number[] {
+    return this.draw.drawSamples.slice()
+  }
+
+  private readonly step = (): void => {
+    const c = this.ctx
+    this.beginFrame(c)
+    this.events.pollBang(c)
+    this.events.applyPendingSelect()
+    this.events.drainFeed(c)
+    this.events.playEvents(c)
+    this.events.noteFeedRecords(c)
+    this.galaxy.watch(c)
+    this.view.build(c)
+    this.view.settle(c)
+    this.census.take(c)
+    const frame = c.frame
+    if (frame !== null) {
+      this.census.systems(c, frame)
+      this.selection.resolve(c, frame)
+      this.camera.syncZoom()
+      this.camera.step(c, frame)
+      this.selection.observe(c)
+      this.card.show(c, frame)
+      this.hover.sample(c, frame)
+      this.hover.hover(c, frame)
+    } else {
+      this.hover.noFrame(c)
+    }
+    this.draw.steer(c)
+    this.draw.compose(c)
+    this.draw.mark(c)
+    this.draw.draw(c)
+    this.draw.labels(c)
+    this.draw.present()
+    this.hud.update(c)
+    this.hud.after(c)
+    requestAnimationFrame(this.step)
+  }
+
+  private beginFrame(c: TickContext): void {
+    const at = this.now()
+    const elapsedMs = at - c.lastFrameMs
+    c.at = at
+    c.realTime = at / 1000
+    c.elapsedMs = elapsedMs
+    c.lastFrameMs = at
+    if (elapsedMs > 0) {
+      c.fps += (1000 / elapsedMs - c.fps) * FPS_SMOOTHING
+    }
+  }
+}
