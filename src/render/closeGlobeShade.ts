@@ -1,0 +1,295 @@
+import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
+import { BAYER4 } from './dither'
+import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_NIGHT, SHADE_STEPS, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
+import { C, PALETTE_RGB } from './palette'
+import type { SpriteBuffers } from './closeGlobeSprite'
+import type { SpriteTable } from './closeGlobeTable'
+
+const RIM_DITHER = 0.75
+const SHEAR_BANDS = 256
+const COMPANION_SPREAD = 0.4
+
+const LAVA_R = PALETTE_RGB[LAVA_GLOW_INDEX * 3] / 255
+const LAVA_G = PALETTE_RGB[LAVA_GLOW_INDEX * 3 + 1] / 255
+const LAVA_B = PALETTE_RGB[LAVA_GLOW_INDEX * 3 + 2] / 255
+
+const SHEAR_TABLE = (() => {
+  const out = new Float64Array(SHEAR_BANDS)
+  for (let k = 0; k < SHEAR_BANDS; k++) {
+    const lat = Math.PI / 2 - ((k + 0.5) * Math.PI) / SHEAR_BANDS
+    out[k] = Math.cos(2 * lat)
+  }
+  return out
+})()
+
+const NO_CLOUD = new Float32Array(0)
+export const NO_CELLS = new Float32Array(0)
+export const NO_BYTES = new Uint8Array(0)
+
+export function closeLightInto(out: GlobeLight, light: { x: number; y: number }, axialTilt: number, season: number): GlobeLight {
+  return globeLightInto(out, light, DEFAULT_TILT, axialTilt, season)
+}
+
+export interface Shading {
+  R: number
+  lx: number
+  ly: number
+  lz: number
+  phX: number
+  phY: number
+  rotTurns: number
+  shearAmp: number
+  W: number
+  H: number
+  code: Uint8Array
+  cols: number
+  rows: number
+  cloud: Float32Array | undefined
+  ramp: Uint8Array
+  night: Uint8Array
+  splash: Float32Array | undefined
+  glow: Float32Array | undefined
+  hasCells: boolean
+  atmosphere: boolean
+  emScale: number
+  rimW: number
+  lightOn: boolean
+  lAlways: Float32Array
+  lAlwaysCol: Uint8Array
+  lNight: Float32Array
+  lNightCol: Uint8Array
+  cx: number
+  cy: number
+  cz: number
+  compAmt: number
+}
+
+export function blankShading(): Shading {
+  return {
+    R: 1,
+    lx: 0,
+    ly: 0,
+    lz: 1,
+    phX: 0,
+    phY: 0,
+    rotTurns: 0,
+    shearAmp: 0,
+    W: 1,
+    H: 1,
+    code: new Uint8Array(1),
+    cols: 1,
+    rows: 1,
+    cloud: undefined,
+    ramp: TERRAIN_RAMP_FLAT,
+    night: TERRAIN_NIGHT,
+    splash: undefined,
+    glow: undefined,
+    hasCells: false,
+    atmosphere: false,
+    emScale: 1,
+    rimW: 1,
+    lightOn: false,
+    lAlways: NO_CELLS,
+    lAlwaysCol: NO_BYTES,
+    lNight: NO_CELLS,
+    lNightCol: NO_BYTES,
+    cx: 0,
+    cy: 0,
+    cz: 0,
+    compAmt: 0,
+  }
+}
+
+export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers): void {
+  const count = table.count
+  const sx = table.sx
+  const sy = table.sy
+  const U = table.u
+  const V = table.v
+  const Z = table.z
+  const disc = table.disc
+  const edge = table.edge
+  const lonA = table.lonTurns
+  const latA = table.latFrac
+  const index = buf.index
+  const cover = buf.cover
+  const emissive = buf.emissive
+  const spanLo = buf.spanLo
+  const spanHi = buf.spanHi
+  const stride = buf.stride
+  const lx = s.lx
+  const ly = s.ly
+  const lz = s.lz
+  const phX = s.phX
+  const phY = s.phY
+  const rot = s.rotTurns
+  const shearAmp = s.shearAmp
+  const hasShear = shearAmp !== 0
+  const W = s.W
+  const H = s.H
+  const code = s.code
+  const cols = s.cols
+  const rows = s.rows
+  const hasCloud = s.cloud !== undefined
+  const cloudGrid = s.cloud ?? NO_CLOUD
+  const ramp = s.ramp
+  const night = s.night
+  const hasCells = s.hasCells
+  const hasSplash = s.splash !== undefined
+  const splash = s.splash ?? NO_CELLS
+  const hasGlow = s.glow !== undefined
+  const glow = s.glow ?? NO_CELLS
+  const atmosphere = s.atmosphere
+  const emScale = s.emScale
+  const rimW = s.rimW
+  const hasLight = s.lightOn
+  const lAlways = s.lAlways
+  const lAlwaysCol = s.lAlwaysCol
+  const lNight = s.lNight
+  const lNightCol = s.lNightCol
+  const hasComp = s.compAmt > 0
+  const cdx = s.cx
+  const cdy = s.cy
+  const cdz = s.cz
+  const compSpread = s.compAmt / COMPANION_SPREAD
+  let prevRow = -1
+  let live = false
+  for (let e = 0; e < count; e++) {
+    const px = sx[e]
+    const py = sy[e]
+    if (py !== prevRow) {
+      spanLo[py] = px
+      prevRow = py
+    }
+    spanHi[py] = px
+    const u = U[e]
+    const v = V[e]
+    const k = py * stride + px
+    if (disc[e] === 0) {
+      if (atmosphere) {
+        index[k] = u * lx + v * ly > 0 ? RIM_DAY : RIM_NIGHT
+        cover[k] = 1
+        const o = k * 3
+        emissive[o] = 0
+        emissive[o + 1] = 0
+        emissive[o + 2] = 0
+      }
+      continue
+    }
+    const z = Z[e]
+    const ed = edge[e]
+    const dot = u * lx + v * ly
+    const lit = dot + z * lz
+    const bayer = BAYER4[(((py + phY) & 3) << 2) | ((px + phX) & 3)]
+    let colour = 0
+    let strength = 0
+    let lightCol = -1
+    let lightAmt = 0
+    if (atmosphere && ed < rimW && bayer < RIM_DITHER * (1 - ed / rimW)) {
+      colour = dot > 0 ? RIM_DAY : RIM_NIGHT
+    } else {
+      let lf = lonA[e] + rot
+      const latF = latA[e]
+      if (hasShear) {
+        lf += shearAmp * SHEAR_TABLE[Math.min(SHEAR_BANDS - 1, (latF * SHEAR_BANDS) | 0)]
+      }
+      lf -= Math.floor(lf)
+      let col = Math.floor(lf * W)
+      if (col >= W) {
+        col = W - 1
+      }
+      let row = Math.floor(latF * H)
+      if (row >= H) {
+        row = H - 1
+      }
+      const tcode = code[row * W + col]
+      let cell = -1
+      if (hasCells || hasLight) {
+        const cc = Math.min(cols - 1, Math.floor(lf * cols))
+        const cr = Math.min(rows - 1, Math.floor(latF * rows))
+        cell = cr * cols + cc
+      }
+      const glowHere = hasGlow && cell >= 0 ? glow[cell] : 0
+      let cloudHit = false
+      if (hasCloud) {
+        const fc = lf * cols - 0.5
+        const c0 = Math.floor(fc)
+        const tc = fc - c0
+        const ca = ((c0 % cols) + cols) % cols
+        const cb = ca + 1 === cols ? 0 : ca + 1
+        const fr = latF * rows - 0.5
+        const r0 = Math.floor(fr)
+        const tr = fr - r0
+        const ra = r0 < 0 ? 0 : r0 >= rows ? rows - 1 : r0
+        const rb1 = r0 + 1
+        const rb = rb1 < 0 ? 0 : rb1 >= rows ? rows - 1 : rb1
+        const ia = ra * cols
+        const ib = rb * cols
+        const top = cloudGrid[ia + ca] * (1 - tc) + cloudGrid[ia + cb] * tc
+        const bottom = cloudGrid[ib + ca] * (1 - tc) + cloudGrid[ib + cb] * tc
+        cloudHit = top * (1 - tr) + bottom * tr > bayer
+      }
+      if (cloudHit) {
+        colour = lit <= 0 ? CLOUD_NIGHT : CLOUD_DAY_RAMP[Math.min(3, Math.floor(lit * SHADE_STEPS))]
+      } else if (lit <= 0) {
+        strength = (tcode === TERRAIN.lava ? LAVA_NIGHT_GLOW : 0) + glowHere * FRESH_GLOW
+        const useRamp = lit > -TWILIGHT_BAND && bayer < 1 + lit / TWILIGHT_BAND
+        let faint = 0
+        if (hasComp) {
+          const facing = u * cdx + v * cdy + z * cdz
+          if (facing > 0) {
+            faint = facing * facing * compSpread
+          }
+        }
+        colour = useRamp || bayer < faint ? ramp[tcode * SHADE_STEPS] : night[tcode]
+      } else if (hasSplash && cell >= 0 && splash[cell] > bayer) {
+        colour = C.white
+      } else {
+        const sh = lit * SHADE_STEPS
+        let kk = Math.floor(sh)
+        if (kk >= SHADE_STEPS) {
+          kk = SHADE_STEPS - 1
+        }
+        const f = sh - Math.floor(sh)
+        if (kk < SHADE_STEPS - 1 && f > 1 - DITHER_BAND && bayer < (f - (1 - DITHER_BAND)) / DITHER_BAND) {
+          kk++
+        }
+        strength = (tcode === TERRAIN.lava ? LAVA_DAY_GLOW : 0) + glowHere * FRESH_GLOW
+        colour = ramp[tcode * SHADE_STEPS + kk]
+      }
+      if (hasLight && !cloudHit && cell >= 0) {
+        let lvl = lAlways[cell]
+        let lcol = lAlwaysCol[cell]
+        if (lit <= 0 && lNight[cell] > lvl) {
+          lvl = lNight[cell]
+          lcol = lNightCol[cell]
+        }
+        if (lvl > bayer) {
+          lightCol = lcol
+          lightAmt = lvl
+          colour = lcol
+        }
+      }
+    }
+    index[k] = colour
+    cover[k] = 1
+    const o = k * 3
+    const em = strength * emScale
+    if (lightCol < 0) {
+      emissive[o] = LAVA_R * em
+      emissive[o + 1] = LAVA_G * em
+      emissive[o + 2] = LAVA_B * em
+      if (em !== 0) {
+        live = true
+      }
+    } else {
+      const le = lightAmt * emScale
+      const lp = lightCol * 3
+      emissive[o] = LAVA_R * em + (PALETTE_RGB[lp] / 255) * le
+      emissive[o + 1] = LAVA_G * em + (PALETTE_RGB[lp + 1] / 255) * le
+      emissive[o + 2] = LAVA_B * em + (PALETTE_RGB[lp + 2] / 255) * le
+      live = true
+    }
+  }
+  buf.live = live
+}

@@ -12,8 +12,6 @@ const OVER_LIMIT: Record<string, number> = {
   'src/main.ts': 2626,
   'src/sim/barnesHut.ts': 1304,
   'src/names/book.ts': 1043,
-  'src/render/closeGlobe.ts': 980,
-  'src/render/scene.ts': 772,
   'src/galaxies/tracker.ts': 639,
   'src/worker/simHost.ts': 636,
   'src/engine/region.ts': 598,

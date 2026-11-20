@@ -1,0 +1,49 @@
+import type { SurfaceLayer } from '../surface/overlay'
+import type { Climate, Surface } from '../surface/types'
+
+export interface FrameKey {
+  surface: Surface
+  climate: Climate | undefined
+  layers: readonly SurfaceLayer[] | undefined
+  body: number
+  axial: number
+  R: number
+  half: number
+  rot: number
+  shear: number
+  angle: number
+  season: number
+  cloud: number
+  clouds: boolean
+  overlay: number
+  level: number
+  phaseX: number
+  phaseY: number
+  compAngle: number
+  compAmt: number
+}
+
+export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
+  return (
+    a !== null &&
+    a.surface === b.surface &&
+    a.climate === b.climate &&
+    a.layers === b.layers &&
+    a.body === b.body &&
+    a.axial === b.axial &&
+    a.R === b.R &&
+    a.half === b.half &&
+    a.rot === b.rot &&
+    a.shear === b.shear &&
+    a.angle === b.angle &&
+    a.season === b.season &&
+    a.cloud === b.cloud &&
+    a.clouds === b.clouds &&
+    a.overlay === b.overlay &&
+    a.level === b.level &&
+    a.phaseX === b.phaseX &&
+    a.phaseY === b.phaseY &&
+    a.compAngle === b.compAngle &&
+    a.compAmt === b.compAmt
+  )
+}
