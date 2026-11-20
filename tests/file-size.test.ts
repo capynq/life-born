@@ -25,12 +25,8 @@ const OVER_LIMIT: Record<string, number> = {
   'src/render/closeScene.ts': 615,
   'src/ui/describe.ts': 598,
   'src/engine/region.ts': 598,
-  'src/features/planetSystems.ts': 534,
   'src/ui/infoCard.ts': 530,
   'src/sim/spatialHash.ts': 522,
-  'src/features/cosmos.ts': 521,
-  'src/features/starFormation.ts': 515,
-  'src/features/blackHoleJets.ts': 514,
   'src/galaxies/forecast.ts': 513,
 }
 

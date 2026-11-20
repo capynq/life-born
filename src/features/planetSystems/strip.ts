@@ -1,0 +1,111 @@
+import { STRIP } from '../../config'
+import type { Region } from '../../engine/region'
+import type { System } from '../../engine/systems'
+import { CellGrid } from '../../sim/neighbors'
+import { active, captureHost, isLost, planetsOf, recordOf, setRecord } from './record'
+import { release } from './release'
+import { HOST_KINDS, MASSIVE_KINDS, type Source } from './types'
+
+const PLANET_X_MAX = 0.25 * Math.pow(2.2, 7)
+
+export function stripReach(): number {
+  return Math.min(STRIP.maxRange, (STRIP.scale * PLANET_X_MAX) / (STRIP.k * STRIP.ratioMin))
+}
+
+function passerCutoff(region: Region, host: number, passer: number, distance: number): number {
+  const { bodies } = region
+  const ratio = Math.min(STRIP.ratioMax, Math.max(STRIP.ratioMin, Math.cbrt(bodies.mass[host] / bodies.mass[passer])))
+  return distance * STRIP.k * ratio
+}
+
+let stripScratch = new Int32Array(64)
+
+export const stripSystem: System = {
+  id: 'planetSystems.strip',
+  phase: 'post',
+  order: 27,
+  rateHz: STRIP.rateHz,
+  update(region: Region): void {
+    if (!active(region)) {
+      return
+    }
+    const { bodies } = region
+    const reach = stripReach()
+    const reachClear = reach * reach * (1 + 1e-9)
+    const hostIds: number[] = []
+    const cells = new CellGrid(bodies, (i) => MASSIVE_KINDS.includes(bodies.kind[i]), reach)
+    for (let i = 0; i < bodies.count; i++) {
+      if (HOST_KINDS.includes(bodies.kind[i]) && recordOf(region, bodies.id[i]) !== undefined) {
+        hostIds.push(bodies.id[i])
+      }
+    }
+    for (const hostId of hostIds) {
+      const h = bodies.indexOf(hostId)
+      const record = recordOf(region, hostId)
+      if (h < 0 || record === undefined) {
+        continue
+      }
+      let cutoff = Infinity
+      let passer = -1
+      const cx = cells.colOf(bodies.x[h])
+      const cy = cells.rowOf(bodies.y[h])
+      let count = 0
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const c = cells.cellAt(cx + dx, cy + dy)
+          if (c < 0) {
+            continue
+          }
+          for (let p = cells.starts[c]; p < cells.starts[c + 1]; p++) {
+            if (count === stripScratch.length) {
+              const grown = new Int32Array(count * 2)
+              grown.set(stripScratch)
+              stripScratch = grown
+            }
+            stripScratch[count++] = cells.members[p]
+          }
+        }
+      }
+      const candidates = stripScratch.subarray(0, count).sort()
+      for (let q = 0; q < count; q++) {
+        const j = candidates[q]
+        if (j === h) {
+          continue
+        }
+        const ex = bodies.x[j] - bodies.x[h]
+        const ey = bodies.y[j] - bodies.y[h]
+        if (ex * ex + ey * ey > reachClear) {
+          continue
+        }
+        const d = Math.hypot(ex, ey)
+        if (d > reach) {
+          continue
+        }
+        const c = passerCutoff(region, h, j, d)
+        if (c < cutoff) {
+          cutoff = c
+          passer = j
+        }
+      }
+      if (passer < 0) {
+        continue
+      }
+      const host = captureHost(region, h)
+      const passerState: Source = {
+        x: bodies.x[passer],
+        y: bodies.y[passer],
+        vx: bodies.vx[passer],
+        vy: bodies.vy[passer],
+        mass: bodies.mass[passer],
+      }
+      for (const planet of planetsOf(region, record)) {
+        if (isLost(record, planet) || STRIP.scale * planet.x <= cutoff) {
+          continue
+        }
+        record.mask = (record.mask | (1 << planet.index)) >>> 0
+        setRecord(region, hostId, record)
+        release(region, record.sysId, planet, host, 'pass', passerState, 1)
+      }
+    }
+  },
+}
