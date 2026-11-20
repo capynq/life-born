@@ -167,6 +167,8 @@ export class GalaxyFrame {
     let massSum = 0
     let count = 0
     const reach = period > 0 ? OUTLINE_REACH * g.radius : Infinity
+    const refX = t.hasCentre ? nearImage(t.cx, g.cx, period) : g.cx
+    const refY = t.hasCentre ? nearImage(t.cy, g.cy, period) : g.cy
     t.far = growInt(t.far, g.members.size)
     let far = 0
     for (const id of g.members) {
@@ -175,7 +177,7 @@ export class GalaxyFrame {
         continue
       }
       const i = this.stellarSrc[k]
-      if (reach < Infinity && Math.hypot(nearImage(view.x[i], g.cx, period) - g.cx, nearImage(view.y[i], g.cy, period) - g.cy) > reach) {
+      if (reach < Infinity && Math.hypot(nearImage(view.x[i], refX, period) - refX, nearImage(view.y[i], refY, period) - refY) > reach) {
         if (!t.slots.has(id)) {
           t.far[far++] = i
         }
@@ -183,8 +185,8 @@ export class GalaxyFrame {
       }
       const w = massWeight(view.mass ? view.mass[i] : 0)
       weight += w
-      sx += w * nearImage(view.x[i], g.cx, period)
-      sy += w * nearImage(view.y[i], g.cy, period)
+      sx += w * nearImage(view.x[i], refX, period)
+      sy += w * nearImage(view.y[i], refY, period)
       massSum += w
       count++
       let slot = t.slots.get(id)

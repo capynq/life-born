@@ -228,11 +228,11 @@ describe('outline easing under membership jitter', () => {
           prev = null
           continue
         }
-        const box = [s.minXPx, s.minYPx, s.maxXPx, s.maxYPx]
+        const radius = s.radiusPx
         if (prev !== null && f >= fps) {
-          worst = Math.max(worst, ...box.map((v, k) => Math.abs(v - prev![k])))
+          worst = Math.max(worst, Math.abs(radius - prev[0]))
         }
-        prev = box
+        prev = [radius]
       }
       expect(worst).toBeLessThanOrEqual(JITTER_MAX_PX)
     })

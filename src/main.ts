@@ -1,5 +1,5 @@
 import './ui/style.css'
-import { ART_SCALE, COSMIC } from './config'
+import { ART_SCALE, COSMIC, SMBH } from './config'
 import { Flag, Kind } from './sim/bodies'
 import { cardSystem, countRogues, findRogue, hostCut, hostMask, hostSystemId, hostsSystem, lostCause, planetStateFor, visibleSpec, type PlanetState, type StarLight } from './systems'
 import { fateScale } from './features/fate'
@@ -78,10 +78,13 @@ import { HOLE_STATE } from './features/smbh'
 import type { CosmicClock } from './ui/timeScale'
 import { CosmicCalendar, pickCalendarEntry } from './ui/calendar'
 import type { AvoidRect } from './galaxies/labels'
+import { HeartTitles } from './galaxies/heartLatch'
 import { HaloPairs } from './galaxies/haloPairs'
 import { followHeir } from './galaxies/follow'
 import { LiveMeasure, emptyLive, type LiveGalaxy } from './galaxies/measure'
 import { layoutGalaxyLabels, type GalaxyLabel } from './galaxies/labels'
+import { isStellar, massWeight } from './galaxies/cluster'
+import { OUTLINE_REACH } from './galaxies/membership'
 import { morphLabel } from './galaxies/morphology'
 import { settleStarGalaxy, type GalaxyHold } from './galaxies/starGalaxy'
 import { GalaxyLabels } from './ui/galaxyLabels'
@@ -522,6 +525,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const galaxyLive = emptyLive()
   const galaxyLabelList: GalaxyLabel[] = []
+  let renderedBodies: BodyView = EMPTY_VIEW
   const massOfBody = (id: number): number | undefined => {
     const frame = client.latest
     const index = frame ? indexOfId(frame.id, frame.count, id) : -1
@@ -925,14 +929,16 @@ function start(plan: BootPlan, env: StartEnv): void {
   const systemAround = (starId: number): SystemSpec => hostSpecOf(systemIdOfBody(starId), starId)
   const hostAt = (frame: FrameData, index: number): SystemSpec => hostSpecOf(hostSystemId(frame, index), frame.id[index])
 
+  const heartTitles = new HeartTitles()
   const heartTitleOf = (holeId: number): string | null => {
     const galaxy = galaxies.list.find((g) => g.members.has(holeId))
     if (galaxy === undefined || galaxy.name === '') {
       return null
     }
     const row = haloRowOf(galaxy.uid)
-    const isCentral = (row !== undefined && row.centralHoleId === holeId) || isCentralHoleState(holeStateOf(holeId))
-    return isCentral ? `Heart of ${galaxy.name}` : null
+    const central = (row !== undefined && row.centralHoleId === holeId) || isCentralHoleState(holeStateOf(holeId))
+    const census = client.latest ? Math.floor(client.latest.time * SMBH.censusHz) : Number.NaN
+    return heartTitles.observe(holeId, central, census) ? `Heart of ${galaxy.name}` : null
   }
 
   const bodyTitle = (starId: number): string => {
@@ -956,18 +962,16 @@ function start(plan: BootPlan, env: StartEnv): void {
     return systemAround(selection.id).planets[planetSel.index]?.name ?? planetSel.name
   }
 
-  const namingOf = (bodyId: number, kind: number, fallback: string, heart: string | null): CardNaming | undefined => {
+  const namingOf = (bodyId: number, kind: number, fallback: string): CardNaming | undefined => {
     const rec = names.recordOfBody(bodyId)
-    const beneath = heart === null ? undefined : 'black hole'
     if (rec === undefined) {
-      return kind === Kind.Star ? { name: fallback, tag: '', generated: fallback, editable: false, beneath } : undefined
+      return kind === Kind.Star ? { name: fallback, tag: '', generated: fallback, editable: false } : undefined
     }
     return {
       name: displayName(rec),
       tag: systemOfStar(params.seed, rec.origin).designation,
       generated: rec.auto,
       editable: true,
-      beneath,
       adopted: rec.adoptedAt !== undefined,
     }
   }
@@ -2428,6 +2432,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       attachCarry.carry(camera, attachedKey(), attached !== null && resolveFocus(attached, view, systemTime, carryAt) ? carryAt : null, frame.period)
     }
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
+    renderedBodies = view
     scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxySel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxySel !== null && galaxySel.following
     if ((!selection.following && !galaxyFollowing) || glide.active) {
@@ -2668,10 +2673,10 @@ function start(plan: BootPlan, env: StartEnv): void {
             frame.flags[index],
             frame.age[index],
             frame.life[index],
-            namingOf(frame.id[index], frame.kind[index], host.designation, heart),
+            namingOf(frame.id[index], frame.kind[index], host.designation),
           )
           if (heart !== null) {
-            lines.title = heart
+            lines.kind = lines.kind === undefined ? heart : `${lines.kind} · ${heart}`
           }
           lines.notes = notesOf(frame.id[index])
           if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
@@ -2946,6 +2951,7 @@ function start(plan: BootPlan, env: StartEnv): void {
         setSpeed(target: number): number
         borderStats(): import('./render/galaxyBorders').BorderStat[]
         galaxyAnchor(): { x: number; y: number } | null
+        galaxyCentroid(): { x: number; y: number } | null
         planetScreenPos(hostId: number, index: number): { x: number; y: number } | null
         clearLog(): { reason: string; at: number; star: number | null; planet: string | null; following: boolean; galaxy: number | null }[]
         closeActors(): { x: number; y: number; r: number; planet: number; moon: number | null; layer: number }[]
@@ -2993,6 +2999,37 @@ function start(plan: BootPlan, env: StartEnv): void {
       gravityThreads: () => client.stats.gravityThreads ?? 0,
       gravityPooled: () => client.stats.gravityPooled ?? 0,
       borderStats: () => scene.borders.lastStats().map((s) => ({ ...s })),
+      galaxyCentroid: (): { x: number; y: number } | null => {
+        const body = renderedBodies
+        const galaxy = galaxySel === null ? undefined : galaxies.find(galaxySel.uid)
+        if (galaxy === undefined || body.id === undefined || body.mass === undefined) {
+          return null
+        }
+        const reach = OUTLINE_REACH * galaxy.radius
+        const period = client.latest ? client.latest.period : 0
+        const anchor = scene.borders.anchorOf(galaxy.uid)
+        if (anchor === undefined) {
+          return null
+        }
+        let sx = 0
+        let sy = 0
+        let w = 0
+        for (let i = 0; i < body.count; i++) {
+          if (!isStellar(body.kind[i]) || !galaxy.members.has(body.id[i])) {
+            continue
+          }
+          const x = nearImage(body.x[i], anchor.x, period)
+          const y = nearImage(body.y[i], anchor.y, period)
+          if (Math.hypot(x - anchor.x, y - anchor.y) > reach) {
+            continue
+          }
+          const wi = massWeight(body.mass[i])
+          sx += wi * x
+          sy += wi * y
+          w += wi
+        }
+        return w > 0 ? { x: sx / w, y: sy / w } : null
+      },
       galaxyAnchor: (): { x: number; y: number } | null => {
         if (galaxySel === null) {
           return null

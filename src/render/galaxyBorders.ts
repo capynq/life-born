@@ -49,7 +49,12 @@ export interface BorderStat {
 
 interface Outline {
   shape: Float64Array
+  goal: Float64Array
   reach: Float64Array
+  reachGoal: Float64Array
+  members: ReadonlySet<number> | undefined
+  cx: number
+  cy: number
   focus: number
   bornMs: number
 }
@@ -330,7 +335,6 @@ export class GalaxyBorders {
   private readonly outlines = new Map<number, Outline>()
   private readonly outer = new Map<number, number>()
   private readonly target = new Float64Array(OUTLINE_LEN)
-  private readonly reachTarget = new Float64Array(OUTLINE_BINS)
   private readonly ringA = new Float64Array(8 * OUTLINE_BINS)
   private readonly ringB = new Float64Array(8 * OUTLINE_BINS)
   private readonly reachDisc = new Float64Array(OUTLINE_BINS)
@@ -371,7 +375,7 @@ export class GalaxyBorders {
     for (const track of this.frame.drawn) {
       seen.add(track.uid)
       const g = byUid.get(track.uid)
-      this.ease(track, linkWorld, period, g === undefined ? Infinity : tidalRadius(g, galaxies, period))
+      this.ease(track, linkWorld, g === undefined ? Infinity : tidalRadius(g, galaxies, period), g?.members)
     }
     for (const uid of this.outlines.keys()) {
       if (!seen.has(uid)) {
@@ -385,49 +389,66 @@ export class GalaxyBorders {
     return this.frame.anchorOf(uid)
   }
 
-  private ease(track: GalaxyTrack, linkWorld: number, period: number, tidal: number): void {
-    profileOf(track.px, track.py, track.n, track.cx, track.cy, linkWorld, this.target)
-    const current = this.outlines.get(track.uid)
+  private ease(track: GalaxyTrack, linkWorld: number, tidal: number, members: ReadonlySet<number> | undefined): void {
+    let current = this.outlines.get(track.uid)
     if (current === undefined) {
-      const shape = this.target.slice()
-      this.reachFor(track, linkWorld, tidal, shape, shape)
-      this.outlines.set(track.uid, { shape, reach: this.reachTarget.slice(), focus: 0, bornMs: this.nowMs })
-      this.countOuter(track, shape)
-      return
+      profileOf(track.px, track.py, track.n, track.cx, track.cy, linkWorld, this.target)
+      this.target[OUTLINE_BINS] -= track.cx
+      this.target[OUTLINE_BINS + 1] -= track.cy
+      const goal = this.target.slice()
+      current = {
+        shape: goal.slice(),
+        goal,
+        reach: new Float64Array(OUTLINE_BINS),
+        reachGoal: new Float64Array(OUTLINE_BINS),
+        members,
+        cx: track.cx + goal[OUTLINE_BINS],
+        cy: track.cy + goal[OUTLINE_BINS + 1],
+        focus: 0,
+        bornMs: this.nowMs,
+      }
+      this.reachFor(track, linkWorld, tidal, current.cx, current.cy, goal, current.reachGoal)
+      current.reach.set(current.reachGoal)
+      this.outlines.set(track.uid, current)
+    } else if (members !== undefined && members !== current.members) {
+      profileOf(track.px, track.py, track.n, track.cx, track.cy, linkWorld, current.goal)
+      current.goal[OUTLINE_BINS] -= track.cx
+      current.goal[OUTLINE_BINS + 1] -= track.cy
+      current.members = members
+      this.reachFor(track, linkWorld, tidal, track.cx + current.goal[OUTLINE_BINS], track.cy + current.goal[OUTLINE_BINS + 1], current.goal, current.reachGoal)
     }
     const shape = current.shape
-    shape[OUTLINE_BINS] = nearImage(shape[OUTLINE_BINS], this.target[OUTLINE_BINS], period)
-    shape[OUTLINE_BINS + 1] = nearImage(shape[OUTLINE_BINS + 1], this.target[OUTLINE_BINS + 1], period)
     for (let k = 0; k < OUTLINE_LEN; k++) {
-      shape[k] += (this.target[k] - shape[k]) * (k < OUTLINE_BINS ? this.radiusAlpha : this.centreAlpha)
+      shape[k] += (current.goal[k] - shape[k]) * (k < OUTLINE_BINS ? this.radiusAlpha : this.centreAlpha)
     }
-    this.reachFor(track, linkWorld, tidal, shape, shape)
     for (let b = 0; b < OUTLINE_BINS; b++) {
-      current.reach[b] += (this.reachTarget[b] - current.reach[b]) * this.radiusAlpha
+      current.reach[b] += (current.reachGoal[b] - current.reach[b]) * this.radiusAlpha
     }
+    current.cx = track.cx + shape[OUTLINE_BINS]
+    current.cy = track.cy + shape[OUTLINE_BINS + 1]
     const focusTarget = track.uid === this.highlight ? 1 : 0
     current.focus += (focusTarget - current.focus) * this.focusAlpha
-    this.countOuter(track, shape)
+    this.countOuter(track, current)
   }
 
-  private reachFor(track: GalaxyTrack, linkWorld: number, tidal: number, shape: Float64Array, disc: Float64Array): void {
-    const kept = reachProfileOf(track.rx, track.ry, track.rn, shape[OUTLINE_BINS], shape[OUTLINE_BINS + 1], linkWorld, tidal, this.reachTarget)
+  private reachFor(track: GalaxyTrack, linkWorld: number, tidal: number, cx: number, cy: number, fallback: ArrayLike<number>, out: Float64Array): void {
+    const kept = reachProfileOf(track.rx, track.ry, track.rn, cx, cy, linkWorld, tidal, out)
     if (kept === 0) {
       for (let b = 0; b < OUTLINE_BINS; b++) {
-        this.reachTarget[b] = disc[b]
+        out[b] = fallback[b]
       }
     }
   }
 
-  private countOuter(track: GalaxyTrack, shape: Float64Array): void {
-    const cx = shape[OUTLINE_BINS]
-    const cy = shape[OUTLINE_BINS + 1]
+  private countOuter(track: GalaxyTrack, outline: Outline): void {
+    const cx = outline.cx
+    const cy = outline.cy
     let outside = 0
     const countOne = (x: number, y: number): void => {
       const dx = x - cx
       const dy = y - cy
       const b = Math.min(OUTLINE_BINS - 1, Math.floor(((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS))
-      if (Math.hypot(dx, dy) > shape[b]) {
+      if (Math.hypot(dx, dy) > outline.shape[b]) {
         outside++
       }
     }
@@ -462,8 +483,8 @@ export class GalaxyBorders {
 
   private drawOutline(fb: Framebuffer, camera: Camera, track: GalaxyTrack, outline: Outline, fade: number): void {
     const shape = outline.shape
-    const cx = camera.worldToScreenX(shape[OUTLINE_BINS])
-    const cy = camera.worldToScreenY(shape[OUTLINE_BINS + 1])
+    const cx = camera.worldToScreenX(outline.cx)
+    const cy = camera.worldToScreenY(outline.cy)
     const ring = this.ringA
     let minX = Infinity
     let minY = Infinity
@@ -540,8 +561,8 @@ export class GalaxyBorders {
       return
     }
     const shape = outline.shape
-    const cx = camera.worldToScreenX(shape[OUTLINE_BINS])
-    const cy = camera.worldToScreenY(shape[OUTLINE_BINS + 1])
+    const cx = camera.worldToScreenX(outline.cx)
+    const cy = camera.worldToScreenY(outline.cy)
     let maxR = 0
     for (let b = 0; b < OUTLINE_BINS; b++) {
       const d = Math.max(R_MIN_PX, shape[b] * camera.zoom)
