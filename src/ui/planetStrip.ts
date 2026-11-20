@@ -8,8 +8,8 @@ import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed }
 import type { LostCause } from '../systems/lost'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { isHabitable } from '../render/planetOverlay'
-import { PLANET_CLASS_LABEL, planetLetter } from './describe'
-import { element } from './dom'
+import { planetClassLabel, planetLetter } from './describe'
+import { element, setText } from './dom'
 import { LOSS_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
 
@@ -114,7 +114,7 @@ export function habitableMark(state: Pick<PlanetState, 'inHabitableZone' | 'cls'
 
 export function slotTooltip(name: string, state: Pick<PlanetState, 'cls' | 'tempK'>, status: SlotStatus = 'present'): string {
   const note = SLOT_STYLE[status].note
-  const base = `${name} · ${PLANET_CLASS_LABEL[state.cls]} · ${Math.round(state.tempK)} K`
+  const base = `${name} · ${planetClassLabel(state.cls, state.tempK)} · ${Math.round(state.tempK)} K`
   return note === '' ? base : `${base} · ${note}`
 }
 
@@ -181,8 +181,11 @@ interface Slot {
   mark: HabitableMark | ''
 }
 
+export const STRIP_LEGEND = '× lost · ○ rogue'
+
 export class PlanetStrip {
   readonly node: HTMLDivElement
+  private readonly legend: HTMLDivElement
   private readonly onSelect: (index: number) => void
   private readonly tooltip: BodyTooltip
   private readonly slots: Slot[] = []
@@ -201,7 +204,14 @@ export class PlanetStrip {
     this.onSelect = onSelect
     this.node = element('div', 'strip')
     this.node.hidden = true
+    this.legend = element('div', 'strip-legend')
+    setText(this.legend, STRIP_LEGEND)
     this.tooltip = new BodyTooltip(tips)
+  }
+
+  private syncLegend(): void {
+    this.node.append(this.legend)
+    this.legend.hidden = this.statuses.slice(0, this.count).every((status) => status === 'present')
   }
 
   setSystem(system: StripSystem): void {
@@ -236,6 +246,7 @@ export class PlanetStrip {
       }
     })
     this.node.hidden = false
+    this.syncLegend()
     this.kick()
   }
 
@@ -246,6 +257,7 @@ export class PlanetStrip {
     this.statuses[index] = status
     if (index < this.count) {
       this.refresh(index)
+      this.syncLegend()
       this.kick()
     }
   }

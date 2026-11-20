@@ -20,6 +20,13 @@ export interface GalaxySource {
   vy: ArrayLike<number>
   mass: ArrayLike<number>
   age: ArrayLike<number>
+  sysId?: ArrayLike<number>
+  sysMask?: ArrayLike<number>
+  sysCut?: ArrayLike<number>
+  pairStage?: ArrayLike<number> | undefined
+  pairMassA?: ArrayLike<number> | undefined
+  pairMassB?: ArrayLike<number> | undefined
+  pairSep?: ArrayLike<number> | undefined
   period?: number
   originX?: number
   originY?: number

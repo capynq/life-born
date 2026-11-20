@@ -62,7 +62,7 @@ import { runStellarLab } from './bench/stellarLab'
 import { runSystemsLab } from './bench/systemsLab'
 import { runPlanetsLab } from './bench/planetsLab'
 import { effectsFor, FAST_EFFECT_SPEED, MEMORY_S, type EffectContext } from './render/effects'
-import { HabitabilityCache, HabitableHold, NO_HABITABLE_WORLDS, ONLY_HABITABLE_WORLD, OverlayPrefs, WorldCycle, habitabilityLight, isHabitable, summarizeStar, worldKey, type WorldCandidate } from './render/planetOverlay'
+import { HabitabilityCache, HabitableHold, NO_HABITABLE_NOW, NO_HABITABLE_WORLDS, ONLY_HABITABLE_WORLD, OverlayPrefs, WorldCycle, habitabilityLight, habitabilityLostNote, isHabitable, summarizeStar, worldKey, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
 import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, nebulaeOf, selectGasOf, updateSettings, type SaveControls } from './ui/settings'
@@ -108,6 +108,7 @@ import { Onboarding } from './ui/onboarding'
 import { GalaxyFirstToasts, GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, storyMessages } from './ui/toastPolicy'
 import { planetLossMessage, say } from './ui/messages'
 import { lostSlotStatus, type StripSystem } from './ui/planetStrip'
+import { moonKind, planetSeed } from './surface'
 import type { SystemSpec } from './systems/types'
 import { EventFeed } from './ui/eventFeed'
 import { YourStars, endingLine, livingLine, yourStarRows } from './ui/yourStars'
@@ -518,6 +519,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     (frame, index) => pairAt(params.seed, frame, index, frame.id[index]),
   )
   const worldCandidates: WorldCandidate[] = []
+  const nextHold = new HabitableHold()
   const worldCycle = new WorldCycle()
   const systemLabels = new SystemLabels(ui)
   const galaxies = new GalaxyTracker(params.seed)
@@ -733,7 +735,6 @@ let lastTouchAt = -Infinity
 let lastCameraSig = ''
   let quietOn = loadSettings(storage).quiet === true
   let selectGasOn = selectGasOf(loadSettings(storage))
-  const nextHold = new HabitableHold()
   const closeHints = new CloseHints(storage, (text) => {
     if (!quietOn) {
       toasts.hint(text)
@@ -1682,8 +1683,27 @@ let lastCameraSig = ''
     glide.start(camera.pose(), now(), anchored ? { x: flyAnchor.x, y: flyAnchor.y } : null)
   }
 
+  let nextArrival: CloseBody | null = null
+  const reportNextArrival = (world: CloseBody): void => {
+    const frame = client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, world.starId) : -1
+    const planet = systemAround(world.starId).planets[world.planetIndex]
+    if (!frame || index < 0 || planet === undefined) {
+      return
+    }
+    const state = worldStateOf(planet, frame, index)
+    if (isHabitable(state)) {
+      return
+    }
+    toasts.push([say('noLongerHabitable', planet.name, habitabilityLostNote(state, hostLightOf(frame, index)))])
+  }
+
   const arrive = (done: FlightJob): void => {
     job = null
+    if (done.arrive === 'family' && nextArrival !== null) {
+      reportNextArrival(nextArrival)
+      nextArrival = null
+    }
     if (done.arrive === 'return') {
       returnPose = null
       attached = null
@@ -1835,10 +1855,11 @@ let lastCameraSig = ''
     const here = bodyOfSelection()
     const pick = worldCycle.next(candidates, camera.x, camera.y, here === null ? null : worldKey(here.starId, here.planetIndex))
     if (pick === null) {
-      toasts.hint(candidates.length > 0 ? ONLY_HABITABLE_WORLD : NO_HABITABLE_WORLDS)
+      toasts.hint(candidates.length > 0 ? ONLY_HABITABLE_WORLD : NO_HABITABLE_NOW)
       return
     }
     const world: CloseBody = { starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null }
+    nextArrival = world
     if (travelTo(world)) {
       return
     }
@@ -2486,6 +2507,8 @@ let lastCameraSig = ''
       habitability.refresh(frame, at)
       if (habitability.habitableTotal > 0) {
         milestones.notify('habitable', at)
+      } else if (!nextHold.update(habitability.habitableTotal, at)) {
+        milestones.retract('habitable')
       }
       feed.tick(at, () => habitability.candidates(frame, worldCandidates))
       if (frame && at >= nextPlanetCountMs) {
@@ -2650,7 +2673,7 @@ let lastCameraSig = ''
           const planetYears = keplerYears(planetInfo.aAU, mass)
           const strip = shown === null ? undefined : siblingStrip(frame, index, host, sysId, mask, cut, planetSel.index)
           if (planetSel.moon !== null && planet.moons[planetSel.moon] !== undefined) {
-            card.showMoon(moonCardLines(planet.moons[planetSel.moon], planet.name, planetYears, planet.period), selection.following, planet.name, strip)
+            card.showMoon(moonCardLines(planet.moons[planetSel.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[planetSel.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), planetSel.index))), selection.following, planet.name, strip)
           } else {
             card.showPlanet(
               planetCardLines(planet, planetInfo, hostName, hostLightOf(frame, index), mass),
@@ -2661,7 +2684,7 @@ let lastCameraSig = ''
             )
           }
           const stopNow = currentStop()
-          card.setCloseUp({ ...closeButtonFor(stopNow), inClose: stopNow === 'close', clouds: cloudsOn })
+          card.setCloseUp({ ...closeButtonFor(stopNow), inClose: stopNow === 'close', clouds: cloudsOn && planetSel.moon === null })
           card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), planetSel.index, planetInfo.tempK)
           drawnOffsetInto(portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
           if (!inCloseLock()) {
@@ -2698,8 +2721,8 @@ let lastCameraSig = ''
             frame.life[index],
             namingOf(frame.id[index], frame.kind[index], host.designation),
           )
-          if (heart !== null) {
-            lines.kind = lines.kind === undefined ? heart : `${lines.kind} · ${heart}`
+          if (frame.kind[index] === Kind.BlackHole) {
+            lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart}`
           }
           lines.notes = notesOf(frame.id[index])
           if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
@@ -2716,7 +2739,7 @@ let lastCameraSig = ''
             lines,
             selection.following,
             false,
-            shown === null ? undefined : systemSummary(visible, states),
+            shown === null ? undefined : systemSummary(host, states),
             shown === null ? undefined : { key: frame.id[index], starSeed: starSystemSeed(params.seed, sysId), planets: host.planets, states: allStates, statuses },
           )
         }

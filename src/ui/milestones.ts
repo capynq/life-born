@@ -89,6 +89,18 @@ export class Milestones {
     return pulse
   }
 
+  retract(id: PromptId): void {
+    const at = this.queue.indexOf(id)
+    if (at >= 0) {
+      this.queue.splice(at, 1)
+    }
+    if (this.active?.id === id) {
+      this.active = null
+    }
+    this.fired.delete(id)
+    this.advance()
+  }
+
   markDone(id: PromptId): void {
     this.satisfied.add(id)
     this.advance()

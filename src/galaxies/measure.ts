@@ -1,7 +1,9 @@
 import { Kind } from '../sim/bodies'
-import { planetState, systemOfStar, type SystemSpec } from '../systems'
+import { hostCut, hostMask, hostSystemId, systemOfStar, type SystemSpec } from '../systems'
+import { pairAt } from '../systems/pairDisplay'
 import { isStellar, massWeight, type GalaxySource } from './cluster'
 import { nearImage } from '../render/period'
+import { summarizeSystem } from '../render/planetOverlay'
 
 export interface LiveGalaxy {
   present: number
@@ -21,13 +23,16 @@ export interface LiveGalaxy {
 }
 
 interface SystemMemo {
+  sysId: number
   spec: SystemSpec
   mass: number
+  mask: number
+  cut: number
+  lum: number
   habitable: number
 }
 
 const MEMO_LIMIT = 4096
-const HABITABLE_CLASSES: ReadonlySet<string> = new Set(['ocean', 'temperate'])
 
 export function emptyLive(): LiveGalaxy {
   return {
@@ -97,7 +102,7 @@ export class LiveMeasure {
       if (kind === Kind.Star) {
         out.stars++
         out.age = Math.max(out.age, source.age[i])
-        const memo = this.systemOf(id, mass)
+        const memo = this.systemOf(source, i, id, mass)
         out.planets += memo.spec.planets.length
         out.habitable += memo.habitable
       } else if (kind === Kind.WhiteDwarf) {
@@ -118,23 +123,21 @@ export class LiveMeasure {
     return out
   }
 
-  private systemOf(starId: number, mass: number): SystemMemo {
+  private systemOf(source: GalaxySource, index: number, starId: number, mass: number): SystemMemo {
+    const sysId = hostSystemId(source, index)
+    const mask = hostMask(source, index)
+    const cut = hostCut(source, index)
+    const pair = pairAt(this.worldSeed, source, index, starId)
+    const lum = pair === null ? 0 : pair.lum
     const cached = this.memo.get(starId)
-    if (cached !== undefined && cached.mass === mass) {
+    if (cached !== undefined && cached.sysId === sysId && cached.mass === mass && cached.mask === mask && cached.cut === cut && cached.lum === lum) {
       return cached
     }
     if (this.memo.size >= MEMO_LIMIT) {
       this.memo.clear()
     }
-    const spec = cached?.spec ?? systemOfStar(this.worldSeed, starId)
-    let habitable = 0
-    for (const p of spec.planets) {
-      const st = planetState(p, mass)
-      if (st.inHabitableZone && HABITABLE_CLASSES.has(st.cls)) {
-        habitable++
-      }
-    }
-    const entry: SystemMemo = { spec, mass, habitable }
+    const spec = cached !== undefined && cached.sysId === sysId ? cached.spec : systemOfStar(this.worldSeed, sysId)
+    const entry: SystemMemo = { sysId, spec, mass, mask, cut, lum, habitable: summarizeSystem(spec, mass, mask, cut, pair).habitable }
     this.memo.set(starId, entry)
     return entry
   }

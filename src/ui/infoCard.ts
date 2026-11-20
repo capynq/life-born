@@ -44,7 +44,7 @@ const HALO_TITLE = 'Stars that belong to this galaxy but sit outside its drawn e
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
 const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
 const SPARK_COLOR = '#9fe0e6'
-const MOON_ROW_KEYS = ['parent', 'size', 'period'] as const
+const MOON_ROW_KEYS = ['type', 'parent', 'size', 'period'] as const
 const NOTE_ROWS = 3
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
@@ -242,7 +242,7 @@ export class InfoCard {
     this.compact = view.inClose
     this.root.classList.toggle('is-compact', view.inClose)
     this.portrait.canvas.hidden = view.inClose || this.mode !== 'planet'
-    this.cloudsButton.hidden = !view.inClose
+    this.cloudsButton.hidden = !view.inClose || this.mode === 'moon'
     const key = `${view.label}|${view.chip}|${view.inClose}|${view.clouds}`
     if (key === this.closeKey) {
       return
@@ -324,7 +324,7 @@ export class InfoCard {
     this.setMode('moon', 'planet')
     this.showPlainTitle(lines.title)
     setText(this.backLink, `◀ ${parentLabel}`)
-    const values = [lines.parent, lines.size, lines.period]
+    const values = [lines.type, lines.parent, lines.size, lines.period]
     this.moonRows.forEach((node, k) => {
       setText(node, values[k])
     })

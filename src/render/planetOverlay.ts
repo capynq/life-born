@@ -1,5 +1,5 @@
 import { Kind } from '../sim/bodies'
-import { hostCut, hostMask, hostSystemId, hostsSystem, lightOfLum, lostCause, planetStateFor, starLight, systemOfStar, type HostColumns, type PlanetState, type StarLight, type SystemSpec } from '../systems'
+import { hostCut, hostMask, hostSystemId, lightOfLum, lostCause, planetStateFor, starLight, systemOfStar, type HostColumns, type PlanetState, type StarLight, type SystemSpec } from '../systems'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
@@ -12,6 +12,7 @@ const HABITABLE_RING_GAP_PX = 6
 const HABITABLE_RING_DENSITY = 0.6
 export const OVERLAY_KEY = 'lifeborn.planetOverlay'
 export const NO_HABITABLE_WORLDS = 'No habitable worlds yet — give the universe time'
+export const NO_HABITABLE_NOW = 'No habitable world right now'
 export const ONLY_HABITABLE_WORLD = 'This is the only habitable world so far'
 
 export interface SystemSummary {
@@ -62,9 +63,16 @@ export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>)
   return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate')
 }
 
-/* The one light every habitability reading uses: the zone ring, the card, the strip, the count and Next habitable. */
+/* The one light every habitability reading uses: the zone ring, the system and galaxy cards, the strip, the HUD count and Next habitable. */
 export function habitabilityLight(mass: number, pair: PairDisplay | null = null): StarLight {
   return pair === null ? starLight(mass) : lightOfLum(pair.lum)
+}
+
+export function habitabilityLostNote(state: Pick<PlanetState, 'aAU'>, light: Pick<StarLight, 'hzInnerAU' | 'hzOuterAU'>): string {
+  if (state.aAU < light.hzInnerAU) {
+    return 'its star brightened'
+  }
+  return state.aAU > light.hzOuterAU ? 'its star dimmed' : ''
 }
 
 export function habitabilityOf(planet: SystemSpec['planets'][number], mass: number, pair: PairDisplay | null = null): PlanetState {
@@ -149,7 +157,7 @@ export class HabitabilityCache {
     this.generation++
     let habitable = 0
     for (let i = 0; i < frame.count; i++) {
-      if (!hostsSystem(frame.kind[i], frame.sysId === undefined ? -1 : frame.sysId[i])) {
+      if (frame.kind[i] !== Kind.Star) {
         continue
       }
       const id = frame.id[i]

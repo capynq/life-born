@@ -69,6 +69,7 @@ export const MESSAGE_TEXT = {
   firstKilonova: () => 'First kilonova · two neutron stars merge',
   calendarGone: () => 'No longer there · flying to where it was',
   habitableWorld: (name: string) => `A habitable world is found · ${name}`,
+  noLongerHabitable: (name: string, why: string) => (why === '' ? `${name} is no longer habitable` : `${name} is no longer habitable · ${why}`),
   habitableWorlds: (n: number) => `${n} habitable worlds found`,
   worldsLost: (label: string | undefined, count: number, span: string, cause?: string) => worldsLostText(label, count, span, cause),
   planetarySystem: () => 'A planetary system · the green band is where water stays liquid',

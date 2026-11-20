@@ -240,7 +240,7 @@ function deathClause(r: FeedRecord): string {
 
 function deathText(r: FeedRecord, w: FeedWorld): string {
   const suns = formatMagnitude(r.value / GAME_MASS_PER_SUN)
-  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · ${suns} M☉`
+  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · from a ${suns} M☉ star`
 }
 
 function definiteHole(label: string): string {

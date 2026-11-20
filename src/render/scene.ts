@@ -485,7 +485,11 @@ export class SceneRenderer {
       const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
       this.offer(i, id, sysId, sx, sy, dist, spec, full, mass, pair)
     }
-    this.systemVisibility.systemVisible = this.activeCount > 0 && alpha >= 0.5
+    let withPlanets = false
+    for (let k = 0; k < this.activeCount; k++) {
+      withPlanets = withPlanets || this.active[k].spec.planets.length > 0
+    }
+    this.systemVisibility.systemVisible = withPlanets && alpha >= 0.5
   }
 
   private offer(

@@ -60,7 +60,7 @@ describe('planetCardLines', () => {
     const lines = planetCardLines(p, st, HOST, starLight(12))
     expect(lines).toEqual({
       title: 'Terra',
-      cls: 'TEMPERATE WORLD',
+      cls: 'COLD WORLD · WATER POSSIBLE',
       mass: 'MASS 1.0 EARTH',
       radius: 'RADIUS 1.00 EARTH',
       orbit: 'ORBIT 1.35 AU',

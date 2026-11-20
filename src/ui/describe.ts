@@ -3,7 +3,9 @@ import type { LiveGalaxy } from '../galaxies/measure'
 import type { CentralHoleFacts, FullRule } from '../galaxies/centralHole'
 import { isHabitable } from '../render/planetOverlay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
+import { STELLAR } from '../config'
 import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
+import type { MoonKind } from '../surface/moons'
 import { AU_PER_X } from '../systems/constants'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
@@ -181,6 +183,22 @@ function sunsOf(gameMass: number): string {
   return formatMagnitude(gameMass / GAME_MASS_PER_SUN)
 }
 
+const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
+
+export function solarMassText(kind: number, gameMass: number): string {
+  if (PROGENITOR_KINDS.has(kind)) {
+    return `from a ${sunsOf(gameMass)} M☉ star`
+  }
+  return `${sunsOf(gameMass)} M☉`
+}
+
+function massLine(kind: number, mass: number): string {
+  if (PROGENITOR_KINDS.has(kind)) {
+    return `MASS ${solarMassText(kind, mass)}`
+  }
+  return SOLAR_MASS_KINDS.has(kind) ? `MASS ${sunsOf(mass)} M☉` : `MASS ${formatMagnitude(mass)}`
+}
+
 export function pairCardLine(pair: PairDisplay): string {
   const note = PAIR_STAGE_NOTE[pair.stage]
   const orbit = pair.regime === 'close' ? 'planets orbit both' : 'planets orbit A'
@@ -215,7 +233,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   const isStar = kind === Kind.Star
   const lines: CardLines = {
     title: naming === undefined ? kindName(kind, flags) : naming.name,
-    mass: SOLAR_MASS_KINDS.has(kind) ? `MASS ${sunsOf(mass)} M☉` : `MASS ${formatMagnitude(mass)}`,
+    mass: massLine(kind, mass),
     age: `AGE ${formatYears(yearsOf(age))}`,
   }
   const stage = stageOf(kind, flags)
@@ -229,7 +247,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
     }
   }
   if (isStar) {
-    lines.life = lifeLabel(life, mass)
+    lines.life = lifeLabel(isGiant(kind, flags) ? Math.max(life, STELLAR.giantFrom) : life, mass)
   }
   const note = noteOf(kind, flags)
   if (note !== undefined) {
@@ -265,11 +283,20 @@ const JUPITER_IN_EARTHS = 318
 const JUPITER_LABEL_FROM_EARTHS = 100
 const LIQUID_WATER_MAX_K = 373.15
 const KELVIN_TO_CELSIUS = 273.15
+const COLD_CLASS_LABEL: Partial<Record<PlanetClass, string>> = {
+  temperate: 'COLD WORLD · WATER POSSIBLE',
+  ocean: 'COLD OCEAN WORLD · WATER MAYBE ICE',
+}
 const IN_ZONE_SHORTFALL: Partial<Record<PlanetClass, string>> = {
   desert: 'TOO DRY',
   barren: 'TOO DRY',
   lava: 'TOO HOT',
   greenhouse: 'TOO HOT',
+}
+
+export function planetClassLabel(cls: PlanetClass, tempK: number): string {
+  const cold = COLD_CLASS_LABEL[cls]
+  return cold !== undefined && tempK < KELVIN_TO_CELSIUS ? cold : PLANET_CLASS_LABEL[cls]
 }
 
 export interface PlanetCardLines {
@@ -287,14 +314,22 @@ export interface PlanetCardLines {
 
 export interface MoonCardLines {
   title: string
+  type: string
   parent: string
   size: string
   period: string
 }
 
-export function moonCardLines(moon: MoonSpec, parentName: string, parentYears: number, parentPeriod: number): MoonCardLines {
+const MOON_TYPE_LABEL: Record<MoonKind, string> = {
+  barren: 'BARREN MOON',
+  icy: 'ICY MOON',
+  volcanic: 'VOLCANIC MOON',
+}
+
+export function moonCardLines(moon: MoonSpec, parentName: string, parentYears: number, parentPeriod: number, kind: MoonKind): MoonCardLines {
   return {
     title: moon.name,
+    type: `TYPE ${MOON_TYPE_LABEL[kind]}`,
     parent: `ORBITS ${parentName}`,
     size: `RADIUS ${moon.radiusEarth.toFixed(2)} EARTH`,
     period: `PERIOD ${formatOrbit((moon.period * parentYears) / parentPeriod)}`,
@@ -325,7 +360,7 @@ export function planetCardLines(
 ): PlanetCardLines {
   return {
     title: p.name,
-    cls: PLANET_CLASS_LABEL[st.cls],
+    cls: planetClassLabel(st.cls, st.tempK),
     mass: massLabel(p.massEarth),
     radius: `RADIUS ${p.radiusEarth.toFixed(2)} EARTH`,
     orbit: `ORBIT ${st.aAU.toFixed(2)} AU`,
@@ -338,17 +373,22 @@ export function planetCardLines(
 }
 
 export function systemSummary(spec: SystemSpec, states: readonly PlanetState[]): string {
-  const count = spec.planets.length
-  if (count === 0) {
+  const total = spec.planets.length
+  if (total === 0) {
     return 'NO PLANETS'
+  }
+  const left = states.length
+  const head = left === total ? `PLANETS ${total}` : `PLANETS ${left} LEFT OF ${total}`
+  if (left === 0) {
+    return `${head} · ALL LOST`
   }
   const habitable = states.filter((st) => isHabitable(st)).length
   if (habitable > 0) {
-    return `PLANETS ${count} · ${habitable} HABITABLE`
+    return `${head} · ${habitable} HABITABLE`
   }
   const inZone = states.filter((st) => st.inHabitableZone).length
   const tail = inZone === 0 ? 'NONE HABITABLE' : `${inZone} IN THE ZONE, NONE HABITABLE`
-  return `PLANETS ${count} · ${tail}`
+  return `${head} · ${tail}`
 }
 
 export const SPARK_W = 64
@@ -394,8 +434,8 @@ export interface HaloFacts {
 }
 
 const FULL_NOTE: Record<FullRule, string> = {
-  vent: 'FULL, BLOWING OUT EXCESS',
-  decline: 'FULL, REFUSING MORE',
+  vent: 'at its feeding limit, winds push gas out',
+  decline: 'at its feeding limit, refusing more gas',
 }
 
 const MORPH_GLOSS: Partial<Record<string, string>> = {
@@ -439,7 +479,7 @@ export function galaxyCardLines(
     lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`
   }
   if (hole !== undefined && hole.stellarMass > 0) {
-    const share = `CENTRAL BLACK HOLE ${Math.round((100 * hole.mass) / hole.stellarMass)}% OF ITS STARS`
+    const share = `SUPERMASSIVE BLACK HOLE · ${Math.round((100 * hole.mass) / hole.stellarMass)}% of its stars`
     lines.hole = hole.full === false ? share : `${share} · ${FULL_NOTE[hole.full]}`
   }
   if (outer !== undefined) {

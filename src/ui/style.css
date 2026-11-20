@@ -1655,3 +1655,9 @@
     right: var(--gutter);
   }
 }
+
+.strip-legend {
+  grid-column: 1 / -1;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+}

@@ -176,8 +176,8 @@ describe('card wording says what things are', () => {
 
   test('black holes and remnants show mass in suns, like stars', () => {
     expect(cardLines(Kind.BlackHole, 36).mass).toBe('MASS 3.0 M☉')
-    expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('MASS 1.0 M☉')
-    expect(cardLines(Kind.NeutronStar, 24).mass).toBe('MASS 2.0 M☉')
+    expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('MASS from a 1.0 M☉ star')
+    expect(cardLines(Kind.NeutronStar, 24).mass).toBe('MASS from a 2.0 M☉ star')
     expect(cardLines(Kind.Dust, 2).mass).toBe('MASS 2.0')
   })
 

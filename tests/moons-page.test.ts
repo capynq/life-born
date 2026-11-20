@@ -85,8 +85,9 @@ describe('moon designation and card', () => {
     if (planet === undefined || moon === undefined) {
       return
     }
-    const lines = moonCardLines(moon, planet.name, 1, planet.period)
+    const lines = moonCardLines(moon, planet.name, 1, planet.period, 'barren')
     expect(lines.title).toBe(`${planet.name} I`)
+    expect(lines.type).toBe('TYPE BARREN MOON')
     expect(lines.parent).toBe(`ORBITS ${planet.name}`)
     expect(lines.size).toMatch(/^RADIUS \d+\.\d{2} EARTH$/)
     expect(lines.period.startsWith('PERIOD ')).toBe(true)
