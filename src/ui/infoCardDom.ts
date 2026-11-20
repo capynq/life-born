@@ -1,0 +1,201 @@
+import { SMBH } from '../config'
+import { iconSvg } from './icons'
+import { HISTORY_ROWS, SPARK_H, SPARK_W } from './describe'
+import { element, iconButton } from './dom'
+import { NameEdit } from './nameEdit'
+import { PlanetPortrait } from './portrait'
+import { PlanetStrip } from './planetStrip'
+import { attachElementTip, type TipLayer } from './tooltip'
+import type { InfoCardHandlers } from './infoCard'
+
+export const RENAME_TIP = 'Click to rename'
+export const RELEASE_TIP = 'Let go · this star stops being yours · your earlier log rows stay'
+
+export const PORTRAIT_TIP = 'Zoom to the surface'
+
+const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host'] as const
+const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark', 'hole', 'planets', 'age'] as const
+const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
+const HALO_TITLE = 'Stars that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'
+const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
+const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
+
+const MOON_ROW_KEYS = ['type', 'parent', 'size', 'period'] as const
+const NOTE_ROWS = 3
+
+export interface CardDom {
+  root: HTMLDivElement
+  title: HTMLDivElement
+  titleText: HTMLSpanElement
+  nameHost: HTMLSpanElement
+  nameButton: HTMLButtonElement
+  nameText: HTMLSpanElement
+  edit: NameEdit
+  tagNode: HTMLSpanElement
+  subtitle: HTMLDivElement
+  beneathText: HTMLSpanElement
+  noteRows: HTMLDivElement[]
+  kind: HTMLDivElement
+  mass: HTMLDivElement
+  stage: HTMLDivElement
+  age: HTMLDivElement
+  life: HTMLDivElement
+  remnant: HTMLDivElement
+  summary: HTMLDivElement
+  planetRows: HTMLDivElement[]
+  galaxyRows: HTMLDivElement[]
+  historyBox: HTMLDivElement
+  sparkCanvas: HTMLCanvasElement
+  historyRows: HTMLDivElement[]
+  moonRows: HTMLDivElement[]
+  moonList: HTMLDivElement
+  status: HTMLDivElement
+  followButton: HTMLButtonElement
+  releaseButton: HTMLButtonElement
+  backLink: HTMLButtonElement
+  starRows: HTMLDivElement[]
+  closeRow: HTMLDivElement
+  closeButton: HTMLButtonElement
+  cloudsButton: HTMLButtonElement
+  portrait: PlanetPortrait
+  strip: PlanetStrip
+}
+
+export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRename: () => void, readBackTarget: () => 'star' | 'planet'): CardDom {
+  const dom = {} as CardDom
+  dom.root = element('div', 'panel card')
+  dom.portrait = new PlanetPortrait()
+  dom.portrait.canvas.hidden = true
+  dom.portrait.canvas.dataset.tip = PORTRAIT_TIP
+  attachElementTip(tips, dom.portrait.canvas)
+  dom.portrait.canvas.addEventListener('click', () => {
+    handlers.onCloseButton()
+  })
+  dom.strip = new PlanetStrip(tips, (index) => {
+    handlers.onSelectPlanet(index)
+  })
+
+  const head = element('div', 'card-head')
+  dom.title = element('div', 'title')
+  dom.titleText = element('span', 'title-text')
+  dom.nameHost = element('span', 'name-host')
+  dom.nameButton = element('button', 'name-button')
+  dom.nameButton.type = 'button'
+  dom.nameButton.dataset.tip = RENAME_TIP
+  attachElementTip(tips, dom.nameButton)
+  dom.nameText = element('span', 'name-text')
+  const pencil = element('span', 'name-pencil')
+  pencil.innerHTML = iconSvg('edit')
+  dom.nameButton.append(dom.nameText, pencil)
+  dom.nameButton.addEventListener('click', () => {
+    beginRename()
+  })
+  dom.edit = new NameEdit()
+  dom.nameHost.append(dom.nameButton, dom.edit.node)
+  dom.tagNode = element('span', 'name-tag')
+  dom.subtitle = element('div', 'line subtitle')
+  dom.subtitle.hidden = true
+  dom.beneathText = element('span', 'name-beneath')
+  dom.noteRows = Array.from({ length: NOTE_ROWS }, () => {
+    const row = element('div', 'line note')
+    row.hidden = true
+    return row
+  })
+  dom.title.append(dom.titleText)
+  const close = iconButton('close', 'Close (Esc)')
+  close.addEventListener('click', () => {
+    handlers.onClose()
+  })
+  head.append(dom.title, close)
+
+  dom.backLink = element('button', 'btn-text back-link')
+  dom.backLink.type = 'button'
+  dom.backLink.hidden = true
+  dom.backLink.addEventListener('click', () => {
+    if (readBackTarget() === 'planet') {
+      handlers.onBackToPlanet()
+    } else {
+      handlers.onBack()
+    }
+  })
+
+  dom.kind = element('div', 'line')
+  dom.mass = element('div', 'line')
+  dom.stage = element('div', 'line')
+  dom.age = element('div', 'line')
+  dom.life = element('div', 'line')
+  dom.remnant = element('div', 'line')
+  dom.summary = element('div', 'line')
+  dom.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
+  dom.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
+  dom.galaxyRows[GALAXY_HOLE_ROW].dataset.tip = HOLE_CAP_TITLE
+  attachElementTip(tips, dom.galaxyRows[GALAXY_HOLE_ROW])
+  dom.galaxyRows[GALAXY_HALO_ROW].dataset.tip = HALO_TITLE
+  attachElementTip(tips, dom.galaxyRows[GALAXY_HALO_ROW])
+  dom.sparkCanvas = element('canvas', 'card-spark')
+  dom.sparkCanvas.width = SPARK_W
+  dom.sparkCanvas.height = SPARK_H
+  dom.sparkCanvas.setAttribute('role', 'img')
+  dom.sparkCanvas.setAttribute('aria-label', 'Stars in this galaxy over its life')
+  dom.historyRows = Array.from({ length: HISTORY_ROWS }, () => element('div', 'line card-history-row'))
+  dom.historyBox = element('div', 'card-history')
+  dom.historyBox.hidden = true
+  dom.historyBox.append(element('div', 'line card-history-title', 'HISTORY'), dom.sparkCanvas, ...dom.historyRows)
+  dom.moonRows = MOON_ROW_KEYS.map(() => element('div', 'line'))
+  dom.moonList = element('div', 'card-moons')
+  dom.moonList.hidden = true
+  dom.status = element('div', 'line flash')
+  dom.status.hidden = true
+  dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.remnant, dom.summary]
+
+  dom.followButton = element('button', 'btn-text', 'Follow')
+  dom.followButton.type = 'button'
+  dom.followButton.setAttribute('aria-pressed', 'false')
+  dom.followButton.addEventListener('click', () => {
+    handlers.onFollow()
+  })
+
+  dom.releaseButton = element('button', 'btn-text release-button', 'Let go')
+  dom.releaseButton.type = 'button'
+  dom.releaseButton.hidden = true
+  dom.releaseButton.dataset.tip = RELEASE_TIP
+  attachElementTip(tips, dom.releaseButton)
+  dom.releaseButton.addEventListener('click', () => {
+    handlers.onRelease()
+  })
+
+  dom.closeButton = element('button', 'btn-text close-button')
+  dom.closeButton.type = 'button'
+  dom.closeButton.addEventListener('click', () => {
+    handlers.onCloseButton()
+  })
+  dom.cloudsButton = element('button', 'btn-text clouds-button', 'Clouds')
+  dom.cloudsButton.type = 'button'
+  dom.cloudsButton.addEventListener('click', () => {
+    handlers.onToggleClouds()
+  })
+  dom.closeRow = element('div', 'card-close')
+  dom.closeRow.hidden = true
+  dom.closeRow.append(dom.closeButton, dom.cloudsButton)
+
+  const actions = element('div', 'card-actions')
+  actions.append(dom.followButton, dom.releaseButton)
+  dom.root.append(
+    head,
+    dom.subtitle,
+    dom.backLink,
+    dom.portrait.canvas,
+    ...dom.starRows,
+    ...dom.noteRows,
+    dom.strip.node,
+    ...dom.planetRows,
+    dom.moonList,
+    ...dom.galaxyRows,
+    dom.historyBox,
+    ...dom.moonRows,
+    dom.status,
+    dom.closeRow,
+    actions,
+  )
+  return dom
+}

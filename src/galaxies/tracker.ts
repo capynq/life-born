@@ -1,213 +1,40 @@
-import { ClusterFinder, summarize, type GalaxySource, type Summary } from './cluster'
-import { identityOf, type Identity } from './names'
-import { nearestHalo, type HaloHint } from './haloRows'
-import { classify, settleMorph, shapeOf, sizeClassOf, type MorphTrack, type Morphology, type Shape, type SizeClass } from './morphology'
+import { ClusterFinder } from './cluster'
+import type { GalaxySource } from './cluster'
+import type { HaloHint } from './haloRows'
+import { classify, settleMorph, type MorphTrack } from './morphology'
+import type { Identity } from './names'
+import { bindHalos, candidateOf, galaxyOf, identityFor, joinOf, lived, prune, quiet } from './trackerLife'
+import { haloOwners, overlapMatrix, overlapOf, shouldRunTracker, successorOf, type HeldJoin } from './trackerMatch'
+import { galaxyOfSerial, serialGalaxy, type GalaxyTrackerState, type TrackerStore } from './trackerState'
+import type { Galaxy, GalaxyEvent } from './trackerTypes'
+import { INHERIT_SHARE, MERGE_MIN_AGE_RUNS, MERGE_MIN_AGE_S, MERGE_MIN_MEMBERS, MERGE_SHARE, RUN_SIM_STEP_S } from './trackerTypes'
 
-export const RUN_INTERVAL_MS = 2000
-export const RUN_WALL_FLOOR_MS = 250
-export const RUN_SIM_STEP_S = 16
-export const INHERIT_SHARE = 0.5
-export const MERGE_SHARE = 0.3
-export const MERGE_MIN_MEMBERS = 12
-export const MERGE_MIN_AGE_S = 30
-export const MERGE_QUIET_S = 60
-export const MERGE_MIN_AGE_RUNS = 15
-export const MERGE_QUIET_RUNS = 30
-export const HALO_NAME_LIMIT = 256
+export * from './trackerTypes'
+export { overlapMatrix, shouldRunTracker } from './trackerMatch'
+export type { GalaxyTrackerState } from './trackerState'
 
-export interface Galaxy {
-  established?: boolean
-  uid: number
-  name: string
-  tag: string
-  anchorId: number
-  count: number
-  members: ReadonlySet<number>
-  cx: number
-  cy: number
-  vx: number
-  vy: number
-  stellarMass: number
-  stars: number
-  whiteDwarfs: number
-  neutronStars: number
-  blackHoles: number
-  radius: number
-  morph: Morphology
-  vOverSigma: number
-  oneWay?: number
-  bar?: number
-  spiral?: number
-  barNoise?: number
-  spiralNoise?: number
-  axisRatio: number
-  size: SizeClass
-}
-
-export type GalaxyEvent =
-  | { type: 'formed'; name: string }
-  | { type: 'merged'; into: string; absorbed: string }
-  | { type: 'absorbed'; into: string; absorbed: string }
-  | { type: 'dispersed'; name: string }
-
-export function shouldRunTracker(
-  wallNow: number,
-  lastWall: number,
-  simNow: number,
-  lastSim: number,
-  simStep: number = RUN_SIM_STEP_S,
-): boolean {
-  if (simNow < lastSim) {
-    return true
-  }
-  const wall = wallNow - lastWall
-  if (wall >= RUN_INTERVAL_MS) {
-    return true
-  }
-  return wall >= RUN_WALL_FLOOR_MS && simNow - lastSim >= simStep
-}
-
-interface Candidate {
-  ids: number[]
-  members: Set<number>
-  summary: Summary
-  shape: Shape
-}
-
-function haloKey(uid: number): number {
-  return -1 - uid
-}
-
-interface HeldJoin {
-  winnerUid: number
-  into: string
-  absorbed: Galaxy
-  major: boolean
-  quietSince: number
-  quietRun: number
-}
-
-function overlapOf(ids: readonly number[], members: ReadonlySet<number>): number {
-  let shared = 0
-  for (const id of ids) {
-    if (members.has(id)) {
-      shared++
-    }
-  }
-  return shared
-}
-
-export function overlapMatrix(candidates: readonly (readonly number[])[], previous: readonly ReadonlySet<number>[]): number[][] {
-  const owner = new Map<number, number>()
-  previous.forEach((members, pi) => {
-    for (const id of members) {
-      owner.set(id, pi)
-    }
-  })
-  return candidates.map((ids) => {
-    const row = previous.map(() => 0)
-    for (const id of ids) {
-      const pi = owner.get(id)
-      if (pi !== undefined) {
-        row[pi]++
-      }
-    }
-    return row
-  })
-}
-
-function haloOwners(candidates: readonly Candidate[], halos: readonly HaloHint[]): Map<number, number> {
-  const owners = new Map<number, number>()
-  if (halos.length === 0) {
-    return owners
-  }
-  candidates.forEach((c, ci) => {
-    const hint = nearestHalo(c.summary.cx, c.summary.cy, halos)
-    if (hint === undefined) {
-      return
-    }
-    const best = owners.get(hint.uid)
-    if (best === undefined || c.ids.length > candidates[best].ids.length) {
-      owners.set(hint.uid, ci)
-    }
-  })
-  return owners
-}
-
-function successorOf(gone: Galaxy, galaxies: readonly Galaxy[]): Galaxy | undefined {
-  const ids = [...gone.members]
-  let best: Galaxy | undefined
-  let bestShared = 0
-  for (const g of galaxies) {
-    const shared = overlapOf(ids, g.members)
-    if (shared > bestShared) {
-      best = g
-      bestShared = shared
-    }
-  }
-  return best !== undefined && bestShared >= INHERIT_SHARE * gone.count ? best : undefined
-}
-
-interface SerialGalaxy extends Omit<Galaxy, 'members'> {
-  members: number[]
-}
-
-interface SerialJoin {
-  winnerUid: number
-  into: string
-  absorbed: SerialGalaxy
-  major: boolean
-  quietSince: number
-  quietRun: number
-}
-
-export interface GalaxyTrackerState {
-  galaxies: SerialGalaxy[]
-  held: SerialJoin[]
-  born: [number, { time: number; run: number }][]
-  run: number
-  loud: number[]
-  settled: [number, number][]
-  initial: number[]
-  started: boolean
-  lastTime: number | null
-  rewindCount: number
-  nextUid: number
-  haloNames: [number, Identity][]
-  covering: [number, number][]
-  morphs?: [number, MorphTrack][]
-}
-
-function serialGalaxy(g: Galaxy): SerialGalaxy {
-  return { ...g, members: [...g.members] }
-}
-
-function galaxyOfSerial(g: SerialGalaxy): Galaxy {
-  return { ...g, members: new Set(g.members) }
-}
-
-export class GalaxyTracker {
-  private readonly finder = new ClusterFinder()
-  private galaxies: Galaxy[] = []
-  private held: HeldJoin[] = []
-  private readonly born = new Map<number, { time: number; run: number }>()
-  private run = 0
-  private readonly loud = new Set<number>()
-  private readonly settled = new Map<number, number>()
-  private readonly initial = new Set<number>()
-  private started = false
-  private lastRunMs = Number.NEGATIVE_INFINITY
-  private lastTime = Number.NEGATIVE_INFINITY
-  private lastRunSim = Number.NEGATIVE_INFINITY
-  private rewindCount = 0
-  private nextUid = 1
-  private readonly haloNames = new Map<number, Identity>()
-  private covering = new Map<number, number>()
-  private readonly morphs = new Map<number, MorphTrack>()
+export class GalaxyTracker implements TrackerStore {
+  readonly finder = new ClusterFinder()
+  galaxies: Galaxy[] = []
+  held: HeldJoin[] = []
+  readonly born = new Map<number, { time: number; run: number }>()
+  run = 0
+  readonly loud = new Set<number>()
+  readonly settled = new Map<number, number>()
+  readonly initial = new Set<number>()
+  started = false
+  lastRunMs = Number.NEGATIVE_INFINITY
+  lastTime = Number.NEGATIVE_INFINITY
+  lastRunSim = Number.NEGATIVE_INFINITY
+  rewindCount = 0
+  nextUid = 1
+  readonly haloNames = new Map<number, Identity>()
+  covering = new Map<number, number>()
+  readonly morphs = new Map<number, MorphTrack>()
 
   constructor(
-    private readonly worldSeed: number,
-    private readonly runSimStep: number = RUN_SIM_STEP_S,
+    readonly worldSeed: number,
+    readonly runSimStep: number = RUN_SIM_STEP_S,
   ) {}
 
   get list(): readonly Galaxy[] {
@@ -219,7 +46,7 @@ export class GalaxyTracker {
   }
 
   get established(): boolean {
-    return this.galaxies.some((g) => this.lived(g.uid, this.lastTime, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS))
+    return this.galaxies.some((g) => lived(this, g.uid, this.lastTime, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS))
   }
 
   isEstablished(uid: number): boolean {
@@ -334,7 +161,7 @@ export class GalaxyTracker {
 
     const candidates = this.finder
       .find(source, { previous: this.galaxies, halos, time })
-      .map((members) => this.candidateOf(source, members))
+      .map((members) => candidateOf(source, members))
       .sort((a, b) => b.ids.length - a.ids.length || a.summary.anchorId - b.summary.anchorId)
     const previous = this.galaxies
     const events: GalaxyEvent[] = []
@@ -362,7 +189,7 @@ export class GalaxyTracker {
       claimed[hits[0]] = true
       for (const pi of hits.slice(1)) {
         claimed[pi] = true
-        joins.push(this.joinOf(winner, previous[pi], time))
+        joins.push(joinOf(this, winner, previous[pi], time))
       }
     })
 
@@ -418,7 +245,7 @@ export class GalaxyTracker {
       if (claimed[pi]) {
         return
       }
-      if (this.loud.has(p.uid) || (this.initial.has(p.uid) && this.lived(p.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS))) {
+      if (this.loud.has(p.uid) || (this.initial.has(p.uid) && lived(this, p.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS))) {
         events.push({ type: 'dispersed', name: p.name })
       }
       this.loud.delete(p.uid)
@@ -428,18 +255,18 @@ export class GalaxyTracker {
     this.galaxies = candidates.map((c, ci) => {
       const given = heirs[ci] ?? returned.get(ci)
       if (given !== undefined) {
-        return this.galaxyOf(c, given.uid, given.name, given.tag)
+        return galaxyOf(c, given.uid, given.name, given.tag)
       }
-      const identity = this.identityFor(c.summary, ci, owners, halos)
+      const identity = identityFor(this, c.summary, ci, owners, halos)
       const uid = this.nextUid++
       this.born.set(uid, { time, run: this.run })
       if (!this.started) {
         this.initial.add(uid)
       }
-      return this.galaxyOf(c, uid, identity.name, identity.tag)
+      return galaxyOf(c, uid, identity.name, identity.tag)
     })
     this.started = true
-    this.bindHalos(halos)
+    bindHalos(this, halos)
 
     for (const uid of [...this.settled.keys()]) {
       if (!this.galaxies.some((g) => g.uid === uid)) {
@@ -460,7 +287,7 @@ export class GalaxyTracker {
     }
 
     for (const g of this.galaxies) {
-      if (!this.settled.has(g.uid) && this.lived(g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)) {
+      if (!this.settled.has(g.uid) && lived(this, g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)) {
         this.settled.set(g.uid, time)
       }
       g.established = this.settled.has(g.uid)
@@ -470,7 +297,7 @@ export class GalaxyTracker {
       if (
         !this.loud.has(g.uid) &&
         g.count >= MERGE_MIN_MEMBERS &&
-        this.lived(g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)
+        lived(this, g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)
       ) {
         this.loud.add(g.uid)
         events.push({ type: 'formed', name: g.name })
@@ -493,7 +320,7 @@ export class GalaxyTracker {
         }
         return false
       }
-      if (!this.quiet(j, time)) {
+      if (!quiet(this, j, time)) {
         return true
       }
       if (j.major) {
@@ -503,137 +330,8 @@ export class GalaxyTracker {
       }
       return false
     })
-    this.prune()
+    prune(this)
     return events
   }
 
-  private identityFor(summary: Summary, ci: number, owners: ReadonlyMap<number, number>, halos: readonly HaloHint[]): Identity {
-    const hint = nearestHalo(summary.cx, summary.cy, halos)
-    if (hint === undefined || owners.get(hint.uid) !== ci) {
-      return identityOf(this.worldSeed, summary.anchorId)
-    }
-    return this.haloNames.get(hint.uid) ?? identityOf(this.worldSeed, haloKey(hint.uid))
-  }
-
-  private bindHalos(halos: readonly HaloHint[]): void {
-    this.covering = new Map()
-    const largest = new Map<number, Galaxy>()
-    for (const g of this.galaxies) {
-      const hint = nearestHalo(g.cx, g.cy, halos)
-      if (hint === undefined) {
-        continue
-      }
-      this.covering.set(g.uid, hint.uid)
-      const current = largest.get(hint.uid)
-      if (current === undefined || g.count > current.count || (g.count === current.count && g.uid < current.uid)) {
-        largest.set(hint.uid, g)
-      }
-    }
-    for (const [haloUid, g] of largest) {
-      this.nameHalo(haloUid, g.name, g.tag)
-    }
-  }
-
-  private nameHalo(uid: number, name: string, tag: string): void {
-    this.haloNames.delete(uid)
-    this.haloNames.set(uid, { name, tag })
-    while (this.haloNames.size > HALO_NAME_LIMIT) {
-      const oldest = this.haloNames.keys().next()
-      if (oldest.done === true) {
-        break
-      }
-      this.haloNames.delete(oldest.value)
-    }
-  }
-
-  private joinOf(winner: Galaxy, absorbed: Galaxy, time: number): HeldJoin {
-    return {
-      winnerUid: winner.uid,
-      into: winner.name,
-      absorbed,
-      major: this.isMajorJoin(winner, absorbed, time),
-      quietSince: time,
-      quietRun: this.run,
-    }
-  }
-
-  private prune(): void {
-    const keep = new Set<number>(this.galaxies.map((g) => g.uid))
-    for (const j of this.held) {
-      keep.add(j.winnerUid)
-      keep.add(j.absorbed.uid)
-    }
-    for (const uid of this.born.keys()) {
-      if (!keep.has(uid)) {
-        this.born.delete(uid)
-      }
-    }
-    for (const uid of this.loud) {
-      if (!keep.has(uid)) {
-        this.loud.delete(uid)
-      }
-    }
-    for (const uid of this.initial) {
-      if (!keep.has(uid)) {
-        this.initial.delete(uid)
-      }
-    }
-  }
-
-  private galaxyOf(c: Candidate, uid: number, name: string, tag: string): Galaxy {
-    return {
-      uid,
-      name,
-      tag,
-      anchorId: c.summary.anchorId,
-      count: c.ids.length,
-      members: c.members,
-      cx: c.summary.cx,
-      cy: c.summary.cy,
-      vx: c.summary.vx,
-      vy: c.summary.vy,
-      stellarMass: c.summary.stellarMass,
-      stars: c.summary.stars,
-      whiteDwarfs: c.summary.whiteDwarfs,
-      neutronStars: c.summary.neutronStars,
-      blackHoles: c.summary.blackHoles,
-      radius: c.summary.radius,
-      morph: c.shape.morph,
-      vOverSigma: c.shape.vOverSigma,
-      oneWay: c.shape.oneWay,
-      bar: c.shape.bar,
-      spiral: c.shape.spiral,
-      barNoise: c.shape.barNoise,
-      spiralNoise: c.shape.spiralNoise,
-      axisRatio: c.shape.axisRatio,
-      size: sizeClassOf(c.ids.length),
-    }
-  }
-
-  private lived(uid: number, time: number, seconds: number, runs: number): boolean {
-    const birth = this.born.get(uid)
-    if (birth === undefined) {
-      return false
-    }
-    return Math.max(0, time - birth.time) >= seconds && this.run - birth.run >= runs
-  }
-
-  private quiet(join: HeldJoin, time: number): boolean {
-    return Math.max(0, time - join.quietSince) >= MERGE_QUIET_S && this.run - join.quietRun >= MERGE_QUIET_RUNS
-  }
-
-  private isMajorJoin(winner: Galaxy, absorbed: Galaxy, time: number): boolean {
-    return (
-      winner.count >= MERGE_MIN_MEMBERS &&
-      absorbed.count >= MERGE_MIN_MEMBERS &&
-      this.lived(winner.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS) &&
-      this.lived(absorbed.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)
-    )
-  }
-
-  private candidateOf(source: GalaxySource, members: number[]): Candidate {
-    const summary = summarize(source, members)
-    const shape = shapeOf(source, members, summary.cx, summary.cy, summary.vx, summary.vy)
-    return { ids: summary.ids, members: new Set(summary.ids), summary, shape }
-  }
 }
