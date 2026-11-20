@@ -3,7 +3,7 @@ import { ART_SCALE, COSMIC, SMBH } from './config'
 import { Flag, Kind } from './sim/bodies'
 import { cardSystem, countRogues, findRogue, hostCut, hostMask, hostSystemId, hostsSystem, lostCause, planetStateFor, visibleSpec, type PlanetState, type StarLight } from './systems'
 import { fateScale } from './features/fate'
-import { AttachCarry, Camera, FLIGHT_MIN_MS, FollowCentre, ViewGlide, ZOOM_STEP, flightMs, panPathLength, storedNow, systemViewAlpha, zoomPathLength, type FlyEnv, type Point2, type ViewPose } from './render/camera'
+import { AttachCarry, Camera, FLIGHT_MIN_MS, FollowCentre, FollowMemory, ViewGlide, ZOOM_STEP, flightMs, panPathLength, storedNow, systemViewAlpha, zoomPathLength, type FlyEnv, type Point2, type ViewPose } from './render/camera'
 import { edgeTargetOf } from './render/pairs'
 import { EdgeMarker } from './ui/edgeMarker'
 import { HudBoxes } from './ui/hudBoxes'
@@ -43,6 +43,7 @@ import { SceneRenderer, clampedRadiusPx, farZoomOf, memberTintOf, starLodAlpha, 
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonWorldOrbitsPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
 import { followStats, type ProbeSample, type ProbeStats } from './render/followProbe'
 import { FrameClock } from './render/frameClock'
+import { ViewFraming } from './render/framing'
 import { ImagedPositions, imagedGalaxies, nearImage } from './render/period'
 import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
@@ -118,7 +119,7 @@ import { SystemLabels } from './ui/systemLabels'
 import { portraitLightInto, type Vec2 } from './ui/portrait'
 import { takeCensus } from './ui/census'
 import { Selection, indexOfId, lockFollowBody, retarget } from './ui/selection'
-import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
+import { SpeedControl, SpeedLag, resumeSpeed, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
 import { darkAgesLine, firstLightLines, firstLightPose, openingLook, type FirstLightMark } from './render/opening'
@@ -730,7 +731,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   let closeTravel: { to: CloseBody; close: boolean } | null = null
   const closeRigs = new CloseRigs()
   let lockWas = false
-  let lastFollowKey: string | null = null
+  const followMemory = new FollowMemory()
   let transferUntil = 0
   let focusScreen: { x: number; y: number } | null = null
   let firstLight: FirstLightMark | null = null
@@ -775,6 +776,7 @@ let lastCameraSig = ''
   let followHintShown = false
   const now = (): number => performance.now()
   const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / (COSMIC.radius * world.scale)
+  const framing = new ViewFraming(camera, () => galaxies.list, fitZoom, plan.kind === 'resume' ? plan.record.page.view.selectedBody !== null : null)
   const singularityDistance = (ax: number, ay: number): number =>
     Math.hypot(ax - camera.worldToScreenX(0), ay - camera.worldToScreenY(0))
 
@@ -797,6 +799,7 @@ let lastCameraSig = ''
   let attached: Focus | null = null
   let followSpanMs = FLIGHT_MIN_MS
   const cancelMotion = (): void => {
+    framing.release()
     closeTravel = null
     job = null
     glide.cancel()
@@ -1732,7 +1735,7 @@ let lastCameraSig = ''
     }
     const key = focusKeyOf(done.to)
     followCentre.adopt(key)
-    lastFollowKey = key
+    followMemory.set(key)
     attached = done.to
   }
 
@@ -1751,7 +1754,7 @@ let lastCameraSig = ''
       return
     }
     followSpanMs = flightMs(panPathLength((Math.hypot(flyGoal.x - camera.x, flyGoal.y - camera.y) * camera.zoom) / viewMinPx()))
-    lastFollowKey = target.kind === 'galaxy' ? lastFollowKey : focusKeyOf(target)
+    followMemory.set(target.kind === 'galaxy' ? followMemory.key : focusKeyOf(target))
   }
 
   const flyToSelection = (zoom?: number): void => {
@@ -1831,9 +1834,7 @@ let lastCameraSig = ''
   const frameHome = (): void => {
     cancelMotion()
     returnPose = null
-    camera.x = 0
-    camera.y = 0
-    camera.zoom = fitZoom()
+    framing.home()
   }
 
   const resetView = (): void => {
@@ -2093,7 +2094,7 @@ let lastCameraSig = ''
     camera.x = view.x
     camera.y = view.y
     camera.zoom = view.zoom
-    speed.setRate(view.speed)
+    speed.setRate(resumeSpeed(view.speed))
     syncSpeed()
     pendingSelect = view.selectedBody === null ? null : { id: view.selectedBody, following: view.following }
   }
@@ -2479,6 +2480,7 @@ let lastCameraSig = ''
     }
     if (!selection.following && !galaxyFollowing && !glide.active && !closeGlide.active) {
       attached = null
+      followMemory.forget()
     }
 
     let selected: BodyMarker | undefined
@@ -2555,7 +2557,7 @@ let lastCameraSig = ''
       if (!closeGlide.active && !glide.active && lostBodyExit(lockWas, lockNow, camera.zoom)) {
         const target = followedFocus()
         if (target !== null && resolveFocus(target, view, systemTime, flyGoal) && offScreenAt(flyGoal.x, flyGoal.y)) {
-          lastFollowKey = focusKeyOf(target)
+          followMemory.set(focusKeyOf(target))
           startFlight({ from: attached, to: target, zoom: diveZoomOf(target), arrive: 'follow', swap: null })
         } else {
           startClose(null, camera.systemViewZoom(), 'system')
@@ -2570,7 +2572,7 @@ let lastCameraSig = ''
           followCentre.release()
         }
         const goalAt = closeGoal !== null && focusWorld(closeGoal, view, systemTime, focusAt) ? focusAt : closeFixed
-        const pose = closeGlide.step(at, goalAt.x, goalAt.y)
+        const pose = closeGlide.step(at, goalAt.x, goalAt.y, camera)
         if (pose) {
           camera.x = pose.x
           camera.y = pose.y
@@ -2646,15 +2648,15 @@ let lastCameraSig = ''
             key = bodyKey(body)
             focus = { kind: 'body', body }
           }
-          if (key !== lastFollowKey && offScreenAt(tx, ty)) {
-            lastFollowKey = key
+          if (followMemory.fresh(key) && offScreenAt(tx, ty)) {
+            followMemory.set(key)
             startFlight({ from: attached, to: focus, zoom: diveZoomOf(focus), arrive: 'follow', swap: null })
           } else {
-            if (key !== lastFollowKey) {
+            if (followMemory.fresh(key)) {
               followSpanMs = flightMs(panPathLength((Math.hypot(tx - camera.x, ty - camera.y) * camera.zoom) / viewMinPx()))
               transferUntil = at + followSpanMs
             }
-            lastFollowKey = key
+            followMemory.set(key)
             followCentre.follow(key, tx, ty, camera, at, followSpanMs)
             attached = focus
           }
@@ -2859,10 +2861,7 @@ let lastCameraSig = ''
       }
     }
     canvas.style.cursor = overSingularity ? 'pointer' : ''
-    const dolly = bangFx.zoomFor(at, fitZoom())
-    if (dolly !== null) {
-      camera.zoom = dolly
-    }
+    framing.step(at, frame === null ? null : frame.epoch, bangFx.zoomFor(at, fitZoom()), glide.active || closeGlide.active || selection.following || (galaxySel !== null && galaxySel.following))
 
     closeRigs.beginFrame()
     const closeScene = frame !== null && planetSel !== null && selection.id !== null && (inCloseLock() || closeGlide.active || (glide.active && camera.zoom > Z0)) ? buildCloseFocus(frame, view, systemTime) : null
@@ -3114,7 +3113,7 @@ let lastCameraSig = ''
         flightFrom: job === null || job.from === null ? null : focusKeyOf(job.from),
         maxZoom: camera.maxZoom,
         lock: inCloseLock(),
-        followKey: selection.following ? lastFollowKey : null,
+        followKey: selection.following ? followMemory.key : null,
         followsBody: selection.followsBody,
         targetScreen: focusScreen === null ? null : [focusScreen.x * ART_SCALE, focusScreen.y * ART_SCALE],
         ...cameraReadout(),
@@ -3369,6 +3368,7 @@ async function boot(): Promise<void> {
       summary: record.summary,
       tally: record.page.away,
       stories: storiesSince(record.page.names, record.page.lastSeen.simTime),
+      savedSpeed: record.page.view.speed,
     })
     const choice = await showWelcome(requireElement('ui'), { heading: note.heading, lines: note.lines, canContinue: true, seed: offer.seed })
     if (choice === 'continue') {

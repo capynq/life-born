@@ -171,7 +171,9 @@ export class CloseGlide {
     this.running = false
   }
 
-  step(nowMs: number, tx: number, ty: number): GlidePose | null {
+  /* A glide launched between frames starts from the pose of the last frame; the camera carried since then, when given,
+     moves the start with it, so a body that orbits thousands of px per frame at deep zoom does not lurch on the first step. */
+  step(nowMs: number, tx: number, ty: number, carried?: { x: number; y: number }): GlidePose | null {
     if (!this.running) {
       return null
     }
@@ -180,6 +182,10 @@ export class CloseGlide {
       return { x: tx, y: ty, zoom: this.toZoom }
     }
     if (this.pending) {
+      if (carried !== undefined) {
+        this.from.x = carried.x
+        this.from.y = carried.y
+      }
       this.offX = (tx - this.from.x) * this.from.zoom
       this.offY = (ty - this.from.y) * this.from.zoom
       this.pending = false

@@ -103,7 +103,7 @@ describe('explicit body follow transfer', () => {
     expect(camera.x).toBeGreaterThan(0)
   })
 
-  test('the first follow after a release keeps the short blend', () => {
+  test('the first follow after a release blends over the span it is given, the short blend when none is given', () => {
     const camera = new Camera()
     camera.x = 100
     const follow = new FollowCentre()
@@ -111,7 +111,16 @@ describe('explicit body follow transfer', () => {
     follow.release()
     follow.follow('p1:1', 0, 0, camera, 1000, FOLLOW_TRANSFER_MS)
     follow.follow('p1:1', 0, 0, camera, 1000 + FOLLOW_BLEND_MS, FOLLOW_TRANSFER_MS)
+    expect(camera.x).toBeGreaterThan(0)
+    follow.follow('p1:1', 0, 0, camera, 1000 + FOLLOW_TRANSFER_MS, FOLLOW_TRANSFER_MS)
     expect(camera.x).toBe(0)
+
+    const plain = new Camera()
+    plain.x = 100
+    const quick = new FollowCentre()
+    quick.follow('p1:2', 0, 0, plain, 0)
+    quick.follow('p1:2', 0, 0, plain, FOLLOW_BLEND_MS)
+    expect(plain.x).toBe(0)
   })
 })
 

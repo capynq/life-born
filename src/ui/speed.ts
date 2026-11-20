@@ -2,6 +2,13 @@ import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '.
 
 export { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung }
 
+export const RESUME_SPEED_MAX = 4
+
+/* A returning player lands at a pace they can follow: a saved fast-forward comes back at the default speed. */
+export function resumeSpeed(saved: number): number {
+  return saved > RESUME_SPEED_MAX ? DEFAULT_SPEED : snapToRung(saved)
+}
+
 export const LAG_RATIO = 0.85
 export const LAG_HOLD_MS = 2000
 

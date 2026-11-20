@@ -1,4 +1,5 @@
 import type { StoryEntry } from '../names/book'
+import { DEFAULT_SPEED, RESUME_SPEED_MAX } from '../ui/speed'
 import { formatYears, yearsOf } from '../ui/timeScale'
 import type { FeedRecord } from '../worker/feed'
 import type { SaveSummary } from './format'
@@ -18,6 +19,7 @@ export interface AwayInput {
   summary: SaveSummary
   tally: AwayTally
   stories: readonly { name: string; entry: StoryEntry }[]
+  savedSpeed?: number
 }
 
 export interface AwayNote {
@@ -122,6 +124,9 @@ export function awayNote(input: AwayInput): AwayNote {
     lines.push(`While you were away, ${passed} passed · ${parts.join(' · ')}`)
   } else if (stories.length === 0) {
     lines.push('It waited for you, exactly as you left it.')
+  }
+  if (input.savedSpeed !== undefined && input.savedSpeed > RESUME_SPEED_MAX) {
+    lines.push(`It resumes at ${DEFAULT_SPEED}×, not the ${input.savedSpeed}× you left it at.`)
   }
   const elapsed = input.nowMs - input.savedAt
   const heading = elapsed < MINUTE_MS ? 'Welcome back' : `Welcome back · away ${durationText(elapsed)}`
