@@ -1,9 +1,11 @@
-import type { Camera } from './camera'
+import { smoothstep, type Camera } from './camera'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { nearImage } from './period'
+import { ART_SCALE } from '../config'
 import { MIN_MEMBERS } from '../galaxies/cluster'
+import { LABEL_MIN_RADIUS_PX } from '../galaxies/labels'
 import { GalaxyFrame, type Anchor, type FrameBodies, type GalaxyTrack } from '../galaxies/membership'
 import type { Galaxy } from '../galaxies/tracker'
 
@@ -17,8 +19,11 @@ export const OUTLINE_FLOOR = 0.5
 export const OUTLINE_CEIL = 3
 export const APPEAR_MS = 400
 export const DIM_STRENGTH = 0.4
-export const REACH_STRENGTH = 0.12
-const REACH_STIPPLE = 2
+export const REACH_STRENGTH = 1
+const REACH_STEP = 2
+export const OUTLINE_SHOW_PX = LABEL_MIN_RADIUS_PX
+export const OUTLINE_FULL_PX = 2 * LABEL_MIN_RADIUS_PX
+export const FAR_OUTLINE_DIM = 0.5
 export const REACH_FOCUS_MS = 400
 export const RADIUS_EASE_MS = 500
 export const CENTRE_EASE_MS = 250
@@ -66,6 +71,13 @@ interface Binned {
 
 export function binAngle(bin: number): number {
   return ((bin + 0.5) / OUTLINE_BINS) * TAU - Math.PI
+}
+
+/* Outline opacity: lod is the star LOD (1 at normal zoom, 0 once galaxies are glows); a galaxy's outline also ramps in by its own on-screen size from OUTLINE_SHOW_PX to the label size. */
+export function outlineVisibility(maxRadiusCssPx: number, lod: number): number {
+  const l = Math.min(1, Math.max(0, lod))
+  const size = smoothstep((maxRadiusCssPx - OUTLINE_SHOW_PX) / (OUTLINE_FULL_PX - OUTLINE_SHOW_PX))
+  return Math.max(l, size * (FAR_OUTLINE_DIM + (1 - FAR_OUTLINE_DIM) * l))
 }
 
 export function massOf(g: Galaxy): number {
@@ -465,7 +477,7 @@ export class GalaxyBorders {
     return Math.min(1, Math.max(0, (this.nowMs - outline.bornMs) / APPEAR_MS))
   }
 
-  draw(fb: Framebuffer, camera: Camera, fade: number): void {
+  draw(fb: Framebuffer, camera: Camera, fade: number, lod = 1): void {
     this.stats.length = 0
     if (fade <= 0) {
       return
@@ -476,9 +488,18 @@ export class GalaxyBorders {
         continue
       }
       const appear = fade * this.appearOf(outline)
-      this.drawOutline(fb, camera, track, outline, appear)
-      this.drawReach(fb, camera, outline, appear * outline.focus)
+      const visible = outlineVisibility(this.maxRadiusCss(outline, camera), lod)
+      this.drawOutline(fb, camera, track, outline, appear * visible)
+      this.drawReach(fb, camera, outline, appear * lod * outline.focus)
     }
+  }
+
+  private maxRadiusCss(outline: Outline, camera: Camera): number {
+    let maxShape = 0
+    for (let b = 0; b < OUTLINE_BINS; b++) {
+      maxShape = Math.max(maxShape, outline.shape[b])
+    }
+    return maxShape * camera.zoom * ART_SCALE
   }
 
   private drawOutline(fb: Framebuffer, camera: Camera, track: GalaxyTrack, outline: Outline, fade: number): void {
@@ -574,12 +595,12 @@ export class GalaxyBorders {
     if (cx + maxR < 0 || cx - maxR > camera.viewW || cy + maxR < 0 || cy - maxR > camera.viewH) {
       return
     }
-    const x0 = Math.max(0, Math.floor(cx - maxR)) & ~1
+    const x0 = Math.max(0, Math.floor(cx - maxR))
     const x1 = Math.min(fb.width - 1, Math.ceil(cx + maxR))
-    const y0 = Math.max(0, Math.floor(cy - maxR)) & ~1
+    const y0 = Math.max(0, Math.floor(cy - maxR))
     const y1 = Math.min(fb.height - 1, Math.ceil(cy + maxR))
-    for (let y = y0; y <= y1; y += REACH_STIPPLE) {
-      for (let x = x0; x <= x1; x += REACH_STIPPLE) {
+    for (let y = y0; y <= y1; y += REACH_STEP) {
+      for (let x = x0; x <= x1; x += REACH_STEP) {
         const dx = x + 0.5 - cx
         const dy = y + 0.5 - cy
         const d = Math.hypot(dx, dy)
@@ -594,10 +615,7 @@ export class GalaxyBorders {
           continue
         }
         const fall = 1 - (d - inner) / (outer - inner)
-        const density = strength * REACH_STRENGTH * fall * fall
-        if (density > bayer(x >> 1, y >> 1)) {
-          fb.set(x, y, BORDER_COLOUR)
-        }
+        fb.emit(x, y, BORDER_COLOUR, REACH_STEP * REACH_STEP * strength * REACH_STRENGTH * fall * fall)
       }
     }
   }

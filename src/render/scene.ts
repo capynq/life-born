@@ -69,8 +69,6 @@ export interface SceneState {
 }
 
 const FIRST_LIGHT_STAR_EMIT = 2
-const MEMBER_TINT_STRENGTH = 0.35
-const MEMBER_TINT_RGB: readonly number[] = [0.55, 0.8, 1]
 const BANG_FLASH_EMIT = 2.5
 
 interface ActiveSystem {
@@ -232,6 +230,7 @@ export class SceneRenderer {
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
   private tint: ReadonlySet<number> | undefined
+  private readonly tintMarks: number[] = []
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
   nameSystem: ((sysId: number, starId: number) => SystemSpec) | null = null
@@ -269,6 +268,7 @@ export class SceneRenderer {
     const { fb } = this
     fb.clear(C.void)
     this.tint = state.tint
+    this.tintMarks.length = 0
     const clouds = this.activeClouds()
     if (clouds !== null) {
       clouds.ensure(fb.width, fb.height)
@@ -298,7 +298,7 @@ export class SceneRenderer {
     if (starAlpha < 1 && state.galaxies !== undefined) {
       this.drawGlows(state.galaxies, camera, 1 - starAlpha, clouds, state.redshift)
     }
-    this.borders.draw(fb, camera, galaxyBorderFade(alpha) * starAlpha * (state.borderFade ?? 1))
+    this.borders.draw(fb, camera, galaxyBorderFade(alpha) * (state.borderFade ?? 1), starAlpha)
     this.drawSystemFronts(camera, state, alpha, close)
     if (state.close !== undefined) {
       drawCloseScene(fb, state.close, close)
@@ -331,6 +331,9 @@ export class SceneRenderer {
       this.drawBangFlash(state.opening.bangFlash)
     }
     this.bloom.process(fb, 1)
+    for (let k = 0; k < this.tintMarks.length; k += 2) {
+      fb.set(this.tintMarks[k], this.tintMarks[k + 1], C.ice)
+    }
   }
 
   private drawFirstLight(camera: Camera, pose: FirstLightPose, clouds: CloudLayer | null): void {
@@ -611,8 +614,8 @@ export class SceneRenderer {
           } else {
             drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim)
           }
-          if (this.tint?.has(starId)) {
-            fb.emitRgb(sx, sy, MEMBER_TINT_RGB, MEMBER_TINT_STRENGTH * lod)
+          if (lod >= 1 && this.tint?.has(starId)) {
+            this.tintMarks.push(Math.floor(sx), Math.floor(sy))
           }
           break
         }

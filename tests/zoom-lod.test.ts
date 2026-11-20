@@ -150,7 +150,8 @@ describe('zoom LOD', () => {
     const out: GalaxyLabel[] = []
     layoutGalaxyLabels(galaxies, far, out, undefined, null, [], true)
     expect(out.length).toBe(1)
-    layoutGalaxyLabels(galaxies, far, out, undefined, null, [], false)
+    const tiny = [galaxyAt(0, 0, 0.5, 300, 3000)]
+    layoutGalaxyLabels(tiny, far, out, undefined, null, [], false)
     expect(out.length).toBe(0)
   })
 

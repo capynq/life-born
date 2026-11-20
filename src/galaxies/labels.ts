@@ -4,7 +4,7 @@ import type { Galaxy } from './tracker'
 import type { Anchor } from './membership'
 
 export const GALAXY_LABEL_MAX = 12
-export const LABEL_MIN_RADIUS_PX = 12
+export const LABEL_MIN_RADIUS_PX = 4
 export const LABEL_EDGE_MARGIN_PX = 40
 export const LABEL_FADE_CALLS = 24
 export const LABEL_GAP_PX = 10

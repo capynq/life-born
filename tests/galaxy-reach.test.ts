@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
 import { Framebuffer } from '../src/render/framebuffer'
-import { GalaxyBorders, OUTLINE_BINS, REACH_PERCENTILE, reachProfileOf, tidalRadius } from '../src/render/galaxyBorders'
+import { FAR_OUTLINE_DIM, GalaxyBorders, OUTLINE_BINS, OUTLINE_FULL_PX, OUTLINE_SHOW_PX, outlineVisibility, REACH_PERCENTILE, reachProfileOf, tidalRadius } from '../src/render/galaxyBorders'
 import { memberTintOf, SceneRenderer } from '../src/render/scene'
 import { C } from '../src/render/palette'
 import { nearImage } from '../src/render/period'
@@ -53,6 +53,18 @@ function viewOf(stars: Star[], camX: number, camY: number, period: number): Fram
     id: Uint32Array.from(stars, (s) => s.id),
     mass: Float64Array.from(stars, () => 1),
   }
+}
+
+function haloBeyond(fb: Framebuffer, cx: number, cy: number, radius: number): number {
+  let sum = 0
+  for (let y = 0; y < fb.height; y++) {
+    for (let x = 0; x < fb.width; x++) {
+      if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) > radius + 2) {
+        sum += fb.emissive[(y * fb.width + x) * 3]
+      }
+    }
+  }
+  return sum
 }
 
 function binOf(x: number, y: number): number {
@@ -174,28 +186,16 @@ describe('reach easing and focus', () => {
     const hoverFb = new Framebuffer(800, 600)
     hovered.draw(hoverFb, camera, 1)
 
-    const outsideDisc = (fb: Framebuffer, radius: number, index: number): number => {
-      let n = 0
-      for (let y = 0; y < fb.height; y++) {
-        for (let x = 0; x < fb.width; x++) {
-          const d = Math.hypot(x - 400, y - 300)
-          if (fb.pixels[y * fb.width + x] === index && d > radius + 2) {
-            n++
-          }
-        }
-      }
-      return n
-    }
     expect(idleStat.reachMaxPx).toBeGreaterThan(idleStat.maxRadiusPx + 4)
-    expect(outsideDisc(idleFb, idleStat.maxRadiusPx, C.teal)).toBe(0)
-    expect(outsideDisc(hoverFb, idleStat.maxRadiusPx, C.cyan) + outsideDisc(hoverFb, idleStat.maxRadiusPx, C.teal)).toBeGreaterThan(0)
+    expect(haloBeyond(idleFb, 400, 300, idleStat.maxRadiusPx)).toBe(0)
+    expect(haloBeyond(hoverFb, 400, 300, idleStat.maxRadiusPx)).toBeGreaterThan(0)
 
     const cold = new GalaxyBorders()
     cold.statsEnabled = true
     frame(cold, 0, 1)
     const coldFb = new Framebuffer(800, 600)
     cold.draw(coldFb, camera, 1)
-    expect(outsideDisc(coldFb, idleStat.maxRadiusPx, C.teal) + outsideDisc(coldFb, idleStat.maxRadiusPx, C.cyan)).toBe(0)
+    expect(haloBeyond(coldFb, 400, 300, idleStat.maxRadiusPx)).toBe(0)
   })
 
   test('with the box on, members past the 2-radius gather cut still set the reach and the outer count', () => {
@@ -240,18 +240,7 @@ describe('reach easing and focus', () => {
       const fb = new Framebuffer(800, 600)
       borders.draw(fb, camera, 1)
       const stat = borders.lastStats()[0]
-      const cx = camera.worldToScreenX(0)
-      const cy = camera.worldToScreenY(0)
-      let n = 0
-      for (let y = 0; y < fb.height; y++) {
-        for (let x = 0; x < fb.width; x++) {
-          const d = Math.hypot(x - cx, y - cy)
-          if (fb.pixels[y * fb.width + x] === C.teal && d > stat.maxRadiusPx + 2) {
-            n++
-          }
-        }
-      }
-      return n
+      return haloBeyond(fb, camera.worldToScreenX(0), camera.worldToScreenY(0), stat.maxRadiusPx)
     }
     const base = bandAt(0)
     const shifted = bandAt(1)
@@ -280,6 +269,18 @@ describe('reach easing and focus', () => {
   })
 })
 
+describe('outline visibility from afar', () => {
+  test('outlines are full at normal zoom, appear with their label on screen, and stay dim as galaxies become glows', () => {
+    expect(outlineVisibility(OUTLINE_SHOW_PX / 2, 1)).toBe(1)
+    expect(outlineVisibility(OUTLINE_SHOW_PX / 2, 0)).toBe(0)
+    expect(outlineVisibility(OUTLINE_FULL_PX, 0)).toBeCloseTo(FAR_OUTLINE_DIM, 9)
+    const mid = (OUTLINE_SHOW_PX + OUTLINE_FULL_PX) / 2
+    expect(outlineVisibility(mid, 0)).toBeGreaterThan(0)
+    expect(outlineVisibility(mid, 0)).toBeLessThan(FAR_OUTLINE_DIM)
+    expect(outlineVisibility(OUTLINE_FULL_PX, 0.5)).toBeGreaterThanOrEqual(0.5)
+  })
+})
+
 describe('member tint and card line', () => {
   test('the tint set is the hovered or selected galaxy members only, and absent when nothing is picked', () => {
     const a = galaxyOf(1, diskOf(0, 0, 5, 5, 1), 0, 0)
@@ -295,7 +296,7 @@ describe('member tint and card line', () => {
     expect(tint?.has(100)).toBe(true)
   })
 
-  test('a tinted galaxy brightens its own stars only', () => {
+  test('a tinted galaxy marks its own stars after bloom, leaving the glow unchanged', () => {
     const scene = new SceneRenderer(200, 120, 1)
     const camera = new Camera()
     camera.setView(200, 120)
@@ -318,11 +319,13 @@ describe('member tint and card line', () => {
     const tinted = scene.fb.emissive
     const memberAt = (Math.round(camera.worldToScreenY(0)) * 200 + Math.round(camera.worldToScreenX(20))) * 3
     const otherAt = (Math.round(camera.worldToScreenY(0)) * 200 + Math.round(camera.worldToScreenX(-20))) * 3
-    expect(tinted[memberAt + 2] - plain[memberAt + 2]).toBeGreaterThan(0)
-    expect(tinted[otherAt] - plain[otherAt]).toBe(0)
-    expect(tinted[otherAt + 2] - plain[otherAt + 2]).toBe(0)
+    expect(Array.from(tinted)).toEqual(Array.from(plain))
+    const memberPixel = memberAt / 3
+    const otherPixel = otherAt / 3
+    expect(scene.fb.pixels[memberPixel]).toBe(C.ice)
+    expect(scene.fb.pixels[otherPixel]).not.toBe(C.ice)
     scene.draw(view, camera, base)
-    expect(scene.fb.emissive[memberAt + 2]).toBe(plain[memberAt + 2])
+    expect(scene.fb.pixels[memberPixel]).not.toBe(C.ice)
   })
 
   test('the card shows the outer-halo count in plain words, and nothing when it is unknown', () => {
