@@ -1,0 +1,328 @@
+import { writeFileSync } from 'node:fs'
+import { chromium, type Page } from 'playwright-core'
+import { Kind } from '../src/sim/bodies'
+import { systemOfStar } from '../src/systems/seed'
+
+type Hook = {
+  frame(): { epoch: string } | null
+  simTime(): number
+  setSpeed(rate: number): number
+  bodies(): { id: number; kind: number; sysId: number }[]
+  selectBody(id: number, follow: boolean): boolean
+  selectionState(): { star: number | null; following: boolean; planet: number | null }
+  cameraState(): { flight: string | null; lock: boolean; mode: string; zoom: number; targetScreen: [number, number] | null }
+  galaxies(): { labelShown: boolean }[]
+}
+type Win = Window & { __lifeborn: Hook }
+type Facts = Record<string, unknown>
+type Layers = { closeUp: boolean; following: boolean; selected: boolean; mode: string }
+
+const SEED = 7
+const TIMEOUT = 180_000
+const SAVE_KEY = 'lifeborn.saves'
+
+const argv = process.argv.slice(2)
+const flag = (name: string): string => {
+  const at = argv.indexOf(`--${name}`)
+  const value = at < 0 ? undefined : argv[at + 1]
+  if (value === undefined) {
+    console.error('usage: bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json>')
+    process.exit(2)
+  }
+  return value
+}
+const base = flag('url').replace(/\/$/, '')
+const outFile = flag('out')
+
+const steps: { step: string; facts: Facts }[] = []
+const record = (step: string, facts: Facts): void => {
+  steps.push({ step, facts })
+}
+
+const frames = (page: Page, count = 2): Promise<void> =>
+  page.evaluate(
+    (left) =>
+      new Promise<void>((resolve) => {
+        const tick = (remaining: number): void => {
+          if (remaining === 0) {
+            resolve()
+            return
+          }
+          requestAnimationFrame(() => tick(remaining - 1))
+        }
+        tick(left)
+      }),
+    count,
+  )
+
+const flightEnd = (page: Page): Promise<unknown> =>
+  page.waitForFunction(() => (window as unknown as Win).__lifeborn.cameraState().flight === null, undefined, { timeout: TIMEOUT })
+
+const settle = async (page: Page): Promise<void> => {
+  await flightEnd(page)
+  await frames(page)
+}
+
+const pillPaused = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const pill = document.querySelector<HTMLElement>('.speed-pill')
+    return pill !== null && !pill.hidden
+  })
+
+const waitPaused = (page: Page, paused: boolean): Promise<unknown> =>
+  page.waitForFunction(
+    (want) => {
+      const pill = document.querySelector<HTMLElement>('.speed-pill')
+      return pill !== null && pill.hidden !== want
+    },
+    paused,
+    { timeout: TIMEOUT },
+  )
+
+const labelsOf = (page: Page, selector: string): Promise<string[]> =>
+  page.evaluate((sel) => {
+    const visible = [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => !el.hidden)
+    return visible.map((el) => {
+      const words = (el.textContent ?? '').trim().split(/\s+/)
+      const cut = words.findIndex((word) => /\d/.test(word))
+      return (cut < 0 ? words : words.slice(0, cut)).join(' ')
+    }).filter((label) => label !== '')
+  }, selector)
+
+const linesOf = (page: Page, selector: string): Promise<string[]> =>
+  page.evaluate((sel) => [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => !el.hidden).map((el) => (el.textContent ?? '').trim()), selector)
+
+const panelOpen = (page: Page, selector: string): Promise<boolean> =>
+  page.evaluate((sel) => {
+    const el = document.querySelector<HTMLElement>(sel)
+    return el !== null && el.isConnected && !el.hidden
+  }, selector)
+
+const layersOf = (page: Page): Promise<Layers> =>
+  page.evaluate(() => {
+    const hook = (window as unknown as Win).__lifeborn
+    const sel = hook.selectionState()
+    const cam = hook.cameraState()
+    return { closeUp: cam.mode !== 'system', following: sel.following, selected: sel.star !== null || sel.planet !== null, mode: cam.mode }
+  })
+
+const layerClosed = (before: Layers, after: Layers): string => {
+  if (before.closeUp && !after.closeUp) return 'close-up'
+  if (before.following && !after.following) return 'following'
+  if (before.selected && !after.selected) return 'selection'
+  return 'none'
+}
+
+const kindOf = (page: Page): Promise<string> =>
+  page.evaluate(() => {
+    const sel = (window as unknown as Win).__lifeborn.selectionState()
+    if (sel.planet !== null) return 'planet'
+    return sel.star !== null ? 'star' : 'none'
+  })
+
+const centredOnTarget = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const target = (window as unknown as Win).__lifeborn.cameraState().targetScreen
+    return target !== null && Math.abs(target[0] - innerWidth / 2) < 4 && Math.abs(target[1] - innerHeight / 2) < 4
+  })
+
+const crumbCount = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const nav = document.querySelector<HTMLElement>('nav.breadcrumb')
+    return nav === null || nav.hidden ? 0 : nav.querySelectorAll('.crumb').length
+  })
+
+const cardFirstLines = (page: Page): Promise<string[]> => linesOf(page, '.panel.card .line')
+
+const cardRowKeys = async (page: Page): Promise<string[]> => labelsOf(page, '.panel.card .line')
+
+const zoomBucket = (zoom: number): number => Number(zoom.toPrecision(2))
+
+const fleshed = (text: string): string => text.replace(/\d[\d.,]*/g, '#')
+
+const hasHabitable = (lines: string[]): boolean | null => {
+  const planets = lines.find((line) => line.startsWith('PLANETS'))
+  if (planets === undefined) return null
+  const match = /([\d,.]+) HABITABLE/.exec(planets)
+  return match !== null && Number(match[1].replace(/,/g, '')) > 0
+}
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const pageErrors: string[] = []
+const consoleErrors: string[] = []
+try {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const page = await context.newPage()
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+
+  await page.goto(`${base}/?seed=${SEED}&resume=0`, { waitUntil: 'load' })
+  await page.waitForFunction(() => Boolean((window as unknown as Win).__lifeborn), undefined, { timeout: TIMEOUT })
+  const pre = await page.evaluate(() => ({
+    hint: document.querySelector('.hint-text')?.textContent?.trim() ?? null,
+    dormant: document.querySelector('.controls')?.classList.contains('is-dormant') ?? null,
+    toolbar: [...document.querySelectorAll<HTMLButtonElement>('.controls button')].map((button) => ({
+      label: button.getAttribute('aria-label') ?? button.title,
+      disabled: button.disabled,
+    })),
+  }))
+  record('pre-bang', pre)
+
+  await page.waitForFunction(() => (window as unknown as Win).__lifeborn.frame() !== null, undefined, { timeout: TIMEOUT })
+  const epochBefore = await page.evaluate(() => (window as unknown as Win).__lifeborn.frame()?.epoch ?? null)
+  const bangAt = Date.now()
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => (window as unknown as Win).__lifeborn.frame()?.epoch !== 'singularity', undefined, { timeout: TIMEOUT })
+  const epochAfter = await page.evaluate(() => (window as unknown as Win).__lifeborn.frame()?.epoch ?? null)
+  record('bang', { epochBefore, epochChanged: epochAfter !== epochBefore, leftSingularity: epochAfter !== 'singularity' })
+
+  await page.waitForTimeout(Math.max(0, 500 - (Date.now() - bangAt)))
+  await page.keyboard.press('Space')
+  await frames(page, 4)
+  const pausedAt05 = await pillPaused(page)
+  await page.waitForTimeout(Math.max(0, 3000 - (Date.now() - bangAt)))
+  await page.keyboard.press('Space')
+  await waitPaused(page, true)
+  const pausedAt3 = await pillPaused(page)
+  await page.keyboard.press('Space')
+  await waitPaused(page, false)
+  record('bang-space-lock', { pausedAfterSpaceAt0_5s: pausedAt05, pausedAfterSpaceAt3s: pausedAt3, pausedAfterSecondSpace: await pillPaused(page) })
+
+  await page.evaluate(() => (window as unknown as Win).__lifeborn.setSpeed(16))
+  await page.waitForFunction(() => (window as unknown as Win).__lifeborn.simTime() >= 120, undefined, { timeout: TIMEOUT })
+  await page.keyboard.press('Space')
+  await waitPaused(page, true)
+  const hudLabels = await labelsOf(page, '.hud .line')
+  const hudText = await linesOf(page, '.hud .line')
+  record('run', {
+    hudLabels,
+    planetsHabitableGt0: hasHabitable(hudText),
+    dockSpeed: await page.evaluate(() => document.querySelector('.controls .speed')?.textContent ?? null),
+  })
+
+  const bodies = await page.evaluate(() => (window as unknown as Win).__lifeborn.bodies())
+  const star = bodies.find((body) => body.kind === Kind.Star && systemOfStar(SEED, body.sysId >= 0 ? body.sysId : body.id).planets.length > 0)
+  if (star === undefined) throw new Error('no star with planets at the trace point')
+  await page.evaluate((id) => (window as unknown as Win).__lifeborn.selectBody(id, false), star.id)
+  await settle(page)
+  record('select-star', {
+    selectionKind: await kindOf(page),
+    cardRowKeys: await cardRowKeys(page),
+    following: (await layersOf(page)).following,
+    targetCentred: await centredOnTarget(page),
+  })
+
+  await page.keyboard.press('n')
+  await settle(page)
+  const firstLines = await cardFirstLines(page)
+  record('next-world', {
+    selectionKind: await kindOf(page),
+    habitableOrColdLine: firstLines.slice(0, 3).some((line) => line.includes('HABITABLE') || line.includes('COLD WORLD')),
+    targetCentred: await centredOnTarget(page),
+    crumbSegments: await crumbCount(page),
+  })
+
+  await page.keyboard.press('Enter')
+  await settle(page)
+  const dived = await page.evaluate(() => {
+    const cam = (window as unknown as Win).__lifeborn.cameraState()
+    return { lock: cam.lock, mode: cam.mode }
+  })
+  record('dive', { ...dived, crumbSegments: await crumbCount(page) })
+
+  const escapes: Facts[] = []
+  for (let press = 1; press <= 6; press++) {
+    const before = await layersOf(page)
+    if (!before.selected && !before.closeUp && !before.following) break
+    await page.keyboard.press('Escape')
+    await settle(page)
+    const after = await layersOf(page)
+    escapes.push({ press, closed: layerClosed(before, after), mode: after.mode, following: after.following, selected: after.selected })
+    if (!after.selected) break
+  }
+  record('escape-stack', { presses: escapes, nothingSelected: !(await layersOf(page)).selected })
+
+  await page.keyboard.press('0')
+  await settle(page)
+  const reset = await page.evaluate(() => {
+    const hook = (window as unknown as Win).__lifeborn
+    return { labelOnScreen: hook.galaxies().some((galaxy) => galaxy.labelShown), zoom: hook.cameraState().zoom }
+  })
+  record('reset-view', { labelOnScreen: reset.labelOnScreen, zoomBucket: zoomBucket(reset.zoom) })
+
+  await page.keyboard.press('Space')
+  await waitPaused(page, false)
+  const runningBeforeHelp = !(await pillPaused(page))
+  await page.keyboard.press('h')
+  await frames(page)
+  const helpOpen = await panelOpen(page, '.panel.help')
+  const startHere = await page.evaluate(() => {
+    const node = document.querySelector<HTMLElement>('.help-start')
+    return node !== null && node.getClientRects().length > 0
+  })
+  const pausedInHelp = await pillPaused(page)
+  await page.keyboard.press('Escape')
+  await frames(page)
+  record('panels-help', { runningBeforeHelp, helpOpen, startHereVisible: startHere, pausedInHelp, closedByEscape: !(await panelOpen(page, '.panel.help')), resumedAfterEscape: !(await pillPaused(page)) })
+
+  await page.keyboard.press('t')
+  await frames(page)
+  record('panels-calendar', { calendarOpen: await panelOpen(page, '.panel.calendar') })
+
+  await page.keyboard.press(',')
+  await frames(page)
+  record('panels-settings', { settingsOpen: await panelOpen(page, '.panel.settings'), calendarClosed: !(await panelOpen(page, '.panel.calendar')) })
+  await page.keyboard.press('Escape')
+  await frames(page)
+  const anyOpen = async (): Promise<boolean> =>
+    (await panelOpen(page, '.panel.help')) || (await panelOpen(page, '.panel.calendar')) || (await panelOpen(page, '.panel.feed')) || (await panelOpen(page, '.panel.settings'))
+  record('panels-escape', { allClosed: !(await anyOpen()) })
+
+  await page.keyboard.press('l')
+  await frames(page)
+  const badgeHidden = await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="eventLog"] .badge')?.hidden ?? null)
+  record('panels-log', { logOpen: await panelOpen(page, '.panel.feed'), badgeCleared: badgeHidden })
+  await page.keyboard.press('l')
+  await frames(page)
+  record('panels-log-close', { logOpen: await panelOpen(page, '.panel.feed') })
+
+  const savedBefore = await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await page.waitForFunction(
+    (prev) => localStorage.getItem('lifeborn.saves') !== prev,
+    savedBefore,
+    { timeout: TIMEOUT },
+  )
+  record('save', { saved: true })
+
+  await page.goto(`${base}/?seed=${SEED}`, { waitUntil: 'load' })
+  await page.waitForSelector('.welcome-panel', { timeout: TIMEOUT })
+  const welcome = await page.evaluate(() => ({
+    heading: document.querySelector('.welcome-panel .title')?.textContent ?? '',
+    lines: [...document.querySelectorAll('.welcome-panel .welcome-line')].map((line) => line.textContent ?? ''),
+    primary: document.querySelector('.welcome-primary')?.textContent ?? '',
+  }))
+  record('resume-welcome', { shown: true, heading: fleshed(welcome.heading), lines: welcome.lines.map(fleshed), primary: welcome.primary })
+
+  await page.click('.welcome-primary')
+  await page.waitForFunction(
+    () => !document.querySelector('.welcome') && (window as unknown as Win).__lifeborn.frame() !== null,
+    undefined,
+    { timeout: TIMEOUT },
+  )
+  await settle(page)
+  record('resume-continue', {
+    selectionKind: await kindOf(page),
+    paused: await pillPaused(page),
+    dockSpeed: await page.evaluate(() => document.querySelector('.controls .speed')?.textContent ?? null),
+  })
+
+  record('errors', { pageErrors, consoleErrors })
+} finally {
+  await browser.close()
+}
+
+writeFileSync(outFile, `${JSON.stringify({ seed: SEED, steps }, null, 2)}\n`)
+console.log(`wrote ${outFile} (${steps.length} steps)`)
