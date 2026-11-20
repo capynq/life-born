@@ -9,7 +9,7 @@ const SCAN_DIRS = ['src', 'scripts']
 const LIMIT = 500
 
 const OVER_LIMIT: Record<string, number> = {
-  'src/main.ts': 2817,
+  'src/main.ts': 2809,
   'scripts/tune.ts': 2036,
   'src/sim/barnesHut.ts': 1304,
   'scripts/disc-probe.ts': 1202,

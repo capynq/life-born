@@ -64,9 +64,9 @@ import { requireCanvas, requireElement } from './ui/dom'
 import { effectsFor, FAST_EFFECT_SPEED, MEMORY_S, type EffectContext } from './render/effects'
 import { HabitabilityCache, HabitableHold, NO_HABITABLE_NOW, NO_HABITABLE_WORLDS, ONLY_HABITABLE_WORLD, OverlayPrefs, WorldCycle, habitabilityLight, habitabilityLostNote, isHabitable, summarizeStar, worldKey, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
-import { onMotionChange, reducedMotion } from './ui/motion'
-import { SettingsPanel, loadSettings, nebulaeOf, selectGasOf, updateSettings, type SaveControls } from './ui/settings'
-import { setTwinkleStill } from './render/stars'
+import { reducedMotion } from './ui/motion'
+import { loadSettings, nebulaeOf, selectGasOf, updateSettings } from './ui/settings'
+import { SettingsUi } from './app/settingsWiring'
 import { cardLines, endedStatusText, galaxyCardLines, galaxyHistory, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type GalaxyHistory, type HaloFacts } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
 import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
@@ -386,7 +386,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       closeButtonPress()
     },
     onToggleClouds: () => {
-      setClouds(!cloudsOn)
+      settingsUi.setClouds(!settingsUi.clouds)
     },
     onBack: () => {
       if (selection.id !== null) {
@@ -637,7 +637,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   let closeGoal: CloseBody | null = null
   let closeGoalStop: Stop = 'system'
   let closeTurn = 0
-  let cloudsOn = loadSettings(storage).clouds
   const closeFixed = { x: 0, y: 0 }
   const focusAt = { x: 0, y: 0 }
   const closeGlide = new CloseGlide()
@@ -659,10 +658,6 @@ let lastCameraSig = ''
   })
   const onCloseupBlocked = (): void => {
     closeHints.fire('wheelBlocked')
-  }
-  const setClouds = (on: boolean): void => {
-    cloudsOn = on
-    updateSettings(storage, { clouds: on })
   }
   const setQuiet = (on: boolean): void => {
     quietOn = on
@@ -718,31 +713,28 @@ let lastCameraSig = ''
     glide.cancel()
     closeGlide.cancel()
   }
-  onMotionChange((reduced) => {
-    ui.classList.toggle('reduce-motion', reduced)
-    bangFx.setReducedMotion(reduced)
-    glide.setInstant(reduced)
-    closeGlide.setInstant(reduced)
-    setTwinkleStill(reduced)
-  })
-  const saveControls: SaveControls = {
-    autosave: { get: () => persist.autosaveOn, set: (on) => persist.setAutosave(on) },
-    status: () => persist.status(),
-    forget: () => persist.forget(),
-  }
-  const settingsPanel = new SettingsPanel(
+  const settingsUi = new SettingsUi({
     ui,
     storage,
-    { get: () => hud.stats, set: (on) => hud.setStats(on) },
-    () => ui.querySelector<HTMLElement>('[data-action="settings"]'),
-    { get: () => quietOn, set: setQuiet },
     tips,
-    saveControls,
-  )
-  settingsPanel.onChange = (settings) => {
-    scene.cloudLevel = nebulaeOf(settings)
-    selectGasOn = selectGasOf(settings)
-  }
+    stats: { get: () => hud.stats, set: (on) => hud.setStats(on) },
+    quiet: { get: () => quietOn, set: setQuiet },
+    saves: persist,
+    motion: {
+      bang: (reduced) => {
+        bangFx.setReducedMotion(reduced)
+      },
+      flights: (reduced) => {
+        glide.setInstant(reduced)
+        closeGlide.setInstant(reduced)
+      },
+    },
+    applied: (settings) => {
+      scene.cloudLevel = nebulaeOf(settings)
+      selectGasOn = selectGasOf(settings)
+    },
+  })
+  const settingsPanel = settingsUi.panel
 
   const selectedStarIndex = (): number => {
     const frame = client.latest
@@ -1165,7 +1157,7 @@ let lastCameraSig = ''
       viewW: camera.viewW,
       viewH: camera.viewH,
       viewLon: closeTurn,
-      clouds: cloudsOn,
+      clouds: settingsUi.clouds,
       pair: pairAt(params.seed, frame, at, starId),
     })
   }
@@ -1762,7 +1754,7 @@ let lastCameraSig = ''
         backOutStep()
         break
       case 'clouds':
-        setClouds(!cloudsOn)
+        settingsUi.setClouds(!settingsUi.clouds)
         break
       case 'help': floating.toggle('help'); break
       case 'planetOverlay':
@@ -2415,7 +2407,7 @@ let lastCameraSig = ''
             )
           }
           const stopNow = currentStop()
-          card.setCloseUp({ ...closeButtonFor(stopNow), inClose: stopNow === 'close', clouds: cloudsOn && planetSel.moon === null })
+          card.setCloseUp({ ...closeButtonFor(stopNow), inClose: stopNow === 'close', clouds: settingsUi.clouds && planetSel.moon === null })
           card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), planetSel.index, planetInfo.tempK)
           drawnOffsetInto(portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
           if (!inCloseLock()) {
