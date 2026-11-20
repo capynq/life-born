@@ -138,6 +138,10 @@ export class EventFeed {
     return this.open
   }
 
+  close(): void {
+    this.setOpen(false)
+  }
+
   setOpen(open: boolean): void {
     this.open = open
     this.root.hidden = !open

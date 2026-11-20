@@ -6,6 +6,7 @@ import { formatYears, formatYearsShort, yearsOf } from './timeScale'
 export const YOUR_STARS_KEY = 'lifeborn.yourStars'
 export const YOUR_STARS_EMPTY = 'No stars of yours yet. Rename a star to adopt it.'
 const YOUR_STARS_TITLE = 'Your stars'
+export const ADOPT_EXPLAINER = 'Renaming a star adopts it: its story is kept here, and you can rename it again later'
 const HOLDER_ENDINGS: ReadonlySet<EndKind> = new Set<EndKind>(['mergedInto', 'swallowed', 'torn'])
 const ENDING_PHRASE: Record<EndKind, string> = {
   mergedInto: 'merged into',
@@ -83,7 +84,8 @@ export class YourStars {
     this.panel = element('div', 'ys-panel')
     this.list = element('ol', 'ys-list')
     this.empty = element('p', 'ys-empty', YOUR_STARS_EMPTY)
-    this.panel.append(this.list, this.empty)
+    const explainer = element('p', 'ys-explain', ADOPT_EXPLAINER)
+    this.panel.append(explainer, this.list, this.empty)
     this.node.append(this.head, this.panel)
     this.paintOpen()
   }

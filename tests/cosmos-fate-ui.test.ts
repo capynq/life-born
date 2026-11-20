@@ -270,6 +270,6 @@ describe('cosmos off is unchanged', () => {
   })
 
   test('the HUD scale line keeps its readout when no fate note is given', () => {
-    expect(scaleReadout(2.5)).toBe('Space ×2.5 since the beginning')
+    expect(scaleReadout(2.5)).toBe('Space ×2.5')
   })
 })

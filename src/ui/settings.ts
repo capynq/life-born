@@ -44,7 +44,10 @@ const SCALE_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
   [1.25, '1.25×'],
   [1.5, '1.5×'],
 ])
-const MOTION_LABELS: Record<MotionSetting, string> = { auto: 'Auto', on: 'On', off: 'Off' }
+const MOTION_LABELS: Record<MotionSetting, string> = { auto: 'System', on: 'Yes', off: 'No' }
+const NEBULAE_HELP = 'How strong the see-through haze of gas and nebulae looks'
+const SELECT_GAS_HELP = 'On lets you hover and click gas clouds; off lets clicks pass through them'
+const COPY_LINK_HELP = 'Copies a link that reopens this exact universe'
 const NOTE_HOLD_MS = 2000
 const NOTE_FADE_MS = 400
 const COPY_NOTE_MS = 1500
@@ -206,6 +209,7 @@ export class SettingsPanel {
     this.open = false
     this.panel.hidden = true
     this.anchor = null
+    this.tips?.clear()
     document.removeEventListener('pointerdown', this.onPointer, true)
   }
 
@@ -254,15 +258,13 @@ export class SettingsPanel {
     const rect = this.anchor?.getBoundingClientRect()
     if (rect === undefined || rect.width === 0) {
       this.panel.style.right = ''
-      this.panel.style.bottom = ''
       return
     }
     this.panel.style.right = `${Math.max(0, window.innerWidth - rect.right)}px`
-    const scale = uiScaleOf(getComputedStyle(this.root).getPropertyValue('--ui-scale'))
-    this.panel.style.bottom = `${Math.max(0, window.innerHeight - rect.top + anchorGapPx(scale))}px`
   }
 
   private render(): void {
+    this.tips?.clear()
     const head = element('div', 'card-head')
     const close = iconButton('close', 'Close settings (Esc)')
     close.addEventListener('click', () => {
@@ -280,14 +282,24 @@ export class SettingsPanel {
         attachElementTip(this.tips, button)
       }
     }
-    const rows = [this.row('UI scale', scales), this.row('Hide UI', hide), this.row('Reduced motion', motion), this.row('Nebulae', nebulae), this.selectGasRow()]
+    const look = [this.row('UI scale', scales), this.row('Nebulae', nebulae, NEBULAE_HELP), this.row('Hide UI', hide)]
+    const comfort = [this.row('Reduce motion', motion)]
     if (this.quiet !== null) {
-      rows.push(this.quietRow(this.quiet))
+      comfort.push(this.quietRow(this.quiet))
     }
-    if (this.saves !== null) {
-      rows.push(this.autosaveRow(this.saves))
-    }
-    this.panel.replaceChildren(head, ...rows, this.row('Stats', stats), this.row('Link', this.copyRow()))
+    const saves = this.saves !== null ? [this.autosaveRow(this.saves)] : []
+    const advanced = [this.selectGasRow(), this.row('Stats', stats)]
+    this.panel.replaceChildren(
+      head,
+      ...this.group('Look', look),
+      ...this.group('Comfort', comfort),
+      ...this.group('Saves', [...saves, this.row('Copy link', this.copyRow(), COPY_LINK_HELP)]),
+      ...this.group('Advanced', advanced),
+    )
+  }
+
+  private group(title: string, rows: HTMLElement[]): HTMLElement[] {
+    return [element('div', 'settings-group', title), ...rows]
   }
 
   private autosaveRow(saves: SaveControls): HTMLElement {
@@ -319,11 +331,14 @@ export class SettingsPanel {
     this.render()
   }
 
-  private row(label: string, control: HTMLElement): HTMLElement {
+  private row(label: string, control: HTMLElement, help?: string): HTMLElement {
     const wrap = element('div', 'settings-row')
     const holder = element('div', 'settings-seg')
     holder.append(control)
     wrap.append(element('div', 'settings-label', label), holder)
+    if (help !== undefined) {
+      wrap.append(element('div', 'settings-help', help))
+    }
     return wrap
   }
 
@@ -339,7 +354,7 @@ export class SettingsPanel {
         attachElementTip(this.tips, button)
       }
     }
-    return this.row('Select gas clouds', group)
+    return this.row('Select gas clouds', group, SELECT_GAS_HELP)
   }
 
   private setSelectGas(on: boolean): void {
@@ -391,7 +406,7 @@ export class SettingsPanel {
     const group = element('div', 'settings-seg')
     const status = element('span', 'settings-copy')
     group.append(
-      this.actionButton('Copy link', () => {
+      this.actionButton('Copy', () => {
         this.copyLink(status)
       }),
       status,

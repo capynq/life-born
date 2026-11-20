@@ -31,7 +31,7 @@ const AUTO_ADVANCE_MS = 20000
 const HOLD_AFTER_BANG_MS = 4000
 
 const STEPS: readonly Step[] = [
-  { hint: 'Click the Singularity to begin', completes: ['bang'], autoAdvance: false, needsFirstStar: false },
+  { hint: 'Click the Singularity, or press Space, to begin', completes: ['bang'], autoAdvance: false, needsFirstStar: false },
   {
     hint: 'Drag to pan · scroll or pinch to zoom',
     completes: ['panned', 'zoomed'],

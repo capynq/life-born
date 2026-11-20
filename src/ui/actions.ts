@@ -46,10 +46,19 @@ export interface EscapeState {
   following: boolean
   settingsOpen?: boolean
   uiHidden?: boolean
+  calendarOpen?: boolean
   closeUp?: boolean
 }
 
-export type EscapeStep = 'closeSettings' | 'showUi' | 'closeHelp' | 'closeLog' | 'leaveCloseUp' | 'stopFollowing' | 'deselect'
+export type EscapeStep =
+  | 'closeSettings'
+  | 'showUi'
+  | 'closeHelp'
+  | 'closeCalendar'
+  | 'closeLog'
+  | 'leaveCloseUp'
+  | 'stopFollowing'
+  | 'deselect'
 
 export function escapeStep(state: EscapeState): EscapeStep {
   if (state.settingsOpen) {
@@ -60,6 +69,9 @@ export function escapeStep(state: EscapeState): EscapeStep {
   }
   if (state.helpOpen) {
     return 'closeHelp'
+  }
+  if (state.calendarOpen) {
+    return 'closeCalendar'
   }
   if (state.logOpen) {
     return 'closeLog'

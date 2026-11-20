@@ -4,12 +4,23 @@ import { element, iconButton } from './dom'
 
 export interface HelpHandlers {
   onShowTips(): void
+  onOpen?(): void
+  onClose?(): void
 }
 
 interface Entry {
   keys: string
   text: string
 }
+
+export const START_HERE: readonly Entry[] = [
+  { keys: 'Space', text: 'pause or resume · before the Big Bang, starts it' },
+  { keys: '[ and ]', text: 'slower and faster' },
+  { keys: 'Click', text: 'select a body' },
+  { keys: 'N', text: 'jump to the next habitable world' },
+  { keys: 'Enter', text: 'dive in: step closer to the selected star' },
+  { keys: 'Esc', text: 'back out one layer' },
+]
 
 export type ControlGroupId = 'move' | 'select' | 'time' | 'planets' | 'view'
 
@@ -68,7 +79,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'Q', text: 'quiet: hides pop-ups and the hint line, the log keeps recording · the same switch is in settings' },
       { keys: 'I', text: 'stats: show or hide the counters' },
       { keys: 'H or ?', text: 'this help · other keys wait while it is open' },
-      { keys: 'Esc', text: 'close the top layer: help, then the log, then stop following, then deselect' },
+      { keys: 'Esc', text: 'closes one layer at a time: settings, hidden UI, help, calendar, log, close-up, stop following, then deselect' },
     ],
   },
 ]
@@ -292,6 +303,8 @@ export class HelpOverlay {
   private readonly panel: HTMLElement
   private readonly closeButton: HTMLButtonElement
   private readonly storage: Storage | null
+  private readonly handlers: HelpHandlers
+  private readonly paints = new Map<string, () => void>()
   private groupState: HelpGroupState = {}
   private opener: HTMLElement | null = null
   private open = false
@@ -310,6 +323,7 @@ export class HelpOverlay {
   constructor(parent: HTMLElement, handlers: HelpHandlers, cosmos = false, storage: Storage | null = viewerStorage()) {
     this.parent = parent
     this.storage = storage
+    this.handlers = handlers
     this.root = element('div', 'modal')
     this.root.addEventListener('click', (event) => {
       if (event.target === this.root) {
@@ -340,15 +354,22 @@ export class HelpOverlay {
     for (const group of CONTROL_GROUPS) {
       bodies[group.id] = () => this.controlRows(group.entries)
     }
-    this.panel.append(head, ...ids.map((id) => this.section(id, bodies[id]())))
+    const start = element('section', 'help-start')
+    start.append(element('h3', 'help-start-title', 'Start here'), this.controlRows(START_HERE))
+    this.panel.append(head, start, ...ids.map((id) => this.section(id, bodies[id]())))
 
     const footer = element('div', 'card-actions')
+    const expand = element('button', 'btn-text', 'Expand all')
+    expand.type = 'button'
+    expand.addEventListener('click', () => {
+      this.expandAll()
+    })
     const tips = element('button', 'btn-text', 'Show tips again')
     tips.type = 'button'
     tips.addEventListener('click', () => {
       handlers.onShowTips()
     })
-    footer.append(tips)
+    footer.append(expand, tips)
     this.panel.append(footer)
 
     this.root.append(this.panel)
@@ -378,14 +399,24 @@ export class HelpOverlay {
     if (opener !== null && opener.isConnected) {
       opener.focus({ preventScroll: true })
     }
+    this.handlers.onClose?.()
   }
 
   private show(): void {
     this.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     this.open = true
+    this.handlers.onOpen?.()
     this.parent.append(this.root)
     document.addEventListener('keydown', this.onKey, true)
     this.closeButton.focus({ preventScroll: true })
+  }
+
+  private expandAll(): void {
+    this.groupState = Object.fromEntries(Object.keys(this.groupState).map((id) => [id, true]))
+    writeHelpGroupState(this.storage, this.groupState)
+    for (const paint of this.paints.values()) {
+      paint()
+    }
   }
 
   private section(id: HelpGroupId, body: HTMLElement): HTMLElement {
@@ -407,6 +438,7 @@ export class HelpOverlay {
       chevron.textContent = view.chevron
       body.hidden = view.hidden
     }
+    this.paints.set(id, paint)
     const flip = (): void => {
       this.groupState = toggleHelpGroup(this.groupState, id)
       writeHelpGroupState(this.storage, this.groupState)

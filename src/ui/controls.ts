@@ -17,10 +17,14 @@ export interface ControlState {
   canNext: boolean
   ended?: boolean
   calendarOpen?: boolean
+  dormant?: boolean
 }
 
 const NO_HABITABLE_TIP = 'No habitable worlds yet'
-const RESET_TIP = 'Reset speed to 1x (\\)'
+const SLOWEST_TIP = 'Already at the slowest speed'
+const FASTEST_TIP = 'Already at the fastest speed'
+const AT_ONE_TIP = 'Already at 1x'
+const DIVE_BLOCKED_TIP = 'Select a star with planets first'
 const THUMB_PX = 8
 const FRACTION_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
   [0.25, '¼x'],
@@ -63,7 +67,14 @@ export function sliderValueText(rate: number): string {
 }
 
 export function lagTip(effective: number, requested: number): string {
-  return `Running at ${rateLabel(effective)} · your computer can't keep up with ${rateLabel(requested)}`
+  return `This device can't keep up with ${rateLabel(requested)}, so the universe runs at ${rateLabel(effective)}`
+}
+
+function group(id: string, ...nodes: HTMLElement[]): HTMLDivElement {
+  const wrap = element('div', 'controls-group')
+  wrap.dataset.group = id
+  wrap.append(...nodes)
+  return wrap
 }
 
 function stopLeft(fraction: number): string {
@@ -89,6 +100,7 @@ export class ControlBar {
   private readonly lagMarker: HTMLSpanElement
   private readonly tips: TipLayer
   private readonly pill: HTMLButtonElement
+  private readonly root: HTMLElement
   private paused: boolean | null = null
   private nextAvailable: boolean | null = null
 
@@ -123,7 +135,7 @@ export class ControlBar {
 
     this.fasterButton = this.bind('faster', 'faster', dispatch)
     this.resetButton = iconButton('resetSpeed', ACTION_LABELS.resetSpeed.label, 'btn speed-reset')
-    this.resetButton.dataset.tip = RESET_TIP
+    this.decorate(this.resetButton, ACTION_LABELS.resetSpeed.label, 'resetSpeed')
     attachElementTip(this.tips, this.resetButton)
     this.resetButton.addEventListener('click', () => {
       dispatch('resetSpeed')
@@ -148,25 +160,11 @@ export class ControlBar {
     const settings = this.bind('settings', 'gear', dispatch)
     const help = this.bind('help', 'help', dispatch)
 
+    this.root = root
     root.append(
-      this.playButton,
-      this.slowerButton,
-      this.speedText,
-      this.track,
-      this.fasterButton,
-      this.resetButton,
-      this.darkButton,
-      this.overlayButton,
-      zoomOut,
-      zoomIn,
-      this.diveButton,
-      this.nextWorldButton,
-      reset,
-      this.feedButton,
-      this.starsButton,
-      this.calendarButton,
-      settings,
-      help,
+      group('time', this.playButton, this.slowerButton, this.speedText, this.track, this.fasterButton, this.resetButton),
+      group('view', this.darkButton, this.overlayButton, zoomOut, zoomIn, this.diveButton, this.nextWorldButton, reset),
+      group('panels', this.feedButton, this.starsButton, this.calendarButton, settings, help),
     )
 
     this.pill = element('button', 'speed-pill', 'PAUSED')
@@ -187,9 +185,11 @@ export class ControlBar {
       this.decorate(this.playButton, state.paused ? 'Play' : ACTION_LABELS.pause.label, 'pause')
       this.pill.hidden = !state.paused
     }
-    setText(this.speedText, rateLabel(state.speed))
     const lagging = state.lagging && !state.paused && state.ended !== true
+    setText(this.speedText, lagging ? `${rateLabel(state.speed)} · running at ${rateLabel(state.effective)}` : rateLabel(state.speed))
     this.speedText.classList.toggle('lagging', lagging)
+    this.speedText.classList.toggle('is-paused', state.paused)
+    this.root.classList.toggle('is-dormant', state.dormant === true)
     this.lagMarker.hidden = !lagging
     if (lagging) {
       this.lagMarker.style.left = stopLeft(rateFraction(state.effective))
@@ -208,10 +208,10 @@ export class ControlBar {
     const ended = state.ended === true
     this.slider.disabled = ended
     this.track.classList.toggle('is-ended', ended)
-    this.resetButton.disabled = resetDisabled(state.speed)
-    this.slowerButton.disabled = !state.canSlower
-    this.fasterButton.disabled = !state.canFaster
-    this.diveButton.disabled = !state.canDive
+    this.gate(this.resetButton, 'resetSpeed', resetDisabled(state.speed), AT_ONE_TIP)
+    this.gate(this.slowerButton, 'slower', !state.canSlower, SLOWEST_TIP)
+    this.gate(this.fasterButton, 'faster', !state.canFaster, FASTEST_TIP)
+    this.gate(this.diveButton, 'diveIn', !state.canDive, DIVE_BLOCKED_TIP)
     if (this.nextAvailable !== state.canNext) {
       this.nextAvailable = state.canNext
       this.nextWorldButton.disabled = !state.canNext
@@ -253,5 +253,15 @@ export class ControlBar {
     button.setAttribute('aria-label', label)
     button.dataset.tip = `${label} — ${ACTION_LABELS[action].hotkey}`
     refreshElementTip(this.tips, button)
+  }
+
+  private gate(button: HTMLButtonElement, action: Action, blocked: boolean, reason: string): void {
+    button.disabled = blocked
+    const { label, hotkey } = ACTION_LABELS[action]
+    const tip = blocked ? `${label} — ${hotkey} · ${reason}` : `${label} — ${hotkey}`
+    if (button.dataset.tip !== tip) {
+      button.dataset.tip = tip
+      refreshElementTip(this.tips, button)
+    }
   }
 }

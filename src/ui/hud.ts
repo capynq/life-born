@@ -31,15 +31,16 @@ const STATS_ON = 'on'
 const STATS_OFF = 'off'
 const UPDATE_INTERVAL_MS = 250
 const SAVED_FLASH_MS = 2000
+const SAVED_FADE_MS = 500
 const DUST_FLASH_MS = 1500
 const SCALE_INTERVAL_MS = 1000
-export const SCALE_TIP = 'How much space has stretched since the Big Bang'
+export const SCALE_TIP = 'How much the universe has stretched since the Big Bang'
 
 export function scaleReadout(scale: number, note?: string): string {
   if (note !== undefined) {
     return `Space ×${scale.toFixed(1)} · ${note}`
   }
-  return `Space ×${scale.toFixed(1)} since the beginning`
+  return `Space ×${scale.toFixed(1)}`
 }
 
 function element(className: string): HTMLDivElement {
@@ -133,6 +134,7 @@ export class Hud {
   private readonly speed: HTMLDivElement
   private readonly perf: HTMLDivElement
   private readonly dark: HTMLDivElement
+  private readonly debugHead: HTMLDivElement
   private readonly debugLines: HTMLDivElement[]
   private readonly store: KeyValueStorage
   private statsOn: boolean
@@ -142,6 +144,7 @@ export class Hud {
   private spaceWritten = Number.NEGATIVE_INFINITY
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
   private savedFlashTimer: ReturnType<typeof setTimeout> | null = null
+  private savedFadeTimer: ReturnType<typeof setTimeout> | null = null
   private readonly lag = new SpeedLag()
   private readonly eraLatch = new EraLatch()
 
@@ -164,14 +167,19 @@ export class Hud {
     this.speed = element('line')
     this.perf = element('line')
     this.dark = element('line')
-    this.saved = element('line')
+    this.debugHead = element('line')
+    this.debugHead.textContent = 'Debug stats'
+    this.saved = element('line saved')
+    const pip = document.createElement('span')
+    pip.className = 'saved-pip'
+    this.saved.append(pip, 'Saved')
     this.saved.hidden = true
     this.space = cosmos ? element('line') : null
     if (this.space !== null) {
       this.space.hidden = true
       this.space.dataset.tip = SCALE_TIP
     }
-    this.debugLines = [this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
+    this.debugLines = [this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
     panel.append(
       title,
       this.clock,
@@ -180,6 +188,7 @@ export class Hud {
       this.planets,
       this.galaxies,
       this.speed,
+      this.debugHead,
       this.bodies,
       this.dust,
       this.remnants,
@@ -225,7 +234,7 @@ export class Hud {
     this.stars.hidden = !started
     this.planets.hidden = !started
     this.galaxies.hidden = !started
-    this.speed.hidden = !started
+    this.speed.hidden = !started || info.ended !== true
     this.clock.textContent = `AGE ${formatYears(yearsOf(info.time))}`
     this.clock.dataset.ageSeconds = String(info.time)
     if (started) {
@@ -273,14 +282,22 @@ export class Hud {
   }
 
   flashSaved(): void {
-    this.saved.textContent = 'saved'
     this.saved.hidden = false
+    this.saved.classList.remove('is-fading')
     if (this.savedFlashTimer !== null) {
       clearTimeout(this.savedFlashTimer)
     }
+    if (this.savedFadeTimer !== null) {
+      clearTimeout(this.savedFadeTimer)
+    }
     this.savedFlashTimer = setTimeout(() => {
-      this.saved.hidden = true
+      this.saved.classList.add('is-fading')
       this.savedFlashTimer = null
+      this.savedFadeTimer = setTimeout(() => {
+        this.saved.hidden = true
+        this.saved.classList.remove('is-fading')
+        this.savedFadeTimer = null
+      }, SAVED_FADE_MS)
     }, SAVED_FLASH_MS)
   }
 }

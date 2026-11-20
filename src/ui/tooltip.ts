@@ -91,6 +91,10 @@ export class TipLayer {
     if (this.owner !== owner) {
       return
     }
+    this.clear()
+  }
+
+  clear(): void {
     this.owner = null
     this.node.hidden = true
   }
@@ -123,7 +127,24 @@ export class TipLayer {
 export function createTipLayer(parent: HTMLElement): TipLayer {
   const node = element('div', 'tooltip')
   parent.append(node)
-  return new TipLayer(node)
+  const layer = new TipLayer(node)
+  window.addEventListener('resize', () => {
+    layer.clear()
+  })
+  window.addEventListener('blur', () => {
+    layer.clear()
+  })
+  document.addEventListener('focusin', (event) => {
+    if (event.target instanceof HTMLInputElement) {
+      layer.clear()
+    }
+  })
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      layer.clear()
+    }
+  })
+  return layer
 }
 
 export class BodyTooltip {

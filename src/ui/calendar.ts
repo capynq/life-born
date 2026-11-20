@@ -86,6 +86,10 @@ export class CosmicCalendar {
     return this.open
   }
 
+  close(): void {
+    this.setOpen(false)
+  }
+
   setOpen(open: boolean): void {
     this.open = open
     this.node.hidden = !open

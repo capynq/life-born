@@ -54,7 +54,7 @@ describe('lag marker', () => {
   })
 
   test('tooltip names the effective rate and the requested rate', () => {
-    expect(lagTip(23.4, 64)).toBe("Running at 23x · your computer can't keep up with 64x")
+    expect(lagTip(23.4, 64)).toBe("This device can't keep up with 64x, so the universe runs at 23x")
   })
 })
 

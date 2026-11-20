@@ -50,7 +50,8 @@ import type { FrameData, WorkerSave } from './worker/protocol'
 import type { FeedRecord } from './worker/feed'
 import { Hud } from './ui/hud'
 import { cameraReadoutOf, fieldShare, frameReadout, galaxyRow, hudLinesOf, type CameraReadout, type FrameReadout, type GalaxyRow, type HoleFacts } from './ui/devReadouts'
-import { attachInput, startsUniverse } from './ui/input'
+import { attachInput, ignoresKeyAfterBang, startsUniverse } from './ui/input'
+import { FloatingPanels, RunPause } from './ui/panels'
 import { parseParams, parseThreads, syncSeedUrl, withSeed } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
 import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
@@ -477,12 +478,13 @@ function start(plan: BootPlan, env: StartEnv): void {
     () => feed.isOpen || quietOn,
     () => speed.speed,
   )
+  const runPause = new RunPause(() => !speed.paused, () => { speed.togglePause(); syncSpeed() })
   const help = new HelpOverlay(
     ui,
     {
-      onShowTips: () => {
-        onboarding.reset()
-      },
+      onShowTips: () => onboarding.reset(),
+      onOpen: () => runPause.hold(),
+      onClose: () => runPause.release(),
     },
     cosmos,
   )
@@ -654,6 +656,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   let galaxyNow: LiveGalaxy | null = null
   let planetSel: { index: number; name: string; moon: number | null } | null = null
   let renameBody: number | null = null
+  let bangAt: number | null = null
   const pendingStoryToasts: BookChange[] = []
   const showStories = (changes: readonly BookChange[], rows: boolean): void => {
     if (rows) {
@@ -1954,6 +1957,7 @@ let lastCameraSig = ''
     }
   }
 
+  const floating = new FloatingPanels({ help, calendar, log: feed, settings: settingsPanel }, () => tips.clear())
   const dispatch = (action: Action): void => {
     bangFx.cancelDolly()
     if (help.isOpen && !allowedWhileHelp(action)) {
@@ -2002,9 +2006,7 @@ let lastCameraSig = ''
       case 'clouds':
         setClouds(!cloudsOn)
         break
-      case 'help':
-        help.toggle()
-        break
+      case 'help': floating.toggle('help'); break
       case 'planetOverlay':
         if (overlayPrefs.toggle()) {
           toasts.push(overlayToasts.onEnabled())
@@ -2015,16 +2017,16 @@ let lastCameraSig = ''
         milestones.markDone('habitable')
         break
       case 'eventLog':
-        if (feed.toggle()) {
+        if (floating.toggle('log')) {
           toastDisplay.clearEvents()
         }
         break
       case 'calendar':
-        calendar.toggle()
+        floating.toggle('calendar')
         break
       case 'yourStars':
         if (!feed.isOpen) {
-          feed.setOpen(true)
+          floating.toggle('log')
           toastDisplay.clearEvents()
         }
         yourStars.reveal()
@@ -2035,9 +2037,7 @@ let lastCameraSig = ''
       case 'quiet':
         setQuiet(!quietOn)
         break
-      case 'settings':
-        settingsPanel.toggle()
-        break
+      case 'settings': floating.toggle('settings'); break
       case 'hideUi':
         settingsPanel.toggleHidden()
         break
@@ -2052,19 +2052,12 @@ let lastCameraSig = ''
         }
         break
       case 'deselect':
-        switch (escapeStep({ helpOpen: help.isOpen, logOpen: feed.isOpen, following: selectionSnapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: currentStop() !== 'system' })) {
-          case 'closeSettings':
-            settingsPanel.close()
-            break
-          case 'showUi':
-            settingsPanel.setHidden(false)
-            break
-          case 'closeHelp':
-            help.close()
-            break
-          case 'closeLog':
-            feed.setOpen(false)
-            break
+        switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: calendar.isOpen, logOpen: feed.isOpen, following: selectionSnapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: currentStop() !== 'system' })) {
+          case 'closeSettings': floating.close('settings'); break
+          case 'showUi': settingsPanel.setHidden(false); break
+          case 'closeHelp': floating.close('help'); break
+          case 'closeCalendar': floating.close('calendar'); break
+          case 'closeLog': floating.close('log'); break
           case 'leaveCloseUp':
             leaveTo('system')
             break
@@ -2193,6 +2186,7 @@ let lastCameraSig = ''
     },
     onKey: (key) => {
       const frame = client.latest
+      if (ignoresKeyAfterBang(key, bangAt, now())) return
       if (startsUniverse(key, !frame || frame.epoch === 'singularity', help.isOpen)) {
         bangFx.press(now())
         return
@@ -2325,6 +2319,7 @@ let lastCameraSig = ''
       toasts.push(toastPolicy.onEvent(event, at, holeMass, feedWorld))
       toasts.log(toastPolicy.logOnly(event, at))
       if (event.type === 'bang') {
+        bangAt = at
         onboarding.notify('bang', at)
         milestones.notify('bang', at)
         bangFx.bang(at)
@@ -2961,6 +2956,7 @@ let lastCameraSig = ''
     calendar.update(feed.log.entries, clockOf(frame), (entry) => (entry.subject.kind === 'galaxy' && entry.subject.uid !== undefined ? chronicle.view(entry.subject.uid)?.name : undefined), at)
     controls.update({
       calendarOpen: calendar.isOpen,
+      dormant: !frame || frame.epoch === 'singularity',
       speed: speed.effective,
       effective: frame ? frame.effectiveSpeed : 0,
       lagging: lagReading.lagging,

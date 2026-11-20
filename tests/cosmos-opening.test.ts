@@ -296,11 +296,11 @@ describe('cosmos opening', () => {
   test('the scale readout matches a(t)', () => {
     for (const t of [0, 30, 55, 300, 2400]) {
       const a = cosmicScale(t)
-      expect(scaleReadout(a)).toBe(`Space ×${a.toFixed(1)} since the beginning`)
+      expect(scaleReadout(a)).toBe(`Space ×${a.toFixed(1)}`)
     }
-    expect(scaleReadout(cosmicScale(55))).toBe('Space ×1.1 since the beginning')
-    expect(scaleReadout(cosmicScale(0))).toBe('Space ×1.0 since the beginning')
-    expect(SCALE_TIP).toBe('How much space has stretched since the Big Bang')
+    expect(scaleReadout(cosmicScale(55))).toBe('Space ×1.1')
+    expect(scaleReadout(cosmicScale(0))).toBe('Space ×1.0')
+    expect(SCALE_TIP).toBe('How much the universe has stretched since the Big Bang')
   })
 
   test('redshift tint grows with distance and is zero at the centre', () => {
@@ -314,7 +314,7 @@ describe('cosmos opening', () => {
 
   test('cosmos off: the help rows and scene are unchanged', () => {
     expect(CONTROLS.some((entry) => ['Space ×N', 'Afterglow', 'Fate'].includes(entry.keys))).toBe(false)
-    expect(fnv(JSON.stringify(CONTROLS))).toBe(2989643476)
+    expect(fnv(JSON.stringify(CONTROLS))).toBe(208318926)
     expect(fnv(JSON.stringify(LEGEND))).toBe(1270403003)
     const expected: [string, string, number, number, number][] = [
       ['off', 'zoom 0.5', 1869610585, 2166136261, 2166136261],

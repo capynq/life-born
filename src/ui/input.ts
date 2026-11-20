@@ -39,6 +39,12 @@ export function startsUniverse(key: string, beforeBang: boolean, helpOpen: boole
   return (key === ' ' || key === 'Enter') && beforeBang && !helpOpen
 }
 
+export const BANG_KEY_LOCK_MS = 2000
+
+export function ignoresKeyAfterBang(key: string, bangAt: number | null, at: number): boolean {
+  return key === ' ' && bangAt !== null && at - bangAt < BANG_KEY_LOCK_MS
+}
+
 export class ArrowPan {
   private readonly held = new Set<string>()
   private vx = 0

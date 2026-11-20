@@ -235,7 +235,7 @@ describe('Onboarding', () => {
   test('walks through the steps and persists completion', () => {
     const storage = memoryStorage()
     const onboarding = new Onboarding(storage)
-    expect(onboarding.hint).toBe('Click the Singularity to begin')
+    expect(onboarding.hint).toBe('Click the Singularity, or press Space, to begin')
 
     onboarding.notify('bang', 0)
     expect(onboarding.hint).toBe('Drag to pan · scroll or pinch to zoom')
@@ -282,7 +282,7 @@ describe('Onboarding', () => {
     const storage = memoryStorage({ [ONBOARDING_KEY]: 'done' })
     const onboarding = new Onboarding(storage)
     onboarding.reset()
-    expect(onboarding.hint).toBe('Click the Singularity to begin')
+    expect(onboarding.hint).toBe('Click the Singularity, or press Space, to begin')
     expect(storage.data.get(ONBOARDING_KEY)).toBe('0')
   })
 })
