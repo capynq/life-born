@@ -24,3 +24,19 @@ export function iconButton(icon: IconName, label: string, className = 'btn'): HT
   button.innerHTML = iconSvg(icon)
   return button
 }
+
+export function requireElement(id: string): HTMLElement {
+  const node = document.getElementById(id)
+  if (!node) {
+    throw new Error(`Life-Born: element with id "${id}" was not found`)
+  }
+  return node
+}
+
+export function requireCanvas(id: string): HTMLCanvasElement {
+  const node = document.getElementById(id)
+  if (!(node instanceof HTMLCanvasElement)) {
+    throw new Error(`Life-Born: canvas element with id "${id}" was not found`)
+  }
+  return node
+}

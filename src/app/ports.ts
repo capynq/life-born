@@ -1,0 +1,79 @@
+import type { ProbeStats } from '../render/followProbe'
+import type { BodyView } from '../render/view'
+import type { CameraReadout } from '../ui/devReadouts'
+import type { SystemSpec } from '../systems/types'
+import type { FrameData } from '../worker/protocol'
+
+export type ProbeMode = 'star' | 'planet' | 'galaxy'
+
+export interface FramePort {
+  latest(): FrameData | null
+  simTime(): number
+  rendered(): BodyView
+}
+
+export interface ClockPort {
+  now(): number
+}
+
+export interface CameraMotion {
+  flight: string | null
+  flightMs: number | null
+  flightFrom: string | null
+  lock: boolean
+  targetScreen: [number, number] | null
+}
+
+export interface CameraPort {
+  readout(): CameraReadout
+  motion(): CameraMotion
+  pose(): { x: number; y: number; zoom: number }
+  setPose(x: number, y: number, zoom: number): void
+  maxZoom(): number
+  viewSize(): { width: number; height: number }
+  worldToScreen(x: number, y: number): { x: number; y: number }
+  systemZoom(spec: SystemSpec): number
+  galaxyZoom(radius: number): number
+  cancelMotion(): void
+  rememberReturn(): void
+  dive(): void
+}
+
+export interface PlanetSelection {
+  index: number
+  name: string
+  moon: number | null
+}
+
+export interface SelectionPort {
+  starId(): number | null
+  following(): boolean
+  followsBody(): boolean
+  followKey(): string | null
+  planet(): PlanetSelection | null
+  selectStar(id: number): void
+  selectPlanet(starId: number, planetIndex: number, name: string): void
+  selectMoon(starId: number, planetIndex: number, moonIndex: number): void
+  selectGalaxy(uid: number): void
+  dropPlanet(): void
+  followLargestGalaxy(): void
+  toggleFollow(): void
+}
+
+export interface SpeedPort {
+  speed(): number
+  step(direction: 'faster' | 'slower'): void
+}
+
+export interface ProbePort {
+  arm(wanted: number, mode: ProbeMode, from: number, resolve: (stats: ProbeStats) => void): void
+}
+
+export interface DevPorts {
+  frame: FramePort
+  clock: ClockPort
+  camera: CameraPort
+  selection: SelectionPort
+  speed: SpeedPort
+  probe: ProbePort
+}

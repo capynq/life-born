@@ -57,12 +57,9 @@ import { parseParams, parseThreads, syncSeedUrl, withSeed } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
 import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
-import { formatReport, formatRows, type BenchMessage, type MeasureRow } from './bench/measure'
-import { runProfileLab } from './bench/profileLab'
-import { runGravityLab } from './bench/gravityLab'
-import { runStellarLab } from './bench/stellarLab'
-import { runSystemsLab } from './bench/systemsLab'
-import { runPlanetsLab } from './bench/planetsLab'
+import { runLab } from './app/labs'
+import type { DevPorts } from './app/ports'
+import { requireCanvas, requireElement } from './ui/dom'
 import { effectsFor, FAST_EFFECT_SPEED, MEMORY_S, type EffectContext } from './render/effects'
 import { HabitabilityCache, HabitableHold, NO_HABITABLE_NOW, NO_HABITABLE_WORLDS, ONLY_HABITABLE_WORLD, OverlayPrefs, WorldCycle, habitabilityLight, habitabilityLostNote, isHabitable, summarizeStar, worldKey, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
@@ -204,74 +201,12 @@ interface RenderFrame {
   alpha: number
 }
 
-function requireElement(id: string): HTMLElement {
-  const element = document.getElementById(id)
-  if (!element) {
-    throw new Error(`Life-Born: element with id "${id}" was not found`)
-  }
-  return element
-}
-
-function requireCanvas(id: string): HTMLCanvasElement {
-  const element = document.getElementById(id)
-  if (!(element instanceof HTMLCanvasElement)) {
-    throw new Error(`Life-Born: canvas element with id "${id}" was not found`)
-  }
-  return element
-}
-
-function runBench(): void {
-  requireCanvas('view').style.display = 'none'
-  const output = requireElement('bench')
-  output.hidden = false
-  output.textContent = 'starting benchmark...'
-  const rows: MeasureRow[] = []
-  const worker = new Worker(new URL('./bench/bench.worker.ts', import.meta.url), { type: 'module' })
-  worker.onmessage = (event: MessageEvent<BenchMessage>) => {
-    const message = event.data
-    if (message.type === 'progress') {
-      rows.push(message.row)
-      output.textContent = `measuring ${message.done}/${message.total}\n\n${formatRows(rows)}`
-      return
-    }
-    worker.terminate()
-    output.textContent = formatReport(message.rows)
-    document.title = 'bench-done'
-  }
-  worker.onerror = (event: ErrorEvent) => {
-    output.textContent = `benchmark failed: ${event.message}`
-  }
-}
-
-
-
 function start(plan: BootPlan, env: StartEnv): void {
   const seed = plan.kind === 'resume' ? plan.record.seed : plan.seed
   const options: UniverseOptions = plan.kind === 'resume' ? plan.record.options : plan.options
   const params = { ...parseParams(location.search, () => seed), seed }
   syncSeedUrl(seed)
-  if (params.lab === 'bench') {
-    runBench()
-    return
-  }
-  if (params.lab === 'profile') {
-    runProfileLab()
-    return
-  }
-  if (params.lab === 'gravity') {
-    runGravityLab()
-    return
-  }
-  if (params.lab === 'stellar') {
-    runStellarLab()
-    return
-  }
-  if (params.lab === 'systems') {
-    runSystemsLab()
-    return
-  }
-  if (params.lab === 'planets') {
-    runPlanetsLab()
+  if (runLab(params.lab)) {
     return
   }
   const storage = browserStorage()
@@ -2936,18 +2871,74 @@ let lastCameraSig = ''
         galaxyFollow: galaxySel !== null && galaxySel.following,
         galaxyUid: galaxySel?.uid ?? null,
       })
+    const ports: DevPorts = {
+      frame: {
+        latest: () => client.latest,
+        simTime: () => client.latest?.time ?? 0,
+        rendered: () => renderedBodies,
+      },
+      clock: { now },
+      camera: {
+        readout: cameraReadout,
+        motion: () => ({
+          flight: job === null ? null : job.arrive,
+          flightMs: job === null || !glide.planned ? null : glide.durationMs,
+          flightFrom: job === null || job.from === null ? null : focusKeyOf(job.from),
+          lock: inCloseLock(),
+          targetScreen: focusScreen === null ? null : [focusScreen.x * ART_SCALE, focusScreen.y * ART_SCALE],
+        }),
+        pose: () => ({ x: camera.x, y: camera.y, zoom: camera.zoom }),
+        setPose: (x: number, y: number, zoom: number) => { camera.x = x; camera.y = y; camera.zoom = zoom },
+        maxZoom: () => camera.maxZoom,
+        viewSize: () => ({ width: camera.viewW, height: camera.viewH }),
+        worldToScreen: (x: number, y: number) => ({ x: camera.worldToScreenX(x), y: camera.worldToScreenY(y) }),
+        systemZoom: (spec: SystemSpec) => camera.systemFrameZoom(spec),
+        galaxyZoom: (radius: number) => galaxyFitZoom(radius),
+        cancelMotion,
+        rememberReturn,
+        dive,
+      },
+      selection: {
+        starId: () => selection.id,
+        following: () => selection.following,
+        followsBody: () => selection.followsBody,
+        followKey: () => (selection.following ? followMemory.key : null),
+        planet: () => planetSel,
+        selectStar,
+        selectPlanet,
+        selectMoon,
+        selectGalaxy: selectGalaxyUid,
+        dropPlanet: () => { planetSel = null },
+        followLargestGalaxy: () => {
+          const largest = [...galaxies.list].sort((a, b) => b.count - a.count)[0]
+          if (largest !== undefined) {
+            selectGalaxyUid(largest.uid)
+            if (galaxySel !== null) {
+              galaxySel.following = true
+            }
+          }
+        },
+        toggleFollow: () => selection.toggleFollow(),
+      },
+      speed: {
+        speed: () => speed.speed,
+        step: (direction: 'faster' | 'slower') => dispatch(direction),
+      },
+      probe: { arm: (wanted, mode, from, resolve) => { probe = { wanted, mode, from, samples: [], resolve } } },
+    }
     debugWindow.__lifeborn = {
       gravityThreads: () => client.stats.gravityThreads ?? 0,
       gravityPooled: () => client.stats.gravityPooled ?? 0,
       borderStats: () => scene.borders.lastStats().map((s) => ({ ...s })),
       galaxyCentroid: (): { x: number; y: number } | null => {
-        const body = renderedBodies
+        const body = ports.frame.rendered()
         const galaxy = galaxySel === null ? undefined : galaxies.find(galaxySel.uid)
         if (galaxy === undefined || body.id === undefined || body.mass === undefined) {
           return null
         }
         const reach = OUTLINE_REACH * galaxy.radius
-        const period = client.latest ? client.latest.period : 0
+        const frame = ports.frame.latest()
+        const period = frame ? frame.period : 0
         const anchor = scene.borders.anchorOf(galaxy.uid)
         if (anchor === undefined) {
           return null
@@ -2979,7 +2970,7 @@ let lastCameraSig = ''
         return anchor === undefined ? null : { x: anchor.x, y: anchor.y }
       },
       bodies: () => {
-        const frame = client.latest
+        const frame = ports.frame.latest()
         if (!frame) {
           return []
         }
@@ -3000,22 +2991,25 @@ let lastCameraSig = ''
         return out
       },
       diveIn: (): void => {
-        dive()
+        ports.camera.dive()
       },
-      cameraState: () => ({
-        flight: job === null ? null : job.arrive,
-        flightMs: job === null || !glide.planned ? null : glide.durationMs,
-        flightFrom: job === null || job.from === null ? null : focusKeyOf(job.from),
-        maxZoom: camera.maxZoom,
-        lock: inCloseLock(),
-        followKey: selection.following ? followMemory.key : null,
-        followsBody: selection.followsBody,
-        targetScreen: focusScreen === null ? null : [focusScreen.x * ART_SCALE, focusScreen.y * ART_SCALE],
-        ...cameraReadout(),
-      }),
-      camera: cameraReadout,
+      cameraState: () => {
+        const motion = ports.camera.motion()
+        return {
+          flight: motion.flight,
+          flightMs: motion.flightMs,
+          flightFrom: motion.flightFrom,
+          maxZoom: ports.camera.maxZoom(),
+          lock: motion.lock,
+          followKey: ports.selection.followKey(),
+          followsBody: ports.selection.followsBody(),
+          targetScreen: motion.targetScreen,
+          ...ports.camera.readout(),
+        }
+      },
+      camera: () => ports.camera.readout(),
       pairs: () => {
-        const frame = client.latest
+        const frame = ports.frame.latest()
         const out: { id: number; stage: number; mA: number; mB: number; sep: number; regime: string }[] = []
         for (let i = 0; frame && i < frame.count; i++) {
           if (frame.pairStage[i] > 0) {
@@ -3031,12 +3025,14 @@ let lastCameraSig = ''
         }
         return out
       },
-      simTime: () => client.latest?.time ?? 0,
+      simTime: () => ports.frame.simTime(),
       drawSamples: () => drawSamples.slice(),
       galaxies: (): GalaxyRow[] => {
-        const period = client.latest ? client.latest.period : 0
+        const frame = ports.frame.latest()
+        const period = frame ? frame.period : 0
         const outlined = scene.borders.lastStats()
         const labelled = new Set(galaxyLabelList.map((label) => label.uid))
+        const pose = ports.camera.pose()
         const holeOf = (uid: number): HoleFacts | undefined => {
           const row = haloRowOf(uid)
           if (row === undefined || row.centralHoleId < 0) {
@@ -3047,8 +3043,9 @@ let lastCameraSig = ''
         }
         return galaxies.list.map((g) => {
           const anchor = scene.borders.anchorOf(g.uid)
-          const wx = anchor?.x ?? nearImage(g.cx, camera.x, period)
-          const wy = anchor?.y ?? nearImage(g.cy, camera.y, period)
+          const wx = anchor?.x ?? nearImage(g.cx, pose.x, period)
+          const wy = anchor?.y ?? nearImage(g.cy, pose.y, period)
+          const screen = ports.camera.worldToScreen(wx, wy)
           return galaxyRow({
             uid: g.uid,
             name: g.name,
@@ -3057,50 +3054,54 @@ let lastCameraSig = ''
             hole: holeOf(g.uid),
             worldX: wx,
             worldY: wy,
-            screenX: camera.worldToScreenX(wx) * ART_SCALE,
-            screenY: camera.worldToScreenY(wy) * ART_SCALE,
-            radiusPx: g.radius * camera.zoom * ART_SCALE,
+            screenX: screen.x * ART_SCALE,
+            screenY: screen.y * ART_SCALE,
+            radiusPx: g.radius * pose.zoom * ART_SCALE,
             outlined: outlined.some((s) => s.uid === g.uid && s.pixelsDrawn > 0),
             labelShown: labelled.has(g.uid),
           })
         })
       },
-      frame: (): FrameReadout | null => (client.latest ? frameReadout(client.latest) : null),
+      frame: (): FrameReadout | null => {
+        const frame = ports.frame.latest()
+        return frame ? frameReadout(frame) : null
+      },
       fieldShare: (): number | null => {
-        const frame = client.latest
+        const frame = ports.frame.latest()
         return frame ? fieldShare(frame.kind, frame.id, frame.count, galaxies.list.map((g) => g.members)) : null
       },
       hud: (): string[] => hudLinesOf([...ui.querySelectorAll<HTMLElement>('.hud .line')]),
       cameraPose: (id: number) => {
-        const frame = client.latest
+        const frame = ports.frame.latest()
         const at = frame ? indexOfId(frame.id, frame.count, id) : -1
+        const pose = ports.camera.pose()
         return {
-          x: camera.x,
-          y: camera.y,
-          zoom: camera.zoom,
-          bodyX: at >= 0 && frame ? nearImage(frame.x[at], camera.x, frame.period) : NaN,
-          bodyY: at >= 0 && frame ? nearImage(frame.y[at], camera.y, frame.period) : NaN,
+          x: pose.x,
+          y: pose.y,
+          zoom: pose.zoom,
+          bodyX: at >= 0 && frame ? nearImage(frame.x[at], pose.x, frame.period) : NaN,
+          bodyY: at >= 0 && frame ? nearImage(frame.y[at], pose.y, frame.period) : NaN,
           artScale: ART_SCALE,
-          following: selection.following,
-          followsBody: selection.followsBody,
+          following: ports.selection.following(),
+          followsBody: ports.selection.followsBody(),
         }
       },
       selectBody: (id: number, follow: boolean): boolean => {
-        const frame = client.latest
+        const frame = ports.frame.latest()
         if (!frame || indexOfId(frame.id, frame.count, id) < 0) {
           return false
         }
-        selectStar(id)
+        ports.selection.selectStar(id)
         if (follow) {
-          selection.toggleFollow()
+          ports.selection.toggleFollow()
         }
         return true
       },
       setSpeed: (target: number): number => {
-        for (let k = 0; k < 12 && speed.speed !== target; k++) {
-          dispatch(speed.speed < target ? 'faster' : 'slower')
+        for (let k = 0; k < 12 && ports.speed.speed() !== target; k++) {
+          ports.speed.step(ports.speed.speed() < target ? 'faster' : 'slower')
         }
-        return speed.speed
+        return ports.speed.speed()
       },
       planetScreenPos: (hostId: number, index: number) => {
         if (drawn === null) {
@@ -3111,14 +3112,8 @@ let lastCameraSig = ''
         if (starIndex < 0 || !planet) {
           return null
         }
-        planetAnchorInto(
-          planetAnchor,
-          camera.worldToScreenX(drawn.pick.x[starIndex]),
-          camera.worldToScreenY(drawn.pick.y[starIndex]),
-          camera.zoom,
-          planet,
-          drawn.systemTime,
-        )
+        const screen = ports.camera.worldToScreen(drawn.pick.x[starIndex], drawn.pick.y[starIndex])
+        planetAnchorInto(planetAnchor, screen.x, screen.y, ports.camera.pose().zoom, planet, drawn.systemTime)
         return { x: planetAnchor.x * ART_SCALE, y: planetAnchor.y * ART_SCALE }
       },
       clearLog: () => clearLog.map((r) => ({ ...r })),
@@ -3127,46 +3122,43 @@ let lastCameraSig = ''
           ? []
           : shownClose.actors.map((a) => ({ x: a.sx * ART_SCALE, y: a.sy * ART_SCALE, r: a.r * ART_SCALE, planet: a.planetIndex, moon: a.moonIndex, layer: a.layer })),
       selectionState: () => ({
-        star: selection.id,
-        following: selection.following,
-        planet: planetSel?.index ?? null,
-        moon: planetSel?.moon ?? null,
-        name: planetSel?.name ?? null,
-        zoom: camera.zoom,
+        star: ports.selection.starId(),
+        following: ports.selection.following(),
+        planet: ports.selection.planet()?.index ?? null,
+        moon: ports.selection.planet()?.moon ?? null,
+        name: ports.selection.planet()?.name ?? null,
+        zoom: ports.camera.pose().zoom,
       }),
       followProbe: (frames: number, mode: 'star' | 'planet' | 'galaxy'): Promise<ProbeStats> =>
         new Promise<ProbeStats>((resolve) => {
           if (mode === 'star') {
-            planetSel = null
+            ports.selection.dropPlanet()
           }
           if (mode === 'galaxy') {
-            const largest = [...galaxies.list].sort((a, b) => b.count - a.count)[0]
-            if (largest !== undefined) {
-              selectGalaxyUid(largest.uid)
-              if (galaxySel !== null) {
-                galaxySel.following = true
-              }
-            }
+            ports.selection.followLargestGalaxy()
           }
-          if (selection.id !== null && !selection.following) {
-            selection.toggleFollow()
+          if (ports.selection.starId() !== null && !ports.selection.following()) {
+            ports.selection.toggleFollow()
           }
-          probe = { wanted: frames, mode, from: now() + PROBE_SETTLE_MS, samples: [], resolve }
+          ports.probe.arm(frames, mode, ports.clock.now() + PROBE_SETTLE_MS, resolve)
         }),
       selectPlanet: (moon = false): string | null => {
-        const frame = client.latest
+        const frame = ports.frame.latest()
         if (!frame || frame.epoch !== 'cosmos') {
           return null
         }
-        const cx = camera.viewW / 2
-        const cy = camera.viewH / 2
+        const view = ports.camera.viewSize()
+        const cx = view.width / 2
+        const cy = view.height / 2
+        const eye = ports.camera.pose()
         const stars: { index: number; dist: number }[] = []
         for (let i = 0; i < frame.count; i++) {
           if (frame.kind[i] !== Kind.Star) {
             continue
           }
-          const sx = camera.worldToScreenX(nearImage(frame.x[i], camera.x, frame.period)) - cx
-          const sy = camera.worldToScreenY(nearImage(frame.y[i], camera.y, frame.period)) - cy
+          const screen = ports.camera.worldToScreen(nearImage(frame.x[i], eye.x, frame.period), nearImage(frame.y[i], eye.y, frame.period))
+          const sx = screen.x - cx
+          const sy = screen.y - cy
           stars.push({ index: i, dist: Math.hypot(sx, sy) })
         }
         stars.sort((a, b) => a.dist - b.dist)
@@ -3195,22 +3187,22 @@ let lastCameraSig = ''
         if (planet === undefined || (moon && planet.moons.length === 0)) {
           return null
         }
-        cancelMotion()
-        rememberReturn()
-        camera.x = nearImage(frame.x[chosen.index], camera.x, frame.period)
-        camera.y = nearImage(frame.y[chosen.index], camera.y, frame.period)
+        ports.camera.cancelMotion()
+        ports.camera.rememberReturn()
+        const pose = ports.camera.pose()
         const frameSpec = systemOfStar(params.seed, hostSystemId(frame, chosen.index))
-        camera.zoom = camera.systemFrameZoom(frameSpec)
+        let zoom = ports.camera.systemZoom(frameSpec)
         if (moon) {
-          camera.zoom = Math.min(camera.maxZoom, Math.max(camera.zoom, zoomToRevealMoons(frameSpec, chosen.planet)))
+          zoom = Math.min(ports.camera.maxZoom(), Math.max(zoom, zoomToRevealMoons(frameSpec, chosen.planet)))
         }
+        ports.camera.setPose(nearImage(frame.x[chosen.index], pose.x, frame.period), nearImage(frame.y[chosen.index], pose.y, frame.period), zoom)
         if (moon) {
-          selectMoon(starId, chosen.planet, 0)
+          ports.selection.selectMoon(starId, chosen.planet, 0)
         } else {
-          selectPlanet(starId, chosen.planet, planet.name)
+          ports.selection.selectPlanet(starId, chosen.planet, planet.name)
         }
-        if (!selection.following) {
-          selection.toggleFollow()
+        if (!ports.selection.following()) {
+          ports.selection.toggleFollow()
         }
         return moon ? planet.moons[0].name : planet.name
       },
@@ -3224,12 +3216,12 @@ let lastCameraSig = ''
         if (largest === undefined) {
           return null
         }
-        cancelMotion()
-        rememberReturn()
-        camera.x = nearImage(largest.cx, camera.x, client.latest?.period ?? 0)
-        camera.y = nearImage(largest.cy, camera.y, client.latest?.period ?? 0)
-        camera.zoom = galaxyFitZoom(largest.radius)
-        selectGalaxyUid(largest.uid)
+        ports.camera.cancelMotion()
+        ports.camera.rememberReturn()
+        const period = ports.frame.latest()?.period ?? 0
+        const pose = ports.camera.pose()
+        ports.camera.setPose(nearImage(largest.cx, pose.x, period), nearImage(largest.cy, pose.y, period), ports.camera.galaxyZoom(largest.radius))
+        ports.selection.selectGalaxy(largest.uid)
         return largest.name
       },
     }
