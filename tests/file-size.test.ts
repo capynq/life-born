@@ -10,9 +10,7 @@ const LIMIT = 500
 
 const OVER_LIMIT: Record<string, number> = {
   'src/main.ts': 2767,
-  'scripts/tune.ts': 2036,
   'src/sim/barnesHut.ts': 1304,
-  'scripts/disc-probe.ts': 1202,
   'src/names/book.ts': 1043,
   'src/render/closeGlobe.ts': 980,
   'src/render/scene.ts': 772,
