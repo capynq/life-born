@@ -1,0 +1,107 @@
+import { Kind } from '../sim/bodies'
+import { FrameClock } from '../render/frameClock'
+import { ImagedPositions } from '../render/period'
+import type { PickView } from '../render/pick'
+import { snapshotForPick } from '../render/pickSnapshot'
+import type { BodyView } from '../render/view'
+import { indexOfId } from '../ui/selection'
+import type { CosmicClock } from '../ui/timeScale'
+import type { SimClient } from '../worker/client'
+import type { FrameData } from '../worker/protocol'
+
+export const EMPTY_VIEW: BodyView = {
+  count: 0,
+  kind: new Uint8Array(0),
+  x: new Float64Array(0),
+  y: new Float64Array(0),
+  radius: new Float64Array(0),
+}
+
+export interface DrawnFrame {
+  pick: PickView
+  at: number
+  systemTime: number
+}
+
+export interface RenderedFrame {
+  view: BodyView
+  epochTime: number
+  alpha: number
+}
+
+export function clockOf(frame: { time: number; epochTime: number } | null): CosmicClock {
+  return frame === null ? { time: 0, epochTime: 0 } : { time: frame.time, epochTime: frame.epochTime }
+}
+
+function viewOf(frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>): BodyView {
+  return {
+    count: frame.count,
+    kind: frame.kind,
+    x: xs,
+    y: ys,
+    radius: frame.radius,
+    mass: frame.mass,
+    id: frame.id,
+    flags: frame.flags,
+    life: frame.life,
+    sysId: frame.sysId,
+    sysMask: frame.sysMask,
+    sysCut: frame.sysCut,
+    pairStage: frame.pairStage,
+    pairMassA: frame.pairMassA,
+    pairMassB: frame.pairMassB,
+    pairSep: frame.pairSep,
+  }
+}
+
+/* The page side of a worker frame. The client keeps the latest frame and recycles the previous one's buffers, so nothing here keeps frame arrays: the clock copies positions and `drawn` is an owned snapshot. Lookups read `client.latest` live. */
+export class FrameIntake {
+  readonly clock = new FrameClock()
+  drawn: DrawnFrame | null = null
+  rendered: BodyView = EMPTY_VIEW
+  private readonly client: Pick<SimClient, 'latest' | 'onFrame'>
+  private readonly images = new ImagedPositions()
+
+  constructor(client: Pick<SimClient, 'latest' | 'onFrame'>) {
+    this.client = client
+    client.onFrame = (frame) => {
+      this.clock.push(frame)
+    }
+  }
+
+  render(frame: FrameData, at: number, cameraX: number, cameraY: number): RenderedFrame {
+    const sample = this.clock.sample(at)
+    const live = sample !== null && sample.count === frame.count
+    const xs = sample !== null && live ? sample.x : frame.x
+    const ys = sample !== null && live ? sample.y : frame.y
+    const epochTime = sample !== null && live ? sample.epochTime : frame.epochTime
+    const alpha = sample !== null && live ? sample.alpha : 1
+    if (frame.period > 0) {
+      this.images.take(frame.count, xs, ys, cameraX, cameraY, frame.period)
+      return { view: viewOf(frame, this.images.x, this.images.y), epochTime, alpha }
+    }
+    return { view: viewOf(frame, xs, ys), epochTime, alpha }
+  }
+
+  noteDrawn(view: BodyView, frame: FrameData, at: number, systemTime: number, selectGas: boolean): void {
+    this.drawn = { pick: { ...snapshotForPick(view, frame), selectGas }, at, systemTime }
+  }
+
+  massOf(id: number): number | undefined {
+    const frame = this.client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
+    return frame && index >= 0 ? frame.mass[index] : undefined
+  }
+
+  holeStateOf(id: number): number | undefined {
+    const frame = this.client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
+    return frame && index >= 0 ? frame.holeState[index] : undefined
+  }
+
+  blackHoleMassOf(id: number): number | undefined {
+    const frame = this.client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
+    return frame && index >= 0 && frame.kind[index] === Kind.BlackHole ? frame.mass[index] : undefined
+  }
+}

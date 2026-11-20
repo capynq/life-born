@@ -37,14 +37,12 @@ import { buildCloseScene, CloseRigs, moonWorldOrbit, type CloseScene } from './r
 import { ringSpecFor } from './surface/rings'
 import { C } from './render/palette'
 import { pickWithClose, type PickHit, type PickView } from './render/pick'
-import { snapshotForPick } from './render/pickSnapshot'
 import { Presenter } from './render/present'
 import { SceneRenderer, clampedRadiusPx, farZoomOf, memberTintOf, starLodAlpha, type BodyMarker, type SceneState } from './render/scene'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonWorldOrbitsPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
 import { followStats, type ProbeSample, type ProbeStats } from './render/followProbe'
-import { FrameClock } from './render/frameClock'
 import { ViewFraming } from './render/framing'
-import { ImagedPositions, imagedGalaxies, nearImage } from './render/period'
+import { imagedGalaxies, nearImage } from './render/period'
 import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
 import type { FrameData } from './worker/protocol'
@@ -72,7 +70,6 @@ import { cardLines, endedStatusText, galaxyCardLines, kindName, moonCardLines, n
 import { keplerYears } from './ui/timeScale'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
 import { HOLE_CAPPED, haloRowsOf } from './galaxies/haloRows'
-import type { CosmicClock } from './ui/timeScale'
 import { CosmicCalendar, pickCalendarEntry } from './ui/calendar'
 import { layoutGalaxyLabels } from './galaxies/labels'
 import { morphLabel } from './galaxies/morphology'
@@ -120,6 +117,7 @@ import { bootSaves, type StartEnv } from './save/startup'
 import { showBootError } from './ui/bootError'
 import { Opening } from './app/opening'
 import { GalaxyWatch, MISS_GRACE_MS } from './app/galaxies'
+import { EMPTY_VIEW, FrameIntake, clockOf } from './app/frameIntake'
 
 const FIT_FRACTION = 0.45
 const SINGULARITY_TIP = 'The Singularity · click to begin'
@@ -164,20 +162,6 @@ const PLANET_COUNT_INTERVAL_MS = 1000
 
 const moonOrbitScratch: number[] = []
 const NO_HOST = { designation: '', planets: [], belts: [] }
-
-const EMPTY_VIEW: BodyView = {
-  count: 0,
-  kind: new Uint8Array(0),
-  x: new Float64Array(0),
-  y: new Float64Array(0),
-  radius: new Float64Array(0),
-}
-
-interface RenderFrame {
-  view: BodyView
-  epochTime: number
-  alpha: number
-}
 
 function start(plan: BootPlan, env: StartEnv): void {
   const seed = plan.kind === 'resume' ? plan.record.seed : plan.seed
@@ -242,10 +226,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     rememberResumeFailure({ seed, options })
     location.reload()
   }
-  const clock = new FrameClock()
-  client.onFrame = (frame) => {
-    clock.push(frame)
-  }
+  const intake = new FrameIntake(client)
 
   const speed = new SpeedControl(speedFromSearch(location.search))
   const lag = new SpeedLag()
@@ -440,7 +421,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     systemOf: (bodyId) => systemIdOfBody(bodyId),
     galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
     heartTitleOf: (holeId) => galaxyWatch.heartTitle(holeId),
-    massOf: (id) => massOfBody(id),
+    massOf: (id) => intake.massOf(id),
     pushStory: (change, body) => {
       feed.pushStory(change, body)
     },
@@ -481,8 +462,8 @@ function start(plan: BootPlan, env: StartEnv): void {
     port: {
       latest: () => client.latest,
       now: () => now(),
-      holeState: (id) => holeStateOf(id),
-      blackHoleMass: (id) => blackHoleMassOf(id),
+      holeState: (id) => intake.holeStateOf(id),
+      blackHoleMass: (id) => intake.blackHoleMassOf(id),
       observed: (frame, at) => naming.observeFrame(frame, at),
       toast: (messages) => toasts.push(messages),
       feedGalaxies: (events) => feed.pushGalaxies(events),
@@ -493,23 +474,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   const galaxyLabels = new GalaxyLabels(ui, (uid) => {
     selectGalaxyUid(uid)
   })
-  let renderedBodies: BodyView = EMPTY_VIEW
-  const massOfBody = (id: number): number | undefined => {
-    const frame = client.latest
-    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
-    return frame && index >= 0 ? frame.mass[index] : undefined
-  }
-  const holeStateOf = (id: number): number | undefined => {
-    const frame = client.latest
-    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
-    return frame && index >= 0 ? frame.holeState[index] : undefined
-  }
-  const blackHoleMassOf = (id: number): number | undefined => {
-    const frame = client.latest
-    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
-    return frame && index >= 0 && frame.kind[index] === Kind.BlackHole ? frame.mass[index] : undefined
-  }
-  const clockOf = (frame: { time: number; epochTime: number } | null): CosmicClock => (frame === null ? { time: 0, epochTime: 0 } : { time: frame.time, epochTime: frame.epochTime })
   const feedWorld: FeedWorld = {
     now: () => (client.latest ? client.latest.time : 0),
     bodyAt: (id) => {
@@ -589,7 +553,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   let artH = 1
   let fitted = false
   let pointer: { x: number; y: number } | null = null
-  let drawn: { pick: PickView; at: number; systemTime: number } | null = null
   let shownClose: CloseScene | null = null
   let closeBody: CloseBody | null = null
   let closeGoal: CloseBody | null = null
@@ -868,25 +831,6 @@ let lastCameraSig = ''
     return index < 0 || !frame ? bodyId : hostSystemId(frame, index)
   }
 
-  const viewOf = (frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>): BodyView => ({
-    count: frame.count,
-    kind: frame.kind,
-    x: xs,
-    y: ys,
-    radius: frame.radius,
-    mass: frame.mass,
-    id: frame.id,
-    flags: frame.flags,
-    life: frame.life,
-    sysId: frame.sysId,
-    sysMask: frame.sysMask,
-    sysCut: frame.sysCut,
-    pairStage: frame.pairStage,
-    pairMassA: frame.pairMassA,
-    pairMassB: frame.pairMassB,
-    pairSep: frame.pairSep,
-  })
-
   const lightMassOf = (frame: FrameData, index: number): number => lightMassAt(params.seed, frame, index, frame.id[index], frame.mass[index])
   const hostLightOf = (frame: FrameData, index: number): StarLight => habitabilityLight(frame.mass[index], pairAt(params.seed, frame, index, frame.id[index]))
   const worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, hostLightOf(frame, index))
@@ -902,21 +846,6 @@ let lastCameraSig = ''
       }),
       current,
     }
-  }
-
-  const viewImages = new ImagedPositions()
-  const renderFrame = (frame: FrameData, at: number): RenderFrame => {
-    const sample = clock.sample(at)
-    const live = sample !== null && sample.count === frame.count
-    const xs = sample !== null && live ? sample.x : frame.x
-    const ys = sample !== null && live ? sample.y : frame.y
-    const epochTime = sample !== null && live ? sample.epochTime : frame.epochTime
-    const alpha = sample !== null && live ? sample.alpha : 1
-    if (frame.period > 0) {
-      viewImages.take(frame.count, xs, ys, camera.x, camera.y, frame.period)
-      return { view: viewOf(frame, viewImages.x, viewImages.y), epochTime, alpha }
-    }
-    return { view: viewOf(frame, xs, ys), epochTime, alpha }
   }
 
   const hitAt = (view: BodyView, frame: FrameData, ax: number, ay: number, at: number, time: number, touch = false): PickHit | null =>
@@ -945,7 +874,7 @@ let lastCameraSig = ''
     )
 
   const pickDrawn = (ax: number, ay: number, touch: boolean): PickHit | null =>
-    drawn === null ? null : pickWithClose(drawn.pick, camera, ax, ay, drawn.systemTime, params.seed, drawn.at / 1000, touch, shownClose)
+    intake.drawn === null ? null : pickWithClose(intake.drawn.pick, camera, ax, ay, intake.drawn.systemTime, params.seed, intake.drawn.at / 1000, touch, shownClose)
 
   const planetAnchor: Point = { x: 0, y: 0 }
   const drawnPlanetPx = (planet: PlanetSpec): number => bodyRadiusPx(planetRadiusPx(planet.radiusEarth), camera.zoom)
@@ -1125,7 +1054,7 @@ let lastCameraSig = ''
     closeGlide.cancel()
     closeGoal = goal
     closeGoalStop = goalStop
-    if (goal !== null && drawn !== null && focusWorld(goal, drawn.pick, drawn.systemTime, focusAt)) {
+    if (goal !== null && intake.drawn !== null && focusWorld(goal, intake.drawn.pick, intake.drawn.systemTime, focusAt)) {
       closeFixed.x = focusAt.x
       closeFixed.y = focusAt.y
     } else {
@@ -1208,12 +1137,12 @@ let lastCameraSig = ''
   const PARENT_MARK_CLEAR_PAD_PX = 10
   const updateParentMarker = (): void => {
     const b = bodyOfSelection()
-    if (drawn === null || b === null || b.moonIndex === null || closeBody === null || closeTravel !== null || closeGlide.active || glide.active) {
+    if (intake.drawn === null || b === null || b.moonIndex === null || closeBody === null || closeTravel !== null || closeGlide.active || glide.active) {
       parentMarker.hide()
       return
     }
     const out = { x: 0, y: 0 }
-    if (!focusWorld({ starId: b.starId, planetIndex: b.planetIndex, moonIndex: null }, drawn.pick, drawn.systemTime, out)) {
+    if (!focusWorld({ starId: b.starId, planetIndex: b.planetIndex, moonIndex: null }, intake.drawn.pick, intake.drawn.systemTime, out)) {
       parentMarker.hide()
       return
     }
@@ -1346,7 +1275,7 @@ let lastCameraSig = ''
      and the camera adopts the follow on arrival so nothing re-blends afterwards. */
   const startFlight = (next: FlightJob): void => {
     closeGlide.cancel()
-    const anchored = next.from !== null && drawn !== null && resolveFocus(next.from, drawn.pick, drawn.systemTime, flyAnchor)
+    const anchored = next.from !== null && intake.drawn !== null && resolveFocus(next.from, intake.drawn.pick, intake.drawn.systemTime, flyAnchor)
     job = { ...next, from: anchored ? next.from : null }
     glide.start(camera.pose(), now(), anchored ? { x: flyAnchor.x, y: flyAnchor.y } : null)
   }
@@ -1411,7 +1340,7 @@ let lastCameraSig = ''
     if (target === null) {
       return
     }
-    if (drawn === null || !resolveFocus(target, drawn.pick, drawn.systemTime, flyGoal) || offScreenAt(flyGoal.x, flyGoal.y)) {
+    if (intake.drawn === null || !resolveFocus(target, intake.drawn.pick, intake.drawn.systemTime, flyGoal) || offScreenAt(flyGoal.x, flyGoal.y)) {
       stopFollowing('flight-cancel')
       return
     }
@@ -1783,7 +1712,7 @@ let lastCameraSig = ''
         }
       }
       const hit = pickDrawn(ax, ay, touch)
-      if (!frame || drawn === null || hit === null) {
+      if (!frame || intake.drawn === null || hit === null) {
         if (selectionSnapshot().following) {
           if (!followHintShown) {
             followHintShown = true
@@ -1794,7 +1723,7 @@ let lastCameraSig = ''
         clearSelection('click-empty')
         return
       }
-      selectHit(drawn.pick, hit)
+      selectHit(intake.drawn.pick, hit)
       onboarding.notify('selected', now())
     },
     onDoubleClick: (ax, ay, touch) => {
@@ -1804,16 +1733,16 @@ let lastCameraSig = ''
       }
       const frame = client.latest
       const hit = pickDrawn(ax, ay, touch)
-      if (!frame || drawn === null || hit === null) {
+      if (!frame || intake.drawn === null || hit === null) {
         backOut()
         return
       }
-      const target: Parameters<typeof doubleClickStep>[0] = hit.kind === 'body' ? (drawn.pick.kind[hit.index] === Kind.Star ? 'star' : 'body') : hit.kind
+      const target: Parameters<typeof doubleClickStep>[0] = hit.kind === 'body' ? (intake.drawn.pick.kind[hit.index] === Kind.Star ? 'star' : 'body') : hit.kind
       const step = doubleClickStep(target)
       if (step === 'ignore') {
         return
       }
-      selectHit(drawn.pick, hit)
+      selectHit(intake.drawn.pick, hit)
       if (closeTravel !== null) {
         return
       }
@@ -1899,8 +1828,8 @@ let lastCameraSig = ''
         opening.onEvent(event.kind)
         continue
       }
-      const holeMass = event.type === 'blackHoleCapture' ? massOfBody(event.holeId) : undefined
-      const capped = event.type === 'blackHoleJet' && holeStateOf(event.id) === HOLE_CAPPED
+      const holeMass = event.type === 'blackHoleCapture' ? intake.massOf(event.holeId) : undefined
+      const capped = event.type === 'blackHoleJet' && intake.holeStateOf(event.id) === HOLE_CAPPED
       const effectContext: EffectContext = { fast: fastEffects, holeMass, capped, clouds: scene.cloudLevel !== 'off' }
       galaxyWatch.noteEvent(event)
       feedWiring.noteEvent(event, at, holeMass)
@@ -2003,15 +1932,15 @@ let lastCameraSig = ''
       }
       camera.setPeriod(frame.period)
       camera.holdPeriodFloor()
-      const rendered = renderFrame(frame, at)
+      const rendered = intake.render(frame, at, camera.x, camera.y)
       view = rendered.view
       systemTime = rendered.epochTime
       renderAlpha = rendered.alpha
-      drawn = { pick: { ...snapshotForPick(view, frame), selectGas: selectGasOn }, at, systemTime }
+      intake.noteDrawn(view, frame, at, systemTime, selectGasOn)
       attachCarry.carry(camera, attachedKey(), attached !== null && resolveFocus(attached, view, systemTime, carryAt) ? carryAt : null, frame.period)
     }
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
-    renderedBodies = view
+    intake.rendered = view
     scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
     if ((!selection.following && !galaxyFollowing) || glide.active) {
@@ -2548,7 +2477,7 @@ let lastCameraSig = ''
       frame: {
         latest: () => client.latest,
         simTime: () => client.latest?.time ?? 0,
-        rendered: () => renderedBodies,
+        rendered: () => intake.rendered,
       },
       clock: { now },
       camera: {
@@ -2609,9 +2538,9 @@ let lastCameraSig = ''
       selectedGalaxyUid: () => (galaxyWatch.sel === null ? null : galaxyWatch.sel.uid),
       labelledGalaxyUids: () => new Set(galaxyWatch.labelList.map((label) => label.uid)),
       haloRow: (uid) => galaxyWatch.haloRow(uid),
-      blackHoleMass: (id) => blackHoleMassOf(id),
+      blackHoleMass: (id) => intake.blackHoleMassOf(id),
       drawTimes: () => drawSamples.slice(),
-      drawn: () => drawn,
+      drawn: () => intake.drawn,
       planetAnchor,
       systemAround,
       hostAt,
