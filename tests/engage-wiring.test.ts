@@ -53,7 +53,7 @@ describe('Quiet mode', () => {
     const q = CONTROLS.find((entry) => entry.keys === 'Q')
     expect(q?.text).toContain('quiet')
     expect(q?.text).toContain('log keeps recording')
-    expect(CONTROLS.some((entry) => entry.keys.startsWith('Gear') && entry.text.includes('Quiet'))).toBe(true)
+    expect(CONTROLS.some((entry) => entry.keys === 'Settings' && entry.text.includes('Quiet'))).toBe(true)
   })
 
   test('messages are observed and logged, never pushed to the toast display, while quiet', () => {

@@ -566,25 +566,85 @@
 }
 
 .help {
-  width: min(calc(520px * var(--ui-scale)), 100%);
-  max-height: calc(100vh - 2 * var(--gutter));
+  container-type: inline-size;
+  width: min(calc(680px * var(--ui-scale)), 100%);
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   overflow: auto;
   box-sizing: border-box;
+  line-height: 1.2;
 }
 
 .help-section {
-  margin-top: var(--gap);
+  margin-top: calc(6px * var(--ui-scale));
+}
+
+.help-group-heading {
+  position: sticky;
+  top: 0;
+  margin: 0;
+  font: inherit;
+  background: #070a12;
+}
+
+.help-group-head {
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: calc(3px * var(--ui-scale)) 0;
+  color: #9fe0e6;
+  background: #070a12;
+  border: 0;
+  border-bottom: 2px solid #3a4466;
+  text-align: left;
+  cursor: pointer;
+}
+
+.help-group-head:hover,
+.help-group-head:focus-visible {
+  color: #e6f3f7;
+  border-bottom-color: #9fe0e6;
+  outline: none;
+}
+
+.help-chevron {
+  flex: none;
+  width: calc(12px * var(--ui-scale));
+  text-align: center;
+}
+
+.help-group-body {
+  margin-top: calc(4px * var(--ui-scale));
+}
+
+.help-group-body[hidden] {
+  display: none;
 }
 
 .help-keys {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: calc(4px * var(--ui-scale)) var(--gap);
-  margin: calc(4px * var(--ui-scale)) 0 0;
+  grid-template-columns: calc(184px * var(--ui-scale)) minmax(0, 1fr);
+  gap: calc(3px * var(--ui-scale)) var(--gap);
+  margin: 0;
 }
 
 .help-keys dt {
+  align-self: start;
+  justify-self: start;
+  max-width: 100%;
+  padding: 0 calc(4px * var(--ui-scale));
   color: #9fe0e6;
+  border: 1px solid #3a4466;
+  background: #0b1020;
+  white-space: nowrap;
+}
+
+.help-keys dt:empty {
+  border-color: transparent;
+  background: none;
 }
 
 .help-keys dd {
@@ -594,8 +654,18 @@
 .help-legend {
   display: flex;
   flex-direction: column;
-  gap: calc(6px * var(--ui-scale));
-  margin-top: calc(4px * var(--ui-scale));
+  gap: calc(4px * var(--ui-scale));
+  margin-top: 0;
+}
+
+@container (max-width: 440px) {
+  .help-keys {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .help-keys dd {
+    padding-bottom: calc(2px * var(--ui-scale));
+  }
 }
 
 .legend-row {

@@ -11,38 +11,67 @@ interface Entry {
   text: string
 }
 
-export const CONTROLS: readonly Entry[] = [
-  { keys: 'Drag', text: 'pan the view (touch: one finger)' },
-  { keys: 'Scroll / pinch', text: 'zoom around the pointer' },
-  { keys: 'Click / tap', text: 'select a body · empty space deselects (ignored while following)' },
-  { keys: 'Click a galaxy name', text: 'inspect a galaxy' },
-  { keys: 'Double-click / double-tap a star', text: 'dive in and follow it' },
-  { keys: 'Click a planet', text: 'inspect it (in a close-up of a star)' },
-  { keys: "Click a star's name", text: 'rename it on its card · Enter saves, Esc cancels, empty restores the generated name' },
-  { keys: 'Enter', text: 'Dive in: the selected star, then its planet or moon, one step at a time' },
-  { keys: 'Backspace', text: 'zoom back out · double-click empty space' },
-  { keys: 'In a close-up', text: 'Enter dives in · Backspace steps out · drag or ← → turns the globe · C toggles the clouds' },
-  { keys: 'K', text: 'up to the parent planet from a moon close-up (or click the edge marker)' },
-  { keys: 'Space', text: 'pause or resume (also with a button focused)' },
-  { keys: '[ and ]', text: 'slower and faster (¼x – 64x)' },
-  { keys: 'Speed slider', text: 'drag or use arrow keys · the hollow mark shows the speed this device actually runs' },
-  { keys: '\\', text: 'reset speed to 1x' },
-  { keys: 'Gear', text: 'settings' },
-  { keys: 'U', text: 'hide the interface · press again to show it' },
-  { keys: 'D', text: 'dark matter view' },
-  { keys: 'P', text: 'highlight habitable · green rings mark stars with habitable worlds' },
-  { keys: '', text: 'tiny dots circle each star with planets; a green dot means a habitable world' },
-  { keys: 'N', text: 'next habitable world · dives to it and follows its best planet' },
-  { keys: 'L', text: 'event log · filter to critical events; click an entry to go there' },
-  { keys: 'Y', text: "your stars: the stars you named, and how each one's life went · Let go on a star's card gives it back" },
-  { keys: 'Q', text: 'quiet: hides pop-ups and the hint line, the log keeps recording · the same switch is in settings' },
-  { keys: 'Gear · Settings', text: 'UI scale, reduced motion, Nebulae (the haze strength), Quiet, stats and the link' },
-  { keys: 'F', text: 'follow the selected body' },
-  { keys: 'I', text: 'stats: show or hide the counters' },
-  { keys: '+ / -  0', text: 'zoom in or out · reset view' },
-  { keys: 'H or ?', text: 'this help · other keys wait while it is open' },
-  { keys: 'Esc', text: 'close the top layer: help, then the log, then stop following, then deselect' },
+export type ControlGroupId = 'move' | 'select' | 'time' | 'planets' | 'view'
+
+export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly Entry[] }[] = [
+  {
+    id: 'move',
+    entries: [
+      { keys: 'Drag', text: 'pan the view (touch: one finger)' },
+      { keys: 'Scroll / pinch', text: 'zoom around the pointer' },
+      { keys: 'Backspace', text: 'zoom back out · double-click empty space' },
+      { keys: '+ / -  0', text: 'zoom in or out · reset view' },
+    ],
+  },
+  {
+    id: 'select',
+    entries: [
+      { keys: 'Click / tap', text: 'select a body · empty space deselects (ignored while following)' },
+      { keys: 'Click a galaxy name', text: 'inspect a galaxy' },
+      { keys: 'Double-click a star', text: 'dive in and follow it (double-tap on touch)' },
+      { keys: "Click a star's name", text: 'rename it on its card · Enter saves, Esc cancels, empty restores the generated name' },
+      { keys: 'Enter', text: 'Dive in: the selected star, then its planet or moon, one step at a time' },
+      { keys: 'F', text: 'follow the selected body' },
+      { keys: 'Y', text: "your stars: the stars you named, and how each one's life went · Let go on a star's card gives it back" },
+    ],
+  },
+  {
+    id: 'time',
+    entries: [
+      { keys: 'Space', text: 'pause or resume (also with a button focused)' },
+      { keys: '[ and ]', text: 'slower and faster (¼x – 64x)' },
+      { keys: 'Speed slider', text: 'drag or use arrow keys · the hollow mark shows the speed this device actually runs' },
+      { keys: '\\', text: 'reset speed to 1x' },
+    ],
+  },
+  {
+    id: 'planets',
+    entries: [
+      { keys: 'Click a planet', text: 'inspect it (in a close-up of a star)' },
+      { keys: 'In a close-up', text: 'Enter dives in · Backspace steps out · drag or ← → turns the globe · C toggles the clouds' },
+      { keys: 'K', text: 'up to the parent planet from a moon close-up (or click the edge marker)' },
+      { keys: 'P', text: 'highlight habitable · green rings mark stars with habitable worlds' },
+      { keys: '', text: 'tiny dots circle each star with planets; a green dot means a habitable world' },
+      { keys: 'N', text: 'next habitable world · dives to it and follows its best planet' },
+    ],
+  },
+  {
+    id: 'view',
+    entries: [
+      { keys: 'Gear', text: 'settings' },
+      { keys: 'Settings', text: 'UI scale, reduced motion, Nebulae (the haze strength), Quiet, stats and the link' },
+      { keys: 'U', text: 'hide the interface · press again to show it' },
+      { keys: 'D', text: 'dark matter view' },
+      { keys: 'L', text: 'event log · filter to critical events; click an entry to go there' },
+      { keys: 'Q', text: 'quiet: hides pop-ups and the hint line, the log keeps recording · the same switch is in settings' },
+      { keys: 'I', text: 'stats: show or hide the counters' },
+      { keys: 'H or ?', text: 'this help · other keys wait while it is open' },
+      { keys: 'Esc', text: 'close the top layer: help, then the log, then stop following, then deselect' },
+    ],
+  },
 ]
+
+export const CONTROLS: readonly Entry[] = CONTROL_GROUPS.flatMap((group) => group.entries)
 
 export const COSMOS_CONTROLS: readonly Entry[] = [
   { keys: 'Space ×N', text: 'how much space has stretched since the Big Bang · the readout in the top panel updates about once a second' },
@@ -185,12 +214,82 @@ export const LEGEND: readonly LegendEntry[] = [
   { swatch: PALETTE_HEX[C.slate], dim: true, dashed: true, name: 'Distant sky', note: 'decorative background, not an object' },
 ]
 
+export const HELP_GROUPS_KEY = 'lifeborn.helpGroups'
+
+export const HELP_GROUP_TITLES = {
+  move: 'MOVING AROUND',
+  select: 'SELECTING & FOLLOWING',
+  time: 'TIME',
+  planets: 'CLOSE-UP & PLANETS',
+  view: 'VIEW & INTERFACE',
+  cosmos: 'COSMOS',
+  legend: 'LEGEND',
+} as const
+
+export type HelpGroupId = keyof typeof HELP_GROUP_TITLES
+
+export type HelpGroupState = Record<string, boolean>
+
+export function helpGroupIds(cosmos: boolean): readonly HelpGroupId[] {
+  const controls = CONTROL_GROUPS.map((group) => group.id)
+  return cosmos ? [...controls, 'cosmos', 'legend'] : [...controls, 'legend']
+}
+
+export function defaultHelpGroupState(ids: readonly string[]): HelpGroupState {
+  const allOpen = ids.length <= 3
+  return Object.fromEntries(ids.map((id, index) => [id, allOpen || index === 0]))
+}
+
+export function viewerStorage(): Storage | null {
+  try {
+    return globalThis.localStorage ?? null
+  } catch {
+    return null
+  }
+}
+
+export function readHelpGroupState(storage: Storage | null, ids: readonly string[]): HelpGroupState {
+  const state = defaultHelpGroupState(ids)
+  try {
+    const raw = storage?.getItem(HELP_GROUPS_KEY) ?? null
+    const saved: unknown = raw === null ? null : JSON.parse(raw)
+    if (typeof saved === 'object' && saved !== null) {
+      for (const id of ids) {
+        const value = (saved as Record<string, unknown>)[id]
+        if (typeof value === 'boolean') {
+          state[id] = value
+        }
+      }
+    }
+  } catch {
+    return state
+  }
+  return state
+}
+
+export function writeHelpGroupState(storage: Storage | null, state: HelpGroupState): void {
+  try {
+    storage?.setItem(HELP_GROUPS_KEY, JSON.stringify(state))
+  } catch {
+    return
+  }
+}
+
+export function toggleHelpGroup(state: HelpGroupState, id: string): HelpGroupState {
+  return { ...state, [id]: !state[id] }
+}
+
+export function helpGroupView(open: boolean): { expanded: 'true' | 'false'; chevron: string; hidden: boolean } {
+  return { expanded: open ? 'true' : 'false', chevron: open ? '▾' : '▸', hidden: !open }
+}
+
 export class HelpOverlay {
   private readonly parent: HTMLElement
-  private readonly cosmos: boolean
   private readonly root: HTMLDivElement
   private readonly panel: HTMLElement
   private readonly closeButton: HTMLButtonElement
+  private readonly storage: Storage | null
+  private groupState: HelpGroupState = {}
   private opener: HTMLElement | null = null
   private open = false
 
@@ -205,9 +304,9 @@ export class HelpOverlay {
     stops[next]?.focus()
   }
 
-  constructor(parent: HTMLElement, handlers: HelpHandlers, cosmos = false) {
+  constructor(parent: HTMLElement, handlers: HelpHandlers, cosmos = false, storage: Storage | null = viewerStorage()) {
     this.parent = parent
-    this.cosmos = cosmos
+    this.storage = storage
     this.root = element('div', 'modal')
     this.root.addEventListener('click', (event) => {
       if (event.target === this.root) {
@@ -229,7 +328,16 @@ export class HelpOverlay {
     })
     head.append(this.closeButton)
 
-    this.panel.append(head, this.section('CONTROLS', this.controlRows()), this.section('LEGEND', this.legendRows()))
+    const ids = helpGroupIds(cosmos)
+    this.groupState = readHelpGroupState(storage, ids)
+    const bodies: Record<string, () => HTMLElement> = {
+      cosmos: () => this.controlRows(COSMOS_CONTROLS),
+      legend: () => this.legendRows(),
+    }
+    for (const group of CONTROL_GROUPS) {
+      bodies[group.id] = () => this.controlRows(group.entries)
+    }
+    this.panel.append(head, ...ids.map((id) => this.section(id, bodies[id]())))
 
     const footer = element('div', 'card-actions')
     const tips = element('button', 'btn-text', 'Show tips again')
@@ -277,15 +385,45 @@ export class HelpOverlay {
     this.closeButton.focus({ preventScroll: true })
   }
 
-  private section(title: string, body: HTMLElement): HTMLElement {
-    const wrap = element('div', 'help-section')
-    wrap.append(element('div', 'title', title), body)
+  private section(id: HelpGroupId, body: HTMLElement): HTMLElement {
+    const wrap = element('section', 'help-section')
+    const bodyId = `help-group-${id}`
+    const heading = element('h3', 'help-group-heading')
+    const head = element('button', 'help-group-head')
+    head.type = 'button'
+    head.setAttribute('aria-controls', bodyId)
+    const chevron = element('span', 'help-chevron')
+    chevron.setAttribute('aria-hidden', 'true')
+    head.append(chevron, element('span', 'help-group-title', HELP_GROUP_TITLES[id]))
+    heading.append(head)
+    body.id = bodyId
+    body.classList.add('help-group-body')
+    const paint = (): void => {
+      const view = helpGroupView(this.groupState[id] === true)
+      head.setAttribute('aria-expanded', view.expanded)
+      chevron.textContent = view.chevron
+      body.hidden = view.hidden
+    }
+    const flip = (): void => {
+      this.groupState = toggleHelpGroup(this.groupState, id)
+      writeHelpGroupState(this.storage, this.groupState)
+      paint()
+    }
+    head.addEventListener('click', flip)
+    head.addEventListener('keydown', (event) => {
+      if (event.key === ' ' && !event.repeat) {
+        event.preventDefault()
+        flip()
+      }
+    })
+    paint()
+    wrap.append(heading, body)
     return wrap
   }
 
-  private controlRows(): HTMLElement {
+  private controlRows(entries: readonly Entry[]): HTMLElement {
     const list = element('dl', 'help-keys')
-    for (const entry of this.cosmos ? [...CONTROLS, ...COSMOS_CONTROLS] : CONTROLS) {
+    for (const entry of entries) {
       list.append(element('dt', '', entry.keys), element('dd', '', entry.text))
     }
     return list
