@@ -10,8 +10,9 @@ type Hook = {
   bodies(): { id: number; kind: number; sysId: number }[]
   selectBody(id: number, follow: boolean): boolean
   selectionState(): { star: number | null; following: boolean; planet: number | null }
-  cameraState(): { flight: string | null; lock: boolean; mode: string; zoom: number; targetScreen: [number, number] | null }
-  galaxies(): { labelShown: boolean }[]
+  cameraState(): { flight: string | null; lock: boolean; mode: string; zoom: number; targetScreen: [number, number] | null; following: boolean; followKind: string | null }
+  galaxies(): { uid: number; count: number; outlined: boolean; labelShown: boolean }[]
+  selectGalaxy(uid?: number): string | null
 }
 type Win = Window & { __lifeborn: Hook }
 type Facts = Record<string, unknown>
@@ -146,6 +147,65 @@ const hasHabitable = (lines: string[]): boolean | null => {
   const match = /([\d,.]+) HABITABLE/.exec(planets)
   return match !== null && Number(match[1].replace(/,/g, '')) > 0
 }
+
+const shownTexts = (page: Page, selector: string): Promise<string[]> =>
+  page.evaluate(
+    (sel) => [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => el.getClientRects().length > 0).map((el) => (el.textContent ?? '').trim()),
+    selector,
+  )
+
+const shownAny = (page: Page, selector: string): Promise<boolean> =>
+  page.evaluate((sel) => [...document.querySelectorAll<HTMLElement>(sel)].some((el) => el.getClientRects().length > 0), selector)
+
+const watchToasts = (): void => {
+  const w = window as unknown as { __toastSeen: string[] }
+  w.__toastSeen = []
+  const attach = (): void => {
+    const root = document.querySelector('.toasts')
+    if (root === null) {
+      setTimeout(attach, 50)
+      return
+    }
+    new MutationObserver((batch) => {
+      for (const change of batch) {
+        for (const node of change.addedNodes) {
+          if (node instanceof HTMLElement && node.classList.contains('toast')) w.__toastSeen.push(node.textContent ?? '')
+        }
+      }
+    }).observe(root, { childList: true })
+  }
+  attach()
+}
+
+const GALAXY_PATTERNS: [RegExp, string][] = [
+  [/^First disc galaxy/, 'first-disc'],
+  [/^First galaxy merger/, 'first-merger'],
+  [/^First quasar/, 'first-quasar'],
+  [/^A galaxy forms/, 'galaxy-forms'],
+  [/ disperses$/, 'galaxy-disperses'],
+  [/bursting with new stars/, 'galaxy-bursts'],
+  [/ becomes an? .*galaxy$/, 'galaxy-becomes'],
+  [/absorbs a small group/, 'galaxy-absorbs'],
+  [/core (awakens|quiets)$/, 'galaxy-core'],
+  [/^The central black holes/, 'galaxy-merge'],
+  [/ and .* merge$/, 'galaxy-merge'],
+]
+
+const categoryOf = (text: string): string => {
+  const hit = GALAXY_PATTERNS.find(([pattern]) => pattern.test(text))
+  if (hit !== undefined) return hit[1]
+  if (/galax/i.test(text)) return 'galaxy-other'
+  if (/star/i.test(text)) return 'star'
+  if (/planet|world/i.test(text)) return 'planet'
+  if (/Big Bang|Inflation|Space stops|Slowing/.test(text)) return 'cosmos'
+  return 'other'
+}
+
+const isGalaxyKind = (kind: string): boolean => kind.startsWith('galaxy') || kind.startsWith('first-')
+
+const labelOf = (text: string): string => text.split(/\s+/).find((word) => /^[A-Z]{2,}$/.test(word)) ?? 'TEXT'
+
+const uniqueSorted = (values: string[]): string[] => [...new Set(values)].sort()
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const pageErrors: string[] = []
@@ -320,6 +380,69 @@ try {
   })
 
   record('errors', { pageErrors, consoleErrors })
+
+  const errorMarks = { page: pageErrors.length, console: consoleErrors.length }
+  await page.goto(`${base}/?seed=${SEED}&resume=0`, { waitUntil: 'load' })
+  await page.waitForFunction(() => Boolean((window as unknown as Win).__lifeborn), undefined, { timeout: TIMEOUT })
+  await page.evaluate(watchToasts)
+  await page.waitForFunction(() => (window as unknown as Win).__lifeborn.frame() !== null, undefined, { timeout: TIMEOUT })
+  await page.keyboard.press('Space')
+  await page.waitForFunction(() => (window as unknown as Win).__lifeborn.frame()?.epoch !== 'singularity', undefined, { timeout: TIMEOUT })
+  if (await pillPaused(page)) {
+    await page.keyboard.press('Space')
+    await waitPaused(page, false)
+  }
+  await page.evaluate(() => (window as unknown as Win).__lifeborn.setSpeed(32))
+  await page.waitForFunction(() => (window as unknown as Win).__lifeborn.simTime() >= 900, undefined, { timeout: TIMEOUT })
+  await page.keyboard.press('Space')
+  await waitPaused(page, true)
+  await frames(page, 4)
+
+  const galaxyCount = await page.evaluate(() => (window as unknown as Win).__lifeborn.galaxies().length)
+  record('galaxies-exist', { atLeastOne: galaxyCount >= 1 })
+
+  await page.keyboard.press('l')
+  await frames(page, 4)
+  const feedKinds = uniqueSorted((await shownTexts(page, '.panel.feed .feed-text')).map(categoryOf).filter(isGalaxyKind))
+  record('galaxy-feed', { logOpen: await panelOpen(page, '.panel.feed'), galaxyRowPresent: feedKinds.length > 0, kinds: feedKinds })
+  await page.keyboard.press('l')
+  await frames(page)
+
+  const chosen = await page.evaluate(() => {
+    const hook = (window as unknown as Win).__lifeborn
+    const largest = hook.galaxies().reduce((best, row) => (row.count > best.count ? row : best))
+    hook.selectGalaxy(largest.uid)
+    return largest.uid
+  })
+  await settle(page)
+  const row = await page.evaluate((uid) => (window as unknown as Win).__lifeborn.galaxies().find((g) => g.uid === uid) ?? null, chosen)
+  record('galaxy-outline', { selectedRowFound: row !== null, outlined: row?.outlined ?? null, labelShown: row?.labelShown ?? null })
+
+  const cardLabels = uniqueSorted((await shownTexts(page, '.panel.card .line:not(.card-history-row)')).map(labelOf))
+  record('galaxy-card', { cardOpen: await shownAny(page, '.panel.card'), labels: cardLabels })
+
+  const historyRows = await shownTexts(page, '.panel.card .card-history-row')
+  record('galaxy-chronicle', { historyNonEmpty: historyRows.length > 0 })
+
+  await page.keyboard.press('f')
+  await settle(page)
+  const followed = await page.evaluate(() => {
+    const cam = (window as unknown as Win).__lifeborn.cameraState()
+    return { following: cam.following, followKind: cam.followKind }
+  })
+  record('galaxy-follow', { following: followed.following === true, followKind: followed.followKind })
+
+  const toastTexts = await page.evaluate(() => (window as unknown as { __toastSeen: string[] }).__toastSeen)
+  const toastKinds = uniqueSorted(toastTexts.map(categoryOf))
+  record('galaxy-toasts', { galaxyFirstToast: toastKinds.some((kind) => kind.startsWith('first-')), kinds: toastKinds })
+
+  for (let press = 1; press <= 4 && (await shownAny(page, '.panel.card')); press++) {
+    await page.keyboard.press('Escape')
+    await settle(page)
+  }
+  record('galaxy-deselect', { selectionNull: !(await shownAny(page, '.panel.card')) })
+
+  record('errors-galaxy', { pageErrors: pageErrors.slice(errorMarks.page), consoleErrors: consoleErrors.slice(errorMarks.console) })
 } finally {
   await browser.close()
 }
