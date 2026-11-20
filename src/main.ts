@@ -67,7 +67,7 @@ import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action
 import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, nebulaeOf, selectGasOf, updateSettings, type SaveControls } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
-import { cardLines, endedStatusText, galaxyCardLines, galaxyHistory, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type GalaxyHistory, type HaloFacts } from './ui/describe'
+import { cardLines, endedStatusText, galaxyCardLines, galaxyHistory, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type GalaxyHistory, type HaloFacts } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
 import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
@@ -103,7 +103,7 @@ import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
-import { GalaxyFirstToasts, GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, storyMessages } from './ui/toastPolicy'
+import { GalaxyFirstToasts, GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts } from './ui/toastPolicy'
 import { planetLossMessage, say } from './ui/messages'
 import { lostSlotStatus, type StripSystem } from './ui/planetStrip'
 import { moonKind, planetSeed } from './surface'
@@ -121,15 +121,13 @@ import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
 import { darkAgesLine, firstLightLines, firstLightPose, openingLook, type FirstLightMark } from './render/opening'
 import { BIG_BANG, COSMOS_BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
-import { NameBook, displayName, type BookChange, type BookContext, type NameRecord, type RenameResult } from './names/book'
-import { NamedSystems } from './names/namedSystem'
-import { loadSavedNames, saveSavedNames } from './names/store'
+import { displayName, type NameRecord } from './names/book'
+import { Naming } from './app/naming'
 import { universeKey, type UniverseOptions } from './save/format'
 import type { BootPlan } from './save/boot'
 import { SavePersistence, reloadWith, rememberResumeFailure } from './save/persist'
 import { bootSaves, randomSeed, type StartEnv } from './save/startup'
 import { showBootError } from './ui/bootError'
-import { renameStillValid } from './ui/nameEdit'
 import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, type FateBeat } from './ui/fate'
 import { FatePicker, showFateEnd } from './ui/fatePanels'
 
@@ -167,9 +165,6 @@ const COLLISION_NEBULA_DURATION = MEMORY_S
 const FPS_SMOOTHING = 0.1
 const SYSTEM_PICK_ALPHA = 0.5
 const CLEAR_LOG_MAX = 200
-const NAME_HINT_KEY = 'lifeborn.nameHint'
-const NAME_HINT_MS = 5000
-const NAME_HINT = "Click a star's name to make it yours"
 const YOUR_STARS_REFRESH_MS = 500
 const MISS_GRACE_MS = 500
 const FOLLOW_CLICK_HINT = 'Esc stops following'
@@ -236,7 +231,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     yourStars: () => names.adopted().filter((rec) => rec.ended === undefined).length,
     galaxyCount: () => galaxies.list.length,
     observeNames: (frame) => {
-      showStories(names.observeFrame(frame, now(), bookContext), true)
+      naming.observeFrame(frame, now())
     },
     notify: (text) => toasts.hint(text),
     flashSaved: () => hud.flashSaved(),
@@ -316,15 +311,12 @@ function start(plan: BootPlan, env: StartEnv): void {
   const fateEnd = new FateEndLatch()
   const card = new InfoCard(ui, {
     onRenameStart: () => {
-      renameBody = selection.id
+      naming.beginRename()
     },
-    checkName: (text) => {
-      const rec = selection.id === null ? undefined : names.recordOfBody(selection.id)
-      return names.validate(text, rec === undefined ? -1 : rec.key)
-    },
-    onRename: (text) => renameSelected(text),
+    checkName: (text) => naming.checkName(text),
+    onRename: (text) => naming.rename(text),
     onRelease: () => {
-      renameSelected('')
+      naming.rename('')
     },
     onFollow: () => {
       dispatch('follow')
@@ -435,19 +427,25 @@ function start(plan: BootPlan, env: StartEnv): void {
     cosmos,
   )
 
-  const namesKey = `lifeborn.names.${universeKey(seed, options)}`
-  const nameStore = {
-    getItem: (key: string) => storage.get(key),
-    setItem: (key: string, value: string) => storage.set(key, value),
-  }
-  const names = new NameBook(seed, loadSavedNames(nameStore, namesKey))
-  if (plan.kind === 'resume') {
-    names.importState(plan.record.page.names)
-  }
-  const namedSystems = new NamedSystems(params.seed)
-  const saveNames = (): void => {
-    saveSavedNames(nameStore, namesKey, names.savedNames())
-  }
+  const naming = new Naming(seed, storage, `lifeborn.names.${universeKey(seed, options)}`, plan.kind === 'resume' ? plan.record.page.names : undefined, {
+    latest: () => client.latest,
+    selected: () => selection.id,
+    quiet: () => quietOn,
+    systemOf: (bodyId) => systemIdOfBody(bodyId),
+    galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
+    heartTitleOf: (holeId) => heartTitleOf(holeId),
+    massOf: (id) => massOfBody(id),
+    pushStory: (change, body) => {
+      feed.pushStory(change, body)
+    },
+    toast: (messages) => {
+      toasts.push(messages)
+    },
+    hint: (text) => {
+      toasts.hint(text)
+    },
+  })
+  const names = naming.book
   const onboarding = new Onboarding(storage)
   const milestones = new Milestones((kind) => {
     const messages = firstLightLines(kind, cosmos)
@@ -601,37 +599,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   let galaxySel: { uid: number; name: string; members: ReadonlySet<number>; following: boolean } | null = null
   let galaxyNow: LiveGalaxy | null = null
   let planetSel: { index: number; name: string; moon: number | null } | null = null
-  let renameBody: number | null = null
   let bangAt: number | null = null
-  const pendingStoryToasts: BookChange[] = []
-  const showStories = (changes: readonly BookChange[], rows: boolean): void => {
-    if (rows) {
-      for (const change of changes) {
-        feed.pushStory(change, names.record(change.key)?.body ?? null)
-      }
-    }
-    if (changes.length > 0) {
-      toasts.push(storyMessages(changes))
-    }
-  }
-  const renameSelected = (text: string): RenameResult => {
-    const id = selection.id
-    if (id === null) {
-      return { ok: false, reason: 'noBody' }
-    }
-    const frame = client.latest
-    const wasAdopted = names.recordOfBody(id)?.adoptedAt !== undefined
-    const result = names.rename(id, text, frame ? frame.time : 0)
-    if (result.ok) {
-      saveNames()
-      if (!result.restored) {
-        showStories(result.changes, true)
-      } else if (wasAdopted && !quietOn) {
-        toasts.hint(`${result.record.auto} is no longer one of your stars`)
-      }
-    }
-    return result
-  }
   const portraitOffset: Offset = { dx: 0, dy: 0 }
   const portraitLight: Vec2 = { x: 0, y: 0 }
   let planetCount = 0
@@ -844,11 +812,7 @@ let lastCameraSig = ''
     return hold
   }
 
-  const baseNameOfSys = (sysId: number, bodyId?: number): string => {
-    const body = bodyId ?? (client.latest ? findHostStar(client.latest, sysId) : undefined)
-    return (body === undefined ? undefined : names.baseOfBody(body)) ?? systemOfStar(params.seed, sysId).designation
-  }
-  const hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => namedSystems.of(sysId, baseNameOfSys(sysId, bodyId))
+  const hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => naming.hostSpecOf(sysId, bodyId)
   const systemAround = (starId: number): SystemSpec => hostSpecOf(systemIdOfBody(starId), starId)
   const hostAt = (frame: FrameData, index: number): SystemSpec => hostSpecOf(hostSystemId(frame, index), frame.id[index])
 
@@ -864,47 +828,11 @@ let lastCameraSig = ''
     return heartTitles.observe(holeId, central, census) ? `Heart of ${galaxy.name}` : null
   }
 
-  const bodyTitle = (starId: number): string => {
-    const named = names.nameOfBody(starId)
-    if (named !== undefined) {
-      return named
-    }
-    const designation = systemOfStar(params.seed, systemIdOfBody(starId)).designation
-    const frame = client.latest
-    const index = frame ? indexOfId(frame.id, frame.count, starId) : -1
-    if (!frame || index < 0) {
-      return designation
-    }
-    return frame.kind[index] === Kind.Star ? designation : kindName(frame.kind[index], frame.flags[index])
-  }
-
   const currentPlanetName = (): string => {
     if (planetSel === null || selection.id === null) {
       return ''
     }
     return systemAround(selection.id).planets[planetSel.index]?.name ?? planetSel.name
-  }
-
-  const namingOf = (bodyId: number, kind: number, fallback: string): CardNaming | undefined => {
-    const rec = names.recordOfBody(bodyId)
-    if (rec === undefined) {
-      return kind === Kind.Star ? { name: fallback, tag: '', generated: fallback, editable: false } : undefined
-    }
-    return {
-      name: displayName(rec),
-      tag: systemOfStar(params.seed, rec.origin).designation,
-      generated: rec.auto,
-      editable: true,
-      adopted: rec.adoptedAt !== undefined,
-    }
-  }
-
-  const notesOf = (bodyId: number): string[] => {
-    const rec = names.recordOfBody(bodyId)
-    if (rec === undefined) {
-      return []
-    }
-    return [swallowedNote(rec.swallowed, rec.swallowedCount), runawayNote(rec.runawayFrom)].filter((note): note is string => note !== undefined)
   }
 
   const hoverOf = (frame: FrameData, index: number): string => {
@@ -927,21 +855,15 @@ let lastCameraSig = ''
         : null
     return {
       galaxy: galaxyOfStar(starId)?.name ?? null,
-      star: bodyTitle(starId),
+      star: naming.bodyTitle(starId),
       planet: planetSel === null ? null : currentPlanetName(),
       moon,
     }
   }
 
-  const bookContext: BookContext = {
-    galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
-    heartTitleOf,
-    hostOfSystem: (sysId) => (client.latest ? findHostStar(client.latest, sysId) : undefined),
-    massOf: (id) => massOfBody(id),
-  }
   client.onFeed = (records: readonly FeedRecord[]) => {
     persist.noteFeed(records)
-    pendingStoryToasts.push(...names.apply(records, bookContext))
+    naming.noteFeed(records)
   }
   scene.nameSystem = (sysId, starId) => hostSpecOf(sysId, starId)
 
@@ -2045,23 +1967,7 @@ let lastCameraSig = ''
   const drawSamples: number[] = []
   const DRAW_SAMPLE_LIMIT = 600
 
-  let starCard: { id: number; since: number } | null = null
   let nextStarsAt = Number.NEGATIVE_INFINITY
-  const noteStarCard = (at: number): void => {
-    const id = selection.id
-    if (id === null || names.recordOfBody(id) === undefined) {
-      starCard = null
-      return
-    }
-    if (starCard === null || starCard.id !== id) {
-      starCard = { id, since: at }
-      return
-    }
-    if (!quietOn && at - starCard.since >= NAME_HINT_MS && storage.get(NAME_HINT_KEY) === null) {
-      storage.set(NAME_HINT_KEY, 'shown')
-      toasts.hint(NAME_HINT)
-    }
-  }
   const stateOfStar = (rec: NameRecord): string => {
     if (rec.ended !== undefined) {
       return endingLine(rec)
@@ -2126,7 +2032,7 @@ let lastCameraSig = ''
     }
     const feedBatch = client.drainFeed()
     feed.pushRecords(feedBatch)
-    showStories(pendingStoryToasts.splice(0), false)
+    naming.flushStories()
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
       if (event.type === 'cosmicFate') {
@@ -2238,7 +2144,7 @@ let lastCameraSig = ''
     if (frame) {
       const observed = galaxies.observe(frame, frame.time, at, haloHintsOf(haloRows))
       if (observed !== null) {
-        showStories(names.observeFrame(frame, at, bookContext), true)
+        naming.observeFrame(frame, at)
         const galaxyEvents = haloPairs.filter(observed, frame.time, haloRows.length > 0)
         const followedGone = galaxySel !== null && selectedGalaxy() === undefined
         const shown = followedGone ? galaxyEvents.filter((e) => !(e.type === 'dispersed' && e.name === galaxySel?.name)) : galaxyEvents
@@ -2437,7 +2343,7 @@ let lastCameraSig = ''
       if (status === 'closed') {
         noteClear('subject-absent-2s', beforeStatus)
       }
-      noteStarCard(at)
+      naming.noteStar(at)
       if (feed.isOpen && at >= nextStarsAt) {
         nextStarsAt = at + YOUR_STARS_REFRESH_MS
         yourStars.update(yourStarRows(names.adopted(), stateOfStar))
@@ -2453,7 +2359,7 @@ let lastCameraSig = ''
         const starMarker = bodyMarker(view, index, realTime)
         selected = starMarker
         const sysId = hostSystemId(frame, index)
-        if (card.renaming && !renameStillValid(renameBody, selection.id)) {
+        if (card.renaming && naming.renameStale()) {
           card.cancelRename()
         }
         const rogueHere = frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0
@@ -2544,12 +2450,12 @@ let lastCameraSig = ''
             frame.flags[index],
             frame.age[index],
             frame.life[index],
-            namingOf(frame.id[index], frame.kind[index], host.designation),
+            naming.namingOf(frame.id[index], frame.kind[index], host.designation),
           )
           if (frame.kind[index] === Kind.BlackHole) {
             lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart}`
           }
-          lines.notes = notesOf(frame.id[index])
+          lines.notes = naming.notesOf(frame.id[index])
           if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
             lines.kind = 'WHITE DWARF · frozen worlds'
           }

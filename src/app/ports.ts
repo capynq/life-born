@@ -2,6 +2,8 @@ import type { ProbeStats } from '../render/followProbe'
 import type { BodyView } from '../render/view'
 import type { CameraReadout } from '../ui/devReadouts'
 import type { SystemSpec } from '../systems/types'
+import type { BookChange } from '../names/book'
+import type { Message } from '../ui/messages'
 import type { FrameData } from '../worker/protocol'
 
 export type ProbeMode = 'star' | 'planet' | 'galaxy'
@@ -76,4 +78,17 @@ export interface DevPorts {
   selection: SelectionPort
   speed: SpeedPort
   probe: ProbePort
+}
+
+export interface NamingPort {
+  latest(): FrameData | null
+  selected(): number | null
+  quiet(): boolean
+  systemOf(bodyId: number): number
+  galaxyNameOfBody(id: number): string | undefined
+  heartTitleOf(holeId: number): string | null
+  massOf(id: number): number | undefined
+  pushStory(change: BookChange, body: number | null): void
+  toast(messages: readonly Message[]): void
+  hint(text: string): void
 }
