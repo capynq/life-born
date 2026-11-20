@@ -1,7 +1,7 @@
 import { element } from './dom'
 
 const MAX_VISIBLE = 2
-const LIFETIME_MS = 4000
+const LIFETIME_MS = 5500
 
 export type ToastKind = 'event' | 'hint'
 

@@ -1,5 +1,6 @@
 import { element, iconButton, setText } from './dom'
 import {
+  DEFAULT_FEED_FILTER,
   FEED_FILTERS,
   FeedLog,
   TIER_MARK,
@@ -25,7 +26,6 @@ import type { ChronicleEntry } from '../galaxies/chronicle'
 import type { BookChange } from '../names/book'
 
 export const FEED_FILTER_KEY = 'lifeborn.feedFilter'
-const DEFAULT_FILTER: FeedFilter = 'notable'
 const REFRESH_MS = 1000
 const PANEL_GAP = 12
 const FADE_SLACK_PX = 2
@@ -69,7 +69,7 @@ export class EventFeed {
     private readonly onActivate: (entry: FeedEntry) => void,
   ) {
     const saved = store.get(FEED_FILTER_KEY)
-    this.filter = FEED_FILTERS.find((f) => f === saved) ?? DEFAULT_FILTER
+    this.filter = FEED_FILTERS.find((f) => f === saved) ?? DEFAULT_FEED_FILTER
 
     this.root = element('section', 'panel feed')
     this.root.hidden = true
@@ -305,7 +305,7 @@ export class EventFeed {
     }
     setText(view.time, formatYearsShort(yearsOf(entry.time)))
     setText(view.mark, TIER_MARK[entry.tier])
-    setText(view.text, entry.text)
+    setText(view.text, entry.repeatKey !== undefined && entry.count > 1 ? `${entry.text} ×${entry.count}` : entry.text)
     const adopted = entry.adopted !== undefined
     view.first.hidden = entry.pinned !== true || adopted
     view.yours.hidden = !adopted

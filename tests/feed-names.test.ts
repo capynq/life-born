@@ -88,7 +88,7 @@ describe('named log rows', () => {
     expect(describeRecord(r, world()).text).toBe(say('starCollision').text)
   })
 
-  test('a planet lost from a named star reads "<Name> <letter>" and its loss group uses the frozen star name', () => {
+  test('a planet lost from a named star reads "<Name> <letter>" and its loss group is named for the galaxy', () => {
     const host = Array.from({ length: 300 }, (_, i) => i + 1).find((id) => systemOfStar(1, id).planets.length > 0)
     expect(host).toBeDefined()
     const id = host ?? 0
@@ -102,8 +102,8 @@ describe('named log rows', () => {
     expect(planet.startsWith(`${starName} `)).toBe(true)
     expect(planet).not.toMatch(/^LB-/)
     expect(describeRecord(stripped, world()).text).toBe(say('planetBlackHole', planet).text)
-    expect(recordDraft(stripped, world()).groupLabel).toBe(starName)
+    expect(recordDraft(stripped, world()).groupLabel).toBe('Veniarmo')
     book.rename(id, 'Lighthouse', 20)
-    expect(recordDraft(stripped, world()).groupLabel).toBe(starName)
+    expect(recordDraft(stripped, world()).groupLabel).toBe('Veniarmo')
   })
 })

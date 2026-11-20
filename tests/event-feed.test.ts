@@ -202,7 +202,7 @@ describe('feed log', () => {
   test('default capacity is 400', () => {
     const log = new FeedLog()
     for (let i = 0; i < FEED_CAPACITY + 10; i++) {
-      log.push(draft({ tier: 'routine', time: i * 100 }))
+      log.push(draft({ tier: 'routine', text: `r${i}`, time: i * 100 }))
     }
     expect(log.entries.length).toBe(FEED_CAPACITY)
   })
@@ -249,18 +249,18 @@ describe('feed log', () => {
     expect(passesFilter('all', 'routine')).toBe(true)
   })
 
-  test('unread counts critical entries until the panel is opened', () => {
+  test('unread counts notable and critical entries, not routine ones, until the panel is opened', () => {
     const log = new FeedLog()
-    log.push(draft({ tier: 'critical', time: 1 }))
-    log.push(draft({ tier: 'notable', time: 2 }))
-    log.push(draft({ tier: 'critical', time: 3 }))
-    expect(log.unread).toBe(2)
+    log.push(draft({ tier: 'critical', text: 'c1', time: 1 }))
+    log.push(draft({ tier: 'notable', text: 'n', time: 2 }))
+    log.push(draft({ tier: 'critical', text: 'c2', time: 3 }))
+    expect(log.unread).toBe(3)
     log.setOpen(true)
     expect(log.unread).toBe(0)
-    log.push(draft({ tier: 'critical', time: 4 }))
+    log.push(draft({ tier: 'critical', text: 'c3', time: 4 }))
     expect(log.unread).toBe(0)
     log.setOpen(false)
-    log.push(draft({ tier: 'critical', time: 5 }))
+    log.push(draft({ tier: 'critical', text: 'c4', time: 5 }))
     expect(log.unread).toBe(1)
   })
 })

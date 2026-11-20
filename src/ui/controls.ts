@@ -235,7 +235,7 @@ export class ControlBar {
 
   setFeedBadge(unread: number): void {
     this.feedBadge.hidden = unread === 0
-    setText(this.feedBadge, unread > 0 ? String(Math.min(unread, 99)) : '')
+    setText(this.feedBadge, unread > 9 ? '9+' : unread > 0 ? String(unread) : '')
   }
 
   private bind(action: Action, icon: IconName, dispatch: (action: Action) => void): HTMLButtonElement {

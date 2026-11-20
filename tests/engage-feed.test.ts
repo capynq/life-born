@@ -101,12 +101,13 @@ describe('E1 collision toasts', () => {
     expect(policy.onEvent(collision(Kind.BlackHole), MERGE_HOLE_RATE_MS)).toEqual([say('mergeBlackHole')])
   })
 
-  test('a collision is still written to the log for every occurrence', () => {
+  test('a repeated collision text collapses into one row with a count', () => {
     const log = new FeedLog()
     const w = world()
     log.push(recordDraft(rec('starCollision', { extra: { remnantId: 4, remnantKind: Kind.Star } }), w))
     log.push(recordDraft(rec('starCollision', { time: 200, extra: { remnantId: 4, remnantKind: Kind.Star } }), w))
-    expect(log.entries.length).toBe(2)
+    expect(log.entries.length).toBe(1)
+    expect(log.entries[0].count).toBe(2)
   })
 })
 
@@ -153,7 +154,7 @@ describe('E7 tiers', () => {
     expect(log.entries[0].tier).toBe('critical')
     log.push(worldDraft('LB-2 c', 2, 2, 0, 0, 100))
     expect(log.entries[1].tier).toBe('notable')
-    expect(log.unread).toBe(1)
+    expect(log.unread).toBe(2)
   })
 
   test('habitable finds inside the burst window merge; the first world keeps its own row', () => {
@@ -235,7 +236,7 @@ describe('E11 firsts stay in the log', () => {
 })
 
 describe('E8 one line per dying system', () => {
-  test('six planet losses from one system and two from another make two rows', () => {
+  test('planet losses in one galaxy roll up into one row per window', () => {
     const w = world()
     const log = new FeedLog()
     for (let i = 0; i < 6; i++) {
@@ -244,8 +245,8 @@ describe('E8 one line per dying system', () => {
     for (let i = 0; i < 2; i++) {
       log.push(recordDraft(rec('planetStripped', { subjectId: 51, value: i, extra: { cause: 'supernova' } }), w))
     }
-    expect(log.entries.length).toBe(2)
-    expect(log.entries.map((e) => e.text)).toEqual(['LB-50 loses 6 planets · its star explodes', 'LB-51 loses 2 planets · its star explodes'])
+    expect(log.entries.length).toBe(1)
+    expect(log.entries.map((e) => e.text)).toEqual(['8 worlds lost in the last Myr · its star explodes'])
   })
 
   test('mixed causes say only how many planets were lost', () => {
@@ -253,29 +254,30 @@ describe('E8 one line per dying system', () => {
     const log = new FeedLog()
     log.push(recordDraft(rec('planetStripped', { subjectId: 50, value: 0, extra: { cause: 'engulfed' } }), w))
     log.push(recordDraft(rec('planetStripped', { subjectId: 50, value: 1, extra: { cause: 'supernova' } }), w))
-    expect(log.entries.map((e) => e.text)).toEqual(['LB-50 loses 2 planets'])
+    expect(log.entries.map((e) => e.text)).toEqual(['2 worlds lost in the last Myr'])
   })
 
-  test('a system that loses three planets is notable, and a habitable one stays critical', () => {
+  test('a galaxy that loses three planets stays routine, and a habitable world keeps its own critical row', () => {
     const w = world()
     const log = new FeedLog()
     for (let i = 0; i < 3; i++) {
       log.push(recordDraft(rec('planetStripped', { subjectId: 50, value: i, extra: { cause: 'engulfed' } }), w))
     }
     expect(log.entries.length).toBe(1)
-    expect(log.entries[0].tier).toBe('notable')
+    expect(log.entries[0].tier).toBe('routine')
     w.habitableSystems.add(60)
     log.push(recordDraft(rec('planetStripped', { subjectId: 60, value: 0 }), w))
     log.push(recordDraft(rec('planetStripped', { subjectId: 60, value: 1 }), w))
     expect(log.entries[1].tier).toBe('critical')
   })
 
-  test('a planet thrown out as a rogue keeps its own row', () => {
+  test('planets thrown out as rogues roll up with the other losses', () => {
     const w = world()
     const log = new FeedLog()
     log.push(recordDraft(rec('planetStripped', { subjectId: 50, otherId: 11, value: 0 }), w))
     log.push(recordDraft(rec('planetStripped', { subjectId: 50, otherId: 11, value: 1 }), w))
-    expect(log.entries.length).toBe(2)
+    expect(log.entries.length).toBe(1)
+    expect(log.entries[0].count).toBe(2)
     expect(log.entries[0].subject.kind).toBe('rogue')
   })
 })

@@ -8,6 +8,7 @@ import { isDisruption } from '../systems/pairDisplay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { DEATH_CLAUSE, planetLossMessage, say, type Message, type MessageKey } from './messages'
 import type { BookChange } from '../names/book'
+import { YEARS_PER_GAME_SECOND, formatYearsShort, yearsOf } from './timeScale'
 
 export type FeedTier = 'critical' | 'notable' | 'routine'
 export type FeedFilter = 'critical' | 'notable' | 'all'
@@ -17,11 +18,15 @@ export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'n
 export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair' | 'hole' | 'world'
 
 export const FEED_FILTERS: readonly FeedFilter[] = ['critical', 'notable', 'all']
+export const DEFAULT_FEED_FILTER: FeedFilter = 'notable'
 export const FEED_CAPACITY = 400
 export const BURST_WINDOW = 10
 export const TIDAL_REPEAT_S = 300
 export const TIER_MARK: Record<FeedTier, string> = { critical: '!!', notable: '!', routine: '·' }
 export const ADOPTED_KEEP = 100
+const GYR_GAME_S = 1e9 / YEARS_PER_GAME_SECOND
+export const LOSS_WINDOW_S = GYR_GAME_S
+export const REPEAT_WINDOW_S = GYR_GAME_S
 
 const TIER_RANK: Record<FeedTier, number> = { routine: 0, notable: 1, critical: 2 }
 const FILTER_FLOOR: Record<FeedFilter, FeedTier> = { critical: 'critical', notable: 'notable', all: 'routine' }
@@ -94,6 +99,7 @@ export interface FeedDraft {
   cause?: string | undefined
   tidalGalaxy?: string | undefined
   adopted?: number | undefined
+  loss?: boolean | undefined
   source: FeedSource
 }
 
@@ -103,6 +109,8 @@ export interface FeedEntry extends FeedDraft {
   gone: boolean
   mixed?: boolean | undefined
   pinned?: boolean | undefined
+  since?: number | undefined
+  repeatKey?: string | undefined
   lastX?: number | undefined
   lastT?: number | undefined
   lastY?: number | undefined
@@ -121,13 +129,17 @@ function tidalOf(r: FeedRecord): boolean | undefined {
   return typeof r.extra?.tidal === 'boolean' ? r.extra.tidal : undefined
 }
 
+function tornRecord(r: FeedRecord, w: FeedWorld): boolean {
+  return isDisruption(tidalOf(r), w.bodyAt(r.subjectId)?.mass)
+}
+
 const HEART_PREFIX = 'Heart of '
 
 const RECORD_RULES: readonly RecordRule[] = [
   { tier: 'notable', when: (r) => r.type === 'starDied' && (r.extra?.end === 'blackHole' || r.extra?.supernova === true) },
   { tier: 'notable', when: (r) => r.type === 'typeIa' },
   { tier: 'critical', when: (r, w) => r.type === 'planetStripped' && w.systemHabitable(r.subjectId) },
-  { tier: 'notable', when: (r, w) => r.type === 'blackHoleCapture' && isDisruption(tidalOf(r), w.bodyAt(r.subjectId)?.mass) },
+  { tier: 'notable', when: (r, w) => r.type === 'blackHoleCapture' && tornRecord(r, w) },
   { tier: 'critical', when: (r) => r.type === 'holesMerged' && r.extra?.central === true },
   { tier: 'notable', when: (r, w) => (r.type === 'haloEncounter' || r.type === 'halosMerged') && haloPairNamed(r, w) },
   { tier: 'notable', when: (r) => r.type === 'quasarWind' },
@@ -289,7 +301,7 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
       return { text: collisionText(r) ?? fallback, subject: typeof remnant === 'number' && remnant >= 0 ? starSubject(remnant) : noSubject() }
     }
     case 'blackHoleCapture': {
-      const torn = isDisruption(tidalOf(r), w.bodyAt(r.subjectId)?.mass)
+      const torn = tornRecord(r, w)
       const fallback = torn ? say('tidalDisruption', w.galaxyNameOfBody(r.subjectId)).text : say('blackHoleSwallows').text
       return { text: holeEventText(r, torn) ?? fallback, subject: starSubject(r.subjectId) }
     }
@@ -353,22 +365,23 @@ function pinOfRecord(r: FeedRecord): PinKey | undefined {
 }
 
 function tidalGalaxyOf(r: FeedRecord, w: FeedWorld): string | undefined {
-  if (r.type !== 'blackHoleCapture' || !isDisruption(tidalOf(r), w.bodyAt(r.subjectId)?.mass)) {
+  if (r.type !== 'blackHoleCapture' || !tornRecord(r, w)) {
     return undefined
   }
   return w.galaxyNameOfBody(r.subjectId)
 }
 
-function lossGroupOf(r: FeedRecord, w: FeedWorld): Pick<FeedDraft, 'group' | 'groupLabel' | 'cause'> {
-  if (r.type !== 'planetStripped' || (r.otherId >= 0 && w.bodyAt(r.otherId) !== undefined)) {
+function lossGroupOf(r: FeedRecord, w: FeedWorld): Pick<FeedDraft, 'group' | 'groupLabel' | 'cause' | 'loss'> {
+  if (r.type !== 'planetStripped') {
     return {}
   }
   const cause = r.extra?.cause
-  return {
-    group: `loss:${r.subjectId}`,
-    groupLabel: r.names?.subject ?? w.designation(w.hostStarOf(r.subjectId) ?? r.subjectId),
-    cause: typeof cause === 'string' ? cause : undefined,
+  const base = { loss: true, cause: typeof cause === 'string' ? cause : undefined }
+  if (w.systemHabitable(r.subjectId) || r.names?.adopted !== undefined) {
+    return base
   }
+  const galaxy = w.galaxyNameOfBody(r.subjectId)
+  return { ...base, group: `loss:${galaxy ?? ''}`, groupLabel: galaxy }
 }
 
 export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
@@ -476,6 +489,26 @@ export function worldDraft(planetName: string, sysId: number, planetIndex: numbe
   }
 }
 
+function repeatKeyOf(draft: FeedDraft): string | undefined {
+  const plain = draft.pin === undefined && draft.adopted === undefined && draft.burst === undefined && draft.group === undefined && draft.tidalGalaxy === undefined
+  return plain ? draft.text : undefined
+}
+
+function countsForBadge(e: FeedEntry): boolean {
+  return e.loss !== true && (e.pinned === true || e.adopted !== undefined || passesFilter(DEFAULT_FEED_FILTER, e.tier))
+}
+
+function lostSpanText(span: number): string {
+  const years = yearsOf(span)
+  if (years >= 1e9) {
+    return 'Gyr'
+  }
+  if (years < 1e6) {
+    return 'Myr'
+  }
+  return formatYearsShort(years)
+}
+
 export interface FeedLogState {
   items: FeedEntry[]
   nextId: number
@@ -571,6 +604,13 @@ export class FeedLog {
         return grouped
       }
     }
+    const repeatKey = repeatKeyOf(draft)
+    if (repeatKey !== undefined) {
+      const repeated = this.mergeRepeat(draft, repeatKey)
+      if (repeated !== null) {
+        return repeated
+      }
+    }
     const entry: FeedEntry = {
       ...draft,
       subject: { ...draft.subject },
@@ -578,11 +618,12 @@ export class FeedLog {
       count: 1,
       gone: false,
       pinned,
+      ...(repeatKey === undefined ? {} : { repeatKey }),
       lastX: draft.subject.kind === 'none' ? undefined : draft.x,
       lastY: draft.subject.kind === 'none' ? undefined : draft.y,
     }
     this.items.push(entry)
-    if (entry.tier === 'critical' && !this.opened) {
+    if (!this.opened && countsForBadge(entry)) {
       this.unreadCount++
     }
     this.evict()
@@ -642,24 +683,57 @@ export class FeedLog {
         break
       }
     }
-    if (index < 0 || Math.abs(draft.time - this.items[index].time) > BURST_WINDOW) {
+    if (index < 0) {
       return null
     }
     const prev = this.items[index]
+    const since = prev.since ?? prev.time
+    if (draft.time - since > LOSS_WINDOW_S) {
+      return null
+    }
     this.items.splice(index, 1)
     const count = prev.count + 1
     const mixed = prev.mixed === true || draft.cause !== prev.cause
     const cause = mixed ? undefined : draft.cause
-    const floor: FeedTier = count >= 3 ? 'notable' : 'routine'
     const entry: FeedEntry = {
       ...prev,
-      tier: highestTier(prev.tier, draft.tier, floor),
-      text: say('systemLosses', draft.groupLabel ?? '', count, cause).text,
+      tier: highestTier(prev.tier, draft.tier),
+      text: count >= 2 ? say('worldsLost', draft.groupLabel, count, lostSpanText(draft.time - since), cause).text : prev.text,
       time: draft.time,
+      since,
       count,
       mixed,
       lastX: draft.x ?? prev.lastX,
       lastY: draft.y ?? prev.lastY,
+    }
+    this.items.push(entry)
+    return entry
+  }
+
+  private mergeRepeat(draft: FeedDraft, key: string): FeedEntry | null {
+    let index = -1
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const e = this.items[i]
+      if (e.repeatKey === key && e.pinned !== true && e.adopted === undefined) {
+        index = i
+        break
+      }
+    }
+    if (index < 0) {
+      return null
+    }
+    const prev = this.items[index]
+    const since = prev.since ?? prev.time
+    if (draft.time - since > REPEAT_WINDOW_S) {
+      return null
+    }
+    this.items.splice(index, 1)
+    const entry: FeedEntry = {
+      ...prev,
+      tier: highestTier(prev.tier, draft.tier),
+      time: draft.time,
+      since,
+      count: prev.count + 1,
     }
     this.items.push(entry)
     return entry

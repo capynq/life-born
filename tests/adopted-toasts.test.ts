@@ -52,6 +52,7 @@ describe('story toasts for adopted stars', () => {
         logged.push(message)
       },
       () => true,
+      () => 1,
     )
     const messages = storyMessages([{ key: 10, name: 'Lighthouse', story: { kind: 'adopted', time: 1, text: 'You named this star Lighthouse', x: 0, y: 0 }, ended: false }])
     sink.push(messages)

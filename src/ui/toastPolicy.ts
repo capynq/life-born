@@ -320,6 +320,34 @@ export class OverlayToasts {
   }
 }
 
+export const ROUTINE_TOAST_GAP_MS = 6000
+export const CALM_SPEED_MAX = 8
+const FEATURED_KEY = /^first|^yourStar|^starAdopted$/
+
+export function isFeaturedMessage(message: Message): boolean {
+  return FEATURED_KEY.test(message.key)
+}
+
+export class ToastPacer {
+  private lastRoutine = Number.NEGATIVE_INFINITY
+
+  admit(messages: readonly Message[], now: number, speed: number): Message[] {
+    const shown: Message[] = []
+    for (const message of messages) {
+      if (isFeaturedMessage(message)) {
+        shown.push(message)
+        continue
+      }
+      if (speed > CALM_SPEED_MAX || now - this.lastRoutine < ROUTINE_TOAST_GAP_MS) {
+        continue
+      }
+      this.lastRoutine = now
+      shown.push(message)
+    }
+    return shown
+  }
+}
+
 export interface ToastDisplay {
   push(messages: readonly string[], onClick?: () => void): void
   hint?(text: string): void
@@ -331,14 +359,24 @@ export interface ToastSink {
   hint(text: string): void
 }
 
-export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean): ToastSink {
+export function observedToasts(
+  display: ToastDisplay,
+  observe: (message: Message) => void,
+  logOpen: () => boolean,
+  speed: () => number,
+  now: () => number = () => performance.now(),
+): ToastSink {
+  const pacer = new ToastPacer()
   return {
     push(messages, onClick) {
       for (const message of messages) {
         observe(message)
       }
       if (!logOpen()) {
-        display.push(messages.map((message) => message.text), onClick)
+        const shown = pacer.admit(messages, now(), speed())
+        if (shown.length > 0) {
+          display.push(shown.map((message) => message.text), onClick)
+        }
       }
     },
     log(messages) {

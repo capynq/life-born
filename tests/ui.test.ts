@@ -220,7 +220,7 @@ describe('ToastPolicy', () => {
     const shown: string[] = []
     const logged: Message[] = []
     let open = false
-    const sink = observedToasts({ push: (m) => shown.push(...m) }, (t) => logged.push(t), () => open)
+    const sink = observedToasts({ push: (m) => shown.push(...m) }, (t) => logged.push(t), () => open, () => 1)
     sink.push([say('starCollision')])
     open = true
     sink.push([say('planetSwallowed', 'A planet')])

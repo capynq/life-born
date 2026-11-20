@@ -451,32 +451,79 @@ export function galaxyCardLines(
   return lines
 }
 
-function historyRowOf(e: ChronicleEntry, clock: CosmicClock): GalaxyHistoryRow | undefined {
-  const age = ageAt(e.time, clock)
-  const time = formatYearsShort(yearsOf(age))
+type CoreEntry = Extract<ChronicleEntry, { kind: 'core' }>
+type BurstEntry = Extract<ChronicleEntry, { kind: 'burst' }>
+
+function rowAt(at: number, clock: CosmicClock, text: string): GalaxyHistoryRow {
+  const age = ageAt(at, clock)
+  return { age, time: formatYearsShort(yearsOf(age)), text }
+}
+
+function ordinalOf(n: number): string {
+  const tens = n % 100
+  if (tens >= 11 && tens <= 13) {
+    return `${n}th`
+  }
+  const suffix: Record<number, string> = { 1: 'st', 2: 'nd', 3: 'rd' }
+  return `${n}${suffix[n % 10] ?? 'th'}`
+}
+
+function coreRow(newest: CoreEntry, cores: readonly CoreEntry[], clock: CosmicClock): GalaxyHistoryRow {
+  if (cores.length === 1) {
+    return rowAt(newest.time, clock, say('coreAwakens', newest.name).text)
+  }
+  const ago = formatYearsShort(yearsOf(clock.time - newest.time))
+  return rowAt(newest.time, clock, `core awakened ${cores.length} times · last ${ago} ago`)
+}
+
+function burstRow(newest: BurstEntry, bursts: readonly BurstEntry[], clock: CosmicClock): GalaxyHistoryRow {
+  if (bursts.length === 1) {
+    return rowAt(newest.time, clock, say('galaxyBursts', newest.name).text)
+  }
+  const before = bursts[bursts.length - 2]
+  const size = before.births > 0 && newest.births > 0 ? `${Number((newest.births / before.births).toPrecision(2))}× the last` : `${newest.births} new stars`
+  return rowAt(newest.time, clock, `the ${ordinalOf(bursts.length)} burst, ${size}`)
+}
+
+function historyRows(timeline: readonly ChronicleEntry[], clock: CosmicClock): GalaxyHistoryRow[] {
+  const cores = timeline.filter((e): e is CoreEntry => e.kind === 'core' && e.awake)
+  const bursts = timeline.filter((e): e is BurstEntry => e.kind === 'burst')
+  const rows: GalaxyHistoryRow[] = []
+  let coreShown = false
+  let burstShown = false
+  for (let i = timeline.length - 1; i >= 0 && rows.length < HISTORY_ROWS; i--) {
+    const e = timeline[i]
+    if (e.kind === 'core') {
+      if (e.awake && !coreShown) {
+        coreShown = true
+        rows.push(coreRow(e, cores, clock))
+      }
+    } else if (e.kind === 'burst') {
+      if (!burstShown) {
+        burstShown = true
+        rows.push(burstRow(e, bursts, clock))
+      }
+    } else {
+      rows.push(rowAt(e.time, clock, plainText(e)))
+    }
+  }
+  return rows
+}
+
+function plainText(e: Exclude<ChronicleEntry, CoreEntry | BurstEntry>): string {
   switch (e.kind) {
     case 'born':
-      return { age, time, text: say('galaxyForms', e.name).text }
+      return say('galaxyForms', e.name).text
     case 'type':
-      return { age, time, text: say('galaxyBecomes', e.name, e.to).text }
+      return say('galaxyBecomes', e.name, e.to).text
     case 'merge':
-      return { age, time, text: say('galaxyMerging', e.name, e.absorbed).text }
-    case 'core':
-      return e.awake ? { age, time, text: say('coreAwakens', e.name).text } : undefined
-    case 'burst':
-      return { age, time, text: say('galaxyBursts', e.name).text }
+      return say('galaxyMerging', e.name, e.absorbed).text
   }
 }
 
 export function galaxyHistory(view: ChronicleView, clock: CosmicClock): GalaxyHistory {
   const sinceAge = ageAt(view.typeSince, clock)
-  const rows: GalaxyHistoryRow[] = []
-  for (let i = view.timeline.length - 1; i >= 0 && rows.length < HISTORY_ROWS; i--) {
-    const row = historyRowOf(view.timeline[i], clock)
-    if (row !== undefined) {
-      rows.push(row)
-    }
-  }
+  const rows = historyRows(view.timeline, clock)
   return {
     since: formatYearsShort(yearsOf(sinceAge)),
     sinceAge,

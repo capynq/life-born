@@ -474,6 +474,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       feed.pushToast(message)
     },
     () => feed.isOpen || quietOn,
+    () => speed.speed,
   )
   const help = new HelpOverlay(
     ui,

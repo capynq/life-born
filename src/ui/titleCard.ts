@@ -3,6 +3,7 @@ import { element, setText } from './dom'
 export interface TitleBeat {
   title: string
   sub: string
+  first: boolean
 }
 
 export const TITLE_FADE_IN_MS = 400
@@ -12,12 +13,12 @@ export const TITLE_TOTAL_MS = TITLE_FADE_IN_MS + TITLE_HOLD_MS + TITLE_FADE_OUT_
 export const TITLE_GAP_MS = 8000
 export const TITLE_QUEUE_MAX = 4
 
-export const BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'matter rushes outward' }
-export const COSMOS_BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'space itself begins to stretch' }
-export const FIRST_STAR: TitleBeat = { title: 'FIRST STAR', sub: 'a star ignites' }
-export const FIRST_GALAXY: TitleBeat = { title: 'FIRST GALAXY', sub: 'matter gathers into a galaxy' }
-export const FIRST_WORLD: TitleBeat = { title: 'FIRST HABITABLE WORLD', sub: 'a place where life could begin' }
-export const FIRST_CLOSEUP: TitleBeat = { title: 'FIRST CLOSE-UP', sub: 'the surface of a world, up close' }
+export const BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'matter rushes outward', first: true }
+export const COSMOS_BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'space itself begins to stretch', first: true }
+export const FIRST_STAR: TitleBeat = { title: 'FIRST STAR', sub: 'a star ignites', first: true }
+export const FIRST_GALAXY: TitleBeat = { title: 'FIRST GALAXY', sub: 'matter gathers into a galaxy', first: true }
+export const FIRST_WORLD: TitleBeat = { title: 'FIRST HABITABLE WORLD', sub: 'a place where life could begin', first: true }
+export const FIRST_CLOSEUP: TitleBeat = { title: 'FIRST CLOSE-UP', sub: 'the surface of a world, up close', first: true }
 
 export function titleOpacity(elapsed: number): number {
   if (elapsed < 0 || elapsed >= TITLE_TOTAL_MS) {
@@ -44,11 +45,11 @@ export class TitleScheduler {
 
   request(beat: TitleBeat, at: number, urgent = false): void {
     if (urgent) {
-      this.queue = []
+      this.queue = this.queue.filter((queued) => queued.first)
       this.start(beat, at)
       return
     }
-    if (this.queue.length >= TITLE_QUEUE_MAX) {
+    if (this.queue.length >= TITLE_QUEUE_MAX && !beat.first) {
       return
     }
     this.queue.push(beat)

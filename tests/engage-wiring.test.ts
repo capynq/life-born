@@ -71,6 +71,7 @@ describe('Quiet mode', () => {
         seen.push(message.key)
       },
       () => quiet,
+      () => 1,
     )
     const message: Message = { key: 'starCollision', text: 'Two stars collide' }
     sink.push([message])

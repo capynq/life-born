@@ -70,7 +70,7 @@ export const MESSAGE_TEXT = {
   calendarGone: () => 'No longer there · flying to where it was',
   habitableWorld: (name: string) => `A habitable world is found · ${name}`,
   habitableWorlds: (n: number) => `${n} habitable worlds found`,
-  systemLosses: (label: string, count: number, cause?: string) => systemLossText(label, count, cause),
+  worldsLost: (label: string | undefined, count: number, span: string, cause?: string) => worldsLostText(label, count, span, cause),
   planetarySystem: () => 'A planetary system · the green band is where water stays liquid',
   temperateHabitable: () => 'A temperate world in the habitable zone · a place life could start',
   lavaWorld: () => 'A lava world is scorched by its star',
@@ -126,9 +126,12 @@ const SYSTEM_LOSS_PHRASE = new Map<string, string>([
   ['swallowed', 'its star falls into a black hole'],
 ])
 
-export function systemLossText(label: string, count: number, cause: string | undefined): string {
+export function worldsLostText(label: string | undefined, count: number, span: string, cause: string | undefined): string {
+  const subject = label === undefined || label === '' ? '' : `${label} · `
+  const noun = count === 1 ? 'world' : 'worlds'
   const phrase = cause === undefined ? undefined : SYSTEM_LOSS_PHRASE.get(cause)
-  return phrase === undefined ? `${label} loses ${count} planets` : `${label} loses ${count} planets · ${phrase}`
+  const base = `${subject}${count} ${noun} lost in the last ${span}`
+  return phrase === undefined ? base : `${base} · ${phrase}`
 }
 
 export const DEATH_CLAUSE = {
