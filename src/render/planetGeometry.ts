@@ -1,0 +1,201 @@
+import { MOON_XM_REF, orbitGapWorld, drawnOffsetInto, type Offset, type PlanetClass, type MoonSpec, type PlanetSpec, type SystemSpec } from '../systems'
+import { C } from './palette'
+import { bodyRadiusPx, moonBasePx, Z0 } from './closeup'
+
+export interface Point {
+  x: number
+  y: number
+}
+
+export interface Look {
+  lit: number
+  shade: number
+}
+
+export const TAU = 2 * Math.PI
+
+export const LOOK: Record<PlanetClass, Look> = {
+  lava: { lit: C.lava, shade: C.crust },
+  desert: { lit: C.desert, shade: C.ochre },
+  ocean: { lit: C.ocean, shade: C.oceanMid },
+  temperate: { lit: C.cyan, shade: C.teal },
+  frozen: { lit: C.snow, shade: C.glacier },
+  'super-earth': { lit: C.rock, shade: C.darkRock },
+  'gas-giant': { lit: C.sand, shade: C.peach },
+  'ice-giant': { lit: C.ice, shade: C.cyan },
+  barren: { lit: C.rock, shade: C.darkRock },
+  greenhouse: { lit: C.white, shade: C.sand },
+}
+
+export const ORBIT_MAX_DOTS = 2000
+
+const MOON_ORBIT_PX_PER_PLANET_PX = 8
+
+const MOON_CLEAR_PLANET_MULT = 1.5
+
+const MOON_DISTINCT_GAP_DIAMS = 2.5
+
+export const MOON_MIN_ORBIT_PX = 3
+
+export const MOON_HILL_FRACTION = 0.35
+
+export const MOON_DOT_PX = 1
+
+export const PLANET_MIN_PX = 1
+
+const PLANET_MAX_PX = 6
+
+export const PLANET_LIT_T = 0.65
+
+const PLANET_LOG_GAIN = 2.5
+
+const scratchOffset: Offset = { dx: 0, dy: 0 }
+
+const MOON_BLEND_START = 0.5
+
+const moonBlendWorldScratch: number[] = []
+
+const moonBlendSystemScratch: number[] = []
+
+export function planetRadiusPx(radiusEarth: number): number {
+  return Math.min(PLANET_MAX_PX, Math.max(PLANET_MIN_PX, 1 + PLANET_LOG_GAIN * Math.log10(1 + radiusEarth)))
+}
+
+export function lookFor(cls: PlanetClass): Look {
+  return LOOK[cls]
+}
+
+export function moonDrawPx(planetBasePx: number, moon: MoonSpec, planetRadiusEarth: number, zoom: number): number {
+  if (zoom <= Z0) {
+    return 0
+  }
+  return Math.max(MOON_DOT_PX, bodyRadiusPx(moonBasePx(planetBasePx, moon.radiusEarth, planetRadiusEarth), zoom))
+}
+
+export function moonBoundPx(spec: SystemSpec, planetIndex: number, ppw: number): number {
+  return MOON_HILL_FRACTION * orbitGapWorld(spec, planetIndex) * ppw
+}
+
+export function moonOrbitPx(planetPx: number, moon: MoonSpec, boundPx: number): number {
+  return Math.min(planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moon.xm / MOON_XM_REF), boundPx)
+}
+
+export function moonOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx: number, out: number[]): number[] {
+  const moons = planet.moons
+  let freeMin = Infinity
+  let freeMax = -Infinity
+  let inner = 0
+  for (let i = 0; i < moons.length; i++) {
+    const free = planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moons[i].xm / MOON_XM_REF)
+    out[i] = free
+    if (free < freeMin) {
+      freeMin = free
+      inner = i
+    }
+    freeMax = Math.max(freeMax, free)
+  }
+  out.length = moons.length
+  if (moons.length === 0 || freeMax <= boundPx) {
+    return out
+  }
+  const clearPx = planetPx * MOON_CLEAR_PLANET_MULT + moonBasePx(planetPx, moons[inner].radiusEarth, planet.radiusEarth)
+  const lo = Math.min(Math.max(clearPx, MOON_MIN_ORBIT_PX), boundPx)
+  const span = freeMax - freeMin
+  for (let i = 0; i < moons.length; i++) {
+    out[i] = span > 0 ? lo + ((boundPx - lo) * (out[i] - freeMin)) / span : lo
+  }
+  return out
+}
+
+export function moonWorldOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx: number, out: number[]): number[] {
+  const moons = planet.moons
+  moonOrbitsPx(planetPx, planet, boundPx, out)
+  if (moons.length === 0) {
+    return out
+  }
+  let inner = 0
+  let freeMax = -Infinity
+  let diamPx = 0
+  for (let i = 0; i < moons.length; i++) {
+    if (moons[i].xm < moons[inner].xm) {
+      inner = i
+    }
+    freeMax = Math.max(freeMax, planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moons[i].xm / MOON_XM_REF))
+    diamPx = Math.max(diamPx, 2 * moonBasePx(planetPx, moons[i].radiusEarth, planet.radiusEarth))
+  }
+  const clearPx = planetPx * MOON_CLEAR_PLANET_MULT + moonBasePx(planetPx, moons[inner].radiusEarth, planet.radiusEarth)
+  if (!(freeMax > boundPx) || Math.max(clearPx, MOON_MIN_ORBIT_PX) < boundPx) {
+    return out
+  }
+  const step = MOON_DISTINCT_GAP_DIAMS * diamPx
+  for (let i = 0; i < moons.length; i++) {
+    let rank = 0
+    for (let j = 0; j < moons.length; j++) {
+      if (moons[j].xm < moons[i].xm || (moons[j].xm === moons[i].xm && j < i)) {
+        rank++
+      }
+    }
+    out[i] = clearPx + rank * step
+  }
+  return out
+}
+
+export function moonVisible(orbitPx: number): boolean {
+  return orbitPx >= MOON_MIN_ORBIT_PX
+}
+
+export function moonLayoutBlend(zoom: number): number {
+  const t = (zoom / Z0 - MOON_BLEND_START) / (1 - MOON_BLEND_START)
+  const c = Math.min(1, Math.max(0, t))
+  return c * c * (3 - 2 * c)
+}
+
+export function moonOrbitsBlendPx(planetPx: number, planet: PlanetSpec, boundPx: number, zoom: number, out: number[]): number[] {
+  const w = moonLayoutBlend(zoom)
+  if (w <= 0 || planet.moons.length === 0) {
+    return moonOrbitsPx(planetPx, planet, boundPx, out)
+  }
+  const scale = zoom / Z0
+  const world = moonWorldOrbitsPx(planetRadiusPx(planet.radiusEarth), planet, boundPx / scale, moonBlendWorldScratch)
+  if (w >= 1) {
+    out.length = planet.moons.length
+    for (let i = 0; i < planet.moons.length; i++) {
+      out[i] = world[i] * scale
+    }
+    return out
+  }
+  const system = moonOrbitsPx(planetPx, planet, boundPx, moonBlendSystemScratch)
+  out.length = planet.moons.length
+  for (let i = 0; i < planet.moons.length; i++) {
+    out[i] = system[i] + (world[i] * scale - system[i]) * w
+  }
+  return out
+}
+
+export function zoomToRevealMoons(spec: SystemSpec, planetIndex: number): number {
+  return MOON_MIN_ORBIT_PX / (MOON_HILL_FRACTION * orbitGapWorld(spec, planetIndex))
+}
+
+export function moonAnchorInto(out: Point, planetX: number, planetY: number, orbitPx: number, moon: MoonSpec, t: number): Point {
+  const angle = moon.m0 + (TAU * t) / moon.period
+  out.x = planetX + orbitPx * Math.cos(angle)
+  out.y = planetY + orbitPx * Math.sin(angle)
+  return out
+}
+
+export function planetAnchorInto(out: Point, cx: number, cy: number, ppw: number, p: PlanetSpec, t: number): Point {
+  drawnOffsetInto(scratchOffset, p.x, p.e, p.omega, p.m0, p.period, t)
+  out.x = cx + scratchOffset.dx * ppw
+  out.y = cy + scratchOffset.dy * ppw
+  return out
+}
+
+export const moonOrbitScratch: number[] = []
+
+export function outermostMoonPx(planetPx: number, p: PlanetSpec, boundPx: number, zoom: number): number {
+  let outer = 0
+  for (const o of moonOrbitsBlendPx(planetPx, p, boundPx, zoom, moonOrbitScratch)) {
+    outer = Math.max(outer, o)
+  }
+  return outer
+}

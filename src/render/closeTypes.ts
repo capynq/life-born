@@ -1,0 +1,69 @@
+import { type CloseDrawOptions } from './closeGlobe'
+import { type CloseFrame } from './closeup'
+import { type SystemSpec } from '../systems'
+import { type PairDisplay } from '../systems/pairDisplay'
+import { CloseBodyRig } from './closeRigs'
+import type { Light } from './closeFrame'
+
+export interface CloseDisc {
+  cx: number
+  cy: number
+  r: number
+}
+
+export interface CloseActor {
+  layer: number
+  sx: number
+  sy: number
+  r: number
+  planetIndex: number
+  moonIndex: number | null
+  rig: CloseBodyRig | null
+  fallback: number
+  light: Light
+  time: number
+  draw?: CloseDrawOptions
+}
+
+export interface CloseRing {
+  cx: number
+  cy: number
+  r: number
+}
+
+export interface CloseSun {
+  x: number
+  y: number
+  mass: number
+  dwarf: boolean
+  id: number
+  time: number
+}
+
+export interface CloseScene {
+  starId: number
+  planetIndex: number
+  moonIndex: number
+  frame: CloseFrame
+  actors: CloseActor[]
+  rings: CloseRing[]
+  suns: CloseSun[]
+}
+
+export interface CloseInput {
+  starId: number
+  spec: SystemSpec
+  starSeed: number
+  planetIndex: number
+  moonIndex: number
+  mass: number
+  zoom: number
+  time: number
+  viewW: number
+  viewH: number
+  viewLon?: number
+  clouds?: boolean
+  pair?: PairDisplay | null
+  shiftX?: number
+  shiftY?: number
+}

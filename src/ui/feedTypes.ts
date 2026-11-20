@@ -1,0 +1,128 @@
+import { say } from './messages'
+import { YEARS_PER_GAME_SECOND } from './timeScale'
+
+export type FeedTier = 'critical' | 'notable' | 'routine'
+
+export type FeedFilter = 'critical' | 'notable' | 'all'
+
+export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
+
+export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld' | 'firstDisc' | 'firstMerger' | 'firstQuasar' | 'firstKilonova'
+
+export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
+
+export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair' | 'hole' | 'world'
+
+export const FEED_FILTERS: readonly FeedFilter[] = ['critical', 'notable', 'all']
+
+export const DEFAULT_FEED_FILTER: FeedFilter = 'notable'
+
+export const FEED_CAPACITY = 400
+
+export const BURST_WINDOW = 10
+
+export const TIDAL_REPEAT_S = 300
+
+export const TIER_MARK: Record<FeedTier, string> = { critical: '!!', notable: '!', routine: '·' }
+
+export const ADOPTED_KEEP = 100
+
+const GYR_GAME_S = 1e9 / YEARS_PER_GAME_SECOND
+
+export const LOSS_WINDOW_S = GYR_GAME_S
+
+export const REPEAT_WINDOW_S = GYR_GAME_S
+
+export const TIER_RANK: Record<FeedTier, number> = { routine: 0, notable: 1, critical: 2 }
+
+const FILTER_FLOOR: Record<FeedFilter, FeedTier> = { critical: 'critical', notable: 'notable', all: 'routine' }
+
+const BURST_LABEL: Record<BurstKey, (count: number) => string> = {
+  starBorn: (n) => `${n} stars ignite`,
+  jet: (n) => `${n} black hole jets fire`,
+  cap: (n) => say('gasRoomBurst', n).text,
+  nova: (n) => say('novaBurst', n).text,
+  pair: (n) => say('pairBursts', n).text,
+  hole: (n) => say('holeMerges', n).text,
+  world: (n) => say('habitableWorlds', n).text,
+}
+
+export function burstText(burst: BurstKey, count: number, mixed: boolean): string {
+  if (burst === 'nova' && !mixed) {
+    return say('novaRepeat', count).text
+  }
+  return BURST_LABEL[burst](count)
+}
+
+export function passesFilter(filter: FeedFilter, tier: FeedTier): boolean {
+  return TIER_RANK[tier] >= TIER_RANK[FILTER_FLOOR[filter]]
+}
+
+export function highestTier(...tiers: FeedTier[]): FeedTier {
+  return tiers.reduce((a, b) => (TIER_RANK[b] > TIER_RANK[a] ? b : a))
+}
+
+export interface FeedSubject {
+  kind: SubjectKind
+  id: number
+  sysId?: number | undefined
+  planetIndex?: number | undefined
+  uid?: number | undefined
+}
+
+export interface BodyPoint {
+  x: number
+  y: number
+  kind: number
+  sysId: number
+  mass?: number | undefined
+}
+
+export interface FeedWorld {
+  now(): number
+  bodyAt(id: number): BodyPoint | undefined
+  hostStarOf(sysId: number): number | undefined
+  systemHabitable(sysId: number): boolean
+  galaxyAt(uid: number): { x: number; y: number } | undefined
+  galaxyUid(name: string): number | undefined
+  designation(starId: number): string
+  planetName(starId: number, index: number): string
+  haloName(uid: number): string | undefined
+  galaxyNameOfBody(id: number): string | undefined
+}
+
+export interface FeedDraft {
+  tier: FeedTier
+  text: string
+  time: number
+  subject: FeedSubject
+  x?: number | undefined
+  y?: number | undefined
+  burst?: BurstKey | undefined
+  firstKey?: string | undefined
+  pin?: PinKey | undefined
+  group?: string | undefined
+  groupLabel?: string | undefined
+  cause?: string | undefined
+  tidalGalaxy?: string | undefined
+  adopted?: number | undefined
+  loss?: boolean | undefined
+  source: FeedSource
+}
+
+export interface FeedEntry extends FeedDraft {
+  id: number
+  count: number
+  gone: boolean
+  mixed?: boolean | undefined
+  pinned?: boolean | undefined
+  since?: number | undefined
+  repeatKey?: string | undefined
+  lastX?: number | undefined
+  lastT?: number | undefined
+  lastY?: number | undefined
+}
+
+export function noSubject(): FeedSubject {
+  return { kind: 'none', id: -1 }
+}

@@ -1,0 +1,135 @@
+import { isHabitable } from '../render/planetOverlay'
+import { GAME_MASS_PER_SUN } from '../systems/star'
+import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
+import type { MoonKind } from '../surface/moons'
+import { formatOrbit, keplerYears } from './timeScale'
+
+export const PLANET_CLASS_LABEL: Record<PlanetClass, string> = {
+  lava: 'LAVA WORLD',
+  desert: 'DESERT WORLD',
+  ocean: 'OCEAN WORLD',
+  temperate: 'TEMPERATE WORLD',
+  frozen: 'FROZEN WORLD',
+  'super-earth': 'SUPER-EARTH',
+  'gas-giant': 'GAS GIANT',
+  'ice-giant': 'ICE GIANT',
+  barren: 'BARREN WORLD',
+  greenhouse: 'GREENHOUSE WORLD',
+}
+
+const JUPITER_IN_EARTHS = 318
+
+const JUPITER_LABEL_FROM_EARTHS = 100
+
+const LIQUID_WATER_MAX_K = 373.15
+
+const KELVIN_TO_CELSIUS = 273.15
+
+const COLD_CLASS_LABEL: Partial<Record<PlanetClass, string>> = {
+  temperate: 'COLD WORLD · WATER POSSIBLE',
+  ocean: 'COLD OCEAN WORLD · WATER MAYBE ICE',
+}
+
+const IN_ZONE_SHORTFALL: Partial<Record<PlanetClass, string>> = {
+  desert: 'TOO DRY',
+  barren: 'TOO DRY',
+  lava: 'TOO HOT',
+  greenhouse: 'TOO HOT',
+}
+
+export function planetClassLabel(cls: PlanetClass, tempK: number): string {
+  const cold = COLD_CLASS_LABEL[cls]
+  return cold !== undefined && tempK < KELVIN_TO_CELSIUS ? cold : PLANET_CLASS_LABEL[cls]
+}
+
+export interface PlanetCardLines {
+  title: string
+  cls: string
+  mass: string
+  radius: string
+  orbit: string
+  year: string
+  temp: string
+  zone: string
+  moons: string
+  host: string
+}
+
+export interface MoonCardLines {
+  title: string
+  type: string
+  parent: string
+  size: string
+  period: string
+}
+
+const MOON_TYPE_LABEL: Record<MoonKind, string> = {
+  barren: 'BARREN MOON',
+  icy: 'ICY MOON',
+  volcanic: 'VOLCANIC MOON',
+}
+
+export function moonCardLines(moon: MoonSpec, parentName: string, parentYears: number, parentPeriod: number, kind: MoonKind): MoonCardLines {
+  return {
+    title: moon.name,
+    type: `TYPE ${MOON_TYPE_LABEL[kind]}`,
+    parent: `ORBITS ${parentName}`,
+    size: `RADIUS ${moon.radiusEarth.toFixed(2)} EARTH`,
+    period: `PERIOD ${formatOrbit((moon.period * parentYears) / parentPeriod)}`,
+  }
+}
+
+function massLabel(massEarth: number): string {
+  if (massEarth >= JUPITER_LABEL_FROM_EARTHS) {
+    return `MASS ${Math.round(massEarth)} EARTH · ${(massEarth / JUPITER_IN_EARTHS).toFixed(2)} JUPITER`
+  }
+  return `MASS ${massEarth.toFixed(1)} EARTH`
+}
+
+function zoneLabel(st: PlanetState, light?: Pick<StarLight, 'hzInnerAU'>): string {
+  if (st.inHabitableZone) {
+    return isHabitable(st) ? 'IN HABITABLE ZONE' : `IN ZONE · ${IN_ZONE_SHORTFALL[st.cls] ?? 'TOO COLD'}`
+  }
+  const tooHot = light !== undefined ? st.aAU < light.hzInnerAU : st.tempK > LIQUID_WATER_MAX_K
+  return tooHot ? 'OUTSIDE HABITABLE ZONE · too hot' : 'OUTSIDE HABITABLE ZONE · too cold'
+}
+
+export function planetCardLines(
+  p: PlanetSpec,
+  st: PlanetState,
+  hostName: string,
+  light?: Pick<StarLight, 'hzInnerAU'>,
+  starGameMass: number = GAME_MASS_PER_SUN,
+): PlanetCardLines {
+  return {
+    title: p.name,
+    cls: planetClassLabel(st.cls, st.tempK),
+    mass: massLabel(p.massEarth),
+    radius: `RADIUS ${p.radiusEarth.toFixed(2)} EARTH`,
+    orbit: `ORBIT ${st.aAU.toFixed(2)} AU`,
+    year: `YEAR ${formatOrbit(keplerYears(st.aAU, starGameMass))}`,
+    temp: `TEMP ${Math.round(st.tempK)} K (${Math.round(st.tempK - KELVIN_TO_CELSIUS)} °C)`,
+    zone: zoneLabel(st, light),
+    moons: `MOONS ${p.moons.length}`,
+    host: `ORBITS ${hostName}`,
+  }
+}
+
+export function systemSummary(spec: SystemSpec, states: readonly PlanetState[]): string {
+  const total = spec.planets.length
+  if (total === 0) {
+    return 'NO PLANETS'
+  }
+  const left = states.length
+  const head = left === total ? `PLANETS ${total}` : `PLANETS ${left} LEFT OF ${total}`
+  if (left === 0) {
+    return `${head} · ALL LOST`
+  }
+  const habitable = states.filter((st) => isHabitable(st)).length
+  if (habitable > 0) {
+    return `${head} · ${habitable} HABITABLE`
+  }
+  const inZone = states.filter((st) => st.inHabitableZone).length
+  const tail = inZone === 0 ? 'NONE HABITABLE' : `${inZone} IN THE ZONE, NONE HABITABLE`
+  return `${head} · ${tail}`
+}

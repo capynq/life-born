@@ -1,0 +1,216 @@
+import type { LiveGalaxy } from '../galaxies/measure'
+import type { CentralHoleFacts, FullRule } from '../galaxies/centralHole'
+import { GAME_MASS_PER_SUN } from '../systems/star'
+import { ageAt, formatYears, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
+import type { ChronicleEntry, ChronicleView } from '../galaxies/chronicle'
+import { say } from './messages'
+import { formatCount } from './describeFormat'
+
+export const SPARK_W = 64
+
+export const SPARK_H = 12
+
+export const HISTORY_ROWS = 6
+
+export interface GalaxyHistoryRow {
+  age: number
+  time: string
+  text: string
+}
+
+export interface GalaxyHistory {
+  since?: string
+  sinceAge?: number
+  points: readonly { t: number; v: number }[]
+  rows: readonly GalaxyHistoryRow[]
+}
+
+export interface SparkColumn {
+  x: number
+  y: number
+  h: number
+}
+
+export interface GalaxyCardLines {
+  title: string
+  type: string
+  members: string
+  mass: string
+  planets: string
+  habitable: string
+  age: string
+  dark?: string
+  hole?: string
+  halo?: string
+  history?: GalaxyHistory
+}
+
+export interface HaloFacts {
+  mass: number
+  stellarMass: number
+}
+
+const FULL_NOTE: Record<FullRule, string> = {
+  vent: 'at its feeding limit, winds push gas out',
+  decline: 'at its feeding limit, refusing more gas',
+}
+
+const MORPH_GLOSS: Partial<Record<string, string>> = {
+  DISC: 'spinning, still making stars',
+  SPIRAL: 'spinning, with arms',
+  ELLIPTICAL: 'grew by mergers',
+  IRREGULAR: 'young or disturbed',
+}
+
+function countOf(value: number, word: string): string {
+  return `${formatCount(value)} ${value === 1 ? word : `${word}S`}`
+}
+
+function sunsPhrase(gameMass: number): string {
+  const suns = Math.round(gameMass / GAME_MASS_PER_SUN)
+  return `${formatCount(suns)} ${suns === 1 ? 'SUN' : 'SUNS'}`
+}
+
+export function galaxyCardLines(
+  identity: { name: string; tag: string },
+  morph: string,
+  live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'stellarMass' | 'planets' | 'habitable' | 'age'>,
+  halo?: HaloFacts,
+  hole?: CentralHoleFacts,
+  outer?: number,
+  history?: GalaxyHistory,
+): GalaxyCardLines {
+  const deadStars = live.whiteDwarfs + live.neutronStars
+  const gloss = MORPH_GLOSS[morph.split(' ').pop() ?? '']
+  const since = history?.since === undefined ? '' : ` · SINCE ${history.since}`
+  const lines: GalaxyCardLines = {
+    title: `${identity.name} · ${identity.tag}`,
+    type: (gloss === undefined ? `TYPE ${morph}` : `TYPE ${morph} · ${gloss}`) + since,
+    members: `${countOf(live.stars, 'STAR')} · ${countOf(deadStars, 'DEAD STAR')} · ${countOf(live.blackHoles, 'BLACK HOLE')}`,
+    mass: `STARS WEIGH ABOUT ${sunsPhrase(live.stellarMass)}`,
+    planets: `PLANETS ${formatCount(live.planets)}`,
+    habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
+    age: `AGE ${formatYears(yearsOf(live.age))}`,
+  }
+  if (halo !== undefined && halo.stellarMass > 0) {
+    lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`
+  }
+  if (hole !== undefined && hole.stellarMass > 0) {
+    const share = `SUPERMASSIVE BLACK HOLE · ${Math.round((100 * hole.mass) / hole.stellarMass)}% of its stars`
+    lines.hole = hole.full === false ? share : `${share} · ${FULL_NOTE[hole.full]}`
+  }
+  if (outer !== undefined) {
+    lines.halo = `${countOf(outer, 'STAR')} IN THE OUTER HALO`
+  }
+  if (history !== undefined) {
+    lines.history = history
+  }
+  return lines
+}
+
+type CoreEntry = Extract<ChronicleEntry, { kind: 'core' }>
+
+type BurstEntry = Extract<ChronicleEntry, { kind: 'burst' }>
+
+function rowAt(at: number, clock: CosmicClock, text: string): GalaxyHistoryRow {
+  const age = ageAt(at, clock)
+  return { age, time: formatYearsShort(yearsOf(age)), text }
+}
+
+function ordinalOf(n: number): string {
+  const tens = n % 100
+  if (tens >= 11 && tens <= 13) {
+    return `${n}th`
+  }
+  const suffix: Record<number, string> = { 1: 'st', 2: 'nd', 3: 'rd' }
+  return `${n}${suffix[n % 10] ?? 'th'}`
+}
+
+function coreRow(newest: CoreEntry, cores: readonly CoreEntry[], clock: CosmicClock): GalaxyHistoryRow {
+  if (cores.length === 1) {
+    return rowAt(newest.time, clock, say('coreAwakens', newest.name).text)
+  }
+  const ago = formatYearsShort(yearsOf(clock.time - newest.time))
+  return rowAt(newest.time, clock, `core awakened ${cores.length} times · last ${ago} ago`)
+}
+
+function burstRow(newest: BurstEntry, bursts: readonly BurstEntry[], clock: CosmicClock): GalaxyHistoryRow {
+  if (bursts.length === 1) {
+    return rowAt(newest.time, clock, say('galaxyBursts', newest.name).text)
+  }
+  const before = bursts[bursts.length - 2]
+  const size = before.births > 0 && newest.births > 0 ? `${Number((newest.births / before.births).toPrecision(2))}× the last` : `${newest.births} new stars`
+  return rowAt(newest.time, clock, `the ${ordinalOf(bursts.length)} burst, ${size}`)
+}
+
+function historyRows(timeline: readonly ChronicleEntry[], clock: CosmicClock): GalaxyHistoryRow[] {
+  const cores = timeline.filter((e): e is CoreEntry => e.kind === 'core' && e.awake)
+  const bursts = timeline.filter((e): e is BurstEntry => e.kind === 'burst')
+  const rows: GalaxyHistoryRow[] = []
+  let coreShown = false
+  let burstShown = false
+  for (let i = timeline.length - 1; i >= 0 && rows.length < HISTORY_ROWS; i--) {
+    const e = timeline[i]
+    if (e.kind === 'core') {
+      if (e.awake && !coreShown) {
+        coreShown = true
+        rows.push(coreRow(e, cores, clock))
+      }
+    } else if (e.kind === 'burst') {
+      if (!burstShown) {
+        burstShown = true
+        rows.push(burstRow(e, bursts, clock))
+      }
+    } else {
+      rows.push(rowAt(e.time, clock, plainText(e)))
+    }
+  }
+  return rows
+}
+
+function plainText(e: Exclude<ChronicleEntry, CoreEntry | BurstEntry>): string {
+  switch (e.kind) {
+    case 'born':
+      return say('galaxyForms', e.name).text
+    case 'type':
+      return say('galaxyBecomes', e.name, e.to).text
+    case 'merge':
+      return say('galaxyMerging', e.name, e.absorbed).text
+  }
+}
+
+export function galaxyHistory(view: ChronicleView, clock: CosmicClock): GalaxyHistory {
+  const sinceAge = ageAt(view.typeSince, clock)
+  const rows = historyRows(view.timeline, clock)
+  return {
+    since: formatYearsShort(yearsOf(sinceAge)),
+    sinceAge,
+    points: view.samples.map((s) => ({ t: s.t, v: s.stars })),
+    rows,
+  }
+}
+
+export function sparkColumns(points: readonly { t: number; v: number }[], width = SPARK_W, height = SPARK_H): SparkColumn[] {
+  if (points.length === 0) {
+    return []
+  }
+  const t0 = points[0].t
+  const t1 = points[points.length - 1].t
+  let lo = Number.POSITIVE_INFINITY
+  let hi = Number.NEGATIVE_INFINITY
+  for (const p of points) {
+    lo = Math.min(lo, p.v)
+    hi = Math.max(hi, p.v)
+  }
+  const columns: SparkColumn[] = []
+  let k = 0
+  for (let x = 0; x < width; x++) {
+    const t = t1 > t0 ? t0 + (x / (width - 1)) * (t1 - t0) : t0
+    while (k + 1 < points.length && points[k + 1].t <= t) {
+      k++
+    }
+    const h = hi > lo ? Math.round(((points[k].v - lo) / (hi - lo)) * (height - 1)) + 1 : Math.ceil(height / 2)
+    columns.push({ x, y: height - h, h })
+  }
+  return columns
+}

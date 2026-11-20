@@ -1,0 +1,140 @@
+import type { GalaxyEvent } from '../galaxies/tracker'
+import { isDiscFamily } from '../galaxies/morphology'
+import type { ChronicleEntry } from '../galaxies/chronicle'
+import type { FeedRecord } from '../worker/feed'
+import { say, type Message } from './messages'
+import type { BookChange } from '../names/book'
+import { formatYearsShort, yearsOf } from './timeScale'
+import { GALAXY_TIER, WORLD_TIER, LOGGED_BY_FEED, TOAST_TIER, tierOfRecord } from './feedRules'
+import { starSubject, describeRecord, systemOfRecord, pinOfRecord, tidalGalaxyOf, lossGroupOf } from './feedText'
+import { DEFAULT_FEED_FILTER, passesFilter, noSubject } from './feedTypes'
+import type { FeedTier, FeedWorld, FeedDraft, FeedEntry } from './feedTypes'
+
+export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
+  const made = describeRecord(r, w)
+  return {
+    tier: tierOfRecord(r, w),
+    text: made.text,
+    subject: made.subject,
+    burst: made.burst,
+    firstKey: r.type === 'nova' ? `nova:${systemOfRecord(r)}` : undefined,
+    pin: pinOfRecord(r),
+    ...lossGroupOf(r, w),
+    tidalGalaxy: tidalGalaxyOf(r, w),
+    adopted: r.names?.adopted,
+    time: r.time,
+    x: r.x,
+    y: r.y,
+    source: 'sim',
+  }
+}
+
+export function storyDraft(change: BookChange, body: number | null): FeedDraft {
+  return {
+    tier: 'notable',
+    text: change.story.text,
+    time: change.story.time,
+    subject: body === null ? noSubject() : starSubject(body),
+    x: change.story.x,
+    y: change.story.y,
+    adopted: change.key,
+    source: 'sim',
+  }
+}
+
+function galaxyFeed(tier: FeedTier, text: string, uid: number | undefined, w: FeedWorld): FeedDraft {
+  const at = uid === undefined ? undefined : w.galaxyAt(uid)
+  return {
+    tier,
+    text,
+    time: w.now(),
+    subject: uid === undefined ? noSubject() : { kind: 'galaxy', id: uid, uid },
+    x: at?.x,
+    y: at?.y,
+    source: 'galaxy',
+  }
+}
+
+export function galaxyDraft(e: GalaxyEvent, w: FeedWorld): FeedDraft {
+  switch (e.type) {
+    case 'formed':
+      return { ...galaxyFeed(GALAXY_TIER.formed, say('galaxyForms', e.name).text, w.galaxyUid(e.name), w), pin: 'galaxyFormed' }
+    case 'merged':
+      return { ...galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', e.into, e.absorbed).text, w.galaxyUid(e.into), w), pin: 'firstMerger' }
+    case 'absorbed':
+      return galaxyFeed(GALAXY_TIER.absorbed, say('galaxyAbsorbs', e.into).text, w.galaxyUid(e.into), w)
+    case 'dispersed':
+      return galaxyFeed(GALAXY_TIER.dispersed, say('galaxyDispersed', e.name).text, undefined, w)
+  }
+}
+
+export function chronicleDraft(entry: ChronicleEntry, w: FeedWorld): FeedDraft | null {
+  if (entry.kind === 'type') {
+    const disc = isDiscFamily(entry.to)
+    return {
+      ...galaxyFeed(disc ? 'notable' : 'routine', say('galaxyBecomes', entry.name, entry.to).text, entry.uid, w),
+      time: entry.time,
+      pin: disc ? 'firstDisc' : undefined,
+    }
+  }
+  if (entry.kind === 'burst') {
+    return { ...galaxyFeed('routine', say('galaxyBursts', entry.name).text, entry.uid, w), time: entry.time }
+  }
+  return null
+}
+
+export function chronicleDrafts(entries: readonly ChronicleEntry[], w: FeedWorld): FeedDraft[] {
+  const drafts: FeedDraft[] = []
+  for (const entry of entries) {
+    const draft = chronicleDraft(entry, w)
+    if (draft !== null) {
+      drafts.push(draft)
+    }
+  }
+  return drafts
+}
+
+export function toastDraft(message: Message, time: number): FeedDraft | null {
+  if (LOGGED_BY_FEED.has(message.key)) {
+    return null
+  }
+  return { tier: TOAST_TIER[message.key] ?? 'routine', text: message.text, time, subject: noSubject(), source: 'toast' }
+}
+
+export function worldDraft(planetName: string, sysId: number, planetIndex: number, x: number, y: number, time: number): FeedDraft {
+  return {
+    tier: WORLD_TIER,
+    text: say('habitableWorld', planetName).text,
+    time,
+    subject: { kind: 'planet', id: sysId, sysId, planetIndex },
+    x,
+    y,
+    burst: 'world',
+    pin: 'habitableWorld',
+    source: 'world',
+  }
+}
+
+export function repeatKeyOf(draft: FeedDraft): string | undefined {
+  const plain = draft.pin === undefined && draft.adopted === undefined && draft.burst === undefined && draft.group === undefined && draft.tidalGalaxy === undefined
+  return plain ? draft.text : undefined
+}
+
+export function countsForBadge(e: FeedEntry): boolean {
+  return e.loss !== true && (e.pinned === true || e.adopted !== undefined || passesFilter(DEFAULT_FEED_FILTER, e.tier))
+}
+
+export function lostSpanText(span: number): string {
+  const years = yearsOf(span)
+  if (years >= 1e9) {
+    return 'Gyr'
+  }
+  if (years < 1e6) {
+    return 'Myr'
+  }
+  return formatYearsShort(years)
+}
+
+export function copyEntry(e: FeedEntry): FeedEntry {
+  return { ...e, subject: { ...e.subject } }
+}
