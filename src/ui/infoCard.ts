@@ -38,9 +38,11 @@ export const PORTRAIT_TIP = 'Zoom to the surface'
 type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
 const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host'] as const
-const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'mass', 'dark', 'hole', 'planets', 'age'] as const
+const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark', 'hole', 'planets', 'age'] as const
 const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
+const HALO_TITLE = 'Stars that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
+const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
 const MOON_ROW_KEYS = ['parent', 'size', 'period'] as const
 const NOTE_ROWS = 3
 
@@ -162,6 +164,8 @@ export class InfoCard {
     this.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
     this.galaxyRows[GALAXY_HOLE_ROW].dataset.tip = HOLE_CAP_TITLE
     attachElementTip(tips, this.galaxyRows[GALAXY_HOLE_ROW])
+    this.galaxyRows[GALAXY_HALO_ROW].dataset.tip = HALO_TITLE
+    attachElementTip(tips, this.galaxyRows[GALAXY_HALO_ROW])
     this.moonRows = MOON_ROW_KEYS.map(() => element('div', 'line'))
     this.moonList = element('div', 'card-moons')
     this.moonList.hidden = true
@@ -318,7 +322,7 @@ export class InfoCard {
     this.strip.hide()
     this.setMode('galaxy', 'star')
     this.showPlainTitle(lines.title)
-    const values = [lines.habitable, lines.type, lines.members, lines.mass, lines.dark, lines.hole, lines.planets, lines.age]
+    const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age]
     this.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
     })

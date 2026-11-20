@@ -359,6 +359,7 @@ export interface GalaxyCardLines {
   age: string
   dark?: string
   hole?: string
+  halo?: string
 }
 
 export interface HaloFacts {
@@ -393,6 +394,7 @@ export function galaxyCardLines(
   live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'stellarMass' | 'planets' | 'habitable' | 'age'>,
   halo?: HaloFacts,
   hole?: CentralHoleFacts,
+  outer?: number,
 ): GalaxyCardLines {
   const deadStars = live.whiteDwarfs + live.neutronStars
   const gloss = MORPH_GLOSS[morph.split(' ').pop() ?? '']
@@ -411,6 +413,9 @@ export function galaxyCardLines(
   if (hole !== undefined && hole.stellarMass > 0) {
     const share = `CENTRAL BLACK HOLE ${Math.round((100 * hole.mass) / hole.stellarMass)}% OF ITS STARS`
     lines.hole = hole.full === false ? share : `${share} · ${FULL_NOTE[hole.full]}`
+  }
+  if (outer !== undefined) {
+    lines.halo = `${countOf(outer, 'STAR')} IN THE OUTER HALO`
   }
   return lines
 }

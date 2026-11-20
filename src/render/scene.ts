@@ -65,9 +65,12 @@ export interface SceneState {
   firstLight?: FirstLightPose
   redshift?: number
   borderFade?: number
+  tint?: ReadonlySet<number>
 }
 
 const FIRST_LIGHT_STAR_EMIT = 2
+const MEMBER_TINT_STRENGTH = 0.35
+const MEMBER_TINT_RGB: readonly number[] = [0.55, 0.8, 1]
 const BANG_FLASH_EMIT = 2.5
 
 interface ActiveSystem {
@@ -109,6 +112,13 @@ const FOCUS_DIM = 0.35
 const PAIR_EDGE_ALPHA = 0.6
 const PAIR_CLEAR_PAD_PX = 5
 const BORDER_HIDE_SYSTEM_ALPHA = 0.8
+
+export function memberTintOf(galaxies: readonly Galaxy[] | undefined, uid: number | null | undefined): ReadonlySet<number> | undefined {
+  if (galaxies === undefined || uid === null || uid === undefined) {
+    return undefined
+  }
+  return galaxies.find((g) => g.uid === uid)?.members
+}
 
 export function galaxyBorderFade(systemAlpha: number): number {
   return systemAlpha >= BORDER_HIDE_SYSTEM_ALPHA ? 0 : 1 - systemAlpha
@@ -221,6 +231,7 @@ export class SceneRenderer {
   private readonly rockyDust: DustLayer
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
+  private tint: ReadonlySet<number> | undefined
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
   nameSystem: ((sysId: number, starId: number) => SystemSpec) | null = null
@@ -257,6 +268,7 @@ export class SceneRenderer {
   draw(view: BodyView, camera: Camera, state: SceneState): void {
     const { fb } = this
     fb.clear(C.void)
+    this.tint = state.tint
     const clouds = this.activeClouds()
     if (clouds !== null) {
       clouds.ensure(fb.width, fb.height)
@@ -598,6 +610,9 @@ export class SceneRenderer {
             drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim)
           } else {
             drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim)
+          }
+          if (this.tint?.has(starId)) {
+            fb.emitRgb(sx, sy, MEMBER_TINT_RGB, MEMBER_TINT_STRENGTH * lod)
           }
           break
         }

@@ -39,7 +39,7 @@ import { C } from './render/palette'
 import { pickWithClose, type PickHit, type PickView } from './render/pick'
 import { snapshotForPick } from './render/pickSnapshot'
 import { Presenter } from './render/present'
-import { SceneRenderer, clampedRadiusPx, farZoomOf, starLodAlpha, type BodyMarker, type SceneState } from './render/scene'
+import { SceneRenderer, clampedRadiusPx, farZoomOf, memberTintOf, starLodAlpha, type BodyMarker, type SceneState } from './render/scene'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonWorldOrbitsPx, planetAnchorInto, planetRadiusPx, zoomToRevealMoons, type Point } from './render/planets'
 import { followStats, type ProbeSample, type ProbeStats } from './render/followProbe'
 import { FrameClock } from './render/frameClock'
@@ -2637,7 +2637,7 @@ function start(plan: BootPlan, env: StartEnv): void {
         }
       } else if (trackedGalaxy !== undefined && galaxySel !== null && galaxyNow !== null) {
         card.showGalaxy(
-          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, haloFactsOf(trackedGalaxy.uid), holeFactsOf(trackedGalaxy, galaxyNow)),
+          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, haloFactsOf(trackedGalaxy.uid), holeFactsOf(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxySel.uid)),
           galaxySel.following,
         )
         if (galaxySel.following && !glide.active) {
@@ -2789,6 +2789,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       firstLight: firstLightNow ?? undefined,
       redshift: cosmicOn && frame ? frame.hubble * frame.scale : undefined,
       borderFade: cosmicOn ? fateDirector.borderFade(cosmicAge, at) : undefined,
+      tint: memberTintOf(galaxiesImaged, galaxySel?.uid ?? galaxyLabels.hovered),
     }
     attachCarry.mark(attachedKey(), attached !== null && resolveFocus(attached, view, systemTime, carryAt) ? carryAt : null)
     const focusBody = selection.followsBody && frame ? (closeBody ?? bodyOfSelection()) : null

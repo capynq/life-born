@@ -11,11 +11,15 @@ export const R_MIN_PX = 6
 export const OUTLINE_BINS = 32
 export const OUTLINE_LEN = OUTLINE_BINS + 2
 export const OUTLINE_PERCENTILE = 0.85
+export const REACH_PERCENTILE = 0.9
 export const OUTLINE_PAD = 0.5
 export const OUTLINE_FLOOR = 0.5
 export const OUTLINE_CEIL = 3
 export const APPEAR_MS = 400
 export const DIM_STRENGTH = 0.4
+export const REACH_STRENGTH = 0.12
+const REACH_STIPPLE = 2
+export const REACH_FOCUS_MS = 400
 export const RADIUS_EASE_MS = 500
 export const CENTRE_EASE_MS = 250
 export const MAX_REAL_STEP_MS = 100
@@ -31,6 +35,7 @@ export interface BorderStat {
   weightSum: number
   radiusPx: number
   maxRadiusPx: number
+  reachMaxPx: number
   contours: number
   perimeterPx: number
   pixelsDrawn: number
@@ -44,11 +49,40 @@ export interface BorderStat {
 
 interface Outline {
   shape: Float64Array
+  reach: Float64Array
+  focus: number
   bornMs: number
+}
+
+interface Binned {
+  kept: number
+  mean: number
 }
 
 export function binAngle(bin: number): number {
   return ((bin + 0.5) / OUTLINE_BINS) * TAU - Math.PI
+}
+
+export function massOf(g: Galaxy): number {
+  return g.stellarMass > 0 ? g.stellarMass : g.count
+}
+
+/* Jacobi-style cut: a galaxy keeps only the members inside r_J = D (m / 3M)^(1/3) of the nearest galaxy heavier than it. */
+export function tidalRadius(g: Galaxy, galaxies: readonly Galaxy[], period: number): number {
+  const m = massOf(g)
+  let nearest = Infinity
+  let heavier = 0
+  for (const o of galaxies) {
+    if (o.uid === g.uid || massOf(o) <= m) {
+      continue
+    }
+    const d = Math.hypot(nearImage(o.cx, g.cx, period) - g.cx, nearImage(o.cy, g.cy, period) - g.cy)
+    if (d < nearest) {
+      nearest = d
+      heavier = massOf(o)
+    }
+  }
+  return nearest === Infinity ? Infinity : nearest * Math.cbrt(m / (3 * heavier))
 }
 
 function fillGaps(out: Float64Array, fallback: number): void {
@@ -107,22 +141,7 @@ function trimmedCentre(px: ArrayLike<number>, py: ArrayLike<number>, n: number, 
   return count === 0 ? [cx, cy] : [sx / count, sy / count]
 }
 
-export function profileOf(
-  px: ArrayLike<number>,
-  py: ArrayLike<number>,
-  n: number,
-  cx0: number,
-  cy0: number,
-  linkWorld: number,
-  out: Float64Array,
-): void {
-  const seedRef = Math.max(medianOf(radialLayout(px, py, n, cx0, cy0).radii), linkWorld)
-  const [cx, cy] = trimmedCentre(px, py, n, cx0, cy0, OUTLINE_CEIL * seedRef)
-  const { radii, bins } = radialLayout(px, py, n, cx, cy)
-  const pad = OUTLINE_PAD * linkWorld
-  const ref = Math.max(medianOf(radii), linkWorld)
-  const hi = OUTLINE_CEIL * ref
-  const lo = OUTLINE_FLOOR * ref
+function binPercentiles(radii: Float64Array, bins: Int32Array, n: number, hi: number, percentile: number, pad: number, out: Float64Array): Binned {
   const starts = new Int32Array(OUTLINE_BINS + 1)
   let kept = 0
   let sum = 0
@@ -151,18 +170,67 @@ export function profileOf(
       continue
     }
     const sorted = flat.subarray(start, start + count).sort()
-    out[b] = sorted[Math.min(count - 1, Math.floor(OUTLINE_PERCENTILE * count))] + pad
+    out[b] = sorted[Math.min(count - 1, Math.floor(percentile * count))] + pad
   }
-  fillGaps(out, sum / kept + pad)
-  for (let b = 0; b < OUTLINE_BINS; b++) {
-    out[b] = Math.min(hi, Math.max(lo, out[b]))
-  }
+  return { kept, mean: sum / kept }
+}
+
+function smoothBins(out: Float64Array): void {
   const src = out.slice(0, OUTLINE_BINS)
   for (let b = 0; b < OUTLINE_BINS; b++) {
     out[b] = 0.25 * src[(b + OUTLINE_BINS - 1) % OUTLINE_BINS] + 0.5 * src[b] + 0.25 * src[(b + 1) % OUTLINE_BINS]
   }
+}
+
+export function profileOf(
+  px: ArrayLike<number>,
+  py: ArrayLike<number>,
+  n: number,
+  cx0: number,
+  cy0: number,
+  linkWorld: number,
+  out: Float64Array,
+): void {
+  const seedRef = Math.max(medianOf(radialLayout(px, py, n, cx0, cy0).radii), linkWorld)
+  const [cx, cy] = trimmedCentre(px, py, n, cx0, cy0, OUTLINE_CEIL * seedRef)
+  const { radii, bins } = radialLayout(px, py, n, cx, cy)
+  const pad = OUTLINE_PAD * linkWorld
+  const ref = Math.max(medianOf(radii), linkWorld)
+  const hi = OUTLINE_CEIL * ref
+  const lo = OUTLINE_FLOOR * ref
+  const { mean } = binPercentiles(radii, bins, n, hi, OUTLINE_PERCENTILE, pad, out)
+  fillGaps(out, mean + pad)
+  for (let b = 0; b < OUTLINE_BINS; b++) {
+    out[b] = Math.min(hi, Math.max(lo, out[b]))
+  }
+  smoothBins(out)
   out[OUTLINE_BINS] = cx
   out[OUTLINE_BINS + 1] = cy
+}
+
+/* Fills the first OUTLINE_BINS of out with the reach radius around (cx, cy). Returns the members used; 0 means none fell inside the tidal radius. */
+export function reachProfileOf(
+  px: ArrayLike<number>,
+  py: ArrayLike<number>,
+  n: number,
+  cx: number,
+  cy: number,
+  linkWorld: number,
+  tidal: number,
+  out: Float64Array,
+): number {
+  const { radii, bins } = radialLayout(px, py, n, cx, cy)
+  const pad = OUTLINE_PAD * linkWorld
+  const { kept, mean } = binPercentiles(radii, bins, n, tidal, REACH_PERCENTILE, pad, out)
+  if (kept === 0) {
+    return 0
+  }
+  fillGaps(out, mean + pad)
+  for (let b = 0; b < OUTLINE_BINS; b++) {
+    out[b] = Math.min(tidal, out[b])
+  }
+  smoothBins(out)
+  return kept
 }
 
 function chaikin(src: Float64Array, n: number, dst: Float64Array): number {
@@ -260,20 +328,29 @@ function plotLine(
 export class GalaxyBorders {
   private readonly frame = new GalaxyFrame()
   private readonly outlines = new Map<number, Outline>()
+  private readonly outer = new Map<number, number>()
   private readonly target = new Float64Array(OUTLINE_LEN)
+  private readonly reachTarget = new Float64Array(OUTLINE_BINS)
   private readonly ringA = new Float64Array(8 * OUTLINE_BINS)
   private readonly ringB = new Float64Array(8 * OUTLINE_BINS)
+  private readonly reachDisc = new Float64Array(OUTLINE_BINS)
+  private readonly reachOuter = new Float64Array(OUTLINE_BINS)
   private highlight: number | null = null
   private nowMs = 0
   private lastRealMs = Number.NaN
   private radiusAlpha = 0
   private centreAlpha = 0
+  private focusAlpha = 0
   clockMs: () => number = () => performance.now()
   private readonly stats: BorderStat[] = []
   statsEnabled = false
 
   lastStats(): readonly BorderStat[] {
     return this.stats
+  }
+
+  outerCountOf(uid: number): number | undefined {
+    return this.outer.get(uid)
   }
 
   update(view: FrameBodies, galaxies: readonly Galaxy[], linkWorld: number, nowMs: number, highlight: number | null, period = 0): void {
@@ -285,14 +362,21 @@ export class GalaxyBorders {
     this.lastRealMs = realNow
     this.radiusAlpha = 1 - Math.exp(-realDt / RADIUS_EASE_MS)
     this.centreAlpha = 1 - Math.exp(-realDt / CENTRE_EASE_MS)
+    this.focusAlpha = 1 - Math.exp(-realDt / REACH_FOCUS_MS)
+    const byUid = new Map<number, Galaxy>()
+    for (const g of galaxies) {
+      byUid.set(g.uid, g)
+    }
     const seen = new Set<number>()
     for (const track of this.frame.drawn) {
       seen.add(track.uid)
-      this.ease(track, linkWorld, period)
+      const g = byUid.get(track.uid)
+      this.ease(track, linkWorld, period, g === undefined ? Infinity : tidalRadius(g, galaxies, period))
     }
     for (const uid of this.outlines.keys()) {
       if (!seen.has(uid)) {
         this.outlines.delete(uid)
+        this.outer.delete(uid)
       }
     }
   }
@@ -301,11 +385,14 @@ export class GalaxyBorders {
     return this.frame.anchorOf(uid)
   }
 
-  private ease(track: GalaxyTrack, linkWorld: number, period: number): void {
+  private ease(track: GalaxyTrack, linkWorld: number, period: number, tidal: number): void {
     profileOf(track.px, track.py, track.n, track.cx, track.cy, linkWorld, this.target)
     const current = this.outlines.get(track.uid)
     if (current === undefined) {
-      this.outlines.set(track.uid, { shape: this.target.slice(), bornMs: this.nowMs })
+      const shape = this.target.slice()
+      this.reachFor(track, linkWorld, tidal, shape, shape)
+      this.outlines.set(track.uid, { shape, reach: this.reachTarget.slice(), focus: 0, bornMs: this.nowMs })
+      this.countOuter(track, shape)
       return
     }
     const shape = current.shape
@@ -314,6 +401,43 @@ export class GalaxyBorders {
     for (let k = 0; k < OUTLINE_LEN; k++) {
       shape[k] += (this.target[k] - shape[k]) * (k < OUTLINE_BINS ? this.radiusAlpha : this.centreAlpha)
     }
+    this.reachFor(track, linkWorld, tidal, shape, shape)
+    for (let b = 0; b < OUTLINE_BINS; b++) {
+      current.reach[b] += (this.reachTarget[b] - current.reach[b]) * this.radiusAlpha
+    }
+    const focusTarget = track.uid === this.highlight ? 1 : 0
+    current.focus += (focusTarget - current.focus) * this.focusAlpha
+    this.countOuter(track, shape)
+  }
+
+  private reachFor(track: GalaxyTrack, linkWorld: number, tidal: number, shape: Float64Array, disc: Float64Array): void {
+    const kept = reachProfileOf(track.rx, track.ry, track.rn, shape[OUTLINE_BINS], shape[OUTLINE_BINS + 1], linkWorld, tidal, this.reachTarget)
+    if (kept === 0) {
+      for (let b = 0; b < OUTLINE_BINS; b++) {
+        this.reachTarget[b] = disc[b]
+      }
+    }
+  }
+
+  private countOuter(track: GalaxyTrack, shape: Float64Array): void {
+    const cx = shape[OUTLINE_BINS]
+    const cy = shape[OUTLINE_BINS + 1]
+    let outside = 0
+    const countOne = (x: number, y: number): void => {
+      const dx = x - cx
+      const dy = y - cy
+      const b = Math.min(OUTLINE_BINS - 1, Math.floor(((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS))
+      if (Math.hypot(dx, dy) > shape[b]) {
+        outside++
+      }
+    }
+    for (let k = 0; k < track.n; k++) {
+      countOne(track.px[k], track.py[k])
+    }
+    for (let k = 0; k < track.on; k++) {
+      countOne(track.ox[k], track.oy[k])
+    }
+    this.outer.set(track.uid, outside)
   }
 
   private appearOf(outline: Outline): number {
@@ -330,7 +454,9 @@ export class GalaxyBorders {
       if (track.galaxyCount < MIN_MEMBERS || outline === undefined) {
         continue
       }
-      this.drawOutline(fb, camera, track, outline, fade * this.appearOf(outline))
+      const appear = fade * this.appearOf(outline)
+      this.drawOutline(fb, camera, track, outline, appear)
+      this.drawReach(fb, camera, outline, appear * outline.focus)
     }
   }
 
@@ -384,6 +510,10 @@ export class GalaxyBorders {
       for (let k = 0; k < track.n; k++) {
         weightSum += track.pw[k]
       }
+      let reachMax = 0
+      for (let b = 0; b < OUTLINE_BINS; b++) {
+        reachMax = Math.max(reachMax, outline.reach[b] * camera.zoom)
+      }
       this.stats.push({
         uid: track.uid,
         members: track.slots.size,
@@ -391,6 +521,7 @@ export class GalaxyBorders {
         weightSum,
         radiusPx: radiusSum / OUTLINE_BINS,
         maxRadiusPx: maxRadius,
+        reachMaxPx: reachMax,
         contours: onScreen ? 1 : 0,
         perimeterPx: perimeter,
         pixelsDrawn: drawn,
@@ -401,6 +532,52 @@ export class GalaxyBorders {
         maxXPx: maxX,
         maxYPx: maxY,
       })
+    }
+  }
+
+  private drawReach(fb: Framebuffer, camera: Camera, outline: Outline, strength: number): void {
+    if (strength <= 0) {
+      return
+    }
+    const shape = outline.shape
+    const cx = camera.worldToScreenX(shape[OUTLINE_BINS])
+    const cy = camera.worldToScreenY(shape[OUTLINE_BINS + 1])
+    let maxR = 0
+    for (let b = 0; b < OUTLINE_BINS; b++) {
+      const d = Math.max(R_MIN_PX, shape[b] * camera.zoom)
+      const r = Math.max(d, outline.reach[b] * camera.zoom)
+      this.reachDisc[b] = d
+      this.reachOuter[b] = r
+      maxR = Math.max(maxR, r)
+    }
+    if (cx + maxR < 0 || cx - maxR > camera.viewW || cy + maxR < 0 || cy - maxR > camera.viewH) {
+      return
+    }
+    const x0 = Math.max(0, Math.floor(cx - maxR)) & ~1
+    const x1 = Math.min(fb.width - 1, Math.ceil(cx + maxR))
+    const y0 = Math.max(0, Math.floor(cy - maxR)) & ~1
+    const y1 = Math.min(fb.height - 1, Math.ceil(cy + maxR))
+    for (let y = y0; y <= y1; y += REACH_STIPPLE) {
+      for (let x = x0; x <= x1; x += REACH_STIPPLE) {
+        const dx = x + 0.5 - cx
+        const dy = y + 0.5 - cy
+        const d = Math.hypot(dx, dy)
+        const pos = ((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS - 0.5
+        const b0 = Math.floor(pos)
+        const frac = pos - b0
+        const i0 = (b0 + OUTLINE_BINS) % OUTLINE_BINS
+        const i1 = (i0 + 1) % OUTLINE_BINS
+        const inner = this.reachDisc[i0] + (this.reachDisc[i1] - this.reachDisc[i0]) * frac
+        const outer = this.reachOuter[i0] + (this.reachOuter[i1] - this.reachOuter[i0]) * frac
+        if (d <= inner || d >= outer) {
+          continue
+        }
+        const fall = 1 - (d - inner) / (outer - inner)
+        const density = strength * REACH_STRENGTH * fall * fall
+        if (density > bayer(x >> 1, y >> 1)) {
+          fb.set(x, y, BORDER_COLOUR)
+        }
+      }
     }
   }
 }

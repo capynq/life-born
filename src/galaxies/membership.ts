@@ -9,6 +9,7 @@ export const MIN_DRAW_WEIGHT = 0.01
 const MAX_STEP_MS = 100
 /* In the expanding box members are bound stars, some far out on wide orbits; the outline and centre use those within OUTLINE_REACH galaxy radii. */
 export const OUTLINE_REACH = 2
+export const REACH_EXTENT = 4
 
 export interface FrameBodies {
   count: number
@@ -53,6 +54,15 @@ export class GalaxyTrack {
   px = new Float64Array(0)
   py = new Float64Array(0)
   pw = new Float64Array(0)
+  far = new Int32Array(0)
+  farN = 0
+  radius = 0
+  rx = new Float64Array(0)
+  ry = new Float64Array(0)
+  rn = 0
+  ox = new Float64Array(0)
+  oy = new Float64Array(0)
+  on = 0
 
   constructor(readonly uid: number) {}
 }
@@ -157,6 +167,8 @@ export class GalaxyFrame {
     let massSum = 0
     let count = 0
     const reach = period > 0 ? OUTLINE_REACH * g.radius : Infinity
+    t.far = growInt(t.far, g.members.size)
+    let far = 0
     for (const id of g.members) {
       const k = this.lookup.get(id)
       if (k === undefined) {
@@ -164,6 +176,9 @@ export class GalaxyFrame {
       }
       const i = this.stellarSrc[k]
       if (reach < Infinity && Math.hypot(nearImage(view.x[i], g.cx, period) - g.cx, nearImage(view.y[i], g.cy, period) - g.cy) > reach) {
+        if (!t.slots.has(id)) {
+          t.far[far++] = i
+        }
         continue
       }
       const w = massWeight(view.mass ? view.mass[i] : 0)
@@ -180,6 +195,8 @@ export class GalaxyFrame {
       slot.live = true
       slot.mass = w
     }
+    t.farN = far
+    t.radius = g.radius
     t.hasCentre = count > 0
     if (count > 0) {
       t.cx = sx / weight
@@ -232,5 +249,34 @@ export class GalaxyFrame {
       n++
     }
     t.n = n
+    const far = t.active ? t.farN : 0
+    t.rx = grow(t.rx, n + far)
+    t.ry = grow(t.ry, n + far)
+    for (let k = 0; k < n; k++) {
+      t.rx[k] = t.px[k]
+      t.ry[k] = t.py[k]
+    }
+    t.ox = grow(t.ox, far)
+    t.oy = grow(t.oy, far)
+    for (let k = 0; k < far; k++) {
+      const i = t.far[k]
+      t.ox[k] = nearImage(view.x[i], t.cx, period)
+      t.oy[k] = nearImage(view.y[i], t.cy, period)
+    }
+    t.on = far
+    const extent = REACH_EXTENT * t.radius
+    let rn = n
+    for (let k = 0; k < far; k++) {
+      const i = t.far[k]
+      const x = nearImage(view.x[i], t.cx, period)
+      const y = nearImage(view.y[i], t.cy, period)
+      if (Math.hypot(x - t.cx, y - t.cy) > extent) {
+        continue
+      }
+      t.rx[rn] = x
+      t.ry[rn] = y
+      rn++
+    }
+    t.rn = rn
   }
 }
