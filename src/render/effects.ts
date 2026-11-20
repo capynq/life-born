@@ -8,6 +8,7 @@ import { CLOUD_FACTOR, CLOUD_SHIFT, type CloudLayer } from './cloudLayer'
 import type { Framebuffer } from './framebuffer'
 import { C, PALETTE_RGB, RAMP } from './palette'
 import { emitDisc, fillCircle, line } from './raster'
+import { depositShellAt, drawShellAt, type CloudShellLook, type ShellStyle, NOVA_MAX_WORLD, novaRadius, planetaryRadius, REMNANT_MAX_WORLD, sedovRadius, shellSeed } from './shells'
 
 export type NebulaRamp = 'magenta' | 'warm' | 'cool'
 
@@ -25,10 +26,6 @@ export const EFFECT_TIMINGS = {
 export const BURST_GROW_S = 0.4
 const BURST_PX = 8
 const BURST_EMIT = 2
-const SHELL_PX = 24
-const SHELL_RAMP: readonly number[] = [C.peach, C.orchid, C.violet]
-const HAZE_PX = 18
-const HAZE_RAMP: readonly number[] = [C.cyan, C.teal, C.jungle]
 const HAZE_EMIT = 0.25
 const JET_PX = 16
 const JET_EMIT = 0.15
@@ -39,7 +36,6 @@ const NOVA_S = 20
 const NOVA_RISE_S = 1.5
 const NOVA_GLOW_PX = 9
 const NOVA_GLOW_EMIT = 1.4
-const NOVA_SHELL_PX = 16
 const NOVA_SHELL_EMIT = 0.45
 const NOVA_RAMP: readonly number[] = [C.ice, C.cyan, C.teal]
 const TYPE_IA_S = 2.2
@@ -69,16 +65,10 @@ const MEMORY_KINDS: ReadonlySet<Effect['kind']> = new Set<Effect['kind']>(['nurs
 const NURSERY_PX = 14
 const NURSERY_GAIN = 0.9
 const NURSERY_RGB: readonly [number, number, number] = [1, 0.45, 0.72]
-const REMNANT_MIN_PX = 4
-const REMNANT_MAX_PX = 26
-const REMNANT_WIDTH_PX = 2.2
 const REMNANT_GAIN = 0.9
-const REMNANT_RGB: readonly [number, number, number] = [0.8, 0.95, 1]
-const PLANETARY_PX = 7
-const PLANETARY_GROW_PX = 2.5
-const PLANETARY_WIDTH_PX = 1.3
+const REMNANT_CLOUD: CloudShellLook = { rim: [0.8, 0.95, 1], interior: [0.55, 0.75, 1], filament: [1, 0.42, 0.28] }
 const PLANETARY_GAIN = 0.8
-const PLANETARY_RGB: readonly [number, number, number] = [0.45, 0.9, 0.85]
+const PLANETARY_CLOUD: CloudShellLook = { rim: [0.95, 0.42, 0.33], interior: [0.45, 0.9, 0.85], filament: null }
 
 export type Effect =
   | { kind: 'shockwave'; x: number; y: number; born: number; duration: number; maxRadius: number; color: number }
@@ -94,13 +84,13 @@ export type Effect =
       seed: number
     }
   | { kind: 'burst'; x: number; y: number; born: number; duration: number; radius: number; color: number }
-  | { kind: 'shell'; x: number; y: number; born: number; duration: number; maxRadius: number }
-  | { kind: 'haze'; x: number; y: number; born: number; duration: number; maxRadius: number }
+  | { kind: 'shell'; x: number; y: number; born: number; duration: number; maxWorld: number; seed?: number }
+  | { kind: 'haze'; x: number; y: number; born: number; duration: number; seed?: number }
   | { kind: 'jet'; x: number; y: number; born: number; duration: number; angle: number; holeId: number; vent?: boolean }
-  | { kind: 'nova'; x: number; y: number; born: number; duration: number; shellMax: number }
+  | { kind: 'nova'; x: number; y: number; born: number; duration: number; shellWorld: number; seed?: number }
   | { kind: 'nursery'; x: number; y: number; born: number; duration: number }
-  | { kind: 'remnant'; x: number; y: number; born: number; duration: number }
-  | { kind: 'planetary'; x: number; y: number; born: number; duration: number }
+  | { kind: 'remnant'; x: number; y: number; born: number; duration: number; seed?: number }
+  | { kind: 'planetary'; x: number; y: number; born: number; duration: number; seed?: number }
   | { kind: 'typeIa'; x: number; y: number; born: number; duration: number }
   | { kind: 'disruption'; x: number; y: number; born: number; duration: number; angle: number; streamS: number }
 
@@ -121,6 +111,9 @@ const FLASH_EMIT = 3
 const FLASH_CORE_CAP_PX = 32
 const FLASH_GLOW_CAP_PX = 40
 const MIN_FILL_RADIUS = 0.75
+const REMNANT_STYLE: ShellStyle = { rim: [C.cyan, C.ice, C.white], interior: C.starWhiteBlue, filament: C.starRed, emit: SHELL_EMIT }
+const PLANETARY_STYLE: ShellStyle = { rim: [C.ember, C.starRed], interior: C.teal, filament: -1, emit: HAZE_EMIT }
+const NOVA_STYLE: ShellStyle = { rim: NOVA_RAMP, interior: -1, filament: -1, emit: NOVA_SHELL_EMIT }
 const NEBULA_EMIT = 0.05
 const NEBULA_THRESHOLD = 0.9
 const NEBULA_THIN_SALT = 0x6e6562
@@ -154,7 +147,8 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
         y: event.y,
         born,
         duration: context.fast ? FAST_S : NOVA_S,
-        shellMax: context.fast ? 0 : NOVA_SHELL_PX,
+        shellWorld: context.fast ? 0 : NOVA_MAX_WORLD,
+        seed: shellSeed(event.id, event.time),
       },
     ]
   }
@@ -184,6 +178,7 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
   }
   if (event.type === 'starDied') {
     if (event.supernova) {
+      const seed = shellSeed(event.id, event.time)
       const shell: Effect[] = [
         {
           kind: 'burst',
@@ -194,17 +189,18 @@ export function effectsFor(event: SimEvent, born: number, context: EffectContext
           radius: BURST_PX,
           color: C.white,
         },
-        { kind: 'shell', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.shell, maxRadius: SHELL_PX },
+        { kind: 'shell', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.shell, maxWorld: REMNANT_MAX_WORLD, seed },
       ]
       if (context.clouds === true) {
-        shell.push({ kind: 'remnant', x: event.x, y: event.y, born, duration: MEMORY_S })
+        shell.push({ kind: 'remnant', x: event.x, y: event.y, born, duration: MEMORY_S, seed })
       }
       return shell
     }
     if (event.end === 'whiteDwarf') {
-      const dwarf: Effect[] = [{ kind: 'haze', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.haze, maxRadius: HAZE_PX }]
+      const seed = shellSeed(event.id, event.time)
+      const dwarf: Effect[] = [{ kind: 'haze', x: event.x, y: event.y, born, duration: EFFECT_TIMINGS.haze, seed }]
       if (context.clouds === true) {
-        dwarf.push({ kind: 'planetary', x: event.x, y: event.y, born, duration: MEMORY_S })
+        dwarf.push({ kind: 'planetary', x: event.x, y: event.y, born, duration: MEMORY_S, seed })
       }
       return dwarf
     }
@@ -340,19 +336,19 @@ export class Effects {
           break
         case 'shell':
           if (clouds === null) {
-            drawShell(fb, e, p, sx, sy)
+            drawShell(fb, e, p, sx, sy, cam.zoom)
           }
           break
         case 'haze':
           if (clouds === null) {
-            drawHaze(fb, e, p, sx, sy)
+            drawHaze(fb, e, p, sx, sy, cam.zoom)
           }
           break
         case 'jet':
           drawJet(fb, e, p, sx, sy)
           break
         case 'nova':
-          drawNova(fb, e, p, sx, sy)
+          drawNova(fb, e, p, sx, sy, cam.zoom)
           break
         case 'typeIa':
           drawTypeIa(fb, p, sx, sy)
@@ -378,10 +374,10 @@ export class Effects {
           drawNursery(clouds, env, sx, sy)
           break
         case 'remnant':
-          drawRemnant(clouds, env, age, sx, sy)
+          drawRemnant(fb, clouds, env, age, e.duration, sx, sy, cam.zoom, e.seed ?? 0)
           break
         case 'planetary':
-          drawPlanetary(clouds, env, age, sx, sy)
+          drawPlanetary(fb, clouds, env, age, e.duration, sx, sy, cam.zoom, e.seed ?? 0)
           break
       }
     }
@@ -465,30 +461,16 @@ function drawNursery(clouds: CloudLayer, env: number, sx: number, sy: number): v
   })
 }
 
-function drawRemnant(clouds: CloudLayer, env: number, age: number, sx: number, sy: number): void {
-  const grow = 1 - Math.exp(-age / MEMORY_RAMP_S)
-  const radius = REMNANT_MIN_PX + (REMNANT_MAX_PX - REMNANT_MIN_PX) * grow
-  forEachCell(clouds, sx, sy, Math.ceil(radius + REMNANT_WIDTH_PX * 2), (cx, cy, dx, dy) => {
-    const d = Math.sqrt(dx * dx + dy * dy)
-    const shell = Math.exp(-(((d - radius) / REMNANT_WIDTH_PX) ** 2))
-    const core = 0.25 * Math.exp(-((d / radius) ** 2))
-    const amount = (shell + core) * env * REMNANT_GAIN
-    if (amount > 0) {
-      clouds.depositGlow(cx, cy, REMNANT_RGB[0], REMNANT_RGB[1], REMNANT_RGB[2], amount)
-    }
-  })
+function drawRemnant(fb: Framebuffer, clouds: CloudLayer, env: number, age: number, duration: number, sx: number, sy: number, zoom: number, seed: number): void {
+  const rPx = sedovRadius(age, duration, REMNANT_MAX_WORLD) * zoom
+  drawShellAt(fb, sx, sy, rPx, env, Math.min(1, age / duration), REMNANT_STYLE, seed)
+  depositShellAt(clouds, sx, sy, rPx, env * REMNANT_GAIN, REMNANT_CLOUD, seed)
 }
 
-function drawPlanetary(clouds: CloudLayer, env: number, age: number, sx: number, sy: number): void {
-  const radius = PLANETARY_PX + PLANETARY_GROW_PX * Math.min(1, age / MEMORY_S)
-  forEachCell(clouds, sx, sy, Math.ceil(radius + PLANETARY_WIDTH_PX * 3), (cx, cy, dx, dy) => {
-    const d = Math.sqrt(dx * dx + dy * dy)
-    const ring = Math.exp(-(((d - radius) / PLANETARY_WIDTH_PX) ** 2))
-    if (ring < 0.01) {
-      return
-    }
-    clouds.depositGlow(cx, cy, PLANETARY_RGB[0], PLANETARY_RGB[1], PLANETARY_RGB[2], ring * env * PLANETARY_GAIN)
-  })
+function drawPlanetary(fb: Framebuffer, clouds: CloudLayer, env: number, age: number, duration: number, sx: number, sy: number, zoom: number, seed: number): void {
+  const rPx = planetaryRadius(age) * zoom
+  drawShellAt(fb, sx, sy, rPx, env, Math.min(1, age / duration), PLANETARY_STYLE, seed)
+  depositShellAt(clouds, sx, sy, rPx, env * PLANETARY_GAIN, PLANETARY_CLOUD, seed)
 }
 
 function drawShockwave(
@@ -636,15 +618,12 @@ function drawBurst(fb: Framebuffer, e: Extract<Effect, { kind: 'burst' }>, time:
   }
 }
 
-function drawShell(fb: Framebuffer, e: Extract<Effect, { kind: 'shell' }>, p: number, sx: number, sy: number): void {
-  const radius = Math.max(1, e.maxRadius * (1 - Math.pow(1 - p, 2)))
-  const density = 1 - p
-  ringDithered(fb, sx, sy, radius, density, SHELL_RAMP, p, SHELL_EMIT * (1 - p))
+function drawShell(fb: Framebuffer, e: Extract<Effect, { kind: 'shell' }>, p: number, sx: number, sy: number, zoom: number): void {
+  drawShellAt(fb, sx, sy, sedovRadius(p, 1, e.maxWorld) * zoom, 1 - p, p, REMNANT_STYLE, e.seed ?? 0)
 }
 
-function drawHaze(fb: Framebuffer, e: Extract<Effect, { kind: 'haze' }>, p: number, sx: number, sy: number): void {
-  const radius = Math.max(1, e.maxRadius * (1 - Math.pow(1 - p, 2)))
-  ringDithered(fb, sx, sy, radius, 0.45 * (1 - p), HAZE_RAMP, p, HAZE_EMIT * (1 - p))
+function drawHaze(fb: Framebuffer, e: Extract<Effect, { kind: 'haze' }>, p: number, sx: number, sy: number, zoom: number): void {
+  drawShellAt(fb, sx, sy, planetaryRadius(p * e.duration) * zoom, 0.45 * (1 - p), p, PLANETARY_STYLE, e.seed ?? 0)
 }
 
 function drawJet(fb: Framebuffer, e: Extract<Effect, { kind: 'jet' }>, p: number, sx: number, sy: number): void {
@@ -661,14 +640,13 @@ function drawJet(fb: Framebuffer, e: Extract<Effect, { kind: 'jet' }>, p: number
   }
 }
 
-function drawNova(fb: Framebuffer, e: Extract<Effect, { kind: 'nova' }>, p: number, sx: number, sy: number): void {
+function drawNova(fb: Framebuffer, e: Extract<Effect, { kind: 'nova' }>, p: number, sx: number, sy: number, zoom: number): void {
   const age = p * e.duration
   const rise = Math.min(1, age / Math.min(NOVA_RISE_S, e.duration))
   const brighten = 1 - Math.pow(1 - rise, 3)
   emitDisc(fb, sx, sy, NOVA_GLOW_PX, C.starYellow, NOVA_GLOW_EMIT * brighten * (1 - p))
-  if (e.shellMax > 0) {
-    const radius = Math.max(1, e.shellMax * (1 - Math.pow(1 - p, 2)))
-    ringDithered(fb, sx, sy, radius, 1 - p, NOVA_RAMP, p, NOVA_SHELL_EMIT * (1 - p))
+  if (e.shellWorld > 0) {
+    drawShellAt(fb, sx, sy, novaRadius(p, e.shellWorld) * zoom, 1 - p, p, NOVA_STYLE, e.seed ?? 0)
   }
 }
 

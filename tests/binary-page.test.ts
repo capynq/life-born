@@ -208,7 +208,7 @@ describe('disruption and effect caps', () => {
     expect(FAST_EFFECT_SPEED).toBe(16)
     const fast = { fast: true, holeMass: 100 }
     const [novaFast] = effectsFor(nova(0), 0, fast) as Extract<Effect, { kind: 'nova' }>[]
-    expect(novaFast.shellMax).toBe(0)
+    expect(novaFast.shellWorld).toBe(0)
     expect(novaFast.duration).toBeLessThan(1)
     const [disruptFast] = effectsFor(capture(0, 5), 0, fast) as Extract<Effect, { kind: 'disruption' }>[]
     expect(disruptFast.streamS).toBe(0)
@@ -231,8 +231,9 @@ describe('disruption and effect caps', () => {
   test('the nova brightens its star and the shell then expands', () => {
     const cam = new Camera()
     cam.setView(64, 64)
+    cam.zoom = 8
     const fx = new Effects()
-    fx.add({ kind: 'nova', x: 0, y: 0, born: 0, duration: 20, shellMax: 16 })
+    fx.add({ kind: 'nova', x: 0, y: 0, born: 0, duration: 20, shellWorld: 3 })
     const early = new Framebuffer(64, 64)
     fx.draw(early, cam, 0.2)
     const plain = new Framebuffer(64, 64)
