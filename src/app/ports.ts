@@ -6,6 +6,8 @@ import type { BookChange } from '../names/book'
 import type { CloseBody, Stop } from '../render/closeup'
 import type { Message } from '../ui/messages'
 import type { FrameData } from '../worker/protocol'
+import type { GalaxyEvent } from '../galaxies/tracker'
+import type { ChronicleEntry } from '../galaxies/chronicle'
 
 export type ProbeMode = 'star' | 'planet' | 'galaxy'
 
@@ -125,4 +127,15 @@ export interface CrumbPort {
   selectPlanet(starId: number, planetIndex: number, name: string): void
   closeInto(body: CloseBody): void
   leaveTo(to: 'system'): void
+}
+
+export interface GalaxyWatchPort {
+  latest(): FrameData | null
+  now(): number
+  holeState(id: number): number | undefined
+  blackHoleMass(id: number): number | undefined
+  observed(frame: FrameData, at: number): void
+  toast(messages: readonly Message[]): void
+  feedGalaxies(events: readonly GalaxyEvent[]): void
+  feedChronicle(entries: readonly ChronicleEntry[]): void
 }

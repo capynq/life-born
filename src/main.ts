@@ -1,5 +1,5 @@
 import './ui/style.css'
-import { ART_SCALE, COSMIC, SMBH } from './config'
+import { ART_SCALE, COSMIC } from './config'
 import { Flag, Kind } from './sim/bodies'
 import { cardSystem, countRogues, findRogue, hostCut, hostMask, hostSystemId, hostsSystem, lostCause, planetStateFor, visibleSpec, type PlanetState, type StarLight } from './systems'
 import { fateScale } from './features/fate'
@@ -68,24 +68,14 @@ import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action
 import { reducedMotion } from './ui/motion'
 import { loadSettings, nebulaeOf, selectGasOf, updateSettings } from './ui/settings'
 import { SettingsUi } from './app/settingsWiring'
-import { cardLines, endedStatusText, galaxyCardLines, galaxyHistory, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, systemSummary, type GalaxyHistory, type HaloFacts } from './ui/describe'
+import { cardLines, endedStatusText, galaxyCardLines, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
-import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
-import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
-import { HOLE_CAPPED, haloHintsOf, haloRowsOf, isCentralHoleState, type HaloRow } from './galaxies/haloRows'
-import { GalaxyChronicle, chronicleRows, restoredChronicle, type ChronicleWind, type HoleOf } from './galaxies/chronicle'
-import { HOLE_STATE } from './features/smbh'
+import { HOLE_CAPPED, haloRowsOf } from './galaxies/haloRows'
 import type { CosmicClock } from './ui/timeScale'
 import { CosmicCalendar, pickCalendarEntry } from './ui/calendar'
-import type { AvoidRect } from './galaxies/labels'
-import { HeartTitles } from './galaxies/heartLatch'
-import { HaloPairs } from './galaxies/haloPairs'
-import { followHeir } from './galaxies/follow'
-import { LiveMeasure, emptyLive, type LiveGalaxy } from './galaxies/measure'
-import { layoutGalaxyLabels, type GalaxyLabel } from './galaxies/labels'
+import { layoutGalaxyLabels } from './galaxies/labels'
 import { morphLabel } from './galaxies/morphology'
-import { settleStarGalaxy, type GalaxyHold } from './galaxies/starGalaxy'
 import { GalaxyLabels } from './ui/galaxyLabels'
 import {
   drawnOffsetInto,
@@ -104,7 +94,7 @@ import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
-import { GalaxyFirstToasts, GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts } from './ui/toastPolicy'
+import { OverlayToasts, PlanetToasts, ToastPolicy, observedToasts } from './ui/toastPolicy'
 import { planetLossMessage, say } from './ui/messages'
 import { lostSlotStatus, type StripSystem } from './ui/planetStrip'
 import { moonKind, planetSeed } from './surface'
@@ -130,10 +120,9 @@ import { SavePersistence, rememberResumeFailure } from './save/persist'
 import { bootSaves, type StartEnv } from './save/startup'
 import { showBootError } from './ui/bootError'
 import { Opening } from './app/opening'
+import { GalaxyWatch, MISS_GRACE_MS } from './app/galaxies'
 
 const FIT_FRACTION = 0.45
-const WIND_BUFFER = 256
-const AVOID_REFRESH_MS = 500
 const SINGULARITY_TIP = 'The Singularity · click to begin'
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 
@@ -164,7 +153,6 @@ const FPS_SMOOTHING = 0.1
 const SYSTEM_PICK_ALPHA = 0.5
 const CLEAR_LOG_MAX = 200
 const YOUR_STARS_REFRESH_MS = 500
-const MISS_GRACE_MS = 500
 const FOLLOW_CLICK_HINT = 'Esc stops following'
 
 interface SelectionSnapshot {
@@ -217,12 +205,12 @@ function start(plan: BootPlan, env: StartEnv): void {
       names: names.exportState(),
       feed: feed.log.exportState(),
       galaxies: galaxies.exportState(),
-      chronicle: chronicle.toJSON(),
+      chronicle: galaxyWatch.chronicleState(),
       milestones: milestones.exportState(),
       toasts: toastPolicy.exportState(),
       rogueCauses: rogueCauses.exportState(),
-      heartTitles: heartTitles.exportState(),
-      haloPairs: haloPairs.exportState(),
+      heartTitles: galaxyWatch.heartTitlesState(),
+      haloPairs: galaxyWatch.haloPairsState(),
       view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following },
     }),
     isHabitable: (id) => (habitability.get(id)?.habitable ?? 0) > 0,
@@ -460,7 +448,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     quiet: () => quietOn,
     systemOf: (bodyId) => systemIdOfBody(bodyId),
     galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
-    heartTitleOf: (holeId) => heartTitleOf(holeId),
+    heartTitleOf: (holeId) => galaxyWatch.heartTitle(holeId),
     massOf: (id) => massOfBody(id),
     pushStory: (change, body) => {
       feed.pushStory(change, body)
@@ -495,14 +483,28 @@ function start(plan: BootPlan, env: StartEnv): void {
   const nextHold = new HabitableHold()
   const worldCycle = new WorldCycle()
   const systemLabels = new SystemLabels(ui)
-  const galaxies = new GalaxyTracker(params.seed)
-  const galaxyMeasure = new LiveMeasure(params.seed)
-  const galaxyToasts = new GalaxyToasts(storage)
+  const galaxyWatch = new GalaxyWatch({
+    seed: params.seed,
+    ui,
+    storage,
+    bhRule: options.bhRule,
+    haloPairs: plan.kind === 'resume' ? plan.record.page.haloPairs : undefined,
+    heartTitles: plan.kind === 'resume' ? plan.record.page.heartTitles : undefined,
+    port: {
+      latest: () => client.latest,
+      now: () => now(),
+      holeState: (id) => holeStateOf(id),
+      blackHoleMass: (id) => blackHoleMassOf(id),
+      observed: (frame, at) => naming.observeFrame(frame, at),
+      toast: (messages) => toasts.push(messages),
+      feedGalaxies: (events) => feed.pushGalaxies(events),
+      feedChronicle: (entries) => feed.pushChronicle(entries),
+    },
+  })
+  const galaxies = galaxyWatch.tracker
   const galaxyLabels = new GalaxyLabels(ui, (uid) => {
     selectGalaxyUid(uid)
   })
-  const galaxyLive = emptyLive()
-  const galaxyLabelList: GalaxyLabel[] = []
   let renderedBodies: BodyView = EMPTY_VIEW
   const massOfBody = (id: number): number | undefined => {
     const frame = client.latest
@@ -519,63 +521,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     const index = frame ? indexOfId(frame.id, frame.count, id) : -1
     return frame && index >= 0 && frame.kind[index] === Kind.BlackHole ? frame.mass[index] : undefined
   }
-  const fullRule = options.bhRule
-  const haloRowOf = (galaxyUid: number): HaloRow | undefined => {
-    const haloUid = galaxies.coveringHalo(galaxyUid)
-    return haloUid === undefined || !client.latest ? undefined : haloRowsOf(client.latest.halos).find((r) => r.uid === haloUid)
-  }
-  const haloFactsOf = (galaxyUid: number): HaloFacts | undefined => {
-    const row = haloRowOf(galaxyUid)
-    return row === undefined ? undefined : { mass: row.mass, stellarMass: row.stellarMass }
-  }
-  const holeFactsOf = (galaxy: Galaxy, live: LiveGalaxy): CentralHoleFacts | undefined => {
-    const frame = client.latest
-    if (!frame) {
-      return undefined
-    }
-    const row = haloRowOf(galaxy.uid)
-    if (row !== undefined) {
-      const mass = row.centralHoleId < 0 ? undefined : blackHoleMassOf(row.centralHoleId)
-      const full = row.centralHoleId >= 0 && holeStateOf(row.centralHoleId) === HOLE_CAPPED
-      return mass === undefined ? undefined : { mass, stellarMass: row.stellarMass, full: full ? fullRule : false }
-    }
-    return centralHoleFacts(frame, galaxy, live.nonHoleMass, fullRule)
-  }
-  const haloPairs = new HaloPairs(plan.kind === 'resume' ? plan.record.page.haloPairs : undefined)
-  let chronicle = new GalaxyChronicle()
-  let chronicleRev = 0
-  const galaxyFirsts = new GalaxyFirstToasts(storage)
-  let quasarWinds: ChronicleWind[] = []
-  const holeOfCovering = (uid: number, rows: readonly HaloRow[]): HoleOf | undefined => {
-    const haloUid = galaxies.coveringHalo(uid)
-    const row = haloUid === undefined ? undefined : rows.find((r) => r.uid === haloUid)
-    if (row === undefined || row.centralHoleId < 0) {
-      return undefined
-    }
-    return { hole: row.centralHoleId, state: holeStateOf(row.centralHoleId) ?? HOLE_STATE.none }
-  }
-  let historyKey: { uid: number; rev: number; epoch: number; value: GalaxyHistory | undefined } | null = null
-  const historyOf = (uid: number, clock: CosmicClock): GalaxyHistory | undefined => {
-    if (historyKey !== null && historyKey.uid === uid && historyKey.rev === chronicleRev && historyKey.epoch === clock.epochTime) {
-      return historyKey.value
-    }
-    const view = chronicle.view(uid)
-    const value = view === undefined ? undefined : galaxyHistory(view, clock)
-    historyKey = { uid, rev: chronicleRev, epoch: clock.epochTime, value }
-    return value
-  }
   const clockOf = (frame: { time: number; epochTime: number } | null): CosmicClock => (frame === null ? { time: 0, epochTime: 0 } : { time: frame.time, epochTime: frame.epochTime })
-  let avoidRects: AvoidRect[] = []
-  let avoidAt = Number.NEGATIVE_INFINITY
-  const galaxyAvoid = (at: number): AvoidRect[] => {
-    if (at - avoidAt < AVOID_REFRESH_MS) {
-      return avoidRects
-    }
-    avoidAt = at
-    const panel = ui.querySelector<HTMLElement>('.hud')
-    avoidRects = panel === null || panel.hidden ? [] : [{ x: panel.offsetLeft, y: panel.offsetTop, w: panel.offsetWidth, h: panel.offsetHeight }]
-    return avoidRects
-  }
   const feedWorld: FeedWorld = {
     now: () => (client.latest ? client.latest.time : 0),
     bodyAt: (id) => {
@@ -623,8 +569,6 @@ function start(plan: BootPlan, env: StartEnv): void {
       },
     })
   })
-  let galaxySel: { uid: number; name: string; members: ReadonlySet<number>; following: boolean } | null = null
-  let galaxyNow: LiveGalaxy | null = null
   let planetSel: { index: number; name: string; moon: number | null } | null = null
   let bangAt: number | null = null
   const portraitOffset: Offset = { dx: 0, dy: 0 }
@@ -636,11 +580,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   if (plan.kind === 'resume') {
     onboarding.skip()
     const page = plan.record.page
-    if (page.galaxies !== undefined) {
-      galaxies.importState(page.galaxies)
-    }
-    chronicle = restoredChronicle(page.chronicle)
-    chronicleRev++
+    galaxyWatch.restore(page)
     if (page.milestones !== undefined) {
       milestones.importState(page.milestones)
     }
@@ -704,8 +644,6 @@ let lastCameraSig = ''
     const target = b === null ? null : closeTargetOf(b)
     return target === null ? 0 : bodyRadiusPx(target.basePx, camera.zoom)
   }
-  let galaxyMissingSince: number | null = null
-  let galaxyRewinds = 0
   let planetMissingSince: number | null = null
   let followHintShown = false
   const now = (): number => performance.now()
@@ -773,8 +711,8 @@ let lastCameraSig = ''
   const selectionSnapshot = (): SelectionSnapshot => ({
     star: selection.id,
     planet: planetSel?.name ?? null,
-    following: selection.following || (galaxySel?.following ?? false),
-    galaxy: galaxySel?.uid ?? null,
+    following: selection.following || (galaxyWatch.sel?.following ?? false),
+    galaxy: galaxyWatch.sel?.uid ?? null,
   })
   const noteClear = (reason: string, before: SelectionSnapshot = selectionSnapshot()): void => {
     clearLog.push({ reason, at: Math.round(now()), star: before.star, planet: before.planet, following: before.following, galaxy: before.galaxy })
@@ -786,7 +724,7 @@ let lastCameraSig = ''
   const clearSelection = (reason: string, before?: SelectionSnapshot): void => {
     noteClear(reason, before)
     planetSel = null
-    galaxySel = null
+    galaxyWatch.drop()
     selection.clear()
   }
 
@@ -795,12 +733,11 @@ let lastCameraSig = ''
       noteClear(reason)
     }
     selection.stopFollowing()
-    if (galaxySel !== null) {
-      galaxySel.following = false
+    if (galaxyWatch.sel !== null) {
+      galaxyWatch.sel.following = false
     }
   }
 
-  const selectedGalaxy = (): Galaxy | undefined => (galaxySel === null ? undefined : galaxies.find(galaxySel.uid))
 
   const galaxyFitZoom = (radius: number): number =>
     Math.min(camera.maxZoom, Math.max(camera.minZoom, (Math.min(artW, artH) * FIT_FRACTION) / Math.max(radius, 1)))
@@ -811,38 +748,15 @@ let lastCameraSig = ''
     }
     planetSel = null
     selection.clear()
-    const picked = galaxies.find(uid)
-    galaxySel = { uid, name: picked?.name ?? '', members: picked?.members ?? new Set<number>(), following: false }
+    galaxyWatch.select(uid)
     milestones.markDone('galaxy')
   }
 
-  let starGalaxy: { starId: number; hold: GalaxyHold | null } | null = null
-  const galaxyOfStar = (starId: number): GalaxyHold | null => {
-    const held = starGalaxy !== null && starGalaxy.starId === starId ? starGalaxy.hold : null
-    const hold = settleStarGalaxy(
-      galaxies.list.filter((galaxy) => galaxy.members.has(starId)),
-      held,
-      now(),
-    )
-    starGalaxy = { starId, hold }
-    return hold
-  }
 
   const hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => naming.hostSpecOf(sysId, bodyId)
   const systemAround = (starId: number): SystemSpec => hostSpecOf(systemIdOfBody(starId), starId)
   const hostAt = (frame: FrameData, index: number): SystemSpec => hostSpecOf(hostSystemId(frame, index), frame.id[index])
 
-  const heartTitles = new HeartTitles(plan.kind === 'resume' ? plan.record.page.heartTitles : undefined)
-  const heartTitleOf = (holeId: number): string | null => {
-    const galaxy = galaxies.list.find((g) => g.members.has(holeId))
-    if (galaxy === undefined || galaxy.name === '') {
-      return null
-    }
-    const row = haloRowOf(galaxy.uid)
-    const central = (row !== undefined && row.centralHoleId === holeId) || isCentralHoleState(holeStateOf(holeId))
-    const census = client.latest ? Math.floor(client.latest.time * SMBH.censusHz) : Number.NaN
-    return heartTitles.observe(holeId, central, census) ? `Heart of ${galaxy.name}` : null
-  }
 
   const currentPlanetName = (): string => {
     if (planetSel === null || selection.id === null) {
@@ -872,10 +786,10 @@ let lastCameraSig = ''
   const crumbPort: CrumbPort = {
     starId: () => selection.id,
     planet: () => planetSel,
-    galaxyUid: () => galaxySel?.uid,
-    galaxyNameOfSelection: () => (galaxySel !== null && galaxySel.name !== '' ? galaxySel.name : null),
-    galaxyOfStarUid: (starId) => galaxyOfStar(starId)?.uid,
-    galaxyOfStarName: (starId) => galaxyOfStar(starId)?.name ?? null,
+    galaxyUid: () => galaxyWatch.sel?.uid,
+    galaxyNameOfSelection: () => (galaxyWatch.sel !== null && galaxyWatch.sel.name !== '' ? galaxyWatch.sel.name : null),
+    galaxyOfStarUid: (starId) => galaxyWatch.ofStar(starId)?.uid,
+    galaxyOfStarName: (starId) => galaxyWatch.ofStar(starId)?.name ?? null,
     bodyTitle: (starId) => naming.bodyTitle(starId),
     moonName: (starId, planetIndex, moonIndex) => systemAround(starId).planets[planetIndex]?.moons[moonIndex]?.name ?? null,
     planetName: () => currentPlanetName(),
@@ -903,7 +817,7 @@ let lastCameraSig = ''
     },
   }
 
-  const followKept = (): boolean => selection.following || (galaxySel?.following ?? false)
+  const followKept = (): boolean => selection.following || (galaxyWatch.sel?.following ?? false)
 
   const moveTo = (starId: number): SelectionMove =>
     selectionMove({
@@ -916,20 +830,20 @@ let lastCameraSig = ''
   const selectStar = (id: number): void => {
     const keepFollow = followKept()
     planetSel = null
-    galaxySel = null
+    galaxyWatch.drop()
     retarget(selection, id, keepFollow)
   }
 
   const selectPlanet = (starId: number, planetIndex: number, name: string): void => {
     const keepFollow = followKept()
-    galaxySel = null
+    galaxyWatch.drop()
     retarget(selection, starId, keepFollow, true)
     planetSel = { index: planetIndex, name, moon: null }
   }
 
   const selectMoon = (starId: number, planetIndex: number, moonIndex: number): void => {
     const keepFollow = followKept()
-    galaxySel = null
+    galaxyWatch.drop()
     const planet = systemAround(starId).planets[planetIndex]
     retarget(selection, starId, keepFollow, true)
     planetSel = { index: planetIndex, name: planet.name, moon: moonIndex }
@@ -1411,8 +1325,8 @@ let lastCameraSig = ''
     return frameZoom
   }
   const selectionFocus = (): Focus | null => {
-    if (galaxySel !== null) {
-      return selectedGalaxy() === undefined ? null : { kind: 'galaxy', uid: galaxySel.uid }
+    if (galaxyWatch.sel !== null) {
+      return galaxyWatch.selected() === undefined ? null : { kind: 'galaxy', uid: galaxyWatch.sel.uid }
     }
     const body = bodyOfSelection()
     if (body !== null) {
@@ -1421,8 +1335,8 @@ let lastCameraSig = ''
     return selection.id === null ? null : { kind: 'star', id: selection.id }
   }
   const followedFocus = (): Focus | null => {
-    if (galaxySel !== null && galaxySel.following) {
-      return { kind: 'galaxy', uid: galaxySel.uid }
+    if (galaxyWatch.sel !== null && galaxyWatch.sel.following) {
+      return { kind: 'galaxy', uid: galaxyWatch.sel.uid }
     }
     if (!selection.following || selection.id === null) {
       return null
@@ -1483,8 +1397,8 @@ let lastCameraSig = ''
       closeTravel = null
       enterLock()
       closeBody = done.arrive === 'close' ? bodyOfSelection() : null
-    } else if (galaxySel !== null) {
-      galaxySel.following = true
+    } else if (galaxyWatch.sel !== null) {
+      galaxyWatch.sel.following = true
     } else if (selection.following) {
       selection.setFollowBody(planetSel !== null)
     } else {
@@ -1528,7 +1442,7 @@ let lastCameraSig = ''
   }
 
   const dive = (): void => {
-    const diveable = galaxySel !== null ? selectedGalaxy() !== undefined : selectedStarIndex() >= 0
+    const diveable = galaxyWatch.sel !== null ? galaxyWatch.selected() !== undefined : selectedStarIndex() >= 0
     if (!diveable) {
       return
     }
@@ -1596,7 +1510,7 @@ let lastCameraSig = ''
 
   const resetView = (): void => {
     frameHome()
-    if (selection.id !== null || galaxySel !== null) {
+    if (selection.id !== null || galaxyWatch.sel !== null) {
       clearSelection('reset-view')
     }
   }
@@ -1788,8 +1702,8 @@ let lastCameraSig = ''
         toParent()
         break
       case 'follow':
-        if (galaxySel !== null) {
-          galaxySel.following = !galaxySel.following
+        if (galaxyWatch.sel !== null) {
+          galaxyWatch.sel.following = !galaxyWatch.sel.following
         } else {
           selection.toggleFollow(planetSel !== null)
         }
@@ -1998,15 +1912,7 @@ let lastCameraSig = ''
       const holeMass = event.type === 'blackHoleCapture' ? massOfBody(event.holeId) : undefined
       const capped = event.type === 'blackHoleJet' && holeStateOf(event.id) === HOLE_CAPPED
       const effectContext: EffectContext = { fast: fastEffects, holeMass, capped, clouds: scene.cloudLevel !== 'off' }
-      if (event.type === 'haloEncounter' || event.type === 'halosMerged') {
-        const a = event.type === 'haloEncounter' ? event.aUid : event.keepUid
-        const b = event.type === 'haloEncounter' ? event.bUid : event.lostUid
-        const nameA = galaxies.haloName(a)
-        const nameB = galaxies.haloName(b)
-        if (nameA !== undefined && nameB !== undefined) {
-          haloPairs.note(nameA, nameB, event.time)
-        }
-      }
+      galaxyWatch.noteEvent(event)
       toasts.push(toastPolicy.onEvent(event, at, holeMass, feedWorld))
       toasts.log(toastPolicy.logOnly(event, at))
       if (event.type === 'bang') {
@@ -2075,10 +1981,7 @@ let lastCameraSig = ''
         rogueCauses.record(record.subjectId, record.value, { cause: String(record.extra?.cause ?? 'ejected'), rogue: record.otherId >= 0, origin: record.names?.subject })
       }
       if (record.type === 'quasarWind') {
-        quasarWinds.push({ hole: record.subjectId, time: record.time })
-        if (quasarWinds.length > WIND_BUFFER) {
-          quasarWinds.shift()
-        }
+        galaxyWatch.noteWind(record.subjectId, record.time)
       }
     }
     const frame = client.latest
@@ -2088,58 +1991,25 @@ let lastCameraSig = ''
     }
     const haloRows = frame ? haloRowsOf(frame.halos) : []
     if (frame) {
-      const observed = galaxies.observe(frame, frame.time, at, haloHintsOf(haloRows))
-      if (observed !== null) {
-        naming.observeFrame(frame, at)
-        const galaxyEvents = haloPairs.filter(observed, frame.time, haloRows.length > 0)
-        const followedGone = galaxySel !== null && selectedGalaxy() === undefined
-        const shown = followedGone ? galaxyEvents.filter((e) => !(e.type === 'dispersed' && e.name === galaxySel?.name)) : galaxyEvents
-        toasts.push(galaxyToasts.observe(shown, at))
-        feed.pushGalaxies(galaxyEvents)
-        const entries = chronicle.observe(frame.time, chronicleRows(galaxies.list, (uid) => holeOfCovering(uid, haloRows)), observed, quasarWinds)
-        quasarWinds = []
-        chronicleRev++
-        feed.pushChronicle(entries)
-        toasts.push(galaxyFirsts.observe(entries, at))
-      }
+      galaxyWatch.onFrame(frame, at, haloRows)
     }
-    if (galaxies.established) {
+    if (galaxyWatch.established) {
       milestones.notify('galaxy', at)
     }
-    const rewound = galaxyRewinds !== galaxies.rewinds
-    galaxyRewinds = galaxies.rewinds
-    let trackedGalaxy = selectedGalaxy()
-    if (galaxySel !== null && trackedGalaxy === undefined) {
-      const heir = followHeir(galaxySel.members, galaxies.list)
-      if (heir !== undefined) {
-        galaxySel.uid = heir.uid
-        galaxySel.name = heir.name
-        trackedGalaxy = heir
-      } else if (rewound) {
-        galaxyMissingSince = null
-        clearSelection('galaxy-rewound')
-      } else {
-        if (galaxyMissingSince === null) {
-          galaxyMissingSince = at
-        }
-        if (at - galaxyMissingSince >= MISS_GRACE_MS) {
-          toasts.push([say('galaxyDispersed', galaxySel.name)])
-          clearSelection('galaxy-dissolved')
-          galaxyMissingSince = null
-        }
-      }
-    } else {
-      galaxyMissingSince = null
+    const tracking = galaxyWatch.track(frame, at)
+    if (tracking.lost?.kind === 'rewound') {
+      clearSelection('galaxy-rewound')
+    } else if (tracking.lost?.kind === 'dissolved') {
+      toasts.push([say('galaxyDispersed', tracking.lost.name)])
+      clearSelection('galaxy-dissolved')
     }
-    if (galaxySel !== null && trackedGalaxy !== undefined) {
-      galaxySel.members = trackedGalaxy.members
-    }
-    galaxyNow = frame && trackedGalaxy !== undefined ? galaxyMeasure.measure(frame, trackedGalaxy.members, galaxyLive) : null
+    const trackedGalaxy = tracking.tracked
+    const galaxyNow = galaxyWatch.readout()
     let view: BodyView = EMPTY_VIEW
     let systemTime = 0
     let renderAlpha = 1
     if (frame) {
-      if (frame.period > 0 && !glide.active && !closeGlide.active && !selection.following && (galaxySel === null || !galaxySel.following)) {
+      if (frame.period > 0 && !glide.active && !closeGlide.active && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
         camera.wrapToBox(frame.originX, frame.originY, frame.period)
       }
       camera.setPeriod(frame.period)
@@ -2153,8 +2023,8 @@ let lastCameraSig = ''
     }
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
     renderedBodies = view
-    scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxySel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
-    const galaxyFollowing = galaxySel !== null && galaxySel.following
+    scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
+    const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
     if ((!selection.following && !galaxyFollowing) || glide.active) {
       followCentre.release()
     }
@@ -2389,7 +2259,7 @@ let lastCameraSig = ''
           })
           const allStates = host.planets.map((p) => worldStateOf(p, frame, index))
           const states = allStates.filter((_, k) => lostCause(host.planets[k], mask, cut) === null)
-          const heart = frame.kind[index] === Kind.BlackHole ? heartTitleOf(frame.id[index]) : null
+          const heart = frame.kind[index] === Kind.BlackHole ? galaxyWatch.heartTitle(frame.id[index]) : null
           const lines = cardLines(
             frame.kind[index],
             frame.mass[index],
@@ -2420,17 +2290,17 @@ let lastCameraSig = ''
             shown === null ? undefined : { key: frame.id[index], starSeed: starSystemSeed(params.seed, sysId), planets: host.planets, states: allStates, statuses },
           )
         }
-      } else if (trackedGalaxy !== undefined && galaxySel !== null && galaxyNow !== null) {
+      } else if (trackedGalaxy !== undefined && galaxyWatch.sel !== null && galaxyNow !== null) {
         card.showGalaxy(
-          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(chronicle.view(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, haloFactsOf(trackedGalaxy.uid), holeFactsOf(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxySel.uid), historyOf(trackedGalaxy.uid, clockOf(frame))),
-          galaxySel.following,
+          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(galaxyWatch.chronicleView(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame))),
+          galaxyWatch.sel.following,
         )
-        if (galaxySel.following && !glide.active) {
-          const anchor = scene.borders.anchorOf(galaxySel.uid)
+        if (galaxyWatch.sel.following && !glide.active) {
+          const anchor = scene.borders.anchorOf(galaxyWatch.sel.uid)
           const gx = anchor?.x ?? nearImage(galaxyNow.x, camera.x, frame?.period ?? 0)
           const gy = anchor?.y ?? nearImage(galaxyNow.y, camera.y, frame?.period ?? 0)
-          const gKey = `g${galaxySel.uid}`
-          const focus: Focus = { kind: 'galaxy', uid: galaxySel.uid }
+          const gKey = `g${galaxyWatch.sel.uid}`
+          const focus: Focus = { kind: 'galaxy', uid: galaxyWatch.sel.uid }
           if (followCentre.following !== gKey && offScreenAt(gx, gy)) {
             startFlight({ from: attached, to: focus, zoom: diveZoomOf(focus), arrive: 'follow', swap: null })
           } else {
@@ -2474,8 +2344,8 @@ let lastCameraSig = ''
         }
       }
 
-      if (probe !== null && probe.mode === 'galaxy' && at >= probe.from && galaxySel !== null && galaxySel.following && !glide.active) {
-        const anchor = scene.borders.anchorOf(galaxySel.uid)
+      if (probe !== null && probe.mode === 'galaxy' && at >= probe.from && galaxyWatch.sel !== null && galaxyWatch.sel.following && !glide.active) {
+        const anchor = scene.borders.anchorOf(galaxyWatch.sel.uid)
         if (anchor !== undefined) {
           const gx = camera.worldToScreenX(anchor.x)
           const gy = camera.worldToScreenY(anchor.y)
@@ -2541,12 +2411,12 @@ let lastCameraSig = ''
       }
     }
     canvas.style.cursor = overSingularity ? 'pointer' : ''
-    framing.step(at, frame === null ? null : frame.epoch, bangFx.zoomFor(at, fitZoom()), glide.active || closeGlide.active || selection.following || (galaxySel !== null && galaxySel.following))
+    framing.step(at, frame === null ? null : frame.epoch, bangFx.zoomFor(at, fitZoom()), glide.active || closeGlide.active || selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following))
 
     closeRigs.beginFrame()
     const closeScene = frame !== null && planetSel !== null && selection.id !== null && (inCloseLock() || closeGlide.active || (glide.active && camera.zoom > Z0)) ? buildCloseFocus(frame, view, systemTime) : null
     const cosmicOn = cosmos && epoch === 'cosmos'
-    const cameraSig = `${camera.x}|${camera.y}|${camera.zoom}|${selection.id}|${galaxySel?.uid ?? ''}`
+    const cameraSig = `${camera.x}|${camera.y}|${camera.zoom}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
     if (cameraSig !== lastCameraSig) {
       lastCameraSig = cameraSig
       lastTouchAt = realTime
@@ -2576,7 +2446,7 @@ let lastCameraSig = ''
       firstLight: firstLightNow ?? undefined,
       redshift: cosmicOn && frame ? frame.hubble * frame.scale : undefined,
       borderFade: cosmicOn ? fateDirector.borderFade(cosmicAge, at) : undefined,
-      tint: memberTintOf(galaxiesImaged, galaxySel?.uid ?? galaxyLabels.hovered),
+      tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),
     }
     attachCarry.mark(attachedKey(), attached !== null && resolveFocus(attached, view, systemTime, carryAt) ? carryAt : null)
     const focusBody = selection.followsBody && frame ? (closeBody ?? bodyOfSelection()) : null
@@ -2596,7 +2466,7 @@ let lastCameraSig = ''
     }
     systemLabels.update(scene.systemLabels)
     const farGlows = starLodAlpha(camera.zoom, farZoomOf(galaxies.list)) < 1
-    galaxyLabels.update(layoutGalaxyLabels(galaxiesImaged, camera, galaxyLabelList, scene.borders, galaxySel?.uid ?? null, galaxyAvoid(at), farGlows), galaxySel?.uid ?? null)
+    galaxyLabels.update(layoutGalaxyLabels(galaxiesImaged, camera, galaxyWatch.labelList, scene.borders, galaxyWatch.sel?.uid ?? null, galaxyWatch.avoid(at), farGlows), galaxyWatch.sel?.uid ?? null)
     toasts.push(planetToasts.observe(scene.systemVisibility))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))
@@ -2636,7 +2506,7 @@ let lastCameraSig = ''
       controls,
       calendar,
       calendarClock: clockOf(frame),
-      calendarName: (entry) => (entry.subject.kind === 'galaxy' && entry.subject.uid !== undefined ? chronicle.view(entry.subject.uid)?.name : undefined),
+      calendarName: (entry) => (entry.subject.kind === 'galaxy' && entry.subject.uid !== undefined ? galaxyWatch.chronicleView(entry.subject.uid)?.name : undefined),
       nextHold,
       habitableTotal: habitability.habitableTotal,
       controlsState: {
@@ -2648,7 +2518,7 @@ let lastCameraSig = ''
         planetOverlay: overlayPrefs.enabled,
         canSlower: speed.canSlower,
         canFaster: speed.canFaster,
-        canDive: selectedStarIndex() >= 0 || galaxySel !== null,
+        canDive: selectedStarIndex() >= 0 || galaxyWatch.sel !== null,
         ended: fateEnd.ended,
       },
     })
@@ -2682,8 +2552,8 @@ let lastCameraSig = ''
         stop: currentStop(),
         bodyFollow: selection.following,
         bodyId: selection.id ?? null,
-        galaxyFollow: galaxySel !== null && galaxySel.following,
-        galaxyUid: galaxySel?.uid ?? null,
+        galaxyFollow: galaxyWatch.sel !== null && galaxyWatch.sel.following,
+        galaxyUid: galaxyWatch.sel?.uid ?? null,
       })
     const ports: DevPorts = {
       frame: {
@@ -2727,8 +2597,8 @@ let lastCameraSig = ''
           const largest = [...galaxies.list].sort((a, b) => b.count - a.count)[0]
           if (largest !== undefined) {
             selectGalaxyUid(largest.uid)
-            if (galaxySel !== null) {
-              galaxySel.following = true
+            if (galaxyWatch.sel !== null) {
+              galaxyWatch.sel.following = true
             }
           }
         },
@@ -2747,9 +2617,9 @@ let lastCameraSig = ''
       borderAnchor: (uid) => scene.borders.anchorOf(uid),
       galaxyList: () => galaxies.list,
       galaxy: (uid) => galaxies.find(uid),
-      selectedGalaxyUid: () => (galaxySel === null ? null : galaxySel.uid),
-      labelledGalaxyUids: () => new Set(galaxyLabelList.map((label) => label.uid)),
-      haloRow: (uid) => haloRowOf(uid),
+      selectedGalaxyUid: () => (galaxyWatch.sel === null ? null : galaxyWatch.sel.uid),
+      labelledGalaxyUids: () => new Set(galaxyWatch.labelList.map((label) => label.uid)),
+      haloRow: (uid) => galaxyWatch.haloRow(uid),
       blackHoleMass: (id) => blackHoleMassOf(id),
       drawTimes: () => drawSamples.slice(),
       drawn: () => drawn,

@@ -1,0 +1,287 @@
+import { SMBH } from '../config'
+import type { SimEvent } from '../engine/events'
+import { followHeir } from '../galaxies/follow'
+import { centralHoleFacts, type CentralHoleFacts } from '../galaxies/centralHole'
+import { GalaxyChronicle, chronicleRows, restoredChronicle, type ChronicleView, type ChronicleWind, type GalaxyChronicleState, type HoleOf } from '../galaxies/chronicle'
+import { HaloPairs, type HaloPairsState } from '../galaxies/haloPairs'
+import { HeartTitles, type HeartTitlesState } from '../galaxies/heartLatch'
+import { HOLE_CAPPED, haloHintsOf, haloRowsOf, isCentralHoleState, type HaloRow } from '../galaxies/haloRows'
+import { LiveMeasure, emptyLive, type LiveGalaxy } from '../galaxies/measure'
+import type { AvoidRect, GalaxyLabel } from '../galaxies/labels'
+import { settleStarGalaxy, type GalaxyHold } from '../galaxies/starGalaxy'
+import { GalaxyTracker, type Galaxy, type GalaxyTrackerState } from '../galaxies/tracker'
+import { HOLE_STATE } from '../features/smbh'
+import type { UniverseOptions } from '../save/format'
+import type { CosmicClock } from '../ui/timeScale'
+import { galaxyHistory, type GalaxyHistory, type HaloFacts } from '../ui/describe'
+import type { KeyValueStorage } from '../ui/onboarding'
+import { GalaxyFirstToasts, GalaxyToasts } from '../ui/toastPolicy'
+import type { FrameData } from '../worker/protocol'
+import type { GalaxyWatchPort } from './ports'
+
+const WIND_BUFFER = 256
+const AVOID_REFRESH_MS = 500
+export const MISS_GRACE_MS = 500
+
+export interface GalaxySel {
+  uid: number
+  name: string
+  members: ReadonlySet<number>
+  following: boolean
+}
+
+export type GalaxyLost = { kind: 'rewound' } | { kind: 'dissolved'; name: string }
+
+export interface GalaxyTrack {
+  tracked: Galaxy | undefined
+  lost: GalaxyLost | null
+}
+
+export interface GalaxyWatchDeps {
+  seed: number
+  ui: HTMLElement
+  storage: KeyValueStorage
+  bhRule: UniverseOptions['bhRule']
+  haloPairs: HaloPairsState | undefined
+  heartTitles: HeartTitlesState | undefined
+  port: GalaxyWatchPort
+}
+
+interface HistoryKey {
+  uid: number
+  rev: number
+  epoch: number
+  value: GalaxyHistory | undefined
+}
+
+export class GalaxyWatch {
+  readonly tracker: GalaxyTracker
+  readonly labelList: GalaxyLabel[] = []
+  private readonly deps: GalaxyWatchDeps
+  private readonly measure: LiveMeasure
+  private readonly live: LiveGalaxy = emptyLive()
+  private readonly haloPairs: HaloPairs
+  private readonly heartTitles: HeartTitles
+  private readonly toasts: GalaxyToasts
+  private readonly firsts: GalaxyFirstToasts
+  private chronicle = new GalaxyChronicle()
+  private chronicleRev = 0
+  private winds: ChronicleWind[] = []
+  private historyKey: HistoryKey | null = null
+  private avoidRects: AvoidRect[] = []
+  private avoidAt = Number.NEGATIVE_INFINITY
+  private seenRewinds = 0
+  private missingSince: number | null = null
+  private selection: GalaxySel | null = null
+  private current: LiveGalaxy | null = null
+  private starHold: { starId: number; hold: GalaxyHold | null } | null = null
+
+  constructor(deps: GalaxyWatchDeps) {
+    this.deps = deps
+    this.tracker = new GalaxyTracker(deps.seed)
+    this.measure = new LiveMeasure(deps.seed)
+    this.haloPairs = new HaloPairs(deps.haloPairs)
+    this.heartTitles = new HeartTitles(deps.heartTitles)
+    this.toasts = new GalaxyToasts(deps.storage)
+    this.firsts = new GalaxyFirstToasts(deps.storage)
+  }
+
+  get sel(): GalaxySel | null {
+    return this.selection
+  }
+
+  get established(): boolean {
+    return this.tracker.established
+  }
+
+  restore(page: { galaxies?: GalaxyTrackerState; chronicle?: GalaxyChronicleState }): void {
+    if (page.galaxies !== undefined) {
+      this.tracker.importState(page.galaxies)
+    }
+    this.chronicle = restoredChronicle(page.chronicle)
+    this.chronicleRev++
+  }
+
+  chronicleState(): GalaxyChronicleState {
+    return this.chronicle.toJSON()
+  }
+
+  haloPairsState(): HaloPairsState {
+    return this.haloPairs.exportState()
+  }
+
+  heartTitlesState(): HeartTitlesState {
+    return this.heartTitles.exportState()
+  }
+
+  chronicleView(uid: number): ChronicleView | undefined {
+    return this.chronicle.view(uid)
+  }
+
+  select(uid: number): void {
+    const picked = this.tracker.find(uid)
+    this.selection = { uid, name: picked?.name ?? '', members: picked?.members ?? new Set<number>(), following: false }
+  }
+
+  drop(): void {
+    this.selection = null
+  }
+
+  selected(): Galaxy | undefined {
+    return this.selection === null ? undefined : this.tracker.find(this.selection.uid)
+  }
+
+  readout(): LiveGalaxy | null {
+    return this.current
+  }
+
+  noteEvent(event: SimEvent): void {
+    if (event.type === 'haloEncounter' || event.type === 'halosMerged') {
+      const a = event.type === 'haloEncounter' ? event.aUid : event.keepUid
+      const b = event.type === 'haloEncounter' ? event.bUid : event.lostUid
+      const nameA = this.tracker.haloName(a)
+      const nameB = this.tracker.haloName(b)
+      if (nameA !== undefined && nameB !== undefined) {
+        this.haloPairs.note(nameA, nameB, event.time)
+      }
+    }
+  }
+
+  noteWind(hole: number, time: number): void {
+    this.winds.push({ hole, time })
+    if (this.winds.length > WIND_BUFFER) {
+      this.winds.shift()
+    }
+  }
+
+  onFrame(frame: FrameData, at: number, haloRows: readonly HaloRow[]): void {
+    const port = this.deps.port
+    const observed = this.tracker.observe(frame, frame.time, at, haloHintsOf(haloRows))
+    if (observed === null) {
+      return
+    }
+    port.observed(frame, at)
+    const galaxyEvents = this.haloPairs.filter(observed, frame.time, haloRows.length > 0)
+    const followedGone = this.selection !== null && this.selected() === undefined
+    const shown = followedGone ? galaxyEvents.filter((e) => !(e.type === 'dispersed' && e.name === this.selection?.name)) : galaxyEvents
+    port.toast(this.toasts.observe(shown, at))
+    port.feedGalaxies(galaxyEvents)
+    const entries = this.chronicle.observe(frame.time, chronicleRows(this.tracker.list, (uid) => this.holeOfCovering(uid, haloRows)), observed, this.winds)
+    this.winds = []
+    this.chronicleRev++
+    port.feedChronicle(entries)
+    port.toast(this.firsts.observe(entries, at))
+  }
+
+  track(frame: FrameData | null, at: number): GalaxyTrack {
+    const rewound = this.seenRewinds !== this.tracker.rewinds
+    this.seenRewinds = this.tracker.rewinds
+    let tracked = this.selected()
+    let lost: GalaxyLost | null = null
+    const sel = this.selection
+    if (sel !== null && tracked === undefined) {
+      const heir = followHeir(sel.members, this.tracker.list)
+      if (heir !== undefined) {
+        sel.uid = heir.uid
+        sel.name = heir.name
+        tracked = heir
+      } else if (rewound) {
+        this.missingSince = null
+        lost = { kind: 'rewound' }
+      } else {
+        if (this.missingSince === null) {
+          this.missingSince = at
+        }
+        if (at - this.missingSince >= MISS_GRACE_MS) {
+          lost = { kind: 'dissolved', name: sel.name }
+          this.missingSince = null
+        }
+      }
+    } else {
+      this.missingSince = null
+    }
+    if (sel !== null && tracked !== undefined) {
+      sel.members = tracked.members
+    }
+    this.current = frame && tracked !== undefined ? this.measure.measure(frame, tracked.members, this.live) : null
+    return { tracked, lost }
+  }
+
+  haloRow(galaxyUid: number): HaloRow | undefined {
+    const haloUid = this.tracker.coveringHalo(galaxyUid)
+    const frame = this.deps.port.latest()
+    return haloUid === undefined || !frame ? undefined : haloRowsOf(frame.halos).find((r) => r.uid === haloUid)
+  }
+
+  haloFacts(galaxyUid: number): HaloFacts | undefined {
+    const row = this.haloRow(galaxyUid)
+    return row === undefined ? undefined : { mass: row.mass, stellarMass: row.stellarMass }
+  }
+
+  holeFacts(galaxy: Galaxy, live: LiveGalaxy): CentralHoleFacts | undefined {
+    const frame = this.deps.port.latest()
+    if (!frame) {
+      return undefined
+    }
+    const row = this.haloRow(galaxy.uid)
+    if (row !== undefined) {
+      const mass = row.centralHoleId < 0 ? undefined : this.deps.port.blackHoleMass(row.centralHoleId)
+      const full = row.centralHoleId >= 0 && this.deps.port.holeState(row.centralHoleId) === HOLE_CAPPED
+      return mass === undefined ? undefined : { mass, stellarMass: row.stellarMass, full: full ? this.deps.bhRule : false }
+    }
+    return centralHoleFacts(frame, galaxy, live.nonHoleMass, this.deps.bhRule)
+  }
+
+  historyOf(uid: number, clock: CosmicClock): GalaxyHistory | undefined {
+    const key = this.historyKey
+    if (key !== null && key.uid === uid && key.rev === this.chronicleRev && key.epoch === clock.epochTime) {
+      return key.value
+    }
+    const view = this.chronicle.view(uid)
+    const value = view === undefined ? undefined : galaxyHistory(view, clock)
+    this.historyKey = { uid, rev: this.chronicleRev, epoch: clock.epochTime, value }
+    return value
+  }
+
+  heartTitle(holeId: number): string | null {
+    const galaxy = this.tracker.list.find((g) => g.members.has(holeId))
+    if (galaxy === undefined || galaxy.name === '') {
+      return null
+    }
+    const row = this.haloRow(galaxy.uid)
+    const central = (row !== undefined && row.centralHoleId === holeId) || isCentralHoleState(this.deps.port.holeState(holeId))
+    const frame = this.deps.port.latest()
+    const census = frame ? Math.floor(frame.time * SMBH.censusHz) : Number.NaN
+    return this.heartTitles.observe(holeId, central, census) ? `Heart of ${galaxy.name}` : null
+  }
+
+  ofStar(starId: number): GalaxyHold | null {
+    const held = this.starHold !== null && this.starHold.starId === starId ? this.starHold.hold : null
+    const hold = settleStarGalaxy(
+      this.tracker.list.filter((galaxy) => galaxy.members.has(starId)),
+      held,
+      this.deps.port.now(),
+    )
+    this.starHold = { starId, hold }
+    return hold
+  }
+
+  avoid(at: number): AvoidRect[] {
+    if (at - this.avoidAt < AVOID_REFRESH_MS) {
+      return this.avoidRects
+    }
+    this.avoidAt = at
+    const panel = this.deps.ui.querySelector<HTMLElement>('.hud')
+    this.avoidRects = panel === null || panel.hidden ? [] : [{ x: panel.offsetLeft, y: panel.offsetTop, w: panel.offsetWidth, h: panel.offsetHeight }]
+    return this.avoidRects
+  }
+
+  private holeOfCovering(uid: number, rows: readonly HaloRow[]): HoleOf | undefined {
+    const haloUid = this.tracker.coveringHalo(uid)
+    const row = haloUid === undefined ? undefined : rows.find((r) => r.uid === haloUid)
+    if (row === undefined || row.centralHoleId < 0) {
+      return undefined
+    }
+    return { hole: row.centralHoleId, state: this.deps.port.holeState(row.centralHoleId) ?? HOLE_STATE.none }
+  }
+}
