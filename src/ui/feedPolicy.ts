@@ -444,6 +444,17 @@ export function chronicleDraft(entry: ChronicleEntry, w: FeedWorld): FeedDraft |
   return null
 }
 
+export function chronicleDrafts(entries: readonly ChronicleEntry[], w: FeedWorld): FeedDraft[] {
+  const drafts: FeedDraft[] = []
+  for (const entry of entries) {
+    const draft = chronicleDraft(entry, w)
+    if (draft !== null) {
+      drafts.push(draft)
+    }
+  }
+  return drafts
+}
+
 export function toastDraft(message: Message, time: number): FeedDraft | null {
   if (LOGGED_BY_FEED.has(message.key)) {
     return null

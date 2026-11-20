@@ -67,12 +67,16 @@ import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action
 import { onMotionChange, reducedMotion } from './ui/motion'
 import { SettingsPanel, loadSettings, nebulaeOf, selectGasOf, updateSettings, type SaveControls } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
-import { cardLines, endedStatusText, galaxyCardLines, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type HaloFacts } from './ui/describe'
+import { cardLines, endedStatusText, galaxyCardLines, galaxyHistory, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type GalaxyHistory, type HaloFacts } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
 import { centralHoleFacts, type CentralHoleFacts } from './galaxies/centralHole'
 import { lightMassAt, pairAt } from './systems/pairDisplay'
 import { GalaxyTracker, type Galaxy } from './galaxies/tracker'
 import { HOLE_CAPPED, haloHintsOf, haloRowsOf, isCentralHoleState, type HaloRow } from './galaxies/haloRows'
+import { GalaxyChronicle, chronicleRows, restoredChronicle, type ChronicleWind, type HoleOf } from './galaxies/chronicle'
+import { HOLE_STATE } from './features/smbh'
+import type { CosmicClock } from './ui/timeScale'
+import { CosmicCalendar, pickCalendarEntry } from './ui/calendar'
 import type { AvoidRect } from './galaxies/labels'
 import { HaloPairs } from './galaxies/haloPairs'
 import { followHeir } from './galaxies/follow'
@@ -98,7 +102,7 @@ import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
-import { GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, storyMessages } from './ui/toastPolicy'
+import { GalaxyFirstToasts, GalaxyToasts, OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, storyMessages } from './ui/toastPolicy'
 import { planetLossMessage, say } from './ui/messages'
 import { lostSlotStatus, type StripSystem } from './ui/planetStrip'
 import type { SystemSpec } from './systems/types'
@@ -129,6 +133,7 @@ import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, typ
 import { FatePicker, showFateEnd } from './ui/fatePanels'
 
 const FIT_FRACTION = 0.45
+const WIND_BUFFER = 256
 const AVOID_REFRESH_MS = 500
 const SINGULARITY_TIP = 'The Singularity · click to begin'
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
@@ -555,6 +560,29 @@ function start(plan: BootPlan, env: StartEnv): void {
     return centralHoleFacts(frame, galaxy, live.nonHoleMass, fullRule)
   }
   const haloPairs = new HaloPairs()
+  let chronicle = new GalaxyChronicle()
+  let chronicleRev = 0
+  const galaxyFirsts = new GalaxyFirstToasts(storage)
+  let quasarWinds: ChronicleWind[] = []
+  const holeOfCovering = (uid: number, rows: readonly HaloRow[]): HoleOf | undefined => {
+    const haloUid = galaxies.coveringHalo(uid)
+    const row = haloUid === undefined ? undefined : rows.find((r) => r.uid === haloUid)
+    if (row === undefined || row.centralHoleId < 0) {
+      return undefined
+    }
+    return { hole: row.centralHoleId, state: holeStateOf(row.centralHoleId) ?? HOLE_STATE.none }
+  }
+  let historyKey: { uid: number; rev: number; epoch: number; value: GalaxyHistory | undefined } | null = null
+  const historyOf = (uid: number, clock: CosmicClock): GalaxyHistory | undefined => {
+    if (historyKey !== null && historyKey.uid === uid && historyKey.rev === chronicleRev && historyKey.epoch === clock.epochTime) {
+      return historyKey.value
+    }
+    const view = chronicle.view(uid)
+    const value = view === undefined ? undefined : galaxyHistory(view, clock)
+    historyKey = { uid, rev: chronicleRev, epoch: clock.epochTime, value }
+    return value
+  }
+  const clockOf = (frame: { time: number; epochTime: number } | null): CosmicClock => (frame === null ? { time: 0, epochTime: 0 } : { time: frame.time, epochTime: frame.epochTime })
   let avoidRects: AvoidRect[] = []
   let avoidAt = Number.NEGATIVE_INFINITY
   const galaxyAvoid = (at: number): AvoidRect[] => {
@@ -603,6 +631,16 @@ function start(plan: BootPlan, env: StartEnv): void {
     storage,
   )
   feed.mountStars(yourStars.node)
+  const calendar = new CosmicCalendar(ui, tips, (entry) => {
+    pickCalendarEntry(entry, feedWorld, {
+      focus: (picked) => {
+        focusFeedEntry(picked)
+      },
+      gone: () => {
+        toastDisplay.push([say('calendarGone').text])
+      },
+    })
+  })
   let galaxySel: { uid: number; name: string; members: ReadonlySet<number>; following: boolean } | null = null
   let galaxyNow: LiveGalaxy | null = null
   let planetSel: { index: number; name: string; moon: number | null } | null = null
@@ -648,6 +686,8 @@ function start(plan: BootPlan, env: StartEnv): void {
     if (page.galaxies !== undefined) {
       galaxies.importState(page.galaxies)
     }
+    chronicle = restoredChronicle(page.chronicle)
+    chronicleRev++
     if (page.milestones !== undefined) {
       milestones.importState(page.milestones)
     }
@@ -1005,6 +1045,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       feed: feed.log.exportState(),
       pendingFeed: client.peekFeed().slice(-PENDING_FEED_CAP) as FeedRecord[],
       galaxies: galaxies.exportState(),
+      chronicle: chronicle.toJSON(),
       milestones: milestones.exportState(),
       toasts: toastPolicy.exportState(),
       rogueCauses: rogueCauses.exportState(),
@@ -1813,10 +1854,12 @@ function start(plan: BootPlan, env: StartEnv): void {
     const subject = entry.subject
     const target = resolveSubject(subject, feedWorld)
     if (!target.present) {
-      if (entry.lastX === undefined || entry.lastY === undefined) {
+      const x = entry.lastX ?? entry.x
+      const y = entry.lastY ?? entry.y
+      if (x === undefined || y === undefined) {
         return
       }
-      glideToPlace(entry.lastX, entry.lastY, 'feed-focus-gone', entry.lastT)
+      glideToPlace(x, y, 'feed-focus-gone', entry.lastT ?? entry.time)
       return
     }
     if (subject.kind === 'galaxy' && subject.uid !== undefined) {
@@ -1930,6 +1973,9 @@ function start(plan: BootPlan, env: StartEnv): void {
         if (feed.toggle()) {
           toastDisplay.clearEvents()
         }
+        break
+      case 'calendar':
+        calendar.toggle()
         break
       case 'yourStars':
         if (!feed.isOpen) {
@@ -2297,6 +2343,12 @@ function start(plan: BootPlan, env: StartEnv): void {
       if (record.type === 'planetStripped') {
         rogueCauses.record(record.subjectId, record.value, { cause: String(record.extra?.cause ?? 'ejected'), rogue: record.otherId >= 0, origin: record.names?.subject })
       }
+      if (record.type === 'quasarWind') {
+        quasarWinds.push({ hole: record.subjectId, time: record.time })
+        if (quasarWinds.length > WIND_BUFFER) {
+          quasarWinds.shift()
+        }
+      }
     }
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
@@ -2320,6 +2372,11 @@ function start(plan: BootPlan, env: StartEnv): void {
         const shown = followedGone ? galaxyEvents.filter((e) => !(e.type === 'dispersed' && e.name === galaxySel?.name)) : galaxyEvents
         toasts.push(galaxyToasts.observe(shown, at))
         feed.pushGalaxies(galaxyEvents)
+        const entries = chronicle.observe(frame.time, chronicleRows(galaxies.list, (uid) => holeOfCovering(uid, haloRows)), observed, quasarWinds)
+        quasarWinds = []
+        chronicleRev++
+        feed.pushChronicle(entries)
+        toasts.push(galaxyFirsts.observe(entries, at))
       }
     }
     if (galaxies.established) {
@@ -2637,7 +2694,7 @@ function start(plan: BootPlan, env: StartEnv): void {
         }
       } else if (trackedGalaxy !== undefined && galaxySel !== null && galaxyNow !== null) {
         card.showGalaxy(
-          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, haloFactsOf(trackedGalaxy.uid), holeFactsOf(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxySel.uid)),
+          galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(chronicle.view(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, haloFactsOf(trackedGalaxy.uid), holeFactsOf(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxySel.uid), historyOf(trackedGalaxy.uid, clockOf(frame))),
           galaxySel.following,
         )
         if (galaxySel.following && !glide.active) {
@@ -2845,7 +2902,9 @@ function start(plan: BootPlan, env: StartEnv): void {
       controls.pulseNextWorld()
     }
     controls.setFeedBadge(quietOn ? 0 : feed.unread)
+    calendar.update(feed.log.entries, clockOf(frame), (entry) => (entry.subject.kind === 'galaxy' && entry.subject.uid !== undefined ? chronicle.view(entry.subject.uid)?.name : undefined), at)
     controls.update({
+      calendarOpen: calendar.isOpen,
       speed: speed.effective,
       effective: frame ? frame.effectiveSpeed : 0,
       lagging: lagReading.lagging,

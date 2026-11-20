@@ -16,6 +16,15 @@ function twoSignificant(value: number): string {
   return String(Number(value.toPrecision(2)))
 }
 
+export interface CosmicClock {
+  time: number
+  epochTime: number
+}
+
+export function ageAt(time: number, clock: CosmicClock): number {
+  return Math.max(0, time - (clock.time - clock.epochTime))
+}
+
 export function yearsOf(gameSeconds: number): number {
   return Math.max(0, gameSeconds) * YEARS_PER_GAME_SECOND
 }

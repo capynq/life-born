@@ -1,6 +1,6 @@
 import { SMBH } from '../config'
 import { iconSvg } from './icons'
-import type { CardLines, CardNaming, GalaxyCardLines, MoonCardLines, PlanetCardLines } from './describe'
+import { HISTORY_ROWS, SPARK_H, SPARK_W, sparkColumns, type CardLines, type CardNaming, type GalaxyCardLines, type GalaxyHistory, type MoonCardLines, type PlanetCardLines } from './describe'
 import { element, iconButton, setText } from './dom'
 import { NameEdit, nameWriteOf, type NameEditOutcome } from './nameEdit'
 import { PlanetPortrait } from './portrait'
@@ -43,6 +43,7 @@ const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 10
 const HALO_TITLE = 'Stars that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
 const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
+const SPARK_COLOR = '#9fe0e6'
 const MOON_ROW_KEYS = ['parent', 'size', 'period'] as const
 const NOTE_ROWS = 3
 
@@ -76,6 +77,10 @@ export class InfoCard {
   private readonly summary: HTMLDivElement
   private readonly planetRows: HTMLDivElement[]
   private readonly galaxyRows: HTMLDivElement[]
+  private readonly historyBox: HTMLDivElement
+  private readonly sparkCanvas: HTMLCanvasElement
+  private readonly historyRows: HTMLDivElement[]
+  private shownHistory: GalaxyHistory | undefined
   private readonly moonRows: HTMLDivElement[]
   private readonly moonList: HTMLDivElement
   private moonListKey = ''
@@ -166,6 +171,15 @@ export class InfoCard {
     attachElementTip(tips, this.galaxyRows[GALAXY_HOLE_ROW])
     this.galaxyRows[GALAXY_HALO_ROW].dataset.tip = HALO_TITLE
     attachElementTip(tips, this.galaxyRows[GALAXY_HALO_ROW])
+    this.sparkCanvas = element('canvas', 'card-spark')
+    this.sparkCanvas.width = SPARK_W
+    this.sparkCanvas.height = SPARK_H
+    this.sparkCanvas.setAttribute('role', 'img')
+    this.sparkCanvas.setAttribute('aria-label', 'Stars in this galaxy over its life')
+    this.historyRows = Array.from({ length: HISTORY_ROWS }, () => element('div', 'line card-history-row'))
+    this.historyBox = element('div', 'card-history')
+    this.historyBox.hidden = true
+    this.historyBox.append(element('div', 'line card-history-title', 'HISTORY'), this.sparkCanvas, ...this.historyRows)
     this.moonRows = MOON_ROW_KEYS.map(() => element('div', 'line'))
     this.moonList = element('div', 'card-moons')
     this.moonList.hidden = true
@@ -216,6 +230,7 @@ export class InfoCard {
       ...this.planetRows,
       this.moonList,
       ...this.galaxyRows,
+      this.historyBox,
       ...this.moonRows,
       this.status,
       this.closeRow,
@@ -326,7 +341,32 @@ export class InfoCard {
     this.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
     })
+    this.showHistory(lines.history)
     this.setStatus(following, false)
+  }
+
+  private showHistory(history: GalaxyHistory | undefined): void {
+    if (history === this.shownHistory) {
+      return
+    }
+    this.shownHistory = history
+    this.historyBox.hidden = history === undefined
+    if (history === undefined) {
+      return
+    }
+    const ctx = this.sparkCanvas.getContext('2d')
+    if (ctx !== null) {
+      ctx.clearRect(0, 0, SPARK_W, SPARK_H)
+      ctx.fillStyle = SPARK_COLOR
+      for (const column of sparkColumns(history.points)) {
+        ctx.fillRect(column.x, column.y, 1, column.h)
+      }
+    }
+    this.historyRows.forEach((node, k) => {
+      const row = history.rows[k]
+      node.hidden = row === undefined
+      node.replaceChildren(...(row === undefined ? [] : [element('span', 'card-history-time', row.time), ` ${row.text}`]))
+    })
   }
 
   hide(): void {
@@ -440,6 +480,7 @@ export class InfoCard {
     for (const node of this.galaxyRows) {
       node.hidden = mode !== 'galaxy'
     }
+    this.historyBox.hidden = mode !== 'galaxy' || this.shownHistory === undefined
     for (const node of this.moonRows) {
       node.hidden = mode !== 'moon'
     }

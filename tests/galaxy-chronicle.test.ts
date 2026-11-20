@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { GalaxyChronicle, SAMPLE_RING, type ChronicleEntry, type ChronicleRow } from '../src/galaxies/chronicle'
+import { GalaxyChronicle, SAMPLE_RING, TYPE_HOLD_S, type ChronicleEntry, type ChronicleRow } from '../src/galaxies/chronicle'
 import type { GalaxyEvent } from '../src/galaxies/tracker'
 import { HOLE_STATE } from '../src/features/smbh'
 import { FeedLog, chronicleDraft, describeRecord, type FeedWorld } from '../src/ui/feedPolicy'
@@ -59,19 +59,48 @@ describe('galaxy chronicle samples', () => {
 })
 
 describe('galaxy chronicle type changes', () => {
-  test('a flicker produces no entry; a settled change needs two runs and the cooldown', () => {
+  test('a new type must hold for the hold time before it is logged', () => {
     const chronicle = new GalaxyChronicle()
-    expect(chronicle.observe(0, [row(1, { type: 'IRREGULAR' })])).toEqual([expect.objectContaining({ kind: 'born' })])
-    expect(chronicle.observe(100, [row(1, { type: 'DISC' })])).toEqual([])
-    expect(chronicle.observe(116, [row(1, { type: 'IRREGULAR' })])).toEqual([])
-    expect(chronicle.observe(200, [row(1, { type: 'DISC' })])).toEqual([])
-    const settled = chronicle.observe(216, [row(1, { type: 'DISC' })])
-    expect(settled).toEqual([{ kind: 'type', time: 216, uid: 1, name: 'G1', from: 'IRREGULAR', to: 'DISC' }])
+    chronicle.observe(0, [row(1, { type: 'IRREGULAR' })])
+    expect(chronicle.observe(RUN_S, [row(1, { type: 'DISC' })])).toEqual([])
+    expect(chronicle.observe(RUN_S + TYPE_HOLD_S - RUN_S, [row(1, { type: 'DISC' })])).toEqual([])
+    const settled = chronicle.observe(RUN_S + TYPE_HOLD_S, [row(1, { type: 'DISC' })])
+    expect(settled).toEqual([{ kind: 'type', time: RUN_S + TYPE_HOLD_S, uid: 1, name: 'G1', from: 'IRREGULAR', to: 'DISC' }])
+    expect(chronicle.view(1)?.typeSince).toBe(RUN_S + TYPE_HOLD_S)
+  })
 
-    expect(chronicle.observe(220, [row(1, { type: 'ELLIPTICAL' })])).toEqual([])
-    expect(chronicle.observe(236, [row(1, { type: 'ELLIPTICAL' })])).toEqual([])
-    const later = chronicle.observe(280, [row(1, { type: 'ELLIPTICAL' })])
-    expect(later).toEqual([{ kind: 'type', time: 280, uid: 1, name: 'G1', from: 'DISC', to: 'ELLIPTICAL' }])
+  test('a flicker that returns before the hold produces no entry', () => {
+    const chronicle = new GalaxyChronicle()
+    chronicle.observe(0, [row(1, { type: 'IRREGULAR' })])
+    chronicle.observe(RUN_S, [row(1, { type: 'DISC' })])
+    expect(chronicle.observe(50, [row(1, { type: 'IRREGULAR' })])).toEqual([])
+    expect(chronicle.observe(300, [row(1, { type: 'IRREGULAR' })])).toEqual([])
+    expect(chronicle.view(1)?.timeline.map((e) => e.kind)).toEqual(['born'])
+  })
+
+  test('a flip back within the wobble window drops both changes and keeps the original since', () => {
+    const chronicle = new GalaxyChronicle()
+    chronicle.observe(0, [row(1, { type: 'IRREGULAR' })])
+    chronicle.observe(RUN_S, [row(1, { type: 'DISC' })])
+    expect(chronicle.observe(RUN_S + TYPE_HOLD_S, [row(1, { type: 'DISC' })])).toEqual([expect.objectContaining({ kind: 'type', to: 'DISC' })])
+    const back = 200
+    chronicle.observe(back, [row(1, { type: 'IRREGULAR' })])
+    expect(chronicle.observe(back + TYPE_HOLD_S, [row(1, { type: 'IRREGULAR' })])).toEqual([])
+    const view = chronicle.view(1)
+    expect(view?.type).toBe('IRREGULAR')
+    expect(view?.typeSince).toBe(0)
+    expect(view?.timeline.map((e) => e.kind)).toEqual(['born'])
+  })
+
+  test('a change after the wobble window logs normally', () => {
+    const chronicle = new GalaxyChronicle()
+    chronicle.observe(0, [row(1, { type: 'IRREGULAR' })])
+    chronicle.observe(RUN_S, [row(1, { type: 'DISC' })])
+    chronicle.observe(RUN_S + TYPE_HOLD_S, [row(1, { type: 'DISC' })])
+    const later = 1000
+    chronicle.observe(later, [row(1, { type: 'IRREGULAR' })])
+    const logged = chronicle.observe(later + TYPE_HOLD_S, [row(1, { type: 'IRREGULAR' })])
+    expect(logged).toEqual([{ kind: 'type', time: later + TYPE_HOLD_S, uid: 1, name: 'G1', from: 'DISC', to: 'IRREGULAR' }])
   })
 })
 

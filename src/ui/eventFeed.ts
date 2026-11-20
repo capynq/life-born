@@ -4,6 +4,7 @@ import {
   FeedLog,
   TIER_MARK,
   WorldWatch,
+  chronicleDrafts,
   galaxyDraft,
   recordDraft,
   refreshEntry,
@@ -20,6 +21,7 @@ import { formatYearsShort, yearsOf } from './timeScale'
 import type { Message } from './messages'
 import type { FeedRecord } from '../worker/feed'
 import type { GalaxyEvent } from '../galaxies/tracker'
+import type { ChronicleEntry } from '../galaxies/chronicle'
 import type { BookChange } from '../names/book'
 
 export const FEED_FILTER_KEY = 'lifeborn.feedFilter'
@@ -168,6 +170,16 @@ export class EventFeed {
       this.log.push(galaxyDraft(e, this.world))
     }
     if (events.length > 0) {
+      this.dirty = true
+    }
+  }
+
+  pushChronicle(entries: readonly ChronicleEntry[]): void {
+    const drafts = chronicleDrafts(entries, this.world)
+    for (const draft of drafts) {
+      this.log.push(draft)
+    }
+    if (drafts.length > 0) {
       this.dirty = true
     }
   }

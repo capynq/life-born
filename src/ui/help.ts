@@ -64,6 +64,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'U', text: 'hide the interface · press again to show it' },
       { keys: 'D', text: 'dark matter view' },
       { keys: 'L', text: 'event log · filter to critical events; click an entry to go there' },
+      { keys: 'T', text: 'cosmic calendar: a strip from the Big Bang to now, one tick per first · hover for its name and age, click to fly there' },
       { keys: 'Q', text: 'quiet: hides pop-ups and the hint line, the log keeps recording · the same switch is in settings' },
       { keys: 'I', text: 'stats: show or hide the counters' },
       { keys: 'H or ?', text: 'this help · other keys wait while it is open' },

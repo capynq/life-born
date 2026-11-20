@@ -7,7 +7,9 @@ import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemS
 import { AU_PER_X } from '../systems/constants'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
-import { formatOrbit, formatYears, keplerYears, starLifetimeYears, yearsOf } from './timeScale'
+import { ageAt, formatOrbit, formatYears, formatYearsShort, keplerYears, starLifetimeYears, yearsOf, type CosmicClock } from './timeScale'
+import type { ChronicleEntry, ChronicleView } from '../galaxies/chronicle'
+import { say } from './messages'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Dust, 'GAS CLOUD'],
@@ -349,6 +351,29 @@ export function systemSummary(spec: SystemSpec, states: readonly PlanetState[]):
   return `PLANETS ${count} · ${tail}`
 }
 
+export const SPARK_W = 64
+export const SPARK_H = 12
+export const HISTORY_ROWS = 6
+
+export interface GalaxyHistoryRow {
+  age: number
+  time: string
+  text: string
+}
+
+export interface GalaxyHistory {
+  since?: string
+  sinceAge?: number
+  points: readonly { t: number; v: number }[]
+  rows: readonly GalaxyHistoryRow[]
+}
+
+export interface SparkColumn {
+  x: number
+  y: number
+  h: number
+}
+
 export interface GalaxyCardLines {
   title: string
   type: string
@@ -360,6 +385,7 @@ export interface GalaxyCardLines {
   dark?: string
   hole?: string
   halo?: string
+  history?: GalaxyHistory
 }
 
 export interface HaloFacts {
@@ -395,12 +421,14 @@ export function galaxyCardLines(
   halo?: HaloFacts,
   hole?: CentralHoleFacts,
   outer?: number,
+  history?: GalaxyHistory,
 ): GalaxyCardLines {
   const deadStars = live.whiteDwarfs + live.neutronStars
   const gloss = MORPH_GLOSS[morph.split(' ').pop() ?? '']
+  const since = history?.since === undefined ? '' : ` · SINCE ${history.since}`
   const lines: GalaxyCardLines = {
     title: `${identity.name} · ${identity.tag}`,
-    type: gloss === undefined ? `TYPE ${morph}` : `TYPE ${morph} · ${gloss}`,
+    type: (gloss === undefined ? `TYPE ${morph}` : `TYPE ${morph} · ${gloss}`) + since,
     members: `${countOf(live.stars, 'STAR')} · ${countOf(deadStars, 'DEAD STAR')} · ${countOf(live.blackHoles, 'BLACK HOLE')}`,
     mass: `STARS WEIGH ABOUT ${sunsPhrase(live.stellarMass)}`,
     planets: `PLANETS ${formatCount(live.planets)}`,
@@ -417,5 +445,67 @@ export function galaxyCardLines(
   if (outer !== undefined) {
     lines.halo = `${countOf(outer, 'STAR')} IN THE OUTER HALO`
   }
+  if (history !== undefined) {
+    lines.history = history
+  }
   return lines
+}
+
+function historyRowOf(e: ChronicleEntry, clock: CosmicClock): GalaxyHistoryRow | undefined {
+  const age = ageAt(e.time, clock)
+  const time = formatYearsShort(yearsOf(age))
+  switch (e.kind) {
+    case 'born':
+      return { age, time, text: say('galaxyForms', e.name).text }
+    case 'type':
+      return { age, time, text: say('galaxyBecomes', e.name, e.to).text }
+    case 'merge':
+      return { age, time, text: say('galaxyMerging', e.name, e.absorbed).text }
+    case 'core':
+      return e.awake ? { age, time, text: say('coreAwakens', e.name).text } : undefined
+    case 'burst':
+      return { age, time, text: say('galaxyBursts', e.name).text }
+  }
+}
+
+export function galaxyHistory(view: ChronicleView, clock: CosmicClock): GalaxyHistory {
+  const sinceAge = ageAt(view.typeSince, clock)
+  const rows: GalaxyHistoryRow[] = []
+  for (let i = view.timeline.length - 1; i >= 0 && rows.length < HISTORY_ROWS; i--) {
+    const row = historyRowOf(view.timeline[i], clock)
+    if (row !== undefined) {
+      rows.push(row)
+    }
+  }
+  return {
+    since: formatYearsShort(yearsOf(sinceAge)),
+    sinceAge,
+    points: view.samples.map((s) => ({ t: s.t, v: s.stars })),
+    rows,
+  }
+}
+
+export function sparkColumns(points: readonly { t: number; v: number }[], width = SPARK_W, height = SPARK_H): SparkColumn[] {
+  if (points.length === 0) {
+    return []
+  }
+  const t0 = points[0].t
+  const t1 = points[points.length - 1].t
+  let lo = Number.POSITIVE_INFINITY
+  let hi = Number.NEGATIVE_INFINITY
+  for (const p of points) {
+    lo = Math.min(lo, p.v)
+    hi = Math.max(hi, p.v)
+  }
+  const columns: SparkColumn[] = []
+  let k = 0
+  for (let x = 0; x < width; x++) {
+    const t = t1 > t0 ? t0 + (x / (width - 1)) * (t1 - t0) : t0
+    while (k + 1 < points.length && points[k + 1].t <= t) {
+      k++
+    }
+    const h = hi > lo ? Math.round(((points[k].v - lo) / (hi - lo)) * (height - 1)) + 1 : Math.ceil(height / 2)
+    columns.push({ x, y: height - h, h })
+  }
+  return columns
 }

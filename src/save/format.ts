@@ -2,6 +2,7 @@ import type { Snapshot } from '../engine/snapshot'
 import type { Fate } from '../features/fate'
 import type { NameBookState } from '../names/book'
 import { hash32 } from '../sim/rng'
+import type { GalaxyChronicleState } from '../galaxies/chronicle'
 import type { GalaxyTrackerState } from '../galaxies/tracker'
 import type { FeedLogState } from '../ui/feedPolicy'
 import type { MilestonesState } from '../ui/milestones'
@@ -107,6 +108,7 @@ export interface PageState {
   away: AwayTally
   lastSeen: { steps: number; simTime: number; wallMs: number }
   view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean }
+  chronicle?: GalaxyChronicleState
 }
 
 export interface SaveRecord extends SaveIndexEntry {

@@ -16,6 +16,7 @@ export interface ControlState {
   canDive: boolean
   canNext: boolean
   ended?: boolean
+  calendarOpen?: boolean
 }
 
 const NO_HABITABLE_TIP = 'No habitable worlds yet'
@@ -79,6 +80,7 @@ export class ControlBar {
   private readonly nextWorldButton: HTMLButtonElement
   private readonly feedButton: HTMLButtonElement
   private readonly starsButton: HTMLButtonElement
+  private readonly calendarButton: HTMLButtonElement
   private readonly feedBadge: HTMLSpanElement
   private readonly diveButton: HTMLButtonElement
   private readonly speedText: HTMLSpanElement
@@ -141,6 +143,8 @@ export class ControlBar {
     this.feedBadge.hidden = true
     this.feedButton.append(this.feedBadge)
     this.starsButton = this.bind('yourStars', 'star', dispatch)
+    this.calendarButton = this.bind('calendar', 'calendar', dispatch)
+    this.calendarButton.setAttribute('aria-pressed', 'false')
     const settings = this.bind('settings', 'gear', dispatch)
     const help = this.bind('help', 'help', dispatch)
 
@@ -160,6 +164,7 @@ export class ControlBar {
       reset,
       this.feedButton,
       this.starsButton,
+      this.calendarButton,
       settings,
       help,
     )
@@ -219,6 +224,7 @@ export class ControlBar {
     }
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))
     this.overlayButton.setAttribute('aria-pressed', String(state.planetOverlay))
+    this.calendarButton.setAttribute('aria-pressed', String(state.calendarOpen === true))
   }
 
   pulseNextWorld(): void {

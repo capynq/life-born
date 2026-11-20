@@ -24,6 +24,7 @@ export type Action =
   | 'toParent'
   | 'quiet'
   | 'yourStars'
+  | 'calendar'
 
 export interface ActionLabel {
   label: string
@@ -115,6 +116,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['Q', 'quiet'],
   ['y', 'yourStars'],
   ['Y', 'yourStars'],
+  ['t', 'calendar'],
+  ['T', 'calendar'],
 ])
 
 export function actionForKey(key: string): Action | null {
@@ -145,4 +148,5 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   toParent: { label: 'Up to parent planet', hotkey: 'K' },
   quiet: { label: 'Quiet · no pop-ups', hotkey: 'Q' },
   yourStars: { label: 'Your stars', hotkey: 'Y' },
+  calendar: { label: 'Cosmic calendar', hotkey: 'T' },
 }

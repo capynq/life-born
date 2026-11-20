@@ -7,7 +7,8 @@ export const SAMPLE_RING = 128
 export const TIMELINE_CAP = 64
 export const ARCHIVE_CAP = 64
 export const RISES_CAP = 64
-export const TYPE_COOLDOWN_S = 60
+export const TYPE_HOLD_S = 120
+export const WOBBLE_S = 600
 export const CORE_COOLDOWN_S = 60
 export const CORE_HOLD_S = QUASAR_QUIET_S
 export const BURST_COOLDOWN_S = 300
@@ -46,11 +47,11 @@ export type ChronicleEntry =
   | { kind: 'core'; time: number; uid: number; name: string; awake: boolean }
   | { kind: 'burst'; time: number; uid: number; name: string; births: number }
 
-type Cooldown = 'type' | 'core' | 'burst'
+type Cooldown = 'core' | 'burst'
 
 interface Pending {
   to: Morphology
-  runs: number
+  since: number
 }
 
 interface Chronicled {
@@ -61,6 +62,10 @@ interface Chronicled {
   samples: ChronicleSample[]
   timeline: ChronicleEntry[]
   rises: [number, number][]
+  typeSince: number
+  prevType: Morphology | null
+  prevSince: number
+  typeLeftAt: number | null
   pending: Pending | null
   awake: boolean
   windAt: number | null
@@ -71,6 +76,7 @@ export interface ChronicleView {
   uid: number
   name: string
   type: Morphology
+  typeSince: number
   archived: boolean
   samples: readonly ChronicleSample[]
   timeline: readonly ChronicleEntry[]
@@ -127,7 +133,7 @@ function clone(rec: Chronicled): Chronicled {
 }
 
 function viewOf(rec: Chronicled, archived: boolean): ChronicleView {
-  return { uid: rec.uid, name: rec.name, type: rec.type, archived, samples: rec.samples, timeline: rec.timeline }
+  return { uid: rec.uid, name: rec.name, type: rec.type, typeSince: rec.typeSince, archived, samples: rec.samples, timeline: rec.timeline }
 }
 
 export class GalaxyChronicle {
@@ -243,6 +249,10 @@ export class GalaxyChronicle {
       samples: [],
       timeline: [],
       rises: [],
+      typeSince: time,
+      prevType: null,
+      prevSince: time,
+      typeLeftAt: null,
       pending: null,
       awake: awakeNow(row.holeState, null, time),
       windAt: null,
@@ -276,18 +286,36 @@ export class GalaxyChronicle {
       return
     }
     if (rec.pending === null || rec.pending.to !== observed) {
-      rec.pending = { to: observed, runs: 1 }
-    } else {
-      rec.pending.runs++
+      rec.pending = { to: observed, since: time }
     }
-    if (rec.pending.runs < 2 || !cooled(rec, 'type', time, TYPE_COOLDOWN_S)) {
+    if (time - rec.pending.since < TYPE_HOLD_S) {
+      return
+    }
+    rec.pending = null
+    if (rec.prevType === observed && rec.typeLeftAt !== null && time - rec.typeLeftAt < WOBBLE_S) {
+      this.dropLastType(rec)
+      rec.type = observed
+      rec.typeSince = rec.prevSince
+      rec.prevType = null
+      rec.typeLeftAt = null
       return
     }
     const from = rec.type
+    rec.prevType = from
+    rec.prevSince = rec.typeSince
+    rec.typeLeftAt = time
     rec.type = observed
-    rec.pending = null
-    rec.lastAt.type = time
+    rec.typeSince = time
     this.log(rec, { kind: 'type', time, uid: rec.uid, name: rec.name, from, to: observed }, out)
+  }
+
+  private dropLastType(rec: Chronicled): void {
+    for (let i = rec.timeline.length - 1; i >= 0; i--) {
+      if (rec.timeline[i].kind === 'type') {
+        rec.timeline.splice(i, 1)
+        return
+      }
+    }
   }
 
   private noteBurst(rec: Chronicled, births: number, time: number, out: ChronicleEntry[]): void {
@@ -318,4 +346,8 @@ function awakeNow(holeState: number, windAt: number | null | undefined, time: nu
     return true
   }
   return windAt !== null && windAt !== undefined && time - windAt < CORE_HOLD_S
+}
+
+export function restoredChronicle(state: GalaxyChronicleState | undefined): GalaxyChronicle {
+  return state === undefined ? new GalaxyChronicle() : GalaxyChronicle.fromJSON(state)
 }
