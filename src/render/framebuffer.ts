@@ -59,6 +59,18 @@ export class Framebuffer {
     this.emissive[o + 2] += (PALETTE_RGB[p + 2] / 255) * strength
   }
 
+  emitRgb(x: number, y: number, rgb: readonly number[], strength: number): void {
+    const ix = Math.floor(x)
+    const iy = Math.floor(y)
+    if (ix < 0 || iy < 0 || ix >= this.width || iy >= this.height) {
+      return
+    }
+    const o = (iy * this.width + ix) * 3
+    this.emissive[o] += rgb[0] * strength
+    this.emissive[o + 1] += rgb[1] * strength
+    this.emissive[o + 2] += rgb[2] * strength
+  }
+
   toRGBA(out: Uint8Array | Uint8ClampedArray): void {
     const n = this.width * this.height
     if (out.byteLength < n * 4) {

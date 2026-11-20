@@ -23,6 +23,7 @@ export interface HudInfo {
   darkMatter: boolean
   scale?: number
   scaleNote?: string
+  ended?: boolean
 }
 
 export const STATS_KEY = 'lifeborn.stats'
@@ -61,7 +62,12 @@ export function formatEffective(effective: number): string {
   return oneDecimal
 }
 
-export function speedReadout(speed: number, effective: number, lagging: boolean): string {
+export const ENDED_LINE = 'The universe has ended'
+
+export function speedReadout(speed: number, effective: number, lagging: boolean, ended = false): string {
+  if (ended) {
+    return ENDED_LINE
+  }
   if (speed === 0) {
     return 'PAUSED'
   }
@@ -242,7 +248,7 @@ export class Hud {
     this.rogues.textContent = `ROGUES ${rogueCount}`
     this.galaxies.textContent = `GALAXIES ${formatCount(info.galaxyCount)}`
     const lagging = this.lag.update(info.speed, info.effectiveSpeed, now).lagging
-    this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, lagging)
+    this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, lagging, info.ended === true)
     if (this.space !== null) {
       this.space.hidden = !started || info.scale === undefined
       if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {

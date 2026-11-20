@@ -13,6 +13,7 @@ const FIRST_LIGHT_RISE_S = 0.3
 export const FIRST_LIGHT_PEAK = 0.5
 export const FIRST_LIGHT_RADIUS_PX = 16
 export const FIRST_LIGHT_RGB: readonly [number, number, number] = [1, 0.86, 0.55]
+export const BANG_FLASH_RGB: readonly [number, number, number] = [1, 230 / 255, 180 / 255]
 const FLASH_S = 0.6
 const FADE_FROM = 0.2
 const HOT_ALPHA = 0.95

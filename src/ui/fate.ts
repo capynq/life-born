@@ -55,6 +55,7 @@ export interface FateBeat {
 export class FateDirector {
   private readonly fired = new Set<FateKind>()
   private capped = false
+  private turned = false
   private ripFadeFrom: number | null = null
 
   constructor(private readonly fate: Fate) {}
@@ -69,6 +70,7 @@ export class FateDirector {
     }
     this.fired.add(kind)
     if (kind === 'turnaround') {
+      this.turned = true
       return { messages: [say('fateTurnaround')] }
     }
     if (kind === 'ripGalaxies') {
@@ -102,9 +104,8 @@ export class FateDirector {
     return Math.max(0, 1 - (nowMs - this.ripFadeFrom) / RIP_BORDER_FADE_MS)
   }
 
-  scaleNote(epochTime: number): string | undefined {
-    const turn = this.at('turnaround')
-    if (this.fate === 'crunch' && turn !== undefined && epochTime >= turn) {
+  scaleNote(epochTime: number, hubble?: number): string | undefined {
+    if (this.fate === 'crunch' && (this.turned || (hubble !== undefined && hubble < 0))) {
       return 'shrinking'
     }
     const tear = this.at('ripGalaxies')
@@ -129,6 +130,10 @@ export class FateEndLatch {
 
   get isOpen(): boolean {
     return this.end !== null && !this.dismissed
+  }
+
+  get ended(): boolean {
+    return this.end !== null
   }
 
   lookAround(): void {

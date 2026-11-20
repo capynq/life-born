@@ -3,7 +3,7 @@ import { namedVisible } from '../names/namedSystem'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { CLOUD_FACTOR, CloudLayer, type NebulaeLevel } from './cloudLayer'
-import { FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, shiftedTint, type FirstLightPose, type OpeningLook } from './opening'
+import { BANG_FLASH_RGB, FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, shiftedTint, type FirstLightPose, type OpeningLook } from './opening'
 import { NEAR_FLOOR_ZOOM, systemViewAlpha, type Camera } from './camera'
 import { MIN_MEMBERS } from '../galaxies/cluster'
 import type { Galaxy } from '../galaxies/tracker'
@@ -350,7 +350,7 @@ export class SceneRenderer {
     const strength = alpha * BANG_FLASH_EMIT
     for (let y = 0; y < fb.height; y++) {
       for (let x = 0; x < fb.width; x++) {
-        fb.emit(x, y, C.starPale, strength)
+        fb.emitRgb(x, y, BANG_FLASH_RGB, strength)
       }
     }
   }

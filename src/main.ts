@@ -50,6 +50,7 @@ import { SimClient } from './worker/client'
 import type { FrameData, WorkerSave } from './worker/protocol'
 import type { FeedRecord } from './worker/feed'
 import { Hud } from './ui/hud'
+import { cameraReadoutOf, fieldShare, frameReadout, galaxyRow, hudLinesOf, type CameraReadout, type FrameReadout, type GalaxyRow, type HoleFacts } from './ui/devReadouts'
 import { attachInput, startsUniverse } from './ui/input'
 import { parseParams, parseThreads, syncSeedUrl, withSeed } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
@@ -2703,7 +2704,8 @@ function start(plan: BootPlan, env: StartEnv): void {
       stepMs: client.stats.stepMs,
       darkMatter: showDarkMatter,
       scale: cosmicOn && frame ? frame.scale : undefined,
-      scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime) : undefined,
+      scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
+      ended: fateEnd.ended,
     })
     const lagReading = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at)
     if (feed.unread > 0) {
@@ -2724,6 +2726,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       canFaster: speed.canFaster,
       canDive: selectedStarIndex() >= 0 || galaxySel !== null,
       canNext: nextHold.update(habitability.habitableTotal, at),
+      ended: fateEnd.ended,
     })
     if (feed.isOpen) {
       milestones.markDone('log')
@@ -2763,13 +2766,36 @@ function start(plan: BootPlan, env: StartEnv): void {
         cameraPose(id: number): { x: number; y: number; zoom: number; bodyX: number; bodyY: number; artScale: number; following: boolean; followsBody: boolean }
         gravityThreads(): number
         gravityPooled(): number
-        cameraState(): { zoom: number; maxZoom: number; lock: boolean; followKey: string | null; followsBody: boolean; targetScreen: [number, number] | null }
+        cameraState(): {
+          zoom: number
+          maxZoom: number
+          lock: boolean
+          followKey: string | null
+          followsBody: boolean
+          targetScreen: [number, number] | null
+        } & CameraReadout
+        camera(): CameraReadout
         pairs(): { id: number; stage: number; mA: number; mB: number; sep: number; regime: string }[]
         simTime(): number
         drawSamples(): number[]
+        galaxies(): GalaxyRow[]
+        frame(): FrameReadout | null
+        fieldShare(): number | null
+        hud(): string[]
       }
     }
     scene.borders.statsEnabled = true
+    const cameraReadout = (): CameraReadout =>
+      cameraReadoutOf({
+        x: camera.x,
+        y: camera.y,
+        zoom: camera.zoom,
+        stop: currentStop(),
+        bodyFollow: selection.following,
+        bodyId: selection.id ?? null,
+        galaxyFollow: galaxySel !== null && galaxySel.following,
+        galaxyUid: galaxySel?.uid ?? null,
+      })
     debugWindow.__lifeborn = {
       gravityThreads: () => client.stats.gravityThreads ?? 0,
       gravityPooled: () => client.stats.gravityPooled ?? 0,
@@ -2806,13 +2832,14 @@ function start(plan: BootPlan, env: StartEnv): void {
         dive()
       },
       cameraState: () => ({
-        zoom: camera.zoom,
         maxZoom: camera.maxZoom,
         lock: inCloseLock(),
         followKey: selection.following ? lastFollowKey : null,
         followsBody: selection.followsBody,
         targetScreen: focusScreen === null ? null : [focusScreen.x * ART_SCALE, focusScreen.y * ART_SCALE],
+        ...cameraReadout(),
       }),
+      camera: cameraReadout,
       pairs: () => {
         const frame = client.latest
         const out: { id: number; stage: number; mA: number; mB: number; sep: number; regime: string }[] = []
@@ -2832,6 +2859,44 @@ function start(plan: BootPlan, env: StartEnv): void {
       },
       simTime: () => client.latest?.time ?? 0,
       drawSamples: () => drawSamples.slice(),
+      galaxies: (): GalaxyRow[] => {
+        const period = client.latest ? client.latest.period : 0
+        const outlined = scene.borders.lastStats()
+        const labelled = new Set(galaxyLabelList.map((label) => label.uid))
+        const holeOf = (uid: number): HoleFacts | undefined => {
+          const row = haloRowOf(uid)
+          if (row === undefined || row.centralHoleId < 0) {
+            return undefined
+          }
+          const mass = blackHoleMassOf(row.centralHoleId)
+          return mass === undefined ? undefined : { mass, stellarMass: row.stellarMass }
+        }
+        return galaxies.list.map((g) => {
+          const anchor = scene.borders.anchorOf(g.uid)
+          const wx = anchor?.x ?? nearImage(g.cx, camera.x, period)
+          const wy = anchor?.y ?? nearImage(g.cy, camera.y, period)
+          return galaxyRow({
+            uid: g.uid,
+            name: g.name,
+            count: g.count,
+            type: morphLabel(g.morph, g.size),
+            hole: holeOf(g.uid),
+            worldX: wx,
+            worldY: wy,
+            screenX: camera.worldToScreenX(wx) * ART_SCALE,
+            screenY: camera.worldToScreenY(wy) * ART_SCALE,
+            radiusPx: g.radius * camera.zoom * ART_SCALE,
+            outlined: outlined.some((s) => s.uid === g.uid && s.pixelsDrawn > 0),
+            labelShown: labelled.has(g.uid),
+          })
+        })
+      },
+      frame: (): FrameReadout | null => (client.latest ? frameReadout(client.latest) : null),
+      fieldShare: (): number | null => {
+        const frame = client.latest
+        return frame ? fieldShare(frame.kind, frame.id, frame.count, galaxies.list.map((g) => g.members)) : null
+      },
+      hud: (): string[] => hudLinesOf([...ui.querySelectorAll<HTMLElement>('.hud .line')]),
       cameraPose: (id: number) => {
         const frame = client.latest
         const at = frame ? indexOfId(frame.id, frame.count, id) : -1

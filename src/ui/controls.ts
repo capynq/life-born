@@ -15,6 +15,7 @@ export interface ControlState {
   canFaster: boolean
   canDive: boolean
   canNext: boolean
+  ended?: boolean
 }
 
 const NO_HABITABLE_TIP = 'No habitable worlds yet'
@@ -182,7 +183,7 @@ export class ControlBar {
       this.pill.hidden = !state.paused
     }
     setText(this.speedText, rateLabel(state.speed))
-    const lagging = state.lagging && !state.paused
+    const lagging = state.lagging && !state.paused && state.ended !== true
     this.speedText.classList.toggle('lagging', lagging)
     this.lagMarker.hidden = !lagging
     if (lagging) {
@@ -199,6 +200,9 @@ export class ControlBar {
       this.slider.value = index
     }
     this.slider.setAttribute('aria-valuetext', sliderValueText(state.speed))
+    const ended = state.ended === true
+    this.slider.disabled = ended
+    this.track.classList.toggle('is-ended', ended)
     this.resetButton.disabled = resetDisabled(state.speed)
     this.slowerButton.disabled = !state.canSlower
     this.fasterButton.disabled = !state.canFaster

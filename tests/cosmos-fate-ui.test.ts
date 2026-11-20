@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { fateMilestones } from '../src/features/fate'
 import { Camera } from '../src/render/camera'
-import { openingLook, reddened, redshiftTint, shiftedTint } from '../src/render/opening'
+import { BANG_FLASH_RGB, openingLook, reddened, redshiftTint, shiftedTint } from '../src/render/opening'
+import { Framebuffer } from '../src/render/framebuffer'
 import { SceneRenderer } from '../src/render/scene'
 import { CONTROLS, COSMOS_CONTROLS } from '../src/ui/help'
-import { scaleReadout } from '../src/ui/hud'
+import { ENDED_LINE, scaleReadout, speedReadout } from '../src/ui/hud'
 import { CRUNCH_CAP_RATE, FATE_CHOICES, FateDirector, FateEndLatch, RIP_BORDER_FADE_MS, fateEndView, fateSearch, fateStatLines } from '../src/ui/fate'
 import { parseFate } from '../src/ui/params'
 
@@ -111,15 +112,40 @@ describe('finale beats', () => {
     expect(new FateDirector('lambda').onFrame({ hubble: -1e-3, scale: 1.1 }, 64)).toBeNull()
   })
 
-  test('the scale line reads shrinking after a crunch turnaround and tearing after ripGalaxies', () => {
+  test('the scale line reads shrinking once the crunch turnaround event arrives, and tearing after ripGalaxies', () => {
     const crunch = new FateDirector('crunch')
-    expect(crunch.scaleNote(at('crunch', 'turnaround') - 1)).toBeUndefined()
-    expect(crunch.scaleNote(at('crunch', 'turnaround') + 1)).toBe('shrinking')
+    expect(crunch.scaleNote(at('crunch', 'turnaround') + 1)).toBeUndefined()
+    expect(crunch.onEvent('turnaround').messages.length).toBe(1)
+    expect(crunch.scaleNote(at('crunch', 'turnaround') - 1)).toBe('shrinking')
     const rip = new FateDirector('rip')
     expect(rip.scaleNote(at('rip', 'ripGalaxies') - 1)).toBeUndefined()
     expect(rip.scaleNote(at('rip', 'ripGalaxies') + 1)).toBe('tearing')
     expect(new FateDirector('lambda').scaleNote(1e6)).toBeUndefined()
     expect(scaleReadout(1.8, 'shrinking')).toBe('Space ×1.8 · shrinking')
+  })
+
+  test('a reloaded crunch shows shrinking from the contracting box, and only a crunch does', () => {
+    const crunch = new FateDirector('crunch')
+    expect(crunch.scaleNote(0, 1e-3)).toBeUndefined()
+    expect(crunch.scaleNote(0, -1e-3)).toBe('shrinking')
+    expect(new FateDirector('rip').scaleNote(0, -1e-3)).toBeUndefined()
+    expect(new FateDirector('lambda').scaleNote(0, -1e-3)).toBeUndefined()
+  })
+
+  test('the end shows the universe has ended in one line, and the speed no longer reads', () => {
+    expect(ENDED_LINE).toBe('The universe has ended')
+    expect(speedReadout(64, 0, true, true)).toBe('The universe has ended')
+    expect(speedReadout(1, 0, true, true)).toBe('The universe has ended')
+    expect(speedReadout(1, 0, true)).toBe('SPEED 1x (running at 0.0x)')
+  })
+
+  test('the end latch stays ended after Look around', () => {
+    const latch = new FateEndLatch()
+    expect(latch.ended).toBe(false)
+    latch.observe('rip')
+    expect(latch.ended).toBe(true)
+    latch.lookAround()
+    expect(latch.ended).toBe(true)
   })
 
   test('galaxy outlines fade to nothing over about 3 s real after ripGalaxies, and stay full before it', () => {
@@ -165,6 +191,53 @@ describe('end screen', () => {
     expect(lines[1]).toContain('1,036')
     expect(lines[2].startsWith('Galaxies')).toBe(true)
     expect(lines[3].startsWith('Worlds')).toBe(true)
+  })
+})
+
+describe('big bang flash', () => {
+  test('the flash colour is warm gold, close to the Normal glow at its peak', () => {
+    const [r, g, b] = BANG_FLASH_RGB
+    expect(r).toBeGreaterThan(g)
+    expect(g).toBeGreaterThan(b)
+    expect(Math.abs(r * 255 - 255)).toBeLessThan(1)
+    expect(Math.abs(g * 255 - 230)).toBeLessThan(1)
+    expect(Math.abs(b * 255 - 180)).toBeLessThan(1)
+  })
+
+  test('the scene draws the Nebulae-off flash in that warm colour, on top of the dark sky', () => {
+    const emissiveAt = (look: ReturnType<typeof openingLook>): number[] => {
+      const scene = new SceneRenderer(WIDTH, HEIGHT, 7)
+      scene.cloudLevel = 'off'
+      const camera = new Camera()
+      camera.setView(WIDTH, HEIGHT)
+      camera.zoom = 0.25
+      scene.draw(EMPTY_VIEW, camera, { epoch: 'cosmos', time: 40, realTime: 2, showDarkMatter: false, opening: look, simTime: 40 })
+      const o = (30 * WIDTH + 60) * 3
+      return [scene.fb.emissive[o], scene.fb.emissive[o + 1], scene.fb.emissive[o + 2]]
+    }
+    const dark = emissiveAt(openingLook(40))
+    const flash = emissiveAt(openingLook(0.5))
+    const added = flash.map((v, i) => v - dark[i])
+    expect(added[0]).toBeGreaterThan(0)
+    expect(added[0]).toBeGreaterThan(added[1])
+    expect(added[1]).toBeGreaterThan(added[2])
+    expect(added[1] / added[0]).toBeCloseTo(BANG_FLASH_RGB[1] / BANG_FLASH_RGB[0], 2)
+    expect(added[2] / added[0]).toBeCloseTo(BANG_FLASH_RGB[2] / BANG_FLASH_RGB[0], 2)
+  })
+
+  test('emitting the flash adds its warm colour, scaled by strength, to the pixel', () => {
+    const fb = new Framebuffer(4, 4)
+    fb.emitRgb(1, 2, BANG_FLASH_RGB, 0.5)
+    const o = (2 * 4 + 1) * 3
+    const [r, g, b] = [fb.emissive[o], fb.emissive[o + 1], fb.emissive[o + 2]]
+    expect(r).toBeGreaterThan(g)
+    expect(g).toBeGreaterThan(b)
+    expect(r).toBeCloseTo(0.5 * BANG_FLASH_RGB[0], 6)
+    expect(g).toBeCloseTo(0.5 * BANG_FLASH_RGB[1], 6)
+    expect(b).toBeCloseTo(0.5 * BANG_FLASH_RGB[2], 6)
+    fb.emitRgb(-1, 0, BANG_FLASH_RGB, 1)
+    fb.emitRgb(4, 0, BANG_FLASH_RGB, 1)
+    expect(fb.emissive[0]).toBe(0)
   })
 })
 

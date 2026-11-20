@@ -1174,6 +1174,14 @@
   outline: none;
 }
 
+.speed-slider:disabled {
+  cursor: default;
+}
+
+.speed-track.is-ended {
+  opacity: 0.35;
+}
+
 .speed-slider::-webkit-slider-runnable-track {
   height: calc(2px * var(--ui-scale));
   background: #3a4466;
