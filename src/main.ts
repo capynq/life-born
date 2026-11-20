@@ -94,12 +94,11 @@ import { Toasts } from './ui/toasts'
 import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
-import { OverlayToasts, PlanetToasts, ToastPolicy, observedToasts } from './ui/toastPolicy'
+import { FeedWiring } from './app/feedWiring'
 import { planetLossMessage, say } from './ui/messages'
 import { lostSlotStatus, type StripSystem } from './ui/planetStrip'
 import { moonKind, planetSeed } from './surface'
 import type { SystemSpec } from './systems/types'
-import { EventFeed } from './ui/eventFeed'
 import { YourStars, endingLine, livingLine, yourStarRows } from './ui/yourStars'
 import { findHostStar, resolveSubject, type FeedEntry, type FeedWorld } from './ui/feedPolicy'
 import { SystemLabels } from './ui/systemLabels'
@@ -423,14 +422,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const titleCard = new TitleCard(ui)
   const toastDisplay = new Toasts(ui)
-  const toasts = observedToasts(
-    toastDisplay,
-    (message) => {
-      feed.pushToast(message)
-    },
-    () => feed.isOpen || quietOn,
-    () => speed.speed,
-  )
   const runPause = new RunPause(() => !speed.paused, () => { speed.togglePause(); syncSpeed() })
   const help = new HelpOverlay(
     ui,
@@ -471,10 +462,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     }
   })
   const selection = new Selection()
-  const toastPolicy = new ToastPolicy(cosmos)
-  const planetToasts = new PlanetToasts(storage)
   const overlayPrefs = new OverlayPrefs(storage)
-  const overlayToasts = new OverlayToasts(storage)
   const habitability = new HabitabilityCache(
     (_id, mass, sysId, mask, cut, pair) => summarizeStar(params.seed, sysId, mass, mask, cut, pair),
     (frame, index) => pairAt(params.seed, frame, index, frame.id[index]),
@@ -546,9 +534,12 @@ function start(plan: BootPlan, env: StartEnv): void {
     designation: (starId) => names.baseOfBody(starId) ?? systemOfStar(params.seed, starId).designation,
     planetName: (starId, index) => systemAround(starId).planets[index]?.name ?? '',
   }
-  const feed = new EventFeed(ui, storage, feedWorld, (entry) => {
-    focusFeedEntry(entry)
-  })
+  const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, port: { quiet: () => quietOn, speed: () => speed.speed, focus: (entry) => focusFeedEntry(entry), flushStories: () => naming.flushStories() } })
+  const feed = feedWiring.feed
+  const toasts = feedWiring.toasts
+  const toastPolicy = feedWiring.policy
+  const planetToasts = feedWiring.planets
+  const overlayToasts = feedWiring.overlays
   const yourStars = new YourStars(
     (key) => {
       jumpToStar(key)
@@ -1901,8 +1892,7 @@ let lastCameraSig = ''
       }
     }
     const feedBatch = client.drainFeed()
-    feed.pushRecords(feedBatch)
-    naming.flushStories()
+    feedWiring.intake(feedBatch)
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
       if (event.type === 'cosmicFate') {
@@ -1913,8 +1903,7 @@ let lastCameraSig = ''
       const capped = event.type === 'blackHoleJet' && holeStateOf(event.id) === HOLE_CAPPED
       const effectContext: EffectContext = { fast: fastEffects, holeMass, capped, clouds: scene.cloudLevel !== 'off' }
       galaxyWatch.noteEvent(event)
-      toasts.push(toastPolicy.onEvent(event, at, holeMass, feedWorld))
-      toasts.log(toastPolicy.logOnly(event, at))
+      feedWiring.noteEvent(event, at, holeMass)
       if (event.type === 'bang') {
         bangAt = at
         onboarding.notify('bang', at)

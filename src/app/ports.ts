@@ -6,6 +6,7 @@ import type { BookChange } from '../names/book'
 import type { CloseBody, Stop } from '../render/closeup'
 import type { Message } from '../ui/messages'
 import type { FrameData } from '../worker/protocol'
+import type { FeedEntry } from '../ui/feedPolicy'
 import type { GalaxyEvent } from '../galaxies/tracker'
 import type { ChronicleEntry } from '../galaxies/chronicle'
 
@@ -138,4 +139,11 @@ export interface GalaxyWatchPort {
   toast(messages: readonly Message[]): void
   feedGalaxies(events: readonly GalaxyEvent[]): void
   feedChronicle(entries: readonly ChronicleEntry[]): void
+}
+
+export interface FeedWiringPort {
+  quiet(): boolean
+  speed(): number
+  focus(entry: FeedEntry): void
+  flushStories(): void
 }
