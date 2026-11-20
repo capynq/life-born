@@ -1561,6 +1561,13 @@
   line-height: 1.45;
 }
 
+.welcome-note {
+  margin: calc(8px * var(--ui-scale)) 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9em;
+  line-height: 1.45;
+}
+
 .welcome-actions {
   display: flex;
   flex-wrap: wrap;

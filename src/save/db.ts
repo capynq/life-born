@@ -158,18 +158,26 @@ export function writeIndex(storage: KeyValueStorage, entries: readonly SaveIndex
   }
 }
 
-export async function commitSave(store: SaveStore, storage: KeyValueStorage, record: SaveRecord): Promise<SaveIndexEntry[]> {
+export interface CommitResult {
+  kept: SaveIndexEntry[]
+  orphaned: number
+}
+
+export async function commitSave(store: SaveStore, storage: KeyValueStorage, record: SaveRecord): Promise<CommitResult> {
   const others = readIndex(storage).filter((entry) => entry.key !== record.key)
   const kept = [indexEntryOf(record), ...others].sort((a, b) => b.savedAt - a.savedAt).slice(0, KEEP_UNIVERSES)
   const keptKeys = new Set(kept.map((entry) => entry.key))
   await store.put(record)
   writeIndex(storage, kept)
+  let orphaned = 0
   for (const entry of others) {
     if (!keptKeys.has(entry.key)) {
-      await store.delete(entry.key).catch(() => undefined)
+      await store.delete(entry.key).catch(() => {
+        orphaned++
+      })
     }
   }
-  return kept
+  return { kept, orphaned }
 }
 
 export async function forgetAll(store: SaveStore, storage: KeyValueStorage): Promise<void> {

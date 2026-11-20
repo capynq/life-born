@@ -34,7 +34,7 @@ describe('away note', () => {
     const note = awayNote(input({ nowMs: 5 * MINUTE_MS, savedAt: 0 }))
     expect(note.heading).toBe('Welcome back · away 5 min')
     expect(note.lines[0]).toBe('Your universe is 1.2 billion years old · 1,321 stars · 3 galaxies · 4 of your stars shining')
-    expect(note.lines).toContain('It waited for you, exactly as you left it.')
+    expect(note.lines).toContain('Time stood still while you were away.')
     expect(note.lines.some((line) => line.startsWith('While you were away'))).toBe(false)
   })
 
@@ -42,7 +42,7 @@ describe('away note', () => {
     const tally: AwayTally = { sinceSimTime: 0, starsBorn: 42, supernovae: 3, starsLost: 0, holeMerges: 0, novae: 0 }
     const note = awayNote(input({ nowMs: 2 * HOUR_MS, savedAt: 0, summary: summaryAt(1.2e9), tally: { ...tally, sinceSimTime: 0 } }))
     expect(note.lines).toContain('While you were away, 1.2 billion years passed · 42 stars ignited · 3 supernovae')
-    expect(note.lines).not.toContain('It waited for you, exactly as you left it.')
+    expect(note.lines).not.toContain('Time stood still while you were away.')
 
     const span = awayNote(input({ summary: summaryAt(1.2e9), tally: { ...tally, sinceSimTime: simTimeForYears(1.02e9) } }))
     expect(span.lines).toContain('While you were away, 180 million years passed · 42 stars ignited · 3 supernovae')

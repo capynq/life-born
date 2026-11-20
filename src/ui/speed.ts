@@ -18,7 +18,7 @@ export function speedFromSearch(search: string): number {
     return DEFAULT_SPEED
   }
   const value = Number(raw)
-  if (!Number.isFinite(value)) {
+  if (!Number.isFinite(value) || value < 0 || value > MAX_SPEED) {
     return DEFAULT_SPEED
   }
   return value > 0 ? snapToRung(value) : 0

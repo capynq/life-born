@@ -7,9 +7,13 @@ import { commitSave, forgetAll, type KeyValueStorage, type SaveStore } from './d
 import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type UniverseOptions } from './format'
 
 export const RESUME_FAILED_KEY = 'lifeborn.resumeFailed'
-export const SAVE_INTERVAL_MS = 60000
+export const SAVE_INTERVAL_MS = 15000
 export const SAVE_FAILED_HINT = 'Could not save this universe · storage is full or blocked'
 export const SAVE_FORGOTTEN_HINT = 'Saved universes forgotten'
+export const FORGET_FAILED_HINT = 'Could not forget the saved universes · storage is blocked'
+export const ORPHAN_HINT = 'Could not remove an older saved universe · storage is blocked'
+export const LAST_SEEN_KEY = 'lifeborn.lastSeen'
+const NAMES_PREFIX = 'lifeborn.names.'
 const PENDING_FEED_CAP = 500
 
 export interface StoryAway {
@@ -56,6 +60,43 @@ export function localIndexStorage(): KeyValueStorage {
         return
       }
     },
+  }
+}
+
+export function clearSavedNames(): boolean {
+  try {
+    const storage = window.localStorage
+    const keys: string[] = []
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i)
+      if (key !== null && key.startsWith(NAMES_PREFIX)) {
+        keys.push(key)
+      }
+    }
+    for (const key of keys) {
+      storage.removeItem(key)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function noteLeftAt(key: string, at: number): void {
+  try {
+    window.localStorage.setItem(LAST_SEEN_KEY, JSON.stringify({ key, at }))
+  } catch {
+    return
+  }
+}
+
+export function readLeftAt(key: string): number | undefined {
+  try {
+    const raw = window.localStorage.getItem(LAST_SEEN_KEY)
+    const parsed = raw === null ? null : (JSON.parse(raw) as { key?: unknown; at?: unknown })
+    return parsed !== null && parsed.key === key && typeof parsed.at === 'number' ? parsed.at : undefined
+  } catch {
+    return undefined
   }
 }
 
@@ -226,16 +267,15 @@ export class SavePersistence {
 
   forget(): void {
     const store = this.deps.store
-    if (store === null) {
-      return
-    }
-    forgetAll(store, localIndexStorage()).then(
+    const namesCleared = clearSavedNames()
+    const done = store === null ? Promise.resolve() : forgetAll(store, localIndexStorage())
+    done.then(
       () => {
         this.savedAt = null
-        this.deps.notify(SAVE_FORGOTTEN_HINT)
+        this.deps.notify(namesCleared ? SAVE_FORGOTTEN_HINT : FORGET_FAILED_HINT)
       },
       () => {
-        this.deps.notify(SAVE_FAILED_HINT)
+        this.deps.notify(FORGET_FAILED_HINT)
       },
     )
   }
@@ -262,9 +302,12 @@ export class SavePersistence {
       lastSeen: this.lastSeen,
     })
     commitSave(store, localIndexStorage(), record).then(
-      () => {
+      (result) => {
         this.savedAt = Date.now()
         this.deps.flashSaved()
+        if (result.orphaned > 0) {
+          this.deps.notify(ORPHAN_HINT)
+        }
       },
       () => {
         if (!this.failedShown) {
@@ -304,6 +347,7 @@ export class SavePersistence {
       }
     })
     window.addEventListener('pagehide', () => {
+      noteLeftAt(universeKey(this.deps.seed, this.deps.options), Date.now())
       if (this.on) {
         this.deps.requestSave()
       }

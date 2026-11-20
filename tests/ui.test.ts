@@ -441,7 +441,7 @@ describe('speed control', () => {
     expect(speedFromSearch('?speed=7')).toBe(8)
     expect(speedFromSearch('?speed=18')).toBe(16)
     expect(speedFromSearch('?speed=40')).toBe(32)
-    expect(speedFromSearch('?speed=99')).toBe(64)
+    expect(speedFromSearch('?speed=99')).toBe(1)
     expect(speedFromSearch('?speed=0')).toBe(0)
     expect(speedFromSearch('?speed=abc')).toBe(1)
     expect(speedFromSearch('')).toBe(1)

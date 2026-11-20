@@ -2,8 +2,18 @@ import type { GalaxyEvent } from './tracker'
 
 export const HALO_PAIR_WINDOW_S = 600
 
+export type HaloPairsState = [string, number][]
+
 export class HaloPairs {
-  private readonly noted = new Map<string, number>()
+  private readonly noted: Map<string, number>
+
+  constructor(state?: HaloPairsState) {
+    this.noted = new Map(state ?? [])
+  }
+
+  exportState(): HaloPairsState {
+    return [...this.noted]
+  }
 
   note(a: string, b: string, time: number): void {
     const key = pairKey(a, b)

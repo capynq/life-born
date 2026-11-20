@@ -129,11 +129,10 @@ import { NameBook, displayName, type BookChange, type BookContext, type NameReco
 import { NamedSystems } from './names/namedSystem'
 import { loadSavedNames, saveSavedNames } from './names/store'
 import { universeKey, type UniverseOptions } from './save/format'
-import { configUniverseDefaults, isLoadable, optionsFromSearch, saveOffer, type BootPlan } from './save/boot'
-import { awayNote } from './save/away'
-import { openSaveStore, readIndex, type SaveStore } from './save/db'
-import { SavePersistence, isReadableRecord, localIndexStorage, reloadWith, rememberResumeFailure, storiesSince, takeResumeFailure } from './save/persist'
-import { showWelcome, type WelcomeView } from './ui/welcome'
+import type { BootPlan } from './save/boot'
+import { SavePersistence, reloadWith, rememberResumeFailure } from './save/persist'
+import { bootSaves, randomSeed, type StartEnv } from './save/startup'
+import { showBootError } from './ui/bootError'
 import { renameStillValid } from './ui/nameEdit'
 import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, type FateBeat } from './ui/fate'
 import { FatePicker, showFateEnd } from './ui/fatePanels'
@@ -178,7 +177,6 @@ const NAME_HINT = "Click a star's name to make it yours"
 const YOUR_STARS_REFRESH_MS = 500
 const MISS_GRACE_MS = 500
 const FOLLOW_CLICK_HINT = 'Esc stops following'
-const RESUME_FAILED_NOTICE = 'That saved universe could not be resumed · it began again from the same seed'
 
 interface SelectionSnapshot {
   star: number | null
@@ -186,7 +184,6 @@ interface SelectionSnapshot {
   following: boolean
   galaxy: number | null
 }
-const RANDOM_SEED_RANGE = 4294967296
 const PLANET_COUNT_INTERVAL_MS = 1000
 const PROBE_SETTLE_MS = 500
 
@@ -246,14 +243,7 @@ function runBench(): void {
   }
 }
 
-interface StartEnv {
-  store: SaveStore | null
-  notice: string | null
-}
 
-function randomSeed(): number {
-  return (Math.random() * RANDOM_SEED_RANGE) >>> 0
-}
 
 function start(plan: BootPlan, env: StartEnv): void {
   const seed = plan.kind === 'resume' ? plan.record.seed : plan.seed
@@ -305,6 +295,8 @@ function start(plan: BootPlan, env: StartEnv): void {
       milestones: milestones.exportState(),
       toasts: toastPolicy.exportState(),
       rogueCauses: rogueCauses.exportState(),
+      heartTitles: heartTitles.exportState(),
+      haloPairs: haloPairs.exportState(),
       view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following },
     }),
     isHabitable: (id) => (habitability.get(id)?.habitable ?? 0) > 0,
@@ -591,7 +583,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     }
     return centralHoleFacts(frame, galaxy, live.nonHoleMass, fullRule)
   }
-  const haloPairs = new HaloPairs()
+  const haloPairs = new HaloPairs(plan.kind === 'resume' ? plan.record.page.haloPairs : undefined)
   let chronicle = new GalaxyChronicle()
   let chronicleRev = 0
   const galaxyFirsts = new GalaxyFirstToasts(storage)
@@ -927,7 +919,7 @@ let lastCameraSig = ''
   const systemAround = (starId: number): SystemSpec => hostSpecOf(systemIdOfBody(starId), starId)
   const hostAt = (frame: FrameData, index: number): SystemSpec => hostSpecOf(hostSystemId(frame, index), frame.id[index])
 
-  const heartTitles = new HeartTitles()
+  const heartTitles = new HeartTitles(plan.kind === 'resume' ? plan.record.page.heartTitles : undefined)
   const heartTitleOf = (holeId: number): string | null => {
     const galaxy = galaxies.list.find((g) => g.members.has(holeId))
     if (galaxy === undefined || galaxy.name === '') {
@@ -3245,52 +3237,4 @@ let lastCameraSig = ''
   requestAnimationFrame(tick)
 }
 
-async function boot(): Promise<void> {
-  const search = location.search
-  const defaults = configUniverseDefaults()
-  const failure = takeResumeFailure()
-  if (failure !== null) {
-    start({ kind: 'fresh', seed: failure.seed, options: failure.options }, { store: await openSaveStore(), notice: RESUME_FAILED_NOTICE })
-    return
-  }
-  const params = parseParams(search, randomSeed)
-  const options = optionsFromSearch(search, defaults)
-  const store = await openSaveStore()
-  const offer = saveOffer(search, readIndex(localIndexStorage()), defaults)
-  if (offer === null) {
-    start({ kind: 'fresh', seed: params.seed, options }, { store, notice: null })
-    return
-  }
-  const loadable = isLoadable(offer)
-  const stored = loadable && store !== null ? await store.get(offer.key).catch(() => undefined) : undefined
-  const record = stored !== undefined && isReadableRecord(stored) ? stored : undefined
-  if (loadable && record !== undefined) {
-    const note = awayNote({
-      nowMs: Date.now(),
-      savedAt: record.savedAt,
-      summary: record.summary,
-      tally: record.page.away,
-      stories: storiesSince(record.page.names, record.page.lastSeen.simTime),
-      savedSpeed: record.page.view.speed,
-    })
-    const choice = await showWelcome(requireElement('ui'), { heading: note.heading, lines: note.lines, canContinue: true, seed: offer.seed })
-    if (choice === 'continue') {
-      start({ kind: 'resume', record }, { store, notice: null })
-      return
-    }
-    start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: null })
-    return
-  }
-  const lines = loadable
-    ? ['This saved universe could not be read.']
-    : ['This universe was made by an earlier version of Life-Born and cannot be reopened.']
-  const view: WelcomeView = { heading: 'Welcome back', lines, canContinue: false, seed: offer.seed }
-  const choice = await showWelcome(requireElement('ui'), view)
-  if (choice === 'again') {
-    start({ kind: 'fresh', seed: offer.seed, options: offer.options }, { store, notice: null })
-    return
-  }
-  start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: null })
-}
-
-void boot()
+void bootSaves(start).catch(showBootError)

@@ -20,6 +20,7 @@ export interface AwayInput {
   tally: AwayTally
   stories: readonly { name: string; entry: StoryEntry }[]
   savedSpeed?: number
+  leftAt?: number
 }
 
 export interface AwayNote {
@@ -112,6 +113,15 @@ function tallyParts(tally: AwayTally): string[] {
   return parts
 }
 
+function pickUpLine(savedAt: number, leftAt: number | undefined): string {
+  if (leftAt === undefined || leftAt < savedAt) {
+    return 'Picks up from your last save.'
+  }
+  const gap = leftAt - savedAt
+  const span = gap < MINUTE_MS ? `${Math.round(gap / 1000)} s` : durationText(gap)
+  return `Picks up from your last save, ${span} before you left.`
+}
+
 export function awayNote(input: AwayInput): AwayNote {
   const { summary, tally, stories } = input
   const lines = [universeLine(summary)]
@@ -123,7 +133,8 @@ export function awayNote(input: AwayInput): AwayNote {
     const passed = formatYears(yearsOf(summary.simTime - tally.sinceSimTime)).toLowerCase()
     lines.push(`While you were away, ${passed} passed · ${parts.join(' · ')}`)
   } else if (stories.length === 0) {
-    lines.push('It waited for you, exactly as you left it.')
+    lines.push('Time stood still while you were away.')
+    lines.push(pickUpLine(input.savedAt, input.leftAt))
   }
   if (input.savedSpeed !== undefined && input.savedSpeed > RESUME_SPEED_MAX) {
     lines.push(`It resumes at ${DEFAULT_SPEED}×, not the ${input.savedSpeed}× you left it at.`)

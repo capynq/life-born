@@ -3,6 +3,8 @@ import type { Fate } from '../features/fate'
 import type { NameBookState } from '../names/book'
 import { hash32 } from '../sim/rng'
 import type { GalaxyChronicleState } from '../galaxies/chronicle'
+import type { HaloPairsState } from '../galaxies/haloPairs'
+import type { HeartTitlesState } from '../galaxies/heartLatch'
 import type { GalaxyTrackerState } from '../galaxies/tracker'
 import type { FeedLogState } from '../ui/feedPolicy'
 import type { MilestonesState } from '../ui/milestones'
@@ -109,6 +111,8 @@ export interface PageState {
   lastSeen: { steps: number; simTime: number; wallMs: number }
   view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean }
   chronicle?: GalaxyChronicleState
+  heartTitles?: HeartTitlesState
+  haloPairs?: HaloPairsState
 }
 
 export interface SaveRecord extends SaveIndexEntry {

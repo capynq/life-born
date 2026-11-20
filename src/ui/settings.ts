@@ -34,6 +34,9 @@ export interface StatsControl {
 export type Toggle = StatsControl
 
 const QUIET_TIP = 'Quiet · Q hides pop-ups; the event log keeps recording and the title cards still show'
+const FORGET_LABEL = 'Forget saved universes'
+const FORGET_ARMED_LABEL = 'Forget all? Click again'
+const FORGET_ARM_MS = 4000
 const AUTOSAVE_TIP = 'Autosave keeps this universe in this browser, so it can be picked up again on your next visit'
 const NEBULAE_TIP = 'Nebulae · how strong the see-through haze of gas and nebulae is; stars and systems always show through'
 const NEBULAE_LABELS: Record<NebulaeLevel, string> = { off: 'Off', low: 'Low', normal: 'Normal', vivid: 'Vivid' }
@@ -316,9 +319,19 @@ export class SettingsPanel {
     }
     const wrap = element('div', 'settings-save')
     wrap.append(this.row('Autosave', group), element('div', 'settings-note', saves.status()))
-    const forget = element('button', 'btn-text', 'Forget saved universes')
+    const forget = element('button', 'btn-text', FORGET_LABEL)
     forget.type = 'button'
+    let armed: number | null = null
     forget.addEventListener('click', () => {
+      if (armed === null) {
+        forget.textContent = FORGET_ARMED_LABEL
+        armed = window.setTimeout(() => {
+          armed = null
+          forget.textContent = FORGET_LABEL
+        }, FORGET_ARM_MS)
+        return
+      }
+      window.clearTimeout(armed)
       saves.forget()
       this.render()
     })

@@ -7,6 +7,8 @@ export interface WelcomeView {
   seed: number
 }
 
+export const NEW_BANG_NOTE = 'Your current universe stays saved; reopen it with its link.'
+
 export type WelcomeChoice = 'continue' | 'new' | 'again'
 
 export interface WelcomeButtons {
@@ -44,7 +46,7 @@ export function showWelcome(parent: HTMLElement, view: WelcomeView): Promise<Wel
     const secondary = element('button', 'btn-text', buttons.secondary.label)
     secondary.type = 'button'
     actions.append(primary, secondary)
-    panel.append(head, body, actions)
+    panel.append(head, body, actions, element('p', 'welcome-note', NEW_BANG_NOTE))
     scrim.append(panel)
     parent.append(scrim)
 
