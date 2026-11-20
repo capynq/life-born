@@ -3,6 +3,7 @@ import type { BodyView } from '../render/view'
 import type { CameraReadout } from '../ui/devReadouts'
 import type { SystemSpec } from '../systems/types'
 import type { BookChange } from '../names/book'
+import type { CloseBody, Stop } from '../render/closeup'
 import type { Message } from '../ui/messages'
 import type { FrameData } from '../worker/protocol'
 
@@ -104,4 +105,24 @@ export interface OpeningPort {
   maxZoom(): number
   lastTouchAt(): number
   flyPlace(x: number, y: number, reason: string, time: number | undefined, zoom: number): void
+}
+
+export interface CrumbPort {
+  starId(): number | null
+  planet(): PlanetSelection | null
+  galaxyUid(): number | undefined
+  galaxyNameOfSelection(): string | null
+  galaxyOfStarUid(starId: number): number | undefined
+  galaxyOfStarName(starId: number): string | null
+  bodyTitle(starId: number): string
+  moonName(starId: number, planetIndex: number, moonIndex: number): string | null
+  planetName(): string
+  stop(): Stop
+  resetView(): void
+  selectGalaxy(uid: number): void
+  dive(): void
+  selectStar(id: number): void
+  selectPlanet(starId: number, planetIndex: number, name: string): void
+  closeInto(body: CloseBody): void
+  leaveTo(to: 'system'): void
 }

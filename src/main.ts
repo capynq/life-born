@@ -55,10 +55,11 @@ import { attachInput, ignoresKeyAfterBang, startsUniverse } from './ui/input'
 import { FloatingPanels, RunPause } from './ui/panels'
 import { parseParams, parseThreads, syncSeedUrl } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
-import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
+import { Breadcrumb, breadcrumbParts } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
 import { runLab } from './app/labs'
-import type { DevPorts } from './app/ports'
+import type { CrumbPort, DevPorts } from './app/ports'
+import { crumbAct, crumbSourceOf, pushSpeed, updateHud } from './app/hudWiring'
 import { installDevHooks } from './dev/hooks'
 import { requireCanvas, requireElement } from './ui/dom'
 import { effectsFor, FAST_EFFECT_SPEED, MEMORY_S, type EffectContext } from './render/effects'
@@ -263,7 +264,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const lag = new SpeedLag()
   let showDarkMatter = false
   const syncSpeed = (): void => {
-    client.setSpeed(speed.speed)
+    pushSpeed(client, speed)
   }
   syncSpeed()
   if (params.autobang) {
@@ -430,7 +431,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   }, tips)
   const tooltip = new BodyTooltip(tips)
   const breadcrumb = new Breadcrumb(ui, (level) => {
-    onCrumb(level)
+    crumbAct(crumbPort, level)
   })
   const titleCard = new TitleCard(ui)
   const toastDisplay = new Toasts(ui)
@@ -859,23 +860,6 @@ let lastCameraSig = ''
     return namedHoverText({ name: displayName(rec), tag: systemOfStar(params.seed, rec.origin).designation }, base)
   }
 
-  const crumbSource = (): CrumbSource => {
-    const starId = selection.id
-    if (starId === null) {
-      return { galaxy: galaxySel !== null && galaxySel.name !== '' ? galaxySel.name : null, star: null, planet: null, moon: null }
-    }
-    const moon =
-      planetSel !== null && planetSel.moon !== null
-        ? systemAround(starId).planets[planetSel.index]?.moons[planetSel.moon]?.name ?? null
-        : null
-    return {
-      galaxy: galaxyOfStar(starId)?.name ?? null,
-      star: naming.bodyTitle(starId),
-      planet: planetSel === null ? null : currentPlanetName(),
-      moon,
-    }
-  }
-
   client.onFeed = (records: readonly FeedRecord[]) => {
     persist.noteFeed(records)
     naming.noteFeed(records)
@@ -885,37 +869,38 @@ let lastCameraSig = ''
   client.onSave = (save) => persist.onSave(save)
   persist.bindPageEvents()
 
-  const onCrumb = (level: CrumbLevel): void => {
-    if (level === 'universe') {
+  const crumbPort: CrumbPort = {
+    starId: () => selection.id,
+    planet: () => planetSel,
+    galaxyUid: () => galaxySel?.uid,
+    galaxyNameOfSelection: () => (galaxySel !== null && galaxySel.name !== '' ? galaxySel.name : null),
+    galaxyOfStarUid: (starId) => galaxyOfStar(starId)?.uid,
+    galaxyOfStarName: (starId) => galaxyOfStar(starId)?.name ?? null,
+    bodyTitle: (starId) => naming.bodyTitle(starId),
+    moonName: (starId, planetIndex, moonIndex) => systemAround(starId).planets[planetIndex]?.moons[moonIndex]?.name ?? null,
+    planetName: () => currentPlanetName(),
+    stop: () => currentStop(),
+    resetView: () => {
       resetView()
-      return
-    }
-    if (level === 'galaxy') {
-      const uid = galaxySel?.uid ?? (selection.id === null ? undefined : galaxyOfStar(selection.id)?.uid)
-      if (uid !== undefined) {
-        selectGalaxyUid(uid)
-        dive()
-      }
-      return
-    }
-    const starId = selection.id
-    if (starId === null) {
-      return
-    }
-    const stop = currentStop()
-    const action = crumbAction(level, { inClose: stop === 'close', fromMoon: planetSel !== null && planetSel.moon !== null && stop === 'close' })
-    if (action === 'toSystem') {
-      leaveTo('system')
-    } else if (action === 'toPlanetClose' && planetSel !== null) {
-      const planetIndex = planetSel.index
-      selectPlanet(starId, planetIndex, planetSel.name)
-      closeInto({ starId, planetIndex, moonIndex: null })
-    } else if (level === 'star') {
-      selectStar(starId)
+    },
+    selectGalaxy: (uid) => {
+      selectGalaxyUid(uid)
+    },
+    dive: () => {
       dive()
-    } else if (level === 'planet' && planetSel !== null) {
-      selectPlanet(starId, planetSel.index, planetSel.name)
-    }
+    },
+    selectStar: (id) => {
+      selectStar(id)
+    },
+    selectPlanet: (starId, planetIndex, name) => {
+      selectPlanet(starId, planetIndex, name)
+    },
+    closeInto: (body) => {
+      closeInto(body)
+    },
+    leaveTo: (to) => {
+      leaveTo(to)
+    },
   }
 
   const followKept = (): boolean => selection.following || (galaxySel?.following ?? false)
@@ -2617,51 +2602,55 @@ let lastCameraSig = ''
       toasts.push(toastPolicy.onPairs(client.latest))
     }
     presenter.present(scene.fb, scene.bloom, scene.activeClouds())
-    hud.update({
-      planetCount,
-      moonCount,
-      rogueCount,
-      habitableCount: habitability.habitableTotal,
-      galaxyCount: galaxies.list.length,
-      time: state.time,
-      epoch,
-      count: frame ? frame.count : 0,
-      dustCount: frame ? frame.dustCount : 0,
-      dustCap: frame ? frame.dustCap : 0,
-      starCount,
-      remnantCount: census.remnants,
-      speed: speed.speed,
-      effectiveSpeed: frame ? frame.effectiveSpeed : 0,
-      fps,
-      stepMs: client.stats.stepMs,
-      darkMatter: showDarkMatter,
-      scale: cosmicOn && frame ? frame.scale : undefined,
-      scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
-      ended: fateEnd.ended,
-    })
-    const lagReading = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at)
-    if (feed.unread > 0) {
-      milestones.notify('logBadge', at)
-    }
-    if (milestones.takePulse() !== null) {
-      controls.pulseNextWorld()
-    }
-    controls.setFeedBadge(quietOn ? 0 : feed.unread)
-    calendar.update(feed.log.entries, clockOf(frame), (entry) => (entry.subject.kind === 'galaxy' && entry.subject.uid !== undefined ? chronicle.view(entry.subject.uid)?.name : undefined), at)
-    controls.update({
-      calendarOpen: calendar.isOpen,
-      dormant: !frame || frame.epoch === 'singularity',
-      speed: speed.effective,
-      effective: frame ? frame.effectiveSpeed : 0,
-      lagging: lagReading.lagging,
-      paused: speed.paused,
-      darkMatter: showDarkMatter,
-      planetOverlay: overlayPrefs.enabled,
-      canSlower: speed.canSlower,
-      canFaster: speed.canFaster,
-      canDive: selectedStarIndex() >= 0 || galaxySel !== null,
-      canNext: nextHold.update(habitability.habitableTotal, at),
-      ended: fateEnd.ended,
+    updateHud({
+      at,
+      stats: {
+        planetCount,
+        moonCount,
+        rogueCount,
+        habitableCount: habitability.habitableTotal,
+        galaxyCount: galaxies.list.length,
+        time: state.time,
+        epoch,
+        count: frame ? frame.count : 0,
+        dustCount: frame ? frame.dustCount : 0,
+        dustCap: frame ? frame.dustCap : 0,
+        starCount,
+        remnantCount: census.remnants,
+        speed: speed.speed,
+        effectiveSpeed: frame ? frame.effectiveSpeed : 0,
+        fps,
+        stepMs: client.stats.stepMs,
+        darkMatter: showDarkMatter,
+        scale: cosmicOn && frame ? frame.scale : undefined,
+        scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
+        ended: fateEnd.ended,
+      },
+      hud,
+      feed,
+      quiet: quietOn,
+      lag,
+      lagSpeed: frame && !speed.paused ? speed.speed : 0,
+      lagEffective: frame ? frame.effectiveSpeed : 0,
+      milestones,
+      controls,
+      calendar,
+      calendarClock: clockOf(frame),
+      calendarName: (entry) => (entry.subject.kind === 'galaxy' && entry.subject.uid !== undefined ? chronicle.view(entry.subject.uid)?.name : undefined),
+      nextHold,
+      habitableTotal: habitability.habitableTotal,
+      controlsState: {
+        dormant: !frame || frame.epoch === 'singularity',
+        speed: speed.effective,
+        effective: frame ? frame.effectiveSpeed : 0,
+        paused: speed.paused,
+        darkMatter: showDarkMatter,
+        planetOverlay: overlayPrefs.enabled,
+        canSlower: speed.canSlower,
+        canFaster: speed.canFaster,
+        canDive: selectedStarIndex() >= 0 || galaxySel !== null,
+        ended: fateEnd.ended,
+      },
     })
     if (feed.isOpen) {
       milestones.markDone('log')
@@ -2677,7 +2666,7 @@ let lastCameraSig = ''
     milestones.notify('tick', at)
     titleCard.setCompact(currentStop() !== 'system')
     titleCard.update(at)
-    breadcrumb.update(breadcrumbParts(crumbSource()))
+    breadcrumb.update(breadcrumbParts(crumbSourceOf(crumbPort)))
     hints.show(quietOn ? null : (milestones.line ?? darkLine ?? onboarding.lineAt(at)))
     fatePicker?.setVisible(epoch === 'singularity')
 
