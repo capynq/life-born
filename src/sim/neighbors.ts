@@ -5,6 +5,34 @@ const EMPTY = -1
 const HASH_MUL_X = 0x9e3779b1
 const HASH_MUL_Y = 0x85ebca6b
 
+/* Relative margin on squared distances: outside it the squared test agrees with Math.hypot(dx, dy) < radius, inside it the hypot decides, so callers keep their exact answers. */
+const NEAR_EDGE = 1e-9
+
+export function inside(dx: number, dy: number, radius: number): boolean {
+  const d2 = dx * dx + dy * dy
+  const r2 = radius * radius
+  if (d2 < r2 * (1 - NEAR_EDGE)) {
+    return true
+  }
+  if (d2 > r2 * (1 + NEAR_EDGE)) {
+    return false
+  }
+  return Math.hypot(dx, dy) < radius
+}
+
+/* Sorts out[from, to) ascending in place; the lists are a few neighbours long. */
+function sortRange(out: Int32Array, from: number, to: number): void {
+  for (let p = from + 1; p < to; p++) {
+    const v = out[p]
+    let q = p - 1
+    while (q >= from && out[q] > v) {
+      out[q + 1] = out[q]
+      q--
+    }
+    out[q + 1] = v
+  }
+}
+
 function cellHash(cx: number, cy: number): number {
   const h = Math.imul(cx | 0, HASH_MUL_X) ^ Math.imul(cy | 0, HASH_MUL_Y)
   return h ^ (h >>> 15)
@@ -79,6 +107,10 @@ export class CellGrid {
     return this.wrapN === 0 ? Math.floor(y / this.cell) : wrapIndex(Math.floor((y - this.originY) * this.wrapInverse), this.wrapN)
   }
 
+  within(b: Bodies, j: number, x: number, y: number, radius: number): boolean {
+    return this.size === 0 ? inside(b.x[j] - x, b.y[j] - y, radius) : inside(wrapDelta(b.x[j] - x, this.size), wrapDelta(b.y[j] - y, this.size), radius)
+  }
+
   separation(b: Bodies, j: number, x: number, y: number): number {
     return this.size === 0 ? Math.hypot(b.x[j] - x, b.y[j] - y) : Math.hypot(wrapDelta(b.x[j] - x, this.size), wrapDelta(b.y[j] - y, this.size))
   }
@@ -122,7 +154,7 @@ export class CellGrid {
 
 export type MassGrid = CellGrid
 
-let memberScratch = new Int32Array(256)
+let memberScratch: Int32Array = new Int32Array(256)
 
 export function buildMassGrid(b: Bodies, kind: number, cell: number, period: Period | null = null): MassGrid {
   return new CellGrid(b, (i) => b.kind[i] === kind, cell, period)
@@ -140,7 +172,7 @@ export function massWithin(grid: MassGrid, b: Bodies, x: number, y: number, radi
       }
       for (let p = grid.starts[c]; p < grid.starts[c + 1]; p++) {
         const j = grid.members[p]
-        if (grid.separation(b, j, x, y) < radius) {
+        if (grid.within(b, j, x, y, radius)) {
           total += b.mass[j]
         }
       }
@@ -149,10 +181,12 @@ export function massWithin(grid: MassGrid, b: Bodies, x: number, y: number, radi
   return total
 }
 
-export function membersWithin(grid: MassGrid, b: Bodies, x: number, y: number, radius: number): Int32Array {
+/* Writes the grid members within `radius` of (x, y) to out[from, ...) in ascending index order and returns the end; `out` is grown (and returned through `grow`) when full. */
+export function membersInto(grid: MassGrid, b: Bodies, x: number, y: number, radius: number, out: Int32Array, from: number, grow: (out: Int32Array) => void): number {
   const cx = grid.colOf(x)
   const cy = grid.rowOf(y)
-  let count = 0
+  let buffer = out
+  let end = from
   for (let dx = -1; dx <= 1; dx++) {
     for (let dy = -1; dy <= 1; dy++) {
       const c = grid.cellAt(cx + dx, cy + dy)
@@ -161,20 +195,27 @@ export function membersWithin(grid: MassGrid, b: Bodies, x: number, y: number, r
       }
       for (let p = grid.starts[c]; p < grid.starts[c + 1]; p++) {
         const j = grid.members[p]
-        if (grid.separation(b, j, x, y) < radius) {
-          if (count === memberScratch.length) {
-            const grown = new Int32Array(memberScratch.length * 2)
-            grown.set(memberScratch)
-            memberScratch = grown
+        if (grid.within(b, j, x, y, radius)) {
+          if (end === buffer.length) {
+            const grown = new Int32Array(buffer.length * 2)
+            grown.set(buffer)
+            buffer = grown
+            grow(buffer)
           }
-          memberScratch[count++] = j
+          buffer[end++] = j
         }
       }
     }
   }
-  const found = memberScratch.slice(0, count)
-  found.sort()
-  return found
+  sortRange(buffer, from, end)
+  return end
+}
+
+export function membersWithin(grid: MassGrid, b: Bodies, x: number, y: number, radius: number): Int32Array {
+  const count = membersInto(grid, b, x, y, radius, memberScratch, 0, (grown) => {
+    memberScratch = grown
+  })
+  return memberScratch.slice(0, count)
 }
 
 export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance: number, period: Period | null = null): Uint32Array {
@@ -184,8 +225,10 @@ export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance
   let len = 0
   for (let k = 0; k < grid.ascending.length; k++) {
     const i = grid.ascending[k]
-    const cx = grid.colOf(b.x[i])
-    const cy = grid.rowOf(b.y[i])
+    const xi = b.x[i]
+    const yi = b.y[i]
+    const cx = grid.colOf(xi)
+    const cy = grid.rowOf(yi)
     let count = 0
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
@@ -195,7 +238,7 @@ export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance
         }
         for (let p = grid.starts[c]; p < grid.starts[c + 1]; p++) {
           const j = grid.members[p]
-          if (j > i && grid.separation(b, j, b.x[i], b.y[i]) < distance) {
+          if (j > i && grid.within(b, j, xi, yi, distance)) {
             if (count === found.length) {
               const grown = new Int32Array(found.length * 2)
               grown.set(found)
@@ -206,7 +249,7 @@ export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance
         }
       }
     }
-    found.subarray(0, count).sort()
+    sortRange(found, 0, count)
     if (len + 2 * count > out.length) {
       const grown = new Uint32Array(Math.max(out.length * 2, len + 2 * count))
       grown.set(out.subarray(0, len))

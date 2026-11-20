@@ -33,6 +33,10 @@ export interface SharedTreeArrays {
   nodeCY: Float64Array
   sortedE: Float64Array
   nodeE: Float64Array
+  freeX: Float64Array
+  freeY: Float64Array
+  freeE: Float64Array
+  freeIndex: Int32Array
 }
 
 export interface PeriodicBox {
@@ -144,6 +148,11 @@ export class BarnesHutGravity implements GravitySolver {
   private sortedY: Float64Array = new Float64Array(0)
   private sortedM: Float64Array = new Float64Array(0)
   private sortedE: Float64Array = new Float64Array(0)
+  /* massless receivers staged for the helper threads: position, softening and body index */
+  private freeX: Float64Array = new Float64Array(0)
+  private freeY: Float64Array = new Float64Array(0)
+  private freeE: Float64Array = new Float64Array(0)
+  private freeIndex: Int32Array = new Int32Array(0)
   /* Softening by kind: ε² per body kind, a pair softened by the larger ε² of the two (Newton's third law holds) and a node term by the larger of the receiver's ε² and the node's mass-weighted mean ε². A receiver at the table's largest ε² (`top`) sees that ε² in every term and runs the scalar loops. */
   private kindEps2: Float64Array | null = null
   private mixed = false
@@ -181,7 +190,15 @@ export class BarnesHutGravity implements GravitySolver {
       this.outAx = sharedFloat64(SHARED_BODY_CAPACITY)
       this.outAy = sharedFloat64(SHARED_BODY_CAPACITY)
       this.dueBuffer = sharedUint8(SHARED_BODY_CAPACITY)
+      this.freeX = sharedFloat64(SHARED_BODY_CAPACITY)
+      this.freeY = sharedFloat64(SHARED_BODY_CAPACITY)
+      this.freeE = sharedFloat64(SHARED_BODY_CAPACITY)
+      this.freeIndex = sharedInt32(SHARED_BODY_CAPACITY)
     }
+  }
+
+  get leafTotal(): number {
+    return this.leafCount
   }
 
   leafBounds(parts: number, out: Int32Array): Int32Array {
@@ -215,6 +232,10 @@ export class BarnesHutGravity implements GravitySolver {
       nodeCY: this.nodeCY,
       sortedE: this.sortedE,
       nodeE: this.nodeE,
+      freeX: this.freeX,
+      freeY: this.freeY,
+      freeE: this.freeE,
+      freeIndex: this.freeIndex,
     }
     return { theta: this.theta, quadrupole: this.quadrupole, leafSize: this.leafSize, tree, outAx: this.outAx, outAy: this.outAy, due: this.dueBuffer }
   }
@@ -242,6 +263,10 @@ export class BarnesHutGravity implements GravitySolver {
     this.nodeCY = t.nodeCY
     this.sortedE = t.sortedE
     this.nodeE = t.nodeE
+    this.freeX = t.freeX
+    this.freeY = t.freeY
+    this.freeE = t.freeE
+    this.freeIndex = t.freeIndex
     this.nodeCapacity = t.nodeX.length
     this.bodyCapacity = t.sortedX.length
     this.outAx = view.outAx
@@ -274,6 +299,10 @@ export class BarnesHutGravity implements GravitySolver {
       t.nodeCY === this.nodeCY &&
       t.sortedE === this.sortedE &&
       t.nodeE === this.nodeE &&
+      t.freeX === this.freeX &&
+      t.freeY === this.freeY &&
+      t.freeE === this.freeE &&
+      t.freeIndex === this.freeIndex &&
       view.outAx === this.outAx &&
       view.outAy === this.outAy &&
       view.due === this.dueBuffer
@@ -326,6 +355,20 @@ export class BarnesHutGravity implements GravitySolver {
       return
     }
     this.solveLeaves(from, to, G, eps2, ax, ay)
+  }
+
+  /* Massless receivers [from, to) of the staged list, each walked alone exactly as the main thread would, written to ax/ay at its body index. */
+  solveFree(from: number, to: number, G: number, ax: Float64Array, ay: Float64Array): void {
+    for (let f = from; f < to; f++) {
+      const xi = this.freeX[f]
+      const yi = this.freeY[f]
+      this.walk(xi, xi, yi, yi)
+      this.gather()
+      this.accumulate(xi, yi, -1, G, this.freeE[f])
+      const i = this.freeIndex[f]
+      ax[i] = this.accX
+      ay[i] = this.accY
+    }
   }
 
   private stageDue(n: number, mask: Uint8Array): void {
@@ -773,8 +816,23 @@ export class BarnesHutGravity implements GravitySolver {
     }
     const eps2 = softening * softening
     const order = this.orderA
+    const table = this.mixed ? this.kindEps2 : null
+    let freeDone = false
     if (this.grouped) {
-      if (this.pool !== null && m >= this.parallelMinMassive && n <= this.outAx.length && this.pool.run(this, G, eps2)) {
+      const pooling = this.pool !== null && m >= this.parallelMinMassive && n <= this.outAx.length
+      let free = 0
+      if (pooling) {
+        for (let i = 0; i < n; i++) {
+          if (!(mass[i] > 0)) {
+            this.freeX[free] = x[i]
+            this.freeY[free] = y[i]
+            this.freeE[free] = table === null ? eps2 : table[b.kind[i]]
+            this.freeIndex[free] = i
+            free++
+          }
+        }
+      }
+      if (pooling && this.pool !== null && this.pool.run(this, G, eps2, false, free)) {
         const outAx = this.outAx
         const outAy = this.outAy
         let interactions = 0
@@ -783,6 +841,12 @@ export class BarnesHutGravity implements GravitySolver {
           ax[i] = outAx[i]
           ay[i] = outAy[i]
         }
+        for (let f = 0; f < free; f++) {
+          const i = this.freeIndex[f]
+          ax[i] = outAx[i]
+          ay[i] = outAy[i]
+        }
+        freeDone = true
         for (let l = 0; l < this.leafCount; l++) {
           interactions += this.leafCost[l]
         }
@@ -796,7 +860,9 @@ export class BarnesHutGravity implements GravitySolver {
         this.lastInteractions += this.solveGroup(p, p + 1, G, eps2, ax, ay, order, null)
       }
     }
-    const table = this.mixed ? this.kindEps2 : null
+    if (freeDone) {
+      return
+    }
     for (let i = 0; i < n; i++) {
       if (!(mass[i] > 0)) {
         this.walk(x[i], x[i], y[i], y[i])

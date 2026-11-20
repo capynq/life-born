@@ -9,6 +9,21 @@ const KEY_SCALE = 2 ** 26
 const FORWARD_NEIGHBOURS = [1, -1, 1, 0, 1, 1, 0, 1]
 const COUNTING_SLACK = 16384
 
+/* Relative margin on squared distances: clear of it the squared test agrees with Math.hypot(dx, dy) < reach, and near the edge the hypot itself decides, so the answer is exactly the hypot's. */
+const NEAR_EDGE = 1e-9
+
+function within(dx: number, dy: number, reach: number): boolean {
+  const d2 = dx * dx + dy * dy
+  const r2 = reach * reach
+  if (d2 < r2 * (1 - NEAR_EDGE)) {
+    return true
+  }
+  if (d2 > r2 * (1 + NEAR_EDGE)) {
+    return false
+  }
+  return Math.hypot(dx, dy) < reach
+}
+
 export function overlaps(b: Bodies, i: number, j: number): boolean {
   const dx = b.x[i] - b.x[j]
   const dy = b.y[i] - b.y[j]
@@ -16,7 +31,7 @@ export function overlaps(b: Bodies, i: number, j: number): boolean {
   if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) {
     return false
   }
-  return Math.hypot(dx, dy) < reach
+  return within(dx, dy, reach)
 }
 
 export function overlapsWrapped(b: Bodies, i: number, j: number, size: number): boolean {
@@ -26,7 +41,7 @@ export function overlapsWrapped(b: Bodies, i: number, j: number, size: number): 
   if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) {
     return false
   }
-  return Math.hypot(dx, dy) < reach
+  return within(dx, dy, reach)
 }
 
 function capacityFor(current: number, needed: number): number {
@@ -71,6 +86,8 @@ export class SpatialHash {
   private keys: Float64Array = new Float64Array(0)
   private pairCount = 0
   private hist: Int32Array = new Int32Array(0)
+  private occupied: Int32Array = new Int32Array(0)
+  private occupiedCount = 0
   private scratch: Uint32Array = new Uint32Array(0)
   private tableMask = 0
   private readonly cellSize: number
@@ -146,7 +163,11 @@ export class SpatialHash {
     }
 
     this.buildTable(smallCount)
-    this.collectSmallPairs(b)
+    if (this.wrapN >= 3) {
+      this.collectWrappedPairs(b)
+    } else {
+      this.collectSmallPairs(b)
+    }
     this.collectBigPairs(b, bigCount)
     return this.sortedPairs()
   }
@@ -231,6 +252,8 @@ export class SpatialHash {
     this.keyY = ensureFloat64(this.keyY, size)
     this.head.fill(EMPTY, 0, size)
     this.tableMask = size - 1
+    this.occupied = ensureInt32(this.occupied, smallCount)
+    this.occupiedCount = 0
     for (let s = 0; s < smallCount; s++) {
       const i = this.smalls[s]
       const cx = this.cellX[i]
@@ -239,10 +262,78 @@ export class SpatialHash {
       while (this.head[slot] !== EMPTY && (this.keyX[slot] !== cx || this.keyY[slot] !== cy)) {
         slot = (slot + 1) & this.tableMask
       }
+      if (this.head[slot] === EMPTY) {
+        this.occupied[this.occupiedCount++] = slot
+      }
       this.keyX[slot] = cx
       this.keyY[slot] = cy
       this.links[i] = this.head[slot]
       this.head[slot] = i
+    }
+  }
+
+  /* cellHead for a cell already inside the wrapped index range */
+  private wrappedHead(cx: number, cy: number): number {
+    const { head, keyX, keyY, tableMask } = this
+    let slot = cellHash(cx, cy) & tableMask
+    for (;;) {
+      const h = head[slot]
+      if (h === EMPTY) {
+        return EMPTY
+      }
+      if (keyX[slot] === cx && keyY[slot] === cy) {
+        return h
+      }
+      slot = (slot + 1) & tableMask
+    }
+  }
+
+  /* Pairs among the cells of a periodic box: each occupied cell against itself and its four forward neighbours, with neighbour indices wrapped by a compare instead of a modulo. The set of pairs is the one collectSmallPairs finds; the order does not matter, since sortedPairs orders them. */
+  private collectWrappedPairs(b: Bodies): void {
+    const n = this.wrapN
+    const size = this.size
+    const { links, keyX, keyY, head, occupied } = this
+    const { x, y, radius } = b
+    for (let o = 0; o < this.occupiedCount; o++) {
+      const slot = occupied[o]
+      const first = head[slot]
+      for (let i = first; i !== EMPTY; i = links[i]) {
+        const xi = x[i]
+        const yi = y[i]
+        const ri = radius[i]
+        for (let j = links[i]; j !== EMPTY; j = links[j]) {
+          const dx = wrapDelta(xi - x[j], size)
+          const dy = wrapDelta(yi - y[j], size)
+          const reach = ri + radius[j]
+          if (Math.abs(dx) < reach && Math.abs(dy) < reach && within(dx, dy, reach)) {
+            this.push(b, i, j)
+          }
+        }
+      }
+      const cx = keyX[slot]
+      const cy = keyY[slot]
+      const right = cx + 1 === n ? 0 : cx + 1
+      const down = cy - 1 < 0 ? n - 1 : cy - 1
+      const up = cy + 1 === n ? 0 : cy + 1
+      for (let f = 0; f < 4; f++) {
+        const neighbour = f === 0 ? this.wrappedHead(right, down) : f === 1 ? this.wrappedHead(right, cy) : f === 2 ? this.wrappedHead(right, up) : this.wrappedHead(cx, up)
+        if (neighbour === EMPTY) {
+          continue
+        }
+        for (let i = first; i !== EMPTY; i = links[i]) {
+          const xi = x[i]
+          const yi = y[i]
+          const ri = radius[i]
+          for (let j = neighbour; j !== EMPTY; j = links[j]) {
+            const dx = wrapDelta(xi - x[j], size)
+            const dy = wrapDelta(yi - y[j], size)
+            const reach = ri + radius[j]
+            if (Math.abs(dx) < reach && Math.abs(dy) < reach && within(dx, dy, reach)) {
+              this.push(b, i, j)
+            }
+          }
+        }
+      }
     }
   }
 

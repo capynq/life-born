@@ -10,6 +10,7 @@ import { displayOffset, displayRadius } from '../systems/display'
 import { systemOfStar } from '../systems/seed'
 import type { PlanetSpec } from '../systems/types'
 import { bodyRoom } from './dustCap'
+import { CellGrid } from '../sim/neighbors'
 
 export type StripCause = 'pass' | 'supernova' | 'merger' | 'swallowed'
 
@@ -370,9 +371,7 @@ function passerCutoff(region: Region, host: number, passer: number, distance: nu
   return distance * STRIP.k * ratio
 }
 
-function cellKey(cx: number, cy: number): string {
-  return `${cx},${cy}`
-}
+let stripScratch = new Int32Array(64)
 
 const stripSystem: System = {
   id: 'planetSystems.strip',
@@ -385,18 +384,10 @@ const stripSystem: System = {
     }
     const { bodies } = region
     const reach = stripReach()
+    const reachClear = reach * reach * (1 + 1e-9)
     const hostIds: number[] = []
-    const cells = new Map<string, number[]>()
+    const cells = new CellGrid(bodies, (i) => MASSIVE_KINDS.includes(bodies.kind[i]), reach)
     for (let i = 0; i < bodies.count; i++) {
-      if (MASSIVE_KINDS.includes(bodies.kind[i])) {
-        const key = cellKey(Math.floor(bodies.x[i] / reach), Math.floor(bodies.y[i] / reach))
-        const bucket = cells.get(key)
-        if (bucket === undefined) {
-          cells.set(key, [i])
-        } else {
-          bucket.push(i)
-        }
-      }
       if (HOST_KINDS.includes(bodies.kind[i]) && recordOf(region, bodies.id[i]) !== undefined) {
         hostIds.push(bodies.id[i])
       }
@@ -409,23 +400,37 @@ const stripSystem: System = {
       }
       let cutoff = Infinity
       let passer = -1
-      const cx = Math.floor(bodies.x[h] / reach)
-      const cy = Math.floor(bodies.y[h] / reach)
-      const candidates: number[] = []
+      const cx = cells.colOf(bodies.x[h])
+      const cy = cells.rowOf(bodies.y[h])
+      let count = 0
       for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
-          const bucket = cells.get(cellKey(cx + dx, cy + dy))
-          if (bucket !== undefined) {
-            candidates.push(...bucket)
+          const c = cells.cellAt(cx + dx, cy + dy)
+          if (c < 0) {
+            continue
+          }
+          for (let p = cells.starts[c]; p < cells.starts[c + 1]; p++) {
+            if (count === stripScratch.length) {
+              const grown = new Int32Array(count * 2)
+              grown.set(stripScratch)
+              stripScratch = grown
+            }
+            stripScratch[count++] = cells.members[p]
           }
         }
       }
-      candidates.sort((a, b) => a - b)
-      for (const j of candidates) {
+      const candidates = stripScratch.subarray(0, count).sort()
+      for (let q = 0; q < count; q++) {
+        const j = candidates[q]
         if (j === h) {
           continue
         }
-        const d = Math.hypot(bodies.x[j] - bodies.x[h], bodies.y[j] - bodies.y[h])
+        const ex = bodies.x[j] - bodies.x[h]
+        const ey = bodies.y[j] - bodies.y[h]
+        if (ex * ex + ey * ey > reachClear) {
+          continue
+        }
+        const d = Math.hypot(ex, ey)
         if (d > reach) {
           continue
         }

@@ -21,13 +21,35 @@ export interface HelperInit {
 
 export const MAX_HELPERS = 9
 export const DEFAULT_SPIN_LIMIT = 0
-export const CTRL = { SEQ: 0, DONE: 1, READY: 2, FAILED: 3, STOP: 4, MODE: 5, CHUNK: 8 } as const
+export const CTRL = { SEQ: 0, DONE: 1, READY: 2, FAILED: 3, STOP: 4, MODE: 5, NEXT: 6, LIMIT: 7, CHUNK: 8, LEAVES: 9 } as const
 export const PARAM = { G: 0, EPS2: 1, PERIODIC: 2, SIZE: 3, CX: 4, CY: 5, MIXED: 6, TOP: 7 } as const
 const PARAM_LENGTH = 8
 const CTRL_LENGTH = CTRL.CHUNK + 2 * MAX_HELPERS
 const START_LIMIT_MS = 10000
 const WAIT_LIMIT_MS = 10000
 const WAIT_SLICE_MS = 200
+/* Leaves are handed out in small chunks from a shared counter, so a thread that wakes late or lands on a slow core takes fewer; each leaf is still solved whole by one thread, so the result does not depend on who solved it. */
+const CHUNKS_PER_THREAD = 8
+
+/* Claims chunks of work from the shared counter until none are left: items below LEAVES are tree leaves, the rest are massless receivers staged by the main thread. */
+export function solveClaimed(ctrl: Int32Array, solver: BarnesHutGravity, G: number, eps2: number, ax: Float64Array, ay: Float64Array, dueMode: boolean): void {
+  const limit = Atomics.load(ctrl, CTRL.LIMIT)
+  const leaves = Atomics.load(ctrl, CTRL.LEAVES)
+  const chunk = Math.max(1, Atomics.load(ctrl, CTRL.CHUNK))
+  for (;;) {
+    const from = Atomics.add(ctrl, CTRL.NEXT, chunk)
+    if (from >= limit) {
+      return
+    }
+    const to = Math.min(limit, from + chunk)
+    if (from < leaves) {
+      solver.solveRange(from, Math.min(to, leaves), G, eps2, ax, ay, dueMode)
+    }
+    if (to > leaves) {
+      solver.solveFree(Math.max(from, leaves) - leaves, to - leaves, G, ax, ay)
+    }
+  }
+}
 
 export function hardwareCores(): number {
   return typeof navigator === 'undefined' ? 2 : (navigator.hardwareConcurrency ?? 2)
@@ -58,7 +80,6 @@ export class GravityPool {
   private alive = true
   private closed = false
   private readonly helpers: number
-  private readonly bounds = new Int32Array(MAX_HELPERS + 2)
   private readonly workers: Worker[]
   private readonly view: SharedView
   private readonly ctrl: Int32Array
@@ -110,7 +131,7 @@ export class GravityPool {
     return Atomics.load(this.ctrl, CTRL.READY) >= this.helpers
   }
 
-  run(solver: BarnesHutGravity, G: number, eps2: number, dueMode = false): boolean {
+  run(solver: BarnesHutGravity, G: number, eps2: number, dueMode = false, free = 0): boolean {
     if (!this.alive || !solver.matches(this.view)) {
       return false
     }
@@ -121,11 +142,11 @@ export class GravityPool {
       return false
     }
     const ctrl = this.ctrl
-    const bounds = solver.leafBounds(this.helpers + 1, this.bounds)
-    for (let j = 0; j < this.helpers; j++) {
-      ctrl[CTRL.CHUNK + 2 * j] = bounds[j + 1]
-      ctrl[CTRL.CHUNK + 2 * j + 1] = bounds[j + 2]
-    }
+    const leaves = solver.leafTotal
+    Atomics.store(ctrl, CTRL.NEXT, 0)
+    Atomics.store(ctrl, CTRL.LEAVES, leaves)
+    Atomics.store(ctrl, CTRL.LIMIT, leaves + free)
+    Atomics.store(ctrl, CTRL.CHUNK, Math.max(1, Math.floor((leaves + free) / ((this.helpers + 1) * CHUNKS_PER_THREAD))))
     const box = solver.periodic
     this.params[PARAM.G] = G
     this.params[PARAM.EPS2] = eps2
@@ -140,7 +161,7 @@ export class GravityPool {
     Atomics.add(ctrl, CTRL.SEQ, 1)
     Atomics.notify(ctrl, CTRL.SEQ)
     this.dispatches++
-    solver.solveRange(bounds[0], bounds[1], G, eps2, this.view.outAx, this.view.outAy, dueMode)
+    solveClaimed(ctrl, solver, G, eps2, this.view.outAx, this.view.outAy, dueMode)
     if (!this.awaitDone() || Atomics.load(ctrl, CTRL.FAILED) !== 0) {
       this.alive = false
       return false
