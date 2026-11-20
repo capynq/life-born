@@ -53,7 +53,7 @@ import { Hud } from './ui/hud'
 import { cameraReadoutOf, type CameraReadout } from './ui/devReadouts'
 import { attachInput, ignoresKeyAfterBang, startsUniverse } from './ui/input'
 import { FloatingPanels, RunPause } from './ui/panels'
-import { parseParams, parseThreads, syncSeedUrl, withSeed } from './ui/params'
+import { parseParams, parseThreads, syncSeedUrl } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
 import { Breadcrumb, breadcrumbParts, crumbAction, type CrumbLevel, type CrumbSource } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
@@ -117,23 +117,20 @@ import { takeCensus } from './ui/census'
 import { Selection, indexOfId, lockFollowBody, retarget } from './ui/selection'
 import { SpeedControl, SpeedLag, resumeSpeed, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
-import { BangFx, SINGULARITY_REACH_ART } from './render/bangFx'
-import { darkAgesLine, firstLightLines, firstLightPose, openingLook, type FirstLightMark } from './render/opening'
+import { SINGULARITY_REACH_ART } from './render/bangFx'
+import { darkAgesLine, firstLightLines, openingLook } from './render/opening'
 import { BIG_BANG, COSMOS_BIG_BANG, FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
 import { displayName, type NameRecord } from './names/book'
 import { Naming } from './app/naming'
 import { universeKey, type UniverseOptions } from './save/format'
 import type { BootPlan } from './save/boot'
-import { SavePersistence, reloadWith, rememberResumeFailure } from './save/persist'
-import { bootSaves, randomSeed, type StartEnv } from './save/startup'
+import { SavePersistence, rememberResumeFailure } from './save/persist'
+import { bootSaves, type StartEnv } from './save/startup'
 import { showBootError } from './ui/bootError'
-import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, type FateBeat } from './ui/fate'
-import { FatePicker, showFateEnd } from './ui/fatePanels'
+import { Opening } from './app/opening'
 
 const FIT_FRACTION = 0.45
-const FIRST_LIGHT_IDLE_S = 10
-const FIRST_LIGHT_ZOOM_IN = 1.25
 const WIND_BUFFER = 256
 const AVOID_REFRESH_MS = 500
 const SINGULARITY_TIP = 'The Singularity · click to begin'
@@ -302,13 +299,44 @@ function start(plan: BootPlan, env: StartEnv): void {
     toasts.hint('Tips off · ? then Show tips again brings them back')
   })
   const fate = options.fate
-  const fatePicker = cosmos
-    ? new FatePicker(ui, fate, tips, (chosen) => {
-        reloadWith(fateSearch(location.search, chosen))
-      })
-    : null
-  const fateDirector = new FateDirector(fate)
-  const fateEnd = new FateEndLatch()
+  const opening = new Opening({
+    ui,
+    tips,
+    cosmos,
+    fate,
+    seed: params.seed,
+    reducedMotion: reducedMotion(),
+    port: {
+      speed: () => speed.speed,
+      setRate: (rate) => {
+        speed.setRate(rate)
+        syncSpeed()
+      },
+      toast: (messages) => {
+        toasts.push(messages)
+      },
+      requestSave: () => {
+        client.requestSave()
+      },
+      galaxyCount: () => galaxies.list.length,
+      singularityAt: () => ({ x: camera.worldToScreenX(0), y: camera.worldToScreenY(0) }),
+      zoom: () => camera.zoom,
+      maxZoom: () => camera.maxZoom,
+      lastTouchAt: () => lastTouchAt,
+      flyPlace: (x, y, reason, time, zoom) => {
+        const from = attachedNow()
+        clearSelection(reason)
+        if (returnPose === null) {
+          rememberReturn()
+        }
+        startFlight({ from, to: { kind: 'place', x, y, scale: scaleAtTime(time) }, zoom, arrive: 'place', swap: null })
+      },
+    },
+  })
+  const bangFx = opening.bang
+  const fatePicker = opening.picker
+  const fateDirector = opening.director
+  const fateEnd = opening.end
   const card = new InfoCard(ui, {
     onRenameStart: () => {
       naming.beginRename()
@@ -405,8 +433,6 @@ function start(plan: BootPlan, env: StartEnv): void {
     onCrumb(level)
   })
   const titleCard = new TitleCard(ui)
-  const bangFx = new BangFx(reducedMotion())
-  bangFx.setCosmos(cosmos)
   const toastDisplay = new Toasts(ui)
   const toasts = observedToasts(
     toastDisplay,
@@ -450,7 +476,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const milestones = new Milestones((kind) => {
     const messages = firstLightLines(kind, cosmos)
     if (messages.length > 0) {
-      toasts.push(messages, flyToFirstLightMark)
+      toasts.push(messages, opening.flyToMark)
     } else {
       titleCard.request(FIRST_BEATS[kind], performance.now())
     }
@@ -646,7 +672,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   const followMemory = new FollowMemory()
   let transferUntil = 0
   let focusScreen: { x: number; y: number } | null = null
-  let firstLight: FirstLightMark | null = null
 let lastTouchAt = -Infinity
 let lastCameraSig = ''
   let quietOn = loadSettings(storage).quiet === true
@@ -685,8 +710,6 @@ let lastCameraSig = ''
   const now = (): number => performance.now()
   const fitZoom = (): number => (Math.min(artW, artH) * FIT_FRACTION) / (COSMIC.radius * world.scale)
   const framing = new ViewFraming(camera, () => galaxies.list, fitZoom, plan.kind === 'resume' ? plan.record.page.view.selectedBody !== null : null)
-  const singularityDistance = (ax: number, ay: number): number =>
-    Math.hypot(ax - camera.worldToScreenX(0), ay - camera.worldToScreenY(0))
 
   let returnPose: ViewPose | null = null
   let returnScale = 1
@@ -1624,21 +1647,6 @@ let lastCameraSig = ''
     startFlight({ from, to: { kind: 'body', body: world }, zoom: familyZoomOf(world), arrive: 'family', swap: null })
   }
 
-  const flyToFirstLight = (x: number, y: number, time?: number): void => {
-    const from = attachedNow()
-    clearSelection('first-light')
-    if (returnPose === null) {
-      rememberReturn()
-    }
-    startFlight({ from, to: { kind: 'place', x, y, scale: scaleAtTime(time) }, zoom: Math.min(camera.maxZoom, camera.zoom * FIRST_LIGHT_ZOOM_IN), arrive: 'place', swap: null })
-  }
-
-  const flyToFirstLightMark = (): void => {
-    if (firstLight !== null) {
-      flyToFirstLight(firstLight.x, firstLight.y)
-    }
-  }
-
   const glideToPlace = (x: number, y: number, reason: string, time?: number): void => {
     const from = attachedNow()
     clearSelection(reason)
@@ -1879,7 +1887,7 @@ let lastCameraSig = ''
       }
       const frame = client.latest
       if (!frame || frame.epoch === 'singularity') {
-        if (singularityDistance(ax, ay) <= SINGULARITY_REACH_ART) {
+        if (opening.singularityDistance(ax, ay) <= SINGULARITY_REACH_ART) {
           bangFx.press(now())
           return
         }
@@ -1972,35 +1980,6 @@ let lastCameraSig = ''
   }
   const endingOfSelection = (): string | undefined => (selection.id === null ? undefined : names.endingOf(selection.id))
 
-  const applyFateBeat = (beat: FateBeat): void => {
-    if (beat.messages.length > 0) {
-      toasts.push(beat.messages)
-    }
-    if (beat.rate !== undefined) {
-      speed.setRate(beat.rate)
-      syncSpeed()
-    }
-  }
-  const showFateEndPanel = (frame: FrameData): void => {
-    const end = frame.fateEnd
-    if (end === null) {
-      return
-    }
-    const census = takeCensus(frame)
-    const stats = fateStatLines(frame.epochTime, census.stars, galaxies.list.length, countPlanets(frame, params.seed))
-    showFateEnd(
-      ui,
-      fateEndView(end),
-      stats,
-      () => {
-        reloadWith(fateSearch(withSeed(location.search, randomSeed()), fate))
-      },
-      () => {
-        fateEnd.lookAround()
-      },
-    )
-  }
-
   const tick = (): void => {
     const at = now()
     const realTime = at / 1000
@@ -2028,7 +2007,7 @@ let lastCameraSig = ''
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
       if (event.type === 'cosmicFate') {
-        applyFateBeat(fateDirector.onEvent(event.kind))
+        opening.onEvent(event.kind)
         continue
       }
       const holeMass = event.type === 'blackHoleCapture' ? massOfBody(event.holeId) : undefined
@@ -2054,10 +2033,7 @@ let lastCameraSig = ''
       } else if (event.type === 'starBorn') {
         onboarding.notify('firstStar', at)
         if (cosmos && !milestones.has('star')) {
-          firstLight = { id: event.id, born: realTime, x: event.x, y: event.y }
-          if (realTime - lastTouchAt >= FIRST_LIGHT_IDLE_S) {
-            flyToFirstLight(event.x, event.y, event.time)
-          }
+          opening.noteFirstStar(event.id, event.x, event.y, event.time, realTime)
         }
         scene.effects.add({
           kind: 'flash',
@@ -2123,14 +2099,7 @@ let lastCameraSig = ''
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
     if (frame !== null) {
-      const cap = fateDirector.onFrame(frame, speed.speed)
-      if (cap !== null) {
-        applyFateBeat(cap)
-      }
-      if (fateEnd.observe(frame.fateEnd)) {
-        client.requestSave()
-        showFateEndPanel(frame)
-      }
+      opening.onFrame(frame)
     }
     const haloRows = frame ? haloRowsOf(frame.halos) : []
     if (frame) {
@@ -2215,7 +2184,7 @@ let lastCameraSig = ''
     const systemAlpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const census = takeCensus(frame)
     const starCount = census.stars
-    const overSingularity = pointer !== null && epoch === 'singularity' && singularityDistance(pointer.x, pointer.y) <= SINGULARITY_REACH_ART
+    const overSingularity = pointer !== null && epoch === 'singularity' && opening.singularityDistance(pointer.x, pointer.y) <= SINGULARITY_REACH_ART
     const showSingularityTip = (): void => {
       if (pointer !== null) {
         tooltip.show(SINGULARITY_TIP, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
@@ -2599,7 +2568,7 @@ let lastCameraSig = ''
     }
     const cosmicAge = frame ? frame.epochTime : 0
     const darkLine = cosmicOn ? darkAgesLine(cosmicAge, milestones.has('star')) : null
-    const firstLightNow = cosmicOn ? firstLightPose(firstLight, realTime, frame, camera.x, camera.y) : null
+    const firstLightNow = cosmicOn ? opening.firstLightAt(realTime, frame, camera.x, camera.y) : null
     const state: SceneState = {
       epoch,
       close: closeScene ?? undefined,

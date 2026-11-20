@@ -92,3 +92,16 @@ export interface NamingPort {
   toast(messages: readonly Message[]): void
   hint(text: string): void
 }
+
+export interface OpeningPort {
+  speed(): number
+  setRate(rate: number): void
+  toast(messages: readonly Message[]): void
+  requestSave(): void
+  galaxyCount(): number
+  singularityAt(): { x: number; y: number }
+  zoom(): number
+  maxZoom(): number
+  lastTouchAt(): number
+  flyPlace(x: number, y: number, reason: string, time: number | undefined, zoom: number): void
+}
