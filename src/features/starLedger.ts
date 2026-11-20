@@ -2,7 +2,7 @@ import type { Region } from '../engine/region'
 import { Kind } from '../sim/bodies'
 import type { Regime } from '../systems/binary'
 
-export type BirthPath = 'pairs' | 'accretion' | 'sweep' | 'grid' | 'jeans' | 'remnant'
+export type BirthPath = 'pairs' | 'accretion' | 'sweep' | 'grid' | 'jeans' | 'remnant' | 'disc'
 export type DeathEnd = 'whiteDwarf' | 'neutronStar' | 'blackHole'
 export type ImpactSource = 'comet' | 'planet' | 'rockyDust'
 
@@ -20,6 +20,7 @@ export interface BirthCounts {
   grid: number
   jeans: number
   remnant: number
+  disc?: number
 }
 
 export interface DeathSite {
@@ -310,7 +311,7 @@ function pruneDeathSites(ledger: StarLedger, now: number): void {
 
 export function noteBirth(region: Region, path: BirthPath, mass: number, x: number, y: number): void {
   const ledger = starLedger(region)
-  ledger.births[path]++
+  ledger.births[path] = (ledger.births[path] ?? 0) + 1
   ledger.birthMasses.push(mass)
   if (ledger.deathSites.length === 0) {
     return

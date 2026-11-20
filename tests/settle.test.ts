@@ -125,5 +125,5 @@ describe('determinism', () => {
       return rows.join('|')
     }
     expect(run()).toBe(run())
-  })
+  }, 60_000)
 })

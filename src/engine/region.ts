@@ -504,7 +504,7 @@ export class Region {
 
   totalEnergy(): number {
     const { G, softening } = this.config
-    let energy = this.bodies.kineticEnergy() + potentialEnergy(this.bodies, G, softening)
+    let energy = this.bodies.kineticEnergy() + potentialEnergy(this.bodies, G, softening, this.solver.kindSoftening ?? null)
     for (const force of this.forces) {
       if (force.potential) {
         energy += force.potential(this)

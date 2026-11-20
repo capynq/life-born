@@ -7,7 +7,7 @@ const LONG = process.env.LONG_GOLDEN === '1'
 const SHORT_STEPS = 9000
 const LONG_STEPS = 36000
 const LEGACY_GOLDEN = 'c87498457357b741'
-const DEFAULT_SEED1_GOLDEN = '015cfd8bb152f3b7'
+const DEFAULT_SEED1_GOLDEN = '0b443371e8279db5'
 
 function bodyHashAfter(seed: number, steps: number, extra: Partial<SimHostOptions> = {}): string {
   const host = new SimHost({ seed, threads: 0, ...extra })

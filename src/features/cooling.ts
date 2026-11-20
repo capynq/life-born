@@ -1,8 +1,8 @@
-import { COOLING, STAR_FORMATION } from '../config'
+import { COOLING, DISCS, STAR_FORMATION } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
-import { dampRelativeVelocity } from '../sim/merge'
+import { dampAlongLine, dampRelativeVelocity } from '../sim/merge'
 import { buildMassGrid, membersWithin, pairsWithin } from '../sim/neighbors'
 import { toNearestImage, wrapDelta, type Period } from '../sim/period'
 import { Kind } from '../sim/bodies'
@@ -112,6 +112,7 @@ function coolPairs(region: Region, dt: number, include: (index: number) => boole
   const minDark = COOLING.minDarkMass
   const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius, period) : null
   const views = haloViews(region)
+  const alongLine = DISCS.coolAlongLine && period !== null
   for (let k = 0; k < pairs.length; k += 2) {
     const i = pairs[k]
     const j = pairs[k + 1]
@@ -127,7 +128,11 @@ function coolPairs(region: Region, dt: number, include: (index: number) => boole
     const w = (1 - r / COOLING.radius) ** 2
     const boost = starburstFactor(region, mx, my)
     const fraction = 1 - Math.exp(-COOLING.rate * boost * w * dt)
-    dampRelativeVelocity(bodies, i, j, fraction)
+    if (alongLine) {
+      dampAlongLine(bodies, i, j, fraction)
+    } else {
+      dampRelativeVelocity(bodies, i, j, fraction)
+    }
   }
 }
 

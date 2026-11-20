@@ -1,4 +1,4 @@
-import { BLACK_HOLE, COSMIC, DUST_CAP, INFLOW, LIMITS, SMBH } from '../config'
+import { BLACK_HOLE, COSMIC, DISCS, DUST_CAP, INFLOW, LIMITS, SMBH } from '../config'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind, radiusFor } from '../sim/bodies'
@@ -384,12 +384,49 @@ function enclosedMass(region: Region, hole: number, reach: number): number {
   return total
 }
 
+export function hostSense(region: Region, hole: number): number {
+  const { bodies } = region
+  const reach = 0.5 * SMBH.rainDistance
+  const reach2 = reach * reach
+  const size = region.period()?.size ?? 0
+  const hx = bodies.x[hole]
+  const hy = bodies.y[hole]
+  let m = 0
+  let sx = 0
+  let sy = 0
+  let px = 0
+  let py = 0
+  let lz = 0
+  for (let j = 0; j < bodies.count; j++) {
+    const kind = bodies.kind[j]
+    if (kind !== Kind.Dust && kind !== Kind.Star) {
+      continue
+    }
+    const dx = size > 0 ? wrapDelta(bodies.x[j] - hx, size) : bodies.x[j] - hx
+    const dy = size > 0 ? wrapDelta(bodies.y[j] - hy, size) : bodies.y[j] - hy
+    if (dx * dx + dy * dy > reach2) {
+      continue
+    }
+    const mj = bodies.mass[j]
+    m += mj
+    sx += mj * dx
+    sy += mj * dy
+    px += mj * bodies.vx[j]
+    py += mj * bodies.vy[j]
+    lz += mj * (dx * bodies.vy[j] - dy * bodies.vx[j])
+  }
+  if (!(m > 0)) {
+    return 1
+  }
+  return lz - (sx * py - sy * px) / m >= 0 ? 1 : -1
+}
+
 function rainAround(region: Region, hole: number, parcels: number): void {
   const { bodies } = region
   const reach = SMBH.rainDistance
   const circular = Math.sqrt((region.config.G * enclosedMass(region, hole, reach)) / reach)
   const inward = INFLOW.boundFactor * circular
-  const sense = region.cosmic === null ? 1 : region.rng.next() < 0.5 ? -1 : 1
+  const sense = region.cosmic === null ? 1 : DISCS.hostRain ? hostSense(region, hole) : region.rng.next() < 0.5 ? -1 : 1
   const swirl = sense * INFLOW.spinFactor * circular
   const hx = bodies.x[hole]
   const hy = bodies.y[hole]

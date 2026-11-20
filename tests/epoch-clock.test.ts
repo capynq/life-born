@@ -31,9 +31,9 @@ function bangedFrame(): { frame: FrameSource; epochTime: number; time: number; s
     region.step()
   }
   const { frame } = host.snapshot()
-  const at = Array.from({ length: frame.count }, (_, i) => i).find((i) => frame.kind[i] === Kind.Star)
+  const at = Array.from({ length: frame.count }, (_, i) => i).find((i) => frame.kind[i] === Kind.Star && systemOfStar(SEED, frame.id[i]).planets.length > 0)
   if (at === undefined) {
-    throw new Error('expected a star after the bang')
+    throw new Error('expected a star with planets after the bang')
   }
   expect(frame.epochTime).toBe(region.epochTime())
   return { frame, epochTime: region.epochTime(), time: region.time, starId: frame.id[at] }

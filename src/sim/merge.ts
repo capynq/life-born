@@ -14,6 +14,27 @@ export function mergeInto(b: Bodies, keep: number, absorb: number): void {
   b.radius[keep] = radiusFor(b.kind[keep] as Kind, total)
 }
 
+/* Damps only the approach speed along the line of centres (j - i): momentum and angular momentum are kept, and rotation and shear are left alone. */
+export function dampAlongLine(b: Bodies, i: number, j: number, fraction: number): void {
+  const total = b.mass[i] + b.mass[j]
+  const rx = b.x[j] - b.x[i]
+  const ry = b.y[j] - b.y[i]
+  const r2 = rx * rx + ry * ry
+  if (!(total > 0) || r2 === 0) {
+    return
+  }
+  const s = ((b.vx[j] - b.vx[i]) * rx + (b.vy[j] - b.vy[i]) * ry) / r2
+  if (s >= 0) {
+    return
+  }
+  const toI = (fraction * b.mass[j]) / total
+  const toJ = (fraction * b.mass[i]) / total
+  b.vx[i] += toI * s * rx
+  b.vy[i] += toI * s * ry
+  b.vx[j] -= toJ * s * rx
+  b.vy[j] -= toJ * s * ry
+}
+
 export function dampRelativeVelocity(b: Bodies, i: number, j: number, fraction: number): void {
   const mi = b.mass[i]
   const mj = b.mass[j]

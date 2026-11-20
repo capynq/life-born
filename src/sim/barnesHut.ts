@@ -31,6 +31,8 @@ export interface SharedTreeArrays {
   order: Int32Array
   nodeCX: Float64Array
   nodeCY: Float64Array
+  sortedE: Float64Array
+  nodeE: Float64Array
 }
 
 export interface PeriodicBox {
@@ -116,6 +118,7 @@ export class BarnesHutGravity implements GravitySolver {
   private nodeOffset: Float64Array = new Float64Array(0)
   private nodeCX: Float64Array = new Float64Array(0)
   private nodeCY: Float64Array = new Float64Array(0)
+  private nodeE: Float64Array = new Float64Array(0)
   private nodeFirst: Int32Array = new Int32Array(0)
   private nodeStart: Int32Array = new Int32Array(0)
   private nodeEnd: Int32Array = new Int32Array(0)
@@ -140,6 +143,11 @@ export class BarnesHutGravity implements GravitySolver {
   private sortedX: Float64Array = new Float64Array(0)
   private sortedY: Float64Array = new Float64Array(0)
   private sortedM: Float64Array = new Float64Array(0)
+  private sortedE: Float64Array = new Float64Array(0)
+  /* Softening by kind: ε² per body kind, a pair softened by the larger ε² of the two (Newton's third law holds) and a node term by the larger of the receiver's ε² and the node's mass-weighted mean ε². A receiver at the table's largest ε² (`top`) sees that ε² in every term and runs the scalar loops. */
+  private kindEps2: Float64Array | null = null
+  private mixed = false
+  private top = 0
   private outAx: Float64Array = new Float64Array(0)
   private outAy: Float64Array = new Float64Array(0)
   private dueBuffer: Uint8Array = new Uint8Array(0)
@@ -151,6 +159,7 @@ export class BarnesHutGravity implements GravitySolver {
   private gatherSxx: Float64Array = new Float64Array(0)
   private gatherSxy: Float64Array = new Float64Array(0)
   private gatherSyy: Float64Array = new Float64Array(0)
+  private gatherE: Float64Array = new Float64Array(0)
 
   private listNodeCount = 0
   private rangeCount = 0
@@ -204,6 +213,8 @@ export class BarnesHutGravity implements GravitySolver {
       order: this.orderA,
       nodeCX: this.nodeCX,
       nodeCY: this.nodeCY,
+      sortedE: this.sortedE,
+      nodeE: this.nodeE,
     }
     return { theta: this.theta, quadrupole: this.quadrupole, leafSize: this.leafSize, tree, outAx: this.outAx, outAy: this.outAy, due: this.dueBuffer }
   }
@@ -229,6 +240,8 @@ export class BarnesHutGravity implements GravitySolver {
     this.orderA = t.order
     this.nodeCX = t.nodeCX
     this.nodeCY = t.nodeCY
+    this.sortedE = t.sortedE
+    this.nodeE = t.nodeE
     this.nodeCapacity = t.nodeX.length
     this.bodyCapacity = t.sortedX.length
     this.outAx = view.outAx
@@ -259,10 +272,41 @@ export class BarnesHutGravity implements GravitySolver {
       t.order === this.orderA &&
       t.nodeCX === this.nodeCX &&
       t.nodeCY === this.nodeCY &&
+      t.sortedE === this.sortedE &&
+      t.nodeE === this.nodeE &&
       view.outAx === this.outAx &&
       view.outAy === this.outAy &&
       view.due === this.dueBuffer
     )
+  }
+
+  get kindSoftening(): Float64Array | null {
+    return this.kindEps2
+  }
+
+  useKindSoftening(eps2ByKind: Float64Array | null): void {
+    this.kindEps2 = eps2ByKind
+    let top = 0
+    if (eps2ByKind !== null) {
+      for (let k = 0; k < eps2ByKind.length; k++) {
+        top = Math.max(top, eps2ByKind[k])
+      }
+    }
+    this.top = top
+  }
+
+  get pairMixed(): boolean {
+    return this.mixed
+  }
+
+  get pairTop(): number {
+    return this.top
+  }
+
+  /* a helper thread's copy of the main solver's softening mode; the per-body ε² arrive in the shared sortedE and nodeE */
+  pairSoftening(mixed: boolean, top: number): void {
+    this.mixed = mixed
+    this.top = top
   }
 
   compute(b: Bodies, G: number, softening: number): void {
@@ -323,12 +367,13 @@ export class BarnesHutGravity implements GravitySolver {
         this.solveLeavesDue(0, this.leafCount, G, eps2, ax, ay, due)
       }
     }
+    const table = this.mixed ? this.kindEps2 : null
     for (let i = 0; i < n; i++) {
       if (due[i] !== 0 && !(mass[i] > 0)) {
         this.walk(x[i], x[i], y[i], y[i])
         this.gather()
         this.lastInteractions += this.listNodeCount + this.rangeBodyCount
-        this.accumulate(x[i], y[i], -1, G, eps2)
+        this.accumulate(x[i], y[i], -1, G, table === null ? eps2 : table[b.kind[i]])
         ax[i] = this.accX
         ay[i] = this.accY
       }
@@ -361,6 +406,7 @@ export class BarnesHutGravity implements GravitySolver {
   build(b: Bodies): void {
     const n = b.count
     const { x, y, mass } = b
+    this.mixed = this.kindEps2 !== null
     this.nodeCount = 0
     this.leafCount = 0
     this.massiveCount = 0
@@ -408,8 +454,22 @@ export class BarnesHutGravity implements GravitySolver {
       this.sortedY[p] = y[i]
       this.sortedM[p] = mass[i]
     }
+    this.stageSoftening(b, m)
     this.allocateNodes(1)
     this.buildNode(0, 0, m, 0, cx, cy, half)
+  }
+
+  private stageSoftening(b: Bodies, m: number): void {
+    const table = this.kindEps2
+    if (table === null) {
+      return
+    }
+    const { kind } = b
+    const order = this.orderA
+    const sortedE = this.sortedE
+    for (let p = 0; p < m; p++) {
+      sortedE[p] = table[kind[order[p]]]
+    }
   }
 
   private buildPeriodic(b: Bodies): void {
@@ -440,6 +500,7 @@ export class BarnesHutGravity implements GravitySolver {
       this.sortedY[p] = y[i] - size * Math.floor((y[i] - lowY) / size)
       this.sortedM[p] = mass[i]
     }
+    this.stageSoftening(b, m)
     this.allocateNodes(1)
     this.buildNode(0, 0, m, 0, cx, cy, half)
   }
@@ -458,6 +519,7 @@ export class BarnesHutGravity implements GravitySolver {
       this.sortedX = sharedFloat64(capacity)
       this.sortedY = sharedFloat64(capacity)
       this.sortedM = sharedFloat64(capacity)
+      this.sortedE = sharedFloat64(capacity)
       return
     }
     this.keysA = new Uint32Array(capacity)
@@ -467,6 +529,7 @@ export class BarnesHutGravity implements GravitySolver {
     this.sortedX = new Float64Array(capacity)
     this.sortedY = new Float64Array(capacity)
     this.sortedM = new Float64Array(capacity)
+    this.sortedE = new Float64Array(capacity)
   }
 
   private sortByKey(m: number): void {
@@ -528,6 +591,7 @@ export class BarnesHutGravity implements GravitySolver {
     this.nodeOffset = this.growF64(this.nodeOffset, capacity)
     this.nodeCX = this.growF64(this.nodeCX, capacity)
     this.nodeCY = this.growF64(this.nodeCY, capacity)
+    this.nodeE = this.growF64(this.nodeE, capacity)
     this.nodeFirst = this.growI32(this.nodeFirst, capacity)
     this.nodeStart = this.growI32(this.nodeStart, capacity)
     this.nodeEnd = this.growI32(this.nodeEnd, capacity)
@@ -543,6 +607,7 @@ export class BarnesHutGravity implements GravitySolver {
     this.gatherSxx = copyGrow(this.gatherSxx, capacity)
     this.gatherSxy = copyGrow(this.gatherSxy, capacity)
     this.gatherSyy = copyGrow(this.gatherSyy, capacity)
+    this.gatherE = copyGrow(this.gatherE, capacity)
     this.listNodes = copyGrow(this.listNodes, capacity)
     this.rangeStart = copyGrow(this.rangeStart, capacity)
     this.rangeEnd = copyGrow(this.rangeEnd, capacity)
@@ -635,6 +700,14 @@ export class BarnesHutGravity implements GravitySolver {
     this.nodeSxy[node] = sxy
     this.nodeSyy[node] = syy
     this.nodeOffset[node] = Math.hypot(px - cx, py - cy)
+    if (this.mixed) {
+      const es = this.sortedE
+      let se = 0
+      for (let p = start; p < end; p++) {
+        se += ms[p] * es[p]
+      }
+      this.nodeE[node] = mass > 0 ? se / mass : 0
+    }
   }
 
   private aggregate(node: number, first: number, cx: number, cy: number): void {
@@ -674,6 +747,18 @@ export class BarnesHutGravity implements GravitySolver {
     nodeSxy[node] = sxy
     nodeSyy[node] = syy
     this.nodeOffset[node] = Math.hypot(px - cx, py - cy)
+    if (this.mixed) {
+      const nodeE = this.nodeE
+      let se = 0
+      for (let q = 0; q < 4; q++) {
+        const c = first + q
+        const mc = nodeMass[c]
+        if (mc > 0) {
+          se += mc * nodeE[c]
+        }
+      }
+      nodeE[node] = mass > 0 ? se / mass : 0
+    }
   }
 
   evaluate(b: Bodies, G: number, softening: number): void {
@@ -711,12 +796,13 @@ export class BarnesHutGravity implements GravitySolver {
         this.lastInteractions += this.solveGroup(p, p + 1, G, eps2, ax, ay, order, null)
       }
     }
+    const table = this.mixed ? this.kindEps2 : null
     for (let i = 0; i < n; i++) {
       if (!(mass[i] > 0)) {
         this.walk(x[i], x[i], y[i], y[i])
         this.gather()
         this.lastInteractions += this.listNodeCount + this.rangeBodyCount
-        this.accumulate(x[i], y[i], -1, G, eps2)
+        this.accumulate(x[i], y[i], -1, G, table === null ? eps2 : table[b.kind[i]])
         ax[i] = this.accX
         ay[i] = this.accY
       }
@@ -757,13 +843,14 @@ export class BarnesHutGravity implements GravitySolver {
     }
     this.walk(minX, maxX, minY, maxY)
     this.gather()
+    const es = this.mixed ? this.sortedE : null
     let count = 0
     for (let p = start; p < end; p++) {
       const i = order[p]
       if (mask !== null && mask[i] === 0) {
         continue
       }
-      this.accumulate(xs[p], ys[p], p, G, eps2)
+      this.accumulate(xs[p], ys[p], p, G, es === null ? eps2 : es[p])
       ax[i] = this.accX
       ay[i] = this.accY
       count++
@@ -785,6 +872,17 @@ export class BarnesHutGravity implements GravitySolver {
       gatherSxx[k] = nodeSxx[v]
       gatherSxy[k] = nodeSxy[v]
       gatherSyy[k] = nodeSyy[v]
+    }
+    this.gatherSoftening()
+  }
+
+  private gatherSoftening(): void {
+    if (!this.mixed) {
+      return
+    }
+    const { nodeE, listNodes, gatherE } = this
+    for (let k = 0; k < this.listNodeCount; k++) {
+      gatherE[k] = nodeE[listNodes[k]]
     }
   }
 
@@ -832,6 +930,14 @@ export class BarnesHutGravity implements GravitySolver {
   }
 
   private accumulate(xi: number, yi: number, self: number, G: number, eps2: number): void {
+    if (this.mixed && eps2 < this.top) {
+      if (this.periodic.on) {
+        this.accumulatePeriodicMixed(xi, yi, self, G, eps2)
+      } else {
+        this.accumulateMixed(xi, yi, self, G, eps2)
+      }
+      return
+    }
     if (this.periodic.on) {
       this.accumulatePeriodic(xi, yi, self, G, eps2)
       return
@@ -896,6 +1002,7 @@ export class BarnesHutGravity implements GravitySolver {
       gatherSxy[k] = nodeSxy[v]
       gatherSyy[k] = nodeSyy[v]
     }
+    this.gatherSoftening()
   }
 
   /* Minimum image about the group centre: an accepted node pulls from its centre of mass's nearest image; a leaf is shifted whole by its cell's nearest image, or pair by pair when its cell, widened by the group's half-extent, reaches past half the period. */
@@ -1008,6 +1115,117 @@ export class BarnesHutGravity implements GravitySolver {
           dy -= size * Math.round(dy * invSize)
         }
         const r2 = dx * dx + dy * dy + eps2
+        const inv = 1 / (r2 * Math.sqrt(r2))
+        const f = G * sortedM[j] * inv
+        axi += f * dx
+        ayi += f * dy
+      }
+    }
+    this.accX = axi
+    this.accY = ayi
+  }
+
+  private accumulateMixed(xi: number, yi: number, self: number, G: number, ei: number): void {
+    const { gatherX, gatherY, gatherM, gatherE, gatherSxx, gatherSxy, gatherSyy, rangeStart, rangeEnd, sortedX, sortedY, sortedM, sortedE } = this
+    const listCount = this.listNodeCount
+    const ranges = this.rangeCount
+    let axi = 0
+    let ayi = 0
+    const quadrupole = this.quadrupole
+    for (let k = 0; k < listCount; k++) {
+      const dx = gatherX[k] - xi
+      const dy = gatherY[k] - yi
+      const ek = gatherE[k]
+      const r2 = dx * dx + dy * dy + Math.max(ek, ei)
+      const inv = 1 / (r2 * Math.sqrt(r2))
+      const f = G * gatherM[k] * inv
+      axi += f * dx
+      ayi += f * dy
+      if (quadrupole) {
+        const bq = inv / r2
+        const cq = bq / r2
+        const sxx = gatherSxx[k]
+        const sxy = gatherSxy[k]
+        const syy = gatherSyy[k]
+        const sdx = sxx * dx + sxy * dy
+        const sdy = sxy * dx + syy * dy
+        const q = dx * sdx + dy * sdy
+        const trace = sxx + syy
+        const c = 7.5 * q * cq - 1.5 * trace * bq
+        axi += G * (c * dx - 3 * sdx * bq)
+        ayi += G * (c * dy - 3 * sdy * bq)
+      }
+    }
+    for (let r = 0; r < ranges; r++) {
+      for (let j = rangeStart[r]; j < rangeEnd[r]; j++) {
+        if (j === self) {
+          continue
+        }
+        const dx = sortedX[j] - xi
+        const dy = sortedY[j] - yi
+        const ej = sortedE[j]
+        const r2 = dx * dx + dy * dy + Math.max(ej, ei)
+        const inv = 1 / (r2 * Math.sqrt(r2))
+        const f = G * sortedM[j] * inv
+        axi += f * dx
+        ayi += f * dy
+      }
+    }
+    this.accX = axi
+    this.accY = ayi
+  }
+
+  private accumulatePeriodicMixed(xi: number, yi: number, self: number, G: number, ei: number): void {
+    const { gatherX, gatherY, gatherM, gatherE, gatherSxx, gatherSxy, gatherSyy, rangeStart, rangeEnd, rangeShiftX, rangeShiftY, rangeWrap, sortedX, sortedY, sortedM, sortedE } = this
+    const size = this.periodic.size
+    const invSize = 1 / size
+    const listCount = this.listNodeCount
+    const ranges = this.rangeCount
+    let axi = 0
+    let ayi = 0
+    const quadrupole = this.quadrupole
+    for (let k = 0; k < listCount; k++) {
+      const dx = gatherX[k] - xi
+      const dy = gatherY[k] - yi
+      const ek = gatherE[k]
+      const r2 = dx * dx + dy * dy + Math.max(ek, ei)
+      const inv = 1 / (r2 * Math.sqrt(r2))
+      const f = G * gatherM[k] * inv
+      axi += f * dx
+      ayi += f * dy
+      if (quadrupole) {
+        const bq = inv / r2
+        const cq = bq / r2
+        const sxx = gatherSxx[k]
+        const sxy = gatherSxy[k]
+        const syy = gatherSyy[k]
+        const sdx = sxx * dx + sxy * dy
+        const sdy = sxy * dx + syy * dy
+        const q = dx * sdx + dy * sdy
+        const trace = sxx + syy
+        const c = 7.5 * q * cq - 1.5 * trace * bq
+        axi += G * (c * dx - 3 * sdx * bq)
+        ayi += G * (c * dy - 3 * sdy * bq)
+      }
+    }
+    for (let r = 0; r < ranges; r++) {
+      const ox = rangeShiftX[r] - xi
+      const oy = rangeShiftY[r] - yi
+      const wrap = rangeWrap[r] === 1
+      for (let j = rangeStart[r]; j < rangeEnd[r]; j++) {
+        if (j === self) {
+          continue
+        }
+        let dx = sortedX[j] + ox
+        let dy = sortedY[j] + oy
+        if (wrap) {
+          dx = sortedX[j] - xi
+          dy = sortedY[j] - yi
+          dx -= size * Math.round(dx * invSize)
+          dy -= size * Math.round(dy * invSize)
+        }
+        const ej = sortedE[j]
+        const r2 = dx * dx + dy * dy + Math.max(ej, ei)
         const inv = 1 / (r2 * Math.sqrt(r2))
         const f = G * sortedM[j] * inv
         axi += f * dx

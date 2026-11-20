@@ -55,6 +55,15 @@ export class AutoGravity implements GravitySolver {
     return this.pool === null ? 0 : this.pool.pooledEvaluations
   }
 
+  get kindSoftening(): Float64Array | null {
+    return this.tree.kindSoftening
+  }
+
+  useKindSoftening(eps2ByKind: Float64Array | null): void {
+    this.direct.useKindSoftening(eps2ByKind)
+    this.tree.useKindSoftening(eps2ByKind)
+  }
+
   dispose(): void {
     this.tree.attachPool(null)
     this.pool?.close()
@@ -64,7 +73,7 @@ export class AutoGravity implements GravitySolver {
   computeDue(b: Bodies, G: number, softening: number, mask: Uint8Array, ax: Float64Array, ay: Float64Array): void {
     if (massiveCount(b) < this.threshold) {
       this.lastMode = 'direct'
-      dueDirect(b, G, softening, mask, ax, ay)
+      dueDirect(b, G, softening, mask, ax, ay, this.tree.kindSoftening)
     } else {
       this.lastMode = 'tree'
       this.tree.computeDue(b, G, softening, mask, ax, ay)

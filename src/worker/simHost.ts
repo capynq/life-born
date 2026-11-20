@@ -14,7 +14,7 @@ import { expansionFeature } from '../features/expansion'
 import { haloFeature, haloFrame } from '../features/halos'
 import { pressureFeature } from '../features/pressure'
 import { inflowFeature } from '../features/inflow'
-import { starFormationFeature } from '../features/starFormation'
+import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
 import { QUASAR_ID } from '../features/blackHoleJets'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { fillHoleStates, smbhFeature } from '../features/smbh'
@@ -53,7 +53,7 @@ function capFeatureSlot(): Feature[] {
 
 /* The expanding periodic box: always the tree, no block steps, analytic halos and the central cap with quasar feedback on; no wall, no dark-energy push and no inflow, since a closed box has nowhere to inflow from. The fate picks its a(t). */
 function cosmosFeatures(fate: Fate): Feature[] {
-  return [cosmosBangFeature, createCosmosFeature(fate), ...haloFeatureSlot(), pressureFeature, collisionsFeature, dustCapFeature, accretionFeature, coolingFeature, starFormationFeature]
+  return [cosmosBangFeature, createCosmosFeature(fate), ...haloFeatureSlot(), pressureFeature, collisionsFeature, dustCapFeature, accretionFeature, coolingFeature, starFormationFeature, discStarFormationFeature]
 }
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {

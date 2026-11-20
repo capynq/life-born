@@ -1,4 +1,4 @@
-import { COSMIC, COSMOS, GAME_SIM, LIMITS } from '../config'
+import { COSMIC, COSMOS, DISCS, GAME_SIM, LIMITS } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { CosmicFrame, Region } from '../engine/region'
 import type { System } from '../engine/systems'
@@ -72,6 +72,15 @@ function boxOf(region: Region): PeriodicBox {
     return solver.periodic
   }
   throw new Error('the expanding box needs a Barnes-Hut solver')
+}
+
+export function boxSoftening(softening: number): Float64Array {
+  const table = new Float64Array(256).fill(softening * softening)
+  const heavy = Math.max(softening, DISCS.softening)
+  for (const kind of [Kind.Star, Kind.WhiteDwarf, Kind.NeutronStar, Kind.BlackHole]) {
+    table[kind] = heavy * heavy
+  }
+  return table
 }
 
 function wrapInto(v: number, centre: number, size: number): number {
@@ -363,6 +372,7 @@ export function createCosmosFeature(fate: Fate): Feature {
         fateState(region)
       }
       region.cosmic = frameFor(fate)
+      region.solver.useKindSoftening?.(boxSoftening(region.config.softening))
     },
   })
 }

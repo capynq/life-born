@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { COSMOS, FATE, GAME_SIM } from '../src/config'
+import { COSMOS, DISCS, FATE, GAME_SIM } from '../src/config'
 import type { SimEvent } from '../src/engine/events'
 import { Region } from '../src/engine/region'
 import { cosmosState, createCosmosFeature } from '../src/features/cosmos'
@@ -17,9 +17,9 @@ import type { ResumeState } from '../src/worker/protocol'
 import { createGameRegion, SimHost } from '../src/worker/simHost'
 
 const G = GAME_SIM.G
-const EPS = GAME_SIM.softening
+const EPS = Math.max(GAME_SIM.softening, DISCS.softening)
 const TODAY_SEED1_3000 = '9efdcb269d73beb2'
-const LAMBDA_BOX_SEED1_3000 = '015cfd8bb152f3b7'
+const LAMBDA_BOX_SEED1_3000 = '0b443371e8279db5'
 
 function lightRegion(fate: Fate): Region {
   const region = new Region(1, GAME_SIM, { solver: new BarnesHutGravity(GAME_SIM.theta) })

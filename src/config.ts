@@ -109,6 +109,20 @@ export const COSMOS = {
   haloDrain: 0.5,
 }
 
+/* Discs in the box. Stars, white dwarfs, neutron stars and holes are softened at `softening` and everything else at GAME_SIM.softening; a pair takes the larger of its two, so the forces stay equal and opposite. Gas cools only along the line of centres of each pair (`coolAlongLine`), which keeps its angular momentum. Quasar rain swirls with the sense of its host's spin (`hostRain`) instead of a coin flip. Settled gas in a rotating disc forms stars (checked `starHz` times a second): around a grain, the gas within `starRadius` must hold `starMass`, turn at a vorticity of at least `starSpin`, and pass a Toomre-like test sigma |vorticity| / (pi G Sigma) <= `starQ`; such a grain forms a star with e-folding time `starTime`, gathering gas within `starGather`. */
+export const DISCS = {
+  softening: 16,
+  coolAlongLine: true as boolean,
+  hostRain: true as boolean,
+  starHz: 1,
+  starRadius: 40,
+  starMass: 15,
+  starSpin: 0.05,
+  starQ: 3,
+  starTime: 60,
+  starGather: 20,
+}
+
 /* The fate of the box (?fate=...). Every fate follows Lambda's a(t) through `from` seconds, then its own branch with a and H continuous. Freeze: matter only, a = a_s (1 + 1.5 H_s tau)^(2/3), slowing forever. Crunch: a closed cycloid that turns around at `turnaround` s and ends when a falls back to `endScale` (the bang's box, which every cell size and link already handles). Rip: Lambda times a phantom factor (T / (T - tau))^power e^(-power tau / T), T = at - from, so H grows as power / (at - t) toward a rip at `at` s. The background tide a''/a tears bound things by itself; ripGalaxies fires when it passes galaxyTide (1/s^2, a quarter of a galaxy's bound stars loose in the probe) and ripSystems at systemTide (G M / x^3 of a world about 3 units from a star of mass 5). The end comes when H dt reaches endStep or a reaches maxScale (gas lattice keys need L / 8 < 2^20). */
 export const FATE = {
   from: 60,

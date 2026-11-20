@@ -29,6 +29,7 @@ scope.onmessage = (event: MessageEvent<HelperInit>): void => {
       box.size = params[PARAM.SIZE]
       box.cx = params[PARAM.CX]
       box.cy = params[PARAM.CY]
+      solver.pairSoftening(params[PARAM.MIXED] !== 0, params[PARAM.TOP])
       solver.solveRange(
         ctrl[CTRL.CHUNK + 2 * index],
         ctrl[CTRL.CHUNK + 2 * index + 1],

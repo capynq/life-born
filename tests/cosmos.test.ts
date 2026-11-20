@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { COSMOS, GAME_SIM, PRESSURE } from '../src/config'
+import { COSMOS, DISCS, GAME_SIM, PRESSURE } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
 import { QUASAR_ID } from '../src/features/blackHoleJets'
@@ -24,6 +24,7 @@ import { createGameRegion, SimHost } from '../src/worker/simHost'
 
 const G = GAME_SIM.G
 const EPS = GAME_SIM.softening
+const STAR_EPS = Math.max(EPS, DISCS.softening)
 const LEGACY_KEY = '2.e27414f3'
 const TODAY_SEED1_3000 = '9efdcb269d73beb2'
 
@@ -264,7 +265,7 @@ function pairEnergy(region: Region, m: number): [number, number] {
   const h = cosmicHubble(region.epochTime())
   const dvx = b.vx[1] - b.vx[0] + h * dx
   const dvy = b.vy[1] - b.vy[0] + h * dy
-  return [r, 0.25 * m * (dvx * dvx + dvy * dvy) - (G * m * m) / Math.sqrt(r * r + EPS * EPS)]
+  return [r, 0.25 * m * (dvx * dvx + dvy * dvy) - (G * m * m) / Math.sqrt(r * r + STAR_EPS * STAR_EPS)]
 }
 
 describe('expansion integrator', () => {
@@ -275,7 +276,7 @@ describe('expansion integrator', () => {
     const d = 50
     const x0 = 1000
     const y0 = -700
-    const v = Math.sqrt((G * 2 * m * d * d) / Math.pow(d * d + EPS * EPS, 1.5)) / 2
+    const v = Math.sqrt((G * 2 * m * d * d) / Math.pow(d * d + STAR_EPS * STAR_EPS, 1.5)) / 2
     const h = cosmicHubble(0)
     region.addBody({ kind: Kind.Star, x: x0 - d / 2, y: y0, vx: h * (d / 2), vy: -v, mass: m })
     region.addBody({ kind: Kind.Star, x: x0 + d / 2, y: y0, vx: -h * (d / 2), vy: v, mass: m })
