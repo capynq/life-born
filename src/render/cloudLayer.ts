@@ -29,6 +29,13 @@ const BLOB_MAX_SIGMA = 24
 const BLOB_CUTOFF_SIGMA = 2
 const BLOB_MIN_WEIGHT = 1e-3
 const BLUR_PASSES = 2
+const THREAD_CAP = 0.1
+const THREAD_TINT: readonly [number, number, number] = [0.62, 0.6, 0.98]
+const THREAD_KNOT_MIN = 0.25
+const THREAD_BRIDGE_MIN = 0.1
+const THREAD_REACH_CELLS = 22
+const THREAD_KNOTS = 40
+const THREAD_NEIGHBOURS = 2
 
 export class CloudLayer {
   width = 0
@@ -248,6 +255,94 @@ export class CloudLayer {
       emission[q + 3] = channelByte(hazeA)
       shade[q + 3] = channelByte(absorbA)
     }
+    if (this.hasEmission) {
+      this.paintThreads()
+    }
+  }
+
+  private paintThreads(): void {
+    const w = this.width
+    const h = this.height
+    const f = this.field
+    let peak = 0
+    for (let i = 0; i < w * h; i++) {
+      peak = Math.max(peak, f[i * 3])
+    }
+    if (!(peak > 0)) {
+      return
+    }
+    const density = (x: number, y: number) => f[(y * w + x) * 3] / peak
+    const knots: { x: number; y: number; v: number }[] = []
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const v = density(x, y)
+        if (v < THREAD_KNOT_MIN) {
+          continue
+        }
+        let top = true
+        for (let dy = -1; dy <= 1 && top; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (density(x + dx, y + dy) > v) {
+              top = false
+              break
+            }
+          }
+        }
+        if (top) {
+          knots.push({ x, y, v })
+        }
+      }
+    }
+    knots.sort((p, q) => q.v - p.v)
+    const kept = knots.slice(0, THREAD_KNOTS)
+    const reach2 = THREAD_REACH_CELLS * THREAD_REACH_CELLS
+    const seen = new Set<number>()
+    for (let i = 0; i < kept.length; i++) {
+      const a = kept[i]
+      const near = kept
+        .map((b, j) => ({ j, d2: (a.x - b.x) ** 2 + (a.y - b.y) ** 2 }))
+        .filter((e) => e.j !== i && e.d2 > 0 && e.d2 <= reach2)
+        .sort((p, q) => p.d2 - q.d2)
+        .slice(0, THREAD_NEIGHBOURS)
+      for (const { j, d2 } of near) {
+        const key = Math.min(i, j) * kept.length + Math.max(i, j)
+        if (seen.has(key)) {
+          continue
+        }
+        seen.add(key)
+        const b = kept[j]
+        const steps = Math.ceil(Math.sqrt(d2))
+        const path: { x: number; y: number; v: number }[] = []
+        let weakest = Infinity
+        for (let s = 0; s <= steps; s++) {
+          const x = Math.round(a.x + ((b.x - a.x) * s) / steps)
+          const y = Math.round(a.y + ((b.y - a.y) * s) / steps)
+          const v = density(x, y)
+          weakest = Math.min(weakest, v)
+          path.push({ x, y, v })
+        }
+        if (weakest < THREAD_BRIDGE_MIN) {
+          continue
+        }
+        for (const p of path) {
+          this.paintThread(p.x, p.y, THREAD_CAP * p.v)
+        }
+      }
+    }
+  }
+
+  private paintThread(x: number, y: number, a: number): void {
+    const q = (y * this.width + x) * 4
+    const hazeA = this.rgba[q + 3] / 255
+    const total = Math.max(hazeA, a)
+    if (a <= 0 || total <= 0) {
+      return
+    }
+    const mix = a / total
+    for (let k = 0; k < 3; k++) {
+      this.rgba[q + k] = channelByte(this.rgba[q + k] / 255 * (1 - mix) + THREAD_TINT[k] * mix)
+    }
+    this.rgba[q + 3] = channelByte(Math.max(hazeA, a))
   }
 
   private composeBackdrop(): void {

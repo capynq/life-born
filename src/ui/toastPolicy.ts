@@ -321,24 +321,24 @@ export class OverlayToasts {
 }
 
 export interface ToastDisplay {
-  push(messages: readonly string[]): void
+  push(messages: readonly string[], onClick?: () => void): void
   hint?(text: string): void
 }
 
 export interface ToastSink {
-  push(messages: readonly Message[]): void
+  push(messages: readonly Message[], onClick?: () => void): void
   log(messages: readonly Message[]): void
   hint(text: string): void
 }
 
 export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean): ToastSink {
   return {
-    push(messages) {
+    push(messages, onClick) {
       for (const message of messages) {
         observe(message)
       }
       if (!logOpen()) {
-        display.push(messages.map((message) => message.text))
+        display.push(messages.map((message) => message.text), onClick)
       }
     },
     log(messages) {

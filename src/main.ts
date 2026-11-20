@@ -136,6 +136,8 @@ import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, typ
 import { FatePicker, showFateEnd } from './ui/fatePanels'
 
 const FIT_FRACTION = 0.45
+const FIRST_LIGHT_IDLE_S = 10
+const FIRST_LIGHT_ZOOM_IN = 1.25
 const WIND_BUFFER = 256
 const AVOID_REFRESH_MS = 500
 const SINGULARITY_TIP = 'The Singularity · click to begin'
@@ -500,7 +502,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const milestones = new Milestones((kind) => {
     const messages = firstLightLines(kind, cosmos)
     if (messages.length > 0) {
-      toasts.push(messages)
+      toasts.push(messages, flyToFirstLightMark)
     } else {
       titleCard.request(FIRST_BEATS[kind], performance.now())
     }
@@ -726,6 +728,8 @@ function start(plan: BootPlan, env: StartEnv): void {
   let transferUntil = 0
   let focusScreen: { x: number; y: number } | null = null
   let firstLight: FirstLightMark | null = null
+let lastTouchAt = -Infinity
+let lastCameraSig = ''
   let quietOn = loadSettings(storage).quiet === true
   let selectGasOn = selectGasOf(loadSettings(storage))
   const nextHold = new HabitableHold()
@@ -1845,6 +1849,21 @@ function start(plan: BootPlan, env: StartEnv): void {
     startFlight({ from, to: { kind: 'body', body: world }, zoom: familyZoomOf(world), arrive: 'family', swap: null })
   }
 
+  const flyToFirstLight = (x: number, y: number, time?: number): void => {
+    const from = attachedNow()
+    clearSelection('first-light')
+    if (returnPose === null) {
+      rememberReturn()
+    }
+    startFlight({ from, to: { kind: 'place', x, y, scale: scaleAtTime(time) }, zoom: Math.min(camera.maxZoom, camera.zoom * FIRST_LIGHT_ZOOM_IN), arrive: 'place', swap: null })
+  }
+
+  const flyToFirstLightMark = (): void => {
+    if (firstLight !== null) {
+      flyToFirstLight(firstLight.x, firstLight.y)
+    }
+  }
+
   const glideToPlace = (x: number, y: number, reason: string, time?: number): void => {
     const from = attachedNow()
     clearSelection(reason)
@@ -2292,6 +2311,9 @@ function start(plan: BootPlan, env: StartEnv): void {
         onboarding.notify('firstStar', at)
         if (cosmos && !milestones.has('star')) {
           firstLight = { id: event.id, born: realTime, x: event.x, y: event.y }
+          if (realTime - lastTouchAt >= FIRST_LIGHT_IDLE_S) {
+            flyToFirstLight(event.x, event.y, event.time)
+          }
         }
         scene.effects.add({
           kind: 'flash',
@@ -2826,6 +2848,11 @@ function start(plan: BootPlan, env: StartEnv): void {
     closeRigs.beginFrame()
     const closeScene = frame !== null && planetSel !== null && selection.id !== null && (inCloseLock() || closeGlide.active || (glide.active && camera.zoom > Z0)) ? buildCloseFocus(frame, view, systemTime) : null
     const cosmicOn = cosmos && epoch === 'cosmos'
+    const cameraSig = `${camera.x}|${camera.y}|${camera.zoom}|${selection.id}|${galaxySel?.uid ?? ''}`
+    if (cameraSig !== lastCameraSig) {
+      lastCameraSig = cameraSig
+      lastTouchAt = realTime
+    }
     const cosmicAge = frame ? frame.epochTime : 0
     const darkLine = cosmicOn ? darkAgesLine(cosmicAge, milestones.has('star')) : null
     const firstLightNow = cosmicOn ? firstLightPose(firstLight, realTime, frame, camera.x, camera.y) : null

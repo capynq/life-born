@@ -3,7 +3,7 @@ import { namedVisible } from '../names/namedSystem'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { CLOUD_FACTOR, CloudLayer, type NebulaeLevel } from './cloudLayer'
-import { BANG_FLASH_RGB, FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, shiftedTint, type FirstLightPose, type OpeningLook } from './opening'
+import { BANG_FLASH_PEAK, FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, shiftedTint, type FirstLightPose, type OpeningLook } from './opening'
 import { NEAR_FLOOR_ZOOM, systemViewAlpha, type Camera } from './camera'
 import { MIN_MEMBERS } from '../galaxies/cluster'
 import type { Galaxy } from '../galaxies/tracker'
@@ -32,7 +32,7 @@ import {
 import { hostsSystem, starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, visibleSpec, type StarLight, type SystemSpec } from '../systems'
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
-import { drawEdgeChevron, drawPairDot, drawPairSuns, edgeCrossing, EDGE_INSET_PX, pairPoints, type PairEdgeMark } from './pairs'
+import { drawEdgeChevron, drawPairDot, drawPairSuns, edgeCrossing, EDGE_INSET_PX, pairPoints, type EdgeCrossing, type PairEdgeMark } from './pairs'
 import { clampToFree, type BoxRect } from './edgeClamp'
 import type { BodyView } from './view'
 
@@ -69,7 +69,14 @@ export interface SceneState {
 }
 
 const FIRST_LIGHT_STAR_EMIT = 2
-const BANG_FLASH_EMIT = 2.5
+const HOT_RAMP: readonly number[] = [C.starYellow, C.starOrange, C.starRed, C.starDeepRed, C.maroon, C.void]
+const BANG_FLASH_RAMP: readonly number[] = [C.starPale, C.starYellow, C.starOrange]
+const GRAIN_RATE = 24
+const STEP_EDGE = 0.15
+const SOLID_COVER = 0.5
+const FLASH_SOLID_MIN = 0.5
+const FIRST_LIGHT_CHEVRON_PX = 18
+const FIRST_LIGHT_CHEVRON_MIN_ALPHA = 0.3
 
 interface ActiveSystem {
   index: number
@@ -212,6 +219,20 @@ function drawRogue(fb: Framebuffer, sx: number, sy: number): void {
   ring(fb, sx, sy, ROGUE_RING_INNER_PX, ROGUE_RING_OUTER_PX, ROGUE_RING_COLOR, ROGUE_RING_DENSITY)
 }
 
+function frameHash(x: number, y: number, k: number): number {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(k, 2246822519)
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295
+}
+
+function stepIndex(ramp: readonly number[], t: number, x: number, y: number, k: number): number {
+  const s = Math.min(1, Math.max(0, t)) * (ramp.length - 1)
+  const i = Math.min(ramp.length - 2, Math.floor(s))
+  const f = s - i
+  const edge = f > 1 - STEP_EDGE ? (f - (1 - STEP_EDGE)) / STEP_EDGE : 0
+  return edge > frameHash(x, y, k) ? ramp[i + 1] : ramp[i]
+}
+
 function fadeSet(fb: Framebuffer, x: number, y: number, index: number, alpha: number): void {
   if (alpha >= 1 || alpha > bayer(Math.floor(x), Math.floor(y))) {
     fb.set(x, y, index)
@@ -307,8 +328,9 @@ export class SceneRenderer {
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha, { realTime: state.realTime, hiddenId: state.focusStarId, highlight: state.planetHighlight === true })
     }
+    const grain = Math.floor(state.realTime * GRAIN_RATE)
     if (state.firstLight !== undefined) {
-      this.drawFirstLight(camera, state.firstLight, clouds)
+      this.drawFirstLight(camera, state.firstLight, clouds, grain)
     }
     this.effects.update(state.realTime, state.simTime)
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)
@@ -328,7 +350,8 @@ export class SceneRenderer {
     if (clouds !== null) {
       clouds.finish()
     } else if (state.opening !== undefined) {
-      this.drawBangFlash(state.opening.bangFlash)
+      this.drawHotFallback(state.opening, grain)
+      this.drawBangFlash(state.opening.bangFlash, grain)
     }
     this.bloom.process(fb, 1)
     for (let k = 0; k < this.tintMarks.length; k += 2) {
@@ -336,7 +359,7 @@ export class SceneRenderer {
     }
   }
 
-  private drawFirstLight(camera: Camera, pose: FirstLightPose, clouds: CloudLayer | null): void {
+  private drawFirstLight(camera: Camera, pose: FirstLightPose, clouds: CloudLayer | null, grain: number): void {
     const alpha = firstLightAlpha(pose.age)
     if (alpha <= 0) {
       return
@@ -345,6 +368,12 @@ export class SceneRenderer {
     const sy = camera.worldToScreenY(pose.y)
     if (clouds !== null) {
       clouds.setSpot(sx, sy, FIRST_LIGHT_RADIUS_PX / ART_SCALE, alpha, FIRST_LIGHT_RGB)
+    } else {
+      this.ditherGlow(sx, sy, FIRST_LIGHT_RADIUS_PX / ART_SCALE, C.starPale, alpha, grain)
+    }
+    const edge = edgeCrossing(camera.viewW / 2, camera.viewH / 2, sx, sy, EDGE_INSET_PX, EDGE_INSET_PX, camera.viewW - EDGE_INSET_PX, camera.viewH - EDGE_INSET_PX)
+    if (edge !== null) {
+      this.drawFirstLightChevron(edge, alpha)
     }
     const px = Math.round(sx)
     const py = Math.round(sy)
@@ -357,15 +386,66 @@ export class SceneRenderer {
     this.fb.emit(px, py, C.starPale, alpha * FIRST_LIGHT_STAR_EMIT)
   }
 
-  private drawBangFlash(alpha: number): void {
-    if (alpha <= 0) {
+  private drawHotFallback(look: OpeningLook, grain: number): void {
+    if (look.hot.a <= 0) {
       return
     }
     const { fb } = this
-    const strength = alpha * BANG_FLASH_EMIT
+    const coverage = look.hot.a
     for (let y = 0; y < fb.height; y++) {
       for (let x = 0; x < fb.width; x++) {
-        fb.emitRgb(x, y, BANG_FLASH_RGB, strength)
+        if (coverage >= SOLID_COVER || coverage > frameHash(x, y, grain)) {
+          fb.set(x, y, stepIndex(HOT_RAMP, look.cool, x, y, grain))
+        }
+      }
+    }
+  }
+
+  private drawBangFlash(alpha: number, grain: number): void {
+    if (alpha < BANG_FLASH_PEAK * FLASH_SOLID_MIN) {
+      return
+    }
+    const { fb } = this
+    const t = 1 - alpha / BANG_FLASH_PEAK
+    for (let y = 0; y < fb.height; y++) {
+      for (let x = 0; x < fb.width; x++) {
+        fb.set(x, y, stepIndex(BANG_FLASH_RAMP, t, x, y, grain))
+      }
+    }
+  }
+
+  private drawFirstLightChevron(mark: EdgeCrossing, alpha: number): void {
+    if (alpha < FIRST_LIGHT_CHEVRON_MIN_ALPHA) {
+      return
+    }
+    const px = Math.round(mark.x)
+    const py = Math.round(mark.y)
+    const nx = -mark.dy
+    const ny = mark.dx
+    for (let k = 0; k <= FIRST_LIGHT_CHEVRON_PX; k++) {
+      const bx = px - mark.dx * k
+      const by = py - mark.dy * k
+      for (const side of [1, -1]) {
+        this.fb.set(Math.round(bx + nx * k * side), Math.round(by + ny * k * side), C.starPale)
+      }
+    }
+    this.fb.set(px, py, C.starPale)
+  }
+
+  private ditherGlow(cx: number, cy: number, radius: number, index: number, strength: number, grain: number): void {
+    const { fb } = this
+    const x0 = Math.max(0, Math.floor(cx - radius))
+    const x1 = Math.min(fb.width - 1, Math.ceil(cx + radius))
+    const y0 = Math.max(0, Math.floor(cy - radius))
+    const y1 = Math.min(fb.height - 1, Math.ceil(cy + radius))
+    for (let y = y0; y <= y1; y++) {
+      const dy = y + 0.5 - cy
+      for (let x = x0; x <= x1; x++) {
+        const dx = x + 0.5 - cx
+        const t = 1 - Math.sqrt(dx * dx + dy * dy) / radius
+        if (t > 0 && strength * t * t * (3 - 2 * t) > frameHash(x, y, grain)) {
+          fb.set(x, y, index)
+        }
       }
     }
   }

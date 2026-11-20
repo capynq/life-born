@@ -49,9 +49,9 @@ export class Toasts {
     parent.append(this.root)
   }
 
-  push(messages: readonly string[]): void {
+  push(messages: readonly string[], onClick?: () => void): void {
     for (const message of messages) {
-      this.show('event', message)
+      this.show('event', message, onClick)
     }
   }
 
@@ -65,9 +65,13 @@ export class Toasts {
     }
   }
 
-  private show(kind: ToastKind, text: string): void {
+  private show(kind: ToastKind, text: string, onClick?: () => void): void {
     const { item, evicted } = this.stack.add(kind, text)
     const node = element('div', 'toast', text)
+    if (onClick !== undefined) {
+      node.style.cursor = 'pointer'
+      node.addEventListener('click', onClick)
+    }
     this.root.append(node)
     this.nodes.set(item.id, node)
     for (const old of evicted) {

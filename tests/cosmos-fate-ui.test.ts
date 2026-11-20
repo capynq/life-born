@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { fateMilestones } from '../src/features/fate'
 import { Camera } from '../src/render/camera'
-import { BANG_FLASH_RGB, openingLook, reddened, redshiftTint, shiftedTint } from '../src/render/opening'
+import { openingLook, reddened, redshiftTint, shiftedTint } from '../src/render/opening'
 import { Framebuffer } from '../src/render/framebuffer'
 import { SceneRenderer } from '../src/render/scene'
 import { CONTROLS, COSMOS_CONTROLS } from '../src/ui/help'
@@ -195,48 +195,49 @@ describe('end screen', () => {
 })
 
 describe('big bang flash', () => {
-  test('the flash colour is warm gold, close to the Normal glow at its peak', () => {
-    const [r, g, b] = BANG_FLASH_RGB
-    expect(r).toBeGreaterThan(g)
-    expect(g).toBeGreaterThan(b)
-    expect(Math.abs(r * 255 - 255)).toBeLessThan(1)
-    expect(Math.abs(g * 255 - 230)).toBeLessThan(1)
-    expect(Math.abs(b * 255 - 180)).toBeLessThan(1)
-  })
-
-  test('the scene draws the Nebulae-off flash in that warm colour, on top of the dark sky', () => {
-    const emissiveAt = (look: ReturnType<typeof openingLook>): number[] => {
+  test('the Nebulae-off flash paints palette white-hot at its peak, so it reads bright rather than brown', () => {
+    const at = (bangFlash: number) => {
       const scene = new SceneRenderer(WIDTH, HEIGHT, 7)
       scene.cloudLevel = 'off'
       const camera = new Camera()
       camera.setView(WIDTH, HEIGHT)
       camera.zoom = 0.25
+      const look = { cool: 0, hot: { r: 0, g: 0, b: 0, a: 0 }, afterglow: { r: 0, g: 0, b: 0, a: 0 }, mottle: 0, bangFlash }
       scene.draw(EMPTY_VIEW, camera, { epoch: 'cosmos', time: 40, realTime: 2, showDarkMatter: false, opening: look, simTime: 40 })
-      const o = (30 * WIDTH + 60) * 3
-      return [scene.fb.emissive[o], scene.fb.emissive[o + 1], scene.fb.emissive[o + 2]]
+      return Uint8Array.from(scene.fb.pixels)
     }
-    const dark = emissiveAt(openingLook(40))
-    const flash = emissiveAt(openingLook(0.5))
-    const added = flash.map((v, i) => v - dark[i])
-    expect(added[0]).toBeGreaterThan(0)
-    expect(added[0]).toBeGreaterThan(added[1])
-    expect(added[1]).toBeGreaterThan(added[2])
-    expect(added[1] / added[0]).toBeCloseTo(BANG_FLASH_RGB[1] / BANG_FLASH_RGB[0], 2)
-    expect(added[2] / added[0]).toBeCloseTo(BANG_FLASH_RGB[2] / BANG_FLASH_RGB[0], 2)
+    const dark = (() => {
+      const scene = new SceneRenderer(WIDTH, HEIGHT, 7)
+      scene.cloudLevel = 'off'
+      const camera = new Camera()
+      camera.setView(WIDTH, HEIGHT)
+      camera.zoom = 0.25
+      scene.draw(EMPTY_VIEW, camera, { epoch: 'cosmos', time: 40, realTime: 2, showDarkMatter: false, opening: openingLook(40), simTime: 40 })
+      return Uint8Array.from(scene.fb.pixels)
+    })()
+    const flash = at(0.25)
+    const changed = new Set<number>()
+    for (let i = 0; i < flash.length; i++) {
+      if (flash[i] !== dark[i]) {
+        changed.add(flash[i])
+      }
+    }
+    expect([...changed]).toEqual([24])
   })
 
-  test('emitting the flash adds its warm colour, scaled by strength, to the pixel', () => {
+  test('emitting a colour adds it, scaled by strength, to the pixel', () => {
+    const rgb: readonly number[] = [1, 230 / 255, 180 / 255]
     const fb = new Framebuffer(4, 4)
-    fb.emitRgb(1, 2, BANG_FLASH_RGB, 0.5)
+    fb.emitRgb(1, 2, rgb, 0.5)
     const o = (2 * 4 + 1) * 3
     const [r, g, b] = [fb.emissive[o], fb.emissive[o + 1], fb.emissive[o + 2]]
     expect(r).toBeGreaterThan(g)
     expect(g).toBeGreaterThan(b)
-    expect(r).toBeCloseTo(0.5 * BANG_FLASH_RGB[0], 6)
-    expect(g).toBeCloseTo(0.5 * BANG_FLASH_RGB[1], 6)
-    expect(b).toBeCloseTo(0.5 * BANG_FLASH_RGB[2], 6)
-    fb.emitRgb(-1, 0, BANG_FLASH_RGB, 1)
-    fb.emitRgb(4, 0, BANG_FLASH_RGB, 1)
+    expect(r).toBeCloseTo(0.5 * rgb[0], 6)
+    expect(g).toBeCloseTo(0.5 * rgb[1], 6)
+    expect(b).toBeCloseTo(0.5 * rgb[2], 6)
+    fb.emitRgb(-1, 0, rgb, 1)
+    fb.emitRgb(4, 0, rgb, 1)
     expect(fb.emissive[0]).toBe(0)
   })
 })

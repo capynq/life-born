@@ -7,13 +7,12 @@ import type { HintLine } from '../ui/onboarding'
 export const COOL_S = 12
 const BANG_FLASH_S = 3
 const BANG_FLASH_RISE_S = 0.3
-const BANG_FLASH_PEAK = 0.25
-export const FIRST_LIGHT_S = 2.5
-const FIRST_LIGHT_RISE_S = 0.3
-export const FIRST_LIGHT_PEAK = 0.5
-export const FIRST_LIGHT_RADIUS_PX = 16
+export const BANG_FLASH_PEAK = 0.25
+export const FIRST_LIGHT_S = 4.5
+const FIRST_LIGHT_RISE_S = 1.2
+export const FIRST_LIGHT_PEAK = 0.55
+export const FIRST_LIGHT_RADIUS_PX = 26
 export const FIRST_LIGHT_RGB: readonly [number, number, number] = [1, 0.86, 0.55]
-export const BANG_FLASH_RGB: readonly [number, number, number] = [1, 230 / 255, 180 / 255]
 const FLASH_S = 0.6
 const FADE_FROM = 0.2
 const HOT_ALPHA = 0.95
@@ -45,6 +44,7 @@ export interface Rgba {
 }
 
 export interface OpeningLook {
+  cool: number
   hot: Rgba
   afterglow: Rgba
   mottle: number
@@ -137,6 +137,7 @@ export function openingLook(t: number): OpeningLook {
   const [r, g, b] = coolRgb(p)
   const after = smoothstep(0, AFTER_RISE_S, age) * AFTER_ALPHA
   return {
+    cool: clamp01(p),
     hot: { r, g, b, a: HOT_ALPHA * rise * fade },
     afterglow: { r: AFTER_RGB[0], g: AFTER_RGB[1], b: AFTER_RGB[2], a: after },
     mottle: smoothstep(MOTTLE_FROM_S, MOTTLE_FULL_S, age),
