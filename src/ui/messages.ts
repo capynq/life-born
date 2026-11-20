@@ -1,3 +1,13 @@
+import type { Morphology } from '../galaxies/morphology'
+
+const MORPH_PHRASE: Record<Morphology, string> = {
+  DISC: 'a disc galaxy',
+  SPIRAL: 'a spiral galaxy',
+  'BARRED SPIRAL': 'a barred spiral galaxy',
+  IRREGULAR: 'an irregular galaxy',
+  ELLIPTICAL: 'an elliptical galaxy',
+}
+
 export const LOSS_PHRASE = {
   engulfed: 'swallowed by its star',
   supernova: 'lost when its star explodes',
@@ -49,6 +59,14 @@ export const MESSAGE_TEXT = {
   galaxyMerging: (into: string, absorbed: string) => `${into} and ${absorbed} merge`,
   galaxyAbsorbs: (into: string) => `${into} absorbs a small group`,
   galaxyDispersed: (name: string) => `${name} disperses`,
+  galaxyBecomes: (name: string, morph: Morphology) => `${name} becomes ${MORPH_PHRASE[morph]}`,
+  galaxyBursts: (name: string) => `${name} is bursting with new stars`,
+  coreAwakens: (name?: string) => (name === undefined ? 'A galaxy core awakens' : `${name}'s core awakens`),
+  coreQuiets: (name?: string) => (name === undefined ? 'A galaxy core quiets' : `${name}'s core quiets`),
+  firstDisc: (name: string) => `First disc galaxy · ${name}`,
+  firstMerger: (into: string, absorbed: string) => `First galaxy merger · ${into} and ${absorbed}`,
+  firstQuasar: (name: string) => `First quasar · ${name}`,
+  firstKilonova: () => 'First kilonova · two neutron stars merge',
   habitableWorld: (name: string) => `A habitable world is found · ${name}`,
   habitableWorlds: (n: number) => `${n} habitable worlds found`,
   systemLosses: (label: string, count: number, cause?: string) => systemLossText(label, count, cause),

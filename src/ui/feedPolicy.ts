@@ -1,5 +1,7 @@
 import { Kind } from '../sim/bodies'
 import type { GalaxyEvent } from '../galaxies/tracker'
+import { isDiscFamily } from '../galaxies/morphology'
+import type { ChronicleEntry } from '../galaxies/chronicle'
 import type { FeedRecord } from '../worker/feed'
 import { formatAge, formatMagnitude } from './describe'
 import { isDisruption } from '../systems/pairDisplay'
@@ -10,7 +12,7 @@ import type { BookChange } from '../names/book'
 export type FeedTier = 'critical' | 'notable' | 'routine'
 export type FeedFilter = 'critical' | 'notable' | 'all'
 export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
-export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld'
+export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld' | 'firstDisc' | 'firstMerger' | 'firstQuasar' | 'firstKilonova'
 export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
 export type BurstKey = 'starBorn' | 'jet' | 'cap' | 'nova' | 'pair' | 'hole' | 'world'
 
@@ -128,6 +130,7 @@ const RECORD_RULES: readonly RecordRule[] = [
   { tier: 'notable', when: (r, w) => r.type === 'blackHoleCapture' && isDisruption(tidalOf(r), w.bodyAt(r.subjectId)?.mass) },
   { tier: 'critical', when: (r) => r.type === 'holesMerged' && r.extra?.central === true },
   { tier: 'notable', when: (r, w) => (r.type === 'haloEncounter' || r.type === 'halosMerged') && haloPairNamed(r, w) },
+  { tier: 'notable', when: (r) => r.type === 'quasarWind' },
 ]
 
 function haloPairNamed(r: FeedRecord, w: FeedWorld): boolean {
@@ -183,6 +186,13 @@ const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'firstNova',
   'firstTidal',
   'firstBinary',
+  'galaxyBecomes',
+  'galaxyBursts',
+  'coreAwakens',
+  'firstDisc',
+  'firstMerger',
+  'firstQuasar',
+  'firstKilonova',
 ])
 const TOAST_TIER: Partial<Record<MessageKey, FeedTier>> = { bang: 'notable', inflationEnd: 'notable', fateTurnaround: 'notable', fateRipGalaxies: 'notable', fateRipSystems: 'notable' }
 
@@ -285,6 +295,8 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     }
     case 'compactAbsorbed':
       return { text: compactText(r), subject: starSubject(r.subjectId) }
+    case 'quasarWind':
+      return { text: say('coreAwakens', w.galaxyNameOfBody(r.subjectId)).text, subject: starSubject(r.subjectId) }
     case 'blackHoleJet':
       return { text: say('blackHoleJet').text, subject: starSubject(r.subjectId), burst: 'jet' }
     case 'planetStripped': {
@@ -333,6 +345,8 @@ function pinOfRecord(r: FeedRecord): PinKey | undefined {
       return r.extra?.supernova === true ? 'supernova' : undefined
     case 'holesMerged':
       return r.extra?.central === true ? 'centralMerge' : undefined
+    case 'quasarWind':
+      return 'firstQuasar'
     default:
       return undefined
   }
@@ -407,12 +421,27 @@ export function galaxyDraft(e: GalaxyEvent, w: FeedWorld): FeedDraft {
     case 'formed':
       return { ...galaxyFeed(GALAXY_TIER.formed, say('galaxyForms', e.name).text, w.galaxyUid(e.name), w), pin: 'galaxyFormed' }
     case 'merged':
-      return galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', e.into, e.absorbed).text, w.galaxyUid(e.into), w)
+      return { ...galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', e.into, e.absorbed).text, w.galaxyUid(e.into), w), pin: 'firstMerger' }
     case 'absorbed':
       return galaxyFeed(GALAXY_TIER.absorbed, say('galaxyAbsorbs', e.into).text, w.galaxyUid(e.into), w)
     case 'dispersed':
       return galaxyFeed(GALAXY_TIER.dispersed, say('galaxyDispersed', e.name).text, undefined, w)
   }
+}
+
+export function chronicleDraft(entry: ChronicleEntry, w: FeedWorld): FeedDraft | null {
+  if (entry.kind === 'type') {
+    const disc = isDiscFamily(entry.to)
+    return {
+      ...galaxyFeed(disc ? 'notable' : 'routine', say('galaxyBecomes', entry.name, entry.to).text, entry.uid, w),
+      time: entry.time,
+      pin: disc ? 'firstDisc' : undefined,
+    }
+  }
+  if (entry.kind === 'burst') {
+    return { ...galaxyFeed('routine', say('galaxyBursts', entry.name).text, entry.uid, w), time: entry.time }
+  }
+  return null
 }
 
 export function toastDraft(message: Message, time: number): FeedDraft | null {

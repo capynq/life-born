@@ -3,6 +3,8 @@ import { Kind } from '../sim/bodies'
 import type { Census } from './census'
 import type { KeyValueStorage } from './onboarding'
 import type { GalaxyEvent } from '../galaxies/tracker'
+import type { ChronicleEntry } from '../galaxies/chronicle'
+import { isDiscFamily } from '../galaxies/morphology'
 import type { TidalFields } from '../features/binaries'
 import { isDisruption } from '../systems/pairDisplay'
 import { say, type Message } from './messages'
@@ -257,6 +259,50 @@ export class GalaxyToasts {
     }
     this.lastShown.set(key, now)
     return [message]
+  }
+}
+
+const GALAXY_FIRST_PREFIX = 'lifeborn.galaxyFirst.'
+
+interface GalaxyFirst {
+  key: string
+  message: Message
+}
+
+function galaxyFirstOf(entry: ChronicleEntry): GalaxyFirst | undefined {
+  if (entry.kind === 'type' && isDiscFamily(entry.to)) {
+    return { key: 'disc', message: say('firstDisc', entry.name) }
+  }
+  if (entry.kind === 'merge') {
+    return { key: 'merger', message: say('firstMerger', entry.name, entry.absorbed) }
+  }
+  if (entry.kind === 'core' && entry.awake) {
+    return { key: 'quasar', message: say('firstQuasar', entry.name) }
+  }
+  return undefined
+}
+
+export class GalaxyFirstToasts {
+  private lastShown = Number.NEGATIVE_INFINITY
+
+  constructor(private readonly store: KeyValueStorage) {}
+
+  observe(entries: readonly ChronicleEntry[], now: number): Message[] {
+    const messages: Message[] = []
+    for (const entry of entries) {
+      const first = galaxyFirstOf(entry)
+      if (first === undefined) {
+        continue
+      }
+      const storageKey = GALAXY_FIRST_PREFIX + first.key
+      if (this.store.get(storageKey) !== null || now - this.lastShown < TOAST_RATE_MS) {
+        continue
+      }
+      this.store.set(storageKey, 'shown')
+      this.lastShown = now
+      messages.push(first.message)
+    }
+    return messages
   }
 }
 

@@ -356,6 +356,7 @@ export class SimHost {
   private postedSimTime = 0
   private readonly pool: FrameData[] = []
   private readonly jetLastAt = new Map<number, number>()
+  private readonly windLastAt = new Map<number, number>()
   saveRequested = false
   autosaveMs = 0
   private lastSaveAt = Number.NEGATIVE_INFINITY
@@ -514,7 +515,7 @@ export class SimHost {
     const drained = region.events.drain()
     const frame = this.acquireFrame(region.bodies.count)
     this.fillFrame(frame)
-    frame.events = toFeedRecords(drained, this.jetLastAt)
+    frame.events = toFeedRecords(drained, this.jetLastAt, this.windLastAt)
     frame.time = region.time
     frame.epochTime = region.epochTime()
     frame.steps = region.steps

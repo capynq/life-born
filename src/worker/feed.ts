@@ -17,6 +17,7 @@ export const FEED_TYPES = [
   'halosMerged',
   'holesMerged',
   'compactAbsorbed',
+  'quasarWind',
 ] as const
 
 export type FeedType = (typeof FEED_TYPES)[number]
@@ -34,12 +35,22 @@ export interface FeedRecord {
 }
 
 export const JET_MIN_INTERVAL = 10
+export const QUASAR_QUIET_S = 300
 const NO_ID = -1
 
-export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number, number>): FeedRecord[] {
+export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number, number>, lastWindAt: Map<number, number> = new Map()): FeedRecord[] {
   const out: FeedRecord[] = []
   for (const event of events) {
     switch (event.type) {
+      case 'quasarWind': {
+        const last = lastWindAt.get(event.holeId)
+        lastWindAt.set(event.holeId, event.time)
+        if (last !== undefined && event.time >= last && event.time - last < QUASAR_QUIET_S) {
+          break
+        }
+        out.push({ type: 'quasarWind', time: event.time, subjectId: event.holeId, otherId: NO_ID, x: event.x, y: event.y, value: event.mass, extra: { meals: event.meals } })
+        break
+      }
       case 'starBorn':
         out.push({ type: 'starBorn', time: event.time, subjectId: event.id, otherId: NO_ID, x: event.x, y: event.y, value: event.mass })
         break
