@@ -1,8 +1,16 @@
+import { Kind } from '../sim/bodies'
 import { displayName, type NameBookState, type StoryEntry } from '../names/book'
-import type { KeyValueStorage } from './db'
-import type { SaveRecord, UniverseOptions } from './format'
+import type { FeedRecord } from '../worker/feed'
+import type { FrameData, WorkerSave } from '../worker/protocol'
+import { emptyTally, tallyRecords, type AwayTally } from './away'
+import { commitSave, forgetAll, type KeyValueStorage, type SaveStore } from './db'
+import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type UniverseOptions } from './format'
 
 export const RESUME_FAILED_KEY = 'lifeborn.resumeFailed'
+export const SAVE_INTERVAL_MS = 60000
+export const SAVE_FAILED_HINT = 'Could not save this universe · storage is full or blocked'
+export const SAVE_FORGOTTEN_HINT = 'Saved universes forgotten'
+const PENDING_FEED_CAP = 500
 
 export interface StoryAway {
   name: string
@@ -91,4 +99,214 @@ export function isReadableRecord(record: SaveRecord): boolean {
     return false
   }
   return isObject(record.summary) && isObject(record.snapshot) && isObject(record.host) && Array.isArray(record.host.jetLastAt)
+}
+
+export function reloadWith(search: string): void {
+  location.replace(`${location.pathname}${search}${location.hash}`)
+}
+
+export type PagePieces = Omit<PageState, 'away' | 'lastSeen' | 'pendingFeed'>
+
+export interface RecordInput {
+  seed: number
+  options: UniverseOptions
+  savedAt: number
+  save: WorkerSave
+  frame: FrameData
+  isHabitable: (id: number) => boolean
+  yourStars: number
+  galaxies: number
+  pendingFeed: FeedRecord[]
+  page: PagePieces
+  away: AwayTally
+  lastSeen: PageState['lastSeen']
+}
+
+export function buildRecord(input: RecordInput): SaveRecord {
+  const { frame, save } = input
+  let liveStars = 0
+  let habitableStars = 0
+  for (let i = 0; i < frame.count; i++) {
+    if (frame.kind[i] === Kind.Star) {
+      liveStars++
+      if (input.isHabitable(frame.id[i])) {
+        habitableStars++
+      }
+    }
+  }
+  const summary: SaveSummary = {
+    simTime: save.time,
+    epochTime: save.epochTime,
+    stars: liveStars,
+    galaxies: input.galaxies,
+    habitable: habitableStars,
+    yourStars: input.yourStars,
+    heading: `Seed ${input.seed}`,
+  }
+  const page: PageState = { ...input.page, pendingFeed: input.pendingFeed, away: input.away, lastSeen: input.lastSeen }
+  return {
+    key: universeKey(input.seed, input.options),
+    seed: input.seed,
+    options: input.options,
+    savedAt: input.savedAt,
+    steps: save.steps,
+    format: SAVE_FORMAT,
+    fingerprint: SIM_FINGERPRINT,
+    summary,
+    snapshot: save.snapshot,
+    host: save.host,
+    page,
+  }
+}
+
+export interface SaveDeps {
+  seed: number
+  options: UniverseOptions
+  store: SaveStore | null
+  resumed: SaveRecord | null
+  readAutosave: () => boolean
+  writeAutosave: (on: boolean) => void
+  setWorkerAutosave: (ms: number) => void
+  requestSave: () => void
+  latest: () => FrameData | null
+  peekFeed: () => readonly FeedRecord[]
+  pieces: () => PagePieces
+  isHabitable: (id: number) => boolean
+  yourStars: () => number
+  galaxyCount: () => number
+  observeNames: (frame: FrameData) => void
+  notify: (text: string) => void
+  flashSaved: () => void
+}
+
+export class SavePersistence {
+  private readonly deps: SaveDeps
+  private on: boolean
+  private away: AwayTally
+  private lastSeen: PageState['lastSeen']
+  private pending: { id: number; following: boolean } | null
+  private savedAt: number | null = null
+  private failedShown = false
+
+  constructor(deps: SaveDeps) {
+    this.deps = deps
+    const resumed = deps.resumed
+    this.on = deps.readAutosave()
+    this.away = resumed !== null ? resumed.page.away : emptyTally(0)
+    this.lastSeen = resumed !== null ? resumed.page.lastSeen : { steps: 0, simTime: 0, wallMs: 0 }
+    this.pending = resumed !== null && resumed.page.view.selectedBody !== null ? { id: resumed.page.view.selectedBody, following: resumed.page.view.following } : null
+  }
+
+  get autosaveOn(): boolean {
+    return this.on
+  }
+
+  get autosaveMs(): number {
+    return this.on ? SAVE_INTERVAL_MS : 0
+  }
+
+  status(): string {
+    if (this.deps.store === null) {
+      return 'unavailable in this browser'
+    }
+    if (!this.on) {
+      return 'off'
+    }
+    if (this.savedAt === null) {
+      return 'on · not saved yet'
+    }
+    return `on · saved ${Math.max(0, Math.round((Date.now() - this.savedAt) / 1000))} s ago`
+  }
+
+  setAutosave(on: boolean): void {
+    this.on = on
+    this.deps.writeAutosave(on)
+    this.deps.setWorkerAutosave(on ? SAVE_INTERVAL_MS : 0)
+  }
+
+  forget(): void {
+    const store = this.deps.store
+    if (store === null) {
+      return
+    }
+    forgetAll(store, localIndexStorage()).then(
+      () => {
+        this.savedAt = null
+        this.deps.notify(SAVE_FORGOTTEN_HINT)
+      },
+      () => {
+        this.deps.notify(SAVE_FAILED_HINT)
+      },
+    )
+  }
+
+  onSave(save: WorkerSave): void {
+    const frame = this.deps.latest()
+    const store = this.deps.store
+    if (!this.on || store === null || frame === null) {
+      return
+    }
+    this.deps.observeNames(frame)
+    const record = buildRecord({
+      seed: this.deps.seed,
+      options: this.deps.options,
+      savedAt: Date.now(),
+      save,
+      frame,
+      isHabitable: this.deps.isHabitable,
+      yourStars: this.deps.yourStars(),
+      galaxies: this.deps.galaxyCount(),
+      pendingFeed: this.deps.peekFeed().slice(-PENDING_FEED_CAP) as FeedRecord[],
+      page: this.deps.pieces(),
+      away: this.away,
+      lastSeen: this.lastSeen,
+    })
+    commitSave(store, localIndexStorage(), record).then(
+      () => {
+        this.savedAt = Date.now()
+        this.deps.flashSaved()
+      },
+      () => {
+        if (!this.failedShown) {
+          this.failedShown = true
+          this.deps.notify(SAVE_FAILED_HINT)
+        }
+      },
+    )
+  }
+
+  noteFeed(records: readonly FeedRecord[]): void {
+    if (document.hidden) {
+      tallyRecords(this.away, records)
+    }
+  }
+
+  observeLive(frame: FrameData | null): void {
+    if (!document.hidden && frame !== null) {
+      this.away = emptyTally(frame.time)
+      this.lastSeen = { steps: frame.steps, simTime: frame.time, wallMs: Date.now() }
+    }
+  }
+
+  takePendingSelect(frame: FrameData | null): { id: number; following: boolean } | null {
+    if (this.pending === null || frame === null) {
+      return null
+    }
+    const pick = this.pending
+    this.pending = null
+    return pick
+  }
+
+  bindPageEvents(): void {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.on) {
+        this.deps.requestSave()
+      }
+    })
+    window.addEventListener('pagehide', () => {
+      if (this.on) {
+        this.deps.requestSave()
+      }
+    })
+  }
 }

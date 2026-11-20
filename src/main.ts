@@ -47,7 +47,7 @@ import { ViewFraming } from './render/framing'
 import { ImagedPositions, imagedGalaxies, nearImage } from './render/period'
 import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
-import type { FrameData, WorkerSave } from './worker/protocol'
+import type { FrameData } from './worker/protocol'
 import type { FeedRecord } from './worker/feed'
 import { Hud } from './ui/hud'
 import { cameraReadoutOf, fieldShare, frameReadout, galaxyRow, hudLinesOf, type CameraReadout, type FrameReadout, type GalaxyRow, type HoleFacts } from './ui/devReadouts'
@@ -128,11 +128,11 @@ import { Milestones, type FirstKind } from './ui/milestones'
 import { NameBook, displayName, type BookChange, type BookContext, type NameRecord, type RenameResult } from './names/book'
 import { NamedSystems } from './names/namedSystem'
 import { loadSavedNames, saveSavedNames } from './names/store'
-import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type UniverseOptions } from './save/format'
+import { universeKey, type UniverseOptions } from './save/format'
 import { configUniverseDefaults, isLoadable, optionsFromSearch, saveOffer, type BootPlan } from './save/boot'
-import { awayNote, emptyTally, tallyRecords, type AwayTally } from './save/away'
-import { commitSave, forgetAll, openSaveStore, readIndex, type SaveStore } from './save/db'
-import { isReadableRecord, localIndexStorage, rememberResumeFailure, storiesSince, takeResumeFailure } from './save/persist'
+import { awayNote } from './save/away'
+import { openSaveStore, readIndex, type SaveStore } from './save/db'
+import { SavePersistence, isReadableRecord, localIndexStorage, reloadWith, rememberResumeFailure, storiesSince, takeResumeFailure } from './save/persist'
 import { showWelcome, type WelcomeView } from './ui/welcome'
 import { renameStillValid } from './ui/nameEdit'
 import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, type FateBeat } from './ui/fate'
@@ -178,10 +178,6 @@ const NAME_HINT = "Click a star's name to make it yours"
 const YOUR_STARS_REFRESH_MS = 500
 const MISS_GRACE_MS = 500
 const FOLLOW_CLICK_HINT = 'Esc stops following'
-const SAVE_INTERVAL_MS = 60000
-const PENDING_FEED_CAP = 500
-const SAVE_FAILED_HINT = 'Could not save this universe · storage is full or blocked'
-const SAVE_FORGOTTEN_HINT = 'Saved universes forgotten'
 const RESUME_FAILED_NOTICE = 'That saved universe could not be resumed · it began again from the same seed'
 
 interface SelectionSnapshot {
@@ -290,9 +286,36 @@ function start(plan: BootPlan, env: StartEnv): void {
   }
   const storage = browserStorage()
   const world = { scale: options.scale, voidContrast: options.voidContrast }
-  let autosaveOn = loadSettings(storage).autosave !== false
-  let away: AwayTally = plan.kind === 'resume' ? plan.record.page.away : emptyTally(0)
-  let lastSeen: PageState['lastSeen'] = plan.kind === 'resume' ? plan.record.page.lastSeen : { steps: 0, simTime: 0, wallMs: 0 }
+  const persist = new SavePersistence({
+    seed,
+    options,
+    store: env.store,
+    resumed: plan.kind === 'resume' ? plan.record : null,
+    readAutosave: () => loadSettings(storage).autosave !== false,
+    writeAutosave: (on) => updateSettings(storage, { autosave: on }),
+    setWorkerAutosave: (ms) => client.setAutosave(ms),
+    requestSave: () => client.requestSave(),
+    latest: () => client.latest,
+    peekFeed: () => client.peekFeed(),
+    pieces: () => ({
+      names: names.exportState(),
+      feed: feed.log.exportState(),
+      galaxies: galaxies.exportState(),
+      chronicle: chronicle.toJSON(),
+      milestones: milestones.exportState(),
+      toasts: toastPolicy.exportState(),
+      rogueCauses: rogueCauses.exportState(),
+      view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following },
+    }),
+    isHabitable: (id) => (habitability.get(id)?.habitable ?? 0) > 0,
+    yourStars: () => names.adopted().filter((rec) => rec.ended === undefined).length,
+    galaxyCount: () => galaxies.list.length,
+    observeNames: (frame) => {
+      showStories(names.observeFrame(frame, now(), bookContext), true)
+    },
+    notify: (text) => toasts.hint(text),
+    flashSaved: () => hud.flashSaved(),
+  })
   const client = SimClient.create(seed, {
     world,
     threads: parseThreads(location.search, maxHelperCount()),
@@ -307,7 +330,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     cosmos: options.cosmos,
     fate: options.fate,
     resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host } : undefined,
-    autosaveMs: autosaveOn ? SAVE_INTERVAL_MS : 0,
+    autosaveMs: persist.autosaveMs,
   })
   client.onResumeFailed = (reason) => {
     console.warn(`Life-Born: could not resume the saved universe (${reason}); beginning it again`)
@@ -358,9 +381,6 @@ function start(plan: BootPlan, env: StartEnv): void {
     onboarding.skip()
     toasts.hint('Tips off · ? then Show tips again brings them back')
   })
-  const reloadWith = (search: string): void => {
-    location.replace(`${location.pathname}${search}${location.hash}`)
-  }
   const fate = options.fate
   const fatePicker = cosmos
     ? new FatePicker(ui, fate, tips, (chosen) => {
@@ -812,44 +832,10 @@ let lastCameraSig = ''
     closeGlide.setInstant(reduced)
     setTwinkleStill(reduced)
   })
-  const saveStore = env.store
-  let lastSavedAt: number | null = null
-  let saveFailedShown = false
-  const saveStatus = (): string => {
-    if (saveStore === null) {
-      return 'unavailable in this browser'
-    }
-    if (!autosaveOn) {
-      return 'off'
-    }
-    if (lastSavedAt === null) {
-      return 'on · not saved yet'
-    }
-    return `on · saved ${Math.max(0, Math.round((Date.now() - lastSavedAt) / 1000))} s ago`
-  }
-  const setAutosave = (on: boolean): void => {
-    autosaveOn = on
-    updateSettings(storage, { autosave: on })
-    client.setAutosave(on ? SAVE_INTERVAL_MS : 0)
-  }
-  const forgetSaves = (): void => {
-    if (saveStore === null) {
-      return
-    }
-    forgetAll(saveStore, localIndexStorage()).then(
-      () => {
-        lastSavedAt = null
-        toasts.hint(SAVE_FORGOTTEN_HINT)
-      },
-      () => {
-        toasts.hint(SAVE_FAILED_HINT)
-      },
-    )
-  }
   const saveControls: SaveControls = {
-    autosave: { get: () => autosaveOn, set: setAutosave },
-    status: saveStatus,
-    forget: forgetSaves,
+    autosave: { get: () => persist.autosaveOn, set: (on) => persist.setAutosave(on) },
+    status: () => persist.status(),
+    forget: () => persist.forget(),
   }
   const settingsPanel = new SettingsPanel(
     ui,
@@ -1029,89 +1015,13 @@ let lastCameraSig = ''
     massOf: (id) => massOfBody(id),
   }
   client.onFeed = (records: readonly FeedRecord[]) => {
-    if (document.hidden) {
-      tallyRecords(away, records)
-    }
+    persist.noteFeed(records)
     pendingStoryToasts.push(...names.apply(records, bookContext))
   }
   scene.nameSystem = (sysId, starId) => hostSpecOf(sysId, starId)
 
-  const buildRecord = (save: WorkerSave, frame: FrameData): SaveRecord => {
-    let liveStars = 0
-    let habitableStars = 0
-    for (let i = 0; i < frame.count; i++) {
-      if (frame.kind[i] === Kind.Star) {
-        liveStars++
-        if ((habitability.get(frame.id[i])?.habitable ?? 0) > 0) {
-          habitableStars++
-        }
-      }
-    }
-    const summary: SaveSummary = {
-      simTime: save.time,
-      epochTime: save.epochTime,
-      stars: liveStars,
-      galaxies: galaxies.list.length,
-      habitable: habitableStars,
-      yourStars: names.adopted().filter((rec) => rec.ended === undefined).length,
-      heading: `Seed ${seed}`,
-    }
-    const page: PageState = {
-      names: names.exportState(),
-      feed: feed.log.exportState(),
-      pendingFeed: client.peekFeed().slice(-PENDING_FEED_CAP) as FeedRecord[],
-      galaxies: galaxies.exportState(),
-      chronicle: chronicle.toJSON(),
-      milestones: milestones.exportState(),
-      toasts: toastPolicy.exportState(),
-      rogueCauses: rogueCauses.exportState(),
-      away,
-      lastSeen,
-      view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following },
-    }
-    return {
-      key: universeKey(seed, options),
-      seed,
-      options,
-      savedAt: Date.now(),
-      steps: save.steps,
-      format: SAVE_FORMAT,
-      fingerprint: SIM_FINGERPRINT,
-      summary,
-      snapshot: save.snapshot,
-      host: save.host,
-      page,
-    }
-  }
-  client.onSave = (save) => {
-    const frame = client.latest
-    if (!autosaveOn || saveStore === null || frame === null) {
-      return
-    }
-    showStories(names.observeFrame(frame, now(), bookContext), true)
-    commitSave(saveStore, localIndexStorage(), buildRecord(save, frame)).then(
-      () => {
-        lastSavedAt = Date.now()
-        hud.flashSaved()
-      },
-      () => {
-        if (!saveFailedShown) {
-          saveFailedShown = true
-          toasts.hint(SAVE_FAILED_HINT)
-        }
-      },
-    )
-  }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && autosaveOn) {
-      client.requestSave()
-    }
-  })
-  window.addEventListener('pagehide', () => {
-    if (autosaveOn) {
-      client.requestSave()
-    }
-  })
+  client.onSave = (save) => persist.onSave(save)
+  persist.bindPageEvents()
 
   const onCrumb = (level: CrumbLevel): void => {
     if (level === 'universe') {
@@ -2088,7 +1998,6 @@ let lastCameraSig = ''
   }
   resize()
   window.addEventListener('resize', resize)
-  let pendingSelect: { id: number; following: boolean } | null = null
   if (plan.kind === 'resume') {
     const view = plan.record.page.view
     camera.x = view.x
@@ -2096,7 +2005,6 @@ let lastCameraSig = ''
     camera.zoom = view.zoom
     speed.setRate(resumeSpeed(view.speed))
     syncSpeed()
-    pendingSelect = view.selectedBody === null ? null : { id: view.selectedBody, following: view.following }
   }
   if (env.notice !== null) {
     toasts.hint(env.notice)
@@ -2282,18 +2190,13 @@ let lastCameraSig = ''
     if (bangFx.poll(at)) {
       client.command({ type: 'bang' })
     }
-    if (!document.hidden && client.latest) {
-      away = emptyTally(client.latest.time)
-      lastSeen = { steps: client.latest.steps, simTime: client.latest.time, wallMs: Date.now() }
-    }
-    if (pendingSelect !== null && client.latest) {
-      const pick = pendingSelect
-      pendingSelect = null
-      if (indexOfId(client.latest.id, client.latest.count, pick.id) >= 0) {
-        selectStar(pick.id)
-        if (pick.following && !selection.following) {
-          selection.toggleFollow()
-        }
+    const liveFrame = client.latest
+    persist.observeLive(liveFrame)
+    const pendingPick = persist.takePendingSelect(liveFrame)
+    if (pendingPick !== null && liveFrame !== null && indexOfId(liveFrame.id, liveFrame.count, pendingPick.id) >= 0) {
+      selectStar(pendingPick.id)
+      if (pendingPick.following && !selection.following) {
+        selection.toggleFollow()
       }
     }
     const feedBatch = client.drainFeed()
