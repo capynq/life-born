@@ -55,6 +55,7 @@ function countIndex(fb: Framebuffer, index: number): number {
 }
 
 function step(borders: GalaxyBorders, camera: Camera, stars: Star[], galaxy: Galaxy, t: number, fb: Framebuffer | null): void {
+  borders.clockMs = () => t
   const galaxies = imagedGalaxies([galaxy], camera.x, camera.y, PERIOD)
   borders.update(viewAt(stars, camera.x, camera.y), galaxies, LINK, t, null, PERIOD)
   if (fb !== null) {
@@ -184,5 +185,84 @@ describe('outline birth and wrap', () => {
     borders.draw(new Framebuffer(800, 600), camera, 1)
     const settled = borders.lastStats()[0].radiusPx
     expect(Math.abs(settled - finalRadius) / finalRadius).toBeLessThan(0.02)
+  })
+})
+
+const SIM_FRAME_MS = 1000
+const JITTER_MAX_PX = 4
+const REACH_FPS = 60
+const REACH_FRAMES = 2 * REACH_FPS
+
+function frameOf(borders: GalaxyBorders, camera: Camera, all: Star[], members: Star[], simMs: number, realMs: number): void {
+  const galaxy = galaxyOf(1, members, 0, 0)
+  borders.clockMs = () => realMs
+  borders.update(viewAt(all, camera.x, camera.y), imagedGalaxies([galaxy], camera.x, camera.y, PERIOD), LINK, simMs, null, PERIOD)
+}
+
+function radiusOf(borders: GalaxyBorders, camera: Camera): number {
+  borders.draw(new Framebuffer(800, 600), camera, 1)
+  return borders.lastStats()[0].radiusPx
+}
+
+describe('outline easing under membership jitter', () => {
+  for (const fps of [60, 120]) {
+    test(`the outline radius moves at most N px per frame under membership jitter at ${fps} fps, yet reaches a real new size within 2 s`, () => {
+      const camera = new Camera()
+      camera.setView(800, 600)
+      camera.zoom = 1
+      const core = ringOf(0, 0, 40, 300, 1)
+      const outer = ringOf(0, 0, 12, 450, 1000)
+      const all = [...core, ...outer]
+      const borders = new GalaxyBorders()
+      borders.statsEnabled = true
+      const frameMs = 1000 / fps
+      let prev: number[] | null = null
+      let worst = 0
+      for (let f = 0; f < 3 * fps; f++) {
+        const members = f % 2 === 0 ? [...core, ...outer.slice(0, 6)] : [...core, ...outer.slice(6)]
+        frameOf(borders, camera, all, members, f * SIM_FRAME_MS, f * frameMs)
+        borders.draw(new Framebuffer(800, 600), camera, 1)
+        const s = borders.lastStats()[0]
+        if (s === undefined) {
+          expect(f).toBeLessThan(fps)
+          prev = null
+          continue
+        }
+        const box = [s.minXPx, s.minYPx, s.maxXPx, s.maxYPx]
+        if (prev !== null && f >= fps) {
+          worst = Math.max(worst, ...box.map((v, k) => Math.abs(v - prev![k])))
+        }
+        prev = box
+      }
+      expect(worst).toBeLessThanOrEqual(JITTER_MAX_PX)
+    })
+  }
+
+  test('a real change in shape reaches 90% of its new size within 2 s of wall time', () => {
+    const camera = new Camera()
+    camera.setView(800, 600)
+    camera.zoom = 1
+    const small = ringOf(0, 0, 40, 150, 1)
+    const big = ringOf(0, 0, 40, 300, 1)
+    const frameMs = 1000 / REACH_FPS
+    const reference = new GalaxyBorders()
+    reference.statsEnabled = true
+    for (let f = 0; f < 4 * REACH_FPS; f++) {
+      frameOf(reference, camera, big, big, f * SIM_FRAME_MS, f * frameMs)
+    }
+    const finalRadius = radiusOf(reference, camera)
+
+    const grown = new GalaxyBorders()
+    grown.statsEnabled = true
+    let f = 0
+    for (; f < 2 * REACH_FPS; f++) {
+      frameOf(grown, camera, small, small, f * SIM_FRAME_MS, f * frameMs)
+    }
+    const beforeRadius = radiusOf(grown, camera)
+    for (let k = 0; k < REACH_FRAMES; k++, f++) {
+      frameOf(grown, camera, big, big, f * SIM_FRAME_MS, f * frameMs)
+    }
+    const afterRadius = radiusOf(grown, camera)
+    expect((afterRadius - beforeRadius) / (finalRadius - beforeRadius)).toBeGreaterThanOrEqual(0.9)
   })
 })

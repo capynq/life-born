@@ -14,11 +14,12 @@ export const OUTLINE_PERCENTILE = 0.85
 export const OUTLINE_PAD = 0.5
 export const OUTLINE_FLOOR = 0.5
 export const OUTLINE_CEIL = 3
-export const EASE_TAU_MS = 600
 export const APPEAR_MS = 400
 export const DIM_STRENGTH = 0.4
+export const RADIUS_EASE_MS = 500
+export const CENTRE_EASE_MS = 250
+export const MAX_REAL_STEP_MS = 100
 const MIN_BIN_MEMBERS = 2
-const MAX_STEP_MS = 100
 const TAU = Math.PI * 2
 const BORDER_COLOUR = C.teal
 const SELECTED_COLOUR = C.cyan
@@ -263,8 +264,11 @@ export class GalaxyBorders {
   private readonly ringA = new Float64Array(8 * OUTLINE_BINS)
   private readonly ringB = new Float64Array(8 * OUTLINE_BINS)
   private highlight: number | null = null
-  private lastMs = Number.NaN
   private nowMs = 0
+  private lastRealMs = Number.NaN
+  private radiusAlpha = 0
+  private centreAlpha = 0
+  clockMs: () => number = () => performance.now()
   private readonly stats: BorderStat[] = []
   statsEnabled = false
 
@@ -275,14 +279,16 @@ export class GalaxyBorders {
   update(view: FrameBodies, galaxies: readonly Galaxy[], linkWorld: number, nowMs: number, highlight: number | null, period = 0): void {
     this.frame.update(view, galaxies, nowMs, period)
     this.highlight = highlight
-    const dtMs = Number.isNaN(this.lastMs) ? 0 : Math.min(MAX_STEP_MS, Math.max(0, nowMs - this.lastMs))
-    this.lastMs = nowMs
     this.nowMs = nowMs
-    const alpha = 1 - Math.exp(-dtMs / EASE_TAU_MS)
+    const realNow = this.clockMs()
+    const realDt = Number.isNaN(this.lastRealMs) ? 0 : Math.min(MAX_REAL_STEP_MS, Math.max(0, realNow - this.lastRealMs))
+    this.lastRealMs = realNow
+    this.radiusAlpha = 1 - Math.exp(-realDt / RADIUS_EASE_MS)
+    this.centreAlpha = 1 - Math.exp(-realDt / CENTRE_EASE_MS)
     const seen = new Set<number>()
     for (const track of this.frame.drawn) {
       seen.add(track.uid)
-      this.ease(track, linkWorld, alpha, period)
+      this.ease(track, linkWorld, period)
     }
     for (const uid of this.outlines.keys()) {
       if (!seen.has(uid)) {
@@ -295,7 +301,7 @@ export class GalaxyBorders {
     return this.frame.anchorOf(uid)
   }
 
-  private ease(track: GalaxyTrack, linkWorld: number, alpha: number, period: number): void {
+  private ease(track: GalaxyTrack, linkWorld: number, period: number): void {
     profileOf(track.px, track.py, track.n, track.cx, track.cy, linkWorld, this.target)
     const current = this.outlines.get(track.uid)
     if (current === undefined) {
@@ -306,7 +312,7 @@ export class GalaxyBorders {
     shape[OUTLINE_BINS] = nearImage(shape[OUTLINE_BINS], this.target[OUTLINE_BINS], period)
     shape[OUTLINE_BINS + 1] = nearImage(shape[OUTLINE_BINS + 1], this.target[OUTLINE_BINS + 1], period)
     for (let k = 0; k < OUTLINE_LEN; k++) {
-      shape[k] += (this.target[k] - shape[k]) * alpha
+      shape[k] += (this.target[k] - shape[k]) * (k < OUTLINE_BINS ? this.radiusAlpha : this.centreAlpha)
     }
   }
 

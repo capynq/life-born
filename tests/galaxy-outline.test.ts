@@ -75,6 +75,7 @@ function runFor(borders: GalaxyBorders, stars: Star[], galaxies: readonly Galaxy
   let t = fromMs
   const view = viewOf(stars)
   while (t <= toMs) {
+    borders.clockMs = () => t
     borders.update(view, galaxies, 10, t, null)
     t += STEP_MS
   }
@@ -170,6 +171,7 @@ describe('one smooth outline per galaxy', () => {
     borders.draw(new Framebuffer(400, 400), camera, 1)
     const before = borders.lastStats()[0].radiusPx
 
+    borders.clockMs = () => end + STEP_MS
     borders.update(viewOf(wide), [establishedGalaxy(1, wide)], 10, end + STEP_MS, null)
     borders.draw(new Framebuffer(400, 400), camera, 1)
     const afterOneStep = borders.lastStats()[0].radiusPx

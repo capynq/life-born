@@ -10,6 +10,10 @@ export const LABEL_FADE_CALLS = 24
 export const LABEL_GAP_PX = 10
 export const LABEL_CLAMP_PX = 14
 const LABEL_MIN_ALPHA = 0.02
+const SLOT_ABOVE = 0
+const SLOT_BELOW = 1
+const SLOT_RIGHT = 2
+const SLOT_COUNT = 4
 
 export interface LabelView {
   zoom: number
@@ -41,18 +45,60 @@ export interface LabelAnchors {
   anchorOf(uid: number): Anchor | undefined
 }
 
+interface Spot {
+  x: number
+  y: number
+}
+
 let shownCalls = new Map<number, number>()
+let shownSlots = new Map<number, number>()
 
 export function clampY(y: number, view: LabelView): number {
   const pad = LABEL_CLAMP_PX * ART_SCALE
   return Math.min(Math.max(y, pad), view.viewH * ART_SCALE - pad)
 }
 
-function hitsAny(x: number, y: number, avoid: readonly AvoidRect[]): boolean {
+function clampX(x: number, view: LabelView): number {
+  const pad = LABEL_CLAMP_PX * ART_SCALE
+  return Math.min(Math.max(x, pad), view.viewW * ART_SCALE - pad)
+}
+
+function overlaps(a: Spot, b: Spot): boolean {
+  return Math.abs(a.x - b.x) < LABEL_BOX_PX.w && Math.abs(a.y - b.y) < LABEL_BOX_PX.h
+}
+
+function hitsAny(spot: Spot, avoid: readonly AvoidRect[]): boolean {
   return avoid.some(
     (r) =>
-      Math.abs(x - (r.x + r.w / 2)) < (r.w + LABEL_BOX_PX.w) / 2 && Math.abs(y - (r.y + r.h / 2)) < (r.h + LABEL_BOX_PX.h) / 2,
+      Math.abs(spot.x - (r.x + r.w / 2)) < (r.w + LABEL_BOX_PX.w) / 2 && Math.abs(spot.y - (r.y + r.h / 2)) < (r.h + LABEL_BOX_PX.h) / 2,
   )
+}
+
+function spotFor(slot: number, x: number, y: number, reach: number, view: LabelView): Spot {
+  const half = LABEL_BOX_PX.w / 2
+  switch (slot) {
+    case SLOT_ABOVE:
+      return { x: clampX(x, view), y: clampY(y - reach, view) }
+    case SLOT_BELOW:
+      return { x: clampX(x, view), y: clampY(y + reach, view) }
+    case SLOT_RIGHT:
+      return { x: clampX(x + reach + half, view), y: clampY(y, view) }
+    default:
+      return { x: clampX(x - reach - half, view), y: clampY(y, view) }
+  }
+}
+
+function slotOrder(preferred: number | undefined): number[] {
+  const order: number[] = []
+  if (preferred !== undefined) {
+    order.push(preferred)
+  }
+  for (let slot = 0; slot < SLOT_COUNT; slot++) {
+    if (slot !== preferred) {
+      order.push(slot)
+    }
+  }
+  return order
 }
 
 export function layoutGalaxyLabels(
@@ -68,10 +114,14 @@ export function layoutGalaxyLabels(
   const fade = 1 - systemViewAlpha(view.zoom * ART_SCALE)
   if (fade < LABEL_MIN_ALPHA) {
     shownCalls = new Map()
+    shownSlots = new Map()
     return out
   }
   const previous = shownCalls
+  const previousSlots = shownSlots
   const next = new Map<number, number>()
+  const nextSlots = new Map<number, number>()
+  const placed: Spot[] = []
   const ordered = [...galaxies].sort(
     (a, b) => (b.uid === keepUid ? 1 : 0) - (a.uid === keepUid ? 1 : 0) || b.count - a.count || a.uid - b.uid,
   )
@@ -100,15 +150,31 @@ export function layoutGalaxyLabels(
     if (x < -margin || y < -margin || x > view.viewW * ART_SCALE + margin || y > view.viewH * ART_SCALE + margin) {
       continue
     }
+    const reach = radiusPx + LABEL_GAP_PX * ART_SCALE
+    let spot: Spot | null = null
+    let slot = SLOT_ABOVE
+    for (const candidate of slotOrder(previousSlots.get(g.uid))) {
+      const here = spotFor(candidate, x, y, reach, view)
+      if (!hitsAny(here, avoid) && !placed.some((p) => overlaps(p, here))) {
+        spot = here
+        slot = candidate
+        break
+      }
+    }
+    if (spot === null) {
+      if (g.uid !== keepUid) {
+        continue
+      }
+      spot = spotFor(SLOT_ABOVE, x, y, reach, view)
+    }
+    placed.push(spot)
+    nextSlots.set(g.uid, slot)
     const calls = Math.min(LABEL_FADE_CALLS, (previous.get(g.uid) ?? 0) + 1)
     next.set(g.uid, calls)
     const ramp = Math.min(1, calls / LABEL_FADE_CALLS)
-    const gap = radiusPx + LABEL_GAP_PX * ART_SCALE
-    const above = clampY(y - gap, view)
-    const below = clampY(y + gap, view)
-    const top = hitsAny(x, above, avoid) && !hitsAny(x, below, avoid) ? below : above
-    out.push({ uid: g.uid, name: g.name, x, y: top, radiusPx, alpha: alpha * ramp })
+    out.push({ uid: g.uid, name: g.name, x: spot.x, y: spot.y, radiusPx, alpha: alpha * ramp })
   }
   shownCalls = next
+  shownSlots = nextSlots
   return out
 }
