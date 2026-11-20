@@ -1,11 +1,11 @@
-import { COSMIC, INFLOW, LIMITS, WORLD } from '../config'
+import { COSMIC, INFLOW, WORLD } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
 import { halos } from '../sim/fof'
 import { enclosedFraction, haloRecords } from './halos/model'
-import { dustCap, headroom } from './dustCap'
+import { bodyRoom, dustCap, headroom } from './dustCap'
 import { scaledInflowRate } from './world'
 
 declare module '../engine/events' {
@@ -274,7 +274,7 @@ const spawnSystem: System = {
     const blocked = haloMode && state.targets.length === 0
     const n = blocked
       ? 0
-      : Math.max(0, Math.min(Math.floor(state.accumulator), room, LIMITS.maxBodies - region.bodies.count))
+      : Math.max(0, Math.min(Math.floor(state.accumulator), room, bodyRoom(region)))
     const parcels: InflowParcel[] = []
     for (let k = 0; k < n; k++) {
       if (haloMode) {

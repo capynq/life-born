@@ -2752,7 +2752,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     const debugWindow = window as Window & {
       __lifeborn?: {
         selectPlanet(moon?: boolean): string | null
-        selectGalaxy(): string | null
+        selectGalaxy(uid?: number): string | null
         followProbe(frames: number, mode: 'star' | 'planet' | 'galaxy'): Promise<ProbeStats>
         setSpeed(target: number): number
         borderStats(): import('./render/galaxyBorders').BorderStat[]
@@ -3036,10 +3036,10 @@ function start(plan: BootPlan, env: StartEnv): void {
         }
         return moon ? planet.moons[0].name : planet.name
       },
-      selectGalaxy: (): string | null => {
+      selectGalaxy: (uid?: number): string | null => {
         let largest: Galaxy | undefined
         for (const g of galaxies.list) {
-          if (largest === undefined || g.count > largest.count) {
+          if (uid !== undefined ? g.uid === uid : largest === undefined || g.count > largest.count) {
             largest = g
           }
         }

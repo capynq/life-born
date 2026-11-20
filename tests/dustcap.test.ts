@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test, afterAll, beforeAll } from 'bun:test'
 import { pinLegacyKnobs } from './legacy-knobs'
-import { ACCRETION, DUST_CAP, GAME_SIM, LIMITS } from '../src/config'
+import { ACCRETION, COSMOS, DUST_CAP, GAME_SIM, LIMITS } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
 import { collisionsFeature } from '../src/features/collisions'
 import {
+  bodyRoom,
   dustCap,
   dustCapFeature,
   dustCount,
@@ -95,6 +96,15 @@ describe('dust cap ejecta', () => {
     const result = emitEjecta(region, 0, 0, 0, 0, 30, EJECTA_SPEED)
     expect(result.emitted).toBeLessThanOrEqual(2)
     expect(result.remnantMass).toBeGreaterThanOrEqual(30 - 2 * 2 - 1e-9)
+  })
+
+  test('the box keeps a margin of bodies free under the cap, the legacy universe does not', () => {
+    const region = makeRegion()
+    addDust(region, 10)
+    expect(bodyRoom(region)).toBe(LIMITS.maxBodies - 10)
+    region.cosmic = { hubble: () => 0, scale: () => 1, settle: () => {}, period: () => ({ size: 1e6, lowX: 0, lowY: 0 }) }
+    expect(bodyRoom(region)).toBe(LIMITS.maxBodies - 10 - COSMOS.bodyMargin)
+    expect(COSMOS.bodyMargin).toBeGreaterThanOrEqual(50)
   })
 
   test('zero headroom leaves the whole mass in the remnant', () => {

@@ -1,4 +1,4 @@
-import { LIMITS, ROGUE, STRIP } from '../config'
+import { ROGUE, STRIP } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { InteractionHandler } from '../engine/interactions'
 import type { Region } from '../engine/region'
@@ -9,6 +9,7 @@ import { engulfX } from '../systems/engulf'
 import { displayOffset, displayRadius } from '../systems/display'
 import { systemOfStar } from '../systems/seed'
 import type { PlanetSpec } from '../systems/types'
+import { bodyRoom } from './dustCap'
 
 export type StripCause = 'pass' | 'supernova' | 'merger' | 'swallowed'
 
@@ -169,7 +170,7 @@ function isLost(record: SystemRecord, planet: PlanetSpec): boolean {
 function spawnRogue(region: Region, sysId: number, planet: PlanetSpec, source: Source, passer: Source | null, options: ReleaseOptions): number | null {
   const ledger = ledgerOf(region)
   const { bodies } = region
-  if (rogueCount(region) >= ROGUE.maxActive || bodies.count >= LIMITS.maxBodies) {
+  if (rogueCount(region) >= ROGUE.maxActive || bodyRoom(region) <= 0) {
     ledger.capHits++
     return null
   }

@@ -1,7 +1,7 @@
 import { ClusterFinder, summarize, type GalaxySource, type Summary } from './cluster'
 import { identityOf, type Identity } from './names'
 import { nearestHalo, type HaloHint } from './haloRows'
-import { settleMorph, shapeOf, sizeClassOf, type MorphTrack, type Morphology, type Shape, type SizeClass } from './morphology'
+import { classify, settleMorph, shapeOf, sizeClassOf, type MorphTrack, type Morphology, type Shape, type SizeClass } from './morphology'
 
 export const RUN_INTERVAL_MS = 2000
 export const RUN_WALL_FLOOR_MS = 250
@@ -35,6 +35,11 @@ export interface Galaxy {
   radius: number
   morph: Morphology
   vOverSigma: number
+  oneWay?: number
+  bar?: number
+  spiral?: number
+  barNoise?: number
+  spiralNoise?: number
   axisRatio: number
   size: SizeClass
 }
@@ -442,7 +447,9 @@ export class GalaxyTracker {
       }
     }
     for (const g of this.galaxies) {
-      const track = settleMorph(this.morphs.get(g.uid), g.morph)
+      const previous = this.morphs.get(g.uid)
+      const observed = classify({ vOverSigma: g.vOverSigma, oneWay: g.oneWay ?? 0, axisRatio: g.axisRatio, bar: g.bar ?? 0, spiral: g.spiral ?? 0, barNoise: g.barNoise ?? 1, spiralNoise: g.spiralNoise ?? 1 }, previous?.morph)
+      const track = settleMorph(previous, observed)
       this.morphs.set(g.uid, track)
       g.morph = track.morph
     }
@@ -593,6 +600,11 @@ export class GalaxyTracker {
       radius: c.summary.radius,
       morph: c.shape.morph,
       vOverSigma: c.shape.vOverSigma,
+      oneWay: c.shape.oneWay,
+      bar: c.shape.bar,
+      spiral: c.shape.spiral,
+      barNoise: c.shape.barNoise,
+      spiralNoise: c.shape.spiralNoise,
       axisRatio: c.shape.axisRatio,
       size: sizeClassOf(c.ids.length),
     }

@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, DUST_CAP, LIMITS } from '../config'
+import { ACCRETION, BLACK_HOLE, COSMOS, DUST_CAP, LIMITS } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import { Kind } from '../sim/bodies'
@@ -64,6 +64,11 @@ export function dustCap(region: Region): number {
   return capState(region).cap
 }
 
+/* Bodies that may still be spawned. The box keeps COSMOS.bodyMargin free under the cap, since a crunch packs its gas into bursts that would otherwise fill it to the last body. */
+export function bodyRoom(region: Region): number {
+  return LIMITS.maxBodies - region.bodies.count - (region.cosmic !== null ? COSMOS.bodyMargin : 0)
+}
+
 export function headroom(region: Region): number {
   return Math.max(0, dustCap(region) - dustCount(region))
 }
@@ -100,7 +105,7 @@ export function emitEjecta(
   axis?: JetAxis,
   exact = false,
 ): EjectaResult {
-  let n = Math.min(headroom(region), Math.floor(totalMass / DUST_CAP.ejectaMinMass), LIMITS.maxBodies - region.bodies.count)
+  let n = Math.min(headroom(region), Math.floor(totalMass / DUST_CAP.ejectaMinMass), bodyRoom(region))
   if (n % 2 === 1) {
     n -= 1
   }

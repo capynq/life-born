@@ -373,6 +373,7 @@ const FULL_NOTE: Record<FullRule, string> = {
 
 const MORPH_GLOSS: Partial<Record<string, string>> = {
   DISC: 'spinning, still making stars',
+  SPIRAL: 'spinning, with arms',
   ELLIPTICAL: 'grew by mergers',
   IRREGULAR: 'young or disturbed',
 }

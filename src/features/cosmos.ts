@@ -1,4 +1,4 @@
-import { COSMIC, COSMOS, DISCS, GAME_SIM, LIMITS } from '../config'
+import { COSMIC, COSMOS, DISCS, GAME_SIM } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { CosmicFrame, Region } from '../engine/region'
 import type { System } from '../engine/systems'
@@ -10,7 +10,7 @@ import type { Rng } from '../sim/rng'
 import { createBangFeature } from './bang'
 import { cosmicHubble, cosmicScale, fateEndOf, fateHubble, fateScale, fateState, fateSystem, type Fate } from './fate'
 import type { BangPlan } from './bang/plan'
-import { headroom } from './dustCap'
+import { bodyRoom, headroom } from './dustCap'
 import { haloRecords } from './halos/model'
 
 export const COSMOS_ID = 'cosmos'
@@ -287,7 +287,7 @@ function spawn(region: Region, feed: FeedState): void {
   const G = region.config.G ?? GAME_SIM.G
   const size = cosmosState(region).box.size
   const gasMass = COSMIC.gasMass
-  let room = Math.min(headroom(region), LIMITS.maxBodies - bodies.count)
+  let room = Math.min(headroom(region), bodyRoom(region))
   for (const rec of haloRecords(region)) {
     if (room <= 0) {
       return

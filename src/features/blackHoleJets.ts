@@ -1,10 +1,10 @@
-import { BLACK_HOLE, COSMIC, DISCS, DUST_CAP, INFLOW, LIMITS, SMBH } from '../config'
+import { BLACK_HOLE, COSMIC, DISCS, DUST_CAP, INFLOW, SMBH } from '../config'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind, radiusFor } from '../sim/bodies'
 import { wrapDelta } from '../sim/period'
 import { hash32 } from '../sim/rng'
-import { emitEjecta, headroom } from './dustCap'
+import { bodyRoom, emitEjecta, headroom } from './dustCap'
 import { noteOutflow } from './starLedger'
 
 declare module '../engine/events' {
@@ -484,7 +484,7 @@ export function quasarCensus(region: Region, dt: number): void {
     }
   }
   const fade = 1 - Math.exp(-dt / SMBH.rainTime)
-  let room = Math.min(headroom(region), LIMITS.maxBodies - bodies.count)
+  let room = Math.min(headroom(region), bodyRoom(region))
   for (const key of Object.keys(hot.held)) {
     const id = Number(key)
     const hole = bodies.indexOf(id)

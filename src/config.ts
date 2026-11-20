@@ -82,7 +82,7 @@ export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness
 
 export const COSMOS_BY_DEFAULT = true
 
-/* The expanding periodic box, the default universe (?cosmos=0 keeps the legacy one). a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). The box is a local group: twice the old 3,600 box's area at the same density, with dark grains twice as heavy so the early body count holds. Its modes span minWave..maxWave (no wave longer than a third of the box, so several halos grow instead of one) with power per ln k tilted as k^tilt (red, so the web shows threads). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime, the whole box no faster than coolRate a^-coolSlope mass per second (hot gas thins as the box grows). Halos here are deeper than the parked default: a dark grain within haloReach r_t whose energy is below haloCapture times -GM/r_t is captured, and haloDrain of the captured grains merge into the analytic halo per census. */
+/* The expanding periodic box, the default universe (?cosmos=0 keeps the legacy one). a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). The box is a local group: twice the old 3,600 box's area at the same density, with dark grains twice as heavy so the early body count holds. Its modes span minWave..maxWave (no wave longer than a third of the box, so several halos grow instead of one) with power per ln k tilted as k^tilt (red, so the web shows threads). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime, the whole box no faster than coolRate a^-coolSlope mass per second (hot gas thins as the box grows). Halos here are deeper than the parked default: a dark grain within haloReach r_t whose energy is below haloCapture times -GM/r_t is captured, and haloDrain of the captured grains merge into the analytic halo per census. Spawners leave bodyMargin bodies free under LIMITS.maxBodies, so a crunch's packed bursts stay under the cap. */
 export const COSMOS = {
   size: 5091,
   timeOffset: 305,
@@ -107,6 +107,7 @@ export const COSMOS = {
   haloCapture: 0,
   haloReach: 1.5,
   haloDrain: 0.5,
+  bodyMargin: 60,
 }
 
 /* Discs in the box. Stars, white dwarfs, neutron stars and holes are softened at `softening` and everything else at GAME_SIM.softening; a pair takes the larger of its two, so the forces stay equal and opposite. Gas cools only along the line of centres of each pair (`coolAlongLine`), which keeps its angular momentum. Quasar rain swirls with the sense of its host's spin (`hostRain`) instead of a coin flip. Settled gas in a rotating disc forms stars (checked `starHz` times a second): around a grain, the gas within `starRadius` must hold `starMass`, turn at a vorticity of at least `starSpin`, and pass a Toomre-like test sigma |vorticity| / (pi G Sigma) <= `starQ`; such a grain forms a star with e-folding time `starTime`, gathering gas within `starGather`. */
