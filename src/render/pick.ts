@@ -17,6 +17,7 @@ export interface PickView {
   sysId?: ArrayLike<number>
   sysMask?: ArrayLike<number>
   sysCut?: ArrayLike<number>
+  selectGas?: boolean
 }
 
 export type PickHit =
@@ -73,7 +74,7 @@ export function pickBody(view: PickView, camera: Camera, sx: number, sy: number,
   let bestDistance = Number.POSITIVE_INFINITY
   for (let i = 0; i < view.count; i++) {
     const priority = priorityOf(view.kind[i])
-    if (priority < 0) {
+    if (priority < 0 || (view.kind[i] === Kind.Dust && view.selectGas !== true)) {
       continue
     }
     const distance = Math.hypot(camera.worldToScreenX(view.x[i]) - sx, camera.worldToScreenY(view.y[i]) - sy)

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { escapeStep, type EscapeState } from '../src/ui/actions'
 import { reducedMotion, resolveReducedMotion, setMotionSetting, motionSetting } from '../src/ui/motion'
-import { DEFAULT_SETTINGS, SETTINGS_KEY, UI_SCALES, anchorGapPx, loadSettings, parseSettings, saveSettings, uiScaleLabel, uiScaleOf, type Settings } from '../src/ui/settings'
+import { DEFAULT_SETTINGS, SETTINGS_KEY, UI_SCALES, anchorGapPx, loadSettings, parseSettings, saveSettings, selectGasOf, uiScaleLabel, uiScaleOf, updateSettings, type Settings } from '../src/ui/settings'
 import type { KeyValueStorage } from '../src/ui/onboarding'
 import { ViewGlide } from '../src/render/camera'
 import { setTwinkleStill, twinkleAngle } from '../src/render/stars'
@@ -16,6 +16,26 @@ function memoryStorage(): KeyValueStorage & { data: Map<string, string> } {
     },
   }
 }
+
+describe('select gas clouds setting', () => {
+  test('is off by default and stored only when turned on', () => {
+    const store = memoryStorage()
+    expect(selectGasOf(loadSettings(store))).toBe(false)
+    updateSettings(store, { selectGas: false })
+    expect(JSON.parse(store.data.get(SETTINGS_KEY) ?? '{}')).not.toHaveProperty('selectGas')
+    expect(loadSettings(store)).toEqual(DEFAULT_SETTINGS)
+    updateSettings(store, { selectGas: true })
+    expect(selectGasOf(loadSettings(store))).toBe(true)
+    updateSettings(store, { selectGas: false })
+    expect(JSON.parse(store.data.get(SETTINGS_KEY) ?? '{}')).not.toHaveProperty('selectGas')
+  })
+
+  test('a stored on value is read back and a default value is dropped', () => {
+    expect(selectGasOf(parseSettings(JSON.stringify({ selectGas: true })))).toBe(true)
+    expect(parseSettings(JSON.stringify({ selectGas: false }))).toEqual(DEFAULT_SETTINGS)
+    expect(parseSettings(JSON.stringify({ selectGas: 'yes' }))).toEqual(DEFAULT_SETTINGS)
+  })
+})
 
 describe('settings persistence', () => {
   test('a saved settings object loads back unchanged', () => {

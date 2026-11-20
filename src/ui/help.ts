@@ -28,6 +28,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
     entries: [
       { keys: 'Click / tap', text: 'select a body · empty space deselects (ignored while following)' },
       { keys: 'Click a galaxy name', text: 'inspect a galaxy' },
+      { keys: 'Gas clouds', text: 'pass through to what is beneath · select them with "Select gas clouds" in settings' },
       { keys: 'Double-click a star', text: 'dive in and follow it (double-tap on touch)' },
       { keys: "Click a star's name", text: 'rename it on its card · Enter saves, Esc cancels, empty restores the generated name' },
       { keys: 'Enter', text: 'Dive in: the selected star, then its planet or moon, one step at a time' },

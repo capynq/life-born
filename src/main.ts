@@ -65,7 +65,7 @@ import { effectsFor, FAST_EFFECT_SPEED, MEMORY_S, type EffectContext } from './r
 import { HabitabilityCache, HabitableHold, NO_HABITABLE_WORLDS, ONLY_HABITABLE_WORLD, OverlayPrefs, WorldCycle, habitabilityLight, isHabitable, summarizeStar, worldKey, type WorldCandidate } from './render/planetOverlay'
 import { actionForKey, allowedWhileHelp, closeButtonFor, escapeStep, type Action } from './ui/actions'
 import { onMotionChange, reducedMotion } from './ui/motion'
-import { SettingsPanel, loadSettings, nebulaeOf, updateSettings, type SaveControls } from './ui/settings'
+import { SettingsPanel, loadSettings, nebulaeOf, selectGasOf, updateSettings, type SaveControls } from './ui/settings'
 import { setTwinkleStill } from './render/stars'
 import { cardLines, endedStatusText, galaxyCardLines, kindName, moonCardLines, namedHoverText, pairCardLine, planetCardLines, rogueCardLines, runawayNote, swallowedNote, systemSummary, type CardNaming, type HaloFacts } from './ui/describe'
 import { keplerYears } from './ui/timeScale'
@@ -683,6 +683,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   let focusScreen: { x: number; y: number } | null = null
   let firstLight: FirstLightMark | null = null
   let quietOn = loadSettings(storage).quiet === true
+  let selectGasOn = selectGasOf(loadSettings(storage))
   const nextHold = new HabitableHold()
   const closeHints = new CloseHints(storage, (text) => {
     if (!quietOn) {
@@ -805,6 +806,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   )
   settingsPanel.onChange = (settings) => {
     scene.cloudLevel = nebulaeOf(settings)
+    selectGasOn = selectGasOf(settings)
   }
 
   const selectedStarIndex = (): number => {
@@ -1211,6 +1213,7 @@ function start(plan: BootPlan, env: StartEnv): void {
         sysId: frame.sysId,
         sysMask: frame.sysMask,
         sysCut: frame.sysCut,
+        selectGas: selectGasOn,
       },
       camera,
       ax,
@@ -2364,7 +2367,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       view = rendered.view
       systemTime = rendered.epochTime
       renderAlpha = rendered.alpha
-      drawn = { pick: snapshotForPick(view, frame), at, systemTime }
+      drawn = { pick: { ...snapshotForPick(view, frame), selectGas: selectGasOn }, at, systemTime }
       attachCarry.carry(camera, attachedKey(), attached !== null && resolveFocus(attached, view, systemTime, carryAt) ? carryAt : null, frame.period)
     }
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)

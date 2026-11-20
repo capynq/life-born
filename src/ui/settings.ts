@@ -15,6 +15,7 @@ export interface Settings {
   quiet?: boolean
   autosave?: boolean
   nebulae?: NebulaeLevel
+  selectGas?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto', clouds: true, quiet: false }
@@ -36,6 +37,7 @@ const QUIET_TIP = 'Quiet · Q hides pop-ups; the event log keeps recording and t
 const AUTOSAVE_TIP = 'Autosave keeps this universe in this browser, so it can be picked up again on your next visit'
 const NEBULAE_TIP = 'Nebulae · how strong the see-through haze of gas and nebulae is; stars and systems always show through'
 const NEBULAE_LABELS: Record<NebulaeLevel, string> = { off: 'Off', low: 'Low', normal: 'Normal', vivid: 'Vivid' }
+const SELECT_GAS_TIP = 'Select gas clouds · off, gas clouds cannot be hovered or clicked and clicks pass through to what is beneath; on, they can be hovered and selected'
 
 const SCALE_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
   [1, '1×'],
@@ -61,6 +63,7 @@ export function parseSettings(raw: string | null): Settings {
       quiet: typeof data?.quiet === 'boolean' ? data.quiet : DEFAULT_SETTINGS.quiet,
       ...(typeof data?.autosave === 'boolean' ? { autosave: data.autosave } : {}),
       ...(isNebulae(data?.nebulae) && data.nebulae !== DEFAULT_NEBULAE ? { nebulae: data.nebulae } : {}),
+      ...(data?.selectGas === true ? { selectGas: true } : {}),
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -80,12 +83,19 @@ export function updateSettings(store: KeyValueStorage, patch: Partial<Settings>)
   if (next.nebulae === DEFAULT_NEBULAE) {
     delete next.nebulae
   }
+  if (next.selectGas !== true) {
+    delete next.selectGas
+  }
   saveSettings(store, next)
   return next
 }
 
 export function nebulaeOf(settings: Settings): NebulaeLevel {
   return settings.nebulae ?? DEFAULT_NEBULAE
+}
+
+export function selectGasOf(settings: Settings): boolean {
+  return settings.selectGas === true
 }
 
 function isNebulae(value: unknown): value is NebulaeLevel {
@@ -270,7 +280,7 @@ export class SettingsPanel {
         attachElementTip(this.tips, button)
       }
     }
-    const rows = [this.row('UI scale', scales), this.row('Hide UI', hide), this.row('Reduced motion', motion), this.row('Nebulae', nebulae)]
+    const rows = [this.row('UI scale', scales), this.row('Hide UI', hide), this.row('Reduced motion', motion), this.row('Nebulae', nebulae), this.selectGasRow()]
     if (this.quiet !== null) {
       rows.push(this.quietRow(this.quiet))
     }
@@ -315,6 +325,27 @@ export class SettingsPanel {
     holder.append(control)
     wrap.append(element('div', 'settings-label', label), holder)
     return wrap
+  }
+
+  private selectGasRow(): HTMLElement {
+    const on = selectGasOf(this.settings)
+    const group = this.segments([
+      ['Off', !on, () => this.setSelectGas(false)],
+      ['On', on, () => this.setSelectGas(true)],
+    ])
+    if (this.tips !== null) {
+      for (const button of group.querySelectorAll<HTMLElement>('button')) {
+        button.dataset.tip = SELECT_GAS_TIP
+        attachElementTip(this.tips, button)
+      }
+    }
+    return this.row('Select gas clouds', group)
+  }
+
+  private setSelectGas(on: boolean): void {
+    this.settings = updateSettings(this.store, { selectGas: on })
+    this.onChange?.(this.current)
+    this.render()
   }
 
   private quietRow(quiet: Toggle): HTMLElement {

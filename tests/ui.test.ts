@@ -96,7 +96,7 @@ describe('pickBody', () => {
   })
 
   test('dust within 6 px is picked when nothing else is in range', () => {
-    const view = pickView([{ id: 4, kind: Kind.Dust, x: 4, y: 0, radius: 0.5 }])
+    const view = { ...pickView([{ id: 4, kind: Kind.Dust, x: 4, y: 0, radius: 0.5 }]), selectGas: true }
     expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(0)
   })
 
@@ -108,6 +108,20 @@ describe('pickBody', () => {
   test('dark matter under the cursor is ignored', () => {
     const view = pickView([{ id: 1, kind: Kind.DarkMatter, x: 0, y: 0, radius: 3 }])
     expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(-1)
+  })
+
+  test('gas clouds are not picked by default, and the star beneath is', () => {
+    const bodies = [
+      { id: 5, kind: Kind.Dust, x: 0, y: 0, radius: 0.5 },
+      { id: 9, kind: Kind.Star, x: 0, y: 0, radius: 2 },
+    ]
+    expect(pickBody(pickView(bodies), centredCamera(), origin.cx, origin.cy)).toBe(1)
+    expect(pickBody(pickView([bodies[0]]), centredCamera(), origin.cx, origin.cy)).toBe(-1)
+  })
+
+  test('gas clouds are picked when selectGas is on', () => {
+    const view = { ...pickView([{ id: 5, kind: Kind.Dust, x: 0, y: 0, radius: 0.5 }]), selectGas: true }
+    expect(pickBody(view, centredCamera(), origin.cx, origin.cy)).toBe(0)
   })
 
   test('a large star is picked only within its clamped core plus 3 px, at normal and max zoom', () => {
