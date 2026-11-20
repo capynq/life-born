@@ -5,10 +5,11 @@ import { bayer, ditherPick } from './dither'
 import { C, PALETTE_RGB } from './palette'
 import { disc, drawMoonRing, lookFor, moonAnchorInto, moonBoundPx, moonVisible, moonWorldOrbitsPx, planetRadiusPx, type Point } from './planets'
 import { PortraitSurface } from './surfaceSlot'
-import { drawnOffsetInto, planetState, type MoonSpec, type Offset, type PlanetSpec, type SystemSpec } from '../systems'
+import { drawnOffsetInto, type MoonSpec, type Offset, type PlanetSpec, type SystemSpec } from '../systems'
 import { companionStrength, pairPhase, type PairDisplay } from '../systems/pairDisplay'
 import type { PlanetClass } from '../systems/types'
 import { drawStar, drawWhiteDwarf } from './stars'
+import { habitabilityOf } from './planetOverlay'
 
 const TAU = 2 * Math.PI
 
@@ -280,6 +281,8 @@ export interface CloseActor {
   sx: number
   sy: number
   r: number
+  planetIndex: number
+  moonIndex: number | null
   rig: CloseBodyRig | null
   fallback: number
   light: Light
@@ -326,6 +329,8 @@ export interface CloseInput {
   viewLon?: number
   clouds?: boolean
   pair?: PairDisplay | null
+  shiftX?: number
+  shiftY?: number
 }
 
 const scratchOffset: Offset = { dx: 0, dy: 0 }
@@ -352,11 +357,13 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   if (moonIndex >= 0 && moon === undefined) {
     return null
   }
-  const state = planetState(planet, input.mass)
+  const state = habitabilityOf(planet, input.mass, input.pair)
   const planetBase = planetRadiusPx(planet.radiusEarth)
   planetOffsetInto(scratchFocus, spec, planetIndex, time)
   const focusOffset = moon === undefined ? scratchFocus : moonOffsetInto(scratchFocus, spec, planetIndex, moonIndex, time)
   const frame = closeFrameFor(0, 0, focusOffset, zoom, input.viewW, input.viewH)
+  frame.viewCx += Math.round(input.shiftX ?? 0)
+  frame.viewCy += Math.round(input.shiftY ?? 0)
   const cx = frame.viewCx
   const cy = frame.viewCy
   const actors: CloseActor[] = []
@@ -385,6 +392,8 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     sx: cx,
     sy: cy,
     r: focusR,
+    planetIndex,
+    moonIndex: moon === undefined ? null : moonIndex,
     rig: focusRig,
     fallback: lookFor(moon === undefined ? focusCls : 'barren').lit,
     light: focusLight,
@@ -424,6 +433,8 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     sx: Math.round(scratchSky.cx),
     sy: Math.round(scratchSky.cy),
     r: scratchSky.r,
+    planetIndex,
+    moonIndex: null,
     rig: parentRig,
     fallback: lookFor(state.cls).lit,
     light: focusLight,
@@ -503,7 +514,7 @@ function pushMoonActor(
 ): void {
   const planet = input.spec.planets[planetIndex]
   const m = planet.moons[moonIndex]
-  const state = planetState(planet, input.mass)
+  const state = habitabilityOf(planet, input.mass, input.pair)
   const light = lightTowardStarInto(scratchLight, offset.dx, offset.dy)
   const rig = rigs.acquire(
     moonKey(input.starId, planetIndex, moonIndex),
@@ -523,6 +534,8 @@ function pushMoonActor(
     sx: at.x,
     sy: at.y,
     r,
+    planetIndex,
+    moonIndex,
     rig,
     fallback: lookFor('barren').lit,
     light: { x: light.x, y: light.y },

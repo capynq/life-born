@@ -18,7 +18,7 @@ import {
   type Stop,
 } from '../src/render/closeup'
 import { handoffMs, moonMove, selectionMove, stripMove } from '../src/render/selectionMove'
-import { TRAVEL_ACROSS_MS, TRAVEL_IN_MS, TRAVEL_OUT_MS } from '../src/render/camera'
+import { FLIGHT_MAX_MS, FLIGHT_MIN_MS, flightMs, zoomPathLength } from '../src/render/camera'
 import { escapeStep } from '../src/ui/actions'
 import { Selection, lockFollowBody, retarget } from '../src/ui/selection'
 
@@ -261,11 +261,19 @@ describe('focus switches start where the camera is', () => {
       expect(pose!.x).toBeGreaterThanOrEqual(last - 1e-9)
       last = pose!.x
     }
+    last = glide.step(span, 50, 0)?.x ?? last
     expect(last).toBeCloseTo(50, 9)
   })
 
-  test('the three travel legs together stay inside the 400 ms transition budget', () => {
-    expect(TRAVEL_OUT_MS + TRAVEL_ACROSS_MS + TRAVEL_IN_MS).toBeLessThanOrEqual(400)
-    expect(TRAVEL_OUT_MS + TRAVEL_ACROSS_MS + TRAVEL_IN_MS).toBeGreaterThanOrEqual(250)
+  test('stop changes take the shared flight pacing: calm, bounded, and longer for bigger zoom changes', () => {
+    const familyToClose = flightMs(zoomPathLength(625, 25000))
+    const systemToFamily = flightMs(zoomPathLength(40, 625))
+    const systemToClose = flightMs(zoomPathLength(40, 25000))
+    for (const ms of [familyToClose, systemToFamily, systemToClose]) {
+      expect(ms).toBeGreaterThanOrEqual(FLIGHT_MIN_MS)
+      expect(ms).toBeLessThanOrEqual(FLIGHT_MAX_MS)
+    }
+    expect(systemToClose).toBeGreaterThan(familyToClose)
+    expect(flightMs(zoomPathLength(25000, 625))).toBeCloseTo(familyToClose, 9)
   })
 })

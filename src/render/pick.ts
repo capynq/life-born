@@ -95,6 +95,62 @@ export function pickBody(view: PickView, camera: Camera, sx: number, sy: number,
   return best
 }
 
+export interface CloseHitActor {
+  layer: number
+  sx: number
+  sy: number
+  r: number
+  planetIndex: number
+  moonIndex: number | null
+}
+
+export interface CloseHitScene {
+  starId: number
+  planetIndex: number
+  actors: readonly CloseHitActor[]
+}
+
+/* At the family and close stops the close-up scene draws the selected planet, its moons and, around a moon, the parent
+   in its own layout. Those bodies are hit exactly where that scene drew them (top-most first) and nowhere else. */
+export function pickWithClose(
+  view: PickView,
+  camera: Camera,
+  sx: number,
+  sy: number,
+  systemTime: number,
+  worldSeed: number,
+  realTime: number,
+  touch: boolean,
+  close: CloseHitScene | null,
+): PickHit | null {
+  if (close === null) {
+    return pickTarget(view, camera, sx, sy, systemTime, worldSeed, realTime, touch)
+  }
+  let starIndex = -1
+  for (let i = 0; i < view.count; i++) {
+    if (view.id[i] === close.starId) {
+      starIndex = i
+      break
+    }
+  }
+  let top: CloseHitActor | null = null
+  for (const a of close.actors) {
+    if (Math.hypot(a.sx - sx, a.sy - sy) <= planetHitReachPx(a.r, touch) && (top === null || a.layer >= top.layer)) {
+      top = a
+    }
+  }
+  if (top !== null && starIndex >= 0) {
+    return top.moonIndex === null
+      ? { kind: 'planet', starIndex, starId: close.starId, planetIndex: top.planetIndex }
+      : { kind: 'moon', starIndex, starId: close.starId, planetIndex: top.planetIndex, moonIndex: top.moonIndex }
+  }
+  const hit = pickTarget(view, camera, sx, sy, systemTime, worldSeed, realTime, touch)
+  if (hit !== null && hit.kind !== 'body' && hit.starId === close.starId && hit.planetIndex === close.planetIndex) {
+    return null
+  }
+  return hit
+}
+
 export function pickTarget(
   view: PickView,
   camera: Camera,

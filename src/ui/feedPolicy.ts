@@ -102,6 +102,7 @@ export interface FeedEntry extends FeedDraft {
   mixed?: boolean | undefined
   pinned?: boolean | undefined
   lastX?: number | undefined
+  lastT?: number | undefined
   lastY?: number | undefined
 }
 
@@ -704,6 +705,7 @@ export function refreshEntry(entry: FeedEntry, w: FeedWorld): Resolution {
   if (r.x !== undefined && r.y !== undefined) {
     entry.lastX = r.x
     entry.lastY = r.y
+    entry.lastT = w.now()
   }
   return r
 }

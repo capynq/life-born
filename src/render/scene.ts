@@ -18,7 +18,7 @@ import { ACCRETION, ART_SCALE } from '../config'
 import { bayer } from './dither'
 import { C } from './palette'
 import { drawPlanetMarks } from './planetMarks'
-import type { HabitabilityCache } from './planetOverlay'
+import { habitabilityLight, type HabitabilityCache } from './planetOverlay'
 import { circle, ditherCircle, emitDisc, fillCircle, fillRect, ring } from './raster'
 import { drawGiant, drawPulsar, drawStar, drawWhiteDwarf, giantCorePx, giantPulse, starCorePx } from './stars'
 import {
@@ -29,7 +29,7 @@ import {
   type SystemLabel,
   type SystemVisibility,
 } from './planets'
-import { hostsSystem, lightOfLum, starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, visibleSpec, type StarLight, type SystemSpec } from '../systems'
+import { hostsSystem, starLight, systemOfStar, systemReachWorld, SYSTEM_REACH_BOUND_WORLD, visibleSpec, type StarLight, type SystemSpec } from '../systems'
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { drawEdgeChevron, drawPairDot, drawPairSuns, edgeCrossing, EDGE_INSET_PX, pairPoints, type PairEdgeMark } from './pairs'
@@ -428,7 +428,7 @@ export class SceneRenderer {
     slot.full = full
     slot.mass = mass
     slot.pair = pair
-    slot.light = pair === null ? starLight(mass) : lightOfLum(pair.lum)
+    slot.light = habitabilityLight(mass, pair)
   }
 
   private drawSystemFronts(camera: Camera, state: SceneState, alpha: number, close: number): void {

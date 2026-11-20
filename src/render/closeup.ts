@@ -1,5 +1,5 @@
 import type { Offset } from '../systems/types'
-import { easeInOut } from './camera'
+import { smoothstep } from './camera'
 
 export const Z0 = 400
 export const R_FILL_FRACTION = 0.42
@@ -147,8 +147,6 @@ export class CloseGlide {
   private pending = false
   private toZoom = 1
   private instant = false
-  private live = false
-  private zoomFrom = 1
 
   get active(): boolean {
     return this.running
@@ -158,41 +156,7 @@ export class CloseGlide {
     this.instant = on
   }
 
-  startLive(from: GlidePose, nowMs: number, spanMs: number): void {
-    this.from = { x: from.x, y: from.y, zoom: from.zoom }
-    this.zoomFrom = from.zoom
-    this.offX = 0
-    this.offY = 0
-    this.pending = true
-    this.live = true
-    this.startMs = nowMs
-    this.spanMs = spanMs
-    this.running = true
-  }
-
-  stepLive(nowMs: number, ax: number, ay: number, bx: number, by: number, zoomTarget: number, centred = false): GlidePose | null {
-    if (!this.running || !this.live) {
-      return null
-    }
-    this.pending = false
-    if (this.instant) {
-      this.running = false
-      return { x: bx, y: by, zoom: zoomTarget }
-    }
-    const t = Math.min(1, Math.max(0, (nowMs - this.startMs) / this.spanMs))
-    if (t >= 1) {
-      this.running = false
-    }
-    const e = easeInOut(t)
-    const zoom = this.zoomFrom * Math.pow(zoomTarget / this.zoomFrom, e)
-    if (centred) {
-      return { x: bx, y: by, zoom }
-    }
-    return { x: ax + (bx - ax) * e, y: ay + (by - ay) * e, zoom }
-  }
-
   start(from: GlidePose, tx: number, ty: number, toZoom: number, nowMs: number, baseMs: number, exact = false): void {
-    this.live = false
     this.from = { x: from.x, y: from.y, zoom: from.zoom }
     this.offX = (tx - from.x) * from.zoom
     this.offY = (ty - from.y) * from.zoom
@@ -205,7 +169,6 @@ export class CloseGlide {
 
   cancel(): void {
     this.running = false
-    this.live = false
   }
 
   step(nowMs: number, tx: number, ty: number): GlidePose | null {
@@ -225,7 +188,7 @@ export class CloseGlide {
     if (t >= 1) {
       this.running = false
     }
-    return closeGlidePose(easeInOut(t), this.from, this.offX, this.offY, this.toZoom, tx, ty)
+    return closeGlidePose(smoothstep(t), this.from, this.offX, this.offY, this.toZoom, tx, ty)
   }
 }
 

@@ -65,7 +65,7 @@ function moonZoomForRadius(radiusPx: number): number {
 }
 
 function flatActor(layer: number, sx: number, sy: number, r: number, colour: number): CloseActor {
-  return { layer, sx, sy, r, rig: null, fallback: colour, light: { x: -1, y: 0 }, time: 0 }
+  return { layer, sx, sy, r, planetIndex: 0, moonIndex: null, rig: null, fallback: colour, light: { x: -1, y: 0 }, time: 0 }
 }
 
 function flatScene(actors: CloseActor[], rings: { cx: number; cy: number; r: number }[] = []): CloseScene {

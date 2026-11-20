@@ -9,7 +9,6 @@ import {
   NO_HABITABLE_WORLDS,
   OVERLAY_KEY,
   OverlayPrefs,
-  massBucket,
   summarizeSystem,
   WorldCycle,
   type StarFrame,
@@ -77,7 +76,7 @@ function starFrame(stars: { id: number; x: number; y: number; mass: number }[], 
 describe('habitability summary', () => {
   test('a temperate planet in the habitable zone counts as habitable', () => {
     const summary = summarizeSystem(system([planet({ x: HZ_CENTRE_X })]), SUN_MASS)
-    expect(summary).toEqual({ planets: 1, habitable: 1, bestIndex: 0 })
+    expect(summary).toEqual({ planets: 1, habitable: 1, bestIndex: 0, worlds: [0] })
   })
 
   test('planets outside the zone or dry are planets-only', () => {
@@ -135,19 +134,18 @@ describe('habitability cache', () => {
     expect(calls.length).toBe(2)
   })
 
-  test('a mass bucket change recomputes only that star', () => {
+  test('a mass change recomputes only that star', () => {
     const { cache, calls } = countingCache()
     cache.refresh(frame(), 0)
     const heavier = starFrame([
       { id: 1, x: 0, y: 0, mass: SUN_MASS },
       { id: 2, x: 5, y: 5, mass: SUN_MASS * 4 },
     ])
-    expect(massBucket(SUN_MASS * 4)).not.toBe(massBucket(SUN_MASS))
     cache.refresh(heavier, HABITABILITY_INTERVAL_MS)
     expect(calls).toEqual([1, 2, 2])
   })
 
-  test('a mass change inside one bucket keeps the cached summary', () => {
+  test('even a small mass change recomputes, so the count never lags the card', () => {
     const { cache, calls } = countingCache()
     cache.refresh(frame(), 0)
     const nudged = starFrame([
@@ -155,7 +153,19 @@ describe('habitability cache', () => {
       { id: 2, x: 5, y: 5, mass: SUN_MASS },
     ])
     cache.refresh(nudged, HABITABILITY_INTERVAL_MS)
-    expect(calls.length).toBe(2)
+    expect(calls).toEqual([1, 2, 1])
+  })
+
+  test('a forced refresh recomputes inside the one-second window', () => {
+    const { cache, calls } = countingCache()
+    cache.refresh(frame(), 0)
+    const nudged = starFrame([
+      { id: 1, x: 0, y: 0, mass: SUN_MASS * 1.01 },
+      { id: 2, x: 5, y: 5, mass: SUN_MASS },
+    ])
+    expect(cache.refresh(nudged, 10)).toBe(false)
+    expect(cache.refresh(nudged, 10, true)).toBe(true)
+    expect(calls).toEqual([1, 2, 1])
   })
 
   test('totals and per-star lookup follow the frame, and gone stars are dropped', () => {
@@ -198,6 +208,31 @@ describe('next habitable world', () => {
       seen.push(pick?.id ?? -1)
     }
     expect(new Set(seen).size).toBe(list.length)
+  })
+
+  test('the world under the camera is skipped, so a press always moves on', () => {
+    const cycle = new WorldCycle()
+    const list = [at(1, 0), at(2, 10), at(3, 30)]
+    expect(cycle.next(list, 0, 0, '1:0')?.id).toBe(2)
+    expect(cycle.next(list, 10, 0, '2:0')?.id).toBe(3)
+    expect(cycle.next(list, 30, 0, '3:0')?.id).toBe(2)
+  })
+
+  test('the only habitable world, when it is the current one, gives nothing to fly to', () => {
+    const cycle = new WorldCycle()
+    expect(cycle.next([at(1, 0)], 0, 0, '1:0')).toBeNull()
+    expect(cycle.next([at(1, 0)], 0, 0)?.id).toBe(1)
+  })
+
+  test('every habitable world of one system is its own stop', () => {
+    const cycle = new WorldCycle()
+    const list: WorldCandidate[] = [
+      { id: 1, x: 0, y: 0, bestIndex: 2 },
+      { id: 1, x: 0, y: 0, bestIndex: 3 },
+      { id: 2, x: 50, y: 0, bestIndex: 0 },
+    ]
+    const seen = [cycle.next(list, 0, 0, '1:2'), cycle.next(list, 0, 0, '1:3'), cycle.next(list, 50, 0, '2:0')].map((c) => (c === null ? null : `${c.id}:${c.bestIndex}`))
+    expect(seen).toEqual(['1:3', '2:0', '1:2'])
   })
 
   test('the empty case returns nothing', () => {
