@@ -6,7 +6,7 @@ status: next
 priority: P1
 size: XL
 area: [civs, economy, ui, sim]
-depends: [LB-7, LB-29]
+depends: [LB-7, LB-29, LB-5]
 owner:
 created: 2026-11-21
 done:

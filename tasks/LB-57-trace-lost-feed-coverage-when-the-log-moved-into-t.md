@@ -23,4 +23,6 @@ The Codex commits changed 15 trace fields on purpose: the log-gated fields (logO
 
 ## Notes
 
+- The LB-4 base trace was not stable across two runs: a transient "Paused" HUD label appeared at the run step in one run only. Make the trace stable before relying on it again.
+
 - From the advisor review after the Codex landed (8ec73b6, a20725e, 45300fe). Trace files: tmp/codex/trace-b8-*.json and trace-c5.json.

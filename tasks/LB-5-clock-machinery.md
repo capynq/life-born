@@ -2,11 +2,11 @@
 id: LB-5
 title: Clock: world time inside a step, scale set by focus
 kind: task
-status: next
+status: backlog
 priority: P1
 size: L
 area: [clock, sim, ui]
-depends: [LB-2]
+depends: [LB-29]
 owner:
 created: 2026-11-21
 done:
@@ -24,6 +24,8 @@ The owner decided the clock follows what is alive at the focus: about 1 Myr/s fo
 - A choice saved at years per second replays exactly (a resume test).
 
 ## Notes
+
+- 2026-11-21 (advisor): moved after the physics batch and just before LB-9. Nothing can set a rate below cosmic until a civilisation exists, so the fixes cannot be tested live; the world-year key depends on a civ tick loop in the worker that has no design yet; orbits and spin freeze at 1 yr/s on either clock; and the "1 s = ..." HUD line already shipped (8ec73b6). Needs a civ-tick design first. Owner question: agree to the reorder (default: yes).
 
 - Source: [clock probe](../docs/design/2026-11-21-clock-probe.md) and plan page v2, "The clock".
 - Decision: [docs/decisions.md](../docs/decisions.md) 2026-11-21 (clock rule).

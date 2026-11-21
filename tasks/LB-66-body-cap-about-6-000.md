@@ -1,0 +1,26 @@
+---
+id: LB-66
+title: Body cap about 6,000
+kind: task
+status: next
+priority: P1
+size: M
+area: [sim, perf]
+depends: [LB-28]
+owner:
+created: 2026-11-21
+done:
+---
+## Why
+
+The perf package freed headroom for about 2 to 3 more galaxies' worth of bodies, which needs LIMITS.maxBodies of about 6,000. The crunch peak runs close to today's 5,000 cap.
+
+## Done when
+
+- maxBodies about 6,000 with speed inside the agreed budget per window, measured with lockstep pairs.
+- The crunch peak stays under the new cap.
+
+## Notes
+
+- Split out of LB-6 on 2026-11-21: with saves surviving updates (LB-4) each piece can land behind its own switch, off path bit-identical, and flip on its own.
+- Source: perf report (perf package A+B+C) in the session plan; LB-28.

@@ -6,7 +6,7 @@ status: next
 priority: P1
 size: XL
 area: [sim, galaxies, planets, metals]
-depends: [LB-3, LB-4, LB-5]
+depends: [LB-61, LB-62, LB-63, LB-64, LB-65, LB-66, LB-22]
 owner:
 created: 2026-11-21
 done:
@@ -26,8 +26,10 @@ Everything that changes how stars, galaxies and planets behave ships in one phys
 
 ## Notes
 
+- 2026-11-21: split into LB-61 (A default), LB-62 (B), LB-63 (metals), LB-64 (real-time planets), LB-65 (bombardment and change), LB-66 (6,000 cap) and LB-22 (massive-star labels). This task is now the umbrella and closes when they do. Its original reason, one save reset, is gone since LB-4. Owner question: flip each piece when ready (default), or keep one flip event.
+
 - Sources: plan page v2 build order item 6; [galaxy model v2](../docs/design/2026-11-21-galaxy-model-v2.md) (options A, B, C; C not needed); [civilisation gaps](../docs/design/2026-11-20-civilisation-gaps.md) (metallicity, sim-side galaxies).
 - Saves: under the 2026-11-21 decision this is one physics re-pin, test-only. Old saves load and continue under the new rules, so every new field needs a migration default (LB-4).
 - Galaxy scale (one light is a representative star system) is decided but not in code; see [docs/decisions.md](../docs/decisions.md).
 - The crunch peak was 4,987 against the 5,000 cap; keep it under the cap.
-- Planets are derived from hash32(seed, starId), not stored, and bookmarks point at a star id plus a planet index. If this batch changes the generator, an old save would get different planets under the same bookmark. Use the rules version stored with each save (LB-4) to keep the old generator for old saves, or at least say so on the welcome card.
+- (moved to LB-63 and LB-64) Planets are derived from hash32(seed, starId), not stored, and bookmarks point at a star id plus a planet index. If this batch changes the generator, an old save would get different planets under the same bookmark. Use the rules version stored with each save (LB-4) to keep the old generator for old saves, or at least say so on the welcome card.
