@@ -18,7 +18,6 @@ const MOTION_LABELS: Record<MotionSetting, string> = { auto: 'System', on: 'Yes'
 
 export const NEBULAE_HELP = 'How strong the see-through haze of gas and nebulae looks'
 export const SELECT_GAS_HELP = 'On lets you hover and click gas clouds; off lets clicks pass through them'
-export const COPY_LINK_HELP = 'Copies a link that reopens this exact universe'
 export const EXPORT_HELP = 'Downloads this universe as one file, to open in any browser'
 export const OPEN_HELP = 'Opens a universe file as a saved universe of its own'
 export const DIRECTOR_TIP = 'Idle tour · after 30 s with no input the view flies to galaxies and habitable worlds on its own; any input takes over'

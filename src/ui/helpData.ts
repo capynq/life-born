@@ -61,7 +61,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
     id: 'view',
     entries: [
       { keys: 'Gear', text: 'settings' },
-      { keys: 'Settings', text: 'UI scale, reduced motion, Nebulae (the haze strength), Quiet, stats and the link' },
+      { keys: 'Settings', text: 'UI scale, reduced motion, Nebulae (the haze strength), Quiet and stats' },
       { keys: 'U', text: 'hide the interface · press again to show it' },
       { keys: 'D', text: 'dark matter view' },
       { keys: 'L', text: 'codex, Story tab: firsts, saved stars and big events · click an entry to go there' },

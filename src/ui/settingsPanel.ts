@@ -1,15 +1,14 @@
 import { NEBULAE_LEVELS, type NebulaeLevel } from '../render/cloudLayer'
-import { element, iconButton, setText } from './dom'
+import { element, iconButton } from './dom'
 import { MOTION_SETTINGS, setMotionSetting, type MotionSetting } from './motion'
 import type { KeyValueStorage } from './onboarding'
-import { actionButton, autosaveRow, copyRow, onOffRow, quietRow, row, segments, statusRow, tipButtons, type Segment } from './settingsControls'
+import { actionButton, autosaveRow, onOffRow, quietRow, row, segments, statusRow, tipButtons, type Segment } from './settingsControls'
 import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, UI_SCALES, updateSettings, type SaveControls, type Settings, type StatsControl, type Toggle } from './settingsModel'
-import { COPY_LINK_HELP, DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, uiScaleLabel } from './settingsText'
+import { DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, uiScaleLabel } from './settingsText'
 import type { TipLayer } from './tooltip'
 
 const NOTE_HOLD_MS = 2000
 const NOTE_FADE_MS = 400
-const COPY_NOTE_MS = 1500
 
 export class SettingsPanel {
   private readonly root: HTMLElement
@@ -26,7 +25,6 @@ export class SettingsPanel {
   private hidden = false
   private anchor: HTMLElement | null = null
   private noteTimers: ReturnType<typeof setTimeout>[] = []
-  private copyTimer: ReturnType<typeof setTimeout> | null = null
   onChange: ((settings: Settings) => void) | null = null
   private readonly onPointer = (event: PointerEvent): void => {
     const target = event.target instanceof Node ? event.target : null
@@ -177,7 +175,7 @@ export class SettingsPanel {
       head,
       ...this.group('Look', look),
       ...this.group('Comfort', comfort),
-      ...this.group('Saves', [...saveRows, row('Copy link', copyRow((status) => this.copyLink(status)), COPY_LINK_HELP)]),
+      ...this.group('Saves', saveRows),
       ...this.group('Advanced', advanced),
     )
   }
@@ -228,32 +226,6 @@ export class SettingsPanel {
   private toggleStats(): void {
     this.stats.set(!this.stats.get())
     this.render()
-  }
-
-  private copyLink(status: HTMLElement): void {
-    const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined
-    const report = (text: string): void => {
-      setText(status, text)
-      if (this.copyTimer !== null) {
-        clearTimeout(this.copyTimer)
-      }
-      this.copyTimer = setTimeout(() => {
-        setText(status, '')
-        this.copyTimer = null
-      }, COPY_NOTE_MS)
-    }
-    if (clipboard === undefined) {
-      report('Copy failed')
-      return
-    }
-    clipboard.writeText(location.href).then(
-      () => {
-        report('Link copied')
-      },
-      () => {
-        report('Copy failed')
-      },
-    )
   }
 
   private clearNoteTimers(): void {

@@ -99,7 +99,7 @@ export function autosaveRow(saves: SaveControls, onSet: (on: boolean) => void, o
 
 export function statusRow(label: string, run: () => Promise<string>): HTMLElement {
   const group = element('div', 'settings-seg')
-  const status = element('span', 'settings-copy')
+  const status = element('span', 'settings-status')
   group.append(
     actionButton(label, () => {
       status.textContent = 'Working…'
@@ -111,18 +111,6 @@ export function statusRow(label: string, run: () => Promise<string>): HTMLElemen
           status.textContent = 'Failed'
         },
       )
-    }),
-    status,
-  )
-  return group
-}
-
-export function copyRow(onCopy: (status: HTMLElement) => void): HTMLElement {
-  const group = element('div', 'settings-seg')
-  const status = element('span', 'settings-copy')
-  group.append(
-    actionButton('Copy', () => {
-      onCopy(status)
     }),
     status,
   )
