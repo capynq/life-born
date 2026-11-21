@@ -1,0 +1,26 @@
+---
+id: LB-57
+title: Trace lost feed coverage when the log moved into the Codex
+kind: task
+status: backlog
+priority: P2
+size: S
+area: [tools, ui]
+depends: []
+owner:
+created: 2026-11-21
+done:
+---
+## Why
+
+The Codex commits changed 15 trace fields on purpose: the log-gated fields (logOpen, badgeCleared, galaxyRowPresent) and the toast kinds. If those fields are now constant or empty, scripts/trace.ts no longer watches the feed, and a later refactor could break feed rows unnoticed.
+
+## Done when
+
+- Check whether the log and feed fields in a trace of HEAD are constant or empty.
+- If they are, the trace reads the Codex Story tab, or runs with ?debug so the dev log is available, and the feed steps vary again with the run.
+- The base is recorded twice and is stable.
+
+## Notes
+
+- From the advisor review after the Codex landed (8ec73b6, a20725e, 45300fe). Trace files: tmp/codex/trace-b8-*.json and trace-c5.json.

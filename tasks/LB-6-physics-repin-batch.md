@@ -30,3 +30,4 @@ Everything that changes how stars, galaxies and planets behave ships in one phys
 - Saves: under the 2026-11-21 decision this is one physics re-pin, test-only. Old saves load and continue under the new rules, so every new field needs a migration default (LB-4).
 - Galaxy scale (one light is a representative star system) is decided but not in code; see [docs/decisions.md](../docs/decisions.md).
 - The crunch peak was 4,987 against the 5,000 cap; keep it under the cap.
+- Planets are derived from hash32(seed, starId), not stored, and bookmarks point at a star id plus a planet index. If this batch changes the generator, an old save would get different planets under the same bookmark. Use the rules version stored with each save (LB-4) to keep the old generator for old saves, or at least say so on the welcome card.
