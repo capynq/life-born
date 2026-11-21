@@ -1,6 +1,7 @@
 import { COSMOS, HALOS, SMBH } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
+import { galaxyA } from '../galaxyA'
 import { Kind, type Bodies } from '../../sim/bodies'
 import { halos, spacingOf } from '../../sim/fof'
 import {
@@ -452,7 +453,7 @@ export function runFacts(region: Region): void {
     rec.stellarMass = stellarMass
     rec.starCount = starCount
     rec.gasMass = gasMass
-    rec.centralHoleId = holeId
+    rec.centralHoleId = galaxyA(region) ? rec.centralHoleId : holeId
   }
 }
 

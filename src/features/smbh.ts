@@ -8,6 +8,7 @@ import { wrapDelta } from '../sim/period'
 import { atCapOf, capActive, capState, feedbackOn, grossOf, noteMergedHole, quasarCensus, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
 import { galaxyA } from './galaxyA'
 import { frictionKick, frictionRate, haloRecords } from './halos/model'
+import { handOverTitle, hostMassWithin, stickyHaloPath } from './smbhCentral'
 
 export const HOLE_STATE = {
   none: 0,
@@ -90,21 +91,6 @@ function spotsAround(region: Region, holes: readonly number[], x: number, y: num
   return holes.map((i) => ({ id: bodies.id[i], mass: bodies.mass[i], distance: Math.hypot(bodies.x[i] - x, bodies.y[i] - y) }))
 }
 
-function hostMassWithin(region: Region, x: number, y: number, radius: number): number {
-  const { bodies } = region
-  let total = 0
-  for (let i = 0; i < bodies.count; i++) {
-    const kind = bodies.kind[i]
-    if (kind !== Kind.Star && kind !== Kind.WhiteDwarf && kind !== Kind.NeutronStar) {
-      continue
-    }
-    if (Math.hypot(bodies.x[i] - x, bodies.y[i] - y) <= radius) {
-      total += bodies.mass[i]
-    }
-  }
-  return total
-}
-
 function stellarGroups(region: Region): StellarGroup[] {
   const { bodies } = region
   const pool: number[] = []
@@ -162,28 +148,32 @@ function runCensus(region: Region): void {
     }
   }
 
-  for (const record of haloRecords(region)) {
-    const anchor = bodies.indexOf(record.anchorId)
-    if (anchor < 0) {
-      continue
-    }
-    const cx = bodies.x[anchor]
-    const cy = bodies.y[anchor]
-    const spots = spotsAround(region, holes, cx, cy)
-    if (!spots.some((spot) => spot.distance <= record.r_t && !claimed.has(spot.id))) {
-      continue
-    }
-    const host = hostMassWithin(region, cx, cy, record.r_t)
-    for (const spot of spots) {
-      if (claimed.has(spot.id) || spot.distance > record.r_t) {
+  if (galaxyA(region)) {
+    stickyHaloPath(region, holes, claimed, settle)
+  } else {
+    for (const record of haloRecords(region)) {
+      const anchor = bodies.indexOf(record.anchorId)
+      if (anchor < 0) {
         continue
       }
-      claimed.add(spot.id)
-      settle(spot.id, isCentral(spot, record.r_t, spots), host)
+      const cx = bodies.x[anchor]
+      const cy = bodies.y[anchor]
+      const spots = spotsAround(region, holes, cx, cy)
+      if (!spots.some((spot) => spot.distance <= record.r_t && !claimed.has(spot.id))) {
+        continue
+      }
+      const host = hostMassWithin(region, cx, cy, record.r_t)
+      for (const spot of spots) {
+        if (claimed.has(spot.id) || spot.distance > record.r_t) {
+          continue
+        }
+        claimed.add(spot.id)
+        settle(spot.id, isCentral(spot, record.r_t, spots), host)
+      }
     }
   }
 
-  for (const group of stellarGroups(region)) {
+  for (const group of galaxyA(region) ? [] : stellarGroups(region)) {
     const members = holes.filter((i) => !claimed.has(bodies.id[i]) && heldBy(region, i, group))
     if (members.length === 0) {
       continue
@@ -246,6 +236,9 @@ export function noteHoleMerge(region: Region, keep: number, victim: number): voi
   const keepId = bodies.id[keep]
   const lostId = bodies.id[victim]
   noteMergedHole(region, keepId, lostId, bodies.mass[victim])
+  if (galaxyA(region)) {
+    handOverTitle(region, lostId, keepId)
+  }
   region.events.emit('holesMerged', {
     keepId,
     lostId,
