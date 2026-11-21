@@ -26,6 +26,8 @@ import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
 import type { GalaxyEdges } from '../galaxyEdges'
 import type { GalaxyFinder } from '../galaxyFinder'
+import type { LateStory } from '../lateStory'
+import { combineGrade } from '../../render/starlight'
 
 const DRAW_SAMPLE_LIMIT = 600
 
@@ -58,6 +60,7 @@ export interface DrawPhaseDeps {
   flags: Pick<PageFlags, 'darkMatter'>
   edges: Pick<GalaxyEdges, 'update'>
   finder: Pick<GalaxyFinder, 'refresh'>
+  lateStory: LateStory
 }
 
 export class DrawPhase {
@@ -160,7 +163,7 @@ export class DrawPhase {
   }
 
   present(): void {
-    const { scene, presenter, opening } = this.d
-    presenter.present(scene.fb, scene.bloom, scene.activeClouds(), opening.finale.look())
+    const { scene, presenter, opening, lateStory } = this.d
+    presenter.present(scene.fb, scene.bloom, scene.activeClouds(), combineGrade(opening.finale.look(), lateStory.tint()))
   }
 }

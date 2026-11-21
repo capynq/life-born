@@ -24,9 +24,11 @@ import type { CloseUp } from '../closeUp'
 import type { SelectionControl } from '../selectionControl'
 import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
+import type { LateStory } from '../lateStory'
 
 export interface HudPhaseDeps {
   opening: Opening
+  lateStory: LateStory
   client: SimClient
   hud: Hud
   hints: Hints
@@ -62,7 +64,7 @@ export class HudPhase {
   }
 
   update(c: TickContext): void {
-    const { client, hud, controls, calendar, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector } = this.d
+    const { client, hud, controls, calendar, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory } = this.d
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
     const showDarkMatter = flags.darkMatter
     const quietOn = flags.quiet
@@ -89,6 +91,7 @@ export class HudPhase {
         scale: cosmicOn && frame ? frame.scale : undefined,
         scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
         ended: fateEnd.ended,
+        lateRank: lateStory.rank,
       },
       hud,
       feed,

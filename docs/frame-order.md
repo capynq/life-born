@@ -25,7 +25,7 @@ The order matters for three reasons:
 7. `ViewPhase.build`: every tick. If there is a frame, wraps the camera into the box (guarded), sets the period, renders the view through `FrameIntake.render`, calls `FrameIntake.noteDrawn`, and calls `CameraControl.carry`. Sets `ctx.view`, `ctx.systemTime` and `ctx.renderAlpha`. Without a frame it uses `EMPTY_VIEW`.
 8. `ViewPhase.settle`: every tick. Sets `ctx.galaxiesImaged`, `intake.rendered`, and calls `scene.borders.update`. Calls `CameraControl.releaseFollow`.
 9. `CensusPhase.take`: every tick. Resets `ctx.selected`, `ctx.hover` and `ctx.labelStarId`. Computes `ctx.systemAlpha` from the current `camera.zoom`, `ctx.census`, `ctx.starCount` and `ctx.overSingularity`.
-10. `CensusPhase.systems`: frame only. Toasts, onboarding, milestones, habitability, `feed.tick`. Refreshes the planet, moon and rogue counts every 1 s (`PLANET_COUNT_INTERVAL_MS`).
+10. `CensusPhase.systems`: frame only. Toasts, onboarding, milestones, habitability, `feed.tick`. Refreshes the planet, moon and rogue counts every 1 s (`PLANET_COUNT_INTERVAL_MS`). Calls `LateStory.observe` (late eras, late news, starlight smoothing) with `c.feedBatch` from step 3; held during a finale and after an end.
 11. `SelectionPhase.resolve`: frame only. Follows a successor star, handles a lost planet (rogue or cleared) and the 500 ms missing grace. Sets `ctx.index`.
 12. `CameraPhase.syncZoom`: frame only. Calls `CloseUp.syncMaxZoom`.
 13. `CameraPhase.step`: frame only. Lost-body exit, close glide step (writes camera pose), flight job step (may re-read `ctx.index`), `camera.holdPeriodFloor`.
@@ -39,8 +39,8 @@ The order matters for three reasons:
 21. `DrawPhase.mark`: every tick. Calls `cam.mark`, which calls `AttachCarry.mark` and sets `focusScreen`.
 22. `DrawPhase.draw`: every tick. Sets `scene.freeBoxes`, calls `scene.draw`, then `closeUp.noteShown`. Dev-only draw timing.
 23. `DrawPhase.labels`: every tick. Updates system labels, galaxy labels, the edge markers (`GalaxyEdges.update`, off-screen galaxies, hidden before the bang, in a close-up and on the end screen), the galaxy finder rows (`GalaxyFinder.refresh`, while the list is open, every 500 ms), and planet-visibility and pair toasts.
-24. `DrawPhase.present`: every tick. Calls `presenter.present` with `opening.finale.look()`, the crunch bloom gain and the freeze tint (null outside a finale).
-25. `HudPhase.update`: every tick. Calls `updateHud` with the stats, counts and controls.
+24. `DrawPhase.present`: every tick. Calls `presenter.present` with `combineGrade(opening.finale.look(), lateStory.tint())`: the crunch bloom gain, and the darker per channel of the freeze tint and the starlight dimming (never stacked). Null outside both.
+25. `HudPhase.update`: every tick. Calls `updateHud` with the stats (including `lateRank`), counts and controls.
 26. `HudPhase.after`: every tick. Hints, title card, breadcrumb, milestones, fate picker visibility, and the dark-ages skip offer (`Opening.darkAgesStep`, which ends a skip at first light).
 27. `DirectorPhase.step`: every tick, last. Reads the gate (no frame, pre-bang, paused, a panel open, the close-up, the end screen, a finale in progress via `opening.busy`) and the follow state, then `IdleTour.tick`, which may start a tour flight. The flight is first applied by the next tick's camera step, as with any input between ticks.
 

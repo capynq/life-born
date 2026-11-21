@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { actionForKey, ACTION_LABELS } from '../src/ui/actions'
 import { CONTROLS } from '../src/ui/help'
 import { iconSvg } from '../src/ui/icons'
-import { PIN_TITLE, pickCalendarEntry, pinnedFirsts, tickFraction, tickTip } from '../src/ui/calendar'
+import { PIN_TITLE, calendarNote, pickCalendarEntry, pinnedFirsts, tickFraction, tickTip } from '../src/ui/calendar'
 import { noSubject, type FeedEntry, type FeedWorld } from '../src/ui/feedPolicy'
 import { YEARS_PER_GAME_SECOND } from '../src/ui/timeScale'
 
@@ -53,7 +53,12 @@ describe('calendar ticks', () => {
   })
 
   test('every pin kind has a title', () => {
-    expect(Object.keys(PIN_TITLE).sort()).toEqual(['centralMerge', 'firstDisc', 'firstKilonova', 'firstMerger', 'firstQuasar', 'galaxyFormed', 'habitableWorld', 'starBorn', 'supernova'])
+    expect(Object.keys(PIN_TITLE).sort()).toEqual(['centralMerge', 'eraDim', 'eraPeak', 'eraWaning', 'firstDisc', 'firstKilonova', 'firstMerger', 'firstQuasar', 'galaxyFormed', 'habitableWorld', 'halfDead', 'starBorn', 'supernova'])
+  })
+
+  test('the calendar subtitle names the late pins once they exist', () => {
+    expect(calendarNote(false)).toBe('the first moments, one tick each')
+    expect(calendarNote(true)).toBe('firsts and turning points')
   })
 
   test('the tooltip names the first, its galaxy and its age', () => {

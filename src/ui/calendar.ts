@@ -2,6 +2,7 @@ import { element, setText } from './dom'
 import { resolveSubject, type FeedEntry, type FeedWorld, type PinKey } from './feedPolicy'
 import { ageAt, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
+import { LATE_PINS } from './lateEras'
 
 export const PIN_TITLE: Record<PinKey, string> = {
   starBorn: 'First star',
@@ -13,9 +14,20 @@ export const PIN_TITLE: Record<PinKey, string> = {
   firstMerger: 'First galaxy merger',
   firstQuasar: 'First quasar',
   firstKilonova: 'First kilonova',
+  eraPeak: 'Star birth peaks',
+  eraWaning: 'Star birth wanes',
+  eraDim: 'The long dim begins',
+  halfDead: 'Half of all stars ever born have died',
 }
 
 export const CALENDAR_REFRESH_MS = 1000
+
+export const CALENDAR_NOTE_EARLY = 'the first moments, one tick each'
+export const CALENDAR_NOTE_LATE = 'firsts and turning points'
+
+export function calendarNote(hasLatePins: boolean): string {
+  return hasLatePins ? CALENDAR_NOTE_LATE : CALENDAR_NOTE_EARLY
+}
 
 export function pinnedFirsts(entries: readonly FeedEntry[]): FeedEntry[] {
   return entries.filter((e) => e.pinned === true && e.pin !== undefined)
@@ -42,6 +54,9 @@ export interface PickDeps {
 }
 
 export function pickCalendarEntry(entry: FeedEntry, world: FeedWorld, deps: PickDeps): void {
+  if (entry.subject.kind === 'none') {
+    return
+  }
   if (!resolveSubject(entry.subject, world).present) {
     deps.gone(entry)
   }
@@ -52,6 +67,8 @@ export class CosmicCalendar {
   readonly node: HTMLElement
   private readonly track: HTMLElement
   private readonly nowLabel: HTMLSpanElement
+  private readonly lateMark: HTMLSpanElement
+  private readonly note: HTMLSpanElement
   private readonly ticks = new Map<number, HTMLButtonElement>()
   private readonly current = new Map<number, FeedEntry>()
   private open = false
@@ -67,9 +84,13 @@ export class CosmicCalendar {
     this.node.hidden = true
     this.node.setAttribute('aria-label', 'Cosmic calendar')
     const head = element('div', 'panel-head')
-    head.append(element('span', 'title', 'COSMIC CALENDAR'), element('span', 'calendar-note', 'the first moments, one tick each'))
+    this.note = element('span', 'calendar-note', calendarNote(false))
+    head.append(element('span', 'title', 'COSMIC CALENDAR'), this.note)
     this.track = element('div', 'calendar-track')
     this.track.append(element('span', 'calendar-line'))
+    this.lateMark = element('span', 'calendar-late', 'THE LATE STORY')
+    this.lateMark.hidden = true
+    this.track.append(this.lateMark)
     const labels = element('div', 'calendar-labels')
     this.nowLabel = element('span', 'calendar-now')
     labels.append(element('span', undefined, 'BIG BANG'), this.nowLabel)
@@ -128,6 +149,22 @@ export class CosmicCalendar {
         this.ticks.delete(id)
         this.current.delete(id)
       }
+    }
+    this.placeLateMark(entries, clock, nowAge)
+  }
+
+  private placeLateMark(entries: readonly FeedEntry[], clock: CosmicClock, nowAge: number): void {
+    let earliest: number | null = null
+    for (const entry of pinnedFirsts(entries)) {
+      if (entry.pin !== undefined && LATE_PINS.has(entry.pin)) {
+        const age = ageAt(entry.time, clock)
+        earliest = earliest === null ? age : Math.min(earliest, age)
+      }
+    }
+    this.lateMark.hidden = earliest === null
+    setText(this.note, calendarNote(earliest !== null))
+    if (earliest !== null) {
+      this.lateMark.style.left = `${tickFraction(earliest, nowAge) * 100}%`
     }
   }
 

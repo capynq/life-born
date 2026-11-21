@@ -16,8 +16,10 @@ import type { FeedWiring } from './feedWiring'
 import type { GalaxyWatch } from './galaxies'
 import type { Naming } from './naming'
 import type { RogueCauses } from '../ui/rogueCauses'
+import type { LateStory } from './lateStory'
 
 export interface PersistWorld {
+  lateStory: LateStory
   client: SimClient
   names: NameBook
   naming: Naming
@@ -59,7 +61,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
     latest: () => parts().client.latest,
     peekFeed: () => parts().client.peekFeed(),
     pieces: () => {
-      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, speed, selection } = parts()
+      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, speed, selection, lateStory } = parts()
       return {
         names: names.exportState(),
         feed: feed.log.exportState(),
@@ -70,6 +72,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
         rogueCauses: rogueCauses.exportState(),
         heartTitles: galaxyWatch.heartTitlesState(),
         haloPairs: galaxyWatch.haloPairsState(),
+        lateStory: lateStory.exportState(),
         view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following },
       }
     },

@@ -12,6 +12,7 @@ import type { Milestones } from '../../ui/milestones'
 import type { Onboarding } from '../../ui/onboarding'
 import type { ToastPolicy, ToastSink } from '../../ui/toastPolicy'
 import type { Opening } from '../opening'
+import type { LateStory } from '../lateStory'
 import type { TickContext } from '../tickContext'
 
 const PLANET_COUNT_INTERVAL_MS = 1000
@@ -22,6 +23,7 @@ export interface CensusPhaseDeps {
   toasts: ToastSink
   feed: EventFeed
   opening: Opening
+  lateStory: LateStory
   habitability: HabitabilityCache
   worldCandidates: WorldCandidate[]
   nextHold: HabitableHold
@@ -56,8 +58,12 @@ export class CensusPhase {
   }
 
   systems(c: TickContext, frame: FrameData): void {
-    const { params, toasts, feed, habitability, worldCandidates, nextHold, milestones, onboarding, toastPolicy } = this.d
+    const { params, toasts, feed, habitability, worldCandidates, nextHold, milestones, onboarding, toastPolicy, lateStory, opening } = this.d
     const { at, census, starCount } = c
+    if (frame) {
+      const ended = opening.finale.readout().ended
+      lateStory.observe({ frame, births: c.feedBatch, habitable: habitability.habitableTotal, at, held: opening.finale.busy || ended })
+    }
     toasts.push(toastPolicy.onCensus(census))
     if (starCount > 0) {
       onboarding.notify('firstStar', at)

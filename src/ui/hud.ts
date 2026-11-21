@@ -2,6 +2,9 @@ import { formatCount } from './describe'
 import { formatYears, yearsOf } from './timeScale'
 import type { KeyValueStorage } from './onboarding'
 import { SpeedLag } from './speed'
+import { EraLatch, eraLabel, eraRank } from './eras'
+
+export { EraLatch, eraLabel, eraRank }
 
 export interface HudInfo {
   time: number
@@ -24,6 +27,7 @@ export interface HudInfo {
   scale?: number
   scaleNote?: string
   ended?: boolean
+  lateRank?: number
 }
 
 export const STATS_KEY = 'lifeborn.stats'
@@ -80,44 +84,6 @@ export function speedReadout(speed: number, effective: number, lagging: boolean,
 
 export function remnantsLine(count: number): string {
   return `DEAD STARS ${formatCount(count)}`
-}
-
-const ERA_NAMES = ['ERA · DARK AGES', 'ERA · FIRST STARS', 'ERA · GALAXIES', 'ERA · WORLDS'] as const
-
-type EraInfo = Pick<HudInfo, 'starCount' | 'galaxyCount' | 'habitableCount'>
-
-export function eraRank(info: EraInfo): number {
-  if (info.habitableCount > 0) {
-    return 3
-  }
-  if (info.galaxyCount > 0) {
-    return 2
-  }
-  if (info.starCount > 0) {
-    return 1
-  }
-  return 0
-}
-
-export function eraLabel(info: EraInfo): string {
-  return ERA_NAMES[eraRank(info)]
-}
-
-export class EraLatch {
-  private rank = 0
-
-  observe(info: EraInfo): number {
-    this.rank = Math.max(this.rank, eraRank(info))
-    return this.rank
-  }
-
-  name(): string {
-    return ERA_NAMES[this.rank]
-  }
-
-  reset(): void {
-    this.rank = 0
-  }
 }
 
 export class Hud {
@@ -248,7 +214,7 @@ export class Hud {
     this.clock.dataset.ageSeconds = String(info.time)
     if (started) {
       this.eraLatch.observe(info)
-      this.era.textContent = this.eraLatch.name()
+      this.era.textContent = this.eraLatch.name(info.lateRank ?? 0)
     } else {
       this.eraLatch.reset()
     }

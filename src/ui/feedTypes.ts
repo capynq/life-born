@@ -7,7 +7,7 @@ export type FeedFilter = 'critical' | 'notable' | 'all'
 
 export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
 
-export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld' | 'firstDisc' | 'firstMerger' | 'firstQuasar' | 'firstKilonova'
+export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld' | 'firstDisc' | 'firstMerger' | 'firstQuasar' | 'firstKilonova' | 'eraPeak' | 'eraWaning' | 'eraDim' | 'halfDead'
 
 export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
 

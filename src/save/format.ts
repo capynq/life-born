@@ -7,6 +7,7 @@ import type { HaloPairsState } from '../galaxies/haloPairs'
 import type { HeartTitlesState } from '../galaxies/heartLatch'
 import type { GalaxyTrackerState } from '../galaxies/tracker'
 import type { FeedLogState } from '../ui/feedPolicy'
+import type { LateStoryState } from '../ui/lateEras'
 import type { MilestonesState } from '../ui/milestones'
 import type { RogueCausesState } from '../ui/rogueCauses'
 import type { ToastPolicyState } from '../ui/toastPolicy'
@@ -117,6 +118,7 @@ export interface PageState {
   chronicle?: GalaxyChronicleState
   heartTitles?: HeartTitlesState
   haloPairs?: HaloPairsState
+  lateStory?: LateStoryState
 }
 
 export interface SaveRecord extends SaveIndexEntry {

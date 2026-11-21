@@ -108,6 +108,10 @@ export const MESSAGE_TEXT = {
   starAdopted: (name: string) => `${name} is one of your stars · Y lists them`,
   closeWheelBlocked: () => 'Select a planet, then keep zooming to see its surface',
   closeFirstHint: () => 'Drag to turn · Backspace steps out · Esc back to the system',
+  eraPeak: () => 'Star birth reaches its peak · new stars form at their fastest',
+  eraWaning: () => 'Star birth is waning · fewer new stars each age',
+  eraDim: () => 'The long dim · the old stars grow faint, and few new ones form',
+  halfDead: () => 'Half of all the stars ever born have died',
 } as const
 
 export type MessageKey = keyof typeof MESSAGE_TEXT
