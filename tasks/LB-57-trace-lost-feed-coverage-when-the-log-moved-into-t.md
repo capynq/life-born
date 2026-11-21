@@ -2,14 +2,14 @@
 id: LB-57
 title: Trace lost feed coverage when the log moved into the Codex
 kind: task
-status: doing
+status: done
 priority: P2
 size: S
 area: [tools, ui]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-22 d786903
 ---
 ## Why
 
@@ -27,3 +27,4 @@ The Codex commits changed 15 trace fields on purpose: the log-gated fields (logO
 
 - From the advisor review after the Codex landed (8ec73b6, a20725e, 45300fe). Trace files: tmp/codex/trace-b8-*.json and trace-c5.json.
 - Round 1 (tmp/browser/lb57.patch): feed steps read the Codex Story tab; three base runs identical. On the b10 batch tip under load ~40, the run step read the focus line as "Paused" once: settleHud passes on 3 stable frames before the HUD redraws after the pause. Sent back to wait for the paused HUD.
+- Round 2 landed as d786903: the run step waits for the focus line to read Paused and records it as `focus`; settleHud compares digit-masked snapshots 250 ms apart. Three runs on HEAD under load 20-24 are byte-identical. The new baseline is tmp/browser runs on e94e405.
