@@ -49,6 +49,13 @@ export function noteStarDeath(region: Region, host: HostState, remnantId: number
   setRecord(region, remnantId, { ...record, cut })
 }
 
+export function noteRemnantExplosion(region: Region, host: HostState): void {
+  if (!active(region) || host.record === undefined) {
+    return
+  }
+  releaseAll(region, host, 'supernova', ROGUE.supernovaChance, null, { unbindMass: host.mass })
+}
+
 export function noteAbsorption(region: Region, keep: number, victim: number): void {
   if (!active(region)) {
     return

@@ -5,7 +5,7 @@ import { ledgerOf } from './record'
 import { stripSystem } from './strip'
 import { SYSTEM_COMPONENT } from './types'
 
-export { noteAbsorption, noteStarBorn, noteStarDeath, noteStarStarMerger } from './events'
+export { noteAbsorption, noteRemnantExplosion, noteStarBorn, noteStarDeath, noteStarStarMerger } from './events'
 export { captureHost, hideOrbits, markScorched, recordOf, retireSystem } from './record'
 export { captureRogues, guardRogues, passRogues } from './rogueHandlers'
 export { stripReach } from './strip'

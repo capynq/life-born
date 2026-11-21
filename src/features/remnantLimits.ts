@@ -10,7 +10,7 @@ import { feedState } from './cosmos'
 import { emitEjecta } from './dustCap'
 import { galaxyA } from './galaxyA'
 import { haloRecords } from './halos/model'
-import { retireSystem } from './planetSystems'
+import { captureHost, noteRemnantExplosion, retireSystem } from './planetSystems'
 import { noteStellarHole } from './starLedger'
 
 declare module '../engine/events' {
@@ -75,8 +75,9 @@ function explode(region: Region, index: number): void {
   const vy = bodies.vy[index]
   const mass = bodies.mass[index]
   const reach = bodies.radius[index] + PAIR.ejectaClearance
-  retireSystem(region, id)
+  const host = captureHost(region, index)
   region.removeBody(index)
+  noteRemnantExplosion(region, host)
   const ejecta = emitEjecta(region, x, y, vx, vy, windOff(region, mass), PAIR.typeIaSpeedFactor * STELLAR.supernovaSpeed, reach)
   ventToHalo(region, x, y, ejecta.remnantMass)
   region.events.emit('typeIa', { id, x, y, core: mass })
