@@ -9,7 +9,7 @@ import type { TickContext } from '../tickContext'
 
 const SINGULARITY_TIP = 'The Singularity · click to begin'
 
-type HoverPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'glide' | 'closeGlide' | 'selection' | 'card' | 'tooltip' | 'bangFx' | 'galaxyWatch' | 'bodyOfSelection' | 'starOfSelection' | 'inCloseLock' | 'glidingToward' | 'planetMarker' | 'hitAt' | 'hoverOf' | 'bodyMarker'>
+type HoverPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'glide' | 'closeGlide' | 'selection' | 'card' | 'tooltip' | 'bangFx' | 'galaxyWatch' | 'inCloseLock' | 'glidingToward' | 'selector' | 'lookup' | 'markers'>
 
 export class HoverPhase {
   private readonly d: HoverPhaseDeps
@@ -21,12 +21,12 @@ export class HoverPhase {
   }
 
   sample(c: TickContext, frame: FrameData): void {
-    const { params, camera, scene, glide, selection, galaxyWatch, planetMarker } = this.d
+    const { params, camera, scene, glide, selection, galaxyWatch, selector, markers } = this.d
     const ls = this.ls
     const { at, index, view, systemTime, renderAlpha, elapsedMs } = c
     if (ls.probe !== null && at >= ls.probe.from && index >= 0 && selection.following && !glide.active && systemOfStar(params.seed, hostSystemId(frame, index)).planets.length > 0) {
-      const k = ls.planetSel !== null ? ls.planetSel.index : 0
-      const pm = planetMarker(view, index, hostSystemId(frame, index), k, systemTime).marker
+      const k = selector.planet !== null ? selector.planet.index : 0
+      const pm = markers.planetMarker(view, index, hostSystemId(frame, index), k, systemTime).marker
       const starX = camera.worldToScreenX(view.x[index])
       const starY = camera.worldToScreenY(view.y[index])
       const planetX = camera.worldToScreenX(pm.x)
@@ -78,15 +78,15 @@ export class HoverPhase {
   }
 
   hover(c: TickContext, frame: FrameData): void {
-    const { closeGlide, tooltip, bangFx, bodyOfSelection, starOfSelection, inCloseLock, glidingToward, planetMarker, hitAt, hoverOf, bodyMarker } = this.d
+    const { closeGlide, tooltip, bangFx, inCloseLock, glidingToward, selector, lookup, markers } = this.d
     const ls = this.ls
     const { at, realTime, view, systemTime, overSingularity } = c
     if (overSingularity) {
       this.showSingularityTip()
     } else if (ls.pointer && !bangFx.tooltipQuiet(at)) {
-      const hit = hitAt(view, frame, ls.pointer.x, ls.pointer.y, at, systemTime)
+      const hit = markers.hitAt(view, frame, ls.pointer.x, ls.pointer.y, at, systemTime)
       if (hit !== null && hit.kind !== 'body') {
-        const hovered = planetMarker(
+        const hovered = markers.planetMarker(
           view,
           hit.starIndex,
           hostSystemId(frame, hit.starIndex),
@@ -96,17 +96,17 @@ export class HoverPhase {
         )
         c.hover = hovered.marker
         const hitMoon = hit.kind === 'moon' ? hit.moonIndex : null
-        if (hidesFocusTip(bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeGlide.active || inCloseLock() || glidingToward(at))) {
+        if (hidesFocusTip(selector.bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeGlide.active || inCloseLock() || glidingToward(at))) {
           tooltip.hide()
         } else {
           tooltip.show(hovered.name, ls.pointer.x * ART_SCALE, ls.pointer.y * ART_SCALE)
         }
       } else if (hit !== null) {
-        c.hover = bodyMarker(view, hit.index, realTime)
-        if (hidesFocusTip(starOfSelection(), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, glidingToward(at))) {
+        c.hover = markers.bodyMarker(view, hit.index, realTime)
+        if (hidesFocusTip(selector.starOfSelection(), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, glidingToward(at))) {
           tooltip.hide()
         } else {
-          tooltip.show(hoverOf(frame, hit.index), ls.pointer.x * ART_SCALE, ls.pointer.y * ART_SCALE)
+          tooltip.show(lookup.hoverOf(frame, hit.index), ls.pointer.x * ART_SCALE, ls.pointer.y * ART_SCALE)
         }
       } else {
         tooltip.hide()

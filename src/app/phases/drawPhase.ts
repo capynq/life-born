@@ -9,7 +9,7 @@ import type { TickContext } from '../tickContext'
 
 const DRAW_SAMPLE_LIMIT = 600
 
-type DrawPhaseDeps = Pick<LoopDeps, 'canvas' | 'cosmos' | 'client' | 'camera' | 'scene' | 'presenter' | 'framing' | 'glide' | 'closeGlide' | 'closeRigs' | 'attachCarry' | 'selection' | 'toasts' | 'hudBoxes' | 'opening' | 'bangFx' | 'fateDirector' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'systemLabels' | 'habitability' | 'overlayPrefs' | 'milestones' | 'toastPolicy' | 'planetToasts' | 'focusAt' | 'darkMatter' | 'artMin' | 'fitZoom' | 'bodyOfSelection' | 'inCloseLock' | 'attachedKey' | 'focusWorld' | 'resolveFocus' | 'buildCloseFocus'>
+type DrawPhaseDeps = Pick<LoopDeps, 'canvas' | 'cosmos' | 'client' | 'camera' | 'scene' | 'presenter' | 'framing' | 'glide' | 'closeGlide' | 'closeRigs' | 'attachCarry' | 'selection' | 'toasts' | 'hudBoxes' | 'opening' | 'bangFx' | 'fateDirector' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'systemLabels' | 'habitability' | 'overlayPrefs' | 'milestones' | 'toastPolicy' | 'planetToasts' | 'focusAt' | 'darkMatter' | 'artMin' | 'fitZoom' | 'inCloseLock' | 'attachedKey' | 'resolveFocus' | 'buildCloseFocus' | 'selector' | 'lookup'>
 
 export class DrawPhase {
   readonly drawSamples: number[] = []
@@ -31,12 +31,12 @@ export class DrawPhase {
   }
 
   compose(c: TickContext): void {
-    const { cosmos, camera, glide, closeGlide, closeRigs, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, darkMatter, artMin, inCloseLock, buildCloseFocus } = this.d
+    const { cosmos, camera, glide, closeGlide, closeRigs, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, darkMatter, artMin, inCloseLock, buildCloseFocus, selector } = this.d
     const ls = this.ls
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = darkMatter()
     closeRigs.beginFrame()
-    const closeScene = frame !== null && ls.planetSel !== null && selection.id !== null && (inCloseLock() || closeGlide.active || (glide.active && camera.zoom > Z0)) ? buildCloseFocus(frame, view, systemTime) : null
+    const closeScene = frame !== null && selector.planet !== null && selection.id !== null && (inCloseLock() || closeGlide.active || (glide.active && camera.zoom > Z0)) ? buildCloseFocus(frame, view, systemTime) : null
     const cosmicOn = cosmos && epoch === 'cosmos'
     const cameraSig = `${camera.x}|${camera.y}|${camera.zoom}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
     if (cameraSig !== this.lastCameraSig) {
@@ -77,13 +77,13 @@ export class DrawPhase {
   }
 
   mark(c: TickContext): void {
-    const { camera, attachCarry, selection, focusAt, bodyOfSelection, attachedKey, focusWorld, resolveFocus } = this.d
+    const { camera, attachCarry, selection, focusAt, attachedKey, resolveFocus, selector, lookup } = this.d
     const ls = this.ls
     const { frame, view, systemTime } = c
     attachCarry.mark(attachedKey(), ls.attached !== null && resolveFocus(ls.attached, view, systemTime, this.carryAt) ? this.carryAt : null)
-    const focusBody = selection.followsBody && frame ? (ls.closeBody ?? bodyOfSelection()) : null
+    const focusBody = selection.followsBody && frame ? (ls.closeBody ?? selector.bodyOfSelection()) : null
     ls.focusScreen =
-      focusBody !== null && focusWorld(focusBody, view, systemTime, focusAt)
+      focusBody !== null && lookup.focusWorld(focusBody, view, systemTime, focusAt)
         ? { x: camera.worldToScreenX(focusAt.x), y: camera.worldToScreenY(focusAt.y) }
         : null
   }

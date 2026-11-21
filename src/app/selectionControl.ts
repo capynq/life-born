@@ -1,0 +1,171 @@
+import type { CloseBody, TipBody } from '../render/closeup'
+import { hostsSystem } from '../systems'
+import { indexOfId, retarget, type Selection } from '../ui/selection'
+import type { Milestones } from '../ui/milestones'
+import type { NameBook } from '../names/book'
+import type { SimClient } from '../worker/client'
+import type { GalaxyWatch } from './galaxies'
+import type { Focus, PlanetSel, SelectionSnapshot } from './focus'
+import type { WorldLookup } from './worldLookup'
+
+const CLEAR_LOG_MAX = 200
+
+export interface ClearRecord {
+  reason: string
+  at: number
+  star: number | null
+  planet: string | null
+  following: boolean
+  galaxy: number | null
+}
+
+export interface SelectionControlDeps {
+  model: Selection
+  galaxyWatch: GalaxyWatch
+  milestones: Pick<Milestones, 'markDone'>
+  lookup: Pick<WorldLookup, 'systemAround'>
+  names: Pick<NameBook, 'endingOf'>
+  client: Pick<SimClient, 'latest'>
+  now: () => number
+}
+
+/* The one owner of what is selected: a star, a planet or moon of it, or a galaxy. It composes the star `Selection` model and the galaxy selection that GalaxyWatch keeps, and holds the planet and moon choice and the log of why selections were cleared. */
+export class SelectionControl {
+  readonly model: Selection
+  readonly clearLog: ClearRecord[] = []
+  private chosen: PlanetSel | null = null
+  private readonly d: SelectionControlDeps
+
+  constructor(deps: SelectionControlDeps) {
+    this.d = deps
+    this.model = deps.model
+  }
+
+  get planet(): PlanetSel | null {
+    return this.chosen
+  }
+
+  dropPlanet(): void {
+    this.chosen = null
+  }
+
+  snapshot(): SelectionSnapshot {
+    const { galaxyWatch } = this.d
+    return {
+      star: this.model.id,
+      planet: this.chosen?.name ?? null,
+      following: this.model.following || (galaxyWatch.sel?.following ?? false),
+      galaxy: galaxyWatch.sel?.uid ?? null,
+    }
+  }
+
+  noteClear(reason: string, before: SelectionSnapshot = this.snapshot()): void {
+    const log = this.clearLog
+    log.push({ reason, at: Math.round(this.d.now()), star: before.star, planet: before.planet, following: before.following, galaxy: before.galaxy })
+    if (log.length > CLEAR_LOG_MAX) {
+      log.shift()
+    }
+  }
+
+  clear(reason: string, before?: SelectionSnapshot): void {
+    this.noteClear(reason, before)
+    this.chosen = null
+    this.d.galaxyWatch.drop()
+    this.model.clear()
+  }
+
+  stopFollowing(reason: string): void {
+    if (this.snapshot().following) {
+      this.noteClear(reason)
+    }
+    this.model.stopFollowing()
+    const { galaxyWatch } = this.d
+    if (galaxyWatch.sel !== null) {
+      galaxyWatch.sel.following = false
+    }
+  }
+
+  followKept(): boolean {
+    return this.model.following || (this.d.galaxyWatch.sel?.following ?? false)
+  }
+
+  selectStar(id: number): void {
+    const keepFollow = this.followKept()
+    this.chosen = null
+    this.d.galaxyWatch.drop()
+    retarget(this.model, id, keepFollow)
+  }
+
+  selectPlanet(starId: number, planetIndex: number, name: string): void {
+    const keepFollow = this.followKept()
+    this.d.galaxyWatch.drop()
+    retarget(this.model, starId, keepFollow, true)
+    this.chosen = { index: planetIndex, name, moon: null }
+  }
+
+  selectMoon(starId: number, planetIndex: number, moonIndex: number): void {
+    const keepFollow = this.followKept()
+    this.d.galaxyWatch.drop()
+    const planet = this.d.lookup.systemAround(starId).planets[planetIndex]
+    retarget(this.model, starId, keepFollow, true)
+    this.chosen = { index: planetIndex, name: planet.name, moon: moonIndex }
+  }
+
+  selectGalaxy(uid: number): void {
+    if (this.model.id !== null) {
+      this.noteClear('select-galaxy')
+    }
+    this.chosen = null
+    this.model.clear()
+    this.d.galaxyWatch.select(uid)
+    this.d.milestones.markDone('galaxy')
+  }
+
+  applyBody(b: CloseBody): void {
+    if (b.moonIndex === null) {
+      this.selectPlanet(b.starId, b.planetIndex, this.d.lookup.systemAround(b.starId).planets[b.planetIndex].name)
+    } else {
+      this.selectMoon(b.starId, b.planetIndex, b.moonIndex)
+    }
+  }
+
+  bodyOfSelection(): CloseBody | null {
+    return this.model.id === null || this.chosen === null ? null : { starId: this.model.id, planetIndex: this.chosen.index, moonIndex: this.chosen.moon }
+  }
+
+  starOfSelection(): TipBody | null {
+    return this.model.id === null || this.chosen !== null ? null : { starId: this.model.id, planetIndex: null, moonIndex: null }
+  }
+
+  starIndex(): number {
+    const frame = this.d.client.latest
+    if (!frame || this.model.id === null) {
+      return -1
+    }
+    const index = indexOfId(frame.id, frame.count, this.model.id)
+    return index >= 0 && hostsSystem(frame.kind[index], frame.sysId[index]) ? index : -1
+  }
+
+  planetName(): string {
+    if (this.chosen === null || this.model.id === null) {
+      return ''
+    }
+    return this.d.lookup.systemAround(this.model.id).planets[this.chosen.index]?.name ?? this.chosen.name
+  }
+
+  endingOfSelection(): string | undefined {
+    return this.model.id === null ? undefined : this.d.names.endingOf(this.model.id)
+  }
+
+  focusOf(): Focus | null {
+    const { galaxyWatch } = this.d
+    if (galaxyWatch.sel !== null) {
+      return galaxyWatch.selected() === undefined ? null : { kind: 'galaxy', uid: galaxyWatch.sel.uid }
+    }
+    const body = this.bodyOfSelection()
+    if (body !== null) {
+      return { kind: 'body', body }
+    }
+    return this.model.id === null ? null : { kind: 'star', id: this.model.id }
+  }
+}

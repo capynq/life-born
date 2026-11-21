@@ -3,9 +3,10 @@ import { indexOfId } from '../../ui/selection'
 import type { FrameData } from '../../worker/protocol'
 import type { LoopDeps } from '../loopDeps'
 import type { LoopState } from '../loopState'
+import { bodyKey, focusKeyOf } from '../focus'
 import type { TickContext } from '../tickContext'
 
-type CameraPhaseDeps = Pick<LoopDeps, 'camera' | 'glide' | 'closeGlide' | 'followCentre' | 'followMemory' | 'selection' | 'closeFixed' | 'focusAt' | 'flyGoal' | 'flyAnchor' | 'flyEnv' | 'inCloseLock' | 'syncMaxZoom' | 'cancelMotion' | 'startFlight' | 'startClose' | 'arrive' | 'applyBody' | 'bodyKey' | 'focusKeyOf' | 'focusWorld' | 'resolveFocus' | 'followedFocus' | 'diveZoomOf' | 'offScreenAt'>
+type CameraPhaseDeps = Pick<LoopDeps, 'camera' | 'glide' | 'closeGlide' | 'followCentre' | 'followMemory' | 'selection' | 'closeFixed' | 'focusAt' | 'flyGoal' | 'flyAnchor' | 'flyEnv' | 'inCloseLock' | 'syncMaxZoom' | 'cancelMotion' | 'startFlight' | 'startClose' | 'arrive' | 'resolveFocus' | 'followedFocus' | 'diveZoomOf' | 'offScreenAt' | 'selector' | 'lookup'>
 
 export class CameraPhase {
   private lockWas = false
@@ -23,7 +24,7 @@ export class CameraPhase {
   }
 
   step(c: TickContext, frame: FrameData): void {
-    const { camera, glide, closeGlide, followCentre, followMemory, selection, closeFixed, focusAt, flyGoal, flyAnchor, flyEnv, inCloseLock, cancelMotion, startFlight, startClose, arrive, applyBody, bodyKey, focusKeyOf, focusWorld, resolveFocus, followedFocus, diveZoomOf, offScreenAt } = this.d
+    const { camera, glide, closeGlide, followCentre, followMemory, selection, closeFixed, focusAt, flyGoal, flyAnchor, flyEnv, inCloseLock, cancelMotion, startFlight, startClose, arrive, resolveFocus, followedFocus, diveZoomOf, offScreenAt, selector, lookup } = this.d
     const ls = this.ls
     const { at, view, systemTime } = c
     let index = c.index
@@ -45,7 +46,7 @@ export class CameraPhase {
       } else {
         followCentre.release()
       }
-      const goalAt = ls.closeGoal !== null && focusWorld(ls.closeGoal, view, systemTime, focusAt) ? focusAt : closeFixed
+      const goalAt = ls.closeGoal !== null && lookup.focusWorld(ls.closeGoal, view, systemTime, focusAt) ? focusAt : closeFixed
       const pose = closeGlide.step(at, goalAt.x, goalAt.y, camera)
       if (pose) {
         camera.x = pose.x
@@ -66,7 +67,7 @@ export class CameraPhase {
           camera.zoom = Math.max(camera.minZoom, pose.zoom)
         }
         if (flying.swap !== null && glide.active && glide.pastWidest) {
-          applyBody(flying.swap)
+          selector.applyBody(flying.swap)
           flying.swap = null
         }
         if (!glide.active) {

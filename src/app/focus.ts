@@ -1,0 +1,43 @@
+import type { CloseBody } from '../render/closeup'
+import type { ProbeSample, ProbeStats } from '../render/followProbe'
+
+export type Focus =
+  | { kind: 'star'; id: number }
+  | { kind: 'body'; body: CloseBody }
+  | { kind: 'galaxy'; uid: number }
+  | { kind: 'place'; x: number; y: number; scale: number }
+
+export interface FlightJob {
+  from: Focus | null
+  to: Focus
+  zoom: number
+  arrive: 'follow' | 'close' | 'family' | 'return' | 'place'
+  swap: CloseBody | null
+}
+
+export interface SelectionSnapshot {
+  star: number | null
+  planet: string | null
+  following: boolean
+  galaxy: number | null
+}
+
+export interface PlanetSel {
+  index: number
+  name: string
+  moon: number | null
+}
+
+export interface FollowProbe {
+  wanted: number
+  mode: 'star' | 'planet' | 'galaxy'
+  from: number
+  samples: ProbeSample[]
+  resolve: (stats: ProbeStats) => void
+}
+
+export const bodyKey = (b: CloseBody): string => (b.moonIndex === null ? `p${b.starId}:${b.planetIndex}` : `m${b.starId}:${b.planetIndex}:${b.moonIndex}`)
+
+export const focusKeyOf = (f: Focus): string => (f.kind === 'star' ? `s${f.id}` : f.kind === 'body' ? bodyKey(f.body) : f.kind === 'galaxy' ? `g${f.uid}` : 'place')
+
+export const sameBody = (a: CloseBody, b: CloseBody): boolean => a.starId === b.starId && a.planetIndex === b.planetIndex && a.moonIndex === b.moonIndex

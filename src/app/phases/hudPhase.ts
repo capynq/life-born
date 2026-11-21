@@ -4,7 +4,7 @@ import { crumbSourceOf, updateHud } from '../hudWiring'
 import type { LoopDeps } from '../loopDeps'
 import type { TickContext } from '../tickContext'
 
-type HudPhaseDeps = Pick<LoopDeps, 'client' | 'closeGlide' | 'hud' | 'hints' | 'controls' | 'calendar' | 'feed' | 'fatePicker' | 'fateDirector' | 'fateEnd' | 'galaxies' | 'galaxyWatch' | 'habitability' | 'nextHold' | 'overlayPrefs' | 'milestones' | 'onboarding' | 'titleCard' | 'breadcrumb' | 'closeHints' | 'speed' | 'lag' | 'crumbPort' | 'darkMatter' | 'quiet' | 'selectedStarIndex' | 'currentStop' | 'diveHint'>
+type HudPhaseDeps = Pick<LoopDeps, 'client' | 'closeGlide' | 'hud' | 'hints' | 'controls' | 'calendar' | 'feed' | 'fatePicker' | 'fateDirector' | 'fateEnd' | 'galaxies' | 'galaxyWatch' | 'habitability' | 'nextHold' | 'overlayPrefs' | 'milestones' | 'onboarding' | 'titleCard' | 'breadcrumb' | 'closeHints' | 'speed' | 'lag' | 'crumbPort' | 'darkMatter' | 'quiet' | 'currentStop' | 'diveHint' | 'selector'>
 
 export class HudPhase {
   private readonly d: HudPhaseDeps
@@ -14,7 +14,7 @@ export class HudPhase {
   }
 
   update(c: TickContext): void {
-    const { client, hud, controls, calendar, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, darkMatter, quiet, selectedStarIndex } = this.d
+    const { client, hud, controls, calendar, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, darkMatter, quiet, selector } = this.d
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
     const showDarkMatter = darkMatter()
     const quietOn = quiet()
@@ -64,7 +64,7 @@ export class HudPhase {
         planetOverlay: overlayPrefs.enabled,
         canSlower: speed.canSlower,
         canFaster: speed.canFaster,
-        canDive: selectedStarIndex() >= 0 || galaxyWatch.sel !== null,
+        canDive: selector.starIndex() >= 0 || galaxyWatch.sel !== null,
         ended: fateEnd.ended,
       },
     })

@@ -4,7 +4,7 @@ import { say } from '../../ui/messages'
 import type { LoopDeps } from '../loopDeps'
 import type { TickContext } from '../tickContext'
 
-type GalaxyPhaseDeps = Pick<LoopDeps, 'client' | 'toasts' | 'opening' | 'galaxyWatch' | 'milestones' | 'clearSelection'>
+type GalaxyPhaseDeps = Pick<LoopDeps, 'client' | 'toasts' | 'opening' | 'galaxyWatch' | 'milestones' | 'selector'>
 
 export class GalaxyPhase {
   private readonly d: GalaxyPhaseDeps
@@ -14,7 +14,7 @@ export class GalaxyPhase {
   }
 
   watch(c: TickContext): void {
-    const { client, toasts, opening, galaxyWatch, milestones, clearSelection } = this.d
+    const { client, toasts, opening, galaxyWatch, milestones, selector } = this.d
     const { at } = c
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
@@ -30,10 +30,10 @@ export class GalaxyPhase {
     }
     const tracking = galaxyWatch.track(frame, at)
     if (tracking.lost?.kind === 'rewound') {
-      clearSelection('galaxy-rewound')
+      selector.clear('galaxy-rewound')
     } else if (tracking.lost?.kind === 'dissolved') {
       toasts.push([say('galaxyDispersed', tracking.lost.name)])
-      clearSelection('galaxy-dissolved')
+      selector.clear('galaxy-dissolved')
     }
     const trackedGalaxy = tracking.tracked
     const galaxyNow = galaxyWatch.readout()

@@ -1,19 +1,15 @@
 import type { GalaxyTracker } from '../galaxies/tracker'
-import type { NameBook, NameRecord } from '../names/book'
-import type { PlanetSpec } from '../systems'
-import type { PlanetState, StarLight } from '../systems'
-import type { SystemSpec } from '../systems/types'
+import type { NameBook } from '../names/book'
 import type { BodyView } from '../render/view'
 import type { BangFx } from '../render/bangFx'
 import { AttachCarry, Camera, FollowCentre, FollowMemory, ViewGlide, type FlyEnv, type Point2 } from '../render/camera'
-import type { CloseBody, CloseGlide, Stop, TipBody } from '../render/closeup'
+import type { CloseBody, CloseGlide, Stop } from '../render/closeup'
 import type { CloseRigs, CloseScene } from '../render/closeScene'
 import type { ViewFraming } from '../render/framing'
-import type { PickHit } from '../render/pick'
 import type { Point } from '../render/planets'
 import type { HabitabilityCache, HabitableHold, OverlayPrefs, WorldCandidate } from '../render/planetOverlay'
 import type { Presenter } from '../render/present'
-import type { BodyMarker, SceneRenderer } from '../render/scene'
+import type { SceneRenderer } from '../render/scene'
 import type { Breadcrumb } from '../ui/breadcrumb'
 import type { CosmicCalendar } from '../ui/calendar'
 import type { CloseHints } from '../ui/closeHints'
@@ -28,7 +24,6 @@ import type { HudBoxes } from '../ui/hudBoxes'
 import type { InfoCard } from '../ui/infoCard'
 import type { Milestones } from '../ui/milestones'
 import type { Onboarding } from '../ui/onboarding'
-import type { StripSystem } from '../ui/planetStrip'
 import type { RogueCauses } from '../ui/rogueCauses'
 import type { Selection } from '../ui/selection'
 import type { SpeedControl, SpeedLag } from '../ui/speed'
@@ -47,7 +42,10 @@ import type { Naming } from './naming'
 import type { Opening } from './opening'
 import type { CrumbPort } from './ports'
 import type { SettingsUi } from './settingsWiring'
-import type { Focus, FlightJob, SelectionSnapshot } from './loopState'
+import type { Focus, FlightJob } from './focus'
+import type { Markers } from './markers'
+import type { SelectionControl } from './selectionControl'
+import type { WorldLookup } from './worldLookup'
 
 type Positions = { count: number; id?: ArrayLike<number>; x: ArrayLike<number>; y: ArrayLike<number> }
 
@@ -70,6 +68,9 @@ export interface LoopDeps {
   followMemory: FollowMemory
   attachCarry: AttachCarry
   selection: Selection
+  selector: SelectionControl
+  lookup: WorldLookup
+  markers: Markers
   card: InfoCard
   tooltip: BodyTooltip
   toasts: ToastSink
@@ -120,15 +121,6 @@ export interface LoopDeps {
   fitZoom: () => number
   viewMinPx: () => number
   flyEnv: () => FlyEnv
-  selectStar: (id: number) => void
-  clearSelection: (reason: string, before?: SelectionSnapshot) => void
-  noteClear: (reason: string, before?: SelectionSnapshot) => void
-  selectionSnapshot: () => SelectionSnapshot
-  selectedStarIndex: () => number
-  bodyOfSelection: () => CloseBody | null
-  starOfSelection: () => TipBody | null
-  endingOfSelection: () => string | undefined
-  currentPlanetName: () => string
   currentStop: () => Stop
   inCloseLock: () => boolean
   syncMaxZoom: () => void
@@ -136,11 +128,7 @@ export interface LoopDeps {
   startFlight: (next: FlightJob) => void
   startClose: (goal: CloseBody | null, toZoom: number, goalStop: Stop) => void
   arrive: (done: FlightJob) => void
-  applyBody: (body: CloseBody) => void
   attachedKey: () => string
-  bodyKey: (body: CloseBody) => string
-  focusKeyOf: (focus: Focus) => string
-  focusWorld: (body: CloseBody, view: Positions, systemTime: number, out: Point) => boolean
   resolveFocus: (focus: Focus, view: Positions, systemTime: number, out: Point2) => boolean
   followedFocus: () => Focus | null
   diveZoomOf: (focus: Focus) => number
@@ -149,15 +137,4 @@ export interface LoopDeps {
   buildCloseFocus: (frame: FrameData, view: BodyView, systemTime: number) => CloseScene | null
   updateParentMarker: () => void
   diveHint: () => void
-  systemIdOfBody: (bodyId: number) => number
-  hostSpecOf: (sysId: number, bodyId?: number) => SystemSpec
-  hostLightOf: (frame: FrameData, index: number) => StarLight
-  lightMassOf: (frame: FrameData, index: number) => number
-  worldStateOf: (planet: PlanetSpec, frame: FrameData, index: number) => PlanetState
-  siblingStrip: (frame: FrameData, index: number, host: SystemSpec, sysId: number, mask: number, cut: number, current: number) => StripSystem
-  planetMarker: (view: BodyView, starIndex: number, starId: number, planetIndex: number, t: number, moonIndex?: number | null) => { marker: BodyMarker; planet: PlanetSpec; name: string }
-  hitAt: (view: BodyView, frame: FrameData, ax: number, ay: number, at: number, time: number, touch?: boolean) => PickHit | null
-  hoverOf: (frame: FrameData, index: number) => string
-  stateOfStar: (rec: NameRecord) => string
-  bodyMarker: (view: BodyView, index: number, realTime: number) => BodyMarker
 }

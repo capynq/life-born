@@ -17,7 +17,7 @@ const COLLISION_SHOCK_DURATION = 1.6
 const COLLISION_NEBULA_RADIUS = 80
 const COLLISION_NEBULA_DURATION = MEMORY_S
 
-type EventsPhaseDeps = Pick<LoopDeps, 'cosmos' | 'client' | 'intake' | 'persist' | 'scene' | 'selection' | 'hud' | 'feedWiring' | 'opening' | 'bangFx' | 'galaxyWatch' | 'milestones' | 'onboarding' | 'titleCard' | 'rogueCauses' | 'selectStar'>
+type EventsPhaseDeps = Pick<LoopDeps, 'cosmos' | 'client' | 'intake' | 'persist' | 'scene' | 'selection' | 'hud' | 'feedWiring' | 'opening' | 'bangFx' | 'galaxyWatch' | 'milestones' | 'onboarding' | 'titleCard' | 'rogueCauses' | 'selector'>
 
 export class EventsPhase {
   private readonly d: EventsPhaseDeps
@@ -37,12 +37,12 @@ export class EventsPhase {
   }
 
   applyPendingSelect(): void {
-    const { client, persist, selection, selectStar } = this.d
+    const { client, persist, selection, selector } = this.d
     const liveFrame = client.latest
     persist.observeLive(liveFrame)
     const pendingPick = persist.takePendingSelect(liveFrame)
     if (pendingPick !== null && liveFrame !== null && indexOfId(liveFrame.id, liveFrame.count, pendingPick.id) >= 0) {
-      selectStar(pendingPick.id)
+      selector.selectStar(pendingPick.id)
       if (pendingPick.following && !selection.following) {
         selection.toggleFollow()
       }

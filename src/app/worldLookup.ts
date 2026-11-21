@@ -1,0 +1,121 @@
+import { moonAnchorInto, type Point } from '../render/planets'
+import { moonWorldOrbit } from '../render/closeScene'
+import type { CloseBody } from '../render/closeup'
+import { habitabilityLight } from '../render/planetOverlay'
+import type { GalaxyTracker } from '../galaxies/tracker'
+import type { NameBook, NameRecord } from '../names/book'
+import { displayName } from '../names/book'
+import { drawnOffsetInto, hostSystemId, lostCause, planetStateFor, starSystemSeed, systemOfStar, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
+import { lightMassAt, pairAt } from '../systems/pairDisplay'
+import type { SystemSpec } from '../systems/types'
+import { kindName, namedHoverText } from '../ui/describe'
+import { lostSlotStatus, type StripSystem } from '../ui/planetStrip'
+import type { RogueCauses } from '../ui/rogueCauses'
+import { indexOfId } from '../ui/selection'
+import { hoverTextOf } from '../ui/tooltip'
+import { endingLine, livingLine } from '../ui/yourStars'
+import type { SimClient } from '../worker/client'
+import type { FrameData } from '../worker/protocol'
+import type { Naming } from './naming'
+
+export interface Positions {
+  count: number
+  id?: ArrayLike<number>
+  x: ArrayLike<number>
+  y: ArrayLike<number>
+}
+
+export interface WorldLookupDeps {
+  seed: number
+  client: Pick<SimClient, 'latest'>
+  naming: Pick<Naming, 'hostSpecOf'>
+  names: Pick<NameBook, 'recordOfBody'>
+  galaxies: Pick<GalaxyTracker, 'galaxyNameOfBody'>
+  rogueCauses: Pick<RogueCauses, 'get'>
+}
+
+/* Stateless reads of the world behind a body id: its system, host spec, light, planet state and the text the tooltips and the Your Stars rows show. Every member is an arrow property so a caller may hold it bare. */
+export class WorldLookup {
+  private readonly followOffset: Offset = { dx: 0, dy: 0 }
+  private readonly anchor: Point = { x: 0, y: 0 }
+  private readonly d: WorldLookupDeps
+
+  constructor(deps: WorldLookupDeps) {
+    this.d = deps
+  }
+
+  readonly systemIdOfBody = (bodyId: number): number => {
+    const frame = this.d.client.latest
+    const index = frame ? indexOfId(frame.id, frame.count, bodyId) : -1
+    return index < 0 || !frame ? bodyId : hostSystemId(frame, index)
+  }
+
+  readonly hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => this.d.naming.hostSpecOf(sysId, bodyId)
+
+  readonly systemAround = (starId: number): SystemSpec => this.hostSpecOf(this.systemIdOfBody(starId), starId)
+
+  readonly hostAt = (frame: FrameData, index: number): SystemSpec => this.hostSpecOf(hostSystemId(frame, index), frame.id[index])
+
+  readonly lightMassOf = (frame: FrameData, index: number): number => lightMassAt(this.d.seed, frame, index, frame.id[index], frame.mass[index])
+
+  readonly hostLightOf = (frame: FrameData, index: number): StarLight => habitabilityLight(frame.mass[index], pairAt(this.d.seed, frame, index, frame.id[index]))
+
+  readonly worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, this.hostLightOf(frame, index))
+
+  readonly siblingStrip = (frame: FrameData, index: number, host: SystemSpec, sysId: number, mask: number, cut: number, current: number): StripSystem => {
+    return {
+      key: frame.id[index],
+      starSeed: starSystemSeed(this.d.seed, sysId),
+      planets: host.planets,
+      states: host.planets.map((p) => this.worldStateOf(p, frame, index)),
+      statuses: host.planets.map((p) => {
+        const entry = this.d.rogueCauses.get(sysId, p.index)
+        return lostSlotStatus(lostCause(p, mask, cut), entry?.cause, entry?.rogue ?? false)
+      }),
+      current,
+    }
+  }
+
+  readonly focusWorld = (b: CloseBody, view: Positions, systemTime: number, out: Point): boolean => {
+    if (view.id === undefined) {
+      return false
+    }
+    const at = indexOfId(view.id, view.count, b.starId)
+    const spec = this.systemAround(b.starId)
+    const planet = spec.planets[b.planetIndex]
+    if (at < 0 || planet === undefined) {
+      return false
+    }
+    drawnOffsetInto(this.followOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
+    out.x = view.x[at] + this.followOffset.dx
+    out.y = view.y[at] + this.followOffset.dy
+    const moonIndex = b.moonIndex
+    const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
+    if (moon !== undefined && moonIndex !== null) {
+      moonAnchorInto(this.anchor, 0, 0, moonWorldOrbit(spec, b.planetIndex, moonIndex), moon, systemTime)
+      out.x += this.anchor.x
+      out.y += this.anchor.y
+    }
+    return true
+  }
+
+  readonly hoverOf = (frame: FrameData, index: number): string => {
+    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index])
+    const rec = this.d.names.recordOfBody(frame.id[index])
+    if (rec === undefined) {
+      return base
+    }
+    return namedHoverText({ name: displayName(rec), tag: systemOfStar(this.d.seed, rec.origin).designation }, base)
+  }
+
+  readonly stateOfStar = (rec: NameRecord): string => {
+    if (rec.ended !== undefined) {
+      return endingLine(rec)
+    }
+    const frame = this.d.client.latest
+    const index = frame && rec.body !== null ? indexOfId(frame.id, frame.count, rec.body) : -1
+    const kind = frame && index >= 0 ? kindName(frame.kind[index], frame.flags[index]) : ''
+    const galaxy = rec.body === null ? undefined : this.d.galaxies.galaxyNameOfBody(rec.body)
+    return livingLine(kind, galaxy)
+  }
+}
