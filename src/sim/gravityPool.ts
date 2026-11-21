@@ -1,14 +1,7 @@
-import type { BarnesHutGravity, SharedTreeArrays } from './barnesHut'
+import type { BarnesHutGravity } from './barnesHut'
+import { CTRL, CTRL_LENGTH, MAX_HELPERS, PARAM, PARAM_LENGTH, type SharedView } from './gravityLayout'
 
-export interface SharedView {
-  theta: number
-  quadrupole: boolean
-  leafSize: number
-  tree: SharedTreeArrays
-  outAx: Float64Array
-  outAy: Float64Array
-  due: Uint8Array
-}
+export { CTRL, MAX_HELPERS, PARAM, type SharedView } from './gravityLayout'
 
 export interface HelperInit {
   type: 'init'
@@ -19,12 +12,7 @@ export interface HelperInit {
   spin: number
 }
 
-export const MAX_HELPERS = 9
 export const DEFAULT_SPIN_LIMIT = 0
-export const CTRL = { SEQ: 0, DONE: 1, READY: 2, FAILED: 3, STOP: 4, MODE: 5, NEXT: 6, LIMIT: 7, CHUNK: 8, LEAVES: 9 } as const
-export const PARAM = { G: 0, EPS2: 1, PERIODIC: 2, SIZE: 3, CX: 4, CY: 5, MIXED: 6, TOP: 7 } as const
-const PARAM_LENGTH = 8
-const CTRL_LENGTH = CTRL.CHUNK + 2 * MAX_HELPERS
 const START_LIMIT_MS = 10000
 const WAIT_LIMIT_MS = 10000
 const WAIT_SLICE_MS = 200

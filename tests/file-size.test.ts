@@ -10,10 +10,6 @@ const LIMIT = 500
 
 const OVER_LIMIT: Record<string, number> = {
   'src/main.ts': 1931,
-  'src/sim/barnesHut.ts': 1304,
-  'src/worker/simHost.ts': 636,
-  'src/engine/region.ts': 598,
-  'src/sim/spatialHash.ts': 522,
 }
 
 function walk(dir: string): string[] {

@@ -1,5 +1,6 @@
 import { BarnesHutGravity } from '../sim/barnesHut'
-import { CTRL, PARAM, solveClaimed, type HelperInit } from '../sim/gravityPool'
+import { CTRL, PARAM } from '../sim/gravityLayout'
+import { solveClaimed, type HelperInit } from '../sim/gravityPool'
 
 const scope = self as unknown as { onmessage: ((event: MessageEvent<HelperInit>) => void) | null }
 

@@ -1,114 +1,19 @@
-import { BINARY, COSMOS_BY_DEFAULT, GAME_SIM, GRAVITY, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, STELLAR, WORLD } from '../config'
-import { accretionFeature } from '../features/accretion'
-import { BINARY_COMPONENT, binariesFeature, pairFrameOf } from '../features/binaries'
-import { STAR_GROWTH_ID } from '../features/accretion'
+import { SMBH, WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
-import { cosmicBangFeature } from '../features/bang/cosmic'
-import { collisionsFeature } from '../features/collisions'
-import { COSMOS_ID, cosmosBangFeature, cosmosState, createCosmosFeature } from '../features/cosmos'
 import { fateEndOf, type Fate } from '../features/fate'
-import { coolingFeature } from '../features/cooling'
-import { dustCap, dustCapFeature } from '../features/dustCap'
-import type { Feature } from '../engine/feature'
-import { expansionFeature } from '../features/expansion'
-import { haloFeature, haloFrame } from '../features/halos'
-import { pressureFeature } from '../features/pressure'
-import { inflowFeature } from '../features/inflow'
-import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
-import { QUASAR_ID } from '../features/blackHoleJets'
-import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
-import { fillHoleStates, smbhFeature } from '../features/smbh'
-import { NO_ROGUE, planetSystemsFeature, recordOf } from '../features/planetSystems'
-import { toFeedRecords } from './feed'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
-import { fuelOf } from '../features/stellarFuel'
-import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
-import { Kind } from '../sim/bodies'
+import { AutoGravity } from '../sim/autoGravity'
 import { MAX_SPEED } from '../speedLadder'
+import { createGameRegion } from './gameRegion'
+import { toFeedRecords } from './feed'
+import { allocateArrays, allocateFrame, fillFrame, nextPowerOfTwo } from './frameData'
+import { Smoother } from './smoother'
 import type { FrameData, FrameStats, ResumeState, ToWorker, WorkerSave, WorldParams } from './protocol'
 
-export interface GameRegionOptions {
-  disable?: string[]
-  threads?: number
-  spin?: number
-  parallelMinMassive?: number
-  binaries?: boolean
-  halos?: boolean
-  smbh?: boolean
-  keepBirthMass?: boolean
-  envelopeEscapes?: boolean
-  quasar?: boolean
-  cosmos?: boolean
-  fate?: Fate
-}
-
-function haloFeatureSlot(): Feature[] {
-  return [haloFeature()]
-}
-
-function capFeatureSlot(): Feature[] {
-  return [smbhFeature]
-}
-
-/* The expanding periodic box: always the tree, no block steps, analytic halos and the central cap with quasar feedback on; no wall, no dark-energy push and no inflow, since a closed box has nowhere to inflow from. The fate picks its a(t). */
-function cosmosFeatures(fate: Fate): Feature[] {
-  return [cosmosBangFeature, createCosmosFeature(fate), ...haloFeatureSlot(), pressureFeature, collisionsFeature, dustCapFeature, accretionFeature, coolingFeature, starFormationFeature, discStarFormationFeature]
-}
-
-export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
-  const off = new Set(options.disable ?? [])
-  const cosmos = options.cosmos ?? COSMOS_BY_DEFAULT
-  const region = new Region(seed, GAME_SIM, {
-    solver: new AutoGravity(cosmos ? 0 : TREE_THRESHOLD, GAME_SIM.theta, {
-      threads: options.threads,
-      spin: options.spin,
-      parallelMinMassive: options.parallelMinMassive,
-    }),
-    blocks: GRAVITY.blockSteps && !cosmos ? { eta: GRAVITY.eta, maxRung: GRAVITY.maxRung, speedEta: GRAVITY.speedEta } : null,
-  })
-  const halos = cosmos || (options.halos ?? HALOS.enabled)
-  const capOn = cosmos || (options.smbh ?? options.halos ?? SMBH.enabled)
-  const features: Feature[] = cosmos
-    ? cosmosFeatures(options.fate ?? 'lambda')
-    : [
-        cosmicBangFeature,
-        ...(halos ? haloFeatureSlot() : []),
-        expansionFeature(),
-        pressureFeature,
-        collisionsFeature,
-        dustCapFeature,
-        accretionFeature,
-        coolingFeature,
-        starFormationFeature,
-        inflowFeature,
-      ]
-  if (STELLAR.enabled) {
-    features.push(stellarEvolutionFeature)
-  }
-  if (PLANET_SYSTEMS.enabled) {
-    features.push(planetSystemsFeature)
-  }
-  if (options.binaries ?? BINARY.enabled) {
-    features.push(binariesFeature)
-  }
-  if (capOn) {
-    features.push(...capFeatureSlot())
-  }
-  for (const feature of features) {
-    if (!off.has(feature.id)) {
-      region.install(feature)
-    }
-  }
-  if (options.keepBirthMass ?? STAR_GROWTH.keepBirthMass) {
-    region.state(STAR_GROWTH_ID, () => true)
-  }
-  region.state(ENVELOPE_ESCAPES_ID, () => options.envelopeEscapes ?? STELLAR.envelopeEscapes)
-  if (options.quasar === true || cosmos) {
-    region.state(QUASAR_ID, () => true)
-  }
-  return region
-}
+export { createGameRegion, type GameRegionOptions } from './gameRegion'
+export { Smoother } from './smoother'
+export { startTickLoop, type TickLoop } from './tickLoop'
 
 export interface SimHostOptions {
   seed: number
@@ -150,191 +55,15 @@ export interface TickResult {
   stats: FrameStats
 }
 
-type FrameArrays = Pick<
-  FrameData,
-  | 'id'
-  | 'kind'
-  | 'x'
-  | 'y'
-  | 'vx'
-  | 'vy'
-  | 'radius'
-  | 'mass'
-  | 'flags'
-  | 'age'
-  | 'life'
-  | 'sysId'
-  | 'sysMask'
-  | 'sysCut'
-  | 'rogueIdx'
-  | 'pairStage'
-  | 'pairMassA'
-  | 'pairMassB'
-  | 'pairSep'
-  | 'holeState'
->
-
 const MAX_STEPS_PER_TICK = 128
 const FRAME_POOL_LIMIT = 3
 const ACCUMULATOR_EPSILON = 1e-12
 const SMOOTHING_MS = 1000
-const FRAME_HZ = 60
-const FAST_FRAME_HZ = 30
-const FAST_FRAME_ABOVE = 16
-const SLICE_MS = 8
 const SAVE_MIN_SIM_S = 30
 const COLLISIONS_STATE = 'collisions'
 
-export class Smoother {
-  private value: number | null = null
-  private readonly timeConstantMs: number
-
-  constructor(timeConstantMs: number) {
-    this.timeConstantMs = timeConstantMs
-  }
-
-  push(sample: number, dtMs: number): number {
-    const previous = this.value
-    const next =
-      previous === null ? sample : previous + (1 - Math.exp(-Math.max(0, dtMs) / this.timeConstantMs)) * (sample - previous)
-    this.value = next
-    return next
-  }
-
-  current(): number {
-    return this.value ?? 0
-  }
-}
-
 function clampSpeed(speed: number): number {
   return Math.min(MAX_SPEED, Math.max(0, speed))
-}
-
-function nextPowerOfTwo(n: number): number {
-  let capacity = 1
-  while (capacity < n) {
-    capacity *= 2
-  }
-  return capacity
-}
-
-function allocateArrays(capacity: number): FrameArrays {
-  return {
-    id: new Uint32Array(capacity),
-    kind: new Uint8Array(capacity),
-    x: new Float64Array(capacity),
-    y: new Float64Array(capacity),
-    vx: new Float32Array(capacity),
-    vy: new Float32Array(capacity),
-    radius: new Float32Array(capacity),
-    mass: new Float32Array(capacity),
-    flags: new Uint8Array(capacity),
-    age: new Float32Array(capacity),
-    life: new Float32Array(capacity),
-    sysId: new Int32Array(capacity),
-    sysMask: new Uint32Array(capacity),
-    sysCut: new Float32Array(capacity),
-    rogueIdx: new Uint8Array(capacity),
-    pairStage: new Uint8Array(capacity),
-    pairMassA: new Float32Array(capacity),
-    pairMassB: new Float32Array(capacity),
-    pairSep: new Float32Array(capacity),
-    holeState: new Uint8Array(capacity),
-  }
-}
-
-function allocateFrame(capacity: number): FrameData {
-  return {
-    time: 0,
-    epochTime: 0,
-    steps: 0,
-    epoch: 'singularity',
-    speed: 0,
-    effectiveSpeed: 0,
-    dustCount: 0,
-    dustCap: 0,
-    period: 0,
-    originX: 0,
-    originY: 0,
-    hubble: 0,
-    scale: 1,
-    fateEnd: null,
-    count: 0,
-    events: [],
-    halos: new Float32Array(0),
-    ...allocateArrays(capacity),
-  }
-}
-
-export interface TickLoop {
-  stop(): void
-}
-
-function frameIntervalMs(speed: number): number {
-  return 1000 / (speed > FAST_FRAME_ABOVE ? FAST_FRAME_HZ : FRAME_HZ)
-}
-
-export function startTickLoop(host: SimHost, emit: (result: TickResult) => void, emitSave?: (save: WorkerSave) => void): TickLoop {
-  const channel = typeof MessageChannel === 'undefined' ? null : new MessageChannel()
-  let timer: ReturnType<typeof setTimeout> | null = null
-  let stopped = false
-  let last = performance.now()
-  let nextFrameAt = last
-
-  const yieldNow = (): void => {
-    if (channel !== null) {
-      channel.port2.postMessage(null)
-    } else {
-      timer = setTimeout(pump, 0)
-    }
-  }
-
-  host.anchor(last)
-
-  const pump = (): void => {
-    timer = null
-    if (stopped) {
-      return
-    }
-    const now = performance.now()
-    const realMs = now - last
-    last = now
-    const backlog = host.advance(realMs, SLICE_MS)
-    const postedAt = performance.now()
-    const saving = emitSave !== undefined && host.wantsSave(postedAt)
-    if (saving || now >= nextFrameAt) {
-      emit(host.snapshot(postedAt))
-      nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed), now)
-    }
-    if (saving) {
-      emitSave(host.takeSave(postedAt))
-    }
-    if (backlog) {
-      yieldNow()
-      return
-    }
-    const untilFrame = nextFrameAt - performance.now()
-    timer = setTimeout(pump, Math.max(0, Math.min(untilFrame, host.msUntilNextStep())))
-  }
-
-  if (channel !== null) {
-    channel.port1.onmessage = (): void => {
-      pump()
-    }
-  }
-  yieldNow()
-
-  return {
-    stop: () => {
-      stopped = true
-      if (timer !== null) {
-        clearTimeout(timer)
-        timer = null
-      }
-      channel?.port1.close()
-      channel?.port2.close()
-    },
-  }
 }
 
 export class SimHost {
@@ -514,7 +243,7 @@ export class SimHost {
     const { region } = this
     const drained = region.events.drain()
     const frame = this.acquireFrame(region.bodies.count)
-    this.fillFrame(frame)
+    fillFrame(this.region, frame)
     frame.events = toFeedRecords(drained, this.jetLastAt, this.windLastAt)
     frame.time = region.time
     frame.epochTime = region.epochTime()
@@ -565,72 +294,5 @@ export class SimHost {
       Object.assign(pooled, allocateArrays(nextPowerOfTwo(count)))
     }
     return pooled
-  }
-
-  private fillFrame(frame: FrameData): void {
-    const { bodies } = this.region
-    const n = bodies.count
-    frame.count = n
-    frame.id.set(bodies.id.subarray(0, n))
-    frame.kind.set(bodies.kind.subarray(0, n))
-    frame.x.set(bodies.x.subarray(0, n))
-    frame.y.set(bodies.y.subarray(0, n))
-    frame.vx.set(bodies.vx.subarray(0, n))
-    frame.vy.set(bodies.vy.subarray(0, n))
-    frame.radius.set(bodies.radius.subarray(0, n))
-    frame.mass.set(bodies.mass.subarray(0, n))
-    frame.pairStage.fill(0, 0, n)
-    frame.pairMassA.fill(0, 0, n)
-    frame.pairMassB.fill(0, 0, n)
-    frame.pairSep.fill(0, 0, n)
-    frame.holeState.fill(0, 0, n)
-    fillHoleStates(this.region, frame.holeState)
-    frame.halos = haloFrame(this.region)
-    if (this.region.hasComponent(BINARY_COMPONENT)) {
-      for (let i = 0; i < n; i++) {
-        const pair = pairFrameOf(this.region, bodies.id[i])
-        if (pair !== undefined) {
-          frame.pairStage[i] = pair.stage
-          frame.pairMassA[i] = pair.mA
-          frame.pairMassB[i] = pair.mB
-          frame.pairSep[i] = pair.sep
-        }
-      }
-    }
-    frame.flags.set(bodies.flags.subarray(0, n))
-    frame.age.set(bodies.age.subarray(0, n))
-    let dust = 0
-    for (let i = 0; i < n; i++) {
-      if (frame.kind[i] === Kind.Dust) {
-        dust++
-      }
-      frame.life[i] = frame.kind[i] === Kind.Star ? fuelOf(this.region, bodies.id[i]) : 0
-      const record = recordOf(this.region, bodies.id[i])
-      frame.sysId[i] = record === undefined ? -1 : record.sysId
-      frame.sysMask[i] = record === undefined ? 0 : record.mask
-      frame.sysCut[i] = record === undefined ? 0 : record.cut
-      frame.rogueIdx[i] = record === undefined ? NO_ROGUE : record.rogueIdx
-    }
-    frame.dustCount = dust
-    frame.dustCap = dustCap(this.region)
-    this.fillBox(frame)
-  }
-
-  private fillBox(frame: FrameData): void {
-    frame.period = 0
-    frame.originX = 0
-    frame.originY = 0
-    frame.hubble = 0
-    frame.scale = 1
-    frame.fateEnd = fateEndOf(this.region)
-    if (!this.region.installed.includes(COSMOS_ID) || bangEpoch(this.region) !== 'cosmos') {
-      return
-    }
-    const box = cosmosState(this.region).box
-    frame.period = box.size
-    frame.originX = box.lowX
-    frame.originY = box.lowY
-    frame.hubble = this.region.cosmic?.hubble(this.region.epochTime()) ?? 0
-    frame.scale = this.region.cosmic?.scale(this.region.epochTime()) ?? 1
   }
 }

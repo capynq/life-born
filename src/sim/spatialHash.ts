@@ -1,101 +1,37 @@
 import type { Bodies } from './bodies'
 import { cellsAcross, wrapDelta, wrapIndex, type Period } from './period'
+import { EMPTY, FORWARD_NEIGHBOURS, MIN_TABLE, cellHash, capacityFor, ensureFloat64, ensureInt32, overlaps, overlapsWrapped, within } from './spatialHashPrimitives'
+import { sortedPairs } from './spatialHashPairs'
 
-const MIN_TABLE = 16
-const EMPTY = -1
-const HASH_MUL_X = 0x9e3779b1
-const HASH_MUL_Y = 0x85ebca6b
-const KEY_SCALE = 2 ** 26
-const FORWARD_NEIGHBOURS = [1, -1, 1, 0, 1, 1, 0, 1]
-const COUNTING_SLACK = 16384
-
-/* Relative margin on squared distances: clear of it the squared test agrees with Math.hypot(dx, dy) < reach, and near the edge the hypot itself decides, so the answer is exactly the hypot's. */
-const NEAR_EDGE = 1e-9
-
-function within(dx: number, dy: number, reach: number): boolean {
-  const d2 = dx * dx + dy * dy
-  const r2 = reach * reach
-  if (d2 < r2 * (1 - NEAR_EDGE)) {
-    return true
-  }
-  if (d2 > r2 * (1 + NEAR_EDGE)) {
-    return false
-  }
-  return Math.hypot(dx, dy) < reach
-}
-
-export function overlaps(b: Bodies, i: number, j: number): boolean {
-  const dx = b.x[i] - b.x[j]
-  const dy = b.y[i] - b.y[j]
-  const reach = b.radius[i] + b.radius[j]
-  if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) {
-    return false
-  }
-  return within(dx, dy, reach)
-}
-
-export function overlapsWrapped(b: Bodies, i: number, j: number, size: number): boolean {
-  const dx = wrapDelta(b.x[i] - b.x[j], size)
-  const dy = wrapDelta(b.y[i] - b.y[j], size)
-  const reach = b.radius[i] + b.radius[j]
-  if (Math.abs(dx) >= reach || Math.abs(dy) >= reach) {
-    return false
-  }
-  return within(dx, dy, reach)
-}
-
-function capacityFor(current: number, needed: number): number {
-  let capacity = Math.max(MIN_TABLE, current)
-  while (capacity < needed) {
-    capacity *= 2
-  }
-  return capacity
-}
-
-function ensureInt32(current: Int32Array, needed: number): Int32Array {
-  return current.length >= needed ? current : new Int32Array(capacityFor(current.length, needed))
-}
-
-function ensureUint32(current: Uint32Array, needed: number): Uint32Array {
-  return current.length >= needed ? current : new Uint32Array(capacityFor(current.length, needed))
-}
-
-function ensureFloat64(current: Float64Array, needed: number): Float64Array {
-  return current.length >= needed ? current : new Float64Array(capacityFor(current.length, needed))
-}
-
-function cellHash(cx: number, cy: number): number {
-  const h = Math.imul(cx | 0, HASH_MUL_X) ^ Math.imul(cy | 0, HASH_MUL_Y)
-  return h ^ (h >>> 15)
-}
+export { overlaps, overlapsWrapped } from './spatialHashPrimitives'
 
 export class SpatialHash {
-  private readonly inverse: number
-  private readonly half: number
-  private links: Int32Array = new Int32Array(0)
-  private keyX: Float64Array = new Float64Array(0)
-  private keyY: Float64Array = new Float64Array(0)
-  private cellX: Float64Array = new Float64Array(0)
-  private cellY: Float64Array = new Float64Array(0)
-  private head: Int32Array = new Int32Array(0)
-  private smalls: Int32Array = new Int32Array(0)
-  private bigs: Int32Array = new Int32Array(0)
-  private pairA: Uint32Array = new Uint32Array(0)
-  private pairB: Uint32Array = new Uint32Array(0)
-  private order: Uint32Array = new Uint32Array(0)
-  private keys: Float64Array = new Float64Array(0)
-  private pairCount = 0
-  private hist: Int32Array = new Int32Array(0)
-  private occupied: Int32Array = new Int32Array(0)
-  private occupiedCount = 0
-  private scratch: Uint32Array = new Uint32Array(0)
-  private tableMask = 0
-  private readonly cellSize: number
-  private wrapN = 0
-  private wrapInverse = 0
-  private size = 0
-  private originX = 0
-  private originY = 0
+  readonly inverse: number
+  readonly half: number
+  links: Int32Array = new Int32Array(0)
+  keyX: Float64Array = new Float64Array(0)
+  keyY: Float64Array = new Float64Array(0)
+  cellX: Float64Array = new Float64Array(0)
+  cellY: Float64Array = new Float64Array(0)
+  head: Int32Array = new Int32Array(0)
+  smalls: Int32Array = new Int32Array(0)
+  bigs: Int32Array = new Int32Array(0)
+  pairA: Uint32Array = new Uint32Array(0)
+  pairB: Uint32Array = new Uint32Array(0)
+  order: Uint32Array = new Uint32Array(0)
+  keys: Float64Array = new Float64Array(0)
+  pairCount = 0
+  hist: Int32Array = new Int32Array(0)
+  occupied: Int32Array = new Int32Array(0)
+  occupiedCount = 0
+  scratch: Uint32Array = new Uint32Array(0)
+  tableMask = 0
+  readonly cellSize: number
+  wrapN = 0
+  wrapInverse = 0
+  size = 0
+  originX = 0
+  originY = 0
 
   constructor(cellSize: number) {
     this.cellSize = cellSize
@@ -169,7 +105,7 @@ export class SpatialHash {
       this.collectSmallPairs(b)
     }
     this.collectBigPairs(b, bigCount)
-    return this.sortedPairs()
+    return sortedPairs(this)
   }
 
   findProbeOverlaps(b: Bodies, probe: (index: number) => boolean, target: (index: number) => boolean, period: Period | null = null): Uint32Array {
@@ -224,7 +160,7 @@ export class SpatialHash {
         }
       }
     }
-    return this.sortedPairs()
+    return sortedPairs(this)
   }
 
   private probeAgainstAllTargets(b: Bodies, probe: number, smallCount: number, bigCount: number): void {
@@ -436,87 +372,5 @@ export class SpatialHash {
     this.pairA[this.pairCount] = idI < idJ ? idI : idJ
     this.pairB[this.pairCount] = idI < idJ ? idJ : idI
     this.pairCount++
-  }
-
-  private countingSortedPairs(result: Uint32Array, m: number, maxId: number): Uint32Array {
-    const a = this.pairA
-    const bb = this.pairB
-    const size = maxId + 2
-    this.hist = ensureInt32(this.hist, size)
-    this.scratch = ensureUint32(this.scratch, m)
-    this.order = ensureUint32(this.order, m)
-    const hist = this.hist
-    const byB = this.scratch
-    const order = this.order
-    hist.fill(0, 0, size)
-    for (let k = 0; k < m; k++) {
-      hist[bb[k] + 1]++
-    }
-    for (let v = 1; v < size; v++) {
-      hist[v] += hist[v - 1]
-    }
-    for (let k = 0; k < m; k++) {
-      byB[hist[bb[k]]++] = k
-    }
-    hist.fill(0, 0, size)
-    for (let k = 0; k < m; k++) {
-      hist[a[k] + 1]++
-    }
-    for (let v = 1; v < size; v++) {
-      hist[v] += hist[v - 1]
-    }
-    for (let t = 0; t < m; t++) {
-      const p = byB[t]
-      order[hist[a[p]]++] = p
-    }
-    for (let k = 0; k < m; k++) {
-      const p = order[k]
-      result[2 * k] = a[p]
-      result[2 * k + 1] = bb[p]
-    }
-    return result
-  }
-
-  private sortedPairs(): Uint32Array {
-    const m = this.pairCount
-    const a = this.pairA
-    const bb = this.pairB
-    const result = new Uint32Array(m * 2)
-    let maxB = 0
-    for (let k = 0; k < m; k++) {
-      if (bb[k] > maxB) {
-        maxB = bb[k]
-      }
-    }
-    if (maxB <= 2 * m + COUNTING_SLACK) {
-      return this.countingSortedPairs(result, m, maxB)
-    }
-    if (maxB < KEY_SCALE) {
-      this.keys = ensureFloat64(this.keys, m)
-      const keys = this.keys.subarray(0, m)
-      for (let k = 0; k < m; k++) {
-        keys[k] = a[k] * KEY_SCALE + bb[k]
-      }
-      keys.sort()
-      for (let k = 0; k < m; k++) {
-        const key = keys[k]
-        const first = Math.floor(key / KEY_SCALE)
-        result[2 * k] = first
-        result[2 * k + 1] = key - first * KEY_SCALE
-      }
-      return result
-    }
-    this.order = ensureUint32(this.order, m)
-    const order = this.order.subarray(0, m)
-    for (let k = 0; k < m; k++) {
-      order[k] = k
-    }
-    order.sort((p, q) => a[p] - a[q] || bb[p] - bb[q])
-    for (let k = 0; k < m; k++) {
-      const p = order[k]
-      result[2 * k] = a[p]
-      result[2 * k + 1] = bb[p]
-    }
-    return result
   }
 }

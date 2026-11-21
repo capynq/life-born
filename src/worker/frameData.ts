@@ -1,0 +1,159 @@
+import { BINARY_COMPONENT, pairFrameOf } from '../features/binaries'
+import { bangEpoch } from '../features/bang'
+import { COSMOS_ID, cosmosState } from '../features/cosmos'
+import { dustCap } from '../features/dustCap'
+import { fateEndOf } from '../features/fate'
+import { haloFrame } from '../features/halos'
+import { NO_ROGUE, recordOf } from '../features/planetSystems'
+import { fillHoleStates } from '../features/smbh'
+import { fuelOf } from '../features/stellarFuel'
+import type { Region } from '../engine/region'
+import { Kind } from '../sim/bodies'
+import type { FrameData } from './protocol'
+
+type FrameArrays = Pick<
+  FrameData,
+  | 'id'
+  | 'kind'
+  | 'x'
+  | 'y'
+  | 'vx'
+  | 'vy'
+  | 'radius'
+  | 'mass'
+  | 'flags'
+  | 'age'
+  | 'life'
+  | 'sysId'
+  | 'sysMask'
+  | 'sysCut'
+  | 'rogueIdx'
+  | 'pairStage'
+  | 'pairMassA'
+  | 'pairMassB'
+  | 'pairSep'
+  | 'holeState'
+>
+
+export function nextPowerOfTwo(n: number): number {
+  let capacity = 1
+  while (capacity < n) {
+    capacity *= 2
+  }
+  return capacity
+}
+
+export function allocateArrays(capacity: number): FrameArrays {
+  return {
+    id: new Uint32Array(capacity),
+    kind: new Uint8Array(capacity),
+    x: new Float64Array(capacity),
+    y: new Float64Array(capacity),
+    vx: new Float32Array(capacity),
+    vy: new Float32Array(capacity),
+    radius: new Float32Array(capacity),
+    mass: new Float32Array(capacity),
+    flags: new Uint8Array(capacity),
+    age: new Float32Array(capacity),
+    life: new Float32Array(capacity),
+    sysId: new Int32Array(capacity),
+    sysMask: new Uint32Array(capacity),
+    sysCut: new Float32Array(capacity),
+    rogueIdx: new Uint8Array(capacity),
+    pairStage: new Uint8Array(capacity),
+    pairMassA: new Float32Array(capacity),
+    pairMassB: new Float32Array(capacity),
+    pairSep: new Float32Array(capacity),
+    holeState: new Uint8Array(capacity),
+  }
+}
+
+export function allocateFrame(capacity: number): FrameData {
+  return {
+    time: 0,
+    epochTime: 0,
+    steps: 0,
+    epoch: 'singularity',
+    speed: 0,
+    effectiveSpeed: 0,
+    dustCount: 0,
+    dustCap: 0,
+    period: 0,
+    originX: 0,
+    originY: 0,
+    hubble: 0,
+    scale: 1,
+    fateEnd: null,
+    count: 0,
+    events: [],
+    halos: new Float32Array(0),
+    ...allocateArrays(capacity),
+  }
+}
+
+export function fillFrame(region: Region, frame: FrameData): void {
+  const { bodies } = region
+  const n = bodies.count
+  frame.count = n
+  frame.id.set(bodies.id.subarray(0, n))
+  frame.kind.set(bodies.kind.subarray(0, n))
+  frame.x.set(bodies.x.subarray(0, n))
+  frame.y.set(bodies.y.subarray(0, n))
+  frame.vx.set(bodies.vx.subarray(0, n))
+  frame.vy.set(bodies.vy.subarray(0, n))
+  frame.radius.set(bodies.radius.subarray(0, n))
+  frame.mass.set(bodies.mass.subarray(0, n))
+  frame.pairStage.fill(0, 0, n)
+  frame.pairMassA.fill(0, 0, n)
+  frame.pairMassB.fill(0, 0, n)
+  frame.pairSep.fill(0, 0, n)
+  frame.holeState.fill(0, 0, n)
+  fillHoleStates(region, frame.holeState)
+  frame.halos = haloFrame(region)
+  if (region.hasComponent(BINARY_COMPONENT)) {
+    for (let i = 0; i < n; i++) {
+      const pair = pairFrameOf(region, bodies.id[i])
+      if (pair !== undefined) {
+        frame.pairStage[i] = pair.stage
+        frame.pairMassA[i] = pair.mA
+        frame.pairMassB[i] = pair.mB
+        frame.pairSep[i] = pair.sep
+      }
+    }
+  }
+  frame.flags.set(bodies.flags.subarray(0, n))
+  frame.age.set(bodies.age.subarray(0, n))
+  let dust = 0
+  for (let i = 0; i < n; i++) {
+    if (frame.kind[i] === Kind.Dust) {
+      dust++
+    }
+    frame.life[i] = frame.kind[i] === Kind.Star ? fuelOf(region, bodies.id[i]) : 0
+    const record = recordOf(region, bodies.id[i])
+    frame.sysId[i] = record === undefined ? -1 : record.sysId
+    frame.sysMask[i] = record === undefined ? 0 : record.mask
+    frame.sysCut[i] = record === undefined ? 0 : record.cut
+    frame.rogueIdx[i] = record === undefined ? NO_ROGUE : record.rogueIdx
+  }
+  frame.dustCount = dust
+  frame.dustCap = dustCap(region)
+  fillBox(region, frame)
+}
+
+function fillBox(region: Region, frame: FrameData): void {
+  frame.period = 0
+  frame.originX = 0
+  frame.originY = 0
+  frame.hubble = 0
+  frame.scale = 1
+  frame.fateEnd = fateEndOf(region)
+  if (!region.installed.includes(COSMOS_ID) || bangEpoch(region) !== 'cosmos') {
+    return
+  }
+  const box = cosmosState(region).box
+  frame.period = box.size
+  frame.originX = box.lowX
+  frame.originY = box.lowY
+  frame.hubble = region.cosmic?.hubble(region.epochTime()) ?? 0
+  frame.scale = region.cosmic?.scale(region.epochTime()) ?? 1
+}
