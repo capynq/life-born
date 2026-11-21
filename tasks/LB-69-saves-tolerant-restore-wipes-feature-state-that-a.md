@@ -25,3 +25,5 @@ Region.restore deletes every featureState key and assigns the saved ones, on the
 ## Notes
 
 - Found in the advisor review after LB-67 (2026-11-21). It blocks LB-62 and the sim side of LB-64, which add feature state.
+
+- Probe (tmp/planets-rt/featurestate.md): 22 keys. 10 are created at install and 4 at construction (gameRegion.ts: starGrowth, envelopeEscapes, quasarFeedback, galaxyA); 8 are lazy. No crash path was found. Missing keys cause silent behaviour changes through presence gates: smbh capActive, and the starGrowth, quasarFeedback, galaxyA and envelopeEscapes checks. Construction-time keys are never recreated. This matters for LB-61: an old save restored into a universe whose defaults have flipped.
