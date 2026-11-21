@@ -1,0 +1,89 @@
+import { describe, expect, test } from 'bun:test'
+import { createHash } from 'node:crypto'
+import type { RemnantLedger } from '../src/features/remnantLimits'
+import type { Snapshot } from '../src/engine/snapshot'
+import { bodyStateHash } from '../src/sim/stateHash'
+import { SimHost } from '../src/worker/simHost'
+
+const SEED = 1
+const SAVE_STEP = 21_600
+const RESUME_STEP = 23_400
+const TIMEOUT = 300_000
+
+interface Sticky {
+  home: Record<number, number>
+  incumbent: Record<number, number>
+  rival: Record<number, [number, number]>
+}
+
+function galaxyHost(resume?: { snapshot: Snapshot; host: { jetLastAt: [number, number][] } }): SimHost {
+  return new SimHost({ seed: SEED, threads: 0, galaxy: 'a', resume })
+}
+
+function runTo(host: SimHost, steps: number): void {
+  while (host.region.steps < steps) {
+    host.region.step()
+  }
+}
+
+function stickySizes(state: Record<string, unknown>): { home: number; incumbent: number; rival: number } {
+  const sticky = state.smbhSticky as Sticky | undefined
+  return {
+    home: Object.keys(sticky?.home ?? {}).length,
+    incumbent: Object.keys(sticky?.incumbent ?? {}).length,
+    rival: Object.keys(sticky?.rival ?? {}).length,
+  }
+}
+
+function canonical(_key: string, value: unknown): unknown {
+  if (value instanceof Set) {
+    return { __set: [...value] }
+  }
+  if (value instanceof Map) {
+    return { __map: [...value] }
+  }
+  if (Object.is(value, -0)) {
+    return '__negzero'
+  }
+  return value
+}
+
+function featureDigest(state: Record<string, unknown>): string {
+  const text = JSON.stringify(
+    Object.keys(state)
+      .filter((key) => key !== 'collisions')
+      .sort()
+      .map((key) => [key, state[key]]),
+    canonical,
+  )
+  return createHash('sha256').update(text).digest('hex')
+}
+
+const LONG = process.env.LONG_GOLDEN === '1'
+
+describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
+  test.skipIf(!LONG)('a save at 21,600 steps (12 sim-min) continued to 23,400 matches the straight run', () => {
+    const live = galaxyHost()
+    live.handle({ type: 'command', command: { type: 'bang' } })
+    runTo(live, SAVE_STEP)
+    const save = structuredClone(live.takeSave(0))
+
+    const atSave = stickySizes(save.snapshot.featureState)
+    const escapedAtSave = (save.snapshot.featureState.remnantLimits as RemnantLedger).escaped
+    expect(atSave.home).toBeGreaterThan(0)
+    expect(atSave.incumbent).toBeGreaterThan(0)
+    expect(escapedAtSave).toBeGreaterThan(0)
+
+    runTo(live, RESUME_STEP)
+    const expectedHash = bodyStateHash(live.region.bodies)
+    expect(expectedHash).toBe('672e401fb5117eb3')
+    const expectedFeatures = featureDigest(live.region.featureState)
+
+    const resumed = galaxyHost({ snapshot: save.snapshot, host: save.host })
+    expect(resumed.region.steps).toBe(SAVE_STEP)
+    runTo(resumed, RESUME_STEP)
+    expect(resumed.region.steps).toBe(RESUME_STEP)
+    expect(bodyStateHash(resumed.region.bodies)).toBe(expectedHash)
+    expect(featureDigest(resumed.region.featureState)).toBe(expectedFeatures)
+  }, TIMEOUT)
+})

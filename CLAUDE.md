@@ -12,7 +12,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - Tests:
   - `bun test`: the full suite (174 files in a flat `tests/`, about 7–8 minutes).
   - `bun test tests/galaxy-outline.test.ts`: one file. Add `-t "name"` to filter by test name.
-  - `LONG_GOLDEN=1 bun test tests/default-universe-golden.test.ts tests/halos-off-golden.test.ts`: also runs the 1,200-sim-second golden cases. Run them for any sim change.
+  - `LONG_GOLDEN=1 bun test tests/default-universe-golden.test.ts tests/halos-off-golden.test.ts tests/galaxy-a-resume.test.ts`: also runs the 1,200-sim-second golden cases and the galaxy A save and resume check (about 50 s). Run them for any sim change.
 - `bun run build`
 - Scripts in `scripts/`, run with `bun run <name>`:
   - `tune`: headless multi-seed universe runs, configured by env vars such as `SEEDS=1..3`, `DURATION=600` and `DISABLE=feat1,feat2`. The env vars are parsed in `scripts/tune/env.ts`.
