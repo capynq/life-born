@@ -2,7 +2,7 @@ import { ZOOM_STEP, type Camera } from '../render/camera'
 import type { OverlayPrefs } from '../render/planetOverlay'
 import type { Action } from '../ui/actions'
 import { escapeStep } from '../ui/actions'
-import type { CosmicCalendar } from '../ui/calendar'
+import type { Codex, CodexTab } from '../ui/codex'
 import type { EventFeed } from '../ui/eventFeed'
 import type { HelpOverlay } from '../ui/help'
 import type { Hud } from '../ui/hud'
@@ -14,7 +14,6 @@ import type { SettingsPanel } from '../ui/settings'
 import type { SpeedControl } from '../ui/speed'
 import type { Toasts } from '../ui/toasts'
 import type { PlanetToasts, ToastSink } from '../ui/toastPolicy'
-import type { YourStars } from '../ui/yourStars'
 import type { GalaxyWatch } from './galaxies'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
@@ -44,9 +43,8 @@ export interface ActionDeps {
   nextWorld: NextWorld
   floating: FloatingPanels
   feed: Pick<EventFeed, 'isOpen'>
-  yourStars: Pick<YourStars, 'reveal'>
   help: Pick<HelpOverlay, 'isOpen'>
-  calendar: Pick<CosmicCalendar, 'isOpen'>
+  codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
@@ -55,7 +53,15 @@ export interface ActionDeps {
 
 /* One entry per action. The record type makes a missing action a compile error. */
 export function buildActions(d: ActionDeps): Record<Action, () => void> {
-  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, yourStars, help, calendar, galaxyList, now, devLog } = d
+  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, help, codex, galaxyList, now, devLog } = d
+  const pressCodex = (tab: CodexTab): void => {
+    if (codex.isOpen) {
+      codex.press(tab)
+      return
+    }
+    floating.toggle('codex')
+    codex.show(tab)
+  }
   const speedChanged = (): void => {
     syncSpeed()
     onboarding.notify('speedChanged', now())
@@ -113,6 +119,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       milestones.markDone('habitable')
     },
     eventLog: () => {
+      pressCodex('story')
+    },
+    devLog: () => {
       if (!devLog) {
         return
       }
@@ -121,17 +130,16 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       }
     },
     calendar: () => {
-      floating.toggle('calendar')
+      pressCodex('timeline')
+    },
+    codex: () => {
+      floating.toggle('codex')
     },
     galaxies: () => {
       floating.toggle('galaxies')
     },
     yourStars: () => {
-      if (!feed.isOpen) {
-        floating.toggle('log')
-        toastDisplay.clearEvents()
-      }
-      yourStars.reveal()
+      pressCodex('saved')
     },
     stats: () => {
       hud.setStats(!hud.stats)
@@ -156,7 +164,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       }
     },
     deselect: () => {
-      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: calendar.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' })) {
+      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' })) {
         case 'closeSettings':
           floating.close('settings')
           break
@@ -167,7 +175,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
           floating.close('help')
           break
         case 'closeCalendar':
-          floating.close('calendar')
+          floating.close('codex')
           break
         case 'closeLog':
           floating.close('log')

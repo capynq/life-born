@@ -5,11 +5,10 @@ import { yourStarRows } from '../../ui/yourStars'
 import type { FrameData } from '../../worker/protocol'
 import { MISS_GRACE_MS } from '../galaxies'
 import type { NameBook } from '../../names/book'
-import type { EventFeed } from '../../ui/eventFeed'
 import type { RogueCauses } from '../../ui/rogueCauses'
 import type { Selection } from '../../ui/selection'
 import type { ToastSink } from '../../ui/toastPolicy'
-import type { YourStars } from '../../ui/yourStars'
+import type { Codex } from '../../ui/codex'
 import type { Naming } from '../naming'
 import type { CloseUp } from '../closeUp'
 import type { SelectionControl } from '../selectionControl'
@@ -21,10 +20,9 @@ const YOUR_STARS_REFRESH_MS = 500
 export interface SelectionPhaseDeps {
   selection: Selection
   toasts: ToastSink
-  feed: EventFeed
   names: NameBook
   naming: Naming
-  yourStars: YourStars
+  codex: Codex
   rogueCauses: RogueCauses
   selector: SelectionControl
   lookup: WorldLookup
@@ -85,7 +83,7 @@ export class SelectionPhase {
   }
 
   observe(c: TickContext): void {
-    const { selection, feed, names, naming, yourStars, selector, lookup, closeUp } = this.d
+    const { selection, names, naming, codex, selector, lookup, closeUp } = this.d
     const { at, index } = c
     const beforeStatus = selector.snapshot()
     const status = selection.observe(index >= 0, at)
@@ -93,9 +91,9 @@ export class SelectionPhase {
       selector.noteClear('subject-absent-2s', beforeStatus)
     }
     naming.noteStar(at)
-    if (feed.isOpen && at >= this.nextStarsAt) {
+    if (codex.savedShown && at >= this.nextStarsAt) {
       this.nextStarsAt = at + YOUR_STARS_REFRESH_MS
-      yourStars.update(yourStarRows(names.adopted(), lookup.stateOfStar))
+      codex.updateSaved(yourStarRows(names.adopted(), lookup.stateOfStar))
     }
     if (selection.id === null) {
       selector.dropPlanet()

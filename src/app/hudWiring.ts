@@ -1,7 +1,7 @@
 import type { SimClient } from '../worker/client'
 import type { HabitableHold } from '../render/planetOverlay'
 import { crumbAction, type CrumbLevel, type CrumbSource } from '../ui/breadcrumb'
-import type { CosmicCalendar } from '../ui/calendar'
+import type { Codex } from '../ui/codex'
 import type { ControlBar } from '../ui/controls'
 import type { EventFeed } from '../ui/eventFeed'
 import type { Hud } from '../ui/hud'
@@ -74,12 +74,12 @@ export interface HudView {
   lagEffective: number
   milestones: Milestones
   controls: ControlBar
-  calendar: CosmicCalendar
+  codex: Codex
   calendarClock: CosmicClock
-  calendarName: Parameters<CosmicCalendar['update']>[2]
+  calendarName: Parameters<Codex['update']>[2]
   nextHold: HabitableHold
   habitableTotal: number
-  controlsState: Omit<Parameters<ControlBar['update']>[0], 'calendarOpen' | 'lagging' | 'canNext'>
+  controlsState: Omit<Parameters<ControlBar['update']>[0], 'lagging' | 'canNext'>
 }
 
 export function updateHud(view: HudView): void {
@@ -92,10 +92,9 @@ export function updateHud(view: HudView): void {
     view.controls.pulseNextWorld()
   }
   view.controls.setFeedBadge(view.quiet ? 0 : view.feed.unread)
-  view.calendar.update(view.feed.log.entries, view.calendarClock, view.calendarName, view.at)
+  view.codex.update(view.feed.log.entries, view.calendarClock, view.calendarName, view.at)
   view.controls.update({
     ...view.controlsState,
-    calendarOpen: view.calendar.isOpen,
     lagging,
     canNext: view.nextHold.update(view.habitableTotal, view.at),
   })

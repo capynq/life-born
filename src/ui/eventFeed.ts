@@ -188,10 +188,6 @@ export class EventFeed {
     }
   }
 
-  mountStars(node: HTMLElement): void {
-    this.root.insertBefore(node, this.list)
-  }
-
   pushStory(change: BookChange, body: number | null): void {
     this.log.push(storyDraft(change, body))
     this.dirty = true

@@ -70,7 +70,7 @@ describe('controls rows', () => {
     expect(keys).toContain('Esc')
     const esc = CONTROLS.find((entry) => entry.keys === 'Esc')
     expect(esc?.text).toContain('stop following')
-    expect(esc?.text).toContain('log')
+    expect(esc?.text).toContain('codex')
   })
 })
 

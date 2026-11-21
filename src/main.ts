@@ -17,7 +17,6 @@ import { reducedMotion } from './ui/motion'
 import { directorOf, loadSettings, nebulaeOf } from './ui/settings'
 import { SettingsUi } from './app/settingsWiring'
 import { pairAt } from './systems/pairDisplay'
-import { CosmicCalendar, pickCalendarEntry } from './ui/calendar'
 import { GalaxyLabels } from './ui/galaxyLabels'
 import { ControlBar } from './ui/controls'
 import { BodyTooltip, attachElementTip, createTipLayer } from './ui/tooltip'
@@ -28,8 +27,7 @@ import { Hints } from './ui/hints'
 import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
 import { FeedWiring } from './app/feedWiring'
-import { say } from './ui/messages'
-import { YourStars } from './ui/yourStars'
+import { wireCodex } from './app/codexWiring'
 import { SystemLabels } from './ui/systemLabels'
 import { Selection } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
@@ -236,26 +234,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const toastPolicy = feedWiring.policy
   const planetToasts = feedWiring.planets
   const overlayToasts = feedWiring.overlays
-  const yourStars = new YourStars(
-    (key) => {
-      feedFocus.jumpToStar(key)
-    },
-    (key) => {
-      feedFocus.showPlaceOf(key)
-    },
-    storage,
-  )
-  feed.mountStars(yourStars.node)
-  const calendar = new CosmicCalendar(ui, tips, (entry) => {
-    pickCalendarEntry(entry, feedWorld, {
-      focus: (picked) => {
-        feedFocus.focusEntry(picked)
-      },
-      gone: () => {
-        toastDisplay.push([say('calendarGone').text])
-      },
-    })
-  })
+  const codex = wireCodex({ ui, tips, storage, world: feedWorld, toasts: toastDisplay, focus: (target) => feedFocus.focusEntry(target), jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key) })
   const rogueCauses = new RogueCauses()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
@@ -357,7 +336,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam })
 
   const hudBoxes = new HudBoxes(ui)
-  const floating = new FloatingPanels({ help, calendar, log: feed, settings: settingsPanel, galaxies: galaxyTour.finder.panel }, () => tips.clear())
+  const floating = new FloatingPanels({ help, codex, log: feed, settings: settingsPanel, galaxies: galaxyTour.finder.panel }, () => tips.clear())
   const resize = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight)
     scene.resize(size.artW, size.artH)
@@ -392,9 +371,8 @@ function start(plan: BootPlan, env: StartEnv): void {
     nextWorld,
     floating,
     feed,
-    yourStars,
     help,
-    calendar,
+    codex,
     galaxyList: galaxyTour.finder.panel,
     zoomBy: (ax, ay, factor) => {
       input.zoomBy(ax, ay, factor)
@@ -429,7 +407,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       hudBoxes,
       hints,
       controls,
-      calendar,
+      codex,
       feed,
       feedWiring,
       opening,
@@ -454,7 +432,6 @@ function start(plan: BootPlan, env: StartEnv): void {
       titleCard,
       lateStory,
       breadcrumb,
-      yourStars,
       rogueCauses,
       closeHints,
       settingsUi,

@@ -90,6 +90,10 @@ export class YourStars {
     this.paintOpen()
   }
 
+  show(): void {
+    this.setOpen(true)
+  }
+
   reveal(): void {
     this.setOpen(true)
     this.node.scrollIntoView({ block: 'nearest' })

@@ -313,7 +313,7 @@ describe('cosmos opening', () => {
 
   test('cosmos off: the help rows and scene are unchanged', () => {
     expect(CONTROLS.some((entry) => ['Space ×N', 'Afterglow', 'Fate'].includes(entry.keys))).toBe(false)
-    expect(fnv(JSON.stringify(CONTROLS))).toBe(2567060613)
+    expect(fnv(JSON.stringify(CONTROLS))).toBe(218363316)
     expect(fnv(JSON.stringify(LEGEND))).toBe(1270403003)
     const expected: [string, string, number, number, number][] = [
       ['off', 'zoom 0.5', 1869610585, 2166136261, 2166136261],

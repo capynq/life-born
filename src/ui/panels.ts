@@ -1,4 +1,4 @@
-export const FLOATING_IDS = ['help', 'calendar', 'log', 'settings', 'galaxies'] as const
+export const FLOATING_IDS = ['help', 'codex', 'log', 'settings', 'galaxies'] as const
 
 export type FloatingId = (typeof FLOATING_IDS)[number]
 

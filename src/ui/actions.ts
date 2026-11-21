@@ -25,6 +25,8 @@ export type Action =
   | 'quiet'
   | 'yourStars'
   | 'calendar'
+  | 'codex'
+  | 'devLog'
   | 'galaxies'
 
 export interface ActionLabel {
@@ -136,6 +138,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['Y', 'yourStars'],
   ['t', 'calendar'],
   ['T', 'calendar'],
+  ['x', 'codex'],
+  ['X', 'codex'],
   ['g', 'galaxies'],
   ['G', 'galaxies'],
 ])
@@ -160,14 +164,16 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   clouds: { label: 'Clouds', hotkey: 'C' },
   planetOverlay: { label: 'Highlight habitable', hotkey: 'P' },
   nextWorld: { label: 'Next habitable world', hotkey: 'N' },
-  eventLog: { label: 'Event log', hotkey: 'L' },
+  eventLog: { label: 'Story', hotkey: 'L' },
   stats: { label: 'Stats', hotkey: 'I' },
   resetSpeed: { label: 'Reset speed', hotkey: '\\' },
   settings: { label: 'Settings', hotkey: ',' },
   hideUi: { label: 'Hide UI', hotkey: 'U' },
   toParent: { label: 'Up to parent planet', hotkey: 'K' },
   quiet: { label: 'Quiet · no pop-ups', hotkey: 'Q' },
-  yourStars: { label: 'Your stars', hotkey: 'Y' },
-  calendar: { label: 'Cosmic calendar', hotkey: 'T' },
+  yourStars: { label: 'Saved', hotkey: 'Y' },
+  calendar: { label: 'Timeline', hotkey: 'T' },
+  codex: { label: 'Codex', hotkey: 'X' },
+  devLog: { label: 'Dev log', hotkey: 'debug' },
   galaxies: { label: 'Galaxy finder', hotkey: 'G' },
 }

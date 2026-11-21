@@ -165,7 +165,8 @@ describe('actionForKey', () => {
     for (const [key, action] of expected) {
       expect(actionForKey(key)).toBe(action)
     }
-    expect(actionForKey('x')).toBeNull()
+    expect(actionForKey('x')).toBe('codex')
+    expect(actionForKey('z')).toBeNull()
   })
 
   test('every action has a label and hotkey', () => {

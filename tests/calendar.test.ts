@@ -94,7 +94,7 @@ describe('calendar key and button', () => {
   test('T toggles the calendar and is listed in the help', () => {
     expect(actionForKey('t')).toBe('calendar')
     expect(actionForKey('T')).toBe('calendar')
-    expect(ACTION_LABELS.calendar).toEqual({ label: 'Cosmic calendar', hotkey: 'T' })
+    expect(ACTION_LABELS.calendar).toEqual({ label: 'Timeline', hotkey: 'T' })
     expect(CONTROLS.some((entry) => entry.keys === 'T')).toBe(true)
     expect(iconSvg('calendar')).toContain('<path')
   })

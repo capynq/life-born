@@ -5,7 +5,7 @@ import { crumbSourceOf, updateHud } from '../hudWiring'
 import type { GalaxyTracker } from '../../galaxies/tracker'
 import type { HabitabilityCache, HabitableHold, OverlayPrefs } from '../../render/planetOverlay'
 import type { Breadcrumb } from '../../ui/breadcrumb'
-import type { CosmicCalendar } from '../../ui/calendar'
+import type { Codex } from '../../ui/codex'
 import type { CloseHints } from '../../ui/closeHints'
 import type { ControlBar } from '../../ui/controls'
 import type { EventFeed } from '../../ui/eventFeed'
@@ -34,7 +34,7 @@ export interface HudPhaseDeps {
   hud: Hud
   hints: Hints
   controls: ControlBar
-  calendar: CosmicCalendar
+  codex: Codex
   feed: EventFeed
   fatePicker: FatePicker | null
   fateDirector: FateDirector
@@ -65,7 +65,7 @@ export class HudPhase {
   }
 
   update(c: TickContext): void {
-    const { client, hud, controls, calendar, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory } = this.d
+    const { client, hud, controls, codex, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory } = this.d
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
     const established = galaxies.list.filter((g) => g.established !== false).length
     const showDarkMatter = flags.darkMatter
@@ -105,7 +105,7 @@ export class HudPhase {
       lagEffective: frame ? frame.effectiveSpeed : 0,
       milestones,
       controls,
-      calendar,
+      codex,
       calendarClock: clockOf(frame),
       calendarName: (entry) => (entry.subject.kind === 'galaxy' && entry.subject.uid !== undefined ? galaxyWatch.chronicleView(entry.subject.uid)?.name : undefined),
       nextHold,
