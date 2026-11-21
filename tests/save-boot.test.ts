@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { configUniverseDefaults, isLoadable, saveOffer } from '../src/save/boot'
-import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type UniverseOptions } from '../src/save/format'
+import { optionsAtRules, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type UniverseOptions } from '../src/save/format'
 
 const DEFAULTS: UniverseOptions = configUniverseDefaults()
 
@@ -69,5 +69,56 @@ describe('save boot offers', () => {
     expect(saveOffer('?seed=2&halos=' + (olderDefaults.halos ? '1' : '0'), [older], DEFAULTS)).toEqual(older)
     expect(saveOffer('?seed=2&halos=' + (DEFAULTS.halos ? '1' : '0'), [older], DEFAULTS)).toBeNull()
     expect(saveOffer('?seed=2&cosmos=0', [entryFor(2, 5)], DEFAULTS)).toBeNull()
+  })
+})
+
+describe('saves made before the flip to galaxy A', () => {
+  const CLASSIC_OPTIONS: UniverseOptions = { ...DEFAULTS, galaxy: 'classic' }
+  const { galaxy: _omitted, ...NO_GALAXY } = DEFAULTS
+  const oldEntry = (seed: number, options: UniverseOptions, overrides: Partial<SaveIndexEntry> = {}): SaveIndexEntry => ({
+    ...entryFor(seed, 1, options),
+    key: universeKey(seed, { ...options, galaxy: undefined }),
+    rules: 1,
+    ...overrides,
+  })
+
+  test('a plain URL offers a pre-flip classic save under its old key, and it reads as galaxy A', () => {
+    const old = oldEntry(2, CLASSIC_OPTIONS)
+    expect(old.key).toBe('2.ce27414f3')
+    expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
+    expect(saveOffer('', [old], DEFAULTS)).toEqual(old)
+    expect(optionsAtRules(old.options, old.rules).galaxy).toBe('a')
+  })
+
+  test('a pre-flip save with no rules field is offered the same way', () => {
+    const old = oldEntry(2, CLASSIC_OPTIONS, { rules: undefined })
+    expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
+    expect(optionsAtRules(old.options, old.rules).galaxy).toBe('a')
+  })
+
+  test('?galaxy=classic does not take a pre-flip save: it starts a fresh classic universe', () => {
+    const old = oldEntry(2, CLASSIC_OPTIONS)
+    expect(saveOffer('?seed=2&galaxy=classic', [old], DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&galaxy=a', [old], DEFAULTS)).toEqual(old)
+  })
+
+  test('?galaxy=classic finds a classic save made after the flip, and a plain URL does not take it over an A save', () => {
+    const classic = entryFor(2, 3, CLASSIC_OPTIONS, { fingerprint: SIM_FINGERPRINT, rules: 2 })
+    const a = entryFor(2, 1, DEFAULTS, { rules: 2 })
+    expect(saveOffer('?seed=2&galaxy=classic', [a, classic], DEFAULTS)).toEqual(classic)
+    expect(saveOffer('?seed=2', [a, classic], DEFAULTS)).toEqual(a)
+    expect(optionsAtRules(classic.options, classic.rules).galaxy).toBe('classic')
+  })
+
+  test('an index entry whose options lack a galaxy field is still offered to a plain URL', () => {
+    const old = oldEntry(2, NO_GALAXY as UniverseOptions, { rules: undefined })
+    expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
+  })
+
+  test('an index entry with no galaxy field is found through the fallback when another option differs', () => {
+    const halosOff: UniverseOptions = { ...NO_GALAXY, halos: !DEFAULTS.halos } as UniverseOptions
+    const old = oldEntry(2, halosOff, { rules: undefined })
+    expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
+    expect(saveOffer('?seed=2&galaxy=classic', [old], DEFAULTS)).toBeNull()
   })
 })

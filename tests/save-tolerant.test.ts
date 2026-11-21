@@ -61,19 +61,24 @@ describe('an old save made by base f4c5694', () => {
       expect(isOlderUniverse(record)).toBe(true)
       return
     }
-    const strict = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host } })
-    const tolerant = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: true } })
+    const strict = new SimHost({ seed: record.seed, threads: 0, galaxy: 'classic', resume: { snapshot: record.snapshot, host: record.host } })
+    const tolerant = new SimHost({ seed: record.seed, threads: 0, galaxy: 'classic', resume: { snapshot: record.snapshot, host: record.host, tolerant: true } })
     expect(tolerant.migrated).toEqual({ missingComponents: [], droppedComponents: [], droppedCommands: 0, missingFeatureState: [] })
     stepsOf(strict, FIXTURE_STEPS)
     stepsOf(tolerant, FIXTURE_STEPS)
     expect(bodyStateHash(tolerant.region.bodies)).toBe(bodyStateHash(strict.region.bodies))
   }, TIMEOUT)
 
-  test('an old record is upgraded to the current rules version', () => {
-    const record = loadFixture()
-    const upgraded = upgradeRecord(record)
-    expect(upgraded.record.rules).toBe(RULES_VERSION)
-    expect(isOlderUniverse({ fingerprint: 'an-older-build', rules: RULES_VERSION })).toBe(true)
+  test('an old record is upgraded to the current rules version and galaxy A', () => {
+    for (const record of [loadFixture(), loadSecondFixture()]) {
+      expect(record.rules ?? 1).toBe(1)
+      expect(record.options.galaxy).toBe('classic')
+      const upgraded = upgradeRecord(record)
+      expect(upgraded.record.rules).toBe(RULES_VERSION)
+      expect(upgraded.record.options.galaxy).toBe('a')
+      expect(upgraded.record.key).toBe(record.key)
+      expect(isOlderUniverse({ fingerprint: 'an-older-build', rules: RULES_VERSION })).toBe(true)
+    }
   })
 })
 
@@ -141,11 +146,12 @@ describe('a matching fingerprint keeps the strict path', () => {
     save.snapshot.components.ghostComponent = [[1, { x: 1 }]]
     const opened = openSimHost({ seed: 2, threads: 0, cosmos: false, resume: save })
     expect(opened.ok).toBe(false)
-    expect(isOlderUniverse({ fingerprint: SIM_FINGERPRINT })).toBe(false)
+    expect(isOlderUniverse({ fingerprint: SIM_FINGERPRINT, rules: RULES_VERSION })).toBe(false)
   }, TIMEOUT)
 
-  test('a matching fingerprint with rules 0 counts as older (a fake RULES_VERSION-1 until RULES_VERSION is 2)', () => {
-    expect(isOlderUniverse({ fingerprint: SIM_FINGERPRINT, rules: 0 })).toBe(true)
+  test('a matching fingerprint with rules 1 counts as older', () => {
+    expect(isOlderUniverse({ fingerprint: SIM_FINGERPRINT, rules: 1 })).toBe(true)
+    expect(isOlderUniverse({ fingerprint: SIM_FINGERPRINT, rules: RULES_VERSION })).toBe(false)
   })
 
   test('a snapshot missing a component is refused unless the save is marked older', () => {
@@ -164,7 +170,7 @@ describe('a matching fingerprint keeps the strict path', () => {
 })
 
 describe('a second old save with stars, systems, names and saved bodies (save-0d09c47)', () => {
-  test('its planet systems, names and saved bodies survive load and 1000 steps, and a host that ends in the window ends in a star collision', () => {
+  test('its planet systems, names and saved bodies survive load and 1000 steps, and every saved ref that leaves the window has a feed event naming it', () => {
     const record = loadSecondFixture()
     const pageBefore = structuredClone(record.page)
     expect(record.snapshot.components.planetSystems?.length ?? 0).toBeGreaterThan(0)
@@ -204,7 +210,7 @@ describe('a second old save with stars, systems, names and saved bodies (save-0d
         expect(after.components.planetSystems?.some(([id]) => id === ref.id)).toBe(true)
         continue
       }
-      expect(feed.some((event) => event.type === 'starCollision' && event.otherId === ref.id)).toBe(true)
+      expect(feed.some((event) => event.subjectId === ref.id || event.otherId === ref.id)).toBe(true)
     }
   }, TIMEOUT)
 })

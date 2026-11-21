@@ -1,6 +1,6 @@
 import { BINARY, COSMOS_BY_DEFAULT, HALOS, SMBH, STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import { parseBhRule, parseBinaries, parseBirthMass, parseCosmos, parseEnvelope, parseFate, parseGalaxy, parseHalos, parseParams, parseQuasar, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
-import { SAVE_FORMAT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
+import { optionsAtRules, SAVE_FORMAT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
 
 export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord; tolerant: boolean }
 
@@ -18,7 +18,7 @@ export function configUniverseDefaults(): UniverseOptions {
     quasar: false,
     cosmos: COSMOS_BY_DEFAULT,
     fate: 'lambda',
-    galaxy: 'classic',
+    galaxy: 'a',
   }
 }
 
@@ -39,7 +39,7 @@ export function optionsFromSearch(search: string, defaults: UniverseOptions): Un
     quasar: parseQuasar(search) ?? defaults.quasar ?? false,
     cosmos,
     fate: cosmos ? (parseFate(search) ?? defaults.fate) : 'lambda',
-    galaxy: parseGalaxy(search) ?? defaults.galaxy ?? 'classic',
+    galaxy: parseGalaxy(search) ?? defaults.galaxy ?? 'a',
   }
 }
 
@@ -61,7 +61,7 @@ export function saveOffer(search: string, index: readonly SaveIndexEntry[], defa
   if (exact !== undefined) {
     return exact
   }
-  return newest(index.filter((entry) => entry.seed === params.seed && universeKey(params.seed, optionsFromSearch(search, entry.options)) === entry.key))
+  return newest(index.filter((entry) => entry.seed === params.seed && universeKey(params.seed, optionsFromSearch(search, optionsAtRules(entry.options, entry.rules))) === entry.key))
 }
 
 export function isLoadable(entry: SaveIndexEntry): boolean {

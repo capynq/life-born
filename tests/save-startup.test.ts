@@ -5,6 +5,7 @@ import { HeartTitles } from '../src/galaxies/heartLatch'
 import { awayNote, emptyTally } from '../src/save/away'
 import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveRecord } from '../src/save/format'
 import { isReadableRecord } from '../src/save/persist'
+import { upgradeRecord } from '../src/save/migrate'
 import { ignoredParams } from '../src/save/startup'
 
 const MINUTE_MS = 60_000
@@ -78,5 +79,32 @@ describe('a valid seed never offers another universe', () => {
     const other = { key: universeKey(9, defaults), seed: 9, options: defaults, savedAt: 10, steps: 1, format: SAVE_FORMAT, fingerprint: SIM_FINGERPRINT, summary: { simTime: 1, epochTime: 1, stars: 1, galaxies: 0, habitable: 0, yourStars: 0, heading: 'h' } }
     expect(saveOffer('?seed=7', [other], defaults)).toBeNull()
     expect(saveOffer('?seed=abc', [other], defaults)?.key).toBe(other.key)
+  })
+})
+
+describe('the flip to galaxy A on resume', () => {
+  function savedWith(rules: number | undefined, galaxy: 'classic' | 'a' | undefined): SaveRecord {
+    const options = { ...configUniverseDefaults(), galaxy }
+    const { galaxy: _dropped, ...rest } = options
+    return { ...recordWithoutExtras(), seed: 2, options: galaxy === undefined ? (rest as SaveRecord['options']) : options, key: universeKey(2, { ...options, galaxy: undefined }), rules } as SaveRecord
+  }
+
+  test('a pre-flip classic save resumes as galaxy A under its old key', () => {
+    const upgraded = upgradeRecord(savedWith(1, 'classic'))
+    expect(upgraded.record.options.galaxy).toBe('a')
+    expect(upgraded.record.key).toBe('2.ce27414f3')
+    expect(upgraded.record.rules).toBe(2)
+    expect(upgraded.steps).toEqual([1])
+  })
+
+  test('a pre-flip save with no rules field or no galaxy field also resumes as galaxy A', () => {
+    expect(upgradeRecord(savedWith(undefined, 'classic')).record.options.galaxy).toBe('a')
+    expect(upgradeRecord(savedWith(undefined, undefined)).record.options.galaxy).toBe('a')
+  })
+
+  test('a classic save made after the flip stays classic', () => {
+    const upgraded = upgradeRecord(savedWith(2, 'classic'))
+    expect(upgraded.record.options.galaxy).toBe('classic')
+    expect(upgraded.steps).toEqual([])
   })
 })

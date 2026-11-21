@@ -33,7 +33,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - **Dev hooks.** In dev builds `window.__lifeborn` exposes `setSpeed`, `simTime`, `frame`, `hud`, `galaxies`, `selectGalaxy`, `selectBody`, `cameraState`, `fieldShare` and more (`src/dev/hooks.ts`, wired in `src/app/devWiring.ts`; they are not in production builds). Read HUD numbers through these hooks or the DOM, not from screenshots: the pixel font is easy to misread.
 - **URL params** (`src/ui/params.ts`, `src/save/boot.ts`):
   - General: `seed`, `speed`, `autobang`, `debug`, `threads`, `resume=0`.
-  - Universe switches: `cosmos=0` (the legacy universe), `fate=lambda|freeze|crunch|rip`, `halos`, `smbh`, `binaries`, `quasar`, `bhrule`, …
+  - Universe switches: `cosmos=0` (the legacy universe), `galaxy=a|classic` (galaxy model A is the default; `classic` is the older model, bit-identical; only inside the cosmos box), `fate=lambda|freeze|crunch|rip`, `halos`, `smbh`, `binaries`, `quasar`, `bhrule`, …
   - Labs: `lab=bench|profile|gravity|stellar|systems|planets`, plus the pages `closeup-lab.html`, `planets-lab.html` and `render-bench.html`.
 
 ## Tasks
@@ -90,6 +90,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - `tracker.ts` runs a friends-of-friends pass about every 2 s of wall-clock time, with an "established" rule. A galaxy's uid is a page counter, and its name comes from `identityOf(worldSeed, anchorId)`.
   - `membership`, `binding`, `morphology`, `chronicle`, `forecast` and `heartLatch` build on that.
   - Galaxy identity is therefore not part of the deterministic sim and can depend on speed.
+- **Galaxy model A is the default** (`GALAXY_A` in `src/config.ts`, feature `src/features/galaxyA.ts`). `?galaxy=classic` gives the older model. Only the cosmos box reads it, so `?cosmos=0` ignores it.
 
 **Rendering.**
 - `SceneRenderer.draw` (`src/render/scene.ts`) writes palette colours with Bayer dithering into a low-res `Framebuffer`, using `ART_SCALE` 3.
@@ -115,6 +116,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - Adding or removing a component, a body column or a feature-state key, or changing a component's shape, bumps `RULES_VERSION`, even when no golden moves. `tests/save-components.test.ts` pins the component names and body columns of each feature list next to `RULES_VERSION`. A new body column must be optional in `Bodies.importState` with a default.
 - **Re-pins are deliberate.** Group result-changing work into one re-pin, and list every pin it moves. Put universe changes behind a switch (`UniverseOptions` plus a URL param) with the switch-off path bit-identical. Keep `?cosmos=0` bit-identical. Leave a new option out of `universeKey` while it is at its old default.
 - **Save files.** A universe is shared as a file (`src/save/universeFile.ts`, Settings or the welcome card). Share links are gone.
+- **Pre-flip saves move to galaxy A.** `RULES_VERSION` 2: `migrations[1]` maps a rules-1 (or unversioned) record's galaxy `classic` to `a`, and its key stays the same. A classic save made after the flip keeps galaxy `classic`.
 - **Old saves must keep loading.** `tests/fixtures/save-f4c5694.v8.gz` (10 game-s, no stars) and `tests/fixtures/save-0d09c47.v8.gz` (600 game-s, with stars, planet systems, names and saved bodies, made by `scripts/make-save-fixture.ts`) stand for older saves: never regenerate either. `tests/save-tolerant.test.ts` loads and steps both on every build.
 - **Determinism is for development and tests.** The live game may depend on where the player looks when that buys gameplay or speed, but every such path needs a deterministic test mode that the goldens use.
 - **UI and render pins.**

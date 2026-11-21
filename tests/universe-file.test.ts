@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { deserialize, serialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
-import type { SaveRecord } from '../src/save/format'
+import { universeKey, type SaveRecord } from '../src/save/format'
 import { MAX_UNIVERSE_FILE_BYTES, readUniverseFile, UniverseFileError, writeUniverseFile } from '../src/save/universeFile'
 
 const FIXTURE = new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname
@@ -68,6 +68,24 @@ describe('universe files', () => {
   test('a key that does not match its options is rejected', async () => {
     const file = await writeUniverseFile(fixtureRecord())
     expect(await rejection(repack(file, (header) => (header.key = '999.00000000')))).toBe('the universe key does not match its options')
+  })
+
+  test('a file saved before the flip (galaxy classic, no rules field) is accepted and its key names galaxy A', async () => {
+    const record = fixtureRecord()
+    expect(record.options.galaxy).toBe('classic')
+    expect(record.key).toBe(universeKey(record.seed, { ...record.options, galaxy: 'a' }))
+    const back = await readUniverseFile(await writeUniverseFile(record))
+    expect(back.key).toBe(record.key)
+  })
+
+  test('a classic file saved after the flip keeps a classic key, and the pre-flip key is refused for it', async () => {
+    const record = fixtureRecord()
+    const options = { ...record.options, galaxy: 'classic' as const }
+    const classic = { ...record, rules: 2, options, key: universeKey(record.seed, options) }
+    expect(classic.key).not.toBe(record.key)
+    expect((await readUniverseFile(await writeUniverseFile(classic))).options.galaxy).toBe('classic')
+    const stale = { ...classic, key: record.key }
+    expect(await rejection(await writeUniverseFile(stale))).toBe('the universe key does not match its options')
   })
 
   test('a file over 32 MB is rejected before it is read', async () => {

@@ -1,6 +1,6 @@
 import { LIMITS } from '../config'
 import { isReadableRecord } from './persist'
-import { SAVE_FORMAT, UNIVERSE_OPTION_KEYS, universeKey, type SaveRecord, type UniverseOptions } from './format'
+import { optionsAtRules, SAVE_FORMAT, UNIVERSE_OPTION_KEYS, universeKey, type SaveRecord, type UniverseOptions } from './format'
 import { CodecError, decodeTree, encodeTree, gunzipBytes, gzipBytes, newEncodeContext, sectionsOk, type SectionEntry } from './universeCodec'
 
 export const UNIVERSE_FILE_FORMAT = 'life-born-universe'
@@ -93,7 +93,7 @@ export function checkRecord(value: unknown, header: Record<string, unknown>): Sa
     fail('the seed is not valid')
   }
   const options = checkOptions(record.options)
-  if (record.key !== universeKey(record.seed, options) || record.key !== header.key) {
+  if (record.key !== universeKey(record.seed, optionsAtRules(options, record.rules)) || record.key !== header.key) {
     fail('the universe key does not match its options')
   }
   if (typeof record.savedAt !== 'number' || !Number.isFinite(record.savedAt) || typeof record.steps !== 'number' || !Number.isInteger(record.steps)) {

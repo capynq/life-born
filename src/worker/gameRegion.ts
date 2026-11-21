@@ -103,7 +103,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if (options.quasar === true || cosmos) {
     region.state(QUASAR_ID, () => true)
   }
-  if (cosmos && options.galaxy === 'a') {
+  if (cosmos && options.galaxy !== 'classic') {
     region.state(GALAXY_A_ID, () => true)
   }
   return region

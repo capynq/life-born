@@ -161,7 +161,7 @@ export const TIME_FROM = numberEnv('TIME_FROM')
 if (env.GALAXY !== undefined && env.GALAXY !== 'classic' && env.GALAXY !== 'a') {
   throw new Error(`GALAXY must be classic or a, got ${env.GALAXY}`)
 }
-export const GALAXY: GalaxyModel = env.GALAXY === 'a' ? 'a' : 'classic'
+export const GALAXY: GalaxyModel = env.GALAXY === 'classic' ? 'classic' : 'a'
 if (env.COOL_MODE !== undefined) {
   if (env.COOL_MODE !== 'pairs' && env.COOL_MODE !== 'grid') {
     throw new Error(`COOL_MODE must be pairs or grid, got ${env.COOL_MODE}`)
