@@ -8,13 +8,20 @@ import { openSimHost, SimHost } from '../src/worker/simHost'
 import { RULES_VERSION, SIM_FINGERPRINT, type SaveRecord } from '../src/save/format'
 import { isOlderUniverse, upgradeRecord } from '../src/save/migrate'
 import type { Snapshot } from '../src/engine/snapshot'
+import { displayName, NameBook } from '../src/names/book'
+import type { FeedRecord } from '../src/worker/feed'
 
 const FIXTURE = new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname
+const SECOND_FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
 const FIXTURE_STEPS = 1000
 const TIMEOUT = 300_000
 
 function loadFixture(): SaveRecord {
   return deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord
+}
+
+function loadSecondFixture(): SaveRecord {
+  return deserialize(gunzipSync(readFileSync(SECOND_FIXTURE))) as SaveRecord
 }
 
 function classicSave(steps: number): { snapshot: Snapshot; host: ResumeState['host'] } {
@@ -128,5 +135,51 @@ describe('a matching fingerprint keeps the strict path', () => {
     const save = classicSave(300)
     const copy = deserialize(serialize(save)) as ResumeState
     expect(openSimHost({ seed: 2, threads: 0, cosmos: false, resume: copy }).ok).toBe(true)
+  }, TIMEOUT)
+})
+
+describe('a second old save with stars, systems, names and saved bodies (save-0d09c47)', () => {
+  test('its planet systems, names and saved bodies survive load and 1000 steps, and a host that ends in the window ends in a star collision', () => {
+    const record = loadSecondFixture()
+    const pageBefore = structuredClone(record.page)
+    expect(record.snapshot.components.planetSystems?.length ?? 0).toBeGreaterThan(0)
+    expect(record.page.saved?.map((ref) => ref.kind)).toEqual(['star', 'planet', 'moon'])
+    const named = record.page.names.records.filter((rec) => rec.given !== undefined)
+    expect(named.map((rec) => rec.given).sort()).toEqual(['Ardent', 'Corvin', 'Thessaly'])
+
+    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
+    expect(opened.ok).toBe(true)
+    if (!opened.ok) {
+      return
+    }
+    const start = opened.host.region.steps
+    const feed: FeedRecord[] = []
+    for (let i = 1; i <= FIXTURE_STEPS; i++) {
+      opened.host.region.step()
+      if (i % 30 === 0) {
+        feed.push(...opened.host.snapshot(0).frame.events)
+      }
+    }
+    feed.push(...opened.host.snapshot(0).frame.events)
+    expect(opened.host.region.steps - start).toBe(FIXTURE_STEPS)
+
+    const after = opened.host.region.snapshot()
+    expect(after.components.planetSystems?.length ?? 0).toBeGreaterThan(0)
+
+    expect(record.page).toEqual(pageBefore)
+    const book = new NameBook(record.seed)
+    book.importState(record.page.names)
+    for (const rec of named) {
+      expect(rec.body).not.toBeNull()
+      expect(book.nameOfBody(rec.body as number)).toBe(displayName(rec))
+    }
+
+    for (const ref of record.page.saved ?? []) {
+      if (opened.host.region.bodies.indexOf(ref.id) >= 0) {
+        expect(after.components.planetSystems?.some(([id]) => id === ref.id)).toBe(true)
+        continue
+      }
+      expect(feed.some((event) => event.type === 'starCollision' && event.otherId === ref.id)).toBe(true)
+    }
   }, TIMEOUT)
 })
