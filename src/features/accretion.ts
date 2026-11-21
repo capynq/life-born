@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, DUST_CAP, STAR_GROWTH, TDE } from '../config'
+import { ACCRETION, BLACK_HOLE, DUST_CAP, GALAXY_A, STAR_GROWTH, TDE } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { InteractionHandler } from '../engine/interactions'
 import type { Region } from '../engine/region'
@@ -7,6 +7,7 @@ import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { creditAccretion, type TidalFields } from './binaries'
+import { galaxyA } from './galaxyA'
 import { blackHoleJetSystem, capActive, noteBodyAbsorbed, noteEaten, refusesMeal, sourceOf, ventSurplus } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteImpactFeed, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath, type ImpactSource } from './starLedger'
@@ -61,7 +62,7 @@ export function growthHeld(region: Region, keep: number, victim: number): boolea
     return Object.hasOwn(region.featureState, STAR_GROWTH_ID) && bodies.age[keep] > STAR_GROWTH.protostarAge
   }
   if (keepKind === Kind.WhiteDwarf || keepKind === Kind.NeutronStar) {
-    return !STAR_GROWTH.compactAccretes
+    return !(galaxyA(region) ? GALAXY_A.compactAccretes : STAR_GROWTH.compactAccretes)
   }
   return false
 }

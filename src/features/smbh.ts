@@ -1,10 +1,12 @@
-import { SMBH } from '../config'
+import { GALAXY_A, SMBH } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
 import { friendsOfFriends } from '../sim/fof'
+import { wrapDelta } from '../sim/period'
 import { atCapOf, capActive, capState, feedbackOn, grossOf, noteMergedHole, quasarCensus, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
+import { galaxyA } from './galaxyA'
 import { frictionKick, frictionRate, haloRecords } from './halos/model'
 
 export const HOLE_STATE = {
@@ -269,13 +271,18 @@ const censusSystem: System = {
 
 const kickScratch = new Float64Array(2)
 
+function frictionOf(region: Region): { friction: number; frictionMass: number } {
+  return galaxyA(region) ? { friction: GALAXY_A.holeFriction, frictionMass: GALAXY_A.holeFrictionMass } : { friction: SMBH.friction, frictionMass: SMBH.frictionMass }
+}
+
 const frictionSystem: System = {
   id: 'smbh.friction',
   phase: 'post',
   order: 36,
   rateHz: FRICTION_HZ,
   update(region: Region, dt: number): void {
-    if (!(SMBH.friction > 0)) {
+    const { friction, frictionMass } = frictionOf(region)
+    if (!(friction > 0)) {
       return
     }
     const records = haloRecords(region)
@@ -283,8 +290,9 @@ const frictionSystem: System = {
       return
     }
     const { bodies } = region
+    const size = galaxyA(region) ? region.period()?.size ?? 0 : 0
     for (let i = 0; i < bodies.count; i++) {
-      if (bodies.kind[i] !== Kind.BlackHole || bodies.mass[i] <= SMBH.frictionMass) {
+      if (bodies.kind[i] !== Kind.BlackHole || bodies.mass[i] <= frictionMass) {
         continue
       }
       for (const record of records) {
@@ -292,13 +300,13 @@ const frictionSystem: System = {
         if (anchor < 0 || !(record.M > 0)) {
           continue
         }
-        const r = Math.hypot(bodies.x[i] - bodies.x[anchor], bodies.y[i] - bodies.y[anchor])
+        const r = size > 0 ? Math.hypot(wrapDelta(bodies.x[i] - bodies.x[anchor], size), wrapDelta(bodies.y[i] - bodies.y[anchor], size)) : Math.hypot(bodies.x[i] - bodies.x[anchor], bodies.y[i] - bodies.y[anchor])
         if (r > record.r_t) {
           continue
         }
         const vrx = bodies.vx[i] - bodies.vx[anchor]
         const vry = bodies.vy[i] - bodies.vy[anchor]
-        const rate = frictionRate(SMBH.friction, bodies.mass[i], record.M, record.r_t, r, vrx * vrx + vry * vry, region.config.G)
+        const rate = frictionRate(friction, bodies.mass[i], record.M, record.r_t, r, vrx * vrx + vry * vry, region.config.G)
         frictionKick(kickScratch, vrx, vry, rate, dt)
         const share = bodies.mass[i] / record.M
         bodies.vx[i] += kickScratch[0]

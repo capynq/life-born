@@ -50,6 +50,22 @@ export const ACCRETION = {
   dustDust: 'merge' as 'merge' | 'none',
 } as const
 
+export const GALAXY_A = {
+  compactAccretes: false,
+  holeFriction: 1,
+  holeFrictionMass: 0,
+  starPass: 1,
+  wind: 0.5,
+  wdLimit: 4.2,
+  nsLimit: 7,
+  remnantHz: 2,
+  take: 0.2,
+  hold: 1,
+  margin: 1.25,
+  passes: 3,
+  mergeReach: 0.5,
+} as const
+
 export const STAR_GROWTH = {
   keepBirthMass: true as boolean,
   protostarAge: 5,
