@@ -2,12 +2,12 @@
 id: LB-61
 title: Galaxy A becomes the default
 kind: task
-status: next
+status: doing
 priority: P1
 size: M
 area: [galaxies, sim]
 depends: [LB-13]
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---
