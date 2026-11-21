@@ -1594,6 +1594,10 @@
   opacity: 0.7;
 }
 
+.welcome.replace-universe {
+  z-index: var(--z-tip);
+}
+
 .welcome {
   position: fixed;
   inset: 0;

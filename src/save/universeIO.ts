@@ -4,6 +4,7 @@ import { localIndexStorage, reloadWith, type SavePersistence } from './persist'
 export type SaveHandle = Pick<SavePersistence, 'exportNow' | 'store'>
 import type { SaveRecord } from './format'
 import { readUniverseFile, writeUniverseFile } from './universeFile'
+import { askReplace, type ReplaceOldest } from '../ui/replacePanel'
 
 export const EXPORT_WAIT_MS = 4000
 const REVOKE_MS = 60000
@@ -50,7 +51,12 @@ export function pickUniverseFile(): Promise<Uint8Array | null> {
   })
 }
 
-export async function openUniverseBytes(bytes: Uint8Array, store: SaveStore | null, storage: KeyValueStorage): Promise<OpenResult> {
+export async function openUniverseBytes(
+  bytes: Uint8Array,
+  store: SaveStore | null,
+  storage: KeyValueStorage,
+  ask: (oldest: ReplaceOldest) => Promise<boolean> = askReplace,
+): Promise<OpenResult> {
   let record
   try {
     record = await readUniverseFile(bytes)
@@ -65,8 +71,7 @@ export async function openUniverseBytes(bytes: Uint8Array, store: SaveStore | nu
   const replaced = index.some((entry) => entry.key === imported.key)
   if (!replaced && index.length >= KEEP_UNIVERSES) {
     const oldest = [...index].sort((a, b) => a.savedAt - b.savedAt)[0]
-    const ok = window.confirm(`Keeping three saved universes means seed ${oldest.seed}, saved ${new Date(oldest.savedAt).toLocaleString()}, will be removed. Open this file anyway?`)
-    if (!ok) {
+    if (!(await ask(oldest))) {
       return { ok: false, message: `Nothing was opened · seed ${oldest.seed} stays saved` }
     }
   }

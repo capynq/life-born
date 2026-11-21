@@ -1,0 +1,69 @@
+import { describe, expect, test } from 'bun:test'
+import { gunzipSync } from 'node:zlib'
+import { deserialize } from 'node:v8'
+import { readFileSync } from 'node:fs'
+import { entryOf, type SaveRecord } from '../src/save/format'
+import { memorySaveStore, memoryStorage, readIndex, writeIndex } from '../src/save/db'
+import { openUniverseBytes } from '../src/save/universeIO'
+import { writeUniverseFile } from '../src/save/universeFile'
+import { replaceView } from '../src/ui/replacePanel'
+import { formatYears, yearsOf } from '../src/ui/timeScale'
+
+const FIXTURE = new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname
+
+function fixtureRecord(): SaveRecord {
+  return deserialize(gunzipSync(readFileSync(FIXTURE))) as SaveRecord
+}
+
+const SUMMARY = { simTime: 0, epochTime: 1000, stars: 1234, galaxies: 2, habitable: 0, yourStars: 0, heading: '' }
+
+describe('the replace panel text and choices', () => {
+  test('names the universe that would be removed, with its age and star count', () => {
+    const view = replaceView({ seed: 42, summary: SUMMARY })
+    expect(view.heading).toBe('Make room for this universe?')
+    expect(view.lines[0]).toContain('seed 42')
+    expect(view.lines[1]).toContain('1,234 stars')
+    expect(view.lines[1]).toContain(`${formatYears(yearsOf(SUMMARY.epochTime)).toLowerCase()} old`)
+    expect(view.open).toBe('Open')
+    expect(view.cancel).toBe('Cancel')
+  })
+
+  test('a single star is not pluralised', () => {
+    expect(replaceView({ seed: 7, summary: { ...SUMMARY, stars: 1 } }).lines[1]).toContain('1 star.')
+  })
+})
+
+describe('opening a file when three universes are stored', () => {
+  async function storedThree(): Promise<{ store: ReturnType<typeof memorySaveStore>; storage: ReturnType<typeof memoryStorage>; record: SaveRecord }> {
+    const record = fixtureRecord()
+    const storage = memoryStorage()
+    const store = memorySaveStore()
+    const entries = [1, 2, 3].map((i) => ({ ...entryOf(record), key: `saved-${i}`, seed: 100 + i, savedAt: 1000 * i }))
+    writeIndex(storage, entries)
+    for (const entry of entries) {
+      await store.put({ ...record, ...entry })
+    }
+    return { store, storage, record }
+  }
+
+  test('asks with the oldest universe, and Cancel keeps everything', async () => {
+    const { store, storage, record } = await storedThree()
+    const asked: number[] = []
+    const bytes = await writeUniverseFile(record)
+    const result = await openUniverseBytes(bytes, store, storage, async (oldest) => {
+      asked.push(oldest.seed)
+      return false
+    })
+    expect(asked).toEqual([101])
+    expect(result).toEqual({ ok: false, message: 'Nothing was opened · seed 101 stays saved' })
+    expect(readIndex(storage).map((e) => e.seed).sort((a, b) => a - b)).toEqual([101, 102, 103])
+  })
+
+  test('Open replaces the oldest universe with the file', async () => {
+    const { store, storage, record } = await storedThree()
+    const bytes = await writeUniverseFile(record)
+    const result = await openUniverseBytes(bytes, store, storage, async () => true)
+    expect(result).toEqual({ ok: true, seed: record.seed })
+    expect(readIndex(storage).map((e) => e.seed).sort((a, b) => a - b)).toEqual([102, 103, record.seed].sort((a, b) => a - b))
+  })
+})
