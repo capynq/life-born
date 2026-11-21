@@ -1,11 +1,13 @@
 import { parseBhRule, parseFate, parseParams } from '../ui/params'
 import { MAX_SPEED } from '../ui/speed'
-import { showWelcome, type WelcomeView } from '../ui/welcome'
+import { showWelcome, type WelcomeChoice, type WelcomeView } from '../ui/welcome'
 import { awayNote } from './away'
 import { configUniverseDefaults, isLoadable, optionsFromSearch, saveOffer, type BootPlan } from './boot'
 import { openSaveStore, readIndex, type SaveStore } from './db'
+import type { SaveRecord } from './format'
 import { isOlderUniverse, upgradeRecord } from './migrate'
-import { isReadableRecord, localIndexStorage, readLeftAt, storiesSince, takeResumeFailure } from './persist'
+import { downloadRecord, openUniverseBytes, pickUniverseFile } from './universeIO'
+import { isReadableRecord, localIndexStorage, readLeftAt, reloadWith, storiesSince, takeResumeFailure } from './persist'
 
 export interface StartEnv {
   store: SaveStore | null
@@ -19,6 +21,32 @@ const MAX_SEED = 4294967295
 const LABS: readonly string[] = ['bench', 'profile', 'gravity', 'stellar', 'systems', 'planets']
 const RESUME_FAILED_NOTICE = 'That saved universe could not be resumed · it began again from the same seed'
 const OLDER_RULES_NOTE = 'This universe was saved by an older version of Life-Born and continues under the current rules.'
+
+async function welcomeChoice(view: WelcomeView, record: SaveRecord | undefined, store: SaveStore | null): Promise<WelcomeChoice> {
+  let current = view
+  for (;;) {
+    const choice = await showWelcome(uiRoot(), current)
+    if (choice === 'export') {
+      if (record !== undefined) {
+        await downloadRecord(record)
+      }
+      continue
+    }
+    if (choice !== 'open') {
+      return choice
+    }
+    const bytes = await pickUniverseFile()
+    if (bytes === null) {
+      continue
+    }
+    const result = await openUniverseBytes(bytes, store, localIndexStorage())
+    if (result.ok) {
+      reloadWith(`?seed=${result.seed}`)
+      return 'open'
+    }
+    current = { ...current, lines: [...view.lines, result.message] }
+  }
+}
 
 export function randomSeed(): number {
   return (Math.random() * RANDOM_SEED_RANGE) >>> 0
@@ -100,7 +128,10 @@ export async function bootSaves(start: StartFn): Promise<void> {
       savedSpeed: record.page.view.speed,
     })
     const lines = isOlderUniverse(record) ? [...away.lines, OLDER_RULES_NOTE] : away.lines
-    const choice = await showWelcome(uiRoot(), { heading: away.heading, lines, canContinue: true, seed: offer.seed })
+    const choice = await welcomeChoice({ heading: away.heading, lines, canContinue: true, seed: offer.seed, exportable: true }, record, store)
+    if (choice === 'open') {
+      return
+    }
     if (choice === 'continue') {
       start({ kind: 'resume', record: upgraded }, { store, notice: noticeOf(notes, null) })
       return
@@ -109,8 +140,10 @@ export async function bootSaves(start: StartFn): Promise<void> {
     return
   }
   const lines = loadable ? ['This saved universe could not be read.'] : ['This saved universe is in a format this version of Life-Born cannot read.']
-  const view: WelcomeView = { heading: 'Welcome back', lines, canContinue: false, seed: offer.seed }
-  const choice = await showWelcome(uiRoot(), view)
+  const choice = await welcomeChoice({ heading: 'Welcome back', lines, canContinue: false, seed: offer.seed }, undefined, store)
+  if (choice === 'open') {
+    return
+  }
   if (choice === 'again') {
     start({ kind: 'fresh', seed: offer.seed, options: offer.options }, { store, notice: noticeOf(notes, null) })
     return

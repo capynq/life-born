@@ -5,11 +5,22 @@ export interface WelcomeView {
   lines: string[]
   canContinue: boolean
   seed: number
+  exportable?: boolean
 }
 
-export const NEW_BANG_NOTE = 'Your current universe stays saved; reopen it with its link.'
+export const NEW_BANG_NOTE = 'Your current universe stays saved; reopen it with its seed.'
 
-export type WelcomeChoice = 'continue' | 'new' | 'again'
+export type WelcomeChoice = 'continue' | 'new' | 'again' | 'export' | 'open'
+
+export interface WelcomeTool {
+  label: string
+  choice: 'export' | 'open'
+}
+
+export function welcomeTools(view: WelcomeView): WelcomeTool[] {
+  const tools: WelcomeTool[] = view.exportable === true ? [{ label: 'Export universe', choice: 'export' }] : []
+  return [...tools, { label: 'Open universe…', choice: 'open' }]
+}
 
 export interface WelcomeButtons {
   primary: { label: string; choice: WelcomeChoice }
@@ -46,7 +57,16 @@ export function showWelcome(parent: HTMLElement, view: WelcomeView): Promise<Wel
     const secondary = element('button', 'btn-text', buttons.secondary.label)
     secondary.type = 'button'
     actions.append(primary, secondary)
-    panel.append(head, body, actions, element('p', 'welcome-note', NEW_BANG_NOTE))
+    const tools = element('div', 'welcome-actions')
+    for (const tool of welcomeTools(view)) {
+      const button = element('button', 'btn-text', tool.label)
+      button.type = 'button'
+      button.addEventListener('click', () => {
+        finish(tool.choice)
+      })
+      tools.append(button)
+    }
+    panel.append(head, body, actions, tools, element('p', 'welcome-note', NEW_BANG_NOTE))
     scrim.append(panel)
     parent.append(scrim)
 

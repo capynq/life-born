@@ -15,6 +15,7 @@ export const ORPHAN_HINT = 'Could not remove an older saved universe · storage 
 export const LAST_SEEN_KEY = 'lifeborn.lastSeen'
 const NAMES_PREFIX = 'lifeborn.names.'
 const PENDING_FEED_CAP = 500
+const EXPORT_WAIT_MS = 4000
 
 export interface StoryAway {
   name: string
@@ -229,6 +230,7 @@ export class SavePersistence {
   private pending: { id: number; following: boolean } | null
   private savedAt: number | null = null
   private failedShown = false
+  private readonly exports: ((record: SaveRecord | null) => void)[] = []
 
   constructor(deps: SaveDeps) {
     this.deps = deps
@@ -241,6 +243,27 @@ export class SavePersistence {
 
   get autosaveOn(): boolean {
     return this.on
+  }
+
+  get store(): SaveStore | null {
+    return this.deps.store
+  }
+
+  exportNow(): Promise<SaveRecord | null> {
+    return new Promise((resolve) => {
+      const waiter = (record: SaveRecord | null): void => {
+        resolve(record)
+      }
+      this.exports.push(waiter)
+      this.deps.requestSave()
+      setTimeout(() => {
+        const at = this.exports.indexOf(waiter)
+        if (at >= 0) {
+          this.exports.splice(at, 1)
+          resolve(null)
+        }
+      }, EXPORT_WAIT_MS)
+    })
   }
 
   get autosaveMs(): number {
@@ -283,8 +306,11 @@ export class SavePersistence {
 
   onSave(save: WorkerSave): void {
     const frame = this.deps.latest()
-    const store = this.deps.store
-    if (!this.on || store === null || frame === null) {
+    const waiting = this.exports.splice(0)
+    if (frame === null || (!this.on && waiting.length === 0)) {
+      for (const resolve of waiting) {
+        resolve(null)
+      }
       return
     }
     this.deps.observeNames(frame)
@@ -302,6 +328,13 @@ export class SavePersistence {
       away: this.away,
       lastSeen: this.lastSeen,
     })
+    for (const resolve of waiting) {
+      resolve(record)
+    }
+    const store = this.deps.store
+    if (!this.on || store === null) {
+      return
+    }
     commitSave(store, localIndexStorage(), record).then(
       (result) => {
         this.savedAt = Date.now()

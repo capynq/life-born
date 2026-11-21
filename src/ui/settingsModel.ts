@@ -23,6 +23,8 @@ export interface SaveControls {
   autosave: Toggle
   status(): string
   forget(): void
+  exportUniverse(): Promise<string>
+  openUniverse(): Promise<string>
 }
 
 export interface StatsControl {

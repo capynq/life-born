@@ -2,9 +2,9 @@ import { NEBULAE_LEVELS, type NebulaeLevel } from '../render/cloudLayer'
 import { element, iconButton, setText } from './dom'
 import { MOTION_SETTINGS, setMotionSetting, type MotionSetting } from './motion'
 import type { KeyValueStorage } from './onboarding'
-import { actionButton, autosaveRow, copyRow, onOffRow, quietRow, row, segments, tipButtons, type Segment } from './settingsControls'
+import { actionButton, autosaveRow, copyRow, onOffRow, quietRow, row, segments, statusRow, tipButtons, type Segment } from './settingsControls'
 import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, UI_SCALES, updateSettings, type SaveControls, type Settings, type StatsControl, type Toggle } from './settingsModel'
-import { COPY_LINK_HELP, DIRECTOR_HELP, DIRECTOR_TIP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, SELECT_GAS_HELP, SELECT_GAS_TIP, uiScaleLabel } from './settingsText'
+import { COPY_LINK_HELP, DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, uiScaleLabel } from './settingsText'
 import type { TipLayer } from './tooltip'
 
 const NOTE_HOLD_MS = 2000
@@ -168,7 +168,7 @@ export class SettingsPanel {
     }
     comfort.push(onOffRow('Idle tour', directorOf(this.settings), (on) => this.setSetting({ director: on }), DIRECTOR_TIP, DIRECTOR_HELP, this.tips))
     const saves = this.saves
-    const saveRows = saves !== null ? [autosaveRow(saves, (on) => this.setAutosave(saves, on), () => this.forgetSaves(saves), this.tips)] : []
+    const saveRows = saves !== null ? [autosaveRow(saves, (on) => this.setAutosave(saves, on), () => this.forgetSaves(saves), this.tips), row('Export universe', statusRow('Export', () => saves.exportUniverse()), EXPORT_HELP), row('Open universe', statusRow('Open…', () => saves.openUniverse()), OPEN_HELP)] : []
     const advanced = [
       onOffRow('Select gas clouds', selectGasOf(this.settings), (on) => this.setSetting({ selectGas: on }), SELECT_GAS_TIP, SELECT_GAS_HELP, this.tips),
       row('Stats', stats),

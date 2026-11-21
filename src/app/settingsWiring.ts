@@ -1,5 +1,6 @@
 import { setTwinkleStill } from '../render/stars'
 import type { SavePersistence } from '../save/persist'
+import { exportCurrentUniverse, openUniverseFromPicker } from '../save/universeIO'
 import { onMotionChange } from '../ui/motion'
 import type { KeyValueStorage } from '../ui/onboarding'
 import { SettingsPanel, loadSettings, updateSettings, type SaveControls, type Settings } from '../ui/settings'
@@ -11,7 +12,7 @@ export interface SettingsDeps {
   tips: TipLayer
   stats: { get(): boolean; set(on: boolean): void }
   quiet: { get(): boolean; set(on: boolean): void }
-  saves: Pick<SavePersistence, 'autosaveOn' | 'setAutosave' | 'status' | 'forget'>
+  saves: Pick<SavePersistence, 'autosaveOn' | 'setAutosave' | 'status' | 'forget' | 'exportNow' | 'store'>
   motion: { bang(reduced: boolean): void; flights(reduced: boolean): void }
   applied(settings: Settings): void
 }
@@ -34,6 +35,8 @@ export class SettingsUi {
       autosave: { get: () => deps.saves.autosaveOn, set: (on) => deps.saves.setAutosave(on) },
       status: () => deps.saves.status(),
       forget: () => deps.saves.forget(),
+      exportUniverse: () => exportCurrentUniverse(deps.saves),
+      openUniverse: () => openUniverseFromPicker(deps.saves),
     }
     this.panel = new SettingsPanel(
       deps.ui,
