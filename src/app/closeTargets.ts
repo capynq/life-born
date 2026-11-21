@@ -1,0 +1,68 @@
+import { Z0, bodyRadiusPx, familyZoom, lockedMaxZoom, moonBasePx, type CloseBody, type CloseTarget } from '../render/closeup'
+import type { Camera } from '../render/camera'
+import { moonBoundPx, moonWorldOrbitsPx, planetRadiusPx } from '../render/planets'
+import { ringSpecFor } from '../surface/rings'
+import { indexOfId } from '../ui/selection'
+import type { SimClient } from '../worker/client'
+import type { SelectionControl } from './selectionControl'
+import type { WorldLookup } from './worldLookup'
+
+export interface CloseTargetsDeps {
+  client: Pick<SimClient, 'latest'>
+  camera: Camera
+  selector: SelectionControl
+  lookup: WorldLookup
+  artW: () => number
+  artH: () => number
+}
+
+/* How big a planet or moon is on screen and so how far the close-up may zoom: the closest stop (locked), the family stop that shows its moons, and the radius the view turns around. */
+export class CloseTargets {
+  private readonly moonOrbits: number[] = []
+  private readonly d: CloseTargetsDeps
+
+  constructor(deps: CloseTargetsDeps) {
+    this.d = deps
+  }
+
+  targetOf(b: CloseBody): CloseTarget | null {
+    const { client, lookup } = this.d
+    const frame = client.latest
+    const at = frame ? indexOfId(frame.id, frame.count, b.starId) : -1
+    const planet = lookup.systemAround(b.starId).planets[b.planetIndex]
+    if (!frame || at < 0 || planet === undefined) {
+      return null
+    }
+    const base = planetRadiusPx(planet.radiusEarth)
+    if (b.moonIndex !== null) {
+      const moon = planet.moons[b.moonIndex]
+      return moon === undefined ? null : { basePx: moonBasePx(base, moon.radiusEarth, planet.radiusEarth), ringOuter: 0 }
+    }
+    const ring = ringSpecFor(planet, lookup.worldStateOf(planet, frame, at).cls)
+    return { basePx: base, ringOuter: ring?.outer ?? 0 }
+  }
+
+  radius(): number {
+    const b = this.d.selector.bodyOfSelection()
+    const target = b === null ? null : this.targetOf(b)
+    return target === null ? 0 : bodyRadiusPx(target.basePx, this.d.camera.zoom)
+  }
+
+  maxOf(b: CloseBody): number {
+    return lockedMaxZoom(this.targetOf(b), this.d.artW(), this.d.artH())
+  }
+
+  familyZoomOf(b: CloseBody): number {
+    const spec = this.d.lookup.systemAround(b.starId)
+    const planet = spec.planets[b.planetIndex]
+    if (planet === undefined) {
+      return Z0
+    }
+    const base = planetRadiusPx(planet.radiusEarth)
+    let outer = 0
+    for (const o of moonWorldOrbitsPx(base, planet, moonBoundPx(spec, b.planetIndex, Z0), this.moonOrbits)) {
+      outer = Math.max(outer, o)
+    }
+    return familyZoom(base, outer / Z0, this.d.artW(), this.d.artH())
+  }
+}

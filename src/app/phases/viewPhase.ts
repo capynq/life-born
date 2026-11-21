@@ -1,32 +1,26 @@
-import type { Point2 } from '../../render/camera'
 import { imagedGalaxies } from '../../render/period'
 import type { BodyView } from '../../render/view'
 import { EMPTY_VIEW } from '../frameIntake'
 import type { LoopDeps } from '../loopDeps'
-import type { LoopState } from '../loopState'
 import type { TickContext } from '../tickContext'
 
-type ViewPhaseDeps = Pick<LoopDeps, 'intake' | 'camera' | 'scene' | 'glide' | 'followCentre' | 'followMemory' | 'attachCarry' | 'selection' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'selectGas' | 'attachedKey' | 'resolveFocus' | 'closeUp'>
+type ViewPhaseDeps = Pick<LoopDeps, 'intake' | 'camera' | 'scene' | 'cam' | 'closeUp' | 'selection' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'selectGas'>
 
 export class ViewPhase {
-  private readonly carryAt: Point2 = { x: 0, y: 0 }
   private readonly d: ViewPhaseDeps
-  private readonly ls: LoopState
 
-  constructor(deps: ViewPhaseDeps, ls: LoopState) {
+  constructor(deps: ViewPhaseDeps) {
     this.d = deps
-    this.ls = ls
   }
 
   build(c: TickContext): void {
-    const { intake, camera, glide, attachCarry, selection, galaxyWatch, selectGas, attachedKey, resolveFocus, closeUp } = this.d
-    const ls = this.ls
+    const { intake, camera, cam, closeUp, selection, galaxyWatch, selectGas } = this.d
     const { at, frame } = c
     let view: BodyView = EMPTY_VIEW
     let systemTime = 0
     let renderAlpha = 1
     if (frame) {
-      if (frame.period > 0 && !glide.active && !closeUp.glide.active && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
+      if (frame.period > 0 && !cam.glide.active && !closeUp.glide.active && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
         camera.wrapToBox(frame.originX, frame.originY, frame.period)
       }
       camera.setPeriod(frame.period)
@@ -36,7 +30,7 @@ export class ViewPhase {
       systemTime = rendered.epochTime
       renderAlpha = rendered.alpha
       intake.noteDrawn(view, frame, at, systemTime, selectGas())
-      attachCarry.carry(camera, attachedKey(), ls.attached !== null && resolveFocus(ls.attached, view, systemTime, this.carryAt) ? this.carryAt : null, frame.period)
+      cam.carry(view, systemTime, frame.period)
     }
     c.view = view
     c.systemTime = systemTime
@@ -44,20 +38,13 @@ export class ViewPhase {
   }
 
   settle(c: TickContext): void {
-    const { intake, camera, scene, glide, followCentre, followMemory, selection, galaxies, galaxyWatch, galaxyLabels, closeUp } = this.d
-    const ls = this.ls
+    const { intake, camera, scene, cam, closeUp, selection, galaxies, galaxyWatch, galaxyLabels } = this.d
     const { at, frame, view } = c
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
     intake.rendered = view
     scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
-    if ((!selection.following && !galaxyFollowing) || glide.active) {
-      followCentre.release()
-    }
-    if (!selection.following && !galaxyFollowing && !glide.active && !closeUp.glide.active) {
-      ls.attached = null
-      followMemory.forget()
-    }
+    cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active)
     c.galaxiesImaged = galaxiesImaged
   }
 }

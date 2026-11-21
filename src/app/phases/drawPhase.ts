@@ -1,47 +1,41 @@
 import { layoutGalaxyLabels } from '../../galaxies/labels'
-import type { Point2 } from '../../render/camera'
 import { Z0 } from '../../render/closeup'
 import { darkAgesLine, openingLook } from '../../render/opening'
 import { type SceneState, farZoomOf, memberTintOf, starLodAlpha } from '../../render/scene'
 import type { LoopDeps } from '../loopDeps'
-import type { LoopState } from '../loopState'
 import type { TickContext } from '../tickContext'
 
 const DRAW_SAMPLE_LIMIT = 600
 
-type DrawPhaseDeps = Pick<LoopDeps, 'canvas' | 'cosmos' | 'client' | 'camera' | 'scene' | 'presenter' | 'framing' | 'glide' | 'attachCarry' | 'selection' | 'toasts' | 'hudBoxes' | 'opening' | 'bangFx' | 'fateDirector' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'systemLabels' | 'habitability' | 'overlayPrefs' | 'milestones' | 'toastPolicy' | 'planetToasts' | 'focusAt' | 'darkMatter' | 'artMin' | 'fitZoom' | 'attachedKey' | 'resolveFocus' | 'selector' | 'lookup' | 'closeUp'>
+type DrawPhaseDeps = Pick<LoopDeps, 'canvas' | 'cosmos' | 'client' | 'camera' | 'scene' | 'presenter' | 'cam' | 'selection' | 'toasts' | 'hudBoxes' | 'opening' | 'bangFx' | 'fateDirector' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'systemLabels' | 'habitability' | 'overlayPrefs' | 'milestones' | 'toastPolicy' | 'planetToasts' | 'darkMatter' | 'selector' | 'lookup' | 'closeUp'>
 
 export class DrawPhase {
   readonly drawSamples: number[] = []
   private lastCameraSig = ''
-  private readonly carryAt: Point2 = { x: 0, y: 0 }
   private readonly d: DrawPhaseDeps
-  private readonly ls: LoopState
 
-  constructor(deps: DrawPhaseDeps, ls: LoopState) {
+  constructor(deps: DrawPhaseDeps) {
     this.d = deps
-    this.ls = ls
   }
 
   steer(c: TickContext): void {
-    const { canvas, framing, glide, selection, bangFx, galaxyWatch, fitZoom, closeUp } = this.d
+    const { canvas, cam, selection, bangFx, galaxyWatch, closeUp } = this.d
     const { at, frame, overSingularity } = c
     canvas.style.cursor = overSingularity ? 'pointer' : ''
-    framing.step(at, frame === null ? null : frame.epoch, bangFx.zoomFor(at, fitZoom()), glide.active || closeUp.glide.active || selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following))
+    cam.stepFraming(at, frame === null ? null : frame.epoch, bangFx.zoomFor(at, cam.size.fitZoom()), cam.glide.active || closeUp.glide.active || selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following))
   }
 
   compose(c: TickContext): void {
-    const { cosmos, camera, glide, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, darkMatter, artMin, selector, closeUp } = this.d
-    const ls = this.ls
+    const { cosmos, camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, darkMatter, selector, closeUp } = this.d
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = darkMatter()
     closeUp.beginFrame()
-    const closeScene = frame !== null && selector.planet !== null && selection.id !== null && (closeUp.inLock() || closeUp.glide.active || (glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime) : null
+    const closeScene = frame !== null && selector.planet !== null && selection.id !== null && (closeUp.inLock() || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime) : null
     const cosmicOn = cosmos && epoch === 'cosmos'
     const cameraSig = `${camera.x}|${camera.y}|${camera.zoom}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
     if (cameraSig !== this.lastCameraSig) {
       this.lastCameraSig = cameraSig
-      ls.lastTouchAt = realTime
+      cam.touch(realTime)
     }
     const cosmicAge = frame ? frame.epochTime : 0
     const darkLine = cosmicOn ? darkAgesLine(cosmicAge, milestones.has('star')) : null
@@ -62,7 +56,7 @@ export class DrawPhase {
       planetMarks: habitability,
       planetHighlight: overlayPrefs.enabled,
       singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,
-      bang: bangFx.look(at, artMin()) ?? undefined,
+      bang: bangFx.look(at, cam.size.artMin()) ?? undefined,
       galaxies: galaxiesImaged,
       opening: cosmicOn ? openingLook(cosmicAge) : undefined,
       firstLight: firstLightNow ?? undefined,
@@ -77,15 +71,9 @@ export class DrawPhase {
   }
 
   mark(c: TickContext): void {
-    const { camera, attachCarry, selection, focusAt, attachedKey, resolveFocus, selector, lookup, closeUp } = this.d
-    const ls = this.ls
+    const { cam, selection, selector, closeUp } = this.d
     const { frame, view, systemTime } = c
-    attachCarry.mark(attachedKey(), ls.attached !== null && resolveFocus(ls.attached, view, systemTime, this.carryAt) ? this.carryAt : null)
-    const focusBody = selection.followsBody && frame ? (closeUp.body ?? selector.bodyOfSelection()) : null
-    ls.focusScreen =
-      focusBody !== null && lookup.focusWorld(focusBody, view, systemTime, focusAt)
-        ? { x: camera.worldToScreenX(focusAt.x), y: camera.worldToScreenY(focusAt.y) }
-        : null
+    cam.mark(view, systemTime, selection.followsBody && frame ? (closeUp.body ?? selector.bodyOfSelection()) : null)
   }
 
   draw(c: TickContext): void {

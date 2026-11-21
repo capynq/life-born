@@ -1,34 +1,11 @@
 import type { Camera, Point2, ViewGlide } from '../render/camera'
 import { flightMs, zoomPathLength } from '../render/camera'
-import {
-  CloseGlide,
-  Z0,
-  backStop,
-  bodyRadiusPx,
-  cardCloseStep,
-  diveStop,
-  dropsLock,
-  familyZoom,
-  keyTurn,
-  lockedMaxZoom,
-  moonBasePx,
-  settledTurn,
-  stopOf,
-  turnedViewLon,
-  wheelLockAction,
-  type CloseBody,
-  type CloseTarget,
-  type Stop,
-} from '../render/closeup'
+import { CloseGlide, Z0, backStop, cardCloseStep, diveStop, dropsLock, keyTurn, settledTurn, stopOf, turnedViewLon, wheelLockAction, type CloseBody, type Stop } from '../render/closeup'
 import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
-import { clampToFree } from '../render/edgeClamp'
-import { edgeTargetOf } from '../render/pairs'
-import { moonBoundPx, moonWorldOrbitsPx, planetRadiusPx, type Point } from '../render/planets'
+import { type Point } from '../render/planets'
 import type { BodyView } from '../render/view'
-import { ringSpecFor } from '../surface/rings'
 import { starSystemSeed } from '../systems'
 import { pairAt } from '../systems/pairDisplay'
-import { EdgeMarker } from '../ui/edgeMarker'
 import type { HudBoxes } from '../ui/hudBoxes'
 import { indexOfId, lockFollowBody, type Selection } from '../ui/selection'
 import type { TipLayer } from '../ui/tooltip'
@@ -39,9 +16,8 @@ import { sameBody } from './focus'
 import type { FrameIntake } from './frameIntake'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
-
-const PARENT_MARK_INSET_PX = 14
-const PARENT_MARK_CLEAR_PAD_PX = 10
+import { CloseTargets } from './closeTargets'
+import { ParentMarker } from './parentMarker'
 
 /* What the close-up asks of the camera: start a flight, drop the current one, or take the dive and back-out steps of the path. */
 export interface FlightLink {
@@ -76,12 +52,11 @@ export interface CloseUpDeps {
 export class CloseUp {
   readonly glide = new CloseGlide()
   private readonly rigs = new CloseRigs()
-  private readonly parentMarker: EdgeMarker
+  readonly targets: CloseTargets
+  private readonly parent: ParentMarker
   private readonly fixed: Point2 = { x: 0, y: 0 }
   private readonly focusAt: Point = { x: 0, y: 0 }
   private readonly shift: Point2 = { x: 0, y: 0 }
-  private readonly markOut: Point2 = { x: 0, y: 0 }
-  private readonly moonOrbits: number[] = []
   private pinned: CloseBody | null = null
   private goalBody: CloseBody | null = null
   private turned = 0
@@ -92,8 +67,18 @@ export class CloseUp {
 
   constructor(deps: CloseUpDeps) {
     this.d = deps
-    this.parentMarker = new EdgeMarker(deps.ui, deps.tips, () => {
-      this.toParent()
+    this.targets = new CloseTargets({ client: deps.client, camera: deps.camera, selector: deps.selector, lookup: deps.lookup, artW: deps.artW, artH: deps.artH })
+    this.parent = new ParentMarker({
+      ui: deps.ui,
+      tips: deps.tips,
+      camera: deps.camera,
+      lookup: deps.lookup,
+      intake: deps.intake,
+      hudBoxes: deps.hudBoxes,
+      onClick: () => {
+        this.toParent()
+      },
+      now: deps.now,
     })
   }
 
@@ -147,7 +132,7 @@ export class CloseUp {
   }
 
   turnBy(dx: number): void {
-    this.turned = turnedViewLon(this.turned, dx, this.radius())
+    this.turned = turnedViewLon(this.turned, dx, this.targets.radius())
   }
 
   turnKey(direction: 1 | -1): void {
@@ -164,7 +149,7 @@ export class CloseUp {
 
   syncMaxZoom(): void {
     const b = this.d.selector.bodyOfSelection()
-    this.d.camera.maxZoom = b !== null && this.d.selection.followsBody ? this.maxOf(b) : Z0
+    this.d.camera.maxZoom = b !== null && this.d.selection.followsBody ? this.targets.maxOf(b) : Z0
   }
 
   glideGoal(view: BodyView, systemTime: number): Point2 {
@@ -202,47 +187,6 @@ export class CloseUp {
     })
   }
 
-  private targetOf(b: CloseBody): CloseTarget | null {
-    const { client, lookup } = this.d
-    const frame = client.latest
-    const at = frame ? indexOfId(frame.id, frame.count, b.starId) : -1
-    const planet = lookup.systemAround(b.starId).planets[b.planetIndex]
-    if (!frame || at < 0 || planet === undefined) {
-      return null
-    }
-    const base = planetRadiusPx(planet.radiusEarth)
-    if (b.moonIndex !== null) {
-      const moon = planet.moons[b.moonIndex]
-      return moon === undefined ? null : { basePx: moonBasePx(base, moon.radiusEarth, planet.radiusEarth), ringOuter: 0 }
-    }
-    const ring = ringSpecFor(planet, lookup.worldStateOf(planet, frame, at).cls)
-    return { basePx: base, ringOuter: ring?.outer ?? 0 }
-  }
-
-  private radius(): number {
-    const b = this.d.selector.bodyOfSelection()
-    const target = b === null ? null : this.targetOf(b)
-    return target === null ? 0 : bodyRadiusPx(target.basePx, this.d.camera.zoom)
-  }
-
-  maxOf(b: CloseBody): number {
-    return lockedMaxZoom(this.targetOf(b), this.d.artW(), this.d.artH())
-  }
-
-  familyZoomOf(b: CloseBody): number {
-    const spec = this.d.lookup.systemAround(b.starId)
-    const planet = spec.planets[b.planetIndex]
-    if (planet === undefined) {
-      return Z0
-    }
-    const base = planetRadiusPx(planet.radiusEarth)
-    let outer = 0
-    for (const o of moonWorldOrbitsPx(base, planet, moonBoundPx(spec, b.planetIndex, Z0), this.moonOrbits)) {
-      outer = Math.max(outer, o)
-    }
-    return familyZoom(base, outer / Z0, this.d.artW(), this.d.artH())
-  }
-
   enterLock(): void {
     if (this.d.selector.bodyOfSelection() === null) {
       return
@@ -278,7 +222,7 @@ export class CloseUp {
     this.travel = null
     this.enterLock()
     this.pinned = b
-    this.startClose(b, this.maxOf(b), 'close')
+    this.startClose(b, this.targets.maxOf(b), 'close')
   }
 
   leaveTo(to: 'family' | 'system'): void {
@@ -289,7 +233,7 @@ export class CloseUp {
     }
     this.pinned = null
     if (to === 'family') {
-      this.startClose(b, this.familyZoomOf(b), 'family')
+      this.startClose(b, this.targets.familyZoomOf(b), 'family')
     } else {
       this.startClose(b, this.d.camera.systemFrameZoom(this.d.lookup.systemAround(b.starId)), 'system')
     }
@@ -317,7 +261,7 @@ export class CloseUp {
     this.d.flight.startFlight({
       from: { kind: 'body', body: from },
       to: { kind: 'body', body: target },
-      zoom: toClose ? this.maxOf(target) : this.familyZoomOf(target),
+      zoom: toClose ? this.targets.maxOf(target) : this.targets.familyZoomOf(target),
       arrive: toClose ? 'close' : 'family',
       swap: sameBody(from, target) ? null : target,
     })
@@ -338,29 +282,8 @@ export class CloseUp {
   }
 
   updateParentMarker(): void {
-    const { selector, intake, camera, lookup, hudBoxes, glide } = this.d
-    const b = selector.bodyOfSelection()
-    if (intake.drawn === null || b === null || b.moonIndex === null || this.pinned === null || this.travel !== null || this.glide.active || glide.active) {
-      this.parentMarker.hide()
-      return
-    }
-    const out = this.markOut
-    if (!lookup.focusWorld({ starId: b.starId, planetIndex: b.planetIndex, moonIndex: null }, intake.drawn.pick, intake.drawn.systemTime, out)) {
-      this.parentMarker.hide()
-      return
-    }
-    const hit = edgeTargetOf(camera.worldToScreenX(out.x), camera.worldToScreenY(out.y), camera.viewW, camera.viewH, PARENT_MARK_INSET_PX)
-    if (hit === null) {
-      this.parentMarker.hide()
-      return
-    }
-    const free = clampToFree(hit.x, hit.y, { left: PARENT_MARK_INSET_PX, top: PARENT_MARK_INSET_PX, right: camera.viewW - PARENT_MARK_INSET_PX, bottom: camera.viewH - PARENT_MARK_INSET_PX }, hudBoxes.boxes(this.d.now()), PARENT_MARK_CLEAR_PAD_PX)
-    if (free === null) {
-      this.parentMarker.hide()
-      return
-    }
-    const name = lookup.systemAround(b.starId).planets[b.planetIndex].name
-    this.parentMarker.show(free.x, free.y, Math.atan2(hit.dy, hit.dx), name, `Up to ${name}`)
+    const { selector, glide } = this.d
+    this.parent.update(selector.bodyOfSelection(), this.pinned !== null, this.travel !== null || this.glide.active || glide.active)
   }
 
   zoomBy(ax: number, ay: number, factor: number): void {
@@ -381,7 +304,7 @@ export class CloseUp {
       this.dropLock()
     }
     const pinned = this.pinned
-    if (pinned !== null && camera.zoom < this.familyZoomOf(pinned)) {
+    if (pinned !== null && camera.zoom < this.targets.familyZoomOf(pinned)) {
       this.pinned = null
     } else if (pinned === null && this.inLock() && camera.zoom >= camera.maxZoom * (1 - 1e-9)) {
       this.pinned = selector.bodyOfSelection()
@@ -404,7 +327,7 @@ export class CloseUp {
       return
     }
     this.enterLock()
-    this.startClose(b, this.familyZoomOf(b), 'family')
+    this.startClose(b, this.targets.familyZoomOf(b), 'family')
   }
 
   backOutStep(): void {

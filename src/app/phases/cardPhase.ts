@@ -1,6 +1,4 @@
 import { morphLabel } from '../../galaxies/morphology'
-import { flightMs, panPathLength } from '../../render/camera'
-import { nearImage } from '../../render/period'
 import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
 import { type Offset, cardSystem, drawnOffsetInto, hostCut, hostMask, hostSystemId, lostCause, starSystemSeed, visibleSpec } from '../../systems'
@@ -13,30 +11,24 @@ import { keplerYears } from '../../ui/timeScale'
 import type { FrameData } from '../../worker/protocol'
 import { clockOf } from '../frameIntake'
 import type { LoopDeps } from '../loopDeps'
-import type { Focus } from '../focus'
-import type { LoopState } from '../loopState'
-import { bodyKey } from '../focus'
 import type { TickContext } from '../tickContext'
 
 const SYSTEM_PICK_ALPHA = 0.5
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
-type CardPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'glide' | 'followCentre' | 'followMemory' | 'selection' | 'card' | 'naming' | 'galaxyWatch' | 'rogueCauses' | 'settingsUi' | 'focusAt' | 'viewMinPx' | 'startFlight' | 'diveZoomOf' | 'offScreenAt' | 'selector' | 'lookup' | 'markers' | 'closeUp'>
+type CardPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'cam' | 'selection' | 'card' | 'naming' | 'galaxyWatch' | 'rogueCauses' | 'settingsUi' | 'selector' | 'lookup' | 'markers' | 'closeUp'>
 
 export class CardPhase {
   private readonly portraitOffset: Offset = { dx: 0, dy: 0 }
   private readonly portraitLight: Vec2 = { x: 0, y: 0 }
   private readonly d: CardPhaseDeps
-  private readonly ls: LoopState
 
-  constructor(deps: CardPhaseDeps, ls: LoopState) {
+  constructor(deps: CardPhaseDeps) {
     this.d = deps
-    this.ls = ls
   }
 
   show(c: TickContext, frame: FrameData): void {
-    const { params, camera, scene, glide, followCentre, followMemory, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, focusAt, viewMinPx, startFlight, diveZoomOf, offScreenAt, selector, lookup, markers, closeUp } = this.d
-    const ls = this.ls
+    const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp } = this.d
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
@@ -54,31 +46,7 @@ export class CardPhase {
       if (selector.planet !== null && systemAlpha >= SYSTEM_PICK_ALPHA) {
         c.selected = markers.planetMarker(view, index, sysId, selector.planet.index, systemTime, selector.planet.moon).marker
       }
-      if (selection.following && !glide.active && !closeUp.glide.active) {
-        let tx = view.x[index]
-        let ty = view.y[index]
-        let key = `s${selection.id}`
-        let focus: Focus = { kind: 'star', id: frame.id[index] }
-        const body = selection.followsBody ? (closeUp.body ?? selector.bodyOfSelection()) : null
-        if (body !== null && lookup.focusWorld(body, view, systemTime, focusAt)) {
-          tx = focusAt.x
-          ty = focusAt.y
-          key = bodyKey(body)
-          focus = { kind: 'body', body }
-        }
-        if (followMemory.fresh(key) && offScreenAt(tx, ty)) {
-          followMemory.set(key)
-          startFlight({ from: ls.attached, to: focus, zoom: diveZoomOf(focus), arrive: 'follow', swap: null })
-        } else {
-          if (followMemory.fresh(key)) {
-            ls.followSpanMs = flightMs(panPathLength((Math.hypot(tx - camera.x, ty - camera.y) * camera.zoom) / viewMinPx()))
-            ls.transferUntil = at + ls.followSpanMs
-          }
-          followMemory.set(key)
-          followCentre.follow(key, tx, ty, camera, at, ls.followSpanMs)
-          ls.attached = focus
-        }
-      }
+      cam.followStar(at, view, index, frame.id[index], systemTime)
       closeUp.updateParentMarker()
       if (selector.planet !== null) {
         const planet = host.planets[selector.planet.index]
@@ -163,21 +131,8 @@ export class CardPhase {
         galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(galaxyWatch.chronicleView(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame))),
         galaxyWatch.sel.following,
       )
-      if (galaxyWatch.sel.following && !glide.active) {
-        const anchor = scene.borders.anchorOf(galaxyWatch.sel.uid)
-        const gx = anchor?.x ?? nearImage(galaxyNow.x, camera.x, frame?.period ?? 0)
-        const gy = anchor?.y ?? nearImage(galaxyNow.y, camera.y, frame?.period ?? 0)
-        const gKey = `g${galaxyWatch.sel.uid}`
-        const focus: Focus = { kind: 'galaxy', uid: galaxyWatch.sel.uid }
-        if (followCentre.following !== gKey && offScreenAt(gx, gy)) {
-          startFlight({ from: ls.attached, to: focus, zoom: diveZoomOf(focus), arrive: 'follow', swap: null })
-        } else {
-          if (followCentre.following !== gKey) {
-            ls.followSpanMs = flightMs(panPathLength((Math.hypot(gx - camera.x, gy - camera.y) * camera.zoom) / viewMinPx()))
-          }
-          followCentre.follow(gKey, gx, gy, camera, at, ls.followSpanMs)
-          ls.attached = focus
-        }
+      if (galaxyWatch.sel.following) {
+        cam.followGalaxy(at, galaxyWatch.sel.uid, galaxyNow.x, galaxyNow.y, frame.period)
       }
     } else if (selection.id !== null && status === 'absorbed') {
       card.showEnded(endedStatusText(selector.endingOfSelection()))

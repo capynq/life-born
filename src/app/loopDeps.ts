@@ -1,9 +1,7 @@
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook } from '../names/book'
 import type { BangFx } from '../render/bangFx'
-import { AttachCarry, Camera, FollowCentre, FollowMemory, ViewGlide, type FlyEnv, type Point2 } from '../render/camera'
-import type { ViewFraming } from '../render/framing'
-import type { Point } from '../render/planets'
+import { Camera } from '../render/camera'
 import type { HabitabilityCache, HabitableHold, OverlayPrefs, WorldCandidate } from '../render/planetOverlay'
 import type { Presenter } from '../render/present'
 import type { SceneRenderer } from '../render/scene'
@@ -38,13 +36,11 @@ import type { Naming } from './naming'
 import type { Opening } from './opening'
 import type { CrumbPort } from './ports'
 import type { SettingsUi } from './settingsWiring'
-import type { Focus, FlightJob } from './focus'
+import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
 import type { Markers } from './markers'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
-
-type Positions = { count: number; id?: ArrayLike<number>; x: ArrayLike<number>; y: ArrayLike<number> }
 
 /* Everything the frame loop's phases reach on the page: controllers by reference and the camera, selection and close-up routines still owned by main.ts. It is one flat port while those routines live in main; each phase names the slice it reads with `Pick`. */
 export interface LoopDeps {
@@ -57,12 +53,8 @@ export interface LoopDeps {
   camera: Camera
   scene: SceneRenderer
   presenter: Presenter
-  framing: ViewFraming
-  glide: ViewGlide
-  followCentre: FollowCentre
-  followMemory: FollowMemory
-  attachCarry: AttachCarry
   selection: Selection
+  cam: CameraControl
   closeUp: CloseUp
   selector: SelectionControl
   lookup: WorldLookup
@@ -105,25 +97,9 @@ export interface LoopDeps {
   speed: SpeedControl
   lag: SpeedLag
   crumbPort: CrumbPort
-  focusAt: Point
-  flyGoal: Point2
-  flyAnchor: Point2
   now: () => number
   darkMatter: () => boolean
   quiet: () => boolean
   selectGas: () => boolean
-  artMin: () => number
-  fitZoom: () => number
-  viewMinPx: () => number
-  flyEnv: () => FlyEnv
-  cancelMotion: () => void
-  startFlight: (next: FlightJob) => void
-  arrive: (done: FlightJob) => void
-  attachedKey: () => string
-  resolveFocus: (focus: Focus, view: Positions, systemTime: number, out: Point2) => boolean
-  followedFocus: () => Focus | null
-  diveZoomOf: (focus: Focus) => number
-  offScreenAt: (wx: number, wy: number) => boolean
-  glidingToward: (at: number) => boolean
   diveHint: () => void
 }
