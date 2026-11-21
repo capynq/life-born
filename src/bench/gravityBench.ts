@@ -214,4 +214,10 @@ export function formatGravityRows(rows: GravityRow[]): string {
   return lines.join('\n').trimEnd()
 }
 
-export type GravityMessage = { type: 'done'; rows: GravityRow[] } | { type: 'failed'; message: string }
+export const MISSING_BENCH_MESSAGE = 'No benchmark data in out/bench. Run `bun scripts/snapshot.ts` to create it.'
+
+export function benchResponseOk(ok: boolean, contentType: string | null): boolean {
+  return ok && (contentType ?? '').includes('json')
+}
+
+export type GravityMessage = { type: 'done'; rows: GravityRow[] } | { type: 'failed'; message: string; missing?: boolean }

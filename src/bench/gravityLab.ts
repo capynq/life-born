@@ -17,7 +17,7 @@ export function runGravityLab(): void {
     worker.terminate()
     const message = event.data
     if (message.type === 'failed') {
-      output.textContent = `gravity bench failed: ${message.message}`
+      output.textContent = message.missing === true ? message.message : `gravity bench failed: ${message.message}`
       document.title = 'gravity-failed'
       return
     }
