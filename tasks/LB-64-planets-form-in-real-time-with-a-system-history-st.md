@@ -23,4 +23,5 @@ The owner decided planets grow in real time from a disc, cheaply, with a visible
 ## Notes
 
 - Split out of LB-6 on 2026-11-21: with saves surviving updates (LB-4) each piece can land behind its own switch, off path bit-identical, and flip on its own.
-- A read-only probe runs first (2026-11-21).
+- Probe done (2026-11-21, tmp/planets-rt/probe.md). Every reader keys planets on the seeded slot index (bookmarks, names, feed, resume, close-up, habitable cache), so formation must keep the slot list and only change when each slot appears. 10 to 100 Myr is 3.6 to 36 game-s.
+- Plan: first a page-only, hash-neutral slice behind a switch, where each slot gets a seeded formation time after the star's birth (giants first, rocky later) and the strip shows forming then present. Then a sim-side per-star formation record fed by the birth neighbourhood (dust mass and sigma, binary regime, rocky share; metallicity once LB-63 lands), which needs LB-67 first.

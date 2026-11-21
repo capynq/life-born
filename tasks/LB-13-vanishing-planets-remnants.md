@@ -22,4 +22,6 @@ When a white dwarf explodes, or a neutron star collapses into a black hole, reti
 
 ## Notes
 
+- Probe correction (2026-11-21): neutron stars from star death carry no system record, so the collapse case loses nothing. The real silent loss is the white-dwarf explosion (explode: retireSystem then removeBody deletes the row).
+
 - Source: [plan checks](../docs/design/2026-11-21-plan-checks.md) Q1 (remnantLimits lines 78 to 79 and 93 to 94). The fix waits for LB-3.

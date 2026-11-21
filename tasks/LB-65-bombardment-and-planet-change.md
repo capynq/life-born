@@ -22,5 +22,7 @@ Planets should change realistically over time: impacts and comets (more often in
 
 ## Notes
 
+- The probe found no comet spawner in src: the 2026-11-18 decision (a seeded comet schedule, denser in young systems) was never built. scorchedAt is written but never read.
+
 - Split out of LB-6 on 2026-11-21: with saves surviving updates (LB-4) each piece can land behind its own switch, off path bit-identical, and flip on its own.
 - Decision: docs/decisions.md 2026-11-21 (planets change; life and metals can be lost).
