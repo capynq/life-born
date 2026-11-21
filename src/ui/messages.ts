@@ -80,6 +80,7 @@ export const MESSAGE_TEXT = {
   novaBurst: (n: number) => `${n} novae flare`,
   novaRepeat: (n: number) => `A white dwarf flares again · ${n} novae`,
   typeIa: () => 'A white dwarf ends in a Type Ia supernova · a standard candle',
+  remnantCollapsed: () => 'A neutron star grows past its limit and collapses into a black hole',
   tidalDisruption: (galaxy?: string) => (galaxy === undefined ? 'A black hole tears a star apart' : `A black hole tears a star apart in ${galaxy}`),
   pairBroken: () => 'A binary pair comes apart',
   pairBursts: (n: number) => `${n} binary pairs come apart`,

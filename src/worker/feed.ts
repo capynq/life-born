@@ -18,6 +18,7 @@ export const FEED_TYPES = [
   'holesMerged',
   'compactAbsorbed',
   'quasarWind',
+  'remnantCollapsed',
 ] as const
 
 export type FeedType = (typeof FEED_TYPES)[number]
@@ -51,6 +52,9 @@ export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number
         out.push({ type: 'quasarWind', time: event.time, subjectId: event.holeId, otherId: NO_ID, x: event.x, y: event.y, value: event.mass, extra: { meals: event.meals } })
         break
       }
+      case 'remnantCollapsed':
+        out.push({ type: 'remnantCollapsed', time: event.time, subjectId: event.newId, otherId: event.id, x: event.x, y: event.y, value: event.mass })
+        break
       case 'starBorn':
         out.push({ type: 'starBorn', time: event.time, subjectId: event.id, otherId: NO_ID, x: event.x, y: event.y, value: event.mass })
         break

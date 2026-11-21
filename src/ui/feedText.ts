@@ -119,6 +119,8 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
       return { text: namedStory(r, 'flares as a nova', say('nova').text), subject: starSubject(r.subjectId), burst: 'nova' }
     case 'typeIa':
       return { text: namedStory(r, 'ends in a Type Ia supernova', say('typeIa').text), subject: starSubject(r.subjectId) }
+    case 'remnantCollapsed':
+      return { text: say('remnantCollapsed').text, subject: starSubject(r.subjectId) }
     case 'pairBroken':
       return { text: namedStory(r, 'comes apart from its partner', say('pairBroken').text), subject: starSubject(r.subjectId), burst: 'pair' }
     case 'haloEncounter':

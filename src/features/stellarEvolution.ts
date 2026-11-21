@@ -5,7 +5,9 @@ import type { System } from '../engine/systems'
 import { Flag, Kind, radiusFor } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { emitEjecta } from './dustCap'
+import { galaxyA } from './galaxyA'
 import { noteBinaryCount, noteDeath, noteStarExit, noteStellarHole, type DeathEnd } from './starLedger'
+import { remnantLedger, ventToHalo } from './remnantLimits'
 import { fuelOf, FUEL_COMPONENT, setFuel } from './stellarFuel'
 import { captureHost, noteStarDeath, retireSystem, type HostState } from './planetSystems'
 import {
@@ -178,7 +180,12 @@ function collapse(region: Region, id: number): void {
 
   const remnant = bodies.indexOf(remnantId)
   const leftover = settleEnvelope(region, remnant, ejecta.remnantMass, vx, vy, ejecta.emittedMass)
-  bodies.mass[remnant] += leftover
+  if (galaxyA(region) && outcome.kind !== Kind.BlackHole) {
+    ventToHalo(region, x, y, leftover)
+    remnantLedger(region).birthVented += leftover
+  } else {
+    bodies.mass[remnant] += leftover
+  }
   bodies.radius[remnant] = radiusFor(outcome.kind, bodies.mass[remnant])
   bodies.seed[remnant] = hash32(region.seed, remnantId)
   region.markAccelDirty()

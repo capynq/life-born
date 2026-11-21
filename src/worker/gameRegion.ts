@@ -18,6 +18,7 @@ import { GALAXY_A_ID } from '../features/galaxyA'
 import type { GalaxyModel } from '../save/format'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { smbhFeature } from '../features/smbh'
+import { remnantLimitsFeature } from '../features/remnantLimits'
 import { planetSystemsFeature } from '../features/planetSystems'
 import { Region } from '../engine/region'
 import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
@@ -48,7 +49,7 @@ function capFeatureSlot(): Feature[] {
 
 /* The expanding periodic box: always the tree, no block steps, analytic halos and the central cap with quasar feedback on; no wall, no dark-energy push and no inflow, since a closed box has nowhere to inflow from. The fate picks its a(t). */
 function cosmosFeatures(fate: Fate): Feature[] {
-  return [cosmosBangFeature, createCosmosFeature(fate), ...haloFeatureSlot(), pressureFeature, collisionsFeature, dustCapFeature, accretionFeature, coolingFeature, starFormationFeature, discStarFormationFeature]
+  return [cosmosBangFeature, createCosmosFeature(fate), ...haloFeatureSlot(), pressureFeature, collisionsFeature, dustCapFeature, accretionFeature, coolingFeature, starFormationFeature, discStarFormationFeature, ...(STELLAR.enabled ? [remnantLimitsFeature] : [])]
 }
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
