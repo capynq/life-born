@@ -38,12 +38,15 @@ The order matters for three reasons:
 20. `DrawPhase.compose`: every tick. Calls `closeUp.beginFrame`. Sets `ctx.closeScene`. Calls `cam.touch` when the camera signature changes. Sets `ctx.darkLine`, `ctx.cosmicOn`, and the first-light state. Builds `ctx.sceneState`.
 21. `DrawPhase.mark`: every tick. Calls `cam.mark`, which calls `AttachCarry.mark` and sets `focusScreen`.
 22. `DrawPhase.draw`: every tick. Sets `scene.freeBoxes`, calls `scene.draw`, then `closeUp.noteShown`. Dev-only draw timing.
-23. `DrawPhase.labels`: every tick. Updates system labels, galaxy labels, and planet-visibility and pair toasts.
+23. `DrawPhase.labels`: every tick. Updates system labels, galaxy labels, the edge markers (`GalaxyEdges.update`, off-screen galaxies, hidden before the bang, in a close-up and on the end screen), the galaxy finder rows (`GalaxyFinder.refresh`, while the list is open, every 500 ms), and planet-visibility and pair toasts.
 24. `DrawPhase.present`: every tick. Calls `presenter.present`.
 25. `HudPhase.update`: every tick. Calls `updateHud` with the stats, counts and controls.
 26. `HudPhase.after`: every tick. Hints, title card, breadcrumb, milestones, fate picker visibility.
+27. `DirectorPhase.step`: every tick, last. Reads the gate (no frame, pre-bang, paused, a panel open, the close-up, the end screen) and the follow state, then `IdleTour.tick`, which may start a tour flight. The flight is first applied by the next tick's camera step, as with any input between ticks.
 
 Then `FrameLoop.step` schedules the next tick.
+
+Input between ticks (`IdleTour`'s window listeners, capture phase, passive) only records the time and cancels a tour flight. It never stops propagation, so the first input still does its own job.
 
 ## 3. TickContext fields
 

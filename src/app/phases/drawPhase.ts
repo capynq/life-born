@@ -24,6 +24,8 @@ import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
+import type { GalaxyEdges } from '../galaxyEdges'
+import type { GalaxyFinder } from '../galaxyFinder'
 
 const DRAW_SAMPLE_LIMIT = 600
 
@@ -54,6 +56,8 @@ export interface DrawPhaseDeps {
   lookup: WorldLookup
   closeUp: CloseUp
   flags: Pick<PageFlags, 'darkMatter'>
+  edges: Pick<GalaxyEdges, 'update'>
+  finder: Pick<GalaxyFinder, 'refresh'>
 }
 
 export class DrawPhase {
@@ -140,9 +144,11 @@ export class DrawPhase {
   }
 
   labels(c: TickContext): void {
-    const { client, camera, scene, toasts, galaxies, galaxyWatch, galaxyLabels, systemLabels, toastPolicy, planetToasts } = this.d
-    const { at, galaxiesImaged } = c
+    const { client, camera, scene, toasts, galaxies, galaxyWatch, galaxyLabels, systemLabels, toastPolicy, planetToasts, edges, finder, closeUp, opening } = this.d
+    const { at, galaxiesImaged, frame } = c
     systemLabels.update(scene.systemLabels)
+    edges.update(frame?.period ?? null, frame === null || frame.epoch === 'singularity' || closeUp.stop() !== 'system' || closeUp.traveling || opening.end.isOpen, at)
+    finder.refresh(at, frame)
     const farGlows = starLodAlpha(camera.zoom, farZoomOf(galaxies.list)) < 1
     galaxyLabels.update(layoutGalaxyLabels(galaxiesImaged, camera, galaxyWatch.labelList, scene.borders, galaxyWatch.sel?.uid ?? null, galaxyWatch.avoid(at), farGlows), galaxyWatch.sel?.uid ?? null)
     toasts.push(planetToasts.observe(scene.systemVisibility))

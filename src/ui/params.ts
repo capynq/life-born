@@ -40,6 +40,11 @@ export function parseParams(search: string, randomSeed: () => number): Params {
   return { seed, autobang, speed, lab: query.get('lab'), debug }
 }
 
+export function directorParam(search: string): boolean {
+  const raw = new URLSearchParams(search).get('director')
+  return raw !== '0' && raw !== 'false'
+}
+
 export function withSeed(search: string, seed: number): string {
   const query = new URLSearchParams(search)
   query.set('seed', String(seed))

@@ -9,6 +9,7 @@ import type { Hud } from '../ui/hud'
 import type { Milestones } from '../ui/milestones'
 import type { Onboarding } from '../ui/onboarding'
 import type { FloatingPanels } from '../ui/panels'
+import type { GalaxyList } from '../ui/galaxyList'
 import type { SettingsPanel } from '../ui/settings'
 import type { SpeedControl } from '../ui/speed'
 import type { Toasts } from '../ui/toasts'
@@ -46,13 +47,14 @@ export interface ActionDeps {
   yourStars: Pick<YourStars, 'reveal'>
   help: Pick<HelpOverlay, 'isOpen'>
   calendar: Pick<CosmicCalendar, 'isOpen'>
+  galaxyList: Pick<GalaxyList, 'isOpen'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
 }
 
 /* One entry per action. The record type makes a missing action a compile error. */
 export function buildActions(d: ActionDeps): Record<Action, () => void> {
-  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, yourStars, help, calendar, now } = d
+  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, yourStars, help, calendar, galaxyList, now } = d
   const speedChanged = (): void => {
     syncSpeed()
     onboarding.notify('speedChanged', now())
@@ -117,6 +119,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
     calendar: () => {
       floating.toggle('calendar')
     },
+    galaxies: () => {
+      floating.toggle('galaxies')
+    },
     yourStars: () => {
       if (!feed.isOpen) {
         floating.toggle('log')
@@ -147,7 +152,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       }
     },
     deselect: () => {
-      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: calendar.isOpen, logOpen: feed.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' })) {
+      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: calendar.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' })) {
         case 'closeSettings':
           floating.close('settings')
           break
@@ -162,6 +167,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
           break
         case 'closeLog':
           floating.close('log')
+          break
+        case 'closeGalaxies':
+          floating.close('galaxies')
           break
         case 'leaveCloseUp':
           closeUp.leaveTo('system')

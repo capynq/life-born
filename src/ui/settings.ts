@@ -16,6 +16,7 @@ export interface Settings {
   autosave?: boolean
   nebulae?: NebulaeLevel
   selectGas?: boolean
+  director?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto', clouds: true, quiet: false }
@@ -51,6 +52,8 @@ const MOTION_LABELS: Record<MotionSetting, string> = { auto: 'System', on: 'Yes'
 const NEBULAE_HELP = 'How strong the see-through haze of gas and nebulae looks'
 const SELECT_GAS_HELP = 'On lets you hover and click gas clouds; off lets clicks pass through them'
 const COPY_LINK_HELP = 'Copies a link that reopens this exact universe'
+const DIRECTOR_TIP = 'Idle tour · after 30 s with no input the view flies to galaxies and habitable worlds on its own; any input takes over'
+const DIRECTOR_HELP = 'Off keeps the view still while nothing happens'
 const NOTE_HOLD_MS = 2000
 const NOTE_FADE_MS = 400
 const COPY_NOTE_MS = 1500
@@ -70,6 +73,7 @@ export function parseSettings(raw: string | null): Settings {
       ...(typeof data?.autosave === 'boolean' ? { autosave: data.autosave } : {}),
       ...(isNebulae(data?.nebulae) && data.nebulae !== DEFAULT_NEBULAE ? { nebulae: data.nebulae } : {}),
       ...(data?.selectGas === true ? { selectGas: true } : {}),
+      ...(data?.director === false ? { director: false } : {}),
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -92,6 +96,9 @@ export function updateSettings(store: KeyValueStorage, patch: Partial<Settings>)
   if (next.selectGas !== true) {
     delete next.selectGas
   }
+  if (next.director !== false) {
+    delete next.director
+  }
   saveSettings(store, next)
   return next
 }
@@ -102,6 +109,10 @@ export function nebulaeOf(settings: Settings): NebulaeLevel {
 
 export function selectGasOf(settings: Settings): boolean {
   return settings.selectGas === true
+}
+
+export function directorOf(settings: Settings): boolean {
+  return settings.director !== false
 }
 
 function isNebulae(value: unknown): value is NebulaeLevel {
@@ -290,8 +301,9 @@ export class SettingsPanel {
     if (this.quiet !== null) {
       comfort.push(this.quietRow(this.quiet))
     }
+    comfort.push(this.onOffRow('Idle tour', directorOf(this.settings), (on) => this.setSetting({ director: on }), DIRECTOR_TIP, DIRECTOR_HELP))
     const saves = this.saves !== null ? [this.autosaveRow(this.saves)] : []
-    const advanced = [this.selectGasRow(), this.row('Stats', stats)]
+    const advanced = [this.onOffRow('Select gas clouds', selectGasOf(this.settings), (on) => this.setSetting({ selectGas: on }), SELECT_GAS_TIP, SELECT_GAS_HELP), this.row('Stats', stats)]
     this.panel.replaceChildren(
       head,
       ...this.group('Look', look),
@@ -355,23 +367,22 @@ export class SettingsPanel {
     return wrap
   }
 
-  private selectGasRow(): HTMLElement {
-    const on = selectGasOf(this.settings)
+  private onOffRow(label: string, on: boolean, set: (value: boolean) => void, tip: string, help: string): HTMLElement {
     const group = this.segments([
-      ['Off', !on, () => this.setSelectGas(false)],
-      ['On', on, () => this.setSelectGas(true)],
+      ['Off', !on, () => set(false)],
+      ['On', on, () => set(true)],
     ])
     if (this.tips !== null) {
       for (const button of group.querySelectorAll<HTMLElement>('button')) {
-        button.dataset.tip = SELECT_GAS_TIP
+        button.dataset.tip = tip
         attachElementTip(this.tips, button)
       }
     }
-    return this.row('Select gas clouds', group, SELECT_GAS_HELP)
+    return this.row(label, group, help)
   }
 
-  private setSelectGas(on: boolean): void {
-    this.settings = updateSettings(this.store, { selectGas: on })
+  private setSetting(patch: Partial<Settings>): void {
+    this.settings = updateSettings(this.store, patch)
     this.onChange?.(this.current)
     this.render()
   }

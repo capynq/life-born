@@ -25,6 +25,7 @@ export type Action =
   | 'quiet'
   | 'yourStars'
   | 'calendar'
+  | 'galaxies'
 
 export interface ActionLabel {
   label: string
@@ -43,6 +44,7 @@ export function closeButtonFor(stop: Stop): CloseButton {
 export interface EscapeState {
   helpOpen: boolean
   logOpen: boolean
+  galaxiesOpen?: boolean
   following: boolean
   settingsOpen?: boolean
   uiHidden?: boolean
@@ -56,6 +58,7 @@ export type EscapeStep =
   | 'closeHelp'
   | 'closeCalendar'
   | 'closeLog'
+  | 'closeGalaxies'
   | 'leaveCloseUp'
   | 'stopFollowing'
   | 'deselect'
@@ -75,6 +78,9 @@ export function escapeStep(state: EscapeState): EscapeStep {
   }
   if (state.logOpen) {
     return 'closeLog'
+  }
+  if (state.galaxiesOpen) {
+    return 'closeGalaxies'
   }
   if (state.closeUp) {
     return 'leaveCloseUp'
@@ -130,6 +136,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['Y', 'yourStars'],
   ['t', 'calendar'],
   ['T', 'calendar'],
+  ['g', 'galaxies'],
+  ['G', 'galaxies'],
 ])
 
 export function actionForKey(key: string): Action | null {
@@ -161,4 +169,5 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   quiet: { label: 'Quiet · no pop-ups', hotkey: 'Q' },
   yourStars: { label: 'Your stars', hotkey: 'Y' },
   calendar: { label: 'Cosmic calendar', hotkey: 'T' },
+  galaxies: { label: 'Galaxy finder', hotkey: 'G' },
 }

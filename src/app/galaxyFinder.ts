@@ -1,0 +1,69 @@
+import type { Galaxy } from '../galaxies/tracker'
+import type { Camera } from '../render/camera'
+import { galaxyRows, GalaxyList, GALAXY_LIST_REFRESH_MS } from '../ui/galaxyList'
+import type { FrameData } from '../worker/protocol'
+import { galaxyWorldInto, isOffScreen, type AnchorOf, type Point2D } from './galaxyEdges'
+import type { Focus } from './focus'
+
+export interface GalaxyFinderDeps {
+  camera: Camera
+  galaxies: { readonly list: readonly Galaxy[] }
+  anchorOf: AnchorOf
+  selector: { selectGalaxy(uid: number): void }
+  cam: { tourTo(to: Focus, zoom?: number): void }
+}
+
+export function hereUid(galaxies: readonly Galaxy[], camera: Camera, period: number, anchorOf: AnchorOf, point: Point2D): number | null {
+  let best: number | null = null
+  let bestDistance = Number.POSITIVE_INFINITY
+  for (const g of galaxies) {
+    if (g.established === false) {
+      continue
+    }
+    galaxyWorldInto(g, camera, period, anchorOf, point)
+    const sx = camera.worldToScreenX(point.x)
+    const sy = camera.worldToScreenY(point.y)
+    if (isOffScreen(sx, sy, camera.viewW, camera.viewH)) {
+      continue
+    }
+    const distance = Math.hypot(sx - camera.viewW / 2, sy - camera.viewH / 2)
+    if (distance < bestDistance) {
+      bestDistance = distance
+      best = g.uid
+    }
+  }
+  return best
+}
+
+export class GalaxyFinder {
+  readonly panel: GalaxyList
+  private readonly d: GalaxyFinderDeps
+  private readonly point: Point2D = { x: 0, y: 0 }
+  private nextAt = Number.NEGATIVE_INFINITY
+
+  constructor(parent: HTMLElement, deps: GalaxyFinderDeps) {
+    this.d = deps
+    this.panel = new GalaxyList(parent, (uid) => {
+      this.visit(uid)
+    })
+  }
+
+  refresh(at: number, frame: FrameData | null): void {
+    if (!this.panel.isOpen || at < this.nextAt) {
+      return
+    }
+    this.nextAt = at + GALAXY_LIST_REFRESH_MS
+    const { camera, galaxies, anchorOf } = this.d
+    const here = frame === null ? null : hereUid(galaxies.list, camera, frame.period, anchorOf, this.point)
+    this.panel.update(galaxyRows(galaxies.list, here))
+  }
+
+  visit(uid: number): void {
+    this.d.selector.selectGalaxy(uid)
+    this.fly(uid)
+  }
+
+  fly(uid: number): void {
+    this.d.cam.tourTo({ kind: 'galaxy', uid })
+  }
+}

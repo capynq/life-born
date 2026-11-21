@@ -218,7 +218,7 @@ try {
     if (message.type() === 'error') consoleErrors.push(message.text())
   })
 
-  await page.goto(`${base}/?seed=${SEED}&resume=0`, { waitUntil: 'load' })
+  await page.goto(`${base}/?seed=${SEED}&resume=0&director=0`, { waitUntil: 'load' })
   await page.waitForFunction(() => Boolean((window as unknown as Win).__lifeborn), undefined, { timeout: TIMEOUT })
   const pre = await page.evaluate(() => ({
     hint: document.querySelector('.hint-text')?.textContent?.trim() ?? null,
@@ -357,7 +357,7 @@ try {
   )
   record('save', { saved: true })
 
-  await page.goto(`${base}/?seed=${SEED}`, { waitUntil: 'load' })
+  await page.goto(`${base}/?seed=${SEED}&director=0`, { waitUntil: 'load' })
   await page.waitForSelector('.welcome-panel', { timeout: TIMEOUT })
   const welcome = await page.evaluate(() => ({
     heading: document.querySelector('.welcome-panel .title')?.textContent ?? '',
@@ -382,7 +382,7 @@ try {
   record('errors', { pageErrors, consoleErrors })
 
   const errorMarks = { page: pageErrors.length, console: consoleErrors.length }
-  await page.goto(`${base}/?seed=${SEED}&resume=0`, { waitUntil: 'load' })
+  await page.goto(`${base}/?seed=${SEED}&resume=0&director=0`, { waitUntil: 'load' })
   await page.waitForFunction(() => Boolean((window as unknown as Win).__lifeborn), undefined, { timeout: TIMEOUT })
   await page.evaluate(watchToasts)
   await page.waitForFunction(() => (window as unknown as Win).__lifeborn.frame() !== null, undefined, { timeout: TIMEOUT })

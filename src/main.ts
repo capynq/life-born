@@ -14,7 +14,7 @@ import { crumbAct, pushSpeed } from './app/hudWiring'
 import { requireCanvas, requireElement } from './ui/dom'
 import { HabitabilityCache, HabitableHold, OverlayPrefs, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { reducedMotion } from './ui/motion'
-import { loadSettings, nebulaeOf } from './ui/settings'
+import { directorOf, loadSettings, nebulaeOf } from './ui/settings'
 import { SettingsUi } from './app/settingsWiring'
 import { pairAt } from './systems/pairDisplay'
 import { CosmicCalendar, pickCalendarEntry } from './ui/calendar'
@@ -63,6 +63,7 @@ import { NextWorld } from './app/nextWorld'
 import { FeedFocus } from './app/feedFocus'
 import { CloseUp } from './app/closeUp'
 import { SelectionControl } from './app/selectionControl'
+import { wireGalaxyTour } from './app/galaxyTourWiring'
 
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 
@@ -329,6 +330,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     now,
   })
   const nextWorld = new NextWorld({ client, camera, habitability, toasts, selector, lookup, cam, closeUp, now })
+  const galaxyTour = wireGalaxyTour({ ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
   const feedFocus = new FeedFocus({ feedWorld, names, selector, lookup, cam })
   const settingsUi = new SettingsUi({
     ui,
@@ -348,6 +350,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
     applied: (settings) => {
       scene.cloudLevel = nebulaeOf(settings)
+      galaxyTour.tour.setSetting(directorOf(settings))
       flags.applySettings(settings)
     },
   })
@@ -365,7 +368,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam })
 
   const hudBoxes = new HudBoxes(ui)
-  const floating = new FloatingPanels({ help, calendar, log: feed, settings: settingsPanel }, () => tips.clear())
+  const floating = new FloatingPanels({ help, calendar, log: feed, settings: settingsPanel, galaxies: galaxyTour.finder.panel }, () => tips.clear())
   const resize = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight)
     scene.resize(size.artW, size.artH)
@@ -403,6 +406,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     yourStars,
     help,
     calendar,
+    galaxyList: galaxyTour.finder.panel,
     zoomBy: (ax, ay, factor) => {
       input.zoomBy(ax, ay, factor)
     },
@@ -468,6 +472,8 @@ function start(plan: BootPlan, env: StartEnv): void {
       now,
       input,
       flags,
+      ...galaxyTour,
+      floating, help,
     },
   )
   if (import.meta.env.DEV) {

@@ -338,6 +338,10 @@ export class CameraControl implements FlightLink {
     this.followMemory.set(target.kind === 'galaxy' ? this.followMemory.key : focusKeyOf(target))
   }
 
+  tourTo(to: Focus, zoom: number = this.focus.diveZoomOf(to)): void {
+    this.startFlight({ from: this.attachedNow(), to, zoom, arrive: 'place', swap: null })
+  }
+
   flyToSelection(zoom?: number): void {
     const to = this.d.selector.focusOf()
     if (to === null) {

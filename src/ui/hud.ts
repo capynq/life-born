@@ -164,6 +164,8 @@ export class Hud {
     this.moons = element('line')
     this.rogues = element('line')
     this.galaxies = element('line')
+    this.galaxies.classList.add('is-link')
+    this.galaxies.dataset.tip = 'Show galaxies · G'
     this.speed = element('line')
     this.perf = element('line')
     this.dark = element('line')
@@ -202,6 +204,10 @@ export class Hud {
       panel.insertBefore(this.space, this.speed)
     }
     root.append(panel)
+  }
+
+  get galaxyLine(): HTMLElement {
+    return this.galaxies
   }
 
   get scaleElement(): HTMLElement | null {

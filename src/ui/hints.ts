@@ -5,6 +5,8 @@ export class Hints {
   private readonly root: HTMLDivElement
   private readonly text: HTMLSpanElement
   private shown: string | null = null
+  private line: HintLine | null = null
+  private held = false
 
   constructor(parent: HTMLElement, onSkip: () => void) {
     this.root = element('div', 'hint')
@@ -20,6 +22,17 @@ export class Hints {
   }
 
   show(line: HintLine | null): void {
+    this.line = line
+    this.render()
+  }
+
+  hold(on: boolean): void {
+    this.held = on
+    this.render()
+  }
+
+  private render(): void {
+    const line = this.held ? null : this.line
     const key = line === null ? null : `${line.prompt ? 'p' : 's'}${line.text}`
     if (key === this.shown) {
       return

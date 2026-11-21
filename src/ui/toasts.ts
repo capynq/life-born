@@ -69,6 +69,7 @@ export class Toasts {
     const { item, evicted } = this.stack.add(kind, text)
     const node = element('div', 'toast', text)
     if (onClick !== undefined) {
+      node.classList.add('is-action')
       node.style.cursor = 'pointer'
       node.addEventListener('click', onClick)
     }

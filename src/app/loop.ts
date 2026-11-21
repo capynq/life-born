@@ -2,6 +2,7 @@ import { TickContext } from './tickContext'
 import { CameraPhase, type CameraPhaseDeps } from './phases/cameraPhase'
 import { CardPhase, type CardPhaseDeps } from './phases/cardPhase'
 import { CensusPhase, type CensusPhaseDeps } from './phases/censusPhase'
+import { DirectorPhase, type DirectorPhaseDeps } from './phases/directorPhase'
 import { DrawPhase, type DrawPhaseDeps } from './phases/drawPhase'
 import { EventsPhase, type EventsPhaseDeps } from './phases/eventsPhase'
 import { GalaxyPhase, type GalaxyPhaseDeps } from './phases/galaxyPhase'
@@ -13,7 +14,7 @@ import { ViewPhase, type ViewPhaseDeps } from './phases/viewPhase'
 const FPS_SMOOTHING = 0.1
 
 /* What the loop is built from: each phase names its own slice, and this is the union of them. */
-export type FramePorts = CameraPhaseDeps & CardPhaseDeps & CensusPhaseDeps & DrawPhaseDeps & EventsPhaseDeps & GalaxyPhaseDeps & HoverPhaseDeps & HudPhaseDeps & SelectionPhaseDeps & ViewPhaseDeps & { now: () => number }
+export type FramePorts = CameraPhaseDeps & CardPhaseDeps & CensusPhaseDeps & DirectorPhaseDeps & DrawPhaseDeps & EventsPhaseDeps & GalaxyPhaseDeps & HoverPhaseDeps & HudPhaseDeps & SelectionPhaseDeps & ViewPhaseDeps & { now: () => number }
 
 /* The per-frame orchestrator. Each call below is one step of the documented tick order (tick-order.md, T0 to T27); the steps hand values on through the one TickContext and must not be merged or reordered. */
 export class FrameLoop {
@@ -29,6 +30,7 @@ export class FrameLoop {
   private readonly hover: HoverPhase
   private readonly draw: DrawPhase
   private readonly hud: HudPhase
+  private readonly director: DirectorPhase
 
   constructor(deps: FramePorts) {
     this.now = deps.now
@@ -42,6 +44,7 @@ export class FrameLoop {
     this.hover = new HoverPhase(deps)
     this.draw = new DrawPhase(deps)
     this.hud = new HudPhase(deps)
+    this.director = new DirectorPhase(deps)
   }
 
   start(): void {
@@ -85,6 +88,7 @@ export class FrameLoop {
     this.draw.present()
     this.hud.update(c)
     this.hud.after(c)
+    this.director.step(c)
     requestAnimationFrame(this.step)
   }
 

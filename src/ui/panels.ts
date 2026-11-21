@@ -1,4 +1,4 @@
-export const FLOATING_IDS = ['help', 'calendar', 'log', 'settings'] as const
+export const FLOATING_IDS = ['help', 'calendar', 'log', 'settings', 'galaxies'] as const
 
 export type FloatingId = (typeof FLOATING_IDS)[number]
 
@@ -13,6 +13,10 @@ export class FloatingPanels {
     private readonly panels: Record<FloatingId, FloatingPanel>,
     private readonly clearTips: () => void,
   ) {}
+
+  get anyOpen(): boolean {
+    return FLOATING_IDS.some((id) => this.panels[id].isOpen)
+  }
 
   toggle(id: FloatingId): boolean {
     const panel = this.panels[id]

@@ -2,7 +2,7 @@ import { SMBH } from '../config'
 import type { SimEvent } from '../engine/events'
 import { followHeir } from '../galaxies/follow'
 import { centralHoleFacts, type CentralHoleFacts } from '../galaxies/centralHole'
-import { GalaxyChronicle, chronicleRows, restoredChronicle, type ChronicleView, type ChronicleWind, type GalaxyChronicleState, type HoleOf } from '../galaxies/chronicle'
+import { GalaxyChronicle, chronicleRows, restoredChronicle, type ChronicleEntry, type ChronicleView, type ChronicleWind, type GalaxyChronicleState, type HoleOf } from '../galaxies/chronicle'
 import { HaloPairs, type HaloPairsState } from '../galaxies/haloPairs'
 import { HeartTitles, type HeartTitlesState } from '../galaxies/heartLatch'
 import { HOLE_CAPPED, haloHintsOf, haloRowsOf, isCentralHoleState, type HaloRow } from '../galaxies/haloRows'
@@ -21,6 +21,7 @@ import type { GalaxyWatchPort } from './ports'
 
 const WIND_BUFFER = 256
 const AVOID_REFRESH_MS = 500
+const NOTE_BUFFER = 16
 export const MISS_GRACE_MS = 500
 
 export interface GalaxySel {
@@ -75,6 +76,8 @@ export class GalaxyWatch {
   private selection: GalaxySel | null = null
   private current: LiveGalaxy | null = null
   private starHold: { starId: number; hold: GalaxyHold | null } | null = null
+  private notes: { uid: number; time: number }[] = []
+  private newestBorn: number | null = null
 
   constructor(deps: GalaxyWatchDeps) {
     this.deps = deps
@@ -168,9 +171,31 @@ export class GalaxyWatch {
     port.feedGalaxies(galaxyEvents)
     const entries = this.chronicle.observe(frame.time, chronicleRows(this.tracker.list, (uid) => this.holeOfCovering(uid, haloRows)), observed, this.winds)
     this.winds = []
+    this.noteEntries(entries)
     this.chronicleRev++
     port.feedChronicle(entries)
     port.toast(this.firsts.observe(entries, at))
+  }
+
+  notableUids(simTime: number, windowS: number): number[] {
+    return this.notes.filter((n) => simTime - n.time <= windowS).reverse().map((n) => n.uid)
+  }
+
+  youngestUid(): number | null {
+    return this.newestBorn
+  }
+
+  private noteEntries(entries: readonly ChronicleEntry[]): void {
+    for (const entry of entries) {
+      if (entry.kind === 'born') {
+        this.newestBorn = entry.uid
+      } else if (entry.kind === 'merge' || entry.kind === 'burst' || (entry.kind === 'core' && entry.awake)) {
+        this.notes.push({ uid: entry.uid, time: entry.time })
+        if (this.notes.length > NOTE_BUFFER) {
+          this.notes.shift()
+        }
+      }
+    }
   }
 
   track(frame: FrameData | null, at: number): GalaxyTrack {
