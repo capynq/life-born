@@ -119,6 +119,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - **Pre-flip saves move to galaxy A.** `RULES_VERSION` 2: `migrations[1]` maps a rules-1 (or unversioned) record's galaxy `classic` to `a`, and its key stays the same. A classic save made after the flip keeps galaxy `classic`.
 - **Old saves must keep loading.** `tests/fixtures/save-f4c5694.v8.gz` (10 game-s, no stars) and `tests/fixtures/save-0d09c47.v8.gz` (600 game-s, with stars, planet systems, names and saved bodies, made by `scripts/make-save-fixture.ts`) stand for older saves: never regenerate either. `tests/save-tolerant.test.ts` loads and steps both on every build.
 - **Determinism is for development and tests.** The live game may depend on where the player looks when that buys gameplay or speed, but every such path needs a deterministic test mode that the goldens use.
+- **Determinism holds within one JavaScript engine.** Bun (JavaScriptCore) and Chrome (V8) round `Math.exp`, `pow`, `sin`, `cos` and `log` differently in the last bits, so the same seed drifts apart between bun and a browser, or between browsers. The goldens pin bun. To compare a headless run with the page, use the same engine, or compare only early steps.
 - **UI and render pins.**
   - `tests/cosmos-opening.test.ts` pins FNV hashes of `CONTROLS` and `LEGEND` (`src/ui/help.ts`), and `tests/help-dialog.test.ts` pins their counts.
   - Pixel checksums live in `cosmos-opening`, `cosmos-render`, `zoom-lod` and `cosmos-fate-ui`.
