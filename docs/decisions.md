@@ -4,6 +4,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-11-21
 
+- **Old saves need no special care; they move to galaxy model A too.** A classic universe loaded under A explodes every white dwarf over A's cap in its first half-second (81 of 209 at 2 sim-hours, seed 2), and that is fine. Owner: "don't care about old saves, we developing it locally and nobody care of it, so it's ok use new Galaxy Model A". Old saves must still load (the fixture tests stay); a rough first load after a rules change is acceptable.
 - **Galaxy model A is accepted, and the births gate is retired.** A passed every re-check except new stars born per 10-minute window, which missed at all three seeds. The base keeps destroying and re-forming its own stars early (seed 1, 60 to 180 min: 2,615 born and 2,301 destroyed, against A's 1,687 and 1,193, with both holding about 2,000 stars) and dissolves late, so it is not a fair baseline. A becomes the default in the physics batch, with today's model behind a switch. Report: [galaxy A re-gate](design/2026-11-21-galaxy-a-regate.md).
 - **Share links are obsolete.** The Copy link button goes. Save files (export and import) replace it. Why: the owner said sharing links is "kinda obsolete".
 - **Reproducibility is for development and tests.** The sim stays deterministic for goldens, exact resume and refactor safety. The live game may depend on where you look when that buys gameplay or speed, as long as a deterministic test mode exists.

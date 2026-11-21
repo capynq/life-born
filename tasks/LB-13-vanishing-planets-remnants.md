@@ -26,3 +26,4 @@ When a white dwarf explodes, or a neutron star collapses into a black hole, reti
 
 - Source: [plan checks](../docs/design/2026-11-21-plan-checks.md) Q1 (remnantLimits lines 78 to 79 and 93 to 94). The fix waits for LB-3.
 - Landed as 3d812f0. The white-dwarf explosion now releases planets like a pair supernova (rogue or destroyed, each with a planetStripped row). The neutron-star collapse case was dead code: no path gives a neutron star a system record. No golden moved; galaxy-a-resume stays 672e401fb5117eb3.
+- Real-play check (LB-61 step 0): a mature classic snapshot loaded under A exploded 83 planet-bearing white dwarfs, and all 83 released their planets through the new path (planetStripped, cause supernova).

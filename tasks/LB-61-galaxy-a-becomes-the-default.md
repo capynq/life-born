@@ -25,3 +25,13 @@ The owner accepted galaxy model A (docs/decisions.md, 2026-11-21). It is built b
 
 - Split out of LB-6 on 2026-11-21: with saves surviving updates (LB-4) each piece can land behind its own switch, off path bit-identical, and flip on its own.
 - Sources: [galaxy A re-gate](../docs/design/2026-11-21-galaxy-a-regate.md); LB-3; LB-13 must land first.
+- Step 0 (tmp/lb61/step0.md):
+  - On resume the host is built from record.options, and stored options always carry galaxy, so old saves would stay classic unless migrated.
+  - A mature classic universe loaded under A explodes every white dwarf over the cap in its first sweep: 81 of 209 at 7,200 s and 137 of 259 at 10,800 s, all of them planet hosts.
+- Owner (2026-11-21): old saves move to A too, and the burst is fine. Plan:
+  - flip the defaults (boot.ts, optionsFromSearch, gameRegion);
+  - RULES_VERSION 2, with migrations[1] mapping galaxy 'classic' to 'a' for records saved before the flip;
+  - a classic universe saved after the flip stays classic;
+  - make the fixture's ended-ref assertion rule-independent;
+  - re-pin and list every pin;
+  - recheck field share and retention with the 3-run tracker.
