@@ -2,12 +2,12 @@
 id: LB-67
 title: Saves: a hash-neutral component change must not break same-fingerprint saves
 kind: bug
-status: next
+status: doing
 priority: P1
 size: S
 area: [saves, sim]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---
