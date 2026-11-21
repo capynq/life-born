@@ -1,3 +1,4 @@
+import { StarPortrait } from './starPortrait'
 import { SMBH } from '../config'
 import { iconSvg } from './icons'
 import { HISTORY_ROWS, SPARK_H, SPARK_W } from './describe'
@@ -26,6 +27,8 @@ const NOTE_ROWS = 3
 export interface CardDom {
   root: HTMLDivElement
   title: HTMLDivElement
+  bookmark: HTMLButtonElement
+  starPortrait: StarPortrait
   titleText: HTMLSpanElement
   nameHost: HTMLSpanElement
   nameButton: HTMLButtonElement
@@ -106,7 +109,16 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   close.addEventListener('click', () => {
     handlers.onClose()
   })
-  head.append(dom.title, close)
+  dom.starPortrait = new StarPortrait()
+  dom.starPortrait.canvas.hidden = true
+  dom.bookmark = iconButton('star', 'Bookmark', 'btn card-bookmark')
+  dom.bookmark.setAttribute('aria-pressed', 'false')
+  dom.bookmark.dataset.tip = 'Bookmark — B'
+  attachElementTip(tips, dom.bookmark)
+  dom.bookmark.addEventListener('click', () => {
+    handlers.onBookmark()
+  })
+  head.append(dom.title, dom.bookmark, close)
 
   dom.backLink = element('button', 'btn-text back-link')
   dom.backLink.type = 'button'
@@ -185,6 +197,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.subtitle,
     dom.backLink,
     dom.portrait.canvas,
+    dom.starPortrait.canvas,
     ...dom.starRows,
     ...dom.noteRows,
     dom.strip.node,

@@ -2,6 +2,9 @@ import { EventFeed } from '../ui/eventFeed'
 import type { FeedWorld } from '../ui/feedPolicy'
 import type { FocusTarget } from '../ui/feedTypes'
 import { noSubject } from '../ui/feedTypes'
+import { recordDraft } from '../ui/feedPolicy'
+import { say } from '../ui/messages'
+import { SavedToastGate } from '../ui/savedToasts'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { Message } from '../ui/messages'
 import { OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, type ToastDisplay, type ToastSink } from '../ui/toastPolicy'
@@ -15,6 +18,7 @@ export interface FeedWiringDeps {
   display: ToastDisplay
   world: FeedWorld
   port: FeedWiringPort
+  isBookmarked: (id: number) => boolean
 }
 
 export class FeedWiring {
@@ -24,6 +28,7 @@ export class FeedWiring {
   readonly planets: PlanetToasts
   readonly overlays: OverlayToasts
   private readonly deps: FeedWiringDeps
+  private readonly savedGate = new SavedToastGate()
 
   constructor(deps: FeedWiringDeps) {
     this.deps = deps
@@ -48,7 +53,18 @@ export class FeedWiring {
 
   intake(batch: readonly FeedRecord[]): void {
     this.feed.pushRecords(batch)
+    this.savedToasts(batch)
     this.deps.port.flushStories()
+  }
+
+  private savedToasts(batch: readonly FeedRecord[]): void {
+    for (const r of batch) {
+      if (!this.deps.isBookmarked(r.subjectId) || !this.savedGate.admit(r, performance.now())) {
+        continue
+      }
+      const where: FocusTarget = { subject: { kind: 'star', id: r.subjectId }, x: r.x, y: r.y, time: r.time }
+      this.toasts.push([{ ...say('savedEvent', recordDraft(r, this.deps.world).text), where }])
+    }
   }
 
   noteEvent(event: Parameters<ToastPolicy['onEvent']>[0], at: number, holeMass: number | undefined): void {

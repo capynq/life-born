@@ -28,6 +28,7 @@ import { HelpOverlay } from './ui/help'
 import { Onboarding } from './ui/onboarding'
 import { FeedWiring } from './app/feedWiring'
 import { wireCodex } from './app/codexWiring'
+import { SavedBook } from './app/savedBodies'
 import { SystemLabels } from './ui/systemLabels'
 import { Selection } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
@@ -83,7 +84,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const persist = createPersistence(
     { seed, options, store: env.store, resumed: plan.kind === 'resume' ? plan.record : null, storage },
-    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory }),
+    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory, savedBook }),
   )
   const client = startClient(seed, options, plan, persist.autosaveMs)
   const intake = new FrameIntake(client)
@@ -227,14 +228,18 @@ function start(plan: BootPlan, env: StartEnv): void {
     selector.selectGalaxy(uid)
   })
   const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId) } })
-  const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
+  const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null))
+  savedBook.importState(plan.kind === 'resume' ? plan.record.page.saved : undefined)
+  const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
   const feed = feedWiring.feed
   const toasts = feedWiring.toasts
   const lateStory = new LateStory({ log: feed.log, toasts, cards: titleCard, restored: plan.kind === 'resume' ? plan.record.page.lateStory : undefined })
   const toastPolicy = feedWiring.policy
   const planetToasts = feedWiring.planets
   const overlayToasts = feedWiring.overlays
-  const codex = wireCodex({ ui, tips, storage, world: feedWorld, toasts: toastDisplay, focus: (target) => feedFocus.focusEntry(target), jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key) })
+  const codex = wireCodex({ ui, tips, world: feedWorld, toasts: toastDisplay, book: savedBook, focus: (target) => feedFocus.focusEntry(target),
+    saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => naming.bodyTitle(id),
+      jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key), selectStar: (id) => selector.selectStar(id), release: () => { naming.rename('') } }) })
   const rogueCauses = new RogueCauses()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
@@ -373,6 +378,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     feed,
     help,
     codex,
+    savedBook,
     galaxyList: galaxyTour.finder.panel,
     zoomBy: (ax, ay, factor) => {
       input.zoomBy(ax, ay, factor)
@@ -432,6 +438,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       titleCard,
       lateStory,
       breadcrumb,
+      savedBook,
       rogueCauses,
       closeHints,
       settingsUi,

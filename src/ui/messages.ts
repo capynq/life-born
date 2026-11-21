@@ -25,6 +25,7 @@ function centralMergeText(a?: string, b?: string): string {
 
 export const MESSAGE_TEXT = {
   bang: () => 'The Big Bang · matter rushes outward',
+  savedEvent: (text: string) => text,
   cosmosBang: () => 'The Big Bang · space itself begins to stretch',
   inflationEnd: () => 'Inflation ends · gravity takes over',
   fateTurnaround: () => 'Space stops growing — the universe begins to fall back',

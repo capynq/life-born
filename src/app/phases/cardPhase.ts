@@ -5,13 +5,17 @@ import { type Offset, cardSystem, drawnOffsetInto, hostCut, hostMask, hostSystem
 import { pairAt } from '../../systems/pairDisplay'
 import { closeButtonFor } from '../../ui/actions'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
+import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
+import { starLook } from '../../ui/starPortrait'
+import { refFor } from '../savedBodies'
 import { lostSlotStatus } from '../../ui/planetStrip'
 import { type Vec2, portraitLightInto } from '../../ui/portrait'
-import { keplerYears } from '../../ui/timeScale'
+import { formatYearsShort, keplerYears, yearsOf } from '../../ui/timeScale'
 import type { FrameData } from '../../worker/protocol'
 import { clockOf } from '../frameIntake'
 import { Camera } from '../../render/camera'
 import type { SceneRenderer } from '../../render/scene'
+import type { SavedBook } from '../savedBodies'
 import type { InfoCard } from '../../ui/infoCard'
 import type { RogueCauses } from '../../ui/rogueCauses'
 import type { Selection } from '../../ui/selection'
@@ -35,6 +39,7 @@ export interface CardPhaseDeps {
   cam: CameraControl
   selection: Selection
   card: InfoCard
+  savedBook: Pick<SavedBook, 'hasRef'>
   naming: Naming
   galaxyWatch: GalaxyWatch
   rogueCauses: RogueCauses
@@ -55,10 +60,13 @@ export class CardPhase {
   }
 
   show(c: TickContext, frame: FrameData): void {
-    const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp } = this.d
+    const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook } = this.d
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
+    card.setStarPortrait(index >= 0 && selector.planet === null ? starLook(frame.kind[index], frame.flags[index], frame.mass[index]) : null)
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
+      const ref = refFor(selection.id, selector.planet)
+      card.setBookmarked(ref !== null && savedBook.hasRef(ref))
       const starMarker = markers.bodyMarker(view, index, realTime)
       c.selected = starMarker
       const sysId = hostSystemId(frame, index)
@@ -83,10 +91,14 @@ export class CardPhase {
         const planetYears = keplerYears(planetInfo.aAU, mass)
         const strip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index)
         if (selector.planet.moon !== null && planet.moons[selector.planet.moon] !== undefined) {
-          card.showMoon(moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index))), selection.following, planet.name, strip)
+          const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index)))
+          c.focusFact = moonFact(moonLines)
+          card.showMoon(moonLines, selection.following, planet.name, strip)
         } else {
+          const planetLines = planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass)
+          c.focusFact = planetFact(planetLines)
           card.showPlanet(
-            planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass),
+            planetLines,
             selection.following,
             hostName,
             planet.moons.map((m) => m.name),
@@ -145,6 +157,7 @@ export class CardPhase {
         if (shown === null && frame.sysId[index] >= 0) {
           lines.kind = 'PLANETS lost in the collapse'
         }
+        c.focusFact = starFact(lines.kind, host.planets.length, formatYearsShort(yearsOf(frame.age[index])))
         card.show(
           lines,
           selection.following,
@@ -154,10 +167,9 @@ export class CardPhase {
         )
       }
     } else if (trackedGalaxy !== undefined && galaxyWatch.sel !== null && galaxyNow !== null) {
-      card.showGalaxy(
-        galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(galaxyWatch.chronicleView(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame))),
-        galaxyWatch.sel.following,
-      )
+      const galaxyLines = galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(galaxyWatch.chronicleView(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame)))
+        c.focusFact = galaxyFact(galaxyLines)
+        card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
       if (galaxyWatch.sel.following) {
         cam.followGalaxy(at, galaxyWatch.sel.uid, galaxyNow.x, galaxyNow.y, frame.period)
       }

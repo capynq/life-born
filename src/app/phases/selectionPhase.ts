@@ -1,28 +1,24 @@
 import { findRogue, hostMask, hostSystemId, hostsSystem } from '../../systems'
 import { planetLossMessage, say } from '../../ui/messages'
 import { indexOfId } from '../../ui/selection'
-import { yourStarRows } from '../../ui/yourStars'
 import type { FrameData } from '../../worker/protocol'
 import { MISS_GRACE_MS } from '../galaxies'
 import type { NameBook } from '../../names/book'
 import type { RogueCauses } from '../../ui/rogueCauses'
 import type { Selection } from '../../ui/selection'
 import type { ToastSink } from '../../ui/toastPolicy'
-import type { Codex } from '../../ui/codex'
 import type { Naming } from '../naming'
 import type { CloseUp } from '../closeUp'
 import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 
-const YOUR_STARS_REFRESH_MS = 500
 
 export interface SelectionPhaseDeps {
   selection: Selection
   toasts: ToastSink
   names: NameBook
   naming: Naming
-  codex: Codex
   rogueCauses: RogueCauses
   selector: SelectionControl
   lookup: WorldLookup
@@ -31,7 +27,6 @@ export interface SelectionPhaseDeps {
 
 export class SelectionPhase {
   private planetMissingSince: number | null = null
-  private nextStarsAt = Number.NEGATIVE_INFINITY
   private readonly d: SelectionPhaseDeps
 
   constructor(deps: SelectionPhaseDeps) {
@@ -83,7 +78,7 @@ export class SelectionPhase {
   }
 
   observe(c: TickContext): void {
-    const { selection, names, naming, codex, selector, lookup, closeUp } = this.d
+    const { selection, naming, selector, closeUp } = this.d
     const { at, index } = c
     const beforeStatus = selector.snapshot()
     const status = selection.observe(index >= 0, at)
@@ -91,10 +86,6 @@ export class SelectionPhase {
       selector.noteClear('subject-absent-2s', beforeStatus)
     }
     naming.noteStar(at)
-    if (codex.savedShown && at >= this.nextStarsAt) {
-      this.nextStarsAt = at + YOUR_STARS_REFRESH_MS
-      codex.updateSaved(yourStarRows(names.adopted(), lookup.stateOfStar))
-    }
     if (selection.id === null) {
       selector.dropPlanet()
     }

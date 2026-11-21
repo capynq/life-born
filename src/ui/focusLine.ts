@@ -1,18 +1,11 @@
 import { formatYears } from './timeScale'
 import { YEARS_PER_GAME_SECOND } from './timeScale'
 
-export interface FocusCrumb {
-  label: string
-}
-
 export const PAUSED_FOCUS = 'Paused'
 
-export function focusLineOf(crumbs: readonly FocusCrumb[], effective: number, paused: boolean): string {
-  if (crumbs.length > 1) {
-    return crumbs
-      .slice(1)
-      .map((crumb) => crumb.label)
-      .join(' · ')
+export function focusLineOf(fact: string | undefined, effective: number, paused: boolean): string {
+  if (fact !== undefined && fact !== '') {
+    return fact
   }
   if (paused || !(effective > 0)) {
     return PAUSED_FOCUS

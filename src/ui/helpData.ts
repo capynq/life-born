@@ -66,6 +66,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'D', text: 'dark matter view' },
       { keys: 'L', text: 'codex, Story tab: firsts, saved stars and big events · click an entry to go there' },
       { keys: 'X', text: 'codex: the panel at the bottom left, with the Saved, Story and Timeline tabs' },
+      { keys: 'B', text: 'bookmark the selected star: it is kept in the codex Saved tab, and its events reach the Story tab and pop-ups' },
       { keys: 'G', text: 'galaxy finder: established galaxies by star count · click a row or use ↑ ↓ Enter to fly there · the HUD galaxy line opens it too' },
       { keys: 'T', text: 'codex, Timeline tab: a strip from the Big Bang to now, one tick per first · hover for its name and age, click to fly there' },
       { keys: 'Q', text: 'quiet: hides pop-ups and the hint line, the log keeps recording · the same switch is in settings' },

@@ -24,7 +24,7 @@ The order matters for three reasons:
 6. `GalaxyPhase.watch`: every tick. Sets `ctx.frame` and `ctx.epoch` from `client.latest`. Calls `opening.onFrame(frame, at, realTime)`, which also steps `FinaleController` (countdown, crunch crawl cap, finale framing, freeze end), then `galaxyWatch.onFrame` and `galaxyWatch.track`. Clears the selection if the galaxy was rewound or dissolved. Sets `ctx.haloRows`, `ctx.trackedGalaxy` and `ctx.galaxyNow`.
 7. `ViewPhase.build`: every tick. If there is a frame, wraps the camera into the box (guarded), sets the period, renders the view through `FrameIntake.render`, calls `FrameIntake.noteDrawn`, and calls `CameraControl.carry`. Sets `ctx.view`, `ctx.systemTime` and `ctx.renderAlpha`. Without a frame it uses `EMPTY_VIEW`.
 8. `ViewPhase.settle`: every tick. Sets `ctx.galaxiesImaged`, `intake.rendered`, and calls `scene.borders.update`. Calls `CameraControl.releaseFollow`.
-9. `CensusPhase.take`: every tick. Resets `ctx.selected`, `ctx.hover` and `ctx.labelStarId`. Computes `ctx.systemAlpha` from the current `camera.zoom`, `ctx.census`, `ctx.starCount` and `ctx.overSingularity`.
+9. `CensusPhase.take`: every tick. Resets `ctx.selected`, `ctx.hover`, `ctx.labelStarId` and `ctx.focusFact`. Computes `ctx.systemAlpha` from the current `camera.zoom`, `ctx.census`, `ctx.starCount` and `ctx.overSingularity`.
 10. `CensusPhase.systems`: frame only. Toasts, onboarding, milestones, habitability, `feed.tick`. Refreshes the planet, moon and rogue counts every 1 s (`PLANET_COUNT_INTERVAL_MS`). Calls `LateStory.observe` (late eras, late news, starlight smoothing) with `c.feedBatch` from step 3; held during a finale and after an end.
 11. `SelectionPhase.resolve`: frame only. Follows a successor star, handles a lost planet (rogue or cleared) and the 500 ms missing grace. Sets `ctx.index`.
 12. `CameraPhase.syncZoom`: frame only. Calls `CloseUp.syncMaxZoom`.
@@ -66,6 +66,7 @@ Input between ticks (`IdleTour`'s window listeners, capture phase, passive) only
 | `census`, `starCount` | `CensusPhase.take` | `CensusPhase.systems`, `HudPhase.update` |
 | `planetCount`, `moonCount`, `rogueCount` (persistent) | `CensusPhase.systems`, once per second | `HudPhase.update` |
 | `systemAlpha` | `CensusPhase.take` | `CardPhase.show` |
+| `focusFact` | `CensusPhase.take` resets it; `CardPhase.show` sets it from the card's own lines | `HudPhase.update` (the focus line) |
 | `overSingularity` | `CensusPhase.take` | `HoverPhase.hover`, `HoverPhase.noFrame`, `DrawPhase.steer`, `DrawPhase.compose` |
 | `index` | `SelectionPhase.resolve`; re-written by `CameraPhase.step` | `SelectionPhase.observe`, `CardPhase.show`, `HoverPhase.sample`, `HoverPhase.hover` |
 | `status` | `SelectionPhase.observe` | `CardPhase.show` |

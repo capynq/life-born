@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { storyKeep } from '../src/ui/storyRules'
+import { storyKeep, storyKindOf } from '../src/ui/storyRules'
 import type { FeedEntry } from '../src/ui/feedTypes'
 
 function entry(over: Partial<FeedEntry>): FeedEntry {
@@ -22,5 +22,21 @@ describe('story rules', () => {
 
   test('drops routine events that are neither first nor saved', () => {
     expect(storyKeep(entry({}), none)).toBe(false)
+  })
+})
+
+describe('story rule for planet-scale losses', () => {
+  const loss = (over: Partial<FeedEntry>): FeedEntry => entry({ tier: 'critical', loss: true, subject: { kind: 'system', id: 4, sysId: 4 }, ...over })
+
+  test('a critical planet loss stays out of Story unless its star is saved', () => {
+    expect(storyKeep(loss({}), none)).toBe(false)
+    expect(storyKeep(loss({}), (e) => e.subject.id === 4)).toBe(true)
+    expect(storyKeep(loss({ subject: { kind: 'rogue', id: 11 } }), none)).toBe(false)
+  })
+
+  test('a big critical event that is not planet-scale stays rare', () => {
+    expect(storyKindOf(entry({ tier: 'critical', subject: { kind: 'galaxy', id: 2, uid: 2 } }), none)).toBe('rare')
+    expect(storyKeep(entry({ tier: 'critical', subject: { kind: 'galaxy', id: 2, uid: 2 } }), none)).toBe(true)
+    expect(storyKeep(entry({ tier: 'notable' }), none)).toBe(false)
   })
 })

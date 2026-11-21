@@ -1,3 +1,4 @@
+import type { StarLook, StarPortrait } from './starPortrait'
 import { type CardLines, type CardNaming, type GalaxyCardLines, type GalaxyHistory, type MoonCardLines, type PlanetCardLines } from './describe'
 import { element, setText } from './dom'
 import type { NameEditOutcome } from './nameEdit'
@@ -13,6 +14,7 @@ export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
 export interface InfoCardHandlers {
   onFollow(): void
+  onBookmark(): void
   onClose(): void
   onSelectPlanet(index: number): void
   onSelectMoon(index: number): void
@@ -53,6 +55,7 @@ export class InfoCard {
   private mode: Mode = 'star'
   private compact = false
   readonly portrait: PlanetPortrait
+  readonly starPortrait: StarPortrait
   readonly strip: PlanetStrip
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
@@ -60,6 +63,7 @@ export class InfoCard {
     this.handlers = handlers
     this.dom = buildCardDom(handlers, tips, () => this.beginRename(), () => this.backTarget)
     this.portrait = this.dom.portrait
+    this.starPortrait = this.dom.starPortrait
     this.strip = this.dom.strip
   }
 
@@ -104,6 +108,20 @@ export class InfoCard {
     this.setStatus(false, true)
     this.dom.status.hidden = false
     setText(this.dom.status, ending)
+  }
+
+  setStarPortrait(look: StarLook | null): void {
+    if (look === null) {
+      this.starPortrait.canvas.hidden = true
+      return
+    }
+    this.starPortrait.show(look)
+    this.starPortrait.canvas.hidden = this.compact
+  }
+
+  setBookmarked(on: boolean): void {
+    this.dom.bookmark.setAttribute('aria-pressed', String(on))
+    this.dom.bookmark.classList.toggle('is-on', on)
   }
 
   show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string, system?: StripSystem): void {

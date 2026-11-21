@@ -1,9 +1,18 @@
+import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { element, setText } from './dom'
+import { iconSvg, type IconName } from './icons'
 import type { FeedEntry } from './feedTypes'
-import { TIER_MARK } from './feedTypes'
+import type { StoryKind } from './storyRules'
 import { formatYearsShort, yearsOf } from './timeScale'
 
 export const STORY_EMPTY = 'Nothing to tell yet. Firsts, saved stars and big events land here.'
+const KIND_ICON: Record<StoryKind, IconName> = { saved: 'bookmark', first: 'flag', rare: 'bolt' }
+const KIND_TIP: Record<StoryKind, string> = { saved: 'Saved body', first: 'First', rare: 'Rare event' }
+
+export interface StoryRow {
+  entry: FeedEntry
+  kind: StoryKind
+}
 
 export class StoryList {
   readonly node: HTMLDivElement
@@ -11,42 +20,45 @@ export class StoryList {
   private readonly empty: HTMLParagraphElement
   private signature = ''
 
-  constructor(private readonly onActivate: (entry: FeedEntry) => void) {
+  constructor(
+    private readonly tips: TipLayer,
+    private readonly onActivate: (entry: FeedEntry) => void,
+  ) {
     this.node = element('div', 'story-list')
     this.list = element('ol', 'feed-list')
     this.empty = element('p', 'codex-empty', STORY_EMPTY)
     this.node.append(this.list, this.empty)
   }
 
-  render(entries: readonly FeedEntry[]): void {
-    const shown = [...entries].reverse()
+  render(rows: readonly StoryRow[]): void {
+    const shown = [...rows].reverse()
     this.empty.hidden = shown.length > 0
-    const signature = shown.map((e) => `${e.id}:${e.count}:${e.gone}`).join(',')
+    const signature = shown.map((r) => `${r.entry.id}:${r.entry.count}:${r.entry.gone}:${r.kind}`).join(',')
     if (signature === this.signature) {
       return
     }
     this.signature = signature
-    this.list.replaceChildren(...shown.map((entry) => this.row(entry)))
+    this.list.replaceChildren(...shown.map((row) => this.row(row)))
   }
 
-  private row(entry: FeedEntry): HTMLLIElement {
+  private row(row: StoryRow): HTMLLIElement {
+    const { entry, kind } = row
     const item = element('li')
-    const button = element('button', 'feed-row')
+    const button = element('button', 'feed-row story-row')
     button.type = 'button'
     button.dataset.tier = entry.tier
     button.disabled = entry.subject.kind === 'none'
-    if (entry.gone) {
-      button.dataset.gone = 'true'
-    }
+    const text = entry.repeatKey !== undefined && entry.count > 1 ? `${entry.text} ×${entry.count}` : entry.text
     const time = element('span', 'feed-time')
     setText(time, formatYearsShort(yearsOf(entry.time)))
-    const mark = element('span', 'feed-mark')
-    setText(mark, TIER_MARK[entry.tier])
-    const text = element('span', 'feed-text')
-    setText(text, entry.repeatKey !== undefined && entry.count > 1 ? `${entry.text} ×${entry.count}` : entry.text)
-    const gone = element('span', 'feed-gone', '(gone)')
-    gone.hidden = !entry.gone
-    button.append(time, mark, text, gone)
+    const icon = element('span', `story-kind story-kind-${kind}`)
+    icon.innerHTML = iconSvg(KIND_ICON[kind])
+    icon.setAttribute('aria-label', KIND_TIP[kind])
+    const label = element('span', 'feed-text', text)
+    button.append(time, icon, label)
+    button.dataset.tip = `${KIND_TIP[kind]} · ${text}`
+    attachElementTip(this.tips, button)
+    refreshElementTip(this.tips, button)
     button.addEventListener('click', () => {
       this.onActivate(entry)
     })

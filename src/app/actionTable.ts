@@ -3,6 +3,7 @@ import type { OverlayPrefs } from '../render/planetOverlay'
 import type { Action } from '../ui/actions'
 import { escapeStep } from '../ui/actions'
 import type { Codex, CodexTab } from '../ui/codex'
+import { refFor, type SavedBook } from './savedBodies'
 import type { EventFeed } from '../ui/eventFeed'
 import type { HelpOverlay } from '../ui/help'
 import type { Hud } from '../ui/hud'
@@ -45,6 +46,7 @@ export interface ActionDeps {
   feed: Pick<EventFeed, 'isOpen'>
   help: Pick<HelpOverlay, 'isOpen'>
   codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show'>
+  savedBook: Pick<SavedBook, 'toggle'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
@@ -53,7 +55,7 @@ export interface ActionDeps {
 
 /* One entry per action. The record type makes a missing action a compile error. */
 export function buildActions(d: ActionDeps): Record<Action, () => void> {
-  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, help, codex, galaxyList, now, devLog } = d
+  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, help, codex, savedBook, galaxyList, now, devLog } = d
   const pressCodex = (tab: CodexTab): void => {
     if (codex.isOpen) {
       codex.press(tab)
@@ -120,6 +122,12 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
     },
     eventLog: () => {
       pressCodex('story')
+    },
+    bookmark: () => {
+      const ref = refFor(selector.snapshot().star, selector.planet)
+      if (ref !== null) {
+        savedBook.toggle(ref)
+      }
     },
     devLog: () => {
       if (!devLog) {

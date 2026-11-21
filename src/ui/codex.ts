@@ -1,15 +1,14 @@
 import { ACTION_LABELS, type Action } from './actions'
 import { CosmicCalendar } from './calendar'
 import { element, iconButton } from './dom'
-import type { FeedEntry } from './feedTypes'
-import { storyKeep } from './storyRules'
-import { StoryList } from './storyList'
+import type { FeedEntry, FeedSubject } from './feedTypes'
 import type { IconName } from './icons'
-import type { KeyValueStorage } from './onboarding'
 import type { FloatingPanel } from './panels'
+import { SavedList, type SavedRowData } from './savedList'
+import { storyKeep, storyKindOf } from './storyRules'
+import { StoryList } from './storyList'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import type { CosmicClock } from './timeScale'
-import { YourStars, type YourStarRow } from './yourStars'
 
 export const CODEX_TABS = ['saved', 'story', 'timeline'] as const
 export type CodexTab = (typeof CODEX_TABS)[number]
@@ -17,14 +16,13 @@ export type CodexTab = (typeof CODEX_TABS)[number]
 const TAB_ICON: Record<CodexTab, IconName> = { saved: 'star', story: 'log', timeline: 'calendar' }
 const TAB_ACTION: Record<CodexTab, Action> = { saved: 'yourStars', story: 'eventLog', timeline: 'calendar' }
 const TAB_LABEL: Record<CodexTab, string> = { saved: 'Saved', story: 'Story', timeline: 'Timeline' }
-const STORY_REFRESH_MS = 1000
-const NO_SAVED = (): boolean => false
+const REFRESH_MS = 1000
 
 export interface CodexDeps {
-  onStar(key: number): void
-  onShowPlace(key: number): void
-  onPick(entry: FeedEntry): void
   onActivate(entry: FeedEntry): void
+  onPick(entry: FeedEntry): void
+  isSavedSubject(subject: FeedSubject): boolean
+  savedRows(): SavedRowData[]
 }
 
 export class Codex implements FloatingPanel {
@@ -32,14 +30,19 @@ export class Codex implements FloatingPanel {
   private readonly toggleButton: HTMLButtonElement
   private readonly tabButtons = new Map<CodexTab, HTMLButtonElement>()
   private readonly bodies = new Map<CodexTab, HTMLElement>()
-  private readonly saved: YourStars
+  private readonly savedList: SavedList
   private readonly story: StoryList
   private readonly calendar: CosmicCalendar
+  private readonly isSavedSubject: (subject: FeedSubject) => boolean
+  private readonly savedRows: () => SavedRowData[]
   private current: CodexTab = 'story'
   private shown = false
   private nextStoryAt = Number.NEGATIVE_INFINITY
+  private nextSavedAt = Number.NEGATIVE_INFINITY
+  private newest = 0
+  private seen = -1
 
-  constructor(parent: HTMLElement, private readonly tips: TipLayer, store: KeyValueStorage, deps: CodexDeps) {
+  constructor(parent: HTMLElement, tips: TipLayer, deps: CodexDeps) {
     const dock = element('div', 'codex-dock')
     this.panel = element('section', 'panel codex')
     this.panel.hidden = true
@@ -48,7 +51,7 @@ export class Codex implements FloatingPanel {
     for (const tab of CODEX_TABS) {
       const button = iconButton(TAB_ICON[tab], TAB_LABEL[tab], 'btn codex-tab')
       button.dataset.tab = tab
-      this.tip(button, TAB_ACTION[tab])
+      this.tip(button, TAB_ACTION[tab], tips)
       button.addEventListener('click', () => {
         this.show(tab)
       })
@@ -58,20 +61,22 @@ export class Codex implements FloatingPanel {
       body.dataset.tab = tab
       this.bodies.set(tab, body)
     }
-    this.saved = new YourStars(deps.onStar, deps.onShowPlace, store)
-    this.story = new StoryList(deps.onActivate)
-    this.bodies.get('saved')?.append(this.saved.node)
+    this.savedList = new SavedList()
+    this.story = new StoryList(tips, deps.onActivate)
+    this.bodies.get('saved')?.append(this.savedList.node)
     this.bodies.get('story')?.append(this.story.node)
     this.calendar = new CosmicCalendar(this.bodies.get('timeline') ?? this.panel, tips, deps.onPick)
     this.panel.append(tabRow, ...this.bodies.values())
     this.toggleButton = iconButton('codex', ACTION_LABELS.codex.label, 'btn codex-toggle')
     this.toggleButton.setAttribute('aria-expanded', 'false')
-    this.tip(this.toggleButton, 'codex')
+    this.tip(this.toggleButton, 'codex', tips)
     this.toggleButton.addEventListener('click', () => {
       this.toggle()
     })
     dock.append(this.panel, this.toggleButton)
     parent.append(dock)
+    this.isSavedSubject = deps.isSavedSubject
+    this.savedRows = deps.savedRows
     this.paint()
   }
 
@@ -104,7 +109,9 @@ export class Codex implements FloatingPanel {
   show(tab: CodexTab): void {
     this.current = tab
     this.shown = true
+    this.seen = this.newest
     this.nextStoryAt = Number.NEGATIVE_INFINITY
+    this.nextSavedAt = Number.NEGATIVE_INFINITY
     this.paint()
   }
 
@@ -117,6 +124,15 @@ export class Codex implements FloatingPanel {
   }
 
   update(entries: readonly FeedEntry[], clock: CosmicClock, nameOf: (entry: FeedEntry) => string | undefined, at: number): void {
+    const kept = entries.filter((entry) => storyKeep(entry, (e) => this.isSavedSubject(e.subject)))
+    this.newest = kept.reduce((max, entry) => Math.max(max, entry.id), 0)
+    if (this.seen < 0) {
+      this.seen = this.newest
+    }
+    if (this.shown) {
+      this.seen = this.newest
+    }
+    this.toggleButton.classList.toggle('has-new', !this.shown && this.newest > this.seen)
     if (!this.shown) {
       return
     }
@@ -124,19 +140,20 @@ export class Codex implements FloatingPanel {
       this.calendar.update(entries, clock, nameOf, at)
     }
     if (this.current === 'story' && at >= this.nextStoryAt) {
-      this.nextStoryAt = at + STORY_REFRESH_MS
-      this.story.render(entries.filter((entry) => storyKeep(entry, NO_SAVED)))
+      this.nextStoryAt = at + REFRESH_MS
+      this.story.render(kept.map((entry) => ({ entry, kind: storyKindOf(entry, (e) => this.isSavedSubject(e.subject)) })))
     }
-  }
-
-  updateSaved(rows: readonly YourStarRow[]): void {
-    this.saved.update(rows)
+    if (this.current === 'saved' && at >= this.nextSavedAt) {
+      this.nextSavedAt = at + REFRESH_MS
+      this.savedList.render(this.savedRows())
+    }
   }
 
   private paint(): void {
     this.panel.hidden = !this.shown
     this.toggleButton.setAttribute('aria-expanded', String(this.shown))
     this.toggleButton.classList.toggle('is-open', this.shown)
+    this.toggleButton.classList.toggle('has-new', !this.shown && this.newest > this.seen)
     for (const [tab, button] of this.tabButtons) {
       button.setAttribute('aria-pressed', String(this.shown && tab === this.current))
     }
@@ -144,16 +161,16 @@ export class Codex implements FloatingPanel {
       body.hidden = tab !== this.current
     }
     if (this.shown && this.current === 'saved') {
-      this.saved.show()
+      this.savedList.render(this.savedRows())
     }
     this.calendar.setOpen(this.shown && this.current === 'timeline')
   }
 
-  private tip(button: HTMLButtonElement, action: Action): void {
+  private tip(button: HTMLButtonElement, action: Action, tips: TipLayer): void {
     const { label, hotkey } = ACTION_LABELS[action]
     button.dataset.tip = `${label} — ${hotkey}`
     button.setAttribute('aria-label', label)
-    attachElementTip(this.tips, button)
-    refreshElementTip(this.tips, button)
+    attachElementTip(tips, button)
+    refreshElementTip(tips, button)
   }
 }

@@ -47,6 +47,7 @@ export class CensusPhase {
     c.selected = undefined
     c.hover = undefined
     c.labelStarId = undefined
+    c.focusFact = undefined
     const systemAlpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const census = takeCensus(frame)
     const starCount = census.stars

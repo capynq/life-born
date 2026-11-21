@@ -37,6 +37,7 @@ export class TickContext {
   starCount = 0
   systemAlpha = 0
   overSingularity = false
+  focusFact: string | undefined = undefined
   index = -1
   status: SelectionStatus = 'none'
   selected: BodyMarker | undefined = undefined

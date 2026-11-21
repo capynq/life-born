@@ -19,10 +19,12 @@ import type { GalaxyWatch } from './galaxies'
 import type { Naming } from './naming'
 import type { RogueCauses } from '../ui/rogueCauses'
 import type { LateStory } from './lateStory'
+import type { SavedBook } from './savedBodies'
 
 export interface PersistWorld {
   selector: Pick<SelectionControl, 'planet'>
   lateStory: LateStory
+  savedBook: SavedBook
   client: SimClient
   names: NameBook
   naming: Naming
@@ -68,7 +70,8 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
     latest: () => parts().client.latest,
     peekFeed: () => parts().client.peekFeed(),
     pieces: () => {
-      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, speed, selection, selector, lateStory } = parts()
+      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, speed, selection, selector, lateStory, savedBook } = parts()
+      const saved = savedBook.exportState()
       return {
         names: names.exportState(),
         feed: feed.log.exportState(),
@@ -80,6 +83,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
         heartTitles: galaxyWatch.heartTitlesState(),
         haloPairs: galaxyWatch.haloPairsState(),
         lateStory: lateStory.exportState(),
+        ...(saved.length > 0 ? { saved } : {}),
         view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following, ...planetPart(savedPlanetOf(selector, selection.id)) },
       }
     },

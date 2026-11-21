@@ -41,6 +41,9 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
     onFollow: () => {
       world().dispatch('follow')
     },
+    onBookmark: () => {
+      world().dispatch('bookmark')
+    },
     onClose: () => {
       world().selector.clear('card-close')
     },

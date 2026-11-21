@@ -104,6 +104,11 @@ export function entryOf(record: SaveRecord): SaveIndexEntry {
   return { key, seed, options, savedAt, steps, format, fingerprint, summary }
 }
 
+export type SavedRef =
+  | { kind: 'star'; id: number }
+  | { kind: 'planet'; id: number; planet: number }
+  | { kind: 'moon'; id: number; planet: number; moon: number }
+
 export interface PageState {
   names: NameBookState
   feed: FeedLogState
@@ -119,6 +124,7 @@ export interface PageState {
   heartTitles?: HeartTitlesState
   haloPairs?: HaloPairsState
   lateStory?: LateStoryState
+  saved?: SavedRef[]
 }
 
 export interface SaveRecord extends SaveIndexEntry {

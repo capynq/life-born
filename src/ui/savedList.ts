@@ -1,0 +1,103 @@
+import type { PlanetClass, PlanetSpec } from '../systems/types'
+import { iconButton, element } from './dom'
+import { PlanetPortrait, type Vec2 } from './portrait'
+import { StarPortrait, type StarLook } from './starPortrait'
+
+export type RowArt =
+  | { kind: 'star'; look: StarLook }
+  | { kind: 'planet'; planet: PlanetSpec; cls: PlanetClass; starSeed: number; planetIndex: number; tempK: number }
+
+export interface SavedRowData {
+  key: string
+  name: string
+  state: string
+  art: RowArt
+  open(): void
+  unsave?: () => void
+}
+
+const LIGHT: Vec2 = { x: -1, y: 0 }
+export const SAVED_EMPTY = 'Bookmark a body from its card to keep it here.'
+
+interface Art {
+  star: StarPortrait
+  planet: PlanetPortrait
+}
+
+export class SavedList {
+  readonly node: HTMLDivElement
+  private readonly list: HTMLOListElement
+  private readonly empty: HTMLParagraphElement
+  private readonly arts = new Map<string, Art>()
+  private signature = ''
+
+  constructor() {
+    this.node = element('div', 'saved-list')
+    this.list = element('ol', 'saved-rows')
+    this.empty = element('p', 'codex-empty', SAVED_EMPTY)
+    this.node.append(this.list, this.empty)
+  }
+
+  render(rows: readonly SavedRowData[]): void {
+    this.empty.hidden = rows.length > 0
+    const signature = rows.map((r) => `${r.key}|${r.name}|${r.state}|${r.unsave === undefined ? 0 : 1}`).join(',')
+    if (signature === this.signature) {
+      return
+    }
+    this.signature = signature
+    const live = new Set(rows.map((r) => r.key))
+    for (const key of [...this.arts.keys()]) {
+      if (!live.has(key)) {
+        this.arts.delete(key)
+      }
+    }
+    this.list.replaceChildren(...rows.map((row) => this.row(row)))
+  }
+
+  private art(key: string): Art {
+    let art = this.arts.get(key)
+    if (art === undefined) {
+      const star = new StarPortrait()
+      const planet = new PlanetPortrait()
+      art = { star, planet }
+      this.arts.set(key, art)
+    }
+    return art
+  }
+
+  private row(data: SavedRowData): HTMLLIElement {
+    const item = element('li', 'saved-item')
+    const main = element('button', 'saved-row')
+    main.type = 'button'
+    const art = this.art(data.key)
+    const shown = data.art.kind === 'planet' ? art.planet.canvas : art.star.canvas
+    const frame = element('span', 'saved-art')
+    if (data.art.kind === 'planet') {
+      const a = data.art
+      art.planet.show(a.planet, a.cls, a.starSeed, a.planetIndex, a.tempK)
+      art.planet.frame(0, LIGHT, performance.now())
+      art.star.canvas.hidden = true
+    } else {
+      art.star.show(data.art.look)
+      art.planet.canvas.hidden = true
+    }
+    shown.hidden = false
+    frame.replaceChildren(shown)
+    const text = element('span', 'saved-text')
+    text.append(element('span', 'saved-name', data.name), element('span', 'saved-state', data.state))
+    main.append(frame, text)
+    main.addEventListener('click', () => {
+      data.open()
+    })
+    item.append(main)
+    if (data.unsave !== undefined) {
+      const unsave = iconButton('close', `Unsave ${data.name}`, 'btn saved-unsave')
+      unsave.dataset.tip = 'Unsave'
+      unsave.addEventListener('click', () => {
+        data.unsave?.()
+      })
+      item.append(unsave)
+    }
+    return item
+  }
+}

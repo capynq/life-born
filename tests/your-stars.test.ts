@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { NameBook, type BookContext, type BookInput } from '../src/names/book'
 import type { FeedRecord, FeedType } from '../src/worker/feed'
-import { YOUR_STARS_EMPTY, endingLine, livingLine, yourStarRows } from '../src/ui/yourStars'
+import { endingLine, livingLine, yourStarRows } from '../src/ui/yourStars'
+import { SAVED_EMPTY } from '../src/ui/savedList'
 
 const NO_CTX: BookContext = {
   galaxyNameOfBody: () => undefined,
@@ -45,8 +46,8 @@ describe('Your stars list', () => {
     expect(record === undefined ? '' : endingLine(record)).toContain('swallowed by')
   })
 
-  test('the empty state explains how to adopt', () => {
-    expect(YOUR_STARS_EMPTY).toContain('Rename a star to adopt it')
+  test('the empty state explains how to bookmark', () => {
+    expect(SAVED_EMPTY).toBe('Bookmark a body from its card to keep it here.')
     expect(yourStarRows([], () => '')).toEqual([])
   })
 

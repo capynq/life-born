@@ -27,6 +27,7 @@ export type Action =
   | 'calendar'
   | 'codex'
   | 'devLog'
+  | 'bookmark'
   | 'galaxies'
 
 export interface ActionLabel {
@@ -140,6 +141,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['T', 'calendar'],
   ['x', 'codex'],
   ['X', 'codex'],
+  ['b', 'bookmark'],
+  ['B', 'bookmark'],
   ['g', 'galaxies'],
   ['G', 'galaxies'],
 ])
@@ -175,5 +178,6 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   calendar: { label: 'Timeline', hotkey: 'T' },
   codex: { label: 'Codex', hotkey: 'X' },
   devLog: { label: 'Dev log', hotkey: 'debug' },
+  bookmark: { label: 'Bookmark', hotkey: 'B' },
   galaxies: { label: 'Galaxy finder', hotkey: 'G' },
 }
