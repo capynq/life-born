@@ -2,14 +2,14 @@
 id: LB-70
 title: The system scene's habitable ring ignores star age
 kind: bug
-status: backlog
+status: done
 priority: P1
 size: S
 area: [ui, planets]
 depends: []
 owner:
 created: 2026-11-21
-done:
+done: 2026-11-21 4f8f97c
 ---
 ## Why
 
@@ -24,3 +24,4 @@ viewOf in src/app/frameIntake.ts builds the page BodyView from the frame but lea
 ## Notes
 
 - Found by the real-time planets rule probe (tmp/planets-rt/rule-probe.md, Q5). The existing ring-light-age test builds its view by hand, so it missed this.
+- Landed as 4f8f97c: viewOf carries age. The labs (closeupLab, stellarLab) keep their newborn lone stars by design.

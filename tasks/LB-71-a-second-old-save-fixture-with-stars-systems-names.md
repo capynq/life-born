@@ -2,14 +2,14 @@
 id: LB-71
 title: A second old-save fixture with stars, systems, names and saved bodies
 kind: task
-status: next
+status: done
 priority: P1
 size: S
 area: [saves]
 depends: []
 owner:
 created: 2026-11-21
-done:
+done: 2026-11-21 388534d
 ---
 ## Why
 
@@ -24,3 +24,4 @@ tests/fixtures/save-f4c5694.v8.gz is a save at 10 game-s: 4,542 dust and dark-ma
 ## Notes
 
 - Found by the real-time planets rule probe (tmp/planets-rt/rule-probe.md, Q4).
+- Landed as 388534d: tests/fixtures/save-0d09c47.v8.gz (192 KB) and scripts/make-save-fixture.ts. The page state holds real names and saved refs. The other controllers are fresh defaults (the feed log is empty), so the fixture does not prove much about them.
