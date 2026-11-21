@@ -23,3 +23,4 @@ The owner reported that the same seed gives a different universe in the browser 
 ## Notes
 
 - Unchecked candidates: the owner's URL params or build, galaxy and tracker timing, and the gravity pool's wall-clock deadlines (src/sim/gravityPool.ts). The dev hook frameInfo() (68b0997) lines up runs step for step.
+- Found (tmp/browser/lb59.md): within Chrome the sim is identical across speed, helper threads, window size and repeats, and bun is identical headless. Bun (JSC) and Chrome (V8) differ in the last bits of Math.exp, pow, sin, cos and log (73 sim call sites), so bun and browser runs drift. Documented in CLAUDE.md rather than fixed, since determinism is for development and tests. Not measured: galaxy names across speeds (page-side; LB-62 makes identity sim-side).

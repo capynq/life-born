@@ -2,7 +2,7 @@
 id: LB-61
 title: Galaxy A becomes the default
 kind: task
-status: doing
+status: review
 priority: P1
 size: M
 area: [galaxies, sim]
@@ -35,3 +35,4 @@ The owner accepted galaxy model A (docs/decisions.md, 2026-11-21). It is built b
   - make the fixture's ended-ref assertion rule-independent;
   - re-pin and list every pin;
   - recheck field share and retention with the 3-run tracker.
+- Landed as eff9278 (verify: full 2,072 pass with 2 timing-only failures that pass alone; LONG 9/0; build OK). Left before done: re-measure field share and retention with the current tracker on three seeds.
