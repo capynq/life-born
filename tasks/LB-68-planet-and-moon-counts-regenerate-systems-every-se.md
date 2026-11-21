@@ -2,12 +2,12 @@
 id: LB-68
 title: Planet and moon counts regenerate systems every second, bypassing the memo
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [perf, planets]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---
