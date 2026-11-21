@@ -24,6 +24,7 @@ export interface SavedRowsDeps {
   showPlaceOf: (key: number) => void
   selectStar: (id: number) => void
   release: () => void
+  releaseKey: (key: number) => void
 }
 
 const PLACEHOLDER: StarLook = { kind: 'star', tempK: 3200, radius: 9 }
@@ -84,7 +85,9 @@ function adoptedRow(d: SavedRowsDeps, frame: FrameData | null, rec: NameRecord):
       d.jumpToStar(rec.key)
     }
   }
-  const unsave = body === null ? undefined : (): void => {
+  const unsave = body === null ? (): void => {
+    d.releaseKey(rec.key)
+  } : (): void => {
     d.selectStar(body)
     d.release()
   }

@@ -87,6 +87,12 @@ export class Naming {
     return result
   }
 
+  releaseKey(key: number): void {
+    if (this.book.releaseKey(key).ok) {
+      saveSavedNames(this.kv, this.key, this.book.savedNames())
+    }
+  }
+
   checkName(text: string): RenameCheck {
     const id = this.port.selected()
     const rec = id === null ? undefined : this.book.recordOfBody(id)

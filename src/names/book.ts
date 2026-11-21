@@ -121,11 +121,7 @@ export class NameBook {
       return { ok: false, reason: check.reason }
     }
     if (check.name === '') {
-      delete rec.given
-      delete rec.givenShared
-      delete rec.adoptedAt
-      rec.story = []
-      this.s.lastSeen.delete(bodyId)
+      this.restore(rec, bodyId)
       return { ok: true, record: rec, restored: true, changes: [] }
     }
     rec.givenShared = rec.letter === undefined && this.s.pairBodies.has(bodyId)
@@ -138,6 +134,25 @@ export class NameBook {
     }
     reserveGiven(this.s, check.name)
     return { ok: true, record: rec, restored: false, changes }
+  }
+
+  releaseKey(key: number): RenameResult {
+    const rec = this.s.byKey.get(key)
+    if (rec === undefined || rec.adoptedAt === undefined) {
+      return { ok: false, reason: 'noBody' }
+    }
+    this.restore(rec, rec.body)
+    return { ok: true, record: rec, restored: true, changes: [] }
+  }
+
+  private restore(rec: NameRecord, bodyId: number | null): void {
+    delete rec.given
+    delete rec.givenShared
+    delete rec.adoptedAt
+    rec.story = []
+    if (bodyId !== null) {
+      this.s.lastSeen.delete(bodyId)
+    }
   }
 
   endingOf(id: number): string | undefined {
