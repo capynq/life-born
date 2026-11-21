@@ -1,0 +1,29 @@
+---
+id: LB-9
+title: Civilisations: globe growth, turning points, trade and endings
+kind: task
+status: next
+priority: P1
+size: XL
+area: [civs, economy, ui, sim]
+depends: [LB-7, LB-29]
+owner:
+created: 2026-11-21
+done:
+---
+## Why
+
+Civilisations are the next layer after life. The owner decided they are mostly peaceful, the leader holds most of the galaxy, and the first civilisation appears about 30 to 45 minutes in at 1x speed, zoomed out.
+
+## Done when
+
+- The first civilisation appears about 30 to 45 minutes in at 1x speed, zoomed out, on three seeds.
+- Settlements grow into city lights that can cover the globe, visible in the close-up.
+- There are 3 to 6 turning points per civilisation. A saved civilisation slows to years per second and asks; others decide for themselves.
+- Colonies favour rich systems (rings, asteroid belts, icy moons, the star). Mining, storage and trade links exist, and shortages can cause conflict.
+- Territory is tinted on the galaxy map, and endings are self-made, cosmic, by another civilisation, or fading out. A dead civilisation becomes a story entry with no fail screen.
+
+## Notes
+
+- Sources: [colonies](../docs/design/2026-11-21-colonies.md), [game design](../docs/design/2026-11-21-game-design.md), plan page v2 "Civilisations".
+- Needs the probe in LB-29 first. Clock: LB-5.

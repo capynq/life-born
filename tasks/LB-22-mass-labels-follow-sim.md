@@ -1,0 +1,26 @@
+---
+id: LB-22
+title: Mass labels follow the sim supernova rule
+kind: bug
+status: backlog
+priority: P2
+size: M
+area: [sim, ui, stars]
+depends: [LB-6]
+owner:
+created: 2026-11-21
+done:
+---
+## Why
+
+The sim explodes stars from 35 game mass, but cards label those stars 2.9 solar masses, about 2.7 times low against real 8 solar masses. A 35-mass star lives 0.69 Gyr against 40 Myr for a real 8 solar mass star. Labelled masses top out near 3.3.
+
+## Done when
+
+- Labels convert with one stated mass scale, and the supernova label follows the sim rule.
+- Lifetimes are compared with the physics, and the choice is written in docs/decisions.md.
+- The tier-3 power (LB-10) uses the same labels.
+
+## Notes
+
+- Source: plan page v2 "Still being checked" (mass labels) and the clock probe (supernova thresholds, [clock probe](../docs/design/2026-11-21-clock-probe.md)).

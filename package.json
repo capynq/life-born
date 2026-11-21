@@ -15,7 +15,8 @@
     "shoot": "bun run scripts/shoot.ts",
     "profile": "bun run scripts/profile.ts",
     "gravity-bench": "bun run scripts/gravity-bench.ts",
-    "trace": "bun scripts/trace.ts"
+    "trace": "bun scripts/trace.ts",
+    "board": "bun scripts/board.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.4.4",

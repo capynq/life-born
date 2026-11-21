@@ -1,0 +1,25 @@
+---
+id: LB-13
+title: Planets vanish silently when a remnant collapses or explodes
+kind: bug
+status: backlog
+priority: P1
+size: S
+area: [planets, galaxies, sim]
+depends: [LB-3]
+owner:
+created: 2026-11-21
+done:
+---
+## Why
+
+When a white dwarf explodes, or a neutron star collapses into a black hole, retireSystem runs before removeBody, so the planets vanish with no toast and no log entry. The code is in galaxy A remnant limits, so it runs only with ?galaxy=a.
+
+## Done when
+
+- Planets of collapsed or exploded remnants become rogues, or are logged, and are never removed silently.
+- A test pins it. Only the galaxy-a-resume pin moves, and the commit lists the re-pins.
+
+## Notes
+
+- Source: [plan checks](../docs/design/2026-11-21-plan-checks.md) Q1 (remnantLimits lines 78 to 79 and 93 to 94). The fix waits for LB-3.

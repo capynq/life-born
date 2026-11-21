@@ -36,6 +36,13 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - Universe switches: `cosmos=0` (the legacy universe), `fate=lambda|freeze|crunch|rip`, `halos`, `smbh`, `binaries`, `quasar`, `bhrule`, …
   - Labs: `lab=bench|profile|gravity|stellar|systems|planets`, plus the pages `closeup-lab.html`, `planets-lab.html` and `render-bench.html`.
 
+## Tasks
+
+- Tasks are Markdown files in `tasks/` (`LB-<n>-<slug>.md`). Read `tasks/README.md` for the format and the allowed values. `tasks/BOARD.md` is generated: run `bun run board` after editing a task, and `bun run board check` to verify.
+- Claim a task by setting `status: doing` and `owner`, hand it over with `status: review`, and close it with `status: done` plus `done: <date> <commit>`, then clear `owner`.
+- Add an idea with `bun run board new "Title" --kind idea`.
+- Owner decisions go in `docs/decisions.md`. Advisory design reports go in `docs/design/`, with dated names.
+
 ## Architecture
 
 **Threads.**

@@ -1,0 +1,30 @@
+---
+id: LB-7
+title: Life: each habitable world rolls its own ladder
+kind: task
+status: next
+priority: P1
+size: XL
+area: [life, planets, sim]
+depends: [LB-6]
+owner:
+created: 2026-11-21
+done:
+---
+## Why
+
+Life is the missing rung of the chain. The owner decided: life is common, there is no fixed start date, nothing is scripted, life has some strategy, and minds appear in about one big galaxy in two.
+
+## Done when
+
+- A per-star life component with its own keyed hash32 draws, always registered (restore throws on an unregistered component).
+- A per-world habitability history (when each world was habitable, and why it stopped) feeds the rolls and the star card.
+- A shared habitability predicate drives the rolls. A world keeps rolling while it is habitable, and impacts or its star can reset it.
+- The ladder runs from light-eaters to oxygen, complex cells, many-celled life and land. Each step has a timescale and may never happen.
+- A life digest pin and a rules version exist. Names-events may gain life events only, and other goldens are unchanged.
+- Minds appear in about one big galaxy in two (advisor value p = 0.2 per world, to calibrate).
+
+## Notes
+
+- Sources: [life model](../docs/design/2026-11-21-life-model.md), [code readiness](../docs/design/2026-11-21-code-readiness.md), plan page v2 (decided life direction).
+- Uses the galactic habitable zone (LB-35) when it lands.

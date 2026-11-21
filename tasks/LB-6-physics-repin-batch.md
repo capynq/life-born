@@ -1,0 +1,32 @@
+---
+id: LB-6
+title: Physics batch: galaxy A, B, metals, real-time planets, bombardment
+kind: task
+status: next
+priority: P1
+size: XL
+area: [sim, galaxies, planets, metals]
+depends: [LB-3, LB-4, LB-5]
+owner:
+created: 2026-11-21
+done:
+---
+## Why
+
+Everything that changes how stars, galaxies and planets behave ships in one physics batch. With saves surviving updates (LB-4), the re-pin is a test-only change with migration, not a save reset.
+
+## Done when
+
+- Galaxy A is the default if LB-3 passes; the previous model stays reachable behind a switch.
+- Galaxy B: galaxy records in the sim, with dwarfs and subhalos (galaxy model v2, option B). Gated on three seeds, with a body cap of about 6,000.
+- Metals are emergent per gas parcel and star, raised by supernovae and winds. Planets read the host metallicity, so early stars have no rocky worlds.
+- Planets form in real time from a disc, with a system timeline strip on the star card.
+- Bombardment and planet change: impacts, comets, climate drift, atmosphere loss and orbit shuffles.
+- Goldens are re-pinned on purpose, and the switch-off paths stay bit-identical where promised.
+
+## Notes
+
+- Sources: plan page v2 build order item 6; [galaxy model v2](../docs/design/2026-11-21-galaxy-model-v2.md) (options A, B, C; C not needed); [civilisation gaps](../docs/design/2026-11-20-civilisation-gaps.md) (metallicity, sim-side galaxies).
+- Saves: under the 2026-11-21 decision this is one physics re-pin, test-only. Old saves load and continue under the new rules, so every new field needs a migration default (LB-4).
+- Galaxy scale (one light is a representative star system) is decided but not in code; see [docs/decisions.md](../docs/decisions.md).
+- The crunch peak was 4,987 against the 5,000 cap; keep it under the cap.

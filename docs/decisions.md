@@ -1,0 +1,88 @@
+# Owner decisions
+
+The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
+
+## 2026-11-21
+
+- **Share links are obsolete.** The Copy link button goes. Save files (export and import) replace it. Why: the owner said sharing links is "kinda obsolete".
+- **Reproducibility is for development and tests.** The sim stays deterministic for goldens, exact resume and refactor safety. The live game may depend on where you look when that buys gameplay or speed, as long as a deterministic test mode exists.
+- **Saves survive updates.** Old saves migrate and continue under the newer rules, and a welcome note says so. Re-pins become test-only.
+- **Galaxy scale.** Each light is a representative star system for its region (about 10^8 stars; one map unit is about 30 to 70 pc). Galaxies are real. Colonies spread at real ship speeds, and a supernova harms only its own system. Neighbours add a regional hazard rate.
+- **The clock follows what is alive at the focus.** Galaxies, young discs and simple life run at cosmic speed (about 1 Myr/s for a galaxy). A civilisation world in focus runs at about 1 year per second. A galaxy with spreading civilisations runs at about 1 kyr/s. The speed control multiplies this. Why: advisor finding that a zoom-only clock broke formation and life.
+- **Saved civilisations wait; others decide.** Only saved civilisations slow to years per second and ask at a turning point. Other civilisations decide for themselves.
+- **Life is common; minds are rarer.** Minds appear in about one big galaxy in two. Life is not scripted: it has no fixed earliest time and emerges from each world's history and the player's actions. Why: the owner wants some strategy in life, "but still it shouldn't be so deterministic".
+- **Life and metals can be lost** to comets and meteorites, more often in young systems.
+- **Planets form in real time.** They grow from a dust disc, cheaply, with a visible system timeline. They change through impacts, comets, climate drift, atmosphere loss and orbit shuffles.
+- **Metals are emergent,** with no fixed earliest time, and enter in the physics batch.
+- **Strategy.** The player picks and protects worlds, guides a civilisation and competes for the galaxy.
+- **Powers are earned by discovery,** in tiers. Each power shows an exact preview. A universe where none is used plays as it does today.
+- **Nudges.** Comet, shield, climate and inspire. Turn a realistic star into a supernova or a black hole. Add or remove rings through moons. Rings feed resource mining.
+- **Economy.** Mining, storage and trade between systems. Shortages can cause conflict.
+- **Civilisations are mostly peaceful.** The leader holds the most of the galaxy. Each has 3 to 6 turning points. The first appears about 30 to 45 minutes in, at 1x, zoomed out. Endings are self-made, cosmic, by another civilisation, or fading out. A dead civilisation becomes a story entry, with no fail screen.
+- **Codex layout.** Bottom-left, as wide as the HUD, with icon tabs Saved, Story and Timeline. Your stars merges into Saved. The Notable tab goes.
+- **Story and dev log.** Story holds firsts, events on saved bodies and rare big events. Everything else goes to a dev log behind `?debug`. Why: the owner found the UI overloaded.
+- **Toasts and HUD.** Toasts only for firsts and saved bodies, and they are clickable. The HUD shows age, era and one focus line, with counts on hover, and no game name.
+- **Saved kinds.** Stars and remnants (with new star portraits), planets and moons, galaxies and civilisations.
+- **Screensaver.** Cosmic only by default. A setting also lets the idle view visit worlds and civilisations.
+- **Galaxy A gate.** New stars born per 10-minute window must stay within plus or minus 20% of base. Totals may run higher. A keeps its stars while the base's galaxies dissolve.
+- **Galaxy A late speed accepted.** The late run is 1.34 times slower after about 3 sim-hours, from crowded cores. Performance investigations follow every big addition. Owner: "Accept the cost and keep investigation agents finding what we can optimize and improve further after every next big addition."
+
+## 2026-11-20
+
+- **Galaxy model A, then B.** A gets a real dead-star cap, a sticky central hole and a fix for stars lost in cores. B adds sim-side galaxies, dwarfs and subhalos. Both are gated on three seeds, with a body cap of about 6,000. Option C is not needed. Why: galaxies were fragile and stars left them.
+- **Default fate is endless, with a late story.** Late eras, "last" events and a slow dimming. Freeze gets a red fade and a real end. Why: the late universe empties and nothing pulls the viewer.
+- **The idle director is on by default.** After about 30 s with no input, the HUD fades and the camera drifts to events. Any input returns control, and a setting turns it off. Why: the top play-test complaints.
+- **Disc goal relaxed** to v/σ of at least 1.0, with at least 85% of stars orbiting one way in some galaxies (was 1.5 and 90%). Why: physics alone could not hold the stricter goal.
+- **Spirals.** The owner chose self-made arms over an imposed spiral potential. When the particle budget blocked them, the owner chose a decorative glow, then arms from young stars. That was not feasible at step 0. Half the dark matter (M1) was not approved.
+- **Galaxy edges.** A two-level edge with a soft fade, and members highlighted. Why: 90 to 99% of border stars are bound members.
+- **Camera rule.** One shared fly-to: zoom out if the target is far, pan, then zoom in, always to the nearest image. Next lands at the family stop. Why: the owner wanted the camera to find things smoothly.
+- **Gas clouds are not hoverable or selectable by default.** A setting makes them so.
+- **Refactor.** main.ts is split into controllers, and no file may exceed about 500 lines. Why: main.ts had reached 3,400 lines.
+
+## 2026-11-19
+
+- **Look and layout (afternoon check-in).** Galaxies get one smooth outline each. Galaxy looks: a core with a fading disc, spirals, round ellipticals, dwarf satellites, barred spirals and rings, and mergers with tidal tails.
+- **Looks before physics.** Look changes come first; each physics step must keep speed within about 10% of today.
+- **Clouds.** A soft, see-through haze layer. Event clouds last a few seconds as a memory. Subtle by default, with a Clouds setting. (Later named Nebulae; Normal is the default.)
+- **Cosmos.** Real expansion with a periodic box: no edge and no centre. Keep "click to begin", then a hot glow, the dark ages (real length, 40 to 70 game-s, but alive to watch) and first light.
+- **Fate.** Realistic by default (Lambda), with a setting for Freeze, Crunch or Rip.
+- **Black holes.** Quasar feedback instead of deleting mass.
+- **Galaxy scale.** A local group of 3 to 6 big galaxies, with dwarfs and globulars.
+- **Galaxy UX.** A galaxy card with history, galaxy log events, adopt and rename, and galaxy firsts. Extras: time-lapse, encounter forecasts, photo mode, cosmic calendar.
+- **Planets on the map.** Tiny dim dots that orbit each star replace the big green ring.
+- **The expanding universe is the default,** with `?cosmos=0` for the old one. The bigger box (about twice the area at the same density) is the default too. Why: 3 to 6 big galaxies, filaments and enough gas.
+- **Gas supply is about 1:2.5 gas to dark matter,** fed as galaxies grow. Strict 1:5 was rejected because it gives about 0.2 times the stars.
+- **Galaxies take a real shape from spin physics,** not a drawn glow.
+- **Every star is named,** players can rename, and renaming adopts the star. Pairs are "Vela A/B" and planets "Vela b".
+- **Black-hole rims are pale gold.**
+- **Time scale.** One game minute is about 170 Myr, from star lifetimes. The first minute stays at 1x. Later stated as 2.78 Myr per second.
+- **Autosave and "welcome back"** on reload. Later changed by the 2026-11-21 saves decision.
+- **Binaries are on by default,** with a 15 / 50 / 35 split of regimes. `?binaries=0` restores single stars.
+- **Stars stay free bodies.** A variant that stops stars being free bodies needs the owner's approval first.
+- **Model use.** Opus runs the galaxy and cosmos physics probes; Haiku does the regular code edits, UI work and tests. Why: the owner approved a stronger model for subtle galaxy physics.
+
+## 2026-11-18
+
+- **Planet close-up.** Zoom straight from the system view into a planet or moon and see its surface. Why: life and civilisations should show on the world.
+- **Faster-than-light travel is rare.** Civilisations travel slower than light. Rarely, one discovers faster travel, and others can steal it.
+- **Comets** follow a seeded schedule, denser when the system is young.
+- **Central black holes stop feeding at 10%.**
+- **Birth-mass stars** with a 5 s protostar window, plus the vent cap, are the default. `?smbh=0&birthmass=0` is the old universe. Why: stars died in minutes under the old rule.
+- **World C** (the density-matched bigger world) was chosen; the 2026-11-19 expanding box replaced it.
+- **Determinism middle path.** Watching may add detail, and view-driven changes are recorded as step-stamped actions. Superseded on 2026-11-21.
+
+## 2026-11-17
+
+- **Realistic galaxy recipe,** with emergent physics first. A hybrid placement by rule is pre-approved if the emergent discs fail. Why: the owner picked a recipe that mirrors real galaxy formation.
+- **Star contact size shrinks with age.** Full size until about 30 s, small after about 90 s. Why: planets need lasting hosts.
+- **System scale.** Draw systems at real size, with orbits shrunk toward the stripping zone. No fake spacing and no repulsion. Why: stars appeared to fly through systems.
+- **Sim speed target about 50x,** on the same exact seeded universe. No approximate fast-forward and no larger time step.
+- **Good-enough tuning.** Lock a lenient configuration and move on; refine it once planets exist. Why: the disc tuning had stalled.
+- **Phones are the deep backlog.** Desktop comes first.
+- **First-minute UX.** The bang is a click, followed by a 350 ms gather. HUD debug lines sit behind a stats toggle. Star mass is shown in solar masses (m/12).
+
+## 2026-11-16
+
+- **The UI must be intuitive.** Every feature has a visible control, a legend entry and a first-time hint. Decorative visuals stay dim and distinct from real bodies. Why: the first build was keyboard-only, and the background looked like real stars.
+- **Two audiences.** Second-screen watchers who want an ambient view, and players who adopt a universe and follow it.
+- **Easter eggs.** Civilisation eggs, cosmic wonders, codes and endings. Visitors and oddities were declined.
