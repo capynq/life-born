@@ -1,5 +1,5 @@
 import { BINARY, COSMOS_BY_DEFAULT, HALOS, SMBH, STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
-import { parseBhRule, parseBinaries, parseBirthMass, parseCosmos, parseEnvelope, parseFate, parseHalos, parseParams, parseQuasar, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
+import { parseBhRule, parseBinaries, parseBirthMass, parseCosmos, parseEnvelope, parseFate, parseGalaxy, parseHalos, parseParams, parseQuasar, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
 import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
 
 export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord }
@@ -18,6 +18,7 @@ export function configUniverseDefaults(): UniverseOptions {
     quasar: false,
     cosmos: COSMOS_BY_DEFAULT,
     fate: 'lambda',
+    galaxy: 'classic',
   }
 }
 
@@ -38,6 +39,7 @@ export function optionsFromSearch(search: string, defaults: UniverseOptions): Un
     quasar: parseQuasar(search) ?? defaults.quasar ?? false,
     cosmos,
     fate: cosmos ? (parseFate(search) ?? defaults.fate) : 'lambda',
+    galaxy: parseGalaxy(search) ?? defaults.galaxy ?? 'classic',
   }
 }
 

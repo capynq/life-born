@@ -1,5 +1,6 @@
 import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Fate } from '../features/fate'
+import type { GalaxyModel } from '../save/format'
 import type { WorldParams } from '../worker/protocol'
 import { MAX_SPEED } from './speed'
 
@@ -112,6 +113,11 @@ export function parseQuasar(search: string): boolean | undefined {
     return undefined
   }
   return raw !== '0' && raw !== 'false'
+}
+
+export function parseGalaxy(search: string): GalaxyModel | undefined {
+  const raw = new URLSearchParams(search).get('galaxy')
+  return raw === 'a' || raw === 'classic' ? raw : undefined
 }
 
 export function parseCosmos(search: string): boolean | undefined {

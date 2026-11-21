@@ -1,6 +1,7 @@
 import { SMBH, WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
+import type { GalaxyModel } from '../save/format'
 import { Region } from '../engine/region'
 import type { SimEvent } from '../engine/events'
 import { AutoGravity } from '../sim/autoGravity'
@@ -32,6 +33,7 @@ export interface SimHostOptions {
   quasar?: boolean
   cosmos?: boolean
   fate?: Fate
+  galaxy?: GalaxyModel
   resume?: ResumeState
   autosaveMs?: number
 }
@@ -109,6 +111,7 @@ export class SimHost {
       quasar: options.quasar,
       cosmos: options.cosmos,
       fate: options.fate,
+      galaxy: options.galaxy,
     })
     if (options.bhRule !== undefined) {
       Object.assign(SMBH, { fullRule: options.bhRule })

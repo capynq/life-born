@@ -14,6 +14,8 @@ import { pressureFeature } from '../features/pressure'
 import { inflowFeature } from '../features/inflow'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
 import { QUASAR_ID } from '../features/blackHoleJets'
+import { GALAXY_A_ID } from '../features/galaxyA'
+import type { GalaxyModel } from '../save/format'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { smbhFeature } from '../features/smbh'
 import { planetSystemsFeature } from '../features/planetSystems'
@@ -33,6 +35,7 @@ export interface GameRegionOptions {
   quasar?: boolean
   cosmos?: boolean
   fate?: Fate
+  galaxy?: GalaxyModel
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -98,6 +101,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   region.state(ENVELOPE_ESCAPES_ID, () => options.envelopeEscapes ?? STELLAR.envelopeEscapes)
   if (options.quasar === true || cosmos) {
     region.state(QUASAR_ID, () => true)
+  }
+  if (cosmos && options.galaxy === 'a') {
+    region.state(GALAXY_A_ID, () => true)
   }
   return region
 }

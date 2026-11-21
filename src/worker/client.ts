@@ -2,6 +2,7 @@ import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import type { Fate } from '../features/fate'
+import type { GalaxyModel } from '../save/format'
 import { FeedQueue, type FeedRecord } from './feed'
 import { frameTransferables, type BlackHoleRule, type FrameData, type FrameStats, type FromWorker, type ResumeState, type ToWorker, type WorkerSave, type WorldParams } from './protocol'
 import { openSimHost, startTickLoop, type TickLoop } from './simHost'
@@ -28,6 +29,7 @@ export interface SimInitOptions {
   quasar?: boolean
   cosmos?: boolean
   fate?: Fate
+  galaxy?: GalaxyModel
 }
 
 export interface SimCreateOptions extends SimInitOptions {
@@ -37,7 +39,7 @@ export interface SimCreateOptions extends SimInitOptions {
 }
 
 export function initMessage(seed: number, options: SimCreateOptions): Extract<ToWorker, { type: 'init' }> {
-  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries, halos: options.halos, smbh: options.smbh, keepBirthMass: options.keepBirthMass, envelopeEscapes: options.envelopeEscapes, bhRule: options.bhRule, quasar: options.quasar, cosmos: options.cosmos, fate: options.fate, resume: options.resume, autosaveMs: options.autosaveMs }
+  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, binaries: options.binaries, halos: options.halos, smbh: options.smbh, keepBirthMass: options.keepBirthMass, envelopeEscapes: options.envelopeEscapes, bhRule: options.bhRule, quasar: options.quasar, cosmos: options.cosmos, fate: options.fate, galaxy: options.galaxy, resume: options.resume, autosaveMs: options.autosaveMs }
 }
 
 function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
@@ -60,7 +62,7 @@ function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
 
 function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
   return (onMessage) => {
-    const opened = openSimHost({ seed: init.seed, world: init.world, binaries: init.binaries, halos: init.halos, smbh: init.smbh, keepBirthMass: init.keepBirthMass, envelopeEscapes: init.envelopeEscapes, bhRule: init.bhRule, quasar: init.quasar, cosmos: init.cosmos, fate: init.fate, resume: init.resume, autosaveMs: init.autosaveMs })
+    const opened = openSimHost({ seed: init.seed, world: init.world, binaries: init.binaries, halos: init.halos, smbh: init.smbh, keepBirthMass: init.keepBirthMass, envelopeEscapes: init.envelopeEscapes, bhRule: init.bhRule, quasar: init.quasar, cosmos: init.cosmos, fate: init.fate, galaxy: init.galaxy, resume: init.resume, autosaveMs: init.autosaveMs })
     if (!opened.ok) {
       const reason = opened.reason
       queueMicrotask(() => {

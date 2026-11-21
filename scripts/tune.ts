@@ -7,7 +7,7 @@ import { stripReach } from '../src/features/planetSystems'
 import { cloneLedger } from '../src/features/starLedger'
 import { createGameRegion } from '../src/worker/simHost'
 import { PassProbe, starsAt, survivalOf, type StarSample } from './survivalProbe'
-import { env, SEEDS, SIM_SECONDS, DISABLE, TIME_FROM } from './tune/env'
+import { env, GALAXY, SEEDS, SIM_SECONDS, DISABLE, TIME_FROM } from './tune/env'
 import { SNAP_SECONDS, CHECK_SECONDS, TARGET, type Snapshot, type Birth, type Collision, type SeedResult } from './tune/types'
 import { worldMetrics, type SystemsSample, systemsSample, type LedgerRecord, GROUP_SAMPLES, type GroupSample, starGroupSample, groupMetrics } from './tune/worldGroups'
 import { type HaloSample, type PairTracker, type Momentum, momentumOf, haloSampleOf, trackPairs, finishPairs, haloMetrics } from './tune/pairs'
@@ -19,7 +19,7 @@ import { seedMetrics, growthMetrics, impactLine } from './tune/metrics'
 import { binaryTune, divergenceVsOff } from './tune/binary'
 
 function runSeed(seed: number): SeedResult {
-  const region = createGameRegion(seed, { disable: DISABLE })
+  const region = createGameRegion(seed, { disable: DISABLE, galaxy: GALAXY })
   region.enqueue({ type: 'bang' })
 
   const totalSteps = Math.round(SIM_SECONDS / GAME_SIM.dt)
@@ -166,7 +166,7 @@ console.log(
 )
 console.log(`knobs: ${knobSummary()}`)
 console.log(`star-growth keepBirthMass ${STAR_GROWTH.keepBirthMass ? 'on' : 'off'} protostarAge ${STAR_GROWTH.protostarAge} compactAccretes ${STAR_GROWTH.compactAccretes ? 'on' : 'off'} rockyShare ${STAR_GROWTH.rockyShare}`)
-console.log(`switches: halos ${HALOS.enabled ? 'on' : 'off'} smbh ${SMBH.enabled ? 'on' : 'off'} rule ${SMBH.fullRule}`)
+console.log(`switches: halos ${HALOS.enabled ? 'on' : 'off'} smbh ${SMBH.enabled ? 'on' : 'off'} rule ${SMBH.fullRule} galaxy ${GALAXY}`)
 for (const seed of SEEDS) {
   const result = runSeed(seed)
   results.push(result)

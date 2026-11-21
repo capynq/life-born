@@ -30,6 +30,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     quasar: init.quasar,
     cosmos: init.cosmos,
     fate: init.fate,
+    galaxy: init.galaxy,
     resume: init.resume,
     autosaveMs: init.autosaveMs,
   })

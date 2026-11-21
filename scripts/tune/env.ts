@@ -1,4 +1,5 @@
 import { ACCRETION, BINARY, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, GRAVITY, HALOS, INFLOW, LIMITS, PLANET_SYSTEMS, PRESSURE, SMBH, STAR_FORMATION, STAR_GROWTH, STELLAR, STRIP, WORLD } from '../../src/config'
+import type { GalaxyModel } from '../../src/save/format'
 import { applyMatterEnv } from '../matterEnv'
 
 export const env = process.env
@@ -157,6 +158,10 @@ Object.assign(DUST_CAP, {
 Object.assign(INFLOW, { baseRate: INFLOW.baseRate * RES })
 applyMatterEnv()
 export const TIME_FROM = numberEnv('TIME_FROM')
+if (env.GALAXY !== undefined && env.GALAXY !== 'classic' && env.GALAXY !== 'a') {
+  throw new Error(`GALAXY must be classic or a, got ${env.GALAXY}`)
+}
+export const GALAXY: GalaxyModel = env.GALAXY === 'a' ? 'a' : 'classic'
 if (env.COOL_MODE !== undefined) {
   if (env.COOL_MODE !== 'pairs' && env.COOL_MODE !== 'grid') {
     throw new Error(`COOL_MODE must be pairs or grid, got ${env.COOL_MODE}`)
