@@ -63,7 +63,7 @@ describe('an old save made by base f4c5694', () => {
     }
     const strict = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host } })
     const tolerant = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: true } })
-    expect(tolerant.migrated).toEqual({ missingComponents: [], droppedComponents: [], droppedCommands: 0 })
+    expect(tolerant.migrated).toEqual({ missingComponents: [], droppedComponents: [], droppedCommands: 0, missingFeatureState: [] })
     stepsOf(strict, FIXTURE_STEPS)
     stepsOf(tolerant, FIXTURE_STEPS)
     expect(bodyStateHash(tolerant.region.bodies)).toBe(bodyStateHash(strict.region.bodies))
@@ -81,7 +81,7 @@ describe('a real rules change, rehearsed', () => {
   test('a classic save restored into galaxy=a runs 1000 steps with nothing dropped', () => {
     const save = classicSave(300)
     const host = new SimHost({ seed: 2, threads: 0, cosmos: false, galaxy: 'a', resume: { ...save, tolerant: true } })
-    expect(host.migrated).toEqual({ missingComponents: [], droppedComponents: [], droppedCommands: 0 })
+    expect(host.migrated).toEqual({ missingComponents: [], droppedComponents: [], droppedCommands: 0, missingFeatureState: [] })
     const start = host.region.steps
     stepsOf(host, FIXTURE_STEPS)
     expect(host.region.steps - start).toBe(FIXTURE_STEPS)
@@ -105,6 +105,31 @@ describe('a real rules change, rehearsed', () => {
     const host = new SimHost({ seed: 2, threads: 0, cosmos: false, resume: { ...save, tolerant: true } })
     expect(host.migrated!.droppedComponents).toEqual(['ghostComponent'])
     expect(host.migrated!.droppedCommands).toBe(2)
+    stepsOf(host, FIXTURE_STEPS)
+    expect(host.region.steps).toBeGreaterThan(300)
+  }, TIMEOUT)
+})
+
+describe('a construction-time feature state key that the save lacks', () => {
+  test('a tolerant restore keeps the fresh key, reports it, and runs 1000 steps', () => {
+    const save = classicSave(300)
+    expect(Object.hasOwn(save.snapshot.featureState, 'starGrowth')).toBe(true)
+    const fresh = new SimHost({ seed: 2, threads: 0, cosmos: false })
+    delete save.snapshot.featureState.starGrowth
+    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, resume: { ...save, tolerant: true } })
+    expect(Object.hasOwn(host.region.featureState, 'starGrowth')).toBe(true)
+    expect(host.region.featureState.starGrowth).toEqual(fresh.region.featureState.starGrowth)
+    expect(host.migrated!.missingFeatureState).toEqual(['starGrowth'])
+    stepsOf(host, FIXTURE_STEPS)
+    expect(host.region.steps).toBeGreaterThan(300)
+  }, TIMEOUT)
+
+  test('a strict restore of the same save still leaves the key out', () => {
+    const save = classicSave(300)
+    delete save.snapshot.featureState.starGrowth
+    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, resume: save })
+    expect(Object.hasOwn(host.region.featureState, 'starGrowth')).toBe(false)
+    expect(host.migrated).toBeNull()
     stepsOf(host, FIXTURE_STEPS)
     expect(host.region.steps).toBeGreaterThan(300)
   }, TIMEOUT)

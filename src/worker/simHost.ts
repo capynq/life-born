@@ -128,7 +128,11 @@ export class SimHost {
     const expected = Object.keys(this.region.snapshot().components).sort()
     let snapshot = resume.snapshot
     if (resume.tolerant === true) {
-      const tolerated = tolerateSnapshot(resume.snapshot, { components: expected, hasCommand: (type) => this.region.hasCommand(type) })
+      const tolerated = tolerateSnapshot(resume.snapshot, {
+        components: expected,
+        featureKeys: Object.keys(this.region.featureState),
+        hasCommand: (type) => this.region.hasCommand(type),
+      })
       snapshot = tolerated.snapshot
       this.migrated = tolerated.report
     } else {
@@ -137,7 +141,7 @@ export class SimHost {
         throw new Error(`save feature components [${given.join(', ')}] differ from this universe [${expected.join(', ')}]`)
       }
     }
-    this.region.restore(snapshot)
+    this.region.restore(snapshot, resume.tolerant === true)
     for (const [id, at] of resume.host.jetLastAt) {
       this.jetLastAt.set(id, at)
     }

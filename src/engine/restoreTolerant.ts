@@ -5,10 +5,12 @@ export interface MigrationReport {
   missingComponents: string[]
   droppedComponents: string[]
   droppedCommands: number
+  missingFeatureState: string[]
 }
 
 export interface KnownRules {
   components: readonly string[]
+  featureKeys: readonly string[]
   hasCommand: (type: string) => boolean
 }
 
@@ -25,6 +27,7 @@ export function tolerateSnapshot(snapshot: Snapshot, known: KnownRules): { snaps
       missingComponents: known.components.filter((name) => !saved.includes(name)).sort(),
       droppedComponents: saved.filter((name) => !registered.has(name)).sort(),
       droppedCommands: snapshot.pending.length - pending.length + snapshot.commandLog.length - commandLog.length,
+      missingFeatureState: known.featureKeys.filter((key) => !Object.hasOwn(snapshot.featureState, key)).sort(),
     },
   }
 }

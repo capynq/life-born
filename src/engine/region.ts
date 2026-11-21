@@ -313,7 +313,7 @@ export class Region {
     }
   }
 
-  restore(s: Snapshot): void {
+  restore(s: Snapshot, keepFreshFeatureState = false): void {
     if (s.version !== 1) {
       throw new Error(`Unsupported snapshot version ${s.version}`)
     }
@@ -342,10 +342,16 @@ export class Region {
       table.importState(copy.components[name] ?? [])
     }
     this.scheduler.importState(copy.scheduler)
+    const fresh = keepFreshFeatureState ? { ...this.featureState } : {}
     for (const key of Object.keys(this.featureState)) {
       delete this.featureState[key]
     }
     Object.assign(this.featureState, copy.featureState)
+    for (const [key, value] of Object.entries(fresh)) {
+      if (!Object.hasOwn(copy.featureState, key)) {
+        this.featureState[key] = value
+      }
+    }
     this.commandLog.length = 0
     this.commandLog.push(...copy.commandLog)
     this.pending = copy.pending
