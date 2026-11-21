@@ -1,7 +1,7 @@
 import { ART_SCALE } from '../../config'
 import { SINGULARITY_REACH_ART } from '../../render/bangFx'
 import { systemViewAlpha } from '../../render/camera'
-import { countMoons, countPlanets, countRogues } from '../../systems'
+import { countPlanetsAndMoons, countRogues } from '../../systems'
 import { takeCensus } from '../../ui/census'
 import type { FrameData } from '../../worker/protocol'
 import type { Input } from '../input'
@@ -78,8 +78,9 @@ export class CensusPhase {
     }
     feed.tick(at, () => habitability.candidates(frame, worldCandidates))
     if (frame && at >= c.nextPlanetCountMs) {
-      c.planetCount = countPlanets(frame, params.seed)
-      c.moonCount = countMoons(frame, params.seed)
+      const counts = countPlanetsAndMoons(frame, params.seed)
+      c.planetCount = counts.planets
+      c.moonCount = counts.moons
       c.rogueCount = countRogues(frame)
       c.nextPlanetCountMs = at + PLANET_COUNT_INTERVAL_MS
     }

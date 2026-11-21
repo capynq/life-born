@@ -3,11 +3,10 @@ import { Flag, Kind } from '../sim/bodies'
 import { lightOfLum, planetStateFor } from './classify'
 import { lostCause } from './lost'
 import { equivalentMass, pairKeepsPlanet, type PairDisplay } from './pairDisplay'
-import { systemOfStar } from './seed'
+import { specFor } from './specMemo'
 import { starLight } from './star'
 import type { PlanetSpec, PlanetState, StarLight, SystemSpec } from './types'
 
-const SPEC_MEMO_CAP = 8192
 const SUN_LIFETIME_YEARS = 1e10
 const YEARS_PER_GAME_SECOND = SUN_LIFETIME_YEARS / STELLAR.tauRef
 const MS_BRIGHTENING = 0.93
@@ -129,21 +128,6 @@ export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 
   return { planets, habitable: worlds.length, bestIndex: worlds.length > 0 ? worlds[0].index : -1, worlds: worlds.map((w) => w.index) }
 }
 
-const specMemo = new Map<number, { seed: number; spec: SystemSpec }>()
-
-function memoSpec(worldSeed: number, sysId: number): SystemSpec {
-  const hit = specMemo.get(sysId)
-  if (hit !== undefined && hit.seed === worldSeed) {
-    return hit.spec
-  }
-  if (specMemo.size >= SPEC_MEMO_CAP) {
-    specMemo.clear()
-  }
-  const spec = systemOfStar(worldSeed, sysId)
-  specMemo.set(sysId, { seed: worldSeed, spec })
-  return spec
-}
-
 export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null): SystemSummary {
-  return summarizeSystem(memoSpec(worldSeed, sysId), mass, mask, cut, pair)
+  return summarizeSystem(specFor(worldSeed, sysId), mass, mask, cut, pair)
 }

@@ -1,6 +1,7 @@
 import { Flag, Kind } from '../sim/bodies'
 import { hostCut, hostMask, hostSystemId, hostsSystem, lostCause, type HostColumns } from './lost'
 import { systemOfStar } from './seed'
+import { specFor } from './specMemo'
 import type { SystemSpec } from './types'
 
 export interface StarSource extends HostColumns {
@@ -8,42 +9,37 @@ export interface StarSource extends HostColumns {
   kind: ArrayLike<number>
 }
 
-export function countPlanets(source: StarSource, worldSeed: number): number {
-  let total = 0
+export interface PlanetCounts {
+  planets: number
+  moons: number
+}
+
+export function countPlanetsAndMoons(source: StarSource, worldSeed: number): PlanetCounts {
+  const counts: PlanetCounts = { planets: 0, moons: 0 }
   for (let i = 0; i < source.count; i++) {
     const raw = source.sysId === undefined ? -1 : source.sysId[i]
     if (!hostsSystem(source.kind[i], raw)) {
       continue
     }
-    const spec = systemOfStar(worldSeed, hostSystemId(source, i))
+    const spec = specFor(worldSeed, hostSystemId(source, i))
     const mask = hostMask(source, i)
     const cut = hostCut(source, i)
     for (const planet of spec.planets) {
       if (lostCause(planet, mask, cut) === null) {
-        total++
+        counts.planets++
+        counts.moons += planet.moons.length
       }
     }
   }
-  return total
+  return counts
+}
+
+export function countPlanets(source: StarSource, worldSeed: number): number {
+  return countPlanetsAndMoons(source, worldSeed).planets
 }
 
 export function countMoons(source: StarSource, worldSeed: number): number {
-  let total = 0
-  for (let i = 0; i < source.count; i++) {
-    const raw = source.sysId === undefined ? -1 : source.sysId[i]
-    if (!hostsSystem(source.kind[i], raw)) {
-      continue
-    }
-    const spec = systemOfStar(worldSeed, hostSystemId(source, i))
-    const mask = hostMask(source, i)
-    const cut = hostCut(source, i)
-    for (const planet of spec.planets) {
-      if (lostCause(planet, mask, cut) === null) {
-        total += planet.moons.length
-      }
-    }
-  }
-  return total
+  return countPlanetsAndMoons(source, worldSeed).moons
 }
 
 export function hostIsStar(kind: number): boolean {

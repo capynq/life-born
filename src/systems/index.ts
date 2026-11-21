@@ -9,7 +9,7 @@ export { R_IN, displayRadius, displayOffset, displayOffsetInto } from './display
 export { DRAW_SCALE, drawnOrbitRadius, drawnOffsetInto, minOrbitGapWorld, orbitGapWorld } from './drawn'
 export { planetStateFor, planetStateFromLight, lightOfLum } from './classify'
 export { starSystemSeed, systemOfStar } from './seed'
-export { cardSystem, countPlanets, countMoons, countRogues, findRogue, hostIsStar } from './host'
+export { cardSystem, countPlanets, countMoons, countPlanetsAndMoons, countRogues, findRogue, hostIsStar, type PlanetCounts } from './host'
 export { systemReachWorld, SYSTEM_REACH_BOUND_WORLD } from './reach'
 export { engulfX, giantEngulfX } from './engulf'
 export { hostsSystem, hostSystemId, hostMask, hostCut, lostCause, visibleSpec, type HostColumns, type LostCause } from './lost'
