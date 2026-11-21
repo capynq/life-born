@@ -18,6 +18,7 @@ Several changes from the afternoon list were never checked by eye: the release h
 ## Done when
 
 - Each item has a browser shot and a verdict.
+- Codex leftovers from LB-1: a saved-body toast and Story row seen live, the new-entry dot on the Codex button, at least five Saved rows fitting before the list scrolls, and the Codex at 1024x768 after the last fix round.
 - Also checked: the companion light on night sides (it reads as speckle), focus switching that once showed 30 of 36 frames off-canvas (not reproduced), and faint dotted arcs at the frame edges.
 
 ## Notes

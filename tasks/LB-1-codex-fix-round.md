@@ -2,14 +2,14 @@
 id: LB-1
 title: Codex: fix the first hand-back
 kind: task
-status: doing
+status: done
 priority: P0
 size: M
 area: [ui, codex]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-21 45300fe
 ---
 ## Why
 
@@ -27,3 +27,4 @@ The first Codex build (HUD, bottom-left panel, icon tabs, dev log behind ?debug)
 
 - Source: plan page v2, Codex section; woolly plan, "Codex first hand-back".
 - Decisions: [docs/decisions.md](../docs/decisions.md) 2026-11-21 (Codex, Screen).
+- Landed as 8ec73b6 (calmer HUD, toasts and story), a20725e (the Codex panel) and 45300fe (saved bodies, portraits, polish). Leftovers: LB-55, LB-56, and the browser checks added to LB-52.
