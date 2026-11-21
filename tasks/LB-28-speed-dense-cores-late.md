@@ -2,12 +2,12 @@
 id: LB-28
 title: Speed: dense cores and late-run cost
 kind: task
-status: backlog
+status: doing
 priority: P2
 size: L
 area: [perf, sim]
 depends: [LB-6]
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---
@@ -24,3 +24,4 @@ Late galaxy A runs 1.34x slower (accepted). In Chrome at 64x, speed falls from a
 ## Notes
 
 - Sources: woolly plan (perf rounds, starPass re-tests, coolSlope); owner rule on perf after additions (docs/decisions.md). Rejected perf round 2 patches are not in the repo.
+- 2026-11-21: speed investigation started after the A acceptance (Opus, scratch tmp/perfA): phase profile at 0–60, 120–180 and 180–290 min, candidates tagged bit-identical or re-pin, bit-identical wins handed back as patches. Covers LB-26 too.
