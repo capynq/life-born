@@ -22,6 +22,10 @@ export function storyKindOf(entry: FeedEntry, saved: SavedPredicate): StoryKind 
   return entry.pinned === true ? 'first' : 'rare'
 }
 
+export function storyOrder(entries: readonly FeedEntry[]): FeedEntry[] {
+  return [...entries].sort((a, b) => a.time - b.time || a.id - b.id)
+}
+
 export function entrySaved(entry: FeedEntry, subjectSaved: (subject: FeedSubject) => boolean, bodySaved: (subject: FeedSubject) => boolean): boolean {
   const collapsed = entry.burst !== undefined && entry.count > 1
   return collapsed ? bodySaved(entry.subject) : subjectSaved(entry.subject)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { entrySaved, storyKeep, storyKindOf } from '../src/ui/storyRules'
+import { entrySaved, storyKeep, storyKindOf, storyOrder } from '../src/ui/storyRules'
 import { SavedBook } from '../src/app/savedBodies'
 import type { FeedEntry } from '../src/ui/feedTypes'
 
@@ -65,5 +65,19 @@ describe('collapsed burst rows and saved members', () => {
   test('a single world still counts through its saved star', () => {
     const single = entry({ burst: 'world', count: 1, tier: 'notable', subject: { kind: 'planet', id: 9, planetIndex: 2 } })
     expect(saved(single)).toBe(true)
+  })
+})
+
+describe('story order', () => {
+  test('rows sort by the time they show, so a late announce does not reorder them', () => {
+    const earlier = entry({ id: 1, time: 520, pinned: true })
+    const announcedLater = entry({ id: 2, time: 460, pinned: true })
+    expect(storyOrder([earlier, announcedLater]).map((e) => e.time)).toEqual([460, 520])
+    expect(storyOrder([announcedLater, earlier]).map((e) => e.id)).toEqual([2, 1])
+  })
+
+  test('the newest shown time sits on top once the list is reversed', () => {
+    const rows = storyOrder([entry({ id: 1, time: 520, pinned: true }), entry({ id: 2, time: 460, pinned: true })])
+    expect([...rows].reverse().map((e) => e.time)).toEqual([520, 460])
   })
 })

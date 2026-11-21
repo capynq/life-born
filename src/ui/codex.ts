@@ -5,7 +5,7 @@ import type { FeedEntry, FeedSubject } from './feedTypes'
 import type { IconName } from './icons'
 import type { FloatingPanel } from './panels'
 import { SavedList, type SavedRowData } from './savedList'
-import { entrySaved, storyKeep, storyKindOf } from './storyRules'
+import { entrySaved, storyKeep, storyKindOf, storyOrder } from './storyRules'
 import { StoryList } from './storyList'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import type { CosmicClock } from './timeScale'
@@ -127,7 +127,7 @@ export class Codex implements FloatingPanel {
   }
 
   update(entries: readonly FeedEntry[], clock: CosmicClock, nameOf: (entry: FeedEntry) => string | undefined, at: number): void {
-    const kept = entries.filter((entry) => storyKeep(entry, this.saved))
+    const kept = storyOrder(entries.filter((entry) => storyKeep(entry, this.saved)))
     this.newest = kept.reduce((max, entry) => Math.max(max, entry.id), 0)
     if (this.seen < 0) {
       this.seen = this.newest
