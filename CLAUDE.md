@@ -21,7 +21,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - `shoot`: Playwright screenshots; set `CHROME_PATH`.
   - `bench`, `sample`.
   - `trace`: a behaviour trace for refactors (`bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json>`). It drives the game in headless Chrome and records categorical facts with digits masked: HUD labels, selection, dive, Esc, panels, save and resume, galaxies, feed, card, follow and toasts. Record the base tree and your tree. A pure move must give byte-identical JSON. Run the base twice first, to confirm it is stable.
-- Comment check, which must print nothing: `grep -rn '//' src tests scripts | grep -v http | grep -vE '// (eslint|@ts-|prettier)|/// <'`
+- Comment check, which must print nothing: `grep -rIn '//' src tests scripts | grep -v http | grep -vE '// (eslint|@ts-|prettier)|/// <'`
 
 ## Working in this repo
 
