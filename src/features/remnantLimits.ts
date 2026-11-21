@@ -24,10 +24,11 @@ export interface RemnantLedger {
   ventedToHalo: number
   ventedToPool: number
   birthVented: number
+  escaped: number
 }
 
 export function remnantLedger(region: Region): RemnantLedger {
-  return region.state<RemnantLedger>(REMNANT_LIMITS_ID, () => ({ ventedToHalo: 0, ventedToPool: 0, birthVented: 0 }))
+  return region.state<RemnantLedger>(REMNANT_LIMITS_ID, () => ({ ventedToHalo: 0, ventedToPool: 0, birthVented: 0, escaped: 0 }))
 }
 
 /* Mass the box cannot hold as particles joins the hot gas of the nearest halo within 2 r_t, which cools back through the feed; with no halo that near it returns to the cosmic pool. The feed's released total gives it back, so pool + owed + due + released stays constant. */
@@ -75,7 +76,7 @@ function explode(region: Region, index: number): void {
   const reach = bodies.radius[index] + PAIR.ejectaClearance
   retireSystem(region, id)
   region.removeBody(index)
-  const ejecta = emitEjecta(region, x, y, vx, vy, mass, PAIR.typeIaSpeedFactor * STELLAR.supernovaSpeed, reach)
+  const ejecta = emitEjecta(region, x, y, vx, vy, windOff(region, mass), PAIR.typeIaSpeedFactor * STELLAR.supernovaSpeed, reach)
   ventToHalo(region, x, y, ejecta.remnantMass)
   region.events.emit('typeIa', { id, x, y, core: mass })
 }
@@ -125,6 +126,16 @@ const sweep: System = {
       }
     }
   },
+}
+
+/* Under galaxy A a share of stellar ejecta leaves the box for good as hot intergalactic gas, so it is kept out of the cosmic feed and never returns. Returns the mass left to emit as particles. */
+export function windOff(region: Region, mass: number): number {
+  if (!galaxyA(region)) {
+    return mass
+  }
+  const blown = GALAXY_A.wind * mass
+  remnantLedger(region).escaped += blown
+  return mass - blown
 }
 
 export const remnantLimitsFeature: Feature = defineFeature({

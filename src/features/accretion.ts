@@ -8,6 +8,7 @@ import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { creditAccretion, type TidalFields } from './binaries'
 import { galaxyA } from './galaxyA'
+import { windOff } from './remnantLimits'
 import { blackHoleJetSystem, capActive, noteBodyAbsorbed, noteEaten, refusesMeal, sourceOf, ventSurplus } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteImpactFeed, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath, type ImpactSource } from './starLedger'
@@ -294,7 +295,7 @@ const starStar: InteractionHandler = (region, i, j) => {
 
   const formsHole = total >= BLACK_HOLE.formationMass
   const holeMass = formsHole ? total / 2 : 0
-  const ejecta = emitEjecta(region, x, y, vx, vy, total - holeMass, ejectaSpeed, separation)
+  const ejecta = emitEjecta(region, x, y, vx, vy, windOff(region, total - holeMass), ejectaSpeed, separation)
   const remnantMass = holeMass + ejecta.remnantMass
   const outcomeKind = formsHole ? Kind.BlackHole : remnantKindFor(remnantMass)
   const remnantId = spawnRemnant(region, x, y, vx, vy, remnantMass, outcomeKind, fuel)

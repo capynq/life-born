@@ -7,7 +7,7 @@ import { hash32 } from '../sim/rng'
 import { emitEjecta } from './dustCap'
 import { galaxyA } from './galaxyA'
 import { noteBinaryCount, noteDeath, noteStarExit, noteStellarHole, type DeathEnd } from './starLedger'
-import { remnantLedger, ventToHalo } from './remnantLimits'
+import { remnantLedger, ventToHalo, windOff } from './remnantLimits'
 import { fuelOf, FUEL_COMPONENT, setFuel } from './stellarFuel'
 import { captureHost, noteStarDeath, retireSystem, type HostState } from './planetSystems'
 import {
@@ -171,7 +171,7 @@ function collapse(region: Region, id: number): void {
     y,
     vx,
     vy,
-    mass - outcome.remnantMass,
+    windOff(region, mass - outcome.remnantMass),
     launchSpeed(region, reach, mass, outcome.speed),
     reach,
     undefined,
