@@ -84,6 +84,7 @@ export type DevHooks = {
   drawSamples(): number[]
   galaxies(): GalaxyRow[]
   frame(): FrameReadout | null
+  frameInfo(): { steps: number; time: number; epochTime: number; count: number } | null
   fieldShare(): number | null
   hud(): string[]
 }
@@ -256,6 +257,10 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
     frame: (): FrameReadout | null => {
       const frame = ports.frame.latest()
       return frame ? frameReadout(frame) : null
+    },
+    frameInfo: () => {
+      const frame = ports.frame.latest()
+      return frame ? { steps: frame.steps, time: frame.time, epochTime: frame.epochTime, count: frame.count } : null
     },
     fieldShare: (): number | null => {
       const frame = ports.frame.latest()
