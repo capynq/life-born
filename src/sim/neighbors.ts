@@ -43,8 +43,8 @@ export class CellGrid {
   readonly ascending: Int32Array
   readonly starts: Int32Array
   readonly members: Int32Array
-  private readonly cellX: Float64Array
-  private readonly cellY: Float64Array
+  readonly cellX: Float64Array
+  readonly cellY: Float64Array
   private readonly table: Int32Array
   private readonly mask: number
   private cells = 0
@@ -113,6 +113,10 @@ export class CellGrid {
 
   separation(b: Bodies, j: number, x: number, y: number): number {
     return this.size === 0 ? Math.hypot(b.x[j] - x, b.y[j] - y) : Math.hypot(wrapDelta(b.x[j] - x, this.size), wrapDelta(b.y[j] - y, this.size))
+  }
+
+  get cellCount(): number {
+    return this.cells
   }
 
   cellAt(cx: number, cy: number): number {
@@ -218,47 +222,97 @@ export function membersWithin(grid: MassGrid, b: Bodies, x: number, y: number, r
   return memberScratch.slice(0, count)
 }
 
+let pairI = new Int32Array(256)
+let pairJ = new Int32Array(256)
+let byJ = new Int32Array(256)
+let histogram = new Int32Array(256)
+
+function pushPair(at: number, i: number, j: number): void {
+  if (at === pairI.length) {
+    const grownI = new Int32Array(at * 2)
+    grownI.set(pairI)
+    pairI = grownI
+    const grownJ = new Int32Array(at * 2)
+    grownJ.set(pairJ)
+    pairJ = grownJ
+  }
+  pairI[at] = i
+  pairJ[at] = j
+}
+
+/* Pairs (i, j) with i < j between distinct cells a and c, tested from the lower index as the per-body scan tests them. */
+function crossPairs(grid: CellGrid, b: Bodies, a: number, c: number, distance: number, count: number): number {
+  const { starts, members } = grid
+  for (let p = starts[a]; p < starts[a + 1]; p++) {
+    const u = members[p]
+    for (let q = starts[c]; q < starts[c + 1]; q++) {
+      const v = members[q]
+      const i = u < v ? u : v
+      const j = u < v ? v : u
+      if (grid.within(b, j, b.x[i], b.y[i], distance)) {
+        pushPair(count++, i, j)
+      }
+    }
+  }
+  return count
+}
+
+/* Every pair (i, j), i < j, of included bodies closer than `distance`, as [i, j, ...] ordered by i then j. Each cell meets itself and four forward neighbours once, and a two-pass counting sort puts the pairs in order. */
 export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance: number, period: Period | null = null): Uint32Array {
   const grid = new CellGrid(b, include, distance, period)
-  let found = new Int32Array(64)
-  let out = new Uint32Array(128)
-  let len = 0
-  for (let k = 0; k < grid.ascending.length; k++) {
-    const i = grid.ascending[k]
-    const xi = b.x[i]
-    const yi = b.y[i]
-    const cx = grid.colOf(xi)
-    const cy = grid.rowOf(yi)
-    let count = 0
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        const c = grid.cellAt(cx + dx, cy + dy)
-        if (c === EMPTY) {
-          continue
-        }
-        for (let p = grid.starts[c]; p < grid.starts[c + 1]; p++) {
-          const j = grid.members[p]
-          if (j > i && grid.within(b, j, xi, yi, distance)) {
-            if (count === found.length) {
-              const grown = new Int32Array(found.length * 2)
-              grown.set(found)
-              found = grown
-            }
-            found[count++] = j
-          }
+  const { starts, members, cellX, cellY } = grid
+  let count = 0
+  for (let c = 0; c < grid.cellCount; c++) {
+    for (let p = starts[c]; p < starts[c + 1]; p++) {
+      const i = members[p]
+      const xi = b.x[i]
+      const yi = b.y[i]
+      for (let q = p + 1; q < starts[c + 1]; q++) {
+        const j = members[q]
+        if (grid.within(b, j, xi, yi, distance)) {
+          pushPair(count++, i, j)
         }
       }
     }
-    sortRange(found, 0, count)
-    if (len + 2 * count > out.length) {
-      const grown = new Uint32Array(Math.max(out.length * 2, len + 2 * count))
-      grown.set(out.subarray(0, len))
-      out = grown
-    }
-    for (let q = 0; q < count; q++) {
-      out[len++] = i
-      out[len++] = found[q]
+    const cx = cellX[c]
+    const cy = cellY[c]
+    for (let f = 0; f < 4; f++) {
+      const d = f === 0 ? grid.cellAt(cx + 1, cy - 1) : f === 1 ? grid.cellAt(cx + 1, cy) : f === 2 ? grid.cellAt(cx + 1, cy + 1) : grid.cellAt(cx, cy + 1)
+      if (d !== EMPTY) {
+        count = crossPairs(grid, b, c, d, distance, count)
+      }
     }
   }
-  return out.slice(0, len)
+  const n = b.count + 1
+  if (histogram.length < n) {
+    histogram = new Int32Array(n)
+  }
+  if (byJ.length < count) {
+    byJ = new Int32Array(pairI.length)
+  }
+  histogram.fill(0, 0, n)
+  for (let k = 0; k < count; k++) {
+    histogram[pairJ[k] + 1]++
+  }
+  for (let v = 1; v < n; v++) {
+    histogram[v] += histogram[v - 1]
+  }
+  for (let k = 0; k < count; k++) {
+    byJ[histogram[pairJ[k]]++] = k
+  }
+  histogram.fill(0, 0, n)
+  for (let k = 0; k < count; k++) {
+    histogram[pairI[k] + 1]++
+  }
+  for (let v = 1; v < n; v++) {
+    histogram[v] += histogram[v - 1]
+  }
+  const out = new Uint32Array(2 * count)
+  for (let t = 0; t < count; t++) {
+    const k = byJ[t]
+    const at = histogram[pairI[k]]++
+    out[2 * at] = pairI[k]
+    out[2 * at + 1] = pairJ[k]
+  }
+  return out
 }
