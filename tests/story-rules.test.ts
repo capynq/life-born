@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { storyKeep, storyKindOf } from '../src/ui/storyRules'
+import { entrySaved, storyKeep, storyKindOf } from '../src/ui/storyRules'
+import { SavedBook } from '../src/app/savedBodies'
 import type { FeedEntry } from '../src/ui/feedTypes'
 
 function entry(over: Partial<FeedEntry>): FeedEntry {
@@ -38,5 +39,31 @@ describe('story rule for planet-scale losses', () => {
     expect(storyKindOf(entry({ tier: 'critical', subject: { kind: 'galaxy', id: 2, uid: 2 } }), none)).toBe('rare')
     expect(storyKeep(entry({ tier: 'critical', subject: { kind: 'galaxy', id: 2, uid: 2 } }), none)).toBe(true)
     expect(storyKeep(entry({ tier: 'notable' }), none)).toBe(false)
+  })
+})
+
+describe('collapsed burst rows and saved members', () => {
+  const book = new SavedBook(() => [])
+  book.toggle({ kind: 'star', id: 9 })
+  const subjectSaved = (subject: FeedEntry['subject']): boolean => book.isSavedSubject(subject)
+  const bodySaved = (subject: FeedEntry['subject']): boolean => book.isSavedBody(subject)
+  const saved = (e: FeedEntry): boolean => entrySaved(e, subjectSaved, bodySaved)
+
+  test('a burst of five with one saved member is not saved through that member', () => {
+    const burst = entry({ burst: 'world', count: 5, tier: 'notable', subject: { kind: 'planet', id: 9, planetIndex: 2 } })
+    expect(saved(burst)).toBe(false)
+    expect(storyKeep(burst, saved)).toBe(false)
+    expect(storyKindOf(burst, saved)).toBe('rare')
+  })
+
+  test('a burst keeps its saved icon when its own subject is the saved body', () => {
+    const burst = entry({ burst: 'world', count: 5, tier: 'notable', subject: { kind: 'star', id: 9 } })
+    expect(saved(burst)).toBe(true)
+    expect(storyKindOf(burst, saved)).toBe('saved')
+  })
+
+  test('a single world still counts through its saved star', () => {
+    const single = entry({ burst: 'world', count: 1, tier: 'notable', subject: { kind: 'planet', id: 9, planetIndex: 2 } })
+    expect(saved(single)).toBe(true)
   })
 })

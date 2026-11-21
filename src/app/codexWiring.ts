@@ -32,6 +32,7 @@ export function wireCodex(d: CodexWiringDeps): Codex {
       })
     },
     isSavedSubject: (subject) => d.book.isSavedSubject(subject),
+    isSavedBody: (subject) => d.book.isSavedBody(subject),
     savedRows: () => savedRowsOf({ ...d.saved(), book: d.book, focus: (subject) => d.focus({ subject: { ...subject, sysId: undefined }, time: 0 }) }),
   })
 }

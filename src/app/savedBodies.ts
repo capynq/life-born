@@ -82,6 +82,13 @@ export class SavedBook {
     return false
   }
 
+  isSavedBody(subject: FeedSubject): boolean {
+    if (subject.kind === 'planet' && subject.planetIndex !== undefined) {
+      return this.hasRef({ kind: 'planet', id: subject.id, planet: subject.planetIndex })
+    }
+    return this.isSavedSubject(subject)
+  }
+
   toggle(ref: SavedRef): boolean {
     if (ref.kind === 'star' && this.adopted().includes(ref.id)) {
       return true

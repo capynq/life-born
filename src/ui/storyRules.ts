@@ -1,4 +1,4 @@
-import type { FeedEntry } from './feedTypes'
+import type { FeedEntry, FeedSubject } from './feedTypes'
 
 export type SavedPredicate = (entry: FeedEntry) => boolean
 export type StoryKind = 'saved' | 'first' | 'rare'
@@ -20,4 +20,9 @@ export function storyKindOf(entry: FeedEntry, saved: SavedPredicate): StoryKind 
     return 'saved'
   }
   return entry.pinned === true ? 'first' : 'rare'
+}
+
+export function entrySaved(entry: FeedEntry, subjectSaved: (subject: FeedSubject) => boolean, bodySaved: (subject: FeedSubject) => boolean): boolean {
+  const collapsed = entry.burst !== undefined && entry.count > 1
+  return collapsed ? bodySaved(entry.subject) : subjectSaved(entry.subject)
 }

@@ -5,7 +5,7 @@ import type { FeedEntry, FeedSubject } from './feedTypes'
 import type { IconName } from './icons'
 import type { FloatingPanel } from './panels'
 import { SavedList, type SavedRowData } from './savedList'
-import { storyKeep, storyKindOf } from './storyRules'
+import { entrySaved, storyKeep, storyKindOf } from './storyRules'
 import { StoryList } from './storyList'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import type { CosmicClock } from './timeScale'
@@ -22,6 +22,7 @@ export interface CodexDeps {
   onActivate(entry: FeedEntry): void
   onPick(entry: FeedEntry): void
   isSavedSubject(subject: FeedSubject): boolean
+  isSavedBody(subject: FeedSubject): boolean
   savedRows(): SavedRowData[]
 }
 
@@ -34,6 +35,7 @@ export class Codex implements FloatingPanel {
   private readonly story: StoryList
   private readonly calendar: CosmicCalendar
   private readonly isSavedSubject: (subject: FeedSubject) => boolean
+  private readonly isSavedBody: (subject: FeedSubject) => boolean
   private readonly savedRows: () => SavedRowData[]
   private current: CodexTab = 'story'
   private shown = false
@@ -76,6 +78,7 @@ export class Codex implements FloatingPanel {
     dock.append(this.panel, this.toggleButton)
     parent.append(dock)
     this.isSavedSubject = deps.isSavedSubject
+    this.isSavedBody = deps.isSavedBody
     this.savedRows = deps.savedRows
     this.paint()
   }
@@ -124,7 +127,7 @@ export class Codex implements FloatingPanel {
   }
 
   update(entries: readonly FeedEntry[], clock: CosmicClock, nameOf: (entry: FeedEntry) => string | undefined, at: number): void {
-    const kept = entries.filter((entry) => storyKeep(entry, (e) => this.isSavedSubject(e.subject)))
+    const kept = entries.filter((entry) => storyKeep(entry, this.saved))
     this.newest = kept.reduce((max, entry) => Math.max(max, entry.id), 0)
     if (this.seen < 0) {
       this.seen = this.newest
@@ -141,13 +144,15 @@ export class Codex implements FloatingPanel {
     }
     if (this.current === 'story' && at >= this.nextStoryAt) {
       this.nextStoryAt = at + REFRESH_MS
-      this.story.render(kept.map((entry) => ({ entry, kind: storyKindOf(entry, (e) => this.isSavedSubject(e.subject)) })))
+      this.story.render(kept.map((entry) => ({ entry, kind: storyKindOf(entry, this.saved) })))
     }
     if (this.current === 'saved' && at >= this.nextSavedAt) {
       this.nextSavedAt = at + REFRESH_MS
       this.savedList.render(this.savedRows())
     }
   }
+
+  private readonly saved = (entry: FeedEntry): boolean => entrySaved(entry, this.isSavedSubject, this.isSavedBody)
 
   private paint(): void {
     this.panel.hidden = !this.shown
