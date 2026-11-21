@@ -1,7 +1,7 @@
 import type { Region } from '../../engine/region'
 import { Flag, type Bodies } from '../../sim/bodies'
 import { hash32, Rng } from '../../sim/rng'
-import { systemOfStar } from '../../systems/seed'
+import { starSystemSeed, systemOfStar } from '../../systems/seed'
 import type { PlanetSpec } from '../../systems/types'
 import { RNG_SALT, STATE_KEY, SYSTEM_COMPONENT, type HostState, type PlanetLedger, type SystemRecord } from './types'
 
@@ -79,6 +79,26 @@ export function planetsOf(region: Region, record: SystemRecord): PlanetSpec[] {
     return planets
   }
   return planets.filter((planet) => ((hidden >>> planet.index) & 1) === 0)
+}
+
+const OUTER_ORBIT_CAP = 16384
+const outerOrbit = new Map<number, number>()
+
+/* The widest planet orbit of a system, kept per system seed (the key generateSystem caches by), so a strip pass can rule a host out without building its spec. */
+export function outermostOrbit(region: Region, sysId: number): number {
+  const key = starSystemSeed(region.seed, sysId) >>> 0
+  let widest = outerOrbit.get(key)
+  if (widest === undefined) {
+    widest = -Infinity
+    for (const planet of systemOfStar(region.seed, sysId).planets) {
+      widest = Math.max(widest, planet.x)
+    }
+    if (outerOrbit.size >= OUTER_ORBIT_CAP) {
+      outerOrbit.clear()
+    }
+    outerOrbit.set(key, widest)
+  }
+  return widest
 }
 
 export function hideOrbits(region: Region, id: number, hidden: number): void {

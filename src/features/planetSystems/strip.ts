@@ -2,7 +2,7 @@ import { STRIP } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
 import { CellGrid } from '../../sim/neighbors'
-import { active, captureHost, isLost, planetsOf, recordOf, setRecord } from './record'
+import { active, captureHost, isLost, outermostOrbit, planetsOf, recordOf, setRecord } from './record'
 import { release } from './release'
 import { HOST_KINDS, MASSIVE_KINDS, type Source } from './types'
 
@@ -87,7 +87,7 @@ export const stripSystem: System = {
           passer = j
         }
       }
-      if (passer < 0) {
+      if (passer < 0 || STRIP.scale * outermostOrbit(region, record.sysId) <= cutoff) {
         continue
       }
       const host = captureHost(region, h)
