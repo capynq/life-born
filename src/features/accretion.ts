@@ -272,6 +272,9 @@ const starStar: InteractionHandler = (region, i, j) => {
   if (Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i]) > starContactScale(bodies.age[i], bodies.age[j]) * (bodies.radius[i] + bodies.radius[j])) {
     return
   }
+  if (galaxyA(region) && relativeSpeed(bodies, i, j) >= GALAXY_A.starPass * escapeSpeed(region, i, j)) {
+    return
+  }
   const mi = bodies.mass[i]
   const mj = bodies.mass[j]
   const total = mi + mj
