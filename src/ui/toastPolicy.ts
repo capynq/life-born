@@ -324,7 +324,7 @@ export class OverlayToasts {
 
 export const ROUTINE_TOAST_GAP_MS = 6000
 export const CALM_SPEED_MAX = 8
-const FEATURED_KEY = /^first|^yourStar|^starAdopted$/
+const FEATURED_KEY = /^first|^yourStar|^starAdopted$|^fate/
 
 export function isFeaturedMessage(message: Message): boolean {
   return FEATURED_KEY.test(message.key)

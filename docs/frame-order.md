@@ -21,7 +21,7 @@ The order matters for three reasons:
 3. `EventsPhase.drainFeed`: every tick. Drains the feed records queued by the client. Pushes them into `FeedWiring`, and stores the batch in `ctx.feedBatch`.
 4. `EventsPhase.playEvents`: every tick. Drains worker events. Each event becomes a visual effect, a toast, a feed note, a galaxy note, or the bang and title-card start. Also calls `Input.noteBang` on a bang, and `opening.noteFirstStar` on a first star in cosmos.
 5. `EventsPhase.noteFeedRecords`: every tick. Feeds `planetStripped` into `RogueCauses.record` and `quasarWind` into `GalaxyWatch.noteWind`.
-6. `GalaxyPhase.watch`: every tick. Sets `ctx.frame` and `ctx.epoch` from `client.latest`. Calls `opening.onFrame`, `galaxyWatch.onFrame` and `galaxyWatch.track`. Clears the selection if the galaxy was rewound or dissolved. Sets `ctx.haloRows`, `ctx.trackedGalaxy` and `ctx.galaxyNow`.
+6. `GalaxyPhase.watch`: every tick. Sets `ctx.frame` and `ctx.epoch` from `client.latest`. Calls `opening.onFrame(frame, at, realTime)`, which also steps `FinaleController` (countdown, crunch crawl cap, finale framing, freeze end), then `galaxyWatch.onFrame` and `galaxyWatch.track`. Clears the selection if the galaxy was rewound or dissolved. Sets `ctx.haloRows`, `ctx.trackedGalaxy` and `ctx.galaxyNow`.
 7. `ViewPhase.build`: every tick. If there is a frame, wraps the camera into the box (guarded), sets the period, renders the view through `FrameIntake.render`, calls `FrameIntake.noteDrawn`, and calls `CameraControl.carry`. Sets `ctx.view`, `ctx.systemTime` and `ctx.renderAlpha`. Without a frame it uses `EMPTY_VIEW`.
 8. `ViewPhase.settle`: every tick. Sets `ctx.galaxiesImaged`, `intake.rendered`, and calls `scene.borders.update`. Calls `CameraControl.releaseFollow`.
 9. `CensusPhase.take`: every tick. Resets `ctx.selected`, `ctx.hover` and `ctx.labelStarId`. Computes `ctx.systemAlpha` from the current `camera.zoom`, `ctx.census`, `ctx.starCount` and `ctx.overSingularity`.
@@ -35,14 +35,14 @@ The order matters for three reasons:
 17. `HoverPhase.hover`: frame only. Sets `ctx.hover` and the body tooltip, or the singularity tip.
 18. `HoverPhase.noFrame`: only when there is no frame, in place of 10 to 17. Hides the card and sets the tooltip.
 19. `DrawPhase.steer`: every tick. Sets the canvas cursor. Calls `cam.stepFraming` (camera pose).
-20. `DrawPhase.compose`: every tick. Calls `closeUp.beginFrame`. Sets `ctx.closeScene`. Calls `cam.touch` when the camera signature changes. Sets `ctx.darkLine`, `ctx.cosmicOn`, and the first-light state. Builds `ctx.sceneState`.
+20. `DrawPhase.compose`: every tick. Calls `closeUp.beginFrame`. Sets the finale streak and twinkle fields on `sceneState`, which are undefined outside a rip or after an end. Sets `ctx.closeScene`. Calls `cam.touch` when the camera signature changes. Sets `ctx.darkLine`, `ctx.cosmicOn`, and the first-light state. Builds `ctx.sceneState`.
 21. `DrawPhase.mark`: every tick. Calls `cam.mark`, which calls `AttachCarry.mark` and sets `focusScreen`.
 22. `DrawPhase.draw`: every tick. Sets `scene.freeBoxes`, calls `scene.draw`, then `closeUp.noteShown`. Dev-only draw timing.
 23. `DrawPhase.labels`: every tick. Updates system labels, galaxy labels, the edge markers (`GalaxyEdges.update`, off-screen galaxies, hidden before the bang, in a close-up and on the end screen), the galaxy finder rows (`GalaxyFinder.refresh`, while the list is open, every 500 ms), and planet-visibility and pair toasts.
-24. `DrawPhase.present`: every tick. Calls `presenter.present`.
+24. `DrawPhase.present`: every tick. Calls `presenter.present` with `opening.finale.look()`, the crunch bloom gain and the freeze tint (null outside a finale).
 25. `HudPhase.update`: every tick. Calls `updateHud` with the stats, counts and controls.
 26. `HudPhase.after`: every tick. Hints, title card, breadcrumb, milestones, fate picker visibility.
-27. `DirectorPhase.step`: every tick, last. Reads the gate (no frame, pre-bang, paused, a panel open, the close-up, the end screen) and the follow state, then `IdleTour.tick`, which may start a tour flight. The flight is first applied by the next tick's camera step, as with any input between ticks.
+27. `DirectorPhase.step`: every tick, last. Reads the gate (no frame, pre-bang, paused, a panel open, the close-up, the end screen, a finale in progress via `opening.busy`) and the follow state, then `IdleTour.tick`, which may start a tour flight. The flight is first applied by the next tick's camera step, as with any input between ticks.
 
 Then `FrameLoop.step` schedules the next tick.
 
@@ -154,3 +154,9 @@ Follow-up debt:
 2. Route camera pose writes through `Camera.setPose` or a `CameraControl` method. Keep `CameraPhase` as a caller, not a writer.
 3. The `FrameLoop` class comment in `loop.ts` still cites the old `tick-order.md` steps T0 to T27. They no longer match the phase calls, so replace the comment with a pointer to this file.
 4. `intake.rendered` is set in `ViewPhase.settle` and read only by the dev hook `wireDevHooks`. Either make it dev-only or give it a reader.
+
+## 7. Finale hand-offs (added with the endings batch)
+
+- **`FinaleController.step` (watch phase) to `DrawPhase.compose` and `DrawPhase.present`.** Same-tick: `step` writes the clock and the crawl cap, and the streak and twinkle reads come after it. Order rule: `opening.onFrame` runs before `DrawPhase.compose`.
+- **Crawl cap and player speed.** `Opening.applyBeat` and `FinaleController.remember` capture the pre-finale rate before any cap, so "Begin again" can restore it through the `speed` URL parameter. Keep `remember` before `setRate`.
+- **Freeze end.** `Opening.onFrame` latches `'freeze'` from `pageEndOf`, and `FinaleController.step` halts the speed control. `SpeedControl.halt` locks every speed change, so Space, the pill and `RunPause` do nothing after an end.

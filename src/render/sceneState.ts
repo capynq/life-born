@@ -6,6 +6,7 @@ import type { CloseScene } from './closeScene'
 import type { FirstLightPose, OpeningLook } from './opening'
 import type { HabitabilityCache } from './planetOverlay'
 import type { LabelCandidate } from './planets'
+import type { StreakLook } from './finaleLook'
 
 export interface BodyMarker {
   x: number
@@ -37,6 +38,8 @@ export interface SceneState {
   redshift?: number
   borderFade?: number
   tint?: ReadonlySet<number>
+  streaks?: StreakLook
+  twinkle?: number
 }
 
 export interface ActiveSystem {

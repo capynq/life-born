@@ -10,7 +10,7 @@ import type { HelpOverlay } from '../../ui/help'
 export interface DirectorPhaseDeps {
   tour: Pick<IdleTour, 'tick'>
   closeUp: Pick<CloseUp, 'stop' | 'traveling'>
-  opening: Pick<Opening, 'end'>
+  opening: Pick<Opening, 'busy'>
   floating: Pick<FloatingPanels, 'anyOpen'>
   help: Pick<HelpOverlay, 'isOpen'>
   speed: Pick<SpeedControl, 'paused'>
@@ -27,7 +27,7 @@ export class DirectorPhase {
 
   step(c: TickContext): void {
     const { tour, closeUp, opening, floating, help, speed, selector } = this.d
-    const gate = c.frame === null || c.frame.epoch === 'singularity' || closeUp.stop() !== 'system' || closeUp.traveling || opening.end.isOpen || speed.paused || floating.anyOpen || help.isOpen
+    const gate = c.frame === null || c.frame.epoch === 'singularity' || closeUp.stop() !== 'system' || closeUp.traveling || opening.busy || speed.paused || floating.anyOpen || help.isOpen
     tour.tick({ at: c.at, simTime: c.frame?.time ?? 0, gate, following: selector.snapshot().following })
   }
 }

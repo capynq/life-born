@@ -1895,3 +1895,9 @@
   opacity: 0.6;
   white-space: nowrap;
 }
+
+.fate-clock {
+  color: var(--ink-soft);
+  opacity: 0.7;
+  font-size: var(--fs-xs);
+}

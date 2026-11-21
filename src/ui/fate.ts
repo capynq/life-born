@@ -9,9 +9,11 @@ export interface FateChoice {
   tip: string
 }
 
+export type PageEnd = FateEnd | 'freeze'
+
 export const FATE_CHOICES: readonly FateChoice[] = [
   { fate: 'lambda', label: 'Realistic', tip: 'Expansion keeps speeding up forever, so the universe never ends.' },
-  { fate: 'freeze', label: 'Freeze', tip: 'Expansion slows but never stops, so the universe thins into cold dark with no end.' },
+  { fate: 'freeze', label: 'Freeze', tip: 'Expansion slows but never stops, so the universe thins into cold dark and goes quiet after about 65 minutes.' },
   { fate: 'crunch', label: 'Crunch', tip: 'Expansion stops after about 30 minutes, and everything falls back together at 60.' },
   { fate: 'rip', label: 'Rip', tip: 'Expansion tears galaxies apart near 65 minutes, then star systems, then everything.' },
 ]
@@ -28,12 +30,13 @@ export interface FateEndView {
   lookAround: string
 }
 
-const END_VIEWS: Record<FateEnd, FateEndView> = {
+const END_VIEWS: Record<PageEnd, FateEndView> = {
   crunch: { title: 'The Big Crunch', line: 'Everything has fallen back together.', again: 'Begin again', lookAround: 'Look around' },
   rip: { title: 'The Big Rip', line: 'Space has torn everything apart.', again: 'Begin again', lookAround: 'Look around' },
+  freeze: { title: 'The Big Freeze', line: 'The last stars have faded into the cold.', again: 'Begin again', lookAround: 'Look around' },
 }
 
-export function fateEndView(end: FateEnd): FateEndView {
+export function fateEndView(end: PageEnd): FateEndView {
   return END_VIEWS[end]
 }
 
@@ -117,10 +120,10 @@ export class FateDirector {
 }
 
 export class FateEndLatch {
-  private end: FateEnd | null = null
+  private end: PageEnd | null = null
   private dismissed = false
 
-  observe(end: FateEnd | null): boolean {
+  observe(end: PageEnd | null): boolean {
     if (end === null || this.end !== null) {
       return false
     }
@@ -139,4 +142,10 @@ export class FateEndLatch {
   lookAround(): void {
     this.dismissed = true
   }
+}
+
+export function restartSearch(search: string, fate: Fate, rate: number): string {
+  const query = new URLSearchParams(fateSearch(search, fate).slice(1))
+  query.set('speed', String(rate))
+  return `?${query.toString()}`
 }

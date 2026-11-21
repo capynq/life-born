@@ -1,15 +1,19 @@
 import type { Fate } from '../features/fate'
+import type { FrameData } from '../worker/protocol'
 import { reloadWith } from '../save/persist'
 import { randomSeed } from '../save/startup'
 import { BangFx } from '../render/bangFx'
 import { firstLightPose, type FirstLightMark } from '../render/opening'
 import { takeCensus } from '../ui/census'
-import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, type FateBeat } from '../ui/fate'
+import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, restartSearch, type FateBeat, type PageEnd } from '../ui/fate'
+import { FateClock } from '../ui/fateClock'
 import { FatePicker, showFateEnd } from '../ui/fatePanels'
+import { MessagePacer } from '../ui/messagePacer'
 import { withSeed } from '../ui/params'
 import type { TipLayer } from '../ui/tooltip'
 import { countPlanets } from '../systems'
-import type { FrameData } from '../worker/protocol'
+import { FinaleController } from './finaleController'
+import { pageEndOf } from './finaleTiming'
 import type { OpeningPort } from './ports'
 
 const FIRST_LIGHT_IDLE_S = 10
@@ -23,6 +27,7 @@ export interface OpeningDeps {
   seed: number
   reducedMotion: boolean
   port: OpeningPort
+  clock: HTMLElement
 }
 
 type FateKind = Parameters<FateDirector['onEvent']>[0]
@@ -32,7 +37,9 @@ export class Opening {
   readonly director: FateDirector
   readonly end: FateEndLatch
   readonly picker: FatePicker | null
+  readonly finale: FinaleController
   private readonly deps: OpeningDeps
+  private readonly pacer: MessagePacer
   private firstLight: FirstLightMark | null = null
 
   constructor(deps: OpeningDeps) {
@@ -44,8 +51,16 @@ export class Opening {
       : null
     this.director = new FateDirector(deps.fate)
     this.end = new FateEndLatch()
+    this.finale = new FinaleController(deps.fate, deps.port, new FateClock(deps.clock))
+    this.pacer = new MessagePacer((messages) => {
+      deps.port.toast(messages)
+    })
     this.bang = new BangFx(deps.reducedMotion)
     this.bang.setCosmos(deps.cosmos)
+  }
+
+  get busy(): boolean {
+    return this.end.isOpen || this.finale.busy
   }
 
   flyToMark = (): void => {
@@ -74,15 +89,17 @@ export class Opening {
     this.applyBeat(this.director.onEvent(kind))
   }
 
-  onFrame(frame: FrameData): void {
+  onFrame(frame: FrameData, at: number, realTime: number): void {
     const cap = this.director.onFrame(frame, this.deps.port.speed())
     if (cap !== null) {
       this.applyBeat(cap)
     }
-    if (this.end.observe(frame.fateEnd)) {
+    const end = frame.fateEnd ?? pageEndOf(this.deps.fate, frame.epochTime)
+    if (this.end.observe(end) && end !== null) {
       this.deps.port.requestSave()
-      this.showEnd(frame)
+      this.showEnd(frame, end)
     }
+    this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended })
   }
 
   private flyToFirstLight(x: number, y: number, time?: number): void {
@@ -92,17 +109,18 @@ export class Opening {
 
   private applyBeat(beat: FateBeat): void {
     if (beat.messages.length > 0) {
-      this.deps.port.toast(beat.messages)
+      this.pacer.push(beat.messages)
     }
     if (beat.rate !== undefined) {
+      this.finale.remember(this.deps.port.rate())
       this.deps.port.setRate(beat.rate)
     }
   }
 
-  private showEnd(frame: FrameData): void {
-    const end = frame.fateEnd
-    if (end === null) {
-      return
+  private showEnd(frame: FrameData, end: PageEnd): void {
+    const pending = this.pacer.cancel()
+    if (pending.length > 0) {
+      this.deps.port.log(pending)
     }
     const census = takeCensus(frame)
     const stats = fateStatLines(frame.epochTime, census.stars, this.deps.port.galaxyCount(), countPlanets(frame, this.deps.seed))
@@ -111,7 +129,7 @@ export class Opening {
       fateEndView(end),
       stats,
       () => {
-        reloadWith(fateSearch(withSeed(location.search, randomSeed()), this.deps.fate))
+        reloadWith(restartSearch(withSeed(location.search, randomSeed()), this.deps.fate, this.finale.restoreRate))
       },
       () => {
         this.end.lookAround()

@@ -27,6 +27,7 @@ export function speedFromSearch(search: string): number {
 export class SpeedControl {
   private current: number
   private last: number
+  private locked = false
 
   constructor(initial: number) {
     this.current = initial > 0 ? snapToRung(initial) : 0
@@ -53,7 +54,21 @@ export class SpeedControl {
     return this.effective < MAX_SPEED
   }
 
+  halt(): void {
+    if (this.current > 0) {
+      this.togglePause()
+    }
+    this.locked = true
+  }
+
+  get isLocked(): boolean {
+    return this.locked
+  }
+
   togglePause(): void {
+    if (this.locked) {
+      return
+    }
     if (this.current > 0) {
       this.last = this.current
       this.current = 0
@@ -73,6 +88,9 @@ export class SpeedControl {
   }
 
   setRate(value: number): void {
+    if (this.locked) {
+      return
+    }
     const rung = snapToRung(value)
     if (this.current > 0) {
       this.current = rung
@@ -81,6 +99,9 @@ export class SpeedControl {
   }
 
   reset(): void {
+    if (this.locked) {
+      return
+    }
     if (this.current > 0) {
       this.setRate(DEFAULT_SPEED)
       return

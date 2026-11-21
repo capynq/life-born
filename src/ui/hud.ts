@@ -132,6 +132,7 @@ export class Hud {
   private readonly rogues: HTMLDivElement
   private readonly galaxies: HTMLDivElement
   private readonly speed: HTMLDivElement
+  readonly fateLine: HTMLDivElement
   private readonly perf: HTMLDivElement
   private readonly dark: HTMLDivElement
   private readonly debugHead: HTMLDivElement
@@ -167,6 +168,7 @@ export class Hud {
     this.galaxies.classList.add('is-link')
     this.galaxies.dataset.tip = 'Show galaxies · G'
     this.speed = element('line')
+    this.fateLine = element('line fate-clock')
     this.perf = element('line')
     this.dark = element('line')
     this.debugHead = element('line')
@@ -190,6 +192,7 @@ export class Hud {
       this.planets,
       this.galaxies,
       this.speed,
+      this.fateLine,
       this.debugHead,
       this.bodies,
       this.dust,

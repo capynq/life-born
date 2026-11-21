@@ -1,0 +1,77 @@
+import type { Galaxy } from '../galaxies/tracker'
+import type { Camera } from '../render/camera'
+import type { ToastSink } from '../ui/toastPolicy'
+import type { SpeedControl } from '../ui/speed'
+import type { SimClient } from '../worker/client'
+import type { CameraControl } from './cameraControl'
+import type { OpeningPort } from './ports'
+
+export interface OpeningPortDeps {
+  speed: SpeedControl
+  syncSpeed: () => void
+  toasts: Pick<ToastSink, 'push' | 'log'>
+  client: Pick<SimClient, 'requestSave'>
+  camera: Camera
+  cam: CameraControl
+  galaxies: { readonly list: readonly Galaxy[] }
+  selection: { readonly following: boolean }
+  galaxyWatch: { readonly sel: { readonly following: boolean } | null }
+}
+
+function biggestUid(list: readonly Galaxy[]): number | null {
+  let best: number | null = null
+  let bestCount = 0
+  for (const galaxy of list) {
+    if (galaxy.established !== false && galaxy.count > bestCount) {
+      bestCount = galaxy.count
+      best = galaxy.uid
+    }
+  }
+  return best
+}
+
+/* Built from a thunk because the page controllers it reads are declared after the Opening that receives it. */
+export function openingPortOf(deps: () => OpeningPortDeps): OpeningPort {
+  return {
+    speed: () => deps().speed.speed,
+    rate: () => deps().speed.effective,
+    setRate: (rate) => {
+      const d = deps()
+      d.speed.setRate(rate)
+      d.syncSpeed()
+    },
+    halt: () => {
+      const d = deps()
+      d.speed.halt()
+      d.syncSpeed()
+    },
+    toast: (messages) => {
+      deps().toasts.push(messages)
+    },
+    log: (messages) => {
+      deps().toasts.log(messages)
+    },
+    requestSave: () => {
+      deps().client.requestSave()
+    },
+    galaxyCount: () => deps().galaxies.list.length,
+    singularityAt: () => {
+      const { camera } = deps()
+      return { x: camera.worldToScreenX(0), y: camera.worldToScreenY(0) }
+    },
+    zoom: () => deps().camera.zoom,
+    maxZoom: () => deps().camera.maxZoom,
+    lastTouchAt: () => deps().cam.lastTouchAt,
+    flyPlace: (x, y, reason, time, zoom) => {
+      deps().cam.flyPlace(x, y, reason, time, zoom)
+    },
+    biggestGalaxy: () => biggestUid(deps().galaxies.list),
+    tourTo: (uid) => {
+      deps().cam.tourTo({ kind: 'galaxy', uid })
+    },
+    following: () => {
+      const { selection, galaxyWatch } = deps()
+      return selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following)
+    },
+  }
+}

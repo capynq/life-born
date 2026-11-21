@@ -2,6 +2,9 @@ import { ART_SCALE } from '../config'
 import type { Bloom } from './bloom'
 import type { CloudLayer } from './cloudLayer'
 import type { Framebuffer } from './framebuffer'
+import type { FinaleGrade, Rgb } from '../app/finaleTiming'
+
+const MAX_BLOOM_PASSES = 4
 
 function requireContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   const context = canvas.getContext('2d')
@@ -80,7 +83,7 @@ export class Presenter {
     return { artW, artH }
   }
 
-  present(fb: Framebuffer, bloom: Bloom, clouds: CloudLayer | null = null): void {
+  present(fb: Framebuffer, bloom: Bloom, clouds: CloudLayer | null = null, grade: FinaleGrade | null = null): void {
     const art = this.artFor(fb.width, fb.height)
     fb.toRGBA(art.data)
     this.artContext.putImageData(art, 0, 0)
@@ -102,17 +105,44 @@ export class Presenter {
       drawPlane(this.display, this.shadePlane, clouds.shade, clouds.width, clouds.height, 'source-over', fb.width, fb.height)
     }
 
-    if (bloom.width === 0 || bloom.height === 0) {
+    if (bloom.width !== 0 && bloom.height !== 0) {
+      const glow = this.bloomFor(bloom.width, bloom.height)
+      glow.data.set(bloom.rgba)
+      this.bloomContext.putImageData(glow, 0, 0)
+
+      ctx.imageSmoothingEnabled = true
+      ctx.imageSmoothingQuality = 'high'
+      ctx.globalCompositeOperation = 'lighter'
+      this.drawBloom(bloom, grade?.glow ?? 1)
+      ctx.globalCompositeOperation = 'source-over'
+    }
+    if (grade?.mult) {
+      this.multiply(grade.mult)
+    }
+  }
+
+  private drawBloom(bloom: Bloom, gain: number): void {
+    const ctx = this.display
+    const width = bloom.width * bloom.factor
+    const height = bloom.height * bloom.factor
+    if (gain <= 1) {
+      ctx.drawImage(this.bloomCanvas, 0, 0, width, height)
       return
     }
-    const glow = this.bloomFor(bloom.width, bloom.height)
-    glow.data.set(bloom.rgba)
-    this.bloomContext.putImageData(glow, 0, 0)
+    const passes = Math.min(MAX_BLOOM_PASSES, Math.ceil(gain))
+    ctx.globalAlpha = Math.min(1, gain / passes)
+    for (let pass = 0; pass < passes; pass++) {
+      ctx.drawImage(this.bloomCanvas, 0, 0, width, height)
+    }
+    ctx.globalAlpha = 1
+  }
 
-    ctx.imageSmoothingEnabled = true
-    ctx.imageSmoothingQuality = 'high'
-    ctx.globalCompositeOperation = 'lighter'
-    ctx.drawImage(this.bloomCanvas, 0, 0, bloom.width * bloom.factor, bloom.height * bloom.factor)
+  private multiply(rgb: Rgb): void {
+    const ctx = this.display
+    const [r, g, b] = rgb.map((c) => Math.round(255 * c))
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.fillStyle = `rgb(${r},${g},${b})`
+    ctx.fillRect(0, 0, this.canvas.width, this.canvas.height)
     ctx.globalCompositeOperation = 'source-over'
   }
 

@@ -43,6 +43,7 @@ import type { BootPlan } from './save/boot'
 import { bootSaves, type StartEnv } from './save/startup'
 import { showBootError } from './ui/bootError'
 import { Opening } from './app/opening'
+import { openingPortOf } from './app/openingPort'
 import { GalaxyWatch } from './app/galaxies'
 import { Input } from './app/input'
 import { startClient } from './app/clientBoot'
@@ -133,27 +134,8 @@ function start(plan: BootPlan, env: StartEnv): void {
     fate,
     seed: params.seed,
     reducedMotion: reducedMotion(),
-    port: {
-      speed: () => speed.speed,
-      setRate: (rate) => {
-        speed.setRate(rate)
-        syncSpeed()
-      },
-      toast: (messages) => {
-        toasts.push(messages)
-      },
-      requestSave: () => {
-        client.requestSave()
-      },
-      galaxyCount: () => galaxies.list.length,
-      singularityAt: () => ({ x: camera.worldToScreenX(0), y: camera.worldToScreenY(0) }),
-      zoom: () => camera.zoom,
-      maxZoom: () => camera.maxZoom,
-      lastTouchAt: () => cam.lastTouchAt,
-      flyPlace: (x, y, reason, time, zoom) => {
-        cam.flyPlace(x, y, reason, time, zoom)
-      },
-    },
+    clock: hud.fateLine,
+    port: openingPortOf(() => ({ speed, syncSpeed, toasts, client, camera, cam, galaxies, selection, galaxyWatch })),
   })
   const bangFx = opening.bang
   const fatePicker = opening.picker
@@ -477,7 +459,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
   )
   if (import.meta.env.DEV) {
-    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now })
+    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale })
   }
   loop.start()
 }

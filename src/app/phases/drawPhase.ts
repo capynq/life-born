@@ -114,6 +114,8 @@ export class DrawPhase {
       redshift: cosmicOn && frame ? frame.hubble * frame.scale : undefined,
       borderFade: cosmicOn ? fateDirector.borderFade(cosmicAge, at) : undefined,
       tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),
+      streaks: opening.finale.streakLook(frame),
+      twinkle: opening.finale.twinkle(realTime),
     }
     c.closeScene = closeScene
     c.cosmicOn = cosmicOn
@@ -128,12 +130,12 @@ export class DrawPhase {
   }
 
   draw(c: TickContext): void {
-    const { camera, scene, hudBoxes, closeUp } = this.d
+    const { camera, scene, hudBoxes, closeUp, opening } = this.d
     const { at, view, closeScene } = c
     const state = c.sceneState
     const drawBegin = import.meta.env.DEV ? performance.now() : 0
     scene.freeBoxes = hudBoxes.boxes(at)
-    scene.draw(view, camera, state)
+    opening.finale.noteStreaks(scene.draw(view, camera, state))
     closeUp.noteShown(closeScene)
     if (import.meta.env.DEV) {
       this.drawSamples.push(performance.now() - drawBegin)
@@ -158,7 +160,7 @@ export class DrawPhase {
   }
 
   present(): void {
-    const { scene, presenter } = this.d
-    presenter.present(scene.fb, scene.bloom, scene.activeClouds())
+    const { scene, presenter, opening } = this.d
+    presenter.present(scene.fb, scene.bloom, scene.activeClouds(), opening.finale.look())
   }
 }

@@ -7,6 +7,7 @@ import { closeAlpha } from './closeup'
 import { drawCloseScene } from './closeScene'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
+import { drawRipStreaks, drawTwinkle, type StreakStats } from './finaleLook'
 import { GalaxyBorders } from './galaxyBorders'
 import { Framebuffer } from './framebuffer'
 import { C } from './palette'
@@ -94,7 +95,7 @@ export class SceneRenderer {
     return this.cloudLevel === 'off' ? null : this.clouds
   }
 
-  draw(view: BodyView, camera: Camera, state: SceneState): void {
+  draw(view: BodyView, camera: Camera, state: SceneState): StreakStats | null {
     const { fb } = this
     fb.clear(C.void)
     this.tintMarks.length = 0
@@ -133,6 +134,10 @@ export class SceneRenderer {
       drawCloseScene(fb, state.close, close)
     }
     drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks)
+    const streaks = state.streaks === undefined ? null : drawRipStreaks(fb, view, camera, state.streaks)
+    if (state.twinkle !== undefined) {
+      drawTwinkle(fb, view, camera, state.twinkle)
+    }
     if (state.planetMarks !== undefined) {
       drawPlanetMarks(fb, view, camera, state.planetMarks, 1 - alpha, { realTime: state.realTime, hiddenId: state.focusStarId, highlight: state.planetHighlight === true })
     }
@@ -165,5 +170,6 @@ export class SceneRenderer {
     for (let k = 0; k < this.tintMarks.length; k += 2) {
       fb.set(this.tintMarks[k], this.tintMarks[k + 1], C.ice)
     }
+    return streaks
   }
 }

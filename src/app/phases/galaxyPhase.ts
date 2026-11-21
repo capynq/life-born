@@ -31,7 +31,7 @@ export class GalaxyPhase {
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
     if (frame !== null) {
-      opening.onFrame(frame)
+      opening.onFrame(frame, at, c.realTime)
     }
     const haloRows = frame ? haloRowsOf(frame.halos) : []
     if (frame) {

@@ -1,3 +1,4 @@
+import type { FinaleReadout } from '../app/finaleController'
 import { ART_SCALE } from '../config'
 import { Kind } from '../sim/bodies'
 import { nearImage } from '../render/period'
@@ -26,6 +27,7 @@ const PROBE_SETTLE_MS = 500
 
 export interface DevExtras {
   seed: number
+  finale(): FinaleReadout
   gravity(): { threads: number; pooled: number }
   borderStats(): readonly BorderStat[]
   borderAnchor(uid: number): { x: number; y: number } | undefined
@@ -46,6 +48,7 @@ export interface DevExtras {
 }
 
 export type DevHooks = {
+  finale(): FinaleReadout
   selectPlanet(moon?: boolean): string | null
   selectGalaxy(uid?: number): string | null
   followProbe(frames: number, mode: 'star' | 'planet' | 'galaxy'): Promise<ProbeStats>
@@ -188,6 +191,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       return out
     },
     simTime: () => ports.frame.simTime(),
+    finale: () => extras.finale(),
     drawSamples: () => extras.drawTimes(),
     galaxies: (): GalaxyRow[] => {
       const frame = ports.frame.latest()

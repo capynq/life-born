@@ -1,3 +1,4 @@
+import type { FinalePort } from './finaleController'
 import type { ProbeStats } from '../render/followProbe'
 import type { BodyView } from '../render/view'
 import type { CameraReadout } from '../ui/devReadouts'
@@ -97,10 +98,11 @@ export interface NamingPort {
   hint(text: string): void
 }
 
-export interface OpeningPort {
+export interface OpeningPort extends FinalePort {
   speed(): number
   setRate(rate: number): void
   toast(messages: readonly Message[]): void
+  log(messages: readonly Message[]): void
   requestSave(): void
   galaxyCount(): number
   singularityAt(): { x: number; y: number }

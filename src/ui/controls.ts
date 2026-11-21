@@ -3,6 +3,7 @@ import { element, iconButton, setText } from './dom'
 import { iconSvg, type IconName } from './icons'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
+import { ENDED_LINE } from './hud'
 
 export interface ControlState {
   speed: number
@@ -25,6 +26,7 @@ const SLOWEST_TIP = 'Already at the slowest speed'
 const FASTEST_TIP = 'Already at the fastest speed'
 const AT_ONE_TIP = 'Already at 1x'
 const DIVE_BLOCKED_TIP = 'Select a star with planets first'
+const ENDED_TIP = ENDED_LINE
 const THUMB_PX = 8
 const FRACTION_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
   [0.25, '¼x'],
@@ -102,6 +104,7 @@ export class ControlBar {
   private readonly pill: HTMLButtonElement
   private readonly root: HTMLElement
   private paused: boolean | null = null
+  private endedShown = false
   private nextAvailable: boolean | null = null
 
   constructor(parent: HTMLElement, dispatch: (action: Action) => void, setRate: (rate: number) => void, tips: TipLayer) {
@@ -178,12 +181,25 @@ export class ControlBar {
   }
 
   update(state: ControlState): void {
+    const ended = state.ended === true
     if (this.paused !== state.paused) {
       this.paused = state.paused
       this.playButton.innerHTML = iconSvg(state.paused ? 'play' : 'pause')
       this.playButton.classList.toggle('is-paused', state.paused)
       this.decorate(this.playButton, state.paused ? 'Play' : ACTION_LABELS.pause.label, 'pause')
-      this.pill.hidden = !state.paused
+    }
+    this.pill.hidden = !state.paused || ended
+    if (this.endedShown !== ended) {
+      this.endedShown = ended
+      if (ended) {
+        this.playButton.disabled = true
+        this.playButton.classList.remove('is-paused')
+        this.playButton.dataset.tip = `${ACTION_LABELS.pause.label} — ${ACTION_LABELS.pause.hotkey} · ${ENDED_TIP}`
+        refreshElementTip(this.tips, this.playButton)
+      } else {
+        this.playButton.disabled = false
+        this.decorate(this.playButton, this.paused ? 'Play' : ACTION_LABELS.pause.label, 'pause')
+      }
     }
     const lagging = state.lagging && !state.paused && state.ended !== true
     setText(this.speedText, lagging ? `${rateLabel(state.speed)} · running at ${rateLabel(state.effective)}` : rateLabel(state.speed))
@@ -195,6 +211,9 @@ export class ControlBar {
       this.lagMarker.style.left = stopLeft(rateFraction(state.effective))
       this.track.dataset.tip = lagTip(state.effective, state.speed)
       this.track.dataset.tipTone = 'warn'
+    } else if (ended) {
+      this.track.dataset.tip = ENDED_TIP
+      delete this.track.dataset.tipTone
     } else {
       delete this.track.dataset.tip
       delete this.track.dataset.tipTone
@@ -205,12 +224,11 @@ export class ControlBar {
       this.slider.value = index
     }
     this.slider.setAttribute('aria-valuetext', sliderValueText(state.speed))
-    const ended = state.ended === true
     this.slider.disabled = ended
     this.track.classList.toggle('is-ended', ended)
-    this.gate(this.resetButton, 'resetSpeed', resetDisabled(state.speed), AT_ONE_TIP)
-    this.gate(this.slowerButton, 'slower', !state.canSlower, SLOWEST_TIP)
-    this.gate(this.fasterButton, 'faster', !state.canFaster, FASTEST_TIP)
+    this.gate(this.resetButton, 'resetSpeed', ended || resetDisabled(state.speed), ended ? ENDED_TIP : AT_ONE_TIP)
+    this.gate(this.slowerButton, 'slower', ended || !state.canSlower, ended ? ENDED_TIP : SLOWEST_TIP)
+    this.gate(this.fasterButton, 'faster', ended || !state.canFaster, ended ? ENDED_TIP : FASTEST_TIP)
     this.gate(this.diveButton, 'diveIn', !state.canDive, DIVE_BLOCKED_TIP)
     if (this.nextAvailable !== state.canNext) {
       this.nextAvailable = state.canNext

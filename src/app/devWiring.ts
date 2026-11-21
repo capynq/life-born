@@ -1,6 +1,7 @@
 import { ART_SCALE } from '../config'
 import { cameraReadoutOf, type CameraReadout } from '../ui/devReadouts'
 import { installDevHooks } from '../dev/hooks'
+import type { FinaleController } from './finaleController'
 import type { Camera } from '../render/camera'
 import type { SceneRenderer } from '../render/scene'
 import type { SystemSpec } from '../systems/types'
@@ -36,11 +37,12 @@ export interface DevWiring {
   lookup: WorldLookup
   loop: FrameLoop
   now: () => number
+  finale: FinaleController
 }
 
 /* The `window.__lifeborn` hooks of the dev build: ports onto the controllers for tests and probes. */
 export function wireDevHooks(w: DevWiring): void {
-  const { seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now } = w
+  const { seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale } = w
   const galaxies = galaxyWatch.tracker
   scene.borders.statsEnabled = true
   const cameraReadout = (): CameraReadout =>
@@ -111,6 +113,7 @@ export function wireDevHooks(w: DevWiring): void {
   }
   installDevHooks(ports, {
     seed,
+    finale: () => finale.readout(),
     gravity: () => ({ threads: client.stats.gravityThreads ?? 0, pooled: client.stats.gravityPooled ?? 0 }),
     borderStats: () => scene.borders.lastStats(),
     borderAnchor: (uid) => scene.borders.anchorOf(uid),
