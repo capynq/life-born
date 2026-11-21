@@ -2,14 +2,14 @@
 id: LB-67
 title: Saves: a hash-neutral component change must not break same-fingerprint saves
 kind: bug
-status: doing
+status: done
 priority: P1
 size: S
 area: [saves, sim]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-21 3bd3b66
 ---
 ## Why
 
@@ -25,3 +25,4 @@ A save resumes strictly when its fingerprint matches, and the strict path throws
 ## Notes
 
 - Found by the real-time planets probe (tmp/planets-rt/probe.md, section 9.1). Must land before any new component ships (LB-63, LB-64 sim side).
+- Landed as 3bd3b66. A missing rules field counts as version 1. Feature-state keys change during a run, so they are covered by the CLAUDE.md rule only, not by the pin test.
