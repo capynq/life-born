@@ -3,25 +3,18 @@ import { ART_SCALE, COSMIC } from './config'
 import { Kind } from './sim/bodies'
 import { hostCut, hostMask, hostSystemId, hostsSystem, lostCause } from './systems'
 import { fateScale } from './features/fate'
-import { AttachCarry, Camera, FollowCentre, FollowMemory, ViewGlide, ZOOM_STEP, flightMs, panPathLength, storedNow, zoomPathLength, type FlyEnv, type Point2, type ViewPose } from './render/camera'
-import { edgeTargetOf } from './render/pairs'
-import { EdgeMarker } from './ui/edgeMarker'
+import { AttachCarry, Camera, FollowCentre, FollowMemory, ViewGlide, ZOOM_STEP, flightMs, panPathLength, storedNow, type FlyEnv, type Point2, type ViewPose } from './render/camera'
 import { HudBoxes } from './ui/hudBoxes'
-import { clampToFree } from './render/edgeClamp'
 import { moonMove, selectionMove, stripMove, type SelectionMove } from './render/selectionMove'
-import { CloseGlide, Z0, backStop, bodyRadiusPx, diveStop, cardCloseStep, doubleClickStep, dropsLock, familyZoom, lockedMaxZoom, keyTurn, moonBasePx, stopOf, turnedViewLon, wheelLockAction, type CloseBody, type CloseTarget, type Stop } from './render/closeup'
-import { buildCloseScene, CloseRigs, type CloseScene } from './render/closeScene'
-import { ringSpecFor } from './surface/rings'
+import { doubleClickStep, type CloseBody } from './render/closeup'
 
 import { type PickHit, type PickView } from './render/pick'
 import { Presenter } from './render/present'
 import { SceneRenderer } from './render/scene'
-import { moonBoundPx, moonWorldOrbitsPx, planetRadiusPx, zoomToRevealMoons } from './render/planets'
+import { zoomToRevealMoons } from './render/planets'
 import { ViewFraming } from './render/framing'
 import { nearImage } from './render/period'
-import type { BodyView } from './render/view'
 import { SimClient } from './worker/client'
-import type { FrameData } from './worker/protocol'
 import type { FeedRecord } from './worker/feed'
 import { Hud } from './ui/hud'
 import { cameraReadoutOf, type CameraReadout } from './ui/devReadouts'
@@ -46,7 +39,7 @@ import { pairAt } from './systems/pairDisplay'
 import { CosmicCalendar, pickCalendarEntry } from './ui/calendar'
 
 import { GalaxyLabels } from './ui/galaxyLabels'
-import { starSystemSeed, systemOfStar } from './systems'
+import { systemOfStar } from './systems'
 import { ControlBar } from './ui/controls'
 import { BodyTooltip, attachElementTip, createTipLayer } from './ui/tooltip'
 import { RogueCauses } from './ui/rogueCauses'
@@ -62,7 +55,7 @@ import { YourStars } from './ui/yourStars'
 import { findHostStar, resolveSubject, type FeedEntry, type FeedWorld } from './ui/feedPolicy'
 import { SystemLabels } from './ui/systemLabels'
 
-import { Selection, indexOfId, lockFollowBody } from './ui/selection'
+import { Selection, indexOfId } from './ui/selection'
 import { SpeedControl, SpeedLag, resumeSpeed, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 import { SINGULARITY_REACH_ART } from './render/bangFx'
@@ -81,9 +74,10 @@ import { FrameIntake } from './app/frameIntake'
 import { FrameLoop } from './app/loop'
 import { createLoopState } from './app/loopState'
 import type { FlightJob, Focus } from './app/focus'
-import { focusKeyOf, sameBody } from './app/focus'
+import { focusKeyOf } from './app/focus'
 import { WorldLookup } from './app/worldLookup'
 import { Markers } from './app/markers'
+import { CloseUp } from './app/closeUp'
 import { SelectionControl } from './app/selectionControl'
 
 const FIT_FRACTION = 0.45
@@ -92,8 +86,6 @@ const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FI
 const OFF_SCREEN_FRACTION = 0.45
 const FOLLOW_CLICK_HINT = 'Esc stops following'
 
-
-const moonOrbitScratch: number[] = []
 
 function start(plan: BootPlan, env: StartEnv): void {
   const seed = plan.kind === 'resume' ? plan.record.seed : plan.seed
@@ -269,7 +261,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       if (planet === undefined || planet.moons[index] === undefined) {
         return
       }
-      if (travelTo({ starId, planetIndex: selector.planet.index, moonIndex: index })) {
+      if (closeUp.travelTo({ starId, planetIndex: selector.planet.index, moonIndex: index })) {
         return
       }
       const move = moveTo(starId)
@@ -302,7 +294,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       if (planet === undefined || lostCause(planet, hostMask(frame, at), hostCut(frame, at)) !== null) {
         return
       }
-      if (travelTo({ starId, planetIndex: index, moonIndex: null })) {
+      if (closeUp.travelTo({ starId, planetIndex: index, moonIndex: null })) {
         return
       }
       const move = moveTo(starId)
@@ -313,7 +305,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       }
     },
     onCloseButton: () => {
-      closeButtonPress()
+      closeUp.closeButtonPress()
     },
     onToggleClouds: () => {
       settingsUi.setClouds(!settingsUi.clouds)
@@ -460,7 +452,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const rogueCauses = new RogueCauses()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
-  const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => selectGasOn, shownClose: () => ls.shownClose })
+  const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => selectGasOn, shownClose: () => closeUp.shown })
   if (plan.kind === 'resume') {
     onboarding.skip()
     const page = plan.record.page
@@ -479,12 +471,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   let artW = 1
   let artH = 1
   let fitted = false
-  let closeGoalStop: Stop = 'system'
-  const closeFixed = { x: 0, y: 0 }
   const focusAt = { x: 0, y: 0 }
-  const closeGlide = new CloseGlide()
-  let closeTravel: { to: CloseBody; close: boolean } | null = null
-  const closeRigs = new CloseRigs()
   const followMemory = new FollowMemory()
   let quietOn = loadSettings(storage).quiet === true
   let selectGasOn = selectGasOf(loadSettings(storage))
@@ -493,9 +480,6 @@ function start(plan: BootPlan, env: StartEnv): void {
       toasts.hint(text)
     }
   })
-  const onCloseupBlocked = (): void => {
-    closeHints.fire('wheelBlocked')
-  }
   const setQuiet = (on: boolean): void => {
     quietOn = on
     updateSettings(storage, { quiet: on })
@@ -509,11 +493,6 @@ function start(plan: BootPlan, env: StartEnv): void {
     }
     storage.set(DIVE_HINT_KEY, 'shown')
     toasts.hint('Backspace or the path above goes back')
-  }
-  const closeRadius = (): number => {
-    const b = selector.bodyOfSelection()
-    const target = b === null ? null : closeTargetOf(b)
-    return target === null ? 0 : bodyRadiusPx(target.basePx, camera.zoom)
   }
   let followHintShown = false
   const now = (): number => performance.now()
@@ -537,11 +516,38 @@ function start(plan: BootPlan, env: StartEnv): void {
   const glide = new ViewGlide()
   const cancelMotion = (): void => {
     framing.release()
-    closeTravel = null
+    closeUp.cancelMotion()
     ls.job = null
     glide.cancel()
-    closeGlide.cancel()
   }
+  const closeUp = new CloseUp({
+    seed: params.seed,
+    ui,
+    tips,
+    client,
+    camera,
+    glide,
+    intake,
+    selection,
+    selector,
+    lookup,
+    clouds: () => settingsUi.clouds,
+    hudBoxes: { boxes: (at) => hudBoxes.boxes(at) },
+    flight: {
+      startFlight: (job) => startFlight(job),
+      cancelFlight: () => {
+        glide.cancel()
+        ls.job = null
+      },
+      dive: () => dive(),
+      backOut: () => backOut(),
+    },
+    artW: () => artW,
+    artH: () => artH,
+    viewMinPx: () => viewMinPx(),
+    blocked: () => closeHints.fire('wheelBlocked'),
+    now,
+  })
   const settingsUi = new SettingsUi({
     ui,
     storage,
@@ -555,7 +561,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       },
       flights: (reduced) => {
         glide.setInstant(reduced)
-        closeGlide.setInstant(reduced)
+        closeUp.glide.setInstant(reduced)
       },
     },
     applied: (settings) => {
@@ -587,7 +593,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     bodyTitle: (starId) => naming.bodyTitle(starId),
     moonName: (starId, planetIndex, moonIndex) => lookup.systemAround(starId).planets[planetIndex]?.moons[moonIndex]?.name ?? null,
     planetName: () => selector.planetName(),
-    stop: () => currentStop(),
+    stop: () => closeUp.stop(),
     resetView: () => {
       resetView()
     },
@@ -604,10 +610,10 @@ function start(plan: BootPlan, env: StartEnv): void {
       selector.selectPlanet(starId, planetIndex, name)
     },
     closeInto: (body) => {
-      closeInto(body)
+      closeUp.closeInto(body)
     },
     leaveTo: (to) => {
-      leaveTo(to)
+      closeUp.leaveTo(to)
     },
   }
 
@@ -616,12 +622,12 @@ function start(plan: BootPlan, env: StartEnv): void {
       sameSystem: selection.id !== null && lookup.systemIdOfBody(selection.id) === lookup.systemIdOfBody(starId),
       following: selection.following,
       followsBody: selection.followsBody,
-      closeUp: ls.closeBody !== null || closeTravel !== null,
+      closeUp: closeUp.deep,
     })
 
   const selectHit = (frame: PickView, hit: PickHit): void => {
     if (hit.kind === 'planet') {
-      if (travelTo({ starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: null })) {
+      if (closeUp.travelTo({ starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: null })) {
         return
       }
       const p = lookup.hostSpecOf(hostSystemId(frame, hit.starIndex), hit.starId).planets[hit.planetIndex]
@@ -629,7 +635,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       return
     }
     if (hit.kind === 'moon') {
-      if (travelTo({ starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hit.moonIndex })) {
+      if (closeUp.travelTo({ starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hit.moonIndex })) {
         return
       }
       selector.selectMoon(hit.starId, hit.planetIndex, hit.moonIndex)
@@ -642,217 +648,11 @@ function start(plan: BootPlan, env: StartEnv): void {
 
   const glidingToward = (at: number): boolean => (glide.active && ls.job !== null && ls.job.arrive !== 'return' && ls.job.arrive !== 'place') || at < ls.transferUntil
 
-  const closeTargetOf = (b: CloseBody): CloseTarget | null => {
-    const frame = client.latest
-    const at = frame ? indexOfId(frame.id, frame.count, b.starId) : -1
-    const planet = lookup.systemAround(b.starId).planets[b.planetIndex]
-    if (!frame || at < 0 || planet === undefined) {
-      return null
-    }
-    const base = planetRadiusPx(planet.radiusEarth)
-    if (b.moonIndex !== null) {
-      const moon = planet.moons[b.moonIndex]
-      return moon === undefined ? null : { basePx: moonBasePx(base, moon.radiusEarth, planet.radiusEarth), ringOuter: 0 }
-    }
-    const ring = ringSpecFor(planet, lookup.worldStateOf(planet, frame, at).cls)
-    return { basePx: base, ringOuter: ring?.outer ?? 0 }
-  }
-
-  const closeMaxOf = (b: CloseBody): number => lockedMaxZoom(closeTargetOf(b), artW, artH)
-
-  const familyZoomOf = (b: CloseBody): number => {
-    const spec = lookup.systemAround(b.starId)
-    const planet = spec.planets[b.planetIndex]
-    if (planet === undefined) {
-      return Z0
-    }
-    const base = planetRadiusPx(planet.radiusEarth)
-    let outer = 0
-    for (const o of moonWorldOrbitsPx(base, planet, moonBoundPx(spec, b.planetIndex, Z0), moonOrbitScratch)) {
-      outer = Math.max(outer, o)
-    }
-    return familyZoom(base, outer / Z0, artW, artH)
-  }
-
-  const syncMaxZoom = (): void => {
-    const b = selector.bodyOfSelection()
-    camera.maxZoom = b !== null && selection.followsBody ? closeMaxOf(b) : Z0
-  }
-
-  const inCloseLock = (): boolean => selector.planet !== null && selection.followsBody && camera.zoom > Z0
-
-  const closeShift: Point2 = { x: 0, y: 0 }
-  const buildCloseFocus = (frame: FrameData, view: BodyView, systemTime: number): CloseScene | null => {
-    if (selector.planet === null || selection.id === null) {
-      return null
-    }
-    const starId = selection.id
-    const at = indexOfId(frame.id, frame.count, starId)
-    if (at < 0) {
-      return null
-    }
-    const placed = lookup.focusWorld({ starId, planetIndex: selector.planet.index, moonIndex: selector.planet.moon }, view, systemTime, closeShift)
-    return buildCloseScene(closeRigs, {
-      shiftX: placed ? (closeShift.x - camera.x) * camera.zoom : 0,
-      shiftY: placed ? (closeShift.y - camera.y) * camera.zoom : 0,
-      starId,
-      spec: lookup.systemAround(starId),
-      starSeed: starSystemSeed(params.seed, lookup.systemIdOfBody(starId)),
-      planetIndex: selector.planet.index,
-      moonIndex: selector.planet.moon ?? -1,
-      mass: lookup.lightMassOf(frame, at),
-      zoom: camera.zoom,
-      time: systemTime,
-      viewW: camera.viewW,
-      viewH: camera.viewH,
-      viewLon: ls.closeTurn,
-      clouds: settingsUi.clouds,
-      pair: pairAt(params.seed, frame, at, starId),
-    })
-  }
-
-  const currentStop = (): Stop => (closeGlide.active ? closeGoalStop : stopOf(inCloseLock(), ls.closeBody !== null))
-
-  const enterLock = (): void => {
-    if (selector.bodyOfSelection() === null) {
-      return
-    }
-    lockFollowBody(selection)
-    syncMaxZoom()
-  }
-
-  const dropLock = (): void => {
-    selection.setFollowBody(false)
-    ls.closeBody = null
-    syncMaxZoom()
-  }
-
-  const startClose = (goal: CloseBody | null, toZoom: number, goalStop: Stop): void => {
-    glide.cancel()
-    ls.job = null
-    closeGlide.cancel()
-    ls.closeGoal = goal
-    closeGoalStop = goalStop
-    if (goal !== null && intake.drawn !== null && lookup.focusWorld(goal, intake.drawn.pick, intake.drawn.systemTime, focusAt)) {
-      closeFixed.x = focusAt.x
-      closeFixed.y = focusAt.y
-    } else {
-      closeFixed.x = camera.x
-      closeFixed.y = camera.y
-    }
-    const offScreens = (Math.hypot(closeFixed.x - camera.x, closeFixed.y - camera.y) * camera.zoom) / viewMinPx()
-    closeGlide.start(camera.pose(), closeFixed.x, closeFixed.y, toZoom, now(), flightMs(zoomPathLength(camera.zoom, toZoom, offScreens)), true)
-  }
-
-  const closeInto = (b: CloseBody): void => {
-    closeTravel = null
-    enterLock()
-    ls.closeBody = b
-    startClose(b, closeMaxOf(b), 'close')
-  }
-
-  const leaveTo = (to: 'family' | 'system'): void => {
-    closeTravel = null
-    const b = selector.bodyOfSelection()
-    if (b === null) {
-      return
-    }
-    ls.closeBody = null
-    if (to === 'family') {
-      startClose(b, familyZoomOf(b), 'family')
-    } else {
-      startClose(b, camera.systemFrameZoom(lookup.systemAround(b.starId)), 'system')
-    }
-  }
-
-  /* Deep (family or close) body switches keep their depth: one flight from the body in view to the next, the selection
-     swapping at the widest point of the path where both bodies are smallest. */
-  const travelTo = (target: CloseBody): boolean => {
-    const from = selector.bodyOfSelection()
-    if (from === null || (ls.closeBody === null && closeTravel === null && !inCloseLock())) {
-      return false
-    }
-    if (closeTravel === null && sameBody(from, target)) {
-      return false
-    }
-    const toClose = closeTravel !== null ? closeTravel.close : ls.closeBody !== null
-    closeTravel = { to: target, close: toClose }
-    ls.closeBody = null
-    startFlight({
-      from: { kind: 'body', body: from },
-      to: { kind: 'body', body: target },
-      zoom: toClose ? closeMaxOf(target) : familyZoomOf(target),
-      arrive: toClose ? 'close' : 'family',
-      swap: sameBody(from, target) ? null : target,
-    })
-    return true
-  }
-
-  const toParent = (): void => {
-    const b = selector.bodyOfSelection()
-    if (b === null || b.moonIndex === null) {
-      return
-    }
-    const parent: CloseBody = { starId: b.starId, planetIndex: b.planetIndex, moonIndex: null }
-    if (travelTo(parent)) {
-      return
-    }
-    selector.selectPlanet(parent.starId, parent.planetIndex, lookup.systemAround(parent.starId).planets[parent.planetIndex].name)
-  }
-
-  const parentMarker = new EdgeMarker(ui, tips, toParent)
   const hudBoxes = new HudBoxes(ui)
-  const PARENT_MARK_INSET_PX = 14
-  const PARENT_MARK_CLEAR_PAD_PX = 10
-  const updateParentMarker = (): void => {
-    const b = selector.bodyOfSelection()
-    if (intake.drawn === null || b === null || b.moonIndex === null || ls.closeBody === null || closeTravel !== null || closeGlide.active || glide.active) {
-      parentMarker.hide()
-      return
-    }
-    const out = { x: 0, y: 0 }
-    if (!lookup.focusWorld({ starId: b.starId, planetIndex: b.planetIndex, moonIndex: null }, intake.drawn.pick, intake.drawn.systemTime, out)) {
-      parentMarker.hide()
-      return
-    }
-    const hit = edgeTargetOf(camera.worldToScreenX(out.x), camera.worldToScreenY(out.y), camera.viewW, camera.viewH, PARENT_MARK_INSET_PX)
-    if (hit === null) {
-      parentMarker.hide()
-      return
-    }
-    const free = clampToFree(hit.x, hit.y, { left: PARENT_MARK_INSET_PX, top: PARENT_MARK_INSET_PX, right: camera.viewW - PARENT_MARK_INSET_PX, bottom: camera.viewH - PARENT_MARK_INSET_PX }, hudBoxes.boxes(now()), PARENT_MARK_CLEAR_PAD_PX)
-    if (free === null) {
-      parentMarker.hide()
-      return
-    }
-    const name = lookup.systemAround(b.starId).planets[b.planetIndex].name
-    parentMarker.show(free.x, free.y, Math.atan2(hit.dy, hit.dx), name, `Up to ${name}`)
-  }
-
   const zoomBy = (ax: number, ay: number, factor: number): void => {
     userCancel()
     bangFx.cancelDolly()
-    const zoomBefore = camera.zoom
-    const action = wheelLockAction({ factor, zoom: zoomBefore, hasBody: selector.bodyOfSelection() !== null, followsBody: selection.followsBody })
-    if (action === 'enter') {
-      enterLock()
-    } else if (action === 'blocked') {
-      onCloseupBlocked()
-    }
-    if (selector.planet !== null && selection.followsBody) {
-      camera.zoomAt(camera.viewW / 2, camera.viewH / 2, factor)
-    } else {
-      camera.zoomAt(ax, ay, factor)
-    }
-    if (dropsLock(zoomBefore, camera.zoom, selection.followsBody)) {
-      dropLock()
-    }
-    const pinned = ls.closeBody
-    if (pinned !== null && camera.zoom < familyZoomOf(pinned)) {
-      ls.closeBody = null
-    } else if (pinned === null && inCloseLock() && camera.zoom >= camera.maxZoom * (1 - 1e-9)) {
-      ls.closeBody = selector.bodyOfSelection()
-    }
+    closeUp.zoomBy(ax, ay, factor)
     onboarding.notify('zoomed', now())
   }
 
@@ -919,7 +719,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     if (!selection.following || selection.id === null) {
       return null
     }
-    const body = selection.followsBody ? (ls.closeBody ?? selector.bodyOfSelection()) : null
+    const body = selection.followsBody ? (closeUp.body ?? selector.bodyOfSelection()) : null
     return body !== null ? { kind: 'body', body } : { kind: 'star', id: selection.id }
   }
   const attachedNow = (): Focus | null => (ls.job !== null ? (glide.pastWidest ? ls.job.to : ls.job.from) : ls.attached)
@@ -931,7 +731,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   /* Every camera jump is one flight: the start view rides the body it was on, the goal is re-resolved each frame,
      and the camera adopts the follow on arrival so nothing re-blends afterwards. */
   const startFlight = (next: FlightJob): void => {
-    closeGlide.cancel()
+    closeUp.glide.cancel()
     const anchored = next.from !== null && intake.drawn !== null && resolveFocus(next.from, intake.drawn.pick, intake.drawn.systemTime, flyAnchor)
     ls.job = { ...next, from: anchored ? next.from : null }
     glide.start(camera.pose(), now(), anchored ? { x: flyAnchor.x, y: flyAnchor.y } : null)
@@ -971,9 +771,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       selector.applyBody(done.swap)
     }
     if (done.arrive === 'close' || done.arrive === 'family') {
-      closeTravel = null
-      enterLock()
-      ls.closeBody = done.arrive === 'close' ? selector.bodyOfSelection() : null
+      closeUp.arrived(done)
     } else if (galaxyWatch.sel !== null) {
       galaxyWatch.sel.following = true
     } else if (selection.following) {
@@ -1039,46 +837,6 @@ function start(plan: BootPlan, env: StartEnv): void {
     startFlight({ from: attachedNow(), to: { kind: 'place', x: returnPose.x, y: returnPose.y, scale: returnScale }, zoom: returnPose.zoom, arrive: 'return', swap: null })
   }
 
-  const diveIn = (): void => {
-    const b = selector.bodyOfSelection()
-    if (b === null) {
-      dive()
-      return
-    }
-    const stop = currentStop()
-    const next = diveStop(stop)
-    if (next === stop) {
-      return
-    }
-    if (next === 'close') {
-      closeInto(b)
-      return
-    }
-    enterLock()
-    startClose(b, familyZoomOf(b), 'family')
-  }
-
-  const backOutStep = (): void => {
-    const to = backStop(currentStop())
-    if (to === null || selector.bodyOfSelection() === null) {
-      backOut()
-      return
-    }
-    leaveTo(to)
-  }
-
-  const closeButtonPress = (): void => {
-    const b = selector.bodyOfSelection()
-    const step = cardCloseStep(currentStop(), b !== null)
-    if (step === 'leave') {
-      leaveTo('system')
-    } else if (step === 'glide' && b !== null) {
-      closeInto(b)
-    } else {
-      diveIn()
-    }
-  }
-
   const frameHome = (): void => {
     cancelMotion()
     returnPose = null
@@ -1112,7 +870,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     }
     const world: CloseBody = { starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null }
     nextArrival = world
-    if (travelTo(world)) {
+    if (closeUp.travelTo(world)) {
       return
     }
     const from = attachedNow()
@@ -1120,7 +878,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     if (returnPose === null) {
       rememberReturn()
     }
-    startFlight({ from, to: { kind: 'body', body: world }, zoom: familyZoomOf(world), arrive: 'family', swap: null })
+    startFlight({ from, to: { kind: 'body', body: world }, zoom: closeUp.familyZoomOf(world), arrive: 'family', swap: null })
   }
 
   const glideToPlace = (x: number, y: number, reason: string, time?: number): void => {
@@ -1232,10 +990,10 @@ function start(plan: BootPlan, env: StartEnv): void {
         resetView()
         break
       case 'diveIn':
-        diveIn()
+        closeUp.diveIn()
         break
       case 'diveOut':
-        backOutStep()
+        closeUp.backOutStep()
         break
       case 'clouds':
         settingsUi.setClouds(!settingsUi.clouds)
@@ -1276,7 +1034,7 @@ function start(plan: BootPlan, env: StartEnv): void {
         settingsPanel.toggleHidden()
         break
       case 'toParent':
-        toParent()
+        closeUp.toParent()
         break
       case 'follow':
         if (galaxyWatch.sel !== null) {
@@ -1286,14 +1044,14 @@ function start(plan: BootPlan, env: StartEnv): void {
         }
         break
       case 'deselect':
-        switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: calendar.isOpen, logOpen: feed.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: currentStop() !== 'system' })) {
+        switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: calendar.isOpen, logOpen: feed.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' })) {
           case 'closeSettings': floating.close('settings'); break
           case 'showUi': settingsPanel.setHidden(false); break
           case 'closeHelp': floating.close('help'); break
           case 'closeCalendar': floating.close('calendar'); break
           case 'closeLog': floating.close('log'); break
           case 'leaveCloseUp':
-            leaveTo('system')
+            closeUp.leaveTo('system')
             break
           case 'stopFollowing':
             cancelMotion()
@@ -1342,8 +1100,8 @@ function start(plan: BootPlan, env: StartEnv): void {
 
   attachInput(canvas, {
     onPan: (dx, dy) => {
-      if (inCloseLock()) {
-        ls.closeTurn = turnedViewLon(ls.closeTurn, dx, closeRadius())
+      if (closeUp.inLock()) {
+        closeUp.turnBy(dx)
         return
       }
       bangFx.cancelDolly()
@@ -1400,12 +1158,12 @@ function start(plan: BootPlan, env: StartEnv): void {
         return
       }
       selectHit(intake.drawn.pick, hit)
-      if (closeTravel !== null) {
+      if (closeUp.traveling) {
         return
       }
       const picked = selector.bodyOfSelection()
       if (step === 'close' && picked !== null) {
-        closeInto(picked)
+        closeUp.closeInto(picked)
       } else {
         dive()
       }
@@ -1430,10 +1188,10 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
     panBlocked: () => help.isOpen,
     turnKey: (key) => {
-      if (help.isOpen || !inCloseLock() || (key !== 'ArrowLeft' && key !== 'ArrowRight')) {
+      if (help.isOpen || !closeUp.inLock() || (key !== 'ArrowLeft' && key !== 'ArrowRight')) {
         return false
       }
-      ls.closeTurn = keyTurn(ls.closeTurn, key === 'ArrowRight' ? 1 : -1)
+      closeUp.turnKey(key === 'ArrowRight' ? 1 : -1)
       return true
     },
   })
@@ -1451,12 +1209,11 @@ function start(plan: BootPlan, env: StartEnv): void {
       presenter,
       framing,
       glide,
-      closeGlide,
-      closeRigs,
       followCentre,
       followMemory,
       attachCarry,
       selection,
+      closeUp,
       selector,
       lookup,
       markers,
@@ -1498,7 +1255,6 @@ function start(plan: BootPlan, env: StartEnv): void {
       speed,
       lag,
       crumbPort,
-      closeFixed,
       focusAt,
       flyGoal,
       flyAnchor,
@@ -1510,12 +1266,8 @@ function start(plan: BootPlan, env: StartEnv): void {
       fitZoom,
       viewMinPx,
       flyEnv,
-      currentStop,
-      inCloseLock,
-      syncMaxZoom,
       cancelMotion,
       startFlight,
-      startClose,
       arrive,
       attachedKey,
       resolveFocus,
@@ -1523,8 +1275,6 @@ function start(plan: BootPlan, env: StartEnv): void {
       diveZoomOf,
       offScreenAt,
       glidingToward,
-      buildCloseFocus,
-      updateParentMarker,
       diveHint,
     },
     ls,
@@ -1536,7 +1286,7 @@ function start(plan: BootPlan, env: StartEnv): void {
         x: camera.x,
         y: camera.y,
         zoom: camera.zoom,
-        stop: currentStop(),
+        stop: closeUp.stop(),
         bodyFollow: selection.following,
         bodyId: selection.id ?? null,
         galaxyFollow: galaxyWatch.sel !== null && galaxyWatch.sel.following,
@@ -1555,7 +1305,7 @@ function start(plan: BootPlan, env: StartEnv): void {
           flight: ls.job === null ? null : ls.job.arrive,
           flightMs: ls.job === null || !glide.planned ? null : glide.durationMs,
           flightFrom: ls.job === null || ls.job.from === null ? null : focusKeyOf(ls.job.from),
-          lock: inCloseLock(),
+          lock: closeUp.inLock(),
           targetScreen: ls.focusScreen === null ? null : [ls.focusScreen.x * ART_SCALE, ls.focusScreen.y * ART_SCALE],
         }),
         pose: () => ({ x: camera.x, y: camera.y, zoom: camera.zoom }),
@@ -1615,7 +1365,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       hostAt: lookup.hostAt,
       worldState: lookup.worldStateOf,
       clearLog: () => selector.clearLog,
-      shownClose: () => ls.shownClose,
+      shownClose: () => closeUp.shown,
     })
   }
   loop.start()

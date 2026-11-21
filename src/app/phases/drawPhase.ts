@@ -9,7 +9,7 @@ import type { TickContext } from '../tickContext'
 
 const DRAW_SAMPLE_LIMIT = 600
 
-type DrawPhaseDeps = Pick<LoopDeps, 'canvas' | 'cosmos' | 'client' | 'camera' | 'scene' | 'presenter' | 'framing' | 'glide' | 'closeGlide' | 'closeRigs' | 'attachCarry' | 'selection' | 'toasts' | 'hudBoxes' | 'opening' | 'bangFx' | 'fateDirector' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'systemLabels' | 'habitability' | 'overlayPrefs' | 'milestones' | 'toastPolicy' | 'planetToasts' | 'focusAt' | 'darkMatter' | 'artMin' | 'fitZoom' | 'inCloseLock' | 'attachedKey' | 'resolveFocus' | 'buildCloseFocus' | 'selector' | 'lookup'>
+type DrawPhaseDeps = Pick<LoopDeps, 'canvas' | 'cosmos' | 'client' | 'camera' | 'scene' | 'presenter' | 'framing' | 'glide' | 'attachCarry' | 'selection' | 'toasts' | 'hudBoxes' | 'opening' | 'bangFx' | 'fateDirector' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'systemLabels' | 'habitability' | 'overlayPrefs' | 'milestones' | 'toastPolicy' | 'planetToasts' | 'focusAt' | 'darkMatter' | 'artMin' | 'fitZoom' | 'attachedKey' | 'resolveFocus' | 'selector' | 'lookup' | 'closeUp'>
 
 export class DrawPhase {
   readonly drawSamples: number[] = []
@@ -24,19 +24,19 @@ export class DrawPhase {
   }
 
   steer(c: TickContext): void {
-    const { canvas, framing, glide, closeGlide, selection, bangFx, galaxyWatch, fitZoom } = this.d
+    const { canvas, framing, glide, selection, bangFx, galaxyWatch, fitZoom, closeUp } = this.d
     const { at, frame, overSingularity } = c
     canvas.style.cursor = overSingularity ? 'pointer' : ''
-    framing.step(at, frame === null ? null : frame.epoch, bangFx.zoomFor(at, fitZoom()), glide.active || closeGlide.active || selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following))
+    framing.step(at, frame === null ? null : frame.epoch, bangFx.zoomFor(at, fitZoom()), glide.active || closeUp.glide.active || selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following))
   }
 
   compose(c: TickContext): void {
-    const { cosmos, camera, glide, closeGlide, closeRigs, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, darkMatter, artMin, inCloseLock, buildCloseFocus, selector } = this.d
+    const { cosmos, camera, glide, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, darkMatter, artMin, selector, closeUp } = this.d
     const ls = this.ls
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = darkMatter()
-    closeRigs.beginFrame()
-    const closeScene = frame !== null && selector.planet !== null && selection.id !== null && (inCloseLock() || closeGlide.active || (glide.active && camera.zoom > Z0)) ? buildCloseFocus(frame, view, systemTime) : null
+    closeUp.beginFrame()
+    const closeScene = frame !== null && selector.planet !== null && selection.id !== null && (closeUp.inLock() || closeUp.glide.active || (glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime) : null
     const cosmicOn = cosmos && epoch === 'cosmos'
     const cameraSig = `${camera.x}|${camera.y}|${camera.zoom}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
     if (cameraSig !== this.lastCameraSig) {
@@ -77,11 +77,11 @@ export class DrawPhase {
   }
 
   mark(c: TickContext): void {
-    const { camera, attachCarry, selection, focusAt, attachedKey, resolveFocus, selector, lookup } = this.d
+    const { camera, attachCarry, selection, focusAt, attachedKey, resolveFocus, selector, lookup, closeUp } = this.d
     const ls = this.ls
     const { frame, view, systemTime } = c
     attachCarry.mark(attachedKey(), ls.attached !== null && resolveFocus(ls.attached, view, systemTime, this.carryAt) ? this.carryAt : null)
-    const focusBody = selection.followsBody && frame ? (ls.closeBody ?? selector.bodyOfSelection()) : null
+    const focusBody = selection.followsBody && frame ? (closeUp.body ?? selector.bodyOfSelection()) : null
     ls.focusScreen =
       focusBody !== null && lookup.focusWorld(focusBody, view, systemTime, focusAt)
         ? { x: camera.worldToScreenX(focusAt.x), y: camera.worldToScreenY(focusAt.y) }
@@ -89,14 +89,13 @@ export class DrawPhase {
   }
 
   draw(c: TickContext): void {
-    const { camera, scene, hudBoxes } = this.d
-    const ls = this.ls
+    const { camera, scene, hudBoxes, closeUp } = this.d
     const { at, view, closeScene } = c
     const state = c.sceneState
     const drawBegin = import.meta.env.DEV ? performance.now() : 0
     scene.freeBoxes = hudBoxes.boxes(at)
     scene.draw(view, camera, state)
-    ls.shownClose = closeScene
+    closeUp.noteShown(closeScene)
     if (import.meta.env.DEV) {
       this.drawSamples.push(performance.now() - drawBegin)
       if (this.drawSamples.length > DRAW_SAMPLE_LIMIT) {

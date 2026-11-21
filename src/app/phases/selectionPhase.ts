@@ -5,22 +5,19 @@ import { yourStarRows } from '../../ui/yourStars'
 import type { FrameData } from '../../worker/protocol'
 import { MISS_GRACE_MS } from '../galaxies'
 import type { LoopDeps } from '../loopDeps'
-import type { LoopState } from '../loopState'
 import type { TickContext } from '../tickContext'
 
 const YOUR_STARS_REFRESH_MS = 500
 
-type SelectionPhaseDeps = Pick<LoopDeps, 'selection' | 'toasts' | 'feed' | 'names' | 'naming' | 'yourStars' | 'rogueCauses' | 'selector' | 'lookup'>
+type SelectionPhaseDeps = Pick<LoopDeps, 'selection' | 'toasts' | 'feed' | 'names' | 'naming' | 'yourStars' | 'rogueCauses' | 'selector' | 'lookup' | 'closeUp'>
 
 export class SelectionPhase {
   private planetMissingSince: number | null = null
   private nextStarsAt = Number.NEGATIVE_INFINITY
   private readonly d: SelectionPhaseDeps
-  private readonly ls: LoopState
 
-  constructor(deps: SelectionPhaseDeps, ls: LoopState) {
+  constructor(deps: SelectionPhaseDeps) {
     this.d = deps
-    this.ls = ls
   }
 
   resolve(c: TickContext, frame: FrameData): void {
@@ -68,8 +65,7 @@ export class SelectionPhase {
   }
 
   observe(c: TickContext): void {
-    const { selection, feed, names, naming, yourStars, selector, lookup } = this.d
-    const ls = this.ls
+    const { selection, feed, names, naming, yourStars, selector, lookup, closeUp } = this.d
     const { at, index } = c
     const beforeStatus = selector.snapshot()
     const status = selection.observe(index >= 0, at)
@@ -84,8 +80,8 @@ export class SelectionPhase {
     if (selection.id === null) {
       selector.dropPlanet()
     }
-    if (selector.planet === null || (ls.closeBody !== null && ls.closeBody.starId !== selection.id)) {
-      ls.closeBody = null
+    if (selector.planet === null || (closeUp.body !== null && closeUp.body.starId !== selection.id)) {
+      closeUp.pin(null)
     }
     c.status = status
   }

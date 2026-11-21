@@ -21,7 +21,7 @@ import type { TickContext } from '../tickContext'
 const SYSTEM_PICK_ALPHA = 0.5
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
-type CardPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'glide' | 'closeGlide' | 'followCentre' | 'followMemory' | 'selection' | 'card' | 'naming' | 'galaxyWatch' | 'rogueCauses' | 'settingsUi' | 'focusAt' | 'viewMinPx' | 'currentStop' | 'inCloseLock' | 'startFlight' | 'diveZoomOf' | 'offScreenAt' | 'updateParentMarker' | 'selector' | 'lookup' | 'markers'>
+type CardPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'glide' | 'followCentre' | 'followMemory' | 'selection' | 'card' | 'naming' | 'galaxyWatch' | 'rogueCauses' | 'settingsUi' | 'focusAt' | 'viewMinPx' | 'startFlight' | 'diveZoomOf' | 'offScreenAt' | 'selector' | 'lookup' | 'markers' | 'closeUp'>
 
 export class CardPhase {
   private readonly portraitOffset: Offset = { dx: 0, dy: 0 }
@@ -35,7 +35,7 @@ export class CardPhase {
   }
 
   show(c: TickContext, frame: FrameData): void {
-    const { params, camera, scene, glide, closeGlide, followCentre, followMemory, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, focusAt, viewMinPx, currentStop, inCloseLock, startFlight, diveZoomOf, offScreenAt, updateParentMarker, selector, lookup, markers } = this.d
+    const { params, camera, scene, glide, followCentre, followMemory, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, focusAt, viewMinPx, startFlight, diveZoomOf, offScreenAt, selector, lookup, markers, closeUp } = this.d
     const ls = this.ls
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
     if (index >= 0) {
@@ -54,12 +54,12 @@ export class CardPhase {
       if (selector.planet !== null && systemAlpha >= SYSTEM_PICK_ALPHA) {
         c.selected = markers.planetMarker(view, index, sysId, selector.planet.index, systemTime, selector.planet.moon).marker
       }
-      if (selection.following && !glide.active && !closeGlide.active) {
+      if (selection.following && !glide.active && !closeUp.glide.active) {
         let tx = view.x[index]
         let ty = view.y[index]
         let key = `s${selection.id}`
         let focus: Focus = { kind: 'star', id: frame.id[index] }
-        const body = selection.followsBody ? (ls.closeBody ?? selector.bodyOfSelection()) : null
+        const body = selection.followsBody ? (closeUp.body ?? selector.bodyOfSelection()) : null
         if (body !== null && lookup.focusWorld(body, view, systemTime, focusAt)) {
           tx = focusAt.x
           ty = focusAt.y
@@ -79,7 +79,7 @@ export class CardPhase {
           ls.attached = focus
         }
       }
-      updateParentMarker()
+      closeUp.updateParentMarker()
       if (selector.planet !== null) {
         const planet = host.planets[selector.planet.index]
         const hostName = host.designation
@@ -98,11 +98,11 @@ export class CardPhase {
             strip,
           )
         }
-        const stopNow = currentStop()
+        const stopNow = closeUp.stop()
         card.setCloseUp({ ...closeButtonFor(stopNow), inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
         card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK)
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
-        if (!inCloseLock()) {
+        if (!closeUp.inLock()) {
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)
         }
       } else if (frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0) {

@@ -6,7 +6,7 @@ import type { LoopDeps } from '../loopDeps'
 import type { LoopState } from '../loopState'
 import type { TickContext } from '../tickContext'
 
-type ViewPhaseDeps = Pick<LoopDeps, 'intake' | 'camera' | 'scene' | 'glide' | 'closeGlide' | 'followCentre' | 'followMemory' | 'attachCarry' | 'selection' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'selectGas' | 'attachedKey' | 'resolveFocus'>
+type ViewPhaseDeps = Pick<LoopDeps, 'intake' | 'camera' | 'scene' | 'glide' | 'followCentre' | 'followMemory' | 'attachCarry' | 'selection' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'selectGas' | 'attachedKey' | 'resolveFocus' | 'closeUp'>
 
 export class ViewPhase {
   private readonly carryAt: Point2 = { x: 0, y: 0 }
@@ -19,14 +19,14 @@ export class ViewPhase {
   }
 
   build(c: TickContext): void {
-    const { intake, camera, glide, closeGlide, attachCarry, selection, galaxyWatch, selectGas, attachedKey, resolveFocus } = this.d
+    const { intake, camera, glide, attachCarry, selection, galaxyWatch, selectGas, attachedKey, resolveFocus, closeUp } = this.d
     const ls = this.ls
     const { at, frame } = c
     let view: BodyView = EMPTY_VIEW
     let systemTime = 0
     let renderAlpha = 1
     if (frame) {
-      if (frame.period > 0 && !glide.active && !closeGlide.active && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
+      if (frame.period > 0 && !glide.active && !closeUp.glide.active && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
         camera.wrapToBox(frame.originX, frame.originY, frame.period)
       }
       camera.setPeriod(frame.period)
@@ -44,7 +44,7 @@ export class ViewPhase {
   }
 
   settle(c: TickContext): void {
-    const { intake, camera, scene, glide, closeGlide, followCentre, followMemory, selection, galaxies, galaxyWatch, galaxyLabels } = this.d
+    const { intake, camera, scene, glide, followCentre, followMemory, selection, galaxies, galaxyWatch, galaxyLabels, closeUp } = this.d
     const ls = this.ls
     const { at, frame, view } = c
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
@@ -54,7 +54,7 @@ export class ViewPhase {
     if ((!selection.following && !galaxyFollowing) || glide.active) {
       followCentre.release()
     }
-    if (!selection.following && !galaxyFollowing && !glide.active && !closeGlide.active) {
+    if (!selection.following && !galaxyFollowing && !glide.active && !closeUp.glide.active) {
       ls.attached = null
       followMemory.forget()
     }

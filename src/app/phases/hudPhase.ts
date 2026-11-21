@@ -4,7 +4,7 @@ import { crumbSourceOf, updateHud } from '../hudWiring'
 import type { LoopDeps } from '../loopDeps'
 import type { TickContext } from '../tickContext'
 
-type HudPhaseDeps = Pick<LoopDeps, 'client' | 'closeGlide' | 'hud' | 'hints' | 'controls' | 'calendar' | 'feed' | 'fatePicker' | 'fateDirector' | 'fateEnd' | 'galaxies' | 'galaxyWatch' | 'habitability' | 'nextHold' | 'overlayPrefs' | 'milestones' | 'onboarding' | 'titleCard' | 'breadcrumb' | 'closeHints' | 'speed' | 'lag' | 'crumbPort' | 'darkMatter' | 'quiet' | 'currentStop' | 'diveHint' | 'selector'>
+type HudPhaseDeps = Pick<LoopDeps, 'client' | 'hud' | 'hints' | 'controls' | 'calendar' | 'feed' | 'fatePicker' | 'fateDirector' | 'fateEnd' | 'galaxies' | 'galaxyWatch' | 'habitability' | 'nextHold' | 'overlayPrefs' | 'milestones' | 'onboarding' | 'titleCard' | 'breadcrumb' | 'closeHints' | 'speed' | 'lag' | 'crumbPort' | 'darkMatter' | 'quiet' | 'diveHint' | 'selector' | 'closeUp'>
 
 export class HudPhase {
   private readonly d: HudPhaseDeps
@@ -71,22 +71,22 @@ export class HudPhase {
   }
 
   after(c: TickContext): void {
-    const { closeGlide, hints, feed, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, quiet, currentStop, diveHint } = this.d
+    const { hints, feed, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, quiet, diveHint, closeUp } = this.d
     const { at, epoch, darkLine } = c
     const quietOn = quiet()
     if (feed.isOpen) {
       milestones.markDone('log')
     }
-    if (!closeGlide.active && currentStop() === 'close') {
+    if (!closeUp.glide.active && closeUp.stop() === 'close') {
       closeHints.fire('firstClose')
       milestones.notify('closeup', at)
     }
-    if (!closeGlide.active && currentStop() === 'family') {
+    if (!closeUp.glide.active && closeUp.stop() === 'family') {
       diveHint()
     }
     onboarding.notify('tick', at)
     milestones.notify('tick', at)
-    titleCard.setCompact(currentStop() !== 'system')
+    titleCard.setCompact(closeUp.stop() !== 'system')
     titleCard.update(at)
     breadcrumb.update(breadcrumbParts(crumbSourceOf(crumbPort)))
     hints.show(quietOn ? null : (milestones.line ?? darkLine ?? onboarding.lineAt(at)))

@@ -35,7 +35,7 @@ export class FrameLoop {
     this.galaxy = new GalaxyPhase(deps)
     this.view = new ViewPhase(deps, ls)
     this.census = new CensusPhase(deps, ls)
-    this.selection = new SelectionPhase(deps, ls)
+    this.selection = new SelectionPhase(deps)
     this.camera = new CameraPhase(deps, ls)
     this.card = new CardPhase(deps, ls)
     this.hover = new HoverPhase(deps, ls)

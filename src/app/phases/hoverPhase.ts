@@ -9,7 +9,7 @@ import type { TickContext } from '../tickContext'
 
 const SINGULARITY_TIP = 'The Singularity · click to begin'
 
-type HoverPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'glide' | 'closeGlide' | 'selection' | 'card' | 'tooltip' | 'bangFx' | 'galaxyWatch' | 'inCloseLock' | 'glidingToward' | 'selector' | 'lookup' | 'markers'>
+type HoverPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'glide' | 'selection' | 'card' | 'tooltip' | 'bangFx' | 'galaxyWatch' | 'glidingToward' | 'selector' | 'lookup' | 'markers' | 'closeUp'>
 
 export class HoverPhase {
   private readonly d: HoverPhaseDeps
@@ -78,7 +78,7 @@ export class HoverPhase {
   }
 
   hover(c: TickContext, frame: FrameData): void {
-    const { closeGlide, tooltip, bangFx, inCloseLock, glidingToward, selector, lookup, markers } = this.d
+    const { tooltip, bangFx, glidingToward, selector, lookup, markers, closeUp } = this.d
     const ls = this.ls
     const { at, realTime, view, systemTime, overSingularity } = c
     if (overSingularity) {
@@ -96,7 +96,7 @@ export class HoverPhase {
         )
         c.hover = hovered.marker
         const hitMoon = hit.kind === 'moon' ? hit.moonIndex : null
-        if (hidesFocusTip(selector.bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeGlide.active || inCloseLock() || glidingToward(at))) {
+        if (hidesFocusTip(selector.bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeUp.glide.active || closeUp.inLock() || glidingToward(at))) {
           tooltip.hide()
         } else {
           tooltip.show(hovered.name, ls.pointer.x * ART_SCALE, ls.pointer.y * ART_SCALE)

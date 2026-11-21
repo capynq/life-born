@@ -1,10 +1,7 @@
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook } from '../names/book'
-import type { BodyView } from '../render/view'
 import type { BangFx } from '../render/bangFx'
 import { AttachCarry, Camera, FollowCentre, FollowMemory, ViewGlide, type FlyEnv, type Point2 } from '../render/camera'
-import type { CloseBody, CloseGlide, Stop } from '../render/closeup'
-import type { CloseRigs, CloseScene } from '../render/closeScene'
 import type { ViewFraming } from '../render/framing'
 import type { Point } from '../render/planets'
 import type { HabitabilityCache, HabitableHold, OverlayPrefs, WorldCandidate } from '../render/planetOverlay'
@@ -34,7 +31,6 @@ import type { BodyTooltip } from '../ui/tooltip'
 import type { YourStars } from '../ui/yourStars'
 import type { SavePersistence } from '../save/persist'
 import type { SimClient } from '../worker/client'
-import type { FrameData } from '../worker/protocol'
 import type { FrameIntake } from './frameIntake'
 import type { FeedWiring } from './feedWiring'
 import type { GalaxyWatch } from './galaxies'
@@ -43,6 +39,7 @@ import type { Opening } from './opening'
 import type { CrumbPort } from './ports'
 import type { SettingsUi } from './settingsWiring'
 import type { Focus, FlightJob } from './focus'
+import type { CloseUp } from './closeUp'
 import type { Markers } from './markers'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
@@ -62,12 +59,11 @@ export interface LoopDeps {
   presenter: Presenter
   framing: ViewFraming
   glide: ViewGlide
-  closeGlide: CloseGlide
-  closeRigs: CloseRigs
   followCentre: FollowCentre
   followMemory: FollowMemory
   attachCarry: AttachCarry
   selection: Selection
+  closeUp: CloseUp
   selector: SelectionControl
   lookup: WorldLookup
   markers: Markers
@@ -109,7 +105,6 @@ export interface LoopDeps {
   speed: SpeedControl
   lag: SpeedLag
   crumbPort: CrumbPort
-  closeFixed: Point2
   focusAt: Point
   flyGoal: Point2
   flyAnchor: Point2
@@ -121,12 +116,8 @@ export interface LoopDeps {
   fitZoom: () => number
   viewMinPx: () => number
   flyEnv: () => FlyEnv
-  currentStop: () => Stop
-  inCloseLock: () => boolean
-  syncMaxZoom: () => void
   cancelMotion: () => void
   startFlight: (next: FlightJob) => void
-  startClose: (goal: CloseBody | null, toZoom: number, goalStop: Stop) => void
   arrive: (done: FlightJob) => void
   attachedKey: () => string
   resolveFocus: (focus: Focus, view: Positions, systemTime: number, out: Point2) => boolean
@@ -134,7 +125,5 @@ export interface LoopDeps {
   diveZoomOf: (focus: Focus) => number
   offScreenAt: (wx: number, wy: number) => boolean
   glidingToward: (at: number) => boolean
-  buildCloseFocus: (frame: FrameData, view: BodyView, systemTime: number) => CloseScene | null
-  updateParentMarker: () => void
   diveHint: () => void
 }
