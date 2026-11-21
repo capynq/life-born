@@ -2,14 +2,14 @@
 id: LB-4
 title: Saves survive updates, with save files and no Copy link
 kind: task
-status: doing
+status: done
 priority: P1
 size: L
 area: [saves, ui]
 depends: [LB-1]
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-21 145e5e7
 ---
 ## Why
 
@@ -29,3 +29,4 @@ Every physics re-pin resets all saves (SIM_FINGERPRINT). The owner decided that 
 
 - Decisions: [docs/decisions.md](../docs/decisions.md) 2026-11-21 (reproducibility, saves).
 - Touches persistWiring and src/save/format.ts, so it follows the Codex batch.
+- Landed as 68b0997 (frameInfo hook; Space timing cleared), 8f5a17c (old saves load and continue), c412a54 (universe files) and 145e5e7 (Copy link removed, CLAUDE.md). Leftovers: LB-59 (the real cause of the same-seed report) and LB-60 (the eviction prompt is a browser dialog).
