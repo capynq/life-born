@@ -32,7 +32,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (40)
+## Backlog (42)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -59,6 +59,7 @@ _None._
 | [LB-48](LB-48-command-log-unbounded.md) | The command log has no size limit | P2 | S | saves, perf | - |
 | [LB-49](LB-49-blocked-words-whole-words.md) | Blocked-word filter refuses real names | P2 | S | names | - |
 | [LB-57](LB-57-trace-lost-feed-coverage-when-the-log-moved-into-t.md) | Trace lost feed coverage when the log moved into the Codex | P2 | S | tools, ui | - |
+| [LB-72](LB-72-late-galaxy-a-tree-cost-a-looser-opening-angle-re.md) | Late galaxy A tree cost: a looser opening angle (re-pin) | P2 | M | sim, perf | - |
 | [LB-18](LB-18-mid-flight-redirect.md) | Mid-flight redirect switches the ridden body too late | P3 | S | camera | - |
 | [LB-20](LB-20-rogue-lost-toasts.md) | Rogue, lost and dispersed toasts have no click-through | P3 | S | ui, feed | [LB-1](LB-1-codex-fix-round.md) |
 | [LB-37](LB-37-opening-web-and-first-star.md) | Opening: check the web threads and first-star glow in a browser | P3 | S | opening, render | - |
@@ -76,6 +77,7 @@ _None._
 | [LB-58](LB-58-story-rows-sort-by-announce-time-but-show-birth-ti.md) | Story rows sort by announce time but show birth time | P3 | S | ui, codex | - |
 | [LB-59](LB-59-same-seed-different-universe-in-the-browser-find-t.md) | Same seed, different universe in the browser: find the real cause | P3 | S | sim, tools | - |
 | [LB-60](LB-60-opening-a-universe-file-asks-with-a-browser-confir.md) | Opening a universe file asks with a browser confirm, not a game panel | P3 | S | ui, saves | - |
+| [LB-73](LB-73-collisions-drop-star-star-broadphase-pairs-that-ca.md) | Collisions: drop star-star broadphase pairs that cannot touch (re-pin) | P3 | S | sim, perf | - |
 
 ## Ideas (7)
 
