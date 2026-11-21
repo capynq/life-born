@@ -2,14 +2,14 @@
 id: LB-59
 title: Same seed, different universe in the browser: find the real cause
 kind: bug
-status: doing
+status: done
 priority: P3
 size: S
 area: [sim, tools]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-22 001ccfe
 ---
 ## Why
 

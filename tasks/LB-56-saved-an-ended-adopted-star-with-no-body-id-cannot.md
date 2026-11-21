@@ -2,14 +2,14 @@
 id: LB-56
 title: Saved: an ended adopted star with no body id cannot be removed
 kind: bug
-status: doing
+status: done
 priority: P3
 size: S
 area: [ui, codex]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-22 bacc4f7
 ---
 ## Why
 
