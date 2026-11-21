@@ -1,0 +1,146 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then watch dust become galaxies, stars, planets and life. It is TypeScript on Vite and bun, with no UI framework: a DOM HUD over a canvas framebuffer, and a deterministic N-body sim in a Web Worker.
+
+## Commands
+
+- `bun install`
+- `bun run dev`: Vite on port 5173. It sends COOP/COEP headers so `SharedArrayBuffer` gravity threads work.
+- `bun run typecheck`: `tsc --noEmit` with strict settings, `noUnusedLocals` and `noUnusedParameters`. There is no linter or formatter.
+- Tests:
+  - `bun test`: the full suite (174 files in a flat `tests/`, about 7–8 minutes).
+  - `bun test tests/galaxy-outline.test.ts`: one file. Add `-t "name"` to filter by test name.
+  - `LONG_GOLDEN=1 bun test tests/default-universe-golden.test.ts tests/halos-off-golden.test.ts`: also runs the 1,200-sim-second golden cases. Run them for any sim change.
+- `bun run build`
+- Scripts in `scripts/`, run with `bun run <name>`:
+  - `tune`: headless multi-seed universe runs, configured by env vars such as `SEEDS=1..3`, `DURATION=600` and `DISABLE=feat1,feat2`. The env vars are parsed in `scripts/tune/env.ts`.
+  - `profile`: a profile run.
+  - `gravity-bench`: runs in bun; with `--chrome` it drives `localhost:5173/?lab=gravity`.
+  - `shoot`: Playwright screenshots; set `CHROME_PATH`.
+  - `bench`, `sample`.
+  - `trace`: a behaviour trace for refactors (`bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json>`). It drives the game in headless Chrome and records categorical facts with digits masked: HUD labels, selection, dive, Esc, panels, save and resume, galaxies, feed, card, follow and toasts. Record the base tree and your tree. A pure move must give byte-identical JSON. Run the base twice first, to confirm it is stable.
+- Comment check, which must print nothing: `grep -rn '//' src tests scripts | grep -v http | grep -vE '// (eslint|@ts-|prettier)|/// <'`
+
+## Working in this repo
+
+- **Port 5173 is the owner's own dev server.** It serves the working tree, so uncommitted edits are live for them. Never start or stop it. For your own browser runs, start Vite on another port, for example `bunx vite --port 5250 --strictPort --host 127.0.0.1`, and kill only processes you started.
+- **Verify a commit on a clean copy of the index.** The working tree often carries other uncommitted work.
+  1. Run `git checkout-index -a --prefix=$V/` and `ln -s $PWD/node_modules $V/node_modules`.
+  2. Run typecheck, the comment check and the full `bun test` inside `$V`.
+  3. Commit by explicit paths.
+- **Dev hooks.** In dev builds `window.__lifeborn` exposes `setSpeed`, `simTime`, `frame`, `hud`, `galaxies`, `selectGalaxy`, `selectBody`, `cameraState`, `fieldShare` and more (`src/dev/hooks.ts`, wired in `src/app/devWiring.ts`; they are not in production builds). Read HUD numbers through these hooks or the DOM, not from screenshots: the pixel font is easy to misread.
+- **URL params** (`src/ui/params.ts`, `src/save/boot.ts`):
+  - General: `seed`, `speed`, `autobang`, `debug`, `threads`, `resume=0`.
+  - Universe switches: `cosmos=0` (the legacy universe), `fate=lambda|freeze|crunch|rip`, `halos`, `smbh`, `binaries`, `quasar`, `bhrule`, …
+  - Labs: `lab=bench|profile|gravity|stellar|systems|planets`, plus the pages `closeup-lab.html`, `planets-lab.html` and `render-bench.html`.
+
+## Architecture
+
+**Threads.**
+- The page runs the rAF loop, page-side galaxy tracking, UI and rendering (see "Page app" below).
+- `src/worker/client.ts` spawns `sim.worker.ts`, which owns a `SimHost` (`src/worker/simHost.ts`). If workers fail, an inline fallback runs on the main thread with no gravity helpers.
+- `SimHost` steps the sim and posts `frame` messages: typed-column `FrameData` (`src/worker/protocol.ts`) in transferable buffers that the page recycles, plus events turned into feed records (`src/worker/feed.ts`).
+- Gravity helper threads (`src/sim/gravityPool.ts`, `src/worker/gravityHelper.worker.ts`) share the Barnes-Hut tree over `SharedArrayBuffer`. They need cross-origin isolation.
+
+**Page app (`src/app`).**
+- `src/main.ts` only builds the controllers and wires them together. Do not add logic to it (see Conventions).
+- Each controller owns one concern and its state:
+  - `SelectionControl`: what is selected. Helpers: `WorldLookup`, `Markers`.
+  - `CameraControl`: flights, follow and framing. Helpers: `ViewFit`, `ReturnPoint`, `FocusResolver`, `NextWorld` (the N key), `FeedFocus` (jumps from the log and toasts).
+  - `CloseUp`: the planet close-up.
+  - `GalaxyWatch` (`galaxies.ts`): the galaxies the page tracks.
+  - `Input` with `actionTable.ts`: the keys and the pointer. `buildActions` returns a `Record<Action, …>`, so the type check catches a missing action.
+  - Wiring modules: saves (`persistWiring`, `resume`), the HUD, settings, naming, the opening and the feed.
+- **The frame loop.** `FrameIntake` takes frames from the worker client. `FrameLoop.step` (`loop.ts`) runs each rAF tick as ordered phases (`src/app/phases/*`), and some phases run only when a new sim frame has arrived.
+  - Per-tick values pass through `TickContext`.
+  - Each phase declares its own `XPhaseDeps` interface; `FramePorts` is their intersection.
+  - The phase order and the values that carry across frames (for example, what was drawn last frame) are a contract. Read `docs/frame-order.md` before you reorder or add a step.
+- **Cross-controller writes.** A few values still have more than one writer: `galaxyWatch.sel.following` and the camera pose. Route any new write through the owning controller's API.
+
+**Engine.**
+- `Region.step` (`src/engine/region.ts`) runs:
+  1. queued commands;
+  2. `pre` systems;
+  3. integration: `stepCosmic` in the cosmos box, otherwise kick-drift-kick leapfrog, with `afterDrift` systems after the drift;
+  4. `post` systems.
+- Constants live in `GAME_SIM` in `src/config.ts`: dt 1/30, G 3.3.
+- Behaviour comes in **features** (`defineFeature`, `src/engine/feature.ts`). A feature bundles systems (each with a phase, an order and an optional `rateHz`), forces, kinds, commands and settings.
+- `SimHost.createGameRegion` assembles two different feature lists: the cosmos one (the default, `COSMOS_BY_DEFAULT`) and the legacy one.
+- Bodies are struct-of-arrays typed columns (`src/sim/bodies.ts`). The `Kind` enum must match `CORE_KINDS` in `src/engine/kinds.ts`.
+- Gravity: `src/sim/autoGravity.ts` picks direct summation or Barnes-Hut; cosmos always uses the periodic tree.
+
+**Cosmos (the default universe).**
+- The universe is a periodic expanding box. Positions are physical, and stored velocities are peculiar velocities.
+- a(t) and H(t) are pure functions of `epochTime` (`src/features/fate.ts`).
+- Any distance or neighbour code must use the wrapped helpers: `wrapDelta` and `toNearestImage` in `src/sim/period.ts`, and `nearImage` in `src/render/period.ts` on the page.
+- `src/features/expansion.ts` belongs to the legacy universe only.
+
+**Halos and galaxies.**
+- Halos (`src/features/halos/*`) run in the sim. Bound dark-matter grains are absorbed into analytic NFW halos, which exert a field force and ship in `FrameData.halos`.
+- Galaxies (`src/galaxies/*`) are derived on the page from frames:
+  - `tracker.ts` runs a friends-of-friends pass about every 2 s of wall-clock time, with an "established" rule. A galaxy's uid is a page counter, and its name comes from `identityOf(worldSeed, anchorId)`.
+  - `membership`, `binding`, `morphology`, `chronicle`, `forecast` and `heartLatch` build on that.
+  - Galaxy identity is therefore not part of the deterministic sim and can depend on speed.
+
+**Rendering.**
+- `SceneRenderer.draw` (`src/render/scene.ts`) writes palette colours with Bayer dithering into a low-res `Framebuffer`, using `ART_SCALE` 3.
+- `src/render/present.ts` composites the soft RGBA cloud/haze layer and the bloom on top.
+- The camera is in `camera.ts`, flights in `flight.ts`, framings in `framing.ts` and hit-testing in `pick.ts`. The page-level camera logic lives in `src/app/cameraControl.ts`.
+
+**Other modules.**
+- `src/systems`: planetary systems, built page-side from sim system records.
+- `src/surface`: planet surfaces.
+- `src/names`: deterministic names and the `NameBook`.
+- `src/save`: save format, boot from URL, persistence.
+- `src/ui`: DOM HUD, help, settings, feed and toasts.
+- `src/bench`: lab pages, not part of the game.
+
+## Determinism, goldens and saves
+
+- **The sim is deterministic.** All sim randomness goes through `src/sim/rng.ts` (`Rng`, `hash32`), seeded from the world seed. Never use `Math.random` or wall-clock time in sim code.
+- **Golden hashes pin sim output.**
+  - `bodyStateHash` (`src/sim/stateHash.ts`) hashes a fixed list of 16 columns. A new column is hash-neutral until something that is hashed reads it.
+  - `DEFAULT_GOLDEN` and `HALOS_OFF_GOLDEN` combine into `SIM_FINGERPRINT` (`src/save/format.ts`).
+  - More pins live in `default-universe-golden` (legacy and seed-1 cases), `golden-universe`, `names-events-golden`, `seed2-baseline` (with `tests/fixtures/seed2-checkpoints.json`), `determinism` and `resume-exact`.
+- **Any change to sim output is a re-pin, and a re-pin resets every save.** A new `SIM_FINGERPRINT` makes every existing save and saved name unloadable. So:
+  - Put universe changes behind a switch (`UniverseOptions` plus a URL param), with the switch-off path bit-identical.
+  - Keep `?cosmos=0` bit-identical.
+  - Group result-changing work into a single deliberate re-pin.
+  - Leave a new option out of `universeKey` while it is at its old default, so existing keys don't change.
+- **UI and render pins.**
+  - `tests/cosmos-opening.test.ts` pins FNV hashes of `CONTROLS` and `LEGEND` (`src/ui/help.ts`), and `tests/help-dialog.test.ts` pins their counts.
+  - Pixel checksums live in `cosmos-opening`, `cosmos-render`, `zoom-lod` and `cosmos-fate-ui`.
+  - Editing help text or render output means re-pinning these on purpose.
+
+## Conventions
+
+- **A file holds about 500 lines at most.** This applies to every `.ts` file in `src/` and `scripts/`. Tests are exempt. Treat a file past 500 lines as a bug, not a style issue.
+  - **One concern per module.** A controller owns its own state (camera, selection and follow, feed and toasts, saves, galaxies, input, HUD) and exposes a small API. Never share mutable `let`s across a big closure.
+  - **`src/main.ts` only creates and wires controllers.** New behaviour goes into a focused module. `main.ts` gets at most the line or two that wire it in.
+  - **Split before you grow.** If an edit would push a file past 500 lines, first split the file or put the new code in a new module.
+  - **No file is over the limit.** Since 2026-11-21, `OVER_LIMIT` has been empty; keep it that way. If a file ever goes over the limit, it may not grow: every later change leaves it the same size or smaller.
+  - Size check: `find src scripts -name '*.ts' -print0 | xargs -0 wc -l | sort -rn | awk '$1>500 && $2!="total"'`
+  - `tests/file-size.test.ts` enforces this. Its `OVER_LIMIT` ceilings only go down: lower a ceiling in the same commit that shrinks its file, and delete the entry once the file is at 500 or below.
+  - Splitting sim files must be pure moves: bit-identical, with all goldens and `LONG_GOLDEN=1` unchanged.
+- **No `//` line comments.** Write self-explanatory code. Keep a note only when it is crucial, as a compact `/* ... */` block. Tool directives (`// eslint-disable…`, `// @ts-expect-error`, `/// <reference>`, `// prettier-ignore`) are exempt.
+- **New page settings** go in `src/ui/settings.ts`: an optional field, a default and a panel control. A setting is stored only when it differs from its default, because tests exact-match the stored settings.
+- **Budgets.** `LIMITS` in `src/config.ts` caps bodies at 5,000 and dust at 2,500; the crunch fate peaks close to the cap. The sim worker, not drawing, limits speed. New sim work should keep each time window within about 10% of today's speed. Only the owner can grant an exception: galaxy option A's late-run cost (1.34× slower after about 3 sim-hours, from crowded cores) was accepted on 2026-11-21. After every big addition, a performance investigation looks for what can be made faster.
+- **Decorative visuals stay dim**, distinct from real bodies.
+
+## Working as a subagent
+
+- **Work in your own copy and hand back a patch.** Never edit or commit in the repo itself unless you are told to.
+  - Setup: `git checkout-index -a --prefix=$S/`, then `ln -s <repo>/node_modules $S/node_modules`.
+  - Record the base: `cd $S && git init -q && echo node_modules >> .git/info/exclude && git add -A && git write-tree > .git/base-tree`.
+  - Hand back: `git add -A && git diff --cached $(cat .git/base-tree) > <patch>`. Without the recorded base tree, the diff contains the whole repo.
+  - The integrator applies the patch with `git apply --3way --index`.
+- **Line numbers go stale.** Other batches land while you work, so re-read a file before you cite or edit its line numbers.
+- **Step 0: prove the scope before editing.** For each item, say where the value is computed and who reads it. Page-only work must not touch `src/worker`, `src/sim`, `src/features`, `src/engine` or `src/save`. If an item needs the sim, skip it and say why.
+- **Report the file sizes you changed.** Give line counts before and after. Any file that crosses 500 lines, or any over-limit file that grows, is a defect in your patch.
+- **Tests.** Run typecheck, the comment check and the test files you affected. The integrator runs the full suite once per batch on a quiet machine. Timing tests (globe and climate "under 2 ms", galaxy-centre "under 0.2 ms", forecast and reach timings, and the 60 s binaries-sim rng case) fail under load, so rerun them alone before calling them failures.
+- **Pins change only on purpose.** List every re-pinned hash or exact-text test, with its old and new values.
+- **Processes.** Never start or stop anything on ports 5173 or 5174. Use your own Vite port in the 52xx range, and kill only processes you started, after checking their parent pid and cwd.
+- **Refused commands.** A hook can rewrite a command, and the permission classifier may then refuse it. Reissue the exact rewritten command once. If it is still refused, stop and report it; don't look for a way around it.
+- **Finish with one final report.** Then stop: don't loop on notifications.

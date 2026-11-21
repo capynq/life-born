@@ -1,0 +1,153 @@
+# Frame order contract
+
+Written against commit 3c0d51b, after the shared loop state (`LoopState`, `LoopDeps`) was removed. Every claim below was checked against `src/app/loop.ts`, `src/app/tickContext.ts`, `src/app/phases/*.ts`, `src/app/frameIntake.ts`, `src/main.ts` and the controllers they call.
+
+## 1. Purpose
+
+The frame loop is `FrameLoop.step` in `src/app/loop.ts`. The browser calls it once per requestAnimationFrame tick. Each tick reads the latest sim frame that the worker posted, updates selection and the camera, works out what is on screen, draws it and updates the HUD.
+
+The order matters for three reasons:
+
+- Some steps read values that an earlier step wrote in the same tick. For example, the camera pose is read before the camera moves, and the selection index is read after the camera may have re-selected a body. If you reorder these, the frame still runs, but the picture or the card is one step off.
+- Some steps read values left by the previous tick. These are the cross-frame hand-offs in section 4. Moving the writer or the reader changes what the player sees, and it can break follow, picking or the first-light fly-in.
+- Frame intake runs in the worker's message event, between ticks. Frame arrays are recycled when the next frame arrives, so the page must copy anything it keeps.
+
+## 2. Phase order
+
+`FrameLoop.beginFrame` runs first (not a phase). Then `FrameLoop.step` calls the following, in this exact order. "Every tick" means the call runs on each rAF tick. "Frame" means it runs only when `client.latest` is non-null. No phase is gated on "a new sim frame arrived". Gates are `frame !== null`, plus time throttles inside a few callees (noted below).
+
+1. `EventsPhase.pollBang`: every tick. Polls `BangFx`. If a bang is due, sends the bang command to the worker.
+2. `EventsPhase.applyPendingSelect`: every tick. Applies a saved pending selection once the live frame contains that star. Sets selection and follow.
+3. `EventsPhase.drainFeed`: every tick. Drains the feed records queued by the client. Pushes them into `FeedWiring`, and stores the batch in `ctx.feedBatch`.
+4. `EventsPhase.playEvents`: every tick. Drains worker events. Each event becomes a visual effect, a toast, a feed note, a galaxy note, or the bang and title-card start. Also calls `Input.noteBang` on a bang, and `opening.noteFirstStar` on a first star in cosmos.
+5. `EventsPhase.noteFeedRecords`: every tick. Feeds `planetStripped` into `RogueCauses.record` and `quasarWind` into `GalaxyWatch.noteWind`.
+6. `GalaxyPhase.watch`: every tick. Sets `ctx.frame` and `ctx.epoch` from `client.latest`. Calls `opening.onFrame`, `galaxyWatch.onFrame` and `galaxyWatch.track`. Clears the selection if the galaxy was rewound or dissolved. Sets `ctx.haloRows`, `ctx.trackedGalaxy` and `ctx.galaxyNow`.
+7. `ViewPhase.build`: every tick. If there is a frame, wraps the camera into the box (guarded), sets the period, renders the view through `FrameIntake.render`, calls `FrameIntake.noteDrawn`, and calls `CameraControl.carry`. Sets `ctx.view`, `ctx.systemTime` and `ctx.renderAlpha`. Without a frame it uses `EMPTY_VIEW`.
+8. `ViewPhase.settle`: every tick. Sets `ctx.galaxiesImaged`, `intake.rendered`, and calls `scene.borders.update`. Calls `CameraControl.releaseFollow`.
+9. `CensusPhase.take`: every tick. Resets `ctx.selected`, `ctx.hover` and `ctx.labelStarId`. Computes `ctx.systemAlpha` from the current `camera.zoom`, `ctx.census`, `ctx.starCount` and `ctx.overSingularity`.
+10. `CensusPhase.systems`: frame only. Toasts, onboarding, milestones, habitability, `feed.tick`. Refreshes the planet, moon and rogue counts every 1 s (`PLANET_COUNT_INTERVAL_MS`).
+11. `SelectionPhase.resolve`: frame only. Follows a successor star, handles a lost planet (rogue or cleared) and the 500 ms missing grace. Sets `ctx.index`.
+12. `CameraPhase.syncZoom`: frame only. Calls `CloseUp.syncMaxZoom`.
+13. `CameraPhase.step`: frame only. Lost-body exit, close glide step (writes camera pose), flight job step (may re-read `ctx.index`), `camera.holdPeriodFloor`.
+14. `SelectionPhase.observe`: frame only. Sets `ctx.status`. Calls `naming.noteStar`, refreshes "your stars" every 500 ms while the feed is open, drops a planet with no selection, and unpins the close-up when it no longer matches.
+15. `CardPhase.show`: frame only. Sets the selected marker and `ctx.labelStarId`. Calls `cam.followStar` (or `followGalaxy`). Fills the info card: star, planet, moon, rogue, galaxy, ended, or hides it.
+16. `HoverPhase.sample`: frame only. Feeds the star, planet and galaxy follow probes.
+17. `HoverPhase.hover`: frame only. Sets `ctx.hover` and the body tooltip, or the singularity tip.
+18. `HoverPhase.noFrame`: only when there is no frame, in place of 10 to 17. Hides the card and sets the tooltip.
+19. `DrawPhase.steer`: every tick. Sets the canvas cursor. Calls `cam.stepFraming` (camera pose).
+20. `DrawPhase.compose`: every tick. Calls `closeUp.beginFrame`. Sets `ctx.closeScene`. Calls `cam.touch` when the camera signature changes. Sets `ctx.darkLine`, `ctx.cosmicOn`, and the first-light state. Builds `ctx.sceneState`.
+21. `DrawPhase.mark`: every tick. Calls `cam.mark`, which calls `AttachCarry.mark` and sets `focusScreen`.
+22. `DrawPhase.draw`: every tick. Sets `scene.freeBoxes`, calls `scene.draw`, then `closeUp.noteShown`. Dev-only draw timing.
+23. `DrawPhase.labels`: every tick. Updates system labels, galaxy labels, and planet-visibility and pair toasts.
+24. `DrawPhase.present`: every tick. Calls `presenter.present`.
+25. `HudPhase.update`: every tick. Calls `updateHud` with the stats, counts and controls.
+26. `HudPhase.after`: every tick. Hints, title card, breadcrumb, milestones, fate picker visibility.
+
+Then `FrameLoop.step` schedules the next tick.
+
+## 3. TickContext fields
+
+`TickContext` (`src/app/tickContext.ts`) is one instance for the page. Most fields are rewritten each tick. The persistent ones are `lastFrameMs`, `fps`, `planetCount`, `moonCount`, `rogueCount` and `nextPlanetCountMs`.
+
+| field | written by | read by |
+|---|---|---|
+| `lastFrameMs`, `fps` | `FrameLoop.beginFrame` (persistent) | `beginFrame`; `HudPhase.update` |
+| `at`, `realTime`, `elapsedMs` | `beginFrame` | almost every phase; `HoverPhase.sample` reads `elapsedMs` |
+| `feedBatch` | `EventsPhase.drainFeed` | `EventsPhase.noteFeedRecords` |
+| `frame` | `GalaxyPhase.watch` | all frame-gated phases; `DrawPhase.compose`, `DrawPhase.steer`, `DrawPhase.mark` |
+| `epoch` | `GalaxyPhase.watch` | `DrawPhase.compose`, `DrawPhase.steer`, `HudPhase.after` |
+| `haloRows` | `GalaxyPhase.watch` | `DrawPhase.compose` |
+| `trackedGalaxy`, `galaxyNow` | `GalaxyPhase.watch` | `CardPhase.show` |
+| `view`, `systemTime`, `renderAlpha` | `ViewPhase.build` | camera, card, hover, compose, draw, mark |
+| `galaxiesImaged` | `ViewPhase.settle` | `DrawPhase.compose`, `DrawPhase.labels` |
+| `census`, `starCount` | `CensusPhase.take` | `CensusPhase.systems`, `HudPhase.update` |
+| `planetCount`, `moonCount`, `rogueCount` (persistent) | `CensusPhase.systems`, once per second | `HudPhase.update` |
+| `systemAlpha` | `CensusPhase.take` | `CardPhase.show` |
+| `overSingularity` | `CensusPhase.take` | `HoverPhase.hover`, `HoverPhase.noFrame`, `DrawPhase.steer`, `DrawPhase.compose` |
+| `index` | `SelectionPhase.resolve`; re-written by `CameraPhase.step` | `SelectionPhase.observe`, `CardPhase.show`, `HoverPhase.sample`, `HoverPhase.hover` |
+| `status` | `SelectionPhase.observe` | `CardPhase.show` |
+| `selected`, `hover`, `labelStarId` | reset in `CensusPhase.take`; set by `CardPhase.show` and `HoverPhase.hover` | `DrawPhase.compose` |
+| `closeScene` | `DrawPhase.compose` | `DrawPhase.draw` |
+| `cosmicOn`, `darkLine` | `DrawPhase.compose` | `HudPhase.update`, `HudPhase.after` |
+| `sceneState` | `DrawPhase.compose` | `DrawPhase.draw`, `HudPhase.update` |
+
+## 4. Hand-offs that span frames
+
+Section 4a lists values that one tick reads but an earlier tick wrote. Section 4b lists the 11 old hand-offs that are same-tick only. They are not dropped. Their order is still a rule, and they are listed so that nothing from the old doc is lost.
+
+### 4a. Cross-frame, kept
+
+- **Frame arrays are recycled (old I1).** `SimClient` in `src/worker/client.ts` sends the previous frame back to the worker as `recycle`. Owner: `FrameIntake.clock` (copies positions) and `FrameIntake.drawn` (an owned `snapshotForPick` copy). Nothing may keep `client.latest` arrays across a tick. Breaks: reads of detached buffers, or the picking of a frame that has been reused.
+- **Queued events and feed (old I2, H-I2).** `client.drainEvents` and `client.drainFeed` drain whatever queued since last tick. Several frames can queue between ticks. Breaks: if a drain is moved or run twice per tick, events are dropped or doubled.
+- **H2 `bangAt`.** Owner: `Input.bangAt`, set by `Input.noteBang`, called from `EventsPhase.playEvents`. Read between ticks by `Input.key` through `ignoresKeyAfterBang`. Breaks: the key lock after a bang would start from the wrong time.
+- **H6 `attached`.** Owner: `CameraControl.anchored`, read through the `attached` getter. Written by `CameraPhase.step` (close glide, via `attachClose`), `CameraControl.stepJob` (on arrival), `CameraControl.followStar` and `followGalaxy`, and `CameraControl.releaseFollow` in `ViewPhase.settle`. Read in the next tick by `CameraControl.carry` in `ViewPhase.build`. Breaks: the camera stops riding the body it was attached to, and the view slides.
+- **H8 `drawn`.** Owner: `FrameIntake.drawn`, written by `ViewPhase.build` (`FrameIntake.noteDrawn`). Read by `Markers.pickDrawn` from the input click and double-click path, which runs between ticks and so sees the previous tick's snapshot. Also read in the same tick by `CameraControl.startFlight`, `CameraControl.userCancel`, `CloseUp.startClose` and `ParentMarker.update`. Breaks: clicks pick against a different frame than the one drawn, and the camera flies to a stale position. Note: `drawn` is a copy, because frame arrays are recycled (see I1 above).
+- **H7 and H14, camera pose before the step.** Owner: `Camera` (`x`, `y`, `zoom`) in `src/render/camera.ts`. `ViewPhase.build` builds the view from the pose left by the previous tick's `CameraPhase.step` and by input between ticks. Breaks: if `ViewPhase.build` moves after `CameraPhase.step`, the frame draws the new pose on time, which changes the visible lag. It is not a crash. The rest of the same-tick pose chain (wrap, step, follow, framing, draw) is in section 4b.
+- **H9 `systemAlpha`.** `CensusPhase.take` reads `camera.zoom` before `CameraPhase.step` runs, so it sees the zoom left by the previous tick. `CardPhase.show` then uses the value deliberately. Breaks: moving `take` after `step` shifts the planet markers and the card by one tick.
+- **H12 planet, moon and rogue counts.** Owner: `TickContext` fields, written by `CensusPhase.systems` only when `at >= nextPlanetCountMs` (once per second), read every tick by `HudPhase.update`. Breaks: the HUD counts are stale for a second. Moving the refresh changes when they update. Nothing crashes.
+- **H17 `shownClose`.** Owner: `CloseUp.drawnScene`, through the `shown` getter. Written by `DrawPhase.draw` (`CloseUp.noteShown`). Read in the next tick by `Markers.hitAt`, which `HoverPhase.hover` calls, and by `Markers.pickDrawn`, which `Input.doubleClick` and the click path use. Breaks: hover and click on a close-up planet point at the wrong body for one tick.
+- **H18 `lastTouchAt`.** Owner: `CameraControl.touchedAt`, through the `lastTouchAt` getter. Written in `DrawPhase.compose` by `cam.touch`, which runs only when the camera signature changes. Read in the next tick by `EventsPhase.playEvents` through `opening.noteFirstStar`, the port wired in `src/main.ts`. Breaks: the first-star fly-in would decide with the wrong idle time. Inside `compose`, `cam.touch` must still come before `opening.firstLightAt`, because that is a same-tick read.
+- **H20 `AttachCarry.mark`.** Owner: `AttachCarry` in `src/render/camera.ts`, held inside `CameraControl`. Written by `DrawPhase.mark` through `cam.mark`, after the frame's camera steps. Read in the next tick by `ViewPhase.build` through `cam.carry`. Breaks: if `mark` is dropped or moves before the camera steps, the next tick's carry uses a stale position and the camera jumps.
+
+### 4b. Same-tick, moved here (not dropped)
+
+- **H1 `feedBatch`:** `EventsPhase.drainFeed` to `EventsPhase.noteFeedRecords`. Order rule: drain before note.
+- **H3 `scene.effects`:** scene-owned queue. Filled in `EventsPhase.playEvents`, drawn in `DrawPhase.draw`. Order rule: adds before draw.
+- **H4 `rogueCauses`:** `EventsPhase.noteFeedRecords` writes it. `SelectionPhase.resolve` and `CardPhase.show` read it. Order rule: note before resolve.
+- **H5 `trackedGalaxy`, `galaxyNow`:** `GalaxyPhase.watch` to `CardPhase.show`. Order rule: readout after any selection clear it caused.
+- **H10 `census`, `starCount`:** `CensusPhase.take` to `CensusPhase.systems` and `HudPhase.update`.
+- **H11 `overSingularity`:** `CensusPhase.take` to hover, steer and compose.
+- **H13 `index`:** `SelectionPhase.resolve`, then re-read in `CameraPhase.step` after a flight swap, then `SelectionPhase.observe`. Order rule: `CameraPhase.step` before `SelectionPhase.observe`.
+- **H15 `status`:** `SelectionPhase.observe` to `CardPhase.show`.
+- **H16 `selected`, `hover`, `labelStarId`:** reset in `CensusPhase.take`, set in `CardPhase.show` and `HoverPhase.hover`, read in `DrawPhase.compose`.
+- **H19 `galaxiesImaged`:** `ViewPhase.settle` to `DrawPhase.compose` and `DrawPhase.labels`.
+- **H21 scene outputs after draw:** `scene.systemLabels`, `scene.systemVisibility`, `scene.borders`, `scene.activeClouds()`. Read in `DrawPhase.labels` and `DrawPhase.present`. Scene-owned.
+
+Result: 10 of the 21 old hand-offs are cross-frame and kept (H2, H6, H7 and H14 folded into H9, H8, H9, H12, H17, H18, H20). 11 are same-tick (4b). None no longer exists.
+
+### 4c. Cross-frame hand-offs found now
+
+- **N1 pointer state.** `Input.pointer` is written between ticks by pointer events. Read in the tick by `CensusPhase.take` (`overSingularity`) and by `HoverPhase.hover`. Breaks: the hover target would come from the event before the tick.
+- **N2 wrap guard and follow state.** `ViewPhase.build` checks `cam.glide.active`, `closeUp.glide.active`, `selection.following` and `galaxyWatch.sel.following`. All of these were last changed by the previous tick or by input. Breaks: the wrap would run mid-glide or while following, and the followed body would jump.
+- **N3 `DrawPhase.lastCameraSig`.** The previous signature decides when `cam.touch` fires. Breaks: the first-light idle timer (H18) would start at the wrong moment.
+- **N4 `CameraPhase.lockWas`.** The previous lock state is the edge detector for `lostBodyExit`. Breaks: the exit would fire every tick or never.
+- **N5 `SelectionPhase.planetMissingSince` and `nextStarsAt`.** The 500 ms missing grace and the 500 ms "your stars" throttle. Both live in private fields of `SelectionPhase`. Breaks: the planet would clear at the wrong time, or the list would refresh every tick.
+
+## 5. Rules for editing
+
+- A new step goes inside a phase method. `FrameLoop.step` only calls phase methods; do not add logic to it.
+- Each phase declares its own `XPhaseDeps` interface. `FramePorts` in `loop.ts` is only the union of them. Do not widen a phase's deps to fetch something from another phase.
+- Phases share state only through `TickContext` or a controller's public API. Never share a mutable variable between phases.
+- A `TickContext` field that is per-tick must be written before it is read in the same tick. The persistent fields (section 3) are the only exceptions.
+- Keep the order of these pairs: `CensusPhase.take` reads before `CameraPhase.step` (H9). `ViewPhase.build` reads before `CameraPhase.step` (H7). `DrawPhase.mark` after the camera steps, so `AttachCarry` sees the final pose (H20). `EventsPhase.playEvents` before `DrawPhase.draw` (H3). `DrawPhase.draw` calls `closeUp.noteShown` after `scene.draw` (H17). `DrawPhase.compose` runs `cam.touch` before `opening.firstLightAt` (H18).
+- Never keep a reference to frame arrays in a long-lived field. Copy what you need, as `FrameIntake` and `snapshotForPick` do.
+- Time throttles belong in the callee, as in `CensusPhase.systems` (1 s) and `SelectionPhase.observe` (500 ms). The loop does not gate on frames.
+- Do not gate a phase on "a new frame arrived". The loop has no such gate.
+
+## 6. Known cross-controller writes
+
+Confirmed by grep at HEAD.
+
+**`galaxyWatch.sel.following`** (`GalaxyWatch.sel` is the galaxy selection object). Writers:
+- `actionTable.ts`, the `follow` action: toggles it.
+- `cameraControl.ts`, `CameraControl.arrive`: sets it true.
+- `selectionControl.ts`, `SelectionControl.stopFollowing`: sets it false.
+- `devWiring.ts`, `wireDevHooks`: sets it true (dev only).
+
+Readers: `focusResolver.ts`, `selectionControl.ts`, `phases/cardPhase.ts`, `phases/viewPhase.ts`, `phases/drawPhase.ts`, `phases/hoverPhase.ts`.
+
+**`camera.x`, `camera.y`, `camera.zoom`**. Writers:
+- `cameraControl.ts`, `CameraControl.stepJob`: flight pose.
+- `phases/cameraPhase.ts`, `CameraPhase.step`: close-glide pose.
+- `resume.ts`, `restoreView`: resume.
+- `devWiring.ts`, `wireDevHooks`: the `setPose` dev hook.
+- `render/framing.ts`, `ViewFraming.home` and `ViewFraming.step`: framing, through `Camera.setPose`.
+- `render/camera.ts`, `Camera.wrapToBox`, `Camera.zoomAt`, `Camera.panBy`, `Camera.setPose`, `AttachCarry.carry`, `FollowCentre.follow`. Called from `ViewPhase.build` and from `Input`, and through `CameraControl`.
+
+The brief named three writers: `cameraControl`, `cameraPhase` and `resume`. The grep also found `devWiring`, `framing` and the `Camera` methods.
+
+Follow-up debt:
+1. Route `galaxyWatch.sel.following` through one method on `GalaxyWatch` (for example `setFollowing`), and have the four writers call it.
+2. Route camera pose writes through `Camera.setPose` or a `CameraControl` method. Keep `CameraPhase` as a caller, not a writer.
+3. The `FrameLoop` class comment in `loop.ts` still cites the old `tick-order.md` steps T0 to T27. They no longer match the phase calls, so replace the comment with a pointer to this file.
+4. `intake.rendered` is set in `ViewPhase.settle` and read only by the dev hook `wireDevHooks`. Either make it dev-only or give it a reader.
