@@ -15,6 +15,7 @@ import type { Selection } from '../../ui/selection'
 import type { TitleCard } from '../../ui/titleCard'
 import type { SavePersistence } from '../../save/persist'
 import type { SimClient } from '../../worker/client'
+import type { PlanetResume } from '../planetResume'
 import type { FrameIntake } from '../frameIntake'
 import type { FeedWiring } from '../feedWiring'
 import type { GalaxyWatch } from '../galaxies'
@@ -48,6 +49,7 @@ export interface EventsPhaseDeps {
   titleCard: TitleCard
   rogueCauses: RogueCauses
   selector: SelectionControl
+  planetResume: Pick<PlanetResume, 'restore'>
   input: Pick<Input, 'noteBang'>
 }
 
@@ -67,7 +69,7 @@ export class EventsPhase {
   }
 
   applyPendingSelect(): void {
-    const { client, persist, selection, selector } = this.d
+    const { client, persist, selection, selector, planetResume } = this.d
     const liveFrame = client.latest
     persist.observeLive(liveFrame)
     const pendingPick = persist.takePendingSelect(liveFrame)
@@ -76,6 +78,7 @@ export class EventsPhase {
       if (pendingPick.following && !selection.following) {
         selection.toggleFollow()
       }
+      planetResume.restore(pendingPick.id, liveFrame)
     }
   }
 

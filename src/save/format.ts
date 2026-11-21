@@ -114,7 +114,7 @@ export interface PageState {
   rogueCauses: RogueCausesState
   away: AwayTally
   lastSeen: { steps: number; simTime: number; wallMs: number }
-  view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean }
+  view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean; planet?: { index: number; moon: number | null } }
   chronicle?: GalaxyChronicleState
   heartTitles?: HeartTitlesState
   haloPairs?: HaloPairsState

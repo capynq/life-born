@@ -1,4 +1,5 @@
 import type { BootPlan } from '../save/boot'
+import type { PageState } from '../save/format'
 import type { Camera } from '../render/camera'
 import type { Milestones } from '../ui/milestones'
 import type { Onboarding } from '../ui/onboarding'
@@ -34,9 +35,9 @@ export function restoreParts(plan: BootPlan, p: ResumedPages): void {
   }
 }
 
-export function restoreView(plan: BootPlan, camera: Camera, speed: SpeedControl, syncSpeed: () => void): void {
+export function restoreView(plan: BootPlan, camera: Camera, speed: SpeedControl, syncSpeed: () => void): PageState['view'] | null {
   if (plan.kind !== 'resume') {
-    return
+    return null
   }
   const view = plan.record.page.view
   camera.x = view.x
@@ -44,6 +45,7 @@ export function restoreView(plan: BootPlan, camera: Camera, speed: SpeedControl,
   camera.zoom = view.zoom
   speed.setRate(resumeSpeed(view.speed))
   syncSpeed()
+  return view
 }
 
 export function restoreFeed(plan: BootPlan, feed: FeedWiring['feed']): void {

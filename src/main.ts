@@ -48,6 +48,7 @@ import { GalaxyWatch } from './app/galaxies'
 import { Input } from './app/input'
 import { startClient } from './app/clientBoot'
 import { restoreFeed, restoreParts, restoreView } from './app/resume'
+import { PlanetResume, lostAt } from './app/planetResume'
 import { createPersistence } from './app/persistWiring'
 import { createCrumbPort } from './app/crumbPort'
 import { createFeedWorld } from './app/feedWorld'
@@ -84,7 +85,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const persist = createPersistence(
     { seed, options, store: env.store, resumed: plan.kind === 'resume' ? plan.record : null, storage },
-    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, habitability, hud, now, lateStory }),
+    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory }),
   )
   const client = startClient(seed, options, plan, persist.autosaveMs)
   const intake = new FrameIntake(client)
@@ -359,7 +360,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   }
   resize()
   window.addEventListener('resize', resize)
-  restoreView(plan, camera, speed, syncSpeed)
+  const planetResume = new PlanetResume(restoreView(plan, camera, speed, syncSpeed), { closeUp, lookup, lost: (starId, index, frame) => lostAt(lookup, starId, index, frame) })
   if (env.notice !== null) {
     toasts.hint(env.notice)
   }
@@ -412,6 +413,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       cam,
       closeUp,
       selector,
+      planetResume,
       lookup,
       markers,
       card,

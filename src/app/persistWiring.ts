@@ -5,6 +5,8 @@ import type { HabitabilityCache } from '../render/planetOverlay'
 import { SavePersistence } from '../save/persist'
 import type { SaveStore } from '../save/db'
 import type { SaveRecord, UniverseOptions } from '../save/format'
+import { savedPlanetOf } from './planetResume'
+import type { SelectionControl } from './selectionControl'
 import type { Hud } from '../ui/hud'
 import type { Milestones } from '../ui/milestones'
 import type { Selection } from '../ui/selection'
@@ -19,6 +21,7 @@ import type { RogueCauses } from '../ui/rogueCauses'
 import type { LateStory } from './lateStory'
 
 export interface PersistWorld {
+  selector: Pick<SelectionControl, 'planet'>
   lateStory: LateStory
   client: SimClient
   names: NameBook
@@ -46,6 +49,10 @@ export interface PersistArgs {
   storage: KeyValueStorage
 }
 
+function planetPart(planet: { index: number; moon: number | null } | undefined): { planet?: { index: number; moon: number | null } } {
+  return planet === undefined ? {} : { planet }
+}
+
 /* The save writer, fed from the page parts it saves. The parts are read when a save is made, so it can be built before they exist. */
 export function createPersistence(args: PersistArgs, parts: () => PersistWorld): SavePersistence {
   const { seed, options, store, resumed, storage } = args
@@ -61,7 +68,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
     latest: () => parts().client.latest,
     peekFeed: () => parts().client.peekFeed(),
     pieces: () => {
-      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, speed, selection, lateStory } = parts()
+      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, speed, selection, selector, lateStory } = parts()
       return {
         names: names.exportState(),
         feed: feed.log.exportState(),
@@ -73,7 +80,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
         heartTitles: galaxyWatch.heartTitlesState(),
         haloPairs: galaxyWatch.haloPairsState(),
         lateStory: lateStory.exportState(),
-        view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following },
+        view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following, ...planetPart(savedPlanetOf(selector, selection.id)) },
       }
     },
     isHabitable: (id) => (parts().habitability.get(id)?.habitable ?? 0) > 0,

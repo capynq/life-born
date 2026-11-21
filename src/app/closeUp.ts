@@ -121,6 +121,24 @@ export class CloseUp {
     this.pinned = body
   }
 
+  resumeAt(body: CloseBody, zoom: number, locked: boolean, at: Point2 | null): void {
+    const { camera } = this.d
+    this.d.selector.applyBody(body)
+    if (!locked) {
+      return
+    }
+    if (at !== null) {
+      camera.x = at.x
+      camera.y = at.y
+    }
+    this.enterLock()
+    this.syncMaxZoom()
+    camera.zoom = Math.min(camera.maxZoom, zoom)
+    if (camera.zoom >= camera.maxZoom * (1 - 1e-9)) {
+      this.pinned = body
+    }
+  }
+
   noteShown(scene: CloseScene | null): void {
     this.drawnScene = scene
   }
