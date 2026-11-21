@@ -1,0 +1,27 @@
+---
+id: LB-69
+title: Saves: tolerant restore wipes feature state that a newer feature creates at install
+kind: bug
+status: next
+priority: P1
+size: S
+area: [saves, sim]
+depends: []
+owner:
+created: 2026-11-21
+done:
+---
+## Why
+
+Region.restore deletes every featureState key and assigns the saved ones, on the strict and the tolerant path. If a newer feature creates its state when it is installed, rather than through a lazy accessor with a default, an old save without that key would restore with the key missing. The feature would then read undefined. No rehearsal covers this: the classic-into-A test does not count, because A's extra keys only appear after stepping.
+
+## Done when
+
+- Every feature's featureState access is listed, with the key name, whether it is created at install or lazily, and whether a missing key is safe.
+- If any key is created at install, the tolerant restore merges the saved state over fresh state instead of wiping it, and the strict path is unchanged.
+- tests/save-tolerant.test.ts gains a rehearsal: delete a construction-time featureState key from a classic save, restore tolerantly, step 1,000 steps.
+- No golden moves.
+
+## Notes
+
+- Found in the advisor review after LB-67 (2026-11-21). It blocks LB-62 and the sim side of LB-64, which add feature state.
