@@ -137,7 +137,7 @@ export async function writeUniverseFile(record: SaveRecord): Promise<Uint8Array>
     format: UNIVERSE_FILE_FORMAT,
     version: UNIVERSE_FILE_VERSION,
     fingerprint: record.fingerprint,
-    rules: record.rules ?? 0,
+    rules: record.rules ?? 1,
     seed: record.seed,
     options: record.options,
     savedAt: record.savedAt,

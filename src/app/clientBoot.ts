@@ -1,7 +1,6 @@
 import { maxHelperCount } from '../sim/gravityPool'
 import type { BootPlan } from '../save/boot'
 import type { UniverseOptions } from '../save/format'
-import { isOlderUniverse } from '../save/migrate'
 import { rememberResumeFailure } from '../save/persist'
 import { parseThreads } from '../ui/params'
 import { SimClient } from '../worker/client'
@@ -22,7 +21,7 @@ export function startClient(seed: number, options: UniverseOptions, plan: BootPl
     cosmos: options.cosmos,
     fate: options.fate,
     galaxy: options.galaxy,
-    resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host, tolerant: isOlderUniverse(plan.record) } : undefined,
+    resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host, tolerant: plan.tolerant } : undefined,
     autosaveMs,
   })
   client.onMigrated = (report) => {

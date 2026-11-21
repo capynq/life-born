@@ -117,6 +117,7 @@ export async function bootSaves(start: StartFn): Promise<void> {
   const stored = loadable && store !== null ? await store.get(offer.key).catch(() => undefined) : undefined
   const record = stored !== undefined && isReadableRecord(stored) ? stored : undefined
   if (loadable && record !== undefined) {
+    const tolerant = isOlderUniverse(record)
     const upgraded = upgradeRecord(record).record
     const away = awayNote({
       nowMs: Date.now(),
@@ -127,13 +128,13 @@ export async function bootSaves(start: StartFn): Promise<void> {
       stories: storiesSince(record.page.names, record.page.lastSeen.simTime),
       savedSpeed: record.page.view.speed,
     })
-    const lines = isOlderUniverse(record) ? [...away.lines, OLDER_RULES_NOTE] : away.lines
+    const lines = tolerant ? [...away.lines, OLDER_RULES_NOTE] : away.lines
     const choice = await welcomeChoice({ heading: away.heading, lines, canContinue: true, seed: offer.seed, exportable: true }, record, store)
     if (choice === 'open') {
       return
     }
     if (choice === 'continue') {
-      start({ kind: 'resume', record: upgraded }, { store, notice: noticeOf(notes, null) })
+      start({ kind: 'resume', record: upgraded, tolerant }, { store, notice: noticeOf(notes, null) })
       return
     }
     start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: noticeOf(notes, null) })

@@ -8,7 +8,7 @@ export interface UpgradedRecord {
 export function upgradeRecord(record: SaveRecord): UpgradedRecord {
   let current = record
   const steps: number[] = []
-  for (let version = record.rules ?? 0; version < RULES_VERSION; version++) {
+  for (let version = record.rules ?? 1; version < RULES_VERSION; version++) {
     const step = migrations[version]
     if (step !== undefined) {
       current = step(current)
@@ -18,6 +18,6 @@ export function upgradeRecord(record: SaveRecord): UpgradedRecord {
   return { record: { ...current, rules: RULES_VERSION }, steps }
 }
 
-export function isOlderUniverse(record: Pick<SaveRecord, 'fingerprint'>): boolean {
-  return record.fingerprint !== SIM_FINGERPRINT
+export function isOlderUniverse(record: Pick<SaveRecord, 'fingerprint' | 'rules'>): boolean {
+  return record.fingerprint !== SIM_FINGERPRINT || (record.rules ?? 1) < RULES_VERSION
 }

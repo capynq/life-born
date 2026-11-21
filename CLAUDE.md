@@ -109,9 +109,10 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - **The sim is deterministic.** All sim randomness goes through `src/sim/rng.ts` (`Rng`, `hash32`), seeded from the world seed. Never use `Math.random` or wall-clock time in sim code.
 - **Goldens pin the sim for development and tests.** `bodyStateHash` (`src/sim/stateHash.ts`) hashes 16 columns. `DEFAULT_GOLDEN` and `HALOS_OFF_GOLDEN` combine into `SIM_FINGERPRINT` (`src/save/format.ts`). More pins live in `default-universe-golden`, `golden-universe`, `names-events-golden`, `seed2-baseline` (with `tests/fixtures/seed2-checkpoints.json`), `determinism` and `resume-exact`.
 - **A re-pin does not reset saves.** Each save records the `SIM_FINGERPRINT` and `RULES_VERSION` it was written under.
-  - A save with the current fingerprint resumes strictly: a component mismatch is refused.
+  - A save with the current fingerprint and rules version resumes strictly: a component mismatch is refused.
   - Any other save restores tolerantly (`src/engine/restoreTolerant.ts`): missing components start fresh, unknown components and commands are dropped, and the welcome card says it continues under the current rules.
   - Record upgrades for `RULES_VERSION` go in `migrations` (`src/save/format.ts`).
+  - Adding or removing a component, a body column or a feature-state key, or changing a component's shape, bumps `RULES_VERSION`, even when no golden moves. `tests/save-components.test.ts` pins the component names and body columns of each feature list next to `RULES_VERSION`. A new body column must be optional in `Bodies.importState` with a default.
 - **Re-pins are deliberate.** Group result-changing work into one re-pin, and list every pin it moves. Put universe changes behind a switch (`UniverseOptions` plus a URL param) with the switch-off path bit-identical. Keep `?cosmos=0` bit-identical. Leave a new option out of `universeKey` while it is at its old default.
 - **Save files.** A universe is shared as a file (`src/save/universeFile.ts`, Settings or the welcome card). Share links are gone.
 - **Old saves must keep loading.** `tests/fixtures/save-f4c5694.v8.gz` stands for every older save: never regenerate it. `tests/save-tolerant.test.ts` loads and steps it on every build.

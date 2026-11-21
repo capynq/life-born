@@ -66,7 +66,7 @@ describe('an old save made by base f4c5694', () => {
     const record = loadFixture()
     const upgraded = upgradeRecord(record)
     expect(upgraded.record.rules).toBe(RULES_VERSION)
-    expect(isOlderUniverse({ fingerprint: 'an-older-build' })).toBe(true)
+    expect(isOlderUniverse({ fingerprint: 'an-older-build', rules: RULES_VERSION })).toBe(true)
   })
 })
 
@@ -111,6 +111,10 @@ describe('a matching fingerprint keeps the strict path', () => {
     expect(opened.ok).toBe(false)
     expect(isOlderUniverse({ fingerprint: SIM_FINGERPRINT })).toBe(false)
   }, TIMEOUT)
+
+  test('a matching fingerprint with rules 0 counts as older (a fake RULES_VERSION-1 until RULES_VERSION is 2)', () => {
+    expect(isOlderUniverse({ fingerprint: SIM_FINGERPRINT, rules: 0 })).toBe(true)
+  })
 
   test('a snapshot missing a component is refused unless the save is marked older', () => {
     const save = classicSave(300)
