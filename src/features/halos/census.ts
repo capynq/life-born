@@ -2,6 +2,7 @@ import { COSMOS, HALOS, SMBH } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
 import { galaxyA } from '../galaxyA'
+import { mergeReach, nearestOffset } from './mergeA'
 import { Kind, type Bodies } from '../../sim/bodies'
 import { halos, spacingOf } from '../../sim/fof'
 import {
@@ -303,10 +304,12 @@ function mergeTest(region: Region, host: HaloRecord, sat: HaloRecord): boolean {
   if (!(sat.M > 0) || !(host.M > 0) || ih < 0 || is < 0) {
     return false
   }
-  const d = Math.hypot(bodies.x[is] - bodies.x[ih], bodies.y[is] - bodies.y[ih])
+  const offset = nearestOffset(region, host, sat)
+  const d = Math.hypot(offset.dx, offset.dy)
   const rsHost = host.r_t / HALOS.concentration
   const rsSat = sat.r_t / HALOS.concentration
-  if (!(d < HALOS.mergeFraction * (rsHost + rsSat))) {
+  const reach = galaxyA(region) ? mergeReach(host, sat) : HALOS.mergeFraction * (rsHost + rsSat)
+  if (!(d < reach)) {
     return false
   }
   const dvx = bodies.vx[is] - bodies.vx[ih]
@@ -321,8 +324,14 @@ function mergeInto(region: Region, state: HaloState, host: HaloRecord, lost: Hal
   const Mh = host.M
   const Ml = lost.M
   const Mt = Mh + Ml
-  bodies.x[ih] = (Mh * bodies.x[ih] + Ml * bodies.x[il]) / Mt
-  bodies.y[ih] = (Mh * bodies.y[ih] + Ml * bodies.y[il]) / Mt
+  if (galaxyA(region)) {
+    const offset = nearestOffset(region, host, lost)
+    bodies.x[ih] += (Ml * offset.dx) / Mt
+    bodies.y[ih] += (Ml * offset.dy) / Mt
+  } else {
+    bodies.x[ih] = (Mh * bodies.x[ih] + Ml * bodies.x[il]) / Mt
+    bodies.y[ih] = (Mh * bodies.y[ih] + Ml * bodies.y[il]) / Mt
+  }
   bodies.vx[ih] = (Mh * bodies.vx[ih] + Ml * bodies.vx[il]) / Mt
   bodies.vy[ih] = (Mh * bodies.vy[ih] + Ml * bodies.vy[il]) / Mt
   host.M = Mt
