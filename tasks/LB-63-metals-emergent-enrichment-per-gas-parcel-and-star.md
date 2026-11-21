@@ -2,12 +2,12 @@
 id: LB-63
 title: Metals: emergent enrichment per gas parcel and star
 kind: task
-status: next
+status: doing
 priority: P1
 size: L
 area: [metals, sim, planets]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---

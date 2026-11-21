@@ -2,12 +2,12 @@
 id: LB-57
 title: Trace lost feed coverage when the log moved into the Codex
 kind: task
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [tools, ui]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---

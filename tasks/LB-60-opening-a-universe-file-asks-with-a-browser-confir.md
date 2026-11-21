@@ -2,12 +2,12 @@
 id: LB-60
 title: Opening a universe file asks with a browser confirm, not a game panel
 kind: task
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [ui, saves]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---

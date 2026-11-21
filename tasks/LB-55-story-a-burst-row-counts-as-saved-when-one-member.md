@@ -2,12 +2,12 @@
 id: LB-55
 title: Story: a burst row counts as saved when one member is saved
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [ui, codex]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---

@@ -2,12 +2,12 @@
 id: LB-58
 title: Story rows sort by announce time but show birth time
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [ui, codex]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---

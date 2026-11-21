@@ -2,12 +2,12 @@
 id: LB-59
 title: Same seed, different universe in the browser: find the real cause
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [sim, tools]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---

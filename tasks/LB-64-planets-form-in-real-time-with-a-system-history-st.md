@@ -2,12 +2,12 @@
 id: LB-64
 title: Planets form in real time, with a system history strip
 kind: task
-status: next
+status: doing
 priority: P1
 size: XL
 area: [planets, sim, ui]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---
