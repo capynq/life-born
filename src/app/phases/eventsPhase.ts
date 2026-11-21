@@ -5,7 +5,6 @@ import { Kind } from '../../sim/bodies'
 import { indexOfId } from '../../ui/selection'
 import { BIG_BANG, COSMOS_BIG_BANG } from '../../ui/titleCard'
 import type { LoopDeps } from '../loopDeps'
-import type { LoopState } from '../loopState'
 import type { TickContext } from '../tickContext'
 
 const STAR_FLASH_RADIUS = 12
@@ -17,15 +16,13 @@ const COLLISION_SHOCK_DURATION = 1.6
 const COLLISION_NEBULA_RADIUS = 80
 const COLLISION_NEBULA_DURATION = MEMORY_S
 
-type EventsPhaseDeps = Pick<LoopDeps, 'cosmos' | 'client' | 'intake' | 'persist' | 'scene' | 'selection' | 'hud' | 'feedWiring' | 'opening' | 'bangFx' | 'galaxyWatch' | 'milestones' | 'onboarding' | 'titleCard' | 'rogueCauses' | 'selector'>
+type EventsPhaseDeps = Pick<LoopDeps, 'cosmos' | 'client' | 'intake' | 'persist' | 'scene' | 'selection' | 'hud' | 'feedWiring' | 'opening' | 'bangFx' | 'galaxyWatch' | 'milestones' | 'onboarding' | 'titleCard' | 'rogueCauses' | 'selector' | 'input'>
 
 export class EventsPhase {
   private readonly d: EventsPhaseDeps
-  private readonly ls: LoopState
 
-  constructor(deps: EventsPhaseDeps, ls: LoopState) {
+  constructor(deps: EventsPhaseDeps) {
     this.d = deps
-    this.ls = ls
   }
 
   pollBang(c: TickContext): void {
@@ -57,8 +54,7 @@ export class EventsPhase {
   }
 
   playEvents(c: TickContext): void {
-    const { cosmos, client, intake, scene, hud, feedWiring, opening, bangFx, galaxyWatch, milestones, onboarding, titleCard } = this.d
-    const ls = this.ls
+    const { cosmos, client, intake, scene, hud, feedWiring, opening, bangFx, galaxyWatch, milestones, onboarding, titleCard, input } = this.d
     const { at, realTime } = c
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
@@ -72,7 +68,7 @@ export class EventsPhase {
       galaxyWatch.noteEvent(event)
       feedWiring.noteEvent(event, at, holeMass)
       if (event.type === 'bang') {
-        ls.bangAt = at
+        input.noteBang(at)
         onboarding.notify('bang', at)
         milestones.notify('bang', at)
         bangFx.bang(at)

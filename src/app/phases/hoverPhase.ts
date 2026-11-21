@@ -4,20 +4,17 @@ import { type ProbeSample, followStats } from '../../render/followProbe'
 import { hostSystemId, systemOfStar } from '../../systems'
 import type { FrameData } from '../../worker/protocol'
 import type { LoopDeps } from '../loopDeps'
-import type { LoopState } from '../loopState'
 import type { TickContext } from '../tickContext'
 
 const SINGULARITY_TIP = 'The Singularity · click to begin'
 
-type HoverPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'cam' | 'selection' | 'card' | 'tooltip' | 'bangFx' | 'galaxyWatch' | 'selector' | 'lookup' | 'markers' | 'closeUp'>
+type HoverPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'cam' | 'selection' | 'card' | 'tooltip' | 'bangFx' | 'galaxyWatch' | 'selector' | 'lookup' | 'markers' | 'closeUp' | 'input'>
 
 export class HoverPhase {
   private readonly d: HoverPhaseDeps
-  private readonly ls: LoopState
 
-  constructor(deps: HoverPhaseDeps, ls: LoopState) {
+  constructor(deps: HoverPhaseDeps) {
     this.d = deps
-    this.ls = ls
   }
 
   sample(c: TickContext, frame: FrameData): void {
@@ -77,13 +74,13 @@ export class HoverPhase {
   }
 
   hover(c: TickContext, frame: FrameData): void {
-    const { tooltip, bangFx, cam, selector, lookup, markers, closeUp } = this.d
-    const ls = this.ls
+    const { tooltip, bangFx, cam, selector, lookup, markers, closeUp, input } = this.d
+    const pointer = input.pointer
     const { at, realTime, view, systemTime, overSingularity } = c
     if (overSingularity) {
       this.showSingularityTip()
-    } else if (ls.pointer && !bangFx.tooltipQuiet(at)) {
-      const hit = markers.hitAt(view, frame, ls.pointer.x, ls.pointer.y, at, systemTime)
+    } else if (pointer && !bangFx.tooltipQuiet(at)) {
+      const hit = markers.hitAt(view, frame, pointer.x, pointer.y, at, systemTime)
       if (hit !== null && hit.kind !== 'body') {
         const hovered = markers.planetMarker(
           view,
@@ -98,14 +95,14 @@ export class HoverPhase {
         if (hidesFocusTip(selector.bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeUp.glide.active || closeUp.inLock() || cam.glidingToward(at))) {
           tooltip.hide()
         } else {
-          tooltip.show(hovered.name, ls.pointer.x * ART_SCALE, ls.pointer.y * ART_SCALE)
+          tooltip.show(hovered.name, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
         }
       } else if (hit !== null) {
         c.hover = markers.bodyMarker(view, hit.index, realTime)
         if (hidesFocusTip(selector.starOfSelection(), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, cam.glidingToward(at))) {
           tooltip.hide()
         } else {
-          tooltip.show(lookup.hoverOf(frame, hit.index), ls.pointer.x * ART_SCALE, ls.pointer.y * ART_SCALE)
+          tooltip.show(lookup.hoverOf(frame, hit.index), pointer.x * ART_SCALE, pointer.y * ART_SCALE)
         }
       } else {
         tooltip.hide()
@@ -127,7 +124,7 @@ export class HoverPhase {
   }
 
   private showSingularityTip(): void {
-    const { pointer } = this.ls
+    const { pointer } = this.d.input
     if (pointer !== null) {
       this.d.tooltip.show(SINGULARITY_TIP, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
     }

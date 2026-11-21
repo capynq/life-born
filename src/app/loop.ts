@@ -1,5 +1,4 @@
 import type { LoopDeps } from './loopDeps'
-import type { LoopState } from './loopState'
 import { TickContext } from './tickContext'
 import { CameraPhase } from './phases/cameraPhase'
 import { CardPhase } from './phases/cardPhase'
@@ -29,16 +28,16 @@ export class FrameLoop {
   private readonly draw: DrawPhase
   private readonly hud: HudPhase
 
-  constructor(deps: LoopDeps, ls: LoopState) {
+  constructor(deps: LoopDeps) {
     this.now = deps.now
-    this.events = new EventsPhase(deps, ls)
+    this.events = new EventsPhase(deps)
     this.galaxy = new GalaxyPhase(deps)
     this.view = new ViewPhase(deps)
-    this.census = new CensusPhase(deps, ls)
+    this.census = new CensusPhase(deps)
     this.selection = new SelectionPhase(deps)
     this.camera = new CameraPhase(deps)
     this.card = new CardPhase(deps)
-    this.hover = new HoverPhase(deps, ls)
+    this.hover = new HoverPhase(deps)
     this.draw = new DrawPhase(deps)
     this.hud = new HudPhase(deps)
   }

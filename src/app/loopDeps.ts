@@ -1,3 +1,4 @@
+import type { Input } from './input'
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook } from '../names/book'
 import type { BangFx } from '../render/bangFx'
@@ -102,4 +103,5 @@ export interface LoopDeps {
   quiet: () => boolean
   selectGas: () => boolean
   diveHint: () => void
+  input: Pick<Input, 'pointer' | 'noteBang'>
 }

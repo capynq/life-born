@@ -1,22 +1,15 @@
 import './ui/style.css'
 import { ART_SCALE } from './config'
-import { Kind } from './sim/bodies'
-import { hostCut, hostMask, hostSystemId, hostsSystem, lostCause } from './systems'
-import { Camera, ZOOM_STEP } from './render/camera'
+import { Camera } from './render/camera'
 import { HudBoxes } from './ui/hudBoxes'
-import { moonMove, selectionMove, stripMove, type SelectionMove } from './render/selectionMove'
-import { doubleClickStep } from './render/closeup'
 
-import { type PickHit, type PickView } from './render/pick'
 import { Presenter } from './render/present'
 import { SceneRenderer } from './render/scene'
-import { zoomToRevealMoons } from './render/planets'
 import { nearImage } from './render/period'
 import { SimClient } from './worker/client'
 import type { FeedRecord } from './worker/feed'
 import { Hud } from './ui/hud'
 import { cameraReadoutOf, type CameraReadout } from './ui/devReadouts'
-import { attachInput, ignoresKeyAfterBang, startsUniverse } from './ui/input'
 import { FloatingPanels, RunPause } from './ui/panels'
 import { parseParams, parseThreads, syncSeedUrl } from './ui/params'
 import { maxHelperCount } from './sim/gravityPool'
@@ -28,9 +21,8 @@ import { crumbAct, pushSpeed } from './app/hudWiring'
 import { installDevHooks } from './dev/hooks'
 import { requireCanvas, requireElement } from './ui/dom'
 import { HabitabilityCache, HabitableHold, OverlayPrefs, summarizeStar, type WorldCandidate } from './render/planetOverlay'
-import { actionForKey, allowedWhileHelp, escapeStep, type Action } from './ui/actions'
 import { reducedMotion } from './ui/motion'
-import { loadSettings, nebulaeOf, selectGasOf, updateSettings } from './ui/settings'
+import { loadSettings, nebulaeOf, updateSettings } from './ui/settings'
 import { SettingsUi } from './app/settingsWiring'
 
 import { pairAt } from './systems/pairDisplay'
@@ -56,7 +48,6 @@ import { SystemLabels } from './ui/systemLabels'
 import { Selection, indexOfId } from './ui/selection'
 import { SpeedControl, SpeedLag, resumeSpeed, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
-import { SINGULARITY_REACH_ART } from './render/bangFx'
 import { firstLightLines } from './render/opening'
 import { FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
@@ -68,9 +59,12 @@ import { bootSaves, type StartEnv } from './save/startup'
 import { showBootError } from './ui/bootError'
 import { Opening } from './app/opening'
 import { GalaxyWatch } from './app/galaxies'
+import { Input } from './app/input'
+import { PageFlags } from './app/pageFlags'
+import { buildActions } from './app/actionTable'
+import { createCardHandlers } from './app/cardHandlers'
 import { FrameIntake } from './app/frameIntake'
 import { FrameLoop } from './app/loop'
-import { createLoopState } from './app/loopState'
 import { focusKeyOf } from './app/focus'
 import { WorldLookup } from './app/worldLookup'
 import { Markers } from './app/markers'
@@ -82,7 +76,6 @@ import { SelectionControl } from './app/selectionControl'
 
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 
-const FOLLOW_CLICK_HINT = 'Esc stops following'
 
 
 function start(plan: BootPlan, env: StartEnv): void {
@@ -94,6 +87,10 @@ function start(plan: BootPlan, env: StartEnv): void {
     return
   }
   const storage = browserStorage()
+  const flags = new PageFlags(storage, {
+    refreshSettings: () => settingsPanel.refresh(),
+    hint: (text) => toasts.hint(text),
+  })
   const world = { scale: options.scale, voidContrast: options.voidContrast }
   const persist = new SavePersistence({
     seed,
@@ -149,11 +146,9 @@ function start(plan: BootPlan, env: StartEnv): void {
     location.reload()
   }
   const intake = new FrameIntake(client)
-  const ls = createLoopState()
 
   const speed = new SpeedControl(speedFromSearch(location.search))
   const lag = new SpeedLag()
-  let showDarkMatter = false
   const syncSpeed = (): void => {
     pushSpeed(client, speed)
   }
@@ -177,7 +172,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const controls = new ControlBar(
     ui,
     (action) => {
-      dispatch(action)
+      input.dispatch(action)
     },
     (rate) => {
       speed.setRate(rate)
@@ -224,97 +219,11 @@ function start(plan: BootPlan, env: StartEnv): void {
   const fatePicker = opening.picker
   const fateDirector = opening.director
   const fateEnd = opening.end
-  const card = new InfoCard(ui, {
-    onRenameStart: () => {
-      naming.beginRename()
-    },
-    checkName: (text) => naming.checkName(text),
-    onRename: (text) => naming.rename(text),
-    onRelease: () => {
-      naming.rename('')
-    },
-    onFollow: () => {
-      dispatch('follow')
-    },
-    onClose: () => {
-      selector.clear('card-close')
-    },
-    onSelectMoon: (index) => {
-      const frame = client.latest
-      const starId = selection.id
-      if (!frame || starId === null || selector.planet === null) {
-        return
-      }
-      const at = indexOfId(frame.id, frame.count, starId)
-      if (at < 0 || !hostsSystem(frame.kind[at], frame.sysId[at])) {
-        return
-      }
-      const host = lookup.hostAt(frame, at)
-      const planet = host.planets[selector.planet.index]
-      if (planet === undefined || planet.moons[index] === undefined) {
-        return
-      }
-      if (closeUp.travelTo({ starId, planetIndex: selector.planet.index, moonIndex: index })) {
-        return
-      }
-      const move = moveTo(starId)
-      const framing = camera.framesSystem(systemOfStar(params.seed, lookup.systemIdOfBody(starId)))
-      const revealSpec = systemOfStar(params.seed, starId)
-      const revealPlanet = selector.planet.index
-      const revealZoom = zoomToRevealMoons(revealSpec, revealPlanet)
-      selector.selectMoon(starId, revealPlanet, index)
-      if (moonMove(move, framing, camera.zoom, revealZoom) === 'glide') {
-        cam.glideToPlanet(revealZoom)
-      }
-    },
-    onBackToPlanet: () => {
-      if (selection.id === null || selector.planet === null) {
-        return
-      }
-      selector.selectPlanet(selection.id, selector.planet.index, selector.planet.name)
-    },
-    onSelectPlanet: (index) => {
-      const frame = client.latest
-      const starId = selection.id
-      if (!frame || starId === null) {
-        return
-      }
-      const at = indexOfId(frame.id, frame.count, starId)
-      if (at < 0 || !hostsSystem(frame.kind[at], frame.sysId[at])) {
-        return
-      }
-      const planet = lookup.hostAt(frame, at).planets[index]
-      if (planet === undefined || lostCause(planet, hostMask(frame, at), hostCut(frame, at)) !== null) {
-        return
-      }
-      if (closeUp.travelTo({ starId, planetIndex: index, moonIndex: null })) {
-        return
-      }
-      const move = moveTo(starId)
-      const framing = camera.framesSystem(systemOfStar(params.seed, lookup.systemIdOfBody(starId)))
-      selector.selectPlanet(starId, index, planet.name)
-      if (stripMove(move, framing) === 'glide') {
-        cam.glideToPlanet()
-      }
-    },
-    onCloseButton: () => {
-      closeUp.closeButtonPress()
-    },
-    onToggleClouds: () => {
-      settingsUi.setClouds(!settingsUi.clouds)
-    },
-    onBack: () => {
-      if (selection.id !== null) {
-        if (cam.job !== null) {
-          cam.cancelMotion()
-        }
-        selector.selectStar(selection.id)
-        if (!selection.following) {
-          selection.toggleFollow()
-        }
-      }
-    },
-  }, tips)
+  const card = new InfoCard(
+    ui,
+    createCardHandlers(() => ({ seed: params.seed, client, camera, naming, selection, selector, lookup, cam, closeUp, settingsUi, dispatch: (action) => { input.dispatch(action) } })),
+    tips,
+  )
   const tooltip = new BodyTooltip(tips)
   const breadcrumb = new Breadcrumb(ui, (level) => {
     crumbAct(crumbPort, level)
@@ -335,7 +244,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const naming = new Naming(seed, storage, `lifeborn.names.${universeKey(seed, options)}`, plan.kind === 'resume' ? plan.record.page.names : undefined, {
     latest: () => client.latest,
     selected: () => selection.id,
-    quiet: () => quietOn,
+    quiet: () => flags.quiet,
     systemOf: (bodyId) => lookup.systemIdOfBody(bodyId),
     galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
     heartTitleOf: (holeId) => galaxyWatch.heartTitle(holeId),
@@ -415,7 +324,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     designation: (starId) => names.baseOfBody(starId) ?? systemOfStar(params.seed, starId).designation,
     planetName: (starId, index) => lookup.systemAround(starId).planets[index]?.name ?? '',
   }
-  const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, port: { quiet: () => quietOn, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
+  const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
   const feed = feedWiring.feed
   const toasts = feedWiring.toasts
   const toastPolicy = feedWiring.policy
@@ -444,7 +353,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const rogueCauses = new RogueCauses()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
-  const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => selectGasOn, shownClose: () => closeUp.shown })
+  const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
   if (plan.kind === 'resume') {
     onboarding.skip()
     const page = plan.record.page
@@ -460,28 +369,9 @@ function start(plan: BootPlan, env: StartEnv): void {
     }
   }
 
-  let quietOn = loadSettings(storage).quiet === true
-  let selectGasOn = selectGasOf(loadSettings(storage))
   const closeHints = new CloseHints(storage, (text) => {
-    if (!quietOn) {
-      toasts.hint(text)
-    }
+    flags.hintUnlessQuiet(text)
   })
-  const setQuiet = (on: boolean): void => {
-    quietOn = on
-    updateSettings(storage, { quiet: on })
-    settingsPanel.refresh()
-    toasts.hint(on ? 'Quiet on · pop-ups hidden, the log keeps recording · Q brings them back' : 'Pop-ups back')
-  }
-  const DIVE_HINT_KEY = 'lifeborn.diveHint'
-  const diveHint = (): void => {
-    if (quietOn || storage.get(DIVE_HINT_KEY) !== null) {
-      return
-    }
-    storage.set(DIVE_HINT_KEY, 'shown')
-    toasts.hint('Backspace or the path above goes back')
-  }
-  let followHintShown = false
   const now = (): number => performance.now()
   const cam = new CameraControl({
     seed: params.seed,
@@ -542,7 +432,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     storage,
     tips,
     stats: { get: () => hud.stats, set: (on) => hud.setStats(on) },
-    quiet: { get: () => quietOn, set: setQuiet },
+    quiet: { get: () => flags.quiet, set: (on) => flags.setQuiet(on) },
     saves: persist,
     motion: {
       bang: (reduced) => {
@@ -555,7 +445,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
     applied: (settings) => {
       scene.cloudLevel = nebulaeOf(settings)
-      selectGasOn = selectGasOf(settings)
+      flags.applySettings(settings)
     },
   })
   const settingsPanel = settingsUi.panel
@@ -603,158 +493,8 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
   }
 
-  const moveTo = (starId: number): SelectionMove =>
-    selectionMove({
-      sameSystem: selection.id !== null && lookup.systemIdOfBody(selection.id) === lookup.systemIdOfBody(starId),
-      following: selection.following,
-      followsBody: selection.followsBody,
-      closeUp: closeUp.deep,
-    })
-
-  const selectHit = (frame: PickView, hit: PickHit): void => {
-    if (hit.kind === 'planet') {
-      if (closeUp.travelTo({ starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: null })) {
-        return
-      }
-      const p = lookup.hostSpecOf(hostSystemId(frame, hit.starIndex), hit.starId).planets[hit.planetIndex]
-      selector.selectPlanet(hit.starId, hit.planetIndex, p.name)
-      return
-    }
-    if (hit.kind === 'moon') {
-      if (closeUp.travelTo({ starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hit.moonIndex })) {
-        return
-      }
-      selector.selectMoon(hit.starId, hit.planetIndex, hit.moonIndex)
-      return
-    }
-    selector.selectStar(frame.id[hit.index])
-  }
-
   const hudBoxes = new HudBoxes(ui)
-  const zoomBy = (ax: number, ay: number, factor: number): void => {
-    cam.userCancel()
-    bangFx.cancelDolly()
-    closeUp.zoomBy(ax, ay, factor)
-    onboarding.notify('zoomed', now())
-  }
-
   const floating = new FloatingPanels({ help, calendar, log: feed, settings: settingsPanel }, () => tips.clear())
-  const dispatch = (action: Action): void => {
-    bangFx.cancelDolly()
-    if (help.isOpen && !allowedWhileHelp(action)) {
-      return
-    }
-    switch (action) {
-      case 'pause':
-        speed.togglePause()
-        syncSpeed()
-        onboarding.notify('speedChanged', now())
-        break
-      case 'slower':
-        speed.slower()
-        syncSpeed()
-        onboarding.notify('speedChanged', now())
-        break
-      case 'resetSpeed':
-        speed.reset()
-        syncSpeed()
-        break
-      case 'faster':
-        speed.faster()
-        syncSpeed()
-        onboarding.notify('speedChanged', now())
-        milestones.markDone('stars')
-        break
-      case 'toggleDarkMatter':
-        showDarkMatter = !showDarkMatter
-        onboarding.notify('darkMatterToggled', now())
-        break
-      case 'zoomIn':
-        zoomBy(camera.viewW / 2, camera.viewH / 2, ZOOM_STEP)
-        break
-      case 'zoomOut':
-        zoomBy(camera.viewW / 2, camera.viewH / 2, 1 / ZOOM_STEP)
-        break
-      case 'resetView':
-        cam.resetView()
-        break
-      case 'diveIn':
-        closeUp.diveIn()
-        break
-      case 'diveOut':
-        closeUp.backOutStep()
-        break
-      case 'clouds':
-        settingsUi.setClouds(!settingsUi.clouds)
-        break
-      case 'help': floating.toggle('help'); break
-      case 'planetOverlay':
-        if (overlayPrefs.toggle()) {
-          toasts.push(overlayToasts.onEnabled())
-        }
-        break
-      case 'nextWorld':
-        nextWorld.go()
-        milestones.markDone('habitable')
-        break
-      case 'eventLog':
-        if (floating.toggle('log')) {
-          toastDisplay.clearEvents()
-        }
-        break
-      case 'calendar':
-        floating.toggle('calendar')
-        break
-      case 'yourStars':
-        if (!feed.isOpen) {
-          floating.toggle('log')
-          toastDisplay.clearEvents()
-        }
-        yourStars.reveal()
-        break
-      case 'stats':
-        hud.setStats(!hud.stats)
-        break
-      case 'quiet':
-        setQuiet(!quietOn)
-        break
-      case 'settings': floating.toggle('settings'); break
-      case 'hideUi':
-        settingsPanel.toggleHidden()
-        break
-      case 'toParent':
-        closeUp.toParent()
-        break
-      case 'follow':
-        if (galaxyWatch.sel !== null) {
-          galaxyWatch.sel.following = !galaxyWatch.sel.following
-        } else {
-          selection.toggleFollow(selector.planet !== null)
-        }
-        break
-      case 'deselect':
-        switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: calendar.isOpen, logOpen: feed.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' })) {
-          case 'closeSettings': floating.close('settings'); break
-          case 'showUi': settingsPanel.setHidden(false); break
-          case 'closeHelp': floating.close('help'); break
-          case 'closeCalendar': floating.close('calendar'); break
-          case 'closeLog': floating.close('log'); break
-          case 'leaveCloseUp':
-            closeUp.leaveTo('system')
-            break
-          case 'stopFollowing':
-            cam.cancelMotion()
-            selector.stopFollowing('key-escape')
-            break
-          case 'deselect':
-            cam.cancelMotion()
-            selector.clear('key-deselect')
-            break
-        }
-        break
-    }
-  }
-
   const resize = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight)
     scene.resize(size.artW, size.artH)
@@ -781,103 +521,36 @@ function start(plan: BootPlan, env: StartEnv): void {
     feed.pushRecords(page.pendingFeed ?? [])
   }
 
-  attachInput(canvas, {
-    onPan: (dx, dy) => {
-      if (closeUp.inLock()) {
-        closeUp.turnBy(dx)
-        return
-      }
-      bangFx.cancelDolly()
-      cam.cancelMotion()
-      camera.panBy(dx, dy)
-      selector.stopFollowing('pan')
-      ls.pointer = null
-      onboarding.notify('panned', now())
+  const actions = buildActions({
+    speed,
+    syncSpeed,
+    onboarding,
+    milestones,
+    flags,
+    hud,
+    camera,
+    cam,
+    closeUp,
+    selector,
+    galaxyWatch,
+    settingsUi,
+    settingsPanel,
+    overlayPrefs,
+    overlayToasts,
+    toasts,
+    toastDisplay,
+    nextWorld,
+    floating,
+    feed,
+    yourStars,
+    help,
+    calendar,
+    zoomBy: (ax, ay, factor) => {
+      input.zoomBy(ax, ay, factor)
     },
-    onZoom: (ax, ay, factor) => {
-      zoomBy(ax, ay, factor)
-    },
-    onClick: (ax, ay, touch) => {
-      bangFx.cancelDolly()
-      if (cam.job !== null) {
-        cam.userCancel()
-      }
-      const frame = client.latest
-      if (!frame || frame.epoch === 'singularity') {
-        if (opening.singularityDistance(ax, ay) <= SINGULARITY_REACH_ART) {
-          bangFx.press(now())
-          return
-        }
-      }
-      const hit = markers.pickDrawn(ax, ay, touch)
-      if (!frame || intake.drawn === null || hit === null) {
-        if (selector.snapshot().following) {
-          if (!followHintShown) {
-            followHintShown = true
-            toasts.hint(FOLLOW_CLICK_HINT)
-          }
-          return
-        }
-        selector.clear('click-empty')
-        return
-      }
-      selectHit(intake.drawn.pick, hit)
-      onboarding.notify('selected', now())
-    },
-    onDoubleClick: (ax, ay, touch) => {
-      bangFx.cancelDolly()
-      if (cam.job !== null) {
-        cam.userCancel()
-      }
-      const frame = client.latest
-      const hit = markers.pickDrawn(ax, ay, touch)
-      if (!frame || intake.drawn === null || hit === null) {
-        cam.backOut()
-        return
-      }
-      const target: Parameters<typeof doubleClickStep>[0] = hit.kind === 'body' ? (intake.drawn.pick.kind[hit.index] === Kind.Star ? 'star' : 'body') : hit.kind
-      const step = doubleClickStep(target)
-      if (step === 'ignore') {
-        return
-      }
-      selectHit(intake.drawn.pick, hit)
-      if (closeUp.traveling) {
-        return
-      }
-      const picked = selector.bodyOfSelection()
-      if (step === 'close' && picked !== null) {
-        closeUp.closeInto(picked)
-      } else {
-        cam.dive()
-      }
-    },
-    onHover: (ax, ay) => {
-      ls.pointer = { x: ax, y: ay }
-    },
-    onHoverEnd: () => {
-      ls.pointer = null
-    },
-    onKey: (key) => {
-      const frame = client.latest
-      if (ignoresKeyAfterBang(key, ls.bangAt, now())) return
-      if (startsUniverse(key, !frame || frame.epoch === 'singularity', help.isOpen)) {
-        bangFx.press(now())
-        return
-      }
-      const action = actionForKey(key)
-      if (action !== null) {
-        dispatch(action)
-      }
-    },
-    panBlocked: () => help.isOpen,
-    turnKey: (key) => {
-      if (help.isOpen || !closeUp.inLock() || (key !== 'ArrowLeft' && key !== 'ArrowRight')) {
-        return false
-      }
-      closeUp.turnKey(key === 'ArrowRight' ? 1 : -1)
-      return true
-    },
+    now,
   })
+  const input = new Input({ canvas, camera, client, intake, cam, closeUp, selector, lookup, markers, opening, bangFx, onboarding, toasts, help, actions, now })
 
   const loop = new FrameLoop(
     {
@@ -935,12 +608,14 @@ function start(plan: BootPlan, env: StartEnv): void {
       lag,
       crumbPort,
       now,
-      darkMatter: () => showDarkMatter,
-      quiet: () => quietOn,
-      selectGas: () => selectGasOn,
-      diveHint,
+      input,
+      darkMatter: () => flags.darkMatter,
+      quiet: () => flags.quiet,
+      selectGas: () => flags.selectGas,
+      diveHint: () => {
+        flags.diveHint()
+      },
     },
-    ls,
   )
   if (import.meta.env.DEV) {
     scene.borders.statsEnabled = true
@@ -1006,7 +681,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       },
       speed: {
         speed: () => speed.speed,
-        step: (direction: 'faster' | 'slower') => dispatch(direction),
+        step: (direction: 'faster' | 'slower') => input.dispatch(direction),
       },
       probe: { arm: (wanted, mode, from, resolve) => { cam.armProbe(wanted, mode, from, resolve) } },
     }

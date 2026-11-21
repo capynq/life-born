@@ -5,25 +5,22 @@ import { countMoons, countPlanets, countRogues } from '../../systems'
 import { takeCensus } from '../../ui/census'
 import type { FrameData } from '../../worker/protocol'
 import type { LoopDeps } from '../loopDeps'
-import type { LoopState } from '../loopState'
 import type { TickContext } from '../tickContext'
 
 const PLANET_COUNT_INTERVAL_MS = 1000
 
-type CensusPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'toasts' | 'feed' | 'opening' | 'habitability' | 'worldCandidates' | 'nextHold' | 'milestones' | 'onboarding' | 'toastPolicy'>
+type CensusPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'toasts' | 'feed' | 'opening' | 'habitability' | 'worldCandidates' | 'nextHold' | 'milestones' | 'onboarding' | 'toastPolicy' | 'input'>
 
 export class CensusPhase {
   private readonly d: CensusPhaseDeps
-  private readonly ls: LoopState
 
-  constructor(deps: CensusPhaseDeps, ls: LoopState) {
+  constructor(deps: CensusPhaseDeps) {
     this.d = deps
-    this.ls = ls
   }
 
   take(c: TickContext): void {
-    const { camera, opening } = this.d
-    const ls = this.ls
+    const { camera, opening, input } = this.d
+    const pointer = input.pointer
     const { frame, epoch } = c
     c.selected = undefined
     c.hover = undefined
@@ -31,7 +28,7 @@ export class CensusPhase {
     const systemAlpha = systemViewAlpha(camera.zoom * ART_SCALE)
     const census = takeCensus(frame)
     const starCount = census.stars
-    const overSingularity = ls.pointer !== null && epoch === 'singularity' && opening.singularityDistance(ls.pointer.x, ls.pointer.y) <= SINGULARITY_REACH_ART
+    const overSingularity = pointer !== null && epoch === 'singularity' && opening.singularityDistance(pointer.x, pointer.y) <= SINGULARITY_REACH_ART
     c.systemAlpha = systemAlpha
     c.census = census
     c.starCount = starCount

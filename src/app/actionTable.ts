@@ -1,0 +1,180 @@
+import { ZOOM_STEP, type Camera } from '../render/camera'
+import type { OverlayPrefs } from '../render/planetOverlay'
+import type { Action } from '../ui/actions'
+import { escapeStep } from '../ui/actions'
+import type { CosmicCalendar } from '../ui/calendar'
+import type { EventFeed } from '../ui/eventFeed'
+import type { HelpOverlay } from '../ui/help'
+import type { Hud } from '../ui/hud'
+import type { Milestones } from '../ui/milestones'
+import type { Onboarding } from '../ui/onboarding'
+import type { FloatingPanels } from '../ui/panels'
+import type { SettingsPanel } from '../ui/settings'
+import type { SpeedControl } from '../ui/speed'
+import type { Toasts } from '../ui/toasts'
+import type { PlanetToasts, ToastSink } from '../ui/toastPolicy'
+import type { YourStars } from '../ui/yourStars'
+import type { GalaxyWatch } from './galaxies'
+import type { CameraControl } from './cameraControl'
+import type { CloseUp } from './closeUp'
+import type { NextWorld } from './nextWorld'
+import type { PageFlags } from './pageFlags'
+import type { SelectionControl } from './selectionControl'
+import type { SettingsUi } from './settingsWiring'
+
+export interface ActionDeps {
+  speed: SpeedControl
+  syncSpeed: () => void
+  onboarding: Pick<Onboarding, 'notify'>
+  milestones: Pick<Milestones, 'markDone'>
+  flags: PageFlags
+  hud: Pick<Hud, 'stats' | 'setStats'>
+  camera: Pick<Camera, 'viewW' | 'viewH'>
+  cam: CameraControl
+  closeUp: CloseUp
+  selector: SelectionControl
+  galaxyWatch: GalaxyWatch
+  settingsUi: Pick<SettingsUi, 'clouds' | 'setClouds'>
+  settingsPanel: Pick<SettingsPanel, 'toggleHidden' | 'setHidden' | 'isOpen' | 'uiHidden'>
+  overlayPrefs: OverlayPrefs
+  overlayToasts: { onEnabled: () => ReturnType<PlanetToasts['observe']> }
+  toasts: ToastSink
+  toastDisplay: Pick<Toasts, 'clearEvents'>
+  nextWorld: NextWorld
+  floating: FloatingPanels
+  feed: Pick<EventFeed, 'isOpen'>
+  yourStars: Pick<YourStars, 'reveal'>
+  help: Pick<HelpOverlay, 'isOpen'>
+  calendar: Pick<CosmicCalendar, 'isOpen'>
+  zoomBy: (ax: number, ay: number, factor: number) => void
+  now: () => number
+}
+
+/* One entry per action. The record type makes a missing action a compile error. */
+export function buildActions(d: ActionDeps): Record<Action, () => void> {
+  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, yourStars, help, calendar, now } = d
+  const speedChanged = (): void => {
+    syncSpeed()
+    onboarding.notify('speedChanged', now())
+  }
+  return {
+    pause: () => {
+      speed.togglePause()
+      speedChanged()
+    },
+    slower: () => {
+      speed.slower()
+      speedChanged()
+    },
+    resetSpeed: () => {
+      speed.reset()
+      syncSpeed()
+    },
+    faster: () => {
+      speed.faster()
+      speedChanged()
+      milestones.markDone('stars')
+    },
+    toggleDarkMatter: () => {
+      flags.toggleDarkMatter()
+      onboarding.notify('darkMatterToggled', now())
+    },
+    zoomIn: () => {
+      d.zoomBy(camera.viewW / 2, camera.viewH / 2, ZOOM_STEP)
+    },
+    zoomOut: () => {
+      d.zoomBy(camera.viewW / 2, camera.viewH / 2, 1 / ZOOM_STEP)
+    },
+    resetView: () => {
+      cam.resetView()
+    },
+    diveIn: () => {
+      closeUp.diveIn()
+    },
+    diveOut: () => {
+      closeUp.backOutStep()
+    },
+    clouds: () => {
+      settingsUi.setClouds(!settingsUi.clouds)
+    },
+    help: () => {
+      floating.toggle('help')
+    },
+    planetOverlay: () => {
+      if (overlayPrefs.toggle()) {
+        toasts.push(overlayToasts.onEnabled())
+      }
+    },
+    nextWorld: () => {
+      nextWorld.go()
+      milestones.markDone('habitable')
+    },
+    eventLog: () => {
+      if (floating.toggle('log')) {
+        toastDisplay.clearEvents()
+      }
+    },
+    calendar: () => {
+      floating.toggle('calendar')
+    },
+    yourStars: () => {
+      if (!feed.isOpen) {
+        floating.toggle('log')
+        toastDisplay.clearEvents()
+      }
+      yourStars.reveal()
+    },
+    stats: () => {
+      hud.setStats(!hud.stats)
+    },
+    quiet: () => {
+      flags.setQuiet(!flags.quiet)
+    },
+    settings: () => {
+      floating.toggle('settings')
+    },
+    hideUi: () => {
+      settingsPanel.toggleHidden()
+    },
+    toParent: () => {
+      closeUp.toParent()
+    },
+    follow: () => {
+      if (galaxyWatch.sel !== null) {
+        galaxyWatch.sel.following = !galaxyWatch.sel.following
+      } else {
+        selector.model.toggleFollow(selector.planet !== null)
+      }
+    },
+    deselect: () => {
+      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: calendar.isOpen, logOpen: feed.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' })) {
+        case 'closeSettings':
+          floating.close('settings')
+          break
+        case 'showUi':
+          settingsPanel.setHidden(false)
+          break
+        case 'closeHelp':
+          floating.close('help')
+          break
+        case 'closeCalendar':
+          floating.close('calendar')
+          break
+        case 'closeLog':
+          floating.close('log')
+          break
+        case 'leaveCloseUp':
+          closeUp.leaveTo('system')
+          break
+        case 'stopFollowing':
+          cam.cancelMotion()
+          selector.stopFollowing('key-escape')
+          break
+        case 'deselect':
+          cam.cancelMotion()
+          selector.clear('key-deselect')
+          break
+      }
+    },
+  }
+}

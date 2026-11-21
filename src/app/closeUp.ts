@@ -3,6 +3,7 @@ import { flightMs, zoomPathLength } from '../render/camera'
 import { CloseGlide, Z0, backStop, cardCloseStep, diveStop, dropsLock, keyTurn, settledTurn, stopOf, turnedViewLon, wheelLockAction, type CloseBody, type Stop } from '../render/closeup'
 import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
 import { type Point } from '../render/planets'
+import { selectionMove, type SelectionMove } from '../render/selectionMove'
 import type { BodyView } from '../render/view'
 import { starSystemSeed } from '../systems'
 import { pairAt } from '../systems/pairDisplay'
@@ -100,6 +101,16 @@ export class CloseUp {
 
   get deep(): boolean {
     return this.pinned !== null || this.travel !== null
+  }
+
+  moveTo(starId: number): SelectionMove {
+    const { selection, lookup } = this.d
+    return selectionMove({
+      sameSystem: selection.id !== null && lookup.systemIdOfBody(selection.id) === lookup.systemIdOfBody(starId),
+      following: selection.following,
+      followsBody: selection.followsBody,
+      closeUp: this.deep,
+    })
   }
 
   get traveling(): boolean {
