@@ -10,13 +10,40 @@ import { type Vec2, portraitLightInto } from '../../ui/portrait'
 import { keplerYears } from '../../ui/timeScale'
 import type { FrameData } from '../../worker/protocol'
 import { clockOf } from '../frameIntake'
-import type { LoopDeps } from '../loopDeps'
+import { Camera } from '../../render/camera'
+import type { SceneRenderer } from '../../render/scene'
+import type { InfoCard } from '../../ui/infoCard'
+import type { RogueCauses } from '../../ui/rogueCauses'
+import type { Selection } from '../../ui/selection'
+import type { GalaxyWatch } from '../galaxies'
+import type { Naming } from '../naming'
+import type { SettingsUi } from '../settingsWiring'
+import type { CameraControl } from '../cameraControl'
+import type { CloseUp } from '../closeUp'
+import type { Markers } from '../markers'
+import type { SelectionControl } from '../selectionControl'
+import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 
 const SYSTEM_PICK_ALPHA = 0.5
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
-type CardPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'cam' | 'selection' | 'card' | 'naming' | 'galaxyWatch' | 'rogueCauses' | 'settingsUi' | 'selector' | 'lookup' | 'markers' | 'closeUp'>
+export interface CardPhaseDeps {
+  params: { seed: number }
+  camera: Camera
+  scene: SceneRenderer
+  cam: CameraControl
+  selection: Selection
+  card: InfoCard
+  naming: Naming
+  galaxyWatch: GalaxyWatch
+  rogueCauses: RogueCauses
+  settingsUi: SettingsUi
+  selector: SelectionControl
+  lookup: WorldLookup
+  markers: Markers
+  closeUp: CloseUp
+}
 
 export class CardPhase {
   private readonly portraitOffset: Offset = { dx: 0, dy: 0 }

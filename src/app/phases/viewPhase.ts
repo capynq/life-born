@@ -1,10 +1,30 @@
 import { imagedGalaxies } from '../../render/period'
 import type { BodyView } from '../../render/view'
 import { EMPTY_VIEW } from '../frameIntake'
-import type { LoopDeps } from '../loopDeps'
+import type { GalaxyTracker } from '../../galaxies/tracker'
+import { Camera } from '../../render/camera'
+import type { SceneRenderer } from '../../render/scene'
+import type { GalaxyLabels } from '../../ui/galaxyLabels'
+import type { Selection } from '../../ui/selection'
+import type { FrameIntake } from '../frameIntake'
+import type { GalaxyWatch } from '../galaxies'
+import type { CameraControl } from '../cameraControl'
+import type { CloseUp } from '../closeUp'
+import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
 
-type ViewPhaseDeps = Pick<LoopDeps, 'intake' | 'camera' | 'scene' | 'cam' | 'closeUp' | 'selection' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'selectGas'>
+export interface ViewPhaseDeps {
+  intake: FrameIntake
+  camera: Camera
+  scene: SceneRenderer
+  cam: CameraControl
+  closeUp: CloseUp
+  selection: Selection
+  galaxies: GalaxyTracker
+  galaxyWatch: GalaxyWatch
+  galaxyLabels: GalaxyLabels
+  flags: Pick<PageFlags, 'selectGas'>
+}
 
 export class ViewPhase {
   private readonly d: ViewPhaseDeps
@@ -14,7 +34,7 @@ export class ViewPhase {
   }
 
   build(c: TickContext): void {
-    const { intake, camera, cam, closeUp, selection, galaxyWatch, selectGas } = this.d
+    const { intake, camera, cam, closeUp, selection, galaxyWatch, flags } = this.d
     const { at, frame } = c
     let view: BodyView = EMPTY_VIEW
     let systemTime = 0
@@ -29,7 +49,7 @@ export class ViewPhase {
       view = rendered.view
       systemTime = rendered.epochTime
       renderAlpha = rendered.alpha
-      intake.noteDrawn(view, frame, at, systemTime, selectGas())
+      intake.noteDrawn(view, frame, at, systemTime, flags.selectGas)
       cam.carry(view, systemTime, frame.period)
     }
     c.view = view

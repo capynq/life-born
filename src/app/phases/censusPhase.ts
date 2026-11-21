@@ -4,12 +4,32 @@ import { systemViewAlpha } from '../../render/camera'
 import { countMoons, countPlanets, countRogues } from '../../systems'
 import { takeCensus } from '../../ui/census'
 import type { FrameData } from '../../worker/protocol'
-import type { LoopDeps } from '../loopDeps'
+import type { Input } from '../input'
+import { Camera } from '../../render/camera'
+import type { HabitabilityCache, HabitableHold, WorldCandidate } from '../../render/planetOverlay'
+import type { EventFeed } from '../../ui/eventFeed'
+import type { Milestones } from '../../ui/milestones'
+import type { Onboarding } from '../../ui/onboarding'
+import type { ToastPolicy, ToastSink } from '../../ui/toastPolicy'
+import type { Opening } from '../opening'
 import type { TickContext } from '../tickContext'
 
 const PLANET_COUNT_INTERVAL_MS = 1000
 
-type CensusPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'toasts' | 'feed' | 'opening' | 'habitability' | 'worldCandidates' | 'nextHold' | 'milestones' | 'onboarding' | 'toastPolicy' | 'input'>
+export interface CensusPhaseDeps {
+  params: { seed: number }
+  camera: Camera
+  toasts: ToastSink
+  feed: EventFeed
+  opening: Opening
+  habitability: HabitabilityCache
+  worldCandidates: WorldCandidate[]
+  nextHold: HabitableHold
+  milestones: Milestones
+  onboarding: Onboarding
+  toastPolicy: ToastPolicy
+  input: Pick<Input, 'pointer'>
+}
 
 export class CensusPhase {
   private readonly d: CensusPhaseDeps

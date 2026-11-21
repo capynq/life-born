@@ -1,10 +1,18 @@
 import { lostBodyExit } from '../../render/closeup'
 import { indexOfId } from '../../ui/selection'
 import type { FrameData } from '../../worker/protocol'
-import type { LoopDeps } from '../loopDeps'
+import { Camera } from '../../render/camera'
+import type { Selection } from '../../ui/selection'
+import type { CameraControl } from '../cameraControl'
+import type { CloseUp } from '../closeUp'
 import type { TickContext } from '../tickContext'
 
-type CameraPhaseDeps = Pick<LoopDeps, 'camera' | 'cam' | 'selection' | 'closeUp'>
+export interface CameraPhaseDeps {
+  camera: Camera
+  cam: CameraControl
+  selection: Selection
+  closeUp: CloseUp
+}
 
 export class CameraPhase {
   private lockWas = false

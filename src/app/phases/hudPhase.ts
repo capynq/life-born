@@ -1,10 +1,56 @@
 import { breadcrumbParts } from '../../ui/breadcrumb'
 import { clockOf } from '../frameIntake'
 import { crumbSourceOf, updateHud } from '../hudWiring'
-import type { LoopDeps } from '../loopDeps'
+import type { GalaxyTracker } from '../../galaxies/tracker'
+import type { HabitabilityCache, HabitableHold, OverlayPrefs } from '../../render/planetOverlay'
+import type { Breadcrumb } from '../../ui/breadcrumb'
+import type { CosmicCalendar } from '../../ui/calendar'
+import type { CloseHints } from '../../ui/closeHints'
+import type { ControlBar } from '../../ui/controls'
+import type { EventFeed } from '../../ui/eventFeed'
+import type { FateDirector, FateEndLatch } from '../../ui/fate'
+import type { FatePicker } from '../../ui/fatePanels'
+import type { Hints } from '../../ui/hints'
+import type { Hud } from '../../ui/hud'
+import type { Milestones } from '../../ui/milestones'
+import type { Onboarding } from '../../ui/onboarding'
+import type { SpeedControl, SpeedLag } from '../../ui/speed'
+import type { TitleCard } from '../../ui/titleCard'
+import type { SimClient } from '../../worker/client'
+import type { GalaxyWatch } from '../galaxies'
+import type { CrumbPort } from '../ports'
+import type { CloseUp } from '../closeUp'
+import type { SelectionControl } from '../selectionControl'
+import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
 
-type HudPhaseDeps = Pick<LoopDeps, 'client' | 'hud' | 'hints' | 'controls' | 'calendar' | 'feed' | 'fatePicker' | 'fateDirector' | 'fateEnd' | 'galaxies' | 'galaxyWatch' | 'habitability' | 'nextHold' | 'overlayPrefs' | 'milestones' | 'onboarding' | 'titleCard' | 'breadcrumb' | 'closeHints' | 'speed' | 'lag' | 'crumbPort' | 'darkMatter' | 'quiet' | 'diveHint' | 'selector' | 'closeUp'>
+export interface HudPhaseDeps {
+  client: SimClient
+  hud: Hud
+  hints: Hints
+  controls: ControlBar
+  calendar: CosmicCalendar
+  feed: EventFeed
+  fatePicker: FatePicker | null
+  fateDirector: FateDirector
+  fateEnd: FateEndLatch
+  galaxies: GalaxyTracker
+  galaxyWatch: GalaxyWatch
+  habitability: HabitabilityCache
+  nextHold: HabitableHold
+  overlayPrefs: OverlayPrefs
+  milestones: Milestones
+  onboarding: Onboarding
+  titleCard: TitleCard
+  breadcrumb: Breadcrumb
+  closeHints: CloseHints
+  speed: SpeedControl
+  lag: SpeedLag
+  crumbPort: CrumbPort
+  selector: SelectionControl
+  closeUp: CloseUp
+  flags: Pick<PageFlags, 'darkMatter' | 'quiet' | 'diveHint'>
+}
 
 export class HudPhase {
   private readonly d: HudPhaseDeps
@@ -14,10 +60,10 @@ export class HudPhase {
   }
 
   update(c: TickContext): void {
-    const { client, hud, controls, calendar, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, darkMatter, quiet, selector } = this.d
+    const { client, hud, controls, calendar, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector } = this.d
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
-    const showDarkMatter = darkMatter()
-    const quietOn = quiet()
+    const showDarkMatter = flags.darkMatter
+    const quietOn = flags.quiet
     updateHud({
       at,
       stats: {
@@ -71,9 +117,9 @@ export class HudPhase {
   }
 
   after(c: TickContext): void {
-    const { hints, feed, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, quiet, diveHint, closeUp } = this.d
+    const { hints, feed, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, flags, closeUp } = this.d
     const { at, epoch, darkLine } = c
-    const quietOn = quiet()
+    const quietOn = flags.quiet
     if (feed.isOpen) {
       milestones.markDone('log')
     }
@@ -82,7 +128,7 @@ export class HudPhase {
       milestones.notify('closeup', at)
     }
     if (!closeUp.glide.active && closeUp.stop() === 'family') {
-      diveHint()
+      flags.diveHint()
     }
     onboarding.notify('tick', at)
     milestones.notify('tick', at)

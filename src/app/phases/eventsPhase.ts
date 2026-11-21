@@ -4,7 +4,22 @@ import { C } from '../../render/palette'
 import { Kind } from '../../sim/bodies'
 import { indexOfId } from '../../ui/selection'
 import { BIG_BANG, COSMOS_BIG_BANG } from '../../ui/titleCard'
-import type { LoopDeps } from '../loopDeps'
+import type { Input } from '../input'
+import type { BangFx } from '../../render/bangFx'
+import type { SceneRenderer } from '../../render/scene'
+import type { Hud } from '../../ui/hud'
+import type { Milestones } from '../../ui/milestones'
+import type { Onboarding } from '../../ui/onboarding'
+import type { RogueCauses } from '../../ui/rogueCauses'
+import type { Selection } from '../../ui/selection'
+import type { TitleCard } from '../../ui/titleCard'
+import type { SavePersistence } from '../../save/persist'
+import type { SimClient } from '../../worker/client'
+import type { FrameIntake } from '../frameIntake'
+import type { FeedWiring } from '../feedWiring'
+import type { GalaxyWatch } from '../galaxies'
+import type { Opening } from '../opening'
+import type { SelectionControl } from '../selectionControl'
 import type { TickContext } from '../tickContext'
 
 const STAR_FLASH_RADIUS = 12
@@ -16,7 +31,25 @@ const COLLISION_SHOCK_DURATION = 1.6
 const COLLISION_NEBULA_RADIUS = 80
 const COLLISION_NEBULA_DURATION = MEMORY_S
 
-type EventsPhaseDeps = Pick<LoopDeps, 'cosmos' | 'client' | 'intake' | 'persist' | 'scene' | 'selection' | 'hud' | 'feedWiring' | 'opening' | 'bangFx' | 'galaxyWatch' | 'milestones' | 'onboarding' | 'titleCard' | 'rogueCauses' | 'selector' | 'input'>
+export interface EventsPhaseDeps {
+  cosmos: boolean
+  client: SimClient
+  intake: FrameIntake
+  persist: SavePersistence
+  scene: SceneRenderer
+  selection: Selection
+  hud: Hud
+  feedWiring: FeedWiring
+  opening: Opening
+  bangFx: BangFx
+  galaxyWatch: GalaxyWatch
+  milestones: Milestones
+  onboarding: Onboarding
+  titleCard: TitleCard
+  rogueCauses: RogueCauses
+  selector: SelectionControl
+  input: Pick<Input, 'noteBang'>
+}
 
 export class EventsPhase {
   private readonly d: EventsPhaseDeps

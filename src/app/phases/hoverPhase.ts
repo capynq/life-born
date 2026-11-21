@@ -3,12 +3,39 @@ import { hidesFocusTip } from '../../render/closeup'
 import { type ProbeSample, followStats } from '../../render/followProbe'
 import { hostSystemId, systemOfStar } from '../../systems'
 import type { FrameData } from '../../worker/protocol'
-import type { LoopDeps } from '../loopDeps'
+import type { Input } from '../input'
+import type { BangFx } from '../../render/bangFx'
+import { Camera } from '../../render/camera'
+import type { SceneRenderer } from '../../render/scene'
+import type { InfoCard } from '../../ui/infoCard'
+import type { Selection } from '../../ui/selection'
+import type { BodyTooltip } from '../../ui/tooltip'
+import type { GalaxyWatch } from '../galaxies'
+import type { CameraControl } from '../cameraControl'
+import type { CloseUp } from '../closeUp'
+import type { Markers } from '../markers'
+import type { SelectionControl } from '../selectionControl'
+import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 
 const SINGULARITY_TIP = 'The Singularity · click to begin'
 
-type HoverPhaseDeps = Pick<LoopDeps, 'params' | 'camera' | 'scene' | 'cam' | 'selection' | 'card' | 'tooltip' | 'bangFx' | 'galaxyWatch' | 'selector' | 'lookup' | 'markers' | 'closeUp' | 'input'>
+export interface HoverPhaseDeps {
+  params: { seed: number }
+  camera: Camera
+  scene: SceneRenderer
+  cam: CameraControl
+  selection: Selection
+  card: InfoCard
+  tooltip: BodyTooltip
+  bangFx: BangFx
+  galaxyWatch: GalaxyWatch
+  selector: SelectionControl
+  lookup: WorldLookup
+  markers: Markers
+  closeUp: CloseUp
+  input: Pick<Input, 'pointer'>
+}
 
 export class HoverPhase {
   private readonly d: HoverPhaseDeps

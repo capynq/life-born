@@ -4,12 +4,32 @@ import { indexOfId } from '../../ui/selection'
 import { yourStarRows } from '../../ui/yourStars'
 import type { FrameData } from '../../worker/protocol'
 import { MISS_GRACE_MS } from '../galaxies'
-import type { LoopDeps } from '../loopDeps'
+import type { NameBook } from '../../names/book'
+import type { EventFeed } from '../../ui/eventFeed'
+import type { RogueCauses } from '../../ui/rogueCauses'
+import type { Selection } from '../../ui/selection'
+import type { ToastSink } from '../../ui/toastPolicy'
+import type { YourStars } from '../../ui/yourStars'
+import type { Naming } from '../naming'
+import type { CloseUp } from '../closeUp'
+import type { SelectionControl } from '../selectionControl'
+import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 
 const YOUR_STARS_REFRESH_MS = 500
 
-type SelectionPhaseDeps = Pick<LoopDeps, 'selection' | 'toasts' | 'feed' | 'names' | 'naming' | 'yourStars' | 'rogueCauses' | 'selector' | 'lookup' | 'closeUp'>
+export interface SelectionPhaseDeps {
+  selection: Selection
+  toasts: ToastSink
+  feed: EventFeed
+  names: NameBook
+  naming: Naming
+  yourStars: YourStars
+  rogueCauses: RogueCauses
+  selector: SelectionControl
+  lookup: WorldLookup
+  closeUp: CloseUp
+}
 
 export class SelectionPhase {
   private planetMissingSince: number | null = null

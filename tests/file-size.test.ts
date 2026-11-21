@@ -9,7 +9,6 @@ const SCAN_DIRS = ['src', 'scripts']
 const LIMIT = 500
 
 const OVER_LIMIT: Record<string, number> = {
-  'src/main.ts': 712,
 }
 
 function walk(dir: string): string[] {

@@ -1,17 +1,19 @@
-import type { LoopDeps } from './loopDeps'
 import { TickContext } from './tickContext'
-import { CameraPhase } from './phases/cameraPhase'
-import { CardPhase } from './phases/cardPhase'
-import { CensusPhase } from './phases/censusPhase'
-import { DrawPhase } from './phases/drawPhase'
-import { EventsPhase } from './phases/eventsPhase'
-import { GalaxyPhase } from './phases/galaxyPhase'
-import { HoverPhase } from './phases/hoverPhase'
-import { HudPhase } from './phases/hudPhase'
-import { SelectionPhase } from './phases/selectionPhase'
-import { ViewPhase } from './phases/viewPhase'
+import { CameraPhase, type CameraPhaseDeps } from './phases/cameraPhase'
+import { CardPhase, type CardPhaseDeps } from './phases/cardPhase'
+import { CensusPhase, type CensusPhaseDeps } from './phases/censusPhase'
+import { DrawPhase, type DrawPhaseDeps } from './phases/drawPhase'
+import { EventsPhase, type EventsPhaseDeps } from './phases/eventsPhase'
+import { GalaxyPhase, type GalaxyPhaseDeps } from './phases/galaxyPhase'
+import { HoverPhase, type HoverPhaseDeps } from './phases/hoverPhase'
+import { HudPhase, type HudPhaseDeps } from './phases/hudPhase'
+import { SelectionPhase, type SelectionPhaseDeps } from './phases/selectionPhase'
+import { ViewPhase, type ViewPhaseDeps } from './phases/viewPhase'
 
 const FPS_SMOOTHING = 0.1
+
+/* What the loop is built from: each phase names its own slice, and this is the union of them. */
+export type FramePorts = CameraPhaseDeps & CardPhaseDeps & CensusPhaseDeps & DrawPhaseDeps & EventsPhaseDeps & GalaxyPhaseDeps & HoverPhaseDeps & HudPhaseDeps & SelectionPhaseDeps & ViewPhaseDeps & { now: () => number }
 
 /* The per-frame orchestrator. Each call below is one step of the documented tick order (tick-order.md, T0 to T27); the steps hand values on through the one TickContext and must not be merged or reordered. */
 export class FrameLoop {
@@ -28,7 +30,7 @@ export class FrameLoop {
   private readonly draw: DrawPhase
   private readonly hud: HudPhase
 
-  constructor(deps: LoopDeps) {
+  constructor(deps: FramePorts) {
     this.now = deps.now
     this.events = new EventsPhase(deps)
     this.galaxy = new GalaxyPhase(deps)

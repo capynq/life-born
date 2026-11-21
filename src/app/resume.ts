@@ -1,0 +1,58 @@
+import type { BootPlan } from '../save/boot'
+import type { Camera } from '../render/camera'
+import type { Milestones } from '../ui/milestones'
+import type { Onboarding } from '../ui/onboarding'
+import type { RogueCauses } from '../ui/rogueCauses'
+import { resumeSpeed, type SpeedControl } from '../ui/speed'
+import type { FeedWiring } from './feedWiring'
+import type { GalaxyWatch } from './galaxies'
+
+export interface ResumedPages {
+  onboarding: Pick<Onboarding, 'skip'>
+  galaxyWatch: Pick<GalaxyWatch, 'restore'>
+  milestones: Pick<Milestones, 'importState'>
+  toastPolicy: Pick<FeedWiring['policy'], 'importState'>
+  rogueCauses: Pick<RogueCauses, 'importState'>
+}
+
+/* Puts back what the saved page kept, in three steps because the parts it fills are built at different points of the start. */
+export function restoreParts(plan: BootPlan, p: ResumedPages): void {
+  if (plan.kind !== 'resume') {
+    return
+  }
+  const page = plan.record.page
+  p.onboarding.skip()
+  p.galaxyWatch.restore(page)
+  if (page.milestones !== undefined) {
+    p.milestones.importState(page.milestones)
+  }
+  if (page.toasts !== undefined) {
+    p.toastPolicy.importState(page.toasts)
+  }
+  if (page.rogueCauses !== undefined) {
+    p.rogueCauses.importState(page.rogueCauses)
+  }
+}
+
+export function restoreView(plan: BootPlan, camera: Camera, speed: SpeedControl, syncSpeed: () => void): void {
+  if (plan.kind !== 'resume') {
+    return
+  }
+  const view = plan.record.page.view
+  camera.x = view.x
+  camera.y = view.y
+  camera.zoom = view.zoom
+  speed.setRate(resumeSpeed(view.speed))
+  syncSpeed()
+}
+
+export function restoreFeed(plan: BootPlan, feed: FeedWiring['feed']): void {
+  if (plan.kind !== 'resume') {
+    return
+  }
+  const page = plan.record.page
+  if (page.feed !== undefined) {
+    feed.log.importState(page.feed)
+  }
+  feed.pushRecords(page.pendingFeed ?? [])
+}

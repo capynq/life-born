@@ -1,10 +1,22 @@
 import { haloRowsOf } from '../../galaxies/haloRows'
 import type { SceneState } from '../../render/scene'
 import { say } from '../../ui/messages'
-import type { LoopDeps } from '../loopDeps'
+import type { Milestones } from '../../ui/milestones'
+import type { ToastSink } from '../../ui/toastPolicy'
+import type { SimClient } from '../../worker/client'
+import type { GalaxyWatch } from '../galaxies'
+import type { Opening } from '../opening'
+import type { SelectionControl } from '../selectionControl'
 import type { TickContext } from '../tickContext'
 
-type GalaxyPhaseDeps = Pick<LoopDeps, 'client' | 'toasts' | 'opening' | 'galaxyWatch' | 'milestones' | 'selector'>
+export interface GalaxyPhaseDeps {
+  client: SimClient
+  toasts: ToastSink
+  opening: Opening
+  galaxyWatch: GalaxyWatch
+  milestones: Milestones
+  selector: SelectionControl
+}
 
 export class GalaxyPhase {
   private readonly d: GalaxyPhaseDeps

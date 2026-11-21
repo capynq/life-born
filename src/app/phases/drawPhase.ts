@@ -2,12 +2,59 @@ import { layoutGalaxyLabels } from '../../galaxies/labels'
 import { Z0 } from '../../render/closeup'
 import { darkAgesLine, openingLook } from '../../render/opening'
 import { type SceneState, farZoomOf, memberTintOf, starLodAlpha } from '../../render/scene'
-import type { LoopDeps } from '../loopDeps'
+import type { GalaxyTracker } from '../../galaxies/tracker'
+import type { BangFx } from '../../render/bangFx'
+import { Camera } from '../../render/camera'
+import type { HabitabilityCache, OverlayPrefs } from '../../render/planetOverlay'
+import type { Presenter } from '../../render/present'
+import type { SceneRenderer } from '../../render/scene'
+import type { FateDirector } from '../../ui/fate'
+import type { GalaxyLabels } from '../../ui/galaxyLabels'
+import type { HudBoxes } from '../../ui/hudBoxes'
+import type { Milestones } from '../../ui/milestones'
+import type { Selection } from '../../ui/selection'
+import type { SystemLabels } from '../../ui/systemLabels'
+import type { PlanetToasts, ToastPolicy, ToastSink } from '../../ui/toastPolicy'
+import type { SimClient } from '../../worker/client'
+import type { GalaxyWatch } from '../galaxies'
+import type { Opening } from '../opening'
+import type { CameraControl } from '../cameraControl'
+import type { CloseUp } from '../closeUp'
+import type { SelectionControl } from '../selectionControl'
+import type { WorldLookup } from '../worldLookup'
+import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
 
 const DRAW_SAMPLE_LIMIT = 600
 
-type DrawPhaseDeps = Pick<LoopDeps, 'canvas' | 'cosmos' | 'client' | 'camera' | 'scene' | 'presenter' | 'cam' | 'selection' | 'toasts' | 'hudBoxes' | 'opening' | 'bangFx' | 'fateDirector' | 'galaxies' | 'galaxyWatch' | 'galaxyLabels' | 'systemLabels' | 'habitability' | 'overlayPrefs' | 'milestones' | 'toastPolicy' | 'planetToasts' | 'darkMatter' | 'selector' | 'lookup' | 'closeUp'>
+export interface DrawPhaseDeps {
+  canvas: HTMLCanvasElement
+  cosmos: boolean
+  client: SimClient
+  camera: Camera
+  scene: SceneRenderer
+  presenter: Presenter
+  cam: CameraControl
+  selection: Selection
+  toasts: ToastSink
+  hudBoxes: HudBoxes
+  opening: Opening
+  bangFx: BangFx
+  fateDirector: FateDirector
+  galaxies: GalaxyTracker
+  galaxyWatch: GalaxyWatch
+  galaxyLabels: GalaxyLabels
+  systemLabels: SystemLabels
+  habitability: HabitabilityCache
+  overlayPrefs: OverlayPrefs
+  milestones: Milestones
+  toastPolicy: ToastPolicy
+  planetToasts: PlanetToasts
+  selector: SelectionControl
+  lookup: WorldLookup
+  closeUp: CloseUp
+  flags: Pick<PageFlags, 'darkMatter'>
+}
 
 export class DrawPhase {
   readonly drawSamples: number[] = []
@@ -26,9 +73,9 @@ export class DrawPhase {
   }
 
   compose(c: TickContext): void {
-    const { cosmos, camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, darkMatter, selector, closeUp } = this.d
+    const { cosmos, camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, selector, closeUp } = this.d
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
-    const showDarkMatter = darkMatter()
+    const showDarkMatter = flags.darkMatter
     closeUp.beginFrame()
     const closeScene = frame !== null && selector.planet !== null && selection.id !== null && (closeUp.inLock() || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime) : null
     const cosmicOn = cosmos && epoch === 'cosmos'
