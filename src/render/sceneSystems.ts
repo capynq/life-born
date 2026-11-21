@@ -3,7 +3,7 @@ import { ACCRETION } from '../config'
 import { hostsSystem, systemReachWorld, visibleSpec, type SystemSpec } from '../systems'
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
-import { habitabilityLight } from './planetOverlay'
+import { ageHost, habitabilityLight, hostTimeOf } from '../systems/habitability'
 import { drawSystemFront, placeLabels, type SystemAnchor, type SystemLabel, type SystemVisibility } from './planets'
 import { edgeCrossing, EDGE_INSET_PX, pairPoints, type PairEdgeMark } from './pairs'
 import { clampToFree, type BoxRect } from './edgeClamp'
@@ -60,9 +60,10 @@ export function collectSystems(
     if (sx + reach < 0 || sx - reach > vw || sy + reach < 0 || sy - reach > vh) {
       continue
     }
-    const mass = view.mass ? view.mass[i] : ACCRETION.starMass
+    const bodyMass = view.mass ? view.mass[i] : ACCRETION.starMass
+    const host = ageHost(bodyMass, pair, hostTimeOf(view, i))
     const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
-    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, mass, pair, view.x[i], view.y[i])
+    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, host.mass, host.pair, view.x[i], view.y[i])
   }
   let withPlanets = false
   for (let k = 0; k < roster.count; k++) {

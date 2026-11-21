@@ -1,6 +1,6 @@
 import { Kind } from '../sim/bodies'
 import { hostCut, hostMask, hostSystemId, type HostColumns, type PlanetState, type StarLight } from '../systems'
-import { EMPTY_SUMMARY, type SystemSummary } from '../systems/habitability'
+import { ageHost, EMPTY_SUMMARY, hostTimeOf, type SystemSummary } from '../systems/habitability'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
@@ -36,6 +36,8 @@ export interface StarFrame extends HostColumns {
   pairMassA?: ArrayLike<number> | undefined
   pairMassB?: ArrayLike<number> | undefined
   pairSep?: ArrayLike<number> | undefined
+  age?: ArrayLike<number> | undefined
+  flags?: ArrayLike<number> | undefined
 }
 
 export interface WorldCandidate {
@@ -109,12 +111,12 @@ export class HabitabilityCache {
       }
       const id = frame.id[i]
       const pair = this.pairOfIndex(frame, i)
-      const mass = frame.mass[i]
+      const host = ageHost(frame.mass[i], pair, hostTimeOf(frame, i))
       const stage = pair === null ? '' : pair.stage
       const sysId = hostSystemId(frame, i)
       const mask = hostMask(frame, i)
       const cut = hostCut(frame, i)
-      const light = pair === null ? mass : pair.lum
+      const light = host.pair === null ? host.mass : host.pair.lum
       let entry = this.entries.get(id)
       if (entry === undefined) {
         entry = { light: Number.NaN, sysId: -1, mask: -1, cut: Number.NaN, stage: '', summary: EMPTY_SUMMARY, seen: 0 }
@@ -126,7 +128,7 @@ export class HabitabilityCache {
         entry.mask = mask
         entry.cut = cut
         entry.stage = stage
-        entry.summary = this.summarize(id, mass, sysId, mask, cut, pair)
+        entry.summary = this.summarize(id, host.mass, sysId, mask, cut, host.pair)
       }
       entry.seen = this.generation
       habitable += entry.summary.habitable

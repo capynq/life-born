@@ -6,7 +6,6 @@ import { type Point } from '../render/planets'
 import { selectionMove, type SelectionMove } from '../render/selectionMove'
 import type { BodyView } from '../render/view'
 import { starSystemSeed } from '../systems'
-import { pairAt } from '../systems/pairDisplay'
 import type { HudBoxes } from '../ui/hudBoxes'
 import { indexOfId, lockFollowBody, type Selection } from '../ui/selection'
 import type { TipLayer } from '../ui/tooltip'
@@ -197,6 +196,7 @@ export class CloseUp {
       return null
     }
     const placed = lookup.focusWorld({ starId, planetIndex: planet.index, moonIndex: planet.moon }, view, systemTime, this.shift)
+    const aged = lookup.hostAged(frame, at)
     return buildCloseScene(this.rigs, {
       shiftX: placed ? (this.shift.x - camera.x) * camera.zoom : 0,
       shiftY: placed ? (this.shift.y - camera.y) * camera.zoom : 0,
@@ -205,14 +205,14 @@ export class CloseUp {
       starSeed: starSystemSeed(seed, lookup.systemIdOfBody(starId)),
       planetIndex: planet.index,
       moonIndex: planet.moon ?? -1,
-      mass: lookup.lightMassOf(frame, at),
+      mass: aged.pair === null ? aged.mass : aged.pair.lightMass,
       zoom: camera.zoom,
       time: systemTime,
       viewW: camera.viewW,
       viewH: camera.viewH,
       viewLon: this.turned,
       clouds: this.d.clouds(),
-      pair: pairAt(seed, frame, at, starId),
+      pair: aged.pair,
     })
   }
 

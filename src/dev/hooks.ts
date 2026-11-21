@@ -2,7 +2,7 @@ import type { FinaleReadout } from '../app/finaleController'
 import { ART_SCALE } from '../config'
 import { Kind } from '../sim/bodies'
 import { nearImage } from '../render/period'
-import { isHabitable } from '../systems/habitability'
+import { ageHost, hostTimeOf, isHabitable, summarizeSystem } from '../systems/habitability'
 import { planetAnchorInto, zoomToRevealMoons, type Point } from '../render/planets'
 import type { ProbeStats } from '../render/followProbe'
 import type { BorderStat } from '../render/galaxyBorders'
@@ -13,7 +13,7 @@ import { isStellar, massWeight } from '../galaxies/cluster'
 import { morphLabel } from '../galaxies/morphology'
 import type { Galaxy } from '../galaxies/tracker'
 import type { HaloRow } from '../galaxies/haloRows'
-import { hostSystemId, type PlanetState } from '../systems'
+import { hostCut, hostMask, hostSystemId, type PlanetState } from '../systems'
 import { systemOfStar } from '../systems/seed'
 import { pairAt } from '../systems/pairDisplay'
 import type { PlanetSpec, SystemSpec } from '../systems/types'
@@ -62,6 +62,7 @@ export type DevHooks = {
   selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; name: string | null; zoom: number }
   selectBody(id: number, follow: boolean): boolean
   bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; rogueIdx: number; x: number; y: number }>
+  habitableReadings(): { id: number; mass: number; age: number; pair: boolean; staticHabitable: number; agedHabitable: number; staticWorlds: number[]; agedWorlds: number[] }[]
   diveIn(): void
   cameraPose(id: number): { x: number; y: number; zoom: number; bodyX: number; bodyY: number; artScale: number; following: boolean; followsBody: boolean }
   gravityThreads(): number
@@ -187,6 +188,30 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
             regime: pairAt(extras.seed, frame, i, frame.id[i])?.regime ?? '',
           })
         }
+      }
+      return out
+    },
+    habitableReadings: () => {
+      const frame = ports.frame.latest()
+      const out: ReturnType<DevHooks['habitableReadings']> = []
+      if (!frame) {
+        return out
+      }
+      for (let i = 0; i < frame.count; i++) {
+        if (frame.kind[i] !== Kind.Star) {
+          continue
+        }
+        const id = frame.id[i]
+        const sysId = hostSystemId(frame, i)
+        const mask = hostMask(frame, i)
+        const cut = hostCut(frame, i)
+        const mass = frame.mass[i]
+        const pair = pairAt(extras.seed, frame, i, id)
+        const spec = systemOfStar(extras.seed, sysId)
+        const still = summarizeSystem(spec, mass, mask, cut, pair)
+        const aged = ageHost(mass, pair, hostTimeOf(frame, i))
+        const now = summarizeSystem(spec, aged.mass, mask, cut, aged.pair)
+        out.push({ id, mass, age: frame.age?.[i] ?? 0, pair: pair !== null, staticHabitable: still.habitable, agedHabitable: now.habitable, staticWorlds: still.worlds ? [...still.worlds] : [], agedWorlds: now.worlds ? [...now.worlds] : [] })
       }
       return out
     },

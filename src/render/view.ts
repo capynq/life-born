@@ -7,6 +7,7 @@ export interface BodyView {
   mass?: ArrayLike<number>
   id?: ArrayLike<number>
   flags?: ArrayLike<number>
+  age?: ArrayLike<number>
   life?: ArrayLike<number>
   sysId?: ArrayLike<number>
   sysMask?: ArrayLike<number>

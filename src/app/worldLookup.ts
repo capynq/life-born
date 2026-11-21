@@ -1,7 +1,7 @@
 import { moonAnchorInto, type Point } from '../render/planets'
 import { moonWorldOrbit } from '../render/closeScene'
 import type { CloseBody } from '../render/closeup'
-import { habitabilityLight } from '../systems/habitability'
+import { ageHost, habitabilityLight, hostTimeOf, type AgedHost } from '../systems/habitability'
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'
@@ -58,7 +58,12 @@ export class WorldLookup {
 
   readonly lightMassOf = (frame: FrameData, index: number): number => lightMassAt(this.d.seed, frame, index, frame.id[index], frame.mass[index])
 
-  readonly hostLightOf = (frame: FrameData, index: number): StarLight => habitabilityLight(frame.mass[index], pairAt(this.d.seed, frame, index, frame.id[index]))
+  readonly hostAged = (frame: FrameData, index: number): AgedHost => ageHost(frame.mass[index], pairAt(this.d.seed, frame, index, frame.id[index]), hostTimeOf(frame, index))
+
+  readonly hostLightOf = (frame: FrameData, index: number): StarLight => {
+    const host = this.hostAged(frame, index)
+    return habitabilityLight(host.mass, host.pair)
+  }
 
   readonly worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, this.hostLightOf(frame, index))
 

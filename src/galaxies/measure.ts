@@ -3,7 +3,7 @@ import { hostCut, hostMask, hostSystemId, systemOfStar, type SystemSpec } from '
 import { pairAt } from '../systems/pairDisplay'
 import { isStellar, massWeight, type GalaxySource } from './cluster'
 import { nearImage } from '../render/period'
-import { summarizeSystem } from '../render/planetOverlay'
+import { ageHost, hostTimeOf, summarizeSystem } from '../systems/habitability'
 
 export interface LiveGalaxy {
   present: number
@@ -33,6 +33,8 @@ interface SystemMemo {
 }
 
 const MEMO_LIMIT = 4096
+
+type FlaggedSource = GalaxySource & { flags?: ArrayLike<number> }
 
 export function emptyLive(): LiveGalaxy {
   return {
@@ -123,21 +125,22 @@ export class LiveMeasure {
     return out
   }
 
-  private systemOf(source: GalaxySource, index: number, starId: number, mass: number): SystemMemo {
+  private systemOf(source: FlaggedSource, index: number, starId: number, mass: number): SystemMemo {
     const sysId = hostSystemId(source, index)
     const mask = hostMask(source, index)
     const cut = hostCut(source, index)
-    const pair = pairAt(this.worldSeed, source, index, starId)
+    const host = ageHost(mass, pairAt(this.worldSeed, source, index, starId), hostTimeOf(source, index))
+    const pair = host.pair
     const lum = pair === null ? 0 : pair.lum
     const cached = this.memo.get(starId)
-    if (cached !== undefined && cached.sysId === sysId && cached.mass === mass && cached.mask === mask && cached.cut === cut && cached.lum === lum) {
+    if (cached !== undefined && cached.sysId === sysId && cached.mass === host.mass && cached.mask === mask && cached.cut === cut && cached.lum === lum) {
       return cached
     }
     if (this.memo.size >= MEMO_LIMIT) {
       this.memo.clear()
     }
     const spec = cached !== undefined && cached.sysId === sysId ? cached.spec : systemOfStar(this.worldSeed, sysId)
-    const entry: SystemMemo = { sysId, spec, mass, mask, cut, lum, habitable: summarizeSystem(spec, mass, mask, cut, pair).habitable }
+    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, lum, habitable: summarizeSystem(spec, host.mass, mask, cut, pair).habitable }
     this.memo.set(starId, entry)
     return entry
   }
