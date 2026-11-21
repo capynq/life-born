@@ -80,6 +80,43 @@ const waitPaused = (page: Page, paused: boolean): Promise<unknown> =>
     { timeout: TIMEOUT },
   )
 
+const hudSnapshot = (page: Page): Promise<string> =>
+  page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.hud .line, .speed-pill, .controls .speed')].map((el) => `${el.hidden}:${el.hidden ? '' : (el.textContent ?? '').replace(/[\d.,]+/g, '#')}`).join('|'),
+  )
+
+const SETTLE_SAMPLES = 3
+const SETTLE_TICK_MS = 250
+
+const settleHud = async (page: Page): Promise<void> => {
+  let last = ''
+  let same = 0
+  for (let tick = 0; tick < 200; tick++) {
+    await page.waitForTimeout(SETTLE_TICK_MS)
+    const now = await hudSnapshot(page)
+    same = now === last ? same + 1 : 0
+    if (same >= SETTLE_SAMPLES) return
+    last = now
+  }
+  throw new Error('HUD did not settle')
+}
+
+const waitFocusPaused = (page: Page): Promise<unknown> =>
+  page.waitForFunction(() => document.querySelector<HTMLElement>('.hud-focus')?.textContent?.trim() === 'Paused', undefined, { timeout: TIMEOUT })
+
+const storyOpenOf = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const panel = document.querySelector<HTMLElement>('.panel.codex')
+    const body = document.querySelector<HTMLElement>('.codex-body[data-tab="story"]')
+    return panel !== null && !panel.hidden && body !== null && !body.hidden
+  })
+
+const storyBadgeCleared = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const toggle = document.querySelector<HTMLElement>('.codex-toggle')
+    return toggle !== null && !toggle.classList.contains('has-new')
+  })
+
 const labelsOf = (page: Page, selector: string): Promise<string[]> =>
   page.evaluate((sel) => {
     const visible = [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => !el.hidden)
@@ -240,7 +277,7 @@ try {
 
   await page.waitForTimeout(Math.max(0, 500 - (Date.now() - bangAt)))
   await page.keyboard.press('Space')
-  await frames(page, 4)
+  await settleHud(page)
   const pausedAt05 = await pillPaused(page)
   await page.waitForTimeout(Math.max(0, 3000 - (Date.now() - bangAt)))
   await page.keyboard.press('Space')
@@ -254,10 +291,14 @@ try {
   await page.waitForFunction(() => (window as unknown as Win).__lifeborn.simTime() >= 120, undefined, { timeout: TIMEOUT })
   await page.keyboard.press('Space')
   await waitPaused(page, true)
-  const hudLabels = await labelsOf(page, '.hud .line')
+  await waitFocusPaused(page)
+  await settleHud(page)
+  const hudLabels = await labelsOf(page, '.hud .line:not(.hud-focus)')
   const hudText = await linesOf(page, '.hud .line')
+  const focus = await page.evaluate(() => (document.querySelector<HTMLElement>('.hud-focus')?.textContent ?? '').trim())
   record('run', {
     hudLabels,
+    focus: focus === 'Paused' ? 'Paused' : 'fact',
     planetsHabitableGt0: hasHabitable(hudText),
     dockSpeed: await page.evaluate(() => document.querySelector('.controls .speed')?.textContent ?? null),
   })
@@ -322,9 +363,10 @@ try {
     const node = document.querySelector<HTMLElement>('.help-start')
     return node !== null && node.getClientRects().length > 0
   })
+  await settleHud(page)
   const pausedInHelp = await pillPaused(page)
   await page.keyboard.press('Escape')
-  await frames(page)
+  await settleHud(page)
   record('panels-help', { runningBeforeHelp, helpOpen, startHereVisible: startHere, pausedInHelp, closedByEscape: !(await panelOpen(page, '.panel.help')), resumedAfterEscape: !(await pillPaused(page)) })
 
   await page.keyboard.press('t')
@@ -342,11 +384,10 @@ try {
 
   await page.keyboard.press('l')
   await frames(page)
-  const badgeHidden = await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="eventLog"] .badge')?.hidden ?? null)
-  record('panels-log', { logOpen: await panelOpen(page, '.panel.feed'), badgeCleared: badgeHidden })
+  record('panels-log', { storyOpen: await storyOpenOf(page), badgeCleared: await storyBadgeCleared(page) })
   await page.keyboard.press('l')
   await frames(page)
-  record('panels-log-close', { logOpen: await panelOpen(page, '.panel.feed') })
+  record('panels-log-close', { storyOpen: await storyOpenOf(page) })
 
   const savedBefore = await page.evaluate((key) => localStorage.getItem(key), SAVE_KEY)
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
@@ -373,6 +414,7 @@ try {
     { timeout: TIMEOUT },
   )
   await settle(page)
+  await settleHud(page)
   record('resume-continue', {
     selectionKind: await kindOf(page),
     paused: await pillPaused(page),
@@ -403,8 +445,8 @@ try {
 
   await page.keyboard.press('l')
   await frames(page, 4)
-  const feedKinds = uniqueSorted((await shownTexts(page, '.panel.feed .feed-text')).map(categoryOf).filter(isGalaxyKind))
-  record('galaxy-feed', { logOpen: await panelOpen(page, '.panel.feed'), galaxyRowPresent: feedKinds.length > 0, kinds: feedKinds })
+  const storyKinds = uniqueSorted((await shownTexts(page, '.panel.codex .codex-body[data-tab="story"] .feed-text')).map(categoryOf))
+  record('galaxy-feed', { storyOpen: await storyOpenOf(page), galaxyRowPresent: storyKinds.some(isGalaxyKind), kinds: storyKinds })
   await page.keyboard.press('l')
   await frames(page)
 
