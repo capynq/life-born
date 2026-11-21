@@ -2,14 +2,14 @@
 id: LB-68
 title: Planet and moon counts regenerate systems every second, bypassing the memo
 kind: bug
-status: doing
+status: done
 priority: P2
 size: S
 area: [perf, planets]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-21 4746660
 ---
 ## Why
 
@@ -23,3 +23,4 @@ countPlanets and countMoons (src/systems/host.ts) call systemOfStar every second
 ## Notes
 
 - Found by the real-time planets probe (tmp/planets-rt/probe.md, sections 1 and 9.4).
+- Landed as 4746660. At 575 hosts: 2.27 ms per count pair before, 0.11 to 0.20 ms after, no regenerations once warm. The sim callers do not thrash at 575 hosts: strip made 5,859 calls with 39 misses in 60 game-s. 1,278 hosts was not measured; that is for LB-28.
