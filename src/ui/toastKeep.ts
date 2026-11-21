@@ -1,0 +1,28 @@
+import type { Message } from './messages'
+
+export const FIRST_TOAST_KEYS: ReadonlySet<string> = new Set<string>([
+  'firstLight',
+  'firstNova',
+  'firstTidal',
+  'firstBinary',
+  'firstGalaxies',
+  'firstDisc',
+  'firstMerger',
+  'firstQuasar',
+  'firstKilonova',
+  'starCollision',
+  'supernova',
+  'whiteDwarf',
+  'pulsar',
+  'stellarBlackHole',
+  'redGiant',
+  'planetarySystem',
+  'temperateHabitable',
+  'lavaWorld',
+])
+
+const SAVED_TOAST_KEY = /^yourStar|^starAdopted$/
+
+export function keptToast(message: Message): boolean {
+  return message.featured === true || FIRST_TOAST_KEYS.has(message.key) || SAVED_TOAST_KEY.test(message.key)
+}

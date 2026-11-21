@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { MESSAGE_GAP_MS } from '../src/app/finaleTiming'
 import { MessagePacer } from '../src/ui/messagePacer'
 import { say } from '../src/ui/messages'
-import { isFeaturedMessage } from '../src/ui/toastPolicy'
+import { keptToast } from '../src/ui/toastKeep'
 
 function rig(start = 1000) {
   let now = start
@@ -83,10 +83,10 @@ describe('MessagePacer', () => {
     expect(shown.map((s) => s.text)).toEqual([first.text])
   })
 
-  test('fate messages are featured, so the routine toast throttle does not drop them', () => {
-    expect(isFeaturedMessage(say('fateRipGalaxies'))).toBe(true)
-    expect(isFeaturedMessage(say('fateSlowing'))).toBe(true)
-    expect(isFeaturedMessage(say('fateRipSystems'))).toBe(true)
-    expect(isFeaturedMessage(say('fateTurnaround'))).toBe(true)
+  test('fate messages are not toasts any more; they only reach the log', () => {
+    expect(keptToast(say('fateRipGalaxies'))).toBe(false)
+    expect(keptToast(say('fateSlowing'))).toBe(false)
+    expect(keptToast(say('fateRipSystems'))).toBe(false)
+    expect(keptToast(say('fateTurnaround'))).toBe(false)
   })
 })

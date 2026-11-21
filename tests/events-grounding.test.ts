@@ -171,13 +171,11 @@ describe('toast clicks and pacing', () => {
       display,
       () => {},
       () => false,
-      () => 0,
-      () => 0,
       (target) => {
         focused.push(target)
       },
     )
-    sink.push([{ ...say('galaxyForms', 'Velor'), where }])
+    sink.push([{ ...say('galaxyForms', 'Velor'), featured: true, where }])
     expect(shown).toHaveLength(1)
     shown[0].onClick?.()
     expect(focused).toEqual([where])
@@ -187,7 +185,7 @@ describe('toast clicks and pacing', () => {
     const pacer = new ToastPacer()
     const forms: Message = { ...say('galaxyForms', 'Velor'), featured: true }
     const routine = say('galaxyBursts', 'Velor')
-    expect(pacer.admit([forms, routine], 0, 64)).toEqual([forms])
+    expect(pacer.admit([forms, routine])).toEqual([forms])
   })
 
 })

@@ -124,6 +124,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
     tips,
   )
+  controls.setDevLog(params.debug === true)
   const hints = new Hints(ui, () => {
     onboarding.skip()
     toasts.hint('Tips off · ? then Show tips again brings them back')
@@ -398,6 +399,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     zoomBy: (ax, ay, factor) => {
       input.zoomBy(ax, ay, factor)
     },
+    devLog: params.debug === true,
     now,
   })
   const input = new Input({ canvas, camera, client, intake, cam, closeUp, selector, lookup, markers, opening, bangFx, onboarding, toasts, help, actions, now })

@@ -29,6 +29,7 @@ export interface HudInfo {
   scaleNote?: string
   ended?: boolean
   lateRank?: number
+  focus?: string
 }
 
 export const STATS_KEY = 'lifeborn.stats'
@@ -90,6 +91,7 @@ export function remnantsLine(count: number): string {
 export class Hud {
   private readonly clock: HTMLDivElement
   private readonly era: HTMLDivElement
+  private readonly focus: HTMLDivElement
   private readonly bodies: HTMLDivElement
   private readonly dust: HTMLDivElement
   private readonly stars: HTMLDivElement
@@ -107,6 +109,7 @@ export class Hud {
   private readonly dark: HTMLDivElement
   private readonly debugHead: HTMLDivElement
   private readonly debugLines: HTMLDivElement[]
+  private readonly counts: HTMLDivElement
   private readonly store: KeyValueStorage
   private statsOn: boolean
   private lastWrite = Number.NEGATIVE_INFINITY
@@ -123,10 +126,9 @@ export class Hud {
     this.store = store
     this.statsOn = forced || store.get(STATS_KEY) === STATS_ON
     const panel = element('panel hud')
-    const title = element('panel-head')
-    title.textContent = 'LIFE-BORN'
     this.clock = element('line')
     this.era = element('line')
+    this.focus = element('line hud-focus')
     this.bodies = element('line')
     this.dust = element('line')
     this.stars = element('line')
@@ -158,29 +160,13 @@ export class Hud {
       this.space.hidden = true
       this.space.dataset.tip = SCALE_TIP
     }
+    this.counts = element('hud-counts')
     this.debugLines = [this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
-    panel.append(
-      title,
-      this.clock,
-      this.era,
-      this.stars,
-      this.planets,
-      this.galaxies,
-      this.speed,
-      this.fateLine,
-      this.debugHead,
-      this.bodies,
-      this.dust,
-      this.remnants,
-      this.moons,
-      this.rogues,
-      this.perf,
-      this.dark,
-      this.saved,
-    )
+    this.counts.append(this.stars, this.planets, this.galaxies)
     if (this.space !== null) {
-      panel.insertBefore(this.space, this.speed)
+      this.counts.insertBefore(this.space, this.stars)
     }
+    panel.append(this.clock, this.era, this.focus, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.saved)
     root.append(panel)
   }
 
@@ -217,6 +203,7 @@ export class Hud {
     }
     this.clock.hidden = !started
     this.era.hidden = !started
+    this.focus.hidden = !started
     this.stars.hidden = !started
     this.planets.hidden = !started
     this.galaxies.hidden = !started
@@ -229,6 +216,7 @@ export class Hud {
     } else {
       this.eraLatch.reset()
     }
+    this.focus.textContent = info.focus ?? ''
     this.bodies.textContent = `BODIES ${formatCount(info.count)}`
     this.dust.textContent = `GAS CLOUDS ${formatCount(info.dustCount)} / ${formatCount(info.dustCap)}`
     this.stars.textContent = `STARS ${formatCount(info.starCount)}`

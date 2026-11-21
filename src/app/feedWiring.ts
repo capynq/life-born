@@ -34,8 +34,6 @@ export class FeedWiring {
         this.feed.pushToast(message)
       },
       () => this.feed.isOpen || port.quiet(),
-      () => port.speed(),
-      undefined,
       (target) => {
         port.focus(target)
       },

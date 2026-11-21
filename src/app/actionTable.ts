@@ -50,11 +50,12 @@ export interface ActionDeps {
   galaxyList: Pick<GalaxyList, 'isOpen'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
+  devLog: boolean
 }
 
 /* One entry per action. The record type makes a missing action a compile error. */
 export function buildActions(d: ActionDeps): Record<Action, () => void> {
-  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, yourStars, help, calendar, galaxyList, now } = d
+  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, yourStars, help, calendar, galaxyList, now, devLog } = d
   const speedChanged = (): void => {
     syncSpeed()
     onboarding.notify('speedChanged', now())
@@ -112,6 +113,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       milestones.markDone('habitable')
     },
     eventLog: () => {
+      if (!devLog) {
+        return
+      }
       if (floating.toggle('log')) {
         toastDisplay.clearEvents()
       }

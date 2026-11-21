@@ -106,6 +106,35 @@
   text-overflow: ellipsis;
 }
 
+.hud-focus {
+  color: #9fe0e6;
+}
+
+.hud-counts {
+  display: none;
+  position: absolute;
+  z-index: var(--z-panel);
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: calc(4px * var(--ui-scale));
+  padding: calc(6px * var(--ui-scale)) calc(12px * var(--ui-scale));
+  background: var(--panel-bg);
+  border: 2px solid #3a4466;
+  box-shadow: 0 0 0 2px #05060b, inset 0 0 0 2px #141a2e;
+}
+
+.hud:hover .hud-counts,
+.hud:focus-within .hud-counts {
+  display: block;
+}
+
+.hud-counts .line {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+
 .hud .saved {
   display: flex;
   align-items: center;

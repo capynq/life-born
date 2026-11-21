@@ -9,6 +9,7 @@ import type { BookChange, StoryKind } from '../names/book'
 import { TOAST_RATE_MS } from './galaxyToasts'
 import type { FocusTarget } from './feedTypes'
 import { noSubject } from './feedTypes'
+import { keptToast } from './toastKeep'
 
 export { GalaxyFirstToasts, GalaxyToasts, TOAST_RATE_MS } from './galaxyToasts'
 
@@ -251,31 +252,9 @@ export class OverlayToasts {
   }
 }
 
-export const ROUTINE_TOAST_GAP_MS = 6000
-export const CALM_SPEED_MAX = 8
-const FEATURED_KEY = /^first|^yourStar|^starAdopted$|^fate/
-
-export function isFeaturedMessage(message: Message): boolean {
-  return message.featured === true || FEATURED_KEY.test(message.key)
-}
-
 export class ToastPacer {
-  private lastRoutine = Number.NEGATIVE_INFINITY
-
-  admit(messages: readonly Message[], now: number, speed: number): Message[] {
-    const shown: Message[] = []
-    for (const message of messages) {
-      if (isFeaturedMessage(message)) {
-        shown.push(message)
-        continue
-      }
-      if (speed > CALM_SPEED_MAX || now - this.lastRoutine < ROUTINE_TOAST_GAP_MS) {
-        continue
-      }
-      this.lastRoutine = now
-      shown.push(message)
-    }
-    return shown
+  admit(messages: readonly Message[]): Message[] {
+    return messages.filter(keptToast)
   }
 }
 
@@ -290,14 +269,7 @@ export interface ToastSink {
   hint(text: string): void
 }
 
-export function observedToasts(
-  display: ToastDisplay,
-  observe: (message: Message) => void,
-  logOpen: () => boolean,
-  speed: () => number,
-  now: () => number = () => performance.now(),
-  focus?: (target: FocusTarget) => void,
-): ToastSink {
+export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean, focus?: (target: FocusTarget) => void): ToastSink {
   const pacer = new ToastPacer()
   return {
     push(messages, onClick) {
@@ -305,7 +277,7 @@ export function observedToasts(
         observe(message)
       }
       if (!logOpen()) {
-        const shown = pacer.admit(messages, now(), speed())
+        const shown = pacer.admit(messages)
         if (onClick === undefined && focus !== undefined && shown.some((message) => message.where !== undefined)) {
           for (const message of shown) {
             const where = message.where

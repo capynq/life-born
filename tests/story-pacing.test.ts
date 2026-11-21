@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { ToastPacer, ROUTINE_TOAST_GAP_MS } from '../src/ui/toastPolicy'
+import { ToastPacer } from '../src/ui/toastPolicy'
 import { FIRST_STAR, TITLE_GAP_MS, TITLE_TOTAL_MS, TitleScheduler, type TitleBeat } from '../src/ui/titleCard'
 import { galaxyHistory } from '../src/ui/describe'
 import type { CosmicClock } from '../src/ui/timeScale'
@@ -7,21 +7,13 @@ import type { ChronicleView } from '../src/galaxies/chronicle'
 import { say } from '../src/ui/messages'
 
 describe('toast pacing', () => {
-  test('routine toasts arrive at most once per gap, while first-of-kind toasts always show', () => {
+  test('only first-of-kind and saved-star toasts show; routine ones never do', () => {
     const pacer = new ToastPacer()
     const routine = say('typeIa')
     const first = say('firstNova')
-    expect(pacer.admit([routine], 0, 4)).toEqual([routine])
-    expect(pacer.admit([routine], ROUTINE_TOAST_GAP_MS - 1, 4)).toEqual([])
-    expect(pacer.admit([first], ROUTINE_TOAST_GAP_MS - 1, 4)).toEqual([first])
-    expect(pacer.admit([routine], ROUTINE_TOAST_GAP_MS, 4)).toEqual([routine])
-  })
-
-  test('above 8x only first-of-kind and player-star toasts show', () => {
-    const pacer = new ToastPacer()
     const adopted = say('starAdopted', 'Lighthouse')
-    expect(pacer.admit([say('typeIa'), say('firstTidal'), adopted], 0, 16)).toEqual([say('firstTidal'), adopted])
-    expect(pacer.admit([say('typeIa')], 0, 8)).toEqual([say('typeIa')])
+    expect(pacer.admit([routine, first, adopted])).toEqual([first, adopted])
+    expect(pacer.admit([routine])).toEqual([])
   })
 })
 

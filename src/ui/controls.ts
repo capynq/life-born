@@ -251,6 +251,10 @@ export class ControlBar {
     this.nextWorldButton.classList.add('btn-nudge')
   }
 
+  setDevLog(on: boolean): void {
+    this.feedButton.hidden = !on
+  }
+
   setFeedBadge(unread: number): void {
     this.feedBadge.hidden = unread === 0
     setText(this.feedBadge, unread > 9 ? '9+' : unread > 0 ? String(unread) : '')

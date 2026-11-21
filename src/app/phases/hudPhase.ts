@@ -1,4 +1,5 @@
 import { breadcrumbParts } from '../../ui/breadcrumb'
+import { focusLineOf } from '../../ui/focusLine'
 import { clockOf } from '../frameIntake'
 import { crumbSourceOf, updateHud } from '../hudWiring'
 import type { GalaxyTracker } from '../../galaxies/tracker'
@@ -94,6 +95,7 @@ export class HudPhase {
         scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
         ended: fateEnd.ended,
         lateRank: lateStory.rank,
+        focus: focusLineOf(breadcrumbParts(crumbSourceOf(this.d.crumbPort)), frame ? frame.effectiveSpeed : 0, speed.paused),
       },
       hud,
       feed,
