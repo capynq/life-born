@@ -2,12 +2,12 @@
 id: LB-75
 title: Pair deaths deposit leftover envelope without taking it off the pair body
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [sim, binaries]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-22
 done:
 ---
@@ -22,5 +22,5 @@ done:
 
 ## Notes
 
-- It moves goldens, so it joins the planet re-pin batch with LB-64's forming flip and LB-63's planet rule (docs/design/2026-11-22-emergent-metals.md, section 10).
+- Owner, 2026-11-22: fix now, on its own re-pin, before the planet flips.
 - The metals prototype already takes the deposited metal off the body.

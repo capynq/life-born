@@ -2,12 +2,12 @@
 id: LB-76
 title: Pair supernovae and binary Type Ia skip galaxy A's escaping wind
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [sim, galaxies]
 depends: []
-owner:
+owner: orchestrator
 created: 2026-11-22
 done:
 ---
@@ -22,4 +22,4 @@ In galaxy A, single-star deaths, star collisions and the white-dwarf cap send pa
 
 ## Notes
 
-- It moves A's goldens, so it joins the planet re-pin batch (docs/design/2026-11-22-emergent-metals.md, section 10).
+- Owner, 2026-11-22: fix now, on its own re-pin, before the planet flips.

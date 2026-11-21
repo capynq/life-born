@@ -2,6 +2,14 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-11-22
+
+- **Metals come early, through a prompt channel with tuned yields.** Each new star makes the metals of its unresolved massive siblings at birth (yield 0.016 of birth mass). Type Ia ejecta carry Z + 0.35(1 − Z), and half of each fresh yield mixes into nearby gas. New stars reach about 0.26 Z☉ at 5 to 10 sim-min and about solar at 30 to 40. Why: the game's biggest stars live about 17 times too long, so resolved supernovae alone leave the first 5 minutes pristine. Design: [emergent metals](design/2026-11-22-emergent-metals.md).
+- **The metals tracer is on by default as soon as it lands.** It changes no sim result and costs about 1%. The metal-aware planet rule stays behind its switch until the owner has looked.
+- **Giant planets get ten times more common per dex of metallicity** (β = 1).
+- **The two bugs from the metals audit are fixed now, on their own re-pin:** pair deaths that create envelope mass (LB-75), and pair supernovae and binary Type Ia that skip galaxy A's wind (LB-76). The planet flips come later as a separate batch.
+- **A universe is reproducible within one JavaScript engine.** Bun and Chrome round `exp`, `pow`, `sin`, `cos` and `log` differently in the last bits, so the same seed drifts apart between them. That is accepted rather than fixed, because reproducibility is for development and tests (LB-59).
+
 ## 2026-11-21
 
 - **Old saves need no special care; they move to galaxy model A too.** A classic universe loaded under A explodes every white dwarf over A's cap in its first half-second (81 of 209 at 2 sim-hours, seed 2), and that is fine. Owner: "don't care about old saves, we developing it locally and nobody care of it, so it's ok use new Galaxy Model A". Old saves must still load (the fixture tests stay); a rough first load after a rules change is acceptable.
