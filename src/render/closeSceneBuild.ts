@@ -1,7 +1,7 @@
 import { bodyRadiusPx, closeFrameFor, closeScreenInto, moonBasePx, type ClosePoint } from './closeup'
 import { lookFor, moonVisible, planetRadiusPx } from './planets'
 import { type Offset } from '../systems'
-import { habitabilityOf } from './planetOverlay'
+import { habitabilityOf } from '../systems/habitability'
 import { MOON_SEED_OFFSET, MOON_SEED_STRIDE, parentSkyInto, moonAngleAt, isFrontPhase, lightTowardStarInto, moonWorldOrbit, planetOffsetInto, moonOffsetInto, moonSpecAsPlanet } from './closeFrame'
 import { CloseRigs } from './closeRigs'
 import { scratchLight, moonKey, focusDrawOptions, sunsFor, pushMoonActor } from './closeSceneDraw'

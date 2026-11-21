@@ -1,7 +1,7 @@
 import { moonAnchorInto, type Point } from '../render/planets'
 import { moonWorldOrbit } from '../render/closeScene'
 import type { CloseBody } from '../render/closeup'
-import { habitabilityLight } from '../render/planetOverlay'
+import { habitabilityLight } from '../systems/habitability'
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'

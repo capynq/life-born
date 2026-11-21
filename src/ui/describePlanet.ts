@@ -1,4 +1,4 @@
-import { isHabitable } from '../render/planetOverlay'
+import { isHabitable } from '../systems/habitability'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
 import type { MoonKind } from '../surface/moons'

@@ -1,28 +1,29 @@
 import { Kind } from '../sim/bodies'
-import { hostCut, hostMask, hostSystemId, lightOfLum, lostCause, planetStateFor, starLight, systemOfStar, type HostColumns, type PlanetState, type StarLight, type SystemSpec } from '../systems'
+import { hostCut, hostMask, hostSystemId, type HostColumns, type PlanetState, type StarLight } from '../systems'
+import { EMPTY_SUMMARY, type SystemSummary } from '../systems/habitability'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { ring } from './raster'
-import { pairKeepsPlanet, type PairDisplay } from '../systems/pairDisplay'
+import type { PairDisplay } from '../systems/pairDisplay'
+
+export {
+  EMPTY_SUMMARY,
+  habitabilityLight,
+  habitabilityOf,
+  isHabitable,
+  summarizeStar,
+  summarizeSystem,
+  type SystemSummary,
+} from '../systems/habitability'
 
 export const HABITABILITY_INTERVAL_MS = 1000
-const SPEC_MEMO_CAP = 8192
 const HABITABLE_RING_GAP_PX = 6
 const HABITABLE_RING_DENSITY = 0.6
 export const OVERLAY_KEY = 'lifeborn.planetOverlay'
 export const NO_HABITABLE_WORLDS = 'No habitable worlds yet — give the universe time'
 export const NO_HABITABLE_NOW = 'No habitable world right now'
 export const ONLY_HABITABLE_WORLD = 'This is the only habitable world so far'
-
-export interface SystemSummary {
-  planets: number
-  habitable: number
-  bestIndex: number
-  worlds?: readonly number[]
-}
-
-export const EMPTY_SUMMARY: SystemSummary = { planets: 0, habitable: 0, bestIndex: -1 }
 
 export interface StarFrame extends HostColumns {
   count: number
@@ -59,65 +60,11 @@ export class HabitableHold {
   }
 }
 
-export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>): boolean {
-  return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate')
-}
-
-/* The one light every habitability reading uses: the zone ring, the system and galaxy cards, the strip, the HUD count and Next habitable. */
-export function habitabilityLight(mass: number, pair: PairDisplay | null = null): StarLight {
-  return pair === null ? starLight(mass) : lightOfLum(pair.lum)
-}
-
 export function habitabilityLostNote(state: Pick<PlanetState, 'aAU'>, light: Pick<StarLight, 'hzInnerAU' | 'hzOuterAU'>): string {
   if (state.aAU < light.hzInnerAU) {
     return 'its star brightened'
   }
   return state.aAU > light.hzOuterAU ? 'its star dimmed' : ''
-}
-
-export function habitabilityOf(planet: SystemSpec['planets'][number], mass: number, pair: PairDisplay | null = null): PlanetState {
-  return planetStateFor(planet, habitabilityLight(mass, pair))
-}
-
-export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null): SystemSummary {
-  const light: StarLight = habitabilityLight(mass, pair)
-  const centreAU = (light.hzInnerAU + light.hzOuterAU) / 2
-  let planets = 0
-  const worlds: { index: number; gap: number }[] = []
-  for (let k = 0; k < spec.planets.length; k++) {
-    if (lostCause(spec.planets[k], mask, cut) !== null || (pair !== null && !pairKeepsPlanet(pair, spec.planets[k]))) {
-      continue
-    }
-    planets++
-    const state = planetStateFor(spec.planets[k], light)
-    if (isHabitable(state)) {
-      worlds.push({ index: k, gap: Math.abs(state.aAU - centreAU) })
-    }
-  }
-  if (planets === 0) {
-    return EMPTY_SUMMARY
-  }
-  worlds.sort((a, b) => a.gap - b.gap || a.index - b.index)
-  return { planets, habitable: worlds.length, bestIndex: worlds.length > 0 ? worlds[0].index : -1, worlds: worlds.map((w) => w.index) }
-}
-
-const specMemo = new Map<number, { seed: number; spec: SystemSpec }>()
-
-function memoSpec(worldSeed: number, sysId: number): SystemSpec {
-  const hit = specMemo.get(sysId)
-  if (hit !== undefined && hit.seed === worldSeed) {
-    return hit.spec
-  }
-  if (specMemo.size >= SPEC_MEMO_CAP) {
-    specMemo.clear()
-  }
-  const spec = systemOfStar(worldSeed, sysId)
-  specMemo.set(sysId, { seed: worldSeed, spec })
-  return spec
-}
-
-export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null): SystemSummary {
-  return summarizeSystem(memoSpec(worldSeed, sysId), mass, mask, cut, pair)
 }
 
 interface CacheEntry {
