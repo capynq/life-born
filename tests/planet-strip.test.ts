@@ -9,6 +9,7 @@ import {
   slotTooltip,
   STRIP_MAX_SLOTS,
   UpgradeSchedule,
+isPickable,
 } from '../src/ui/planetStrip'
 
 describe('slot count and wrapping', () => {
@@ -140,5 +141,16 @@ describe('designation in the star card', () => {
     const lines = cardLines(Kind.Comet, 1)
     expect(lines.title).toBe('COMET')
     expect(lines.kind).toBeUndefined()
+  })
+})
+
+describe('only present planets can be picked from the strip', () => {
+  test('lost, stripped and engulfed slots are not pickable', () => {
+    expect(isPickable('present')).toBe(true)
+    expect(isPickable('lost')).toBe(false)
+    expect(isPickable('engulfed')).toBe(false)
+    expect(isPickable('stripped')).toBe(false)
+    expect(isPickable('supernova')).toBe(false)
+    expect(isPickable('blackHole')).toBe(false)
   })
 })

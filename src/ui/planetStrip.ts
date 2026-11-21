@@ -118,6 +118,10 @@ export function slotTooltip(name: string, state: Pick<PlanetState, 'cls' | 'temp
   return note === '' ? base : `${base} · ${note}`
 }
 
+export function isPickable(status: SlotStatus): boolean {
+  return status === 'present'
+}
+
 export function ghostTooltip(name: string, status: GhostStatus): string {
   const letter = name.slice(name.lastIndexOf(' ') + 1)
   return `${letter} — ${SLOT_STYLE[status].note}`
@@ -294,7 +298,7 @@ export class PlanetStrip {
     button.style.gridColumn = String(col + 1)
     button.addEventListener('click', () => {
       this.tooltip.hide()
-      if (!isGhostStatus(this.statuses[index])) {
+      if (isPickable(this.statuses[index])) {
         this.onSelect(index)
       }
     })
@@ -338,7 +342,8 @@ export class PlanetStrip {
     slot.wet = planet.wet
     slot.bucket = bucket
     slot.status = status
-    slot.button.classList.toggle('is-lost', status !== 'present')
+    slot.button.classList.toggle('is-lost', !isPickable(status))
+    slot.button.setAttribute('aria-disabled', String(!isPickable(status)))
     this.drawDisc(slot, state.cls, status)
     this.schedule.mark(index)
   }

@@ -362,6 +362,17 @@
   outline-offset: 0;
 }
 
+.strip-slot[aria-disabled='true'],
+.strip-slot[aria-disabled='true']:hover {
+  cursor: default;
+}
+
+.strip-slot[aria-disabled='true'] .strip-cap,
+.strip-slot[aria-disabled='true']:hover .strip-cap,
+.strip-slot[aria-disabled='true']:focus-visible .strip-cap {
+  color: #5d6a80;
+}
+
 .strip-canvas {
   display: block;
   width: calc(42px * var(--ui-scale));
