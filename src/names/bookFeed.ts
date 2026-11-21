@@ -4,7 +4,7 @@ import type { BookState } from './bookState'
 import type { BookChange, BookContext } from './bookTypes'
 import { adoptedOf } from './bookHelpers'
 import { baseOfBody, holeLabel, nameOfBody, recordOfBody } from './bookRegistry'
-import { onBorn, onCollision, onDied } from './bookDeaths'
+import { onBorn, onCollapsed, onCollision, onDied } from './bookDeaths'
 import { onCapture, onHolesMerged, onNova, onPairBroken } from './bookAbsorbs'
 
 export function onFeed(s: BookState, r: FeedRecord, ctx: BookContext, out: BookChange[]): void {
@@ -26,6 +26,9 @@ export function onFeed(s: BookState, r: FeedRecord, ctx: BookContext, out: BookC
       return
     case 'nova':
       onNova(s, r, out)
+      return
+    case 'remnantCollapsed':
+      onCollapsed(s, r, out)
       return
     case 'typeIa':
       s.typeIaPending.add(r.subjectId)

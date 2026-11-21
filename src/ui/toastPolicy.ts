@@ -97,6 +97,8 @@ export class ToastPolicy {
         return this.once('firstNova', say('firstNova'))
       case 'typeIa':
         return this.limited('typeIa', now, say('typeIa'))
+      case 'remnantCollapsed':
+        return this.limited('remnantCollapsed', now, say('remnantCollapsed'))
       case 'blackHoleCapture':
         return isDisruption((e as Partial<TidalFields>).tidal, holeMass) ? this.once('firstTidal', say('firstTidal')) : []
       case 'starCollision': {

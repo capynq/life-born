@@ -57,6 +57,18 @@ export function onDied(s: BookState, r: FeedRecord, out: BookChange[]): void {
   r.names = { subject: before, remnant: displayName(rec), adopted }
 }
 
+export function onCollapsed(s: BookState, r: FeedRecord, out: BookChange[]): void {
+  const rec = recordOfBody(s, r.otherId)
+  if (rec === undefined) {
+    return
+  }
+  const at: At = { time: r.time, x: r.x, y: r.y }
+  const before = displayName(rec)
+  repoint(s, rec, r.subjectId)
+  addStory(rec, 'blackHole', `${before} collapsed into a black hole`, at, out)
+  r.names = { subject: before, remnant: displayName(rec), adopted: adoptedOf(rec) }
+}
+
 function splitPair(s: BookState, rec: NameRecord, remnantId: number, which: number, r: FeedRecord, out: BookChange[]): void {
   const at: At = { time: r.time, x: r.x, y: r.y }
   const deadLetter = letterOf(which)

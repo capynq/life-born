@@ -22,6 +22,7 @@ export const HEART_PREFIX = 'Heart of '
 const RECORD_RULES: readonly RecordRule[] = [
   { tier: 'notable', when: (r) => r.type === 'starDied' && (r.extra?.end === 'blackHole' || r.extra?.supernova === true) },
   { tier: 'notable', when: (r) => r.type === 'typeIa' },
+  { tier: 'notable', when: (r) => r.type === 'remnantCollapsed' },
   { tier: 'critical', when: (r, w) => r.type === 'planetStripped' && w.systemHabitable(r.subjectId) },
   { tier: 'notable', when: (r, w) => r.type === 'blackHoleCapture' && tornRecord(r, w) },
   { tier: 'critical', when: (r) => r.type === 'holesMerged' && r.extra?.central === true },
@@ -81,6 +82,7 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'temperateHabitable',
   'nova',
   'typeIa',
+  'remnantCollapsed',
   'tidalDisruption',
   'firstNova',
   'firstTidal',

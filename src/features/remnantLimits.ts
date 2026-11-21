@@ -4,6 +4,7 @@ import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
 import { wrapDelta } from '../sim/period'
+import { hash32 } from '../sim/rng'
 import { PAIR } from './binaries'
 import { feedState } from './cosmos'
 import { emitEjecta } from './dustCap'
@@ -92,6 +93,7 @@ function collapseToHole(region: Region, index: number): void {
   retireSystem(region, id)
   region.removeBody(index)
   const newId = region.addBody({ kind: Kind.BlackHole, x, y, vx, vy, mass })
+  region.bodies.seed[region.bodies.indexOf(newId)] = hash32(region.seed, newId)
   noteStellarHole(region, mass)
   region.events.emit('remnantCollapsed', { id, newId, x, y, mass })
 }
