@@ -2,12 +2,12 @@
 id: LB-13
 title: Planets vanish silently when a remnant collapses or explodes
 kind: bug
-status: backlog
+status: doing
 priority: P1
 size: S
 area: [planets, galaxies, sim]
 depends: [LB-3]
-owner:
+owner: orchestrator
 created: 2026-11-21
 done:
 ---
