@@ -4,6 +4,7 @@ import type { Snapshot } from '../engine/snapshot'
 import type { Fate, FateEnd } from '../features/fate'
 import type { GalaxyModel } from '../save/format'
 import type { FeedRecord } from './feed'
+import type { MigrationReport } from '../engine/restoreTolerant'
 
 export type Epoch = 'singularity' | 'inflation' | 'cosmos'
 
@@ -75,6 +76,7 @@ export interface HostSaveState {
 export interface ResumeState {
   snapshot: Snapshot
   host: HostSaveState
+  tolerant?: boolean
 }
 
 export interface WorkerSave {
@@ -94,7 +96,7 @@ export type ToWorker =
   | { type: 'autosave'; ms: number }
 
 export type FromWorker =
-  | { type: 'ready'; seed: number; resumed: boolean }
+  | { type: 'ready'; seed: number; resumed: boolean; migrated: MigrationReport | null }
   | { type: 'frame'; frame: FrameData; events: SimEvent[]; stats: FrameStats }
   | { type: 'saved'; save: WorkerSave }
   | { type: 'resumeFailed'; reason: string }

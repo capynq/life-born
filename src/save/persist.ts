@@ -4,7 +4,7 @@ import type { FeedRecord } from '../worker/feed'
 import type { FrameData, WorkerSave } from '../worker/protocol'
 import { emptyTally, tallyRecords, type AwayTally } from './away'
 import { commitSave, forgetAll, type KeyValueStorage, type SaveStore } from './db'
-import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type UniverseOptions } from './format'
+import { RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type PageState, type SaveRecord, type SaveSummary, type UniverseOptions } from './format'
 
 export const RESUME_FAILED_KEY = 'lifeborn.resumeFailed'
 export const SAVE_INTERVAL_MS = 15000
@@ -193,6 +193,7 @@ export function buildRecord(input: RecordInput): SaveRecord {
     steps: save.steps,
     format: SAVE_FORMAT,
     fingerprint: SIM_FINGERPRINT,
+    rules: RULES_VERSION,
     summary,
     snapshot: save.snapshot,
     host: save.host,

@@ -43,7 +43,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
   for (const message of buffered.splice(0)) {
     created.handle(message)
   }
-  post({ type: 'ready', seed: init.seed, resumed: init.resume !== undefined })
+  post({ type: 'ready', seed: init.seed, resumed: init.resume !== undefined, migrated: created.migrated })
   startTickLoop(
     created,
     ({ frame, events, stats }) => {

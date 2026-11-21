@@ -20,6 +20,7 @@ export const SAVE_FORMAT = 1
 export const DEFAULT_GOLDEN = '4ea2da4215108dfe'
 export const HALOS_OFF_GOLDEN = 'ce3fdfd8fccc515c'
 export const SIM_FINGERPRINT = `${DEFAULT_GOLDEN}.${HALOS_OFF_GOLDEN}`
+export const RULES_VERSION = 1
 
 export type GalaxyModel = 'classic' | 'a'
 
@@ -96,12 +97,13 @@ export interface SaveIndexEntry {
   steps: number
   format: number
   fingerprint: string
+  rules?: number
   summary: SaveSummary
 }
 
 export function entryOf(record: SaveRecord): SaveIndexEntry {
-  const { key, seed, options, savedAt, steps, format, fingerprint, summary } = record
-  return { key, seed, options, savedAt, steps, format, fingerprint, summary }
+  const { key, seed, options, savedAt, steps, format, fingerprint, rules, summary } = record
+  return { key, seed, options, savedAt, steps, format, fingerprint, rules, summary }
 }
 
 export type SavedRef =
@@ -133,4 +135,5 @@ export interface SaveRecord extends SaveIndexEntry {
   page: PageState
 }
 
-export const migrations: Record<number, (old: unknown) => unknown> = {}
+/* Keyed by the rules version a save was written under: migrations[v] upgrades a record from v to v + 1. Saves without a rules field count as version 0. */
+export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {}

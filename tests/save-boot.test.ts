@@ -56,9 +56,18 @@ describe('save boot offers', () => {
     expect(saveOffer('?seed=2&cosmos=0', index, DEFAULTS)).toEqual(legacy)
   })
 
-  test('a save with another fingerprint or format is not loadable', () => {
+  test('a save with another fingerprint still loads, but another format does not', () => {
     expect(isLoadable(entryFor(2, 1))).toBe(true)
-    expect(isLoadable(entryFor(2, 1, DEFAULTS, { fingerprint: 'another-build' }))).toBe(false)
+    expect(isLoadable(entryFor(2, 1, DEFAULTS, { fingerprint: 'another-build' }))).toBe(true)
     expect(isLoadable(entryFor(2, 1, DEFAULTS, { format: SAVE_FORMAT + 1 }))).toBe(false)
+  })
+
+  test('an explicit seed still finds a save made under older default options', () => {
+    const olderDefaults: UniverseOptions = { ...DEFAULTS, halos: !DEFAULTS.halos }
+    const older = entryFor(2, 5, olderDefaults)
+    expect(saveOffer('?seed=2', [older], DEFAULTS)).toEqual(older)
+    expect(saveOffer('?seed=2&halos=' + (olderDefaults.halos ? '1' : '0'), [older], DEFAULTS)).toEqual(older)
+    expect(saveOffer('?seed=2&halos=' + (DEFAULTS.halos ? '1' : '0'), [older], DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&cosmos=0', [entryFor(2, 5)], DEFAULTS)).toBeNull()
   })
 })

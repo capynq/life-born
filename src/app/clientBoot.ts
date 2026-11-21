@@ -1,6 +1,7 @@
 import { maxHelperCount } from '../sim/gravityPool'
 import type { BootPlan } from '../save/boot'
 import type { UniverseOptions } from '../save/format'
+import { isOlderUniverse } from '../save/migrate'
 import { rememberResumeFailure } from '../save/persist'
 import { parseThreads } from '../ui/params'
 import { SimClient } from '../worker/client'
@@ -21,9 +22,12 @@ export function startClient(seed: number, options: UniverseOptions, plan: BootPl
     cosmos: options.cosmos,
     fate: options.fate,
     galaxy: options.galaxy,
-    resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host } : undefined,
+    resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host, tolerant: isOlderUniverse(plan.record) } : undefined,
     autosaveMs,
   })
+  client.onMigrated = (report) => {
+    console.info(`Life-Born: the saved universe was carried to the current rules (${JSON.stringify(report)})`)
+  }
   client.onResumeFailed = (reason) => {
     console.warn(`Life-Born: could not resume the saved universe (${reason}); beginning it again`)
     rememberResumeFailure({ seed, options })

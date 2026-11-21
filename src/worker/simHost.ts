@@ -3,6 +3,7 @@ import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
 import type { GalaxyModel } from '../save/format'
 import { Region } from '../engine/region'
+import { tolerateSnapshot, type MigrationReport } from '../engine/restoreTolerant'
 import type { SimEvent } from '../engine/events'
 import { AutoGravity } from '../sim/autoGravity'
 import { MAX_SPEED } from '../speedLadder'
@@ -88,6 +89,7 @@ export class SimHost {
   private readonly pool: FrameData[] = []
   private readonly jetLastAt = new Map<number, number>()
   private readonly windLastAt = new Map<number, number>()
+  migrated: MigrationReport | null = null
   saveRequested = false
   autosaveMs = 0
   private lastSaveAt = Number.NEGATIVE_INFINITY
@@ -124,11 +126,18 @@ export class SimHost {
 
   private restoreFrom(resume: ResumeState): void {
     const expected = Object.keys(this.region.snapshot().components).sort()
-    const given = Object.keys(resume.snapshot.components).sort()
-    if (expected.join() !== given.join()) {
-      throw new Error(`save feature components [${given.join(', ')}] differ from this universe [${expected.join(', ')}]`)
+    let snapshot = resume.snapshot
+    if (resume.tolerant === true) {
+      const tolerated = tolerateSnapshot(resume.snapshot, { components: expected, hasCommand: (type) => this.region.hasCommand(type) })
+      snapshot = tolerated.snapshot
+      this.migrated = tolerated.report
+    } else {
+      const given = Object.keys(resume.snapshot.components).sort()
+      if (expected.join() !== given.join()) {
+        throw new Error(`save feature components [${given.join(', ')}] differ from this universe [${expected.join(', ')}]`)
+      }
     }
-    this.region.restore(resume.snapshot)
+    this.region.restore(snapshot)
     for (const [id, at] of resume.host.jetLastAt) {
       this.jetLastAt.set(id, at)
     }

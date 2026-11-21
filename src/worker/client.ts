@@ -1,6 +1,7 @@
 import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
+import type { MigrationReport } from '../engine/restoreTolerant'
 import type { Fate } from '../features/fate'
 import type { GalaxyModel } from '../save/format'
 import { FeedQueue, type FeedRecord } from './feed'
@@ -112,6 +113,7 @@ export class SimClient {
   onFeed: ((records: readonly FeedRecord[]) => void) | null = null
   onSave: ((save: WorkerSave) => void) | null = null
   onResumeFailed: ((reason: string) => void) | null = null
+  onMigrated: ((report: MigrationReport) => void) | null = null
 
   private readonly transport: Transport
   private readonly queuedEvents: SimEvent[] = []
@@ -174,6 +176,9 @@ export class SimClient {
         this.onResumeFailed?.(message.reason)
         return
       case 'ready':
+        if (message.migrated !== null) {
+          this.onMigrated?.(message.migrated)
+        }
         return
     }
   }

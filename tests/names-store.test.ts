@@ -60,10 +60,10 @@ function savedWith(fingerprint: string): SavedNames {
 }
 
 describe('save format and names store', () => {
-  test('a different fingerprint discards saved names', () => {
+  test('saved names survive a fingerprint change', () => {
     const storage = memoryStorage()
     saveSavedNames(storage, 'lifeborn.names.test', savedWith('stale'))
-    expect(loadSavedNames(storage, 'lifeborn.names.test')).toBeUndefined()
+    expect(loadSavedNames(storage, 'lifeborn.names.test')?.given).toEqual([[4, 'Lighthouse', false]])
 
     saveSavedNames(storage, 'lifeborn.names.test', savedWith(SIM_FINGERPRINT))
     expect(loadSavedNames(storage, 'lifeborn.names.test')?.given).toEqual([[4, 'Lighthouse', false]])
@@ -82,8 +82,8 @@ describe('save format and names store', () => {
       hostOfSystem: () => undefined,
       massOf: () => undefined,
     })
-    expect(stale.recordOfBody(4)?.given).toBeUndefined()
-    expect(stale.recordOfBody(4)?.auto).toBe(fresh.recordOfBody(4)?.auto)
+    expect(stale.recordOfBody(4)?.given).toBe('Lighthouse')
+    expect(fresh.recordOfBody(4)?.given).toBeUndefined()
   })
 
   test('a corrupt or unknown saved entry is ignored', () => {

@@ -187,6 +187,10 @@ export class Region {
     this.accelDirty = true
   }
 
+  hasCommand(type: string): boolean {
+    return this.commandHandlers.has(type)
+  }
+
   enqueue(command: Command): void {
     this.pending.push({ step: this.steps, command })
   }

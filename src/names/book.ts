@@ -17,7 +17,7 @@ export class NameBook {
 
   constructor(seed: number, saved?: SavedNames) {
     this.s = createBookState(seed)
-    if (saved === undefined || saved.v !== SAVE_V || saved.fingerprint !== SIM_FINGERPRINT) {
+    if (saved === undefined || saved.v !== SAVE_V) {
       return
     }
     for (const name of saved.everGiven) {

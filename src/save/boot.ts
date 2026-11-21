@@ -1,6 +1,6 @@
 import { BINARY, COSMOS_BY_DEFAULT, HALOS, SMBH, STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import { parseBhRule, parseBinaries, parseBirthMass, parseCosmos, parseEnvelope, parseFate, parseGalaxy, parseHalos, parseParams, parseQuasar, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
-import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
+import { SAVE_FORMAT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
 
 export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord }
 
@@ -55,10 +55,15 @@ export function saveOffer(search: string, index: readonly SaveIndexEntry[], defa
   if (Number.isNaN(params.seed)) {
     return newest(index)
   }
-  const key = universeKey(params.seed, optionsFromSearch(search, defaults))
-  return index.find((entry) => entry.key === key) ?? null
+  const options = optionsFromSearch(search, defaults)
+  const key = universeKey(params.seed, options)
+  const exact = index.find((entry) => entry.key === key)
+  if (exact !== undefined) {
+    return exact
+  }
+  return newest(index.filter((entry) => entry.seed === params.seed && universeKey(params.seed, optionsFromSearch(search, entry.options)) === entry.key))
 }
 
 export function isLoadable(entry: SaveIndexEntry): boolean {
-  return entry.format === SAVE_FORMAT && entry.fingerprint === SIM_FINGERPRINT
+  return entry.format === SAVE_FORMAT
 }

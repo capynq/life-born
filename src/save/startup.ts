@@ -4,6 +4,7 @@ import { showWelcome, type WelcomeView } from '../ui/welcome'
 import { awayNote } from './away'
 import { configUniverseDefaults, isLoadable, optionsFromSearch, saveOffer, type BootPlan } from './boot'
 import { openSaveStore, readIndex, type SaveStore } from './db'
+import { isOlderUniverse, upgradeRecord } from './migrate'
 import { isReadableRecord, localIndexStorage, readLeftAt, storiesSince, takeResumeFailure } from './persist'
 
 export interface StartEnv {
@@ -17,6 +18,7 @@ const RANDOM_SEED_RANGE = 4294967296
 const MAX_SEED = 4294967295
 const LABS: readonly string[] = ['bench', 'profile', 'gravity', 'stellar', 'systems', 'planets']
 const RESUME_FAILED_NOTICE = 'That saved universe could not be resumed · it began again from the same seed'
+const OLDER_RULES_NOTE = 'This universe was saved by an older version of Life-Born and continues under the current rules.'
 
 export function randomSeed(): number {
   return (Math.random() * RANDOM_SEED_RANGE) >>> 0
@@ -87,7 +89,8 @@ export async function bootSaves(start: StartFn): Promise<void> {
   const stored = loadable && store !== null ? await store.get(offer.key).catch(() => undefined) : undefined
   const record = stored !== undefined && isReadableRecord(stored) ? stored : undefined
   if (loadable && record !== undefined) {
-    const note = awayNote({
+    const upgraded = upgradeRecord(record).record
+    const away = awayNote({
       nowMs: Date.now(),
       savedAt: record.savedAt,
       leftAt: readLeftAt(offer.key),
@@ -96,17 +99,16 @@ export async function bootSaves(start: StartFn): Promise<void> {
       stories: storiesSince(record.page.names, record.page.lastSeen.simTime),
       savedSpeed: record.page.view.speed,
     })
-    const choice = await showWelcome(uiRoot(), { heading: note.heading, lines: note.lines, canContinue: true, seed: offer.seed })
+    const lines = isOlderUniverse(record) ? [...away.lines, OLDER_RULES_NOTE] : away.lines
+    const choice = await showWelcome(uiRoot(), { heading: away.heading, lines, canContinue: true, seed: offer.seed })
     if (choice === 'continue') {
-      start({ kind: 'resume', record }, { store, notice: noticeOf(notes, null) })
+      start({ kind: 'resume', record: upgraded }, { store, notice: noticeOf(notes, null) })
       return
     }
     start({ kind: 'fresh', seed: randomSeed(), options }, { store, notice: noticeOf(notes, null) })
     return
   }
-  const lines = loadable
-    ? ['This saved universe could not be read.']
-    : ['This universe was made by an earlier version of Life-Born and cannot be reopened.']
+  const lines = loadable ? ['This saved universe could not be read.'] : ['This saved universe is in a format this version of Life-Born cannot read.']
   const view: WelcomeView = { heading: 'Welcome back', lines, canContinue: false, seed: offer.seed }
   const choice = await showWelcome(uiRoot(), view)
   if (choice === 'again') {

@@ -1,4 +1,3 @@
-import { SIM_FINGERPRINT } from '../save/format'
 import type { SavedNames } from './book'
 
 export interface NameStorage {
@@ -41,7 +40,7 @@ export function loadSavedNames(storage: NameStorage, key: string): SavedNames | 
   } catch {
     return undefined
   }
-  if (!isSavedNames(parsed) || parsed.fingerprint !== SIM_FINGERPRINT) {
+  if (!isSavedNames(parsed)) {
     return undefined
   }
   return parsed
