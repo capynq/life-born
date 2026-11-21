@@ -1,5 +1,6 @@
 import { ART_SCALE } from '../config'
 import { BANG_FLASH_PEAK, FIRST_LIGHT_RADIUS_PX, FIRST_LIGHT_RGB, firstLightAlpha, type FirstLightPose, type OpeningLook } from './opening'
+import { glowFalloff, type GlowOrigin } from './bangGlow'
 import type { Camera } from './camera'
 import type { CloudLayer } from './cloudLayer'
 import type { Framebuffer } from './framebuffer'
@@ -8,9 +9,9 @@ import { edgeCrossing, EDGE_INSET_PX, type EdgeCrossing } from './pairs'
 import { fadeSet, frameHash, stepIndex } from './sceneMath'
 
 const FIRST_LIGHT_STAR_EMIT = 2
+const FLASH_EDGE_SHADE = 1.25
 const HOT_RAMP: readonly number[] = [C.starYellow, C.starOrange, C.starRed, C.starDeepRed, C.maroon, C.void]
 const BANG_FLASH_RAMP: readonly number[] = [C.starPale, C.starYellow, C.starOrange]
-const SOLID_COVER = 0.5
 const FLASH_SOLID_MIN = 0.5
 const FIRST_LIGHT_CHEVRON_PX = 18
 const FIRST_LIGHT_CHEVRON_MIN_ALPHA = 0.3
@@ -42,28 +43,28 @@ export function drawFirstLight(fb: Framebuffer, camera: Camera, pose: FirstLight
   fb.emit(px, py, C.starPale, alpha * FIRST_LIGHT_STAR_EMIT)
 }
 
-export function drawHotFallback(fb: Framebuffer, look: OpeningLook, grain: number): void {
+export function drawHotFallback(fb: Framebuffer, look: OpeningLook, grain: number, origin: GlowOrigin): void {
   if (look.hot.a <= 0) {
     return
   }
-  const coverage = look.hot.a
   for (let y = 0; y < fb.height; y++) {
     for (let x = 0; x < fb.width; x++) {
-      if (coverage >= SOLID_COVER || coverage > frameHash(x, y, grain)) {
+      const coverage = look.hot.a * glowFalloff(x, y, fb.width, fb.height, origin)
+      if (coverage > frameHash(x, y, grain)) {
         fb.set(x, y, stepIndex(HOT_RAMP, look.cool, x, y, grain))
       }
     }
   }
 }
 
-export function drawBangFlash(fb: Framebuffer, alpha: number, grain: number): void {
+export function drawBangFlash(fb: Framebuffer, alpha: number, grain: number, origin: GlowOrigin): void {
   if (alpha < BANG_FLASH_PEAK * FLASH_SOLID_MIN) {
     return
   }
-  const t = 1 - alpha / BANG_FLASH_PEAK
   for (let y = 0; y < fb.height; y++) {
     for (let x = 0; x < fb.width; x++) {
-      fb.set(x, y, stepIndex(BANG_FLASH_RAMP, t, x, y, grain))
+      const falloff = glowFalloff(x, y, fb.width, fb.height, origin)
+      fb.set(x, y, stepIndex(BANG_FLASH_RAMP, 1 - alpha / BANG_FLASH_PEAK + (1 - falloff) * FLASH_EDGE_SHADE, x, y, grain))
     }
   }
 }

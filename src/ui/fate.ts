@@ -13,9 +13,9 @@ export type PageEnd = FateEnd | 'freeze'
 
 export const FATE_CHOICES: readonly FateChoice[] = [
   { fate: 'lambda', label: 'Realistic', tip: 'Expansion keeps speeding up forever, so the universe never ends.' },
-  { fate: 'freeze', label: 'Freeze', tip: 'Expansion slows but never stops, so the universe thins into cold dark and goes quiet after about 65 minutes.' },
-  { fate: 'crunch', label: 'Crunch', tip: 'Expansion stops after about 30 minutes, and everything falls back together at 60.' },
-  { fate: 'rip', label: 'Rip', tip: 'Expansion tears galaxies apart near 65 minutes, then star systems, then everything.' },
+  { fate: 'freeze', label: 'Freeze', tip: 'Expansion slows but never stops, so the universe thins into cold dark and goes quiet.' },
+  { fate: 'crunch', label: 'Crunch', tip: 'Expansion stops, and then everything falls back together.' },
+  { fate: 'rip', label: 'Rip', tip: 'Expansion tears galaxies apart, then star systems, then everything.' },
 ]
 
 export const RIP_BORDER_FADE_MS = 3000

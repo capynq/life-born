@@ -4,7 +4,7 @@ import { say, type Message } from '../ui/messages'
 import type { FirstKind } from '../ui/milestones'
 import type { HintLine } from '../ui/onboarding'
 
-export const COOL_S = 12
+export const COOL_S = 9
 const BANG_FLASH_S = 3
 const BANG_FLASH_RISE_S = 0.3
 export const BANG_FLASH_PEAK = 0.25
@@ -175,7 +175,7 @@ export function shiftedTint(rgb: readonly number[], distance: number, hubble: nu
   return hubble < 0 ? bluened(rgb, amount) : reddened(rgb, amount)
 }
 
-function lattice(ix: number, iy: number): number {
+export function lattice(ix: number, iy: number): number {
   let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263)
   h = Math.imul(h ^ (h >>> 13), 1274126177)
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295 * 2 - 1

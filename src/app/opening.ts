@@ -8,9 +8,10 @@ import { takeCensus } from '../ui/census'
 import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, restartSearch, type FateBeat, type PageEnd } from '../ui/fate'
 import { FateClock } from '../ui/fateClock'
 import { FatePicker, showFateEnd } from '../ui/fatePanels'
+import { FirstLightSkipView } from '../ui/firstLightSkipView'
+import { FirstLightSkip } from './firstLightSkip'
 import { MessagePacer } from '../ui/messagePacer'
 import { withSeed } from '../ui/params'
-import type { TipLayer } from '../ui/tooltip'
 import { countPlanets } from '../systems'
 import { FinaleController } from './finaleController'
 import { pageEndOf } from './finaleTiming'
@@ -21,7 +22,6 @@ const FIRST_LIGHT_ZOOM_IN = 1.25
 
 export interface OpeningDeps {
   ui: HTMLElement
-  tips: TipLayer
   cosmos: boolean
   fate: Fate
   seed: number
@@ -37,6 +37,7 @@ export class Opening {
   readonly director: FateDirector
   readonly end: FateEndLatch
   readonly picker: FatePicker | null
+  private readonly skip: { ctl: FirstLightSkip; view: FirstLightSkipView } | null
   readonly finale: FinaleController
   private readonly deps: OpeningDeps
   private readonly pacer: MessagePacer
@@ -45,10 +46,11 @@ export class Opening {
   constructor(deps: OpeningDeps) {
     this.deps = deps
     this.picker = deps.cosmos
-      ? new FatePicker(deps.ui, deps.fate, deps.tips, (chosen) => {
+      ? new FatePicker(deps.ui, deps.fate, (chosen) => {
           reloadWith(fateSearch(location.search, chosen))
         })
       : null
+    this.skip = deps.cosmos ? this.skipOffer() : null
     this.director = new FateDirector(deps.fate)
     this.end = new FateEndLatch()
     this.finale = new FinaleController(deps.fate, deps.port, new FateClock(deps.clock))
@@ -61,6 +63,12 @@ export class Opening {
 
   get busy(): boolean {
     return this.end.isOpen || this.finale.busy
+  }
+
+  darkAgesStep(darkAges: boolean, t: number | null): void {
+    if (this.skip !== null) {
+      this.skip.view.show(this.skip.ctl.step(darkAges, t))
+    }
   }
 
   flyToMark = (): void => {
@@ -100,6 +108,20 @@ export class Opening {
       this.showEnd(frame, end)
     }
     this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended })
+  }
+
+  private skipOffer(): { ctl: FirstLightSkip; view: FirstLightSkipView } {
+    const { port } = this.deps
+    const ctl = new FirstLightSkip({
+      speed: () => port.speed(),
+      rate: () => port.rate(),
+      setRate: (rate) => {
+        port.setRate(rate)
+      },
+    })
+    return { ctl, view: new FirstLightSkipView(this.deps.ui, () => {
+      ctl.begin()
+    }) }
   }
 
   private flyToFirstLight(x: number, y: number, time?: number): void {

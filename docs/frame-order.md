@@ -41,7 +41,7 @@ The order matters for three reasons:
 23. `DrawPhase.labels`: every tick. Updates system labels, galaxy labels, the edge markers (`GalaxyEdges.update`, off-screen galaxies, hidden before the bang, in a close-up and on the end screen), the galaxy finder rows (`GalaxyFinder.refresh`, while the list is open, every 500 ms), and planet-visibility and pair toasts.
 24. `DrawPhase.present`: every tick. Calls `presenter.present` with `opening.finale.look()`, the crunch bloom gain and the freeze tint (null outside a finale).
 25. `HudPhase.update`: every tick. Calls `updateHud` with the stats, counts and controls.
-26. `HudPhase.after`: every tick. Hints, title card, breadcrumb, milestones, fate picker visibility.
+26. `HudPhase.after`: every tick. Hints, title card, breadcrumb, milestones, fate picker visibility, and the dark-ages skip offer (`Opening.darkAgesStep`, which ends a skip at first light).
 27. `DirectorPhase.step`: every tick, last. Reads the gate (no frame, pre-bang, paused, a panel open, the close-up, the end screen, a finale in progress via `opening.busy`) and the follow state, then `IdleTour.tick`, which may start a tour flight. The flight is first applied by the next tick's camera step, as with any input between ticks.
 
 Then `FrameLoop.step` schedules the next tick.

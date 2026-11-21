@@ -99,13 +99,14 @@ export class SceneRenderer {
     const { fb } = this
     fb.clear(C.void)
     this.tintMarks.length = 0
+    const glowOrigin = { x: camera.worldToScreenX(0), y: camera.worldToScreenY(0) }
     const clouds = this.activeClouds()
     if (clouds !== null) {
       clouds.ensure(fb.width, fb.height)
       clouds.clear()
       clouds.setLevel(this.cloudLevel)
       if (state.opening !== undefined) {
-        clouds.setBackdrop(state.opening)
+        clouds.setBackdrop(state.opening, glowOrigin)
       }
     }
     this.starfield.draw(fb, camera, state.realTime)
@@ -163,8 +164,8 @@ export class SceneRenderer {
     if (clouds !== null) {
       clouds.finish()
     } else if (state.opening !== undefined) {
-      drawHotFallback(fb, state.opening, grain)
-      drawBangFlash(fb, state.opening.bangFlash, grain)
+      drawHotFallback(fb, state.opening, grain, glowOrigin)
+      drawBangFlash(fb, state.opening.bangFlash, grain, glowOrigin)
     }
     this.bloom.process(fb, 1)
     for (let k = 0; k < this.tintMarks.length; k += 2) {

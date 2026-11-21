@@ -1,33 +1,32 @@
 import type { Fate } from '../features/fate'
 import { element } from './dom'
 import { FATE_CHOICES, type FateEndView } from './fate'
-import { attachElementTip, type TipLayer } from './tooltip'
+import { FATE_HEADING, FATE_NOTE, fatePromise } from './fatePromise'
 
 export class FatePicker {
   private readonly root: HTMLDivElement
   private visible = true
 
-  constructor(parent: HTMLElement, current: Fate, tips: TipLayer, onChoose: (fate: Fate) => void) {
+  constructor(parent: HTMLElement, current: Fate, onChoose: (fate: Fate) => void) {
     this.root = element('div', 'fate-picker')
     this.root.setAttribute('role', 'group')
-    this.root.setAttribute('aria-label', 'Fate of the universe')
-    this.root.append(element('span', 'fate-label', 'Fate:'))
-    FATE_CHOICES.forEach((choice, index) => {
-      if (index > 0) {
-        this.root.append(element('span', 'fate-sep', '·'))
-      }
+    this.root.setAttribute('aria-labelledby', 'fate-heading')
+    const chosen = FATE_CHOICES.find((choice) => choice.fate === current) ?? FATE_CHOICES[0]
+    const options = element('div', 'fate-options')
+    for (const choice of FATE_CHOICES) {
       const button = element('button', 'fate-option', choice.label)
       button.type = 'button'
       button.setAttribute('aria-pressed', String(choice.fate === current))
-      button.dataset.tip = choice.tip
-      attachElementTip(tips, button)
       button.addEventListener('click', () => {
         if (choice.fate !== current) {
           onChoose(choice.fate)
         }
       })
-      this.root.append(button)
-    })
+      options.append(button)
+    }
+    const heading = element('div', 'fate-heading', FATE_HEADING)
+    heading.id = 'fate-heading'
+    this.root.append(heading, options, element('p', 'fate-gloss', chosen.tip), element('p', 'fate-promise', fatePromise(chosen.fate)), element('p', 'fate-note', FATE_NOTE))
     parent.append(this.root)
   }
 

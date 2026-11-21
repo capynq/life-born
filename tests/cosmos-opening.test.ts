@@ -66,7 +66,7 @@ describe('cosmos opening', () => {
     }
     const gold = at(1).hot
     expect(gold.r).toBeGreaterThan(0.9)
-    expect(gold.g).toBeGreaterThan(0.8)
+    expect(gold.g).toBeGreaterThan(0.78)
     expect(gold.b).toBeGreaterThan(0.5)
     const orange = at(0.35 * COOL_S).hot
     expect(orange.g).toBeGreaterThan(0.4)
@@ -84,18 +84,17 @@ describe('cosmos opening', () => {
     expect(at(0).afterglow.a).toBe(0)
   })
 
-  test('the glow is uniform across the view (no centre) while it burns', () => {
+  test('the glow is brightest at the Singularity and falls off to the corners without going out', () => {
     const scene = new SceneRenderer(240, 160, 3)
-    scene.draw(view, camera(0.9), { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, opening: openingLook(2) })
-    const { backdrop, width, height } = scene.clouds
-    const cells = width * height
+    const cam = camera(0.9)
+    scene.draw(view, cam, { epoch: 'cosmos', time: 2, realTime: 1, showDarkMatter: false, opening: openingLook(2) })
+    const { backdrop, width } = scene.clouds
+    const alphaAt = (x: number, y: number) => backdrop[(y * width + x) * 4 + 3]
     expect(scene.clouds.hasBackdrop).toBe(true)
-    const alpha = backdrop[3]
-    for (let i = 0; i < cells; i++) {
-      expect(backdrop[i * 4 + 3]).toBe(alpha)
-      expect(backdrop[i * 4]).toBe(backdrop[0])
-    }
-    expect(alpha).toBeGreaterThan(200)
+    const centre = alphaAt(Math.round(cam.worldToScreenX(0) / 4), Math.round(cam.worldToScreenY(0) / 4))
+    const corner = alphaAt(0, 0)
+    expect(centre).toBeGreaterThan(corner)
+    expect(corner).toBeGreaterThan(120)
   })
 
   test('Nebulae Off shows a dithered glow at the bang, with no haze layer', () => {
@@ -268,8 +267,8 @@ describe('cosmos opening', () => {
       }
       return out
     }
-    expect([...diffs(at(0.25))]).toEqual([24])
-    expect([...diffs(at(0.125))]).toEqual([23])
+    expect([...diffs(at(0.25))].sort()).toEqual([23, 24])
+    expect([...diffs(at(0.125))].sort()).toEqual([22, 23])
     expect([...diffs(at(0.1))]).toEqual([])
   })
 

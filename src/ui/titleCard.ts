@@ -4,6 +4,7 @@ export interface TitleBeat {
   title: string
   sub: string
   first: boolean
+  bang?: boolean
 }
 
 export const TITLE_FADE_IN_MS = 400
@@ -13,8 +14,8 @@ export const TITLE_TOTAL_MS = TITLE_FADE_IN_MS + TITLE_HOLD_MS + TITLE_FADE_OUT_
 export const TITLE_GAP_MS = 8000
 export const TITLE_QUEUE_MAX = 4
 
-export const BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'matter rushes outward', first: true }
-export const COSMOS_BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'space itself begins to stretch', first: true }
+export const BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'matter rushes outward', first: true, bang: true }
+export const COSMOS_BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'space itself begins to stretch', first: true, bang: true }
 export const FIRST_STAR: TitleBeat = { title: 'FIRST STAR', sub: 'a star ignites', first: true }
 export const FIRST_GALAXY: TitleBeat = { title: 'FIRST GALAXY', sub: 'matter gathers into a galaxy', first: true }
 export const FIRST_WORLD: TitleBeat = { title: 'FIRST HABITABLE WORLD', sub: 'a place where life could begin', first: true }
@@ -110,6 +111,7 @@ export class TitleCard {
     }
     setText(this.title, frame.beat.title)
     setText(this.sub, frame.beat.sub)
+    this.root.classList.toggle('title-card-bang', frame.beat.bang === true)
     this.root.style.opacity = String(frame.opacity)
     this.root.hidden = false
   }

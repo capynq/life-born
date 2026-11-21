@@ -12,6 +12,7 @@ import type { FateDirector, FateEndLatch } from '../../ui/fate'
 import type { FatePicker } from '../../ui/fatePanels'
 import type { Hints } from '../../ui/hints'
 import type { Hud } from '../../ui/hud'
+import type { Opening } from '../opening'
 import type { Milestones } from '../../ui/milestones'
 import type { Onboarding } from '../../ui/onboarding'
 import type { SpeedControl, SpeedLag } from '../../ui/speed'
@@ -25,6 +26,7 @@ import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
 
 export interface HudPhaseDeps {
+  opening: Opening
   client: SimClient
   hud: Hud
   hints: Hints
@@ -117,8 +119,8 @@ export class HudPhase {
   }
 
   after(c: TickContext): void {
-    const { hints, feed, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, flags, closeUp } = this.d
-    const { at, epoch, darkLine } = c
+    const { hints, feed, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, flags, closeUp, opening } = this.d
+    const { at, epoch, darkLine, frame } = c
     const quietOn = flags.quiet
     if (feed.isOpen) {
       milestones.markDone('log')
@@ -137,5 +139,6 @@ export class HudPhase {
     breadcrumb.update(breadcrumbParts(crumbSourceOf(crumbPort)))
     hints.show(quietOn ? null : (milestones.line ?? darkLine ?? onboarding.lineAt(at)))
     fatePicker?.setVisible(epoch === 'singularity')
+    opening.darkAgesStep(darkLine !== null, frame === null ? null : frame.epochTime)
   }
 }

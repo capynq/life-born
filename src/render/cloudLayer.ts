@@ -1,5 +1,6 @@
 import { blurPass } from './bloom'
 import { afterglowMottle, type OpeningLook, type Rgba } from './opening'
+import { glowFalloff, glowGrain, type GlowOrigin } from './bangGlow'
 
 export const CLOUD_SHIFT = 2
 export const CLOUD_FACTOR = 1 << CLOUD_SHIFT
@@ -57,6 +58,7 @@ export class CloudLayer {
   private hot: Rgba = NO_RGBA
   private afterglow: Rgba = NO_RGBA
   private mottle = 0
+  private glowOrigin: GlowOrigin = { x: 0, y: 0 }
   private glowDirty = false
   private absorbDirty = false
   private glow: Float32Array = new Float32Array(0)
@@ -102,10 +104,11 @@ export class CloudLayer {
     }
   }
 
-  setBackdrop(look: OpeningLook): void {
+  setBackdrop(look: OpeningLook, origin: GlowOrigin): void {
     this.hot = look.hot
     this.afterglow = look.afterglow
     this.mottle = look.mottle
+    this.glowOrigin = { x: origin.x / CLOUD_FACTOR, y: origin.y / CLOUD_FACTOR }
     this.backdropOn = true
   }
 
@@ -355,7 +358,7 @@ export class CloudLayer {
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const q = (y * w + x) * 4
-        const hotA = hot.a * gain
+        const hotA = hot.a * gain * glowFalloff(x, y, w, h, this.glowOrigin) * glowGrain(x, y)
         const afterA = after.a * gain * (1 + this.mottle * BACKDROP_MOTTLE * afterglowMottle(x, y, w, h))
         const total = hotA + afterA
         if (total <= 0) {

@@ -1,0 +1,34 @@
+import { element, setText } from './dom'
+import type { SkipView } from '../app/firstLightSkip'
+
+export const SKIP_LABEL = 'Skip to first light ›'
+export const SKIPPING_LABEL = 'Skipping to first light…'
+
+export class FirstLightSkipView {
+  private readonly root: HTMLDivElement
+  private readonly eta: HTMLSpanElement
+  private readonly button: HTMLButtonElement
+
+  constructor(parent: HTMLElement, onBegin: () => void) {
+    this.root = element('div', 'dark-skip')
+    this.root.hidden = true
+    this.eta = element('span', 'dark-skip-eta')
+    this.button = element('button', 'dark-skip-btn', SKIP_LABEL)
+    this.button.type = 'button'
+    this.button.addEventListener('click', () => {
+      onBegin()
+    })
+    this.root.append(this.eta, this.button)
+    parent.append(this.root)
+  }
+
+  show(view: SkipView): void {
+    this.root.hidden = !view.visible
+    if (!view.visible) {
+      return
+    }
+    setText(this.eta, view.eta)
+    setText(this.button, view.skipping ? SKIPPING_LABEL : SKIP_LABEL)
+    this.button.disabled = view.skipping
+  }
+}

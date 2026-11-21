@@ -129,7 +129,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   const fate = options.fate
   const opening = new Opening({
     ui,
-    tips,
     cosmos,
     fate,
     seed: params.seed,

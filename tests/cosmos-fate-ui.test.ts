@@ -222,7 +222,7 @@ describe('big bang flash', () => {
         changed.add(flash[i])
       }
     }
-    expect([...changed]).toEqual([24])
+    expect([...changed].sort()).toEqual([23, 24])
   })
 
   test('emitting a colour adds it, scaled by strength, to the pixel', () => {
