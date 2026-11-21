@@ -1,4 +1,5 @@
 import type { Morphology } from '../galaxies/morphology'
+import type { FocusTarget } from './feedTypes'
 
 const MORPH_PHRASE: Record<Morphology, string> = {
   DISC: 'a disc galaxy',
@@ -56,6 +57,7 @@ export const MESSAGE_TEXT = {
   gasRoom: (n: number) => `Room for gas clouds grows to ${n}`,
   gasRoomBurst: (n: number) => `Room for gas clouds grows ${n} times`,
   galaxyForms: (name: string) => `A galaxy forms · ${name}`,
+  firstGalaxies: (name: string, more: number) => `The first galaxies form · ${name} and ${more} more`,
   galaxyMerging: (into: string, absorbed: string) => `${into} and ${absorbed} merge`,
   galaxyAbsorbs: (into: string) => `${into} absorbs a small group`,
   galaxyDispersed: (name: string) => `${name} disperses`,
@@ -119,6 +121,8 @@ export type MessageKey = keyof typeof MESSAGE_TEXT
 export interface Message {
   key: MessageKey
   text: string
+  featured?: boolean
+  where?: FocusTarget
 }
 
 export function say<K extends MessageKey>(key: K, ...args: Parameters<(typeof MESSAGE_TEXT)[K]>): Message {

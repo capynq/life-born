@@ -4,7 +4,7 @@ import { hostsSystem, systemReachWorld, visibleSpec, type SystemSpec } from '../
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { habitabilityLight } from './planetOverlay'
-import { drawSystemFront, placeLabels, type SystemLabel, type SystemVisibility } from './planets'
+import { drawSystemFront, placeLabels, type SystemAnchor, type SystemLabel, type SystemVisibility } from './planets'
 import { edgeCrossing, EDGE_INSET_PX, pairPoints, type PairEdgeMark } from './pairs'
 import { clampToFree, type BoxRect } from './edgeClamp'
 import type { Camera } from './camera'
@@ -31,6 +31,9 @@ export function collectSystems(
   visibility.systemVisible = false
   visibility.habitableVisible = false
   visibility.lavaVisible = false
+  visibility.systemAt = undefined
+  visibility.habitableAt = undefined
+  visibility.lavaAt = undefined
   if (alpha <= 0) {
     return
   }
@@ -59,13 +62,27 @@ export function collectSystems(
     }
     const mass = view.mass ? view.mass[i] : ACCRETION.starMass
     const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
-    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, mass, pair)
+    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, mass, pair, view.x[i], view.y[i])
   }
   let withPlanets = false
   for (let k = 0; k < roster.count; k++) {
     withPlanets = withPlanets || roster.slots[k].spec.planets.length > 0
   }
   visibility.systemVisible = withPlanets && alpha >= 0.5
+  visibility.systemAt = firstWithPlanets(roster)
+}
+
+function anchorOf(slot: ActiveSystem): SystemAnchor {
+  return { starId: slot.id, x: slot.wx, y: slot.wy }
+}
+
+function firstWithPlanets(roster: SystemRoster): SystemAnchor | undefined {
+  for (let k = 0; k < roster.count; k++) {
+    if (roster.slots[k].spec.planets.length > 0) {
+      return anchorOf(roster.slots[k])
+    }
+  }
+  return undefined
 }
 
 function offerSystem(
@@ -80,6 +97,8 @@ function offerSystem(
   full: SystemSpec,
   mass: number,
   pair: PairDisplay | null,
+  wx: number,
+  wy: number,
 ): void {
   const slots = roster.slots
   if (roster.count === SYSTEM_DRAW_CAP && dist >= slots[SYSTEM_DRAW_CAP - 1].dist) {
@@ -97,6 +116,8 @@ function offerSystem(
   slots[k] = slot
   slot.index = index
   slot.id = id
+  slot.wx = wx
+  slot.wy = wy
   slot.sysId = sysId
   slot.sx = sx
   slot.sy = sy
@@ -128,6 +149,8 @@ export function drawSystemFronts(
     }
     const named = isLabelled && nameSystem !== null ? nameSystem(sys.sysId, sys.id) : null
     const spec = named === null ? sys.spec : namedVisible(sys.spec, sys.full, named)
+    const lavaBefore = visibility.lavaVisible
+    const habitableBefore = visibility.habitableVisible
     drawSystemFront(fb, sys.sx, sys.sy, camera.zoom, spec, sys.light, state.systemTime ?? 0, alpha * focusDimFor(sys.id, state.focusStarId), {
       emissive: true,
       labels: isLabelled ? roster.labels : null,
@@ -136,6 +159,12 @@ export function drawSystemFronts(
       pair: sys.pair,
       skipPlanet: state.close !== undefined && sys.id === state.close.starId ? state.close.planetIndex : undefined,
     })
+    if (!lavaBefore && visibility.lavaVisible) {
+      visibility.lavaAt = anchorOf(sys)
+    }
+    if (!habitableBefore && visibility.habitableVisible) {
+      visibility.habitableAt = anchorOf(sys)
+    }
   }
   return labelled && roster.labels.length > 0 ? placeLabels(roster.labels) : []
 }

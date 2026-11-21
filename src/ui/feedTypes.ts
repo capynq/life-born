@@ -85,6 +85,7 @@ export interface FeedWorld {
   systemHabitable(sysId: number): boolean
   galaxyAt(uid: number): { x: number; y: number } | undefined
   galaxyUid(name: string): number | undefined
+  galaxyBornAt?(uid: number): number | undefined
   designation(starId: number): string
   planetName(starId: number, index: number): string
   haloName(uid: number): string | undefined
@@ -109,6 +110,8 @@ export interface FeedDraft {
   loss?: boolean | undefined
   source: FeedSource
 }
+
+export type FocusTarget = Pick<FeedDraft, 'subject' | 'x' | 'y' | 'time'> & { lastX?: number | undefined; lastY?: number | undefined; lastT?: number | undefined }
 
 export interface FeedEntry extends FeedDraft {
   id: number

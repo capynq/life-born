@@ -86,6 +86,7 @@ export class EdgeMarkers {
       node.top = top
       node.button.style.top = `${top}px`
     }
+    node.button.classList.toggle('is-hot', slot.hot)
     if (slot.angle !== node.angle) {
       node.angle = slot.angle
       node.button.style.setProperty('--edge-angle', `${slot.angle}deg`)

@@ -4,12 +4,16 @@ export interface CensusSource {
   count: number
   kind: ArrayLike<number>
   flags?: ArrayLike<number>
+  id?: ArrayLike<number>
+  x?: ArrayLike<number>
+  y?: ArrayLike<number>
 }
 
 export interface Census {
   stars: number
   remnants: number
   giant: boolean
+  giantAt?: { starId: number; x: number; y: number }
 }
 
 export function takeCensus(source: CensusSource | null): Census {
@@ -23,6 +27,9 @@ export function takeCensus(source: CensusSource | null): Census {
       census.stars++
       if (source.flags && (source.flags[i] & Flag.Giant) !== 0) {
         census.giant = true
+        if (census.giantAt === undefined && source.id && source.x && source.y) {
+          census.giantAt = { starId: source.id[i], x: source.x[i], y: source.y[i] }
+        }
       }
     } else if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {
       census.remnants++

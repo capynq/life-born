@@ -26,19 +26,54 @@ export interface NextWorldDeps {
   now: () => number
 }
 
+function nearestOf(candidates: readonly WorldCandidate[], x: number, y: number): WorldCandidate | null {
+  let best: WorldCandidate | null = null
+  let bestD = Number.POSITIVE_INFINITY
+  for (const c of candidates) {
+    const d = Math.hypot(c.x - x, c.y - y)
+    if (d < bestD) {
+      best = c
+      bestD = d
+    }
+  }
+  return best
+}
+
 /* The Next world key: pick the nearest habitable world not visited yet and fly there, keeping the dive depth, then say so on arrival if it has stopped being habitable on the way. */
 export class NextWorld {
   private readonly cycle = new WorldCycle()
   private readonly candidates: WorldCandidate[] = []
   private pending: CloseBody | null = null
+  private first: CloseBody | null = null
   private readonly d: NextWorldDeps
 
   constructor(deps: NextWorldDeps) {
     this.d = deps
   }
 
+  noteFirst(): void {
+    const frame = this.d.client.latest
+    if (this.first !== null || !frame || frame.epoch !== 'cosmos') {
+      return
+    }
+    const near = nearestOf(this.candidatesOf(frame), this.d.camera.x, this.d.camera.y)
+    if (near !== null) {
+      this.first = { starId: near.id, planetIndex: near.bestIndex, moonIndex: null }
+    }
+  }
+
+  visitFirst(): void {
+    const first = this.first
+    const frame = this.d.client.latest
+    if (first !== null && frame && frame.epoch === 'cosmos' && this.candidatesOf(frame).some((c) => c.id === first.starId && c.bestIndex === first.planetIndex)) {
+      this.fly(first)
+      return
+    }
+    this.go()
+  }
+
   go(): void {
-    const { client, toasts, closeUp, cam, selector, lookup } = this.d
+    const { client, toasts } = this.d
     const frame = client.latest
     if (!frame || frame.epoch !== 'cosmos') {
       toasts.hint(NO_HABITABLE_WORLDS)
@@ -50,13 +85,17 @@ export class NextWorld {
       toasts.hint(candidates.length > 0 ? ONLY_HABITABLE_WORLD : NO_HABITABLE_NOW)
       return
     }
-    const world: CloseBody = { starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null }
+    this.fly({ starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null })
+  }
+
+  private fly(world: CloseBody): void {
+    const { closeUp, cam, selector, lookup } = this.d
     this.pending = world
     if (closeUp.travelTo(world)) {
       return
     }
     const from = cam.attachedNow()
-    selector.selectPlanet(pick.id, pick.bestIndex, lookup.systemAround(pick.id).planets[pick.bestIndex].name)
+    selector.selectPlanet(world.starId, world.planetIndex, lookup.systemAround(world.starId).planets[world.planetIndex].name)
     cam.back.rememberOnce()
     cam.startFlight({ from, to: { kind: 'body', body: world }, zoom: closeUp.targets.familyZoomOf(world), arrive: 'family', swap: null })
   }

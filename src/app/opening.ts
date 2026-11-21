@@ -12,6 +12,7 @@ import { FirstLightSkipView } from '../ui/firstLightSkipView'
 import { FirstLightSkip } from './firstLightSkip'
 import { MessagePacer } from '../ui/messagePacer'
 import { withSeed } from '../ui/params'
+import type { FirstKind } from '../ui/milestones'
 import { countPlanets } from '../systems'
 import { FinaleController } from './finaleController'
 import { pageEndOf } from './finaleTiming'
@@ -74,6 +75,19 @@ export class Opening {
   flyToMark = (): void => {
     if (this.firstLight !== null) {
       this.flyToFirstLight(this.firstLight.x, this.firstLight.y)
+    }
+  }
+
+  flyToFirst(kind: FirstKind): void {
+    if (kind === 'star') {
+      this.flyToMark()
+    } else if (kind === 'galaxy') {
+      const uid = this.deps.port.firstGalaxy()
+      if (uid !== null) {
+        this.deps.port.tourTo(uid)
+      }
+    } else if (kind === 'habitable') {
+      this.deps.port.visitWorld()
     }
   }
 

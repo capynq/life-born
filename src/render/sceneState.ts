@@ -45,6 +45,8 @@ export interface SceneState {
 export interface ActiveSystem {
   index: number
   id: number
+  wx: number
+  wy: number
   sysId: number
   sx: number
   sy: number

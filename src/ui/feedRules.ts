@@ -77,6 +77,7 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'pulsar',
   'stellarBlackHole',
   'galaxyForms',
+  'firstGalaxies',
   'galaxyMerging',
   'galaxyDispersed',
   'temperateHabitable',

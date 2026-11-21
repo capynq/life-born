@@ -66,6 +66,7 @@ export class HudPhase {
   update(c: TickContext): void {
     const { client, hud, controls, calendar, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory } = this.d
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
+    const established = galaxies.list.filter((g) => g.established !== false).length
     const showDarkMatter = flags.darkMatter
     const quietOn = flags.quiet
     updateHud({
@@ -75,7 +76,8 @@ export class HudPhase {
         moonCount,
         rogueCount,
         habitableCount: habitability.habitableTotal,
-        galaxyCount: galaxies.list.length,
+        galaxyCount: established,
+        galaxyForming: galaxies.list.length - established,
         time: c.sceneState.time,
         epoch,
         count: frame ? frame.count : 0,

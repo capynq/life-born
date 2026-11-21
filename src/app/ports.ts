@@ -7,7 +7,7 @@ import type { BookChange } from '../names/book'
 import type { CloseBody, Stop } from '../render/closeup'
 import type { Message } from '../ui/messages'
 import type { FrameData } from '../worker/protocol'
-import type { FeedEntry } from '../ui/feedPolicy'
+import type { FocusTarget } from '../ui/feedTypes'
 import type { GalaxyEvent } from '../galaxies/tracker'
 import type { ChronicleEntry } from '../galaxies/chronicle'
 
@@ -105,6 +105,8 @@ export interface OpeningPort extends FinalePort {
   log(messages: readonly Message[]): void
   requestSave(): void
   galaxyCount(): number
+  firstGalaxy(): number | null
+  visitWorld(): void
   singularityAt(): { x: number; y: number }
   zoom(): number
   maxZoom(): number
@@ -146,6 +148,6 @@ export interface GalaxyWatchPort {
 export interface FeedWiringPort {
   quiet(): boolean
   speed(): number
-  focus(entry: FeedEntry): void
+  focus(target: FocusTarget): void
   flushStories(): void
 }

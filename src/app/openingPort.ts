@@ -15,7 +15,8 @@ export interface OpeningPortDeps {
   cam: CameraControl
   galaxies: { readonly list: readonly Galaxy[] }
   selection: { readonly following: boolean }
-  galaxyWatch: { readonly sel: { readonly following: boolean } | null }
+  galaxyWatch: { readonly sel: { readonly following: boolean } | null; firstUid?(): number | null }
+  nextWorld?: { visitFirst(): void }
 }
 
 function biggestUid(list: readonly Galaxy[]): number | null {
@@ -54,7 +55,11 @@ export function openingPortOf(deps: () => OpeningPortDeps): OpeningPort {
     requestSave: () => {
       deps().client.requestSave()
     },
-    galaxyCount: () => deps().galaxies.list.length,
+    galaxyCount: () => deps().galaxies.list.filter((g) => g.established !== false).length,
+    firstGalaxy: () => deps().galaxyWatch.firstUid?.() ?? null,
+    visitWorld: () => {
+      deps().nextWorld?.visitFirst()
+    },
     singularityAt: () => {
       const { camera } = deps()
       return { x: camera.worldToScreenX(0), y: camera.worldToScreenY(0) }

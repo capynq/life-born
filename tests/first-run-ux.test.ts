@@ -114,14 +114,13 @@ describe('title card', () => {
     expect(titleOpacity(TITLE_TOTAL_MS)).toBe(0)
   })
 
-  test('an urgent beat starts at once and the queued firsts wait 8 s', () => {
+  test('an urgent beat starts at once and a queued first starts as soon as it ends', () => {
     const scheduler = new TitleScheduler()
     scheduler.request(BIG_BANG, 0, true)
     expect(scheduler.update(0)?.beat.title).toBe('THE BIG BANG')
-    scheduler.request(FIRST_STAR, 5000)
-    expect(scheduler.update(5000)).toBeNull()
-    expect(scheduler.update(TITLE_GAP_MS - 1)).toBeNull()
-    expect(scheduler.update(TITLE_GAP_MS)?.beat.title).toBe('FIRST STAR')
+    scheduler.request(FIRST_STAR, 1000)
+    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe('THE BIG BANG')
+    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe('FIRST STAR')
   })
 
   test('a burst of the four firsts shows all four, in order, 8 s apart', () => {
@@ -140,13 +139,13 @@ describe('title card', () => {
     expect(shown).toEqual(firsts.map((beat) => beat.title))
   })
 
-  test('the first cards are rate limited to one per 8 s', () => {
+  test('the first cards queue one behind another, each starting as the last one ends', () => {
     const scheduler = new TitleScheduler()
     scheduler.request(FIRST_STAR, 0)
     expect(scheduler.update(0)?.beat.title).toBe('FIRST STAR')
     scheduler.request(FIRST_STAR, 1000)
-    expect(scheduler.update(TITLE_GAP_MS - 1)).toBeNull()
-    expect(scheduler.update(TITLE_GAP_MS)?.beat.title).toBe('FIRST STAR')
+    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe('FIRST STAR')
+    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe('FIRST STAR')
   })
 })
 
@@ -192,7 +191,7 @@ describe('milestone prompts', () => {
     const milestones = new Milestones(() => {})
     milestones.notify('galaxy', 0)
     milestones.notify('logBadge', 0)
-    expect(milestones.line?.text).toBe('A galaxy has formed · click its name')
+    expect(milestones.line?.text).toBe('A galaxy has formed · press G to find it')
     milestones.notify('tick', PROMPT_HOLD_MS)
     expect(milestones.line?.text).toBe('L opens the event log')
     milestones.notify('logBadge', PROMPT_HOLD_MS + 1)

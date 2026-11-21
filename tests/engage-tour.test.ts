@@ -91,7 +91,7 @@ describe('onboarding tour order and stalls', () => {
 })
 
 describe('title card beats land on their moment', () => {
-  test('three beats requested 2 s apart each show, 8 s apart', () => {
+  test('three beats requested 2 s apart each show, back to back', () => {
     const scheduler = new TitleScheduler()
     const requests = new Map<number, typeof FIRST_STAR>([
       [0, FIRST_STAR],
@@ -99,7 +99,7 @@ describe('title card beats land on their moment', () => {
       [4000, FIRST_WORLD],
     ])
     const starts = new Map<string, number>()
-    for (let at = 0; at <= 3 * TITLE_GAP_MS; at += 50) {
+    for (let at = 0; at <= 3 * TITLE_TOTAL_MS; at += 50) {
       const beat = requests.get(at)
       if (beat !== undefined) {
         scheduler.request(beat, at)
@@ -111,18 +111,17 @@ describe('title card beats land on their moment', () => {
     }
     expect([...starts.keys()]).toEqual([FIRST_STAR.title, FIRST_GALAXY.title, FIRST_WORLD.title])
     expect(starts.get(FIRST_STAR.title)).toBe(0)
-    expect(starts.get(FIRST_GALAXY.title)).toBe(TITLE_GAP_MS)
-    expect(starts.get(FIRST_WORLD.title)).toBe(2 * TITLE_GAP_MS)
+    expect(starts.get(FIRST_GALAXY.title)).toBe(TITLE_TOTAL_MS)
+    expect(starts.get(FIRST_WORLD.title)).toBe(2 * TITLE_TOTAL_MS)
   })
 
-  test('the gap is 8 s and a beat is off screen before the next one starts', () => {
+  test('a queued first follows the card before it as soon as that card is off screen', () => {
     expect(TITLE_GAP_MS).toBe(8000)
     const scheduler = new TitleScheduler()
     scheduler.request(BIG_BANG, 0, true)
     scheduler.request(FIRST_STAR, 1000)
-    expect(scheduler.update(TITLE_TOTAL_MS)).toBeNull()
-    expect(scheduler.update(TITLE_GAP_MS - 1)).toBeNull()
-    expect(scheduler.update(TITLE_GAP_MS)?.beat.title).toBe(FIRST_STAR.title)
+    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe(BIG_BANG.title)
+    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe(FIRST_STAR.title)
   })
 })
 

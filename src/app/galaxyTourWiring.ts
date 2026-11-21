@@ -53,6 +53,7 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
       finder.visit(uid)
     },
     panels: () => panelElements(ui),
+    hot: (uid, at) => galaxyWatch.isHot(uid, at),
   })
   const tour = new IdleTour({
     ui,

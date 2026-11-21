@@ -64,7 +64,7 @@ export class CensusPhase {
       const ended = opening.finale.readout().ended
       lateStory.observe({ frame, births: c.feedBatch, habitable: habitability.habitableTotal, at, held: opening.finale.busy || ended })
     }
-    toasts.push(toastPolicy.onCensus(census))
+    toasts.push(toastPolicy.onCensus(census, frame.time))
     if (starCount > 0) {
       onboarding.notify('firstStar', at)
       milestones.notify('star', at)

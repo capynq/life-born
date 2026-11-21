@@ -1,8 +1,11 @@
 import type { Galaxy } from '../galaxies/tracker'
 import { morphLabel, type Morphology } from '../galaxies/morphology'
 import { element } from '../ui/dom'
+import type { FirstGalaxy } from './galaxySpots'
 
 export const IDLE_MS = 30000
+export const FIRST_IDLE_MS = 10000
+export const FIRST_WINDOW_MS = 30000
 export const HOLD_MS = 25000
 export const RETRY_MS = 5000
 export const NOTABLE_WINDOW_S = 60
@@ -27,7 +30,7 @@ export interface IdleTourDeps {
   setting: boolean
   now: () => number
   galaxies: { readonly list: readonly Galaxy[] }
-  galaxyWatch: { notableUids(simTime: number, windowS: number): number[]; youngestUid(): number | null; chronicleView(uid: number): { type: Morphology } | undefined }
+  galaxyWatch: { notableUids(simTime: number, windowS: number): number[]; youngestUid(): number | null; chronicleView(uid: number): { type: Morphology } | undefined; firstFresh?(): FirstGalaxy | null }
   holdHint: (on: boolean) => void
   tourWorld: () => TourTarget | null
   flyGalaxy: (uid: number) => void
@@ -55,6 +58,7 @@ export class IdleTour {
   private recent: string[] = []
   private current: TourTarget | null = null
   private captionAt = Number.NEGATIVE_INFINITY
+  private firstDone = false
 
   constructor(deps: IdleTourDeps) {
     this.d = deps
@@ -83,7 +87,8 @@ export class IdleTour {
     if (!this.enabled) {
       return
     }
-    if (c.at - this.lastInput < IDLE_MS || c.gate) {
+    const pending = this.firstPending(c)
+    if (c.at - this.lastInput < (pending === null ? IDLE_MS : FIRST_IDLE_MS) || c.gate) {
       this.stand()
       return
     }
@@ -100,11 +105,31 @@ export class IdleTour {
       this.holdUntil = c.at + HOLD_MS
     }
     if (this.holdUntil === null) {
+      if (pending !== null && this.visitFirst(pending, c.at)) {
+        return
+      }
       this.visitNext(c)
     } else if (c.at >= this.holdUntil) {
       this.holdUntil = null
       this.visitNext(c)
     }
+  }
+
+  private firstPending(c: TourTick): FirstGalaxy | null {
+    if (this.firstDone) {
+      return null
+    }
+    const first = this.d.galaxyWatch.firstFresh?.() ?? null
+    return first !== null && c.at - first.at <= FIRST_WINDOW_MS ? first : null
+  }
+
+  private visitFirst(first: FirstGalaxy, at: number): boolean {
+    this.firstDone = true
+    if (!this.open(first.uid)) {
+      return false
+    }
+    this.visitGalaxy(first.uid, at)
+    return true
   }
 
   private readonly onInput = (event: Event): void => {

@@ -19,6 +19,7 @@ export interface EdgeSlot {
   uid: number
   name: string
   count: number
+  hot: boolean
   sx: number
   sy: number
   x: number
@@ -59,16 +60,21 @@ export function edgePoint(slot: EdgeSlot, viewW: number, viewH: number, inset: n
   slot.vertical = Math.abs(dx) * halfH > Math.abs(dy) * halfW
 }
 
+function rankOf(slot: EdgeSlot): number {
+  return slot.hot ? Number.POSITIVE_INFINITY : slot.count
+}
+
 function copyInto(dst: EdgeSlot, src: EdgeSlot): void {
   dst.uid = src.uid
   dst.name = src.name
   dst.count = src.count
+  dst.hot = src.hot
   dst.sx = src.sx
   dst.sy = src.sy
 }
 
 function emptySlot(): EdgeSlot {
-  return { uid: 0, name: '', count: 0, sx: 0, sy: 0, x: 0, y: 0, angle: 0, vertical: false }
+  return { uid: 0, name: '', count: 0, hot: false, sx: 0, sy: 0, x: 0, y: 0, angle: 0, vertical: false }
 }
 
 export interface GalaxyEdgesDeps {
@@ -77,6 +83,7 @@ export interface GalaxyEdgesDeps {
   anchorOf: AnchorOf
   onPick: (uid: number) => void
   panels: () => Element[]
+  hot?: (uid: number, at: number) => boolean
 }
 
 export class GalaxyEdges {
@@ -111,6 +118,7 @@ export class GalaxyEdges {
       this.probe.uid = g.uid
       this.probe.name = g.name
       this.probe.count = g.count
+      this.probe.hot = this.d.hot?.(g.uid, at) === true
       this.probe.sx = sx
       this.probe.sy = sy
       n = this.insert(n)
@@ -122,11 +130,11 @@ export class GalaxyEdges {
   }
 
   private insert(n: number): number {
-    if (n === EDGE_MAX && this.probe.count <= this.slots[EDGE_MAX - 1].count) {
+    if (n === EDGE_MAX && !this.probe.hot && this.probe.count <= this.slots[EDGE_MAX - 1].count) {
       return n
     }
     let pos = Math.min(n, EDGE_MAX - 1)
-    while (pos > 0 && this.slots[pos - 1].count < this.probe.count) {
+    while (pos > 0 && rankOf(this.slots[pos - 1]) < rankOf(this.probe)) {
       copyInto(this.slots[pos], this.slots[pos - 1])
       pos--
     }

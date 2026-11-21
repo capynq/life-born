@@ -35,7 +35,7 @@ import { Selection } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
 import { firstLightLines } from './render/opening'
-import { FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, type TitleBeat } from './ui/titleCard'
+import { FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, firstGalaxyBeat, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
 import { Naming } from './app/naming'
 import { universeKey, type UniverseOptions } from './save/format'
@@ -136,7 +136,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     seed: params.seed,
     reducedMotion: reducedMotion(),
     clock: hud.fateLine,
-    port: openingPortOf(() => ({ speed, syncSpeed, toasts, client, camera, cam, galaxies, selection, galaxyWatch })),
+    port: openingPortOf(() => ({ speed, syncSpeed, toasts, client, camera, cam, galaxies, selection, galaxyWatch, nextWorld })),
   })
   const bangFx = opening.bang
   const fatePicker = opening.picker
@@ -189,7 +189,10 @@ function start(plan: BootPlan, env: StartEnv): void {
     if (messages.length > 0) {
       toasts.push(messages, opening.flyToMark)
     } else {
-      titleCard.request(FIRST_BEATS[kind], performance.now())
+      if (kind === 'habitable') {
+        nextWorld.noteFirst()
+      }
+      titleCard.request(kind === 'galaxy' ? firstGalaxyBeat(galaxyWatch.firstGroup()) : FIRST_BEATS[kind], performance.now(), false, () => opening.flyToFirst(kind))
     }
   })
   const selection = new Selection()
@@ -205,6 +208,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     seed: params.seed,
     ui,
     storage,
+    universe: universeKey(seed, options),
     bhRule: options.bhRule,
     haloPairs: plan.kind === 'resume' ? plan.record.page.haloPairs : undefined,
     heartTitles: plan.kind === 'resume' ? plan.record.page.heartTitles : undefined,

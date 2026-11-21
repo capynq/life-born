@@ -85,7 +85,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
     },
     isHabitable: (id) => (parts().habitability.get(id)?.habitable ?? 0) > 0,
     yourStars: () => parts().names.adopted().filter((rec) => rec.ended === undefined).length,
-    galaxyCount: () => parts().galaxies.list.length,
+    galaxyCount: () => parts().galaxies.list.filter((g) => g.established !== false).length,
     observeNames: (frame) => {
       const { naming, now } = parts()
       naming.observeFrame(frame, now())

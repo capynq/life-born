@@ -1,5 +1,8 @@
 import { haloRowsOf } from '../../galaxies/haloRows'
-import type { SceneState } from '../../render/scene'
+import { EFFECT_CAP } from '../../render/effectsSpawn'
+import { C } from '../../render/palette'
+import type { SceneRenderer, SceneState } from '../../render/scene'
+import { reducedMotion } from '../../ui/motion'
 import { say } from '../../ui/messages'
 import type { Milestones } from '../../ui/milestones'
 import type { ToastSink } from '../../ui/toastPolicy'
@@ -9,8 +12,12 @@ import type { Opening } from '../opening'
 import type { SelectionControl } from '../selectionControl'
 import type { TickContext } from '../tickContext'
 
+const PING_S = 2.4
+const PING_HEADROOM = 6
+
 export interface GalaxyPhaseDeps {
   client: SimClient
+  scene: Pick<SceneRenderer, 'effects'>
   toasts: ToastSink
   opening: Opening
   galaxyWatch: GalaxyWatch
@@ -40,6 +47,7 @@ export class GalaxyPhase {
     if (galaxyWatch.established) {
       milestones.notify('galaxy', at)
     }
+    this.ping(c.realTime)
     const tracking = galaxyWatch.track(frame, at)
     if (tracking.lost?.kind === 'rewound') {
       selector.clear('galaxy-rewound')
@@ -54,5 +62,14 @@ export class GalaxyPhase {
     c.haloRows = haloRows
     c.trackedGalaxy = trackedGalaxy
     c.galaxyNow = galaxyNow
+  }
+
+  private ping(realTime: number): void {
+    const { scene, galaxyWatch } = this.d
+    for (const spot of galaxyWatch.takePings()) {
+      if (!reducedMotion() && scene.effects.list.length < EFFECT_CAP - PING_HEADROOM) {
+        scene.effects.add({ kind: 'shockwave', x: spot.x, y: spot.y, born: realTime, duration: PING_S, maxRadius: spot.radius, color: C.steel })
+      }
+    }
   }
 }

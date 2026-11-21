@@ -15,7 +15,7 @@ function galaxy(uid: number, stars: number, morph = 'DISC', established = true):
 }
 
 function slot(sx: number, sy: number): EdgeSlot {
-  return { uid: 1, name: 'G', count: 1, sx, sy, x: 0, y: 0, angle: 0, vertical: false }
+  return { uid: 1, name: 'G', count: 1, hot: false, sx, sy, x: 0, y: 0, angle: 0, vertical: false }
 }
 
 function panel(): FloatingPanel {

@@ -352,7 +352,7 @@ describe('milestone prompts complete when their action already happened', () => 
     const milestones = new Milestones(() => undefined)
     milestones.notify('galaxy', 0)
     milestones.notify('logBadge', 1)
-    expect(milestones.line?.text).toBe('A galaxy has formed · click its name')
+    expect(milestones.line?.text).toBe('A galaxy has formed · press G to find it')
     milestones.markDone('galaxy')
     milestones.markDone('log')
     expect(milestones.line).toBeNull()

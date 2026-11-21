@@ -83,7 +83,7 @@ export class SceneRenderer {
     this.darkMatter = new DarkMatterLayer()
     this.worldSeed = seed
     for (let k = 0; k < SYSTEM_DRAW_CAP; k++) {
-      this.roster.slots.push({ index: 0, id: 0, sysId: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, full: EMPTY_SPEC, light: starLight(0), mass: 0, pair: null })
+      this.roster.slots.push({ index: 0, id: 0, sysId: 0, wx: 0, wy: 0, sx: 0, sy: 0, dist: 0, spec: EMPTY_SPEC, full: EMPTY_SPEC, light: starLight(0), mass: 0, pair: null })
     }
   }
 

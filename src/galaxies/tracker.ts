@@ -7,7 +7,7 @@ import { bindHalos, candidateOf, galaxyOf, identityFor, joinOf, lived, prune, qu
 import { haloOwners, overlapMatrix, overlapOf, shouldRunTracker, successorOf, type HeldJoin } from './trackerMatch'
 import { galaxyOfSerial, serialGalaxy, type GalaxyTrackerState, type TrackerStore } from './trackerState'
 import type { Galaxy, GalaxyEvent } from './trackerTypes'
-import { INHERIT_SHARE, MERGE_MIN_AGE_RUNS, MERGE_MIN_AGE_S, MERGE_MIN_MEMBERS, MERGE_SHARE, RUN_SIM_STEP_S } from './trackerTypes'
+import { ANNOUNCE_RUNS, INHERIT_SHARE, MERGE_MIN_AGE_RUNS, MERGE_MIN_AGE_S, MERGE_MIN_MEMBERS, MERGE_SHARE, RUN_SIM_STEP_S } from './trackerTypes'
 
 export * from './trackerTypes'
 export { overlapMatrix, shouldRunTracker } from './trackerMatch'
@@ -46,7 +46,7 @@ export class GalaxyTracker implements TrackerStore {
   }
 
   get established(): boolean {
-    return this.galaxies.some((g) => lived(this, g.uid, this.lastTime, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS))
+    return this.galaxies.some((g) => lived(this, g.uid, this.lastTime, MERGE_MIN_AGE_S, ANNOUNCE_RUNS))
   }
 
   isEstablished(uid: number): boolean {
@@ -287,7 +287,7 @@ export class GalaxyTracker implements TrackerStore {
     }
 
     for (const g of this.galaxies) {
-      if (!this.settled.has(g.uid) && lived(this, g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)) {
+      if (!this.settled.has(g.uid) && lived(this, g.uid, time, MERGE_MIN_AGE_S, ANNOUNCE_RUNS)) {
         this.settled.set(g.uid, time)
       }
       g.established = this.settled.has(g.uid)
@@ -297,7 +297,7 @@ export class GalaxyTracker implements TrackerStore {
       if (
         !this.loud.has(g.uid) &&
         g.count >= MERGE_MIN_MEMBERS &&
-        lived(this, g.uid, time, MERGE_MIN_AGE_S, MERGE_MIN_AGE_RUNS)
+        lived(this, g.uid, time, MERGE_MIN_AGE_S, ANNOUNCE_RUNS)
       ) {
         this.loud.add(g.uid)
         events.push({ type: 'formed', name: g.name })

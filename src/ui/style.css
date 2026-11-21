@@ -1200,6 +1200,11 @@
   color: var(--ink-soft);
 }
 
+.title-card.is-action {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 .title-card.title-card-compact {
   top: calc(var(--gutter) + 36px * var(--ui-scale));
   gap: 0;
@@ -1919,6 +1924,30 @@
   pointer-events: auto;
   cursor: pointer;
   transform: translate(-50%, -50%) rotate(var(--edge-angle, 0deg));
+}
+
+.hud-dim {
+  opacity: 0.55;
+}
+
+.edge-mark.is-hot {
+  animation: edge-hot 1.2s ease-out 3;
+}
+
+@keyframes edge-hot {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-mark.is-hot {
+    animation: none;
+    opacity: 0.9;
+  }
 }
 
 .edge-mark:hover {

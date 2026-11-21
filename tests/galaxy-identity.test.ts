@@ -312,7 +312,7 @@ describe('merger hold', () => {
     }
     const joins = events.filter((e) => e.type !== 'formed')
     expect(joins).toEqual([])
-    expect(new GalaxyToasts(memoryStore()).observe(events, 0)).toEqual([{ ...say('galaxyForms', identityOf(SEED, 1).name) }])
+    expect(new GalaxyToasts(memoryStore()).observe(events, 0)).toEqual([{ ...say('galaxyForms', identityOf(SEED, 1).name), featured: true }])
   })
 
   test('an announced group that joins with few members gives a routine absorption line', () => {
@@ -489,11 +489,11 @@ describe('galaxy toasts', () => {
   test('formed and first merger are persistent once; later mergers are rate-limited', () => {
     const toasts = new GalaxyToasts(memoryStore())
     const formed: GalaxyEvent = { type: 'formed', name: 'Velor' }
-    expect(toasts.observe([formed], 0)).toEqual([say('galaxyForms', 'Velor')])
+    expect(toasts.observe([formed], 0)).toEqual([{ ...say('galaxyForms', 'Velor'), featured: true }])
     expect(toasts.observe([formed], 10000)).toEqual([])
 
     const merge: GalaxyEvent = { type: 'merged', into: 'Velor', absorbed: 'Ashka' }
-    expect(toasts.observe([merge], 0)).toEqual([say('galaxyMerging', 'Velor', 'Ashka')])
+    expect(toasts.observe([merge], 0)).toEqual([{ ...say('galaxyMerging', 'Velor', 'Ashka'), featured: true }])
     expect(toasts.observe([merge], 1000)).toEqual([])
     expect(toasts.observe([merge], 6000)).toEqual([say('galaxyMerging', 'Velor', 'Ashka')])
   })

@@ -57,8 +57,12 @@ function galaxyFeed(tier: FeedTier, text: string, uid: number | undefined, w: Fe
 
 export function galaxyDraft(e: GalaxyEvent, w: FeedWorld): FeedDraft {
   switch (e.type) {
-    case 'formed':
-      return { ...galaxyFeed(GALAXY_TIER.formed, say('galaxyForms', e.name).text, w.galaxyUid(e.name), w), pin: 'galaxyFormed' }
+    case 'formed': {
+      const uid = w.galaxyUid(e.name)
+      const born = uid === undefined ? undefined : w.galaxyBornAt?.(uid)
+      const text = e.batch !== undefined && e.batch > 1 ? say('firstGalaxies', e.name, e.batch - 1).text : say('galaxyForms', e.name).text
+      return { ...galaxyFeed(GALAXY_TIER.formed, text, uid, w), time: born ?? w.now(), pin: 'galaxyFormed' }
+    }
     case 'merged':
       return { ...galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', e.into, e.absorbed).text, w.galaxyUid(e.into), w), pin: 'firstMerger' }
     case 'absorbed':
@@ -98,7 +102,15 @@ export function toastDraft(message: Message, time: number): FeedDraft | null {
   if (LOGGED_BY_FEED.has(message.key)) {
     return null
   }
-  return { tier: TOAST_TIER[message.key] ?? 'routine', text: message.text, time, subject: noSubject(), source: 'toast' }
+  const where = message.where
+  return {
+    tier: TOAST_TIER[message.key] ?? 'routine',
+    text: message.text,
+    time,
+    subject: where?.subject ?? noSubject(),
+    ...(where === undefined ? {} : { x: where.x, y: where.y }),
+    source: 'toast',
+  }
 }
 
 export function worldDraft(planetName: string, sysId: number, planetIndex: number, x: number, y: number, time: number): FeedDraft {

@@ -15,7 +15,9 @@ import type { UniverseOptions } from '../save/format'
 import type { CosmicClock } from '../ui/timeScale'
 import { galaxyHistory, type GalaxyHistory, type HaloFacts } from '../ui/describe'
 import type { KeyValueStorage } from '../ui/onboarding'
-import { GalaxyFirstToasts, GalaxyToasts } from '../ui/toastPolicy'
+import { GalaxyFirstToasts, GalaxyToasts } from '../ui/galaxyToasts'
+import type { FocusTarget } from '../ui/feedTypes'
+import { GalaxySpots, type FirstGalaxy, type GalaxyPing } from './galaxySpots'
 import type { FrameData } from '../worker/protocol'
 import type { GalaxyWatchPort } from './ports'
 
@@ -42,6 +44,7 @@ export interface GalaxyWatchDeps {
   seed: number
   ui: HTMLElement
   storage: KeyValueStorage
+  universe: string
   bhRule: UniverseOptions['bhRule']
   haloPairs: HaloPairsState | undefined
   heartTitles: HeartTitlesState | undefined
@@ -59,6 +62,7 @@ export class GalaxyWatch {
   readonly tracker: GalaxyTracker
   readonly labelList: GalaxyLabel[] = []
   private readonly deps: GalaxyWatchDeps
+  private readonly spots: GalaxySpots
   private readonly measure: LiveMeasure
   private readonly live: LiveGalaxy = emptyLive()
   private readonly haloPairs: HaloPairs
@@ -82,11 +86,12 @@ export class GalaxyWatch {
   constructor(deps: GalaxyWatchDeps) {
     this.deps = deps
     this.tracker = new GalaxyTracker(deps.seed)
+    this.spots = new GalaxySpots(this.tracker)
     this.measure = new LiveMeasure(deps.seed)
     this.haloPairs = new HaloPairs(deps.haloPairs)
     this.heartTitles = new HeartTitles(deps.heartTitles)
-    this.toasts = new GalaxyToasts(deps.storage)
-    this.firsts = new GalaxyFirstToasts(deps.storage)
+    this.toasts = new GalaxyToasts(deps.storage, deps.universe)
+    this.firsts = new GalaxyFirstToasts(deps.storage, deps.universe)
   }
 
   get sel(): GalaxySel | null {
@@ -100,6 +105,7 @@ export class GalaxyWatch {
   restore(page: { galaxies?: GalaxyTrackerState; chronicle?: GalaxyChronicleState }): void {
     if (page.galaxies !== undefined) {
       this.tracker.importState(page.galaxies)
+      this.spots.settleRestored()
     }
     this.chronicle = restoredChronicle(page.chronicle)
     this.chronicleRev++
@@ -167,14 +173,49 @@ export class GalaxyWatch {
     const galaxyEvents = this.haloPairs.filter(observed, frame.time, haloRows.length > 0)
     const followedGone = this.selection !== null && this.selected() === undefined
     const shown = followedGone ? galaxyEvents.filter((e) => !(e.type === 'dispersed' && e.name === this.selection?.name)) : galaxyEvents
-    port.toast(this.toasts.observe(shown, at))
-    port.feedGalaxies(galaxyEvents)
+    this.spots.note(galaxyEvents, at)
+    const batch = this.spots.takeFirstBatch()
+    const first = batch === null ? undefined : { name: this.tracker.find(batch.uid)?.name ?? '', more: batch.count - 1 }
+    port.toast(this.toasts.observe(shown, at, this.placeOfName(frame.time), first))
+    port.feedGalaxies(batch === null ? galaxyEvents : galaxyEvents.map((e) => (e.type === 'formed' && e.name === first?.name ? { ...e, batch: batch.count } : e)))
     const entries = this.chronicle.observe(frame.time, chronicleRows(this.tracker.list, (uid) => this.holeOfCovering(uid, haloRows)), observed, this.winds)
     this.winds = []
     this.noteEntries(entries)
     this.chronicleRev++
     port.feedChronicle(entries)
-    port.toast(this.firsts.observe(entries, at))
+    port.toast(this.firsts.observe(entries, at, (uid) => this.placeOfUid(uid, frame.time)))
+  }
+
+  takePings(): GalaxyPing[] {
+    return this.spots.takePings()
+  }
+
+  isHot(uid: number, at: number): boolean {
+    return this.spots.isHot(uid, at)
+  }
+
+  firstFresh(): FirstGalaxy | null {
+    return this.spots.firstFresh()
+  }
+
+  firstUid(): number | null {
+    return this.spots.firstUid()
+  }
+
+  firstGroup(): number {
+    return this.spots.firstGroup()
+  }
+
+  private placeOfName(time: number): (name: string) => FocusTarget | undefined {
+    return (name) => this.placeOf(this.tracker.list.find((g) => g.name === name), time)
+  }
+
+  private placeOfUid(uid: number, time: number): FocusTarget | undefined {
+    return this.placeOf(this.tracker.find(uid), time)
+  }
+
+  private placeOf(galaxy: Galaxy | undefined, time: number): FocusTarget | undefined {
+    return galaxy === undefined ? undefined : { subject: { kind: 'galaxy', id: galaxy.uid, uid: galaxy.uid }, x: galaxy.cx, y: galaxy.cy, time }
   }
 
   notableUids(simTime: number, windowS: number): number[] {

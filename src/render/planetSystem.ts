@@ -25,10 +25,19 @@ export interface LabelCandidate {
   radius: number
 }
 
+export interface SystemAnchor {
+  starId: number
+  x: number
+  y: number
+}
+
 export interface SystemVisibility {
   systemVisible: boolean
   habitableVisible: boolean
   lavaVisible: boolean
+  systemAt?: SystemAnchor
+  habitableAt?: SystemAnchor
+  lavaAt?: SystemAnchor
 }
 
 export interface FrontOptions {

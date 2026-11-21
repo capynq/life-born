@@ -9,6 +9,7 @@ export const MERGE_MIN_MEMBERS = 12
 export const MERGE_MIN_AGE_S = 30
 export const MERGE_QUIET_S = 60
 export const MERGE_MIN_AGE_RUNS = 15
+export const ANNOUNCE_RUNS = 3
 export const MERGE_QUIET_RUNS = 30
 export const HALO_NAME_LIMIT = 256
 
@@ -42,7 +43,7 @@ export interface Galaxy {
 }
 
 export type GalaxyEvent =
-  | { type: 'formed'; name: string }
+  | { type: 'formed'; name: string; batch?: number }
   | { type: 'merged'; into: string; absorbed: string }
   | { type: 'absorbed'; into: string; absorbed: string }
   | { type: 'dispersed'; name: string }

@@ -1,5 +1,6 @@
 import type { NameBook } from '../names/book'
-import { resolveSubject, type FeedEntry, type FeedWorld } from '../ui/feedPolicy'
+import { resolveSubject, type FeedWorld } from '../ui/feedPolicy'
+import type { FocusTarget } from '../ui/feedTypes'
 import type { CameraControl } from './cameraControl'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
@@ -20,7 +21,7 @@ export class FeedFocus {
     this.d = deps
   }
 
-  focusEntry(entry: FeedEntry): void {
+  focusEntry(entry: FocusTarget): void {
     const { feedWorld, selector, lookup, cam } = this.d
     const subject = entry.subject
     const target = resolveSubject(subject, feedWorld)

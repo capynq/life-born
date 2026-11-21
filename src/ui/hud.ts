@@ -19,6 +19,7 @@ export interface HudInfo {
   habitableCount: number
   rogueCount?: number
   galaxyCount: number
+  galaxyForming?: number
   speed: number
   effectiveSpeed: number
   fps: number
@@ -97,6 +98,9 @@ export class Hud {
   private readonly moons: HTMLDivElement
   private readonly rogues: HTMLDivElement
   private readonly galaxies: HTMLDivElement
+  private readonly galaxyText: HTMLSpanElement
+  private readonly galaxyForming: HTMLSpanElement
+  private galaxyKey = Number.NaN
   private readonly speed: HTMLDivElement
   readonly fateLine: HTMLDivElement
   private readonly perf: HTMLDivElement
@@ -133,6 +137,11 @@ export class Hud {
     this.galaxies = element('line')
     this.galaxies.classList.add('is-link')
     this.galaxies.dataset.tip = 'Show galaxies · G'
+    this.galaxyText = document.createElement('span')
+    this.galaxyForming = document.createElement('span')
+    this.galaxyForming.className = 'hud-dim'
+    this.galaxyForming.hidden = true
+    this.galaxies.append(this.galaxyText, this.galaxyForming)
     this.speed = element('line')
     this.fateLine = element('line fate-clock')
     this.perf = element('line')
@@ -195,10 +204,12 @@ export class Hud {
 
   update(info: HudInfo): void {
     const now = performance.now()
-    if (now - this.lastWrite < UPDATE_INTERVAL_MS) {
+    const galaxyKey = info.galaxyCount * 1000 + (info.galaxyForming ?? 0)
+    if (now - this.lastWrite < UPDATE_INTERVAL_MS && galaxyKey === this.galaxyKey) {
       return
     }
     this.lastWrite = now
+    this.galaxyKey = galaxyKey
     const started = info.epoch !== 'singularity'
     const debug = started && this.statsOn
     for (const node of this.debugLines) {
@@ -230,7 +241,10 @@ export class Hud {
     const rogueCount = info.rogueCount ?? 0
     this.rogues.hidden = !debug || rogueCount === 0
     this.rogues.textContent = `ROGUES ${rogueCount}`
-    this.galaxies.textContent = `GALAXIES ${formatCount(info.galaxyCount)}`
+    this.galaxyText.textContent = `GALAXIES ${formatCount(info.galaxyCount)}`
+    const forming = info.galaxyForming ?? 0
+    this.galaxyForming.hidden = forming === 0
+    this.galaxyForming.textContent = forming === 0 ? '' : ` (+${formatCount(forming)} forming)`
     const lagging = this.lag.update(info.speed, info.effectiveSpeed, now).lagging
     this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, lagging, info.ended === true)
     if (this.space !== null) {
