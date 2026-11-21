@@ -17,7 +17,7 @@ Everything that changes how stars, galaxies and planets behave ships in one phys
 
 ## Done when
 
-- Galaxy A is the default if LB-3 passes; the previous model stays reachable behind a switch.
+- Galaxy A is the default (accepted 2026-11-21 after LB-3); the previous model stays reachable behind a switch. Recheck field share and retention with the 3-run tracker.
 - Galaxy B: galaxy records in the sim, with dwarfs and subhalos (galaxy model v2, option B). Gated on three seeds, with a body cap of about 6,000.
 - Metals are emergent per gas parcel and star, raised by supernovae and winds. Planets read the host metallicity, so early stars have no rocky worlds.
 - Planets form in real time from a disc, with a system timeline strip on the star card.
