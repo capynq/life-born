@@ -43,6 +43,7 @@ function viewOf(frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>):
     mass: frame.mass,
     id: frame.id,
     flags: frame.flags,
+    age: frame.age,
     life: frame.life,
     sysId: frame.sysId,
     sysMask: frame.sysMask,
