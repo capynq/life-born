@@ -10,7 +10,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - `bun run dev`: Vite on port 5173. It sends COOP/COEP headers so `SharedArrayBuffer` gravity threads work.
 - `bun run typecheck`: `tsc --noEmit` with strict settings, `noUnusedLocals` and `noUnusedParameters`. There is no linter or formatter.
 - Tests:
-  - `bun test`: the full suite (174 files in a flat `tests/`, about 7–8 minutes).
+  - `bun test`: the full suite (about 240 files in a flat `tests/`, about 9–10 minutes).
   - `bun test tests/galaxy-outline.test.ts`: one file. Add `-t "name"` to filter by test name.
   - `LONG_GOLDEN=1 bun test tests/default-universe-golden.test.ts tests/galaxy-a-resume.test.ts`: also runs the 1,200-sim-second golden cases and the galaxy A save and resume check (about 50 s). Run them for any sim change.
 - `bun run build`
@@ -56,7 +56,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - Each controller owns one concern and its state:
   - `SelectionControl`: what is selected. Helpers: `WorldLookup`, `Markers`.
   - `CameraControl`: flights, follow and framing. Helpers: `ViewFit`, `ReturnPoint`, `FocusResolver`, `NextWorld` (the N key), `FeedFocus` (jumps from the log and toasts).
-  - `CloseUp`: the planet close-up.
+  - `CloseUp`: deep zoom on the selected body (seamless zoom, no separate close-up mode since LB-81).
   - `GalaxyWatch` (`galaxies.ts`): the galaxies the page tracks.
   - `Input` with `actionTable.ts`: the keys and the pointer. `buildActions` returns a `Record<Action, …>`, so the type check catches a missing action.
   - Wiring modules: saves (`persistWiring`, `resume`), the HUD, settings, naming, the opening and the feed.
@@ -70,7 +70,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - `Region.step` (`src/engine/region.ts`) runs:
   1. queued commands;
   2. `pre` systems;
-  3. integration: `stepCosmic` in the cosmos box, otherwise kick-drift-kick leapfrog, with `afterDrift` systems after the drift;
+  3. integration: `stepCosmic` in the cosmos box (the plain kick-drift-kick leapfrog is reached only by bare test regions), with `afterDrift` systems after the drift in both;
   4. `post` systems.
 - Constants live in `GAME_SIM` in `src/config.ts`: dt 1/30, G 3.3.
 - Behaviour comes in **features** (`defineFeature`, `src/engine/feature.ts`). A feature bundles systems (each with a phase, an order and an optional `rateHz`), forces, kinds, commands and settings.
@@ -108,7 +108,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 
 - **The sim is deterministic.** All sim randomness goes through `src/sim/rng.ts` (`Rng`, `hash32`), seeded from the world seed. Never use `Math.random` or wall-clock time in sim code.
 - **Goldens pin the sim for development and tests.** `bodyStateHash` (`src/sim/stateHash.ts`) hashes 16 columns. `DEFAULT_GOLDEN` is the `SIM_FINGERPRINT` (`src/save/format.ts`). More pins live in `default-universe-golden`, `names-events-golden`, `determinism` and `resume-exact`.
-- **A re-pin does not reset saves.** Each save records the `SIM_FINGERPRINT` and `RULES_VERSION` it was written under.
+- **A re-pin does not reset saves.** `RULES_VERSION` is 8. Each save records the `SIM_FINGERPRINT` and `RULES_VERSION` it was written under.
   - A save with the current fingerprint and rules version resumes strictly: a component mismatch is refused.
   - Any other save restores tolerantly (`src/engine/restoreTolerant.ts`): missing components start fresh, unknown components and commands are dropped, and the welcome card says it continues under the current rules.
   - Record upgrades for `RULES_VERSION` go in `migrations` (`src/save/format.ts`).
