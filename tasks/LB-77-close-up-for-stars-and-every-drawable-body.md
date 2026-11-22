@@ -2,14 +2,14 @@
 id: LB-77
 title: Close-up for stars and every drawable body
 kind: task
-status: doing
+status: done
 priority: P1
 size: L
 area: [closeup, render]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 3baa2ac
 ---
 ## Why
 
@@ -33,3 +33,6 @@ Owner, 2026-11-22: "We also should render stars as planets in close up, and all 
 - For the page step: dim the quiet ring (the game's ochre ring is far brighter than the reference, where a quiet hole shows almost nothing, and decorative visuals stay dim); draw the starfield through plotStar or bendPoint; call view() before the stars; map the sim's spin sense to lambda's sign and the jet angle to axis; pre-warm the 24 px table on dive. Low lambda is a dim thin disc rather than a puffed hot flow, which is acceptable for now.
 - 2026-11-22 sim and frame landed: 1c8d123 (rot and rotAge unhashed columns, src/systems/spin.ts rules, stellarSpin feature, holeFeed decaying over 2 game-s, RULES_VERSION 4) and 2442d0c (frame rot, rotAge, feed and holeJet; FrameIntake.rotationOf and holeFeedOf; dev hook bodies() periodS, pulsar, lambda, jet). Hash-neutral at 0, 2 and 6 helpers on seeds 1-3 to 2,400 s; speed 1.002 against a 1.003 noise pair. Known limits: a pair body shares one rotation; a neutron star born above mass 4.2 (only outside galaxy A with a full dust cap) would beam too long.
 - Page close-ups are building on top (Sonnet, tmp/lb77/page) with the black-hole renderer.
+- 2026-11-22 page landed: 6b983ac black-hole renderer (new files, ray-trace checked), 3baa2ac close-ups (Enter ladder, stars and giants with real rotation, young-star discs, white dwarfs, honest pulsars on the map and in close-up, lensed holes with a dense bent star layer, faintly lit rogue planets, card lines TURNS, SPIN, FEEDING; optional view.self). Three fix rounds after shots: pulsar star and beams, faded neutron star, white dwarf size, map overlays in close-ups, quiet hole ring, rogue lighting, Back to map, pair roles. verify-b15: full 2,227/5/0, build OK, trace = base except the intended TURNS row (base itself flips a near-tie, LB-79). Pins: CONTROLS 4188749451 -> 3177730513, LEGEND 2805749989 -> 2225218297.
+- Costs (bun, ms/frame): Sun-like star R 100 0.65 (R 151 about 2.0), giant 1.3, white dwarf 0.25, pulsar 0.11, hole 0.55 plus its star layer 0.24, rogue 0.09.
+- Follow-ups: LB-78 (pair card), no browser shot of a jetting hole (offline shot only), a pair white dwarf uses a fixed 100 Myr cooling age (the sim does not record when a pair component died).
