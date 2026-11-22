@@ -2,14 +2,14 @@
 id: LB-76
 title: Pair supernovae and binary Type Ia skip galaxy A's escaping wind
 kind: bug
-status: doing
+status: done
 priority: P2
 size: S
 area: [sim, galaxies]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 43692d6
 ---
 ## Why
 
@@ -23,3 +23,4 @@ In galaxy A, single-star deaths, star collisions and the white-dwarf cap send pa
 ## Notes
 
 - Owner, 2026-11-22: fix now, on its own re-pin, before the planet flips.
+- Landed as 43692d6. galaxy-a-resume saves at 23,400 and resumes at 25,200 (bf3181bbc2cebf5f, was 672e401fb5117eb3 at 21,600/23,400), because under the fix no sticky hole exists yet at 21,600. The short goldens never reach a pair supernova, so SIM_FINGERPRINT did not move; the tracer commit bumps RULES_VERSION, so saves take the tolerant path anyway.

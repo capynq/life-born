@@ -2,14 +2,14 @@
 id: LB-75
 title: Pair deaths deposit leftover envelope without taking it off the pair body
 kind: bug
-status: doing
+status: done
 priority: P2
 size: S
 area: [sim, binaries]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 4219128
 ---
 ## Why
 
@@ -24,3 +24,4 @@ done:
 
 - Owner, 2026-11-22: fix now, on its own re-pin, before the planet flips.
 - The metals prototype already takes the deposited metal off the body.
+- Landed as 4219128, in the cosmos box only: ungated, the legacy LONG pin would move (cc8bd7d5d3ec3121 to 139321ea032a855e), so ?cosmos=0 keeps the old double count. No pin moved.
