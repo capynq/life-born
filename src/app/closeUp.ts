@@ -1,14 +1,10 @@
 import type { Camera, Point2 } from '../render/camera'
 import { flightMs, zoomPathLength } from '../render/camera'
-import { CloseGlide, Z0, dropsLock, keyTurn, settledTurn, turnedViewLon, wheelSubject, type CloseBody, type Stop, type WorldBody } from '../render/closeup'
-import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
-import { buildSelfScene } from '../render/closeSelfBuild'
-import { warmSelf } from '../render/closeSelfDraw'
-import { SelfRigs } from '../render/closeSelfRigs'
+import { CloseGlide, Z0, dropsLock, keyTurn, settledTurn, turnedViewLon, wheelHandoff, wheelSubject, type CloseBody, type Stop, type WorldBody } from '../render/closeup'
+import { type CloseScene } from '../render/closeScene'
 import { type Point } from '../render/planets'
 import { selectionMove, type SelectionMove } from '../render/selectionMove'
 import type { BodyView } from '../render/view'
-import { hostCut, hostForming, hostMask, starSystemSeed } from '../systems'
 import { indexOfId, lockFollowBody, type Selection } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
@@ -19,6 +15,7 @@ import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import { CloseTargets } from './closeTargets'
 import { SelfClose } from './closeSelf'
+import { CloseScenes } from './closeScenes'
 
 /* What the close-up asks of the camera: start a flight, drop the current one, hold an unselected body in view, or take the dive and back-out steps of the path. */
 export interface FlightLink {
@@ -52,8 +49,7 @@ export interface CloseUpDeps {
 /* Seamless zoom past Z0: the body the wheel grows (the selected one, locked and followed, or an unselected one held under the pointer), the frame Enter flies to, the step Esc takes back to the system view, the close glide and the turn of the view. It owns the held body, the glide goal, the turn and the scene last drawn. */
 export class CloseUp {
   readonly glide = new CloseGlide()
-  private readonly rigs = new CloseRigs()
-  private readonly selfRigs = new SelfRigs()
+  private readonly scenes: CloseScenes
   private readonly self: SelfClose
   readonly targets: CloseTargets
   private readonly fixed: Point2 = { x: 0, y: 0 }
@@ -72,6 +68,7 @@ export class CloseUp {
     this.d = deps
     this.self = new SelfClose({ seed: deps.seed, client: deps.client, camera: deps.camera, selection: deps.selection, selector: deps.selector, lookup: deps.lookup, flying: () => deps.flight.busy(), centres: deps.centres })
     this.targets = new CloseTargets({ client: deps.client, camera: deps.camera, selector: deps.selector, lookup: deps.lookup, self: this.self, artW: deps.artW, artH: deps.artH })
+    this.scenes = new CloseScenes({ seed: deps.seed, client: deps.client, camera: deps.camera, lookup: deps.lookup, self: this.self, clouds: deps.clouds })
   }
 
   /* The body grown past Z0: the held one, else the locked selection. */
@@ -157,7 +154,7 @@ export class CloseUp {
   }
 
   beginFrame(): void {
-    this.rigs.beginFrame()
+    this.scenes.beginFrame()
   }
 
   endTravel(): void {
@@ -215,72 +212,7 @@ export class CloseUp {
   }
 
   buildFocus(frame: FrameData, view: BodyView, systemTime: number, realTime: number): CloseScene | null {
-    const { camera, lookup, seed } = this.d
-    const b = this.subject()
-    if (b === null) {
-      return null
-    }
-    const starId = b.starId
-    const at = indexOfId(frame.id, frame.count, starId)
-    if (at < 0) {
-      return null
-    }
-    if (b.planetIndex === null) {
-      return this.buildSelf(frame, at, view, systemTime, realTime)
-    }
-    const planet = { index: b.planetIndex, moon: b.moonIndex }
-    const placed = lookup.focusWorld(b, view, systemTime, this.shift)
-    const aged = lookup.hostAged(frame, at)
-    return buildCloseScene(this.rigs, {
-      shiftX: placed ? (this.shift.x - camera.x) * camera.zoom : 0,
-      shiftY: placed ? (this.shift.y - camera.y) * camera.zoom : 0,
-      starId,
-      spec: lookup.systemAround(starId),
-      starSeed: starSystemSeed(seed, lookup.systemIdOfBody(starId)),
-      planetIndex: planet.index,
-      moonIndex: planet.moon ?? -1,
-      mass: aged.pair === null ? aged.mass : aged.pair.lightMass,
-      zoom: camera.zoom,
-      time: systemTime,
-      viewW: camera.viewW,
-      viewH: camera.viewH,
-      viewLon: this.turned,
-      clouds: this.d.clouds(),
-      pair: aged.pair,
-      slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
-    })
-  }
-
-  private buildSelf(frame: FrameData, at: number, view: BodyView, systemTime: number, realTime: number): CloseScene | null {
-    const { camera, lookup } = this.d
-    const focus = this.self.focusAt(frame, at, systemTime)
-    if (focus === null) {
-      return null
-    }
-    const placed = lookup.focusWorld({ starId: frame.id[at], planetIndex: null, moonIndex: null }, view, systemTime, this.shift)
-    return buildSelfScene({
-      focus,
-      starId: frame.id[at],
-      zoom: camera.zoom,
-      viewW: camera.viewW,
-      viewH: camera.viewH,
-      shiftX: placed ? (this.shift.x - camera.x) * camera.zoom : 0,
-      shiftY: placed ? (this.shift.y - camera.y) * camera.zoom : 0,
-      realTime,
-      time: systemTime,
-      rigs: this.selfRigs,
-      globes: this.rigs,
-      viewLon: this.turned,
-    })
-  }
-
-  private warm(b: CloseBody): void {
-    const frame = this.d.client.latest
-    const index = frame !== null && b.planetIndex === null ? indexOfId(frame.id, frame.count, b.starId) : -1
-    const focus = frame !== null && index >= 0 ? this.self.focusAt(frame, index, frame.time) : null
-    if (focus !== null) {
-      warmSelf(this.selfRigs, focus)
-    }
+    return this.scenes.build(this.subject(), frame, view, systemTime, realTime, this.turned)
   }
 
   enterLock(): void {
@@ -327,7 +259,7 @@ export class CloseUp {
     this.heldBody = null
     if (b.planetIndex === null) {
       selector.chooseSelf()
-      this.warm(b)
+      this.scenes.warm(b)
       this.d.flight.remember()
     }
     this.enterLock()
@@ -412,15 +344,17 @@ export class CloseUp {
     selector.selectPlanet(parent.starId, parent.planetIndex, lookup.systemAround(parent.starId).planets[parent.planetIndex].name)
   }
 
-  /* The wheel past Z0 grows one body: the selected one when the camera follows it (it is at the centre), else the one under the pointer, else the selected one. A pointed body that is not the selection is held, not selected: the camera carries it, and the zoom keeps it where it is on screen. */
+  /* The wheel past Z0 grows one body: the selected one when the camera follows it (it is at the centre), else the one under the pointer, else the selected one. A pointed body that is not the selection is held, not selected: the camera carries it, and the zoom keeps it where it is on screen. Deep in, the wheel over another drawn body hands it the subject, if it still has room to grow. */
   zoomBy(ax: number, ay: number, factor: number, pointed: CloseBody | null): void {
     const { camera, selector } = this.d
     const zoomBefore = camera.zoom
     const engaged = this.engaged()
     const selected = selector.bodyOfSelection() ?? this.self.subject()?.body ?? null
-    const subject = wheelSubject({ factor, zoom: zoomBefore, deep: engaged, selected, pointed: selected !== null && this.d.selection.following ? null : pointed })
+    const current = this.subject()
+    const handoff = engaged && wheelHandoff({ factor, zoom: zoomBefore, pointed, current, roomOf: (b) => this.targets.maxOf(b) })
+    const subject = handoff ? pointed : wheelSubject({ factor, zoom: zoomBefore, deep: engaged, selected, pointed: selected !== null && this.d.selection.following ? null : pointed })
     if (subject !== null) {
-      this.grow(subject, selected)
+      this.grow(subject, handoff ? null : selected)
     } else if (!engaged && factor > 1 && zoomBefore >= Z0 * (1 - 1e-9)) {
       this.d.blocked()
     }
@@ -434,7 +368,7 @@ export class CloseUp {
   private grow(b: CloseBody, selected: CloseBody | null): void {
     const { selector } = this.d
     if (b.planetIndex === null) {
-      this.warm(b)
+      this.scenes.warm(b)
       this.d.flight.remember()
     }
     if (selected !== null && sameBody(selected, b)) {

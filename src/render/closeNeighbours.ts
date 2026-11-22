@@ -6,10 +6,8 @@ import { lightTowardStarInto, moonOffsetInto, planetOffsetInto } from './closeFr
 import { planetKey, pushMoonActor, scratchLight } from './closeSceneDraw'
 import type { CloseRigs } from './closeRigs'
 import type { CloseActor, CloseInput } from './closeTypes'
-import { DETAIL_CAP, LOD_TABLES, detailRanks, tierOf, type DetailCandidate } from './lod'
+import { DETAIL_CAP, LAYER_NEIGHBOUR, LOD_TABLES, detailRanks, tierOf, type DetailCandidate } from './lod'
 import { lookFor, planetRadiusPx } from './planets'
-
-export const LAYER_NEIGHBOUR = 1
 
 const offset: Offset = { dx: 0, dy: 0 }
 const point: ClosePoint = { x: 0, y: 0 }
@@ -63,8 +61,8 @@ export function pushNeighbours(actors: CloseActor[], rigs: CloseRigs, input: Clo
   return drawn
 }
 
-/* The detail cap over every actor of the scene: the focus first, then by size over distance from the centre; any other actor past the detail size is drawn as its disc. */
-export function capDetail(actors: CloseActor[], focusLayers: readonly number[], viewW: number, viewH: number): void {
+/* The detail cap over every actor of the scene: the focus first, then by size over distance from the centre; any other actor past the detail size is drawn as its disc. A scene whose subject is not an actor (a star, a hole) passes the cap left after it. */
+export function capDetail(actors: CloseActor[], focusLayers: readonly number[], viewW: number, viewH: number, cap = DETAIL_CAP): void {
   const big: (DetailCandidate & { actor: CloseActor })[] = []
   for (const a of actors) {
     const tier = tierOf(a.moonIndex === null ? 'planet' : 'moon', a.r)
@@ -73,7 +71,7 @@ export function capDetail(actors: CloseActor[], focusLayers: readonly number[], 
       big.push({ actor: a, r: a.r, dist: Math.hypot(a.sx - viewW / 2, a.sy - viewH / 2), subject: focusLayers.includes(a.layer) })
     }
   }
-  const kept = detailRanks(big, Math.min(viewW, viewH))
+  const kept = detailRanks(big, Math.min(viewW, viewH), cap)
   for (const c of big) {
     if (!kept.has(c)) {
       c.actor.tier = 'disc'

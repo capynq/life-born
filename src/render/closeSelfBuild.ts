@@ -3,7 +3,9 @@ import { SUN_SKY_GAP_PX } from './closeSceneDraw'
 import { selfTarget } from './closeSelfSize'
 import { rogueActor } from './closeRogue'
 import type { CloseRigs } from './closeRigs'
-import type { CloseScene, CloseSun } from './closeTypes'
+import type { CloseActor, CloseInput, CloseScene, CloseSun } from './closeTypes'
+import { capDetail, pushNeighbours } from './closeNeighbours'
+import { DETAIL_CAP } from './lod'
 import type { SelfFocus, SelfScene } from './closeSelfTypes'
 import type { SelfRigs } from './closeSelfRigs'
 
@@ -22,6 +24,7 @@ export interface SelfBuildInput {
   rigs: SelfRigs
   globes: CloseRigs
   viewLon: number
+  system?: CloseInput
 }
 
 function companionSun(focus: SelfFocus, cx: number, cy: number, r: number, input: SelfBuildInput): CloseSun[] {
@@ -44,5 +47,11 @@ export function buildSelfScene(input: SelfBuildInput): CloseScene {
   const r = rogue === null ? bodyRadiusPx(target.basePx, zoom) : rogue.r
   const fade = rogue === null ? closeAlpha((zoom * CLOSE_FADE_TO) / closeMaxZoom(target, input.viewW, input.viewH)) : closeAlpha(zoom)
   const self: SelfScene = { focus, cx: frame.viewCx, cy: frame.viewCy, r, realTime: input.realTime, rigs: input.rigs, fade, viewLon: input.viewLon }
-  return { starId: input.starId, planetIndex: null, moonIndex: -1, frame, actors: rogue === null ? [] : [rogue], rings: [], suns: companionSun(focus, frame.viewCx, frame.viewCy, r, input), self }
+  const actors: CloseActor[] = rogue === null ? [] : [rogue]
+  /* The worlds of the body's own system keep their own tiers around it: the body takes the first place of the detail cap. */
+  const drawnPlanets = rogue === null && input.system !== undefined ? pushNeighbours(actors, input.globes, input.system, frame, -1) : 0
+  if (drawnPlanets !== 0) {
+    capDetail(actors, [], input.viewW, input.viewH, DETAIL_CAP - 1)
+  }
+  return { starId: input.starId, planetIndex: null, moonIndex: -1, frame, actors, rings: [], suns: companionSun(focus, frame.viewCx, frame.viewCy, r, input), self, drawnPlanets }
 }

@@ -1,0 +1,93 @@
+import type { Camera, Point2 } from '../render/camera'
+import { type CloseBody } from '../render/closeup'
+import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
+import { buildSelfScene } from '../render/closeSelfBuild'
+import { warmSelf } from '../render/closeSelfDraw'
+import { SelfRigs } from '../render/closeSelfRigs'
+import type { CloseInput } from '../render/closeTypes'
+import type { BodyView } from '../render/view'
+import { hostCut, hostForming, hostMask, starSystemSeed } from '../systems'
+import { indexOfId } from '../ui/selection'
+import type { SimClient } from '../worker/client'
+import type { FrameData } from '../worker/protocol'
+import type { SelfClose } from './closeSelf'
+import type { WorldLookup } from './worldLookup'
+
+export interface CloseScenesDeps {
+  seed: number
+  client: Pick<SimClient, 'latest'>
+  camera: Camera
+  lookup: WorldLookup
+  self: SelfClose
+  clouds: () => boolean
+}
+
+/* Builds the scene drawn past Z0 around the subject: a planet or moon with its system around it, or a body itself with the worlds of its system around it. Owns the globe and self rigs. */
+export class CloseScenes {
+  private readonly rigs = new CloseRigs()
+  private readonly selfRigs = new SelfRigs()
+  private readonly shift: Point2 = { x: 0, y: 0 }
+  private readonly d: CloseScenesDeps
+
+  constructor(deps: CloseScenesDeps) {
+    this.d = deps
+  }
+
+  beginFrame(): void {
+    this.rigs.beginFrame()
+  }
+
+  build(b: CloseBody | null, frame: FrameData, view: BodyView, systemTime: number, realTime: number, viewLon: number): CloseScene | null {
+    if (b === null) {
+      return null
+    }
+    const at = indexOfId(frame.id, frame.count, b.starId)
+    if (at < 0) {
+      return null
+    }
+    const { camera, lookup } = this.d
+    const placed = lookup.focusWorld(b, view, systemTime, this.shift)
+    const shiftX = placed ? (this.shift.x - camera.x) * camera.zoom : 0
+    const shiftY = placed ? (this.shift.y - camera.y) * camera.zoom : 0
+    if (b.planetIndex === null) {
+      const focus = this.d.self.focusAt(frame, at, systemTime)
+      if (focus === null) {
+        return null
+      }
+      const system = this.d.self.hosts(b.starId) ? this.systemInput(frame, at, -1, -1, systemTime, viewLon) : undefined
+      return buildSelfScene({ focus, starId: b.starId, zoom: camera.zoom, viewW: camera.viewW, viewH: camera.viewH, shiftX, shiftY, realTime, time: systemTime, rigs: this.selfRigs, globes: this.rigs, viewLon, system })
+    }
+    return buildCloseScene(this.rigs, { ...this.systemInput(frame, at, b.planetIndex, b.moonIndex ?? -1, systemTime, viewLon), shiftX, shiftY })
+  }
+
+  warm(b: CloseBody): void {
+    const frame = this.d.client.latest
+    const index = frame !== null && b.planetIndex === null ? indexOfId(frame.id, frame.count, b.starId) : -1
+    const focus = frame !== null && index >= 0 ? this.d.self.focusAt(frame, index, frame.time) : null
+    if (focus !== null) {
+      warmSelf(this.selfRigs, focus)
+    }
+  }
+
+  private systemInput(frame: FrameData, at: number, planetIndex: number, moonIndex: number, time: number, viewLon: number): CloseInput {
+    const { camera, lookup, seed } = this.d
+    const starId = frame.id[at]
+    const aged = lookup.hostAged(frame, at)
+    return {
+      starId,
+      spec: lookup.systemAround(starId),
+      starSeed: starSystemSeed(seed, lookup.systemIdOfBody(starId)),
+      planetIndex,
+      moonIndex,
+      mass: aged.pair === null ? aged.mass : aged.pair.lightMass,
+      zoom: camera.zoom,
+      time,
+      viewW: camera.viewW,
+      viewH: camera.viewH,
+      viewLon,
+      clouds: this.d.clouds(),
+      pair: aged.pair,
+      slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
+    }
+  }
+}

@@ -3,6 +3,7 @@ import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE } from '../config'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
 import { bodyRadiusPx } from './closeup'
+import { LAYER_NEIGHBOUR } from './lod'
 import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
 import { hostsSystem, slotStatus, systemOfStar } from '../systems'
 
@@ -137,14 +138,15 @@ export function pickWithClose(
       break
     }
   }
-  if (close.self !== undefined && starIndex >= 0 && Math.hypot(close.self.cx - sx, close.self.cy - sy) <= planetHitReachPx(close.self.r, touch)) {
-    return { kind: 'body', index: starIndex }
-  }
   let top: CloseHitActor | null = null
   for (const a of close.actors) {
     if (Math.hypot(a.sx - sx, a.sy - sy) <= planetHitReachPx(a.r, touch) && (top === null || a.layer >= top.layer)) {
       top = a
     }
+  }
+  const overSelf = close.self !== undefined && starIndex >= 0 && Math.hypot(close.self.cx - sx, close.self.cy - sy) <= planetHitReachPx(close.self.r, touch)
+  if (overSelf && (top === null || top.layer !== LAYER_NEIGHBOUR)) {
+    return { kind: 'body', index: starIndex }
   }
   if (top !== null && starIndex >= 0) {
     return top.moonIndex === null

@@ -26,6 +26,9 @@ export const LOD_TABLES: Readonly<Record<LodKind, LodTable>> = {
 
 export const DETAIL_CAP = 3
 
+/* The close-scene layer of the worlds drawn around the subject; drawn over a body's own close-up, so a click there takes the world. */
+export const LAYER_NEIGHBOUR = 1
+
 export function tierOf(kind: LodKind, radiusPx: number): Tier {
   const table = LOD_TABLES[kind]
   return radiusPx >= table.detail ? 'detail' : radiusPx >= table.disc ? 'disc' : 'dot'

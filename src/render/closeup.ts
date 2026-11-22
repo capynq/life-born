@@ -232,6 +232,16 @@ export function wheelSubject<B>(state: { factor: number; zoom: number; deep: boo
   return state.pointed ?? state.selected
 }
 
+/* Deep in, a wheel in over a drawn body other than the subject hands that body the subject, so the zoom goes on into it under the pointer; not when the body would already be past its own end size. */
+export function wheelHandoff(state: { factor: number; zoom: number; pointed: CloseBody | null; current: CloseBody | null; roomOf: (b: CloseBody) => number }): boolean {
+  const { pointed, current } = state
+  if (state.factor <= 1 || state.zoom <= Z0 || pointed === null) {
+    return false
+  }
+  const same = current !== null && current.starId === pointed.starId && current.planetIndex === pointed.planetIndex && current.moonIndex === pointed.moonIndex
+  return !same && state.roomOf(pointed) >= state.zoom
+}
+
 export function dropsLock(zoomBefore: number, zoomAfter: number, deep: boolean): boolean {
   return deep && zoomBefore > Z0 && zoomAfter <= Z0
 }

@@ -126,7 +126,7 @@ export function drawBodies(
         const dim = (focusDimFor(starId, focusStarId) === 1 ? 1 : starDim) * lod
         const pair = pairAt(worldSeed, view, i, starId)
         if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
-          drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim)
+          drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim, grow)
         } else if (pair !== null) {
           drawPairDot(fb, sx, sy, size, pair, realTime, starId, dim)
         } else if (view.flags && view.flags[i] & Flag.Giant) {

@@ -3,7 +3,7 @@ import { starLight } from '../systems/star'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
-import { emitDisc } from './raster'
+import { emitDisc, fillCircle } from './raster'
 import { drawStar, drawWhiteDwarf } from './stars'
 
 const MIN_SEP_PX = 2
@@ -101,14 +101,18 @@ export function drawPairSuns(
   id: number,
   t: number,
   dim: number,
+  grow = 1,
 ): void {
   const p = pairPoints(pair, cx, cy, ppw, t)
   if (pair.stage === 'wdStar' || pair.stage === 'accreting') {
     drawWhiteDwarf(fb, p.ax, p.ay)
+    if (grow > 1) {
+      fillCircle(fb, p.ax, p.ay, grow, C.white)
+    }
   } else {
-    drawStar(fb, p.ax, p.ay, radiusPx, pair.mA, realTime, id, dim, pair.lightMass)
+    drawStar(fb, p.ax, p.ay, radiusPx, pair.mA, realTime, id, dim, pair.lightMass, grow)
   }
-  drawStar(fb, p.bx, p.by, pair.regime === 'close' ? radiusPx : COMPANION_PX, pair.mB, realTime, id ^ COMPANION_SALT, dim)
+  drawStar(fb, p.bx, p.by, pair.regime === 'close' ? radiusPx : COMPANION_PX, pair.mB, realTime, id ^ COMPANION_SALT, dim, pair.mB, grow)
   if (pair.stage === 'accreting') {
     drawStreamLine(fb, p, dim)
     emitDisc(fb, p.ax, p.ay, STREAM_GLOW_PX, C.cyan, STREAM_GLOW * dim)
