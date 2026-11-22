@@ -33,3 +33,4 @@ The owner decided metals are emergent, with no fixed earliest time: each gas par
 - Effect of ?metals=planets (seeds 1-3, stars born in each window): rocky slots that never form 33-40% at 0-10 min, 10-14% at 10-20 min, 3-4% at 20-40 min; giants 74-78%, 53-62%, 29-34%; systems with any barren slot 49-54%, 27-34%, 14-16%. Raw data in tmp/metals/out2/barren-s{1,2,3}.txt.
 - Next: the owner looks at ?metals=planets, then the flip (RULES bump and re-pins, together with LB-64's flip). Follow-up: an owed pair envelope makes no metal yield.
 - 2026-11-22 swarm audit: L08-12 in LB-83; L16-3, L16-4 in LB-89; L12-civ-15 in LB-91.
+- 2026-11-22: becomes the default with its switch deleted in LB-93; close this task with that commit.

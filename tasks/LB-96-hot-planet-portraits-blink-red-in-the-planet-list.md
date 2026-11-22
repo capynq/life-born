@@ -1,0 +1,22 @@
+---
+id: LB-96
+title: Hot planet portraits blink red in the planet list
+kind: bug
+status: doing
+priority: P1
+size: S
+area: [ui, planets]
+depends: []
+owner: claude-session-29385350
+created: 2026-11-22
+done:
+---
+## Why
+Owner, 2026-11-22: "When planets in the system became hot enough, their portraits in the system list are blinking with red sometimes".
+
+## Done when
+- The cause is found and fixed at the root; a hot planet's portrait stays stable frame to frame.
+- A test fails before the fix and passes after.
+
+## Notes
+- Possibly related: audit item L13-5 (a 4% brightening flips 284 K to 685 K), batch LB-85.
