@@ -1,7 +1,5 @@
 import type { GalaxyEvent, GalaxyTracker } from '../galaxies/tracker'
 
-export const HOT_MS = 6000
-
 export interface GalaxyPing {
   x: number
   y: number
@@ -13,10 +11,9 @@ export interface FirstGalaxy {
   at: number
 }
 
-/* Where the galaxy events happened: a ping at the spot, an edge marker that lights up, and the first established galaxy for the idle fly. */
+/* Where the galaxy events happened: a ping at the spot, and the first established galaxy for the idle fly. */
 export class GalaxySpots {
   private first: (FirstGalaxy & { fresh: boolean }) | null = null
-  private readonly hot = new Map<number, number>()
   private pings: GalaxyPing[] = []
   private readonly known = new Set<number>()
   private group = 1
@@ -41,7 +38,6 @@ export class GalaxySpots {
       }
       const galaxy = this.tracker.list.find((g) => g.name === (e.type === 'formed' ? e.name : e.into))
       if (galaxy !== undefined) {
-        this.hot.set(galaxy.uid, at + HOT_MS)
         this.pings.push({ x: galaxy.cx, y: galaxy.cy, radius: galaxy.radius })
       }
     }
@@ -71,11 +67,6 @@ export class GalaxySpots {
     const out = this.pings
     this.pings = []
     return out
-  }
-
-  isHot(uid: number, at: number): boolean {
-    const until = this.hot.get(uid)
-    return until !== undefined && at < until
   }
 
   firstUid(): number | null {

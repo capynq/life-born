@@ -195,10 +195,6 @@ export class GalaxyWatch {
     return this.spots.takePings()
   }
 
-  isHot(uid: number, at: number): boolean {
-    return this.spots.isHot(uid, at)
-  }
-
   firstFresh(): FirstGalaxy | null {
     return this.spots.firstFresh()
   }

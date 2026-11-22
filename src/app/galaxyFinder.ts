@@ -1,9 +1,32 @@
 import type { Galaxy } from '../galaxies/tracker'
 import type { Camera } from '../render/camera'
+import { nearImage } from '../render/period'
 import { galaxyRows, GalaxyList, GALAXY_LIST_REFRESH_MS } from '../ui/galaxyList'
 import type { FrameData } from '../worker/protocol'
-import { galaxyWorldInto, isOffScreen, type AnchorOf, type Point2D } from './galaxyEdges'
 import type { Focus } from './focus'
+
+export interface Point2D {
+  x: number
+  y: number
+}
+
+export type AnchorOf = (uid: number) => Point2D | undefined
+
+export function galaxyWorldInto(g: Galaxy, camera: Pick<Camera, 'x' | 'y'>, period: number, anchorOf: AnchorOf, out: Point2D): Point2D {
+  const anchor = anchorOf(g.uid)
+  if (anchor !== undefined) {
+    out.x = anchor.x
+    out.y = anchor.y
+  } else {
+    out.x = nearImage(g.cx, camera.x, period)
+    out.y = nearImage(g.cy, camera.y, period)
+  }
+  return out
+}
+
+export function isOffScreen(sx: number, sy: number, viewW: number, viewH: number): boolean {
+  return sx < 0 || sy < 0 || sx > viewW || sy > viewH
+}
 
 export interface GalaxyFinderDeps {
   camera: Camera

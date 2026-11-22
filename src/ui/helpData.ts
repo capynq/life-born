@@ -51,7 +51,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
     entries: [
       { keys: 'Click a planet', text: 'inspect it (in a close-up of a star)' },
       { keys: 'In a close-up', text: 'Enter dives in · Backspace steps out · drag or ← → turns the planet or star · C toggles the clouds' },
-      { keys: 'K', text: 'up to the parent planet from a moon close-up (or click the edge marker)' },
+      { keys: 'K', text: 'up to the parent planet from a moon close-up' },
       { keys: 'P', text: 'highlight habitable · green rings mark stars with habitable worlds' },
       { keys: '', text: 'tiny dots circle each star with planets; a green dot means a habitable world' },
       { keys: 'N', text: 'next habitable world · dives to it and follows its best planet' },

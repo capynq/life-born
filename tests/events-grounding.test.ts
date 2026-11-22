@@ -4,7 +4,7 @@ import type { GalaxySource } from '../src/galaxies/cluster'
 import type { ChronicleEntry } from '../src/galaxies/chronicle'
 import { GalaxyTracker, type Galaxy, type GalaxyEvent } from '../src/galaxies/tracker'
 import { FIRST_WORLD, TITLE_TOTAL_MS, TitleScheduler, firstGalaxyBeat } from '../src/ui/titleCard'
-import { GalaxySpots, HOT_MS } from '../src/app/galaxySpots'
+import { GalaxySpots } from '../src/app/galaxySpots'
 import { IdleTour, FIRST_IDLE_MS, type IdleTourDeps } from '../src/app/idleTour'
 import { GalaxyFirstToasts, GalaxyToasts } from '../src/ui/galaxyToasts'
 import { PlanetToasts, ToastPacer, ToastPolicy, observedToasts, type ToastDisplay } from '../src/ui/toastPolicy'
@@ -135,14 +135,11 @@ describe('galaxy spots', () => {
   const galaxy = { uid: 3, name: 'Velor', cx: 10, cy: 20, radius: 40, established: true } as unknown as Galaxy
   const tracker = { list: [galaxy], born: new Map([[3, { time: 50, run: 1 }]]) }
 
-  test('a ping is queued once per event and lasts for the hot window', () => {
+  test('a ping is queued once per event', () => {
     const spots = new GalaxySpots(tracker)
     spots.note([{ type: 'formed', name: 'Velor' }], 1000)
     expect(spots.takePings()).toEqual([{ x: 10, y: 20, radius: 40 }])
     expect(spots.takePings()).toEqual([])
-    expect(spots.isHot(3, 1000 + HOT_MS - 1)).toBe(true)
-    expect(spots.isHot(3, 1000 + HOT_MS)).toBe(false)
-    expect(spots.isHot(4, 1000)).toBe(false)
   })
 
   test('the first established galaxy is the earliest born, and is fresh only in this session', () => {

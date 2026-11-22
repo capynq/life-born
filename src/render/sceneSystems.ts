@@ -2,21 +2,17 @@ import { namedVisible } from '../names/namedSystem'
 import { ACCRETION } from '../config'
 import { hostsSystem, systemReachWorld, visibleSpec, type SystemSpec } from '../systems'
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
-import { GAME_MASS_PER_SUN } from '../systems/star'
 import { ageHost, habitabilityLight, hostTimeOf } from '../systems/habitability'
 import { drawSystemFront, placeLabels, type SystemAnchor, type SystemLabel, type SystemVisibility } from './planets'
-import { edgeCrossing, EDGE_INSET_PX, pairPoints, type PairEdgeMark } from './pairs'
-import { clampToFree, type BoxRect } from './edgeClamp'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
-import { focusDimFor, SYSTEM_PAIR_MIN_ALPHA, SYSTEM_SCREEN_MARGIN_PX, systemCollectRadiusPx } from './sceneMath'
+import { focusDimFor, SYSTEM_SCREEN_MARGIN_PX, systemCollectRadiusPx } from './sceneMath'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
 
 export const SYSTEM_DRAW_CAP = 24
 const LABEL_MIN_CLOSE_ALPHA = 0.5
 const SYSTEM_LABEL_MIN_ALPHA = 1
-const PAIR_CLEAR_PAD_PX = 5
 
 export function collectSystems(
   roster: SystemRoster,
@@ -171,27 +167,4 @@ export function drawSystemFronts(
     }
   }
   return labelled && roster.labels.length > 0 ? placeLabels(roster.labels) : []
-}
-
-export function pairEdgeFor(roster: SystemRoster, camera: Camera, state: SceneState, alpha: number, freeBoxes: readonly BoxRect[]): PairEdgeMark | null {
-  if (state.focusStarId === undefined || alpha < SYSTEM_PAIR_MIN_ALPHA) {
-    return null
-  }
-  for (let k = 0; k < roster.count; k++) {
-    const sys = roster.slots[k]
-    if (sys.id !== state.focusStarId) {
-      continue
-    }
-    if (sys.pair === null || sys.pair.regime === 'close') {
-      return null
-    }
-    const p = pairPoints(sys.pair, sys.sx, sys.sy, camera.zoom, state.systemTime ?? 0)
-    const hit = edgeCrossing(sys.sx, sys.sy, p.bx, p.by, EDGE_INSET_PX, EDGE_INSET_PX, camera.viewW - EDGE_INSET_PX, camera.viewH - EDGE_INSET_PX)
-    if (hit === null) {
-      return null
-    }
-    const free = clampToFree(hit.x, hit.y, { left: EDGE_INSET_PX, top: EDGE_INSET_PX, right: camera.viewW - EDGE_INSET_PX, bottom: camera.viewH - EDGE_INSET_PX }, freeBoxes, PAIR_CLEAR_PAD_PX)
-    return free === null ? null : { ...hit, x: free.x, y: free.y, massSuns: sys.pair.mB / GAME_MASS_PER_SUN }
-  }
-  return null
 }

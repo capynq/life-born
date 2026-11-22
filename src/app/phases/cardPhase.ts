@@ -92,7 +92,6 @@ export class CardPhase {
         c.selected = markers.planetMarker(view, index, sysId, selector.planet.index, systemTime, selector.planet.moon).marker
       }
       cam.followStar(at, view, index, frame.id[index], systemTime)
-      closeUp.updateParentMarker()
       if (selector.planet !== null) {
         const planet = host.planets[selector.planet.index]
         const hostName = host.designation

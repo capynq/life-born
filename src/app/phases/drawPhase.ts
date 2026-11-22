@@ -10,7 +10,6 @@ import type { Presenter } from '../../render/present'
 import type { SceneRenderer } from '../../render/scene'
 import type { FateDirector } from '../../ui/fate'
 import type { GalaxyLabels } from '../../ui/galaxyLabels'
-import type { HudBoxes } from '../../ui/hudBoxes'
 import type { Milestones } from '../../ui/milestones'
 import type { Selection } from '../../ui/selection'
 import type { SystemLabels } from '../../ui/systemLabels'
@@ -24,7 +23,6 @@ import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
-import type { GalaxyEdges } from '../galaxyEdges'
 import type { GalaxyFinder } from '../galaxyFinder'
 import type { LateStory } from '../lateStory'
 import { combineGrade } from '../../render/starlight'
@@ -41,7 +39,6 @@ export interface DrawPhaseDeps {
   cam: CameraControl
   selection: Selection
   toasts: ToastSink
-  hudBoxes: HudBoxes
   opening: Opening
   bangFx: BangFx
   fateDirector: FateDirector
@@ -59,7 +56,6 @@ export interface DrawPhaseDeps {
   closeUp: CloseUp
   flags: Pick<PageFlags, 'darkMatter'>
   metalsPlanets?: boolean
-  edges: Pick<GalaxyEdges, 'update'>
   finder: Pick<GalaxyFinder, 'refresh'>
   lateStory: LateStory
 }
@@ -135,11 +131,10 @@ export class DrawPhase {
   }
 
   draw(c: TickContext): void {
-    const { camera, scene, hudBoxes, closeUp, opening } = this.d
-    const { at, view, closeScene } = c
+    const { camera, scene, closeUp, opening } = this.d
+    const { view, closeScene } = c
     const state = c.sceneState
     const drawBegin = import.meta.env.DEV ? performance.now() : 0
-    scene.freeBoxes = hudBoxes.boxes(at)
     opening.finale.noteStreaks(scene.draw(view, camera, state))
     closeUp.noteShown(closeScene)
     if (import.meta.env.DEV) {
@@ -151,10 +146,9 @@ export class DrawPhase {
   }
 
   labels(c: TickContext): void {
-    const { client, camera, scene, toasts, galaxies, galaxyWatch, galaxyLabels, systemLabels, toastPolicy, planetToasts, edges, finder, closeUp, opening } = this.d
+    const { client, camera, scene, toasts, galaxies, galaxyWatch, galaxyLabels, systemLabels, toastPolicy, planetToasts, finder } = this.d
     const { at, galaxiesImaged, frame } = c
     systemLabels.update(scene.systemLabels)
-    edges.update(frame?.period ?? null, frame === null || frame.epoch === 'singularity' || closeUp.stop() !== 'system' || closeUp.traveling || opening.end.isOpen, at)
     finder.refresh(at, frame)
     const farGlows = starLodAlpha(camera.zoom, farZoomOf(galaxies.list)) < 1
     galaxyLabels.update(layoutGalaxyLabels(galaxiesImaged, camera, galaxyWatch.labelList, scene.borders, galaxyWatch.sel?.uid ?? null, galaxyWatch.avoid(at), farGlows), galaxyWatch.sel?.uid ?? null)

@@ -1,6 +1,5 @@
 import './ui/style.css'
 import { Camera } from './render/camera'
-import { HudBoxes } from './ui/hudBoxes'
 import { Presenter } from './render/present'
 import { SceneRenderer } from './render/scene'
 import type { FeedRecord } from './worker/feed'
@@ -284,17 +283,13 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const closeUp = new CloseUp({
     seed: params.seed,
-    ui,
-    tips,
     client,
     camera,
-    glide: cam.glide,
     intake,
     selection,
     selector,
     lookup,
     clouds: () => settingsUi.clouds,
-    hudBoxes: { boxes: (at) => hudBoxes.boxes(at) },
     flight: cam,
     artW: () => cam.size.artW(),
     artH: () => cam.size.artH(),
@@ -341,7 +336,6 @@ function start(plan: BootPlan, env: StartEnv): void {
 
   const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam, rogueCauses, latest: () => client.latest })
 
-  const hudBoxes = new HudBoxes(ui)
   const floating = new FloatingPanels({ help, codex, log: feed, settings: settingsPanel, galaxies: galaxyTour.finder.panel }, () => tips.clear())
   const resize = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight)
@@ -411,7 +405,6 @@ function start(plan: BootPlan, env: StartEnv): void {
       tooltip,
       toasts,
       hud,
-      hudBoxes,
       hints,
       controls,
       codex,

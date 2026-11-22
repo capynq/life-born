@@ -1,4 +1,4 @@
-import type { Camera, Point2, ViewGlide } from '../render/camera'
+import type { Camera, Point2 } from '../render/camera'
 import { flightMs, zoomPathLength } from '../render/camera'
 import { CloseGlide, Z0, backStop, cardCloseStep, diveStop, dropsLock, keyTurn, settledTurn, stopOf, turnedViewLon, wheelLockAction, type CloseBody, type Stop, type WorldBody } from '../render/closeup'
 import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
@@ -9,9 +9,7 @@ import { type Point } from '../render/planets'
 import { selectionMove, type SelectionMove } from '../render/selectionMove'
 import type { BodyView } from '../render/view'
 import { starSystemSeed } from '../systems'
-import type { HudBoxes } from '../ui/hudBoxes'
 import { indexOfId, lockFollowBody, type Selection } from '../ui/selection'
-import type { TipLayer } from '../ui/tooltip'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 import type { FlightJob } from './focus'
@@ -21,7 +19,6 @@ import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import { CloseTargets } from './closeTargets'
 import { SelfClose, type SelfSubject } from './closeSelf'
-import { ParentMarker } from './parentMarker'
 
 /* What the close-up asks of the camera: start a flight, drop the current one, or take the dive and back-out steps of the path. */
 export interface FlightLink {
@@ -35,17 +32,13 @@ export interface FlightLink {
 
 export interface CloseUpDeps {
   seed: number
-  ui: HTMLElement
-  tips: TipLayer
   client: Pick<SimClient, 'latest'>
   camera: Camera
-  glide: Pick<ViewGlide, 'active'>
   intake: Pick<FrameIntake, 'drawn'>
   selection: Selection
   selector: SelectionControl
   lookup: WorldLookup
   clouds: () => boolean
-  hudBoxes: Pick<HudBoxes, 'boxes'>
   flight: FlightLink
   artW: () => number
   artH: () => number
@@ -55,14 +48,13 @@ export interface CloseUpDeps {
   now: () => number
 }
 
-/* The close-up of a planet or moon: the lock that pins the camera to the body, the stops of its dive (system, family, close), the close glide, the turn of the view and the parent edge marker. It owns the close body and goal, the turn and the scene last drawn. */
+/* The close-up of a planet or moon: the lock that pins the camera to the body, the stops of its dive (system, family, close), the close glide, the turn of the view. It owns the close body and goal, the turn and the scene last drawn. */
 export class CloseUp {
   readonly glide = new CloseGlide()
   private readonly rigs = new CloseRigs()
   private readonly selfRigs = new SelfRigs()
   private readonly self: SelfClose
   readonly targets: CloseTargets
-  private readonly parent: ParentMarker
   private readonly fixed: Point2 = { x: 0, y: 0 }
   private readonly focusAt: Point = { x: 0, y: 0 }
   private readonly shift: Point2 = { x: 0, y: 0 }
@@ -78,18 +70,6 @@ export class CloseUp {
     this.d = deps
     this.self = new SelfClose({ seed: deps.seed, client: deps.client, camera: deps.camera, selection: deps.selection, selector: deps.selector, lookup: deps.lookup, flying: () => deps.flight.busy(), centres: deps.centres })
     this.targets = new CloseTargets({ client: deps.client, camera: deps.camera, selector: deps.selector, lookup: deps.lookup, self: this.self, artW: deps.artW, artH: deps.artH })
-    this.parent = new ParentMarker({
-      ui: deps.ui,
-      tips: deps.tips,
-      camera: deps.camera,
-      lookup: deps.lookup,
-      intake: deps.intake,
-      hudBoxes: deps.hudBoxes,
-      onClick: () => {
-        this.toParent()
-      },
-      now: deps.now,
-    })
   }
 
   get body(): CloseBody | null {
@@ -382,11 +362,6 @@ export class CloseUp {
       return
     }
     selector.selectPlanet(parent.starId, parent.planetIndex, lookup.systemAround(parent.starId).planets[parent.planetIndex].name)
-  }
-
-  updateParentMarker(): void {
-    const { selector, glide } = this.d
-    this.parent.update(selector.bodyOfSelection(), this.pinned !== null, this.travel !== null || this.glide.active || glide.active)
   }
 
   zoomBy(ax: number, ay: number, factor: number): void {

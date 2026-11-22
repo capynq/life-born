@@ -1938,66 +1938,8 @@
   opacity: 0.4;
 }
 
-.edge-layer {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-canvas);
-  pointer-events: none;
-}
-
-.edge-mark {
-  position: absolute;
-  width: calc(22px * var(--ui-scale));
-  height: calc(22px * var(--ui-scale));
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-soft);
-  opacity: 0.45;
-  pointer-events: auto;
-  cursor: pointer;
-  transform: translate(-50%, -50%) rotate(var(--edge-angle, 0deg));
-}
-
 .hud-dim {
   opacity: 0.55;
-}
-
-.edge-mark.is-hot {
-  animation: edge-hot 1.2s ease-out 3;
-}
-
-@keyframes edge-hot {
-  0% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.45;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .edge-mark.is-hot {
-    animation: none;
-    opacity: 0.9;
-  }
-}
-
-.edge-mark:hover {
-  opacity: 0.8;
-}
-
-.edge-mark::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: calc(6px * var(--ui-scale));
-  height: calc(6px * var(--ui-scale));
-  border-top: 2px solid currentColor;
-  border-right: 2px solid currentColor;
-  transform: translate(-50%, -50%) rotate(45deg);
 }
 
 .galaxy-list {

@@ -15,15 +15,13 @@ import { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { drawPlanetMarks } from './planetMarks'
 import { drawSystemBack, type SystemLabel, type SystemVisibility } from './planets'
-import { drawEdgeChevron, type PairEdgeMark } from './pairs'
-import type { BoxRect } from './edgeClamp'
 import { systemViewAlpha, type Camera } from './camera'
 import { focusDimFor, farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } from './sceneMath'
 import { drawBodies, drawGlows } from './sceneBodies'
 import { drawBang, drawHover, drawSelected, drawSingularity } from './sceneOverlays'
 import { drawBangFlash, drawFirstLight, drawHotFallback } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
-import { collectSystems, drawSystemFronts, pairEdgeFor, SYSTEM_DRAW_CAP } from './sceneSystems'
+import { collectSystems, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
 import type { SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
 
@@ -51,7 +49,6 @@ export { SYSTEM_DRAW_CAP } from './sceneSystems'
 
 const BLOOM_FACTOR = 4
 const NEBULA_THIN_IN_SYSTEM = 0.8
-const PAIR_EDGE_ALPHA = 0.6
 const GRAIN_RATE = 24
 const EMPTY_SPEC: SystemSpec = { designation: '', planets: [], belts: [] }
 
@@ -73,8 +70,6 @@ export class SceneRenderer {
   private readonly roster: SystemRoster = { slots: [], count: 0, labels: [] }
   readonly systemVisibility: SystemVisibility = { systemVisible: false, habitableVisible: false, lavaVisible: false }
   systemLabels: SystemLabel[] = []
-  pairEdge: PairEdgeMark | null = null
-  freeBoxes: readonly BoxRect[] = []
 
   constructor(width: number, height: number, seed: number) {
     this.fb = new Framebuffer(width, height)
@@ -167,10 +162,6 @@ export class SceneRenderer {
     const ownClose = state.close?.self !== undefined
     if (state.hover && !ownClose) {
       drawHover(fb, state.hover, camera, close)
-    }
-    this.pairEdge = pairEdgeFor(this.roster, camera, state, alpha, this.freeBoxes)
-    if (this.pairEdge !== null) {
-      drawEdgeChevron(fb, this.pairEdge, C.starYellow, alpha * close * PAIR_EDGE_ALPHA)
     }
     if (state.selected && !ownClose) {
       drawSelected(fb, state.selected, camera, state.realTime, close)
