@@ -152,6 +152,45 @@ describe('idle tour timing', () => {
     expect(r.visits).toEqual([2, 1])
   })
 
+  test('a galaxy that dissolves or merges away during the hold ends the hold and the tour moves on', () => {
+    const r = rig()
+    r.tour.tick(tick(IDLE_MS))
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 1000))
+    expect(r.visits).toEqual([2])
+    const lets = r.lets()
+    r.galaxies.splice(
+      r.galaxies.findIndex((g) => g.uid === 2),
+      1,
+    )
+    r.tour.tick(tick(IDLE_MS + 2000))
+    expect(r.lets()).toBe(lets + 1)
+    expect(r.visits).toEqual([2, 1])
+  })
+
+  test('a galaxy that is gone while the tour is still flying to it cancels the flight and moves on', () => {
+    const r = rig()
+    r.tour.tick(tick(IDLE_MS))
+    expect(r.visits).toEqual([2])
+    r.galaxies.splice(
+      r.galaxies.findIndex((g) => g.uid === 2),
+      1,
+    )
+    r.tour.tick(tick(IDLE_MS + 500))
+    expect(r.cancels()).toBe(1)
+    expect(r.visits).toEqual([2, 1])
+  })
+
+  test('with nothing left to visit the caption is not left over empty sky', () => {
+    const r = rig()
+    r.tour.tick(tick(IDLE_MS))
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 1000))
+    r.galaxies.length = 0
+    r.tour.tick(tick(IDLE_MS + 2000))
+    expect(r.line()?.textContent).toBe(tourCaption(null))
+  })
+
   test('a key takeover restores the HUD at once, cancels the tour flight and selects nothing', () => {
     const r = rig()
     r.clock.t = IDLE_MS

@@ -99,6 +99,10 @@ export class IdleTour {
     if (c.following || this.d.reduced) {
       return
     }
+    if (this.targetGone()) {
+      this.moveOn(c)
+      return
+    }
     if (this.touring) {
       if (this.d.flying()) {
         return
@@ -116,6 +120,22 @@ export class IdleTour {
       this.letGo()
       this.visitNext(c)
     }
+  }
+
+  private targetGone(): boolean {
+    const target = this.current
+    return target !== null && target.kind === 'galaxy' && !this.d.galaxies.list.some((g) => g.uid === target.uid)
+  }
+
+  private moveOn(c: TourTick): void {
+    if (this.touring) {
+      this.touring = false
+      this.d.cancelMotion()
+    }
+    this.holdUntil = null
+    this.letGo()
+    this.line.textContent = tourCaption(null)
+    this.visitNext(c)
   }
 
   private firstPending(c: TourTick): FirstGalaxy | null {
