@@ -44,3 +44,4 @@ Items (severity, recheck verdict, audit id):
 - medium, confirmed, L12-civ-20: Board makes life wait for the whole physics batch (LB-7)
 - low, partly true, L12-civ-6: Three life ladders across the docs (LB-7)
 - low, still open, L12-civ-12: Clock probe status partly stale (LB-5)
+- 2026-11-22 evening: parked by design until the owner answers the habitable-window and minds-odds questions (morning questions Q9, Q10); a civ-readiness map is being written from the frozen build of this evening.
