@@ -47,3 +47,4 @@ Dispositions (this batch):
 
 Refuted in the recheck, not bugs: L01b-3 (N at 64x: 2 of 3 presses ended off-screen (L01 saw 5/5 fine at lower speeds)), L20-2 (N says "No habitable world right now" but still flies, to a far view where no planet is drawn), L13-6 (N can stop at a world the card says is outside the zone).
 - Done in 9422f4d: ride target (arrive "ride"), tour brackets, finder follows, first-light toast rides. Verify: full 2,223 pass / 5 skip / 1 timing-only (climate, passes alone); build OK. Opening first-galaxy beat and finale ride covered by unit tests only.
+- Reopened by the 2026-11-22 evening review (tmp/review22, frozen f784890): the rip finale ride never starts with no input (fix round FX-A); L01b-1 (a Story star row lands off screen) still needs a repro.

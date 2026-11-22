@@ -26,3 +26,4 @@ Rests on the late-beats recommendation (universe-wide lasts as toasts, per-galax
 Items (severity, recheck verdict, audit id):
 - medium, confirmed, L11-1+L11b-1: Late universe is thin: about 45 min at 1x with only era labels
 - Done in e831c36 in the recommended form (owner to confirm; question in the morning file). Seed 1 to 6,300 game-s: universe-wide lasts do not fire yet (births continue ~85 per 500 game-s; habitable worlds ~145 at peak, 138 at 6,300); one per-galaxy row fired. The 1-2 h quiet stretch is only slightly filled; options: more per-galaxy lasts, a galaxy-goes-dark beat, the tour visiting dying giants (with LB-12).
+- Reopened by the 2026-11-22 evening review (tmp/review22, frozen f784890): to 6,605 game-s only Peak star birth, First disc galaxy and Star birth waning fire, no toast from 2,549 to 6,605 game-s, no universe-wide last and no per-galaxy row; "tour visits dying stars" was not delivered. Owner question Q6 covers the form.

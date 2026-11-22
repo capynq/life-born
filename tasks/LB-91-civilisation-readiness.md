@@ -15,7 +15,7 @@ done:
 Batch K of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: Habitability is computed only on the page and keeps no history. There is no survival probe and no backfill for old saves. LB-7's odds give 87–100% of galaxies a mind. A colony wave at real ship speed is over in under a game-second. The surface overlay has no producer.
 
 ## Done when
-- Your decisions and the probes come first. Then, behind a switch: a sim-side habitability history, life, the clock, and then civilisations.
+- Your decisions and the probes come first. Then, as the default (no switch): a sim-side habitability history, life, the clock, and then civilisations.
 - Rule: Freeze the planet rules (G) before calibrating life odds, and run the survival probe after that.
 - Every item in Notes is fixed, or dropped with a reason written here.
 

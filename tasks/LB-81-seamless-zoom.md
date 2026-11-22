@@ -32,3 +32,4 @@ Items (severity, recheck verdict, audit id):
 
 Refuted in the recheck, not bugs: L07-3 ("Back to system · Esc" chip promises one Esc; the first Esc stops at the family view).
 - Done in 31e203a (split), b6cd78b (no close-up mode), 63f920b (LOD tables), b2c7ac7 (tiers for every neighbour, wheel toward the pointer). Items: L06-8 fixed (end sizes keep scale), L06-10 fixed (fade-in, monotone growth), L13-3 moot (no ladder), L21-1 fixed (paused Enter lands locked). Limits: a pair companion is still drawn as the edge sun when a pair star is the subject; other stars stay discs unless they are the subject. Verify: full 2,248 / 3 skip / 0; build OK.
+- Reopened by the 2026-11-22 evening review (tmp/review22, frozen f784890): at 1280x800 a star and a planet globe show together only in tight systems, at the corner; at 1920x1200 a 0.21 Sun host is a 15 px dot beside a 400 px globe; a gas-giant moon stays a 3 px speck until near max zoom.

@@ -17,7 +17,7 @@ Galaxies are page-side today: identity, membership and names come from a friends
 
 ## Done when
 
-- Galaxy records live in the sim behind a switch, with dwarfs and subhalos, gated on three seeds (field share, retention, speed within the agreed budget).
+- Galaxy records live in the sim (as the default, no switch), with dwarfs and subhalos, gated on three seeds (field share, retention, speed within the agreed budget).
 - Galaxy bookmarks can use the sim record (unblocks LB-11).
 
 ## Notes
@@ -25,3 +25,4 @@ Galaxies are page-side today: identity, membership and names come from a friends
 - Split out of LB-6 on 2026-11-21: with saves surviving updates (LB-4) each piece can land behind its own switch, off path bit-identical, and flip on its own.
 - Source: [galaxy model v2](../docs/design/2026-11-21-galaxy-model-v2.md) option B.
 - 2026-11-22 swarm audit: L12-civ-14 in LB-91.
+- 2026-11-22: the "behind its own switch" plan above is superseded. No behaviour switches (owner, 2026-11-22, docs/decisions.md): it lands as the default; if it turns out bad, revert the commit.
