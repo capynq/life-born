@@ -199,6 +199,15 @@ interface Slot {
 export const STRIP_LEGEND = '× lost · ○ rogue'
 export const FORMING_LEGEND = '┄ forming'
 
+export type SlotPaint = 'none' | 'globe' | 'disc'
+
+export function refreshPaint(same: boolean, status: SlotStatus): SlotPaint {
+  if (!same) {
+    return 'disc'
+  }
+  return isPickable(status) ? 'globe' : 'none'
+}
+
 export function legendFor(statuses: readonly SlotStatus[]): string {
   const forming = statuses.some((status) => status === 'forming')
   const lost = statuses.some((status) => status !== 'present' && status !== 'forming')
@@ -364,18 +373,25 @@ export class PlanetStrip {
       slot.mark = mark
       slot.button.dataset.mark = mark
     }
-    if (seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet && bucket === slot.bucket && status === slot.status) {
+    const same = seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status
+    if (same && bucket === slot.bucket) {
       return
     }
-    slot.seed = seed
-    slot.cls = state.cls
-    slot.wet = planet.wet
+    const paint = refreshPaint(same, status)
     slot.bucket = bucket
-    slot.status = status
-    slot.button.classList.toggle('is-lost', !isPickable(status))
-    slot.button.classList.toggle('is-forming', status === 'forming')
-    slot.button.setAttribute('aria-disabled', String(!isPickable(status)))
-    this.drawDisc(slot, state.cls, status)
+    if (paint === 'none') {
+      return
+    }
+    if (paint === 'disc') {
+      slot.seed = seed
+      slot.cls = state.cls
+      slot.wet = planet.wet
+      slot.status = status
+      slot.button.classList.toggle('is-lost', !isPickable(status))
+      slot.button.classList.toggle('is-forming', status === 'forming')
+      slot.button.setAttribute('aria-disabled', String(!isPickable(status)))
+      this.drawDisc(slot, state.cls, status)
+    }
     this.schedule.mark(index)
   }
 

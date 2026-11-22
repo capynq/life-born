@@ -10,6 +10,7 @@ import {
   STRIP_MAX_SLOTS,
   UpgradeSchedule,
 isPickable,
+  refreshPaint,
 } from '../src/ui/planetStrip'
 
 describe('slot count and wrapping', () => {
@@ -152,5 +153,22 @@ describe('only present planets can be picked from the strip', () => {
     expect(isPickable('stripped')).toBe(false)
     expect(isPickable('supernova')).toBe(false)
     expect(isPickable('blackHole')).toBe(false)
+  })
+})
+
+describe('portrait repaint on a temperature step', () => {
+  test('a bucket-only change re-renders the globe in place and never paints the flat disc', () => {
+    expect(refreshPaint(true, 'present')).toBe('globe')
+    expect(refreshPaint(true, 'present')).not.toBe('disc')
+  })
+
+  test('a class, seed, wet or status change still paints the flat disc', () => {
+    expect(refreshPaint(false, 'present')).toBe('disc')
+    expect(refreshPaint(false, 'lost')).toBe('disc')
+  })
+
+  test('a bucket-only change on a lost or forming slot paints nothing', () => {
+    expect(refreshPaint(true, 'lost')).toBe('none')
+    expect(refreshPaint(true, 'forming')).toBe('none')
   })
 })
