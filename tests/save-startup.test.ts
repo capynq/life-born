@@ -93,9 +93,9 @@ describe('the flip to galaxy A on resume', () => {
     const upgraded = upgradeRecord(savedWith(1, 'classic'))
     expect(upgraded.record.options.galaxy).toBe('a')
     expect(upgraded.record.key).toBe('2.ce27414f3')
-    expect(upgraded.record.rules).toBe(3)
+    expect(upgraded.record.rules).toBe(4)
     expect(upgraded.record.options.metals).toBe('trace')
-    expect(upgraded.steps).toEqual([1, 2])
+    expect(upgraded.steps).toEqual([1, 2, 3])
   })
 
   test('a pre-flip save with no rules field or no galaxy field also resumes as galaxy A', () => {
@@ -108,6 +108,6 @@ describe('the flip to galaxy A on resume', () => {
     expect(upgraded.record.options.galaxy).toBe('classic')
     expect(upgraded.record.options.metals).toBe('trace')
     expect(upgraded.record.key).toBe(universeKey(2, { ...upgraded.record.options, galaxy: undefined }))
-    expect(upgraded.steps).toEqual([2])
+    expect(upgraded.steps).toEqual([2, 3])
   })
 })

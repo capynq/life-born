@@ -20,7 +20,7 @@ export const SAVE_FORMAT = 1
 export const DEFAULT_GOLDEN = '181b544adb96a286'
 export const HALOS_OFF_GOLDEN = 'ce3fdfd8fccc515c'
 export const SIM_FINGERPRINT = `${DEFAULT_GOLDEN}.${HALOS_OFF_GOLDEN}`
-export const RULES_VERSION = 3
+export const RULES_VERSION = 4
 
 export type GalaxyModel = 'classic' | 'a'
 export type PlanetsMode = 'ready' | 'forming'
@@ -153,4 +153,5 @@ export interface SaveRecord extends SaveIndexEntry {
 export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {
   1: (record) => ({ ...record, options: optionsAtRules(record.options, 1) }),
   2: (record) => ({ ...record, options: optionsAtRules(record.options, 2) }),
+  3: (record) => record,
 }

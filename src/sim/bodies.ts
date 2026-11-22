@@ -97,6 +97,9 @@ export class Bodies {
   kickVy: Float64Array
   touched: Uint8Array
   metal: Float64Array
+  /* Rotation at a reference: signed rad per real second at body age rotAge; systems/spin.ts derives the rotation now. Unhashed, unlike the unused spin column. */
+  rot: Float64Array
+  rotAge: Float64Array
 
   private nextId = 1
   private slotKeys = new Uint32Array(MIN_SLOT_TABLE)
@@ -132,6 +135,8 @@ export class Bodies {
     this.kickVy = new Float64Array(this.capacity)
     this.touched = new Uint8Array(this.capacity)
     this.metal = new Float64Array(this.capacity)
+    this.rot = new Float64Array(this.capacity)
+    this.rotAge = new Float64Array(this.capacity)
   }
 
   add(init: BodyInit): number {
@@ -167,6 +172,8 @@ export class Bodies {
     this.kickVy[i] = this.vy[i]
     this.touched[i] = 0
     this.metal[i] = 0
+    this.rot[i] = 0
+    this.rotAge[i] = 0
     this.setSlot(id, i)
     this.count = i + 1
     return id
@@ -302,6 +309,8 @@ export class Bodies {
     this.kickVy = s.arrays.kickVy ? fit<Float64Array>('kickVy') : fitColumn(this.vy, capacity, s.count)
     this.touched = s.arrays.touched ? fit<Uint8Array>('touched') : new Uint8Array(capacity)
     this.metal = s.arrays.metal ? fit<Float64Array>('metal') : new Float64Array(capacity)
+    this.rot = s.arrays.rot ? fit<Float64Array>('rot') : new Float64Array(capacity)
+    this.rotAge = s.arrays.rotAge ? fit<Float64Array>('rotAge') : new Float64Array(capacity)
     this.capacity = capacity
     this.count = s.count
     this.nextId = s.nextId
@@ -414,6 +423,8 @@ export class Bodies {
       ['kickVy', this.kickVy],
       ['touched', this.touched],
       ['metal', this.metal],
+      ['rot', this.rot],
+      ['rotAge', this.rotAge],
     ]
   }
 
@@ -450,6 +461,8 @@ export class Bodies {
     this.evalMass = resize(this.evalMass)
     this.evalKind = resize(this.evalKind)
     this.metal = resize(this.metal)
+    this.rot = resize(this.rot)
+    this.rotAge = resize(this.rotAge)
     this.capacity = newCapacity
   }
 }

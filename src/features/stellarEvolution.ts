@@ -11,6 +11,7 @@ import { remnantLedger, ventToHalo, windOff } from './remnantLimits'
 import { fuelOf, FUEL_COMPONENT, setFuel } from './stellarFuel'
 import { captureHost, noteStarDeath, retireSystem, type HostState } from './planetSystems'
 import { carry, deathTrace, pairDeathMetals, setMetal, takeMetal, traceEjecta, type Trace } from './metals'
+import { progenitorOmega, seedRemnantSpin } from './stellarSpin'
 import {
   envelopeSpeed,
   flagGiant,
@@ -170,6 +171,7 @@ function collapse(region: Region, id: number): void {
 
   const host = captureHost(region, index)
   noteStarExit(region, id, 'oldAge', bodies.age[index], mass)
+  const progenitor = progenitorOmega(region, index, mass)
   region.removeBody(index)
   const remnantId = region.addBody({ kind: outcome.kind, x, y, vx, vy, mass: outcome.remnantMass })
   const reach = radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE
@@ -203,6 +205,7 @@ function collapse(region: Region, id: number): void {
   }
   bodies.radius[remnant] = radiusFor(outcome.kind, bodies.mass[remnant])
   bodies.seed[remnant] = hash32(region.seed, remnantId)
+  seedRemnantSpin(region, remnantId, progenitor)
   region.markAccelDirty()
   noteStarDeath(region, host, remnantId, outcome.kind)
 
@@ -291,6 +294,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   const bodyMass = survivor + owedAfter
   const separation = radiusFor(Kind.Star, bodyMass) + radiusFor(outcome.kind, outcome.remnantMass) + PAIR.ejectaClearance
   const span = bodyMass + outcome.remnantMass
+  const progenitor = progenitorOmega(region, index, dying)
   const remnantId = region.addBody({
     kind: outcome.kind,
     x: x + (ux * bodyMass * separation) / span,
@@ -300,6 +304,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
     mass: outcome.remnantMass,
   })
   bodies.seed[bodies.indexOf(remnantId)] = hash32(region.seed, remnantId)
+  seedRemnantSpin(region, remnantId, progenitor)
   if (trace !== null) {
     setMetal(region, bodies.indexOf(remnantId), outcome.remnantMass, trace.src)
     takeMetal(region, index, outcome.remnantMass, trace.src)

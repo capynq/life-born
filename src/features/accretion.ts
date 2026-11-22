@@ -15,6 +15,7 @@ import { noteAbsorbed, noteBirth, noteImpactFeed, noteRemnantRemoved, noteStarEx
 import { noteHoleMerge } from './smbh'
 import { isRockyDust } from './rockyDust'
 import { fuelOf, setFuel } from './stellarFuel'
+import { noteMeal } from './stellarSpin'
 import { noteLost, plainTrace, setMetal, traceEjecta } from './metals'
 import { captureHost, captureRogues, guardRogues, noteAbsorption, noteStarStarMerger, passRogues, type HostState } from './planetSystems'
 
@@ -136,6 +137,7 @@ function absorb(region: Region, keep: number, victim: number): number {
       mass: bodies.mass[victim],
     })
   }
+  noteMeal(region, keep, victim)
   const keepMass = bodies.mass[keep]
   mergeInto(bodies, keep, victim)
   creditAccretion(region, keepId, bodies.mass[keep] - keepMass)

@@ -21,6 +21,7 @@ import { smbhFeature } from '../features/smbh'
 import { remnantLimitsFeature } from '../features/remnantLimits'
 import { METALS_PLANETS_ID, PLANETS_FORMING_ID, planetSystemsFeature } from '../features/planetSystems'
 import { metalsFeature } from '../features/metals'
+import { stellarSpinFeature } from '../features/stellarSpin'
 import { Region } from '../engine/region'
 import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
 
@@ -97,6 +98,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if ((options.metals ?? 'trace') !== 'off') {
     features.push(metalsFeature)
   }
+  features.push(stellarSpinFeature)
   for (const feature of features) {
     if (!off.has(feature.id)) {
       region.install(feature)
