@@ -3,7 +3,7 @@ import { HaloPairs } from '../src/galaxies/haloPairs'
 import { configUniverseDefaults, saveOffer } from '../src/save/boot'
 import { HeartTitles } from '../src/galaxies/heartLatch'
 import { awayNote, emptyTally } from '../src/save/away'
-import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveRecord } from '../src/save/format'
+import { RULES_VERSION, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveRecord } from '../src/save/format'
 import { isReadableRecord } from '../src/save/persist'
 import { upgradeRecord } from '../src/save/migrate'
 import { ignoredParams } from '../src/save/startup'
@@ -82,33 +82,48 @@ describe('a valid seed never offers another universe', () => {
   })
 })
 
-describe('the flip to galaxy A on resume', () => {
-  function savedWith(rules: number | undefined, galaxy: 'classic' | 'a' | undefined): SaveRecord {
-    const options = { ...configUniverseDefaults(), galaxy }
-    const { galaxy: _dropped, ...rest } = options
-    return { ...recordWithoutExtras(), seed: 2, options: galaxy === undefined ? (rest as SaveRecord['options']) : options, key: universeKey(2, { ...options, galaxy: undefined }), rules } as SaveRecord
-  }
+const OLD_KEY = '2.ce27414f3'
 
-  test('a pre-flip classic save resumes as galaxy A under its old key', () => {
-    const upgraded = upgradeRecord(savedWith(1, 'classic'))
-    expect(upgraded.record.options.galaxy).toBe('a')
-    expect(upgraded.record.key).toBe('2.ce27414f3')
-    expect(upgraded.record.rules).toBe(5)
-    expect('metals' in upgraded.record.options).toBe(false)
-    expect(upgraded.steps).toEqual([1, 2, 3, 4])
+function oldOptions(extra: Record<string, unknown> = {}): SaveRecord['options'] {
+  return { ...configUniverseDefaults(), binaries: true, halos: false, smbh: true, bhRule: 'vent', quasar: false, cosmos: true, galaxy: 'classic', ...extra } as unknown as SaveRecord['options']
+}
+
+function oldSave(rules: number | undefined, options: SaveRecord['options'], key = OLD_KEY): SaveRecord {
+  return { ...recordWithoutExtras(), seed: 2, options, key, rules } as SaveRecord
+}
+
+function keysOf(options: SaveRecord['options']): string[] {
+  return Object.keys(options).sort()
+}
+
+describe('saves written while the switches existed', () => {
+  const REMAINING = ['envelopeEscapes', 'fate', 'keepBirthMass', 'scale', 'spin', 'voidContrast']
+
+  test('a pre-flip classic save resumes under its old key with only the options that remain', () => {
+    for (const rules of [undefined, 1, 2, 3, 4]) {
+      const upgraded = upgradeRecord(oldSave(rules, oldOptions()))
+      expect(keysOf(upgraded.record.options)).toEqual(REMAINING)
+      expect(upgraded.record.key).toBe(OLD_KEY)
+      expect(upgraded.record.rules).toBe(RULES_VERSION)
+    }
   })
 
-  test('a pre-flip save with no rules field or no galaxy field also resumes as galaxy A', () => {
-    expect(upgradeRecord(savedWith(undefined, 'classic')).record.options.galaxy).toBe('a')
-    expect(upgradeRecord(savedWith(undefined, undefined)).record.options.galaxy).toBe('a')
+  test('every rules step from the save is taken once', () => {
+    expect(upgradeRecord(oldSave(1, oldOptions())).steps).toEqual(Array.from({ length: RULES_VERSION - 1 }, (_, i) => i + 1))
+    expect(upgradeRecord(oldSave(undefined, oldOptions())).steps).toEqual(Array.from({ length: RULES_VERSION - 1 }, (_, i) => i + 1))
   })
 
-  test('a classic save made after the flip stays classic', () => {
-    const upgraded = upgradeRecord(savedWith(2, 'classic'))
-    expect(upgraded.record.options.galaxy).toBe('classic')
-    expect('metals' in upgraded.record.options).toBe(false)
-    expect(upgraded.record.key).toBe(universeKey(2, { ...upgraded.record.options, galaxy: undefined }))
-    expect(upgraded.steps).toEqual([2, 3, 4])
+  test('a save made with a removed switch off its default takes the key of the options that remain', () => {
+    const base = configUniverseDefaults()
+    for (const extra of [{ halos: true }, { smbh: false }, { binaries: false }, { quasar: true }, { bhRule: 'decline' }, { galaxy: 'classic' }]) {
+      const upgraded = upgradeRecord(oldSave(4, oldOptions(extra), '2.c00000000')).record
+      expect(keysOf(upgraded.options)).toEqual(REMAINING)
+      expect(upgraded.key).toBe(universeKey(2, base))
+    }
+  })
+
+  test('a default save keeps its stored key', () => {
+    expect(upgradeRecord(oldSave(4, oldOptions({ galaxy: 'a' }))).record.key).toBe(OLD_KEY)
   })
 })
 
@@ -116,12 +131,11 @@ describe('the removed planets and metals options', () => {
   test('a rules-4 save made with them drops the fields and takes the key of the options that remain', () => {
     const base = configUniverseDefaults()
     const options = { ...base, planets: 'forming', metals: 'planets' } as unknown as SaveRecord['options']
-    const legacyKey = '2.c00000000'
-    const record = { ...recordWithoutExtras(), seed: 2, options, key: legacyKey, rules: 4 } as SaveRecord
+    const record = { ...recordWithoutExtras(), seed: 2, options, key: '2.c00000000', rules: 4 } as SaveRecord
     const upgraded = upgradeRecord(record).record
     expect('planets' in upgraded.options || 'metals' in upgraded.options).toBe(false)
     expect(upgraded.key).toBe(universeKey(2, base))
-    expect(upgraded.rules).toBe(5)
+    expect(upgraded.rules).toBe(RULES_VERSION)
   })
 
   test('a default rules-4 save keeps its key', () => {

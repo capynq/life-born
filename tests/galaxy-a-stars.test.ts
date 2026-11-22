@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { Kind, radiusFor } from '../src/sim/bodies'
 import type { Region } from '../src/engine/region'
-import { SimHost, type SimHostOptions } from '../src/worker/simHost'
+import { SimHost } from '../src/worker/simHost'
 
-function boxAfterBang(galaxy: 'a' | 'classic', seed = 3): Region {
-  const host = new SimHost({ seed, threads: 0, galaxy } as SimHostOptions)
+function boxAfterBang(seed = 3): Region {
+  const host = new SimHost({ seed, threads: 0 })
   host.handle({ type: 'command', command: { type: 'bang' } })
   host.region.step()
   return host.region
@@ -19,8 +19,8 @@ function clearStellar(region: Region): void {
   }
 }
 
-function pairAfterOneStep(galaxy: 'a' | 'classic', ratio: number): { survivors: number; collisions: number } {
-  const region = boxAfterBang(galaxy)
+function pairAfterOneStep(ratio: number): { survivors: number; collisions: number } {
+  const region = boxAfterBang()
   clearStellar(region)
   const { bodies } = region
   const p = region.period()!
@@ -39,11 +39,11 @@ function pairAfterOneStep(galaxy: 'a' | 'classic', ratio: number): { survivors: 
 
 describe('galaxy A: star pairs', () => {
   test('a fast star pair passes through', () => {
-    expect(pairAfterOneStep('a', 2)).toEqual({ survivors: 2, collisions: 0 })
+    expect(pairAfterOneStep(2)).toEqual({ survivors: 2, collisions: 0 })
   }, 60_000)
 
   test('a slow star pair merges under A', () => {
-    const slow = pairAfterOneStep('a', 0.2)
+    const slow = pairAfterOneStep(0.2)
     expect(slow.collisions).toBeGreaterThan(0)
     expect(slow.survivors).toBeLessThan(2)
   }, 60_000)

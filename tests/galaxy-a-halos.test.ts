@@ -4,10 +4,10 @@ import { runCensus } from '../src/features/halos/census'
 import { haloStateOf, type HaloRecord } from '../src/features/halos/model'
 import type { Region } from '../src/engine/region'
 import { Kind } from '../src/sim/bodies'
-import { SimHost, type SimHostOptions } from '../src/worker/simHost'
+import { SimHost } from '../src/worker/simHost'
 
-function boxAfterBang(galaxy: 'a' | 'classic', seed = 3): Region {
-  const host = new SimHost({ seed, threads: 0, galaxy } as SimHostOptions)
+function boxAfterBang(seed = 3): Region {
+  const host = new SimHost({ seed, threads: 0 })
   host.handle({ type: 'command', command: { type: 'bang' } })
   return host.region
 }
@@ -47,7 +47,7 @@ function haloRecord(region: Region, x: number, y: number, M: number, rt: number)
 describe('galaxy A: halo merges', () => {
   test('a pair at 0.45 (r_t,A + r_t,B) merges', () => {
     const run = (): number => {
-      const region = boxAfterBang('a')
+      const region = boxAfterBang()
       clearAll(region)
       const { cx, cy } = centreOf(region)
       const R = 50
@@ -61,7 +61,7 @@ describe('galaxy A: halo merges', () => {
   }, 60_000)
 
   test('a pair straddling the box seam merges with its anchor at the wrapped barycentre', () => {
-    const region = boxAfterBang('a')
+    const region = boxAfterBang()
     clearAll(region)
     const { lowX, cy, size } = centreOf(region)
     const R = 0.12 * size
@@ -79,7 +79,7 @@ describe('galaxy A: halo merges', () => {
 
 describe('galaxy A: the sticky central title', () => {
   test('a title survives a hole at 0.3 r_t and changes after 3 censuses for a 1.25x heavier rival', () => {
-    const region = boxAfterBang('a')
+    const region = boxAfterBang()
     clearAll(region)
     const { cx, cy } = centreOf(region)
     const R = 100

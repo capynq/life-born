@@ -2,7 +2,6 @@ import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import type { Snapshot } from '../engine/snapshot'
 import type { Fate, FateEnd } from '../features/fate'
-import type { GalaxyModel } from '../save/format'
 import type { FeedRecord } from './feed'
 import type { MigrationReport } from '../engine/restoreTolerant'
 
@@ -73,8 +72,6 @@ export interface FrameStats {
   gravityPooled?: number
 }
 
-export type BlackHoleRule = 'vent' | 'decline'
-
 export interface WorldParams {
   scale: number
   voidContrast: number
@@ -99,7 +96,7 @@ export interface WorkerSave {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule; quasar?: boolean; cosmos?: boolean; fate?: Fate; galaxy?: GalaxyModel; resume?: ResumeState; autosaveMs?: number }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; keepBirthMass?: boolean; envelopeEscapes?: boolean; fate?: Fate; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }

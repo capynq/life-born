@@ -40,16 +40,9 @@ const host = new SimHost({
   threads: 0,
   world: { scale: options.scale, voidContrast: options.voidContrast },
   spin: options.spin ?? undefined,
-  binaries: options.binaries,
-  halos: options.halos,
-  smbh: options.smbh,
   keepBirthMass: options.keepBirthMass,
   envelopeEscapes: options.envelopeEscapes,
-  bhRule: options.bhRule,
-  quasar: options.quasar,
-  cosmos: options.cosmos,
   fate: options.fate,
-  galaxy: options.galaxy,
 })
 const { region } = host
 host.handle({ type: 'command', command: { type: 'bang' } })

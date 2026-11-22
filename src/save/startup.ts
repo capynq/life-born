@@ -1,8 +1,8 @@
-import { parseBhRule, parseFate, parseParams } from '../ui/params'
+import { parseFate, parseParams } from '../ui/params'
 import { MAX_SPEED } from '../ui/speed'
 import { showWelcome, type WelcomeChoice, type WelcomeView } from '../ui/welcome'
 import { awayNote } from './away'
-import { configUniverseDefaults, isLoadable, optionsFromSearch, saveOffer, type BootPlan } from './boot'
+import { configUniverseDefaults, isLegacyUniverse, isLoadable, LEGACY_UNIVERSE_NOTICE, optionsFromSearch, saveOffer, type BootPlan } from './boot'
 import { openSaveStore, readIndex, type SaveStore } from './db'
 import type { SaveRecord } from './format'
 import { isOlderUniverse, upgradeRecord } from './migrate'
@@ -72,10 +72,6 @@ export function ignoredParams(search: string): string[] {
   if (fate !== null && parseFate(search) === undefined) {
     notes.push(`Ignored fate=${fate}`)
   }
-  const bhrule = given(query, 'bhrule')
-  if (bhrule !== null && parseBhRule(search) === undefined) {
-    notes.push(`Ignored bhrule=${bhrule}`)
-  }
   const lab = given(query, 'lab')
   if (lab !== null && !LABS.includes(lab)) {
     notes.push(`Ignored lab=${lab}`)
@@ -111,6 +107,10 @@ export async function bootSaves(start: StartFn): Promise<void> {
   const offer = saveOffer(search, readIndex(localIndexStorage()), defaults)
   if (offer === null) {
     start({ kind: 'fresh', seed: params.seed, options }, { store, notice: noticeOf(notes, null) })
+    return
+  }
+  if (isLegacyUniverse(offer)) {
+    start({ kind: 'fresh', seed: params.seed, options }, { store, notice: noticeOf(notes, LEGACY_UNIVERSE_NOTICE) })
     return
   }
   const loadable = isLoadable(offer)

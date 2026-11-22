@@ -1,46 +1,37 @@
-import { BINARY, COSMOS_BY_DEFAULT, HALOS, SMBH, STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
-import { parseBhRule, parseBinaries, parseBirthMass, parseCosmos, parseEnvelope, parseFate, parseGalaxy, parseHalos, parseParams, parseQuasar, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
-import { optionsAtRules, SAVE_FORMAT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
+import { STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
+import { parseBirthMass, parseEnvelope, parseFate, parseParams, parseSpin, parseWorldParams } from '../ui/params'
+import { isLegacyKey, SAVE_FORMAT, universeKey, withoutRemovedOptions, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
 
 export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord; tolerant: boolean }
+
+export const LEGACY_UNIVERSE_NOTICE = 'That saved universe was made in the old, non-expanding Life-Born and cannot continue · a new universe began'
 
 export function configUniverseDefaults(): UniverseOptions {
   return {
     scale: WORLD_SCALE_DEFAULT,
     voidContrast: VOID_CONTRAST_DEFAULT,
-    binaries: BINARY.enabled,
-    halos: HALOS.enabled,
-    smbh: SMBH.enabled,
     keepBirthMass: STAR_GROWTH.keepBirthMass,
     envelopeEscapes: STELLAR.envelopeEscapes,
-    bhRule: SMBH.fullRule === 'decline' ? 'decline' : 'vent',
     spin: null,
-    quasar: false,
-    cosmos: COSMOS_BY_DEFAULT,
     fate: 'lambda',
-    galaxy: 'a',
   }
 }
 
 export function optionsFromSearch(search: string, defaults: UniverseOptions): UniverseOptions {
   const world = parseWorldParams(search)
-  const halos = parseHalos(search)
-  const cosmos = parseCosmos(search) ?? defaults.cosmos
   return {
     scale: world.scale,
     voidContrast: world.voidContrast,
-    binaries: parseBinaries(search) ?? defaults.binaries,
-    halos: halos ?? defaults.halos,
-    smbh: parseSmbh(search) ?? halos ?? defaults.smbh,
     keepBirthMass: parseBirthMass(search) ?? defaults.keepBirthMass,
     envelopeEscapes: parseEnvelope(search) ?? defaults.envelopeEscapes,
-    bhRule: parseBhRule(search) ?? defaults.bhRule,
     spin: parseSpin(search) ?? defaults.spin,
-    quasar: parseQuasar(search) ?? defaults.quasar ?? false,
-    cosmos,
-    fate: cosmos ? (parseFate(search) ?? defaults.fate) : 'lambda',
-    galaxy: parseGalaxy(search) ?? defaults.galaxy ?? 'a',
+    fate: parseFate(search) ?? defaults.fate,
   }
+}
+
+/* A save of the legacy universe cannot be resumed: the expanding box is the only universe now. */
+export function isLegacyUniverse(entry: Pick<SaveIndexEntry, 'key'>): boolean {
+  return isLegacyKey(entry.key)
 }
 
 function newest(index: readonly SaveIndexEntry[]): SaveIndexEntry | null {
@@ -63,7 +54,7 @@ export function saveOffer(search: string, index: readonly SaveIndexEntry[], defa
   }
   return newest(
     index.filter((entry) => {
-      const entryOptions = optionsAtRules(entry.options, entry.rules)
+      const entryOptions = withoutRemovedOptions(entry.options)
       return entry.seed === params.seed && universeKey(params.seed, optionsFromSearch(search, entryOptions)) === universeKey(params.seed, entryOptions)
     }),
   )

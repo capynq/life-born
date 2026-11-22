@@ -9,7 +9,6 @@ const BODY_COLUMNS = ['age', 'ax', 'ay', 'evalKind', 'evalMass', 'flags', 'heldX
 const COMPONENTS = ['binary', 'planetSystems', 'stellarFuel']
 const PINNED: Record<string, { options: Partial<SimHostOptions>; components: string[]; columns: string[] }> = {
   'the default cosmos universe': { options: {}, components: COMPONENTS, columns: BODY_COLUMNS },
-  "galaxy 'a' (default cosmos)": { options: { galaxy: 'a' }, components: COMPONENTS, columns: BODY_COLUMNS },
 }
 
 function sameList(actual: readonly string[], pinned: readonly string[]): boolean {

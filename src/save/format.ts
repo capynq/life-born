@@ -22,39 +22,16 @@ export const HALOS_OFF_GOLDEN = 'd3756da04c0e22ac'
 export const SIM_FINGERPRINT = `${DEFAULT_GOLDEN}.${HALOS_OFF_GOLDEN}`
 export const RULES_VERSION = 5
 
-export type GalaxyModel = 'classic' | 'a'
-
 export interface UniverseOptions {
   scale: number
   voidContrast: number
-  binaries: boolean
-  halos: boolean
-  smbh: boolean
   keepBirthMass: boolean
   envelopeEscapes: boolean
-  bhRule: 'vent' | 'decline'
   spin: number | null
-  quasar?: boolean
-  cosmos: boolean
   fate: Fate
-  galaxy?: GalaxyModel
 }
 
-export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
-  'binaries',
-  'bhRule',
-  'cosmos',
-  'envelopeEscapes',
-  'fate',
-  'galaxy',
-  'halos',
-  'keepBirthMass',
-  'quasar',
-  'scale',
-  'smbh',
-  'spin',
-  'voidContrast',
-]
+export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = ['envelopeEscapes', 'fate', 'keepBirthMass', 'scale', 'spin', 'voidContrast']
 
 function hashText(text: string): number {
   let h = 0x811c9dc5
@@ -64,41 +41,59 @@ function hashText(text: string): number {
   return h
 }
 
+/* These four options were switches once and are gone. The key of every universe saved while they existed digests them at their default values, so they stay in the digest frozen at those values, in the alphabetical order it listed them in, and a saved universe is found under the key it was saved with. */
+const FROZEN_DEFAULTS = { binaries: true, bhRule: 'vent', halos: false, smbh: true } as const
+
 export function universeKey(seed: number, options: UniverseOptions): string {
-  const canonical: Record<string, unknown> = {}
-  for (const key of [...UNIVERSE_OPTION_KEYS].sort()) {
-    if (key === 'cosmos' || key === 'fate' || (key === 'galaxy' && (options.galaxy ?? 'a') === 'a') || (key === 'quasar' && options.quasar === false)) {
-      continue
-    }
-    canonical[key] = options[key]
+  const canonical: Record<string, unknown> = {
+    bhRule: FROZEN_DEFAULTS.bhRule,
+    binaries: FROZEN_DEFAULTS.binaries,
+    envelopeEscapes: options.envelopeEscapes,
+    halos: FROZEN_DEFAULTS.halos,
+    keepBirthMass: options.keepBirthMass,
+    scale: options.scale,
+    smbh: FROZEN_DEFAULTS.smbh,
+    spin: options.spin,
+    voidContrast: options.voidContrast,
   }
-  if (options.cosmos && options.fate !== 'lambda') {
+  if (options.fate !== 'lambda') {
     canonical.fate = options.fate
   }
-  const digest = hashText(JSON.stringify(canonical)).toString(16).padStart(8, '0')
-  return options.cosmos ? `${seed}.c${digest}` : `${seed}.${digest}`
+  return `${seed}.c${hashText(JSON.stringify(canonical)).toString(16).padStart(8, '0')}`
 }
 
-/* Saves before rules 2 were all galaxy classic, and their keys left galaxy out. Under the flip they name galaxy A, so the key stays the same. Saves before rules 5 may carry the planets and metals options, which no longer exist: they continue with real-time planets and the metal rule, and the fields are dropped. */
-export function optionsAtRules(options: UniverseOptions, rules: number | undefined): UniverseOptions {
-  const version = rules ?? 1
-  const galaxyAt = version < 2 && (options.galaxy ?? 'classic') === 'classic' ? { ...options, galaxy: 'a' as const } : options
-  if (version >= 5) {
-    return galaxyAt
-  }
-  const { planets: _planets, metals: _metals, ...rest } = galaxyAt as UniverseOptions & RemovedOptions
-  return rest
+/* Every key since the expanding box became the default is `<seed>.c<8 hex>`. The keys of the legacy, non-expanding universe have no `c`. */
+export function isLegacyKey(key: string): boolean {
+  return !/^\d+\.c[0-9a-f]{8}$/.test(key)
 }
 
 interface RemovedOptions {
   planets?: unknown
   metals?: unknown
+  binaries?: boolean
+  halos?: boolean
+  smbh?: boolean
+  quasar?: boolean
+  bhRule?: string
+  galaxy?: string
+  cosmos?: boolean
 }
 
-/* A save written with ?planets=forming, ?metals=planets or ?metals=off keyed itself on that option, so its stored key cannot be rebuilt from the options that remain. */
+const REMOVED_OPTION_KEYS: readonly (keyof RemovedOptions)[] = ['planets', 'metals', 'binaries', 'halos', 'smbh', 'quasar', 'bhRule', 'galaxy', 'cosmos']
+
+/* The options of a save under today's rules. Saves from before the switches went may carry planets, metals, binaries, halos, smbh, quasar, bhRule, galaxy and cosmos: the universe now always runs the expanding box, galaxy A, binaries and the vent rule, so the fields are dropped. */
+export function withoutRemovedOptions(options: UniverseOptions): UniverseOptions {
+  const kept: Record<string, unknown> = { ...options }
+  for (const key of REMOVED_OPTION_KEYS) {
+    delete kept[key]
+  }
+  return kept as unknown as UniverseOptions
+}
+
+/* A save written with one of the removed switches off its default keyed itself on that option, so its stored key cannot be rebuilt from the options that remain. */
 export function keyedOnRemovedOption(options: UniverseOptions): boolean {
-  const { planets, metals } = options as UniverseOptions & RemovedOptions
-  return planets === 'forming' || metals === 'planets' || metals === 'off'
+  const { planets, metals, binaries, halos, smbh, quasar, bhRule, galaxy } = options as UniverseOptions & RemovedOptions
+  return planets === 'forming' || metals === 'planets' || metals === 'off' || binaries === false || halos === true || smbh === false || quasar === true || bhRule === 'decline' || galaxy === 'classic'
 }
 
 export interface SaveSummary {
@@ -159,11 +154,11 @@ export interface SaveRecord extends SaveIndexEntry {
 
 /* Keyed by the rules version a save was written under: migrations[v] upgrades a record from v to v + 1. Saves without a rules field count as version 1. */
 export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {
-  1: (record) => ({ ...record, options: optionsAtRules(record.options, 1) }),
-  2: (record) => ({ ...record, options: optionsAtRules(record.options, 2) }),
+  1: (record) => record,
+  2: (record) => record,
   3: (record) => record,
   4: (record) => {
-    const options = optionsAtRules(record.options, 4)
+    const options = withoutRemovedOptions(record.options)
     return { ...record, options, key: keyedOnRemovedOption(record.options) ? universeKey(record.seed, options) : record.key }
   },
 }

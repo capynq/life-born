@@ -36,10 +36,10 @@ function at(fate: 'crunch' | 'rip', kind: string): number {
 describe('fate picker', () => {
   test('choosing an option writes the fate into the URL, and the boot reads it back', () => {
     for (const choice of FATE_CHOICES) {
-      const search = fateSearch('?seed=5&cosmos=1', choice.fate)
+      const search = fateSearch('?seed=5&speed=2', choice.fate)
       expect(parseFate(search)).toBe(choice.fate)
       expect(new URLSearchParams(search).get('seed')).toBe('5')
-      expect(new URLSearchParams(search).get('cosmos')).toBe('1')
+      expect(new URLSearchParams(search).get('speed')).toBe('2')
     }
   })
 

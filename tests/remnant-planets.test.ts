@@ -8,7 +8,7 @@ import { systemOfStar } from '../src/systems/seed'
 import { SimHost } from '../src/worker/simHost'
 
 function boxAfterBang(seed = 3): Region {
-  const host = new SimHost({ seed, threads: 0, galaxy: 'a' })
+  const host = new SimHost({ seed, threads: 0 })
   host.handle({ type: 'command', command: { type: 'bang' } })
   return host.region
 }

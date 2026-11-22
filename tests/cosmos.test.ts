@@ -473,9 +473,8 @@ function cosmosHost(seed: number, resume?: ResumeState): SimHost {
 describe('the cosmos universe', () => {
   test('the cosmos is the default universe', () => {
     const defaults = configUniverseDefaults()
-    expect(defaults.cosmos).toBe(true)
     expect(defaults.fate).toBe('lambda')
-    expect(optionsFromSearch('?seed=2', defaults).cosmos).toBe(true)
+    expect(optionsFromSearch('?seed=2', defaults)).toEqual(defaults)
     expect(createGameRegion(1, { threads: 0 }).cosmic).not.toBeNull()
   })
 

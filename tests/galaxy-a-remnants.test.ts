@@ -7,8 +7,8 @@ import { SimHost } from '../src/worker/simHost'
 import type { Region } from '../src/engine/region'
 import type { SimEvent } from '../src/engine/events'
 
-function boxAfterBang(galaxy: 'a' | 'classic', seed = 3): Region {
-  const host = new SimHost({ seed, threads: 0, galaxy })
+function boxAfterBang(seed = 3): Region {
+  const host = new SimHost({ seed, threads: 0 })
   host.handle({ type: 'command', command: { type: 'bang' } })
   return host.region
 }
@@ -40,7 +40,7 @@ function sweepsWithin(region: Region, steps: number, watch: (events: SimEvent[])
 
 describe('galaxy A: dead stars over their limits', () => {
   test('a white dwarf over 4.2 explodes within one sweep and leaves no remnant', () => {
-    const region = boxAfterBang('a')
+    const region = boxAfterBang()
     clearStellarBodies(region)
     const { bodies } = region
     const cx = region.period()!.lowX + region.period()!.size / 2
@@ -58,7 +58,7 @@ describe('galaxy A: dead stars over their limits', () => {
   }, 30_000)
 
   test('a neutron star over 7 becomes a black hole of the same mass', () => {
-    const region = boxAfterBang('a')
+    const region = boxAfterBang()
     clearStellarBodies(region)
     const { bodies } = region
     const cx = region.period()!.lowX + region.period()!.size / 2
@@ -84,7 +84,7 @@ describe('galaxy A: dead stars over their limits', () => {
 
 describe('galaxy A: the box keeps every baryon', () => {
   test('bodies + held + the quasar hot halo + escaped stay constant over an A run', () => {
-    const region = boxAfterBang('a')
+    const region = boxAfterBang()
     const { bodies } = region
     const total = (): number => {
       let mass = 0

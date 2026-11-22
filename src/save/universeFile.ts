@@ -1,6 +1,6 @@
 import { LIMITS } from '../config'
 import { isReadableRecord } from './persist'
-import { keyedOnRemovedOption, optionsAtRules, SAVE_FORMAT, UNIVERSE_OPTION_KEYS, universeKey, type SaveRecord, type UniverseOptions } from './format'
+import { isLegacyKey, keyedOnRemovedOption, SAVE_FORMAT, UNIVERSE_OPTION_KEYS, universeKey, withoutRemovedOptions, type SaveRecord, type UniverseOptions } from './format'
 import { CodecError, decodeTree, encodeTree, gunzipBytes, gzipBytes, newEncodeContext, sectionsOk, type SectionEntry } from './universeCodec'
 
 export const UNIVERSE_FILE_FORMAT = 'life-born-universe'
@@ -26,7 +26,7 @@ function checkOptions(value: unknown): UniverseOptions {
     fail('the universe options are missing')
   }
   const numbers: string[] = ['scale', 'voidContrast']
-  const bools: string[] = ['binaries', 'halos', 'smbh', 'keepBirthMass', 'envelopeEscapes', 'cosmos']
+  const bools: string[] = ['keepBirthMass', 'envelopeEscapes']
   for (const key of numbers) {
     if (typeof value[key] !== 'number' || !Number.isFinite(value[key])) {
       fail(`universe option ${key} is not a number`)
@@ -37,17 +37,11 @@ function checkOptions(value: unknown): UniverseOptions {
       fail(`universe option ${key} is not on or off`)
     }
   }
-  if (value.bhRule !== 'vent' && value.bhRule !== 'decline') {
-    fail('universe option bhRule is not recognised')
-  }
   if (value.spin !== null && (typeof value.spin !== 'number' || !Number.isFinite(value.spin))) {
     fail('universe option spin is not recognised')
   }
   if (typeof value.fate !== 'string' || !FATES.includes(value.fate)) {
     fail('universe option fate is not recognised')
-  }
-  if (value.galaxy !== undefined && value.galaxy !== 'classic' && value.galaxy !== 'a') {
-    fail('universe option galaxy is not recognised')
   }
   for (const key of UNIVERSE_OPTION_KEYS) {
     if (!(key in value)) {
@@ -93,7 +87,10 @@ export function checkRecord(value: unknown, header: Record<string, unknown>): Sa
     fail('the seed is not valid')
   }
   const options = checkOptions(record.options)
-  if ((record.key !== universeKey(record.seed, optionsAtRules(options, record.rules)) && !keyedOnRemovedOption(options)) || record.key !== header.key) {
+  if (isLegacyKey(record.key)) {
+    fail('this universe was made in the old, non-expanding Life-Born and cannot be opened')
+  }
+  if ((record.key !== universeKey(record.seed, withoutRemovedOptions(options)) && !keyedOnRemovedOption(options)) || record.key !== header.key) {
     fail('the universe key does not match its options')
   }
   if (typeof record.savedAt !== 'number' || !Number.isFinite(record.savedAt) || typeof record.steps !== 'number' || !Number.isInteger(record.steps)) {

@@ -17,7 +17,7 @@ interface Sticky {
 }
 
 function galaxyHost(resume?: { snapshot: Snapshot; host: { jetLastAt: [number, number][] } }): SimHost {
-  return new SimHost({ seed: SEED, threads: 0, galaxy: 'a', resume })
+  return new SimHost({ seed: SEED, threads: 0, resume })
 }
 
 function runTo(host: SimHost, steps: number): void {

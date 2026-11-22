@@ -1,6 +1,5 @@
 import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Fate } from '../features/fate'
-import type { GalaxyModel } from '../save/format'
 import type { WorldParams } from '../worker/protocol'
 import { MAX_SPEED } from './speed'
 
@@ -80,24 +79,8 @@ export function parseSpin(search: string): number | undefined {
   return parseCount(search, 'spin')
 }
 
-export function parseBinaries(search: string): boolean | undefined {
-  const raw = new URLSearchParams(search).get('binaries')
-  if (raw === null || raw.trim() === '') {
-    return undefined
-  }
-  return raw !== '0' && raw !== 'false'
-}
-
 export function parseBirthMass(search: string): boolean | undefined {
   const raw = new URLSearchParams(search).get('birthmass')
-  if (raw === null || raw.trim() === '') {
-    return undefined
-  }
-  return raw !== '0' && raw !== 'false'
-}
-
-export function parseHalos(search: string): boolean | undefined {
-  const raw = new URLSearchParams(search).get('halos')
   if (raw === null || raw.trim() === '') {
     return undefined
   }
@@ -112,43 +95,9 @@ export function parseEnvelope(search: string): boolean | undefined {
   return raw !== '0' && raw !== 'false'
 }
 
-export function parseQuasar(search: string): boolean | undefined {
-  const raw = new URLSearchParams(search).get('quasar')
-  if (raw === null || raw.trim() === '') {
-    return undefined
-  }
-  return raw !== '0' && raw !== 'false'
-}
-
-export function parseGalaxy(search: string): GalaxyModel | undefined {
-  const raw = new URLSearchParams(search).get('galaxy')
-  return raw === 'a' || raw === 'classic' ? raw : undefined
-}
-
-export function parseCosmos(search: string): boolean | undefined {
-  const raw = new URLSearchParams(search).get('cosmos')
-  if (raw === null || raw.trim() === '') {
-    return undefined
-  }
-  return raw !== '0' && raw !== 'false'
-}
-
 export function parseFate(search: string): Fate | undefined {
   const raw = new URLSearchParams(search).get('fate')
   return raw === 'lambda' || raw === 'freeze' || raw === 'crunch' || raw === 'rip' ? raw : undefined
-}
-
-export function parseSmbh(search: string): boolean | undefined {
-  const raw = new URLSearchParams(search).get('smbh')
-  if (raw === null || raw.trim() === '') {
-    return undefined
-  }
-  return raw !== '0' && raw !== 'false'
-}
-
-export function parseBhRule(search: string): 'vent' | 'decline' | undefined {
-  const raw = new URLSearchParams(search).get('bhrule')
-  return raw === 'vent' || raw === 'decline' ? raw : undefined
 }
 
 export function parseWorldParams(search: string): WorldParams {

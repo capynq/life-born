@@ -64,8 +64,8 @@ describe('resume on the page', () => {
   })
 
   test('the URL carries the saved seed', () => {
-    expect(withSeed('?halos=1', 77)).toContain('seed=77')
-    expect(withSeed('?seed=3&halos=1', 77)).toContain('seed=77')
+    expect(withSeed('?speed=2', 77)).toContain('seed=77')
+    expect(withSeed('?seed=3&speed=2', 77)).toContain('seed=77')
   })
 
   test('turning autosave off stops saves', () => {

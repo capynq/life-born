@@ -53,7 +53,6 @@ export interface ProfileOptions {
   stopMeanMs?: number
   wallLimitS?: number
   threads?: number
-  cosmos?: boolean
 }
 
 export interface ProfileStart {
@@ -85,7 +84,7 @@ function countKinds(kind: Uint8Array, count: number): { dust: number; stars: num
 
 export function runProfile(options: ProfileOptions): ProfileRun {
   const clock = options.clock ?? (() => performance.now())
-  const region = createGameRegion(options.seed, { threads: options.threads ?? 0, cosmos: options.cosmos })
+  const region = createGameRegion(options.seed, { threads: options.threads ?? 0 })
   const profiler = new Profiler(clock)
   region.profiler = profiler
   region.enqueue({ type: 'bang' })

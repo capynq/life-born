@@ -99,7 +99,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     client.command({ type: 'bang' })
   }
 
-  const cosmos = options.cosmos
+  const cosmos = true
   const canvas = requireCanvas('view')
   const presenter = new Presenter(canvas)
   const scene = new SceneRenderer(1, 1, params.seed)
@@ -209,7 +209,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     ui,
     storage,
     universe: universeKey(seed, options),
-    bhRule: options.bhRule,
+    bhRule: 'vent',
     haloPairs: plan.kind === 'resume' ? plan.record.page.haloPairs : undefined,
     heartTitles: plan.kind === 'resume' ? plan.record.page.heartTitles : undefined,
     port: {

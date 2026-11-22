@@ -6,7 +6,7 @@ import { GAME_SIM } from '../src/config'
 import { bodyTotal, ledgerTotal, madeTotal, metalLedger, METALS_ID, type MetalLedger } from '../src/features/metals'
 import { Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
-import { optionsAtRules, universeKey, type SaveRecord } from '../src/save/format'
+import { universeKey, withoutRemovedOptions, type SaveRecord } from '../src/save/format'
 import { isOlderUniverse, upgradeRecord } from '../src/save/migrate'
 import { createGameRegion, openSimHost, SimHost } from '../src/worker/simHost'
 
@@ -85,7 +85,7 @@ describe('the metals tracer', () => {
     const record = deserialize(gunzipSync(readFileSync(OLD_FIXTURE))) as SaveRecord
     const upgraded = upgradeRecord(record).record
     expect('metals' in upgraded.options).toBe(false)
-    expect(universeKey(record.seed, optionsAtRules(record.options, record.rules))).toBe(record.key)
+    expect(universeKey(record.seed, withoutRemovedOptions(record.options))).toBe(record.key)
     const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
     expect(opened.ok).toBe(true)
     if (!opened.ok) {

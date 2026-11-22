@@ -13,17 +13,10 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 const coversInit: Same<keyof UniverseOptions, UniverseInitKey> = true
 
 const initKeys: Record<UniverseInitKey, true> = {
-  binaries: true,
-  bhRule: true,
-  cosmos: true,
   envelopeEscapes: true,
   fate: true,
-  galaxy: true,
-  halos: true,
   keepBirthMass: true,
-  quasar: true,
   scale: true,
-  smbh: true,
   spin: true,
   voidContrast: true,
 }
@@ -31,17 +24,10 @@ const initKeys: Record<UniverseInitKey, true> = {
 const OPTIONS: UniverseOptions = {
   scale: 1,
   voidContrast: 0.5,
-  binaries: true,
-  halos: true,
-  smbh: true,
   keepBirthMass: true,
   envelopeEscapes: true,
-  bhRule: 'vent',
   spin: null,
-  quasar: false,
-  cosmos: false,
   fate: 'lambda',
-  galaxy: 'classic',
 }
 
 function memoryStorage(): NameStorage & { raw: Map<string, string> } {
@@ -97,7 +83,7 @@ describe('save format and names store', () => {
 
   test('universeKey ignores threads and matches explicit defaults', () => {
     const key = universeKey(2, OPTIONS)
-    expect(key).toMatch(/^2\.[0-9a-f]{8}$/)
+    expect(key).toMatch(/^2\.c[0-9a-f]{8}$/)
     expect(universeKey(2, { ...OPTIONS })).toBe(key)
     const withThreads = { ...OPTIONS, threads: 8 } as UniverseOptions
     expect(universeKey(2, withThreads)).toBe(key)

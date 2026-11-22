@@ -176,21 +176,15 @@ describe('membership by binding (expanding box)', () => {
 })
 
 describe('the frame carries the Hubble rate', () => {
-  test('in the box it is H(t) of the frame time; with the box off it is 0', () => {
-    for (const cosmos of [true, false]) {
-      const host = new SimHost({ seed: 2, threads: 0, cosmos })
-      host.handle({ type: 'command', command: { type: 'bang' } })
-      for (let k = 0; k < 90; k++) {
-        host.region.step()
-      }
-      const { frame } = host.snapshot()
-      if (cosmos) {
-        expect(frame.period).toBeGreaterThan(0)
-        expect(frame.hubble).toBeGreaterThan(0)
-        expect(frame.hubble).toBeCloseTo(cosmicHubble(frame.epochTime), 12)
-      } else {
-        expect(frame.hubble).toBe(0)
-      }
+  test('it is H(t) of the frame time', () => {
+    const host = new SimHost({ seed: 2, threads: 0 })
+    host.handle({ type: 'command', command: { type: 'bang' } })
+    for (let k = 0; k < 90; k++) {
+      host.region.step()
     }
+    const { frame } = host.snapshot()
+    expect(frame.period).toBeGreaterThan(0)
+    expect(frame.hubble).toBeGreaterThan(0)
+    expect(frame.hubble).toBeCloseTo(cosmicHubble(frame.epochTime), 12)
   })
 })

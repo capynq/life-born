@@ -69,13 +69,13 @@ describe('an old save made by base f4c5694', () => {
     expect(bodyStateHash(tolerant.region.bodies)).toBe(bodyStateHash(strict.region.bodies))
   }, TIMEOUT)
 
-  test('an old record is upgraded to the current rules version and galaxy A', () => {
+  test('an old record is upgraded to the current rules version with only the options that remain', () => {
     for (const record of [loadFixture(), loadSecondFixture()]) {
       expect(record.rules ?? 1).toBe(1)
-      expect(record.options.galaxy).toBe('classic')
+      expect((record.options as unknown as { galaxy: string }).galaxy).toBe('classic')
       const upgraded = upgradeRecord(record)
       expect(upgraded.record.rules).toBe(RULES_VERSION)
-      expect(upgraded.record.options.galaxy).toBe('a')
+      expect(Object.keys(upgraded.record.options).sort()).toEqual(['envelopeEscapes', 'fate', 'keepBirthMass', 'scale', 'spin', 'voidContrast'])
       expect(upgraded.record.key).toBe(record.key)
       expect(isOlderUniverse({ fingerprint: 'an-older-build', rules: RULES_VERSION })).toBe(true)
     }

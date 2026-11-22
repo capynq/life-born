@@ -67,8 +67,8 @@ function countHabitable(region: Region, pairOf: (id: number) => PairRecord | nul
 export function binaryTune(): void {
   const duration = env.DURATION !== undefined ? Number(env.DURATION) : 1200
   for (const seed of SEEDS) {
-    const on = createGameRegion(seed, { threads: 0, binaries: true })
-    const off = createGameRegion(seed, { threads: 0, binaries: false })
+    const on = createGameRegion(seed, { threads: 0 })
+    const off = createGameRegion(seed, { threads: 0, disable: ['binaries'] })
     on.enqueue({ type: 'bang' })
     off.enqueue({ type: 'bang' })
     let onMs = 0
@@ -154,7 +154,7 @@ export function binaryTune(): void {
 }
 export function divergenceVsOff(seed: number): string {
   const on = createGameRegion(seed, { threads: 0 })
-  const off = createGameRegion(seed, { threads: 0, halos: false, smbh: false })
+  const off = createGameRegion(seed, { threads: 0, disable: ['halos', 'smbh'] })
   on.enqueue({ type: 'bang' })
   off.enqueue({ type: 'bang' })
   const totalSteps = Math.round(SIM_SECONDS / GAME_SIM.dt)

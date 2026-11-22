@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { configUniverseDefaults, isLoadable, saveOffer } from '../src/save/boot'
-import { optionsAtRules, SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type UniverseOptions } from '../src/save/format'
+import { configUniverseDefaults, isLegacyUniverse, isLoadable, saveOffer } from '../src/save/boot'
+import { SAVE_FORMAT, SIM_FINGERPRINT, universeKey, type SaveIndexEntry, type UniverseOptions } from '../src/save/format'
 
 const DEFAULTS: UniverseOptions = configUniverseDefaults()
 
@@ -60,38 +60,42 @@ describe('save boot offers', () => {
   })
 })
 
-describe('saves made before the flip to galaxy A', () => {
-  const CLASSIC_OPTIONS: UniverseOptions = { ...DEFAULTS, galaxy: 'classic' }
-  const { galaxy: _omitted, ...NO_GALAXY } = DEFAULTS
-  const oldEntry = (seed: number, options: UniverseOptions, overrides: Partial<SaveIndexEntry> = {}): SaveIndexEntry => ({
-    ...entryFor(seed, 1, options),
-    key: universeKey(seed, { ...options, galaxy: undefined }),
-    rules: 1,
-    ...overrides,
-  })
+describe('saves made while the removed switches existed', () => {
+  const oldOptions = (extra: Record<string, unknown> = {}): UniverseOptions => ({ ...DEFAULTS, binaries: true, halos: false, smbh: true, bhRule: 'vent', quasar: false, cosmos: true, galaxy: 'classic', ...extra }) as unknown as UniverseOptions
+  const oldEntry = (seed: number, options: UniverseOptions, overrides: Partial<SaveIndexEntry> = {}): SaveIndexEntry => ({ ...entryFor(seed, 1, options), rules: 1, ...overrides })
 
-  test('a plain URL offers a pre-flip classic save under its old key, and it reads as galaxy A', () => {
-    const old = oldEntry(2, CLASSIC_OPTIONS)
+  test('a plain URL offers a pre-flip classic save under its old key', () => {
+    const old = oldEntry(2, oldOptions())
     expect(old.key).toBe('2.ce27414f3')
     expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
     expect(saveOffer('', [old], DEFAULTS)).toEqual(old)
-    expect(optionsAtRules(old.options, old.rules).galaxy).toBe('a')
   })
 
-  test('a pre-flip save with no rules field is offered the same way', () => {
-    const old = oldEntry(2, CLASSIC_OPTIONS, { rules: undefined })
-    expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
-    expect(optionsAtRules(old.options, old.rules).galaxy).toBe('a')
-  })
-
-  test('an index entry whose options lack a galaxy field is still offered to a plain URL', () => {
-    const old = oldEntry(2, NO_GALAXY as UniverseOptions, { rules: undefined })
+  test('a save with no rules field is offered the same way', () => {
+    const old = oldEntry(2, oldOptions(), { rules: undefined })
     expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
   })
 
-  test('an index entry with no galaxy field is found through the fallback when another option differs', () => {
-    const birthMassOff: UniverseOptions = { ...NO_GALAXY, keepBirthMass: !DEFAULTS.keepBirthMass } as UniverseOptions
-    const old = oldEntry(2, birthMassOff, { rules: undefined })
+  test('a save made with a removed switch off its default is found through the seed, and an exact key wins over it', () => {
+    const switched = { ...entryFor(2, 3, DEFAULTS), key: '2.c12345678', options: oldOptions({ halos: true, binaries: false }), rules: 5 }
+    const plain = entryFor(2, 1, DEFAULTS)
+    expect(saveOffer('?seed=2', [switched], DEFAULTS)).toEqual(switched)
+    expect(saveOffer('?seed=2', [plain, switched], DEFAULTS)).toEqual(plain)
+  })
+
+  test('an index entry with only the options that remain is offered to a plain URL', () => {
+    const old = oldEntry(2, DEFAULTS, { rules: undefined })
     expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
+  })
+
+  test('a save of the legacy universe is recognised by its key, and is still offered so that boot can say it is skipped', () => {
+    const legacy = { ...entryFor(2, 5, DEFAULTS), key: '2.e27414f3', options: oldOptions({ cosmos: false }) }
+    expect(isLegacyUniverse(legacy)).toBe(true)
+    expect(isLegacyUniverse(entryFor(2, 5))).toBe(false)
+    expect(isLegacyUniverse({ key: '2.cd46ad513' })).toBe(false)
+    expect(isLegacyUniverse({ key: '2.c3f46ad51' })).toBe(false)
+    expect(isLegacyUniverse({ key: '2.cd46ad51' })).toBe(true)
+    expect(saveOffer('?seed=2', [legacy], DEFAULTS)).toEqual(legacy)
+    expect(saveOffer('', [legacy], DEFAULTS)).toEqual(legacy)
   })
 })

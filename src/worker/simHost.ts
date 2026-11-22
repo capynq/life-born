@@ -1,8 +1,7 @@
-import { SMBH, WORLD } from '../config'
+import { WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
 import { markMetalsSince, METALS_ID } from '../features/metals'
-import type { GalaxyModel } from '../save/format'
 import { Region } from '../engine/region'
 import { tolerateSnapshot, type MigrationReport } from '../engine/restoreTolerant'
 import type { SimEvent } from '../engine/events'
@@ -26,16 +25,9 @@ export interface SimHostOptions {
   clock?: () => number
   threads?: number
   spin?: number
-  binaries?: boolean
-  halos?: boolean
-  smbh?: boolean
   keepBirthMass?: boolean
   envelopeEscapes?: boolean
-  bhRule?: 'vent' | 'decline'
-  quasar?: boolean
-  cosmos?: boolean
   fate?: Fate
-  galaxy?: GalaxyModel
   resume?: ResumeState
   autosaveMs?: number
 }
@@ -106,19 +98,10 @@ export class SimHost {
     this.region = createGameRegion(options.seed, {
       threads: options.threads ?? 0,
       spin: options.spin,
-      binaries: options.binaries,
-      halos: options.halos,
-      smbh: options.smbh,
       keepBirthMass: options.keepBirthMass,
       envelopeEscapes: options.envelopeEscapes,
-      quasar: options.quasar,
-      cosmos: options.cosmos,
       fate: options.fate,
-      galaxy: options.galaxy,
     })
-    if (options.bhRule !== undefined) {
-      Object.assign(SMBH, { fullRule: options.bhRule })
-    }
     this.autosaveMs = Math.max(0, options.autosaveMs ?? 0)
     if (options.resume !== undefined) {
       this.restoreFrom(options.resume)

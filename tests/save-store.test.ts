@@ -11,14 +11,9 @@ import { GalaxyTracker } from '../src/galaxies/tracker'
 const OPTIONS: UniverseOptions = {
   scale: 1.5,
   voidContrast: 0.08,
-  binaries: true,
-  halos: false,
-  smbh: true,
   keepBirthMass: true,
   envelopeEscapes: true,
-  bhRule: 'vent',
   spin: null,
-  cosmos: true,
   fate: 'lambda',
 }
 

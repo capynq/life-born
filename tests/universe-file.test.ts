@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import { deserialize, serialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
-import { universeKey, type SaveRecord } from '../src/save/format'
+import { universeKey, withoutRemovedOptions, type SaveRecord } from '../src/save/format'
 import { MAX_UNIVERSE_FILE_BYTES, readUniverseFile, UniverseFileError, writeUniverseFile } from '../src/save/universeFile'
 
 const FIXTURE = new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname
@@ -70,12 +70,24 @@ describe('universe files', () => {
     expect(await rejection(repack(file, (header) => (header.key = '999.00000000')))).toBe('the universe key does not match its options')
   })
 
-  test('a file saved before the flip (galaxy classic, no rules field) is accepted and its key names galaxy A', async () => {
+  test('a file saved while the switches existed (galaxy classic, no rules field) is accepted under its key', async () => {
     const record = fixtureRecord()
-    expect(record.options.galaxy).toBe('classic')
-    expect(record.key).toBe(universeKey(record.seed, { ...record.options, galaxy: 'a' }))
+    expect((record.options as unknown as { galaxy: string }).galaxy).toBe('classic')
+    expect(record.key).toBe(universeKey(record.seed, withoutRemovedOptions(record.options)))
     const back = await readUniverseFile(await writeUniverseFile(record))
     expect(back.key).toBe(record.key)
+  })
+
+  test('a file made with a removed switch off its default keeps its own key', async () => {
+    const record = fixtureRecord()
+    const switched = { ...record, key: '2.c12345678', options: { ...record.options, halos: true } }
+    expect((await readUniverseFile(await writeUniverseFile(switched))).key).toBe('2.c12345678')
+  })
+
+  test('a file of the legacy universe is refused with a reason', async () => {
+    const record = fixtureRecord()
+    const legacy = { ...record, key: '2.e27414f3', options: { ...record.options, cosmos: false } }
+    expect(await rejection(await writeUniverseFile(legacy))).toContain('old, non-expanding')
   })
 
   test('a file over 32 MB is rejected before it is read', async () => {

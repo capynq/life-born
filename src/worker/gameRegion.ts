@@ -15,7 +15,6 @@ import { inflowFeature } from '../features/inflow'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
 import { QUASAR_ID } from '../features/blackHoleJets'
 import { GALAXY_A_ID } from '../features/galaxyA'
-import type { GalaxyModel } from '../save/format'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { smbhFeature } from '../features/smbh'
 import { remnantLimitsFeature } from '../features/remnantLimits'
@@ -30,15 +29,9 @@ export interface GameRegionOptions {
   threads?: number
   spin?: number
   parallelMinMassive?: number
-  binaries?: boolean
-  halos?: boolean
-  smbh?: boolean
   keepBirthMass?: boolean
   envelopeEscapes?: boolean
-  quasar?: boolean
-  cosmos?: boolean
   fate?: Fate
-  galaxy?: GalaxyModel
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -56,7 +49,7 @@ function cosmosFeatures(fate: Fate): Feature[] {
 
 export function createGameRegion(seed: number, options: GameRegionOptions = {}): Region {
   const off = new Set(options.disable ?? [])
-  const cosmos = options.cosmos ?? COSMOS_BY_DEFAULT
+  const cosmos = COSMOS_BY_DEFAULT
   const region = new Region(seed, GAME_SIM, {
     solver: new AutoGravity(cosmos ? 0 : TREE_THRESHOLD, GAME_SIM.theta, {
       threads: options.threads,
@@ -65,8 +58,8 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     }),
     blocks: GRAVITY.blockSteps && !cosmos ? { eta: GRAVITY.eta, maxRung: GRAVITY.maxRung, speedEta: GRAVITY.speedEta } : null,
   })
-  const halos = cosmos || (options.halos ?? HALOS.enabled)
-  const capOn = cosmos || (options.smbh ?? options.halos ?? SMBH.enabled)
+  const halos = cosmos || HALOS.enabled
+  const capOn = cosmos || SMBH.enabled
   const features: Feature[] = cosmos
     ? cosmosFeatures(options.fate ?? 'lambda')
     : [
@@ -87,7 +80,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if (PLANET_SYSTEMS.enabled) {
     features.push(planetSystemsFeature)
   }
-  if (options.binaries ?? BINARY.enabled) {
+  if (BINARY.enabled) {
     features.push(binariesFeature)
   }
   if (capOn) {
@@ -104,10 +97,10 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     region.state(STAR_GROWTH_ID, () => true)
   }
   region.state(ENVELOPE_ESCAPES_ID, () => options.envelopeEscapes ?? STELLAR.envelopeEscapes)
-  if (options.quasar === true || cosmos) {
+  if (cosmos) {
     region.state(QUASAR_ID, () => true)
   }
-  if (cosmos && options.galaxy !== 'classic') {
+  if (cosmos) {
     region.state(GALAXY_A_ID, () => true)
   }
   return region

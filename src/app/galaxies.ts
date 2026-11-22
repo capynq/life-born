@@ -1,7 +1,7 @@
 import { SMBH } from '../config'
 import type { SimEvent } from '../engine/events'
 import { followHeir } from '../galaxies/follow'
-import { centralHoleFacts, type CentralHoleFacts } from '../galaxies/centralHole'
+import { centralHoleFacts, type CentralHoleFacts, type FullRule } from '../galaxies/centralHole'
 import { GalaxyChronicle, chronicleRows, restoredChronicle, type ChronicleEntry, type ChronicleView, type ChronicleWind, type GalaxyChronicleState, type HoleOf } from '../galaxies/chronicle'
 import { HaloPairs, type HaloPairsState } from '../galaxies/haloPairs'
 import { HeartTitles, type HeartTitlesState } from '../galaxies/heartLatch'
@@ -13,7 +13,6 @@ import type { AvoidRect, GalaxyLabel } from '../galaxies/labels'
 import { settleStarGalaxy, type GalaxyHold } from '../galaxies/starGalaxy'
 import { GalaxyTracker, type Galaxy, type GalaxyTrackerState } from '../galaxies/tracker'
 import { HOLE_STATE } from '../features/smbh'
-import type { UniverseOptions } from '../save/format'
 import type { CosmicClock } from '../ui/timeScale'
 import { galaxyHistory, type GalaxyHistory, type HaloFacts } from '../ui/describe'
 import type { KeyValueStorage } from '../ui/onboarding'
@@ -48,7 +47,7 @@ export interface GalaxyWatchDeps {
   ui: HTMLElement
   storage: KeyValueStorage
   universe: string
-  bhRule: UniverseOptions['bhRule']
+  bhRule: FullRule
   haloPairs: HaloPairsState | undefined
   heartTitles: HeartTitlesState | undefined
   port: GalaxyWatchPort
