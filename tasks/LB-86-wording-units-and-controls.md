@@ -2,14 +2,14 @@
 id: LB-86
 title: Wording, units and controls
 kind: task
-status: review
+status: done
 priority: P2
 size: M
 area: [ui, help]
 depends: []
-owner: lb86
+owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 17fc945
 ---
 ## Why
 Batch F of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: Time units are written four ways. 'Saved' and 'Your stars', 'Story' and 'event log', 'Nebulae' and 'Clouds' name the same things, and 'green band' means two things. Key 0 also clears the selection, Enter on a galaxy is undocumented, the close-up chip promises one Esc but needs two, and B saves the planet where Help says it saves the star.
@@ -55,3 +55,4 @@ Items (severity, recheck verdict, audit id), each with what became of it:
 - low, partly true, L10-13+L16-10: Galaxy glosses claim arms and mergers the sim does not measure (LB-36) → fixed: glosses moved to a tooltip and claim only what is measured; a spiral reads as a disc until LB-36
 - low, confirmed, L07-1: Key 0 also clears the selection and follow; Help says only "reset view" → fixed: help row `0` says it also clears selection and follow
 - low, confirmed, L07-2: Enter on a galaxy starts a follow flight; Help's Enter row never mentions galaxies → fixed: the Enter row says a galaxy is flown to and followed
+- Done in 17fc945: 29 fixed, L17-10 moot, L17-19 moved to LB-85. Verify: full 2,248 / 3 skip / 1 timing-only (galaxy-centre, passes alone); build OK.
