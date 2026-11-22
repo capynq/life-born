@@ -12,7 +12,7 @@ import type { FeedRecord } from '../src/worker/feed'
 import type { FrameData, FromWorker } from '../src/worker/protocol'
 import { SimHost, type TickResult } from '../src/worker/simHost'
 
-const STEPS = 3000
+const STEPS = 6000
 const FRAME_MS = 1000 / 60
 
 interface Run {
@@ -21,7 +21,7 @@ interface Run {
 }
 
 function runSeed2(subscribe: boolean): Run {
-  const host = new SimHost({ seed: 2, threads: 0, cosmos: false })
+  const host = new SimHost({ seed: 2, threads: 0 })
   host.handle({ type: 'command', command: { type: 'bang' } })
   const seen: Record<string, number> = {}
   if (subscribe) {
@@ -55,7 +55,7 @@ function compactScene(subscribe: boolean): { hash: string; absorbed: SimEvent[] 
 }
 
 describe('names events leave the universe unchanged', () => {
-  test('a subscriber on compactAbsorbed, starCollision and pairBroken leaves the 3,000-step body hash unchanged', () => {
+  test('a subscriber on compactAbsorbed, starCollision and pairBroken leaves the 6,000-step body hash unchanged', () => {
     const quiet = runSeed2(false)
     const watched = runSeed2(true)
     expect(watched.hash).toBe(quiet.hash)
@@ -70,7 +70,7 @@ describe('names events leave the universe unchanged', () => {
   })
 
   test('onFeed delivers each record once, in order, after latest is set and before onFrame', () => {
-    const host = new SimHost({ seed: 1, budgetMs: Infinity, cosmos: false })
+    const host = new SimHost({ seed: 1, budgetMs: Infinity })
     host.speed = 0
     const results: TickResult[] = []
     for (let k = 0; k < 3; k++) {

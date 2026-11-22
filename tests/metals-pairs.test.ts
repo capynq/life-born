@@ -93,12 +93,6 @@ describe('the metals tracer balances on every pair death path', () => {
     expectBalanced(region, start, 'cc')
   }, 60_000)
 
-  test('legacy pair supernova with the dust cap full: the deposit stays on the pair body', () => {
-    const { region, start } = pairSupernova({ cosmos: false, a: false, cap: 0, ring: true })
-    expect(envelopeLedgerOf(region).deposited).toBeGreaterThan(1)
-    expectBalanced(region, start, 'cc')
-  }, 60_000)
-
   test('a pair supernova with nowhere to put its envelope owes it, and the drain later carries it out at the body Z', () => {
     const { region, start } = pairSupernova({ cosmos: true, a: false, cap: 0, ring: false })
     const owedAtDeath = region.component<PairRecord>(BINARY_COMPONENT).get(region.bodies.id[0])?.owed ?? 0

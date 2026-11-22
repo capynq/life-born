@@ -137,7 +137,6 @@ describe('the stellarSpin feature hooks', () => {
   test('is installed by default and can be disabled', () => {
     expect(spinOn(region())).toBe(true)
     expect(spinOn(createGameRegion(1, { threads: 0, disable: ['stellarSpin'] }))).toBe(false)
-    expect(spinOn(createGameRegion(1, { threads: 0, cosmos: false }))).toBe(true)
   })
 
   test('a hole meal feeds an average with time constant FEED_TAU, signed by its angular momentum; a hole merger sums both', () => {

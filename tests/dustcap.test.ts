@@ -237,13 +237,14 @@ describe('nebula and frame output', () => {
   })
 
   test('the worker frame reports the cap right after the big bang', () => {
-    const host = new SimHost({ seed: 1, budgetMs: Infinity, cosmos: false })
+    const host = new SimHost({ seed: 1, budgetMs: Infinity })
     host.speed = 1
     host.handle({ type: 'command', command: { type: 'bang' } })
     let frame: FrameData | null = null
     for (let t = 0; t < 10; t++) {
       frame = host.tick(FRAME_MS).frame
     }
-    expect(frame?.dustCap).toBe(400)
+    expect(frame?.dustCap).toBe(dustCap(host.region))
+    expect(frame?.dustCap).toBeGreaterThan(0)
   })
 })

@@ -16,10 +16,6 @@ describe('stored points in an expanding box', () => {
     expect(storedNow(12.25, 1.7, 1.7)).toBe(12.25)
   })
 
-  test('the identity holds for cosmos=0 where the scale is 1 at every time', () => {
-    expect(storedNow(-8, 1, 1)).toBe(-8)
-  })
-
   test('stretch then nearest image lands on the image nearest the camera', () => {
     const period = 100
     const a1 = 1

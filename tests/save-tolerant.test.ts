@@ -24,8 +24,8 @@ function loadSecondFixture(): SaveRecord {
   return deserialize(gunzipSync(readFileSync(SECOND_FIXTURE))) as SaveRecord
 }
 
-function classicSave(steps: number): { snapshot: Snapshot; host: ResumeState['host'] } {
-  const host = new SimHost({ seed: 2, threads: 0, cosmos: false, galaxy: 'classic' })
+function savedUniverse(steps: number): { snapshot: Snapshot; host: ResumeState['host'] } {
+  const host = new SimHost({ seed: 2, threads: 0 })
   host.handle({ type: 'command', command: { type: 'bang' } })
   while (host.region.steps < steps) {
     host.region.step()
@@ -61,8 +61,8 @@ describe('an old save made by base f4c5694', () => {
       expect(isOlderUniverse(record)).toBe(true)
       return
     }
-    const strict = new SimHost({ seed: record.seed, threads: 0, galaxy: 'classic', resume: { snapshot: record.snapshot, host: record.host } })
-    const tolerant = new SimHost({ seed: record.seed, threads: 0, galaxy: 'classic', resume: { snapshot: record.snapshot, host: record.host, tolerant: true } })
+    const strict = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host } })
+    const tolerant = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: true } })
     expect(tolerant.migrated).toEqual({ missingComponents: [], droppedComponents: [], droppedCommands: 0, missingFeatureState: [] })
     stepsOf(strict, FIXTURE_STEPS)
     stepsOf(tolerant, FIXTURE_STEPS)
@@ -83,31 +83,22 @@ describe('an old save made by base f4c5694', () => {
 })
 
 describe('a real rules change, rehearsed', () => {
-  test('a classic save restored into galaxy=a runs 1000 steps with nothing dropped', () => {
-    const save = classicSave(300)
-    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, galaxy: 'a', resume: { ...save, tolerant: true } })
-    expect(host.migrated).toEqual({ missingComponents: [], droppedComponents: [], droppedCommands: 0, missingFeatureState: [] })
-    const start = host.region.steps
-    stepsOf(host, FIXTURE_STEPS)
-    expect(host.region.steps - start).toBe(FIXTURE_STEPS)
-  }, TIMEOUT)
-
   test('a save missing a registered component starts that component fresh and runs 1000 steps', () => {
-    const save = classicSave(300)
+    const save = savedUniverse(300)
     const [dropped] = Object.keys(save.snapshot.components)
     delete save.snapshot.components[dropped]
-    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, resume: { ...save, tolerant: true } })
+    const host = new SimHost({ seed: 2, threads: 0, resume: { ...save, tolerant: true } })
     expect(host.migrated!.missingComponents).toEqual([dropped])
     stepsOf(host, FIXTURE_STEPS)
     expect(host.region.steps).toBeGreaterThan(300)
   }, TIMEOUT)
 
   test('a save with an unknown component and an unknown command drops both and runs 1000 steps', () => {
-    const save = classicSave(300)
+    const save = savedUniverse(300)
     save.snapshot.components.ghostComponent = [[1, { x: 1 }]]
     save.snapshot.pending.push({ step: 0, command: { type: 'ghostCommand' } } as never)
     save.snapshot.commandLog.push({ step: 0, command: { type: 'ghostCommand' } } as never)
-    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, resume: { ...save, tolerant: true } })
+    const host = new SimHost({ seed: 2, threads: 0, resume: { ...save, tolerant: true } })
     expect(host.migrated!.droppedComponents).toEqual(['ghostComponent'])
     expect(host.migrated!.droppedCommands).toBe(2)
     stepsOf(host, FIXTURE_STEPS)
@@ -117,11 +108,11 @@ describe('a real rules change, rehearsed', () => {
 
 describe('a construction-time feature state key that the save lacks', () => {
   test('a tolerant restore keeps the fresh key, reports it, and runs 1000 steps', () => {
-    const save = classicSave(300)
+    const save = savedUniverse(300)
     expect(Object.hasOwn(save.snapshot.featureState, 'starGrowth')).toBe(true)
-    const fresh = new SimHost({ seed: 2, threads: 0, cosmos: false })
+    const fresh = new SimHost({ seed: 2, threads: 0 })
     delete save.snapshot.featureState.starGrowth
-    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, resume: { ...save, tolerant: true } })
+    const host = new SimHost({ seed: 2, threads: 0, resume: { ...save, tolerant: true } })
     expect(Object.hasOwn(host.region.featureState, 'starGrowth')).toBe(true)
     expect(host.region.featureState.starGrowth).toEqual(fresh.region.featureState.starGrowth)
     expect(host.migrated!.missingFeatureState).toEqual(['starGrowth'])
@@ -130,9 +121,9 @@ describe('a construction-time feature state key that the save lacks', () => {
   }, TIMEOUT)
 
   test('a strict restore of the same save still leaves the key out', () => {
-    const save = classicSave(300)
+    const save = savedUniverse(300)
     delete save.snapshot.featureState.starGrowth
-    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, resume: save })
+    const host = new SimHost({ seed: 2, threads: 0, resume: save })
     expect(Object.hasOwn(host.region.featureState, 'starGrowth')).toBe(false)
     expect(host.migrated).toBeNull()
     stepsOf(host, FIXTURE_STEPS)
@@ -142,9 +133,9 @@ describe('a construction-time feature state key that the save lacks', () => {
 
 describe('a matching fingerprint keeps the strict path', () => {
   test('a component mismatch on a same-rules save is still refused', () => {
-    const save = classicSave(300)
+    const save = savedUniverse(300)
     save.snapshot.components.ghostComponent = [[1, { x: 1 }]]
-    const opened = openSimHost({ seed: 2, threads: 0, cosmos: false, resume: save })
+    const opened = openSimHost({ seed: 2, threads: 0, resume: save })
     expect(opened.ok).toBe(false)
     expect(isOlderUniverse({ fingerprint: SIM_FINGERPRINT, rules: RULES_VERSION })).toBe(false)
   }, TIMEOUT)
@@ -155,17 +146,17 @@ describe('a matching fingerprint keeps the strict path', () => {
   })
 
   test('a snapshot missing a component is refused unless the save is marked older', () => {
-    const save = classicSave(300)
+    const save = savedUniverse(300)
     delete save.snapshot.components[Object.keys(save.snapshot.components)[0]]
-    expect(openSimHost({ seed: 2, threads: 0, cosmos: false, resume: save }).ok).toBe(false)
-    const tolerant = openSimHost({ seed: 2, threads: 0, cosmos: false, resume: { ...save, tolerant: true } })
+    expect(openSimHost({ seed: 2, threads: 0, resume: save }).ok).toBe(false)
+    const tolerant = openSimHost({ seed: 2, threads: 0, resume: { ...save, tolerant: true } })
     expect(tolerant.ok).toBe(true)
   }, TIMEOUT)
 
-  test('a serialised classic save round-trips through the strict loader', () => {
-    const save = classicSave(300)
+  test('a serialised save round-trips through the strict loader', () => {
+    const save = savedUniverse(300)
     const copy = deserialize(serialize(save)) as ResumeState
-    expect(openSimHost({ seed: 2, threads: 0, cosmos: false, resume: copy }).ok).toBe(true)
+    expect(openSimHost({ seed: 2, threads: 0, resume: copy }).ok).toBe(true)
   }, TIMEOUT)
 })
 

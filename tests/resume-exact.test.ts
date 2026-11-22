@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { serialize } from 'node:v8'
 import { bodyStateHash } from '../src/sim/stateHash'
 import type { ResumeState, WorkerSave } from '../src/worker/protocol'
-import { openSimHost, SimHost, startTickLoop } from '../src/worker/simHost'
+import { SimHost, startTickLoop } from '../src/worker/simHost'
 import { configUniverseDefaults, optionsFromSearch } from '../src/save/boot'
 import type { UniverseOptions } from '../src/save/format'
 
@@ -12,8 +12,8 @@ const RESUME_STEP = 3900
 const FULL_STEP = 9000
 const TIMEOUT = 120_000
 
-function bangedHost(options: { binaries?: boolean } = {}): SimHost {
-  const host = new SimHost({ seed: SEED, threads: 0, cosmos: false, binaries: options.binaries })
+function bangedHost(): SimHost {
+  const host = new SimHost({ seed: SEED, threads: 0 })
   host.handle({ type: 'command', command: { type: 'bang' } })
   return host
 }
@@ -25,21 +25,15 @@ function runTo(host: SimHost, steps: number): void {
 }
 
 function resumeFrom(save: WorkerSave): SimHost {
-  return new SimHost({ seed: SEED, threads: 0, cosmos: false, resume: { snapshot: save.snapshot, host: save.host } })
+  return new SimHost({ seed: SEED, threads: 0, resume: { snapshot: save.snapshot, host: save.host } })
 }
 
 function hostFor(options: UniverseOptions, resume?: ResumeState): SimHost {
   return new SimHost({
     seed: SEED,
     threads: 0,
-    binaries: options.binaries,
-    halos: options.halos,
-    smbh: options.smbh,
     keepBirthMass: options.keepBirthMass,
     envelopeEscapes: options.envelopeEscapes,
-    bhRule: options.bhRule,
-    quasar: options.quasar,
-    cosmos: options.cosmos,
     fate: options.fate,
     resume,
   })
@@ -85,7 +79,7 @@ describe('resume is exact', () => {
     const live = bangedHost()
     runTo(live, SAVE_STEP)
     const copy = structuredClone(live.takeSave(0))
-    const resumed = new SimHost({ seed: SEED, threads: 0, cosmos: false, resume: { snapshot: copy.snapshot, host: copy.host } })
+    const resumed = new SimHost({ seed: SEED, threads: 0, resume: { snapshot: copy.snapshot, host: copy.host } })
     runTo(resumed, RESUME_STEP)
     expect(bodyStateHash(resumed.region.bodies)).toBe(expected)
   }, TIMEOUT)
@@ -143,24 +137,13 @@ describe('resume is exact', () => {
     expect(early.wantsSave(0)).toBe(false)
     expect(early.saveRequested).toBe(false)
   }, TIMEOUT)
-
-  test('a snapshot from other feature switches reports resumeFailed', () => {
-    const host = bangedHost({ binaries: true })
-    runTo(host, 300)
-    const save = host.takeSave(0)
-    const opened = openSimHost({ seed: SEED, threads: 0, cosmos: false, binaries: false, resume: { snapshot: save.snapshot, host: save.host } })
-    expect(opened.ok).toBe(false)
-    if (!opened.ok) {
-      expect(opened.reason).toContain('binary')
-    }
-  }, TIMEOUT)
 })
 
 describe('a save resumes as the universe it was made in', () => {
   const defaults = configUniverseDefaults()
 
-  for (const search of ['?seed=2', '?seed=2&cosmos=0']) {
-    test(`${search} resumes bit for bit in its own universe and refuses the other`, () => {
+  for (const search of ['?seed=2', '?seed=2&fate=crunch']) {
+    test(`${search} resumes bit for bit in its own universe`, () => {
       const options = optionsFromSearch(search, defaults)
       const straight = hostFor(options)
       straight.handle({ type: 'command', command: { type: 'bang' } })
@@ -175,7 +158,7 @@ describe('a save resumes as the universe it was made in', () => {
 
       const resumed = hostFor(stored, { snapshot: save.snapshot, host: save.host })
       expect(resumed.region.steps).toBe(SAVE_STEP)
-      expect(resumed.region.cosmic !== null).toBe(options.cosmos)
+      expect(resumed.region.cosmic).not.toBeNull()
       runTo(resumed, RESUME_STEP)
       expect(bodyStateHash(resumed.region.bodies)).toBe(expected)
     }, TIMEOUT)

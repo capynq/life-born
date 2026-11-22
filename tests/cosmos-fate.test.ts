@@ -18,7 +18,6 @@ import { createGameRegion, SimHost } from '../src/worker/simHost'
 
 const G = GAME_SIM.G
 const EPS = Math.max(GAME_SIM.softening, DISCS.softening)
-const TODAY_SEED1_3000 = '942576cc989f2010'
 const LAMBDA_BOX_SEED1_3000 = '52360423fc3007b7'
 
 function lightRegion(fate: Fate): Region {
@@ -247,9 +246,7 @@ describe('fate in the box', () => {
     const saved = { ...FATE.crunch }
     Object.assign(FATE.crunch, { turnaround: 75, endScale: 1.1 })
     try {
-      const d = configUniverseDefaults()
-      const host = (resume?: ResumeState): SimHost =>
-        new SimHost({ seed: 3, threads: 0, binaries: d.binaries, halos: d.halos, smbh: d.smbh, keepBirthMass: d.keepBirthMass, envelopeEscapes: d.envelopeEscapes, bhRule: d.bhRule, quasar: d.quasar, cosmos: true, fate: 'crunch', resume })
+      const host = (resume?: ResumeState): SimHost => new SimHost({ seed: 3, threads: 0, fate: 'crunch', resume })
       const straight = host()
       straight.handle({ type: 'command', command: { type: 'bang' } })
       while (straight.region.epochTime() < 90) {
@@ -293,7 +290,7 @@ describe('fate in the box', () => {
 })
 
 describe('the fate option', () => {
-  test('parses from the URL, applies only with the box on, and leaves the default and Lambda keys unchanged', () => {
+  test('parses from the URL, and leaves the default and Lambda keys unchanged', () => {
     expect(parseFate('?fate=crunch')).toBe('crunch')
     expect(parseFate('?fate=rip')).toBe('rip')
     expect(parseFate('?fate=freeze')).toBe('freeze')
@@ -302,24 +299,21 @@ describe('the fate option', () => {
     expect(parseFate('?seed=3')).toBeUndefined()
     const defaults = configUniverseDefaults()
     expect(defaults.fate).toBe('lambda')
-    const legacy: UniverseOptions = { ...defaults, cosmos: false }
     const before = { ...defaults, fate: undefined } as unknown as UniverseOptions
     expect(universeKey(2, defaults)).toBe(universeKey(2, before))
-    expect(universeKey(2, { ...legacy, fate: 'crunch' })).toBe(universeKey(2, legacy))
-    const box: UniverseOptions = { ...defaults, cosmos: true }
+    const box: UniverseOptions = defaults
     const older = { ...box, fate: undefined } as unknown as UniverseOptions
     expect(universeKey(2, box)).toBe(universeKey(2, older))
     expect(universeKey(2, { ...box, fate: 'crunch' })).not.toBe(universeKey(2, box))
     expect(universeKey(2, { ...box, fate: 'rip' })).not.toBe(universeKey(2, { ...box, fate: 'crunch' }))
-    expect(optionsFromSearch('?fate=rip', legacy).fate).toBe('lambda')
-    expect(optionsFromSearch('?cosmos=1&fate=rip', defaults).fate).toBe('rip')
-    expect(optionsFromSearch('?cosmos=1', defaults).fate).toBe('lambda')
+    expect(optionsFromSearch('?fate=rip', defaults).fate).toBe('rip')
+    expect(optionsFromSearch('?seed=2', defaults).fate).toBe('lambda')
   })
 
-  test('Lambda is still the box of before, bit for bit, and a fate is ignored with the box off', () => {
-    const lambda = createGameRegion(1, { threads: 0, cosmos: true, fate: 'lambda' })
+  test('Lambda is still the box of before, bit for bit', () => {
+    const lambda = createGameRegion(1, { threads: 0, fate: 'lambda' })
     lambda.enqueue({ type: 'bang' })
-    const plain = createGameRegion(1, { threads: 0, cosmos: true })
+    const plain = createGameRegion(1, { threads: 0 })
     plain.enqueue({ type: 'bang' })
     for (let s = 0; s < 3000; s++) {
       lambda.step()
@@ -328,12 +322,5 @@ describe('the fate option', () => {
     expect(bodyStateHash(lambda.bodies)).toBe(LAMBDA_BOX_SEED1_3000)
     expect(bodyStateHash(plain.bodies)).toBe(LAMBDA_BOX_SEED1_3000)
     expect(lambda.featureState['cosmos.fate']).toBeUndefined()
-    const off = createGameRegion(1, { threads: 0, cosmos: false, fate: 'crunch' })
-    expect(off.cosmic).toBeNull()
-    off.enqueue({ type: 'bang' })
-    for (let s = 0; s < 3000; s++) {
-      off.step()
-    }
-    expect(bodyStateHash(off.bodies)).toBe(TODAY_SEED1_3000)
   }, 120_000)
 })

@@ -2,9 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { BINARY } from '../src/config'
 import { createGameRegion, SimHost } from '../src/worker/simHost'
 import { frameTransferables } from '../src/worker/protocol'
-import { initMessage } from '../src/worker/client'
-import { parseBinaries } from '../src/ui/params'
-import { bodyStateHash } from '../src/sim/stateHash'
 import { starLight } from '../src/systems/star'
 import {
   binaryFraction,
@@ -144,37 +141,12 @@ describe('Roche lobe and light', () => {
   })
 })
 
-describe('binaries flag plumbing', () => {
-  test('the URL parameter maps to true, false, or unset', () => {
-    expect(parseBinaries('?binaries=1')).toBe(true)
-    expect(parseBinaries('?binaries=0')).toBe(false)
-    expect(parseBinaries('?seed=2')).toBeUndefined()
-  })
-
-  test('worker init carries the flag through', () => {
-    expect(initMessage(SEED, { binaries: true }).binaries).toBe(true)
-    expect(initMessage(SEED, {}).binaries).toBeUndefined()
-  })
-
-  test('the feature is installed only when the flag is on', () => {
-    expect(createGameRegion(SEED, { threads: 0, binaries: false }).installed).not.toContain('binaries')
+describe('binaries in the game', () => {
+  test('the feature is installed by default', () => {
     expect(createGameRegion(SEED, { threads: 0 }).installed).toContain('binaries')
-    expect(createGameRegion(SEED, { threads: 0, binaries: true }).installed).toContain('binaries')
   })
 
-  test('with the flag on the skeleton leaves the universe bit-identical', () => {
-    const off = createGameRegion(SEED, { threads: 0 })
-    const on = createGameRegion(SEED, { threads: 0, binaries: true })
-    off.enqueue({ type: 'bang' })
-    on.enqueue({ type: 'bang' })
-    for (let s = 0; s < 300; s++) {
-      off.step()
-      on.step()
-    }
-    expect(bodyStateHash(on.bodies)).toBe(bodyStateHash(off.bodies))
-  }, 60_000)
-
-  test('frame pair columns exist, are transferred, and are all zero with the flag off', () => {
+  test('frame pair columns exist, are transferred, and are all zero before the first pair forms', () => {
     const host = new SimHost({ seed: SEED, threads: 0, budgetMs: Infinity })
     host.handle({ type: 'command', command: { type: 'bang' } })
     const { frame } = host.tick(4000)

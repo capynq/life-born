@@ -45,9 +45,9 @@ function haloRecord(region: Region, x: number, y: number, M: number, rt: number)
 }
 
 describe('galaxy A: halo merges', () => {
-  test('a pair at 0.45 (r_t,A + r_t,B) merges under A and not under classic', () => {
-    const run = (galaxy: 'a' | 'classic'): number => {
-      const region = boxAfterBang(galaxy)
+  test('a pair at 0.45 (r_t,A + r_t,B) merges', () => {
+    const run = (): number => {
+      const region = boxAfterBang('a')
       clearAll(region)
       const { cx, cy } = centreOf(region)
       const R = 50
@@ -57,8 +57,7 @@ describe('galaxy A: halo merges', () => {
       runCensus(region, region.config.dt)
       return haloStateOf(region).records.length
     }
-    expect(run('a')).toBe(1)
-    expect(run('classic')).toBe(2)
+    expect(run()).toBe(1)
   }, 60_000)
 
   test('a pair straddling the box seam merges with its anchor at the wrapped barycentre', () => {

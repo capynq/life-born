@@ -8,14 +8,10 @@ import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
 import { smbhFeature, targetFor } from '../src/features/smbh'
 import { Kind } from '../src/sim/bodies'
-import { configUniverseDefaults } from '../src/save/boot'
-import { universeKey } from '../src/save/format'
-import { createGameRegion } from '../src/worker/simHost'
 
 const HOLE_MASS = 200
 const TARGET = targetFor(0)
 const SURPLUS = HOLE_MASS - TARGET
-const LEGACY_KEY = '2.e27414f3'
 const LONG = 1e6
 
 function makeRegion(quasar: boolean): Region {
@@ -110,23 +106,6 @@ describe('quasar feedback', () => {
     expect(hotHeld(region)).toBeLessThan(COSMIC.gasMass)
   })
 
-  test('returned gas replaces inflow one parcel for one, and is a no-op without inflow', () => {
-    const region = createGameRegion(7, { threads: 0, quasar: true, cosmos: false })
-    setCap(region, 2500)
-    const inflow = region.featureState.inflow as { accumulator: number }
-    const id = centralHole(region, HOLE_MASS, 0, 0)
-    ventSurplus(region, id, 'census', 0)
-    const before = inflow.accumulator
-    quasarCensus(region, LONG)
-    expect(inflow.accumulator).toBe(before - Math.floor(SURPLUS / COSMIC.gasMass))
-
-    const box = makeRegion(true)
-    setCap(box, 2500)
-    ventSurplus(box, centralHole(box, HOLE_MASS), 'census', 0)
-    quasarCensus(box, LONG)
-    expect(Object.hasOwn(box.featureState, 'inflow')).toBe(false)
-  })
-
   test('a full hole still takes stars and gas, and a star it tears apart goes to the hot halo', () => {
     const region = makeRegion(true)
     setCap(region, 2500)
@@ -170,30 +149,5 @@ describe('quasar feedback', () => {
     noteMergedHole(region, keep, lost, TARGET)
     expect(hotHalo(region).held[keep]).toBeCloseTo(SURPLUS, 9)
     expect(hotHalo(region).held[lost]).toBeUndefined()
-  })
-
-  test('vent stays the default and the universe is unchanged', () => {
-    expect(SMBH.fullRule).toBe('vent')
-    const defaults = configUniverseDefaults()
-    const legacy = { ...defaults, cosmos: false }
-    expect(defaults.quasar).toBe(false)
-    expect(universeKey(2, legacy)).toBe(LEGACY_KEY)
-    expect(universeKey(2, { ...legacy, quasar: true })).not.toBe(LEGACY_KEY)
-
-    const region = makeRegion(false)
-    setCap(region, 2500)
-    const id = centralHole(region, HOLE_MASS)
-    const star = region.addBody({ kind: Kind.Star, x: 1, y: 0, vx: 0, vy: 0, mass: 6 })
-    ventSurplus(region, id, 'census', 0)
-    expect(massOf(region, id)).toBe(TARGET)
-    expect(capState(region).ventedToVoid).toBeCloseTo(SURPLUS, 9)
-    expect(refusesMeal(region, region.bodies.indexOf(id), region.bodies.indexOf(star))).toBe(false)
-    expect(hotHeld(region)).toBe(0)
-    expect(windEvents(region.events.drain())).toHaveLength(0)
-    expect(Object.hasOwn(region.featureState, QUASAR_ID)).toBe(false)
-    expect(Object.hasOwn(region.featureState, 'quasarHotHalo')).toBe(false)
-
-    expect(Object.hasOwn(createGameRegion(7, { threads: 0, cosmos: false }).featureState, QUASAR_ID)).toBe(false)
-    expect(createGameRegion(7, { threads: 0, quasar: true, cosmos: false }).featureState[QUASAR_ID]).toBe(true)
   })
 })

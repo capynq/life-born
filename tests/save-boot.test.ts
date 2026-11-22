@@ -32,9 +32,8 @@ describe('save boot offers', () => {
     const index = [seven, two]
     expect(saveOffer('?seed=7', index, DEFAULTS)).toEqual(seven)
     expect(saveOffer('?seed=3', index, DEFAULTS)).toBeNull()
-    expect(saveOffer('?seed=2&halos=1', index, DEFAULTS)).toBeNull()
-    expect(saveOffer('?seed=2&halos=0', index, DEFAULTS)).toBeNull()
-    expect(saveOffer('?seed=2&halos=0&smbh=1', index, DEFAULTS)).toEqual(two)
+    expect(saveOffer('?seed=2', index, DEFAULTS)).toEqual(two)
+    expect(saveOffer('?seed=2&birthmass=' + (DEFAULTS.keepBirthMass ? '0' : '1'), index, DEFAULTS)).toBeNull()
   })
 
   test('labs, autobang and resume=0 never offer', () => {
@@ -46,16 +45,6 @@ describe('save boot offers', () => {
     expect(saveOffer('?seed=2&resume=0', index, DEFAULTS)).toBeNull()
   })
 
-  test('a cosmos save and a ?cosmos=0 save are offered only to their own URL', () => {
-    const cosmos = entryFor(2, 1)
-    const legacy = entryFor(2, 2, { ...DEFAULTS, cosmos: false })
-    expect(legacy.key).not.toBe(cosmos.key)
-    const index = [cosmos, legacy]
-    expect(saveOffer('?seed=2', index, DEFAULTS)).toEqual(cosmos)
-    expect(saveOffer('?seed=2&cosmos=1', index, DEFAULTS)).toEqual(cosmos)
-    expect(saveOffer('?seed=2&cosmos=0', index, DEFAULTS)).toEqual(legacy)
-  })
-
   test('a save with another fingerprint still loads, but another format does not', () => {
     expect(isLoadable(entryFor(2, 1))).toBe(true)
     expect(isLoadable(entryFor(2, 1, DEFAULTS, { fingerprint: 'another-build' }))).toBe(true)
@@ -63,12 +52,11 @@ describe('save boot offers', () => {
   })
 
   test('an explicit seed still finds a save made under older default options', () => {
-    const olderDefaults: UniverseOptions = { ...DEFAULTS, halos: !DEFAULTS.halos }
+    const olderDefaults: UniverseOptions = { ...DEFAULTS, keepBirthMass: !DEFAULTS.keepBirthMass }
     const older = entryFor(2, 5, olderDefaults)
     expect(saveOffer('?seed=2', [older], DEFAULTS)).toEqual(older)
-    expect(saveOffer('?seed=2&halos=' + (olderDefaults.halos ? '1' : '0'), [older], DEFAULTS)).toEqual(older)
-    expect(saveOffer('?seed=2&halos=' + (DEFAULTS.halos ? '1' : '0'), [older], DEFAULTS)).toBeNull()
-    expect(saveOffer('?seed=2&cosmos=0', [entryFor(2, 5)], DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&birthmass=' + (olderDefaults.keepBirthMass ? '1' : '0'), [older], DEFAULTS)).toEqual(older)
+    expect(saveOffer('?seed=2&birthmass=' + (DEFAULTS.keepBirthMass ? '1' : '0'), [older], DEFAULTS)).toBeNull()
   })
 })
 
@@ -96,29 +84,14 @@ describe('saves made before the flip to galaxy A', () => {
     expect(optionsAtRules(old.options, old.rules).galaxy).toBe('a')
   })
 
-  test('?galaxy=classic does not take a pre-flip save: it starts a fresh classic universe', () => {
-    const old = oldEntry(2, CLASSIC_OPTIONS)
-    expect(saveOffer('?seed=2&galaxy=classic', [old], DEFAULTS)).toBeNull()
-    expect(saveOffer('?seed=2&galaxy=a', [old], DEFAULTS)).toEqual(old)
-  })
-
-  test('?galaxy=classic finds a classic save made after the flip, and a plain URL does not take it over an A save', () => {
-    const classic = entryFor(2, 3, CLASSIC_OPTIONS, { fingerprint: SIM_FINGERPRINT, rules: 2 })
-    const a = entryFor(2, 1, DEFAULTS, { rules: 2 })
-    expect(saveOffer('?seed=2&galaxy=classic', [a, classic], DEFAULTS)).toEqual(classic)
-    expect(saveOffer('?seed=2', [a, classic], DEFAULTS)).toEqual(a)
-    expect(optionsAtRules(classic.options, classic.rules).galaxy).toBe('classic')
-  })
-
   test('an index entry whose options lack a galaxy field is still offered to a plain URL', () => {
     const old = oldEntry(2, NO_GALAXY as UniverseOptions, { rules: undefined })
     expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
   })
 
   test('an index entry with no galaxy field is found through the fallback when another option differs', () => {
-    const halosOff: UniverseOptions = { ...NO_GALAXY, halos: !DEFAULTS.halos } as UniverseOptions
-    const old = oldEntry(2, halosOff, { rules: undefined })
+    const birthMassOff: UniverseOptions = { ...NO_GALAXY, keepBirthMass: !DEFAULTS.keepBirthMass } as UniverseOptions
+    const old = oldEntry(2, birthMassOff, { rules: undefined })
     expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
-    expect(saveOffer('?seed=2&galaxy=classic', [old], DEFAULTS)).toBeNull()
   })
 })

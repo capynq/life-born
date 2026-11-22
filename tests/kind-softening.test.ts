@@ -249,8 +249,8 @@ describe('softening by kind: the tree', () => {
     expect(mixed).toBeLessThan(0.01)
   })
 
-  test('the box softens stars, remnants and holes; gas and dark grains keep the global softening; legacy has no table', () => {
-    const box = createGameRegion(1, { threads: 0, cosmos: true })
+  test('the box softens stars, remnants and holes; gas and dark grains keep the global softening', () => {
+    const box = createGameRegion(1, { threads: 0 })
     const t = box.solver.kindSoftening as Float64Array
     const heavy = DISCS.softening * DISCS.softening
     for (const kind of [Kind.Star, Kind.WhiteDwarf, Kind.NeutronStar, Kind.BlackHole]) {
@@ -259,8 +259,6 @@ describe('softening by kind: the tree', () => {
     for (const kind of [Kind.Dust, Kind.DarkMatter, Kind.Halo, Kind.Planet]) {
       expect(t[kind]).toBe(EPS * EPS)
     }
-    const legacy = createGameRegion(1, { threads: 0, cosmos: false })
-    expect(legacy.solver.kindSoftening ?? null).toBeNull()
   })
 })
 

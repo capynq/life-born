@@ -34,7 +34,7 @@ describe('Profiler', () => {
 })
 
 function bangedRegion(seed: number, withProfiler: boolean): { region: ReturnType<typeof createGameRegion>; profiler: Profiler | null } {
-  const region = createGameRegion(seed, { cosmos: false })
+  const region = createGameRegion(seed)
   const profiler = withProfiler ? new Profiler(() => performance.now()) : null
   region.profiler = profiler
   region.enqueue({ type: 'bang' })
@@ -73,6 +73,5 @@ describe('region profiling', () => {
     expect(labels).toContain('accretion.ignite')
     expect(labels).toContain('cooling.damp')
     expect(labels).toContain('starFormation.form')
-    expect(labels).toContain('inflow.spawn')
   })
 })

@@ -38,9 +38,8 @@ function pairAfterOneStep(galaxy: 'a' | 'classic', ratio: number): { survivors: 
 }
 
 describe('galaxy A: star pairs', () => {
-  test('a fast star pair passes through under A and merges under classic', () => {
+  test('a fast star pair passes through', () => {
     expect(pairAfterOneStep('a', 2)).toEqual({ survivors: 2, collisions: 0 })
-    expect(pairAfterOneStep('classic', 2).collisions).toBeGreaterThan(0)
   }, 60_000)
 
   test('a slow star pair merges under A', () => {

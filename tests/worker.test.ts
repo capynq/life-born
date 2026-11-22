@@ -1,6 +1,6 @@
 import { describe, expect, test, afterAll, beforeAll } from 'bun:test'
 import { pinLegacyKnobs } from './legacy-knobs'
-import { COSMIC, GAME_SIM } from '../src/config'
+import { COSMIC, COSMOS, GAME_SIM } from '../src/config'
 import { SimHost, Smoother } from '../src/worker/simHost'
 import { Flag, Kind } from '../src/sim/bodies'
 import { setFuel } from '../src/features/stellarFuel'
@@ -9,8 +9,8 @@ import type { SimEvent } from '../src/engine/events'
 
 const FRAME_MS = 1000 / 60
 const STEP_MS = 1000 * GAME_SIM.dt
-const TOTAL_BODIES = COSMIC.dmCount + 400
-const TOTAL_MASS = COSMIC.dmCount * COSMIC.dmMass + 400 * COSMIC.gasMass
+const TOTAL_BODIES = COSMOS.dmCount + COSMOS.gasCount
+const TOTAL_MASS = COSMOS.dmCount * COSMOS.dmMass + COSMOS.gasCount * COSMIC.gasMass
 
 let unpinLegacy: () => void = () => {}
 beforeAll(() => {
@@ -104,7 +104,7 @@ describe('SimHost', () => {
   })
 
   test('cosmic bang conserves total mass, reaches cosmos epoch, emits one bang and one inflationEnd', () => {
-    const host = new SimHost({ seed: 1, budgetMs: Infinity, cosmos: false })
+    const host = new SimHost({ seed: 1, budgetMs: Infinity })
     host.speed = 1
     host.handle({ type: 'command', command: { type: 'bang' } })
     const events: SimEvent[] = []

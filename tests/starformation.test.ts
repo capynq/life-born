@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test, afterAll, beforeAll } from 'bun:test'
 import { pinLegacyKnobs } from './legacy-knobs'
-import { BANG, COOLING, COSMIC, GAME_SIM, INFLOW, LIMITS, STAR_FORMATION } from '../src/config'
+import { COOLING, GAME_SIM, LIMITS, STAR_FORMATION } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
-import { bangEpoch } from '../src/features/bang'
 import { collisionsFeature } from '../src/features/collisions'
 import { coolingFeature } from '../src/features/cooling'
 import { dustCap, dustCapFeature, dustCount, type DustCapState } from '../src/features/dustCap'
@@ -202,29 +201,6 @@ describe('star formation', () => {
     }
     expect(countKind(region, Kind.Star)).toBe(0)
   })
-})
-
-describe('cosmic inflow', () => {
-  test('inflow keeps dust under the cap and adds exactly the spawned mass', () => {
-    const region = createGameRegion(3, { cosmos: false })
-    region.enqueue({ type: 'bang' })
-    let steps = 0
-    while (bangEpoch(region) !== 'cosmos' && steps < 200) {
-      region.step()
-      steps++
-    }
-    for (let s = 0; s < 900; s++) {
-      region.step()
-      if (s % 30 === 0) {
-        expect(dustCount(region)).toBeLessThanOrEqual(dustCap(region))
-      }
-    }
-    const inflow = region.featureState.inflow as { inflowMass: number; angles: number[] | null }
-    expect(inflow.inflowMass).toBeGreaterThan(0)
-    expect(inflow.angles).toHaveLength(INFLOW.filaments)
-    const initialMass = COSMIC.dmCount * COSMIC.dmMass + BANG.initialDust * COSMIC.gasMass
-    expect(Math.abs(region.bodies.totalMass() - (initialMass + inflow.inflowMass)) / initialMass).toBeLessThan(1e-6)
-  }, LONG_RUN_TIMEOUT_MS)
 })
 
 describe('determinism', () => {

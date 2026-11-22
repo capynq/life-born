@@ -38,7 +38,7 @@ function emptyRoster(): SystemRoster {
 }
 
 function starWithSystem(): { frame: FrameData; id: number } {
-  const host = new SimHost({ seed: SEED, threads: 0, cosmos: false, budgetMs: Infinity })
+  const host = new SimHost({ seed: SEED, threads: 0, budgetMs: Infinity })
   const id = host.region.addBody({ kind: Kind.Star, x: STAR_XY, y: STAR_XY, mass: GAME_MASS_PER_SUN })
   const bodyIndex = host.region.bodies.indexOf(id)
   host.region.bodies.age[bodyIndex] = OLD_AGE

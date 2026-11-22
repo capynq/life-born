@@ -1,6 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { readFileSync } from 'node:fs'
-import { runProfile } from '../src/bench/profileRun'
 import { GAME_SIM, LIMITS } from '../src/config'
 import type { SimEvent } from '../src/engine/events'
 import { Region } from '../src/engine/region'
@@ -13,19 +11,12 @@ import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
 import { Kind, radiusFor } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
-import { SimHost } from '../src/worker/simHost'
+import { createGameRegion, SimHost } from '../src/worker/simHost'
 import { novaThreshold } from '../src/systems/binary'
 
-const GOLDEN_HASH = 'cf60adff5c2ca88b'
 const LONG = 60_000
 const TICK_S = 0.5
 const MDOT = 0.001
-
-interface BaselineFixture {
-  seed: number
-  threads: number
-  checkpoints: { simTime: number; bodies: number; hash: string }[]
-}
 
 function pairRecords(region: Region): [number, PairRecord][] {
   if (!region.hasComponent(BINARY_COMPONENT)) {
@@ -124,9 +115,9 @@ function typeIaPair(dustCap: number): { region: Region; id: number } {
   return { region, id }
 }
 
-describe('binaries sim, switch on', () => {
+describe('binaries sim', () => {
   test('the mass invariant holds every step for 3000 steps', () => {
-    const host = new SimHost({ seed: 2, threads: 0, binaries: true })
+    const host = new SimHost({ seed: 2, threads: 0 })
     host.handle({ type: 'command', command: { type: 'bang' } })
     const { region } = host
     let worst = 0
@@ -141,11 +132,11 @@ describe('binaries sim, switch on', () => {
     expect(worst).toBeLessThan(1e-9)
   }, LONG)
 
-  test('the feature draws nothing from region.rng before its first divergence from switch off', () => {
-    const on = new SimHost({ seed: 2, threads: 0, binaries: true })
-    const off = new SimHost({ seed: 2, threads: 0, binaries: false })
-    on.handle({ type: 'command', command: { type: 'bang' } })
-    off.handle({ type: 'command', command: { type: 'bang' } })
+  test('the feature draws nothing from region.rng before its first divergence from a run without the feature', () => {
+    const on = { region: createGameRegion(2, { threads: 0 }) }
+    const off = { region: createGameRegion(2, { threads: 0, disable: ['binaries'] }) }
+    on.region.enqueue({ type: 'bang' })
+    off.region.enqueue({ type: 'bang' })
     let pairsBeforeDivergence = 0
     let diverged = false
     for (let s = 0; s < 3000 && !diverged; s++) {
@@ -246,7 +237,7 @@ describe('binaries sim, switch on', () => {
 
   test('two runs with the switch on give the same hash', () => {
     const hashes = [0, 1].map(() => {
-      const host = new SimHost({ seed: 2, threads: 0, binaries: true })
+      const host = new SimHost({ seed: 2, threads: 0 })
       host.handle({ type: 'command', command: { type: 'bang' } })
       while (host.region.steps < 900) {
         host.region.step()
@@ -386,27 +377,5 @@ describe('binaries sim, switch on', () => {
     expect(owedOf(region, id)).toBe(0)
     expectRadiusFresh(region, id)
     expect(region.bodies.mass[region.bodies.indexOf(id)]).toBeCloseTo(20, 9)
-  }, LONG)
-})
-
-describe('binaries sim, switch off', () => {
-  test('the pre-flip golden universe hash holds with the cap and birth mass switched off', () => {
-    const host = new SimHost({ seed: 2, threads: 0, cosmos: false, smbh: false, keepBirthMass: false, binaries: false, envelopeEscapes: false })
-    host.handle({ type: 'command', command: { type: 'bang' } })
-    while (host.region.steps < 600) {
-      host.region.step()
-    }
-    expect(bodyStateHash(host.region.bodies)).toBe(GOLDEN_HASH)
-  }, LONG)
-
-  test('the 60 s seed 2 fixture checkpoint (default universe, binaries on) is unchanged', () => {
-    const fixture: BaselineFixture = JSON.parse(readFileSync(new URL('./fixtures/seed2-checkpoints.json', import.meta.url), 'utf8'))
-    const run = runProfile({ seed: fixture.seed, duration: 60, runtime: 'test', checkpointS: 60, threads: fixture.threads, cosmos: false })
-    const expected = fixture.checkpoints.find((cp) => cp.simTime === 60)
-    const [checkpoint] = run.checkpoints
-    expect(expected).toBeDefined()
-    expect(run.checkpoints.length).toBe(1)
-    expect(checkpoint?.bodies).toBe(expected?.bodies ?? -1)
-    expect(checkpoint?.hash).toBe(expected?.hash ?? '')
   }, LONG)
 })

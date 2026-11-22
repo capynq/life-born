@@ -78,16 +78,6 @@ describe('universe files', () => {
     expect(back.key).toBe(record.key)
   })
 
-  test('a classic file saved after the flip keeps a classic key, and the pre-flip key is refused for it', async () => {
-    const record = fixtureRecord()
-    const options = { ...record.options, galaxy: 'classic' as const }
-    const classic = { ...record, rules: 2, options, key: universeKey(record.seed, options) }
-    expect(classic.key).not.toBe(record.key)
-    expect((await readUniverseFile(await writeUniverseFile(classic))).options.galaxy).toBe('classic')
-    const stale = { ...classic, key: record.key }
-    expect(await rejection(await writeUniverseFile(stale))).toBe('the universe key does not match its options')
-  })
-
   test('a file over 32 MB is rejected before it is read', async () => {
     const big = new Uint8Array(MAX_UNIVERSE_FILE_BYTES + 1)
     expect(await rejection(big)).toBe('the file is larger than 32 MB')
