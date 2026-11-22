@@ -1,4 +1,5 @@
 import { gameSecondsOfYears } from '../systems/star'
+import type { LateBeatsState } from './lateBeats'
 
 export const SIM_MINUTE_S = 60
 export const BIRTH_WINDOW_S = gameSecondsOfYears(1e9)
@@ -13,7 +14,7 @@ export const HALF_DEAD_MIN_BORN = 200
 
 export const LATE_RANK = { peak: 4, waning: 5, dim: 6 } as const
 
-export const LATE_PINS: ReadonlySet<string> = new Set(['eraPeak', 'eraWaning', 'eraDim', 'halfDead'])
+export const LATE_PINS: ReadonlySet<string> = new Set(['eraPeak', 'eraWaning', 'eraDim', 'halfDead', 'lastStar', 'halfWorlds', 'lastWorld'])
 
 export interface LateChange {
   rank: number
@@ -129,6 +130,7 @@ export class LateEras {
 }
 
 export interface LateStoryState {
+  beats?: LateBeatsState
   eras: LateErasState
   births: number
   deaths: number

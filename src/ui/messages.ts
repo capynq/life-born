@@ -121,6 +121,11 @@ export const MESSAGE_TEXT = {
   eraWaning: () => 'Star birth is waning · fewer new stars each age',
   eraDim: () => 'The long dim · the old stars grow faint, and few new ones form',
   halfDead: () => 'Half of all the stars ever born have died',
+  lastStar: () => 'The last star is born · no new light will come',
+  halfWorlds: () => 'Half the habitable worlds are gone · the peak is behind us',
+  lastWorld: () => 'The last habitable world is gone',
+  galaxyLastWorld: (name: string) => `${name} loses its last habitable world`,
+  galaxyLastBirth: (name: string) => `The last star is born in ${name}`,
 } as const
 
 export type MessageKey = keyof typeof MESSAGE_TEXT

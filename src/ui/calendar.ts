@@ -23,6 +23,9 @@ export const PIN_TITLE: Record<PinKey, string> = {
   eraWaning: 'Star birth wanes',
   eraDim: 'The long dim begins',
   halfDead: 'Half of all stars ever born have died',
+  lastStar: 'The last star is born',
+  halfWorlds: 'Half the habitable worlds are gone',
+  lastWorld: 'The last habitable world is gone',
 }
 
 export const CALENDAR_REFRESH_MS = 1000

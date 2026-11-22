@@ -12,6 +12,8 @@ import type { Milestones } from '../../ui/milestones'
 import type { Onboarding } from '../../ui/onboarding'
 import type { ToastPolicy, ToastSink } from '../../ui/toastPolicy'
 import type { Opening } from '../opening'
+import type { GalaxyWatch } from '../galaxies'
+import { beatGalaxies } from '../lateBeatInput'
 import type { LateStory } from '../lateStory'
 import type { TickContext } from '../tickContext'
 
@@ -24,6 +26,7 @@ export interface CensusPhaseDeps {
   feed: EventFeed
   opening: Opening
   lateStory: LateStory
+  galaxyWatch: Pick<GalaxyWatch, 'tracker'>
   habitability: HabitabilityCache
   worldCandidates: WorldCandidate[]
   nextHold: HabitableHold
@@ -59,11 +62,11 @@ export class CensusPhase {
   }
 
   systems(c: TickContext, frame: FrameData): void {
-    const { params, toasts, feed, habitability, worldCandidates, nextHold, milestones, onboarding, toastPolicy, lateStory, opening } = this.d
+    const { params, toasts, feed, habitability, worldCandidates, nextHold, milestones, onboarding, toastPolicy, lateStory, opening, galaxyWatch } = this.d
     const { at, census, starCount } = c
     if (frame) {
       const ended = opening.finale.readout().ended
-      lateStory.observe({ frame, births: c.feedBatch, habitable: habitability.habitableTotal, at, held: opening.finale.busy || ended })
+      lateStory.observe({ frame, births: c.feedBatch, habitable: habitability.habitableTotal, at, held: opening.finale.busy || ended, galaxies: () => beatGalaxies(frame, galaxyWatch.tracker.list, habitability) })
     }
     toasts.push(toastPolicy.onCensus(census, frame.time))
     if (starCount > 0) {

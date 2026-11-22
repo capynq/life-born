@@ -13,7 +13,7 @@ export function isRareEvent(entry: FeedEntry): boolean {
 }
 
 export function storyKeep(entry: FeedEntry, saved: SavedPredicate): boolean {
-  return saved(entry) || entry.adopted !== undefined || entry.pinned === true || isRareEvent(entry)
+  return saved(entry) || entry.adopted !== undefined || entry.pinned === true || entry.story === true || isRareEvent(entry)
 }
 
 export function storyKindOf(entry: FeedEntry, saved: SavedPredicate): StoryKind {

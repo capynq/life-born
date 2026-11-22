@@ -1,6 +1,7 @@
 import type { FrameData } from '../worker/protocol'
 import type { FeedRecord } from '../worker/feed'
 import { BIRTH_WINDOW_S, HALF_DEAD_MIN_BORN, LATE_RANK, LateEras, type LateChange, type LateStoryState } from '../ui/lateEras'
+import { LateBeats, type BeatEvent, type BeatGalaxy } from '../ui/lateBeats'
 import { say, type MessageKey } from '../ui/messages'
 import { noSubject, type FeedDraft, type PinKey } from '../ui/feedTypes'
 import type { TitleBeat } from '../ui/titleCard'
@@ -29,6 +30,7 @@ export interface LateInput {
   habitable: number
   at: number
   held: boolean
+  galaxies?: () => readonly BeatGalaxy[]
 }
 
 const EPS_SNAP = 1e-3
@@ -56,6 +58,7 @@ export function waningRatio(now: number, atWaning: number | null): number {
 
 export class LateStory {
   private readonly eras: LateEras
+  private readonly beats: LateBeats
   private worldSeen = false
   private quietUntil = Number.NEGATIVE_INFINITY
   private births = 0
@@ -72,6 +75,7 @@ export class LateStory {
     this.d = deps
     const saved = deps.restored
     this.eras = new LateEras(saved?.eras)
+    this.beats = new LateBeats(saved?.beats)
     if (saved !== undefined) {
       this.births = saved.births
       this.deaths = saved.deaths
@@ -97,6 +101,7 @@ export class LateStory {
       light: this.light,
       lightAtWaning: this.lightAtWaning,
       lastTime: this.lastTime,
+      beats: this.beats.exportState(),
     }
   }
 
@@ -131,6 +136,7 @@ export class LateStory {
       this.announce(change, at)
     }
     this.checkHalfDead(frame.time)
+    this.noteBeats(this.beats.observe({ time: frame.time, rank: this.eras.currentRank, habitable, births: input.births.filter((r) => r.type === 'starBorn').map((r) => r.time), galaxies: input.galaxies ?? (() => []) }))
   }
 
   private birthRate(t: number): number | null {
@@ -171,5 +177,19 @@ export class LateStory {
     this.halfDeadSaid = true
     this.d.log.push(notableDraft(say('halfDead').text, time, 'halfDead'))
     this.d.toasts.push([say('halfDead')])
+  }
+
+  private noteBeats(events: readonly BeatEvent[]): void {
+    for (const event of events) {
+      if (event.scope === 'universe') {
+        const message = { ...say(event.beat), featured: true }
+        this.d.log.push(notableDraft(message.text, event.time, event.beat))
+        this.d.toasts.push([message])
+      } else {
+        const g = event.galaxy
+        const text = event.beat === 'lastWorld' ? say('galaxyLastWorld', g.name).text : say('galaxyLastBirth', g.name).text
+        this.d.log.push({ tier: 'notable', text, time: event.time, subject: { kind: 'galaxy', id: g.uid, uid: g.uid }, x: g.x, y: g.y, story: true, source: 'galaxy' })
+      }
+    }
   }
 }

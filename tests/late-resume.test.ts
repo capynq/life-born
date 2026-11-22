@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { LateStory, waningRatio, type LateCards, type LateLog } from '../src/app/lateStory'
 import { ageFactor } from '../src/render/starlight'
 import { BIRTH_WINDOW_S, LATE_RANK, type LateStoryState } from '../src/ui/lateEras'
+import { LateBeats } from '../src/ui/lateBeats'
 import { Kind } from '../src/sim/bodies'
 import type { FrameData } from '../src/worker/protocol'
 import type { TitleBeat } from '../src/ui/titleCard'
@@ -67,7 +68,9 @@ describe('late eras survive a resume', () => {
   test('the saved state round-trips exactly', () => {
     const state = waningState()
     const { story } = harness(state)
-    expect(story.exportState()).toEqual(state)
+    expect(story.exportState()).toEqual({ ...state, beats: new LateBeats().exportState() })
+    const resumed = harness(JSON.parse(JSON.stringify(story.exportState())) as LateStoryState).story
+    expect(resumed.exportState()).toEqual(story.exportState())
   })
 
   test('an old save without the field loads, with the late story at its start', () => {

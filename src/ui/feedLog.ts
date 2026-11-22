@@ -260,7 +260,7 @@ export class FeedLog {
     if (this.items.filter((e) => e.adopted !== undefined).length > ADOPTED_KEEP) {
       return this.items.findIndex((e) => e.adopted !== undefined)
     }
-    const evictable = (e: FeedEntry): boolean => e.pinned !== true && e.adopted === undefined
+    const evictable = (e: FeedEntry): boolean => e.pinned !== true && e.adopted === undefined && e.story !== true
     const routine = this.items.findIndex((e) => e.tier === 'routine' && evictable(e))
     if (routine >= 0) {
       return routine
