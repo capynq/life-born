@@ -2,14 +2,14 @@
 id: LB-81
 title: Seamless zoom: one level-of-detail rule for every body
 kind: task
-status: next
+status: done
 priority: P1
 size: L
 area: [render, camera, ui]
 depends: []
 owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 b2c7ac7
 ---
 ## Why
 Batch S of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: Zooming into a planet fades into a close-up, but only for the selected planet; unselected planets vanish at deep zoom and can't be clicked there. Stars are capped at a 5 px map dot. Stars, white dwarfs, pulsars, black holes and rogues get their close-up only from the system view with Enter, or with the Close-up button, drawn by separate renderers. Every close body fills the same 200 px disc, and close bodies pop in at zoom 400 with no fade.
@@ -31,3 +31,4 @@ Items (severity, recheck verdict, audit id):
 - low, partly true, L21-1: A paused Enter into a pulsar close-up once left the camera at map zoom (LB-77)
 
 Refuted in the recheck, not bugs: L07-3 ("Back to system · Esc" chip promises one Esc; the first Esc stops at the family view).
+- Done in 31e203a (split), b6cd78b (no close-up mode), 63f920b (LOD tables), b2c7ac7 (tiers for every neighbour, wheel toward the pointer). Items: L06-8 fixed (end sizes keep scale), L06-10 fixed (fade-in, monotone growth), L13-3 moot (no ladder), L21-1 fixed (paused Enter lands locked). Limits: a pair companion is still drawn as the edge sun when a pair star is the subject; other stars stay discs unless they are the subject. Verify: full 2,248 / 3 skip / 0; build OK.

@@ -10,7 +10,7 @@ _None._
 
 _None._
 
-## Next (11)
+## Next (10)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -21,7 +21,6 @@ _None._
 | [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md) | Galaxy B: galaxy records in the sim, with dwarfs and subhalos | P1 | XL | galaxies, sim | [LB-61](LB-61-galaxy-a-becomes-the-default.md) |
 | [LB-65](LB-65-bombardment-and-planet-change.md) | Bombardment and planet change | P1 | L | planets, sim | [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md) |
 | [LB-66](LB-66-body-cap-about-6-000.md) | Body cap about 6,000 | P1 | M | sim, perf | [LB-28](LB-28-speed-dense-cores-late.md) |
-| [LB-81](LB-81-seamless-zoom.md) | Seamless zoom: one level-of-detail rule for every body | P1 | L | render, camera, ui | - |
 | [LB-10](LB-10-tier-2-and-3-powers.md) | Tier-2 and tier-3 powers: inspire, rings through moons, end a massive star | P2 | L | powers, sim, ui | [LB-9](LB-9-civilisations.md), [LB-22](LB-22-mass-labels-follow-sim.md) |
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
@@ -86,7 +85,7 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 35)
+## Done (last 25 of 36)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -96,6 +95,7 @@ _None._
 | [LB-57](LB-57-trace-lost-feed-coverage-when-the-log-moved-into-t.md) | Trace lost feed coverage when the log moved into the Codex | P2 | S | tools, ui | - |
 | [LB-82](LB-82-planet-slots.md) | Planet slots: one resolver for every reader | P1 | M | planets, ui | - |
 | [LB-56](LB-56-saved-an-ended-adopted-star-with-no-body-id-cannot.md) | Saved: an ended adopted star with no body id cannot be removed | P3 | S | ui, codex | - |
+| [LB-81](LB-81-seamless-zoom.md) | Seamless zoom: one level-of-detail rule for every body | P1 | L | render, camera, ui | - |
 | [LB-55](LB-55-story-a-burst-row-counts-as-saved-when-one-member.md) | Story: a burst row counts as saved when one member is saved | P3 | S | ui, codex | - |
 | [LB-94](LB-94-remove-every-old-behaviour-switch.md) | Remove every old behaviour switch | P1 | XL | sim, saves, code | [LB-93](LB-93-real-time-planets-and-metals-become-the-default-sw.md) |
 | [LB-80](LB-80-camera-arrivals.md) | Camera arrivals: keep what the camera chose in view | P1 | M | camera, ui | - |
@@ -114,7 +114,6 @@ _None._
 | [LB-63](LB-63-metals-emergent-enrichment-per-gas-parcel-and-star.md) | Metals: emergent enrichment per gas parcel and star | P1 | L | metals, sim, planets | - |
 | [LB-59](LB-59-same-seed-different-universe-in-the-browser-find-t.md) | Same seed, different universe in the browser: find the real cause | P3 | S | sim, tools | - |
 | [LB-69](LB-69-saves-tolerant-restore-wipes-feature-state-that-a.md) | Saves: tolerant restore wipes feature state that a newer feature creates at install | P1 | S | saves, sim | - |
-| [LB-26](LB-26-planet-strip-cost.md) | Planet strip cost grows with planet-bearing hosts | P2 | M | perf, planets | [LB-6](LB-6-physics-repin-batch.md) |
 
 ## Dropped (1)
 
