@@ -55,7 +55,7 @@ _None._
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
 | [LB-88](LB-88-deletes-and-code-health.md) | Deletes and code health | P2 | S | code | - |
 | [LB-91](LB-91-civilisation-readiness.md) | Civilisation readiness | P2 | XL | life, civs | - |
-| [LB-98](LB-98-sim-planet-cache-thrashes-past-512-stars.md) | Sim planet cache thrashes past 512 stars | P2 | M | - | - |
+| [LB-98](LB-98-sim-planet-cache-thrashes-past-512-stars.md) | Sim planet cache thrashes past 512 stars | P2 | S | sim, planets, perf | - |
 | [LB-18](LB-18-mid-flight-redirect.md) | Mid-flight redirect switches the ridden body too late | P3 | S | camera | - |
 | [LB-20](LB-20-rogue-lost-toasts.md) | Rogue, lost and dispersed toasts have no click-through | P3 | S | ui, feed | [LB-1](LB-1-codex-fix-round.md) |
 | [LB-37](LB-37-opening-web-and-first-star.md) | Opening: check the web threads and first-star glow in a browser | P3 | S | opening, render | - |
