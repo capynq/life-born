@@ -2,14 +2,14 @@
 id: LB-92
 title: Pacing and the late universe
 kind: task
-status: backlog
+status: done
 priority: P2
 size: M
 area: [pacing, story]
 depends: []
 owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 e831c36
 ---
 ## Why
 Batch L of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: The first 10 minutes at 1× are lively: 13 toasts, longest gap 32 s. Past about an hour, the late universe runs about 45 minutes at 1× with only three era labels, while habitable worlds die unannounced (170 to 156).
@@ -25,3 +25,4 @@ Rests on the late-beats recommendation (universe-wide lasts as toasts, per-galax
 
 Items (severity, recheck verdict, audit id):
 - medium, confirmed, L11-1+L11b-1: Late universe is thin: about 45 min at 1x with only era labels
+- Done in e831c36 in the recommended form (owner to confirm; question in the morning file). Seed 1 to 6,300 game-s: universe-wide lasts do not fire yet (births continue ~85 per 500 game-s; habitable worlds ~145 at peak, 138 at 6,300); one per-galaxy row fired. The 1-2 h quiet stretch is only slightly filled; options: more per-galaxy lasts, a galaxy-goes-dark beat, the tour visiting dying giants (with LB-12).
