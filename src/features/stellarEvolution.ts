@@ -140,6 +140,11 @@ function settleEnvelope(region: Region, centre: number, leftover: number, vx: nu
   return kept
 }
 
+/* The part of a pair's settled envelope taken off the pair body. The cosmos box takes all of it. The legacy universe keeps its old rule, which leaves the deposit on the body too, so its pinned results stay bit-identical. */
+function depositTaken(region: Region, settled: number): number {
+  return region.cosmic !== null ? settled : 0
+}
+
 function launchSpeed(region: Region, reach: number, dyingMass: number, speed: number): number {
   if (!envelopeEscapesOn(region)) {
     return speed
@@ -265,6 +270,8 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   const ux = kick.kx / PAIR.runawayKick
   const uy = kick.ky / PAIR.runawayKick
   const leftover = settleEnvelope(region, index, ejecta.remnantMass, vx, vy, ejecta.emittedMass)
+  const settled = ejecta.remnantMass - leftover
+  const deposited = depositTaken(region, settled)
   const owedAfter = record.owed + leftover
   const bodyMass = survivor + owedAfter
   const separation = radiusFor(Kind.Star, bodyMass) + radiusFor(outcome.kind, outcome.remnantMass) + PAIR.ejectaClearance
@@ -278,7 +285,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
     mass: outcome.remnantMass,
   })
   bodies.seed[bodies.indexOf(remnantId)] = hash32(region.seed, remnantId)
-  bodies.mass[index] -= outcome.remnantMass + ejecta.emittedMass
+  bodies.mass[index] -= outcome.remnantMass + ejecta.emittedMass + deposited
   bodies.x[index] = x - (ux * outcome.remnantMass * separation) / span
   bodies.y[index] = y - (uy * outcome.remnantMass * separation) / span
   bodies.vx[index] += (kick.kx * survivor) / bodyMass
@@ -341,6 +348,12 @@ function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0
   bodies.mass[index] -= ejecta.emittedMass
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   const leftover = settleEnvelope(region, index, ejecta.remnantMass, bodies.vx[index], bodies.vy[index], ejecta.emittedMass)
+  const settled = ejecta.remnantMass - leftover
+  const deposited = depositTaken(region, settled)
+  if (deposited > 0) {
+    bodies.mass[index] -= deposited
+    bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
+  }
   record.owed += leftover
   setMassAt(record, which, core)
   setDeadAt(record, which, true)
