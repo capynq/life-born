@@ -4,6 +4,7 @@ import { Kind } from '../../sim/bodies'
 import { wrapDelta } from '../../sim/period'
 import { bodyRoom, headroom } from '../dustCap'
 import { hotHalo, moveHot, TWO_PI, VENT_EPSILON } from './state'
+import { hotDrop, hotMove, hotRain } from '../metals'
 
 function enclosedMass(region: Region, hole: number, reach: number): number {
   const { bodies } = region
@@ -118,6 +119,7 @@ export function quasarCensus(region: Region, dt: number): void {
     const heir = heaviestHole(region)
     if (heir >= 0) {
       moveHot(hot, bodies.id[heir], id)
+      hotMove(region, bodies.id[heir], id)
     }
   }
   const fade = 1 - Math.exp(-dt / SMBH.rainTime)
@@ -136,12 +138,15 @@ export function quasarCensus(region: Region, dt: number): void {
     if (held <= VENT_EPSILON) {
       delete hot.held[id]
       delete hot.due[id]
+      hotDrop(region, id)
       continue
     }
     if (parcels === 0) {
       continue
     }
+    const from = bodies.count
     rainAround(region, hole, parcels)
+    hotRain(region, id, held, from)
     room -= parcels
     hot.held[id] = held - mass
     hot.rained += mass

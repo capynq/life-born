@@ -12,6 +12,7 @@ export function mergeInto(b: Bodies, keep: number, absorb: number): void {
   b.y[keep] = wk * b.y[keep] + wa * b.y[absorb]
   b.mass[keep] = total
   b.radius[keep] = radiusFor(b.kind[keep] as Kind, total)
+  b.metal[keep] += b.metal[absorb]
 }
 
 /* Damps only the approach speed along the line of centres (j - i): momentum and angular momentum are kept, and rotation and shear are left alone. */

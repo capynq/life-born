@@ -15,11 +15,12 @@ import { inflowFeature } from '../features/inflow'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
 import { QUASAR_ID } from '../features/blackHoleJets'
 import { GALAXY_A_ID } from '../features/galaxyA'
-import type { GalaxyModel, PlanetsMode } from '../save/format'
+import type { GalaxyModel, MetalsMode, PlanetsMode } from '../save/format'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { smbhFeature } from '../features/smbh'
 import { remnantLimitsFeature } from '../features/remnantLimits'
 import { PLANETS_FORMING_ID, planetSystemsFeature } from '../features/planetSystems'
+import { metalsFeature } from '../features/metals'
 import { Region } from '../engine/region'
 import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
 
@@ -38,6 +39,7 @@ export interface GameRegionOptions {
   fate?: Fate
   galaxy?: GalaxyModel
   planets?: PlanetsMode
+  metals?: MetalsMode
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -91,6 +93,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   }
   if (capOn) {
     features.push(...capFeatureSlot())
+  }
+  if ((options.metals ?? 'trace') === 'trace') {
+    features.push(metalsFeature)
   }
   for (const feature of features) {
     if (!off.has(feature.id)) {

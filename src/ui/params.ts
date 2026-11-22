@@ -1,6 +1,6 @@
 import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Fate } from '../features/fate'
-import type { GalaxyModel, PlanetsMode } from '../save/format'
+import type { GalaxyModel, MetalsMode, PlanetsMode } from '../save/format'
 import type { WorldParams } from '../worker/protocol'
 import { MAX_SPEED } from './speed'
 
@@ -128,6 +128,14 @@ export function parseGalaxy(search: string): GalaxyModel | undefined {
 export function parsePlanets(search: string): PlanetsMode | undefined {
   const raw = new URLSearchParams(search).get('planets')
   return raw === 'ready' || raw === 'forming' ? raw : undefined
+}
+
+export function parseMetals(search: string): MetalsMode | undefined {
+  const raw = new URLSearchParams(search).get('metals')
+  if (raw === 'off' || raw === '0' || raw === 'false') {
+    return 'off'
+  }
+  return raw === 'trace' || raw === '1' || raw === 'true' ? 'trace' : undefined
 }
 
 export function parseCosmos(search: string): boolean | undefined {

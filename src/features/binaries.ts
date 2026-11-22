@@ -9,6 +9,7 @@ import { keepsPlanet, novaThreshold, PAIR_STAGE_CODE, pairOf, rocheLobe, stableR
 import { systemOfStar } from '../systems/seed'
 import { emitEjecta } from './dustCap'
 import { hideOrbits, markScorched } from './planetSystems'
+import { pairDeathMetals, takeMetal, traceEjecta, traceOf } from './metals'
 import { windOff } from './remnantLimits'
 import { noteBinaryBorn, noteBinaryCount, noteNova, noteOwed } from './starLedger'
 import { fuelOf, setFuel } from './stellarFuel'
@@ -227,7 +228,13 @@ function drainOwed(region: Region, id: number, record: PairRecord): void {
   noteOwed(region, record.owed)
   const { bodies } = region
   const index = bodies.indexOf(id)
+  const trace = traceOf(region, index, null, 0)
+  const from = bodies.count
   const result = emitDust(region, index, bodies.vx[index], bodies.vy[index], record.owed, DUST_CAP.ejectaSpeed)
+  if (trace !== null) {
+    traceEjecta(region, trace, from, result.emittedMass, 0)
+    takeMetal(region, index, result.emittedMass, trace.src)
+  }
   bodies.mass[index] -= result.emittedMass
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   record.owed = result.remnantMass
@@ -252,6 +259,8 @@ function typeIa(region: Region, id: number, record: PairRecord): void {
   const x = bodies.x[index]
   const y = bodies.y[index]
   const regime = record.regime
+  const trace = traceOf(region, index, 'ia', 0)
+  const from = bodies.count
   const launched = windOff(region, dwarfMass)
   const result = withStream(region, () =>
     emitEjecta(
@@ -267,6 +276,7 @@ function typeIa(region: Region, id: number, record: PairRecord): void {
   )
   const owedAfter = record.owed + result.remnantMass
   const gone = result.emittedMass + (dwarfMass - launched)
+  pairDeathMetals(region, trace, index, from, gone, dwarfMass - launched)
   bodies.mass[index] -= gone
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   bodies.vx[index] += (kick.kx * survivorMass * gone) / (dwarfMass * (survivorMass + owedAfter))

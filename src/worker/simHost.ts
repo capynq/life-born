@@ -1,7 +1,7 @@
 import { SMBH, WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
-import type { GalaxyModel, PlanetsMode } from '../save/format'
+import type { GalaxyModel, MetalsMode, PlanetsMode } from '../save/format'
 import { Region } from '../engine/region'
 import { tolerateSnapshot, type MigrationReport } from '../engine/restoreTolerant'
 import type { SimEvent } from '../engine/events'
@@ -36,6 +36,7 @@ export interface SimHostOptions {
   fate?: Fate
   galaxy?: GalaxyModel
   planets?: PlanetsMode
+  metals?: MetalsMode
   resume?: ResumeState
   autosaveMs?: number
 }
@@ -116,6 +117,7 @@ export class SimHost {
       fate: options.fate,
       galaxy: options.galaxy,
       planets: options.planets,
+      metals: options.metals,
     })
     if (options.bhRule !== undefined) {
       Object.assign(SMBH, { fullRule: options.bhRule })

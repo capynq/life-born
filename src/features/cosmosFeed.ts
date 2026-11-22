@@ -7,6 +7,7 @@ import { bodyRoom, headroom } from './dustCap'
 import { galaxyA } from './galaxyA'
 import { haloRecords } from './halos/model'
 import { cosmosState, since, TWO_PI } from './cosmosBox'
+import { feedCool, feedGive, feedRetire, feedSpawn } from './metals'
 
 export const FEED_ID = 'cosmos.feed'
 
@@ -57,8 +58,10 @@ function accrete(region: Region, feed: FeedState): void {
     if (to !== undefined && alive.has(to)) {
       feed.owed[to] = (feed.owed[to] ?? 0) + owed
       feed.due[to] = (feed.due[to] ?? 0) + due
+      feedRetire(region, uid, to)
     } else {
       feed.pool += owed + due
+      feedRetire(region, uid, undefined)
     }
     delete feed.last[uid]
     delete feed.owed[uid]
@@ -81,6 +84,7 @@ function accrete(region: Region, feed: FeedState): void {
   if (!(give > 0)) {
     return
   }
+  feedGive(region, asks, give / total, feed.pool)
   feed.pool -= give
   for (const [uid, ask] of asks) {
     feed.owed[uid] = (feed.owed[uid] ?? 0) + (ask * give) / total
@@ -93,7 +97,7 @@ export function coolLimit(elapsed: number, a: number): number {
 }
 
 /* Hot gas cools at 1 - e^(-dt / coolTime), and the box as a whole cools no faster than coolLimit, shared in proportion. */
-function cool(feed: FeedState, elapsed: number, a: number): void {
+function cool(region: Region, feed: FeedState, elapsed: number, a: number): void {
   const share = COSMOS.coolTime > 0 ? 1 - Math.exp(-elapsed / COSMOS.coolTime) : 1
   let total = 0
   for (const owed of Object.values(feed.owed)) {
@@ -107,6 +111,7 @@ function cool(feed: FeedState, elapsed: number, a: number): void {
     const cooled = owed * share * scale
     feed.owed[uid] = owed - cooled
     feed.due[uid] = (feed.due[uid] ?? 0) + cooled
+    feedCool(region, uid, cooled, owed)
   }
 }
 
@@ -161,6 +166,7 @@ function spawn(region: Region, feed: FeedState): void {
         region.addBody({ kind: Kind.Dust, x: hx + rec.r_t * c, y: hy + rec.r_t * s, vx: bodies.vx[h] - fall * c, vy: bodies.vy[h] - fall * s, mass: gasMass })
         feed.ring++
       }
+      feedSpawn(region, rec.uid, feed.due[rec.uid], bodies.count - 1)
       feed.due[rec.uid] -= gasMass
       feed.released += gasMass
       room--
@@ -184,7 +190,7 @@ export const feedSystem: System = {
     }
     feed.lastT = t
     accrete(region, feed)
-    cool(feed, Number.isFinite(elapsed) ? elapsed : COSMOS.feedSeconds, region.cosmic === null ? 1 : region.cosmic.scale(t))
+    cool(region, feed, Number.isFinite(elapsed) ? elapsed : COSMOS.feedSeconds, region.cosmic === null ? 1 : region.cosmic.scale(t))
     spawn(region, feed)
   },
 }

@@ -22,6 +22,7 @@ export function startClient(seed: number, options: UniverseOptions, plan: BootPl
     fate: options.fate,
     galaxy: options.galaxy,
     planets: options.planets,
+    metals: options.metals,
     resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host, tolerant: plan.tolerant } : undefined,
     autosaveMs,
   })

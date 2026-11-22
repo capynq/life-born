@@ -21,6 +21,7 @@ import {
   type Source,
   type VictimClass,
 } from './state'
+import { hotHold, hotMove } from '../metals'
 
 export function noteMergedHole(region: Region, keepId: number, victimId: number, mass: number): void {
   const state = capState(region)
@@ -31,6 +32,7 @@ export function noteMergedHole(region: Region, keepId: number, victimId: number,
   delete state.ventedFrom[victimId]
   if (feedbackOn(region)) {
     moveHot(hotHalo(region), keepId, victimId)
+    hotMove(region, keepId, victimId)
   }
 }
 
@@ -147,6 +149,7 @@ export function ventSurplus(region: Region, id: number, source: Source, meal: nu
   if (!(surplus > VENT_EPSILON)) {
     return
   }
+  hotHold(region, hole, id, surplus, !feedback)
   bodies.mass[hole] = kept
   bodies.radius[hole] = radiusFor(Kind.BlackHole, kept)
   region.markAccelDirty()

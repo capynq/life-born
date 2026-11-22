@@ -15,6 +15,7 @@ import { noteAbsorbed, noteBirth, noteImpactFeed, noteRemnantRemoved, noteStarEx
 import { noteHoleMerge } from './smbh'
 import { isRockyDust } from './rockyDust'
 import { fuelOf, setFuel } from './stellarFuel'
+import { noteLost, plainTrace, setMetal, traceEjecta } from './metals'
 import { captureHost, captureRogues, guardRogues, noteAbsorption, noteStarStarMerger, passRogues, type HostState } from './planetSystems'
 
 declare module '../engine/events' {
@@ -290,6 +291,7 @@ const starStar: InteractionHandler = (region, i, j) => {
   const separation = bodies.radius[i] + bodies.radius[j]
   const ejectaSpeed = Math.max(DUST_CAP.ejectaSpeed, DUST_CAP.ejectaEscapeFactor * escapeSpeed(region, i, j))
   const log = starCollisionLog(region, i, j, x, y)
+  const trace = plainTrace(region, bodies.metal[i] + bodies.metal[j], total)
   noteStarExit(region, bodies.id[i], 'starStar', bodies.age[i], mi)
   noteStarExit(region, bodies.id[j], 'starStar', bodies.age[j], mj)
   region.removeBody(Math.max(i, j))
@@ -298,10 +300,18 @@ const starStar: InteractionHandler = (region, i, j) => {
 
   const formsHole = total >= BLACK_HOLE.formationMass
   const holeMass = formsHole ? total / 2 : 0
-  const ejecta = emitEjecta(region, x, y, vx, vy, windOff(region, total - holeMass), ejectaSpeed, separation)
+  const from = bodies.count
+  const launched = windOff(region, total - holeMass)
+  const ejecta = emitEjecta(region, x, y, vx, vy, launched, ejectaSpeed, separation)
+  traceEjecta(region, trace, from, total - holeMass, total - holeMass - launched)
   const remnantMass = holeMass + ejecta.remnantMass
   const outcomeKind = formsHole ? Kind.BlackHole : remnantKindFor(remnantMass)
   const remnantId = spawnRemnant(region, x, y, vx, vy, remnantMass, outcomeKind, fuel)
+  if (trace !== null && remnantId === null) {
+    noteLost(region, remnantMass, trace.src)
+  } else if (trace !== null && remnantId !== null) {
+    setMetal(region, bodies.indexOf(remnantId), remnantMass, trace.src)
+  }
   noteStarStarMerger(region, heavy, light, remnantId, outcomeKind)
   noteStarCollision(region)
   const remnantKind = remnantId === null ? -1 : bodies.kind[bodies.indexOf(remnantId)]

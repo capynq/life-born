@@ -118,6 +118,7 @@ export function gatherAssemblies(region: Region, conversions: Conversion[], free
 export function applyAssemblies(region: Region, assemblies: Assembly[], path: BirthPath): void {
   const { bodies } = region
   for (const assembly of assemblies) {
+    const metal = assembly.ids.reduce((sum, id) => sum + bodies.metal[bodies.indexOf(id)], 0)
     for (const id of assembly.ids) {
       region.removeBody(bodies.indexOf(id))
     }
@@ -130,6 +131,7 @@ export function applyAssemblies(region: Region, assemblies: Assembly[], path: Bi
       mass: assembly.mass,
     })
     bodies.seed[bodies.indexOf(id)] = hash32(region.seed, id)
+    bodies.metal[bodies.indexOf(id)] = metal
     setFuel(region, id, 0)
     noteAssembledStar(region, assembly.ids.length, assembly.mass)
     noteBirth(region, path, assembly.mass, assembly.x, assembly.y)

@@ -20,10 +20,12 @@ export const SAVE_FORMAT = 1
 export const DEFAULT_GOLDEN = '181b544adb96a286'
 export const HALOS_OFF_GOLDEN = 'ce3fdfd8fccc515c'
 export const SIM_FINGERPRINT = `${DEFAULT_GOLDEN}.${HALOS_OFF_GOLDEN}`
-export const RULES_VERSION = 2
+export const RULES_VERSION = 3
 
 export type GalaxyModel = 'classic' | 'a'
 export type PlanetsMode = 'ready' | 'forming'
+
+export type MetalsMode = 'off' | 'trace'
 
 export interface UniverseOptions {
   scale: number
@@ -40,6 +42,7 @@ export interface UniverseOptions {
   fate: Fate
   galaxy?: GalaxyModel
   planets?: PlanetsMode
+  metals?: MetalsMode
 }
 
 export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
@@ -52,6 +55,7 @@ export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'halos',
   'keepBirthMass',
   'planets',
+  'metals',
   'quasar',
   'scale',
   'smbh',
@@ -70,7 +74,7 @@ function hashText(text: string): number {
 export function universeKey(seed: number, options: UniverseOptions): string {
   const canonical: Record<string, unknown> = {}
   for (const key of [...UNIVERSE_OPTION_KEYS].sort()) {
-    if (key === 'cosmos' || key === 'fate' || (key === 'galaxy' && (options.galaxy ?? 'a') === 'a') || (key === 'quasar' && options.quasar === false) || (key === 'planets' && (options.planets ?? 'ready') === 'ready')) {
+    if (key === 'cosmos' || key === 'fate' || (key === 'galaxy' && (options.galaxy ?? 'a') === 'a') || (key === 'quasar' && options.quasar === false) || (key === 'planets' && (options.planets ?? 'ready') === 'ready') || (key === 'metals' && (options.metals ?? 'trace') === 'trace')) {
       continue
     }
     canonical[key] = options[key]
@@ -82,9 +86,11 @@ export function universeKey(seed: number, options: UniverseOptions): string {
   return options.cosmos ? `${seed}.c${digest}` : `${seed}.${digest}`
 }
 
-/* Saves before rules 2 were all galaxy classic, and their keys left galaxy out. Under the flip they name galaxy A, so the key stays the same. */
+/* Saves before rules 2 were all galaxy classic, and their keys left galaxy out. Under the flip they name galaxy A, so the key stays the same. Saves before rules 3 had no metals tracer, and their keys leave metals out; they continue with the tracer on, which keeps the key. */
 export function optionsAtRules(options: UniverseOptions, rules: number | undefined): UniverseOptions {
-  return (rules ?? 1) < 2 && (options.galaxy ?? 'classic') === 'classic' ? { ...options, galaxy: 'a' } : options
+  const version = rules ?? 1
+  const galaxyAt = version < 2 && (options.galaxy ?? 'classic') === 'classic' ? { ...options, galaxy: 'a' as const } : options
+  return version < 3 && galaxyAt.metals === undefined ? { ...galaxyAt, metals: 'trace' } : galaxyAt
 }
 
 export interface SaveSummary {
@@ -146,4 +152,5 @@ export interface SaveRecord extends SaveIndexEntry {
 /* Keyed by the rules version a save was written under: migrations[v] upgrades a record from v to v + 1. Saves without a rules field count as version 1. */
 export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {
   1: (record) => ({ ...record, options: optionsAtRules(record.options, 1) }),
+  2: (record) => ({ ...record, options: optionsAtRules(record.options, 2) }),
 }

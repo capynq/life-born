@@ -1,5 +1,5 @@
 import { BINARY, COSMOS_BY_DEFAULT, HALOS, SMBH, STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
-import { parseBhRule, parseBinaries, parseBirthMass, parseCosmos, parseEnvelope, parseFate, parseGalaxy, parseHalos, parseParams, parsePlanets, parseQuasar, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
+import { parseBhRule, parseBinaries, parseBirthMass, parseCosmos, parseEnvelope, parseFate, parseGalaxy, parseHalos, parseMetals, parseParams, parsePlanets, parseQuasar, parseSmbh, parseSpin, parseWorldParams } from '../ui/params'
 import { optionsAtRules, SAVE_FORMAT, universeKey, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
 
 export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord; tolerant: boolean }
@@ -19,6 +19,7 @@ export function configUniverseDefaults(): UniverseOptions {
     cosmos: COSMOS_BY_DEFAULT,
     fate: 'lambda',
     galaxy: 'a',
+    metals: 'trace',
   }
 }
 
@@ -42,6 +43,7 @@ export function optionsFromSearch(search: string, defaults: UniverseOptions): Un
     fate: cosmos ? (parseFate(search) ?? defaults.fate) : 'lambda',
     galaxy: parseGalaxy(search) ?? defaults.galaxy ?? 'a',
     ...(planets === 'forming' ? { planets } : {}),
+    metals: parseMetals(search) ?? defaults.metals ?? 'trace',
   }
 }
 

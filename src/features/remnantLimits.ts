@@ -12,6 +12,7 @@ import { galaxyA } from './galaxyA'
 import { haloRecords } from './halos/model'
 import { captureHost, noteRemnantExplosion, retireSystem } from './planetSystems'
 import { noteStellarHole } from './starLedger'
+import { traceEjecta, traceOf, ventMetal } from './metals'
 
 declare module '../engine/events' {
   interface EventMap {
@@ -33,7 +34,7 @@ export function remnantLedger(region: Region): RemnantLedger {
 }
 
 /* Mass the box cannot hold as particles joins the hot gas of the nearest halo within 2 r_t, which cools back through the feed; with no halo that near it returns to the cosmic pool. The feed's released total gives it back, so pool + owed + due + released stays constant. */
-export function ventToHalo(region: Region, x: number, y: number, mass: number): void {
+export function ventToHalo(region: Region, x: number, y: number, mass: number, z?: number | null): void {
   if (!(mass > 0)) {
     return
   }
@@ -57,6 +58,7 @@ export function ventToHalo(region: Region, x: number, y: number, mass: number): 
   const feed = feedState(region)
   const ledger = remnantLedger(region)
   feed.released -= mass
+  ventMetal(region, best, mass, z)
   if (best >= 0) {
     feed.owed[best] = (feed.owed[best] ?? 0) + mass
     ledger.ventedToHalo += mass
@@ -76,10 +78,14 @@ function explode(region: Region, index: number): void {
   const mass = bodies.mass[index]
   const reach = bodies.radius[index] + PAIR.ejectaClearance
   const host = captureHost(region, index)
+  const trace = traceOf(region, index, 'ia', 0)
   region.removeBody(index)
   noteRemnantExplosion(region, host)
-  const ejecta = emitEjecta(region, x, y, vx, vy, windOff(region, mass), PAIR.typeIaSpeedFactor * STELLAR.supernovaSpeed, reach)
-  ventToHalo(region, x, y, ejecta.remnantMass)
+  const from = bodies.count
+  const launched = windOff(region, mass)
+  const ejecta = emitEjecta(region, x, y, vx, vy, launched, PAIR.typeIaSpeedFactor * STELLAR.supernovaSpeed, reach)
+  traceEjecta(region, trace, from, mass, mass - launched)
+  ventToHalo(region, x, y, ejecta.remnantMass, trace?.ej)
   region.events.emit('typeIa', { id, x, y, core: mass })
 }
 
@@ -91,9 +97,11 @@ function collapseToHole(region: Region, index: number): void {
   const vx = bodies.vx[index]
   const vy = bodies.vy[index]
   const mass = bodies.mass[index]
+  const metal = bodies.metal[index]
   retireSystem(region, id)
   region.removeBody(index)
   const newId = region.addBody({ kind: Kind.BlackHole, x, y, vx, vy, mass })
+  region.bodies.metal[region.bodies.indexOf(newId)] = metal
   region.bodies.seed[region.bodies.indexOf(newId)] = hash32(region.seed, newId)
   noteStellarHole(region, mass)
   region.events.emit('remnantCollapsed', { id, newId, x, y, mass })

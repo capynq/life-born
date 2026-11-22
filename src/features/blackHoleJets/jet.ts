@@ -6,6 +6,7 @@ import { hash32 } from '../../sim/rng'
 import { emitEjecta, headroom } from '../dustCap'
 import { noteOutflow } from '../starLedger'
 import { jetState, TWO_PI } from './state'
+import { grainsFrom, holeZ, hotTake } from '../metals'
 
 const UINT32_RANGE = 4294967296
 const MIN_JET_MASS = 2 * DUST_CAP.ejectaMinMass
@@ -23,10 +24,14 @@ function emitJet(region: Region, id: number): void {
   const launchRadius = Math.max(3 * bodies.radius[hole], 2 * region.config.softening)
   const speed = BLACK_HOLE.jetSpeedFactor * Math.sqrt((2 * region.config.G * holeMass) / launchRadius)
   const angle = TWO_PI * (hash32(region.seed, id) / UINT32_RANGE) + BLACK_HOLE.jetPrecess * region.epochTime()
+  const z = holeZ(region, hole)
+  const from = bodies.count
   const result = emitEjecta(region, x, y, vx, vy, pending, speed, launchRadius, { angle, spread: BLACK_HOLE.jetSpread })
   if (result.emitted === 0) {
     return
   }
+  grainsFrom(region, from, z)
+  hotTake(region, hole, result.emittedMass, z)
   bodies.mass[hole] -= result.emittedMass
   bodies.radius[hole] = radiusFor(Kind.BlackHole, bodies.mass[hole])
   region.markAccelDirty()

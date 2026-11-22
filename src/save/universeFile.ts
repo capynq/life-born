@@ -52,8 +52,11 @@ function checkOptions(value: unknown): UniverseOptions {
   if (value.planets !== undefined && value.planets !== 'ready' && value.planets !== 'forming') {
     fail('universe option planets is not recognised')
   }
+  if (value.metals !== undefined && value.metals !== 'off' && value.metals !== 'trace') {
+    fail('universe option metals is not recognised')
+  }
   for (const key of UNIVERSE_OPTION_KEYS) {
-    if (key !== 'planets' && !(key in value)) {
+    if (key !== 'planets' && key !== 'metals' && !(key in value)) {
       fail(`universe option ${key} is missing`)
     }
   }

@@ -96,6 +96,7 @@ export class Bodies {
   kickVx: Float64Array
   kickVy: Float64Array
   touched: Uint8Array
+  metal: Float64Array
 
   private nextId = 1
   private slotKeys = new Uint32Array(MIN_SLOT_TABLE)
@@ -130,6 +131,7 @@ export class Bodies {
     this.kickVx = new Float64Array(this.capacity)
     this.kickVy = new Float64Array(this.capacity)
     this.touched = new Uint8Array(this.capacity)
+    this.metal = new Float64Array(this.capacity)
   }
 
   add(init: BodyInit): number {
@@ -164,6 +166,7 @@ export class Bodies {
     this.kickVx[i] = this.vx[i]
     this.kickVy[i] = this.vy[i]
     this.touched[i] = 0
+    this.metal[i] = 0
     this.setSlot(id, i)
     this.count = i + 1
     return id
@@ -298,6 +301,7 @@ export class Bodies {
     this.kickVx = s.arrays.kickVx ? fit<Float64Array>('kickVx') : fitColumn(this.vx, capacity, s.count)
     this.kickVy = s.arrays.kickVy ? fit<Float64Array>('kickVy') : fitColumn(this.vy, capacity, s.count)
     this.touched = s.arrays.touched ? fit<Uint8Array>('touched') : new Uint8Array(capacity)
+    this.metal = s.arrays.metal ? fit<Float64Array>('metal') : new Float64Array(capacity)
     this.capacity = capacity
     this.count = s.count
     this.nextId = s.nextId
@@ -409,6 +413,7 @@ export class Bodies {
       ['kickVx', this.kickVx],
       ['kickVy', this.kickVy],
       ['touched', this.touched],
+      ['metal', this.metal],
     ]
   }
 
@@ -444,6 +449,7 @@ export class Bodies {
     this.heldY = resize(this.heldY)
     this.evalMass = resize(this.evalMass)
     this.evalKind = resize(this.evalKind)
+    this.metal = resize(this.metal)
     this.capacity = newCapacity
   }
 }

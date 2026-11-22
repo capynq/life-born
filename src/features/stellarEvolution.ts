@@ -10,6 +10,7 @@ import { noteBinaryCount, noteDeath, noteStarExit, noteStellarHole, type DeathEn
 import { remnantLedger, ventToHalo, windOff } from './remnantLimits'
 import { fuelOf, FUEL_COMPONENT, setFuel } from './stellarFuel'
 import { captureHost, noteStarDeath, retireSystem, type HostState } from './planetSystems'
+import { carry, deathTrace, pairDeathMetals, setMetal, takeMetal, traceEjecta, type Trace } from './metals'
 import {
   envelopeSpeed,
   flagGiant,
@@ -83,7 +84,7 @@ export function envelopeLedgerOf(region: Region): EnvelopeLedger {
   return region.state<EnvelopeLedger>('envelopeLedger', () => ({ deaths: 0, zeroHeadroom: 0, emitted: 0, deposited: 0, kept: 0 }))
 }
 
-function depositOnto(region: Region, centre: number, amount: number, vx: number, vy: number): number {
+function depositOnto(region: Region, centre: number, amount: number, vx: number, vy: number, trace: Trace | null): number {
   const { bodies } = region
   const cx = bodies.x[centre]
   const cy = bodies.y[centre]
@@ -115,6 +116,7 @@ function depositOnto(region: Region, centre: number, amount: number, vx: number,
     bodies.vy[i] = (m * bodies.vy[i] + dm * vy) / next
     bodies.mass[i] = next
     bodies.radius[i] = radiusFor(Kind.Dust, next)
+    carry(region, i, dm, trace?.ej)
   }
   region.markAccelDirty()
   return amount
@@ -126,13 +128,13 @@ export function envelopeEscapesOn(region: Region): boolean {
   return Object.hasOwn(region.featureState, ENVELOPE_ESCAPES_ID) ? region.featureState[ENVELOPE_ESCAPES_ID] === true : STELLAR.envelopeEscapes
 }
 
-function settleEnvelope(region: Region, centre: number, leftover: number, vx: number, vy: number, emitted: number): number {
+function settleEnvelope(region: Region, centre: number, leftover: number, vx: number, vy: number, emitted: number, trace: Trace | null): number {
   const ledger = envelopeLedgerOf(region)
   ledger.deaths++
   if (emitted === 0 && leftover > 0) {
     ledger.zeroHeadroom++
   }
-  const deposited = envelopeEscapesOn(region) && leftover > 0 ? depositOnto(region, centre, leftover, vx, vy) : 0
+  const deposited = envelopeEscapesOn(region) && leftover > 0 ? depositOnto(region, centre, leftover, vx, vy, trace) : 0
   const kept = leftover - deposited
   ledger.emitted += emitted
   ledger.deposited += deposited
@@ -164,32 +166,40 @@ function collapse(region: Region, id: number): void {
   const vx = bodies.vx[index]
   const vy = bodies.vy[index]
   const outcome = outcomeOf(mass)
+  const trace = deathTrace(region, index, outcome.kind, mass)
 
   const host = captureHost(region, index)
   noteStarExit(region, id, 'oldAge', bodies.age[index], mass)
   region.removeBody(index)
   const remnantId = region.addBody({ kind: outcome.kind, x, y, vx, vy, mass: outcome.remnantMass })
   const reach = radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE
+  if (trace !== null) {
+    setMetal(region, bodies.indexOf(remnantId), outcome.remnantMass, trace.src)
+  }
+  const from = bodies.count
+  const launched = windOff(region, mass - outcome.remnantMass)
   const ejecta = emitEjecta(
     region,
     x,
     y,
     vx,
     vy,
-    windOff(region, mass - outcome.remnantMass),
+    launched,
     launchSpeed(region, reach, mass, outcome.speed),
     reach,
     undefined,
     envelopeEscapesOn(region),
   )
+  traceEjecta(region, trace, from, mass - outcome.remnantMass, mass - outcome.remnantMass - launched)
 
   const remnant = bodies.indexOf(remnantId)
-  const leftover = settleEnvelope(region, remnant, ejecta.remnantMass, vx, vy, ejecta.emittedMass)
+  const leftover = settleEnvelope(region, remnant, ejecta.remnantMass, vx, vy, ejecta.emittedMass, trace)
   if (galaxyA(region) && outcome.kind !== Kind.BlackHole) {
-    ventToHalo(region, x, y, leftover)
+    ventToHalo(region, x, y, leftover, trace?.ej)
     remnantLedger(region).birthVented += leftover
   } else {
     bodies.mass[remnant] += leftover
+    carry(region, remnant, leftover, trace?.ej)
   }
   bodies.radius[remnant] = radiusFor(outcome.kind, bodies.mass[remnant])
   bodies.seed[remnant] = hash32(region.seed, remnantId)
@@ -252,6 +262,8 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   const vx = bodies.vx[index]
   const vy = bodies.vy[index]
   const reach = radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE
+  const trace = deathTrace(region, index, outcome.kind, dying)
+  const from = bodies.count
   const launched = windOff(region, dying - outcome.remnantMass)
   const blown = dying - outcome.remnantMass - launched
   const ejecta = withStream(region, () =>
@@ -271,9 +283,10 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   const kick = kickOf(region.seed, id, PAIR.runawayKick)
   const ux = kick.kx / PAIR.runawayKick
   const uy = kick.ky / PAIR.runawayKick
-  const leftover = settleEnvelope(region, index, ejecta.remnantMass, vx, vy, ejecta.emittedMass)
+  const leftover = settleEnvelope(region, index, ejecta.remnantMass, vx, vy, ejecta.emittedMass, trace)
   const settled = ejecta.remnantMass - leftover
   const deposited = depositTaken(region, settled)
+  pairDeathMetals(region, trace, index, from, ejecta.emittedMass + settled + blown, blown)
   const owedAfter = record.owed + leftover
   const bodyMass = survivor + owedAfter
   const separation = radiusFor(Kind.Star, bodyMass) + radiusFor(outcome.kind, outcome.remnantMass) + PAIR.ejectaClearance
@@ -287,6 +300,10 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
     mass: outcome.remnantMass,
   })
   bodies.seed[bodies.indexOf(remnantId)] = hash32(region.seed, remnantId)
+  if (trace !== null) {
+    setMetal(region, bodies.indexOf(remnantId), outcome.remnantMass, trace.src)
+    takeMetal(region, index, outcome.remnantMass, trace.src)
+  }
   bodies.mass[index] -= outcome.remnantMass + ejecta.emittedMass + deposited + blown
   bodies.x[index] = x - (ux * outcome.remnantMass * separation) / span
   bodies.y[index] = y - (uy * outcome.remnantMass * separation) / span
@@ -333,6 +350,8 @@ function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0
   const core = outcome.remnantMass
   const x = bodies.x[index]
   const y = bodies.y[index]
+  const trace = deathTrace(region, index, Kind.WhiteDwarf, dying)
+  const from = bodies.count
   const ejecta = withStream(region, () =>
     emitEjecta(
       region,
@@ -349,9 +368,10 @@ function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0
   )
   bodies.mass[index] -= ejecta.emittedMass
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
-  const leftover = settleEnvelope(region, index, ejecta.remnantMass, bodies.vx[index], bodies.vy[index], ejecta.emittedMass)
+  const leftover = settleEnvelope(region, index, ejecta.remnantMass, bodies.vx[index], bodies.vy[index], ejecta.emittedMass, trace)
   const settled = ejecta.remnantMass - leftover
   const deposited = depositTaken(region, settled)
+  pairDeathMetals(region, trace, index, from, ejecta.emittedMass + settled, 0)
   if (deposited > 0) {
     bodies.mass[index] -= deposited
     bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
