@@ -2,7 +2,7 @@
 id: LB-64
 title: Planets form in real time, with a system history strip
 kind: task
-status: doing
+status: review
 priority: P1
 size: XL
 area: [planets, sim, ui]
@@ -32,3 +32,5 @@ The owner decided planets grow in real time from a disc, cheaply, with a visible
   - About 16 page readers index spec.planets directly with no lost check. Sim strip and release use isLost only.
   - The first star is born at about 34 game-s, so a 36 game-s rocky window leaves the earliest rocky slots unformed until about 70 game-s.
 - Design: [real-time planets](../docs/design/2026-11-21-real-time-planets.md). It covers one pure rule (formsAt), record.bornAt behind ?planets=forming, a sysForming frame column so that only the sim evaluates the rule, slotStatus with a forming state, the card history line and a dim dust ring. There are four owner questions with defaults. It builds after LB-61.
+- 2026-11-22: steps 1 and 2 landed behind ?planets=forming: a9a3f3b (sim: formsAt, bornAt, never-formed slots, the sysForming frame word) and dd68999 (page: slotStatus forming and never, visible slots in every drawing or counting reader, the dashed strip, the history line, the dust ring). Verify: full 2,117 pass / 5 skip / 0 fail; LONG 9/0; build OK. With the switch off, 15/15 hashes equal base at 0, 2 and 6 helpers.
+- Left: the owner looks (seed 2, ?planets=forming, a young star at about 35-40 game-s), then the flip (a RULES_VERSION bump and re-pins). Follow-ups: the Story first "The first planets form"; a remnant's "Myr to go" uses frame.age, which resets on a white-dwarf or merger copy; hidden binary orbits of an already-formed slot still read as lost, as before.
