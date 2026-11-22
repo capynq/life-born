@@ -51,7 +51,7 @@ export interface FrontOptions {
   labels: LabelCandidate[] | null
   visibility: SystemVisibility | null
   gapSpec?: SystemSpec
-  skipPlanet?: number
+  skipMask?: number
   pair?: PairDisplay | null
 }
 
@@ -172,7 +172,7 @@ export function drawSystemFront(
     const r = bodyRadiusPx(base, ppw)
     const bound = p.moons.length > 0 ? moonBoundPx(gapSpec, gapSpec.planets.indexOf(p), ppw) : 0
     const reach = r + RING_HINT_PAD_PX + outermostMoonPx(r, p, bound, ppw)
-    if (p.index !== options.skipPlanet && reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
+    if (((options.skipMask ?? 0) >>> p.index) % 2 === 0 && reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
       drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
       drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
       if (p.moons.length > 0) {

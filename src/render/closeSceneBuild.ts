@@ -4,7 +4,8 @@ import { type Offset } from '../systems'
 import { habitabilityOf } from '../systems/habitability'
 import { MOON_SEED_OFFSET, MOON_SEED_STRIDE, parentSkyInto, moonAngleAt, isFrontPhase, lightTowardStarInto, moonWorldOrbit, planetOffsetInto, moonOffsetInto, moonSpecAsPlanet } from './closeFrame'
 import { CloseRigs } from './closeRigs'
-import { scratchLight, moonKey, focusDrawOptions, sunsFor, pushMoonActor } from './closeSceneDraw'
+import { scratchLight, moonKey, planetKey, focusDrawOptions, sunsFor, pushMoonActor } from './closeSceneDraw'
+import { capDetail, pushNeighbours } from './closeNeighbours'
 import type { CloseActor, CloseRing, CloseScene, CloseInput } from './closeTypes'
 
 export const LAYER_SKY = 0
@@ -17,6 +18,8 @@ export const LAYER_FRONT = 3
 
 export const LAYER_FOCUS_MOON = 4
 
+const FOCUS_LAYERS = [LAYER_FOCUS, LAYER_FOCUS_MOON]
+
 const scratchOffset: Offset = { dx: 0, dy: 0 }
 
 const scratchFocus: Offset = { dx: 0, dy: 0 }
@@ -24,10 +27,6 @@ const scratchFocus: Offset = { dx: 0, dy: 0 }
 const scratchPoint: ClosePoint = { x: 0, y: 0 }
 
 const scratchSky = { cx: 0, cy: 0, r: 0 }
-
-function planetKey(starId: number, planetIndex: number): string {
-  return `s${starId}:p${planetIndex}`
-}
 
 export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene | null {
   const { spec, planetIndex, moonIndex, zoom, time } = input
@@ -96,7 +95,9 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
         rings.push({ cx, cy, r: orbitPx })
       }
     })
-    return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns }
+    const drawnPlanets = (1 << planetIndex) | pushNeighbours(actors, rigs, input, frame, planetIndex)
+    capDetail(actors, FOCUS_LAYERS, input.viewW, input.viewH)
+    return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns, drawnPlanets }
   }
 
   planetOffsetInto(scratchOffset, spec, planetIndex, time)
@@ -131,5 +132,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     const r = bodyRadiusPx(moonBasePx(planetBase, m.radiusEarth, planet.radiusEarth), zoom)
     pushMoonActor(actors, rigs, input, planetIndex, j, scratchOffset, scratchPoint, r, LAYER_BACK, fadeIn(zoom))
   })
-  return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns }
+  const drawnPlanets = (1 << planetIndex) | pushNeighbours(actors, rigs, input, frame, planetIndex)
+  capDetail(actors, FOCUS_LAYERS, input.viewW, input.viewH)
+  return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns, drawnPlanets }
 }

@@ -135,11 +135,12 @@ export function drawStar(
   id: number,
   dim = 1,
   haloMass = mass,
+  grow = 1,
 ): void {
   const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
   const colour = snappedStarIndex(starTone(mass))
-  drawStarCore(fb, sx, sy, core, colour, dim)
+  drawStarCore(fb, sx, sy, core * grow, colour, dim)
   emitDisc(
     fb,
     sx,
@@ -174,10 +175,11 @@ export function drawGiant(
   realTime: number,
   id: number,
   dim = 1,
+  grow = 1,
 ): void {
   const pulse = giantPulse(realTime, id)
   const core = giantCorePx(radiusPx, pulse)
-  drawStarCore(fb, sx, sy, core, snappedStarIndex(GIANT_TONE), dim)
+  drawStarCore(fb, sx, sy, core * grow, snappedStarIndex(GIANT_TONE), dim)
   const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))
   emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse * dim)
 }

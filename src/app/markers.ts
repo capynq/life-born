@@ -108,7 +108,7 @@ export class Markers {
       x: view.x[index],
       y: view.y[index],
       r: view.radius[index],
-      px: clampedRadiusPx(view.kind[index], flags, size, realTime),
+      px: clampedRadiusPx(view.kind[index], flags, size, realTime, this.d.camera.zoom),
     }
   }
 }

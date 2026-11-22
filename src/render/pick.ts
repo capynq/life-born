@@ -61,12 +61,13 @@ function priorityOf(kind: number): number {
 function bodyReachPx(kind: number, flags: number, radiusWorld: number, zoom: number, realTime: number): number {
   const size = Math.max(1, radiusWorld * zoom)
   if (kind === Kind.Star) {
-    return clampedRadiusPx(kind, flags, size, realTime) + STAR_PICK_PAD_PX
+    return clampedRadiusPx(kind, flags, size, realTime, zoom) + STAR_PICK_PAD_PX
   }
   if (kind === Kind.BlackHole) {
-    return Math.max(MIN_BODY_PICK_PX, clampedRadiusPx(kind, flags, size, realTime) + PICK_RADIUS_PAD_PX)
+    return Math.max(MIN_BODY_PICK_PX, clampedRadiusPx(kind, flags, size, realTime, zoom) + PICK_RADIUS_PAD_PX)
   }
-  return Math.max(MIN_BODY_PICK_PX, size + PICK_RADIUS_PAD_PX)
+  const grown = kind === Kind.WhiteDwarf || kind === Kind.NeutronStar ? Math.max(size, clampedRadiusPx(kind, flags, size, realTime, zoom)) : size
+  return Math.max(MIN_BODY_PICK_PX, grown + PICK_RADIUS_PAD_PX)
 }
 
 export function pickBody(view: PickView, camera: Camera, sx: number, sy: number, realTime = 0): number {

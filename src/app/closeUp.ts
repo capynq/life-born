@@ -8,7 +8,7 @@ import { SelfRigs } from '../render/closeSelfRigs'
 import { type Point } from '../render/planets'
 import { selectionMove, type SelectionMove } from '../render/selectionMove'
 import type { BodyView } from '../render/view'
-import { starSystemSeed } from '../systems'
+import { hostCut, hostForming, hostMask, starSystemSeed } from '../systems'
 import { indexOfId, lockFollowBody, type Selection } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
@@ -247,6 +247,7 @@ export class CloseUp {
       viewLon: this.turned,
       clouds: this.d.clouds(),
       pair: aged.pair,
+      slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
     })
   }
 

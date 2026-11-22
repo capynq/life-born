@@ -14,6 +14,8 @@ import { rotationNow } from '../systems/spin'
 import { drawPairDot, drawPairSuns } from './pairs'
 import { pairAt } from '../systems/pairDisplay'
 import { blackHoleRadiusPx, fadeSet, focusDimFor, isBrightStar, SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
+import { lodGrow } from './closeup'
+import { LOD_TABLES } from './lod'
 import type { SceneState } from './sceneState'
 import type { BodyView } from './view'
 
@@ -97,7 +99,8 @@ export function drawBodies(
 ): void {
   const realTime = state.realTime
   const focusStarId = state.focusStarId
-  const hiddenId = state.close?.self !== undefined ? focusStarId : undefined
+  const hiddenId = state.close?.self !== undefined ? state.close.starId : undefined
+  const grow = lodGrow(camera.zoom)
   const systemTime = state.systemTime ?? 0
   for (let i = 0; i < view.count; i++) {
     const kind = view.kind[i]
@@ -127,9 +130,9 @@ export function drawBodies(
         } else if (pair !== null) {
           drawPairDot(fb, sx, sy, size, pair, realTime, starId, dim)
         } else if (view.flags && view.flags[i] & Flag.Giant) {
-          drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim)
+          drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim, grow)
         } else {
-          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim)
+          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim, view.mass ? view.mass[i] : ACCRETION.starMass, grow)
         }
         if (lod >= 1 && state.tint?.has(starId)) {
           tintMarks.push(Math.floor(sx), Math.floor(sy))
@@ -138,12 +141,18 @@ export function drawBodies(
       }
       case Kind.WhiteDwarf:
         drawWhiteDwarf(fb, sx, sy)
+        if (grow > LOD_TABLES.whiteDwarf.disc) {
+          fillCircle(fb, sx, sy, grow, C.white)
+        }
         break
       case Kind.NeutronStar:
         if (beamsAt(view, i)) {
           drawPulsar(fb, sx, sy, view.id ? view.id[i] : i, realTime)
         } else {
           drawQuietNeutron(fb, sx, sy)
+        }
+        if (grow > LOD_TABLES.neutron.disc) {
+          fillCircle(fb, sx, sy, grow, C.ice)
         }
         break
       case Kind.Planet:
@@ -154,7 +163,7 @@ export function drawBodies(
         }
         break
       case Kind.BlackHole: {
-        const holeRadius = blackHoleRadiusPx(size)
+        const holeRadius = blackHoleRadiusPx(size, camera.zoom)
         fillCircle(fb, sx, sy, holeRadius, C.void)
         circle(fb, sx, sy, holeRadius + 1, C.starPale)
         break

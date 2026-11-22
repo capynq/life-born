@@ -8,7 +8,7 @@ export const STAR_BASE_PX = 5
 export const GIANT_BASE_PX = 10
 export const PROTOSTAR_RING = 5
 export const ROGUE_BASE_PX = 1
-export const WD_BASE_PX = 3
+export const WD_BASE_PX = 1
 export const NEUTRON_BASE_PX = 1
 
 /* The close-up target of a body itself: how big it is on the map at Z0 and how big it ends up filling the view. A hole is framed by its shadow at a fixed size, because the lensing tables are built per size; a protostar is framed so its disc fits. */

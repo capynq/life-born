@@ -9,7 +9,7 @@ import { type Offset } from '../systems'
 import { companionStrength, pairPhase, type PairDisplay } from '../systems/pairDisplay'
 import { drawStar, drawWhiteDwarf } from './stars'
 import { habitabilityOf } from '../systems/habitability'
-import { MOON_SEED_OFFSET, MOON_SEED_STRIDE, globeShare, pixelUsesGlobe, lightTowardStarInto, moonSpecAsPlanet } from './closeFrame'
+import { HANDOFF_GLOBE_MIN_PX, MOON_SEED_OFFSET, MOON_SEED_STRIDE, globeShare, pixelUsesGlobe, lightTowardStarInto, moonSpecAsPlanet } from './closeFrame'
 import { CloseBodyRig, CloseRigs } from './closeRigs'
 import type { Light } from './closeFrame'
 import type { CloseDisc, CloseActor, CloseSun, CloseScene, CloseInput } from './closeTypes'
@@ -23,6 +23,10 @@ export const SUN_PAIR_SPACING_PX = 6
 const SUN_COMPANION_SALT = 0x3b9a
 
 export const scratchLight: Light = { x: 0, y: 0 }
+
+export function planetKey(starId: number, planetIndex: number): string {
+  return `s${starId}:p${planetIndex}`
+}
 
 export function moonKey(starId: number, planetIndex: number, moonIndex: number): string {
   return `s${starId}:p${planetIndex}:m${moonIndex}`
@@ -171,7 +175,7 @@ function drawActor(fb: Framebuffer, a: CloseActor): void {
     disc(fb, cx, cy, a.r, rig.discA, rig.discB, rig.discT, alpha)
     return
   }
-  const share = globeShare(a.r)
+  const share = a.tier === 'disc' && a.r >= HANDOFF_GLOBE_MIN_PX ? 0 : globeShare(a.r)
   if (share <= 0) {
     disc(fb, cx, cy, a.r, rig.discA, rig.discB, rig.discT, 1)
     return

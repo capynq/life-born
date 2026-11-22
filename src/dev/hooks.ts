@@ -72,7 +72,7 @@ export type DevHooks = {
   galaxyCentroid(): { x: number; y: number } | null
   planetScreenPos(hostId: number, index: number): { x: number; y: number } | null
   clearLog(): { reason: string; at: number; star: number | null; planet: string | null; following: boolean; galaxy: number | null }[]
-  closeActors(): { x: number; y: number; r: number; planet: number; moon: number | null; layer: number }[]
+  closeActors(): { x: number; y: number; r: number; planet: number; moon: number | null; layer: number; kind: 'planet' | 'moon'; id: number; tier: string | null }[]
   pickAt(x: number, y: number): PickedBody | null
   selfClose(): { kind: string; r: number; cx: number; cy: number; phase: number; jet: number; wind: number; holeBuilds: number; starBuilds: number } | null
   selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; name: string | null; zoom: number }
@@ -343,7 +343,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       const close = extras.shownClose()
       return close === null
         ? []
-        : close.actors.map((a) => ({ x: a.sx * ART_SCALE, y: a.sy * ART_SCALE, r: a.r * ART_SCALE, planet: a.planetIndex, moon: a.moonIndex, layer: a.layer }))
+        : close.actors.map((a) => ({ x: a.sx * ART_SCALE, y: a.sy * ART_SCALE, r: a.r * ART_SCALE, planet: a.planetIndex, moon: a.moonIndex, layer: a.layer, kind: a.moonIndex === null ? ('planet' as const) : ('moon' as const), id: close.starId, tier: a.tier ?? null }))
     },
     pickAt: (x: number, y: number) => extras.pickAt(x / ART_SCALE, y / ART_SCALE),
     selfClose: () => {

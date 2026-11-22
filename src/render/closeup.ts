@@ -46,6 +46,11 @@ export function bodyRadiusPx(basePx: number, zoom: number): number {
   return zoom <= Z0 ? basePx : bodyWorldRadius(basePx) * zoom
 }
 
+/* Past Z0 every body grows with the zoom from its map size, the same law as bodyRadiusPx. */
+export function lodGrow(zoom: number): number {
+  return zoom > Z0 ? zoom / Z0 : 1
+}
+
 export function moonBasePx(planetBasePx: number, moonRadiusEarth: number, planetRadiusEarth: number): number {
   const scaled = (planetBasePx * moonRadiusEarth) / planetRadiusEarth
   return Math.min(MOON_MAX_SHARE_OF_PLANET * planetBasePx, Math.max(MOON_MIN_BASE_PX, scaled))

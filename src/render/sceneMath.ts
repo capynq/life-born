@@ -6,6 +6,7 @@ import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import type { BodyMarker } from './sceneState'
 import { giantCorePx, giantPulse, starCorePx } from './stars'
+import { lodGrow } from './closeup'
 import type { BodyView } from './view'
 import { SYSTEM_REACH_BOUND_WORLD } from '../systems'
 
@@ -69,16 +70,20 @@ export function otherStarDim(alpha: number): number {
   return 1 - (1 - FOCUS_DIM) * alpha
 }
 
-export function blackHoleRadiusPx(radiusPx: number): number {
-  return Math.min(Math.max(1, radiusPx), BLACK_HOLE_CAP_PX)
+export function blackHoleRadiusPx(radiusPx: number, zoom = 0): number {
+  return Math.min(Math.max(1, radiusPx), BLACK_HOLE_CAP_PX) * lodGrow(zoom)
 }
 
-export function clampedRadiusPx(kind: number, flags: number, radiusPx: number, realTime: number): number {
+/* A body's radius on screen: its map size up to Z0, grown past it by lodGrow, so a star or a hole is no longer held at its map cap. */
+export function clampedRadiusPx(kind: number, flags: number, radiusPx: number, realTime: number, zoom = 0): number {
   if (kind === Kind.Star) {
-    return flags & Flag.Giant ? giantCorePx(radiusPx, giantPulse(realTime)) : starCorePx(radiusPx)
+    return (flags & Flag.Giant ? giantCorePx(radiusPx, giantPulse(realTime)) : starCorePx(radiusPx)) * lodGrow(zoom)
   }
   if (kind === Kind.BlackHole) {
-    return blackHoleRadiusPx(radiusPx)
+    return blackHoleRadiusPx(radiusPx, zoom)
+  }
+  if (kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {
+    return lodGrow(zoom)
   }
   return Math.max(1, radiusPx)
 }

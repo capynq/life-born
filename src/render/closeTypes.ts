@@ -5,6 +5,7 @@ import { type PairDisplay } from '../systems/pairDisplay'
 import { CloseBodyRig } from './closeRigs'
 import type { Light } from './closeFrame'
 import type { SelfScene } from './closeSelfTypes'
+import type { Tier } from './lod'
 
 export interface CloseDisc {
   cx: number
@@ -25,6 +26,7 @@ export interface CloseActor {
   time: number
   draw?: CloseDrawOptions
   alpha?: number
+  tier?: Tier
 }
 
 export interface CloseRing {
@@ -51,6 +53,7 @@ export interface CloseScene {
   rings: CloseRing[]
   suns: CloseSun[]
   self?: SelfScene
+  drawnPlanets?: number
 }
 
 export interface CloseInput {
@@ -69,4 +72,5 @@ export interface CloseInput {
   pair?: PairDisplay | null
   shiftX?: number
   shiftY?: number
+  slots?: { mask: number; cut: number; forming: number }
 }
