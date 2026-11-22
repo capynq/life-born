@@ -20,6 +20,7 @@ const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark',
 const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
 const HALO_TITLE = 'Stars that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
+const YEAR_TIP = 'Orbits on screen are sped up; this is the real year.'
 const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
 
 const MOON_ROW_KEYS = ['type', 'parent', 'size', 'period'] as const
@@ -147,6 +148,9 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.summary = element('div', 'line')
   dom.spin = element('div', 'line')
   dom.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
+  const yearRow = dom.planetRows[PLANET_ROW_KEYS.indexOf('year')]
+  yearRow.dataset.tip = YEAR_TIP
+  attachElementTip(tips, yearRow)
   dom.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
   dom.galaxyRows[GALAXY_HOLE_ROW].dataset.tip = HOLE_CAP_TITLE
   attachElementTip(tips, dom.galaxyRows[GALAXY_HOLE_ROW])

@@ -15,7 +15,7 @@ import { systemSummary } from '../src/ui/describePlanet'
 import { legendFor, lostSlotStatus, slotStyleFor, slotTooltip } from '../src/ui/planetStrip'
 import { Selection } from '../src/ui/selection'
 import { formingNote, systemHistory } from '../src/ui/systemHistory'
-import { YEARS_PER_GAME_SECOND } from '../src/ui/timeScale'
+import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { allocateFrame } from '../src/worker/frameData'
 import type { FrameData } from '../src/worker/protocol'
 

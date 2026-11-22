@@ -7,6 +7,7 @@ import { indexOfId } from '../ui/selection'
 import { starLook, type StarLook } from '../ui/starPortrait'
 import type { RowArt, SavedRowData } from '../ui/savedList'
 import { endingLine } from '../ui/yourStars'
+import { clockOf } from './frameIntake'
 import { hostSystemId, starSystemSeed } from '../systems'
 import type { SavedRef } from '../save/format'
 import { refKey, type SavedBook } from './savedBodies'
@@ -76,7 +77,7 @@ function adoptedRow(d: SavedRowsDeps, frame: FrameData | null, rec: NameRecord):
   const body = rec.body
   const at = frame === null || body === null ? -1 : indexOfId(frame.id, frame.count, body)
   const ended = rec.ended !== undefined
-  const state = ended ? endingLine(rec) : frame !== null && at >= 0 ? starState(frame, at) : OUT_OF_VIEW
+  const state = ended ? endingLine(rec, clockOf(frame)) : frame !== null && at >= 0 ? starState(frame, at) : OUT_OF_VIEW
   const art: RowArt = frame !== null && at >= 0 ? starArt(frame, at) : { kind: 'star', look: PLACEHOLDER }
   const open = (): void => {
     if (ended) {

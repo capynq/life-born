@@ -1,7 +1,7 @@
-import { YEARS_PER_GAME_SECOND } from './timeScale'
+import { gameSecondsOfYears } from '../systems/star'
 
 export const SIM_MINUTE_S = 60
-export const BIRTH_WINDOW_S = 1e9 / YEARS_PER_GAME_SECOND
+export const BIRTH_WINDOW_S = gameSecondsOfYears(1e9)
 export const PEAK_RATIO = 0.85
 export const PEAK_RISE = 1.02
 export const PEAK_HOLD_S = 2 * SIM_MINUTE_S
@@ -17,7 +17,7 @@ export const LATE_PINS: ReadonlySet<string> = new Set(['eraPeak', 'eraWaning', '
 
 export interface LateChange {
   rank: number
-  peakAt: number
+  at: number
 }
 
 export interface LateErasState {
@@ -110,10 +110,13 @@ export class LateEras {
     const halfHeld = holdFor(this.half, t, ratio < WANING_RATIO, WANING_HOLD_S)
     const tenthHeld = holdFor(this.tenth, t, ratio < DIM_RATIO, DIM_HOLD_S)
     let reached = this.rank
+    let onset = this.peakTime
     if (tenthHeld) {
       reached = LATE_RANK.dim
+      onset = this.tenth.since ?? t
     } else if (halfHeld) {
       reached = LATE_RANK.waning
+      onset = this.half.since ?? t
     } else if (plateauHeld) {
       reached = LATE_RANK.peak
     }
@@ -121,7 +124,7 @@ export class LateEras {
       return null
     }
     this.rank = reached
-    return { rank: reached, peakAt: this.peakTime }
+    return { rank: reached, at: onset }
   }
 }
 

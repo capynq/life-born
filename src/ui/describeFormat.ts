@@ -1,4 +1,5 @@
-import { formatYears, starLifetimeYears } from './timeScale'
+import { starLifetimeYears } from '../systems/star'
+import { formatYears } from './timeScale'
 
 const SECONDS_PER_MINUTE = 60
 

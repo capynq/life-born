@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { STELLAR } from '../src/config'
 import { lifetimeOf } from '../src/features/stellarEvolution'
-import { formatOrbit, formatYears, formatYearsShort, keplerYears, starLifetimeYears, YEARS_PER_GAME_SECOND, yearsOf } from '../src/ui/timeScale'
+import { formatOrbit, formatYears, formatYearsShort, keplerYears, yearsOf } from '../src/ui/timeScale'
+import { starLifetimeYears, YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
 describe('the mapping from game time to years', () => {
   test('a Sun-like star (massRef) lives about 10 billion years', () => {
@@ -33,8 +34,9 @@ describe('formatYears', () => {
     expect(formatYears(999e3)).toBe('999 THOUSAND YEARS')
   })
 
-  test('whole millions below 100 million', () => {
-    expect(formatYears(3.4e6)).toBe('3 MILLION YEARS')
+  test('two significant figures below 100 million, so 1x focus reads 2.8 MILLION', () => {
+    expect(formatYears(2.78e6)).toBe('2.8 MILLION YEARS')
+    expect(formatYears(3.4e6)).toBe('3.4 MILLION YEARS')
     expect(formatYears(13.9e6)).toBe('14 MILLION YEARS')
     expect(formatYears(99.4e6)).toBe('99 MILLION YEARS')
     expect(formatYears(999.6e3)).toBe('1 MILLION YEARS')

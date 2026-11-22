@@ -1,5 +1,6 @@
 import { say } from './messages'
-import { YEARS_PER_GAME_SECOND } from './timeScale'
+import { gameSecondsOfYears } from '../systems/star'
+import type { CosmicClock } from './timeScale'
 
 export type FeedTier = 'critical' | 'notable' | 'routine'
 
@@ -27,7 +28,7 @@ export const TIER_MARK: Record<FeedTier, string> = { critical: '!!', notable: '!
 
 export const ADOPTED_KEEP = 100
 
-const GYR_GAME_S = 1e9 / YEARS_PER_GAME_SECOND
+const GYR_GAME_S = gameSecondsOfYears(1e9)
 
 export const LOSS_WINDOW_S = GYR_GAME_S
 
@@ -80,6 +81,7 @@ export interface BodyPoint {
 
 export interface FeedWorld {
   now(): number
+  timeBase?(): CosmicClock
   bodyAt(id: number): BodyPoint | undefined
   hostStarOf(sysId: number): number | undefined
   systemHabitable(sysId: number): boolean

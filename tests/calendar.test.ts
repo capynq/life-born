@@ -4,7 +4,7 @@ import { CONTROLS } from '../src/ui/help'
 import { iconSvg } from '../src/ui/icons'
 import { PIN_TITLE, calendarNote, pickCalendarEntry, pinnedFirsts, tickFraction, tickTip } from '../src/ui/calendar'
 import { noSubject, type FeedEntry, type FeedWorld } from '../src/ui/feedPolicy'
-import { YEARS_PER_GAME_SECOND } from '../src/ui/timeScale'
+import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
 function entryOf(over: Partial<FeedEntry>): FeedEntry {
   return {

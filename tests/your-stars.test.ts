@@ -43,7 +43,7 @@ describe('Your stars list', () => {
     expect(row.ended).toBe(true)
     expect(row.story.map((entry) => entry.kind)).toEqual(['adopted', 'swallowed'])
     const record = book.record(11)
-    expect(record === undefined ? '' : endingLine(record)).toContain('swallowed by')
+    expect(record === undefined ? '' : endingLine(record, { time: 0, epochTime: 0 })).toContain('swallowed by')
   })
 
   test('the empty state explains how to bookmark', () => {

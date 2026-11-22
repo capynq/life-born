@@ -1,5 +1,5 @@
 import { Kind } from '../sim/bodies'
-import { GAME_MASS_PER_SUN } from './star'
+import { GAME_MASS_PER_SUN, colourSuns } from './star'
 
 /* Rotation of stars and stellar remnants from stored reference values plus age (LB-77, docs/design/2026-11-22-close-ups-for-every-body.md). A body keeps a signed angular velocity at a reference (rad per real second, sign = sense) and its age at that reference. Stars brake as P^2 = P_ref^2 + beta (age - ref) (Skumanich: dOmega/dt ~ -Omega^3); neutron stars brake by the same form with the dipole beta = 2 (B / 3.2e19 G)^2. Giants spread their angular momentum over a swollen radius, and every body is capped at breakup. Masses are game masses on the m/12 scale the map draws (owner, 2026-11-22). */
 
@@ -44,7 +44,7 @@ const MERGER_SHARE = 0.5
 const GYRATION: Record<number, number> = { [Kind.Star]: 0.1, [Kind.WhiteDwarf]: 0.2, [Kind.NeutronStar]: 0.35 }
 
 export function suns(mass: number): number {
-  return Math.min(3, Math.max(0.1, mass / GAME_MASS_PER_SUN))
+  return colourSuns(mass)
 }
 
 export function starTempK(mass: number): number {

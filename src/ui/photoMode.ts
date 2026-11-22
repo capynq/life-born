@@ -3,13 +3,14 @@ import type { Bloom } from '../render/bloom'
 import type { CloudLayer } from '../render/cloudLayer'
 import type { Framebuffer } from '../render/framebuffer'
 import { encodePNG } from '../render/png'
-import { formatYearsShort, yearsOf } from './timeScale'
+import { ageAt, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 
 export type PhotoScale = 1 | 2 | 4
 
 export interface PhotoSubject {
   name: string | null
   time: number
+  clock: CosmicClock
 }
 
 export interface PhotoDeps {
@@ -31,8 +32,8 @@ export interface PhotoOptions {
 const UNIT_CASE: Readonly<Record<string, string>> = { GYR: 'Gyr', MYR: 'Myr', KYR: 'kyr', YR: 'yr' }
 const SINCE_BANG = ' after the Big Bang'
 
-export function captionFor(name: string | null, time: number): string {
-  const short = formatYearsShort(yearsOf(time))
+export function captionFor(name: string | null, time: number, clock: CosmicClock): string {
+  const short = formatYearsShort(yearsOf(ageAt(time, clock)))
   const cut = short.lastIndexOf(' ')
   const unit = short.slice(cut + 1)
   const when = `${short.slice(0, cut)} ${UNIT_CASE[unit] ?? unit}${SINCE_BANG}`
@@ -101,7 +102,7 @@ export class PhotoMode {
     const outH = height * scale
     const rgba = this.deps.compose(scale)
     const subject = this.deps.subject()
-    this.deps.drawCaption?.(rgba, outW, outH, captionFor(subject.name, subject.time))
+    this.deps.drawCaption?.(rgba, outW, outH, captionFor(subject.name, subject.time, subject.clock))
     const png = encodePNG(outW, outH, rgba)
     this.deps.download(png, `life-born-${scale}x.png`)
     return png

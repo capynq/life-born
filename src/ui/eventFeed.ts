@@ -18,7 +18,9 @@ import {
   type WorldCandidateLike,
 } from './feedPolicy'
 import type { KeyValueStorage } from './onboarding'
-import { formatYearsShort, yearsOf } from './timeScale'
+import { ageAt, bangTime, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
+
+const NO_CLOCK: CosmicClock = { time: 0, epochTime: 0 }
 import type { Message } from './messages'
 import type { FeedRecord } from '../worker/feed'
 import type { GalaxyEvent } from '../galaxies/tracker'
@@ -61,6 +63,7 @@ export class EventFeed {
   private filter: FeedFilter
   private open = false
   private dirty = true
+  private bang = Number.NaN
   private nextRefreshAt = Number.NEGATIVE_INFINITY
   private readonly anchor: HTMLElement | null
 
@@ -214,6 +217,11 @@ export class EventFeed {
       return
     }
     this.nextRefreshAt = at + REFRESH_MS
+    const bang = bangTime(this.clockNow())
+    if (bang !== this.bang) {
+      this.bang = bang
+      this.dirty = true
+    }
     this.place()
     for (const entry of this.log.entries) {
       if (entry.gone || entry.subject.kind === 'none') {
@@ -302,6 +310,10 @@ export class EventFeed {
     return view
   }
 
+  private clockNow(): CosmicClock {
+    return this.world.timeBase?.() ?? NO_CLOCK
+  }
+
   private paintRow(view: RowView): void {
     const { entry } = view
     view.button.dataset.tier = entry.tier
@@ -311,7 +323,7 @@ export class EventFeed {
     } else {
       delete view.button.dataset.gone
     }
-    setText(view.time, formatYearsShort(yearsOf(entry.time)))
+    setText(view.time, formatYearsShort(yearsOf(ageAt(entry.time, this.clockNow()))))
     setText(view.mark, TIER_MARK[entry.tier])
     setText(view.text, entry.repeatKey !== undefined && entry.count > 1 ? `${entry.text} ×${entry.count}` : entry.text)
     const adopted = entry.adopted !== undefined

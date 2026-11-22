@@ -1,15 +1,10 @@
-import { STELLAR } from '../config'
-import { GAME_MASS_PER_SUN } from '../systems/star'
-
-const SUN_LIFETIME_YEARS = 1e10
-export const YEARS_PER_GAME_SECOND = SUN_LIFETIME_YEARS / STELLAR.tauRef
+import { GAME_MASS_PER_SUN, YEARS_PER_GAME_SECOND } from '../systems/star'
 
 const DAYS_PER_YEAR = 365.25
 const THOUSAND = 1e3
 const MILLION = 1e6
 const BILLION = 1e9
 const THOUSANDS_BELOW = MILLION - THOUSAND / 2
-const WHOLE_MILLIONS_BELOW = 100 * MILLION - MILLION / 2
 const MILLIONS_BELOW = 995 * MILLION
 
 function twoSignificant(value: number): string {
@@ -21,8 +16,12 @@ export interface CosmicClock {
   epochTime: number
 }
 
+export function bangTime(clock: CosmicClock): number {
+  return clock.time - clock.epochTime
+}
+
 export function ageAt(time: number, clock: CosmicClock): number {
-  return Math.max(0, time - (clock.time - clock.epochTime))
+  return Math.max(0, time - bangTime(clock))
 }
 
 export function yearsOf(gameSeconds: number): number {
@@ -36,9 +35,6 @@ function scaleOf(years: number): { number: string; long: string; short: string }
   }
   if (value < THOUSANDS_BELOW) {
     return { number: String(Math.round(value / THOUSAND)), long: 'THOUSAND YEARS', short: 'KYR' }
-  }
-  if (value < WHOLE_MILLIONS_BELOW) {
-    return { number: String(Math.round(value / MILLION)), long: 'MILLION YEARS', short: 'MYR' }
   }
   if (value < MILLIONS_BELOW) {
     return { number: twoSignificant(value / MILLION), long: 'MILLION YEARS', short: 'MYR' }
@@ -70,9 +66,4 @@ export function formatOrbit(years: number): string {
 
 export function keplerYears(aAU: number, starGameMass: number): number {
   return Math.sqrt(Math.pow(aAU, 3) / (starGameMass / GAME_MASS_PER_SUN))
-}
-
-export function starLifetimeYears(gameMass: number): number {
-  const seconds = Math.max(STELLAR.minLifetime, STELLAR.tauRef * Math.pow(gameMass / STELLAR.massRef, -STELLAR.exponent))
-  return seconds * YEARS_PER_GAME_SECOND
 }

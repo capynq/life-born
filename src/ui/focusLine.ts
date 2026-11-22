@@ -1,5 +1,5 @@
+import { YEARS_PER_GAME_SECOND } from '../systems/star'
 import { formatYears } from './timeScale'
-import { YEARS_PER_GAME_SECOND } from './timeScale'
 
 export const PAUSED_FOCUS = 'Paused'
 

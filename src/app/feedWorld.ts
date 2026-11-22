@@ -24,6 +24,7 @@ export function createFeedWorld(d: FeedWorldDeps): FeedWorld {
   const { seed, client, camera, habitability, galaxies, names, lookup } = d
   const world: FeedWorld = {
     now: () => (client.latest ? client.latest.time : 0),
+    timeBase: () => (client.latest ? { time: client.latest.time, epochTime: client.latest.epochTime } : { time: 0, epochTime: 0 }),
     bodyAt: (id) => {
       const frame = client.latest
       const index = frame ? indexOfId(frame.id, frame.count, id) : -1

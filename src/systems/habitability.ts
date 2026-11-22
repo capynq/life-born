@@ -4,15 +4,13 @@ import { lightOfLum, planetStateFor } from './classify'
 import { slotStatus } from './lost'
 import { equivalentMass, pairKeepsPlanet, type PairDisplay } from './pairDisplay'
 import { specFor } from './specMemo'
-import { starLight } from './star'
+import { gameSecondsOfYears, lifetimeOfMass, starLight } from './star'
 import type { PlanetSpec, PlanetState, StarLight, SystemSpec } from './types'
 
-const SUN_LIFETIME_YEARS = 1e10
-const YEARS_PER_GAME_SECOND = SUN_LIFETIME_YEARS / STELLAR.tauRef
 const MS_BRIGHTENING = 0.93
 const GIANT_GAIN = 100
 const WD_BIRTH_FACTOR = 0.01
-const WD_COOL_GAME_S = 1e9 / YEARS_PER_GAME_SECOND
+const WD_COOL_GAME_S = gameSecondsOfYears(1e9)
 const WD_COOL_EXPONENT = 1.4
 
 export interface SystemSummary {
@@ -43,10 +41,6 @@ export interface AgedHost {
 
 export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>): boolean {
   return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate')
-}
-
-export function lifetimeOfMass(mass: number): number {
-  return Math.max(STELLAR.minLifetime, STELLAR.tauRef * Math.pow(mass / STELLAR.massRef, -STELLAR.exponent))
 }
 
 export function hostTimeOf(columns: AgeColumns, index: number): HostTime {

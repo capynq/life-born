@@ -144,7 +144,10 @@ export class Codex implements FloatingPanel {
     }
     if (this.current === 'story' && at >= this.nextStoryAt) {
       this.nextStoryAt = at + REFRESH_MS
-      this.story.render(kept.map((entry) => ({ entry, kind: storyKindOf(entry, this.saved) })))
+      this.story.render(
+        kept.map((entry) => ({ entry, kind: storyKindOf(entry, this.saved) })),
+        clock,
+      )
     }
     if (this.current === 'saved' && at >= this.nextSavedAt) {
       this.nextSavedAt = at + REFRESH_MS

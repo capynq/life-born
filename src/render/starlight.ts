@@ -1,12 +1,11 @@
 import type { FinaleGrade, Rgb } from '../app/finaleTiming'
-import { starLight } from '../systems/star'
+import { gameSecondsOfYears, starLight } from '../systems/star'
 import { Kind } from '../sim/bodies'
-import { YEARS_PER_GAME_SECOND } from '../ui/timeScale'
 
 export const STAR_FLOOR = 0.65
 export const STAR_DEAD_BAND = 0.98
 export const STAR_WARM = 0.04
-export const STAR_TAU_S = 1e8 / YEARS_PER_GAME_SECOND
+export const STAR_TAU_S = gameSecondsOfYears(1e8)
 
 export interface LightSource {
   count: number

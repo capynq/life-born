@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { PAUSED_FOCUS, focusLineOf } from '../src/ui/focusLine'
-import { YEARS_PER_GAME_SECOND, formatYears } from '../src/ui/timeScale'
+import { formatYears } from '../src/ui/timeScale'
+import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { galaxyFact, moonFact, planetFact, starFact } from '../src/ui/focusFacts'
 
 describe('focus line', () => {

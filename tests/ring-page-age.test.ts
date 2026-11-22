@@ -9,7 +9,7 @@ import { GAME_MASS_PER_SUN, starLight } from '../src/systems/star'
 import { systemOfStar } from '../src/systems/seed'
 import type { FrameData } from '../src/worker/protocol'
 import { SimHost } from '../src/worker/simHost'
-import { YEARS_PER_GAME_SECOND } from '../src/ui/timeScale'
+import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
 const SEED = 7
 const GYR = 1e9

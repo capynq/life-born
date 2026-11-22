@@ -1,6 +1,6 @@
 import { ART_SCALE } from '../config'
 import { Flag, Kind } from '../sim/bodies'
-import { GAME_MASS_PER_SUN } from '../systems/star'
+import { colourSuns } from '../systems/star'
 
 export const STAR_PORTRAIT_ART = 48
 export const STAR_PORTRAIT_CSS = STAR_PORTRAIT_ART * ART_SCALE
@@ -27,7 +27,7 @@ export function starLook(kind: number, flags: number, mass: number): StarLook {
   if (kind === Kind.BlackHole) {
     return { kind: 'black', tempK: 0, radius: 6.5 }
   }
-  const suns = Math.min(3, Math.max(0.1, mass / GAME_MASS_PER_SUN))
+  const suns = colourSuns(mass)
   if ((flags & Flag.Giant) !== 0) {
     return { kind: 'giant', tempK: 3700 + 300 * Math.log2(1 + suns), radius: 16 }
   }

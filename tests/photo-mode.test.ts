@@ -5,6 +5,8 @@ import { Framebuffer } from '../src/render/framebuffer'
 import { PALETTE_RGB } from '../src/render/palette'
 import { yearsOf } from '../src/ui/timeScale'
 
+const ZERO = { time: 0, epochTime: 0 }
+
 interface Decoded {
   width: number
   height: number
@@ -55,7 +57,7 @@ function harness(name: string | null, time: number, fb: Framebuffer, uiHidden = 
     setPaused: (value) => {
       state.paused = value
     },
-    subject: () => ({ name, time }),
+    subject: () => ({ name, time, clock: { time: 0, epochTime: 0 } }),
     size: composed.size,
     compose: composed.compose,
     drawCaption: (_rgba, _w, _h, caption) => {
@@ -78,17 +80,17 @@ function sampleFramebuffer(): Framebuffer {
 
 describe('caption', () => {
   test('name, Gyr after the Big Bang', () => {
-    expect(captionFor('Fenosa', 9.8e9 / yearsOf(1))).toBe('Fenosa · 9.8 Gyr after the Big Bang')
+    expect(captionFor('Fenosa', 9.8e9 / yearsOf(1), ZERO)).toBe('Fenosa · 9.8 Gyr after the Big Bang')
   })
 
   test('no name leaves the age alone', () => {
-    expect(captionFor(null, 9.8e9 / yearsOf(1))).toBe('9.8 Gyr after the Big Bang')
-    expect(captionFor('  ', 9.8e9 / yearsOf(1))).toBe('9.8 Gyr after the Big Bang')
+    expect(captionFor(null, 9.8e9 / yearsOf(1), ZERO)).toBe('9.8 Gyr after the Big Bang')
+    expect(captionFor('  ', 9.8e9 / yearsOf(1), ZERO)).toBe('9.8 Gyr after the Big Bang')
   })
 
   test('younger universes use the same conversion with smaller units', () => {
-    expect(captionFor('Ash', 180e6 / yearsOf(1))).toBe('Ash · 180 Myr after the Big Bang')
-    expect(captionFor(null, 0)).toBe('0 yr after the Big Bang')
+    expect(captionFor('Ash', 180e6 / yearsOf(1), ZERO)).toBe('Ash · 180 Myr after the Big Bang')
+    expect(captionFor(null, 0, { time: 0, epochTime: 0 })).toBe('0 yr after the Big Bang')
   })
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { awayNote, emptyTally, type AwayInput, type AwayTally } from '../src/save/away'
 import type { SaveSummary } from '../src/save/format'
-import { YEARS_PER_GAME_SECOND } from '../src/ui/timeScale'
+import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS

@@ -1,5 +1,5 @@
 import { displayName, type EndKind, type NameRecord, type StoryEntry } from '../names/book'
-import { formatYearsShort, yearsOf } from './timeScale'
+import { ageAt, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 
 const HOLDER_ENDINGS: ReadonlySet<EndKind> = new Set<EndKind>(['mergedInto', 'swallowed', 'torn'])
 const ENDING_PHRASE: Record<EndKind, string> = {
@@ -31,13 +31,13 @@ function definiteHolder(by: string): string {
   return by.startsWith('Heart of ') ? `the ${by}` : by
 }
 
-export function endingLine(r: NameRecord): string {
+export function endingLine(r: NameRecord, clock: CosmicClock): string {
   const ended = r.ended
   if (ended === undefined) {
     return ''
   }
   const holder = ended.by !== undefined && HOLDER_ENDINGS.has(ended.kind) ? ` ${definiteHolder(ended.by)}` : ''
-  return `${ENDING_PHRASE[ended.kind]}${holder} · ${formatYearsShort(yearsOf(ended.time))}`
+  return `${ENDING_PHRASE[ended.kind]}${holder} · ${formatYearsShort(yearsOf(ageAt(ended.time, clock)))}`
 }
 
 export function livingLine(kind: string, galaxy: string | undefined): string {

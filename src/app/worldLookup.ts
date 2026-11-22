@@ -19,6 +19,7 @@ import { Kind } from '../sim/bodies'
 import { rotationNow } from '../systems/spin'
 import { endingLine, livingLine } from '../ui/yourStars'
 import type { SimClient } from '../worker/client'
+import { clockOf } from './frameIntake'
 import type { FrameData } from '../worker/protocol'
 import type { Naming } from './naming'
 
@@ -140,7 +141,7 @@ export class WorldLookup {
 
   readonly stateOfStar = (rec: NameRecord): string => {
     if (rec.ended !== undefined) {
-      return endingLine(rec)
+      return endingLine(rec, clockOf(this.d.client.latest))
     }
     const frame = this.d.client.latest
     const index = frame && rec.body !== null ? indexOfId(frame.id, frame.count, rec.body) : -1

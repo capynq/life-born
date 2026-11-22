@@ -3,7 +3,7 @@ import { element, setText } from './dom'
 import { iconSvg, type IconName } from './icons'
 import type { FeedEntry } from './feedTypes'
 import type { StoryKind } from './storyRules'
-import { formatYearsShort, yearsOf } from './timeScale'
+import { ageAt, bangTime, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 
 export const STORY_EMPTY = 'Nothing to tell yet. Firsts, saved stars and big events land here.'
 const KIND_ICON: Record<StoryKind, IconName> = { saved: 'bookmark', first: 'flag', rare: 'bolt' }
@@ -30,18 +30,18 @@ export class StoryList {
     this.node.append(this.list, this.empty)
   }
 
-  render(rows: readonly StoryRow[]): void {
+  render(rows: readonly StoryRow[], clock: CosmicClock): void {
     const shown = [...rows].reverse()
     this.empty.hidden = shown.length > 0
-    const signature = shown.map((r) => `${r.entry.id}:${r.entry.count}:${r.entry.gone}:${r.kind}`).join(',')
+    const signature = `${bangTime(clock)}|${shown.map((r) => `${r.entry.id}:${r.entry.count}:${r.entry.gone}:${r.kind}`).join(',')}`
     if (signature === this.signature) {
       return
     }
     this.signature = signature
-    this.list.replaceChildren(...shown.map((row) => this.row(row)))
+    this.list.replaceChildren(...shown.map((row) => this.row(row, clock)))
   }
 
-  private row(row: StoryRow): HTMLLIElement {
+  private row(row: StoryRow, clock: CosmicClock): HTMLLIElement {
     const { entry, kind } = row
     const item = element('li')
     const button = element('button', 'feed-row story-row')
@@ -50,7 +50,7 @@ export class StoryList {
     button.disabled = entry.subject.kind === 'none'
     const text = entry.repeatKey !== undefined && entry.count > 1 ? `${entry.text} ×${entry.count}` : entry.text
     const time = element('span', 'feed-time')
-    setText(time, formatYearsShort(yearsOf(entry.time)))
+    setText(time, formatYearsShort(yearsOf(ageAt(entry.time, clock))))
     const icon = element('span', `story-kind story-kind-${kind}`)
     icon.innerHTML = iconSvg(KIND_ICON[kind])
     icon.setAttribute('aria-label', KIND_TIP[kind])

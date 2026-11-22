@@ -128,7 +128,7 @@ export class LateStory {
     const change = rate === null ? null : this.eras.observe(frame.time, rate)
     this.observeLight(frame)
     if (change !== null && frame.time >= this.quietUntil) {
-      this.announce(change, frame.time, at)
+      this.announce(change, at)
     }
     this.checkHalfDead(frame.time)
   }
@@ -154,13 +154,13 @@ export class LateStory {
     this.light = approach(this.light, target, dt, STAR_TAU_S)
   }
 
-  private announce(change: LateChange, time: number, at: number): void {
+  private announce(change: LateChange, at: number): void {
     const card = CARDS[change.rank]
     if (card === undefined) {
       return
     }
     this.d.cards.request(card.beat, at)
-    this.d.log.push(notableDraft(say(card.key).text, time, card.pin))
+    this.d.log.push(notableDraft(say(card.key).text, change.at, card.pin))
     this.d.toasts.push([say(card.key)])
   }
 
