@@ -27,7 +27,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (46)
+## Backlog (45)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -58,7 +58,6 @@ _None._
 | [LB-86](LB-86-wording-units-and-controls.md) | Wording, units and controls | P2 | M | ui, help | - |
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
 | [LB-88](LB-88-deletes-and-code-health.md) | Deletes and code health | P2 | S | code | - |
-| [LB-89](LB-89-galaxy-page-logic.md) | Galaxy page logic | P2 | M | galaxies, ui | - |
 | [LB-90](LB-90-saves-and-options.md) | Saves and options | P2 | S | saves | - |
 | [LB-91](LB-91-civilisation-readiness.md) | Civilisation readiness | P2 | XL | life, civs | - |
 | [LB-92](LB-92-pacing-and-the-late-universe.md) | Pacing and the late universe | P2 | M | pacing, story | - |
@@ -90,7 +89,7 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 31)
+## Done (last 25 of 32)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -107,6 +106,7 @@ _None._
 | [LB-76](LB-76-pair-supernovae-and-binary-type-ia-skip-galaxy-a-s.md) | Pair supernovae and binary Type Ia skip galaxy A's escaping wind | P2 | S | sim, galaxies | - |
 | [LB-75](LB-75-pair-deaths-deposit-leftover-envelope-without-taki.md) | Pair deaths deposit leftover envelope without taking it off the pair body | P2 | S | sim, binaries | - |
 | [LB-60](LB-60-opening-a-universe-file-asks-with-a-browser-confir.md) | Opening a universe file asks with a browser confirm, not a game panel | P3 | S | ui, saves | - |
+| [LB-89](LB-89-galaxy-page-logic.md) | Galaxy page logic | P2 | M | galaxies, ui | - |
 | [LB-77](LB-77-close-up-for-stars-and-every-drawable-body.md) | Close-up for stars and every drawable body | P1 | L | closeup, render | - |
 | [LB-95](LB-95-remove-the-edge-chevrons.md) | Remove the edge chevrons | P1 | S | ui, camera | - |
 | [LB-93](LB-93-real-time-planets-and-metals-become-the-default-sw.md) | Real-time planets and metals become the default, switches deleted | P1 | L | planets, metals, sim | - |
@@ -118,7 +118,6 @@ _None._
 | [LB-2](LB-2-ground-layer.md) | Ground layer: shared habitability rule and ageing starlight | P0 | M | systems, life | - |
 | [LB-3](LB-3-galaxy-a-regate.md) | Galaxy model A: re-gate on three seeds | P0 | M | galaxies, sim | - |
 | [LB-70](LB-70-the-system-scene-s-habitable-ring-ignores-star-age.md) | The system scene's habitable ring ignores star age | P1 | S | ui, planets | - |
-| [LB-68](LB-68-planet-and-moon-counts-regenerate-systems-every-se.md) | Planet and moon counts regenerate systems every second, bypassing the memo | P2 | S | perf, planets | - |
 
 ## Dropped (1)
 

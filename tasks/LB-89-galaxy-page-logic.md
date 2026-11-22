@@ -2,14 +2,14 @@
 id: LB-89
 title: Galaxy page logic
 kind: task
-status: backlog
+status: done
 priority: P2
 size: M
 area: [galaxies, ui]
 depends: []
 owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 3f29f66
 ---
 ## Why
 Batch I of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: A galaxy's AGE follows its oldest living star, so it can drop or read 0. 'Heart % of its stars' can pass 100%. Every merger logs a starburst. The TYPE line lags 120 s behind the list colour.
@@ -33,3 +33,4 @@ Items (severity, recheck verdict, audit id):
 - low, confirmed, L16-7: Finder, edges and labels rank galaxies by different counts
 - low, unverified, R-2: One galaxy name drawn three times on the map
 - low, unverified, R-c2-1: Galaxy finder rows may stop taking clicks after the first pick
+- Done in 3f29f66. Fixed: CARD-6, L16-5, L16-1, L16-2, L16-8, L16-4. Partly: L16-7 (labels and list share the count; edge markers were removed in LB-95), L16-3 (poor line uses the innermost rocky threshold; the band keeps the outer-slot threshold, no radius-to-AU map). Refuted in the browser: R-2 (8 samples, no duplicate label), R-c2-1 (4 sequential finder picks). Verify: full 2,256 / 5 skip / 0; build OK.
