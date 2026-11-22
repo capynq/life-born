@@ -57,7 +57,6 @@ function capMetrics(r: SeedResult): Record<string, number> {
     'central-count-med': median(counts),
     'central-count-max': counts.length === 0 ? NaN : Math.max(...counts),
     'merged-mass': c.mergedMass,
-    'vented-total': c.ventedToVoid,
   }
   for (const k of Object.keys(c.ventBy) as Source[]) {
     out[`vented-${k}`] = c.ventBy[k]
@@ -66,9 +65,6 @@ function capMetrics(r: SeedResult): Record<string, number> {
     out[`eaten-${k}`] = c.eatenBy[k].count
     out[`eaten-mass-${k}`] = c.eatenBy[k].mass
   }
-  const refused = Object.values(c.refusedBy).reduce((sum, t) => sum + t.count, 0)
-  out.refusals = refused
-  out['refusals-per-s'] = refused / SIM_SECONDS
   return out
 }
 

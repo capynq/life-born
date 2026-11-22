@@ -16,23 +16,6 @@ export const RADIUS_FACTOR: Readonly<Record<number, number>> = {
   9: 0.3,
 }
 
-export const BANG = {
-  initialDust: 400,
-  inflationDuration: 1.2,
-  discRadius: 320,
-  clumpCountMin: 4,
-  clumpCountMax: 7,
-  clumpFraction: 0.6,
-  clumpRadiusMin: 18,
-  clumpRadiusMax: 45,
-  rotationFraction: 0.75,
-  radialFraction: 0.08,
-  noiseFraction: 0.12,
-  clumpDispersion: 0.3,
-} as const
-
-export const HALO = { velocity: 4, coreRadius: 220 } as const
-
 export const LIMITS = { maxBodies: 5000, maxDust: 2500 } as const
 
 export const COLLISION = { cellSize: 16 } as const
@@ -69,36 +52,16 @@ export const GALAXY_A = {
 export const STAR_GROWTH = {
   keepBirthMass: true as boolean,
   protostarAge: 5,
-  compactAccretes: true as boolean,
   rockyShare: 0.1,
 }
 
 export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4, theta: 1.3 } as const
 
-export const GRAVITY = { blockSteps: false, eta: 0.25, maxRung: 2, speedEta: 0.25 }
-
-export const COSMIC = {
-  radius: 1200,
-  dmCount: 1000,
-  dmMass: 15,
-  gasMass: 2.5,
-  gasCount: 400,
-  modes: 32,
-  minWavelength: 450,
-  maxWavelength: 900,
-  spectralIndex: 1.0,
-  displacementRms: 0.05,
-  growthRate: 0.05,
-  hubbleFraction: 0.5,
-  spinFraction: 0.3,
-  inflationDuration: 1.5,
-} as const
+export const COSMIC = { radius: 1200, dmMass: 15, gasMass: 2.5 } as const
 
 export const EXPANSION = { lambda: 5e-6, boundaryRadius: 3600, boundaryStiffness: 0.001 } as const
 
-export const COSMOS_BY_DEFAULT = true
-
-/* The expanding periodic box, the default universe (?cosmos=0 keeps the legacy one). a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). The box is a local group: twice the old 3,600 box's area at the same density, with dark grains twice as heavy so the early body count holds. Its modes span minWave..maxWave (no wave longer than a third of the box, so several halos grow instead of one) with power per ln k tilted as k^tilt (red, so the web shows threads). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime, the whole box no faster than coolRate a^-coolSlope mass per second (hot gas thins as the box grows). Halos here are deeper than the parked default: a dark grain within haloReach r_t whose energy is below haloCapture times -GM/r_t is captured, and haloDrain of the captured grains merge into the analytic halo per census. Spawners leave bodyMargin bodies free under LIMITS.maxBodies, so a crunch's packed bursts stay under the cap. */
+/* The expanding periodic box, the one universe. a(t) = F(t + timeOffset) / F(timeOffset) with F(s) = sinh(1.5 lateHubble s)^(2/3). The box is a local group: twice the old 3,600 box's area at the same density, with dark grains twice as heavy so the early body count holds. Its modes span minWave..maxWave (no wave longer than a third of the box, so several halos grow instead of one) with power per ln k tilted as k^tilt (red, so the web shows threads). Gas starts at today's density; the rest of the baryon budget (dark : baryons = darkPerBaryon) waits in a reservoir that halos accrete as they grow (feedGain per unit of dark growth) and that cools onto them over coolTime, the whole box no faster than coolRate a^-coolSlope mass per second (hot gas thins as the box grows). Halos here are deeper than the parked default: a dark grain within haloReach r_t whose energy is below haloCapture times -GM/r_t is captured, and haloDrain of the captured grains merge into the analytic halo per census. Spawners leave bodyMargin bodies free under LIMITS.maxBodies, so a crunch's packed bursts stay under the cap. */
 export const COSMOS = {
   size: 5091,
   timeOffset: 305,
@@ -219,25 +182,11 @@ export const STAR_FORMATION = {
   salpeterSlope: 2.35,
   imfMinMass: 2.5,
 } as const
-export const INFLOW = {
-  baseRate: 1.5,
-  radius: 1800,
-  speed: 10,
-  spread: 0.08,
-  swirl: 2,
-  filaments: 4,
-  mode: 'halos' as 'origin' | 'halos',
-  targets: 3,
-  haloDistance: 1.5,
-  speedMode: 'bound' as 'fixed' | 'bound',
-  boundFactor: 0.6,
-  spinFactor: 0.5,
-} as const
+export const INFLOW = { boundFactor: 0.6, spinFactor: 0.5 } as const
 
 export const PLANET_SYSTEMS = { enabled: true as boolean }
 
 export const BINARY = {
-  enabled: true as boolean,
   fractionLowMass: 4,
   fractionMidMass: 12,
   fractionHighMass: 30,
@@ -264,7 +213,6 @@ export const BINARY = {
 } as const
 
 export const HALOS = {
-  enabled: false as boolean,
   concentration: 6,
   minGrains: 40,
   stablePasses: 3,
@@ -272,23 +220,16 @@ export const HALOS = {
   sizeFactor: 12,
   drainShare: 0.25,
   friction: 1,
-  mergeFraction: 0.25,
   censusSeconds: 10,
   maxHalos: 16,
 } as const
 
 export const SMBH = {
-  enabled: true as boolean,
   share: 0.1,
   floorMass: 150,
-  hostLink: 89.5,
-  hostMinStars: 12,
   centralFraction: 0.25,
   censusHz: 0.5,
-  friction: 0,
-  frictionMass: 300,
   shockCooling: 1,
-  fullRule: 'vent' as 'vent' | 'decline' | 'feedback',
   rainTime: 60,
   rainDistance: 700,
   rainSpread: 0.08,

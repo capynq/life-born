@@ -138,7 +138,7 @@ const pieces: PagePieces = {
   galaxies: new GalaxyTracker(SEED).exportState(),
   chronicle: new GalaxyChronicle().toJSON(),
   milestones: new Milestones(() => undefined).exportState(),
-  toasts: new ToastPolicy(true).exportState(),
+  toasts: new ToastPolicy().exportState(),
   rogueCauses: new RogueCauses().exportState(),
   heartTitles: new HeartTitles().exportState(),
   haloPairs: new HaloPairs().exportState(),

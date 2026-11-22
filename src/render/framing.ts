@@ -143,12 +143,9 @@ export class ViewFraming {
     this.auto.engage()
   }
 
-  step(at: number, epoch: string | null, dolly: number | null, busy: boolean): void {
+  step(at: number, epoch: string | null, busy: boolean): void {
     const dt = at - this.lastAt
     this.lastAt = at
-    if (dolly !== null) {
-      this.camera.zoom = dolly
-    }
     if (this.resumeSelected !== null && epoch !== null) {
       const selected = this.resumeSelected
       this.resumeSelected = null
@@ -162,7 +159,7 @@ export class ViewFraming {
     if (busy) {
       this.auto.release()
     }
-    const target = this.auto.active && dolly === null && epoch === 'cosmos' ? this.pose() : null
+    const target = this.auto.active && epoch === 'cosmos' ? this.pose() : null
     if (target !== null) {
       this.camera.setPose(this.auto.ease(this.camera.pose(), target, dt, this.view(this.camera.maxZoom)))
     }

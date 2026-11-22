@@ -27,6 +27,7 @@ import { starSystemSeed, systemOfStar } from '../src/systems/seed'
 import type { PlanetSpec } from '../src/systems/types'
 import { frameTransferables } from '../src/worker/protocol'
 import { createGameRegion, SimHost } from '../src/worker/simHost'
+import { noWindHooks } from './mass-ledger'
 
 const FRAME_MS = 1000 / 60
 const TICK_STEPS = Math.round(1 / STRIP.rateHz / GAME_SIM.dt)
@@ -136,6 +137,8 @@ function distance(region: Region, a: number, b: number): number {
 }
 
 describe('planet systems: ids and inheritance', () => {
+  noWindHooks()
+
   test('a new star gets sysId equal to its own id, with no losses', () => {
     const region = regionWith(7)
     const id = addBornStar(region, 0, 0, 12, false)

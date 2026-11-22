@@ -1,7 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { Region, type RegionConfig } from '../src/engine/region'
-import { expansionFeature } from '../src/features/expansion'
 import { AutoGravity } from '../src/sim/autoGravity'
 import { BarnesHutGravity } from '../src/sim/barnesHut'
 import { Kind, type BodyInit } from '../src/sim/bodies'
@@ -34,7 +33,6 @@ function cloud(seed: number, count: number): BodyInit[] {
 
 function makeRegion(config: RegionConfig, bodies: BodyInit[], solver: AutoGravity | DirectGravity, blocks: BlockSettings | null): Region {
   const region = new Region(7, config, { solver, blocks })
-  region.install(expansionFeature())
   for (const body of bodies) {
     region.addBody(body)
   }

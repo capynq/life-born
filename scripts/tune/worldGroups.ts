@@ -93,7 +93,6 @@ export interface LedgerRecord {
   holeMass: number
   holes: number
   initialHoleMass: number
-  vented: number
   ledger: StarLedger
 }
 

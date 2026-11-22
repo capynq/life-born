@@ -1,6 +1,5 @@
-import { GAME_SIM, LIMITS, PLANET_SYSTEMS, STAR_GROWTH, STRIP, WORLD } from '../src/config'
+import { COSMOS, GAME_SIM, LIMITS, PLANET_SYSTEMS, STAR_GROWTH, STRIP, WORLD } from '../src/config'
 import { dustCap } from '../src/features/dustCap'
-import { scaledCosmic } from '../src/features/world'
 import { capActive, capState } from '../src/features/blackHoleJets'
 import { envelopeLedgerOf } from '../src/features/stellarEvolution'
 import { stripReach } from '../src/features/planetSystems'
@@ -162,10 +161,10 @@ if (env.BINARIES === '1') {
 
 const results: SeedResult[] = []
 console.log(
-  `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${scaledCosmic().dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
+  `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${COSMOS.dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
 )
 console.log(`knobs: ${knobSummary()}`)
-console.log(`star-growth keepBirthMass ${STAR_GROWTH.keepBirthMass ? 'on' : 'off'} protostarAge ${STAR_GROWTH.protostarAge} compactAccretes ${STAR_GROWTH.compactAccretes ? 'on' : 'off'} rockyShare ${STAR_GROWTH.rockyShare}`)
+console.log(`star-growth keepBirthMass ${STAR_GROWTH.keepBirthMass ? 'on' : 'off'} protostarAge ${STAR_GROWTH.protostarAge} rockyShare ${STAR_GROWTH.rockyShare}`)
 for (const seed of SEEDS) {
   const result = runSeed(seed)
   results.push(result)
@@ -264,7 +263,7 @@ console.log(
     'halo medians:',
     ...GROUP_SAMPLES.filter((t) => t <= SIM_SECONDS).map(
       (t) =>
-        `@${t}s count ${fmt(haloMed(`halo-count@${t}`))} mass ${fmt(haloMed(`halo-mass@${t}`))} condensed ${formatFraction(haloMed(`condensed-share@${t}`))} central-total ${formatFraction(haloMed(`central-hole-total-share@${t}`))} offset ${formatFraction(haloMed(`hole-offset@${t}`))} eaten ${fmt(haloMed(`stars-eaten@${t}`))} vented ${fmt(haloMed(`vented-to-void@${t}`))} jet-dust ${fmt(haloMed(`jet-dust@${t}`))} drift ${formatFraction(haloMed(`momentum-drift@${t}`))}`,
+        `@${t}s count ${fmt(haloMed(`halo-count@${t}`))} mass ${fmt(haloMed(`halo-mass@${t}`))} condensed ${formatFraction(haloMed(`condensed-share@${t}`))} central-total ${formatFraction(haloMed(`central-hole-total-share@${t}`))} offset ${formatFraction(haloMed(`hole-offset@${t}`))} eaten ${fmt(haloMed(`stars-eaten@${t}`))} jet-dust ${fmt(haloMed(`jet-dust@${t}`))} drift ${formatFraction(haloMed(`momentum-drift@${t}`))}`,
     ),
     `hole-pair-time ${fmt(haloMed('hole-pair-time'))} field-ms n/a`,
   ].join('  |  '),
@@ -296,7 +295,6 @@ console.log(
   `growth-json ${JSON.stringify({
     keepBirthMass: STAR_GROWTH.keepBirthMass,
     protostarAge: STAR_GROWTH.protostarAge,
-    compactAccretes: STAR_GROWTH.compactAccretes,
     rockyShare: STAR_GROWTH.rockyShare,
     seeds: SEEDS,
     duration: SIM_SECONDS,

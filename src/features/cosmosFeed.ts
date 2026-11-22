@@ -4,7 +4,6 @@ import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
 import { wrapDelta } from '../sim/period'
 import { bodyRoom, headroom } from './dustCap'
-import { galaxyA } from './galaxyA'
 import { haloRecords } from './halos/model'
 import { cosmosState, since, TWO_PI } from './cosmosBox'
 import { feedCool, feedGive, feedRetire, feedSpawn } from './metals'
@@ -46,7 +45,7 @@ function accrete(region: Region, feed: FeedState): void {
       heir.set(m.uid, rec.uid)
     }
   }
-  const known = galaxyA(region) ? [...new Set([...Object.keys(feed.last), ...Object.keys(feed.owed), ...Object.keys(feed.due)])] : Object.keys(feed.last)
+  const known = [...new Set([...Object.keys(feed.last), ...Object.keys(feed.owed), ...Object.keys(feed.due)])]
   for (const key of known) {
     const uid = Number(key)
     if (alive.has(uid)) {

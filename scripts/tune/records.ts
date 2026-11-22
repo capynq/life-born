@@ -4,7 +4,7 @@ import { Kind } from '../../src/sim/bodies'
 import { halfMassRadius, spinOf } from '../discSpin'
 import { type Clump, type SeedResult } from './types'
 import { type Quantiles, type LedgerRecord } from './worldGroups'
-import { countKind, massByKind, starMasses, ventedOf } from './snapshot'
+import { countKind, massByKind, starMasses } from './snapshot'
 import { quantile, median } from './stats'
 
 export interface Dynamics {
@@ -71,7 +71,6 @@ export function ledgerRecord(region: Region, starBorn: number, initialHoleMass: 
     holeMass: massByKind(region).bh,
     holes: countKind(region, Kind.BlackHole),
     initialHoleMass,
-    vented: ventedOf(region),
     ledger: cloneLedger(region),
   }
 }
@@ -115,7 +114,7 @@ export function recordJson(r: SeedResult, record: LedgerRecord): Record<string, 
       merges: { count: l.holeMerges, mass: l.holeMergedMass },
       outflow: { count: l.holeOutflowParcels, mass: l.holeOutflowMass },
       stellar: { count: l.stellarHoles, mass: l.stellarHoleMass },
-      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + l.stellarHoleMass + swallowed - l.holeOutflowMass - record.vented),
+      residual: record.holeMass - (record.initialHoleMass + l.holeFormedMass + l.stellarHoleMass + swallowed - l.holeOutflowMass ),
     },
     stellar: {
       deaths: { whiteDwarf: l.deathWhiteDwarf, neutronStar: l.deathNeutronStar, blackHole: l.deathBlackHole },

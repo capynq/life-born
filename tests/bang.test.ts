@@ -1,10 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { BANG, HALO, SIM } from '../src/config'
+import { SIM } from '../src/config'
 import { Region } from '../src/engine/region'
-import { bangEpoch, bangFeature } from '../src/features/bang'
-import { planBigBang } from '../src/features/bang/plan'
-import { haloFeature } from '../src/features/halo'
-import { scaledBang } from '../src/features/world'
+import { bangEpoch } from '../src/features/bang'
+import { BANG, HALO, bangFeature, haloFeature, planBigBang, scaledBang } from './legacy-bang'
 import { Kind } from '../src/sim/bodies'
 import { Rng } from '../src/sim/rng'
 

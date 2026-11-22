@@ -3,7 +3,7 @@ import { type EffectContext, FAST_EFFECT_SPEED, MEMORY_S, effectsFor } from '../
 import { C } from '../../render/palette'
 import { Kind } from '../../sim/bodies'
 import { indexOfId } from '../../ui/selection'
-import { BIG_BANG, COSMOS_BIG_BANG } from '../../ui/titleCard'
+import { BIG_BANG } from '../../ui/titleCard'
 import type { Input } from '../input'
 import type { BangFx } from '../../render/bangFx'
 import type { SceneRenderer } from '../../render/scene'
@@ -33,7 +33,6 @@ const COLLISION_NEBULA_RADIUS = 80
 const COLLISION_NEBULA_DURATION = MEMORY_S
 
 export interface EventsPhaseDeps {
-  cosmos: boolean
   client: SimClient
   intake: FrameIntake
   persist: SavePersistence
@@ -90,7 +89,7 @@ export class EventsPhase {
   }
 
   playEvents(c: TickContext): void {
-    const { cosmos, client, intake, scene, hud, feedWiring, opening, bangFx, galaxyWatch, milestones, onboarding, titleCard, input } = this.d
+    const { client, intake, scene, hud, feedWiring, opening, bangFx, galaxyWatch, milestones, onboarding, titleCard, input } = this.d
     const { at, realTime } = c
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
     for (const event of client.drainEvents()) {
@@ -108,10 +107,10 @@ export class EventsPhase {
         onboarding.notify('bang', at)
         milestones.notify('bang', at)
         bangFx.bang(at)
-        titleCard.request(cosmos ? COSMOS_BIG_BANG : BIG_BANG, at, true)
+        titleCard.request(BIG_BANG, at, true)
       } else if (event.type === 'starBorn') {
         onboarding.notify('firstStar', at)
-        if (cosmos && !milestones.has('star')) {
+        if (!milestones.has('star')) {
           opening.noteFirstStar(event.id, event.x, event.y, event.time, realTime)
         }
         scene.effects.add({

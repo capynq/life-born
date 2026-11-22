@@ -3,7 +3,7 @@ import { COSMIC, GAME_SIM, SMBH } from '../src/config'
 import type { SimEvent } from '../src/engine/events'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
-import { capState, hotHalo, hotHeld, noteMergedHole, QUASAR_ID, quasarCensus, refusesMeal, ventSurplus } from '../src/features/blackHoleJets'
+import { capState, hotHalo, hotHeld, noteMergedHole, quasarCensus, ventSurplus } from '../src/features/blackHoleJets'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
 import { smbhFeature, targetFor } from '../src/features/smbh'
@@ -14,12 +14,8 @@ const TARGET = targetFor(0)
 const SURPLUS = HOLE_MASS - TARGET
 const LONG = 1e6
 
-function makeRegion(quasar: boolean): Region {
-  const region = new Region(7, GAME_SIM).install(collisionsFeature).install(dustCapFeature).install(accretionFeature).install(smbhFeature)
-  if (quasar) {
-    region.state(QUASAR_ID, () => true)
-  }
-  return region
+function makeRegion(): Region {
+  return new Region(7, GAME_SIM).install(collisionsFeature).install(dustCapFeature).install(accretionFeature).install(smbhFeature)
 }
 
 function setCap(region: Region, cap: number): void {
@@ -63,7 +59,7 @@ function massOf(region: Region, id: number): number {
 
 describe('quasar feedback', () => {
   test('a full hole blows its surplus into the hot halo: nothing is deleted and no body is spawned', () => {
-    const region = makeRegion(true)
+    const region = makeRegion()
     setCap(region, 2500)
     const id = centralHole(region, HOLE_MASS)
     const before = totalMassOf(region)
@@ -72,12 +68,11 @@ describe('quasar feedback', () => {
     expect(hotHeld(region)).toBeCloseTo(SURPLUS, 9)
     expect(totalMassOf(region) + hotHeld(region)).toBeCloseTo(before, 9)
     expect(region.bodies.count).toBe(1)
-    expect(capState(region).ventedToVoid).toBe(0)
     expect(hotHalo(region).blown).toBeCloseTo(SURPLUS, 9)
   })
 
   test('the hot halo rains back as gas parcels far from the hole, within dust headroom, conserving mass', () => {
-    const region = makeRegion(true)
+    const region = makeRegion()
     setCap(region, 5)
     const id = centralHole(region, HOLE_MASS)
     const before = totalMassOf(region)
@@ -106,26 +101,23 @@ describe('quasar feedback', () => {
     expect(hotHeld(region)).toBeLessThan(COSMIC.gasMass)
   })
 
-  test('a full hole still takes stars and gas, and a star it tears apart goes to the hot halo', () => {
-    const region = makeRegion(true)
+  test('a star a full hole tears apart goes to the hot halo', () => {
+    const region = makeRegion()
     setCap(region, 2500)
     const id = centralHole(region, TARGET)
-    const star = region.addBody({ kind: Kind.Star, x: 1, y: 0, vx: 0, vy: 0, mass: 6 })
-    const gas = region.addBody({ kind: Kind.Dust, x: 0, y: 1, vx: 0, vy: 0, mass: 2.5 })
+    region.addBody({ kind: Kind.Star, x: 1, y: 0, vx: 0, vy: 0, mass: 6 })
+    region.addBody({ kind: Kind.Dust, x: 0, y: 1, vx: 0, vy: 0, mass: 2.5 })
     const { bodies } = region
     const hole = bodies.indexOf(id)
-    expect(refusesMeal(region, hole, bodies.indexOf(star))).toBe(false)
-    expect(refusesMeal(region, hole, bodies.indexOf(gas))).toBe(false)
     bodies.mass[hole] += 6
     ventSurplus(region, id, 'star', 6)
     expect(massOf(region, id)).toBeCloseTo(TARGET, 9)
     expect(hotHeld(region)).toBeCloseTo(6, 9)
     expect(capState(region).ventBy.star).toBeCloseTo(6, 9)
-    expect(capState(region).ventedToVoid).toBe(0)
   })
 
   test('the hole lights up: quasarWind reports what it blew in the census window, then goes quiet', () => {
-    const region = makeRegion(true)
+    const region = makeRegion()
     setCap(region, 0)
     const id = centralHole(region, HOLE_MASS)
     ventSurplus(region, id, 'census', 0)
@@ -141,7 +133,7 @@ describe('quasar feedback', () => {
   })
 
   test('a hole merge carries the hot halo to the survivor', () => {
-    const region = makeRegion(true)
+    const region = makeRegion()
     setCap(region, 0)
     const keep = centralHole(region, TARGET, 0, 0)
     const lost = centralHole(region, HOLE_MASS, 50, 0)

@@ -23,7 +23,6 @@ const FIRST_LIGHT_ZOOM_IN = 1.25
 
 export interface OpeningDeps {
   ui: HTMLElement
-  cosmos: boolean
   fate: Fate
   seed: number
   reducedMotion: boolean
@@ -37,8 +36,8 @@ export class Opening {
   readonly bang: BangFx
   readonly director: FateDirector
   readonly end: FateEndLatch
-  readonly picker: FatePicker | null
-  private readonly skip: { ctl: FirstLightSkip; view: FirstLightSkipView } | null
+  readonly picker: FatePicker
+  private readonly skip: { ctl: FirstLightSkip; view: FirstLightSkipView }
   readonly finale: FinaleController
   private readonly deps: OpeningDeps
   private readonly pacer: MessagePacer
@@ -46,12 +45,10 @@ export class Opening {
 
   constructor(deps: OpeningDeps) {
     this.deps = deps
-    this.picker = deps.cosmos
-      ? new FatePicker(deps.ui, deps.fate, (chosen) => {
-          reloadWith(fateSearch(location.search, chosen))
-        })
-      : null
-    this.skip = deps.cosmos ? this.skipOffer() : null
+    this.picker = new FatePicker(deps.ui, deps.fate, (chosen) => {
+      reloadWith(fateSearch(location.search, chosen))
+    })
+    this.skip = this.skipOffer()
     this.director = new FateDirector(deps.fate)
     this.end = new FateEndLatch()
     this.finale = new FinaleController(deps.fate, deps.port, new FateClock(deps.clock))
@@ -59,7 +56,6 @@ export class Opening {
       deps.port.toast(messages)
     })
     this.bang = new BangFx(deps.reducedMotion)
-    this.bang.setCosmos(deps.cosmos)
   }
 
   get busy(): boolean {

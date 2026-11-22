@@ -1,12 +1,11 @@
-import { HALOS, SMBH } from '../../src/config'
+import { COSMOS, GALAXY_A, HALOS } from '../../src/config'
 import type { Region } from '../../src/engine/region'
-import { scaledCosmic } from '../../src/features/world'
 import { capActive, capState, fedOf } from '../../src/features/blackHoleJets'
 import { haloRecords } from '../../src/features/halos/model'
 import { cloneLedger } from '../../src/features/starLedger'
 import { Kind } from '../../src/sim/bodies'
 import { STELLAR_KINDS } from './types'
-import { haloCatalog, boundMassOf, ventedOf } from './snapshot'
+import { haloCatalog, boundMassOf } from './snapshot'
 import { median } from './stats'
 
 export interface HaloSample {
@@ -17,7 +16,6 @@ export interface HaloSample {
   centralTotal: number
   momentum: number
   starsEaten: number
-  vented: number
   jetDust: number
   probe: CentralProbe | undefined
   centralFlagged: number
@@ -54,8 +52,7 @@ export interface PairTracker {
 }
 
 function initialDarkMass(): number {
-  const cosmic = scaledCosmic()
-  return cosmic.dmCount * cosmic.dmMass
+  return COSMOS.dmCount * COSMOS.dmMass
 }
 
 export interface Momentum {
@@ -167,7 +164,6 @@ export function haloSampleOf(region: Region, p0: Momentum): HaloSample {
     centralTotal: central,
     momentum: now.speed > 0 ? Math.hypot(now.px - p0.px, now.py - p0.py) / now.speed : NaN,
     starsEaten: ledger.blackHoleAbsorbed,
-    vented: ventedOf(region),
     jetDust: ledger.holeOutflowMass,
     probe,
     centralFlagged: share.flagged,
@@ -222,7 +218,7 @@ export function trackPairs(region: Region, tracker: PairTracker): void {
   const { bodies } = region
   const holes: number[] = []
   for (let i = 0; i < bodies.count; i++) {
-    if (bodies.kind[i] === Kind.BlackHole && bodies.mass[i] > SMBH.frictionMass) {
+    if (bodies.kind[i] === Kind.BlackHole && bodies.mass[i] > GALAXY_A.holeFrictionMass) {
       holes.push(i)
     }
   }
@@ -270,7 +266,6 @@ export function haloMetrics(samples: Map<number, HaloSample>, pairTime: number):
     out[`central-hole-total-share@${t}`] = s.centralTotal
     out[`hole-offset@${t}`] = s.offset
     out[`stars-eaten@${t}`] = s.starsEaten
-    out[`vented-to-void@${t}`] = s.vented
     out[`jet-dust@${t}`] = s.jetDust
     out[`momentum-drift@${t}`] = s.momentum
   }

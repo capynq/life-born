@@ -5,7 +5,6 @@ import type { System } from '../engine/systems'
 import { Flag, Kind, radiusFor } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { emitEjecta } from './dustCap'
-import { galaxyA } from './galaxyA'
 import { noteBinaryCount, noteDeath, noteStarExit, noteStellarHole, type DeathEnd } from './starLedger'
 import { remnantLedger, ventToHalo, windOff } from './remnantLimits'
 import { fuelOf, FUEL_COMPONENT, setFuel } from './stellarFuel'
@@ -143,7 +142,7 @@ function settleEnvelope(region: Region, centre: number, leftover: number, vx: nu
   return kept
 }
 
-/* The part of a pair's settled envelope taken off the pair body. The cosmos box takes all of it. The legacy universe keeps its old rule, which leaves the deposit on the body too, so its pinned results stay bit-identical. */
+/* The part of a pair's settled envelope taken off the pair body: the cosmos box takes all of it, and a bare region without a cosmic frame leaves the deposit on the body too. */
 function depositTaken(region: Region, settled: number): number {
   return region.cosmic !== null ? settled : 0
 }
@@ -196,7 +195,7 @@ function collapse(region: Region, id: number): void {
 
   const remnant = bodies.indexOf(remnantId)
   const leftover = settleEnvelope(region, remnant, ejecta.remnantMass, vx, vy, ejecta.emittedMass, trace)
-  if (galaxyA(region) && outcome.kind !== Kind.BlackHole) {
+  if (outcome.kind !== Kind.BlackHole) {
     ventToHalo(region, x, y, leftover, trace?.ej)
     remnantLedger(region).birthVented += leftover
   } else {

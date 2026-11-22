@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BangFx, DOLLY_MS, DOLLY_ZOOM, GATHER_MS, GLOW_FRACTION, RING_STAGGER_MS, TOOLTIP_QUIET_MS, SINGULARITY_REACH_ART } from '../src/render/bangFx'
+import { BangFx, GATHER_MS, TOOLTIP_QUIET_MS, SINGULARITY_REACH_ART } from '../src/render/bangFx'
 import { parseWorldParams } from '../src/ui/params'
 import { Milestones, PROMPT_HOLD_MS, STAR_PROMPT_AFTER_MS, type FirstKind } from '../src/ui/milestones'
 import { Onboarding, ONBOARDING_KEY, type KeyValueStorage } from '../src/ui/onboarding'
@@ -60,49 +60,6 @@ describe('bang gather and send', () => {
     fx.bang(1000)
     expect(fx.tooltipQuiet(1000 + TOOLTIP_QUIET_MS - 1)).toBe(true)
     expect(fx.tooltipQuiet(1000 + TOOLTIP_QUIET_MS)).toBe(false)
-  })
-})
-
-describe('bang camera and glow', () => {
-  test('the camera dollies from 1.6 fit to fit over 4 s, and any input cancels it', () => {
-    const fx = new BangFx(false)
-    fx.bang(0)
-    expect(fx.zoomFor(0, 2)).toBeCloseTo(2 * DOLLY_ZOOM, 9)
-    const mid = fx.zoomFor(DOLLY_MS / 2, 2) ?? Number.NaN
-    expect(mid).toBeGreaterThan(2)
-    expect(mid).toBeLessThan(2 * DOLLY_ZOOM)
-    expect(fx.zoomFor(DOLLY_MS, 2)).toBeNull()
-
-    fx.bang(10000)
-    fx.cancelDolly()
-    expect(fx.zoomFor(10100, 2)).toBeNull()
-  })
-
-  test('reduced motion has no dolly', () => {
-    const fx = new BangFx(true)
-    fx.bang(0)
-    expect(fx.zoomFor(0, 2)).toBeNull()
-  })
-
-  test('the glow is 0.35 of the short axis and the rings stagger', () => {
-    const fx = new BangFx(false)
-    expect(fx.look(0, 300)).toBeNull()
-    fx.bang(0)
-    const first = fx.look(0, 300)
-    expect(first?.glow?.radius).toBeCloseTo(0, 9)
-    expect(first?.rings.length).toBe(1)
-    const later = fx.look(RING_STAGGER_MS * 2 + 1, 300)
-    expect(later?.rings.length).toBe(3)
-    expect(fx.look(1800, 300)?.glow).toBeNull()
-    expect(fx.look(1, 300)?.glow?.radius).toBeLessThanOrEqual(GLOW_FRACTION * 300)
-  })
-
-  test('reduced motion shows one ring and half-strength glow', () => {
-    const fx = new BangFx(true)
-    fx.bang(0)
-    const look = fx.look(100, 300)
-    expect(look?.rings.length).toBe(1)
-    expect(look?.glow?.strength).toBeCloseTo(0.5 * (1 - 100 / 1800), 9)
   })
 })
 

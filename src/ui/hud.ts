@@ -114,7 +114,7 @@ export class Hud {
   private statsOn: boolean
   private lastWrite = Number.NEGATIVE_INFINITY
   private readonly saved: HTMLDivElement
-  private readonly space: HTMLDivElement | null
+  private readonly space: HTMLDivElement
   private spaceWritten = Number.NEGATIVE_INFINITY
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
   private savedFlashTimer: ReturnType<typeof setTimeout> | null = null
@@ -122,7 +122,7 @@ export class Hud {
   private readonly lag = new SpeedLag()
   private readonly eraLatch = new EraLatch()
 
-  constructor(root: HTMLElement, store: KeyValueStorage, forced = false, cosmos = false) {
+  constructor(root: HTMLElement, store: KeyValueStorage, forced = false) {
     this.store = store
     this.statsOn = forced || store.get(STATS_KEY) === STATS_ON
     const panel = element('panel hud')
@@ -155,17 +155,13 @@ export class Hud {
     pip.className = 'saved-pip'
     this.saved.append(pip, 'Saved')
     this.saved.hidden = true
-    this.space = cosmos ? element('line') : null
-    if (this.space !== null) {
-      this.space.hidden = true
-      this.space.dataset.tip = SCALE_TIP
-    }
+    this.space = element('line')
+    this.space.hidden = true
+    this.space.dataset.tip = SCALE_TIP
     this.counts = element('hud-counts')
     this.debugLines = [this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
     this.counts.append(this.stars, this.planets, this.galaxies)
-    if (this.space !== null) {
-      this.counts.insertBefore(this.space, this.stars)
-    }
+    this.counts.insertBefore(this.space, this.stars)
     panel.append(this.clock, this.era, this.focus, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.saved)
     root.append(panel)
   }
@@ -174,7 +170,7 @@ export class Hud {
     return this.galaxies
   }
 
-  get scaleElement(): HTMLElement | null {
+  get scaleElement(): HTMLElement {
     return this.space
   }
 
@@ -235,12 +231,10 @@ export class Hud {
     this.galaxyForming.textContent = forming === 0 ? '' : ` (+${formatCount(forming)} forming)`
     const lagging = this.lag.update(info.speed, info.effectiveSpeed, now).lagging
     this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, lagging, info.ended === true)
-    if (this.space !== null) {
-      this.space.hidden = !started || info.scale === undefined
-      if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {
-        this.spaceWritten = now
-        this.space.textContent = scaleReadout(info.scale, info.scaleNote)
-      }
+    this.space.hidden = !started || info.scale === undefined
+    if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {
+      this.spaceWritten = now
+      this.space.textContent = scaleReadout(info.scale, info.scaleNote)
     }
     this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
     this.dark.hidden = !started || !info.darkMatter

@@ -162,8 +162,8 @@ export class CameraControl implements FlightLink {
     this.glide.cancel()
   }
 
-  stepFraming(at: number, epoch: string | null, dolly: number | null, busy: boolean): void {
-    this.framing.step(at, epoch, dolly, busy || this.ridden !== null)
+  stepFraming(at: number, epoch: string | null, busy: boolean): void {
+    this.framing.step(at, epoch, busy || this.ridden !== null)
   }
 
   releaseFollow(selectionFollowing: boolean, galaxyFollowing: boolean, closeActive: boolean): void {

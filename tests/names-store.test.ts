@@ -98,7 +98,7 @@ describe('save format and names store', () => {
     expect(Object.keys(OPTIONS).sort()).toEqual(universeKeys.slice().sort())
   })
 
-  test('the fingerprint is the two short goldens joined', () => {
-    expect(SIM_FINGERPRINT).toBe('8aaa01fba91ad467.d3756da04c0e22ac')
+  test('the fingerprint is the default golden', () => {
+    expect(SIM_FINGERPRINT).toBe('8aaa01fba91ad467')
   })
 })

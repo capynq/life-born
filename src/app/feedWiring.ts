@@ -12,7 +12,6 @@ import type { FeedWiringPort } from './ports'
 export interface FeedWiringDeps {
   ui: HTMLElement
   storage: KeyValueStorage
-  cosmos: boolean
   display: ToastDisplay
   world: FeedWorld
   port: FeedWiringPort
@@ -46,7 +45,7 @@ export class FeedWiring {
     this.feed = new EventFeed(deps.ui, deps.storage, deps.world, (entry) => {
       port.focus(entry)
     })
-    this.policy = new ToastPolicy(deps.cosmos)
+    this.policy = new ToastPolicy()
     this.planets = new PlanetToasts(deps.storage)
     this.overlays = new OverlayToasts(deps.storage)
     this.records = new RecordIntake({ feed: this.feed, world: deps.world, toasts: this.toasts, isBookmarked: deps.isBookmarked, isPlanetSaved: deps.isPlanetSaved, followBookmarks: deps.followBookmarks, flushStories: () => port.flushStories() })

@@ -10,7 +10,7 @@ export function promptEnrich(region: Region, x: number, y: number, mass: number)
   }
   const ledger = metalLedger(region)
   ledger.made.prompt += metal
-  const blown = windShare(region) * metal
+  const blown = windShare() * metal
   ledger.escaped += blown
   const rest = metal - blown
   const near = nearbyDust(region, x, y, METALS.depositReach, METALS.depositCount)

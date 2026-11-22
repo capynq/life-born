@@ -6,7 +6,7 @@ import { COOL_S } from '../src/render/opening'
 import { FATE_CHOICES } from '../src/ui/fate'
 import { FATE_HEADING, FATE_NOTE, fatePromise } from '../src/ui/fatePromise'
 import { SpeedControl } from '../src/ui/speed'
-import { BIG_BANG, COSMOS_BIG_BANG, FIRST_STAR } from '../src/ui/titleCard'
+import { BIG_BANG, FIRST_STAR } from '../src/ui/titleCard'
 
 function skipWith(rate: number) {
   const sc = new SpeedControl(rate)
@@ -169,7 +169,6 @@ describe('bang look', () => {
 
   test('the Big Bang beats carry the contrast flag, and no other beat does', () => {
     expect(BIG_BANG.bang).toBe(true)
-    expect(COSMOS_BIG_BANG.bang).toBe(true)
     expect(FIRST_STAR.bang).toBeUndefined()
   })
 

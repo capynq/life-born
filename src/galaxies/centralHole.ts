@@ -20,12 +20,10 @@ export interface HoleGalaxy {
   radius: number
 }
 
-export type FullRule = 'vent' | 'decline'
-
 export interface CentralHoleFacts {
   mass: number
   stellarMass: number
-  full: false | FullRule
+  full: boolean
 }
 
 interface Candidate {
@@ -47,7 +45,7 @@ function nearer(a: Candidate, b: Candidate | undefined): boolean {
   return b === undefined || a.distance < b.distance || (a.distance === b.distance && a.id < b.id)
 }
 
-export function centralHoleFacts(source: HoleSource, galaxy: HoleGalaxy, stellarMass: number, rule: FullRule): CentralHoleFacts | undefined {
+export function centralHoleFacts(source: HoleSource, galaxy: HoleGalaxy, stellarMass: number): CentralHoleFacts | undefined {
   if (!(stellarMass > 0)) {
     return undefined
   }
@@ -74,5 +72,5 @@ export function centralHoleFacts(source: HoleSource, galaxy: HoleGalaxy, stellar
     }
   }
   const hole = member ?? near
-  return hole === undefined ? undefined : { mass: hole.mass, stellarMass, full: hole.state === HOLE_STATE.atCap ? rule : false }
+  return hole === undefined ? undefined : { mass: hole.mass, stellarMass, full: hole.state === HOLE_STATE.atCap }
 }

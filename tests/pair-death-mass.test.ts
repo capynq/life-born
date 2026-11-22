@@ -8,6 +8,7 @@ import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
 import { envelopeLedgerOf, stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
 import { Kind } from '../src/sim/bodies'
+import { remnantLedger } from '../src/features/remnantLimits'
 
 const RING = 20
 const RING_RADIUS = 55
@@ -62,7 +63,7 @@ describe('in the cosmos box, a pair death with the dust cap full conserves baryo
     const ledger = envelopeLedgerOf(scene.region)
     expect(ledger.zeroHeadroom).toBe(1)
     expect(ledger.deposited).toBeGreaterThan(10)
-    expect(scene.total()).toBeCloseTo(before, 9)
+    expect(scene.total() + remnantLedger(scene.region).escaped).toBeCloseTo(before, 9)
   }, 60_000)
 
   test('a pair white dwarf deposits its envelope and the pair body loses it', () => {

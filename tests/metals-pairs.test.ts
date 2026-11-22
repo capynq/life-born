@@ -5,7 +5,6 @@ import { accretionFeature } from '../src/features/accretion'
 import { attachPair, BINARY_COMPONENT, binariesFeature, type PairRecord } from '../src/features/binaries'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
-import { GALAXY_A_ID } from '../src/features/galaxyA'
 import { bodyTotal, ledgerTotal, madeTotal, metalLedger, metalsFeature, type MetalChannel } from '../src/features/metals'
 import { envelopeLedgerOf, stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
@@ -18,7 +17,6 @@ const RING_RADIUS = 55
 
 interface Scene {
   cosmos: boolean
-  a: boolean
   cap: number
   ring: boolean
 }
@@ -34,9 +32,6 @@ function sceneRegion(scene: Scene): { region: Region; metalAtStart: () => number
   region.state<DustCapState>('dustCap', () => ({ cap: 0, maxCap: LIMITS.maxDust, collisions: 0 })).cap = scene.cap
   if (scene.cosmos) {
     region.cosmic = { hubble: () => 0, scale: () => 1, settle: () => {}, period: () => ({ size: 1e6, lowX: 0, lowY: 0 }) }
-  }
-  if (scene.a) {
-    region.featureState[GALAXY_A_ID] = true
   }
   if (scene.ring) {
     for (let k = 0; k < RING; k++) {
@@ -87,14 +82,14 @@ function pairSupernova(scene: Scene): { region: Region; start: number } {
 
 describe('the metals tracer balances on every pair death path', () => {
   test('galaxy A pair supernova with the dust cap full: deposit and wind', () => {
-    const { region, start } = pairSupernova({ cosmos: true, a: true, cap: 0, ring: true })
+    const { region, start } = pairSupernova({ cosmos: true, cap: 0, ring: true })
     expect(envelopeLedgerOf(region).deposited).toBeGreaterThan(1)
     expect(metalLedger(region).escaped).toBeGreaterThan(0)
     expectBalanced(region, start, 'cc')
   }, 60_000)
 
   test('a pair supernova with nowhere to put its envelope owes it, and the drain later carries it out at the body Z', () => {
-    const { region, start } = pairSupernova({ cosmos: true, a: false, cap: 0, ring: false })
+    const { region, start } = pairSupernova({ cosmos: true, cap: 0, ring: false })
     const owedAtDeath = region.component<PairRecord>(BINARY_COMPONENT).get(region.bodies.id[0])?.owed ?? 0
     expect(owedAtDeath).toBeGreaterThan(1)
     region.state<DustCapState>('dustCap', () => ({ cap: 0, maxCap: LIMITS.maxDust, collisions: 0 })).cap = 1000
@@ -113,7 +108,7 @@ describe('the metals tracer balances on every pair death path', () => {
   }, 60_000)
 
   test('a pair white dwarf with the dust cap full', () => {
-    const { region, metalAtStart } = sceneRegion({ cosmos: true, a: false, cap: 0, ring: true })
+    const { region, metalAtStart } = sceneRegion({ cosmos: true, cap: 0, ring: true })
     const id = pairStar(region, 25, 'wide', 20, 5, 100)
     setFuel(region, id, 0.995)
     const start = metalAtStart()
@@ -127,7 +122,7 @@ describe('the metals tracer balances on every pair death path', () => {
   }, 60_000)
 
   test('a galaxy A binary Type Ia', () => {
-    const { region, metalAtStart } = sceneRegion({ cosmos: true, a: true, cap: 1000, ring: false })
+    const { region, metalAtStart } = sceneRegion({ cosmos: true, cap: 1000, ring: false })
     const id = pairStar(region, 8.5, 'close', 5.5, 3, 0.05)
     const record = region.component<PairRecord>(BINARY_COMPONENT).get(id)!
     record.deadA = true

@@ -1,19 +1,25 @@
-import { BANG } from '../../config'
 import { Kind } from '../../sim/bodies'
 import { defineFeature, type Feature } from '../../engine/feature'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
-import { scaledBang } from '../world'
-import { planBigBang, type BangPlan, type HaloParams } from './plan'
 
 export type Epoch = 'singularity' | 'inflation' | 'cosmos'
+
+export interface BangPlan {
+  tx: Float64Array
+  ty: Float64Array
+  vx: Float64Array
+  vy: Float64Array
+  kind: Uint8Array
+  mass: Float64Array
+}
 
 export type BangPlanner = (region: Region, count: number) => BangPlan
 
 export interface BangFeatureOptions {
-  inflationDuration?: number
+  inflationDuration: number
+  defaultCount: () => number
   id?: string
-  defaultCount?: () => number
 }
 
 interface Inflation {
@@ -41,14 +47,6 @@ function easeOutCubic(t: number): number {
 
 function bangState(region: Region): BangState {
   return region.state<BangState>('bang', () => ({ epoch: 'singularity', inflation: null }))
-}
-
-function haloParams(region: Region): HaloParams | undefined {
-  return region.installed.includes('halo') ? (region.featureState.halo as HaloParams) : undefined
-}
-
-function classicPlanner(region: Region, count: number): BangPlan {
-  return planBigBang(region.rng, count, region.config.G, haloParams(region))
 }
 
 export function bangEpoch(region: Region): Epoch {
@@ -138,9 +136,9 @@ function startBang(region: Region, planner: BangPlanner, duration: number, count
   region.markAccelDirty()
 }
 
-export function createBangFeature(planner: BangPlanner, options: BangFeatureOptions = {}): Feature {
-  const duration = options.inflationDuration ?? BANG.inflationDuration
-  const defaultCount = options.defaultCount ?? (() => scaledBang().initialDust)
+export function createBangFeature(planner: BangPlanner, options: BangFeatureOptions): Feature {
+  const duration = options.inflationDuration
+  const defaultCount = options.defaultCount
   return defineFeature({
     id: options.id ?? 'bang',
     systems: [inflationSystem(), settleSystem],
@@ -159,5 +157,3 @@ export function createBangFeature(planner: BangPlanner, options: BangFeatureOpti
     },
   })
 }
-
-export const bangFeature: Feature = createBangFeature(classicPlanner)

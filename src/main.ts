@@ -99,18 +99,15 @@ function start(plan: BootPlan, env: StartEnv): void {
     client.command({ type: 'bang' })
   }
 
-  const cosmos = true
   const canvas = requireCanvas('view')
   const presenter = new Presenter(canvas)
   const scene = new SceneRenderer(1, 1, params.seed)
   scene.cloudLevel = nebulaeOf(loadSettings(storage))
   const camera = new Camera()
   const ui = requireElement('ui')
-  const hud = new Hud(ui, browserStorage(), params.debug, cosmos)
+  const hud = new Hud(ui, browserStorage(), params.debug)
   const tips = createTipLayer(ui)
-  if (hud.scaleElement !== null) {
-    attachElementTip(tips, hud.scaleElement)
-  }
+  attachElementTip(tips, hud.scaleElement)
   const controls = new ControlBar(
     ui,
     (action) => {
@@ -131,7 +128,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   const fate = options.fate
   const opening = new Opening({
     ui,
-    cosmos,
     fate,
     seed: params.seed,
     reducedMotion: reducedMotion(),
@@ -161,7 +157,6 @@ function start(plan: BootPlan, env: StartEnv): void {
       onOpen: () => runPause.hold(),
       onClose: () => runPause.release(),
     },
-    cosmos,
   )
 
   const naming = new Naming(seed, storage, `lifeborn.names.${universeKey(seed, options)}`, plan.kind === 'resume' ? plan.record.page.names : undefined, {
@@ -185,7 +180,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const names = naming.book
   const onboarding = new Onboarding(storage)
   const milestones = new Milestones((kind) => {
-    const messages = firstLightLines(kind, cosmos)
+    const messages = firstLightLines(kind)
     if (messages.length > 0) {
       toasts.push(messages, opening.flyToMark)
     } else {
@@ -209,7 +204,6 @@ function start(plan: BootPlan, env: StartEnv): void {
     ui,
     storage,
     universe: universeKey(seed, options),
-    bhRule: 'vent',
     haloPairs: plan.kind === 'resume' ? plan.record.page.haloPairs : undefined,
     heartTitles: plan.kind === 'resume' ? plan.record.page.heartTitles : undefined,
     port: {
@@ -230,7 +224,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId), slotOfStar: (starId, index) => lookup.slotOfStar(starId, index) } })
   const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null), (id) => lookup.systemIdOfBody(id))
   savedBook.importState(plan.kind === 'resume' ? plan.record.page.saved : undefined)
-  const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.successorOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
+  const feedWiring = new FeedWiring({ ui, storage, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.successorOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
   const feed = feedWiring.feed
   const toasts = feedWiring.toasts
   const lateStory = new LateStory({ log: feed.log, toasts, cards: titleCard, restored: plan.kind === 'resume' ? plan.record.page.lateStory : undefined })
@@ -387,7 +381,6 @@ function start(plan: BootPlan, env: StartEnv): void {
   const loop = new FrameLoop(
     {
       canvas,
-      cosmos,
       params,
       client,
       intake,

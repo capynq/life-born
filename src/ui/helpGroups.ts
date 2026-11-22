@@ -16,9 +16,8 @@ export type HelpGroupId = keyof typeof HELP_GROUP_TITLES
 
 export type HelpGroupState = Record<string, boolean>
 
-export function helpGroupIds(cosmos: boolean): readonly HelpGroupId[] {
-  const controls = CONTROL_GROUPS.map((group) => group.id)
-  return cosmos ? [...controls, 'cosmos', 'legend'] : [...controls, 'legend']
+export function helpGroupIds(): readonly HelpGroupId[] {
+  return [...CONTROL_GROUPS.map((group) => group.id), 'cosmos', 'legend']
 }
 
 export function defaultHelpGroupState(ids: readonly string[]): HelpGroupState {

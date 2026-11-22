@@ -1,6 +1,6 @@
 import type { LiveGalaxy } from '../galaxies/measure'
 import type { MetalBands } from '../galaxies/metalBands'
-import type { CentralHoleFacts, FullRule } from '../galaxies/centralHole'
+import type { CentralHoleFacts } from '../galaxies/centralHole'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { ageAt, formatYears, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 import type { ChronicleEntry, ChronicleView } from '../galaxies/chronicle'
@@ -53,10 +53,7 @@ export interface HaloFacts {
   stellarMass: number
 }
 
-const FULL_NOTE: Record<FullRule, string> = {
-  vent: 'at its feeding limit, winds push gas out',
-  decline: 'at its feeding limit, refusing more gas',
-}
+const FULL_NOTE = 'at its feeding limit, winds push gas out'
 
 const MORPH_GLOSS: Partial<Record<string, string>> = {
   DISC: 'spinning, still making stars',
@@ -100,7 +97,7 @@ export function galaxyCardLines(
   }
   if (hole !== undefined && hole.stellarMass > 0) {
     const share = `SUPERMASSIVE BLACK HOLE · ${Math.min(100, Math.round((100 * hole.mass) / hole.stellarMass))}% of its stars`
-    lines.hole = hole.full === false ? share : `${share} · ${FULL_NOTE[hole.full]}`
+    lines.hole = hole.full ? `${share} · ${FULL_NOTE}` : share
   }
   if (outer !== undefined) {
     lines.halo = `${countOf(outer, 'STAR')} IN THE OUTER HALO`

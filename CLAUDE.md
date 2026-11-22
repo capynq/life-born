@@ -12,7 +12,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - Tests:
   - `bun test`: the full suite (174 files in a flat `tests/`, about 7–8 minutes).
   - `bun test tests/galaxy-outline.test.ts`: one file. Add `-t "name"` to filter by test name.
-  - `LONG_GOLDEN=1 bun test tests/default-universe-golden.test.ts tests/halos-off-golden.test.ts tests/galaxy-a-resume.test.ts`: also runs the 1,200-sim-second golden cases and the galaxy A save and resume check (about 50 s). Run them for any sim change.
+  - `LONG_GOLDEN=1 bun test tests/default-universe-golden.test.ts tests/galaxy-a-resume.test.ts`: also runs the 1,200-sim-second golden cases and the galaxy A save and resume check (about 50 s). Run them for any sim change.
 - `bun run build`
 - Scripts in `scripts/`, run with `bun run <name>`:
   - `tune`: headless multi-seed universe runs, configured by env vars such as `SEEDS=1..3`, `DURATION=600` and `DISABLE=feat1,feat2`. The env vars are parsed in `scripts/tune/env.ts`.
@@ -33,7 +33,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - **Dev hooks.** In dev builds `window.__lifeborn` exposes `setSpeed`, `simTime`, `frame`, `hud`, `galaxies`, `selectGalaxy`, `selectBody`, `cameraState`, `fieldShare` and more (`src/dev/hooks.ts`, wired in `src/app/devWiring.ts`; they are not in production builds). Read HUD numbers through these hooks or the DOM, not from screenshots: the pixel font is easy to misread.
 - **URL params** (`src/ui/params.ts`, `src/save/boot.ts`):
   - General: `seed`, `speed`, `autobang`, `debug`, `threads`, `resume=0`.
-  - Universe switches: `cosmos=0` (the legacy universe), `galaxy=a|classic` (galaxy model A is the default; `classic` is the older model, bit-identical; only inside the cosmos box), `fate=lambda|freeze|crunch|rip`, `halos`, `smbh`, `binaries`, `quasar`, `bhrule`, …
+  - Universe options: `fate=lambda|freeze|crunch|rip`, `scale`, `voids`, `spin`, `birthmass`, `envelope`, `world`. There is one universe, the cosmos box with galaxy model A; no param switches an older model back on.
   - Labs: `lab=bench|profile|gravity|stellar|systems|planets`, plus the pages `closeup-lab.html`, `planets-lab.html` and `render-bench.html`.
 
 ## Tasks
@@ -74,7 +74,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   4. `post` systems.
 - Constants live in `GAME_SIM` in `src/config.ts`: dt 1/30, G 3.3.
 - Behaviour comes in **features** (`defineFeature`, `src/engine/feature.ts`). A feature bundles systems (each with a phase, an order and an optional `rateHz`), forces, kinds, commands and settings.
-- `SimHost.createGameRegion` assembles two different feature lists: the cosmos one (the default, `COSMOS_BY_DEFAULT`) and the legacy one.
+- `createGameRegion` (`src/worker/gameRegion.ts`) assembles the cosmos feature list.
 - Bodies are struct-of-arrays typed columns (`src/sim/bodies.ts`). The `Kind` enum must match `CORE_KINDS` in `src/engine/kinds.ts`.
 - Gravity: `src/sim/autoGravity.ts` picks direct summation or Barnes-Hut; cosmos always uses the periodic tree.
 
@@ -82,7 +82,6 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - The universe is a periodic expanding box. Positions are physical, and stored velocities are peculiar velocities.
 - a(t) and H(t) are pure functions of `epochTime` (`src/features/fate.ts`).
 - Any distance or neighbour code must use the wrapped helpers: `wrapDelta` and `toNearestImage` in `src/sim/period.ts`, and `nearImage` in `src/render/period.ts` on the page.
-- `src/features/expansion.ts` belongs to the legacy universe only.
 
 **Halos and galaxies.**
 - Halos (`src/features/halos/*`) run in the sim. Bound dark-matter grains are absorbed into analytic NFW halos, which exert a field force and ship in `FrameData.halos`.
@@ -90,7 +89,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - `tracker.ts` runs a friends-of-friends pass about every 2 s of wall-clock time, with an "established" rule. A galaxy's uid is a page counter, and its name comes from `identityOf(worldSeed, anchorId)`.
   - `membership`, `binding`, `morphology`, `chronicle`, `forecast` and `heartLatch` build on that.
   - Galaxy identity is therefore not part of the deterministic sim and can depend on speed.
-- **Galaxy model A is the default** (`GALAXY_A` in `src/config.ts`, feature `src/features/galaxyA.ts`). `?galaxy=classic` gives the older model. Only the cosmos box reads it, so `?cosmos=0` ignores it.
+- **Galaxy model A is the only galaxy model** (`GALAXY_A` in `src/config.ts`; the A rules live in the features that read it).
 
 **Rendering.**
 - `SceneRenderer.draw` (`src/render/scene.ts`) writes palette colours with Bayer dithering into a low-res `Framebuffer`, using `ART_SCALE` 3.
@@ -108,16 +107,16 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 ## Determinism, goldens and saves
 
 - **The sim is deterministic.** All sim randomness goes through `src/sim/rng.ts` (`Rng`, `hash32`), seeded from the world seed. Never use `Math.random` or wall-clock time in sim code.
-- **Goldens pin the sim for development and tests.** `bodyStateHash` (`src/sim/stateHash.ts`) hashes 16 columns. `DEFAULT_GOLDEN` and `HALOS_OFF_GOLDEN` combine into `SIM_FINGERPRINT` (`src/save/format.ts`). More pins live in `default-universe-golden`, `golden-universe`, `names-events-golden`, `seed2-baseline` (with `tests/fixtures/seed2-checkpoints.json`), `determinism` and `resume-exact`.
+- **Goldens pin the sim for development and tests.** `bodyStateHash` (`src/sim/stateHash.ts`) hashes 16 columns. `DEFAULT_GOLDEN` is the `SIM_FINGERPRINT` (`src/save/format.ts`). More pins live in `default-universe-golden`, `names-events-golden`, `determinism` and `resume-exact`.
 - **A re-pin does not reset saves.** Each save records the `SIM_FINGERPRINT` and `RULES_VERSION` it was written under.
   - A save with the current fingerprint and rules version resumes strictly: a component mismatch is refused.
   - Any other save restores tolerantly (`src/engine/restoreTolerant.ts`): missing components start fresh, unknown components and commands are dropped, and the welcome card says it continues under the current rules.
   - Record upgrades for `RULES_VERSION` go in `migrations` (`src/save/format.ts`).
   - Adding or removing a component, a body column or a feature-state key, or changing a component's shape, bumps `RULES_VERSION`, even when no golden moves. `tests/save-components.test.ts` pins the component names and body columns of each feature list next to `RULES_VERSION`. A new body column must be optional in `Bodies.importState` with a default.
 - **Re-pins are deliberate.** Group result-changing work into one re-pin, and list every pin it moves.
-- **No behaviour switches.** New behaviour lands as the default, with no URL param and no code path that keeps the old behaviour. If it turns out bad, revert the commit (owner, 2026-11-22). Old switches are being removed (LB-94); until that lands, keep `?cosmos=0` bit-identical. Dev and test params (`seed`, `speed`, `debug`, `director`, `threads`, `resume`, labs) stay.
+- **No behaviour switches.** New behaviour lands as the default, with no URL param and no code path that keeps the old behaviour. If it turns out bad, revert the commit (owner, 2026-11-22). Dev and test params (`seed`, `speed`, `debug`, `director`, `threads`, `resume`, labs) stay.
 - **Save files.** A universe is shared as a file (`src/save/universeFile.ts`, Settings or the welcome card). Share links are gone.
-- **Pre-flip saves move to galaxy A.** `RULES_VERSION` 2: `migrations[1]` maps a rules-1 (or unversioned) record's galaxy `classic` to `a`, and its key stays the same. A classic save made after the flip keeps galaxy `classic`.
+- **Removed switches and saves.** `RULES_VERSION` 6 (`migrations[5]`) drops the removed options (`galaxy` classic becomes `a`, `binaries` off becomes on, any `bhRule` becomes the vent rule, `halos`, `smbh` and `quasar` are dropped). `universeKey` still hashes the removed fields at their defaults, so the default universe's key does not change (`tests/universe-key-frozen.test.ts`). A save made in the legacy universe (`cosmos` false) is not resumed: boot shows a notice and starts fresh.
 - **Old saves must keep loading.** `tests/fixtures/save-f4c5694.v8.gz` (10 game-s, no stars) and `tests/fixtures/save-0d09c47.v8.gz` (600 game-s, with stars, planet systems, names and saved bodies, made by `scripts/make-save-fixture.ts`) stand for older saves: never regenerate either. `tests/save-tolerant.test.ts` loads and steps both on every build.
 - **Determinism is for development and tests.** The live game may depend on where the player looks when that buys gameplay or speed, but every such path needs a deterministic test mode that the goldens use.
 - **Determinism holds within one JavaScript engine.** Bun (JavaScriptCore) and Chrome (V8) round `Math.exp`, `pow`, `sin`, `cos` and `log` differently in the last bits, so the same seed drifts apart between bun and a browser, or between browsers. The goldens pin bun. To compare a headless run with the page, use the same engine, or compare only early steps.

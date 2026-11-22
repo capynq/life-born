@@ -2,7 +2,6 @@ import { GALAXY_A } from '../../config'
 import type { Region } from '../../engine/region'
 import { Kind } from '../../sim/bodies'
 import { wrapDelta } from '../../sim/period'
-import { galaxyA } from '../galaxyA'
 import { haloRecords } from '../halos/model'
 import { METALS, metalLedger, metalsOn, type MetalChannel } from './state'
 
@@ -78,8 +77,8 @@ export function noteLost(region: Region, mass: number, z: number): void {
   metalLedger(region).lost += mass * z
 }
 
-export function windShare(region: Region): number {
-  return galaxyA(region) ? GALAXY_A.wind : 0
+export function windShare(): number {
+  return GALAXY_A.wind
 }
 
 /* Ejecta of mass `ejected` left the source: the grains from `from` carry the ejecta composition, `blown` of it left the box as galaxy A's wind, the yield is counted, and ejectaShare of the fresh yield moves onto the older gas nearby. */

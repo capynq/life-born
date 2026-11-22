@@ -1,7 +1,6 @@
 import type { Region } from '../../src/engine/region'
 import { dustCap, dustCount } from '../../src/features/dustCap'
-import { scaledCosmic } from '../../src/features/world'
-import { capActive, capState } from '../../src/features/blackHoleJets'
+import { COSMIC, COSMOS } from '../../src/config'
 import { enclosedFraction, HALOS_FEATURE_ID, haloRecords, type HaloRecord } from '../../src/features/halos/model'
 import { type StarLedger } from '../../src/features/starLedger'
 import { Kind } from '../../src/sim/bodies'
@@ -226,28 +225,21 @@ export function boundMassOf(region: Region): number {
   return haloRecords(region).reduce((sum, rec) => sum + rec.M, 0)
 }
 
-export function ventedOf(region: Region): number {
-  return capActive(region) ? capState(region).ventedToVoid : 0
-}
-
 export function snapshotOf(region: Region): Snapshot {
   const found = haloCatalog(region)
   const galaxy = galaxyStats(region, found, [Kind.Star])
   const stellarGalaxy = galaxyStats(region, found, STELLAR_KINDS)
-  const inflow = region.featureState.inflow as { inflowMass: number } | undefined
   const dmTotal = countKind(region, Kind.DarkMatter) + absorbedGrains(region)
   const dmMembers = found.reduce((sum, h) => sum + h.count, 0)
   return {
     halos: found,
     bound: boundMassOf(region),
-    vented: ventedOf(region),
     stars: countKind(region, Kind.Star),
     whiteDwarfs: countKind(region, Kind.WhiteDwarf),
     neutronStars: countKind(region, Kind.NeutronStar),
     stellar: STELLAR_KINDS.reduce((sum, kind) => sum + countKind(region, kind), 0),
     dust: dustCount(region),
     cap: dustCap(region),
-    inflowMass: inflow?.inflowMass ?? 0,
     bodies: region.bodies.count,
     largestGalaxy: galaxy.largest,
     starsInHalos: galaxy.inHalos,
@@ -279,13 +271,12 @@ export function expectedStars(r: SeedResult): number {
 }
 
 export function initialMass(): number {
-  const cosmic = scaledCosmic()
-  return cosmic.dmCount * cosmic.dmMass + cosmic.gasCount * cosmic.gasMass
+  return COSMOS.dmCount * COSMOS.dmMass + COSMOS.gasCount * COSMIC.gasMass
 }
 
 export function massResidual(s: Snapshot): number {
-  const total = s.masses.dust + s.masses.star + s.masses.bh + s.masses.compact + s.masses.dm + s.bound + s.vented
-  return total - (initialMass() + s.inflowMass)
+  const total = s.masses.dust + s.masses.star + s.masses.bh + s.masses.compact + s.masses.dm + s.bound
+  return total - initialMass()
 }
 
 function nearestSnapshot(snapshots: Map<number, Snapshot>, t: number): Clump[] {

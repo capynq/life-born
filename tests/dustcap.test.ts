@@ -21,6 +21,7 @@ import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
 import type { FrameData } from '../src/worker/protocol'
 import { SimHost } from '../src/worker/simHost'
+import { noWindHooks } from './mass-ledger'
 
 const FRAME_MS = 1000 / 60
 const EJECTA_SPEED = DUST_CAP.ejectaSpeed
@@ -139,6 +140,8 @@ describe('dust cap ejecta', () => {
 })
 
 describe('star-star collisions', () => {
+  noWindHooks()
+
   let savedHitScale = 1
   beforeEach(() => {
     savedHitScale = ACCRETION.starHitScale

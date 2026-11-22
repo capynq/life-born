@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-import { ACCRETION, BINARY, COOLING, DUST_CAP, GAME_SIM, GRAVITY, HALOS, PLANET_SYSTEMS, SMBH, STAR_GROWTH, STELLAR, WORLD } from '../src/config'
+import { ACCRETION, COOLING, DUST_CAP, GAME_SIM, PLANET_SYSTEMS, STAR_GROWTH, STELLAR, WORLD } from '../src/config'
 import { formatCheckpointLine, formatProfile, runProfile } from '../src/bench/profileRun'
 import { applyMatterEnv } from './matterEnv'
 
@@ -31,19 +31,8 @@ const DONE_TITLE = 'profile-done'
 const FAILED_TITLE = 'profile-failed'
 const WAIT_MS = 15 * 60 * 1000
 
-if (process.env.BLOCK === '1') {
-  Object.assign(GRAVITY, {
-    blockSteps: true,
-    eta: Number(process.env.ETA ?? GRAVITY.eta),
-    maxRung: Number(process.env.MAXR ?? GRAVITY.maxRung),
-    speedEta: Number(process.env.SPEED_ETA ?? GRAVITY.speedEta),
-  })
-}
 if (process.env.PLANET_SYSTEMS === '0') {
   Object.assign(PLANET_SYSTEMS, { enabled: false })
-}
-if (process.env.BINARIES === '1' || process.env.BINARIES === '0') {
-  Object.assign(BINARY, { enabled: process.env.BINARIES === '1' })
 }
 override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')
 if (process.env.KEEP_BIRTH === '1' || process.env.KEEP_BIRTH === '0') {
@@ -51,21 +40,6 @@ if (process.env.KEEP_BIRTH === '1' || process.env.KEEP_BIRTH === '0') {
 }
 if (process.env.ENVELOPE_ESCAPES === '1' || process.env.ENVELOPE_ESCAPES === '0') {
   Object.assign(STELLAR, { envelopeEscapes: process.env.ENVELOPE_ESCAPES === '1' })
-}
-if (process.env.COMPACT_ACCRETES === '0') {
-  Object.assign(STAR_GROWTH, { compactAccretes: false })
-}
-if (process.env.HALOS === '1') {
-  Object.assign(HALOS, { enabled: true })
-}
-if (process.env.SMBH === '1' || process.env.SMBH === '0') {
-  Object.assign(SMBH, { enabled: process.env.SMBH === '1' })
-}
-if (process.env.SMBH_RULE !== undefined) {
-  if (process.env.SMBH_RULE !== 'vent' && process.env.SMBH_RULE !== 'decline' && process.env.SMBH_RULE !== 'feedback') {
-    throw new Error(`SMBH_RULE must be vent, decline or feedback, got ${process.env.SMBH_RULE}`)
-  }
-  Object.assign(SMBH, { fullRule: process.env.SMBH_RULE })
 }
 if (useBun) {
   override('STAR_STICK', ACCRETION, 'starStick')

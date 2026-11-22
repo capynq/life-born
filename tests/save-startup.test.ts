@@ -100,7 +100,7 @@ describe('saves written while the switches existed', () => {
   const REMAINING = ['envelopeEscapes', 'fate', 'keepBirthMass', 'scale', 'spin', 'voidContrast']
 
   test('a pre-flip classic save resumes under its old key with only the options that remain', () => {
-    for (const rules of [undefined, 1, 2, 3, 4]) {
+    for (const rules of [undefined, 1, 2, 3, 4, 5]) {
       const upgraded = upgradeRecord(oldSave(rules, oldOptions()))
       expect(keysOf(upgraded.record.options)).toEqual(REMAINING)
       expect(upgraded.record.key).toBe(OLD_KEY)
@@ -115,15 +115,18 @@ describe('saves written while the switches existed', () => {
 
   test('a save made with a removed switch off its default takes the key of the options that remain', () => {
     const base = configUniverseDefaults()
-    for (const extra of [{ halos: true }, { smbh: false }, { binaries: false }, { quasar: true }, { bhRule: 'decline' }, { galaxy: 'classic' }]) {
-      const upgraded = upgradeRecord(oldSave(4, oldOptions(extra), '2.c00000000')).record
-      expect(keysOf(upgraded.options)).toEqual(REMAINING)
-      expect(upgraded.key).toBe(universeKey(2, base))
+    for (const rules of [4, 5]) {
+      for (const extra of [{ halos: true }, { smbh: false }, { binaries: false }, { quasar: true }, { bhRule: 'decline' }, { galaxy: 'classic' }]) {
+        const upgraded = upgradeRecord(oldSave(rules, oldOptions(extra), '2.c00000000')).record
+        expect(keysOf(upgraded.options)).toEqual(REMAINING)
+        expect(upgraded.key).toBe(universeKey(2, base))
+      }
     }
   })
 
   test('a default save keeps its stored key', () => {
     expect(upgradeRecord(oldSave(4, oldOptions({ galaxy: 'a' }))).record.key).toBe(OLD_KEY)
+    expect(upgradeRecord(oldSave(5, oldOptions({ galaxy: 'a' }))).record.key).toBe(OLD_KEY)
   })
 })
 

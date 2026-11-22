@@ -26,11 +26,9 @@ describe('galaxy card halo lines', () => {
     expect(lines.hole).toBe('SUPERMASSIVE BLACK HOLE · 19% of its stars')
   })
 
-  test('a full hole adds a note matching the rule it runs under', () => {
-    const vent = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, { mass: 150, stellarMass: 800, full: 'vent' })
-    expect(vent.hole).toBe('SUPERMASSIVE BLACK HOLE · 19% of its stars · at its feeding limit, winds push gas out')
-    const decline = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, { mass: 150, stellarMass: 800, full: 'decline' })
-    expect(decline.hole).toBe('SUPERMASSIVE BLACK HOLE · 19% of its stars · at its feeding limit, refusing more gas')
+  test('a full hole adds a note that winds push gas out', () => {
+    const lines = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, { mass: 150, stellarMass: 800, full: true })
+    expect(lines.hole).toBe('SUPERMASSIVE BLACK HOLE · 19% of its stars · at its feeding limit, winds push gas out')
   })
 
   test('a halo with no central hole shows the dark line and no hole line', () => {

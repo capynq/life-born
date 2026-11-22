@@ -1,5 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, EXPANSION, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PRESSURE, STAR_FORMATION, STELLAR } from '../../src/config'
-import { scaledCosmic } from '../../src/features/world'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, COSMOS, DUST_CAP, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PRESSURE, STAR_FORMATION, STELLAR } from '../../src/config'
 import { type EaterClass, type Source } from '../../src/features/blackHoleJets'
 import { Kind } from '../../src/sim/bodies'
 import { SIM_SECONDS, RES } from './env'
@@ -97,7 +96,6 @@ export function formatSeed(r: SeedResult): string {
     `stars-in-halos@${SIM_SECONDS} ${r.end.starsInHalos.toFixed(3)}`,
     `cap@${SIM_SECONDS} ${r.end.cap}`,
     `dust@${SIM_SECONDS} ${r.end.dust}`,
-    `inflow-mass@${SIM_SECONDS} ${r.end.inflowMass.toFixed(1)}`,
     `bodies@${SIM_SECONDS} ${r.end.bodies}`,
     `${r.stepMs.toFixed(3)} ms/step`,
   ].join('  ')
@@ -106,17 +104,15 @@ export function formatSeed(r: SeedResult): string {
 export function knobSummary(): string {
   return [
     `stellar ${STELLAR.enabled ? 'on' : 'off'} tau ${STELLAR.tauRef} massRef ${STELLAR.massRef} exp ${STELLAR.exponent} minLife ${STELLAR.minLifetime} giant ${STELLAR.giantFrom} wdMax ${STELLAR.wdMax} nsMax ${STELLAR.nsMax} bhFrac ${STELLAR.bhFraction} nebula ${STELLAR.nebulaSpeed} sn ${STELLAR.supernovaSpeed} rateHz ${STELLAR.rateHz}`,
-    `res ${RES}  dark-matter ${scaledCosmic().dmCount} x ${COSMIC.dmMass}  gas ${scaledCosmic().gasCount} x ${COSMIC.gasMass}  mass-total ${initialMass().toFixed(1)}  maxDust ${LIMITS.maxDust} maxBodies ${LIMITS.maxBodies}  ejecta ${DUST_CAP.ejectaMinMass}-${DUST_CAP.ejectaMaxMass}  inflow ${INFLOW.baseRate}/s parcel ${COSMIC.gasMass}  imf-min ${STAR_FORMATION.imfMinMass}`,
-    `cosmic lambda[${COSMIC.minWavelength},${COSMIC.maxWavelength}] spectral ${COSMIC.spectralIndex} disp ${COSMIC.displacementRms} hubble ${COSMIC.hubbleFraction}`,
-    `expansion lambda ${EXPANSION.lambda}`,
+    `res ${RES}  dark-matter ${COSMOS.dmCount} x ${COSMOS.dmMass}  gas ${COSMOS.gasCount} x ${COSMIC.gasMass}  mass-total ${initialMass().toFixed(1)}  maxDust ${LIMITS.maxDust} maxBodies ${LIMITS.maxBodies}  ejecta ${DUST_CAP.ejectaMinMass}-${DUST_CAP.ejectaMaxMass}  parcel ${COSMIC.gasMass}  imf-min ${STAR_FORMATION.imfMinMass}`,
     `cap growth ${DUST_CAP.growth} ejecta floor ${DUST_CAP.ejectaSpeed} escape ${DUST_CAP.ejectaEscapeFactor}`,
     `starHitScale ${ACCRETION.starHitScale} starStick ${ACCRETION.starStick} settle ${ACCRETION.settleStart}-${ACCRETION.settleEnd} oldHit ${ACCRETION.oldHitFactor}`,
     `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale} formMass ${BLACK_HOLE.formationMass} retain ${BLACK_HOLE.retain} jetSpeed ${BLACK_HOLE.jetSpeedFactor} jetSpread ${BLACK_HOLE.jetSpread} jetPrecess ${BLACK_HOLE.jetPrecess}`,
     `star-formation minDark ${STAR_FORMATION.minDarkMass} darkRadius ${STAR_FORMATION.darkRadius}`,
     `cooling minDark ${COOLING.minDarkMass} rateHz ${COOLING.rateHz} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
     `solver theta ${GAME_SIM.theta}`,
-    `inflow mode ${INFLOW.mode} speed ${INFLOW.speedMode} baseRate ${INFLOW.baseRate} targets ${INFLOW.targets} haloDistance ${INFLOW.haloDistance} bound ${INFLOW.boundFactor} spin ${INFLOW.spinFactor}`,
-    `gas ${COSMIC.gasCount} dust-dust ${ACCRETION.dustDust} cooling ${COOLING.mode} cell ${COOLING.cell} gridRate ${COOLING.gridRate}`,
+    `bound ${INFLOW.boundFactor} spin ${INFLOW.spinFactor}`,
+    `gas ${COSMOS.gasCount} dust-dust ${ACCRETION.dustDust} cooling ${COOLING.mode} cell ${COOLING.cell} gridRate ${COOLING.gridRate}`,
     `feedback radius ${FEEDBACK.radius} age ${FEEDBACK.age}`,
     `star-formation ${STAR_FORMATION.mode} gridDensity ${STAR_FORMATION.gridDensity} efficiency ${STAR_FORMATION.efficiency} timescale ${STAR_FORMATION.timescale} maxDisp ${STAR_FORMATION.maxDispersion} maxStar ${STAR_FORMATION.maxStarMass} gather ${STAR_FORMATION.gatherRadius} jeans ${STAR_FORMATION.jeansFactor}`,
     `pressure soundSpeed ${PRESSURE.soundSpeed} cell ${PRESSURE.cell} hii soundSpeed ${PRESSURE.hiiSoundSpeed} radius ${PRESSURE.hiiRadius} maxAge ${PRESSURE.hiiMaxAge}`,
@@ -145,14 +141,14 @@ export function ledgerLine(r: SeedResult): string {
     `bh-outflow -${l.holeOutflowParcels} (${l.holeOutflowMass.toFixed(1)})`,
     `other -${l.otherRemovals}`,
     `deaths -${deathCount(l)} (wd ${l.deathWhiteDwarf} ns ${l.deathNeutronStar} bh ${l.deathBlackHole}) ejecta ${l.deathEjectaMass.toFixed(1)} joined ${l.deathJoinedMass.toFixed(1)} supernovae ${l.supernovae} first-sn ${l.firstSupernovaTime.toFixed(2)} reignitions ${l.reignitions}`,
-    `stellar-holes ${l.stellarHoles} (${l.stellarHoleMass.toFixed(1)}) hole-residual ${(r.end.masses.bh - ((r.snapshots.get(0)?.masses.bh ?? 0) + l.holeFormedMass + l.stellarHoleMass + l.blackHoleAbsorbedMass + l.holeSwallowedDustMass + l.holeSwallowedOtherMass - l.holeOutflowMass - r.end.vented)).toFixed(6)}`,
+    `stellar-holes ${l.stellarHoles} (${l.stellarHoleMass.toFixed(1)}) hole-residual ${(r.end.masses.bh - ((r.snapshots.get(0)?.masses.bh ?? 0) + l.holeFormedMass + l.stellarHoleMass + l.blackHoleAbsorbedMass + l.holeSwallowedDustMass + l.holeSwallowedOtherMass - l.holeOutflowMass)).toFixed(6)}`,
     `expected ${expected}`,
     `stars@${SIM_SECONDS} ${r.end.stars}`,
     `remnants@${SIM_SECONDS} wd ${r.end.whiteDwarfs} ns ${r.end.neutronStars}`,
     `residual ${r.end.stars - expected}`,
     `bh-absorbed-mass ${l.blackHoleAbsorbedMass.toFixed(1)}`,
     `bh count ${h.count} mass ${h.mass.toFixed(1)} largest ${h.largest.toFixed(1)} largest-in-top-halo ${h.atLargestHalo ?? 'n/a'}`,
-    `mass dust ${m.dust.toFixed(1)} star ${m.star.toFixed(1)} bh ${m.bh.toFixed(1)} dm ${m.dm.toFixed(1)} inflow ${r.end.inflowMass.toFixed(1)} residual ${massRes.toFixed(6)}`,
+    `mass dust ${m.dust.toFixed(1)} star ${m.star.toFixed(1)} bh ${m.bh.toFixed(1)} dm ${m.dm.toFixed(1)} residual ${massRes.toFixed(6)}`,
   ].join('  ')
 }
 
@@ -173,14 +169,10 @@ export function capLines(r: SeedResult): string[] {
   }
   const sources = Object.keys(c.ventBy) as Source[]
   const classes = Object.keys(c.eatenBy) as EaterClass[]
-  const refusedCount = Object.values(c.refusedBy).reduce((sum, t) => sum + t.count, 0)
-  const refusedMass = Object.values(c.refusedBy).reduce((sum, t) => sum + t.mass, 0)
   const eatenCount = classes.reduce((sum, k) => sum + c.eatenBy[k].count, 0)
-  const starMass = r.end.masses.star
   const lines = [
-    `seed ${r.seed} vent-split total ${fmt(c.ventedToVoid)} x-star-mass ${fmt(c.ventedToVoid / starMass)} by-source ${sources.map((k) => `${k} ${fmt(c.ventBy[k])}`).join(' ')}`,
+    `seed ${r.seed} vent-split by-source ${sources.map((k) => `${k} ${fmt(c.ventBy[k])}`).join(' ')}`,
     `seed ${r.seed} eaten-split total ${eatenCount} vs ledger ${r.ledger.blackHoleAbsorbed} by-class ${classes.map((k) => `${k} ${c.eatenBy[k].count} (${fmt(c.eatenBy[k].mass)})`).join(' ')}`,
-    `seed ${r.seed} refusals ${refusedCount} (${fmt(refusedCount / SIM_SECONDS)}/sim-s) bodies ${c.refusedIds.size} mass ${fmt(refusedMass)} excess-max ${fmt(c.excessMax)} by-class ${(Object.keys(c.refusedBy) as Array<keyof typeof c.refusedBy>).map((k) => `${k} ${c.refusedBy[k].count}`).join(' ')}`,
   ]
   for (const [t, s] of r.haloSamples) {
     const p = s.probe

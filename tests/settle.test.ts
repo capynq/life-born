@@ -6,6 +6,7 @@ import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
 import { createGameRegion } from '../src/worker/simHost'
 import { Kind, radiusFor, type Bodies } from '../src/sim/bodies'
+import { noWindHooks } from './mass-ledger'
 
 const DEFAULTS = {
   settleStart: ACCRETION.settleStart,
@@ -76,6 +77,8 @@ describe('starContactScale', () => {
 })
 
 describe('star-star contact', () => {
+  noWindHooks()
+
   test('two old stars pass through each other with mass and momentum unchanged', () => {
     setSettle(0.1)
     const pair = starPair([200, 200], contactDistance())

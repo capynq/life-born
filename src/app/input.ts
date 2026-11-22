@@ -32,7 +32,7 @@ export interface InputDeps {
   lookup: Pick<WorldLookup, 'hostSpecOf'>
   markers: Pick<Markers, 'pickDrawn'>
   opening: Pick<Opening, 'singularityDistance'>
-  bangFx: Pick<BangFx, 'cancelDolly' | 'press'>
+  bangFx: Pick<BangFx, 'press'>
   onboarding: Pick<Onboarding, 'notify'>
   toasts: ToastSink
   help: Pick<HelpOverlay, 'isOpen'>
@@ -91,8 +91,7 @@ export class Input {
   }
 
   dispatch(action: Action): void {
-    const { bangFx, help, actions } = this.d
-    bangFx.cancelDolly()
+    const { help, actions } = this.d
     if (help.isOpen && !allowedWhileHelp(action)) {
       return
     }
@@ -100,9 +99,8 @@ export class Input {
   }
 
   zoomBy(ax: number, ay: number, factor: number): void {
-    const { cam, bangFx, closeUp, onboarding } = this.d
+    const { cam, closeUp, onboarding } = this.d
     cam.userCancel()
-    bangFx.cancelDolly()
     closeUp.zoomBy(ax, ay, factor)
     onboarding.notify('zoomed', this.d.now())
   }
@@ -128,12 +126,11 @@ export class Input {
   }
 
   private pan(dx: number, dy: number): void {
-    const { closeUp, bangFx, cam, camera, selector, onboarding } = this.d
+    const { closeUp, cam, camera, selector, onboarding } = this.d
     if (closeUp.inLock()) {
       closeUp.turnBy(dx)
       return
     }
-    bangFx.cancelDolly()
     cam.cancelMotion()
     camera.panBy(dx, dy)
     selector.stopFollowing('pan')
@@ -143,7 +140,6 @@ export class Input {
 
   private click(ax: number, ay: number, touch: boolean): void {
     const { bangFx, cam, client, opening, markers, intake, selector, toasts, onboarding, now } = this.d
-    bangFx.cancelDolly()
     if (cam.job !== null) {
       cam.userCancel()
     }
@@ -171,8 +167,7 @@ export class Input {
   }
 
   private doubleClick(ax: number, ay: number, touch: boolean): void {
-    const { bangFx, cam, client, markers, intake, selector, closeUp } = this.d
-    bangFx.cancelDolly()
+    const { cam, client, markers, intake, selector, closeUp } = this.d
     if (cam.job !== null) {
       cam.userCancel()
     }

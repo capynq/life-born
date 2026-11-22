@@ -42,14 +42,12 @@ export interface Clump {
 export interface Snapshot {
   halos: Clump[]
   bound: number
-  vented: number
   stars: number
   whiteDwarfs: number
   neutronStars: number
   stellar: number
   dust: number
   cap: number
-  inflowMass: number
   bodies: number
   largestGalaxy: number
   starsInHalos: number

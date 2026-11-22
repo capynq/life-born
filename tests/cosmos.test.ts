@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { COSMOS, DISCS, GAME_SIM, PRESSURE } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
-import { QUASAR_ID } from '../src/features/blackHoleJets'
 import { collisionsFeature } from '../src/features/collisions'
 import { coolingSystem } from '../src/features/cooling'
 import { coolLimit, cosmicHubble, cosmicScale, cosmosFeature, cosmosState, drawModes, feedState, planPeriodicCosmos } from '../src/features/cosmos'
@@ -501,7 +500,6 @@ describe('the cosmos universe', () => {
     expect(region.installed).toContain('smbh')
     expect(region.installed).not.toContain('expansion')
     expect(region.installed).not.toContain('inflow')
-    expect(region.featureState[QUASAR_ID]).toBe(true)
     host.handle({ type: 'command', command: { type: 'bang' } })
     for (let s = 0; s < 60; s++) {
       region.step()

@@ -83,13 +83,12 @@ describe('nextFocusIndex', () => {
 })
 
 describe('help groups', () => {
-  test('controls split into five task groups, then legend; cosmos goes between them when on', () => {
-    expect(helpGroupIds(false)).toEqual(['move', 'select', 'time', 'planets', 'view', 'legend'])
-    expect(helpGroupIds(true)).toEqual(['move', 'select', 'time', 'planets', 'view', 'cosmos', 'legend'])
+  test('controls split into five task groups, then cosmos, then legend', () => {
+    expect(helpGroupIds()).toEqual(['move', 'select', 'time', 'planets', 'view', 'cosmos', 'legend'])
   })
 
   test('every group has a header title', () => {
-    for (const id of helpGroupIds(true)) {
+    for (const id of helpGroupIds()) {
       expect(HELP_GROUP_TITLES[id].length).toBeGreaterThan(0)
     }
     expect(HELP_GROUP_TITLES.select).toBe('SELECTING & FOLLOWING')
@@ -103,7 +102,7 @@ describe('help groups', () => {
   })
 
   test('more than three groups start with only the first open', () => {
-    const state = defaultHelpGroupState(helpGroupIds(true))
+    const state = defaultHelpGroupState(helpGroupIds())
     expect(Object.values(state)[0]).toBe(true)
     expect(Object.values(state).slice(1).every((open) => open === false)).toBe(true)
   })

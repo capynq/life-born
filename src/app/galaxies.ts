@@ -1,7 +1,7 @@
 import { SMBH } from '../config'
 import type { SimEvent } from '../engine/events'
 import { followHeir } from '../galaxies/follow'
-import { centralHoleFacts, type CentralHoleFacts, type FullRule } from '../galaxies/centralHole'
+import { centralHoleFacts, type CentralHoleFacts } from '../galaxies/centralHole'
 import { GalaxyChronicle, chronicleRows, restoredChronicle, type ChronicleEntry, type ChronicleView, type ChronicleWind, type GalaxyChronicleState, type HoleOf } from '../galaxies/chronicle'
 import { HaloPairs, type HaloPairsState } from '../galaxies/haloPairs'
 import { HeartTitles, type HeartTitlesState } from '../galaxies/heartLatch'
@@ -47,7 +47,6 @@ export interface GalaxyWatchDeps {
   ui: HTMLElement
   storage: KeyValueStorage
   universe: string
-  bhRule: FullRule
   haloPairs: HaloPairsState | undefined
   heartTitles: HeartTitlesState | undefined
   port: GalaxyWatchPort
@@ -307,9 +306,9 @@ export class GalaxyWatch {
     if (row !== undefined) {
       const mass = row.centralHoleId < 0 ? undefined : this.deps.port.blackHoleMass(row.centralHoleId)
       const full = row.centralHoleId >= 0 && this.deps.port.holeState(row.centralHoleId) === HOLE_CAPPED
-      return mass === undefined ? undefined : { mass, stellarMass: live.stellarMass, full: full ? this.deps.bhRule : false }
+      return mass === undefined ? undefined : { mass, stellarMass: live.stellarMass, full }
     }
-    return centralHoleFacts(frame, galaxy, live.stellarMass, this.deps.bhRule)
+    return centralHoleFacts(frame, galaxy, live.stellarMass)
   }
 
   historyOf(uid: number, clock: CosmicClock): GalaxyHistory | undefined {

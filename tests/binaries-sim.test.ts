@@ -13,6 +13,7 @@ import { Kind, radiusFor } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { createGameRegion, SimHost } from '../src/worker/simHost'
 import { novaThreshold } from '../src/systems/binary'
+import { noWindHooks } from './mass-ledger'
 
 const LONG = 60_000
 const TICK_S = 0.5
@@ -116,6 +117,8 @@ function typeIaPair(dustCap: number): { region: Region; id: number } {
 }
 
 describe('binaries sim', () => {
+  noWindHooks()
+
   test('the mass invariant holds every step for 3000 steps', () => {
     const host = new SimHost({ seed: 2, threads: 0 })
     host.handle({ type: 'command', command: { type: 'bang' } })

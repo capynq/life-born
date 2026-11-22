@@ -1,5 +1,5 @@
 import type { Region } from '../../engine/region'
-import { addMetal, noteEscape, noteLost, setMetal, takeMetal, zOf } from './flows'
+import { addMetal, noteLost, setMetal, takeMetal, zOf } from './flows'
 import { metalLedger, metalsOn, ratio } from './state'
 
 /* The cosmic feed: pool, then owed (each halo's hot gas), then due (cooled), then new grains. Each ledger carries metal mass beside the feed's own masses. */
@@ -55,18 +55,14 @@ export function feedSpawn(region: Region, uid: number, dueBefore: number, index:
 }
 
 /* The quasar hot halo, per hole id. */
-export function hotHold(region: Region, hole: number, id: number, mass: number, toVoid: boolean): void {
+export function hotHold(region: Region, hole: number, id: number, mass: number): void {
   if (!metalsOn(region)) {
     return
   }
   const z = zOf(region, hole)
   takeMetal(region, hole, mass, z)
-  if (toVoid) {
-    noteEscape(region, mass, z)
-  } else {
-    const hot = metalLedger(region).hot
-    hot[id] = (hot[id] ?? 0) + mass * z
-  }
+  const hot = metalLedger(region).hot
+  hot[id] = (hot[id] ?? 0) + mass * z
 }
 
 export function holeZ(region: Region, hole: number): number | null {

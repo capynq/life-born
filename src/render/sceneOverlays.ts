@@ -1,4 +1,4 @@
-import { IDLE_RING_PERIOD, SINGULARITY_HOVER_GLOW, singularityRings, type BangLook, type SingularityLook } from './bangFx'
+import { IDLE_RING_PERIOD, SINGULARITY_HOVER_GLOW, singularityRings, type SingularityLook } from './bangFx'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
@@ -49,17 +49,6 @@ export function drawSingularity(fb: Framebuffer, camera: Camera, t: number, look
   for (const r of rings) {
     const radius = r.radius * (1 - 0.5 * gather)
     ring(fb, cx, cy, radius - RING_HALF_THICKNESS, radius + RING_HALF_THICKNESS, C.cyan, r.density)
-  }
-}
-
-export function drawBang(fb: Framebuffer, camera: Camera, look: BangLook): void {
-  const cx = camera.worldToScreenX(0)
-  const cy = camera.worldToScreenY(0)
-  if (look.glow !== null && look.glow.radius > 0 && look.glow.strength > 0) {
-    emitDisc(fb, cx, cy, look.glow.radius, C.starWhiteBlue, look.glow.strength)
-  }
-  for (const r of look.rings) {
-    ring(fb, cx, cy, r.radius - r.thickness / 2, r.radius + r.thickness / 2, C.ice, r.density)
   }
 }
 

@@ -5,7 +5,6 @@ import { accretionFeature } from '../src/features/accretion'
 import { attachPair, BINARY_COMPONENT, binariesFeature, type PairRecord } from '../src/features/binaries'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
-import { galaxyA, GALAXY_A_ID } from '../src/features/galaxyA'
 import { remnantLedger } from '../src/features/remnantLimits'
 import { outcomeOf, stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
@@ -13,7 +12,7 @@ import { Kind } from '../src/sim/bodies'
 
 const LIMIT_SECONDS = 60
 
-function pairRegion(a: boolean): Region {
+function pairRegion(): Region {
   const region = new Region(7, GAME_SIM)
     .install(collisionsFeature)
     .install(dustCapFeature)
@@ -22,9 +21,6 @@ function pairRegion(a: boolean): Region {
     .install(binariesFeature)
   region.state<DustCapState>('dustCap', () => ({ cap: 0, maxCap: LIMITS.maxDust, collisions: 0 })).cap = 1000
   region.cosmic = { hubble: () => 0, scale: () => 1, settle: () => {}, period: () => ({ size: 1e6, lowX: 0, lowY: 0 }) }
-  if (a) {
-    region.featureState[GALAXY_A_ID] = true
-  }
   return region
 }
 
@@ -45,8 +41,7 @@ function runUntil(region: Region, done: () => boolean): void {
 
 describe('galaxy A: pair deaths send their wind share out of the box', () => {
   test('a pair supernova loses the wind share of its ejecta, and mass balances with the escaped ledger', () => {
-    const region = pairRegion(true)
-    expect(galaxyA(region)).toBe(true)
+    const region = pairRegion()
     const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 0, vy: 0, mass: 90 })
     attachPair(region, id, { regime: 'wide', a0: 100, e: 0, mA: 70, mB: 20 })
     setFuel(region, id, 0.995)
@@ -65,7 +60,7 @@ describe('galaxy A: pair deaths send their wind share out of the box', () => {
   }, 60_000)
 
   test('a binary Type Ia loses the wind share of the dwarf, and mass balances with the escaped ledger', () => {
-    const region = pairRegion(true)
+    const region = pairRegion()
     const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 2, vy: 1, mass: 8.5 })
     attachPair(region, id, { regime: 'close', a0: 0.05, e: 0, mA: 5.5, mB: 3 })
     const record = region.component<PairRecord>(BINARY_COMPONENT).get(id)!
@@ -81,21 +76,5 @@ describe('galaxy A: pair deaths send their wind share out of the box', () => {
     runUntil(region, () => core > 0)
     expect(remnantLedger(region).escaped).toBeGreaterThan(0.5)
     expect(totalMass(region) + remnantLedger(region).escaped).toBeCloseTo(before, 9)
-  }, 60_000)
-
-  test('outside galaxy A the same pair supernova sends nothing out', () => {
-    const region = pairRegion(false)
-    expect(galaxyA(region)).toBe(false)
-    const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 0, vy: 0, mass: 90 })
-    attachPair(region, id, { regime: 'wide', a0: 100, e: 0, mA: 70, mB: 20 })
-    setFuel(region, id, 0.995)
-    const before = totalMass(region)
-    let died = false
-    region.events.on('starDied', (event) => {
-      died ||= event.pair === true
-    })
-    runUntil(region, () => died)
-    expect(remnantLedger(region).escaped).toBe(0)
-    expect(totalMass(region)).toBeCloseTo(before, 9)
   }, 60_000)
 })

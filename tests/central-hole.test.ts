@@ -35,13 +35,12 @@ const STELLAR = 700
 describe('central hole of a galaxy with the cap on', () => {
   test('a member hole below the cap is the central hole, with the true mass as a share of stars', () => {
     const rows = [...STARS, { id: 9, kind: Kind.BlackHole, x: 2, y: 2, mass: 150, state: HOLE_STATE.belowTarget }]
-    expect(centralHoleFacts(sourceOf(rows), GALAXY, STELLAR, 'vent')).toEqual({ mass: 150, stellarMass: STELLAR, full: false })
+    expect(centralHoleFacts(sourceOf(rows), GALAXY, STELLAR)).toEqual({ mass: 150, stellarMass: STELLAR, full: false })
   })
 
-  test('a hole at the cap is flagged full under the rule it runs', () => {
+  test('a hole at the cap is flagged full', () => {
     const rows = [...STARS, { id: 9, kind: Kind.BlackHole, x: 2, y: 2, mass: 150, state: HOLE_STATE.atCap }]
-    expect(centralHoleFacts(sourceOf(rows), GALAXY, STELLAR, 'vent')?.full).toBe('vent')
-    expect(centralHoleFacts(sourceOf(rows), GALAXY, STELLAR, 'decline')?.full).toBe('decline')
+    expect(centralHoleFacts(sourceOf(rows), GALAXY, STELLAR)?.full).toBe(true)
   })
 
   test('among member holes the most massive central one wins, and a merged hole keeps its full mass', () => {
@@ -51,24 +50,24 @@ describe('central hole of a galaxy with the cap on', () => {
       { id: 8, kind: Kind.BlackHole, x: 4, y: 2, mass: 420, state: HOLE_STATE.atCap },
     ]
     const galaxy = { ...GALAXY, members: new Set([1, 2, 3, 8, 9]) }
-    expect(centralHoleFacts(sourceOf(rows), galaxy, STELLAR, 'vent')).toEqual({ mass: 420, stellarMass: STELLAR, full: 'vent' })
+    expect(centralHoleFacts(sourceOf(rows), galaxy, STELLAR)).toEqual({ mass: 420, stellarMass: STELLAR, full: true })
   })
 
   test('a non-central hole gives no line, and so does a galaxy with no hole at all', () => {
     const nonCentral = [...STARS, { id: 9, kind: Kind.BlackHole, x: 2, y: 2, mass: 150, state: HOLE_STATE.nonCentral }]
-    expect(centralHoleFacts(sourceOf(nonCentral), GALAXY, STELLAR, 'vent')).toBeUndefined()
-    expect(centralHoleFacts(sourceOf(STARS), GALAXY, STELLAR, 'vent')).toBeUndefined()
+    expect(centralHoleFacts(sourceOf(nonCentral), GALAXY, STELLAR)).toBeUndefined()
+    expect(centralHoleFacts(sourceOf(STARS), GALAXY, STELLAR)).toBeUndefined()
   })
 
   test('a central hole outside the members is taken only when it lies within the galaxy radius', () => {
     const near = [...STARS, { id: 40, kind: Kind.BlackHole, x: 5, y: 5, mass: 90, state: HOLE_STATE.belowTarget }]
-    expect(centralHoleFacts(sourceOf(near), GALAXY, STELLAR, 'vent')?.mass).toBe(90)
+    expect(centralHoleFacts(sourceOf(near), GALAXY, STELLAR)?.mass).toBe(90)
     const far = [...STARS, { id: 40, kind: Kind.BlackHole, x: 500, y: 5, mass: 90, state: HOLE_STATE.belowTarget }]
-    expect(centralHoleFacts(sourceOf(far), GALAXY, STELLAR, 'vent')).toBeUndefined()
+    expect(centralHoleFacts(sourceOf(far), GALAXY, STELLAR)).toBeUndefined()
   })
 
   test('no stars means no share, so no line', () => {
     const rows = [{ id: 9, kind: Kind.BlackHole, x: 2, y: 2, mass: 150, state: HOLE_STATE.belowTarget }]
-    expect(centralHoleFacts(sourceOf(rows), GALAXY, 0, 'vent')).toBeUndefined()
+    expect(centralHoleFacts(sourceOf(rows), GALAXY, 0)).toBeUndefined()
   })
 })

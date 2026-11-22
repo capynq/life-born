@@ -11,6 +11,7 @@ import { Bodies, Kind } from '../src/sim/bodies'
 import { pairsWithin } from '../src/sim/neighbors'
 import { Rng } from '../src/sim/rng'
 import { createGameRegion } from '../src/worker/simHost'
+import { noWindHooks } from './mass-ledger'
 
 const LONG_RUN_TIMEOUT_MS = 600000
 
@@ -82,6 +83,8 @@ describe('fresh no-stick window', () => {
 })
 
 describe('ejecta persistence', () => {
+  noWindHooks()
+
   test('fresh star-collision ejecta disperses without a re-accretion cascade', () => {
     const region = new Region(5, GAME_SIM)
       .install(collisionsFeature)

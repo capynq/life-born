@@ -51,7 +51,7 @@ export class HelpOverlay {
     stops[next]?.focus()
   }
 
-  constructor(parent: HTMLElement, handlers: HelpHandlers, cosmos = false, storage: Storage | null = viewerStorage()) {
+  constructor(parent: HTMLElement, handlers: HelpHandlers, storage: Storage | null = viewerStorage()) {
     this.parent = parent
     this.storage = storage
     this.handlers = handlers
@@ -76,7 +76,7 @@ export class HelpOverlay {
     })
     head.append(this.closeButton)
 
-    const ids = helpGroupIds(cosmos)
+    const ids = helpGroupIds()
     this.groupState = readHelpGroupState(storage, ids)
     const bodies: Record<string, () => HTMLElement> = {
       cosmos: () => controlRows(COSMOS_CONTROLS),

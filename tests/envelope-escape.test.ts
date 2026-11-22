@@ -7,6 +7,7 @@ import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
 import { envelopeLedgerOf, outcomeOf, stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
 import { Kind } from '../src/sim/bodies'
+import { noWindHooks } from './mass-ledger'
 
 interface Death {
   remnantId: number
@@ -86,6 +87,8 @@ function envelopeOf(region: Region, remnantId: number): { mass: number; beyondFi
 }
 
 describe('envelope escape', () => {
+  noWindHooks()
+
   const original = STELLAR.envelopeEscapes
   beforeAll(() => {
     Object.assign(STELLAR, { envelopeEscapes: true })

@@ -1,7 +1,7 @@
 import type { StarLight, SystemSpec } from '../systems'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { Galaxy } from '../galaxies/tracker'
-import type { BangLook, SingularityLook } from './bangFx'
+import type { SingularityLook } from './bangFx'
 import type { CloseScene } from './closeScene'
 import type { FirstLightPose, OpeningLook } from './opening'
 import type { HabitabilityCache } from './planetOverlay'
@@ -32,7 +32,6 @@ export interface SceneState {
   planetMarks?: HabitabilityCache
   planetHighlight?: boolean
   singularity?: SingularityLook
-  bang?: BangLook
   close?: CloseScene
   galaxies?: readonly Galaxy[]
   opening?: OpeningLook

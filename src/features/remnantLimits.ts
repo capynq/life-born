@@ -8,7 +8,6 @@ import { hash32 } from '../sim/rng'
 import { PAIR } from './binaries'
 import { feedState } from './cosmos'
 import { emitEjecta } from './dustCap'
-import { galaxyA } from './galaxyA'
 import { haloRecords } from './halos/model'
 import { captureHost, noteRemnantExplosion, retireSystem } from './planetSystems'
 import { noteStellarHole } from './starLedger'
@@ -113,9 +112,6 @@ const sweep: System = {
   order: 27,
   rateHz: GALAXY_A.remnantHz,
   update(region: Region): void {
-    if (!galaxyA(region)) {
-      return
-    }
     const { bodies } = region
     const over: number[] = []
     for (let i = 0; i < bodies.count; i++) {
@@ -141,9 +137,6 @@ const sweep: System = {
 
 /* Under galaxy A a share of stellar ejecta leaves the box for good as hot intergalactic gas, so it is kept out of the cosmic feed and never returns. Returns the mass left to emit as particles. */
 export function windOff(region: Region, mass: number): number {
-  if (!galaxyA(region)) {
-    return mass
-  }
   const blown = GALAXY_A.wind * mass
   remnantLedger(region).escaped += blown
   return mass - blown

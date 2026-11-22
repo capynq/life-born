@@ -7,9 +7,8 @@ import { Kind, radiusFor, type Bodies } from '../sim/bodies'
 import { dampRelativeVelocity, mergeInto } from '../sim/merge'
 import { hash32 } from '../sim/rng'
 import { creditAccretion, type TidalFields } from './binaries'
-import { galaxyA } from './galaxyA'
 import { windOff } from './remnantLimits'
-import { blackHoleJetSystem, capActive, noteBodyAbsorbed, noteEaten, refusesMeal, sourceOf, ventSurplus } from './blackHoleJets'
+import { blackHoleJetSystem, capActive, noteBodyAbsorbed, noteEaten, sourceOf, ventSurplus } from './blackHoleJets'
 import { emitEjecta, noteStarCollision, remnantKindFor, spawnRemnant, type StarCollisionLog } from './dustCap'
 import { noteAbsorbed, noteBirth, noteImpactFeed, noteRemnantRemoved, noteStarExit, noteStarStarCollision, type BirthPath, type ImpactSource } from './starLedger'
 import { noteHoleMerge } from './smbh'
@@ -65,7 +64,7 @@ export function growthHeld(region: Region, keep: number, victim: number): boolea
     return Object.hasOwn(region.featureState, STAR_GROWTH_ID) && bodies.age[keep] > STAR_GROWTH.protostarAge
   }
   if (keepKind === Kind.WhiteDwarf || keepKind === Kind.NeutronStar) {
-    return !(galaxyA(region) ? GALAXY_A.compactAccretes : STAR_GROWTH.compactAccretes)
+    return !GALAXY_A.compactAccretes
   }
   return false
 }
@@ -84,7 +83,7 @@ function isAbsorbedCompact(region: Region, victimKind: number): boolean {
 function absorb(region: Region, keep: number, victim: number): number {
   const { bodies } = region
   const keepId = bodies.id[keep]
-  if (refusesMeal(region, keep, victim) || growthHeld(region, keep, victim)) {
+  if (growthHeld(region, keep, victim)) {
     return keep
   }
   const tracked = capActive(region) && bodies.kind[keep] === Kind.BlackHole
@@ -275,7 +274,7 @@ const starStar: InteractionHandler = (region, i, j) => {
   if (Math.hypot(bodies.x[j] - bodies.x[i], bodies.y[j] - bodies.y[i]) > starContactScale(bodies.age[i], bodies.age[j]) * (bodies.radius[i] + bodies.radius[j])) {
     return
   }
-  if (galaxyA(region) && relativeSpeed(bodies, i, j) >= GALAXY_A.starPass * escapeSpeed(region, i, j)) {
+  if (relativeSpeed(bodies, i, j) >= GALAXY_A.starPass * escapeSpeed(region, i, j)) {
     return
   }
   const mi = bodies.mass[i]

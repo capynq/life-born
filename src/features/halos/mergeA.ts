@@ -1,7 +1,6 @@
 import { GALAXY_A } from '../../config'
 import type { Region } from '../../engine/region'
 import { wrapDelta } from '../../sim/period'
-import { galaxyA } from '../galaxyA'
 import type { HaloRecord } from './model'
 
 export function mergeReach(a: HaloRecord, b: HaloRecord): number {
@@ -14,7 +13,7 @@ export function nearestOffset(region: Region, a: HaloRecord, b: HaloRecord): { d
   const ib = bodies.indexOf(b.anchorId)
   const rawX = bodies.x[ib] - bodies.x[ia]
   const rawY = bodies.y[ib] - bodies.y[ia]
-  const size = galaxyA(region) ? region.period()?.size ?? 0 : 0
+  const size = region.period()?.size ?? 0
   if (size > 0) {
     return { dx: wrapDelta(rawX, size), dy: wrapDelta(rawY, size) }
   }

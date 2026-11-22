@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { pinLegacyKnobs } from './legacy-knobs'
+import { accountedMass, noWindHooks, withoutWind } from './mass-ledger'
 import { GAME_SIM, LIMITS, STELLAR } from '../src/config'
 import type { SimEvent } from '../src/engine/events'
 import { Region } from '../src/engine/region'
@@ -7,6 +8,7 @@ import { accretionFeature } from '../src/features/accretion'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCap, dustCapFeature, type DustCapState } from '../src/features/dustCap'
 import { lifetimeOf, stellarEvolutionFeature } from '../src/features/stellarEvolution'
+import { remnantLedger } from '../src/features/remnantLimits'
 import { starLedger } from '../src/features/starLedger'
 import { fuelOf, setFuel } from '../src/features/stellarFuel'
 import { Flag, Kind } from '../src/sim/bodies'
@@ -169,35 +171,44 @@ describe('end states by mass', () => {
 
 describe('death conservation', () => {
   test('mass and momentum are conserved across a death with ejecta', () => {
+    withoutWind(() => {
+      const region = stellarRegion(5, 400)
+      const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 3, vy: -2, mass: 40 })
+      setFuel(region, id, 1)
+      const massBefore = region.bodies.totalMass()
+      const pBefore = region.bodies.momentum()
+      const died = stepUntilDeath(region, 60)
+      expect(died?.ejectaMass).toBeGreaterThan(30)
+      const pAfter = region.bodies.momentum()
+      const scale = massBefore * Math.hypot(3, 2)
+      expect(Math.abs(region.bodies.totalMass() - massBefore)).toBeLessThan(1e-9 * massBefore)
+      expect(Math.hypot(pAfter.px - pBefore.px, pAfter.py - pBefore.py)).toBeLessThan(1e-9 * scale)
+    })
+  })
+
+  test('half the ejecta leaves the box as wind, and the ledger balances the mass', () => {
     const region = stellarRegion(5, 400)
     const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 3, vy: -2, mass: 40 })
     setFuel(region, id, 1)
     const massBefore = region.bodies.totalMass()
-    const pBefore = region.bodies.momentum()
     const died = stepUntilDeath(region, 60)
-    expect(died?.ejectaMass).toBeGreaterThan(30)
-    const pAfter = region.bodies.momentum()
-    const scale = massBefore * Math.hypot(3, 2)
-    expect(Math.abs(region.bodies.totalMass() - massBefore)).toBeLessThan(1e-9 * massBefore)
-    expect(Math.hypot(pAfter.px - pBefore.px, pAfter.py - pBefore.py)).toBeLessThan(1e-9 * scale)
+    expect(died?.ejectaMass).toBeGreaterThan(15)
+    expect(remnantLedger(region).escaped).toBeGreaterThan(15)
+    expect(Math.abs(accountedMass(region) - massBefore)).toBeLessThan(1e-9 * massBefore)
   })
 
-  test('with headroom 0 the leftover joins the remnant and mass and momentum still conserve', () => {
+  test('with headroom 0 the leftover leaves the box instead of joining the remnant, and the ledger balances the mass', () => {
     const region = stellarRegion(6, 0)
     const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 3, vy: -2, mass: 40 })
     setFuel(region, id, 1)
     const massBefore = region.bodies.totalMass()
-    const pBefore = region.bodies.momentum()
     const died = stepUntilDeath(region, 60)
     expect(died?.ejectaMass).toBe(0)
-    const ledger = starLedger(region)
-    expect(ledger.deathJoinedMass).toBeCloseTo(40 - 4.2, 9)
     const remnant = region.bodies.indexOf(died?.remnantId ?? -1)
-    expect(region.bodies.mass[remnant]).toBeCloseTo(40, 9)
+    expect(region.bodies.mass[remnant]).toBeCloseTo(4.2, 9)
+    expect(remnantLedger(region).birthVented).toBeGreaterThan(10)
     expect(region.bodies.count).toBe(1)
-    expect(Math.abs(region.bodies.totalMass() - massBefore)).toBeLessThan(1e-9 * massBefore)
-    const pAfter = region.bodies.momentum()
-    expect(Math.hypot(pAfter.px - pBefore.px, pAfter.py - pBefore.py)).toBeLessThan(1e-9 * massBefore * 4)
+    expect(Math.abs(accountedMass(region) - massBefore)).toBeLessThan(1e-9 * massBefore)
   })
 
   test('a death does not change the dust cap and emits no starCollision', () => {
@@ -214,6 +225,8 @@ describe('death conservation', () => {
 })
 
 describe('collision remnants and compact accretion', () => {
+  noWindHooks()
+
   test('a star collision remnant gets the mass-weighted fuel of its parents', () => {
     const region = stellarRegion(8, 10)
     const a = region.addBody({ kind: Kind.Star, x: 0, y: 0, mass: 20 })

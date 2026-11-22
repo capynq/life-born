@@ -31,7 +31,6 @@ const DRAW_SAMPLE_LIMIT = 600
 
 export interface DrawPhaseDeps {
   canvas: HTMLCanvasElement
-  cosmos: boolean
   client: SimClient
   camera: Camera
   scene: SceneRenderer
@@ -69,19 +68,19 @@ export class DrawPhase {
   }
 
   steer(c: TickContext): void {
-    const { canvas, cam, selection, bangFx, galaxyWatch, closeUp } = this.d
+    const { canvas, cam, selection, galaxyWatch, closeUp } = this.d
     const { at, frame, overSingularity } = c
     canvas.style.cursor = overSingularity ? 'pointer' : ''
-    cam.stepFraming(at, frame === null ? null : frame.epoch, bangFx.zoomFor(at, cam.size.fitZoom()), cam.glide.active || closeUp.glide.active || selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following))
+    cam.stepFraming(at, frame === null ? null : frame.epoch, cam.glide.active || closeUp.glide.active || selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following))
   }
 
   compose(c: TickContext): void {
-    const { cosmos, camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, selector, closeUp } = this.d
+    const { camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, selector, closeUp } = this.d
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = flags.darkMatter
     closeUp.beginFrame()
     const closeScene = frame !== null && selector.bodyOfSelection() !== null && selection.id !== null && (closeUp.inLock() || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime) : null
-    const cosmicOn = cosmos && epoch === 'cosmos'
+    const cosmicOn = epoch === 'cosmos'
     const pose = cam.riding ? 'ride' : `${camera.x}|${camera.y}|${camera.zoom}`
     const cameraSig = `${pose}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
     if (cameraSig !== this.lastCameraSig) {
@@ -108,7 +107,6 @@ export class DrawPhase {
       planetMarks: habitability,
       planetHighlight: overlayPrefs.enabled,
       singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,
-      bang: bangFx.look(at, cam.size.artMin()) ?? undefined,
       galaxies: galaxiesImaged,
       opening: cosmicOn ? openingLook(cosmicAge) : undefined,
       firstLight: firstLightNow ?? undefined,

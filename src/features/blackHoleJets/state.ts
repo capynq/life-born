@@ -22,7 +22,6 @@ export interface HotHalo {
 }
 
 export const SMBH_FEATURE_ID = 'smbh'
-export const QUASAR_ID = 'quasarFeedback'
 const HOT_ID = 'quasarHotHalo'
 
 export const VICTIM_CLASSES = ['star', 'dust', 'darkMatter', 'compact', 'other'] as const
@@ -36,7 +35,6 @@ export interface Tally {
 }
 
 export interface CapState {
-  ventedToVoid: number
   targets: Record<number, number>
   central: Record<number, boolean>
   hosts: Record<number, number>
@@ -46,9 +44,6 @@ export interface CapState {
   centralLog: [number, number][]
   ventBy: Record<Source, number>
   eatenBy: Record<EaterClass, Tally>
-  refusedBy: Record<VictimClass, Tally>
-  refusedIds: Set<number>
-  excessMax: number
 }
 
 function emptyTally(): Tally {
@@ -57,7 +52,6 @@ function emptyTally(): Tally {
 
 function freshCapState(): CapState {
   return {
-    ventedToVoid: 0,
     targets: {},
     central: {},
     hosts: {},
@@ -67,9 +61,6 @@ function freshCapState(): CapState {
     centralLog: [],
     ventBy: { star: 0, dust: 0, darkMatter: 0, compact: 0, other: 0, holeMerge: 0, stellarHole: 0, census: 0 },
     eatenBy: { centralBelow: emptyTally(), centralAtCap: emptyTally(), nonCentral: emptyTally(), stellar: emptyTally() },
-    refusedBy: { star: emptyTally(), dust: emptyTally(), darkMatter: emptyTally(), compact: emptyTally(), other: emptyTally() },
-    refusedIds: new Set<number>(),
-    excessMax: 0,
   }
 }
 
@@ -123,10 +114,6 @@ export function retainedOf(region: Region, id: number): number {
 
 export function atCapOf(region: Region, id: number): boolean {
   return isCapped(region, id) && retainedOf(region, id) >= capTargetOf(region, id) - VENT_EPSILON
-}
-
-export function feedbackOn(region: Region): boolean {
-  return region.featureState[QUASAR_ID] === true || SMBH.fullRule === 'feedback'
 }
 
 export function hotHalo(region: Region): HotHalo {

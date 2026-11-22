@@ -3,12 +3,10 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind } from '../sim/bodies'
-import { friendsOfFriends } from '../sim/fof'
 import { wrapDelta } from '../sim/period'
-import { atCapOf, capActive, capState, feedbackOn, grossOf, noteMergedHole, quasarCensus, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
-import { galaxyA } from './galaxyA'
+import { atCapOf, capActive, capState, noteMergedHole, quasarCensus, SMBH_FEATURE_ID, ventSurplus, type CapState } from './blackHoleJets'
 import { frictionKick, frictionRate, haloRecords } from './halos/model'
-import { handOverTitle, hostMassWithin, stickyHaloPath } from './smbhCentral'
+import { handOverTitle, stickyHaloPath } from './smbhCentral'
 
 export const HOLE_STATE = {
   none: 0,
@@ -18,7 +16,6 @@ export const HOLE_STATE = {
 } as const
 
 const FRICTION_HZ = 10
-const STELLAR_HOST_KINDS: readonly number[] = [Kind.Star, Kind.WhiteDwarf, Kind.NeutronStar]
 
 export interface HoleSpot {
   id: number
@@ -50,29 +47,8 @@ export interface HalosMerged {
   massLost: number
 }
 
-interface StellarGroup {
-  hostMass: number
-  members: number[]
-}
-
 export function targetFor(hostMass: number): number {
   return Math.max(SMBH.floorMass, SMBH.share * hostMass)
-}
-
-export function isCentral(hole: HoleSpot, rt: number, holes: readonly HoleSpot[]): boolean {
-  const radius = SMBH.centralFraction * rt
-  if (hole.distance > radius) {
-    return false
-  }
-  for (const other of holes) {
-    if (other.id === hole.id || other.distance > radius) {
-      continue
-    }
-    if (other.mass > hole.mass || (other.mass === hole.mass && other.id < hole.id)) {
-      return false
-    }
-  }
-  return true
 }
 
 function holeIndices(region: Region): number[] {
@@ -84,52 +60,6 @@ function holeIndices(region: Region): number[] {
     }
   }
   return out
-}
-
-function spotsAround(region: Region, holes: readonly number[], x: number, y: number): HoleSpot[] {
-  const { bodies } = region
-  return holes.map((i) => ({ id: bodies.id[i], mass: bodies.mass[i], distance: Math.hypot(bodies.x[i] - x, bodies.y[i] - y) }))
-}
-
-function stellarGroups(region: Region): StellarGroup[] {
-  const { bodies } = region
-  const pool: number[] = []
-  for (let i = 0; i < bodies.count; i++) {
-    if (STELLAR_HOST_KINDS.includes(bodies.kind[i])) {
-      pool.push(i)
-    }
-  }
-  const xs = pool.map((i) => bodies.x[i])
-  const ys = pool.map((i) => bodies.y[i])
-  const ids = pool.map((i) => bodies.id[i])
-  const { groups } = friendsOfFriends(xs, ys, ids, SMBH.hostLink)
-  const out: StellarGroup[] = []
-  for (const group of groups) {
-    let stars = 0
-    let hostMass = 0
-    for (const k of group) {
-      if (bodies.kind[pool[k]] === Kind.Star) {
-        stars++
-      }
-      hostMass += bodies.mass[pool[k]]
-    }
-    if (stars >= SMBH.hostMinStars) {
-      out.push({ hostMass, members: group.map((k) => pool[k]) })
-    }
-  }
-  return out
-}
-
-function heldBy(region: Region, hole: number, group: StellarGroup): boolean {
-  const { bodies } = region
-  return group.members.some((m) => Math.hypot(bodies.x[m] - bodies.x[hole], bodies.y[m] - bodies.y[hole]) <= SMBH.hostLink)
-}
-
-function heavier(region: Region, i: number, j: number): boolean {
-  const { bodies } = region
-  const gi = grossOf(region, bodies.id[i])
-  const gj = grossOf(region, bodies.id[j])
-  return gi > gj || (gi === gj && bodies.id[i] < bodies.id[j])
 }
 
 function runCensus(region: Region): void {
@@ -148,47 +78,7 @@ function runCensus(region: Region): void {
     }
   }
 
-  if (galaxyA(region)) {
-    stickyHaloPath(region, holes, claimed, settle)
-  } else {
-    for (const record of haloRecords(region)) {
-      const anchor = bodies.indexOf(record.anchorId)
-      if (anchor < 0) {
-        continue
-      }
-      const cx = bodies.x[anchor]
-      const cy = bodies.y[anchor]
-      const spots = spotsAround(region, holes, cx, cy)
-      if (!spots.some((spot) => spot.distance <= record.r_t && !claimed.has(spot.id))) {
-        continue
-      }
-      const host = hostMassWithin(region, cx, cy, record.r_t)
-      for (const spot of spots) {
-        if (claimed.has(spot.id) || spot.distance > record.r_t) {
-          continue
-        }
-        claimed.add(spot.id)
-        settle(spot.id, isCentral(spot, record.r_t, spots), host)
-      }
-    }
-  }
-
-  for (const group of galaxyA(region) ? [] : stellarGroups(region)) {
-    const members = holes.filter((i) => !claimed.has(bodies.id[i]) && heldBy(region, i, group))
-    if (members.length === 0) {
-      continue
-    }
-    let heaviest = members[0]
-    for (const i of members) {
-      if (heavier(region, i, heaviest)) {
-        heaviest = i
-      }
-    }
-    for (const i of members) {
-      claimed.add(bodies.id[i])
-      settle(bodies.id[i], i === heaviest, group.hostMass)
-    }
-  }
+  stickyHaloPath(region, holes, claimed, settle)
 
   for (const i of holes) {
     if (!claimed.has(bodies.id[i])) {
@@ -204,9 +94,7 @@ function runCensus(region: Region): void {
   for (const index of holes) {
     ventSurplus(region, bodies.id[index], 'census', 0)
   }
-  if (feedbackOn(region)) {
-    quasarCensus(region, 1 / SMBH.censusHz)
-  }
+  quasarCensus(region, 1 / SMBH.censusHz)
 }
 
 export function fillHoleStates(region: Region, out: Uint8Array): void {
@@ -236,9 +124,7 @@ export function noteHoleMerge(region: Region, keep: number, victim: number): voi
   const keepId = bodies.id[keep]
   const lostId = bodies.id[victim]
   noteMergedHole(region, keepId, lostId, bodies.mass[victim])
-  if (galaxyA(region)) {
-    handOverTitle(region, lostId, keepId)
-  }
+  handOverTitle(region, lostId, keepId)
   region.events.emit('holesMerged', {
     keepId,
     lostId,
@@ -264,17 +150,13 @@ const censusSystem: System = {
 
 const kickScratch = new Float64Array(2)
 
-function frictionOf(region: Region): { friction: number; frictionMass: number } {
-  return galaxyA(region) ? { friction: GALAXY_A.holeFriction, frictionMass: GALAXY_A.holeFrictionMass } : { friction: SMBH.friction, frictionMass: SMBH.frictionMass }
-}
-
 const frictionSystem: System = {
   id: 'smbh.friction',
   phase: 'post',
   order: 36,
   rateHz: FRICTION_HZ,
   update(region: Region, dt: number): void {
-    const { friction, frictionMass } = frictionOf(region)
+    const { holeFriction: friction, holeFrictionMass: frictionMass } = GALAXY_A
     if (!(friction > 0)) {
       return
     }
@@ -283,7 +165,7 @@ const frictionSystem: System = {
       return
     }
     const { bodies } = region
-    const size = galaxyA(region) ? region.period()?.size ?? 0 : 0
+    const size = region.period()?.size ?? 0
     for (let i = 0; i < bodies.count; i++) {
       if (bodies.kind[i] !== Kind.BlackHole || bodies.mass[i] <= frictionMass) {
         continue

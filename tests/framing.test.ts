@@ -190,7 +190,7 @@ describe('the framing controller on a camera', () => {
     })
     camera.setPeriod(PERIOD * 1.9)
     for (let at = 16; at < 12000; at += 16) {
-      framing.step(at, 'cosmos', null, false)
+      framing.step(at, 'cosmos', false)
     }
     expect(galaxiesOnScreen(listed, camera.pose(), { viewW: 1280, viewH: 800, minZoom: camera.minZoom, maxZoom: 300, period: PERIOD * 1.9 })).toBe(GALAXIES.length)
     listed.forEach((g, i) => {
@@ -203,11 +203,11 @@ describe('the framing controller on a camera', () => {
   test('a flight, a follow or any busy frame hands the camera to the player for good', () => {
     const { camera, framing } = rig()
     framing.home()
-    framing.step(16, 'cosmos', null, true)
+    framing.step(16, 'cosmos', true)
     const pose = camera.pose()
     camera.setPeriod(PERIOD)
     for (let at = 32; at < 6000; at += 16) {
-      framing.step(at, 'cosmos', null, false)
+      framing.step(at, 'cosmos', false)
     }
     expect(camera.pose()).toEqual(pose)
   })
@@ -217,32 +217,23 @@ describe('the framing controller on a camera', () => {
     framing.home()
     framing.release()
     camera.zoom = 0.9
-    framing.step(16, 'cosmos', null, false)
+    framing.step(16, 'cosmos', false)
     expect(camera.zoom).toBe(0.9)
     framing.home()
     expect(camera.zoom).not.toBe(0.9)
-  })
-
-  test('the intro dolly sets the zoom and the easing waits for it', () => {
-    const { camera, framing } = rig()
-    framing.home()
-    const before = camera.pose()
-    framing.step(16, 'cosmos', 0.123, false)
-    expect(camera.zoom).toBe(0.123)
-    expect(camera.x).toBe(before.x)
   })
 
   test('a resumed view with no galaxy and no selection is framed like home, one with a selection is kept', () => {
     const lost = rig(false)
     lost.camera.setPose({ x: 90000, y: 90000, zoom: 5 })
     lost.camera.setPeriod(0)
-    lost.framing.step(16, 'cosmos', null, false)
+    lost.framing.step(16, 'cosmos', false)
     expect(lost.camera.zoom).not.toBe(5)
 
     const kept = rig(true)
     kept.camera.setPose({ x: 90000, y: 90000, zoom: 5 })
     kept.camera.setPeriod(0)
-    kept.framing.step(16, 'cosmos', null, false)
+    kept.framing.step(16, 'cosmos', false)
     expect(kept.camera.zoom).toBe(5)
   })
 
@@ -250,7 +241,7 @@ describe('the framing controller on a camera', () => {
     const waiting = rig(false)
     waiting.camera.setPose({ x: 90000, y: 90000, zoom: 5 })
     waiting.camera.setPeriod(0)
-    waiting.framing.step(16, null, null, false)
+    waiting.framing.step(16, null, false)
     expect(waiting.camera.zoom).toBe(5)
   })
 })

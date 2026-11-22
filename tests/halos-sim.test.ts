@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { GAME_SIM } from '../src/config'
 import { Region } from '../src/engine/region'
-import { runCensus, runFacts } from '../src/features/halos/census'
+import { runCensus } from '../src/features/halos/census'
 import { addHalo, haloFeature } from '../src/features/halos'
 import { haloRecords, potentialAt } from '../src/features/halos/model'
 import { Kind } from '../src/sim/bodies'
@@ -162,22 +162,6 @@ describe('halo sim', () => {
     }
     expect(bodyStateHash(copy.bodies)).toBe(bodyStateHash(source.bodies))
   }, 120_000)
-
-  test('centralHoleId is -1 when no hole sits in the central radius, and the hole id when one does', () => {
-    const region = new Region(14, GAME_SIM)
-    region.install(haloFeature())
-    const hole = region.addBody({ kind: Kind.BlackHole, x: 0, y: 0, vx: 0, vy: 0, mass: 50 })
-    addHalo(region, { x: 0, y: 0, M: 600 })
-    const rec = haloRecords(region)[0]
-    runFacts(region)
-    expect(rec.centralHoleId).toBe(hole)
-
-    const empty = new Region(15, GAME_SIM)
-    empty.install(haloFeature())
-    addHalo(empty, { x: 0, y: 0, M: 600 })
-    runFacts(empty)
-    expect(haloRecords(empty)[0].centralHoleId).toBe(-1)
-  })
 
   test('the rng state matches a halos-off run at the same step', () => {
     const on = world(14, true)

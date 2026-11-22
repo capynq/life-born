@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { BLACK_HOLE, GAME_SIM, SMBH } from '../src/config'
+import { BLACK_HOLE, GALAXY_A, GAME_SIM, SMBH } from '../src/config'
 import type { SimEvent } from '../src/engine/events'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
-import { capState, fedOf, jetState, mergedOf, retainedOf } from '../src/features/blackHoleJets'
+import { capState, fedOf, hotHeld, jetState, mergedOf, retainedOf } from '../src/features/blackHoleJets'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
-import type { HaloRecord, HaloState } from '../src/features/halos/model'
+import { haloStateOf, type HaloRecord } from '../src/features/halos/model'
 import { fillHoleStates, HOLE_STATE, smbhFeature, targetFor } from '../src/features/smbh'
 import { Kind, radiusFor } from '../src/sim/bodies'
 import { createGameRegion } from '../src/worker/simHost'
@@ -19,6 +19,7 @@ const GROUP_STEP = 40
 const GROUP_STARS = 12
 const GROUP_STAR_MASS = 1
 const FAR_Y = 1000
+const GROUP_HALO_RT = 520
 
 function makeRegion(seed = 5): Region {
   return new Region(seed, GAME_SIM).install(collisionsFeature).install(dustCapFeature).install(accretionFeature).install(smbhFeature)
@@ -28,12 +29,9 @@ function setCap(region: Region, cap: number): void {
   region.state<DustCapState>('dustCap', () => ({ cap: 0, maxCap: 2500, collisions: 0 })).cap = cap
 }
 
-function withSmbh(values: Partial<Record<keyof typeof SMBH, number | 'vent' | 'decline'>>, body: () => void): void {
+function withSmbh(values: Partial<Record<keyof typeof SMBH, number>>, body: () => void): void {
   const saved = {
     censusHz: SMBH.censusHz,
-    friction: SMBH.friction,
-    frictionMass: SMBH.frictionMass,
-    fullRule: SMBH.fullRule,
   }
   const savedBh = { absorbStick: BLACK_HOLE.absorbStick, radiusScale: BLACK_HOLE.radiusScale, retain: BLACK_HOLE.retain }
   Object.assign(SMBH, values)
@@ -54,7 +52,28 @@ interface Hold {
 
 const holds = new WeakMap<Region, Hold[]>()
 
+function addHalo(region: Region, x: number, y: number): void {
+  const anchorId = region.addBody({ kind: Kind.Halo, x, y, vx: 0, vy: 0, mass: 0 })
+  const record: HaloRecord = {
+    uid: anchorId,
+    anchorId,
+    M: 5000,
+    r_t: GROUP_HALO_RT,
+    bornAt: 0,
+    mergedFrom: [],
+    grainsAbsorbed: 0,
+    stellarMass: 0,
+    starCount: 0,
+    gasMass: 0,
+    centralHoleId: -1,
+    members: [],
+    massRef: 5000,
+  }
+  haloStateOf(region).records.push(record)
+}
+
 function addGroup(region: Region, y = 0, stars = GROUP_STARS, mass = GROUP_STAR_MASS): number[] {
+  addHalo(region, 0, y)
   const ids = Array.from({ length: stars }, (_, k) => region.addBody({ kind: Kind.Star, x: GROUP_START + GROUP_STEP * k, y, vx: 0, vy: 0, mass }))
   const pinned = holds.get(region) ?? []
   for (const id of ids) {
@@ -122,7 +141,11 @@ function idle(region: Region, steps: number, onStep?: () => void): SimEvent[] {
 }
 
 function totalWithVented(region: Region): number {
-  return region.bodies.totalMass() + capState(region).ventedToVoid
+  return region.bodies.totalMass() + hotHeld(region)
+}
+
+function ventedTotal(region: Region): number {
+  return Object.values(capState(region).ventBy).reduce((sum, mass) => sum + mass, 0)
 }
 
 function centralCount(region: Region): number {
@@ -155,7 +178,7 @@ describe('central black hole cap', () => {
       }
       expect(jets).toBe(0)
       expect(ownedOf(region, id)).toBe(0)
-      expect(capState(region).ventedToVoid).toBeCloseTo(40 * MEAL, 6)
+      expect(ventedTotal(region)).toBeCloseTo(40 * MEAL, 6)
       expect(Math.abs(totalWithVented(region) - (start + added))).toBeLessThanOrEqual(1e-9 * (start + added))
     })
   })
@@ -185,7 +208,7 @@ describe('central black hole cap', () => {
       const owedShare = (1 - BLACK_HOLE.retain) * ODD_MEAL * belowMeals
       expect(jetMass + ownedOf(region, id)).toBeCloseTo(owedShare, 6)
       expect(jetMass).toBeGreaterThan(0)
-      expect(capState(region).ventedToVoid).toBeGreaterThan(0)
+      expect(ventedTotal(region)).toBeGreaterThan(0)
       expect(massOf(region, id) - ownedOf(region, id)).toBeCloseTo(target, 6)
       expect(Math.abs(totalWithVented(region) - (start + added))).toBeLessThanOrEqual(1e-9 * (start + added))
     })
@@ -209,7 +232,7 @@ describe('central black hole cap', () => {
           expect(massOf(region, id)).toBeLessThanOrEqual(target + 1e-9)
         })
       }
-      expect(capState(region).ventedToVoid).toBeCloseTo(200 * MEAL, 6)
+      expect(ventedTotal(region)).toBeCloseTo(200 * MEAL, 6)
       expect(Math.abs(totalWithVented(region) - (start + added))).toBeLessThanOrEqual(1e-9 * (start + added))
     })
   })
@@ -225,12 +248,12 @@ describe('central black hole cap', () => {
       idle(region, 1)
       feedMeal(region, id)
       expect(massOf(region, id)).toBeCloseTo(target, 9)
-      expect(capState(region).ventedToVoid).toBeCloseTo(MEAL, 9)
+      expect(ventedTotal(region)).toBeCloseTo(MEAL, 9)
       expect(ownedOf(region, id)).toBe(0)
     })
   })
 
-  test('the host is the star group: its stellar mass sets the target, and fewer than hostMinStars stars host nothing', () => {
+  test('the host is the halo: the stellar mass inside its r_t sets the target', () => {
     withSmbh({ censusHz: CENSUS_EVERY_STEP }, () => {
       const region = makeRegion()
       setCap(region, 2500)
@@ -243,13 +266,12 @@ describe('central black hole cap', () => {
       expect(capState(region).targets[id]).toBeCloseTo(targetFor(2000), 9)
       expect(targetFor(2000)).toBe(200)
 
-      const sparse = makeRegion(6)
-      setCap(sparse, 2500)
-      addGroup(sparse, 0, GROUP_STARS - 1)
-      const lone = addHole(sparse, 170)
-      idle(sparse, 2)
-      expect(capState(sparse).central[lone]).toBe(false)
-      expect(massOf(sparse, lone)).toBe(170)
+      const bare = makeRegion(6)
+      setCap(bare, 2500)
+      const lone = addHole(bare, 170)
+      idle(bare, 2)
+      expect(capState(bare).central[lone]).toBe(false)
+      expect(massOf(bare, lone)).toBe(170)
     })
   })
 
@@ -261,7 +283,7 @@ describe('central black hole cap', () => {
       const id = addHole(region, 170)
       const events = idle(region, 60)
       expect(massOf(region, id)).toBeCloseTo(targetFor(0), 6)
-      expect(capState(region).ventedToVoid).toBeCloseTo(170 - targetFor(0), 6)
+      expect(ventedTotal(region)).toBeCloseTo(170 - targetFor(0), 6)
       expect(events.filter((e) => e.type === 'blackHoleJet').length).toBe(0)
     })
   })
@@ -295,11 +317,10 @@ describe('central black hole cap', () => {
       expect(capState(region).central[inner]).toBe(false)
       expect(massOf(region, heavy)).toBeCloseTo(targetFor(0), 9)
       expect(massOf(region, inner)).toBe(200)
-      expect(capState(region).ventedToVoid).toBeCloseTo(300 - targetFor(0), 9)
+      expect(ventedTotal(region)).toBeCloseTo(300 - targetFor(0), 9)
       const star = feedStar(region, inner)
       idle(region, 3)
       expect(region.bodies.indexOf(star)).toBe(-1)
-      expect(capState(region).refusedBy.star.count).toBe(0)
       expect(capState(region).eatenBy.nonCentral.count).toBe(1)
     })
   })
@@ -311,11 +332,10 @@ describe('central black hole cap', () => {
       const id = addHole(region, 400)
       idle(region, 5)
       expect(massOf(region, id)).toBeCloseTo(400, 9)
-      expect(capState(region).ventedToVoid).toBe(0)
+      expect(ventedTotal(region)).toBe(0)
       const star = feedStar(region, id)
       idle(region, 3)
       expect(region.bodies.indexOf(star)).toBe(-1)
-      expect(capState(region).refusedBy.star.count).toBe(0)
     })
   })
 
@@ -359,7 +379,9 @@ describe('central black hole cap', () => {
   test('friction at zero leaves a moving hole untouched, and friction above zero slows it without reversing it', () => {
     const run = (friction: number): number => {
       let vx = 0
-      withSmbh({ censusHz: CENSUS_EVERY_STEP, friction, frictionMass: 100 }, () => {
+      const savedFriction = { holeFriction: GALAXY_A.holeFriction, holeFrictionMass: GALAXY_A.holeFrictionMass }
+      Object.assign(GALAXY_A, { holeFriction: friction, holeFrictionMass: 100 })
+      withSmbh({ censusHz: CENSUS_EVERY_STEP }, () => {
         const region = makeRegion(9)
         setCap(region, 2500)
         const halo: HaloRecord = {
@@ -377,11 +399,12 @@ describe('central black hole cap', () => {
           members: [],
           massRef: 5000,
         }
-        region.state<HaloState>('halos', () => ({ nextUid: 1, records: [], frozenLength: 0, candidates: [], captures: [], encounters: [] })).records.push(halo)
-        const hole = addHole(region, 400, 20, 0, 5, 0)
+        haloStateOf(region).records.push(halo)
+        const hole = addHole(region, 140, 20, 0, 5, 0)
         idle(region, 60)
         vx = region.bodies.vx[region.bodies.indexOf(hole)]
       })
+      Object.assign(GALAXY_A, savedFriction)
       return vx
     }
     expect(run(0)).toBeCloseTo(5, 9)
@@ -428,7 +451,7 @@ describe('central black hole cap', () => {
       expect(massOf(region, keep)).toBeCloseTo(target + 40, 9)
       expect(mergedOf(region, keep)).toBeCloseTo(40, 9)
       expect(fedOf(region, keep)).toBeCloseTo(target, 9)
-      expect(capState(region).ventedToVoid).toBe(0)
+      expect(ventedTotal(region)).toBe(0)
       expect(capState(region).mergedMass).toBeCloseTo(40, 9)
       expect(Math.abs(totalWithVented(region) - start)).toBeLessThanOrEqual(1e-9 * start)
     })
@@ -453,7 +476,7 @@ describe('central black hole cap', () => {
       expect(fedOf(region, keep)).toBeCloseTo(target, 9)
       expect(capState(region).ventBy.star).toBeCloseTo(MEAL, 9)
       expect(capState(region).ventBy.holeMerge).toBe(0)
-      expect(capState(region).ventedToVoid).toBeCloseTo(MEAL, 9)
+      expect(ventedTotal(region)).toBeCloseTo(MEAL, 9)
     })
   })
 

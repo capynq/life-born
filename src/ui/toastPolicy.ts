@@ -74,8 +74,6 @@ export class ToastPolicy {
   private readonly announced = new Set<string>()
   private readonly lastShown = new Map<string, number>()
 
-  constructor(private readonly cosmos = false) {}
-
   exportState(): ToastPolicyState {
     return { announced: [...this.announced] }
   }
@@ -121,7 +119,7 @@ export class ToastPolicy {
   logOnly(e: SimEvent, now: number): Message[] {
     switch (e.type) {
       case 'bang':
-        return this.limited('bang', now, say(this.cosmos ? 'cosmosBang' : 'bang'))
+        return this.limited('bang', now, say('bang'))
       case 'inflationEnd':
         return this.limited('inflationEnd', now, say('inflationEnd'))
     }

@@ -1,7 +1,6 @@
-import { COSMOS, HALOS, SMBH } from '../../config'
+import { COSMOS, HALOS } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
-import { galaxyA } from '../galaxyA'
 import { mergeReach, nearestOffset } from './mergeA'
 import { Kind, type Bodies } from '../../sim/bodies'
 import { halos, spacingOf } from '../../sim/fof'
@@ -307,8 +306,7 @@ function mergeTest(region: Region, host: HaloRecord, sat: HaloRecord): boolean {
   const offset = nearestOffset(region, host, sat)
   const d = Math.hypot(offset.dx, offset.dy)
   const rsHost = host.r_t / HALOS.concentration
-  const rsSat = sat.r_t / HALOS.concentration
-  const reach = galaxyA(region) ? mergeReach(host, sat) : HALOS.mergeFraction * (rsHost + rsSat)
+  const reach = mergeReach(host, sat)
   if (!(d < reach)) {
     return false
   }
@@ -324,14 +322,9 @@ function mergeInto(region: Region, state: HaloState, host: HaloRecord, lost: Hal
   const Mh = host.M
   const Ml = lost.M
   const Mt = Mh + Ml
-  if (galaxyA(region)) {
-    const offset = nearestOffset(region, host, lost)
-    bodies.x[ih] += (Ml * offset.dx) / Mt
-    bodies.y[ih] += (Ml * offset.dy) / Mt
-  } else {
-    bodies.x[ih] = (Mh * bodies.x[ih] + Ml * bodies.x[il]) / Mt
-    bodies.y[ih] = (Mh * bodies.y[ih] + Ml * bodies.y[il]) / Mt
-  }
+  const offset = nearestOffset(region, host, lost)
+  bodies.x[ih] += (Ml * offset.dx) / Mt
+  bodies.y[ih] += (Ml * offset.dy) / Mt
   bodies.vx[ih] = (Mh * bodies.vx[ih] + Ml * bodies.vx[il]) / Mt
   bodies.vy[ih] = (Mh * bodies.vy[ih] + Ml * bodies.vy[il]) / Mt
   host.M = Mt
@@ -434,12 +427,9 @@ export function runFacts(region: Region): void {
     if (a < 0) {
       continue
     }
-    const holeRadius = SMBH.centralFraction * rec.r_t
     let stellarMass = 0
     let starCount = 0
     let gasMass = 0
-    let holeId = -1
-    let holeMass = -1
     for (let i = 0; i < bodies.count; i++) {
       const kind = bodies.kind[i]
       const r = Math.hypot(bodies.x[i] - bodies.x[a], bodies.y[i] - bodies.y[a])
@@ -451,18 +441,10 @@ export function runFacts(region: Region): void {
           gasMass += bodies.mass[i]
         }
       }
-      if (kind === Kind.BlackHole && r < holeRadius) {
-        const m = bodies.mass[i]
-        if (m > holeMass || (m === holeMass && bodies.id[i] < holeId)) {
-          holeMass = m
-          holeId = bodies.id[i]
-        }
-      }
     }
     rec.stellarMass = stellarMass
     rec.starCount = starCount
     rec.gasMass = gasMass
-    rec.centralHoleId = galaxyA(region) ? rec.centralHoleId : holeId
   }
 }
 

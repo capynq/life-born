@@ -8,8 +8,7 @@ import {
   SnapshotRing,
   type SimEvent,
 } from '../src/engine'
-import { bangFeature } from '../src/features/bang'
-import { haloFeature } from '../src/features/halo'
+import { bangFeature, haloFeature } from './legacy-bang'
 import { Kind } from '../src/sim/bodies'
 
 declare module '../src/engine/events' {

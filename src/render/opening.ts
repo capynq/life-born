@@ -149,8 +149,8 @@ export function darkAgesLine(t: number, sawFirstLight: boolean): HintLine | null
   return !sawFirstLight && t >= COOL_S ? { text: DARK_AGES_TEXT, prompt: false } : null
 }
 
-export function firstLightLines(kind: FirstKind, cosmos: boolean): Message[] {
-  return cosmos && kind === 'star' ? [say('firstLight')] : []
+export function firstLightLines(kind: FirstKind): Message[] {
+  return kind === 'star' ? [say('firstLight')] : []
 }
 
 export function redshiftTint(distance: number, speed: number): number {

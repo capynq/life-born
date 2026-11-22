@@ -18,9 +18,8 @@ import type { AwayTally } from './away'
 export const SAVE_FORMAT = 1
 
 export const DEFAULT_GOLDEN = '8aaa01fba91ad467'
-export const HALOS_OFF_GOLDEN = 'd3756da04c0e22ac'
-export const SIM_FINGERPRINT = `${DEFAULT_GOLDEN}.${HALOS_OFF_GOLDEN}`
-export const RULES_VERSION = 5
+export const SIM_FINGERPRINT = DEFAULT_GOLDEN
+export const RULES_VERSION = 6
 
 export interface UniverseOptions {
   scale: number
@@ -152,13 +151,16 @@ export interface SaveRecord extends SaveIndexEntry {
   page: PageState
 }
 
+function dropRemovedOptions(record: SaveRecord): SaveRecord {
+  const options = withoutRemovedOptions(record.options)
+  return { ...record, options, key: keyedOnRemovedOption(record.options) ? universeKey(record.seed, options) : record.key }
+}
+
 /* Keyed by the rules version a save was written under: migrations[v] upgrades a record from v to v + 1. Saves without a rules field count as version 1. */
 export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {
   1: (record) => record,
   2: (record) => record,
   3: (record) => record,
-  4: (record) => {
-    const options = withoutRemovedOptions(record.options)
-    return { ...record, options, key: keyedOnRemovedOption(record.options) ? universeKey(record.seed, options) : record.key }
-  },
+  4: dropRemovedOptions,
+  5: dropRemovedOptions,
 }

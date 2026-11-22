@@ -61,32 +61,20 @@ describe('star growth switch', () => {
     expect(region.bodies.mass[0]).toBe(21)
   })
 
-  test('compactAccretes false blocks a neutron star absorbing dust', () => {
+  test('a neutron star never absorbs dust', () => {
     const region = pairRegion()
     crossing(region, Kind.NeutronStar, 4.2, 40)
-    withConfig({ compactAccretes: false }, () => {
-      region.step()
-    })
+    region.step()
     expect(region.bodies.count).toBe(2)
     expect(region.bodies.kind[0]).toBe(Kind.NeutronStar)
     expect(region.bodies.mass[0]).toBe(4.2)
     expect(region.bodies.mass[1]).toBe(1)
   })
 
-  test('compactAccretes true lets a neutron star absorb dust', () => {
-    const region = pairRegion()
-    crossing(region, Kind.NeutronStar, 4.2, 40)
-    region.step()
-    expect(region.bodies.count).toBe(1)
-    expect(region.bodies.mass[0]).toBe(5.2)
-  })
-
-  test('compactAccretes false blocks a white dwarf absorbing dust', () => {
+  test('a white dwarf never absorbs dust', () => {
     const region = pairRegion()
     crossing(region, Kind.WhiteDwarf, 2, 40)
-    withConfig({ compactAccretes: false }, () => {
-      region.step()
-    })
+    region.step()
     expect(region.bodies.count).toBe(2)
     expect(region.bodies.mass[0]).toBe(2)
   })

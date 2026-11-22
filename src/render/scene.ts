@@ -18,7 +18,7 @@ import { drawSystemBack, type SystemLabel, type SystemVisibility } from './plane
 import { systemViewAlpha, type Camera } from './camera'
 import { focusDimFor, farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } from './sceneMath'
 import { drawBodies, drawGlows } from './sceneBodies'
-import { drawBang, drawHover, drawRide, drawSelected, drawSingularity } from './sceneOverlays'
+import { drawHover, drawRide, drawSelected, drawSingularity } from './sceneOverlays'
 import { drawBangFlash, drawFirstLight, drawHotFallback } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
 import { collectSystems, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
@@ -156,9 +156,6 @@ export class SceneRenderer {
     }
     this.effects.update(state.realTime, state.simTime)
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)
-    if (state.bang !== undefined) {
-      drawBang(fb, camera, state.bang)
-    }
     const ownClose = state.close?.self !== undefined
     if (state.hover && !ownClose) {
       drawHover(fb, state.hover, camera, close)

@@ -9,7 +9,7 @@ import { CONTROLS, LEGEND } from '../src/ui/help'
 import { SCALE_TIP, scaleReadout } from '../src/ui/hud'
 import { Milestones } from '../src/ui/milestones'
 import { ToastPolicy } from '../src/ui/toastPolicy'
-import { BIG_BANG, COSMOS_BIG_BANG } from '../src/ui/titleCard'
+import { BIG_BANG } from '../src/ui/titleCard'
 import type { BodyView } from '../src/render/view'
 import type { Galaxy } from '../src/galaxies/tracker'
 import { Kind } from '../src/sim/bodies'
@@ -144,7 +144,7 @@ describe('cosmos opening', () => {
   test('first light toasts once', () => {
     const lines: string[] = []
     const milestones = new Milestones((kind) => {
-      lines.push(...firstLightLines(kind, true).map((m) => m.text))
+      lines.push(...firstLightLines(kind).map((m) => m.text))
     })
     expect(milestones.has('star')).toBe(false)
     milestones.notify('star', 1000)
@@ -152,8 +152,7 @@ describe('cosmos opening', () => {
     milestones.notify('star', 3000)
     expect(lines).toEqual(['First light — the first star is born'])
     expect(milestones.has('star')).toBe(true)
-    expect(firstLightLines('star', false)).toEqual([])
-    expect(firstLightLines('galaxy', true)).toEqual([])
+    expect(firstLightLines('galaxy')).toEqual([])
   })
 
   test('first light glow rises over about 1 s, peaks, and eases out by 4.5 s, following the star', () => {
@@ -334,16 +333,13 @@ describe('cosmos opening', () => {
     }
   })
 
-  test('the Big Bang texts say space stretches in cosmos and keep the explosion wording otherwise', () => {
+  test('the Big Bang texts say space stretches', () => {
     const bang = { type: 'bang', time: 0, count: 1 } as const
-    const cosmosToast = new ToastPolicy(true).logOnly(bang, 0)[0].text
-    const plainToast = new ToastPolicy().logOnly(bang, 0)[0].text
-    for (const text of [COSMOS_BIG_BANG.sub, cosmosToast]) {
+    const toast = new ToastPolicy().logOnly(bang, 0)[0].text
+    for (const text of [BIG_BANG.sub, toast]) {
       expect(text).toContain('stretch')
       expect(text).not.toContain('outward')
     }
-    expect(cosmosToast).toBe(MESSAGE_TEXT.cosmosBang())
-    expect(BIG_BANG.sub).toBe('matter rushes outward')
-    expect(plainToast).toBe('The Big Bang · matter rushes outward')
+    expect(toast).toBe(MESSAGE_TEXT.bang())
   })
 })
