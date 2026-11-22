@@ -1847,6 +1847,12 @@
   justify-content: space-between;
 }
 
+.calendar-late-row {
+  position: relative;
+  height: calc(14px * var(--ui-scale));
+  margin: 0 calc(4px * var(--ui-scale));
+}
+
 .calendar-late {
   position: absolute;
   top: 0;
@@ -1856,7 +1862,7 @@
   color: var(--ink-soft);
   font-size: 0.85em;
   white-space: nowrap;
-  line-height: calc(18px * var(--ui-scale));
+  line-height: calc(14px * var(--ui-scale));
   pointer-events: none;
 }
 

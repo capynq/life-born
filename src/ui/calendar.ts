@@ -76,6 +76,7 @@ export class CosmicCalendar {
   readonly node: HTMLElement
   private readonly track: HTMLElement
   private readonly nowLabel: HTMLSpanElement
+  private readonly lateRow: HTMLDivElement
   private readonly lateMark: HTMLSpanElement
   private readonly note: HTMLSpanElement
   private readonly ticks = new Map<number, HTMLButtonElement>()
@@ -97,13 +98,14 @@ export class CosmicCalendar {
     head.append(element('span', 'title', 'TIMELINE'), this.note)
     this.track = element('div', 'calendar-track')
     this.track.append(element('span', 'calendar-line'))
+    this.lateRow = element('div', 'calendar-late-row')
+    this.lateRow.hidden = true
     this.lateMark = element('span', 'calendar-late', 'THE LATE STORY')
-    this.lateMark.hidden = true
-    this.track.append(this.lateMark)
+    this.lateRow.append(this.lateMark)
     const labels = element('div', 'calendar-labels')
     this.nowLabel = element('span', 'calendar-now')
     labels.append(element('span', undefined, 'BIG BANG'), this.nowLabel)
-    this.node.append(head, this.track, labels)
+    this.node.append(head, this.track, this.lateRow, labels)
     parent.append(this.node)
   }
 
@@ -170,7 +172,7 @@ export class CosmicCalendar {
         earliest = earliest === null ? age : Math.min(earliest, age)
       }
     }
-    this.lateMark.hidden = earliest === null
+    this.lateRow.hidden = earliest === null
     setText(this.note, calendarNote(earliest !== null))
     if (earliest !== null) {
       this.lateMark.style.left = `${tickFraction(earliest, nowAge) * 100}%`

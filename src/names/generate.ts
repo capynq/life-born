@@ -22,7 +22,7 @@ export const NAME_CHARS = /^[A-Za-z0-9 '\-]+$/
 export const MAX_ATTEMPTS = 16
 
 export const BLOCKED_WORDS: readonly string[] = [
-  'nazi', 'shit', 'cunt', 'dick', 'cock', 'rape', 'slut', 'porn', 'kike',
+  'nazi', 'shit', 'cunt', 'dick', 'cock', 'rape', 'slut', 'porn', 'kike', 'none',
 ]
 
 export const BLOCKED_STEMS: readonly string[] = [

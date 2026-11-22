@@ -9,7 +9,8 @@ import type { RowArt, SavedRowData } from '../ui/savedList'
 import { endingLine } from '../ui/yourStars'
 import { LOSS_PHRASE } from '../ui/messages'
 import { clockOf } from './frameIntake'
-import { hostSystemId, hostsSystem, starSystemSeed, type SlotState } from '../systems'
+import { findRogue, hostSystemId, hostsSystem, starSystemSeed, systemOfStar, type SlotState } from '../systems'
+import { namedSystem } from '../names/namedSystem'
 import type { SavedRef } from '../save/format'
 import { refKey, type SavedBook } from './savedBodies'
 import type { WorldLookup } from './worldLookup'
@@ -55,17 +56,26 @@ function endedState(name: string, ending: string | undefined): string {
   return ending.startsWith(`${name} `) ? ending.slice(name.length + 1) : ending
 }
 
-function goneWithStarRow(d: SavedRowsDeps, ref: SavedRef, key: string, remove: () => void): SavedRowData | null {
+function goneWithStarRow(d: SavedRowsDeps, frame: FrameData, ref: SavedRef, key: string, remove: () => void): SavedRowData | null {
   if (ref.kind === 'star') {
     return null
   }
-  const planet = d.lookup.hostSpecOf(ref.id, ref.id).planets[ref.planet]
+  const planet = namedSystem(systemOfStar(d.seed, ref.id), d.bodyTitle(ref.id)).planets[ref.planet]
   const named = ref.kind === 'moon' ? planet?.moons[ref.moon] : planet
   if (named === undefined) {
     return null
   }
+  const rogue = ref.kind === 'planet' && findRogue(frame, ref.id, ref.planet) >= 0
   const open = (): void => d.focus({ kind: 'planet', id: ref.id, planetIndex: ref.planet })
-  return { key, name: named.name, state: 'lost with its star', gone: true, art: { kind: 'star', look: PLACEHOLDER }, open, unsave: remove }
+  return {
+    key,
+    name: named.name,
+    state: rogue ? goneState('rogue') : 'lost with its star',
+    gone: true,
+    art: { kind: 'star', look: PLACEHOLDER },
+    open,
+    unsave: remove,
+  }
 }
 
 /* A planet's host is its star, or the white dwarf it became, which keeps the system id. */
@@ -96,7 +106,7 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
     return null
   }
   if (at < 0) {
-    return goneWithStarRow(d, ref, key, remove)
+    return goneWithStarRow(d, frame, ref, key, remove)
   }
   const reading = d.lookup.slotAt(frame, at, ref.planet)
   const planet = reading.planet

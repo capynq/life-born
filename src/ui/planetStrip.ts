@@ -187,11 +187,11 @@ export const FORMING_LEGEND = 'dashed = forming'
 
 export type SlotPaint = 'none' | 'globe' | 'disc'
 
-export function refreshPaint(same: boolean, status: SlotStatus): SlotPaint {
-  if (!same) {
-    return 'disc'
+export function refreshPaint(same: boolean, sameBody: boolean, status: SlotStatus): SlotPaint {
+  if (!isPickable(status)) {
+    return same ? 'none' : 'disc'
   }
-  return isPickable(status) ? 'globe' : 'none'
+  return sameBody ? 'globe' : 'disc'
 }
 
 export function legendFor(statuses: readonly SlotStatus[]): string {
@@ -376,12 +376,12 @@ export class PlanetStrip {
     if (same && bucket === slot.bucket) {
       return
     }
-    const paint = refreshPaint(same, status)
+    const paint = refreshPaint(same, seed === slot.seed, status)
     slot.bucket = bucket
     if (paint === 'none') {
       return
     }
-    if (paint === 'disc') {
+    if (!same) {
       slot.seed = seed
       slot.cls = state.cls
       slot.wet = planet.wet
@@ -389,6 +389,8 @@ export class PlanetStrip {
       slot.button.classList.toggle('is-lost', !isPickable(status))
       slot.button.classList.toggle('is-forming', status === 'forming')
       slot.button.setAttribute('aria-disabled', String(!isPickable(status)))
+    }
+    if (paint === 'disc') {
       this.drawDisc(slot, state.cls, status)
     }
     this.schedule.mark(index)

@@ -28,7 +28,7 @@ const ORBIT_TIP = "How far it orbits from its star, as a multiple of the Earth's
 export const GALAXY_TYPE_ROW = GALAXY_ROW_KEYS.indexOf('type')
 const GALAXY_MASS_ROW = GALAXY_ROW_KEYS.indexOf('mass')
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
-const YEAR_TIP = 'Orbits on screen are sped up; this is the real year.'
+const YEAR_TIP = 'Orbits on screen are sped up · this is the real year'
 const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
 
 const MOON_ROW_KEYS = ['type', 'parent', 'size', 'period'] as const

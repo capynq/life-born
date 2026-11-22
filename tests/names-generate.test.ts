@@ -71,6 +71,8 @@ describe('name generator tables', () => {
     expect(isBlocked('Fuckra')).toBe(true)
     expect(isBlocked('SYRANOLIS-NAZI')).toBe(true)
     expect(isBlocked('Syranolis')).toBe(false)
+    expect(isBlocked('None')).toBe(true)
+    expect(isBlocked('Nonelan')).toBe(false)
     expect(isUsableName('Fuckra', new Set())).toBe(false)
     expect(isUsableName('Syranolis', new Set())).toBe(true)
     expect(isUsableName('vela', new Set(['vela']))).toBe(false)

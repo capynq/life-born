@@ -47,7 +47,7 @@ describe('fate picker', () => {
     expect(FATE_CHOICES.map((c) => c.label)).toEqual(['Realistic', 'Freeze', 'Crunch', 'Rip'])
     expect(FATE_CHOICES.map((c) => c.fate)).toEqual(['lambda', 'freeze', 'crunch', 'rip'])
     for (const choice of FATE_CHOICES) {
-      expect(choice.tip.endsWith('.')).toBe(true)
+      expect(choice.tip.endsWith('.')).toBe(false)
       expect(choice.tip.slice(0, -1).includes('. ')).toBe(false)
     }
   })

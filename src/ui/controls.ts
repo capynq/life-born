@@ -26,6 +26,7 @@ const FASTEST_TIP = 'Already at the fastest speed'
 const AT_ONE_TIP = 'Already at 1×'
 const DIVE_BLOCKED_TIP = 'Select a body or galaxy first'
 const ENDED_TIP = ENDED_LINE
+const SPEED_TIP = 'Speed · drag, or [ and ] to step'
 const THUMB_PX = 8
 const FRACTION_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
   [0.25, '¼×'],
@@ -209,7 +210,7 @@ export class ControlBar {
       this.track.dataset.tip = ENDED_TIP
       delete this.track.dataset.tipTone
     } else {
-      delete this.track.dataset.tip
+      this.track.dataset.tip = SPEED_TIP
       delete this.track.dataset.tipTone
     }
     refreshElementTip(this.tips, this.track)

@@ -30,7 +30,7 @@ function deathClause(r: FeedRecord): string {
 
 function deathText(r: FeedRecord, w: FeedWorld): string {
   const suns = formatMagnitude(r.value / GAME_MASS_PER_SUN)
-  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · from a ${suns} solar-mass star`
+  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · from a star of ${suns} SUN`
 }
 
 function definiteHole(label: string): string {
@@ -143,7 +143,9 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
         return { text: named, subject: starSubject(r.subjectId), burst: r.extra?.central === true ? undefined : 'hole' }
       }
       if (r.extra?.central === true) {
-        return { text: say('centralHolesMerge', w.galaxyNameOfBody(r.subjectId), w.galaxyNameOfBody(r.otherId)).text, subject: starSubject(r.subjectId) }
+        const a = w.galaxyNameOfBody(r.subjectId)
+        const b = w.galaxyNameOfBody(r.otherId)
+        return { text: say('centralHolesMerge', a ?? b, b ?? a).text, subject: starSubject(r.subjectId) }
       }
       return { text: say('holeMerge').text, subject: starSubject(r.subjectId), burst: 'hole' }
     }

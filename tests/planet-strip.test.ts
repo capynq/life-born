@@ -158,17 +158,25 @@ describe('only present planets can be picked from the strip', () => {
 
 describe('portrait repaint on a temperature step', () => {
   test('a bucket-only change re-renders the globe in place and never paints the flat disc', () => {
-    expect(refreshPaint(true, 'present')).toBe('globe')
-    expect(refreshPaint(true, 'present')).not.toBe('disc')
+    expect(refreshPaint(true, true, 'present')).toBe('globe')
   })
 
-  test('a class, seed, wet or status change still paints the flat disc', () => {
-    expect(refreshPaint(false, 'present')).toBe('disc')
-    expect(refreshPaint(false, 'lost')).toBe('disc')
+  test('the same planet with a class, wet or status change keeps the old globe until the new one is painted', () => {
+    expect(refreshPaint(false, true, 'present')).toBe('globe')
+  })
+
+  test('a new planet, for example after a new star is selected, paints the flat disc placeholder', () => {
+    expect(refreshPaint(false, false, 'present')).toBe('disc')
+    expect(refreshPaint(true, false, 'present')).toBe('disc')
+  })
+
+  test('a change to a lost or forming slot still paints the flat disc once', () => {
+    expect(refreshPaint(false, true, 'lost')).toBe('disc')
+    expect(refreshPaint(false, true, 'forming')).toBe('disc')
   })
 
   test('a bucket-only change on a lost or forming slot paints nothing', () => {
-    expect(refreshPaint(true, 'lost')).toBe('none')
-    expect(refreshPaint(true, 'forming')).toBe('none')
+    expect(refreshPaint(true, true, 'lost')).toBe('none')
+    expect(refreshPaint(true, true, 'forming')).toBe('none')
   })
 })

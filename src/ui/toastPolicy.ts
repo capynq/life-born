@@ -92,7 +92,7 @@ export class ToastPolicy {
         }
         const a = names?.galaxyNameOfBody(e.keepId)
         const b = names?.galaxyNameOfBody(e.lostId)
-        return this.limited('centralHolesMerge', now, say('centralHolesMerge', a, b))
+        return this.limited('centralHolesMerge', now, say('centralHolesMerge', a ?? b, b ?? a))
       }
       case 'nova':
         return this.once('firstNova', say('firstNova'))

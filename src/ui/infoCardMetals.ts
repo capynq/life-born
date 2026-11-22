@@ -1,11 +1,16 @@
-import { BAND_EDGES, type MetalBands } from '../galaxies/metalBands'
+import { BAND_EDGES, MIN_BIN_STARS, type MetalBands } from '../galaxies/metalBands'
 import { metalTier } from '../systems/metallicity'
 import { formatZ, ZONE_NAMES } from './describeMetals'
 import { element, setText } from './dom'
 import { attachElementTip, type TipLayer } from './tooltip'
 
 const TIER_CLASS: Record<string, string> = { pristine: 'is-pristine', 'metal-poor': 'is-poor', 'Sun-like': 'is-sunlike', 'metal-rich': 'is-rich' }
-const STRIP_TIP = 'How much metal the galaxy\'s stars were born with, as a multiple of the Sun\'s, from the core out to the outskirts. Rocky worlds need metals; very metal-rich gas favours giants.'
+const STRIP_TIP = 'How much metal the galaxy\'s stars were born with, as a multiple of the Sun\'s, from the core out to the outskirts. Rocky worlds need metals. Very metal-rich gas favours giants.'
+
+function starsNote(count: number): string {
+  const noun = count === 1 ? 'star' : 'stars'
+  return count < MIN_BIN_STARS ? `${count} ${noun} now, value kept from before` : `${count} ${noun}`
+}
 
 export interface MetalStripDom {
   strip: HTMLDivElement
@@ -42,6 +47,6 @@ export function paintMetalStrip(dom: MetalStripDom, bands: MetalBands | undefine
     const z = bands.medians[k]
     cell.className = z === null ? 'metal-cell is-empty' : `metal-cell ${TIER_CLASS[metalTier(z)]}`
     setText(cell, z === null ? '–' : formatZ(z))
-    cell.dataset.tip = z === null ? `${ZONE_NAMES[k]} · too few stars` : `${ZONE_NAMES[k]} · ${formatZ(z)}× the Sun's · ${metalTier(z)} · ${bands.counts[k]} ${bands.counts[k] === 1 ? 'star' : 'stars'}`
+    cell.dataset.tip = z === null ? `${ZONE_NAMES[k]} · too few stars` : `${ZONE_NAMES[k]} · ${formatZ(z)}× the Sun's · ${metalTier(z)} · ${starsNote(bands.counts[k])}`
   })
 }
