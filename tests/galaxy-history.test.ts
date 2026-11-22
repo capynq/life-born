@@ -57,7 +57,8 @@ describe('galaxy card history', () => {
 
   test('the card type line carries the since clause only when history is given', () => {
     const plain = galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'STANDARD DISC', LIVE)
-    expect(plain.type.startsWith('TYPE STANDARD DISC · ')).toBe(true)
+    expect(plain.type).toBe('TYPE STANDARD DISC')
+    expect(plain.typeTip).toBe('A flat disc, most of its stars turning the same way')
     expect(plain.type.includes('SINCE')).toBe(false)
     expect(plain.history).toBeUndefined()
     const history = galaxyHistory(discGalaxy().view(1)!, CLOCK)

@@ -238,7 +238,7 @@ describe('next habitable world', () => {
   test('the empty case returns nothing', () => {
     const cycle = new WorldCycle()
     expect(cycle.next([], 0, 0)).toBeNull()
-    expect(NO_HABITABLE_WORLDS).toBe('No habitable worlds yet — give the universe time')
+    expect(NO_HABITABLE_WORLDS).toBe('No habitable worlds yet · give the universe time')
   })
 })
 

@@ -52,7 +52,7 @@ describe('Quiet mode', () => {
   test('the help overlay lists Q and the settings switch', () => {
     const q = CONTROLS.find((entry) => entry.keys === 'Q')
     expect(q?.text).toContain('quiet')
-    expect(q?.text).toContain('log keeps recording')
+    expect(q?.text).toContain('Story keeps recording')
     expect(CONTROLS.some((entry) => entry.keys === 'Settings' && entry.text.includes('Quiet'))).toBe(true)
   })
 
@@ -86,7 +86,7 @@ describe('Quiet mode', () => {
 describe('hover text', () => {
   test('a star shows its mass in suns, the same unit as its card', () => {
     const text = hoverTextOf(Kind.Star, GAME_MASS_PER_SUN / 2)
-    expect(text).toBe('STAR · 0.50 M☉')
+    expect(text).toBe('STAR · 0.50 SUN')
   })
 
   test('a gas cloud shows no number', () => {
@@ -102,7 +102,7 @@ describe('hover text', () => {
 
 describe('legend truth', () => {
   test('gas swatch is the real indigo-to-white ramp, dark matter is plum to orchid', () => {
-    const gas = LEGEND.find((entry) => entry.name === 'Gas & dust')
+    const gas = LEGEND.find((entry) => entry.name === 'Gas cloud')
     const dark = LEGEND.find((entry) => entry.name === 'Dark matter')
     expect(gas?.swatch.startsWith('linear-gradient')).toBe(true)
     expect(gas?.note).toContain('indigo to white')

@@ -5,6 +5,7 @@ import { LateBeats, type BeatEvent, type BeatGalaxy } from '../ui/lateBeats'
 import { say, type MessageKey } from '../ui/messages'
 import { noSubject, type FeedDraft, type PinKey } from '../ui/feedTypes'
 import type { TitleBeat } from '../ui/titleCard'
+import { ERA_TITLES } from '../ui/eras'
 import type { ToastSink } from '../ui/toastPolicy'
 import { ageFactor, ageTint, approach, STAR_TAU_S, totalStarLight } from '../render/starlight'
 import type { Rgb } from './finaleTiming'
@@ -42,9 +43,9 @@ interface EraCard {
 }
 
 const CARDS: Partial<Record<number, EraCard>> = {
-  [LATE_RANK.peak]: { beat: { title: 'PEAK STAR BIRTH', sub: 'new stars form at their fastest', first: true }, pin: 'eraPeak', key: 'eraPeak' },
-  [LATE_RANK.waning]: { beat: { title: 'WANING', sub: 'fewer new stars are born each age', first: true }, pin: 'eraWaning', key: 'eraWaning' },
-  [LATE_RANK.dim]: { beat: { title: 'THE LONG DIM', sub: 'the old stars grow faint', first: true }, pin: 'eraDim', key: 'eraDim' },
+  [LATE_RANK.peak]: { beat: { title: ERA_TITLES.peak.toUpperCase(), sub: 'new stars form at their fastest', first: true }, pin: 'eraPeak', key: 'eraPeak' },
+  [LATE_RANK.waning]: { beat: { title: ERA_TITLES.waning.toUpperCase(), sub: 'fewer new stars are born each age', first: true }, pin: 'eraWaning', key: 'eraWaning' },
+  [LATE_RANK.dim]: { beat: { title: ERA_TITLES.dim.toUpperCase(), sub: 'the old stars grow faint', first: true }, pin: 'eraDim', key: 'eraDim' },
 }
 
 function notableDraft(text: string, time: number, pin: PinKey): FeedDraft {

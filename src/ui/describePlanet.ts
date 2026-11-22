@@ -2,7 +2,8 @@ import { isHabitable } from '../systems/habitability'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
 import type { MoonKind } from '../surface/moons'
-import { formatOrbit, keplerYears } from './timeScale'
+import { formatEarthYears, formatOrbit, keplerYears } from './timeScale'
+import { formatSignificant, MINUS } from './describeFormat'
 
 export const PLANET_CLASS_LABEL: Record<PlanetClass, string> = {
   lava: 'LAVA WORLD',
@@ -74,16 +75,21 @@ export function moonCardLines(moon: MoonSpec, parentName: string, parentYears: n
     title: moon.name,
     type: `TYPE ${MOON_TYPE_LABEL[kind]}`,
     parent: `ORBITS ${parentName}`,
-    size: `RADIUS ${moon.radiusEarth.toFixed(2)} EARTH`,
+    size: `RADIUS ${formatSignificant(moon.radiusEarth)} EARTH`,
     period: `PERIOD ${formatOrbit((moon.period * parentYears) / parentPeriod)}`,
   }
 }
 
+function celsiusText(tempK: number): string {
+  const celsius = Math.round(tempK - KELVIN_TO_CELSIUS)
+  return celsius < 0 ? `${MINUS}${-celsius}` : String(celsius)
+}
+
 function massLabel(massEarth: number): string {
   if (massEarth >= JUPITER_LABEL_FROM_EARTHS) {
-    return `MASS ${Math.round(massEarth)} EARTH · ${(massEarth / JUPITER_IN_EARTHS).toFixed(2)} JUPITER`
+    return `MASS ${formatSignificant(massEarth)} EARTH · ${formatSignificant(massEarth / JUPITER_IN_EARTHS)} JUPITER`
   }
-  return `MASS ${massEarth.toFixed(1)} EARTH`
+  return `MASS ${formatSignificant(massEarth)} EARTH`
 }
 
 function zoneLabel(st: PlanetState, light?: Pick<StarLight, 'hzInnerAU'>): string {
@@ -91,7 +97,7 @@ function zoneLabel(st: PlanetState, light?: Pick<StarLight, 'hzInnerAU'>): strin
     return isHabitable(st) ? 'IN HABITABLE ZONE' : `IN ZONE · ${IN_ZONE_SHORTFALL[st.cls] ?? 'TOO COLD'}`
   }
   const tooHot = light !== undefined ? st.aAU < light.hzInnerAU : st.tempK > LIQUID_WATER_MAX_K
-  return tooHot ? 'OUTSIDE HABITABLE ZONE · too hot' : 'OUTSIDE HABITABLE ZONE · too cold'
+  return tooHot ? 'OUTSIDE HABITABLE ZONE · TOO HOT' : 'OUTSIDE HABITABLE ZONE · TOO COLD'
 }
 
 export function planetCardLines(
@@ -105,10 +111,10 @@ export function planetCardLines(
     title: p.name,
     cls: planetClassLabel(st.cls, st.tempK),
     mass: massLabel(p.massEarth),
-    radius: `RADIUS ${p.radiusEarth.toFixed(2)} EARTH`,
-    orbit: `ORBIT ${st.aAU.toFixed(2)} AU`,
-    year: `YEAR ${formatOrbit(keplerYears(st.aAU, starGameMass))}`,
-    temp: `TEMP ${Math.round(st.tempK)} K (${Math.round(st.tempK - KELVIN_TO_CELSIUS)} °C)`,
+    radius: `RADIUS ${formatSignificant(p.radiusEarth)} EARTH`,
+    orbit: `ORBIT ${formatSignificant(st.aAU)}× EARTH'S`,
+    year: `YEAR ${formatEarthYears(keplerYears(st.aAU, starGameMass))}`,
+    temp: `TEMP ${Math.round(st.tempK)} K (${celsiusText(st.tempK)} °C)`,
     zone: zoneLabel(st, light),
     moons: `MOONS ${p.moons.length}`,
     host: `ORBITS ${hostName}`,

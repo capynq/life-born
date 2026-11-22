@@ -31,7 +31,8 @@ export function yearsOf(gameSeconds: number): number {
 function scaleOf(years: number): { number: string; long: string; short: string } {
   const value = Math.max(0, years)
   if (value < THOUSAND) {
-    return { number: String(Math.round(value)), long: 'YEARS', short: 'YR' }
+    const whole = String(Math.round(value))
+    return { number: whole, long: whole === '1' ? 'YEAR' : 'YEARS', short: 'YR' }
   }
   if (value < THOUSANDS_BELOW) {
     return { number: String(Math.round(value / THOUSAND)), long: 'THOUSAND YEARS', short: 'KYR' }
@@ -52,6 +53,11 @@ export function formatYearsShort(years: number): string {
   return `${scale.number} ${scale.short}`
 }
 
+export function formatEarthYears(years: number): string {
+  const value = twoSignificant(years)
+  return `${value} ${value === '1' ? 'EARTH YEAR' : 'EARTH YEARS'}`
+}
+
 export function formatOrbit(years: number): string {
   if (years < 1) {
     const days = Math.round(years * DAYS_PER_YEAR)
@@ -60,8 +66,7 @@ export function formatOrbit(years: number): string {
     }
     return `${days} ${days === 1 ? 'DAY' : 'DAYS'}`
   }
-  const value = twoSignificant(years)
-  return `${value} ${value === '1' ? 'EARTH YEAR' : 'EARTH YEARS'}`
+  return formatEarthYears(years)
 }
 
 export function keplerYears(aAU: number, starGameMass: number): number {

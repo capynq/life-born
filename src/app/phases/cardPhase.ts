@@ -9,7 +9,7 @@ import { starLook } from '../../ui/starPortrait'
 import { selfCardLine } from '../../ui/selfCardLines'
 import { selfKindOf } from '../../render/selfKind'
 import { rotationNow } from '../../systems/spin'
-import { barrenLine, galaxyMetalLines, metalsLine } from '../../ui/describeMetals'
+import { barrenLine, galaxyMetalLines, metalsLine, metalsTip } from '../../ui/describeMetals'
 import { refFor } from '../savedBodies'
 import { type Vec2, portraitLightInto } from '../../ui/portrait'
 import { formatYearsShort, keplerYears, yearsOf } from '../../ui/timeScale'
@@ -147,17 +147,18 @@ export class CardPhase {
           naming.namingOf(frame.id[index], frame.kind[index], host.designation),
         )
         if (frame.kind[index] === Kind.BlackHole) {
-          lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart}`
+          lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart.toUpperCase()}`
         }
         lines.notes = naming.notesOf(frame.id[index])
         if (frame.kind[index] === Kind.Star) {
           lines.metals = metalsLine(frame.z[index])
+          lines.metalsTip = metalsTip(frame.z[index])
         }
         if (shown !== null) {
           lines.barren = barrenLine(frame.z[index], host.planets, frame.sysBarren[index])
         }
         if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
-          lines.kind = 'WHITE DWARF · frozen worlds'
+          lines.kind = 'WHITE DWARF · FROZEN WORLDS'
         }
         const pair = pairAt(params.seed, frame, index, frame.id[index])
         if (pair !== null) {
@@ -166,7 +167,7 @@ export class CardPhase {
         const turning = rotationNow(frame.kind[index], pair === null ? frame.mass[index] : pair.mA, frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index])
         lines.spin = selfCardLine(frame.kind[index], turning, frame.feed[index], frame.holeJet[index] === 1)
         if (shown === null && frame.sysId[index] >= 0) {
-          lines.kind = 'PLANETS lost in the collapse'
+          lines.kind = 'PLANETS LOST IN THE COLLAPSE'
         }
         c.focusFact = starFact(lines.kind, presentPlanets(host.planets, mask, cut, forming).length, formatYearsShort(yearsOf(frame.age[index])))
         card.show(

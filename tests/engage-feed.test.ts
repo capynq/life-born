@@ -188,7 +188,7 @@ describe('E10 deaths name who and where', () => {
   test('a death row starts with the designation and ends with the mass in suns', () => {
     const w = world()
     const draft = recordDraft(rec('starDied', { subjectId: 40, otherId: 41, value: 25.2, extra: { end: 'whiteDwarf', supernova: false } }), w)
-    expect(draft.text).toBe('LB-40 fades into a white dwarf · from a 2.1 M☉ star')
+    expect(draft.text).toBe('LB-40 fades into a white dwarf · from a 2.1 solar-mass star')
     expect(draft.subject).toEqual({ kind: 'star', id: 41 })
   })
 
@@ -246,7 +246,7 @@ describe('E8 one line per dying system', () => {
       log.push(recordDraft(rec('planetStripped', { subjectId: 51, value: i, extra: { cause: 'supernova' } }), w))
     }
     expect(log.entries.length).toBe(1)
-    expect(log.entries.map((e) => e.text)).toEqual(['8 worlds lost in the last Myr · its star explodes'])
+    expect(log.entries.map((e) => e.text)).toEqual(['8 worlds lost at once · its star explodes'])
   })
 
   test('mixed causes say only how many planets were lost', () => {
@@ -254,7 +254,7 @@ describe('E8 one line per dying system', () => {
     const log = new FeedLog()
     log.push(recordDraft(rec('planetStripped', { subjectId: 50, value: 0, extra: { cause: 'engulfed' } }), w))
     log.push(recordDraft(rec('planetStripped', { subjectId: 50, value: 1, extra: { cause: 'supernova' } }), w))
-    expect(log.entries.map((e) => e.text)).toEqual(['2 worlds lost in the last Myr'])
+    expect(log.entries.map((e) => e.text)).toEqual(['2 worlds lost at once'])
   })
 
   test('a galaxy that loses three planets stays routine, and a habitable world keeps its own critical row', () => {

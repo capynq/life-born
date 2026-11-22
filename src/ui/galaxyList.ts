@@ -48,7 +48,7 @@ export class GalaxyList implements FloatingPanel {
     head.append(element('span', 'title', 'GALAXIES'), element('span', 'galaxy-list-note', 'by stars · click or ↑ ↓ Enter to fly there'))
     this.body = element('div', 'galaxy-rows')
     this.body.setAttribute('role', 'listbox')
-    this.empty = element('div', 'galaxy-list-note', 'no established galaxies yet')
+    this.empty = element('div', 'galaxy-list-note', 'No galaxies found yet')
     this.node.append(head, this.body, this.empty)
     parent.append(this.node)
   }
@@ -82,8 +82,8 @@ export class GalaxyList implements FloatingPanel {
       nodes.button.dataset.uid = String(row.uid)
       setText(nodes.name, row.name)
       setText(nodes.type, row.type)
-      setText(nodes.stars, `${formatCount(row.stars)} ★`)
-      setText(nodes.here, row.here ? '◆ you are here' : '')
+      setText(nodes.stars, `${formatCount(row.stars)} ${row.stars === 1 ? 'star' : 'stars'}`)
+      setText(nodes.here, row.here ? 'you are here' : '')
       nodes.button.style.display = ''
     })
     for (let k = rows.length; k < this.nodes.length; k++) {

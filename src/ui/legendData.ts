@@ -14,14 +14,14 @@ interface LegendEntry {
 export const LEGEND: readonly LegendEntry[] = [
   {
     swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.indigo]}, ${PALETTE_HEX[C.teal]}, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.ice]}, ${PALETTE_HEX[C.mist]}, ${PALETTE_HEX[C.white]})`,
-    name: 'Gas & dust',
-    note: 'the raw material of the cosmos · indigo to white, denser is brighter',
+    name: 'Gas cloud',
+    note: 'the raw material of stars · indigo to white, denser is brighter',
   },
   { swatch: PALETTE_HEX[C.rockyDust], name: 'Rocky dust', note: 'grey grit that still feeds older stars' },
   {
     swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.starDeepRed]}, ${PALETTE_HEX[C.starYellow]}, ${PALETTE_HEX[C.starBlue]})`,
     name: 'Stars',
-    note: 'red = small & cool, blue = massive & hot',
+    note: 'red is small and cool, blue is massive and hot',
   },
   { swatch: PALETTE_HEX[C.starRed], round: true, name: 'Red giant', note: 'an old star swelling before it dies' },
   {
@@ -41,13 +41,13 @@ export const LEGEND: readonly LegendEntry[] = [
     ring: PALETTE_HEX[C.starPale],
     round: true,
     name: 'Black hole',
-    note: 'a dark core with a pale gold rim: the event horizon',
+    note: 'a dark core with a pale gold rim, the point of no return',
   },
   {
     swatch: `radial-gradient(circle, ${PALETTE_HEX[C.white]}, ${PALETTE_HEX[C.peach]}, ${PALETTE_HEX[C.orchid]})`,
     round: true,
     name: 'Supernova',
-    note: 'a massive star explodes — its gas seeds new stars',
+    note: 'a massive star explodes · its gas seeds new stars',
   },
   {
     swatch: `radial-gradient(circle, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.teal]}, ${PALETTE_HEX[C.jungle]})`,
@@ -71,7 +71,7 @@ export const LEGEND: readonly LegendEntry[] = [
   {
     swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.plum]}, ${PALETTE_HEX[C.violet]}, ${PALETTE_HEX[C.orchid]})`,
     name: 'Dark matter',
-    note: 'visible in DM view (D) · plum to orchid',
+    note: 'shown in the dark matter view (D) · plum to orchid',
   },
   {
     swatch: `radial-gradient(circle, ${PALETTE_HEX[C.violet]}, transparent)`,
@@ -101,7 +101,7 @@ export const LEGEND: readonly LegendEntry[] = [
   { swatch: PALETTE_HEX[C.indigo], name: 'Frost line', note: 'beyond it, ice and giant planets form' },
   {
     swatch: 'transparent',
-    ring: PALETTE_HEX[C.forest],
+    ring: PALETTE_HEX[C.grass],
     round: true,
     name: 'Habitable world',
     note: 'a green ring (P): this star has a planet where water can stay liquid',
@@ -124,8 +124,8 @@ export const LEGEND: readonly LegendEntry[] = [
     ring: PALETTE_HEX[C.grass],
     round: true,
     dim: true,
-    name: 'Habitable band',
-    note: 'faint speckled green circles while a galaxy card is open: the band where its stars were born with metals enough for rocky worlds (one circle when the band reaches the core)',
+    name: 'Rocky-world band',
+    note: 'faint speckled green circles while a galaxy card is open: where its stars were born with enough metals for rocky worlds (one circle when it reaches the core)',
   },
   { swatch: PALETTE_HEX[C.slate], dim: true, dashed: true, name: 'Distant sky', note: 'decorative background, not an object' },
 ]

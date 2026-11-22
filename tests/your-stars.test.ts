@@ -47,7 +47,7 @@ describe('Your stars list', () => {
   })
 
   test('the empty state explains how to bookmark', () => {
-    expect(SAVED_EMPTY).toBe('Bookmark a body from its card to keep it here.')
+    expect(SAVED_EMPTY).toBe('Save a body from its card, or press B, to keep it here')
     expect(yourStarRows([], () => '')).toEqual([])
   })
 

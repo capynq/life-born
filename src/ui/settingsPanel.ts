@@ -5,7 +5,8 @@ import type { KeyValueStorage } from './onboarding'
 import { actionButton, autosaveRow, onOffRow, quietRow, row, segments, statusRow, tipButtons, type Segment } from './settingsControls'
 import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, UI_SCALES, updateSettings, type SaveControls, type Settings, type StatsControl, type Toggle } from './settingsModel'
 import { DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, uiScaleLabel } from './settingsText'
-import type { TipLayer } from './tooltip'
+import { attachElementTip, type TipLayer } from './tooltip'
+import { CLOSE_TIP } from './actions'
 
 const NOTE_HOLD_MS = 2000
 const NOTE_FADE_MS = 400
@@ -147,7 +148,11 @@ export class SettingsPanel {
   private render(): void {
     this.tips?.clear()
     const head = element('div', 'card-head')
-    const close = iconButton('close', 'Close settings (Esc)')
+    const close = iconButton('close', CLOSE_TIP)
+    close.dataset.tip = CLOSE_TIP
+    if (this.tips !== null) {
+      attachElementTip(this.tips, close)
+    }
     close.addEventListener('click', () => {
       this.close()
     })

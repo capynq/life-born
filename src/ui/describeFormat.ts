@@ -7,6 +7,16 @@ const SECONDS_PER_HOUR = 3600
 
 const TINY_MAGNITUDE = 0.01
 
+export const MINUS = '−'
+
+/* Two significant figures, no trailing zeros, and whole numbers from 100 up: the one format for a size, mass or distance on a card. */
+export function formatSignificant(value: number): string {
+  if (value >= 100) {
+    return String(Math.round(value))
+  }
+  return String(Number(value.toPrecision(2)))
+}
+
 export function formatAge(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds))
   if (total >= SECONDS_PER_HOUR) {

@@ -7,7 +7,7 @@ const ENDING_PHRASE: Record<EndKind, string> = {
   scattered: 'scattered after a collision',
   swallowed: 'swallowed by',
   torn: 'torn apart by',
-  typeIa: 'ended in a Type Ia supernova',
+  typeIa: 'ended when its white dwarf exploded',
   lost: 'lost from view',
 }
 

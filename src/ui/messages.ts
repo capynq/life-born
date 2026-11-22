@@ -1,5 +1,6 @@
 import type { Morphology } from '../galaxies/morphology'
 import type { FocusTarget } from './feedTypes'
+import { ERA_TITLES } from './eras'
 
 const MORPH_PHRASE: Record<Morphology, string> = {
   DISC: 'a disc galaxy',
@@ -9,7 +10,7 @@ const MORPH_PHRASE: Record<Morphology, string> = {
   ELLIPTICAL: 'an elliptical galaxy',
 }
 
-export const FORMING_PHRASE = 'Forming'
+export const FORMING_PHRASE = 'forming'
 
 export const LOSS_PHRASE = {
   engulfed: 'swallowed by its star',
@@ -29,7 +30,7 @@ export const MESSAGE_TEXT = {
   bang: () => 'The Big Bang · space itself begins to stretch',
   savedEvent: (text: string) => text,
   inflationEnd: () => 'Inflation ends · gravity takes over',
-  fateTurnaround: () => 'Space stops growing — the universe begins to fall back',
+  fateTurnaround: () => 'Space stops growing · the universe begins to fall back',
   fateRipGalaxies: () => 'Expansion is tearing the galaxies apart',
   fateRipSystems: () => 'Expansion is now tearing star systems and worlds apart',
   fateSlowing: () => 'Slowing down so you can watch',
@@ -37,7 +38,7 @@ export const MESSAGE_TEXT = {
   supernova: () => 'A supernova · a massive star explodes',
   whiteDwarf: () => 'A star fades into a white dwarf',
   pulsar: () => 'A pulsar is born',
-  firstLight: () => 'First light — the first star is born',
+  firstLight: () => 'First light · the first star is born',
   stellarBlackHole: () => 'A star collapses into a black hole',
   starIgnites: () => 'A star ignites',
   starCollision: () => 'Two stars collide · dust scatters',
@@ -76,14 +77,14 @@ export const MESSAGE_TEXT = {
   noLongerHabitable: (name: string, why: string) => (why === '' ? `${name} is no longer habitable` : `${name} is no longer habitable · ${why}`),
   habitableWorlds: (n: number) => `${n} habitable worlds found`,
   worldsLost: (label: string | undefined, count: number, span: string, cause?: string) => worldsLostText(label, count, span, cause),
-  planetarySystem: () => 'A planetary system · the green band is where water stays liquid',
+  planetarySystem: () => 'A planetary system · the habitable zone is where water stays liquid',
   temperateHabitable: () => 'A temperate world in the habitable zone · a place life could start',
   lavaWorld: () => 'A lava world is scorched by its star',
   overlayRings: () => 'Green rings mark stars with habitable worlds',
   nova: () => 'A white dwarf flares as a nova',
   novaBurst: (n: number) => `${n} novae flare`,
   novaRepeat: (n: number) => `A white dwarf flares again · ${n} novae`,
-  typeIa: () => 'A white dwarf ends in a Type Ia supernova · a standard candle',
+  typeIa: () => 'A white dwarf explodes as a supernova',
   remnantCollapsed: () => 'A neutron star grows past its limit and collapses into a black hole',
   tidalDisruption: (galaxy?: string) => (galaxy === undefined ? 'A black hole tears a star apart' : `A black hole tears a star apart in ${galaxy}`),
   pairBroken: () => 'A binary pair comes apart',
@@ -109,14 +110,14 @@ export const MESSAGE_TEXT = {
   yourStarRunaway: (text: string) => text,
   yourStarHeart: (text: string) => text,
   yourStarLost: (text: string) => text,
-  starAdopted: (name: string) => `${name} is one of your stars · Y lists them`,
+  starAdopted: (name: string) => `${name} is saved · Y opens Saved`,
   closeWheelBlocked: () => 'Point at a planet or star, then keep zooming to see it up close',
-  closeFirstHint: () => 'Drag to turn · Backspace steps out · Esc back to the system',
-  closeFirstHintMap: () => 'Drag to turn · Esc back to the map',
-  closeFirstHintStill: () => 'Esc back to the map',
-  eraPeak: () => 'Star birth reaches its peak · new stars form at their fastest',
-  eraWaning: () => 'Star birth is waning · fewer new stars each age',
-  eraDim: () => 'The long dim · the old stars grow faint, and few new ones form',
+  closeFirstHint: () => 'Drag to turn · Esc or Backspace steps out',
+  closeFirstHintMap: () => 'Drag to turn · Esc steps out to the map',
+  closeFirstHintStill: () => 'Esc steps out to the map',
+  eraPeak: () => `${ERA_TITLES.peak} · new stars form at their fastest`,
+  eraWaning: () => `${ERA_TITLES.waning} · fewer new stars each age`,
+  eraDim: () => `${ERA_TITLES.dim} · the old stars grow faint, and few new ones form`,
   halfDead: () => 'Half of all the stars ever born have died',
   lastStar: () => 'The last star is born · no new light will come',
   halfWorlds: () => 'Half the habitable worlds are gone · the peak is behind us',
@@ -149,7 +150,7 @@ export function worldsLostText(label: string | undefined, count: number, span: s
   const subject = label === undefined || label === '' ? '' : `${label} · `
   const noun = count === 1 ? 'world' : 'worlds'
   const phrase = cause === undefined ? undefined : SYSTEM_LOSS_PHRASE.get(cause)
-  const base = `${subject}${count} ${noun} lost in the last ${span}`
+  const base = `${subject}${count} ${noun} lost ${span}`
   return phrase === undefined ? base : `${base} · ${phrase}`
 }
 

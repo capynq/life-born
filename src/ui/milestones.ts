@@ -10,7 +10,7 @@ export const PROMPT_TEXT = {
   stars: 'Stars take a while · ] speeds time up',
   galaxy: 'A galaxy has formed · press G to find it',
   habitable: 'A habitable world · press N to visit',
-  log: 'L opens the event log',
+  log: 'L opens Story',
 } as const
 
 export type PromptId = keyof typeof PROMPT_TEXT

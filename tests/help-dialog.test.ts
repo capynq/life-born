@@ -116,8 +116,8 @@ describe('help groups', () => {
   })
 
   test('the header reports open and closed state with a chevron and hides the body when closed', () => {
-    expect(helpGroupView(true)).toEqual({ expanded: 'true', chevron: '▾', hidden: false })
-    expect(helpGroupView(false)).toEqual({ expanded: 'false', chevron: '▸', hidden: true })
+    expect(helpGroupView(true)).toEqual({ expanded: 'true', chevron: '−', hidden: false })
+    expect(helpGroupView(false)).toEqual({ expanded: 'false', chevron: '+', hidden: true })
   })
 
   test('toggling flips one group and leaves the others alone', () => {
@@ -165,9 +165,9 @@ describe('help groups', () => {
   })
 
   test('every help entry is still defined', () => {
-    expect(CONTROLS).toHaveLength(36)
+    expect(CONTROLS).toHaveLength(37)
     expect(COSMOS_CONTROLS).toHaveLength(3)
     expect(LEGEND).toHaveLength(30)
-    expect(CONTROL_GROUPS.map((group) => group.entries.length)).toEqual([4, 8, 4, 6, 14])
+    expect(CONTROL_GROUPS.map((group) => group.entries.length)).toEqual([5, 8, 4, 6, 14])
   })
 })

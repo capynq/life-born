@@ -150,7 +150,7 @@ describe('milestone prompts', () => {
     milestones.notify('logBadge', 0)
     expect(milestones.line?.text).toBe('A galaxy has formed · press G to find it')
     milestones.notify('tick', PROMPT_HOLD_MS)
-    expect(milestones.line?.text).toBe('L opens the event log')
+    expect(milestones.line?.text).toBe('L opens Story')
     milestones.notify('logBadge', PROMPT_HOLD_MS + 1)
     milestones.notify('tick', 3 * PROMPT_HOLD_MS)
     expect(milestones.line).toBeNull()

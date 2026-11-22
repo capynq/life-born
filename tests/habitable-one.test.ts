@@ -50,7 +50,7 @@ const cardSaysHabitable = (p: PlanetSpec, mass: number): boolean =>
 describe('one habitability definition', () => {
   test('the card puts Tevyn d outside the zone at the host mass of the report', () => {
     const lines = planetCardLines(tevyn.planets[0], planetState(tevyn.planets[0], 17.5), 'Tevyn', starLight(17.5), 17.5)
-    expect(lines.zone).toBe('OUTSIDE HABITABLE ZONE · too hot')
+    expect(lines.zone).toBe('OUTSIDE HABITABLE ZONE · TOO HOT')
     expect(lines.temp).toContain('302')
   })
 

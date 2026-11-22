@@ -81,7 +81,7 @@ export class Naming {
       if (!result.restored) {
         this.showStories(result.changes, true)
       } else if (wasAdopted && !this.port.quiet()) {
-        this.port.hint(`${result.record.auto} is no longer one of your stars`)
+        this.port.hint(`${result.record.auto} is no longer saved`)
       }
     }
     return result

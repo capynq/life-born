@@ -6,7 +6,7 @@ export const HELP_GROUP_TITLES = {
   move: 'MOVING AROUND',
   select: 'SELECTING & FOLLOWING',
   time: 'TIME',
-  planets: 'CLOSE-UP & PLANETS',
+  planets: 'ZOOMING IN & PLANETS',
   view: 'VIEW & INTERFACE',
   cosmos: 'COSMOS',
   legend: 'LEGEND',
@@ -65,5 +65,5 @@ export function toggleHelpGroup(state: HelpGroupState, id: string): HelpGroupSta
 }
 
 export function helpGroupView(open: boolean): { expanded: 'true' | 'false'; chevron: string; hidden: boolean } {
-  return { expanded: open ? 'true' : 'false', chevron: open ? '▾' : '▸', hidden: !open }
+  return { expanded: open ? 'true' : 'false', chevron: open ? '−' : '+', hidden: !open }
 }

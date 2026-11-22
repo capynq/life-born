@@ -122,13 +122,13 @@ describe('designation in the star card', () => {
     expect(lines.title).toBe('Vela')
     expect(lines.naming).toMatchObject({ tag: 'LB-9193', editable: true })
     expect(lines.kind).toBe('STAR')
-    expect(lines.stage).toBe('STAGE main sequence')
+    expect(lines.stage).toBe('STAGE MAIN SEQUENCE')
   })
 
   test('star card without a designation keeps the kind title', () => {
     const lines = cardLines(Kind.Star, 14.23)
     expect(lines.title).toBe('STAR')
-    expect(lines.mass).toBe('MASS 1.2 M☉')
+    expect(lines.mass).toBe('MASS 1.2 SUN')
     expect(lines.kind).toBeUndefined()
   })
 

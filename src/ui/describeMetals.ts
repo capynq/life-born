@@ -2,15 +2,18 @@ import { BAND_EDGES, type Band, type MetalBands } from '../galaxies/metalBands'
 import { isGiant } from '../systems/formation'
 import { fehOf, knownZ, metalTier } from '../systems/metallicity'
 import type { PlanetSpec } from '../systems/types'
+import { MINUS } from './describeFormat'
 
 const TRACE_Z = 0.001
-const MINUS = '−'
 
 /* The four radial bins of the galaxy strip, in the player's words. */
 export const ZONE_NAMES: readonly string[] = ['core', 'inner', 'outer', 'outskirts']
 const ZONE_CENTRES = BAND_EDGES.slice(1).map((edge, k) => (edge + BAND_EDGES[k]) / 2)
 
 export function formatZ(z: number): string {
+  if (z < TRACE_Z) {
+    return `<${TRACE_Z}`
+  }
   if (z >= 10) {
     return z.toFixed(0)
   }
@@ -23,15 +26,23 @@ export function formatFeh(z: number): string {
   return feh < -0.005 ? `${MINUS}${text}` : `+${text}`
 }
 
-/* The star card line: Z/Z☉, [Fe/H] and the tier, or nothing when the star's metals are not known. */
+/* The star card line, in plain words: the star's metals as a multiple of the Sun's, or nothing when they are not known. */
 export function metalsLine(z: number): string | undefined {
   if (!knownZ(z)) {
     return undefined
   }
-  if (z < TRACE_Z) {
-    return `METALS below ${TRACE_Z} Z☉ · pristine`
+  return z < TRACE_Z ? 'METALS NEARLY NONE' : `METALS ${formatZ(z)}× SUN`
+}
+
+/* The hover note under the metals line, where the exact terms live: the tier and [Fe/H]. */
+export function metalsTip(z: number): string | undefined {
+  if (!knownZ(z)) {
+    return undefined
   }
-  return `METALS ${formatZ(z)} Z☉ · [Fe/H] ${formatFeh(z)} · ${metalTier(z)}`
+  if (z < TRACE_Z) {
+    return `Born with less than ${TRACE_Z} of the Sun's metals · pristine`
+  }
+  return `Metals as a multiple of the Sun's · ${metalTier(z)} · [Fe/H] ${formatFeh(z)}`
 }
 
 /* The zones whose centre the band covers, or the zone holding the band's middle when it falls between two centres. */

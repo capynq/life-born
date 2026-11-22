@@ -5,7 +5,8 @@ import type { FeedEntry } from './feedTypes'
 import type { StoryKind } from './storyRules'
 import { ageAt, bangTime, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 
-export const STORY_EMPTY = 'Nothing to tell yet. Firsts, saved stars and big events land here.'
+export const STORY_EMPTY = 'Nothing to tell yet · firsts, saved bodies and big events land here'
+export const NOTHING_TO_FLY_TO = 'Nothing to fly to'
 const KIND_ICON: Record<StoryKind, IconName> = { saved: 'bookmark', first: 'flag', rare: 'bolt' }
 const KIND_TIP: Record<StoryKind, string> = { saved: 'Saved body', first: 'First', rare: 'Rare event' }
 
@@ -58,7 +59,7 @@ export class StoryList {
     icon.setAttribute('aria-label', tip)
     const label = element('span', 'feed-text', text)
     button.append(time, icon, label)
-    button.dataset.tip = `${tip} · ${text}`
+    button.dataset.tip = button.disabled ? `${tip} · ${text} · ${NOTHING_TO_FLY_TO}` : `${tip} · ${text}`
     attachElementTip(this.tips, button)
     refreshElementTip(this.tips, button)
     button.addEventListener('click', () => {

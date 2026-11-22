@@ -53,8 +53,8 @@ describe('galaxy history roll-up', () => {
 
   test('repeated core awakenings and starbursts collapse into one row each', () => {
     const rows = galaxyHistory(view, clock).rows.map((r) => r.text)
-    expect(rows.filter((t) => t.startsWith('core awakened 4 times · last '))).toHaveLength(1)
-    expect(rows).toContain('the 4th burst, 3× the last')
+    expect(rows.filter((t) => t.startsWith('Core awakened 4 times · last '))).toHaveLength(1)
+    expect(rows).toContain('The 4th burst, 3× the last')
     expect(rows.filter((t) => t.includes('bursting with new stars'))).toHaveLength(0)
   })
 })

@@ -7,7 +7,7 @@ import type { PlanetPortrait } from './portrait'
 import type { PlanetStrip, StripSystem } from './planetStrip'
 import type { TipLayer } from './tooltip'
 import type { RenameCheck, RenameResult } from '../names/book'
-import { buildCardDom, RENAME_TIP, type CardDom } from './infoCardDom'
+import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, RENAME_TIP, SAVE_TIP, UNSAVE_TIP, type CardDom } from './infoCardDom'
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
 
@@ -129,6 +129,7 @@ export class InfoCard {
   setBookmarked(on: boolean): void {
     this.dom.bookmark.setAttribute('aria-pressed', String(on))
     this.dom.bookmark.classList.toggle('is-on', on)
+    this.dom.bookmark.dataset.tip = on ? UNSAVE_TIP : SAVE_TIP
   }
 
   show(lines: CardLines | null, following: boolean, absorbed: boolean, summary?: string, system?: StripSystem): void {
@@ -143,6 +144,7 @@ export class InfoCard {
       setOptionalLine(this.dom.life, lines.life)
       setOptionalLine(this.dom.remnant, lines.remnant)
       setOptionalLine(this.dom.metals, lines.metals)
+      this.dom.metals.dataset.tip = lines.metalsTip ?? ''
       setOptionalLine(this.dom.barren, lines.barren)
       setOptionalLine(this.dom.spin, lines.spin)
       this.showNotes(lines.notes ?? [])
@@ -162,7 +164,7 @@ export class InfoCard {
     this.attach()
     this.setMode('planet', 'star')
     this.showPlainTitle(lines.title)
-    setText(this.dom.backLink, `◀ ${backLabel}`)
+    setText(this.dom.backLink, `↑ ${backLabel}`)
     const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host]
     this.dom.planetRows.forEach((node, k) => {
       setText(node, values[k])
@@ -176,7 +178,7 @@ export class InfoCard {
     this.attach()
     this.setMode('moon', 'planet')
     this.showPlainTitle(lines.title)
-    setText(this.dom.backLink, `◀ ${parentLabel}`)
+    setText(this.dom.backLink, `↑ ${parentLabel}`)
     const values = [lines.type, lines.parent, lines.size, lines.period]
     this.dom.moonRows.forEach((node, k) => {
       setText(node, values[k])
@@ -194,6 +196,7 @@ export class InfoCard {
     this.dom.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
     })
+    this.dom.galaxyRows[GALAXY_TYPE_ROW].dataset.tip = lines.typeTip ?? ''
     paintMetalStrip(this.dom.metalStrip, lines.metals, lines.band)
     this.showHistory(lines.history)
     this.setStatus(following, false)
@@ -363,11 +366,11 @@ export class InfoCard {
   private setStatus(following: boolean, absorbed: boolean): void {
     this.dom.followButton.setAttribute('aria-pressed', String(following))
     this.dom.followButton.classList.toggle('active', following)
-    setText(this.dom.followButton, following ? 'Following · F stops' : 'Follow')
+    setText(this.dom.followButton, following ? 'Following (F stops)' : 'Follow (F)')
     this.dom.followButton.disabled = absorbed
     this.dom.followButton.hidden = absorbed
     this.dom.nameButton.disabled = absorbed
-    this.dom.nameButton.dataset.tip = absorbed ? '' : RENAME_TIP
+    this.dom.nameButton.dataset.tip = absorbed ? ABSORBED_NAME_TIP : RENAME_TIP
     this.dom.releaseButton.hidden = absorbed || this.mode !== 'star' || this.naming?.adopted !== true
     this.dom.status.hidden = true
     setText(this.dom.status, '')

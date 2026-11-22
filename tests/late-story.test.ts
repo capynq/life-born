@@ -71,7 +71,7 @@ describe('late eras', () => {
 
   test('the late names sit after WORLDS, and the base rank stays monotone', () => {
     expect(ERA_NAMES[LATE_RANK.peak]).toBe('ERA · PEAK STAR BIRTH')
-    expect(ERA_NAMES[LATE_RANK.waning]).toBe('ERA · WANING')
+    expect(ERA_NAMES[LATE_RANK.waning]).toBe('ERA · STAR BIRTH WANING')
     expect(ERA_NAMES[LATE_RANK.dim]).toBe('ERA · THE LONG DIM')
     expect(eraRank({ starCount: 1, galaxyCount: 0, habitableCount: 1 })).toBe(3)
     expect(SIM_MINUTE_S).toBe(60)

@@ -150,7 +150,7 @@ describe('cosmos opening', () => {
     milestones.notify('star', 1000)
     milestones.notify('star', 2000)
     milestones.notify('star', 3000)
-    expect(lines).toEqual(['First light — the first star is born'])
+    expect(lines).toEqual(['First light · the first star is born'])
     expect(milestones.has('star')).toBe(true)
     expect(firstLightLines('galaxy')).toEqual([])
   })
@@ -294,10 +294,10 @@ describe('cosmos opening', () => {
   test('the scale readout matches a(t)', () => {
     for (const t of [0, 30, 55, 300, 2400]) {
       const a = cosmicScale(t)
-      expect(scaleReadout(a)).toBe(`Space ×${a.toFixed(1)}`)
+      expect(scaleReadout(a)).toBe(`SPACE ×${a.toFixed(1)}`)
     }
-    expect(scaleReadout(cosmicScale(55))).toBe('Space ×1.1')
-    expect(scaleReadout(cosmicScale(0))).toBe('Space ×1.0')
+    expect(scaleReadout(cosmicScale(55))).toBe('SPACE ×1.1')
+    expect(scaleReadout(cosmicScale(0))).toBe('SPACE ×1.0')
     expect(SCALE_TIP).toBe('How much the universe has stretched since the Big Bang')
   })
 
@@ -311,9 +311,9 @@ describe('cosmos opening', () => {
   })
 
   test('cosmos off: the help rows and scene are unchanged', () => {
-    expect(CONTROLS.some((entry) => ['Space ×N', 'Afterglow', 'Fate'].includes(entry.keys))).toBe(false)
-    expect(fnv(JSON.stringify(CONTROLS))).toBe(1120431179)
-    expect(fnv(JSON.stringify(LEGEND))).toBe(2225218297)
+    expect(CONTROLS.some((entry) => ['SPACE ×1.3', 'Afterglow', 'Fate'].includes(entry.keys))).toBe(false)
+    expect(fnv(JSON.stringify(CONTROLS))).toBe(2068296447)
+    expect(fnv(JSON.stringify(LEGEND))).toBe(665669537)
     const expected: [string, string, number, number, number][] = [
       ['off', 'zoom 0.5', 1869610585, 2166136261, 2166136261],
       ['normal', 'zoom 0.5', 582852098, 1614125794, 241023941],

@@ -38,7 +38,7 @@ export class PageFlags {
     this.quietOn = on
     updateSettings(this.storage, { quiet: on })
     this.port.refreshSettings()
-    this.port.hint(on ? 'Quiet on · pop-ups hidden, the log keeps recording · Q brings them back' : 'Pop-ups back')
+    this.port.hint(on ? 'Quiet mode on · pop-ups hidden, Story keeps recording · Q brings them back' : 'Pop-ups back')
   }
 
   toggleDarkMatter(): void {

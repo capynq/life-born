@@ -165,18 +165,18 @@ describe('the era label never steps back within a universe', () => {
 
 describe('card wording says what things are', () => {
   test('each remnant and body kind has one plain note line', () => {
-    expect(cardLines(Kind.Star, 3, Flag.Giant, 600, 0.9).remnant).toBe('an old star, swollen and cooling')
-    expect(cardLines(Kind.BlackHole, 40).remnant).toBe('gravity so strong that light cannot leave')
-    expect(cardLines(Kind.Dust, 2).remnant).toBe('the raw material of stars')
-    expect(cardLines(Kind.NeutronStar, 1.4).remnant).toBe('a spinning dead star sweeping a beam')
-    expect(cardLines(Kind.WhiteDwarf, 0.7, 0, 4000).remnant).toBe('the core a dead star leaves behind')
+    expect(cardLines(Kind.Star, 3, Flag.Giant, 600, 0.9).remnant).toBe('An old star, swollen and cooling')
+    expect(cardLines(Kind.BlackHole, 40).remnant).toBe('Gravity so strong that light cannot leave')
+    expect(cardLines(Kind.Dust, 2).remnant).toBe('The raw material of stars')
+    expect(cardLines(Kind.NeutronStar, 1.4).remnant).toBe('A spinning dead star sweeping a beam')
+    expect(cardLines(Kind.WhiteDwarf, 0.7, 0, 4000).remnant).toBe('The core a dead star leaves behind')
     expect(cardLines(Kind.Star, 14.23).remnant).toBeUndefined()
   })
 
   test('black holes and remnants show mass in suns, like stars', () => {
-    expect(cardLines(Kind.BlackHole, 36).mass).toBe('MASS 3.0 M☉')
-    expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('MASS from a 1.0 M☉ star')
-    expect(cardLines(Kind.NeutronStar, 24).mass).toBe('MASS from a 2.0 M☉ star')
+    expect(cardLines(Kind.BlackHole, 36).mass).toBe('MASS 3.0 SUN')
+    expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('MASS 1.0 SUN, AS A STAR')
+    expect(cardLines(Kind.NeutronStar, 24).mass).toBe('MASS 2.0 SUN, AS A STAR')
     expect(cardLines(Kind.Dust, 2).mass).toBe('MASS 2.0')
   })
 
@@ -192,7 +192,7 @@ describe('card wording says what things are', () => {
       age: 0,
     })
     expect(one.members).toBe('1 STAR · 1 DEAD STAR · 1 BLACK HOLE')
-    expect(one.mass).toBe('STARS WEIGH ABOUT 1 SUN')
+    expect(one.mass).toBe('STELLAR MASS ABOUT 1 SUN')
 
     const many = galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'GIANT ELLIPTICAL', {
       stars: 120,
@@ -205,15 +205,18 @@ describe('card wording says what things are', () => {
       age: 300,
     })
     expect(many.members).toBe('120 STARS · 5 DEAD STARS · 2 BLACK HOLES')
-    expect(many.mass).toBe('STARS WEIGH ABOUT 75 SUNS')
+    expect(many.mass).toBe('STELLAR MASS ABOUT 75 SUNS')
   })
 
-  test('the type line glosses each morphology, reading the last word of the label', () => {
+  test('the type line carries the label, and the gloss moves to a tip that claims only what is measured', () => {
     const live = { stars: 2, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, stellarMass: 24, planets: 0, habitable: 0, age: 0 }
     const id = { name: 'Vorlor', tag: 'LBG-0042' }
-    expect(galaxyCardLines(id, 'STANDARD DISC', live).type).toBe('TYPE STANDARD DISC · spinning, still making stars')
-    expect(galaxyCardLines(id, 'DWARF ELLIPTICAL', live).type).toBe('TYPE DWARF ELLIPTICAL · grew by mergers')
-    expect(galaxyCardLines(id, 'GIANT IRREGULAR', live).type).toBe('TYPE GIANT IRREGULAR · young or disturbed')
+    expect(galaxyCardLines(id, 'STANDARD DISC', live).type).toBe('TYPE STANDARD DISC')
+    expect(galaxyCardLines(id, 'STANDARD DISC', live).typeTip).toBe('A flat disc, most of its stars turning the same way')
+    expect(galaxyCardLines(id, 'DWARF ELLIPTICAL', live).type).toBe('TYPE DWARF ELLIPTICAL')
+    expect(galaxyCardLines(id, 'DWARF ELLIPTICAL', live).typeTip).toBe('A round ball of stars, with no common turn')
+    expect(galaxyCardLines(id, 'GIANT IRREGULAR', live).type).toBe('TYPE GIANT IRREGULAR')
+    expect(galaxyCardLines(id, 'GIANT IRREGULAR', live).typeTip).toBe('No clear disc or round shape')
   })
 })
 

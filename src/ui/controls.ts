@@ -1,4 +1,4 @@
-import { ACTION_LABELS, type Action } from './actions'
+import { ACTION_LABELS, hotkeyTip, keyTip, type Action } from './actions'
 import { element, iconButton, setText } from './dom'
 import { iconSvg, type IconName } from './icons'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
@@ -20,16 +20,16 @@ export interface ControlState {
   dormant?: boolean
 }
 
-const NO_HABITABLE_TIP = 'No habitable worlds yet'
+const NO_HABITABLE_TIP = 'no habitable worlds yet'
 const SLOWEST_TIP = 'Already at the slowest speed'
 const FASTEST_TIP = 'Already at the fastest speed'
-const AT_ONE_TIP = 'Already at 1x'
-const DIVE_BLOCKED_TIP = 'Select a star with planets first'
+const AT_ONE_TIP = 'Already at 1×'
+const DIVE_BLOCKED_TIP = 'Select a body or galaxy first'
 const ENDED_TIP = ENDED_LINE
 const THUMB_PX = 8
 const FRACTION_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
-  [0.25, '¼x'],
-  [0.5, '½x'],
+  [0.25, '¼×'],
+  [0.5, '½×'],
 ])
 
 export function rungIndex(rate: number): number {
@@ -60,7 +60,7 @@ export function rateLabel(rate: number): string {
     return named
   }
   const shown = rate >= 10 ? Math.round(rate) : Math.round(rate * 10) / 10
-  return `${shown}x`
+  return `${shown}×`
 }
 
 export function sliderValueText(rate: number): string {
@@ -167,7 +167,7 @@ export class ControlBar {
     this.pill = element('button', 'speed-pill', 'PAUSED')
     this.pill.type = 'button'
     this.pill.hidden = true
-    this.pill.setAttribute('aria-label', 'Paused, resume')
+    this.pill.setAttribute('aria-label', 'Paused, press Space to resume')
     this.pill.addEventListener('click', () => {
       dispatch('pause')
     })
@@ -188,7 +188,7 @@ export class ControlBar {
       if (ended) {
         this.playButton.disabled = true
         this.playButton.classList.remove('is-paused')
-        this.playButton.dataset.tip = `${ACTION_LABELS.pause.label} — ${ACTION_LABELS.pause.hotkey} · ${ENDED_TIP}`
+        this.playButton.dataset.tip = keyTip('pause', ENDED_TIP)
         refreshElementTip(this.tips, this.playButton)
       } else {
         this.playButton.disabled = false
@@ -230,7 +230,7 @@ export class ControlBar {
       if (state.canNext) {
         this.decorate(this.nextWorldButton, ACTION_LABELS.nextWorld.label, 'nextWorld')
       } else {
-        this.nextWorldButton.dataset.tip = NO_HABITABLE_TIP
+        this.nextWorldButton.dataset.tip = keyTip('nextWorld', NO_HABITABLE_TIP)
         refreshElementTip(this.tips, this.nextWorldButton)
       }
     }
@@ -266,14 +266,13 @@ export class ControlBar {
 
   private decorate(button: HTMLButtonElement, label: string, action: Action): void {
     button.setAttribute('aria-label', label)
-    button.dataset.tip = `${label} — ${ACTION_LABELS[action].hotkey}`
+    button.dataset.tip = hotkeyTip(label, ACTION_LABELS[action].hotkey)
     refreshElementTip(this.tips, button)
   }
 
   private gate(button: HTMLButtonElement, action: Action, blocked: boolean, reason: string): void {
     button.disabled = blocked
-    const { label, hotkey } = ACTION_LABELS[action]
-    const tip = blocked ? `${label} — ${hotkey} · ${reason}` : `${label} — ${hotkey}`
+    const tip = keyTip(action, blocked ? reason : undefined)
     if (button.dataset.tip !== tip) {
       button.dataset.tip = tip
       refreshElementTip(this.tips, button)

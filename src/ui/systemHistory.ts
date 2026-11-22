@@ -1,6 +1,6 @@
 import { formsAt, isGiant } from '../systems/formation'
 import type { PlanetSpec } from '../systems/types'
-import { yearsOf } from './timeScale'
+import { formatYearsShort, yearsOf } from './timeScale'
 
 const MYR = 1e6
 
@@ -9,13 +9,13 @@ export function myrOf(gameSeconds: number): number {
 }
 
 function myrLabel(myr: number): string {
-  return `${Math.max(1, Math.round(myr))} Myr`
+  return formatYearsShort(Math.max(1, Math.round(myr)) * MYR)
 }
 
 /* The strip's tooltip for a slot that has not formed yet: the time left for it, from the host's age. */
 export function formingNote(worldSeed: number, sysId: number, planet: Pick<PlanetSpec, 'index' | 'composition'>, hostAge: number): string {
   const left = myrOf(Math.max(0, formsAt(worldSeed, sysId, planet) - hostAge))
-  return `Forming · about ${myrLabel(left)} to go`
+  return `forming · about ${myrLabel(left)} to go`
 }
 
 export function formingLeftMyr(worldSeed: number, sysId: number, planets: readonly PlanetSpec[], hostAge: number): number[] {

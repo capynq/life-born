@@ -1,5 +1,6 @@
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { iconButton, element } from './dom'
+import { attachElementTip, type TipLayer } from './tooltip'
 import { PlanetPortrait, type Vec2 } from './portrait'
 import { StarPortrait, type StarLook } from './starPortrait'
 
@@ -18,7 +19,7 @@ export interface SavedRowData {
 }
 
 const LIGHT: Vec2 = { x: -1, y: 0 }
-export const SAVED_EMPTY = 'Bookmark a body from its card to keep it here.'
+export const SAVED_EMPTY = 'Save a body from its card, or press B, to keep it here'
 
 interface Art {
   star: StarPortrait
@@ -32,7 +33,7 @@ export class SavedList {
   private readonly arts = new Map<string, Art>()
   private signature = ''
 
-  constructor() {
+  constructor(private readonly tips: TipLayer) {
     this.node = element('div', 'saved-list')
     this.list = element('ol', 'saved-rows')
     this.empty = element('p', 'codex-empty', SAVED_EMPTY)
@@ -95,6 +96,7 @@ export class SavedList {
     if (data.unsave !== undefined) {
       const unsave = iconButton('close', `Unsave ${data.name}`, 'btn saved-unsave')
       unsave.dataset.tip = 'Unsave'
+      attachElementTip(this.tips, unsave)
       unsave.addEventListener('click', () => {
         data.unsave?.()
       })

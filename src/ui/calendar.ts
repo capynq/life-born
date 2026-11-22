@@ -3,6 +3,7 @@ import { resolveSubject, type FeedEntry, type FeedWorld, type PinKey } from './f
 import { ageAt, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { LATE_PINS } from './lateEras'
+import { ERA_TITLES } from './eras'
 
 export const PIN_TITLE: Record<PinKey, string> = {
   starBorn: 'First star',
@@ -19,9 +20,9 @@ export const PIN_TITLE: Record<PinKey, string> = {
   firstNova: 'First nova',
   firstTidal: 'First star torn apart',
   firstGiant: 'First red giant',
-  eraPeak: 'Star birth peaks',
-  eraWaning: 'Star birth wanes',
-  eraDim: 'The long dim begins',
+  eraPeak: ERA_TITLES.peak,
+  eraWaning: ERA_TITLES.waning,
+  eraDim: ERA_TITLES.dim,
   halfDead: 'Half of all stars ever born have died',
   lastStar: 'The last star is born',
   halfWorlds: 'Half the habitable worlds are gone',
@@ -90,10 +91,10 @@ export class CosmicCalendar {
   ) {
     this.node = element('section', 'panel calendar')
     this.node.hidden = true
-    this.node.setAttribute('aria-label', 'Cosmic calendar')
+    this.node.setAttribute('aria-label', 'Timeline')
     const head = element('div', 'panel-head')
     this.note = element('span', 'calendar-note', calendarNote(false))
-    head.append(element('span', 'title', 'COSMIC CALENDAR'), this.note)
+    head.append(element('span', 'title', 'TIMELINE'), this.note)
     this.track = element('div', 'calendar-track')
     this.track.append(element('span', 'calendar-line'))
     this.lateMark = element('span', 'calendar-late', 'THE LATE STORY')

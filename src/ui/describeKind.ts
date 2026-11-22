@@ -41,6 +41,7 @@ export interface CardLines {
   stage?: string
   life?: string
   metals?: string
+  metalsTip?: string
   barren?: string
   remnant?: string
   spin?: string
@@ -107,7 +108,7 @@ export function speedLabel(speed: number, paused: boolean): string {
   if (paused) {
     return 'PAUSED'
   }
-  return `${Math.round(speed * 100) / 100}x`
+  return `${Math.round(speed * 100) / 100}×`
 }
 
 export function stageOf(kind: number, flags = 0): string | undefined {

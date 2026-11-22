@@ -41,7 +41,7 @@ export function fateEndView(end: PageEnd): FateEndView {
 }
 
 export function fateStatLines(epochTime: number, stars: number, galaxies: number, worlds: number): string[] {
-  return [`Age · ${formatYears(yearsOf(epochTime))}`, `Stars · ${formatCount(stars)}`, `Galaxies · ${formatCount(galaxies)}`, `Worlds · ${formatCount(worlds)}`]
+  return [`AGE ${formatYears(yearsOf(epochTime))}`, `STARS ${formatCount(stars)}`, `GALAXIES ${formatCount(galaxies)}`, `WORLDS ${formatCount(worlds)}`]
 }
 
 export function fateSearch(search: string, fate: Fate): string {

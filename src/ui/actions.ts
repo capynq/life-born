@@ -29,6 +29,8 @@ export type Action =
   | 'bookmark'
   | 'galaxies'
 
+export const CLOSE_TIP = 'Close (Esc)'
+
 export interface ActionLabel {
   label: string
   hotkey: string
@@ -137,6 +139,15 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['G', 'galaxies'],
 ])
 
+/* The one tooltip shape for a control with a key: "Label (Key)", then the reason when the control is off. */
+export function hotkeyTip(label: string, hotkey: string, reason?: string): string {
+  return reason === undefined ? `${label} (${hotkey})` : `${label} (${hotkey}) · ${reason}`
+}
+
+export function keyTip(action: Action, reason?: string): string {
+  return hotkeyTip(ACTION_LABELS[action].label, ACTION_LABELS[action].hotkey, reason)
+}
+
 export function actionForKey(key: string): Action | null {
   return KEY_ACTIONS.get(key) ?? null
 }
@@ -151,9 +162,9 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   resetView: { label: 'Reset view', hotkey: '0' },
   help: { label: 'Help', hotkey: 'H' },
   follow: { label: 'Follow', hotkey: 'F' },
-  deselect: { label: 'Deselect', hotkey: 'Esc' },
-  diveIn: { label: 'Dive in', hotkey: 'Enter' },
-  diveOut: { label: 'Zoom back out', hotkey: 'Backspace' },
+  deselect: { label: 'Step out', hotkey: 'Esc' },
+  diveIn: { label: 'Frame selection', hotkey: 'Enter' },
+  diveOut: { label: 'Step out', hotkey: 'Backspace' },
   clouds: { label: 'Clouds', hotkey: 'C' },
   planetOverlay: { label: 'Highlight habitable', hotkey: 'P' },
   nextWorld: { label: 'Next habitable world', hotkey: 'N' },
@@ -163,11 +174,11 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   settings: { label: 'Settings', hotkey: ',' },
   hideUi: { label: 'Hide UI', hotkey: 'U' },
   toParent: { label: 'Up to parent planet', hotkey: 'K' },
-  quiet: { label: 'Quiet · no pop-ups', hotkey: 'Q' },
+  quiet: { label: 'Quiet mode', hotkey: 'Q' },
   yourStars: { label: 'Saved', hotkey: 'Y' },
   calendar: { label: 'Timeline', hotkey: 'T' },
   codex: { label: 'Codex', hotkey: 'X' },
   devLog: { label: 'Dev log', hotkey: 'debug' },
-  bookmark: { label: 'Bookmark', hotkey: 'B' },
+  bookmark: { label: 'Save', hotkey: 'B' },
   galaxies: { label: 'Galaxy finder', hotkey: 'G' },
 }

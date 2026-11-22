@@ -1,4 +1,6 @@
 import { element, iconButton } from './dom'
+import { attachElementTip, type TipLayer } from './tooltip'
+import { CLOSE_TIP } from './actions'
 import { CONTROL_GROUPS, COSMOS_CONTROLS, START_HERE } from './helpData'
 import { controlRows, legendRows } from './helpRows'
 import { HELP_GROUP_TITLES, helpGroupIds, helpGroupView, readHelpGroupState, toggleHelpGroup, viewerStorage, writeHelpGroupState, type HelpGroupId, type HelpGroupState } from './helpGroups'
@@ -51,7 +53,7 @@ export class HelpOverlay {
     stops[next]?.focus()
   }
 
-  constructor(parent: HTMLElement, handlers: HelpHandlers, storage: Storage | null = viewerStorage()) {
+  constructor(parent: HTMLElement, handlers: HelpHandlers, storage: Storage | null = viewerStorage(), tipLayer: TipLayer | null = null) {
     this.parent = parent
     this.storage = storage
     this.handlers = handlers
@@ -70,7 +72,11 @@ export class HelpOverlay {
     const title = element('div', 'title', 'LIFE-BORN · HELP')
     title.id = 'help-title'
     head.append(title)
-    this.closeButton = iconButton('close', 'Close help (Esc)')
+    this.closeButton = iconButton('close', CLOSE_TIP)
+    this.closeButton.dataset.tip = CLOSE_TIP
+    if (tipLayer !== null) {
+      attachElementTip(tipLayer, this.closeButton, false)
+    }
     this.closeButton.addEventListener('click', () => {
       this.close()
     })

@@ -44,9 +44,9 @@ export const SCALE_TIP = 'How much the universe has stretched since the Big Bang
 
 export function scaleReadout(scale: number, note?: string): string {
   if (note !== undefined) {
-    return `Space ×${scale.toFixed(1)} · ${note}`
+    return `SPACE ×${scale.toFixed(1)} · ${note.toUpperCase()}`
   }
-  return `Space ×${scale.toFixed(1)}`
+  return `SPACE ×${scale.toFixed(1)}`
 }
 
 function element(className: string): HTMLDivElement {
@@ -73,15 +73,15 @@ export const ENDED_LINE = 'The universe has ended'
 
 export function speedReadout(speed: number, effective: number, lagging: boolean, ended = false): string {
   if (ended) {
-    return ENDED_LINE
+    return ENDED_LINE.toUpperCase()
   }
   if (speed === 0) {
     return 'PAUSED'
   }
   if (lagging) {
-    return `SPEED ${formatSpeed(speed)}x (running at ${formatEffective(effective)}x)`
+    return `SPEED ${formatSpeed(speed)}× (running at ${formatEffective(effective)}×)`
   }
-  return `SPEED ${formatSpeed(speed)}x`
+  return `SPEED ${formatSpeed(speed)}×`
 }
 
 export function remnantsLine(count: number): string {
@@ -138,7 +138,7 @@ export class Hud {
     this.rogues = element('line')
     this.galaxies = element('line')
     this.galaxies.classList.add('is-link')
-    this.galaxies.dataset.tip = 'Show galaxies · G'
+    this.galaxies.dataset.tip = 'Show galaxies (G)'
     this.galaxyText = document.createElement('span')
     this.galaxyForming = document.createElement('span')
     this.galaxyForming.className = 'hud-dim'
@@ -153,7 +153,7 @@ export class Hud {
     this.saved = element('line saved')
     const pip = document.createElement('span')
     pip.className = 'saved-pip'
-    this.saved.append(pip, 'Saved')
+    this.saved.append(pip, 'AUTOSAVED')
     this.saved.hidden = true
     this.space = element('line')
     this.space.hidden = true
@@ -236,7 +236,7 @@ export class Hud {
       this.spaceWritten = now
       this.space.textContent = scaleReadout(info.scale, info.scaleNote)
     }
-    this.perf.textContent = `FPS ${Math.round(info.fps)} · STEP ${info.stepMs.toFixed(2)}ms`
+    this.perf.textContent = `FPS ${Math.round(info.fps)} · FRAME TIME ${info.stepMs.toFixed(2)} MS`
     this.dark.hidden = !started || !info.darkMatter
     this.dark.textContent = info.darkMatter ? 'DARK MATTER VIEW' : ''
   }

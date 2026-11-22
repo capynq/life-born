@@ -150,15 +150,13 @@ export function countsForBadge(e: FeedEntry): boolean {
   return e.loss !== true && (e.pinned === true || e.adopted !== undefined || passesFilter(DEFAULT_FEED_FILTER, e.tier))
 }
 
+/* When a group of losses happened, as a phrase for "lost ...": "at once" for a zero span, else the span in words with its number. */
 export function lostSpanText(span: number): string {
   const years = yearsOf(span)
-  if (years >= 1e9) {
-    return 'Gyr'
+  if (years < 1) {
+    return 'at once'
   }
-  if (years < 1e6) {
-    return 'Myr'
-  }
-  return formatYearsShort(years)
+  return years < 2 ? 'in the last year' : `in the last ${formatYearsShort(years)}`
 }
 
 export function copyEntry(e: FeedEntry): FeedEntry {

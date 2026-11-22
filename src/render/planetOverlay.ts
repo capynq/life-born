@@ -21,7 +21,7 @@ export const HABITABILITY_INTERVAL_MS = 1000
 const HABITABLE_RING_GAP_PX = 6
 const HABITABLE_RING_DENSITY = 0.6
 export const OVERLAY_KEY = 'lifeborn.planetOverlay'
-export const NO_HABITABLE_WORLDS = 'No habitable worlds yet — give the universe time'
+export const NO_HABITABLE_WORLDS = 'No habitable worlds yet · give the universe time'
 export const NO_HABITABLE_NOW = 'No habitable world right now'
 export const ONLY_HABITABLE_WORLD = 'This is the only habitable world so far'
 

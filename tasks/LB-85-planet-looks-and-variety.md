@@ -52,3 +52,4 @@ Items (severity, recheck verdict, audit id):
 - low, confirmed, L06-5: Planet surface never shows its ring's shadow
 - low, confirmed, L06-9: Close-ups never show their galaxy; rogue light ignores the galaxy
 - low, partly true, G-2: A 491 K desert shows white-blue specks like ice
+- From LB-86, L17-19 (medium, confirmed from code): decorative layers run as bright as real orbits. Belts draw at 0.7 against 0.4 for orbit lines, the P ring reuses the habitable-dot colour, the galaxy band runs at 0.5, and the galaxy reach is at full strength on select. One named dim level is a render change, so it joins this batch's pixel re-pin; check a screenshot first.

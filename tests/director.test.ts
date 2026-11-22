@@ -205,7 +205,7 @@ describe('idle tour timing', () => {
     world.setWorld({ kind: 'world', key: 'w4.0', caption: 'Ator e · cold world, water possible', starId: 4, planetIndex: 0, name: 'Ator e' })
     world.tour.tick(tick(IDLE_MS))
     expect(world.visits).toEqual([])
-    expect(world.line()?.textContent).toBe('Idle tour · Ator e · cold world, water possible · move the mouse to take over')
+    expect(world.line()?.textContent).toBe('Idle tour · Ator e · cold world, water possible · move the mouse or press a key')
   })
 
   test('the recent list is short and bounded', () => {
@@ -226,9 +226,9 @@ describe('ambient tour: no selection, caption, takeover', () => {
   test('the tour line names the galaxy with its type, and the caption helper matches', () => {
     const r = rig()
     r.tour.tick(tick(IDLE_MS))
-    expect(r.line()?.textContent).toBe('Idle tour · G2 · giant elliptical · move the mouse to take over')
-    expect(tourCaption(null)).toBe('Idle tour · move the mouse to take over')
-    expect(tourCaption('X')).toBe('Idle tour · X · move the mouse to take over')
+    expect(r.line()?.textContent).toBe('Idle tour · G2 · giant elliptical · move the mouse or press a key')
+    expect(tourCaption(null)).toBe('Idle tour · move the mouse or press a key')
+    expect(tourCaption('X')).toBe('Idle tour · X · move the mouse or press a key')
   })
 
   test('a mouse takeover selects the target the player was watching, so its card opens', () => {
@@ -332,7 +332,7 @@ describe('ambient tour: hint hold, caption source and refresh', () => {
   test('the caption uses the chronicle type, as the card does', () => {
     const r = rig({ galaxyWatch: { notableUids: () => [], youngestUid: () => null, chronicleView: () => ({ type: 'SPIRAL' }) } })
     r.tour.tick(tick(IDLE_MS))
-    expect(r.line()?.textContent).toBe(`Idle tour · G2 · ${morphLabel('SPIRAL', 'GIANT').toLowerCase()} · move the mouse to take over`)
+    expect(r.line()?.textContent).toBe(`Idle tour · G2 · ${morphLabel('SPIRAL', 'GIANT').toLowerCase()} · move the mouse or press a key`)
   })
 
   test('the caption follows the galaxy size as it grows, once a second', () => {
@@ -343,6 +343,6 @@ describe('ambient tour: hint hold, caption source and refresh', () => {
     r.tour.tick(tick(IDLE_MS + 500))
     expect(r.line()?.textContent).toContain('standard')
     r.tour.tick(tick(IDLE_MS + 1000))
-    expect(r.line()?.textContent).toBe(`Idle tour · G2 · ${morphLabel('ELLIPTICAL', 'STANDARD').toLowerCase()} · move the mouse to take over`)
+    expect(r.line()?.textContent).toBe(`Idle tour · G2 · ${morphLabel('ELLIPTICAL', 'STANDARD').toLowerCase()} · move the mouse or press a key`)
   })
 })

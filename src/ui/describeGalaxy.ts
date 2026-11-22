@@ -35,6 +35,7 @@ export interface SparkColumn {
 export interface GalaxyCardLines {
   title: string
   type: string
+  typeTip?: string
   members: string
   mass: string
   planets: string
@@ -53,13 +54,16 @@ export interface HaloFacts {
   stellarMass: number
 }
 
-const FULL_NOTE = 'at its feeding limit, winds push gas out'
+const FULL_NOTE = 'AT ITS FEEDING LIMIT'
 
+const DISC_GLOSS = 'A flat disc, most of its stars turning the same way'
+
+/* Only what the page measures: a one-way turn for the disc family, the shape of the cloud otherwise. Spiral arms are measured but not drawn, so a spiral reads as a disc here. */
 const MORPH_GLOSS: Partial<Record<string, string>> = {
-  DISC: 'spinning, still making stars',
-  SPIRAL: 'spinning, with arms',
-  ELLIPTICAL: 'grew by mergers',
-  IRREGULAR: 'young or disturbed',
+  DISC: DISC_GLOSS,
+  SPIRAL: DISC_GLOSS,
+  ELLIPTICAL: 'A round ball of stars, with no common turn',
+  IRREGULAR: 'No clear disc or round shape',
 }
 
 function countOf(value: number, word: string): string {
@@ -85,9 +89,10 @@ export function galaxyCardLines(
   const since = history?.since === undefined ? '' : ` · SINCE ${history.since}`
   const lines: GalaxyCardLines = {
     title: `${identity.name} · ${identity.tag}`,
-    type: (gloss === undefined ? `TYPE ${morph}` : `TYPE ${morph} · ${gloss}`) + since,
+    type: `TYPE ${morph}${since}`,
+    typeTip: gloss,
     members: `${countOf(live.stars, 'STAR')} · ${countOf(deadStars, 'DEAD STAR')} · ${countOf(live.blackHoles, 'BLACK HOLE')}`,
-    mass: `STARS WEIGH ABOUT ${sunsPhrase(live.stellarMass)}`,
+    mass: `STELLAR MASS ABOUT ${sunsPhrase(live.stellarMass)}`,
     planets: `PLANETS ${formatCount(live.planets)}`,
     habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
     age: `AGE ${formatYears(yearsOf(live.age))}`,
@@ -96,11 +101,11 @@ export function galaxyCardLines(
     lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`
   }
   if (hole !== undefined && hole.stellarMass > 0) {
-    const share = `SUPERMASSIVE BLACK HOLE · ${Math.min(100, Math.round((100 * hole.mass) / hole.stellarMass))}% of its stars`
+    const share = `SUPERMASSIVE BLACK HOLE · ${Math.min(100, Math.round((100 * hole.mass) / hole.stellarMass))}% OF ITS STARS`
     lines.hole = hole.full ? `${share} · ${FULL_NOTE}` : share
   }
   if (outer !== undefined) {
-    lines.halo = `${countOf(outer, 'STAR')} IN THE OUTER HALO`
+    lines.halo = `${countOf(outer, 'MEMBER')} IN THE OUTER HALO`
   }
   if (history !== undefined) {
     lines.history = history
@@ -131,7 +136,7 @@ function coreRow(newest: CoreEntry, cores: readonly CoreEntry[], clock: CosmicCl
     return rowAt(newest.time, clock, say('coreAwakens', newest.name).text)
   }
   const ago = formatYearsShort(yearsOf(clock.time - newest.time))
-  return rowAt(newest.time, clock, `core awakened ${cores.length} times · last ${ago} ago`)
+  return rowAt(newest.time, clock, `Core awakened ${cores.length} times · last ${ago} ago`)
 }
 
 function burstRow(newest: BurstEntry, bursts: readonly BurstEntry[], clock: CosmicClock): GalaxyHistoryRow {
@@ -140,7 +145,7 @@ function burstRow(newest: BurstEntry, bursts: readonly BurstEntry[], clock: Cosm
   }
   const before = bursts[bursts.length - 2]
   const size = before.births > 0 && newest.births > 0 ? `${Number((newest.births / before.births).toPrecision(2))}× the last` : `${newest.births} new stars`
-  return rowAt(newest.time, clock, `the ${ordinalOf(bursts.length)} burst, ${size}`)
+  return rowAt(newest.time, clock, `The ${ordinalOf(bursts.length)} burst, ${size}`)
 }
 
 function historyRows(timeline: readonly ChronicleEntry[], clock: CosmicClock): GalaxyHistoryRow[] {

@@ -172,13 +172,16 @@ export function showElementTip(layer: TipLayer, el: HTMLElement): void {
   layer.show(el, text, { kind: 'element', box: el.getBoundingClientRect() }, tone)
 }
 
-export function attachElementTip(layer: TipLayer, el: HTMLElement): void {
+export function attachElementTip(layer: TipLayer, el: HTMLElement, onFocus = true): void {
   el.addEventListener('pointerenter', () => {
     showElementTip(layer, el)
   })
   el.addEventListener('pointerleave', () => {
     layer.hide(el)
   })
+  if (!onFocus) {
+    return
+  }
   el.addEventListener('focus', () => {
     if (el.matches(':focus-visible')) {
       showElementTip(layer, el)

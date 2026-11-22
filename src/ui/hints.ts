@@ -12,7 +12,7 @@ export class Hints {
     this.root = element('div', 'hint')
     this.root.hidden = true
     this.text = element('span', 'hint-text')
-    const skip = element('button', 'hint-skip', 'skip tips')
+    const skip = element('button', 'hint-skip', 'Skip tips')
     skip.type = 'button'
     skip.addEventListener('click', () => {
       onSkip()

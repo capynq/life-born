@@ -1,4 +1,4 @@
-import { ACTION_LABELS, type Action } from './actions'
+import { ACTION_LABELS, keyTip, type Action } from './actions'
 import { CosmicCalendar } from './calendar'
 import { element, iconButton } from './dom'
 import type { FeedEntry, FeedSubject } from './feedTypes'
@@ -63,7 +63,7 @@ export class Codex implements FloatingPanel {
       body.dataset.tab = tab
       this.bodies.set(tab, body)
     }
-    this.savedList = new SavedList()
+    this.savedList = new SavedList(tips)
     this.story = new StoryList(tips, deps.onActivate)
     this.bodies.get('saved')?.append(this.savedList.node)
     this.bodies.get('story')?.append(this.story.node)
@@ -175,9 +175,8 @@ export class Codex implements FloatingPanel {
   }
 
   private tip(button: HTMLButtonElement, action: Action, tips: TipLayer): void {
-    const { label, hotkey } = ACTION_LABELS[action]
-    button.dataset.tip = `${label} — ${hotkey}`
-    button.setAttribute('aria-label', label)
+    button.dataset.tip = keyTip(action)
+    button.setAttribute('aria-label', ACTION_LABELS[action].label)
     attachElementTip(tips, button)
     refreshElementTip(tips, button)
   }

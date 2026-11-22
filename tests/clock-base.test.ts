@@ -21,5 +21,5 @@ test('Story, saved and photo times count from the bang, the same as the Timeline
   const timeline = formatYearsShort(yearsOf(ageAt(30, clock)))
   expect(timeline).toBe('56 MYR')
   expect(record === undefined ? '' : endingLine(record, clock)).toContain(`· ${timeline}`)
-  expect(captionFor(null, 30, clock)).toBe('56 Myr after the Big Bang')
+  expect(captionFor(null, 30, clock)).toBe('56 MYR after the Big Bang')
 })

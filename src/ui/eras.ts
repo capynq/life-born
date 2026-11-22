@@ -1,13 +1,16 @@
 import type { HudInfo } from './hud'
 
+/* One name for each late era, shared by the HUD, the title card, the timeline and the toast. */
+export const ERA_TITLES = { peak: 'Peak star birth', waning: 'Star birth waning', dim: 'The long dim' } as const
+
 export const ERA_NAMES = [
   'ERA · DARK AGES',
   'ERA · FIRST STARS',
   'ERA · GALAXIES',
   'ERA · WORLDS',
-  'ERA · PEAK STAR BIRTH',
-  'ERA · WANING',
-  'ERA · THE LONG DIM',
+  `ERA · ${ERA_TITLES.peak.toUpperCase()}`,
+  `ERA · ${ERA_TITLES.waning.toUpperCase()}`,
+  `ERA · ${ERA_TITLES.dim.toUpperCase()}`,
 ] as const
 
 export const LATE_RANK_FROM = 4

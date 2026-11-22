@@ -2,6 +2,7 @@ import { StarPortrait } from './starPortrait'
 import { SMBH } from '../config'
 import { iconSvg } from './icons'
 import { HISTORY_ROWS, SPARK_H, SPARK_W } from './describe'
+import { CLOSE_TIP } from './actions'
 import { element, iconButton } from './dom'
 import { NameEdit } from './nameEdit'
 import { PlanetPortrait } from './portrait'
@@ -11,14 +12,21 @@ import { attachElementTip, type TipLayer } from './tooltip'
 import type { InfoCardHandlers } from './infoCard'
 
 export const RENAME_TIP = 'Click to rename'
-export const RELEASE_TIP = 'Let go · this star stops being yours · your earlier log rows stay'
+export const ABSORBED_NAME_TIP = 'This star is gone, so its name stays as it was'
+export const RELEASE_TIP = 'Unsave · this body leaves Saved · its earlier Story rows stay'
 
-export const PORTRAIT_TIP = 'Zoom to the surface'
+export const PORTRAIT_TIP = 'Frame this world (Enter)'
+export const SAVE_TIP = 'Save (B)'
+export const UNSAVE_TIP = 'Unsave (B)'
 
 const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host'] as const
 const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark', 'hole', 'planets', 'age'] as const
 const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
-const HALO_TITLE = 'Stars that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'
+const HALO_TITLE = 'Stars, dead stars and black holes that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'
+const MASS_TIP = 'The mass of its stars, dead stars and black holes together, in Suns'
+const ORBIT_TIP = "How far it orbits from its star, as a multiple of the Earth's distance from the Sun (1 AU)"
+export const GALAXY_TYPE_ROW = GALAXY_ROW_KEYS.indexOf('type')
+const GALAXY_MASS_ROW = GALAXY_ROW_KEYS.indexOf('mass')
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
 const YEAR_TIP = 'Orbits on screen are sped up; this is the real year.'
 const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
@@ -110,15 +118,17 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     return row
   })
   dom.title.append(dom.titleText)
-  const close = iconButton('close', 'Close (Esc)')
+  const close = iconButton('close', CLOSE_TIP)
+  close.dataset.tip = CLOSE_TIP
+  attachElementTip(tips, close)
   close.addEventListener('click', () => {
     handlers.onClose()
   })
   dom.starPortrait = new StarPortrait()
   dom.starPortrait.canvas.hidden = true
-  dom.bookmark = iconButton('star', 'Bookmark', 'btn card-bookmark')
+  dom.bookmark = iconButton('star', 'Save', 'btn card-bookmark')
   dom.bookmark.setAttribute('aria-pressed', 'false')
-  dom.bookmark.dataset.tip = 'Bookmark — B'
+  dom.bookmark.dataset.tip = SAVE_TIP
   attachElementTip(tips, dom.bookmark)
   dom.bookmark.addEventListener('click', () => {
     handlers.onBookmark()
@@ -142,6 +152,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.age = element('div', 'line')
   dom.life = element('div', 'line')
   dom.metals = element('div', 'line card-star-metals')
+  attachElementTip(tips, dom.metals)
   dom.barren = element('div', 'line card-barren')
   dom.remnant = element('div', 'line')
   dom.summary = element('div', 'line')
@@ -150,11 +161,17 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   const yearRow = dom.planetRows[PLANET_ROW_KEYS.indexOf('year')]
   yearRow.dataset.tip = YEAR_TIP
   attachElementTip(tips, yearRow)
+  const orbitRow = dom.planetRows[PLANET_ROW_KEYS.indexOf('orbit')]
+  orbitRow.dataset.tip = ORBIT_TIP
+  attachElementTip(tips, orbitRow)
   dom.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
   dom.galaxyRows[GALAXY_HOLE_ROW].dataset.tip = HOLE_CAP_TITLE
   attachElementTip(tips, dom.galaxyRows[GALAXY_HOLE_ROW])
   dom.galaxyRows[GALAXY_HALO_ROW].dataset.tip = HALO_TITLE
   attachElementTip(tips, dom.galaxyRows[GALAXY_HALO_ROW])
+  dom.galaxyRows[GALAXY_MASS_ROW].dataset.tip = MASS_TIP
+  attachElementTip(tips, dom.galaxyRows[GALAXY_MASS_ROW])
+  attachElementTip(tips, dom.galaxyRows[GALAXY_TYPE_ROW])
   dom.metalStrip = buildMetalStrip(tips)
   dom.sparkCanvas = element('canvas', 'card-spark')
   dom.sparkCanvas.width = SPARK_W
@@ -172,14 +189,14 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.status.hidden = true
   dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.remnant, dom.summary, dom.metals, dom.barren]
 
-  dom.followButton = element('button', 'btn-text', 'Follow')
+  dom.followButton = element('button', 'btn-text', 'Follow (F)')
   dom.followButton.type = 'button'
   dom.followButton.setAttribute('aria-pressed', 'false')
   dom.followButton.addEventListener('click', () => {
     handlers.onFollow()
   })
 
-  dom.releaseButton = element('button', 'btn-text release-button', 'Let go')
+  dom.releaseButton = element('button', 'btn-text release-button', 'Unsave')
   dom.releaseButton.type = 'button'
   dom.releaseButton.hidden = true
   dom.releaseButton.dataset.tip = RELEASE_TIP

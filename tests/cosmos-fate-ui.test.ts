@@ -62,7 +62,7 @@ describe('finale beats', () => {
   test('turnaround toasts once', () => {
     const director = new FateDirector('crunch')
     const first = director.onEvent('turnaround')
-    expect(first.messages.map((m) => m.text)).toEqual(['Space stops growing — the universe begins to fall back'])
+    expect(first.messages.map((m) => m.text)).toEqual(['Space stops growing · the universe begins to fall back'])
     expect(director.onEvent('turnaround').messages).toEqual([])
   })
 
@@ -121,7 +121,7 @@ describe('finale beats', () => {
     expect(rip.scaleNote(at('rip', 'ripGalaxies') - 1)).toBeUndefined()
     expect(rip.scaleNote(at('rip', 'ripGalaxies') + 1)).toBe('tearing')
     expect(new FateDirector('lambda').scaleNote(1e6)).toBeUndefined()
-    expect(scaleReadout(1.8, 'shrinking')).toBe('Space ×1.8 · shrinking')
+    expect(scaleReadout(1.8, 'shrinking')).toBe('SPACE ×1.8 · SHRINKING')
   })
 
   test('a reloaded crunch shows shrinking from the contracting box, and only a crunch does', () => {
@@ -134,9 +134,9 @@ describe('finale beats', () => {
 
   test('the end shows the universe has ended in one line, and the speed no longer reads', () => {
     expect(ENDED_LINE).toBe('The universe has ended')
-    expect(speedReadout(64, 0, true, true)).toBe('The universe has ended')
-    expect(speedReadout(1, 0, true, true)).toBe('The universe has ended')
-    expect(speedReadout(1, 0, true)).toBe('SPEED 1x (running at 0.0x)')
+    expect(speedReadout(64, 0, true, true)).toBe('THE UNIVERSE HAS ENDED')
+    expect(speedReadout(1, 0, true, true)).toBe('THE UNIVERSE HAS ENDED')
+    expect(speedReadout(1, 0, true)).toBe('SPEED 1× (running at 0.0×)')
   })
 
   test('the end latch stays ended after Look around', () => {
@@ -187,10 +187,10 @@ describe('end screen', () => {
   test('the end screen stats are age, stars, galaxies and worlds', () => {
     const lines = fateStatLines(3600, 1036, 1, 12)
     expect(lines.length).toBe(4)
-    expect(lines[0].startsWith('Age')).toBe(true)
+    expect(lines[0].startsWith('AGE')).toBe(true)
     expect(lines[1]).toContain('1,036')
-    expect(lines[2].startsWith('Galaxies')).toBe(true)
-    expect(lines[3].startsWith('Worlds')).toBe(true)
+    expect(lines[2].startsWith('GALAXIES')).toBe(true)
+    expect(lines[3].startsWith('WORLDS')).toBe(true)
   })
 })
 
@@ -270,6 +270,6 @@ describe('cosmos off is unchanged', () => {
   })
 
   test('the HUD scale line keeps its readout when no fate note is given', () => {
-    expect(scaleReadout(2.5)).toBe('Space ×2.5')
+    expect(scaleReadout(2.5)).toBe('SPACE ×2.5')
   })
 })

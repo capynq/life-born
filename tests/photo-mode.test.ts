@@ -80,17 +80,17 @@ function sampleFramebuffer(): Framebuffer {
 
 describe('caption', () => {
   test('name, Gyr after the Big Bang', () => {
-    expect(captionFor('Fenosa', 9.8e9 / yearsOf(1), ZERO)).toBe('Fenosa · 9.8 Gyr after the Big Bang')
+    expect(captionFor('Fenosa', 9.8e9 / yearsOf(1), ZERO)).toBe('Fenosa · 9.8 GYR after the Big Bang')
   })
 
   test('no name leaves the age alone', () => {
-    expect(captionFor(null, 9.8e9 / yearsOf(1), ZERO)).toBe('9.8 Gyr after the Big Bang')
-    expect(captionFor('  ', 9.8e9 / yearsOf(1), ZERO)).toBe('9.8 Gyr after the Big Bang')
+    expect(captionFor(null, 9.8e9 / yearsOf(1), ZERO)).toBe('9.8 GYR after the Big Bang')
+    expect(captionFor('  ', 9.8e9 / yearsOf(1), ZERO)).toBe('9.8 GYR after the Big Bang')
   })
 
   test('younger universes use the same conversion with smaller units', () => {
-    expect(captionFor('Ash', 180e6 / yearsOf(1), ZERO)).toBe('Ash · 180 Myr after the Big Bang')
-    expect(captionFor(null, 0, { time: 0, epochTime: 0 })).toBe('0 yr after the Big Bang')
+    expect(captionFor('Ash', 180e6 / yearsOf(1), ZERO)).toBe('Ash · 180 MYR after the Big Bang')
+    expect(captionFor(null, 0, { time: 0, epochTime: 0 })).toBe('0 YR after the Big Bang')
   })
 })
 
@@ -134,7 +134,7 @@ describe('photo export', () => {
     const h = harness('Fenosa', 9.8e9 / yearsOf(1), sampleFramebuffer())
     const photo = new PhotoMode(h.deps)
     const png = photo.shoot(2)
-    expect(h.captions).toEqual(['Fenosa · 9.8 Gyr after the Big Bang'])
+    expect(h.captions).toEqual(['Fenosa · 9.8 GYR after the Big Bang'])
     expect(h.downloads.length).toBe(1)
     expect(h.downloads[0].filename).toBe('life-born-2x.png')
     expect(h.downloads[0].png).toEqual(png)

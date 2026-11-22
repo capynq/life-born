@@ -56,8 +56,8 @@ describe('card lines', () => {
   test('a neutron star reads its spin and whether it beams', () => {
     expect(neutronSpinText(1 / 30)).toBe('30 times a second')
     expect(neutronSpinText(8)).toBe('once every 8 seconds')
-    expect(selfCardLine(Kind.NeutronStar, { omega: 1, periodS: 1 / 30, pulsar: true }, 0, false)).toBe('SPIN 30 times a second · beaming')
-    expect(selfCardLine(Kind.NeutronStar, { omega: 1, periodS: 8, pulsar: false }, 0, false)).toBe('SPIN once every 8 seconds · no longer beaming')
+    expect(selfCardLine(Kind.NeutronStar, { omega: 1, periodS: 1 / 30, pulsar: true }, 0, false)).toBe('SPIN 30 TIMES A SECOND · BEAMING')
+    expect(selfCardLine(Kind.NeutronStar, { omega: 1, periodS: 8, pulsar: false }, 0, false)).toBe('SPIN ONCE EVERY 8 SECONDS · NO LONGER BEAMING')
   })
 
   test('a hole reads its feeding as a share of its limit', () => {
@@ -66,7 +66,7 @@ describe('card lines', () => {
     expect(feedingText(0.5, true)).toBe('50% of its limit · jets')
     expect(feedingText(0.001, false)).toBe('a trickle')
     expect(feedingText(1, false)).toBe('at its limit')
-    expect(selfCardLine(Kind.BlackHole, { omega: 0, periodS: 0, pulsar: false }, 0.03, false)).toBe('FEEDING 3% of its limit')
+    expect(selfCardLine(Kind.BlackHole, { omega: 0, periodS: 0, pulsar: false }, 0.03, false)).toBe('FEEDING 3% OF ITS LIMIT')
     expect(selfCardLine(Kind.Planet, { omega: 0, periodS: 1, pulsar: false }, 0, false)).toBeUndefined()
   })
 })

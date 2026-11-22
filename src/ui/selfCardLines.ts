@@ -12,6 +12,11 @@ function round(value: number): string {
   return value < 10 ? value.toFixed(1).replace(/\.0$/, '') : Math.round(value).toLocaleString('en-US')
 }
 
+function counted(value: number, unit: string): string {
+  const shown = round(value)
+  return `${shown} ${unit}${shown === '1' ? '' : 's'}`
+}
+
 /* A turning period in plain words, from the true value in seconds: years above two years, days above two days, then hours and minutes. */
 export function periodText(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds <= 0) {
@@ -19,22 +24,27 @@ export function periodText(seconds: number): string {
   }
   const days = seconds / DAY_S
   if (days >= 2 * YEAR_DAYS) {
-    return `${round(days / YEAR_DAYS)} years`
+    return counted(days / YEAR_DAYS, 'year')
   }
   if (days >= 2) {
-    return `${round(days)} days`
+    return counted(days, 'day')
   }
   if (seconds >= 2 * HOUR_S) {
-    return `${round(seconds / HOUR_S)} hours`
+    return counted(seconds / HOUR_S, 'hour')
   }
-  return seconds >= 120 ? `${round(seconds / 60)} minutes` : `${round(seconds)} seconds`
+  return seconds >= 120 ? counted(seconds / 60, 'minute') : counted(seconds, 'second')
 }
 
 export function neutronSpinText(seconds: number): string {
   if (!(seconds > 0)) {
     return 'not spinning'
   }
-  return seconds <= 1 ? `${round(1 / seconds)} times a second` : `once every ${round(seconds)} seconds`
+  if (seconds <= 1) {
+    const rate = round(1 / seconds)
+    return rate === '1' ? 'once a second' : `${rate} times a second`
+  }
+  const every = round(seconds)
+  return every === '1' ? 'once every second' : `once every ${every} seconds`
 }
 
 export function feedingText(lambda: number, jet: boolean): string {
@@ -55,11 +65,11 @@ export function selfCardLine(kind: number, spin: Rotation, feed: number, jet: bo
   switch (kind) {
     case Kind.Star:
     case Kind.WhiteDwarf:
-      return `TURNS every ${periodText(spin.periodS)}`
+      return `TURNS EVERY ${periodText(spin.periodS).toUpperCase()}`
     case Kind.NeutronStar:
-      return `SPIN ${neutronSpinText(spin.periodS)} · ${spin.pulsar ? 'beaming' : 'no longer beaming'}`
+      return `SPIN ${neutronSpinText(spin.periodS).toUpperCase()} · ${spin.pulsar ? 'BEAMING' : 'NO LONGER BEAMING'}`
     case Kind.BlackHole:
-      return `FEEDING ${feedingText(feed, jet)}`
+      return `FEEDING ${feedingText(feed, jet).toUpperCase()}`
     default:
       return undefined
   }

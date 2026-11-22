@@ -157,6 +157,8 @@ function start(plan: BootPlan, env: StartEnv): void {
       onOpen: () => runPause.hold(),
       onClose: () => runPause.release(),
     },
+    undefined,
+    tips,
   )
 
   const naming = new Naming(seed, storage, `lifeborn.names.${universeKey(seed, options)}`, plan.kind === 'resume' ? plan.record.page.names : undefined, {

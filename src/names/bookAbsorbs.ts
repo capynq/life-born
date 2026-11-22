@@ -117,7 +117,7 @@ export function onPairBroken(s: BookState, r: FeedRecord, ctx: BookContext, out:
       rec.givenShared = true
     }
     retire(s, deadName)
-    addStory(rec, 'typeIa', `${deadName} ended in a Type Ia supernova`, at, out)
+    addStory(rec, 'typeIa', `${deadName} ended in a supernova`, at, out)
   }
   if (rec.letter !== undefined && rec.runawayFrom === undefined) {
     rec.runawayFrom = ctx.galaxyNameOfBody(id) ?? ''

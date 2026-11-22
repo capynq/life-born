@@ -30,7 +30,7 @@ describe('stellar card lines', () => {
   test('a main-sequence star shows stage, age and remaining life', () => {
     expect(cardLines(Kind.Star, 2, 0, 75, 0.3)).toMatchObject({
       title: 'STAR',
-      stage: 'STAGE main sequence',
+      stage: 'STAGE MAIN SEQUENCE',
       age: 'AGE 210 MILLION YEARS',
       life: 'ABOUT 620 BILLION YEARS LEFT',
     })
@@ -39,40 +39,40 @@ describe('stellar card lines', () => {
   test('a red giant is titled and staged as a giant', () => {
     const lines = cardLines(Kind.Star, 3, Flag.Giant, 600, 0.9)
     expect(lines.title).toBe('RED GIANT')
-    expect(lines.stage).toBe('STAGE red giant')
+    expect(lines.stage).toBeUndefined()
     expect(lines.age).toBe('AGE 1.7 BILLION YEARS')
     expect(lines.life).toBe('ABOUT 32 BILLION YEARS LEFT')
-    expect(lines.remnant).toBe('an old star, swollen and cooling')
+    expect(lines.remnant).toBe('An old star, swollen and cooling')
   })
 
   test('a white dwarf has a stage and a remnant line but no life line', () => {
     const lines = cardLines(Kind.WhiteDwarf, 0.7, 0, 4000)
-    expect(lines.stage).toBe('STAGE white dwarf')
-    expect(lines.remnant).toBe('the core a dead star leaves behind')
+    expect(lines.stage).toBeUndefined()
+    expect(lines.remnant).toBe('The core a dead star leaves behind')
     expect(lines.life).toBeUndefined()
     expect(lines.age).toBe('AGE 11 BILLION YEARS')
   })
 
   test('a pulsar has a stage and a remnant line but no life line', () => {
     const lines = cardLines(Kind.NeutronStar, 1.4)
-    expect(lines.stage).toBe('STAGE pulsar')
-    expect(lines.remnant).toBe('a spinning dead star sweeping a beam')
+    expect(lines.stage).toBeUndefined()
+    expect(lines.remnant).toBe('A spinning dead star sweeping a beam')
     expect(lines.life).toBeUndefined()
   })
 
   test('a black hole has a stage and a note, with its mass in suns', () => {
     const lines = cardLines(Kind.BlackHole, 36)
-    expect(lines.stage).toBe('STAGE black hole')
-    expect(lines.mass).toBe('MASS 3.0 M☉')
+    expect(lines.stage).toBeUndefined()
+    expect(lines.mass).toBe('MASS 3.0 SUN')
     expect(lines.life).toBeUndefined()
-    expect(lines.remnant).toBe('gravity so strong that light cannot leave')
+    expect(lines.remnant).toBe('Gravity so strong that light cannot leave')
   })
 
   test('dust has no stage or life line, and a note saying what it is for', () => {
     const lines = cardLines(Kind.Dust, 2)
     expect(lines.stage).toBeUndefined()
     expect(lines.life).toBeUndefined()
-    expect(lines.remnant).toBe('the raw material of stars')
+    expect(lines.remnant).toBe('The raw material of stars')
   })
 })
 

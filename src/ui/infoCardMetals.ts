@@ -42,6 +42,6 @@ export function paintMetalStrip(dom: MetalStripDom, bands: MetalBands | undefine
     const z = bands.medians[k]
     cell.className = z === null ? 'metal-cell is-empty' : `metal-cell ${TIER_CLASS[metalTier(z)]}`
     setText(cell, z === null ? '–' : formatZ(z))
-    cell.dataset.tip = z === null ? `${ZONE_NAMES[k]} · too few stars` : `${ZONE_NAMES[k]} · ${formatZ(z)} × Sun · ${metalTier(z)} · ${bands.counts[k]} stars`
+    cell.dataset.tip = z === null ? `${ZONE_NAMES[k]} · too few stars` : `${ZONE_NAMES[k]} · ${formatZ(z)}× the Sun's · ${metalTier(z)} · ${bands.counts[k]} ${bands.counts[k] === 1 ? 'star' : 'stars'}`
   })
 }

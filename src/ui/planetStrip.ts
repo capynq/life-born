@@ -135,7 +135,7 @@ export function isPickable(status: SlotStatus): boolean {
 
 export function ghostTooltip(name: string, status: GhostStatus): string {
   const letter = name.slice(name.lastIndexOf(' ') + 1)
-  return `${letter} — ${SLOT_STYLE[status].note}`
+  return `${letter} · ${SLOT_STYLE[status].note}`
 }
 
 export function isGhostStatus(status: SlotStatus): status is GhostStatus {
@@ -197,8 +197,8 @@ interface Slot {
   mark: HabitableMark | ''
 }
 
-export const STRIP_LEGEND = '× lost · ○ rogue'
-export const FORMING_LEGEND = '┄ forming'
+export const STRIP_LEGEND = '× lost · hollow = rogue'
+export const FORMING_LEGEND = 'dashed = forming'
 
 export type SlotPaint = 'none' | 'globe' | 'disc'
 

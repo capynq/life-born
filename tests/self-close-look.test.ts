@@ -97,7 +97,7 @@ describe('turning a body with no system', () => {
   })
 
   test('a rogue planet has one title in the card and the breadcrumb', () => {
-    expect(rogueTitleOf('Mimi', 6)).toBe('Rogue planet — Mimi h')
+    expect(rogueTitleOf('Mimi', 6)).toBe('Rogue planet · Mimi h')
   })
 })
 

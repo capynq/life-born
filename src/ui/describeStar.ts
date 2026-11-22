@@ -10,9 +10,9 @@ import { planetLetter, isGiant, kindName, stageOf, QUIET_NEUTRON_FLAG } from './
 import type { CardNaming, CardLines } from './describeKind'
 
 const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
-  commonEnvelope: 'common envelope',
-  wdStar: 'white dwarf and star',
-  accreting: 'feeding a white dwarf',
+  commonEnvelope: 'COMMON ENVELOPE',
+  wdStar: 'WHITE DWARF AND STAR',
+  accreting: 'FEEDING A WHITE DWARF',
 }
 
 function sunsOf(gameMass: number): string {
@@ -23,26 +23,26 @@ const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, 
 
 export function solarMassText(kind: number, gameMass: number): string {
   if (PROGENITOR_KINDS.has(kind)) {
-    return `from a ${sunsOf(gameMass)} M☉ star`
+    return `${sunsOf(gameMass)} SUN, AS A STAR`
   }
-  return `${sunsOf(gameMass)} M☉`
+  return `${sunsOf(gameMass)} SUN`
 }
 
 function massLine(kind: number, mass: number): string {
-  if (PROGENITOR_KINDS.has(kind)) {
+  if (SOLAR_MASS_KINDS.has(kind)) {
     return `MASS ${solarMassText(kind, mass)}`
   }
-  return SOLAR_MASS_KINDS.has(kind) ? `MASS ${sunsOf(mass)} M☉` : `MASS ${formatMagnitude(mass)}`
+  return `MASS ${formatMagnitude(mass)}`
 }
 
 export function pairCardLine(pair: PairDisplay): string {
   const note = PAIR_STAGE_NOTE[pair.stage]
-  const orbit = pair.regime === 'close' ? 'planets orbit both' : 'planets orbit A'
-  const parts = [`Binary · A ${sunsOf(pair.mA)} M☉ + B ${sunsOf(pair.mB)} M☉`]
+  const orbit = pair.regime === 'close' ? 'PLANETS ORBIT BOTH' : 'PLANETS ORBIT A'
+  const parts = [`BINARY · A ${sunsOf(pair.mA)} SUN + B ${sunsOf(pair.mB)} SUN`]
   if (note !== undefined) {
     parts.push(note)
   }
-  parts.push(`${formatMagnitude(pair.a0 * AU_PER_X)} AU`, orbit)
+  parts.push(`${formatMagnitude(pair.a0 * AU_PER_X)}× EARTH'S ORBIT`, orbit)
   return parts.join(' · ')
 }
 
@@ -50,17 +50,17 @@ const SOLAR_MASS_KINDS: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.B
 
 function noteOf(kind: number, flags: number): string | undefined {
   if (isGiant(kind, flags)) {
-    return 'an old star, swollen and cooling'
+    return 'An old star, swollen and cooling'
   }
   switch (kind) {
     case Kind.Dust:
-      return 'the raw material of stars'
+      return 'The raw material of stars'
     case Kind.WhiteDwarf:
-      return 'the core a dead star leaves behind'
+      return 'The core a dead star leaves behind'
     case Kind.NeutronStar:
-      return (flags & QUIET_NEUTRON_FLAG) !== 0 ? 'a dead star, spinning too slowly to beam' : 'a spinning dead star sweeping a beam'
+      return (flags & QUIET_NEUTRON_FLAG) !== 0 ? 'A dead star, spinning too slowly to beam' : 'A spinning dead star sweeping a beam'
     case Kind.BlackHole:
-      return 'gravity so strong that light cannot leave'
+      return 'Gravity so strong that light cannot leave'
   }
   return undefined
 }
@@ -73,8 +73,8 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
     age: `AGE ${formatYears(yearsOf(age))}`,
   }
   const stage = stageOf(kind, flags)
-  if (stage !== undefined) {
-    lines.stage = `STAGE ${stage}`
+  if (stage !== undefined && stage.toUpperCase() !== kindName(kind, flags)) {
+    lines.stage = `STAGE ${stage.toUpperCase()}`
   }
   if (naming !== undefined) {
     lines.naming = naming
@@ -93,7 +93,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
 }
 
 export function rogueTitleOf(origin: string, rogueIdx: number): string {
-  return `Rogue planet — ${origin} ${planetLetter(rogueIdx)}`
+  return `Rogue planet · ${origin} ${planetLetter(rogueIdx)}`
 }
 
 export function rogueCardLines(mass: number, age: number, origin: string, rogueIdx: number, cause: string): CardLines {
@@ -101,7 +101,7 @@ export function rogueCardLines(mass: number, age: number, origin: string, rogueI
   return {
     ...lines,
     title: rogueTitleOf(origin, rogueIdx),
-    kind: `FROM ${origin} · ${cause}`,
-    remnant: 'drifting, frozen',
+    kind: `FROM ${origin} · ${cause.toUpperCase()}`,
+    remnant: 'Drifting, frozen',
   }
 }

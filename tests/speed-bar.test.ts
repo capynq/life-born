@@ -33,13 +33,13 @@ describe('speed slider mapping', () => {
 
 describe('speed labels', () => {
   test('fractions use glyphs and whole rates stay plain', () => {
-    expect(rateLabel(0.25)).toBe('¼x')
-    expect(rateLabel(0.5)).toBe('½x')
-    expect(rateLabel(1)).toBe('1x')
-    expect(rateLabel(8)).toBe('8x')
-    expect(rateLabel(64)).toBe('64x')
-    expect(rateLabel(23.4)).toBe('23x')
-    expect(rateLabel(1.6)).toBe('1.6x')
+    expect(rateLabel(0.25)).toBe('¼×')
+    expect(rateLabel(0.5)).toBe('½×')
+    expect(rateLabel(1)).toBe('1×')
+    expect(rateLabel(8)).toBe('8×')
+    expect(rateLabel(64)).toBe('64×')
+    expect(rateLabel(23.4)).toBe('23×')
+    expect(rateLabel(1.6)).toBe('1.6×')
   })
 })
 
@@ -54,7 +54,7 @@ describe('lag marker', () => {
   })
 
   test('tooltip names the effective rate and the requested rate', () => {
-    expect(lagTip(23.4, 64)).toBe("This device can't keep up with 64x, so the universe runs at 23x")
+    expect(lagTip(23.4, 64)).toBe("This device can't keep up with 64×, so the universe runs at 23×")
   })
 })
 

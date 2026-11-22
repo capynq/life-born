@@ -114,8 +114,8 @@ describe('ghost slots in the strip', () => {
   })
 
   test('ghost tooltips read like the design brief', () => {
-    expect(ghostTooltip('LB-9193 b', 'stripped')).toBe('b — stripped (now a rogue)')
-    expect(ghostTooltip('LB-9193 c', 'engulfed')).toBe('c — swallowed by its star')
+    expect(ghostTooltip('LB-9193 b', 'stripped')).toBe('b · stripped (now a rogue)')
+    expect(ghostTooltip('LB-9193 c', 'engulfed')).toBe('c · swallowed by its star')
     expect(isGhostStatus('stripped')).toBe(true)
     expect(isGhostStatus('present')).toBe(false)
   })
@@ -124,14 +124,14 @@ describe('ghost slots in the strip', () => {
 describe('rogue planets', () => {
   test('the card title carries the origin designation and planet letter', () => {
     const lines = rogueCardLines(55, 3, 'LB-4242', 2, 'stripped by a close pass')
-    expect(lines.title).toBe('Rogue planet — LB-4242 d')
-    expect(lines.kind).toBe('FROM LB-4242 · stripped by a close pass')
-    expect(lines.remnant).toBe('drifting, frozen')
+    expect(lines.title).toBe('Rogue planet · LB-4242 d')
+    expect(lines.kind).toBe('FROM LB-4242 · STRIPPED BY A CLOSE PASS')
+    expect(lines.remnant).toBe('Drifting, frozen')
   })
 
   test('the default cause for a rogue is ejected', () => {
     const lines = rogueCardLines(55, 3, 'LB-4242', 1, 'ejected')
-    expect(lines.kind).toBe('FROM LB-4242 · ejected')
+    expect(lines.kind).toBe('FROM LB-4242 · EJECTED')
   })
 
   test('countRogues counts only massless rogue planets', () => {

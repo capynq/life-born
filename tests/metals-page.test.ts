@@ -8,7 +8,7 @@ import { metalLedger } from '../src/features/metals'
 import { Kind } from '../src/sim/bodies'
 import type { SaveRecord } from '../src/save/format'
 import { isOlderUniverse } from '../src/save/migrate'
-import { bandLine, galaxyMetalLines, metalsLine } from '../src/ui/describeMetals'
+import { bandLine, formatZ, galaxyMetalLines, metalsLine, metalsTip } from '../src/ui/describeMetals'
 import { ghzRingOf } from '../src/render/ghzRing'
 import { FeedLog } from '../src/ui/feedLog'
 import { MetalFirsts, type MetalFrame } from '../src/ui/metalFirsts'
@@ -35,13 +35,25 @@ function starsZ(frame: ReturnType<typeof allocateFrame>): number[] {
 }
 
 describe('the star card metals line', () => {
-  test('Z, [Fe/H] and the tier, and nothing when metals are unknown', () => {
-    expect(metalsLine(0.42)).toBe('METALS 0.42 Z☉ · [Fe/H] −0.38 · Sun-like')
-    expect(metalsLine(0.031)).toBe('METALS 0.031 Z☉ · [Fe/H] −1.51 · metal-poor')
-    expect(metalsLine(0.02)).toBe('METALS 0.020 Z☉ · [Fe/H] −1.70 · pristine')
-    expect(metalsLine(2.5)).toBe('METALS 2.5 Z☉ · [Fe/H] +0.40 · metal-rich')
-    expect(metalsLine(0)).toBe('METALS below 0.001 Z☉ · pristine')
+  test('metals in plain words, with the exact terms in the tip, and nothing when metals are unknown', () => {
+    expect(metalsLine(0.42)).toBe('METALS 0.42× SUN')
+    expect(metalsTip(0.42)).toBe("Metals as a multiple of the Sun's · Sun-like · [Fe/H] −0.38")
+    expect(metalsLine(0.031)).toBe('METALS 0.031× SUN')
+    expect(metalsTip(0.031)).toBe("Metals as a multiple of the Sun's · metal-poor · [Fe/H] −1.51")
+    expect(metalsLine(0.02)).toBe('METALS 0.020× SUN')
+    expect(metalsTip(0.02)).toBe("Metals as a multiple of the Sun's · pristine · [Fe/H] −1.70")
+    expect(metalsLine(2.5)).toBe('METALS 2.5× SUN')
+    expect(metalsTip(2.5)).toBe("Metals as a multiple of the Sun's · metal-rich · [Fe/H] +0.40")
+    expect(metalsLine(0)).toBe('METALS NEARLY NONE')
+    expect(metalsTip(0)).toBe("Born with less than 0.001 of the Sun's metals · pristine")
     expect(metalsLine(-1)).toBeUndefined()
+    expect(metalsTip(-1)).toBeUndefined()
+  })
+
+  test('the strip shows a pristine cell as under a thousandth, never 0.0', () => {
+    expect(formatZ(0)).toBe('<0.001')
+    expect(formatZ(0.0004)).toBe('<0.001')
+    expect(formatZ(0.012)).toBe('0.012')
   })
 })
 

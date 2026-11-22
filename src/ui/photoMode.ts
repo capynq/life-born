@@ -29,14 +29,10 @@ export interface PhotoOptions {
   pauseOnEnter?: boolean
 }
 
-const UNIT_CASE: Readonly<Record<string, string>> = { GYR: 'Gyr', MYR: 'Myr', KYR: 'kyr', YR: 'yr' }
 const SINCE_BANG = ' after the Big Bang'
 
 export function captionFor(name: string | null, time: number, clock: CosmicClock): string {
-  const short = formatYearsShort(yearsOf(ageAt(time, clock)))
-  const cut = short.lastIndexOf(' ')
-  const unit = short.slice(cut + 1)
-  const when = `${short.slice(0, cut)} ${UNIT_CASE[unit] ?? unit}${SINCE_BANG}`
+  const when = `${formatYearsShort(yearsOf(ageAt(time, clock)))}${SINCE_BANG}`
   return name !== null && name.trim() !== '' ? `${name} · ${when}` : when
 }
 

@@ -142,10 +142,10 @@ export class HudPhase {
   }
 
   after(c: TickContext): void {
-    const { hints, feed, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, flags, closeUp, opening } = this.d
+    const { hints, feed, codex, fatePicker, milestones, onboarding, titleCard, breadcrumb, closeHints, crumbPort, flags, closeUp, opening } = this.d
     const { at, epoch, darkLine, frame } = c
     const quietOn = flags.quiet
-    if (feed.isOpen) {
+    if (feed.isOpen || (codex.isOpen && codex.tab === 'story')) {
       milestones.markDone('log')
     }
     if (!closeUp.glide.active && closeUp.stop() === 'close') {

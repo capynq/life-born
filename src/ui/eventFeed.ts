@@ -1,4 +1,6 @@
 import { element, iconButton, setText } from './dom'
+import { CLOSE_TIP } from './actions'
+import { NOTHING_TO_FLY_TO } from './storyList'
 import {
   DEFAULT_FEED_FILTER,
   FEED_FILTERS,
@@ -35,9 +37,9 @@ const PANEL_GAP = 12
 const FADE_SLACK_PX = 2
 const CHIP_LABEL: Record<FeedFilter, string> = { critical: 'Critical', notable: 'Notable+', all: 'All' }
 const EMPTY_TEXT: Record<FeedFilter, string> = {
-  critical: 'No critical events yet.',
-  notable: 'Nothing notable yet. The universe is young.',
-  all: 'Nothing yet.',
+  critical: 'No critical events yet',
+  notable: 'Nothing notable yet · the universe is young',
+  all: 'Nothing yet',
 }
 
 interface RowView {
@@ -79,11 +81,12 @@ export class EventFeed {
 
     this.root = element('section', 'panel feed')
     this.root.hidden = true
-    this.root.setAttribute('aria-label', 'Event log')
+    this.root.setAttribute('aria-label', 'Dev log')
 
     const head = element('div', 'panel-head')
-    head.append(element('span', 'title', 'Event log'))
-    const close = iconButton('close', 'Close event log')
+    head.append(element('span', 'title', 'Dev log'))
+    const close = iconButton('close', CLOSE_TIP)
+    close.title = CLOSE_TIP
     close.addEventListener('click', () => {
       this.setOpen(false)
     })
@@ -301,7 +304,7 @@ export class EventFeed {
     const time = element('span', 'feed-time')
     const mark = element('span', 'feed-mark')
     const first = element('span', 'feed-first', 'FIRST')
-    const yours = element('span', 'feed-yours', 'YOURS')
+    const yours = element('span', 'feed-yours', 'SAVED')
     const text = element('span', 'feed-text')
     const gone = element('span', 'feed-gone', '(gone)')
     button.append(time, mark, first, yours, text, gone)
@@ -321,6 +324,7 @@ export class EventFeed {
     const { entry } = view
     view.button.dataset.tier = entry.tier
     view.button.disabled = entry.subject.kind === 'none'
+    view.button.title = view.button.disabled ? NOTHING_TO_FLY_TO : ''
     if (entry.gone) {
       view.button.dataset.gone = 'true'
     } else {

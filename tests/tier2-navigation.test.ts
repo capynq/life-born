@@ -343,7 +343,7 @@ describe('milestone prompts complete when their action already happened', () => 
   test('an open prompt clears when its action happens', () => {
     const milestones = new Milestones(() => undefined)
     milestones.notify('logBadge', 0)
-    expect(milestones.line?.text).toBe('L opens the event log')
+    expect(milestones.line?.text).toBe('L opens Story')
     milestones.markDone('log')
     expect(milestones.line).toBeNull()
   })

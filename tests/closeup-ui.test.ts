@@ -34,7 +34,7 @@ describe('close-up hints', () => {
     expect(shown).toEqual(['Point at a planet or star, then keep zooming to see it up close'])
     expect(hints.fire('firstClose')).toBe(true)
     expect(hints.fire('firstClose')).toBe(false)
-    expect(shown[1]).toBe('Drag to turn · Backspace steps out · Esc back to the system')
+    expect(shown[1]).toBe('Drag to turn · Esc or Backspace steps out')
   })
 
   test('a hint seen in an earlier session stays quiet, and the seen flag is stored', () => {
@@ -199,11 +199,11 @@ describe('first close-up milestone', () => {
 describe('help and keys legend', () => {
   test('the Enter row reads frame, and a zoomed-in row lists the keys there, with no close-up mode left', () => {
     const enter = CONTROLS.find((entry) => entry.keys === 'Enter')
-    expect(enter?.text.startsWith('Fly to the selection and frame it')).toBe(true)
+    expect(enter?.text.startsWith('fly to the selection and frame it')).toBe(true)
     expect(CONTROLS.some((entry) => entry.keys === 'In a close-up' || entry.text.includes('close-up'))).toBe(false)
     const closeRow = CONTROLS.find((entry) => entry.keys === 'Zoomed into a body')
     expect(closeRow).toBeDefined()
-    for (const part of ['Esc or Backspace steps back to the system', 'drag or ← → turns the planet or star', 'C toggles the clouds']) {
+    for (const part of ['Esc or Backspace steps out to the system', 'drag or the left and right keys turn the planet or star', "C toggles a planet's clouds"]) {
       expect(closeRow!.text).toContain(part)
     }
   })

@@ -66,7 +66,7 @@ export function quietRow(quiet: Toggle, onSet: (on: boolean) => void, tips: TipL
   if (tips !== null) {
     tipButtons(group, QUIET_TIP, tips)
   }
-  return row('Quiet · no pop-ups', group)
+  return row('Quiet mode', group)
 }
 
 export function autosaveRow(saves: SaveControls, onSet: (on: boolean) => void, onForget: () => void, tips: TipLayer | null): HTMLElement {

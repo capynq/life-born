@@ -73,11 +73,11 @@ describe('slotStatus', () => {
 
   test('the strip reads a forming condition as the forming status, dashed and not pickable', () => {
     expect(lostSlotStatus('forming', undefined, false)).toBe('forming')
-    expect(slotStyleFor('forming')).toEqual({ filled: false, cross: false, note: 'Forming' })
-    expect(legendFor(['present', 'forming'])).toBe('┄ forming')
-    expect(legendFor(['present', 'lost', 'forming'])).toBe('× lost · ○ rogue · ┄ forming')
+    expect(slotStyleFor('forming')).toEqual({ filled: false, cross: false, note: 'forming' })
+    expect(legendFor(['present', 'forming'])).toBe('dashed = forming')
+    expect(legendFor(['present', 'lost', 'forming'])).toBe('× lost · hollow = rogue · dashed = forming')
     expect(legendFor(['present', 'present'])).toBe('')
-    expect(slotTooltip('x b', { cls: 'barren', tempK: 300 }, 'forming')).toContain('Forming')
+    expect(slotTooltip('x b', { cls: 'barren', tempK: 300 }, 'forming')).toContain('forming')
   })
 })
 
@@ -167,7 +167,7 @@ describe('the card for a young star', () => {
     const frame = frameWithStar(id, bits, 0.5)
     const strip = lookupFor(frame).siblingStrip(frame, 0, spec, id, 0, 0)
     expect(strip.statuses?.every((status) => status === 'forming')).toBe(true)
-    expect(strip.notes?.[0]).toMatch(/^Forming · about \d+ Myr to go$/)
+    expect(strip.notes?.[0]).toMatch(/^forming · about \d+ MYR to go$/)
     expect(strip.history).not.toContain('Born')
     expect(strip.history).toContain(' by ')
   })
@@ -184,10 +184,10 @@ describe('the card for a young star', () => {
     const giants = spec.planets.filter((p) => p.composition === 'gasGiant' || p.composition === 'iceGiant')
     if (giants.length > 0) {
       const latest = Math.max(...giants.map((p) => formsAt(SEED, id, p))) * YEARS_PER_GAME_SECOND / 1e6
-      expect(line).toContain(`giants by ${Math.max(1, Math.round(latest))} Myr`)
+      expect(line).toContain(`giants by ${Math.max(1, Math.round(latest))} MYR`)
     }
     expect(systemHistory({ worldSeed: SEED, sysId: id, planets: [], lost: 0 })).toBeUndefined()
-    expect(formingNote(SEED, id, giantFirst, 1e9)).toBe('Forming · about 1 Myr to go')
+    expect(formingNote(SEED, id, giantFirst, 1e9)).toBe('forming · about 1 MYR to go')
   })
 
   test('a slot that never formed reads as absent: no strip slot, no count, no lost mention', () => {

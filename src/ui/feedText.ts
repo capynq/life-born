@@ -30,7 +30,7 @@ function deathClause(r: FeedRecord): string {
 
 function deathText(r: FeedRecord, w: FeedWorld): string {
   const suns = formatMagnitude(r.value / GAME_MASS_PER_SUN)
-  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · from a ${suns} M☉ star`
+  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · from a ${suns} solar-mass star`
 }
 
 function definiteHole(label: string): string {
@@ -118,7 +118,7 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     case 'nova':
       return { text: namedStory(r, 'flares as a nova', say('nova').text), subject: starSubject(r.subjectId), burst: 'nova' }
     case 'typeIa':
-      return { text: namedStory(r, 'ends in a Type Ia supernova', say('typeIa').text), subject: starSubject(r.subjectId) }
+      return { text: namedStory(r, 'explodes as a white dwarf supernova', say('typeIa').text), subject: starSubject(r.subjectId) }
     case 'remnantCollapsed':
       return { text: say('remnantCollapsed').text, subject: starSubject(r.subjectId) }
     case 'pairBroken':
