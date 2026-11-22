@@ -119,5 +119,13 @@ export const LEGEND: readonly LegendEntry[] = [
   },
   { swatch: PALETTE_HEX[C.teal], name: 'Galaxy border', note: 'a solid outline around a galaxy; cyan when selected' },
   { swatch: PALETTE_HEX[C.teal], dim: true, name: 'Galaxy reach', note: 'a faint fade past the border, with its stars tinted; shown on hover or select' },
+  {
+    swatch: 'transparent',
+    ring: PALETTE_HEX[C.grass],
+    round: true,
+    dim: true,
+    name: 'Habitable band',
+    note: 'faint speckled green circles while a galaxy card is open: the band where its stars were born with metals enough for rocky worlds (one circle when the band reaches the core)',
+  },
   { swatch: PALETTE_HEX[C.slate], dim: true, dashed: true, name: 'Distant sky', note: 'decorative background, not an object' },
 ]

@@ -44,6 +44,8 @@ export interface FrameData {
   sysCut: Float32Array
   /* One bit per planet slot that has not formed yet, set only for hosts younger than the longest formation window. */
   sysForming: Uint16Array
+  /* Metallicity Z/Z☉ of each body from the tracer, -1 when it is not known (the tracer is off, or a star predates the tracer in an old save). */
+  z: Float32Array
   rogueIdx: Uint8Array
   pairStage: Uint8Array
   pairMassA: Float32Array
@@ -120,6 +122,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.sysMask,
     frame.sysCut,
     frame.sysForming,
+    frame.z,
     frame.rogueIdx,
     frame.pairStage,
     frame.pairMassA,

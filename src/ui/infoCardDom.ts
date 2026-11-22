@@ -6,6 +6,7 @@ import { element, iconButton } from './dom'
 import { NameEdit } from './nameEdit'
 import { PlanetPortrait } from './portrait'
 import { PlanetStrip } from './planetStrip'
+import { buildMetalStrip, type MetalStripDom } from './infoCardMetals'
 import { attachElementTip, type TipLayer } from './tooltip'
 import type { InfoCardHandlers } from './infoCard'
 
@@ -43,10 +44,12 @@ export interface CardDom {
   stage: HTMLDivElement
   age: HTMLDivElement
   life: HTMLDivElement
+  metals: HTMLDivElement
   remnant: HTMLDivElement
   summary: HTMLDivElement
   planetRows: HTMLDivElement[]
   galaxyRows: HTMLDivElement[]
+  metalStrip: MetalStripDom
   historyBox: HTMLDivElement
   sparkCanvas: HTMLCanvasElement
   historyRows: HTMLDivElement[]
@@ -136,6 +139,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.stage = element('div', 'line')
   dom.age = element('div', 'line')
   dom.life = element('div', 'line')
+  dom.metals = element('div', 'line card-star-metals')
   dom.remnant = element('div', 'line')
   dom.summary = element('div', 'line')
   dom.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
@@ -144,6 +148,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   attachElementTip(tips, dom.galaxyRows[GALAXY_HOLE_ROW])
   dom.galaxyRows[GALAXY_HALO_ROW].dataset.tip = HALO_TITLE
   attachElementTip(tips, dom.galaxyRows[GALAXY_HALO_ROW])
+  dom.metalStrip = buildMetalStrip(tips)
   dom.sparkCanvas = element('canvas', 'card-spark')
   dom.sparkCanvas.width = SPARK_W
   dom.sparkCanvas.height = SPARK_H
@@ -158,7 +163,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.moonList.hidden = true
   dom.status = element('div', 'line flash')
   dom.status.hidden = true
-  dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.remnant, dom.summary]
+  dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.remnant, dom.summary, dom.metals]
 
   dom.followButton = element('button', 'btn-text', 'Follow')
   dom.followButton.type = 'button'
@@ -204,6 +209,8 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     ...dom.planetRows,
     dom.moonList,
     ...dom.galaxyRows,
+    dom.metalStrip.strip,
+    dom.metalStrip.band,
     dom.historyBox,
     ...dom.moonRows,
     dom.status,

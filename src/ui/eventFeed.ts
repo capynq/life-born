@@ -24,6 +24,7 @@ import type { FeedRecord } from '../worker/feed'
 import type { GalaxyEvent } from '../galaxies/tracker'
 import type { ChronicleEntry } from '../galaxies/chronicle'
 import type { BookChange } from '../names/book'
+import { MetalFirsts, type MetalFrame } from './metalFirsts'
 
 export const FEED_FILTER_KEY = 'lifeborn.feedFilter'
 const REFRESH_MS = 1000
@@ -56,6 +57,7 @@ export class EventFeed {
   private readonly chips = new Map<FeedFilter, HTMLButtonElement>()
   private readonly rows = new Map<number, RowView>()
   private readonly watch = new WorldWatch()
+  private readonly metalFirsts = new MetalFirsts(this.log)
   private filter: FeedFilter
   private open = false
   private dirty = true
@@ -197,6 +199,12 @@ export class EventFeed {
     const draft = toastDraft(message, this.world.now())
     if (draft !== null) {
       this.log.push(draft)
+      this.dirty = true
+    }
+  }
+
+  noteMetals(frame: MetalFrame, at: number): void {
+    if (this.metalFirsts.observe(frame, at, this.world)) {
       this.dirty = true
     }
   }

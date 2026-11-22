@@ -1,4 +1,5 @@
 import type { LiveGalaxy } from '../galaxies/measure'
+import type { MetalBands } from '../galaxies/metalBands'
 import type { CentralHoleFacts, FullRule } from '../galaxies/centralHole'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { ageAt, formatYears, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
@@ -43,6 +44,8 @@ export interface GalaxyCardLines {
   hole?: string
   halo?: string
   history?: GalaxyHistory
+  metals?: MetalBands
+  band?: string
 }
 
 export interface HaloFacts {

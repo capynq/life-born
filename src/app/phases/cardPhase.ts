@@ -7,6 +7,7 @@ import { closeButtonFor } from '../../ui/actions'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { starLook } from '../../ui/starPortrait'
+import { bandLine, metalsLine } from '../../ui/describeMetals'
 import { refFor } from '../savedBodies'
 import { type Vec2, portraitLightInto } from '../../ui/portrait'
 import { formatYearsShort, keplerYears, yearsOf } from '../../ui/timeScale'
@@ -143,6 +144,9 @@ export class CardPhase {
           lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart}`
         }
         lines.notes = naming.notesOf(frame.id[index])
+        if (frame.kind[index] === Kind.Star) {
+          lines.metals = metalsLine(frame.z[index])
+        }
         if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
           lines.kind = 'WHITE DWARF · frozen worlds'
         }
@@ -164,6 +168,11 @@ export class CardPhase {
       }
     } else if (trackedGalaxy !== undefined && galaxyWatch.sel !== null && galaxyNow !== null) {
       const galaxyLines = galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(galaxyWatch.chronicleView(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame)))
+        const metals = galaxyWatch.metalsOf(trackedGalaxy.uid)
+        if (metals !== null) {
+          galaxyLines.metals = metals
+          galaxyLines.band = bandLine(metals)
+        }
         c.focusFact = galaxyFact(galaxyLines)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
       if (galaxyWatch.sel.following) {

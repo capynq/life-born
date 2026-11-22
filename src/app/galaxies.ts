@@ -7,6 +7,8 @@ import { HaloPairs, type HaloPairsState } from '../galaxies/haloPairs'
 import { HeartTitles, type HeartTitlesState } from '../galaxies/heartLatch'
 import { HOLE_CAPPED, haloHintsOf, haloRowsOf, isCentralHoleState, type HaloRow } from '../galaxies/haloRows'
 import { LiveMeasure, emptyLive, type LiveGalaxy } from '../galaxies/measure'
+import { GalaxyMetals, type MetalBands } from '../galaxies/metalBands'
+import type { GhzRing } from '../render/ghzRing'
 import type { AvoidRect, GalaxyLabel } from '../galaxies/labels'
 import { settleStarGalaxy, type GalaxyHold } from '../galaxies/starGalaxy'
 import { GalaxyTracker, type Galaxy, type GalaxyTrackerState } from '../galaxies/tracker'
@@ -24,6 +26,7 @@ import type { GalaxyWatchPort } from './ports'
 const WIND_BUFFER = 256
 const AVOID_REFRESH_MS = 500
 const NOTE_BUFFER = 16
+const EMPTY_MEMBERS: ReadonlySet<number> = new Set<number>()
 export const MISS_GRACE_MS = 500
 
 export interface GalaxySel {
@@ -82,6 +85,7 @@ export class GalaxyWatch {
   private starHold: { starId: number; hold: GalaxyHold | null } | null = null
   private notes: { uid: number; time: number }[] = []
   private newestBorn: number | null = null
+  private readonly metals = new GalaxyMetals()
 
   constructor(deps: GalaxyWatchDeps) {
     this.deps = deps
@@ -170,6 +174,7 @@ export class GalaxyWatch {
       return
     }
     port.observed(frame, at)
+    this.metals.notePass()
     const galaxyEvents = this.haloPairs.filter(observed, frame.time, haloRows.length > 0)
     const followedGone = this.selection !== null && this.selected() === undefined
     const shown = followedGone ? galaxyEvents.filter((e) => !(e.type === 'dispersed' && e.name === this.selection?.name)) : galaxyEvents
@@ -270,7 +275,22 @@ export class GalaxyWatch {
       sel.members = tracked.members
     }
     this.current = frame && tracked !== undefined ? this.measure.measure(frame, tracked.members, this.live) : null
+    if (frame) {
+      this.metals.update(frame, this.current === null ? undefined : tracked?.uid, tracked?.members ?? EMPTY_MEMBERS, this.current?.x ?? 0, this.current?.y ?? 0)
+    }
     return { tracked, lost }
+  }
+
+  metalsOf(galaxyUid: number): MetalBands | null {
+    return this.metals.of(galaxyUid)
+  }
+
+  ghzRing(galaxyUid: number, live: LiveGalaxy, period: number): GhzRing | undefined {
+    const bands = this.metals.of(galaxyUid)
+    if (bands === null || bands.band === null) {
+      return undefined
+    }
+    return { x: live.x, y: live.y, inner: bands.band.inner * bands.r50, outer: bands.band.outer * bands.r50, period }
   }
 
   haloRow(galaxyUid: number): HaloRow | undefined {

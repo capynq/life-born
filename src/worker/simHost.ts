@@ -1,6 +1,7 @@
 import { SMBH, WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
+import { markMetalsSince, METALS_ID } from '../features/metals'
 import type { GalaxyModel, MetalsMode, PlanetsMode } from '../save/format'
 import { Region } from '../engine/region'
 import { tolerateSnapshot, type MigrationReport } from '../engine/restoreTolerant'
@@ -146,6 +147,9 @@ export class SimHost {
       }
     }
     this.region.restore(snapshot, resume.tolerant === true)
+    if (this.migrated?.missingFeatureState.includes(METALS_ID) === true) {
+      markMetalsSince(this.region)
+    }
     for (const [id, at] of resume.host.jetLastAt) {
       this.jetLastAt.set(id, at)
     }

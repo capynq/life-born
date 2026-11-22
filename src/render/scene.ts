@@ -20,6 +20,7 @@ import { focusDimFor, farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } 
 import { drawBodies, drawGlows } from './sceneBodies'
 import { drawBang, drawHover, drawSelected, drawSingularity } from './sceneOverlays'
 import { drawBangFlash, drawFirstLight, drawHotFallback } from './sceneOpening'
+import { drawGhzRing } from './ghzRing'
 import { collectSystems, drawSystemFronts, pairEdgeFor, SYSTEM_DRAW_CAP } from './sceneSystems'
 import type { SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
@@ -130,6 +131,9 @@ export class SceneRenderer {
       drawGlows(fb, state.galaxies, camera, 1 - starAlpha, clouds, state.redshift)
     }
     this.borders.draw(fb, camera, galaxyBorderFade(alpha) * (state.borderFade ?? 1), starAlpha)
+    if (state.ghz !== undefined) {
+      drawGhzRing(fb, camera, state.ghz, galaxyBorderFade(alpha) * (state.borderFade ?? 1))
+    }
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
     if (state.close !== undefined) {
       drawCloseScene(fb, state.close, close)

@@ -7,6 +7,7 @@ import type { FirstLightPose, OpeningLook } from './opening'
 import type { HabitabilityCache } from './planetOverlay'
 import type { FormingRings, LabelCandidate } from './planets'
 import type { StreakLook } from './finaleLook'
+import type { GhzRing } from './ghzRing'
 
 export interface BodyMarker {
   x: number
@@ -40,6 +41,7 @@ export interface SceneState {
   tint?: ReadonlySet<number>
   streaks?: StreakLook
   twinkle?: number
+  ghz?: GhzRing
 }
 
 export interface ActiveSystem {

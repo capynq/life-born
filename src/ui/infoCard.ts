@@ -9,6 +9,7 @@ import type { TipLayer } from './tooltip'
 import type { RenameCheck, RenameResult } from '../names/book'
 import { buildCardDom, RENAME_TIP, type CardDom } from './infoCardDom'
 import { paintHistory } from './infoCardHistory'
+import { paintMetalStrip } from './infoCardMetals'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -135,6 +136,7 @@ export class InfoCard {
       setOptionalLine(this.dom.stage, lines.stage)
       setOptionalLine(this.dom.life, lines.life)
       setOptionalLine(this.dom.remnant, lines.remnant)
+      setOptionalLine(this.dom.metals, lines.metals)
       this.showNotes(lines.notes ?? [])
     } else {
       this.cancelRename()
@@ -184,6 +186,7 @@ export class InfoCard {
     this.dom.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
     })
+    paintMetalStrip(this.dom.metalStrip, lines.metals, lines.band)
     this.showHistory(lines.history)
     this.setStatus(following, false)
   }
@@ -309,6 +312,10 @@ export class InfoCard {
       node.hidden = mode !== 'galaxy'
     }
     this.dom.historyBox.hidden = mode !== 'galaxy' || this.shownHistory === undefined
+    if (mode !== 'galaxy') {
+      this.dom.metalStrip.strip.hidden = true
+      this.dom.metalStrip.band.hidden = true
+    }
     for (const node of this.dom.moonRows) {
       node.hidden = mode !== 'moon'
     }

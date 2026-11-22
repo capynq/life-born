@@ -7,6 +7,7 @@ import { haloFrame } from '../features/halos'
 import { formingBits, NO_ROGUE, recordOf } from '../features/planetSystems'
 import { fillHoleStates } from '../features/smbh'
 import { fuelOf } from '../features/stellarFuel'
+import { metalLedger, metalsOn, relZ } from '../features/metals'
 import type { Region } from '../engine/region'
 import { Kind } from '../sim/bodies'
 import type { FrameData } from './protocol'
@@ -28,6 +29,7 @@ type FrameArrays = Pick<
   | 'sysMask'
   | 'sysCut'
   | 'sysForming'
+  | 'z'
   | 'rogueIdx'
   | 'pairStage'
   | 'pairMassA'
@@ -61,6 +63,7 @@ export function allocateArrays(capacity: number): FrameArrays {
     sysMask: new Uint32Array(capacity),
     sysCut: new Float32Array(capacity),
     sysForming: new Uint16Array(capacity),
+    z: new Float32Array(capacity),
     rogueIdx: new Uint8Array(capacity),
     pairStage: new Uint8Array(capacity),
     pairMassA: new Float32Array(capacity),
@@ -126,6 +129,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
   frame.flags.set(bodies.flags.subarray(0, n))
   frame.age.set(bodies.age.subarray(0, n))
   let dust = 0
+  const ledger = metalsOn(region) ? metalLedger(region) : null
   for (let i = 0; i < n; i++) {
     if (frame.kind[i] === Kind.Dust) {
       dust++
@@ -136,6 +140,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
     frame.sysMask[i] = record === undefined ? 0 : record.mask
     frame.sysCut[i] = record === undefined ? 0 : record.cut
     frame.sysForming[i] = record === undefined ? 0 : formingBits(region, record)
+    frame.z[i] = relZ(region, i, ledger, frame.kind[i] === Kind.Star)
     frame.rogueIdx[i] = record === undefined ? NO_ROGUE : record.rogueIdx
   }
   frame.dustCount = dust

@@ -2,7 +2,7 @@ import { say } from './messages'
 import { repeatKeyOf, countsForBadge, lostSpanText, copyEntry } from './feedDraft'
 import { PIN_TIER } from './feedRules'
 import { FEED_CAPACITY, BURST_WINDOW, TIDAL_REPEAT_S, ADOPTED_KEEP, LOSS_WINDOW_S, REPEAT_WINDOW_S, TIER_RANK, burstText, passesFilter, highestTier } from './feedTypes'
-import type { FeedFilter, BurstKey, FeedDraft, FeedEntry } from './feedTypes'
+import type { FeedFilter, BurstKey, FeedDraft, FeedEntry, PinKey } from './feedTypes'
 
 export interface FeedLogState {
   items: FeedEntry[]
@@ -130,6 +130,10 @@ export class FeedLog {
       this.tidalNotableAt.set(galaxy, draft.time)
     }
     return draft
+  }
+
+  hasPinned(pin: PinKey): boolean {
+    return this.seenKeys.has(`pin:${pin}`)
   }
 
   private firstSeen(key: string): boolean {

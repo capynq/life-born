@@ -61,7 +61,7 @@ export type DevHooks = {
   closeActors(): { x: number; y: number; r: number; planet: number; moon: number | null; layer: number }[]
   selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; name: string | null; zoom: number }
   selectBody(id: number, follow: boolean): boolean
-  bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; sysForming: number; age: number; rogueIdx: number; x: number; y: number }>
+  bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; sysForming: number; z: number; age: number; rogueIdx: number; x: number; y: number }>
   habitableReadings(): { id: number; mass: number; age: number; pair: boolean; staticHabitable: number; agedHabitable: number; staticWorlds: number[]; agedWorlds: number[] }[]
   diveIn(): void
   cameraPose(id: number): { x: number; y: number; zoom: number; bodyX: number; bodyY: number; artScale: number; following: boolean; followsBody: boolean }
@@ -151,6 +151,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
           sysMask: frame.sysMask[i],
           sysCut: frame.sysCut[i],
           sysForming: frame.sysForming[i],
+          z: frame.z[i],
           age: frame.age[i],
           rogueIdx: frame.rogueIdx[i],
           x: frame.x[i],

@@ -76,6 +76,7 @@ export class CensusPhase {
     } else if (!nextHold.update(habitability.habitableTotal, at)) {
       milestones.retract('habitable')
     }
+    feed.noteMetals(frame, at)
     feed.tick(at, () => habitability.candidates(frame, worldCandidates))
     if (frame && at >= c.nextPlanetCountMs) {
       const counts = countPlanetsAndMoons(frame, params.seed)
