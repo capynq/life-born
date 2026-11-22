@@ -108,15 +108,24 @@ export interface CloseHitActor {
   moonIndex: number | null
 }
 
+export interface CloseHitSun {
+  x: number
+  y: number
+  radius: number
+  id: number
+}
+
 export interface CloseHitScene {
   starId: number
   planetIndex: number | null
   actors: readonly CloseHitActor[]
+  suns?: readonly CloseHitSun[]
   self?: { cx: number; cy: number; r: number }
 }
 
 /* At the family and close stops the close-up scene draws the selected planet, its moons and, around a moon, the parent
-   in its own layout. Those bodies are hit exactly where that scene drew them (top-most first) and nowhere else. */
+   in its own layout. Those bodies are hit exactly where that scene drew them (top-most first) and nowhere else. The host's sun
+   is drawn in the sky on the light side, so it is hit there too, and not at the star's own position, which is far off screen. */
 export function pickWithClose(
   view: PickView,
   camera: Camera,
@@ -147,6 +156,13 @@ export function pickWithClose(
   const overSelf = close.self !== undefined && starIndex >= 0 && Math.hypot(close.self.cx - sx, close.self.cy - sy) <= planetHitReachPx(close.self.r, touch)
   if (overSelf && (top === null || top.layer !== LAYER_NEIGHBOUR)) {
     return { kind: 'body', index: starIndex }
+  }
+  if (top === null && starIndex >= 0 && close.suns !== undefined) {
+    for (const sun of close.suns) {
+      if (sun.id === close.starId && Math.hypot(sun.x - sx, sun.y - sy) <= planetHitReachPx(sun.radius, touch)) {
+        return { kind: 'body', index: starIndex }
+      }
+    }
   }
   if (top !== null && starIndex >= 0) {
     return top.moonIndex === null
