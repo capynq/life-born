@@ -2,14 +2,14 @@
 id: LB-82
 title: Planet slots: one resolver for every reader
 kind: task
-status: backlog
+status: done
 priority: P1
 size: M
 area: [planets, ui]
 depends: []
 owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 bc9c97f
 ---
 ## Why
 Batch B of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: Readers index a system's planet list directly. A strip click can select the wrong planet. Story, Timeline, Codex and Saved fly to planets that are gone. Galaxy totals count lost planets. A saved world that went rogue still reads 'greenhouse world'.
@@ -36,3 +36,4 @@ Items (severity, recheck verdict, audit id):
 - low, confirmed, L02-5: Engulfed planet stays selected on card and close-up
 - low, confirmed, L02-11: "N worlds never formed" omits slots lost while forming
 - low, unverified, R-n3-1: After the host star collides, the close-up empties but the planet stays selected
+- Done in 76345fd (L02-1) and bc9c97f (resolver). Fixed: L02-1, L02-2, L13-1, L02-3 (take-over on a lost planet selects its star), L02-4+L08-3, L02-6+CARD-5+L02-7, L02-10, L02-5. Moot: L02-8 (169 of 172 binary-hidden slots read never at 920 game-s), L02-11 (barren line names its cause). Partly: L02-9 (rogue mark from the frame; clearing the cause on absorption needs sim/save, parked). Not reproduced: R-n3-1. Verify: full 2,247 pass / 5 skip / 2 timing-only (galaxy-centre, climate; pass alone); build OK. Browser: never-first strips select the clicked planet.

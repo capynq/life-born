@@ -39,3 +39,4 @@ Items (severity, recheck verdict, audit id):
 - low, partly true, L17-18: Raw colours and z-index values bypass the tokens
 
 Refuted in the recheck, not bugs: L10-9 (About 40 exported names have no reference in src).
+- low, confirmed (harness agent 2026-11-22): scripts/trace.ts reads galaxies() rows as uid/count, but the hook returns id/stars; the galaxy steps work only because selectGalaxy(undefined) falls back to the largest galaxy. Rename in trace.ts (after LB-81, which edits trace.ts).

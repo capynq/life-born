@@ -27,12 +27,11 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (47)
+## Backlog (46)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-5](LB-5-clock-machinery.md) | Clock: world time inside a step, scale set by focus | P1 | L | clock, sim, ui | [LB-29](LB-29-trade-scope-probe.md) |
-| [LB-82](LB-82-planet-slots.md) | Planet slots: one resolver for every reader | P1 | M | planets, ui | - |
 | [LB-14](LB-14-galaxy-heart-fallback.md) | Galaxy card heart percentage falls back to another denominator | P2 | S | galaxies, ui | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-15](LB-15-select-body-follows-body.md) | selectBody with follow does not set followsBody after a galaxy | P2 | S | camera, selection | - |
 | [LB-16](LB-16-single-owner-follow-and-pose.md) | One owner for the follow flag and the camera pose | P2 | M | camera, code-health | - |
@@ -91,13 +90,14 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 30)
+## Done (last 25 of 31)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-61](LB-61-galaxy-a-becomes-the-default.md) | Galaxy A becomes the default | P1 | M | galaxies, sim | [LB-13](LB-13-vanishing-planets-remnants.md) |
 | [LB-97](LB-97-camera-zooms-out-and-back-when-going-from-a-planet.md) | Camera zooms out and back when going from a planet to its star | P1 | M | camera | - |
 | [LB-57](LB-57-trace-lost-feed-coverage-when-the-log-moved-into-t.md) | Trace lost feed coverage when the log moved into the Codex | P2 | S | tools, ui | - |
+| [LB-82](LB-82-planet-slots.md) | Planet slots: one resolver for every reader | P1 | M | planets, ui | - |
 | [LB-56](LB-56-saved-an-ended-adopted-star-with-no-body-id-cannot.md) | Saved: an ended adopted star with no body id cannot be removed | P3 | S | ui, codex | - |
 | [LB-55](LB-55-story-a-burst-row-counts-as-saved-when-one-member.md) | Story: a burst row counts as saved when one member is saved | P3 | S | ui, codex | - |
 | [LB-80](LB-80-camera-arrivals.md) | Camera arrivals: keep what the camera chose in view | P1 | M | camera, ui | - |
@@ -119,7 +119,6 @@ _None._
 | [LB-3](LB-3-galaxy-a-regate.md) | Galaxy model A: re-gate on three seeds | P0 | M | galaxies, sim | - |
 | [LB-70](LB-70-the-system-scene-s-habitable-ring-ignores-star-age.md) | The system scene's habitable ring ignores star age | P1 | S | ui, planets | - |
 | [LB-68](LB-68-planet-and-moon-counts-regenerate-systems-every-se.md) | Planet and moon counts regenerate systems every second, bypassing the memo | P2 | S | perf, planets | - |
-| [LB-1](LB-1-codex-fix-round.md) | Codex: fix the first hand-back | P0 | M | ui, codex | - |
 
 ## Dropped (1)
 
