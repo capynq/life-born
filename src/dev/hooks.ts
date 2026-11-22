@@ -15,6 +15,7 @@ import type { Galaxy } from '../galaxies/tracker'
 import type { HaloRow } from '../galaxies/haloRows'
 import { hostCut, hostForming, hostMask, hostSystemId, type PlanetState } from '../systems'
 import { systemOfStar } from '../systems/seed'
+import { rotationNow } from '../systems/spin'
 import { pairAt } from '../systems/pairDisplay'
 import type { PlanetSpec, SystemSpec } from '../systems/types'
 import { galaxyRow, fieldShare, frameReadout, hudLinesOf, type CameraReadout, type FrameReadout, type GalaxyRow, type HoleFacts } from '../ui/devReadouts'
@@ -24,6 +25,11 @@ import type { FrameData } from '../worker/protocol'
 import type { DevPorts } from '../app/ports'
 
 const PROBE_SETTLE_MS = 500
+
+function rotationFields(frame: FrameData, i: number): { periodS: number; pulsar: boolean; lambda: number; jet: boolean } {
+  const { periodS, pulsar } = rotationNow(frame.kind[i], frame.mass[i], frame.age[i], frame.life[i], frame.rot[i], frame.rotAge[i])
+  return { periodS, pulsar, lambda: Math.abs(frame.feed[i]), jet: frame.holeJet[i] === 1 }
+}
 
 export interface DevExtras {
   seed: number
@@ -61,7 +67,7 @@ export type DevHooks = {
   closeActors(): { x: number; y: number; r: number; planet: number; moon: number | null; layer: number }[]
   selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; name: string | null; zoom: number }
   selectBody(id: number, follow: boolean): boolean
-  bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; sysForming: number; z: number; sysBarren: number; age: number; rogueIdx: number; x: number; y: number }>
+  bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; sysForming: number; z: number; sysBarren: number; age: number; rogueIdx: number; x: number; y: number; periodS: number; pulsar: boolean; lambda: number; jet: boolean }>
   habitableReadings(): { id: number; mass: number; age: number; pair: boolean; staticHabitable: number; agedHabitable: number; staticWorlds: number[]; agedWorlds: number[] }[]
   diveIn(): void
   cameraPose(id: number): { x: number; y: number; zoom: number; bodyX: number; bodyY: number; artScale: number; following: boolean; followsBody: boolean }
@@ -157,6 +163,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
           rogueIdx: frame.rogueIdx[i],
           x: frame.x[i],
           y: frame.y[i],
+          ...rotationFields(frame, i),
         })
       }
       return out

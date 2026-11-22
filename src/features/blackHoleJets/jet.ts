@@ -5,11 +5,22 @@ import { Kind, radiusFor } from '../../sim/bodies'
 import { hash32 } from '../../sim/rng'
 import { emitEjecta, headroom } from '../dustCap'
 import { noteOutflow } from '../starLedger'
-import { jetState, TWO_PI } from './state'
+import { JET_STATE_ID, jetState, TWO_PI, type JetState } from './state'
 import { grainsFrom, holeZ, hotTake } from '../metals'
 
 const UINT32_RANGE = 4294967296
 const MIN_JET_MASS = 2 * DUST_CAP.ejectaMinMass
+
+/* The jet axis of a hole: fixed by its id, precessing with epoch time. The page uses it to orient a hole's disc. */
+export function jetAxis(seed: number, id: number, epochTime: number): number {
+  return TWO_PI * (hash32(seed, id) / UINT32_RANGE) + BLACK_HOLE.jetPrecess * epochTime
+}
+
+/* A jet is due while the hole owes enough jet mass to fire at the next jet tick (it fires when the dust cap has room). Reads the jet state without creating it. */
+export function jetDue(region: Region, id: number): boolean {
+  const state = region.featureState[JET_STATE_ID] as JetState | undefined
+  return (state?.owed[id] ?? 0) >= MIN_JET_MASS
+}
 
 function emitJet(region: Region, id: number): void {
   const { bodies } = region
@@ -23,7 +34,7 @@ function emitJet(region: Region, id: number): void {
   const vy = bodies.vy[hole]
   const launchRadius = Math.max(3 * bodies.radius[hole], 2 * region.config.softening)
   const speed = BLACK_HOLE.jetSpeedFactor * Math.sqrt((2 * region.config.G * holeMass) / launchRadius)
-  const angle = TWO_PI * (hash32(region.seed, id) / UINT32_RANGE) + BLACK_HOLE.jetPrecess * region.epochTime()
+  const angle = jetAxis(region.seed, id, region.epochTime())
   const z = holeZ(region, hole)
   const from = bodies.count
   const result = emitEjecta(region, x, y, vx, vy, pending, speed, launchRadius, { angle, spread: BLACK_HOLE.jetSpread })

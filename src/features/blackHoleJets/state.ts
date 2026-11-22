@@ -77,8 +77,10 @@ export const TWO_PI = 2 * Math.PI
 
 export const VENT_EPSILON = 1e-9
 
+export const JET_STATE_ID = 'blackHoleJets'
+
 export function jetState(region: Region): JetState {
-  return region.state<JetState>('blackHoleJets', () => ({ owed: {} }))
+  return region.state<JetState>(JET_STATE_ID, () => ({ owed: {} }))
 }
 
 export function capActive(region: Region): boolean {

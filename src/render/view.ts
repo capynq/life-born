@@ -17,4 +17,8 @@ export interface BodyView {
   pairMassA?: ArrayLike<number>
   pairMassB?: ArrayLike<number>
   pairSep?: ArrayLike<number>
+  rot?: ArrayLike<number>
+  rotAge?: ArrayLike<number>
+  feed?: ArrayLike<number>
+  holeJet?: ArrayLike<number>
 }

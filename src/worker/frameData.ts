@@ -8,6 +8,7 @@ import { formingBits, NO_ROGUE, recordOf } from '../features/planetSystems'
 import { fillHoleStates } from '../features/smbh'
 import { fuelOf } from '../features/stellarFuel'
 import { metalLedger, metalsOn, relZ } from '../features/metals'
+import { fillSpinColumns } from './frameSpin'
 import type { Region } from '../engine/region'
 import { Kind } from '../sim/bodies'
 import type { FrameData } from './protocol'
@@ -37,6 +38,10 @@ type FrameArrays = Pick<
   | 'pairMassB'
   | 'pairSep'
   | 'holeState'
+  | 'rot'
+  | 'rotAge'
+  | 'feed'
+  | 'holeJet'
 >
 
 export function nextPowerOfTwo(n: number): number {
@@ -72,6 +77,10 @@ export function allocateArrays(capacity: number): FrameArrays {
     pairMassB: new Float32Array(capacity),
     pairSep: new Float32Array(capacity),
     holeState: new Uint8Array(capacity),
+    rot: new Float32Array(capacity),
+    rotAge: new Float32Array(capacity),
+    feed: new Float32Array(capacity),
+    holeJet: new Uint8Array(capacity),
   }
 }
 
@@ -116,6 +125,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
   frame.pairSep.fill(0, 0, n)
   frame.holeState.fill(0, 0, n)
   fillHoleStates(region, frame.holeState)
+  fillSpinColumns(region, frame)
   frame.halos = haloFrame(region)
   if (region.hasComponent(BINARY_COMPONENT)) {
     for (let i = 0; i < n; i++) {

@@ -55,6 +55,11 @@ export interface FrameData {
   pairSep: Float32Array
   /* 0 not a hole, 1 central hole below its target, 2 central hole at its cap, 3 non-central hole */
   holeState: Uint8Array
+  /* LB-77: rotation at a reference (signed rad/s) and the age at it; a hole's signed Eddington ratio; 1 while a hole's jet is due. */
+  rot: Float32Array
+  rotAge: Float32Array
+  feed: Float32Array
+  holeJet: Uint8Array
   halos: Float32Array
   events: FeedRecord[]
 }
@@ -132,6 +137,10 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.pairMassB,
     frame.pairSep,
     frame.holeState,
+    frame.rot,
+    frame.rotAge,
+    frame.feed,
+    frame.holeJet,
     frame.halos,
   ]
   const buffers = new Set<ArrayBuffer>()

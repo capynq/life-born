@@ -1,4 +1,5 @@
 import { Kind } from '../sim/bodies'
+import { rotationNow, type Rotation } from '../systems/spin'
 import { FrameClock } from '../render/frameClock'
 import { ImagedPositions } from '../render/period'
 import type { PickView } from '../render/pick'
@@ -53,7 +54,17 @@ function viewOf(frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>):
     pairMassA: frame.pairMassA,
     pairMassB: frame.pairMassB,
     pairSep: frame.pairSep,
+    rot: frame.rot,
+    rotAge: frame.rotAge,
+    feed: frame.feed,
+    holeJet: frame.holeJet,
   }
+}
+
+export interface HoleFeedReading {
+  lambda: number
+  sense: number
+  jet: boolean
 }
 
 /* The page side of a worker frame. The client keeps the latest frame and recycles the previous one's buffers, so nothing here keeps frame arrays: the clock copies positions and `drawn` is an owned snapshot. Lookups read `client.latest` live. */
@@ -99,6 +110,22 @@ export class FrameIntake {
     const frame = this.client.latest
     const index = frame ? indexOfId(frame.id, frame.count, id) : -1
     return frame && index >= 0 ? frame.holeState[index] : undefined
+  }
+
+  /* A pair body holds one rotation for both stars; pass a component's mass (pairMassA or pairMassB) to read that star, as the map draws each by its own mass. */
+  rotationOf(id: number, mass?: number): Rotation | undefined {
+    const frame = this.client.latest
+    const i = frame ? indexOfId(frame.id, frame.count, id) : -1
+    return frame && i >= 0 ? rotationNow(frame.kind[i], mass ?? frame.mass[i], frame.age[i], frame.life[i], frame.rot[i], frame.rotAge[i]) : undefined
+  }
+
+  holeFeedOf(id: number): HoleFeedReading | undefined {
+    const frame = this.client.latest
+    const i = frame ? indexOfId(frame.id, frame.count, id) : -1
+    if (!frame || i < 0 || frame.kind[i] !== Kind.BlackHole) {
+      return undefined
+    }
+    return { lambda: Math.abs(frame.feed[i]), sense: frame.feed[i] < 0 ? -1 : 1, jet: frame.holeJet[i] === 1 }
   }
 
   blackHoleMassOf(id: number): number | undefined {

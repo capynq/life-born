@@ -190,3 +190,15 @@ export function pulsarOn(mass: number, omega: number): boolean {
 export function eddingtonRatio(rate: number, mass: number): number {
   return mass > 0 ? (rate * SALPETER_GAME_S) / mass : 0
 }
+
+export interface Rotation {
+  omega: number
+  periodS: number
+  pulsar: boolean
+}
+
+/* A body's rotation now from frame or body columns; fuel is a star's life column (giants swell). pulsar is set only for a neutron star above its death line. */
+export function rotationNow(kind: number, mass: number, age: number, fuel: number, rot: number, rotAge: number): Rotation {
+  const omega = omegaNow(kind, mass, age, rot, rotAge, kind === Kind.Star ? fuel : 0)
+  return { omega, periodS: periodS(omega), pulsar: kind === Kind.NeutronStar && pulsarOn(mass, omega) }
+}
