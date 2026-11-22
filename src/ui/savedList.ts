@@ -11,6 +11,7 @@ export interface SavedRowData {
   key: string
   name: string
   state: string
+  gone?: boolean
   art: RowArt
   open(): void
   unsave?: () => void
@@ -40,7 +41,7 @@ export class SavedList {
 
   render(rows: readonly SavedRowData[]): void {
     this.empty.hidden = rows.length > 0
-    const signature = rows.map((r) => `${r.key}|${r.name}|${r.state}|${r.unsave === undefined ? 0 : 1}`).join(',')
+    const signature = rows.map((r) => `${r.key}|${r.name}|${r.state}|${r.gone === true ? 1 : 0}|${r.unsave === undefined ? 0 : 1}`).join(',')
     if (signature === this.signature) {
       return
     }
@@ -69,6 +70,7 @@ export class SavedList {
     const item = element('li', 'saved-item')
     const main = element('button', 'saved-row')
     main.type = 'button'
+    main.classList.toggle('is-gone', data.gone === true)
     const art = this.art(data.key)
     const shown = data.art.kind === 'planet' ? art.planet.canvas : art.star.canvas
     const frame = element('span', 'saved-art')

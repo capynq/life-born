@@ -10,7 +10,8 @@ import type { CloseBody } from '../src/render/closeup'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
 import { drawRide } from '../src/render/sceneOverlays'
-import { systemOfStar } from '../src/systems'
+import { Kind } from '../src/sim/bodies'
+import { readSlot, systemOfStar } from '../src/systems'
 import { Selection } from '../src/ui/selection'
 import type { FrameData } from '../src/worker/protocol'
 
@@ -59,6 +60,7 @@ function rig(): Rig {
     systemIdOfBody: (id: number) => id,
     systemAround: () => spec,
     hostAt: () => spec,
+    slotAt: (frame: FrameData, at: number, index: number) => readSlot(frame, at, spec, index),
     focusWorld: (body: CloseBody, _view: unknown, _time: number, out: { x: number; y: number }) => {
       if (gone.value) {
         return false
@@ -258,7 +260,7 @@ describe('what lets go of a ride', () => {
     r.cam.rideTo(planet, SYSTEM_ZOOM)
     land(r)
     expect(r.cam.attached).toEqual(planet)
-    r.frame.latest = { id: new Uint32Array([STAR_ID]), count: 1, sysMask: new Uint32Array([1]) } as unknown as FrameData
+    r.frame.latest = { id: new Uint32Array([STAR_ID]), count: 1, kind: new Uint8Array([Kind.Star]), sysMask: new Uint32Array([1]) } as unknown as FrameData
     run(r, 3 * ONE_SECOND)
     expect(r.cam.riding).toBe(true)
     expect(r.cam.attached).toEqual({ kind: 'star', id: STAR_ID })

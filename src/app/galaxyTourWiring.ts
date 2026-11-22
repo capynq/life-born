@@ -14,6 +14,7 @@ import { lostAt } from './planetResume'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import type { SimClient } from '../worker/client'
+import type { FrameData } from '../worker/protocol'
 
 export interface GalaxyTourPorts {
   ui: HTMLElement
@@ -41,6 +42,17 @@ export interface GalaxyTour {
   tour: IdleTour
 }
 
+/* A mouse take-over selects what the tour was showing; a world that was lost on the way falls back to its star. */
+export function selectTourTarget(target: TourTarget, selector: Pick<SelectionControl, 'selectGalaxy' | 'selectStar' | 'selectPlanet'>, frame: FrameData | null, lookup: Pick<WorldLookup, 'slotAt'>): void {
+  if (target.kind === 'galaxy') {
+    selector.selectGalaxy(target.uid)
+  } else if (frame === null || lostAt(lookup, target.starId, target.planetIndex, frame)) {
+    selector.selectStar(target.starId)
+  } else {
+    selector.selectPlanet(target.starId, target.planetIndex, target.name)
+  }
+}
+
 export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
   const { ui, tips, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf, client, lookup } = p
   const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam })
@@ -60,15 +72,8 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     flyGalaxy: (uid) => {
       cam.rideTo({ kind: 'galaxy', uid }, undefined, true)
     },
-    select: (target: TourTarget) => {
-      const frame = client.latest
-      if (target.kind === 'galaxy') {
-        selector.selectGalaxy(target.uid)
-      } else if (frame === null || lostAt(lookup, target.starId, target.planetIndex, frame)) {
-        selector.selectStar(target.starId)
-      } else {
-        selector.selectPlanet(target.starId, target.planetIndex, target.name)
-      }
+    select: (target) => {
+      selectTourTarget(target, selector, client.latest, lookup)
     },
     clearSelection: () => {
       const snap = selector.snapshot()

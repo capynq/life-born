@@ -7,8 +7,9 @@ import { indexOfId } from '../ui/selection'
 import { starLook, type StarLook } from '../ui/starPortrait'
 import type { RowArt, SavedRowData } from '../ui/savedList'
 import { endingLine } from '../ui/yourStars'
+import { LOSS_PHRASE } from '../ui/messages'
 import { clockOf } from './frameIntake'
-import { hostSystemId, starSystemSeed } from '../systems'
+import { hostSystemId, hostsSystem, starSystemSeed, type SlotState } from '../systems'
 import type { SavedRef } from '../save/format'
 import { refKey, type SavedBook } from './savedBodies'
 import type { WorldLookup } from './worldLookup'
@@ -18,7 +19,7 @@ export interface SavedRowsDeps {
   book: SavedBook
   adopted: () => NameRecord[]
   latest: () => FrameData | null
-  lookup: Pick<WorldLookup, 'hostAt' | 'worldStateOf'>
+  lookup: Pick<WorldLookup, 'slotAt' | 'hostSpecOf' | 'worldStateOf'>
   bodyTitle: (starId: number) => string
   focus: (subject: { kind: 'star' | 'planet'; id: number; planetIndex?: number }) => void
   jumpToStar: (key: number) => void
@@ -39,9 +40,39 @@ function starState(frame: FrameData, at: number): string {
   return kindName(frame.kind[at], frame.flags[at]).toLowerCase()
 }
 
+const GONE_STATE: Partial<Record<SlotState, string>> = { forming: 'still forming', never: 'never formed', rogue: 'rogue planet', engulfed: LOSS_PHRASE.engulfed, stripped: LOSS_PHRASE.lost }
+
+function goneState(state: SlotState): string {
+  return GONE_STATE[state] ?? LOSS_PHRASE.lost
+}
+
+function goneWithStarRow(d: SavedRowsDeps, ref: SavedRef, key: string, remove: () => void): SavedRowData | null {
+  if (ref.kind === 'star') {
+    return null
+  }
+  const planet = d.lookup.hostSpecOf(ref.id, ref.id).planets[ref.planet]
+  const named = ref.kind === 'moon' ? planet?.moons[ref.moon] : planet
+  if (named === undefined) {
+    return null
+  }
+  const open = (): void => d.focus({ kind: 'planet', id: ref.id, planetIndex: ref.planet })
+  return { key, name: named.name, state: 'lost with its star', gone: true, art: { kind: 'star', look: PLACEHOLDER }, open, unsave: remove }
+}
+
+/* A planet's host is its star, or the white dwarf it became, which keeps the system id. */
+function hostIndexOf(frame: FrameData, starId: number): number {
+  const at = indexOfId(frame.id, frame.count, starId)
+  for (let i = 0; at < 0 && i < frame.count; i++) {
+    if (hostsSystem(frame.kind[i], frame.sysId[i]) && frame.sysId[i] === starId) {
+      return i
+    }
+  }
+  return at
+}
+
 function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): SavedRowData | null {
   const key = refKey(ref)
-  const at = frame === null ? -1 : indexOfId(frame.id, frame.count, ref.id)
+  const at = frame === null ? -1 : ref.kind === 'star' ? indexOfId(frame.id, frame.count, ref.id) : hostIndexOf(frame, ref.id)
   const remove = (): void => {
     d.book.remove(ref)
   }
@@ -52,25 +83,33 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
     }
     return { key, name, state: starState(frame, at), art: starArt(frame, at), open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
   }
-  if (frame === null || at < 0) {
+  if (frame === null) {
     return null
   }
-  const host = d.lookup.hostAt(frame, at)
-  const planet = host.planets[ref.planet]
+  if (at < 0) {
+    return goneWithStarRow(d, ref, key, remove)
+  }
+  const reading = d.lookup.slotAt(frame, at, ref.planet)
+  const planet = reading.planet
   if (planet === undefined) {
     return null
   }
-  const st = d.lookup.worldStateOf(planet, frame, at)
-  const art: RowArt = { kind: 'planet', planet, cls: st.cls, starSeed: starSystemSeed(d.seed, hostSystemId(frame, at)), planetIndex: ref.planet, tempK: st.tempK }
-  const open = (): void => d.focus({ kind: 'planet', id: ref.id, planetIndex: ref.planet })
-  if (ref.kind === 'planet') {
-    return { key, name: planet.name, state: planetClassLabel(st.cls, st.tempK).toLowerCase(), art, open, unsave: remove }
-  }
-  const moon = planet.moons[ref.moon]
-  if (moon === undefined) {
+  const moon = ref.kind === 'moon' ? planet.moons[ref.moon] : undefined
+  if (ref.kind === 'moon' && moon === undefined) {
     return null
   }
-  return { key, name: moon.name, state: `moon of ${planet.name}`.toLowerCase(), art, open, unsave: remove }
+  const open = (): void => d.focus({ kind: 'planet', id: ref.id, planetIndex: ref.planet })
+  const name = moon === undefined ? planet.name : moon.name
+  if (reading.state !== 'present') {
+    const state = moon === undefined ? goneState(reading.state) : `moon of ${planet.name}, ${goneState(reading.state)}`.toLowerCase()
+    return { key, name, state, gone: true, art: { kind: 'star', look: PLACEHOLDER }, open, unsave: remove }
+  }
+  const st = d.lookup.worldStateOf(planet, frame, at)
+  const art: RowArt = { kind: 'planet', planet, cls: st.cls, starSeed: starSystemSeed(d.seed, hostSystemId(frame, at)), planetIndex: ref.planet, tempK: st.tempK }
+  if (moon === undefined) {
+    return { key, name, state: planetClassLabel(st.cls, st.tempK).toLowerCase(), art, open, unsave: remove }
+  }
+  return { key, name, state: `moon of ${planet.name}`.toLowerCase(), art, open, unsave: remove }
 }
 
 function adoptedRow(d: SavedRowsDeps, frame: FrameData | null, rec: NameRecord): SavedRowData {

@@ -26,6 +26,10 @@ export class FeedFocus {
     const subject = entry.subject
     const target = resolveSubject(subject, feedWorld)
     if (!target.present) {
+      if (target.x !== undefined && target.y !== undefined) {
+        cam.glideToPlace(target.x, target.y, 'feed-focus-gone', feedWorld.now())
+        return
+      }
       const x = entry.lastX ?? entry.x
       const y = entry.lastY ?? entry.y
       if (x === undefined || y === undefined) {

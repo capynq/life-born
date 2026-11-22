@@ -1,6 +1,7 @@
 import { Kind } from '../sim/bodies'
-import { formedPlanets, hostCut, hostForming, hostMask, hostSystemId, systemOfStar, type SystemSpec } from '../systems'
+import { hostCut, hostForming, hostMask, hostSystemId, hostsSystem, presentPlanets, systemOfStar, type SystemSpec } from '../systems'
 import { pairAt } from '../systems/pairDisplay'
+import { specFor } from '../systems/specMemo'
 import { isStellar, massWeight, type GalaxySource } from './cluster'
 import { nearImage } from '../render/period'
 import { ageHost, hostTimeOf, summarizeSystem } from '../systems/habitability'
@@ -111,6 +112,9 @@ export class LiveMeasure {
         out.habitable += memo.habitable
       } else if (kind === Kind.WhiteDwarf) {
         out.whiteDwarfs++
+        if (hostsSystem(kind, source.sysId === undefined ? -1 : source.sysId[i])) {
+          out.planets += presentPlanets(specFor(this.worldSeed, hostSystemId(source, i)).planets, hostMask(source, i), hostCut(source, i), hostForming(source, i)).length
+        }
       } else if (kind === Kind.NeutronStar) {
         out.neutronStars++
       } else if (kind === Kind.BlackHole) {
@@ -143,7 +147,7 @@ export class LiveMeasure {
       this.memo.clear()
     }
     const spec = cached !== undefined && cached.sysId === sysId ? cached.spec : systemOfStar(this.worldSeed, sysId)
-    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, forming, planets: formedPlanets(spec.planets, forming).length, lum, habitable: summarizeSystem(spec, host.mass, mask, cut, pair, forming).habitable }
+    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, forming, planets: presentPlanets(spec.planets, mask, cut, forming).length, lum, habitable: summarizeSystem(spec, host.mass, mask, cut, pair, forming).habitable }
     this.memo.set(starId, entry)
     return entry
   }

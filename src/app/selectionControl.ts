@@ -1,6 +1,6 @@
 import type { CloseBody, TipBody } from '../render/closeup'
 import { selfKindOf } from '../render/selfKind'
-import { hostForming, hostsSystem } from '../systems'
+import { hostsSystem, isPresent, readSlot } from '../systems'
 import { indexOfId, retarget, type Selection } from '../ui/selection'
 import type { Milestones } from '../ui/milestones'
 import type { NameBook } from '../names/book'
@@ -117,15 +117,15 @@ export class SelectionControl {
     retarget(this.model, id, keepFollow, same)
   }
 
-  /* A slot that has not formed has nothing to select: every way of choosing a planet comes through here. */
-  formingSlot(starId: number, planetIndex: number): boolean {
+  /* A slot that is not there (still forming, never formed, lost, rogue or no such planet) has nothing to select: every way of choosing a planet comes through here. */
+  slotGone(starId: number, planetIndex: number): boolean {
     const frame = this.d.client.latest
     const at = frame ? indexOfId(frame.id, frame.count, starId) : -1
-    return frame !== null && at >= 0 && ((hostForming(frame, at) >>> planetIndex) & 1) !== 0
+    return frame !== null && at >= 0 && !isPresent(readSlot(frame, at, this.d.lookup.systemAround(starId), planetIndex))
   }
 
   selectPlanet(starId: number, planetIndex: number, name: string): void {
-    if (this.formingSlot(starId, planetIndex)) {
+    if (this.slotGone(starId, planetIndex)) {
       return
     }
     const keepFollow = this.followKept()
@@ -136,7 +136,7 @@ export class SelectionControl {
   }
 
   selectMoon(starId: number, planetIndex: number, moonIndex: number): void {
-    if (this.formingSlot(starId, planetIndex)) {
+    if (this.slotGone(starId, planetIndex)) {
       return
     }
     const keepFollow = this.followKept()

@@ -84,6 +84,7 @@ export interface FeedWorld {
   timeBase?(): CosmicClock
   bodyAt(id: number): BodyPoint | undefined
   hostStarOf(sysId: number): number | undefined
+  planetThere?(starId: number, planetIndex: number): boolean
   systemHabitable(sysId: number): boolean
   galaxyAt(uid: number): { x: number; y: number } | undefined
   galaxyUid(name: string): number | undefined

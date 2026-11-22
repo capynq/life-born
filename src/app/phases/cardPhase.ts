@@ -1,7 +1,7 @@
 import { morphLabel } from '../../galaxies/morphology'
 import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
-import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formedPlanets, formingCount, hostCut, hostForming, hostMask, hostSystemId, starSystemSeed, visibleSpec } from '../../systems'
+import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCount, hostCut, hostForming, hostMask, hostSystemId, presentPlanets, starSystemSeed, visibleSpec } from '../../systems'
 import { pairAt } from '../../systems/pairDisplay'
 import { closeButtonFor } from '../../ui/actions'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
@@ -170,7 +170,7 @@ export class CardPhase {
         if (shown === null && frame.sysId[index] >= 0) {
           lines.kind = 'PLANETS lost in the collapse'
         }
-        c.focusFact = starFact(lines.kind, formedPlanets(host.planets, forming).length, formatYearsShort(yearsOf(frame.age[index])))
+        c.focusFact = starFact(lines.kind, presentPlanets(host.planets, mask, cut, forming).length, formatYearsShort(yearsOf(frame.age[index])))
         card.show(
           lines,
           selection.following,

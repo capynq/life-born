@@ -1,7 +1,7 @@
 import type { Camera } from '../render/camera'
 import { moonMove, stripMove } from '../render/selectionMove'
 import { zoomToRevealMoons } from '../render/planets'
-import { hostCut, hostForming, hostMask, hostsSystem, slotStatus, systemOfStar } from '../systems'
+import { isPresent, systemOfStar } from '../systems'
 import type { Action } from '../ui/actions'
 import type { InfoCardHandlers } from '../ui/infoCard'
 import { indexOfId, type Selection } from '../ui/selection'
@@ -55,12 +55,11 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
         return
       }
       const at = indexOfId(frame.id, frame.count, starId)
-      if (at < 0 || !hostsSystem(frame.kind[at], frame.sysId[at])) {
+      if (at < 0) {
         return
       }
-      const host = lookup.hostAt(frame, at)
-      const planet = host.planets[selector.planet.index]
-      if (planet === undefined || planet.moons[index] === undefined) {
+      const reading = lookup.slotAt(frame, at, selector.planet.index)
+      if (!isPresent(reading) || reading.planet?.moons[index] === undefined) {
         return
       }
       if (closeUp.travelTo({ starId, planetIndex: selector.planet.index, moonIndex: index })) {
@@ -91,11 +90,12 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
         return
       }
       const at = indexOfId(frame.id, frame.count, starId)
-      if (at < 0 || !hostsSystem(frame.kind[at], frame.sysId[at])) {
+      if (at < 0) {
         return
       }
-      const planet = lookup.hostAt(frame, at).planets[index]
-      if (planet === undefined || slotStatus(planet, hostMask(frame, at), hostCut(frame, at), hostForming(frame, at)) !== null) {
+      const reading = lookup.slotAt(frame, at, index)
+      const planet = reading.planet
+      if (!isPresent(reading) || planet === undefined) {
         return
       }
       if (closeUp.travelTo({ starId, planetIndex: index, moonIndex: null })) {

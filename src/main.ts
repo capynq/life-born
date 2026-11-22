@@ -226,7 +226,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const galaxyLabels = new GalaxyLabels(ui, (uid) => {
     selector.selectGalaxy(uid)
   })
-  const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId) } })
+  const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId), slotOfStar: (starId, index) => lookup.slotOfStar(starId, index) } })
   const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null))
   savedBook.importState(plan.kind === 'resume' ? plan.record.page.saved : undefined)
   const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })

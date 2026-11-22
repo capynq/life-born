@@ -27,7 +27,12 @@ export function resolveSubject(subject: FeedSubject, w: FeedWorld): Resolution {
     case 'system':
     case 'planet': {
       const host = w.hostStarOf(subject.sysId ?? subject.id)
-      return host === undefined ? { present: false } : bodyResolution(host, w)
+      if (host === undefined) {
+        return { present: false }
+      }
+      const at = bodyResolution(host, w)
+      const gone = subject.kind === 'planet' && subject.planetIndex !== undefined && w.planetThere?.(host, subject.planetIndex) === false
+      return gone ? { ...at, present: false } : at
     }
   }
 }

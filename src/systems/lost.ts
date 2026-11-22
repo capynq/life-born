@@ -81,6 +81,11 @@ export function formedPlanets(planets: PlanetSpec[], forming: number): PlanetSpe
   return forming === 0 ? planets : planets.filter((planet) => !isNever(planet, forming) && !isFormingSlot(planet, forming))
 }
 
+/* The planets that are there now: formed, and not lost. This is the list every count of "planets this star has" reads. */
+export function presentPlanets(planets: readonly PlanetSpec[], mask: number, cut: number, forming: number): PlanetSpec[] {
+  return planets.filter((planet) => slotStatus(planet, mask, cut, forming) === null)
+}
+
 export function visibleSpec(spec: SystemSpec, mask: number, cut: number, range?: PlanetRange, forming = 0): SystemSpec {
   if (mask === 0 && cut <= 0 && range === undefined && forming === 0) {
     return spec

@@ -2179,6 +2179,14 @@
   cursor: pointer;
 }
 
+.saved-row.is-gone .saved-art {
+  opacity: 0.5;
+}
+
+.saved-row.is-gone .saved-name {
+  color: #6b7893;
+}
+
 .saved-art {
   flex: none;
   box-sizing: border-box;

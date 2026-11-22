@@ -5,7 +5,7 @@ import { ageHost, habitabilityLight, hostTimeOf, type AgedHost } from '../system
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'
-import { conceivedPlanets, drawnOffsetInto, hostForming, hostSystemId, planetStateFor, slotStatus, starSystemSeed, systemOfStar, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
+import { conceivedPlanets, drawnOffsetInto, findRogue, hostForming, hostSystemId, planetStateFor, readSlot, slotStatus, starSystemSeed, systemOfStar, type SlotReading, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
 import { lightMassAt, pairAt } from '../systems/pairDisplay'
 import type { SystemSpec } from '../systems/types'
 import { kindName, namedHoverText } from '../ui/describe'
@@ -61,6 +61,15 @@ export class WorldLookup {
 
   readonly hostAt = (frame: FrameData, index: number): SystemSpec => this.hostSpecOf(hostSystemId(frame, index), frame.id[index])
 
+  readonly slotAt = (frame: FrameData, hostIndex: number, planetIndex: number): SlotReading => readSlot(frame, hostIndex, this.hostAt(frame, hostIndex), planetIndex)
+
+  /* The slot of a planet by its host's body id, read from the latest frame; absent when the host is not in it. */
+  readonly slotOfStar = (starId: number, planetIndex: number): SlotReading => {
+    const frame = this.d.client.latest
+    const at = frame ? indexOfId(frame.id, frame.count, starId) : -1
+    return frame && at >= 0 ? this.slotAt(frame, at, planetIndex) : { state: 'absent', planet: undefined }
+  }
+
   readonly lightMassOf = (frame: FrameData, index: number): number => lightMassAt(this.d.seed, frame, index, frame.id[index], frame.mass[index])
 
   readonly hostAged = (frame: FrameData, index: number): AgedHost => ageHost(frame.mass[index], pairAt(this.d.seed, frame, index, frame.id[index]), hostTimeOf(frame, index))
@@ -83,7 +92,8 @@ export class WorldLookup {
       states: host.planets.map((p) => this.worldStateOf(p, frame, index)),
       statuses: host.planets.map((p, k) => {
         const entry = this.d.rogueCauses.get(sysId, p.index)
-        return lostSlotStatus(conditions[k], entry?.cause, entry?.rogue ?? false)
+        const rogue = conditions[k] === 'stripped' && findRogue(frame, sysId, p.index) >= 0
+        return lostSlotStatus(conditions[k], entry?.cause, rogue)
       }),
     }
     if (current !== undefined) {
@@ -112,7 +122,7 @@ export class WorldLookup {
     }
     const spec = this.systemAround(b.starId)
     const planet = spec.planets[b.planetIndex]
-    if (at < 0 || planet === undefined) {
+    if (at < 0 || planet === undefined || this.slotOfStar(b.starId, b.planetIndex).state !== 'present') {
       return false
     }
     drawnOffsetInto(this.followOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)

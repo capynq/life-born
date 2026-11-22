@@ -3,7 +3,7 @@ import { Z0 } from '../render/closeup'
 import { nearImage } from '../render/period'
 import type { PageState } from '../save/format'
 import { selfKindOf } from '../render/selfKind'
-import { hostCut, hostForming, hostMask, slotStatus } from '../systems'
+import { isPresent } from '../systems'
 import type { FrameData } from '../worker/protocol'
 import { indexOfId } from '../ui/selection'
 import type { CloseUp } from './closeUp'
@@ -20,10 +20,9 @@ export function savedPlanetOf(selector: Pick<SelectionControl, 'planet'>, starId
   return { index: planet.index, moon: planet.moon }
 }
 
-export function lostAt(lookup: Pick<WorldLookup, 'hostAt'>, starId: number, planetIndex: number, frame: FrameData): boolean {
+export function lostAt(lookup: Pick<WorldLookup, 'slotAt'>, starId: number, planetIndex: number, frame: FrameData): boolean {
   const at = indexOfId(frame.id, frame.count, starId)
-  const planet = at < 0 ? undefined : lookup.hostAt(frame, at).planets[planetIndex]
-  return planet === undefined || slotStatus(planet, hostMask(frame, at), hostCut(frame, at), hostForming(frame, at)) !== null
+  return at < 0 || !isPresent(lookup.slotAt(frame, at, planetIndex))
 }
 
 export interface PlanetResumeDeps {

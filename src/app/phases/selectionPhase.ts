@@ -1,4 +1,4 @@
-import { findRogue, hostMask, hostSystemId, hostsSystem } from '../../systems'
+import { findRogue, hostSystemId, hostsSystem } from '../../systems'
 import { planetLossMessage, say } from '../../ui/messages'
 import { indexOfId } from '../../ui/selection'
 import type { FrameData } from '../../worker/protocol'
@@ -44,10 +44,11 @@ export class SelectionPhase {
         index = indexOfId(frame.id, frame.count, successor)
       }
     }
-    if (selector.planet !== null && index >= 0 && hostsSystem(frame.kind[index], frame.sysId[index]) && ((hostMask(frame, index) >>> selector.planet.index) & 1) !== 0) {
+    const reading = selector.planet === null || index < 0 ? null : lookup.slotAt(frame, index, selector.planet.index)
+    if (selector.planet !== null && reading !== null && reading.state !== 'present' && reading.state !== 'absent') {
       const name = selector.planetName()
       const wasFollowing = selection.following
-      const rogue = findRogue(frame, hostSystemId(frame, index), selector.planet.index)
+      const rogue = reading.state === 'rogue' ? findRogue(frame, hostSystemId(frame, index), selector.planet.index) : -1
       if (rogue >= 0) {
         selector.selectStar(frame.id[rogue])
         if (wasFollowing) {
@@ -55,7 +56,8 @@ export class SelectionPhase {
         }
         toasts.push([say('planetRogue', name)])
       } else {
-        toasts.push([planetLossMessage(name, rogueCauses.get(hostSystemId(frame, index), selector.planet.index)?.cause)])
+        const cause = reading.state === 'engulfed' ? 'engulfed' : rogueCauses.get(hostSystemId(frame, index), selector.planet.index)?.cause
+        toasts.push([planetLossMessage(name, cause)])
         selector.clear('planet-lost-mask')
       }
       index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)

@@ -2,7 +2,7 @@ import type { Camera } from '../render/camera'
 import { nearImage } from '../render/period'
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook } from '../names/book'
-import { systemOfStar } from '../systems'
+import { isPresent, systemOfStar } from '../systems'
 import { findHostStar, type FeedWorld } from '../ui/feedPolicy'
 import type { HabitabilityCache } from '../render/planetOverlay'
 import { indexOfId } from '../ui/selection'
@@ -16,7 +16,7 @@ export interface FeedWorldDeps {
   habitability: Pick<HabitabilityCache, 'get'>
   galaxies: Pick<GalaxyTracker, 'find' | 'list' | 'haloName' | 'galaxyNameOfBody' | 'born'>
   names: Pick<NameBook, 'baseOfBody'>
-  lookup: Pick<WorldLookup, 'systemAround'>
+  lookup: Pick<WorldLookup, 'systemAround' | 'slotOfStar'>
 }
 
 /* The world as the feed and the calendar see it: where a body is, which star hosts a system, what a galaxy or planet is called. */
@@ -33,6 +33,7 @@ export function createFeedWorld(d: FeedWorldDeps): FeedWorld {
         : undefined
     },
     hostStarOf: (sysId) => (client.latest ? findHostStar(client.latest, sysId) : undefined),
+    planetThere: (starId, index) => isPresent(lookup.slotOfStar(starId, index)),
     systemHabitable: (sysId) => {
       const host = world.hostStarOf(sysId)
       return host !== undefined && (habitability.get(host)?.habitable ?? 0) > 0
