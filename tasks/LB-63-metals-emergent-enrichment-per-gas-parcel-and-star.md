@@ -2,14 +2,14 @@
 id: LB-63
 title: Metals: emergent enrichment per gas parcel and star
 kind: task
-status: doing
+status: done
 priority: P1
 size: L
 area: [metals, sim, planets]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-22 0663ec2
 ---
 ## Why
 
@@ -34,3 +34,4 @@ The owner decided metals are emergent, with no fixed earliest time: each gas par
 - Next: the owner looks at ?metals=planets, then the flip (RULES bump and re-pins, together with LB-64's flip). Follow-up: an owed pair envelope makes no metal yield.
 - 2026-11-22 swarm audit: L08-12 in LB-83; L16-3, L16-4 in LB-89; L12-civ-15 in LB-91.
 - 2026-11-22: becomes the default with its switch deleted in LB-93; close this task with that commit.
+- Default since 0663ec2 (LB-93): the metal planet rule applies to every universe; the switch is gone.

@@ -2,14 +2,14 @@
 id: LB-93
 title: Real-time planets and metals become the default, switches deleted
 kind: task
-status: doing
+status: done
 priority: P1
 size: L
 area: [planets, metals, sim]
 depends: []
-owner: claude-session-29385350
+owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 0663ec2
 ---
 ## Why
 Owner, 2026-11-22: real-time planets (LB-64) and the metal-aware planet rule (LB-63) become normal behaviour, with their switches and old code paths deleted, in one commit. Revert it if it plays badly.
@@ -23,3 +23,4 @@ Owner, 2026-11-22: real-time planets (LB-64) and the metal-aware planet rule (LB
 ## Notes
 - Decision: docs/decisions.md 2026-11-22 (no more behaviour switches).
 - Designs: docs/design/2026-11-21-real-time-planets.md, docs/design/2026-11-22-emergent-metals.md.
+- Done in 0663ec2: both switches and off paths deleted; RULES_VERSION 5 with migrations[4]; pins listed in the commit. Verify: full 2,213 pass / 5 skip / 0 fail, LONG 9/0, build OK. Speed 0.989 of base. Browser: young star card shows forming slots and METALS line; later all formed.

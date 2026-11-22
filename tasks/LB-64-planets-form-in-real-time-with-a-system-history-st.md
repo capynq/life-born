@@ -2,14 +2,14 @@
 id: LB-64
 title: Planets form in real time, with a system history strip
 kind: task
-status: review
+status: done
 priority: P1
 size: XL
 area: [planets, sim, ui]
 depends: []
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-22 0663ec2
 ---
 ## Why
 
@@ -36,3 +36,4 @@ The owner decided planets grow in real time from a disc, cheaply, with a visible
 - Left: the owner looks (seed 2, ?planets=forming, a young star at about 35-40 game-s), then the flip (a RULES_VERSION bump and re-pins). Follow-ups: the Story first "The first planets form"; a remnant's "Myr to go" uses frame.age, which resets on a white-dwarf or merger copy; hidden binary orbits of an already-formed slot still read as lost, as before.
 - 2026-11-22 swarm audit: L12-civ-3 in LB-91.
 - 2026-11-22: becomes the default with its switch deleted in LB-93; close this task with that commit.
+- Default since 0663ec2 (LB-93): planets form in real time for every universe; the switch is gone.
