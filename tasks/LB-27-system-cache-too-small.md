@@ -23,3 +23,4 @@ Planets are derived from hash32(seed, starId) with a 512-entry LRU, but live sta
 ## Notes
 
 - Source: [plan checks](../docs/design/2026-11-21-plan-checks.md) Q4 and [code readiness](../docs/design/2026-11-21-code-readiness.md).
+- 2026-11-22 swarm audit: L12-civ-17 in LB-91.

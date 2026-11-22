@@ -24,3 +24,4 @@ Several galaxy UX parts are built but not wired: adopting and renaming galaxies 
 ## Notes
 
 - Source: woolly plan, "G4/G5 batch plan" (B3, B8). The UI rule is in the memory ui-intuitive-feedback note.
+- 2026-11-22 swarm audit: L10-5 in LB-88.

@@ -28,3 +28,4 @@ Life is the missing rung of the chain. The owner decided: life is common, there 
 
 - Sources: [life model](../docs/design/2026-11-21-life-model.md), [code readiness](../docs/design/2026-11-21-code-readiness.md), plan page v2 (decided life direction).
 - Uses the galactic habitable zone (LB-35) when it lands.
+- 2026-11-22 swarm audit: L04-5 in LB-85; L12-civ-1, L12-civ-4, L12-civ-5+VL12-1, L12-civ-9, L12-civ-20, L12-civ-6 in LB-91.

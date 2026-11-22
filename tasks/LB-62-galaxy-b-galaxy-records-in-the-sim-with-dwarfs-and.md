@@ -24,3 +24,4 @@ Galaxies are page-side today: identity, membership and names come from a friends
 
 - Split out of LB-6 on 2026-11-21: with saves surviving updates (LB-4) each piece can land behind its own switch, off path bit-identical, and flip on its own.
 - Source: [galaxy model v2](../docs/design/2026-11-21-galaxy-model-v2.md) option B.
+- 2026-11-22 swarm audit: L12-civ-14 in LB-91.

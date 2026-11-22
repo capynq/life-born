@@ -1,0 +1,54 @@
+---
+id: LB-85
+title: Planet looks and variety
+kind: task
+status: backlog
+priority: P2
+size: L
+area: [render, planets]
+depends: []
+owner:
+created: 2026-11-22
+done:
+---
+## Why
+Batch E of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: Desert, barren and frozen are 72–80% of all planets. Cold rocks, super-earths and oceans are painted as ice sheets, so frozen and super-earth look the same. Heat never shows above 350 K. Every moon close-up is a barren rock. The light is the same for an M dwarf and a 40-solar-mass star, the host star is never drawn, and a moon's parent is drawn smaller than the moon.
+
+## Done when
+- Planets of one class differ by temperature, mass, metals and age. Ice appears only where water ice is plausible, hot worlds glow, moons look like their kind, starlight takes its star's colour, parent and moon are drawn to scale, and each class has its own strip colour.
+- Rule: Render-only changes land together with one pixel re-pin. Classification and generator changes (the lava threshold, icy ocean worlds, hot giants, tidal locking) join the G re-pin.
+- Every item in Notes is fixed, or dropped with a reason written here.
+
+## Notes
+Scope: render only, one pixel re-pin; generator items join G.
+Rests on the planet-kinds recommendation (variety now; new kinds in G). Confirm with the owner before building the generator half.
+
+Items (severity, recheck verdict, audit id):
+- medium, confirmed, L05-1: Hot icy planets labelled FROZEN and painted as ice sheets
+- medium, confirmed, L04-3: Wet icy worlds skip the barren rule; tiny ice worlds read habitable
+- medium, confirmed, L04-4: Frost ring drawn from luminosity, composition from a fixed cutoff
+- medium, confirmed, L15-4: Lava worlds never form around stars below about 1.1 Lsun
+- medium, confirmed, L15-5: Icy wet oceans appear only around bright stars
+- medium, confirmed, L05-3: Heat above about 350 K never reaches the globe
+- medium, confirmed, L04-5: Habitable windows end early for inner-zone worlds and massive hosts (LB-7)
+- medium, confirmed, L04-7: Gas-giant radius law does not meet ice-giant law at 30 Earth masses
+- medium, confirmed, L05-2+L15-3+L15-8+VL15-1: Cold dry rocks, super-earths and oceans painted as ice sheets
+- medium, confirmed, L05-4: Moon close-ups always show a barren moon; card says icy or volcanic (follows LB-77 (done))
+- medium, confirmed, L15-2: Barren and super-earth strip discs are identical
+- medium, confirmed, L05-9+L12-civ-21: No tidal locking; day length ignores orbit and host mass
+- medium, confirmed, L06-1: Host type does not change close-up light; M dwarf equals 40 Msun
+- medium, confirmed, L06-6: Moon sizes are floored and capped; tiny moons look huge
+- medium, confirmed, L06-7: Moon close-up draws the parent smaller than its moon
+- medium, confirmed, L13-5+L04-11: A temperate world jumps to 686 K within a minute at 64x
+- low, confirmed, L15-6: No hot or puffy giants; gas giants always beyond 2.7 AU
+- low, confirmed, L05-10: Ocean drains in one step when a star ages past the zone edge
+- low, confirmed, L05-5: Volcanic moon roll is per parent, so inner moons match
+- low, confirmed, L05-6: Ring chance, tilt and colour follow a hash, not physics (LB-10)
+- low, confirmed, L05-7: Surface cache key omits ring inputs
+- low, confirmed, L05-8: Giant band palettes never vary; hot giants show no heat
+- low, confirmed, L15-7: Greenhouse worlds are drawn as banded giants
+- low, confirmed, L06-2+L06-3+VL06-1: Host star never drawn; companions fixed at 300 px and 2 px
+- low, confirmed, L06-4: Mid companion light saturates at a cap; close companion gives none
+- low, confirmed, L06-5: Planet surface never shows its ring's shadow
+- low, confirmed, L06-9: Close-ups never show their galaxy; rogue light ignores the galaxy
+- low, partly true, G-2: A 491 K desert shows white-blue specks like ice

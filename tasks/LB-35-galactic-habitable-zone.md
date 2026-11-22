@@ -23,3 +23,4 @@ Life odds should depend on a world radius in its galaxy, the local supernova rat
 ## Notes
 
 - Source: woolly plan, G4 "Galactic habitable zone" and B5.
+- 2026-11-22 swarm audit: L12-civ-16 in LB-91.

@@ -29,3 +29,5 @@ The owner decided the clock follows what is alive at the focus: about 1 Myr/s fo
 
 - Source: [clock probe](../docs/design/2026-11-21-clock-probe.md) and plan page v2, "The clock".
 - Decision: [docs/decisions.md](../docs/decisions.md) 2026-11-21 (clock rule).
+- 2026-11-22 swarm audit: L04-2 in LB-83; L12-civ-11, L12-civ-12 in LB-91.
+- 2026-11-22 decision: colony ships at about 0.01 c; a galaxy with spreading civilisations runs at about 0.1 Myr/s (not 1 kyr/s), a system with a civilisation at about 1 kyr/s, a civilisation world at about 1 yr/s. Hops are scheduled on world-year timestamps.

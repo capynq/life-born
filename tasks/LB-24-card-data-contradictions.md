@@ -22,3 +22,4 @@ An explorer play test saw a red giant with 5.9 Gyr left. Code says Flag.Giant ne
 ## Notes
 
 - Source: plan page explorer findings. The pulsar and supernova masses were fixed in the truth pass (woolly plan). The supernova mass labels are in [LB-22](LB-22-mass-labels-follow-sim.md).
+- 2026-11-22 swarm audit: CARD-3 in LB-87.

@@ -27,3 +27,5 @@ Civilisations are the next layer after life. The owner decided they are mostly p
 
 - Sources: [colonies](../docs/design/2026-11-21-colonies.md), [game design](../docs/design/2026-11-21-game-design.md), plan page v2 "Civilisations".
 - Needs the probe in LB-29 first. Clock: LB-5.
+- 2026-11-22 swarm audit: L10-6 in LB-88; L12-civ-10, L12-civ-8, L12-civ-7 in LB-91.
+- 2026-11-22 decision: colony ships at about 0.01 c (one hop 160 to 370 kyr between lights 480 to 1,120 pc apart; a galaxy crossing 13 to 31 Myr). See docs/decisions.md and the colony table in docs/design/2026-11-22-swarm-audit.md.

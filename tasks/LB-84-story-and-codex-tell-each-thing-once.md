@@ -1,0 +1,37 @@
+---
+id: LB-84
+title: Story and Codex tell each thing once
+kind: task
+status: backlog
+priority: P2
+size: M
+area: [story, codex, ui]
+depends: []
+owner:
+created: 2026-11-22
+done:
+---
+## Why
+Batch D of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: A bookmarked star that dies leaves a dead row. Saved and late-era toasts are logged a second time as Story rows. First merger and first quasar each toast twice. Firsts shown only as toasts never reach the Story. A saved world thrown out of its system gets no word at all.
+
+## Done when
+- Bookmarks follow a star into its remnant. Each first fires once and lands in the Story. A saved body's change of fate (rogue, lost, engulfed, remnant) is a saved event with a toast and a row.
+- Rule: One trigger per first; toasts are never logged twice; bookmarks follow the names remap.
+- Every item in Notes is fixed, or dropped with a reason written here.
+
+## Notes
+Scope: page only.
+
+Items (severity, recheck verdict, audit id):
+- high, confirmed, L08-2: Bookmarked star that becomes a remnant leaves a dead bookmark
+- high, confirmed, L08-4+L08-6+L08-19: Saved and late-era toasts are logged again as Story rows, with the wrong time
+- medium, confirmed, L08-7+L08-13: First merger and first quasar each toast twice, from different triggers
+- medium, confirmed, L08-8: Firsts announced as toasts never reach the Story or Timeline
+- medium, confirmed, L08-18: Repeat merging keys on text only, so unrelated events merge
+- medium, confirmed, L13-2: A saved world going rogue gets no toast and no Story row
+- low, confirmed, L08-15: Log and Story badges count different rows
+- low, confirmed, L08-16: A saved first shows the Saved icon, not the First icon
+- low, confirmed, L11b-3: Two firsts toast in the same frame at first light
+- low, confirmed, R-1: "The central black holes merge" appears twice in the Story
+
+Refuted in the recheck, not bugs: L08-17 (Story nearly empty in default play, about 3 rows in 1200 game-s), L13-7 ("Click a star's name to make it yours" repeats on every arrival).

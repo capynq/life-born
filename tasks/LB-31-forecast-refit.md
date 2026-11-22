@@ -24,3 +24,4 @@ The encounter forecast ships inert (HORIZON_S = 0). Held-out pooled precision an
 ## Notes
 
 - Source: woolly plan, "B2 forecasts". The owner may override the 600 s horizon.
+- 2026-11-22 swarm audit: L10-4+L16-9 in LB-88.

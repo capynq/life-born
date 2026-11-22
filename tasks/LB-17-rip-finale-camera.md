@@ -24,3 +24,4 @@ In the last seconds of a rip the framing starts at the box floor, holdPeriodFloo
 ## Notes
 
 - Source: woolly plan, "Rip camera" and the E2a hand-back ("rip last seconds are an empty void"). Planned as the camera batch.
+- 2026-11-22 swarm audit: L19-3 in LB-80.

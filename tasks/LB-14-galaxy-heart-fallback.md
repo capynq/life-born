@@ -23,3 +23,4 @@ For a galaxy with no covering halo, the card heart percentage uses the members w
 ## Notes
 
 - Source: woolly plan, "pre-existing bug" backlog (A browser check). Physics batch LB-6 removes the halo-less case, so close it there if it lands first.
+- 2026-11-22 swarm audit: L16-5+LB-14 in LB-89.

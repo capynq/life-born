@@ -24,3 +24,4 @@ The idle view should be cosmic by default. The owner wants a setting that also l
 ## Notes
 
 - Decision: [docs/decisions.md](../docs/decisions.md) 2026-11-21 (screensaver). The idle director (E1) is built.
+- 2026-11-22 swarm audit: L01-1, L01-2, L19-1, L20-1, L11b-2, L20-3, L01-3 in LB-80.

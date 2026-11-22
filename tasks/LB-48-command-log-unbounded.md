@@ -23,3 +23,4 @@ The command log grows without a limit, so long runs keep every command.
 ## Notes
 
 - Source: [code readiness](../docs/design/2026-11-21-code-readiness.md) (commandLog is unbounded).
+- 2026-11-22 swarm audit: L12-civ-18 in LB-91.

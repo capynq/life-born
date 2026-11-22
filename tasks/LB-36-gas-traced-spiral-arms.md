@@ -23,3 +23,4 @@ Spiral arms do not emerge: discs are halo-dominated, stars are hot, and gas is a
 ## Notes
 
 - Sources: woolly plan, G3c, G3d and "Arms from young stars"; [galaxy model v2](../docs/design/2026-11-21-galaxy-model-v2.md).
+- 2026-11-22 swarm audit: L10-13+L16-10 in LB-86.

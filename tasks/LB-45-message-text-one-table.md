@@ -23,3 +23,4 @@ UI-23 was skipped in the story pass because it needs the MESSAGE_TEXT and say re
 ## Notes
 
 - Source: woolly plan, story pass ("UI-23 skipped").
+- 2026-11-22 swarm audit: L12-civ-19 in LB-91.

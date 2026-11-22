@@ -25,3 +25,4 @@ Bigger powers unlock after related discoveries and cost more. The tier-3 power e
 ## Notes
 
 - Source: plan page v2, "Your hand" tiers 2 and 3; [docs/decisions.md](../docs/decisions.md) 2026-11-21 (nudges).
+- 2026-11-22 swarm audit: L05-6 in LB-85.

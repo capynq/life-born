@@ -20,3 +20,4 @@ A binary whose first star has died reads "Binary · A 0.83 M☉ + B 0.18 M☉ ·
 - A test covers the wdStar and accreting stages.
 
 ## Notes
+- 2026-11-22 swarm audit: CARD-2+VL03-2 in LB-87.
