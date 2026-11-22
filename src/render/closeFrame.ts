@@ -9,9 +9,18 @@ export const HANDOFF_DISC_MAX_PX = 6
 
 export const HANDOFF_GLOBE_MIN_PX = 10
 
-export const PARENT_SKY_RADIUS = 0.6
+/* The parent in a moon's sky is drawn at its true radius ratio to the moon, never smaller than the moon and never past this many times it, which keeps the sprite and the frame cost bounded. */
+export const PARENT_SKY_MAX_RATIO = 1.5
 
-export const PARENT_SKY_DISTANCE = 1.9
+export const PARENT_SKY_GAP = 0.3
+
+/* ...and never wider than this share of the shorter view side, unless the moon itself is. */
+export const PARENT_SKY_VIEW_SHARE = 0.5
+
+export function parentSkyRatio(parentRadiusEarth: number, moonRadiusEarth: number): number {
+  const ratio = moonRadiusEarth > 0 ? parentRadiusEarth / moonRadiusEarth : PARENT_SKY_MAX_RATIO
+  return Math.min(PARENT_SKY_MAX_RATIO, Math.max(1, ratio))
+}
 
 export const MOON_SEED_OFFSET = 1000
 
@@ -41,13 +50,14 @@ export function pixelUsesGlobe(share: number, x: number, y: number): boolean {
   return share > bayer(x, y)
 }
 
-export function parentSkyInto(out: { cx: number; cy: number; r: number }, moonCx: number, moonCy: number, moonRadiusPx: number, bearingX: number, bearingY: number): void {
+export function parentSkyInto(out: { cx: number; cy: number; r: number }, moonCx: number, moonCy: number, moonRadiusPx: number, bearingX: number, bearingY: number, ratio = PARENT_SKY_MAX_RATIO, viewMinPx = Infinity): void {
   const len = Math.hypot(bearingX, bearingY)
   const ux = len > 0 ? bearingX / len : 1
   const uy = len > 0 ? bearingY / len : 0
-  out.r = PARENT_SKY_RADIUS * moonRadiusPx
-  out.cx = moonCx + ux * PARENT_SKY_DISTANCE * moonRadiusPx
-  out.cy = moonCy + uy * PARENT_SKY_DISTANCE * moonRadiusPx
+  out.r = Math.min(ratio * moonRadiusPx, Math.max(moonRadiusPx, PARENT_SKY_VIEW_SHARE * viewMinPx))
+  const reach = moonRadiusPx + out.r + PARENT_SKY_GAP * moonRadiusPx
+  out.cx = moonCx + ux * reach
+  out.cy = moonCy + uy * reach
 }
 
 export function moonAngleAt(moon: MoonSpec, t: number): number {

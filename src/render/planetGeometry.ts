@@ -20,11 +20,11 @@ export const LOOK: Record<PlanetClass, Look> = {
   ocean: { lit: C.ocean, shade: C.oceanMid },
   temperate: { lit: C.cyan, shade: C.teal },
   frozen: { lit: C.snow, shade: C.glacier },
-  'super-earth': { lit: C.rock, shade: C.darkRock },
+  'super-earth': { lit: C.haze, shade: C.steel },
   'gas-giant': { lit: C.sand, shade: C.peach },
   'ice-giant': { lit: C.ice, shade: C.cyan },
   barren: { lit: C.rock, shade: C.darkRock },
-  greenhouse: { lit: C.white, shade: C.sand },
+  greenhouse: { lit: C.sulfur, shade: C.toxic },
 }
 
 export const ORBIT_MAX_DOTS = 2000

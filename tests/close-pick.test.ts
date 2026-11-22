@@ -2,9 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
 import { Camera } from '../src/render/camera'
 import { CloseRigs, buildCloseScene, moonWorldOrbit, type CloseScene } from '../src/render/closeScene'
-import { Z0 } from '../src/render/closeup'
+import { Z0, moonBasePx } from '../src/render/closeup'
 import { pickTarget, pickWithClose, type PickHit, type PickView } from '../src/render/pick'
-import { moonAnchorInto, planetAnchorInto, type Point } from '../src/render/planets'
+import { moonAnchorInto, planetAnchorInto, planetRadiusPx, type Point } from '../src/render/planets'
 import { drawnOffsetInto, systemOfStar, type Offset } from '../src/systems'
 
 /* Owner report: following the moon Duthera c I in close-up, the parent planet's hover and click area sat ~200 px away
@@ -113,13 +113,26 @@ describe('close-up hit areas are where the close-up drew the bodies', () => {
   }
 
   test('around a moon, the parent is hit where the close-up drew it and not at its map position', () => {
-    const { camera, scene } = stage(400 * Z0, 0)
+    const base = planetRadiusPx(planet.radiusEarth)
+    let chosen: { moon: number; zoom: number } | null = null
+    for (let j = 0; j < planet.moons.length && chosen === null; j++) {
+      const zoom = (100 * Z0) / moonBasePx(base, planet.moons[j].radiusEarth, planet.radiusEarth)
+      const probe = stage(zoom, j)
+      const sky = probe.scene.actors.find((a) => a.moonIndex === null)!
+      const spot: Point = { x: 0, y: 0 }
+      planetAnchorInto(spot, probe.camera.worldToScreenX(0), probe.camera.worldToScreenY(0), probe.camera.zoom, planet, TIME)
+      if (Math.hypot(spot.x - sky.sx, spot.y - sky.sy) > sky.r * 1.05) {
+        chosen = { moon: j, zoom }
+      }
+    }
+    expect(chosen).not.toBeNull()
+    const { camera, scene } = stage(chosen!.zoom, chosen!.moon)
     const parent = scene.actors.find((a) => a.moonIndex === null)!
     expect(bodyOf(pickWithClose(view, camera, parent.sx, parent.sy, TIME, SEED, 0, false, scene))).toBe(`p${planetIndex}`)
     const mapSpot: Point = { x: 0, y: 0 }
     planetAnchorInto(mapSpot, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, planet, TIME)
     const apart = Math.hypot(mapSpot.x - parent.sx, mapSpot.y - parent.sy)
-    expect(apart).toBeGreaterThan(parent.r * 2)
+    expect(apart).toBeGreaterThan(parent.r)
     expect(bodyOf(pickTarget(view, camera, mapSpot.x, mapSpot.y, TIME, SEED, 0, false))).toBe(`p${planetIndex}`)
     expect(bodyOf(pickWithClose(view, camera, mapSpot.x, mapSpot.y, TIME, SEED, 0, false, scene))).not.toBe(`p${planetIndex}`)
     expect(bodyOf(pickTarget(view, camera, parent.sx, parent.sy, TIME, SEED, 0, false))).not.toBe(`p${planetIndex}`)

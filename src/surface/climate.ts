@@ -1,6 +1,7 @@
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { BIOME, biomeShade, type BiomeCode } from './biomes'
 import { buildHydrology } from './hydrology'
+import { giantFamilyOf, lookKeyOf, NEUTRAL_LOOK, rampLookFor, type PlanetLook, type RampInputs } from './look'
 import { TERRAIN } from './terrain'
 import { axialTiltRad, MAX_AXIAL_TILT, seasonBucket, seasonOfBucket } from './season'
 import type { Climate, Surface } from './types'
@@ -19,6 +20,7 @@ const PRECIP_MOISTURE = 1.6
 const LAPSE_K = 35
 const SEASON_SPAN_K = 25
 const ICE_K = 252
+const ICE_MELT_K = 300
 const SEA_ICE_K = 271
 const LIQUID_K = 273
 const POLAR_K = 268
@@ -81,33 +83,73 @@ export function generateClimate(
   tempK: number,
   season = 0,
   axialTilt: number = axialTiltRad(surface.seed),
+  look: PlanetLook = NEUTRAL_LOOK,
 ): Climate {
   const bucket = Math.round(tempK / CACHE_STEP_K)
   const phase = seasonBucket(season)
   const tiltKey = Math.round((axialTilt * 1000) / MAX_AXIAL_TILT)
   const key = `${surface.seed}|${surface.cls}|${planet.wet ? 1 : 0}|${Math.round(planet.massEarth * 4)}|${bucket}|${phase}|${tiltKey}`
-  const hit = cache.get(key)
-  if (hit !== undefined) {
+  let base = cache.get(key)
+  if (base !== undefined) {
     cache.delete(key)
-    cache.set(key, hit)
-    return hit
-  }
-  const climate =
-    surface.cls === 'lava' ||
-    surface.cls === 'barren' ||
-    surface.cls === 'gas-giant' ||
-    surface.cls === 'ice-giant' ||
-    surface.cls === 'greenhouse'
-      ? trivialClimate(surface, bucket * CACHE_STEP_K)
-      : computeClimate(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt)
-  cache.set(key, climate)
-  if (cache.size > CACHE_LIMIT) {
-    const oldest = cache.keys().next().value
-    if (oldest !== undefined) {
-      cache.delete(oldest)
+    cache.set(key, base)
+  } else {
+    base =
+      surface.cls === 'lava' ||
+      surface.cls === 'barren' ||
+      surface.cls === 'gas-giant' ||
+      surface.cls === 'ice-giant' ||
+      surface.cls === 'greenhouse'
+        ? trivialClimate(surface, bucket * CACHE_STEP_K)
+        : computeClimate(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt)
+    cache.set(key, base)
+    if (cache.size > CACHE_LIMIT) {
+      const oldest = cache.keys().next().value
+      if (oldest !== undefined) {
+        cache.delete(oldest)
+      }
     }
   }
-  return climate
+  return withLook(base, rampInputsOf(surface, planet, bucket * CACHE_STEP_K, look))
+}
+
+export function rampInputsOf(surface: Surface, planet: PlanetSpec, tempK: number, look: PlanetLook): RampInputs {
+  const deck = surface.cls === 'greenhouse'
+  return {
+    gas: surface.cls === 'gas-giant' || deck,
+    ice: surface.cls === 'ice-giant',
+    family: deck ? 0 : giantFamilyOf(planet.name),
+    massEarth: planet.massEarth,
+    tempK,
+    look,
+  }
+}
+
+const looks = new WeakMap<Climate, Map<string, Climate>>()
+
+/* The climate with the planet's look (heat, metals, age, mass, starlight) painted into its own ramps; the arrays are shared with the base climate. Cached per base climate and quantised look. */
+export function withLook(base: Climate, inputs: RampInputs): Climate {
+  const ramp = rampLookFor(inputs)
+  if (ramp === null) {
+    return base
+  }
+  const key = lookKeyOf(inputs)
+  let mine = looks.get(base)
+  if (mine === undefined) {
+    mine = new Map()
+    looks.set(base, mine)
+  }
+  let hit = mine.get(key)
+  if (hit === undefined) {
+    hit = { ...base, ramp: ramp.ramp, night: ramp.night, heat: ramp.heat }
+    mine.set(key, hit)
+  }
+  return hit
+}
+
+export function moonClimate(surface: Surface, tempK: number, inputs: RampInputs): Climate {
+  const base = { ...trivialClimate(surface, tempK), airless: true }
+  return withLook(base, inputs)
 }
 
 export function clearClimateCache(): void {
@@ -145,21 +187,27 @@ function trivialClimate(surface: Surface, tempK: number): Climate {
   }
 }
 
-function landBiome(code: number, t: number, p: number, rel: number, river: number, playa: number): BiomeCode {
+/* Water ice needs water: a wet or icy world. A dry rock stays bare under frost, and nothing is ice above the melting point, so a hot icy world shows its rock. */
+function landBiome(code: number, t: number, p: number, rel: number, river: number, playa: number, iceOk: boolean): BiomeCode {
+  const ice = iceOk ? BIOME.iceSheet : BIOME.bareRock
+  const peak = iceOk ? BIOME.alpine : BIOME.bareRock
   if (code === TERRAIN.ice) {
-    return BIOME.iceSheet
+    return t < ICE_MELT_K ? ice : BIOME.bareRock
   }
-  if (rel > ALPINE_REL || (code === TERRAIN.mountain && t < TEMPERATE_K)) {
-    return BIOME.alpine
+  if (rel > ALPINE_REL) {
+    return t >= WARM_K ? BIOME.hotDesert : peak
+  }
+  if (code === TERRAIN.mountain && t < TEMPERATE_K) {
+    return peak
   }
   if (code === TERRAIN.mountain && t >= TEMPERATE_K && p < SHRUB_PRECIP) {
     return BIOME.hotDesert
   }
   if (code === TERRAIN.snow && t < POLAR_K) {
-    return BIOME.iceSheet
+    return ice
   }
   if (t < ICE_K) {
-    return BIOME.iceSheet
+    return ice
   }
   if (playa === 1 && p < LAKE_PRECIP && t >= LIQUID_K) {
     return BIOME.saltFlat
@@ -171,7 +219,7 @@ function landBiome(code: number, t: number, p: number, rel: number, river: numbe
     return BIOME.hotDesert
   }
   if (t < POLAR_K) {
-    return p < 0.08 ? BIOME.alpine : BIOME.tundra
+    return p < 0.08 ? peak : BIOME.tundra
   }
   if (rel < WETLAND_REL && ((river >= 2 && p > 0.2) || (p > 0.7 && rel < 0.06))) {
     return BIOME.wetland
@@ -180,7 +228,7 @@ function landBiome(code: number, t: number, p: number, rel: number, river: numbe
     return BIOME.grassland
   }
   if (t < TEMPERATE_K) {
-    return p > 0.3 ? BIOME.taiga : p > 0.12 ? BIOME.tundra : BIOME.alpine
+    return p > 0.3 ? BIOME.taiga : p > 0.12 ? BIOME.tundra : peak
   }
   if (t < WARM_K) {
     return p > FOREST_PRECIP
@@ -205,6 +253,7 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, sea
   const n = cols * rows
   const cls = surface.cls
   const budget = cls === 'desert' ? DESERT_BUDGET : planet.wet ? 1 : DRY_BUDGET
+  const iceOk = planet.wet || planet.composition === 'icy' || cls === 'frozen'
   const greenhouse =
     (planet.wet ? GREENHOUSE_WET_K : 0) +
     clamp((planet.massEarth - 1) * GREENHOUSE_THICK_K, 0, GREENHOUSE_THICK_MAX_K)
@@ -320,7 +369,7 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, sea
     } else if (hydro.lake[i] === 1) {
       b = BIOME.lake
     } else {
-      b = landBiome(terrain[i], t, p, rel[i], hydro.river[i], hydro.playa[i])
+      b = landBiome(terrain[i], t, p, rel[i], hydro.river[i], hydro.playa[i], iceOk)
     }
     biome[i] = b
     shade[i] = b === BIOME.ocean ? terrain[i] : biomeShade(b)

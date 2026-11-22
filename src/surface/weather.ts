@@ -27,6 +27,7 @@ const STRIDE = 8
 const RISE_DAYS = 0.4
 const DECAY_DAYS = 0.6
 const SPIRAL_REACH = 2.5
+const HEAT_CLOUD_CUT = 0.85
 
 export interface Cyclone {
   row: number
@@ -160,7 +161,21 @@ export function spawnedCyclones(surface: Surface, climate: Climate, gameTime: nu
   return out
 }
 
+const clear = new Map<number, Float32Array>()
+
+function clearGrid(n: number): Float32Array {
+  let grid = clear.get(n)
+  if (grid === undefined) {
+    grid = new Float32Array(n)
+    clear.set(n, grid)
+  }
+  return grid
+}
+
 export function cloudCover(surface: Surface, climate: Climate, gameTime: number, dayLen: number): Float32Array {
+  if (climate.airless === true) {
+    return clearGrid(surface.cols * surface.rows)
+  }
   const days = gameTime / dayLen
   const bucket = Math.floor(days * TIME_BUCKETS_PER_DAY)
   const hit = fields.get(climate)
@@ -172,6 +187,7 @@ export function cloudCover(surface: Surface, climate: Climate, gameTime: number,
   const noise = noiseFor(surface)
   fillCyclones(surface, climate, days)
   const morph = days * 0.04
+  const veil = 1 - HEAT_CLOUD_CUT * (climate.heat ?? 0)
   for (let row = 0; row < rows; row++) {
     const lat = latOfRow(row, rows)
     const absDeg = Math.abs(lat) / DEG
@@ -207,7 +223,7 @@ export function cloudCover(surface: Surface, climate: Climate, gameTime: number,
           cover = value
         }
       }
-      grid[i] = clamp01(cover)
+      grid[i] = clamp01(cover) * veil
     }
   }
   fields.set(climate, { bucket, grid })

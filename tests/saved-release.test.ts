@@ -31,7 +31,7 @@ function depsFor(book: NameBook, released: number[]): SavedRowsDeps {
     book: new SavedBook(() => []),
     adopted: () => book.adopted(),
     latest: () => null,
-    lookup: { slotAt: () => { throw new Error('unused') }, hostSpecOf: () => { throw new Error('unused') }, worldStateOf: () => { throw new Error('unused') } },
+    lookup: { slotAt: () => { throw new Error('unused') }, hostSpecOf: () => { throw new Error('unused') }, worldStateOf: () => { throw new Error('unused') }, hostLookOf: () => { throw new Error('unused') } },
     bodyTitle: () => '',
     focus: () => {},
     jumpToStar: () => {},

@@ -1,7 +1,7 @@
 import { cloudCover } from '../surface'
 import { CELL_NIGHT, CELL_RAMP_FLAT } from '../surface/biomes'
 import { TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
-import type { RingSpec } from '../surface/rings'
+import { RING_TABLE_SIZE, ringTable, type RingSpec } from '../surface/rings'
 import type { Climate, Surface } from '../surface/types'
 import { buildLightCells, ORBIT_BACK, ORBIT_FRONT, type BodyOverlay, type LightCells, type OrbitSprite, type PaintLayer, type SurfaceLayer } from '../surface/overlay'
 import { GIANT_CLASSES, GIANT_SHEAR, TAU, type GlobeLight } from './globe'
@@ -58,6 +58,11 @@ export interface CloseGlobeStats {
   tableBuilds: number
 }
 
+/* A companion's strength climbs smoothly toward the cap instead of clipping at it, so a nearer companion always lights the night side a little more. */
+function saturate(strength: number): number {
+  return (COMPANION_CAP * strength) / (COMPANION_CAP + strength)
+}
+
 function wrapTurns(a: number): number {
   return a - TAU * Math.floor(a / TAU)
 }
@@ -110,7 +115,7 @@ export class CloseGlobe {
     const season = Math.round(slot.orbitSeasonAt(time) * SEASON_STEPS)
     const clouds = options.clouds ?? true
     const companion = options.companion ?? null
-    const compAmt = companion === null ? 0 : Math.round(Math.min(COMPANION_CAP, Math.max(0, companion.strength)) * COMPANION_QUANT)
+    const compAmt = companion === null ? 0 : Math.round(saturate(Math.max(0, companion.strength)) * COMPANION_QUANT)
     const compAngle = compAmt === 0 || companion === null ? 0 : Math.round((Math.atan2(companion.y, companion.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const cloud = climate === undefined || !clouds ? -1 : Math.floor((time / day) * CLOUD_BUCKETS_PER_DAY)
     const key: FrameKey = {
@@ -275,8 +280,9 @@ export class CloseGlobe {
     s.cols = surface.cols
     s.rows = surface.rows
     s.cloud = climate === undefined || !key.clouds ? undefined : cloudCover(surface, climate, time, day)
-    s.ramp = climate === undefined ? TERRAIN_RAMP_FLAT : CELL_RAMP_FLAT
-    s.night = climate === undefined ? TERRAIN_NIGHT : CELL_NIGHT
+    s.ramp = climate === undefined ? TERRAIN_RAMP_FLAT : climate.ramp ?? CELL_RAMP_FLAT
+    s.night = climate === undefined ? TERRAIN_NIGHT : climate.night ?? CELL_NIGHT
+    s.heat = climate?.heat ?? 0
     s.splash = surface.splash
     s.glow = surface.glow
     s.hasCells = surface.splash !== undefined || surface.glow !== undefined
@@ -301,6 +307,15 @@ export class CloseGlobe {
       s.compAmt = 0
     }
 
+    s.ringOn = ring !== null
+    if (ring !== null) {
+      s.ringTable = ringTable(ring)
+      s.ringInner = ring.inner
+      s.ringOuter = ring.outer
+      s.ringScale = (RING_TABLE_SIZE - 1) / (ring.outer - ring.inner)
+      s.ringNy = -Math.sin(ring.tilt)
+      s.ringNz = Math.cos(ring.tilt)
+    }
     shadeSprite(table, s, this.buf)
     if (this.direct) {
       this.stats.directRenders++

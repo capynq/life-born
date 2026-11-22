@@ -207,7 +207,7 @@ describe('the Saved list reads a lost planet as lost', () => {
       book,
       adopted: () => [],
       latest: () => frame,
-      lookup: { slotAt: lookup.slotAt, hostSpecOf: lookup.hostSpecOf, worldStateOf: () => ({ cls: 'temperate', tempK: 280, aAU: 1 }) as never },
+      lookup: { slotAt: lookup.slotAt, hostSpecOf: lookup.hostSpecOf, worldStateOf: () => ({ cls: 'temperate', tempK: 280, aAU: 1 }) as never, hostLookOf: () => ({ metals: 1, age: 1000, tone: 0.55 }) },
       bodyTitle: () => '',
       focus: () => {},
       jumpToStar: () => {},

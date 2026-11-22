@@ -4,6 +4,7 @@ import {
   FROZEN_K,
   GREENHOUSE_BOOST_K,
   GREENHOUSE_HZ_LOW,
+  GREENHOUSE_RAMP,
   GREENHOUSE_MASS,
   LAVA_K,
   SUPER_EARTH_MASS,
@@ -44,8 +45,14 @@ export function planetStateFor(p: PlanetSpec, light: StarLight): PlanetState {
   const eqK = (T_EQ_K * Math.pow(light.lum, 0.25)) / Math.sqrt(aAU)
   const inHabitableZone = aAU >= light.hzInnerAU && aAU <= light.hzOuterAU
   const cls = classify(p, eqK, aAU, inHabitableZone, light.hzInnerAU)
-  const tempK = cls === 'greenhouse' ? eqK + GREENHOUSE_BOOST_K : eqK
+  const tempK = cls === 'greenhouse' ? eqK + GREENHOUSE_BOOST_K * greenhouseShare(aAU, light.hzInnerAU) : eqK
   return { aAU, tempK, cls, inHabitableZone }
+}
+
+/* The runaway greenhouse comes on over the inner fifth of the way in from the zone edge, so a brightening star warms the world by degrees and not in one step. */
+function greenhouseShare(aAU: number, hzInnerAU: number): number {
+  const t = Math.min(1, Math.max(0, (1 - aAU / hzInnerAU) / GREENHOUSE_RAMP))
+  return t * t * (3 - 2 * t)
 }
 
 function classify(p: PlanetSpec, tempK: number, aAU: number, inZone: boolean, hzInnerAU: number): PlanetClass {

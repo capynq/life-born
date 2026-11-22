@@ -97,7 +97,7 @@ export class CardPhase {
         const planetYears = keplerYears(planetInfo.aAU, mass)
         const planetStrip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index)
         if (selector.planet.moon !== null && planet.moons[selector.planet.moon] !== undefined) {
-          const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index)))
+          const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), selector.planet.moon))
           c.focusFact = moonFact(moonLines)
           card.showMoon(moonLines, selection.following, planet.name, planetStrip)
         } else {
@@ -113,7 +113,7 @@ export class CardPhase {
         }
         const stopNow = closeUp.stop()
         card.setCloseUp({ inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
-        card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK)
+        card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK, lookup.hostLookOf(frame, index))
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
         if (!closeUp.inLock()) {
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)

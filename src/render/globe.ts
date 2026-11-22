@@ -27,6 +27,8 @@ export const SHADE_STEPS = 4
 export const DITHER_BAND = 0.15
 export const LAVA_DAY_GLOW = 0.18
 export const LAVA_NIGHT_GLOW = 0.7
+export const HEAT_DAY_GLOW = 0.22
+export const HEAT_NIGHT_GLOW = 0.4
 export const LAVA_GLOW_INDEX = C.lavaBright
 export const FRESH_GLOW = 1
 export const RIM_DAY = C.cyan
@@ -128,8 +130,9 @@ export function drawGlobe(
   const pixels = fb.pixels
   const cols = surface.cols
   const rows = surface.rows
-  const ramp = climate === undefined ? TERRAIN_RAMP_FLAT : CELL_RAMP_FLAT
-  const night = climate === undefined ? TERRAIN_NIGHT : CELL_NIGHT
+  const ramp = climate === undefined ? TERRAIN_RAMP_FLAT : climate.ramp ?? CELL_RAMP_FLAT
+  const night = climate === undefined ? TERRAIN_NIGHT : climate.night ?? CELL_NIGHT
+  const heat = climate?.heat ?? 0
   const cellCodes = climate === undefined ? surface.terrain : climate.shade
   const riverCells = climate?.river
   const riverFloor = R >= 80 ? 1 : R >= 40 ? 2 : 4
@@ -194,6 +197,8 @@ export function drawGlobe(
         }
         if (code === TERRAIN.lava && emissive !== undefined) {
           addGlow(emissive, o, LAVA_NIGHT_GLOW)
+        } else if (heat > 0 && emissive !== undefined) {
+          addGlow(emissive, o, heat * HEAT_NIGHT_GLOW)
         }
         if (glow !== undefined && glow[cell] > 0 && emissive !== undefined) {
           addGlow(emissive, o, glow[cell] * FRESH_GLOW)
@@ -216,6 +221,8 @@ export function drawGlobe(
       pixels[o] = ramp[code * SHADE_STEPS + k]
       if (code === TERRAIN.lava && emissive !== undefined) {
         addGlow(emissive, o, LAVA_DAY_GLOW)
+      } else if (heat > 0 && emissive !== undefined) {
+        addGlow(emissive, o, heat * HEAT_DAY_GLOW)
       }
       if (glow !== undefined && glow[cell] > 0 && emissive !== undefined) {
         addGlow(emissive, o, glow[cell] * FRESH_GLOW)

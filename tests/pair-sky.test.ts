@@ -69,13 +69,13 @@ describe('companion suns in a planet close-up', () => {
     expect(scene?.suns).toEqual([])
   })
 
-  test('a wide pair puts one sun on the phase bearing, outside the planet', () => {
+  test('a wide pair puts the host on the light bearing and the companion on the phase bearing, outside the planet', () => {
     const pair = pairOfRegime('wide', 12, 7)
     const scene = buildCloseScene(new CloseRigs(), closeInput(pair))
     const focus = scene?.actors.find((a) => a.layer === LAYER_FOCUS)
     expect(focus).toBeDefined()
-    expect(scene?.suns.length).toBe(1)
-    const sun = scene?.suns[0]
+    expect(scene?.suns.length).toBe(2)
+    const sun = scene?.suns[1]
     if (sun === undefined || focus === undefined) {
       return
     }

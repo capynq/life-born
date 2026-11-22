@@ -2,9 +2,9 @@ import { bodyRadiusPx, closeFrameFor, closeScreenInto, fadeIn, moonBasePx, type 
 import { lookFor, moonVisible, planetRadiusPx } from './planets'
 import { type Offset } from '../systems'
 import { habitabilityOf } from '../systems/habitability'
-import { MOON_SEED_OFFSET, MOON_SEED_STRIDE, parentSkyInto, moonAngleAt, isFrontPhase, lightTowardStarInto, moonWorldOrbit, planetOffsetInto, moonOffsetInto, moonSpecAsPlanet } from './closeFrame'
+import { parentSkyInto, parentSkyRatio, moonAngleAt, isFrontPhase, lightTowardStarInto, moonWorldOrbit, planetOffsetInto, moonOffsetInto, moonSpecAsPlanet } from './closeFrame'
 import { CloseRigs } from './closeRigs'
-import { scratchLight, moonKey, planetKey, focusDrawOptions, sunsFor, pushMoonActor } from './closeSceneDraw'
+import { scratchLight, moonKey, planetKey, focusDrawOptions, sunsFor, pushMoonActor, lookOf, moonPrep } from './closeSceneDraw'
 import { capDetail, pushNeighbours } from './closeNeighbours'
 import type { CloseActor, CloseRing, CloseScene, CloseInput } from './closeTypes'
 
@@ -57,13 +57,10 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const focusRig = rigs.acquire(
     moon === undefined ? planetKey(input.starId, planetIndex) : moonKey(input.starId, planetIndex, moonIndex),
     true,
-    () => ({
-      planet: focusSpec,
-      cls: focusCls,
-      starSeed: input.starSeed,
-      seedIndex: moon === undefined ? planetIndex : MOON_SEED_OFFSET + planetIndex * MOON_SEED_STRIDE + moonIndex,
-      tempK: state.tempK,
-    }),
+    () =>
+      moon === undefined
+        ? { planet: focusSpec, cls: focusCls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input) }
+        : moonPrep(input, planetIndex, moonIndex, state.tempK, state.cls),
     lightTowardStarInto(scratchLight, focusOffset.dx, focusOffset.dy),
     time,
   )
@@ -82,7 +79,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     draw: focusDrawOptions(input, time),
   })
 
-  const suns = moon === undefined ? sunsFor(input, cx, cy, focusR, focusLight) : []
+  const suns = sunsFor(input, cx, cy, focusR, focusLight, state.aAU)
   if (moon === undefined) {
     planet.moons.forEach((m, j) => {
       moonOffsetInto(scratchOffset, spec, planetIndex, j, time)
@@ -103,11 +100,11 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   planetOffsetInto(scratchOffset, spec, planetIndex, time)
   const bearingX = scratchOffset.dx - focusOffset.dx
   const bearingY = scratchOffset.dy - focusOffset.dy
-  parentSkyInto(scratchSky, cx, cy, focusR, bearingX, bearingY)
+  parentSkyInto(scratchSky, cx, cy, focusR, bearingX, bearingY, parentSkyRatio(planet.radiusEarth, moon.radiusEarth), Math.min(input.viewW, input.viewH))
   const parentRig = rigs.acquire(
     planetKey(input.starId, planetIndex),
     true,
-    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK }),
+    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input) }),
     focusLight,
     time,
   )

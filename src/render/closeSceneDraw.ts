@@ -7,14 +7,26 @@ import { ditherPick } from './dither'
 import { disc, drawMoonRing, lookFor } from './planets'
 import { type Offset } from '../systems'
 import { companionStrength, pairPhase, type PairDisplay } from '../systems/pairDisplay'
-import { drawStar, drawWhiteDwarf } from './stars'
+import { AU_PER_X } from '../systems/constants'
+import { GAME_MASS_PER_SUN } from '../systems/star'
+import { drawStar, drawWhiteDwarf, starTone } from './stars'
 import { habitabilityOf } from '../systems/habitability'
+import { planetSeed } from '../surface'
+import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import { HANDOFF_GLOBE_MIN_PX, MOON_SEED_OFFSET, MOON_SEED_STRIDE, globeShare, pixelUsesGlobe, lightTowardStarInto, moonSpecAsPlanet } from './closeFrame'
-import { CloseBodyRig, CloseRigs } from './closeRigs'
+import { CloseBodyRig, CloseRigs, type MoonPrep, type RigPrep } from './closeRigs'
 import type { Light } from './closeFrame'
 import type { CloseDisc, CloseActor, CloseSun, CloseScene, CloseInput } from './closeTypes'
 
 export const SUN_RADIUS_PX = 2
+
+const SUN_MIN_PX = 1
+
+const SUN_MAX_PX = 5
+
+const SUN_NEAR_AU = 0.1
+
+const SUN_RADIUS_EXPONENT = 0.8
 
 export const SUN_SKY_GAP_PX = 6
 
@@ -23,6 +35,24 @@ export const SUN_PAIR_SPACING_PX = 6
 const SUN_COMPANION_SALT = 0x3b9a
 
 export const scratchLight: Light = { x: 0, y: 0 }
+
+/* What the host adds to every world's colours: its metals, its age, and the colour of its light. */
+export function lookOf(input: CloseInput): PlanetLook {
+  return { metals: input.metals ?? NEUTRAL_LOOK.metals, age: input.age ?? NEUTRAL_LOOK.age, tone: starTone(input.mass) }
+}
+
+export function moonPrep(input: CloseInput, planetIndex: number, moonIndex: number, tempK: number, parentCls: MoonPrep['parentCls']): RigPrep {
+  const m = input.spec.planets[planetIndex].moons[moonIndex]
+  return {
+    planet: moonSpecAsPlanet(m),
+    cls: 'barren',
+    starSeed: input.starSeed,
+    seedIndex: MOON_SEED_OFFSET + planetIndex * MOON_SEED_STRIDE + moonIndex,
+    tempK,
+    look: lookOf(input),
+    moon: { moon: m, parentCls, parentSeed: planetSeed(input.starSeed, planetIndex), index: moonIndex },
+  }
+}
 
 export function planetKey(starId: number, planetIndex: number): string {
   return `s${starId}:p${planetIndex}`
@@ -38,38 +68,55 @@ export function focusDrawOptions(input: CloseInput, time: number): CloseDrawOpti
   return companion === null ? base : { ...base, companion }
 }
 
+const CLOSE_COMPANION_SHARE = 0.03
+
 export function companionLightFor(pair: PairDisplay | null, time: number): CompanionLight | null {
-  if (pair === null || pair.regime === 'close') {
+  if (pair === null) {
     return null
   }
   const phase = pairPhase(pair, time)
-  return { x: Math.cos(phase), y: Math.sin(phase), strength: companionStrength(pair) }
+  const total = pair.mA + pair.mB
+  const strength = pair.regime === 'close' ? (total > 0 ? (CLOSE_COMPANION_SHARE * pair.mB) / total : 0) : companionStrength(pair)
+  return { x: Math.cos(phase), y: Math.sin(phase), strength }
 }
 
-export function sunsFor(input: CloseInput, cx: number, cy: number, focusR: number, light: Light): CloseSun[] {
-  const pair = input.pair
-  if (pair === undefined || pair === null) {
-    return []
-  }
+/* How big a star looks from `dAU` away: its radius in suns over the distance, anchored at SUN_RADIUS_PX for the Sun seen from 1 AU. */
+export function sunRadiusPx(mass: number, dAU: number): number {
+  const radius = Math.pow(Math.max(mass, 1) / GAME_MASS_PER_SUN, SUN_RADIUS_EXPONENT)
+  return Math.min(SUN_MAX_PX, Math.max(SUN_MIN_PX, (SUN_RADIUS_PX * radius) / Math.max(SUN_NEAR_AU, dAU)))
+}
+
+/* The host is drawn in the sky on the light direction, at the size its distance gives; a companion on its own bearing at the size of its separation. A close pair is two suns a few pixels apart. A host with no `sunKind` (a hand-built input) draws no sun of its own. */
+export function sunsFor(input: CloseInput, cx: number, cy: number, focusR: number, light: Light, aAU = 1): CloseSun[] {
+  const pair = input.pair ?? null
   const edge = Math.min(input.viewW, input.viewH) / 2
   const reach = focusR + Math.max(SUN_SKY_GAP_PX, (edge - focusR) / 2)
+  const hx = cx + light.x * reach
+  const hy = cy + light.y * reach
+  const dwarf = input.sunKind === 'dwarf'
+  if (pair === null || pair.stage === 'single') {
+    if (input.sunKind === undefined) {
+      return []
+    }
+    return [{ x: hx, y: hy, mass: input.mass, dwarf, id: input.starId, time: input.time, radius: sunRadiusPx(input.mass, aAU) }]
+  }
   const phase = pairPhase(pair, input.time)
   const ux = Math.cos(phase)
   const uy = Math.sin(phase)
+  const dwarfA = pair.stage === 'wdStar' || pair.stage === 'accreting'
   if (pair.regime !== 'close') {
-    const mx = cx + ux * reach
-    const my = cy + uy * reach
-    return [{ x: mx, y: my, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, time: input.time }]
+    const companionAU = Math.max(SUN_NEAR_AU, pair.a0 * AU_PER_X)
+    return [
+      { x: hx, y: hy, mass: pair.mA, dwarf: dwarfA, id: input.starId, time: input.time, radius: sunRadiusPx(pair.mA, aAU) },
+      { x: cx + ux * reach, y: cy + uy * reach, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, time: input.time, radius: sunRadiusPx(pair.mB, companionAU) },
+    ]
   }
-  const mx = cx + light.x * reach
-  const my = cy + light.y * reach
   const total = pair.mA + pair.mB
   const shareA = total > 0 ? pair.mB / total : 0.5
   const shareB = total > 0 ? pair.mA / total : 0.5
-  const dwarfA = pair.stage === 'wdStar' || pair.stage === 'accreting'
   return [
-    { x: mx + ux * SUN_PAIR_SPACING_PX * shareA, y: my + uy * SUN_PAIR_SPACING_PX * shareA, mass: pair.mA, dwarf: dwarfA, id: input.starId, time: input.time },
-    { x: mx - ux * SUN_PAIR_SPACING_PX * shareB, y: my - uy * SUN_PAIR_SPACING_PX * shareB, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, time: input.time },
+    { x: hx + ux * SUN_PAIR_SPACING_PX * shareA, y: hy + uy * SUN_PAIR_SPACING_PX * shareA, mass: pair.mA, dwarf: dwarfA, id: input.starId, time: input.time, radius: sunRadiusPx(pair.mA, aAU) },
+    { x: hx - ux * SUN_PAIR_SPACING_PX * shareB, y: hy - uy * SUN_PAIR_SPACING_PX * shareB, mass: pair.mB, dwarf: false, id: input.starId ^ SUN_COMPANION_SALT, time: input.time, radius: sunRadiusPx(pair.mB, aAU) },
   ]
 }
 
@@ -78,7 +125,7 @@ function drawCloseSun(fb: Framebuffer, sun: CloseSun): void {
     drawWhiteDwarf(fb, sun.x, sun.y)
     return
   }
-  drawStar(fb, sun.x, sun.y, SUN_RADIUS_PX, sun.mass, sun.time, sun.id, 1)
+  drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, sun.time, sun.id, 1)
 }
 
 export function pushMoonActor(
@@ -94,19 +141,12 @@ export function pushMoonActor(
   alpha = 1,
 ): void {
   const planet = input.spec.planets[planetIndex]
-  const m = planet.moons[moonIndex]
   const state = habitabilityOf(planet, input.mass, input.pair)
   const light = lightTowardStarInto(scratchLight, offset.dx, offset.dy)
   const rig = rigs.acquire(
     moonKey(input.starId, planetIndex, moonIndex),
     false,
-    () => ({
-      planet: moonSpecAsPlanet(m),
-      cls: 'barren',
-      starSeed: input.starSeed,
-      seedIndex: MOON_SEED_OFFSET + planetIndex * MOON_SEED_STRIDE + moonIndex,
-      tempK: state.tempK,
-    }),
+    () => moonPrep(input, planetIndex, moonIndex, state.tempK, state.cls),
     light,
     input.time,
   )

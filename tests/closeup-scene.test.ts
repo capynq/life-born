@@ -18,7 +18,11 @@ import {
   meanPaletteMix,
   moonAngleAt,
   moonOffsetInto,
+  PARENT_SKY_GAP,
+  PARENT_SKY_MAX_RATIO,
+  PARENT_SKY_VIEW_SHARE,
   parentSkyInto,
+  parentSkyRatio,
   pixelUsesGlobe,
   planetOffsetInto,
   type CloseActor,
@@ -183,19 +187,36 @@ describe('handoff from flat disc to globe', () => {
 })
 
 describe('parent in the moon sky', () => {
-  test('apparent radius is 0.6 of the moon and its centre sits 1.9 radii away on the true bearing', () => {
+  test('apparent radius is the radius ratio times the moon and its centre sits a gap past the two limbs on the true bearing', () => {
     const out = { cx: 0, cy: 0, r: 0 }
-    parentSkyInto(out, 100, 50, 100, 3, 4)
-    expect(out.r).toBeCloseTo(60, 12)
-    expect(Math.hypot(out.cx - 100, out.cy - 50)).toBeCloseTo(190, 9)
-    expect((out.cx - 100) / 190).toBeCloseTo(0.6, 9)
-    expect((out.cy - 50) / 190).toBeCloseTo(0.8, 9)
+    parentSkyInto(out, 100, 50, 100, 3, 4, 1.5)
+    expect(out.r).toBeCloseTo(150, 12)
+    const reach = (1 + 1.5 + PARENT_SKY_GAP) * 100
+    expect(Math.hypot(out.cx - 100, out.cy - 50)).toBeCloseTo(reach, 9)
+    expect((out.cx - 100) / reach).toBeCloseTo(0.6, 9)
+    expect((out.cy - 50) / reach).toBeCloseTo(0.8, 9)
+  })
+
+  test('a parent never grows wider than half the view, nor smaller than its moon', () => {
+    const out = { cx: 0, cy: 0, r: 0 }
+    parentSkyInto(out, 0, 0, 100, 1, 0, 1.5, 200)
+    expect(out.r).toBeCloseTo(100, 9)
+    parentSkyInto(out, 0, 0, 100, 1, 0, 1.5, 400)
+    expect(out.r).toBeCloseTo(150, 9)
+    parentSkyInto(out, 0, 0, 400, 1, 0, 1.5, 200)
+    expect(out.r).toBeCloseTo(400, 9)
+  })
+
+  test('the ratio is the true radius ratio, never under 1 and never past the clamp', () => {
+    expect(parentSkyRatio(10, 0.1)).toBe(PARENT_SKY_MAX_RATIO)
+    expect(parentSkyRatio(1.2, 1)).toBeCloseTo(1.2, 12)
+    expect(parentSkyRatio(0.5, 1)).toBe(1)
   })
 
   test('a zero bearing falls back to a fixed direction rather than NaN', () => {
     const out = { cx: 0, cy: 0, r: 0 }
     parentSkyInto(out, 0, 0, 10, 0, 0)
-    expect(Math.hypot(out.cx, out.cy)).toBeCloseTo(19, 9)
+    expect(Math.hypot(out.cx, out.cy)).toBeCloseTo((1 + PARENT_SKY_MAX_RATIO + PARENT_SKY_GAP) * 10, 9)
   })
 
   test('a moon close-up puts the real parent on its bearing and lights it from the moon light', () => {
@@ -206,10 +227,12 @@ describe('parent in the moon sky', () => {
     if (focus === undefined || sky === undefined) {
       throw new Error('moon close-up is missing the focus or the parent sky')
     }
-    expect(sky.r).toBeCloseTo(0.6 * focus.r, 9)
+    const ratio = parentSkyRatio(spec.planets[PLANET].radiusEarth, spec.planets[PLANET].moons[0].radiusEarth)
+    const wanted = Math.min(ratio * focus.r, Math.max(focus.r, PARENT_SKY_VIEW_SHARE * VIEW_H))
+    expect(sky.r).toBeCloseTo(wanted, 9)
     const dx = sky.sx - focus.sx
     const dy = sky.sy - focus.sy
-    expect(Math.hypot(dx, dy)).toBeCloseTo(1.9 * focus.r, 0)
+    expect(Math.abs(Math.hypot(dx, dy) - (focus.r + wanted + PARENT_SKY_GAP * focus.r))).toBeLessThan(1)
     const moonOff = moonOffsetInto({ dx: 0, dy: 0 }, spec, PLANET, 0, 0)
     const planetOff = planetOffsetInto({ dx: 0, dy: 0 }, spec, PLANET, 0)
     const bx = planetOff.dx - moonOff.dx

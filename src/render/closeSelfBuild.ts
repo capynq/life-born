@@ -1,5 +1,5 @@
 import { CLOSE_FADE_TO, bodyRadiusPx, closeAlpha, closeFrameFor, closeMaxZoom } from './closeup'
-import { SUN_SKY_GAP_PX } from './closeSceneDraw'
+import { SUN_RADIUS_PX, SUN_SKY_GAP_PX } from './closeSceneDraw'
 import { selfTarget } from './closeSelfSize'
 import { rogueActor } from './closeRogue'
 import type { CloseRigs } from './closeRigs'
@@ -34,7 +34,7 @@ function companionSun(focus: SelfFocus, cx: number, cy: number, r: number, input
   }
   const edge = Math.min(input.viewW, input.viewH) / 2
   const reach = r + Math.max(SUN_SKY_GAP_PX, (edge - r) / 2)
-  return [{ x: cx + Math.cos(c.angle) * reach, y: cy + Math.sin(c.angle) * reach, mass: c.mass, dwarf: c.dwarf, id: input.starId ^ SUN_COMPANION_SALT, time: input.time }]
+  return [{ x: cx + Math.cos(c.angle) * reach, y: cy + Math.sin(c.angle) * reach, mass: c.mass, dwarf: c.dwarf, id: input.starId ^ SUN_COMPANION_SALT, time: input.time, radius: SUN_RADIUS_PX }]
 }
 
 export function buildSelfScene(input: SelfBuildInput): CloseScene {

@@ -18,11 +18,12 @@ export const BIOME = {
   alpine: 13,
   beach: 14,
   saltFlat: 15,
+  bareRock: 16,
 } as const
 
 export type BiomeCode = (typeof BIOME)[keyof typeof BIOME]
 
-export const BIOME_COUNT = 16
+export const BIOME_COUNT = 17
 export const BIOME_SHADE_BASE = TERRAIN_COUNT
 export const RIVER_SHADE = TERRAIN_COUNT + BIOME_COUNT
 export const SHADE_COUNT = RIVER_SHADE + 1
@@ -48,6 +49,7 @@ const BIOME_RAMP: readonly Ramp[] = [
   [C.darkRock, C.darkRock, C.rock, C.snow],
   [C.ochre, C.sand, C.sand, C.sand],
   [C.desert, C.sand, C.sand, C.sand],
+  [C.darkRock, C.rock, C.steel, C.haze],
 ]
 
 export const CELL_RAMP_FLAT: Uint8Array = (() => {

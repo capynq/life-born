@@ -19,7 +19,7 @@ export interface SavedRowsDeps {
   book: SavedBook
   adopted: () => NameRecord[]
   latest: () => FrameData | null
-  lookup: Pick<WorldLookup, 'slotAt' | 'hostSpecOf' | 'worldStateOf'>
+  lookup: Pick<WorldLookup, 'slotAt' | 'hostSpecOf' | 'worldStateOf' | 'hostLookOf'>
   bodyTitle: (starId: number) => string
   focus: (subject: { kind: 'star' | 'planet'; id: number; planetIndex?: number }) => void
   jumpToStar: (key: number) => void
@@ -105,7 +105,7 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
     return { key, name, state, gone: true, art: { kind: 'star', look: PLACEHOLDER }, open, unsave: remove }
   }
   const st = d.lookup.worldStateOf(planet, frame, at)
-  const art: RowArt = { kind: 'planet', planet, cls: st.cls, starSeed: starSystemSeed(d.seed, hostSystemId(frame, at)), planetIndex: ref.planet, tempK: st.tempK }
+  const art: RowArt = { kind: 'planet', planet, cls: st.cls, starSeed: starSystemSeed(d.seed, hostSystemId(frame, at)), planetIndex: ref.planet, tempK: st.tempK, look: d.lookup.hostLookOf(frame, at) }
   if (moon === undefined) {
     return { key, name, state: planetClassLabel(st.cls, st.tempK).toLowerCase(), art, open, unsave: remove }
   }

@@ -1,3 +1,5 @@
+import { starTone } from '../render/stars'
+import type { PlanetLook } from '../surface/look'
 import { moonAnchorInto, type Point } from '../render/planets'
 import { moonWorldOrbit } from '../render/closeScene'
 import type { CloseBody } from '../render/closeup'
@@ -79,6 +81,11 @@ export class WorldLookup {
     return habitabilityLight(host.mass, host.pair)
   }
 
+  readonly hostLookOf = (frame: FrameData, index: number): PlanetLook => {
+    const host = this.hostAged(frame, index)
+    return { metals: frame.z[index], age: frame.age[index], tone: starTone(host.pair === null ? host.mass : host.pair.lightMass) }
+  }
+
   readonly worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, this.hostLightOf(frame, index))
 
   readonly siblingStrip = (frame: FrameData, index: number, spec: SystemSpec, sysId: number, mask: number, cut: number, current?: number): StripSystem => {
@@ -88,6 +95,7 @@ export class WorldLookup {
     const strip: StripSystem = {
       key: frame.id[index],
       starSeed: starSystemSeed(this.d.seed, sysId),
+      look: this.hostLookOf(frame, index),
       planets: host.planets,
       states: host.planets.map((p) => this.worldStateOf(p, frame, index)),
       statuses: host.planets.map((p, k) => {

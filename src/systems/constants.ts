@@ -14,3 +14,4 @@ export const BARREN_MASS = 0.2
 export const GREENHOUSE_MASS = 0.5
 export const GREENHOUSE_HZ_LOW = 0.6
 export const GREENHOUSE_BOOST_K = 400
+export const GREENHOUSE_RAMP = 0.2

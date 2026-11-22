@@ -3,8 +3,10 @@ import { Bloom } from '../render/bloom'
 import { drawGlobe, type GlobeOptions } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
+import { LOOK } from '../render/planetGeometry'
 import { Presenter } from '../render/present'
 import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
+import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import type { SlotCondition } from '../systems/lost'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { isHabitable } from '../systems/habitability'
@@ -42,30 +44,13 @@ export interface SlotStyle {
 export interface StripSystem {
   key: number
   starSeed: number
+  look?: PlanetLook
   planets: readonly PlanetSpec[]
   states: readonly PlanetState[]
   statuses?: readonly SlotStatus[]
   notes?: readonly string[]
   history?: string
   current?: number
-}
-
-interface Look {
-  lit: number
-  shade: number
-}
-
-const DISC_LOOK: Record<PlanetClass, Look> = {
-  lava: { lit: C.lava, shade: C.crust },
-  desert: { lit: C.desert, shade: C.ochre },
-  ocean: { lit: C.ocean, shade: C.oceanMid },
-  temperate: { lit: C.cyan, shade: C.teal },
-  frozen: { lit: C.snow, shade: C.glacier },
-  'super-earth': { lit: C.rock, shade: C.darkRock },
-  'gas-giant': { lit: C.sand, shade: C.peach },
-  'ice-giant': { lit: C.ice, shade: C.cyan },
-  barren: { lit: C.rock, shade: C.darkRock },
-  greenhouse: { lit: C.white, shade: C.sand },
 }
 
 const SLOT_STYLE: Record<SlotStatus, SlotStyle> = {
@@ -232,6 +217,7 @@ export class PlanetStrip {
   private readonly bloom = new Bloom(1)
   private readonly opts: GlobeOptions = { rotation: 0, lightDir: { x: -1, y: 0 }, clouds: true, gameTime: 0, season: 0 }
   private planets: readonly PlanetSpec[] = []
+  private look: PlanetLook = NEUTRAL_LOOK
   private states: readonly PlanetState[] = []
   private notes: readonly string[] = []
   private key = Number.NaN
@@ -272,6 +258,7 @@ export class PlanetStrip {
       }
     }
     this.planets = system.planets
+    this.look = system.look ?? NEUTRAL_LOOK
     this.states = system.states
     this.notes = system.notes ?? []
     setText(this.history, system.history ?? '')
@@ -411,7 +398,7 @@ export class PlanetStrip {
     const fb = slot.fb
     fb.clear(C.void)
     if (slotStyleFor(status).filled) {
-      const look = DISC_LOOK[cls]
+      const look = LOOK[cls]
       for (let y = 0; y < SLOT_ART_SIZE; y++) {
         for (let x = 0; x < SLOT_ART_SIZE; x++) {
           const dx = x + 0.5 - SLOT_CENTER
@@ -453,7 +440,7 @@ export class PlanetStrip {
     const planet = this.planets[index]
     const tilt = axialTiltRad(slot.seed)
     const surface = generateSurface(planet, slot.cls, slot.seed)
-    const climate = generateClimate(surface, planet, slot.bucket * CLIMATE_BUCKET_K, 0, tilt)
+    const climate = generateClimate(surface, planet, slot.bucket * CLIMATE_BUCKET_K, 0, tilt, this.look)
     this.opts.axialTilt = tilt
     this.opts.dayLength = dayLength(planet, slot.seed)
     slot.fb.clear(C.void)

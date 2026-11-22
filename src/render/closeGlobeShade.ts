@@ -1,6 +1,6 @@
 import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
 import { BAYER4 } from './dither'
-import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_NIGHT, SHADE_STEPS, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
+import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, HEAT_DAY_GLOW, HEAT_NIGHT_GLOW, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_NIGHT, SHADE_STEPS, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
 import { C, PALETTE_RGB } from './palette'
 import type { SpriteBuffers } from './closeGlobeSprite'
 import type { SpriteTable } from './closeGlobeTable'
@@ -63,6 +63,14 @@ export interface Shading {
   cz: number
   compAmt: number
   ambient: number
+  heat: number
+  ringOn: boolean
+  ringTable: Float32Array
+  ringInner: number
+  ringOuter: number
+  ringScale: number
+  ringNy: number
+  ringNz: number
 }
 
 export function blankShading(): Shading {
@@ -99,6 +107,14 @@ export function blankShading(): Shading {
     cz: 0,
     compAmt: 0,
     ambient: 0,
+    heat: 0,
+    ringOn: false,
+    ringTable: NO_CELLS,
+    ringInner: 0,
+    ringOuter: 0,
+    ringScale: 0,
+    ringNy: 0,
+    ringNz: 1,
   }
 }
 
@@ -193,6 +209,16 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
   const lNightCol = s.lNightCol
   const hasComp = s.compAmt > 0
   const ambient = s.ambient
+  const ringOn = s.ringOn
+  const ringTable = s.ringTable
+  const ringInner = s.ringInner
+  const ringOuter = s.ringOuter
+  const ringScale = s.ringScale
+  const ringNy = s.ringNy
+  const ringNz = s.ringNz
+  const nDotL = ringNy * ly + ringNz * lz
+  const heatDay = s.heat * HEAT_DAY_GLOW
+  const heatNight = s.heat * HEAT_NIGHT_GLOW
   const dimLadder = ambient > 0 ? ladderOf(ramp, night) : NO_LADDER
   const cdx = s.cx
   const cdy = s.cy
@@ -286,7 +312,7 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
         }
         colour = dimLadder[tcode * AMBIENT_STEPS + step + (pos - step > bayer ? 1 : 0)]
       } else if (lit <= 0) {
-        strength = (tcode === TERRAIN.lava ? LAVA_NIGHT_GLOW : 0) + glowHere * FRESH_GLOW
+        strength = (tcode === TERRAIN.lava ? LAVA_NIGHT_GLOW : heatNight) + glowHere * FRESH_GLOW
         const useRamp = lit > -TWILIGHT_BAND && bayer < 1 + lit / TWILIGHT_BAND
         let faint = 0
         if (hasComp) {
@@ -308,7 +334,19 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
         if (kk < SHADE_STEPS - 1 && f > 1 - DITHER_BAND && bayer < (f - (1 - DITHER_BAND)) / DITHER_BAND) {
           kk++
         }
-        strength = (tcode === TERRAIN.lava ? LAVA_DAY_GLOW : 0) + glowHere * FRESH_GLOW
+        if (ringOn && nDotL !== 0) {
+          const along = -(ringNy * v + ringNz * z) / nDotL
+          if (along > 0) {
+            const xr = u + along * lx
+            const yr = v + along * ly
+            const zr = z + along * lz
+            const rho = Math.sqrt(xr * xr + yr * yr + zr * zr)
+            if (rho > ringInner && rho < ringOuter && ringTable[((rho - ringInner) * ringScale + 0.5) | 0] > bayer) {
+              kk = 0
+            }
+          }
+        }
+        strength = (tcode === TERRAIN.lava ? LAVA_DAY_GLOW : heatDay) + glowHere * FRESH_GLOW
         colour = ramp[tcode * SHADE_STEPS + kk]
       }
       if (hasLight && !cloudHit && cell >= 0) {

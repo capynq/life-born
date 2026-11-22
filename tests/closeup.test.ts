@@ -14,6 +14,7 @@ import {
   endShare,
   closeScreenInto,
   familyZoom,
+  MOON_MIN_BASE_PX,
   moonBasePx,
 } from '../src/render/closeup'
 import { Starfield } from '../src/render/background'
@@ -86,8 +87,9 @@ describe('size law', () => {
     const base = planetRadiusPx(p.radiusEarth)
     const moon = p.moons[0]
     const share = moonBasePx(base, moon.radiusEarth, p.radiusEarth)
-    expect(share).toBeGreaterThanOrEqual(0.5)
-    expect(share).toBeLessThanOrEqual(0.5 * base)
+    expect(share).toBeGreaterThanOrEqual(MOON_MIN_BASE_PX)
+    expect(share).toBeLessThanOrEqual(base)
+    expect(share).toBeCloseTo(Math.max(MOON_MIN_BASE_PX, Math.min(base, (base * moon.radiusEarth) / p.radiusEarth)), 9)
     expect(moonDrawPx(base, moon, p.radiusEarth, Z0)).toBe(0)
     expect(moonDrawPx(base, moon, p.radiusEarth, 4 * Z0)).toBeGreaterThanOrEqual(1)
   })

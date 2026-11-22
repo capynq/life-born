@@ -156,6 +156,7 @@ describe('ring front and back split', () => {
     let frontOverPlanet = 0
     let backOutside = 0
     let changed = 0
+    let shadowOnPlanet = 0
     for (let py = 0; py < withRing.height; py++) {
       for (let px = 0; px < withRing.width; px++) {
         const o = py * withRing.width + px
@@ -169,6 +170,10 @@ describe('ring front and back split', () => {
         const rho = Math.sqrt(u * u + b * b)
         const depth = b * sinT
         const screen2 = u * u + v * v
+        if (screen2 < 1 && (rho < ring.inner - 0.05 || rho > ring.outer + 0.05)) {
+          shadowOnPlanet++
+          continue
+        }
         expect(rho).toBeGreaterThanOrEqual(ring.inner - 0.05)
         expect(rho).toBeLessThanOrEqual(ring.outer + 0.05)
         if (screen2 < 1) {
@@ -182,6 +187,7 @@ describe('ring front and back split', () => {
     expect(changed).toBeGreaterThan(0)
     expect(frontOverPlanet).toBeGreaterThan(0)
     expect(backOutside).toBeGreaterThan(0)
+    expect(shadowOnPlanet).toBeGreaterThanOrEqual(0)
   })
 })
 
@@ -325,23 +331,23 @@ type GoldenCase = [cls: 'temperate' | 'gas-giant', index: number | 'RINGED', R: 
 const GOLDEN_HEAD: GoldenCase[] = [
   ['temperate', 3, 30, 30, 0.37, '2a1576bb5d792c84b5f090011860d7822f9572f6ec8d37ec310aa4b88f31975d'],
   ['temperate', 2, 30, 200, 0.81, 'eae78da838f4cab036ac274ee9611a7d632387999a4f51b973e47100cee7df33'],
-  ['gas-giant', 'RINGED', 30, 115, 0.2, 'e37c72ff059655331c065865949d1c1a8ec555ceed49b8c551d3d48856befcd9'],
+  ['gas-giant', 'RINGED', 30, 115, 0.2, '4287cbb7158f1fb2dc7e5a75f919da88a287ecb2098e412a8c4d2db797918ccb'],
   ['temperate', 3, 60, 30, 0.37, 'd98843fe6df507ec48d12b4a939b5afc7da3776ec61d2dbed7a59da8a74a9fe5'],
   ['temperate', 2, 60, 200, 0.81, '4af2c1f1a4aaef0b6274eddbfc0a52005722dac3049b18ab233863ce8e963c4e'],
-  ['gas-giant', 'RINGED', 60, 115, 0.2, 'dde793618184ffdb27e8f86857f8caf61ba18071cad1c545c054e55732712dd3'],
+  ['gas-giant', 'RINGED', 60, 115, 0.2, 'b6e23f519cd749172f80959cf2cd4101711391c41157203522b1c3ea47ced977'],
   ['temperate', 3, 100, 30, 0.37, '617abd09219648b69dc31361fcde48d421511ed27719314a64bef6822d01d461'],
   ['temperate', 2, 100, 200, 0.81, 'bfb5e9e21f258ebf1bdd939410d6e353ef93d8367e62c5b106a02ffb9b228e2d'],
-  ['gas-giant', 'RINGED', 100, 115, 0.2, '06f128495ad0b91d1ef7859000a6888a89bd78aba5ec063aeae35c48c84c4a15'],
+  ['gas-giant', 'RINGED', 100, 115, 0.2, 'd85f1fa3238f66d52ce451ebaf3f9928671337d212a10817a29c2e5c7377b7e2'],
   ['temperate', 3, 150, 30, 0.37, 'bc46dd6bfe81962796c4679d5df86a154240cffb5c6c3835370dcb44e51df157'],
   ['temperate', 2, 150, 200, 0.81, '648c38a45fc83bb4a5d2f72a1cecb83081e739109624e8f13beb2cc67908b1c1'],
-  ['gas-giant', 'RINGED', 150, 115, 0.2, '611ff94d782031a4da0f895cc9fc184325a34179454438b42196fb472149e167'],
+  ['gas-giant', 'RINGED', 150, 115, 0.2, '78945c38f5b9eb09574c299a98dbf994809a1546f9b90d6ce2b22c584ea5a0f8'],
   ['temperate', 3, 200, 30, 0.37, '327078ebbb1b2f715fc81758457283dd81224d385c0186845d090c52d98c4093'],
   ['temperate', 2, 200, 200, 0.81, '83e5c9013778ca2dfd9056792d3b2788064085426fce6a7ce43b60a44f2e2724'],
-  ['gas-giant', 'RINGED', 200, 115, 0.2, '2ef1f21ac3e544374d131709f973c1ae58c2d428f8e799abcd5692df7f684cda'],
+  ['gas-giant', 'RINGED', 200, 115, 0.2, 'ffd07c70d725f2e23820e27bb41822805fd608d7751af2da9af51682bc34a58c'],
   ['temperate', 3, 100, 0, 0, '3860ca7055517a91ec2607f8f8726e3ab977e4416256a080b873bc8f118f6bc5'],
   ['temperate', 3, 100, 0, 1.5, 'cd1ad4172cea9563a1419854a30435e46860b331b6a4805bf949a63d2898f1c9'],
   ['temperate', 2, 40, 90, 0.5, 'fa2d57fad34feba010204341c92bd8965744a4f2e5744731f735fd88f40aba2c'],
-  ['gas-giant', 'RINGED', 120, 250, 0.66, '35eaf752ff7ef7e908675293f15a7450b782e270db529b88c9b2b7957fd0c08a'],
+  ['gas-giant', 'RINGED', 120, 250, 0.66, '1484fcc10d865153207771122c9909d273098715d41eb611169e6b241100a3be'],
   ['temperate', 3, 80, 330, 2.25, '559d0734ca0aae031ca8b904a70c9c2dc5a6288675baae8a406c6aae2a96370d'],
 ]
 

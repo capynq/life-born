@@ -6,7 +6,7 @@ import { buildGiantMap, type GiantKind } from './giants'
 import { ValueNoise3 } from './noise'
 import { unitFrom } from './seed'
 import { TERRAIN } from './terrain'
-import { ringSpecFor } from './rings'
+import { ringKeyOf, ringSpecFor, type RingSpec } from './rings'
 import { MAP_COLS, MAP_ROWS, type Surface } from './types'
 
 export { unitDirection } from './geometry'
@@ -260,7 +260,7 @@ export function craterField(surface: Surface, seed: number, count: number): Surf
   return { ...surface, height, terrain }
 }
 
-export function buildSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {
+export function buildSurface(planet: PlanetSpec, cls: PlanetClass, seed: number, ring: RingSpec | null = ringSpecFor(planet, cls)): Surface {
   let surface: Surface
   if (cls === 'gas-giant' || cls === 'ice-giant' || cls === 'greenhouse') {
     surface = buildGiant(cls, seed, MAP_COLS, MAP_ROWS)
@@ -269,18 +269,19 @@ export function buildSurface(planet: PlanetSpec, cls: PlanetClass, seed: number)
   } else {
     surface = buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS)
   }
-  return { ...surface, rings: ringSpecFor(planet, cls) }
+  return { ...surface, rings: ring }
 }
 
 export function generateSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {
-  const key = `${seed >>> 0}|${cls}|${planet.wet ? 1 : 0}`
+  const ring = ringSpecFor(planet, cls)
+  const key = `${seed >>> 0}|${cls}|${planet.wet ? 1 : 0}|${ringKeyOf(ring)}`
   const hit = cache.get(key)
   if (hit !== undefined) {
     cache.delete(key)
     cache.set(key, hit)
     return hit
   }
-  const surface = buildSurface(planet, cls, seed >>> 0)
+  const surface = buildSurface(planet, cls, seed >>> 0, ring)
   cache.set(key, surface)
   if (cache.size > CACHE_LIMIT) {
     const oldest = cache.keys().next().value

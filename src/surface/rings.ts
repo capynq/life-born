@@ -54,6 +54,10 @@ export function ringSpecFor(planet: PlanetSpec, cls: PlanetClass): RingSpec | nu
   }
 }
 
+export function ringKeyOf(ring: RingSpec | null): string {
+  return ring === null ? '-' : `${ring.seed}:${ring.inner.toFixed(3)}:${ring.outer.toFixed(3)}:${ring.tilt.toFixed(3)}:${ring.gapInner.toFixed(3)}`
+}
+
 export function ringOpacity(ring: RingSpec, rho: number): number {
   if (rho < ring.inner || rho > ring.outer) {
     return 0

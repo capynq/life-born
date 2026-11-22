@@ -1,8 +1,16 @@
-import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, seasonBucket, type Climate, type Surface } from '../surface'
-import type { PlanetClass, PlanetSpec } from '../systems/types'
+import { axialTiltRad, dayLength, generateClimate, generateSurface, moonSurface, planetSeed, ringKeyOf, ringSpecFor, seasonBucket, type Climate, type Surface } from '../surface'
+import { moonClimate, rampInputsOf } from '../surface/climate'
+import { ageTierOf, metalTierOf, NEUTRAL_LOOK, toneBucketOf, type PlanetLook } from '../surface/look'
+import type { MoonSpec, PlanetClass, PlanetSpec } from '../systems/types'
 
 const CLIMATE_BUCKET_K = 5
 const TAU = 2 * Math.PI
+const TONE_CODES = 16
+const AGE_CODES = 3
+
+function lookCode(look: PlanetLook): number {
+  return (metalTierOf(look.metals) * AGE_CODES + ageTierOf(look.age)) * TONE_CODES + toneBucketOf(look.tone)
+}
 
 export class PortraitSurface {
   private surface: Surface | null = null
@@ -10,6 +18,13 @@ export class PortraitSurface {
   private seed = 0
   private cls: PlanetClass | null = null
   private wet = false
+  private moonKey = ''
+  private ringKey = '-'
+  private ringX = Number.NaN
+  private ringMass = Number.NaN
+  private ringName = ''
+  private look: PlanetLook = NEUTRAL_LOOK
+  private lookKey = -1
   private period = 1
   private bucket = Number.NaN
   private phase = -1
@@ -19,6 +34,10 @@ export class PortraitSurface {
 
   get current(): Surface | null {
     return this.surface
+  }
+
+  get lookStamp(): number {
+    return this.lookKey
   }
 
   get day(): number {
@@ -53,16 +72,21 @@ export class PortraitSurface {
     tempK: number,
     season = 0,
     axialTilt?: number,
+    look: PlanetLook = NEUTRAL_LOOK,
   ): Surface {
     const seed = planetSeed(starSeed, planetIndex)
     const bucket = Math.round(tempK / CLIMATE_BUCKET_K)
     const tilt = axialTilt ?? axialTiltRad(seed)
-    if (this.surface !== null && seed === this.seed && cls === this.cls && planet.wet === this.wet) {
-      if (bucket !== this.bucket || tilt !== this.tiltValue || seasonBucket(season) !== this.phase) {
+    const code = lookCode(look)
+    const ringChanged = this.ringChanged(planet, cls)
+    if (this.surface !== null && seed === this.seed && cls === this.cls && planet.wet === this.wet && this.moonKey === '' && !ringChanged) {
+      if (bucket !== this.bucket || tilt !== this.tiltValue || seasonBucket(season) !== this.phase || code !== this.lookKey) {
         this.bucket = bucket
         this.tiltValue = tilt
         this.seasonValue = season
         this.planet = planet
+        this.look = look
+        this.lookKey = code
         this.refreshClimate()
       }
       return this.surface
@@ -72,16 +96,52 @@ export class PortraitSurface {
     this.seed = seed
     this.cls = cls
     this.wet = planet.wet
+    this.moonKey = ''
     this.period = dayLength(planet, seed)
     this.bucket = bucket
     this.tiltValue = tilt
     this.seasonValue = season
+    this.look = look
+    this.lookKey = code
+    this.refreshClimate()
+    return this.surface
+  }
+
+  /* A moon is painted by its kind (barren, icy or volcanic), as the card names it, with no atmosphere and no weather. */
+  selectMoon(moon: MoonSpec, asPlanet: PlanetSpec, parentCls: PlanetClass, parentSeed: number, moonIndex: number, tempK: number, season = 0, look: PlanetLook = NEUTRAL_LOOK): Surface {
+    const key = `${parentSeed >>> 0}|${moonIndex}|${parentCls}`
+    const bucket = Math.round(tempK / CLIMATE_BUCKET_K)
+    const code = lookCode(look)
+    if (this.surface !== null && this.moonKey === key) {
+      if (bucket !== this.bucket || code !== this.lookKey) {
+        this.bucket = bucket
+        this.look = look
+        this.lookKey = code
+        this.planet = asPlanet
+        this.refreshClimate()
+      }
+      this.seasonValue = season
+      return this.surface
+    }
+    this.surface = moonSurface(moon, parentCls, parentSeed, moonIndex)
+    this.planet = asPlanet
+    this.seed = parentSeed
+    this.cls = null
+    this.wet = false
+    this.moonKey = key
+    this.period = dayLength(asPlanet, parentSeed ^ moonIndex)
+    this.bucket = bucket
+    this.tiltValue = 0
+    this.seasonValue = season
+    this.look = look
+    this.lookKey = code
+    this.phase = -1
     this.refreshClimate()
     return this.surface
   }
 
   setSeason(season: number): boolean {
-    if (this.surface === null || this.planet === null || seasonBucket(season) === this.phase) {
+    if (this.surface === null || this.planet === null || this.moonKey !== '' || seasonBucket(season) === this.phase) {
       return false
     }
     this.seasonValue = season
@@ -89,11 +149,28 @@ export class PortraitSurface {
     return true
   }
 
+  private ringChanged(planet: PlanetSpec, cls: PlanetClass): boolean {
+    if (planet.x === this.ringX && planet.massEarth === this.ringMass && planet.name === this.ringName) {
+      return false
+    }
+    this.ringX = planet.x
+    this.ringMass = planet.massEarth
+    this.ringName = planet.name
+    const key = ringKeyOf(ringSpecFor(planet, cls))
+    const changed = key !== this.ringKey
+    this.ringKey = key
+    return changed
+  }
+
   private refreshClimate(): void {
     if (this.surface === null || this.planet === null) {
       return
     }
     this.phase = seasonBucket(this.seasonValue)
-    this.climate = generateClimate(this.surface, this.planet, this.bucket * CLIMATE_BUCKET_K, this.seasonValue, this.tiltValue)
+    const tempK = this.bucket * CLIMATE_BUCKET_K
+    this.climate =
+      this.moonKey === ''
+        ? generateClimate(this.surface, this.planet, tempK, this.seasonValue, this.tiltValue, this.look)
+        : moonClimate(this.surface, tempK, rampInputsOf(this.surface, this.planet, tempK, this.look))
   }
 }

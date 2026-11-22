@@ -107,13 +107,15 @@ describe('companion light on the night side', () => {
 })
 
 describe('companion plumbing', () => {
-  test('a wide companion gives a unit direction and a capped strength, a close one gives none', () => {
+  test('a wide companion gives a unit direction and a strength, a close one a small share', () => {
     const pair = wide(300)
     const light = companionLightFor(pair, 10)
     expect(light).not.toBeNull()
     expect(Math.hypot(light?.x ?? 0, light?.y ?? 0)).toBeCloseTo(1)
     expect(light?.strength ?? 0).toBeGreaterThan(0)
-    expect(companionLightFor({ ...pair, regime: 'close' }, 10)).toBeNull()
+    const close = companionLightFor({ ...pair, regime: 'close' }, 10)
+    expect(close?.strength ?? 0).toBeGreaterThan(0)
+    expect(close?.strength ?? 1).toBeLessThan(0.05)
     expect(companionLightFor(null, 10)).toBeNull()
   })
 

@@ -3,7 +3,8 @@ import { Framebuffer } from './framebuffer'
 import { C, PALETTE_RGB } from './palette'
 import { PortraitSurface } from './surfaceSlot'
 import { type PlanetSpec } from '../systems'
-import type { PlanetClass } from '../systems/types'
+import { heatStepOf, type PlanetLook } from '../surface/look'
+import type { MoonSpec, PlanetClass } from '../systems/types'
 import { HANDOFF_GLOBE_MIN_PX, orbitSeasonOf } from './closeFrame'
 import type { Light } from './closeFrame'
 
@@ -78,18 +79,28 @@ export function meanPaletteMix(pixels: Uint8Array, width: number, cx: number, cy
 
 const sampleFb = new Framebuffer(SAMPLE_SIZE, SAMPLE_SIZE)
 
+export interface MoonPrep {
+  moon: MoonSpec
+  parentCls: PlanetClass
+  parentSeed: number
+  index: number
+}
+
 export interface RigPrep {
   planet: PlanetSpec
   cls: PlanetClass
   starSeed: number
   seedIndex: number
   tempK: number
+  look?: PlanetLook
+  moon?: MoonPrep
 }
 
 export class CloseBodyRig {
   readonly slot = new PortraitSurface()
   readonly globe = new CloseGlobe()
   private built = false
+  private stamp = -1
   discA: number = C.void
   discB: number = C.void
   discT = 0
@@ -100,11 +111,17 @@ export class CloseBodyRig {
 
   prepare(prep: RigPrep, light: Light, time: number): boolean {
     const season = orbitSeasonOf(prep.planet.period, prep.planet.m0, time)
-    this.slot.select(prep.planet, prep.cls, prep.starSeed, prep.seedIndex, prep.tempK, season)
-    if (this.built) {
+    if (prep.moon === undefined) {
+      this.slot.select(prep.planet, prep.cls, prep.starSeed, prep.seedIndex, prep.tempK, season, undefined, prep.look)
+    } else {
+      this.slot.selectMoon(prep.moon.moon, prep.planet, prep.moon.parentCls, prep.moon.parentSeed, prep.moon.index, prep.tempK, season, prep.look)
+    }
+    const stamp = this.slot.lookStamp * 8 + heatStepOf(prep.tempK)
+    if (this.built && stamp === this.stamp) {
       return false
     }
     this.built = true
+    this.stamp = stamp
     this.globe.draw(sampleFb, SAMPLE_CENTRE, SAMPLE_CENTRE, HANDOFF_GLOBE_MIN_PX, this.slot, light, time)
     const mix = meanPaletteMix(sampleFb.pixels, SAMPLE_SIZE, SAMPLE_CENTRE, SAMPLE_CENTRE, HANDOFF_GLOBE_MIN_PX)
     this.discA = mix.a

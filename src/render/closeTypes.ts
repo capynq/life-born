@@ -42,6 +42,7 @@ export interface CloseSun {
   dwarf: boolean
   id: number
   time: number
+  radius: number
 }
 
 export interface CloseScene {
@@ -63,6 +64,9 @@ export interface CloseInput {
   planetIndex: number
   moonIndex: number
   mass: number
+  sunKind?: 'star' | 'dwarf'
+  metals?: number
+  age?: number
   zoom: number
   time: number
   viewW: number

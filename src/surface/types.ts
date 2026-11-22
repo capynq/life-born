@@ -32,4 +32,8 @@ export interface Climate {
   downstream: Int32Array
   liquidFraction: number
   iceFraction: number
+  ramp?: Uint8Array
+  night?: Uint8Array
+  heat?: number
+  airless?: boolean
 }

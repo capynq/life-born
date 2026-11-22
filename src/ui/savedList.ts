@@ -1,3 +1,4 @@
+import type { PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { iconButton, element } from './dom'
 import { attachElementTip, type TipLayer } from './tooltip'
@@ -6,7 +7,7 @@ import { StarPortrait, type StarLook } from './starPortrait'
 
 export type RowArt =
   | { kind: 'star'; look: StarLook }
-  | { kind: 'planet'; planet: PlanetSpec; cls: PlanetClass; starSeed: number; planetIndex: number; tempK: number }
+  | { kind: 'planet'; planet: PlanetSpec; cls: PlanetClass; starSeed: number; planetIndex: number; tempK: number; look?: PlanetLook }
 
 export interface SavedRowData {
   key: string
@@ -77,7 +78,7 @@ export class SavedList {
     const frame = element('span', 'saved-art')
     if (data.art.kind === 'planet') {
       const a = data.art
-      art.planet.show(a.planet, a.cls, a.starSeed, a.planetIndex, a.tempK)
+      art.planet.show(a.planet, a.cls, a.starSeed, a.planetIndex, a.tempK, a.look)
       art.planet.frame(0, LIGHT, performance.now())
       art.star.canvas.hidden = true
     } else {

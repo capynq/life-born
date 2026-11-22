@@ -1,3 +1,4 @@
+import { Kind } from '../sim/bodies'
 import type { Camera, Point2 } from '../render/camera'
 import { type CloseBody } from '../render/closeup'
 import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
@@ -80,6 +81,9 @@ export class CloseScenes {
       planetIndex,
       moonIndex,
       mass: aged.pair === null ? aged.mass : aged.pair.lightMass,
+      sunKind: frame.kind[at] === Kind.Star ? 'star' : frame.kind[at] === Kind.WhiteDwarf ? 'dwarf' : undefined,
+      metals: frame.z[at],
+      age: frame.age[at],
       zoom: camera.zoom,
       time,
       viewW: camera.viewW,

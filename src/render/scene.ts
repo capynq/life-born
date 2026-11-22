@@ -11,6 +11,7 @@ import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
 import { drawRipStreaks, drawTwinkle, type StreakStats } from './finaleLook'
 import { GalaxyBorders } from './galaxyBorders'
+import { drawGalaxyHint } from './galaxyHint'
 import { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { drawPlanetMarks } from './planetMarks'
@@ -140,6 +141,9 @@ export class SceneRenderer {
     }
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
     if (state.close !== undefined) {
+      if (state.galaxies !== undefined) {
+        drawGalaxyHint(fb, state.galaxies, camera, 1 - close, clouds)
+      }
       drawCloseScene(fb, state.close, close * fadeIn(camera.zoom), clouds)
     }
     drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks)

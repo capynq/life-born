@@ -6,6 +6,7 @@ import { C } from '../render/palette'
 import { Presenter } from '../render/present'
 import { PortraitSurface } from '../render/surfaceSlot'
 import { axialTiltRad, planetSeed, type Climate } from '../surface'
+import type { PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 
 export { PortraitSurface }
@@ -77,11 +78,11 @@ export class PlanetPortrait {
     this.presenter.resize(PORTRAIT_CSS_SIZE, PORTRAIT_CSS_SIZE)
   }
 
-  show(planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number): void {
+  show(planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number, look?: PlanetLook): void {
     this.planet = planet
     this.tilt = axialTiltRad(planetSeed(starSeed, planetIndex))
     const before = this.slot.current
-    if (this.slot.select(planet, cls, starSeed, planetIndex, tempK, this.orbitSeason(this.gameTime), this.tilt) !== before || this.slot.climateMap !== this.lastClimate) {
+    if (this.slot.select(planet, cls, starSeed, planetIndex, tempK, this.orbitSeason(this.gameTime), this.tilt, look) !== before || this.slot.climateMap !== this.lastClimate) {
       this.lastClimate = this.slot.climateMap
       this.dirty = true
     }
