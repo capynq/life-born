@@ -20,20 +20,20 @@ export interface MetalFrame extends StarSource {
   z: ArrayLike<number>
 }
 
-/* Story firsts that come from the metals tracer: the first star born metal-rich and, under ?metals=planets only, the first rocky world. They go to the Story and the calendar only, never to a toast, and a first already in a resumed log is not told again. */
+/* Story firsts that come from the metals tracer: the first star born metal-rich and the first rocky world. They go to the Story and the calendar only, never to a toast, and a first already in a resumed log is not told again. */
 export class MetalFirsts {
   private nextAt = Number.NEGATIVE_INFINITY
 
   constructor(private readonly log: MetalFirstLog) {}
 
-  observe(frame: MetalFrame, at: number, world: Pick<FeedWorld, 'designation' | 'planetName'>, rockySeed: number | null = null): boolean {
+  observe(frame: MetalFrame, at: number, world: Pick<FeedWorld, 'designation' | 'planetName'>, rockySeed: number): boolean {
     const metalDone = this.log.hasPinned('metalRich')
-    const rockyDone = rockySeed === null || this.log.hasPinned('rockyWorld')
+    const rockyDone = this.log.hasPinned('rockyWorld')
     if (at < this.nextAt || (metalDone && rockyDone)) {
       return false
     }
     this.nextAt = at + METAL_FIRST_CHECK_MS
-    return (!metalDone && this.metalRich(frame, world)) || (!rockyDone && rockySeed !== null && this.rockyWorld(frame, world, rockySeed))
+    return (!metalDone && this.metalRich(frame, world)) || (!rockyDone && this.rockyWorld(frame, world, rockySeed))
   }
 
   private metalRich(frame: MetalFrame, world: Pick<FeedWorld, 'designation'>): boolean {

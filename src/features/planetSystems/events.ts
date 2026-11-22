@@ -2,14 +2,14 @@ import { ROGUE } from '../../config'
 import type { Region } from '../../engine/region'
 import { Kind } from '../../sim/bodies'
 import { engulfX } from '../../systems/engulf'
-import { formingOn, isForming, neverFields } from './forming'
+import { isForming, neverFields } from './forming'
 import { active, captureHost, isRogue, ledgerOf, planetsOf, setRecord } from './record'
 import { releaseAll } from './release'
 import { HOST_KINDS, NO_ROGUE, type HostState, type SystemRecord } from './types'
 import { birthFields } from './barren'
 
 export function noteStarBorn(region: Region, id: number): void {
-  const record: SystemRecord = { sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE, ...(formingOn(region) ? { bornAt: region.time } : {}) }
+  const record: SystemRecord = { sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE, bornAt: region.time }
   setRecord(region, id, { ...record, ...birthFields(region, id, record) })
 }
 

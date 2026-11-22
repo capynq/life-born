@@ -2,7 +2,7 @@ import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import type { Snapshot } from '../engine/snapshot'
 import type { Fate, FateEnd } from '../features/fate'
-import type { GalaxyModel, MetalsMode, PlanetsMode } from '../save/format'
+import type { GalaxyModel } from '../save/format'
 import type { FeedRecord } from './feed'
 import type { MigrationReport } from '../engine/restoreTolerant'
 
@@ -46,7 +46,7 @@ export interface FrameData {
   sysForming: Uint16Array
   /* Metallicity Z/Z☉ of each body from the tracer, -1 when it is not known (the tracer is off, or a star predates the tracer in an old save). */
   z: Float32Array
-  /* Under ?metals=planets, one bit per slot that never formed because its star was born too poor in metals (also set in the never byte of sysForming). */
+  /* One bit per slot that never formed because its star was born too poor in metals (also set in the never byte of sysForming). */
   sysBarren: Uint8Array
   rogueIdx: Uint8Array
   pairStage: Uint8Array
@@ -99,7 +99,7 @@ export interface WorkerSave {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule; quasar?: boolean; cosmos?: boolean; fate?: Fate; galaxy?: GalaxyModel; planets?: PlanetsMode; metals?: MetalsMode; resume?: ResumeState; autosaveMs?: number }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule; quasar?: boolean; cosmos?: boolean; fate?: Fate; galaxy?: GalaxyModel; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }

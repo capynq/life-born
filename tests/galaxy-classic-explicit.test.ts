@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { SimHost } from '../src/worker/simHost'
 
-const DEFAULT_SEED1_GOLDEN = '0b443371e8279db5'
-const PRE_FLIP_DEFAULT_GOLDEN = '4ea2da4215108dfe'
+const CLASSIC_SEED1_GOLDEN = '0b443371e8279db5'
+const PRE_FLIP_DEFAULT_GOLDEN = '44729f63683af46f'
 
 describe('galaxy classic: an explicit classic option is today', () => {
   test('seed 1, bang at step 0, 3,000 steps pins the classic body state', () => {
@@ -13,7 +13,7 @@ describe('galaxy classic: an explicit classic option is today', () => {
     while (region.steps < 3000) {
       region.step()
     }
-    expect(bodyStateHash(region.bodies)).toBe(DEFAULT_SEED1_GOLDEN)
+    expect(bodyStateHash(region.bodies)).toBe(CLASSIC_SEED1_GOLDEN)
   }, 120_000)
 
   test('seed 2, bang at step 0, 9,000 steps pins the pre-flip default body state', () => {

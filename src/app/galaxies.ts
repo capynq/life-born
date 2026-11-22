@@ -281,8 +281,8 @@ export class GalaxyWatch {
     return this.metals.of(galaxyUid)
   }
 
-  ghzRing(galaxyUid: number, live: LiveGalaxy, period: number, planetRule: boolean): GhzRing | undefined {
-    return ghzRingOf(this.metals.of(galaxyUid), live.x, live.y, period, planetRule)
+  ghzRing(galaxyUid: number, live: LiveGalaxy, period: number): GhzRing | undefined {
+    return ghzRingOf(this.metals.of(galaxyUid), live.x, live.y, period)
   }
 
   haloRow(galaxyUid: number): HaloRow | undefined {

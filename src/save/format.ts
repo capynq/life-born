@@ -17,15 +17,12 @@ import type { AwayTally } from './away'
 
 export const SAVE_FORMAT = 1
 
-export const DEFAULT_GOLDEN = '181b544adb96a286'
-export const HALOS_OFF_GOLDEN = 'ce3fdfd8fccc515c'
+export const DEFAULT_GOLDEN = '8aaa01fba91ad467'
+export const HALOS_OFF_GOLDEN = 'd3756da04c0e22ac'
 export const SIM_FINGERPRINT = `${DEFAULT_GOLDEN}.${HALOS_OFF_GOLDEN}`
-export const RULES_VERSION = 4
+export const RULES_VERSION = 5
 
 export type GalaxyModel = 'classic' | 'a'
-export type PlanetsMode = 'ready' | 'forming'
-
-export type MetalsMode = 'off' | 'trace' | 'planets'
 
 export interface UniverseOptions {
   scale: number
@@ -41,8 +38,6 @@ export interface UniverseOptions {
   cosmos: boolean
   fate: Fate
   galaxy?: GalaxyModel
-  planets?: PlanetsMode
-  metals?: MetalsMode
 }
 
 export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
@@ -54,8 +49,6 @@ export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'galaxy',
   'halos',
   'keepBirthMass',
-  'planets',
-  'metals',
   'quasar',
   'scale',
   'smbh',
@@ -74,7 +67,7 @@ function hashText(text: string): number {
 export function universeKey(seed: number, options: UniverseOptions): string {
   const canonical: Record<string, unknown> = {}
   for (const key of [...UNIVERSE_OPTION_KEYS].sort()) {
-    if (key === 'cosmos' || key === 'fate' || (key === 'galaxy' && (options.galaxy ?? 'a') === 'a') || (key === 'quasar' && options.quasar === false) || (key === 'planets' && (options.planets ?? 'ready') === 'ready') || (key === 'metals' && (options.metals ?? 'trace') === 'trace')) {
+    if (key === 'cosmos' || key === 'fate' || (key === 'galaxy' && (options.galaxy ?? 'a') === 'a') || (key === 'quasar' && options.quasar === false)) {
       continue
     }
     canonical[key] = options[key]
@@ -86,11 +79,26 @@ export function universeKey(seed: number, options: UniverseOptions): string {
   return options.cosmos ? `${seed}.c${digest}` : `${seed}.${digest}`
 }
 
-/* Saves before rules 2 were all galaxy classic, and their keys left galaxy out. Under the flip they name galaxy A, so the key stays the same. Saves before rules 3 had no metals tracer, and their keys leave metals out; they continue with the tracer on, which keeps the key. */
+/* Saves before rules 2 were all galaxy classic, and their keys left galaxy out. Under the flip they name galaxy A, so the key stays the same. Saves before rules 5 may carry the planets and metals options, which no longer exist: they continue with real-time planets and the metal rule, and the fields are dropped. */
 export function optionsAtRules(options: UniverseOptions, rules: number | undefined): UniverseOptions {
   const version = rules ?? 1
   const galaxyAt = version < 2 && (options.galaxy ?? 'classic') === 'classic' ? { ...options, galaxy: 'a' as const } : options
-  return version < 3 && galaxyAt.metals === undefined ? { ...galaxyAt, metals: 'trace' } : galaxyAt
+  if (version >= 5) {
+    return galaxyAt
+  }
+  const { planets: _planets, metals: _metals, ...rest } = galaxyAt as UniverseOptions & RemovedOptions
+  return rest
+}
+
+interface RemovedOptions {
+  planets?: unknown
+  metals?: unknown
+}
+
+/* A save written with ?planets=forming, ?metals=planets or ?metals=off keyed itself on that option, so its stored key cannot be rebuilt from the options that remain. */
+export function keyedOnRemovedOption(options: UniverseOptions): boolean {
+  const { planets, metals } = options as UniverseOptions & RemovedOptions
+  return planets === 'forming' || metals === 'planets' || metals === 'off'
 }
 
 export interface SaveSummary {
@@ -154,4 +162,8 @@ export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {
   1: (record) => ({ ...record, options: optionsAtRules(record.options, 1) }),
   2: (record) => ({ ...record, options: optionsAtRules(record.options, 2) }),
   3: (record) => record,
+  4: (record) => {
+    const options = optionsAtRules(record.options, 4)
+    return { ...record, options, key: keyedOnRemovedOption(record.options) ? universeKey(record.seed, options) : record.key }
+  },
 }

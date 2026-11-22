@@ -66,16 +66,16 @@ export function bandLine(bands: MetalBands): string | undefined {
   return `Rocky worlds likely: ${first} ${zones.length === 2 ? 'and' : 'to'} ${last}`
 }
 
-/* What the galaxy card shows of its metals. The band line only means something while the planet rule (?metals=planets) decides which worlds form, so without it the card keeps the strip alone. */
-export function galaxyMetalLines(bands: MetalBands, planetRule: boolean): { metals: MetalBands; band?: string } {
-  return planetRule ? { metals: bands, band: bandLine(bands) } : { metals: bands }
+/* What the galaxy card shows of its metals: the strip and the band line, since the planet rule decides which worlds form. */
+export function galaxyMetalLines(bands: MetalBands): { metals: MetalBands; band?: string } {
+  return { metals: bands, band: bandLine(bands) }
 }
 
 function plural(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`
 }
 
-/* The card line for a system whose birth metals left slots unbuilt (?metals=planets): what never formed, and why. The metals line above it already gives the star's birth metals. */
+/* The card line for a system whose birth metals left slots unbuilt: what never formed, and why. The metals line above it already gives the star's birth metals. */
 export function barrenLine(z: number, planets: readonly Pick<PlanetSpec, 'index' | 'composition'>[], barren: number): string | undefined {
   if (barren === 0 || planets.length === 0) {
     return undefined

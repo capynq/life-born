@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { isOlderUniverse } from '../src/save/migrate'
 import type { SaveRecord } from '../src/save/format'
 import { countMoons, countPlanets, countPlanetsAndMoons, type StarSource } from '../src/systems/host'
-import { hostCut, hostMask, hostSystemId, hostsSystem, lostCause } from '../src/systems/lost'
+import { hostCut, hostForming, hostMask, hostSystemId, hostsSystem, slotStatus } from '../src/systems/lost'
 import { systemOfStar } from '../src/systems/seed'
 import { openSimHost } from '../src/worker/simHost'
 
@@ -28,7 +28,7 @@ function plainCounts(source: StarSource, worldSeed: number): Plain {
     }
     const spec = systemOfStar(worldSeed, hostSystemId(source, i))
     for (const planet of spec.planets) {
-      if (lostCause(planet, hostMask(source, i), hostCut(source, i)) === null) {
+      if (slotStatus(planet, hostMask(source, i), hostCut(source, i), hostForming(source, i)) === null) {
         plain.planets++
         plain.moons += planet.moons.length
       }

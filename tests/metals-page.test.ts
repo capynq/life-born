@@ -47,23 +47,18 @@ describe('the star card metals line', () => {
 })
 
 describe('the frame z column', () => {
-  test('stars carry Z/Z☉ from the tracer, and every body reads -1 with the tracer off', () => {
+  test('stars carry Z/Z☉ from the tracer', () => {
     const on = createGameRegion(1, {})
-    const off = createGameRegion(1, { metals: 'off' })
     on.enqueue({ type: 'bang' })
-    off.enqueue({ type: 'bang' })
     const steps = Math.round(300 / GAME_SIM.dt)
     for (let s = 0; s < steps; s++) {
       on.step()
-      off.step()
     }
     const zs = starsZ(frameOf(on))
     expect(zs.length).toBeGreaterThan(0)
     expect(zs.every((z) => z >= 0)).toBe(true)
     expect(zs.some((z) => z > 0)).toBe(true)
     expect(metalLedger(on).since).toBeUndefined()
-    const offFrame = frameOf(off)
-    expect(Array.from(offFrame.z.subarray(0, offFrame.count)).every((z) => z === -1)).toBe(true)
   }, TIMEOUT)
 
   test('a save made before the tracer marks its stars unknown, and stars born after the load are known', () => {
@@ -159,19 +154,16 @@ describe('the galaxy metals strip and habitable band', () => {
     }
   })
 
-  test('without the planet rule the card keeps the strip alone and draws no ring; with it, both', () => {
+  test('the galaxy card shows the strip and the band line, and the ring marks the band', () => {
     const bands: MetalBands = { r50: 50, medians: [1, 0.5, 0.2, 0.05], counts: [9, 9, 9, 9], band: { inner: 0, outer: 2.3 }, poor: false }
-    expect(galaxyMetalLines(bands, false)).toEqual({ metals: bands })
-    expect(galaxyMetalLines(bands, true)).toEqual({ metals: bands, band: 'Rocky worlds likely: core to outer' })
+    expect(galaxyMetalLines(bands)).toEqual({ metals: bands, band: 'Rocky worlds likely: core to outer' })
     const poor: MetalBands = { ...bands, medians: [0.01, 0.01, 0.01, 0.01], band: null, poor: true }
-    expect(galaxyMetalLines(poor, false).band).toBeUndefined()
-    expect(galaxyMetalLines(poor, true).band).toBe('Too metal-poor for rocky worlds yet')
-    expect(ghzRingOf(bands, 10, 20, 0, false)).toBeUndefined()
-    const ring = ghzRingOf(bands, 10, 20, 0, true)
+    expect(galaxyMetalLines(poor).band).toBe('Too metal-poor for rocky worlds yet')
+    const ring = ghzRingOf(bands, 10, 20, 0)
     expect(ring).toMatchObject({ x: 10, y: 20, inner: 0, period: 0 })
     expect(ring?.outer).toBeCloseTo(115, 9)
-    expect(ghzRingOf(poor, 10, 20, 0, true)).toBeUndefined()
-    expect(ghzRingOf(null, 10, 20, 0, true)).toBeUndefined()
+    expect(ghzRingOf(poor, 10, 20, 0)).toBeUndefined()
+    expect(ghzRingOf(null, 10, 20, 0)).toBeUndefined()
   })
 })
 
@@ -206,7 +198,7 @@ describe('the strip keeps calm between tracker passes', () => {
 })
 
 function richFrame(z: number): MetalFrame {
-  return { time: 100, count: 2, id: new Uint32Array([5, 6]), kind: new Uint8Array([Kind.Dust, Kind.Star]), x: new Float64Array([0, 1]), y: new Float64Array([0, 2]), z: new Float32Array([3, z]) }
+  return { time: 100, count: 2, id: new Uint32Array([5, 6]), kind: new Uint8Array([Kind.Dust, Kind.Star]), x: new Float64Array([0, 1]), y: new Float64Array([0, 2]), z: new Float32Array([3, z]), sysForming: new Uint16Array([0, 0xff00]) }
 }
 
 describe('the first metal-rich star', () => {
@@ -215,16 +207,16 @@ describe('the first metal-rich star', () => {
   test('the Story gets one pinned first, and a resumed log does not get a second', () => {
     const log = new FeedLog()
     const firsts = new MetalFirsts(log)
-    expect(firsts.observe(richFrame(1.5), 0, world)).toBe(false)
-    expect(firsts.observe(richFrame(2.4), 2000, world)).toBe(true)
+    expect(firsts.observe(richFrame(1.5), 0, world, 7)).toBe(false)
+    expect(firsts.observe(richFrame(2.4), 2000, world, 7)).toBe(true)
     const pinned = log.entries.filter((e) => e.pin === 'metalRich')
     expect(pinned).toHaveLength(1)
     expect(pinned[0].pinned).toBe(true)
     expect(pinned[0].text).toBe('The first metal-rich star · Star 6')
-    expect(firsts.observe(richFrame(3), 4000, world)).toBe(false)
+    expect(firsts.observe(richFrame(3), 4000, world, 7)).toBe(false)
     const resumed = new FeedLog()
     resumed.importState(log.exportState())
-    expect(new MetalFirsts(resumed).observe(richFrame(3), 0, world)).toBe(false)
+    expect(new MetalFirsts(resumed).observe(richFrame(3), 0, world, 7)).toBe(false)
     expect(resumed.entries.filter((e) => e.pin === 'metalRich')).toHaveLength(1)
   })
 })

@@ -6,14 +6,12 @@ import { GAME_SIM } from '../src/config'
 import { bodyTotal, ledgerTotal, madeTotal, metalLedger, METALS_ID, type MetalLedger } from '../src/features/metals'
 import { Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
-import { optionsAtRules, universeKey, type SaveRecord, type UniverseOptions } from '../src/save/format'
-import { configUniverseDefaults, optionsFromSearch } from '../src/save/boot'
+import { optionsAtRules, universeKey, type SaveRecord } from '../src/save/format'
 import { isOlderUniverse, upgradeRecord } from '../src/save/migrate'
 import { createGameRegion, openSimHost, SimHost } from '../src/worker/simHost'
 
 const TIMEOUT = 300_000
 const AUDIT_SECONDS = 300
-const NEUTRAL_SECONDS = 120
 const SAVE_STEP = 1800
 const RESUME_STEP = 2400
 const OLD_FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
@@ -56,22 +54,6 @@ describe('the metals tracer', () => {
     expect(gasMetal).toBeGreaterThan(0)
   }, TIMEOUT)
 
-  test('?metals=off and the default give the same body state at 120 s (seed 2)', () => {
-    const on = createGameRegion(2, {})
-    const off = createGameRegion(2, { metals: 'off' })
-    on.enqueue({ type: 'bang' })
-    off.enqueue({ type: 'bang' })
-    const total = stepsFor(NEUTRAL_SECONDS)
-    for (let s = 0; s < total; s++) {
-      on.step()
-      off.step()
-    }
-    expect(Object.hasOwn(on.featureState, METALS_ID)).toBe(true)
-    expect(Object.hasOwn(off.featureState, METALS_ID)).toBe(false)
-    expect(madeTotal(metalLedger(on))).toBeGreaterThan(0)
-    expect(bodyStateHash(on.bodies)).toBe(bodyStateHash(off.bodies))
-  }, TIMEOUT)
-
   test('save and resume keep the metal column and the metals ledger exactly', () => {
     const live = new SimHost({ seed: 2, threads: 0 })
     live.handle({ type: 'command', command: { type: 'bang' } })
@@ -99,12 +81,12 @@ describe('the metals tracer', () => {
     expect(bodyStateHash(resumed.region.bodies)).toBe(bodyStateHash(live.region.bodies))
   }, TIMEOUT)
 
-  test('an old save loads with metal 0 and a fresh ledger, and keeps its key under the tracer', () => {
+  test('an old save loads with metal 0 and a fresh ledger, and keeps its key', () => {
     const record = deserialize(gunzipSync(readFileSync(OLD_FIXTURE))) as SaveRecord
     const upgraded = upgradeRecord(record).record
-    expect(upgraded.options.metals).toBe('trace')
+    expect('metals' in upgraded.options).toBe(false)
     expect(universeKey(record.seed, optionsAtRules(record.options, record.rules))).toBe(record.key)
-    const opened = openSimHost({ seed: record.seed, threads: 0, metals: upgraded.options.metals, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
+    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
     expect(opened.ok).toBe(true)
     if (!opened.ok) {
       return
@@ -118,16 +100,4 @@ describe('the metals tracer', () => {
     }
     expect(Math.abs(bodyTotal(host.region) + ledgerTotal(host.region) - madeTotal(metalLedger(host.region)))).toBeLessThan(1e-9)
   }, TIMEOUT)
-
-  test('the switch: the default is trace and keeps the key, ?metals=off changes it', () => {
-    const defaults = configUniverseDefaults()
-    expect(defaults.metals).toBe('trace')
-    const plain: UniverseOptions = optionsFromSearch('', defaults)
-    const off: UniverseOptions = optionsFromSearch('?metals=off', defaults)
-    const { metals: _omitted, ...missing } = plain
-    expect(plain.metals).toBe('trace')
-    expect(off.metals).toBe('off')
-    expect(universeKey(1, plain)).toBe(universeKey(1, missing as UniverseOptions))
-    expect(universeKey(1, off)).not.toBe(universeKey(1, plain))
-  })
 })

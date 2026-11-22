@@ -3,11 +3,9 @@ import { GAME_SIM, LIMITS } from '../src/config'
 import { Region } from '../src/engine/region'
 import { dustCapFeature, type DustCapState } from '../src/features/dustCap'
 import { METALS, metalsFeature } from '../src/features/metals'
-import { METALS_PLANETS_ID, noteStarBorn, planetSystemsFeature, recordOf, SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
+import { noteStarBorn, planetSystemsFeature, recordOf, SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
-import { configUniverseDefaults, optionsFromSearch } from '../src/save/boot'
-import { universeKey } from '../src/save/format'
 import { Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { barrenMask, formsWith, isGiant } from '../src/systems/formation'
@@ -68,21 +66,9 @@ describe('formsWith, the metal rule for planet slots', () => {
   })
 })
 
-describe('the ?metals=planets switch', () => {
-  test('it parses, implies the tracer, changes the universe key, and is off under cosmos=0', () => {
-    const defaults = configUniverseDefaults()
-    const planets = optionsFromSearch('?metals=planets', defaults)
-    expect(planets.metals).toBe('planets')
-    expect(universeKey(1, planets)).not.toBe(universeKey(1, optionsFromSearch('', defaults)))
-    const on = createGameRegion(1, { metals: 'planets' })
-    expect(on.featureState[METALS_PLANETS_ID]).toBe(true)
-    expect(on.installed.includes('metals')).toBe(true)
-    expect(Object.hasOwn(createGameRegion(1, {}).featureState, METALS_PLANETS_ID)).toBe(false)
-    expect(Object.hasOwn(createGameRegion(1, { metals: 'planets', cosmos: false }).featureState, METALS_PLANETS_ID)).toBe(false)
-  })
-
+describe('the metal rule in the sim', () => {
   test('early stars are born barren: the slots go to never and hidden, and the frame carries them', () => {
-    const region = createGameRegion(1, { metals: 'planets' })
+    const region = createGameRegion(1, {})
     region.enqueue({ type: 'bang' })
     const steps = Math.round(420 / GAME_SIM.dt)
     for (let s = 0; s < steps; s++) {
@@ -118,24 +104,14 @@ describe('the ?metals=planets switch', () => {
     expect(checked).toBeGreaterThan(0)
   }, TIMEOUT)
 
-  test('with the switch off no record gains bornZ or barren', () => {
-    const region = createGameRegion(1, {})
-    region.enqueue({ type: 'bang' })
-    for (let s = 0; s < Math.round(420 / GAME_SIM.dt); s++) {
-      region.step()
-    }
-    expect(records(region).length).toBeGreaterThan(10)
-    expect(records(region).every(([, r]) => r.bornZ === undefined && r.barren === undefined)).toBe(true)
-  }, TIMEOUT)
-
-  test('save and resume under ?metals=planets keep bornZ, barren and the body state', () => {
-    const live = new SimHost({ seed: 2, threads: 0, metals: 'planets' })
+  test('save and resume keep bornZ, barren and the body state', () => {
+    const live = new SimHost({ seed: 2, threads: 0 })
     live.handle({ type: 'command', command: { type: 'bang' } })
     while (live.region.steps < 12_000) {
       live.region.step()
     }
     const save = structuredClone(live.takeSave(0))
-    const resumed = new SimHost({ seed: 2, threads: 0, metals: 'planets', resume: { snapshot: save.snapshot, host: save.host } })
+    const resumed = new SimHost({ seed: 2, threads: 0, resume: { snapshot: save.snapshot, host: save.host } })
     expect(records(resumed.region)).toEqual(records(live.region))
     expect(records(live.region).some(([, r]) => (r.barren ?? 0) !== 0)).toBe(true)
     while (live.region.steps < 13_200) {
@@ -151,7 +127,6 @@ describe('the ?metals=planets switch', () => {
   test('a white dwarf heir keeps its star\'s bornZ and barren', () => {
     const region = new Region(SEED, GAME_SIM).install(dustCapFeature).install(stellarEvolutionFeature).install(planetSystemsFeature).install(metalsFeature)
     region.state<DustCapState>('dustCap', () => ({ cap: 0, maxCap: LIMITS.maxDust, collisions: 0 })).cap = 1000
-    region.featureState[METALS_PLANETS_ID] = true
     const id = region.addBody({ kind: Kind.Star, x: 0, y: 0, vx: 0, vy: 0, mass: 12 })
     region.bodies.metal[region.bodies.indexOf(id)] = 0.002 * 12 * METALS.solar
     noteStarBorn(region, id)
@@ -191,7 +166,7 @@ describe('the page side of barren systems', () => {
     expect(barrenLine(0.5, planets, 0)).toBeUndefined()
   })
 
-  test('the first rocky world reaches the Story only under the switch, and a never-formed rocky slot does not count', () => {
+  test('the first rocky world reaches the Story, and a never-formed rocky slot does not count', () => {
     let sysId = 1
     let rocky = -1
     for (; sysId < 500; sysId++) {
@@ -206,8 +181,6 @@ describe('the page side of barren systems', () => {
     expect(firstRockyWorld(frame(rockyBits), SEED)).toBeNull()
     expect(firstRockyWorld(frame(0), SEED)?.planetIndex).toBe(spec.planets[rocky].index)
     const world = { designation: (id: number) => `Star ${id}`, planetName: (id: number, k: number) => `World ${id}-${k}` }
-    const off = new FeedLog()
-    expect(new MetalFirsts(off).observe(frame(0), 0, world, null)).toBe(false)
     const on = new FeedLog()
     expect(new MetalFirsts(on).observe(frame(0), 0, world, SEED)).toBe(true)
     const entry = on.entries.find((e) => e.pin === 'rockyWorld')

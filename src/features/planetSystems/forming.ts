@@ -3,13 +3,7 @@ import { FORMATION_MAX, formsAt } from '../../systems/formation'
 import type { PlanetSpec } from '../../systems/types'
 import type { SystemRecord } from './types'
 
-export const PLANETS_FORMING_ID = 'planetsForming'
-
-export function formingOn(region: Region): boolean {
-  return region.featureState[PLANETS_FORMING_ID] === true
-}
-
-/* A slot is forming while its host is younger than the slot's formation delay. A record without bornAt, such as one written with the switch off or before it existed, is fully formed. */
+/* A slot is forming while its host is younger than the slot's formation delay. A record without bornAt, one carried over from a save written before planets formed in real time, is fully formed. */
 export function isForming(region: Region, record: SystemRecord, planet: PlanetSpec): boolean {
   if (record.bornAt === undefined) {
     return false

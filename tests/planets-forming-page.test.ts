@@ -158,26 +158,18 @@ describe('the card for a young star', () => {
   const { id, spec } = systemWith(4)
   const giantFirst = spec.planets.find((p) => p.composition === 'gasGiant' || p.composition === 'iceGiant') ?? spec.planets[0]
 
-  function lookupFor(frame: FrameData, planetsForming: boolean): WorldLookup {
-    return new WorldLookup({ seed: SEED, client: { latest: frame }, rogueCauses: { get: () => undefined }, planetsForming } as unknown as WorldLookupDeps)
+  function lookupFor(frame: FrameData): WorldLookup {
+    return new WorldLookup({ seed: SEED, client: { latest: frame }, rogueCauses: { get: () => undefined } } as unknown as WorldLookupDeps)
   }
 
   test('the strip marks forming slots, gives each a tooltip note and writes the history line', () => {
     const bits = spec.planets.reduce((all, p) => all | (1 << p.index), 0)
     const frame = frameWithStar(id, bits, 0.5)
-    const strip = lookupFor(frame, true).siblingStrip(frame, 0, spec, id, 0, 0)
+    const strip = lookupFor(frame).siblingStrip(frame, 0, spec, id, 0, 0)
     expect(strip.statuses?.every((status) => status === 'forming')).toBe(true)
     expect(strip.notes?.[0]).toMatch(/^Forming · about \d+ Myr to go$/)
     expect(strip.history).not.toContain('Born')
     expect(strip.history).toContain(' by ')
-  })
-
-  test('with the switch off the strip has no history line and no notes', () => {
-    const frame = frameWithStar(id, 0, 50)
-    const strip = lookupFor(frame, false).siblingStrip(frame, 0, spec, id, 0, 0)
-    expect(strip.history).toBeUndefined()
-    expect(strip.notes).toBeUndefined()
-    expect(strip.statuses?.every((status) => status === 'present')).toBe(true)
   })
 
   test('the summary names the forming slots instead of counting them as lost', () => {
@@ -203,7 +195,7 @@ describe('the card for a young star', () => {
     const word = never << 8
     const frame = frameWithStar(id, word, 0.5)
     expect(slotStatus(spec.planets[1], 1 << 1, 0, word)).toBe('never')
-    const strip = lookupFor(frame, true).siblingStrip(frame, 0, spec, id, 1 << 1, 0)
+    const strip = lookupFor(frame).siblingStrip(frame, 0, spec, id, 1 << 1, 0)
     expect(strip.planets.length).toBe(spec.planets.length - 1)
     expect(strip.planets.some((p) => p.index === 1)).toBe(false)
     expect(strip.statuses?.some((status) => status === 'stripped' || status === 'engulfed')).toBe(false)

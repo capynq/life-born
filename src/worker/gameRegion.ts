@@ -15,11 +15,11 @@ import { inflowFeature } from '../features/inflow'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
 import { QUASAR_ID } from '../features/blackHoleJets'
 import { GALAXY_A_ID } from '../features/galaxyA'
-import type { GalaxyModel, MetalsMode, PlanetsMode } from '../save/format'
+import type { GalaxyModel } from '../save/format'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { smbhFeature } from '../features/smbh'
 import { remnantLimitsFeature } from '../features/remnantLimits'
-import { METALS_PLANETS_ID, PLANETS_FORMING_ID, planetSystemsFeature } from '../features/planetSystems'
+import { planetSystemsFeature } from '../features/planetSystems'
 import { metalsFeature } from '../features/metals'
 import { stellarSpinFeature } from '../features/stellarSpin'
 import { Region } from '../engine/region'
@@ -39,8 +39,6 @@ export interface GameRegionOptions {
   cosmos?: boolean
   fate?: Fate
   galaxy?: GalaxyModel
-  planets?: PlanetsMode
-  metals?: MetalsMode
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -95,9 +93,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if (capOn) {
     features.push(...capFeatureSlot())
   }
-  if ((options.metals ?? 'trace') !== 'off') {
-    features.push(metalsFeature)
-  }
+  features.push(metalsFeature)
   features.push(stellarSpinFeature)
   for (const feature of features) {
     if (!off.has(feature.id)) {
@@ -113,12 +109,6 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   }
   if (cosmos && options.galaxy !== 'classic') {
     region.state(GALAXY_A_ID, () => true)
-  }
-  if (options.planets === 'forming') {
-    region.state(PLANETS_FORMING_ID, () => true)
-  }
-  if (options.metals === 'planets' && cosmos) {
-    region.state(METALS_PLANETS_ID, () => true)
   }
   return region
 }

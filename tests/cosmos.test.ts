@@ -26,7 +26,7 @@ const G = GAME_SIM.G
 const EPS = GAME_SIM.softening
 const STAR_EPS = Math.max(EPS, DISCS.softening)
 const LEGACY_KEY = '2.e27414f3'
-const TODAY_SEED1_3000 = '9efdcb269d73beb2'
+const TODAY_SEED1_3000 = '942576cc989f2010'
 
 function forces(b: Bodies): Float64Array[] {
   return [b.ax.slice(0, b.count), b.ay.slice(0, b.count)]

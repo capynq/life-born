@@ -4,12 +4,11 @@ import { Region } from '../src/engine/region'
 import { accretionFeature, ignite } from '../src/features/accretion'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
-import { formingBits, hideOrbits, isForming, NO_ROGUE, PLANETS_FORMING_ID, planetSystemsFeature, recordOf, retireSystem, SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
+import { formingBits, hideOrbits, isForming, planetSystemsFeature, recordOf, retireSystem, SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
+import { METALS } from '../src/features/metals'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
 import { Kind } from '../src/sim/bodies'
-import { universeKey, type UniverseOptions } from '../src/save/format'
-import { optionsFromSearch, configUniverseDefaults } from '../src/save/boot'
 import { FORMATION_MAX, formsAt, GIANT_WINDOW, ROCKY_WINDOW, isGiant } from '../src/systems/formation'
 import { systemOfStar } from '../src/systems/seed'
 import { allocateFrame, fillFrame } from '../src/worker/frameData'
@@ -21,16 +20,13 @@ afterEach(() => {
   Object.assign(STRIP, { scale: ORIGINAL_SCALE })
 })
 
-function regionWith(seed: number, forming: boolean): Region {
-  const region = new Region(seed, GAME_SIM).install(collisionsFeature).install(dustCapFeature).install(accretionFeature).install(stellarEvolutionFeature).install(planetSystemsFeature)
-  if (forming) {
-    region.state(PLANETS_FORMING_ID, () => true)
-  }
-  return region
+function regionWith(seed: number): Region {
+  return new Region(seed, GAME_SIM).install(collisionsFeature).install(dustCapFeature).install(accretionFeature).install(stellarEvolutionFeature).install(planetSystemsFeature)
 }
 
 function addBornStar(region: Region, x: number, y: number, mass: number): number {
   const id = region.addBody({ kind: Kind.Dust, x, y, mass })
+  region.bodies.metal[region.bodies.indexOf(id)] = mass * METALS.solar
   ignite(region, region.bodies.indexOf(id), 'pairs')
   return id
 }
@@ -99,20 +95,10 @@ describe('formsAt', () => {
   })
 })
 
-describe('the planets switch in the sim', () => {
-  test('switch off: no bornAt on the record and every frame bit is 0', () => {
-    const region = regionWith(seedWithPlanets(3), false)
-    const id = addBornStar(region, 0, 0, 12)
-    expect(recordOf(region, id)).toEqual({ sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE })
-    expect(Object.hasOwn(recordOf(region, id) as object, 'bornAt')).toBe(false)
-    const frame = allocateFrame(16)
-    fillFrame(region, frame)
-    expect(Array.from(frame.sysForming.subarray(0, frame.count)).every((bit) => bit === 0)).toBe(true)
-  })
-
-  test('switch on: bornAt is the region time and the frame holds a bit per forming slot', () => {
+describe('real-time planets in the sim', () => {
+  test('bornAt is the region time and the frame holds a bit per forming slot', () => {
     const seed = seedWithPlanets(3)
-    const region = regionWith(seed, true)
+    const region = regionWith(seed)
     stepFor(region, 5)
     const id = addBornStar(region, 0, 0, 12)
     const record = recordOf(region, id) as SystemRecord
@@ -127,7 +113,7 @@ describe('the planets switch in the sim', () => {
 
   test('a slot leaves the forming bits at its own time, and the column is 0 past the longest window', () => {
     const seed = seedWithPlanets(3)
-    const region = regionWith(seed, true)
+    const region = regionWith(seed)
     const id = addBornStar(region, 0, 0, 12)
     const record = recordOf(region, id) as SystemRecord
     const { planets } = systemOfStar(seed, id)
@@ -148,7 +134,7 @@ describe('the planets switch in the sim', () => {
 
   test('a lost slot is never reported as forming', () => {
     const seed = seedWithPlanets(3)
-    const region = regionWith(seed, true)
+    const region = regionWith(seed)
     const id = addBornStar(region, 0, 0, 12)
     const record = recordOf(region, id) as SystemRecord
     setRecord(region, id, { ...record, mask: 0b1 })
@@ -157,7 +143,7 @@ describe('the planets switch in the sim', () => {
 
   test('a close pass strips only the slots that have formed', () => {
     const seed = seedWithPlanets(3)
-    const region = regionWith(seed, true)
+    const region = regionWith(seed)
     Object.assign(STRIP, { scale: 1000 })
     const host = addBornStar(region, 0, 0, 12)
     const { planets } = systemOfStar(seed, host)
@@ -178,7 +164,7 @@ describe('the planets switch in the sim', () => {
 
   test('a white dwarf copy of the record keeps bornAt', () => {
     const seed = seedWithPlanets(2)
-    const region = regionWith(seed, true)
+    const region = regionWith(seed)
     const star = addBornStar(region, 0, 0, 5)
     const born = (recordOf(region, star) as SystemRecord).bornAt
     setFuel(region, star, 1)
@@ -193,7 +179,7 @@ describe('the planets switch in the sim', () => {
 
 describe('a slot lost while it is still forming never formed', () => {
   function bornWithAge(seed: number, age: number): { region: Region; id: number } {
-    const region = regionWith(seed, true)
+    const region = regionWith(seed)
     const id = addBornStar(region, 0, 0, 12)
     setRecord(region, id, { ...(recordOf(region, id) as SystemRecord), bornAt: region.time - age })
     return { region, id }
@@ -224,14 +210,6 @@ describe('a slot lost while it is still forming never formed', () => {
     expect(formingBits(region, record) >>> 8).toBe(0)
   })
 
-  test('with the switch off hiding orbits writes the record exactly as before', () => {
-    const seed = seedWithPlanets(3)
-    const region = regionWith(seed, false)
-    const id = addBornStar(region, 0, 0, 12)
-    hideOrbits(region, id, 0b110)
-    expect(recordOf(region, id)).toEqual({ sysId: id, mask: 0b110, cut: 0, rogueIdx: NO_ROGUE, hidden: 0b110 })
-  })
-
   test('a retired young star marks its forming slots never-formed and its formed ones lost', () => {
     const seed = seedWithPlanets(3)
     const { region, id } = bornWithAge(seed, 0)
@@ -244,7 +222,7 @@ describe('a slot lost while it is still forming never formed', () => {
 
   test('a white dwarf engulfing a young system marks the forming slots it reaches never-formed', () => {
     const seed = seedWithPlanets(4)
-    const region = regionWith(seed, true)
+    const region = regionWith(seed)
     const star = addBornStar(region, 0, 0, 5)
     const before = recordOf(region, star) as SystemRecord
     const { planets } = systemOfStar(seed, star)
@@ -265,7 +243,7 @@ describe('a slot lost while it is still forming never formed', () => {
 describe('release at death', () => {
   test('a young star that goes supernova releases only the slots that had formed', () => {
     const seed = seedWithPlanets(4)
-    const region = regionWith(seed, true)
+    const region = regionWith(seed)
     const id = addBornStar(region, 0, 0, 40)
     expect(id).toBe(1)
     const { planets } = systemOfStar(seed, id)
@@ -287,21 +265,7 @@ describe('release at death', () => {
   })
 })
 
-describe('the planets option', () => {
-  const OPTIONS: UniverseOptions = { ...configUniverseDefaults() }
-
-  test('a universe key ignores the option while it is ready and changes when it is forming', () => {
-    const key = universeKey(2, OPTIONS)
-    expect(universeKey(2, { ...OPTIONS, planets: 'ready' })).toBe(key)
-    expect(universeKey(2, { ...OPTIONS, planets: 'forming' })).not.toBe(key)
-  })
-
-  test('the URL parameter reads forming and leaves the options untouched otherwise', () => {
-    expect(optionsFromSearch('?seed=2', OPTIONS)).toEqual(OPTIONS)
-    expect(optionsFromSearch('?seed=2&planets=ready', OPTIONS)).toEqual(OPTIONS)
-    expect(optionsFromSearch('?seed=2&planets=forming', OPTIONS).planets).toBe('forming')
-  })
-
+describe('the forming frame column', () => {
   test('the frame carries the forming column in its transferables', () => {
     const frame = allocateFrame(8)
     expect(frameTransferables(frame).some((buffer) => buffer === (frame.sysForming.buffer as ArrayBuffer))).toBe(true)

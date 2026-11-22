@@ -240,7 +240,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => naming.bodyTitle(id),
       jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key), selectStar: (id) => selector.selectStar(id), release: () => { naming.rename('') }, releaseKey: (key) => { naming.releaseKey(key) } }) })
   const rogueCauses = new RogueCauses()
-  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, planetsForming: options.planets === 'forming' })
+  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
   restoreParts(plan, { onboarding, galaxyWatch, milestones, toastPolicy, rogueCauses })
@@ -423,7 +423,6 @@ function start(plan: BootPlan, env: StartEnv): void {
       systemLabels,
       habitability,
       worldCandidates,
-      metalsPlanets: options.metals === 'planets' && cosmos,
       nextHold,
       overlayPrefs,
       milestones,

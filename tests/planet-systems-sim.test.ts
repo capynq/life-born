@@ -16,10 +16,12 @@ import {
   type SystemRecord,
 } from '../src/features/planetSystems'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
+import { METALS } from '../src/features/metals'
 import { setFuel } from '../src/features/stellarFuel'
 import { Bodies, Flag, Kind } from '../src/sim/bodies'
 import { AutoGravity, TREE_THRESHOLD } from '../src/sim/autoGravity'
 import { engulfX, giantEngulfX } from '../src/systems'
+import { FORMATION_MAX } from '../src/systems/formation'
 import { generateSystem } from '../src/systems/generate'
 import { starSystemSeed, systemOfStar } from '../src/systems/seed'
 import type { PlanetSpec } from '../src/systems/types'
@@ -58,9 +60,14 @@ function seedWithPlanets(min: number): number {
   }
 }
 
-function addBornStar(region: Region, x: number, y: number, mass: number): number {
+function addBornStar(region: Region, x: number, y: number, mass: number, mature = true): number {
   const id = region.addBody({ kind: Kind.Dust, x, y, mass })
+  region.bodies.metal[region.bodies.indexOf(id)] = mass * METALS.solar
   ignite(region, region.bodies.indexOf(id), 'pairs')
+  const record = recordOf(region, id)
+  if (mature && record !== undefined) {
+    setRecord(region, id, { ...record, bornAt: region.time - FORMATION_MAX })
+  }
   return id
 }
 
@@ -131,8 +138,8 @@ function distance(region: Region, a: number, b: number): number {
 describe('planet systems: ids and inheritance', () => {
   test('a new star gets sysId equal to its own id, with no losses', () => {
     const region = regionWith(7)
-    const id = addBornStar(region, 0, 0, 12)
-    expect(recordOf(region, id)).toEqual({ sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE })
+    const id = addBornStar(region, 0, 0, 12, false)
+    expect(recordOf(region, id)).toEqual({ sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE, bornAt: region.time, bornZ: 1, barren: 0 })
   })
 
   test('a star-star merger gives the remnant the more massive participant system', () => {

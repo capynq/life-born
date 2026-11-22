@@ -4,7 +4,7 @@ import { bodyStateHash } from '../src/sim/stateHash'
 import { SimHost, type SimHostOptions } from '../src/worker/simHost'
 
 const GOLDEN_HASH = '2742290bec16d0e7'
-const PRE_FLIP_HASH = 'e003eb6200a067fe'
+const PRE_FLIP_HASH = 'cf60adff5c2ca88b'
 const OLD_WORLD_HASH = '65551a9e8475d5b2'
 const PRE_FLIP = { smbh: false, keepBirthMass: false, binaries: false, envelopeEscapes: false } as const
 

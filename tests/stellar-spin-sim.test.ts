@@ -7,7 +7,7 @@ import { HOLE_FEED_ID, holeFeed, spinOn } from '../src/features/stellarSpin'
 import { Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
 import type { SaveRecord } from '../src/save/format'
-import { isOlderUniverse, upgradeRecord } from '../src/save/migrate'
+import { isOlderUniverse } from '../src/save/migrate'
 import { createGameRegion, openSimHost, SimHost } from '../src/worker/simHost'
 
 const TIMEOUT = 600_000
@@ -85,8 +85,7 @@ describe('stellar spin in the sim (LB-77)', () => {
 
   test('an old save loads with rot 0, a fresh holeFeed, and spins its new stars', () => {
     const record = deserialize(gunzipSync(readFileSync(OLD_FIXTURE))) as SaveRecord
-    const upgraded = upgradeRecord(record).record
-    const opened = openSimHost({ seed: record.seed, threads: 0, metals: upgraded.options.metals, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
+    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
     expect(opened.ok).toBe(true)
     if (!opened.ok) {
       return

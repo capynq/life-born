@@ -16,7 +16,7 @@ import { bodyStateHash } from '../src/sim/stateHash'
 import { SimHost } from '../src/worker/simHost'
 import { novaThreshold } from '../src/systems/binary'
 
-const GOLDEN_HASH = 'e003eb6200a067fe'
+const GOLDEN_HASH = 'cf60adff5c2ca88b'
 const LONG = 60_000
 const TICK_S = 0.5
 const MDOT = 0.001

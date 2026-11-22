@@ -93,9 +93,9 @@ describe('the flip to galaxy A on resume', () => {
     const upgraded = upgradeRecord(savedWith(1, 'classic'))
     expect(upgraded.record.options.galaxy).toBe('a')
     expect(upgraded.record.key).toBe('2.ce27414f3')
-    expect(upgraded.record.rules).toBe(4)
-    expect(upgraded.record.options.metals).toBe('trace')
-    expect(upgraded.steps).toEqual([1, 2, 3])
+    expect(upgraded.record.rules).toBe(5)
+    expect('metals' in upgraded.record.options).toBe(false)
+    expect(upgraded.steps).toEqual([1, 2, 3, 4])
   })
 
   test('a pre-flip save with no rules field or no galaxy field also resumes as galaxy A', () => {
@@ -106,8 +106,28 @@ describe('the flip to galaxy A on resume', () => {
   test('a classic save made after the flip stays classic', () => {
     const upgraded = upgradeRecord(savedWith(2, 'classic'))
     expect(upgraded.record.options.galaxy).toBe('classic')
-    expect(upgraded.record.options.metals).toBe('trace')
+    expect('metals' in upgraded.record.options).toBe(false)
     expect(upgraded.record.key).toBe(universeKey(2, { ...upgraded.record.options, galaxy: undefined }))
-    expect(upgraded.steps).toEqual([2, 3])
+    expect(upgraded.steps).toEqual([2, 3, 4])
+  })
+})
+
+describe('the removed planets and metals options', () => {
+  test('a rules-4 save made with them drops the fields and takes the key of the options that remain', () => {
+    const base = configUniverseDefaults()
+    const options = { ...base, planets: 'forming', metals: 'planets' } as unknown as SaveRecord['options']
+    const legacyKey = '2.c00000000'
+    const record = { ...recordWithoutExtras(), seed: 2, options, key: legacyKey, rules: 4 } as SaveRecord
+    const upgraded = upgradeRecord(record).record
+    expect('planets' in upgraded.options || 'metals' in upgraded.options).toBe(false)
+    expect(upgraded.key).toBe(universeKey(2, base))
+    expect(upgraded.rules).toBe(5)
+  })
+
+  test('a default rules-4 save keeps its key', () => {
+    const base = configUniverseDefaults()
+    const options = { ...base, metals: 'trace' } as unknown as SaveRecord['options']
+    const record = { ...recordWithoutExtras(), seed: 2, options, key: universeKey(2, base), rules: 4 } as SaveRecord
+    expect(upgradeRecord(record).record.key).toBe(universeKey(2, base))
   })
 })

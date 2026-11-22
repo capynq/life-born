@@ -20,14 +20,14 @@ const PRE_FLIP = { smbh: false, keepBirthMass: false, binaries: false, envelopeE
 
 describe('halos-off golden universe, long run', () => {
   test('seed 2, bang at step 0, 300 sim-s (9,000 steps) pins the exact body state', () => {
-    expect(bodyHashAfter(2, SHORT_STEPS)).toBe('ce3fdfd8fccc515c')
+    expect(bodyHashAfter(2, SHORT_STEPS)).toBe('d3756da04c0e22ac')
   }, 60_000)
 
   test.skipIf(!LONG)('seed 1, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(1, LONG_STEPS)).toBe('c1d0694dca2fb521')
+    expect(bodyHashAfter(1, LONG_STEPS)).toBe('cfd8ea8670346e72')
   }, 300_000)
 
   test.skipIf(!LONG)('seed 2, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(2, LONG_STEPS)).toBe('b9e1dd83ef0125e7')
+    expect(bodyHashAfter(2, LONG_STEPS)).toBe('91bd6f6b524b93af')
   }, 300_000)
 })

@@ -21,8 +21,6 @@ const initKeys: Record<UniverseInitKey, true> = {
   galaxy: true,
   halos: true,
   keepBirthMass: true,
-  planets: true,
-  metals: true,
   quasar: true,
   scale: true,
   smbh: true,
@@ -44,8 +42,6 @@ const OPTIONS: UniverseOptions = {
   cosmos: false,
   fate: 'lambda',
   galaxy: 'classic',
-  planets: 'ready',
-  metals: 'trace',
 }
 
 function memoryStorage(): NameStorage & { raw: Map<string, string> } {
@@ -117,6 +113,6 @@ describe('save format and names store', () => {
   })
 
   test('the fingerprint is the two short goldens joined', () => {
-    expect(SIM_FINGERPRINT).toBe('181b544adb96a286.ce3fdfd8fccc515c')
+    expect(SIM_FINGERPRINT).toBe('8aaa01fba91ad467.d3756da04c0e22ac')
   })
 })

@@ -36,7 +36,6 @@ export interface WorldLookupDeps {
   names: Pick<NameBook, 'recordOfBody'>
   galaxies: Pick<GalaxyTracker, 'galaxyNameOfBody'>
   rogueCauses: Pick<RogueCauses, 'get'>
-  planetsForming?: boolean
 }
 
 /* Stateless reads of the world behind a body id: its system, host spec, light, planet state and the text the tooltips and the Your Stars rows show. Every member is an arrow property so a caller may hold it bare. */
@@ -92,10 +91,8 @@ export class WorldLookup {
     if (forming !== 0) {
       strip.notes = host.planets.map((p) => formingNote(this.d.seed, sysId, p, frame.age[index]))
     }
-    if (this.d.planetsForming === true) {
-      const lost = conditions.filter((condition) => condition === 'stripped' || condition === 'engulfed').length
-      strip.history = systemHistory({ worldSeed: this.d.seed, sysId, planets: host.planets, lost })
-    }
+    const lost = conditions.filter((condition) => condition === 'stripped' || condition === 'engulfed').length
+    strip.history = systemHistory({ worldSeed: this.d.seed, sysId, planets: host.planets, lost })
     return strip
   }
 
