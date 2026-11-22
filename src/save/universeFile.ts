@@ -26,15 +26,9 @@ function checkOptions(value: unknown): UniverseOptions {
     fail('the universe options are missing')
   }
   const numbers: string[] = ['scale', 'voidContrast']
-  const bools: string[] = ['keepBirthMass', 'envelopeEscapes']
   for (const key of numbers) {
     if (typeof value[key] !== 'number' || !Number.isFinite(value[key])) {
       fail(`universe option ${key} is not a number`)
-    }
-  }
-  for (const key of bools) {
-    if (typeof value[key] !== 'boolean') {
-      fail(`universe option ${key} is not on or off`)
     }
   }
   if (value.spin !== null && (typeof value.spin !== 'number' || !Number.isFinite(value.spin))) {

@@ -34,8 +34,6 @@ export function isSettledDust(bodies: Bodies, index: number): boolean {
   return bodies.kind[index] === Kind.Dust && bodies.age[index] >= ACCRETION.freshAge
 }
 
-export const STAR_GROWTH_ID = 'starGrowth'
-
 export function impactSource(bodies: Bodies, victim: number): ImpactSource | undefined {
   const victimKind = bodies.kind[victim]
   if (victimKind === Kind.Comet) {
@@ -56,12 +54,12 @@ export function growthHeld(region: Region, keep: number, victim: number): boolea
   if (victimKind !== Kind.Dust && victimKind !== Kind.Comet && victimKind !== Kind.Planet) {
     return false
   }
-  if (Object.hasOwn(region.featureState, STAR_GROWTH_ID) && impactSource(bodies, victim) !== undefined) {
+  if (impactSource(bodies, victim) !== undefined) {
     return false
   }
   const keepKind = bodies.kind[keep]
   if (keepKind === Kind.Star) {
-    return Object.hasOwn(region.featureState, STAR_GROWTH_ID) && bodies.age[keep] > STAR_GROWTH.protostarAge
+    return bodies.age[keep] > STAR_GROWTH.protostarAge
   }
   if (keepKind === Kind.WhiteDwarf || keepKind === Kind.NeutronStar) {
     return !GALAXY_A.compactAccretes

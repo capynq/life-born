@@ -85,7 +85,7 @@ describe('a valid seed never offers another universe', () => {
 const OLD_KEY = '2.ce27414f3'
 
 function oldOptions(extra: Record<string, unknown> = {}): SaveRecord['options'] {
-  return { ...configUniverseDefaults(), binaries: true, halos: false, smbh: true, bhRule: 'vent', quasar: false, cosmos: true, galaxy: 'classic', ...extra } as unknown as SaveRecord['options']
+  return { ...configUniverseDefaults(), keepBirthMass: true, envelopeEscapes: true, binaries: true, halos: false, smbh: true, bhRule: 'vent', quasar: false, cosmos: true, galaxy: 'classic', ...extra } as unknown as SaveRecord['options']
 }
 
 function oldSave(rules: number | undefined, options: SaveRecord['options'], key = OLD_KEY): SaveRecord {
@@ -97,7 +97,7 @@ function keysOf(options: SaveRecord['options']): string[] {
 }
 
 describe('saves written while the switches existed', () => {
-  const REMAINING = ['envelopeEscapes', 'fate', 'keepBirthMass', 'scale', 'spin', 'voidContrast']
+  const REMAINING = ['fate', 'scale', 'spin', 'voidContrast']
 
   test('a pre-flip classic save resumes under its old key with only the options that remain', () => {
     for (const rules of [undefined, 1, 2, 3, 4, 5]) {
@@ -122,6 +122,27 @@ describe('saves written while the switches existed', () => {
         expect(upgraded.key).toBe(universeKey(2, base))
       }
     }
+  })
+
+  test('a save made with birth mass dropped or envelope escapes off takes the key of the options that remain', () => {
+    const base = configUniverseDefaults()
+    for (const rules of [4, 5, 6, 7]) {
+      for (const extra of [{ keepBirthMass: false }, { envelopeEscapes: false }]) {
+        const upgraded = upgradeRecord(oldSave(rules, oldOptions(extra), '2.c00000000')).record
+        expect(keysOf(upgraded.options)).toEqual(REMAINING)
+        expect(upgraded.key).toBe(universeKey(2, base))
+      }
+    }
+  })
+
+  test('a rules-7 save drops the two switches from its options and its feature state and keeps its key', () => {
+    const record = oldSave(7, oldOptions())
+    record.snapshot = { featureState: { starGrowth: true, envelopeEscapes: false, envelopeLedger: { deaths: 1 } } } as unknown as SaveRecord['snapshot']
+    const upgraded = upgradeRecord(record)
+    expect(upgraded.steps).toEqual([7])
+    expect(keysOf(upgraded.record.options)).toEqual(REMAINING)
+    expect(upgraded.record.key).toBe(OLD_KEY)
+    expect(upgraded.record.snapshot.featureState).toEqual({ envelopeLedger: { deaths: 1 } })
   })
 
   test('a default save keeps its stored key', () => {

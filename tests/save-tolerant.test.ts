@@ -75,7 +75,7 @@ describe('an old save made by base f4c5694', () => {
       expect((record.options as unknown as { galaxy: string }).galaxy).toBe('classic')
       const upgraded = upgradeRecord(record)
       expect(upgraded.record.rules).toBe(RULES_VERSION)
-      expect(Object.keys(upgraded.record.options).sort()).toEqual(['envelopeEscapes', 'fate', 'keepBirthMass', 'scale', 'spin', 'voidContrast'])
+      expect(Object.keys(upgraded.record.options).sort()).toEqual(['fate', 'scale', 'spin', 'voidContrast'])
       expect(upgraded.record.key).toBe(record.key)
       expect(isOlderUniverse({ fingerprint: 'an-older-build', rules: RULES_VERSION })).toBe(true)
     }
@@ -109,22 +109,22 @@ describe('a real rules change, rehearsed', () => {
 describe('a construction-time feature state key that the save lacks', () => {
   test('a tolerant restore keeps the fresh key, reports it, and runs 1000 steps', () => {
     const save = savedUniverse(300)
-    expect(Object.hasOwn(save.snapshot.featureState, 'starGrowth')).toBe(true)
+    expect(Object.hasOwn(save.snapshot.featureState, 'dustCap')).toBe(true)
     const fresh = new SimHost({ seed: 2, threads: 0 })
-    delete save.snapshot.featureState.starGrowth
+    delete save.snapshot.featureState.dustCap
     const host = new SimHost({ seed: 2, threads: 0, resume: { ...save, tolerant: true } })
-    expect(Object.hasOwn(host.region.featureState, 'starGrowth')).toBe(true)
-    expect(host.region.featureState.starGrowth).toEqual(fresh.region.featureState.starGrowth)
-    expect(host.migrated!.missingFeatureState).toEqual(['starGrowth'])
+    expect(Object.hasOwn(host.region.featureState, 'dustCap')).toBe(true)
+    expect(host.region.featureState.dustCap).toEqual(fresh.region.featureState.dustCap)
+    expect(host.migrated!.missingFeatureState).toEqual(['dustCap'])
     stepsOf(host, FIXTURE_STEPS)
     expect(host.region.steps).toBeGreaterThan(300)
   }, TIMEOUT)
 
   test('a strict restore of the same save still leaves the key out', () => {
     const save = savedUniverse(300)
-    delete save.snapshot.featureState.starGrowth
+    delete save.snapshot.featureState.dustCap
     const host = new SimHost({ seed: 2, threads: 0, resume: save })
-    expect(Object.hasOwn(host.region.featureState, 'starGrowth')).toBe(false)
+    expect(Object.hasOwn(host.region.featureState, 'dustCap')).toBe(false)
     expect(host.migrated).toBeNull()
     stepsOf(host, FIXTURE_STEPS)
     expect(host.region.steps).toBeGreaterThan(300)

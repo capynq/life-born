@@ -13,9 +13,7 @@ type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false
 const coversInit: Same<keyof UniverseOptions, UniverseInitKey> = true
 
 const initKeys: Record<UniverseInitKey, true> = {
-  envelopeEscapes: true,
   fate: true,
-  keepBirthMass: true,
   scale: true,
   spin: true,
   voidContrast: true,
@@ -24,8 +22,6 @@ const initKeys: Record<UniverseInitKey, true> = {
 const OPTIONS: UniverseOptions = {
   scale: 1,
   voidContrast: 0.5,
-  keepBirthMass: true,
-  envelopeEscapes: true,
   spin: null,
   fate: 'lambda',
 }
@@ -88,7 +84,7 @@ describe('save format and names store', () => {
     const withThreads = { ...OPTIONS, threads: 8 } as UniverseOptions
     expect(universeKey(2, withThreads)).toBe(key)
     expect(universeKey(3, OPTIONS)).not.toBe(key)
-    expect(universeKey(2, { ...OPTIONS, envelopeEscapes: false })).not.toBe(key)
+    expect(universeKey(2, { ...OPTIONS, spin: 3 })).not.toBe(key)
   })
 
   test('UniverseOptions covers every universe-changing init field', () => {

@@ -10,8 +10,6 @@ const KEYS: [string, number, string][] = [
   ['?seed=2&fate=freeze', 2, '2.c87060e1d'],
   ['?seed=2&fate=rip', 2, '2.ce44c3524'],
   ['?seed=7&world=1.5&voids=0.1', 7, '7.ce23a772e'],
-  ['?seed=2&birthmass=0', 2, '2.ca8aed0f3'],
-  ['?seed=2&envelope=0', 2, '2.ca28502af'],
   ['?seed=2&spin=3', 2, '2.ca26e9691'],
 ]
 

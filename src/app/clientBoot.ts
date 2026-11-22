@@ -11,8 +11,6 @@ export function startClient(seed: number, options: UniverseOptions, plan: BootPl
     world: { scale: options.scale, voidContrast: options.voidContrast },
     threads: parseThreads(location.search, maxHelperCount()),
     spin: options.spin ?? undefined,
-    keepBirthMass: options.keepBirthMass,
-    envelopeEscapes: options.envelopeEscapes,
     fate: options.fate,
     resume: plan.kind === 'resume' ? { snapshot: plan.record.snapshot, host: plan.record.host, tolerant: plan.tolerant } : undefined,
     autosaveMs,

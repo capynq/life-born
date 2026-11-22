@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Region } from '../src/engine/region'
-import { accretionFeature, STAR_GROWTH_ID } from '../src/features/accretion'
+import { accretionFeature } from '../src/features/accretion'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
 import { isRockyDust } from '../src/features/rockyDust'
@@ -29,7 +29,6 @@ function addVictim(region: Region, kind: Kind, rocky: boolean | null, x: number,
 
 function oldStarWithVictim(kind: Kind, rocky: boolean | null): { region: Region; victimId: number } {
   const region = pairRegion()
-  region.state(STAR_GROWTH_ID, () => true)
   const starId = region.addBody({ kind: Kind.Star, x: 0, y: 0, mass: 20 })
   const reach = region.bodies.radius[region.bodies.indexOf(starId)]
   const victimId = addVictim(region, kind, rocky, 0.8 * reach, -2)
@@ -37,7 +36,7 @@ function oldStarWithVictim(kind: Kind, rocky: boolean | null): { region: Region;
   return { region, victimId }
 }
 
-describe('impact feed with birth mass kept', () => {
+describe('impact feed', () => {
   test('an old star absorbs a comet', () => {
     const { region, victimId } = oldStarWithVictim(Kind.Comet, null)
     region.step()
@@ -68,19 +67,6 @@ describe('impact feed with birth mass kept', () => {
     expect(region.bodies.indexOf(victimId)).toBeGreaterThanOrEqual(0)
     expect(region.bodies.mass[0]).toBe(20)
     expect(starLedger(region).impactFeed.rockyDust.count).toBe(0)
-  })
-})
-
-describe('impact feed with the switch off', () => {
-  test('an old star still absorbs a comet and a plain dust parcel, as before', () => {
-    const region = pairRegion()
-    const starId = region.addBody({ kind: Kind.Star, x: 0, y: 0, mass: 20 })
-    const reach = region.bodies.radius[region.bodies.indexOf(starId)]
-    addVictim(region, Kind.Comet, null, 0.8 * reach, -2)
-    region.bodies.age[region.bodies.indexOf(starId)] = 40
-    region.step()
-    expect(region.bodies.count).toBe(1)
-    expect(region.bodies.mass[0]).toBe(21)
   })
 })
 

@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { GAME_SIM, LIMITS, STELLAR } from '../src/config'
+import { describe, expect, test } from 'bun:test'
+import { GAME_SIM, LIMITS } from '../src/config'
 import { Region } from '../src/engine/region'
 import { accretionFeature } from '../src/features/accretion'
 import { collisionsFeature } from '../src/features/collisions'
@@ -88,14 +88,6 @@ function envelopeOf(region: Region, remnantId: number): { mass: number; beyondFi
 
 describe('envelope escape', () => {
   noWindHooks()
-
-  const original = STELLAR.envelopeEscapes
-  beforeAll(() => {
-    Object.assign(STELLAR, { envelopeEscapes: true })
-  })
-  afterAll(() => {
-    Object.assign(STELLAR, { envelopeEscapes: original })
-  })
 
   test.each([
     ['white dwarf', 30],

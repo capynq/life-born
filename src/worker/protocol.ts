@@ -96,7 +96,7 @@ export interface WorkerSave {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; keepBirthMass?: boolean; envelopeEscapes?: boolean; fate?: Fate; resume?: ResumeState; autosaveMs?: number }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; fate?: Fate; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }

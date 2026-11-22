@@ -33,7 +33,7 @@ describe('save boot offers', () => {
     expect(saveOffer('?seed=7', index, DEFAULTS)).toEqual(seven)
     expect(saveOffer('?seed=3', index, DEFAULTS)).toBeNull()
     expect(saveOffer('?seed=2', index, DEFAULTS)).toEqual(two)
-    expect(saveOffer('?seed=2&birthmass=' + (DEFAULTS.keepBirthMass ? '0' : '1'), index, DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&spin=3', index, DEFAULTS)).toBeNull()
   })
 
   test('labs, autobang and resume=0 never offer', () => {
@@ -52,11 +52,11 @@ describe('save boot offers', () => {
   })
 
   test('an explicit seed still finds a save made under older default options', () => {
-    const olderDefaults: UniverseOptions = { ...DEFAULTS, keepBirthMass: !DEFAULTS.keepBirthMass }
+    const olderDefaults: UniverseOptions = { ...DEFAULTS, spin: 3 }
     const older = entryFor(2, 5, olderDefaults)
     expect(saveOffer('?seed=2', [older], DEFAULTS)).toEqual(older)
-    expect(saveOffer('?seed=2&birthmass=' + (olderDefaults.keepBirthMass ? '1' : '0'), [older], DEFAULTS)).toEqual(older)
-    expect(saveOffer('?seed=2&birthmass=' + (DEFAULTS.keepBirthMass ? '1' : '0'), [older], DEFAULTS)).toBeNull()
+    expect(saveOffer('?seed=2&spin=3', [older], DEFAULTS)).toEqual(older)
+    expect(saveOffer('?seed=2&spin=5', [older], DEFAULTS)).toBeNull()
   })
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { STAR_GROWTH } from '../src/config'
 import { Region } from '../src/engine/region'
-import { accretionFeature, STAR_GROWTH_ID } from '../src/features/accretion'
+import { accretionFeature } from '../src/features/accretion'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
 import { Kind } from '../src/sim/bodies'
@@ -28,10 +28,9 @@ function crossing(region: Region, hostKind: Kind, hostMass: number, hostAge: num
   region.bodies.age[1] = 5
 }
 
-describe('star growth switch', () => {
-  test('an old star refuses dust when birth mass is kept: both survive, mass unchanged', () => {
+describe('star growth', () => {
+  test('an old star refuses dust: both survive, mass unchanged', () => {
     const region = pairRegion()
-    region.state(STAR_GROWTH_ID, () => true)
     crossing(region, Kind.Star, 20, 40)
     withConfig({ protostarAge: 30 }, () => {
       region.step()
@@ -43,21 +42,12 @@ describe('star growth switch', () => {
     expect(region.bodies.mass[1]).toBe(1)
   })
 
-  test('a protostar still absorbs dust when birth mass is kept', () => {
+  test('a protostar still absorbs dust', () => {
     const region = pairRegion()
-    region.state(STAR_GROWTH_ID, () => true)
     crossing(region, Kind.Star, 20, 2)
     region.step()
     expect(region.bodies.count).toBe(1)
     expect(region.bodies.kind[0]).toBe(Kind.Star)
-    expect(region.bodies.mass[0]).toBe(21)
-  })
-
-  test('with the switch off an old star still absorbs dust, as before', () => {
-    const region = pairRegion()
-    crossing(region, Kind.Star, 20, 40)
-    region.step()
-    expect(region.bodies.count).toBe(1)
     expect(region.bodies.mass[0]).toBe(21)
   })
 

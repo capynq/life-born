@@ -79,22 +79,6 @@ export function parseSpin(search: string): number | undefined {
   return parseCount(search, 'spin')
 }
 
-export function parseBirthMass(search: string): boolean | undefined {
-  const raw = new URLSearchParams(search).get('birthmass')
-  if (raw === null || raw.trim() === '') {
-    return undefined
-  }
-  return raw !== '0' && raw !== 'false'
-}
-
-export function parseEnvelope(search: string): boolean | undefined {
-  const raw = new URLSearchParams(search).get('envelope')
-  if (raw === null || raw.trim() === '') {
-    return undefined
-  }
-  return raw !== '0' && raw !== 'false'
-}
-
 export function parseFate(search: string): Fate | undefined {
   const raw = new URLSearchParams(search).get('fate')
   return raw === 'lambda' || raw === 'freeze' || raw === 'crunch' || raw === 'rip' ? raw : undefined

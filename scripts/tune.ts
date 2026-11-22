@@ -164,7 +164,7 @@ console.log(
   `tune: cosmic bang, ${SIM_SECONDS}s per seed, dt ${GAME_SIM.dt.toFixed(4)}, dark-matter ${COSMOS.dmCount}, seeds ${SEEDS.join(',')}, disable [${DISABLE.join(',')}]`,
 )
 console.log(`knobs: ${knobSummary()}`)
-console.log(`star-growth keepBirthMass ${STAR_GROWTH.keepBirthMass ? 'on' : 'off'} protostarAge ${STAR_GROWTH.protostarAge} rockyShare ${STAR_GROWTH.rockyShare}`)
+console.log(`star-growth protostarAge ${STAR_GROWTH.protostarAge} rockyShare ${STAR_GROWTH.rockyShare}`)
 for (const seed of SEEDS) {
   const result = runSeed(seed)
   results.push(result)
@@ -293,7 +293,6 @@ console.log(
 const growthRows = results.map(growthMetrics)
 console.log(
   `growth-json ${JSON.stringify({
-    keepBirthMass: STAR_GROWTH.keepBirthMass,
     protostarAge: STAR_GROWTH.protostarAge,
     rockyShare: STAR_GROWTH.rockyShare,
     seeds: SEEDS,

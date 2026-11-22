@@ -1,5 +1,5 @@
 import { chromium } from 'playwright-core'
-import { ACCRETION, COOLING, DUST_CAP, GAME_SIM, PLANET_SYSTEMS, STAR_GROWTH, STELLAR, WORLD } from '../src/config'
+import { ACCRETION, COOLING, DUST_CAP, GAME_SIM, PLANET_SYSTEMS, STAR_GROWTH, WORLD } from '../src/config'
 import { formatCheckpointLine, formatProfile, runProfile } from '../src/bench/profileRun'
 import { applyMatterEnv } from './matterEnv'
 
@@ -35,12 +35,6 @@ if (process.env.PLANET_SYSTEMS === '0') {
   Object.assign(PLANET_SYSTEMS, { enabled: false })
 }
 override('PROTOSTAR_AGE', STAR_GROWTH, 'protostarAge')
-if (process.env.KEEP_BIRTH === '1' || process.env.KEEP_BIRTH === '0') {
-  Object.assign(STAR_GROWTH, { keepBirthMass: process.env.KEEP_BIRTH === '1' })
-}
-if (process.env.ENVELOPE_ESCAPES === '1' || process.env.ENVELOPE_ESCAPES === '0') {
-  Object.assign(STELLAR, { envelopeEscapes: process.env.ENVELOPE_ESCAPES === '1' })
-}
 if (useBun) {
   override('STAR_STICK', ACCRETION, 'starStick')
   override('COOL_HZ', COOLING, 'rateHz')

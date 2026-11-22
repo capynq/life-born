@@ -122,19 +122,13 @@ function depositOnto(region: Region, centre: number, amount: number, vx: number,
   return amount
 }
 
-export const ENVELOPE_ESCAPES_ID = 'envelopeEscapes'
-
-export function envelopeEscapesOn(region: Region): boolean {
-  return Object.hasOwn(region.featureState, ENVELOPE_ESCAPES_ID) ? region.featureState[ENVELOPE_ESCAPES_ID] === true : STELLAR.envelopeEscapes
-}
-
 function settleEnvelope(region: Region, centre: number, leftover: number, vx: number, vy: number, emitted: number, trace: Trace | null): number {
   const ledger = envelopeLedgerOf(region)
   ledger.deaths++
   if (emitted === 0 && leftover > 0) {
     ledger.zeroHeadroom++
   }
-  const deposited = envelopeEscapesOn(region) && leftover > 0 ? depositOnto(region, centre, leftover, vx, vy, trace) : 0
+  const deposited = leftover > 0 ? depositOnto(region, centre, leftover, vx, vy, trace) : 0
   const kept = leftover - deposited
   ledger.emitted += emitted
   ledger.deposited += deposited
@@ -148,9 +142,6 @@ function depositTaken(region: Region, settled: number): number {
 }
 
 function launchSpeed(region: Region, reach: number, dyingMass: number, speed: number): number {
-  if (!envelopeEscapesOn(region)) {
-    return speed
-  }
   return Math.max(speed, STELLAR.envelopeEscapeFactor * Math.sqrt((2 * region.config.G * dyingMass) / reach))
 }
 
@@ -189,7 +180,7 @@ function collapse(region: Region, id: number): void {
     launchSpeed(region, reach, mass, outcome.speed),
     reach,
     undefined,
-    envelopeEscapesOn(region),
+    true,
   )
   traceEjecta(region, trace, from, mass - outcome.remnantMass, mass - outcome.remnantMass - launched)
 
@@ -280,7 +271,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
       launchSpeed(region, reach, dying, outcome.speed),
       reach,
       undefined,
-      envelopeEscapesOn(region),
+      true,
     ),
   )
   const kick = kickOf(region.seed, id, PAIR.runawayKick)
@@ -370,7 +361,7 @@ function pairWhiteDwarf(region: Region, id: number, record: PairRecord, which: 0
       envelopeSpeed(bodies, index, dying, region.config.G),
       bodies.radius[index] + EJECTA_CLEARANCE,
       undefined,
-      envelopeEscapesOn(region),
+      true,
     ),
   )
   bodies.mass[index] -= ejecta.emittedMass

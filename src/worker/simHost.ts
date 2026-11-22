@@ -25,8 +25,6 @@ export interface SimHostOptions {
   clock?: () => number
   threads?: number
   spin?: number
-  keepBirthMass?: boolean
-  envelopeEscapes?: boolean
   fate?: Fate
   resume?: ResumeState
   autosaveMs?: number
@@ -98,8 +96,6 @@ export class SimHost {
     this.region = createGameRegion(options.seed, {
       threads: options.threads ?? 0,
       spin: options.spin,
-      keepBirthMass: options.keepBirthMass,
-      envelopeEscapes: options.envelopeEscapes,
       fate: options.fate,
     })
     this.autosaveMs = Math.max(0, options.autosaveMs ?? 0)

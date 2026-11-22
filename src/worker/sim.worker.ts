@@ -21,8 +21,6 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     world: init.world,
     threads: init.threads ?? defaultHelperCount(),
     spin: init.spin,
-    keepBirthMass: init.keepBirthMass,
-    envelopeEscapes: init.envelopeEscapes,
     fate: init.fate,
     resume: init.resume,
     autosaveMs: init.autosaveMs,

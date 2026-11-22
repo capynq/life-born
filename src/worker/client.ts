@@ -20,8 +20,6 @@ export interface SimInitOptions {
   world?: WorldParams
   threads?: number
   spin?: number
-  keepBirthMass?: boolean
-  envelopeEscapes?: boolean
   fate?: Fate
 }
 
@@ -32,7 +30,7 @@ export interface SimCreateOptions extends SimInitOptions {
 }
 
 export function initMessage(seed: number, options: SimCreateOptions): Extract<ToWorker, { type: 'init' }> {
-  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, keepBirthMass: options.keepBirthMass, envelopeEscapes: options.envelopeEscapes, fate: options.fate, resume: options.resume, autosaveMs: options.autosaveMs }
+  return { type: 'init', seed, world: options.world ?? { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT }, threads: options.threads, spin: options.spin, fate: options.fate, resume: options.resume, autosaveMs: options.autosaveMs }
 }
 
 function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
@@ -55,7 +53,7 @@ function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
 
 function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): TransportFactory {
   return (onMessage) => {
-    const opened = openSimHost({ seed: init.seed, world: init.world, keepBirthMass: init.keepBirthMass, envelopeEscapes: init.envelopeEscapes, fate: init.fate, resume: init.resume, autosaveMs: init.autosaveMs })
+    const opened = openSimHost({ seed: init.seed, world: init.world, fate: init.fate, resume: init.resume, autosaveMs: init.autosaveMs })
     if (!opened.ok) {
       const reason = opened.reason
       queueMicrotask(() => {

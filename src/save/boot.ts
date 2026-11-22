@@ -1,5 +1,5 @@
-import { STAR_GROWTH, STELLAR, VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
-import { parseBirthMass, parseEnvelope, parseFate, parseParams, parseSpin, parseWorldParams } from '../ui/params'
+import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
+import { parseFate, parseParams, parseSpin, parseWorldParams } from '../ui/params'
 import { isLegacyKey, SAVE_FORMAT, universeKey, withoutRemovedOptions, type SaveIndexEntry, type SaveRecord, type UniverseOptions } from './format'
 
 export type BootPlan = { kind: 'fresh'; seed: number; options: UniverseOptions } | { kind: 'resume'; record: SaveRecord; tolerant: boolean }
@@ -10,8 +10,6 @@ export function configUniverseDefaults(): UniverseOptions {
   return {
     scale: WORLD_SCALE_DEFAULT,
     voidContrast: VOID_CONTRAST_DEFAULT,
-    keepBirthMass: STAR_GROWTH.keepBirthMass,
-    envelopeEscapes: STELLAR.envelopeEscapes,
     spin: null,
     fate: 'lambda',
   }
@@ -22,8 +20,6 @@ export function optionsFromSearch(search: string, defaults: UniverseOptions): Un
   return {
     scale: world.scale,
     voidContrast: world.voidContrast,
-    keepBirthMass: parseBirthMass(search) ?? defaults.keepBirthMass,
-    envelopeEscapes: parseEnvelope(search) ?? defaults.envelopeEscapes,
     spin: parseSpin(search) ?? defaults.spin,
     fate: parseFate(search) ?? defaults.fate,
   }

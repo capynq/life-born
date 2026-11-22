@@ -32,8 +32,6 @@ function hostFor(options: UniverseOptions, resume?: ResumeState): SimHost {
   return new SimHost({
     seed: SEED,
     threads: 0,
-    keepBirthMass: options.keepBirthMass,
-    envelopeEscapes: options.envelopeEscapes,
     fate: options.fate,
     resume,
   })

@@ -19,18 +19,16 @@ export const SAVE_FORMAT = 1
 
 export const DEFAULT_GOLDEN = '8aaa01fba91ad467'
 export const SIM_FINGERPRINT = DEFAULT_GOLDEN
-export const RULES_VERSION = 7
+export const RULES_VERSION = 8
 
 export interface UniverseOptions {
   scale: number
   voidContrast: number
-  keepBirthMass: boolean
-  envelopeEscapes: boolean
   spin: number | null
   fate: Fate
 }
 
-export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = ['envelopeEscapes', 'fate', 'keepBirthMass', 'scale', 'spin', 'voidContrast']
+export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = ['fate', 'scale', 'spin', 'voidContrast']
 
 function hashText(text: string): number {
   let h = 0x811c9dc5
@@ -40,16 +38,16 @@ function hashText(text: string): number {
   return h
 }
 
-/* These four options were switches once and are gone. The key of every universe saved while they existed digests them at their default values, so they stay in the digest frozen at those values, in the alphabetical order it listed them in, and a saved universe is found under the key it was saved with. */
-const FROZEN_DEFAULTS = { binaries: true, bhRule: 'vent', halos: false, smbh: true } as const
+/* These six options were switches once and are gone. The key of every universe saved while they existed digests them at their default values, so they stay in the digest frozen at those values, in the alphabetical order it listed them in, and a saved universe is found under the key it was saved with. */
+const FROZEN_DEFAULTS = { binaries: true, bhRule: 'vent', envelopeEscapes: true, halos: false, keepBirthMass: true, smbh: true } as const
 
 export function universeKey(seed: number, options: UniverseOptions): string {
   const canonical: Record<string, unknown> = {
     bhRule: FROZEN_DEFAULTS.bhRule,
     binaries: FROZEN_DEFAULTS.binaries,
-    envelopeEscapes: options.envelopeEscapes,
+    envelopeEscapes: FROZEN_DEFAULTS.envelopeEscapes,
     halos: FROZEN_DEFAULTS.halos,
-    keepBirthMass: options.keepBirthMass,
+    keepBirthMass: FROZEN_DEFAULTS.keepBirthMass,
     scale: options.scale,
     smbh: FROZEN_DEFAULTS.smbh,
     spin: options.spin,
@@ -76,11 +74,13 @@ interface RemovedOptions {
   bhRule?: string
   galaxy?: string
   cosmos?: boolean
+  keepBirthMass?: boolean
+  envelopeEscapes?: boolean
 }
 
-const REMOVED_OPTION_KEYS: readonly (keyof RemovedOptions)[] = ['planets', 'metals', 'binaries', 'halos', 'smbh', 'quasar', 'bhRule', 'galaxy', 'cosmos']
+const REMOVED_OPTION_KEYS: readonly (keyof RemovedOptions)[] = ['planets', 'metals', 'binaries', 'halos', 'smbh', 'quasar', 'bhRule', 'galaxy', 'cosmos', 'keepBirthMass', 'envelopeEscapes']
 
-/* The options of a save under today's rules. Saves from before the switches went may carry planets, metals, binaries, halos, smbh, quasar, bhRule, galaxy and cosmos: the universe now always runs the expanding box, galaxy A, binaries and the vent rule, so the fields are dropped. */
+/* The options of a save under today's rules. Saves from before the switches went may carry planets, metals, binaries, halos, smbh, quasar, bhRule, galaxy, cosmos, keepBirthMass and envelopeEscapes: the universe now always runs the expanding box, galaxy A, binaries, the vent rule, kept birth mass and envelope escapes, so the fields are dropped. */
 export function withoutRemovedOptions(options: UniverseOptions): UniverseOptions {
   const kept: Record<string, unknown> = { ...options }
   for (const key of REMOVED_OPTION_KEYS) {
@@ -91,8 +91,8 @@ export function withoutRemovedOptions(options: UniverseOptions): UniverseOptions
 
 /* A save written with one of the removed switches off its default keyed itself on that option, so its stored key cannot be rebuilt from the options that remain. */
 export function keyedOnRemovedOption(options: UniverseOptions): boolean {
-  const { planets, metals, binaries, halos, smbh, quasar, bhRule, galaxy } = options as UniverseOptions & RemovedOptions
-  return planets === 'forming' || metals === 'planets' || metals === 'off' || binaries === false || halos === true || smbh === false || quasar === true || bhRule === 'decline' || galaxy === 'classic'
+  const { planets, metals, binaries, halos, smbh, quasar, bhRule, galaxy, keepBirthMass, envelopeEscapes } = options as UniverseOptions & RemovedOptions
+  return planets === 'forming' || metals === 'planets' || metals === 'off' || binaries === false || halos === true || smbh === false || quasar === true || bhRule === 'decline' || galaxy === 'classic' || keepBirthMass === false || envelopeEscapes === false
 }
 
 export interface SaveSummary {
@@ -156,6 +156,17 @@ function dropRemovedOptions(record: SaveRecord): SaveRecord {
   return { ...record, options, key: keyedOnRemovedOption(record.options) ? universeKey(record.seed, options) : record.key }
 }
 
+const REMOVED_FEATURE_STATE = ['starGrowth', 'envelopeEscapes']
+
+function dropRemovedSwitchState(record: SaveRecord): SaveRecord {
+  const dropped = dropRemovedOptions(record)
+  const featureState: Record<string, unknown> = { ...dropped.snapshot.featureState }
+  for (const key of REMOVED_FEATURE_STATE) {
+    delete featureState[key]
+  }
+  return { ...dropped, snapshot: { ...dropped.snapshot, featureState } }
+}
+
 /* Keyed by the rules version a save was written under: migrations[v] upgrades a record from v to v + 1. Saves without a rules field count as version 1. */
 export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {
   1: (record) => record,
@@ -164,4 +175,5 @@ export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {
   4: dropRemovedOptions,
   5: dropRemovedOptions,
   6: (record) => record,
+  7: dropRemovedSwitchState,
 }

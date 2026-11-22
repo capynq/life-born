@@ -1,5 +1,5 @@
-import { GAME_SIM, PLANET_SYSTEMS, STAR_GROWTH, STELLAR } from '../config'
-import { accretionFeature, STAR_GROWTH_ID } from '../features/accretion'
+import { GAME_SIM, PLANET_SYSTEMS, STELLAR } from '../config'
+import { accretionFeature } from '../features/accretion'
 import { binariesFeature } from '../features/binaries'
 import { collisionsFeature } from '../features/collisions'
 import { cosmosBangFeature, createCosmosFeature } from '../features/cosmos'
@@ -10,7 +10,7 @@ import type { Feature } from '../engine/feature'
 import { haloFeature } from '../features/halos'
 import { pressureFeature } from '../features/pressure'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
-import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
+import { stellarEvolutionFeature } from '../features/stellarEvolution'
 import { smbhFeature } from '../features/smbh'
 import { remnantLimitsFeature } from '../features/remnantLimits'
 import { planetSystemsFeature } from '../features/planetSystems'
@@ -24,8 +24,6 @@ export interface GameRegionOptions {
   threads?: number
   spin?: number
   parallelMinMassive?: number
-  keepBirthMass?: boolean
-  envelopeEscapes?: boolean
   fate?: Fate
 }
 
@@ -67,9 +65,5 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
       region.install(feature)
     }
   }
-  if (options.keepBirthMass ?? STAR_GROWTH.keepBirthMass) {
-    region.state(STAR_GROWTH_ID, () => true)
-  }
-  region.state(ENVELOPE_ESCAPES_ID, () => options.envelopeEscapes ?? STELLAR.envelopeEscapes)
   return region
 }

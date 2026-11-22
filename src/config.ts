@@ -50,7 +50,6 @@ export const GALAXY_A = {
 } as const
 
 export const STAR_GROWTH = {
-  keepBirthMass: true as boolean,
   protostarAge: 5,
   rockyShare: 0.1,
 }
@@ -89,11 +88,9 @@ export const COSMOS = {
   bodyMargin: 60,
 }
 
-/* Discs in the box. Stars, white dwarfs, neutron stars and holes are softened at `softening` and everything else at GAME_SIM.softening; a pair takes the larger of its two, so the forces stay equal and opposite. Gas cools only along the line of centres of each pair (`coolAlongLine`), which keeps its angular momentum. Quasar rain swirls with the sense of its host's spin (`hostRain`) instead of a coin flip. Settled gas in a rotating disc forms stars (checked `starHz` times a second): around a grain, the gas within `starRadius` must hold `starMass`, turn at a vorticity of at least `starSpin`, and pass a Toomre-like test sigma |vorticity| / (pi G Sigma) <= `starQ`; such a grain forms a star with e-folding time `starTime`, gathering gas within `starGather`. */
+/* Discs in the box. Stars, white dwarfs, neutron stars and holes are softened at `softening` and everything else at GAME_SIM.softening; a pair takes the larger of its two, so the forces stay equal and opposite. Gas cools only along the line of centres of each pair, which keeps its angular momentum. Quasar rain swirls with the sense of its host's spin instead of a coin flip. Settled gas in a rotating disc forms stars (checked `starHz` times a second): around a grain, the gas within `starRadius` must hold `starMass`, turn at a vorticity of at least `starSpin`, and pass a Toomre-like test sigma |vorticity| / (pi G Sigma) <= `starQ`; such a grain forms a star with e-folding time `starTime`, gathering gas within `starGather`. */
 export const DISCS = {
   softening: 16,
-  coolAlongLine: true as boolean,
-  hostRain: true as boolean,
   starHz: 1,
   starRadius: 40,
   starMass: 15,
@@ -145,7 +142,6 @@ export const STELLAR = {
   nebulaSpeed: 0.8,
   supernovaSpeed: 6,
   rateHz: 2,
-  envelopeEscapes: true as boolean,
   envelopeEscapeFactor: 1.2,
   envelopeDepositCount: 6,
   envelopeDepositClear: 5,

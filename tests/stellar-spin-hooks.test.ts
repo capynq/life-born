@@ -77,7 +77,10 @@ describe('the spin hooks in collapse and absorb (LB-77)', () => {
     region.bodies.age[star] = 40
     region.bodies.rot[star] = birthOmega(12, 1, 1)
     const before = region.bodies.rot[star]
-    region.addBody({ kind: Kind.Dust, x: 0.2, y: 0, mass: 0.5 })
+    for (let s = 0; s < 30; s++) {
+      region.step()
+    }
+    region.addBody({ kind: Kind.Comet, x: 0.2, y: 0, mass: 0.5 })
     for (let s = 0; s < 150 && region.bodies.count > 1; s++) {
       region.step()
     }

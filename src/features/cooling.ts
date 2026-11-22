@@ -1,4 +1,4 @@
-import { COOLING, DISCS, STAR_FORMATION } from '../config'
+import { COOLING, STAR_FORMATION } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
@@ -216,7 +216,7 @@ function coolPairs(region: Region, dt: number, include: (index: number) => boole
   const minDark = COOLING.minDarkMass
   const dark = minDark > 0 ? buildMassGrid(bodies, Kind.DarkMatter, STAR_FORMATION.darkRadius, period) : null
   const views = haloViews(region)
-  const alongLine = DISCS.coolAlongLine && period !== null
+  const alongLine = period !== null
   for (let k = 0; k < pairs.length; k += 2) {
     const i = pairs[k]
     const j = pairs[k + 1]

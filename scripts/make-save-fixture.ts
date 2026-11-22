@@ -40,8 +40,6 @@ const host = new SimHost({
   threads: 0,
   world: { scale: options.scale, voidContrast: options.voidContrast },
   spin: options.spin ?? undefined,
-  keepBirthMass: options.keepBirthMass,
-  envelopeEscapes: options.envelopeEscapes,
   fate: options.fate,
 })
 const { region } = host

@@ -1,4 +1,4 @@
-import { COSMIC, DISCS, INFLOW, SMBH } from '../../config'
+import { COSMIC, INFLOW, SMBH } from '../../config'
 import type { Region } from '../../engine/region'
 import { Kind } from '../../sim/bodies'
 import { wrapDelta } from '../../sim/period'
@@ -64,7 +64,7 @@ function rainAround(region: Region, hole: number, parcels: number): void {
   const reach = SMBH.rainDistance
   const circular = Math.sqrt((region.config.G * enclosedMass(region, hole, reach)) / reach)
   const inward = INFLOW.boundFactor * circular
-  const sense = region.cosmic === null ? 1 : DISCS.hostRain ? hostSense(region, hole) : region.rng.next() < 0.5 ? -1 : 1
+  const sense = region.cosmic === null ? 1 : hostSense(region, hole)
   const swirl = sense * INFLOW.spinFactor * circular
   const hx = bodies.x[hole]
   const hy = bodies.y[hole]
