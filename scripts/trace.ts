@@ -248,12 +248,12 @@ try {
 
   const chosen = await page.evaluate(() => {
     const hook = (window as unknown as Win).__lifeborn
-    const largest = hook.galaxies().reduce((best, row) => (row.count > best.count ? row : best))
-    hook.selectGalaxy(largest.uid)
-    return largest.uid
+    const largest = hook.galaxies().reduce((best, row) => (row.stars > best.stars ? row : best))
+    hook.selectGalaxy(largest.id)
+    return largest.id
   })
   await settle(page)
-  const row = await page.evaluate((uid) => (window as unknown as Win).__lifeborn.galaxies().find((g) => g.uid === uid) ?? null, chosen)
+  const row = await page.evaluate((id) => (window as unknown as Win).__lifeborn.galaxies().find((g) => g.id === id) ?? null, chosen)
   record('galaxy-outline', { selectedRowFound: row !== null, outlined: row?.outlined ?? null, labelShown: row?.labelShown ?? null })
 
   const cardLabels = uniqueSorted((await shownTexts(page, '.panel.card .line:not(.card-history-row)')).map(labelOf))

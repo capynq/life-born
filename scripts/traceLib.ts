@@ -9,7 +9,7 @@ export type Hook = {
   selectionState(): { star: number | null; following: boolean; planet: number | null }
   cameraState(): { flight: string | null; lock: boolean; mode: string; zoom: number; maxZoom: number; targetScreen: [number, number] | null; following: boolean; followKind: string | null }
   closeActors(): { r: number; layer: number }[]
-  galaxies(): { uid: number; count: number; outlined: boolean; labelShown: boolean }[]
+  galaxies(): { id: number; stars: number; outlined: boolean; labelShown: boolean }[]
   selectGalaxy(uid?: number): string | null
 }
 export type Win = Window & { __lifeborn: Hook }

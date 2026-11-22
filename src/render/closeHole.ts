@@ -1,5 +1,5 @@
 import { CLOUD_FACTOR, type CloudLayer } from './cloudLayer'
-import { B_CRIT, INCLINATION, R_DISC_OUT } from './closeHoleOrbit'
+import { INCLINATION } from './closeHoleOrbit'
 import { ARC_MIN, blankBent, bendInto, buildLens, type BentPoint, type HoleLens } from './closeHoleLens'
 import { clearJetMask, drawJet, jetBeaming, jetMaskFor, JET, type JetMask } from './closeHoleJet'
 import { annulusTurns, discTone, drawCore, shadeDisc, type DiscTone } from './closeHoleShade'
@@ -212,22 +212,4 @@ function plotArc(fb: Framebuffer, cx: number, cy: number, x: number, y: number, 
     const a = psi + ((k / steps) * 2 - 1) * (arc / rho)
     fb.set(cx + rho * Math.cos(a), cy + rho * Math.sin(a), color)
   }
-}
-
-export function holeFramePx(shadowPx: number): number {
-  return Math.ceil((R_DISC_OUT + 2.5) * (shadowPx / B_CRIT))
-}
-
-const shared = new CloseHole()
-
-export function drawHoleCloseUp(fb: Framebuffer, haze: CloudLayer | null, look: HoleLook): void {
-  shared.draw(fb, haze, look)
-}
-
-export function bendPoint(x: number, y: number): BentPoint {
-  return shared.bendPoint(x, y)
-}
-
-export function viewHole(v: HoleView): void {
-  shared.view(v)
 }
