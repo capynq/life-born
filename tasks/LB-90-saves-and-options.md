@@ -2,14 +2,14 @@
 id: LB-90
 title: Saves and options
 kind: task
-status: backlog
+status: done
 priority: P2
 size: S
 area: [saves]
 depends: []
 owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 e337819
 ---
 ## Why
 Batch J of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: Importing a forming universe reopens the default save for its seed. A resumed forming universe loses its options on restart. The bit-exact guard ignores the metal and spin columns.
@@ -31,3 +31,4 @@ Items (severity, recheck verdict, audit id):
 - low, partly true, L09-8: Metals-planets key and system-record fields added without a RULES_VERSION bump Outcome: moot (the metals key is frozen and the metals option is removed).
 - low, confirmed, L10-1+L10-2+L10-3+L09-9: Save key counts flags the sim ignores, giving one universe several slots Outcome: moot for halos, smbh, quasar, binaries, metals and galaxy (removed, keys frozen). Not moot for spin: clientBoot passes it to the worker, so ?spin is a live option with its own key.
 - low, confirmed, L18-2: starLedger keeps one number per birth, forever Outcome: not in this batch (starLedger, another batch).
+- Done: L09-7 and L18-2 in e337819 (fullStateHash covers every column; birth masses binned); L09-6 in c4801cf; L09-1, L09-2+L09-3, L09-8, L10-1..3+L09-9 moot after LB-93/LB-94 (options removed, key frozen). Parked: idle-tour memory in saves (needs a page-state field; small, any later batch).

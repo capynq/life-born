@@ -34,3 +34,4 @@ Items (severity, recheck verdict, audit id):
 - low, confirmed, L04-10: Giant swell slows spin 2500x, but the giant is not drawn larger
 - low, confirmed, CARD-9: Metals row missing for white dwarfs, neutron stars and holes
 - low, confirmed, L08-12: First metal-rich star picked by array order at 1 s checks; needs a sim birth event (moved from LB-83)
+- Decision-free part done in e337819: CARD-1+VL03-1, CARD-2+VL03-2, CARD-3, CARD-4, L08-12 fixed; CARD-9 partly (white dwarf and neutron star metals at birth; holes dropped: their metal is what they swallowed). RULES_VERSION 7. Still open, waiting on the owner: L04-1, L04-9, L04-10 (mass labels, LB-22) and the planet-kinds generator items. Verify: full 2,274 / 3 skip / 0; LONG 5/0; build OK; thread hashes equal at 0, 2, 6.

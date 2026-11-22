@@ -25,7 +25,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (42)
+## Backlog (41)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -54,7 +54,6 @@ _None._
 | [LB-85](LB-85-planet-looks-and-variety.md) | Planet looks and variety | P2 | L | render, planets | - |
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
 | [LB-88](LB-88-deletes-and-code-health.md) | Deletes and code health | P2 | S | code | - |
-| [LB-90](LB-90-saves-and-options.md) | Saves and options | P2 | S | saves | - |
 | [LB-91](LB-91-civilisation-readiness.md) | Civilisation readiness | P2 | XL | life, civs | - |
 | [LB-18](LB-18-mid-flight-redirect.md) | Mid-flight redirect switches the ridden body too late | P3 | S | camera | - |
 | [LB-20](LB-20-rogue-lost-toasts.md) | Rogue, lost and dispersed toasts have no click-through | P3 | S | ui, feed | [LB-1](LB-1-codex-fix-round.md) |
@@ -84,12 +83,13 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 37)
+## Done (last 25 of 38)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-61](LB-61-galaxy-a-becomes-the-default.md) | Galaxy A becomes the default | P1 | M | galaxies, sim | [LB-13](LB-13-vanishing-planets-remnants.md) |
 | [LB-92](LB-92-pacing-and-the-late-universe.md) | Pacing and the late universe | P2 | M | pacing, story | - |
+| [LB-90](LB-90-saves-and-options.md) | Saves and options | P2 | S | saves | - |
 | [LB-97](LB-97-camera-zooms-out-and-back-when-going-from-a-planet.md) | Camera zooms out and back when going from a planet to its star | P1 | M | camera | - |
 | [LB-57](LB-57-trace-lost-feed-coverage-when-the-log-moved-into-t.md) | Trace lost feed coverage when the log moved into the Codex | P2 | S | tools, ui | - |
 | [LB-82](LB-82-planet-slots.md) | Planet slots: one resolver for every reader | P1 | M | planets, ui | - |
@@ -112,7 +112,6 @@ _None._
 | [LB-93](LB-93-real-time-planets-and-metals-become-the-default-sw.md) | Real-time planets and metals become the default, switches deleted | P1 | L | planets, metals, sim | - |
 | [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md) | Planets form in real time, with a system history strip | P1 | XL | planets, sim, ui | - |
 | [LB-63](LB-63-metals-emergent-enrichment-per-gas-parcel-and-star.md) | Metals: emergent enrichment per gas parcel and star | P1 | L | metals, sim, planets | - |
-| [LB-59](LB-59-same-seed-different-universe-in-the-browser-find-t.md) | Same seed, different universe in the browser: find the real cause | P3 | S | sim, tools | - |
 
 ## Dropped (1)
 
