@@ -226,7 +226,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId), slotOfStar: (starId, index) => lookup.slotOfStar(starId, index) } })
   const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null), (id) => lookup.systemIdOfBody(id))
   savedBook.importState(plan.kind === 'resume' ? plan.record.page.saved : undefined)
-  const feedWiring = new FeedWiring({ ui, storage, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.successorOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
+  const feedWiring = new FeedWiring({ ui, storage, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.heirOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
   const feed = feedWiring.feed
   const toasts = feedWiring.toasts
   const lateStory = new LateStory({ log: feed.log, toasts, cards: titleCard, restored: plan.kind === 'resume' ? plan.record.page.lateStory : undefined })
@@ -234,7 +234,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const planetToasts = feedWiring.planets
   const overlayToasts = feedWiring.overlays
   const codex = wireCodex({ ui, tips, world: feedWorld, toasts: toastDisplay, book: savedBook, focus: (target) => feedFocus.focusEntry(target),
-    saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => naming.bodyTitle(id),
+    saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => naming.bodyTitle(id), endingOf: (id) => names.endingOf(id),
       jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key), selectStar: (id) => selector.selectStar(id), release: () => { naming.rename('') }, releaseKey: (key) => { naming.releaseKey(key) } }) })
   const rogueCauses = new RogueCauses()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })

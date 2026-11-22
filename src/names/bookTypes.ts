@@ -49,6 +49,7 @@ export interface FeedNames {
   winner?: 'subject' | 'other'
   outcome?: 'absorbs' | 'scattered' | 'swallowed' | 'torn'
   adopted?: number
+  saved?: true
 }
 
 export interface CompactAbsorbedInput {
@@ -98,6 +99,7 @@ export interface NameBookState {
   bornCount: number
   shortUsed: number
   moved: [number, number][]
+  endings?: [number, string][]
   used: string[]
 }
 

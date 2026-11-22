@@ -35,6 +35,11 @@ export function primaryMassOf(pair: PairDisplay): number {
   return pair.stage === 'wdStar' || pair.stage === 'accreting' ? pair.mB : pair.mA
 }
 
+/* The mass the TURNS row of a card reads: the body's own, or the living star's when the body is a pair. */
+export function turningMassOf(bodyMass: number, pair: PairDisplay | null): number {
+  return pair === null ? bodyMass : primaryMassOf(pair)
+}
+
 export function equivalentMass(lum: number): number {
   return GAME_MASS_PER_SUN * Math.pow(lum, 1 / LUM_EXPONENT)
 }

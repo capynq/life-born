@@ -89,6 +89,25 @@ export class NameBook {
     return null
   }
 
+  /* Where a saved star went when its body id changed: the same record's next body, never the record that absorbed or swallowed it. */
+  heirOf(id: number): number | null {
+    let current = id
+    for (let hop = 0; hop <= SUCCESSOR_HOPS; hop++) {
+      if (this.s.byBody.has(current)) {
+        return current
+      }
+      if (this.s.endings.has(current)) {
+        return null
+      }
+      const next = this.s.moved.get(current)
+      if (next === undefined || next === current) {
+        return null
+      }
+      current = next
+    }
+    return null
+  }
+
   validate(text: string, forKey: number): RenameCheck {
     const name = cleanGiven(text)
     if (name === '') {
@@ -173,6 +192,7 @@ export class NameBook {
       bornCount: this.s.bornCount,
       shortUsed: this.s.shortUsed,
       moved: [...this.s.moved],
+      endings: [...this.s.endings],
       used: [...this.s.used],
     }
   }
@@ -207,6 +227,10 @@ export class NameBook {
     }
     for (const [from, to] of state.moved) {
       this.s.moved.set(from, to)
+    }
+    this.s.endings.clear()
+    for (const [id, text] of state.endings ?? []) {
+      this.s.endings.set(id, text)
     }
   }
 

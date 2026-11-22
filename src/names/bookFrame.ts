@@ -64,6 +64,10 @@ function sweepMissing(s: BookState, present: ReadonlySet<number>, time: number, 
       continue
     }
     const at = s.lastSeen.get(body) ?? { x: 0, y: 0 }
+    if (s.typeIaPending.delete(body)) {
+      closeRecord(s, rec, 'typeIa', `${displayName(rec)} exploded as a white dwarf supernova`, { time, ...at }, out)
+      continue
+    }
     closeRecord(s, rec, 'lost', `${displayName(rec)} was lost from view`, { time, ...at }, out)
   }
 }

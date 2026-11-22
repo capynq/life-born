@@ -7,7 +7,7 @@ function remnantOf(r: FeedRecord): number {
   return typeof id === 'number' ? id : -1
 }
 
-/* Where each star went when its body id changed, read straight from the feed records of one batch. */
+/* Where each star went when its body id changed, read straight from the feed records of one batch. In a collision only the star that kept its name moves on: the other one ended. */
 export function remnantLinks(batch: readonly FeedRecord[]): StarLink[] {
   const links: StarLink[] = []
   for (const r of batch) {
@@ -17,8 +17,12 @@ export function remnantLinks(batch: readonly FeedRecord[]): StarLink[] {
       links.push([r.otherId, r.subjectId])
     } else if (r.type === 'starCollision') {
       const heir = remnantOf(r)
-      if (heir >= 0) {
-        links.push([r.subjectId, heir], [r.otherId, heir])
+      const winner = r.names?.winner
+      if (heir >= 0 && winner !== 'other') {
+        links.push([r.subjectId, heir])
+      }
+      if (heir >= 0 && winner !== 'subject') {
+        links.push([r.otherId, heir])
       }
     }
   }

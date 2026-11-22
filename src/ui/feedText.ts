@@ -9,7 +9,7 @@ import type { PinKey, BurstKey, FeedSubject, FeedWorld, FeedDraft, FeedEntry } f
 
 function namedStory(r: FeedRecord, clause: string, fallback: string): string {
   const name = r.names?.subject
-  return r.names?.adopted !== undefined && name !== undefined ? `${name} ${clause}` : fallback
+  return (r.names?.adopted !== undefined || r.names?.saved === true) && name !== undefined ? `${name} ${clause}` : fallback
 }
 
 function deathClause(r: FeedRecord): string {
@@ -60,6 +60,16 @@ function holeEventText(r: FeedRecord, torn: boolean): string | undefined {
     return undefined
   }
   return torn ? say('holeTearsNamed', definiteHole(hole), star).text : say('holeSwallowsNamed', definiteHole(hole), star).text
+}
+
+function namedMerge(r: FeedRecord): string | undefined {
+  const names = r.names
+  if (names?.subject === undefined || names.other === undefined || names.winner === undefined || (names.adopted === undefined && names.saved !== true)) {
+    return undefined
+  }
+  const winner = names.winner === 'subject' ? names.subject : names.other
+  const loser = names.winner === 'subject' ? names.other : names.subject
+  return say('starAbsorbs', winner, loser, false).text
 }
 
 function compactText(r: FeedRecord): string {
@@ -120,7 +130,7 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     case 'typeIa':
       return { text: namedStory(r, 'explodes as a white dwarf supernova', say('typeIa').text), subject: starSubject(r.subjectId) }
     case 'remnantCollapsed':
-      return { text: say('remnantCollapsed').text, subject: starSubject(r.subjectId) }
+      return { text: namedStory(r, 'collapses into a black hole', say('remnantCollapsed').text), subject: starSubject(r.subjectId) }
     case 'pairBroken':
       return { text: namedStory(r, 'comes apart from its partner', say('pairBroken').text), subject: starSubject(r.subjectId), burst: 'pair' }
     case 'haloEncounter':
@@ -128,6 +138,10 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     case 'halosMerged':
       return { text: haloPairText('haloMerged', r, w), subject: noSubject() }
     case 'holesMerged': {
+      const named = namedMerge(r)
+      if (named !== undefined) {
+        return { text: named, subject: starSubject(r.subjectId), burst: r.extra?.central === true ? undefined : 'hole' }
+      }
       if (r.extra?.central === true) {
         return { text: say('centralHolesMerge', w.galaxyNameOfBody(r.subjectId), w.galaxyNameOfBody(r.otherId)).text, subject: starSubject(r.subjectId) }
       }

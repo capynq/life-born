@@ -2,7 +2,7 @@ import { morphLabel } from '../../galaxies/morphology'
 import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
 import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCount, hostCut, hostForming, hostMask, hostSystemId, presentPlanets, starSystemSeed, visibleSpec } from '../../systems'
-import { pairAt, primaryMassOf } from '../../systems/pairDisplay'
+import { pairAt, primaryMassOf, turningMassOf } from '../../systems/pairDisplay'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { starLook } from '../../ui/starPortrait'
@@ -168,7 +168,7 @@ export class CardPhase {
         if (pair !== null) {
           lines.kind = pairCardLine(pair)
         }
-        const turning = rotationNow(frame.kind[index], pair === null ? frame.mass[index] : primaryMassOf(pair), frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index])
+        const turning = rotationNow(frame.kind[index], turningMassOf(frame.mass[index], pair), frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index])
         lines.spin = selfCardLine(frame.kind[index], turning, frame.feed[index], frame.holeJet[index] === 1)
         if (shown === null && frame.sysId[index] >= 0) {
           lines.kind = 'PLANETS LOST IN THE COLLAPSE'

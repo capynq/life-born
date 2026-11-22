@@ -19,6 +19,9 @@ export interface RecordIntakeDeps {
   now?: () => number
 }
 
+/* The records whose other id is a star of its own: the one a collision, a merger, a capture or a collapse took or replaced. */
+const OTHER_STAR_TYPES: ReadonlySet<FeedRecord['type']> = new Set(['starCollision', 'holesMerged', 'compactAbsorbed', 'blackHoleCapture', 'remnantCollapsed'])
+
 /* One batch of feed records: the log rows, the saved-body toasts, the first-quasar toast, then the bookmarks that follow a star into its remnant. */
 export class RecordIntake {
   private readonly savedGate = new SavedToastGate()
@@ -26,6 +29,7 @@ export class RecordIntake {
   constructor(private readonly d: RecordIntakeDeps) {}
 
   intake(batch: readonly FeedRecord[]): void {
+    this.markSaved(batch)
     const pinned = this.d.feed.pushRecords(batch, (r) => this.isSaved(r))
     this.savedToasts(batch)
     this.firstToasts(pinned)
@@ -34,7 +38,21 @@ export class RecordIntake {
   }
 
   private isSaved(r: FeedRecord): boolean {
-    return this.d.isBookmarked(r.subjectId) || (r.type === 'planetStripped' && this.d.isPlanetSaved?.(r.subjectId, r.value) === true)
+    if (this.d.isBookmarked(r.subjectId)) {
+      return true
+    }
+    if (r.type === 'planetStripped') {
+      return this.d.isPlanetSaved?.(r.subjectId, r.value) === true
+    }
+    return OTHER_STAR_TYPES.has(r.type) && r.otherId >= 0 && this.d.isBookmarked(r.otherId)
+  }
+
+  private markSaved(batch: readonly FeedRecord[]): void {
+    for (const r of batch) {
+      if (r.names !== undefined && r.type !== 'planetStripped' && this.isSaved(r)) {
+        r.names.saved = true
+      }
+    }
   }
 
   private firstToasts(pinned: readonly PinnedRecord[]): void {

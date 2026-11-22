@@ -13,7 +13,8 @@ import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
 import { Bodies, Flag, Kind } from '../src/sim/bodies'
 import { bodyStateHash, fullStateHash } from '../src/sim/stateHash'
-import { pairDisplayOf, primaryMassOf } from '../src/systems/pairDisplay'
+import { rotationNow } from '../src/systems/spin'
+import { pairDisplayOf, primaryMassOf, turningMassOf } from '../src/systems/pairDisplay'
 import { cardLines, rogueCardLines } from '../src/ui/describeStar'
 import { hoverTextOf } from '../src/ui/tooltip'
 import { toFeedRecords } from '../src/worker/feed'
@@ -112,6 +113,29 @@ describe('a pair card counts its primary (CARD-2)', () => {
     expect(together.life).toBe(alone.life)
     expect(together.life).not.toBe(cardLines(Kind.Star, 20, 0, 100, 0.4).life)
     expect(together.mass).toBe('MASS 1.7 SUN · A + B')
+  })
+})
+
+describe('the TURNS row of a binary counts the living star (LB-87)', () => {
+  const pair = (stage: number, mA: number, mB: number) => pairDisplayOf(1, 9, stage, mA, mB, 1)
+
+  test('a white dwarf and a star turn on the star\'s mass, a single body on its own, and a living pair on A', () => {
+    const wdStar = pair(3, 4.2, 5.6)
+    const living = pair(1, 14.4, 5.6)
+    expect(wdStar).not.toBeNull()
+    expect(living).not.toBeNull()
+    expect(turningMassOf(9.8, wdStar)).toBe(5.6)
+    expect(turningMassOf(20, living)).toBe(14.4)
+    expect(turningMassOf(7, null)).toBe(7)
+  })
+
+  test('the spin read for a white dwarf and star pair differs from the one read off the pair\'s total mass', () => {
+    const wdStar = pair(3, 4.2, 5.6)
+    const age = 20
+    const fuel = 0.5
+    const onStar = rotationNow(Kind.Star, turningMassOf(9.8, wdStar), age, fuel, 0, 0)
+    expect(onStar).toEqual(rotationNow(Kind.Star, 5.6, age, fuel, 0, 0))
+    expect(onStar.omega).not.toBe(rotationNow(Kind.Star, 9.8, age, fuel, 0, 0).omega)
   })
 })
 

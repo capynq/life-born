@@ -21,6 +21,7 @@ export interface SavedRowsDeps {
   latest: () => FrameData | null
   lookup: Pick<WorldLookup, 'slotAt' | 'hostSpecOf' | 'worldStateOf' | 'hostLookOf'>
   bodyTitle: (starId: number) => string
+  endingOf?: (starId: number) => string | undefined
   focus: (subject: { kind: 'star' | 'planet'; id: number; planetIndex?: number }) => void
   jumpToStar: (key: number) => void
   showPlaceOf: (key: number) => void
@@ -44,6 +45,14 @@ const GONE_STATE: Partial<Record<SlotState, string>> = { forming: 'still forming
 
 function goneState(state: SlotState): string {
   return GONE_STATE[state] ?? LOSS_PHRASE.lost
+}
+
+/* The ending the name book wrote for a body, without the name it starts with: "merged into Midor". */
+function endedState(name: string, ending: string | undefined): string {
+  if (ending === undefined) {
+    return OUT_OF_VIEW
+  }
+  return ending.startsWith(`${name} `) ? ending.slice(name.length + 1) : ending
 }
 
 function goneWithStarRow(d: SavedRowsDeps, ref: SavedRef, key: string, remove: () => void): SavedRowData | null {
@@ -79,7 +88,7 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
   if (ref.kind === 'star') {
     const name = d.bodyTitle(ref.id)
     if (frame === null || at < 0) {
-      return { key, name, state: OUT_OF_VIEW, art: { kind: 'star', look: PLACEHOLDER }, open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
+      return { key, name, state: endedState(name, d.endingOf?.(ref.id)), art: { kind: 'star', look: PLACEHOLDER }, open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
     }
     return { key, name, state: starState(frame, at), art: starArt(frame, at), open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
   }
