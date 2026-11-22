@@ -125,8 +125,8 @@ describe('subject mapping', () => {
 
   test('planetStripped prefers the rogue, otherwise the host system', () => {
     const w = world()
-    expect(recordDraft(rec('planetStripped', { subjectId: 10, otherId: 11, value: 0 }), w).subject).toEqual({ kind: 'rogue', id: 11 })
-    expect(recordDraft(rec('planetStripped', { subjectId: 10, otherId: 99, value: 0 }), w).subject).toEqual({ kind: 'system', id: 10, sysId: 10 })
+    expect(recordDraft(rec('planetStripped', { subjectId: 10, otherId: 11, value: 0 }), w).subject).toEqual({ kind: 'rogue', id: 11, sysId: 10, planetIndex: 0 })
+    expect(recordDraft(rec('planetStripped', { subjectId: 10, otherId: 99, value: 0 }), w).subject).toEqual({ kind: 'system', id: 10, sysId: 10, planetIndex: 0 })
   })
 
   test('planetStripped wording: a spawned rogue wins over any cause', () => {

@@ -486,15 +486,14 @@ describe('galaxy labels', () => {
 })
 
 describe('galaxy toasts', () => {
-  test('formed and first merger are persistent once; later mergers are rate-limited', () => {
+  test('formed is persistent once; a merger is a first-toast of the chronicle, never this one', () => {
     const toasts = new GalaxyToasts(memoryStore())
     const formed: GalaxyEvent = { type: 'formed', name: 'Velor' }
     expect(toasts.observe([formed], 0)).toEqual([{ ...say('galaxyForms', 'Velor'), featured: true }])
     expect(toasts.observe([formed], 10000)).toEqual([])
 
     const merge: GalaxyEvent = { type: 'merged', into: 'Velor', absorbed: 'Ashka' }
-    expect(toasts.observe([merge], 0)).toEqual([{ ...say('galaxyMerging', 'Velor', 'Ashka'), featured: true }])
-    expect(toasts.observe([merge], 1000)).toEqual([])
-    expect(toasts.observe([merge], 6000)).toEqual([say('galaxyMerging', 'Velor', 'Ashka')])
+    expect(toasts.observe([merge], 0)).toEqual([])
+    expect(toasts.observe([merge], 6000)).toEqual([])
   })
 })

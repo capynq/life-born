@@ -39,13 +39,18 @@ function validRef(ref: SavedRef): boolean {
 }
 
 function copyRef(ref: SavedRef): SavedRef {
-  return { ...ref }
+  return ref.kind === 'star' && ref.was !== undefined ? { ...ref, was: [...ref.was] } : { ...ref }
 }
+
+const WAS_CAP = 8
 
 export class SavedBook {
   private refs: SavedRef[] = []
 
-  constructor(private readonly adopted: () => readonly number[]) {}
+  constructor(
+    private readonly adopted: () => readonly number[],
+    private readonly systemOf: (bodyId: number) => number = (id) => id,
+  ) {}
 
   exportState(): SavedRef[] {
     return this.refs.map(copyRef)
@@ -69,24 +74,76 @@ export class SavedBook {
   }
 
   has(id: number): boolean {
-    return this.bookmarked(id) || this.adopted().includes(id)
+    return this.bookmarked(id) || this.wasBookmarked(id) || this.adopted().includes(id)
+  }
+
+  wasBookmarked(id: number): boolean {
+    return this.refs.some((r) => r.kind === 'star' && r.was?.includes(id) === true)
+  }
+
+  planetSaved(sysId: number, planet: number): boolean {
+    return this.refs.some((r) => r.kind !== 'star' && r.planet === planet && (r.id === sysId || this.systemOf(r.id) === sysId))
+  }
+
+  hostSaved(sysId: number): boolean {
+    return this.has(sysId) || this.refs.some((r) => r.kind === 'star' && this.systemOf(r.id) === sysId)
   }
 
   isSavedSubject(subject: FeedSubject): boolean {
-    if (subject.kind === 'star' || subject.kind === 'system') {
+    if (subject.kind === 'star') {
       return this.has(subject.id)
     }
+    if (subject.kind === 'system' || subject.kind === 'rogue') {
+      const sysId = subject.kind === 'rogue' ? subject.sysId : subject.sysId ?? subject.id
+      return sysId !== undefined && ((subject.planetIndex !== undefined && this.planetSaved(sysId, subject.planetIndex)) || this.hostSaved(sysId))
+    }
     if (subject.kind === 'planet' && subject.planetIndex !== undefined) {
-      return this.hasRef({ kind: 'planet', id: subject.id, planet: subject.planetIndex }) || this.has(subject.id)
+      return this.planetSaved(subject.id, subject.planetIndex) || this.has(subject.id)
     }
     return false
   }
 
   isSavedBody(subject: FeedSubject): boolean {
     if (subject.kind === 'planet' && subject.planetIndex !== undefined) {
-      return this.hasRef({ kind: 'planet', id: subject.id, planet: subject.planetIndex })
+      return this.planetSaved(subject.id, subject.planetIndex)
     }
     return this.isSavedSubject(subject)
+  }
+
+  /* A bookmarked star keeps its place in the list when it becomes a remnant: the star ref moves to the remnant id and remembers the old one, so its earlier rows stay saved. */
+  follow(links: readonly (readonly [number, number])[], heirOf: (id: number) => number | null = () => null): boolean {
+    let moved = false
+    for (const [from, to] of links) {
+      moved = this.moveStar(from, to) || moved
+    }
+    for (const ref of [...this.refs]) {
+      if (ref.kind === 'star') {
+        const heir = heirOf(ref.id)
+        moved = (heir !== null && this.moveStar(ref.id, heir)) || moved
+      }
+    }
+    return moved
+  }
+
+  private moveStar(from: number, to: number): boolean {
+    if (from === to || to < 0) {
+      return false
+    }
+    const at = this.refs.findIndex((r) => r.kind === 'star' && r.id === from)
+    if (at < 0) {
+      return false
+    }
+    const ref = this.refs[at]
+    const was = [...(ref.kind === 'star' ? ref.was ?? [] : []), from].slice(-WAS_CAP)
+    const kept = this.refs.findIndex((r) => r.kind === 'star' && r.id === to)
+    if (kept >= 0) {
+      const target = this.refs[kept]
+      const merged = [...(target.kind === 'star' ? target.was ?? [] : []), ...was].slice(-WAS_CAP)
+      this.refs = this.refs.filter((_, i) => i !== at).map((r) => (r.kind === 'star' && r.id === to ? { kind: 'star', id: to, was: merged } : r))
+      return true
+    }
+    this.refs = this.refs.map((r, i) => (i === at ? { kind: 'star', id: to, was } : r))
+    return true
   }
 
   toggle(ref: SavedRef): boolean {

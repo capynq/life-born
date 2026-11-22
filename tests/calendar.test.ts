@@ -53,7 +53,7 @@ describe('calendar ticks', () => {
   })
 
   test('every pin kind has a title', () => {
-    expect(Object.keys(PIN_TITLE).sort()).toEqual(['centralMerge', 'eraDim', 'eraPeak', 'eraWaning', 'firstDisc', 'firstKilonova', 'firstMerger', 'firstQuasar', 'galaxyFormed', 'habitableWorld', 'halfDead', 'metalRich', 'rockyWorld', 'starBorn', 'supernova'])
+    expect(Object.keys(PIN_TITLE).sort()).toEqual(['centralMerge', 'eraDim', 'eraPeak', 'eraWaning', 'firstDisc', 'firstGiant', 'firstKilonova', 'firstMerger', 'firstNova', 'firstQuasar', 'firstTidal', 'galaxyFormed', 'habitableWorld', 'halfDead', 'metalRich', 'rockyWorld', 'starBorn', 'supernova'])
   })
 
   test('the calendar subtitle names the late pins once they exist', () => {

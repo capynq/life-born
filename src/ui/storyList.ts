@@ -12,6 +12,7 @@ const KIND_TIP: Record<StoryKind, string> = { saved: 'Saved body', first: 'First
 export interface StoryRow {
   entry: FeedEntry
   kind: StoryKind
+  saved?: boolean
 }
 
 export class StoryList {
@@ -33,7 +34,7 @@ export class StoryList {
   render(rows: readonly StoryRow[], clock: CosmicClock): void {
     const shown = [...rows].reverse()
     this.empty.hidden = shown.length > 0
-    const signature = `${bangTime(clock)}|${shown.map((r) => `${r.entry.id}:${r.entry.count}:${r.entry.gone}:${r.kind}`).join(',')}`
+    const signature = `${bangTime(clock)}|${shown.map((r) => `${r.entry.id}:${r.entry.count}:${r.entry.gone}:${r.kind}:${r.saved === true}`).join(',')}`
     if (signature === this.signature) {
       return
     }
@@ -43,6 +44,7 @@ export class StoryList {
 
   private row(row: StoryRow, clock: CosmicClock): HTMLLIElement {
     const { entry, kind } = row
+    const tip = row.saved === true && kind !== 'saved' ? `${KIND_TIP[kind]} · saved body` : KIND_TIP[kind]
     const item = element('li')
     const button = element('button', 'feed-row story-row')
     button.type = 'button'
@@ -53,10 +55,10 @@ export class StoryList {
     setText(time, formatYearsShort(yearsOf(ageAt(entry.time, clock))))
     const icon = element('span', `story-kind story-kind-${kind}`)
     icon.innerHTML = iconSvg(KIND_ICON[kind])
-    icon.setAttribute('aria-label', KIND_TIP[kind])
+    icon.setAttribute('aria-label', tip)
     const label = element('span', 'feed-text', text)
     button.append(time, icon, label)
-    button.dataset.tip = `${KIND_TIP[kind]} · ${text}`
+    button.dataset.tip = `${tip} · ${text}`
     attachElementTip(this.tips, button)
     refreshElementTip(this.tips, button)
     button.addEventListener('click', () => {

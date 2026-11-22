@@ -91,11 +91,18 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'galaxyBecomes',
   'galaxyBursts',
   'coreAwakens',
+  'savedEvent',
+  'eraPeak',
+  'eraWaning',
+  'eraDim',
+  'halfDead',
   'firstDisc',
   'firstMerger',
   'firstQuasar',
   'firstKilonova',
 ])
+
+export const TOAST_PIN: Partial<Record<MessageKey, PinKey>> = { redGiant: 'firstGiant' }
 
 export const TOAST_TIER: Partial<Record<MessageKey, FeedTier>> = { bang: 'notable', inflationEnd: 'notable', fateTurnaround: 'notable', fateRipGalaxies: 'notable', fateRipSystems: 'notable' }
 

@@ -7,8 +7,8 @@ import {
   WorldWatch,
   chronicleDrafts,
   galaxyDraft,
-  recordDraft,
   refreshEntry,
+  retextEntry,
   storyDraft,
   toastDraft,
   worldDraft,
@@ -18,6 +18,7 @@ import {
   type WorldCandidateLike,
 } from './feedPolicy'
 import type { KeyValueStorage } from './onboarding'
+import { pushRecords as pushRecordsTo, type PinnedRecord } from './recordPush'
 import { ageAt, bangTime, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 
 const NO_CLOCK: CosmicClock = { time: 0, epochTime: 0 }
@@ -165,13 +166,12 @@ export class EventFeed {
     this.render()
   }
 
-  pushRecords(records: readonly FeedRecord[]): void {
-    for (const r of records) {
-      this.log.push(recordDraft(r, this.world))
-    }
+  pushRecords(records: readonly FeedRecord[], saved: (record: FeedRecord) => boolean = () => false): PinnedRecord[] {
+    const pinned = pushRecordsTo(this.log, this.world, records, saved)
     if (records.length > 0) {
       this.dirty = true
     }
+    return pinned
   }
 
   pushGalaxies(events: readonly GalaxyEvent[]): void {
@@ -184,7 +184,7 @@ export class EventFeed {
   }
 
   pushChronicle(entries: readonly ChronicleEntry[]): void {
-    const drafts = chronicleDrafts(entries, this.world)
+    const drafts = chronicleDrafts(entries, this.world, this.log.hasPinned('firstMerger'))
     for (const draft of drafts) {
       this.log.push(draft)
     }
@@ -224,6 +224,9 @@ export class EventFeed {
     }
     this.place()
     for (const entry of this.log.entries) {
+      if (retextEntry(entry, this.world)) {
+        this.dirty = true
+      }
       if (entry.gone || entry.subject.kind === 'none') {
         continue
       }

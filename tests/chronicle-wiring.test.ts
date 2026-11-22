@@ -66,13 +66,16 @@ describe('chronicle feed wiring', () => {
     expect(later.map((e) => e.pinned)).toEqual([true, false])
   })
 
-  test('a merger from the tracker and a chronicle merge both reach the log, and the first merger pins once', () => {
+  test('the first merger pins once: the tracker row, or the chronicle merge when a halo row covered it', () => {
     const chronicle = new GalaxyChronicle()
     chronicle.observe(0, [row(1, { name: 'Fenosa' }), row(2, { name: 'Orin' })])
     const merged: GalaxyEvent = { type: 'merged', into: 'Fenosa', absorbed: 'Orin' }
     const entries = chronicle.observe(RUN_S, [row(1, { name: 'Fenosa' })], [merged])
     expect(entries.map((e) => e.kind)).toEqual(['merge'])
-    expect(chronicleDrafts(entries, world())).toEqual([])
+    expect(chronicleDrafts(entries, world(), true)).toEqual([])
+    const fallback = chronicleDrafts(entries, world())
+    expect(fallback.map((d) => d.pin)).toEqual(['firstMerger'])
+    expect(chronicleDrafts([...entries, ...entries], world()).map((d) => d.pin)).toEqual(['firstMerger'])
   })
 })
 

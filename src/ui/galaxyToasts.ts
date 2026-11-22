@@ -21,33 +21,20 @@ function scopedKey(prefix: string, universe: string, key: string): string {
 }
 
 export class GalaxyToasts {
-  private readonly lastShown = new Map<string, number>()
-
   constructor(
     private readonly store: KeyValueStorage,
     private readonly universe = '',
   ) {}
 
-  observe(events: readonly GalaxyEvent[], now: number, placeOf: PlaceOf<string> = () => undefined, first?: { name: string; more: number }): Message[] {
+  observe(events: readonly GalaxyEvent[], _now: number, placeOf: PlaceOf<string> = () => undefined, first?: { name: string; more: number }): Message[] {
     const messages: Message[] = []
     if (first !== undefined) {
       const text = first.more > 0 ? say('firstGalaxies', first.name, first.more) : say('galaxyForms', first.name)
       messages.push(...this.once('formed', tagged(text, placeOf(first.name), true)))
     }
     for (const e of events) {
-      if (e.type === 'formed') {
-        if (first === undefined) {
-          messages.push(...this.once('formed', tagged(say('galaxyForms', e.name), placeOf(e.name), true)))
-        }
-      } else if (e.type === 'merged') {
-        const message = tagged(say('galaxyMerging', e.into, e.absorbed), placeOf(e.into))
-        const first = this.once('merger', tagged(message, undefined, true))
-        if (first.length > 0) {
-          this.lastShown.set('merger', now)
-          messages.push(...first)
-        } else {
-          messages.push(...this.limited('merger', now, message))
-        }
+      if (e.type === 'formed' && first === undefined) {
+        messages.push(...this.once('formed', tagged(say('galaxyForms', e.name), placeOf(e.name), true)))
       }
     }
     return messages
@@ -59,15 +46,6 @@ export class GalaxyToasts {
       return []
     }
     this.store.set(storageKey, 'shown')
-    return [message]
-  }
-
-  private limited(key: string, now: number, message: Message): Message[] {
-    const last = this.lastShown.get(key)
-    if (last !== undefined && now - last < TOAST_RATE_MS) {
-      return []
-    }
-    this.lastShown.set(key, now)
     return [message]
   }
 }
@@ -83,9 +61,6 @@ export function galaxyFirstOf(entry: ChronicleEntry): GalaxyFirst | undefined {
   }
   if (entry.kind === 'merge') {
     return { key: 'merger', message: say('firstMerger', entry.name, entry.absorbed) }
-  }
-  if (entry.kind === 'core' && entry.awake) {
-    return { key: 'quasar', message: say('firstQuasar', entry.name) }
   }
   return undefined
 }

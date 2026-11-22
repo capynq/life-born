@@ -129,7 +129,7 @@ export function entryOf(record: SaveRecord): SaveIndexEntry {
 }
 
 export type SavedRef =
-  | { kind: 'star'; id: number }
+  | { kind: 'star'; id: number; was?: number[] }
   | { kind: 'planet'; id: number; planet: number }
   | { kind: 'moon'; id: number; planet: number; moon: number }
 

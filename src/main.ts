@@ -28,6 +28,7 @@ import { Onboarding } from './ui/onboarding'
 import { FeedWiring } from './app/feedWiring'
 import { wireCodex } from './app/codexWiring'
 import { SavedBook } from './app/savedBodies'
+import { remnantLinks } from './app/bookmarkFollow'
 import { SystemLabels } from './ui/systemLabels'
 import { Selection } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
@@ -227,9 +228,9 @@ function start(plan: BootPlan, env: StartEnv): void {
     selector.selectGalaxy(uid)
   })
   const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId), slotOfStar: (starId, index) => lookup.slotOfStar(starId, index) } })
-  const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null))
+  const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null), (id) => lookup.systemIdOfBody(id))
   savedBook.importState(plan.kind === 'resume' ? plan.record.page.saved : undefined)
-  const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
+  const feedWiring = new FeedWiring({ ui, storage, cosmos, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.successorOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
   const feed = feedWiring.feed
   const toasts = feedWiring.toasts
   const lateStory = new LateStory({ log: feed.log, toasts, cards: titleCard, restored: plan.kind === 'resume' ? plan.record.page.lateStory : undefined })

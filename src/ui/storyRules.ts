@@ -1,3 +1,4 @@
+import { countsForBadge } from './feedDraft'
 import type { FeedEntry, FeedSubject } from './feedTypes'
 
 export type SavedPredicate = (entry: FeedEntry) => boolean
@@ -16,10 +17,14 @@ export function storyKeep(entry: FeedEntry, saved: SavedPredicate): boolean {
 }
 
 export function storyKindOf(entry: FeedEntry, saved: SavedPredicate): StoryKind {
-  if (saved(entry) || entry.adopted !== undefined) {
-    return 'saved'
+  if (entry.pinned === true) {
+    return 'first'
   }
-  return entry.pinned === true ? 'first' : 'rare'
+  return saved(entry) || entry.adopted !== undefined ? 'saved' : 'rare'
+}
+
+export function storyNewest(entries: readonly FeedEntry[], saved: SavedPredicate): number {
+  return entries.reduce((max, entry) => (storyKeep(entry, saved) && countsForBadge(entry) ? Math.max(max, entry.id) : max), 0)
 }
 
 export function storyOrder(entries: readonly FeedEntry[]): FeedEntry[] {

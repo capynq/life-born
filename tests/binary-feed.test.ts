@@ -59,7 +59,7 @@ describe('binary events reach the feed', () => {
     expect(recordDraft(records[0], world(1)).firstKey).toBe('nova:3')
   })
 
-  test('repeat novae from one white dwarf system collapse into one feed line', () => {
+  test('the first nova is a pinned row and its repeats collapse into one feed line', () => {
     const log = new FeedLog()
     const novae = [
       { type: 'nova', time: 1, id: 7, sysId: 3, x: 0, y: 0, count: 1, core: 2.5 },
@@ -69,9 +69,11 @@ describe('binary events reach the feed', () => {
     for (const record of toFeedRecords(novae, new Map())) {
       log.push(recordDraft(record, world(1)))
     }
-    expect(log.entries.length).toBe(1)
-    expect(log.entries[0].count).toBe(3)
-    expect(log.entries[0].text).toBe(say('novaRepeat', 3).text)
+    expect(log.entries.length).toBe(2)
+    expect(log.entries[0].pin).toBe('firstNova')
+    expect(log.entries[0].pinned).toBe(true)
+    expect(log.entries[1].count).toBe(2)
+    expect(log.entries[1].text).toBe(say('novaRepeat', 2).text)
   })
 })
 

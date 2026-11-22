@@ -227,12 +227,12 @@ describe('galaxy firsts', () => {
     expect(log.push({ tier: 'notable', text: 'x', time: 99, subject: { kind: 'none', id: -1 }, pin: 'firstMerger', source: 'galaxy' }).pinned).toBe(true)
   })
 
-  test('chronicle entries map to log lines only for disc changes and bursts', () => {
+  test('chronicle entries map to log lines for disc changes, bursts and the first merger', () => {
     const w = world()
     const burst: ChronicleEntry = { kind: 'burst', time: 5, uid: 4, name: 'Fenosa', births: 30 }
     expect(chronicleDraft(burst, w)?.text).toBe('Fenosa is bursting with new stars')
     const merge: ChronicleEntry = { kind: 'merge', time: 5, uid: 4, name: 'Fenosa', absorbed: 'Orin', absorbedUid: 2 }
-    expect(chronicleDraft(merge, w)).toBeNull()
+    expect(chronicleDraft(merge, w)?.pin).toBe('firstMerger')
     const spiral: ChronicleEntry = { kind: 'type', time: 5, uid: 4, name: 'Fenosa', from: 'DISC', to: 'SPIRAL' }
     expect(chronicleDraft(spiral, w)?.text).toBe('Fenosa becomes a spiral galaxy')
     expect(chronicleDraft(spiral, w)?.pin).toBe('firstDisc')
@@ -248,6 +248,6 @@ describe('galaxy firsts', () => {
     const burst: ChronicleEntry = { kind: 'burst', time: 3, uid: 4, name: 'Fenosa', births: 30 }
     expect(toasts.observe([burst], 20000)).toEqual([])
     const core: ChronicleEntry = { kind: 'core', time: 4, uid: 4, name: 'Fenosa', awake: true }
-    expect(toasts.observe([core], 30000).map((m) => m.key)).toEqual(['firstQuasar'])
+    expect(toasts.observe([core], 30000)).toEqual([])
   })
 })

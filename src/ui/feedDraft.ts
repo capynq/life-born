@@ -5,8 +5,8 @@ import type { FeedRecord } from '../worker/feed'
 import { say, type Message } from './messages'
 import type { BookChange } from '../names/book'
 import { formatYearsShort, yearsOf } from './timeScale'
-import { GALAXY_TIER, WORLD_TIER, LOGGED_BY_FEED, TOAST_TIER, tierOfRecord } from './feedRules'
-import { starSubject, describeRecord, systemOfRecord, pinOfRecord, tidalGalaxyOf, lossGroupOf } from './feedText'
+import { GALAXY_TIER, WORLD_TIER, LOGGED_BY_FEED, TOAST_PIN, TOAST_TIER, tierOfRecord } from './feedRules'
+import { starSubject, describeRecord, systemOfRecord, pinOfRecord, tidalGalaxyOf, lossGroupOf, namesLaterOf } from './feedText'
 import { DEFAULT_FEED_FILTER, passesFilter, noSubject } from './feedTypes'
 import type { FeedTier, FeedWorld, FeedDraft, FeedEntry } from './feedTypes'
 
@@ -18,9 +18,10 @@ export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
     subject: made.subject,
     burst: made.burst,
     firstKey: r.type === 'nova' ? `nova:${systemOfRecord(r)}` : undefined,
-    pin: pinOfRecord(r),
+    pin: pinOfRecord(r, w),
     ...lossGroupOf(r, w),
     tidalGalaxy: tidalGalaxyOf(r, w),
+    namesLater: namesLaterOf(r, w),
     adopted: r.names?.adopted,
     time: r.time,
     x: r.x,
@@ -81,16 +82,27 @@ export function chronicleDraft(entry: ChronicleEntry, w: FeedWorld): FeedDraft |
       pin: disc ? 'firstDisc' : undefined,
     }
   }
+  if (entry.kind === 'merge') {
+    return { ...galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', entry.name, entry.absorbed).text, entry.uid, w), time: entry.time, pin: 'firstMerger' }
+  }
   if (entry.kind === 'burst') {
     return { ...galaxyFeed('routine', say('galaxyBursts', entry.name).text, entry.uid, w), time: entry.time }
   }
   return null
 }
 
-export function chronicleDrafts(entries: readonly ChronicleEntry[], w: FeedWorld): FeedDraft[] {
+/* A chronicle merge only stands in for the first-merger row when the galaxy event did not make it: the halo row covered it. */
+export function chronicleDrafts(entries: readonly ChronicleEntry[], w: FeedWorld, firstMergerLogged = false): FeedDraft[] {
   const drafts: FeedDraft[] = []
+  let merged = firstMergerLogged
   for (const entry of entries) {
     const draft = chronicleDraft(entry, w)
+    if (draft?.pin === 'firstMerger') {
+      if (merged) {
+        continue
+      }
+      merged = true
+    }
     if (draft !== null) {
       drafts.push(draft)
     }
@@ -103,10 +115,12 @@ export function toastDraft(message: Message, time: number): FeedDraft | null {
     return null
   }
   const where = message.where
+  const pin = TOAST_PIN[message.key]
   return {
     tier: TOAST_TIER[message.key] ?? 'routine',
     text: message.text,
-    time,
+    time: where?.time ?? time,
+    ...(pin === undefined ? {} : { pin }),
     subject: where?.subject ?? noSubject(),
     ...(where === undefined ? {} : { x: where.x, y: where.y }),
     source: 'toast',
@@ -129,7 +143,7 @@ export function worldDraft(planetName: string, sysId: number, planetIndex: numbe
 
 export function repeatKeyOf(draft: FeedDraft): string | undefined {
   const plain = draft.pin === undefined && draft.adopted === undefined && draft.burst === undefined && draft.group === undefined && draft.tidalGalaxy === undefined
-  return plain ? draft.text : undefined
+  return plain ? `${draft.subject.kind}:${draft.subject.id}|${draft.text}` : undefined
 }
 
 export function countsForBadge(e: FeedEntry): boolean {

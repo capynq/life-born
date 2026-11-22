@@ -95,11 +95,11 @@ describe('galaxy toast keys', () => {
     const store = memoryStore()
     const firsts = new GalaxyFirstToasts(store, 'u')
     const merge = (uid: number, name: string): ChronicleEntry => ({ kind: 'merge', time: 0, uid, name, absorbed: 'Other', absorbedUid: undefined })
-    const core: ChronicleEntry = { kind: 'core', time: 0, uid: 9, name: 'Quasa', awake: true }
+    const core: ChronicleEntry = { kind: 'type', time: 0, uid: 9, name: 'Quasa', from: 'IRREGULAR', to: 'DISC' }
     expect(firsts.observe([merge(1, 'Alpha')], 0)).toEqual([say('firstMerger', 'Alpha', 'Other')])
     expect(firsts.observe([core], 1000)).toEqual([])
     expect(firsts.observe([merge(2, 'Beta')], 2000)).toEqual([])
-    expect(firsts.observe([], 5000)).toEqual([say('firstQuasar', 'Quasa')])
+    expect(firsts.observe([], 5000)).toEqual([say('firstDisc', 'Quasa')])
     expect(firsts.observe([merge(3, 'Gamma')], 6000)).toEqual([])
     expect(new GalaxyFirstToasts(store, 'u').observe([merge(4, 'Delta')], 9000)).toEqual([])
   })

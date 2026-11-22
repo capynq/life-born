@@ -8,7 +8,7 @@ export type FeedFilter = 'critical' | 'notable' | 'all'
 
 export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
 
-export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld' | 'metalRich' | 'rockyWorld' | 'firstDisc' | 'firstMerger' | 'firstQuasar' | 'firstKilonova' | 'eraPeak' | 'eraWaning' | 'eraDim' | 'halfDead'
+export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld' | 'metalRich' | 'rockyWorld' | 'firstDisc' | 'firstMerger' | 'firstQuasar' | 'firstKilonova' | 'firstNova' | 'firstTidal' | 'firstGiant' | 'eraPeak' | 'eraWaning' | 'eraDim' | 'halfDead'
 
 export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
 
@@ -109,6 +109,7 @@ export interface FeedDraft {
   groupLabel?: string | undefined
   cause?: string | undefined
   tidalGalaxy?: string | undefined
+  namesLater?: number | undefined
   adopted?: number | undefined
   loss?: boolean | undefined
   source: FeedSource

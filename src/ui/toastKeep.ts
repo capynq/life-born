@@ -23,6 +23,10 @@ export const FIRST_TOAST_KEYS: ReadonlySet<string> = new Set<string>([
 
 const SAVED_TOAST_KEY = /^yourStar|^starAdopted$|^savedEvent$/
 
+export function firstToast(message: Message): boolean {
+  return message.featured === true || FIRST_TOAST_KEYS.has(message.key)
+}
+
 export function keptToast(message: Message): boolean {
-  return message.featured === true || FIRST_TOAST_KEYS.has(message.key) || SAVED_TOAST_KEY.test(message.key)
+  return firstToast(message) || SAVED_TOAST_KEY.test(message.key)
 }

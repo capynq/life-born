@@ -70,7 +70,7 @@ export const MESSAGE_TEXT = {
   coreQuiets: (name?: string) => (name === undefined ? 'A galaxy core quiets' : `${name}'s core quiets`),
   firstDisc: (name: string) => `First disc galaxy · ${name}`,
   firstMerger: (into: string, absorbed: string) => `First galaxy merger · ${into} and ${absorbed}`,
-  firstQuasar: (name: string) => `First quasar · ${name}`,
+  firstQuasar: (name?: string) => (name === undefined ? 'First quasar' : `First quasar · ${name}`),
   firstKilonova: () => 'First kilonova · two neutron stars merge',
   calendarGone: () => 'No longer there · flying to where it was',
   habitableWorld: (name: string) => `A habitable world is found · ${name}`,

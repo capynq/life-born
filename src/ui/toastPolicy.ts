@@ -9,7 +9,8 @@ import type { BookChange, StoryKind } from '../names/book'
 import { TOAST_RATE_MS } from './galaxyToasts'
 import type { FocusTarget } from './feedTypes'
 import { noSubject } from './feedTypes'
-import { keptToast } from './toastKeep'
+import { firstToast, keptToast } from './toastKeep'
+import { MessagePacer, type Cancel } from './messagePacer'
 
 export { GalaxyFirstToasts, GalaxyToasts, TOAST_RATE_MS } from './galaxyToasts'
 
@@ -269,23 +270,57 @@ export interface ToastSink {
   hint(text: string): void
 }
 
-export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean, focus?: (target: FocusTarget) => void): ToastSink {
+export const FIRST_GAP_MS = 3500
+
+export interface ToastTiming {
+  clock?: () => number
+  later?: (run: () => void, ms: number) => Cancel
+}
+
+/* Two firsts that land in one frame show a few seconds apart; saved-body toasts are never held. */
+export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean, focus?: (target: FocusTarget) => void, timing: ToastTiming = {}): ToastSink {
   const pacer = new ToastPacer()
+  const clicks = new Map<Message, (() => void) | undefined>()
+  const show = (messages: readonly Message[], onClick?: () => void): void => {
+    if (onClick === undefined && focus !== undefined && messages.some((message) => message.where !== undefined)) {
+      for (const message of messages) {
+        const where = message.where
+        display.push([message.text], where === undefined ? undefined : () => focus(where))
+      }
+    } else if (messages.length > 0) {
+      display.push(messages.map((message) => message.text), onClick)
+    }
+  }
+  const gap = new MessagePacer(
+    (out) => {
+      for (const message of out) {
+        const onClick = clicks.get(message)
+        clicks.delete(message)
+        if (!logOpen()) {
+          show([message], onClick)
+        }
+      }
+    },
+    timing.clock,
+    timing.later,
+    FIRST_GAP_MS,
+  )
   return {
     push(messages, onClick) {
       for (const message of messages) {
         observe(message)
       }
-      if (!logOpen()) {
-        const shown = pacer.admit(messages)
-        if (onClick === undefined && focus !== undefined && shown.some((message) => message.where !== undefined)) {
-          for (const message of shown) {
-            const where = message.where
-            display.push([message.text], where === undefined ? undefined : () => focus(where))
-          }
-        } else if (shown.length > 0) {
-          display.push(shown.map((message) => message.text), onClick)
-        }
+      if (logOpen()) {
+        return
+      }
+      const shown = pacer.admit(messages)
+      show(
+        shown.filter((message) => !firstToast(message)),
+        onClick,
+      )
+      for (const message of shown.filter(firstToast)) {
+        clicks.set(message, onClick)
+        gap.push([message])
       }
     },
     log(messages) {

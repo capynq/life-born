@@ -5,7 +5,7 @@ import { GAME_MASS_PER_SUN } from '../systems/star'
 import { DEATH_CLAUSE, planetLossMessage, say } from './messages'
 import { tornRecord, HEART_PREFIX, haloPairText } from './feedRules'
 import { noSubject } from './feedTypes'
-import type { PinKey, BurstKey, FeedSubject, FeedWorld, FeedDraft } from './feedTypes'
+import type { PinKey, BurstKey, FeedSubject, FeedWorld, FeedDraft, FeedEntry } from './feedTypes'
 
 function namedStory(r: FeedRecord, clause: string, fallback: string): string {
   const name = r.names?.subject
@@ -104,10 +104,10 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
     case 'planetStripped': {
       const name = r.names?.planet ?? w.planetName(w.hostStarOf(r.subjectId) ?? r.subjectId, r.value)
       if (r.otherId >= 0 && w.bodyAt(r.otherId) !== undefined) {
-        return { text: say('planetRogue', name).text, subject: { kind: 'rogue', id: r.otherId } }
+        return { text: say('planetRogue', name).text, subject: { kind: 'rogue', id: r.otherId, sysId: r.subjectId, planetIndex: r.value } }
       }
       const cause = r.extra?.cause
-      return { text: planetLossMessage(name, typeof cause === 'string' ? cause : undefined).text, subject: { kind: 'system', id: r.subjectId, sysId: r.subjectId } }
+      return { text: planetLossMessage(name, typeof cause === 'string' ? cause : undefined).text, subject: { kind: 'system', id: r.subjectId, sysId: r.subjectId, planetIndex: r.value } }
     }
     case 'rogueAbsorbed': {
       const by = w.bodyAt(r.otherId)?.kind === Kind.BlackHole ? 'black hole' : 'star'
@@ -136,13 +136,32 @@ export function describeRecord(r: FeedRecord, w: FeedWorld): { text: string; sub
   }
 }
 
+export function namesLaterOf(r: FeedRecord, w: FeedWorld): number | undefined {
+  return r.type === 'holesMerged' && r.extra?.central === true && w.galaxyNameOfBody(r.subjectId) === undefined ? r.subjectId : undefined
+}
+
+/* A central merge is logged the moment it happens, before the galaxy pass has put the hole in a galaxy; the row learns the galaxy's name once it can. */
+export function retextEntry(entry: FeedEntry, w: FeedWorld): boolean {
+  const name = entry.namesLater === undefined ? undefined : w.galaxyNameOfBody(entry.namesLater)
+  if (name === undefined) {
+    return false
+  }
+  entry.text = say('centralHolesMerge', name, name).text
+  entry.namesLater = undefined
+  return true
+}
+
 export function systemOfRecord(r: FeedRecord): number {
   const sysId = r.extra?.sysId
   return typeof sysId === 'number' ? sysId : r.subjectId
 }
 
-export function pinOfRecord(r: FeedRecord): PinKey | undefined {
+export function pinOfRecord(r: FeedRecord, w?: FeedWorld): PinKey | undefined {
   switch (r.type) {
+    case 'nova':
+      return 'firstNova'
+    case 'blackHoleCapture':
+      return w !== undefined && tornRecord(r, w) ? 'firstTidal' : undefined
     case 'starBorn':
       return 'starBorn'
     case 'starDied':
