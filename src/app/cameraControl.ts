@@ -190,7 +190,7 @@ export class CameraControl implements FlightLink {
 
   exitLostBody(view: BodyView, systemTime: number): boolean {
     const target = this.focus.followed()
-    if (target !== null && this.focus.resolve(target, view, systemTime, this.flyGoal) && this.size.offScreenAt(this.flyGoal.x, this.flyGoal.y)) {
+    if (target !== null && this.focus.resolve(target, view, systemTime, this.flyGoal)) {
       this.followMemory.set(focusKeyOf(target))
       this.startFlight({ from: this.anchored, to: target, zoom: this.focus.diveZoomOf(target), arrive: 'follow', swap: null })
       return true
