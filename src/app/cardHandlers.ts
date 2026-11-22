@@ -108,8 +108,8 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
         cam.glideToPlanet()
       }
     },
-    onCloseButton: () => {
-      world().closeUp.closeButtonPress()
+    onFrame: () => {
+      world().closeUp.diveIn()
     },
     onToggleClouds: () => {
       const { settingsUi } = world()

@@ -1,6 +1,7 @@
 import type { BootPlan } from '../save/boot'
 import type { PageState } from '../save/format'
 import type { Camera } from '../render/camera'
+import { Z0 } from '../render/closeup'
 import type { Milestones } from '../ui/milestones'
 import type { Onboarding } from '../ui/onboarding'
 import type { RogueCauses } from '../ui/rogueCauses'
@@ -42,7 +43,8 @@ export function restoreView(plan: BootPlan, camera: Camera, speed: SpeedControl,
   const view = plan.record.page.view
   camera.x = view.x
   camera.y = view.y
-  camera.zoom = view.zoom
+  /* Past Z0 only a locked body comes back deep (PlanetResume); a held body is not saved, so its view comes back at Z0. */
+  camera.zoom = Math.min(view.zoom, Z0)
   speed.setRate(resumeSpeed(view.speed))
   syncSpeed()
   return view

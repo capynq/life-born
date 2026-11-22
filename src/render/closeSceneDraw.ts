@@ -87,6 +87,7 @@ export function pushMoonActor(
   at: ClosePoint,
   r: number,
   layer: number,
+  alpha = 1,
 ): void {
   const planet = input.spec.planets[planetIndex]
   const m = planet.moons[moonIndex]
@@ -116,6 +117,7 @@ export function pushMoonActor(
     fallback: lookFor('barren').lit,
     light: { x: light.x, y: light.y },
     time: input.time,
+    alpha,
   })
 }
 
@@ -157,8 +159,16 @@ function drawActor(fb: Framebuffer, a: CloseActor): void {
   const cx = Math.round(a.sx)
   const cy = Math.round(a.sy)
   const rig = a.rig
+  const alpha = a.alpha ?? 1
+  if (alpha <= 0) {
+    return
+  }
   if (rig === null || !rig.ready) {
-    disc(fb, cx, cy, a.r, a.fallback, a.fallback, 0, 1)
+    disc(fb, cx, cy, a.r, a.fallback, a.fallback, 0, alpha)
+    return
+  }
+  if (alpha < 1) {
+    disc(fb, cx, cy, a.r, rig.discA, rig.discB, rig.discT, alpha)
     return
   }
   const share = globeShare(a.r)

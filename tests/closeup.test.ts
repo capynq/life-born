@@ -11,6 +11,7 @@ import {
   closeFillPx,
   closeFrameFor,
   closeMaxZoom,
+  endShare,
   closeScreenInto,
   familyZoom,
   moonBasePx,
@@ -98,15 +99,19 @@ describe('size law', () => {
 })
 
 describe('close-up framing', () => {
-  test('closeMaxZoom gives the fill radius within half a pixel', () => {
+  test('closeMaxZoom ends each world at its size share of the fill radius, bigger worlds bigger', () => {
     const artW = 427
     const artH = 240
     const fill = closeFillPx(artW, artH, 0)
     expect(fill).toBeCloseTo(0.42 * artH, 9)
+    let last = 0
     for (const radiusEarth of [0.5, 1, 3, 10]) {
       const base = planetRadiusPx(radiusEarth)
       const zoom = closeMaxZoom({ basePx: base, ringOuter: 0 }, artW, artH)
-      expect(Math.abs(bodyRadiusPx(base, zoom) - fill)).toBeLessThanOrEqual(0.5)
+      const end = bodyRadiusPx(base, zoom)
+      expect(Math.abs(end - fill * endShare(base))).toBeLessThanOrEqual(0.5)
+      expect(end).toBeGreaterThan(last)
+      last = end
     }
   })
 

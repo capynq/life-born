@@ -62,11 +62,11 @@ export function createCrumbPort(w: CrumbWorld): CrumbPort {
     selectPlanet: (starId, planetIndex, name) => {
       selector.selectPlanet(starId, planetIndex, name)
     },
-    closeInto: (body) => {
-      closeUp.closeInto(body)
+    frame: (body) => {
+      closeUp.frame(body)
     },
-    leaveTo: (to) => {
-      closeUp.leaveTo(to)
+    leave: () => {
+      closeUp.leave()
     },
   }
 }

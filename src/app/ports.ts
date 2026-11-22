@@ -28,6 +28,7 @@ export interface CameraMotion {
   flightMs: number | null
   flightFrom: string | null
   lock: boolean
+  held: boolean
   targetScreen: [number, number] | null
 }
 
@@ -130,8 +131,8 @@ export interface CrumbPort {
   dive(): void
   selectStar(id: number): void
   selectPlanet(starId: number, planetIndex: number, name: string): void
-  closeInto(body: CloseBody): void
-  leaveTo(to: 'system'): void
+  frame(body: CloseBody): void
+  leave(): void
 }
 
 export interface GalaxyWatchPort {

@@ -51,6 +51,14 @@ export interface DevExtras {
   worldState(planet: PlanetSpec, frame: FrameData, index: number): PlanetState
   clearLog(): ReturnType<DevHooks['clearLog']>
   shownClose(): CloseScene | null
+  pickAt(ax: number, ay: number): PickedBody | null
+}
+
+export interface PickedBody {
+  kind: string
+  starId: number
+  planet: number | null
+  moon: number | null
 }
 
 export type DevHooks = {
@@ -65,6 +73,7 @@ export type DevHooks = {
   planetScreenPos(hostId: number, index: number): { x: number; y: number } | null
   clearLog(): { reason: string; at: number; star: number | null; planet: string | null; following: boolean; galaxy: number | null }[]
   closeActors(): { x: number; y: number; r: number; planet: number; moon: number | null; layer: number }[]
+  pickAt(x: number, y: number): PickedBody | null
   selfClose(): { kind: string; r: number; cx: number; cy: number; phase: number; jet: number; wind: number; holeBuilds: number; starBuilds: number } | null
   selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; name: string | null; zoom: number }
   selectBody(id: number, follow: boolean): boolean
@@ -81,6 +90,7 @@ export type DevHooks = {
     zoom: number
     maxZoom: number
     lock: boolean
+    held: boolean
     followKey: string | null
     followsBody: boolean
     targetScreen: [number, number] | null
@@ -180,6 +190,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         flightFrom: motion.flightFrom,
         maxZoom: ports.camera.maxZoom(),
         lock: motion.lock,
+        held: motion.held,
         followKey: ports.selection.followKey(),
         followsBody: ports.selection.followsBody(),
         targetScreen: motion.targetScreen,
@@ -334,6 +345,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         ? []
         : close.actors.map((a) => ({ x: a.sx * ART_SCALE, y: a.sy * ART_SCALE, r: a.r * ART_SCALE, planet: a.planetIndex, moon: a.moonIndex, layer: a.layer }))
     },
+    pickAt: (x: number, y: number) => extras.pickAt(x / ART_SCALE, y / ART_SCALE),
     selfClose: () => {
       const self = extras.shownClose()?.self
       return self === undefined ? null : { kind: self.focus.kind, r: self.r, cx: self.cx, cy: self.cy, phase: self.rigs.phase, jet: self.rigs.jet, wind: self.rigs.wind, holeBuilds: self.rigs.hole.stats.builds, starBuilds: self.rigs.star.builds }

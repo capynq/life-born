@@ -8,7 +8,7 @@ export const START_HERE: readonly Entry[] = [
   { keys: '[ and ]', text: 'slower and faster' },
   { keys: 'Click', text: 'select a body' },
   { keys: 'N', text: 'jump to the next habitable world' },
-  { keys: 'Enter', text: 'dive in: step closer to the selected star' },
+  { keys: 'Enter', text: 'fly to the selection and frame it' },
   { keys: 'Esc', text: 'back out one layer' },
 ]
 
@@ -19,7 +19,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
     id: 'move',
     entries: [
       { keys: 'Drag', text: 'pan the view (touch: one finger)' },
-      { keys: 'Scroll / pinch', text: 'zoom around the pointer' },
+      { keys: 'Scroll / pinch', text: 'zoom around the pointer, on into the planet, moon or star under it' },
       { keys: 'Backspace', text: 'zoom back out · double-click empty space' },
       { keys: '+ / -  0', text: 'zoom in or out · reset view' },
     ],
@@ -32,7 +32,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'Gas clouds', text: 'pass through to what is beneath · select them with "Select gas clouds" in settings' },
       { keys: 'Double-click a star', text: 'dive in and follow it (double-tap on touch)' },
       { keys: "Click a star's name", text: 'rename it on its card · Enter saves, Esc cancels, empty restores the generated name' },
-      { keys: 'Enter', text: "Dive in: a star's system, then its planet or moon, or the star itself · a neutron star, black hole or rogue planet goes straight to its own close-up" },
+      { keys: 'Enter', text: "Fly to the selection and frame it: a star's system, a planet or moon with its moons, a neutron star, black hole or rogue planet on its own" },
       { keys: 'F', text: 'follow the selected body' },
       { keys: 'Y', text: "codex, Saved tab: the stars you named, and how each one's life went · Let go on a star's card gives it back" },
     ],
@@ -49,9 +49,9 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
   {
     id: 'planets',
     entries: [
-      { keys: 'Click a planet', text: 'inspect it (in a close-up of a star)' },
-      { keys: 'In a close-up', text: 'Enter dives in · Backspace steps out · drag or ← → turns the planet or star · C toggles the clouds' },
-      { keys: 'K', text: 'up to the parent planet from a moon close-up' },
+      { keys: 'Click a planet', text: 'inspect it, at any zoom' },
+      { keys: 'Zoomed into a body', text: 'Esc or Backspace steps back to the system · drag or ← → turns the planet or star · C toggles the clouds' },
+      { keys: 'K', text: 'up to the parent planet from a moon' },
       { keys: 'P', text: 'highlight habitable · green rings mark stars with habitable worlds' },
       { keys: '', text: 'tiny dots circle each star with planets; a green dot means a habitable world' },
       { keys: 'N', text: 'next habitable world · dives to it and follows its best planet' },
@@ -72,7 +72,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'Q', text: 'quiet: hides pop-ups and the hint line, the log keeps recording · the same switch is in settings' },
       { keys: 'I', text: 'stats: show or hide the counters' },
       { keys: 'H or ?', text: 'this help · other keys wait while it is open' },
-      { keys: 'Esc', text: 'closes one layer at a time: settings, hidden UI, help, codex, galaxies, close-up, stop following, then deselect' },
+      { keys: 'Esc', text: 'closes one layer at a time: settings, hidden UI, help, codex, galaxies, a zoomed-in body, stop following, then deselect' },
       { keys: 'Idle', text: 'after 30 s with no input the view tours galaxies and habitable worlds · any input takes over · Settings turns the tour off' },
     ],
   },

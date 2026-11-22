@@ -1,7 +1,6 @@
 import type { KeyValueStorage } from '../ui/onboarding'
 import { loadSettings, selectGasOf, updateSettings, type Settings } from '../ui/settings'
 
-const DIVE_HINT_KEY = 'lifeborn.diveHint'
 
 export interface PageFlagsPort {
   refreshSettings(): void
@@ -54,13 +53,5 @@ export class PageFlags {
     if (!this.quietOn) {
       this.port.hint(text)
     }
-  }
-
-  diveHint(): void {
-    if (this.quietOn || this.storage.get(DIVE_HINT_KEY) !== null) {
-      return
-    }
-    this.storage.set(DIVE_HINT_KEY, 'shown')
-    this.port.hint('Backspace or the path above goes back')
   }
 }

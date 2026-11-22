@@ -92,6 +92,7 @@ function rig(): Rig {
   const closeUp = {
     glide: { active: false },
     goal: null,
+    held: null,
     inLock: () => selector.bodyOfSelection() !== null && model.followsBody && camera.zoom > Z0,
     settle: () => undefined,
     syncMaxZoom: () => undefined,

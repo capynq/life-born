@@ -1,5 +1,5 @@
 import type { Camera } from '../render/camera'
-import { doubleClickStep } from '../render/closeup'
+import { doubleClickStep, type CloseBody } from '../render/closeup'
 import { SINGULARITY_REACH_ART } from '../render/bangFx'
 import type { BangFx } from '../render/bangFx'
 import type { PickHit, PickView } from '../render/pick'
@@ -101,8 +101,25 @@ export class Input {
   zoomBy(ax: number, ay: number, factor: number): void {
     const { cam, closeUp, onboarding } = this.d
     cam.userCancel()
-    closeUp.zoomBy(ax, ay, factor)
+    closeUp.zoomBy(ax, ay, factor, factor > 1 ? this.bodyAt(ax, ay) : null)
     onboarding.notify('zoomed', this.d.now())
+  }
+
+  /* The body drawn under a screen point that can grow past Z0: a planet, a moon, a star, a remnant, a hole or a rogue planet. */
+  bodyAt(ax: number, ay: number): CloseBody | null {
+    const { markers, intake } = this.d
+    const hit = intake.drawn === null ? null : markers.pickDrawn(ax, ay, false)
+    if (hit === null || intake.drawn === null) {
+      return null
+    }
+    if (hit.kind === 'planet') {
+      return { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: null }
+    }
+    if (hit.kind === 'moon') {
+      return { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hit.moonIndex }
+    }
+    const pick = intake.drawn.pick
+    return selfKindOf(pick.kind[hit.index], pick.flags ? pick.flags[hit.index] : 0) === null ? null : { starId: pick.id[hit.index], planetIndex: null, moonIndex: null }
   }
 
   selectHit(frame: PickView, hit: PickHit): void {
@@ -167,7 +184,7 @@ export class Input {
   }
 
   private doubleClick(ax: number, ay: number, touch: boolean): void {
-    const { cam, client, markers, intake, selector, closeUp } = this.d
+    const { cam, client, markers, intake, closeUp } = this.d
     if (cam.job !== null) {
       cam.userCancel()
     }
@@ -186,12 +203,7 @@ export class Input {
     if (closeUp.traveling) {
       return
     }
-    const picked = selector.bodyOfSelection()
-    if (step === 'close' && picked !== null) {
-      closeUp.closeInto(picked)
-    } else {
-      closeUp.diveIn()
-    }
+    closeUp.diveIn()
   }
 
   private key(key: string): void {

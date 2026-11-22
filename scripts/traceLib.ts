@@ -7,7 +7,8 @@ export type Hook = {
   bodies(): { id: number; kind: number; sysId: number }[]
   selectBody(id: number, follow: boolean): boolean
   selectionState(): { star: number | null; following: boolean; planet: number | null }
-  cameraState(): { flight: string | null; lock: boolean; mode: string; zoom: number; targetScreen: [number, number] | null; following: boolean; followKind: string | null }
+  cameraState(): { flight: string | null; lock: boolean; mode: string; zoom: number; maxZoom: number; targetScreen: [number, number] | null; following: boolean; followKind: string | null }
+  closeActors(): { r: number; layer: number }[]
   galaxies(): { uid: number; count: number; outlined: boolean; labelShown: boolean }[]
   selectGalaxy(uid?: number): string | null
 }
@@ -16,6 +17,9 @@ export type Facts = Record<string, unknown>
 export type Layers = { closeUp: boolean; following: boolean; selected: boolean; mode: string }
 
 export const TIMEOUT = 180_000
+
+export const focusRadius = (page: Page): Promise<number> =>
+  page.evaluate(() => Math.max(0, ...(window as unknown as Win).__lifeborn.closeActors().filter((actor) => actor.layer === 2 || actor.layer === 4).map((actor) => actor.r)))
 
 export const frames = (page: Page, count = 2): Promise<void> =>
   page.evaluate(

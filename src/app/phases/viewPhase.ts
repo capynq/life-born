@@ -40,7 +40,7 @@ export class ViewPhase {
     let systemTime = 0
     let renderAlpha = 1
     if (frame) {
-      if (frame.period > 0 && !cam.glide.active && !closeUp.glide.active && !cam.riding && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
+      if (frame.period > 0 && !cam.glide.active && !closeUp.glide.active && !cam.riding && closeUp.held === null && !selection.following && (galaxyWatch.sel === null || !galaxyWatch.sel.following)) {
         camera.wrapToBox(frame.originX, frame.originY, frame.period)
       }
       camera.setPeriod(frame.period)
@@ -64,7 +64,7 @@ export class ViewPhase {
     intake.rendered = view
     scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
-    cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active)
+    cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active || closeUp.held !== null)
     c.galaxiesImaged = galaxiesImaged
   }
 }

@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { Kind } from '../src/sim/bodies'
 import { systemOfStar } from '../src/systems/seed'
-import { TIMEOUT, frames, settle, pillPaused, waitPaused, settleHud, waitFocusPaused, storyOpenOf, storyBadgeCleared, labelsOf, linesOf, panelOpen, layersOf, layerClosed, kindOf, centredOnTarget, crumbCount, cardFirstLines, cardRowKeys, zoomBucket, fleshed, hasHabitable, shownTexts, shownAny, watchToasts, categoryOf, isGalaxyKind, labelOf, uniqueSorted, type Win, type Facts } from './traceLib'
+import { TIMEOUT, focusRadius, frames, settle, pillPaused, waitPaused, settleHud, waitFocusPaused, storyOpenOf, storyBadgeCleared, labelsOf, linesOf, panelOpen, layersOf, layerClosed, kindOf, centredOnTarget, crumbCount, cardFirstLines, cardRowKeys, zoomBucket, fleshed, hasHabitable, shownTexts, shownAny, watchToasts, categoryOf, isGalaxyKind, labelOf, uniqueSorted, type Win, type Facts } from './traceLib'
 
 const SEED = 7
 const SAVE_KEY = 'lifeborn.saves'
@@ -114,6 +114,20 @@ try {
     return { lock: cam.lock, mode: cam.mode }
   })
   record('dive', { ...dived, crumbSegments: await crumbCount(page) })
+
+  const radiusBefore = await focusRadius(page)
+  await page.mouse.move(640, 400)
+  for (let step = 0; step < 16; step++) {
+    await page.mouse.wheel(0, -240)
+    await frames(page, 2)
+  }
+  await settle(page)
+  const zoomed = await page.evaluate(() => {
+    const cam = (window as unknown as Win).__lifeborn.cameraState()
+    return { lock: cam.lock, mode: cam.mode, atMax: cam.zoom >= cam.maxZoom * 0.999 }
+  })
+  const radiusAfter = await focusRadius(page)
+  record('zoom-into', { ...zoomed, grew: radiusAfter > radiusBefore, detailed: radiusAfter >= 30 })
 
   const escapes: Facts[] = []
   for (let press = 1; press <= 6; press++) {

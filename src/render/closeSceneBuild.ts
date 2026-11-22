@@ -1,4 +1,4 @@
-import { bodyRadiusPx, closeFrameFor, closeScreenInto, moonBasePx, type ClosePoint } from './closeup'
+import { bodyRadiusPx, closeFrameFor, closeScreenInto, fadeIn, moonBasePx, type ClosePoint } from './closeup'
 import { lookFor, moonVisible, planetRadiusPx } from './planets'
 import { type Offset } from '../systems'
 import { habitabilityOf } from '../systems/habitability'
@@ -90,7 +90,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
       closeScreenInto(scratchPoint, frame, scratchOffset.dx, scratchOffset.dy)
       const r = bodyRadiusPx(moonBasePx(planetBase, m.radiusEarth, planet.radiusEarth), zoom)
       const front = isFrontPhase(moonAngleAt(m, time))
-      pushMoonActor(actors, rigs, input, planetIndex, j, scratchOffset, scratchPoint, r, front ? LAYER_FRONT : LAYER_BACK)
+      pushMoonActor(actors, rigs, input, planetIndex, j, scratchOffset, scratchPoint, r, front ? LAYER_FRONT : LAYER_BACK, fadeIn(zoom))
       const orbitPx = moonWorldOrbit(spec, planetIndex, j) * zoom
       if (moonVisible(orbitPx)) {
         rings.push({ cx, cy, r: orbitPx })
@@ -129,7 +129,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     moonOffsetInto(scratchOffset, spec, planetIndex, j, time)
     closeScreenInto(scratchPoint, frame, scratchOffset.dx, scratchOffset.dy)
     const r = bodyRadiusPx(moonBasePx(planetBase, m.radiusEarth, planet.radiusEarth), zoom)
-    pushMoonActor(actors, rigs, input, planetIndex, j, scratchOffset, scratchPoint, r, LAYER_BACK)
+    pushMoonActor(actors, rigs, input, planetIndex, j, scratchOffset, scratchPoint, r, LAYER_BACK, fadeIn(zoom))
   })
   return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns }
 }

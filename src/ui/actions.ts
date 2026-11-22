@@ -1,4 +1,3 @@
-import type { Stop } from '../render/closeup'
 
 export type Action =
   | 'pause'
@@ -33,15 +32,6 @@ export type Action =
 export interface ActionLabel {
   label: string
   hotkey: string
-}
-
-export interface CloseButton {
-  label: string
-  chip: string
-}
-
-export function closeButtonFor(stop: Stop, toMap = false): CloseButton {
-  return stop === 'close' ? { label: toMap ? 'Back to map' : 'Back to system', chip: 'Esc' } : { label: 'Close-up', chip: 'Enter' }
 }
 
 export interface EscapeState {

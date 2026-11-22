@@ -64,7 +64,6 @@ export interface CardDom {
   starRows: HTMLDivElement[]
   spin: HTMLDivElement
   closeRow: HTMLDivElement
-  closeButton: HTMLButtonElement
   cloudsButton: HTMLButtonElement
   portrait: PlanetPortrait
   strip: PlanetStrip
@@ -78,7 +77,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.portrait.canvas.dataset.tip = PORTRAIT_TIP
   attachElementTip(tips, dom.portrait.canvas)
   dom.portrait.canvas.addEventListener('click', () => {
-    handlers.onCloseButton()
+    handlers.onFrame()
   })
   dom.strip = new PlanetStrip(tips, (index) => {
     handlers.onSelectPlanet(index)
@@ -189,11 +188,6 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     handlers.onRelease()
   })
 
-  dom.closeButton = element('button', 'btn-text close-button')
-  dom.closeButton.type = 'button'
-  dom.closeButton.addEventListener('click', () => {
-    handlers.onCloseButton()
-  })
   dom.cloudsButton = element('button', 'btn-text clouds-button', 'Clouds')
   dom.cloudsButton.type = 'button'
   dom.cloudsButton.addEventListener('click', () => {
@@ -201,7 +195,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   })
   dom.closeRow = element('div', 'card-close')
   dom.closeRow.hidden = true
-  dom.closeRow.append(dom.closeButton, dom.cloudsButton)
+  dom.closeRow.append(dom.cloudsButton)
 
   const actions = element('div', 'card-actions')
   actions.append(dom.followButton, dom.releaseButton)

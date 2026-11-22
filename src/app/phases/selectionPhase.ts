@@ -91,9 +91,7 @@ export class SelectionPhase {
     if (selection.id === null) {
       selector.dropPlanet()
     }
-    if (selector.bodyOfSelection() === null || (closeUp.body !== null && closeUp.body.starId !== selection.id)) {
-      closeUp.pin(null)
-    }
+    closeUp.observeSelection()
     c.status = status
   }
 }

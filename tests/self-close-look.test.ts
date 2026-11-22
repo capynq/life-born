@@ -9,7 +9,6 @@ import { selfFocusOf } from '../src/app/selfFocus'
 import { Kind } from '../src/sim/bodies'
 import type { FrameData } from '../src/worker/protocol'
 import type { SelfFocus } from '../src/render/closeSelfTypes'
-import { closeButtonFor } from '../src/ui/actions'
 import { rogueTitleOf } from '../src/ui/describeStar'
 
 const W = 427
@@ -88,13 +87,7 @@ describe('hole star layer', () => {
   })
 })
 
-describe('labels of a close-up with no system', () => {
-  test('such a body returns to the map and a system host to its system', () => {
-    expect(closeButtonFor('close', true).label).toBe('Back to map')
-    expect(closeButtonFor('close').label).toBe('Back to system')
-    expect(closeButtonFor('system', true).label).toBe('Close-up')
-  })
-
+describe('turning a body with no system', () => {
   test('dragging turns a star, white dwarf and rogue planet but not a hole or neutron star', () => {
     expect(turnsOnDrag('star')).toBe(true)
     expect(turnsOnDrag('whiteDwarf')).toBe(true)

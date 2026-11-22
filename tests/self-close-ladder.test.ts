@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
 import { selfKindOf } from '../src/render/selfKind'
-import { backStop, diveStop } from '../src/render/closeup'
+import { Z0, bodyRadiusPx, closeMaxZoom } from '../src/render/closeup'
 import { holeAxis } from '../src/systems/holeAxis'
 import { jetAxis } from '../src/features/blackHoleJets/jet'
 import { feedingText, neutronSpinText, periodText, selfCardLine } from '../src/ui/selfCardLines'
@@ -22,15 +22,18 @@ describe('which bodies have a close-up of their own', () => {
   })
 })
 
-describe('the ladder', () => {
-  test('a planet path keeps three stops, a self body has two', () => {
-    expect(diveStop('system')).toBe('family')
-    expect(diveStop('family')).toBe('close')
-    expect(diveStop('system', true)).toBe('close')
-    expect(backStop('close')).toBe('family')
-    expect(backStop('close', true)).toBe('system')
-    expect(backStop('family', true)).toBe('system')
-    expect(backStop('system', true)).toBeNull()
+describe('no ladder: a body grows by size alone', () => {
+  test('a star, giant, white dwarf and hole keep their map size up to Z0 and grow past the old 5 px cap', () => {
+    for (const focus of [
+      { kind: 'star' as const, giant: false, protostar: false, disc: null },
+      { kind: 'star' as const, giant: true, protostar: false, disc: null },
+      { kind: 'whiteDwarf' as const, giant: false, protostar: false, disc: null },
+      { kind: 'hole' as const, giant: false, protostar: false, disc: null },
+    ]) {
+      const target = selfTarget(focus)
+      expect(bodyRadiusPx(target.basePx, Z0)).toBe(target.basePx)
+      expect(bodyRadiusPx(target.basePx, closeMaxZoom(target, 427, 240))).toBeGreaterThan(5)
+    }
   })
 })
 

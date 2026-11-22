@@ -192,7 +192,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
           floating.close('galaxies')
           break
         case 'leaveCloseUp':
-          closeUp.leaveTo('system')
+          closeUp.leave()
           break
         case 'stopFollowing':
           cam.cancelMotion()

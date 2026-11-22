@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { actionForKey, ACTION_LABELS, closeButtonFor } from '../src/ui/actions'
+import { actionForKey, ACTION_LABELS } from '../src/ui/actions'
 import { breadcrumbParts, crumbAction } from '../src/ui/breadcrumb'
 import { CLOSE_HINT_PREFIX, CloseHints } from '../src/ui/closeHints'
 import { CONTROLS } from '../src/ui/help'
 import { Milestones } from '../src/ui/milestones'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, parseSettings, saveSettings, updateSettings } from '../src/ui/settings'
 import type { KeyValueStorage } from '../src/ui/onboarding'
-import { CLOSE_TURN_STEP_RAD, CloseGlide, cardCloseStep, hidesFocusTip, keyTurn, settledTurn, turnedViewLon, type CloseBody, type TipBody } from '../src/render/closeup'
+import { CLOSE_TURN_STEP_RAD, CloseGlide, hidesFocusTip, keyTurn, settledTurn, turnedViewLon, type CloseBody, type TipBody } from '../src/render/closeup'
 import { CloseRigs, buildCloseScene } from '../src/render/closeScene'
 import { generateSystem, starSystemSeed } from '../src/systems'
 
@@ -21,31 +21,6 @@ function memoryStorage(): KeyValueStorage & { data: Map<string, string> } {
   }
 }
 
-describe('close-up card button', () => {
-  test('reads Close-up with an Enter chip before the close-up and Back to system with Esc inside it', () => {
-    expect(closeButtonFor('system')).toEqual({ label: 'Close-up', chip: 'Enter' })
-    expect(closeButtonFor('family')).toEqual({ label: 'Close-up', chip: 'Enter' })
-    expect(closeButtonFor('close')).toEqual({ label: 'Back to system', chip: 'Esc' })
-  })
-})
-
-describe('card close-up button glides all the way', () => {
-  test('from the system or the family stop it glides straight to the close-up when a body is picked', () => {
-    expect(cardCloseStep('system', true)).toBe('glide')
-    expect(cardCloseStep('family', true)).toBe('glide')
-  })
-
-  test('inside the close-up it leaves to the system', () => {
-    expect(cardCloseStep('close', true)).toBe('leave')
-    expect(cardCloseStep('close', false)).toBe('leave')
-  })
-
-  test('with no body picked it keeps the step-by-step dive', () => {
-    expect(cardCloseStep('system', false)).toBe('step')
-    expect(cardCloseStep('family', false)).toBe('step')
-  })
-})
-
 describe('close-up hints', () => {
   test('each hint fires once and only when its trigger calls it', () => {
     const shown: string[] = []
@@ -56,7 +31,7 @@ describe('close-up hints', () => {
     expect(shown).toEqual([])
     expect(hints.fire('wheelBlocked')).toBe(true)
     expect(hints.fire('wheelBlocked')).toBe(false)
-    expect(shown).toEqual(['Select a planet, then keep zooming to see its surface'])
+    expect(shown).toEqual(['Point at a planet or star, then keep zooming to see it up close'])
     expect(hints.fire('firstClose')).toBe(true)
     expect(hints.fire('firstClose')).toBe(false)
     expect(shown[1]).toBe('Drag to turn · Backspace steps out · Esc back to the system')
@@ -222,12 +197,13 @@ describe('first close-up milestone', () => {
 })
 
 describe('help and keys legend', () => {
-  test('the Enter row reads Dive in and a close-up row lists the close-up keys', () => {
+  test('the Enter row reads frame, and a zoomed-in row lists the keys there, with no close-up mode left', () => {
     const enter = CONTROLS.find((entry) => entry.keys === 'Enter')
-    expect(enter?.text.startsWith('Dive in')).toBe(true)
-    const closeRow = CONTROLS.find((entry) => entry.keys === 'In a close-up')
+    expect(enter?.text.startsWith('Fly to the selection and frame it')).toBe(true)
+    expect(CONTROLS.some((entry) => entry.keys === 'In a close-up' || entry.text.includes('close-up'))).toBe(false)
+    const closeRow = CONTROLS.find((entry) => entry.keys === 'Zoomed into a body')
     expect(closeRow).toBeDefined()
-    for (const part of ['Enter dives in', 'Backspace steps out', 'drag or ← → turns the planet or star', 'C toggles the clouds']) {
+    for (const part of ['Esc or Backspace steps back to the system', 'drag or ← → turns the planet or star', 'C toggles the clouds']) {
       expect(closeRow!.text).toContain(part)
     }
   })

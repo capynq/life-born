@@ -75,11 +75,11 @@ export class DrawPhase {
   }
 
   compose(c: TickContext): void {
-    const { camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, selector, closeUp } = this.d
+    const { camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, closeUp } = this.d
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = flags.darkMatter
     closeUp.beginFrame()
-    const closeScene = frame !== null && selector.bodyOfSelection() !== null && selection.id !== null && (closeUp.inLock() || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime) : null
+    const closeScene = frame !== null && closeUp.subject() !== null && (closeUp.deep || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime) : null
     const cosmicOn = epoch === 'cosmos'
     const pose = cam.riding ? 'ride' : `${camera.x}|${camera.y}|${camera.zoom}`
     const cameraSig = `${pose}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
@@ -126,7 +126,7 @@ export class DrawPhase {
   mark(c: TickContext): void {
     const { cam, selection, selector, closeUp } = this.d
     const { frame, view, systemTime } = c
-    cam.mark(view, systemTime, selection.followsBody && frame ? (closeUp.body ?? selector.bodyOfSelection()) : null)
+    cam.mark(view, systemTime, frame && closeUp.held !== null ? closeUp.held : selection.followsBody && frame ? (closeUp.body ?? selector.bodyOfSelection()) : null)
   }
 
   draw(c: TickContext): void {

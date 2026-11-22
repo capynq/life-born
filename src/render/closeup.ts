@@ -13,6 +13,9 @@ export const FAMILY_FRAME_FRACTION = 0.38
 export const FAMILY_RADIUS_MIN_PX = 10
 export const FAMILY_RADIUS_MAX_PX = 40
 export const FAMILY_MOONLESS_PX = 24
+export const SIZE_REF_PX = 6
+export const END_MIN_SHARE = 0.3
+export const FADE_IN_TO = 2 * Z0
 
 export interface ClosePoint {
   x: number
@@ -58,8 +61,17 @@ export function closeFillPx(artW: number, artH: number, ringOuter: number): numb
   return Math.min(fraction * side, R_FILL_MAX_PX)
 }
 
+/* How much of the fill disc a body ends at: a square-root law of its map size, so a moon, an Earth, a giant planet and a star end at different sizes in the order of their true sizes. */
+export function endShare(basePx: number): number {
+  return Math.min(1, Math.max(END_MIN_SHARE, Math.sqrt(basePx / SIZE_REF_PX)))
+}
+
+export function closeEndPx(target: CloseTarget, artW: number, artH: number): number {
+  return target.fixedPx === undefined ? closeFillPx(artW, artH, target.ringOuter) * endShare(target.basePx) : Math.min(target.fixedPx, closeFillPx(artW, artH, 0))
+}
+
 export function closeMaxZoom(target: CloseTarget, artW: number, artH: number): number {
-  return ((target.fixedPx === undefined ? closeFillPx(artW, artH, target.ringOuter) : Math.min(target.fixedPx, closeFillPx(artW, artH, 0))) * Z0) / target.basePx
+  return (closeEndPx(target, artW, artH) * Z0) / target.basePx
 }
 
 export function familyZoom(basePx: number, outerOrbitWorld: number, artW: number, artH: number): number {
@@ -70,6 +82,12 @@ export function familyZoom(basePx: number, outerOrbitWorld: number, artW: number
   }
   const orbitZoom = (FAMILY_FRAME_FRACTION * Math.min(artW, artH)) / outerOrbitWorld
   return Math.min(maxZoom, Math.max(minZoom, orbitZoom))
+}
+
+/* What appears only past Z0 (a planet's moons and their rings) fades in over one shared ramp instead of dropping in. */
+export function fadeIn(zoom: number): number {
+  const t = Math.min(1, Math.max(0, (zoom - Z0) / (FADE_IN_TO - Z0)))
+  return t * t * (3 - 2 * t)
 }
 
 export function closeAlpha(zoom: number): number {
@@ -105,7 +123,7 @@ export function closeScreenInto(out: ClosePoint, frame: CloseFrame, dx: number, 
   return out
 }
 
-export type Stop = 'system' | 'family' | 'close'
+export type Stop = 'system' | 'close'
 
 export interface CloseBody {
   starId: number
@@ -201,33 +219,16 @@ export class CloseGlide {
   }
 }
 
-export function stopOf(lockedAbove: boolean, pinned: boolean): Stop {
-  if (!lockedAbove) {
-    return 'system'
+/* Which body the wheel grows past Z0 when none is grown yet: the body the pointer is on, else the selected one; with neither the zoom stays at Z0. */
+export function wheelSubject<B>(state: { factor: number; zoom: number; deep: boolean; selected: B | null; pointed: B | null }): B | null {
+  if (state.factor <= 1 || state.deep || state.zoom < Z0 * (1 - 1e-9)) {
+    return null
   }
-  return pinned ? 'close' : 'family'
+  return state.pointed ?? state.selected
 }
 
-export function diveStop(stop: Stop, self = false): Stop {
-  return stop === 'system' && !self ? 'family' : 'close'
-}
-
-export function backStop(stop: Stop, self = false): Exclude<Stop, 'close'> | null {
-  if (stop === 'close') {
-    return self ? 'system' : 'family'
-  }
-  return stop === 'family' ? 'system' : null
-}
-
-export function wheelLockAction(state: { factor: number; zoom: number; hasBody: boolean; followsBody: boolean }): 'enter' | 'blocked' | 'none' {
-  if (state.factor <= 1 || state.followsBody || state.zoom < Z0 * (1 - 1e-9)) {
-    return 'none'
-  }
-  return state.hasBody ? 'enter' : 'blocked'
-}
-
-export function dropsLock(zoomBefore: number, zoomAfter: number, followsBody: boolean): boolean {
-  return followsBody && zoomBefore > Z0 && zoomAfter <= Z0
+export function dropsLock(zoomBefore: number, zoomAfter: number, deep: boolean): boolean {
+  return deep && zoomBefore > Z0 && zoomAfter <= Z0
 }
 
 export function lostBodyExit(wasLocked: boolean, nowLocked: boolean, zoom: number): boolean {
@@ -236,23 +237,11 @@ export function lostBodyExit(wasLocked: boolean, nowLocked: boolean, zoom: numbe
 
 export type DoubleClickTarget = 'planet' | 'moon' | 'star' | 'body' | 'none'
 
-export function doubleClickStep(target: DoubleClickTarget): 'close' | 'dive' | 'ignore' | 'back' {
-  if (target === 'planet' || target === 'moon') {
-    return 'close'
+export function doubleClickStep(target: DoubleClickTarget): 'frame' | 'ignore' | 'back' {
+  if (target === 'none') {
+    return 'back'
   }
-  if (target === 'star') {
-    return 'dive'
-  }
-  return target === 'none' ? 'back' : 'ignore'
-}
-
-export type CardCloseStep = 'leave' | 'glide' | 'step'
-
-export function cardCloseStep(stop: Stop, hasBody: boolean): CardCloseStep {
-  if (stop === 'close') {
-    return 'leave'
-  }
-  return hasBody ? 'glide' : 'step'
+  return target === 'body' ? 'ignore' : 'frame'
 }
 
 export const CLOSE_TURN_STEP_RAD = 0.05

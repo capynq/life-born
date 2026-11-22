@@ -70,6 +70,7 @@ export function wireDevHooks(w: DevWiring): void {
         flightMs: cam.job === null || !cam.glide.planned ? null : cam.glide.durationMs,
         flightFrom: cam.job === null || cam.job.from === null ? null : focusKeyOf(cam.job.from),
         lock: closeUp.inLock(),
+        held: closeUp.held !== null,
         targetScreen: cam.focusScreen === null ? null : [cam.focusScreen.x * ART_SCALE, cam.focusScreen.y * ART_SCALE],
       }),
       pose: () => ({ x: camera.x, y: camera.y, zoom: camera.zoom }),
@@ -131,5 +132,13 @@ export function wireDevHooks(w: DevWiring): void {
     worldState: lookup.worldStateOf,
     clearLog: () => selector.clearLog,
     shownClose: () => closeUp.shown,
+    pickAt: (ax, ay) => {
+      const hit = markers.pickDrawn(ax, ay, false)
+      const pick = intake.drawn?.pick
+      if (hit === null || pick === undefined) {
+        return null
+      }
+      return hit.kind === 'body' ? { kind: `body:${pick.kind[hit.index]}`, starId: pick.id[hit.index], planet: null, moon: null } : { kind: hit.kind, starId: hit.starId, planet: hit.planetIndex, moon: hit.kind === 'moon' ? hit.moonIndex : null }
+    },
   })
 }

@@ -3,7 +3,7 @@ import { starLight, systemOfStar, type SystemSpec } from '../systems'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { CloudLayer, type NebulaeLevel } from './cloudLayer'
-import { closeAlpha } from './closeup'
+import { closeAlpha, fadeIn } from './closeup'
 import { drawCloseScene } from './closeScene'
 import { drawHoleStars } from './closeHoleStars'
 import { holeBends, prepareSelf } from './closeSelfDraw'
@@ -140,7 +140,7 @@ export class SceneRenderer {
     }
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
     if (state.close !== undefined) {
-      drawCloseScene(fb, state.close, close, clouds)
+      drawCloseScene(fb, state.close, close * fadeIn(camera.zoom), clouds)
     }
     drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks)
     const streaks = state.streaks === undefined ? null : drawRipStreaks(fb, view, camera, state.streaks)

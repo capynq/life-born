@@ -21,7 +21,7 @@ export interface InfoCardHandlers {
   onSelectMoon(index: number): void
   onBack(): void
   onBackToPlanet(): void
-  onCloseButton(): void
+  onFrame(): void
   onToggleClouds(): void
   onRenameStart(): void
   checkName(text: string): RenameCheck
@@ -30,8 +30,6 @@ export interface InfoCardHandlers {
 }
 
 export interface CloseCardView {
-  label: string
-  chip: string
   inClose: boolean
   clouds: boolean
 }
@@ -73,30 +71,21 @@ export class InfoCard {
     this.dom.root.classList.toggle('is-compact', view.inClose)
     this.portrait.canvas.hidden = view.inClose || this.mode !== 'planet'
     this.dom.cloudsButton.hidden = !view.inClose || this.mode === 'moon'
-    const key = `${view.label}|${view.chip}|${view.inClose}|${view.clouds}`
+    this.dom.closeRow.hidden = !view.inClose || this.mode === 'moon'
+    const key = `${view.inClose}|${view.clouds}`
     if (key === this.closeKey) {
       return
     }
     this.closeKey = key
-    this.dom.closeButton.replaceChildren(document.createTextNode(view.label), element('kbd', 'key-chip', view.chip))
     setText(this.dom.cloudsButton, view.clouds ? 'Clouds · on' : 'Clouds · off')
     this.dom.cloudsButton.setAttribute('aria-pressed', String(view.clouds))
   }
 
-  /* The close-up button of a body with a close-up of its own (a star, remnant, hole or rogue planet); null for any other card, which also puts the card back to its full size. */
-  setSelfClose(view: Pick<CloseCardView, 'label' | 'chip' | 'inClose'> | null): void {
-    this.compact = view?.inClose === true
+  /* The card of a body itself (a star, remnant, hole or rogue planet) turns compact while that body is grown past Z0; false for any other card puts it back to its full size. */
+  setSelfClose(inClose: boolean): void {
+    this.compact = inClose
     this.dom.root.classList.toggle('is-compact', this.compact)
-    this.dom.closeRow.hidden = view === null
-    this.dom.cloudsButton.hidden = true
-    if (view === null) {
-      return
-    }
-    const key = `self|${view.label}|${view.chip}`
-    if (key !== this.closeKey) {
-      this.closeKey = key
-      this.dom.closeButton.replaceChildren(document.createTextNode(view.label), element('kbd', 'key-chip', view.chip))
-    }
+    this.dom.closeRow.hidden = true
   }
 
   get renaming(): boolean {
@@ -318,7 +307,7 @@ export class InfoCard {
     this.backTarget = back
     this.mode = mode
     this.portrait.canvas.hidden = mode !== 'planet' || this.compact
-    this.dom.closeRow.hidden = mode !== 'planet' && mode !== 'moon'
+    this.dom.closeRow.hidden = true
     this.dom.backLink.hidden = mode !== 'planet' && mode !== 'moon'
     for (const node of this.dom.starRows) {
       node.hidden = mode !== 'star'

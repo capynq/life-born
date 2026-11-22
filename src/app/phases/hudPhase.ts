@@ -56,7 +56,7 @@ export interface HudPhaseDeps {
   crumbPort: CrumbPort
   selector: SelectionControl
   closeUp: CloseUp
-  flags: Pick<PageFlags, 'darkMatter' | 'quiet' | 'diveHint'>
+  flags: Pick<PageFlags, 'darkMatter' | 'quiet'>
 }
 
 export class HudPhase {
@@ -151,9 +151,6 @@ export class HudPhase {
     if (!closeUp.glide.active && closeUp.stop() === 'close') {
       closeHints.fire(this.closeHintId(frame))
       milestones.notify('closeup', at)
-    }
-    if (!closeUp.glide.active && closeUp.stop() === 'family') {
-      flags.diveHint()
     }
     onboarding.notify('tick', at)
     milestones.notify('tick', at)

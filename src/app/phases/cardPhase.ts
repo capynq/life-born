@@ -3,7 +3,6 @@ import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
 import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCount, hostCut, hostForming, hostMask, hostSystemId, presentPlanets, starSystemSeed, visibleSpec } from '../../systems'
 import { pairAt } from '../../systems/pairDisplay'
-import { closeButtonFor } from '../../ui/actions'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { starLook } from '../../ui/starPortrait'
@@ -63,8 +62,7 @@ export class CardPhase {
   }
 
   private selfClose(kind: number, flags: number): void {
-    const stop = this.d.closeUp.stop()
-    this.d.card.setSelfClose(selfKindOf(kind, flags) === null ? null : { ...closeButtonFor(stop, this.d.closeUp.leavesToMap()), inClose: stop === 'close' })
+    this.d.card.setSelfClose(selfKindOf(kind, flags) !== null && this.d.closeUp.stop() === 'close')
   }
 
   show(c: TickContext, frame: FrameData): void {
@@ -114,7 +112,7 @@ export class CardPhase {
           )
         }
         const stopNow = closeUp.stop()
-        card.setCloseUp({ ...closeButtonFor(stopNow), inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
+        card.setCloseUp({ inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
         card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK)
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
         if (!closeUp.inLock()) {

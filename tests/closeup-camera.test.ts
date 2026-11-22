@@ -3,19 +3,17 @@ import { Camera, GLIDE_MS } from '../src/render/camera'
 import {
   CloseGlide,
   Z0,
-  backStop,
   bodyRadiusPx,
   closeFillPx,
-  diveStop,
   doubleClickStep,
   dropsLock,
+  endShare,
+  fadeIn,
   familyZoom,
   lockedMaxZoom,
   lostBodyExit,
   glideDurationMs,
-  stopOf,
-  wheelLockAction,
-  type Stop,
+  wheelSubject,
 } from '../src/render/closeup'
 import { handoffMs, moonMove, selectionMove, stripMove } from '../src/render/selectionMove'
 import { FLIGHT_MAX_MS, FLIGHT_MIN_MS, flightMs, zoomPathLength } from '../src/render/camera'
@@ -36,14 +34,33 @@ describe('close lock zoom gate', () => {
     expect(cam.zoom).toBe(Z0)
   })
 
-  test('a planet target lifts the max to the fill zoom, where the globe is R_FILL', () => {
+  test('a planet target lifts the max to where the globe is its share of the fill disc', () => {
     const max = lockedMaxZoom(TARGET, ART_W, ART_H)
     expect(max).toBeGreaterThan(Z0)
-    expect(Math.abs(bodyRadiusPx(TARGET.basePx, max) - closeFillPx(ART_W, ART_H, 0))).toBeLessThan(0.5)
+    expect(Math.abs(bodyRadiusPx(TARGET.basePx, max) - closeFillPx(ART_W, ART_H, 0) * endShare(TARGET.basePx))).toBeLessThan(0.5)
     const cam = new Camera()
     cam.maxZoom = max
     cam.zoomAt(cam.viewW / 2, cam.viewH / 2, 1e9)
     expect(cam.zoom).toBe(max)
+  })
+
+  test('bodies end at sizes in the order of their true sizes, not one shared disc', () => {
+    const ends = [0.5, 1.75, 3.7, 5, 10].map((basePx) => bodyRadiusPx(basePx, lockedMaxZoom({ basePx, ringOuter: 0 }, ART_W, ART_H)))
+    for (let k = 1; k < ends.length; k++) {
+      expect(ends[k]).toBeGreaterThan(ends[k - 1] + 5)
+    }
+    expect(ends[ends.length - 1] / ends[0]).toBeGreaterThan(3)
+  })
+
+  test('moons and rings fade in past Z0 on one ramp instead of dropping in', () => {
+    expect(fadeIn(Z0)).toBe(0)
+    expect(fadeIn(Z0 * 0.5)).toBe(0)
+    expect(fadeIn(Z0 * 2)).toBe(1)
+    let last = 0
+    for (let z = Z0; z <= Z0 * 2; z += 10) {
+      expect(fadeIn(z)).toBeGreaterThanOrEqual(last)
+      last = fadeIn(z)
+    }
   })
 
   test('the lock sets an explicit body follow on the selected body', () => {
@@ -54,12 +71,14 @@ describe('close lock zoom gate', () => {
     expect(selection.followsBody).toBe(true)
   })
 
-  test('wheel-in at the cap enters the lock only with a body, and is blocked without one', () => {
-    expect(wheelLockAction({ factor: 1.25, zoom: Z0, hasBody: true, followsBody: false })).toBe('enter')
-    expect(wheelLockAction({ factor: 1.25, zoom: Z0, hasBody: false, followsBody: false })).toBe('blocked')
-    expect(wheelLockAction({ factor: 1.25, zoom: Z0, hasBody: true, followsBody: true })).toBe('none')
-    expect(wheelLockAction({ factor: 1.25, zoom: Z0 * 0.5, hasBody: true, followsBody: false })).toBe('none')
-    expect(wheelLockAction({ factor: 0.8, zoom: Z0, hasBody: true, followsBody: false })).toBe('none')
+  test('wheel-in at the cap grows the pointed body, else the selected one, and nothing without either', () => {
+    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: false, selected: 'sel', pointed: 'ptr' })).toBe('ptr')
+    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: false, selected: 'sel', pointed: null })).toBe('sel')
+    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: false, selected: null, pointed: 'ptr' })).toBe('ptr')
+    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: false, selected: null, pointed: null })).toBeNull()
+    expect(wheelSubject({ factor: 1.25, zoom: Z0, deep: true, selected: 'sel', pointed: 'ptr' })).toBeNull()
+    expect(wheelSubject({ factor: 1.25, zoom: Z0 * 0.5, deep: false, selected: 'sel', pointed: 'ptr' })).toBeNull()
+    expect(wheelSubject({ factor: 0.8, zoom: Z0, deep: false, selected: 'sel', pointed: 'ptr' })).toBeNull()
   })
 
   test('wheel-out below Z0 drops the lock and keeps the follow', () => {
@@ -137,36 +156,9 @@ describe('family stop', () => {
       expect(familyZoom(base, 0.3, ART_W, ART_H)).toBeGreaterThan(Z0)
     }
   })
-
-  test('stops: system, family and close follow the lock and the pin', () => {
-    expect(stopOf(false, false)).toBe('system')
-    expect(stopOf(true, false)).toBe('family')
-    expect(stopOf(true, true)).toBe('close')
-  })
 })
 
-describe('dive, back and Esc', () => {
-  test('Enter steps system to family to close and stays at close', () => {
-    const seen: Stop[] = []
-    let stop: Stop = 'system'
-    for (let k = 0; k < 4; k++) {
-      stop = diveStop(stop)
-      seen.push(stop)
-    }
-    expect(seen).toEqual(['family', 'close', 'close', 'close'])
-  })
-
-  test('Backspace steps close to family to system, then gives up to the old back-out', () => {
-    const seen: (Stop | null)[] = []
-    let stop: Stop | null = 'close'
-    for (let k = 0; k < 4 && stop !== null; k++) {
-      stop = backStop(stop)
-      seen.push(stop)
-    }
-    expect(seen).toEqual(['family', 'system', null])
-    expect(backStop('system')).toBeNull()
-  })
-
+describe('Esc', () => {
   test('Esc order: settings, UI, help, log, close-up, follow, then deselect', () => {
     const steps: string[] = []
     let state = { helpOpen: true, logOpen: true, following: true, settingsOpen: true, uiHidden: true, closeUp: true }
@@ -220,11 +212,11 @@ describe('picks in close-up travel to the new body', () => {
   })
 })
 
-describe('double-click dives', () => {
-  test('a planet or moon dives to close-up, a star dives, empty space backs out', () => {
-    expect(doubleClickStep('planet')).toBe('close')
-    expect(doubleClickStep('moon')).toBe('close')
-    expect(doubleClickStep('star')).toBe('dive')
+describe('double-click frames', () => {
+  test('a planet, moon or star is framed as Enter frames it, empty space backs out', () => {
+    expect(doubleClickStep('planet')).toBe('frame')
+    expect(doubleClickStep('moon')).toBe('frame')
+    expect(doubleClickStep('star')).toBe('frame')
     expect(doubleClickStep('none')).toBe('back')
     expect(doubleClickStep('body')).toBe('ignore')
   })

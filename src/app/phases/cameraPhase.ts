@@ -30,7 +30,7 @@ export class CameraPhase {
     const { camera, cam, selection, closeUp } = this.d
     const { at, view, systemTime } = c
     let index = c.index
-    const lockNow = closeUp.inLock()
+    const lockNow = closeUp.inLock() || closeUp.held !== null
     if (!closeUp.glide.active && !cam.glide.active && lostBodyExit(this.lockWas, lockNow, camera.zoom)) {
       if (!cam.exitLostBody(view, systemTime)) {
         closeUp.startClose(null, camera.systemViewZoom(), 'system')

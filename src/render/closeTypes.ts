@@ -24,6 +24,7 @@ export interface CloseActor {
   light: Light
   time: number
   draw?: CloseDrawOptions
+  alpha?: number
 }
 
 export interface CloseRing {
