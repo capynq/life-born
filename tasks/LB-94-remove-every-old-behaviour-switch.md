@@ -2,14 +2,14 @@
 id: LB-94
 title: Remove every old behaviour switch
 kind: task
-status: next
+status: done
 priority: P1
 size: XL
 area: [sim, saves, code]
 depends: [LB-93]
 owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 ae3493c
 ---
 ## Why
 Owner, 2026-11-22: no URL switches that keep old behaviour. Remove cosmos=0 (the legacy universe), galaxy=classic, and the toggles halos, smbh, binaries, quasar and bhrule, with all code only they reach.
@@ -23,3 +23,4 @@ Owner, 2026-11-22: no URL switches that keep old behaviour. Remove cosmos=0 (the
 ## Notes
 - Decision: docs/decisions.md 2026-11-22. Dev and test params (seed, speed, debug, director, threads, resume, labs) stay.
 - Run after LB-93 (shared files: params, boot, format, simHost, gameRegion).
+- Done in f713112 (tests), 64543db (params/boot/options, key frozen), ae3493c (sim removal, RULES 6). +957 / -3,230 lines. Default pins unchanged; SIM_FINGERPRINT = DEFAULT_GOLDEN. Legacy (cosmos:false) saves are not resumed: boot says so and starts fresh. Verify: full 2,243 pass / 3 skip / 0; LONG 5/0; build OK; labs, threads=0, tune smoke, gravity-bench checked by the builder. Left for later: region.cosmic === null branches used by bare unit-test regions (follow-up in LB-88).

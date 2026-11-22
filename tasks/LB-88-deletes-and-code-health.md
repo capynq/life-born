@@ -40,3 +40,4 @@ Items (severity, recheck verdict, audit id):
 
 Refuted in the recheck, not bugs: L10-9 (About 40 exported names have no reference in src).
 - low, confirmed (harness agent 2026-11-22): scripts/trace.ts reads galaxies() rows as uid/count, but the hook returns id/stars; the galaxy steps work only because selectGalaxy(undefined) falls back to the largest galaxy. Rename in trace.ts (after LB-81, which edits trace.ts).
+- low, follow-up (LB-94): region.cosmic === null branches remain in dustCap, halos census, quasar, cosmosFeed, cosmosSeam, stellarEvolution depositTaken, capsAll and Region.step; only bare unit-test regions reach them. Removing them means rebasing those tests onto cosmos regions.
