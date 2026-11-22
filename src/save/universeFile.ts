@@ -52,7 +52,7 @@ function checkOptions(value: unknown): UniverseOptions {
   if (value.planets !== undefined && value.planets !== 'ready' && value.planets !== 'forming') {
     fail('universe option planets is not recognised')
   }
-  if (value.metals !== undefined && value.metals !== 'off' && value.metals !== 'trace') {
+  if (value.metals !== undefined && value.metals !== 'off' && value.metals !== 'trace' && value.metals !== 'planets') {
     fail('universe option metals is not recognised')
   }
   for (const key of UNIVERSE_OPTION_KEYS) {

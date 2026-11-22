@@ -26,6 +26,8 @@ export interface SystemRecord {
   scorchedAt?: number
   bornAt?: number
   never?: number
+  bornZ?: number
+  barren?: number
 }
 
 export interface ReleaseOptions {

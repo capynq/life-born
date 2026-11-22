@@ -203,8 +203,8 @@ export class EventFeed {
     }
   }
 
-  noteMetals(frame: MetalFrame, at: number): void {
-    if (this.metalFirsts.observe(frame, at, this.world)) {
+  noteMetals(frame: MetalFrame, at: number, rockySeed: number | null): void {
+    if (this.metalFirsts.observe(frame, at, this.world, rockySeed)) {
       this.dirty = true
     }
   }

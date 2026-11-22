@@ -75,6 +75,7 @@ export const MESSAGE_TEXT = {
   calendarGone: () => 'No longer there · flying to where it was',
   habitableWorld: (name: string) => `A habitable world is found · ${name}`,
   firstMetalRich: (name: string) => `The first metal-rich star · ${name}`,
+  firstRockyWorld: (name: string) => `The first rocky world · ${name}`,
   noLongerHabitable: (name: string, why: string) => (why === '' ? `${name} is no longer habitable` : `${name} is no longer habitable · ${why}`),
   habitableWorlds: (n: number) => `${n} habitable worlds found`,
   worldsLost: (label: string | undefined, count: number, span: string, cause?: string) => worldsLostText(label, count, span, cause),

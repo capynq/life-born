@@ -7,7 +7,7 @@ import { closeButtonFor } from '../../ui/actions'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { starLook } from '../../ui/starPortrait'
-import { bandLine, metalsLine } from '../../ui/describeMetals'
+import { bandLine, barrenLine, metalsLine } from '../../ui/describeMetals'
 import { refFor } from '../savedBodies'
 import { type Vec2, portraitLightInto } from '../../ui/portrait'
 import { formatYearsShort, keplerYears, yearsOf } from '../../ui/timeScale'
@@ -146,6 +146,9 @@ export class CardPhase {
         lines.notes = naming.notesOf(frame.id[index])
         if (frame.kind[index] === Kind.Star) {
           lines.metals = metalsLine(frame.z[index])
+        }
+        if (shown !== null) {
+          lines.barren = barrenLine(frame.z[index], host.planets, frame.sysBarren[index])
         }
         if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
           lines.kind = 'WHITE DWARF · frozen worlds'

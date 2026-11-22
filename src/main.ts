@@ -429,6 +429,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       systemLabels,
       habitability,
       worldCandidates,
+      metalsPlanets: options.metals === 'planets' && cosmos,
       nextHold,
       overlayPrefs,
       milestones,

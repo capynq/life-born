@@ -38,6 +38,7 @@ export interface CardLines {
   stage?: string
   life?: string
   metals?: string
+  barren?: string
   remnant?: string
   naming?: CardNaming
   notes?: string[]

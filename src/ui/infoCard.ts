@@ -137,6 +137,7 @@ export class InfoCard {
       setOptionalLine(this.dom.life, lines.life)
       setOptionalLine(this.dom.remnant, lines.remnant)
       setOptionalLine(this.dom.metals, lines.metals)
+      setOptionalLine(this.dom.barren, lines.barren)
       this.showNotes(lines.notes ?? [])
     } else {
       this.cancelRename()

@@ -84,3 +84,23 @@ export function cardSystem(worldSeed: number, kind: number, sysId: number, id: n
   }
   return systemOfStar(worldSeed, sysId >= 0 ? sysId : id)
 }
+
+/* The first host, in frame order, with a rocky world that has formed and is still there, or null. */
+export function firstRockyWorld(source: StarSource, worldSeed: number): { index: number; planetIndex: number } | null {
+  for (let i = 0; i < source.count; i++) {
+    const raw = source.sysId === undefined ? -1 : source.sysId[i]
+    if (!hostsSystem(source.kind[i], raw)) {
+      continue
+    }
+    const spec = specFor(worldSeed, hostSystemId(source, i))
+    const mask = hostMask(source, i)
+    const cut = hostCut(source, i)
+    const forming = hostForming(source, i)
+    for (const planet of spec.planets) {
+      if (planet.composition === 'rocky' && slotStatus(planet, mask, cut, forming) === null) {
+        return { index: i, planetIndex: planet.index }
+      }
+    }
+  }
+  return null
+}

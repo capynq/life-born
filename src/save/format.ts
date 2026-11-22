@@ -25,7 +25,7 @@ export const RULES_VERSION = 3
 export type GalaxyModel = 'classic' | 'a'
 export type PlanetsMode = 'ready' | 'forming'
 
-export type MetalsMode = 'off' | 'trace'
+export type MetalsMode = 'off' | 'trace' | 'planets'
 
 export interface UniverseOptions {
   scale: number

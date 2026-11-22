@@ -46,6 +46,8 @@ export interface FrameData {
   sysForming: Uint16Array
   /* Metallicity Z/Z☉ of each body from the tracer, -1 when it is not known (the tracer is off, or a star predates the tracer in an old save). */
   z: Float32Array
+  /* Under ?metals=planets, one bit per slot that never formed because its star was born too poor in metals (also set in the never byte of sysForming). */
+  sysBarren: Uint8Array
   rogueIdx: Uint8Array
   pairStage: Uint8Array
   pairMassA: Float32Array
@@ -123,6 +125,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.sysCut,
     frame.sysForming,
     frame.z,
+    frame.sysBarren,
     frame.rogueIdx,
     frame.pairStage,
     frame.pairMassA,

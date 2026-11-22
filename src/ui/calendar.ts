@@ -11,6 +11,7 @@ export const PIN_TITLE: Record<PinKey, string> = {
   centralMerge: 'First central black hole merger',
   habitableWorld: 'First habitable world',
   metalRich: 'First metal-rich star',
+  rockyWorld: 'First rocky world',
   firstDisc: 'First disc galaxy',
   firstMerger: 'First galaxy merger',
   firstQuasar: 'First quasar',

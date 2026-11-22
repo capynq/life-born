@@ -19,7 +19,7 @@ import type { GalaxyModel, MetalsMode, PlanetsMode } from '../save/format'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { smbhFeature } from '../features/smbh'
 import { remnantLimitsFeature } from '../features/remnantLimits'
-import { PLANETS_FORMING_ID, planetSystemsFeature } from '../features/planetSystems'
+import { METALS_PLANETS_ID, PLANETS_FORMING_ID, planetSystemsFeature } from '../features/planetSystems'
 import { metalsFeature } from '../features/metals'
 import { Region } from '../engine/region'
 import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
@@ -94,7 +94,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   if (capOn) {
     features.push(...capFeatureSlot())
   }
-  if ((options.metals ?? 'trace') === 'trace') {
+  if ((options.metals ?? 'trace') !== 'off') {
     features.push(metalsFeature)
   }
   for (const feature of features) {
@@ -114,6 +114,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   }
   if (options.planets === 'forming') {
     region.state(PLANETS_FORMING_ID, () => true)
+  }
+  if (options.metals === 'planets' && cosmos) {
+    region.state(METALS_PLANETS_ID, () => true)
   }
   return region
 }

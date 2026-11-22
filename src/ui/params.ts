@@ -135,6 +135,9 @@ export function parseMetals(search: string): MetalsMode | undefined {
   if (raw === 'off' || raw === '0' || raw === 'false') {
     return 'off'
   }
+  if (raw === 'planets') {
+    return 'planets'
+  }
   return raw === 'trace' || raw === '1' || raw === 'true' ? 'trace' : undefined
 }
 

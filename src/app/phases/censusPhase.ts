@@ -26,6 +26,7 @@ export interface CensusPhaseDeps {
   lateStory: LateStory
   habitability: HabitabilityCache
   worldCandidates: WorldCandidate[]
+  metalsPlanets?: boolean
   nextHold: HabitableHold
   milestones: Milestones
   onboarding: Onboarding
@@ -76,7 +77,7 @@ export class CensusPhase {
     } else if (!nextHold.update(habitability.habitableTotal, at)) {
       milestones.retract('habitable')
     }
-    feed.noteMetals(frame, at)
+    feed.noteMetals(frame, at, this.d.metalsPlanets === true ? params.seed : null)
     feed.tick(at, () => habitability.candidates(frame, worldCandidates))
     if (frame && at >= c.nextPlanetCountMs) {
       const counts = countPlanetsAndMoons(frame, params.seed)

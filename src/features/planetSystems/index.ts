@@ -7,6 +7,7 @@ import { SYSTEM_COMPONENT } from './types'
 
 export { noteAbsorption, noteRemnantExplosion, noteStarBorn, noteStarDeath, noteStarStarMerger } from './events'
 export { formingOn, isForming, PLANETS_FORMING_ID } from './forming'
+export { METALS_PLANETS_ID, metalsPlanetsOn } from './barren'
 export { formingBits, hideOrbits, retireSystem } from './neverFormed'
 export { captureHost, markScorched, recordOf } from './record'
 export { captureRogues, guardRogues, passRogues } from './rogueHandlers'

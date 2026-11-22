@@ -45,6 +45,7 @@ export interface CardDom {
   age: HTMLDivElement
   life: HTMLDivElement
   metals: HTMLDivElement
+  barren: HTMLDivElement
   remnant: HTMLDivElement
   summary: HTMLDivElement
   planetRows: HTMLDivElement[]
@@ -140,6 +141,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.age = element('div', 'line')
   dom.life = element('div', 'line')
   dom.metals = element('div', 'line card-star-metals')
+  dom.barren = element('div', 'line card-barren')
   dom.remnant = element('div', 'line')
   dom.summary = element('div', 'line')
   dom.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
@@ -163,7 +165,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.moonList.hidden = true
   dom.status = element('div', 'line flash')
   dom.status.hidden = true
-  dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.remnant, dom.summary, dom.metals]
+  dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.remnant, dom.summary, dom.metals, dom.barren]
 
   dom.followButton = element('button', 'btn-text', 'Follow')
   dom.followButton.type = 'button'

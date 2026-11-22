@@ -181,7 +181,7 @@ function richFrame(z: number): MetalFrame {
 }
 
 describe('the first metal-rich star', () => {
-  const world = { designation: (id: number) => `Star ${id}` }
+  const world = { designation: (id: number) => `Star ${id}`, planetName: (id: number, k: number) => `Star ${id} ${k}` }
 
   test('the Story gets one pinned first, and a resumed log does not get a second', () => {
     const log = new FeedLog()
