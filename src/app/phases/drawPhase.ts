@@ -71,7 +71,22 @@ export class DrawPhase {
     const { canvas, cam, selection, galaxyWatch, closeUp } = this.d
     const { at, frame, overSingularity } = c
     canvas.style.cursor = overSingularity ? 'pointer' : ''
+    const was = this.poseKey()
     cam.stepFraming(at, frame === null ? null : frame.epoch, cam.glide.active || closeUp.glide.active || selection.following || (galaxyWatch.sel !== null && galaxyWatch.sel.following))
+    this.adoptFraming(was)
+  }
+
+  private poseKey(): string {
+    const { camera, cam } = this.d
+    return cam.riding ? 'ride' : `${camera.x}|${camera.y}|${camera.zoom}`
+  }
+
+  /* The default framing follows the galaxies every tick as space expands. Its own motion is not the player's touch (H18): it moves the signature's pose along, so only a pose set by something else, such as input between ticks, differs from the last one and counts. */
+  private adoptFraming(was: string): void {
+    const now = this.poseKey()
+    if (now !== was && this.lastCameraSig.startsWith(`${was}|`)) {
+      this.lastCameraSig = `${now}${this.lastCameraSig.slice(was.length)}`
+    }
   }
 
   compose(c: TickContext): void {
@@ -81,8 +96,7 @@ export class DrawPhase {
     closeUp.beginFrame()
     const closeScene = frame !== null && closeUp.subject() !== null && (closeUp.deep || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime) : null
     const cosmicOn = epoch === 'cosmos'
-    const pose = cam.riding ? 'ride' : `${camera.x}|${camera.y}|${camera.zoom}`
-    const cameraSig = `${pose}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
+    const cameraSig = `${this.poseKey()}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
     if (cameraSig !== this.lastCameraSig) {
       this.lastCameraSig = cameraSig
       cam.touch(realTime)
