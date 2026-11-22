@@ -185,6 +185,7 @@ export class UpgradeSchedule {
 
 interface Slot {
   button: HTMLButtonElement
+  cap: HTMLSpanElement
   canvas: HTMLCanvasElement
   presenter: Presenter
   fb: Framebuffer
@@ -212,6 +213,11 @@ export function legendFor(statuses: readonly SlotStatus[]): string {
   const forming = statuses.some((status) => status === 'forming')
   const lost = statuses.some((status) => status !== 'present' && status !== 'forming')
   return [lost ? STRIP_LEGEND : '', forming ? FORMING_LEGEND : ''].filter((part) => part !== '').join(' · ')
+}
+
+/* A strip slot's place in the strip is not the planet's place in its system: slots that never formed are left out of the strip, so the click selects by the planet's own index. */
+export function planetIndexOfSlot(planets: readonly PlanetSpec[], slot: number): number {
+  return planets[slot].index
 }
 
 export class PlanetStrip {
@@ -310,15 +316,16 @@ export class PlanetStrip {
   private createSlot(index: number): Slot {
     const button = element('button', 'strip-slot')
     button.type = 'button'
-    button.setAttribute('aria-label', `Planet ${planetLetter(index)}`)
     const canvas = document.createElement('canvas')
     canvas.className = 'strip-canvas'
     canvas.setAttribute('aria-hidden', 'true')
-    button.append(canvas, element('span', 'strip-cap', planetLetter(index)))
+    const cap = element('span', 'strip-cap')
+    button.append(canvas, cap)
     const presenter = new Presenter(canvas)
     presenter.resize(SLOT_CSS_SIZE, SLOT_CSS_SIZE)
     const slot: Slot = {
       button,
+      cap,
       canvas,
       presenter,
       fb: new Framebuffer(SLOT_ART_SIZE, SLOT_ART_SIZE),
@@ -335,7 +342,7 @@ export class PlanetStrip {
     button.addEventListener('click', () => {
       this.tooltip.hide()
       if (isPickable(this.statuses[index])) {
-        this.onSelect(index)
+        this.onSelect(planetIndexOfSlot(this.planets, index))
       }
     })
     const showTip = (event: PointerEvent): void => {
@@ -366,8 +373,13 @@ export class PlanetStrip {
     const planet = this.planets[index]
     const state = this.states[index]
     const status = this.statuses[index]
-    const seed = planetSeed(this.starSeed, index)
+    const seed = planetSeed(this.starSeed, planet.index)
     const bucket = Math.round(state.tempK / CLIMATE_BUCKET_K)
+    const letter = planetLetter(planet.index)
+    if (slot.cap.textContent !== letter) {
+      setText(slot.cap, letter)
+      slot.button.setAttribute('aria-label', `Planet ${letter}`)
+    }
     const mark = habitableMark(state, status)
     if (slot.mark !== mark) {
       slot.mark = mark
