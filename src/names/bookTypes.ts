@@ -4,7 +4,7 @@ export type Letter = 'A' | 'B'
 export type EndKind = 'mergedInto' | 'scattered' | 'swallowed' | 'torn' | 'typeIa' | 'lost'
 export type StoryKind =
   | 'adopted' | 'giant' | 'whiteDwarf' | 'neutronStar' | 'blackHole' | 'supernova'
-  | 'absorbed' | 'nova' | 'pairSplit' | 'runaway' | 'heart' | EndKind
+  | 'absorbed' | 'nova' | 'pairSplit' | 'heart' | EndKind
 
 export interface StoryEntry {
   kind: StoryKind

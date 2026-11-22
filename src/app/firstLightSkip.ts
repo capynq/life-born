@@ -46,6 +46,10 @@ export class FirstLightSkip {
     return this.run !== null
   }
 
+  get restingRate(): number | null {
+    return this.run?.prev ?? null
+  }
+
   begin(): boolean {
     if (this.run !== null || this.port.speed() <= 0 || this.port.rate() >= SKIP_RATE) {
       return false

@@ -120,6 +120,10 @@ export class Opening {
     this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended })
   }
 
+  restingSpeed(current: number): number {
+    return this.skip?.ctl.restingRate ?? current
+  }
+
   private skipOffer(): { ctl: FirstLightSkip; view: FirstLightSkipView } {
     const { port } = this.deps
     const ctl = new FirstLightSkip({

@@ -23,20 +23,20 @@ Batch H of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). W
 Scope: one commit.
 
 Items (severity, recheck verdict, audit id):
-- low, confirmed, L10-4+L16-9: HORIZON_S is never read; the forecast has no UI to gate (LB-31)
-- low, confirmed, L10-5: Photo mode and time-lapse have no key, button or caller (LB-30)
-- low, confirmed, L10-6: NIGHT_CITY_GLOW is a dead off-switch (LB-9)
-- low, confirmed, L10-7: Two message entries have no emitter: starDies, coreQuiets
-- low, confirmed, L10-10: Black-hole close-up keeps an unused shared instance
-- low, confirmed, L10-11: Two sim events and three FrameStats fields are never read on the page
-- low, confirmed, L10-12: Sim host writes into global WORLD and SMBH config objects
-- low, confirmed, L08-10+L10-8: Kilonova key, copy and calendar entries have no producer (LB-34)
-- low, confirmed, L08-11: "Runaway" story kind has no producer
-- low, confirmed, L15-1: Planet-sheet and planets-lab labels do not match the classifier
-- low, confirmed, L18-1: Pair-star orbit cache grows without a bound
-- low, partly true, L18-3: Hole jet and wind timers never pruned for dead holes
-- low, confirmed, L05-11: Dead generator outputs and surface paths (LB-65)
-- low, partly true, L17-18: Raw colours and z-index values bypass the tokens
+- low, confirmed, L10-4+L16-9: HORIZON_S is never read; the forecast has no UI to gate (LB-31) Outcome: kept for LB-31 (code parked in forecastTypes.ts).
+- low, confirmed, L10-5: Photo mode and time-lapse have no key, button or caller (LB-30) Outcome: kept for LB-30 (code parked in ui/photoMode.ts and galaxies/timelapse.ts).
+- low, confirmed, L10-6: NIGHT_CITY_GLOW is a dead off-switch (LB-9) Outcome: fixed, constant removed (no reader; the default path stays).
+- low, confirmed, L10-7: Two message entries have no emitter: starDies, coreQuiets Outcome: fixed, starDies and coreQuiets entries removed.
+- low, confirmed, L10-10: Black-hole close-up keeps an unused shared instance Outcome: skipped, in the seamless-zoom batch.
+- low, confirmed, L10-11: Two sim events and three FrameStats fields are never read on the page Outcome: partly fixed, busyMs and steps dropped from FrameStats (no reader). Parked for the events: inflationEnd is consumed inside the sim (halos), and the other raw events feed toFeedRecords.
+- low, confirmed, L10-12: Sim host writes into global WORLD and SMBH config objects Outcome: parked, 13 WORLD and SMBH reads across 8 files; threading them through createGameRegion is not a pure refactor.
+- low, confirmed, L08-10+L10-8: Kilonova key, copy and calendar entries have no producer (LB-34) Outcome: kept for LB-34 (copy and calendar entry stay until the event exists).
+- low, confirmed, L08-11: "Runaway" story kind has no producer Outcome: fixed, runaway story kind and its STORY_LINE line removed; yourStarRunaway stays for pairSplit.
+- low, confirmed, L15-1: Planet-sheet and planets-lab labels do not match the classifier Outcome: fixed, planet-sheet and planets-lab labels use sampleClassOf (planetState classifier); samples unchanged.
+- low, confirmed, L18-1: Pair-star orbit cache grows without a bound Outcome: fixed, orbit cache bounded at LRU_CAPACITY (512); orbitOf is pure, so output is unchanged.
+- low, partly true, L18-3: Hole jet and wind timers never pruned for dead holes Outcome: fixed, jet and wind timers drop a lost hole on holesMerged, after toFeedRecords; body ids are never reused.
+- low, confirmed, L05-11: Dead generator outputs and surface paths (LB-65) Outcome: skipped, in the seamless-zoom batch.
+- low, partly true, L17-18: Raw colours and z-index values bypass the tokens Outcome: fixed, exact-match colours and z-index 1 and 2 moved to tokens (--accent, --border, --ink-strong, --z-canvas, new --z-lift); near-miss greys left alone so pixels do not move.
 
 Refuted in the recheck, not bugs: L10-9 (About 40 exported names have no reference in src).
 - low, confirmed (harness agent 2026-11-22): scripts/trace.ts reads galaxies() rows as uid/count, but the hook returns id/stars; the galaxy steps work only because selectGalaxy(undefined) falls back to the largest galaxy. Rename in trace.ts (after LB-81, which edits trace.ts).

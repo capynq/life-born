@@ -41,8 +41,6 @@ export const RING_BANDS_PER_RADIUS = 29
 export const GIANT_SHEAR = 0.15
 export const GIANT_CLASSES = new Set(['gas-giant', 'ice-giant', 'greenhouse'])
 
-export const NIGHT_CITY_GLOW = 0
-
 export interface GlobeLight {
   x: number
   y: number

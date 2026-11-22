@@ -38,7 +38,6 @@ const STORY_LINE: Record<Exclude<StoryKind, 'adopted'>, StoryLineKey> = {
   absorbed: 'yourStarAbsorbs',
   nova: 'yourStarNova',
   pairSplit: 'yourStarRunaway',
-  runaway: 'yourStarRunaway',
   heart: 'yourStarHeart',
   mergedInto: 'yourStarMerged',
   scattered: 'yourStarScattered',

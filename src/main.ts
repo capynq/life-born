@@ -84,7 +84,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const persist = createPersistence(
     { seed, options, store: env.store, resumed: plan.kind === 'resume' ? plan.record : null, storage },
-    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory, savedBook }),
+    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory, savedBook, restingSpeed: () => opening.restingSpeed(speed.speed) }),
   )
   const client = startClient(seed, options, plan, persist.autosaveMs)
   const intake = new FrameIntake(client)

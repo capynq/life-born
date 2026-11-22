@@ -248,6 +248,12 @@ export class SimHost {
     const frame = this.acquireFrame(region.bodies.count)
     fillFrame(this.region, frame)
     frame.events = toFeedRecords(drained, this.jetLastAt, this.windLastAt)
+    for (const event of drained) {
+      if (event.type === 'holesMerged') {
+        this.jetLastAt.delete(event.lostId)
+        this.windLastAt.delete(event.lostId)
+      }
+    }
     frame.time = region.time
     frame.epochTime = region.epochTime()
     frame.steps = region.steps
@@ -274,8 +280,6 @@ export class SimHost {
       stats: {
         stepMs: this.stepMs,
         stepsThisTick,
-        busyMs: this.busyMsTotal,
-        steps: this.stepsTotal,
         gravityThreads: this.gravityThreads,
         gravityPooled: this.gravityPooled,
       },

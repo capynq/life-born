@@ -25,3 +25,7 @@ Several galaxy UX parts are built but not wired: adopting and renaming galaxies 
 
 - Source: woolly plan, "G4/G5 batch plan" (B3, B8). The UI rule is in the memory ui-intuitive-feedback note.
 - 2026-11-22 swarm audit: L10-5 in LB-88.
+
+- Parked code (kept, LB-88): see the notes in LB-88 for what stays in src until this task wires it.
+
+- Code kept for this task (LB-88): src/ui/photoMode.ts and src/galaxies/timelapse.ts run only in tests; wire the key and button here.

@@ -14,7 +14,7 @@ interface Transport {
 
 type TransportFactory = (onMessage: (message: FromWorker) => void) => Transport
 
-const EMPTY_STATS: FrameStats = { stepMs: 0, stepsThisTick: 0, busyMs: 0, steps: 0 }
+const EMPTY_STATS: FrameStats = { stepMs: 0, stepsThisTick: 0 }
 
 export interface SimInitOptions {
   world?: WorldParams

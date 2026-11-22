@@ -1,5 +1,7 @@
 import type { Composition, PlanetClass, PlanetSpec } from '../systems/types'
 import { unitFrom } from './seed'
+import { planetState } from '../systems/classify'
+import { GAME_MASS_PER_SUN } from '../systems/star'
 
 export const SAMPLE_CLASSES: readonly PlanetClass[] = [
   'temperate',
@@ -42,4 +44,8 @@ export function samplePlanet(cls: PlanetClass, seed: number): PlanetSpec {
     wet,
     moons: [],
   }
+}
+
+export function sampleClassOf(cls: PlanetClass, seed: number): PlanetClass {
+  return planetState(samplePlanet(cls, seed), GAME_MASS_PER_SUN).cls
 }

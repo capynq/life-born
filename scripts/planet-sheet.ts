@@ -19,6 +19,7 @@ import {
   moonSurface,
   planetSeed,
   representativeTempK,
+  sampleClassOf,
   samplePlanet,
   SAMPLE_CLASSES,
   spawnedCyclones,
@@ -74,7 +75,7 @@ function writeSheet(path: string, cols: number, rows: number, cells: Cell[], leg
     const rotation = (cell.seed / 4294967296) * 2 * Math.PI
     drawGlobe(fb, emissive, cx, cy, RADIUS, surface, { rotation, lightDir: { x: -1, y: -0.2 } }, climate)
     legend.push(
-      `r${row} c${col}: ${cell.cls} tempK=${cell.tempK} star=${cell.starSeed} seed=${cell.seed} day=${dayLength(planet, cell.seed).toFixed(0)}s`,
+      `r${row} c${col}: ${sampleClassOf(cell.cls, cell.seed)} tempK=${cell.tempK} star=${cell.starSeed} seed=${cell.seed} day=${dayLength(planet, cell.seed).toFixed(0)}s`,
     )
   })
   const bloom = new Bloom(4)

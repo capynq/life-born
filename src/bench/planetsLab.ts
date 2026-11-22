@@ -4,7 +4,7 @@ import { drawGlobe } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
-import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, samplePlanet } from '../surface'
+import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, sampleClassOf, samplePlanet } from '../surface'
 import type { PlanetClass } from '../systems/types'
 
 const COLS = 4
@@ -92,7 +92,7 @@ export function runPlanetsLab(): void {
   function relabel(): void {
     cells.forEach((cell, index) => {
       const c = cellCenter(index)
-      cell.label.textContent = `${cell.cls} / seed ${cell.seed.toString(16)}`
+      cell.label.textContent = `${sampleClassOf(cell.cls, cell.seed)} / seed ${cell.seed.toString(16)}`
       cell.label.style.left = `${c.x * ART_SCALE}px`
       cell.label.style.top = `${(c.y + radius + 4) * ART_SCALE}px`
     })

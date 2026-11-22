@@ -66,8 +66,6 @@ export interface FrameData {
 export interface FrameStats {
   stepMs: number
   stepsThisTick: number
-  busyMs: number
-  steps: number
   gravityThreads?: number
   gravityPooled?: number
 }

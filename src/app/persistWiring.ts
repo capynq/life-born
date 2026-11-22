@@ -41,6 +41,7 @@ export interface PersistWorld {
   habitability: HabitabilityCache
   hud: Hud
   now: () => number
+  restingSpeed: () => number
 }
 
 export interface PersistArgs {
@@ -70,7 +71,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
     latest: () => parts().client.latest,
     peekFeed: () => parts().client.peekFeed(),
     pieces: () => {
-      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, speed, selection, selector, lateStory, savedBook } = parts()
+      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, selection, selector, lateStory, savedBook } = parts()
       const saved = savedBook.exportState()
       return {
         names: names.exportState(),
@@ -84,7 +85,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
         haloPairs: galaxyWatch.haloPairsState(),
         lateStory: lateStory.exportState(),
         ...(saved.length > 0 ? { saved } : {}),
-        view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following, ...planetPart(savedPlanetOf(selector, selection.id)), ...(selector.self ? { self: true as const } : {}) },
+        view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: parts().restingSpeed(), selectedBody: selection.id, following: selection.following, ...planetPart(savedPlanetOf(selector, selection.id)), ...(selector.self ? { self: true as const } : {}) },
       }
     },
     isHabitable: (id) => (parts().habitability.get(id)?.habitable ?? 0) > 0,
