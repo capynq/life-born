@@ -2,14 +2,14 @@
 id: LB-96
 title: Hot planet portraits blink red in the planet list
 kind: bug
-status: doing
+status: done
 priority: P1
 size: S
 area: [ui, planets]
 depends: []
-owner: claude-session-29385350
+owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 90145d4
 ---
 ## Why
 Owner, 2026-11-22: "When planets in the system became hot enough, their portraits in the system list are blinking with red sometimes".
@@ -20,3 +20,4 @@ Owner, 2026-11-22: "When planets in the system became hot enough, their portrait
 
 ## Notes
 - Possibly related: audit item L13-5 (a 4% brightening flips 284 K to 685 K), batch LB-85.
+- Fixed in 90145d4: a temperature-only step re-renders the globe in place instead of painting the flat class disc. Full suite 2,230 pass / 5 skip / 0 fail. Class flip-flops near thresholds (seen headless: frozen to ocean to frozen) are a separate issue for LB-85.
