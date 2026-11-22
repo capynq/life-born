@@ -51,7 +51,7 @@ export function crumbAct(port: CrumbPort, level: CrumbLevel): void {
   const planet = port.planet()
   const action = crumbAction(level, { inClose: stop === 'close', fromMoon: planet !== null && planet.moon !== null && stop === 'close' })
   if (action === 'toSystem') {
-    port.leave()
+    port.toStar()
   } else if (action === 'toPlanetClose' && planet !== null) {
     port.selectPlanet(starId, planet.index, planet.name)
     port.frame({ starId, planetIndex: planet.index, moonIndex: null })

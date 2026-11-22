@@ -2,6 +2,7 @@ import type { FrameData } from '../worker/protocol'
 import { indexOfId } from '../ui/selection'
 import { Flag, Kind } from '../sim/bodies'
 import type { Selection } from '../ui/selection'
+import { backToStar } from './backToStar'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
 import type { GalaxyWatch } from './galaxies'
@@ -65,8 +66,8 @@ export function createCrumbPort(w: CrumbWorld): CrumbPort {
     frame: (body) => {
       closeUp.frame(body)
     },
-    leave: () => {
-      closeUp.leave()
+    toStar: () => {
+      backToStar(selection, selector, cam)
     },
   }
 }

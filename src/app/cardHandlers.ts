@@ -6,6 +6,7 @@ import type { Action } from '../ui/actions'
 import type { InfoCardHandlers } from '../ui/infoCard'
 import { indexOfId, type Selection } from '../ui/selection'
 import type { SimClient } from '../worker/client'
+import { backToStar } from './backToStar'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
 import type { Naming } from './naming'
@@ -117,15 +118,7 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
     },
     onBack: () => {
       const { selection, selector, cam } = world()
-      if (selection.id !== null) {
-        if (cam.job !== null) {
-          cam.cancelMotion()
-        }
-        selector.selectStar(selection.id)
-        if (!selection.following) {
-          selection.toggleFollow()
-        }
-      }
+      backToStar(selection, selector, cam)
     },
   }
 }

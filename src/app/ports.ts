@@ -132,7 +132,7 @@ export interface CrumbPort {
   selectStar(id: number): void
   selectPlanet(starId: number, planetIndex: number, name: string): void
   frame(body: CloseBody): void
-  leave(): void
+  toStar(): void
 }
 
 export interface GalaxyWatchPort {
