@@ -23,6 +23,7 @@ export interface GalaxySource {
   sysId?: ArrayLike<number>
   sysMask?: ArrayLike<number>
   sysCut?: ArrayLike<number>
+  sysForming?: ArrayLike<number>
   pairStage?: ArrayLike<number> | undefined
   pairMassA?: ArrayLike<number> | undefined
   pairMassB?: ArrayLike<number> | undefined

@@ -115,21 +115,25 @@ export function planetCardLines(
   }
 }
 
-export function systemSummary(spec: SystemSpec, states: readonly PlanetState[]): string {
-  const total = spec.planets.length
-  if (total === 0) {
+export function systemSummary(spec: SystemSpec, states: readonly PlanetState[], forming = 0): string {
+  const total = spec.planets.length - forming
+  if (spec.planets.length === 0) {
     return 'NO PLANETS'
+  }
+  const pending = forming > 0 ? ` · ${forming} FORMING` : ''
+  if (total === 0) {
+    return `NO PLANETS YET${pending}`
   }
   const left = states.length
   const head = left === total ? `PLANETS ${total}` : `PLANETS ${left} LEFT OF ${total}`
   if (left === 0) {
-    return `${head} · ALL LOST`
+    return `${head} · ALL LOST${pending}`
   }
   const habitable = states.filter((st) => isHabitable(st)).length
   if (habitable > 0) {
-    return `${head} · ${habitable} HABITABLE`
+    return `${head} · ${habitable} HABITABLE${pending}`
   }
   const inZone = states.filter((st) => st.inHabitableZone).length
   const tail = inZone === 0 ? 'NONE HABITABLE' : `${inZone} IN THE ZONE, NONE HABITABLE`
-  return `${head} · ${tail}`
+  return `${head} · ${tail}${pending}`
 }

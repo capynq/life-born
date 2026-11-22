@@ -1,7 +1,7 @@
 import { ART_SCALE } from '../../config'
 import { hidesFocusTip } from '../../render/closeup'
 import { type ProbeSample, followStats } from '../../render/followProbe'
-import { hostSystemId, systemOfStar } from '../../systems'
+import { formedPlanets, hostForming, hostSystemId, systemOfStar } from '../../systems'
 import type { FrameData } from '../../worker/protocol'
 import type { Input } from '../input'
 import type { BangFx } from '../../render/bangFx'
@@ -19,6 +19,11 @@ import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 
 const SINGULARITY_TIP = 'The Singularity · click to begin'
+
+function firstFormed(seed: number, frame: FrameData, index: number): number {
+  const formed = formedPlanets(systemOfStar(seed, hostSystemId(frame, index)).planets, hostForming(frame, index))
+  return formed.length > 0 ? formed[0].index : -1
+}
 
 export interface HoverPhaseDeps {
   params: { seed: number }
@@ -47,8 +52,8 @@ export class HoverPhase {
   sample(c: TickContext, frame: FrameData): void {
     const { params, camera, scene, cam, selection, galaxyWatch, selector, markers } = this.d
     const { at, index, view, systemTime, renderAlpha, elapsedMs } = c
-    if (cam.probe !== null && at >= cam.probe.from && index >= 0 && selection.following && !cam.glide.active && systemOfStar(params.seed, hostSystemId(frame, index)).planets.length > 0) {
-      const k = selector.planet !== null ? selector.planet.index : 0
+    if (cam.probe !== null && at >= cam.probe.from && index >= 0 && selection.following && !cam.glide.active && firstFormed(params.seed, frame, index) >= 0) {
+      const k = selector.planet !== null ? selector.planet.index : firstFormed(params.seed, frame, index)
       const pm = markers.planetMarker(view, index, hostSystemId(frame, index), k, systemTime).marker
       const starX = camera.worldToScreenX(view.x[index])
       const starY = camera.worldToScreenY(view.y[index])

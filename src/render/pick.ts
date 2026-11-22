@@ -4,7 +4,7 @@ import { ART_SCALE } from '../config'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
 import { bodyRadiusPx } from './closeup'
 import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
-import { hostsSystem, lostCause, systemOfStar } from '../systems'
+import { hostsSystem, slotStatus, systemOfStar } from '../systems'
 
 export interface PickView {
   count: number
@@ -17,6 +17,7 @@ export interface PickView {
   sysId?: ArrayLike<number>
   sysMask?: ArrayLike<number>
   sysCut?: ArrayLike<number>
+  sysForming?: ArrayLike<number>
   selectGas?: boolean
 }
 
@@ -206,10 +207,11 @@ function pickPlanet(
     const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : view.id[i]
     const mask = view.sysMask ? view.sysMask[i] : 0
     const cut = view.sysCut ? view.sysCut[i] : 0
+    const forming = view.sysForming ? view.sysForming[i] : 0
     const spec = systemOfStar(worldSeed, sysId)
     for (let k = 0; k < spec.planets.length; k++) {
       const p = spec.planets[k]
-      if (lostCause(p, mask, cut) !== null) {
+      if (slotStatus(p, mask, cut, forming) !== null) {
         continue
       }
       planetAnchorInto(anchor, starX, starY, camera.zoom, p, systemTime)

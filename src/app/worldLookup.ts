@@ -5,11 +5,12 @@ import { ageHost, habitabilityLight, hostTimeOf, type AgedHost } from '../system
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'
-import { drawnOffsetInto, hostSystemId, lostCause, planetStateFor, starSystemSeed, systemOfStar, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
+import { conceivedPlanets, drawnOffsetInto, hostForming, hostSystemId, planetStateFor, slotStatus, starSystemSeed, systemOfStar, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
 import { lightMassAt, pairAt } from '../systems/pairDisplay'
 import type { SystemSpec } from '../systems/types'
 import { kindName, namedHoverText } from '../ui/describe'
 import { lostSlotStatus, type StripSystem } from '../ui/planetStrip'
+import { formingNote, systemHistory } from '../ui/systemHistory'
 import type { RogueCauses } from '../ui/rogueCauses'
 import { indexOfId } from '../ui/selection'
 import { hoverTextOf } from '../ui/tooltip'
@@ -32,6 +33,7 @@ export interface WorldLookupDeps {
   names: Pick<NameBook, 'recordOfBody'>
   galaxies: Pick<GalaxyTracker, 'galaxyNameOfBody'>
   rogueCauses: Pick<RogueCauses, 'get'>
+  planetsForming?: boolean
 }
 
 /* Stateless reads of the world behind a body id: its system, host spec, light, planet state and the text the tooltips and the Your Stars rows show. Every member is an arrow property so a caller may hold it bare. */
@@ -67,18 +69,31 @@ export class WorldLookup {
 
   readonly worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, this.hostLightOf(frame, index))
 
-  readonly siblingStrip = (frame: FrameData, index: number, host: SystemSpec, sysId: number, mask: number, cut: number, current: number): StripSystem => {
-    return {
+  readonly siblingStrip = (frame: FrameData, index: number, spec: SystemSpec, sysId: number, mask: number, cut: number, current?: number): StripSystem => {
+    const forming = hostForming(frame, index)
+    const host = forming === 0 ? spec : { ...spec, planets: conceivedPlanets(spec.planets, forming) }
+    const conditions = host.planets.map((p) => slotStatus(p, mask, cut, forming))
+    const strip: StripSystem = {
       key: frame.id[index],
       starSeed: starSystemSeed(this.d.seed, sysId),
       planets: host.planets,
       states: host.planets.map((p) => this.worldStateOf(p, frame, index)),
-      statuses: host.planets.map((p) => {
+      statuses: host.planets.map((p, k) => {
         const entry = this.d.rogueCauses.get(sysId, p.index)
-        return lostSlotStatus(lostCause(p, mask, cut), entry?.cause, entry?.rogue ?? false)
+        return lostSlotStatus(conditions[k], entry?.cause, entry?.rogue ?? false)
       }),
-      current,
     }
+    if (current !== undefined) {
+      strip.current = forming === 0 ? current : host.planets.findIndex((p) => p.index === current)
+    }
+    if (forming !== 0) {
+      strip.notes = host.planets.map((p) => formingNote(this.d.seed, sysId, p, frame.age[index]))
+    }
+    if (this.d.planetsForming === true) {
+      const lost = conditions.filter((condition) => condition === 'stripped' || condition === 'engulfed').length
+      strip.history = systemHistory({ worldSeed: this.d.seed, sysId, planets: host.planets, lost })
+    }
+    return strip
   }
 
   readonly focusWorld = (b: CloseBody, view: Positions, systemTime: number, out: Point): boolean => {

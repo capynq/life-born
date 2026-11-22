@@ -1,5 +1,5 @@
 import { Kind } from '../sim/bodies'
-import { hostCut, hostMask, hostSystemId, type HostColumns, type PlanetState, type StarLight } from '../systems'
+import { hostCut, hostForming, hostMask, hostSystemId, type HostColumns, type PlanetState, type StarLight } from '../systems'
 import { ageHost, EMPTY_SUMMARY, hostTimeOf, type SystemSummary } from '../systems/habitability'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { Framebuffer } from './framebuffer'
@@ -74,6 +74,7 @@ interface CacheEntry {
   sysId: number
   mask: number
   cut: number
+  forming: number
   stage: string
   summary: SystemSummary
   seen: number
@@ -86,7 +87,7 @@ export class HabitabilityCache {
   private habitableCount = 0
 
   constructor(
-    private readonly summarize: (starId: number, mass: number, sysId: number, mask: number, cut: number, pair: PairDisplay | null) => SystemSummary,
+    private readonly summarize: (starId: number, mass: number, sysId: number, mask: number, cut: number, pair: PairDisplay | null, forming: number) => SystemSummary,
     private readonly pairOfIndex: (frame: StarFrame, index: number) => PairDisplay | null = () => null,
   ) {}
 
@@ -116,19 +117,21 @@ export class HabitabilityCache {
       const sysId = hostSystemId(frame, i)
       const mask = hostMask(frame, i)
       const cut = hostCut(frame, i)
+      const forming = hostForming(frame, i)
       const light = host.pair === null ? host.mass : host.pair.lum
       let entry = this.entries.get(id)
       if (entry === undefined) {
-        entry = { light: Number.NaN, sysId: -1, mask: -1, cut: Number.NaN, stage: '', summary: EMPTY_SUMMARY, seen: 0 }
+        entry = { light: Number.NaN, sysId: -1, mask: -1, cut: Number.NaN, forming: -1, stage: '', summary: EMPTY_SUMMARY, seen: 0 }
         this.entries.set(id, entry)
       }
-      if (entry.light !== light || entry.sysId !== sysId || entry.mask !== mask || entry.cut !== cut || entry.stage !== stage) {
+      if (entry.light !== light || entry.sysId !== sysId || entry.mask !== mask || entry.cut !== cut || entry.forming !== forming || entry.stage !== stage) {
         entry.light = light
         entry.sysId = sysId
         entry.mask = mask
         entry.cut = cut
+        entry.forming = forming
         entry.stage = stage
-        entry.summary = this.summarize(id, host.mass, sysId, mask, cut, host.pair)
+        entry.summary = this.summarize(id, host.mass, sysId, mask, cut, host.pair, forming)
       }
       entry.seen = this.generation
       habitable += entry.summary.habitable

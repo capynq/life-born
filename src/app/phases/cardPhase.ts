@@ -1,14 +1,13 @@
 import { morphLabel } from '../../galaxies/morphology'
 import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
-import { type Offset, cardSystem, drawnOffsetInto, hostCut, hostMask, hostSystemId, lostCause, starSystemSeed, visibleSpec } from '../../systems'
+import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formedPlanets, formingCount, hostCut, hostForming, hostMask, hostSystemId, starSystemSeed, visibleSpec } from '../../systems'
 import { pairAt } from '../../systems/pairDisplay'
 import { closeButtonFor } from '../../ui/actions'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { starLook } from '../../ui/starPortrait'
 import { refFor } from '../savedBodies'
-import { lostSlotStatus } from '../../ui/planetStrip'
 import { type Vec2, portraitLightInto } from '../../ui/portrait'
 import { formatYearsShort, keplerYears, yearsOf } from '../../ui/timeScale'
 import type { FrameData } from '../../worker/protocol'
@@ -78,6 +77,7 @@ export class CardPhase {
       const host = shown === null ? NO_HOST : lookup.hostSpecOf(sysId, rogueHere ? undefined : frame.id[index])
       const mask = hostMask(frame, index)
       const cut = hostCut(frame, index)
+      const forming = hostForming(frame, index)
       if (selector.planet !== null && systemAlpha >= SYSTEM_PICK_ALPHA) {
         c.selected = markers.planetMarker(view, index, sysId, selector.planet.index, systemTime, selector.planet.moon).marker
       }
@@ -89,11 +89,11 @@ export class CardPhase {
         const mass = lookup.lightMassOf(frame, index)
         const planetInfo = lookup.worldStateOf(planet, frame, index)
         const planetYears = keplerYears(planetInfo.aAU, mass)
-        const strip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index)
+        const planetStrip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index)
         if (selector.planet.moon !== null && planet.moons[selector.planet.moon] !== undefined) {
           const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index)))
           c.focusFact = moonFact(moonLines)
-          card.showMoon(moonLines, selection.following, planet.name, strip)
+          card.showMoon(moonLines, selection.following, planet.name, planetStrip)
         } else {
           const planetLines = planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass)
           c.focusFact = planetFact(planetLines)
@@ -102,7 +102,7 @@ export class CardPhase {
             selection.following,
             hostName,
             planet.moons.map((m) => m.name),
-            strip,
+            planetStrip,
           )
         }
         const stopNow = closeUp.stop()
@@ -127,13 +127,9 @@ export class CardPhase {
           false,
         )
       } else {
-        const visible = visibleSpec(host, mask, cut)
-        const statuses = host.planets.map((p) => {
-          const entry = rogueCauses.get(sysId, p.index)
-          return lostSlotStatus(lostCause(p, mask, cut), entry?.cause, entry?.rogue ?? false)
-        })
-        const allStates = host.planets.map((p) => lookup.worldStateOf(p, frame, index))
-        const states = allStates.filter((_, k) => lostCause(host.planets[k], mask, cut) === null)
+        const visible = visibleSpec(host, mask, cut, undefined, forming)
+        const strip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut)
+        const states = strip === undefined ? [] : visible.planets.map((p) => lookup.worldStateOf(p, frame, index))
         const heart = frame.kind[index] === Kind.BlackHole ? galaxyWatch.heartTitle(frame.id[index]) : null
         const lines = cardLines(
           frame.kind[index],
@@ -157,13 +153,13 @@ export class CardPhase {
         if (shown === null && frame.sysId[index] >= 0) {
           lines.kind = 'PLANETS lost in the collapse'
         }
-        c.focusFact = starFact(lines.kind, host.planets.length, formatYearsShort(yearsOf(frame.age[index])))
+        c.focusFact = starFact(lines.kind, formedPlanets(host.planets, forming).length, formatYearsShort(yearsOf(frame.age[index])))
         card.show(
           lines,
           selection.following,
           false,
-          shown === null ? undefined : systemSummary(host, states),
-          shown === null ? undefined : { key: frame.id[index], starSeed: starSystemSeed(params.seed, sysId), planets: host.planets, states: allStates, statuses },
+          shown === null ? undefined : systemSummary(forming === 0 ? host : { ...host, planets: conceivedPlanets(host.planets, forming) }, states, formingCount(host.planets, forming)),
+          strip,
         )
       }
     } else if (trackedGalaxy !== undefined && galaxyWatch.sel !== null && galaxyNow !== null) {

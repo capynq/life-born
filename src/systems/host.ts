@@ -1,5 +1,5 @@
 import { Flag, Kind } from '../sim/bodies'
-import { hostCut, hostMask, hostSystemId, hostsSystem, lostCause, type HostColumns } from './lost'
+import { hostCut, hostForming, hostMask, hostSystemId, hostsSystem, slotStatus, type HostColumns } from './lost'
 import { systemOfStar } from './seed'
 import { specFor } from './specMemo'
 import type { SystemSpec } from './types'
@@ -24,8 +24,9 @@ export function countPlanetsAndMoons(source: StarSource, worldSeed: number): Pla
     const spec = specFor(worldSeed, hostSystemId(source, i))
     const mask = hostMask(source, i)
     const cut = hostCut(source, i)
+    const forming = hostForming(source, i)
     for (const planet of spec.planets) {
-      if (lostCause(planet, mask, cut) === null) {
+      if (slotStatus(planet, mask, cut, forming) === null) {
         counts.planets++
         counts.moons += planet.moons.length
       }

@@ -1,5 +1,5 @@
 import type { CloseBody, TipBody } from '../render/closeup'
-import { hostsSystem } from '../systems'
+import { hostForming, hostsSystem } from '../systems'
 import { indexOfId, retarget, type Selection } from '../ui/selection'
 import type { Milestones } from '../ui/milestones'
 import type { NameBook } from '../names/book'
@@ -96,7 +96,17 @@ export class SelectionControl {
     retarget(this.model, id, keepFollow)
   }
 
+  /* A slot that has not formed has nothing to select: every way of choosing a planet comes through here. */
+  formingSlot(starId: number, planetIndex: number): boolean {
+    const frame = this.d.client.latest
+    const at = frame ? indexOfId(frame.id, frame.count, starId) : -1
+    return frame !== null && at >= 0 && ((hostForming(frame, at) >>> planetIndex) & 1) !== 0
+  }
+
   selectPlanet(starId: number, planetIndex: number, name: string): void {
+    if (this.formingSlot(starId, planetIndex)) {
+      return
+    }
     const keepFollow = this.followKept()
     this.d.galaxyWatch.drop()
     retarget(this.model, starId, keepFollow, true)
@@ -104,6 +114,9 @@ export class SelectionControl {
   }
 
   selectMoon(starId: number, planetIndex: number, moonIndex: number): void {
+    if (this.formingSlot(starId, planetIndex)) {
+      return
+    }
     const keepFollow = this.followKept()
     this.d.galaxyWatch.drop()
     const planet = this.d.lookup.systemAround(starId).planets[planetIndex]

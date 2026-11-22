@@ -5,12 +5,12 @@ import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
 import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
-import type { LostCause } from '../systems/lost'
+import type { SlotCondition } from '../systems/lost'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { isHabitable } from '../systems/habitability'
 import { planetClassLabel, planetLetter } from './describe'
 import { element, setText } from './dom'
-import { LOSS_PHRASE } from './messages'
+import { FORMING_PHRASE, LOSS_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
 
 export const STRIP_MAX_SLOTS = 8
@@ -27,8 +27,9 @@ const CROSS_REACH = 2
 const CLIMATE_BUCKET_K = 5
 const NO_SEED = -1
 const NO_CURRENT = -1
+const DASH_COUNT = 12
 
-export type SlotStatus = 'present' | 'lost' | 'engulfed' | 'stripped' | 'supernova' | 'blackHole'
+export type SlotStatus = 'present' | 'forming' | 'lost' | 'engulfed' | 'stripped' | 'supernova' | 'blackHole'
 export type GhostStatus = 'stripped' | 'engulfed'
 export type HabitableMark = 'none' | 'zone' | 'habitable'
 
@@ -44,6 +45,8 @@ export interface StripSystem {
   planets: readonly PlanetSpec[]
   states: readonly PlanetState[]
   statuses?: readonly SlotStatus[]
+  notes?: readonly string[]
+  history?: string
   current?: number
 }
 
@@ -67,6 +70,7 @@ const DISC_LOOK: Record<PlanetClass, Look> = {
 
 const SLOT_STYLE: Record<SlotStatus, SlotStyle> = {
   present: { filled: true, cross: false, note: '' },
+  forming: { filled: false, cross: false, note: FORMING_PHRASE },
   lost: { filled: false, cross: true, note: LOSS_PHRASE.lost },
   engulfed: { filled: false, cross: true, note: LOSS_PHRASE.engulfed },
   stripped: { filled: false, cross: false, note: 'stripped (now a rogue)' },
@@ -78,9 +82,12 @@ export function slotStyleFor(status: SlotStatus): SlotStyle {
   return SLOT_STYLE[status]
 }
 
-export function lostSlotStatus(lost: LostCause | null, cause: string | undefined, rogue: boolean): SlotStatus {
+export function lostSlotStatus(lost: SlotCondition | null, cause: string | undefined, rogue: boolean): SlotStatus {
   if (lost === null) {
     return 'present'
+  }
+  if (lost === 'forming') {
+    return 'forming'
   }
   if (lost === 'engulfed') {
     return 'engulfed'
@@ -95,6 +102,10 @@ export function lostSlotStatus(lost: LostCause | null, cause: string | undefined
     return 'blackHole'
   }
   return 'lost'
+}
+
+function dashOn(dx: number, dy: number): boolean {
+  return Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * DASH_COUNT) % 2 === 0
 }
 
 export function slotCount(planets: number): number {
@@ -186,10 +197,18 @@ interface Slot {
 }
 
 export const STRIP_LEGEND = '× lost · ○ rogue'
+export const FORMING_LEGEND = '┄ forming'
+
+export function legendFor(statuses: readonly SlotStatus[]): string {
+  const forming = statuses.some((status) => status === 'forming')
+  const lost = statuses.some((status) => status !== 'present' && status !== 'forming')
+  return [lost ? STRIP_LEGEND : '', forming ? FORMING_LEGEND : ''].filter((part) => part !== '').join(' · ')
+}
 
 export class PlanetStrip {
   readonly node: HTMLDivElement
   private readonly legend: HTMLDivElement
+  private readonly history: HTMLDivElement
   private readonly onSelect: (index: number) => void
   private readonly tooltip: BodyTooltip
   private readonly slots: Slot[] = []
@@ -199,6 +218,7 @@ export class PlanetStrip {
   private readonly opts: GlobeOptions = { rotation: 0, lightDir: { x: -1, y: 0 }, clouds: true, gameTime: 0, season: 0 }
   private planets: readonly PlanetSpec[] = []
   private states: readonly PlanetState[] = []
+  private notes: readonly string[] = []
   private key = Number.NaN
   private starSeed = 0
   private count = 0
@@ -209,13 +229,17 @@ export class PlanetStrip {
     this.node = element('div', 'strip')
     this.node.hidden = true
     this.legend = element('div', 'strip-legend')
-    setText(this.legend, STRIP_LEGEND)
+    this.history = element('div', 'strip-history')
+    this.history.hidden = true
     this.tooltip = new BodyTooltip(tips)
   }
 
   private syncLegend(): void {
     this.node.append(this.legend)
-    this.legend.hidden = this.statuses.slice(0, this.count).every((status) => status === 'present')
+    const text = legendFor(this.statuses.slice(0, this.count))
+    setText(this.legend, text)
+    this.legend.hidden = text === ''
+    this.node.append(this.history)
   }
 
   setSystem(system: StripSystem): void {
@@ -234,6 +258,9 @@ export class PlanetStrip {
     }
     this.planets = system.planets
     this.states = system.states
+    this.notes = system.notes ?? []
+    setText(this.history, system.history ?? '')
+    this.history.hidden = system.history === undefined
     for (let k = 0; k < STRIP_MAX_SLOTS; k++) {
       this.statuses[k] = system.statuses?.[k] ?? 'present'
     }
@@ -319,6 +346,9 @@ export class PlanetStrip {
     if (isGhostStatus(status)) {
       return ghostTooltip(this.planets[index].name, status)
     }
+    if (status === 'forming') {
+      return `${this.planets[index].name} · ${this.notes[index] ?? FORMING_PHRASE}`
+    }
     return slotTooltip(this.planets[index].name, this.states[index], status)
   }
 
@@ -343,6 +373,7 @@ export class PlanetStrip {
     slot.bucket = bucket
     slot.status = status
     slot.button.classList.toggle('is-lost', !isPickable(status))
+    slot.button.classList.toggle('is-forming', status === 'forming')
     slot.button.setAttribute('aria-disabled', String(!isPickable(status)))
     this.drawDisc(slot, state.cls, status)
     this.schedule.mark(index)
@@ -364,17 +395,18 @@ export class PlanetStrip {
         }
       }
     } else {
+      const style = slotStyleFor(status)
       for (let y = 0; y < SLOT_ART_SIZE; y++) {
         for (let x = 0; x < SLOT_ART_SIZE; x++) {
           const dx = x + 0.5 - SLOT_CENTER
           const dy = y + 0.5 - SLOT_CENTER
           const d2 = dx * dx + dy * dy
-          if (d2 <= SLOT_RADIUS_SQ && d2 >= SLOT_RIM_SQ) {
+          if (d2 <= SLOT_RADIUS_SQ && d2 >= SLOT_RIM_SQ && (status !== 'forming' || dashOn(dx, dy))) {
             fb.set(x, y, C.slate)
           }
         }
       }
-      if (slotStyleFor(status).cross) {
+      if (style.cross) {
         const c = Math.floor(SLOT_CENTER)
         for (let k = -CROSS_REACH; k <= CROSS_REACH; k++) {
           fb.set(c + k, c + k, C.rust)

@@ -13,4 +13,4 @@ export { cardSystem, countPlanets, countMoons, countPlanetsAndMoons, countRogues
 export { systemReachWorld, SYSTEM_REACH_BOUND_WORLD } from './reach'
 export { engulfX, giantEngulfX } from './engulf'
 export { formsAt, isGiant, FORMATION_MAX, GIANT_WINDOW, NEVER_SHIFT, ROCKY_WINDOW } from './formation'
-export { hostsSystem, hostSystemId, hostMask, hostCut, lostCause, visibleSpec, type HostColumns, type LostCause } from './lost'
+export { conceivedPlanets, formedPlanets, formingCount, hostForming, hostsSystem, hostSystemId, hostMask, hostCut, lostCause, slotStatus, visibleSpec, type HostColumns, type LostCause, type SlotCondition } from './lost'

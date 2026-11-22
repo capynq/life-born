@@ -5,7 +5,7 @@ import type { BangLook, SingularityLook } from './bangFx'
 import type { CloseScene } from './closeScene'
 import type { FirstLightPose, OpeningLook } from './opening'
 import type { HabitabilityCache } from './planetOverlay'
-import type { LabelCandidate } from './planets'
+import type { FormingRings, LabelCandidate } from './planets'
 import type { StreakLook } from './finaleLook'
 
 export interface BodyMarker {
@@ -56,6 +56,7 @@ export interface ActiveSystem {
   light: StarLight
   mass: number
   pair: PairDisplay | null
+  forming?: FormingRings | null
 }
 
 export interface SystemRoster {

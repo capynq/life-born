@@ -2,7 +2,7 @@ import type { Point2 } from '../render/camera'
 import { Z0 } from '../render/closeup'
 import { nearImage } from '../render/period'
 import type { PageState } from '../save/format'
-import { hostCut, hostMask, lostCause } from '../systems'
+import { hostCut, hostForming, hostMask, slotStatus } from '../systems'
 import type { FrameData } from '../worker/protocol'
 import { indexOfId } from '../ui/selection'
 import type { CloseUp } from './closeUp'
@@ -22,7 +22,7 @@ export function savedPlanetOf(selector: Pick<SelectionControl, 'planet'>, starId
 export function lostAt(lookup: Pick<WorldLookup, 'hostAt'>, starId: number, planetIndex: number, frame: FrameData): boolean {
   const at = indexOfId(frame.id, frame.count, starId)
   const planet = at < 0 ? undefined : lookup.hostAt(frame, at).planets[planetIndex]
-  return planet === undefined || lostCause(planet, hostMask(frame, at), hostCut(frame, at)) !== null
+  return planet === undefined || slotStatus(planet, hostMask(frame, at), hostCut(frame, at), hostForming(frame, at)) !== null
 }
 
 export interface PlanetResumeDeps {

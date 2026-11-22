@@ -48,6 +48,7 @@ function viewOf(frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>):
     sysId: frame.sysId,
     sysMask: frame.sysMask,
     sysCut: frame.sysCut,
+    sysForming: frame.sysForming,
     pairStage: frame.pairStage,
     pairMassA: frame.pairMassA,
     pairMassB: frame.pairMassB,

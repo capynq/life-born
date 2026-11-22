@@ -12,6 +12,7 @@ import { bodyRadiusPx } from './closeup'
 import { TAU, LOOK, ORBIT_MAX_DOTS, PLANET_MIN_PX, PLANET_LIT_T, planetRadiusPx, moonBoundPx, planetAnchorInto, outermostMoonPx } from './planetGeometry'
 import { drawMoons } from './planetMoons'
 import { put, ring, disc, drawBands } from './planetPrimitives'
+import { drawFormingRings } from './planetDust'
 import type { Point } from './planetGeometry'
 
 export interface SystemLabel {
@@ -38,6 +39,11 @@ export interface SystemVisibility {
   systemAt?: SystemAnchor
   habitableAt?: SystemAnchor
   lavaAt?: SystemAnchor
+}
+
+export interface FormingRings {
+  planets: readonly PlanetSpec[]
+  bits: number
 }
 
 export interface FrontOptions {
@@ -118,6 +124,7 @@ export function drawSystemBack(
   light: StarLight,
   alpha: number,
   pair: PairDisplay | null = null,
+  forming: FormingRings | null = null,
 ): void {
   if (alpha <= 0) {
     return
@@ -126,6 +133,9 @@ export function drawSystemBack(
   drawFrost(fb, cx, cy, drawnOrbitRadius(light.frostX) * ppw, alpha * FROST_ALPHA)
   for (const p of spec.planets) {
     drawOrbit(fb, cx, cy, ppw, p, alpha * SYSTEM_ORBIT_ALPHA)
+  }
+  if (forming !== null) {
+    drawFormingRings(fb, cx, cy, ppw, forming.planets, forming.bits, alpha)
   }
   for (const belt of spec.belts) {
     drawBelt(fb, cx, cy, ppw, belt.kind, belt.x0, belt.x1, belt.count, alpha * BELT_ALPHA)
@@ -162,7 +172,7 @@ export function drawSystemFront(
     const r = bodyRadiusPx(base, ppw)
     const bound = p.moons.length > 0 ? moonBoundPx(gapSpec, gapSpec.planets.indexOf(p), ppw) : 0
     const reach = r + RING_HINT_PAD_PX + outermostMoonPx(r, p, bound, ppw)
-    if (k !== options.skipPlanet && reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
+    if (p.index !== options.skipPlanet && reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
       drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
       drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
       if (p.moons.length > 0) {

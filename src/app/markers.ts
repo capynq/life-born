@@ -44,6 +44,7 @@ export class Markers {
         sysId: frame.sysId,
         sysMask: frame.sysMask,
         sysCut: frame.sysCut,
+        sysForming: frame.sysForming,
         selectGas: this.d.selectGas(),
       },
       this.d.camera,

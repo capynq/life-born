@@ -2316,3 +2316,14 @@
 .story-kind-rare {
   color: #ff8a6a;
 }
+
+.strip-history {
+  grid-column: 1 / -1;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+  color: var(--ink-soft);
+}
+
+.strip-slot.is-forming .strip-canvas {
+  opacity: 0.45;
+}

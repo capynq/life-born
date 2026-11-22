@@ -1,7 +1,7 @@
 import { STELLAR } from '../config'
 import { Flag, Kind } from '../sim/bodies'
 import { lightOfLum, planetStateFor } from './classify'
-import { lostCause } from './lost'
+import { slotStatus } from './lost'
 import { equivalentMass, pairKeepsPlanet, type PairDisplay } from './pairDisplay'
 import { specFor } from './specMemo'
 import { starLight } from './star'
@@ -106,13 +106,13 @@ export function habitabilityOf(planet: PlanetSpec, mass: number, pair: PairDispl
   return planetStateFor(planet, habitabilityLight(mass, pair))
 }
 
-export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null): SystemSummary {
+export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null, forming = 0): SystemSummary {
   const light: StarLight = habitabilityLight(mass, pair)
   const centreAU = (light.hzInnerAU + light.hzOuterAU) / 2
   let planets = 0
   const worlds: { index: number; gap: number }[] = []
   for (let k = 0; k < spec.planets.length; k++) {
-    if (lostCause(spec.planets[k], mask, cut) !== null || (pair !== null && !pairKeepsPlanet(pair, spec.planets[k]))) {
+    if (slotStatus(spec.planets[k], mask, cut, forming) !== null || (pair !== null && !pairKeepsPlanet(pair, spec.planets[k]))) {
       continue
     }
     planets++
@@ -128,6 +128,6 @@ export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 
   return { planets, habitable: worlds.length, bestIndex: worlds.length > 0 ? worlds[0].index : -1, worlds: worlds.map((w) => w.index) }
 }
 
-export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null): SystemSummary {
-  return summarizeSystem(specFor(worldSeed, sysId), mass, mask, cut, pair)
+export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null, forming = 0): SystemSummary {
+  return summarizeSystem(specFor(worldSeed, sysId), mass, mask, cut, pair, forming)
 }

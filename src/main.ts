@@ -198,7 +198,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const selection = new Selection()
   const overlayPrefs = new OverlayPrefs(storage)
   const habitability = new HabitabilityCache(
-    (_id, mass, sysId, mask, cut, pair) => summarizeStar(params.seed, sysId, mass, mask, cut, pair),
+    (_id, mass, sysId, mask, cut, pair, forming) => summarizeStar(params.seed, sysId, mass, mask, cut, pair, forming),
     (frame, index) => pairAt(params.seed, frame, index, frame.id[index]),
   )
   const worldCandidates: WorldCandidate[] = []
@@ -241,7 +241,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => naming.bodyTitle(id),
       jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key), selectStar: (id) => selector.selectStar(id), release: () => { naming.rename('') }, releaseKey: (key) => { naming.releaseKey(key) } }) })
   const rogueCauses = new RogueCauses()
-  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })
+  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, planetsForming: options.planets === 'forming' })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
   restoreParts(plan, { onboarding, galaxyWatch, milestones, toastPolicy, rogueCauses })

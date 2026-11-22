@@ -9,6 +9,8 @@ const MORPH_PHRASE: Record<Morphology, string> = {
   ELLIPTICAL: 'an elliptical galaxy',
 }
 
+export const FORMING_PHRASE = 'Forming'
+
 export const LOSS_PHRASE = {
   engulfed: 'swallowed by its star',
   supernova: 'lost when its star explodes',

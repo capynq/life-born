@@ -1,7 +1,7 @@
 import type { Camera } from '../render/camera'
 import { moonMove, stripMove } from '../render/selectionMove'
 import { zoomToRevealMoons } from '../render/planets'
-import { hostCut, hostMask, hostsSystem, lostCause, systemOfStar } from '../systems'
+import { hostCut, hostForming, hostMask, hostsSystem, slotStatus, systemOfStar } from '../systems'
 import type { Action } from '../ui/actions'
 import type { InfoCardHandlers } from '../ui/infoCard'
 import { indexOfId, type Selection } from '../ui/selection'
@@ -95,7 +95,7 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
         return
       }
       const planet = lookup.hostAt(frame, at).planets[index]
-      if (planet === undefined || lostCause(planet, hostMask(frame, at), hostCut(frame, at)) !== null) {
+      if (planet === undefined || slotStatus(planet, hostMask(frame, at), hostCut(frame, at), hostForming(frame, at)) !== null) {
         return
       }
       if (closeUp.travelTo({ starId, planetIndex: index, moonIndex: null })) {

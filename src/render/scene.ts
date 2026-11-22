@@ -121,7 +121,7 @@ export class SceneRenderer {
     collectSystems(this.roster, view, camera, alpha, this.resolveSystem, this.worldSeed, this.systemVisibility)
     for (let k = 0; k < this.roster.count; k++) {
       const sys = this.roster.slots[k]
-      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * close * focusDimFor(sys.id, state.focusStarId), sys.pair)
+      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * close * focusDimFor(sys.id, state.focusStarId), sys.pair, sys.forming ?? null)
     }
     this.dust.draw(fb, view, camera, undefined, clouds)
     this.rockyDust.draw(fb, view, camera, undefined, clouds)

@@ -1,5 +1,5 @@
 import { Kind } from '../sim/bodies'
-import { hostCut, hostMask, hostSystemId, systemOfStar, type SystemSpec } from '../systems'
+import { formedPlanets, hostCut, hostForming, hostMask, hostSystemId, systemOfStar, type SystemSpec } from '../systems'
 import { pairAt } from '../systems/pairDisplay'
 import { isStellar, massWeight, type GalaxySource } from './cluster'
 import { nearImage } from '../render/period'
@@ -28,6 +28,8 @@ interface SystemMemo {
   mass: number
   mask: number
   cut: number
+  forming: number
+  planets: number
   lum: number
   habitable: number
 }
@@ -105,7 +107,7 @@ export class LiveMeasure {
         out.stars++
         out.age = Math.max(out.age, source.age[i])
         const memo = this.systemOf(source, i, id, mass)
-        out.planets += memo.spec.planets.length
+        out.planets += memo.planets
         out.habitable += memo.habitable
       } else if (kind === Kind.WhiteDwarf) {
         out.whiteDwarfs++
@@ -129,18 +131,19 @@ export class LiveMeasure {
     const sysId = hostSystemId(source, index)
     const mask = hostMask(source, index)
     const cut = hostCut(source, index)
+    const forming = hostForming(source, index)
     const host = ageHost(mass, pairAt(this.worldSeed, source, index, starId), hostTimeOf(source, index))
     const pair = host.pair
     const lum = pair === null ? 0 : pair.lum
     const cached = this.memo.get(starId)
-    if (cached !== undefined && cached.sysId === sysId && cached.mass === host.mass && cached.mask === mask && cached.cut === cut && cached.lum === lum) {
+    if (cached !== undefined && cached.sysId === sysId && cached.mass === host.mass && cached.mask === mask && cached.cut === cut && cached.forming === forming && cached.lum === lum) {
       return cached
     }
     if (this.memo.size >= MEMO_LIMIT) {
       this.memo.clear()
     }
     const spec = cached !== undefined && cached.sysId === sysId ? cached.spec : systemOfStar(this.worldSeed, sysId)
-    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, lum, habitable: summarizeSystem(spec, host.mass, mask, cut, pair).habitable }
+    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, forming, planets: formedPlanets(spec.planets, forming).length, lum, habitable: summarizeSystem(spec, host.mass, mask, cut, pair, forming).habitable }
     this.memo.set(starId, entry)
     return entry
   }

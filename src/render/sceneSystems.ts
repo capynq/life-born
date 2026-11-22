@@ -52,7 +52,8 @@ export function collectSystems(
     const id = view.id ? view.id[i] : i
     const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : id
     const full = resolveSystem(sysId)
-    const spec = visibleSpec(full, view.sysMask ? view.sysMask[i] : 0, view.sysCut ? view.sysCut[i] : 0)
+    const forming = view.sysForming ? view.sysForming[i] : 0
+    const spec = visibleSpec(full, view.sysMask ? view.sysMask[i] : 0, view.sysCut ? view.sysCut[i] : 0, undefined, forming)
     const starId = view.id ? view.id[i] : i
     const pair = pairAt(worldSeed, view, i, starId)
     const reachWorld = pair !== null && pair.regime !== 'close' ? Math.max(systemReachWorld(full), companionRadius(pair)) : systemReachWorld(full)
@@ -63,7 +64,7 @@ export function collectSystems(
     const bodyMass = view.mass ? view.mass[i] : ACCRETION.starMass
     const host = ageHost(bodyMass, pair, hostTimeOf(view, i))
     const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
-    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, host.mass, host.pair, view.x[i], view.y[i])
+    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, host.mass, host.pair, view.x[i], view.y[i], forming)
   }
   let withPlanets = false
   for (let k = 0; k < roster.count; k++) {
@@ -100,6 +101,7 @@ function offerSystem(
   pair: PairDisplay | null,
   wx: number,
   wy: number,
+  forming: number,
 ): void {
   const slots = roster.slots
   if (roster.count === SYSTEM_DRAW_CAP && dist >= slots[SYSTEM_DRAW_CAP - 1].dist) {
@@ -127,6 +129,7 @@ function offerSystem(
   slot.full = full
   slot.mass = mass
   slot.pair = pair
+  slot.forming = forming === 0 ? null : { planets: full.planets, bits: forming }
   slot.light = habitabilityLight(mass, pair)
 }
 
