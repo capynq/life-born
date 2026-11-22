@@ -2,14 +2,14 @@
 id: LB-61
 title: Galaxy A becomes the default
 kind: task
-status: review
+status: done
 priority: P1
 size: M
 area: [galaxies, sim]
 depends: [LB-13]
-owner: orchestrator
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-22 eff9278
 ---
 ## Why
 
@@ -36,3 +36,5 @@ The owner accepted galaxy model A (docs/decisions.md, 2026-11-21). It is built b
   - re-pin and list every pin;
   - recheck field share and retention with the 3-run tracker.
 - Landed as eff9278 (verify: full 2,072 pass with 2 timing-only failures that pass alone; LONG 9/0; build OK). Left before done: re-measure field share and retention with the current tracker on three seeds.
+- Re-measured at HEAD 38f8224 with the 3-run tracker (tmp/lb61/regate/result.md), seeds 1, 2 and 4103374828 to 290 min. Field share from 60 min on: 2.9% / 3.0% / 2.3% (gate 10%). 10-min retention: 97.3% / 97.8% / 97.5%, minimum 92.2% (gate 90%). Galaxies at 290 min: 3 / 6 / 5. The rows combine LB-13's sim change with the tracker change, but both gates pass with wide margin.
+- Seen on the way: seed 4103374828 holds 4,834-4,940 bodies from 120 min on (the re-gate saw 4,385-4,860), close to the 5,000 cap, because LB-13 turns an exploding white dwarf's planets into rogue bodies. See LB-66.

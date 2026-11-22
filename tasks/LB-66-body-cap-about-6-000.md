@@ -24,3 +24,4 @@ The perf package freed headroom for about 2 to 3 more galaxies' worth of bodies,
 
 - Split out of LB-6 on 2026-11-21: with saves surviving updates (LB-4) each piece can land behind its own switch, off path bit-identical, and flip on its own.
 - Source: perf report (perf package A+B+C) in the session plan; LB-28.
+- 2026-11-22: since LB-13, seed 4103374828 sits at 4,834-4,940 bodies from 120 sim-min on (LB-61 re-measure), close to the 5,000 cap. Rogue planets from exploding white dwarfs are bodies.
