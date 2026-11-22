@@ -21,6 +21,7 @@ const initKeys: Record<UniverseInitKey, true> = {
   galaxy: true,
   halos: true,
   keepBirthMass: true,
+  planets: true,
   quasar: true,
   scale: true,
   smbh: true,
@@ -42,6 +43,7 @@ const OPTIONS: UniverseOptions = {
   cosmos: false,
   fate: 'lambda',
   galaxy: 'classic',
+  planets: 'ready',
 }
 
 function memoryStorage(): NameStorage & { raw: Map<string, string> } {

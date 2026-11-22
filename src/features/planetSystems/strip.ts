@@ -2,6 +2,7 @@ import { STRIP } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
 import { CellGrid } from '../../sim/neighbors'
+import { isForming } from './forming'
 import { active, captureHost, isLost, outermostOrbit, planetsOf, recordOf, setRecord } from './record'
 import { release } from './release'
 import { HOST_KINDS, MASSIVE_KINDS, type Source } from './types'
@@ -99,7 +100,7 @@ export const stripSystem: System = {
         mass: bodies.mass[passer],
       }
       for (const planet of planetsOf(region, record)) {
-        if (isLost(record, planet) || STRIP.scale * planet.x <= cutoff) {
+        if (isLost(record, planet) || isForming(region, record, planet) || STRIP.scale * planet.x <= cutoff) {
           continue
         }
         record.mask = (record.mask | (1 << planet.index)) >>> 0

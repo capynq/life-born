@@ -4,7 +4,7 @@ import { COSMOS_ID, cosmosState } from '../features/cosmos'
 import { dustCap } from '../features/dustCap'
 import { fateEndOf } from '../features/fate'
 import { haloFrame } from '../features/halos'
-import { NO_ROGUE, recordOf } from '../features/planetSystems'
+import { formingBits, NO_ROGUE, recordOf } from '../features/planetSystems'
 import { fillHoleStates } from '../features/smbh'
 import { fuelOf } from '../features/stellarFuel'
 import type { Region } from '../engine/region'
@@ -27,6 +27,7 @@ type FrameArrays = Pick<
   | 'sysId'
   | 'sysMask'
   | 'sysCut'
+  | 'sysForming'
   | 'rogueIdx'
   | 'pairStage'
   | 'pairMassA'
@@ -59,6 +60,7 @@ export function allocateArrays(capacity: number): FrameArrays {
     sysId: new Int32Array(capacity),
     sysMask: new Uint32Array(capacity),
     sysCut: new Float32Array(capacity),
+    sysForming: new Uint16Array(capacity),
     rogueIdx: new Uint8Array(capacity),
     pairStage: new Uint8Array(capacity),
     pairMassA: new Float32Array(capacity),
@@ -133,6 +135,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
     frame.sysId[i] = record === undefined ? -1 : record.sysId
     frame.sysMask[i] = record === undefined ? 0 : record.mask
     frame.sysCut[i] = record === undefined ? 0 : record.cut
+    frame.sysForming[i] = record === undefined ? 0 : formingBits(region, record)
     frame.rogueIdx[i] = record === undefined ? NO_ROGUE : record.rogueIdx
   }
   frame.dustCount = dust

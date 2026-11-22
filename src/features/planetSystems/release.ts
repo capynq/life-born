@@ -5,6 +5,7 @@ import { hash32 } from '../../sim/rng'
 import { displayOffset, displayRadius } from '../../systems/display'
 import type { PlanetSpec } from '../../systems/types'
 import { bodyRoom } from '../dustCap'
+import { isForming } from './forming'
 import { draw, isLost, ledgerOf, planetsOf, rogueCount, setRecord } from './record'
 import type { HostState, ReleaseOptions, Source, StripCause } from './types'
 
@@ -87,7 +88,7 @@ export function releaseAll(region: Region, host: HostState, cause: StripCause, c
     return
   }
   for (const planet of planetsOf(region, record)) {
-    if (!isLost(record, planet)) {
+    if (!isLost(record, planet) && !isForming(region, record, planet)) {
       release(region, record.sysId, planet, host, cause, passer, chance, options)
     }
   }

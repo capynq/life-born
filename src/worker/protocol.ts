@@ -2,7 +2,7 @@ import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import type { Snapshot } from '../engine/snapshot'
 import type { Fate, FateEnd } from '../features/fate'
-import type { GalaxyModel } from '../save/format'
+import type { GalaxyModel, PlanetsMode } from '../save/format'
 import type { FeedRecord } from './feed'
 import type { MigrationReport } from '../engine/restoreTolerant'
 
@@ -42,6 +42,8 @@ export interface FrameData {
   sysId: Int32Array
   sysMask: Uint32Array
   sysCut: Float32Array
+  /* One bit per planet slot that has not formed yet, set only for hosts younger than the longest formation window. */
+  sysForming: Uint16Array
   rogueIdx: Uint8Array
   pairStage: Uint8Array
   pairMassA: Float32Array
@@ -88,7 +90,7 @@ export interface WorkerSave {
 }
 
 export type ToWorker =
-  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule; quasar?: boolean; cosmos?: boolean; fate?: Fate; galaxy?: GalaxyModel; resume?: ResumeState; autosaveMs?: number }
+  | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; binaries?: boolean; halos?: boolean; smbh?: boolean; keepBirthMass?: boolean; envelopeEscapes?: boolean; bhRule?: BlackHoleRule; quasar?: boolean; cosmos?: boolean; fate?: Fate; galaxy?: GalaxyModel; planets?: PlanetsMode; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
   | { type: 'recycle'; frame: FrameData }
@@ -117,6 +119,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.sysId,
     frame.sysMask,
     frame.sysCut,
+    frame.sysForming,
     frame.rogueIdx,
     frame.pairStage,
     frame.pairMassA,

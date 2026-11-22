@@ -49,8 +49,11 @@ function checkOptions(value: unknown): UniverseOptions {
   if (value.galaxy !== undefined && value.galaxy !== 'classic' && value.galaxy !== 'a') {
     fail('universe option galaxy is not recognised')
   }
+  if (value.planets !== undefined && value.planets !== 'ready' && value.planets !== 'forming') {
+    fail('universe option planets is not recognised')
+  }
   for (const key of UNIVERSE_OPTION_KEYS) {
-    if (!(key in value)) {
+    if (key !== 'planets' && !(key in value)) {
       fail(`universe option ${key} is missing`)
     }
   }

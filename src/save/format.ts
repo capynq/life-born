@@ -23,6 +23,7 @@ export const SIM_FINGERPRINT = `${DEFAULT_GOLDEN}.${HALOS_OFF_GOLDEN}`
 export const RULES_VERSION = 2
 
 export type GalaxyModel = 'classic' | 'a'
+export type PlanetsMode = 'ready' | 'forming'
 
 export interface UniverseOptions {
   scale: number
@@ -38,6 +39,7 @@ export interface UniverseOptions {
   cosmos: boolean
   fate: Fate
   galaxy?: GalaxyModel
+  planets?: PlanetsMode
 }
 
 export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
@@ -49,6 +51,7 @@ export const UNIVERSE_OPTION_KEYS: readonly (keyof UniverseOptions)[] = [
   'galaxy',
   'halos',
   'keepBirthMass',
+  'planets',
   'quasar',
   'scale',
   'smbh',
@@ -67,7 +70,7 @@ function hashText(text: string): number {
 export function universeKey(seed: number, options: UniverseOptions): string {
   const canonical: Record<string, unknown> = {}
   for (const key of [...UNIVERSE_OPTION_KEYS].sort()) {
-    if (key === 'cosmos' || key === 'fate' || (key === 'galaxy' && (options.galaxy ?? 'a') === 'a') || (key === 'quasar' && options.quasar === false)) {
+    if (key === 'cosmos' || key === 'fate' || (key === 'galaxy' && (options.galaxy ?? 'a') === 'a') || (key === 'quasar' && options.quasar === false) || (key === 'planets' && (options.planets ?? 'ready') === 'ready')) {
       continue
     }
     canonical[key] = options[key]

@@ -15,11 +15,11 @@ import { inflowFeature } from '../features/inflow'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
 import { QUASAR_ID } from '../features/blackHoleJets'
 import { GALAXY_A_ID } from '../features/galaxyA'
-import type { GalaxyModel } from '../save/format'
+import type { GalaxyModel, PlanetsMode } from '../save/format'
 import { ENVELOPE_ESCAPES_ID, stellarEvolutionFeature } from '../features/stellarEvolution'
 import { smbhFeature } from '../features/smbh'
 import { remnantLimitsFeature } from '../features/remnantLimits'
-import { planetSystemsFeature } from '../features/planetSystems'
+import { PLANETS_FORMING_ID, planetSystemsFeature } from '../features/planetSystems'
 import { Region } from '../engine/region'
 import { AutoGravity, TREE_THRESHOLD } from '../sim/autoGravity'
 
@@ -37,6 +37,7 @@ export interface GameRegionOptions {
   cosmos?: boolean
   fate?: Fate
   galaxy?: GalaxyModel
+  planets?: PlanetsMode
 }
 
 function haloFeatureSlot(): Feature[] {
@@ -105,6 +106,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   }
   if (cosmos && options.galaxy !== 'classic') {
     region.state(GALAXY_A_ID, () => true)
+  }
+  if (options.planets === 'forming') {
+    region.state(PLANETS_FORMING_ID, () => true)
   }
   return region
 }

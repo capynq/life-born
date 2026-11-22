@@ -24,6 +24,8 @@ export interface SystemRecord {
   guard?: number
   hidden?: number
   scorchedAt?: number
+  bornAt?: number
+  never?: number
 }
 
 export interface ReleaseOptions {

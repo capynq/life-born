@@ -2,12 +2,13 @@ import { ROGUE } from '../../config'
 import type { Region } from '../../engine/region'
 import { Kind } from '../../sim/bodies'
 import { engulfX } from '../../systems/engulf'
+import { formingOn, isForming, neverFields } from './forming'
 import { active, captureHost, isRogue, ledgerOf, planetsOf, setRecord } from './record'
 import { releaseAll } from './release'
 import { HOST_KINDS, NO_ROGUE, type HostState } from './types'
 
 export function noteStarBorn(region: Region, id: number): void {
-  setRecord(region, id, { sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE })
+  setRecord(region, id, { sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE, ...(formingOn(region) ? { bornAt: region.time } : {}) })
 }
 
 export function noteStarStarMerger(
@@ -43,10 +44,10 @@ export function noteStarDeath(region: Region, host: HostState, remnantId: number
   }
   const cut = Math.max(record.cut, engulfX(host.mass))
   const ledger = ledgerOf(region)
-  ledger.engulfed += planetsOf(region, record).filter(
-    (planet) => planet.x >= record.cut && planet.x < cut && (record.mask & (1 << planet.index)) === 0,
-  ).length
-  setRecord(region, remnantId, { ...record, cut })
+  const inside = planetsOf(region, record).filter((planet) => planet.x < cut && (record.mask & (1 << planet.index)) === 0)
+  ledger.engulfed += inside.filter((planet) => planet.x >= record.cut && !isForming(region, record, planet)).length
+  const never = inside.reduce((bits, planet) => (isForming(region, record, planet) ? bits | (1 << planet.index) : bits), 0)
+  setRecord(region, remnantId, { ...record, cut, ...neverFields(record, never) })
 }
 
 export function noteRemnantExplosion(region: Region, host: HostState): void {

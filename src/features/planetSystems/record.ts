@@ -101,24 +101,10 @@ export function outermostOrbit(region: Region, sysId: number): number {
   return widest
 }
 
-export function hideOrbits(region: Region, id: number, hidden: number): void {
-  const record = recordOf(region, id)
-  if (record !== undefined && hidden !== 0) {
-    setRecord(region, id, { ...record, hidden: (record.hidden ?? 0) | hidden, mask: (record.mask | hidden) >>> 0 })
-  }
-}
-
 export function markScorched(region: Region, id: number, time: number): void {
   const record = recordOf(region, id)
   if (record !== undefined) {
     setRecord(region, id, { ...record, scorchedAt: time })
-  }
-}
-
-export function retireSystem(region: Region, id: number): void {
-  const record = recordOf(region, id)
-  if (record !== undefined) {
-    setRecord(region, id, { ...record, mask: 0xffffffff })
   }
 }
 
