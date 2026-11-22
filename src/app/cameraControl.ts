@@ -18,11 +18,9 @@ import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import { ReturnPoint } from './returnPoint'
 import { FocusResolver } from './focusResolver'
-import { lostAt } from './planetResume'
+import { CameraRide } from './cameraRide'
 import { ViewFit } from './viewFit'
 import type { ProbeStats } from '../render/followProbe'
-
-const RIDE_MARK_MAX_FRACTION = 0.3
 
 /* What the camera needs to know of the close-up: the pinned body, whether its glide runs, and the three ways to stop or finish it. */
 export interface CloseLink {
@@ -71,10 +69,7 @@ export class CameraControl implements FlightLink {
   private span = FLIGHT_MIN_MS
   private transfer = 0
   private screenOfFocus: { x: number; y: number } | null = null
-  private ridden: Focus | null = null
-  private rideMarked = false
-  private rideSelection = ''
-  private readonly rideBox: BodyMarker = { x: 0, y: 0, r: 0, px: 0 }
+  private readonly ride: CameraRide
   private touchedAt = Number.NEGATIVE_INFINITY
   private sampling: FollowProbe | null = null
   readonly back: ReturnPoint
@@ -86,6 +81,7 @@ export class CameraControl implements FlightLink {
     this.size = new ViewFit({ camera: deps.camera, client: deps.client, worldScale: deps.worldScale })
     this.focus = new FocusResolver({ seed: deps.seed, camera: deps.camera, client: deps.client, selection: deps.selection, selector: deps.selector, galaxyWatch: deps.galaxyWatch, galaxies: deps.galaxies, lookup: deps.lookup, size: this.size, anchorOf: deps.anchorOf, closeBody: () => deps.close.body() })
     this.framing = new ViewFraming(deps.camera, () => deps.galaxies.list, () => this.size.fitZoom(), deps.resumeSelected)
+    this.ride = new CameraRide({ camera: deps.camera, client: deps.client, selection: deps.selection, selector: deps.selector, galaxyWatch: deps.galaxyWatch, galaxies: deps.galaxies, lookup: deps.lookup, focus: this.focus, size: this.size })
   }
 
   get job(): FlightJob | null {
@@ -97,7 +93,7 @@ export class CameraControl implements FlightLink {
   }
 
   get riding(): boolean {
-    return this.ridden !== null
+    return this.ride.target !== null
   }
 
   get focusScreen(): { x: number; y: number } | null {
@@ -158,16 +154,16 @@ export class CameraControl implements FlightLink {
     this.framing.release()
     this.d.close.cancelMotion()
     this.current = null
-    this.ridden = null
+    this.ride.end()
     this.glide.cancel()
   }
 
   stepFraming(at: number, epoch: string | null, busy: boolean): void {
-    this.framing.step(at, epoch, busy || this.ridden !== null)
+    this.framing.step(at, epoch, busy || this.ride.target !== null)
   }
 
   releaseFollow(selectionFollowing: boolean, galaxyFollowing: boolean, closeActive: boolean): void {
-    const holding = selectionFollowing || galaxyFollowing || this.ridden !== null
+    const holding = selectionFollowing || galaxyFollowing || this.ride.target !== null
     if (!holding || this.glide.active) {
       this.followCentre.release()
     }
@@ -199,7 +195,7 @@ export class CameraControl implements FlightLink {
   }
 
   attachClose(goal: CloseBody | null): void {
-    this.ridden = null
+    this.ride.end()
     this.anchored = goal === null ? null : { kind: 'body', body: goal }
   }
 
@@ -240,48 +236,27 @@ export class CameraControl implements FlightLink {
     return true
   }
 
-  /* The ride: a flight to something alive ends attached to it, selected or not. Each tick the camera is put on the target's live position until another flight, a camera move, a follow, a new selection or the target's loss ends it. A planet that is lost meanwhile is ridden as its star. */
+  /* The ride: each tick the camera is put on the target's live position until another flight, a camera move, a follow, a new selection or the target's loss ends it. */
   stepRide(at: number, view: BodyView, systemTime: number): void {
-    const { camera, selection, galaxyWatch, client, lookup } = this.d
-    let target = this.ridden
-    if (target === null || this.glide.active || this.d.close.glideActive()) {
+    if (this.ride.target === null || this.glide.active || this.d.close.glideActive()) {
       return
     }
-    if (selection.following || galaxyWatch.sel?.following === true || this.selectionKey() !== this.rideSelection) {
-      this.ridden = null
+    const step = this.ride.next(view, systemTime, this.flyGoal)
+    if (step === null) {
       return
     }
-    const frame = client.latest
-    if (target.kind === 'body' && target.body.planetIndex !== null && frame !== null && lostAt(lookup, target.body.starId, target.body.planetIndex, frame)) {
-      target = { kind: 'star', id: target.body.starId }
-      this.ridden = target
-      this.anchored = target
+    if (step.lost) {
+      this.anchored = step.target
     }
-    if (!this.focus.resolve(target, view, systemTime, this.flyGoal)) {
-      this.ridden = null
-      return
-    }
-    this.followCentre.follow(focusKeyOf(target), this.flyGoal.x, this.flyGoal.y, camera, at, this.span)
+    this.followCentre.follow(focusKeyOf(step.target), this.flyGoal.x, this.flyGoal.y, this.d.camera, at, this.span)
   }
 
   endRide(): void {
-    this.ridden = null
+    this.ride.end()
   }
 
   rideMarker(view: BodyView, systemTime: number): BodyMarker | null {
-    const target = this.ridden
-    if (target === null || !this.rideMarked || !this.focus.resolve(target, view, systemTime, this.focusAt)) {
-      return null
-    }
-    const box = this.rideBox
-    box.x = this.focusAt.x
-    box.y = this.focusAt.y
-    box.px = target.kind === 'galaxy' ? Math.min((this.d.galaxies.find(target.uid)?.radius ?? 0) * this.d.camera.zoom, this.size.viewMinPx() * RIDE_MARK_MAX_FRACTION) : 0
-    return box
-  }
-
-  private selectionKey(): string {
-    return `${this.d.selection.id ?? ''}|${this.d.galaxyWatch.sel?.uid ?? ''}|${this.d.selector.planet?.index ?? ''}`
+    return this.ride.marker(view, systemTime)
   }
 
   followStar(at: number, view: BodyView, index: number, starId: number, systemTime: number): void {
@@ -340,7 +315,7 @@ export class CameraControl implements FlightLink {
   startFlight(next: FlightJob): void {
     const { camera, intake, close } = this.d
     close.cancelGlide()
-    this.ridden = null
+    this.ride.end()
     const anchored = next.from !== null && intake.drawn !== null && this.focus.resolve(next.from, intake.drawn.pick, intake.drawn.systemTime, this.flyAnchor)
     this.current = { ...next, from: anchored ? next.from : null }
     this.glide.start(camera.pose(), this.d.now(), anchored ? { x: this.flyAnchor.x, y: this.flyAnchor.y } : null)
@@ -363,9 +338,7 @@ export class CameraControl implements FlightLink {
     }
     if (done.arrive === 'ride') {
       const key = focusKeyOf(done.to)
-      this.ridden = done.to
-      this.rideMarked = done.mark === true
-      this.rideSelection = this.selectionKey()
+      this.ride.start(done.to, done.mark === true)
       this.followCentre.adopt(key)
       this.followMemory.set(key)
       this.anchored = done.to
