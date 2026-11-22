@@ -20,6 +20,9 @@ const BRACKET_PULSE_RATE = 3
 const HOVER_MIN_REACH = 3
 const HOVER_PAD = RING_CORE_PAD_PX
 const HOVER_DENSITY = 0.5
+const RIDE_MIN_REACH = 6
+const RIDE_PAD = 3
+const RIDE_LENGTH = 4
 
 export function drawSingularity(fb: Framebuffer, camera: Camera, t: number, look: SingularityLook | undefined): void {
   const cx = camera.worldToScreenX(0)
@@ -75,6 +78,26 @@ export function drawSelected(fb: Framebuffer, marker: BodyMarker, camera: Camera
       for (let k = 0; k < BRACKET_LENGTH; k++) {
         fadeSet(fb, cornerX - sx * k, cornerY, C.ice, close)
         fadeSet(fb, cornerX, cornerY - sy * k, C.ice, close)
+      }
+    }
+  }
+}
+
+/* The dim corner brackets of a tour stop: still, steel and apart from the pulsing ice brackets of a selection. */
+export function drawRide(fb: Framebuffer, marker: BodyMarker, camera: Camera, close: number): void {
+  if (close <= 0) {
+    return
+  }
+  const cx = camera.worldToScreenX(marker.x)
+  const cy = camera.worldToScreenY(marker.y)
+  const reach = markerReachPx(markerPx(marker, camera), RIDE_PAD, RIDE_MIN_REACH)
+  for (let sy = -1; sy <= 1; sy += 2) {
+    for (let sx = -1; sx <= 1; sx += 2) {
+      const cornerX = Math.round(cx + sx * reach)
+      const cornerY = Math.round(cy + sy * reach)
+      for (let k = 0; k < RIDE_LENGTH; k++) {
+        fadeSet(fb, cornerX - sx * k, cornerY, C.steel, close)
+        fadeSet(fb, cornerX, cornerY - sy * k, C.steel, close)
       }
     }
   }

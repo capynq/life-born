@@ -10,7 +10,7 @@ export interface FinalePort {
   setRate(rate: number): void
   halt(): void
   biggestGalaxy(): number | null
-  tourTo(uid: number): void
+  rideTo(uid: number): void
   following(): boolean
   lastTouchAt(): number
 }
@@ -123,7 +123,7 @@ export class FinaleController {
     }
     const uid = this.port.biggestGalaxy()
     if (uid !== null) {
-      this.port.tourTo(uid)
+      this.port.rideTo(uid)
     }
   }
 }

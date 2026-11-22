@@ -32,11 +32,13 @@ export interface IdleTourDeps {
   galaxies: { readonly list: readonly Galaxy[] }
   galaxyWatch: { notableUids(simTime: number, windowS: number): number[]; youngestUid(): number | null; chronicleView(uid: number): { type: Morphology } | undefined; firstFresh?(): FirstGalaxy | null }
   holdHint: (on: boolean) => void
+  worlds: boolean
   tourWorld: () => TourTarget | null
   flyGalaxy: (uid: number) => void
   select: (target: TourTarget) => void
   clearSelection: () => void
   cancelMotion: () => void
+  letGo: () => void
   flying: () => boolean
 }
 
@@ -111,6 +113,7 @@ export class IdleTour {
       this.visitNext(c)
     } else if (c.at >= this.holdUntil) {
       this.holdUntil = null
+      this.letGo()
       this.visitNext(c)
     }
   }
@@ -135,7 +138,7 @@ export class IdleTour {
   private readonly onInput = (event: Event): void => {
     this.lastInput = this.d.now()
     const target = this.current
-    this.current = null
+    this.letGo()
     if (this.touring) {
       this.touring = false
       this.holdUntil = null
@@ -153,7 +156,7 @@ export class IdleTour {
       this.visitGalaxy(notable, c.at)
       return
     }
-    const world = this.d.tourWorld()
+    const world = this.d.worlds ? this.d.tourWorld() : null
     if (world !== null) {
       this.clearForFlight()
       this.begin(world, c.at)
@@ -263,9 +266,16 @@ export class IdleTour {
     this.line.hidden = true
   }
 
+  private letGo(): void {
+    if (this.current !== null) {
+      this.current = null
+      this.d.letGo()
+    }
+  }
+
   private stand(): void {
     this.restore()
-    this.current = null
+    this.letGo()
     if (this.touring) {
       this.touring = false
       this.holdUntil = null

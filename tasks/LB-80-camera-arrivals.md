@@ -36,4 +36,13 @@ Items (severity, recheck verdict, audit id):
 - medium, partly true, L20-3: Tour stops mark nothing: no selection, label or tip on the target (LB-12)
 - low, partly true, L01-3: Galaxy tour stops hold a fixed place instead of following the galaxy (LB-12)
 
+Dispositions (this batch):
+- L01-1, L19-1, L20-1, L01-3, L19-3: fixed. A flight to something alive arrives with `arrive: 'ride'` and `CameraControl.stepRide` keeps the camera on its live position (galaxies: the member anchor). Callers: idle tour galaxy and world stops, the opening's first-galaxy beat, the finale, the first-light fly-in (a ride on the star by id; a place only when the star is gone).
+- L19-2: fixed for the finder. A finder click selects the galaxy and flies with `flyToSelection`, so it arrives following. The edge markers are gone.
+- L01b-2: fixed by the same ride (the star is ridden, not selected).
+- L20-3: fixed. A tour stop draws dim steel corner brackets on its target (`SceneState.ride`, `drawRide`); the ride lets go when the hold ends, on any input and when the tour stands down. Mouse take-over still selects the target, falling back to the host star when the planet slot is lost or still forming.
+- L01-2: fixed at the call: `IdleTourDeps.worlds` is wired `false`, so worlds are off until LB-12 wires its setting. No setting or URL switch added.
+- L11b-2: dropped. The cold-worlds half is gone with worlds off. The empty tour line in the dark ages is the tour's idle gate, not an arrival; it belongs with the LB-12 screensaver rework.
+- L01b-1: not addressed in this batch. Star rows already arrive following (`selectStar` then `dive`, goal re-resolved each frame), so the one off-screen landing seen in the browser has no cause in the arrival code; it needs a fresh repro before a fix.
+
 Refuted in the recheck, not bugs: L01b-3 (N at 64x: 2 of 3 presses ended off-screen (L01 saw 5/5 fine at lower speeds)), L20-2 (N says "No habitable world right now" but still flies, to a far view where no planet is drawn), L13-6 (N can stop at a world the card says is outside the zone).

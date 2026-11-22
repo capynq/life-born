@@ -299,7 +299,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     now,
   })
   const nextWorld = new NextWorld({ client, camera, habitability, toasts, selector, lookup, cam, closeUp, now })
-  const galaxyTour = wireGalaxyTour({ ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
+  const galaxyTour = wireGalaxyTour({ ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), client, lookup, hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
   const feedFocus = new FeedFocus({ feedWorld, names, selector, lookup, cam })
   const settingsUi = new SettingsUi({
     ui,

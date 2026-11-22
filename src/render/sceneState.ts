@@ -28,6 +28,7 @@ export interface SceneState {
   focusStarId?: number
   selected?: BodyMarker
   hover?: BodyMarker
+  ride?: BodyMarker
   planetMarks?: HabitabilityCache
   planetHighlight?: boolean
   singularity?: SingularityLook

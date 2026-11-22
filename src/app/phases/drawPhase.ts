@@ -82,7 +82,8 @@ export class DrawPhase {
     closeUp.beginFrame()
     const closeScene = frame !== null && selector.bodyOfSelection() !== null && selection.id !== null && (closeUp.inLock() || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime) : null
     const cosmicOn = cosmos && epoch === 'cosmos'
-    const cameraSig = `${camera.x}|${camera.y}|${camera.zoom}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
+    const pose = cam.riding ? 'ride' : `${camera.x}|${camera.y}|${camera.zoom}`
+    const cameraSig = `${pose}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
     if (cameraSig !== this.lastCameraSig) {
       this.lastCameraSig = cameraSig
       cam.touch(realTime)
@@ -103,6 +104,7 @@ export class DrawPhase {
       focusStarId: selection.id ?? undefined,
       selected,
       hover,
+      ride: cam.rideMarker(view, systemTime) ?? undefined,
       planetMarks: habitability,
       planetHighlight: overlayPrefs.enabled,
       singularity: epoch === 'singularity' ? bangFx.singularity(at, overSingularity) : undefined,

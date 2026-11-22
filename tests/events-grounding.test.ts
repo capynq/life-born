@@ -212,6 +212,7 @@ describe('first-galaxy idle fly', () => {
       galaxies: { list: [{ uid: 2, name: 'G2', count: 30, established: true, morph: 'ELLIPTICAL', size: 'GIANT' } as unknown as Galaxy] },
       galaxyWatch: { notableUids: () => [], youngestUid: () => null, chronicleView: () => undefined, firstFresh: () => first },
       holdHint: () => {},
+      worlds: false,
       tourWorld: () => null,
       flyGalaxy: (uid) => {
         visits.push(uid)
@@ -219,6 +220,7 @@ describe('first-galaxy idle fly', () => {
       select: () => {},
       clearSelection: () => {},
       cancelMotion: () => {},
+      letGo: () => {},
       flying: () => false,
     }
     return { tour: new IdleTour(deps), visits }

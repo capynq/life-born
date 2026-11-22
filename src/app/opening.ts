@@ -74,7 +74,7 @@ export class Opening {
 
   flyToMark = (): void => {
     if (this.firstLight !== null) {
-      this.flyToFirstLight(this.firstLight.x, this.firstLight.y)
+      this.flyToFirstLight(this.firstLight.id, this.firstLight.x, this.firstLight.y)
     }
   }
 
@@ -84,7 +84,7 @@ export class Opening {
     } else if (kind === 'galaxy') {
       const uid = this.deps.port.firstGalaxy()
       if (uid !== null) {
-        this.deps.port.tourTo(uid)
+        this.deps.port.rideTo(uid)
       }
     } else if (kind === 'habitable') {
       this.deps.port.visitWorld()
@@ -99,7 +99,7 @@ export class Opening {
   noteFirstStar(id: number, x: number, y: number, time: number, realTime: number): void {
     this.firstLight = { id, born: realTime, x, y }
     if (realTime - this.deps.port.lastTouchAt() >= FIRST_LIGHT_IDLE_S) {
-      this.flyToFirstLight(x, y, time)
+      this.flyToFirstLight(id, x, y, time)
     }
   }
 
@@ -138,9 +138,9 @@ export class Opening {
     }) }
   }
 
-  private flyToFirstLight(x: number, y: number, time?: number): void {
+  private flyToFirstLight(id: number, x: number, y: number, time?: number): void {
     const port = this.deps.port
-    port.flyPlace(x, y, 'first-light', time, Math.min(port.maxZoom(), port.zoom() * FIRST_LIGHT_ZOOM_IN))
+    port.flyPlace(x, y, 'first-light', time, Math.min(port.maxZoom(), port.zoom() * FIRST_LIGHT_ZOOM_IN), id)
   }
 
   private applyBeat(beat: FateBeat): void {

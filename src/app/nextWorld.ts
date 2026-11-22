@@ -113,7 +113,7 @@ export class NextWorld {
     }
     const planet = lookup.systemAround(pick.id).planets[pick.bestIndex]
     const state = lookup.worldStateOf(planet, frame, indexOfId(frame.id, frame.count, pick.id))
-    cam.tourTo({ kind: 'body', body: { starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null } }, camera.systemViewZoom())
+    cam.rideTo({ kind: 'body', body: { starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null } }, camera.systemViewZoom(), true)
     return { kind: 'world', key: `w${pick.id}.${pick.bestIndex}`, caption: `${planet.name} · ${planetClassLabel(state.cls, state.tempK).toLowerCase()}`, starId: pick.id, planetIndex: pick.bestIndex, name: planet.name }
   }
 

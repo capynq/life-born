@@ -111,7 +111,7 @@ export interface OpeningPort extends FinalePort {
   zoom(): number
   maxZoom(): number
   lastTouchAt(): number
-  flyPlace(x: number, y: number, reason: string, time: number | undefined, zoom: number): void
+  flyPlace(x: number, y: number, reason: string, time: number | undefined, zoom: number, starId?: number): void
 }
 
 export interface CrumbPort {

@@ -10,7 +10,10 @@ import type { CameraControl } from './cameraControl'
 import { GalaxyFinder, type AnchorOf } from './galaxyFinder'
 import { IdleTour, type TourTarget } from './idleTour'
 import type { NextWorld } from './nextWorld'
+import { lostAt } from './planetResume'
 import type { SelectionControl } from './selectionControl'
+import type { WorldLookup } from './worldLookup'
+import type { SimClient } from '../worker/client'
 
 export interface GalaxyTourPorts {
   ui: HTMLElement
@@ -26,6 +29,8 @@ export interface GalaxyTourPorts {
   selector: SelectionControl
   cam: CameraControl
   anchorOf: AnchorOf
+  client: Pick<SimClient, 'latest'>
+  lookup: WorldLookup
   hudLine: HTMLElement
   hints: Hints
   openFinder: () => void
@@ -37,7 +42,7 @@ export interface GalaxyTour {
 }
 
 export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
-  const { ui, tips, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf } = p
+  const { ui, tips, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf, client, lookup } = p
   const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam })
   const tour = new IdleTour({
     ui,
@@ -50,13 +55,17 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     holdHint: (on) => {
       p.hints.hold(on)
     },
+    worlds: false,
     tourWorld: () => nextWorld.tour(),
     flyGalaxy: (uid) => {
-      finder.fly(uid)
+      cam.rideTo({ kind: 'galaxy', uid }, undefined, true)
     },
     select: (target: TourTarget) => {
+      const frame = client.latest
       if (target.kind === 'galaxy') {
         selector.selectGalaxy(target.uid)
+      } else if (frame === null || lostAt(lookup, target.starId, target.planetIndex, frame)) {
+        selector.selectStar(target.starId)
       } else {
         selector.selectPlanet(target.starId, target.planetIndex, target.name)
       }
@@ -69,6 +78,9 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     },
     cancelMotion: () => {
       cam.cancelMotion()
+    },
+    letGo: () => {
+      cam.endRide()
     },
     flying: () => cam.job !== null,
   })

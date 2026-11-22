@@ -54,6 +54,8 @@ export class CameraPhase {
       }
     } else if (cam.glide.active) {
       cam.glide.cancel()
+    } else {
+      cam.stepRide(at, view, systemTime)
     }
     camera.holdPeriodFloor()
     c.index = index

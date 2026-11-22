@@ -59,6 +59,7 @@ function rig(overrides: Partial<IdleTourDeps> = {}) {
   const selected: TourTarget[] = []
   let clearCount = 0
   let cancels = 0
+  let lets = 0
   let flying = false
   let world: TourTarget | null = null
   const galaxies = [galaxy(1, 10), galaxy(2, 30), galaxy(3, 20, false)]
@@ -73,6 +74,7 @@ function rig(overrides: Partial<IdleTourDeps> = {}) {
     holdHint: (on) => {
       holds.push(on)
     },
+    worlds: true,
     tourWorld: () => world,
     flyGalaxy: (uid) => {
       visits.push(uid)
@@ -88,6 +90,9 @@ function rig(overrides: Partial<IdleTourDeps> = {}) {
       cancels++
       flying = false
     },
+    letGo: () => {
+      lets++
+    },
     flying: () => flying,
     ...overrides,
   }
@@ -102,6 +107,7 @@ function rig(overrides: Partial<IdleTourDeps> = {}) {
     clock,
     clears: () => clearCount,
     cancels: () => cancels,
+    lets: () => lets,
     line: () => appended[0],
     setWorld: (target: TourTarget | null) => {
       world = target
@@ -260,6 +266,36 @@ describe('ambient tour: no selection, caption, takeover', () => {
     r.tour.tick(tick(IDLE_MS))
     r.input('wheel')
     expect(r.selected).toEqual([target])
+  })
+})
+
+describe('idle tour lets go of the ride', () => {
+  test('when the hold ends, on any input, and when the tour stands down', () => {
+    const hold = rig()
+    hold.tour.tick(tick(IDLE_MS))
+    hold.land()
+    hold.tour.tick(tick(IDLE_MS + 1))
+    expect(hold.lets()).toBe(0)
+    hold.tour.tick(tick(IDLE_MS + 1 + HOLD_MS))
+    expect(hold.lets()).toBe(1)
+    const typed = rig()
+    typed.tour.tick(tick(IDLE_MS))
+    typed.input('keydown')
+    expect(typed.lets()).toBe(1)
+    typed.input('keydown')
+    expect(typed.lets()).toBe(1)
+    const gated = rig()
+    gated.tour.tick(tick(IDLE_MS))
+    gated.tour.tick(tick(IDLE_MS + 1000, { gate: true }))
+    gated.tour.tick(tick(IDLE_MS + 2000, { gate: true }))
+    expect(gated.lets()).toBe(1)
+  })
+
+  test('worlds are left out unless the tour is built to visit them', () => {
+    const off = rig({ worlds: false })
+    off.setWorld({ kind: 'world', key: 'w4.0', caption: 'Ator e · cold world, water possible', starId: 4, planetIndex: 0, name: 'Ator e' })
+    off.tour.tick(tick(IDLE_MS))
+    expect(off.visits).toEqual([2])
   })
 })
 

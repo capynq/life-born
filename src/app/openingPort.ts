@@ -67,12 +67,12 @@ export function openingPortOf(deps: () => OpeningPortDeps): OpeningPort {
     zoom: () => deps().camera.zoom,
     maxZoom: () => deps().camera.maxZoom,
     lastTouchAt: () => deps().cam.lastTouchAt,
-    flyPlace: (x, y, reason, time, zoom) => {
-      deps().cam.flyPlace(x, y, reason, time, zoom)
+    flyPlace: (x, y, reason, time, zoom, starId) => {
+      deps().cam.flyPlace(x, y, reason, time, zoom, starId === undefined ? undefined : { kind: 'star', id: starId })
     },
     biggestGalaxy: () => biggestUid(deps().galaxies.list),
-    tourTo: (uid) => {
-      deps().cam.tourTo({ kind: 'galaxy', uid })
+    rideTo: (uid) => {
+      deps().cam.rideTo({ kind: 'galaxy', uid })
     },
     following: () => {
       const { selection, galaxyWatch } = deps()

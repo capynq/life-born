@@ -11,8 +11,9 @@ export interface FlightJob {
   from: Focus | null
   to: Focus
   zoom: number
-  arrive: 'follow' | 'close' | 'family' | 'return' | 'place'
+  arrive: 'follow' | 'close' | 'family' | 'return' | 'place' | 'ride'
   swap: CloseBody | null
+  mark?: boolean
 }
 
 export interface SelectionSnapshot {

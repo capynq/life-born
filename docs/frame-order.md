@@ -28,7 +28,7 @@ The order matters for three reasons:
 10. `CensusPhase.systems`: frame only. Toasts, onboarding, milestones, habitability, `feed.tick`. Refreshes the planet, moon and rogue counts every 1 s (`PLANET_COUNT_INTERVAL_MS`). Calls `LateStory.observe` (late eras, late news, starlight smoothing) with `c.feedBatch` from step 3; held during a finale and after an end.
 11. `SelectionPhase.resolve`: frame only. Follows a successor star, handles a lost planet (rogue or cleared) and the 500 ms missing grace. Sets `ctx.index`.
 12. `CameraPhase.syncZoom`: frame only. Calls `CloseUp.syncMaxZoom`.
-13. `CameraPhase.step`: frame only. Lost-body exit, close glide step (writes camera pose), flight job step (may re-read `ctx.index`), `camera.holdPeriodFloor`.
+13. `CameraPhase.step`: frame only. Lost-body exit, close glide step (writes camera pose), flight job step (may re-read `ctx.index`), or, when no glide runs, `CameraControl.stepRide` (puts the camera on the live position of the ridden target), then `camera.holdPeriodFloor`.
 14. `SelectionPhase.observe`: frame only. Sets `ctx.status`. Calls `naming.noteStar`, refreshes "your stars" every 500 ms while the feed is open, drops a planet with no selection, and unpins the close-up when it no longer matches.
 15. `CardPhase.show`: frame only. Sets the selected marker and `ctx.labelStarId`. Calls `cam.followStar` (or `followGalaxy`). Fills the info card: star, planet, moon, rogue, galaxy, ended, or hides it.
 16. `HoverPhase.sample`: frame only. Feeds the star, planet and galaxy follow probes.
@@ -84,7 +84,7 @@ Section 4a lists values that one tick reads but an earlier tick wrote. Section 4
 - **Frame arrays are recycled (old I1).** `SimClient` in `src/worker/client.ts` sends the previous frame back to the worker as `recycle`. Owner: `FrameIntake.clock` (copies positions) and `FrameIntake.drawn` (an owned `snapshotForPick` copy). Nothing may keep `client.latest` arrays across a tick. Breaks: reads of detached buffers, or the picking of a frame that has been reused.
 - **Queued events and feed (old I2, H-I2).** `client.drainEvents` and `client.drainFeed` drain whatever queued since last tick. Several frames can queue between ticks. Breaks: if a drain is moved or run twice per tick, events are dropped or doubled.
 - **H2 `bangAt`.** Owner: `Input.bangAt`, set by `Input.noteBang`, called from `EventsPhase.playEvents`. Read between ticks by `Input.key` through `ignoresKeyAfterBang`. Breaks: the key lock after a bang would start from the wrong time.
-- **H6 `attached`.** Owner: `CameraControl.anchored`, read through the `attached` getter. Written by `CameraPhase.step` (close glide, via `attachClose`), `CameraControl.stepJob` (on arrival), `CameraControl.followStar` and `followGalaxy`, and `CameraControl.releaseFollow` in `ViewPhase.settle`. Read in the next tick by `CameraControl.carry` in `ViewPhase.build`. Breaks: the camera stops riding the body it was attached to, and the view slides.
+- **H6 `attached`.** Owner: `CameraControl.anchored`, read through the `attached` getter. Written by `CameraPhase.step` (close glide, via `attachClose`; a lost planet under a ride, via `stepRide`), `CameraControl.stepJob` (on arrival, a ride included), `CameraControl.followStar` and `followGalaxy`, and `CameraControl.releaseFollow` in `ViewPhase.settle`. Read in the next tick by `CameraControl.carry` in `ViewPhase.build`. Breaks: the camera stops riding the body it was attached to, and the view slides.
 - **H8 `drawn`.** Owner: `FrameIntake.drawn`, written by `ViewPhase.build` (`FrameIntake.noteDrawn`). Read by `Markers.pickDrawn` from the input click and double-click path, which runs between ticks and so sees the previous tick's snapshot. Also read in the same tick by `CameraControl.startFlight`, `CameraControl.userCancel` and `CloseUp.startClose`. Breaks: clicks pick against a different frame than the one drawn, and the camera flies to a stale position. Note: `drawn` is a copy, because frame arrays are recycled (see I1 above).
 - **H7 and H14, camera pose before the step.** Owner: `Camera` (`x`, `y`, `zoom`) in `src/render/camera.ts`. `ViewPhase.build` builds the view from the pose left by the previous tick's `CameraPhase.step` and by input between ticks. Breaks: if `ViewPhase.build` moves after `CameraPhase.step`, the frame draws the new pose on time, which changes the visible lag. It is not a crash. The rest of the same-tick pose chain (wrap, step, follow, framing, draw) is in section 4b.
 - **H9 `systemAlpha`.** `CensusPhase.take` reads `camera.zoom` before `CameraPhase.step` runs, so it sees the zoom left by the previous tick. `CardPhase.show` then uses the value deliberately. Breaks: moving `take` after `step` shifts the planet markers and the card by one tick.
@@ -112,7 +112,7 @@ Result: 10 of the 21 old hand-offs are cross-frame and kept (H2, H6, H7 and H14 
 ### 4c. Cross-frame hand-offs found now
 
 - **N1 pointer state.** `Input.pointer` is written between ticks by pointer events. Read in the tick by `CensusPhase.take` (`overSingularity`) and by `HoverPhase.hover`. Breaks: the hover target would come from the event before the tick.
-- **N2 wrap guard and follow state.** `ViewPhase.build` checks `cam.glide.active`, `closeUp.glide.active`, `selection.following` and `galaxyWatch.sel.following`. All of these were last changed by the previous tick or by input. Breaks: the wrap would run mid-glide or while following, and the followed body would jump.
+- **N2 wrap guard and follow state.** `ViewPhase.build` checks `cam.glide.active`, `closeUp.glide.active`, `cam.riding`, `selection.following` and `galaxyWatch.sel.following`. All of these were last changed by the previous tick or by input. Breaks: the wrap would run mid-glide or while following, and the followed body would jump.
 - **N3 `DrawPhase.lastCameraSig`.** The previous signature decides when `cam.touch` fires. Breaks: the first-light idle timer (H18) would start at the wrong moment.
 - **N4 `CameraPhase.lockWas`.** The previous lock state is the edge detector for `lostBodyExit`. Breaks: the exit would fire every tick or never.
 - **N5 `SelectionPhase.planetMissingSince` and `nextStarsAt`.** The 500 ms missing grace and the 500 ms "your stars" throttle. Both live in private fields of `SelectionPhase`. Breaks: the planet would clear at the wrong time, or the list would refresh every tick.
@@ -142,6 +142,7 @@ Readers: `focusResolver.ts`, `selectionControl.ts`, `phases/cardPhase.ts`, `phas
 
 **`camera.x`, `camera.y`, `camera.zoom`**. Writers:
 - `cameraControl.ts`, `CameraControl.stepJob`: flight pose.
+- `cameraControl.ts`, `CameraControl.stepRide`: the ridden target's live position, through the follow centre.
 - `phases/cameraPhase.ts`, `CameraPhase.step`: close-glide pose.
 - `resume.ts`, `restoreView`: resume.
 - `devWiring.ts`, `wireDevHooks`: the `setPose` dev hook.
@@ -155,6 +156,8 @@ Follow-up debt:
 2. Route camera pose writes through `Camera.setPose` or a `CameraControl` method. Keep `CameraPhase` as a caller, not a writer.
 3. The `FrameLoop` class comment in `loop.ts` still cites the old `tick-order.md` steps T0 to T27. They no longer match the phase calls, so replace the comment with a pointer to this file.
 4. `intake.rendered` is set in `ViewPhase.settle` and read only by the dev hook `wireDevHooks`. Either make it dev-only or give it a reader.
+
+- **N6 the ride.** `CameraControl.ridden` is written on arrival of a flight with `arrive: 'ride'` (tour stops, the opening's first-galaxy beat, the finale, the first-light fly-in), and cleared by `startFlight`, `cancelMotion`, `attachClose`, `endRide` (the tour's hold end, take-over and stand-down) and by `stepRide` itself when a follow or another selection takes over or the target is gone. It reads no selection, so a tour target needs none. `ViewPhase.settle` reads it through `releaseFollow`, so the follow centre and the attach are kept; `DrawPhase.compose` reads it through `rideMarker` for the dim brackets of a marked tour stop. `DrawPhase.compose` leaves the pose out of the camera signature while a ride runs, so the ride's own motion is not a touch (H18, N3): the finale's and the first-light fly-in's idle tests still see the player's input only. Breaks: the camera would park where the target was, as before, or fight the follow.
 
 ## 7. Finale hand-offs (added with the endings batch)
 

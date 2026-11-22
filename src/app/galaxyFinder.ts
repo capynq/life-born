@@ -3,7 +3,6 @@ import type { Camera } from '../render/camera'
 import { nearImage } from '../render/period'
 import { galaxyRows, GalaxyList, GALAXY_LIST_REFRESH_MS } from '../ui/galaxyList'
 import type { FrameData } from '../worker/protocol'
-import type { Focus } from './focus'
 
 export interface Point2D {
   x: number
@@ -33,7 +32,7 @@ export interface GalaxyFinderDeps {
   galaxies: { readonly list: readonly Galaxy[] }
   anchorOf: AnchorOf
   selector: { selectGalaxy(uid: number): void }
-  cam: { tourTo(to: Focus, zoom?: number): void }
+  cam: { flyToSelection(): void }
 }
 
 export function hereUid(galaxies: readonly Galaxy[], camera: Camera, period: number, anchorOf: AnchorOf, point: Point2D): number | null {
@@ -83,10 +82,6 @@ export class GalaxyFinder {
 
   visit(uid: number): void {
     this.d.selector.selectGalaxy(uid)
-    this.fly(uid)
-  }
-
-  fly(uid: number): void {
-    this.d.cam.tourTo({ kind: 'galaxy', uid })
+    this.d.cam.flyToSelection()
   }
 }
