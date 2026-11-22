@@ -6,8 +6,8 @@ import { bodyStateHash } from '../src/sim/stateHash'
 import { SimHost } from '../src/worker/simHost'
 
 const SEED = 1
-const SAVE_STEP = 21_600
-const RESUME_STEP = 23_400
+const SAVE_STEP = 23_400
+const RESUME_STEP = 25_200
 const TIMEOUT = 300_000
 
 interface Sticky {
@@ -62,7 +62,7 @@ function featureDigest(state: Record<string, unknown>): string {
 const LONG = process.env.LONG_GOLDEN === '1'
 
 describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
-  test.skipIf(!LONG)('a save at 21,600 steps (12 sim-min) continued to 23,400 matches the straight run', () => {
+  test.skipIf(!LONG)('a save at 23,400 steps (13 sim-min) continued to 25,200 matches the straight run', () => {
     const live = galaxyHost()
     live.handle({ type: 'command', command: { type: 'bang' } })
     runTo(live, SAVE_STEP)
@@ -76,7 +76,7 @@ describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
 
     runTo(live, RESUME_STEP)
     const expectedHash = bodyStateHash(live.region.bodies)
-    expect(expectedHash).toBe('672e401fb5117eb3')
+    expect(expectedHash).toBe('bf3181bbc2cebf5f')
     const expectedFeatures = featureDigest(live.region.featureState)
 
     const resumed = galaxyHost({ snapshot: save.snapshot, host: save.host })

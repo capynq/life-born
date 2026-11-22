@@ -9,6 +9,7 @@ import { keepsPlanet, novaThreshold, PAIR_STAGE_CODE, pairOf, rocheLobe, stableR
 import { systemOfStar } from '../systems/seed'
 import { emitEjecta } from './dustCap'
 import { hideOrbits, markScorched } from './planetSystems'
+import { windOff } from './remnantLimits'
 import { noteBinaryBorn, noteBinaryCount, noteNova, noteOwed } from './starLedger'
 import { fuelOf, setFuel } from './stellarFuel'
 
@@ -251,6 +252,7 @@ function typeIa(region: Region, id: number, record: PairRecord): void {
   const x = bodies.x[index]
   const y = bodies.y[index]
   const regime = record.regime
+  const launched = windOff(region, dwarfMass)
   const result = withStream(region, () =>
     emitEjecta(
       region,
@@ -258,16 +260,17 @@ function typeIa(region: Region, id: number, record: PairRecord): void {
       y,
       bulkVx,
       bulkVy,
-      dwarfMass,
+      launched,
       PAIR.typeIaSpeedFactor * STELLAR.supernovaSpeed,
       bodies.radius[index] + PAIR.ejectaClearance,
     ),
   )
   const owedAfter = record.owed + result.remnantMass
-  bodies.mass[index] -= result.emittedMass
+  const gone = result.emittedMass + (dwarfMass - launched)
+  bodies.mass[index] -= gone
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
-  bodies.vx[index] += (kick.kx * survivorMass * result.emittedMass) / (dwarfMass * (survivorMass + owedAfter))
-  bodies.vy[index] += (kick.ky * survivorMass * result.emittedMass) / (dwarfMass * (survivorMass + owedAfter))
+  bodies.vx[index] += (kick.kx * survivorMass * gone) / (dwarfMass * (survivorMass + owedAfter))
+  bodies.vy[index] += (kick.ky * survivorMass * gone) / (dwarfMass * (survivorMass + owedAfter))
   record.owed = owedAfter
   record.mA = survivorMass
   record.mB = 0

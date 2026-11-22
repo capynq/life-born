@@ -252,6 +252,8 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   const vx = bodies.vx[index]
   const vy = bodies.vy[index]
   const reach = radiusFor(outcome.kind, outcome.remnantMass) + EJECTA_CLEARANCE
+  const launched = windOff(region, dying - outcome.remnantMass)
+  const blown = dying - outcome.remnantMass - launched
   const ejecta = withStream(region, () =>
     emitEjecta(
       region,
@@ -259,7 +261,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
       y,
       vx,
       vy,
-      dying - outcome.remnantMass,
+      launched,
       launchSpeed(region, reach, dying, outcome.speed),
       reach,
       undefined,
@@ -285,7 +287,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
     mass: outcome.remnantMass,
   })
   bodies.seed[bodies.indexOf(remnantId)] = hash32(region.seed, remnantId)
-  bodies.mass[index] -= outcome.remnantMass + ejecta.emittedMass + deposited
+  bodies.mass[index] -= outcome.remnantMass + ejecta.emittedMass + deposited + blown
   bodies.x[index] = x - (ux * outcome.remnantMass * separation) / span
   bodies.y[index] = y - (uy * outcome.remnantMass * separation) / span
   bodies.vx[index] += (kick.kx * survivor) / bodyMass
