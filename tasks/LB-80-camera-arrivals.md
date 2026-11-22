@@ -2,14 +2,14 @@
 id: LB-80
 title: Camera arrivals: keep what the camera chose in view
 kind: task
-status: next
+status: done
 priority: P1
 size: M
 area: [camera, ui]
 depends: []
 owner:
 created: 2026-11-22
-done:
+done: 2026-11-22 9422f4d
 ---
 ## Why
 Batch A of the 2026-11-22 swarm audit (docs/design/2026-11-22-swarm-audit.md). What the player sees today: The idle tour, galaxy finder clicks, edge markers, the first-light toast, the opening's first-galaxy beat and the finale fly to where a target was, then park. Following needs a selected body, and these paths select nothing. A tour world stop (system zoom, planets drawn) loses its planet within 0.5 to 2 s at 1× and 16×. Galaxies stay in view but land off centre and slide: 15 to 60 px in 3 s on tour stops, 362 px in 3 s after a finder click at 64×. Nothing marks which dot the caption means. The tour visits worlds by default against your cosmic-only decision.
@@ -46,3 +46,4 @@ Dispositions (this batch):
 - L01b-1: not addressed in this batch. Star rows already arrive following (`selectStar` then `dive`, goal re-resolved each frame), so the one off-screen landing seen in the browser has no cause in the arrival code; it needs a fresh repro before a fix.
 
 Refuted in the recheck, not bugs: L01b-3 (N at 64x: 2 of 3 presses ended off-screen (L01 saw 5/5 fine at lower speeds)), L20-2 (N says "No habitable world right now" but still flies, to a far view where no planet is drawn), L13-6 (N can stop at a world the card says is outside the zone).
+- Done in 9422f4d: ride target (arrive "ride"), tour brackets, finder follows, first-light toast rides. Verify: full 2,223 pass / 5 skip / 1 timing-only (climate, passes alone); build OK. Opening first-galaxy beat and finale ride covered by unit tests only.

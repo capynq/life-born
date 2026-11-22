@@ -10,7 +10,7 @@ _None._
 
 _None._
 
-## Next (13)
+## Next (12)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -21,7 +21,6 @@ _None._
 | [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md) | Galaxy B: galaxy records in the sim, with dwarfs and subhalos | P1 | XL | galaxies, sim | [LB-61](LB-61-galaxy-a-becomes-the-default.md) |
 | [LB-65](LB-65-bombardment-and-planet-change.md) | Bombardment and planet change | P1 | L | planets, sim | [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md) |
 | [LB-66](LB-66-body-cap-about-6-000.md) | Body cap about 6,000 | P1 | M | sim, perf | [LB-28](LB-28-speed-dense-cores-late.md) |
-| [LB-80](LB-80-camera-arrivals.md) | Camera arrivals: keep what the camera chose in view | P1 | M | camera, ui | - |
 | [LB-81](LB-81-seamless-zoom.md) | Seamless zoom: one level-of-detail rule for every body | P1 | L | render, camera, ui | - |
 | [LB-94](LB-94-remove-every-old-behaviour-switch.md) | Remove every old behaviour switch | P1 | XL | sim, saves, code | [LB-93](LB-93-real-time-planets-and-metals-become-the-default-sw.md) |
 | [LB-10](LB-10-tier-2-and-3-powers.md) | Tier-2 and tier-3 powers: inspire, rings through moons, end a massive star | P2 | L | powers, sim, ui | [LB-9](LB-9-civilisations.md), [LB-22](LB-22-mass-labels-follow-sim.md) |
@@ -93,7 +92,7 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 28)
+## Done (last 25 of 29)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -102,6 +101,7 @@ _None._
 | [LB-57](LB-57-trace-lost-feed-coverage-when-the-log-moved-into-t.md) | Trace lost feed coverage when the log moved into the Codex | P2 | S | tools, ui | - |
 | [LB-56](LB-56-saved-an-ended-adopted-star-with-no-body-id-cannot.md) | Saved: an ended adopted star with no body id cannot be removed | P3 | S | ui, codex | - |
 | [LB-55](LB-55-story-a-burst-row-counts-as-saved-when-one-member.md) | Story: a burst row counts as saved when one member is saved | P3 | S | ui, codex | - |
+| [LB-80](LB-80-camera-arrivals.md) | Camera arrivals: keep what the camera chose in view | P1 | M | camera, ui | - |
 | [LB-96](LB-96-hot-planet-portraits-blink-red-in-the-planet-list.md) | Hot planet portraits blink red in the planet list | P1 | S | ui, planets | - |
 | [LB-58](LB-58-story-rows-sort-by-announce-time-but-show-birth-ti.md) | Story rows sort by announce time but show birth time | P3 | S | ui, codex | - |
 | [LB-76](LB-76-pair-supernovae-and-binary-type-ia-skip-galaxy-a-s.md) | Pair supernovae and binary Type Ia skip galaxy A's escaping wind | P2 | S | sim, galaxies | - |
@@ -121,7 +121,6 @@ _None._
 | [LB-68](LB-68-planet-and-moon-counts-regenerate-systems-every-se.md) | Planet and moon counts regenerate systems every second, bypassing the memo | P2 | S | perf, planets | - |
 | [LB-1](LB-1-codex-fix-round.md) | Codex: fix the first hand-back | P0 | M | ui, codex | - |
 | [LB-13](LB-13-vanishing-planets-remnants.md) | Planets vanish silently when a remnant collapses or explodes | P1 | S | planets, galaxies, sim | [LB-3](LB-3-galaxy-a-regate.md) |
-| [LB-67](LB-67-saves-a-hash-neutral-component-change-must-not-bre.md) | Saves: a hash-neutral component change must not break same-fingerprint saves | P1 | S | saves, sim | - |
 
 ## Dropped (1)
 
