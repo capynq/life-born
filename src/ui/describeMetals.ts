@@ -1,10 +1,14 @@
-import { BAND_EDGES, type MetalBands } from '../galaxies/metalBands'
+import { BAND_EDGES, type Band, type MetalBands } from '../galaxies/metalBands'
 import { isGiant } from '../systems/formation'
 import { fehOf, knownZ, metalTier } from '../systems/metallicity'
 import type { PlanetSpec } from '../systems/types'
 
 const TRACE_Z = 0.001
 const MINUS = '−'
+
+/* The four radial bins of the galaxy strip, in the player's words. */
+export const ZONE_NAMES: readonly string[] = ['core', 'inner', 'outer', 'outskirts']
+const ZONE_CENTRES = BAND_EDGES.slice(1).map((edge, k) => (edge + BAND_EDGES[k]) / 2)
 
 export function formatZ(z: number): string {
   if (z >= 10) {
@@ -13,10 +17,10 @@ export function formatZ(z: number): string {
   return z >= 1 ? z.toFixed(1) : z.toPrecision(2)
 }
 
-export function formatFeh(z: number, digits = 2): string {
+export function formatFeh(z: number): string {
   const feh = fehOf(z)
-  const text = Math.abs(feh).toFixed(digits)
-  return feh < -0.5 * Math.pow(10, -digits) ? `${MINUS}${text}` : `+${text}`
+  const text = Math.abs(feh).toFixed(2)
+  return feh < -0.005 ? `${MINUS}${text}` : `+${text}`
 }
 
 /* The star card line: Z/Z☉, [Fe/H] and the tier, or nothing when the star's metals are not known. */
@@ -25,29 +29,53 @@ export function metalsLine(z: number): string | undefined {
     return undefined
   }
   if (z < TRACE_Z) {
-    return `Metals below ${TRACE_Z} Z☉ · pristine`
+    return `METALS below ${TRACE_Z} Z☉ · pristine`
   }
-  return `Metals ${formatZ(z)} Z☉ · [Fe/H] ${formatFeh(z)} · ${metalTier(z)}`
+  return `METALS ${formatZ(z)} Z☉ · [Fe/H] ${formatFeh(z)} · ${metalTier(z)}`
 }
 
-/* The galaxy card line under the metals strip: the radii, in r50, where rocky worlds are likely. */
+/* The zones whose centre the band covers, or the zone holding the band's middle when it falls between two centres. */
+function zonesOf(band: Band): number[] {
+  const zones = ZONE_CENTRES.flatMap((centre, k) => (centre >= band.inner && centre <= band.outer ? [k] : []))
+  if (zones.length > 0) {
+    return zones
+  }
+  const middle = (band.inner + band.outer) / 2
+  let zone = 0
+  while (zone + 1 < ZONE_NAMES.length && BAND_EDGES[zone + 1] <= middle) {
+    zone++
+  }
+  return [zone]
+}
+
+/* The galaxy card line under the metals strip: in which zones rocky worlds are likely. */
 export function bandLine(bands: MetalBands): string | undefined {
   const { band } = bands
   if (band === null) {
     return bands.poor ? 'Too metal-poor for rocky worlds yet' : undefined
   }
-  const last = BAND_EDGES[BAND_EDGES.length - 1]
-  if (band.inner <= 0) {
-    return band.outer >= last ? `Rocky worlds likely everywhere out to ${last} r50` : `Rocky worlds likely out to ${band.outer.toFixed(1)} r50`
+  const zones = zonesOf(band)
+  const first = ZONE_NAMES[zones[0]]
+  const last = ZONE_NAMES[zones[zones.length - 1]]
+  if (zones.length === ZONE_NAMES.length) {
+    return 'Rocky worlds likely: everywhere'
   }
-  return `Rocky worlds likely from ${band.inner.toFixed(1)} to ${band.outer.toFixed(1)} r50`
+  if (zones.length === 1) {
+    return `Rocky worlds likely: ${first} only`
+  }
+  return `Rocky worlds likely: ${first} ${zones.length === 2 ? 'and' : 'to'} ${last}`
+}
+
+/* What the galaxy card shows of its metals. The band line only means something while the planet rule (?metals=planets) decides which worlds form, so without it the card keeps the strip alone. */
+export function galaxyMetalLines(bands: MetalBands, planetRule: boolean): { metals: MetalBands; band?: string } {
+  return planetRule ? { metals: bands, band: bandLine(bands) } : { metals: bands }
 }
 
 function plural(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`
 }
 
-/* The card line for a system whose birth metals left slots unbuilt (?metals=planets): its tier and [Fe/H] at birth, to one decimal, and what never formed. The tier is the one the metals line above it names. */
+/* The card line for a system whose birth metals left slots unbuilt (?metals=planets): what never formed, and why. The metals line above it already gives the star's birth metals. */
 export function barrenLine(z: number, planets: readonly Pick<PlanetSpec, 'index' | 'composition'>[], barren: number): string | undefined {
   if (barren === 0 || planets.length === 0) {
     return undefined
@@ -56,8 +84,6 @@ export function barrenLine(z: number, planets: readonly Pick<PlanetSpec, 'index'
   if (never.length === 0) {
     return undefined
   }
-  const tier = metalTier(Math.max(z, 0))
-  const head = z > 0 ? `${tier.charAt(0).toUpperCase()}${tier.slice(1)} at birth ([Fe/H] ${formatFeh(z, 1)})` : 'Pristine at birth (no metals)'
   const rocky = planets.filter((p) => !isGiant(p))
   const rockyNever = never.filter((p) => !isGiant(p))
   let what: string
@@ -70,5 +96,5 @@ export function barrenLine(z: number, planets: readonly Pick<PlanetSpec, 'index'
   } else {
     what = `${plural(never.length, 'world', 'worlds')} never formed`
   }
-  return `${head}: ${what}`
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)} · ${z > 0 ? 'too few metals at birth' : 'no metals at birth'}`
 }

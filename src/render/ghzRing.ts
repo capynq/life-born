@@ -1,3 +1,4 @@
+import type { MetalBands } from '../galaxies/metalBands'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
@@ -32,6 +33,14 @@ function dottedCircle(fb: Framebuffer, cx: number, cy: number, r: number, alpha:
 }
 
 /* Two faint dotted green circles at the band's edges. Decorative and dim on purpose, so they never read as an orbit or a border. */
+/* The ring for a galaxy's band, in world units around its centre. It is drawn only under the planet rule (?metals=planets): without it rocky worlds form whatever the metals, and a habitable band would mark nothing. */
+export function ghzRingOf(bands: Pick<MetalBands, 'band' | 'r50'> | null, x: number, y: number, period: number, planetRule: boolean): GhzRing | undefined {
+  if (!planetRule || bands === null || bands.band === null) {
+    return undefined
+  }
+  return { x, y, inner: bands.band.inner * bands.r50, outer: bands.band.outer * bands.r50, period }
+}
+
 export function drawGhzRing(fb: Framebuffer, camera: Camera, look: GhzRing, fade: number): void {
   const alpha = GHZ_ALPHA * fade
   if (alpha <= 0) {

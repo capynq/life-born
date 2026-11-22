@@ -8,7 +8,7 @@ import { HeartTitles, type HeartTitlesState } from '../galaxies/heartLatch'
 import { HOLE_CAPPED, haloHintsOf, haloRowsOf, isCentralHoleState, type HaloRow } from '../galaxies/haloRows'
 import { LiveMeasure, emptyLive, type LiveGalaxy } from '../galaxies/measure'
 import { GalaxyMetals, type MetalBands } from '../galaxies/metalBands'
-import type { GhzRing } from '../render/ghzRing'
+import { ghzRingOf, type GhzRing } from '../render/ghzRing'
 import type { AvoidRect, GalaxyLabel } from '../galaxies/labels'
 import { settleStarGalaxy, type GalaxyHold } from '../galaxies/starGalaxy'
 import { GalaxyTracker, type Galaxy, type GalaxyTrackerState } from '../galaxies/tracker'
@@ -285,12 +285,8 @@ export class GalaxyWatch {
     return this.metals.of(galaxyUid)
   }
 
-  ghzRing(galaxyUid: number, live: LiveGalaxy, period: number): GhzRing | undefined {
-    const bands = this.metals.of(galaxyUid)
-    if (bands === null || bands.band === null) {
-      return undefined
-    }
-    return { x: live.x, y: live.y, inner: bands.band.inner * bands.r50, outer: bands.band.outer * bands.r50, period }
+  ghzRing(galaxyUid: number, live: LiveGalaxy, period: number, planetRule: boolean): GhzRing | undefined {
+    return ghzRingOf(this.metals.of(galaxyUid), live.x, live.y, period, planetRule)
   }
 
   haloRow(galaxyUid: number): HaloRow | undefined {

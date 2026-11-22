@@ -7,7 +7,7 @@ import { closeButtonFor } from '../../ui/actions'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { starLook } from '../../ui/starPortrait'
-import { bandLine, barrenLine, metalsLine } from '../../ui/describeMetals'
+import { barrenLine, galaxyMetalLines, metalsLine } from '../../ui/describeMetals'
 import { refFor } from '../savedBodies'
 import { type Vec2, portraitLightInto } from '../../ui/portrait'
 import { formatYearsShort, keplerYears, yearsOf } from '../../ui/timeScale'
@@ -48,6 +48,7 @@ export interface CardPhaseDeps {
   lookup: WorldLookup
   markers: Markers
   closeUp: CloseUp
+  metalsPlanets?: boolean
 }
 
 export class CardPhase {
@@ -173,8 +174,9 @@ export class CardPhase {
       const galaxyLines = galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(galaxyWatch.chronicleView(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame)))
         const metals = galaxyWatch.metalsOf(trackedGalaxy.uid)
         if (metals !== null) {
-          galaxyLines.metals = metals
-          galaxyLines.band = bandLine(metals)
+          const shown = galaxyMetalLines(metals, this.d.metalsPlanets === true)
+          galaxyLines.metals = shown.metals
+          galaxyLines.band = shown.band
         }
         c.focusFact = galaxyFact(galaxyLines)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)

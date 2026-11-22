@@ -183,11 +183,11 @@ describe('the page side of barren systems', () => {
   ]
 
   test('the card line', () => {
-    expect(barrenLine(0.025, planets, 0b011)).toBe('Pristine at birth ([Fe/H] −1.6): no rocky worlds')
-    expect(barrenLine(0, planets, 0b111)).toBe('Pristine at birth (no metals): no planets formed')
-    expect(barrenLine(0.5, planets, 0b100)).toBe('Sun-like at birth ([Fe/H] −0.3): 1 giant never formed')
-    expect(barrenLine(0.06, planets, 0b001)).toBe('Metal-poor at birth ([Fe/H] −1.2): 1 world never formed')
-    expect(barrenLine(0.1, planets, 0b011)).toBe('Metal-poor at birth ([Fe/H] −1.0): no rocky worlds')
+    expect(barrenLine(0.025, planets, 0b011)).toBe('No rocky worlds · too few metals at birth')
+    expect(barrenLine(0, planets, 0b111)).toBe('No planets formed · no metals at birth')
+    expect(barrenLine(0.5, planets, 0b100)).toBe('1 giant never formed · too few metals at birth')
+    expect(barrenLine(0.06, planets, 0b001)).toBe('1 world never formed · too few metals at birth')
+    expect(barrenLine(0.06, [...planets, { index: 3, composition: 'rocky' as const }], 0b1001)).toBe('2 worlds never formed · too few metals at birth')
     expect(barrenLine(0.5, planets, 0)).toBeUndefined()
   })
 

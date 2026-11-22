@@ -58,6 +58,7 @@ export interface DrawPhaseDeps {
   lookup: WorldLookup
   closeUp: CloseUp
   flags: Pick<PageFlags, 'darkMatter'>
+  metalsPlanets?: boolean
   edges: Pick<GalaxyEdges, 'update'>
   finder: Pick<GalaxyFinder, 'refresh'>
   lateStory: LateStory
@@ -119,7 +120,7 @@ export class DrawPhase {
       tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),
       streaks: opening.finale.streakLook(frame),
       twinkle: opening.finale.twinkle(realTime),
-      ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0) : undefined,
+      ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0, this.d.metalsPlanets === true) : undefined,
     }
     c.closeScene = closeScene
     c.cosmicOn = cosmicOn

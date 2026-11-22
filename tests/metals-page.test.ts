@@ -9,7 +9,8 @@ import { Kind } from '../src/sim/bodies'
 import type { SaveRecord } from '../src/save/format'
 import { isOlderUniverse } from '../src/save/migrate'
 import { ROCKY_FULL_Z } from '../src/systems/formation'
-import { bandLine, metalsLine } from '../src/ui/describeMetals'
+import { bandLine, galaxyMetalLines, metalsLine } from '../src/ui/describeMetals'
+import { ghzRingOf } from '../src/render/ghzRing'
 import { FeedLog } from '../src/ui/feedLog'
 import { MetalFirsts, type MetalFrame } from '../src/ui/metalFirsts'
 import { allocateFrame, fillFrame } from '../src/worker/frameData'
@@ -36,11 +37,11 @@ function starsZ(frame: ReturnType<typeof allocateFrame>): number[] {
 
 describe('the star card metals line', () => {
   test('Z, [Fe/H] and the tier, and nothing when metals are unknown', () => {
-    expect(metalsLine(0.42)).toBe('Metals 0.42 Z☉ · [Fe/H] −0.38 · Sun-like')
-    expect(metalsLine(0.031)).toBe('Metals 0.031 Z☉ · [Fe/H] −1.51 · metal-poor')
-    expect(metalsLine(0.02)).toBe('Metals 0.020 Z☉ · [Fe/H] −1.70 · pristine')
-    expect(metalsLine(2.5)).toBe('Metals 2.5 Z☉ · [Fe/H] +0.40 · metal-rich')
-    expect(metalsLine(0)).toBe('Metals below 0.001 Z☉ · pristine')
+    expect(metalsLine(0.42)).toBe('METALS 0.42 Z☉ · [Fe/H] −0.38 · Sun-like')
+    expect(metalsLine(0.031)).toBe('METALS 0.031 Z☉ · [Fe/H] −1.51 · metal-poor')
+    expect(metalsLine(0.02)).toBe('METALS 0.020 Z☉ · [Fe/H] −1.70 · pristine')
+    expect(metalsLine(2.5)).toBe('METALS 2.5 Z☉ · [Fe/H] +0.40 · metal-rich')
+    expect(metalsLine(0)).toBe('METALS below 0.001 Z☉ · pristine')
     expect(metalsLine(-1)).toBeUndefined()
   })
 })
@@ -126,7 +127,8 @@ describe('the galaxy metals strip and habitable band', () => {
     expect(bands.band).not.toBeNull()
     expect(bands.band!.inner).toBeGreaterThan(0)
     expect(bands.band!.outer).toBeLessThan(3)
-    expect(bandLine(bands)).toBe(`Rocky worlds likely from ${bands.band!.inner.toFixed(1)} to ${bands.band!.outer.toFixed(1)} r50`)
+    expect(bands.band).toEqual({ inner: 0.45, outer: 1.45 })
+    expect(bandLine(bands)).toBe('Rocky worlds likely: inner only')
   })
 
   test('too few stars give no strip, and a poor galaxy says so', () => {
@@ -142,7 +144,34 @@ describe('the galaxy metals strip and habitable band', () => {
     expect(bandOf([3, 1.5, 0.5, 0.06])).toEqual({ inner: 0.55, outer: 2.3 })
     expect(bandOf([0.05, 0.03, 0.02, 0.01])).toBeNull()
     expect(bandOf([null, null, null, null])).toBeNull()
-    expect(bandLine({ r50: 1, medians: [1, 1, 1, 1], counts: [9, 9, 9, 9], band: { inner: 0, outer: 3 }, poor: false })).toBe('Rocky worlds likely everywhere out to 3 r50')
+  })
+
+  test('the band line names zones in plain words, never r50', () => {
+    const line = (inner: number, outer: number) => bandLine({ r50: 1, medians: [1, 1, 1, 1], counts: [9, 9, 9, 9], band: { inner, outer }, poor: false })
+    expect(line(0, 3)).toBe('Rocky worlds likely: everywhere')
+    expect(line(0, 2.3)).toBe('Rocky worlds likely: core to outer')
+    expect(line(1.2, 3)).toBe('Rocky worlds likely: outer and outskirts')
+    expect(line(0.55, 2.3)).toBe('Rocky worlds likely: inner and outer')
+    expect(line(2.05, 3)).toBe('Rocky worlds likely: outskirts only')
+    expect(line(0.3, 0.5)).toBe('Rocky worlds likely: core only')
+    for (const [a, b] of [[0, 3], [0, 1], [0.5, 2], [2, 3]]) {
+      expect(line(a, b)).not.toContain('r50')
+    }
+  })
+
+  test('without the planet rule the card keeps the strip alone and draws no ring; with it, both', () => {
+    const bands: MetalBands = { r50: 50, medians: [1, 0.5, 0.2, 0.05], counts: [9, 9, 9, 9], band: { inner: 0, outer: 2.3 }, poor: false }
+    expect(galaxyMetalLines(bands, false)).toEqual({ metals: bands })
+    expect(galaxyMetalLines(bands, true)).toEqual({ metals: bands, band: 'Rocky worlds likely: core to outer' })
+    const poor: MetalBands = { ...bands, medians: [0.01, 0.01, 0.01, 0.01], band: null, poor: true }
+    expect(galaxyMetalLines(poor, false).band).toBeUndefined()
+    expect(galaxyMetalLines(poor, true).band).toBe('Too metal-poor for rocky worlds yet')
+    expect(ghzRingOf(bands, 10, 20, 0, false)).toBeUndefined()
+    const ring = ghzRingOf(bands, 10, 20, 0, true)
+    expect(ring).toMatchObject({ x: 10, y: 20, inner: 0, period: 0 })
+    expect(ring?.outer).toBeCloseTo(115, 9)
+    expect(ghzRingOf(poor, 10, 20, 0, true)).toBeUndefined()
+    expect(ghzRingOf(null, 10, 20, 0, true)).toBeUndefined()
   })
 })
 
