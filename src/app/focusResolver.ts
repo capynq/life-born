@@ -85,7 +85,7 @@ export class FocusResolver {
     }
     const starId = f.kind === 'star' ? f.id : f.body.starId
     const frameZoom = camera.systemFrameZoom(systemOfStar(seed, lookup.systemIdOfBody(starId)))
-    if (f.kind === 'body' && f.body.moonIndex !== null) {
+    if (f.kind === 'body' && f.body.moonIndex !== null && f.body.planetIndex !== null) {
       return Math.min(camera.maxZoom, Math.max(frameZoom, zoomToRevealMoons(lookup.systemAround(starId), f.body.planetIndex)))
     }
     return frameZoom

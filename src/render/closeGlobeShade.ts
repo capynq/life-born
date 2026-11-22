@@ -62,6 +62,7 @@ export interface Shading {
   cy: number
   cz: number
   compAmt: number
+  ambient: number
 }
 
 export function blankShading(): Shading {
@@ -97,7 +98,50 @@ export function blankShading(): Shading {
     cy: 0,
     cz: 0,
     compAmt: 0,
+    ambient: 0,
   }
+}
+
+const AMBIENT_STEPS = 4
+const AMBIENT_SOFT = 0.35
+const AMBIENT_REACH = 7
+const NO_LADDER = new Uint8Array(0)
+
+function nearestColour(r: number, g: number, b: number): number {
+  let best = 0
+  let bestD = Infinity
+  for (let c = 0; c < PALETTE_RGB.length / 3; c++) {
+    const dr = PALETTE_RGB[c * 3] - r
+    const dg = PALETTE_RGB[c * 3 + 1] - g
+    const db = PALETTE_RGB[c * 3 + 2] - b
+    const d = dr * dr + dg * dg + db * db
+    if (d < bestD) {
+      bestD = d
+      best = c
+    }
+  }
+  return best
+}
+
+/* Per terrain, four palette colours from its night colour up to its lowest day shade, picked by nearest colour: the steps a faint ambient light climbs. */
+let lastLadder: { ramp: ArrayLike<number>; night: ArrayLike<number>; out: Uint8Array } | null = null
+
+function ladderOf(ramp: ArrayLike<number>, night: ArrayLike<number>): Uint8Array {
+  if (lastLadder !== null && lastLadder.ramp === ramp && lastLadder.night === night) {
+    return lastLadder.out
+  }
+  const terrains = Math.floor(ramp.length / SHADE_STEPS)
+  const out = new Uint8Array(terrains * AMBIENT_STEPS)
+  for (let t = 0; t < terrains; t++) {
+    const lo = night[t] * 3
+    const hi = ramp[t * SHADE_STEPS] * 3
+    for (let k = 0; k < AMBIENT_STEPS; k++) {
+      const f = k / (AMBIENT_STEPS - 1)
+      out[t * AMBIENT_STEPS + k] = nearestColour(PALETTE_RGB[lo] + (PALETTE_RGB[hi] - PALETTE_RGB[lo]) * f, PALETTE_RGB[lo + 1] + (PALETTE_RGB[hi + 1] - PALETTE_RGB[lo + 1]) * f, PALETTE_RGB[lo + 2] + (PALETTE_RGB[hi + 2] - PALETTE_RGB[lo + 2]) * f)
+    }
+  }
+  lastLadder = { ramp, night, out }
+  return out
 }
 
 export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers): void {
@@ -148,6 +192,8 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
   const lNight = s.lNight
   const lNightCol = s.lNightCol
   const hasComp = s.compAmt > 0
+  const ambient = s.ambient
+  const dimLadder = ambient > 0 ? ladderOf(ramp, night) : NO_LADDER
   const cdx = s.cx
   const cdy = s.cy
   const cdz = s.cz
@@ -231,6 +277,14 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
       }
       if (cloudHit) {
         colour = lit <= 0 ? CLOUD_NIGHT : CLOUD_DAY_RAMP[Math.min(3, Math.floor(lit * SHADE_STEPS))]
+      } else if (ambient > 0) {
+        const t = Math.min(1, Math.max(0, (lit + AMBIENT_SOFT) / (1 + AMBIENT_SOFT)))
+        const pos = t * t * (3 - 2 * t) * ambient * AMBIENT_REACH
+        let step = Math.floor(pos)
+        if (step >= AMBIENT_STEPS - 1) {
+          step = AMBIENT_STEPS - 2
+        }
+        colour = dimLadder[tcode * AMBIENT_STEPS + step + (pos - step > bayer ? 1 : 0)]
       } else if (lit <= 0) {
         strength = (tcode === TERRAIN.lava ? LAVA_NIGHT_GLOW : 0) + glowHere * FRESH_GLOW
         const useRamp = lit > -TWILIGHT_BAND && bayer < 1 + lit / TWILIGHT_BAND

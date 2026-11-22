@@ -36,7 +36,7 @@ export class ParentMarker {
 
   update(b: CloseBody | null, pinned: boolean, busy: boolean): void {
     const { intake, camera, lookup, hudBoxes } = this.d
-    if (intake.drawn === null || b === null || b.moonIndex === null || !pinned || busy) {
+    if (intake.drawn === null || b === null || b.planetIndex === null || b.moonIndex === null || !pinned || busy) {
       this.marker.hide()
       return
     }

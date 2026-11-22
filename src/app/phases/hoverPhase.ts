@@ -131,7 +131,7 @@ export class HoverPhase {
         }
       } else if (hit !== null) {
         c.hover = markers.bodyMarker(view, hit.index, realTime)
-        if (hidesFocusTip(selector.starOfSelection(), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, cam.glidingToward(at))) {
+        if (hidesFocusTip(selector.starOfSelection() ?? (selector.self ? selector.bodyOfSelection() : null), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, cam.glidingToward(at) || (selector.self && closeUp.inLock()))) {
           tooltip.hide()
         } else {
           tooltip.show(lookup.hoverOf(frame, hit.index), pointer.x * ART_SCALE, pointer.y * ART_SCALE)

@@ -108,8 +108,9 @@ export interface CloseHitActor {
 
 export interface CloseHitScene {
   starId: number
-  planetIndex: number
+  planetIndex: number | null
   actors: readonly CloseHitActor[]
+  self?: { cx: number; cy: number; r: number }
 }
 
 /* At the family and close stops the close-up scene draws the selected planet, its moons and, around a moon, the parent
@@ -134,6 +135,9 @@ export function pickWithClose(
       starIndex = i
       break
     }
+  }
+  if (close.self !== undefined && starIndex >= 0 && Math.hypot(close.self.cx - sx, close.self.cy - sy) <= planetHitReachPx(close.self.r, touch)) {
+    return { kind: 'body', index: starIndex }
   }
   let top: CloseHitActor | null = null
   for (const a of close.actors) {

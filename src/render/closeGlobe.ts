@@ -48,6 +48,7 @@ export interface CloseDrawOptions {
   viewLon?: number
   clouds?: boolean
   companion?: CompanionLight | null
+  ambient?: number
 }
 
 export interface CloseGlobeStats {
@@ -61,6 +62,7 @@ function wrapTurns(a: number): number {
   return a - TAU * Math.floor(a / TAU)
 }
 
+/* With an ambient strength below 1 the globe has no sun: each terrain climbs a short ladder of palette colours from its night colour toward its lowest day shade, as high as the strength allows at the point facing the light and falling off with a soft terminator, dithered between neighbouring steps. */
 export class CloseGlobe {
   readonly stats: CloseGlobeStats = { renders: 0, directRenders: 0, blits: 0, tableBuilds: 0 }
   overlayVersion = 0
@@ -131,6 +133,7 @@ export class CloseGlobe {
       phaseY: iy & 3,
       compAngle,
       compAmt,
+      dim: options.ambient === undefined ? 100 : Math.round(Math.min(1, Math.max(0, options.ambient)) * 100),
     }
     let rendered = false
     if (!sameKey(this.key, key)) {
@@ -261,6 +264,7 @@ export class CloseGlobe {
     s.lx = light.x
     s.ly = light.y
     s.lz = light.z
+    s.ambient = key.dim < 100 ? key.dim / 100 : 0
     s.phX = key.phaseX
     s.phY = key.phaseY
     s.rotTurns = key.rot / R / TAU

@@ -5,6 +5,8 @@ import { Bloom } from './bloom'
 import { CloudLayer, type NebulaeLevel } from './cloudLayer'
 import { closeAlpha } from './closeup'
 import { drawCloseScene } from './closeScene'
+import { drawHoleStars } from './closeHoleStars'
+import { holeBends, prepareSelf } from './closeSelfDraw'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
 import { drawRipStreaks, drawTwinkle, type StreakStats } from './finaleLook'
@@ -110,7 +112,14 @@ export class SceneRenderer {
         clouds.setBackdrop(state.opening, glowOrigin)
       }
     }
-    this.starfield.draw(fb, camera, state.realTime)
+    const lens = state.close?.self
+    if (holeBends(lens)) {
+      prepareSelf(lens)
+    }
+    this.starfield.draw(fb, camera, state.realTime, holeBends(lens) ? lens.rigs.hole : undefined)
+    if (holeBends(lens)) {
+      drawHoleStars(fb, lens.rigs.hole, lens.focus.id, lens.cx, lens.cy)
+    }
     if (state.epoch === 'singularity') {
       drawSingularity(fb, camera, state.realTime, state.singularity)
     }
@@ -118,7 +127,7 @@ export class SceneRenderer {
       this.darkMatter.draw(fb, view, camera, state.halos)
     }
     const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
-    const close = closeAlpha(camera.zoom)
+    const close = lens === undefined ? closeAlpha(camera.zoom) : lens.fade
     collectSystems(this.roster, view, camera, alpha, this.resolveSystem, this.worldSeed, this.systemVisibility)
     for (let k = 0; k < this.roster.count; k++) {
       const sys = this.roster.slots[k]
@@ -136,7 +145,7 @@ export class SceneRenderer {
     }
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
     if (state.close !== undefined) {
-      drawCloseScene(fb, state.close, close)
+      drawCloseScene(fb, state.close, close, clouds)
     }
     drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks)
     const streaks = state.streaks === undefined ? null : drawRipStreaks(fb, view, camera, state.streaks)
@@ -155,14 +164,15 @@ export class SceneRenderer {
     if (state.bang !== undefined) {
       drawBang(fb, camera, state.bang)
     }
-    if (state.hover) {
+    const ownClose = state.close?.self !== undefined
+    if (state.hover && !ownClose) {
       drawHover(fb, state.hover, camera, close)
     }
     this.pairEdge = pairEdgeFor(this.roster, camera, state, alpha, this.freeBoxes)
     if (this.pairEdge !== null) {
-      drawEdgeChevron(fb, this.pairEdge, C.starYellow, alpha * PAIR_EDGE_ALPHA)
+      drawEdgeChevron(fb, this.pairEdge, C.starYellow, alpha * close * PAIR_EDGE_ALPHA)
     }
-    if (state.selected) {
+    if (state.selected && !ownClose) {
       drawSelected(fb, state.selected, camera, state.realTime, close)
     }
     if (clouds !== null) {

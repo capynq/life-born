@@ -1,5 +1,7 @@
 import { type CloseDrawOptions, type CompanionLight } from './closeGlobe'
 import { type ClosePoint } from './closeup'
+import type { CloudLayer } from './cloudLayer'
+import { drawSelf } from './closeSelfDraw'
 import { Framebuffer } from './framebuffer'
 import { ditherPick } from './dither'
 import { disc, drawMoonRing, lookFor } from './planets'
@@ -173,7 +175,10 @@ function drawActor(fb: Framebuffer, a: CloseActor): void {
   clearDiscOutsideShare(fb, cx, cy, a.r, share, rig)
 }
 
-export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number): void {
+export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null): void {
+  if (scene.self !== undefined) {
+    drawSelf(fb, scene.self, haze)
+  }
   for (const sun of scene.suns) {
     drawCloseSun(fb, sun)
   }

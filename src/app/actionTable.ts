@@ -168,7 +168,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       if (galaxyWatch.sel !== null) {
         galaxyWatch.sel.following = !galaxyWatch.sel.following
       } else {
-        selector.model.toggleFollow(selector.planet !== null)
+        selector.model.toggleFollow(selector.bodyOfSelection() !== null)
       }
     },
     deselect: () => {

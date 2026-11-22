@@ -1,4 +1,5 @@
 import type { CloseBody, TipBody } from '../render/closeup'
+import { selfKindOf } from '../render/selfKind'
 import { hostForming, hostsSystem } from '../systems'
 import { indexOfId, retarget, type Selection } from '../ui/selection'
 import type { Milestones } from '../ui/milestones'
@@ -34,6 +35,7 @@ export class SelectionControl {
   readonly model: Selection
   readonly clearLog: ClearRecord[] = []
   private chosen: PlanetSel | null = null
+  private selfChosen = false
   private readonly d: SelectionControlDeps
 
   constructor(deps: SelectionControlDeps) {
@@ -45,8 +47,24 @@ export class SelectionControl {
     return this.chosen
   }
 
+  get self(): boolean {
+    return this.selfChosen
+  }
+
   dropPlanet(): void {
     this.chosen = null
+    this.selfChosen = false
+  }
+
+  /* The selected body itself as the close-up subject (a star, remnant, hole or rogue planet), as a planet's close-up is for a planet. */
+  chooseSelf(): void {
+    if (this.model.id !== null && this.chosen === null) {
+      this.selfChosen = true
+    }
+  }
+
+  dropSelf(): void {
+    this.selfChosen = false
   }
 
   snapshot(): SelectionSnapshot {
@@ -70,6 +88,7 @@ export class SelectionControl {
   clear(reason: string, before?: SelectionSnapshot): void {
     this.noteClear(reason, before)
     this.chosen = null
+    this.selfChosen = false
     this.d.galaxyWatch.drop()
     this.model.clear()
   }
@@ -91,9 +110,11 @@ export class SelectionControl {
 
   selectStar(id: number): void {
     const keepFollow = this.followKept()
+    const same = this.selfChosen && this.model.id === id
     this.chosen = null
+    this.selfChosen = same
     this.d.galaxyWatch.drop()
-    retarget(this.model, id, keepFollow)
+    retarget(this.model, id, keepFollow, same)
   }
 
   /* A slot that has not formed has nothing to select: every way of choosing a planet comes through here. */
@@ -110,6 +131,7 @@ export class SelectionControl {
     const keepFollow = this.followKept()
     this.d.galaxyWatch.drop()
     retarget(this.model, starId, keepFollow, true)
+    this.selfChosen = false
     this.chosen = { index: planetIndex, name, moon: null }
   }
 
@@ -121,6 +143,7 @@ export class SelectionControl {
     this.d.galaxyWatch.drop()
     const planet = this.d.lookup.systemAround(starId).planets[planetIndex]
     retarget(this.model, starId, keepFollow, true)
+    this.selfChosen = false
     this.chosen = { index: planetIndex, name: planet.name, moon: moonIndex }
   }
 
@@ -129,13 +152,17 @@ export class SelectionControl {
       this.noteClear('select-galaxy')
     }
     this.chosen = null
+    this.selfChosen = false
     this.model.clear()
     this.d.galaxyWatch.select(uid)
     this.d.milestones.markDone('galaxy')
   }
 
   applyBody(b: CloseBody): void {
-    if (b.moonIndex === null) {
+    if (b.planetIndex === null) {
+      this.selectStar(b.starId)
+      this.chooseSelf()
+    } else if (b.moonIndex === null) {
       this.selectPlanet(b.starId, b.planetIndex, this.d.lookup.systemAround(b.starId).planets[b.planetIndex].name)
     } else {
       this.selectMoon(b.starId, b.planetIndex, b.moonIndex)
@@ -143,11 +170,17 @@ export class SelectionControl {
   }
 
   bodyOfSelection(): CloseBody | null {
-    return this.model.id === null || this.chosen === null ? null : { starId: this.model.id, planetIndex: this.chosen.index, moonIndex: this.chosen.moon }
+    if (this.model.id === null) {
+      return null
+    }
+    if (this.chosen === null) {
+      return this.selfChosen ? { starId: this.model.id, planetIndex: null, moonIndex: null } : null
+    }
+    return { starId: this.model.id, planetIndex: this.chosen.index, moonIndex: this.chosen.moon }
   }
 
   starOfSelection(): TipBody | null {
-    return this.model.id === null || this.chosen !== null ? null : { starId: this.model.id, planetIndex: null, moonIndex: null }
+    return this.model.id === null || this.chosen !== null || this.selfChosen ? null : { starId: this.model.id, planetIndex: null, moonIndex: null }
   }
 
   starIndex(): number {
@@ -157,6 +190,16 @@ export class SelectionControl {
     }
     const index = indexOfId(frame.id, frame.count, this.model.id)
     return index >= 0 && hostsSystem(frame.kind[index], frame.sysId[index]) ? index : -1
+  }
+
+  /* The index of the selected body when it has a close-up of its own, else -1. */
+  selfIndex(): number {
+    const frame = this.d.client.latest
+    if (!frame || this.model.id === null) {
+      return -1
+    }
+    const index = indexOfId(frame.id, frame.count, this.model.id)
+    return index >= 0 && selfKindOf(frame.kind[index], frame.flags[index]) !== null ? index : -1
   }
 
   planetName(): string {

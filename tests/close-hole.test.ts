@@ -81,43 +81,18 @@ describe('hole close-up geometry', () => {
     expect(Math.abs(median(edges) - integrated)).toBeLessThan(0.75)
   })
 
-  test('the quiet photon ring is one unbroken pixel loop at any axis angle', () => {
+  test('the quiet photon ring is a sparse faint dither around the shadow, not a solid marker', () => {
     const hole = new CloseHole()
     for (const axis of AXES) {
       const fb = render(hole, { axis })
-      const ring: number[] = []
+      let ring = 0
       for (let i = 0; i < W * H; i++) {
         if (fb.pixels[i] === RING_QUIET) {
-          ring.push(i)
+          ring++
         }
       }
-      expect(ring.length).toBeGreaterThan(2 * Math.PI * SIZE * 0.9)
-      const on = new Set(ring)
-      const neighbours = (i: number): number[] => {
-        const out: number[] = []
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            if ((dx !== 0 || dy !== 0) && on.has(i + dy * W + dx)) {
-              out.push(i + dy * W + dx)
-            }
-          }
-        }
-        return out
-      }
-      for (const i of ring) {
-        expect(neighbours(i).length).toBeGreaterThanOrEqual(2)
-      }
-      const seen = new Set([ring[0]])
-      const queue = [ring[0]]
-      while (queue.length > 0) {
-        for (const n of neighbours(queue.pop() as number)) {
-          if (!seen.has(n)) {
-            seen.add(n)
-            queue.push(n)
-          }
-        }
-      }
-      expect(seen.size).toBe(ring.length)
+      expect(ring).toBeGreaterThan(2 * Math.PI * SIZE * 0.1)
+      expect(ring).toBeLessThan(2 * Math.PI * SIZE * 0.6)
     }
   })
 

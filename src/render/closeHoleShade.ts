@@ -11,7 +11,8 @@ import { hash32 } from '../sim/rng'
    the star close-up's 2 s floor: the ISCO turns once per ISCO_TURN_S and each radius follows Kepler, P ~ r^1.5. */
 
 export const HOT_RAMP = [C.maroon, C.rust, C.ember, C.peach, C.starYellow, C.starPale, C.white] as const
-export const RING_QUIET = C.ochre
+export const RING_QUIET = C.maroon
+export const RING_QUIET_DENSITY = 0.22
 export const ISCO_TURN_S = 2
 export const TONE = { span: 2, fade: 0.35, base: 1.74, slope: 0.35, thinFrom: 0.01, flowFrom: 1e-4, flowBase: 0.6, flowSlope: 0.25, flowCap: 2 }
 const TEX_AMP = 0.07
@@ -239,6 +240,7 @@ export function drawCore(fb: Framebuffer, size: number, f: CoreFrame): void {
       }
       let color: number = RING_QUIET
       let e = RING_QUIET_EMIT
+      let drawn = BAYER4[(y & 3) * 4 + (x & 3)] < RING_QUIET_DENSITY
       if (f.tone.on) {
         const a = (dx * f.cos + dy * f.sin) / f.scale
         const g = redshift(RING_EMIT_R, omega * a, f.sense)
@@ -246,7 +248,11 @@ export function drawCore(fb: Framebuffer, size: number, f: CoreFrame): void {
         if (tt > 0.3) {
           color = rampPick(tt, f.tone.cap, BAYER4[(y & 3) * 4 + (x & 3)])
           e = tt > EMIT_FROM ? EMIT_GAIN * (tt - EMIT_FROM) : RING_QUIET_EMIT
+          drawn = true
         }
+      }
+      if (!drawn) {
+        continue
       }
       fb.pixels[o] = color
       setEmit(fb, o, color, e)

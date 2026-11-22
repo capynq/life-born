@@ -135,7 +135,7 @@ export interface PageState {
   rogueCauses: RogueCausesState
   away: AwayTally
   lastSeen: { steps: number; simTime: number; wallMs: number }
-  view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean; planet?: { index: number; moon: number | null } }
+  view: { x: number; y: number; zoom: number; speed: number; selectedBody: number | null; following: boolean; planet?: { index: number; moon: number | null }; self?: true }
   chronicle?: GalaxyChronicleState
   heartTitles?: HeartTitlesState
   haloPairs?: HaloPairsState

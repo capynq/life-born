@@ -193,6 +193,15 @@ export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number): void {
   fb.set(cx, cy, C.white)
 }
 
+const QUIET_NEUTRON_GLOW_RADIUS = 2
+const QUIET_NEUTRON_GLOW_STRENGTH = 0.08
+
+/* A neutron star past its pulsar years: a dim point with a faint glow, nothing sweeping. */
+export function drawQuietNeutron(fb: Framebuffer, sx: number, sy: number): void {
+  emitDisc(fb, sx, sy, QUIET_NEUTRON_GLOW_RADIUS, C.starBlue, QUIET_NEUTRON_GLOW_STRENGTH)
+  fb.set(Math.round(sx), Math.round(sy), C.slate)
+}
+
 export function pulsarPeriod(id: number): number {
   return PULSAR_MIN_PERIOD + PULSAR_PERIOD_SPAN * hash32(id, PULSAR_SALT) * UINT32_SCALE
 }

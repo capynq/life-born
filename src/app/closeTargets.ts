@@ -5,13 +5,17 @@ import { ringSpecFor } from '../surface/rings'
 import { indexOfId } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { SelectionControl } from './selectionControl'
+import type { SelfClose } from './closeSelf'
 import type { WorldLookup } from './worldLookup'
+
+const SELF_UNPIN_SHARE = 0.8
 
 export interface CloseTargetsDeps {
   client: Pick<SimClient, 'latest'>
   camera: Camera
   selector: SelectionControl
   lookup: WorldLookup
+  self: Pick<SelfClose, 'targetAt'>
   artW: () => number
   artH: () => number
 }
@@ -29,6 +33,9 @@ export class CloseTargets {
     const { client, lookup } = this.d
     const frame = client.latest
     const at = frame ? indexOfId(frame.id, frame.count, b.starId) : -1
+    if (b.planetIndex === null) {
+      return frame && at >= 0 ? this.d.self.targetAt(frame, at) : null
+    }
     const planet = lookup.systemAround(b.starId).planets[b.planetIndex]
     if (!frame || at < 0 || planet === undefined) {
       return null
@@ -53,6 +60,9 @@ export class CloseTargets {
   }
 
   familyZoomOf(b: CloseBody): number {
+    if (b.planetIndex === null) {
+      return this.maxOf(b) * SELF_UNPIN_SHARE
+    }
     const spec = this.d.lookup.systemAround(b.starId)
     const planet = spec.planets[b.planetIndex]
     if (planet === undefined) {

@@ -61,6 +61,7 @@ export interface CardDom {
   releaseButton: HTMLButtonElement
   backLink: HTMLButtonElement
   starRows: HTMLDivElement[]
+  spin: HTMLDivElement
   closeRow: HTMLDivElement
   closeButton: HTMLButtonElement
   cloudsButton: HTMLButtonElement
@@ -144,6 +145,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.barren = element('div', 'line card-barren')
   dom.remnant = element('div', 'line')
   dom.summary = element('div', 'line')
+  dom.spin = element('div', 'line')
   dom.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
   dom.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
   dom.galaxyRows[GALAXY_HOLE_ROW].dataset.tip = HOLE_CAP_TITLE
@@ -206,6 +208,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.portrait.canvas,
     dom.starPortrait.canvas,
     ...dom.starRows,
+    dom.spin,
     ...dom.noteRows,
     dom.strip.node,
     ...dom.planetRows,

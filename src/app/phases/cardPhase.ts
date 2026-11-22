@@ -7,6 +7,9 @@ import { closeButtonFor } from '../../ui/actions'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { starLook } from '../../ui/starPortrait'
+import { selfCardLine } from '../../ui/selfCardLines'
+import { selfKindOf } from '../../render/selfKind'
+import { rotationNow } from '../../systems/spin'
 import { barrenLine, galaxyMetalLines, metalsLine } from '../../ui/describeMetals'
 import { refFor } from '../savedBodies'
 import { type Vec2, portraitLightInto } from '../../ui/portrait'
@@ -58,6 +61,11 @@ export class CardPhase {
 
   constructor(deps: CardPhaseDeps) {
     this.d = deps
+  }
+
+  private selfClose(kind: number, flags: number): void {
+    const stop = this.d.closeUp.stop()
+    this.d.card.setSelfClose(selfKindOf(kind, flags) === null ? null : { ...closeButtonFor(stop, this.d.closeUp.leavesToMap()), inClose: stop === 'close' })
   }
 
   show(c: TickContext, frame: FrameData): void {
@@ -128,6 +136,7 @@ export class CardPhase {
           selection.following,
           false,
         )
+        this.selfClose(frame.kind[index], frame.flags[index])
       } else {
         const visible = visibleSpec(host, mask, cut, undefined, forming)
         const strip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut)
@@ -136,7 +145,7 @@ export class CardPhase {
         const lines = cardLines(
           frame.kind[index],
           frame.mass[index],
-          frame.flags[index],
+          frame.flags[index] | lookup.quietFlag(frame, index),
           frame.age[index],
           frame.life[index],
           naming.namingOf(frame.id[index], frame.kind[index], host.designation),
@@ -158,6 +167,8 @@ export class CardPhase {
         if (pair !== null) {
           lines.kind = pairCardLine(pair)
         }
+        const turning = rotationNow(frame.kind[index], pair === null ? frame.mass[index] : pair.mA, frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index])
+        lines.spin = selfCardLine(frame.kind[index], turning, frame.feed[index], frame.holeJet[index] === 1)
         if (shown === null && frame.sysId[index] >= 0) {
           lines.kind = 'PLANETS lost in the collapse'
         }
@@ -169,6 +180,7 @@ export class CardPhase {
           shown === null ? undefined : systemSummary(forming === 0 ? host : { ...host, planets: conceivedPlanets(host.planets, forming) }, states, formingCount(host.planets, forming)),
           strip,
         )
+        this.selfClose(frame.kind[index], frame.flags[index])
       }
     } else if (trackedGalaxy !== undefined && galaxyWatch.sel !== null && galaxyNow !== null) {
       const galaxyLines = galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(galaxyWatch.chronicleView(trackedGalaxy.uid)?.type ?? trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame)))

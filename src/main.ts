@@ -299,6 +299,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     artW: () => cam.size.artW(),
     artH: () => cam.size.artH(),
     viewMinPx: () => cam.size.viewMinPx(),
+    centres: () => galaxies.list,
     blocked: () => closeHints.fire('wheelBlocked'),
     now,
   })
@@ -338,7 +339,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   client.onSave = (save) => persist.onSave(save)
   persist.bindPageEvents()
 
-  const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam })
+  const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam, rogueCauses, latest: () => client.latest })
 
   const hudBoxes = new HudBoxes(ui)
   const floating = new FloatingPanels({ help, codex, log: feed, settings: settingsPanel, galaxies: galaxyTour.finder.panel }, () => tips.clear())

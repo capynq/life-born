@@ -4,6 +4,7 @@ import { type SystemSpec } from '../systems'
 import { type PairDisplay } from '../systems/pairDisplay'
 import { CloseBodyRig } from './closeRigs'
 import type { Light } from './closeFrame'
+import type { SelfScene } from './closeSelfTypes'
 
 export interface CloseDisc {
   cx: number
@@ -42,12 +43,13 @@ export interface CloseSun {
 
 export interface CloseScene {
   starId: number
-  planetIndex: number
+  planetIndex: number | null
   moonIndex: number
   frame: CloseFrame
   actors: CloseActor[]
   rings: CloseRing[]
   suns: CloseSun[]
+  self?: SelfScene
 }
 
 export interface CloseInput {

@@ -1,3 +1,6 @@
+import type { FrameData } from '../worker/protocol'
+import { indexOfId } from '../ui/selection'
+import { Flag, Kind } from '../sim/bodies'
 import type { Selection } from '../ui/selection'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
@@ -6,6 +9,8 @@ import type { Naming } from './naming'
 import type { CrumbPort } from './ports'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
+import type { RogueCauses } from '../ui/rogueCauses'
+import { rogueTitleOf } from '../ui/describeStar'
 
 export interface CrumbWorld {
   selection: Selection
@@ -15,11 +20,22 @@ export interface CrumbWorld {
   lookup: WorldLookup
   closeUp: CloseUp
   cam: CameraControl
+  rogueCauses: Pick<RogueCauses, 'get'>
+  latest: () => FrameData | null
 }
 
 /* What the breadcrumb path reads and the moves it can make. */
 export function createCrumbPort(w: CrumbWorld): CrumbPort {
-  const { selection, selector, galaxyWatch, naming, lookup, closeUp, cam } = w
+  const { selection, selector, galaxyWatch, naming, lookup, closeUp, cam, rogueCauses, latest } = w
+  const rogueTitle = (starId: number): string | null => {
+    const frame = latest()
+    const index = frame ? indexOfId(frame.id, frame.count, starId) : -1
+    if (!frame || index < 0 || frame.kind[index] !== Kind.Planet || (frame.flags[index] & Flag.Rogue) === 0) {
+      return null
+    }
+    const sysId = lookup.systemIdOfBody(starId)
+    return rogueTitleOf(rogueCauses.get(sysId, frame.rogueIdx[index])?.origin ?? lookup.hostSpecOf(sysId, starId).designation, frame.rogueIdx[index])
+  }
   return {
     starId: () => selection.id,
     planet: () => selector.planet,
@@ -27,7 +43,7 @@ export function createCrumbPort(w: CrumbWorld): CrumbPort {
     galaxyNameOfSelection: () => (galaxyWatch.sel !== null && galaxyWatch.sel.name !== '' ? galaxyWatch.sel.name : null),
     galaxyOfStarUid: (starId) => galaxyWatch.ofStar(starId)?.uid,
     galaxyOfStarName: (starId) => galaxyWatch.ofStar(starId)?.name ?? null,
-    bodyTitle: (starId) => naming.bodyTitle(starId),
+    bodyTitle: (starId) => rogueTitle(starId) ?? naming.bodyTitle(starId),
     moonName: (starId, planetIndex, moonIndex) => lookup.systemAround(starId).planets[planetIndex]?.moons[moonIndex]?.name ?? null,
     planetName: () => selector.planetName(),
     stop: () => closeUp.stop(),

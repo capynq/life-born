@@ -62,7 +62,7 @@ export class Starfield {
     }
   }
 
-  draw(fb: Framebuffer, cam: Camera, time: number): void {
+  draw(fb: Framebuffer, cam: Camera, time: number, lens?: { plotStar(fb: Framebuffer, x: number, y: number, color: number): void }): void {
     const tile = this.tileSize
     const zoomScale = Math.pow(Math.min(cam.zoom, Z0), 0.25)
     for (let s = 0; s < this.count; s++) {
@@ -76,7 +76,11 @@ export class Starfield {
       }
       for (let px = wx; px < fb.width; px += tile) {
         for (let py = wy; py < fb.height; py += tile) {
-          fb.set(px, py, color)
+          if (lens === undefined) {
+            fb.set(px, py, color)
+          } else {
+            lens.plotStar(fb, px, py, color)
+          }
         }
       }
     }

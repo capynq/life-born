@@ -6,7 +6,7 @@ import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
 import { formatYears, yearsOf } from './timeScale'
 import { formatMagnitude, lifeLabel } from './describeFormat'
-import { planetLetter, isGiant, kindName, stageOf } from './describeKind'
+import { planetLetter, isGiant, kindName, stageOf, QUIET_NEUTRON_FLAG } from './describeKind'
 import type { CardNaming, CardLines } from './describeKind'
 
 const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
@@ -58,7 +58,7 @@ function noteOf(kind: number, flags: number): string | undefined {
     case Kind.WhiteDwarf:
       return 'the core a dead star leaves behind'
     case Kind.NeutronStar:
-      return 'a spinning dead star sweeping a beam'
+      return (flags & QUIET_NEUTRON_FLAG) !== 0 ? 'a dead star, spinning too slowly to beam' : 'a spinning dead star sweeping a beam'
     case Kind.BlackHole:
       return 'gravity so strong that light cannot leave'
   }
@@ -92,11 +92,15 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   return lines
 }
 
+export function rogueTitleOf(origin: string, rogueIdx: number): string {
+  return `Rogue planet — ${origin} ${planetLetter(rogueIdx)}`
+}
+
 export function rogueCardLines(mass: number, age: number, origin: string, rogueIdx: number, cause: string): CardLines {
   const lines = cardLines(Kind.Planet, mass, Flag.Rogue, age)
   return {
     ...lines,
-    title: `Rogue planet — ${origin} ${planetLetter(rogueIdx)}`,
+    title: rogueTitleOf(origin, rogueIdx),
     kind: `FROM ${origin} · ${cause}`,
     remnant: 'drifting, frozen',
   }

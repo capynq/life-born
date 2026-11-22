@@ -161,7 +161,7 @@ export function drawSystemFronts(
       visibility,
       gapSpec: named === null ? sys.full : named,
       pair: sys.pair,
-      skipPlanet: state.close !== undefined && sys.id === state.close.starId ? state.close.planetIndex : undefined,
+      skipPlanet: state.close !== undefined && sys.id === state.close.starId ? state.close.planetIndex ?? undefined : undefined,
     })
     if (!lavaBefore && visibility.lavaVisible) {
       visibility.lavaAt = anchorOf(sys)

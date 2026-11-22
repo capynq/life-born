@@ -3,11 +3,13 @@ import type { KeyValueStorage } from './onboarding'
 
 export const CLOSE_HINT_PREFIX = 'lifeborn.closeHint.'
 
-export type CloseHintId = 'wheelBlocked' | 'firstClose'
+export type CloseHintId = 'wheelBlocked' | 'firstClose' | 'firstCloseMap' | 'firstCloseStill'
 
 const HINT_TEXT: Record<CloseHintId, () => string> = {
   wheelBlocked: () => say('closeWheelBlocked').text,
   firstClose: () => say('closeFirstHint').text,
+  firstCloseMap: () => say('closeFirstHintMap').text,
+  firstCloseStill: () => say('closeFirstHintStill').text,
 }
 
 export class CloseHints {

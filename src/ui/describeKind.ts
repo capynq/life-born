@@ -13,6 +13,9 @@ const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
   [Kind.Halo, 'HALO'],
 ])
 
+/* A display-only flag the card and tooltip add to a neutron star's flags once the sim says it no longer beams, so the page stops calling it a pulsar. */
+export const QUIET_NEUTRON_FLAG = 8
+
 const FIRST_PLANET_CODE = 'b'.charCodeAt(0)
 
 export const NO_LONGER_IN_VIEW = 'No longer in view'
@@ -40,6 +43,7 @@ export interface CardLines {
   metals?: string
   barren?: string
   remnant?: string
+  spin?: string
   naming?: CardNaming
   notes?: string[]
 }
@@ -89,6 +93,9 @@ export function kindName(kind: number, flags = 0): string {
   if (isGiant(kind, flags)) {
     return 'RED GIANT'
   }
+  if (kind === Kind.NeutronStar && (flags & QUIET_NEUTRON_FLAG) !== 0) {
+    return 'NEUTRON STAR'
+  }
   return KIND_NAMES.get(kind) ?? 'BODY'
 }
 
@@ -113,7 +120,7 @@ export function stageOf(kind: number, flags = 0): string | undefined {
     case Kind.WhiteDwarf:
       return 'white dwarf'
     case Kind.NeutronStar:
-      return 'pulsar'
+      return (flags & QUIET_NEUTRON_FLAG) !== 0 ? 'neutron star' : 'pulsar'
     case Kind.BlackHole:
       return 'black hole'
   }

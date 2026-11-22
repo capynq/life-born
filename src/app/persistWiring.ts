@@ -22,7 +22,7 @@ import type { LateStory } from './lateStory'
 import type { SavedBook } from './savedBodies'
 
 export interface PersistWorld {
-  selector: Pick<SelectionControl, 'planet'>
+  selector: Pick<SelectionControl, 'planet' | 'self'>
   lateStory: LateStory
   savedBook: SavedBook
   client: SimClient
@@ -84,7 +84,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
         haloPairs: galaxyWatch.haloPairsState(),
         lateStory: lateStory.exportState(),
         ...(saved.length > 0 ? { saved } : {}),
-        view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following, ...planetPart(savedPlanetOf(selector, selection.id)) },
+        view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: speed.speed, selectedBody: selection.id, following: selection.following, ...planetPart(savedPlanetOf(selector, selection.id)), ...(selector.self ? { self: true as const } : {}) },
       }
     },
     isHabitable: (id) => (parts().habitability.get(id)?.habitable ?? 0) > 0,

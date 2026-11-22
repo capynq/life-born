@@ -40,8 +40,8 @@ export interface CloseButton {
   chip: string
 }
 
-export function closeButtonFor(stop: Stop): CloseButton {
-  return stop === 'close' ? { label: 'Back to system', chip: 'Esc' } : { label: 'Close-up', chip: 'Enter' }
+export function closeButtonFor(stop: Stop, toMap = false): CloseButton {
+  return stop === 'close' ? { label: toMap ? 'Back to map' : 'Back to system', chip: 'Esc' } : { label: 'Close-up', chip: 'Enter' }
 }
 
 export interface EscapeState {

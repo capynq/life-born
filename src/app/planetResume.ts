@@ -2,6 +2,7 @@ import type { Point2 } from '../render/camera'
 import { Z0 } from '../render/closeup'
 import { nearImage } from '../render/period'
 import type { PageState } from '../save/format'
+import { selfKindOf } from '../render/selfKind'
 import { hostCut, hostForming, hostMask, slotStatus } from '../systems'
 import type { FrameData } from '../worker/protocol'
 import { indexOfId } from '../ui/selection'
@@ -44,6 +45,10 @@ export class PlanetResume {
   restore(starId: number, frame: FrameData): void {
     const saved = this.saved
     this.saved = null
+    if (saved !== null && saved.self === true) {
+      this.restoreSelf(starId, saved, frame)
+      return
+    }
     const planet = saved?.planet
     if (saved === null || planet === undefined) {
       return
@@ -57,7 +62,18 @@ export class PlanetResume {
     this.d.closeUp.resumeAt(body, saved.zoom, locked, locked ? this.placeOn(body, saved, frame) : null)
   }
 
-  private placeOn(body: { starId: number; planetIndex: number; moonIndex: number | null }, saved: PageState['view'], frame: FrameData): Point2 | null {
+  /* A saved close-up of a body itself comes back only while that body is still there to look at, and only when it was locked; otherwise it stays the selected body at the system view. */
+  private restoreSelf(starId: number, saved: PageState['view'], frame: FrameData): void {
+    const index = indexOfId(frame.id, frame.count, starId)
+    const locked = saved.following && saved.zoom > Z0
+    if (!locked || index < 0 || selfKindOf(frame.kind[index], frame.flags[index]) === null) {
+      return
+    }
+    const body = { starId, planetIndex: null, moonIndex: null }
+    this.d.closeUp.resumeAt(body, saved.zoom, locked, this.placeOn(body, saved, frame))
+  }
+
+  private placeOn(body: { starId: number; planetIndex: number | null; moonIndex: number | null }, saved: PageState['view'], frame: FrameData): Point2 | null {
     const out = { x: 0, y: 0 }
     if (!this.d.lookup.focusWorld(body, frame, frame.epochTime, out)) {
       return null

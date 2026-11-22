@@ -3,7 +3,7 @@ import { doubleClickStep } from '../render/closeup'
 import { SINGULARITY_REACH_ART } from '../render/bangFx'
 import type { BangFx } from '../render/bangFx'
 import type { PickHit, PickView } from '../render/pick'
-import { Kind } from '../sim/bodies'
+import { selfKindOf } from '../render/selfKind'
 import { hostSystemId } from '../systems'
 import { actionForKey, allowedWhileHelp, type Action } from '../ui/actions'
 import type { HelpOverlay } from '../ui/help'
@@ -182,7 +182,7 @@ export class Input {
       cam.backOut()
       return
     }
-    const target: Parameters<typeof doubleClickStep>[0] = hit.kind === 'body' ? (intake.drawn.pick.kind[hit.index] === Kind.Star ? 'star' : 'body') : hit.kind
+    const target: Parameters<typeof doubleClickStep>[0] = hit.kind === 'body' ? (selfKindOf(intake.drawn.pick.kind[hit.index], intake.drawn.pick.flags ? intake.drawn.pick.flags[hit.index] : 0) !== null ? 'star' : 'body') : hit.kind
     const step = doubleClickStep(target)
     if (step === 'ignore') {
       return
@@ -195,7 +195,7 @@ export class Input {
     if (step === 'close' && picked !== null) {
       closeUp.closeInto(picked)
     } else {
-      cam.dive()
+      closeUp.diveIn()
     }
   }
 

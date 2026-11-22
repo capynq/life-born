@@ -309,9 +309,9 @@ export class CameraControl implements FlightLink {
     } else if (galaxyWatch.sel !== null) {
       galaxyWatch.sel.following = true
     } else if (selection.following) {
-      selection.setFollowBody(selector.planet !== null)
+      selection.setFollowBody(selector.bodyOfSelection() !== null)
     } else {
-      selection.toggleFollow(selector.planet !== null)
+      selection.toggleFollow(selector.bodyOfSelection() !== null)
     }
     const key = focusKeyOf(done.to)
     this.followCentre.adopt(key)
@@ -354,6 +354,14 @@ export class CameraControl implements FlightLink {
     const { camera, selection, lookup, seed } = this.d
     const zoom = camera.stripZoom(selection.id === null ? undefined : systemOfStar(seed, lookup.systemIdOfBody(selection.id)))
     this.flyToSelection(Math.min(camera.maxZoom, Math.max(zoom, revealZoom)))
+  }
+
+  remember(): void {
+    this.back.rememberOnce()
+  }
+
+  busy(): boolean {
+    return this.glide.active
   }
 
   dive(): void {

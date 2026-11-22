@@ -65,6 +65,7 @@ export type DevHooks = {
   planetScreenPos(hostId: number, index: number): { x: number; y: number } | null
   clearLog(): { reason: string; at: number; star: number | null; planet: string | null; following: boolean; galaxy: number | null }[]
   closeActors(): { x: number; y: number; r: number; planet: number; moon: number | null; layer: number }[]
+  selfClose(): { kind: string; r: number; cx: number; cy: number; phase: number; jet: number; wind: number; holeBuilds: number; starBuilds: number } | null
   selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; name: string | null; zoom: number }
   selectBody(id: number, follow: boolean): boolean
   bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; sysForming: number; z: number; sysBarren: number; age: number; rogueIdx: number; x: number; y: number; periodS: number; pulsar: boolean; lambda: number; jet: boolean }>
@@ -332,6 +333,10 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       return close === null
         ? []
         : close.actors.map((a) => ({ x: a.sx * ART_SCALE, y: a.sy * ART_SCALE, r: a.r * ART_SCALE, planet: a.planetIndex, moon: a.moonIndex, layer: a.layer }))
+    },
+    selfClose: () => {
+      const self = extras.shownClose()?.self
+      return self === undefined ? null : { kind: self.focus.kind, r: self.r, cx: self.cx, cy: self.cy, phase: self.rigs.phase, jet: self.rigs.jet, wind: self.rigs.wind, holeBuilds: self.rigs.hole.stats.builds, starBuilds: self.rigs.star.builds }
     },
     selectionState: () => ({
       star: ports.selection.starId(),

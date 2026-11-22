@@ -6,7 +6,9 @@ import type { GalaxyTracker } from '../../galaxies/tracker'
 import type { HabitabilityCache, HabitableHold, OverlayPrefs } from '../../render/planetOverlay'
 import type { Breadcrumb } from '../../ui/breadcrumb'
 import type { Codex } from '../../ui/codex'
-import type { CloseHints } from '../../ui/closeHints'
+import type { CloseHintId, CloseHints } from '../../ui/closeHints'
+import { selfKindOf, turnsOnDrag } from '../../render/selfKind'
+import type { FrameData } from '../../worker/protocol'
 import type { ControlBar } from '../../ui/controls'
 import type { EventFeed } from '../../ui/eventFeed'
 import type { FateDirector, FateEndLatch } from '../../ui/fate'
@@ -119,10 +121,24 @@ export class HudPhase {
         planetOverlay: overlayPrefs.enabled,
         canSlower: speed.canSlower,
         canFaster: speed.canFaster,
-        canDive: selector.starIndex() >= 0 || galaxyWatch.sel !== null,
+        canDive: selector.starIndex() >= 0 || selector.selfIndex() >= 0 || galaxyWatch.sel !== null,
         ended: fateEnd.ended,
       },
     })
+  }
+
+  private closeHintId(frame: FrameData | null): CloseHintId {
+    const { closeUp, selector } = this.d
+    const index = selector.selfIndex()
+    if (!frame || index < 0 || selector.planet !== null) {
+      return 'firstClose'
+    }
+    const kind = selfKindOf(frame.kind[index], frame.flags[index])
+    const turns = kind === null || turnsOnDrag(kind)
+    if (closeUp.leavesToMap()) {
+      return turns ? 'firstCloseMap' : 'firstCloseStill'
+    }
+    return turns ? 'firstClose' : 'firstCloseStill'
   }
 
   after(c: TickContext): void {
@@ -133,7 +149,7 @@ export class HudPhase {
       milestones.markDone('log')
     }
     if (!closeUp.glide.active && closeUp.stop() === 'close') {
-      closeHints.fire('firstClose')
+      closeHints.fire(this.closeHintId(frame))
       milestones.notify('closeup', at)
     }
     if (!closeUp.glide.active && closeUp.stop() === 'family') {

@@ -227,7 +227,7 @@ describe('help and keys legend', () => {
     expect(enter?.text.startsWith('Dive in')).toBe(true)
     const closeRow = CONTROLS.find((entry) => entry.keys === 'In a close-up')
     expect(closeRow).toBeDefined()
-    for (const part of ['Enter dives in', 'Backspace steps out', 'drag or ← → turns the globe', 'C toggles the clouds']) {
+    for (const part of ['Enter dives in', 'Backspace steps out', 'drag or ← → turns the planet or star', 'C toggles the clouds']) {
       expect(closeRow!.text).toContain(part)
     }
   })

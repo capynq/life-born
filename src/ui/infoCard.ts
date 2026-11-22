@@ -83,6 +83,22 @@ export class InfoCard {
     this.dom.cloudsButton.setAttribute('aria-pressed', String(view.clouds))
   }
 
+  /* The close-up button of a body with a close-up of its own (a star, remnant, hole or rogue planet); null for any other card, which also puts the card back to its full size. */
+  setSelfClose(view: Pick<CloseCardView, 'label' | 'chip' | 'inClose'> | null): void {
+    this.compact = view?.inClose === true
+    this.dom.root.classList.toggle('is-compact', this.compact)
+    this.dom.closeRow.hidden = view === null
+    this.dom.cloudsButton.hidden = true
+    if (view === null) {
+      return
+    }
+    const key = `self|${view.label}|${view.chip}`
+    if (key !== this.closeKey) {
+      this.closeKey = key
+      this.dom.closeButton.replaceChildren(document.createTextNode(view.label), element('kbd', 'key-chip', view.chip))
+    }
+  }
+
   get renaming(): boolean {
     return this.dom.edit.active
   }
@@ -101,6 +117,7 @@ export class InfoCard {
     for (const node of this.dom.starRows) {
       node.hidden = true
     }
+    this.dom.spin.hidden = true
     for (const node of this.dom.noteRows) {
       node.hidden = true
     }
@@ -138,6 +155,7 @@ export class InfoCard {
       setOptionalLine(this.dom.remnant, lines.remnant)
       setOptionalLine(this.dom.metals, lines.metals)
       setOptionalLine(this.dom.barren, lines.barren)
+      setOptionalLine(this.dom.spin, lines.spin)
       this.showNotes(lines.notes ?? [])
     } else {
       this.cancelRename()
@@ -305,6 +323,7 @@ export class InfoCard {
     for (const node of this.dom.starRows) {
       node.hidden = mode !== 'star'
     }
+    this.dom.spin.hidden = mode !== 'star'
     for (const node of this.dom.planetRows) {
       node.hidden = mode !== 'planet'
     }

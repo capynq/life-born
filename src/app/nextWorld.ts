@@ -1,5 +1,5 @@
 import type { Camera } from '../render/camera'
-import type { CloseBody } from '../render/closeup'
+import type { WorldBody } from '../render/closeup'
 import { nearImage } from '../render/period'
 import { isHabitable } from '../systems/habitability'
 import { NO_HABITABLE_NOW, NO_HABITABLE_WORLDS, ONLY_HABITABLE_WORLD, WorldCycle, habitabilityLostNote, worldKey, type HabitabilityCache, type WorldCandidate } from '../render/planetOverlay'
@@ -44,8 +44,8 @@ function nearestOf(candidates: readonly WorldCandidate[], x: number, y: number):
 export class NextWorld {
   private readonly cycle = new WorldCycle()
   private readonly candidates: WorldCandidate[] = []
-  private pending: CloseBody | null = null
-  private first: CloseBody | null = null
+  private pending: WorldBody | null = null
+  private first: WorldBody | null = null
   private readonly d: NextWorldDeps
 
   constructor(deps: NextWorldDeps) {
@@ -89,7 +89,7 @@ export class NextWorld {
     this.fly({ starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null })
   }
 
-  private fly(world: CloseBody): void {
+  private fly(world: WorldBody): void {
     const { closeUp, cam, selector, lookup } = this.d
     this.pending = world
     if (closeUp.travelTo(world)) {
@@ -131,7 +131,7 @@ export class NextWorld {
   private choose(candidates: WorldCandidate[]): WorldCandidate | null {
     const { camera, selector } = this.d
     const here = selector.bodyOfSelection()
-    return this.cycle.next(candidates, camera.x, camera.y, here === null ? null : worldKey(here.starId, here.planetIndex))
+    return this.cycle.next(candidates, camera.x, camera.y, here === null || here.planetIndex === null ? null : worldKey(here.starId, here.planetIndex))
   }
 
   reportArrival(): void {

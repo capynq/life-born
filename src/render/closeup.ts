@@ -22,6 +22,7 @@ export interface ClosePoint {
 export interface CloseTarget {
   basePx: number
   ringOuter: number
+  fixedPx?: number
 }
 
 export interface CloseFrame {
@@ -58,7 +59,7 @@ export function closeFillPx(artW: number, artH: number, ringOuter: number): numb
 }
 
 export function closeMaxZoom(target: CloseTarget, artW: number, artH: number): number {
-  return (closeFillPx(artW, artH, target.ringOuter) * Z0) / target.basePx
+  return ((target.fixedPx === undefined ? closeFillPx(artW, artH, target.ringOuter) : Math.min(target.fixedPx, closeFillPx(artW, artH, 0))) * Z0) / target.basePx
 }
 
 export function familyZoom(basePx: number, outerOrbitWorld: number, artW: number, artH: number): number {
@@ -108,9 +109,11 @@ export type Stop = 'system' | 'family' | 'close'
 
 export interface CloseBody {
   starId: number
-  planetIndex: number
+  planetIndex: number | null
   moonIndex: number | null
 }
+
+export type WorldBody = CloseBody & { planetIndex: number }
 
 export interface GlidePose {
   x: number
@@ -205,13 +208,13 @@ export function stopOf(lockedAbove: boolean, pinned: boolean): Stop {
   return pinned ? 'close' : 'family'
 }
 
-export function diveStop(stop: Stop): Stop {
-  return stop === 'system' ? 'family' : 'close'
+export function diveStop(stop: Stop, self = false): Stop {
+  return stop === 'system' && !self ? 'family' : 'close'
 }
 
-export function backStop(stop: Stop): Exclude<Stop, 'close'> | null {
+export function backStop(stop: Stop, self = false): Exclude<Stop, 'close'> | null {
   if (stop === 'close') {
-    return 'family'
+    return self ? 'system' : 'family'
   }
   return stop === 'family' ? 'system' : null
 }

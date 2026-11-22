@@ -34,7 +34,7 @@ export const LEGEND: readonly LegendEntry[] = [
     swatch: PALETTE_HEX[C.cyan],
     ring: PALETTE_HEX[C.teal],
     name: 'Pulsar',
-    note: 'a spinning neutron star left by a supernova',
+    note: 'a young neutron star sweeping a beam; as it ages the beam dies and it fades to a dim point',
   },
   {
     swatch: PALETTE_HEX[C.void],

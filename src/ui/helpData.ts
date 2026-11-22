@@ -32,7 +32,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'Gas clouds', text: 'pass through to what is beneath · select them with "Select gas clouds" in settings' },
       { keys: 'Double-click a star', text: 'dive in and follow it (double-tap on touch)' },
       { keys: "Click a star's name", text: 'rename it on its card · Enter saves, Esc cancels, empty restores the generated name' },
-      { keys: 'Enter', text: 'Dive in: the selected star, then its planet or moon, one step at a time' },
+      { keys: 'Enter', text: "Dive in: a star's system, then its planet or moon, or the star itself · a neutron star, black hole or rogue planet goes straight to its own close-up" },
       { keys: 'F', text: 'follow the selected body' },
       { keys: 'Y', text: "codex, Saved tab: the stars you named, and how each one's life went · Let go on a star's card gives it back" },
     ],
@@ -50,7 +50,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
     id: 'planets',
     entries: [
       { keys: 'Click a planet', text: 'inspect it (in a close-up of a star)' },
-      { keys: 'In a close-up', text: 'Enter dives in · Backspace steps out · drag or ← → turns the globe · C toggles the clouds' },
+      { keys: 'In a close-up', text: 'Enter dives in · Backspace steps out · drag or ← → turns the planet or star · C toggles the clouds' },
       { keys: 'K', text: 'up to the parent planet from a moon close-up (or click the edge marker)' },
       { keys: 'P', text: 'highlight habitable · green rings mark stars with habitable worlds' },
       { keys: '', text: 'tiny dots circle each star with planets; a green dot means a habitable world' },

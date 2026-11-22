@@ -9,7 +9,8 @@ import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { circle, fillCircle, fillRect, ring } from './raster'
-import { drawGiant, drawPulsar, drawStar, drawWhiteDwarf } from './stars'
+import { drawGiant, drawPulsar, drawQuietNeutron, drawStar, drawWhiteDwarf } from './stars'
+import { rotationNow } from '../systems/spin'
 import { drawPairDot, drawPairSuns } from './pairs'
 import { pairAt } from '../systems/pairDisplay'
 import { blackHoleRadiusPx, fadeSet, focusDimFor, isBrightStar, SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
@@ -75,6 +76,14 @@ function dotGlow(fb: Framebuffer, cx: number, cy: number, sigma: number, amount:
   }
 }
 
+/* A neutron star beams only while the sim says it is a pulsar (its period under the death line of its field); a view without spin columns keeps the old always-beaming look. */
+export function beamsAt(view: BodyView, i: number): boolean {
+  if (view.rot === undefined || view.rotAge === undefined || view.mass === undefined || view.age === undefined) {
+    return true
+  }
+  return rotationNow(Kind.NeutronStar, view.mass[i], view.age[i], 0, view.rot[i], view.rotAge[i]).pulsar
+}
+
 export function drawBodies(
   fb: Framebuffer,
   view: BodyView,
@@ -88,10 +97,14 @@ export function drawBodies(
 ): void {
   const realTime = state.realTime
   const focusStarId = state.focusStarId
+  const hiddenId = state.close?.self !== undefined ? focusStarId : undefined
   const systemTime = state.systemTime ?? 0
   for (let i = 0; i < view.count; i++) {
     const kind = view.kind[i]
     if (kind === Kind.Dust || kind === Kind.DarkMatter || kind === Kind.Probe || kind === Kind.Halo) {
+      continue
+    }
+    if (hiddenId !== undefined && view.id !== undefined && view.id[i] === hiddenId) {
       continue
     }
     const lod = starAlpha < 1 && (kind !== Kind.Star || !isBrightStar(view, i)) ? starAlpha : 1
@@ -127,7 +140,11 @@ export function drawBodies(
         drawWhiteDwarf(fb, sx, sy)
         break
       case Kind.NeutronStar:
-        drawPulsar(fb, sx, sy, view.id ? view.id[i] : i, realTime)
+        if (beamsAt(view, i)) {
+          drawPulsar(fb, sx, sy, view.id ? view.id[i] : i, realTime)
+        } else {
+          drawQuietNeutron(fb, sx, sy)
+        }
         break
       case Kind.Planet:
         if (view.flags && view.flags[i] & Flag.Rogue) {

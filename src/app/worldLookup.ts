@@ -14,6 +14,9 @@ import { formingNote, systemHistory } from '../ui/systemHistory'
 import type { RogueCauses } from '../ui/rogueCauses'
 import { indexOfId } from '../ui/selection'
 import { hoverTextOf } from '../ui/tooltip'
+import { QUIET_NEUTRON_FLAG } from '../ui/describeKind'
+import { Kind } from '../sim/bodies'
+import { rotationNow } from '../systems/spin'
 import { endingLine, livingLine } from '../ui/yourStars'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
@@ -101,6 +104,14 @@ export class WorldLookup {
       return false
     }
     const at = indexOfId(view.id, view.count, b.starId)
+    if (b.planetIndex === null) {
+      if (at < 0) {
+        return false
+      }
+      out.x = view.x[at]
+      out.y = view.y[at]
+      return true
+    }
     const spec = this.systemAround(b.starId)
     const planet = spec.planets[b.planetIndex]
     if (at < 0 || planet === undefined) {
@@ -119,8 +130,10 @@ export class WorldLookup {
     return true
   }
 
+  readonly quietFlag = (frame: FrameData, index: number): number => (frame.kind[index] === Kind.NeutronStar && !rotationNow(Kind.NeutronStar, frame.mass[index], frame.age[index], 0, frame.rot[index], frame.rotAge[index]).pulsar ? QUIET_NEUTRON_FLAG : 0)
+
   readonly hoverOf = (frame: FrameData, index: number): string => {
-    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index])
+    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index] | this.quietFlag(frame, index))
     const rec = this.d.names.recordOfBody(frame.id[index])
     if (rec === undefined) {
       return base
