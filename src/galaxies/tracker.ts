@@ -18,6 +18,7 @@ export class GalaxyTracker implements TrackerStore {
   galaxies: Galaxy[] = []
   held: HeldJoin[] = []
   readonly born = new Map<number, { time: number; run: number }>()
+  readonly firstBirth = new Map<number, number>()
   run = 0
   readonly loud = new Set<number>()
   readonly settled = new Map<number, number>()
@@ -73,6 +74,22 @@ export class GalaxyTracker implements TrackerStore {
     return this.covering.get(galaxyUid)
   }
 
+  ageOf(galaxyUid: number, time: number): number | undefined {
+    const birth = this.firstBirth.get(galaxyUid)
+    return birth === undefined ? undefined : Math.max(0, time - birth)
+  }
+
+  private noteBirth(uid: number, time: number, oldest: number): void {
+    if (!Number.isFinite(oldest)) {
+      return
+    }
+    const birth = time - oldest
+    const prior = this.firstBirth.get(uid)
+    if (prior === undefined || birth < prior) {
+      this.firstBirth.set(uid, birth)
+    }
+  }
+
   galaxyNameOfBody(id: number): string | undefined {
     return this.galaxies.find((g) => g.members.has(id))?.name
   }
@@ -82,6 +99,7 @@ export class GalaxyTracker implements TrackerStore {
       galaxies: this.galaxies.map(serialGalaxy),
       held: this.held.map((j) => ({ ...j, absorbed: serialGalaxy(j.absorbed) })),
       born: [...this.born].map(([uid, birth]): [number, { time: number; run: number }] => [uid, { ...birth }]),
+      births: [...this.firstBirth],
       run: this.run,
       loud: [...this.loud],
       settled: [...this.settled],
@@ -103,6 +121,10 @@ export class GalaxyTracker implements TrackerStore {
     this.born.clear()
     for (const [uid, birth] of state.born) {
       this.born.set(uid, { ...birth })
+    }
+    this.firstBirth.clear()
+    for (const [uid, time] of state.births ?? []) {
+      this.firstBirth.set(uid, time)
     }
     this.run = state.run
     this.loud.clear()
@@ -144,11 +166,13 @@ export class GalaxyTracker implements TrackerStore {
     this.lastRunMs = nowMs
     this.lastRunSim = time
     this.run++
+    const span = time >= this.lastTime ? time - this.lastTime : 0
     if (time < this.lastTime) {
       this.rewindCount++
       this.galaxies = []
       this.held = []
       this.born.clear()
+      this.firstBirth.clear()
       this.loud.clear()
       this.settled.clear()
       this.initial.clear()
@@ -161,7 +185,7 @@ export class GalaxyTracker implements TrackerStore {
 
     const candidates = this.finder
       .find(source, { previous: this.galaxies, halos, time })
-      .map((members) => candidateOf(source, members))
+      .map((members) => candidateOf(source, members, span))
       .sort((a, b) => b.ids.length - a.ids.length || a.summary.anchorId - b.summary.anchorId)
     const previous = this.galaxies
     const events: GalaxyEvent[] = []
@@ -266,6 +290,9 @@ export class GalaxyTracker implements TrackerStore {
       return galaxyOf(c, uid, identity.name, identity.tag)
     })
     this.started = true
+    candidates.forEach((c, ci) => {
+      this.noteBirth(this.galaxies[ci].uid, time, c.oldest)
+    })
     bindHalos(this, halos)
 
     for (const uid of [...this.settled.keys()]) {

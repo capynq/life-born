@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { layoutGalaxyLabels, LABEL_FADE_CALLS, type LabelView } from '../src/galaxies/labels'
+import { layoutGalaxyLabels, LABEL_FADE_CALLS, LABEL_GRACE_CALLS, type LabelView } from '../src/galaxies/labels'
 import type { Galaxy } from '../src/galaxies/tracker'
 
 function galaxy(uid: number, extra: Partial<Galaxy> = {}): Galaxy {
@@ -54,10 +54,20 @@ describe('galaxy labels wait until established', () => {
     expect(run([g])[0].alpha).toBeCloseTo(full, 9)
   })
 
-  test('a label that drops out restarts its fade when it returns', () => {
+  test('a label dropped for a call or two keeps its fade level when it returns', () => {
     const g = galaxy(6, { established: true })
     settleLabels([g])
     expect(run([])).toEqual([])
+    expect(run([])).toEqual([])
+    expect(run([g])[0].alpha).toBeGreaterThan(0.9)
+  })
+
+  test('a label gone past the grace window fades in again from the start', () => {
+    const g = galaxy(6, { established: true })
+    settleLabels([g])
+    for (let k = 0; k <= LABEL_GRACE_CALLS; k++) {
+      run([])
+    }
     expect(run([g])[0].alpha).toBeLessThan(0.1)
   })
 })

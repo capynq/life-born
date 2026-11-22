@@ -13,10 +13,11 @@ describe('galaxy card halo lines', () => {
     expect(lines.hole).toBeUndefined()
   })
 
-  test('the dark halo reads as a multiple of its stars and the hole as a true share with no cap', () => {
+  test('the dark halo reads as a multiple of its stars and the hole share is capped at 100%', () => {
     const lines = galaxyCardLines(IDENTITY, 'ELLIPTICAL', LIVE, { mass: 6000, stellarMass: 800 }, { mass: 2400, stellarMass: 800, full: false })
     expect(lines.dark).toBe('DARK HALO 7.5× ITS STARS')
-    expect(lines.hole).toBe('SUPERMASSIVE BLACK HOLE · 300% of its stars')
+    expect(lines.hole).toBe('SUPERMASSIVE BLACK HOLE · 100% of its stars')
+    expect(galaxyCardLines(IDENTITY, 'ELLIPTICAL', LIVE, undefined, { mass: 400, stellarMass: 800, full: false }).hole).toBe('SUPERMASSIVE BLACK HOLE · 50% of its stars')
   })
 
   test('a central hole shows with halos off, since it needs no halo row', () => {

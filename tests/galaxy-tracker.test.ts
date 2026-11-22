@@ -208,3 +208,44 @@ describe('galaxy label gate', () => {
     expect(d.tracker.announced).toEqual([])
   })
 })
+
+describe('galaxy age never falls', () => {
+  test('a galaxy whose oldest member dies or leaves keeps its age from the first member birth', () => {
+    const source = sourceOf(340)
+    ;(source.age as number[])[0] = 500
+    const d = driver(7, source)
+    d.step([range(0, 340)])
+    const uid = d.tracker.list[0].uid
+    const first = d.tracker.ageOf(uid, d.time) ?? Number.NaN
+    expect(first).toBe(500)
+    ;(source.kind as number[])[0] = Kind.WhiteDwarf
+    let last = first
+    for (let k = 0; k < 5; k++) {
+      d.step([range(0, 340)])
+      const now = d.tracker.ageOf(uid, d.time) ?? Number.NaN
+      expect(now).toBeGreaterThanOrEqual(last)
+      last = now
+    }
+    d.step([range(1, 340)], 3)
+    expect(d.tracker.list.some((g) => g.uid === uid)).toBe(true)
+    const left = d.tracker.ageOf(uid, d.time) ?? Number.NaN
+    expect(left).toBeGreaterThanOrEqual(last)
+  })
+
+  test('a save without births loads with no age floor, then gets a finite age on the next run', () => {
+    const source = sourceOf(340)
+    const d = driver(7, source)
+    d.step([range(0, 340)])
+    const uid = d.tracker.list[0].uid
+    const old = { ...d.tracker.exportState(), births: undefined }
+    const restored = new GalaxyTracker(7)
+    restored.importState(old as Parameters<GalaxyTracker['importState']>[0])
+    expect(restored.ageOf(uid, d.time)).toBeUndefined()
+    ;(restored as unknown as { finder: unknown }).finder = { linkLength: 0, find: () => [range(0, 340)] }
+    restored.observe(source, d.time + 1, d.clock + 2000)
+    const age = restored.ageOf(uid, d.time + 1)
+    expect(age).toBeDefined()
+    expect(Number.isFinite(age ?? Number.NaN)).toBe(true)
+    expect(age ?? 0).toBeGreaterThan(0)
+  })
+})

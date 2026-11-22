@@ -21,6 +21,7 @@ export interface GalaxyTrackerState {
   galaxies: SerialGalaxy[]
   held: SerialJoin[]
   born: [number, { time: number; run: number }][]
+  births?: [number, number][]
   run: number
   loud: number[]
   settled: [number, number][]
@@ -47,6 +48,7 @@ export interface TrackerStore {
   galaxies: Galaxy[]
   held: HeldJoin[]
   born: Map<number, { time: number; run: number }>
+  firstBirth: Map<number, number>
   run: number
   loud: Set<number>
   settled: Map<number, number>

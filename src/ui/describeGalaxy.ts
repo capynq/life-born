@@ -99,7 +99,7 @@ export function galaxyCardLines(
     lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`
   }
   if (hole !== undefined && hole.stellarMass > 0) {
-    const share = `SUPERMASSIVE BLACK HOLE · ${Math.round((100 * hole.mass) / hole.stellarMass)}% of its stars`
+    const share = `SUPERMASSIVE BLACK HOLE · ${Math.min(100, Math.round((100 * hole.mass) / hole.stellarMass))}% of its stars`
     lines.hole = hole.full === false ? share : `${share} · ${FULL_NOTE[hole.full]}`
   }
   if (outer !== undefined) {

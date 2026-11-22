@@ -21,6 +21,7 @@ export interface ChronicleRow {
   uid: number
   name: string
   stars: number
+  born: number
   mass: number
   type: Morphology
   hole: number
@@ -100,6 +101,7 @@ export function chronicleRows(galaxies: readonly Galaxy[], holeOf: (uid: number)
       uid: g.uid,
       name: g.name,
       stars: g.stars,
+      born: g.young ?? 0,
       mass: g.stellarMass,
       type: g.morph,
       hole: hole?.hole ?? -1,
@@ -183,12 +185,13 @@ export class GalaxyChronicle {
     for (const row of rows) {
       seen.add(row.uid)
       let rec = this.live.get(row.uid)
+      const fresh = rec === undefined
       if (rec === undefined) {
         rec = this.newRecord(row, time)
         this.live.set(row.uid, rec)
         this.log(rec, { kind: 'born', time, uid: row.uid, name: row.name, type: row.type }, out)
       }
-      this.update(rec, row, time, windOf.get(row.hole), out)
+      this.update(rec, row, time, windOf.get(row.hole), fresh ? 0 : row.born, out)
     }
     for (const [uid, rec] of [...this.live]) {
       if (!seen.has(uid)) {
@@ -260,11 +263,10 @@ export class GalaxyChronicle {
     }
   }
 
-  private update(rec: Chronicled, row: ChronicleRow, time: number, windAt: number | undefined, out: ChronicleEntry[]): void {
+  private update(rec: Chronicled, row: ChronicleRow, time: number, windAt: number | undefined, births: number, out: ChronicleEntry[]): void {
     if (windAt !== undefined && (rec.windAt === null || windAt > rec.windAt)) {
       rec.windAt = windAt
     }
-    const births = Math.max(0, row.stars - rec.stars)
     rec.stars = row.stars
     this.noteBurst(rec, births, time, out)
     if (rec.samples.length >= SAMPLE_RING) {

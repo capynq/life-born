@@ -10,7 +10,7 @@ import { toFeedRecords, type FeedRecord } from '../src/worker/feed'
 const RUN_S = 16
 
 function row(uid: number, over: Partial<ChronicleRow> = {}): ChronicleRow {
-  return { uid, name: `G${uid}`, stars: 50, mass: 1000, type: 'IRREGULAR', hole: -1, holeState: HOLE_STATE.none, ...over }
+  return { uid, name: `G${uid}`, stars: 50, born: 0, mass: 1000, type: 'IRREGULAR', hole: -1, holeState: HOLE_STATE.none, ...over }
 }
 
 function world(): FeedWorld {
@@ -134,12 +134,30 @@ describe('galaxy chronicle starbursts', () => {
     const all: ChronicleEntry[] = []
     for (let i = 0; i < 20; i++) {
       stars += 1
-      all.push(...chronicle.observe(i * RUN_S, [row(1, { stars })]))
+      all.push(...chronicle.observe(i * RUN_S, [row(1, { stars, born: 1 })]))
     }
     expect(all.filter((e) => e.kind === 'burst')).toEqual([])
     stars += 30
-    const burst = chronicle.observe(20 * RUN_S, [row(1, { stars })])
+    const burst = chronicle.observe(20 * RUN_S, [row(1, { stars, born: 30 })])
     expect(burst).toEqual([{ kind: 'burst', time: 20 * RUN_S, uid: 1, name: 'G1', births: 30 }])
+  })
+
+  test('a merge that brings in old stars is not a starburst', () => {
+    const chronicle = new GalaxyChronicle()
+    for (let i = 0; i < 20; i++) {
+      chronicle.observe(i * RUN_S, [row(1, { stars: 100 + i, born: 1 })])
+    }
+    const merged = chronicle.observe(20 * RUN_S, [row(1, { stars: 140, born: 0 })], [{ type: 'merged', into: 'G1', absorbed: 'Orin' }])
+    expect(merged.filter((e) => e.kind === 'burst')).toEqual([])
+    expect(merged.filter((e) => e.kind === 'merge')).toHaveLength(1)
+  })
+
+  test('stars that drift into a galaxy without being born are not a starburst', () => {
+    const chronicle = new GalaxyChronicle()
+    for (let i = 0; i < 20; i++) {
+      chronicle.observe(i * RUN_S, [row(1, { stars: 100 + i, born: 1 })])
+    }
+    expect(chronicle.observe(20 * RUN_S, [row(1, { stars: 160, born: 0 })]).filter((e) => e.kind === 'burst')).toEqual([])
   })
 })
 

@@ -25,6 +25,8 @@ export interface Candidate {
   members: Set<number>
   summary: Summary
   shape: Shape
+  oldest: number
+  young: number
 }
 
 export function haloKey(uid: number): number {

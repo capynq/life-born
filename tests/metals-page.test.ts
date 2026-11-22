@@ -8,7 +8,6 @@ import { metalLedger } from '../src/features/metals'
 import { Kind } from '../src/sim/bodies'
 import type { SaveRecord } from '../src/save/format'
 import { isOlderUniverse } from '../src/save/migrate'
-import { ROCKY_FULL_Z } from '../src/systems/formation'
 import { bandLine, galaxyMetalLines, metalsLine } from '../src/ui/describeMetals'
 import { ghzRingOf } from '../src/render/ghzRing'
 import { FeedLog } from '../src/ui/feedLog'
@@ -110,7 +109,7 @@ function ringGalaxy(zAt: (r: number) => number, perRing: number): { source: Meta
 }
 
 describe('the galaxy metals strip and habitable band', () => {
-  test('a falling gradient gives four medians and a band that stops where Z drops below the rocky threshold', () => {
+  test('a falling gradient gives four medians and a band that starts at the core and stops where Z drops below the rocky threshold', () => {
     const { source, members } = ringGalaxy((r) => 8 * Math.pow(10, -r), MIN_BIN_STARS * 2)
     const bands = metalBands(source, members, 0, 0, 0)
     expect(bands).not.toBeNull()
@@ -120,15 +119,28 @@ describe('the galaxy metals strip and habitable band', () => {
     expect(bands.medians.every((z) => z !== null)).toBe(true)
     expect(bands.medians[0]!).toBeGreaterThan(bands.medians[3]!)
     expect(bands.band).not.toBeNull()
-    expect(bands.band!.inner).toBeGreaterThan(0)
+    expect(bands.band!.inner).toBe(0)
     expect(bands.band!.outer).toBeLessThan(3)
-    expect(bands.band).toEqual({ inner: 0.45, outer: 1.45 })
-    expect(bandLine(bands)).toBe('Rocky worlds likely: inner only')
+    expect(bands.band).toEqual({ inner: 0, outer: 1.45 })
+    expect(bandLine(bands)).toBe('Rocky worlds likely: core and inner')
+  })
+
+  test('a uniform Z 0.03 galaxy is not too metal-poor, since its innermost rocky slot forms there', () => {
+    const solar = ringGalaxy(() => 0.03, MIN_BIN_STARS * 2)
+    const bands = metalBands(solar.source, solar.members, 0, 0, 0)
+    expect(bands?.poor).toBe(false)
+    expect(bands === null ? undefined : bandLine(bands)).not.toBe('Too metal-poor for rocky worlds yet')
+  })
+
+  test('a metal-rich galaxy keeps its rocky band past Z 2', () => {
+    const rich = ringGalaxy(() => 2.5, MIN_BIN_STARS * 2)
+    const bands = metalBands(rich.source, rich.members, 0, 0, 0)
+    expect(bands === null ? undefined : bandLine(bands)).toBe('Rocky worlds likely: everywhere')
   })
 
   test('too few stars give no strip, and a poor galaxy says so', () => {
     expect(metalBands(ringGalaxy(() => 1, 1).source, ringGalaxy(() => 1, 1).members, 0, 0, 0)).toBeNull()
-    const poor = ringGalaxy(() => ROCKY_FULL_Z / 3, MIN_BIN_STARS * 2)
+    const poor = ringGalaxy(() => 0.001, MIN_BIN_STARS * 2)
     const bands = metalBands(poor.source, poor.members, 0, 0, 0)
     expect(bands?.band).toBeNull()
     expect(bands === null ? undefined : bandLine(bands)).toBe('Too metal-poor for rocky worlds yet')
@@ -136,7 +148,7 @@ describe('the galaxy metals strip and habitable band', () => {
 
   test('the band rule reads the four bins', () => {
     expect(bandOf([1, 0.8, 0.5, 0.3])).toEqual({ inner: 0, outer: 3 })
-    expect(bandOf([3, 1.5, 0.5, 0.06])).toEqual({ inner: 0.55, outer: 2.3 })
+    expect(bandOf([3, 1.5, 0.5, 0.06])).toEqual({ inner: 0, outer: 2.3 })
     expect(bandOf([0.05, 0.03, 0.02, 0.01])).toBeNull()
     expect(bandOf([null, null, null, null])).toBeNull()
   })

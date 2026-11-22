@@ -31,6 +31,7 @@ export interface Galaxy {
   neutronStars: number
   blackHoles: number
   radius: number
+  young?: number
   morph: Morphology
   vOverSigma: number
   oneWay?: number

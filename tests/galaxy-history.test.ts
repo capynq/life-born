@@ -9,7 +9,7 @@ const RUN_S = 16
 const CLOCK: CosmicClock = { time: 5000, epochTime: 3000 }
 
 function row(uid: number, over: Partial<ChronicleRow> = {}): ChronicleRow {
-  return { uid, name: `G${uid}`, stars: 50, mass: 1000, type: 'IRREGULAR', hole: -1, holeState: HOLE_STATE.none, ...over }
+  return { uid, name: `G${uid}`, stars: 50, born: 0, mass: 1000, type: 'IRREGULAR', hole: -1, holeState: HOLE_STATE.none, ...over }
 }
 
 const LIVE = { stars: 60, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, stellarMass: 1e6, planets: 0, habitable: 0, age: 100 }
@@ -49,7 +49,7 @@ describe('galaxy card history', () => {
   test('a starburst row and an awake core read in the feed wording, newest first', () => {
     const chronicle = new GalaxyChronicle()
     chronicle.observe(0, [row(1, { stars: 50, hole: 5, holeState: HOLE_STATE.none })])
-    chronicle.observe(RUN_S, [row(1, { stars: 120, hole: 5, holeState: HOLE_STATE.none })], [], [{ hole: 5, time: RUN_S }])
+    chronicle.observe(RUN_S, [row(1, { stars: 120, born: 70, hole: 5, holeState: HOLE_STATE.none })], [], [{ hole: 5, time: RUN_S }])
     const history = galaxyHistory(chronicle.view(1)!, { time: RUN_S, epochTime: RUN_S })
     expect(history.rows.map((r) => r.text)).toEqual([say('coreAwakens', 'G1').text, say('galaxyBursts', 'G1').text, say('galaxyForms', 'G1').text])
     expect(history.rows[0].time).toBe(formatYearsShort(yearsOf(RUN_S)))

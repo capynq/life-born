@@ -7,6 +7,7 @@ export const GALAXY_LABEL_MAX = 12
 export const LABEL_MIN_RADIUS_PX = 4
 export const LABEL_EDGE_MARGIN_PX = 40
 export const LABEL_FADE_CALLS = 24
+export const LABEL_GRACE_CALLS = 6
 export const LABEL_GAP_PX = 10
 export const LABEL_CLAMP_PX = 14
 const LABEL_MIN_ALPHA = 0.02
@@ -50,7 +51,12 @@ interface Spot {
   y: number
 }
 
-let shownCalls = new Map<number, number>()
+interface Shown {
+  calls: number
+  missed: number
+}
+
+let shownCalls = new Map<number, Shown>()
 let shownSlots = new Map<number, number>()
 
 export function clampY(y: number, view: LabelView): number {
@@ -119,11 +125,11 @@ export function layoutGalaxyLabels(
   }
   const previous = shownCalls
   const previousSlots = shownSlots
-  const next = new Map<number, number>()
+  const next = new Map<number, Shown>()
   const nextSlots = new Map<number, number>()
   const placed: Spot[] = []
   const ordered = [...galaxies].sort(
-    (a, b) => (b.uid === keepUid ? 1 : 0) - (a.uid === keepUid ? 1 : 0) || b.count - a.count || a.uid - b.uid,
+    (a, b) => (b.uid === keepUid ? 1 : 0) - (a.uid === keepUid ? 1 : 0) || b.stars - a.stars || a.uid - b.uid,
   )
   for (const g of ordered) {
     if (out.length >= GALAXY_LABEL_MAX) {
@@ -169,10 +175,15 @@ export function layoutGalaxyLabels(
     }
     placed.push(spot)
     nextSlots.set(g.uid, slot)
-    const calls = Math.min(LABEL_FADE_CALLS, (previous.get(g.uid) ?? 0) + 1)
-    next.set(g.uid, calls)
+    const calls = Math.min(LABEL_FADE_CALLS, (previous.get(g.uid)?.calls ?? 0) + 1)
+    next.set(g.uid, { calls, missed: 0 })
     const ramp = Math.min(1, calls / LABEL_FADE_CALLS)
     out.push({ uid: g.uid, name: g.name, x: spot.x, y: spot.y, radiusPx, alpha: alpha * ramp })
+  }
+  for (const [uid, shown] of previous) {
+    if (!next.has(uid) && shown.missed < LABEL_GRACE_CALLS) {
+      next.set(uid, { calls: shown.calls, missed: shown.missed + 1 })
+    }
   }
   shownCalls = next
   shownSlots = nextSlots

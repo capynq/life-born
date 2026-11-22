@@ -1,4 +1,5 @@
 import { summarize, type GalaxySource, type Summary } from './cluster'
+import { Kind } from '../sim/bodies'
 import { identityOf, type Identity } from './names'
 import { nearestHalo, type HaloHint } from './haloRows'
 import { shapeOf, sizeClassOf } from './morphology'
@@ -67,6 +68,11 @@ export function prune(s: TrackerStore): void {
       s.born.delete(uid)
     }
   }
+  for (const uid of s.firstBirth.keys()) {
+    if (!keep.has(uid)) {
+      s.firstBirth.delete(uid)
+    }
+  }
   for (const uid of s.loud) {
     if (!keep.has(uid)) {
       s.loud.delete(uid)
@@ -106,6 +112,7 @@ export function galaxyOf(c: Candidate, uid: number, name: string, tag: string): 
     spiralNoise: c.shape.spiralNoise,
     axisRatio: c.shape.axisRatio,
     size: sizeClassOf(c.ids.length),
+    young: c.young,
   }
 }
 
@@ -130,8 +137,19 @@ export function isMajorJoin(s: TrackerStore, winner: Galaxy, absorbed: Galaxy, t
   )
 }
 
-export function candidateOf(source: GalaxySource, members: number[]): Candidate {
+export function candidateOf(source: GalaxySource, members: number[], span = 0): Candidate {
   const summary = summarize(source, members)
   const shape = shapeOf(source, members, summary.cx, summary.cy, summary.vx, summary.vy)
-  return { ids: summary.ids, members: new Set(summary.ids), summary, shape }
+  let oldest = Number.NEGATIVE_INFINITY
+  let young = 0
+  for (const i of members) {
+    if (source.kind[i] !== Kind.Star) {
+      continue
+    }
+    oldest = Math.max(oldest, source.age[i])
+    if (source.age[i] <= span) {
+      young++
+    }
+  }
+  return { ids: summary.ids, members: new Set(summary.ids), summary, shape, oldest, young }
 }

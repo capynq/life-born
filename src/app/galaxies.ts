@@ -271,6 +271,9 @@ export class GalaxyWatch {
       sel.members = tracked.members
     }
     this.current = frame && tracked !== undefined ? this.measure.measure(frame, tracked.members, this.live) : null
+    if (this.current !== null && frame && tracked !== undefined) {
+      this.current.age = this.tracker.ageOf(tracked.uid, frame.time) ?? this.current.age
+    }
     if (frame) {
       this.metals.update(frame, this.current === null ? undefined : tracked?.uid, tracked?.members ?? EMPTY_MEMBERS, this.current?.x ?? 0, this.current?.y ?? 0)
     }
@@ -305,9 +308,9 @@ export class GalaxyWatch {
     if (row !== undefined) {
       const mass = row.centralHoleId < 0 ? undefined : this.deps.port.blackHoleMass(row.centralHoleId)
       const full = row.centralHoleId >= 0 && this.deps.port.holeState(row.centralHoleId) === HOLE_CAPPED
-      return mass === undefined ? undefined : { mass, stellarMass: row.stellarMass, full: full ? this.deps.bhRule : false }
+      return mass === undefined ? undefined : { mass, stellarMass: live.stellarMass, full: full ? this.deps.bhRule : false }
     }
-    return centralHoleFacts(frame, galaxy, live.nonHoleMass, this.deps.bhRule)
+    return centralHoleFacts(frame, galaxy, live.stellarMass, this.deps.bhRule)
   }
 
   historyOf(uid: number, clock: CosmicClock): GalaxyHistory | undefined {
@@ -316,7 +319,8 @@ export class GalaxyWatch {
       return key.value
     }
     const view = this.chronicle.view(uid)
-    const value = view === undefined ? undefined : galaxyHistory(view, clock)
+    const built = view === undefined ? undefined : galaxyHistory(view, clock)
+    const value = built !== undefined && view?.type !== this.tracker.find(uid)?.morph ? { ...built, since: undefined, sinceAge: undefined } : built
     this.historyKey = { uid, rev: this.chronicleRev, epoch: clock.epochTime, value }
     return value
   }

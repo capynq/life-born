@@ -9,7 +9,7 @@ import type { KeyValueStorage } from '../src/ui/onboarding'
 const RUN_S = 16
 
 function row(uid: number, over: Partial<ChronicleRow> = {}): ChronicleRow {
-  return { uid, name: `G${uid}`, stars: 50, mass: 1000, type: 'IRREGULAR', hole: -1, holeState: HOLE_STATE.none, ...over }
+  return { uid, name: `G${uid}`, stars: 50, born: 0, mass: 1000, type: 'IRREGULAR', hole: -1, holeState: HOLE_STATE.none, ...over }
 }
 
 function world(): FeedWorld {

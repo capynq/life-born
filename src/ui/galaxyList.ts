@@ -70,7 +70,7 @@ export class GalaxyList implements FloatingPanel {
     if (!this.open) {
       return
     }
-    const signature = rows.map((r) => `${r.uid}:${r.stars}:${r.here ? 1 : 0}`).join(',')
+    const signature = rows.map((r) => `${r.uid}:${r.stars}:${r.type}:${r.here ? 1 : 0}`).join(',')
     if (signature === this.signature) {
       return
     }
