@@ -61,6 +61,15 @@ export function relZ(region: Region, index: number, ledger: MetalLedger | null, 
   return bodies.mass[index] > 0 ? bodies.metal[index] / bodies.mass[index] / METALS.solar : 0
 }
 
+/* Z/Z☉ a star is born with, for the starBorn event: -1 when the tracer is off. */
+export function birthZ(region: Region, index: number): number {
+  if (!metalsOn(region)) {
+    return -1
+  }
+  const { bodies } = region
+  return bodies.mass[index] > 0 ? bodies.metal[index] / bodies.mass[index] / METALS.solar : 0
+}
+
 export function madeTotal(ledger: MetalLedger): number {
   return ledger.made.prompt + ledger.made.cc + ledger.made.agb + ledger.made.ia
 }

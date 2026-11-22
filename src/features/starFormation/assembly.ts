@@ -5,6 +5,7 @@ import { CellGrid, membersWithin } from '../../sim/neighbors'
 import { toNearestImage } from '../../sim/period'
 import { hash32 } from '../../sim/rng'
 import { nodeKey } from '../gasGrid'
+import { birthZ } from '../metals'
 import { noteAssembledStar, noteBirth, type BirthPath } from '../starLedger'
 import { setFuel } from '../stellarFuel'
 
@@ -135,6 +136,6 @@ export function applyAssemblies(region: Region, assemblies: Assembly[], path: Bi
     setFuel(region, id, 0)
     noteAssembledStar(region, assembly.ids.length, assembly.mass)
     noteBirth(region, path, assembly.mass, assembly.x, assembly.y)
-    region.events.emit('starBorn', { id, x: assembly.x, y: assembly.y, mass: assembly.mass })
+    region.events.emit('starBorn', { id, x: assembly.x, y: assembly.y, mass: assembly.mass, z: birthZ(region, bodies.indexOf(id)) })
   }
 }

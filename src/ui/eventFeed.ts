@@ -171,6 +171,7 @@ export class EventFeed {
 
   pushRecords(records: readonly FeedRecord[], saved: (record: FeedRecord) => boolean = () => false): PinnedRecord[] {
     const pinned = pushRecordsTo(this.log, this.world, records, saved)
+    this.metalFirsts.noteBirths(records, this.world)
     if (records.length > 0) {
       this.dirty = true
     }

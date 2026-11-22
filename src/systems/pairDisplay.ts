@@ -30,6 +30,11 @@ export function stageOfCode(code: number): PairStageLabel {
   return STAGE_BY_CODE[code] ?? 'pair'
 }
 
+/* The living star whose fuel the pair body carries: A until it dies, then B. */
+export function primaryMassOf(pair: PairDisplay): number {
+  return pair.stage === 'wdStar' || pair.stage === 'accreting' ? pair.mB : pair.mA
+}
+
 export function equivalentMass(lum: number): number {
   return GAME_MASS_PER_SUN * Math.pow(lum, 1 / LUM_EXPONENT)
 }

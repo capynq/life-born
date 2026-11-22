@@ -178,7 +178,7 @@ describe('actionForKey', () => {
 })
 
 describe('ToastPolicy', () => {
-  const starBorn = (id: number): SimEvent => ({ type: 'starBorn', time: 0, id, x: 0, y: 0, mass: 12 })
+  const starBorn = (id: number): SimEvent => ({ type: 'starBorn', time: 0, id, x: 0, y: 0, mass: 12, z: 1 })
   const capGrew = (cap: number): SimEvent => ({ type: 'capGrew', time: 0, cap, previous: cap - 1 })
   const collision = (remnantKind: number): SimEvent => ({
     type: 'starCollision',

@@ -4,12 +4,12 @@ import { kindName, solarMassText } from './describe'
 
 const SOLAR_MASS_HOVER: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar])
 
-export function hoverTextOf(kind: number, mass: number, flags = 0): string {
+export function hoverTextOf(kind: number, mass: number, flags = 0, progenitor = 0): string {
   const name = kindName(kind, flags)
   if (!SOLAR_MASS_HOVER.has(kind)) {
     return name
   }
-  return `${name} · ${solarMassText(kind, mass)}`
+  return `${name} · ${solarMassText(kind, mass, progenitor)}`
 }
 
 export const TOOLTIP_OFFSET_PX = 12

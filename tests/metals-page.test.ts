@@ -12,6 +12,7 @@ import { bandLine, formatZ, galaxyMetalLines, metalsLine, metalsTip } from '../s
 import { ghzRingOf } from '../src/render/ghzRing'
 import { FeedLog } from '../src/ui/feedLog'
 import { MetalFirsts, type MetalFrame } from '../src/ui/metalFirsts'
+import type { FeedRecord } from '../src/worker/feed'
 import { allocateFrame, fillFrame } from '../src/worker/frameData'
 import { createGameRegion, openSimHost } from '../src/worker/simHost'
 
@@ -45,6 +46,9 @@ describe('the star card metals line', () => {
     expect(metalsLine(2.5)).toBe('METALS 2.5× SUN')
     expect(metalsTip(2.5)).toBe("Metals as a multiple of the Sun's · metal-rich · [Fe/H] +0.40")
     expect(metalsLine(0)).toBe('METALS NEARLY NONE')
+    expect(metalsLine(0.42, true)).toBe('METALS 0.42× SUN · AT BIRTH')
+    expect(metalsLine(0, true)).toBe('METALS NEARLY NONE · AT BIRTH')
+    expect(metalsLine(-1, true)).toBeUndefined()
     expect(metalsTip(0)).toBe("Born with less than 0.001 of the Sun's metals · pristine")
     expect(metalsLine(-1)).toBeUndefined()
     expect(metalsTip(-1)).toBeUndefined()
@@ -225,22 +229,43 @@ function richFrame(z: number): MetalFrame {
   return { time: 100, count: 2, id: new Uint32Array([5, 6]), kind: new Uint8Array([Kind.Dust, Kind.Star]), x: new Float64Array([0, 1]), y: new Float64Array([0, 2]), z: new Float32Array([3, z]), sysForming: new Uint16Array([0, 0xff00]) }
 }
 
+function born(id: number, z: number, time: number): FeedRecord {
+  return { type: 'starBorn', time, subjectId: id, otherId: -1, x: 1, y: 2, value: 12, extra: { z } }
+}
+
 describe('the first metal-rich star', () => {
   const world = { designation: (id: number) => `Star ${id}`, planetName: (id: number, k: number) => `Star ${id} ${k}` }
 
   test('the Story gets one pinned first, and a resumed log does not get a second', () => {
     const log = new FeedLog()
     const firsts = new MetalFirsts(log)
-    expect(firsts.observe(richFrame(1.5), 0, world, 7)).toBe(false)
-    expect(firsts.observe(richFrame(2.4), 2000, world, 7)).toBe(true)
+    expect(firsts.noteBirths([born(5, 1.5, 10)], world)).toBe(false)
+    expect(firsts.noteBirths([born(6, 2.4, 20)], world)).toBe(true)
     const pinned = log.entries.filter((e) => e.pin === 'metalRich')
     expect(pinned).toHaveLength(1)
     expect(pinned[0].pinned).toBe(true)
     expect(pinned[0].text).toBe('The first metal-rich star · Star 6')
-    expect(firsts.observe(richFrame(3), 4000, world, 7)).toBe(false)
+    expect(firsts.noteBirths([born(7, 3, 30)], world)).toBe(false)
     const resumed = new FeedLog()
     resumed.importState(log.exportState())
-    expect(new MetalFirsts(resumed).observe(richFrame(3), 0, world, 7)).toBe(false)
+    expect(new MetalFirsts(resumed).noteBirths([born(8, 3, 40)], world)).toBe(false)
     expect(resumed.entries.filter((e) => e.pin === 'metalRich')).toHaveLength(1)
+  })
+
+  test('the first one is the earliest born, with its birth time, however late the page sees the batch', () => {
+    const log = new FeedLog()
+    const firsts = new MetalFirsts(log)
+    expect(firsts.noteBirths([born(9, 0.5, 11), born(4, 2.2, 12), born(2, 5, 13), born(8, 1, 14)], world)).toBe(true)
+    const entry = log.entries.find((e) => e.pin === 'metalRich')
+    expect(entry?.text).toBe('The first metal-rich star · Star 4')
+    expect(entry?.time).toBe(12)
+  })
+
+  test('a birth without a known metallicity never counts, and the frame scan no longer names a star', () => {
+    const log = new FeedLog()
+    const firsts = new MetalFirsts(log)
+    expect(firsts.noteBirths([born(3, -1, 5), { ...born(3, 4, 6), extra: undefined }], world)).toBe(false)
+    expect(firsts.observe(richFrame(9), 0, world, 7)).toBe(false)
+    expect(log.entries.filter((e) => e.pin === 'metalRich')).toHaveLength(0)
   })
 })

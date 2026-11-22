@@ -138,7 +138,7 @@ export class InfoCard {
     if (lines) {
       this.showNaming(lines)
       setOptionalLine(this.dom.kind, lines.kind)
-      setText(this.dom.mass, lines.mass)
+      setOptionalLine(this.dom.mass, lines.mass)
       setText(this.dom.age, lines.age)
       setOptionalLine(this.dom.stage, lines.stage)
       setOptionalLine(this.dom.life, lines.life)

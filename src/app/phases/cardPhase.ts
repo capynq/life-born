@@ -2,7 +2,7 @@ import { morphLabel } from '../../galaxies/morphology'
 import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
 import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCount, hostCut, hostForming, hostMask, hostSystemId, presentPlanets, starSystemSeed, visibleSpec } from '../../systems'
-import { pairAt } from '../../systems/pairDisplay'
+import { pairAt, primaryMassOf } from '../../systems/pairDisplay'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { starLook } from '../../ui/starPortrait'
@@ -123,7 +123,7 @@ export class CardPhase {
         const cause = rogueCauses.get(sysId, frame.rogueIdx[index])?.cause ?? 'ejected'
         card.show(
           rogueCardLines(
-            frame.mass[index],
+            host.planets.find((p) => p.index === frame.rogueIdx[index])?.massEarth,
             frame.age[index],
             origin,
             frame.rogueIdx[index],
@@ -138,6 +138,7 @@ export class CardPhase {
         const strip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut)
         const states = strip === undefined ? [] : visible.planets.map((p) => lookup.worldStateOf(p, frame, index))
         const heart = frame.kind[index] === Kind.BlackHole ? galaxyWatch.heartTitle(frame.id[index]) : null
+        const pair = pairAt(params.seed, frame, index, frame.id[index])
         const lines = cardLines(
           frame.kind[index],
           frame.mass[index],
@@ -145,6 +146,7 @@ export class CardPhase {
           frame.age[index],
           frame.life[index],
           naming.namingOf(frame.id[index], frame.kind[index], host.designation),
+          { progenitor: frame.progenitor[index], lifeMass: pair === null ? undefined : primaryMassOf(pair), pair: pair !== null },
         )
         if (frame.kind[index] === Kind.BlackHole) {
           lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart.toUpperCase()}`
@@ -153,6 +155,9 @@ export class CardPhase {
         if (frame.kind[index] === Kind.Star) {
           lines.metals = metalsLine(frame.z[index])
           lines.metalsTip = metalsTip(frame.z[index])
+        } else if (frame.kind[index] === Kind.WhiteDwarf || frame.kind[index] === Kind.NeutronStar) {
+          lines.metals = metalsLine(frame.z[index], true)
+          lines.metalsTip = metalsTip(frame.z[index])
         }
         if (shown !== null) {
           lines.barren = barrenLine(frame.z[index], host.planets, frame.sysBarren[index])
@@ -160,11 +165,10 @@ export class CardPhase {
         if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
           lines.kind = 'WHITE DWARF · FROZEN WORLDS'
         }
-        const pair = pairAt(params.seed, frame, index, frame.id[index])
         if (pair !== null) {
           lines.kind = pairCardLine(pair)
         }
-        const turning = rotationNow(frame.kind[index], pair === null ? frame.mass[index] : pair.mA, frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index])
+        const turning = rotationNow(frame.kind[index], pair === null ? frame.mass[index] : primaryMassOf(pair), frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index])
         lines.spin = selfCardLine(frame.kind[index], turning, frame.feed[index], frame.holeJet[index] === 1)
         if (shown === null && frame.sysId[index] >= 0) {
           lines.kind = 'PLANETS LOST IN THE COLLAPSE'

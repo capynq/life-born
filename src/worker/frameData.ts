@@ -42,6 +42,7 @@ type FrameArrays = Pick<
   | 'rotAge'
   | 'feed'
   | 'holeJet'
+  | 'progenitor'
 >
 
 export function nextPowerOfTwo(n: number): number {
@@ -81,6 +82,7 @@ export function allocateArrays(capacity: number): FrameArrays {
     rotAge: new Float32Array(capacity),
     feed: new Float32Array(capacity),
     holeJet: new Uint8Array(capacity),
+    progenitor: new Float32Array(capacity),
   }
 }
 
@@ -139,6 +141,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
     }
   }
   frame.flags.set(bodies.flags.subarray(0, n))
+  frame.progenitor.set(bodies.progenitor.subarray(0, n))
   frame.age.set(bodies.age.subarray(0, n))
   let dust = 0
   const ledger = metalsOn(region) ? metalLedger(region) : null
@@ -152,7 +155,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
     frame.sysMask[i] = record === undefined ? 0 : record.mask
     frame.sysCut[i] = record === undefined ? 0 : record.cut
     frame.sysForming[i] = record === undefined ? 0 : formingBits(region, record)
-    frame.z[i] = record?.bornZ ?? relZ(region, i, ledger, frame.kind[i] === Kind.Star)
+    frame.z[i] = record?.bornZ ?? relZ(region, i, ledger, frame.kind[i] === Kind.Star || frame.kind[i] === Kind.WhiteDwarf || frame.kind[i] === Kind.NeutronStar)
     frame.sysBarren[i] = record === undefined ? 0 : (record.barren ?? 0) & 0xff
     frame.rogueIdx[i] = record === undefined ? NO_ROGUE : record.rogueIdx
   }

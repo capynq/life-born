@@ -37,13 +37,13 @@ describe('feed records', () => {
   test('only whitelisted events are mapped, in order', () => {
     const events: SimEvent[] = [
       { type: 'bang', time: 0, count: 400 },
-      { type: 'starBorn', time: 1, id: 7, x: 2, y: 3, mass: 12 },
+      { type: 'starBorn', time: 1, id: 7, x: 2, y: 3, mass: 12, z: 1 },
       { type: 'capGrew', time: 2, cap: 420, previous: 400 },
       { type: 'inflationEnd', time: 3 },
     ]
     const records = toFeedRecords(events, new Map())
     expect(records.map((r) => r.type)).toEqual(['starBorn', 'capGrew'])
-    expect(records[0]).toEqual({ type: 'starBorn', time: 1, subjectId: 7, otherId: -1, x: 2, y: 3, value: 12 })
+    expect(records[0]).toEqual({ type: 'starBorn', time: 1, subjectId: 7, otherId: -1, x: 2, y: 3, value: 12, extra: { z: 1 } })
     expect(records[1]).toEqual({ type: 'capGrew', time: 2, subjectId: -1, otherId: -1, x: 0, y: 0, value: 420, extra: { previous: 400 } })
   })
 

@@ -59,6 +59,8 @@ export interface FrameData {
   rotAge: Float32Array
   feed: Float32Array
   holeJet: Uint8Array
+  /* A white dwarf's or neutron star's progenitor mass in game units, 0 when it is not known. */
+  progenitor: Float32Array
   halos: Float32Array
   events: FeedRecord[]
 }
@@ -136,6 +138,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.rotAge,
     frame.feed,
     frame.holeJet,
+    frame.progenitor,
     frame.halos,
   ]
   const buffers = new Set<ArrayBuffer>()

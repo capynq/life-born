@@ -1,6 +1,7 @@
 import type { Region } from '../engine/region'
 import { Kind } from '../sim/bodies'
 import type { Regime } from '../systems/binary'
+import { addBirthMass, emptyBirthMassHist, type BirthMassHist } from './birthMasses'
 
 export type BirthPath = 'pairs' | 'accretion' | 'sweep' | 'grid' | 'jeans' | 'remnant' | 'disc'
 export type DeathEnd = 'whiteDwarf' | 'neutronStar' | 'blackHole'
@@ -64,7 +65,9 @@ export interface StarLedger {
   reignitions: number
   deathSites: DeathSite[]
   births: BirthCounts
-  birthMasses: number[]
+  birthMassHist?: BirthMassHist
+  /* Only in a save from before the histogram: folded into birthMassHist the first time it is read. */
+  birthMasses?: number[]
   remnantRemovals: RemnantRemovals
   remnantRemovalAges: number[]
   starExits: StarExitRecord[]
@@ -140,12 +143,24 @@ export function starLedger(region: Region): StarLedger {
     reignitions: 0,
     deathSites: [],
     births: { pairs: 0, accretion: 0, sweep: 0, grid: 0, jeans: 0, remnant: 0 },
-    birthMasses: [],
     remnantRemovals: { star: 0, blackHole: 0, remnant: 0, other: 0 },
     remnantRemovalAges: [],
     starExits: [],
     impactFeed: { comet: { count: 0, mass: 0 }, planet: { count: 0, mass: 0 }, rockyDust: { count: 0, mass: 0 } },
   }))
+}
+
+export function birthMassHistOf(ledger: StarLedger): BirthMassHist {
+  if (ledger.birthMassHist === undefined) {
+    ledger.birthMassHist = emptyBirthMassHist()
+  }
+  if (ledger.birthMasses !== undefined) {
+    for (const mass of ledger.birthMasses) {
+      addBirthMass(ledger.birthMassHist, mass)
+    }
+    delete ledger.birthMasses
+  }
+  return ledger.birthMassHist
 }
 
 export function binaryCounters(region: Region): BinaryCounters {
@@ -312,7 +327,7 @@ function pruneDeathSites(ledger: StarLedger, now: number): void {
 export function noteBirth(region: Region, path: BirthPath, mass: number, x: number, y: number): void {
   const ledger = starLedger(region)
   ledger.births[path] = (ledger.births[path] ?? 0) + 1
-  ledger.birthMasses.push(mass)
+  addBirthMass(birthMassHistOf(ledger), mass)
   if (ledger.deathSites.length === 0) {
     return
   }

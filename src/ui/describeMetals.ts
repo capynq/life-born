@@ -27,11 +27,12 @@ export function formatFeh(z: number): string {
 }
 
 /* The star card line, in plain words: the star's metals as a multiple of the Sun's, or nothing when they are not known. */
-export function metalsLine(z: number): string | undefined {
+export function metalsLine(z: number, atBirth = false): string | undefined {
   if (!knownZ(z)) {
     return undefined
   }
-  return z < TRACE_Z ? 'METALS NEARLY NONE' : `METALS ${formatZ(z)}× SUN`
+  const tail = atBirth ? ' · AT BIRTH' : ''
+  return z < TRACE_Z ? `METALS NEARLY NONE${tail}` : `METALS ${formatZ(z)}× SUN${tail}`
 }
 
 /* The hover note under the metals line, where the exact terms live: the tier and [Fe/H]. */

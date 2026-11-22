@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { serialize } from 'node:v8'
-import { bodyStateHash } from '../src/sim/stateHash'
+import { bodyStateHash, fullStateHash } from '../src/sim/stateHash'
 import type { ResumeState, WorkerSave } from '../src/worker/protocol'
 import { SimHost, startTickLoop } from '../src/worker/simHost'
 import { configUniverseDefaults, optionsFromSearch } from '../src/save/boot'
@@ -69,6 +69,28 @@ describe('resume is exact', () => {
     expect(resumed.region.steps).toBe(SAVE_STEP)
     runTo(resumed, RESUME_STEP)
     expect(bodyStateHash(resumed.region.bodies)).toBe(expected)
+  }, TIMEOUT)
+
+  test('every saved column comes back exactly, the metal, rot, rotAge and progenitor columns included', () => {
+    const straight = bangedHost()
+    runTo(straight, RESUME_STEP)
+    const expected = fullStateHash(straight.region.bodies)
+
+    const live = bangedHost()
+    runTo(live, SAVE_STEP)
+    const save = live.takeSave(0)
+    const resumed = resumeFrom(save)
+    runTo(resumed, RESUME_STEP)
+    expect(fullStateHash(resumed.region.bodies)).toBe(expected)
+
+    const lossy = structuredClone(save)
+    for (const column of ['metal', 'rot', 'rotAge', 'progenitor']) {
+      lossy.snapshot.bodies.arrays[column].fill(0)
+    }
+    const dropped = resumeFrom(lossy)
+    runTo(dropped, RESUME_STEP)
+    expect(bodyStateHash(dropped.region.bodies)).toBe(bodyStateHash(straight.region.bodies))
+    expect(fullStateHash(dropped.region.bodies)).not.toBe(expected)
   }, TIMEOUT)
 
   test('the same holds through a structured-clone round trip into a new SimHost', () => {

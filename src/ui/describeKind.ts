@@ -36,7 +36,7 @@ export interface CardNaming {
 export interface CardLines {
   title: string
   kind?: string
-  mass: string
+  mass?: string
   age: string
   stage?: string
   life?: string

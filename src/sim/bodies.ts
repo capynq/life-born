@@ -100,6 +100,8 @@ export class Bodies {
   /* Rotation at a reference: signed rad per real second at body age rotAge; systems/spin.ts derives the rotation now. Unhashed, unlike the unused spin column. */
   rot: Float64Array
   rotAge: Float64Array
+  /* A white dwarf's or neutron star's progenitor: the dying star's game mass, 0 when unknown (a body that is not a remnant, or a save from before the column). Unhashed. */
+  progenitor: Float64Array
 
   private nextId = 1
   private slotKeys = new Uint32Array(MIN_SLOT_TABLE)
@@ -137,6 +139,7 @@ export class Bodies {
     this.metal = new Float64Array(this.capacity)
     this.rot = new Float64Array(this.capacity)
     this.rotAge = new Float64Array(this.capacity)
+    this.progenitor = new Float64Array(this.capacity)
   }
 
   add(init: BodyInit): number {
@@ -174,6 +177,7 @@ export class Bodies {
     this.metal[i] = 0
     this.rot[i] = 0
     this.rotAge[i] = 0
+    this.progenitor[i] = 0
     this.setSlot(id, i)
     this.count = i + 1
     return id
@@ -311,6 +315,7 @@ export class Bodies {
     this.metal = s.arrays.metal ? fit<Float64Array>('metal') : new Float64Array(capacity)
     this.rot = s.arrays.rot ? fit<Float64Array>('rot') : new Float64Array(capacity)
     this.rotAge = s.arrays.rotAge ? fit<Float64Array>('rotAge') : new Float64Array(capacity)
+    this.progenitor = s.arrays.progenitor ? fit<Float64Array>('progenitor') : new Float64Array(capacity)
     this.capacity = capacity
     this.count = s.count
     this.nextId = s.nextId
@@ -425,6 +430,7 @@ export class Bodies {
       ['metal', this.metal],
       ['rot', this.rot],
       ['rotAge', this.rotAge],
+      ['progenitor', this.progenitor],
     ]
   }
 
@@ -463,6 +469,7 @@ export class Bodies {
     this.metal = resize(this.metal)
     this.rot = resize(this.rot)
     this.rotAge = resize(this.rotAge)
+    this.progenitor = resize(this.progenitor)
     this.capacity = newCapacity
   }
 }

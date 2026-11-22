@@ -1,9 +1,9 @@
-import { Kind } from '../sim/bodies'
 import { firstRockyWorld, type StarSource } from '../systems/host'
 import { METAL_RICH_Z } from '../systems/metallicity'
 import { starSubject } from './feedText'
 import type { FeedDraft, FeedWorld, PinKey } from './feedTypes'
 import { say } from './messages'
+import type { FeedRecord } from '../worker/feed'
 
 export const METAL_FIRST_CHECK_MS = 1000
 
@@ -20,27 +20,29 @@ export interface MetalFrame extends StarSource {
   z: ArrayLike<number>
 }
 
-/* Story firsts that come from the metals tracer: the first star born metal-rich and the first rocky world. They go to the Story and the calendar only, never to a toast, and a first already in a resumed log is not told again. */
+/* Story firsts that come from the metals tracer: the first star born metal-rich, read from the birth records in the order the sim emitted them with the birth time, and the first rocky world, read from the frame. They go to the Story and the calendar only, never to a toast, and a first already in a resumed log is not told again. */
 export class MetalFirsts {
   private nextAt = Number.NEGATIVE_INFINITY
 
   constructor(private readonly log: MetalFirstLog) {}
 
   observe(frame: MetalFrame, at: number, world: Pick<FeedWorld, 'designation' | 'planetName'>, rockySeed: number): boolean {
-    const metalDone = this.log.hasPinned('metalRich')
     const rockyDone = this.log.hasPinned('rockyWorld')
-    if (at < this.nextAt || (metalDone && rockyDone)) {
+    if (at < this.nextAt || rockyDone) {
       return false
     }
     this.nextAt = at + METAL_FIRST_CHECK_MS
-    return (!metalDone && this.metalRich(frame, world)) || (!rockyDone && this.rockyWorld(frame, world, rockySeed))
+    return this.rockyWorld(frame, world, rockySeed)
   }
 
-  private metalRich(frame: MetalFrame, world: Pick<FeedWorld, 'designation'>): boolean {
-    for (let i = 0; i < frame.count; i++) {
-      if (frame.kind[i] === Kind.Star && frame.z[i] >= METAL_RICH_Z) {
-        const id = frame.id[i]
-        this.log.push({ tier: 'notable', text: say('firstMetalRich', world.designation(id)).text, time: frame.time, subject: starSubject(id), x: frame.x[i], y: frame.y[i], pin: 'metalRich', source: 'world' })
+  noteBirths(records: readonly FeedRecord[], world: Pick<FeedWorld, 'designation'>): boolean {
+    if (this.log.hasPinned('metalRich')) {
+      return false
+    }
+    for (const r of records) {
+      const z = r.extra?.z
+      if (r.type === 'starBorn' && typeof z === 'number' && z >= METAL_RICH_Z) {
+        this.log.push({ tier: 'notable', text: say('firstMetalRich', world.designation(r.subjectId)).text, time: r.time, subject: starSubject(r.subjectId), x: r.x, y: r.y, pin: 'metalRich', source: 'world' })
         return true
       }
     }

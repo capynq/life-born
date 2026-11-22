@@ -2,7 +2,7 @@ import { STELLAR } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
-import { Flag, Kind, radiusFor } from '../sim/bodies'
+import { Kind, radiusFor } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { emitEjecta } from './dustCap'
 import { noteBinaryCount, noteDeath, noteStarExit, noteStellarHole, type DeathEnd } from './starLedger'
@@ -194,6 +194,7 @@ function collapse(region: Region, id: number): void {
   traceEjecta(region, trace, from, mass - outcome.remnantMass, mass - outcome.remnantMass - launched)
 
   const remnant = bodies.indexOf(remnantId)
+  bodies.progenitor[remnant] = mass
   const leftover = settleEnvelope(region, remnant, ejecta.remnantMass, vx, vy, ejecta.emittedMass, trace)
   if (outcome.kind !== Kind.BlackHole) {
     ventToHalo(region, x, y, leftover, trace?.ej)
@@ -303,6 +304,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
     mass: outcome.remnantMass,
   })
   bodies.seed[bodies.indexOf(remnantId)] = hash32(region.seed, remnantId)
+  bodies.progenitor[bodies.indexOf(remnantId)] = dying
   seedRemnantSpin(region, remnantId, progenitor)
   if (trace !== null) {
     setMetal(region, bodies.indexOf(remnantId), outcome.remnantMass, trace.src)
@@ -316,6 +318,7 @@ function pairSupernova(region: Region, id: number, record: PairRecord, which: 0 
   bodies.radius[index] = radiusFor(Kind.Star, bodies.mass[index])
   if (other === 1) {
     handOverFuel(region, id, record)
+    flagGiant(bodies, index, fuelOf(region, id))
   }
   record.mA = survivor
   record.mB = 0
@@ -414,9 +417,7 @@ function ageComponents(region: Region, index: number, id: number, record: PairRe
   const p = primaryOf(record)
   const fuel = fuelOf(region, id) + dt / lifetimeOf(massAt(record, p))
   setFuel(region, id, fuel)
-  if (fuel >= STELLAR.giantFrom) {
-    bodies.flags[index] |= Flag.Giant
-  }
+  flagGiant(bodies, index, fuel)
   if (fuel >= 1) {
     deaths.push({ id, which: p })
   }
@@ -450,9 +451,7 @@ const ageSystem: System = {
       }
       const fuel = fuelOf(region, id) + dt / lifetimeOf(bodies.mass[i])
       setFuel(region, id, fuel)
-      if (fuel >= STELLAR.giantFrom) {
-        bodies.flags[i] |= Flag.Giant
-      }
+      flagGiant(bodies, i, fuel)
       if (fuel >= 1) {
         dying.push(id)
       }

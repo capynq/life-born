@@ -97,10 +97,12 @@ function collapseToHole(region: Region, index: number): void {
   const vy = bodies.vy[index]
   const mass = bodies.mass[index]
   const metal = bodies.metal[index]
+  const progenitor = bodies.progenitor[index]
   retireSystem(region, id)
   region.removeBody(index)
   const newId = region.addBody({ kind: Kind.BlackHole, x, y, vx, vy, mass })
   region.bodies.metal[region.bodies.indexOf(newId)] = metal
+  region.bodies.progenitor[region.bodies.indexOf(newId)] = progenitor
   region.bodies.seed[region.bodies.indexOf(newId)] = hash32(region.seed, newId)
   noteStellarHole(region, mass)
   region.events.emit('remnantCollapsed', { id, newId, x, y, mass })

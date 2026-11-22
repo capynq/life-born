@@ -1,5 +1,6 @@
 import type { Region } from '../../src/engine/region'
-import { cloneLedger } from '../../src/features/starLedger'
+import { birthMassQuantile, type BirthMassHist } from '../../src/features/birthMasses'
+import { birthMassHistOf, cloneLedger } from '../../src/features/starLedger'
 import { Kind } from '../../src/sim/bodies'
 import { halfMassRadius, spinOf } from '../discSpin'
 import { type Clump, type SeedResult } from './types'
@@ -85,6 +86,10 @@ function quantiles(values: number[]): Quantiles {
   }
 }
 
+function histQuantiles(hist: BirthMassHist): Quantiles {
+  return { n: hist.n, p10: birthMassQuantile(hist, 0.1), p50: birthMassQuantile(hist, 0.5), p90: birthMassQuantile(hist, 0.9), max: hist.n === 0 ? NaN : hist.max }
+}
+
 export function recordJson(r: SeedResult, record: LedgerRecord): Record<string, unknown> {
   const l = record.ledger
   const swallowed = l.blackHoleAbsorbedMass + l.holeSwallowedDustMass + l.holeSwallowedOtherMass
@@ -94,7 +99,7 @@ export function recordJson(r: SeedResult, record: LedgerRecord): Record<string, 
     t: record.t,
     starBornEvents: record.starBorn,
     births: { ...l.births, total: pathSum },
-    birthMass: quantiles(l.birthMasses),
+    birthMass: histQuantiles(birthMassHistOf(l)),
     remnants: {
       created: { whiteDwarf: l.deathWhiteDwarf, neutronStar: l.deathNeutronStar },
       removed: { ...l.remnantRemovals, total: l.remnantRemovalAges.length },

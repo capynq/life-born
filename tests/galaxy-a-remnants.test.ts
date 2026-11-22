@@ -64,6 +64,7 @@ describe('galaxy A: dead stars over their limits', () => {
     const cx = region.period()!.lowX + region.period()!.size / 2
     const cy = region.period()!.lowY + region.period()!.size / 2
     const ns = region.addBody({ kind: Kind.NeutronStar, x: cx, y: cy, mass: 8 })
+    bodies.progenitor[bodies.indexOf(ns)] = 55
     let collapsed: Extract<SimEvent, { type: 'remnantCollapsed' }> | undefined
     region.events.on('remnantCollapsed', (event) => {
       collapsed = event
@@ -78,6 +79,7 @@ describe('galaxy A: dead stars over their limits', () => {
     expect(hole).toBeGreaterThanOrEqual(0)
     expect(bodies.kind[hole]).toBe(Kind.BlackHole)
     expect(bodies.mass[hole]).toBe(collapsed!.mass)
+    expect(bodies.progenitor[hole]).toBe(55)
     expect(collapsed!.mass).toBeGreaterThan(7)
   }, 30_000)
 })

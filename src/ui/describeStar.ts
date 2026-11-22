@@ -1,11 +1,11 @@
 import { Flag, Kind } from '../sim/bodies'
 import { GAME_MASS_PER_SUN } from '../systems/star'
-import { STELLAR } from '../config'
 import { AU_PER_X } from '../systems/constants'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
 import { formatYears, yearsOf } from './timeScale'
 import { formatMagnitude, lifeLabel } from './describeFormat'
+import { massLabel } from './describePlanet'
 import { planetLetter, isGiant, kindName, stageOf, QUIET_NEUTRON_FLAG } from './describeKind'
 import type { CardNaming, CardLines } from './describeKind'
 
@@ -21,16 +21,17 @@ function sunsOf(gameMass: number): string {
 
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
 
-export function solarMassText(kind: number, gameMass: number): string {
+/* A white dwarf or neutron star is named for the star it came from; a remnant whose progenitor is not known (a save from before it was kept) names its own mass. */
+export function solarMassText(kind: number, gameMass: number, progenitor = 0): string {
   if (PROGENITOR_KINDS.has(kind)) {
-    return `${sunsOf(gameMass)} SUN, AS A STAR`
+    return `${sunsOf(progenitor > 0 ? progenitor : gameMass)} SUN, AS A STAR`
   }
   return `${sunsOf(gameMass)} SUN`
 }
 
-function massLine(kind: number, mass: number): string {
+function massLine(kind: number, mass: number, progenitor: number): string {
   if (SOLAR_MASS_KINDS.has(kind)) {
-    return `MASS ${solarMassText(kind, mass)}`
+    return `MASS ${solarMassText(kind, mass, progenitor)}`
   }
   return `MASS ${formatMagnitude(mass)}`
 }
@@ -65,11 +66,18 @@ function noteOf(kind: number, flags: number): string | undefined {
   return undefined
 }
 
-export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, naming?: CardNaming): CardLines {
+/* What a card needs beyond the body's own columns: a remnant's progenitor mass, the mass whose lifetime the star's time left runs on (a pair's primary, not the pair's total), and whether the body is a pair, whose mass row is the sum of both stars. */
+export interface CardSource {
+  progenitor?: number
+  lifeMass?: number
+  pair?: boolean
+}
+
+export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, naming?: CardNaming, source: CardSource = {}): CardLines {
   const isStar = kind === Kind.Star
   const lines: CardLines = {
     title: naming === undefined ? kindName(kind, flags) : naming.name,
-    mass: massLine(kind, mass),
+    mass: massLine(kind, mass, source.progenitor ?? 0) + (source.pair === true ? ' · A + B' : ''),
     age: `AGE ${formatYears(yearsOf(age))}`,
   }
   const stage = stageOf(kind, flags)
@@ -83,7 +91,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
     }
   }
   if (isStar) {
-    lines.life = lifeLabel(isGiant(kind, flags) ? Math.max(life, STELLAR.giantFrom) : life, mass)
+    lines.life = lifeLabel(life, source.lifeMass ?? mass)
   }
   const note = noteOf(kind, flags)
   if (note !== undefined) {
@@ -96,10 +104,11 @@ export function rogueTitleOf(origin: string, rogueIdx: number): string {
   return `Rogue planet · ${origin} ${planetLetter(rogueIdx)}`
 }
 
-export function rogueCardLines(mass: number, age: number, origin: string, rogueIdx: number, cause: string): CardLines {
-  const lines = cardLines(Kind.Planet, mass, Flag.Rogue, age)
+export function rogueCardLines(massEarth: number | undefined, age: number, origin: string, rogueIdx: number, cause: string): CardLines {
+  const lines = cardLines(Kind.Planet, 0, Flag.Rogue, age)
   return {
     ...lines,
+    mass: massEarth === undefined ? undefined : massLabel(massEarth),
     title: rogueTitleOf(origin, rogueIdx),
     kind: `FROM ${origin} · ${cause.toUpperCase()}`,
     remnant: 'Drifting, frozen',

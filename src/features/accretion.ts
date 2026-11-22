@@ -15,12 +15,12 @@ import { noteHoleMerge } from './smbh'
 import { isRockyDust } from './rockyDust'
 import { fuelOf, setFuel } from './stellarFuel'
 import { noteMeal } from './stellarSpin'
-import { noteLost, plainTrace, setMetal, traceEjecta } from './metals'
+import { birthZ, noteLost, plainTrace, setMetal, traceEjecta } from './metals'
 import { captureHost, captureRogues, guardRogues, noteAbsorption, noteStarStarMerger, passRogues, type HostState } from './planetSystems'
 
 declare module '../engine/events' {
   interface EventMap {
-    starBorn: { id: number; x: number; y: number; mass: number }
+    starBorn: { id: number; x: number; y: number; mass: number; z: number }
     blackHoleCapture: { holeId: number; starId: number; x: number; y: number; mass: number } & TidalFields
     compactAbsorbed: { keepId: number; lostId: number; keepKind: number; lostKind: number; x: number; y: number; mass: number }
   }
@@ -209,7 +209,7 @@ export function ignite(region: Region, index: number, path: BirthPath): void {
   bodies.seed[index] = hash32(region.seed, id)
   setFuel(region, id, 0)
   noteBirth(region, path, bodies.mass[index], bodies.x[index], bodies.y[index])
-  region.events.emit('starBorn', { id, x: bodies.x[index], y: bodies.y[index], mass: bodies.mass[index] })
+  region.events.emit('starBorn', { id, x: bodies.x[index], y: bodies.y[index], mass: bodies.mass[index], z: birthZ(region, index) })
 }
 
 const dustPair: InteractionHandler = (region, i, j) => {

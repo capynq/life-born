@@ -56,7 +56,7 @@ export function toFeedRecords(events: readonly SimEvent[], lastJetAt: Map<number
         out.push({ type: 'remnantCollapsed', time: event.time, subjectId: event.newId, otherId: event.id, x: event.x, y: event.y, value: event.mass })
         break
       case 'starBorn':
-        out.push({ type: 'starBorn', time: event.time, subjectId: event.id, otherId: NO_ID, x: event.x, y: event.y, value: event.mass })
+        out.push({ type: 'starBorn', time: event.time, subjectId: event.id, otherId: NO_ID, x: event.x, y: event.y, value: event.mass, extra: { z: event.z } })
         break
       case 'starDied':
         out.push({

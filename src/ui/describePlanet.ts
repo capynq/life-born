@@ -85,7 +85,7 @@ function celsiusText(tempK: number): string {
   return celsius < 0 ? `${MINUS}${-celsius}` : String(celsius)
 }
 
-function massLabel(massEarth: number): string {
+export function massLabel(massEarth: number): string {
   if (massEarth >= JUPITER_LABEL_FROM_EARTHS) {
     return `MASS ${formatSignificant(massEarth)} EARTH · ${formatSignificant(massEarth / JUPITER_IN_EARTHS)} JUPITER`
   }
