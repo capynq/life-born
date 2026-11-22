@@ -33,3 +33,4 @@ Items (severity, recheck verdict, audit id):
 - low, confirmed, L04-9: White dwarf and neutron star masses disagree with the physics they feed (LB-22)
 - low, confirmed, L04-10: Giant swell slows spin 2500x, but the giant is not drawn larger
 - low, confirmed, CARD-9: Metals row missing for white dwarfs, neutron stars and holes
+- low, confirmed, L08-12: First metal-rich star picked by array order at 1 s checks; needs a sim birth event (moved from LB-83)

@@ -27,7 +27,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (48)
+## Backlog (47)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -54,7 +54,6 @@ _None._
 | [LB-49](LB-49-blocked-words-whole-words.md) | Blocked-word filter refuses real names | P2 | S | names | - |
 | [LB-72](LB-72-late-galaxy-a-tree-cost-a-looser-opening-angle-re.md) | Late galaxy A tree cost: a looser opening angle (re-pin) | P2 | M | sim, perf | - |
 | [LB-78](LB-78-a-white-dwarf-pair-s-card-describes-one-main-seque.md) | A white dwarf pair's card describes one main-sequence star | P2 | S | ui | - |
-| [LB-83](LB-83-one-clock-for-every-displayed-time.md) | One clock for every displayed time | P2 | S | ui, clock | - |
 | [LB-84](LB-84-story-and-codex-tell-each-thing-once.md) | Story and Codex tell each thing once | P2 | M | story, codex, ui | - |
 | [LB-85](LB-85-planet-looks-and-variety.md) | Planet looks and variety | P2 | L | render, planets | - |
 | [LB-86](LB-86-wording-units-and-controls.md) | Wording, units and controls | P2 | M | ui, help | - |
@@ -92,7 +91,7 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 29)
+## Done (last 25 of 30)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -103,6 +102,7 @@ _None._
 | [LB-55](LB-55-story-a-burst-row-counts-as-saved-when-one-member.md) | Story: a burst row counts as saved when one member is saved | P3 | S | ui, codex | - |
 | [LB-80](LB-80-camera-arrivals.md) | Camera arrivals: keep what the camera chose in view | P1 | M | camera, ui | - |
 | [LB-96](LB-96-hot-planet-portraits-blink-red-in-the-planet-list.md) | Hot planet portraits blink red in the planet list | P1 | S | ui, planets | - |
+| [LB-83](LB-83-one-clock-for-every-displayed-time.md) | One clock for every displayed time | P2 | S | ui, clock | - |
 | [LB-58](LB-58-story-rows-sort-by-announce-time-but-show-birth-ti.md) | Story rows sort by announce time but show birth time | P3 | S | ui, codex | - |
 | [LB-76](LB-76-pair-supernovae-and-binary-type-ia-skip-galaxy-a-s.md) | Pair supernovae and binary Type Ia skip galaxy A's escaping wind | P2 | S | sim, galaxies | - |
 | [LB-75](LB-75-pair-deaths-deposit-leftover-envelope-without-taki.md) | Pair deaths deposit leftover envelope without taking it off the pair body | P2 | S | sim, binaries | - |
@@ -120,7 +120,6 @@ _None._
 | [LB-70](LB-70-the-system-scene-s-habitable-ring-ignores-star-age.md) | The system scene's habitable ring ignores star age | P1 | S | ui, planets | - |
 | [LB-68](LB-68-planet-and-moon-counts-regenerate-systems-every-se.md) | Planet and moon counts regenerate systems every second, bypassing the memo | P2 | S | perf, planets | - |
 | [LB-1](LB-1-codex-fix-round.md) | Codex: fix the first hand-back | P0 | M | ui, codex | - |
-| [LB-13](LB-13-vanishing-planets-remnants.md) | Planets vanish silently when a remnant collapses or explodes | P1 | S | planets, galaxies, sim | [LB-3](LB-3-galaxy-a-regate.md) |
 
 ## Dropped (1)
 
