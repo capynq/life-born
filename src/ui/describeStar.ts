@@ -21,10 +21,10 @@ function sunsOf(gameMass: number): string {
 
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
 
-/* A white dwarf or neutron star is named for the star it came from; a remnant whose progenitor is not known (a save from before it was kept) names its own mass. */
+/* A remnant with a known progenitor shows that star's mass; one without (an old save) shows its own, never a made-up progenitor. */
 export function solarMassText(kind: number, gameMass: number, progenitor = 0): string {
-  if (PROGENITOR_KINDS.has(kind)) {
-    return `${sunsOf(progenitor > 0 ? progenitor : gameMass)} SUN, AS A STAR`
+  if (PROGENITOR_KINDS.has(kind) && progenitor > 0) {
+    return `${sunsOf(progenitor)} SUN, AS A STAR`
   }
   return `${sunsOf(gameMass)} SUN`
 }

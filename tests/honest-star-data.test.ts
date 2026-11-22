@@ -85,12 +85,12 @@ describe('a remnant remembers its progenitor (CARD-1)', () => {
     expect(older.progenitor[older.indexOf(died.remnantId)]).toBe(0)
   })
 
-  test('the card and the hover name the progenitor, not the remnant; an unknown progenitor keeps today\'s text', () => {
+  test('the card and the hover name the progenitor, not the remnant; an unknown progenitor shows only the remnant mass', () => {
     expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 27 }).mass).toBe('MASS 2.3 SUN, AS A STAR')
     expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 60 }).mass).toBe('MASS 5.0 SUN, AS A STAR')
     expect(hoverTextOf(Kind.WhiteDwarf, 4.2, 0, 27)).toBe('WHITE DWARF · 2.3 SUN, AS A STAR')
-    expect(cardLines(Kind.WhiteDwarf, 4.2).mass).toBe('MASS 0.35 SUN, AS A STAR')
-    expect(hoverTextOf(Kind.WhiteDwarf, 4.2)).toBe('WHITE DWARF · 0.35 SUN, AS A STAR')
+    expect(cardLines(Kind.WhiteDwarf, 4.2).mass).toBe('MASS 0.35 SUN')
+    expect(hoverTextOf(Kind.WhiteDwarf, 4.2)).toBe('WHITE DWARF · 0.35 SUN')
   })
 })
 
