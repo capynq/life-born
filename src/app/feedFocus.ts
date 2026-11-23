@@ -56,7 +56,7 @@ export class FeedFocus {
       }
     }
     selector.selectStar(host)
-    if (subject.kind === 'rogue') {
+    if (subject.kind === 'rogue' || selector.starIndex() < 0) {
       cam.back.rememberOnce()
       cam.flyToSelection()
       return

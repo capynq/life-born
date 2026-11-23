@@ -135,7 +135,7 @@ describe('remnantsLine', () => {
 describe('ToastPolicy stellar messages', () => {
   test('the first supernova toasts with the pulsar it leaves', () => {
     const policy = new ToastPolicy()
-    expect(policy.onEvent(died('neutronStar', true), 0)).toEqual([say('supernova'), say('pulsar')])
+    expect(policy.onEvent(died('neutronStar', true), 0)).toEqual([say('supernova'), { ...say('pulsar'), where: { subject: { kind: 'star', id: 2 }, x: 0, y: 0, time: 0 } }])
     expect(policy.onEvent(died('neutronStar', true), 100)).toEqual([])
   })
 

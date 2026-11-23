@@ -153,7 +153,8 @@ export class ToastPolicy {
     if (e.end === 'whiteDwarf') {
       messages.push(...this.once('whiteDwarf', say('whiteDwarf')))
     } else if (e.end === 'neutronStar') {
-      messages.push(...this.once('pulsar', say('pulsar')))
+      const where: FocusTarget = { subject: { kind: 'star', id: e.remnantId }, x: e.x, y: e.y, time: e.time }
+      messages.push(...this.once('pulsar', { ...say('pulsar'), where }))
     } else if (e.end === 'blackHole') {
       messages.push(...this.once('stellarBlackHole', say('stellarBlackHole')))
     }
