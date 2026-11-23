@@ -51,7 +51,7 @@ export class Opening {
     this.skip = this.skipOffer()
     this.director = new FateDirector(deps.fate)
     this.end = new FateEndLatch()
-    this.finale = new FinaleController(deps.fate, deps.port, new FateClock(deps.clock))
+    this.finale = new FinaleController(deps.fate, deps.port, new FateClock(deps.clock, deps.ui))
     this.pacer = new MessagePacer((messages) => {
       deps.port.toast(messages)
     })

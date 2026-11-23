@@ -2020,6 +2020,22 @@
   font-size: var(--fs-xs);
 }
 
+.fate-countdown {
+  position: absolute;
+  z-index: var(--z-hint);
+  left: 50%;
+  top: var(--gutter);
+  transform: translateX(-50%);
+  padding: calc(6px * var(--ui-scale)) calc(14px * var(--ui-scale));
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: var(--fs-xl);
+  letter-spacing: 0.06em;
+  color: var(--ink-strong);
+  background: var(--panel-bg);
+  border: 2px solid var(--border);
+}
+
 .codex-dock {
   position: absolute;
   z-index: var(--z-popover);

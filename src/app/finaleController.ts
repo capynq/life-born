@@ -2,7 +2,7 @@ import type { Fate } from '../features/fate'
 import type { StreakLook, StreakStats } from '../render/finaleLook'
 import type { FrameData } from '../worker/protocol'
 import type { FateClock } from '../ui/fateClock'
-import { RateMeter, countdownLine } from './fateCountdown'
+import { FateCountdown, RateMeter } from './fateCountdown'
 import { FINALE_IDLE_S, crawlCap, finaleStart, grade, inFinale, streaksOn, type FinaleGrade, type Rgb } from './finaleTiming'
 
 export interface FinalePort {
@@ -38,6 +38,7 @@ export interface FinaleStep {
 
 export class FinaleController {
   readonly meter = new RateMeter()
+  private readonly countdown = new FateCountdown()
   private t = 0
   private framed = false
   private halted = false
@@ -71,7 +72,7 @@ export class FinaleController {
     this.ended = s.ended
     this.meter.observe(s.at, s.t)
     this.active = !s.ended && inFinale(this.fate, s.t)
-    this.clock.show(countdownLine(this.fate, s.t, this.meter.rate(), s.ended))
+    this.clock.show(this.countdown.read(this.fate, s.t, this.meter.rate(), s.ended, s.at))
     if (s.ended) {
       if (!this.halted) {
         this.remember(this.port.rate())
