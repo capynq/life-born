@@ -23,6 +23,7 @@ export const GLOW_GAIN = 0.8
 export const GLOW_MASS_REF = 200
 export const GLOW_MIN_SIGMA_PX = 1.5
 export const GLOW_RADIUS_SCALE = 0.5
+const FAR_HALO_KEEP = 0.3
 const GLOW_CUTOFF_SIGMA = 2
 const GLOW_DOT_MAX_SIGMA = 40
 const WARM_WHITE: readonly number[] = [1, 0.92, 0.8]
@@ -110,7 +111,7 @@ export function drawBodies(
     if (hiddenId !== undefined && view.id !== undefined && view.id[i] === hiddenId) {
       continue
     }
-    const lod = starAlpha < 1 && (kind !== Kind.Star || !isBrightStar(view, i)) ? starAlpha : 1
+    const lod = starAlpha < 1 && kind !== Kind.Star ? starAlpha : 1
     if (lod <= 0) {
       continue
     }
@@ -123,7 +124,8 @@ export function drawBodies(
     switch (kind) {
       case Kind.Star: {
         const starId = view.id ? view.id[i] : i
-        const dim = (focusDimFor(starId, focusStarId) === 1 ? 1 : starDim) * lod
+        const dim = focusDimFor(starId, focusStarId) === 1 ? 1 : starDim
+        const farMix = starAlpha < 1 && !isBrightStar(view, i) ? 1 - starAlpha : 0
         const pair = pairAt(worldSeed, view, i, starId)
         if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
           drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim, grow)
@@ -132,9 +134,9 @@ export function drawBodies(
         } else if (view.flags && view.flags[i] & Flag.Giant) {
           drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim, grow)
         } else {
-          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim, view.mass ? view.mass[i] : ACCRETION.starMass, grow)
+          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim, view.mass ? view.mass[i] : ACCRETION.starMass, grow, dim * (1 - farMix * (1 - FAR_HALO_KEEP)), farMix)
         }
-        if (lod >= 1 && state.tint?.has(starId)) {
+        if (farMix === 0 && state.tint?.has(starId)) {
           tintMarks.push(Math.floor(sx), Math.floor(sy))
         }
         break

@@ -116,7 +116,7 @@ describe('zoom LOD', () => {
     expect(checksum >>> 0).toBe(NEAR_CHECKSUM)
   })
 
-  test('far zoom draws galaxy glows, not star sprites', () => {
+  test('far zoom draws galaxy glows and keeps the stars as real points of light', () => {
     const galaxies = [galaxyAt(0, 0, 150, 300, 3000)]
     const far = cameraAt(new Camera().minZoom, ART_W, ART_H)
     const state = { epoch: 'cosmos' as const, time: 0, realTime: 0.7, showDarkMatter: false, galaxies }
@@ -127,7 +127,7 @@ describe('zoom LOD', () => {
 
     expect(farZoomOf(galaxies)).toBeGreaterThan(0)
     expect(starLodAlpha(far.zoom, farZoomOf(galaxies))).toBe(0)
-    expect(Buffer.from(withStars.fb.pixels).equals(Buffer.from(glowOnly.fb.pixels))).toBe(true)
+    expect(Buffer.from(withStars.fb.pixels).equals(Buffer.from(glowOnly.fb.pixels))).toBe(false)
     expect(withStars.clouds.active).toBe(true)
     let peak = 0
     for (let i = 3; i < withStars.clouds.rgba.length; i += 4) {

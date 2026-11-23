@@ -20,6 +20,7 @@ const STAR_POINT_CORE_PX = 1.25
 const TWINKLE_HALO_GAIN = 0.15
 const TWINKLE_CROSS_START = 0.9
 const TWINKLE_CROSS_MIN_CORE = 3
+const FAR_TONE_FLOOR = 0.34
 const GIANT_SCALE = 2.5
 const GIANT_PULSE_PERIOD = 5
 const GIANT_PULSE_SPREAD = 0.3
@@ -125,6 +126,7 @@ function drawStarCore(fb: Framebuffer, sx: number, sy: number, core: number, col
   rampCircle(fb, sx, sy, core, [colour], 0, dim)
 }
 
+/* `haloDim` and `lift` serve the wide view: a star there keeps its point at full strength, its halo thinned to `haloDim`, and a faint (red) star lifted toward orange by `lift` so an old galaxy's core still reads as star light. */
 export function drawStar(
   fb: Framebuffer,
   sx: number,
@@ -136,10 +138,13 @@ export function drawStar(
   dim = 1,
   haloMass = mass,
   grow = 1,
+  haloDim = dim,
+  lift = 0,
 ): void {
   const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
-  const colour = snappedStarIndex(starTone(mass))
+  const tone = starTone(mass)
+  const colour = snappedStarIndex(tone + Math.max(0, FAR_TONE_FLOOR - tone) * lift)
   drawStarCore(fb, sx, sy, core * grow, colour, dim)
   emitDisc(
     fb,
@@ -147,7 +152,7 @@ export function drawStar(
     sy,
     HALO_BASE + HALO_PER_PIXEL * core,
     colour,
-    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * dim * (1 + TWINKLE_HALO_GAIN * wave),
+    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * haloDim * (1 + TWINKLE_HALO_GAIN * wave),
   )
   if (core >= TWINKLE_CROSS_MIN_CORE && dim >= 1) {
     const arm = Math.round((1 + core) * smoothstep(TWINKLE_CROSS_START, 1, wave))

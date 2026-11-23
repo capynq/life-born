@@ -208,7 +208,7 @@ describe('cosmos render and camera', () => {
       stellarMass: 3000, stars: 8, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, radius: 120, morph: 'DISC', vOverSigma: 1,
       axisRatio: 1, size: 'STANDARD', established: true,
     }
-    const expected = [3545316466, 4033459639, 4213648852]
+    const expected = [3545316466, 4033459639, 4096736339]
     const cases: [number, Galaxy[] | undefined][] = [
       [0.5, undefined],
       [1.3, [galaxy]],
