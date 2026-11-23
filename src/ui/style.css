@@ -1942,6 +1942,15 @@
   cursor: pointer;
 }
 
+.toast.is-action::after {
+  content: ' ›';
+  color: var(--accent);
+}
+
+.toast.is-action:hover {
+  border-color: var(--accent);
+}
+
 .is-link {
   cursor: pointer;
   text-decoration: underline dotted;

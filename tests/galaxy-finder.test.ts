@@ -85,5 +85,6 @@ describe('galaxy finder keys and panels', () => {
     expect(action).not.toBeNull()
     expect(action![1]).toMatch(/pointer-events:\s*auto;/)
     expect(TOASTS_TS).toContain("classList.add('is-action')")
+    expect(STYLE_CSS).toMatch(/\.toast\.is-action::after \{[^}]*content:\s*' ›';/)
   })
 })
