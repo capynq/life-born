@@ -1,4 +1,4 @@
-import { Z0, bodyRadiusPx, familyZoom, lockedMaxZoom, moonBasePx, type CloseBody, type CloseTarget } from '../render/closeup'
+import { FAMILY_RADIUS_MIN_PX, Z0, bodyRadiusPx, familyZoom, lockedMaxZoom, moonBasePx, type CloseBody, type CloseTarget } from '../render/closeup'
 import type { Camera } from '../render/camera'
 import { moonBoundPx, moonWorldOrbitsPx, planetRadiusPx } from '../render/planets'
 import { ringSpecFor } from '../surface/rings'
@@ -73,6 +73,13 @@ export class CloseTargets {
     for (const o of moonWorldOrbitsPx(base, planet, moonBoundPx(spec, b.planetIndex, Z0), this.moonOrbits)) {
       outer = Math.max(outer, o)
     }
-    return familyZoom(base, outer / Z0, this.d.artW(), this.d.artH())
+    const zoom = familyZoom(base, outer / Z0, this.d.artW(), this.d.artH())
+    return b.moonIndex === null ? zoom : this.moonFamilyZoom(b, zoom)
+  }
+
+  /* A moon framed at its planet's family zoom can be a dot (a giant's moons are tiny beside it), so its own radius sets a floor; the planet is drawn in the sky beside it. */
+  private moonFamilyZoom(b: CloseBody, zoom: number): number {
+    const target = this.targetOf(b)
+    return target === null ? zoom : Math.min(this.maxOf(b), Math.max(zoom, (FAMILY_RADIUS_MIN_PX * Z0) / target.basePx))
   }
 }

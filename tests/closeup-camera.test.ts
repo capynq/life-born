@@ -15,7 +15,7 @@ import {
   glideDurationMs,
   wheelSubject,
 } from '../src/render/closeup'
-import { handoffMs, moonMove, selectionMove, stripMove } from '../src/render/selectionMove'
+import { handoffMs, selectionMove, stripMove } from '../src/render/selectionMove'
 import { FLIGHT_MAX_MS, FLIGHT_MIN_MS, flightMs, zoomPathLength } from '../src/render/camera'
 import { escapeStep } from '../src/ui/actions'
 import { Selection, lockFollowBody, retarget } from '../src/ui/selection'
@@ -192,25 +192,25 @@ describe('Esc at the system stop', () => {
     expect(escapeStep({ ...view, systemStop: false, following: false })).toBe('deselect')
   })
 
-  test('the system stop is where systems are drawn and picked', () => {
+  test('the system range is where systems are drawn, and Esc has a way out of it', () => {
     const camera = new Camera()
     camera.setView(427, 267)
     camera.maxZoom = 400
     camera.zoom = 5
-    expect(camera.atSystemStop()).toBe(false)
+    expect(camera.inSystemRange()).toBe(false)
+    camera.zoom = 26
+    expect(camera.inSystemRange()).toBe(true)
     camera.zoom = 130
-    expect(camera.atSystemStop()).toBe(true)
+    expect(camera.inSystemRange()).toBe(true)
   })
 })
 
 describe('picks in close-up travel to the new body', () => {
-  test('a sibling pick in close-up is a travel, and glides whatever the framing or reveal zoom', () => {
+  test('a sibling pick in close-up is a travel, and glides whatever the framing', () => {
     const move = selectionMove({ sameSystem: true, following: true, followsBody: true, closeUp: true })
     expect(move).toBe('travel')
     expect(stripMove(move, false)).toBe('glide')
     expect(stripMove(move, true)).toBe('glide')
-    expect(moonMove(move, false, Z0 * 4, 50)).toBe('glide')
-    expect(moonMove(move, false, 60, 50)).toBe('glide')
     expect(handoffMs(move)).toBeGreaterThan(0)
   })
 

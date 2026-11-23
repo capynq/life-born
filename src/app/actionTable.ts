@@ -31,7 +31,7 @@ export interface ActionDeps {
   milestones: Pick<Milestones, 'markDone'>
   flags: PageFlags
   hud: Pick<Hud, 'stats' | 'setStats'>
-  camera: Pick<Camera, 'viewW' | 'viewH' | 'atSystemStop'>
+  camera: Pick<Camera, 'viewW' | 'viewH' | 'inSystemRange'>
   cam: CameraControl
   closeUp: CloseUp
   selector: SelectionControl
@@ -176,7 +176,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       }
     },
     deselect: () => {
-      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system', systemStop: camera.atSystemStop() && !cam.returning() })) {
+      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system', systemStop: camera.inSystemRange() && !cam.returning() })) {
         case 'closeSettings':
           floating.close('settings')
           break
@@ -199,6 +199,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
           closeUp.leave()
           break
         case 'stepOut':
+          closeUp.selectParentOfMoon()
           cam.stepOut()
           break
         case 'stopFollowing':

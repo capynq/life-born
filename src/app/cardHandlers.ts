@@ -1,6 +1,5 @@
 import type { Camera } from '../render/camera'
-import { moonMove, stripMove } from '../render/selectionMove'
-import { zoomToRevealMoons } from '../render/planets'
+import { stripMove } from '../render/selectionMove'
 import { isPresent, systemOfStar } from '../systems'
 import type { Action } from '../ui/actions'
 import type { InfoCardHandlers } from '../ui/infoCard'
@@ -49,7 +48,7 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
       world().selector.clear('card-close')
     },
     onSelectMoon: (index) => {
-      const { seed, client, camera, selection, selector, lookup, cam, closeUp } = world()
+      const { client, selection, selector, lookup, closeUp } = world()
       const frame = client.latest
       const starId = selection.id
       if (!frame || starId === null || selector.planet === null) {
@@ -66,15 +65,8 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
       if (closeUp.travelTo({ starId, planetIndex: selector.planet.index, moonIndex: index })) {
         return
       }
-      const move = closeUp.moveTo(starId)
-      const framing = camera.framesSystem(systemOfStar(seed, lookup.systemIdOfBody(starId)))
-      const revealSpec = systemOfStar(seed, starId)
-      const revealPlanet = selector.planet.index
-      const revealZoom = zoomToRevealMoons(revealSpec, revealPlanet)
-      selector.selectMoon(starId, revealPlanet, index)
-      if (moonMove(move, framing, camera.zoom, revealZoom) === 'glide') {
-        cam.glideToPlanet(revealZoom)
-      }
+      selector.selectMoon(starId, selector.planet.index, index)
+      closeUp.diveIn()
     },
     onBackToPlanet: () => {
       const { selection, selector } = world()

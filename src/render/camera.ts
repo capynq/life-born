@@ -149,9 +149,9 @@ export class Camera {
     return Math.min(this.maxZoom, Math.max(this.minZoom, zoom))
   }
 
-  /* The view is at the system stop or deeper: systems are drawn and can be picked. */
-  atSystemStop(): boolean {
-    return systemViewAlpha(this.zoom * ART_SCALE) >= SYSTEM_SHOWN_ALPHA
+  /* Systems are drawn at all: the view is deeper than a galaxy or map view, so there is a way out for Esc to take. */
+  inSystemRange(): boolean {
+    return systemViewAlpha(this.zoom * ART_SCALE) > 0
   }
 
   framesSystem(spec: SystemSpec): boolean {

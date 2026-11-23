@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera, FOLLOW_BLEND_MS, FOLLOW_TRANSFER_MS, FollowCentre } from '../src/render/camera'
-import { handoffMs, moonMove, selectionMove, stripMove } from '../src/render/selectionMove'
+import { handoffMs, selectionMove, stripMove } from '../src/render/selectionMove'
 import { Selection, retarget } from '../src/ui/selection'
 import { generateSystem, type SystemSpec } from '../src/systems'
 
@@ -49,25 +49,6 @@ describe('same-system selection moves', () => {
     expect(stripMove('transfer', true)).toBe('transfer')
     expect(stripMove('transfer', false)).toBe('transfer')
     expect(stripMove('legacy', true)).toBe('glide')
-  })
-})
-
-describe('moon selection', () => {
-  test('a moon below the reveal zoom glides once, whatever the follow state', () => {
-    expect(moonMove('hold', true, 10, 50)).toBe('glide')
-    expect(moonMove('transfer', true, 10, 50)).toBe('glide')
-  })
-
-  test('a visible moon holds when the view frames the system and the follow is a system follow', () => {
-    expect(moonMove('hold', true, 60, 50)).toBe('hold')
-  })
-
-  test('a visible moon transfers an explicit body follow without zooming', () => {
-    expect(moonMove('transfer', true, 60, 50)).toBe('transfer')
-  })
-
-  test('a visible moon outside the framing view glides like a strip click', () => {
-    expect(moonMove('hold', false, 60, 50)).toBe('glide')
   })
 })
 

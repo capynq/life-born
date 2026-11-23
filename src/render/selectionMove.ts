@@ -33,10 +33,3 @@ export function stripMove(move: SelectionMove, framing: boolean): StripMove {
   }
   return 'glide'
 }
-
-export function moonMove(move: SelectionMove, framing: boolean, zoom: number, revealZoom: number): StripMove {
-  if (zoom < revealZoom) {
-    return 'glide'
-  }
-  return stripMove(move, framing)
-}

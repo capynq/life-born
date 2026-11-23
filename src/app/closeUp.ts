@@ -61,6 +61,7 @@ export class CloseUp {
   private turned = 0
   private drawnScene: CloseScene | null = null
   private goalStop: Stop = 'system'
+  private parentOnArrival = false
   private travel: { to: CloseBody; close: boolean } | null = null
   private readonly d: CloseUpDeps
 
@@ -163,6 +164,7 @@ export class CloseUp {
 
   cancelMotion(): void {
     this.travel = null
+    this.parentOnArrival = false
     this.glide.cancel()
   }
 
@@ -175,6 +177,22 @@ export class CloseUp {
       this.d.selector.dropSelf()
       this.d.selection.setFollowBody(false)
     }
+    if (this.parentOnArrival && !moving) {
+      this.selectParentOfMoon()
+    }
+  }
+
+  /* A moon is not drawn at the system stop or beyond, so leaving its close-up ends with its planet selected, as leaving a planet's does. */
+  selectParentOfMoon(): void {
+    this.parentOnArrival = false
+    const b = this.d.selector.bodyOfSelection()
+    if (b !== null && b.moonIndex !== null && b.planetIndex !== null) {
+      this.selectPlanetOf(b.starId, b.planetIndex)
+    }
+  }
+
+  private selectPlanetOf(starId: number, planetIndex: number): void {
+    this.d.selector.selectPlanet(starId, planetIndex, this.d.lookup.systemAround(starId).planets[planetIndex].name)
   }
 
   turnBy(dx: number): void {
@@ -234,6 +252,7 @@ export class CloseUp {
     const { camera, intake, lookup } = this.d
     this.d.flight.cancelFlight()
     this.glide.cancel()
+    this.parentOnArrival = false
     this.goalBody = goal
     this.goalStop = goalStop
     if (goal !== null && intake.drawn !== null && lookup.focusWorld(goal, intake.drawn.pick, intake.drawn.systemTime, this.focusAt)) {
@@ -284,6 +303,7 @@ export class CloseUp {
       return
     }
     this.startClose(b, this.systemZoomOf(b), 'system')
+    this.parentOnArrival = b.moonIndex !== null
   }
 
   /* A body with no system of its own (a rogue planet, a hole, a neutron star, a lone white dwarf) has no system view to step back to: it leaves to the map it was entered from. */
@@ -320,6 +340,7 @@ export class CloseUp {
       return true
     }
     this.travel = { to: target, close: true }
+    this.parentOnArrival = false
     this.heldBody = null
     this.d.flight.startFlight({
       from: { kind: 'body', body: from },
@@ -332,8 +353,7 @@ export class CloseUp {
   }
 
   toParent(): void {
-    const { selector, lookup } = this.d
-    const b = selector.bodyOfSelection()
+    const b = this.d.selector.bodyOfSelection()
     if (b === null || b.moonIndex === null || b.planetIndex === null) {
       return
     }
@@ -341,7 +361,7 @@ export class CloseUp {
     if (this.travelTo(parent)) {
       return
     }
-    selector.selectPlanet(parent.starId, parent.planetIndex, lookup.systemAround(parent.starId).planets[parent.planetIndex].name)
+    this.selectPlanetOf(parent.starId, parent.planetIndex)
   }
 
   /* The wheel past Z0 grows one body: the selected one when the camera follows it (it is at the centre), else the one under the pointer, else the selected one. A pointed body that is not the selection is held, not selected: the camera carries it, and the zoom keeps it where it is on screen. Deep in, the wheel over another drawn body hands it the subject, if it still has room to grow. */
