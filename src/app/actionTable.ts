@@ -3,11 +3,12 @@ import type { OverlayPrefs } from '../render/planetOverlay'
 import type { Action } from '../ui/actions'
 import { escapeStep } from '../ui/actions'
 import type { Codex, CodexTab } from '../ui/codex'
-import { refFor, type SavedBook } from './savedBodies'
+import { refFor, refKey, type SavedBook } from './savedBodies'
 import type { EventFeed } from '../ui/eventFeed'
 import type { HelpOverlay } from '../ui/help'
 import type { Hud } from '../ui/hud'
 import type { Milestones } from '../ui/milestones'
+import { say } from '../ui/messages'
 import type { Onboarding } from '../ui/onboarding'
 import type { FloatingPanels } from '../ui/panels'
 import type { GalaxyList } from '../ui/galaxyList'
@@ -45,7 +46,7 @@ export interface ActionDeps {
   floating: FloatingPanels
   feed: Pick<EventFeed, 'isOpen'>
   help: Pick<HelpOverlay, 'isOpen'>
-  codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show'>
+  codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show' | 'savedNameOf'>
   savedBook: Pick<SavedBook, 'toggle'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
   zoomBy: (ax: number, ay: number, factor: number) => void
@@ -125,8 +126,11 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
     },
     bookmark: () => {
       const ref = refFor(selector.snapshot().star, selector.planet)
-      if (ref !== null) {
-        savedBook.toggle(ref)
+      if (ref !== null && savedBook.toggle(ref)) {
+        const name = codex.savedNameOf(refKey(ref))
+        if (name !== undefined) {
+          toasts.push([say('starAdopted', name)])
+        }
       }
     },
     devLog: () => {

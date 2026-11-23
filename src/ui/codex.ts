@@ -87,6 +87,10 @@ export class Codex implements FloatingPanel {
     return this.shown
   }
 
+  savedNameOf(key: string): string | undefined {
+    return this.savedRows().find((row) => row.key === key)?.name
+  }
+
   get tab(): CodexTab {
     return this.current
   }
