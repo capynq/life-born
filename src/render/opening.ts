@@ -181,14 +181,19 @@ export function lattice(ix: number, iy: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967295 * 2 - 1
 }
 
+const MOTTLE_WAVES: readonly (readonly [number, number, number])[] = [
+  [0.37, 0.21, 0.4],
+  [-0.19, 0.43, 2.1],
+  [0.27, -0.33, 4.2],
+]
+
+/* Three plane waves at unrelated angles, so no contour follows a grid and no cell has a flat edge. */
 export function afterglowMottle(x: number, y: number, w: number, h: number): number {
-  const fx = ((x + 0.5) / w) * MOTTLE_CELLS
-  const fy = ((y + 0.5) / h) * MOTTLE_CELLS
-  const ix = Math.floor(fx)
-  const iy = Math.floor(fy)
-  const tx = smoothstep(0, 1, fx - ix)
-  const ty = smoothstep(0, 1, fy - iy)
-  const top = lattice(ix, iy) + (lattice(ix + 1, iy) - lattice(ix, iy)) * tx
-  const bottom = lattice(ix, iy + 1) + (lattice(ix + 1, iy + 1) - lattice(ix, iy + 1)) * tx
-  return top + (bottom - top) * ty
+  const u = ((x + 0.5) / w) * MOTTLE_CELLS
+  const v = ((y + 0.5) / h) * MOTTLE_CELLS
+  let sum = 0
+  for (const [fu, fv, phase] of MOTTLE_WAVES) {
+    sum += Math.sin(2 * Math.PI * (fu * u + fv * v) + phase)
+  }
+  return sum / MOTTLE_WAVES.length
 }
