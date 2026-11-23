@@ -141,7 +141,11 @@ export function worldDraft(planetName: string, sysId: number, planetIndex: numbe
   }
 }
 
+/* A named central merge repeats by its galaxies and text, whichever holes merged: the first one is pinned, the rest collapse into a counted row. */
 export function repeatKeyOf(draft: FeedDraft): string | undefined {
+  if (draft.pin === 'centralMerge' && draft.namesLater === undefined) {
+    return `central|${draft.text}`
+  }
   const plain = draft.pin === undefined && draft.adopted === undefined && draft.burst === undefined && draft.group === undefined && draft.tidalGalaxy === undefined
   return plain ? `${draft.subject.kind}:${draft.subject.id}|${draft.text}` : undefined
 }

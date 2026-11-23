@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import type { SimEvent } from '../src/engine/events'
 import { toFeedRecords, type FeedRecord } from '../src/worker/feed'
 import { FeedLog, galaxyDraft, recordDraft, tierOfRecord, toastDraft, type FeedWorld } from '../src/ui/feedPolicy'
+import { retextEntry } from '../src/ui/feedText'
+import { REPEAT_WINDOW_S } from '../src/ui/feedTypes'
 import { say } from '../src/ui/messages'
 import { ToastPolicy } from '../src/ui/toastPolicy'
 import { HaloPairs, HALO_PAIR_WINDOW_S } from '../src/galaxies/haloPairs'
@@ -78,14 +80,58 @@ describe('halo feed texts', () => {
     const [encounter, merged, central] = recordsOf([haloEncounter, haloMerged, holesEvent(true)])
     expect(recordDraft(encounter, w).text).toBe('Vorlor and Kelran begin to merge')
     expect(recordDraft(merged, w).text).toBe('Vorlor and Kelran have merged')
-    expect(recordDraft(central, w).text).toBe('The central black holes of Vorlor and Kelran merge')
+    expect(recordDraft(central, w).text).toBe('Vorlor and Kelran · central black holes merge')
   })
 
   test('a central merge inside one galaxy names it once, and an unnamed one falls back', () => {
     const same = world({ galaxyNameOfBody: () => 'Vorlor' })
     const [central] = recordsOf([holesEvent(true, 10, 11)])
-    expect(recordDraft(central, same).text).toBe('The central black holes of Vorlor merge')
+    expect(recordDraft(central, same).text).toBe('Vorlor · central black holes merge')
     expect(recordDraft(central, world({ galaxyNameOfBody: () => undefined })).text).toBe('The central black holes merge')
+  })
+
+  test('central merges of different holes in one galaxy collapse into one counted row after the pinned first', () => {
+    const w = world({ galaxyNameOfBody: (id) => (id < 100 ? 'Vorlor' : 'Kelran') })
+    const log = new FeedLog()
+    const merge = (hole: number, time: number): FeedRecord => ({ ...recordsOf([holesEvent(true, hole, hole + 1)])[0], time })
+    for (const [hole, time] of [[10, 100], [12, 200], [14, 300], [16, 400], [110, 450]] as const) {
+      log.push(recordDraft(merge(hole, time), w))
+    }
+    expect(log.entries.map((e) => [e.text, e.count])).toEqual([
+      ['Vorlor · central black holes merge', 1],
+      ['Vorlor · central black holes merge', 3],
+      ['Kelran · central black holes merge', 1],
+    ])
+  })
+
+  test('rows logged before the galaxy was known join their galaxy once named', () => {
+    let names: Record<number, string> = {}
+    const w = world({ galaxyNameOfBody: (id) => names[id] })
+    const log = new FeedLog()
+    for (const [hole, time] of [[10, 100], [12, 200], [14, 300]] as const) {
+      log.push(recordDraft({ ...recordsOf([holesEvent(true, hole, hole + 1)])[0], time }, w))
+    }
+    expect(log.entries.length).toBe(3)
+    expect(log.mergeRetexted()).toBe(false)
+    names = { 10: 'Vorlor', 12: 'Vorlor', 14: 'Kelran' }
+    for (const entry of log.entries) {
+      retextEntry(entry, w)
+    }
+    expect(log.mergeRetexted()).toBe(true)
+    expect(log.entries.map((e) => [e.text, e.count])).toEqual([
+      ['Vorlor · central black holes merge', 1],
+      ['Vorlor · central black holes merge', 1],
+      ['Kelran · central black holes merge', 1],
+    ])
+  })
+
+  test('a repeat of the same galaxy outside the repeat window stays its own row', () => {
+    const w = world({ galaxyNameOfBody: () => 'Vorlor' })
+    const log = new FeedLog()
+    for (const time of [100, 200, 200 + REPEAT_WINDOW_S + 1]) {
+      log.push(recordDraft({ ...recordsOf([holesEvent(true, 10, 11)])[0], time }, w))
+    }
+    expect(log.entries.map((e) => e.count)).toEqual([1, 1, 1])
   })
 
   test('routine hole merges collapse into one counted line', () => {
@@ -114,7 +160,7 @@ describe('central merge toast', () => {
     const policy = new ToastPolicy()
     const names = { galaxyNameOfBody: (id: number) => GALAXY_OF_BODY[id] }
     const first = policy.onEvent(holesEvent(true), 10, undefined, names)
-    expect(first.map((m) => m.text)).toEqual(['The central black holes of Vorlor and Kelran merge'])
+    expect(first.map((m) => m.text)).toEqual(['Vorlor and Kelran · central black holes merge'])
     expect(policy.onEvent(holesEvent(true), 4000, undefined, names)).toEqual([])
     expect(policy.onEvent(holesEvent(true), 5010, undefined, names).length).toBe(1)
   })

@@ -21,7 +21,7 @@ export const LOSS_PHRASE = {
 
 function centralMergeText(a?: string, b?: string): string {
   if (a !== undefined && b !== undefined) {
-    return a === b ? `The central black holes of ${a} merge` : `The central black holes of ${a} and ${b} merge`
+    return a === b ? `${a} · central black holes merge` : `${a} and ${b} · central black holes merge`
   }
   return 'The central black holes merge'
 }

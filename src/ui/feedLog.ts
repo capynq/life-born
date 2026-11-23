@@ -205,6 +205,35 @@ export class FeedLog {
     return entry
   }
 
+  /* A central merge row that learned its galaxy after it was logged takes the repeat key it would have had, and joins the row of the same galaxy and text. */
+  mergeRetexted(): boolean {
+    let changed = false
+    for (let i = 0; i < this.items.length; i++) {
+      const entry = this.items[i]
+      const key = entry.pin === 'centralMerge' && entry.repeatKey === undefined ? repeatKeyOf(entry) : undefined
+      if (key === undefined) {
+        continue
+      }
+      entry.repeatKey = key
+      changed = true
+      const other = entry.pinned === true || entry.adopted !== undefined ? -1 : this.items.findIndex((e, k) => k !== i && e.repeatKey === key && e.pinned !== true && e.adopted === undefined)
+      if (other < 0) {
+        continue
+      }
+      const [early, late] = other < i ? [other, i] : [i, other]
+      const a = this.items[early]
+      const b = this.items[late]
+      const since = a.since ?? a.time
+      if (b.time - since > REPEAT_WINDOW_S) {
+        continue
+      }
+      this.items.splice(late, 1, { ...a, tier: highestTier(a.tier, b.tier), time: b.time, since, count: a.count + b.count })
+      this.items.splice(early, 1)
+      i = -1
+    }
+    return changed
+  }
+
   private mergeRepeat(draft: FeedDraft, key: string): FeedEntry | null {
     let index = -1
     for (let i = this.items.length - 1; i >= 0; i--) {

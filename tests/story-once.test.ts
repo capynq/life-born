@@ -249,7 +249,7 @@ describe('R-1: two central black-hole mergers are two rows, and each learns its 
     for (const entry of log.entries) {
       expect(retextEntry(entry, w)).toBe(true)
     }
-    expect(log.entries.map((e) => e.text)).toEqual(['The central black holes of Velor merge', 'The central black holes of Ashka merge'])
+    expect(log.entries.map((e) => e.text)).toEqual(['Velor · central black holes merge', 'Ashka · central black holes merge'])
     expect(retextEntry(log.entries[0], w)).toBe(false)
   })
 })

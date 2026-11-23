@@ -240,6 +240,9 @@ export class EventFeed {
         this.dirty = true
       }
     }
+    if (this.log.mergeRetexted()) {
+      this.dirty = true
+    }
     for (const c of this.watch.observe(candidates(), at)) {
       const body = this.world.bodyAt(c.id)
       if (body === undefined) {
