@@ -24,6 +24,7 @@ const FIRST_LIGHT_ZOOM_IN = 1.25
 
 export interface OpeningDeps {
   ui: HTMLElement
+  skipParent: HTMLElement
   fate: Fate
   seed: number
   reducedMotion: boolean
@@ -135,7 +136,7 @@ export class Opening {
         port.setRate(rate)
       },
     })
-    return { ctl, view: new FirstLightSkipView(this.deps.ui, () => {
+    return { ctl, view: new FirstLightSkipView(this.deps.skipParent, () => {
       ctl.begin()
     }) }
   }

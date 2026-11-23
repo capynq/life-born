@@ -7,6 +7,7 @@ export class Hints {
   private shown: string | null = null
   private line: HintLine | null = null
   private held = false
+  readonly extra: HTMLDivElement
 
   constructor(parent: HTMLElement, onSkip: () => void) {
     this.root = element('div', 'hint')
@@ -17,7 +18,10 @@ export class Hints {
     skip.addEventListener('click', () => {
       onSkip()
     })
-    this.root.append(this.text, skip)
+    const row = element('div', 'hint-row')
+    row.append(this.text, skip)
+    this.extra = element('div', 'hint-extra')
+    this.root.append(row, this.extra)
     parent.append(this.root)
   }
 

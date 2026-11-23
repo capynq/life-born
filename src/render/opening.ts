@@ -34,7 +34,7 @@ const COOL_STOPS: readonly { p: number; rgb: readonly [number, number, number] }
   { p: 1, rgb: [0.04, 0.01, 0] },
 ]
 
-export const DARK_AGES_TEXT = 'The dark ages — gravity gathers gas into a cosmic web. The first stars are coming.'
+export const DARK_AGES_TEXT = 'The dark ages — gravity gathers gas into a cosmic web. The first stars are coming. Worlds and life come later.'
 
 export interface Rgba {
   r: number

@@ -90,7 +90,7 @@ export class IdleTour {
       return
     }
     const pending = this.firstPending(c)
-    if (c.at - this.lastInput < (pending === null ? IDLE_MS : FIRST_IDLE_MS) || c.gate) {
+    if (c.at - this.lastInput < (pending === null ? IDLE_MS : FIRST_IDLE_MS) || c.gate || !this.somethingToVisit()) {
       this.stand()
       return
     }
@@ -120,6 +120,10 @@ export class IdleTour {
       this.letGo()
       this.visitNext(c)
     }
+  }
+
+  private somethingToVisit(): boolean {
+    return this.d.galaxies.list.some((g) => g.established !== false) || (this.d.worlds && this.d.tourWorld() !== null)
   }
 
   private targetGone(): boolean {
@@ -289,6 +293,7 @@ export class IdleTour {
   private letGo(): void {
     if (this.current !== null) {
       this.current = null
+      this.line.textContent = tourCaption(null)
       this.d.letGo()
     }
   }

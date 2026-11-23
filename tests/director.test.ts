@@ -204,6 +204,22 @@ describe('idle tour timing', () => {
     expect(r.visits).toEqual([2])
   })
 
+  test('the tour does not start while there is nothing yet to visit', () => {
+    const r = rig()
+    r.galaxies.length = 0
+    r.tour.tick(tick(IDLE_MS))
+    expect(r.classes.has('tour-fade')).toBe(false)
+    expect(r.line()?.hidden).toBe(true)
+    expect(r.visits).toEqual([])
+    r.galaxies.push(galaxy(7, 12, false))
+    r.tour.tick(tick(IDLE_MS + 1000))
+    expect(r.classes.has('tour-fade')).toBe(false)
+    r.galaxies.push(galaxy(8, 12))
+    r.tour.tick(tick(IDLE_MS + 2000))
+    expect(r.classes.has('tour-fade')).toBe(true)
+    expect(r.visits).toEqual([8])
+  })
+
   test('a gate (paused, a panel, the close-up, the end screen, before the bang) stops the tour and fades nothing', () => {
     const r = rig()
     r.tour.tick(tick(IDLE_MS, { gate: true }))

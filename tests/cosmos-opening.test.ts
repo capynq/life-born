@@ -138,7 +138,7 @@ describe('cosmos opening', () => {
     expect(darkAgesLine(COOL_S, false)).toEqual({ text: DARK_AGES_TEXT, prompt: false })
     expect(darkAgesLine(40, false)).not.toBeNull()
     expect(darkAgesLine(70, true)).toBeNull()
-    expect(DARK_AGES_TEXT).toBe('The dark ages — gravity gathers gas into a cosmic web. The first stars are coming.')
+    expect(DARK_AGES_TEXT).toBe('The dark ages — gravity gathers gas into a cosmic web. The first stars are coming. Worlds and life come later.')
   })
 
   test('first light toasts once', () => {

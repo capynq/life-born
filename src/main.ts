@@ -130,6 +130,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const fate = options.fate
   const opening = new Opening({
     ui,
+    skipParent: hints.extra,
     fate,
     seed: params.seed,
     reducedMotion: reducedMotion(),

@@ -280,8 +280,9 @@
   max-width: calc(100vw - 2 * var(--col) - 4 * var(--gutter));
   transform: translateX(-50%);
   display: flex;
-  align-items: center;
-  gap: var(--gap);
+  flex-direction: column;
+  align-items: stretch;
+  gap: calc(4px * var(--ui-scale));
   padding: calc(6px * var(--ui-scale)) calc(12px * var(--ui-scale));
   pointer-events: auto;
   white-space: normal;
@@ -292,8 +293,23 @@
   animation: hint-pulse 2.4s ease-in-out infinite;
 }
 
+.hint-extra {
+  display: contents;
+}
+
+.hint:has(.dark-skip:not([hidden])) {
+  animation: none;
+}
+
+.hint-row {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
 .hint-skip {
   padding: 0;
+  white-space: nowrap;
   color: #8b9bb4;
   background: none;
   border: none;
@@ -1726,19 +1742,14 @@
 }
 
 .dark-skip {
-  position: absolute;
-  z-index: var(--z-hint);
-  left: 50%;
-  bottom: calc(var(--dock) + 36px * var(--ui-scale));
-  transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: calc(10px * var(--ui-scale));
-  white-space: nowrap;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: calc(2px * var(--ui-scale)) calc(10px * var(--ui-scale));
   pointer-events: auto;
   font-size: var(--fs-sm);
-  color: #6f7f98;
-  opacity: 0.7;
+  color: var(--ink-soft);
 }
 
 .dark-skip-btn {
