@@ -278,9 +278,12 @@ describe('ambient tour: no selection, caption, takeover', () => {
     expect(r.selected).toEqual([])
   })
 
-  test('the tour line names the galaxy with its type, and the caption helper matches', () => {
+  test('the tour line names the galaxy with its type once the flight has landed, and the caption helper matches', () => {
     const r = rig()
     r.tour.tick(tick(IDLE_MS))
+    expect(r.line()?.textContent).toBe(tourCaption(null))
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 100))
     expect(r.line()?.textContent).toBe('Idle tour · G2 · giant elliptical · move the mouse or press a key')
     expect(tourCaption(null)).toBe('Idle tour · move the mouse or press a key')
     expect(tourCaption('X')).toBe('Idle tour · X · move the mouse or press a key')
@@ -387,12 +390,16 @@ describe('ambient tour: hint hold, caption source and refresh', () => {
   test('the caption uses the chronicle type, as the card does', () => {
     const r = rig({ galaxyWatch: { notableUids: () => [], youngestUid: () => null, chronicleView: () => ({ type: 'SPIRAL' }) } })
     r.tour.tick(tick(IDLE_MS))
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 100))
     expect(r.line()?.textContent).toBe(`Idle tour · G2 · ${morphLabel('SPIRAL', 'GIANT').toLowerCase()} · move the mouse or press a key`)
   })
 
   test('the caption follows the galaxy size as it grows, once a second', () => {
     const r = rig()
     r.tour.tick(tick(IDLE_MS))
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 100))
     const g2 = r.galaxies.find((g) => g.uid === 2) as unknown as { size: string }
     g2.size = 'STANDARD'
     r.tour.tick(tick(IDLE_MS + 500))

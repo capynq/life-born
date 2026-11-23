@@ -10,6 +10,8 @@ export const HOLD_MS = 25000
 export const RETRY_MS = 5000
 export const NOTABLE_WINDOW_S = 60
 export const RECENT_LIMIT = 4
+/* A small young galaxy fits at zoom 2 to 5, which blows its few stars into discs; the tour stays at the zoom where stars are dots. */
+export const TOUR_MAX_ZOOM = 0.6
 export const TOUR_TAIL = 'move the mouse or press a key'
 const INPUT_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'] as const
 const CAPTION_MS = 1000
@@ -108,7 +110,9 @@ export class IdleTour {
         return
       }
       this.touring = false
+      const target = this.current
       this.holdUntil = c.at + HOLD_MS
+      this.line.textContent = tourCaption(target === null ? null : target.caption)
     }
     if (this.holdUntil === null) {
       if (pending !== null && this.visitFirst(pending, c.at)) {
@@ -234,7 +238,7 @@ export class IdleTour {
 
   private refreshCaption(at: number): void {
     const target = this.current
-    if (target === null || target.kind !== 'galaxy' || at < this.captionAt) {
+    if (target === null || target.kind !== 'galaxy' || this.touring || at < this.captionAt) {
       return
     }
     this.captionAt = at + CAPTION_MS
@@ -252,8 +256,8 @@ export class IdleTour {
   private begin(target: TourTarget, at: number): void {
     this.remember(target.key)
     this.current = target
-    this.line.textContent = tourCaption(target.caption)
     this.touring = this.d.flying()
+    this.line.textContent = tourCaption(this.touring ? null : target.caption)
     if (!this.touring) {
       this.holdUntil = at + RETRY_MS
     }

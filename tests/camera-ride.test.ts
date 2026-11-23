@@ -152,6 +152,17 @@ describe('a flight to something alive ends riding it', () => {
     expect(r.camera.zoom).toBeCloseTo(GALAXY_ZOOM, 6)
   })
 
+  test('a ride with a zoom cap lands at the cap, and a lower zoom is kept', () => {
+    const capped = rig()
+    capped.cam.rideTo(galaxy, GALAXY_ZOOM * 4, false, GALAXY_ZOOM)
+    land(capped)
+    expect(capped.camera.zoom).toBeCloseTo(GALAXY_ZOOM, 6)
+    const below = rig()
+    below.cam.rideTo(galaxy, GALAXY_ZOOM, false, GALAXY_ZOOM * 4)
+    land(below)
+    expect(below.camera.zoom).toBeCloseTo(GALAXY_ZOOM, 6)
+  })
+
   test('a world at system zoom stays centred, where a parked camera loses it', () => {
     const r = rig()
     r.cam.rideTo(planet, SYSTEM_ZOOM, true)

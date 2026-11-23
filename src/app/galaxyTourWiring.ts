@@ -8,7 +8,7 @@ import { attachElementTip, type TipLayer } from '../ui/tooltip'
 import type { GalaxyWatch } from './galaxies'
 import type { CameraControl } from './cameraControl'
 import { GalaxyFinder, type AnchorOf } from './galaxyFinder'
-import { IdleTour, type TourTarget } from './idleTour'
+import { IdleTour, TOUR_MAX_ZOOM, type TourTarget } from './idleTour'
 import type { NextWorld } from './nextWorld'
 import { lostAt } from './planetResume'
 import type { SelectionControl } from './selectionControl'
@@ -70,7 +70,7 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     worlds: false,
     tourWorld: () => nextWorld.tour(),
     flyGalaxy: (uid) => {
-      cam.rideTo({ kind: 'galaxy', uid }, undefined, true)
+      cam.rideTo({ kind: 'galaxy', uid }, undefined, true, TOUR_MAX_ZOOM)
     },
     select: (target) => {
       selectTourTarget(target, selector, client.latest, lookup)
