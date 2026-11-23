@@ -2005,14 +2005,18 @@
 }
 
 .galaxy-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  column-gap: calc(8px * var(--ui-scale));
+  align-content: start;
   max-height: calc(12 * 22px * var(--ui-scale));
   overflow-y: auto;
 }
 
 .galaxy-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
-  column-gap: calc(8px * var(--ui-scale));
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
   width: 100%;
   min-height: calc(22px * var(--ui-scale));

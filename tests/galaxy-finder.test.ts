@@ -38,6 +38,13 @@ describe('galaxy finder rows', () => {
     expect(rows[0].here).toBe(false)
   })
 
+  test('with nothing selected the marked row is only the nearest one, and says so', () => {
+    const rows = galaxyRows([galaxy(1, 40), galaxy(2, 90)], 1, true)
+    expect(rows.find((r) => r.uid === 1)).toMatchObject({ here: false, nearest: true })
+    expect(rows.find((r) => r.uid === 2)).toMatchObject({ here: false, nearest: false })
+    expect(galaxyRows([galaxy(1, 40)], 1)[0]).toMatchObject({ here: true, nearest: false })
+  })
+
   test('the input array is not reordered', () => {
     const input = [galaxy(1, 5), galaxy(2, 50)]
     galaxyRows(input, null)

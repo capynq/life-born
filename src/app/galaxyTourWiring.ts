@@ -56,7 +56,11 @@ export function selectTourTarget(target: TourTarget, selector: Pick<SelectionCon
 
 export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
   const { ui, tips, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf, client, lookup } = p
-  const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam })
+  const selectedUid = (): number | null => {
+    const { star, galaxy } = selector.snapshot()
+    return star === null ? galaxy : (galaxyWatch.ofStar(star)?.uid ?? null)
+  }
+  const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam, selectedUid })
   const tour = new IdleTour({
     ui,
     reduced: p.reduced,

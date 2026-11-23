@@ -11,13 +11,15 @@ export interface GalaxyRow {
   type: string
   stars: number
   here: boolean
+  nearest: boolean
 }
 
-export function galaxyRows(galaxies: readonly Galaxy[], hereUid: number | null): GalaxyRow[] {
+/* The marked row is the galaxy of the selection ("you are here", as the crumb says); with nothing selected it is the galaxy nearest the view centre, labelled as that. */
+export function galaxyRows(galaxies: readonly Galaxy[], markedUid: number | null, nearest = false): GalaxyRow[] {
   return galaxies
     .filter((g) => g.established !== false)
     .sort((a, b) => b.stars - a.stars || a.uid - b.uid)
-    .map((g) => ({ uid: g.uid, name: g.name, type: g.morph, stars: g.stars, here: g.uid === hereUid }))
+    .map((g) => ({ uid: g.uid, name: g.name, type: g.morph, stars: g.stars, here: !nearest && g.uid === markedUid, nearest: nearest && g.uid === markedUid }))
 }
 
 interface RowNodes {
@@ -70,7 +72,7 @@ export class GalaxyList implements FloatingPanel {
     if (!this.open) {
       return
     }
-    const signature = rows.map((r) => `${r.uid}:${r.stars}:${r.type}:${r.here ? 1 : 0}`).join(',')
+    const signature = rows.map((r) => `${r.uid}:${r.stars}:${r.type}:${r.here ? 1 : r.nearest ? 2 : 0}`).join(',')
     if (signature === this.signature) {
       return
     }
@@ -83,7 +85,7 @@ export class GalaxyList implements FloatingPanel {
       setText(nodes.name, row.name)
       setText(nodes.type, row.type)
       setText(nodes.stars, `${formatCount(row.stars)} ${row.stars === 1 ? 'star' : 'stars'}`)
-      setText(nodes.here, row.here ? 'you are here' : '')
+      setText(nodes.here, row.here ? 'you are here' : row.nearest ? 'nearest to view' : '')
       nodes.button.style.display = ''
     })
     for (let k = rows.length; k < this.nodes.length; k++) {
