@@ -85,6 +85,13 @@ describe('planetCardLines', () => {
     expect(planetCardLines(p, st, HOST).zone).toBe('OUTSIDE HABITABLE ZONE · TOO HOT')
   })
 
+  test('a world just inside the hot edge of the zone reads as warming, not too hot', () => {
+    const p = planet({ name: 'Edge', wet: true })
+    const light = { hzInnerAU: 1 }
+    expect(planetCardLines(p, state('temperate', false, 0.97, 286), HOST, light).zone).toBe('OUTSIDE HABITABLE ZONE · WARMING')
+    expect(planetCardLines(p, state('desert', false, 0.9, 300), HOST, light).zone).toBe('OUTSIDE HABITABLE ZONE · TOO HOT')
+  })
+
   test('a gas giant beyond the habitable zone at mass 30 shows Jupiter masses and moons', () => {
     const moon: MoonSpec = { name: 'Io', xm: 0.05, e: 0, omega: 0, m0: 0, period: 100, radiusEarth: 0.3 }
     const p = planet({

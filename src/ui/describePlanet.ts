@@ -26,6 +26,9 @@ const LIQUID_WATER_MAX_K = 373.15
 
 const KELVIN_TO_CELSIUS = 273.15
 
+/* A world this close inside the zone's hot edge, within about 5 K of it, is still mild: its star has just brightened past the edge. */
+const NEAR_HOT_EDGE = 0.96
+
 const COLD_CLASS_LABEL: Partial<Record<PlanetClass, string>> = {
   temperate: 'COLD WORLD · WATER POSSIBLE',
   ocean: 'COLD OCEAN WORLD · WATER MAYBE ICE',
@@ -97,7 +100,10 @@ function zoneLabel(st: PlanetState, light?: Pick<StarLight, 'hzInnerAU'>): strin
     return isHabitable(st) ? 'IN HABITABLE ZONE' : `IN ZONE · ${IN_ZONE_SHORTFALL[st.cls] ?? 'TOO COLD'}`
   }
   const tooHot = light !== undefined ? st.aAU < light.hzInnerAU : st.tempK > LIQUID_WATER_MAX_K
-  return tooHot ? 'OUTSIDE HABITABLE ZONE · TOO HOT' : 'OUTSIDE HABITABLE ZONE · TOO COLD'
+  if (!tooHot) {
+    return 'OUTSIDE HABITABLE ZONE · TOO COLD'
+  }
+  return light !== undefined && st.aAU >= light.hzInnerAU * NEAR_HOT_EDGE ? 'OUTSIDE HABITABLE ZONE · WARMING' : 'OUTSIDE HABITABLE ZONE · TOO HOT'
 }
 
 export function planetCardLines(
