@@ -36,4 +36,4 @@ Gaps left by the fix rounds:
 - The behaviour trace (scripts/trace.ts) covers none of these changes: Esc at a system stop, save toast, tip text, merger rows, tour start.
 
 Low findings, not rechecked: "Save" reads like saving the game; screensaver chrome stays on and gets drawn over; a white dwarf's close-up colour differs from its portrait; toasts appear over the tour about other places; dotted halo outlines look like a debug contour; many star cards say only "STAR"; "rocky worlds by 25 MYR" is cryptic; the Codex panel changes height between tabs; high speeds fall short, so a world's star never ages in a session.
-
+- The fate countdown: since the countdown fix it counts down without rising in the crunch's crawl, but on a fast machine where the 4x cap does not apply it starts about 16 s high, and the banner can start a little above the last minutes reading when it takes over.
