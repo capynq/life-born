@@ -37,6 +37,9 @@ const THREAD_BRIDGE_MIN = 0.1
 const THREAD_REACH_CELLS = 22
 const THREAD_KNOTS = 40
 const THREAD_NEIGHBOURS = 2
+const THREAD_FADE_S = 3
+const THREAD_FADE_STEP_MAX_S = 0.5
+const THREAD_MIN_LEVEL = 0.01
 
 export class CloudLayer {
   width = 0
@@ -55,6 +58,8 @@ export class CloudLayer {
   spotHeight = 0
   private spotDirty = false
   private backdropOn = false
+  private threadLevel = 0
+  private threadClock = Number.NaN
   private hot: Rgba = NO_RGBA
   private afterglow: Rgba = NO_RGBA
   private mottle = 0
@@ -110,6 +115,13 @@ export class CloudLayer {
     this.mottle = look.mottle
     this.glowOrigin = { x: origin.x / CLOUD_FACTOR, y: origin.y / CLOUD_FACTOR }
     this.backdropOn = true
+  }
+
+  setThreads(on: boolean, realTime: number): void {
+    const dt = Number.isFinite(this.threadClock) ? Math.min(THREAD_FADE_STEP_MAX_S, Math.max(0, realTime - this.threadClock)) : THREAD_FADE_S
+    this.threadClock = realTime
+    const step = dt / THREAD_FADE_S
+    this.threadLevel = on ? Math.min(1, this.threadLevel + step) : Math.max(0, this.threadLevel - step)
   }
 
   clear(): void {
@@ -258,7 +270,7 @@ export class CloudLayer {
       emission[q + 3] = channelByte(hazeA)
       shade[q + 3] = channelByte(absorbA)
     }
-    if (this.hasEmission) {
+    if (this.hasEmission && this.threadLevel > THREAD_MIN_LEVEL) {
       this.paintThreads()
     }
   }
@@ -328,7 +340,7 @@ export class CloudLayer {
           continue
         }
         for (const p of path) {
-          this.paintThread(p.x, p.y, THREAD_CAP * p.v)
+          this.paintThread(p.x, p.y, THREAD_CAP * this.threadLevel * p.v)
         }
       }
     }

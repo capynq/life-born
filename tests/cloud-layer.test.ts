@@ -253,3 +253,52 @@ describe('absorption', () => {
     expect(maxAlpha(layer.shade)).toBeGreaterThan(0)
   })
 })
+
+describe('cloud layer threads', () => {
+  function frame(layer: CloudLayer, on: boolean, realTime: number): Uint8ClampedArray {
+    layer.ensure(467, 300)
+    layer.clear()
+    layer.setThreads(on, realTime)
+    let s = 7
+    const rnd = () => {
+      s = (s * 1664525 + 1013904223) >>> 0
+      return s / 4294967296
+    }
+    for (let i = 0; i < 60; i++) {
+      layer.depositBlob(rnd() * layer.width, rnd() * layer.height, 1.5, 0.62, 0.6, 0.98, 0.1 * (0.5 + rnd()))
+    }
+    layer.finish()
+    return Uint8ClampedArray.from(layer.rgba)
+  }
+
+  function differs(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
+    let n = 0
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) {
+        n++
+      }
+    }
+    return n
+  }
+
+  test('threads are drawn only in the dark ages and fade out over seconds', () => {
+    const dark = frame(new CloudLayer(), true, 0)
+    const later = new CloudLayer()
+    const none = frame(new CloudLayer(), false, 0)
+    expect(differs(dark, none)).toBeGreaterThan(0)
+    frame(later, true, 0)
+    let half = dark
+    for (let t = 0.25; t <= 1.5; t += 0.25) {
+      half = frame(later, false, t)
+    }
+    let gone = half
+    for (let t = 1.75; t <= 4.5; t += 0.25) {
+      gone = frame(later, false, t)
+    }
+    const goneAgain = frame(later, false, 5)
+    expect(differs(half, none)).toBeGreaterThan(0)
+    expect(differs(half, dark)).toBeGreaterThan(0)
+    expect(differs(gone, none)).toBe(0)
+    expect(differs(goneAgain, none)).toBe(0)
+  })
+})

@@ -104,6 +104,7 @@ export class SceneRenderer {
       clouds.ensure(fb.width, fb.height)
       clouds.clear()
       clouds.setLevel(this.cloudLevel)
+      clouds.setThreads(state.darkAges === true, state.realTime)
       if (state.opening !== undefined) {
         clouds.setBackdrop(state.opening, glowOrigin)
       }

@@ -124,6 +124,7 @@ export class DrawPhase {
       galaxies: galaxiesImaged,
       opening: cosmicOn ? openingLook(cosmicAge) : undefined,
       firstLight: firstLightNow ?? undefined,
+      darkAges: cosmicOn && !milestones.has('star'),
       redshift: cosmicOn && frame ? frame.hubble * frame.scale : undefined,
       borderFade: cosmicOn ? fateDirector.borderFade(cosmicAge, at) : undefined,
       tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),

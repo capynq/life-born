@@ -326,7 +326,7 @@ describe('cosmos opening', () => {
     for (const [level, zoomName, pixels, rgba, shade] of expected) {
       const scene = new SceneRenderer(240, 160, 3)
       scene.cloudLevel = level as 'off' | 'normal' | 'vivid'
-      scene.draw(view, camera(zooms[zoomName]), { epoch: 'cosmos', time: 0, realTime: 0.7, showDarkMatter: false, galaxies })
+      scene.draw(view, camera(zooms[zoomName]), { epoch: 'cosmos', time: 0, realTime: 0.7, showDarkMatter: false, galaxies, darkAges: true })
       expect(fnv(scene.fb.pixels)).toBe(pixels)
       expect(fnv(scene.clouds.rgba)).toBe(rgba)
       expect(fnv(scene.clouds.shade)).toBe(shade)

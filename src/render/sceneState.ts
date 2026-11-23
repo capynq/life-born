@@ -36,6 +36,7 @@ export interface SceneState {
   galaxies?: readonly Galaxy[]
   opening?: OpeningLook
   firstLight?: FirstLightPose
+  darkAges?: boolean
   redshift?: number
   borderFade?: number
   tint?: ReadonlySet<number>
