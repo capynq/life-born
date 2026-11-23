@@ -45,6 +45,7 @@ export interface EscapeState {
   uiHidden?: boolean
   calendarOpen?: boolean
   closeUp?: boolean
+  systemStop?: boolean
 }
 
 export type EscapeStep =
@@ -55,6 +56,7 @@ export type EscapeStep =
   | 'closeLog'
   | 'closeGalaxies'
   | 'leaveCloseUp'
+  | 'stepOut'
   | 'stopFollowing'
   | 'deselect'
 
@@ -79,6 +81,9 @@ export function escapeStep(state: EscapeState): EscapeStep {
   }
   if (state.closeUp) {
     return 'leaveCloseUp'
+  }
+  if (state.systemStop) {
+    return 'stepOut'
   }
   if (state.following) {
     return 'stopFollowing'

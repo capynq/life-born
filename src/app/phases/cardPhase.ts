@@ -15,7 +15,7 @@ import { type Vec2, portraitLightInto } from '../../ui/portrait'
 import { formatYearsShort, keplerYears, yearsOf } from '../../ui/timeScale'
 import type { FrameData } from '../../worker/protocol'
 import { clockOf } from '../frameIntake'
-import { Camera } from '../../render/camera'
+import { Camera, SYSTEM_SHOWN_ALPHA } from '../../render/camera'
 import type { SceneRenderer } from '../../render/scene'
 import type { SavedBook } from '../savedBodies'
 import type { InfoCard } from '../../ui/infoCard'
@@ -31,7 +31,6 @@ import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 
-const SYSTEM_PICK_ALPHA = 0.5
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
 export interface CardPhaseDeps {
@@ -85,7 +84,7 @@ export class CardPhase {
       const mask = hostMask(frame, index)
       const cut = hostCut(frame, index)
       const forming = hostForming(frame, index)
-      if (selector.planet !== null && systemAlpha >= SYSTEM_PICK_ALPHA) {
+      if (selector.planet !== null && systemAlpha >= SYSTEM_SHOWN_ALPHA) {
         c.selected = markers.planetMarker(view, index, sysId, selector.planet.index, systemTime, selector.planet.moon).marker
       }
       cam.followStar(at, view, index, frame.id[index], systemTime)

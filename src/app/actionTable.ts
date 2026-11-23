@@ -30,7 +30,7 @@ export interface ActionDeps {
   milestones: Pick<Milestones, 'markDone'>
   flags: PageFlags
   hud: Pick<Hud, 'stats' | 'setStats'>
-  camera: Pick<Camera, 'viewW' | 'viewH'>
+  camera: Pick<Camera, 'viewW' | 'viewH' | 'atSystemStop'>
   cam: CameraControl
   closeUp: CloseUp
   selector: SelectionControl
@@ -172,7 +172,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       }
     },
     deselect: () => {
-      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' })) {
+      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system', systemStop: camera.atSystemStop() && !cam.returning() })) {
         case 'closeSettings':
           floating.close('settings')
           break
@@ -194,12 +194,17 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
         case 'leaveCloseUp':
           closeUp.leave()
           break
+        case 'stepOut':
+          cam.stepOut()
+          break
         case 'stopFollowing':
           cam.cancelMotion()
           selector.stopFollowing('key-escape')
           break
         case 'deselect':
-          cam.cancelMotion()
+          if (!cam.returning()) {
+            cam.cancelMotion()
+          }
           selector.clear('key-deselect')
           break
       }

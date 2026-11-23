@@ -437,6 +437,19 @@ export class CameraControl implements FlightLink {
     this.startFlight({ from: this.attachedNow(), to: { kind: 'place', x: home.x, y: home.y, scale: this.back.scale }, zoom: home.zoom, arrive: 'return', swap: null })
   }
 
+  returning(): boolean {
+    return this.glide.active && this.current?.arrive === 'return'
+  }
+
+  /* Esc at the system stop or deeper: the step Backspace takes back to the view before the dive, or with none remembered the home view. */
+  stepOut(): void {
+    if (this.back.pose !== null) {
+      this.backOut()
+      return
+    }
+    this.resetView()
+  }
+
   frameHome(): void {
     this.cancelMotion()
     this.back.clear()

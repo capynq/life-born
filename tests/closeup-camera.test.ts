@@ -181,6 +181,28 @@ describe('Esc', () => {
   })
 })
 
+describe('Esc at the system stop', () => {
+  test('steps out before it stops following or deselects, and only once nothing above it is open', () => {
+    const view = { helpOpen: false, logOpen: false, following: true, systemStop: true }
+    expect(escapeStep(view)).toBe('stepOut')
+    expect(escapeStep({ ...view, following: false })).toBe('stepOut')
+    expect(escapeStep({ ...view, logOpen: true })).toBe('closeLog')
+    expect(escapeStep({ ...view, closeUp: true })).toBe('leaveCloseUp')
+    expect(escapeStep({ ...view, systemStop: false })).toBe('stopFollowing')
+    expect(escapeStep({ ...view, systemStop: false, following: false })).toBe('deselect')
+  })
+
+  test('the system stop is where systems are drawn and picked', () => {
+    const camera = new Camera()
+    camera.setView(427, 267)
+    camera.maxZoom = 400
+    camera.zoom = 5
+    expect(camera.atSystemStop()).toBe(false)
+    camera.zoom = 130
+    expect(camera.atSystemStop()).toBe(true)
+  })
+})
+
 describe('picks in close-up travel to the new body', () => {
   test('a sibling pick in close-up is a travel, and glides whatever the framing or reveal zoom', () => {
     const move = selectionMove({ sameSystem: true, following: true, followsBody: true, closeUp: true })

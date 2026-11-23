@@ -19,6 +19,7 @@ export const ZOOM_STEP = 1.25
 export const SYSTEM_WORLD_SPAN = 4 * DRAW_SCALE
 export const SYSTEM_FADE_FROM_PX = 12 / DRAW_SCALE
 export const SYSTEM_FADE_TO_PX = 40 / DRAW_SCALE
+export const SYSTEM_SHOWN_ALPHA = 0.5
 export const FOLLOW_BLEND_MS = 300
 export const FOLLOW_TRANSFER_MS = 600
 export const FRAMING_TOLERANCE = 0.95
@@ -146,6 +147,11 @@ export class Camera {
       zoom = Math.max(zoom, SYSTEM_GAP_MIN_PX / gap)
     }
     return Math.min(this.maxZoom, Math.max(this.minZoom, zoom))
+  }
+
+  /* The view is at the system stop or deeper: systems are drawn and can be picked. */
+  atSystemStop(): boolean {
+    return systemViewAlpha(this.zoom * ART_SCALE) >= SYSTEM_SHOWN_ALPHA
   }
 
   framesSystem(spec: SystemSpec): boolean {
