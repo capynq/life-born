@@ -9,6 +9,7 @@ import type { GalaxyWatch } from './galaxies'
 import type { CameraControl } from './cameraControl'
 import { GalaxyFinder, type AnchorOf } from './galaxyFinder'
 import { IdleTour, TOUR_MAX_ZOOM, type TourTarget } from './idleTour'
+import { starsInView, TOUR_MIN_STARS_IN_VIEW } from './tourFraming'
 import type { NextWorld } from './nextWorld'
 import { lostAt } from './planetResume'
 import type { SelectionControl } from './selectionControl'
@@ -88,6 +89,11 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
       cam.endRide()
     },
     flying: () => cam.job !== null,
+    framed: (uid) => {
+      const galaxy = galaxies.find(uid)
+      const frame = client.latest
+      return galaxy !== undefined && (frame === null || starsInView(frame, galaxy.members, camera) >= TOUR_MIN_STARS_IN_VIEW)
+    },
   })
   attachElementTip(tips, p.hudLine)
   p.hudLine.addEventListener('click', () => {

@@ -209,7 +209,7 @@ describe('first-galaxy idle fly', () => {
       param: true,
       setting: true,
       now: () => 0,
-      galaxies: { list: [{ uid: 2, name: 'G2', count: 30, established: true, morph: 'ELLIPTICAL', size: 'GIANT' } as unknown as Galaxy] },
+      galaxies: { list: [{ uid: 2, name: 'G2', count: 30, stars: 30, established: true, morph: 'ELLIPTICAL', size: 'GIANT' } as unknown as Galaxy] },
       galaxyWatch: { notableUids: () => [], youngestUid: () => null, chronicleView: () => undefined, firstFresh: () => first },
       holdHint: () => {},
       worlds: false,

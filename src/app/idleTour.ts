@@ -12,10 +12,16 @@ export const NOTABLE_WINDOW_S = 60
 export const RECENT_LIMIT = 4
 /* A small young galaxy fits at zoom 2 to 5, which blows its few stars into discs; the tour stays at the zoom where stars are dots. */
 export const TOUR_MAX_ZOOM = 0.6
+/* A galaxy with fewer living stars than this draws next to nothing, so the tour does not go there. */
+export const TOUR_MIN_STARS = 6
 export const TOUR_TAIL = 'move the mouse or press a key'
 const INPUT_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'] as const
 const CAPTION_MS = 1000
 const MOUSE_EVENTS: ReadonlySet<string> = new Set(['pointerdown', 'pointermove', 'wheel', 'touchstart'])
+
+function litGalaxy(g: Galaxy): boolean {
+  return g.established !== false && g.stars >= TOUR_MIN_STARS
+}
 
 export function tourCaption(caption: string | null): string {
   return caption === null ? `Idle tour · ${TOUR_TAIL}` : `Idle tour · ${caption} · ${TOUR_TAIL}`
@@ -42,6 +48,8 @@ export interface IdleTourDeps {
   cancelMotion: () => void
   letGo: () => void
   flying: () => boolean
+  /* After a landing: does the view show some of the galaxy's stars? A flight that never got there, or a galaxy whose stars are gone, is not held. */
+  framed?: (uid: number) => boolean
 }
 
 export interface TourTick {
@@ -111,6 +119,10 @@ export class IdleTour {
       }
       this.touring = false
       const target = this.current
+      if (target !== null && target.kind === 'galaxy' && this.d.framed !== undefined && !this.d.framed(target.uid)) {
+        this.moveOn(c)
+        return
+      }
       this.holdUntil = c.at + HOLD_MS
       this.line.textContent = tourCaption(target === null ? null : target.caption)
     }
@@ -127,7 +139,7 @@ export class IdleTour {
   }
 
   private somethingToVisit(): boolean {
-    return this.d.galaxies.list.some((g) => g.established !== false) || (this.d.worlds && this.d.tourWorld() !== null)
+    return this.d.galaxies.list.some(litGalaxy) || (this.d.worlds && this.d.tourWorld() !== null)
   }
 
   private targetGone(): boolean {
@@ -206,7 +218,7 @@ export class IdleTour {
   private biggest(): number | null {
     let best: Galaxy | undefined
     for (const g of this.d.galaxies.list) {
-      if (g.established !== false && this.fresh(`g${g.uid}`) && (best === undefined || g.count > best.count)) {
+      if (litGalaxy(g) && this.fresh(`g${g.uid}`) && (best === undefined || g.count > best.count)) {
         best = g
       }
     }
@@ -214,7 +226,7 @@ export class IdleTour {
   }
 
   private open(uid: number): boolean {
-    return this.fresh(`g${uid}`) && this.d.galaxies.list.some((g) => g.uid === uid && g.established !== false)
+    return this.fresh(`g${uid}`) && this.d.galaxies.list.some((g) => g.uid === uid && litGalaxy(g))
   }
 
   private visitGalaxy(uid: number, at: number): void {

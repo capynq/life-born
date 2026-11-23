@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
-import { HOLD_MS, IDLE_MS, IdleTour, NOTABLE_WINDOW_S, RECENT_LIMIT, tourCaption, type IdleTourDeps, type TourTarget, type TourTick } from '../src/app/idleTour'
+import { HOLD_MS, IDLE_MS, IdleTour, NOTABLE_WINDOW_S, RECENT_LIMIT, TOUR_MIN_STARS, tourCaption, type IdleTourDeps, type TourTarget, type TourTick } from '../src/app/idleTour'
 import { directorOf, DEFAULT_SETTINGS, parseSettings, SETTINGS_KEY, updateSettings } from '../src/ui/settings'
 import { directorParam } from '../src/ui/params'
 import type { Galaxy } from '../src/galaxies/tracker'
@@ -40,7 +40,7 @@ afterAll(() => {
 })
 
 function galaxy(uid: number, count: number, established = true): Galaxy {
-  return { uid, name: `G${uid}`, count, established, morph: 'ELLIPTICAL', size: 'GIANT' } as unknown as Galaxy
+  return { uid, name: `G${uid}`, count, stars: count, established, morph: 'ELLIPTICAL', size: 'GIANT' } as unknown as Galaxy
 }
 
 function rig(overrides: Partial<IdleTourDeps> = {}) {
@@ -218,6 +218,34 @@ describe('idle tour timing', () => {
     r.tour.tick(tick(IDLE_MS + 2000))
     expect(r.classes.has('tour-fade')).toBe(true)
     expect(r.visits).toEqual([8])
+  })
+
+  test('a galaxy with too few living stars to draw anything is never visited', () => {
+    const r = rig()
+    ;(r.galaxies[1] as unknown as { stars: number }).stars = TOUR_MIN_STARS - 1
+    r.tour.tick(tick(IDLE_MS))
+    expect(r.visits).toEqual([1])
+    const only = rig()
+    only.galaxies.length = 0
+    only.galaxies.push(galaxy(5, TOUR_MIN_STARS - 1))
+    only.tour.tick(tick(IDLE_MS))
+    expect(only.visits).toEqual([])
+    expect(only.classes.has('tour-fade')).toBe(false)
+  })
+
+  test('a landing that is not on the galaxy ends the hold at once and the tour moves on', () => {
+    let framed = false
+    const r = rig({ framed: () => framed })
+    r.tour.tick(tick(IDLE_MS))
+    expect(r.visits).toEqual([2])
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 100))
+    expect(r.visits).toEqual([2, 1])
+    expect(r.line()?.textContent).toBe(tourCaption(null))
+    framed = true
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 200))
+    expect(r.line()?.textContent).toBe('Idle tour · G1 · giant elliptical · move the mouse or press a key')
   })
 
   test('a gate (paused, a panel, the close-up, the end screen, before the bang) stops the tour and fades nothing', () => {
