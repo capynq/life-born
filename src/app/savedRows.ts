@@ -4,7 +4,8 @@ import type { FrameData } from '../worker/protocol'
 import { kindName } from '../ui/describeKind'
 import { planetClassLabel } from '../ui/describePlanet'
 import { indexOfId } from '../ui/selection'
-import { starLook, type StarLook } from '../ui/starPortrait'
+import type { StarLook } from '../ui/starPortrait'
+import { portraitLookOf } from './portraitLook'
 import type { RowArt, SavedRowData } from '../ui/savedList'
 import { endingLine } from '../ui/yourStars'
 import { LOSS_PHRASE } from '../ui/messages'
@@ -34,8 +35,8 @@ export interface SavedRowsDeps {
 const PLACEHOLDER: StarLook = { kind: 'star', tempK: 3200, radius: 9 }
 const OUT_OF_VIEW = 'out of view'
 
-function starArt(frame: FrameData, at: number): RowArt {
-  return { kind: 'star', look: starLook(frame.kind[at], frame.flags[at], frame.mass[at]) }
+function starArt(seed: number, frame: FrameData, at: number): RowArt {
+  return { kind: 'star', look: portraitLookOf(seed, frame, at) }
 }
 
 function starState(frame: FrameData, at: number): string {
@@ -100,7 +101,7 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
     if (frame === null || at < 0) {
       return { key, name, state: endedState(name, d.endingOf?.(ref.id)), art: { kind: 'star', look: PLACEHOLDER }, open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
     }
-    return { key, name, state: starState(frame, at), art: starArt(frame, at), open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
+    return { key, name, state: starState(frame, at), art: starArt(d.seed, frame, at), open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
   }
   if (frame === null) {
     return null
@@ -136,7 +137,7 @@ function adoptedRow(d: SavedRowsDeps, frame: FrameData | null, rec: NameRecord):
   const at = frame === null || body === null ? -1 : indexOfId(frame.id, frame.count, body)
   const ended = rec.ended !== undefined
   const state = ended ? endingLine(rec, clockOf(frame)) : frame !== null && at >= 0 ? starState(frame, at) : OUT_OF_VIEW
-  const art: RowArt = frame !== null && at >= 0 ? starArt(frame, at) : { kind: 'star', look: PLACEHOLDER }
+  const art: RowArt = frame !== null && at >= 0 ? starArt(d.seed, frame, at) : { kind: 'star', look: PLACEHOLDER }
   const open = (): void => {
     if (ended) {
       d.showPlaceOf(rec.key)

@@ -28,7 +28,7 @@ const TAU_C_SUN_DAYS = 12
 const RO_SUN = 25 / TAU_C_SUN_DAYS
 const SPOT_SUN = 0.003
 const SPOT_MAX = 0.2
-const GIANT_TEMP_K = 3500
+export const GIANT_TEMP_K = 3500
 const DWARF_CELL = 0.02
 const GIANT_CELL = 0.25
 
@@ -49,18 +49,22 @@ export function displayPeriodS(trueSeconds: number): number {
   return Math.max(DISPLAY_FLOOR_S, (trueSeconds / DAY_S) * DISPLAY_DAY_S)
 }
 
+export function limbDarkeningOf(tempK: number, giant: boolean): number {
+  const hot = Math.min(1, Math.max(0, (tempK - 3500) / 4500))
+  return giant ? 0.9 : 0.85 - 0.55 * hot
+}
+
 export function starSurfaceLook(input: StarLookInput): StarSurfaceLook {
   const { mass, giant, omega } = input
   const tempK = giant ? GIANT_TEMP_K : starTempK(mass)
   const period = omega === 0 ? Infinity : (2 * Math.PI) / Math.abs(omega)
   const ratio = giant ? 0 : Math.min(1, Math.abs(omega) / breakupOmega(Kind.Star, mass))
-  const hot = Math.min(1, Math.max(0, (tempK - 3500) / 4500))
   return {
     tempK,
     spotCover: giant ? 0 : spotCoverOf(tempK, period / DAY_S),
     cellFrac: giant ? GIANT_CELL : DWARF_CELL,
     cellContrast: giant ? 0.55 : 0.4,
-    limbU: giant ? 0.9 : 0.85 - 0.55 * hot,
+    limbU: limbDarkeningOf(tempK, giant),
     oblate: 0.5 * ratio * ratio,
     seed: input.id,
   }

@@ -1,15 +1,25 @@
 import { ART_SCALE } from '../config'
 import { Flag, Kind } from '../sim/bodies'
+import { GIANT_TEMP_K, limbDarkeningOf } from '../render/closeStarLook'
+import { rampFor } from '../render/closeStar'
+import { whiteDwarfTempK } from '../render/closeRemnant'
+import { C, PALETTE_RGB } from '../render/palette'
 import { colourSuns } from '../systems/star'
+import { starTempK } from '../systems/spin'
 
 export const STAR_PORTRAIT_ART = 48
 export const STAR_PORTRAIT_CSS = STAR_PORTRAIT_ART * ART_SCALE
 const CENTER = STAR_PORTRAIT_ART / 2
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-const SUN_TEMP_K = 5772
 const DIM = 0.3
+const SURFACE_LEVEL = 0.82
+const WHITE_DWARF_LEVEL = 0.64
+const ROGUE_RAMP = [C.abyss, C.deep, C.slate, C.steel] as const
+const ROGUE_LEVEL = 0.7
+const ROGUE_LIMB = 0.55
+const ROGUE_RADIUS = 12
 
-export type StarPortraitKind = 'star' | 'giant' | 'white' | 'neutron' | 'black'
+export type StarPortraitKind = 'star' | 'giant' | 'white' | 'neutron' | 'black' | 'rogue'
 
 export interface StarLook {
   kind: StarPortraitKind
@@ -17,9 +27,13 @@ export interface StarLook {
   radius: number
 }
 
-export function starLook(kind: number, flags: number, mass: number): StarLook {
+/* The look of a body's card portrait, from the same temperature and colour ramp its close-up uses: a star's map-dot temperature (a giant's fixed 3,500 K), a white dwarf's cooling by age, a rogue planet's cold night-side globe. */
+export function starLook(kind: number, flags: number, mass: number, age = 0): StarLook {
+  if (kind === Kind.Planet) {
+    return { kind: 'rogue', tempK: 0, radius: ROGUE_RADIUS }
+  }
   if (kind === Kind.WhiteDwarf) {
-    return { kind: 'white', tempK: 14000, radius: 3 }
+    return { kind: 'white', tempK: Math.round(whiteDwarfTempK(age)), radius: 3 }
   }
   if (kind === Kind.NeutronStar) {
     return { kind: 'neutron', tempK: 20000, radius: 1 }
@@ -29,9 +43,9 @@ export function starLook(kind: number, flags: number, mass: number): StarLook {
   }
   const suns = colourSuns(mass)
   if ((flags & Flag.Giant) !== 0) {
-    return { kind: 'giant', tempK: 3700 + 300 * Math.log2(1 + suns), radius: 16 }
+    return { kind: 'giant', tempK: GIANT_TEMP_K, radius: 16 }
   }
-  return { kind: 'star', tempK: Math.round(SUN_TEMP_K * Math.pow(suns, 0.57)), radius: 9 + 2 * Math.min(suns, 2) }
+  return { kind: 'star', tempK: Math.round(starTempK(mass)), radius: 9 + 2 * Math.min(suns, 2) }
 }
 
 export function blackbody(tempK: number): [number, number, number] {
@@ -65,9 +79,22 @@ function put(px: Uint8ClampedArray, i: number, rgb: readonly number[], alpha: nu
   px[i + 3] = Math.round(out * 255)
 }
 
+function paletteRgb(index: number): readonly number[] {
+  return [PALETTE_RGB[index * 3], PALETTE_RGB[index * 3 + 1], PALETTE_RGB[index * 3 + 2]]
+}
+
+function rampColour(ramp: readonly number[], level: number, x: number, y: number): readonly number[] {
+  const last = ramp.length - 1
+  const s = Math.min(1, Math.max(0, level)) * last
+  const i = Math.floor(s)
+  return paletteRgb(i >= last ? ramp[last] : s - i > bayer(x, y) ? ramp[i + 1] : ramp[i])
+}
+
 export function renderStar(look: StarLook, px: Uint8ClampedArray): void {
   px.fill(0)
-  const base = blackbody(look.tempK)
+  const ramp = rampFor(look.tempK)
+  const giant = look.kind === 'giant'
+  const limbU = limbDarkeningOf(look.tempK, giant)
   for (let y = 0; y < STAR_PORTRAIT_ART; y++) {
     for (let x = 0; x < STAR_PORTRAIT_ART; x++) {
       const dx = x + 0.5 - CENTER
@@ -77,19 +104,24 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray): void {
       if (look.kind === 'star' || look.kind === 'giant') {
         const R = look.radius
         if (d < R) {
-          const limb = Math.sqrt(1 - (d / R) * (d / R))
+          const mu = Math.sqrt(1 - (d / R) * (d / R))
           const grain = speckle(x, y) > 0.84 ? 0.86 : 1
-          const level = Math.floor((0.35 + 0.65 * Math.sqrt(limb)) * grain * 4 + bayer(x, y) * 0.9) / 4
-          put(px, i, base.map((c) => c * level), 1)
+          put(px, i, rampColour(ramp, (1 - limbU * (1 - mu)) * SURFACE_LEVEL * grain, x, y), 1)
         } else if (d < R + 5) {
           const halo = (1 - (d - R) / 5) ** 2 * DIM * 0.6
-          put(px, i, base, halo * (bayer(x, y) > 0.5 ? 1 : 0.6))
+          put(px, i, paletteRgb(ramp[ramp.length - 2]), halo * (bayer(x, y) > 0.5 ? 1 : 0.6))
         }
       } else if (look.kind === 'white') {
+        const edge = paletteRgb(ramp[ramp.length - 2])
         if (d < look.radius) {
-          put(px, i, base, 1)
+          put(px, i, rampColour(ramp, SURFACE_LEVEL * WHITE_DWARF_LEVEL, x, y), 1)
         } else if (d < 9) {
-          put(px, i, base, (1 - (d - look.radius) / (9 - look.radius)) ** 2 * DIM * 0.7)
+          put(px, i, edge, (1 - (d - look.radius) / (9 - look.radius)) ** 2 * DIM * 0.7)
+        }
+      } else if (look.kind === 'rogue') {
+        if (d < look.radius) {
+          const mu = Math.sqrt(1 - (d / look.radius) ** 2)
+          put(px, i, rampColour(ROGUE_RAMP, ROGUE_LEVEL * (1 - ROGUE_LIMB * (1 - mu)), x, y), 1)
         }
       } else if (look.kind === 'neutron') {
         if (d < 1.2) {

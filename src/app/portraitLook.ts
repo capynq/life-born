@@ -1,0 +1,20 @@
+import { pairRoles } from '../render/selfKind'
+import { Kind } from '../sim/bodies'
+import { pairAt } from '../systems/pairDisplay'
+import { starLook, type StarLook } from '../ui/starPortrait'
+import type { FrameData } from '../worker/protocol'
+import { PAIR_DWARF_COOLING_AGE } from './selfFocus'
+
+/* The card portrait of a body, drawn as its close-up draws it: a pair shows its primary component (a white dwarf where the stage says it died, else the star at its own mass, not the pair's total), a remnant its cooling age, a rogue planet its cold globe. */
+export function portraitLookOf(seed: number, frame: FrameData, index: number): StarLook {
+  const kind = frame.kind[index]
+  const flags = frame.flags[index]
+  const pair = kind === Kind.Star ? pairAt(seed, frame, index, frame.id[index]) : null
+  if (pair === null) {
+    return starLook(kind, flags, frame.mass[index], frame.age[index])
+  }
+  if (pairRoles(pair.stage).a === 'whiteDwarf') {
+    return starLook(Kind.WhiteDwarf, 0, pair.mA, PAIR_DWARF_COOLING_AGE)
+  }
+  return starLook(kind, flags, pair.mA, frame.age[index])
+}

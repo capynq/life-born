@@ -12,7 +12,7 @@ import type { FrameData } from '../worker/protocol'
 
 const HOLE_AT_CAP = 2
 const BEAM_SPAN_DEX = 0.7
-const PAIR_DWARF_COOLING_AGE = 100
+export const PAIR_DWARF_COOLING_AGE = 100
 
 export interface SelfSource {
   seed: number

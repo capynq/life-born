@@ -5,7 +5,7 @@ import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCoun
 import { pairAt, primaryMassOf, turningMassOf } from '../../systems/pairDisplay'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
-import { starLook } from '../../ui/starPortrait'
+import { portraitLookOf } from '../portraitLook'
 import { selfCardLine } from '../../ui/selfCardLines'
 import { selfKindOf } from '../../render/selfKind'
 import { rotationNow } from '../../systems/spin'
@@ -70,7 +70,7 @@ export class CardPhase {
     const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook, fateEnd } = this.d
     card.setEnded(fateEnd.ended)
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
-    card.setStarPortrait(index >= 0 && selector.planet === null ? starLook(frame.kind[index], frame.flags[index], frame.mass[index]) : null)
+    card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
       const ref = refFor(selection.id, selector.planet)
