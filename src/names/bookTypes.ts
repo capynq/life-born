@@ -14,6 +14,12 @@ export interface StoryEntry {
   y: number
 }
 
+/* The body that ended another, as the page can follow it: its id and the name the ending text gave it. */
+export interface EndedBy {
+  id: number
+  name: string
+}
+
 export interface NameRecord {
   key: number
   origin: number

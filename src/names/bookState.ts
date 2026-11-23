@@ -1,4 +1,4 @@
-import type { NameRecord } from './bookTypes'
+import type { EndedBy, NameRecord } from './bookTypes'
 
 export interface BookState {
   seed: number
@@ -13,6 +13,7 @@ export interface BookState {
   lastSeen: Map<number, { x: number; y: number }>
   typeIaPending: Set<number>
   endings: Map<number, string>
+  endedBy: Map<number, EndedBy>
   everGiven: string[]
   retired: string[]
   bornCount: number
@@ -33,6 +34,7 @@ export function createBookState(seed: number): BookState {
     lastSeen: new Map<number, { x: number; y: number }>(),
     typeIaPending: new Set<number>(),
     endings: new Map<number, string>(),
+    endedBy: new Map<number, EndedBy>(),
     everGiven: [],
     retired: [],
     bornCount: 0,

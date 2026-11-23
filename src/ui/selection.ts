@@ -1,6 +1,4 @@
-export const ABSORB_HOLD_MS = 2000
-
-export type SelectionStatus = 'none' | 'tracking' | 'absorbed' | 'closed'
+export type SelectionStatus = 'none' | 'tracking' | 'absorbed'
 
 export function retarget(selection: Selection, id: number, keepFollow: boolean, onBody = false): void {
   selection.select(id)
@@ -35,7 +33,6 @@ export class Selection {
   private selectedId: number | null = null
   private followed = false
   private onBody = false
-  private missingSince: number | null = null
 
   get id(): number | null {
     return this.selectedId
@@ -55,14 +52,12 @@ export class Selection {
       this.onBody = false
     }
     this.selectedId = id
-    this.missingSince = null
   }
 
   clear(): void {
     this.selectedId = null
     this.followed = false
     this.onBody = false
-    this.missingSince = null
   }
 
   toggleFollow(onBody = false): boolean {
@@ -83,21 +78,11 @@ export class Selection {
     this.onBody = false
   }
 
-  observe(present: boolean, now: number): SelectionStatus {
+  /* A selection whose body has left the frame stays 'absorbed' until the player closes or replaces it. */
+  observe(present: boolean): SelectionStatus {
     if (this.selectedId === null) {
       return 'none'
     }
-    if (present) {
-      this.missingSince = null
-      return 'tracking'
-    }
-    if (this.missingSince === null) {
-      this.missingSince = now
-    }
-    if (now - this.missingSince >= ABSORB_HOLD_MS) {
-      this.clear()
-      return 'closed'
-    }
-    return 'absorbed'
+    return present ? 'tracking' : 'absorbed'
   }
 }

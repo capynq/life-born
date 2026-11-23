@@ -19,6 +19,7 @@ import type { PlanetToasts, ToastSink } from '../ui/toastPolicy'
 import type { GalaxyWatch } from './galaxies'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
+import type { EndedStar } from './endedStar'
 import type { NextWorld } from './nextWorld'
 import type { PageFlags } from './pageFlags'
 import type { SelectionControl } from './selectionControl'
@@ -35,6 +36,7 @@ export interface ActionDeps {
   cam: CameraControl
   closeUp: CloseUp
   selector: SelectionControl
+  ended: Pick<EndedStar, 'active' | 'dismiss'>
   galaxyWatch: GalaxyWatch
   settingsUi: Pick<SettingsUi, 'clouds' | 'setClouds'>
   settingsPanel: Pick<SettingsPanel, 'toggleHidden' | 'setHidden' | 'isOpen' | 'uiHidden'>
@@ -56,7 +58,7 @@ export interface ActionDeps {
 
 /* One entry per action. The record type makes a missing action a compile error. */
 export function buildActions(d: ActionDeps): Record<Action, () => void> {
-  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, help, codex, savedBook, galaxyList, now, devLog } = d
+  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, ended, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, help, codex, savedBook, galaxyList, now, devLog } = d
   const pressCodex = (tab: CodexTab): void => {
     if (codex.isOpen) {
       codex.press(tab)
@@ -169,6 +171,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       closeUp.toParent()
     },
     follow: () => {
+      if (ended.active) {
+        return
+      }
       if (galaxyWatch.sel !== null) {
         galaxyWatch.sel.following = !galaxyWatch.sel.following
       } else {
@@ -176,7 +181,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       }
     },
     deselect: () => {
-      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system', systemStop: camera.inSystemRange() && !cam.returning() })) {
+      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system', systemStop: camera.inSystemRange() && !cam.returning() })) {
         case 'closeSettings':
           floating.close('settings')
           break
@@ -194,6 +199,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
           break
         case 'closeGalaxies':
           floating.close('galaxies')
+          break
+        case 'dismissEnded':
+          ended.dismiss()
           break
         case 'leaveCloseUp':
           closeUp.leave()

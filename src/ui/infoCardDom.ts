@@ -68,6 +68,7 @@ export interface CardDom {
   status: HTMLDivElement
   ended: HTMLDivElement
   followButton: HTMLButtonElement
+  byButton: HTMLButtonElement
   releaseButton: HTMLButtonElement
   backLink: HTMLButtonElement
   starRows: HTMLDivElement[]
@@ -205,6 +206,13 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     handlers.onFollow()
   })
 
+  dom.byButton = element('button', 'btn-text', '')
+  dom.byButton.type = 'button'
+  dom.byButton.hidden = true
+  dom.byButton.addEventListener('click', () => {
+    handlers.onFollowEnder()
+  })
+
   dom.releaseButton = element('button', 'btn-text release-button', 'Unsave')
   dom.releaseButton.type = 'button'
   dom.releaseButton.hidden = true
@@ -224,7 +232,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.closeRow.append(dom.cloudsButton)
 
   const actions = element('div', 'card-actions')
-  actions.append(dom.followButton, dom.releaseButton)
+  actions.append(dom.followButton, dom.byButton, dom.releaseButton)
   dom.root.append(
     head,
     dom.ended,

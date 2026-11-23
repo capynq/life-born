@@ -5,6 +5,7 @@ import type { Selection } from '../ui/selection'
 import { backToStar } from './backToStar'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
+import type { EndedStar } from './endedStar'
 import type { GalaxyWatch } from './galaxies'
 import type { Naming } from './naming'
 import type { CrumbPort } from './ports'
@@ -21,13 +22,14 @@ export interface CrumbWorld {
   lookup: WorldLookup
   closeUp: CloseUp
   cam: CameraControl
+  ended: Pick<EndedStar, 'hostOfEnded'>
   rogueCauses: Pick<RogueCauses, 'get'>
   latest: () => FrameData | null
 }
 
 /* What the breadcrumb path reads and the moves it can make. */
 export function createCrumbPort(w: CrumbWorld): CrumbPort {
-  const { selection, selector, galaxyWatch, naming, lookup, closeUp, cam, rogueCauses, latest } = w
+  const { selection, selector, galaxyWatch, naming, lookup, closeUp, cam, ended, rogueCauses, latest } = w
   const rogueTitle = (starId: number): string | null => {
     const frame = latest()
     const index = frame ? indexOfId(frame.id, frame.count, starId) : -1
@@ -42,8 +44,8 @@ export function createCrumbPort(w: CrumbWorld): CrumbPort {
     planet: () => selector.planet,
     galaxyUid: () => galaxyWatch.sel?.uid,
     galaxyNameOfSelection: () => (galaxyWatch.sel !== null && galaxyWatch.sel.name !== '' ? galaxyWatch.sel.name : null),
-    galaxyOfStarUid: (starId) => galaxyWatch.ofStar(starId)?.uid,
-    galaxyOfStarName: (starId) => galaxyWatch.ofStar(starId)?.name ?? null,
+    galaxyOfStarUid: (starId) => (galaxyWatch.ofStar(starId) ?? ended.hostOfEnded(starId))?.uid,
+    galaxyOfStarName: (starId) => (galaxyWatch.ofStar(starId) ?? ended.hostOfEnded(starId))?.name ?? null,
     bodyTitle: (starId) => rogueTitle(starId) ?? naming.bodyTitle(starId),
     moonName: (starId, planetIndex, moonIndex) => lookup.systemAround(starId).planets[planetIndex]?.moons[moonIndex]?.name ?? null,
     planetName: () => selector.planetName(),

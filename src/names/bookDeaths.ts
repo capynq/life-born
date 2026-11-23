@@ -126,10 +126,10 @@ export function onCollision(s: BookState, r: FeedRecord, out: BookChange[]): voi
   if (remnantId < 0 || !STAR_LIKE.has(remnantKind)) {
     names.outcome = 'scattered'
     if (recA !== undefined) {
-      closeRecord(s, recA, 'scattered', `${nameA} collided with ${nameB ?? 'another star'} and scattered`, at, out, { by: nameB })
+      closeRecord(s, recA, 'scattered', `${nameA} collided with ${nameB ?? 'another star'} and scattered`, at, out, { by: nameB, byId: bId })
     }
     if (recB !== undefined) {
-      closeRecord(s, recB, 'scattered', `${nameB} collided with ${nameA ?? 'another star'} and scattered`, at, out, { by: nameA })
+      closeRecord(s, recB, 'scattered', `${nameB} collided with ${nameA ?? 'another star'} and scattered`, at, out, { by: nameA, byId: aId })
     }
     return
   }
@@ -188,6 +188,9 @@ export function closeRecord(s: BookState, rec: NameRecord, kind: EndKind, text: 
   }
   if (link.by !== undefined) {
     rec.ended.by = link.by
+    if (link.byId !== undefined && rec.body !== null) {
+      setCapped(s.endedBy, rec.body, { id: link.byId, name: link.by }, RECENT_CAP)
+    }
   }
   if (link.intoKey !== undefined) {
     rec.ended.intoKey = link.intoKey

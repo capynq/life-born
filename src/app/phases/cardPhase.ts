@@ -28,6 +28,7 @@ import type { Naming } from '../naming'
 import type { SettingsUi } from '../settingsWiring'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
+import type { EndedStar } from '../endedStar'
 import type { Markers } from '../markers'
 import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
@@ -52,6 +53,7 @@ export interface CardPhaseDeps {
   markers: Markers
   closeUp: CloseUp
   fateEnd: Pick<FateEndLatch, 'ended'>
+  ended: Pick<EndedStar, 'offer'>
 }
 
 export class CardPhase {
@@ -68,7 +70,7 @@ export class CardPhase {
   }
 
   show(c: TickContext, frame: FrameData): void {
-    const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook, fateEnd } = this.d
+    const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook, fateEnd, ended } = this.d
     card.setEnded(fateEnd.ended)
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
     card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
@@ -204,7 +206,7 @@ export class CardPhase {
         cam.followGalaxy(at, galaxyWatch.sel.uid, galaxyNow.x, galaxyNow.y, frame.period)
       }
     } else if (selection.id !== null && status === 'absorbed') {
-      card.showEnded(endedStatusText(selector.endingOfSelection()))
+      card.showEnded(endedStatusText(selector.endingOfSelection()), ended.offer(frame))
     } else {
       card.hide()
     }

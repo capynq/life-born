@@ -12,7 +12,7 @@ import { cardLines, describe as describeBody, kindName, speedLabel } from '../sr
 import { iconSvg } from '../src/ui/icons'
 import { Onboarding, ONBOARDING_KEY, type KeyValueStorage } from '../src/ui/onboarding'
 import { pinchStep } from '../src/ui/pinch'
-import { Selection, indexOfId, ABSORB_HOLD_MS } from '../src/ui/selection'
+import { Selection, indexOfId } from '../src/ui/selection'
 import {
   MAX_SPEED,
   MIN_SPEED,
@@ -347,14 +347,13 @@ describe('scene markers', () => {
 })
 
 describe('selection lifecycle', () => {
-  test('tracks, reports absorption, then closes after the hold', () => {
+  test('tracks and reports absorption without ever timing out', () => {
     const selection = new Selection()
     selection.select(7)
-    expect(selection.observe(true, 0)).toBe('tracking')
-    expect(selection.observe(false, 100)).toBe('absorbed')
-    expect(selection.observe(false, 100 + ABSORB_HOLD_MS - 1)).toBe('absorbed')
-    expect(selection.observe(false, 100 + ABSORB_HOLD_MS)).toBe('closed')
-    expect(selection.id).toBeNull()
+    expect(selection.observe(true)).toBe('tracking')
+    expect(selection.observe(false)).toBe('absorbed')
+    expect(selection.observe(false)).toBe('absorbed')
+    expect(selection.id).toBe(7)
   })
 
   test('follow toggles only with a selection and manual stop clears it', () => {

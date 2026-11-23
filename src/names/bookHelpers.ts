@@ -53,6 +53,7 @@ export interface At {
 
 export interface EndLink {
   by?: string
+  byId?: number
   intoKey?: number
   successor?: number
 }

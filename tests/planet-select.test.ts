@@ -4,7 +4,7 @@ import { Kind } from '../src/sim/bodies'
 import { Camera, FollowCentre, ViewGlide } from '../src/render/camera'
 import { pickTarget, planetHitReachPx, type PickView } from '../src/render/pick'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonOrbitPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../src/render/planets'
-import { ABSORB_HOLD_MS, retarget, Selection } from '../src/ui/selection'
+import { retarget, Selection } from '../src/ui/selection'
 import { systemOfStar } from '../src/systems'
 
 const WORLD_SEED = 1
@@ -189,20 +189,23 @@ describe('transient misses while following', () => {
     const selection = new Selection()
     selection.select(10)
     selection.toggleFollow()
-    expect(selection.observe(false, 1000)).toBe('absorbed')
+    expect(selection.observe(false)).toBe('absorbed')
     expect(selection.following).toBe(true)
-    expect(selection.observe(true, 1016)).toBe('tracking')
+    expect(selection.observe(true)).toBe('tracking')
     expect(selection.following).toBe(true)
   })
 
-  test('the selection clears only after the hold elapses', () => {
+  test('an absent selection and its follow stay until the player ends them', () => {
     const selection = new Selection()
     selection.select(10)
     selection.toggleFollow()
-    selection.observe(false, 1000)
-    expect(selection.observe(false, 1000 + ABSORB_HOLD_MS)).toBe('closed')
-    expect(selection.id).toBeNull()
-    expect(selection.following).toBe(false)
+    for (let k = 0; k < 1000; k++) {
+      expect(selection.observe(false)).toBe('absorbed')
+    }
+    expect(selection.id).toBe(10)
+    expect(selection.following).toBe(true)
+    selection.clear()
+    expect(selection.observe(false)).toBe('none')
   })
 })
 

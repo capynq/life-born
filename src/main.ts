@@ -11,6 +11,7 @@ import { CloseHints } from './ui/closeHints'
 import { runLab } from './app/labs'
 import { crumbAct, pushSpeed } from './app/hudWiring'
 import { InputClock } from './app/inputClock'
+import { createEndedStar } from './app/endedStar'
 import { requireCanvas, requireElement } from './ui/dom'
 import { HabitabilityCache, HabitableHold, OverlayPrefs, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { reducedMotion } from './ui/motion'
@@ -143,7 +144,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const fateEnd = opening.end
   const card = new InfoCard(
     ui,
-    createCardHandlers(() => ({ seed: params.seed, client, camera, naming, selection, selector, lookup, cam, closeUp, settingsUi, dispatch: (action) => { input.dispatch(action) } })),
+    createCardHandlers(() => ({ seed: params.seed, client, camera, naming, selection, selector, lookup, cam, closeUp, settingsUi, ended: () => ended, dispatch: (action) => { input.dispatch(action) } })),
     tips,
   )
   const tooltip = new BodyTooltip(tips)
@@ -300,6 +301,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     blocked: () => closeHints.fire('wheelBlocked'),
     now,
   })
+  const ended = createEndedStar({ camera, cam, closeUp, selection, selector, names, galaxyWatch, galaxies, input: inputClock })
   const nextWorld = new NextWorld({ client, camera, habitability, toasts, selector, lookup, cam, closeUp, now })
   const galaxyTour = wireGalaxyTour({ ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), client, lookup, hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
   const feedFocus = new FeedFocus({ feedWorld, names, selector, lookup, cam })
@@ -336,7 +338,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   client.onSave = (save) => persist.onSave(save)
   persist.bindPageEvents()
 
-  const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam, rogueCauses, latest: () => client.latest })
+  const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam, ended, rogueCauses, latest: () => client.latest })
 
   const floating = new FloatingPanels({ help, codex, log: feed, settings: settingsPanel, galaxies: galaxyTour.finder.panel }, () => tips.clear())
   const resize = (): void => {
@@ -363,6 +365,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     cam,
     closeUp,
     selector,
+    ended,
     galaxyWatch,
     settingsUi,
     settingsPanel,
@@ -399,6 +402,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       cam,
       closeUp,
       selector,
+      ended,
       planetResume,
       lookup,
       markers,

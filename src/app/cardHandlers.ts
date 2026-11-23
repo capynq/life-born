@@ -8,6 +8,7 @@ import type { SimClient } from '../worker/client'
 import { backToStar } from './backToStar'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
+import type { EndedStar } from './endedStar'
 import type { Naming } from './naming'
 import type { SelectionControl } from './selectionControl'
 import type { SettingsUi } from './settingsWiring'
@@ -23,6 +24,7 @@ export interface CardWorld {
   lookup: WorldLookup
   cam: CameraControl
   closeUp: CloseUp
+  ended: () => Pick<EndedStar, 'followOffered'>
   settingsUi: Pick<SettingsUi, 'clouds' | 'setClouds'>
   dispatch: (action: Action) => void
 }
@@ -43,6 +45,9 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
     },
     onBookmark: () => {
       world().dispatch('bookmark')
+    },
+    onFollowEnder: () => {
+      world().ended().followOffered()
     },
     onClose: () => {
       world().selector.clear('card-close')

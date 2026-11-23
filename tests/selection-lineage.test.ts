@@ -47,6 +47,17 @@ describe('selection follows the name', () => {
     expect(book.endingOf(10)).toContain('Lighthouse was swallowed by')
   })
 
+  test('a swallowed star remembers the hole that took it, a scattered one its partner', () => {
+    const book = new NameBook(2)
+    book.apply([born(10), born(60), born(11), born(12)], NO_CTX)
+    book.apply([fr('blackHoleCapture', 20, 60, 10, { tidal: false })], NO_CTX)
+    expect(book.endedByOf(10)?.id).toBe(60)
+    book.apply([fr('starCollision', 30, 11, 12, { remnantId: -1, remnantKind: -1, heavyId: 11 })], NO_CTX)
+    expect(book.endedByOf(11)?.id).toBe(12)
+    expect(book.endedByOf(12)?.id).toBe(11)
+    expect(book.endedByOf(99)).toBeUndefined()
+  })
+
   test("an ended star's card shows its ending, not a stale stage or a wrong swallowed note", () => {
     const book = new NameBook(2)
     book.apply([born(10), born(11)], NO_CTX)

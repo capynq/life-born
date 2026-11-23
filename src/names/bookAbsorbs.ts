@@ -25,7 +25,7 @@ export function onCapture(s: BookState, r: FeedRecord, ctx: BookContext, out: Bo
     adopted: adoptedOf(hole, star),
   }
   if (star !== undefined && starName !== undefined) {
-    closeRecord(s, star, tidal ? 'torn' : 'swallowed', `${starName} was ${tidal ? 'torn apart by' : 'swallowed by'} ${label}`, at, out, { by: label })
+    closeRecord(s, star, tidal ? 'torn' : 'swallowed', `${starName} was ${tidal ? 'torn apart by' : 'swallowed by'} ${label}`, at, out, { by: label, byId: holeId })
     remember(hole, starName)
   }
 }
@@ -53,7 +53,7 @@ export function onCompact(s: BookState, input: BookInput, ctx: BookContext, out:
       adopted: adoptedOf(hole, victim),
     }
     if (victim !== undefined && victimName !== undefined) {
-      closeRecord(s, victim, 'swallowed', `${victimName} was swallowed by ${label}`, at, out, { by: label })
+      closeRecord(s, victim, 'swallowed', `${victimName} was swallowed by ${label}`, at, out, { by: label, byId: parts.keepId })
       remember(hole, victimName)
     }
     return

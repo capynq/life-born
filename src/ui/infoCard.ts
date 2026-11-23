@@ -15,6 +15,7 @@ export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
 export interface InfoCardHandlers {
   onFollow(): void
+  onFollowEnder(): void
   onBookmark(): void
   onClose(): void
   onSelectPlanet(index: number): void
@@ -107,7 +108,7 @@ export class InfoCard {
     this.dom.nameButton.hidden = false
   }
 
-  showEnded(ending: string): void {
+  showEnded(ending: string, by: { name: string } | null = null): void {
     this.attach()
     this.setMode('star', 'star')
     for (const node of this.dom.starRows) {
@@ -122,6 +123,8 @@ export class InfoCard {
     this.setStatus(false, true)
     this.dom.status.hidden = false
     setText(this.dom.status, ending)
+    this.dom.byButton.hidden = by === null
+    setText(this.dom.byButton, by === null ? '' : `Follow ${by.name}`)
   }
 
   setStarPortrait(look: StarLook | null): void {
@@ -381,6 +384,7 @@ export class InfoCard {
     this.dom.releaseButton.hidden = absorbed || this.mode !== 'star' || this.naming?.adopted !== true
     this.dom.status.hidden = true
     setText(this.dom.status, '')
+    this.dom.byButton.hidden = true
   }
 
 }

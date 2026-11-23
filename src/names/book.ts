@@ -7,7 +7,7 @@ import { addStory, copyRecord, letterOf, SAVE_V, SUCCESSOR_HOPS } from './bookHe
 import { baseOfBody, nameOfBody, nameTaken, ownNames, recordOfBody, reserveGiven } from './bookRegistry'
 import { createBookState, type BookState } from './bookState'
 import { cleanGiven, isBlocked, NAME_CHARS, NAME_MAX } from './generate'
-import type { BookChange, BookContext, BookInput, NameBookState, NameFrame, NameRecord, RenameCheck, RenameResult, SavedNames } from './bookTypes'
+import type { BookChange, BookContext, BookInput, EndedBy, NameBookState, NameFrame, NameRecord, RenameCheck, RenameResult, SavedNames } from './bookTypes'
 
 export * from './bookTypes'
 export { displayName } from './bookHelpers'
@@ -178,6 +178,11 @@ export class NameBook {
     return this.s.endings.get(id)
   }
 
+  /* The body that swallowed or scattered this one, when the ending named one; not saved, so a resumed run offers none. */
+  endedByOf(id: number): EndedBy | undefined {
+    return this.s.endedBy.get(id)
+  }
+
   adopted(): NameRecord[] {
     return [...this.s.byKey.values()].filter((rec) => rec.adoptedAt !== undefined)
   }
@@ -229,6 +234,7 @@ export class NameBook {
       this.s.moved.set(from, to)
     }
     this.s.endings.clear()
+    this.s.endedBy.clear()
     for (const [id, text] of state.endings ?? []) {
       this.s.endings.set(id, text)
     }

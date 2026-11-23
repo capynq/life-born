@@ -46,6 +46,7 @@ export interface EscapeState {
   calendarOpen?: boolean
   closeUp?: boolean
   systemStop?: boolean
+  ended?: boolean
 }
 
 export type EscapeStep =
@@ -55,6 +56,7 @@ export type EscapeStep =
   | 'closeCalendar'
   | 'closeLog'
   | 'closeGalaxies'
+  | 'dismissEnded'
   | 'leaveCloseUp'
   | 'stepOut'
   | 'stopFollowing'
@@ -78,6 +80,9 @@ export function escapeStep(state: EscapeState): EscapeStep {
   }
   if (state.galaxiesOpen) {
     return 'closeGalaxies'
+  }
+  if (state.ended) {
+    return 'dismissEnded'
   }
   if (state.closeUp) {
     return 'leaveCloseUp'

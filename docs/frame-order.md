@@ -29,8 +29,8 @@ The order matters for three reasons:
 11. `SelectionPhase.resolve`: frame only. Follows a successor star, handles a lost planet (rogue or cleared) and the 500 ms missing grace. Sets `ctx.index`.
 12. `CameraPhase.syncZoom`: frame only. Calls `CloseUp.syncMaxZoom`.
 13. `CameraPhase.step`: frame only. Lost-body exit, close glide step (writes camera pose), flight job step (may re-read `ctx.index`), or, when no glide runs, `CameraControl.stepRide` (puts the camera on the live position of the ridden target), then `camera.holdPeriodFloor`.
-14. `SelectionPhase.observe`: frame only. Sets `ctx.status`. Calls `naming.noteStar`, refreshes "your stars" every 500 ms while the feed is open, drops a planet with no selection, and calls `CloseUp.observeSelection`, which lets go of a held body once something is selected.
-15. `CardPhase.show`: frame only. Sets the selected marker and `ctx.labelStarId`. Calls `cam.followStar` (or `followGalaxy`). Fills the info card: star, planet, moon, rogue, galaxy, ended, or hides it.
+14. `SelectionPhase.observe`: frame only. Sets `ctx.status` (a selection whose body left the frame stays `absorbed` until the player closes or replaces it; there is no timeout). Feeds `EndedStar.observe`, which times the beat after a followed star ends and then starts the glide out to its galaxy. Calls `naming.noteStar`, refreshes "your stars" every 500 ms while the feed is open, drops a planet with no selection, and calls `CloseUp.observeSelection`, which lets go of a held body once something is selected.
+15. `CardPhase.show`: frame only. Sets the selected marker and `ctx.labelStarId`. Calls `cam.followStar` (or `followGalaxy`). Fills the info card: star, planet, moon, rogue, galaxy, ended (with a Follow button for the body that ended it, from `EndedStar.offer`), or hides it.
 16. `HoverPhase.sample`: frame only. Feeds the star, planet and galaxy follow probes.
 17. `HoverPhase.hover`: frame only. Sets `ctx.hover` and the body tooltip, or the singularity tip.
 18. `HoverPhase.noFrame`: only when there is no frame, in place of 10 to 17. Hides the card and sets the tooltip.

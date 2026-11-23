@@ -9,6 +9,7 @@ import type { Selection } from '../../ui/selection'
 import type { ToastSink } from '../../ui/toastPolicy'
 import type { Naming } from '../naming'
 import type { CloseUp } from '../closeUp'
+import type { EndedStar } from '../endedStar'
 import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
@@ -23,6 +24,7 @@ export interface SelectionPhaseDeps {
   selector: SelectionControl
   lookup: WorldLookup
   closeUp: CloseUp
+  ended: EndedStar
 }
 
 export class SelectionPhase {
@@ -80,13 +82,10 @@ export class SelectionPhase {
   }
 
   observe(c: TickContext): void {
-    const { selection, naming, selector, closeUp } = this.d
+    const { selection, naming, selector, closeUp, ended } = this.d
     const { at, index } = c
-    const beforeStatus = selector.snapshot()
-    const status = selection.observe(index >= 0, at)
-    if (status === 'closed') {
-      selector.noteClear('subject-absent-2s', beforeStatus)
-    }
+    const status = selection.observe(index >= 0)
+    ended.observe(status, at)
     naming.noteStar(at)
     if (selection.id === null) {
       selector.dropPlanet()
