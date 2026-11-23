@@ -25,3 +25,4 @@ The sim explodes stars from 35 game mass, but cards label those stars 2.9 solar 
 
 - Source: plan page v2 "Still being checked" (mass labels) and the clock probe (supernova thresholds, [clock probe](../docs/design/2026-11-21-clock-probe.md)).
 - 2026-11-22 swarm audit: CARD-1+VL03-1, L04-1, L04-9 in LB-87.
+- 2026-11-23 owner: stretch the labels, keep the physics. True up to 1.5 solar masses, stretched above so supernovae read 8 solar masses (docs/decisions.md).

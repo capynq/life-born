@@ -45,3 +45,4 @@ Items (severity, recheck verdict, audit id):
 - low, partly true, L12-civ-6: Three life ladders across the docs (LB-7)
 - low, still open, L12-civ-12: Clock probe status partly stale (LB-5)
 - 2026-11-22 evening: parked by design until the owner answers the habitable-window and minds-odds questions (morning questions Q9, Q10); a civ-readiness map is being written from the frozen build of this evening.
+- 2026-11-23: the owner answered the habitable-window and minds-odds questions (no minimum window; one minds table tuned to one big galaxy in two) and the colony questions (a settled neighbouring light, with a territory tint that spreads on the map). See docs/decisions.md.

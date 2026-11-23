@@ -2,6 +2,15 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-11-23
+
+- **Four new planet kinds land in one sim batch, before life odds are tuned** (LB-85): sub-Neptunes, rare hot Jupiters, tidal locking for worlds in a red dwarf's habitable zone, and icy ocean worlds. Why: desert, barren and frozen worlds are about 85% of planets on seed 1, so life would be calibrated on a narrow mix.
+- **A world needs no minimum habitable time** (LB-7). Life steps advance only while the world is habitable, and a break sets life back. Why: the host star's brightening already ends about 60% of habitable spells, so short spells filter themselves out.
+- **Minds odds are one table, tuned to minds in about one big galaxy in two** (LB-7, LB-91). A big galaxy has 80 or more stars, judged after about 30 minutes. The chance is about 0.1 to 0.15 per long-lived world, tuned on seeds 1 to 3 after measuring long-lived worlds per big galaxy. This replaces the three formulas in the docs (0.2 per world, about 0.03 per life world, 0.05).
+- **A colony is a neighbouring light that a civilisation settles, and the spread shows** (LB-9). A territory tint spreads from light to light on the galaxy map at the 0.1 Myr/s rung, and the home globe fills with settlements.
+- **The quiet late universe gets per-galaxy beats** (LB-92): a galaxy goes dark, a galaxy's last habitable world, the biggest star dies. The idle tour also visits dying giants. Why: from 2,549 to 6,605 game-s nothing toasts, and no universe-wide last fires before 6,605 game-s.
+- **Mass labels stretch; the physics stays** (LB-22). Labels stay true up to 1.5 solar masses and stretch above, so supernovae read 8 solar masses and remnants read realistic values.
+
 ## 2026-11-22
 
 - **No more behaviour switches.** New behaviour lands as the default, with no URL param and no code that keeps the old behaviour; if it is bad, the commit is reverted. Every old switch goes too: `cosmos=0` (the legacy universe), `galaxy=classic`, `halos`, `smbh`, `binaries`, `quasar` and `bhrule` (LB-94). Dev and test params stay. Owner: "don't do these adapters with url params, no need to add more code to cover old and new behavior, we can use commit new and revert if it's bad, otherwise big chance to leave some dead code and legacy approaches".
