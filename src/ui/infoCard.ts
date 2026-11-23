@@ -53,6 +53,7 @@ export class InfoCard {
   private closeKey = ''
   private mode: Mode = 'star'
   private compact = false
+  private ended = false
   readonly portrait: PlanetPortrait
   readonly starPortrait: StarPortrait
   readonly strip: PlanetStrip
@@ -79,6 +80,12 @@ export class InfoCard {
     this.closeKey = key
     setText(this.dom.cloudsButton, view.clouds ? 'Clouds · on' : 'Clouds · off')
     this.dom.cloudsButton.setAttribute('aria-pressed', String(view.clouds))
+  }
+
+  /* Once the universe has ended the card says so in one tag, and drops what looks ahead: the years a star has left, and Follow. */
+  setEnded(ended: boolean): void {
+    this.ended = ended
+    this.dom.ended.hidden = !ended
   }
 
   /* The card of a body itself (a star, remnant, hole or rogue planet) turns compact while that body is grown past Z0; false for any other card puts it back to its full size. */
@@ -141,7 +148,7 @@ export class InfoCard {
       setOptionalLine(this.dom.mass, lines.mass)
       setText(this.dom.age, lines.age)
       setOptionalLine(this.dom.stage, lines.stage)
-      setOptionalLine(this.dom.life, lines.life)
+      setOptionalLine(this.dom.life, this.ended ? undefined : lines.life)
       setOptionalLine(this.dom.remnant, lines.remnant)
       setOptionalLine(this.dom.metals, lines.metals)
       this.dom.metals.dataset.tip = lines.metalsTip ?? ''
@@ -367,8 +374,8 @@ export class InfoCard {
     this.dom.followButton.setAttribute('aria-pressed', String(following))
     this.dom.followButton.classList.toggle('active', following)
     setText(this.dom.followButton, following ? 'Following (F stops)' : 'Follow (F)')
-    this.dom.followButton.disabled = absorbed
-    this.dom.followButton.hidden = absorbed
+    this.dom.followButton.disabled = absorbed || this.ended
+    this.dom.followButton.hidden = absorbed || this.ended
     this.dom.nameButton.disabled = absorbed
     this.dom.nameButton.dataset.tip = absorbed ? ABSORBED_NAME_TIP : RENAME_TIP
     this.dom.releaseButton.hidden = absorbed || this.mode !== 'star' || this.naming?.adopted !== true

@@ -94,7 +94,7 @@ export class HudPhase {
         stepMs: client.stats.stepMs,
         darkMatter: showDarkMatter,
         scale: cosmicOn && frame ? frame.scale : undefined,
-        scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
+        scaleNote: cosmicOn && frame && !fateEnd.ended ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
         ended: fateEnd.ended,
         lateRank: lateStory.rank,
         fateStage: opening.finale.stage,

@@ -19,6 +19,7 @@ import { Camera, SYSTEM_SHOWN_ALPHA } from '../../render/camera'
 import type { SceneRenderer } from '../../render/scene'
 import type { SavedBook } from '../savedBodies'
 import type { InfoCard } from '../../ui/infoCard'
+import type { FateEndLatch } from '../../ui/fate'
 import type { RogueCauses } from '../../ui/rogueCauses'
 import type { Selection } from '../../ui/selection'
 import type { GalaxyWatch } from '../galaxies'
@@ -49,6 +50,7 @@ export interface CardPhaseDeps {
   lookup: WorldLookup
   markers: Markers
   closeUp: CloseUp
+  fateEnd: Pick<FateEndLatch, 'ended'>
 }
 
 export class CardPhase {
@@ -65,7 +67,8 @@ export class CardPhase {
   }
 
   show(c: TickContext, frame: FrameData): void {
-    const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook } = this.d
+    const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook, fateEnd } = this.d
+    card.setEnded(fateEnd.ended)
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
     card.setStarPortrait(index >= 0 && selector.planet === null ? starLook(frame.kind[index], frame.flags[index], frame.mass[index]) : null)
     if (index >= 0) {

@@ -66,6 +66,7 @@ export interface CardDom {
   moonRows: HTMLDivElement[]
   moonList: HTMLDivElement
   status: HTMLDivElement
+  ended: HTMLDivElement
   followButton: HTMLButtonElement
   releaseButton: HTMLButtonElement
   backLink: HTMLButtonElement
@@ -186,6 +187,8 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.moonList = element('div', 'card-moons')
   dom.moonList.hidden = true
   dom.status = element('div', 'line flash')
+  dom.ended = element('div', 'line card-ended', 'THE UNIVERSE HAS ENDED')
+  dom.ended.hidden = true
   dom.status.hidden = true
   dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.remnant, dom.summary, dom.metals, dom.barren]
 
@@ -218,6 +221,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   actions.append(dom.followButton, dom.releaseButton)
   dom.root.append(
     head,
+    dom.ended,
     dom.subtitle,
     dom.backLink,
     dom.portrait.canvas,

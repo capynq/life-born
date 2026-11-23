@@ -166,7 +166,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const naming = new Naming(seed, storage, `lifeborn.names.${universeKey(seed, options)}`, plan.kind === 'resume' ? plan.record.page.names : undefined, {
     latest: () => client.latest,
     selected: () => selection.id,
-    quiet: () => flags.quiet,
+    quiet: () => flags.quiet || fateEnd.ended,
     systemOf: (bodyId) => lookup.systemIdOfBody(bodyId),
     galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
     heartTitleOf: (holeId) => galaxyWatch.heartTitle(holeId),

@@ -581,6 +581,11 @@
   color: var(--ink-strong);
 }
 
+.card-ended {
+  color: var(--accent);
+  letter-spacing: 0.06em;
+}
+
 .card-actions {
   display: flex;
   flex-wrap: wrap;
