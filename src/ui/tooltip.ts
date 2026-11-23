@@ -18,6 +18,7 @@ export const TOOLTIP_FLIP_PX = 220
 
 export const Z_SCALE = {
   canvas: 1,
+  veil: 5,
   panel: 10,
   hint: 20,
   popover: 30,

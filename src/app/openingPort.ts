@@ -17,6 +17,7 @@ export interface OpeningPortDeps {
   selection: { readonly following: boolean }
   galaxyWatch: { readonly sel: { readonly following: boolean } | null; firstUid?(): number | null }
   nextWorld?: { visitFirst(): void }
+  input: { readonly lastSeconds: number }
 }
 
 function biggestUid(list: readonly Galaxy[]): number | null {
@@ -73,6 +74,14 @@ export function openingPortOf(deps: () => OpeningPortDeps): OpeningPort {
     biggestGalaxy: () => biggestUid(deps().galaxies.list),
     rideTo: (uid) => {
       deps().cam.rideTo({ kind: 'galaxy', uid })
+    },
+    lastInputAt: () => deps().input.lastSeconds,
+    cancelMotion: () => {
+      deps().cam.cancelMotion()
+    },
+    framingAuto: () => deps().cam.framingAuto,
+    setGuide: (guide) => {
+      deps().cam.setFramingGuide(guide)
     },
     following: () => {
       const { selection, galaxyWatch } = deps()

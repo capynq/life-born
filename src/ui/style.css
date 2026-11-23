@@ -32,6 +32,7 @@
   --shade: #05060b;
   --panel-bg: rgba(5, 6, 11, 0.88);
   --z-canvas: 1;
+  --z-veil: 5;
   --z-panel: 10;
   --z-hint: 20;
   --z-popover: 30;
@@ -2018,6 +2019,20 @@
   color: var(--ink-soft);
   opacity: 0.7;
   font-size: var(--fs-xs);
+}
+
+.finale-flash {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-veil);
+  pointer-events: none;
+  background: #fffbf0;
+  opacity: 0;
+  transition: opacity 1.5s linear;
+}
+
+#ui.is-whited .fate-end {
+  background: transparent;
 }
 
 .fate-countdown {

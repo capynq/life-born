@@ -10,6 +10,7 @@ import { Breadcrumb } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
 import { runLab } from './app/labs'
 import { crumbAct, pushSpeed } from './app/hudWiring'
+import { InputClock } from './app/inputClock'
 import { requireCanvas, requireElement } from './ui/dom'
 import { HabitabilityCache, HabitableHold, OverlayPrefs, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { reducedMotion } from './ui/motion'
@@ -133,7 +134,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     seed: params.seed,
     reducedMotion: reducedMotion(),
     clock: hud.fateLine,
-    port: openingPortOf(() => ({ speed, syncSpeed, toasts, client, camera, cam, galaxies, selection, galaxyWatch, nextWorld })),
+    port: openingPortOf(() => ({ speed, syncSpeed, toasts, client, camera, cam, galaxies, selection, galaxyWatch, nextWorld, input: inputClock })),
   })
   const bangFx = opening.bang
   const fatePicker = opening.picker
@@ -248,6 +249,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     flags.hintUnlessQuiet(text)
   })
   const now = (): number => performance.now()
+  const inputClock = new InputClock(window, now)
   const cam = new CameraControl({
     seed: params.seed,
     fate,

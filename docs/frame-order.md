@@ -34,7 +34,7 @@ The order matters for three reasons:
 16. `HoverPhase.sample`: frame only. Feeds the star, planet and galaxy follow probes.
 17. `HoverPhase.hover`: frame only. Sets `ctx.hover` and the body tooltip, or the singularity tip.
 18. `HoverPhase.noFrame`: only when there is no frame, in place of 10 to 17. Hides the card and sets the tooltip.
-19. `DrawPhase.steer`: every tick. Sets the canvas cursor. Calls `cam.stepFraming` (camera pose).
+19. `DrawPhase.steer`: every tick. Sets the canvas cursor. Calls `cam.stepFraming` (camera pose). While a finale guide is set (`FinaleController`, in a crunch or rip, step 6) and nothing else holds the camera, the guide's pose replaces the default framing; any release of the framing drops it.
 20. `DrawPhase.compose`: every tick. Calls `closeUp.beginFrame`. Sets the finale streak and twinkle fields on `sceneState`, which are undefined outside a rip or after an end. Sets `ctx.closeScene`. Calls `cam.touch` when the camera signature changes. Sets `ctx.darkLine`, `ctx.cosmicOn`, and the first-light state. Builds `ctx.sceneState`.
 21. `DrawPhase.mark`: every tick. Calls `cam.mark`, which calls `AttachCarry.mark` and sets `focusScreen`.
 22. `DrawPhase.draw`: every tick. Sets `scene.freeBoxes`, calls `scene.draw`, then `closeUp.noteShown`. Dev-only draw timing.
@@ -146,7 +146,7 @@ Readers: `focusResolver.ts`, `selectionControl.ts`, `phases/cardPhase.ts`, `phas
 - `phases/cameraPhase.ts`, `CameraPhase.step`: close-glide pose.
 - `resume.ts`, `restoreView`: resume.
 - `devWiring.ts`, `wireDevHooks`: the `setPose` dev hook.
-- `render/framing.ts`, `ViewFraming.home` and `ViewFraming.step`: framing, through `Camera.setPose`.
+- `render/framing.ts`, `ViewFraming.home` and `ViewFraming.step`: framing, through `Camera.setPose`. `ViewFraming.step` also applies the finale guide (the crunch's pull back, the rip's comoving hold).
 - `render/camera.ts`, `Camera.wrapToBox`, `Camera.zoomAt`, `Camera.panBy`, `Camera.setPose`, `AttachCarry.carry`, `FollowCentre.follow`. Called from `ViewPhase.build` and from `Input`, and through `CameraControl`.
 
 The brief named three writers: `cameraControl`, `cameraPhase` and `resume`. The grep also found `devWiring`, `framing` and the `Camera` methods.

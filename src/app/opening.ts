@@ -7,6 +7,7 @@ import { firstLightPose, type FirstLightMark } from '../render/opening'
 import { takeCensus } from '../ui/census'
 import { FateDirector, FateEndLatch, fateEndView, fateSearch, fateStatLines, restartSearch, type FateBeat, type PageEnd } from '../ui/fate'
 import { FateClock } from '../ui/fateClock'
+import { FinaleFlash } from '../ui/finaleFlash'
 import { FatePicker, showFateEnd } from '../ui/fatePanels'
 import { FirstLightSkipView } from '../ui/firstLightSkipView'
 import { FirstLightSkip } from './firstLightSkip'
@@ -51,7 +52,7 @@ export class Opening {
     this.skip = this.skipOffer()
     this.director = new FateDirector(deps.fate)
     this.end = new FateEndLatch()
-    this.finale = new FinaleController(deps.fate, deps.port, new FateClock(deps.clock, deps.ui))
+    this.finale = new FinaleController(deps.fate, deps.port, new FateClock(deps.clock, deps.ui), new FinaleFlash(deps.ui))
     this.pacer = new MessagePacer((messages) => {
       deps.port.toast(messages)
     })
@@ -117,7 +118,7 @@ export class Opening {
       this.deps.port.requestSave()
       this.showEnd(frame, end)
     }
-    this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended })
+    this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended, veiled: this.end.isOpen })
   }
 
   restingSpeed(current: number): number {

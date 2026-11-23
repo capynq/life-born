@@ -112,12 +112,16 @@ export class AutoFrame {
   }
 }
 
+/* A pose the finale asks for in place of the default framing; null leaves the framing as it is. Any release of the framing (the player's own move) drops it. */
+export type FramingGuide = (current: ViewPose) => ViewPose | null
+
 type Listed = FrameGalaxy & { count: number; established?: boolean }
 
 /* The camera's framing of the galaxies: the home view, the default that keeps up with the expansion until the player
    touches the camera, and the check of a resumed view. Everything here reads the camera it is given and nothing else. */
 export class ViewFraming {
   private readonly auto = new AutoFrame()
+  private guide: FramingGuide | null = null
   private lastAt = 0
 
   constructor(
@@ -129,6 +133,15 @@ export class ViewFraming {
 
   release(): void {
     this.auto.release()
+    this.guide = null
+  }
+
+  get tracking(): boolean {
+    return this.auto.active
+  }
+
+  setGuide(guide: FramingGuide | null): void {
+    this.guide = guide
   }
 
   home(): void {
@@ -158,6 +171,11 @@ export class ViewFraming {
     }
     if (busy) {
       this.auto.release()
+    }
+    const guided = this.guide !== null && !busy ? this.guide(this.camera.pose()) : null
+    if (guided !== null) {
+      this.camera.setPose(guided)
+      return
     }
     const target = this.auto.active && epoch === 'cosmos' ? this.pose() : null
     if (target !== null) {

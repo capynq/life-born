@@ -2,8 +2,11 @@ import type { Fate } from '../features/fate'
 import type { StreakLook, StreakStats } from '../render/finaleLook'
 import type { FrameData } from '../worker/protocol'
 import type { FateClock } from '../ui/fateClock'
+import type { FinaleFlash } from '../ui/finaleFlash'
+import type { FramingGuide } from '../render/framing'
+import { FinaleGuide } from './finaleGuide'
 import { FateCountdown, RateMeter } from './fateCountdown'
-import { FINALE_IDLE_S, crawlCap, finaleStart, grade, inFinale, streaksOn, type FinaleGrade, type Rgb } from './finaleTiming'
+import { CRUNCH_STREAK_LEVEL, FINALE_IDLE_S, crawlCap, finaleStart, grade, inFinale, streaksOn, whiteAt, RIP_RIDE_S, type FinaleGrade, type Rgb } from './finaleTiming'
 
 export interface FinalePort {
   rate(): number
@@ -11,8 +14,11 @@ export interface FinalePort {
   halt(): void
   biggestGalaxy(): number | null
   rideTo(uid: number): void
+  setGuide(guide: FramingGuide | null): void
+  cancelMotion(): void
   following(): boolean
-  lastTouchAt(): number
+  framingAuto(): boolean
+  lastInputAt(): number
 }
 
 export interface FinaleReadout {
@@ -34,6 +40,7 @@ export interface FinaleStep {
   realTime: number
   t: number
   ended: boolean
+  veiled: boolean
 }
 
 export class FinaleController {
@@ -45,12 +52,14 @@ export class FinaleController {
   private active = false
   private ended = false
   private restore: number | null = null
+  private handover = false
   private streaks: StreakStats | null = null
 
   constructor(
     private readonly fate: Fate,
     private readonly port: FinalePort,
     private readonly clock: FateClock,
+    private readonly flash?: FinaleFlash,
   ) {}
 
   get busy(): boolean {
@@ -73,6 +82,7 @@ export class FinaleController {
     this.meter.observe(s.at, s.t)
     this.active = !s.ended && inFinale(this.fate, s.t)
     this.clock.show(this.countdown.read(this.fate, s.t, this.meter.rate(), s.ended, s.at))
+    this.flash?.set(s.ended && !s.veiled ? 0 : whiteAt(this.fate, s.t))
     if (s.ended) {
       if (!this.halted) {
         this.remember(this.port.rate())
@@ -85,6 +95,7 @@ export class FinaleController {
     if (start !== null && s.t >= start && !this.framed) {
       this.frame(s.realTime)
     }
+    this.hand(s.t)
     const cap = crawlCap(this.fate, s.t)
     if (cap !== null && this.port.rate() > cap) {
       this.remember(this.port.rate())
@@ -109,22 +120,45 @@ export class FinaleController {
     if (frame === null || !streaksOn(this.fate, this.t, this.ended)) {
       return undefined
     }
-    return { level: 1, rate: this.meter.rate(), hubble: frame.hubble, vx: frame.vx, vy: frame.vy }
+    const crunch = this.fate === 'crunch'
+    return { level: crunch ? CRUNCH_STREAK_LEVEL : 1, rate: crunch ? Math.max(1, this.meter.rate()) : this.meter.rate(), hubble: frame.hubble, vx: frame.vx, vy: frame.vy }
   }
 
   twinkle(realTime: number): number | undefined {
     return this.ended ? realTime : undefined
   }
 
+  /* The finale takes over a camera that is on the default framing, or whose player has done nothing for FINALE_IDLE_S. */
   private frame(realTime: number): void {
     this.framed = true
     this.remember(this.port.rate())
-    if (this.port.following() || realTime - this.port.lastTouchAt() < FINALE_IDLE_S) {
+    const onDefault = this.port.framingAuto()
+    if (this.port.following() || (!onDefault && realTime - this.port.lastInputAt() < FINALE_IDLE_S)) {
       return
     }
     const uid = this.port.biggestGalaxy()
-    if (uid !== null) {
+    if (uid !== null && this.fate !== 'crunch') {
       this.port.rideTo(uid)
+    }
+    if (this.fate === 'crunch') {
+      this.guide()
+    } else if (this.fate === 'rip') {
+      this.handover = true
+    }
+  }
+
+  private guide(): void {
+    const guide = new FinaleGuide(this.fate)
+    this.port.setGuide((current) => guide.pose(this.t, current))
+  }
+
+  /* The rip's ride shows the biggest galaxy tearing; once that has had its few seconds the camera leaves it for the comoving hold, which keeps the torn stars in view. */
+  private hand(t: number): void {
+    const from = finaleStart(this.fate)
+    if (this.handover && from !== null && t >= from + RIP_RIDE_S) {
+      this.handover = false
+      this.port.cancelMotion()
+      this.guide()
     }
   }
 }

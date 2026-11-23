@@ -2,7 +2,7 @@ import type { Fate } from '../features/fate'
 import type { GalaxyTracker } from '../galaxies/tracker'
 import { AttachCarry, Camera, FLIGHT_MIN_MS, FollowCentre, FollowMemory, ViewGlide, ZOOM_STEP, flightMs, panPathLength, type Point2 } from '../render/camera'
 import type { CloseBody } from '../render/closeup'
-import { ViewFraming } from '../render/framing'
+import { ViewFraming, type FramingGuide } from '../render/framing'
 import { nearImage } from '../render/period'
 import { type Point } from '../render/planets'
 import type { BodyMarker } from '../render/sceneState'
@@ -156,6 +156,14 @@ export class CameraControl implements FlightLink {
     this.current = null
     this.ride.end()
     this.glide.cancel()
+  }
+
+  get framingAuto(): boolean {
+    return this.framing.tracking
+  }
+
+  setFramingGuide(guide: FramingGuide | null): void {
+    this.framing.setGuide(guide)
   }
 
   stepFraming(at: number, epoch: string | null, busy: boolean): void {

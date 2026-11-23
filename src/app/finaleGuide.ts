@@ -1,0 +1,49 @@
+import { fateScale, type Fate } from '../features/fate'
+import type { ViewPose } from '../render/camera'
+import { CRUNCH_PULLBACK, RIP_RIDE_S, RIP_ZOOM_EXPONENT, finaleEnd, finaleStart } from './finaleTiming'
+
+function smooth(p: number): number {
+  const c = Math.min(1, Math.max(0, p))
+  return c * c * (3 - 2 * c)
+}
+
+/* Where the camera goes in the last stretch of a fate, once the player has left it alone. The crunch eases the zoom back toward the whole box while the stars draw in; the rip holds one comoving place and backs off at half the pace of the expansion, then at the full pace as the end nears, so the torn stars that the expansion carries off stay on screen. */
+export class FinaleGuide {
+  private base: ViewPose | null = null
+  private scale = 1
+
+  constructor(private readonly fate: Fate) {}
+
+  pose(t: number, current: ViewPose): ViewPose | null {
+    if (this.fate === 'crunch') {
+      return this.crunch(t, current)
+    }
+    return this.fate === 'rip' ? this.rip(t, current) : null
+  }
+
+  private crunch(t: number, current: ViewPose): ViewPose | null {
+    const from = finaleStart(this.fate)
+    const end = finaleEnd(this.fate)
+    if (from === null || end === null || t < from) {
+      return null
+    }
+    this.base ??= current
+    const progress = smooth((t - from) / (end - from))
+    return { x: this.base.x, y: this.base.y, zoom: this.base.zoom * CRUNCH_PULLBACK ** progress }
+  }
+
+  private rip(t: number, current: ViewPose): ViewPose | null {
+    const from = finaleStart(this.fate)
+    const end = finaleEnd(this.fate)
+    if (from === null || end === null || t < from + RIP_RIDE_S) {
+      return null
+    }
+    if (this.base === null) {
+      this.base = current
+      this.scale = fateScale(this.fate, t)
+    }
+    const grow = fateScale(this.fate, t) / this.scale
+    const exponent = RIP_ZOOM_EXPONENT + (1 - RIP_ZOOM_EXPONENT) * smooth((t - from) / (end - from))
+    return { x: this.base.x * grow, y: this.base.y * grow, zoom: this.base.zoom * grow ** -exponent }
+  }
+}
