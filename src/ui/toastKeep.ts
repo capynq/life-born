@@ -19,6 +19,7 @@ export const FIRST_TOAST_KEYS: ReadonlySet<string> = new Set<string>([
   'planetarySystem',
   'temperateHabitable',
   'lavaWorld',
+  'overlayRings',
 ])
 
 const SAVED_TOAST_KEY = /^yourStar|^starAdopted$|^savedEvent$|^savedWorld/

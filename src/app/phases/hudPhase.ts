@@ -93,6 +93,7 @@ export class HudPhase {
         fps,
         stepMs: client.stats.stepMs,
         darkMatter: showDarkMatter,
+        markedStars: overlayPrefs.enabled ? habitability.markedStars : undefined,
         scale: cosmicOn && frame ? frame.scale : undefined,
         scaleNote: cosmicOn && frame && !fateEnd.ended ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
         ended: fateEnd.ended,

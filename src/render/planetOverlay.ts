@@ -85,6 +85,7 @@ export class HabitabilityCache {
   private nextAt = Number.NEGATIVE_INFINITY
   private generation = 0
   private habitableCount = 0
+  private markedCount = 0
 
   constructor(
     private readonly summarize: (starId: number, mass: number, sysId: number, mask: number, cut: number, pair: PairDisplay | null, forming: number) => SystemSummary,
@@ -93,6 +94,10 @@ export class HabitabilityCache {
 
   get habitableTotal(): number {
     return this.habitableCount
+  }
+
+  get markedStars(): number {
+    return this.markedCount
   }
 
   get(starId: number): SystemSummary | undefined {
@@ -106,6 +111,7 @@ export class HabitabilityCache {
     this.nextAt = nowMs + HABITABILITY_INTERVAL_MS
     this.generation++
     let habitable = 0
+    let marked = 0
     for (let i = 0; i < frame.count; i++) {
       if (frame.kind[i] !== Kind.Star) {
         continue
@@ -135,6 +141,7 @@ export class HabitabilityCache {
       }
       entry.seen = this.generation
       habitable += entry.summary.habitable
+      marked += entry.summary.habitable > 0 ? 1 : 0
     }
     for (const [id, entry] of this.entries) {
       if (entry.seen !== this.generation) {
@@ -142,6 +149,7 @@ export class HabitabilityCache {
       }
     }
     this.habitableCount = habitable
+    this.markedCount = marked
     return true
   }
 

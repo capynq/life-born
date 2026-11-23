@@ -113,6 +113,10 @@
   color: var(--accent);
 }
 
+.hud .hud-marks {
+  color: #8fd18a;
+}
+
 .hud-counts {
   display: none;
   position: absolute;
@@ -188,6 +192,13 @@
 .btn[aria-pressed='true'],
 .btn.active {
   background: #1d2f4f;
+}
+
+.controls .btn[aria-pressed='true'] {
+  color: var(--ink-strong);
+  background: #2a4478;
+  border-color: var(--accent);
+  box-shadow: inset 0 -3px 0 var(--accent);
 }
 
 .btn:disabled {

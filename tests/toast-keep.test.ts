@@ -7,6 +7,7 @@ describe('toast keep table', () => {
     expect(keptToast(say('firstNova'))).toBe(true)
     expect(keptToast(say('supernova'))).toBe(true)
     expect(keptToast(say('temperateHabitable'))).toBe(true)
+    expect(keptToast(say('overlayRings'))).toBe(true)
     expect(keptToast(say('starAdopted', 'Lighthouse'))).toBe(true)
     expect(keptToast(say('yourStarSupernova', 'Lighthouse'))).toBe(true)
     expect(keptToast(say('savedWorldLeft', 'Aurelia f', 'its star brightened'))).toBe(true)

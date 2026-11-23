@@ -21,6 +21,7 @@ import type { PlanetSpec, SystemSpec } from '../src/systems'
 import { OverlayToasts } from '../src/ui/toastPolicy'
 import type { KeyValueStorage } from '../src/ui/onboarding'
 import { say } from '../src/ui/messages'
+import { highlightLine } from '../src/ui/hud'
 
 const SUN_MASS = 12
 
@@ -172,11 +173,13 @@ describe('habitability cache', () => {
     const { cache } = countingCache()
     cache.refresh(frame(), 0)
     expect(cache.habitableTotal).toBe(1)
+    expect(cache.markedStars).toBe(1)
     expect(cache.get(1)).toEqual({ planets: 2, habitable: 1, bestIndex: 0 })
     expect(cache.get(9)).toBeUndefined()
     cache.refresh(starFrame([{ id: 2, x: 5, y: 5, mass: SUN_MASS }]), HABITABILITY_INTERVAL_MS * 2)
     expect(cache.get(1)).toBeUndefined()
     expect(cache.habitableTotal).toBe(0)
+    expect(cache.markedStars).toBe(0)
   })
 
   test('candidates list only stars with a habitable planet', () => {
@@ -259,6 +262,14 @@ describe('overlay toggle and first-use toast', () => {
     const toasts = new OverlayToasts(store)
     expect(toasts.onEnabled()).toEqual([say('overlayRings')])
     expect(new OverlayToasts(store).onEnabled()).toEqual([])
+  })
+})
+
+describe('the HUD line while the highlight is on', () => {
+  test('counts the marked stars, or says none yet', () => {
+    expect(highlightLine(0)).toBe('GREEN RINGS · NONE YET')
+    expect(highlightLine(1)).toBe('GREEN RINGS · 1 STAR')
+    expect(highlightLine(1234)).toBe('GREEN RINGS · 1,234 STARS')
   })
 })
 

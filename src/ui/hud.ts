@@ -25,6 +25,7 @@ export interface HudInfo {
   fps: number
   stepMs: number
   darkMatter: boolean
+  markedStars?: number
   scale?: number
   scaleNote?: string
   ended?: boolean
@@ -85,6 +86,10 @@ export function speedReadout(speed: number, effective: number, lagging: boolean,
   return `SPEED ${formatSpeed(speed)}×`
 }
 
+export function highlightLine(markedStars: number): string {
+  return markedStars === 0 ? 'GREEN RINGS · NONE YET' : `GREEN RINGS · ${formatCount(markedStars)} ${markedStars === 1 ? 'STAR' : 'STARS'}`
+}
+
 export function remnantsLine(count: number): string {
   return `DEAD STARS ${formatCount(count)}`
 }
@@ -108,6 +113,7 @@ export class Hud {
   readonly fateLine: HTMLDivElement
   private readonly perf: HTMLDivElement
   private readonly dark: HTMLDivElement
+  private readonly marks: HTMLDivElement
   private readonly debugHead: HTMLDivElement
   private readonly debugLines: HTMLDivElement[]
   private readonly counts: HTMLDivElement
@@ -149,6 +155,8 @@ export class Hud {
     this.fateLine = element('line fate-clock')
     this.perf = element('line')
     this.dark = element('line')
+    this.marks = element('line hud-marks')
+    this.marks.hidden = true
     this.debugHead = element('line')
     this.debugHead.textContent = 'Debug stats'
     this.saved = element('line saved')
@@ -163,7 +171,7 @@ export class Hud {
     this.debugLines = [this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
     this.counts.append(this.stars, this.planets, this.galaxies)
     this.counts.insertBefore(this.space, this.stars)
-    panel.append(this.clock, this.era, this.focus, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.saved)
+    panel.append(this.clock, this.era, this.focus, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.marks, this.saved)
     root.append(panel)
   }
 
@@ -240,6 +248,8 @@ export class Hud {
     this.perf.textContent = `FPS ${Math.round(info.fps)} · FRAME TIME ${info.stepMs.toFixed(2)} MS`
     this.dark.hidden = !started || !info.darkMatter
     this.dark.textContent = info.darkMatter ? 'DARK MATTER VIEW' : ''
+    this.marks.hidden = !started || info.markedStars === undefined
+    this.marks.textContent = info.markedStars === undefined ? '' : highlightLine(info.markedStars)
   }
 
   flashDust(): void {
