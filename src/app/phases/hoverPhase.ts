@@ -7,6 +7,7 @@ import type { Input } from '../input'
 import type { BangFx } from '../../render/bangFx'
 import { Camera } from '../../render/camera'
 import type { SceneRenderer } from '../../render/scene'
+import type { GalaxyLabels } from '../../ui/galaxyLabels'
 import type { InfoCard } from '../../ui/infoCard'
 import type { Selection } from '../../ui/selection'
 import type { BodyTooltip } from '../../ui/tooltip'
@@ -35,6 +36,7 @@ export interface HoverPhaseDeps {
   tooltip: BodyTooltip
   bangFx: BangFx
   galaxyWatch: GalaxyWatch
+  galaxyLabels: Pick<GalaxyLabels, 'hoverFromCanvas'>
   selector: SelectionControl
   lookup: WorldLookup
   markers: Markers
@@ -106,9 +108,10 @@ export class HoverPhase {
   }
 
   hover(c: TickContext, frame: FrameData): void {
-    const { tooltip, bangFx, cam, selector, lookup, markers, closeUp, input } = this.d
+    const { tooltip, bangFx, cam, selector, lookup, markers, closeUp, input, galaxyLabels, scene, camera } = this.d
     const pointer = input.pointer
     const { at, realTime, view, systemTime, overSingularity } = c
+    let galaxy: number | null = null
     if (overSingularity) {
       this.showSingularityTip()
     } else if (pointer && !bangFx.tooltipQuiet(at)) {
@@ -137,11 +140,13 @@ export class HoverPhase {
           tooltip.show(lookup.hoverOf(frame, hit.index), pointer.x * ART_SCALE, pointer.y * ART_SCALE)
         }
       } else {
+        galaxy = scene.borders.galaxyAt(camera, pointer.x, pointer.y)
         tooltip.hide()
       }
     } else {
       tooltip.hide()
     }
+    galaxyLabels.hoverFromCanvas(galaxy)
   }
 
   noFrame(c: TickContext): void {

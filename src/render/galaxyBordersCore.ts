@@ -29,6 +29,10 @@ export const CENTRE_EASE_MS = 250
 
 export const MAX_REAL_STEP_MS = 100
 
+export const PICK_MIN_VISIBLE = 0.1
+
+export const PICK_PAD_PX = 6
+
 const BORDER_COLOUR = C.teal
 
 const SELECTED_COLOUR = C.cyan
@@ -56,6 +60,7 @@ export class GalaxyBorders {
   private readonly frame = new GalaxyFrame()
   private readonly outlines = new Map<number, Outline>()
   private readonly outer = new Map<number, number>()
+  private readonly shown = new Map<number, number>()
   private readonly target = new Float64Array(OUTLINE_LEN)
   private readonly ringA = new Float64Array(8 * OUTLINE_BINS)
   private readonly ringB = new Float64Array(8 * OUTLINE_BINS)
@@ -109,6 +114,32 @@ export class GalaxyBorders {
 
   anchorOf(uid: number): Anchor | undefined {
     return this.frame.anchorOf(uid)
+  }
+
+  /* The galaxy whose drawn outline, widened by PICK_PAD_PX to take in its glow, holds the screen point, or null. The outline must have been drawn visibly in the last frame; where outlines overlap, the one the point sits deepest inside wins. */
+  galaxyAt(camera: Camera, sx: number, sy: number): number | null {
+    let best: number | null = null
+    let bestDepth = Number.POSITIVE_INFINITY
+    for (const [uid, visible] of this.shown) {
+      const outline = this.outlines.get(uid)
+      if (visible < PICK_MIN_VISIBLE || outline === undefined) {
+        continue
+      }
+      const dx = sx - camera.worldToScreenX(outline.cx)
+      const dy = sy - camera.worldToScreenY(outline.cy)
+      const pos = ((Math.atan2(dy, dx) + Math.PI) / TAU) * OUTLINE_BINS - 0.5
+      const b0 = Math.floor(pos)
+      const frac = pos - b0
+      const i0 = (b0 + OUTLINE_BINS) % OUTLINE_BINS
+      const i1 = (i0 + 1) % OUTLINE_BINS
+      const reach = Math.max(R_MIN_PX, (outline.shape[i0] + (outline.shape[i1] - outline.shape[i0]) * frac) * camera.zoom) + PICK_PAD_PX
+      const depth = Math.hypot(dx, dy) / reach
+      if (depth <= 1 && depth < bestDepth) {
+        best = uid
+        bestDepth = depth
+      }
+    }
+    return best
   }
 
   private ease(track: GalaxyTrack, linkWorld: number, tidal: number, members: ReadonlySet<number> | undefined): void {
@@ -189,6 +220,7 @@ export class GalaxyBorders {
 
   draw(fb: Framebuffer, camera: Camera, fade: number, lod = 1): void {
     this.stats.length = 0
+    this.shown.clear()
     if (fade <= 0) {
       return
     }
@@ -199,6 +231,7 @@ export class GalaxyBorders {
       }
       const appear = fade * this.appearOf(outline)
       const visible = outlineVisibility(this.maxRadiusCss(outline, camera), lod)
+      this.shown.set(track.uid, appear * visible)
       this.drawOutline(fb, camera, track, outline, appear * visible)
       this.drawReach(fb, camera, outline, appear * lod * outline.focus)
     }

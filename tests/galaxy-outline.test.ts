@@ -213,3 +213,31 @@ describe('morphology hysteresis', () => {
     expect(() => tracker.importState(legacy)).not.toThrow()
   })
 })
+
+describe('picking a galaxy by its outline', () => {
+  function drawn(zoom: number): { borders: GalaxyBorders; camera: Camera } {
+    const camera = new Camera()
+    camera.setView(400, 240)
+    camera.zoom = zoom
+    const stars = ringOf(0, 0, 30, 10, 1)
+    const borders = new GalaxyBorders()
+    runFor(borders, stars, [establishedGalaxy(7, stars)], 0, SETTLE_MS)
+    borders.draw(new Framebuffer(400, 240), camera, 1)
+    return { borders, camera }
+  }
+
+  test('a point inside the drawn outline, or just outside it, picks the galaxy; a far point picks nothing', () => {
+    const { borders, camera } = drawn(2)
+    const cx = camera.worldToScreenX(0)
+    const cy = camera.worldToScreenY(0)
+    expect(borders.galaxyAt(camera, cx + 4, cy)).toBe(7)
+    expect(borders.galaxyAt(camera, cx + 20, cy)).toBe(7)
+    expect(borders.galaxyAt(camera, cx + 150, cy)).toBeNull()
+  })
+
+  test('an outline that was not drawn visibly picks nothing', () => {
+    const { borders, camera } = drawn(2)
+    borders.draw(new Framebuffer(400, 240), camera, 0)
+    expect(borders.galaxyAt(camera, camera.worldToScreenX(0), camera.worldToScreenY(0))).toBeNull()
+  })
+})

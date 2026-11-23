@@ -1,4 +1,5 @@
 import type { Camera } from '../render/camera'
+import type { GalaxyBorders } from '../render/galaxyBorders'
 import { doubleClickStep, type CloseBody } from '../render/closeup'
 import { SINGULARITY_REACH_ART } from '../render/bangFx'
 import type { BangFx } from '../render/bangFx'
@@ -31,6 +32,7 @@ export interface InputDeps {
   selector: SelectionControl
   lookup: Pick<WorldLookup, 'hostSpecOf'>
   markers: Pick<Markers, 'pickDrawn'>
+  borders: Pick<GalaxyBorders, 'galaxyAt'>
   opening: Pick<Opening, 'singularityDistance'>
   bangFx: Pick<BangFx, 'press'>
   onboarding: Pick<Onboarding, 'notify'>
@@ -168,6 +170,14 @@ export class Input {
       }
     }
     const hit = markers.pickDrawn(ax, ay, touch)
+    if (frame && intake.drawn !== null && hit === null) {
+      const galaxy = this.d.borders.galaxyAt(this.d.camera, ax, ay)
+      if (galaxy !== null && galaxy !== selector.snapshot().galaxy) {
+        selector.selectGalaxy(galaxy)
+        onboarding.notify('selected', now())
+        return
+      }
+    }
     if (!frame || intake.drawn === null || hit === null) {
       if (selector.snapshot().following) {
         if (!this.followHintShown) {

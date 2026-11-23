@@ -5,9 +5,15 @@ export class GalaxyLabels {
   private readonly layer: HTMLDivElement
   private readonly nodes: HTMLButtonElement[] = []
   private hover: number | null = null
+  private canvasHover: number | null = null
 
   get hovered(): number | null {
-    return this.hover
+    return this.hover ?? this.canvasHover
+  }
+
+  /* The galaxy outline under the pointer on the canvas highlights the galaxy just as its label does. */
+  hoverFromCanvas(uid: number | null): void {
+    this.canvasHover = uid
   }
 
   constructor(parent: HTMLElement, onSelect: (uid: number) => void) {

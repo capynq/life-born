@@ -383,7 +383,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     devLog: params.debug === true,
     now,
   })
-  const input = new Input({ canvas, camera, client, intake, cam, closeUp, selector, lookup, markers, opening, bangFx, onboarding, toasts, help, actions, now })
+  const input = new Input({ canvas, camera, client, intake, cam, closeUp, selector, lookup, markers, borders: scene.borders, opening, bangFx, onboarding, toasts, help, actions, now })
 
   const loop = new FrameLoop(
     {
