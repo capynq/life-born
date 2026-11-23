@@ -2,11 +2,12 @@ import type { FrameData } from '../worker/protocol'
 import type { FeedRecord } from '../worker/feed'
 import { BIRTH_WINDOW_S, HALF_DEAD_MIN_BORN, LATE_RANK, LateEras, type LateChange, type LateStoryState } from '../ui/lateEras'
 import { LateBeats, type BeatEvent, type BeatGalaxy } from '../ui/lateBeats'
-import { say, type MessageKey } from '../ui/messages'
+import { say } from '../ui/messages'
 import { noSubject, type FeedDraft, type PinKey } from '../ui/feedTypes'
 import type { TitleBeat } from '../ui/titleCard'
 import { ERA_TITLES } from '../ui/eras'
 import type { ToastSink } from '../ui/toastPolicy'
+import { formatYearsShort, yearsOf } from '../ui/timeScale'
 import { ageFactor, ageTint, approach, STAR_TAU_S, totalStarLight } from '../render/starlight'
 import type { Rgb } from './finaleTiming'
 
@@ -39,7 +40,7 @@ const EPS_SNAP = 1e-3
 interface EraCard {
   beat: TitleBeat
   pin: PinKey
-  key: MessageKey
+  key: 'eraPeak' | 'eraWaning' | 'eraDim'
 }
 
 const CARDS: Partial<Record<number, EraCard>> = {
@@ -55,6 +56,11 @@ function notableDraft(text: string, time: number, pin: PinKey): FeedDraft {
 /* The starlight dims only from WANING on: r is the starlight now against the starlight when WANING began. */
 export function waningRatio(now: number, atWaning: number | null): number {
   return atWaning !== null && atWaning > 0 ? now / atWaning : 1
+}
+
+function sinceText(onset: number, frame: Pick<FrameData, 'time' | 'epochTime'>): string | undefined {
+  const then = formatYearsShort(yearsOf(frame.epochTime - (frame.time - onset)))
+  return then === formatYearsShort(yearsOf(frame.epochTime)) ? undefined : then
 }
 
 export class LateStory {
@@ -134,7 +140,7 @@ export class LateStory {
     const change = rate === null ? null : this.eras.observe(frame.time, rate)
     this.observeLight(frame)
     if (change !== null && frame.time >= this.quietUntil) {
-      this.announce(change, at)
+      this.announce(change, at, frame)
     }
     this.checkHalfDead(frame.time)
     this.noteBeats(this.beats.observe({ time: frame.time, rank: this.eras.currentRank, habitable, births: input.births.filter((r) => r.type === 'starBorn').map((r) => r.time), galaxies: input.galaxies ?? (() => []) }))
@@ -161,14 +167,16 @@ export class LateStory {
     this.light = approach(this.light, target, dt, STAR_TAU_S)
   }
 
-  private announce(change: LateChange, at: number): void {
+  /* The row goes in when the HUD era switches, dated then; when the era's turning point lies earlier than that, its age is said in the text. */
+  private announce(change: LateChange, at: number, frame: FrameData): void {
     const card = CARDS[change.rank]
     if (card === undefined) {
       return
     }
+    const message = say(card.key, sinceText(change.at, frame))
     this.d.cards.request(card.beat, at)
-    this.d.log.push(notableDraft(say(card.key).text, change.at, card.pin))
-    this.d.toasts.push([say(card.key)])
+    this.d.log.push(notableDraft(message.text, frame.time, card.pin))
+    this.d.toasts.push([message])
   }
 
   private checkHalfDead(time: number): void {
