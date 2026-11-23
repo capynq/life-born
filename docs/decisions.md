@@ -2,6 +2,10 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-11-24
+
+- **Logic first, not a story log of every body.** The Story keeps firsts and rare events; no per-body or per-world history rows, timeline ticks or event toasts are added for their own sake. Work goes to how the game behaves (sim rules, camera, selection, what the cards say is true). Why: owner, "nobody gonna read it seriously".
+
 ## 2026-11-23
 
 - **Four new planet kinds land in one sim batch, before life odds are tuned** (LB-85): sub-Neptunes, rare hot Jupiters, tidal locking for worlds in a red dwarf's habitable zone, and icy ocean worlds. Why: desert, barren and frozen worlds are about 85% of planets on seed 1, so life would be calibrated on a narrow mix.
