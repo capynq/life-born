@@ -17,7 +17,7 @@ import type { AwayTally } from './away'
 
 export const SAVE_FORMAT = 1
 
-export const DEFAULT_GOLDEN = '8aaa01fba91ad467'
+export const DEFAULT_GOLDEN = 'cd7231e9eb152efd'
 export const SIM_FINGERPRINT = DEFAULT_GOLDEN
 export const RULES_VERSION = 8
 

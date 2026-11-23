@@ -37,7 +37,7 @@ export const GALAXY_A = {
   compactAccretes: false,
   holeFriction: 1,
   holeFrictionMass: 0,
-  starPass: 1,
+  starPass: 0.25,
   wind: 0.5,
   wdLimit: 4.2,
   nsLimit: 7,

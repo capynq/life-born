@@ -76,7 +76,7 @@ describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
 
     runTo(live, RESUME_STEP)
     const expectedHash = bodyStateHash(live.region.bodies)
-    expect(expectedHash).toBe('24a6b9515acd44dd')
+    expect(expectedHash).toBe('f87cdc030c9e15a7')
     const expectedFeatures = featureDigest(live.region.featureState)
 
     const resumed = galaxyHost({ snapshot: save.snapshot, host: save.host })

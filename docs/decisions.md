@@ -10,6 +10,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 - **A colony is a neighbouring light that a civilisation settles, and the spread shows** (LB-9). A territory tint spreads from light to light on the galaxy map at the 0.1 Myr/s rung, and the home globe fills with settlements.
 - **The quiet late universe gets per-galaxy beats** (LB-92): a galaxy goes dark, a galaxy's last habitable world, the biggest star dies. The idle tour also visits dying giants. Why: from 2,549 to 6,605 game-s nothing toasts, and no universe-wide last fires before 6,605 game-s.
 - **Mass labels stretch; the physics stays** (LB-22). Labels stay true up to 1.5 solar masses and stretch above, so supernovae read 8 solar masses and remnants read realistic values.
+- **Star pairs merge only when they meet almost at rest** (`GALAXY_A.starPass` 0.25, LB-100). Collisions fall from about half of star endings to 9-13%. The cost (x1.14-1.21 from 20 min, from about 26% more stars) is accepted for now, and a follow-up tunes the wind to win the speed back and probes black-hole capture. Why: the player kept losing the star they followed, and real stellar collisions are rare.
 
 ## 2026-11-22
 

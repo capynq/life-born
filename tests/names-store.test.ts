@@ -95,6 +95,6 @@ describe('save format and names store', () => {
   })
 
   test('the fingerprint is the default golden', () => {
-    expect(SIM_FINGERPRINT).toBe('8aaa01fba91ad467')
+    expect(SIM_FINGERPRINT).toBe('cd7231e9eb152efd')
   })
 })

@@ -6,6 +6,7 @@ import { remnantLedger } from '../src/features/remnantLimits'
 import { SimHost } from '../src/worker/simHost'
 import type { Region } from '../src/engine/region'
 import type { SimEvent } from '../src/engine/events'
+import { addSlowStarPair } from './slow-star-pair'
 
 function boxAfterBang(seed = 3): Region {
   const host = new SimHost({ seed, threads: 0 })
@@ -101,6 +102,7 @@ describe('galaxy A: the box keeps every baryon', () => {
       return mass + feed.pool + sum(feed.owed) + sum(feed.due) + hotHeld(region) + remnantLedger(region).escaped
     }
     region.step()
+    addSlowStarPair(region)
     const start = total()
     const steps = 2 * 60 * 30
     for (let s = 0; s < steps; s++) {

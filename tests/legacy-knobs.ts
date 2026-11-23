@@ -1,4 +1,4 @@
-import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, FEEDBACK, STAR_FORMATION, WORLD } from '../src/config'
+import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, DUST_CAP, FEEDBACK, GALAXY_A, STAR_FORMATION, WORLD } from '../src/config'
 
 const LEGACY: [object, Record<string, unknown>][] = [
   [WORLD, { scale: 1, voidContrast: 0 }],
@@ -9,6 +9,7 @@ const LEGACY: [object, Record<string, unknown>][] = [
   [STAR_FORMATION, { mode: 'pairs', gridDensity: 1, efficiency: 0.05 }],
   [ACCRETION, { dustDust: 'merge', starStick: 3, starHitScale: 0.1, oldHitFactor: 1 }],
   [BLACK_HOLE, { retain: 1 }],
+  [GALAXY_A, { starPass: 1 }],
 ]
 
 export function pinLegacyKnobs(): () => void {

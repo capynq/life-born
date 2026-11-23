@@ -11,6 +11,7 @@ import { SimClient } from '../src/worker/client'
 import type { FeedRecord } from '../src/worker/feed'
 import type { FrameData, FromWorker } from '../src/worker/protocol'
 import { SimHost, type TickResult } from '../src/worker/simHost'
+import { addSlowStarPair } from './slow-star-pair'
 
 const STEPS = 6000
 const FRAME_MS = 1000 / 60
@@ -23,6 +24,8 @@ interface Run {
 function runSeed2(subscribe: boolean): Run {
   const host = new SimHost({ seed: 2, threads: 0 })
   host.handle({ type: 'command', command: { type: 'bang' } })
+  host.region.step()
+  addSlowStarPair(host.region)
   const seen: Record<string, number> = {}
   if (subscribe) {
     for (const type of ['compactAbsorbed', 'starCollision', 'pairBroken'] as const) {
