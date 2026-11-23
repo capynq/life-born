@@ -5,6 +5,7 @@ import type { PlanetSpec } from '../systems/types'
 import { MINUS } from './describeFormat'
 
 const TRACE_Z = 0.001
+export const METALS_HEADING = 'METALS × SUN'
 
 /* The four radial bins of the galaxy strip, in the player's words. */
 export const ZONE_NAMES: readonly string[] = ['core', 'inner', 'outer', 'outskirts']
@@ -33,6 +34,26 @@ export function metalsLine(z: number, atBirth = false): string | undefined {
   }
   const tail = atBirth ? ' · AT BIRTH' : ''
   return z < TRACE_Z ? `METALS NEARLY NONE${tail}` : `METALS ${formatZ(z)}× SUN${tail}`
+}
+
+/* The galaxy-wide median of the four zone medians, each weighted by the stars of its zone. */
+export function galaxyMedianZ(bands: Pick<MetalBands, 'medians' | 'counts'>): number | null {
+  const zones = bands.medians.flatMap((z, k) => (z === null ? [] : [{ z, weight: Math.max(1, bands.counts[k]) }])).sort((a, b) => a.z - b.z)
+  const total = zones.reduce((sum, zone) => sum + zone.weight, 0)
+  let seen = 0
+  for (const zone of zones) {
+    seen += zone.weight
+    if (seen * 2 >= total) {
+      return zone.z
+    }
+  }
+  return null
+}
+
+/* The galaxy card's strip heading, with the galaxy's median as its number like the star card's line, or the bare heading while no zone has a value. */
+export function galaxyMetalsHeading(bands: Pick<MetalBands, 'medians' | 'counts'>): string {
+  const z = galaxyMedianZ(bands)
+  return z === null ? METALS_HEADING : (metalsLine(z) ?? METALS_HEADING)
 }
 
 /* The hover note under the metals line, where the exact terms live: the tier and [Fe/H]. */

@@ -1,11 +1,11 @@
 import { BAND_EDGES, MIN_BIN_STARS, type MetalBands } from '../galaxies/metalBands'
 import { metalTier } from '../systems/metallicity'
-import { formatZ, ZONE_NAMES } from './describeMetals'
+import { formatZ, galaxyMetalsHeading, METALS_HEADING, ZONE_NAMES } from './describeMetals'
 import { element, setText } from './dom'
 import { attachElementTip, type TipLayer } from './tooltip'
 
 const TIER_CLASS: Record<string, string> = { pristine: 'is-pristine', 'metal-poor': 'is-poor', 'Sun-like': 'is-sunlike', 'metal-rich': 'is-rich' }
-const STRIP_TIP = 'How much metal the galaxy\'s stars were born with, as a multiple of the Sun\'s, from the core out to the outskirts. Rocky worlds need metals. Very metal-rich gas favours giants.'
+const STRIP_TIP = 'How much metal the galaxy\'s stars were born with, as a multiple of the Sun\'s: one typical value for the whole galaxy, then zone by zone from the core out to the outskirts. Rocky worlds need metals. Very metal-rich gas favours giants.'
 
 function starsNote(count: number): string {
   const noun = count === 1 ? 'star' : 'stars'
@@ -14,13 +14,14 @@ function starsNote(count: number): string {
 
 export interface MetalStripDom {
   strip: HTMLDivElement
+  label: HTMLSpanElement
   cells: HTMLSpanElement[]
   band: HTMLDivElement
 }
 
 export function buildMetalStrip(tips: TipLayer): MetalStripDom {
   const strip = element('div', 'line card-metals')
-  const label = element('span', 'card-metals-label', 'METALS × SUN')
+  const label = element('span', 'card-metals-label', METALS_HEADING)
   label.dataset.tip = STRIP_TIP
   attachElementTip(tips, label)
   const cells = BAND_EDGES.slice(1).map(() => {
@@ -33,7 +34,7 @@ export function buildMetalStrip(tips: TipLayer): MetalStripDom {
   strip.hidden = true
   const band = element('div', 'line card-band')
   band.hidden = true
-  return { strip, cells, band }
+  return { strip, label, cells, band }
 }
 
 export function paintMetalStrip(dom: MetalStripDom, bands: MetalBands | undefined, band: string | undefined): void {
@@ -43,6 +44,7 @@ export function paintMetalStrip(dom: MetalStripDom, bands: MetalBands | undefine
   if (bands === undefined) {
     return
   }
+  setText(dom.label, galaxyMetalsHeading(bands))
   dom.cells.forEach((cell, k) => {
     const z = bands.medians[k]
     cell.className = z === null ? 'metal-cell is-empty' : `metal-cell ${TIER_CLASS[metalTier(z)]}`

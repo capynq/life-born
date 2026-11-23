@@ -8,7 +8,7 @@ import { metalLedger } from '../src/features/metals'
 import { Kind } from '../src/sim/bodies'
 import type { SaveRecord } from '../src/save/format'
 import { isOlderUniverse } from '../src/save/migrate'
-import { bandLine, formatZ, galaxyMetalLines, metalsLine, metalsTip } from '../src/ui/describeMetals'
+import { bandLine, formatZ, galaxyMedianZ, galaxyMetalLines, galaxyMetalsHeading, metalsLine, metalsTip } from '../src/ui/describeMetals'
 import { ghzRingOf } from '../src/render/ghzRing'
 import { FeedLog } from '../src/ui/feedLog'
 import { MetalFirsts, type MetalFrame } from '../src/ui/metalFirsts'
@@ -267,5 +267,23 @@ describe('the first metal-rich star', () => {
     expect(firsts.noteBirths([born(3, -1, 5), { ...born(3, 4, 6), extra: undefined }], world)).toBe(false)
     expect(firsts.observe(richFrame(9), 0, world, 7)).toBe(false)
     expect(log.entries.filter((e) => e.pin === 'metalRich')).toHaveLength(0)
+  })
+})
+
+describe('the galaxy card metals heading', () => {
+  test('carries the galaxy median as its number, like the star card line', () => {
+    expect(galaxyMetalsHeading({ medians: [2.6, 2.3, 1.4, 0.67], counts: [20, 20, 20, 20] })).toBe('METALS 1.4× SUN')
+    expect(galaxyMetalsHeading({ medians: [0.16, 0.16, 0.16, 0.16], counts: [9, 9, 9, 9] })).toBe('METALS 0.16× SUN')
+    expect(galaxyMetalsHeading({ medians: [0.0004, 0.0004, null, null], counts: [9, 9, 0, 0] })).toBe('METALS NEARLY NONE')
+  })
+
+  test('weights each zone by its stars and skips zones with no value', () => {
+    expect(galaxyMedianZ({ medians: [3, 1, 0.5, 0.1], counts: [50, 10, 10, 10] })).toBe(3)
+    expect(galaxyMedianZ({ medians: [null, 1, null, 0.1], counts: [0, 10, 0, 10] })).toBe(0.1)
+    expect(galaxyMedianZ({ medians: [null, null, null, null], counts: [0, 0, 0, 0] })).toBeNull()
+  })
+
+  test('keeps the bare heading while no zone has a value', () => {
+    expect(galaxyMetalsHeading({ medians: [null, null, null, null], counts: [0, 0, 0, 0] })).toBe('METALS × SUN')
   })
 })
