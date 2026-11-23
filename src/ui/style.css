@@ -2363,9 +2363,9 @@
 
 .card-metals {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
-  gap: calc(3px * var(--ui-scale)) calc(4px * var(--ui-scale));
+  gap: calc(3px * var(--ui-scale)) calc(6px * var(--ui-scale));
 }
 
 .card-metals[hidden],
@@ -2374,22 +2374,26 @@
 }
 
 .card-metals-label {
-  grid-row: 1;
-  grid-column: 1 / 5;
+  grid-column: 1 / 3;
   color: var(--accent);
 }
 
+.metal-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(4px * var(--ui-scale));
+}
+
 .card-metals-zone {
-  grid-row: 3;
-  justify-self: center;
-  text-align: center;
   white-space: nowrap;
   font-size: var(--fs-xs);
   color: var(--ink-soft);
 }
 
 .metal-cell {
-  grid-row: 2;
+  flex: none;
+  min-width: calc(46px * var(--ui-scale));
   white-space: nowrap;
   text-align: center;
   font-size: var(--fs-sm);

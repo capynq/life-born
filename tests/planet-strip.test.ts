@@ -121,7 +121,7 @@ describe('designation in the star card', () => {
     const lines = cardLines(Kind.Star, 14.2, 0, 0, 0, { name: 'Vela', tag: 'LB-9193', generated: 'Vela', editable: true })
     expect(lines.title).toBe('Vela')
     expect(lines.naming).toMatchObject({ tag: 'LB-9193', editable: true })
-    expect(lines.kind).toBe('STAR')
+    expect(lines.kind).toBe('SUN-LIKE STAR')
     expect(lines.stage).toBe('STAGE MAIN SEQUENCE')
   })
 

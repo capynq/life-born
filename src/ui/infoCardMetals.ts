@@ -1,4 +1,4 @@
-import { BAND_EDGES, MIN_BIN_STARS, type MetalBands } from '../galaxies/metalBands'
+import { MIN_BIN_STARS, type MetalBands } from '../galaxies/metalBands'
 import { metalTier } from '../systems/metallicity'
 import { formatZ, galaxyMetalsHeading, METALS_HEADING, ZONE_NAMES } from './describeMetals'
 import { element, setText } from './dom'
@@ -24,13 +24,16 @@ export function buildMetalStrip(tips: TipLayer): MetalStripDom {
   const label = element('span', 'card-metals-label', METALS_HEADING)
   label.dataset.tip = STRIP_TIP
   attachElementTip(tips, label)
-  const cells = BAND_EDGES.slice(1).map(() => {
+  const cells: HTMLSpanElement[] = []
+  const zones = ZONE_NAMES.map((name) => {
     const cell = element('span', 'metal-cell')
     attachElementTip(tips, cell)
-    return cell
+    cells.push(cell)
+    const zone = element('span', 'metal-zone')
+    zone.append(element('span', 'card-metals-zone', name.toUpperCase()), cell)
+    return zone
   })
-  const zones = ZONE_NAMES.map((name) => element('span', 'card-metals-zone', name))
-  strip.append(label, ...cells.flatMap((cell) => [' ', cell]), ...zones.flatMap((zone) => [' ', zone]))
+  strip.append(label, ...zones)
   strip.hidden = true
   const band = element('div', 'line card-band')
   band.hidden = true

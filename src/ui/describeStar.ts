@@ -1,8 +1,9 @@
 import { Flag, Kind } from '../sim/bodies'
-import { GAME_MASS_PER_SUN } from '../systems/star'
+import { GAME_MASS_PER_SUN, starLifetimeYears } from '../systems/star'
 import { AU_PER_X } from '../systems/constants'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
+import { starClassOf } from './starClass'
 import { formatYears, yearsOf } from './timeScale'
 import { formatMagnitude, lifeLabel } from './describeFormat'
 import { massLabel } from './describePlanet'
@@ -21,10 +22,10 @@ function sunsOf(gameMass: number): string {
 
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
 
-/* A remnant with a known progenitor shows that star's mass; one without (an old save) shows its own, never a made-up progenitor. */
+/* A remnant with a known progenitor shows the mass that star had; one without (an old save) shows its own, never a made-up progenitor. */
 export function solarMassText(kind: number, gameMass: number, progenitor = 0): string {
   if (PROGENITOR_KINDS.has(kind) && progenitor > 0) {
-    return `${sunsOf(progenitor)} SUN, AS A STAR`
+    return `${sunsOf(progenitor)} SUN WHEN A STAR`
   }
   return `${sunsOf(gameMass)} SUN`
 }
@@ -45,6 +46,17 @@ export function pairCardLine(pair: PairDisplay): string {
   }
   parts.push(`${formatMagnitude(pair.a0 * AU_PER_X)}× EARTH'S ORBIT`, orbit)
   return parts.join(' · ')
+}
+
+/* The stage line of a pair, which follows both stars: a dead A beside a living B, or a common envelope the pair is spiralling in through. A pair that has not yet lost a star keeps the single-star stage. */
+export function pairStageText(pair: PairDisplay, giant: boolean): string | undefined {
+  if (pair.stage === 'commonEnvelope') {
+    return 'STAGE COMMON ENVELOPE · SPIRALLING IN'
+  }
+  if (pair.stage === 'wdStar' || pair.stage === 'accreting') {
+    return `STAGE A WHITE DWARF, B ${giant ? 'RED GIANT' : 'MAIN SEQUENCE'}`
+  }
+  return undefined
 }
 
 const SOLAR_MASS_KINDS: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar])
@@ -73,21 +85,35 @@ export interface CardSource {
   pair?: boolean
 }
 
+/* A remnant's own age counts from its birth as a remnant; the body is older by the years its star lived. */
+function remnantAge(kind: number, flags: number, age: number, progenitor: number): { age: string; stage?: string } {
+  if (!PROGENITOR_KINDS.has(kind) || !(progenitor > 0)) {
+    return { age: `AGE ${formatYears(yearsOf(age))}` }
+  }
+  return {
+    age: `AGE ${formatYears(yearsOf(age) + starLifetimeYears(progenitor))}`,
+    stage: `STAGE ${kindName(kind, flags)} FOR ${formatYears(yearsOf(age))}`,
+  }
+}
+
 export function cardLines(kind: number, mass: number, flags = 0, age = 0, life = 0, naming?: CardNaming, source: CardSource = {}): CardLines {
   const isStar = kind === Kind.Star
+  const remnant = remnantAge(kind, flags, age, source.progenitor ?? 0)
   const lines: CardLines = {
     title: naming === undefined ? kindName(kind, flags) : naming.name,
     mass: massLine(kind, mass, source.progenitor ?? 0) + (source.pair === true ? ' · A + B' : ''),
-    age: `AGE ${formatYears(yearsOf(age))}`,
+    age: remnant.age,
   }
   const stage = stageOf(kind, flags)
-  if (stage !== undefined && stage.toUpperCase() !== kindName(kind, flags)) {
+  if (remnant.stage !== undefined) {
+    lines.stage = remnant.stage
+  } else if (stage !== undefined && stage.toUpperCase() !== kindName(kind, flags)) {
     lines.stage = `STAGE ${stage.toUpperCase()}`
   }
   if (naming !== undefined) {
     lines.naming = naming
     if (naming.beneath === undefined) {
-      lines.kind = kindName(kind, flags)
+      lines.kind = isStar && !isGiant(kind, flags) ? starClassOf(mass) : kindName(kind, flags)
     }
   }
   if (isStar) {

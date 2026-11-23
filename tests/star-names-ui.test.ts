@@ -10,7 +10,7 @@ describe('star names on the card', () => {
   test('the star card shows the name and the LB tag', () => {
     const lines = cardLines(Kind.Star, 1, 0, 0, 0, VELA)
     expect(lines.title).toBe('Vela')
-    expect(lines.kind).toBe('STAR')
+    expect(lines.kind).toBe('RED DWARF')
     expect(lines.naming).toEqual(VELA)
   })
 
