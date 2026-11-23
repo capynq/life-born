@@ -29,6 +29,8 @@ function centralMergeText(a?: string, b?: string): string {
 export const MESSAGE_TEXT = {
   bang: () => 'The Big Bang · space itself begins to stretch',
   savedEvent: (text: string) => text,
+  savedWorldLeft: (name: string, why: string) => (why === '' ? `${name} is no longer habitable` : `${name} left the habitable zone · ${why}`),
+  savedWorldBack: (name: string) => `${name} is back in the habitable zone`,
   inflationEnd: () => 'Inflation ends · gravity takes over',
   fateTurnaround: () => 'Space stops growing · the universe begins to fall back',
   fateRipGalaxies: () => 'Expansion is tearing the galaxies apart',

@@ -57,6 +57,7 @@ import { createCardHandlers } from './app/cardHandlers'
 import { FrameIntake } from './app/frameIntake'
 import { FrameLoop } from './app/loop'
 import { LateStory } from './app/lateStory'
+import { SavedWorlds } from './app/savedWorlds'
 import { wireDevHooks } from './app/devWiring'
 import { WorldLookup } from './app/worldLookup'
 import { Markers } from './app/markers'
@@ -84,7 +85,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const persist = createPersistence(
     { seed, options, store: env.store, resumed: plan.kind === 'resume' ? plan.record : null, storage },
-    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory, savedBook, restingSpeed: () => opening.restingSpeed(speed.speed) }),
+    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory, savedBook, savedWorlds, restingSpeed: () => opening.restingSpeed(speed.speed) }),
   )
   const client = startClient(seed, options, plan, persist.autosaveMs)
   const intake = new FrameIntake(client)
@@ -238,6 +239,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key), selectStar: (id) => selector.selectStar(id), release: () => { naming.rename('') }, releaseKey: (key) => { naming.releaseKey(key) } }) })
   const rogueCauses = new RogueCauses()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })
+  const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
   restoreParts(plan, { onboarding, galaxyWatch, milestones, toastPolicy, rogueCauses })
@@ -429,6 +431,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       lateStory,
       breadcrumb,
       savedBook,
+      savedWorlds,
       rogueCauses,
       closeHints,
       settingsUi,

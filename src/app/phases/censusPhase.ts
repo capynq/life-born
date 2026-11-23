@@ -15,6 +15,7 @@ import type { Opening } from '../opening'
 import type { GalaxyWatch } from '../galaxies'
 import { beatGalaxies } from '../lateBeatInput'
 import type { LateStory } from '../lateStory'
+import type { SavedWorlds } from '../savedWorlds'
 import type { TickContext } from '../tickContext'
 
 const PLANET_COUNT_INTERVAL_MS = 1000
@@ -26,6 +27,7 @@ export interface CensusPhaseDeps {
   feed: EventFeed
   opening: Opening
   lateStory: LateStory
+  savedWorlds: Pick<SavedWorlds, 'observe'>
   galaxyWatch: Pick<GalaxyWatch, 'tracker'>
   habitability: HabitabilityCache
   worldCandidates: WorldCandidate[]
@@ -62,7 +64,7 @@ export class CensusPhase {
   }
 
   systems(c: TickContext, frame: FrameData): void {
-    const { params, toasts, feed, habitability, worldCandidates, nextHold, milestones, onboarding, toastPolicy, lateStory, opening, galaxyWatch } = this.d
+    const { params, toasts, feed, habitability, worldCandidates, nextHold, milestones, onboarding, toastPolicy, lateStory, savedWorlds, opening, galaxyWatch } = this.d
     const { at, census, starCount } = c
     if (frame) {
       const ended = opening.finale.readout().ended
@@ -79,6 +81,7 @@ export class CensusPhase {
     } else if (!nextHold.update(habitability.habitableTotal, at)) {
       milestones.retract('habitable')
     }
+    savedWorlds.observe(frame, at)
     feed.noteMetals(frame, at, params.seed)
     feed.tick(at, () => habitability.candidates(frame, worldCandidates))
     if (frame && at >= c.nextPlanetCountMs) {

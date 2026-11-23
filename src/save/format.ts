@@ -143,6 +143,7 @@ export interface PageState {
   haloPairs?: HaloPairsState
   lateStory?: LateStoryState
   saved?: SavedRef[]
+  outsideZone?: string[]
 }
 
 export interface SaveRecord extends SaveIndexEntry {

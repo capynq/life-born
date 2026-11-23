@@ -9,6 +9,8 @@ describe('toast keep table', () => {
     expect(keptToast(say('temperateHabitable'))).toBe(true)
     expect(keptToast(say('starAdopted', 'Lighthouse'))).toBe(true)
     expect(keptToast(say('yourStarSupernova', 'Lighthouse'))).toBe(true)
+    expect(keptToast(say('savedWorldLeft', 'Aurelia f', 'its star brightened'))).toBe(true)
+    expect(keptToast(say('savedWorldBack', 'Aurelia f'))).toBe(true)
   })
 
   test('routine and fate messages are not toasts', () => {

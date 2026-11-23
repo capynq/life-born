@@ -92,6 +92,8 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'galaxyBursts',
   'coreAwakens',
   'savedEvent',
+  'savedWorldLeft',
+  'savedWorldBack',
   'eraPeak',
   'eraWaning',
   'eraDim',

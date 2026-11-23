@@ -79,7 +79,7 @@ function goneWithStarRow(d: SavedRowsDeps, frame: FrameData, ref: SavedRef, key:
 }
 
 /* A planet's host is its star, or the white dwarf it became, which keeps the system id. */
-function hostIndexOf(frame: FrameData, starId: number): number {
+export function hostIndexOf(frame: FrameData, starId: number): number {
   const at = indexOfId(frame.id, frame.count, starId)
   for (let i = 0; at < 0 && i < frame.count; i++) {
     if (hostsSystem(frame.kind[i], frame.sysId[i]) && frame.sysId[i] === starId) {
