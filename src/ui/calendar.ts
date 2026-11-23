@@ -27,6 +27,9 @@ export const PIN_TITLE: Record<PinKey, string> = {
   lastStar: 'The last star is born',
   halfWorlds: 'Half the habitable worlds are gone',
   lastWorld: 'The last habitable world is gone',
+  endCrunch: 'The Big Crunch',
+  endRip: 'The Big Rip',
+  endFreeze: 'The Big Freeze',
 }
 
 export const CALENDAR_REFRESH_MS = 1000

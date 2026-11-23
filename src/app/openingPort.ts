@@ -1,6 +1,9 @@
 import type { Galaxy } from '../galaxies/tracker'
 import type { Camera } from '../render/camera'
 import type { ToastSink } from '../ui/toastPolicy'
+import { END_MESSAGE, END_PIN } from '../ui/fate'
+import type { PinKey } from '../ui/feedTypes'
+import { say } from '../ui/messages'
 import type { SpeedControl } from '../ui/speed'
 import type { SimClient } from '../worker/client'
 import type { CameraControl } from './cameraControl'
@@ -18,6 +21,7 @@ export interface OpeningPortDeps {
   galaxyWatch: { readonly sel: { readonly following: boolean } | null; firstUid?(): number | null }
   nextWorld?: { visitFirst(): void }
   input: { readonly lastSeconds: number }
+  feed: { log: { hasPinned(pin: PinKey): boolean } }
 }
 
 function biggestUid(list: readonly Galaxy[]): number | null {
@@ -52,6 +56,12 @@ export function openingPortOf(deps: () => OpeningPortDeps): OpeningPort {
     },
     log: (messages) => {
       deps().toasts.log(messages)
+    },
+    logEnd: (end) => {
+      const d = deps()
+      if (!d.feed.log.hasPinned(END_PIN[end])) {
+        d.toasts.log([say(END_MESSAGE[end])])
+      }
     },
     requestSave: () => {
       deps().client.requestSave()

@@ -6,7 +6,7 @@ import type { FinaleFlash } from '../ui/finaleFlash'
 import type { FramingGuide } from '../render/framing'
 import { FinaleGuide } from './finaleGuide'
 import { FateCountdown, RateMeter } from './fateCountdown'
-import { CRUNCH_STREAK_LEVEL, FINALE_IDLE_S, crawlCap, finaleStart, grade, inFinale, streaksOn, whiteAt, RIP_RIDE_S, type FinaleGrade, type Rgb } from './finaleTiming'
+import { CRUNCH_STREAK_LEVEL, ENDED_STAGE, FATE_STAGE, FINALE_IDLE_S, crawlCap, finaleStart, grade, inFinale, streaksOn, whiteAt, RIP_RIDE_S, type FinaleGrade, type Rgb } from './finaleTiming'
 
 export interface FinalePort {
   rate(): number
@@ -64,6 +64,15 @@ export class FinaleController {
 
   get busy(): boolean {
     return this.active
+  }
+
+  /* The HUD's last era of a fate: from the start of its finale on, then the end. */
+  get stage(): string | undefined {
+    if (this.ended) {
+      return this.fate === 'lambda' ? undefined : ENDED_STAGE
+    }
+    const from = finaleStart(this.fate)
+    return this.fate !== 'lambda' && from !== null && this.t >= from ? FATE_STAGE[this.fate] : undefined
   }
 
   get restoreRate(): number {

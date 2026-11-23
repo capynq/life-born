@@ -115,6 +115,7 @@ export class Opening {
     }
     const end = frame.fateEnd ?? pageEndOf(this.deps.fate, frame.epochTime)
     if (this.end.observe(end) && end !== null) {
+      this.deps.port.logEnd(end)
       this.deps.port.requestSave()
       this.showEnd(frame, end)
     }

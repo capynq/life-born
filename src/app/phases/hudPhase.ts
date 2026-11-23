@@ -67,7 +67,7 @@ export class HudPhase {
   }
 
   update(c: TickContext): void {
-    const { client, hud, controls, codex, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory } = this.d
+    const { client, hud, controls, codex, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory, opening } = this.d
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
     const established = galaxies.list.filter((g) => g.established !== false).length
     const showDarkMatter = flags.darkMatter
@@ -97,6 +97,7 @@ export class HudPhase {
         scaleNote: cosmicOn && frame ? fateDirector.scaleNote(frame.epochTime, frame.hubble) : undefined,
         ended: fateEnd.ended,
         lateRank: lateStory.rank,
+        fateStage: opening.finale.stage,
         focus: focusLineOf(c.focusFact, frame ? frame.effectiveSpeed : 0, speed.paused),
       },
       hud,

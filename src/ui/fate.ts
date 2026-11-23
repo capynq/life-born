@@ -1,6 +1,7 @@
 import { fateMilestones, type Fate, type FateEnd, type FateKind } from '../features/fate'
 import { formatCount } from './describe'
-import { say, type Message } from './messages'
+import { say, type Message, type MessageKey } from './messages'
+import type { PinKey } from './feedTypes'
 import { formatYears, yearsOf } from './timeScale'
 
 export interface FateChoice {
@@ -35,6 +36,10 @@ const END_VIEWS: Record<PageEnd, FateEndView> = {
   rip: { title: 'The Big Rip', line: 'Space has torn everything apart.', again: 'Begin again', lookAround: 'Look around' },
   freeze: { title: 'The Big Freeze', line: 'The last stars have faded into the cold.', again: 'Begin again', lookAround: 'Look around' },
 }
+
+export const END_MESSAGE = { crunch: 'fateEndCrunch', rip: 'fateEndRip', freeze: 'fateEndFreeze' } as const satisfies Record<PageEnd, MessageKey>
+
+export const END_PIN = { crunch: 'endCrunch', rip: 'endRip', freeze: 'endFreeze' } as const satisfies Record<PageEnd, PinKey>
 
 export function fateEndView(end: PageEnd): FateEndView {
   return END_VIEWS[end]

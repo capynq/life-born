@@ -6,6 +6,7 @@ import type { SystemSpec } from '../systems/types'
 import type { BookChange } from '../names/book'
 import type { CloseBody, Stop } from '../render/closeup'
 import type { Message } from '../ui/messages'
+import type { PageEnd } from '../ui/fate'
 import type { FrameData } from '../worker/protocol'
 import type { FocusTarget } from '../ui/feedTypes'
 import type { GalaxyEvent } from '../galaxies/tracker'
@@ -104,6 +105,7 @@ export interface OpeningPort extends FinalePort {
   setRate(rate: number): void
   toast(messages: readonly Message[]): void
   log(messages: readonly Message[]): void
+  logEnd(end: PageEnd): void
   requestSave(): void
   galaxyCount(): number
   firstGalaxy(): number | null

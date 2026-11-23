@@ -14,6 +14,9 @@ export const RIP_RIDE_S = 6
 export const CRUNCH_PULLBACK = 0.05
 export const RIP_ZOOM_EXPONENT = 0.5
 export const CRUNCH_STREAK_LEVEL = 3
+
+export const FATE_STAGE = { crunch: 'COLLAPSE', rip: 'TEARING', freeze: 'FADING' } as const
+export const ENDED_STAGE = 'THE END'
 export const MESSAGE_GAP_MS = 2500
 export const FREEZE_MULT_RED = 0.55
 export const FREEZE_MULT_GREEN = 0.95

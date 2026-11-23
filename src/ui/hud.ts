@@ -29,6 +29,7 @@ export interface HudInfo {
   scaleNote?: string
   ended?: boolean
   lateRank?: number
+  fateStage?: string
   focus?: string
 }
 
@@ -208,7 +209,7 @@ export class Hud {
     this.clock.dataset.ageSeconds = String(info.time)
     if (started) {
       this.eraLatch.observe(info)
-      this.era.textContent = this.eraLatch.name(info.lateRank ?? 0)
+      this.era.textContent = info.fateStage === undefined ? this.eraLatch.name(info.lateRank ?? 0) : `ERA · ${info.fateStage}`
     } else {
       this.eraLatch.reset()
     }

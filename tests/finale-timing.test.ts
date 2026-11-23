@@ -5,6 +5,8 @@ import {
   CRAWL_RATE,
   CRAWL_SIM_S,
   CRUNCH_PULLBACK,
+  ENDED_STAGE,
+  FATE_STAGE,
   FREEZE_END,
   FREEZE_FADE_FROM,
   GLOW_MAX,
@@ -156,5 +158,10 @@ describe('the crunch white-out and the finale stage', () => {
     const later = rip.pose(stone('rip', 'rip') - 1, start)
     expect(later === null ? 0 : later.zoom).toBeLessThan(start.zoom)
     expect(later === null ? 0 : Math.abs(later.x)).toBeGreaterThan(Math.abs(start.x))
+  })
+
+  test('each fate names its last era from the start of its finale', () => {
+    expect(FATE_STAGE).toEqual({ crunch: 'COLLAPSE', rip: 'TEARING', freeze: 'FADING' })
+    expect(ENDED_STAGE).toBe('THE END')
   })
 })

@@ -107,9 +107,9 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'firstKilonova',
 ])
 
-export const TOAST_PIN: Partial<Record<MessageKey, PinKey>> = { redGiant: 'firstGiant' }
+export const TOAST_PIN: Partial<Record<MessageKey, PinKey>> = { redGiant: 'firstGiant', fateEndCrunch: 'endCrunch', fateEndRip: 'endRip', fateEndFreeze: 'endFreeze' }
 
-export const TOAST_TIER: Partial<Record<MessageKey, FeedTier>> = { bang: 'notable', inflationEnd: 'notable', fateTurnaround: 'notable', fateRipGalaxies: 'notable', fateRipSystems: 'notable' }
+export const TOAST_TIER: Partial<Record<MessageKey, FeedTier>> = { bang: 'notable', inflationEnd: 'notable', fateTurnaround: 'notable', fateRipGalaxies: 'notable', fateRipSystems: 'notable', fateEndCrunch: 'critical', fateEndRip: 'critical', fateEndFreeze: 'critical' }
 
 export function tierOfRecord(r: FeedRecord, w: FeedWorld): FeedTier {
   for (const rule of RECORD_RULES) {
