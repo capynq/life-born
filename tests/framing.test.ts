@@ -149,6 +149,10 @@ describe('resuming the saved speed', () => {
     }
   })
 
+  test('a universe saved paused comes back paused, not at the slowest rung', () => {
+    expect(resumeSpeed(0)).toBe(0)
+  })
+
   test('anything faster comes back at 1x', () => {
     for (const rate of [8, 16, 32, 64]) {
       expect(resumeSpeed(rate)).toBe(DEFAULT_SPEED)
@@ -160,6 +164,8 @@ describe('resuming the saved speed', () => {
     expect(awayNote({ ...base, savedSpeed: 64 }).lines.join(' ')).toContain('resumes at 1×')
     expect(awayNote({ ...base, savedSpeed: 4 }).lines.join(' ')).not.toContain('resumes at')
     expect(awayNote(base).lines.join(' ')).not.toContain('resumes at')
+    expect(awayNote({ ...base, savedSpeed: 0 }).lines.join(' ')).toContain('resumes paused')
+    expect(awayNote({ ...base, savedSpeed: 1 }).lines.join(' ')).not.toContain('resumes paused')
   })
 })
 

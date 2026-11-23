@@ -136,6 +136,9 @@ export function awayNote(input: AwayInput): AwayNote {
     lines.push('Time stood still while you were away.')
     lines.push(pickUpLine(input.savedAt, input.leftAt))
   }
+  if (input.savedSpeed !== undefined && input.savedSpeed <= 0) {
+    lines.push('It resumes paused, as you left it · press Space to run.')
+  }
   if (input.savedSpeed !== undefined && input.savedSpeed > RESUME_SPEED_MAX) {
     lines.push(`It resumes at ${DEFAULT_SPEED}×, not the ${input.savedSpeed}× you left it at.`)
   }

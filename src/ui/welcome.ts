@@ -8,7 +8,7 @@ export interface WelcomeView {
   exportable?: boolean
 }
 
-export const NEW_BANG_NOTE = 'Your current universe stays saved; reopen it with its seed.'
+export const NEW_BANG_NOTE = 'Your current universe stays saved.'
 
 export type WelcomeChoice = 'continue' | 'new' | 'again' | 'export' | 'open'
 

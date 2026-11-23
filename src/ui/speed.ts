@@ -4,8 +4,11 @@ export { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung }
 
 export const RESUME_SPEED_MAX = 4
 
-/* A returning player lands at a pace they can follow: a saved fast-forward comes back at the default speed. */
+/* A returning player lands at a pace they can follow: a saved fast-forward comes back at the default speed, and a universe saved paused comes back paused (0), never at the slowest rung. */
 export function resumeSpeed(saved: number): number {
+  if (saved <= 0) {
+    return 0
+  }
   return saved > RESUME_SPEED_MAX ? DEFAULT_SPEED : snapToRung(saved)
 }
 

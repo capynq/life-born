@@ -123,7 +123,7 @@ export async function bootSaves(start: StartFn): Promise<void> {
       nowMs: Date.now(),
       savedAt: record.savedAt,
       leftAt: readLeftAt(offer.key),
-      summary: record.summary,
+      summary: { ...record.summary, epochTime: record.snapshot.epochElapsed ?? record.summary.epochTime },
       tally: record.page.away,
       stories: storiesSince(record.page.names, record.page.lastSeen.simTime),
       savedSpeed: record.page.view.speed,

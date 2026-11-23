@@ -45,7 +45,12 @@ export function restoreView(plan: BootPlan, camera: Camera, speed: SpeedControl,
   camera.y = view.y
   /* Past Z0 only a locked body comes back deep (PlanetResume); a held body is not saved, so its view comes back at Z0. */
   camera.zoom = Math.min(view.zoom, Z0)
-  speed.setRate(resumeSpeed(view.speed))
+  const rate = resumeSpeed(view.speed)
+  if (rate > 0) {
+    speed.setRate(rate)
+  } else {
+    speed.togglePause()
+  }
   syncSpeed()
   return view
 }
