@@ -67,7 +67,7 @@ export interface MoonCardLines {
   period: string
 }
 
-const MOON_TYPE_LABEL: Record<MoonKind, string> = {
+export const MOON_TYPE_LABEL: Record<MoonKind, string> = {
   barren: 'BARREN MOON',
   icy: 'ICY MOON',
   volcanic: 'VOLCANIC MOON',

@@ -4,6 +4,7 @@ import { moonKind, planetSeed } from '../../surface'
 import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCount, hostCut, hostForming, hostMask, hostSystemId, presentPlanets, starSystemSeed, visibleSpec } from '../../systems'
 import { pairAt, primaryMassOf, turningMassOf } from '../../systems/pairDisplay'
 import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
+import { moonStripOf } from '../../ui/moonStrip'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { portraitLookOf } from '../portraitLook'
 import { selfCardLine } from '../../ui/selfCardLines'
@@ -101,7 +102,7 @@ export class CardPhase {
         if (selector.planet.moon !== null && planet.moons[selector.planet.moon] !== undefined) {
           const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), selector.planet.moon))
           c.focusFact = moonFact(moonLines)
-          card.showMoon(moonLines, selection.following, planet.name, planetStrip)
+          card.showMoon(moonLines, selection.following, planet.name, moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), planet, planetInfo, selector.planet.moon))
         } else {
           const planetLines = planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass)
           c.focusFact = planetFact(planetLines)

@@ -51,6 +51,8 @@ export interface StripSystem {
   notes?: readonly string[]
   history?: string
   current?: number
+  moons?: boolean
+  tips?: readonly string[]
 }
 
 const SLOT_STYLE: Record<SlotStatus, SlotStyle> = {
@@ -210,6 +212,7 @@ export class PlanetStrip {
   private readonly legend: HTMLDivElement
   private readonly history: HTMLDivElement
   private readonly onSelect: (index: number) => void
+  private readonly onSelectMoon: (index: number) => void
   private readonly tooltip: BodyTooltip
   private readonly slots: Slot[] = []
   private readonly statuses: SlotStatus[] = new Array<SlotStatus>(STRIP_MAX_SLOTS).fill('present')
@@ -220,13 +223,16 @@ export class PlanetStrip {
   private look: PlanetLook = NEUTRAL_LOOK
   private states: readonly PlanetState[] = []
   private notes: readonly string[] = []
+  private tips: readonly string[] = []
+  private moons = false
   private key = Number.NaN
   private starSeed = 0
   private count = 0
   private queued = false
 
-  constructor(tips: TipLayer, onSelect: (index: number) => void) {
+  constructor(tips: TipLayer, onSelect: (index: number) => void, onSelectMoon: (index: number) => void = onSelect) {
     this.onSelect = onSelect
+    this.onSelectMoon = onSelectMoon
     this.node = element('div', 'strip')
     this.node.hidden = true
     this.legend = element('div', 'strip-legend')
@@ -261,6 +267,8 @@ export class PlanetStrip {
     this.look = system.look ?? NEUTRAL_LOOK
     this.states = system.states
     this.notes = system.notes ?? []
+    this.tips = system.tips ?? []
+    this.moons = system.moons === true
     setText(this.history, system.history ?? '')
     this.history.hidden = system.history === undefined
     for (let k = 0; k < STRIP_MAX_SLOTS; k++) {
@@ -329,7 +337,12 @@ export class PlanetStrip {
     button.addEventListener('click', () => {
       this.tooltip.hide()
       if (isPickable(this.statuses[index])) {
-        this.onSelect(planetIndexOfSlot(this.planets, index))
+        const slotIndex = planetIndexOfSlot(this.planets, index)
+        if (this.moons) {
+          this.onSelectMoon(slotIndex)
+        } else {
+          this.onSelect(slotIndex)
+        }
       }
     })
     const showTip = (event: PointerEvent): void => {
@@ -346,6 +359,9 @@ export class PlanetStrip {
 
   private tipText(index: number): string {
     const status = this.statuses[index]
+    if (this.tips[index] !== undefined) {
+      return this.tips[index]
+    }
     if (isGhostStatus(status)) {
       return ghostTooltip(this.planets[index].name, status)
     }
@@ -362,10 +378,10 @@ export class PlanetStrip {
     const status = this.statuses[index]
     const seed = planetSeed(this.starSeed, planet.index)
     const bucket = Math.round(state.tempK / CLIMATE_BUCKET_K)
-    const letter = planetLetter(planet.index)
+    const letter = this.moons ? planet.name.slice(planet.name.lastIndexOf(' ') + 1) : planetLetter(planet.index)
     if (slot.cap.textContent !== letter) {
       setText(slot.cap, letter)
-      slot.button.setAttribute('aria-label', `Planet ${letter}`)
+      slot.button.setAttribute('aria-label', `${this.moons ? 'Moon' : 'Planet'} ${letter}`)
     }
     const mark = habitableMark(state, status)
     if (slot.mark !== mark) {

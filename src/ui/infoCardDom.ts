@@ -88,9 +88,15 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.portrait.canvas.addEventListener('click', () => {
     handlers.onFrame()
   })
-  dom.strip = new PlanetStrip(tips, (index) => {
-    handlers.onSelectPlanet(index)
-  })
+  dom.strip = new PlanetStrip(
+    tips,
+    (index) => {
+      handlers.onSelectPlanet(index)
+    },
+    (index) => {
+      handlers.onSelectMoon(index)
+    },
+  )
 
   const head = element('div', 'card-head')
   dom.title = element('div', 'title')
