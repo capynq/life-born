@@ -1,10 +1,11 @@
-import { fateMilestones, type Fate, type FateKind } from '../features/fate'
-import type { PageEnd } from '../ui/fate'
+import { fateMilestones, fateScale, type Fate, type FateKind } from '../features/fate'
+import { CRUNCH_CAP_RATE, CRUNCH_CAP_SCALE, FINALE_RATE, type PageEnd } from '../ui/fate'
 
 export const FREEZE_FADE_FROM = 2400
 export const FREEZE_END = 3900
 export const CRAWL_RATE = 0.25
 export const CRAWL_SIM_S = 20
+const BISECT_STEPS = 40
 export const CRUNCH_WINDOW_SHARE = 0.1
 export const GLOW_MAX = 3.5
 export const FINALE_IDLE_S = 10
@@ -112,12 +113,54 @@ export function grade(fate: Fate, t: number): FinaleGrade | null {
   return { glow, mult }
 }
 
+export interface Slowdown {
+  from: number
+  cap: number
+}
+
+const capStartMemo = new Map<number, number>()
+
+export function crawlFrom(end: number): number {
+  return end - CRAWL_SIM_S
+}
+
 export function crawlCap(fate: Fate, t: number): number | null {
   if (fate !== 'crunch') {
     return null
   }
   const end = at('crunch', 'crunch')
-  return end !== undefined && t >= end - CRAWL_SIM_S ? CRAWL_RATE : null
+  return end !== undefined && t >= crawlFrom(end) ? CRAWL_RATE : null
+}
+
+/* The game time at which the crunch's 4x cap starts: the scale first falls under CRUNCH_CAP_SCALE after the turnaround. */
+function crunchCapStart(turn: number, end: number): number {
+  const known = capStartMemo.get(end)
+  if (known !== undefined) {
+    return known
+  }
+  let lo = turn
+  let hi = end
+  for (let k = 0; k < BISECT_STEPS; k++) {
+    const mid = (lo + hi) / 2
+    if (fateScale('crunch', mid) < CRUNCH_CAP_SCALE) {
+      hi = mid
+    } else {
+      lo = mid
+    }
+  }
+  capStartMemo.set(end, hi)
+  return hi
+}
+
+/* The rates the page itself puts on the sim during a finale, each from the game time it starts: the crunch's 4x then its 1/4x crawl, the rip's 1x. The countdown reads this list, and it is built from the same constants and the same crawl window that the director and the finale apply, so the two cannot drift apart. */
+export function finaleSlowdowns(fate: Fate): Slowdown[] {
+  if (fate === 'crunch') {
+    const turn = at(fate, 'turnaround')
+    const end = at(fate, 'crunch')
+    return turn === undefined || end === undefined ? [] : [{ from: crunchCapStart(turn, end), cap: CRUNCH_CAP_RATE }, { from: crawlFrom(end), cap: CRAWL_RATE }]
+  }
+  const tear = at(fate, 'ripGalaxies')
+  return fate === 'rip' && tear !== undefined ? [{ from: tear, cap: FINALE_RATE }] : []
 }
 
 export function streaksOn(fate: Fate, t: number, ended: boolean): boolean {

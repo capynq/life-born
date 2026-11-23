@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { FATE } from '../src/config'
-import { fateMilestones } from '../src/features/fate'
+import { fateMilestones, fateScale } from '../src/features/fate'
+import { FateDirector } from '../src/ui/fate'
+import type { FateClock } from '../src/ui/fateClock'
+import { FinaleController, type FinalePort } from '../src/app/finaleController'
 import { FateCountdown, RATE_WINDOW_MS, RateMeter, countdownLine, formatWait, wallSecondsTo } from '../src/app/fateCountdown'
-import { CRAWL_RATE, CRAWL_SIM_S, FREEZE_END } from '../src/app/finaleTiming'
+import { CRAWL_RATE, CRAWL_SIM_S, FREEZE_END, finaleEnd } from '../src/app/finaleTiming'
 
 function stone(fate: 'crunch' | 'rip', kind: string): number {
   const found = fateMilestones(fate).find((m) => m.kind === kind)
@@ -131,5 +134,126 @@ describe('RateMeter', () => {
 
   test('reads zero before any measurement', () => {
     expect(new RateMeter().rate()).toBe(0)
+  })
+})
+
+interface Run {
+  readings: { wall: number; label: string; seconds: number; urgent: boolean }[]
+  endWall: number
+}
+
+function seconds(text: string): number {
+  const found = /about (\d+) (s|min)/.exec(text)
+  if (found === null) {
+    throw new Error(`unreadable ${text}`)
+  }
+  return Number(found[1]) * (found[2] === 'min' ? 60 : 1)
+}
+
+/* The real finale controller and fate director, driven the way the page drives them: the director's beats and the finale's crawl set the speed, the sim runs at the lower of that speed and what the machine can do, and the rate the countdown sees is the meter's own. */
+function runFinale(fate: 'crunch' | 'rip' | 'freeze', from: number, speed: number, power: number, playerSpeed?: { at: number; speed: number }): Run {
+  const end = finaleEnd(fate) as number
+  const director = new FateDirector(fate)
+  const readings: Run['readings'] = []
+  let setting = speed
+  const port: FinalePort = {
+    rate: () => setting,
+    setRate: (rate) => {
+      setting = rate
+    },
+    halt: () => {},
+    biggestGalaxy: () => null,
+    rideTo: () => {},
+    setGuide: () => {},
+    cancelMotion: () => {},
+    following: () => false,
+    framingAuto: () => true,
+    lastInputAt: () => 0,
+  }
+  let wall = 0
+  const clock = {
+    show: (reading: { text: string; urgent: boolean } | null) => {
+      if (reading !== null) {
+        readings.push({ wall, label: reading.text.replace(/ about .*$/, ''), seconds: seconds(reading.text), urgent: reading.urgent })
+      }
+    },
+  } as unknown as FateClock
+  const finale = new FinaleController(fate, port, clock)
+  const stones = fateMilestones(fate).filter((m) => m.at > from)
+  let t = from
+  let step = 0
+  while (t < end && step < 200000) {
+    const stone = stones[0]
+    if (stone !== undefined && t >= stone.at) {
+      stones.shift()
+      const beat = director.onEvent(stone.kind)
+      if (beat.rate !== undefined) {
+        setting = beat.rate
+      }
+    }
+    const turnedOver = fate !== 'crunch' || t >= 1800
+    const cap = director.onFrame({ hubble: turnedOver ? -1 : 1, scale: fateScale(fate, t) }, setting)
+    if (cap?.rate !== undefined) {
+      setting = cap.rate
+    }
+    if (playerSpeed !== undefined && wall >= playerSpeed.at) {
+      setting = playerSpeed.speed
+    }
+    finale.step({ at: wall, realTime: wall / 1000, t, ended: false, veiled: false })
+    const noise = 1 + 0.25 * Math.sin(step / 37) * Math.cos(step / 191)
+    t += Math.min(setting, power * noise) * 0.1
+    wall += 100
+    step++
+  }
+  return { readings, endWall: wall }
+}
+
+function expectHonest(run: Run, slack: number): void {
+  const banner = run.readings.filter((r) => r.urgent)
+  expect(banner.length).toBeGreaterThan(20)
+  for (let k = 1; k < run.readings.length; k++) {
+    const [a, b] = [run.readings[k - 1], run.readings[k]]
+    if (a.urgent === b.urgent && a.label === b.label) {
+      expect(b.seconds).toBeLessThanOrEqual(a.seconds)
+    }
+  }
+  for (const r of banner) {
+    const next = run.readings.find((o) => o.wall > r.wall && o.label !== r.label)
+    const left = ((next?.wall ?? run.endWall) - r.wall) / 1000
+    if (r.seconds < 100) {
+      expect(Math.abs(r.seconds - left)).toBeLessThanOrEqual(slack)
+    }
+  }
+}
+
+describe('the countdown over a whole finale', () => {
+  test('the crunch banner counts down once, through the 4x and the crawl, and ends where it said', () => {
+    const run = runFinale('crunch', stone('crunch', 'turnaround') - 5, 64, 13)
+    expectHonest(run, 6)
+    const first = run.readings.find((r) => r.urgent)
+    expect(first?.seconds).toBeGreaterThan(80)
+  })
+
+  test('the rip banner counts down once at the finale speed', () => {
+    const tear = stone('rip', 'ripGalaxies')
+    expectHonest(runFinale('rip', tear - 300, 64, 13), 6)
+  })
+
+  test('the freeze banner counts down once at the machine speed', () => {
+    expectHonest(runFinale('freeze', FREEZE_END - 700, 64, 13), 6)
+  })
+
+  test('a player who slows the sim in the last minute sees the wait go up once, then down', () => {
+    const run = runFinale('freeze', FREEZE_END - 600, 64, 13, { at: 41000, speed: 1 })
+    const banner = run.readings.filter((r) => r.urgent)
+    let rises = 0
+    for (let k = 1; k < banner.length; k++) {
+      if (banner[k].seconds > banner[k - 1].seconds) {
+        rises++
+      }
+    }
+    expect(rises).toBeGreaterThanOrEqual(1)
+    expect(rises).toBeLessThanOrEqual(3)
+    expect(banner[banner.length - 1].seconds).toBeLessThanOrEqual(3)
   })
 })

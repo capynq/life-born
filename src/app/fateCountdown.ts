@@ -1,7 +1,6 @@
 import { FATE } from '../config'
-import { fateMilestones, fateScale, type Fate } from '../features/fate'
-import { CRUNCH_CAP_RATE, CRUNCH_CAP_SCALE, FINALE_RATE } from '../ui/fate'
-import { CRAWL_RATE, CRAWL_SIM_S, FREEZE_END } from './finaleTiming'
+import { fateMilestones, type Fate } from '../features/fate'
+import { FREEZE_END, finaleSlowdowns } from './finaleTiming'
 
 export const RATE_WINDOW_MS = 3000
 const SAMPLE_CAP = 256
@@ -9,7 +8,6 @@ const SECONDS_STEP = 5
 const MINUTE_S = 60
 export const URGENT_SIM_S = 60
 const SECOND_STEP_MAX_S = 100
-const BISECT_STEPS = 40
 const LATCH_RESET_RATIO = 2
 const LATCH_RESET_MIN_S = 10
 
@@ -58,13 +56,6 @@ interface Stop {
   urgent: boolean
 }
 
-interface Slowdown {
-  from: number
-  cap: number
-}
-
-const capStartMemo = new Map<number, number>()
-
 function at(fate: Fate, kind: string): number | undefined {
   return fateMilestones(fate).find((stone) => stone.kind === kind)?.at
 }
@@ -98,40 +89,9 @@ function nextStop(fate: Fate, t: number): Stop | null {
   return null
 }
 
-/* The game time at which the crunch's 4x cap starts: the scale first falls under CRUNCH_CAP_SCALE after the turnaround. */
-function crunchCapStart(turn: number, end: number): number {
-  const known = capStartMemo.get(end)
-  if (known !== undefined) {
-    return known
-  }
-  let lo = turn
-  let hi = end
-  for (let k = 0; k < BISECT_STEPS; k++) {
-    const mid = (lo + hi) / 2
-    if (fateScale('crunch', mid) < CRUNCH_CAP_SCALE) {
-      hi = mid
-    } else {
-      lo = mid
-    }
-  }
-  capStartMemo.set(end, hi)
-  return hi
-}
-
-/* The rates the finale itself puts on the sim: the crunch's 4x then its 1/4x crawl, the rip's 1x. */
-function slowdowns(fate: Fate): Slowdown[] {
-  if (fate === 'crunch') {
-    const turn = at(fate, 'turnaround')
-    const end = at(fate, 'crunch')
-    return turn === undefined || end === undefined ? [] : [{ from: crunchCapStart(turn, end), cap: CRUNCH_CAP_RATE }, { from: end - CRAWL_SIM_S, cap: CRAWL_RATE }]
-  }
-  const tear = at(fate, 'ripGalaxies')
-  return fate === 'rip' && tear !== undefined ? [{ from: tear, cap: FINALE_RATE }] : []
-}
-
 /* Wall seconds to game time `to`, walking the stretch from `t` piece by piece at the rate the sim will really run: the measured rate, held under each slowdown still ahead. */
 export function wallSecondsTo(fate: Fate, t: number, to: number, rate: number): number {
-  const stops = slowdowns(fate)
+  const stops = finaleSlowdowns(fate)
   let wall = 0
   let from = t
   let cap = Infinity
@@ -159,19 +119,22 @@ export function formatUrgentWait(wallSeconds: number): string {
   return wallSeconds < SECOND_STEP_MAX_S ? `about ${Math.max(1, Math.round(wallSeconds))} s` : formatWait(wallSeconds)
 }
 
-/* The countdown as the page shows it. The estimate is the wall time of the game time still to run, so a slowdown the finale applies is already inside it; the deadline it implies only ever moves earlier, unless the sim really slows far below what was promised (the player's own speed change). */
+/* The countdown as the page shows it. The estimate is the wall time of the game time still to run, so a slowdown the finale applies is already inside it; the deadline it implies only ever moves earlier. It moves later only when the sim really slows far below what was promised (the player's own speed change), and once when the seconds banner takes over from the minutes line: the measured rate is noisy over the long run, and the earlier-only latch keeps its most optimistic sample, so the banner starts from the exact estimate of the last game-minute instead. */
 export class FateCountdown {
   private label = ''
   private deadline = 0
+  private urgent = false
 
   read(fate: Fate, t: number, rate: number, ended: boolean, now: number): CountdownReading | null {
     const stop = nextStop(fate, t)
     if (ended || stop === null || !(rate > 0) || t < FATE.from) {
       this.label = ''
+      this.urgent = false
       return null
     }
+    const urgent = stop.urgent && stop.at - t <= URGENT_SIM_S
     const fresh = now + wallSecondsTo(fate, t, stop.at, rate) * 1000
-    if (stop.label !== this.label) {
+    if (stop.label !== this.label || (urgent && !this.urgent)) {
       this.label = stop.label
       this.deadline = fresh
     } else {
@@ -180,7 +143,7 @@ export class FateCountdown {
       this.deadline = slower ? fresh : Math.min(this.deadline, fresh)
     }
     const wait = Math.max(0, this.deadline - now) / 1000
-    const urgent = stop.urgent && stop.at - t <= URGENT_SIM_S
+    this.urgent = urgent
     return { text: `${stop.label} ${urgent ? formatUrgentWait(wait) : formatWait(wait)}`, urgent }
   }
 }
