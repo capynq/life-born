@@ -1,0 +1,39 @@
+---
+id: LB-99
+title: Play-test polish after the 23 Nov rechecks
+kind: task
+status: backlog
+priority: P2
+size: M
+area: [ui, camera, story, tour]
+depends: []
+owner:
+created: 2026-11-23
+done:
+---
+## Why
+On 23 Nov three verifiers rechecked the 17 high and medium findings of the 22 Nov play-test swarm (8 confirmed, 8 partly true, 1 refuted), and the late-universe tester finished its run. Three fix rounds landed (ed52814 to db741e2). This task holds what is left: items that need the owner's call, the low findings nobody rechecked, and gaps the fix rounds left. Reports: the session's tmp/verify23/v{1,2,3}/report.md and tmp/swarm22/p5/r2/report.md; the audit page lists every finding with its recheck.
+
+## Done when
+- Each item below is built, or dropped with a reason written here.
+- Owner-call items are asked first.
+
+## Notes
+Owner's call (new surfaces):
+- A rare-bodies finder (neutron stars, pulsars, black holes, rogue planets) in the finder or Codex. Neutron stars are born every 130 to 270 game-s and live about a minute, so they are hard to catch.
+- A dim hint in empty deep views ("Backspace or 0 to zoom out") after a blind wheel zoom.
+- A history per world on its card or Saved row (best built on the sim-side habitability history of LB-91).
+- Naming a planet (needs NameBook and save state; civilisation phase).
+- A cue at the one-notch zoom hold before a close-up opens.
+- A planet on an oval orbit can be drawn inside the green band while its card says outside: the zone is judged on the semi-major axis, the marker sits at the instantaneous radius. Say so on the card, or draw the marker at the mean radius.
+
+Gaps left by the fix rounds:
+- The Big Rip's last second is dark (space doubles and everything leaves the frame).
+- The Big Freeze ending got no work and no browser check.
+- A resumed ended save and the waning and long-dim era rows were checked by unit tests only.
+- The end card counts survivors ("STARS 1,917") after "Everything has fallen back together"; it could list what was lost.
+- The HUD focus line can trail the card by up to 250 ms (hud.ts throttle); harmless.
+- The behaviour trace (scripts/trace.ts) covers none of these changes: Esc at a system stop, save toast, tip text, merger rows, tour start.
+
+Low findings, not rechecked: "Save" reads like saving the game; screensaver chrome stays on and gets drawn over; a white dwarf's close-up colour differs from its portrait; toasts appear over the tour about other places; dotted halo outlines look like a debug contour; many star cards say only "STAR"; "rocky worlds by 25 MYR" is cryptic; the Codex panel changes height between tabs; high speeds fall short, so a world's star never ages in a session.
+
