@@ -83,7 +83,7 @@ export const settleHud = async (page: Page): Promise<void> => {
 }
 
 export const waitFocusPaused = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => document.querySelector<HTMLElement>('.hud-focus')?.textContent?.trim() === 'Paused', undefined, { timeout: TIMEOUT })
+  page.waitForFunction(() => document.querySelector<HTMLElement>('.hud-focus')?.textContent?.trim().toUpperCase() === 'PAUSED', undefined, { timeout: TIMEOUT })
 
 export const storyOpenOf = (page: Page): Promise<boolean> =>
   page.evaluate(() => {

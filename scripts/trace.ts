@@ -80,7 +80,7 @@ try {
   const focus = await page.evaluate(() => (document.querySelector<HTMLElement>('.hud-focus')?.textContent ?? '').trim())
   record('run', {
     hudLabels,
-    focus: focus === 'Paused' ? 'Paused' : 'fact',
+    focus: focus.toUpperCase() === 'PAUSED' ? 'Paused' : 'fact',
     planetsHabitableGt0: hasHabitable(hudText),
     dockSpeed: await page.evaluate(() => document.querySelector('.controls .speed')?.textContent ?? null),
   })
