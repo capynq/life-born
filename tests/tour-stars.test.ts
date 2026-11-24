@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
-import { FRESH_REMNANT_S, pickStarStop, starStopZoom, type StarFrame, type StarHome } from '../src/app/tourStars'
+import { FRESH_REMNANT_S, pickStarStop, starStopHolds, starStopZoom, type StarFrame, type StarHome } from '../src/app/tourStars'
 import { QUIET_NEUTRON_FLAG } from '../src/ui/describeKind'
 
 interface Row {
@@ -63,5 +63,21 @@ describe('the dying star a tour stop can visit', () => {
   test('the zoom lands the star at a set size and never past the camera maximum', () => {
     expect(starStopZoom(2, 100)).toBeCloseTo(7)
     expect(starStopZoom(0.001, 50)).toBe(50)
+  })
+})
+
+describe('a stop still holds while its star is what it was picked as', () => {
+  test('a giant holds while it is a giant, and not once it is gone or is a plain star in the same body', () => {
+    const giants = frameOf([{ id: 2, kind: Kind.Star, flags: Flag.Giant }])
+    expect(starStopHolds(giants, 2, 'giant')).toBe(true)
+    expect(starStopHolds(giants, 9, 'giant')).toBe(false)
+    expect(starStopHolds(frameOf([{ id: 2, kind: Kind.Star }]), 2, 'giant')).toBe(false)
+    expect(starStopHolds(frameOf([{ id: 2, kind: Kind.WhiteDwarf }]), 2, 'giant')).toBe(false)
+  })
+
+  test('a remnant holds while its body exists', () => {
+    const frame = frameOf([{ id: 3, kind: Kind.WhiteDwarf }])
+    expect(starStopHolds(frame, 3, 'whiteDwarf')).toBe(true)
+    expect(starStopHolds(frame, 4, 'whiteDwarf')).toBe(false)
   })
 })

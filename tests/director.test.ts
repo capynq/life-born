@@ -521,6 +521,8 @@ describe('tour variety: no lap, bigger galaxies first, dying stars between', () 
     expect(r.visits.length).toBe(3)
   })
 
+  const asked: [number, string][] = []
+
   function starRig(alive: { on: boolean }, star: { current: TourStar | null }) {
     const flown: number[] = []
     const r = rig({
@@ -529,13 +531,16 @@ describe('tour variety: no lap, bigger galaxies first, dying stars between', () 
         flown.push(s.starId)
         r.setFlying(true)
       },
-      starAlive: () => alive.on,
+      starAlive: (id, stop) => {
+        asked.push([id, stop])
+        return alive.on
+      },
     })
     crowd(r, [30, 40, 50, 60, 70, 80, 90])
     return { r, flown, alive }
   }
 
-  const giant: TourStar = { starId: 77, uid: 10, caption: 'G10 · a red giant', radius: 4 }
+  const giant: TourStar = { kind: 'giant', starId: 77, uid: 10, caption: 'G10 · a red giant', radius: 4 }
 
   test('a dying star is visited after a few galaxies, holds for its own time and the same galaxy waits', () => {
     const alive = { on: true }
@@ -583,8 +588,24 @@ describe('tour variety: no lap, bigger galaxies first, dying stars between', () 
     walk(again.r, STARS_EVERY)
     again.r.tour.tick(tick(t))
     again.r.input('pointermove')
-    expect(again.r.selected).toEqual([{ kind: 'star', key: 's77', caption: giant.caption, starId: 77, uid: 10 }])
+    expect(again.r.selected).toEqual([{ kind: 'star', key: 's77', caption: giant.caption, starId: 77, uid: 10, stop: 'giant' }])
     expect(flown.length).toBe(1)
+  })
+
+  test('the stop asks whether the star is still what it was picked as, so a giant that stops being one ends its hold', () => {
+    asked.length = 0
+    const alive = { on: true }
+    const { r } = starRig(alive, { current: giant })
+    walk(r, STARS_EVERY)
+    const t = IDLE_MS + STEP * STARS_EVERY
+    r.tour.tick(tick(t))
+    r.land()
+    r.tour.tick(tick(t + 1000))
+    expect(asked.at(-1)).toEqual([77, 'giant'])
+    alive.on = false
+    r.tour.tick(tick(t + 2000))
+    r.tour.tick(tick(t + 2000 + STAR_AFTERMATH_MS))
+    expect(r.visits.length).toBe(STARS_EVERY + 1)
   })
 
   test('with no dying star on offer every stop is a galaxy', () => {

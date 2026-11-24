@@ -10,10 +10,9 @@ import type { CameraControl } from './cameraControl'
 import { GalaxyFinder, type AnchorOf } from './galaxyFinder'
 import { IdleTour, type TourTarget } from './idleTour'
 import { galaxyShot, TOUR_FALLBACK_ZOOM } from './tourShot'
-import { pickStarStop, starStopZoom } from './tourStars'
+import { pickStarStop, starStopHolds, starStopZoom } from './tourStars'
 import type { TourToastGate } from './tourToasts'
 import type { ToastSink } from '../ui/toastPolicy'
-import { indexOfId } from '../ui/selection'
 import { starsInView, TOUR_MIN_STARS_IN_VIEW } from './tourFraming'
 import type { NextWorld } from './nextWorld'
 import { lostAt } from './planetResume'
@@ -99,9 +98,9 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     flyStar: (star) => {
       cam.rideTo({ kind: 'star', id: star.starId }, starStopZoom(star.radius, camera.maxZoom), true)
     },
-    starAlive: (starId) => {
+    starAlive: (starId, stop) => {
       const frame = client.latest
-      return frame === null || indexOfId(frame.id, frame.count, starId) >= 0
+      return frame === null || starStopHolds(frame, starId, stop)
     },
     select: (target) => {
       selectTourTarget(target, selector, client.latest, lookup)

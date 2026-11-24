@@ -2,6 +2,7 @@ import type { Galaxy } from '../galaxies/tracker'
 import { morphLabel, type Morphology } from '../galaxies/morphology'
 import { element } from '../ui/dom'
 import type { FirstGalaxy } from './galaxySpots'
+import type { StarStopKind } from './tourStars'
 
 export const IDLE_MS = 30000
 export const FIRST_IDLE_MS = 10000
@@ -39,6 +40,7 @@ export function tourCaption(caption: string | null): string {
 }
 
 export interface TourStar {
+  kind: StarStopKind
   starId: number
   uid: number
   caption: string
@@ -47,7 +49,7 @@ export interface TourStar {
 
 export type TourTarget =
   | { kind: 'galaxy'; key: string; caption: string; uid: number }
-  | { kind: 'star'; key: string; caption: string; starId: number; uid: number }
+  | { kind: 'star'; key: string; caption: string; starId: number; uid: number; stop: StarStopKind }
   | { kind: 'world'; key: string; caption: string; starId: number; planetIndex: number; name: string }
 
 export interface IdleTourDeps {
@@ -67,7 +69,8 @@ export interface IdleTourDeps {
   /* The next dying star worth a stop (not one `seen` lately), or null; `turn` rotates through the candidates. */
   tourStar?: (seen: (key: string) => boolean, turn: number) => TourStar | null
   flyStar?: (star: TourStar) => void
-  starAlive?: (starId: number) => boolean
+  /* Is the star still what the stop was about? False once it ended, or a giant stopped being one. */
+  starAlive?: (starId: number, stop: StarStopKind) => boolean
   select: (target: TourTarget) => void
   clearSelection: () => void
   cancelMotion: () => void
@@ -183,7 +186,7 @@ export class IdleTour {
       return false
     }
     if (target.kind === 'star') {
-      return this.d.starAlive !== undefined && !this.d.starAlive(target.starId)
+      return this.d.starAlive !== undefined && !this.d.starAlive(target.starId, target.stop)
     }
     return target.kind === 'galaxy' && !this.d.galaxies.list.some((g) => g.uid === target.uid)
   }
@@ -270,7 +273,7 @@ export class IdleTour {
     }
     this.clearForFlight()
     flyStar(star)
-    this.begin({ kind: 'star', key: `s${star.starId}`, caption: star.caption, starId: star.starId, uid: star.uid }, at)
+    this.begin({ kind: 'star', key: `s${star.starId}`, caption: star.caption, starId: star.starId, uid: star.uid, stop: star.kind }, at)
     return true
   }
 

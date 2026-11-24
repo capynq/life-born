@@ -1,6 +1,7 @@
 import { Flag, Kind } from '../sim/bodies'
 import { isCentralHoleState } from '../galaxies/haloRows'
 import { QUIET_NEUTRON_FLAG } from '../ui/describeKind'
+import { indexOfId } from '../ui/selection'
 
 /* A remnant counts as fresh for this many game seconds after its body appears. */
 export const FRESH_REMNANT_S = 240
@@ -74,6 +75,15 @@ export function pickStarStop(frame: StarFrame, homes: readonly StarHome[], seen:
   }
   const pool = giants.length > 0 ? giants : remnants
   return pool.length === 0 ? null : pool[turn % pool.length]
+}
+
+/* Is the star still what its stop was about? A giant of a binary keeps its body when it dies, so for a giant stop the body must also still be a giant. */
+export function starStopHolds(frame: Pick<StarFrame, 'count' | 'id' | 'kind' | 'flags'>, starId: number, stop: StarStopKind): boolean {
+  const i = indexOfId(frame.id, frame.count, starId)
+  if (i < 0) {
+    return false
+  }
+  return stop !== 'giant' || (frame.kind[i] === Kind.Star && (frame.flags[i] & Flag.Giant) !== 0)
 }
 
 export function starStopZoom(radius: number, maxZoom: number): number {
