@@ -2301,6 +2301,7 @@
 .saved-state {
   color: #7f8aa6;
   font-size: var(--fs-xs);
+  white-space: normal;
 }
 
 .saved-unsave {

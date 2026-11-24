@@ -18,6 +18,8 @@ import { createFeedWorld } from '../src/app/feedWorld'
 import { resolveSubject } from '../src/ui/feedResolve'
 import { Selection } from '../src/ui/selection'
 import { STRIP_MAX_SLOTS } from '../src/ui/planetStrip'
+import { artMark, type RowArt } from '../src/ui/savedList'
+import type { PlanetClass } from '../src/systems/types'
 import { allocateFrame } from '../src/worker/frameData'
 import type { FrameData } from '../src/worker/protocol'
 
@@ -265,8 +267,29 @@ describe('the Saved list reads a lost planet as lost', () => {
     frame.id[0] = id + 500
     frame.kind[0] = Kind.WhiteDwarf
     const rows = savedRowsOf(depsFor(frame, bookWith({ kind: 'planet', id, planet: p0.index })))
-    expect(rows[0].state).toBe('temperate world')
+    expect(rows[0].state).toBe('temperate world · around a white dwarf')
     expect(rows[0].gone).toBeUndefined()
+  })
+
+  test('a world under a red giant says so, and its thumbnail is drawn anew when its star swells', () => {
+    const calm = frameWithStar(id)
+    const swollen = frameWithStar(id)
+    swollen.flags[0] = Flag.Giant
+    const book = bookWith({ kind: 'planet', id, planet: p0.index })
+    const before = savedRowsOf(depsFor(calm, book))[0]
+    const after = savedRowsOf(depsFor(swollen, book))[0]
+    expect(before.state).toBe('temperate world')
+    expect(after.state).toBe('temperate world · around a red giant')
+    expect(after.state).not.toBe(before.state)
+  })
+
+  test('a thumbnail is marked by its class and a coarse heat, so a world that scorches is repainted', () => {
+    const planet = {} as never
+    const art = (cls: PlanetClass, tempK: number): RowArt => ({ kind: 'planet', planet, cls, starSeed: 1, planetIndex: 0, tempK })
+    expect(artMark(art('desert', 300))).toBe(artMark(art('desert', 305)))
+    expect(artMark(art('desert', 300))).not.toBe(artMark(art('desert', 700)))
+    expect(artMark(art('desert', 300))).not.toBe(artMark(art('lava', 300)))
+    expect(artMark({ kind: 'star', look: { kind: 'star', tempK: 3200, radius: 9 } })).toBe('')
   })
 
   test('a planet whose star is gone keeps a row that can be unsaved', () => {

@@ -5,6 +5,7 @@ import { kindName } from '../ui/describeKind'
 import { planetClassLabel } from '../ui/describePlanet'
 import { indexOfId } from '../ui/selection'
 import type { StarLook } from '../ui/starPortrait'
+import { aroundHost, hostStageAt } from './hostStage'
 import { portraitLookOf } from './portraitLook'
 import type { RowArt, SavedRowData } from '../ui/savedList'
 import { endingLine } from '../ui/yourStars'
@@ -126,10 +127,12 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
   }
   const st = d.lookup.worldStateOf(planet, frame, at)
   const art: RowArt = { kind: 'planet', planet, cls: st.cls, starSeed: starSystemSeed(d.seed, hostSystemId(frame, at)), planetIndex: ref.planet, tempK: st.tempK, look: d.lookup.hostLookOf(frame, at) }
+  const stage = hostStageAt(frame, at)
+  const around = stage === null ? '' : ` · ${aroundHost(stage)}`
   if (moon === undefined) {
-    return { key, name, state: planetClassLabel(st.cls, st.tempK).toLowerCase(), art, open, unsave: remove }
+    return { key, name, state: `${planetClassLabel(st.cls, st.tempK).toLowerCase()}${around}`, art, open, unsave: remove }
   }
-  return { key, name, state: `moon of ${planet.name}`.toLowerCase(), art, open, unsave: remove }
+  return { key, name, state: `${`moon of ${planet.name}`.toLowerCase()}${around}`, art, open, unsave: remove }
 }
 
 function adoptedRow(d: SavedRowsDeps, frame: FrameData | null, rec: NameRecord): SavedRowData {

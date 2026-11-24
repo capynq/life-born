@@ -19,6 +19,13 @@ export interface SavedRowData {
   unsave?: () => void
 }
 
+const ART_HEAT_BUCKET_K = 25
+
+/* What repaints a row's picture: a planet's class and its heat in coarse steps, so a world that scorches under an ageing star is drawn anew. */
+export function artMark(art: RowArt): string {
+  return art.kind === 'planet' ? `${art.cls}${Math.round(art.tempK / ART_HEAT_BUCKET_K)}` : ''
+}
+
 const LIGHT: Vec2 = { x: -1, y: 0 }
 export const SAVED_EMPTY = 'Save a body from its card, or press B, to keep it here'
 
@@ -43,7 +50,7 @@ export class SavedList {
 
   render(rows: readonly SavedRowData[]): void {
     this.empty.hidden = rows.length > 0
-    const signature = rows.map((r) => `${r.key}|${r.name}|${r.state}|${r.gone === true ? 1 : 0}|${r.unsave === undefined ? 0 : 1}`).join(',')
+    const signature = rows.map((r) => `${r.key}|${r.name}|${r.state}|${r.gone === true ? 1 : 0}|${r.unsave === undefined ? 0 : 1}|${artMark(r.art)}`).join(',')
     if (signature === this.signature) {
       return
     }
