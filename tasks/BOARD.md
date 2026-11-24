@@ -24,7 +24,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (42)
+## Backlog (41)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -38,7 +38,6 @@ _None._
 | [LB-23](LB-23-young-galaxies-hidden.md) | Young galaxies: show a dim forming label until established | P2 | S | galaxies, feed | - |
 | [LB-24](LB-24-card-data-contradictions.md) | Red giant card shows 5.9 Gyr left (not reproduced in code) | P2 | S | ui, sim | - |
 | [LB-27](LB-27-system-cache-too-small.md) | Planet system cache (512 entries) is too small for live stars | P2 | S | perf, planets | - |
-| [LB-29](LB-29-trade-scope-probe.md) | Probe: how many systems and trade links the economy can handle | P2 | S | economy, perf | - |
 | [LB-30](LB-30-galaxy-adopt-rename-panels.md) | Galaxy adopt, rename and the forecast, time-lapse and photo panels | P2 | L | galaxies, ui, names | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-31](LB-31-forecast-refit.md) | Refit the encounter forecast and turn it on | P2 | M | galaxies, forecast | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-32](LB-32-galaxy-tiers-ui.md) | Galaxy tiers in the UI: outlines, kind line, family box | P2 | M | galaxies, ui | [LB-6](LB-6-physics-repin-batch.md), [LB-30](LB-30-galaxy-adopt-rename-panels.md) |
@@ -83,13 +82,14 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 42)
+## Done (last 25 of 43)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-100](LB-100-win-back-speed-after-rarer-star-collisions-and-pro.md) | Win back speed after rarer star collisions, and probe black-hole capture | P1 | M | sim, perf | - |
 | [LB-101](LB-101-rename-every-cosmic-body.md) | Rename every cosmic body | P1 | M | ui, names | - |
 | [LB-22](LB-22-mass-labels-follow-sim.md) | Mass labels follow the sim supernova rule | P2 | M | sim, ui, stars | - |
+| [LB-29](LB-29-trade-scope-probe.md) | Probe: how many systems and trade links the economy can handle | P2 | S | economy, perf | - |
 | [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md) | Galaxy B: galaxy records in the sim, with dwarfs and subhalos | P1 | XL | galaxies, sim | [LB-61](LB-61-galaxy-a-becomes-the-default.md) |
 | [LB-61](LB-61-galaxy-a-becomes-the-default.md) | Galaxy A becomes the default | P1 | M | galaxies, sim | [LB-13](LB-13-vanishing-planets-remnants.md) |
 | [LB-92](LB-92-pacing-and-the-late-universe.md) | Pacing and the late universe | P2 | M | pacing, story | - |
@@ -111,7 +111,6 @@ _None._
 | [LB-89](LB-89-galaxy-page-logic.md) | Galaxy page logic | P2 | M | galaxies, ui | - |
 | [LB-77](LB-77-close-up-for-stars-and-every-drawable-body.md) | Close-up for stars and every drawable body | P1 | L | closeup, render | - |
 | [LB-84](LB-84-story-and-codex-tell-each-thing-once.md) | Story and Codex tell each thing once | P2 | M | story, codex, ui | - |
-| [LB-86](LB-86-wording-units-and-controls.md) | Wording, units and controls | P2 | M | ui, help | - |
 
 ## Dropped (1)
 
