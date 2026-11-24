@@ -24,3 +24,4 @@ The owner wants trade between systems. The open question is how many systems and
 
 - Sources: plan page v2 "Still being checked" (economy scope); [colonies](../docs/design/2026-11-21-colonies.md).
 - 2026-11-24: the civ clock design (docs/design/2026-11-24-civ-clock.md section 6) sets the probe: a stub civ loop in lockstep with the real sim at 30, 60 and 120 min, sweeping settled lights 50 to 3,000, links 2 to 8 per light and trade cadence 4 to 32 steps, at 0 and 6 helpers; budget about 0.2 ms per step for all civ work and under 0.02 ms idle.
+- 2026-11-24 owner: when caps bind, civ updates get coarser instead of waiting. The probe should report the coarsening curve too (cadence as a function of settled lights and links that keeps each window within budget).
