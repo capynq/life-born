@@ -171,8 +171,9 @@ describe('SimHost', () => {
     const host = new SimHost({ seed: 1, budgetMs: Infinity })
     const { frame } = host.tick(FRAME_MS)
     const buffers = frameTransferables(frame)
-    expect(buffers).toHaveLength(29)
-    expect(new Set(buffers).size).toBe(29)
+    expect(buffers).toHaveLength(30)
+    expect(new Set(buffers).size).toBe(30)
+    expect(buffers).toContain(frame.galaxies.buffer as ArrayBuffer)
     expect(buffers).toContain(frame.z.buffer as ArrayBuffer)
     expect(buffers).toContain(frame.sysBarren.buffer as ArrayBuffer)
     expect(buffers).toContain(frame.flags.buffer as ArrayBuffer)
@@ -207,7 +208,7 @@ describe('SimHost', () => {
     expect(frame.life[gi]).toBeCloseTo(0.75, 5)
     expect(frame.life[di]).toBe(0)
     expect(frame.age[gi]).toBeCloseTo(bodies.age[bodies.indexOf(giant)], 2)
-    expect(frameTransferables(frame)).toHaveLength(29)
+    expect(frameTransferables(frame)).toHaveLength(30)
   })
 
   test('recycled frame overwrites stale life values', () => {

@@ -20,6 +20,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - `gravity-bench`: runs in bun; with `--chrome` it drives `localhost:5173/?lab=gravity`.
   - `shoot`: Playwright screenshots; set `CHROME_PATH`.
   - `bench`, `sample`.
+  - `bun scripts/galaxyRecords.ts`: the sim galaxy records (LB-62) at marks, configured by `SEEDS`, `DURATION`, `EVERY` and `THREADS`.
   - `trace`: a behaviour trace for refactors (`bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json>`). It drives the game in headless Chrome and records categorical facts with digits masked: HUD labels, selection, dive, Esc, panels, save and resume, galaxies, feed, card, follow and toasts. Record the base tree and your tree. A pure move must give byte-identical JSON. Run the base twice first, to confirm it is stable.
 - Comment check, which must print nothing: `grep -rIn '//' src tests scripts | grep -v http | grep -vE '// (eslint|@ts-|prettier)|/// <'`
 
@@ -90,6 +91,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - `membership`, `binding`, `morphology`, `chronicle`, `forecast` and `heartLatch` build on that.
   - Galaxy identity is therefore not part of the deterministic sim and can depend on speed.
 - **Galaxy model A is the only galaxy model** (`GALAXY_A` in `src/config.ts`; the A rules live in the features that read it).
+- **Sim galaxy records** (`src/features/galaxyRecords`, LB-62): one record per halo, keyed by the halo uid, every 2 game-s. A stellar body belongs to the halo it sits deepest in (smallest wrapped d / r_t, out to `GALAXY_RECORDS.reach`); a record is established after holding 12 stars for 30 s and big at 80 stars. A halo merger ends the lighter key and points it at the survivor (`successor`, `liveKeyOf`). The frame ships one row per record (`frame.galaxies`, `galaxyRowsOf`); the page tracker does not read them yet.
 
 **Rendering.**
 - `SceneRenderer.draw` (`src/render/scene.ts`) writes palette colours with Bayer dithering into a low-res `Framebuffer`, using `ART_SCALE` 3.
@@ -108,7 +110,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 
 - **The sim is deterministic.** All sim randomness goes through `src/sim/rng.ts` (`Rng`, `hash32`), seeded from the world seed. Never use `Math.random` or wall-clock time in sim code.
 - **Goldens pin the sim for development and tests.** `bodyStateHash` (`src/sim/stateHash.ts`) hashes 16 columns. `DEFAULT_GOLDEN` is the `SIM_FINGERPRINT` (`src/save/format.ts`). More pins live in `default-universe-golden`, `names-events-golden`, `determinism` and `resume-exact`.
-- **A re-pin does not reset saves.** `RULES_VERSION` is 8. Each save records the `SIM_FINGERPRINT` and `RULES_VERSION` it was written under.
+- **A re-pin does not reset saves.** `RULES_VERSION` is 9. Each save records the `SIM_FINGERPRINT` and `RULES_VERSION` it was written under.
   - A save with the current fingerprint and rules version resumes strictly: a component mismatch is refused.
   - Any other save restores tolerantly (`src/engine/restoreTolerant.ts`): missing components start fresh, unknown components and commands are dropped, and the welcome card says it continues under the current rules.
   - Record upgrades for `RULES_VERSION` go in `migrations` (`src/save/format.ts`).
@@ -116,7 +118,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - **Re-pins are deliberate.** Group result-changing work into one re-pin, and list every pin it moves.
 - **No behaviour switches.** New behaviour lands as the default, with no URL param and no code path that keeps the old behaviour. If it turns out bad, revert the commit (owner, 2026-11-22). Dev and test params (`seed`, `speed`, `debug`, `director`, `threads`, `resume`, labs) stay.
 - **Save files.** A universe is shared as a file (`src/save/universeFile.ts`, Settings or the welcome card). Share links are gone.
-- **Removed switches and saves.** `RULES_VERSION` 6 (`migrations[5]`) drops the removed options (`galaxy` classic becomes `a`, `binaries` off becomes on, any `bhRule` becomes the vent rule, `halos`, `smbh` and `quasar` are dropped). `RULES_VERSION` 8 (`migrations[7]`) drops `keepBirthMass` and `envelopeEscapes` (birth mass is always kept, envelopes always escape) and the `starGrowth` and `envelopeEscapes` feature-state keys. `universeKey` still hashes the removed fields at their defaults, so the default universe's key does not change (`tests/universe-key-frozen.test.ts`). A save made in the legacy universe (`cosmos` false) is not resumed: boot shows a notice and starts fresh.
+- **Removed switches and saves.** `RULES_VERSION` 6 (`migrations[5]`) drops the removed options (`galaxy` classic becomes `a`, `binaries` off becomes on, any `bhRule` becomes the vent rule, `halos`, `smbh` and `quasar` are dropped). `RULES_VERSION` 8 (`migrations[7]`) drops `keepBirthMass` and `envelopeEscapes` (birth mass is always kept, envelopes always escape) and the `starGrowth` and `envelopeEscapes` feature-state keys. `RULES_VERSION` 9 (`migrations[8]`, a no-op) adds the `galaxyRecords` feature state; an older save starts it empty and its first pass, 2 game-s after load, backfills one record per halo. `universeKey` still hashes the removed fields at their defaults, so the default universe's key does not change (`tests/universe-key-frozen.test.ts`). A save made in the legacy universe (`cosmos` false) is not resumed: boot shows a notice and starts fresh.
 - **Old saves must keep loading.** `tests/fixtures/save-f4c5694.v8.gz` (10 game-s, no stars) and `tests/fixtures/save-0d09c47.v8.gz` (600 game-s, with stars, planet systems, names and saved bodies, made by `scripts/make-save-fixture.ts`) stand for older saves: never regenerate either. `tests/save-tolerant.test.ts` loads and steps both on every build.
 - **Determinism is for development and tests.** The live game may depend on where the player looks when that buys gameplay or speed, but every such path needs a deterministic test mode that the goldens use.
 - **Determinism holds within one JavaScript engine.** Bun (JavaScriptCore) and Chrome (V8) round `Math.exp`, `pow`, `sin`, `cos` and `log` differently in the last bits, so the same seed drifts apart between bun and a browser, or between browsers. The goldens pin bun. To compare a headless run with the page, use the same engine, or compare only early steps.

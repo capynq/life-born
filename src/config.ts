@@ -222,6 +222,15 @@ export const HALOS = {
   maxHalos: 16,
 } as const
 
+/* Sim-side galaxy records (LB-62), one per halo: a star belongs to the halo it sits deepest in, out to reach halo radii; a record is established once it has held minStars stars for holdSeconds, and big at bigStars stars. */
+export const GALAXY_RECORDS = {
+  reach: 3,
+  minStars: 12,
+  holdSeconds: 30,
+  bigStars: 80,
+  rateHz: 0.5,
+} as const
+
 export const SMBH = {
   share: 0.1,
   floorMass: 150,

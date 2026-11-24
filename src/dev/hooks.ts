@@ -13,6 +13,7 @@ import { isStellar, massWeight } from '../galaxies/cluster'
 import { morphLabel } from '../galaxies/morphology'
 import type { Galaxy } from '../galaxies/tracker'
 import type { HaloRow } from '../galaxies/haloRows'
+import { galaxyRowsOf, type GalaxyRow as GalaxyRecordRow } from '../features/galaxyRecords/frame'
 import { hostCut, hostForming, hostMask, hostSystemId, type PlanetState } from '../systems'
 import { systemOfStar } from '../systems/seed'
 import { rotationNow } from '../systems/spin'
@@ -102,6 +103,7 @@ export type DevHooks = {
   galaxies(): GalaxyRow[]
   frame(): FrameReadout | null
   frameInfo(): { steps: number; time: number; epochTime: number; count: number } | null
+  galaxyRecords(): GalaxyRecordRow[]
   fieldShare(): number | null
   hud(): string[]
 }
@@ -286,6 +288,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       const frame = ports.frame.latest()
       return frame ? { steps: frame.steps, time: frame.time, epochTime: frame.epochTime, count: frame.count } : null
     },
+    galaxyRecords: (): GalaxyRecordRow[] => galaxyRowsOf(ports.frame.latest()?.galaxies),
     fieldShare: (): number | null => {
       const frame = ports.frame.latest()
       return frame ? fieldShare(frame.kind, frame.id, frame.count, extras.galaxyList().map((g) => g.members)) : null

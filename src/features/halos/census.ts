@@ -419,35 +419,6 @@ export function runCensus(region: Region, dt: number): void {
   region.markAccelDirty()
 }
 
-export function runFacts(region: Region): void {
-  const state = haloStateOf(region)
-  const { bodies } = region
-  for (const rec of state.records) {
-    const a = anchorIndex(bodies, rec)
-    if (a < 0) {
-      continue
-    }
-    let stellarMass = 0
-    let starCount = 0
-    let gasMass = 0
-    for (let i = 0; i < bodies.count; i++) {
-      const kind = bodies.kind[i]
-      const r = Math.hypot(bodies.x[i] - bodies.x[a], bodies.y[i] - bodies.y[a])
-      if (r < rec.r_t) {
-        if (kind === Kind.Star || kind === Kind.WhiteDwarf || kind === Kind.NeutronStar) {
-          stellarMass += bodies.mass[i]
-          starCount++
-        } else if (kind === Kind.Dust) {
-          gasMass += bodies.mass[i]
-        }
-      }
-    }
-    rec.stellarMass = stellarMass
-    rec.starCount = starCount
-    rec.gasMass = gasMass
-  }
-}
-
 export const censusSystem: System = {
   id: 'halos.census',
   phase: 'pre',
@@ -455,15 +426,5 @@ export const censusSystem: System = {
   rateHz: 1 / HALOS.censusSeconds,
   update(region: Region, dt: number): void {
     runCensus(region, dt)
-  },
-}
-
-export const factsSystem: System = {
-  id: 'halos.facts',
-  phase: 'pre',
-  order: -9,
-  rateHz: 0.5,
-  update(region: Region): void {
-    runFacts(region)
   },
 }

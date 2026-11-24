@@ -8,6 +8,7 @@ import { coolingFeature } from '../features/cooling'
 import { dustCapFeature } from '../features/dustCap'
 import type { Feature } from '../engine/feature'
 import { haloFeature } from '../features/halos'
+import { galaxyRecordsFeature } from '../features/galaxyRecords'
 import { pressureFeature } from '../features/pressure'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
 import { stellarEvolutionFeature } from '../features/stellarEvolution'
@@ -41,6 +42,7 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     cosmosBangFeature,
     createCosmosFeature(options.fate ?? 'lambda'),
     haloFeature(),
+    galaxyRecordsFeature,
     pressureFeature,
     collisionsFeature,
     dustCapFeature,

@@ -66,6 +66,8 @@ export interface FrameData {
   /* A white dwarf's or neutron star's progenitor mass in game units, 0 when it is not known. */
   progenitor: Float32Array
   halos: Float32Array
+  /* One row per sim galaxy record (LB-62), GALAXY_COLUMNS floats each; decode with galaxyRowsOf. */
+  galaxies: Float32Array
   events: FeedRecord[]
 }
 
@@ -146,6 +148,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.holeJet,
     frame.progenitor,
     frame.halos,
+    frame.galaxies,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {
