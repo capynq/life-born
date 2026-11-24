@@ -267,6 +267,10 @@ export class CameraControl implements FlightLink {
     this.followCentre.follow(focusKeyOf(step.target), this.flyGoal.x, this.flyGoal.y, this.d.camera, at, this.span)
   }
 
+  keepZoomPoint(): void {
+    this.followCentre.keepOffset(this.d.camera, this.d.now())
+  }
+
   endRide(): void {
     this.ride.end()
   }

@@ -22,6 +22,8 @@ export const SYSTEM_FADE_TO_PX = 40 / DRAW_SCALE
 export const SYSTEM_SHOWN_ALPHA = 0.5
 export const FOLLOW_BLEND_MS = 300
 export const FOLLOW_TRANSFER_MS = 600
+const MIN_CARRY_WEIGHT = 1e-3
+const WHEEL_HOLD_MS = 300
 export const FRAMING_TOLERANCE = 0.95
 export const STRIP_ZOOM_STEP = 1.35
 export const FRAME_FRACTION = 0.38
@@ -221,6 +223,11 @@ export class FollowCentre {
   private offY = 0
   private startMs = 0
   private spanMs = FOLLOW_BLEND_MS
+  private targetX = 0
+  private targetY = 0
+  private weight = 0
+  private heldUntil = Number.NEGATIVE_INFINITY
+  private lastMs = 0
 
   get following(): string {
     return this.key
@@ -233,10 +240,28 @@ export class FollowCentre {
       this.offX = camera.x - tx
       this.offY = camera.y - ty
       this.startMs = nowMs
+      this.lastMs = nowMs
     }
+    if (nowMs < this.heldUntil) {
+      this.startMs += nowMs - this.lastMs
+    }
+    this.lastMs = nowMs
     const w = 1 - smoothstep((nowMs - this.startMs) / this.spanMs)
+    this.targetX = tx
+    this.targetY = ty
+    this.weight = w
     camera.x = w > 0 ? tx + this.offX * w : tx
     camera.y = w > 0 ? ty + this.offY * w : ty
+  }
+
+  /* A wheel step that moved the camera: the blend is held for a moment so the zoomed point stays put while the wheel turns, and the offset is re-taken from the camera as it now is, so the next frame goes on from it instead of putting the old offset back. A blend that is done holds the target and has no offset to keep. */
+  keepOffset(camera: Camera, nowMs: number): void {
+    this.heldUntil = nowMs + WHEEL_HOLD_MS
+    if (this.key === '' || this.weight < MIN_CARRY_WEIGHT) {
+      return
+    }
+    this.offX = (camera.x - this.targetX) / this.weight
+    this.offY = (camera.y - this.targetY) / this.weight
   }
 
   release(): void {

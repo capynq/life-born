@@ -27,6 +27,7 @@ export interface FlightLink {
   backOut(): void
   remember(): void
   busy(): boolean
+  keepZoomPoint(): void
 }
 
 export interface CloseUpDeps {
@@ -371,15 +372,33 @@ export class CloseUp {
     this.selectPlanetOf(parent.starId, parent.planetIndex)
   }
 
+  /* A selected planet or moon is the wheel's target at every zoom: when the camera follows its star, or the pointer is on the selected body itself, the first wheel-in hands the follow to the planet, so it is not pulled back to the star and the lock past Z0 has no travel left to make. A pointed star keeps the zoom on the star. */
+  private takesFollow(factor: number, pointed: CloseBody | null): boolean {
+    const { selection, selector } = this.d
+    const body = selector.bodyOfSelection()
+    if (factor <= 1 || body === null || body.planetIndex === null || selection.followsBody || this.heldBody !== null || this.isStar(pointed)) {
+      return false
+    }
+    return selection.following || (pointed !== null && sameBody(pointed, body))
+  }
+
+  private isStar(b: CloseBody | null): boolean {
+    return b !== null && b.planetIndex === null
+  }
+
   /* The wheel past Z0 grows one body: the selected one when the camera follows it (it is at the centre), else the one under the pointer, else the selected one. A pointed body that is not the selection is held, not selected: the camera carries it, and the zoom keeps it where it is on screen. Deep in, the wheel over another drawn body hands it the subject, if it still has room to grow. */
   zoomBy(ax: number, ay: number, factor: number, pointed: CloseBody | null): void {
-    const { camera, selector } = this.d
+    const { camera, selector, selection } = this.d
     const zoomBefore = camera.zoom
+    if (this.takesFollow(factor, pointed)) {
+      this.enterLock()
+    }
     const engaged = this.engaged()
     const selected = selector.bodyOfSelection() ?? this.self.subject()?.body ?? null
     const current = this.subject()
     const handoff = engaged && wheelHandoff({ factor, zoom: zoomBefore, pointed, current, roomOf: (b) => this.targets.maxOf(b) })
-    const subject = handoff ? pointed : wheelSubject({ factor, zoom: zoomBefore, deep: engaged, selected, pointed: selected !== null && this.d.selection.following ? null : pointed })
+    const starWins = selection.following && this.isStar(pointed) && selected !== null && selected.planetIndex !== null
+    const subject = handoff ? pointed : wheelSubject({ factor, zoom: zoomBefore, deep: engaged, selected, pointed: selected !== null && selection.following && !starWins ? null : pointed })
     if (subject !== null) {
       this.grow(subject, handoff ? null : selected)
     } else if (!engaged && factor > 1 && zoomBefore >= Z0 * (1 - 1e-9)) {
@@ -387,6 +406,7 @@ export class CloseUp {
     }
     const at = this.anchorOnScreen(ax, ay)
     camera.zoomAt(at.x, at.y, factor)
+    this.d.flight.keepZoomPoint()
     if (dropsLock(zoomBefore, camera.zoom, this.engaged())) {
       this.dropLock()
     }
@@ -412,22 +432,28 @@ export class CloseUp {
     this.syncMaxZoom()
   }
 
+  /* The zoom keeps one screen point fixed: the held body or the selected body the camera follows, wherever it is on screen now, else the pointer. The viewport centre stands in only when the body's place is unknown. */
   private anchorOnScreen(ax: number, ay: number): Point2 {
-    const { camera, selection, selector, intake, lookup } = this.d
-    const held = this.heldBody
-    if (held !== null && intake.drawn !== null && lookup.focusWorld(held, intake.drawn.pick, intake.drawn.systemTime, this.focusAt)) {
-      this.shift.x = camera.worldToScreenX(this.focusAt.x)
-      this.shift.y = camera.worldToScreenY(this.focusAt.y)
-      return this.shift
+    const { camera, selection, selector } = this.d
+    const target = this.heldBody ?? (selection.followsBody ? selector.bodyOfSelection() : null)
+    if (target === null) {
+      this.shift.x = ax
+      this.shift.y = ay
+    } else if (!this.screenOf(target, this.shift)) {
+      this.shift.x = this.heldBody === null ? camera.viewW / 2 : ax
+      this.shift.y = this.heldBody === null ? camera.viewH / 2 : ay
     }
-    if (held === null && selector.bodyOfSelection() !== null && selection.followsBody) {
-      this.shift.x = camera.viewW / 2
-      this.shift.y = camera.viewH / 2
-      return this.shift
-    }
-    this.shift.x = ax
-    this.shift.y = ay
     return this.shift
+  }
+
+  private screenOf(b: CloseBody, out: Point2): boolean {
+    const { camera, intake, lookup } = this.d
+    if (intake.drawn === null || !lookup.focusWorld(b, intake.drawn.pick, intake.drawn.systemTime, this.focusAt)) {
+      return false
+    }
+    out.x = camera.worldToScreenX(this.focusAt.x)
+    out.y = camera.worldToScreenY(this.focusAt.y)
+    return true
   }
 
   /* Enter: the selected planet, moon or body without a system is framed; a star with a system dives to its system view. */
