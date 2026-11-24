@@ -39,6 +39,7 @@ import { firstLightLines } from './render/opening'
 import { FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, firstGalaxyBeat, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
 import { Naming } from './app/naming'
+import { subjectOf } from './app/renameSubject'
 import { universeKey, type UniverseOptions } from './save/format'
 import type { BootPlan } from './save/boot'
 import { bootSaves, type StartEnv } from './save/startup'
@@ -169,6 +170,8 @@ function start(plan: BootPlan, env: StartEnv): void {
   const naming = new Naming(seed, storage, `lifeborn.names.${universeKey(seed, options)}`, plan.kind === 'resume' ? plan.record.page.names : undefined, {
     latest: () => client.latest,
     selected: () => selection.id,
+    subject: () => subjectOf({ selection, selector, galaxyWatch, lookup, rogueCauses, hasRecord: (id) => naming.book.recordOfBody(id) !== undefined, latest: () => client.latest }),
+    galaxies: { find: (uid) => galaxyWatch.tracker.find(uid), autoNameOf: (uid) => galaxyWatch.tracker.autoNameOf(uid), otherNames: (uid) => galaxyWatch.otherNames(uid), rename: (uid, text) => { galaxyWatch.renameGalaxy(uid, text) } },
     quiet: () => flags.quiet || fateEnd.ended,
     systemOf: (bodyId) => lookup.systemIdOfBody(bodyId),
     galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
@@ -240,7 +243,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const planetToasts = feedWiring.planets
   const overlayToasts = feedWiring.overlays
   const codex = wireCodex({ ui, tips, world: feedWorld, toasts: toastDisplay, book: savedBook, focus: (target) => feedFocus.focusEntry(target),
-    saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => naming.bodyTitle(id), endingOf: (id) => names.endingOf(id),
+    saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => naming.bodyTitle(id), bodyName: (ref) => names.bodyName(ref), endingOf: (id) => names.endingOf(id),
       jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key), selectStar: (id) => selector.selectStar(id), release: () => { naming.rename('') }, releaseKey: (key) => { naming.releaseKey(key) } }) })
   const rogueCauses = new RogueCauses()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })

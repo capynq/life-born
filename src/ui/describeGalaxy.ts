@@ -6,6 +6,7 @@ import { ageAt, formatYears, formatYearsShort, yearsOf, type CosmicClock } from 
 import type { ChronicleEntry, ChronicleView } from '../galaxies/chronicle'
 import { say } from './messages'
 import { formatCount } from './describeFormat'
+import type { CardNaming } from './describeKind'
 
 export const SPARK_W = 64
 
@@ -34,6 +35,7 @@ export interface SparkColumn {
 
 export interface GalaxyCardLines {
   title: string
+  naming?: CardNaming
   type: string
   typeTip?: string
   members: string

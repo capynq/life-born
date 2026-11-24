@@ -4,6 +4,7 @@ import type { BookState } from './bookState'
 import type { BookChange, BookContext } from './bookTypes'
 import { adoptedOf } from './bookHelpers'
 import { baseOfBody, holeLabel, nameOfBody, recordOfBody } from './bookRegistry'
+import { planetRef } from './bodyNames'
 import { onBorn, onCollapsed, onCollision, onDied } from './bookDeaths'
 import { onCapture, onHolesMerged, onNova, onPairBroken } from './bookAbsorbs'
 
@@ -54,6 +55,10 @@ export function onFeed(s: BookState, r: FeedRecord, ctx: BookContext, out: BookC
 }
 
 function planetNameOf(s: BookState, sysId: number, index: number, base: string): string | undefined {
+  const given = s.bodies.get(planetRef(sysId, index))
+  if (given !== undefined) {
+    return given
+  }
   const spec = systemOfStar(s.seed, sysId).planets[index]
   if (spec === undefined) {
     return undefined

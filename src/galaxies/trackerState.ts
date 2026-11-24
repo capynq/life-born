@@ -33,6 +33,8 @@ export interface GalaxyTrackerState {
   haloNames: [number, Identity][]
   covering: [number, number][]
   morphs?: [number, MorphTrack][]
+  autoNames?: [number, string][]
+  aliases?: [string, number][]
 }
 
 export function serialGalaxy(g: Galaxy): SerialGalaxy {
@@ -62,6 +64,8 @@ export interface TrackerStore {
   haloNames: Map<number, Identity>
   covering: Map<number, number>
   morphs: Map<number, MorphTrack>
+  autoNames: Map<number, string>
+  aliases: Map<string, number>
   worldSeed: number
   runSimStep: number
 }

@@ -138,6 +138,18 @@ export class GalaxyWatch {
     this.selection = null
   }
 
+  /* Names a galaxy (empty text gives its own name back); the selection's copy of the name follows. */
+  renameGalaxy(uid: number, text: string): void {
+    if (this.tracker.rename(uid, text) && this.selection !== null && this.selection.uid === uid) {
+      this.selection.name = this.tracker.find(uid)?.name ?? this.selection.name
+    }
+  }
+
+  /* The lowercase names of the other galaxies, which a galaxy may not take. */
+  otherNames(uid: number): string[] {
+    return this.tracker.list.filter((g) => g.uid !== uid).map((g) => g.name.toLowerCase())
+  }
+
   selected(): Galaxy | undefined {
     return this.selection === null ? undefined : this.tracker.find(this.selection.uid)
   }
@@ -206,7 +218,7 @@ export class GalaxyWatch {
   }
 
   private placeOfName(time: number): (name: string) => FocusTarget | undefined {
-    return (name) => this.placeOf(this.tracker.list.find((g) => g.name === name), time)
+    return (name) => this.placeOf(this.tracker.byName(name), time)
   }
 
   private placeOfUid(uid: number, time: number): FocusTarget | undefined {

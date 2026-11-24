@@ -72,6 +72,9 @@ export class CardPhase {
   show(c: TickContext, frame: FrameData): void {
     const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook, fateEnd, ended } = this.d
     card.setEnded(fateEnd.ended)
+    if (card.renaming && naming.renameStale()) {
+      card.cancelRename()
+    }
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
     card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
     if (index >= 0) {
@@ -82,9 +85,6 @@ export class CardPhase {
       const starMarker = markers.bodyMarker(view, index, realTime)
       c.selected = starMarker
       const sysId = hostSystemId(frame, index)
-      if (card.renaming && naming.renameStale()) {
-        card.cancelRename()
-      }
       const rogueHere = frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0
       const shown = cardSystem(params.seed, frame.kind[index], frame.sysId[index], frame.id[index], rogueHere)
       const host = shown === null ? NO_HOST : lookup.hostSpecOf(sysId, rogueHere ? undefined : frame.id[index])
@@ -104,10 +104,12 @@ export class CardPhase {
         const planetStrip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index, savedWorld)
         if (selector.planet.moon !== null && planet.moons[selector.planet.moon] !== undefined) {
           const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), selector.planet.moon))
+          moonLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: selector.planet.moon })
           c.focusFact = moonFact(moonLines)
           card.showMoon(moonLines, selection.following, planet.name, moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), planet, planetInfo, selector.planet.moon))
         } else {
           const planetLines = planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass)
+          planetLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: null })
           c.focusFact = planetFact(planetLines)
           card.showPlanet(
             planetLines,
@@ -127,17 +129,12 @@ export class CardPhase {
       } else if (frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0) {
         const origin = rogueCauses.get(sysId, frame.rogueIdx[index])?.origin ?? host.designation
         const cause = rogueCauses.get(sysId, frame.rogueIdx[index])?.cause ?? 'ejected'
-        card.show(
-          rogueCardLines(
-            host.planets.find((p) => p.index === frame.rogueIdx[index])?.massEarth,
-            frame.age[index],
-            origin,
-            frame.rogueIdx[index],
-            cause,
-          ),
-          selection.following,
-          false,
-        )
+        const rogueLines = rogueCardLines(host.planets.find((p) => p.index === frame.rogueIdx[index])?.massEarth, frame.age[index], origin, frame.rogueIdx[index], cause)
+        rogueLines.naming = naming.namingOfSubject({ kind: 'rogue', sysId, hostId: frame.id[index], index: frame.rogueIdx[index], title: rogueLines.title })
+        if (rogueLines.naming !== undefined && rogueLines.naming.name !== rogueLines.title && rogueLines.kind !== undefined) {
+          rogueLines.kind = `ROGUE PLANET · ${rogueLines.kind}`
+        }
+        card.show(rogueLines, selection.following, false)
         this.selfClose(frame.kind[index], frame.flags[index])
       } else {
         const visible = visibleSpec(host, mask, cut, undefined, forming)
@@ -201,6 +198,7 @@ export class CardPhase {
           galaxyLines.metals = shown.metals
           galaxyLines.band = shown.band
         }
+        galaxyLines.naming = naming.namingOfSubject({ kind: 'galaxy', uid: trackedGalaxy.uid })
         c.focusFact = galaxyFact(galaxyLines)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
       if (galaxyWatch.sel.following) {

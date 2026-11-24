@@ -32,7 +32,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'Click a galaxy name', text: 'inspect a galaxy' },
       { keys: 'Gas clouds', text: 'pass through to what is beneath · select them with "Select gas clouds" in settings' },
       { keys: 'Double-click a star', text: 'frame it and follow it (double-tap on touch)' },
-      { keys: "Click a star's name", text: 'rename it on its card · Enter saves, Esc cancels, empty restores the generated name' },
+      { keys: 'Click a name on a card', text: 'rename the star, planet, moon, remnant, black hole or galaxy · Enter saves, Esc cancels, empty restores the generated name' },
       { keys: 'Enter', text: "fly to the selection and frame it: a star's system, a planet or moon with its moons, a neutron star, black hole or rogue planet on its own · on a galaxy it flies there and follows it" },
       { keys: 'F', text: 'follow the selected body' },
       { keys: 'Y', text: "codex, Saved tab: the bodies you saved, and how each one is doing · Unsave on a card or a row removes it" },

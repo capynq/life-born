@@ -18,7 +18,7 @@ export interface CrumbWorld {
   selection: Selection
   selector: SelectionControl
   galaxyWatch: GalaxyWatch
-  naming: Naming
+  naming: Pick<Naming, 'bodyTitle' | 'rogueTitle'>
   lookup: WorldLookup
   closeUp: CloseUp
   cam: CameraControl
@@ -37,7 +37,8 @@ export function createCrumbPort(w: CrumbWorld): CrumbPort {
       return null
     }
     const sysId = lookup.systemIdOfBody(starId)
-    return rogueTitleOf(rogueCauses.get(sysId, frame.rogueIdx[index])?.origin ?? lookup.hostSpecOf(sysId, starId).designation, frame.rogueIdx[index])
+    const title = rogueTitleOf(rogueCauses.get(sysId, frame.rogueIdx[index])?.origin ?? lookup.hostSpecOf(sysId, starId).designation, frame.rogueIdx[index])
+    return naming.rogueTitle(sysId, frame.rogueIdx[index], title)
   }
   return {
     starId: () => selection.id,

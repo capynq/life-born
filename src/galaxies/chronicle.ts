@@ -162,6 +162,7 @@ export class GalaxyChronicle {
       this.archive.clear()
     }
     this.lastTime = time
+    this.followNames(rows)
     const out: ChronicleEntry[] = []
     const byName = new Map<string, Chronicled>()
     for (const rec of this.live.values()) {
@@ -220,6 +221,35 @@ export class GalaxyChronicle {
     }
     chronicle.lastTime = state.lastTime ?? Number.NEGATIVE_INFINITY
     return chronicle
+  }
+
+  /* A galaxy the player named is the same record under a new name: its own timeline rows and the merge rows that name it take the new one. */
+  private followNames(rows: readonly ChronicleRow[]): void {
+    const renamed = new Map<number, string>()
+    for (const row of rows) {
+      const known = this.live.get(row.uid)
+      if (known === undefined || known.name === row.name) {
+        continue
+      }
+      for (const entry of known.timeline) {
+        if (entry.name === known.name) {
+          entry.name = row.name
+        }
+      }
+      known.name = row.name
+      renamed.set(row.uid, row.name)
+    }
+    if (renamed.size === 0) {
+      return
+    }
+    for (const rec of [...this.live.values(), ...this.archive.values()]) {
+      for (const entry of rec.timeline) {
+        const now = entry.kind === 'merge' && entry.absorbedUid !== undefined ? renamed.get(entry.absorbedUid) : undefined
+        if (entry.kind === 'merge' && now !== undefined) {
+          entry.absorbed = now
+        }
+      }
+    }
   }
 
   private archivedNamed(name: string): Chronicled | undefined {

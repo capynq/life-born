@@ -4,10 +4,11 @@ import { onCompact } from './bookAbsorbs'
 import { onFeed } from './bookFeed'
 import { observeFrame } from './bookFrame'
 import { addStory, copyRecord, letterOf, SAVE_V, SUCCESSOR_HOPS } from './bookHelpers'
+import { checkBodyName, checkFreeName, renameBody } from './bodyNames'
 import { baseOfBody, nameOfBody, nameTaken, ownNames, recordOfBody, reserveGiven } from './bookRegistry'
 import { createBookState, type BookState } from './bookState'
 import { cleanGiven, isBlocked, NAME_CHARS, NAME_MAX } from './generate'
-import type { BookChange, BookContext, BookInput, EndedBy, NameBookState, NameFrame, NameRecord, RenameCheck, RenameResult, SavedNames } from './bookTypes'
+import type { BodyRenameResult, BookChange, BookContext, BookInput, EndedBy, NameBookState, NameFrame, NameRecord, RenameCheck, RenameResult, SavedNames } from './bookTypes'
 
 export * from './bookTypes'
 export { displayName } from './bookHelpers'
@@ -27,6 +28,36 @@ export class NameBook {
       this.s.pending.set(key, { name, shared })
       reserveGiven(this.s, name)
     }
+    for (const [ref, name] of saved.bodies ?? []) {
+      this.s.bodies.set(ref, name)
+      reserveGiven(this.s, name)
+    }
+  }
+
+  /* The name a player gave a planet or moon (see bodyNames.ts for its ref), and a counter that moves whenever any such name changes. */
+  bodyName(ref: string): string | undefined {
+    return this.s.bodies.get(ref)
+  }
+
+  get bodyVersion(): number {
+    return this.s.bodyVersion
+  }
+
+  checkBody(ref: string, text: string, generated: string, siblings: readonly string[]): RenameCheck {
+    return checkBodyName(this.s, ref, text, generated, siblings)
+  }
+
+  renameBody(ref: string, text: string, generated: string, siblings: readonly string[]): BodyRenameResult {
+    return renameBody(this.s, ref, text, generated, siblings)
+  }
+
+  /* The same check for a thing the book does not track, such as a galaxy: own are the lowercase names it may keep, others the lowercase names it may not take. */
+  checkOther(text: string, own: readonly string[], others: readonly string[]): RenameCheck {
+    return checkFreeName(this.s, text, new Set(own), new Set(others))
+  }
+
+  reserve(name: string): void {
+    reserveGiven(this.s, name)
   }
 
   apply(records: readonly BookInput[], ctx: BookContext): BookChange[] {
@@ -130,7 +161,7 @@ export class NameBook {
     return { ok: true, name }
   }
 
-  rename(bodyId: number, text: string, time: number): RenameResult {
+  rename(bodyId: number, text: string, time: number, noun = 'star'): RenameResult {
     const rec = recordOfBody(this.s, bodyId)
     if (rec === undefined) {
       return { ok: false, reason: 'noBody' }
@@ -149,7 +180,7 @@ export class NameBook {
     if (rec.adoptedAt === undefined) {
       rec.adoptedAt = time
       const at = this.s.lastSeen.get(bodyId) ?? { x: 0, y: 0 }
-      addStory(rec, 'adopted', `You named this star ${check.name}`, { time, ...at }, changes)
+      addStory(rec, 'adopted', `You named this ${noun} ${check.name}`, { time, ...at }, changes)
     }
     reserveGiven(this.s, check.name)
     return { ok: true, record: rec, restored: false, changes }
@@ -199,6 +230,7 @@ export class NameBook {
       moved: [...this.s.moved],
       endings: [...this.s.endings],
       used: [...this.s.used],
+      ...(this.s.bodies.size > 0 ? { bodies: [...this.s.bodies] } : {}),
     }
   }
 
@@ -238,6 +270,11 @@ export class NameBook {
     for (const [id, text] of state.endings ?? []) {
       this.s.endings.set(id, text)
     }
+    this.s.bodies.clear()
+    for (const [ref, name] of state.bodies ?? []) {
+      this.s.bodies.set(ref, name)
+    }
+    this.s.bodyVersion++
   }
 
   savedNames(): SavedNames {
@@ -251,6 +288,6 @@ export class NameBook {
       }
     }
     given.sort((a, b) => a[0] - b[0])
-    return { v: SAVE_V, fingerprint: SIM_FINGERPRINT, given, everGiven: [...this.s.everGiven] }
+    return { v: SAVE_V, fingerprint: SIM_FINGERPRINT, given, everGiven: [...this.s.everGiven], ...(this.s.bodies.size > 0 ? { bodies: [...this.s.bodies] } : {}) }
   }
 }

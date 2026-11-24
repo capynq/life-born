@@ -24,6 +24,7 @@ export interface SavedRowsDeps {
   latest: () => FrameData | null
   lookup: Pick<WorldLookup, 'slotAt' | 'hostSpecOf' | 'worldStateOf' | 'hostLookOf'>
   bodyTitle: (starId: number) => string
+  bodyName?: (ref: string) => string | undefined
   endingOf?: (starId: number) => string | undefined
   focus: (subject: { kind: 'star' | 'planet'; id: number; planetIndex?: number }) => void
   jumpToStar: (key: number) => void
@@ -62,7 +63,8 @@ function goneWithStarRow(d: SavedRowsDeps, frame: FrameData, ref: SavedRef, key:
   if (ref.kind === 'star') {
     return null
   }
-  const planet = namedSystem(systemOfStar(d.seed, ref.id), d.bodyTitle(ref.id)).planets[ref.planet]
+  const given = d.bodyName === undefined ? undefined : { sysId: ref.id, version: 0, get: d.bodyName }
+  const planet = namedSystem(systemOfStar(d.seed, ref.id), d.bodyTitle(ref.id), given).planets[ref.planet]
   const named = ref.kind === 'moon' ? planet?.moons[ref.moon] : planet
   if (named === undefined) {
     return null

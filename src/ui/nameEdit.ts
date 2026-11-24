@@ -24,7 +24,7 @@ export const REASON_TEXT: Record<NameEditReason, string> = {
   tooLong: `${NAME_MAX} characters at most`,
   badChars: "Letters, digits, spaces, - and ' only",
   taken: 'That name is taken',
-  noBody: 'This star is gone',
+  noBody: 'This body is gone',
 }
 
 export function editKeyOf(key: string): EditKey {
@@ -51,7 +51,7 @@ export function routeEditKey(event: KeyLike, onCommit: () => void, onCancel: () 
   }
 }
 
-export function renameStillValid(editing: number | null, selected: number | null): boolean {
+export function renameStillValid<T>(editing: T | null, selected: T | null): boolean {
   return editing !== null && editing === selected
 }
 
@@ -79,7 +79,7 @@ export class NameEdit {
     this.input.maxLength = NAME_MAX
     this.input.autocomplete = 'off'
     this.input.spellcheck = false
-    this.input.setAttribute('aria-label', 'Star name')
+    this.input.setAttribute('aria-label', 'Name')
     this.help = element('div', 'name-help')
     this.error = element('div', 'name-error')
     this.error.hidden = true

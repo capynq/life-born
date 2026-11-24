@@ -14,6 +14,8 @@ export interface BookState {
   typeIaPending: Set<number>
   endings: Map<number, string>
   endedBy: Map<number, EndedBy>
+  bodies: Map<string, string>
+  bodyVersion: number
   everGiven: string[]
   retired: string[]
   bornCount: number
@@ -35,6 +37,8 @@ export function createBookState(seed: number): BookState {
     typeIaPending: new Set<number>(),
     endings: new Map<number, string>(),
     endedBy: new Map<number, EndedBy>(),
+    bodies: new Map<string, string>(),
+    bodyVersion: 0,
     everGiven: [],
     retired: [],
     bornCount: 0,

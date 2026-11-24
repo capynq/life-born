@@ -6,7 +6,7 @@ import { nameWriteOf } from './nameEdit'
 import type { PlanetPortrait } from './portrait'
 import type { PlanetStrip, StripSystem } from './planetStrip'
 import type { TipLayer } from './tooltip'
-import type { RenameCheck, RenameResult } from '../names/book'
+import type { RenameCheck } from '../names/book'
 import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, RENAME_TIP, SAVE_TIP, UNSAVE_TIP, type CardDom } from './infoCardDom'
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
@@ -26,7 +26,7 @@ export interface InfoCardHandlers {
   onToggleClouds(): void
   onRenameStart(): void
   checkName(text: string): RenameCheck
-  onRename(text: string): RenameResult
+  onRename(text: string): NameEditOutcome
   onRelease(): void
 }
 
@@ -146,7 +146,7 @@ export class InfoCard {
     this.attach()
     this.setMode('star', 'star')
     if (lines) {
-      this.showNaming(lines)
+      this.showNaming(lines.title, lines.naming)
       setOptionalLine(this.dom.kind, lines.kind)
       setOptionalLine(this.dom.mass, lines.mass)
       setText(this.dom.age, lines.age)
@@ -173,7 +173,7 @@ export class InfoCard {
   showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string, moons: readonly string[], system?: StripSystem): void {
     this.attach()
     this.setMode('planet', 'star')
-    this.showPlainTitle(lines.title)
+    this.showTitle(lines.title, lines.naming)
     setText(this.dom.backLink, `↑ ${backLabel}`)
     const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host]
     this.dom.planetRows.forEach((node, k) => {
@@ -187,7 +187,7 @@ export class InfoCard {
   showMoon(lines: MoonCardLines, following: boolean, parentLabel: string, system?: StripSystem): void {
     this.attach()
     this.setMode('moon', 'planet')
-    this.showPlainTitle(lines.title)
+    this.showTitle(lines.title, lines.naming)
     setText(this.dom.backLink, `↑ ${parentLabel}`)
     const values = [lines.type, lines.parent, lines.size, lines.period]
     this.dom.moonRows.forEach((node, k) => {
@@ -201,7 +201,7 @@ export class InfoCard {
     this.attach()
     this.strip.hide()
     this.setMode('galaxy', 'star')
-    this.showPlainTitle(lines.title)
+    this.showTitle(lines.title, lines.naming)
     const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age]
     this.dom.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
@@ -250,12 +250,19 @@ export class InfoCard {
     })
   }
 
-  private showNaming(lines: CardLines): void {
-    const naming = lines.naming
+  private showTitle(title: string, naming: CardNaming | undefined): void {
+    if (naming === undefined) {
+      this.showPlainTitle(title)
+    } else {
+      this.showNaming(title, naming)
+    }
+  }
+
+  private showNaming(title: string, naming: CardNaming | undefined): void {
     this.naming = naming
     if (naming === undefined) {
       this.clearNaming()
-      this.showPlainTitle(lines.title)
+      this.showPlainTitle(title)
       return
     }
     const beneath = naming.beneath !== undefined
@@ -265,7 +272,7 @@ export class InfoCard {
       this.placeNaming(beneath, naming)
     }
     this.dom.titleText.hidden = !beneath
-    setText(this.dom.titleText, beneath ? lines.title : '')
+    setText(this.dom.titleText, beneath ? title : '')
     if (beneath) {
       setText(this.dom.beneathText, ` · ${naming.beneath}`)
     }

@@ -9,6 +9,10 @@ function isGivenEntry(value: unknown): boolean {
   return Array.isArray(value) && value.length === 3 && typeof value[0] === 'number' && typeof value[1] === 'string' && typeof value[2] === 'boolean'
 }
 
+function isBodyEntry(value: unknown): boolean {
+  return Array.isArray(value) && value.length === 2 && typeof value[0] === 'string' && typeof value[1] === 'string'
+}
+
 function isSavedNames(value: unknown): value is SavedNames {
   if (typeof value !== 'object' || value === null) {
     return false
@@ -20,7 +24,8 @@ function isSavedNames(value: unknown): value is SavedNames {
     Array.isArray(candidate.given) &&
     candidate.given.every(isGivenEntry) &&
     Array.isArray(candidate.everGiven) &&
-    candidate.everGiven.every((name) => typeof name === 'string')
+    candidate.everGiven.every((name) => typeof name === 'string') &&
+    (candidate.bodies === undefined || (Array.isArray(candidate.bodies) && candidate.bodies.every(isBodyEntry)))
   )
 }
 

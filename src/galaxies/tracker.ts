@@ -3,6 +3,7 @@ import type { GalaxySource } from './cluster'
 import type { HaloHint } from './haloRows'
 import { classify, settleMorph, type MorphTrack } from './morphology'
 import type { Identity } from './names'
+import { galaxyByName, renameGalaxy } from './trackerNames'
 import { bindHalos, candidateOf, galaxyOf, identityFor, joinOf, lived, prune, quiet } from './trackerLife'
 import { haloOwners, overlapMatrix, overlapOf, shouldRunTracker, successorOf, type HeldJoin } from './trackerMatch'
 import { galaxyOfSerial, serialGalaxy, type GalaxyTrackerState, type TrackerStore } from './trackerState'
@@ -32,6 +33,8 @@ export class GalaxyTracker implements TrackerStore {
   readonly haloNames = new Map<number, Identity>()
   covering = new Map<number, number>()
   readonly morphs = new Map<number, MorphTrack>()
+  autoNames = new Map<number, string>()
+  aliases = new Map<string, number>()
 
   constructor(
     readonly worldSeed: number,
@@ -64,6 +67,20 @@ export class GalaxyTracker implements TrackerStore {
 
   find(uid: number): Galaxy | undefined {
     return this.galaxies.find((g) => g.uid === uid)
+  }
+
+  rename(uid: number, name: string): boolean {
+    return renameGalaxy(this, uid, name)
+  }
+
+  /* The name the galaxy was given by the tracker, before the player named it. */
+  autoNameOf(uid: number): string | undefined {
+    return this.autoNames.get(uid) ?? this.find(uid)?.name
+  }
+
+  byName(name: string): Galaxy | undefined {
+    const uid = galaxyByName(this, name)
+    return uid === undefined ? undefined : this.find(uid)
   }
 
   haloName(uid: number): string | undefined {
@@ -111,6 +128,8 @@ export class GalaxyTracker implements TrackerStore {
       haloNames: [...this.haloNames].map(([uid, identity]): [number, Identity] => [uid, { ...identity }]),
       covering: [...this.covering],
       morphs: [...this.morphs].map(([uid, track]): [number, MorphTrack] => [uid, { ...track }]),
+      ...(this.autoNames.size > 0 ? { autoNames: [...this.autoNames] } : {}),
+      ...(this.aliases.size > 0 ? { aliases: [...this.aliases] } : {}),
     }
   }
 
@@ -157,6 +176,8 @@ export class GalaxyTracker implements TrackerStore {
     for (const [uid, track] of state.morphs ?? []) {
       this.morphs.set(uid, { ...track })
     }
+    this.autoNames = new Map(state.autoNames ?? [])
+    this.aliases = new Map(state.aliases ?? [])
   }
 
   observe(source: GalaxySource, time: number, nowMs: number, halos: readonly HaloHint[] = []): GalaxyEvent[] | null {
@@ -179,6 +200,8 @@ export class GalaxyTracker implements TrackerStore {
       this.haloNames.clear()
       this.covering = new Map()
       this.morphs.clear()
+      this.autoNames.clear()
+      this.aliases.clear()
       this.started = false
     }
     this.lastTime = time

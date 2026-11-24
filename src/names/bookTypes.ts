@@ -96,6 +96,8 @@ export type RenameResult =
   | { ok: true; record: NameRecord; restored: boolean; changes: BookChange[] }
   | { ok: false; reason: 'tooLong' | 'badChars' | 'taken' | 'noBody' }
 
+export type BodyRenameResult = { ok: true; name: string; restored: boolean } | { ok: false; reason: 'tooLong' | 'badChars' | 'taken' }
+
 export interface NameBookState {
   v: 1
   records: NameRecord[]
@@ -107,6 +109,7 @@ export interface NameBookState {
   moved: [number, number][]
   endings?: [number, string][]
   used: string[]
+  bodies?: [string, string][]
 }
 
 export interface SavedNames {
@@ -114,4 +117,5 @@ export interface SavedNames {
   fingerprint: string
   given: [key: number, name: string, shared: boolean][]
   everGiven: string[]
+  bodies?: [ref: string, name: string][]
 }

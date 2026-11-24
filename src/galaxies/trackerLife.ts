@@ -83,6 +83,11 @@ export function prune(s: TrackerStore): void {
       s.initial.delete(uid)
     }
   }
+  for (const uid of s.autoNames.keys()) {
+    if (!keep.has(uid)) {
+      s.autoNames.delete(uid)
+    }
+  }
 }
 
 export function galaxyOf(c: Candidate, uid: number, name: string, tag: string): Galaxy {

@@ -4,6 +4,7 @@ import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemS
 import type { MoonKind } from '../surface/moons'
 import { formatEarthYears, formatOrbit, keplerYears } from './timeScale'
 import { formatSignificant, MINUS } from './describeFormat'
+import type { CardNaming } from './describeKind'
 
 export const PLANET_CLASS_LABEL: Record<PlanetClass, string> = {
   lava: 'LAVA WORLD',
@@ -48,6 +49,7 @@ export function planetClassLabel(cls: PlanetClass, tempK: number): string {
 
 export interface PlanetCardLines {
   title: string
+  naming?: CardNaming
   cls: string
   mass: string
   radius: string
@@ -61,6 +63,7 @@ export interface PlanetCardLines {
 
 export interface MoonCardLines {
   title: string
+  naming?: CardNaming
   type: string
   parent: string
   size: string

@@ -4,7 +4,8 @@ import type { SystemSpec } from '../systems/types'
 import type { FrameData } from '../worker/protocol'
 import type { FeedRecord } from '../worker/feed'
 import { NameBook, displayName, type BookChange, type BookContext, type NameBookState, type RenameCheck, type RenameResult } from '../names/book'
-import { NamedSystems } from '../names/namedSystem'
+import { planetRef } from '../names/bodyNames'
+import { NamedSystems, type GivenBodyNames } from '../names/namedSystem'
 import { loadSavedNames, saveSavedNames, type NameStorage } from '../names/store'
 import { kindName, swallowedNote, runawayNote, type CardNaming } from '../ui/describe'
 import { findHostStar } from '../ui/feedPolicy'
@@ -13,6 +14,8 @@ import { renameStillValid } from '../ui/nameEdit'
 import type { KeyValueStorage } from '../ui/onboarding'
 import { storyMessages } from '../ui/toastPolicy'
 import type { NamingPort } from './ports'
+import { BodyRenamer, type BodyRename } from './bodyRenamer'
+import { subjectKey, type RenameSubject } from './renameSubject'
 
 const NAME_HINT_KEY = 'lifeborn.nameHint'
 const NAME_HINT_MS = 5000
@@ -26,9 +29,11 @@ export class Naming {
   private readonly key: string
   private readonly port: NamingPort
   private readonly systems: NamedSystems
+  private readonly given: Pick<GivenBodyNames, 'version' | 'get'>
   private readonly context: BookContext
   private readonly pending: BookChange[] = []
-  private renaming: number | null = null
+  private readonly bodies: BodyRenamer
+  private renaming: string | null = null
   private star: { id: number; since: number } | null = null
 
   constructor(seed: number, storage: KeyValueStorage, namesKey: string, resumed: NameBookState | undefined, port: NamingPort) {
@@ -40,11 +45,20 @@ export class Naming {
     }
     this.key = namesKey
     this.port = port
-    this.book = new NameBook(seed, loadSavedNames(this.kv, namesKey))
+    const book = new NameBook(seed, loadSavedNames(this.kv, namesKey))
+    this.book = book
     if (resumed !== undefined) {
       this.book.importState(resumed)
     }
     this.systems = new NamedSystems(seed)
+    this.bodies = new BodyRenamer({
+      seed,
+      book: this.book,
+      baseNameOfSys: (sysId, bodyId) => this.baseNameOfSys(sysId, bodyId),
+      hostSpecOf: (sysId, bodyId) => this.hostSpecOf(sysId, bodyId),
+      galaxies: port.galaxies,
+    })
+    this.given = { get version() { return book.bodyVersion }, get: (ref) => book.bodyName(ref) }
     this.context = {
       galaxyNameOfBody: (id) => port.galaxyNameOfBody(id),
       heartTitleOf: (holeId) => port.heartTitleOf(holeId),
@@ -68,14 +82,22 @@ export class Naming {
     this.showStories(this.pending.splice(0), false)
   }
 
-  rename(text: string): RenameResult {
-    const id = this.port.selected()
-    if (id === null) {
+  rename(text: string): RenameResult | BodyRename {
+    const subject = this.port.subject()
+    if (subject === null) {
       return { ok: false, reason: 'noBody' }
     }
+    if (subject.kind !== 'record') {
+      const done = this.bodies.rename(subject, text)
+      if (done.ok) {
+        saveSavedNames(this.kv, this.key, this.book.savedNames())
+      }
+      return done
+    }
+    const id = subject.body
     const frame = this.port.latest()
     const wasAdopted = this.book.recordOfBody(id)?.adoptedAt !== undefined
-    const result = this.book.rename(id, text, frame ? frame.time : 0)
+    const result = this.book.rename(id, text, frame ? frame.time : 0, this.nounOf(id))
     if (result.ok) {
       saveSavedNames(this.kv, this.key, this.book.savedNames())
       if (!result.restored) {
@@ -87,6 +109,13 @@ export class Naming {
     return result
   }
 
+  /* What the player named: a star, or the white dwarf, pulsar, neutron star or black hole it is now. */
+  private nounOf(id: number): string {
+    const frame = this.port.latest()
+    const index = frame ? indexOfId(frame.id, frame.count, id) : -1
+    return !frame || index < 0 || frame.kind[index] === Kind.Star ? 'star' : kindName(frame.kind[index], frame.flags[index]).toLowerCase()
+  }
+
   releaseKey(key: number): void {
     if (this.book.releaseKey(key).ok) {
       saveSavedNames(this.kv, this.key, this.book.savedNames())
@@ -94,21 +123,37 @@ export class Naming {
   }
 
   checkName(text: string): RenameCheck {
-    const id = this.port.selected()
+    const subject = this.port.subject()
+    if (subject !== null && subject.kind !== 'record') {
+      return this.bodies.check(subject, text)
+    }
+    const id = subject === null ? null : subject.body
     const rec = id === null ? undefined : this.book.recordOfBody(id)
     return this.book.validate(text, rec === undefined ? -1 : rec.key)
   }
 
   beginRename(): void {
-    this.renaming = this.port.selected()
+    const subject = this.port.subject()
+    this.renaming = subject === null ? null : subjectKey(subject)
   }
 
   renameStale(): boolean {
-    return !renameStillValid(this.renaming, this.port.selected())
+    const subject = this.port.subject()
+    return !renameStillValid(this.renaming, subject === null ? null : subjectKey(subject))
+  }
+
+  /* The card naming of a planet, moon, rogue planet or galaxy, the same shape a star's has. */
+  namingOfSubject(subject: Exclude<RenameSubject, { kind: 'record' }>): CardNaming | undefined {
+    return this.bodies.namingOf(subject)
+  }
+
+  /* A rogue planet's title: the name the player gave it, else the one built from where it came from. */
+  rogueTitle(sysId: number, planetIndex: number, fallback: string): string {
+    return this.book.bodyName(planetRef(sysId, planetIndex)) ?? fallback
   }
 
   hostSpecOf(sysId: number, bodyId?: number): SystemSpec {
-    return this.systems.of(sysId, this.baseNameOfSys(sysId, bodyId))
+    return this.systems.of(sysId, this.baseNameOfSys(sysId, bodyId), this.given)
   }
 
   bodyTitle(starId: number): string {

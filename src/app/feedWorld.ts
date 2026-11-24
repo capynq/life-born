@@ -14,7 +14,7 @@ export interface FeedWorldDeps {
   client: Pick<SimClient, 'latest'>
   camera: Camera
   habitability: Pick<HabitabilityCache, 'get'>
-  galaxies: Pick<GalaxyTracker, 'find' | 'list' | 'haloName' | 'galaxyNameOfBody' | 'born'>
+  galaxies: Pick<GalaxyTracker, 'find' | 'byName' | 'haloName' | 'galaxyNameOfBody' | 'born'>
   names: Pick<NameBook, 'baseOfBody'>
   lookup: Pick<WorldLookup, 'systemAround' | 'slotOfStar'>
 }
@@ -42,7 +42,7 @@ export function createFeedWorld(d: FeedWorldDeps): FeedWorld {
       const galaxy = galaxies.find(uid)
       return galaxy === undefined ? undefined : { x: galaxy.cx, y: galaxy.cy }
     },
-    galaxyUid: (name) => galaxies.list.find((g) => g.name === name)?.uid,
+    galaxyUid: (name) => galaxies.byName(name)?.uid,
     galaxyBornAt: (uid) => galaxies.born.get(uid)?.time,
     haloName: (uid) => galaxies.haloName(uid),
     galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),

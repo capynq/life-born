@@ -10,6 +10,7 @@ import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import type { SlotCondition } from '../systems/lost'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { isHabitable } from '../systems/habitability'
+import { moonNumeral } from '../systems/generate'
 import { planetClassLabel, planetLetter } from './describe'
 import { element, setText } from './dom'
 import { iconSvg } from './icons'
@@ -385,7 +386,7 @@ export class PlanetStrip {
     const status = this.statuses[index]
     const seed = planetSeed(this.starSeed, planet.index)
     const bucket = Math.round(state.tempK / CLIMATE_BUCKET_K)
-    const letter = this.moons ? planet.name.slice(planet.name.lastIndexOf(' ') + 1) : planetLetter(planet.index)
+    const letter = this.moons ? moonNumeral(planet.index) : planetLetter(planet.index)
     if (slot.cap.textContent !== letter) {
       setText(slot.cap, letter)
       slot.button.setAttribute('aria-label', `${this.moons ? 'Moon' : 'Planet'} ${letter}`)
