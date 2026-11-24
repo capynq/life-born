@@ -44,7 +44,7 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void,
     const saving = emitSave !== undefined && host.wantsSave(postedAt)
     if (saving || now >= nextFrameAt) {
       emit(host.snapshot(postedAt))
-      nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed), now)
+      nextFrameAt = Math.max(nextFrameAt + frameIntervalMs(host.speed * host.pace.scale), now)
     }
     if (saving) {
       emitSave(host.takeSave(postedAt))

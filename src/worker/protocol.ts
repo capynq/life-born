@@ -14,6 +14,10 @@ export interface FrameData {
   epoch: Epoch
   speed: number
   effectiveSpeed: number
+  /* Years since the bang on the world clock: the civ loop's year once it runs, else the epoch clock, 0 before the bang. */
+  worldYear: number
+  /* The pace scale on today's 1x that the worker runs at now, eased; speed stays the player's multiplier. */
+  paceScale: number
   dustCount: number
   dustCap: number
   /* Expanding box: side L in sim units, 0 when the box is off or not yet in the cosmos epoch; originX/Y is the low corner of the window. */
@@ -93,12 +97,14 @@ export interface WorkerSave {
   steps: number
   time: number
   epochTime: number
+  worldYear: number
 }
 
 export type ToWorker =
   | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; fate?: Fate; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
+  | { type: 'setPace'; scale: number }
   | { type: 'recycle'; frame: FrameData }
   | { type: 'save' }
   | { type: 'autosave'; ms: number }

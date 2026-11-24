@@ -125,6 +125,10 @@ export class SimClient {
     this.transport.send({ type: 'setSpeed', speed }, [])
   }
 
+  setPace(scale: number): void {
+    this.transport.send({ type: 'setPace', scale }, [])
+  }
+
   drainEvents(): SimEvent[] {
     return this.queuedEvents.splice(0)
   }

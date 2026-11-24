@@ -2,14 +2,18 @@ import { WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
 import { markMetalsSince, METALS_ID } from '../features/metals'
+import type { Feature } from '../engine/feature'
 import { Region } from '../engine/region'
 import { tolerateSnapshot, type MigrationReport } from '../engine/restoreTolerant'
+import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import { AutoGravity } from '../sim/autoGravity'
-import { MAX_SPEED } from '../speedLadder'
+import { YEARS_PER_GAME_SECOND } from '../systems/star'
+import { CivPacer } from './civPacer'
 import { createGameRegion } from './gameRegion'
 import { toFeedRecords } from './feed'
 import { allocateArrays, allocateFrame, fillFrame, nextPowerOfTwo } from './frameData'
+import { COMMAND_LOG_KEEP, clampSpeed, PaceEase } from './pace'
 import { Smoother } from './smoother'
 import type { FrameData, FrameStats, ResumeState, ToWorker, WorkerSave, WorldParams } from './protocol'
 
@@ -28,6 +32,8 @@ export interface SimHostOptions {
   fate?: Fate
   resume?: ResumeState
   autosaveMs?: number
+  /* A test seam, installed before a resume restores: never reachable from the worker's init message. */
+  extraFeatures?: Feature[]
 }
 
 export type OpenedHost = { ok: true; host: SimHost } | { ok: false; reason: string }
@@ -56,13 +62,11 @@ const SMOOTHING_MS = 1000
 const SAVE_MIN_SIM_S = 30
 const COLLISIONS_STATE = 'collisions'
 
-function clampSpeed(speed: number): number {
-  return Math.min(MAX_SPEED, Math.max(0, speed))
-}
-
 export class SimHost {
   readonly region: Region
   speed = 1
+  readonly pace = new PaceEase()
+  readonly civPacer: CivPacer
 
   private readonly maxStepsPerTick: number
   private readonly budgetMs: number
@@ -85,6 +89,7 @@ export class SimHost {
   autosaveMs = 0
   private lastSaveAt = Number.NEGATIVE_INFINITY
   private lastSaveSteps = -1
+  private lastSaveYear = Number.NEGATIVE_INFINITY
 
   constructor(options: SimHostOptions) {
     this.maxStepsPerTick = options.maxStepsPerTick ?? MAX_STEPS_PER_TICK
@@ -98,6 +103,10 @@ export class SimHost {
       spin: options.spin,
       fate: options.fate,
     })
+    for (const feature of options.extraFeatures ?? []) {
+      this.region.install(feature)
+    }
+    this.civPacer = new CivPacer(this.region)
     this.autosaveMs = Math.max(0, options.autosaveMs ?? 0)
     if (options.resume !== undefined) {
       this.restoreFrom(options.resume)
@@ -128,6 +137,7 @@ export class SimHost {
     for (const [id, at] of resume.host.jetLastAt) {
       this.jetLastAt.set(id, at)
     }
+    this.accumulator = this.civPacer.restoredAccumulator()
   }
 
   saveEligible(): boolean {
@@ -142,7 +152,12 @@ export class SimHost {
     if (this.saveRequested) {
       return true
     }
-    return this.autosaveMs > 0 && atMs - this.lastSaveAt >= this.autosaveMs && this.region.steps > this.lastSaveSteps
+    return this.autosaveMs > 0 && atMs - this.lastSaveAt >= this.autosaveMs && this.progressed()
+  }
+
+  /* New sim work since the last save: a step, or at slow rungs a civ tick between steps. */
+  private progressed(): boolean {
+    return this.region.steps > this.lastSaveSteps || (this.civPacer.year ?? Number.NEGATIVE_INFINITY) > this.lastSaveYear
   }
 
   takeSave(atMs: number = this.clock()): WorkerSave {
@@ -152,12 +167,15 @@ export class SimHost {
     this.saveRequested = false
     this.lastSaveAt = atMs
     this.lastSaveSteps = region.steps
+    this.lastSaveYear = this.civPacer.year ?? Number.NEGATIVE_INFINITY
+    region.limitLog(COMMAND_LOG_KEEP)
     return {
       snapshot,
       host: { jetLastAt: [...this.jetLastAt] },
       steps: region.steps,
       time: region.time,
       epochTime: region.epochTime(),
+      worldYear: this.civPacer.worldYear(region.epochTime(), bangEpoch(region) === 'singularity'),
     }
   }
 
@@ -172,7 +190,10 @@ export class SimHost {
   handle(message: ToWorker): void {
     switch (message.type) {
       case 'command':
-        this.region.enqueue(message.command)
+        this.enqueue(message.command)
+        return
+      case 'setPace':
+        this.pace.retarget(message.scale)
         return
       case 'setSpeed':
         this.speed = clampSpeed(message.speed)
@@ -193,14 +214,24 @@ export class SimHost {
     }
   }
 
+  private enqueue(command: Command): void {
+    const { civ } = this.region
+    if (civ !== null && civ.keyed?.(command.type) === true) {
+      this.region.enqueueAt(command, civ.year())
+    } else {
+      this.region.enqueue(command)
+    }
+  }
+
   advance(realMs: number, budgetMs: number = this.budgetMs): boolean {
     const { region } = this
     const dt = region.config.dt
     const rate = clampSpeed(this.speed)
     const elapsedReal = Math.max(0, realMs)
     const stepCap = this.maxStepsPerTick * dt
+    const paced = rate * this.pace.advance(elapsedReal)
 
-    this.accumulator = Math.min(this.accumulator + (elapsedReal / 1000) * rate, stepCap)
+    this.accumulator = Math.min(this.accumulator + (elapsedReal / 1000) * paced, stepCap)
 
     const timed = Number.isFinite(budgetMs)
     const start = this.clock()
@@ -216,6 +247,9 @@ export class SimHost {
       this.accumulator -= dt
       steps++
     }
+    if (rate > 0 && fateEndOf(region) === null) {
+      this.civPacer.catchUp(this.accumulator)
+    }
     this.busyMsTotal += this.clock() - start
     this.stepsTotal += steps
     if (fateEndOf(region) !== null) {
@@ -227,11 +261,16 @@ export class SimHost {
 
   anchor(atMs: number): void {
     this.postedWallMs = atMs
-    this.postedSimTime = this.region.time
+    this.postedSimTime = this.worldClock()
+  }
+
+  /* The world clock in game-s: step time plus the civ ticks that have run past the last step. Without a civ loop it is region.time. */
+  private worldClock(): number {
+    return this.region.time + this.civPacer.partialGameSeconds()
   }
 
   msUntilNextStep(): number {
-    const rate = clampSpeed(this.speed)
+    const rate = clampSpeed(this.speed) * this.pace.scale
     if (rate <= 0 || fateEndOf(this.region) !== null) {
       return Infinity
     }
@@ -255,14 +294,18 @@ export class SimHost {
     frame.steps = region.steps
     frame.epoch = bangEpoch(region)
     frame.speed = clampSpeed(this.speed)
+    frame.paceScale = this.pace.scale
+    frame.worldYear = this.civPacer.worldYear(frame.epochTime, frame.epoch === 'singularity')
     const wallMs = Math.max(0, atMs - this.postedWallMs)
-    const simSeconds = region.time - this.postedSimTime
+    const clock = this.worldClock()
+    const simSeconds = clock - this.postedSimTime
     const wallSeconds = wallMs / 1000
-    const ceiling = clampSpeed(this.speed) + region.config.dt / wallSeconds
+    const quantum = this.civPacer.active ? 1 / YEARS_PER_GAME_SECOND : region.config.dt
+    const ceiling = clampSpeed(this.speed) * this.pace.scale + quantum / wallSeconds
     const rawEffective = wallMs > 0 ? Math.min(ceiling, simSeconds / wallSeconds) : 0
     frame.effectiveSpeed = this.speedSmoother.push(rawEffective, wallMs)
     this.postedWallMs = atMs
-    this.postedSimTime = region.time
+    this.postedSimTime = clock
     const stepsThisTick = this.stepsTotal - this.postedSteps
     if (stepsThisTick > 0) {
       this.stepMs = (this.busyMsTotal - this.postedBusyMs) / stepsThisTick

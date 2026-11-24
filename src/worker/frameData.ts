@@ -94,6 +94,8 @@ export function allocateFrame(capacity: number): FrameData {
     epoch: 'singularity',
     speed: 0,
     effectiveSpeed: 0,
+    worldYear: 0,
+    paceScale: 1,
     dustCount: 0,
     dustCap: 0,
     period: 0,
