@@ -21,7 +21,7 @@ export const UNSAVE_TIP = 'Unsave (B)'
 
 const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host', 'impact'] as const
 export const PLANET_IMPACT_ROW = PLANET_ROW_KEYS.indexOf('impact')
-const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark', 'hole', 'planets', 'age'] as const
+const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark', 'hole', 'planets', 'age', 'stars'] as const
 const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
 const HALO_TITLE = 'Stars, dead stars and black holes that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'
 const MASS_TIP = 'The mass of its stars, dead stars and black holes together, in Suns: each light stands for about 100 million stars'
@@ -31,9 +31,15 @@ const GALAXY_MASS_ROW = GALAXY_ROW_KEYS.indexOf('mass')
 const GALAXY_HOLE_ROW = GALAXY_ROW_KEYS.indexOf('hole')
 const YEAR_TIP = 'Orbits on screen are sped up · this is the real year'
 const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
+const GALAXY_STARS_ROW = GALAXY_ROW_KEYS.indexOf('stars')
+const GALAXY_HABITABLE_ROW = GALAXY_ROW_KEYS.indexOf('habitable')
+const GALAXY_MORE_ROWS = ['members', 'mass', 'dark', 'hole', 'planets', 'age', 'halo'] as const
+const PLANET_DEFAULT_ROWS = ['cls', 'zone', 'host', 'impact'] as const
+const PLANET_MORE_ROWS = ['mass', 'radius', 'orbit', 'year', 'temp', 'moons'] as const
 
 const MOON_ROW_KEYS = ['type', 'parent', 'size', 'period'] as const
 const NOTE_ROWS = 3
+const HISTORY_LATEST = 3
 
 export interface CardDom {
   root: HTMLDivElement
@@ -54,6 +60,8 @@ export interface CardDom {
   stage: HTMLDivElement
   age: HTMLDivElement
   life: HTMLDivElement
+  feed: HTMLDivElement
+  pair: HTMLDivElement
   metals: HTMLDivElement
   barren: HTMLDivElement
   remnant: HTMLDivElement
@@ -62,6 +70,7 @@ export interface CardDom {
   galaxyRows: HTMLDivElement[]
   metalStrip: MetalStripDom
   historyBox: HTMLDivElement
+  historyMore: HTMLDivElement
   sparkCanvas: HTMLCanvasElement
   historyRows: HTMLDivElement[]
   moonRows: HTMLDivElement[]
@@ -75,6 +84,8 @@ export interface CardDom {
   starRows: HTMLDivElement[]
   spin: HTMLDivElement
   closeRow: HTMLDivElement
+  moreToggle: HTMLButtonElement
+  moreBox: HTMLDivElement
   cloudsButton: HTMLButtonElement
   portrait: PlanetPortrait
   strip: PlanetStrip
@@ -160,6 +171,8 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.stage = element('div', 'line')
   dom.age = element('div', 'line')
   dom.life = element('div', 'line')
+  dom.feed = element('div', 'line')
+  dom.pair = element('div', 'line')
   dom.metals = element('div', 'line card-star-metals')
   attachElementTip(tips, dom.metals)
   dom.barren = element('div', 'line card-barren')
@@ -190,7 +203,10 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.historyRows = Array.from({ length: HISTORY_ROWS }, () => element('div', 'line card-history-row'))
   dom.historyBox = element('div', 'card-history')
   dom.historyBox.hidden = true
-  dom.historyBox.append(element('div', 'line card-history-title', 'HISTORY'), dom.sparkCanvas, ...dom.historyRows)
+  dom.historyBox.append(element('div', 'line card-history-title', 'HISTORY'), ...dom.historyRows.slice(0, HISTORY_LATEST))
+  dom.historyMore = element('div', 'card-history-more')
+  dom.historyMore.hidden = true
+  dom.historyMore.append(dom.sparkCanvas, ...dom.historyRows.slice(HISTORY_LATEST))
   dom.moonRows = MOON_ROW_KEYS.map(() => element('div', 'line'))
   dom.moonList = element('div', 'card-moons')
   dom.moonList.hidden = true
@@ -198,7 +214,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.ended = element('div', 'line card-ended', 'THE UNIVERSE HAS ENDED')
   dom.ended.hidden = true
   dom.status.hidden = true
-  dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.remnant, dom.summary, dom.metals, dom.barren]
+  dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.feed, dom.pair, dom.remnant, dom.summary, dom.metals, dom.barren]
 
   dom.followButton = element('button', 'btn-text', 'Follow (F)')
   dom.followButton.type = 'button'
@@ -234,6 +250,12 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
 
   const actions = element('div', 'card-actions')
   actions.append(dom.followButton, dom.byButton, dom.releaseButton)
+  dom.moreToggle = element('button', 'btn-text card-more-toggle', 'More ▾')
+  dom.moreToggle.type = 'button'
+  dom.moreToggle.hidden = true
+  dom.moreBox = element('div', 'card-more')
+  const planetAt = (key: (typeof PLANET_DEFAULT_ROWS)[number] | (typeof PLANET_MORE_ROWS)[number]): HTMLDivElement => dom.planetRows[PLANET_ROW_KEYS.indexOf(key)]
+  const galaxyAt = (key: (typeof GALAXY_MORE_ROWS)[number]): HTMLDivElement => dom.galaxyRows[GALAXY_ROW_KEYS.indexOf(key)]
   dom.root.append(
     head,
     dom.ended,
@@ -241,20 +263,42 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.backLink,
     dom.portrait.canvas,
     dom.starPortrait.canvas,
-    ...dom.starRows,
-    dom.spin,
+    dom.kind,
+    dom.stage,
+    dom.life,
+    dom.feed,
+    dom.remnant,
+    dom.summary,
     ...dom.noteRows,
     dom.strip.node,
-    ...dom.planetRows,
+    ...PLANET_DEFAULT_ROWS.map(planetAt),
     dom.moonList,
-    ...dom.galaxyRows,
-    dom.metalStrip.strip,
+    dom.galaxyRows[GALAXY_TYPE_ROW],
+    dom.galaxyRows[GALAXY_STARS_ROW],
+    dom.galaxyRows[GALAXY_HABITABLE_ROW],
     dom.metalStrip.band,
     dom.historyBox,
-    ...dom.moonRows,
+    dom.moonRows[0],
+    dom.moonRows[1],
     dom.status,
     dom.closeRow,
     actions,
+    dom.moreToggle,
+  )
+  dom.moreBox.append(
+    dom.mass,
+    dom.age,
+    dom.metals,
+    dom.barren,
+    dom.spin,
+    dom.pair,
+    ...PLANET_MORE_ROWS.map(planetAt),
+    dom.moonRows[2],
+    dom.moonRows[3],
+    ...GALAXY_MORE_ROWS.map(galaxyAt),
+    dom.metalStrip.strip,
+    dom.strip.history,
+    dom.historyMore,
   )
   return dom
 }

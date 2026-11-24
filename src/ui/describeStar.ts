@@ -17,6 +17,8 @@ const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
   accreting: 'FEEDING A WHITE DWARF',
 }
 
+export const BINARY_KIND = 'BINARY · TWO STARS'
+
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
 
 /* A remnant with a known progenitor shows its own mass and the mass its star had, each on the one scale; one without (an old save) shows its own only, never a made-up progenitor. */

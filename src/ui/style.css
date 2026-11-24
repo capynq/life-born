@@ -651,6 +651,15 @@
   white-space: nowrap;
 }
 
+.card-more-toggle {
+  display: block;
+  margin-top: calc(8px * var(--ui-scale));
+}
+
+.card-more {
+  margin-top: calc(4px * var(--ui-scale));
+}
+
 .card-close {
   display: flex;
   flex-wrap: wrap;

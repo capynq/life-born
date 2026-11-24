@@ -4,8 +4,9 @@ import type { CardDom } from './infoCardDom'
 
 const SPARK_COLOR = '#9fe0e6'
 
-export function paintHistory(dom: Pick<CardDom, 'historyBox' | 'sparkCanvas' | 'historyRows'>, history: GalaxyHistory | undefined): void {
+export function paintHistory(dom: Pick<CardDom, 'historyBox' | 'historyMore' | 'sparkCanvas' | 'historyRows'>, history: GalaxyHistory | undefined): void {
   dom.historyBox.hidden = history === undefined
+  dom.historyMore.hidden = history === undefined
   if (history === undefined) {
     return
   }

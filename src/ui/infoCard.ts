@@ -10,6 +10,7 @@ import type { RenameCheck } from '../names/book'
 import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, PLANET_IMPACT_ROW, RENAME_TIP, SAVE_TIP, UNSAVE_TIP, type CardDom } from './infoCardDom'
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
+import { CardMore } from './cardMore'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -58,11 +59,13 @@ export class InfoCard {
   readonly portrait: PlanetPortrait
   readonly starPortrait: StarPortrait
   readonly strip: PlanetStrip
+  private readonly more: CardMore
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
     this.handlers = handlers
     this.dom = buildCardDom(handlers, tips, () => this.beginRename(), () => this.backTarget)
+    this.more = new CardMore(this.dom.moreToggle, this.dom.moreBox)
     this.portrait = this.dom.portrait
     this.starPortrait = this.dom.starPortrait
     this.strip = this.dom.strip
@@ -118,8 +121,9 @@ export class InfoCard {
     for (const node of this.dom.noteRows) {
       node.hidden = true
     }
-    this.strip.hide()
+    this.hideStrip()
     this.dom.moonList.hidden = true
+    this.more.show(false)
     this.setStatus(false, true)
     this.dom.status.hidden = false
     setText(this.dom.status, ending)
@@ -152,6 +156,8 @@ export class InfoCard {
       setText(this.dom.age, lines.age)
       setOptionalLine(this.dom.stage, lines.stage)
       setOptionalLine(this.dom.life, this.ended ? undefined : lines.life)
+      setOptionalLine(this.dom.feed, lines.feed)
+      setOptionalLine(this.dom.pair, lines.pair)
       setOptionalLine(this.dom.remnant, lines.remnant)
       setOptionalLine(this.dom.metals, lines.metals)
       this.dom.metals.dataset.tip = lines.metalsTip ?? ''
@@ -162,11 +168,8 @@ export class InfoCard {
       this.cancelRename()
     }
     setOptionalLine(this.dom.summary, summary)
-    if (system) {
-      this.strip.setSystem(system)
-    } else {
-      this.strip.hide()
-    }
+    this.setSiblings(system)
+    this.more.show(lines !== null)
     this.setStatus(following, absorbed)
   }
 
@@ -182,6 +185,7 @@ export class InfoCard {
     this.dom.planetRows[PLANET_IMPACT_ROW].hidden = lines.impact === undefined
     this.setSiblings(system)
     this.setMoonList(moons)
+    this.more.show(true)
     this.setStatus(following, false)
   }
 
@@ -195,21 +199,23 @@ export class InfoCard {
       setText(node, values[k])
     })
     this.setSiblings(system)
+    this.more.show(true)
     this.setStatus(following, false)
   }
 
   showGalaxy(lines: GalaxyCardLines, following: boolean): void {
     this.attach()
-    this.strip.hide()
+    this.hideStrip()
     this.setMode('galaxy', 'star')
     this.showTitle(lines.title, lines.naming)
-    const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age]
+    const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age, lines.stars]
     this.dom.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
     })
     this.dom.galaxyRows[GALAXY_TYPE_ROW].dataset.tip = lines.typeTip ?? ''
     paintMetalStrip(this.dom.metalStrip, lines.metals, lines.band)
     this.showHistory(lines.history)
+    this.more.show(true)
     this.setStatus(following, false)
   }
 
@@ -224,7 +230,7 @@ export class InfoCard {
 
   hide(): void {
     this.cancelRename()
-    this.strip.hide()
+    this.hideStrip()
     this.dom.root.remove()
   }
 
@@ -327,6 +333,7 @@ export class InfoCard {
   private setMode(mode: Mode, back: 'star' | 'planet'): void {
     this.backTarget = back
     this.mode = mode
+    this.dom.bookmark.hidden = mode === 'galaxy'
     this.portrait.canvas.hidden = mode !== 'planet' || this.compact
     this.dom.closeRow.hidden = true
     this.dom.backLink.hidden = mode !== 'planet' && mode !== 'moon'
@@ -342,6 +349,7 @@ export class InfoCard {
       node.hidden = mode !== 'galaxy'
     }
     this.dom.historyBox.hidden = mode !== 'galaxy' || this.shownHistory === undefined
+    this.dom.historyMore.hidden = this.dom.historyBox.hidden
     if (mode !== 'galaxy') {
       this.dom.metalStrip.strip.hidden = true
       this.dom.metalStrip.band.hidden = true
@@ -358,8 +366,13 @@ export class InfoCard {
     if (system) {
       this.strip.setSystem(system)
     } else {
-      this.strip.hide()
+      this.hideStrip()
     }
+  }
+
+  private hideStrip(): void {
+    this.strip.hide()
+    this.dom.strip.history.hidden = true
   }
 
   private setMoonList(moons: readonly string[]): void {

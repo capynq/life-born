@@ -3,11 +3,11 @@ import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
 import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCount, hostCut, hostForming, hostMask, hostSystemId, presentPlanets, starSystemSeed, visibleSpec } from '../../systems'
 import { pairAt, primaryMassOf, turningMassOf } from '../../systems/pairDisplay'
-import { cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
+import { BINARY_KIND, cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { moonStripOf } from '../../ui/moonStrip'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { portraitLookOf } from '../portraitLook'
-import { selfCardLine } from '../../ui/selfCardLines'
+import { feedWordOf, selfCardLine } from '../../ui/selfCardLines'
 import { selfKindOf } from '../../render/selfKind'
 import { rotationNow } from '../../systems/spin'
 import { barrenLine, galaxyMetalLines, metalsLine, metalsTip } from '../../ui/describeMetals'
@@ -169,7 +169,8 @@ export class CardPhase {
           lines.kind = 'WHITE DWARF · FROZEN WORLDS'
         }
         if (pair !== null) {
-          lines.kind = pairCardLine(pair)
+          lines.kind = BINARY_KIND
+          lines.pair = pairCardLine(pair)
           lines.stage = pairStageText(pair, (frame.flags[index] & Flag.Giant) !== 0) ?? lines.stage
           if (pair.stage === 'commonEnvelope') {
             lines.life = undefined
@@ -177,6 +178,9 @@ export class CardPhase {
         }
         const turning = rotationNow(frame.kind[index], turningMassOf(frame.mass[index], pair), frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index])
         lines.spin = selfCardLine(frame.kind[index], turning, frame.feed[index], frame.holeJet[index] === 1)
+        if (frame.kind[index] === Kind.BlackHole) {
+          lines.feed = feedWordOf(frame.feed[index], frame.holeJet[index] === 1)
+        }
         if (shown === null && frame.sysId[index] >= 0) {
           lines.kind = 'PLANETS LOST IN THE COLLAPSE'
         }
@@ -200,6 +204,7 @@ export class CardPhase {
         }
         galaxyLines.naming = naming.namingOfSubject({ kind: 'galaxy', uid: trackedGalaxy.uid })
         c.focusFact = galaxyFact(galaxyLines)
+        card.setBookmarked(false)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
       if (galaxyWatch.sel.following) {
         cam.followGalaxy(at, galaxyWatch.sel.uid, galaxyNow.x, galaxyNow.y, frame.period)

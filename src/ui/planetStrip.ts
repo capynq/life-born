@@ -214,7 +214,7 @@ export function planetIndexOfSlot(planets: readonly PlanetSpec[], slot: number):
 export class PlanetStrip {
   readonly node: HTMLDivElement
   private readonly legend: HTMLDivElement
-  private readonly history: HTMLDivElement
+  readonly history: HTMLDivElement
   private readonly onSelect: (index: number) => void
   private readonly onSelectMoon: (index: number) => void
   private readonly tooltip: BodyTooltip
@@ -251,7 +251,6 @@ export class PlanetStrip {
     const text = legendFor(this.statuses.slice(0, this.count))
     setText(this.legend, text)
     this.legend.hidden = text === ''
-    this.node.append(this.history)
   }
 
   setSystem(system: StripSystem): void {

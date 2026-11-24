@@ -39,6 +39,7 @@ export interface GalaxyCardLines {
   type: string
   typeTip?: string
   members: string
+  stars: string
   mass: string
   planets: string
   habitable: string
@@ -102,6 +103,7 @@ export function galaxyCardLines(
     type: `TYPE ${morph}${since}`,
     typeTip: gloss,
     members: `${countOf(counts.stars, 'STAR')} · ${countOf(counts.remnants, 'DEAD STAR')} · ${countOf(counts.holes, 'BLACK HOLE')}`,
+    stars: `ABOUT ${countOf(counts.stars, 'STAR')}`,
     mass: `STELLAR MASS ABOUT ${sunsPhrase(live.galaxySuns)}`,
     planets: `PLANETS ${formatCount(live.planets)}`,
     habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,

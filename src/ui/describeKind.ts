@@ -45,6 +45,8 @@ export interface CardLines {
   barren?: string
   remnant?: string
   spin?: string
+  feed?: string
+  pair?: string
   naming?: CardNaming
   notes?: string[]
 }
