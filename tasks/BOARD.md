@@ -10,7 +10,7 @@ _None._
 
 _None._
 
-## Next (14)
+## Next (13)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -20,7 +20,6 @@ _None._
 | [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-85](LB-85-planet-looks-and-variety.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-66](LB-66-body-cap-about-6-000.md) |
 | [LB-8](LB-8-tier-1-powers.md) | Tier-1 powers: deliver a comet, shield from impacts, nudge climate | P1 | M | powers, ui | [LB-7](LB-7-life.md) |
 | [LB-9](LB-9-civilisations.md) | Civilisations: globe growth, turning points, trade and endings | P1 | XL | civs, economy, ui, sim | [LB-7](LB-7-life.md), [LB-29](LB-29-trade-scope-probe.md), [LB-5](LB-5-clock-machinery.md) |
-| [LB-65](LB-65-bombardment-and-planet-change.md) | Bombardment and planet change | P1 | L | planets, sim | [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md) |
 | [LB-66](LB-66-body-cap-about-6-000.md) | Body cap about 6,000 | P1 | M | sim, perf | [LB-28](LB-28-speed-dense-cores-late.md) |
 | [LB-103](LB-103-one-look-black-holes.md) | Black holes keep one look from map to close-up | P1 | L | render | - |
 | [LB-104](LB-104-bright-background-star.md) | Bright star in the background of a system view | P1 | S | render | - |
@@ -87,10 +86,11 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 43)
+## Done (last 25 of 44)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
+| [LB-65](LB-65-bombardment-and-planet-change.md) | Bombardment and planet change | P1 | L | planets, sim | [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md) |
 | [LB-100](LB-100-win-back-speed-after-rarer-star-collisions-and-pro.md) | Win back speed after rarer star collisions, and probe black-hole capture | P1 | M | sim, perf | - |
 | [LB-101](LB-101-rename-every-cosmic-body.md) | Rename every cosmic body | P1 | M | ui, names | - |
 | [LB-22](LB-22-mass-labels-follow-sim.md) | Mass labels follow the sim supernova rule | P2 | M | sim, ui, stars | - |
@@ -115,7 +115,6 @@ _None._
 | [LB-60](LB-60-opening-a-universe-file-asks-with-a-browser-confir.md) | Opening a universe file asks with a browser confirm, not a game panel | P3 | S | ui, saves | - |
 | [LB-89](LB-89-galaxy-page-logic.md) | Galaxy page logic | P2 | M | galaxies, ui | - |
 | [LB-77](LB-77-close-up-for-stars-and-every-drawable-body.md) | Close-up for stars and every drawable body | P1 | L | closeup, render | - |
-| [LB-84](LB-84-story-and-codex-tell-each-thing-once.md) | Story and Codex tell each thing once | P2 | M | story, codex, ui | - |
 
 ## Dropped (1)
 
