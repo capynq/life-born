@@ -53,3 +53,4 @@ Items (severity, recheck verdict, audit id):
   3. LB-7 life: sim habitability predicate and history (sim input for the rolls, no Story rows), the life component always registered, backfill on fixture save-0d09c47, frame columns; then the minds table on seeds 1-3 (one big galaxy in two, from the sim galaxy records); then the survival probe.
   4. Alongside, read-only: LB-29 trade probe; a civ-tick design for LB-5 (its build waits for civilisations).
   Rules: probes and designs may run in parallel; sim builds land one at a time; one re-pin and one RULES_VERSION bump per batch with a backfill check; speed measured per window, not multiplied; one Opus agent at a time.
+- 2026-11-24 recheck (ready24, HEAD 3a60724; tmp/ready24/report.md in the session job folder): civ-15 fixed; civ-8 decided, unbuilt; civ-3, 5, 12, 14 partly; the rest open. civ-20 cycle (LB-6 <-> LB-22) removed today.

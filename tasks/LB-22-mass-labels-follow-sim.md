@@ -6,7 +6,7 @@ status: backlog
 priority: P2
 size: M
 area: [sim, ui, stars]
-depends: [LB-6]
+depends: []
 owner:
 created: 2026-11-21
 done:
@@ -28,3 +28,4 @@ The sim explodes stars from 35 game mass, but cards label those stars 2.9 solar 
 - 2026-11-23 owner: stretch the labels, keep the physics. True up to 1.5 solar masses, stretched above so supernovae read 8 solar masses (docs/decisions.md).
 - Before building: remnants read 0.15 to 0.35 solar masses today, below the 1.5 stretch point, so the stretch alone leaves them low. The owner's pick promised realistic remnant values, so remnants (white dwarfs about 0.6, neutron stars about 1.4, stellar holes 5 and up) need their own label mapping; confirm it with the owner.
 - 2026-11-24 owner: remnants get their own realistic labels (white dwarf about 0.6 up to 1.4, neutron star about 1.4 up to 2.2, stellar hole 5 and up), from each remnant's sim mass.
+- 2026-11-24: depends on nothing (the LB-6 <-> LB-22 cycle was a board error).

@@ -36,7 +36,7 @@ _None._
 | [LB-17](LB-17-rip-finale-camera.md) | Big Rip finale: keep the torn galaxy in view | P2 | M | camera, endings | [LB-16](LB-16-single-owner-follow-and-pose.md) |
 | [LB-19](LB-19-featured-toasts-dropped-with-log.md) | Featured toasts are dropped while the event log is open | P2 | S | ui, feed | [LB-1](LB-1-codex-fix-round.md) |
 | [LB-21](LB-21-once-keys-per-universe.md) | Once-keys for firsts are global per browser, not per universe | P2 | S | feed, saves | [LB-4](LB-4-saves-survive-updates.md) |
-| [LB-22](LB-22-mass-labels-follow-sim.md) | Mass labels follow the sim supernova rule | P2 | M | sim, ui, stars | [LB-6](LB-6-physics-repin-batch.md) |
+| [LB-22](LB-22-mass-labels-follow-sim.md) | Mass labels follow the sim supernova rule | P2 | M | sim, ui, stars | - |
 | [LB-23](LB-23-young-galaxies-hidden.md) | Young galaxies: show a dim forming label until established | P2 | S | galaxies, feed | - |
 | [LB-24](LB-24-card-data-contradictions.md) | Red giant card shows 5.9 Gyr left (not reproduced in code) | P2 | S | ui, sim | - |
 | [LB-27](LB-27-system-cache-too-small.md) | Planet system cache (512 entries) is too small for live stars | P2 | S | perf, planets | - |

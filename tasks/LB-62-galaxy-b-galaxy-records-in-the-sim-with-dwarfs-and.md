@@ -27,3 +27,4 @@ Galaxies are page-side today: identity, membership and names come from a friends
 - 2026-11-22 swarm audit: L12-civ-14 in LB-91.
 - 2026-11-22: the "behind its own switch" plan above is superseded. No behaviour switches (owner, 2026-11-22, docs/decisions.md): it lands as the default; if it turns out bad, revert the commit.
 - 2026-11-24 owner: minimal records first (stable key, members, star count, mergers, built on the halos); dwarfs and subhalos later as their own step.
+- 2026-11-24 recheck: about half exists. Halo records (src/features/halos/model.ts:14-28) carry a sim-only uid that is stable except on merge (mergedFrom), starCount, stellarMass, centralHoleId; computed by the census, identical at any speed. Gaps: starCount uses an unwrapped Math.hypot (census.ts:435) in the periodic box; members are dark grains, no per-star owner, so nested halos double count; no established rule; halos need 40 grains, so small dwarfs have none; the frame ships at most 16 halos.
