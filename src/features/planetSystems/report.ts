@@ -43,6 +43,9 @@ export interface PlanetCounts {
   rogueAbsorbed: number
   capHits: number
   active: number
+  impacts: number
+  sterilising: number
+  showers: number
 }
 
 export function planetLedger(region: Region): PlanetCounts | null {
@@ -58,5 +61,8 @@ export function planetLedger(region: Region): PlanetCounts | null {
     rogueAbsorbed: ledger.rogueAbsorbed,
     capHits: ledger.capHits,
     active: rogueCount(region),
+    impacts: ledger.impacts ?? 0,
+    sterilising: ledger.sterilising ?? 0,
+    showers: ledger.showers ?? 0,
   }
 }

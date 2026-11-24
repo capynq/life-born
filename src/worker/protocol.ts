@@ -51,6 +51,12 @@ export interface FrameData {
   z: Float32Array
   /* One bit per slot that never formed because its star was born too poor in metals (also set in the never byte of sysForming). */
   sysBarren: Uint8Array
+  /* The impact traits of each host's slots (LB-65): bit s, slot s has its wet state flipped; bit 8 + s, its air is worn away. */
+  sysTraits: Uint16Array
+  /* The last impact on a present world, packed (bin + 1) * 16 + tier4 * 8 + slot, 0 for none. */
+  sysHit: Uint32Array
+  /* The game time a host's system was born, -1 when its record has none: frame.age restarts on remnants. */
+  sysBornAt: Float32Array
   rogueIdx: Uint8Array
   pairStage: Uint8Array
   pairMassA: Float32Array
@@ -136,6 +142,9 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.sysForming,
     frame.z,
     frame.sysBarren,
+    frame.sysTraits,
+    frame.sysHit,
+    frame.sysBornAt,
     frame.rogueIdx,
     frame.pairStage,
     frame.pairMassA,

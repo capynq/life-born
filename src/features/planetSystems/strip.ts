@@ -5,7 +5,8 @@ import { CellGrid } from '../../sim/neighbors'
 import { isForming } from './forming'
 import { active, captureHost, isLost, outermostOrbit, planetsOf, recordOf, setRecord } from './record'
 import { release } from './release'
-import { HOST_KINDS, MASSIVE_KINDS, type Source } from './types'
+import { BIN_S } from '../../systems/bombardment'
+import { HOST_KINDS, MASSIVE_KINDS, SHOWER_COOLDOWN_BINS, SHOWER_RANGE, type Source, type SystemRecord } from './types'
 
 const PLANET_X_MAX = 0.25 * Math.pow(2.2, 7)
 
@@ -20,6 +21,14 @@ function passerCutoff(region: Region, host: number, passer: number, distance: nu
 }
 
 let stripScratch = new Int32Array(64)
+
+/* A massive neighbour inside the shower range stirs the comets of this bin; a cooldown of a few bins keeps a dense core from running away. */
+function markShower(region: Region, record: SystemRecord): void {
+  const bin = Math.floor(region.time / BIN_S)
+  if (record.showerBin === undefined || bin - record.showerBin >= SHOWER_COOLDOWN_BINS) {
+    record.showerBin = bin
+  }
+}
 
 export const stripSystem: System = {
   id: 'planetSystems.strip',
@@ -48,6 +57,7 @@ export const stripSystem: System = {
       }
       let cutoff = Infinity
       let passer = -1
+      let nearest = Infinity
       const cx = cells.colOf(bodies.x[h])
       const cy = cells.rowOf(bodies.y[h])
       let count = 0
@@ -82,11 +92,15 @@ export const stripSystem: System = {
         if (d > reach) {
           continue
         }
+        nearest = Math.min(nearest, d)
         const c = passerCutoff(region, h, j, d)
         if (c < cutoff) {
           cutoff = c
           passer = j
         }
+      }
+      if (nearest <= SHOWER_RANGE) {
+        markShower(region, record)
       }
       if (passer < 0 || STRIP.scale * outermostOrbit(region, record.sysId) <= cutoff) {
         continue

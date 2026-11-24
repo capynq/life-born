@@ -1,11 +1,13 @@
 import type { Region } from '../../engine/region'
 import { defineFeature, type Feature } from '../../engine/feature'
+import { bombardSystem } from './bombard'
 import { noteStarBorn } from './events'
 import { ledgerOf } from './record'
 import { stripSystem } from './strip'
 import { SYSTEM_COMPONENT } from './types'
 
-export { noteAbsorption, noteRemnantExplosion, noteStarBorn, noteStarDeath, noteStarStarMerger } from './events'
+export { noteAbsorption, noteImpact, noteRemnantExplosion, noteStarBorn, noteStarDeath, noteStarStarMerger } from './events'
+export type { ImpactHit } from './events'
 export { isForming } from './forming'
 export { formingBits, hideOrbits, retireSystem } from './neverFormed'
 export { captureHost, markScorched, recordOf } from './record'
@@ -19,7 +21,7 @@ export type { PlanetCounts, RetentionReport } from './report'
 export const planetSystemsFeature: Feature = defineFeature({
   id: 'planetSystems',
   components: [SYSTEM_COMPONENT],
-  systems: [stripSystem],
+  systems: [stripSystem, bombardSystem],
   init(region: Region): void {
     ledgerOf(region)
     region.events.on('starBorn', (event) => {

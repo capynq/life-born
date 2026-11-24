@@ -277,7 +277,7 @@ export function foldBins(row: HazardRow, bornAt: number, cursor: BombardCursor, 
 
 const effective = new WeakMap<SystemSpec, Map<number, SystemSpec>>()
 
-function patched(planet: PlanetSpec, traits: number): PlanetSpec {
+export function effectivePlanet(planet: PlanetSpec, traits: number): PlanetSpec {
   if (planet.index >= TRAIT_SLOTS || RESPONSE[planet.composition].target === false) {
     return planet
   }
@@ -301,7 +301,7 @@ export function effectiveSpec(spec: SystemSpec, traits: number): SystemSpec {
   }
   let hit = byTraits.get(traits)
   if (hit === undefined) {
-    hit = { designation: spec.designation, planets: spec.planets.map((planet) => patched(planet, traits)), belts: spec.belts }
+    hit = { designation: spec.designation, planets: spec.planets.map((planet) => effectivePlanet(planet, traits)), belts: spec.belts }
     byTraits.set(traits, hit)
   }
   return hit

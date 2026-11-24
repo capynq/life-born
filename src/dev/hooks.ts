@@ -78,7 +78,7 @@ export type DevHooks = {
   selfClose(): { kind: string; r: number; cx: number; cy: number; phase: number; jet: number; wind: number; holeBuilds: number; starBuilds: number } | null
   selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; name: string | null; zoom: number }
   selectBody(id: number, follow: boolean): boolean
-  bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; sysForming: number; z: number; sysBarren: number; age: number; rogueIdx: number; x: number; y: number; periodS: number; pulsar: boolean; lambda: number; jet: boolean }>
+  bodies(): Array<{ id: number; kind: number; flags: number; sysId: number; sysMask: number; sysCut: number; sysForming: number; z: number; sysBarren: number; sysTraits: number; sysHit: number; sysBornAt: number; age: number; rogueIdx: number; x: number; y: number; periodS: number; pulsar: boolean; lambda: number; jet: boolean }>
   habitableReadings(): { id: number; mass: number; age: number; pair: boolean; staticHabitable: number; agedHabitable: number; staticWorlds: number[]; agedWorlds: number[] }[]
   diveIn(): void
   cameraPose(id: number): { x: number; y: number; zoom: number; bodyX: number; bodyY: number; artScale: number; following: boolean; followsBody: boolean }
@@ -172,6 +172,9 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
           sysForming: frame.sysForming[i],
           z: frame.z[i],
           sysBarren: frame.sysBarren[i],
+          sysTraits: frame.sysTraits[i],
+          sysHit: frame.sysHit[i],
+          sysBornAt: frame.sysBornAt[i],
           age: frame.age[i],
           rogueIdx: frame.rogueIdx[i],
           x: frame.x[i],
