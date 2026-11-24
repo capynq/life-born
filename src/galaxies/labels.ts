@@ -9,6 +9,8 @@ export const LABEL_EDGE_MARGIN_PX = 40
 export const LABEL_FADE_CALLS = 24
 export const LABEL_GRACE_CALLS = 6
 export const LABEL_GAP_PX = 10
+/* A label sits this far from the core at most, as a share of the shorter view side: just above the tour's bracket, not out by a far star of a wide galaxy. */
+export const LABEL_REACH_MAX = 0.3
 export const LABEL_CLAMP_PX = 14
 const LABEL_MIN_ALPHA = 0.02
 const SLOT_ABOVE = 0
@@ -156,7 +158,7 @@ export function layoutGalaxyLabels(
     if (x < -margin || y < -margin || x > view.viewW * ART_SCALE + margin || y > view.viewH * ART_SCALE + margin) {
       continue
     }
-    const reach = radiusPx + LABEL_GAP_PX * ART_SCALE
+    const reach = Math.min(radiusPx, LABEL_REACH_MAX * Math.min(view.viewW, view.viewH) * ART_SCALE) + LABEL_GAP_PX * ART_SCALE
     let spot: Spot | null = null
     let slot = SLOT_ABOVE
     for (const candidate of slotOrder(previousSlots.get(g.uid))) {

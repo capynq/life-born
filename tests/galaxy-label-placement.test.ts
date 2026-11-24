@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { ART_SCALE } from '../src/config'
 import type { Galaxy } from '../src/galaxies/tracker'
-import { LABEL_BOX_PX, LABEL_CLAMP_PX, LABEL_GAP_PX, clampY, layoutGalaxyLabels, type LabelView } from '../src/galaxies/labels'
+import { LABEL_BOX_PX, LABEL_CLAMP_PX, LABEL_GAP_PX, LABEL_REACH_MAX, clampY, layoutGalaxyLabels, type LabelView } from '../src/galaxies/labels'
 
 const VIEW: LabelView = {
   zoom: 1,
@@ -39,6 +39,14 @@ describe('galaxy label placement', () => {
     const pad = LABEL_CLAMP_PX * ART_SCALE
     expect(label.y).toBeGreaterThanOrEqual(pad)
     expect(label.y).toBeLessThanOrEqual(VIEW.viewH * ART_SCALE - pad)
+  })
+
+  test('a wide galaxy keeps its label near the core, just above a bracket of at most 30% of the short side', () => {
+    const [label] = layoutGalaxyLabels([galaxy(3, 0, 0, 1000)], { ...VIEW, worldToScreenY: (wy) => wy + 300 }, [])
+    const anchorY = 300 * ART_SCALE
+    const reach = LABEL_REACH_MAX * Math.min(VIEW.viewW, VIEW.viewH) * ART_SCALE + LABEL_GAP_PX * ART_SCALE
+    expect(anchorY - label.y).toBeCloseTo(Math.min(reach, anchorY - LABEL_CLAMP_PX * ART_SCALE), 6)
+    expect(anchorY - label.y).toBeLessThanOrEqual(reach + 1e-9)
   })
 
   test('clampY keeps any height inside the view with the same pad', () => {
