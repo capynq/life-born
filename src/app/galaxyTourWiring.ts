@@ -9,7 +9,7 @@ import type { GalaxyWatch } from './galaxies'
 import type { CameraControl } from './cameraControl'
 import { GalaxyFinder, type AnchorOf } from './galaxyFinder'
 import { IdleTour, type TourTarget } from './idleTour'
-import { galaxyShot, TOUR_FALLBACK_ZOOM } from './tourShot'
+import { galaxyShot, TOUR_FALLBACK_ZOOM, typicalRadius } from './tourShot'
 import { pickStarStop, starStopHolds, starStopZoom } from './tourStars'
 import type { TourToastGate } from './tourToasts'
 import type { ToastSink } from '../ui/toastPolicy'
@@ -96,7 +96,10 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
       return frame === null || frame.epoch !== 'cosmos' ? null : pickStarStop(frame, galaxies.list.filter((g) => g.established !== false), seen, turn)
     },
     flyStar: (star) => {
-      cam.rideTo({ kind: 'star', id: star.starId }, starStopZoom(star.radius, camera.maxZoom), true)
+      const frame = client.latest
+      const home = galaxies.find(star.uid)
+      const typical = frame === null || home === undefined ? 0 : typicalRadius(frame, home.members)
+      cam.rideTo({ kind: 'star', id: star.starId }, starStopZoom(star.radius, typical, camera.maxZoom), true)
     },
     starAlive: (starId, stop) => {
       const frame = client.latest

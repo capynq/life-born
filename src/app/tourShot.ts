@@ -76,6 +76,18 @@ export function spreadOf(frame: ShotFrame, members: ReadonlySet<number>, cx: num
   return { reach: quantile(reach, TOUR_REACH_QUANTILE), wide: quantile(reach, WIDE_QUANTILE), typical: quantile(radii, 0.5), stars: reach.length }
 }
 
+/* The drawn size of a galaxy's typical star, per unit of zoom: the median radius of its stars. */
+export function typicalRadius(frame: Pick<ShotFrame, 'count' | 'kind' | 'id' | 'radius'>, members: ReadonlySet<number>): number {
+  const radii: number[] = []
+  for (let i = 0; i < frame.count; i++) {
+    if (frame.kind[i] === Kind.Star && members.has(frame.id[i])) {
+      radii.push(frame.radius[i])
+    }
+  }
+  radii.sort((a, b) => a - b)
+  return quantile(radii, 0.5)
+}
+
 /* A neighbour is cut when its stars cross the view's edge: some inside and some outside. */
 export function cutAt(n: Neighbour, zoom: number, view: ShotView): boolean {
   const hx = view.viewW / 2 / zoom

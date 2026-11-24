@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
-import { FRESH_REMNANT_S, pickStarStop, starStopHolds, starStopZoom, type StarFrame, type StarHome } from '../src/app/tourStars'
+import { FRESH_REMNANT_S, pickStarStop, STAR_STOP_NEIGHBOUR_PX, STAR_STOP_PX, starStopHolds, starStopZoom, type StarFrame, type StarHome } from '../src/app/tourStars'
 import { QUIET_NEUTRON_FLAG } from '../src/ui/describeKind'
 
 interface Row {
@@ -60,9 +60,11 @@ describe('the dying star a tour stop can visit', () => {
     expect(pickStarStop(frameOf(rows), homes, (key) => key === 'g1', 0)).toBeNull()
   })
 
-  test('the zoom lands the star at a set size and never past the camera maximum', () => {
-    expect(starStopZoom(2, 100)).toBeCloseTo(7)
-    expect(starStopZoom(0.001, 50)).toBe(50)
+  test('the zoom keeps the stars around the target small, the target within its size cap, and never passes the camera maximum', () => {
+    expect(starStopZoom(2, 2, 100)).toBeCloseTo(STAR_STOP_NEIGHBOUR_PX / 2)
+    expect(starStopZoom(20, 1, 100)).toBeCloseTo(STAR_STOP_PX / 20)
+    expect(starStopZoom(2, 0, 100)).toBeCloseTo(STAR_STOP_PX / 2)
+    expect(starStopZoom(0.001, 0.001, 50)).toBe(50)
   })
 })
 

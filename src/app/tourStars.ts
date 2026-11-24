@@ -5,7 +5,10 @@ import { indexOfId } from '../ui/selection'
 
 /* A remnant counts as fresh for this many game seconds after its body appears. */
 export const FRESH_REMNANT_S = 240
+/* The drawn radius a star stop's target never passes, in art pixels. */
 export const STAR_STOP_PX = 14
+/* A star stop zooms so the typical star around its target is drawn this many art pixels in radius: a little over a galaxy stop's TOUR_STAR_PX. A star is drawn no bigger than 5 px (a giant 10), so a smaller number is what keeps neighbours from all being capped discs while the target, a giant, still stands out. */
+export const STAR_STOP_NEIGHBOUR_PX = 3.5
 
 export type StarStopKind = 'giant' | 'whiteDwarf' | 'pulsar' | 'blackHole'
 
@@ -86,6 +89,7 @@ export function starStopHolds(frame: Pick<StarFrame, 'count' | 'id' | 'kind' | '
   return stop !== 'giant' || (frame.kind[i] === Kind.Star && (frame.flags[i] & Flag.Giant) !== 0)
 }
 
-export function starStopZoom(radius: number, maxZoom: number): number {
-  return Math.min(maxZoom, STAR_STOP_PX / Math.max(radius, 1e-6))
+export function starStopZoom(radius: number, typical: number, maxZoom: number): number {
+  const byNeighbours = typical > 0 ? STAR_STOP_NEIGHBOUR_PX / typical : Number.POSITIVE_INFINITY
+  return Math.min(maxZoom, byNeighbours, STAR_STOP_PX / Math.max(radius, 1e-6))
 }

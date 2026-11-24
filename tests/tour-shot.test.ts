@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
-import { clashAt, cutAt, galaxyShot, spreadOf, tourFrame, tourZoom, TOUR_BIG_RATIO, TOUR_FILL, TOUR_STAR_PX, TOUR_ZOOM_CEIL, TOUR_ZOOM_FLOOR, type ShotFrame, type ShotGalaxy, type ShotView } from '../src/app/tourShot'
+import { clashAt, cutAt, galaxyShot, spreadOf, tourFrame, typicalRadius, tourZoom, TOUR_BIG_RATIO, TOUR_FILL, TOUR_STAR_PX, TOUR_ZOOM_CEIL, TOUR_ZOOM_FLOOR, type ShotFrame, type ShotGalaxy, type ShotView } from '../src/app/tourShot'
 
 const view: ShotView = { viewW: 400, viewH: 200, minZoom: 0.01 }
 
@@ -125,6 +125,12 @@ describe('the tour zoom of a galaxy stop', () => {
     const mine = (f: ShotFrame): ShotGalaxy[] => [{ uid: 1, stars: 20, cx: 0, cy: 0, members: new Set(f.id as number[]) }]
     expect(galaxyShot(compact, mine(compact), 1, () => undefined, view)?.thin).toBe(true)
     expect(galaxyShot(wide, mine(wide), 1, () => undefined, view)?.thin).toBe(false)
+  })
+
+  test('the typical radius is the median of the galaxy\'s own stars', () => {
+    const f = frameOf([...ring(1, 0, 0, 5, 5, 2), ...ring(10, 0, 0, 5, 3, 9)])
+    expect(typicalRadius(f, new Set([1, 2, 3, 4, 5]))).toBe(2)
+    expect(typicalRadius(f, new Set([77]))).toBe(0)
   })
 
   test('no frame or no stars gives no zoom', () => {
