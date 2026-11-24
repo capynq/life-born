@@ -24,6 +24,7 @@ export interface GalaxySource {
   sysMask?: ArrayLike<number>
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
+  sysTraits?: ArrayLike<number>
   pairStage?: ArrayLike<number> | undefined
   pairMassA?: ArrayLike<number> | undefined
   pairMassB?: ArrayLike<number> | undefined

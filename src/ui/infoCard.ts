@@ -7,7 +7,7 @@ import type { PlanetPortrait } from './portrait'
 import type { PlanetStrip, StripSystem } from './planetStrip'
 import type { TipLayer } from './tooltip'
 import type { RenameCheck } from '../names/book'
-import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, RENAME_TIP, SAVE_TIP, UNSAVE_TIP, type CardDom } from './infoCardDom'
+import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, PLANET_IMPACT_ROW, RENAME_TIP, SAVE_TIP, UNSAVE_TIP, type CardDom } from './infoCardDom'
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
 
@@ -175,10 +175,11 @@ export class InfoCard {
     this.setMode('planet', 'star')
     this.showTitle(lines.title, lines.naming)
     setText(this.dom.backLink, `↑ ${backLabel}`)
-    const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host]
+    const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host, lines.impact ?? '']
     this.dom.planetRows.forEach((node, k) => {
       setText(node, values[k])
     })
+    this.dom.planetRows[PLANET_IMPACT_ROW].hidden = lines.impact === undefined
     this.setSiblings(system)
     this.setMoonList(moons)
     this.setStatus(following, false)

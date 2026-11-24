@@ -19,7 +19,8 @@ export const PORTRAIT_TIP = 'Frame this world (Enter)'
 export const SAVE_TIP = 'Save (B)'
 export const UNSAVE_TIP = 'Unsave (B)'
 
-const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host'] as const
+const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host', 'impact'] as const
+export const PLANET_IMPACT_ROW = PLANET_ROW_KEYS.indexOf('impact')
 const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark', 'hole', 'planets', 'age'] as const
 const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
 const HALO_TITLE = 'Stars, dead stars and black holes that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'

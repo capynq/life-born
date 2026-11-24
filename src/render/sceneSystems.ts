@@ -1,6 +1,6 @@
 import { namedVisible } from '../names/namedSystem'
 import { ACCRETION } from '../config'
-import { hostsSystem, systemReachWorld, visibleSpec, type SystemSpec } from '../systems'
+import { effectiveSpec, hostsSystem, systemReachWorld, visibleSpec, type SystemSpec } from '../systems'
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { ageHost, habitabilityLight, hostTimeOf } from '../systems/habitability'
 import { drawSystemFront, placeLabels, type SystemAnchor, type SystemLabel, type SystemVisibility } from './planets'
@@ -47,7 +47,7 @@ export function collectSystems(
     }
     const id = view.id ? view.id[i] : i
     const sysId = view.sysId !== undefined && view.sysId[i] >= 0 ? view.sysId[i] : id
-    const full = resolveSystem(sysId)
+    const full = effectiveSpec(resolveSystem(sysId), view.sysTraits ? view.sysTraits[i] : 0)
     const forming = view.sysForming ? view.sysForming[i] : 0
     const spec = visibleSpec(full, view.sysMask ? view.sysMask[i] : 0, view.sysCut ? view.sysCut[i] : 0, undefined, forming)
     const starId = view.id ? view.id[i] : i

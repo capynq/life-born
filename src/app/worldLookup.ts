@@ -7,12 +7,13 @@ import { ageHost, habitabilityLight, hostTimeOf, type AgedHost } from '../system
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'
-import { conceivedPlanets, drawnOffsetInto, findRogue, hostForming, hostSystemId, planetStateFor, readSlot, slotStatus, starSystemSeed, systemOfStar, type SlotReading, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
+import { conceivedPlanets, drawnOffsetInto, effectiveSpec, findRogue, hostBornAt, hostForming, hostHit, hostSystemId, hostTraits, planetStateFor, readSlot, slotStatus, starSystemSeed, systemOfStar, type SlotReading, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
 import { lightMassAt, pairAt } from '../systems/pairDisplay'
 import type { SystemSpec } from '../systems/types'
 import { kindName, namedHoverText } from '../ui/describe'
 import { lostSlotStatus, type StripSystem } from '../ui/planetStrip'
 import { formingNote, systemHistory } from '../ui/systemHistory'
+import { impactNote } from '../ui/impactNotes'
 import type { RogueCauses } from '../ui/rogueCauses'
 import { indexOfId } from '../ui/selection'
 import { hoverTextOf } from '../ui/tooltip'
@@ -58,11 +59,16 @@ export class WorldLookup {
     return index < 0 || !frame ? bodyId : hostSystemId(frame, index)
   }
 
-  readonly hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => this.d.naming.hostSpecOf(sysId, bodyId)
+  /* The named system as impacts left it: every classification reader takes its planets from here (or from the scene's own effectiveSpec), so a flipped world reads the same everywhere. */
+  readonly hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => {
+    const frame = this.d.client.latest
+    const at = frame && bodyId !== undefined ? indexOfId(frame.id, frame.count, bodyId) : -1
+    return effectiveSpec(this.d.naming.hostSpecOf(sysId, bodyId), frame && at >= 0 ? hostTraits(frame, at) : 0)
+  }
 
   readonly systemAround = (starId: number): SystemSpec => this.hostSpecOf(this.systemIdOfBody(starId), starId)
 
-  readonly hostAt = (frame: FrameData, index: number): SystemSpec => this.hostSpecOf(hostSystemId(frame, index), frame.id[index])
+  readonly hostAt = (frame: FrameData, index: number): SystemSpec => effectiveSpec(this.d.naming.hostSpecOf(hostSystemId(frame, index), frame.id[index]), hostTraits(frame, index))
 
   readonly slotAt = (frame: FrameData, hostIndex: number, planetIndex: number): SlotReading => readSlot(frame, hostIndex, this.hostAt(frame, hostIndex), planetIndex)
 
@@ -89,6 +95,12 @@ export class WorldLookup {
 
   readonly worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, this.hostLightOf(frame, index))
 
+  /* What impacts did to this world, from how its effective spec differs from the one the generator made; undefined when nothing visible changed. */
+  readonly impactNoteOf = (planet: PlanetSpec, frame: FrameData, index: number, sysId: number): string | undefined => {
+    const base = systemOfStar(this.d.seed, sysId).planets.find((p) => p.index === planet.index)
+    return base === undefined ? undefined : impactNote(base, planet, this.worldStateOf(base, frame, index).cls, this.worldStateOf(planet, frame, index).cls)
+  }
+
   readonly siblingStrip = (frame: FrameData, index: number, spec: SystemSpec, sysId: number, mask: number, cut: number, current?: number, savedOf?: (sysId: number, planetIndex: number) => boolean): StripSystem => {
     const forming = hostForming(frame, index)
     const host = forming === 0 ? spec : { ...spec, planets: conceivedPlanets(spec.planets, forming) }
@@ -111,11 +123,14 @@ export class WorldLookup {
     if (current !== undefined) {
       strip.current = forming === 0 ? current : host.planets.findIndex((p) => p.index === current)
     }
+    const changed = hostTraits(frame, index) === 0 ? [] : host.planets.map((p) => this.impactNoteOf(p, frame, index, sysId))
     if (forming !== 0) {
-      strip.notes = host.planets.map((p) => formingNote(this.d.seed, sysId, p, frame.age[index]))
+      strip.notes = host.planets.map((p, k) => (conditions[k] === 'forming' ? formingNote(this.d.seed, sysId, p, frame.age[index]) : (changed[k] ?? '')))
+    } else if (changed.some((note) => note !== undefined)) {
+      strip.notes = changed.map((note) => note ?? '')
     }
     const lost = conditions.filter((condition) => condition === 'stripped' || condition === 'engulfed').length
-    strip.history = systemHistory({ worldSeed: this.d.seed, sysId, planets: host.planets, lost })
+    strip.history = systemHistory({ worldSeed: this.d.seed, sysId, planets: host.planets, lost, impacts: { time: frame.time, bornAt: hostBornAt(frame, index), hit: hostHit(frame, index) } })
     return strip
   }
 

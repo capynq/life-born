@@ -13,6 +13,9 @@ export interface BodyView {
   sysMask?: ArrayLike<number>
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
+  sysTraits?: ArrayLike<number>
+  sysHit?: ArrayLike<number>
+  sysBornAt?: ArrayLike<number>
   pairStage?: ArrayLike<number>
   pairMassA?: ArrayLike<number>
   pairMassB?: ArrayLike<number>

@@ -377,7 +377,8 @@ export class PlanetStrip {
     if (status === 'forming') {
       return `${this.planets[index].name} · ${this.notes[index] ?? FORMING_PHRASE}`
     }
-    return `${slotTooltip(this.planets[index].name, this.states[index], status)}${kept}`
+    const impact = this.notes[index] === undefined || this.notes[index] === '' ? '' : ` · ${this.notes[index]}`
+    return `${slotTooltip(this.planets[index].name, this.states[index], status)}${impact}${kept}`
   }
 
   private refresh(index: number): void {

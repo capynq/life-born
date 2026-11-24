@@ -108,7 +108,7 @@ export class CardPhase {
           c.focusFact = moonFact(moonLines)
           card.showMoon(moonLines, selection.following, planet.name, moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), planet, planetInfo, selector.planet.moon))
         } else {
-          const planetLines = planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass)
+          const planetLines = planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
           planetLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: null })
           c.focusFact = planetFact(planetLines)
           card.showPlanet(

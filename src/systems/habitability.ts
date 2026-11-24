@@ -1,5 +1,6 @@
 import { STELLAR } from '../config'
 import { Flag, Kind } from '../sim/bodies'
+import { effectiveSpec } from './bombardment'
 import { lightOfLum, planetStateFor } from './classify'
 import { slotStatus } from './lost'
 import { equivalentMass, pairKeepsPlanet, type PairDisplay } from './pairDisplay'
@@ -127,6 +128,6 @@ export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 
   return { planets, habitable: worlds.length, bestIndex: worlds.length > 0 ? worlds[0].index : -1, worlds: worlds.map((w) => w.index) }
 }
 
-export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null, forming = 0): SystemSummary {
-  return summarizeSystem(specFor(worldSeed, sysId), mass, mask, cut, pair, forming)
+export function summarizeStar(worldSeed: number, sysId: number, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null, forming = 0, traits = 0): SystemSummary {
+  return summarizeSystem(effectiveSpec(specFor(worldSeed, sysId), traits), mass, mask, cut, pair, forming)
 }

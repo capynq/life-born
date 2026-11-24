@@ -24,6 +24,7 @@ export class PortraitSurface {
   private seed = 0
   private cls: PlanetClass | null = null
   private wet = false
+  private bare = false
   private moonKey = ''
   private ringKey = '-'
   private ringX = Number.NaN
@@ -92,7 +93,7 @@ export class PortraitSurface {
     const code = lookCode(look)
     const lock = lockFor(planet, look)
     const ringChanged = this.ringChanged(planet, cls)
-    if (this.surface !== null && seed === this.seed && cls === this.cls && planet.wet === this.wet && this.moonKey === '' && !ringChanged) {
+    if (this.surface !== null && seed === this.seed && cls === this.cls && planet.wet === this.wet && (planet.bare === true) === this.bare && this.moonKey === '' && !ringChanged) {
       if (bucket !== this.bucket || tilt !== this.tiltValue || seasonBucket(season) !== this.phase || code !== this.lookKey || lock !== this.lockNow) {
         this.lockNow = lock
         this.period = dayLength(planet, seed, lock)
@@ -111,6 +112,7 @@ export class PortraitSurface {
     this.seed = seed
     this.cls = cls
     this.wet = planet.wet
+    this.bare = planet.bare === true
     this.moonKey = ''
     this.lockNow = lock
     this.period = dayLength(planet, seed, lock)

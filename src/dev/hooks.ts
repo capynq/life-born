@@ -14,13 +14,14 @@ import { morphLabel } from '../galaxies/morphology'
 import type { Galaxy } from '../galaxies/tracker'
 import type { HaloRow } from '../galaxies/haloRows'
 import { galaxyRowsOf, type GalaxyRow as GalaxyRecordRow } from '../features/galaxyRecords/frame'
-import { hostCut, hostForming, hostMask, hostSystemId, readSlot, type PlanetState } from '../systems'
+import { effectiveSpec, hostCut, hostForming, hostHit, hostMask, hostSystemId, hostTraits, readSlot, type PlanetState } from '../systems'
 import { systemOfStar } from '../systems/seed'
 import { rotationNow } from '../systems/spin'
 import { pairAt } from '../systems/pairDisplay'
 import type { PlanetSpec, SystemSpec } from '../systems/types'
 import { galaxyRow, fieldShare, frameReadout, hudLinesOf, type CameraReadout, type FrameReadout, type GalaxyRow, type HoleFacts } from '../ui/devReadouts'
 import { indexOfId } from '../ui/selection'
+import { impactNote } from '../ui/impactNotes'
 import { requireElement } from '../ui/dom'
 import type { FrameData } from '../worker/protocol'
 import type { DevPorts } from '../app/ports'
@@ -61,6 +62,8 @@ export interface PickedBody {
   planet: number | null
   moon: number | null
 }
+
+const STRUCK_RECENT_S = 40
 
 export type DevHooks = {
   finale(): FinaleReadout
@@ -237,7 +240,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         const forming = hostForming(frame, i)
         const mass = frame.mass[i]
         const pair = pairAt(extras.seed, frame, i, id)
-        const spec = systemOfStar(extras.seed, sysId)
+        const spec = effectiveSpec(systemOfStar(extras.seed, sysId), hostTraits(frame, i))
         const still = summarizeSystem(spec, mass, mask, cut, pair, forming)
         const aged = ageHost(mass, pair, hostTimeOf(frame, i))
         const now = summarizeSystem(spec, aged.mass, mask, cut, aged.pair, forming)
@@ -404,12 +407,21 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       }
       const pick = (): { index: number; planet: number } | null => {
         for (const c of want === undefined ? candidates.slice(0, 20) : candidates) {
-          const host = systemOfStar(extras.seed, hostSystemId(frame, c.index))
+          const host = effectiveSpec(systemOfStar(extras.seed, hostSystemId(frame, c.index)), hostTraits(frame, c.index))
           const k = moon
             ? host.planets.findIndex((p) => p.moons.length > 0)
             : host.planets.findIndex((p, planetIndex) => {
                 if (readSlot(frame, c.index, host, planetIndex).state !== 'present') {
                   return false
+                }
+                if (want === 'impacted' || want === 'oceans') {
+                  const was = systemOfStar(extras.seed, hostSystemId(frame, c.index)).planets[planetIndex]
+                  const note = impactNote(was, p, extras.worldState(was, frame, c.index).cls, extras.worldState(p, frame, c.index).cls)
+                  return note !== undefined && (want === 'impacted' || note.startsWith('oceans'))
+                }
+                if (want === 'struck') {
+                  const last = hostHit(frame, c.index)
+                  return last > 0 && (last & 7) === planetIndex && frame.time - Math.floor(last / 16) < STRUCK_RECENT_S
                 }
                 const st = extras.worldState(p, frame, c.index)
                 return want === undefined ? isHabitable(st) : want === 'locked' ? isHabitable(st) && st.lock === 'locked' : st.cls === want

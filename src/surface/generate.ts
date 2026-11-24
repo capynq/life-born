@@ -26,6 +26,7 @@ const WATER_TEMPERATE: Recipe = { mode: 'water', seaLo: 0.55, seaHi: 0.7, relief
 const DESERT: Recipe = { mode: 'desert', seaLo: 0, seaHi: 0.06, relief: 1, capLat: Infinity, atmosphere: false }
 const BARREN: Recipe = { mode: 'barren', seaLo: 0, seaHi: 0, relief: 1.1, capLat: Infinity, atmosphere: false }
 const BARREN_CRATERS = 70
+const BARE_CRATERS = 120
 const CRATER_MIN_CELLS = 1.2
 const CRATER_MAX_CELLS = 5
 
@@ -275,7 +276,7 @@ export function buildSurface(planet: PlanetSpec, kind: PlanetClass, seed: number
   if (cls === 'gas-giant' || cls === 'ice-giant' || cls === 'greenhouse') {
     surface = buildGiant(cls, seed, MAP_COLS, MAP_ROWS)
   } else if (cls === 'barren') {
-    surface = craterField(buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS), seed, BARREN_CRATERS)
+    surface = craterField(buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS), seed, planet.bare === true ? BARE_CRATERS : BARREN_CRATERS)
   } else {
     surface = buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS)
   }
@@ -284,7 +285,7 @@ export function buildSurface(planet: PlanetSpec, kind: PlanetClass, seed: number
 
 export function generateSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {
   const ring = ringSpecFor(planet, cls)
-  const key = `${seed >>> 0}|${cls}|${planet.wet ? 1 : 0}|${ringKeyOf(ring)}`
+  const key = `${seed >>> 0}|${cls}|${planet.wet ? 1 : 0}|${planet.bare === true ? 1 : 0}|${ringKeyOf(ring)}`
   const hit = cache.get(key)
   if (hit !== undefined) {
     cache.delete(key)

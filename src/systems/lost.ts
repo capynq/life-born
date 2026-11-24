@@ -12,6 +12,9 @@ export interface HostColumns {
   sysMask?: ArrayLike<number>
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
+  sysTraits?: ArrayLike<number>
+  sysHit?: ArrayLike<number>
+  sysBornAt?: ArrayLike<number>
 }
 
 const MASK_BITS = 32
@@ -35,6 +38,19 @@ export function hostCut(columns: HostColumns, index: number): number {
 
 export function hostForming(columns: HostColumns, index: number): number {
   return columns.sysForming === undefined ? 0 : columns.sysForming[index]
+}
+
+/* The impact traits of a host's slots (see bombardment.ts), 0 for a column that is absent. */
+export function hostTraits(columns: HostColumns, index: number): number {
+  return columns.sysTraits === undefined ? 0 : columns.sysTraits[index]
+}
+
+export function hostHit(columns: HostColumns, index: number): number {
+  return columns.sysHit === undefined ? 0 : columns.sysHit[index]
+}
+
+export function hostBornAt(columns: HostColumns, index: number): number {
+  return columns.sysBornAt === undefined ? -1 : columns.sysBornAt[index]
 }
 
 export function lostCause(planet: PlanetSpec, mask: number, cut: number): LostCause | null {

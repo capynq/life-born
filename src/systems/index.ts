@@ -13,5 +13,6 @@ export { isPresent, readSlot, type SlotFrame, type SlotReading, type SlotState }
 export { cardSystem, countPlanets, countMoons, countPlanetsAndMoons, countRogues, findRogue, hostIsStar, type PlanetCounts } from './host'
 export { systemReachWorld, SYSTEM_REACH_BOUND_WORLD } from './reach'
 export { engulfX, giantEngulfX } from './engulf'
+export { effectiveSpec } from './bombardment'
 export { formsAt, isGiant, FORMATION_MAX, GIANT_WINDOW, NEVER_SHIFT, ROCKY_WINDOW } from './formation'
-export { conceivedPlanets, formedPlanets, formingCount, hostForming, hostsSystem, hostSystemId, hostMask, hostCut, lostCause, presentPlanets, slotStatus, visibleSpec, type HostColumns, type LostCause, type SlotCondition } from './lost'
+export { conceivedPlanets, formedPlanets, formingCount, hostBornAt, hostForming, hostHit, hostTraits, hostsSystem, hostSystemId, hostMask, hostCut, lostCause, presentPlanets, slotStatus, visibleSpec, type HostColumns, type LostCause, type SlotCondition } from './lost'

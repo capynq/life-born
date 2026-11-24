@@ -76,6 +76,7 @@ export interface PlanetCardLines {
   zone: string
   moons: string
   host: string
+  impact?: string
 }
 
 export interface MoonCardLines {
@@ -132,6 +133,7 @@ export function planetCardLines(
   hostName: string,
   light?: Pick<StarLight, 'hzInnerAU'>,
   starGameMass: number = GAME_MASS_PER_SUN,
+  impact?: string,
 ): PlanetCardLines {
   return {
     title: p.name,
@@ -144,6 +146,7 @@ export function planetCardLines(
     zone: zoneLabel(st, light),
     moons: `MOONS ${p.moons.length}`,
     host: `ORBITS ${hostName}`,
+    ...(impact === undefined ? {} : { impact: impact.toUpperCase() }),
   }
 }
 

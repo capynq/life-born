@@ -204,7 +204,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const selection = new Selection()
   const overlayPrefs = new OverlayPrefs(storage)
   const habitability = new HabitabilityCache(
-    (_id, mass, sysId, mask, cut, pair, forming) => summarizeStar(params.seed, sysId, mass, mask, cut, pair, forming),
+    (_id, mass, sysId, mask, cut, pair, forming, traits) => summarizeStar(params.seed, sysId, mass, mask, cut, pair, forming, traits),
     (frame, index) => pairAt(params.seed, frame, index, frame.id[index]),
   )
   const worldCandidates: WorldCandidate[] = []
