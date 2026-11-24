@@ -266,6 +266,19 @@ export interface ToastSink {
   push(messages: readonly Message[], onClick?: () => void): void
   log(messages: readonly Message[]): void
   hint(text: string): void
+  releaseHeld?(): void
+}
+
+export interface HeldToast {
+  message: Message
+  onClick: (() => void) | undefined
+}
+
+/* While a gate is closed, a toast about a place out of view does not show; a first among them is kept (a few, newest) for `releaseHeld`, anything else is dropped. */
+export interface ToastGate {
+  holds(message: Message): boolean
+  keep(held: HeldToast): void
+  take(): HeldToast[]
 }
 
 export const FIRST_GAP_MS = 3500
@@ -276,7 +289,7 @@ export interface ToastTiming {
 }
 
 /* Two firsts that land in one frame show a few seconds apart; saved-body toasts are never held. */
-export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean, focus?: (target: FocusTarget) => void, timing: ToastTiming = {}): ToastSink {
+export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean, focus?: (target: FocusTarget) => void, timing: ToastTiming = {}, gate?: ToastGate): ToastSink {
   const pacer = new ToastPacer()
   const clicks = new Map<Message, (() => void) | undefined>()
   const show = (messages: readonly Message[], onClick?: () => void): void => {
@@ -303,6 +316,25 @@ export function observedToasts(display: ToastDisplay, observe: (message: Message
     timing.later,
     FIRST_GAP_MS,
   )
+  const present = (messages: readonly Message[], onClick?: () => void): void => {
+    const shown = pacer.admit(messages).filter((message) => {
+      if (gate === undefined || !gate.holds(message)) {
+        return true
+      }
+      if (firstToast(message)) {
+        gate.keep({ message, onClick })
+      }
+      return false
+    })
+    show(
+      shown.filter((message) => !firstToast(message)),
+      onClick,
+    )
+    for (const message of shown.filter(firstToast)) {
+      clicks.set(message, onClick)
+      gap.push([message])
+    }
+  }
   return {
     push(messages, onClick) {
       for (const message of messages) {
@@ -311,14 +343,14 @@ export function observedToasts(display: ToastDisplay, observe: (message: Message
       if (logOpen()) {
         return
       }
-      const shown = pacer.admit(messages)
-      show(
-        shown.filter((message) => !firstToast(message)),
-        onClick,
-      )
-      for (const message of shown.filter(firstToast)) {
-        clicks.set(message, onClick)
-        gap.push([message])
+      present(messages, onClick)
+    },
+    releaseHeld() {
+      if (gate === undefined || logOpen()) {
+        return
+      }
+      for (const held of gate.take()) {
+        present([held.message], held.onClick)
       }
     },
     log(messages) {

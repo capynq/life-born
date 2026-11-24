@@ -11,6 +11,8 @@ import { GalaxyFinder, type AnchorOf } from './galaxyFinder'
 import { IdleTour, type TourTarget } from './idleTour'
 import { galaxyShot, TOUR_FALLBACK_ZOOM } from './tourShot'
 import { pickStarStop, starStopZoom } from './tourStars'
+import type { TourToastGate } from './tourToasts'
+import type { ToastSink } from '../ui/toastPolicy'
 import { indexOfId } from '../ui/selection'
 import { starsInView, TOUR_MIN_STARS_IN_VIEW } from './tourFraming'
 import type { NextWorld } from './nextWorld'
@@ -21,6 +23,8 @@ import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 
 export interface GalaxyTourPorts {
+  gate: TourToastGate
+  toasts: Pick<ToastSink, 'releaseHeld'>
   ui: HTMLElement
   tips: TipLayer
   storage: KeyValueStorage
@@ -76,6 +80,10 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     galaxyWatch,
     holdHint: (on) => {
       p.hints.hold(on)
+      p.gate.active = on
+      if (!on) {
+        p.toasts.releaseHeld?.()
+      }
     },
     worlds: false,
     tourWorld: () => nextWorld.tour(),

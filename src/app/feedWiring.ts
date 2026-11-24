@@ -5,7 +5,7 @@ import { noSubject } from '../ui/feedTypes'
 import { RecordIntake } from './recordIntake'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { Message } from '../ui/messages'
-import { OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, type ToastDisplay, type ToastSink } from '../ui/toastPolicy'
+import { OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, type ToastDisplay, type ToastGate, type ToastSink } from '../ui/toastPolicy'
 import type { FeedRecord } from '../worker/feed'
 import type { FeedWiringPort } from './ports'
 
@@ -18,6 +18,7 @@ export interface FeedWiringDeps {
   isBookmarked: (id: number) => boolean
   isPlanetSaved?: (sysId: number, planet: number) => boolean
   followBookmarks?: (batch: readonly FeedRecord[]) => void
+  gate?: ToastGate
 }
 
 export class FeedWiring {
@@ -41,6 +42,8 @@ export class FeedWiring {
       (target) => {
         port.focus(target)
       },
+      undefined,
+      deps.gate,
     )
     this.feed = new EventFeed(deps.ui, deps.storage, deps.world, (entry) => {
       port.focus(entry)

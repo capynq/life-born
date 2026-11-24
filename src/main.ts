@@ -69,6 +69,7 @@ import { FeedFocus } from './app/feedFocus'
 import { CloseUp } from './app/closeUp'
 import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
+import { TourToastGate } from './app/tourToasts'
 
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 
@@ -230,7 +231,8 @@ function start(plan: BootPlan, env: StartEnv): void {
   const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId), slotOfStar: (starId, index) => lookup.slotOfStar(starId, index) } })
   const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null), (id) => lookup.systemIdOfBody(id))
   savedBook.importState(plan.kind === 'resume' ? plan.record.page.saved : undefined)
-  const feedWiring = new FeedWiring({ ui, storage, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.heirOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
+  const tourGate = new TourToastGate(camera, client)
+  const feedWiring = new FeedWiring({ gate: tourGate, ui, storage, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.heirOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
   const feed = feedWiring.feed
   const toasts = feedWiring.toasts
   const lateStory = new LateStory({ log: feed.log, toasts, cards: titleCard, restored: plan.kind === 'resume' ? plan.record.page.lateStory : undefined })
@@ -303,7 +305,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const ended = createEndedStar({ camera, cam, closeUp, selection, selector, names, galaxyWatch, galaxies, input: inputClock })
   const nextWorld = new NextWorld({ client, camera, habitability, toasts, selector, lookup, cam, closeUp, now })
-  const galaxyTour = wireGalaxyTour({ ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), client, lookup, hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
+  const galaxyTour = wireGalaxyTour({ gate: tourGate, toasts, ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), client, lookup, hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
   const feedFocus = new FeedFocus({ feedWorld, names, selector, lookup, cam })
   const settingsUi = new SettingsUi({
     ui,
