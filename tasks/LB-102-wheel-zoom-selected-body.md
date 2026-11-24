@@ -2,14 +2,14 @@
 id: LB-102
 title: Wheel zoom stays on the selected body
 kind: bug
-status: next
+status: done
 priority: P0
 size: M
 area: [camera, ui]
 depends: []
 owner:
 created: 2026-11-24
-done:
+done: 2026-11-25 d94c952
 ---
 ## Why
 
@@ -22,3 +22,4 @@ The selected body stays within 2 px of its screen point on every wheel tick from
 ## Notes
 
 - CloseUp.zoomBy enters the lock in grow() and then anchorOnScreen anchors on the viewport centre while the camera is still on the star; below Z0 with the star followed the pointer anchor fights the follow (src/app/closeUp.ts 375-431, cameraControl.ts 278-306, ui/selection.ts 3-13).
+- 2026-11-25 landed (d94c952): root cause reproduced by clicks (seed 1): below Z0 the camera stayed on the followed star while the planet slid away (up to 158 px per tick), then at Z0 the lock anchored on the viewport centre and a flight ran star to planet. Fix: a wheel-in with a selected planet or moon hands the follow to it through enterLock; the anchor is the body's live screen position; FollowCentre.keepOffset holds it under the cursor while wheel ticks arrive, then the follow centres it over 0.6 s. A pointed star still wins. Probe: sync error 0.1-0.9 px (base 50-158), no flights, no off-screen ticks; tests/wheel-zoom-target.test.ts. Full 2,625 / 3 / 0; trace identical.

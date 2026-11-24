@@ -10,18 +10,15 @@ _None._
 
 _None._
 
-## Next (12)
+## Next (9)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
-| [LB-102](LB-102-wheel-zoom-selected-body.md) | Wheel zoom stays on the selected body | P0 | M | camera, ui | - |
 | [LB-6](LB-6-physics-repin-batch.md) | Physics batch: galaxy A, B, metals, real-time planets, bombardment | P1 | XL | sim, galaxies, planets, metals | [LB-61](LB-61-galaxy-a-becomes-the-default.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-63](LB-63-metals-emergent-enrichment-per-gas-parcel-and-star.md), [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-66](LB-66-body-cap-about-6-000.md), [LB-22](LB-22-mass-labels-follow-sim.md) |
 | [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-85](LB-85-planet-looks-and-variety.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-66](LB-66-body-cap-about-6-000.md) |
 | [LB-8](LB-8-tier-1-powers.md) | Tier-1 powers: deliver a comet, shield from impacts, nudge climate | P1 | M | powers, ui | [LB-7](LB-7-life.md) |
 | [LB-9](LB-9-civilisations.md) | Civilisations: globe growth, turning points, trade and endings | P1 | XL | civs, economy, ui, sim | [LB-7](LB-7-life.md), [LB-29](LB-29-trade-scope-probe.md), [LB-5](LB-5-clock-machinery.md) |
 | [LB-66](LB-66-body-cap-about-6-000.md) | Body cap about 6,000 | P1 | M | sim, perf | [LB-28](LB-28-speed-dense-cores-late.md) |
-| [LB-103](LB-103-one-look-black-holes.md) | Black holes keep one look from map to close-up | P1 | L | render | - |
-| [LB-104](LB-104-bright-background-star.md) | Bright star in the background of a system view | P1 | S | render | - |
 | [LB-106](LB-106-speed-lock-harness.md) | Short speed gates: lockstep from each arm's own marks | P1 | S | perf, tools | - |
 | [LB-10](LB-10-tier-2-and-3-powers.md) | Tier-2 and tier-3 powers: inspire, rings through moons, end a massive star | P2 | L | powers, sim, ui | [LB-9](LB-9-civilisations.md), [LB-22](LB-22-mass-labels-follow-sim.md) |
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
@@ -85,11 +82,14 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 45)
+## Done (last 25 of 48)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
+| [LB-102](LB-102-wheel-zoom-selected-body.md) | Wheel zoom stays on the selected body | P0 | M | camera, ui | - |
+| [LB-103](LB-103-one-look-black-holes.md) | Black holes keep one look from map to close-up | P1 | L | render | - |
 | [LB-105](LB-105-calm-cards.md) | Calm info cards: story first, stats behind More | P0 | M | ui | - |
+| [LB-104](LB-104-bright-background-star.md) | Bright star in the background of a system view | P1 | S | render | - |
 | [LB-65](LB-65-bombardment-and-planet-change.md) | Bombardment and planet change | P1 | L | planets, sim | [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md) |
 | [LB-100](LB-100-win-back-speed-after-rarer-star-collisions-and-pro.md) | Win back speed after rarer star collisions, and probe black-hole capture | P1 | M | sim, perf | - |
 | [LB-101](LB-101-rename-every-cosmic-body.md) | Rename every cosmic body | P1 | M | ui, names | - |
@@ -111,9 +111,6 @@ _None._
 | [LB-83](LB-83-one-clock-for-every-displayed-time.md) | One clock for every displayed time | P2 | S | ui, clock | - |
 | [LB-58](LB-58-story-rows-sort-by-announce-time-but-show-birth-ti.md) | Story rows sort by announce time but show birth time | P3 | S | ui, codex | - |
 | [LB-76](LB-76-pair-supernovae-and-binary-type-ia-skip-galaxy-a-s.md) | Pair supernovae and binary Type Ia skip galaxy A's escaping wind | P2 | S | sim, galaxies | - |
-| [LB-75](LB-75-pair-deaths-deposit-leftover-envelope-without-taki.md) | Pair deaths deposit leftover envelope without taking it off the pair body | P2 | S | sim, binaries | - |
-| [LB-60](LB-60-opening-a-universe-file-asks-with-a-browser-confir.md) | Opening a universe file asks with a browser confirm, not a game panel | P3 | S | ui, saves | - |
-| [LB-89](LB-89-galaxy-page-logic.md) | Galaxy page logic | P2 | M | galaxies, ui | - |
 
 ## Dropped (1)
 
