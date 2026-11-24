@@ -37,6 +37,8 @@ export interface PlanetSpec {
   massEarth: number
   radiusEarth: number
   wet: boolean
+  /* Set by the page from the impact traits: an atmosphere worn away by impacts, so the world reads as bare rock. */
+  bare?: boolean
   moons: MoonSpec[]
 }
 

@@ -69,7 +69,7 @@ function greenhouseShare(aAU: number, hzInnerAU: number): number {
   return t * t * (3 - 2 * t)
 }
 
-/* Giants, sub-Neptunes and hot Jupiters have no surface and keep their kind at any temperature. A wet world of half an Earth mass or more beyond the zone's cold edge keeps liquid water under its ice shell from its own heat: an icy ocean world. An icy world inside the zone's hot edge has lost its ice and reads like rock. */
+/* Giants, sub-Neptunes and hot Jupiters have no surface and keep their kind at any temperature. A world whose air impacts wore away is lava if hot, else barren. A wet world of half an Earth mass or more beyond the zone's cold edge keeps liquid water under its ice shell from its own heat: an icy ocean world. An icy world inside the zone's hot edge has lost its ice and reads like rock. */
 function classify(p: PlanetSpec, tempK: number, aAU: number, inZone: boolean, light: StarLight): PlanetClass {
   if (p.composition === 'gasGiant') {
     return 'gas-giant'
@@ -82,6 +82,9 @@ function classify(p: PlanetSpec, tempK: number, aAU: number, inZone: boolean, li
   }
   if (p.composition === 'subNeptune') {
     return 'sub-neptune'
+  }
+  if (p.bare === true) {
+    return tempK > LAVA_K ? 'lava' : 'barren'
   }
   const hzInnerAU = light.hzInnerAU
   const subsurfaceOcean = p.wet && p.massEarth >= ICY_OCEAN_MASS && aAU > light.hzOuterAU
