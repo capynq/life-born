@@ -2,8 +2,13 @@ import type { Bodies } from './bodies'
 import { cellsAcross, wrapDelta, wrapIndex, type Period } from './period'
 import { EMPTY, FORWARD_NEIGHBOURS, MIN_TABLE, cellHash, capacityFor, ensureFloat64, ensureInt32, overlaps, overlapsWrapped, within } from './spatialHashPrimitives'
 import { sortedPairs } from './spatialHashPairs'
+import { SWEEP_MAX_CELLS, sweepWrappedPairs } from './spatialHashSweep'
 
 export { overlaps, overlapsWrapped } from './spatialHashPrimitives'
+
+function wrapCell(k: number, n: number): number {
+  return k >= 0 && k < n ? k : wrapIndex(k, n)
+}
 
 export class SpatialHash {
   readonly inverse: number
@@ -62,11 +67,11 @@ export class SpatialHash {
   }
 
   private colOf(x: number): number {
-    return this.wrapN === 0 ? Math.floor(x * this.inverse) : wrapIndex(this.colRaw(x), this.wrapN)
+    return this.wrapN === 0 ? Math.floor(x * this.inverse) : wrapCell(this.colRaw(x), this.wrapN)
   }
 
   private rowOf(y: number): number {
-    return this.wrapN === 0 ? Math.floor(y * this.inverse) : wrapIndex(this.rowRaw(y), this.wrapN)
+    return this.wrapN === 0 ? Math.floor(y * this.inverse) : wrapCell(this.rowRaw(y), this.wrapN)
   }
 
   private meets(b: Bodies, i: number, j: number): boolean {
@@ -98,6 +103,14 @@ export class SpatialHash {
       }
     }
 
+    if (this.wrapN >= 3 && this.wrapN <= SWEEP_MAX_CELLS) {
+      sweepWrappedPairs(this, b, this.smalls, smallCount, this.cellX, this.cellY, this.wrapN, this.size)
+      if (bigCount > 0) {
+        this.buildTable(smallCount)
+        this.collectBigPairs(b, bigCount)
+      }
+      return sortedPairs(this)
+    }
     this.buildTable(smallCount)
     if (this.wrapN >= 3) {
       this.collectWrappedPairs(b)
@@ -357,7 +370,7 @@ export class SpatialHash {
     }
   }
 
-  private push(b: Bodies, i: number, j: number): void {
+  push(b: Bodies, i: number, j: number): void {
     if (this.pairCount === this.pairA.length) {
       const capacity = capacityFor(this.pairA.length, this.pairCount + 1)
       const nextA = new Uint32Array(capacity)
