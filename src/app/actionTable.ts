@@ -22,6 +22,7 @@ import type { CloseUp } from './closeUp'
 import type { EndedStar } from './endedStar'
 import type { NextWorld } from './nextWorld'
 import type { PageFlags } from './pageFlags'
+import { stepOutOfSystem } from './stepOut'
 import type { SelectionControl } from './selectionControl'
 import type { SettingsUi } from './settingsWiring'
 
@@ -181,7 +182,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       }
     },
     deselect: () => {
-      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system', systemStop: camera.inSystemRange() && !cam.returning() })) {
+      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
         case 'closeSettings':
           floating.close('settings')
           break
@@ -208,7 +209,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
           break
         case 'stepOut':
           closeUp.selectParentOfMoon()
-          cam.stepOut()
+          stepOutOfSystem(cam, selector)
           break
         case 'stopFollowing':
           cam.cancelMotion()

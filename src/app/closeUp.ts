@@ -16,6 +16,7 @@ import type { WorldLookup } from './worldLookup'
 import { CloseTargets } from './closeTargets'
 import { SelfClose } from './closeSelf'
 import { CloseScenes } from './closeScenes'
+import { reachedSystemStop } from './systemStop'
 
 /* What the close-up asks of the camera: start a flight, drop the current one, hold an unselected body in view, or take the dive and back-out steps of the path. */
 export interface FlightLink {
@@ -312,6 +313,12 @@ export class CloseUp {
     return b !== null && b.planetIndex === null && !this.self.hosts(b.starId)
   }
 
+  /* Esc and Backspace have no close-up to leave when the body's system stop is the stop the camera is at: that stop can lie past Z0 for a tight system. */
+  atSystemStop(): boolean {
+    const b = this.subject()
+    return b !== null && !this.leavesToMap() && reachedSystemStop(this.d.camera.zoom, this.systemZoomOf(b), this.glide.active)
+  }
+
   private systemZoomOf(b: CloseBody): number {
     const { camera, lookup } = this.d
     return b.planetIndex === null && !this.self.hosts(b.starId) ? camera.systemViewZoom() : camera.systemFrameZoom(lookup.systemAround(b.starId))
@@ -440,7 +447,7 @@ export class CloseUp {
 
   /* Backspace: from past Z0 the same step back as Esc, else the old back-out to the view before the last dive. */
   backOutStep(): void {
-    if (this.stop() === 'close' && this.subject() !== null) {
+    if (this.stop() === 'close' && this.subject() !== null && !this.atSystemStop()) {
       this.leave()
       return
     }
