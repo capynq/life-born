@@ -188,30 +188,30 @@ describe('card wording says what things are', () => {
       whiteDwarfs: 1,
       neutronStars: 0,
       blackHoles: 1,
-      labelSuns: 1,
+      galaxySuns: 1e8,
       planets: 0,
       habitable: 0,
       age: 0,
     })
     expect(one.members).toBe('1 STAR · 1 DEAD STAR · 1 BLACK HOLE')
-    expect(one.mass).toBe('STELLAR MASS ABOUT 1 SUN')
+    expect(one.mass).toBe('STELLAR MASS ABOUT 100 MILLION SUNS')
 
     const many = galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'GIANT ELLIPTICAL', {
       stars: 120,
       whiteDwarfs: 4,
       neutronStars: 1,
       blackHoles: 2,
-      labelSuns: 75,
+      galaxySuns: 7.5e9,
       planets: 30,
       habitable: 2,
       age: 300,
     })
     expect(many.members).toBe('120 STARS · 5 DEAD STARS · 2 BLACK HOLES')
-    expect(many.mass).toBe('STELLAR MASS ABOUT 75 SUNS')
+    expect(many.mass).toBe('STELLAR MASS ABOUT 7.5 BILLION SUNS')
   })
 
   test('the type line carries the label, and the gloss moves to a tip that claims only what is measured', () => {
-    const live = { stars: 2, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, labelSuns: 2, planets: 0, habitable: 0, age: 0 }
+    const live = { stars: 2, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, galaxySuns: 2, planets: 0, habitable: 0, age: 0 }
     const id = { name: 'Vorlor', tag: 'LBG-0042' }
     expect(galaxyCardLines(id, 'STANDARD DISC', live).type).toBe('TYPE STANDARD DISC')
     expect(galaxyCardLines(id, 'STANDARD DISC', live).typeTip).toBe('A flat disc, most of its stars turning the same way')

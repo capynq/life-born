@@ -5,6 +5,7 @@ import { ageAt, formatYears, formatYearsShort, yearsOf, type CosmicClock } from 
 import type { ChronicleEntry, ChronicleView } from '../galaxies/chronicle'
 import { say } from './messages'
 import { formatCount } from './describeFormat'
+import { sunsWords } from './massScale'
 import type { CardNaming } from './describeKind'
 
 export const SPARK_W = 64
@@ -71,16 +72,15 @@ function countOf(value: number, word: string): string {
   return `${formatCount(value)} ${value === 1 ? word : `${word}S`}`
 }
 
-/* A galaxy's mass is the sum of its bodies' readings on the one scale; the sim's own ratios (dark halo, hole share) stay on game mass. */
-function sunsPhrase(labelSuns: number): string {
-  const suns = Math.round(labelSuns)
-  return `${formatCount(suns)} ${suns === 1 ? 'SUN' : 'SUNS'}`
+/* Galaxy scale: the measured sum, each light counting for about 100 million stars and a central hole at its own scale; the sim's own ratios (dark halo, hole share) stay on game mass. */
+function sunsPhrase(galaxySuns: number): string {
+  return `${sunsWords(Math.round(galaxySuns))} SUNS`
 }
 
 export function galaxyCardLines(
   identity: { name: string; tag: string },
   morph: string,
-  live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'labelSuns' | 'planets' | 'habitable' | 'age'>,
+  live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'galaxySuns' | 'planets' | 'habitable' | 'age'>,
   halo?: HaloFacts,
   hole?: CentralHoleFacts,
   outer?: number,
@@ -94,7 +94,7 @@ export function galaxyCardLines(
     type: `TYPE ${morph}${since}`,
     typeTip: gloss,
     members: `${countOf(live.stars, 'STAR')} · ${countOf(deadStars, 'DEAD STAR')} · ${countOf(live.blackHoles, 'BLACK HOLE')}`,
-    mass: `STELLAR MASS ABOUT ${sunsPhrase(live.labelSuns)}`,
+    mass: `STELLAR MASS ABOUT ${sunsPhrase(live.galaxySuns)}`,
     planets: `PLANETS ${formatCount(live.planets)}`,
     habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
     age: `AGE ${formatYears(yearsOf(live.age))}`,
@@ -103,7 +103,7 @@ export function galaxyCardLines(
     lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`
   }
   if (hole !== undefined && hole.stellarMass > 0) {
-    const share = `SUPERMASSIVE BLACK HOLE · ${Math.min(100, Math.round((100 * hole.mass) / hole.stellarMass))}% OF ITS STARS`
+    const share = `BLACK HOLE PULLS LIKE ${Math.min(100, Math.round((100 * hole.mass) / hole.stellarMass))}% OF ITS STARS`
     lines.hole = hole.full ? `${share} · ${FULL_NOTE}` : share
   }
   if (outer !== undefined) {

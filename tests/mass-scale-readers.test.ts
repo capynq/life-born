@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { HOLE_STATE } from '../src/features/smbh'
 import { LiveMeasure, emptyLive } from '../src/galaxies/measure'
 import { Kind } from '../src/sim/bodies'
 import { pairDisplayOf } from '../src/systems/pairDisplay'
@@ -6,6 +7,7 @@ import { cardLines, galaxyCardLines, pairCardLine, pairMassText } from '../src/u
 import { hoverTextOf } from '../src/ui/tooltip'
 import { starClassOf } from '../src/ui/starClass'
 import { STELLAR } from '../src/config'
+import { centralHoleSuns, holeSuns } from '../src/ui/massScale'
 import { allocateFrame } from '../src/worker/frameData'
 
 const PAIR_BOTH_STARS = 1
@@ -35,29 +37,60 @@ describe('a pair reads each component on its own map, and the total is their sum
   })
 })
 
-describe('a galaxy sums its bodies on the one scale', () => {
-  test('a star, a white dwarf, a neutron star and a hole add up their own readings', () => {
+describe('a galaxy reads at galaxy scale: each light counts for 100 million stars', () => {
+  function measured(holeState: number) {
     const frame = allocateFrame(8)
     const bodies: [number, number][] = [
       [Kind.Star, 12],
       [Kind.WhiteDwarf, 4.2],
       [Kind.NeutronStar, 4.2],
-      [Kind.BlackHole, 7],
+      [Kind.BlackHole, 1000],
     ]
     bodies.forEach(([kind, mass], i) => {
       frame.id[i] = i + 1
       frame.kind[i] = kind
       frame.mass[i] = mass
     })
+    frame.holeState[3] = holeState
     frame.count = bodies.length
-    const live = new LiveMeasure(1).measure(frame as never, new Set([1, 2, 3, 4]), emptyLive())
-    expect(live?.labelSuns).toBeCloseTo(1 + 1.4 + 1.4 + 5, 5)
-    expect(live?.stellarMass).toBeCloseTo(12 + 4.2 + 4.2 + 7, 5)
+    return new LiveMeasure(1).measure(frame as never, new Set([1, 2, 3, 4]), emptyLive())
+  }
+
+  test('a stellar hole counts as a light, a central hole at its own scale', () => {
+    expect(measured(0)?.galaxySuns).toBeCloseTo(1e8 * (1 + 1.4 + 1.4 + holeSuns(1000)), -2)
+    expect(measured(HOLE_STATE.belowTarget)?.galaxySuns).toBeCloseTo(1e8 * (1 + 1.4 + 1.4) + centralHoleSuns(1000), -2)
+    expect(measured(0)?.stellarMass).toBeCloseTo(12 + 4.2 + 4.2 + 1000, 5)
   })
 
-  test('the card phrase rounds the sum', () => {
-    const live = { stars: 3, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, labelSuns: 1234.4, planets: 0, habitable: 0, age: 0 }
-    expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-1' }, 'STANDARD DISC', live).mass).toBe('STELLAR MASS ABOUT 1,234 SUNS')
+  test('the card phrase is in words', () => {
+    const live = (galaxySuns: number) => ({ stars: 3, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, galaxySuns, planets: 0, habitable: 0, age: 0 })
+    const rows: [number, string][] = [
+      [7e9, 'STELLAR MASS ABOUT 7 BILLION SUNS'],
+      [7.24e9, 'STELLAR MASS ABOUT 7.2 BILLION SUNS'],
+      [1e8, 'STELLAR MASS ABOUT 100 MILLION SUNS'],
+      [4.2e11, 'STELLAR MASS ABOUT 420 BILLION SUNS'],
+      [999.6e9, 'STELLAR MASS ABOUT 1 TRILLION SUNS'],
+      [2.5e12, 'STELLAR MASS ABOUT 2.5 TRILLION SUNS'],
+      [5e5, 'STELLAR MASS ABOUT 500,000 SUNS'],
+    ]
+    for (const [suns, text] of rows) {
+      expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-1' }, 'STANDARD DISC', live(suns)).mass).toBe(text)
+    }
+  })
+
+  test('the hole line pulls like a share of its stars, from the sim ratio, and keeps the feeding-limit note', () => {
+    const live = { stars: 3, whiteDwarfs: 0, neutronStars: 0, blackHoles: 1, galaxySuns: 1e9, planets: 0, habitable: 0, age: 0 }
+    expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-1' }, 'STANDARD DISC', live, undefined, { mass: 150, stellarMass: 1500, full: true }).hole).toBe('BLACK HOLE PULLS LIKE 10% OF ITS STARS · AT ITS FEEDING LIMIT')
+  })
+})
+
+describe('a central hole reads in millions of suns at every reader', () => {
+  test('the card and the hover take the central flag', () => {
+    expect(cardLines(Kind.BlackHole, 150, 0, 0, 0, undefined, { central: true }).mass).toBe('MASS 4 MILLION SUN')
+    expect(cardLines(Kind.BlackHole, 1000, 0, 0, 0, undefined, { central: true }).mass).toBe('MASS 27 MILLION SUN')
+    expect(cardLines(Kind.BlackHole, 150).mass).toBe('MASS 52 SUN')
+    expect(hoverTextOf(Kind.BlackHole, 150, 0, 0, null, true)).toBe('BLACK HOLE · 4 MILLION SUN')
+    expect(hoverTextOf(Kind.BlackHole, 150)).toBe('BLACK HOLE · 52 SUN')
   })
 })
 

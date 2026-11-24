@@ -28,6 +28,7 @@ export interface GalaxySource {
   pairMassA?: ArrayLike<number> | undefined
   pairMassB?: ArrayLike<number> | undefined
   pairSep?: ArrayLike<number> | undefined
+  holeState?: ArrayLike<number> | undefined
   period?: number
   originX?: number
   originY?: number

@@ -3,7 +3,7 @@ import { galaxyCardLines } from '../src/ui/describe'
 import { effectsFor, EFFECT_TIMINGS } from '../src/render/effects'
 import type { SimEvent } from '../src/engine/events'
 
-const LIVE = { stars: 120, whiteDwarfs: 4, neutronStars: 1, blackHoles: 2, labelSuns: 75, planets: 30, habitable: 2, age: 300 }
+const LIVE = { stars: 120, whiteDwarfs: 4, neutronStars: 1, blackHoles: 2, galaxySuns: 75, planets: 30, habitable: 2, age: 300 }
 const IDENTITY = { name: 'Vorlor', tag: 'LBG-0042' }
 
 describe('galaxy card halo lines', () => {
@@ -16,19 +16,19 @@ describe('galaxy card halo lines', () => {
   test('the dark halo reads as a multiple of its stars and the hole share is capped at 100%', () => {
     const lines = galaxyCardLines(IDENTITY, 'ELLIPTICAL', LIVE, { mass: 6000, stellarMass: 800 }, { mass: 2400, stellarMass: 800, full: false })
     expect(lines.dark).toBe('DARK HALO 7.5× ITS STARS')
-    expect(lines.hole).toBe('SUPERMASSIVE BLACK HOLE · 100% OF ITS STARS')
-    expect(galaxyCardLines(IDENTITY, 'ELLIPTICAL', LIVE, undefined, { mass: 400, stellarMass: 800, full: false }).hole).toBe('SUPERMASSIVE BLACK HOLE · 50% OF ITS STARS')
+    expect(lines.hole).toBe('BLACK HOLE PULLS LIKE 100% OF ITS STARS')
+    expect(galaxyCardLines(IDENTITY, 'ELLIPTICAL', LIVE, undefined, { mass: 400, stellarMass: 800, full: false }).hole).toBe('BLACK HOLE PULLS LIKE 50% OF ITS STARS')
   })
 
   test('a central hole shows with halos off, since it needs no halo row', () => {
     const lines = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, { mass: 150, stellarMass: 800, full: false })
     expect(lines.dark).toBeUndefined()
-    expect(lines.hole).toBe('SUPERMASSIVE BLACK HOLE · 19% OF ITS STARS')
+    expect(lines.hole).toBe('BLACK HOLE PULLS LIKE 19% OF ITS STARS')
   })
 
   test('a full hole adds a note that winds push gas out', () => {
     const lines = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, { mass: 150, stellarMass: 800, full: true })
-    expect(lines.hole).toBe('SUPERMASSIVE BLACK HOLE · 19% OF ITS STARS · AT ITS FEEDING LIMIT')
+    expect(lines.hole).toBe('BLACK HOLE PULLS LIKE 19% OF ITS STARS · AT ITS FEEDING LIMIT')
   })
 
   test('a halo with no central hole shows the dark line and no hole line', () => {

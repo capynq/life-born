@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
-import { GALAXY_A, STAR_FORMATION, STELLAR } from '../src/config'
+import { GALAXY_A, SMBH, STAR_FORMATION, STELLAR } from '../src/config'
 import { Kind } from '../src/sim/bodies'
 import { GAME_MASS_PER_SUN } from '../src/systems/star'
 import {
+  CENTRAL_FLOOR_SUNS,
   HOLE_MIN_SUNS,
+  LIGHT_STARS,
   NS_MAX_SUNS,
   NS_MIN_SUNS,
   SUPERNOVA_SUNS,
@@ -12,7 +14,9 @@ import {
   WD_MIN_SUNS,
   holeSuns,
   massSuns,
+  centralHoleSuns,
   massSunsText,
+  sunsWords,
   neutronStarSuns,
   starSuns,
   whiteDwarfSuns,
@@ -86,5 +90,36 @@ describe('remnants read their own realistic ranges', () => {
     expect(massSuns(Kind.BlackHole, 21)).toBe(holeSuns(21))
     expect(massSunsText(Kind.WhiteDwarf, 1.75)).toBe('0.60')
     expect(massSunsText(Kind.Star, STELLAR.wdMax)).toBe('8.0')
+  })
+})
+
+describe('galaxy scale and central holes', () => {
+  test('a light stands for 100 million stars; a central hole is proportional to game mass, the floor reading 4 million', () => {
+    expect(LIGHT_STARS).toBe(1e8)
+    const rows: { game: number; suns: number }[] = [
+      { game: SMBH.floorMass, suns: CENTRAL_FLOOR_SUNS },
+      { game: 300, suns: 2 * CENTRAL_FLOOR_SUNS },
+      { game: 1000, suns: (1000 / SMBH.floorMass) * CENTRAL_FLOOR_SUNS },
+    ]
+    for (const row of rows) {
+      expect(centralHoleSuns(row.game)).toBeCloseTo(row.suns, 3)
+    }
+  })
+
+  test('big counts in words', () => {
+    const rows: [number, string][] = [
+      [999_999, '999,999'],
+      [1e6, '1 MILLION'],
+      [4e6, '4 MILLION'],
+      [26_666_667, '27 MILLION'],
+      [1e9, '1 BILLION'],
+      [7.24e9, '7.2 BILLION'],
+      [999.6e6, '1 BILLION'],
+      [4.2e11, '420 BILLION'],
+      [1.2e12, '1.2 TRILLION'],
+    ]
+    for (const [suns, words] of rows) {
+      expect(sunsWords(suns)).toBe(words)
+    }
   })
 })
