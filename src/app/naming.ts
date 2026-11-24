@@ -15,7 +15,8 @@ import type { KeyValueStorage } from '../ui/onboarding'
 import { storyMessages } from '../ui/toastPolicy'
 import type { NamingPort } from './ports'
 import { BodyRenamer, type BodyRename } from './bodyRenamer'
-import { subjectKey, type RenameSubject } from './renameSubject'
+import { savedRefOf, subjectKey, type RenameSubject } from './renameSubject'
+import { say } from '../ui/messages'
 
 const NAME_HINT_KEY = 'lifeborn.nameHint'
 const NAME_HINT_MS = 5000
@@ -91,6 +92,7 @@ export class Naming {
       const done = this.bodies.rename(subject, text)
       if (done.ok) {
         saveSavedNames(this.kv, this.key, this.book.savedNames())
+        this.saveNamed(subject, done)
       }
       return done
     }
@@ -107,6 +109,14 @@ export class Naming {
       }
     }
     return result
+  }
+
+  /* Naming a planet, moon or rogue planet saves it the first time, as naming a star does. */
+  private saveNamed(subject: RenameSubject, done: BodyRename & { ok: true }): void {
+    const ref = done.restored ? null : savedRefOf(subject)
+    if (ref !== null && this.port.saveOnce(ref)) {
+      this.port.toast([say('starAdopted', done.name)])
+    }
   }
 
   /* What the player named: a star, or the white dwarf, pulsar, neutron star or black hole it is now. */

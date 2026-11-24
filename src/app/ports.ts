@@ -1,6 +1,7 @@
 import type { FinalePort } from './finaleController'
 import type { GalaxyNames } from './bodyRenamer'
 import type { RenameSubject } from './renameSubject'
+import type { SavedRef } from '../save/format'
 import type { ProbeStats } from '../render/followProbe'
 import type { BodyView } from '../render/view'
 import type { CameraReadout } from '../ui/devReadouts'
@@ -93,6 +94,7 @@ export interface NamingPort {
   latest(): FrameData | null
   selected(): number | null
   subject(): RenameSubject | null
+  saveOnce(ref: SavedRef): boolean
   galaxies: GalaxyNames
   quiet(): boolean
   systemOf(bodyId: number): number

@@ -1,4 +1,5 @@
 import { Flag, Kind } from '../sim/bodies'
+import type { SavedRef } from '../save/format'
 import type { FrameData } from '../worker/protocol'
 import { rogueTitleOf } from '../ui/describeStar'
 import { indexOfId, type Selection } from '../ui/selection'
@@ -24,6 +25,18 @@ export function subjectKey(subject: RenameSubject): string {
       return `r${subject.sysId}.${subject.index}`
     case 'galaxy':
       return `g${subject.uid}`
+  }
+}
+
+/* The Saved entry a name earns, the same one the card's save button would make: a planet or moon by its host star, a rogue planet by its own body. Galaxies cannot be saved. */
+export function savedRefOf(subject: RenameSubject): SavedRef | null {
+  switch (subject.kind) {
+    case 'planet':
+      return subject.moon === null ? { kind: 'planet', id: subject.hostId, planet: subject.index } : { kind: 'moon', id: subject.hostId, planet: subject.index, moon: subject.moon }
+    case 'rogue':
+      return { kind: 'star', id: subject.hostId }
+    default:
+      return null
   }
 }
 

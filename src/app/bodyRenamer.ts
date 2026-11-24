@@ -7,7 +7,7 @@ import type { SystemSpec } from '../systems/types'
 import type { CardNaming } from '../ui/describeKind'
 import type { RenameSubject } from './renameSubject'
 
-export type BodyRename = { ok: true; restored: boolean } | { ok: false; reason: 'tooLong' | 'badChars' | 'taken' | 'noBody' }
+export type BodyRename = { ok: true; restored: boolean; name: string } | { ok: false; reason: 'tooLong' | 'badChars' | 'taken' | 'noBody' }
 
 export interface GalaxyNames {
   find(uid: number): { name: string; tag: string } | undefined
@@ -68,7 +68,7 @@ export class BodyRenamer {
       return { ok: false, reason: 'noBody' }
     }
     const result = this.d.book.renameBody(names.ref, text, names.generated, names.siblings)
-    return result.ok ? { ok: true, restored: result.restored } : result
+    return result.ok ? { ok: true, restored: result.restored, name: result.name } : result
   }
 
   private checkGalaxy(uid: number, text: string): RenameCheck {
@@ -94,7 +94,7 @@ export class BodyRenamer {
     if (!restored) {
       this.d.book.reserve(check.name)
     }
-    return { ok: true, restored }
+    return { ok: true, restored, name: restored ? auto : check.name }
   }
 
   /* The card asks every frame, so the last answer is kept while the system's names and the name book's version are the same. */

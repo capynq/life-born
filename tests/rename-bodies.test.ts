@@ -14,7 +14,7 @@ import { loadSavedNames, saveSavedNames, type NameStorage } from '../src/names/s
 import { Naming } from '../src/app/naming'
 import type { NamingPort } from '../src/app/ports'
 import type { RenameSubject } from '../src/app/renameSubject'
-import { SIM_FINGERPRINT, type SaveRecord } from '../src/save/format'
+import { SIM_FINGERPRINT, type SavedRef, type SaveRecord } from '../src/save/format'
 import { readUniverseFile, writeUniverseFile } from '../src/save/universeFile'
 import { systemOfStar } from '../src/systems/seed'
 import { rogueTitleOf } from '../src/ui/describeStar'
@@ -56,15 +56,26 @@ interface Fixture {
   storage: ReturnType<typeof memory>
   subject: { current: RenameSubject | null }
   galaxies: Map<number, { name: string; tag: string; auto: string }>
+  saved: SavedRef[]
+  toasts: string[]
 }
 
 function fixture(storage = memory(), resumed?: ConstructorParameters<typeof Naming>[3]): Fixture {
   const subject: Fixture['subject'] = { current: null }
+  const saved: SavedRef[] = []
+  const toasts: string[] = []
   const galaxies: Fixture['galaxies'] = new Map([[7, { name: 'Veralor', tag: 'LBG-0001', auto: 'Veralor' }], [8, { name: 'Imoken', tag: 'LBG-0002', auto: 'Imoken' }]])
   const port: NamingPort = {
     latest: () => null,
     selected: () => null,
     subject: () => subject.current,
+    saveOnce: (ref) => {
+      if (saved.some((r) => JSON.stringify(r) === JSON.stringify(ref))) {
+        return false
+      }
+      saved.push(ref)
+      return true
+    },
     galaxies: {
       find: (uid) => galaxies.get(uid),
       autoNameOf: (uid) => galaxies.get(uid)?.auto,
@@ -82,10 +93,12 @@ function fixture(storage = memory(), resumed?: ConstructorParameters<typeof Nami
     heartTitleOf: () => null,
     massOf: () => undefined,
     pushStory: () => undefined,
-    toast: () => undefined,
+    toast: (messages) => {
+      toasts.push(...messages.map((m) => m.text))
+    },
     hint: () => undefined,
   }
-  return { naming: new Naming(SEED, storage, KEY, resumed, port), storage, subject, galaxies }
+  return { naming: new Naming(SEED, storage, KEY, resumed, port), storage, subject, galaxies, saved, toasts }
 }
 
 describe('naming a planet or moon', () => {
@@ -99,11 +112,41 @@ describe('naming a planet or moon', () => {
     const before = f.naming.hostSpecOf(sysId, host).planets[planet]
     f.subject.current = planetSubject
     expect(f.naming.namingOfSubject(planetSubject)).toMatchObject({ name: before.name, generated: before.name, editable: true, tag: '' })
-    expect(f.naming.rename('Harbour')).toEqual({ ok: true, restored: false })
+    expect(f.naming.rename('Harbour')).toMatchObject({ ok: true, restored: false })
     const after = f.naming.hostSpecOf(sysId, host).planets[planet]
     expect(after.name).toBe('Harbour')
     expect(after.moons[moon].name.startsWith('Harbour ')).toBe(true)
     expect(f.naming.namingOfSubject(planetSubject)).toMatchObject({ name: 'Harbour', generated: before.name })
+  })
+
+  test('the first name saves a planet, a moon or a rogue planet, with the star toast, and a second name does not save again', () => {
+    const f = fixture()
+    f.subject.current = planetSubject
+    f.naming.rename('Harbour')
+    expect(f.saved).toEqual([{ kind: 'planet', id: host, planet }])
+    expect(f.toasts).toEqual(['Harbour is saved · Y opens Saved'])
+    f.naming.rename('Haven')
+    expect(f.saved).toHaveLength(1)
+    expect(f.toasts).toHaveLength(1)
+    f.subject.current = moonSubject
+    f.naming.rename('Lantern')
+    expect(f.saved[1]).toEqual({ kind: 'moon', id: host, planet, moon })
+    f.subject.current = { kind: 'rogue', sysId, hostId: 9000, index: 1, title: rogueTitleOf('Origin', 1) }
+    f.naming.rename('Wanderer')
+    expect(f.saved[2]).toEqual({ kind: 'star', id: 9000 })
+    expect(f.toasts[2]).toBe('Wanderer is saved · Y opens Saved')
+    f.naming.rename('')
+    expect(f.toasts).toHaveLength(3)
+  })
+
+  test('a refused name saves nothing, and neither does naming a galaxy', () => {
+    const f = fixture()
+    f.subject.current = planetSubject
+    f.naming.rename('x'.repeat(21))
+    f.subject.current = { kind: 'galaxy', uid: 7 }
+    f.naming.rename('Home Cluster')
+    expect(f.saved).toEqual([])
+    expect(f.toasts).toEqual([])
   })
 
   test('a moon can be named on its own, and an empty name gives the generated one back', () => {
@@ -113,7 +156,7 @@ describe('naming a planet or moon', () => {
     expect(f.naming.rename('Lantern')).toMatchObject({ ok: true })
     expect(f.naming.hostSpecOf(sysId, host).planets[planet].moons[moon].name).toBe('Lantern')
     expect(f.naming.hostSpecOf(sysId, host).planets[planet].name).not.toBe('Lantern')
-    expect(f.naming.rename('')).toEqual({ ok: true, restored: true })
+    expect(f.naming.rename('')).toMatchObject({ ok: true, restored: true })
     expect(f.naming.hostSpecOf(sysId, host).planets[planet].moons[moon].name).toBe(generated)
   })
 
@@ -169,7 +212,7 @@ describe('naming a planet or moon', () => {
     f.subject.current = rogue
     expect(f.naming.namingOfSubject(rogue)).toMatchObject({ name: 'Harbour', generated: title })
     expect(f.naming.rogueTitle(sysId, planet, title)).toBe('Harbour')
-    expect(f.naming.rename('')).toEqual({ ok: true, restored: true })
+    expect(f.naming.rename('')).toMatchObject({ ok: true, restored: true })
     expect(f.naming.rogueTitle(sysId, planet, title)).toBe(title)
   })
 
@@ -218,9 +261,9 @@ describe('naming a galaxy', () => {
     const subject: RenameSubject = { kind: 'galaxy', uid: 7 }
     f.subject.current = subject
     expect(f.naming.namingOfSubject(subject)).toMatchObject({ name: 'Veralor', tag: 'LBG-0001', generated: 'Veralor', editable: true })
-    expect(f.naming.rename('Home Cluster')).toEqual({ ok: true, restored: false })
+    expect(f.naming.rename('Home Cluster')).toMatchObject({ ok: true, restored: false })
     expect(f.naming.namingOfSubject(subject)).toMatchObject({ name: 'Home Cluster', generated: 'Veralor' })
-    expect(f.naming.rename('')).toEqual({ ok: true, restored: true })
+    expect(f.naming.rename('')).toMatchObject({ ok: true, restored: true })
     expect(f.galaxies.get(7)?.name).toBe('Veralor')
   })
 
