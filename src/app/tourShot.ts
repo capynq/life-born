@@ -17,8 +17,11 @@ export const TOUR_REACH_QUANTILE = 0.5
 export const TOUR_NEIGHBOUR_MIN_STARS = 12
 /* A galaxy whose stars (80% of them) cover less than this share of the shorter view side, even at its closest allowed zoom, is a blob in empty sky. */
 export const TOUR_THIN_FILL = 0.12
+/* A neighbour with this many times the stars of the target outweighs it: the stop then keeps it out of view altogether, zooming in rather than out, instead of fitting it whole. */
+export const TOUR_BIG_RATIO = 3
 const WIDE_QUANTILE = 0.8
 const NUDGES = [0.8, 1.3, 0.65, 1.6, 0.5, 0.4] as const
+const NUDGES_IN_FIRST = [1.3, 1.6, 0.8, 0.65, 0.5, 0.4] as const
 
 export interface ShotFrame extends FramingFrame {
   radius: ArrayLike<number>
@@ -35,6 +38,16 @@ export interface Neighbour {
   dx: number
   dy: number
   reach: number
+  /* Much bigger than the target (see TOUR_BIG_RATIO). */
+  big?: boolean
+}
+
+export interface ShotZoom {
+  zoom: number
+  /* A neighbour still crosses the view's edge at this zoom, or a much bigger one shows in the view at all. */
+  cut: boolean
+  /* A much bigger neighbour still shows in the view. */
+  crowded: boolean
 }
 
 export interface ShotView {
@@ -74,29 +87,47 @@ export function cutAt(n: Neighbour, zoom: number, view: ShotView): boolean {
   return touches && !whole
 }
 
+/* A much bigger neighbour clashes with the stop as soon as any of its stars show; a smaller one only when it is cut. */
+export function clashAt(n: Neighbour, zoom: number, view: ShotView): boolean {
+  if (n.big !== true) {
+    return cutAt(n, zoom, view)
+  }
+  return Math.abs(n.dx) - n.reach < view.viewW / 2 / zoom && Math.abs(n.dy) - n.reach < view.viewH / 2 / zoom
+}
+
 export function starZoomCap(spread: Spread): number {
   return spread.typical > 0 ? Math.min(TOUR_ZOOM_CEIL, TOUR_STAR_PX / spread.typical) : TOUR_ZOOM_CEIL
 }
 
-/* The zoom of a galaxy stop: its stars fill a quarter of the view, no closer than the star cap, nudged so that no bigger neighbour sits half in frame. */
-export function tourZoom(spread: Spread, neighbours: readonly Neighbour[], view: ShotView): number {
+/* The zoom of a galaxy stop: its stars fill a quarter of the view, no closer than the star cap and no wider than the floor, nudged so that no bigger neighbour sits half in frame. Beside a much bigger neighbour the nudges zoom in first, until it is out of the view. */
+export function tourFrame(spread: Spread, neighbours: readonly Neighbour[], view: ShotView): ShotZoom {
   const cap = Math.max(view.minZoom, starZoomCap(spread))
+  const lowest = Math.max(view.minZoom, TOUR_ZOOM_FLOOR)
   const viewMin = Math.min(view.viewW, view.viewH)
   const fit = spread.reach > 0 ? (TOUR_FILL * viewMin) / spread.reach : cap
-  const base = Math.min(cap, Math.max(view.minZoom, TOUR_ZOOM_FLOOR, fit))
-  if (!neighbours.some((n) => cutAt(n, base, view))) {
-    return base
+  const base = Math.min(cap, Math.max(lowest, fit))
+  const cuts = (zoom: number): Neighbour[] => neighbours.filter((n) => clashAt(n, zoom, view))
+  const summary = (zoom: number): ShotZoom => {
+    const cut = cuts(zoom)
+    return { zoom, cut: cut.length > 0, crowded: cut.some((n) => n.big === true) }
   }
-  for (const factor of NUDGES) {
+  if (cuts(base).length === 0) {
+    return summary(base)
+  }
+  for (const factor of neighbours.some((n) => n.big === true) ? NUDGES_IN_FIRST : NUDGES) {
     const zoom = base * factor
-    if (zoom > cap || zoom < view.minZoom) {
+    if (zoom > cap || zoom < lowest) {
       continue
     }
-    if (!neighbours.some((n) => cutAt(n, zoom, view))) {
-      return zoom
+    if (cuts(zoom).length === 0) {
+      return summary(zoom)
     }
   }
-  return base
+  return summary(base)
+}
+
+export function tourZoom(spread: Spread, neighbours: readonly Neighbour[], view: ShotView): number {
+  return tourFrame(spread, neighbours, view).zoom
 }
 
 export interface ShotGalaxy {
@@ -114,7 +145,7 @@ export interface Shot {
   thin: boolean
 }
 
-/* The zoom for flying to a galaxy and whether its stars would still be a thin blob there, or undefined when there is no frame or no star to measure. */
+/* The zoom for flying to a galaxy and whether it would be shown poorly there (its stars a thin blob, or a much bigger neighbour still cut by the view's edge), or undefined when there is no frame or no star to measure. */
 export function galaxyShot(frame: ShotFrame | null, galaxies: readonly ShotGalaxy[], uid: number, anchorOf: ShotAnchor, view: ShotView): Shot | undefined {
   const target = galaxies.find((g) => g.uid === uid)
   if (frame === null || target === undefined) {
@@ -133,8 +164,8 @@ export function galaxyShot(frame: ShotFrame | null, galaxies: readonly ShotGalax
     const there = anchorOf(g.uid) ?? { x: g.cx, y: g.cy }
     const dx = nearImage(there.x, at.x, frame.period) - at.x
     const dy = nearImage(there.y, at.y, frame.period) - at.y
-    neighbours.push({ dx, dy, reach: spreadOf(frame, g.members, there.x, there.y).reach * TOUR_EXTENT })
+    neighbours.push({ dx, dy, reach: spreadOf(frame, g.members, there.x, there.y).reach * TOUR_EXTENT, big: g.stars >= TOUR_BIG_RATIO * target.stars })
   }
-  const zoom = tourZoom(spread, neighbours, view)
-  return { zoom, thin: (spread.wide * zoom) / Math.min(view.viewW, view.viewH) < TOUR_THIN_FILL }
+  const { zoom, crowded } = tourFrame(spread, neighbours, view)
+  return { zoom, thin: crowded || (spread.wide * zoom) / Math.min(view.viewW, view.viewH) < TOUR_THIN_FILL }
 }

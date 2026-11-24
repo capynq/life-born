@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
-import { cutAt, galaxyShot, spreadOf, tourZoom, TOUR_FILL, TOUR_STAR_PX, TOUR_ZOOM_CEIL, TOUR_ZOOM_FLOOR, type ShotFrame, type ShotGalaxy, type ShotView } from '../src/app/tourShot'
+import { clashAt, cutAt, galaxyShot, spreadOf, tourFrame, tourZoom, TOUR_BIG_RATIO, TOUR_FILL, TOUR_STAR_PX, TOUR_ZOOM_CEIL, TOUR_ZOOM_FLOOR, type ShotFrame, type ShotGalaxy, type ShotView } from '../src/app/tourShot'
 
 const view: ShotView = { viewW: 400, viewH: 200, minZoom: 0.01 }
 
@@ -50,6 +50,13 @@ describe('the tour zoom of a galaxy stop', () => {
     expect(cutAt({ dx: 400, dy: 0, reach: 50 }, 1, view)).toBe(false)
   })
 
+  test('a much bigger neighbour clashes as soon as it shows, a smaller one only when cut', () => {
+    const whole = { dx: 100, dy: 0, reach: 50 }
+    expect(clashAt(whole, 1, view)).toBe(false)
+    expect(clashAt({ ...whole, big: true }, 1, view)).toBe(true)
+    expect(clashAt({ dx: 400, dy: 0, reach: 50, big: true }, 1, view)).toBe(false)
+  })
+
   test('a bigger neighbour cut by the edge makes the zoom step away until it is whole or gone', () => {
     const f = frameOf(ring(1, 0, 0, 100, 30))
     const spread = spreadOf(f, new Set(f.id as number[]), 0, 0)
@@ -59,6 +66,42 @@ describe('the tour zoom of a galaxy stop', () => {
     const zoom = tourZoom(spread, [neighbour], view)
     expect(zoom).not.toBe(alone)
     expect(cutAt(neighbour, zoom, view)).toBe(false)
+  })
+
+  test('a nudge never takes the zoom under the floor', () => {
+    const f = frameOf(ring(1, 0, 0, 5000, 30))
+    const spread = spreadOf(f, new Set(f.id as number[]), 0, 0)
+    const neighbour = { dx: view.viewW / 2 / TOUR_ZOOM_FLOOR, dy: 0, reach: 60 }
+    expect(cutAt(neighbour, TOUR_ZOOM_FLOOR, view)).toBe(true)
+    const shot = tourFrame(spread, [neighbour], view)
+    expect(shot.zoom).toBeGreaterThanOrEqual(TOUR_ZOOM_FLOOR)
+    expect(shot.cut).toBe(false)
+  })
+
+  test('beside a much bigger neighbour the zoom steps in before it steps out', () => {
+    const f = frameOf(ring(1, 0, 0, 100, 30, 0.4))
+    const spread = spreadOf(f, new Set(f.id as number[]), 0, 0)
+    const alone = tourZoom(spread, [], view)
+    const cutNeighbour = { dx: view.viewW / 2 / alone, dy: 0, reach: 60 }
+    const plain = tourFrame(spread, [cutNeighbour], view)
+    const big = tourFrame(spread, [{ ...cutNeighbour, big: true }], view)
+    expect(plain.zoom).toBeLessThan(alone)
+    expect(big.zoom).toBeGreaterThan(alone)
+    expect(big.cut).toBe(false)
+  })
+
+  test('a much bigger neighbour that no allowed zoom clears makes the stop crowded, and so thin', () => {
+    const own = ring(1, 0, 0, 100, 14)
+    const other = ring(100, 0, 0, 100, 14 * TOUR_BIG_RATIO)
+    const f = frameOf([...own, ...other])
+    const members = (stars: { id: number }[]): Set<number> => new Set(stars.map((s) => s.id))
+    const galaxies: ShotGalaxy[] = [
+      { uid: 1, stars: 14, cx: 0, cy: 0, members: members(own) },
+      { uid: 2, stars: 14 * TOUR_BIG_RATIO, cx: 0, cy: 0, members: members(other) },
+    ]
+    const wide: ShotView = { viewW: 400, viewH: 200, minZoom: 0.01 }
+    const shot = galaxyShot(f, galaxies, 1, (uid) => (uid === 2 ? { x: view.viewW / 2 / 0.2, y: 0 } : undefined), wide)
+    expect(shot?.thin).toBe(true)
   })
 
   test('galaxyShot measures the target and its bigger neighbours, across the periodic box', () => {
