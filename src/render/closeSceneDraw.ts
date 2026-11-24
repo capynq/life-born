@@ -34,6 +34,11 @@ export const SUN_PAIR_SPACING_PX = 6
 
 const SUN_COMPANION_SALT = 0x3b9a
 
+const SUN_DWARF_MIN_ALPHA = 0.5
+
+/* The host's own star is drawn on the map at its true place while that place is on screen, so its sky sun and its companion's wait for it to leave: they fade in over this many pixels of its approach to the screen edge. */
+const SUN_HANDOVER_PX = 40
+
 export const scratchLight: Light = { x: 0, y: 0 }
 
 /* What the host adds to every world's colours: its metals, its age, and the colour of its light. */
@@ -120,12 +125,24 @@ export function sunsFor(input: CloseInput, cx: number, cy: number, focusR: numbe
   ]
 }
 
+/* One host star on screen at any zoom: the share of the host's map star that is in view, 0 off screen, 1 once it is SUN_HANDOVER_PX inside the edge. */
+export function hostInViewShare(hostX: number, hostY: number, viewW: number, viewH: number): number {
+  const inside = Math.min(hostX, viewW - hostX, hostY, viewH - hostY)
+  const t = Math.min(1, Math.max(0, inside / SUN_HANDOVER_PX))
+  return t * t * (3 - 2 * t)
+}
+
 function drawCloseSun(fb: Framebuffer, sun: CloseSun): void {
+  const alpha = sun.alpha ?? 1
   if (sun.dwarf) {
-    drawWhiteDwarf(fb, sun.x, sun.y)
+    if (alpha >= SUN_DWARF_MIN_ALPHA) {
+      drawWhiteDwarf(fb, sun.x, sun.y)
+    }
     return
   }
-  drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, sun.time, sun.id, 1)
+  if (alpha > 0) {
+    drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, sun.time, sun.id, alpha, sun.mass, 1, alpha)
+  }
 }
 
 export function pushMoonActor(

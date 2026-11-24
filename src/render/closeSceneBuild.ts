@@ -4,7 +4,7 @@ import { type Offset } from '../systems'
 import { habitabilityOf } from '../systems/habitability'
 import { parentSkyInto, parentSkyRatio, moonAngleAt, isFrontPhase, lightTowardStarInto, moonWorldOrbit, planetOffsetInto, moonOffsetInto, moonSpecAsPlanet } from './closeFrame'
 import { CloseRigs } from './closeRigs'
-import { scratchLight, moonKey, planetKey, focusDrawOptions, sunsFor, pushMoonActor, lookOf, moonPrep } from './closeSceneDraw'
+import { scratchLight, moonKey, planetKey, focusDrawOptions, hostInViewShare, sunsFor, pushMoonActor, lookOf, moonPrep } from './closeSceneDraw'
 import { capDetail, pushNeighbours } from './closeNeighbours'
 import type { CloseActor, CloseRing, CloseScene, CloseInput } from './closeTypes'
 
@@ -80,6 +80,13 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   })
 
   const suns = sunsFor(input, cx, cy, focusR, focusLight, state.aAU)
+  closeScreenInto(scratchPoint, frame, 0, 0)
+  const hostShare = hostInViewShare(scratchPoint.x, scratchPoint.y, input.viewW, input.viewH)
+  if (hostShare > 0) {
+    for (const sun of suns) {
+      sun.alpha = 1 - hostShare
+    }
+  }
   if (moon === undefined) {
     planet.moons.forEach((m, j) => {
       moonOffsetInto(scratchOffset, spec, planetIndex, j, time)

@@ -43,6 +43,7 @@ export interface CloseSun {
   id: number
   time: number
   radius: number
+  alpha?: number
 }
 
 export interface CloseScene {
