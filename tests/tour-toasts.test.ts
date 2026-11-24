@@ -71,6 +71,47 @@ describe('toasts while the idle tour runs', () => {
     expect(r.gate.take().length).toBe(HELD_LIMIT)
   })
 
+  test('a saved-body toast out of view waits for the player and shows on release', () => {
+    const r = rig()
+    r.gate.active = true
+    r.sink.push([at(say('yourStarGiant', 'Your star swells'), 9000, 0), at(say('savedEvent', 'A saved event'), 9000, 0), at(say('savedWorldBack', 'Mira'), 9000, 0), at(say('starAdopted', 'Sol'), 9000, 0)])
+    expect(r.shown).toEqual([])
+    r.gate.active = false
+    r.sink.releaseHeld?.()
+    expect(r.shown).toEqual(['Your star swells', 'A saved event', 'Mira is back in the habitable zone', say('starAdopted', 'Sol').text])
+  })
+
+  test('a saved-body toast in view shows at once, and one out of view is held', () => {
+    const r = rig()
+    r.gate.active = true
+    r.sink.push([at(say('savedEvent', 'Near'), 10, 10)])
+    expect(r.shown).toEqual(['Near'])
+    r.sink.push([at(say('savedEvent', 'Far'), 9000, 0)])
+    expect(r.gate.take().length).toBe(1)
+  })
+
+  test('firsts do not push a saved-body toast out of a full list', () => {
+    const r = rig()
+    r.gate.active = true
+    r.sink.push([at(say('savedEvent', 'Mine'), 9000, 0)])
+    for (let k = 0; k < HELD_LIMIT + 3; k++) {
+      r.sink.push([at(say('starCollision'), 9000 + k, 0)])
+    }
+    const held = r.gate.take()
+    expect(held.length).toBe(HELD_LIMIT)
+    expect(held.some((h) => h.message.text === 'Mine')).toBe(true)
+    expect(held.filter((h) => h.message.key === 'starCollision').length).toBe(HELD_LIMIT - 1)
+  })
+
+  test('when the list is all saved, the oldest goes', () => {
+    const r = rig()
+    r.gate.active = true
+    for (let k = 0; k <= HELD_LIMIT; k++) {
+      r.sink.push([at(say('savedEvent', `s${k}`), 9000 + k, 0)])
+    }
+    expect(r.gate.take().map((h) => h.message.text)).toEqual(Array.from({ length: HELD_LIMIT }, (_, k) => `s${k + 1}`))
+  })
+
   test('the box wraps: a place across the period edge counts as in view', () => {
     const wrapped = new TourToastGate(camera, { latest: { period: 1000 } as never })
     wrapped.active = true

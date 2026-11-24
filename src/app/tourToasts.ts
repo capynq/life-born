@@ -1,14 +1,15 @@
 import type { Camera } from '../render/camera'
 import { nearImage } from '../render/period'
 import type { Message } from '../ui/messages'
+import { savedToast } from '../ui/toastKeep'
 import type { HeldToast, ToastGate } from '../ui/toastPolicy'
 import type { SimClient } from '../worker/client'
 
-export const HELD_LIMIT = 3
+export const HELD_LIMIT = 5
 
 export type GateCamera = Pick<Camera, 'x' | 'y' | 'viewW' | 'viewH' | 'worldToScreenX' | 'worldToScreenY'>
 
-/* While the idle tour runs, a toast about a place off the screen waits (firsts, a few) or is dropped; one with no place, or about what is in view, shows as usual. */
+/* While the idle tour runs, a toast about a place off the screen waits (a first or a saved-body toast, a few) or is dropped; one with no place, or about what is in view, shows as usual. */
 export class TourToastGate implements ToastGate {
   private on = false
   private held: HeldToast[] = []
@@ -47,7 +48,8 @@ export class TourToastGate implements ToastGate {
   keep(held: HeldToast): void {
     this.held.push(held)
     if (this.held.length > HELD_LIMIT) {
-      this.held.shift()
+      const firstOnly = this.held.findIndex((h) => !savedToast(h.message))
+      this.held.splice(firstOnly < 0 ? 0 : firstOnly, 1)
     }
   }
 

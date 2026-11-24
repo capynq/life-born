@@ -274,7 +274,7 @@ export interface HeldToast {
   onClick: (() => void) | undefined
 }
 
-/* While a gate is closed, a toast about a place out of view does not show; a first among them is kept (a few, newest) for `releaseHeld`, anything else is dropped. */
+/* While a gate is closed, a toast about a place out of view does not show; a first or a saved-body toast among them is kept (a few, newest, saved ones first) for `releaseHeld`, anything else is dropped. */
 export interface ToastGate {
   holds(message: Message): boolean
   keep(held: HeldToast): void
@@ -288,7 +288,7 @@ export interface ToastTiming {
   later?: (run: () => void, ms: number) => Cancel
 }
 
-/* Two firsts that land in one frame show a few seconds apart; saved-body toasts are never held. */
+/* Two firsts that land in one frame show a few seconds apart; saved-body toasts show at once, but wait with the firsts while a gate holds them back. */
 export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean, focus?: (target: FocusTarget) => void, timing: ToastTiming = {}, gate?: ToastGate): ToastSink {
   const pacer = new ToastPacer()
   const clicks = new Map<Message, (() => void) | undefined>()
@@ -321,9 +321,7 @@ export function observedToasts(display: ToastDisplay, observe: (message: Message
       if (gate === undefined || !gate.holds(message)) {
         return true
       }
-      if (firstToast(message)) {
-        gate.keep({ message, onClick })
-      }
+      gate.keep({ message, onClick })
       return false
     })
     show(
