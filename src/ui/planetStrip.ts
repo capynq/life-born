@@ -12,6 +12,7 @@ import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { isHabitable } from '../systems/habitability'
 import { planetClassLabel, planetLetter } from './describe'
 import { element, setText } from './dom'
+import { iconSvg } from './icons'
 import { FORMING_PHRASE, LOSS_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
 
@@ -53,6 +54,7 @@ export interface StripSystem {
   current?: number
   moons?: boolean
   tips?: readonly string[]
+  saved?: readonly boolean[]
 }
 
 const SLOT_STYLE: Record<SlotStatus, SlotStyle> = {
@@ -224,6 +226,7 @@ export class PlanetStrip {
   private states: readonly PlanetState[] = []
   private notes: readonly string[] = []
   private tips: readonly string[] = []
+  private saved: readonly boolean[] = []
   private moons = false
   private key = Number.NaN
   private starSeed = 0
@@ -268,6 +271,7 @@ export class PlanetStrip {
     this.states = system.states
     this.notes = system.notes ?? []
     this.tips = system.tips ?? []
+    this.saved = system.saved ?? []
     this.moons = system.moons === true
     setText(this.history, system.history ?? '')
     this.history.hidden = system.history === undefined
@@ -315,7 +319,9 @@ export class PlanetStrip {
     canvas.className = 'strip-canvas'
     canvas.setAttribute('aria-hidden', 'true')
     const cap = element('span', 'strip-cap')
-    button.append(canvas, cap)
+    const pip = element('span', 'strip-pip')
+    pip.innerHTML = iconSvg('star')
+    button.append(canvas, cap, pip)
     const presenter = new Presenter(canvas)
     presenter.resize(SLOT_CSS_SIZE, SLOT_CSS_SIZE)
     const slot: Slot = {
@@ -359,8 +365,9 @@ export class PlanetStrip {
 
   private tipText(index: number): string {
     const status = this.statuses[index]
+    const kept = this.saved[index] === true ? ' · saved' : ''
     if (this.tips[index] !== undefined) {
-      return this.tips[index]
+      return `${this.tips[index]}${kept}`
     }
     if (isGhostStatus(status)) {
       return ghostTooltip(this.planets[index].name, status)
@@ -368,7 +375,7 @@ export class PlanetStrip {
     if (status === 'forming') {
       return `${this.planets[index].name} · ${this.notes[index] ?? FORMING_PHRASE}`
     }
-    return slotTooltip(this.planets[index].name, this.states[index], status)
+    return `${slotTooltip(this.planets[index].name, this.states[index], status)}${kept}`
   }
 
   private refresh(index: number): void {
@@ -383,6 +390,7 @@ export class PlanetStrip {
       setText(slot.cap, letter)
       slot.button.setAttribute('aria-label', `${this.moons ? 'Moon' : 'Planet'} ${letter}`)
     }
+    slot.button.dataset.saved = this.saved[index] === true ? '1' : '0'
     const mark = habitableMark(state, status)
     if (slot.mark !== mark) {
       slot.mark = mark

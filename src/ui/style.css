@@ -462,6 +462,33 @@
   text-decoration-color: #4f9e68;
 }
 
+.strip-slot {
+  position: relative;
+}
+
+.strip-pip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: none;
+  color: #e0b85a;
+  line-height: 0;
+}
+
+.strip-pip svg {
+  width: calc(10px * var(--ui-scale));
+  height: calc(10px * var(--ui-scale));
+}
+
+.strip-slot[data-saved='1'] .strip-pip {
+  display: block;
+}
+
+.card.is-compact .strip-pip {
+  top: calc(-2px * var(--ui-scale));
+  right: calc(-2px * var(--ui-scale));
+}
+
 .strip-slot.is-current .strip-canvas {
   box-shadow: 0 0 0 1px var(--accent);
 }

@@ -43,7 +43,7 @@ export interface CardPhaseDeps {
   cam: CameraControl
   selection: Selection
   card: InfoCard
-  savedBook: Pick<SavedBook, 'hasRef'>
+  savedBook: Pick<SavedBook, 'hasRef' | 'planetSaved'>
   naming: Naming
   galaxyWatch: GalaxyWatch
   rogueCauses: RogueCauses
@@ -77,6 +77,7 @@ export class CardPhase {
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
       const ref = refFor(selection.id, selector.planet)
+      const savedWorld = (system: number, planetIndex: number): boolean => savedBook.planetSaved(system, planetIndex)
       card.setBookmarked(ref !== null && savedBook.hasRef(ref))
       const starMarker = markers.bodyMarker(view, index, realTime)
       c.selected = starMarker
@@ -100,7 +101,7 @@ export class CardPhase {
         const mass = lookup.lightMassOf(frame, index)
         const planetInfo = lookup.worldStateOf(planet, frame, index)
         const planetYears = keplerYears(planetInfo.aAU, mass)
-        const planetStrip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index)
+        const planetStrip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index, savedWorld)
         if (selector.planet.moon !== null && planet.moons[selector.planet.moon] !== undefined) {
           const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), selector.planet.moon))
           c.focusFact = moonFact(moonLines)
@@ -140,7 +141,7 @@ export class CardPhase {
         this.selfClose(frame.kind[index], frame.flags[index])
       } else {
         const visible = visibleSpec(host, mask, cut, undefined, forming)
-        const strip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut)
+        const strip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, undefined, savedWorld)
         const states = strip === undefined ? [] : visible.planets.map((p) => lookup.worldStateOf(p, frame, index))
         const heart = frame.kind[index] === Kind.BlackHole ? galaxyWatch.heartTitle(frame.id[index]) : null
         const pair = pairAt(params.seed, frame, index, frame.id[index])

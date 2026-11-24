@@ -65,3 +65,21 @@ describe('a strip click selects the planet it shows', () => {
     expect(picked).toHaveLength(strip.planets.length)
   })
 })
+
+describe('the strip marks the planets that are saved', () => {
+  const { id, spec } = systemWith(4)
+  const neverFirst = (1 << 0) << 8
+  const frame = frameWithStar(id, neverFirst)
+  const lookup = new WorldLookup({ seed: SEED, client: { latest: frame }, naming: { hostSpecOf: (sys: number) => systemOfStar(SEED, sys) }, rogueCauses: { get: () => undefined } } as unknown as WorldLookupDeps)
+
+  test('a slot is marked by the planet it shows, whatever its place in the strip', () => {
+    const saved = spec.planets[2].index
+    const strip = lookup.siblingStrip(frame, 0, spec, id, 0, 0, undefined, (sys, planet) => sys === id && planet === saved)
+    expect(strip.saved).toHaveLength(strip.planets.length)
+    expect(strip.planets.map((p, slot) => (strip.saved?.[slot] === true ? p.index : -1)).filter((i) => i >= 0)).toEqual([saved])
+  })
+
+  test('a strip asked nothing about saves carries no marks', () => {
+    expect(lookup.siblingStrip(frame, 0, spec, id, 0, 0).saved).toBeUndefined()
+  })
+})

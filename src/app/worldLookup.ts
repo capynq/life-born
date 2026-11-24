@@ -88,7 +88,7 @@ export class WorldLookup {
 
   readonly worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, this.hostLightOf(frame, index))
 
-  readonly siblingStrip = (frame: FrameData, index: number, spec: SystemSpec, sysId: number, mask: number, cut: number, current?: number): StripSystem => {
+  readonly siblingStrip = (frame: FrameData, index: number, spec: SystemSpec, sysId: number, mask: number, cut: number, current?: number, savedOf?: (sysId: number, planetIndex: number) => boolean): StripSystem => {
     const forming = hostForming(frame, index)
     const host = forming === 0 ? spec : { ...spec, planets: conceivedPlanets(spec.planets, forming) }
     const conditions = host.planets.map((p) => slotStatus(p, mask, cut, forming))
@@ -103,6 +103,9 @@ export class WorldLookup {
         const rogue = conditions[k] === 'stripped' && findRogue(frame, sysId, p.index) >= 0
         return lostSlotStatus(conditions[k], entry?.cause, rogue)
       }),
+    }
+    if (savedOf !== undefined) {
+      strip.saved = host.planets.map((p) => savedOf(sysId, p.index))
     }
     if (current !== undefined) {
       strip.current = forming === 0 ? current : host.planets.findIndex((p) => p.index === current)
