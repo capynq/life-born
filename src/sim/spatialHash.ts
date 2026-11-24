@@ -2,7 +2,7 @@ import type { Bodies } from './bodies'
 import { cellsAcross, wrapDelta, wrapIndex, type Period } from './period'
 import { EMPTY, FORWARD_NEIGHBOURS, MIN_TABLE, cellHash, capacityFor, ensureFloat64, ensureInt32, overlaps, overlapsWrapped, within } from './spatialHashPrimitives'
 import { sortedPairs } from './spatialHashPairs'
-import { SWEEP_MAX_CELLS, sweepWrappedPairs } from './spatialHashSweep'
+import { SWEEP_MAX_CELLS, swept, sweepWrappedPairs } from './spatialHashSweep'
 
 export { overlaps, overlapsWrapped } from './spatialHashPrimitives'
 
@@ -104,7 +104,10 @@ export class SpatialHash {
     }
 
     if (this.wrapN >= 3 && this.wrapN <= SWEEP_MAX_CELLS) {
-      sweepWrappedPairs(this, b, this.smalls, smallCount, this.cellX, this.cellY, this.wrapN, this.size)
+      const found = sweepWrappedPairs(b, this.smalls, smallCount, this.cellX, this.cellY, this.wrapN, this.size)
+      for (let k = 0; k < found; k++) {
+        this.push(b, swept.i[k], swept.j[k])
+      }
       if (bigCount > 0) {
         this.buildTable(smallCount)
         this.collectBigPairs(b, bigCount)
@@ -370,7 +373,7 @@ export class SpatialHash {
     }
   }
 
-  push(b: Bodies, i: number, j: number): void {
+  private push(b: Bodies, i: number, j: number): void {
     if (this.pairCount === this.pairA.length) {
       const capacity = capacityFor(this.pairA.length, this.pairCount + 1)
       const nextA = new Uint32Array(capacity)

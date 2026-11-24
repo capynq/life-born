@@ -1,5 +1,6 @@
 import type { Bodies } from './bodies'
 import { cellsAcross, wrapDelta, wrapIndex, type Period } from './period'
+import { SWEEP_MAX_CELLS, swept, sweepWrappedPairs } from './spatialHashSweep'
 
 const EMPTY = -1
 const HASH_MUL_X = 0x9e3779b1
@@ -53,6 +54,10 @@ export class CellGrid {
   private readonly originX: number
   private readonly originY: number
   private readonly size: number
+  private nearTable = new Int32Array(0)
+  private nearX = new Float64Array(0)
+  private nearY = new Float64Array(0)
+  private nearMask = -1
 
   /* In a periodic box the cells tile the period (n cells of side size / n, at least `cell`) and cell indices and separations wrap. */
   constructor(b: Bodies, include: (index: number) => boolean, cell: number, period: Period | null = null) {
@@ -134,6 +139,61 @@ export class CellGrid {
         return c
       }
       slot = (slot + 1) & this.mask
+    }
+  }
+
+  /* Whether one of the nine cells around (x, y) holds a member, as membersInto would find: one probe into the cells beside an occupied cell. */
+  touches(x: number, y: number): boolean {
+    if (this.nearMask < 0) {
+      this.buildNear()
+    }
+    const cx = this.colOf(x)
+    const cy = this.rowOf(y)
+    let slot = cellHash(cx, cy) & this.nearMask
+    for (;;) {
+      const at = this.nearTable[slot]
+      if (at === EMPTY) {
+        return false
+      }
+      if (this.nearX[at] === cx && this.nearY[at] === cy) {
+        return true
+      }
+      slot = (slot + 1) & this.nearMask
+    }
+  }
+
+  private buildNear(): void {
+    let size = 16
+    while (size < this.cells * 18) {
+      size *= 2
+    }
+    this.nearTable = new Int32Array(size).fill(EMPTY)
+    this.nearX = new Float64Array(this.cells * 9)
+    this.nearY = new Float64Array(this.cells * 9)
+    this.nearMask = size - 1
+    let count = 0
+    for (let c = 0; c < this.cells; c++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          const nx = this.wrapN > 0 ? wrapIndex(this.cellX[c] + dx, this.wrapN) : this.cellX[c] + dx
+          const ny = this.wrapN > 0 ? wrapIndex(this.cellY[c] + dy, this.wrapN) : this.cellY[c] + dy
+          let slot = cellHash(nx, ny) & this.nearMask
+          for (;;) {
+            const at = this.nearTable[slot]
+            if (at === EMPTY) {
+              this.nearTable[slot] = count
+              this.nearX[count] = nx
+              this.nearY[count] = ny
+              count++
+              break
+            }
+            if (this.nearX[at] === nx && this.nearY[at] === ny) {
+              break
+            }
+            slot = (slot + 1) & this.nearMask
+          }
+        }
+      }
     }
   }
 
@@ -257,8 +317,45 @@ function crossPairs(grid: CellGrid, b: Bodies, a: number, c: number, distance: n
   return count
 }
 
+let sweepSelected = new Int32Array(256)
+let sweepCellX = new Float64Array(256)
+let sweepCellY = new Float64Array(256)
+
+/* The pairs of a periodic box through the sorted sweep: the same cells as CellGrid, each two adjacent cells met once and the same test, so the same pairs, pushed in another order that the sort below undoes. */
+function sweepPairs(b: Bodies, include: (i: number) => boolean, distance: number, period: Period, n: number): number {
+  if (sweepCellX.length < b.count) {
+    const capacity = Math.max(256, 2 * b.count)
+    sweepSelected = new Int32Array(capacity)
+    sweepCellX = new Float64Array(capacity)
+    sweepCellY = new Float64Array(capacity)
+  }
+  const inverse = n / period.size
+  let selected = 0
+  for (let i = 0; i < b.count; i++) {
+    if (include(i)) {
+      sweepSelected[selected++] = i
+      sweepCellX[i] = wrapIndex(Math.floor((b.x[i] - period.lowX) * inverse), n)
+      sweepCellY[i] = wrapIndex(Math.floor((b.y[i] - period.lowY) * inverse), n)
+    }
+  }
+  const found = sweepWrappedPairs(b, sweepSelected, selected, sweepCellX, sweepCellY, n, period.size, 0.5 * distance)
+  const { i: foundI, j: foundJ } = swept
+  for (let k = 0; k < found; k++) {
+    const u = foundI[k]
+    const v = foundJ[k]
+    pushPair(k, u < v ? u : v, u < v ? v : u)
+  }
+  return found
+}
+
 /* Every pair (i, j), i < j, of included bodies closer than `distance`, as [i, j, ...] ordered by i then j. Each cell meets itself and four forward neighbours once, and a two-pass counting sort puts the pairs in order. */
 export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance: number, period: Period | null = null): Uint32Array {
+  const wrapN = period === null ? 0 : cellsAcross(period.size, distance)
+  const count = period !== null && wrapN <= SWEEP_MAX_CELLS ? sweepPairs(b, include, distance, period, wrapN) : gridPairs(b, include, distance, period)
+  return sortedPairsOf(b, count)
+}
+
+function gridPairs(b: Bodies, include: (i: number) => boolean, distance: number, period: Period | null): number {
   const grid = new CellGrid(b, include, distance, period)
   const { starts, members, cellX, cellY } = grid
   let count = 0
@@ -283,6 +380,10 @@ export function pairsWithin(b: Bodies, include: (i: number) => boolean, distance
       }
     }
   }
+  return count
+}
+
+function sortedPairsOf(b: Bodies, count: number): Uint32Array {
   const n = b.count + 1
   if (histogram.length < n) {
     histogram = new Int32Array(n)

@@ -112,9 +112,11 @@ function haloDragKicks(bodies: Bodies, dt: number, views: readonly HaloView[], p
     const xi = bx[i]
     const yi = by[i]
     const first = memberEnd
-    const last = membersInto(grid, bodies, xi, yi, radius, drag.members, first, (grown) => {
-      drag.members = grown
-    })
+    const last = !grid.touches(xi, yi)
+      ? first
+      : membersInto(grid, bodies, xi, yi, radius, drag.members, first, (grown) => {
+          drag.members = grown
+        })
     const members = drag.members
     let mass = 0
     let px = 0
