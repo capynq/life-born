@@ -10,6 +10,14 @@ export const HOLD_MS = 25000
 export const RETRY_MS = 5000
 export const NOTABLE_WINDOW_S = 60
 export const RECENT_LIMIT = 4
+/* After this many galaxy stops in a row, the next stop is a dying star when one is on offer. */
+export const STARS_EVERY = 2
+export const STAR_HOLD_MS = 15000
+/* A star that ends while it is watched keeps the view this much longer, to see what it leaves. */
+export const STAR_AFTERMATH_MS = 8000
+/* A galaxy with this many stars or fewer frames as a small blob; a bigger one is visited first when it is free. */
+export const TOUR_SMALL_STARS = 12
+const HOLD_SHAPE = [1, 0.8, 1.2, 0.9, 1.1] as const
 /* A galaxy with fewer living stars than this draws next to nothing, so the tour does not go there. */
 export const TOUR_MIN_STARS = 6
 export const TOUR_TAIL = 'move the mouse or press a key'
@@ -21,12 +29,25 @@ function litGalaxy(g: Galaxy): boolean {
   return g.established !== false && g.stars >= TOUR_MIN_STARS
 }
 
+function unitHash(n: number): number {
+  const h = Math.imul(n + 1, 0x9e3779b1)
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296
+}
+
 export function tourCaption(caption: string | null): string {
   return caption === null ? `Idle tour · ${TOUR_TAIL}` : `Idle tour · ${caption} · ${TOUR_TAIL}`
 }
 
+export interface TourStar {
+  starId: number
+  uid: number
+  caption: string
+  radius: number
+}
+
 export type TourTarget =
   | { kind: 'galaxy'; key: string; caption: string; uid: number }
+  | { kind: 'star'; key: string; caption: string; starId: number; uid: number }
   | { kind: 'world'; key: string; caption: string; starId: number; planetIndex: number; name: string }
 
 export interface IdleTourDeps {
@@ -41,6 +62,12 @@ export interface IdleTourDeps {
   worlds: boolean
   tourWorld: () => TourTarget | null
   flyGalaxy: (uid: number) => void
+  /* Would the galaxy's stars be a thin blob at the closest the tour may frame them? Such a galaxy waits while a fuller one is free. */
+  thin?: (uid: number) => boolean
+  /* The next dying star worth a stop (not one `seen` lately), or null; `turn` rotates through the candidates. */
+  tourStar?: (seen: (key: string) => boolean, turn: number) => TourStar | null
+  flyStar?: (star: TourStar) => void
+  starAlive?: (starId: number) => boolean
   select: (target: TourTarget) => void
   clearSelection: () => void
   cancelMotion: () => void
@@ -65,7 +92,11 @@ export class IdleTour {
   private faded = false
   private touring = false
   private holdUntil: number | null = null
-  private recent: string[] = []
+  private recent: { key: string; home: string }[] = []
+  private stops = 0
+  private sinceStar = 0
+  private holdMs = HOLD_MS
+  private aftermath = false
   private current: TourTarget | null = null
   private captionAt = Number.NEGATIVE_INFINITY
   private firstDone = false
@@ -108,8 +139,14 @@ export class IdleTour {
       return
     }
     if (this.targetGone()) {
-      this.moveOn(c)
-      return
+      if (this.current?.kind !== 'star' || this.touring) {
+        this.moveOn(c)
+        return
+      }
+      if (!this.aftermath && this.holdUntil !== null) {
+        this.aftermath = true
+        this.holdUntil = Math.min(this.holdUntil, c.at + STAR_AFTERMATH_MS)
+      }
     }
     if (this.touring) {
       if (this.d.flying()) {
@@ -121,7 +158,7 @@ export class IdleTour {
         this.moveOn(c)
         return
       }
-      this.holdUntil = c.at + HOLD_MS
+      this.holdUntil = c.at + this.holdMs
       this.line.textContent = tourCaption(target === null ? null : target.caption)
     }
     if (this.holdUntil === null) {
@@ -142,7 +179,13 @@ export class IdleTour {
 
   private targetGone(): boolean {
     const target = this.current
-    return target !== null && target.kind === 'galaxy' && !this.d.galaxies.list.some((g) => g.uid === target.uid)
+    if (target === null) {
+      return false
+    }
+    if (target.kind === 'star') {
+      return this.d.starAlive !== undefined && !this.d.starAlive(target.starId)
+    }
+    return target.kind === 'galaxy' && !this.d.galaxies.list.some((g) => g.uid === target.uid)
   }
 
   private moveOn(c: TourTick): void {
@@ -189,6 +232,9 @@ export class IdleTour {
   }
 
   private visitNext(c: TourTick): void {
+    if (this.sinceStar >= STARS_EVERY && this.visitStar(c.at)) {
+      return
+    }
     const notable = this.d.galaxyWatch.notableUids(c.simTime, NOTABLE_WINDOW_S).find((uid) => this.open(uid))
     if (notable !== undefined) {
       this.visitGalaxy(notable, c.at)
@@ -201,26 +247,63 @@ export class IdleTour {
       return
     }
     const young = this.d.galaxyWatch.youngestUid()
-    if (young !== null && this.open(young)) {
+    if (young !== null && this.open(young) && this.roomy(young)) {
       this.visitGalaxy(young, c.at)
       return
     }
-    const big = this.biggest()
-    if (big !== null) {
-      this.visitGalaxy(big, c.at)
+    const pick = this.pickGalaxy()
+    if (pick !== null) {
+      this.visitGalaxy(pick, c.at)
       return
     }
     this.holdUntil = c.at + RETRY_MS
   }
 
-  private biggest(): number | null {
-    let best: Galaxy | undefined
-    for (const g of this.d.galaxies.list) {
-      if (litGalaxy(g) && this.fresh(`g${g.uid}`) && (best === undefined || g.count > best.count)) {
-        best = g
+  private visitStar(at: number): boolean {
+    const { tourStar, flyStar } = this.d
+    if (tourStar === undefined || flyStar === undefined) {
+      return false
+    }
+    const star = tourStar((key) => !this.fresh(key), this.stops)
+    if (star === null) {
+      return false
+    }
+    this.clearForFlight()
+    flyStar(star)
+    this.begin({ kind: 'star', key: `s${star.starId}`, caption: star.caption, starId: star.starId, uid: star.uid }, at)
+    return true
+  }
+
+  /* A galaxy not shown lately: the weighted pick among the roomier ones (more stars weigh more), so the order is not a fixed lap. */
+  private pickGalaxy(): number | null {
+    const free = this.d.galaxies.list.filter((g) => litGalaxy(g) && this.fresh(`g${g.uid}`))
+    const roomy = free.filter((g) => !this.small(g))
+    const pool = roomy.length > 0 ? roomy : free
+    if (pool.length === 0) {
+      return null
+    }
+    const weights = pool.map((g) => Math.sqrt(g.stars))
+    let left = unitHash(this.stops) * weights.reduce((a, b) => a + b, 0)
+    for (let k = 0; k < pool.length; k++) {
+      left -= weights[k]
+      if (left < 0) {
+        return pool[k].uid
       }
     }
-    return best === undefined ? null : best.uid
+    return pool[pool.length - 1].uid
+  }
+
+  /* A small galaxy waits while a bigger one is free. */
+  private roomy(uid: number): boolean {
+    const own = this.d.galaxies.list.find((g) => g.uid === uid)
+    if (own === undefined || !this.small(own)) {
+      return true
+    }
+    return !this.d.galaxies.list.some((g) => !this.small(g) && litGalaxy(g) && this.fresh(`g${g.uid}`))
+  }
+
+  private small(g: Galaxy): boolean {
+    return g.stars <= TOUR_SMALL_STARS || (this.d.thin !== undefined && this.d.thin(g.uid))
   }
 
   private open(uid: number): boolean {
@@ -264,7 +347,11 @@ export class IdleTour {
   }
 
   private begin(target: TourTarget, at: number): void {
-    this.remember(target.key)
+    this.remember(target)
+    this.aftermath = false
+    this.holdMs = target.kind === 'star' ? STAR_HOLD_MS : HOLD_MS * HOLD_SHAPE[this.stops % HOLD_SHAPE.length]
+    this.stops++
+    this.sinceStar = target.kind === 'star' ? 0 : this.sinceStar + 1
     this.current = target
     this.touring = this.d.flying()
     this.line.textContent = tourCaption(this.touring ? null : target.caption)
@@ -273,12 +360,15 @@ export class IdleTour {
     }
   }
 
+  /* Not among the last few stops; with few galaxies to go round, only the stop just made is held back. */
   private fresh(key: string): boolean {
-    return !this.recent.includes(key)
+    const spare = this.d.galaxies.list.filter(litGalaxy).length - 1
+    const window = Math.max(1, Math.min(RECENT_LIMIT, spare))
+    return !this.recent.slice(-window).some((stop) => stop.key === key || stop.home === key)
   }
 
-  private remember(key: string): void {
-    this.recent.push(key)
+  private remember(target: TourTarget): void {
+    this.recent.push({ key: target.key, home: target.kind === 'star' ? `g${target.uid}` : target.key })
     if (this.recent.length > RECENT_LIMIT) {
       this.recent.shift()
     }

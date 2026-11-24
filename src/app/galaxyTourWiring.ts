@@ -10,6 +10,8 @@ import type { CameraControl } from './cameraControl'
 import { GalaxyFinder, type AnchorOf } from './galaxyFinder'
 import { IdleTour, type TourTarget } from './idleTour'
 import { galaxyShot, TOUR_FALLBACK_ZOOM } from './tourShot'
+import { pickStarStop, starStopZoom } from './tourStars'
+import { indexOfId } from '../ui/selection'
 import { starsInView, TOUR_MIN_STARS_IN_VIEW } from './tourFraming'
 import type { NextWorld } from './nextWorld'
 import { lostAt } from './planetResume'
@@ -48,6 +50,8 @@ export interface GalaxyTour {
 export function selectTourTarget(target: TourTarget, selector: Pick<SelectionControl, 'selectGalaxy' | 'selectStar' | 'selectPlanet'>, frame: FrameData | null, lookup: Pick<WorldLookup, 'slotAt'>): void {
   if (target.kind === 'galaxy') {
     selector.selectGalaxy(target.uid)
+  } else if (target.kind === 'star') {
+    selector.selectStar(target.starId)
   } else if (frame === null || lostAt(lookup, target.starId, target.planetIndex, frame)) {
     selector.selectStar(target.starId)
   } else {
@@ -78,6 +82,18 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     flyGalaxy: (uid) => {
       const shot = galaxyShot(client.latest, galaxies.list, uid, anchorOf, camera)
       cam.rideTo({ kind: 'galaxy', uid }, shot?.zoom, true, shot === undefined ? TOUR_FALLBACK_ZOOM : undefined)
+    },
+    thin: (uid) => galaxyShot(client.latest, galaxies.list, uid, anchorOf, camera)?.thin === true,
+    tourStar: (seen, turn) => {
+      const frame = client.latest
+      return frame === null || frame.epoch !== 'cosmos' ? null : pickStarStop(frame, galaxies.list.filter((g) => g.established !== false), seen, turn)
+    },
+    flyStar: (star) => {
+      cam.rideTo({ kind: 'star', id: star.starId }, starStopZoom(star.radius, camera.maxZoom), true)
+    },
+    starAlive: (starId) => {
+      const frame = client.latest
+      return frame === null || indexOfId(frame.id, frame.count, starId) >= 0
     },
     select: (target) => {
       selectTourTarget(target, selector, client.latest, lookup)

@@ -1,0 +1,81 @@
+import { Flag, Kind } from '../sim/bodies'
+import { isCentralHoleState } from '../galaxies/haloRows'
+import { QUIET_NEUTRON_FLAG } from '../ui/describeKind'
+
+/* A remnant counts as fresh for this many game seconds after its body appears. */
+export const FRESH_REMNANT_S = 240
+export const STAR_STOP_PX = 14
+
+export type StarStopKind = 'giant' | 'whiteDwarf' | 'pulsar' | 'blackHole'
+
+export interface StarFrame {
+  count: number
+  id: ArrayLike<number>
+  kind: ArrayLike<number>
+  flags: ArrayLike<number>
+  age: ArrayLike<number>
+  radius: ArrayLike<number>
+  holeState: ArrayLike<number>
+}
+
+export interface StarStop {
+  kind: StarStopKind
+  starId: number
+  uid: number
+  caption: string
+  radius: number
+}
+
+export interface StarHome {
+  uid: number
+  name: string
+  members: ReadonlySet<number>
+}
+
+const LABEL: Record<StarStopKind, string> = {
+  giant: 'a red giant',
+  whiteDwarf: 'a fresh white dwarf',
+  pulsar: 'a newborn pulsar',
+  blackHole: 'a new black hole',
+}
+
+function stopKindAt(frame: StarFrame, i: number): StarStopKind | null {
+  const kind = frame.kind[i]
+  if (kind === Kind.Star) {
+    return (frame.flags[i] & Flag.Giant) !== 0 ? 'giant' : null
+  }
+  if (frame.age[i] >= FRESH_REMNANT_S) {
+    return null
+  }
+  if (kind === Kind.WhiteDwarf) {
+    return 'whiteDwarf'
+  }
+  if (kind === Kind.NeutronStar) {
+    return (frame.flags[i] & QUIET_NEUTRON_FLAG) === 0 ? 'pulsar' : null
+  }
+  return kind === Kind.BlackHole && !isCentralHoleState(frame.holeState[i]) ? 'blackHole' : null
+}
+
+/* The next dying star worth a stop: a red giant first, else a fresh remnant, in an established galaxy, neither the star nor its galaxy seen lately. `turn` rotates through the candidates. */
+export function pickStarStop(frame: StarFrame, homes: readonly StarHome[], seen: (key: string) => boolean, turn: number): StarStop | null {
+  const giants: StarStop[] = []
+  const remnants: StarStop[] = []
+  for (let i = 0; i < frame.count; i++) {
+    const kind = stopKindAt(frame, i)
+    if (kind === null || seen(`s${frame.id[i]}`)) {
+      continue
+    }
+    const home = homes.find((h) => h.members.has(frame.id[i]))
+    if (home === undefined || seen(`g${home.uid}`)) {
+      continue
+    }
+    const stop = { kind, starId: frame.id[i], uid: home.uid, caption: `${home.name} · ${LABEL[kind]}`, radius: frame.radius[i] }
+    ;(kind === 'giant' ? giants : remnants).push(stop)
+  }
+  const pool = giants.length > 0 ? giants : remnants
+  return pool.length === 0 ? null : pool[turn % pool.length]
+}
+
+export function starStopZoom(radius: number, maxZoom: number): number {
+  return Math.min(maxZoom, STAR_STOP_PX / Math.max(radius, 1e-6))
+}

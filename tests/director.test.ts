@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
-import { HOLD_MS, IDLE_MS, IdleTour, NOTABLE_WINDOW_S, RECENT_LIMIT, TOUR_MIN_STARS, tourCaption, type IdleTourDeps, type TourTarget, type TourTick } from '../src/app/idleTour'
+import { HOLD_MS, IDLE_MS, IdleTour, NOTABLE_WINDOW_S, RECENT_LIMIT, STAR_AFTERMATH_MS, STAR_HOLD_MS, STARS_EVERY, TOUR_MIN_STARS, TOUR_SMALL_STARS, tourCaption, type IdleTourDeps, type TourStar, type TourTarget, type TourTick } from '../src/app/idleTour'
 import { directorOf, DEFAULT_SETTINGS, parseSettings, SETTINGS_KEY, updateSettings } from '../src/ui/settings'
 import { directorParam } from '../src/ui/params'
 import type { Galaxy } from '../src/galaxies/tracker'
@@ -114,6 +114,9 @@ function rig(overrides: Partial<IdleTourDeps> = {}) {
     },
     land: () => {
       flying = false
+    },
+    setFlying: (on: boolean) => {
+      flying = on
     },
     input: (type = 'pointermove') => {
       for (const listener of listeners.get(type) ?? []) {
@@ -434,5 +437,160 @@ describe('ambient tour: hint hold, caption source and refresh', () => {
     expect(r.line()?.textContent).toContain('standard')
     r.tour.tick(tick(IDLE_MS + 1000))
     expect(r.line()?.textContent).toBe(`Idle tour · G2 · ${morphLabel('ELLIPTICAL', 'STANDARD').toLowerCase()} · move the mouse or press a key`)
+  })
+})
+
+describe('tour variety: no lap, bigger galaxies first, dying stars between', () => {
+  const STEP = 45000
+
+  function walk(r: ReturnType<typeof rig>, stops: number): void {
+    let t = IDLE_MS
+    for (let k = 0; k < stops; k++) {
+      r.tour.tick(tick(t))
+      r.land()
+      r.tour.tick(tick(t + 1000))
+      t += STEP
+    }
+  }
+
+  function crowd(r: ReturnType<typeof rig>, counts: number[]): void {
+    r.galaxies.length = 0
+    counts.forEach((count, k) => r.galaxies.push(galaxy(10 + k, count)))
+  }
+
+  test('no galaxy comes back within the last four stops, and the walk uses most of the pool', () => {
+    const r = rig()
+    crowd(r, [30, 40, 50, 60, 70, 80, 90])
+    walk(r, 21)
+    for (let k = 0; k < r.visits.length; k++) {
+      expect(r.visits.slice(Math.max(0, k - RECENT_LIMIT), k)).not.toContain(r.visits[k])
+    }
+    expect(new Set(r.visits).size).toBeGreaterThanOrEqual(6)
+    expect(r.visits.slice(0, 7)).not.toEqual([...r.visits.slice(7, 14)])
+  })
+
+  test('a galaxy with a dozen stars or fewer waits while a bigger one is free', () => {
+    const r = rig()
+    crowd(r, [TOUR_SMALL_STARS - 2, 40, 50])
+    walk(r, 2)
+    expect(r.visits).not.toContain(10)
+    const only = rig()
+    crowd(only, [TOUR_SMALL_STARS - 2])
+    walk(only, 1)
+    expect(only.visits).toEqual([10])
+  })
+
+  test('a galaxy that would be a thin blob waits while a fuller one is free, and goes when none is', () => {
+    const thin = new Set([10, 11])
+    const r = rig({ thin: (uid) => thin.has(uid) })
+    crowd(r, [60, 70, 80])
+    walk(r, 1)
+    expect(r.visits).toEqual([12])
+    const all = rig({ thin: () => true })
+    crowd(all, [60, 70])
+    walk(all, 1)
+    expect(all.visits.length).toBe(1)
+  })
+
+  test('with two galaxies the tour still goes back and forth', () => {
+    const r = rig()
+    crowd(r, [30, 40])
+    walk(r, 4)
+    expect(r.visits.length).toBe(4)
+    for (let k = 1; k < 4; k++) {
+      expect(r.visits[k]).not.toBe(r.visits[k - 1])
+    }
+  })
+
+  test('the hold varies from stop to stop', () => {
+    const r = rig()
+    crowd(r, [30, 40, 50, 60, 70, 80, 90])
+    r.tour.tick(tick(IDLE_MS))
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 1))
+    r.tour.tick(tick(IDLE_MS + 1 + HOLD_MS - 1))
+    expect(r.visits.length).toBe(1)
+    r.tour.tick(tick(IDLE_MS + 1 + HOLD_MS))
+    expect(r.visits.length).toBe(2)
+    const second = IDLE_MS + 1 + HOLD_MS
+    r.land()
+    r.tour.tick(tick(second + 1))
+    r.tour.tick(tick(second + 1 + HOLD_MS * 0.5))
+    expect(r.visits.length).toBe(2)
+    r.tour.tick(tick(second + 1 + HOLD_MS))
+    expect(r.visits.length).toBe(3)
+  })
+
+  function starRig(alive: { on: boolean }, star: { current: TourStar | null }) {
+    const flown: number[] = []
+    const r = rig({
+      tourStar: () => star.current,
+      flyStar: (s) => {
+        flown.push(s.starId)
+        r.setFlying(true)
+      },
+      starAlive: () => alive.on,
+    })
+    crowd(r, [30, 40, 50, 60, 70, 80, 90])
+    return { r, flown, alive }
+  }
+
+  const giant: TourStar = { starId: 77, uid: 10, caption: 'G10 · a red giant', radius: 4 }
+
+  test('a dying star is visited after a few galaxies, holds for its own time and the same galaxy waits', () => {
+    const alive = { on: true }
+    const { r, flown } = starRig(alive, { current: giant })
+    walk(r, STARS_EVERY)
+    expect(flown).toEqual([])
+    let t = IDLE_MS + STEP * STARS_EVERY
+    r.tour.tick(tick(t))
+    expect(flown).toEqual([77])
+    r.land()
+    r.tour.tick(tick(t + 1000))
+    expect(r.line()?.textContent).toBe(tourCaption(giant.caption))
+    r.tour.tick(tick(t + 1000 + STAR_HOLD_MS - 1))
+    expect(flown.length).toBe(1)
+    r.tour.tick(tick(t + 1000 + STAR_HOLD_MS))
+    t += 1000 + STAR_HOLD_MS
+    expect(r.visits.length).toBe(STARS_EVERY + 1)
+    expect(r.visits[STARS_EVERY]).not.toBe(10)
+  })
+
+  test('a star that ends during the hold keeps the view for a short aftermath; one gone in flight is dropped; a mouse take-over selects it', () => {
+    const alive = { on: true }
+    const { r, flown } = starRig(alive, { current: giant })
+    walk(r, STARS_EVERY)
+    const t = IDLE_MS + STEP * STARS_EVERY
+    r.tour.tick(tick(t))
+    r.land()
+    r.tour.tick(tick(t + 1000))
+    alive.on = false
+    r.tour.tick(tick(t + 2000))
+    expect(r.visits.length).toBe(STARS_EVERY)
+    r.tour.tick(tick(t + 2000 + STAR_AFTERMATH_MS - 1))
+    expect(r.visits.length).toBe(STARS_EVERY)
+    r.tour.tick(tick(t + 2000 + STAR_AFTERMATH_MS))
+    expect(r.visits.length).toBe(STARS_EVERY + 1)
+    const lost = starRig({ on: true }, { current: giant })
+    walk(lost.r, STARS_EVERY)
+    lost.r.tour.tick(tick(t))
+    expect(lost.flown).toEqual([77])
+    lost.alive.on = false
+    lost.r.tour.tick(tick(t + 500))
+    expect(lost.r.visits.length).toBe(STARS_EVERY + 1)
+    alive.on = true
+    const again = starRig(alive, { current: giant })
+    walk(again.r, STARS_EVERY)
+    again.r.tour.tick(tick(t))
+    again.r.input('pointermove')
+    expect(again.r.selected).toEqual([{ kind: 'star', key: 's77', caption: giant.caption, starId: 77, uid: 10 }])
+    expect(flown.length).toBe(1)
+  })
+
+  test('with no dying star on offer every stop is a galaxy', () => {
+    const { r, flown } = starRig({ on: true }, { current: null })
+    walk(r, 6)
+    expect(flown).toEqual([])
+    expect(r.visits.length).toBe(6)
   })
 })
