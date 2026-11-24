@@ -35,6 +35,12 @@ export interface GalaxyTrackerState {
   morphs?: [number, MorphTrack][]
   autoNames?: [number, string][]
   aliases?: [string, number][]
+  keyNames?: [number, KeyName][]
+  merged?: [number, number][]
+}
+
+export interface KeyName extends Identity {
+  auto?: string
 }
 
 export function serialGalaxy(g: Galaxy): SerialGalaxy {
@@ -66,6 +72,9 @@ export interface TrackerStore {
   morphs: Map<number, MorphTrack>
   autoNames: Map<number, string>
   aliases: Map<string, number>
+  keyNames: Map<number, KeyName>
+  merged: Map<number, number>
+  liveKeys: ReadonlySet<number>
   worldSeed: number
   runSimStep: number
 }

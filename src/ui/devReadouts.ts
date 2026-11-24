@@ -25,10 +25,12 @@ export interface GalaxyInput {
   radiusPx: number
   outlined: boolean
   labelShown: boolean
+  key?: number
 }
 
 export interface GalaxyRow {
   id: number
+  key?: number
   name: string
   stars: number
   type: string
@@ -157,6 +159,7 @@ export function holeShareOf(hole: HoleFacts | undefined): number | null {
 export function galaxyRow(input: GalaxyInput): GalaxyRow {
   return {
     id: input.uid,
+    ...(input.key === undefined ? {} : { key: input.key }),
     name: input.name,
     stars: input.count,
     type: input.type,

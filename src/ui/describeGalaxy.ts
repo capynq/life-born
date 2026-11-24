@@ -51,6 +51,13 @@ export interface GalaxyCardLines {
   band?: string
 }
 
+/* What the sim's record of the galaxy counts inside its halo; the card shows these once the page galaxy is linked to a record. */
+export interface GalaxyRecordCounts {
+  stars: number
+  remnants: number
+  holes: number
+}
+
 export interface HaloFacts {
   mass: number
   stellarMass: number
@@ -85,15 +92,16 @@ export function galaxyCardLines(
   hole?: CentralHoleFacts,
   outer?: number,
   history?: GalaxyHistory,
+  record?: GalaxyRecordCounts,
 ): GalaxyCardLines {
-  const deadStars = live.whiteDwarfs + live.neutronStars
+  const counts = record ?? { stars: live.stars, remnants: live.whiteDwarfs + live.neutronStars, holes: live.blackHoles }
   const gloss = MORPH_GLOSS[morph.split(' ').pop() ?? '']
   const since = history?.since === undefined ? '' : ` · SINCE ${history.since}`
   const lines: GalaxyCardLines = {
     title: `${identity.name} · ${identity.tag}`,
     type: `TYPE ${morph}${since}`,
     typeTip: gloss,
-    members: `${countOf(live.stars, 'STAR')} · ${countOf(deadStars, 'DEAD STAR')} · ${countOf(live.blackHoles, 'BLACK HOLE')}`,
+    members: `${countOf(counts.stars, 'STAR')} · ${countOf(counts.remnants, 'DEAD STAR')} · ${countOf(counts.holes, 'BLACK HOLE')}`,
     mass: `STELLAR MASS ABOUT ${sunsPhrase(live.galaxySuns)}`,
     planets: `PLANETS ${formatCount(live.planets)}`,
     habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,

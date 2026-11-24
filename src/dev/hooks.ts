@@ -266,6 +266,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         const screen = ports.camera.worldToScreen(wx, wy)
         return galaxyRow({
           uid: g.uid,
+          key: g.key,
           name: g.name,
           count: g.count,
           type: morphLabel(g.morph, g.size),

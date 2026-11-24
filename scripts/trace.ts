@@ -259,6 +259,16 @@ try {
   const cardLabels = uniqueSorted((await shownTexts(page, '.panel.card .line:not(.card-history-row)')).map(labelOf))
   record('galaxy-card', { cardOpen: await shownAny(page, '.panel.card'), labels: cardLabels })
 
+  const link = await page.evaluate((id) => {
+    const hook = (window as unknown as Win).__lifeborn
+    const key = hook.galaxies().find((g) => g.id === id)?.key
+    const record = hook.galaxyRecords().find((r) => r.key === key)
+    const line = [...document.querySelectorAll('.panel.card .line')].map((node) => node.textContent ?? '').find((text) => / STARS? ·/.test(text))
+    const shown = Number(/^([\d,]+) STAR/.exec(line ?? '')?.[1]?.replace(/,/g, ''))
+    return { linked: key !== undefined, recordFound: record !== undefined, cardStarsAreRecord: record !== undefined && shown === record.stars }
+  }, chosen)
+  record('galaxy-link', link)
+
   const historyRows = await shownTexts(page, '.panel.card .card-history-row')
   record('galaxy-chronicle', { historyNonEmpty: historyRows.length > 0 })
 

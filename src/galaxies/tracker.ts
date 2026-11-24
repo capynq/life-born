@@ -3,10 +3,12 @@ import type { GalaxySource } from './cluster'
 import type { HaloHint } from './haloRows'
 import { classify, settleMorph, type MorphTrack } from './morphology'
 import type { Identity } from './names'
+import { linkRecords, noteMerge, NO_KEYS } from './trackerKeys'
 import { galaxyByName, renameGalaxy } from './trackerNames'
+import { resolveKey } from './recordLink'
 import { bindHalos, candidateOf, galaxyOf, identityFor, joinOf, lived, prune, quiet } from './trackerLife'
 import { haloOwners, overlapMatrix, overlapOf, shouldRunTracker, successorOf, type HeldJoin } from './trackerMatch'
-import { galaxyOfSerial, serialGalaxy, type GalaxyTrackerState, type TrackerStore } from './trackerState'
+import { galaxyOfSerial, serialGalaxy, type GalaxyTrackerState, type KeyName, type TrackerStore } from './trackerState'
 import type { Galaxy, GalaxyEvent } from './trackerTypes'
 import { ANNOUNCE_RUNS, INHERIT_SHARE, MERGE_MIN_AGE_RUNS, MERGE_MIN_AGE_S, MERGE_MIN_MEMBERS, MERGE_SHARE, RUN_SIM_STEP_S } from './trackerTypes'
 
@@ -35,6 +37,9 @@ export class GalaxyTracker implements TrackerStore {
   readonly morphs = new Map<number, MorphTrack>()
   autoNames = new Map<number, string>()
   aliases = new Map<string, number>()
+  keyNames = new Map<number, KeyName>()
+  merged = new Map<number, number>()
+  liveKeys: ReadonlySet<number> = NO_KEYS
 
   constructor(
     readonly worldSeed: number,
@@ -81,6 +86,20 @@ export class GalaxyTracker implements TrackerStore {
   byName(name: string): Galaxy | undefined {
     const uid = galaxyByName(this, name)
     return uid === undefined ? undefined : this.find(uid)
+  }
+
+  /* The record key a galaxy is linked to, once its halo has a record. */
+  keyOf(uid: number): number | undefined {
+    return this.find(uid)?.key
+  }
+
+  /* A key's live key: itself while its record exists, else the one it merged into. */
+  liveKeyOf(key: number): number {
+    return resolveKey(this.merged, this.liveKeys, key)
+  }
+
+  noteMerge(lost: number, kept: number): void {
+    noteMerge(this, lost, kept)
   }
 
   haloName(uid: number): string | undefined {
@@ -130,6 +149,8 @@ export class GalaxyTracker implements TrackerStore {
       morphs: [...this.morphs].map(([uid, track]): [number, MorphTrack] => [uid, { ...track }]),
       ...(this.autoNames.size > 0 ? { autoNames: [...this.autoNames] } : {}),
       ...(this.aliases.size > 0 ? { aliases: [...this.aliases] } : {}),
+      ...(this.keyNames.size > 0 ? { keyNames: [...this.keyNames].map(([key, name]): [number, KeyName] => [key, { ...name }]) } : {}),
+      ...(this.merged.size > 0 ? { merged: [...this.merged] } : {}),
     }
   }
 
@@ -178,9 +199,12 @@ export class GalaxyTracker implements TrackerStore {
     }
     this.autoNames = new Map(state.autoNames ?? [])
     this.aliases = new Map(state.aliases ?? [])
+    this.keyNames = new Map((state.keyNames ?? []).map(([key, name]): [number, KeyName] => [key, { ...name }]))
+    this.merged = new Map(state.merged ?? [])
+    this.liveKeys = NO_KEYS
   }
 
-  observe(source: GalaxySource, time: number, nowMs: number, halos: readonly HaloHint[] = []): GalaxyEvent[] | null {
+  observe(source: GalaxySource, time: number, nowMs: number, halos: readonly HaloHint[] = [], keys: ReadonlySet<number> = NO_KEYS): GalaxyEvent[] | null {
     if (!shouldRunTracker(nowMs, this.lastRunMs, time, this.lastRunSim, this.runSimStep)) {
       return null
     }
@@ -202,6 +226,8 @@ export class GalaxyTracker implements TrackerStore {
       this.morphs.clear()
       this.autoNames.clear()
       this.aliases.clear()
+      this.keyNames.clear()
+      this.merged.clear()
       this.started = false
     }
     this.lastTime = time
@@ -299,6 +325,7 @@ export class GalaxyTracker implements TrackerStore {
     })
 
     const owners = haloOwners(candidates, halos)
+    const fresh = new Set<number>()
     this.galaxies = candidates.map((c, ci) => {
       const given = heirs[ci] ?? returned.get(ci)
       if (given !== undefined) {
@@ -306,6 +333,7 @@ export class GalaxyTracker implements TrackerStore {
       }
       const identity = identityFor(this, c.summary, ci, owners, halos)
       const uid = this.nextUid++
+      fresh.add(uid)
       this.born.set(uid, { time, run: this.run })
       if (!this.started) {
         this.initial.add(uid)
@@ -316,6 +344,7 @@ export class GalaxyTracker implements TrackerStore {
     candidates.forEach((c, ci) => {
       this.noteBirth(this.galaxies[ci].uid, time, c.oldest)
     })
+    linkRecords(this, source, halos, keys, new Map(previous.flatMap((p): [number, number][] => (p.key === undefined ? [] : [[p.uid, p.key]]))), fresh)
     bindHalos(this, halos)
 
     for (const uid of [...this.settled.keys()]) {

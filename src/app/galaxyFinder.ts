@@ -34,6 +34,7 @@ export interface GalaxyFinderDeps {
   selector: { selectGalaxy(uid: number): void }
   cam: { flyToSelection(): void }
   selectedUid: () => number | null
+  recordStars?: (uid: number) => number | undefined
 }
 
 export function hereUid(galaxies: readonly Galaxy[], camera: Camera, period: number, anchorOf: AnchorOf, point: Point2D): number | null {
@@ -79,7 +80,7 @@ export class GalaxyFinder {
     const { camera, galaxies, anchorOf } = this.d
     const selected = this.d.selectedUid()
     const marked = selected ?? (frame === null ? null : hereUid(galaxies.list, camera, frame.period, anchorOf, this.point))
-    this.panel.update(galaxyRows(galaxies.list, marked, selected === null))
+    this.panel.update(galaxyRows(galaxies.list, marked, selected === null, this.d.recordStars))
   }
 
   visit(uid: number): void {

@@ -15,11 +15,11 @@ export interface GalaxyRow {
 }
 
 /* The marked row is the galaxy of the selection ("you are here", as the crumb says); with nothing selected it is the galaxy nearest the view centre, labelled as that. */
-export function galaxyRows(galaxies: readonly Galaxy[], markedUid: number | null, nearest = false): GalaxyRow[] {
+export function galaxyRows(galaxies: readonly Galaxy[], markedUid: number | null, nearest = false, recordStars: (uid: number) => number | undefined = () => undefined): GalaxyRow[] {
   return galaxies
     .filter((g) => g.established !== false)
+    .map((g) => ({ uid: g.uid, name: g.name, type: g.morph, stars: recordStars(g.uid) ?? g.stars, here: !nearest && g.uid === markedUid, nearest: nearest && g.uid === markedUid }))
     .sort((a, b) => b.stars - a.stars || a.uid - b.uid)
-    .map((g) => ({ uid: g.uid, name: g.name, type: g.morph, stars: g.stars, here: !nearest && g.uid === markedUid, nearest: nearest && g.uid === markedUid }))
 }
 
 interface RowNodes {

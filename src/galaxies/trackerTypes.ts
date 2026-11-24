@@ -16,6 +16,7 @@ export const HALO_NAME_LIMIT = 256
 export interface Galaxy {
   established?: boolean
   uid: number
+  key?: number
   name: string
   tag: string
   anchorId: number

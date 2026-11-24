@@ -12,6 +12,7 @@ import { ghzRingOf, type GhzRing } from '../render/ghzRing'
 import type { AvoidRect, GalaxyLabel } from '../galaxies/labels'
 import { settleStarGalaxy, type GalaxyHold } from '../galaxies/starGalaxy'
 import { GalaxyTracker, type Galaxy, type GalaxyTrackerState } from '../galaxies/tracker'
+import { galaxyRowsOf, type GalaxyRow } from '../features/galaxyRecords/frame'
 import { HOLE_STATE } from '../features/smbh'
 import type { CosmicClock } from '../ui/timeScale'
 import { galaxyHistory, type GalaxyHistory, type HaloFacts } from '../ui/describe'
@@ -158,7 +159,17 @@ export class GalaxyWatch {
     return this.current
   }
 
+  /* The sim's record of the galaxy a page galaxy is linked to, once it has one. */
+  recordOf(uid: number): GalaxyRow | undefined {
+    const key = this.tracker.keyOf(uid)
+    const frame = this.deps.port.latest()
+    return key === undefined || !frame ? undefined : galaxyRowsOf(frame.galaxies).find((row) => row.key === key)
+  }
+
   noteEvent(event: SimEvent): void {
+    if (event.type === 'halosMerged') {
+      this.tracker.noteMerge(event.lostUid, event.keepUid)
+    }
     if (event.type === 'haloEncounter' || event.type === 'halosMerged') {
       const a = event.type === 'haloEncounter' ? event.aUid : event.keepUid
       const b = event.type === 'haloEncounter' ? event.bUid : event.lostUid
@@ -179,7 +190,7 @@ export class GalaxyWatch {
 
   onFrame(frame: FrameData, at: number, haloRows: readonly HaloRow[]): void {
     const port = this.deps.port
-    const observed = this.tracker.observe(frame, frame.time, at, haloHintsOf(haloRows))
+    const observed = this.tracker.observe(frame, frame.time, at, haloHintsOf(haloRows), new Set(galaxyRowsOf(frame.galaxies).map((row) => row.key)))
     if (observed === null) {
       return
     }
@@ -279,6 +290,7 @@ export class GalaxyWatch {
     }
     if (sel !== null && tracked !== undefined) {
       sel.members = tracked.members
+      sel.name = tracked.name
     }
     this.current = frame && tracked !== undefined ? this.measure.measure(frame, tracked.members, this.live) : null
     if (this.current !== null && frame && tracked !== undefined) {

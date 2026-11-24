@@ -68,7 +68,7 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     const { star, galaxy } = selector.snapshot()
     return star === null ? galaxy : (galaxyWatch.ofStar(star)?.uid ?? null)
   }
-  const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam, selectedUid })
+  const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam, selectedUid, recordStars: (uid) => galaxyWatch.recordOf(uid)?.stars })
   const tour = new IdleTour({
     ui,
     reduced: p.reduced,
