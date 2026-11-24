@@ -1987,6 +1987,11 @@
   color: var(--ink-strong);
 }
 
+#ui.tour-fade .hud .saved,
+#ui.tour-fade .hud .hud-marks {
+  display: none;
+}
+
 #ui.tour-fade .hud,
 #ui.tour-fade .breadcrumb,
 #ui.tour-fade .controls {
