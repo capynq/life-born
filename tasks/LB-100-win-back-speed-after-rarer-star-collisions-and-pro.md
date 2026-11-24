@@ -2,14 +2,14 @@
 id: LB-100
 title: Win back speed after rarer star collisions, and probe black-hole capture
 kind: task
-status: doing
+status: done
 priority: P1
 size: M
 area: [sim, perf]
 depends: []
-owner: collide23b probe (Opus)
+owner:
 created: 2026-11-24
-done:
+done: 2026-11-24 a82d486
 ---
 ## Why
 Star collisions were about half of all star endings, so the player kept losing the star they followed. The owner approved `GALAXY_A.starPass` 0.25 (collisions drop to 9-13% of endings), but collisions were model A's main early baryon sink: the universe keeps about 26% more stars and the sim runs x1.14-1.21 slower from 20 min, over the 10% budget. Black holes now take about half of all endings.
@@ -23,3 +23,4 @@ Star collisions were about half of all star endings, so the player kept losing t
 - Probe report: tmp/collide23/report.md (starPass); follow-up probe collide23b (wind, capture).
 - Owner decision 2026-11-23: land 0.25 now, accept the cost for now, then win speed back; probe capture too.
 - 24 Nov, probe collide23b (tmp/collide23b/report.md): wind cannot win speed back without metals falling below the old base (leave 0.5). Adopted starAbsorbStick 0.5. Rejected: capped holes skip stars, a smaller star contact radius, slower gas cooling (defers gas, later metals lower). Owner: accept the cost, then a bit-identical speed pass on gravity:tree and collisions.resolve.
+- 24 Nov, speed pass perf24 (bit-identical, 4597ecb + a82d486): contact search sweeps cells sorted by key; cooling neighbours reuse the sweep; halo drag skips empty cells. Paired lockstep at 50-70 min: x0.947 (0 helpers), x0.885 (6 helpers); late x0.946 / x0.880. Hash equal at 0/2/6 helpers on 3 seeds to 4,200 s and late. Against the old starPass-1 base this puts the cost at roughly x1.04 to 70 min and x1.09 late at 0 helpers (estimate from two pairings), inside the 10% budget. Left for a later re-pin: LB-72 theta 1.5 (tree x0.85-0.90), dropping the dirty re-evaluation (about 7% of tree time), LB-73 star-star prefilter (-0.05 to -0.1 ms/step). Report: tmp/perf24/report.md in the session job folder.
