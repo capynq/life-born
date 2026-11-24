@@ -1,7 +1,6 @@
 import type { LiveGalaxy } from '../galaxies/measure'
 import type { MetalBands } from '../galaxies/metalBands'
 import type { CentralHoleFacts } from '../galaxies/centralHole'
-import { GAME_MASS_PER_SUN } from '../systems/star'
 import { ageAt, formatYears, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 import type { ChronicleEntry, ChronicleView } from '../galaxies/chronicle'
 import { say } from './messages'
@@ -72,15 +71,16 @@ function countOf(value: number, word: string): string {
   return `${formatCount(value)} ${value === 1 ? word : `${word}S`}`
 }
 
-function sunsPhrase(gameMass: number): string {
-  const suns = Math.round(gameMass / GAME_MASS_PER_SUN)
+/* A galaxy's mass is the sum of its bodies' readings on the one scale; the sim's own ratios (dark halo, hole share) stay on game mass. */
+function sunsPhrase(labelSuns: number): string {
+  const suns = Math.round(labelSuns)
   return `${formatCount(suns)} ${suns === 1 ? 'SUN' : 'SUNS'}`
 }
 
 export function galaxyCardLines(
   identity: { name: string; tag: string },
   morph: string,
-  live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'stellarMass' | 'planets' | 'habitable' | 'age'>,
+  live: Pick<LiveGalaxy, 'stars' | 'whiteDwarfs' | 'neutronStars' | 'blackHoles' | 'labelSuns' | 'planets' | 'habitable' | 'age'>,
   halo?: HaloFacts,
   hole?: CentralHoleFacts,
   outer?: number,
@@ -94,7 +94,7 @@ export function galaxyCardLines(
     type: `TYPE ${morph}${since}`,
     typeTip: gloss,
     members: `${countOf(live.stars, 'STAR')} · ${countOf(deadStars, 'DEAD STAR')} · ${countOf(live.blackHoles, 'BLACK HOLE')}`,
-    mass: `STELLAR MASS ABOUT ${sunsPhrase(live.stellarMass)}`,
+    mass: `STELLAR MASS ABOUT ${sunsPhrase(live.labelSuns)}`,
     planets: `PLANETS ${formatCount(live.planets)}`,
     habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
     age: `AGE ${formatYears(yearsOf(live.age))}`,

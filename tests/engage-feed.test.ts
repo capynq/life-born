@@ -188,7 +188,7 @@ describe('E10 deaths name who and where', () => {
   test('a death row starts with the designation and ends with the mass in SUN', () => {
     const w = world()
     const draft = recordDraft(rec('starDied', { subjectId: 40, otherId: 41, value: 25.2, extra: { end: 'whiteDwarf', supernova: false } }), w)
-    expect(draft.text).toBe('LB-40 fades into a white dwarf · from a star of 2.1 SUN')
+    expect(draft.text).toBe('LB-40 fades into a white dwarf · from a star of 3.0 SUN')
     expect(draft.subject).toEqual({ kind: 'star', id: 41 })
   })
 

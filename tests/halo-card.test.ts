@@ -3,7 +3,7 @@ import { galaxyCardLines } from '../src/ui/describe'
 import { effectsFor, EFFECT_TIMINGS } from '../src/render/effects'
 import type { SimEvent } from '../src/engine/events'
 
-const LIVE = { stars: 120, whiteDwarfs: 4, neutronStars: 1, blackHoles: 2, stellarMass: 900, planets: 30, habitable: 2, age: 300 }
+const LIVE = { stars: 120, whiteDwarfs: 4, neutronStars: 1, blackHoles: 2, labelSuns: 75, planets: 30, habitable: 2, age: 300 }
 const IDENTITY = { name: 'Vorlor', tag: 'LBG-0042' }
 
 describe('galaxy card halo lines', () => {

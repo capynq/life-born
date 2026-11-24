@@ -4,6 +4,7 @@ import { pairAt } from '../systems/pairDisplay'
 import { specFor } from '../systems/specMemo'
 import { isStellar, massWeight, type GalaxySource } from './cluster'
 import { nearImage } from '../render/period'
+import { massSuns, pairSuns } from '../ui/massScale'
 import { ageHost, hostTimeOf, summarizeSystem } from '../systems/habitability'
 
 export interface LiveGalaxy {
@@ -13,6 +14,7 @@ export interface LiveGalaxy {
   vx: number
   vy: number
   stellarMass: number
+  labelSuns: number
   nonHoleMass: number
   stars: number
   whiteDwarfs: number
@@ -47,6 +49,7 @@ export function emptyLive(): LiveGalaxy {
     vx: 0,
     vy: 0,
     stellarMass: 0,
+    labelSuns: 0,
     nonHoleMass: 0,
     stars: 0,
     whiteDwarfs: 0,
@@ -66,6 +69,7 @@ export class LiveMeasure {
   measure(source: GalaxySource, members: ReadonlySet<number>, out: LiveGalaxy): LiveGalaxy | null {
     out.present = 0
     out.stellarMass = 0
+    out.labelSuns = 0
     out.nonHoleMass = 0
     out.stars = 0
     out.whiteDwarfs = 0
@@ -105,19 +109,24 @@ export class LiveMeasure {
         out.nonHoleMass += mass
       }
       if (kind === Kind.Star) {
+        const pair = pairAt(this.worldSeed, source, i, id)
+        out.labelSuns += pair === null ? massSuns(kind, mass) : pairSuns(pair).a + pairSuns(pair).b
         out.stars++
         out.age = Math.max(out.age, source.age[i])
         const memo = this.systemOf(source, i, id, mass)
         out.planets += memo.planets
         out.habitable += memo.habitable
       } else if (kind === Kind.WhiteDwarf) {
+        out.labelSuns += massSuns(kind, mass)
         out.whiteDwarfs++
         if (hostsSystem(kind, source.sysId === undefined ? -1 : source.sysId[i])) {
           out.planets += presentPlanets(specFor(this.worldSeed, hostSystemId(source, i)).planets, hostMask(source, i), hostCut(source, i), hostForming(source, i)).length
         }
       } else if (kind === Kind.NeutronStar) {
+        out.labelSuns += massSuns(kind, mass)
         out.neutronStars++
       } else if (kind === Kind.BlackHole) {
+        out.labelSuns += massSuns(kind, mass)
         out.blackHoles++
       }
     }

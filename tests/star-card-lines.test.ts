@@ -19,7 +19,8 @@ describe('star classes', () => {
     expect(starClassOf(sun(0.6))).toBe('ORANGE DWARF')
     expect(starClassOf(sun(1))).toBe('SUN-LIKE STAR')
     expect(starClassOf(sun(1.8))).toBe('WHITE STAR')
-    expect(starClassOf(sun(3))).toBe('BLUE-WHITE STAR')
+    expect(starClassOf(sun(2.5))).toBe('BLUE-WHITE STAR')
+    expect(starClassOf(sun(3))).toBe('BLUE GIANT')
     expect(starClassOf(sun(20))).toBe('BLUE GIANT')
   })
 
@@ -35,7 +36,7 @@ describe('remnant ages', () => {
     const lines = cardLines(Kind.WhiteDwarf, sun(0.6), 0, remnantGameS, 0, NAMING, { progenitor: sun(2.6) })
     expect(lines.age).toBe(`AGE ${formatYears(170e6 + starLifetimeYears(sun(2.6)))}`)
     expect(lines.stage).toBe('STAGE WHITE DWARF FOR 170 MILLION YEARS')
-    expect(lines.mass).toBe('MASS 2.6 SUN WHEN A STAR')
+    expect(lines.mass).toBe('MASS 1.4 SUN · 5.7 SUN WHEN A STAR')
   })
 
   test('a remnant of unknown progenitor keeps its own age and no stage', () => {

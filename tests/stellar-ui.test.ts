@@ -63,7 +63,7 @@ describe('stellar card lines', () => {
   test('a black hole has a stage and a note, with its mass in suns', () => {
     const lines = cardLines(Kind.BlackHole, 36)
     expect(lines.stage).toBeUndefined()
-    expect(lines.mass).toBe('MASS 3.0 SUN')
+    expect(lines.mass).toBe('MASS 14 SUN')
     expect(lines.life).toBeUndefined()
     expect(lines.remnant).toBe('Gravity so strong that light cannot leave')
   })

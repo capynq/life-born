@@ -149,7 +149,7 @@ export class CardPhase {
           frame.age[index],
           frame.life[index],
           naming.namingOf(frame.id[index], frame.kind[index], host.designation),
-          { progenitor: frame.progenitor[index], lifeMass: pair === null ? undefined : primaryMassOf(pair), pair: pair !== null },
+          { progenitor: frame.progenitor[index], lifeMass: pair === null ? undefined : primaryMassOf(pair), pair: pair ?? undefined },
         )
         if (frame.kind[index] === Kind.BlackHole) {
           lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart.toUpperCase()}`

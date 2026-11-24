@@ -174,11 +174,11 @@ describe('card wording says what things are', () => {
   })
 
   test('black holes and remnants show mass in suns, like stars', () => {
-    expect(cardLines(Kind.BlackHole, 36).mass).toBe('MASS 3.0 SUN')
-    expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 12 }).mass).toBe('MASS 1.0 SUN WHEN A STAR')
-    expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 24 }).mass).toBe('MASS 2.0 SUN WHEN A STAR')
-    expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('MASS 1.0 SUN')
-    expect(cardLines(Kind.NeutronStar, 24).mass).toBe('MASS 2.0 SUN')
+    expect(cardLines(Kind.BlackHole, 36).mass).toBe('MASS 14 SUN')
+    expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 12 }).mass).toBe('MASS 1.4 SUN · 1.0 SUN WHEN A STAR')
+    expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 24 }).mass).toBe('MASS 1.4 SUN · 2.6 SUN WHEN A STAR')
+    expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('MASS 1.4 SUN')
+    expect(cardLines(Kind.NeutronStar, 24).mass).toBe('MASS 2.2 SUN')
     expect(cardLines(Kind.Dust, 2).mass).toBe('MASS 2.0')
   })
 
@@ -188,7 +188,7 @@ describe('card wording says what things are', () => {
       whiteDwarfs: 1,
       neutronStars: 0,
       blackHoles: 1,
-      stellarMass: 12,
+      labelSuns: 1,
       planets: 0,
       habitable: 0,
       age: 0,
@@ -201,7 +201,7 @@ describe('card wording says what things are', () => {
       whiteDwarfs: 4,
       neutronStars: 1,
       blackHoles: 2,
-      stellarMass: 900,
+      labelSuns: 75,
       planets: 30,
       habitable: 2,
       age: 300,
@@ -211,7 +211,7 @@ describe('card wording says what things are', () => {
   })
 
   test('the type line carries the label, and the gloss moves to a tip that claims only what is measured', () => {
-    const live = { stars: 2, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, stellarMass: 24, planets: 0, habitable: 0, age: 0 }
+    const live = { stars: 2, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, labelSuns: 2, planets: 0, habitable: 0, age: 0 }
     const id = { name: 'Vorlor', tag: 'LBG-0042' }
     expect(galaxyCardLines(id, 'STANDARD DISC', live).type).toBe('TYPE STANDARD DISC')
     expect(galaxyCardLines(id, 'STANDARD DISC', live).typeTip).toBe('A flat disc, most of its stars turning the same way')

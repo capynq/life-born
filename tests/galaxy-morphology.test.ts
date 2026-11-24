@@ -211,7 +211,7 @@ describe('galaxy type hysteresis', () => {
 
   test('labels and card glosses read naturally', () => {
     expect(morphLabel('BARRED SPIRAL', 'GIANT')).toBe('GIANT BARRED SPIRAL')
-    const live = { stars: 10, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, stellarMass: 30, planets: 0, habitable: 0, age: 1 }
+    const live = { stars: 10, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, labelSuns: 2.5, planets: 0, habitable: 0, age: 1 }
     expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'GIANT BARRED SPIRAL', live).type).toBe('TYPE GIANT BARRED SPIRAL')
     expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'STANDARD SPIRAL', live).type).toBe('TYPE STANDARD SPIRAL')
   })

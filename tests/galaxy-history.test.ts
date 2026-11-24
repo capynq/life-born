@@ -12,7 +12,7 @@ function row(uid: number, over: Partial<ChronicleRow> = {}): ChronicleRow {
   return { uid, name: `G${uid}`, stars: 50, born: 0, mass: 1000, type: 'IRREGULAR', hole: -1, holeState: HOLE_STATE.none, ...over }
 }
 
-const LIVE = { stars: 60, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, stellarMass: 1e6, planets: 0, habitable: 0, age: 100 }
+const LIVE = { stars: 60, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, labelSuns: 83333.33333333333, planets: 0, habitable: 0, age: 100 }
 
 function discGalaxy(): GalaxyChronicle {
   const chronicle = new GalaxyChronicle()

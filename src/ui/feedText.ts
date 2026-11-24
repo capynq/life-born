@@ -1,7 +1,6 @@
 import { Kind } from '../sim/bodies'
 import type { FeedRecord } from '../worker/feed'
-import { formatMagnitude } from './describe'
-import { GAME_MASS_PER_SUN } from '../systems/star'
+import { massSunsText } from './massScale'
 import { DEATH_CLAUSE, planetLossMessage, say } from './messages'
 import { tornRecord, HEART_PREFIX, haloPairText } from './feedRules'
 import { noSubject } from './feedTypes'
@@ -29,7 +28,7 @@ function deathClause(r: FeedRecord): string {
 }
 
 function deathText(r: FeedRecord, w: FeedWorld): string {
-  const suns = formatMagnitude(r.value / GAME_MASS_PER_SUN)
+  const suns = massSunsText(Kind.Star, r.value)
   return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · from a star of ${suns} SUN`
 }
 

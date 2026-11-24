@@ -87,11 +87,11 @@ describe('a remnant remembers its progenitor (CARD-1)', () => {
   })
 
   test('the card and the hover name the progenitor, not the remnant; an unknown progenitor shows only the remnant mass', () => {
-    expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 27 }).mass).toBe('MASS 2.3 SUN WHEN A STAR')
-    expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 60 }).mass).toBe('MASS 5.0 SUN WHEN A STAR')
-    expect(hoverTextOf(Kind.WhiteDwarf, 4.2, 0, 27)).toBe('WHITE DWARF · 2.3 SUN WHEN A STAR')
-    expect(cardLines(Kind.WhiteDwarf, 4.2).mass).toBe('MASS 0.35 SUN')
-    expect(hoverTextOf(Kind.WhiteDwarf, 4.2)).toBe('WHITE DWARF · 0.35 SUN')
+    expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 27 }).mass).toBe('MASS 1.4 SUN · 3.7 SUN WHEN A STAR')
+    expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 60 }).mass).toBe('MASS 1.4 SUN · 36 SUN WHEN A STAR')
+    expect(hoverTextOf(Kind.WhiteDwarf, 4.2, 0, 27)).toBe('WHITE DWARF · 1.4 SUN · 3.7 SUN WHEN A STAR')
+    expect(cardLines(Kind.WhiteDwarf, 4.2).mass).toBe('MASS 1.4 SUN')
+    expect(hoverTextOf(Kind.WhiteDwarf, 4.2)).toBe('WHITE DWARF · 1.4 SUN')
   })
 })
 
@@ -108,7 +108,7 @@ describe('a pair card counts its primary (CARD-2)', () => {
   })
 
   test('the card uses that mass, not the pair\'s total, and labels the mass row as both stars', () => {
-    const together = cardLines(Kind.Star, 20, 0, 100, 0.4, undefined, { lifeMass: 14.4, pair: true })
+    const together = cardLines(Kind.Star, 20, 0, 100, 0.4, undefined, { lifeMass: 14.4, pair: pairDisplayOf(1, 9, 1, 14.4, 5.6, 1)! })
     const alone = cardLines(Kind.Star, 14.4, 0, 100, 0.4)
     expect(together.life).toBe(alone.life)
     expect(together.life).not.toBe(cardLines(Kind.Star, 20, 0, 100, 0.4).life)

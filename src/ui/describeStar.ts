@@ -1,5 +1,5 @@
 import { Flag, Kind } from '../sim/bodies'
-import { GAME_MASS_PER_SUN, starLifetimeYears } from '../systems/star'
+import { starLifetimeYears } from '../systems/star'
 import { AU_PER_X } from '../systems/constants'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
@@ -7,6 +7,7 @@ import { starClassOf } from './starClass'
 import { formatYears, yearsOf } from './timeScale'
 import { formatMagnitude, lifeLabel } from './describeFormat'
 import { massLabel } from './describePlanet'
+import { massSunsText, pairSuns, sunsText } from './massScale'
 import { planetLetter, isGiant, kindName, stageOf, QUIET_NEUTRON_FLAG } from './describeKind'
 import type { CardNaming, CardLines } from './describeKind'
 
@@ -16,18 +17,15 @@ const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
   accreting: 'FEEDING A WHITE DWARF',
 }
 
-function sunsOf(gameMass: number): string {
-  return formatMagnitude(gameMass / GAME_MASS_PER_SUN)
-}
-
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
 
-/* A remnant with a known progenitor shows the mass that star had; one without (an old save) shows its own, never a made-up progenitor. */
+/* A remnant with a known progenitor shows its own mass and the mass its star had, each on the one scale; one without (an old save) shows its own only, never a made-up progenitor. */
 export function solarMassText(kind: number, gameMass: number, progenitor = 0): string {
+  const own = `${massSunsText(kind, gameMass)} SUN`
   if (PROGENITOR_KINDS.has(kind) && progenitor > 0) {
-    return `${sunsOf(progenitor)} SUN WHEN A STAR`
+    return `${own} · ${massSunsText(Kind.Star, progenitor)} SUN WHEN A STAR`
   }
-  return `${sunsOf(gameMass)} SUN`
+  return own
 }
 
 function massLine(kind: number, mass: number, progenitor: number): string {
@@ -37,10 +35,16 @@ function massLine(kind: number, mass: number, progenitor: number): string {
   return `MASS ${formatMagnitude(mass)}`
 }
 
+export function pairMassText(pair: PairDisplay): string {
+  const { a, b } = pairSuns(pair)
+  return `${sunsText(a + b)} SUN · A + B`
+}
+
 export function pairCardLine(pair: PairDisplay): string {
   const note = PAIR_STAGE_NOTE[pair.stage]
   const orbit = pair.regime === 'close' ? 'PLANETS ORBIT BOTH' : 'PLANETS ORBIT A'
-  const parts = [`BINARY · A ${sunsOf(pair.mA)} SUN + B ${sunsOf(pair.mB)} SUN`]
+  const { a, b } = pairSuns(pair)
+  const parts = [`BINARY · A ${sunsText(a)} SUN + B ${sunsText(b)} SUN`]
   if (note !== undefined) {
     parts.push(note)
   }
@@ -82,7 +86,7 @@ function noteOf(kind: number, flags: number): string | undefined {
 export interface CardSource {
   progenitor?: number
   lifeMass?: number
-  pair?: boolean
+  pair?: PairDisplay
 }
 
 /* A remnant's own age counts from its birth as a remnant; the body is older by the years its star lived. */
@@ -101,7 +105,7 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   const remnant = remnantAge(kind, flags, age, source.progenitor ?? 0)
   const lines: CardLines = {
     title: naming === undefined ? kindName(kind, flags) : naming.name,
-    mass: massLine(kind, mass, source.progenitor ?? 0) + (source.pair === true ? ' · A + B' : ''),
+    mass: source.pair === undefined ? massLine(kind, mass, source.progenitor ?? 0) : `MASS ${pairMassText(source.pair)}`,
     age: remnant.age,
   }
   const stage = stageOf(kind, flags)

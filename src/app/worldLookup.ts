@@ -152,7 +152,7 @@ export class WorldLookup {
   readonly quietFlag = (frame: FrameData, index: number): number => (frame.kind[index] === Kind.NeutronStar && !rotationNow(Kind.NeutronStar, frame.mass[index], frame.age[index], 0, frame.rot[index], frame.rotAge[index]).pulsar ? QUIET_NEUTRON_FLAG : 0)
 
   readonly hoverOf = (frame: FrameData, index: number): string => {
-    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index] | this.quietFlag(frame, index), frame.progenitor[index])
+    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index] | this.quietFlag(frame, index), frame.progenitor[index], pairAt(this.d.seed, frame, index, frame.id[index]))
     const rec = this.d.names.recordOfBody(frame.id[index])
     if (rec === undefined) {
       return base
