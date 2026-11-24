@@ -16,6 +16,7 @@ export class SelfRigs {
   private lastTime: number | null = null
   private jetNow = 0
   private windNow = 0
+  private holeId = -1
 
   get phase(): number {
     return this.phaseNow
@@ -39,6 +40,15 @@ export class SelfRigs {
     }
     this.jetNow = jetOn ? Math.min(1, this.jetNow + dt * JET_RISE_PER_S) : Math.max(0, this.jetNow - dt * JET_FALL_PER_S)
     this.windNow = windOn ? Math.min(1, this.windNow + dt * JET_RISE_PER_S) : Math.max(0, this.windNow - dt * JET_FALL_PER_S)
+  }
+
+  /* A hole that becomes the subject starts with the jet it already has on the map, not from nothing; its wind rises from nothing, as the map draws none. */
+  settleHole(id: number, jetOn: boolean): void {
+    if (id !== this.holeId) {
+      this.holeId = id
+      this.jetNow = jetOn ? 1 : 0
+      this.windNow = 0
+    }
   }
 
   resetClock(): void {

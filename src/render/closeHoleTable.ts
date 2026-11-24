@@ -69,38 +69,105 @@ function addHit(acc: Accum, hit: DiscHit, d2: number): void {
   }
 }
 
-export function buildHoleTable(size: number, inclination: number): HoleTable {
-  const orbits = orbitTable()
-  const view = discView(inclination)
-  const scale = size / B_CRIT
-  const half = Math.ceil((R_DISC_OUT + 2.5) * scale)
-  const side = 2 * half
-  const n = side * side
-  const coarse = new Int8Array(n).fill(-1)
-  const hit: DiscHit = { order: 0, r: 0, azimuth: 0, doppler: 0 }
-  for (let j = 0; j < side; j++) {
+/* The table is built in row slices so a large rung can be spread over frames; running every slice at once gives the same table as one pass. */
+export class HoleTableBuild {
+  readonly size: number
+  private readonly inclination: number
+  private readonly orbits = orbitTable()
+  private readonly view: ReturnType<typeof discView>
+  private readonly scale: number
+  private readonly half: number
+  private readonly side: number
+  private readonly coarse: Int8Array
+  private readonly cover: Float32Array
+  private readonly logP: Float32Array
+  private readonly logM: Float32Array
+  private readonly order: Uint8Array
+  private readonly ann: Uint8Array
+  private readonly azi: Uint16Array
+  private readonly rMid: Float32Array
+  private readonly acc: Accum = { hits: 0, sumP: 0, sumM: 0, orders: [0, 0, 0], sumR: 0, azimuth: 0, near: Infinity }
+  private readonly hit: DiscHit = { order: 0, r: 0, azimuth: 0, doppler: 0 }
+  private row = 0
+  private pass: 0 | 1 = 0
+  private minI: number
+  private maxI = -1
+  private minJ: number
+  private maxJ = -1
+  private result: HoleTable | null = null
+
+  constructor(size: number, inclination: number) {
+    this.size = size
+    this.inclination = inclination
+    this.view = discView(inclination)
+    this.scale = size / B_CRIT
+    this.half = Math.ceil((R_DISC_OUT + 2.5) * this.scale)
+    this.side = 2 * this.half
+    const n = this.side * this.side
+    this.coarse = new Int8Array(n).fill(-1)
+    this.cover = new Float32Array(n)
+    this.logP = new Float32Array(n).fill(NO_LIGHT)
+    this.logM = new Float32Array(n).fill(NO_LIGHT)
+    this.order = new Uint8Array(n)
+    this.ann = new Uint8Array(n)
+    this.azi = new Uint16Array(n)
+    this.rMid = new Float32Array(n)
+    this.minI = this.side
+    this.minJ = this.side
+  }
+
+  get cells(): number {
+    return this.side * this.side * 2
+  }
+
+  get done(): boolean {
+    return this.result !== null
+  }
+
+  /* Advances by about `cellBudget` cells; returns whether the table is finished. */
+  step(cellBudget: number): boolean {
+    let left = cellBudget
+    while (this.result === null && left > 0) {
+      if (this.pass === 0) {
+        this.coarseRow(this.row)
+      } else {
+        this.fineRow(this.row)
+      }
+      left -= this.side
+      this.row++
+      if (this.row === this.side) {
+        this.row = 0
+        if (this.pass === 0) {
+          this.pass = 1
+        } else {
+          this.result = crop({ size: this.size, scale: this.scale, inclination: this.inclination, x0: -this.half, y0: -this.half, w: this.side, h: this.side, cover: this.cover, logP: this.logP, logM: this.logM, order: this.order, ann: this.ann, azi: this.azi, rMid: this.rMid }, this.minI, this.maxI, this.minJ, this.maxJ)
+        }
+      }
+    }
+    return this.result !== null
+  }
+
+  take(): HoleTable {
+    while (!this.step(1 << 30)) {
+      continue
+    }
+    return this.result as HoleTable
+  }
+
+  private coarseRow(j: number): void {
+    const { side, half, scale, hit } = this
     const beta = -(j - half + 0.5) / scale
     for (let i = 0; i < side; i++) {
-      if (discCrossing(orbits, view, (i - half + 0.5) / scale, beta, hit)) {
-        coarse[j * side + i] = hit.order
+      if (discCrossing(this.orbits, this.view, (i - half + 0.5) / scale, beta, hit)) {
+        this.coarse[j * side + i] = hit.order
       }
     }
   }
-  const cover = new Float32Array(n)
-  const logP = new Float32Array(n).fill(NO_LIGHT)
-  const logM = new Float32Array(n).fill(NO_LIGHT)
-  const order = new Uint8Array(n)
-  const ann = new Uint8Array(n)
-  const azi = new Uint16Array(n)
-  const rMid = new Float32Array(n)
-  const acc: Accum = { hits: 0, sumP: 0, sumM: 0, orders: [0, 0, 0], sumR: 0, azimuth: 0, near: Infinity }
-  const ringIn = (B_CRIT - RING_FINE_IN) * scale
-  const ringOut = (B_CRIT + RING_FINE_OUT) * scale
-  let minI = side
-  let maxI = -1
-  let minJ = side
-  let maxJ = -1
-  for (let j = 0; j < side; j++) {
+
+  private fineRow(j: number): void {
+    const { side, half, scale, coarse, acc, hit } = this
+    const ringIn = (B_CRIT - RING_FINE_IN) * scale
+    const ringOut = (B_CRIT + RING_FINE_OUT) * scale
     for (let i = 0; i < side; i++) {
       const k = j * side + i
       const c = coarse[k]
@@ -130,7 +197,7 @@ export function buildHoleTable(size: number, inclination: number): HoleTable {
         const oy = fine === 1 ? 0 : (q + 0.5) / fine - 0.5
         for (let p = 0; p < fine; p++) {
           const ox = fine === 1 ? 0 : (p + 0.5) / fine - 0.5
-          if (discCrossing(orbits, view, (dx + ox) / scale, -(dy + oy) / scale, hit)) {
+          if (discCrossing(this.orbits, this.view, (dx + ox) / scale, -(dy + oy) / scale, hit)) {
             addHit(acc, hit, ox * ox + oy * oy)
           }
         }
@@ -138,20 +205,23 @@ export function buildHoleTable(size: number, inclination: number): HoleTable {
       if (acc.hits === 0) {
         continue
       }
-      cover[k] = acc.hits / (fine * fine)
-      logP[k] = Math.log10(acc.sumP / acc.hits)
-      logM[k] = Math.log10(acc.sumM / acc.hits)
-      order[k] = acc.orders[0] > 0 ? 0 : acc.orders[1] >= acc.orders[2] ? 1 : 2
-      rMid[k] = acc.sumR / acc.hits
-      ann[k] = annulusOf(rMid[k])
-      azi[k] = aziOf(acc.azimuth)
-      minI = Math.min(minI, i)
-      maxI = Math.max(maxI, i)
-      minJ = Math.min(minJ, j)
-      maxJ = Math.max(maxJ, j)
+      this.cover[k] = acc.hits / (fine * fine)
+      this.logP[k] = Math.log10(acc.sumP / acc.hits)
+      this.logM[k] = Math.log10(acc.sumM / acc.hits)
+      this.order[k] = acc.orders[0] > 0 ? 0 : acc.orders[1] >= acc.orders[2] ? 1 : 2
+      this.rMid[k] = acc.sumR / acc.hits
+      this.ann[k] = annulusOf(this.rMid[k])
+      this.azi[k] = aziOf(acc.azimuth)
+      this.minI = Math.min(this.minI, i)
+      this.maxI = Math.max(this.maxI, i)
+      this.minJ = Math.min(this.minJ, j)
+      this.maxJ = Math.max(this.maxJ, j)
     }
   }
-  return crop({ size, scale, inclination, x0: -half, y0: -half, w: side, h: side, cover, logP, logM, order, ann, azi, rMid }, minI, maxI, minJ, maxJ)
+}
+
+export function buildHoleTable(size: number, inclination: number): HoleTable {
+  return new HoleTableBuild(size, inclination).take()
 }
 
 function crop(t: HoleTable, minI: number, maxI: number, minJ: number, maxJ: number): HoleTable {

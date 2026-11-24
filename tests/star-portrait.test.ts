@@ -38,13 +38,21 @@ describe('star portraits', () => {
     expect(drawn(Kind.Star, Flag.Giant, GAME_MASS_PER_SUN).count).toBeGreaterThan(drawn(Kind.Star, 0, GAME_MASS_PER_SUN).count)
   })
 
-  test('a black hole has a dark centre and a bright ring', () => {
+  test('a black hole has a dark centre and a photon ring', () => {
     const { px } = drawn(Kind.BlackHole, 0, 1)
     const centre = (24 * STAR_PORTRAIT_ART + 24) * 4
     expect(px[centre + 3]).toBe(255)
     expect(px[centre]).toBeLessThan(20)
-    const ring = (24 * STAR_PORTRAIT_ART + 24 + 7) * 4
-    expect(px[ring + 3]).toBeGreaterThan(0)
+    let rim = 0
+    for (let y = 0; y < STAR_PORTRAIT_ART; y++) {
+      for (let x = 0; x < STAR_PORTRAIT_ART; x++) {
+        const d = Math.hypot(x + 0.5 - 24, y + 0.5 - 24)
+        if (d > 8 && d < 9 && px[(y * STAR_PORTRAIT_ART + x) * 4 + 3] > 0) {
+          rim++
+        }
+      }
+    }
+    expect(rim).toBeGreaterThan(0)
   })
 
   test('a neutron star is a point with faint beams', () => {

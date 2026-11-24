@@ -3,6 +3,7 @@ import { CloseHole, DEFAULT_AXIS, type HoleLook } from '../src/render/closeHole'
 import { B_CRIT, bracket, INCLINATION, N_PHI, orbitTable } from '../src/render/closeHoleOrbit'
 import { blankBent, bendInto, buildLens, einsteinRadius } from '../src/render/closeHoleLens'
 import { HOT_RAMP, RING_QUIET } from '../src/render/closeHoleShade'
+import { HoleLadder, rungIndexFor } from '../src/render/closeHoleLadder'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
 
@@ -296,7 +297,9 @@ describe('hole close-up cost', () => {
   test('bending 900 background points takes under 1 ms median, and a size builds in under 150 ms', () => {
     const hole = new CloseHole()
     const t0 = performance.now()
+    new HoleLadder().ensure(rungIndexFor(SIZE))
     hole.view({ cx: 320, cy: 180, shadowPx: SIZE, inclination: INCLINATION })
+    hole.bendPoint(1, 1)
     const build = performance.now() - t0
     console.log(`hole table + lens build at 24 px ${build.toFixed(1)} ms`)
     expect(build).toBeLessThan(150)

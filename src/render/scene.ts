@@ -6,7 +6,8 @@ import { CloudLayer, type NebulaeLevel } from './cloudLayer'
 import { closeAlpha, fadeIn } from './closeup'
 import { drawCloseScene } from './closeScene'
 import { drawHoleStars } from './closeHoleStars'
-import { holeBends, prepareSelf } from './closeSelfDraw'
+import { MapHoles } from './sceneHoles'
+import { holeBends, holeStarShare, prepareSelf } from './closeSelfDraw'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
 import { drawRipStreaks, drawTwinkle, type StreakStats } from './finaleLook'
@@ -64,6 +65,7 @@ export class SceneRenderer {
   private readonly rockyDust: DustLayer
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
+  readonly holes = new MapHoles()
   private readonly tintMarks: number[] = []
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
@@ -115,7 +117,7 @@ export class SceneRenderer {
     }
     this.starfield.draw(fb, camera, state.realTime, holeBends(lens) ? lens.rigs.hole : undefined)
     if (holeBends(lens)) {
-      drawHoleStars(fb, lens.rigs.hole, lens.focus.id, lens.cx, lens.cy)
+      drawHoleStars(fb, lens.rigs.hole, lens.focus.id, lens.cx, lens.cy, holeStarShare(lens))
     }
     if (state.epoch === 'singularity') {
       drawSingularity(fb, camera, state.realTime, state.singularity)
@@ -147,7 +149,9 @@ export class SceneRenderer {
       }
       drawCloseScene(fb, state.close, close * fadeIn(camera.zoom), clouds)
     }
-    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks)
+    this.holes.begin()
+    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes)
+    this.holes.flush(fb, state.realTime, MapHoles.capLeft(state.close))
     const streaks = state.streaks === undefined ? null : drawRipStreaks(fb, view, camera, state.streaks)
     if (state.twinkle !== undefined) {
       drawTwinkle(fb, view, camera, state.twinkle)
@@ -177,6 +181,7 @@ export class SceneRenderer {
       drawHotFallback(fb, state.opening, grain, glowOrigin)
       drawBangFlash(fb, state.opening.bangFlash, grain, glowOrigin)
     }
+    this.holes.pump()
     this.bloom.process(fb, 1)
     for (let k = 0; k < this.tintMarks.length; k += 2) {
       fb.set(this.tintMarks[k], this.tintMarks[k + 1], C.ice)

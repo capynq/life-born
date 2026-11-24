@@ -18,6 +18,7 @@ function frameOf(kind: number, flags: number, mass: number, age: number, stage =
     flags: [flags],
     mass: [mass],
     age: [age],
+    feed: [0],
     pairStage: [stage],
     pairMassA: [mA],
     pairMassB: [mB],

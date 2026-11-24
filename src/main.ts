@@ -108,6 +108,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const presenter = new Presenter(canvas)
   const scene = new SceneRenderer(1, 1, params.seed)
   scene.cloudLevel = nebulaeOf(loadSettings(storage))
+  scene.holes.defer()
   const camera = new Camera()
   const ui = requireElement('ui')
   const hud = new Hud(ui, browserStorage(), params.debug)

@@ -3,6 +3,8 @@ import { Flag, Kind } from '../sim/bodies'
 import { GIANT_TEMP_K, limbDarkeningOf } from '../render/closeStarLook'
 import { rampFor } from '../render/closeStar'
 import { whiteDwarfTempK } from '../render/closeRemnant'
+import { discTone } from '../render/closeHoleShade'
+import { holeFeedBucket, renderHolePortrait } from '../render/holePortrait'
 import { C, PALETTE_RGB } from '../render/palette'
 import { colourSuns } from '../systems/star'
 import { starTempK } from '../systems/spin'
@@ -25,10 +27,14 @@ export interface StarLook {
   kind: StarPortraitKind
   tempK: number
   radius: number
+  lambda?: number
 }
 
-/* The look of a body's card portrait, from the same temperature and colour ramp its close-up uses: a star's map-dot temperature (a giant's fixed 3,500 K), a white dwarf's cooling by age, a rogue planet's cold night-side globe. */
-export function starLook(kind: number, flags: number, mass: number, age = 0): StarLook {
+const HOLE_PORTRAIT_QUIET_RADIUS = 8
+const HOLE_PORTRAIT_FEEDING_RADIUS = 5
+
+/* The look of a body's card portrait (a hole's is drawn by the hole renderer, smaller while its disc is lit so the disc fits the frame), from the same temperature and colour ramp its close-up uses: a star's map-dot temperature (a giant's fixed 3,500 K), a white dwarf's cooling by age, a rogue planet's cold night-side globe. */
+export function starLook(kind: number, flags: number, mass: number, age = 0, lambda = 0): StarLook {
   if (kind === Kind.Planet) {
     return { kind: 'rogue', tempK: 0, radius: ROGUE_RADIUS }
   }
@@ -39,7 +45,7 @@ export function starLook(kind: number, flags: number, mass: number, age = 0): St
     return { kind: 'neutron', tempK: 20000, radius: 1 }
   }
   if (kind === Kind.BlackHole) {
-    return { kind: 'black', tempK: 0, radius: 6.5 }
+    return { kind: 'black', tempK: 0, radius: discTone(lambda).on ? HOLE_PORTRAIT_FEEDING_RADIUS : HOLE_PORTRAIT_QUIET_RADIUS, lambda }
   }
   const suns = colourSuns(mass)
   if ((flags & Flag.Giant) !== 0) {
@@ -92,6 +98,10 @@ function rampColour(ramp: readonly number[], level: number, x: number, y: number
 
 export function renderStar(look: StarLook, px: Uint8ClampedArray): void {
   px.fill(0)
+  if (look.kind === 'black') {
+    renderHolePortrait(px, STAR_PORTRAIT_ART, look.radius, look.lambda ?? 0)
+    return
+  }
   const ramp = rampFor(look.tempK)
   const giant = look.kind === 'giant'
   const limbU = limbDarkeningOf(look.tempK, giant)
@@ -132,10 +142,6 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray): void {
         if (along < 0.7 && beam < 16) {
           put(px, i, [170, 200, 255], (1 - beam / 16) * DIM)
         }
-      } else if (d < 6.5) {
-        put(px, i, [6, 6, 10], 1)
-      } else if (Math.abs(d - 7.6) < 0.6) {
-        put(px, i, [255, 214, 150], 0.9 * (1 - Math.abs(d - 7.6) / 0.6))
       }
     }
   }
@@ -165,7 +171,7 @@ export class StarPortrait {
   }
 
   show(look: StarLook): void {
-    const key = `${look.kind}|${look.tempK}|${look.radius}`
+    const key = `${look.kind}|${look.tempK}|${look.radius}|${look.kind === 'black' ? holeFeedBucket(look.lambda ?? 0) : ''}`
     if (key === this.key) {
       return
     }

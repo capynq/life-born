@@ -1,6 +1,6 @@
 import { HANDOFF_GLOBE_MIN_PX } from './closeFrame'
 import { PLANET_MIN_PX } from './planetGeometry'
-import { HOLE_SHADOW_PX } from './closeSelfSize'
+import { LENS_BAND } from './closeHoleLadder'
 import { GIANT_CORE_CAP_PX, STAR_CORE_CAP_PX } from './stars'
 
 export type LodKind = 'planet' | 'moon' | 'star' | 'giant' | 'whiteDwarf' | 'neutron' | 'hole' | 'rogue'
@@ -12,7 +12,7 @@ export interface LodTable {
   detail: number
 }
 
-/* One table per kind: the radius on screen, in art px, where a body stops being a dot and becomes a disc, and where the disc may become its detailed surface (a globe, a star's cells, a remnant's own look, a hole's lens). Planets and moons are tiered per actor by `capDetail`, selected or not; a star, remnant, hole or rogue gets its detailed rig only as the wheel's subject (held or selected, one at a time), and any other grows as a disc. */
+/* One table per kind: the radius on screen, in art px, where a body stops being a dot and becomes a disc, and where the disc may become its detailed surface (a globe, a star's cells, a remnant's own look, a hole's lens and jets). Planets and moons are tiered per actor by `capDetail`, selected or not; a star, remnant or rogue gets its detailed rig only as the wheel's subject (held or selected, one at a time), and any other grows as a disc. A hole is one renderer at every size: its shadow and ring at any radius, its lens look (disc and jets) from the detail size, for the subject and for the map holes the cap leaves room for (`MapHoles`). */
 export const LOD_TABLES: Readonly<Record<LodKind, LodTable>> = {
   planet: { disc: PLANET_MIN_PX, detail: HANDOFF_GLOBE_MIN_PX },
   moon: { disc: PLANET_MIN_PX, detail: HANDOFF_GLOBE_MIN_PX },
@@ -21,7 +21,7 @@ export const LOD_TABLES: Readonly<Record<LodKind, LodTable>> = {
   giant: { disc: 2, detail: GIANT_CORE_CAP_PX },
   whiteDwarf: { disc: 1.5, detail: 3 },
   neutron: { disc: 1.5, detail: 3 },
-  hole: { disc: 2, detail: HOLE_SHADOW_PX - 1 },
+  hole: { disc: 1.5, detail: LENS_BAND[0] },
 }
 
 export const DETAIL_CAP = 3

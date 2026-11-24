@@ -11,7 +11,7 @@ export function portraitLookOf(seed: number, frame: FrameData, index: number): S
   const flags = frame.flags[index]
   const pair = kind === Kind.Star ? pairAt(seed, frame, index, frame.id[index]) : null
   if (pair === null) {
-    return starLook(kind, flags, frame.mass[index], frame.age[index])
+    return starLook(kind, flags, frame.mass[index], frame.age[index], frame.feed[index])
   }
   if (pairRoles(pair.stage).a === 'whiteDwarf') {
     return starLook(Kind.WhiteDwarf, 0, pair.mA, PAIR_DWARF_COOLING_AGE)

@@ -8,11 +8,13 @@ import type { Camera } from './camera'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
-import { circle, fillCircle, fillRect, ring } from './raster'
+import { fillCircle, fillRect, ring } from './raster'
 import { drawGiant, drawPulsar, drawQuietNeutron, drawStar, drawWhiteDwarf } from './stars'
 import { rotationNow } from '../systems/spin'
 import { drawPairDot, drawPairSuns } from './pairs'
 import { pairAt } from '../systems/pairDisplay'
+import { holeAxis } from '../systems/holeAxis'
+import type { MapHoles } from './sceneHoles'
 import { blackHoleRadiusPx, fadeSet, focusDimFor, isBrightStar, SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
 import { lodGrow } from './closeup'
 import { LOD_TABLES } from './lod'
@@ -33,6 +35,7 @@ const ROGUE_RING_COLOR = C.slate
 const ROGUE_RING_DENSITY = 0.5
 const ROGUE_RING_INNER_PX = 2.5
 const ROGUE_RING_OUTER_PX = 3.5
+const ROGUE_DISC_PX = 1.75
 
 function drawRogue(fb: Framebuffer, sx: number, sy: number): void {
   fillRect(fb, Math.round(sx) - 1, Math.round(sy) - 1, 2, 2, ROGUE_CORE_COLOR)
@@ -97,6 +100,7 @@ export function drawBodies(
   starAlpha: number,
   worldSeed: number,
   tintMarks: number[],
+  holes: MapHoles,
 ): void {
   const realTime = state.realTime
   const focusStarId = state.focusStarId
@@ -159,15 +163,19 @@ export function drawBodies(
         break
       case Kind.Planet:
         if (view.flags && view.flags[i] & Flag.Rogue) {
-          drawRogue(fb, sx, sy)
+          const discPx = ROGUE_DISC_PX * grow
+          if (discPx < ROGUE_RING_OUTER_PX) {
+            drawRogue(fb, sx, sy)
+          }
+          if (grow > 1) {
+            fillCircle(fb, sx, sy, discPx, ROGUE_RING_COLOR)
+          }
         } else {
           fillCircle(fb, sx, sy, size, C.ocean)
         }
         break
       case Kind.BlackHole: {
-        const holeRadius = blackHoleRadiusPx(size, camera.zoom)
-        fillCircle(fb, sx, sy, holeRadius, C.void)
-        circle(fb, sx, sy, holeRadius + 1, C.starPale)
+        holes.add(fb, sx, sy, blackHoleRadiusPx(size, camera.zoom), view.feed ? view.feed[i] : 0, view.holeJet ? view.holeJet[i] === 1 : false, holeAxis(worldSeed, view.id ? view.id[i] : i, state.time))
         break
       }
       case Kind.Comet:
