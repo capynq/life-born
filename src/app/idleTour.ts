@@ -10,8 +10,6 @@ export const HOLD_MS = 25000
 export const RETRY_MS = 5000
 export const NOTABLE_WINDOW_S = 60
 export const RECENT_LIMIT = 4
-/* A small young galaxy fits at zoom 2 to 5, which blows its few stars into discs; the tour stays at the zoom where stars are dots. */
-export const TOUR_MAX_ZOOM = 0.6
 /* A galaxy with fewer living stars than this draws next to nothing, so the tour does not go there. */
 export const TOUR_MIN_STARS = 6
 export const TOUR_TAIL = 'move the mouse or press a key'
