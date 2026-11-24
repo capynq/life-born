@@ -4,6 +4,8 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-11-24
 
+- **Every cosmic body can be renamed** (owner: "We should be able to rename every cosmic body"): planets, moons, rogue planets, white dwarfs, neutron stars, black holes and galaxies, like stars today. LB-101.
+- **N stays "next habitable world".** It does not visit saved worlds; the Codex Saved row is the way back to them.
 - **A black hole lets settled stars pass; it still takes slow stars, gas, dust and remnants** (`BLACK_HOLE.starAbsorbStick` 0.5, LB-100). Settled stars are lost 40-65% less often; holes now mostly take newborns. Wind stays 0.5: every faster wind cut metals below the old base. The remaining cost (about x1.10 over 70 min, x1.15 later, from about 20% more stars) is accepted for now, and a speed pass on the gravity tree and collisions follows. Why: the player kept losing the star they followed.
 - **Logic first, not a story log of every body.** The Story keeps firsts and rare events; no per-body or per-world history rows, timeline ticks or event toasts are added for their own sake. Work goes to how the game behaves (sim rules, camera, selection, what the cards say is true). Why: owner, "nobody gonna read it seriously".
 
