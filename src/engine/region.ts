@@ -5,6 +5,7 @@ import { drift, kick } from '../sim/integrator'
 import type { Period } from '../sim/period'
 import type { BlockSettings } from '../sim/blockSteps'
 import { Rng } from '../sim/rng'
+import type { CivLoop } from './civClock'
 import type { Command, StampedCommand } from './commands'
 import { ComponentTable } from './components'
 import type { Feature, SettingDef } from './feature'
@@ -57,6 +58,8 @@ export class Region {
   readonly settings: SettingDef[] = []
   profiler: StepProfiler | null = null
   cosmic: CosmicFrame | null = null
+  civ: CivLoop | null = null
+  logLimit: number | null = null
 
   private readonly components = new Map<string, ComponentTable<unknown>>()
   private readonly commandHandlers = new Map<string, AnyCommandHandler>()
@@ -99,6 +102,7 @@ export class Region {
   startEpoch(): void {
     this.epochElapsed = 0
     this.scheduler.resetAccumulators()
+    this.civ?.anchor(this.steps)
   }
 
   install(feature: Feature): this {
@@ -195,6 +199,52 @@ export class Region {
     this.pending.push({ step: this.steps, command })
   }
 
+  /* Keys a command by world-year. A year already ticked runs at the next one, and the log records the year it was given. */
+  enqueueAt(command: Command, year: number): void {
+    if (this.civ === null) {
+      throw new Error('enqueueAt needs a civ loop')
+    }
+    this.pending.push({ step: this.steps, command, year: Math.max(year, this.civ.year()) })
+  }
+
+  nextCommandYear(): number {
+    let next = Infinity
+    for (const entry of this.pending) {
+      if (entry.year !== undefined && entry.year < next) {
+        next = entry.year
+      }
+    }
+    return next
+  }
+
+  /* Runs the year-keyed commands with a key up to `year`, in (year, arrival) order, and returns how many ran. The civ loop calls it before each tick; the commands it enqueues wait for the next call. */
+  applyCommandsAt(year: number): number {
+    if (this.pending.length === 0) {
+      return 0
+    }
+    const due: StampedCommand[] = []
+    const rest: StampedCommand[] = []
+    for (const entry of this.pending) {
+      if (entry.year !== undefined && entry.year <= year) {
+        due.push(entry)
+      } else {
+        rest.push(entry)
+      }
+    }
+    if (due.length === 0) {
+      return 0
+    }
+    this.pending = rest
+    due.sort((a, b) => (a.year as number) - (b.year as number))
+    this.dispatch(due)
+    return due.length
+  }
+
+  limitLog(max: number): void {
+    this.logLimit = max
+    this.trimLog()
+  }
+
   scheduleCommands(log: StampedCommand[]): void {
     for (const entry of log) {
       this.pending.push(structuredClone(entry))
@@ -227,6 +277,13 @@ export class Region {
   step(): void {
     if (this.halted()) {
       return
+    }
+    const civ = this.civ
+    if (civ !== null) {
+      const to = civ.yearAt(this.steps + 1)
+      if (to !== null) {
+        civ.runTo(to)
+      }
     }
     const profiler = this.profiler
     if (profiler !== null) {
@@ -362,20 +419,32 @@ export class Region {
     const due: StampedCommand[] = []
     const rest: StampedCommand[] = []
     for (const entry of this.pending) {
-      if (entry.step <= this.steps) {
+      if (entry.year === undefined && entry.step <= this.steps) {
         due.push(entry)
       } else {
         rest.push(entry)
       }
     }
     this.pending = rest
+    this.dispatch(due)
+  }
+
+  private dispatch(due: StampedCommand[]): void {
     for (const entry of due) {
       const handler = this.commandHandlers.get(entry.command.type)
       if (!handler) {
         throw new Error(`Unknown command type ${entry.command.type}`)
       }
       this.commandLog.push(entry)
+      this.trimLog()
       handler(this, entry.command)
+    }
+  }
+
+  private trimLog(): void {
+    const limit = this.logLimit
+    if (limit !== null && this.commandLog.length > limit) {
+      this.commandLog.splice(0, this.commandLog.length - limit)
     }
   }
 }
