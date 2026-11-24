@@ -3,6 +3,7 @@ import { Flag, Kind } from '../sim/bodies'
 import type { SelfFocus, DiscPhase, SelfRogue } from '../render/closeSelfTypes'
 import { pairRoles, selfKindOf } from '../render/selfKind'
 import { hostForming, hostSystemId, starSystemSeed } from '../systems'
+import { hasEnvelope } from '../systems/formation'
 import { holeAxis } from '../systems/holeAxis'
 import { pairAt, pairPhase, type PairDisplay } from '../systems/pairDisplay'
 import { nsDeathPeriod, rotationNow } from '../systems/spin'
@@ -45,7 +46,7 @@ export function discPhaseOf(spec: SystemSpec, forming: number): DiscPhase | null
   let rocky = false
   for (const p of spec.planets) {
     if (p.index < 16 && ((forming >>> p.index) & 1) !== 0) {
-      if (p.composition === 'gasGiant' || p.composition === 'iceGiant') {
+      if (hasEnvelope(p)) {
         return 'gas'
       }
       rocky = true

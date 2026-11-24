@@ -84,7 +84,7 @@ export class WorldLookup {
 
   readonly hostLookOf = (frame: FrameData, index: number): PlanetLook => {
     const host = this.hostAged(frame, index)
-    return { metals: frame.z[index], age: frame.age[index], tone: starTone(host.pair === null ? host.mass : host.pair.lightMass) }
+    return { metals: frame.z[index], age: frame.age[index], tone: starTone(host.pair === null ? host.mass : host.pair.lightMass), lum: habitabilityLight(host.mass, host.pair).lum }
   }
 
   readonly worldStateOf = (p: PlanetSpec, frame: FrameData, index: number): PlanetState => planetStateFor(p, this.hostLightOf(frame, index))

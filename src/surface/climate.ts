@@ -1,3 +1,5 @@
+import { AU_PER_X } from '../systems/constants'
+import { lockOf } from '../systems/classify'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { BIOME, biomeShade, type BiomeCode } from './biomes'
 import { buildHydrology } from './hydrology'
@@ -47,6 +49,9 @@ const LAKE_EPS = 0.006
 const PLAYA_EPS = 0.12
 const RIVER_MIN = 2
 const CACHE_STEP_K = 5
+const LOCK_SPAN_K = 45
+const LOCK_SMALL_SPAN_K = 45
+const LOCK_ZONAL_SHARE = 0.4
 
 const BAND: readonly (readonly [number, number])[] = [
   [0, 1],
@@ -91,7 +96,8 @@ export function generateClimate(
   const bucket = Math.round(tempK / CACHE_STEP_K)
   const phase = seasonBucket(season)
   const tiltKey = Math.round((axialTilt * 1000) / MAX_AXIAL_TILT)
-  const key = `${surface.seed}|${surface.cls}|${planet.wet ? 1 : 0}|${Math.round(planet.massEarth * 4)}|${bucket}|${phase}|${tiltKey}`
+  const locked = look.lum !== undefined && lockOf(planet, planet.x * AU_PER_X, look.lum) === 'locked'
+  const key = `${surface.seed}|${surface.cls}|${planet.wet ? 1 : 0}|${Math.round(planet.massEarth * 4)}|${bucket}|${phase}|${tiltKey}|${locked ? 1 : 0}`
   let base = cache.get(key)
   if (base !== undefined) {
     cache.delete(key)
@@ -104,7 +110,7 @@ export function generateClimate(
       surface.cls === 'ice-giant' ||
       surface.cls === 'greenhouse'
         ? trivialClimate(surface, bucket * CACHE_STEP_K)
-        : computeClimate(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt)
+        : computeClimate(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt, locked)
     cache.set(key, base)
     if (cache.size > CACHE_LIMIT) {
       const oldest = cache.keys().next().value
@@ -118,9 +124,12 @@ export function generateClimate(
 
 export function rampInputsOf(surface: Surface, planet: PlanetSpec, tempK: number, look: PlanetLook): RampInputs {
   const deck = surface.cls === 'greenhouse'
+  const kind = surface.kind ?? surface.cls
   return {
     gas: surface.cls === 'gas-giant' || deck,
     ice: surface.cls === 'ice-giant',
+    hazy: kind === 'sub-neptune',
+    underIce: kind === 'icy-ocean',
     family: deck ? 0 : giantFamilyOf(planet.name),
     massEarth: planet.massEarth,
     tempK,
@@ -251,7 +260,7 @@ function landBiome(code: number, t: number, p: number, rel: number, river: numbe
         : BIOME.hotDesert
 }
 
-function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, season: number, axialTilt: number): Climate {
+function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, season: number, axialTilt: number, locked = false): Climate {
   const { cols, rows, height, terrain, seaLevel } = surface
   const n = cols * rows
   const cls = surface.cls
@@ -303,16 +312,19 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, sea
 
   const temp = new Float32Array(n)
   const seasonAmp = SEASON_SPAN_K * (axialTilt / MAX_AXIAL_TILT) * Math.sin(2 * Math.PI * season)
+  const lockSpan = locked ? LOCK_SPAN_K + LOCK_SMALL_SPAN_K * clamp(1 - planet.massEarth, 0, 1) : 0
   for (let row = 0; row < rows; row++) {
-    const zonal = INSOLATION_SPAN_K * (insol[row] - insolMean)
+    const zonal = INSOLATION_SPAN_K * (insol[row] - insolMean) * (locked ? LOCK_ZONAL_SHARE : 1)
     const lat = Math.PI / 2 - ((row + 0.5) * Math.PI) / rows
     const seasonal = seasonAmp * Math.sin(lat)
+    const cosLat = Math.cos(lat)
     for (let col = 0; col < cols; col++) {
       const i = row * cols + col
+      const faced = locked ? lockSpan * cosLat * Math.cos(-Math.PI + ((col + 0.5) * 2 * Math.PI) / cols) : 0
       if (sea[i] === 1) {
-        temp[i] = meanK + OCEAN_HEAT_SHARE * zonal + seasonal
+        temp[i] = meanK + OCEAN_HEAT_SHARE * zonal + seasonal + faced
       } else {
-        temp[i] = meanK + zonal - LAPSE_K * rel[i] + seasonal
+        temp[i] = meanK + zonal - LAPSE_K * rel[i] + seasonal + faced
       }
     }
   }

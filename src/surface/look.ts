@@ -3,11 +3,12 @@ import { METAL_POOR_Z, METAL_RICH_Z, PRISTINE_Z } from '../systems/metallicity'
 import { BIOME, BIOME_SHADE_BASE, CELL_NIGHT, CELL_RAMP_FLAT, RIVER_SHADE, SHADE_COUNT } from './biomes'
 import { TERRAIN } from './terrain'
 
-/* What a planet's colours depend on beyond its class: the host's metals (Z over solar; negative when unknown), the host's age in game seconds, and the host's colour tone (0 to 1, as `starTone`). */
+/* What a planet's colours depend on beyond its class: the host's metals (Z over solar; negative when unknown), the host's age in game seconds, and the host's colour tone (0 to 1, as `starTone`). The host's luminosity, when known, tells whether tides have locked the world's spin. */
 export interface PlanetLook {
   metals: number
   age: number
   tone: number
+  lum?: number
 }
 
 export const SUN_TONE = 0.55
@@ -26,6 +27,9 @@ const COLD_K = 220
 const HEAT_DARKEN = 0.55
 const HEAT_AMOUNT = 0.8
 const GIANT_AMOUNT = 0.55
+const HAZE_AMOUNT = 1
+const HAZE_FLATTEN = 0.6
+const UNDER_ICE_AMOUNT = 1
 const GIANT_HEAT_SCALE = 0.55
 const FAMILIES = 5
 /* Light sources and the loud magentas are never what a recoloured surface snaps to. */
@@ -53,6 +57,8 @@ const SLATE: Rgb = [0x8a, 0x8a, 0x90]
 const DENSE: Rgb = [0x6a, 0x60, 0x70]
 const FROST: Rgb = [0x5a, 0x68, 0x88]
 const SCORCH: Rgb = [0x5e, 0x1c, 0x16]
+const HAZE: Rgb = [0x8b, 0x9b, 0xb4]
+const UNDER_ICE: Rgb = [0x2e, 0x5a, 0x9a]
 
 const GAS_FAMILIES: readonly (Rgb | null)[] = [null, [0xb0, 0x50, 0x4a], [0xe8, 0xd4, 0x9a], [0x6a, 0x7f, 0x9c], [0x9b, 0x7a, 0x43]]
 const ICE_FAMILIES: readonly (Rgb | null)[] = [null, [0x2e, 0x5a, 0x7a], [0x4a, 0x4a, 0x9c], [0x9f, 0xe0, 0xe6], [0x6e, 0x8a, 0x6a]]
@@ -223,6 +229,12 @@ function nearestPlanetColour(r: number, g: number, b: number): number {
   return best
 }
 
+/* A hazy world loses the contrast between its bands: each colour is pulled toward the haze before it snaps to the palette. */
+function flattened(colour: number, toward: Rgb, amount: number): number {
+  const mix = (k: number): number => PALETTE_RGB[colour * 3 + k] * (1 - amount) + toward[k] * amount
+  return nearestPlanetColour(mix(0), mix(1), mix(2))
+}
+
 function recolour(colour: number, tint: Tint, weight: number, darken: number, gain: Rgb | null): number {
   let r = PALETTE_RGB[colour * 3]
   let g = PALETTE_RGB[colour * 3 + 1]
@@ -248,6 +260,8 @@ const ramps = new Map<string, RampLook | null>()
 export interface RampInputs {
   gas: boolean
   ice: boolean
+  hazy?: boolean
+  underIce?: boolean
   family: number
   massEarth: number
   tempK: number
@@ -256,7 +270,7 @@ export interface RampInputs {
 
 export function lookKeyOf(i: RampInputs): string {
   const l = i.look
-  return `${i.gas ? 'g' : i.ice ? 'i' : 'r'}${i.family}|${massTierOf(i.massEarth)}|${metalTierOf(l.metals)}|${ageTierOf(l.age)}|${toneBucketOf(l.tone)}|${heatStepOf(i.tempK)}|${i.tempK < COLD_K ? 1 : 0}`
+  return `${i.gas ? 'g' : i.ice ? 'i' : 'r'}${i.hazy === true ? 'h' : ''}${i.underIce === true ? 'u' : ''}${i.family}|${massTierOf(i.massEarth)}|${metalTierOf(l.metals)}|${ageTierOf(l.age)}|${toneBucketOf(l.tone)}|${heatStepOf(i.tempK)}|${i.tempK < COLD_K ? 1 : 0}`
 }
 
 /* The ramps a planet is painted with: the shared flat ramp recoloured per shade by its look, or null when nothing differs from the shared ramp. Cached per quantised look. */
@@ -274,9 +288,9 @@ export function rampLookFor(i: RampInputs): RampLook | null {
 function buildRamp(i: RampInputs): RampLook | null {
   const heat = heatStepOf(i.tempK) / HEAT_STEPS
   const gain = starGainOf(i.look.tone)
-  const rock = i.gas || i.ice ? null : rockTintOf(i.look.metals, i.look.age, i.massEarth, i.tempK)
+  const rock = i.gas || i.ice ? null : i.underIce === true ? { rgb: UNDER_ICE, amount: UNDER_ICE_AMOUNT } : rockTintOf(i.look.metals, i.look.age, i.massEarth, i.tempK)
   const giantRgb = i.gas ? GAS_FAMILIES[i.family % FAMILIES] : i.ice ? ICE_FAMILIES[i.family % FAMILIES] : null
-  const giant: Tint | null = giantRgb === null ? null : { rgb: giantRgb, amount: GIANT_AMOUNT }
+  const giant: Tint | null = i.hazy === true ? { rgb: HAZE, amount: HAZE_AMOUNT } : giantRgb === null ? null : { rgb: giantRgb, amount: GIANT_AMOUNT }
   if (rock === null && giant === null && heat === 0 && gain === null) {
     return null
   }
@@ -291,6 +305,9 @@ function buildRamp(i: RampInputs): RampLook | null {
       let colour = CELL_RAMP_FLAT[shade * 4 + k]
       if (tint !== null && kind > 0) {
         colour = recolour(colour, tint, kind, 0, null)
+        if (i.hazy === true) {
+          colour = flattened(colour, HAZE, HAZE_FLATTEN)
+        }
       }
       if (heatW > 0) {
         colour = recolour(colour, hot, 1, HEAT_DARKEN * heat, null)

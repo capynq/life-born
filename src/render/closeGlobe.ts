@@ -4,7 +4,7 @@ import { TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
 import { RING_TABLE_SIZE, ringTable, type RingSpec } from '../surface/rings'
 import type { Climate, Surface } from '../surface/types'
 import { buildLightCells, ORBIT_BACK, ORBIT_FRONT, type BodyOverlay, type LightCells, type OrbitSprite, type PaintLayer, type SurfaceLayer } from '../surface/overlay'
-import { GIANT_CLASSES, GIANT_SHEAR, TAU, type GlobeLight } from './globe'
+import { GIANT_CLASSES, GIANT_SHEAR, TAU, lockedRotation, type GlobeLight } from './globe'
 import { detailWidthFor, GlobeDetail, type DetailMap } from './globeDetail'
 import type { Framebuffer } from './framebuffer'
 import type { PortraitSurface } from './surfaceSlot'
@@ -108,7 +108,8 @@ export class CloseGlobe {
     const iy = Math.round(cy) - half
 
     const view = wrapTurns(options.viewLon ?? 0)
-    const rotQ = Math.round(((TAU * time) / day + view) * R)
+    const spin = slot.locked ? lockedRotation(light) : (TAU * time) / day
+    const rotQ = Math.round((spin + view) * R)
     const shearRate = GIANT_CLASSES.has(surface.cls) ? (TAU / day) * GIANT_SHEAR * time : 0
     const shearQ = Math.round(shearRate * R)
     const angleQ = Math.round((Math.atan2(light.y, light.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)

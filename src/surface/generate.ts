@@ -279,7 +279,7 @@ export function buildSurface(planet: PlanetSpec, kind: PlanetClass, seed: number
   } else {
     surface = buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS)
   }
-  return { ...surface, rings: ring }
+  return { ...surface, kind, rings: ring }
 }
 
 export function generateSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {

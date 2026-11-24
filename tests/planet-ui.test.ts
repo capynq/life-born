@@ -78,7 +78,7 @@ describe('planetCardLines', () => {
     expect(st.cls).toBe('lava')
     expect(st.inHabitableZone).toBe(false)
     const lines = planetCardLines(p, st, HOST, starLight(12))
-    expect(lines.cls).toBe('LAVA WORLD')
+    expect(lines.cls).toBe('LAVA WORLD · LOCKED')
     expect(lines.zone).toBe('OUTSIDE HABITABLE ZONE · TOO HOT')
     expect(lines.orbit).toBe("ORBIT 0.054× EARTH'S")
     expect(lines.year).toBe('YEAR 0.013 EARTH YEARS')

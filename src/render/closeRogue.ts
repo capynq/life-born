@@ -12,10 +12,10 @@ export const LAYER_ROGUE = 2
 export const ROGUE_AMBIENT = 0.18
 
 export function rogueClassOf(spec: SelfRogue['spec']): PlanetClass {
-  if (spec.composition === 'gasGiant') {
+  if (spec.composition === 'gasGiant' || spec.composition === 'hotJupiter') {
     return 'gas-giant'
   }
-  if (spec.composition === 'iceGiant') {
+  if (spec.composition === 'iceGiant' || spec.composition === 'subNeptune') {
     return 'ice-giant'
   }
   return spec.wet || spec.composition === 'icy' ? 'frozen' : 'barren'

@@ -6,6 +6,7 @@ export const MAP_ROWS = 64
 
 export interface Surface {
   cls: PlanetClass
+  kind?: PlanetClass
   seed: number
   cols: number
   rows: number

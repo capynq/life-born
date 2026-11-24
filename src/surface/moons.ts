@@ -24,7 +24,7 @@ export function moonKind(moon: MoonSpec, parentCls: PlanetClass, seed: number, m
   if (parentCls === 'gas-giant' && moon.xm < VOLCANIC_XM && unitFrom(hash32(seed, moonIndex), 0x91) < VOLCANIC_CHANCE) {
     return 'volcanic'
   }
-  if (parentCls === 'gas-giant' || parentCls === 'ice-giant' || parentCls === 'frozen') {
+  if (parentCls === 'gas-giant' || parentCls === 'ice-giant' || parentCls === 'sub-neptune' || parentCls === 'frozen' || parentCls === 'icy-ocean') {
     return 'icy'
   }
   return 'barren'

@@ -8,7 +8,7 @@ import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed, 
 import type { PlanetClass } from '../systems/types'
 
 const COLS = 4
-const ROWS = 3
+const ROWS = 4
 const MAX_RADIUS = 48
 const SPEED = 24
 const SEASON_SECONDS = 30
@@ -28,6 +28,9 @@ const CLASS_ORDER: readonly PlanetClass[] = [
   'greenhouse',
   'frozen',
   'desert',
+  'sub-neptune',
+  'hot-jupiter',
+  'icy-ocean',
 ]
 
 interface Cell {

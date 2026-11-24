@@ -14,7 +14,7 @@ import { morphLabel } from '../galaxies/morphology'
 import type { Galaxy } from '../galaxies/tracker'
 import type { HaloRow } from '../galaxies/haloRows'
 import { galaxyRowsOf, type GalaxyRow as GalaxyRecordRow } from '../features/galaxyRecords/frame'
-import { hostCut, hostForming, hostMask, hostSystemId, type PlanetState } from '../systems'
+import { hostCut, hostForming, hostMask, hostSystemId, readSlot, type PlanetState } from '../systems'
 import { systemOfStar } from '../systems/seed'
 import { rotationNow } from '../systems/spin'
 import { pairAt } from '../systems/pairDisplay'
@@ -64,7 +64,7 @@ export interface PickedBody {
 
 export type DevHooks = {
   finale(): FinaleReadout
-  selectPlanet(moon?: boolean): string | null
+  selectPlanet(moon?: boolean, want?: string): string | null
   selectGalaxy(uid?: number): string | null
   followProbe(frames: number, mode: 'star' | 'planet' | 'galaxy'): Promise<ProbeStats>
   setSpeed(target: number): number
@@ -374,7 +374,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         }
         ports.probe.arm(frames, mode, ports.clock.now() + PROBE_SETTLE_MS, resolve)
       }),
-    selectPlanet: (moon = false): string | null => {
+    selectPlanet: (moon = false, want?: string): string | null => {
       const frame = ports.frame.latest()
       if (!frame || frame.epoch !== 'cosmos') {
         return null
@@ -399,13 +399,16 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         return null
       }
       const pick = (): { index: number; planet: number } | null => {
-        for (const c of candidates.slice(0, 20)) {
+        for (const c of want === undefined ? candidates.slice(0, 20) : candidates) {
           const host = systemOfStar(extras.seed, hostSystemId(frame, c.index))
           const k = moon
             ? host.planets.findIndex((p) => p.moons.length > 0)
-            : host.planets.findIndex((p) => {
+            : host.planets.findIndex((p, planetIndex) => {
+                if (readSlot(frame, c.index, host, planetIndex).state !== 'present') {
+                  return false
+                }
                 const st = extras.worldState(p, frame, c.index)
-                return isHabitable(st)
+                return want === undefined ? isHabitable(st) : want === 'locked' ? isHabitable(st) && st.lock === 'locked' : st.cls === want
               })
           if (k >= 0) {
             return { index: c.index, planet: k }

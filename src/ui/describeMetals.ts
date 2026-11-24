@@ -1,5 +1,6 @@
 import { BAND_EDGES, type Band, type MetalBands } from '../galaxies/metalBands'
 import { isGiant } from '../systems/formation'
+import { HOT_CLEAR_X } from '../systems/variety'
 import { fehOf, knownZ, metalTier } from '../systems/metallicity'
 import type { PlanetSpec } from '../systems/types'
 import { MINUS } from './describeFormat'
@@ -108,8 +109,8 @@ function plural(n: number, one: string, many: string): string {
   return n === 1 ? `1 ${one}` : `${n} ${many}`
 }
 
-/* The card line for a system whose birth metals left slots unbuilt: what never formed, and why. The metals line above it already gives the star's birth metals. */
-export function barrenLine(z: number, planets: readonly Pick<PlanetSpec, 'index' | 'composition'>[], barren: number): string | undefined {
+/* The card line for a system whose birth metals left slots unbuilt: what never formed, and why. The metals line above it already gives the star's birth metals. A hot Jupiter that formed has swept the slots inside HOT_CLEAR_X, and one that never formed may have missed on its host's mass as well as its metals. */
+export function barrenLine(z: number, planets: readonly (Pick<PlanetSpec, 'index' | 'composition'> & { x?: number })[], barren: number): string | undefined {
   if (barren === 0 || planets.length === 0) {
     return undefined
   }
@@ -117,17 +118,33 @@ export function barrenLine(z: number, planets: readonly Pick<PlanetSpec, 'index'
   if (never.length === 0) {
     return undefined
   }
-  const rocky = planets.filter((p) => !isGiant(p))
-  const rockyNever = never.filter((p) => !isGiant(p))
-  let what: string
-  if (never.length === planets.length) {
-    what = 'no planets formed'
-  } else if (rocky.length > 0 && rockyNever.length === rocky.length) {
-    what = 'no rocky worlds'
-  } else if (rockyNever.length === 0) {
-    what = `${plural(never.length, 'giant', 'giants')} never formed`
-  } else {
-    what = `${plural(never.length, 'world', 'worlds')} never formed`
+  const sweeper = planets.find((p) => p.composition === 'hotJupiter' && !never.includes(p))
+  const swept = sweeper === undefined ? [] : never.filter((p) => p.index !== sweeper.index && (p.x ?? Infinity) < HOT_CLEAR_X)
+  const left = never.filter((p) => !swept.includes(p))
+  const pool = planets.filter((p) => !swept.includes(p))
+  const parts: string[] = []
+  if (swept.length > 0) {
+    parts.push(`${plural(swept.length, 'world', 'worlds')} cleared by a hot Jupiter`)
   }
-  return `${what.charAt(0).toUpperCase()}${what.slice(1)} · ${z > 0 ? 'too few metals at birth' : 'no metals at birth'}`
+  if (left.length > 0) {
+    const cause = left.some((p) => p.composition === 'hotJupiter') ? 'too few metals or too light a host' : z > 0 ? 'too few metals at birth' : 'no metals at birth'
+    parts.push(`${neverPhrase(left, pool)} · ${cause}`)
+  }
+  const line = parts.join(' · ')
+  return `${line.charAt(0).toUpperCase()}${line.slice(1)}`
+}
+
+function neverPhrase(never: readonly Pick<PlanetSpec, 'index' | 'composition'>[], pool: readonly Pick<PlanetSpec, 'index' | 'composition'>[]): string {
+  const solid = pool.filter((p) => p.composition === 'rocky' || p.composition === 'icy')
+  const solidNever = never.filter((p) => p.composition === 'rocky' || p.composition === 'icy')
+  if (never.length === pool.length) {
+    return 'no planets formed'
+  }
+  if (solid.length > 0 && solidNever.length === solid.length) {
+    return 'no rocky worlds'
+  }
+  if (never.every((p) => isGiant(p))) {
+    return `${plural(never.length, 'giant', 'giants')} never formed`
+  }
+  return `${plural(never.length, 'world', 'worlds')} never formed`
 }

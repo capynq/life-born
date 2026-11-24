@@ -1,6 +1,6 @@
 import { isHabitable } from '../systems/habitability'
 import { GAME_MASS_PER_SUN } from '../systems/star'
-import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
+import type { MoonSpec, PlanetClass, PlanetLock, PlanetSpec, PlanetState, StarLight, SystemSpec } from '../systems/types'
 import type { MoonKind } from '../surface/moons'
 import { formatEarthYears, formatOrbit, keplerYears } from './timeScale'
 import { formatSignificant, MINUS } from './describeFormat'
@@ -43,6 +43,20 @@ const IN_ZONE_SHORTFALL: Partial<Record<PlanetClass, string>> = {
   barren: 'TOO DRY',
   lava: 'TOO HOT',
   greenhouse: 'TOO HOT',
+  'gas-giant': 'NO SURFACE',
+  'ice-giant': 'NO SURFACE',
+  'hot-jupiter': 'NO SURFACE',
+  'sub-neptune': 'NO SURFACE',
+}
+
+const LOCK_SUFFIX: Record<PlanetLock, string> = { free: '', locked: ' · LOCKED', resonant: ' · 3:2 LOCK' }
+
+/* A small locked world in the zone is not habitable: its air freezes out on the night side. */
+function shortfallOf(st: PlanetState): string {
+  if (st.nightFrozen === true && (st.cls === 'temperate' || st.cls === 'ocean')) {
+    return 'AIR FREEZES ON NIGHT SIDE'
+  }
+  return IN_ZONE_SHORTFALL[st.cls] ?? 'TOO COLD'
 }
 
 export function planetClassLabel(cls: PlanetClass, tempK: number): string {
@@ -103,7 +117,7 @@ export function massLabel(massEarth: number): string {
 
 function zoneLabel(st: PlanetState, light?: Pick<StarLight, 'hzInnerAU'>): string {
   if (st.inHabitableZone) {
-    return isHabitable(st) ? 'IN HABITABLE ZONE' : `IN ZONE · ${IN_ZONE_SHORTFALL[st.cls] ?? 'TOO COLD'}`
+    return isHabitable(st) ? 'IN HABITABLE ZONE' : `IN ZONE · ${shortfallOf(st)}`
   }
   const tooHot = light !== undefined ? st.aAU < light.hzInnerAU : st.tempK > LIQUID_WATER_MAX_K
   if (!tooHot) {
@@ -121,7 +135,7 @@ export function planetCardLines(
 ): PlanetCardLines {
   return {
     title: p.name,
-    cls: planetClassLabel(st.cls, st.tempK),
+    cls: `${planetClassLabel(st.cls, st.tempK)}${LOCK_SUFFIX[st.lock ?? 'free']}`,
     mass: massLabel(p.massEarth),
     radius: `RADIUS ${formatSignificant(p.radiusEarth)} EARTH`,
     orbit: `ORBIT ${formatSignificant(st.aAU)}× EARTH'S`,

@@ -81,6 +81,15 @@ export function globeLightInto(
   return out
 }
 
+/* The rotation that keeps longitude 0 of the map under the light: a tidally locked world shows its star the same face whichever way the light falls. */
+export function lockedRotation(lightDir: { x: number; y: number }): number {
+  const ly = -lightDir.y
+  const ll = Math.hypot(lightDir.x, ly, LIGHT_Z)
+  const lx = lightDir.x / ll
+  const lz = LIGHT_Z / ll
+  return -Math.atan2((ly / ll) * Math.sin(DEFAULT_TILT) + lz * Math.cos(DEFAULT_TILT), lx)
+}
+
 export function drawGlobe(
   fb: Framebuffer,
   emissive: Float32Array | undefined,

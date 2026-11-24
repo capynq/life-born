@@ -1,7 +1,9 @@
 import { axialTiltRad, dayLength, generateClimate, generateSurface, moonSurface, planetSeed, ringKeyOf, ringSpecFor, seasonBucket, type Climate, type Surface } from '../surface'
 import { moonClimate, rampInputsOf } from '../surface/climate'
 import { ageTierOf, metalTierOf, NEUTRAL_LOOK, toneBucketOf, type PlanetLook } from '../surface/look'
-import type { MoonSpec, PlanetClass, PlanetSpec } from '../systems/types'
+import { lockOf } from '../systems/classify'
+import { AU_PER_X } from '../systems/constants'
+import type { MoonSpec, PlanetClass, PlanetLock, PlanetSpec } from '../systems/types'
 
 const CLIMATE_BUCKET_K = 5
 const TAU = 2 * Math.PI
@@ -10,6 +12,10 @@ const AGE_CODES = 3
 
 function lookCode(look: PlanetLook): number {
   return (metalTierOf(look.metals) * AGE_CODES + ageTierOf(look.age)) * TONE_CODES + toneBucketOf(look.tone)
+}
+
+export function lockFor(planet: PlanetSpec, look: PlanetLook): PlanetLock {
+  return look.lum === undefined ? 'free' : lockOf(planet, planet.x * AU_PER_X, look.lum)
 }
 
 export class PortraitSurface {
@@ -26,6 +32,7 @@ export class PortraitSurface {
   private look: PlanetLook = NEUTRAL_LOOK
   private lookKey = -1
   private period = 1
+  private lockNow: PlanetLock = 'free'
   private bucket = Number.NaN
   private phase = -1
   private seasonValue = 0
@@ -42,6 +49,11 @@ export class PortraitSurface {
 
   get day(): number {
     return this.period
+  }
+
+  /* A world turned one face to its star: its globe keeps the sub-stellar point where the light falls. */
+  get locked(): boolean {
+    return this.lockNow === 'locked'
   }
 
   get season(): number {
@@ -78,9 +90,12 @@ export class PortraitSurface {
     const bucket = Math.round(tempK / CLIMATE_BUCKET_K)
     const tilt = axialTilt ?? axialTiltRad(seed)
     const code = lookCode(look)
+    const lock = lockFor(planet, look)
     const ringChanged = this.ringChanged(planet, cls)
     if (this.surface !== null && seed === this.seed && cls === this.cls && planet.wet === this.wet && this.moonKey === '' && !ringChanged) {
-      if (bucket !== this.bucket || tilt !== this.tiltValue || seasonBucket(season) !== this.phase || code !== this.lookKey) {
+      if (bucket !== this.bucket || tilt !== this.tiltValue || seasonBucket(season) !== this.phase || code !== this.lookKey || lock !== this.lockNow) {
+        this.lockNow = lock
+        this.period = dayLength(planet, seed, lock)
         this.bucket = bucket
         this.tiltValue = tilt
         this.seasonValue = season
@@ -97,7 +112,8 @@ export class PortraitSurface {
     this.cls = cls
     this.wet = planet.wet
     this.moonKey = ''
-    this.period = dayLength(planet, seed)
+    this.lockNow = lock
+    this.period = dayLength(planet, seed, lock)
     this.bucket = bucket
     this.tiltValue = tilt
     this.seasonValue = season
@@ -129,6 +145,7 @@ export class PortraitSurface {
     this.cls = null
     this.wet = false
     this.moonKey = key
+    this.lockNow = 'free'
     this.period = dayLength(asPlanet, parentSeed ^ moonIndex)
     this.bucket = bucket
     this.tiltValue = 0

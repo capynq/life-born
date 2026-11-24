@@ -310,7 +310,7 @@ function drawPlanet(
   alpha: number,
 ): void {
   const look = LOOK[cls]
-  if (p.composition === 'gasGiant') {
+  if (p.composition === 'gasGiant' || p.composition === 'hotJupiter') {
     drawBands(fb, sx, sy, r, look, alpha)
   } else if (r <= PLANET_MIN_PX) {
     put(fb, sx, sy, look.lit, alpha)

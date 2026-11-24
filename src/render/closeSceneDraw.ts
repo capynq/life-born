@@ -10,7 +10,7 @@ import { companionStrength, pairPhase, type PairDisplay } from '../systems/pairD
 import { AU_PER_X } from '../systems/constants'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { drawStar, drawWhiteDwarf, starTone } from './stars'
-import { habitabilityOf } from '../systems/habitability'
+import { habitabilityLight, habitabilityOf } from '../systems/habitability'
 import { planetSeed } from '../surface'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import { HANDOFF_GLOBE_MIN_PX, MOON_SEED_OFFSET, MOON_SEED_STRIDE, globeShare, pixelUsesGlobe, lightTowardStarInto, moonSpecAsPlanet } from './closeFrame'
@@ -38,7 +38,7 @@ export const scratchLight: Light = { x: 0, y: 0 }
 
 /* What the host adds to every world's colours: its metals, its age, and the colour of its light. */
 export function lookOf(input: CloseInput): PlanetLook {
-  return { metals: input.metals ?? NEUTRAL_LOOK.metals, age: input.age ?? NEUTRAL_LOOK.age, tone: starTone(input.mass) }
+  return { metals: input.metals ?? NEUTRAL_LOOK.metals, age: input.age ?? NEUTRAL_LOOK.age, tone: starTone(input.mass), lum: habitabilityLight(input.mass, input.pair ?? null).lum }
 }
 
 export function moonPrep(input: CloseInput, planetIndex: number, moonIndex: number, tempK: number, parentCls: MoonPrep['parentCls']): RigPrep {

@@ -82,10 +82,10 @@ export const LEGEND: readonly LegendEntry[] = [
   { swatch: PALETTE_HEX[C.orchid], name: 'Nebula', note: 'left behind by star collisions' },
   { swatch: PALETTE_HEX[C.slate], round: true, name: 'Rogue planet', note: 'a world torn loose from its star, drifting cold' },
   {
-    swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.lava]}, ${PALETTE_HEX[C.desert]}, ${PALETTE_HEX[C.ocean]}, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.snow]}, ${PALETTE_HEX[C.sand]}, ${PALETTE_HEX[C.ice]})`,
+    swatch: `linear-gradient(90deg, ${PALETTE_HEX[C.lava]}, ${PALETTE_HEX[C.desert]}, ${PALETTE_HEX[C.ocean]}, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.snow]}, ${PALETTE_HEX[C.sand]}, ${PALETTE_HEX[C.ice]}, ${PALETTE_HEX[C.mist]}, ${PALETTE_HEX[C.peach]}, ${PALETTE_HEX[C.glacier]})`,
     round: true,
     name: 'Planets',
-    note: 'colour shows the world type; a faded slot in the strip is a lost world (hover it)',
+    note: 'colour shows the world type (rock, ocean, ice, sub-Neptune, giant, hot Jupiter); a faded slot in the strip is a lost world (hover it)',
   },
   {
     swatch: 'transparent',
@@ -98,7 +98,7 @@ export const LEGEND: readonly LegendEntry[] = [
   { swatch: PALETTE_HEX[C.haze], round: true, name: 'Moon', note: 'orbits a planet; click one in the planet card to select it' },
   { swatch: PALETTE_HEX[C.navy], name: 'Orbit', note: 'the path a planet or moon follows around its star' },
   { swatch: PALETTE_HEX[C.taiga], name: 'Habitable zone', note: 'where water can stay liquid' },
-  { swatch: PALETTE_HEX[C.indigo], name: 'Frost line', note: 'beyond it, ice and giant planets form' },
+  { swatch: PALETTE_HEX[C.indigo], name: 'Frost line', note: 'beyond it, ice and giant planets form (the same 2.7 AU for every star)' },
   {
     swatch: 'transparent',
     ring: PALETTE_HEX[C.grass],

@@ -1,10 +1,11 @@
 import { ART_SCALE } from '../config'
 import { Bloom } from '../render/bloom'
-import { drawGlobe, type GlobeOptions } from '../render/globe'
+import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { LOOK } from '../render/planetGeometry'
 import { Presenter } from '../render/present'
+import { lockFor } from '../render/surfaceSlot'
 import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import type { SlotCondition } from '../systems/lost'
@@ -469,7 +470,9 @@ export class PlanetStrip {
     const surface = generateSurface(planet, slot.cls, slot.seed)
     const climate = generateClimate(surface, planet, slot.bucket * CLIMATE_BUCKET_K, 0, tilt, this.look)
     this.opts.axialTilt = tilt
-    this.opts.dayLength = dayLength(planet, slot.seed)
+    const lock = lockFor(planet, this.look)
+    this.opts.rotation = lock === 'locked' ? lockedRotation(this.opts.lightDir) : 0
+    this.opts.dayLength = dayLength(planet, slot.seed, lock)
     slot.fb.clear(C.void)
     drawGlobe(slot.fb, slot.fb.emissive, SLOT_CENTER, SLOT_CENTER, SLOT_RADIUS, surface, this.opts, climate)
     slot.presenter.present(slot.fb, this.bloom)

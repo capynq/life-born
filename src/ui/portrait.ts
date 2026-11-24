@@ -1,6 +1,6 @@
 import { ART_SCALE } from '../config'
 import { Bloom } from '../render/bloom'
-import { drawGlobe, type GlobeOptions } from '../render/globe'
+import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
@@ -98,7 +98,7 @@ export class PlanetPortrait {
       this.lastClimate = this.slot.climateMap
       this.dirty = true
     }
-    const rotation = portraitRotation(gameTime, this.slot.day)
+    const rotation = this.slot.locked ? lockedRotation(light) : portraitRotation(gameTime, this.slot.day)
     const moved = rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
     if (!this.dirty && !moved) {
       return

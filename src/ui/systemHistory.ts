@@ -1,4 +1,4 @@
-import { formsAt, isGiant } from '../systems/formation'
+import { formsAt, hasEnvelope, isGiant } from '../systems/formation'
 import type { PlanetSpec } from '../systems/types'
 import { formatYearsShort, yearsOf } from './timeScale'
 
@@ -36,10 +36,11 @@ export function systemHistory(input: HistoryInput): string | undefined {
     return undefined
   }
   const parts: string[] = []
-  const giants = planets.filter(isGiant)
-  const rocky = planets.filter((planet) => !isGiant(planet))
-  if (giants.length > 0) {
-    parts.push(`giants by ${myrLabel(myrOf(Math.max(...giants.map((planet) => formsAt(worldSeed, sysId, planet)))))}`)
+  const gassy = planets.filter(hasEnvelope)
+  const rocky = planets.filter((planet) => !hasEnvelope(planet))
+  if (gassy.length > 0) {
+    const label = gassy.every(isGiant) ? 'giants' : 'gas worlds'
+    parts.push(`${label} by ${myrLabel(myrOf(Math.max(...gassy.map((planet) => formsAt(worldSeed, sysId, planet)))))}`)
   }
   if (rocky.length > 0) {
     parts.push(`rocky worlds by ${myrLabel(myrOf(Math.max(...rocky.map((planet) => formsAt(worldSeed, sysId, planet)))))}`)
