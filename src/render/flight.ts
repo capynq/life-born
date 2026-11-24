@@ -195,8 +195,8 @@ export class ViewGlide {
     if (env === undefined) {
       return this.legacyStep(nowMs, goal)
     }
-    const g = this.unwrapGoal(goal, env.period)
     const p0 = this.startPoint(anchor, env.period)
+    const g = this.unwrapGoal(goal, p0, env.period)
     if (this.path === null) {
       const viewMin = Math.max(env.viewMin, 1e-9)
       this.path = zoomPath(viewMin / this.from.zoom, viewMin / goal.zoom, Math.hypot(g.x - p0.x, g.y - p0.y))
@@ -275,8 +275,9 @@ export class ViewGlide {
     return this.origin
   }
 
-  private unwrapGoal(goal: ViewPose, period: number): Point2 {
-    this.goalAt = this.goalAt === null ? { x: goal.x, y: goal.y } : this.unwrap(this.goalAt, goal, period)
+  /* The first goal is taken as its image nearest the start, so a goal handed in another image of the box is not flown to the long way round; later goals follow the first without a jump. */
+  private unwrapGoal(goal: ViewPose, start: Point2, period: number): Point2 {
+    this.goalAt = this.unwrap(this.goalAt ?? start, goal, period)
     return this.goalAt
   }
 

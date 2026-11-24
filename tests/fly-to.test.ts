@@ -226,6 +226,24 @@ describe('ViewGlide flight', () => {
     expect(maxStep).toBeLessThan(period / 10)
   })
 
+  test('a goal first handed in another image of the box is flown to by the short way', () => {
+    const period = 1000
+    const flyEnv = { period, viewMin: 267, minZoom: 0.01 }
+    const glide = new ViewGlide()
+    glide.start({ x: 100, y: 0, zoom: 4 }, 0)
+    let farthest = 0
+    let last = { x: 0, y: 0, zoom: 0 }
+    for (let t = 16; glide.active; t += 16) {
+      const p = glide.step(t, { x: 100 + 900, y: 0, zoom: 4 }, flyEnv)
+      if (p !== null) {
+        farthest = Math.max(farthest, Math.abs(p.x - 100))
+        last = p
+      }
+    }
+    expect(farthest).toBeLessThan(period / 2)
+    expect(last.x).toBeCloseTo(0, 6)
+  })
+
   test('reduced motion lands on the goal at once', () => {
     const glide = new ViewGlide()
     glide.setInstant(true)
