@@ -39,8 +39,13 @@ export interface AgedHost {
   pair: PairDisplay | null
 }
 
-export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>): boolean {
-  return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate')
+/* The one habitability predicate (the HUD count, N, the strip marks, the cards, saves and life all read it). A surface world in the zone with water: an ocean or temperate class. A tidally locked world keeps it only if it is massive enough to carry heat to its night side (`nightFrozen` is false), as real models say a thick atmosphere can; a small one freezes its air out there. Icy ocean worlds, sub-Neptunes and giants are never habitable: an ocean sealed under ice has no sunlit surface for life to build on (LB-7 may give `holdsHiddenOcean` worlds a microbes-only chance). */
+export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls' | 'nightFrozen'>): boolean {
+  return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate') && state.nightFrozen !== true
+}
+
+export function holdsHiddenOcean(state: Pick<PlanetState, 'cls'>): boolean {
+  return state.cls === 'icy-ocean'
 }
 
 export function hostTimeOf(columns: AgeColumns, index: number): HostTime {

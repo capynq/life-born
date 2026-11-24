@@ -1,4 +1,4 @@
-export type Composition = 'rocky' | 'icy' | 'gasGiant' | 'iceGiant'
+export type Composition = 'rocky' | 'icy' | 'gasGiant' | 'iceGiant' | 'subNeptune' | 'hotJupiter'
 
 export type PlanetClass =
   | 'lava'
@@ -11,6 +11,9 @@ export type PlanetClass =
   | 'ice-giant'
   | 'barren'
   | 'greenhouse'
+  | 'sub-neptune'
+  | 'hot-jupiter'
+  | 'icy-ocean'
 
 export interface MoonSpec {
   name: string
@@ -60,11 +63,16 @@ export interface StarLight {
   hzOuterX: number
 }
 
+/* How a world spins against its star: 'free' keeps its own day, 'locked' turns one face to the star (day equals year), 'resonant' is caught in the 3:2 spin-orbit lock of an eccentric orbit, like Mercury. */
+export type PlanetLock = 'free' | 'locked' | 'resonant'
+
 export interface PlanetState {
   aAU: number
   tempK: number
   cls: PlanetClass
   inHabitableZone: boolean
+  lock?: PlanetLock
+  nightFrozen?: boolean
 }
 
 export interface Offset {

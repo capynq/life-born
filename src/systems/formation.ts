@@ -1,5 +1,7 @@
 import { hash32 } from '../sim/rng'
 import { AU_PER_X } from './constants'
+import { GAME_MASS_PER_SUN } from './star'
+import { HOT_CLEAR_X, HOT_JUPITER_SPEC_CHANCE } from './variety'
 import type { PlanetSpec } from './types'
 
 export const GIANT_WINDOW: readonly [number, number] = [0.36, 3.6]
@@ -20,15 +22,25 @@ export const GIANT_BETA = 1
 const FORMATION_SALT = 0x4f726d
 const CORE_SALT = 0x4d6574
 const GIANT_SALT = 0x476961
+const HOT_SALT = 0x486f74
+
+/* Hot Jupiters orbit about 0.7% of Sun-like stars at solar metallicity (Wright et al. 2012: 1.2% of FGK dwarfs in RV surveys, 0.5% in Kepler), ten times more often per dex of metals (the owner's β = 1, uncapped for them, up to 2%, the generator's rate) and far less often around red dwarfs, where the rate falls with the square of the host mass. */
+export const HOT_JUPITER_SOLAR_RATE = 0.007
+const HOT_HOST_EXPONENT = 2
 const UINT32_SCALE = 1 / 4294967296
 
 export function isGiant(planet: Pick<PlanetSpec, 'composition'>): boolean {
-  return planet.composition === 'gasGiant' || planet.composition === 'iceGiant'
+  return planet.composition === 'gasGiant' || planet.composition === 'iceGiant' || planet.composition === 'hotJupiter'
+}
+
+/* Giants and sub-Neptunes gather their hydrogen while the gas disc lasts, in the early window; every other world takes the rocky one. */
+export function hasEnvelope(planet: Pick<PlanetSpec, 'composition'>): boolean {
+  return isGiant(planet) || planet.composition === 'subNeptune'
 }
 
 /* Game seconds after the star's birth at which this slot appears. Giants draw log-uniform in the giant window, every other world in the rocky one. */
 export function formsAt(worldSeed: number, sysId: number, planet: Pick<PlanetSpec, 'index' | 'composition'>): number {
-  const window = isGiant(planet) ? GIANT_WINDOW : ROCKY_WINDOW
+  const window = hasEnvelope(planet) ? GIANT_WINDOW : ROCKY_WINDOW
   const u = hash32(hash32(hash32(worldSeed, sysId), planet.index), FORMATION_SALT) * UINT32_SCALE
   return window[0] * Math.pow(window[1] / window[0], u)
 }
@@ -37,25 +49,33 @@ function slotDraw(worldSeed: number, sysId: number, index: number, salt: number)
   return hash32(hash32(hash32(worldSeed, sysId), index), salt) * UINT32_SCALE
 }
 
-/* Whether a slot forms around a star born at zRel = Z/Z☉ (the LB-63 planet rule). Every slot needs solids above the jittered Johnson & Li threshold at its clamped radius; a giant also needs its draw under 10^(β [Fe/H]), capped at 1, so the generator's giant rate stands for solar Z and richer stars gain none. A star with no metals forms nothing. */
-export function formsWith(worldSeed: number, sysId: number, planet: Pick<PlanetSpec, 'index' | 'composition' | 'x'>, zRel: number): boolean {
+/* Whether a slot forms around a star of `hostMass` (game mass) born at zRel = Z/Z☉ (the LB-63 planet rule). Every slot needs solids above the jittered Johnson & Li threshold at its clamped radius (a hot Jupiter's core forms out at the clamp and migrates in). A giant also needs its draw under 10^(β [Fe/H]), capped at 1, so the generator's giant rate stands for solar Z and richer stars gain none. A hot Jupiter follows its own rate instead. A star with no metals forms nothing. */
+export function formsWith(worldSeed: number, sysId: number, planet: Pick<PlanetSpec, 'index' | 'composition' | 'x'>, zRel: number, hostMass = GAME_MASS_PER_SUN): boolean {
   if (!(zRel > 0)) {
     return false
   }
   const feh = Math.log10(zRel)
-  const aAU = Math.min(planet.x * AU_PER_X, ROCKY_CLAMP_AU)
+  const hot = planet.composition === 'hotJupiter'
+  const aAU = hot ? ROCKY_CLAMP_AU : Math.min(planet.x * AU_PER_X, ROCKY_CLAMP_AU)
   const jitter = ROCKY_JITTER_DEX * (2 * slotDraw(worldSeed, sysId, planet.index, CORE_SALT) - 1)
   if (feh < ROCKY_FEH_1AU + Math.log10(aAU) + jitter) {
     return false
   }
+  if (hot) {
+    const hostFactor = Math.min(1, Math.pow(hostMass / GAME_MASS_PER_SUN, HOT_HOST_EXPONENT))
+    const keep = (HOT_JUPITER_SOLAR_RATE / HOT_JUPITER_SPEC_CHANCE) * Math.pow(10, GIANT_BETA * feh) * hostFactor
+    return slotDraw(worldSeed, sysId, planet.index, HOT_SALT) < Math.min(1, keep)
+  }
   return !isGiant(planet) || slotDraw(worldSeed, sysId, planet.index, GIANT_SALT) < Math.min(1, Math.pow(10, GIANT_BETA * feh))
 }
 
-/* A bit per slot that never forms for this metallicity. */
-export function barrenMask(worldSeed: number, sysId: number, planets: readonly Pick<PlanetSpec, 'index' | 'composition' | 'x'>[], zRel: number): number {
+/* A bit per slot that never forms for this metallicity and host. A hot Jupiter that forms has swept the inner system: every other slot inside HOT_CLEAR_X never forms. */
+export function barrenMask(worldSeed: number, sysId: number, planets: readonly Pick<PlanetSpec, 'index' | 'composition' | 'x'>[], zRel: number, hostMass = GAME_MASS_PER_SUN): number {
+  const sweeper = planets.find((planet) => planet.composition === 'hotJupiter' && formsWith(worldSeed, sysId, planet, zRel, hostMass))
   let bits = 0
   for (const planet of planets) {
-    if (planet.index < 32 && !formsWith(worldSeed, sysId, planet, zRel)) {
+    const swept = sweeper !== undefined && planet !== sweeper && planet.x < HOT_CLEAR_X
+    if (planet.index < 32 && (swept || !formsWith(worldSeed, sysId, planet, zRel, hostMass))) {
       bits |= 1 << planet.index
     }
   }

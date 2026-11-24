@@ -15,3 +15,7 @@ export const GREENHOUSE_MASS = 0.5
 export const GREENHOUSE_HZ_LOW = 0.6
 export const GREENHOUSE_BOOST_K = 400
 export const GREENHOUSE_RAMP = 0.2
+export const ICY_OCEAN_MASS = 0.5
+export const LOCK_AU_SUN = 0.45
+export const LOCK_ECC = 0.2
+export const LOCKED_AIR_MASS = 0.5

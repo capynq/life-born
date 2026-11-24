@@ -29,7 +29,16 @@ const BARREN_CRATERS = 70
 const CRATER_MIN_CELLS = 1.2
 const CRATER_MAX_CELLS = 5
 
-const RECIPES: Record<Exclude<PlanetClass, 'gas-giant' | 'ice-giant' | 'greenhouse'>, Recipe> = {
+type SurfaceClass = Exclude<PlanetClass, 'hot-jupiter' | 'sub-neptune' | 'icy-ocean'>
+
+const SURFACE_OF: Partial<Record<PlanetClass, SurfaceClass>> = { 'hot-jupiter': 'gas-giant', 'sub-neptune': 'ice-giant', 'icy-ocean': 'frozen' }
+
+/* The kinds that share another kind's surface and differ by their spec and temperature: a hot Jupiter is a gas giant, a sub-Neptune a hazy ice giant, an icy ocean world an ice sheet. */
+export function surfaceClassOf(cls: PlanetClass): SurfaceClass {
+  return SURFACE_OF[cls] ?? (cls as SurfaceClass)
+}
+
+const RECIPES: Record<Exclude<SurfaceClass, 'gas-giant' | 'ice-giant' | 'greenhouse'>, Recipe> = {
   temperate: WATER_TEMPERATE,
   ocean: { mode: 'water', seaLo: 0.88, seaHi: 0.97, relief: 0.8, capLat: 1.35, atmosphere: true },
   desert: DESERT,
@@ -43,7 +52,7 @@ const BASIN_QUANTILE = 0.3
 const CACHE_LIMIT = 64
 const cache = new Map<string, Surface>()
 
-function recipeFor(planet: PlanetSpec, cls: PlanetClass): Recipe {
+function recipeFor(planet: PlanetSpec, cls: SurfaceClass): Recipe {
   if (cls === 'super-earth') {
     return planet.wet
       ? { ...WATER_TEMPERATE, relief: 1.5 }
@@ -260,7 +269,8 @@ export function craterField(surface: Surface, seed: number, count: number): Surf
   return { ...surface, height, terrain }
 }
 
-export function buildSurface(planet: PlanetSpec, cls: PlanetClass, seed: number, ring: RingSpec | null = ringSpecFor(planet, cls)): Surface {
+export function buildSurface(planet: PlanetSpec, kind: PlanetClass, seed: number, ring: RingSpec | null = ringSpecFor(planet, kind)): Surface {
+  const cls = surfaceClassOf(kind)
   let surface: Surface
   if (cls === 'gas-giant' || cls === 'ice-giant' || cls === 'greenhouse') {
     surface = buildGiant(cls, seed, MAP_COLS, MAP_ROWS)

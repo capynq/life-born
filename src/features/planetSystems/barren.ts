@@ -11,6 +11,6 @@ export function birthFields(region: Region, id: number, record: SystemRecord): P
   const index = bodies.indexOf(id)
   const mass = bodies.mass[index]
   const bornZ = mass > 0 ? bodies.metal[index] / mass / METALS.solar : 0
-  const barren = barrenMask(region.seed, id, systemOfStar(region.seed, id).planets, bornZ)
+  const barren = barrenMask(region.seed, id, systemOfStar(region.seed, id).planets, bornZ, mass)
   return { bornZ, barren, ...neverFields(record, barren) }
 }

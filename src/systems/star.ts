@@ -35,7 +35,7 @@ export function starLight(gameMass: number): StarLight {
   const sun = Math.min(SUN_MASS_MAX, Math.max(SUN_MASS_MIN, gameMass / GAME_MASS_PER_SUN))
   const lum = Math.pow(sun, LUM_EXPONENT)
   const root = Math.sqrt(lum)
-  const frostAU = AU_PER_X * root
+  const frostAU = AU_PER_X
   const hzInnerAU = HZ_INNER_FACTOR * root
   const hzOuterAU = HZ_OUTER_FACTOR * root
   return {

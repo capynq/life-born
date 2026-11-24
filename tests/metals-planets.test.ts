@@ -26,9 +26,12 @@ function records(region: Region): [number, SystemRecord][] {
 }
 
 describe('formsWith, the metal rule for planet slots', () => {
-  test('solar metals form every slot, no metals form none, and more metals never form fewer', () => {
+  test('solar metals form every slot (but a candidate hot Jupiter system), no metals form none, and more metals never form fewer', () => {
     for (let sysId = 1; sysId <= 400; sysId++) {
       const planets = systemOfStar(SEED, sysId).planets
+      if (planets[0]?.composition === 'hotJupiter') {
+        continue
+      }
       expect(barrenMask(SEED, sysId, planets, 1)).toBe(0)
       expect(barrenMask(SEED, sysId, planets, 0)).toBe(planets.reduce((bits, p) => bits | (1 << p.index), 0) >>> 0)
       for (const planet of planets) {

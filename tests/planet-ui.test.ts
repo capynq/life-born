@@ -128,6 +128,9 @@ describe('planetCardLines', () => {
       'ice-giant': 'ICE GIANT',
       barren: 'BARREN WORLD',
       greenhouse: 'GREENHOUSE WORLD',
+      'sub-neptune': 'SUB-NEPTUNE',
+      'hot-jupiter': 'HOT JUPITER',
+      'icy-ocean': 'ICY OCEAN WORLD',
     })
   })
 })

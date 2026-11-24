@@ -17,6 +17,8 @@ export const RING_FRONT = 2
 const RING_CHANCE: Partial<Record<PlanetClass, number>> = {
   'gas-giant': 0.55,
   'ice-giant': 0.35,
+  'hot-jupiter': 0,
+  'sub-neptune': 0,
 }
 const RING_CHANCE_DEFAULT = 0.02
 const RING_SALT = 0x52696e67

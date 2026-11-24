@@ -25,6 +25,9 @@ export const LOOK: Record<PlanetClass, Look> = {
   'ice-giant': { lit: C.ice, shade: C.cyan },
   barren: { lit: C.rock, shade: C.darkRock },
   greenhouse: { lit: C.sulfur, shade: C.toxic },
+  'sub-neptune': { lit: C.mist, shade: C.steel },
+  'hot-jupiter': { lit: C.peach, shade: C.ember },
+  'icy-ocean': { lit: C.glacier, shade: C.oceanMid },
 }
 
 export const ORBIT_MAX_DOTS = 2000

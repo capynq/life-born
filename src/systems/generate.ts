@@ -1,6 +1,7 @@
 import { Rng, hash32 } from '../sim/rng'
 import { LRU_CAPACITY } from './constants'
 import { moonPeriod, planetPeriod } from './kepler'
+import { variantOf } from './variety'
 import type { BeltSpec, Composition, MoonSpec, PlanetSpec, SystemSpec } from './types'
 
 const TAU = 2 * Math.PI
@@ -21,7 +22,13 @@ const MASS_RANGE: Record<Composition, [number, number]> = {
   icy: [0.1, 5],
   gasGiant: [30, 3000],
   iceGiant: [8, 30],
+  subNeptune: [2, 15],
+  hotJupiter: [100, 1000],
 }
+const HOT_PUFF = 1.3
+const SUB_NEPTUNE_RADIUS = 2
+const SUB_NEPTUNE_MASS_REF = 2
+const SUB_NEPTUNE_EXPONENT = 0.35
 const GIANT_MOONS_MAX = 6
 const ROCKY_MOONS_MAX = 2
 const MOON_XM: [number, number] = [0.02, 0.15]
@@ -65,11 +72,11 @@ export function generateSystem(starSeed: number): SystemSpec {
 function buildSystem(key: number): SystemSpec {
   const rng = new Rng(hash32(key, SALT_SYSTEM))
   const designation = `LB-${String(hash32(key, SALT_NAME) % 10000).padStart(4, '0')}`
-  const planets = buildPlanets(rng, designation)
+  const planets = buildPlanets(rng, key, designation)
   return { designation, planets, belts: buildBelts(rng, planets) }
 }
 
-function buildPlanets(rng: Rng, designation: string): PlanetSpec[] {
+function buildPlanets(rng: Rng, key: number, designation: string): PlanetSpec[] {
   if (rng.next() < EMPTY_CHANCE) {
     return []
   }
@@ -78,23 +85,28 @@ function buildPlanets(rng: Rng, designation: string): PlanetSpec[] {
   let x = 0
   for (let i = 0; i < count; i++) {
     x = i === 0 ? logUniform(rng, X_FIRST) : x * rng.range(X_SPACING[0], X_SPACING[1])
-    planets.push(buildPlanet(rng, designation, i, x))
+    planets.push(buildPlanet(rng, key, designation, i, x))
   }
   return planets
 }
 
-function buildPlanet(rng: Rng, designation: string, index: number, x: number): PlanetSpec {
+function buildPlanet(rng: Rng, key: number, designation: string, index: number, chainX: number): PlanetSpec {
   const name = `${designation} ${String.fromCharCode(LETTER_BASE + index)}`
-  const e = rng.next() < ECC_RARE_CHANCE ? rng.range(ECC_RARE[0], ECC_RARE[1]) : rng.range(ECC[0], ECC[1])
+  const rolledE = rng.next() < ECC_RARE_CHANCE ? rng.range(ECC_RARE[0], ECC_RARE[1]) : rng.range(ECC[0], ECC[1])
   const omega = rng.range(0, TAU)
   const m0 = rng.range(0, TAU)
-  const composition = pickComposition(rng, x)
-  const massEarth = logUniform(rng, MASS_RANGE[composition])
+  const plain = pickComposition(rng, chainX)
+  const plainMass = logUniform(rng, MASS_RANGE[plain])
+  const variant = variantOf(key, index, plain, chainX)
+  const composition = variant === null ? plain : variant.composition
+  const x = variant === null ? chainX : variant.x
+  const e = variant === null ? rolledE : rolledE * variant.eccScale
+  const massEarth = variant === null || variant.massEarth === null ? plainMass : variant.massEarth
   const radiusEarth = radiusFor(composition, massEarth)
   const wetRoll = rng.next() < WET_CHANCE
   const wet = wetRoll && (composition === 'rocky' || composition === 'icy')
-  const giant = composition === 'gasGiant' || composition === 'iceGiant'
-  const moonCount = giant ? rng.int(0, GIANT_MOONS_MAX + 1) : rng.int(0, ROCKY_MOONS_MAX + 1)
+  const plainGiant = plain === 'gasGiant' || plain === 'iceGiant'
+  const moonCount = plainGiant ? rng.int(0, GIANT_MOONS_MAX + 1) : rng.int(0, ROCKY_MOONS_MAX + 1)
   const moons: MoonSpec[] = []
   for (let k = 0; k < moonCount; k++) {
     moons.push(buildMoon(rng, name, k))
@@ -111,7 +123,7 @@ function buildPlanet(rng: Rng, designation: string, index: number, x: number): P
     massEarth,
     radiusEarth,
     wet,
-    moons,
+    moons: composition === 'hotJupiter' ? [] : moons,
   }
 }
 
@@ -167,12 +179,21 @@ function pickComposition(rng: Rng, x: number): Composition {
   return x < GAS_GIANT_MAX_X ? 'gasGiant' : 'iceGiant'
 }
 
+/* One law for every giant: Neptune's 3.9 Earth radii at 17 Earth masses, growing with the square root of mass (so a 30-Earth-mass gas giant meets the ice giant at 5.2) until it flattens at Jupiter's 11 Earth radii. A hot Jupiter is puffed up by its star's heat to 1.3 times that. */
 function radiusFor(composition: Composition, massEarth: number): number {
+  const growth = 3.9 * Math.sqrt(massEarth / 17)
+  const plateau = 11 * Math.pow(massEarth / 318, 0.05)
   if (composition === 'gasGiant') {
-    return 11 * Math.pow(massEarth / 318, 0.05)
+    return Math.min(growth, plateau)
+  }
+  if (composition === 'hotJupiter') {
+    return HOT_PUFF * Math.min(growth, plateau)
   }
   if (composition === 'iceGiant') {
-    return 3.9 * Math.sqrt(massEarth / 17)
+    return growth
+  }
+  if (composition === 'subNeptune') {
+    return SUB_NEPTUNE_RADIUS * Math.pow(massEarth / SUB_NEPTUNE_MASS_REF, SUB_NEPTUNE_EXPONENT)
   }
   return Math.pow(massEarth, 0.27)
 }

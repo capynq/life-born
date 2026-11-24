@@ -69,6 +69,9 @@ const REPRESENTATIVE_K: Record<PlanetClass, number> = {
   'ice-giant': 60,
   barren: 250,
   greenhouse: 740,
+  'sub-neptune': 120,
+  'hot-jupiter': 1400,
+  'icy-ocean': 150,
 }
 
 const cache = new Map<string, Climate>()

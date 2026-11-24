@@ -29,7 +29,7 @@ function oldSummary(spec: SystemSpec, mass: number, mask: number, cut: number, p
     }
     planets++
     const state = planetStateFor(spec.planets[k], light)
-    if (state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate')) {
+    if (state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate') && state.nightFrozen !== true) {
       worlds.push({ index: k, gap: Math.abs(state.aAU - centreAU) })
     }
   }

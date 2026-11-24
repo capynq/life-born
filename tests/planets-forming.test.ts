@@ -9,7 +9,7 @@ import { METALS } from '../src/features/metals'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { setFuel } from '../src/features/stellarFuel'
 import { Kind } from '../src/sim/bodies'
-import { FORMATION_MAX, formsAt, GIANT_WINDOW, ROCKY_WINDOW, isGiant } from '../src/systems/formation'
+import { FORMATION_MAX, formsAt, GIANT_WINDOW, ROCKY_WINDOW, hasEnvelope, isGiant } from '../src/systems/formation'
 import { systemOfStar } from '../src/systems/seed'
 import { allocateFrame, fillFrame } from '../src/worker/frameData'
 import { frameTransferables } from '../src/worker/protocol'
@@ -51,13 +51,13 @@ function stepFor(region: Region, steps: number): void {
 }
 
 describe('formsAt', () => {
-  test('giants draw in 0.36 to 3.6 game seconds and every other world in 3.6 to 36', () => {
+  test('giants and sub-Neptunes draw in 0.36 to 3.6 game seconds and every other world in 3.6 to 36', () => {
     let giants = 0
     let rocky = 0
     for (let sys = 1; sys <= 300; sys++) {
       for (const planet of systemOfStar(5, sys).planets) {
         const delay = formsAt(5, sys, planet)
-        if (isGiant(planet)) {
+        if (hasEnvelope(planet)) {
           giants++
           expect(delay).toBeGreaterThanOrEqual(GIANT_WINDOW[0])
           expect(delay).toBeLessThanOrEqual(GIANT_WINDOW[1])
@@ -84,7 +84,7 @@ describe('formsAt', () => {
     const delays: number[] = []
     for (let sys = 1; sys <= 400; sys++) {
       for (const planet of systemOfStar(3, sys).planets) {
-        if (!isGiant(planet)) {
+        if (!hasEnvelope(planet)) {
           delays.push(Math.log(formsAt(3, sys, planet) / ROCKY_WINDOW[0]) / Math.log(ROCKY_WINDOW[1] / ROCKY_WINDOW[0]))
         }
       }

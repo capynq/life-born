@@ -124,12 +124,15 @@ describe('generateSystem', () => {
     expect(planetPeriod(0.03) / 20).toBeGreaterThanOrEqual(3)
   })
 
-  test('the first planet lies in the inner range [0.03, 0.25] for every seed', () => {
+  test('the first planet lies in the inner range [0.03, 0.25], or closer for a hot Jupiter or an ultra-short-period rock', () => {
     for (let seed = 1; seed <= 500; seed++) {
       const { planets } = generateSystem(seed)
       if (planets.length > 0) {
-        expect(planets[0].x).toBeGreaterThanOrEqual(0.03)
+        expect(planets[0].x).toBeGreaterThanOrEqual(0.003)
         expect(planets[0].x).toBeLessThanOrEqual(0.25)
+        if (planets[0].x < 0.03) {
+          expect(planets[0].composition === 'hotJupiter' || planets[0].composition === 'rocky').toBe(true)
+        }
       }
     }
   })
@@ -152,19 +155,20 @@ describe('generateSystem', () => {
 })
 
 describe('starLight', () => {
-  test('the habitable zone inner edge is below the outer edge, which is below the frost line', () => {
+  test('the habitable zone inner edge is below the outer edge, and a Sun-like zone is inside the frost line', () => {
     for (const gameMass of [3, 12, 30]) {
       const light = starLight(gameMass)
       expect(light.hzInnerAU).toBeLessThan(light.hzOuterAU)
-      expect(light.hzOuterAU).toBeLessThan(light.frostAU)
     }
+    expect(starLight(12).hzOuterAU).toBeLessThan(starLight(12).frostAU)
   })
 
-  test('luminosity grows with mass and the distances scale with its square root', () => {
+  test('luminosity grows with mass and the zone distances scale with its square root, while the frost line stays at 2.7 AU', () => {
     const low = starLight(3)
     const high = starLight(30)
     expect(high.lum).toBeGreaterThan(low.lum)
-    expect(high.frostAU / low.frostAU).toBeCloseTo(Math.sqrt(high.lum / low.lum), 9)
+    expect(high.hzOuterAU / low.hzOuterAU).toBeCloseTo(Math.sqrt(high.lum / low.lum), 9)
+    expect(high.frostAU).toBe(low.frostAU)
   })
 })
 
