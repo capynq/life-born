@@ -6,7 +6,7 @@ status: next
 priority: P1
 size: XL
 area: [life, planets, sim]
-depends: [LB-6]
+depends: [LB-85, LB-65, LB-62, LB-66]
 owner:
 created: 2026-11-21
 done:
@@ -30,3 +30,4 @@ Life is the missing rung of the chain. The owner decided: life is common, there 
 - Uses the galactic habitable zone (LB-35) when it lands.
 - 2026-11-22 swarm audit: L04-5 in LB-85; L12-civ-1, L12-civ-4, L12-civ-5+VL12-1, L12-civ-9, L12-civ-20, L12-civ-6 in LB-91.
 - 2026-11-23 owner: no minimum habitable window (life advances only while habitable; a break sets it back). Minds odds: one table, about 0.1 to 0.15 per long-lived world, tuned to minds in about one big galaxy (80+ stars after about 30 min) in two on seeds 1 to 3 (docs/decisions.md).
+- 2026-11-24: depends on the pieces, not the LB-6 umbrella (L12-civ-20). The component and history can be built once the planet rules freeze (LB-85, LB-65); the minds odds are calibrated last, after LB-62 and LB-66, because every result-changing sim batch moves star and world counts.

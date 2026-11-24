@@ -26,3 +26,4 @@ Galaxies are page-side today: identity, membership and names come from a friends
 - Source: [galaxy model v2](../docs/design/2026-11-21-galaxy-model-v2.md) option B.
 - 2026-11-22 swarm audit: L12-civ-14 in LB-91.
 - 2026-11-22: the "behind its own switch" plan above is superseded. No behaviour switches (owner, 2026-11-22, docs/decisions.md): it lands as the default; if it turns out bad, revert the commit.
+- 2026-11-24 owner: minimal records first (stable key, members, star count, mergers, built on the halos); dwarfs and subhalos later as their own step.

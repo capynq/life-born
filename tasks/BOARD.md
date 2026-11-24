@@ -15,7 +15,7 @@ _None._
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-6](LB-6-physics-repin-batch.md) | Physics batch: galaxy A, B, metals, real-time planets, bombardment | P1 | XL | sim, galaxies, planets, metals | [LB-61](LB-61-galaxy-a-becomes-the-default.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-63](LB-63-metals-emergent-enrichment-per-gas-parcel-and-star.md), [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-66](LB-66-body-cap-about-6-000.md), [LB-22](LB-22-mass-labels-follow-sim.md) |
-| [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-6](LB-6-physics-repin-batch.md) |
+| [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-85](LB-85-planet-looks-and-variety.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-66](LB-66-body-cap-about-6-000.md) |
 | [LB-8](LB-8-tier-1-powers.md) | Tier-1 powers: deliver a comet, shield from impacts, nudge climate | P1 | M | powers, ui | [LB-7](LB-7-life.md) |
 | [LB-9](LB-9-civilisations.md) | Civilisations: globe growth, turning points, trade and endings | P1 | XL | civs, economy, ui, sim | [LB-7](LB-7-life.md), [LB-29](LB-29-trade-scope-probe.md), [LB-5](LB-5-clock-machinery.md) |
 | [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md) | Galaxy B: galaxy records in the sim, with dwarfs and subhalos | P1 | XL | galaxies, sim | [LB-61](LB-61-galaxy-a-becomes-the-default.md) |

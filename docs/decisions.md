@@ -4,6 +4,10 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-11-24
 
+- **Before civilisations: the dependency closure of LB-9** (owner: "do all what we need before civilization work startup"). In order: freeze the planet rules (LB-85 new kinds, LB-87 remainder, LB-22 labels, then LB-65 bombardment), then minimal galaxy records in the sim (LB-62), then the 6,000 cap (LB-66), then life (LB-7) with the minds odds calibrated last; the trade probe (LB-29) and a civ-tick design for the clock (LB-5) run alongside. Tier-1 powers (LB-8) are not needed by civilisations and wait. Plan in LB-91.
+- **Remnants get realistic mass labels** (LB-22): white dwarfs about 0.6 solar masses (up to 1.4), neutron stars about 1.4 (up to 2.2), stellar black holes 5 and up, from each remnant's sim mass. Labels only; the physics stays.
+- **Galaxy B starts minimal** (LB-62): the sim keeps a galaxy record (stable key, members, star count, mergers) built on its halos, enough for life odds, bookmarks and stable names. Dwarfs and subhalos come later as their own step.
+- **The body cap rises to about 6,000, paid for by a re-pin** (LB-66 with LB-72 and LB-73 in one batch), measured per window against the build before it, with and without helper threads.
 - **Every cosmic body can be renamed** (owner: "We should be able to rename every cosmic body"): planets, moons, rogue planets, white dwarfs, neutron stars, black holes and galaxies, like stars today. LB-101.
 - **N stays "next habitable world".** It does not visit saved worlds; the Codex Saved row is the way back to them.
 - **A black hole lets settled stars pass; it still takes slow stars, gas, dust and remnants** (`BLACK_HOLE.starAbsorbStick` 0.5, LB-100). Settled stars are lost 40-65% less often; holes now mostly take newborns. Wind stays 0.5: every faster wind cut metals below the old base. The remaining cost (about x1.10 over 70 min, x1.15 later, from about 20% more stars) is accepted for now, and a speed pass on the gravity tree and collisions follows. Why: the player kept losing the star they followed.

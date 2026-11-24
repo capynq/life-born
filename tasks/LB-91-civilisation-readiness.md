@@ -46,3 +46,10 @@ Items (severity, recheck verdict, audit id):
 - low, still open, L12-civ-12: Clock probe status partly stale (LB-5)
 - 2026-11-22 evening: parked by design until the owner answers the habitable-window and minds-odds questions (morning questions Q9, Q10); a civ-readiness map is being written from the frozen build of this evening.
 - 2026-11-23: the owner answered the habitable-window and minds-odds questions (no minimum window; one minds table tuned to one big galaxy in two) and the colony questions (a settled neighbouring light, with a territory tint that spreads on the map). See docs/decisions.md.
+- 2026-11-24 plan (owner: "do all what we need before civilization work startup"; advisor-reviewed). Scope is the dependency closure of LB-9; LB-8 waits.
+  0. Recheck these 20 items against HEAD (ready24, read-only), plus the halo-uid galaxy key and what the sim does at the body cap.
+  1. Planet rules freeze, one sim batch at a time: LB-85 four new kinds with the LB-87 remainder; LB-22 labels (page; remnants realistic); then LB-65 bombardment (design first).
+  2. LB-62 minimal galaxy records in the sim (Opus); then LB-66 cap 6,000 with LB-72 and LB-73 in one re-pin, measured per window with the speed24 lockM harness at 0 and 6 helpers.
+  3. LB-7 life: sim habitability predicate and history (sim input for the rolls, no Story rows), the life component always registered, backfill on fixture save-0d09c47, frame columns; then the minds table on seeds 1-3 (one big galaxy in two, from the sim galaxy records); then the survival probe.
+  4. Alongside, read-only: LB-29 trade probe; a civ-tick design for LB-5 (its build waits for civilisations).
+  Rules: probes and designs may run in parallel; sim builds land one at a time; one re-pin and one RULES_VERSION bump per batch with a backfill check; speed measured per window, not multiplied; one Opus agent at a time.
