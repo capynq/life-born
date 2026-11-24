@@ -10,12 +10,11 @@ _None._
 
 _None._
 
-## Next (13)
+## Next (12)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-102](LB-102-wheel-zoom-selected-body.md) | Wheel zoom stays on the selected body | P0 | M | camera, ui | - |
-| [LB-105](LB-105-calm-cards.md) | Calm info cards: story first, stats behind More | P0 | M | ui | - |
 | [LB-6](LB-6-physics-repin-batch.md) | Physics batch: galaxy A, B, metals, real-time planets, bombardment | P1 | XL | sim, galaxies, planets, metals | [LB-61](LB-61-galaxy-a-becomes-the-default.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-63](LB-63-metals-emergent-enrichment-per-gas-parcel-and-star.md), [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-66](LB-66-body-cap-about-6-000.md), [LB-22](LB-22-mass-labels-follow-sim.md) |
 | [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-85](LB-85-planet-looks-and-variety.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-66](LB-66-body-cap-about-6-000.md) |
 | [LB-8](LB-8-tier-1-powers.md) | Tier-1 powers: deliver a comet, shield from impacts, nudge climate | P1 | M | powers, ui | [LB-7](LB-7-life.md) |
@@ -86,10 +85,11 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 44)
+## Done (last 25 of 45)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
+| [LB-105](LB-105-calm-cards.md) | Calm info cards: story first, stats behind More | P0 | M | ui | - |
 | [LB-65](LB-65-bombardment-and-planet-change.md) | Bombardment and planet change | P1 | L | planets, sim | [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md) |
 | [LB-100](LB-100-win-back-speed-after-rarer-star-collisions-and-pro.md) | Win back speed after rarer star collisions, and probe black-hole capture | P1 | M | sim, perf | - |
 | [LB-101](LB-101-rename-every-cosmic-body.md) | Rename every cosmic body | P1 | M | ui, names | - |
@@ -114,7 +114,6 @@ _None._
 | [LB-75](LB-75-pair-deaths-deposit-leftover-envelope-without-taki.md) | Pair deaths deposit leftover envelope without taking it off the pair body | P2 | S | sim, binaries | - |
 | [LB-60](LB-60-opening-a-universe-file-asks-with-a-browser-confir.md) | Opening a universe file asks with a browser confirm, not a game panel | P3 | S | ui, saves | - |
 | [LB-89](LB-89-galaxy-page-logic.md) | Galaxy page logic | P2 | M | galaxies, ui | - |
-| [LB-77](LB-77-close-up-for-stars-and-every-drawable-body.md) | Close-up for stars and every drawable body | P1 | L | closeup, render | - |
 
 ## Dropped (1)
 
