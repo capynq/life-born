@@ -7,7 +7,7 @@ priority: P2
 size: M
 area: [sim, ui, stars]
 depends: []
-owner:
+owner: claude-session-0186n3sN
 created: 2026-11-21
 done:
 ---
