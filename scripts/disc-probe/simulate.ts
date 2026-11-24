@@ -10,11 +10,11 @@ import { PROBE_SOLVER_MASS, grainField, probeSelfField, hostStats, pruneByRules,
 import { measure, instrumentLosses } from './measure'
 
 function withCollisionSettings<T>(spec: VariantSpec, run: () => T): T {
-  const saved = { starHitScale: ACCRETION.starHitScale, starStick: ACCRETION.starStick, absorbStick: BLACK_HOLE.absorbStick, dustDust: ACCRETION.dustDust }
+  const saved = { starHitScale: ACCRETION.starHitScale, starStick: ACCRETION.starStick, absorbStick: BLACK_HOLE.absorbStick, starAbsorbStick: BLACK_HOLE.starAbsorbStick, dustDust: ACCRETION.dustDust }
   Object.assign(ACCRETION, { dustDust: spec.dustDust })
   if (spec.collisions === 'off') {
     Object.assign(ACCRETION, { starHitScale: 0, starStick: 0 })
-    Object.assign(BLACK_HOLE, { absorbStick: 0 })
+    Object.assign(BLACK_HOLE, { absorbStick: 0, starAbsorbStick: 0 })
   } else {
     Object.assign(ACCRETION, { starHitScale: spec.hitScale, starStick: spec.stickZero ? 0 : saved.starStick })
   }
@@ -22,7 +22,7 @@ function withCollisionSettings<T>(spec: VariantSpec, run: () => T): T {
     return run()
   } finally {
     Object.assign(ACCRETION, { starHitScale: saved.starHitScale, starStick: saved.starStick, dustDust: saved.dustDust })
-    Object.assign(BLACK_HOLE, { absorbStick: saved.absorbStick })
+    Object.assign(BLACK_HOLE, { absorbStick: saved.absorbStick, starAbsorbStick: saved.starAbsorbStick })
   }
 }
 

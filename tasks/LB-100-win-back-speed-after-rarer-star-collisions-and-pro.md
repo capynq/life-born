@@ -22,3 +22,4 @@ Star collisions were about half of all star endings, so the player kept losing t
 ## Notes
 - Probe report: tmp/collide23/report.md (starPass); follow-up probe collide23b (wind, capture).
 - Owner decision 2026-11-23: land 0.25 now, accept the cost for now, then win speed back; probe capture too.
+- 24 Nov, probe collide23b (tmp/collide23b/report.md): wind cannot win speed back without metals falling below the old base (leave 0.5). Adopted starAbsorbStick 0.5. Rejected: capped holes skip stars, a smaller star contact radius, slower gas cooling (defers gas, later metals lower). Owner: accept the cost, then a bit-identical speed pass on gravity:tree and collisions.resolve.

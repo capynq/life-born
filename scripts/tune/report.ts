@@ -107,7 +107,7 @@ export function knobSummary(): string {
     `res ${RES}  dark-matter ${COSMOS.dmCount} x ${COSMOS.dmMass}  gas ${COSMOS.gasCount} x ${COSMIC.gasMass}  mass-total ${initialMass().toFixed(1)}  maxDust ${LIMITS.maxDust} maxBodies ${LIMITS.maxBodies}  ejecta ${DUST_CAP.ejectaMinMass}-${DUST_CAP.ejectaMaxMass}  parcel ${COSMIC.gasMass}  imf-min ${STAR_FORMATION.imfMinMass}`,
     `cap growth ${DUST_CAP.growth} ejecta floor ${DUST_CAP.ejectaSpeed} escape ${DUST_CAP.ejectaEscapeFactor}`,
     `starHitScale ${ACCRETION.starHitScale} starStick ${ACCRETION.starStick} settle ${ACCRETION.settleStart}-${ACCRETION.settleEnd} oldHit ${ACCRETION.oldHitFactor}`,
-    `bh stick ${BLACK_HOLE.absorbStick} hit ${BLACK_HOLE.radiusScale} formMass ${BLACK_HOLE.formationMass} retain ${BLACK_HOLE.retain} jetSpeed ${BLACK_HOLE.jetSpeedFactor} jetSpread ${BLACK_HOLE.jetSpread} jetPrecess ${BLACK_HOLE.jetPrecess}`,
+    `bh stick ${BLACK_HOLE.absorbStick} starStick ${BLACK_HOLE.starAbsorbStick} hit ${BLACK_HOLE.radiusScale} formMass ${BLACK_HOLE.formationMass} retain ${BLACK_HOLE.retain} jetSpeed ${BLACK_HOLE.jetSpeedFactor} jetSpread ${BLACK_HOLE.jetSpread} jetPrecess ${BLACK_HOLE.jetPrecess}`,
     `star-formation minDark ${STAR_FORMATION.minDarkMass} darkRadius ${STAR_FORMATION.darkRadius}`,
     `cooling minDark ${COOLING.minDarkMass} rateHz ${COOLING.rateHz} haloDrag ${COOLING.haloDrag} ${COOLING.haloDragMode} minDark ${COOLING.haloDragMinDark}`,
     `solver theta ${GAME_SIM.theta}`,

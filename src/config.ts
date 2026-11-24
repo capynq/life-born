@@ -114,9 +114,11 @@ export const DUST_CAP = {
   ejectaSpeed: 3,
   ejectaEscapeFactor: 1.2,
 } as const
+/* A hole takes a body in contact (within radiusScale of the radius sum) slower than absorbStick times the pair's escape speed; a star must be slower than starAbsorbStick, so settled stars on core orbits pass the hole and only slow ones are taken. */
 export const BLACK_HOLE = {
   formationMass: 150,
   absorbStick: 1,
+  starAbsorbStick: 0.5,
   radiusScale: 0.3,
   retain: 0.5,
   jetSpeedFactor: 1.5,

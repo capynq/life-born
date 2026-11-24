@@ -8,7 +8,7 @@ const LEGACY: [object, Record<string, unknown>][] = [
   [FEEDBACK, { radius: 0 }],
   [STAR_FORMATION, { mode: 'pairs', gridDensity: 1, efficiency: 0.05 }],
   [ACCRETION, { dustDust: 'merge', starStick: 3, starHitScale: 0.1, oldHitFactor: 1 }],
-  [BLACK_HOLE, { retain: 1 }],
+  [BLACK_HOLE, { retain: 1, starAbsorbStick: 1 }],
   [GALAXY_A, { starPass: 1 }],
 ]
 

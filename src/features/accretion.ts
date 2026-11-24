@@ -183,7 +183,8 @@ function relativeSpeed(bodies: Bodies, i: number, j: number): number {
 function blackHoleCapture(inner: InteractionHandler): InteractionHandler {
   return (region, hole, other) => {
     const { bodies } = region
-    const { radiusScale, absorbStick } = BLACK_HOLE
+    const { radiusScale } = BLACK_HOLE
+    const absorbStick = bodies.kind[other] === Kind.Star ? BLACK_HOLE.starAbsorbStick : BLACK_HOLE.absorbStick
     if (Math.hypot(bodies.x[other] - bodies.x[hole], bodies.y[other] - bodies.y[hole]) > radiusScale * (bodies.radius[hole] + bodies.radius[other])) {
       return
     }

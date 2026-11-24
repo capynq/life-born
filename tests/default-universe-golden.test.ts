@@ -28,10 +28,10 @@ describe('default universe golden: the expanding cosmos', () => {
   }, 60_000)
 
   test.skipIf(!LONG)('default options, seed 1, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(1, LONG_STEPS)).toBe('3d13283f83737993')
+    expect(bodyHashAfter(1, LONG_STEPS)).toBe('bc444a60bb8208bc')
   }, 300_000)
 
   test.skipIf(!LONG)('default options, seed 2, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(2, LONG_STEPS)).toBe('940db36eff4415da')
+    expect(bodyHashAfter(2, LONG_STEPS)).toBe('2fe035c2fd7130a6')
   }, 300_000)
 })

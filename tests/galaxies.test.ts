@@ -119,18 +119,36 @@ describe('black hole capture', () => {
     })
   })
 
-  test('with absorbStick 0 a slow star touching a hole is not absorbed, while absorbStick 1 absorbs the same pair', () => {
-    withKnobs(BLACK_HOLE, { absorbStick: 0, radiusScale: 1 }, () => {
+  test('with starAbsorbStick 0 a slow star touching a hole is not absorbed, while starAbsorbStick 1 absorbs the same pair', () => {
+    withKnobs(BLACK_HOLE, { starAbsorbStick: 0, radiusScale: 1 }, () => {
       const held = holeAndStar(0.5)
       held.step()
       expect(held.bodies.count).toBe(2)
       expect(held.bodies.kind[held.bodies.indexOf(2)]).toBe(Kind.Star)
       expect(held.bodies.mass[held.bodies.indexOf(1)]).toBe(200)
     })
-    withKnobs(BLACK_HOLE, { absorbStick: 1, radiusScale: 1 }, () => {
+    withKnobs(BLACK_HOLE, { starAbsorbStick: 1, radiusScale: 1 }, () => {
       const control = holeAndStar(0.5)
       control.step()
       expect(control.bodies.count).toBe(1)
+    })
+  })
+
+  test('with starAbsorbStick 0.5 a star crossing a hole at about nine tenths of the escape speed passes, while starAbsorbStick 1 absorbs it', () => {
+    withKnobs(BLACK_HOLE, { starAbsorbStick: 0.5, radiusScale: 1 }, () => {
+      const passing = holeAndStar(11)
+      for (let s = 0; s < 120; s++) {
+        passing.step()
+      }
+      expect(passing.bodies.count).toBe(2)
+      expect(passing.bodies.mass[passing.bodies.indexOf(1)]).toBe(200)
+    })
+    withKnobs(BLACK_HOLE, { starAbsorbStick: 1, radiusScale: 1 }, () => {
+      const taken = holeAndStar(11)
+      for (let s = 0; s < 120; s++) {
+        taken.step()
+      }
+      expect(taken.bodies.count).toBe(1)
     })
   })
 })
