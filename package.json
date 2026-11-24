@@ -12,6 +12,7 @@
     "bench": "bun run scripts/bench.ts",
     "sample": "bun run scripts/render-sample.ts",
     "tune": "bun run scripts/tune.ts",
+    "bombard": "bun run scripts/bombard.ts",
     "shoot": "bun run scripts/shoot.ts",
     "profile": "bun run scripts/profile.ts",
     "gravity-bench": "bun run scripts/gravity-bench.ts",
