@@ -21,12 +21,11 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (44)
+## Backlog (43)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-5](LB-5-clock-machinery.md) | Clock: world time inside a step, scale set by focus | P1 | L | clock, sim, ui | [LB-29](LB-29-trade-scope-probe.md) |
-| [LB-113](LB-113-galaxy-card-more-surface-worlds-with-life-than-hab.md) | Galaxy card: more surface worlds with life than habitable worlds | P1 | S | ui, life | - |
 | [LB-14](LB-14-galaxy-heart-fallback.md) | Galaxy card heart percentage falls back to another denominator | P2 | S | galaxies, ui | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-15](LB-15-select-body-follows-body.md) | selectBody with follow does not set followsBody after a galaxy | P2 | S | camera, selection | - |
 | [LB-16](LB-16-single-owner-follow-and-pose.md) | One owner for the follow flag and the camera pose | P2 | M | camera, code-health | - |
@@ -82,7 +81,7 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 55)
+## Done (last 25 of 56)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -92,6 +91,7 @@ _None._
 | [LB-73](LB-73-collisions-drop-star-star-broadphase-pairs-that-ca.md) | Collisions: drop star-star broadphase pairs that cannot touch (re-pin) | P3 | S | sim, perf | - |
 | [LB-72](LB-72-late-galaxy-a-tree-cost-a-looser-opening-angle-re.md) | Late galaxy A tree cost: a looser opening angle (re-pin) | P2 | M | sim, perf | - |
 | [LB-66](LB-66-body-cap-about-6-000.md) | Body cap about 6,000 | P1 | M | sim, perf | [LB-28](LB-28-speed-dense-cores-late.md) |
+| [LB-113](LB-113-galaxy-card-more-surface-worlds-with-life-than-hab.md) | Galaxy card: more surface worlds with life than habitable worlds | P1 | S | ui, life | - |
 | [LB-103](LB-103-one-look-black-holes.md) | Black holes keep one look from map to close-up | P1 | L | render | - |
 | [LB-106](LB-106-speed-lock-harness.md) | Short speed gates: lockstep from each arm's own marks | P1 | S | perf, tools | - |
 | [LB-107](LB-107-moon-wheel-out-jumps-at-z0-and-the-follow-glides-t.md) | Moon wheel-out jumps at Z0 and the follow glides to the star | P0 | S | camera | - |
@@ -110,7 +110,6 @@ _None._
 | [LB-57](LB-57-trace-lost-feed-coverage-when-the-log-moved-into-t.md) | Trace lost feed coverage when the log moved into the Codex | P2 | S | tools, ui | - |
 | [LB-82](LB-82-planet-slots.md) | Planet slots: one resolver for every reader | P1 | M | planets, ui | - |
 | [LB-56](LB-56-saved-an-ended-adopted-star-with-no-body-id-cannot.md) | Saved: an ended adopted star with no body id cannot be removed | P3 | S | ui, codex | - |
-| [LB-81](LB-81-seamless-zoom.md) | Seamless zoom: one level-of-detail rule for every body | P1 | L | render, camera, ui | - |
 
 ## Dropped (1)
 
