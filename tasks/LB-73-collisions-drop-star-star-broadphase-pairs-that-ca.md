@@ -2,14 +2,14 @@
 id: LB-73
 title: Collisions: drop star-star broadphase pairs that cannot touch (re-pin)
 kind: task
-status: backlog
+status: done
 priority: P3
 size: S
 area: [sim, perf]
 depends: []
 owner:
 created: 2026-11-21
-done:
+done: 2026-11-25 bf199af
 ---
 ## Why
 
@@ -22,3 +22,4 @@ done:
 ## Notes
 
 - Source: tmp/perfA/perf-A.md section 4 (LB-28). It was not prototyped. Another option, parked: contact-sorted-cells.patch, which is bit-identical and gives −0.05 ms on seed 2 and about 0 on seed 1, but adds a second collision path.
+- 2026-11-25 landed (bf199af): star-star collision prefilter, bit-identical on or off over 3,000 steps; pairs per step 964 -> 382 at theta 1.4; collision resolve about -32% at 6 helpers late.

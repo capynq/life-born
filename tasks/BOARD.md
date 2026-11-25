@@ -10,7 +10,7 @@ _None._
 
 _None._
 
-## Next (9)
+## Next (7)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -18,13 +18,11 @@ _None._
 | [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-85](LB-85-planet-looks-and-variety.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-66](LB-66-body-cap-about-6-000.md) |
 | [LB-8](LB-8-tier-1-powers.md) | Tier-1 powers: deliver a comet, shield from impacts, nudge climate | P1 | M | powers, ui | [LB-7](LB-7-life.md) |
 | [LB-9](LB-9-civilisations.md) | Civilisations: globe growth, turning points, trade and endings | P1 | XL | civs, economy, ui, sim | [LB-7](LB-7-life.md), [LB-29](LB-29-trade-scope-probe.md), [LB-5](LB-5-clock-machinery.md) |
-| [LB-66](LB-66-body-cap-about-6-000.md) | Body cap about 6,000 | P1 | M | sim, perf | [LB-28](LB-28-speed-dense-cores-late.md) |
-| [LB-106](LB-106-speed-lock-harness.md) | Short speed gates: lockstep from each arm's own marks | P1 | S | perf, tools | - |
 | [LB-10](LB-10-tier-2-and-3-powers.md) | Tier-2 and tier-3 powers: inspire, rings through moons, end a massive star | P2 | L | powers, sim, ui | [LB-9](LB-9-civilisations.md), [LB-22](LB-22-mass-labels-follow-sim.md) |
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (45)
+## Backlog (43)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -46,7 +44,6 @@ _None._
 | [LB-42](LB-42-welcome-back-card.md) | Welcome-back card: thumbnail and stats on a plain black page | P2 | S | saves, ui | [LB-4](LB-4-saves-survive-updates.md) |
 | [LB-48](LB-48-command-log-unbounded.md) | The command log has no size limit | P2 | S | saves, perf | - |
 | [LB-49](LB-49-blocked-words-whole-words.md) | Blocked-word filter refuses real names | P2 | S | names | - |
-| [LB-72](LB-72-late-galaxy-a-tree-cost-a-looser-opening-angle-re.md) | Late galaxy A tree cost: a looser opening angle (re-pin) | P2 | M | sim, perf | - |
 | [LB-78](LB-78-a-white-dwarf-pair-s-card-describes-one-main-seque.md) | A white dwarf pair's card describes one main-sequence star | P2 | S | ui | - |
 | [LB-85](LB-85-planet-looks-and-variety.md) | Planet looks and variety | P2 | L | render, planets | - |
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
@@ -68,7 +65,6 @@ _None._
 | [LB-50](LB-50-dust-parcel-halving.md) | Dust parcel count halves on one seed (Q25) | P3 | M | sim | - |
 | [LB-52](LB-52-unverified-ui-checks.md) | Browser checks for the UI changes nobody looked at | P3 | M | ui, render | - |
 | [LB-53](LB-53-selected-planet-orbit-bright.md) | Selected planet keeps its orbit bright; star size follows mass in the live view | P3 | M | ui, planets | - |
-| [LB-73](LB-73-collisions-drop-star-star-broadphase-pairs-that-ca.md) | Collisions: drop star-star broadphase pairs that cannot touch (re-pin) | P3 | S | sim, perf | - |
 | [LB-74](LB-74-hud-age-keeps-advancing-while-the-game-is-paused.md) | HUD age keeps advancing while the game is paused | P3 | S | ui | - |
 | [LB-79](LB-79-the-trace-s-largest-galaxy-pick-flips-between-near.md) | The trace's largest-galaxy pick flips between near-tied galaxies | P3 | S | tooling | - |
 | [LB-109](LB-109-seam-on-a-supermassive-hole-lens-at-max-zoom.md) | Seam on a supermassive hole lens at max zoom | P3 | S | render | - |
@@ -86,12 +82,16 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 49)
+## Done (last 25 of 53)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-102](LB-102-wheel-zoom-selected-body.md) | Wheel zoom stays on the selected body | P0 | M | camera, ui | - |
+| [LB-73](LB-73-collisions-drop-star-star-broadphase-pairs-that-ca.md) | Collisions: drop star-star broadphase pairs that cannot touch (re-pin) | P3 | S | sim, perf | - |
+| [LB-72](LB-72-late-galaxy-a-tree-cost-a-looser-opening-angle-re.md) | Late galaxy A tree cost: a looser opening angle (re-pin) | P2 | M | sim, perf | - |
+| [LB-66](LB-66-body-cap-about-6-000.md) | Body cap about 6,000 | P1 | M | sim, perf | [LB-28](LB-28-speed-dense-cores-late.md) |
 | [LB-103](LB-103-one-look-black-holes.md) | Black holes keep one look from map to close-up | P1 | L | render | - |
+| [LB-106](LB-106-speed-lock-harness.md) | Short speed gates: lockstep from each arm's own marks | P1 | S | perf, tools | - |
 | [LB-107](LB-107-moon-wheel-out-jumps-at-z0-and-the-follow-glides-t.md) | Moon wheel-out jumps at Z0 and the follow glides to the star | P0 | S | camera | - |
 | [LB-105](LB-105-calm-cards.md) | Calm info cards: story first, stats behind More | P0 | M | ui | - |
 | [LB-104](LB-104-bright-background-star.md) | Bright star in the background of a system view | P1 | S | render | - |
@@ -111,10 +111,6 @@ _None._
 | [LB-81](LB-81-seamless-zoom.md) | Seamless zoom: one level-of-detail rule for every body | P1 | L | render, camera, ui | - |
 | [LB-55](LB-55-story-a-burst-row-counts-as-saved-when-one-member.md) | Story: a burst row counts as saved when one member is saved | P3 | S | ui, codex | - |
 | [LB-94](LB-94-remove-every-old-behaviour-switch.md) | Remove every old behaviour switch | P1 | XL | sim, saves, code | [LB-93](LB-93-real-time-planets-and-metals-become-the-default-sw.md) |
-| [LB-80](LB-80-camera-arrivals.md) | Camera arrivals: keep what the camera chose in view | P1 | M | camera, ui | - |
-| [LB-96](LB-96-hot-planet-portraits-blink-red-in-the-planet-list.md) | Hot planet portraits blink red in the planet list | P1 | S | ui, planets | - |
-| [LB-83](LB-83-one-clock-for-every-displayed-time.md) | One clock for every displayed time | P2 | S | ui, clock | - |
-| [LB-58](LB-58-story-rows-sort-by-announce-time-but-show-birth-ti.md) | Story rows sort by announce time but show birth time | P3 | S | ui, codex | - |
 
 ## Dropped (1)
 
