@@ -78,4 +78,5 @@ export interface CloseInput {
   shiftX?: number
   shiftY?: number
   slots?: { mask: number; cut: number; forming: number }
+  life?: (planetIndex: number) => number
 }

@@ -10,9 +10,9 @@ describe('the card split into story and More', () => {
     expect(shownRows('star', true)).toEqual([...DEFAULT_ROWS.star, 'mass', 'age', 'metals', 'barren', 'spin', 'pair', 'stripHistory'])
   })
 
-  test('a planet shows class, zone, host and impact, then its physics under More', () => {
-    expect(shownRows('planet', false)).toEqual(['cls', 'zone', 'host', 'impact', 'moonList', 'strip'])
-    expect(MORE_ROWS.planet).toEqual(['pmass', 'radius', 'orbit', 'year', 'temp', 'moons', 'stripHistory'])
+  test('a planet shows class, its life, zone, host and impact, then the life details and its physics under More', () => {
+    expect(shownRows('planet', false)).toEqual(['cls', 'life', 'zone', 'host', 'impact', 'moonList', 'strip'])
+    expect(MORE_ROWS.planet).toEqual(['lifeStep', 'lifeSpan', 'pmass', 'radius', 'orbit', 'year', 'temp', 'moons', 'stripHistory'])
   })
 
   test('a moon shows its type and parent, with radius and period under More', () => {
@@ -21,7 +21,7 @@ describe('the card split into story and More', () => {
   })
 
   test('a galaxy shows the short star count, the band and the latest three history rows', () => {
-    expect(shownRows('galaxy', false)).toEqual(['gtype', 'stars', 'habitable', 'band', 'history'])
+    expect(shownRows('galaxy', false)).toEqual(['gtype', 'stars', 'habitable', 'life', 'ice', 'minds', 'band', 'history'])
     expect(shownRows('galaxy', true)).toContain('metalStrip')
     expect(shownRows('galaxy', true)).toContain('historyMore')
   })

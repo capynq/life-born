@@ -288,6 +288,7 @@ export class CloseGlobe {
     s.glow = surface.glow
     s.hasCells = surface.splash !== undefined || surface.glow !== undefined
     s.atmosphere = surface.atmosphere
+    s.paleSky = climate?.paleSky === true
     s.emScale = Math.min(1, Math.max(EMISSIVE_MIN, EMISSIVE_REF_R / R))
     s.rimW = Math.max(1, R / 40)
     s.lightOn = this.lightCells !== null

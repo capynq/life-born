@@ -7,7 +7,7 @@ import type { PlanetPortrait } from './portrait'
 import type { PlanetStrip, StripSystem } from './planetStrip'
 import type { TipLayer } from './tooltip'
 import type { RenameCheck } from '../names/book'
-import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, PLANET_IMPACT_ROW, RENAME_TIP, SAVE_TIP, UNSAVE_TIP, type CardDom } from './infoCardDom'
+import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, PLANET_OPTIONAL_ROWS, RENAME_TIP, SAVE_TIP, UNSAVE_TIP, type CardDom } from './infoCardDom'
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
 import { CardMore } from './cardMore'
@@ -178,11 +178,13 @@ export class InfoCard {
     this.setMode('planet', 'star')
     this.showTitle(lines.title, lines.naming)
     setText(this.dom.backLink, `↑ ${backLabel}`)
-    const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host, lines.impact ?? '']
+    const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host, lines.impact ?? '', lines.life ?? '', lines.lifeStep ?? '', lines.lifeSpan ?? '']
     this.dom.planetRows.forEach((node, k) => {
       setText(node, values[k])
     })
-    this.dom.planetRows[PLANET_IMPACT_ROW].hidden = lines.impact === undefined
+    for (const k of PLANET_OPTIONAL_ROWS) {
+      this.dom.planetRows[k].hidden = values[k] === ''
+    }
     this.setSiblings(system)
     this.setMoonList(moons)
     this.more.show(true)
@@ -208,7 +210,7 @@ export class InfoCard {
     this.hideStrip()
     this.setMode('galaxy', 'star')
     this.showTitle(lines.title, lines.naming)
-    const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age, lines.stars]
+    const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age, lines.stars, lines.life, lines.ice, lines.minds]
     this.dom.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
     })

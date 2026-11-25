@@ -59,7 +59,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     true,
     () =>
       moon === undefined
-        ? { planet: focusSpec, cls: focusCls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input) }
+        ? { planet: focusSpec, cls: focusCls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input, planetIndex) }
         : moonPrep(input, planetIndex, moonIndex, state.tempK, state.cls),
     lightTowardStarInto(scratchLight, focusOffset.dx, focusOffset.dy),
     time,
@@ -111,7 +111,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const parentRig = rigs.acquire(
     planetKey(input.starId, planetIndex),
     true,
-    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input) }),
+    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input, planetIndex) }),
     focusLight,
     time,
   )

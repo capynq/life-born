@@ -128,7 +128,7 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
     return { key, name, state, gone: true, art: { kind: 'star', look: PLACEHOLDER }, open, unsave: remove }
   }
   const st = d.lookup.worldStateOf(planet, frame, at)
-  const art: RowArt = { kind: 'planet', planet, cls: st.cls, starSeed: starSystemSeed(d.seed, hostSystemId(frame, at)), planetIndex: ref.planet, tempK: st.tempK, look: d.lookup.hostLookOf(frame, at) }
+  const art: RowArt = { kind: 'planet', planet, cls: st.cls, starSeed: starSystemSeed(d.seed, hostSystemId(frame, at)), planetIndex: ref.planet, tempK: st.tempK, look: d.lookup.hostLookOf(frame, at, ref.planet) }
   const stage = hostStageAt(frame, at)
   const around = stage === null ? '' : ` · ${aroundHost(stage)}`
   if (moon === undefined) {

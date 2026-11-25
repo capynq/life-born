@@ -107,6 +107,12 @@ export const LEGEND: readonly LegendEntry[] = [
     note: 'a green ring (P): this star has a planet where water can stay liquid',
   },
   {
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.grass]}, transparent)`,
+    round: true,
+    name: 'World with life',
+    note: 'a dim glow behind a planet in the strip: blue for microbes, green for plants and animals, amber for minds (hover it for the word)',
+  },
+  {
     swatch: `radial-gradient(circle at 25% 30%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px), radial-gradient(circle at 70% 65%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px), radial-gradient(circle at 45% 80%, ${PALETTE_HEX[C.mist]} 1px, transparent 1.5px)`,
     name: 'Belts',
     note: 'asteroids and icy leftovers',

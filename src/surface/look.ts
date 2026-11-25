@@ -3,12 +3,13 @@ import { METAL_POOR_Z, METAL_RICH_Z, PRISTINE_Z } from '../systems/metallicity'
 import { BIOME, BIOME_SHADE_BASE, CELL_NIGHT, CELL_RAMP_FLAT, RIVER_SHADE, SHADE_COUNT } from './biomes'
 import { TERRAIN } from './terrain'
 
-/* What a planet's colours depend on beyond its class: the host's metals (Z over solar; negative when unknown), the host's age in game seconds, and the host's colour tone (0 to 1, as `starTone`). The host's luminosity, when known, tells whether tides have locked the world's spin. */
+/* What a planet's colours depend on beyond its class: the host's metals (Z over solar; negative when unknown), the host's age in game seconds, and the host's colour tone (0 to 1, as `starTone`). The host's luminosity, when known, tells whether tides have locked the world's spin. `life` is the rung the world's life has reached (0 for none; absent in labs and tests, which paint ungated). */
 export interface PlanetLook {
   metals: number
   age: number
   tone: number
   lum?: number
+  life?: number
 }
 
 export const SUN_TONE = 0.55

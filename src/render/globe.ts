@@ -33,6 +33,8 @@ export const LAVA_GLOW_INDEX = C.lavaBright
 export const FRESH_GLOW = 1
 export const RIM_DAY = C.cyan
 export const RIM_NIGHT = C.indigo
+export const RIM_DAY_PALE = C.steel
+export const RIM_NIGHT_PALE = C.navy
 export const TWILIGHT_BAND = 0.06
 export const TAU = 2 * Math.PI
 export const CLOUD_DAY_RAMP = [C.slate, C.haze, C.mist, C.white] as const
@@ -146,6 +148,8 @@ export function drawGlobe(
   const riverCells = climate?.river
   const riverFloor = R >= 80 ? 1 : R >= 40 ? 2 : 4
   const atmosphere = surface.atmosphere
+  const rimDay = climate?.paleSky === true ? RIM_DAY_PALE : RIM_DAY
+  const rimNight = climate?.paleSky === true ? RIM_NIGHT_PALE : RIM_NIGHT
   const colScale = cols / TAU
   const rowScale = rows / Math.PI
   const lonOffset = Math.PI
@@ -164,7 +168,7 @@ export function drawGlobe(
       const u = dx * invR
       if (d2 >= R2) {
         if (atmosphere) {
-          pixels[rowBase + px] = u * lx + v * ly > 0 ? RIM_DAY : RIM_NIGHT
+          pixels[rowBase + px] = u * lx + v * ly > 0 ? rimDay : rimNight
         }
         continue
       }

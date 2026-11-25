@@ -77,6 +77,9 @@ export interface PlanetCardLines {
   moons: string
   host: string
   impact?: string
+  life?: string
+  lifeStep?: string
+  lifeSpan?: string
 }
 
 export interface MoonCardLines {

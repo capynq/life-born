@@ -1,0 +1,129 @@
+import { LIFE_CAUSE } from '../systems/life'
+import { formatYearsShort, yearsOf } from './timeScale'
+
+/* What the page says about a world's life (LB-7). The sim's row is the truth; the words here are the story a card, a tooltip and a toast tell, one short line per kind with the numbers kept for More. */
+export interface LifeState {
+  mode: number
+  rung: number
+  since: number
+  endedAt: number
+}
+
+export interface LifeLoss {
+  cause: number
+  time: number
+}
+
+const RUNG_WORD: Readonly<Record<number, string>> = {
+  1: 'MICROBES LIVE HERE',
+  2: 'SUN-EATING MICROBES',
+  3: 'OXYGEN SKIES',
+  4: 'COMPLEX CELLS',
+  5: 'MANY-CELLED LIFE',
+  6: 'LIFE ON LAND',
+  7: 'MINDS HAVE RISEN',
+}
+
+const ICE_STEP: Readonly<Record<number, number>> = { 1: 1, 4: 2, 5: 3, 7: 4 }
+const SURFACE_STEPS = 7
+const ICE_STEPS = 4
+const UNDER_ICE_MODE = 2
+const MINDS = 7
+const MICROBIAL_TOP = 3
+const COMPLEX_TOP = 6
+
+const CAUSE_TEXT: Readonly<Record<number, string>> = {
+  [LIFE_CAUSE.star]: 'ITS STAR CHANGED',
+  [LIFE_CAUSE.impact]: 'AN IMPACT',
+  [LIFE_CAUSE.merger]: 'A STAR MERGER',
+}
+
+export function lifeWord(rung: number): string {
+  return RUNG_WORD[rung] ?? ''
+}
+
+/* The word a world's life goes by, with where it lives when that is under the ice; '' for no life. */
+export function lifeStory(state: Pick<LifeState, 'mode' | 'rung'> | undefined): string {
+  if (state === undefined || state.rung < 1) {
+    return ''
+  }
+  if (state.mode !== UNDER_ICE_MODE) {
+    return lifeWord(state.rung)
+  }
+  if (state.rung === MINDS) {
+    return 'MINDS UNDER THE ICE'
+  }
+  return state.rung === 1 ? 'MICROBES UNDER THE ICE' : `${lifeWord(state.rung)} UNDER THE ICE`
+}
+
+/* The strip's tint group: 1 microbes through oxygen, 2 complex life through land, 3 minds, 0 none. */
+export function lifeTintOf(rung: number): number {
+  if (rung < 1) {
+    return 0
+  }
+  return rung <= MICROBIAL_TOP ? 1 : rung <= COMPLEX_TOP ? 2 : 3
+}
+
+export function isMinds(rung: number): boolean {
+  return rung === MINDS
+}
+
+export function lifeLossText(cause: number): string {
+  return CAUSE_TEXT[cause] ?? CAUSE_TEXT[LIFE_CAUSE.star]
+}
+
+export interface LifeCardLines {
+  story?: string
+  step?: string
+  span?: string
+}
+
+/* The default story line and the two More rows of a planet card. `epochNow` and `gameNow` are the frame's clocks: the row's times are epoch seconds and a loss is stamped in game seconds. */
+export function lifeCardLines(state: LifeState | undefined, loss: LifeLoss | undefined, epochNow: number, gameNow: number): LifeCardLines {
+  if (state !== undefined && state.rung >= 1) {
+    const steps = state.mode === UNDER_ICE_MODE ? ICE_STEPS : SURFACE_STEPS
+    const at = state.mode === UNDER_ICE_MODE ? (ICE_STEP[state.rung] ?? state.rung) : state.rung
+    return { story: lifeStory(state), step: `LIFE STEP ${at} OF ${steps}`, span: spanText(state, epochNow) }
+  }
+  if (loss !== undefined) {
+    const ago = formatYearsShort(yearsOf(gameNow - loss.time))
+    return { story: 'LIFE ENDED', step: `LIFE ENDED ${ago} AGO · ${lifeLossText(loss.cause)}`, ...(state === undefined ? {} : { span: spanText(state, epochNow) }) }
+  }
+  if (state === undefined) {
+    return {}
+  }
+  return { step: state.mode === 0 ? '' : 'NO LIFE YET', span: spanText(state, epochNow) }
+}
+
+function spanText(state: LifeState, epochNow: number): string {
+  if (state.mode === 0) {
+    return state.endedAt < 0 ? '' : `WAS HABITABLE FOR ${formatYearsShort(yearsOf(state.endedAt - state.since))}`
+  }
+  return `HABITABLE FOR ${formatYearsShort(yearsOf(epochNow - state.since))}`
+}
+
+/* The galaxy card's first life line: the worlds with an open spell of life ('' when there is none to count). The surface-habitable count above it leaves out the ones under ice, which the next line names. */
+export function lifeTallyLine(worlds: number): string {
+  if (worlds <= 0) {
+    return ''
+  }
+  return worlds === 1 ? 'LIFE ON 1 WORLD' : `LIFE ON ${worlds} WORLDS`
+}
+
+/* The ice line, only when some of those worlds are under ice. */
+export function lifeIceLine(ice: number): string {
+  return ice > 0 ? `${ice} OF THEM UNDER ICE` : ''
+}
+
+/* The line under it, only when some world has minds. */
+export function lifeMindsLine(minds: number): string {
+  if (minds <= 0) {
+    return ''
+  }
+  return minds === 1 ? 'MINDS ON 1 WORLD' : `MINDS ON ${minds} WORLDS`
+}
+
+/* Both lines as one tooltip. */
+export function lifeTipText(worlds: number, ice: number, minds: number): string {
+  return [lifeTallyLine(worlds), lifeIceLine(ice), lifeMindsLine(minds)].filter((line) => line !== '').join(' · ')
+}

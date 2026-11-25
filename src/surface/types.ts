@@ -37,4 +37,5 @@ export interface Climate {
   night?: Uint8Array
   heat?: number
   airless?: boolean
+  paleSky?: boolean
 }

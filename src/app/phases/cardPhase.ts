@@ -5,6 +5,7 @@ import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCoun
 import { pairAt, primaryMassOf, turningMassOf } from '../../systems/pairDisplay'
 import { BINARY_KIND, cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { moonStripOf } from '../../ui/moonStrip'
+import { lifeIceLine, lifeMindsLine, lifeTallyLine } from '../../ui/describeLife'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { portraitLookOf } from '../portraitLook'
 import { feedWordOf, selfCardLine } from '../../ui/selfCardLines'
@@ -110,6 +111,10 @@ export class CardPhase {
         } else {
           const planetLines = planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
           planetLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: null })
+          const life = lookup.lifeCardOf(frame, index, selector.planet.index)
+          planetLines.life = life.story
+          planetLines.lifeStep = life.step
+          planetLines.lifeSpan = life.span
           c.focusFact = planetFact(planetLines)
           card.showPlanet(
             planetLines,
@@ -121,7 +126,7 @@ export class CardPhase {
         }
         const stopNow = closeUp.stop()
         card.setCloseUp({ inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
-        card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK, lookup.hostLookOf(frame, index))
+        card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK, lookup.hostLookOf(frame, index, selector.planet.index))
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
         if (!closeUp.inLock()) {
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)
@@ -203,6 +208,10 @@ export class CardPhase {
           galaxyLines.band = shown.band
         }
         galaxyLines.naming = naming.namingOfSubject({ kind: 'galaxy', uid: trackedGalaxy.uid })
+        const tally = lookup.lifeTallyOf(trackedGalaxy.members)
+        galaxyLines.life = lifeTallyLine(tally.worlds) || undefined
+        galaxyLines.ice = lifeIceLine(tally.ice) || undefined
+        galaxyLines.minds = lifeMindsLine(tally.minds) || undefined
         c.focusFact = galaxyFact(galaxyLines)
         card.setBookmarked(false)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)

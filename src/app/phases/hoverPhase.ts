@@ -130,7 +130,8 @@ export class HoverPhase {
         if (hidesFocusTip(selector.bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeUp.glide.active || closeUp.inLock() || cam.glidingToward(at))) {
           tooltip.hide()
         } else {
-          tooltip.show(hovered.name, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+          const word = hit.kind === 'moon' ? '' : lookup.lifeWordOf(hit.starId, hit.planetIndex)
+          tooltip.show(word === '' ? hovered.name : `${hovered.name} · ${word}`, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
         }
       } else if (hit !== null) {
         c.hover = markers.bodyMarker(view, hit.index, realTime)

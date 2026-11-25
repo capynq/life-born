@@ -50,6 +50,9 @@ export interface GalaxyCardLines {
   history?: GalaxyHistory
   metals?: MetalBands
   band?: string
+  life?: string
+  ice?: string
+  minds?: string
 }
 
 /* What the sim's record of the galaxy counts inside its halo; the card shows these once the page galaxy is linked to a record. */

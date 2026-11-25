@@ -1,6 +1,6 @@
 import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
 import { BAYER4 } from './dither'
-import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, HEAT_DAY_GLOW, HEAT_NIGHT_GLOW, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_NIGHT, SHADE_STEPS, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
+import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, HEAT_DAY_GLOW, HEAT_NIGHT_GLOW, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_DAY_PALE, RIM_NIGHT, RIM_NIGHT_PALE, SHADE_STEPS, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
 import { C, PALETTE_RGB } from './palette'
 import type { SpriteBuffers } from './closeGlobeSprite'
 import type { SpriteTable } from './closeGlobeTable'
@@ -51,6 +51,7 @@ export interface Shading {
   glow: Float32Array | undefined
   hasCells: boolean
   atmosphere: boolean
+  paleSky: boolean
   emScale: number
   rimW: number
   lightOn: boolean
@@ -95,6 +96,7 @@ export function blankShading(): Shading {
     glow: undefined,
     hasCells: false,
     atmosphere: false,
+    paleSky: false,
     emScale: 1,
     rimW: 1,
     lightOn: false,
@@ -200,6 +202,8 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
   const hasGlow = s.glow !== undefined
   const glow = s.glow ?? NO_CELLS
   const atmosphere = s.atmosphere
+  const rimDay = s.paleSky ? RIM_DAY_PALE : RIM_DAY
+  const rimNight = s.paleSky ? RIM_NIGHT_PALE : RIM_NIGHT
   const emScale = s.emScale
   const rimW = s.rimW
   const hasLight = s.lightOn
@@ -239,7 +243,7 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
     const k = py * stride + px
     if (disc[e] === 0) {
       if (atmosphere) {
-        index[k] = u * lx + v * ly > 0 ? RIM_DAY : RIM_NIGHT
+        index[k] = u * lx + v * ly > 0 ? rimDay : rimNight
         cover[k] = 1
         const o = k * 3
         emissive[o] = 0
@@ -258,7 +262,7 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
     let lightCol = -1
     let lightAmt = 0
     if (atmosphere && ed < rimW && bayer < RIM_DITHER * (1 - ed / rimW)) {
-      colour = dot > 0 ? RIM_DAY : RIM_NIGHT
+      colour = dot > 0 ? rimDay : rimNight
     } else {
       let lf = lonA[e] + rot
       const latF = latA[e]

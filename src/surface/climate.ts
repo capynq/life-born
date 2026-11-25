@@ -3,6 +3,7 @@ import { lockOf } from '../systems/classify'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { BIOME, biomeShade, type BiomeCode } from './biomes'
 import { buildHydrology } from './hydrology'
+import { gateClimate, lifeGateOf } from './lifeGate'
 import { giantFamilyOf, lookKeyOf, NEUTRAL_LOOK, rampLookFor, type PlanetLook, type RampInputs } from './look'
 import { TERRAIN } from './terrain'
 import { axialTiltRad, MAX_AXIAL_TILT, seasonBucket, seasonOfBucket } from './season'
@@ -119,7 +120,7 @@ export function generateClimate(
       }
     }
   }
-  return withLook(base, rampInputsOf(surface, planet, bucket * CACHE_STEP_K, look))
+  return withLook(gateClimate(base, surface, lifeGateOf(look.life)), rampInputsOf(surface, planet, bucket * CACHE_STEP_K, look))
 }
 
 export function rampInputsOf(surface: Surface, planet: PlanetSpec, tempK: number, look: PlanetLook): RampInputs {

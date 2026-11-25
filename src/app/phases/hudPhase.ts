@@ -22,6 +22,7 @@ import type { SpeedControl, SpeedLag } from '../../ui/speed'
 import type { TitleCard } from '../../ui/titleCard'
 import type { SimClient } from '../../worker/client'
 import type { GalaxyWatch } from '../galaxies'
+import type { LifeWatch } from '../lifeWatch'
 import type { CrumbPort } from '../ports'
 import type { CloseUp } from '../closeUp'
 import type { SelectionControl } from '../selectionControl'
@@ -43,6 +44,7 @@ export interface HudPhaseDeps {
   fateEnd: FateEndLatch
   galaxies: GalaxyTracker
   galaxyWatch: GalaxyWatch
+  lifeWatch: Pick<LifeWatch, 'book'>
   habitability: HabitabilityCache
   nextHold: HabitableHold
   overlayPrefs: OverlayPrefs
@@ -79,6 +81,9 @@ export class HudPhase {
         moonCount,
         rogueCount,
         habitableCount: habitability.habitableTotal,
+        lifeWorlds: this.d.lifeWatch.book.totals.worlds,
+        lifeIce: this.d.lifeWatch.book.totals.ice,
+        lifeMinds: this.d.lifeWatch.book.totals.minds,
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
         time: c.sceneState.time,

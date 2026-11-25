@@ -13,7 +13,7 @@ const MILD: PlanetState = { aAU: 1, tempK: 288, cls: 'temperate', inHabitableZon
 const HOT: PlanetState = { aAU: 0.8, tempK: 330, cls: 'desert', inHabitableZone: false }
 const STEP = SAVED_WORLD_CHECK_MS
 
-function rig(restored?: string[]) {
+function rig(restored?: string[], lifeTold?: () => boolean) {
   const toasts: Message[] = []
   const rows: FeedDraft[] = []
   const book = new SavedBook(() => [])
@@ -32,6 +32,7 @@ function rig(restored?: string[]) {
     log: { push: (draft) => rows.push(draft) },
     toasts: { push: (messages) => toasts.push(...messages) },
     restored,
+    ...(lifeTold === undefined ? {} : { lifeTold }),
   })
   const run = (from: number, to: number): void => {
     for (let at = from; at <= to; at += STEP) {
@@ -50,6 +51,15 @@ describe('saved worlds that leave the habitable zone', () => {
     run(20000, 40000)
     expect(toasts.map((t) => t.text)).toEqual(['Aurelia f left the habitable zone · its star brightened'])
     expect(rows.map((r) => [r.text, r.tier, r.subject.planetIndex])).toEqual([['Aurelia f left the habitable zone · its star brightened', 'notable', 1]])
+  })
+
+  test('a world whose life was just told to end gets no second toast for leaving the zone', () => {
+    const { toasts, rows, live, run } = rig(undefined, () => true)
+    run(0, 2000)
+    live.state = HOT
+    run(2000 + STEP, 2000 + SAVED_WORLD_HOLD_MS + 2000)
+    expect(toasts).toEqual([])
+    expect(rows).toEqual([])
   })
 
   test('a flicker shorter than the hold is not told', () => {

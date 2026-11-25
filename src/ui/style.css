@@ -466,6 +466,22 @@
   position: relative;
 }
 
+.strip-slot[data-life] .strip-canvas {
+  filter: drop-shadow(0 0 calc(3px * var(--ui-scale)) var(--life-glow));
+}
+
+.strip-slot[data-life='1'] {
+  --life-glow: rgba(79, 155, 179, 0.7);
+}
+
+.strip-slot[data-life='2'] {
+  --life-glow: rgba(111, 210, 138, 0.7);
+}
+
+.strip-slot[data-life='3'] {
+  --life-glow: rgba(224, 184, 90, 0.8);
+}
+
 .strip-pip {
   position: absolute;
   top: 0;

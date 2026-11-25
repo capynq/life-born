@@ -3,6 +3,7 @@ import { formatYears, yearsOf } from './timeScale'
 import type { KeyValueStorage } from './onboarding'
 import { SpeedLag } from './speed'
 import { EraLatch, eraLabel, eraRank } from './eras'
+import { lifeTipText } from './describeLife'
 
 export { EraLatch, eraLabel, eraRank }
 
@@ -17,6 +18,9 @@ export interface HudInfo {
   planetCount: number
   moonCount?: number
   habitableCount: number
+  lifeWorlds?: number
+  lifeIce?: number
+  lifeMinds?: number
   rogueCount?: number
   galaxyCount: number
   galaxyForming?: number
@@ -230,6 +234,12 @@ export class Hud {
       info.planetCount > 0
         ? `PLANETS ${formatCount(info.planetCount)} · ${formatCount(info.habitableCount)} HABITABLE`
         : `PLANETS ${formatCount(info.planetCount)}`
+    const lifeTip = lifeTipText(info.lifeWorlds ?? 0, info.lifeIce ?? 0, info.lifeMinds ?? 0)
+    if (lifeTip === '') {
+      delete this.planets.dataset.tip
+    } else {
+      this.planets.dataset.tip = lifeTip
+    }
     this.moons.textContent = `MOONS ${formatCount(info.moonCount ?? 0)}`
     const rogueCount = info.rogueCount ?? 0
     this.rogues.hidden = !debug || rogueCount === 0

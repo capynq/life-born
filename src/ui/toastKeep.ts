@@ -2,6 +2,8 @@ import type { Message } from './messages'
 
 export const FIRST_TOAST_KEYS: ReadonlySet<string> = new Set<string>([
   'firstLight',
+  'firstLife',
+  'firstMinds',
   'firstNova',
   'firstTidal',
   'firstBinary',

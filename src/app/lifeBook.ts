@@ -1,0 +1,123 @@
+import { lifeRowsOf, type LifeRow } from '../features/life/frame'
+import type { LifeLoss } from '../ui/describeLife'
+
+export const LIFE_INGEST_MS = 250
+
+const SLOTS = 8
+const UNDER_ICE = 2
+
+export interface LifeTally {
+  worlds: number
+  ice: number
+  minds: number
+}
+
+const keyOf = (hostId: number, slot: number): number => hostId * SLOTS + slot
+
+/* The sim's life table as the page reads it: one row per world that has ever been habitable, keyed by its host's body id and its planet index. A world's rung (0 for none) is read from the row; the sim does not keep that a world once had life after it lost it, so the loss is learned from the lifeFell events the page hears, for as long as the page is open. */
+export class LifeBook {
+  private rows = new Map<number, LifeRow>()
+  private alive: LifeRow[] = []
+  private readonly losses = new Map<number, LifeLoss>()
+  private readonly total: LifeTally = { worlds: 0, ice: 0, minds: 0 }
+  private nextAt = Number.NEGATIVE_INFINITY
+  private stamp = 0
+
+  /* Bumps whenever the rows were read again; a reader may cache its answer against it. */
+  get version(): number {
+    return this.stamp
+  }
+
+  get totals(): LifeTally {
+    return this.total
+  }
+
+  get aliveRows(): readonly LifeRow[] {
+    return this.alive
+  }
+
+  /* The next observe reads at once: an event has just said something the rows may not show yet. */
+  forceRead(): void {
+    this.nextAt = Number.NEGATIVE_INFINITY
+  }
+
+  /* Reads the frame's rows, at most once per LIFE_INGEST_MS of wall time. */
+  observe(rows: ArrayLike<number> | undefined, at: number): boolean {
+    if (at < this.nextAt) {
+      return false
+    }
+    this.nextAt = at + LIFE_INGEST_MS
+    this.load(lifeRowsOf(rows))
+    return true
+  }
+
+  load(list: readonly LifeRow[]): void {
+    const before = this.rows
+    const rows = new Map<number, LifeRow>()
+    const alive: LifeRow[] = []
+    let minds = 0
+    let ice = 0
+    for (const row of list) {
+      const key = keyOf(row.hostId, row.slot)
+      rows.set(key, row)
+      if (row.rung >= 1) {
+        alive.push(row)
+        this.losses.delete(key)
+        if (row.mode === UNDER_ICE) {
+          ice++
+        }
+        if (row.rung === 7) {
+          minds++
+        }
+      } else if (row.mode !== 0 && before.get(key)?.mode === 0) {
+        this.losses.delete(key)
+      }
+    }
+    this.rows = rows
+    this.alive = alive
+    this.total.worlds = alive.length
+    this.total.ice = ice
+    this.total.minds = minds
+    this.stamp++
+  }
+
+  rowOf(hostId: number, slot: number): LifeRow | undefined {
+    return this.rows.get(keyOf(hostId, slot))
+  }
+
+  /* The rung a world's life stands on; 0 for none, or for a world the sim has no row for. */
+  rungOf(hostId: number, slot: number): number {
+    return this.rows.get(keyOf(hostId, slot))?.rung ?? 0
+  }
+
+  lossOf(hostId: number, slot: number): LifeLoss | undefined {
+    return this.losses.get(keyOf(hostId, slot))
+  }
+
+  noteLoss(hostId: number, slot: number, loss: LifeLoss): void {
+    this.losses.set(keyOf(hostId, slot), loss)
+  }
+
+  noteRise(hostId: number, slot: number): void {
+    this.losses.delete(keyOf(hostId, slot))
+  }
+
+  /* The worlds with life, those under ice and the minds among them, around the hosts in `members` (a galaxy's body ids). */
+  tally(members: ReadonlySet<number>, out: LifeTally = { worlds: 0, ice: 0, minds: 0 }): LifeTally {
+    out.worlds = 0
+    out.ice = 0
+    out.minds = 0
+    for (const row of this.alive) {
+      if (members.has(row.hostId)) {
+        out.worlds++
+        if (row.mode === UNDER_ICE) {
+          out.ice++
+        }
+        if (row.rung === 7) {
+          out.minds++
+        }
+      }
+    }
+    return out
+  }
+}

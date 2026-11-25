@@ -8,18 +8,20 @@ import { Presenter } from '../render/present'
 import { lockFor } from '../render/surfaceSlot'
 import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
-import type { SlotCondition } from '../systems/lost'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
-import { isHabitable } from '../systems/habitability'
 import { moonNumeral } from '../systems/generate'
-import { planetClassLabel, planetLetter } from './describe'
+import { planetLetter } from './describe'
 import { element, setText } from './dom'
 import { iconSvg } from './icons'
-import { FORMING_PHRASE, LOSS_PHRASE } from './messages'
+import { FORMING_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
+import { lifeTintOf } from './describeLife'
+import { lifeGateOf } from '../surface/lifeGate'
+import type { HabitableMark } from './stripSlots'
+import { STRIP_MAX_SLOTS, slotStyleFor, slotCount, slotPlacement, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, legendFor, planetIndexOfSlot, type SlotStatus } from './stripSlots'
+export { STRIP_COLS, STRIP_MAX_SLOTS, slotStyleFor, lostSlotStatus, slotCount, slotPlacement, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, STRIP_LEGEND, FORMING_LEGEND, refreshPaint, legendFor, planetIndexOfSlot } from './stripSlots'
+export type { SlotStatus, GhostStatus, HabitableMark, SlotStyle, SlotPaint } from './stripSlots'
 
-export const STRIP_MAX_SLOTS = 8
-export const STRIP_COLS = 4
 export const SLOT_ART_SIZE = 14
 export const SLOT_CSS_SIZE = SLOT_ART_SIZE * ART_SCALE
 
@@ -34,16 +36,6 @@ const NO_SEED = -1
 const NO_CURRENT = -1
 const DASH_COUNT = 12
 
-export type SlotStatus = 'present' | 'forming' | 'lost' | 'engulfed' | 'stripped' | 'supernova' | 'blackHole'
-export type GhostStatus = 'stripped' | 'engulfed'
-export type HabitableMark = 'none' | 'zone' | 'habitable'
-
-export interface SlotStyle {
-  filled: boolean
-  cross: boolean
-  note: string
-}
-
 export interface StripSystem {
   key: number
   starSeed: number
@@ -57,121 +49,12 @@ export interface StripSystem {
   moons?: boolean
   tips?: readonly string[]
   saved?: readonly boolean[]
-}
-
-const SLOT_STYLE: Record<SlotStatus, SlotStyle> = {
-  present: { filled: true, cross: false, note: '' },
-  forming: { filled: false, cross: false, note: FORMING_PHRASE },
-  lost: { filled: false, cross: true, note: LOSS_PHRASE.lost },
-  engulfed: { filled: false, cross: true, note: LOSS_PHRASE.engulfed },
-  stripped: { filled: false, cross: false, note: 'stripped (now a rogue)' },
-  supernova: { filled: false, cross: true, note: LOSS_PHRASE.supernova },
-  blackHole: { filled: false, cross: true, note: LOSS_PHRASE.blackHole },
-}
-
-export function slotStyleFor(status: SlotStatus): SlotStyle {
-  return SLOT_STYLE[status]
-}
-
-export function lostSlotStatus(lost: SlotCondition | null, cause: string | undefined, rogue: boolean): SlotStatus {
-  if (lost === null) {
-    return 'present'
-  }
-  if (lost === 'forming') {
-    return 'forming'
-  }
-  if (lost === 'engulfed') {
-    return 'engulfed'
-  }
-  if (rogue) {
-    return 'stripped'
-  }
-  if (cause === 'supernova') {
-    return 'supernova'
-  }
-  if (cause === 'swallowed') {
-    return 'blackHole'
-  }
-  return 'lost'
+  life?: readonly number[]
+  lifeWords?: readonly string[]
 }
 
 function dashOn(dx: number, dy: number): boolean {
   return Math.floor(((Math.atan2(dy, dx) + Math.PI) / (2 * Math.PI)) * DASH_COUNT) % 2 === 0
-}
-
-export function slotCount(planets: number): number {
-  return Math.max(0, Math.min(planets, STRIP_MAX_SLOTS))
-}
-
-export function slotPlacement(index: number, cols = STRIP_COLS): { row: number; col: number } {
-  return { row: Math.floor(index / cols), col: index % cols }
-}
-
-export function habitableMark(state: Pick<PlanetState, 'inHabitableZone' | 'cls'>, status: SlotStatus = 'present'): HabitableMark {
-  if (!state.inHabitableZone || status !== 'present') {
-    return 'none'
-  }
-  return isHabitable(state) ? 'habitable' : 'zone'
-}
-
-export function slotTooltip(name: string, state: Pick<PlanetState, 'cls' | 'tempK'>, status: SlotStatus = 'present'): string {
-  const note = SLOT_STYLE[status].note
-  const base = `${name} · ${planetClassLabel(state.cls, state.tempK)} · ${Math.round(state.tempK)} K`
-  return note === '' ? base : `${base} · ${note}`
-}
-
-export function isPickable(status: SlotStatus): boolean {
-  return status === 'present'
-}
-
-export function ghostTooltip(name: string, status: GhostStatus): string {
-  const letter = name.slice(name.lastIndexOf(' ') + 1)
-  return `${letter} · ${SLOT_STYLE[status].note}`
-}
-
-export function isGhostStatus(status: SlotStatus): status is GhostStatus {
-  return status === 'stripped' || status === 'engulfed'
-}
-
-export class UpgradeSchedule {
-  private readonly pending: boolean[] = new Array<boolean>(STRIP_MAX_SLOTS).fill(false)
-
-  get remaining(): number {
-    let total = 0
-    for (const flag of this.pending) {
-      if (flag) {
-        total++
-      }
-    }
-    return total
-  }
-
-  mark(index: number): void {
-    if (index >= 0 && index < STRIP_MAX_SLOTS) {
-      this.pending[index] = true
-    }
-  }
-
-  markAll(count: number): void {
-    for (let i = 0; i < slotCount(count); i++) {
-      this.pending[i] = true
-    }
-  }
-
-  clear(): void {
-    this.pending.fill(false)
-  }
-
-  step(upgrade: (index: number) => void): boolean {
-    for (let i = 0; i < STRIP_MAX_SLOTS; i++) {
-      if (this.pending[i]) {
-        this.pending[i] = false
-        upgrade(i)
-        break
-      }
-    }
-    return this.remaining > 0
-  }
 }
 
 interface Slot {
@@ -186,29 +69,7 @@ interface Slot {
   bucket: number
   status: SlotStatus
   mark: HabitableMark | ''
-}
-
-export const STRIP_LEGEND = '× lost · hollow = rogue'
-export const FORMING_LEGEND = 'dashed = forming'
-
-export type SlotPaint = 'none' | 'globe' | 'disc'
-
-export function refreshPaint(same: boolean, sameBody: boolean, status: SlotStatus): SlotPaint {
-  if (!isPickable(status)) {
-    return same ? 'none' : 'disc'
-  }
-  return sameBody ? 'globe' : 'disc'
-}
-
-export function legendFor(statuses: readonly SlotStatus[]): string {
-  const forming = statuses.some((status) => status === 'forming')
-  const lost = statuses.some((status) => status !== 'present' && status !== 'forming')
-  return [lost ? STRIP_LEGEND : '', forming ? FORMING_LEGEND : ''].filter((part) => part !== '').join(' · ')
-}
-
-/* A strip slot's place in the strip is not the planet's place in its system: slots that never formed are left out of the strip, so the click selects by the planet's own index. */
-export function planetIndexOfSlot(planets: readonly PlanetSpec[], slot: number): number {
-  return planets[slot].index
+  gate: number
 }
 
 export class PlanetStrip {
@@ -229,6 +90,8 @@ export class PlanetStrip {
   private notes: readonly string[] = []
   private tips: readonly string[] = []
   private saved: readonly boolean[] = []
+  private lives: readonly number[] = []
+  private lifeWords: readonly string[] = []
   private moons = false
   private key = Number.NaN
   private starSeed = 0
@@ -273,6 +136,8 @@ export class PlanetStrip {
     this.notes = system.notes ?? []
     this.tips = system.tips ?? []
     this.saved = system.saved ?? []
+    this.lives = system.life ?? []
+    this.lifeWords = system.lifeWords ?? []
     this.moons = system.moons === true
     setText(this.history, system.history ?? '')
     this.history.hidden = system.history === undefined
@@ -337,6 +202,7 @@ export class PlanetStrip {
       bucket: 0,
       status: 'present',
       mark: '',
+      gate: -1,
     }
     const { row, col } = slotPlacement(index)
     button.style.gridRow = String(row + 1)
@@ -377,7 +243,8 @@ export class PlanetStrip {
       return `${this.planets[index].name} · ${this.notes[index] ?? FORMING_PHRASE}`
     }
     const impact = this.notes[index] === undefined || this.notes[index] === '' ? '' : ` · ${this.notes[index]}`
-    return `${slotTooltip(this.planets[index].name, this.states[index], status)}${impact}${kept}`
+    const life = this.lifeWords[index] === undefined || this.lifeWords[index] === '' ? '' : ` · ${this.lifeWords[index]}`
+    return `${slotTooltip(this.planets[index].name, this.states[index], status)}${impact}${life}${kept}`
   }
 
   private refresh(index: number): void {
@@ -398,7 +265,15 @@ export class PlanetStrip {
       slot.mark = mark
       slot.button.dataset.mark = mark
     }
-    const same = seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status
+    const rung = this.lives[index]
+    const gate = lifeGateOf(rung)
+    const tint = lifeTintOf(rung ?? 0)
+    if (tint === 0) {
+      delete slot.button.dataset.life
+    } else {
+      slot.button.dataset.life = String(tint)
+    }
+    const same = seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate
     if (same && bucket === slot.bucket) {
       return
     }
@@ -408,6 +283,7 @@ export class PlanetStrip {
       return
     }
     if (!same) {
+      slot.gate = gate
       slot.seed = seed
       slot.cls = state.cls
       slot.wet = planet.wet
@@ -468,7 +344,8 @@ export class PlanetStrip {
     const planet = this.planets[index]
     const tilt = axialTiltRad(slot.seed)
     const surface = generateSurface(planet, slot.cls, slot.seed)
-    const climate = generateClimate(surface, planet, slot.bucket * CLIMATE_BUCKET_K, 0, tilt, this.look)
+    const look = this.lives[index] === undefined ? this.look : { ...this.look, life: this.lives[index] }
+    const climate = generateClimate(surface, planet, slot.bucket * CLIMATE_BUCKET_K, 0, tilt, look)
     this.opts.axialTilt = tilt
     const lock = lockFor(planet, this.look)
     this.opts.rotation = lock === 'locked' ? lockedRotation(this.opts.lightDir) : 0

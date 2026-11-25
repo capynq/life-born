@@ -61,6 +61,8 @@ import { FrameIntake } from './app/frameIntake'
 import { FrameLoop } from './app/loop'
 import { LateStory } from './app/lateStory'
 import { SavedWorlds } from './app/savedWorlds'
+import { LifeBook } from './app/lifeBook'
+import { LifeWatch } from './app/lifeWatch'
 import { wireDevHooks } from './app/devWiring'
 import { WorldLookup } from './app/worldLookup'
 import { Markers } from './app/markers'
@@ -248,8 +250,10 @@ function start(plan: BootPlan, env: StartEnv): void {
     saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => crumbPort.bodyTitle(id), bodyName: (ref) => names.bodyName(ref), endingOf: (id) => names.endingOf(id),
       jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key), selectStar: (id) => selector.selectStar(id), release: () => { naming.rename('') }, releaseKey: (key) => { naming.releaseKey(key) } }) })
   const rogueCauses = new RogueCauses()
-  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses })
-  const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined })
+  const lifeBook = new LifeBook()
+  const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook })
+  const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
+  const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined, lifeTold: (sysId, planet, nowMs) => lifeWatch.toldRecently(sysId, planet, nowMs) })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
   restoreParts(plan, { onboarding, galaxyWatch, milestones, toastPolicy, rogueCauses })
@@ -446,6 +450,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       breadcrumb,
       savedBook,
       savedWorlds,
+      lifeWatch,
       rogueCauses,
       closeHints,
       settingsUi,
