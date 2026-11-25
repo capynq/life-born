@@ -2,14 +2,14 @@
 id: LB-7
 title: Life: each habitable world rolls its own ladder
 kind: task
-status: doing
+status: done
 priority: P1
 size: XL
 area: [life, planets, sim]
 depends: [LB-85, LB-65, LB-62, LB-66]
-owner: life7
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-25 d615b97
 ---
 ## Why
 
@@ -39,3 +39,4 @@ Life is the missing rung of the chain. The owner decided: life is common, there 
 - 2026-11-25 patch 1 landed (dce6202): src/systems/life.ts (246), lifeClock.ts (62), LIFE in src/config.ts, slotMode in habitability.ts (summarizeSystem output unchanged); tests/life-ladder.test.ts (35, digest d79ffc50fb7c517c). LifeSlot carries run (start of the continuous habitable run) apart from since, so the minds floor survives a surface/ice switch; lock is a per-call input, not saved. Picks left open by the design: a merger ends the run; a spell end bumps tries; the deep-survive coin is keyed by (bin, tries). No sim pin moved; full 2,661 / 3 / 0. Next: the calibration replay on the re-pinned sim (bf199af, bare 0.03), then patch 2 (sim).
 - 2026-11-25 calibration replay (5a7668e, scripts/lifeTune.ts 2476705; real recorded hits, 100 salts, seeds 1 to 3 on bf199af): M 0.92 unchanged, I 0.42 -> 0.65, minds floor 1,700 -> 1,800 s (advisor pick: timing by the floor, rate at the 0.115 aim). At 60 min: 0.115 per 3-Gyr world (85 such worlds per universe), 12.6 minds per universe (13.3 / 10.0 / 14.5; a record, not a gate: the old 8 to 11 came from the smaller sim), 24% under ice, 70% of big galaxies with minds; first minds p50 33.3 / 33.0 / 34.2 min, pooled 8% under 30 and 0% over 45. Watch: ice share 34% at 90 min; rate 0.232 at 90 min. The replay leaves out merger resets and reuses one hit realisation: provisional until patch 2 reports the sim's own rate, ice share and first-minds times at 60 min on seeds 1 to 3; retune M once there if they differ by more than about 10%.
 - 2026-11-25 patch 2 landed (8f86925): src/features/life (tick, read, transition, impact, backfill, frame, facts); SystemRecord.life and lifeAt; lifeRose / lifeFell events; frame.lifeRows (frame.life is the fuel column) and __lifeborn.life(); RULES_VERSION 11 (migrations[10], identity) with back-fill. Each host is read every 12 ticks on a phase fixed by sysId; a lethal hit and a trait flip read the host at once; spell starts and ends are timed where the light curve changed (changeTime). Stride 12 equals stride 1 and the replay at salt 0 within one mind on seeds 1 to 3. The sim's own numbers at 60 min: minds 15 / 12 / 9 (ice 27% / 17% / 11%), first minds equal to the replay to 0.1 min; at 90 min 41 / 47 / 54 minds, ice 29 to 31%. LIFE stands (inside the replay's p10-p90 except two low-count seed-3 cells where salt 0 also sits). Speed: 0 helpers x0.994-1.010, 6 helpers about +0.6% against the noise pair (worst +1.6% at 7,200 s); frame table cached, 0.04 ms per frame. Strict resume exact; 0d09c47 back-fill identical twice. Full 2,674 / 3 / 0; LONG 6/0; build OK; browser smoke to 3,700 game-s, life rows present, 0 errors. Pair-blind impact tier filed as LB-112. Next: patch 3 (page).
+- 2026-11-25 patch 3 landed (d615b97), LB-7 done: the planet card shows one story line (MICROBES LIVE HERE, SUN-EATING MICROBES, OXYGEN SKIES, COMPLEX CELLS, MANY-CELLED LIFE, LIFE ON LAND, MINDS HAVE RISEN; under ice MICROBES / ... / MINDS UNDER THE ICE; LIFE ENDED for a world that lost life while the page watched), with LIFE STEP n OF 7 and HABITABLE FOR under More; a dim strip glow (blue / green / amber) with a legend line; the galaxy card LIFE ON n WORLDS, k OF THEM UNDER ICE, MINDS ON m WORLDS (HABITABLE WORLDS stays surface-only); the same in the HUD PLANETS tip; globe green land from rung 6 and oxygen sky from rung 3; First life and First minds as one toast and one Codex row each per universe; a saved world tells only minds arriving or life ending. Not done: the shore-mat and ocean-bloom paint layers (SurfaceState is bench-only); LIFE ENDED for life lost before the page opened. Full 2,690 / 3 / 0 after the calendar re-pin; build OK; trace differs only in the galaxy card labels.
