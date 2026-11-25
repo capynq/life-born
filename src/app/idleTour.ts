@@ -116,6 +116,11 @@ export class IdleTour {
     }
   }
 
+  /* A stop is being shown or flown to: the camera is the tour's, not the player's. */
+  get autopilot(): boolean {
+    return this.touring || this.current !== null
+  }
+
   get enabled(): boolean {
     return this.d.param && this.setting
   }

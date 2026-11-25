@@ -1,5 +1,6 @@
 import { VOID_CONTRAST_DEFAULT, WORLD_SCALE_DEFAULT } from '../config'
 import type { Fate } from '../features/fate'
+import type { Rung } from '../worker/pace'
 import type { WorldParams } from '../worker/protocol'
 import { MAX_SPEED } from './speed'
 
@@ -77,6 +78,11 @@ export function parseThreads(search: string, cap: number): number | undefined {
 
 export function parseSpin(search: string): number | undefined {
   return parseCount(search, 'spin')
+}
+
+export function parseRung(search: string): Rung | null {
+  const raw = new URLSearchParams(search).get('rung')
+  return raw === 'cosmic' || raw === 'galaxy' || raw === 'system' || raw === 'world' ? raw : null
 }
 
 export function parseFate(search: string): Fate | undefined {

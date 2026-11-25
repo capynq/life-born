@@ -22,7 +22,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - `bench`, `sample`.
   - `bun scripts/galaxyRecords.ts`: the sim galaxy records (LB-62) at marks, configured by `SEEDS`, `DURATION`, `EVERY` and `THREADS`.
   - `bun scripts/speedLock.ts`: speed lockstep across source trees, one process, each arm importing its own tree (`ARMS=base=<tree>,new=<tree>[,base2=<copy of base>]`, `SEEDS`, `MARKS`, `THREADS`, `OUT`). `MODE=track` runs every arm on its own trajectory with the order rotated each step, reports ms/step, bodies, stars, bodyRoom and records per window and saves each arm at the marks; `MODE=marks` resumes each arm from its own saves and times `STEPS` in `CHUNK`-step turns (`FROM=base2=base` gives the noise pair).
-  - `trace`: a behaviour trace for refactors (`bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json>`). It drives the game in headless Chrome and records categorical facts with digits masked: HUD labels, selection, dive, Esc, panels, save and resume, galaxies, feed, card, follow and toasts. Record the base tree and your tree. A pure move must give byte-identical JSON. Run the base twice first, to confirm it is stable.
+  - `trace`: a behaviour trace for refactors (`bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json> [--rung world]`; `--rung world` sets that rung after the first leg's 120 game-s and resumes at it). It drives the game in headless Chrome and records categorical facts with digits masked: HUD labels, selection, dive, Esc, panels, save and resume, galaxies, feed, card, follow and toasts. Record the base tree and your tree. A pure move must give byte-identical JSON. Run the base twice first, to confirm it is stable.
 - Comment check, which must print nothing: `grep -rIn '//' src tests scripts | grep -v http | grep -vE '// (eslint|@ts-|prettier)|/// <'`
 
 ## Working in this repo
@@ -35,6 +35,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
 - **Dev hooks.** In dev builds `window.__lifeborn` exposes `setSpeed`, `simTime`, `frame`, `hud`, `galaxies`, `selectGalaxy`, `selectBody`, `cameraState`, `fieldShare` and more (`src/dev/hooks.ts`, wired in `src/app/devWiring.ts`; they are not in production builds). Read HUD numbers through these hooks or the DOM, not from screenshots: the pixel font is easy to misread.
 - **URL params** (`src/ui/params.ts`, `src/save/boot.ts`):
   - General: `seed`, `speed`, `autobang`, `debug`, `threads`, `resume=0`.
+  - Clock (dev and tests): `rung=cosmic|galaxy|system|world` forces the pace rung once the universe is past the bang; `__lifeborn.setRung(rung|null)` does the same later, and `paceInfo()` reads the pace and the world and visual clocks. In the default game the rung stays cosmic until civilisations exist (LB-9).
   - Universe options: `fate=lambda|freeze|crunch|rip`, `world`, `voids`, `spin`. There is one universe, the cosmos box with galaxy model A; no param switches an older model back on.
   - Labs: `lab=bench|profile|gravity|stellar|systems|planets`, plus the pages `closeup-lab.html`, `planets-lab.html` and `render-bench.html`.
 

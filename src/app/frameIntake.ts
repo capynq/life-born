@@ -1,6 +1,7 @@
 import { Kind } from '../sim/bodies'
 import { rotationNow, type Rotation } from '../systems/spin'
 import { FrameClock } from '../render/frameClock'
+import { worldSecondsOf, type PacedFrame } from './visualClock'
 import { ImagedPositions } from '../render/period'
 import type { PickView } from '../render/pick'
 import { snapshotForPick } from '../render/pickSnapshot'
@@ -30,8 +31,12 @@ export interface RenderedFrame {
   alpha: number
 }
 
-export function clockOf(frame: { time: number; epochTime: number } | null): CosmicClock {
-  return frame === null ? { time: 0, epochTime: 0 } : { time: frame.time, epochTime: frame.epochTime }
+export function clockOf(frame: (PacedFrame & { time: number; epochTime: number }) | null): CosmicClock {
+  if (frame === null) {
+    return { time: 0, epochTime: 0 }
+  }
+  const world = worldSecondsOf(frame)
+  return { time: frame.time + (world - frame.epochTime), epochTime: world }
 }
 
 function viewOf(frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>): BodyView {

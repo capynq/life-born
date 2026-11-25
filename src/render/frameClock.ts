@@ -8,11 +8,14 @@ export const CORRECT_PER_S = 8
 export const STALL_RESET_MS = 250
 const MAX_STEP_S = 0.1
 const GROSS_RESET_FRAMES = 60
+export const SPARSE_WALL_S = 2
 
 export interface FrameSource {
   time: number
   epochTime: number
   effectiveSpeed: number
+  /* The pace scale below the cosmic rung; absent or 1 means the cosmic rung, where the clock never takes the sparse path. */
+  paceScale?: number
   count: number
   id: Uint32Array
   x: Float64Array
@@ -65,12 +68,28 @@ function sameBodies(a: Keyframe, b: Keyframe): boolean {
 export class FrameClock {
   private readonly keys: Keyframe[] = []
   private rate = 0
+  private slow = false
+  private stepSpan = 0
+  private arrivals = 0
+  private seenArrivals = 0
+  private arrivedAt = Number.NaN
+  private stepWallMs = Number.POSITIVE_INFINITY
   private playhead = Number.NaN
   private lastNow = Number.NaN
   private outX = new Float64Array(0)
   private outY = new Float64Array(0)
 
   push(frame: FrameSource): void {
+    this.rate = Math.max(0, frame.effectiveSpeed)
+    this.slow = (frame.paceScale ?? 1) < 1
+    const newest = this.keys[this.keys.length - 1]
+    if (this.slow && newest !== undefined && frame.time === newest.time && frame.count === newest.count) {
+      newest.epochTime = frame.epochTime
+      return
+    }
+    if (this.slow && newest !== undefined && frame.time > newest.time) {
+      this.stepSpan = frame.time - newest.time
+    }
     const key = (this.keys.length >= KEY_COUNT ? this.keys.shift() : undefined) ?? emptyKey()
     key.time = frame.time
     key.epochTime = frame.epochTime
@@ -83,7 +102,7 @@ export class FrameClock {
     key.x.set(frame.x.subarray(0, frame.count))
     key.y.set(frame.y.subarray(0, frame.count))
     this.keys.push(key)
-    this.rate = Math.max(0, frame.effectiveSpeed)
+    this.arrivals++
   }
 
   sample(now: number): ClockSample | null {
@@ -93,21 +112,33 @@ export class FrameClock {
     }
     const newest = this.keys[n - 1].time
     const frameSpan = (this.rate * FRAME_MS) / 1000
-    const target = newest - LAG_FRAMES * frameSpan
+    if (this.arrivals !== this.seenArrivals) {
+      this.seenArrivals = this.arrivals
+      this.stepWallMs = Number.isNaN(this.arrivedAt) ? Number.POSITIVE_INFINITY : now - this.arrivedAt
+      this.arrivedAt = now
+    }
+    const sparse = this.sparse()
+    const into = sparse ? this.stepSpan * Math.min(1, Math.max(0, now - this.arrivedAt) / this.stepWallMs) : 0
+    const target = newest - (sparse ? Math.max(LAG_FRAMES * frameSpan, this.stepSpan - into) : LAG_FRAMES * frameSpan)
     const stalled = Number.isNaN(this.lastNow) || now - this.lastNow > STALL_RESET_MS || Number.isNaN(this.playhead)
     if (stalled) {
       this.playhead = target
     } else {
       const dt = Math.min(MAX_STEP_S, Math.max(0, now - this.lastNow) / 1000)
       const err = target - this.playhead
-      if (Math.abs(err) > GROSS_RESET_FRAMES * frameSpan + Number.EPSILON) {
+      if (Math.abs(err) > GROSS_RESET_FRAMES * frameSpan + (sparse ? 2 * this.stepSpan : 0) + Number.EPSILON) {
         this.playhead = target
       } else {
-        this.playhead += Math.max(0, this.rate * dt + err * Math.min(1, dt * CORRECT_PER_S))
+        this.playhead += Math.max(0, (sparse ? 0 : this.rate * dt) + err * Math.min(1, dt * CORRECT_PER_S))
       }
     }
     this.lastNow = now
     return this.bracket(this.playhead, n)
+  }
+
+  /* Below the cosmic rung steps can be sparser than frames. While one still arrives within SPARSE_WALL_S of wall time the playhead trails by a whole step and glides across it; slower than that, a step shows at once. */
+  private sparse(): boolean {
+    return this.slow && this.keys.length >= 2 && this.stepSpan > 0 && this.stepWallMs <= SPARSE_WALL_S * 1000
   }
 
   private bracket(s: number, n: number): ClockSample {

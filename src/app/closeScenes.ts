@@ -38,7 +38,7 @@ export class CloseScenes {
     this.rigs.beginFrame()
   }
 
-  build(b: CloseBody | null, frame: FrameData, view: BodyView, systemTime: number, realTime: number, viewLon: number): CloseScene | null {
+  build(b: CloseBody | null, frame: FrameData, view: BodyView, systemTime: number, realTime: number, viewLon: number, spin = 0): CloseScene | null {
     if (b === null) {
       return null
     }
@@ -58,7 +58,7 @@ export class CloseScenes {
       const system = this.d.self.hosts(b.starId) ? this.systemInput(frame, at, -1, -1, systemTime, viewLon) : undefined
       return buildSelfScene({ focus, starId: b.starId, zoom: camera.zoom, viewW: camera.viewW, viewH: camera.viewH, shiftX, shiftY, realTime, time: systemTime, rigs: this.selfRigs, globes: this.rigs, viewLon, system })
     }
-    return buildCloseScene(this.rigs, { ...this.systemInput(frame, at, b.planetIndex, b.moonIndex ?? -1, systemTime, viewLon), shiftX, shiftY })
+    return buildCloseScene(this.rigs, { ...this.systemInput(frame, at, b.planetIndex, b.moonIndex ?? -1, systemTime, viewLon + spin), shiftX, shiftY })
   }
 
   warm(b: CloseBody): void {

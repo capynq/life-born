@@ -19,6 +19,9 @@ const flag = (name: string): string => {
 }
 const base = flag('url').replace(/\/$/, '')
 const outFile = flag('out')
+const rungAt = argv.indexOf('--rung')
+const rung = rungAt < 0 ? null : (argv[rungAt + 1] ?? null)
+const rungQuery = rung === null ? '' : `&rung=${rung}`
 
 const steps: { step: string; facts: Facts }[] = []
 const record = (step: string, facts: Facts): void => {
@@ -71,6 +74,14 @@ try {
 
   await page.evaluate(() => (window as unknown as Win).__lifeborn.setSpeed(16))
   await page.waitForFunction(() => (window as unknown as Win).__lifeborn.simTime() >= 120, undefined, { timeout: TIMEOUT })
+  if (rung !== null) {
+    await page.evaluate((r) => (window as unknown as Win).__lifeborn.setRung?.(r), rung)
+    await page.waitForFunction(() => ((window as unknown as Win).__lifeborn.paceInfo?.()?.paceScale ?? 1) < 1, undefined, { timeout: TIMEOUT })
+    await page.waitForTimeout(3500)
+    const line = await page.evaluate(() => (document.querySelector<HTMLElement>('.hud-focus')?.textContent ?? '').trim())
+    const info = await page.evaluate(() => (window as unknown as Win).__lifeborn.paceInfo?.() ?? null)
+    record('rung', { rung: info?.rung ?? null, slowed: (info?.paceScale ?? 1) < 1, focus: /^1 SEC = /.test(line) ? 'time scale' : line === 'PAUSED' ? 'Paused' : 'fact' })
+  }
   await page.keyboard.press('Space')
   await waitPaused(page, true)
   await waitFocusPaused(page)
@@ -194,7 +205,7 @@ try {
   )
   record('save', { saved: true })
 
-  await page.goto(`${base}/?seed=${SEED}&director=0`, { waitUntil: 'load' })
+  await page.goto(`${base}/?seed=${SEED}&director=0${rungQuery}`, { waitUntil: 'load' })
   await page.waitForSelector('.welcome-panel', { timeout: TIMEOUT })
   const welcome = await page.evaluate(() => ({
     heading: document.querySelector('.welcome-panel .title')?.textContent ?? '',

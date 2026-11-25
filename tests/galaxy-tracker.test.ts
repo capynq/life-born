@@ -194,6 +194,54 @@ describe('galaxy tracker identity and lines', () => {
   })
 })
 
+describe('a universe met already running (resume at a slow rung)', () => {
+  test('galaxies on the first run past 30 sim-s count as lived: established and announced at once', () => {
+    const d = driver()
+    d.time = 99
+    const events = d.step([range(0, 14)])
+    expect(d.tracker.list.length).toBe(1)
+    expect(d.tracker.list[0].established).toBe(true)
+    expect(d.tracker.established).toBe(true)
+    expect(events.filter((e) => e.type === 'formed').length).toBe(1)
+  })
+
+  test('on the first run before 30 sim-s a galaxy still has to live its 30 sim-s', () => {
+    const d = driver()
+    d.time = 19
+    d.step([range(0, 14)])
+    expect(d.tracker.list[0].established).toBe(false)
+    expect(d.tracker.established).toBe(false)
+  })
+
+  test('only the first run backdates: a galaxy that appears later, or after a restore, is new', () => {
+    const d = driver()
+    d.time = 99
+    d.step([range(0, 14)])
+    d.step([range(0, 14), range(100, 114)])
+    const fresh = d.tracker.list.find((g) => g.members.has(100))
+    expect(fresh?.established).toBe(false)
+    const restored = driver()
+    restored.tracker.importState(d.tracker.exportState())
+    restored.time = 100
+    restored.step([range(0, 14), range(100, 114), range(200, 214)])
+    expect(restored.tracker.list.find((g) => g.members.has(200))?.established).toBe(false)
+    expect(restored.tracker.list.find((g) => g.members.has(0))?.established).toBe(true)
+  })
+
+  test('at the world rung the sim clock stands still, and a backdated galaxy stays established', () => {
+    const d = driver()
+    d.time = 99
+    d.step([range(0, 14)])
+    const clock = d.time
+    for (let k = 0; k < 40; k++) {
+      d.clock += 2000
+      ;(d.tracker as unknown as { finder: unknown }).finder = { linkLength: 0, find: () => [range(0, 14)] }
+      d.tracker.observe(sourceOf(340), clock, d.clock)
+    }
+    expect(d.tracker.list[0].established).toBe(true)
+  })
+})
+
 describe('galaxy label gate', () => {
   test('a 9-member galaxy is established only after 30 sim-s and 15 runs, below the 12-member bar', () => {
     const d = driver()

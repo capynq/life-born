@@ -6,7 +6,7 @@ import type { ControlBar } from '../ui/controls'
 import type { EventFeed } from '../ui/eventFeed'
 import type { Hud } from '../ui/hud'
 import type { Milestones } from '../ui/milestones'
-import type { SpeedControl, SpeedLag } from '../ui/speed'
+import type { SpeedControl } from '../ui/speed'
 import type { CosmicClock } from '../ui/timeScale'
 import type { CrumbPort } from './ports'
 
@@ -69,9 +69,7 @@ export interface HudView {
   hud: Hud
   feed: EventFeed
   quiet: boolean
-  lag: SpeedLag
-  lagSpeed: number
-  lagEffective: number
+  lagging: boolean
   milestones: Milestones
   controls: ControlBar
   codex: Codex
@@ -84,7 +82,6 @@ export interface HudView {
 
 export function updateHud(view: HudView): void {
   view.hud.update(view.stats)
-  const lagging = view.lag.update(view.lagSpeed, view.lagEffective, view.at).lagging
   if (view.feed.unread > 0) {
     view.milestones.notify('logBadge', view.at)
   }
@@ -95,7 +92,7 @@ export function updateHud(view: HudView): void {
   view.codex.update(view.feed.log.entries, view.calendarClock, view.calendarName, view.at)
   view.controls.update({
     ...view.controlsState,
-    lagging,
+    lagging: view.lagging,
     canNext: view.nextHold.update(view.habitableTotal, view.at),
   })
 }

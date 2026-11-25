@@ -26,6 +26,7 @@ export interface HudInfo {
   galaxyForming?: number
   speed: number
   effectiveSpeed: number
+  paceScale?: number
   fps: number
   stepMs: number
   darkMatter: boolean
@@ -248,8 +249,9 @@ export class Hud {
     const forming = info.galaxyForming ?? 0
     this.galaxyForming.hidden = forming === 0
     this.galaxyForming.textContent = forming === 0 ? '' : ` (+${formatCount(forming)} forming)`
-    const lagging = this.lag.update(info.speed, info.effectiveSpeed, now).lagging
-    this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, lagging, info.ended === true)
+    const scale = info.paceScale ?? 1
+    const lagging = this.lag.update(info.speed, info.effectiveSpeed, now, scale).lagging
+    this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed / scale, lagging, info.ended === true)
     this.space.hidden = !started || info.scale === undefined
     if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {
       this.spaceWritten = now

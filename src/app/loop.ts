@@ -55,6 +55,10 @@ export class FrameLoop {
     return this.draw.drawSamples.slice()
   }
 
+  visual(): { systemTime: number; spin: number } {
+    return { systemTime: this.ctx.systemTime, spin: this.ctx.spin }
+  }
+
   private readonly step = (): void => {
     const c = this.ctx
     this.beginFrame(c)

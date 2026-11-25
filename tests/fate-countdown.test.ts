@@ -257,3 +257,38 @@ describe('the countdown over a whole finale', () => {
     expect(banner[banner.length - 1].seconds).toBeLessThanOrEqual(3)
   })
 })
+
+describe('the countdown below the cosmic rung', () => {
+  function run(slow: boolean): string[] {
+    const shown: string[] = []
+    const port: FinalePort = {
+      rate: () => 16,
+      setRate: () => {},
+      halt: () => {},
+      biggestGalaxy: () => null,
+      rideTo: () => {},
+      setGuide: () => {},
+      cancelMotion: () => {},
+      following: () => false,
+      framingAuto: () => true,
+      lastInputAt: () => 0,
+    }
+    const clock = { show: (reading: { text: string } | null) => reading !== null && shown.push(reading.text) } as unknown as FateClock
+    const finale = new FinaleController('freeze', port, clock)
+    const t = FREEZE_END - 600
+    for (let k = 0; k < 40; k++) {
+      finale.step({ at: k * 100, realTime: k / 10, t: t + k * 1e-6, ended: false, veiled: false, slow })
+    }
+    return shown
+  }
+
+  test('on a slow rung the wait is the speed the player chose, not the near-zero rate the clock measures', () => {
+    const slow = run(true)
+    expect(slow[0]).toBe(`The last light fades in ${formatWait(wallSecondsTo('freeze', FREEZE_END - 600, FREEZE_END, 16))}`)
+  })
+
+  test('at the cosmic rung the measured rate still rules', () => {
+    const cosmic = run(false)
+    expect(cosmic[0]).not.toBe(`The last light fades in ${formatWait(wallSecondsTo('freeze', FREEZE_END - 600, FREEZE_END, 16))}`)
+  })
+})

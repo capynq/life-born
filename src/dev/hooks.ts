@@ -26,6 +26,7 @@ import { impactNote } from '../ui/impactNotes'
 import { requireElement } from '../ui/dom'
 import type { FrameData } from '../worker/protocol'
 import type { DevPorts } from '../app/ports'
+import { paceHooksOf, type PaceHooks, type PaceSource } from './paceHooks'
 
 const PROBE_SETTLE_MS = 500
 
@@ -36,6 +37,7 @@ function rotationFields(frame: FrameData, i: number): { periodS: number; pulsar:
 
 export interface DevExtras {
   seed: number
+  pace: PaceSource
   finale(): FinaleReadout
   gravity(): { threads: number; pooled: number }
   borderStats(): readonly BorderStat[]
@@ -66,7 +68,7 @@ export interface PickedBody {
 
 const STRUCK_RECENT_S = 40
 
-export type DevHooks = {
+export type DevHooks = PaceHooks & {
   finale(): FinaleReadout
   selectPlanet(moon?: boolean, want?: string): string | null
   selectGalaxy(uid?: number): string | null
@@ -116,6 +118,7 @@ export type DevHooks = {
 export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
   const debugWindow = window as Window & { __lifeborn?: DevHooks }
   debugWindow.__lifeborn = {
+    ...paceHooksOf(extras.pace),
     gravityThreads: () => extras.gravity().threads,
     gravityPooled: () => extras.gravity().pooled,
     borderStats: () => extras.borderStats().map((s) => ({ ...s })),

@@ -11,6 +11,8 @@ import type { GalaxyWatch } from '../galaxies'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
 import type { PageFlags } from '../pageFlags'
+import { reducedMotion } from '../../ui/motion'
+import { VisualClock } from '../visualClock'
 import type { TickContext } from '../tickContext'
 
 export interface ViewPhaseDeps {
@@ -28,6 +30,7 @@ export interface ViewPhaseDeps {
 
 export class ViewPhase {
   private readonly d: ViewPhaseDeps
+  private readonly visual = new VisualClock()
 
   constructor(deps: ViewPhaseDeps) {
     this.d = deps
@@ -47,13 +50,14 @@ export class ViewPhase {
       camera.holdPeriodFloor()
       const rendered = intake.render(frame, at, camera.x, camera.y)
       view = rendered.view
-      systemTime = rendered.epochTime
+      systemTime = this.visual.step(frame, rendered.epochTime, at, reducedMotion())
       renderAlpha = rendered.alpha
       intake.noteDrawn(view, frame, at, systemTime, flags.selectGas)
       cam.carry(view, systemTime, frame.period)
     }
     c.view = view
     c.systemTime = systemTime
+    c.spin = this.visual.spin
     c.renderAlpha = renderAlpha
   }
 

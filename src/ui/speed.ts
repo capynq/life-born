@@ -1,3 +1,4 @@
+import { GAME_SIM } from '../config'
 import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
 
 export { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung }
@@ -121,21 +122,24 @@ export interface LagReading {
   lagging: boolean
 }
 
+/* `scale` is the pace scale on the cosmic rate. Below the cosmic rung the worker is idle between steps and the world clock moves in whole steps, so lag can be judged only when a step is due within the hold window; elsewhere the pace, not the device, sets the rate. */
 export class SpeedLag {
   private lagging = false
   private belowSince: number | null = null
   private aboveSince: number | null = null
   private requestedBefore = 0
+  private scaleBefore = 1
 
-  update(requested: number, effective: number, nowMs: number): LagReading {
-    if (requested <= 0) {
-      this.reset(0)
+  update(requested: number, effective: number, nowMs: number, scale = 1): LagReading {
+    const wanted = requested * scale
+    if (requested <= 0 || wanted * (LAG_HOLD_MS / 1000) < GAME_SIM.dt) {
+      this.reset(0, scale)
       return { lagging: false }
     }
-    if (requested !== this.requestedBefore) {
-      this.reset(requested)
+    if (requested !== this.requestedBefore || scale !== this.scaleBefore) {
+      this.reset(requested, scale)
     }
-    if (effective < requested * LAG_RATIO) {
+    if (effective < wanted * LAG_RATIO) {
       this.aboveSince = null
       if (this.belowSince === null) {
         this.belowSince = nowMs
@@ -160,8 +164,9 @@ export class SpeedLag {
     return { lagging: this.lagging }
   }
 
-  private reset(requested: number): void {
+  private reset(requested: number, scale: number): void {
     this.requestedBefore = requested
+    this.scaleBefore = scale
     this.lagging = false
     this.belowSince = null
     this.aboveSince = null

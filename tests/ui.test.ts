@@ -24,6 +24,7 @@ import {
 } from '../src/ui/speed'
 import { ToastPolicy, observedToasts } from '../src/ui/toastPolicy'
 import { say, type Message } from '../src/ui/messages'
+import { RUNG_SCALE } from '../src/worker/pace'
 
 const WIDTH = 320
 const HEIGHT = 180
@@ -492,6 +493,32 @@ describe('SpeedLag', () => {
     expect(lag.update(16, 10, 4100).lagging).toBe(true)
     expect(lag.update(0, 0, 4200).lagging).toBe(false)
     expect(lag.update(20, 10, 4300).lagging).toBe(false)
+  })
+
+  test('at a slow rung the request is the speed times the pace scale', () => {
+    const galaxy = RUNG_SCALE.galaxy
+    const lag = new SpeedLag()
+    lag.update(4, 4 * galaxy, 0, galaxy)
+    expect(lag.update(4, 4 * galaxy, 5000, galaxy).lagging).toBe(false)
+    const slow = new SpeedLag()
+    slow.update(4, 2 * galaxy, 0, galaxy)
+    expect(slow.update(4, 2 * galaxy, 2000, galaxy).lagging).toBe(true)
+  })
+
+  test('a moving pace scale restarts the hold clock, so an ease never shows the flag', () => {
+    const lag = new SpeedLag()
+    lag.update(4, 1, 0, 1)
+    lag.update(4, 1, 1900, 0.5)
+    expect(lag.update(4, 1, 3800, 0.4).lagging).toBe(false)
+    expect(lag.update(4, 1, 5800, 0.4).lagging).toBe(true)
+  })
+
+  test('where no step is due inside the hold window nothing is judged', () => {
+    for (const scale of [RUNG_SCALE.system, RUNG_SCALE.world]) {
+      const lag = new SpeedLag()
+      lag.update(1, 0, 0, scale)
+      expect(lag.update(1, 0, 60000, scale).lagging).toBe(false)
+    }
   })
 })
 

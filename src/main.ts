@@ -72,6 +72,7 @@ import { FeedFocus } from './app/feedFocus'
 import { CloseUp } from './app/closeUp'
 import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
+import { createPace } from './app/paceControl'
 import { TourToastGate } from './app/tourToasts'
 
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
@@ -351,6 +352,7 @@ function start(plan: BootPlan, env: StartEnv): void {
 
   const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam, ended, rogueCauses, latest: () => client.latest })
 
+  const pace = createPace(client, galaxyTour.tour, opening, location.search)
   const floating = new FloatingPanels({ help, codex, log: feed, settings: settingsPanel, galaxies: galaxyTour.finder.panel }, () => tips.clear())
   const resize = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight)
@@ -461,11 +463,11 @@ function start(plan: BootPlan, env: StartEnv): void {
       input,
       flags,
       ...galaxyTour,
-      floating, help,
+      floating, help, pace,
     },
   )
   if (import.meta.env.DEV) {
-    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale })
+    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace })
   }
   loop.start()
 }

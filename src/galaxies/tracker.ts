@@ -334,7 +334,9 @@ export class GalaxyTracker implements TrackerStore {
       const identity = identityFor(this, c.summary, ci, owners, halos)
       const uid = this.nextUid++
       fresh.add(uid)
-      this.born.set(uid, { time, run: this.run })
+      /* Galaxies met on the first run of a universe already past MERGE_MIN_AGE_S have lived that age: counted from now, a slow rung would never let them age. */
+      const backdated = !this.started && time >= MERGE_MIN_AGE_S
+      this.born.set(uid, backdated ? { time: time - MERGE_MIN_AGE_S, run: this.run - MERGE_MIN_AGE_RUNS } : { time, run: this.run })
       if (!this.started) {
         this.initial.add(uid)
       }

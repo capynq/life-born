@@ -94,7 +94,7 @@ export class DrawPhase {
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = flags.darkMatter
     closeUp.beginFrame()
-    const closeScene = frame !== null && closeUp.subject() !== null && (closeUp.deep || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime) : null
+    const closeScene = frame !== null && closeUp.subject() !== null && (closeUp.deep || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime, c.spin) : null
     const cosmicOn = epoch === 'cosmos'
     const cameraSig = `${this.poseKey()}|${selection.id}|${galaxyWatch.sel?.uid ?? ''}`
     if (cameraSig !== this.lastCameraSig) {

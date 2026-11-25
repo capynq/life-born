@@ -1,5 +1,6 @@
 import { focusLineOf } from '../../ui/focusLine'
 import { clockOf } from '../frameIntake'
+import { isSlow, worldSecondsOf } from '../visualClock'
 import { crumbSourceOf, updateHud } from '../hudWiring'
 import { breadcrumbParts } from '../../ui/breadcrumb'
 import type { GalaxyTracker } from '../../galaxies/tracker'
@@ -75,6 +76,10 @@ export class HudPhase {
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
     const established = galaxies.list.filter((g) => g.established !== false).length
     const life = this.d.lifeWatch.book.tally(null, (id) => habitability.get(id)?.worlds, this.lifeScratch)
+    const paceScale = frame ? frame.paceScale : 1
+    const lagging = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at, paceScale).lagging
+    const effective = frame ? frame.effectiveSpeed / paceScale : 0
+    const rate = lagging && frame ? frame.effectiveSpeed : speed.speed * paceScale
     const showDarkMatter = flags.darkMatter
     const quietOn = flags.quiet
     updateHud({
@@ -89,7 +94,7 @@ export class HudPhase {
         lifeMinds: life.minds,
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
-        time: c.sceneState.time,
+        time: frame ? worldSecondsOf(frame) : c.sceneState.time,
         epoch,
         count: frame ? frame.count : 0,
         dustCount: frame ? frame.dustCount : 0,
@@ -98,6 +103,7 @@ export class HudPhase {
         remnantCount: census.remnants,
         speed: speed.speed,
         effectiveSpeed: frame ? frame.effectiveSpeed : 0,
+        paceScale,
         fps,
         stepMs: client.stats.stepMs,
         darkMatter: showDarkMatter,
@@ -107,14 +113,12 @@ export class HudPhase {
         ended: fateEnd.ended,
         lateRank: lateStory.rank,
         fateStage: opening.finale.stage,
-        focus: focusLineOf(c.focusFact, frame ? frame.effectiveSpeed : 0, speed.paused),
+        focus: focusLineOf(c.focusFact, frame ? rate : 0, speed.paused, isSlow(frame)),
       },
       hud,
       feed,
       quiet: quietOn,
-      lag,
-      lagSpeed: frame && !speed.paused ? speed.speed : 0,
-      lagEffective: frame ? frame.effectiveSpeed : 0,
+      lagging,
       milestones,
       controls,
       codex,
@@ -125,7 +129,7 @@ export class HudPhase {
       controlsState: {
         dormant: !frame || frame.epoch === 'singularity',
         speed: speed.effective,
-        effective: frame ? frame.effectiveSpeed : 0,
+        effective,
         paused: speed.paused,
         darkMatter: showDarkMatter,
         planetOverlay: overlayPrefs.enabled,

@@ -1,6 +1,7 @@
 import type { Fate } from '../features/fate'
 import type { FrameData } from '../worker/protocol'
 import { reloadWith } from '../save/persist'
+import { isSlow } from './visualClock'
 import { randomSeed } from '../save/startup'
 import { BangFx } from '../render/bangFx'
 import { firstLightPose, type FirstLightMark } from '../render/opening'
@@ -120,7 +121,7 @@ export class Opening {
       this.deps.port.requestSave()
       this.showEnd(frame, end)
     }
-    this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended, veiled: this.end.isOpen })
+    this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended, veiled: this.end.isOpen, slow: isSlow(frame) })
   }
 
   restingSpeed(current: number): number {

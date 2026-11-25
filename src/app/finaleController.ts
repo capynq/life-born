@@ -41,6 +41,8 @@ export interface FinaleStep {
   t: number
   ended: boolean
   veiled: boolean
+  /* True below the cosmic rung: the countdown then runs on the player's speed as if at the cosmic rate. */
+  slow?: boolean
 }
 
 export class FinaleController {
@@ -90,7 +92,7 @@ export class FinaleController {
     this.ended = s.ended
     this.meter.observe(s.at, s.t)
     this.active = !s.ended && inFinale(this.fate, s.t)
-    this.clock.show(this.countdown.read(this.fate, s.t, this.meter.rate(), s.ended, s.at))
+    this.clock.show(this.countdown.read(this.fate, s.t, s.slow === true ? this.port.rate() : this.meter.rate(), s.ended, s.at))
     this.flash?.set(s.ended && !s.veiled ? 0 : whiteAt(this.fate, s.t))
     if (s.ended) {
       if (!this.halted) {

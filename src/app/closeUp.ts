@@ -231,8 +231,8 @@ export class CloseUp {
     return this.heldBody ?? this.d.selector.bodyOfSelection()
   }
 
-  buildFocus(frame: FrameData, view: BodyView, systemTime: number, realTime: number): CloseScene | null {
-    return this.scenes.build(this.subject(), frame, view, systemTime, realTime, this.turned)
+  buildFocus(frame: FrameData, view: BodyView, systemTime: number, realTime: number, spin = 0): CloseScene | null {
+    return this.scenes.build(this.subject(), frame, view, systemTime, realTime, this.turned, spin)
   }
 
   enterLock(): void {

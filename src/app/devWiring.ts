@@ -16,6 +16,7 @@ import type { GalaxyWatch } from './galaxies'
 import type { Input } from './input'
 import type { FrameLoop } from './loop'
 import type { Markers } from './markers'
+import type { PaceControl } from './paceControl'
 import type { DevPorts } from './ports'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
@@ -38,11 +39,12 @@ export interface DevWiring {
   loop: FrameLoop
   now: () => number
   finale: FinaleController
+  pace: PaceControl
 }
 
 /* The `window.__lifeborn` hooks of the dev build: ports onto the controllers for tests and probes. */
 export function wireDevHooks(w: DevWiring): void {
-  const { seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale } = w
+  const { seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale, pace } = w
   const galaxies = galaxyWatch.tracker
   scene.borders.statsEnabled = true
   const cameraReadout = (): CameraReadout =>
@@ -114,6 +116,7 @@ export function wireDevHooks(w: DevWiring): void {
   }
   installDevHooks(ports, {
     seed,
+    pace: { pace, latest: () => client.latest, visual: () => loop.visual() },
     finale: () => finale.readout(),
     gravity: () => ({ threads: client.stats.gravityThreads ?? 0, pooled: client.stats.gravityPooled ?? 0 }),
     borderStats: () => scene.borders.lastStats(),
