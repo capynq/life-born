@@ -20,6 +20,7 @@ import type { FrameIntake } from '../frameIntake'
 import type { FeedWiring } from '../feedWiring'
 import type { GalaxyWatch } from '../galaxies'
 import type { LifeWatch } from '../lifeWatch'
+import type { CivLayer } from '../civLayer'
 import type { Opening } from '../opening'
 import type { SelectionControl } from '../selectionControl'
 import type { TickContext } from '../tickContext'
@@ -45,6 +46,7 @@ export interface EventsPhaseDeps {
   bangFx: BangFx
   galaxyWatch: GalaxyWatch
   lifeWatch: Pick<LifeWatch, 'noteEvent'>
+  civs: Pick<CivLayer, 'noteEvent'>
   milestones: Milestones
   onboarding: Onboarding
   titleCard: TitleCard
@@ -104,6 +106,7 @@ export class EventsPhase {
       const effectContext: EffectContext = { fast: fastEffects, holeMass, capped, clouds: scene.cloudLevel !== 'off' }
       galaxyWatch.noteEvent(event)
       this.d.lifeWatch.noteEvent(event, at)
+      this.d.civs.noteEvent(event, realTime)
       feedWiring.noteEvent(event, at, holeMass)
       if (event.type === 'bang') {
         input.noteBang(at)

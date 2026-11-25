@@ -3,7 +3,7 @@ import type { HintLine } from './onboarding'
 export const STAR_PROMPT_AFTER_MS = 40000
 export const PROMPT_HOLD_MS = 10000
 
-export type MilestoneSignal = 'bang' | 'star' | 'galaxy' | 'habitable' | 'closeup' | 'logBadge' | 'tick'
+export type MilestoneSignal = 'bang' | 'star' | 'galaxy' | 'habitable' | 'closeup' | 'logBadge' | 'civ' | 'tick'
 export type FirstKind = 'star' | 'galaxy' | 'habitable' | 'closeup'
 
 export const PROMPT_TEXT = {
@@ -11,6 +11,7 @@ export const PROMPT_TEXT = {
   galaxy: 'A galaxy has formed · press G to find it',
   habitable: 'A habitable world · press N to visit',
   log: 'L opens Story',
+  civ: 'A civilisation spreads · its tint marks the stars it settled (H for the legend)',
 } as const
 
 export type PromptId = keyof typeof PROMPT_TEXT
@@ -125,6 +126,8 @@ export class Milestones {
       this.first('closeup', now)
     } else if (signal === 'logBadge') {
       this.prompt('log')
+    } else if (signal === 'civ') {
+      this.prompt('civ')
     }
     if (this.bangAt !== null && !this.sawStar && now - this.bangAt >= STAR_PROMPT_AFTER_MS) {
       this.prompt('stars')

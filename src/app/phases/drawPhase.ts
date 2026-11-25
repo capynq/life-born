@@ -26,6 +26,8 @@ import type { TickContext } from '../tickContext'
 import type { GalaxyFinder } from '../galaxyFinder'
 import type { LateStory } from '../lateStory'
 import { combineGrade } from '../../render/starlight'
+import type { CivLayer } from '../civLayer'
+import { civSceneOf } from '../civScene'
 
 const DRAW_SAMPLE_LIMIT = 600
 
@@ -56,6 +58,7 @@ export interface DrawPhaseDeps {
   flags: Pick<PageFlags, 'darkMatter'>
   finder: Pick<GalaxyFinder, 'refresh'>
   lateStory: LateStory
+  civs: Pick<CivLayer, 'scene' | 'seen' | 'noteDrawn'>
 }
 
 export class DrawPhase {
@@ -130,7 +133,11 @@ export class DrawPhase {
       tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),
       streaks: opening.finale.streakLook(frame),
       twinkle: opening.finale.twinkle(realTime),
+      civ: civSceneOf(this.d.civs, c, camera),
       ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0) : undefined,
+    }
+    if (this.d.civs.seen) {
+      milestones.notify('civ', at)
     }
     c.closeScene = closeScene
     c.cosmicOn = cosmicOn
@@ -150,6 +157,9 @@ export class DrawPhase {
     const state = c.sceneState
     const drawBegin = import.meta.env.DEV ? performance.now() : 0
     opening.finale.noteStreaks(scene.draw(view, camera, state))
+    if (state.civ !== undefined) {
+      this.d.civs.noteDrawn(scene.civMs)
+    }
     closeUp.noteShown(closeScene)
     if (import.meta.env.DEV) {
       this.drawSamples.push(performance.now() - drawBegin)

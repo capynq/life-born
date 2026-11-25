@@ -16,6 +16,7 @@ import type { GalaxyWatch } from '../galaxies'
 import { beatGalaxies } from '../lateBeatInput'
 import type { LateStory } from '../lateStory'
 import type { LifeWatch } from '../lifeWatch'
+import type { CivLayer } from '../civLayer'
 import type { SavedWorlds } from '../savedWorlds'
 import type { TickContext } from '../tickContext'
 
@@ -30,6 +31,7 @@ export interface CensusPhaseDeps {
   lateStory: LateStory
   savedWorlds: Pick<SavedWorlds, 'observe'>
   lifeWatch: Pick<LifeWatch, 'observe'>
+  civs: Pick<CivLayer, 'observe'>
   galaxyWatch: Pick<GalaxyWatch, 'tracker'>
   habitability: HabitabilityCache
   worldCandidates: WorldCandidate[]
@@ -85,6 +87,7 @@ export class CensusPhase {
     }
     savedWorlds.observe(frame, at)
     lifeWatch.observe(frame, at)
+    this.d.civs.observe(frame, c.realTime)
     feed.noteMetals(frame, at, params.seed)
     feed.tick(at, () => habitability.candidates(frame, worldCandidates))
     if (frame && at >= c.nextPlanetCountMs) {

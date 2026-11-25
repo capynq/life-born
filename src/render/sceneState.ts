@@ -8,6 +8,7 @@ import type { HabitabilityCache } from './planetOverlay'
 import type { FormingRings, LabelCandidate } from './planets'
 import type { StreakLook } from './finaleLook'
 import type { GhzRing } from './ghzRing'
+import type { CivScene } from './territory'
 
 export interface BodyMarker {
   x: number
@@ -43,6 +44,7 @@ export interface SceneState {
   streaks?: StreakLook
   twinkle?: number
   ghz?: GhzRing
+  civ?: CivScene
 }
 
 export interface ActiveSystem {

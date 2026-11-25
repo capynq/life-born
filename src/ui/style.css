@@ -888,6 +888,10 @@
   border-style: dashed;
 }
 
+.swatch.diamond {
+  transform: rotate(45deg) scale(0.72);
+}
+
 .legend-text {
   display: flex;
   flex-direction: column;

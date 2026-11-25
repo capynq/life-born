@@ -21,6 +21,8 @@ export interface HudInfo {
   lifeWorlds?: number
   lifeIce?: number
   lifeMinds?: number
+  civCount?: number
+  civTip?: string
   rogueCount?: number
   galaxyCount: number
   galaxyForming?: number
@@ -81,6 +83,15 @@ export function highlightLine(markedStars: number): string {
   return markedStars === 0 ? 'GREEN RINGS · NONE YET' : `GREEN RINGS · ${formatCount(markedStars)} ${markedStars === 1 ? 'STAR' : 'STARS'}`
 }
 
+export function civLine(count: number): string {
+  return `CIVILISATIONS ${formatCount(count)}`
+}
+
+/* The tally's hover (design 5, HUD): starfaring, lights settled and ended. */
+export function civTipText(starfaring: number, lights: number, ended: number): string {
+  return `${formatCount(starfaring)} STARFARING · ${formatCount(lights)} ${lights === 1 ? 'LIGHT' : 'LIGHTS'} SETTLED · ${formatCount(ended)} ENDED`
+}
+
 export function remnantsLine(count: number): string {
   return `DEAD STARS ${formatCount(count)}`
 }
@@ -97,6 +108,7 @@ export class Hud {
   private readonly moons: HTMLDivElement
   private readonly rogues: HTMLDivElement
   private readonly galaxies: HTMLDivElement
+  private readonly civs: HTMLDivElement
   private readonly galaxyText: HTMLSpanElement
   private readonly galaxyForming: HTMLSpanElement
   private galaxyKey = Number.NaN
@@ -141,6 +153,8 @@ export class Hud {
     this.galaxyForming.className = 'hud-dim'
     this.galaxyForming.hidden = true
     this.galaxies.append(this.galaxyText, this.galaxyForming)
+    this.civs = element('line')
+    this.civs.hidden = true
     this.speed = element('line')
     this.fateLine = element('line fate-clock')
     this.perf = element('line')
@@ -159,7 +173,7 @@ export class Hud {
     this.space.dataset.tip = SCALE_TIP
     this.counts = element('hud-counts')
     this.debugLines = [this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
-    this.counts.append(this.stars, this.planets, this.galaxies)
+    this.counts.append(this.stars, this.planets, this.galaxies, this.civs)
     this.counts.insertBefore(this.space, this.stars)
     panel.append(this.clock, this.era, this.focus, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.marks, this.saved)
     root.append(panel)
@@ -234,6 +248,14 @@ export class Hud {
     const forming = info.galaxyForming ?? 0
     this.galaxyForming.hidden = forming === 0
     this.galaxyForming.textContent = forming === 0 ? '' : ` (+${formatCount(forming)} forming)`
+    const civCount = info.civCount ?? 0
+    this.civs.hidden = !started || civCount === 0
+    this.civs.textContent = civCount === 0 ? '' : civLine(civCount)
+    if (info.civTip === undefined || civCount === 0) {
+      delete this.civs.dataset.tip
+    } else {
+      this.civs.dataset.tip = info.civTip
+    }
     this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, info.lagging === true, info.ended === true)
     this.space.hidden = !started || info.scale === undefined
     if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {

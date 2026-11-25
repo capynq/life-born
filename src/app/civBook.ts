@@ -1,0 +1,232 @@
+import { CIV_EPITAPH_COLUMNS, CIV_LIGHT_COLUMNS, CIV_MARK, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS } from '../features/civs/frame'
+import type { FrameData } from '../worker/protocol'
+
+/* The page's copy of the sim's civ tables (LB-9 C4, design 3.6), read once per new frame. The frame's buffers are recycled, so everything kept is copied. Lights and ships name systems by sysId; `indexOfSys` maps them to this frame's body index, and a light whose system the frame no longer holds is skipped by the readers. Each read also diffs the settled lights and probe marks against the last read, so the layer can pulse what changed; the first read after load only primes. */
+
+export interface CivInfo {
+  id: number
+  parent: number
+  homeHost: number
+  capitalSys: number
+  stage: number
+  lights: number
+  flags: number
+  pattern: number
+  patternStart: number
+}
+
+export interface LightChange {
+  sys: number
+  civ: number
+  mark: boolean
+}
+
+const LINKS = 4
+const KEY_CIV = 65536
+
+const keyOf = (sys: number, civ: number, mark: boolean): number => (sys * KEY_CIV + civ) * 2 + (mark ? 1 : 0)
+
+export class CivBook {
+  readonly civs = new Map<number, CivInfo>()
+  readonly ended = new Map<number, number>()
+  readonly indexOfSys = new Map<number, number>()
+  count = 0
+  sys = new Int32Array(0)
+  host = new Int32Array(0)
+  civ = new Int32Array(0)
+  share = new Float32Array(0)
+  since = new Float64Array(0)
+  flags = new Uint8Array(0)
+  links = new Int32Array(0)
+  ships: Float64Array = new Float64Array(0)
+  worldYear = 0
+  readonly added: LightChange[] = []
+  readonly removed: LightChange[] = []
+  private keys = new Set<number>()
+  private spare = new Set<number>()
+  private lastFrame: FrameData | null = null
+  private lastLights: Float64Array = new Float64Array(0)
+  private lastRows: Float64Array = new Float64Array(0)
+  private primed = false
+  private readonly hostSys = new Map<number, number>()
+
+  /* Reads the frame's tables; false when this frame was read already. */
+  read(frame: FrameData): boolean {
+    if (frame === this.lastFrame) {
+      return false
+    }
+    this.lastFrame = frame
+    this.worldYear = frame.worldYear
+    this.mapSystems(frame)
+    this.added.length = 0
+    this.removed.length = 0
+    this.ships = copyInto(this.ships, frame.civShips)
+    if (!sameTable(this.lastRows, frame.civRows)) {
+      this.lastRows = copyInto(this.lastRows, frame.civRows)
+      this.readRows(frame.civRows, frame.civEpitaphs)
+    }
+    if (!sameTable(this.lastLights, frame.civLights)) {
+      this.lastLights = copyInto(this.lastLights, frame.civLights)
+      this.readLights(frame.civLights)
+    }
+    this.resolveHomes(frame)
+    this.primed = true
+    return true
+  }
+
+  /* The sysId of a civ's home light, or -1 while no frame has shown its host. */
+  homeSysOf(info: CivInfo): number {
+    return this.hostSys.get(info.homeHost) ?? -1
+  }
+
+  /* Home hosts are learned from the light rows; a home not settled (a civ before its leap, or one that stayed home) is looked up once in the frame's body ids. */
+  private resolveHomes(frame: FrameData): void {
+    let missing: Set<number> | null = null
+    for (const info of this.civs.values()) {
+      if (info.homeHost >= 0 && !this.hostSys.has(info.homeHost)) {
+        missing ??= new Set<number>()
+        missing.add(info.homeHost)
+      }
+    }
+    if (missing === null) {
+      return
+    }
+    for (let i = 0; i < frame.count; i++) {
+      if (missing.has(frame.id[i]) && frame.sysId[i] >= 0) {
+        this.hostSys.set(frame.id[i], frame.sysId[i])
+      }
+    }
+    for (const host of missing) {
+      if (!this.hostSys.has(host)) {
+        this.hostSys.set(host, -1)
+      }
+    }
+  }
+
+  /* Whether a light row's system is still in this frame. */
+  indexOfRow(row: number): number {
+    return this.indexOfSys.get(this.sys[row]) ?? -1
+  }
+
+  isMark(row: number): boolean {
+    return (this.flags[row] & CIV_MARK) !== 0
+  }
+
+  private mapSystems(frame: FrameData): void {
+    const map = this.indexOfSys
+    map.clear()
+    const sys = frame.sysId
+    for (let i = 0; i < frame.count; i++) {
+      const s = sys[i]
+      if (s >= 0) {
+        map.set(s, i)
+      }
+    }
+  }
+
+  private readRows(rows: Float64Array, epitaphs: Float64Array): void {
+    const seen = new Set<number>()
+    for (let o = 0; o + CIV_ROW_COLUMNS <= rows.length; o += CIV_ROW_COLUMNS) {
+      const id = rows[o]
+      seen.add(id)
+      let info = this.civs.get(id)
+      if (info === undefined) {
+        info = { id, parent: -1, homeHost: -1, capitalSys: -1, stage: 0, lights: 0, flags: 0, pattern: -1, patternStart: 0 }
+        this.civs.set(id, info)
+      }
+      info.parent = rows[o + 1]
+      info.homeHost = rows[o + 2]
+      info.capitalSys = rows[o + 4]
+      info.stage = rows[o + 6]
+      info.lights = rows[o + 9]
+      info.flags = rows[o + 12]
+      info.pattern = rows[o + 13]
+      info.patternStart = rows[o + 14]
+    }
+    for (const id of [...this.civs.keys()]) {
+      if (!seen.has(id)) {
+        this.civs.delete(id)
+      }
+    }
+    for (let o = 0; o + CIV_EPITAPH_COLUMNS <= epitaphs.length; o += CIV_EPITAPH_COLUMNS) {
+      this.ended.set(epitaphs[o], epitaphs[o + 1])
+    }
+  }
+
+  private readLights(table: Float64Array): void {
+    const n = Math.floor(table.length / CIV_LIGHT_COLUMNS)
+    if (this.sys.length < n) {
+      const size = Math.max(n, this.sys.length * 2, 64)
+      this.sys = new Int32Array(size)
+      this.host = new Int32Array(size)
+      this.civ = new Int32Array(size)
+      this.share = new Float32Array(size)
+      this.since = new Float64Array(size)
+      this.flags = new Uint8Array(size)
+      this.links = new Int32Array(size * LINKS)
+    }
+    const next = this.spare
+    next.clear()
+    for (let r = 0; r < n; r++) {
+      const o = r * CIV_LIGHT_COLUMNS
+      this.sys[r] = table[o]
+      this.host[r] = table[o + 1]
+      this.civ[r] = table[o + 2]
+      this.share[r] = table[o + 3]
+      this.since[r] = table[o + 5]
+      this.flags[r] = table[o + 6]
+      if (table[o + 1] >= 0) {
+        this.hostSys.set(table[o + 1], table[o])
+      }
+      for (let k = 0; k < LINKS; k++) {
+        this.links[r * LINKS + k] = table[o + 7 + k]
+      }
+      const mark = (table[o + 6] & CIV_MARK) !== 0
+      const key = keyOf(table[o], table[o + 2], mark)
+      next.add(key)
+      if (this.primed && !this.keys.has(key)) {
+        this.added.push({ sys: table[o], civ: table[o + 2], mark })
+      }
+    }
+    if (this.primed) {
+      for (const key of this.keys) {
+        if (!next.has(key)) {
+          const mark = key % 2 === 1
+          const rest = Math.floor(key / 2)
+          this.removed.push({ sys: Math.floor(rest / KEY_CIV), civ: rest % KEY_CIV, mark })
+        }
+      }
+    }
+    this.spare = this.keys
+    this.keys = next
+    this.count = n
+  }
+
+  linkOf(row: number, k: number): number {
+    return this.links[row * LINKS + k]
+  }
+
+  get shipCount(): number {
+    return Math.floor(this.ships.length / CIV_SHIP_COLUMNS)
+  }
+}
+
+function sameTable(a: Float64Array, b: Float64Array): boolean {
+  if (a.length !== b.length) {
+    return false
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) {
+      return false
+    }
+  }
+  return true
+}
+
+function copyInto(into: Float64Array, from: Float64Array): Float64Array {
+  if (into.length !== from.length) {
+    return new Float64Array(from)
+  }
+  into.set(from)
+  return into
+}

@@ -1,5 +1,6 @@
 import { CIV_ASK_COLUMNS, CIV_EPITAPH_COLUMNS, CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS } from '../features/civs/frame'
 import type { FrameData } from '../worker/protocol'
+import type { CivLayer } from '../app/civLayer'
 
 const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover'] as const
 const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak'] as const
@@ -14,13 +15,29 @@ export interface CivReadout {
   ships: number
 }
 
+/* The map layer's cost and hues (LB-9 C4): table read (per new frame), scene build and draw ms per frame as p50 / p95 over the last samples, the hue of each civ that holds one, whether two civs in view share one, and the overflow count. */
+export interface CivLayerReadout {
+  read: { p50: number; p95: number; n: number }
+  build: { p50: number; p95: number; n: number }
+  draw: { p50: number; p95: number; n: number }
+  hues: Record<string, number>
+  inView: number[]
+  clash: boolean
+  overflows: number
+  changes: number
+  tally: ReturnType<CivLayer['tally']>
+  capitals: { civ: number; lights: number; stage: number; host: number; x: number; y: number }[]
+}
+
 export interface CivHooks {
   civs(): CivReadout | null
+  civLayer(reset?: boolean): CivLayerReadout | null
   civWatch(sysId: number, slot: number, on?: boolean): void
   civChoice(civ: number, tp: number, option: number): void
 }
 
 export interface CivSource {
+  layer?: CivLayer
   latest(): FrameData | null
   command(command: { type: 'civWatch'; sysId: number; slot: number; on: boolean } | { type: 'civChoice'; civ: number; tp: number; option: number }): void
 }
@@ -31,6 +48,37 @@ function rowsOf<const N extends readonly string[]>(table: Float64Array, width: n
     out.push(Object.fromEntries(names.map((name, k) => [name, table[o + k]])) as Record<N[number], number>)
   }
   return out
+}
+
+function quantiles(list: readonly number[]): { p50: number; p95: number; n: number } {
+  const sorted = [...list].sort((a, b) => a - b)
+  const at = (q: number): number => (sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))])
+  return { p50: at(0.5), p95: at(0.95), n: sorted.length }
+}
+
+function capitalsOf(layer: CivLayer, frame: FrameData | null): CivLayerReadout['capitals'] {
+  const out: CivLayerReadout['capitals'] = []
+  if (frame === null) {
+    return out
+  }
+  for (const info of layer.book.civs.values()) {
+    const sys = info.capitalSys >= 0 ? info.capitalSys : layer.book.homeSysOf(info)
+    const i = layer.book.indexOfSys.get(sys)
+    if (i !== undefined && i < frame.count) {
+      out.push({ civ: info.id, lights: info.lights, stage: info.stage, host: frame.id[i], x: frame.x[i], y: frame.y[i] })
+    }
+  }
+  return out.sort((a, b) => b.lights - a.lights)
+}
+
+function layerReadout(layer: CivLayer, frame: FrameData | null): CivLayerReadout {
+  const hues: Record<string, number> = {}
+  for (const civ of layer.hues.holders()) {
+    hues[String(civ)] = layer.hues.hueOf(civ)
+  }
+  const inView = layer.inViewCivs()
+  const shown = inView.map((civ) => layer.hues.hueOf(civ))
+  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), hues, inView, clash: new Set(shown).size !== shown.length, overflows: layer.hues.overflows, changes: layer.hues.changes, tally: layer.tally(), capitals: capitalsOf(layer, frame) }
 }
 
 /* Dev only (LB-9 C3): `civs()` decodes the latest frame's civ tables; `civWatch` and `civChoice` send the year-keyed commands the C5 card will send. */
@@ -49,6 +97,19 @@ export function civHooksOf(source: CivSource): CivHooks {
         settled: frame.civLights.length / CIV_LIGHT_COLUMNS,
         ships: frame.civShips.length / CIV_SHIP_COLUMNS,
       }
+    },
+    civLayer: (reset = false) => {
+      const layer = source.layer
+      if (layer === undefined) {
+        return null
+      }
+      const out = layerReadout(layer, source.latest())
+      if (reset) {
+        layer.buildMs.length = 0
+        layer.readMs.length = 0
+        layer.drawMs.length = 0
+      }
+      return out
     },
     civWatch: (sysId, slot, on = true) => source.command({ type: 'civWatch', sysId, slot, on }),
     civChoice: (civ, tp, option) => source.command({ type: 'civChoice', civ, tp, option }),

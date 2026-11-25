@@ -16,7 +16,7 @@ export function legendRows(): HTMLElement {
     const row = element('div', 'legend-row')
     const swatch = element('span', 'swatch')
     swatch.style.background = entry.swatch
-    if (entry.round || entry.ring) {
+    if ((entry.round === true || entry.ring !== undefined) && entry.diamond !== true) {
       swatch.classList.add('round')
     }
     if (entry.ring) {
@@ -27,6 +27,9 @@ export function legendRows(): HTMLElement {
     }
     if (entry.dashed) {
       swatch.classList.add('dashed')
+    }
+    if (entry.diamond) {
+      swatch.classList.add('diamond')
     }
     const text = element('span', 'legend-text')
     text.append(element('span', 'legend-name', entry.name), element('span', 'legend-note', entry.note))

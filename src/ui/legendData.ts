@@ -1,5 +1,6 @@
 import { SMBH } from '../config'
 import { C, PALETTE_HEX } from '../render/palette'
+import { CIV_INK_HEX, HUE_ORDER, lineInk, shadeInk, tintInk } from '../render/civInk'
 
 interface LegendEntry {
   swatch: string
@@ -7,9 +8,13 @@ interface LegendEntry {
   round?: boolean
   dim?: boolean
   dashed?: boolean
+  diamond?: boolean
   name: string
   note: string
 }
+
+const ink = (index: number): string => CIV_INK_HEX[index - tintInk(0)]
+const CIV_SAMPLE = HUE_ORDER.slice(0, 4)
 
 export const LEGEND: readonly LegendEntry[] = [
   {
@@ -133,5 +138,13 @@ export const LEGEND: readonly LegendEntry[] = [
     name: 'Rocky-world band',
     note: 'faint speckled green circles while a galaxy card is open: where its stars were born with enough metals for rocky worlds (one circle when it reaches the core)',
   },
+  {
+    swatch: `linear-gradient(90deg, ${CIV_SAMPLE.map((hue) => ink(tintInk(hue))).join(', ')})`,
+    name: 'Civilisation',
+    note: 'a dim tint over the stars a civilisation has settled, one hue for each civilisation in view: brighter in a boom or a golden age, dimmer when it goes quiet, two shades in a civil war, a seam where two meet; embers where one has ended',
+  },
+  { swatch: 'transparent', ring: ink(lineInk(HUE_ORDER[0])), round: true, name: 'Home world', note: 'a ring in its hue round the star where a civilisation was born' },
+  { swatch: 'transparent', ring: ink(shadeInk(HUE_ORDER[1])), diamond: true, name: 'Probe mark', note: 'a faint diamond in its maker\'s hue, seen close in: a probe reached this star; it never settles there' },
+  { swatch: `radial-gradient(circle, ${ink(lineInk(HUE_ORDER[2]))} 2px, transparent 3px)`, name: 'Ships', note: 'dim dots between stars: colony ships, and fainter probes' },
   { swatch: PALETTE_HEX[C.slate], dim: true, dashed: true, name: 'Distant sky', note: 'decorative background, not an object' },
 ]

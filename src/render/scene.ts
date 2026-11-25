@@ -26,6 +26,7 @@ import { drawGhzRing } from './ghzRing'
 import { collectSystems, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
 import type { SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
+import { Territory } from './territory'
 
 export type { BodyMarker, SceneState } from './sceneState'
 export {
@@ -66,6 +67,8 @@ export class SceneRenderer {
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
   readonly holes = new MapHoles()
+  readonly territory = new Territory()
+  civMs = 0
   private readonly tintMarks: number[] = []
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
@@ -141,6 +144,11 @@ export class SceneRenderer {
     this.borders.draw(fb, camera, galaxyBorderFade(alpha) * (state.borderFade ?? 1), starAlpha)
     if (state.ghz !== undefined) {
       drawGhzRing(fb, camera, state.ghz, galaxyBorderFade(alpha) * (state.borderFade ?? 1))
+    }
+    if (state.civ !== undefined) {
+      const civBegin = performance.now()
+      this.territory.draw(fb, state.civ)
+      this.civMs = performance.now() - civBegin
     }
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
     if (state.close !== undefined) {

@@ -63,6 +63,7 @@ import { LateStory } from './app/lateStory'
 import { SavedWorlds } from './app/savedWorlds'
 import { LifeBook } from './app/lifeBook'
 import { LifeWatch } from './app/lifeWatch'
+import { CivLayer } from './app/civLayer'
 import { wireDevHooks } from './app/devWiring'
 import { WorldLookup } from './app/worldLookup'
 import { Markers } from './app/markers'
@@ -255,6 +256,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const lifeBook = new LifeBook()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook })
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
+  const civs = new CivLayer()
   const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined, lifeTold: (sysId, planet, nowMs) => lifeWatch.toldRecently(sysId, planet, nowMs), hasLife: (hostId, planet) => lifeBook.rungOf(hostId, planet) >= 1 })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
@@ -453,6 +455,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       savedBook,
       savedWorlds,
       lifeWatch,
+      civs,
       rogueCauses,
       closeHints,
       settingsUi,
@@ -467,7 +470,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
   )
   if (import.meta.env.DEV) {
-    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace })
+    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace, civs })
   }
   loop.start()
 }

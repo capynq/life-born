@@ -1,7 +1,7 @@
 import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
 import { BAYER4 } from './dither'
 import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, HEAT_DAY_GLOW, HEAT_NIGHT_GLOW, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_DAY_PALE, RIM_NIGHT, RIM_NIGHT_PALE, SHADE_STEPS, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
-import { C, PALETTE_RGB } from './palette'
+import { C, PALETTE_RGB, PALETTE_SIZE } from './palette'
 import type { SpriteBuffers } from './closeGlobeSprite'
 import type { SpriteTable } from './closeGlobeTable'
 
@@ -128,7 +128,7 @@ const NO_LADDER = new Uint8Array(0)
 function nearestColour(r: number, g: number, b: number): number {
   let best = 0
   let bestD = Infinity
-  for (let c = 0; c < PALETTE_RGB.length / 3; c++) {
+  for (let c = 0; c < PALETTE_SIZE; c++) {
     const dr = PALETTE_RGB[c * 3] - r
     const dg = PALETTE_RGB[c * 3 + 1] - g
     const db = PALETTE_RGB[c * 3 + 2] - b

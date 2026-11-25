@@ -15,7 +15,7 @@ import type { EventFeed } from '../../ui/eventFeed'
 import type { FateDirector, FateEndLatch } from '../../ui/fate'
 import type { FatePicker } from '../../ui/fatePanels'
 import type { Hints } from '../../ui/hints'
-import type { Hud } from '../../ui/hud'
+import { civTipText, type Hud } from '../../ui/hud'
 import type { Opening } from '../opening'
 import type { PaceControl } from '../paceControl'
 import type { Milestones } from '../../ui/milestones'
@@ -32,6 +32,7 @@ import type { SelectionControl } from '../selectionControl'
 import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
 import type { LateStory } from '../lateStory'
+import type { CivLayer } from '../civLayer'
 
 export interface HudPhaseDeps {
   opening: Opening
@@ -63,6 +64,7 @@ export interface HudPhaseDeps {
   selector: SelectionControl
   closeUp: CloseUp
   flags: Pick<PageFlags, 'darkMatter' | 'quiet'>
+  civs: Pick<CivLayer, 'tally'>
 }
 
 export class HudPhase {
@@ -83,6 +85,7 @@ export class HudPhase {
     const rate = lagging && frame ? effective : pace.rate
     const showDarkMatter = flags.darkMatter
     const quietOn = flags.quiet
+    const civ = this.d.civs.tally()
     updateHud({
       at,
       stats: {
@@ -93,6 +96,8 @@ export class HudPhase {
         lifeWorlds: life.worlds,
         lifeIce: life.ice,
         lifeMinds: life.minds,
+        civCount: civ.live,
+        civTip: civTipText(civ.starfaring, civ.lights, civ.ended),
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
         time: frame ? worldSecondsOf(frame) : c.sceneState.time,

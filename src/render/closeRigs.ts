@@ -1,6 +1,6 @@
 import { CloseGlobe } from './closeGlobe'
 import { Framebuffer } from './framebuffer'
-import { C, PALETTE_RGB } from './palette'
+import { C, PALETTE_RGB, PALETTE_SIZE } from './palette'
 import { PortraitSurface } from './surfaceSlot'
 import { type PlanetSpec } from '../systems'
 import { heatStepOf, type PlanetLook } from '../surface/look'
@@ -51,7 +51,7 @@ export function meanPaletteMix(pixels: Uint8Array, width: number, cx: number, cy
   const mr = sr / n
   const mg = sg / n
   const mb = sb / n
-  const count = PALETTE_RGB.length / 3
+  const count = PALETTE_SIZE
   for (let a = 0; a < count; a++) {
     for (let b = a; b < count; b++) {
       const ar = PALETTE_RGB[a * 3]

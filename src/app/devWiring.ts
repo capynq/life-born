@@ -21,6 +21,7 @@ import type { PaceControl } from './paceControl'
 import type { DevPorts } from './ports'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
+import type { CivLayer } from './civLayer'
 
 export interface DevWiring {
   seed: number
@@ -41,6 +42,7 @@ export interface DevWiring {
   now: () => number
   finale: FinaleController
   pace: PaceControl
+  civs: CivLayer
 }
 
 /* The `window.__lifeborn` hooks of the dev build: ports onto the controllers for tests and probes. */
@@ -145,5 +147,5 @@ export function wireDevHooks(w: DevWiring): void {
       return hit.kind === 'body' ? { kind: `body:${pick.kind[hit.index]}`, starId: pick.id[hit.index], planet: null, moon: null } : { kind: hit.kind, starId: hit.starId, planet: hit.planetIndex, moon: hit.kind === 'moon' ? hit.moonIndex : null }
     },
   })
-  installCivHooks({ latest: () => client.latest, command: (command) => client.command(command) })
+  installCivHooks({ latest: () => client.latest, command: (command) => client.command(command), layer: w.civs })
 }

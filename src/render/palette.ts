@@ -1,3 +1,5 @@
+import { CIV_INK_HEX } from './civInk'
+
 export const C = {
   void: 0,
   abyss: 1,
@@ -104,11 +106,14 @@ export const PALETTE_HEX: readonly string[] = [
 
 export const PALETTE_SIZE = 49
 
-export const PALETTE_RGB = new Uint8Array(PALETTE_SIZE * 3)
-export const PALETTE_ABGR = new Uint32Array(PALETTE_SIZE)
+/* The art palette, then the civ inks (civInk.ts) from index PALETTE_SIZE: every pixel reader maps through these arrays, while colour searches stay within PALETTE_SIZE. */
+const ALL_HEX: readonly string[] = [...PALETTE_HEX, ...CIV_INK_HEX]
 
-for (let i = 0; i < PALETTE_SIZE; i++) {
-  const hex = PALETTE_HEX[i]
+export const PALETTE_RGB = new Uint8Array(ALL_HEX.length * 3)
+export const PALETTE_ABGR = new Uint32Array(ALL_HEX.length)
+
+for (let i = 0; i < ALL_HEX.length; i++) {
+  const hex = ALL_HEX[i]
   const r = parseInt(hex.slice(1, 3), 16)
   const g = parseInt(hex.slice(3, 5), 16)
   const b = parseInt(hex.slice(5, 7), 16)
