@@ -14,6 +14,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 - **Under-ice civilisations can leave their world after a slower leap** (owner, LB-9).
 - **Stranded civilisations still reach out with probes** (owner, LB-9, answering C2: a third of minds worlds sit on lonely outskirt stars with no light within reach). "We should bring some analog of self-replicating spacecraft, so civilizations anyway somewhen influence nearest worlds with their spacecraft, like self-replicating, and voyager-like, and this way we can show their impact at least, if they can't leave their own world." Probes mark worlds and can open contact; they never settle or bridge reach (design section 2.5b).
 - **The civilisation rhythm is approved for the sim** (owner, LB-9, judging the C2m map mock: seed 1 probes from about 40 min, a territory burst at about 49 min, seed 3 sparse to about 55 min). "Good, build it." C3 builds this tuning; the mock's look issues (probe rings like home rings, a hue shared by two civs, captions for off-screen civs) go to C4.
+- **Civ defaults confirmed** (owner, 2026-11-25 check, LB-9): keep the sim's spread over the mock's (live positions let a home on a plunging orbit meet its galaxy core; seed 3 settles 259 lights at 60 min, the replay 7 to 75); a self-replicating probe at another civ's light opens contact; two physics endings (the world destroyed before it leaves, the universe ending) may end a civ before its third turning point.
 
 ## 2026-11-24
 
