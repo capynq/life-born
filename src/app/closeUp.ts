@@ -407,9 +407,15 @@ export class CloseUp {
     const at = this.anchorOnScreen(ax, ay)
     camera.zoomAt(at.x, at.y, factor)
     this.d.flight.keepZoomPoint()
-    if (dropsLock(zoomBefore, camera.zoom, this.engaged())) {
+    if (dropsLock(zoomBefore, camera.zoom, this.engaged()) && !this.keepsBodyFollow()) {
       this.dropLock()
     }
+  }
+
+  /* The wheel never takes the follow off a selected planet or moon: leaving the close-up by the wheel keeps it on the body, and only Esc, Backspace or the parent step it out. */
+  private keepsBodyFollow(): boolean {
+    const body = this.d.selector.bodyOfSelection()
+    return this.heldBody === null && body !== null && body.planetIndex !== null && this.d.selection.followsBody
   }
 
   private grow(b: CloseBody, selected: CloseBody | null): void {

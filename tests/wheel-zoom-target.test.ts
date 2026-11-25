@@ -128,7 +128,7 @@ describe('the wheel zooms on the selected body', () => {
     expect(Math.abs(after.y - before.y)).toBeLessThan(1e-6)
   })
 
-  test('wheel-out from a close-up keeps the planet fixed on screen and drops the lock at Z0', () => {
+  test('wheel-out from a close-up keeps the planet fixed on screen and keeps the follow on it below Z0', () => {
     const r = rig(Z0 * 1.1, { follow: true, followBody: true })
     r.camera.maxZoom = 9000
     const before = r.screenOfPlanet()
@@ -137,6 +137,17 @@ describe('the wheel zooms on the selected body', () => {
     const after = r.screenOfPlanet()
     expect(Math.abs(after.x - before.x)).toBeLessThan(1e-6)
     expect(Math.abs(after.y - before.y)).toBeLessThan(1e-6)
+    expect(r.selection.followsBody).toBe(true)
+    expect(r.selection.following).toBe(true)
+    expect(r.closeUp.inLock()).toBe(false)
+    r.closeUp.zoomBy(10, 10, 0.8, null)
+    expect(r.selection.followsBody).toBe(true)
+  })
+
+  test('wheel-out from a followed star lock drops the lock below Z0 as before', () => {
+    const r = rig(Z0 * 1.1, { follow: true, followBody: true, chosen: STAR_BODY })
+    r.camera.maxZoom = 9000
+    r.closeUp.zoomBy(10, 10, 0.8, null)
     expect(r.selection.followsBody).toBe(false)
     expect(r.selection.following).toBe(true)
   })
