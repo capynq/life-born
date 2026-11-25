@@ -1,22 +1,16 @@
 import type { Region } from '../../engine/region'
-import { BIN_S } from '../../systems/bombardment'
 import { LIFE_CAUSE, nextRung, openLife, shiftMode, stepLadder, type LifeCause, type LifeSlot } from '../../systems/life'
 import type { PlanetSpec, PlanetState } from '../../systems/types'
-import type { SystemRecord } from '../planetSystems/types'
-import { isCandidate, modeNow, stateNow, worldOf, type HostFacts } from './facts'
+import { isCandidate, modeNow, modeWith, stateNow, worldOf, type HostFacts } from './facts'
 import { touchLife } from './stamp'
 import { changeTime } from './transition'
 import { LIFE_STRIDE } from './types'
 
 const scratch: LifeSlot[] = []
 
-/* Why a spell ended, from facts only: a tier 3 or 4 hit on the slot that LB-65's schedule folded since the last read, else the star (it brightened, swelled, dimmed, or gained a companion). A star-star merger is marked by its own hook. */
-function causeOf(record: SystemRecord, slot: number, from: number): LifeCause {
-  const hit = record.hit
-  if (hit !== undefined && hit > 0 && (hit & 7) === slot && Math.floor(hit / 16) - 1 >= Math.floor(from / BIN_S) - 1) {
-    return LIFE_CAUSE.impact
-  }
-  return LIFE_CAUSE.star
+/* Why a spell ended: a hit, when the impact traits changed since the worlds were last read (`seen`) and under the old traits the slot would still carry life; else the star (it brightened, swelled, dimmed, or gained a companion). A star-star merger is marked by its own hook. */
+function causeOf(facts: HostFacts, planet: PlanetSpec, seen: number): LifeCause {
+  return seen !== facts.traits && modeWith(facts, planet, seen) !== 0 ? LIFE_CAUSE.impact : LIFE_CAUSE.star
 }
 
 function announce(region: Region, facts: HostFacts, slot: number, from: number, to: number, mode: number, cause: LifeCause | null): void {
@@ -40,11 +34,11 @@ function climb(region: Region, facts: HostFacts, planet: PlanetSpec, state: Plan
   return stepped
 }
 
-/* Reads one host's worlds at `to`: each open ladder banks the time since the record's `lifeAt` in the mode it was on, the slot's mode is read at `to`, and a spell opens, ends or switches at the time it changed (changeTime), the ladder going on in the new mode from there. A slot that is no longer there loses its entry. The entry list stays in slot order and is replaced only when something changed; `lifeAt` moves to `to`. Reads out of order (a `to` before `lifeAt`) do nothing. */
-export function readHost(region: Region, facts: HostFacts, to: number): void {
+/* Reads one host's worlds at `to`: each open ladder banks the time since the record's `lifeAt` in the mode it was on, the slot's mode is read at `to`, and a spell opens, ends or switches at the time it changed (changeTime), the ladder going on in the new mode from there. A slot that is no longer there loses its entry. `seen` is the impact traits the worlds were last read with: a hook read passes the record's traits from before the bombard pass, the grid read the facts' own, and a spell that a flip ended is blamed on the hit (causeOf). The entry list stays in slot order and is replaced only when something changed; `lifeAt` moves to `to`. Reads out of order (a `to` before `lifeAt`) do nothing, and so does a read at `lifeAt` itself unless the traits flipped. */
+export function readHost(region: Region, facts: HostFacts, to: number, seen: number): void {
   const { record } = facts
   const from = record.lifeAt ?? record.bornAt ?? to - LIFE_STRIDE
-  if (to <= from) {
+  if (to < from || (to === from && seen === facts.traits)) {
     return
   }
   const life = record.life ?? []
@@ -85,7 +79,7 @@ export function readHost(region: Region, facts: HostFacts, to: number): void {
     } else if (entry.mode !== mode) {
       at = changeTime(facts, planet, mode, from, to, false)
       const before = climb(region, facts, planet, state, entry, from, at)
-      const cause = mode === 0 ? causeOf(record, planet.index, from) : LIFE_CAUSE.star
+      const cause = mode === 0 ? causeOf(facts, planet, seen) : LIFE_CAUSE.star
       const shifted = shiftMode(before, mode, at, cause)
       if (shifted.rung < before.rung) {
         announce(region, facts, planet.index, before.rung, shifted.rung, before.mode, cause)

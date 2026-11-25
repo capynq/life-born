@@ -37,9 +37,10 @@ function advance(region: Region, hostId: number, record: SystemRecord, toBin: nu
     cursor.bin = Math.max(cursor.bin, toBin)
   }
   record.bin = cursor.bin
-  if (cursor.traits !== (record.traits ?? 0)) {
+  const before = record.traits ?? 0
+  if (cursor.traits !== before) {
     record.traits = cursor.traits
-    noteTraits(region, hostId, record)
+    noteTraits(region, hostId, record, before)
   }
   return steps
 }

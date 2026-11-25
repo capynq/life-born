@@ -22,7 +22,7 @@ import { noWindHooks } from './mass-ledger'
 
 const STEPS = 9000
 const SETTLE_STEPS = 300
-const SEED2_DIGEST_AT_9000 = '0d96467ba538794f'
+const SEED2_DIGEST_AT_9000 = '818b817a208a4236'
 
 function regionWith(seed: number): Region {
   return new Region(seed, GAME_SIM)
@@ -121,12 +121,14 @@ describe('the life hooks on a planet record', () => {
     const { seed, planet } = seedWith(true)
     const region = regionWith(seed)
     const star = bornStar(region)
+    region.time = 5000
     const record = setLife(region, star, [entryOf(planet.index, 2, 4)])
+    record.lifeAt = 4990
     region.events.drain()
-    noteImpact(region, { hostId: star, record, planet, tier: 3, shower: false, bin: 7, traits: 0, live: true })
-    expect((recordOf(region, star) as SystemRecord).life?.[0]).toMatchObject({ rung: 4, tries: 0 })
+    noteImpact(region, { hostId: star, record, planet, tier: 3, shower: false, bin: 4990, traits: 0, live: true })
+    expect((recordOf(region, star) as SystemRecord).life?.[0]).toMatchObject({ mode: 2, rung: 4, tries: 0 })
     expect(drained(region)).toHaveLength(0)
-    noteImpact(region, { hostId: star, record: recordOf(region, star) as SystemRecord, planet, tier: 4, shower: false, bin: 7, traits: 0, live: true })
+    noteImpact(region, { hostId: star, record: recordOf(region, star) as SystemRecord, planet, tier: 4, shower: false, bin: 4990, traits: 0, live: true })
     const hit = (recordOf(region, star) as SystemRecord).life?.[0] as LifeSlot
     expect(hit.tries).toBe(1)
     expect(hit.rung === 0 || hit.rung === 1).toBe(true)

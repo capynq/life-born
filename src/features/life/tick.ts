@@ -49,7 +49,7 @@ export const lifeSystem: System = {
       }
       const facts = hostFacts(region, i, record)
       if (facts !== undefined) {
-        readHost(region, facts, now)
+        readHost(region, facts, now, facts.traits)
       }
     }
   },

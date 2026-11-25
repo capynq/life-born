@@ -10,7 +10,7 @@ const SEED = 1
 const SAVE_STEP = 23_400
 const RESUME_STEP = 25_200
 const TIMEOUT = 300_000
-const LIFE_DIGEST = '581e139a94a4ef16'
+const LIFE_DIGEST = '3a6704f240f5b7ce'
 
 interface Sticky {
   home: Record<number, number>

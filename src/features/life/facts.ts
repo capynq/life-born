@@ -97,6 +97,9 @@ export function stateNow(facts: HostFacts, planet: PlanetSpec): PlanetState | nu
 
 export const modeNow = (state: PlanetState | null): SlotMode => (state === null ? 0 : modeOfState(state))
 
+/* The slot's mode now under other impact traits. */
+export const modeWith = (facts: HostFacts, planet: PlanetSpec, traits: number): SlotMode => slotMode(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, traits)
+
 export function worldOf(facts: HostFacts, planet: PlanetSpec, state: PlanetState | null): LifeWorld {
   return lifeWorld(hazardRow(facts.seed, facts.record.sysId), planet, facts.born, state !== null && isLocked(state))
 }

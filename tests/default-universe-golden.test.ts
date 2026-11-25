@@ -9,8 +9,8 @@ const SHORT_STEPS = 9000
 const LONG_STEPS = 36000
 const DEFAULT_SEED1_GOLDEN = '426d430c2685b908'
 
-const DEFAULT_LIFE_DIGEST = '0d96467ba538794f'
-const LONG_LIFE_DIGEST = 'fb0376fc74fc0620'
+const DEFAULT_LIFE_DIGEST = '818b817a208a4236'
+const LONG_LIFE_DIGEST = '6e7cc45fe1b7a01b'
 
 function stateAfter(seed: number, steps: number): { hash: string; life: string } {
   const host = new SimHost({ seed, threads: 0 })

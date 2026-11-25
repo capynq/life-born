@@ -1,11 +1,11 @@
 import { ROGUE } from '../../config'
 import type { Region } from '../../engine/region'
 import { Kind } from '../../sim/bodies'
-import { lifeTierOf, effectivePlanet, type ImpactTier } from '../../systems/bombardment'
+import { lifeTierOf, type ImpactTier } from '../../systems/bombardment'
 import { engulfX } from '../../systems/engulf'
 import { mergerReset } from '../../systems/life'
-import { ageHost, habitabilityOf, hostTimeOf } from '../../systems/habitability'
 import type { PlanetSpec } from '../../systems/types'
+import { hostFacts, modeNow, stateNow } from '../life/facts'
 import { impactLife, traitsLife } from '../life/impact'
 import { touchLife } from '../life/stamp'
 import { isForming, neverFields } from './forming'
@@ -13,6 +13,13 @@ import { active, captureHost, isRogue, ledgerOf, planetsOf, setRecord } from './
 import { releaseAll } from './release'
 import { HOST_KINDS, NO_ROGUE, type HostState, type SystemRecord } from './types'
 import { birthFields } from './barren'
+
+/* The frame's life table is keyed by host id: a host that leaves the universe or hands its record to a remnant moves its rows at once. */
+function lifeMoves(region: Region, record: SystemRecord | undefined): void {
+  if ((record?.life?.length ?? 0) > 0) {
+    touchLife(region)
+  }
+}
 
 export function noteStarBorn(region: Region, id: number): void {
   const record: SystemRecord = { sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE, bornAt: region.time, life: [] }
@@ -29,6 +36,8 @@ export function noteStarStarMerger(
   if (!active(region)) {
     return
   }
+  lifeMoves(region, light.record)
+  lifeMoves(region, heavy.record)
   const starRemnant = remnantId !== null && remnantKind === Kind.Star
   if (starRemnant && heavy.record !== undefined) {
     setRecord(region, remnantId, { ...heavy.record, rogueIdx: NO_ROGUE, ...mergedLife(region, heavy, remnantId) })
@@ -61,6 +70,7 @@ export function noteStarDeath(region: Region, host: HostState, remnantId: number
     return
   }
   const { record } = host
+  lifeMoves(region, record)
   if (remnantKind !== Kind.WhiteDwarf) {
     const remnantMass = region.bodies.mass[region.bodies.indexOf(remnantId)]
     releaseAll(region, host, 'supernova', ROGUE.supernovaChance, null, { guard: remnantId, unbindMass: remnantMass })
@@ -78,6 +88,7 @@ export function noteRemnantExplosion(region: Region, host: HostState): void {
   if (!active(region) || host.record === undefined) {
     return
   }
+  lifeMoves(region, host.record)
   releaseAll(region, host, 'supernova', ROGUE.supernovaChance, null, { unbindMass: host.mass })
 }
 
@@ -95,6 +106,7 @@ export function noteAbsorption(region: Region, keep: number, victim: number): vo
     return
   }
   const host = captureHost(region, victim)
+  lifeMoves(region, host.record)
   if (bodies.kind[keep] === Kind.BlackHole) {
     releaseAll(region, host, 'swallowed', ROGUE.swallowChance, null, { guard: bodies.id[keep] })
   } else {
@@ -102,8 +114,8 @@ export function noteAbsorption(region: Region, keep: number, victim: number): vo
   }
 }
 
-export function noteTraits(region: Region, hostId: number, record: SystemRecord): void {
-  traitsLife(region, hostId, record)
+export function noteTraits(region: Region, hostId: number, record: SystemRecord, before: number): void {
+  traitsLife(region, hostId, record, before)
 }
 
 export interface ImpactHit {
@@ -117,7 +129,7 @@ export interface ImpactHit {
   live: boolean
 }
 
-/* The hook life reads (LB-7): every tier 3 or 4 hit on a formed world that is still there comes here once, base stream and showers alike, with `traits` as the world stood before the hit. It counts the hit, gives life the tier it should feel (an icy ocean world takes a tier 3 as nothing and a tier 4 as tier 3) and, for a live bin, emits `planetImpact` with that tier. Replayed bins of an old save are counted, not announced. */
+/* The hook life reads (LB-7): every tier 3 or 4 hit on a formed world that is still there comes here once, base stream and showers alike, with `traits` as the world stood before the hit. It counts the hit, gives life the tier it should feel from life's own reading of the world (an under-ice world, companion included, takes a tier 3 as nothing and a tier 4 as tier 3; LB-112) and, for a live bin, emits `planetImpact` with that tier. Replayed bins of an old save are counted, not announced. */
 export function noteImpact(region: Region, hit: ImpactHit): void {
   const ledger = ledgerOf(region)
   ledger.impacts = (ledger.impacts ?? 0) + 1
@@ -125,12 +137,9 @@ export function noteImpact(region: Region, hit: ImpactHit): void {
   ledger.showers = (ledger.showers ?? 0) + (hit.shower ? 1 : 0)
   const { bodies } = region
   const host = bodies.indexOf(hit.hostId)
-  let lifeTier: 0 | ImpactTier = hit.tier
-  if (host >= 0) {
-    const aged = ageHost(bodies.mass[host], null, hostTimeOf(bodies, host))
-    lifeTier = lifeTierOf(hit.tier, habitabilityOf(effectivePlanet(hit.planet, hit.traits), aged.mass).cls === 'icy-ocean')
-  }
-  impactLife(region, hit.hostId, hit.record, hit.planet, lifeTier, hit.bin, hit.traits)
+  const facts = host < 0 ? undefined : hostFacts(region, host, hit.record, hit.traits)
+  const lifeTier: 0 | ImpactTier = lifeTierOf(hit.tier, facts !== undefined && modeNow(stateNow(facts, hit.planet)) === 2)
+  impactLife(region, hit.hostId, hit.record, hit.planet, lifeTier, hit.bin, facts)
   if (!hit.live || host < 0) {
     return
   }

@@ -59,10 +59,10 @@ function collidableTable(region: Region): Uint8Array {
   return table
 }
 
-/* Two stars touch only within starContactScale of their radius sum, which is at most starHitScale (settled stars reach less), so star pairs farther apart than that leave the broadphase. */
+/* Two stars touch only within starContactScale of their radius sum, which is at most starHitScale times the larger of 1 and oldHitFactor (settled stars reach less at the default, more if a tuning run sets oldHitFactor above 1), so star pairs farther apart than that leave the broadphase. */
 function apartStars(bodies: Bodies, size: number): PairSkip {
   const { kind, x, y, radius } = bodies
-  const scale = ACCRETION.starHitScale
+  const scale = ACCRETION.starHitScale * Math.max(1, ACCRETION.oldHitFactor)
   return (i, j) => {
     if (kind[i] !== Kind.Star || kind[j] !== Kind.Star) {
       return false
