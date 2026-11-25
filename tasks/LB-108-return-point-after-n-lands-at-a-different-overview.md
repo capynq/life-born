@@ -21,3 +21,4 @@ Stepping out after N returns to the view the player left, or a deliberate overvi
 
 ## Notes
 - 2026-11-25 filed from the play-check (basics3); likely pre-existing (LB-102 did not touch N or ReturnPoint).
+- 2026-11-25 recheck (capture pack D/lb108.json on 4e80245): after N, Backspace x2 and Esc x2 the view ends at map zoom 0.02796 near the star (452, -8107), about 55 screen px from where the player started: a deliberate overview, so the original report is settled. Narrowed to what remains (reader p2): Backspace on the map after Esc dives back to the remembered zoom-400 pose of the wheel walk (returnPoint.rememberOnce, cameraControl about lines 422/436), so the wheel's 400 stop becomes 'home'.

@@ -2,14 +2,14 @@
 id: LB-110
 title: Galaxy card with More open reaches the viewport bottom
 kind: bug
-status: backlog
+status: done
 priority: P3
 size: S
 area: [ui]
 depends: []
 owner:
 created: 2026-11-25
-done:
+done: 2026-11-25 4e80245
 ---
 ## Why
 
@@ -21,3 +21,4 @@ A long card scrolls inside itself with a margin at the bottom, at 713 px and sma
 
 ## Notes
 - 2026-11-25 filed from the play-check: /Users/capynq/.claude/jobs/29385350/tmp/basics3/shots/s1-galaxy-click-collapsed.png (open state). Pre-existing in kind (before LB-105 all rows showed).
+- 2026-11-25 closed by evidence (capture pack D/lb110.json on 4e80245): galaxy card with More open at 713 px ends at 669 (44 px margin, no inner scroll needed); at 600 px it ends at 584 (16 px margin), scrollHeight 649 in 564, and the wheel scrolls it (scrollTop 0 to 85). Fixed along the way by the calm-cards and tooltip work.

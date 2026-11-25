@@ -25,6 +25,7 @@ _None._
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
+| [LB-117](LB-117-life-on-the-globe-from-the-first-step.md) | Life on the globe from the first step | P1 | M | life, render | - |
 | [LB-14](LB-14-galaxy-heart-fallback.md) | Galaxy card heart percentage falls back to another denominator | P2 | S | galaxies, ui | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-15](LB-15-select-body-follows-body.md) | selectBody with follow does not set followsBody after a galaxy | P2 | S | camera, selection | - |
 | [LB-16](LB-16-single-owner-follow-and-pose.md) | One owner for the follow flag and the camera pose | P2 | M | camera, code-health | - |
@@ -67,7 +68,6 @@ _None._
 | [LB-74](LB-74-hud-age-keeps-advancing-while-the-game-is-paused.md) | HUD age keeps advancing while the game is paused | P3 | S | ui | - |
 | [LB-79](LB-79-the-trace-s-largest-galaxy-pick-flips-between-near.md) | The trace's largest-galaxy pick flips between near-tied galaxies | P3 | S | tooling | - |
 | [LB-109](LB-109-seam-on-a-supermassive-hole-lens-at-max-zoom.md) | Seam on a supermassive hole lens at max zoom | P3 | S | render | - |
-| [LB-110](LB-110-galaxy-card-with-more-open-reaches-the-viewport-bo.md) | Galaxy card with More open reaches the viewport bottom | P3 | S | ui | - |
 | [LB-115](LB-115-life-leftovers-from-the-sim-review.md) | Life leftovers from the sim review | P3 | S | life | - |
 
 ## Ideas (7)
@@ -82,7 +82,7 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 58)
+## Done (last 25 of 59)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -98,6 +98,7 @@ _None._
 | [LB-106](LB-106-speed-lock-harness.md) | Short speed gates: lockstep from each arm's own marks | P1 | S | perf, tools | - |
 | [LB-107](LB-107-moon-wheel-out-jumps-at-z0-and-the-follow-glides-t.md) | Moon wheel-out jumps at Z0 and the follow glides to the star | P0 | S | camera | - |
 | [LB-5](LB-5-clock-machinery.md) | Clock: world time inside a step, scale set by focus | P1 | L | clock, sim, ui | [LB-29](LB-29-trade-scope-probe.md) |
+| [LB-110](LB-110-galaxy-card-with-more-open-reaches-the-viewport-bo.md) | Galaxy card with More open reaches the viewport bottom | P3 | S | ui | - |
 | [LB-105](LB-105-calm-cards.md) | Calm info cards: story first, stats behind More | P0 | M | ui | - |
 | [LB-104](LB-104-bright-background-star.md) | Bright star in the background of a system view | P1 | S | render | - |
 | [LB-65](LB-65-bombardment-and-planet-change.md) | Bombardment and planet change | P1 | L | planets, sim | [LB-64](LB-64-planets-form-in-real-time-with-a-system-history-st.md) |
@@ -110,7 +111,6 @@ _None._
 | [LB-92](LB-92-pacing-and-the-late-universe.md) | Pacing and the late universe | P2 | M | pacing, story | - |
 | [LB-90](LB-90-saves-and-options.md) | Saves and options | P2 | S | saves | - |
 | [LB-97](LB-97-camera-zooms-out-and-back-when-going-from-a-planet.md) | Camera zooms out and back when going from a planet to its star | P1 | M | camera | - |
-| [LB-57](LB-57-trace-lost-feed-coverage-when-the-log-moved-into-t.md) | Trace lost feed coverage when the log moved into the Codex | P2 | S | tools, ui | - |
 
 ## Dropped (1)
 
