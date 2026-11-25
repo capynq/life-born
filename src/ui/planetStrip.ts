@@ -175,6 +175,8 @@ export class PlanetStrip {
 
   hide(): void {
     this.node.hidden = true
+    this.history.hidden = true
+    setText(this.history, '')
     this.tooltip.hide()
   }
 

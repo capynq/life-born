@@ -37,9 +37,11 @@ interface SystemMemo {
   planets: number
   lum: number
   habitable: number
+  worlds: readonly number[]
 }
 
 const MEMO_LIMIT = 4096
+const NO_WORLDS: readonly number[] = []
 
 type FlaggedSource = GalaxySource & { flags?: ArrayLike<number> }
 
@@ -67,6 +69,11 @@ export class LiveMeasure {
   private readonly memo = new Map<number, SystemMemo>()
 
   constructor(private readonly worldSeed: number) {}
+
+  /* The habitable slots of a star as the last measure counted them into the galaxy's HABITABLE WORLDS: the same host set and the same predicate and instant, so a reading kept against these slots can never exceed that count. */
+  habitableSlotsOf(starId: number): readonly number[] {
+    return this.memo.get(starId)?.worlds ?? NO_WORLDS
+  }
 
   measure(source: GalaxySource, members: ReadonlySet<number>, out: LiveGalaxy): LiveGalaxy | null {
     out.present = 0
@@ -159,7 +166,8 @@ export class LiveMeasure {
       this.memo.clear()
     }
     const spec = cached !== undefined && cached.sysId === sysId ? cached.spec : systemOfStar(this.worldSeed, sysId)
-    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, forming, traits, planets: presentPlanets(spec.planets, mask, cut, forming).length, lum, habitable: summarizeSystem(effectiveSpec(spec, traits), host.mass, mask, cut, pair, forming).habitable }
+    const summary = summarizeSystem(effectiveSpec(spec, traits), host.mass, mask, cut, pair, forming)
+    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, forming, traits, planets: presentPlanets(spec.planets, mask, cut, forming).length, lum, habitable: summary.habitable, worlds: summary.worlds ?? NO_WORLDS }
     this.memo.set(starId, entry)
     return entry
   }

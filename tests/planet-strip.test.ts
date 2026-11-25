@@ -11,6 +11,7 @@ import {
   UpgradeSchedule,
 isPickable,
   refreshPaint,
+  PlanetStrip,
 } from '../src/ui/planetStrip'
 
 describe('slot count and wrapping', () => {
@@ -178,5 +179,30 @@ describe('portrait repaint on a temperature step', () => {
   test('a bucket-only change on a lost or forming slot paints nothing', () => {
     expect(refreshPaint(true, true, 'lost')).toBe('none')
     expect(refreshPaint(true, true, 'forming')).toBe('none')
+  })
+})
+
+describe('hiding the strip clears its history line', () => {
+  test('a system with no planets hides the history text that moved into the More box', () => {
+    const made: { className: string; hidden: boolean; textContent: string }[] = []
+    const stub = { createElement: () => ({ className: '', hidden: false, textContent: '', append: () => undefined }) }
+    const real = (globalThis as { document?: unknown }).document
+    ;(globalThis as { document?: unknown }).document = {
+      createElement: () => {
+        const node = stub.createElement()
+        made.push(node)
+        return node
+      },
+    }
+    try {
+      const strip = new PlanetStrip({ hide: () => undefined } as never, () => undefined)
+      strip.history.hidden = false
+      strip.history.textContent = 'an old system'
+      strip.setSystem({ planets: [], key: 1, starSeed: 1, states: [] } as never)
+      expect(strip.history.hidden).toBe(true)
+      expect(strip.history.textContent).toBe('')
+    } finally {
+      ;(globalThis as { document?: unknown }).document = real
+    }
   })
 })

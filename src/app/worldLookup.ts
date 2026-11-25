@@ -110,7 +110,7 @@ export class WorldLookup {
   readonly lifeRungOf = (hostId: number, planetIndex: number): number => this.d.life?.rungOf(hostId, planetIndex) ?? 0
 
   /* The worlds with life, those under ice and the minds among them, around a galaxy's stars. */
-  readonly lifeTallyOf = (members: ReadonlySet<number>): LifeTally => this.d.life?.tally(members) ?? { worlds: 0, ice: 0, minds: 0 }
+  readonly lifeTallyOf = (members: ReadonlySet<number> | null, slotsOf: (hostId: number) => readonly number[] | undefined): LifeTally => this.d.life?.tally(members, slotsOf) ?? { worlds: 0, ice: 0, minds: 0 }
 
   /* The word a world's life goes by ('' for none), for a tooltip. */
   readonly lifeWordOf = (hostId: number, planetIndex: number): string => lifeStory(this.d.life?.rowOf(hostId, planetIndex))

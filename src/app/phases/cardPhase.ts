@@ -208,7 +208,7 @@ export class CardPhase {
           galaxyLines.band = shown.band
         }
         galaxyLines.naming = naming.namingOfSubject({ kind: 'galaxy', uid: trackedGalaxy.uid })
-        const tally = lookup.lifeTallyOf(trackedGalaxy.members)
+        const tally = lookup.lifeTallyOf(trackedGalaxy.members, galaxyWatch.habitableSlotsOf)
         galaxyLines.life = lifeTallyLine(tally.worlds) || undefined
         galaxyLines.ice = lifeIceLine(tally.ice) || undefined
         galaxyLines.minds = lifeMindsLine(tally.minds) || undefined

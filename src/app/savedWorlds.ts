@@ -12,6 +12,7 @@ import type { WorldLookup } from './worldLookup'
 export const SAVED_WORLD_CHECK_MS = 250
 export const SAVED_WORLD_HOLD_MS = 3000
 export const SAVED_WORLD_GAP_MS = 60000
+export const SAVED_WORLD_LIFE_WAIT_MS = 15000
 
 export interface SavedWorldsDeps {
   book: Pick<SavedBook, 'rows'>
@@ -20,6 +21,8 @@ export interface SavedWorldsDeps {
   toasts: Pick<ToastSink, 'push'>
   restored?: readonly string[] | undefined
   lifeTold?: (sysId: number, planet: number, nowMs: number) => boolean
+  hasLife?: (hostId: number, planet: number) => boolean
+  lifeWaitMs?: number
   holdMs?: number
   gapMs?: number
 }
@@ -31,10 +34,19 @@ interface Watch {
   announcedAt: number
 }
 
-/* Saved planets and moons that leave the habitable zone, or come back, get one toast and one Story row (none when the life on a world was just told to end: that toast already says what happened). A change must hold for a while before it is told, and one world is told at most once per gap, because a class can flip back and forth at the zone edge. The keys of the worlds told as outside are saved, so a reload does not tell them again. */
+interface Pending {
+  text: ReturnType<typeof say>
+  where: FocusTarget
+  sysId: number
+  planet: number
+  dueAt: number
+}
+
+/* Saved planets and moons that leave the habitable zone, or come back, get one toast and one Story row. A world that has life holds its zone-exit toast until the sim's answer about that life is in (the sim reads a host every LIFE_STRIDE game-s, so a lifeFell can come well after the exit): if the life was told to end, that toast already says what happened and the zone toast is dropped; if no such event comes within SAVED_WORLD_LIFE_WAIT_MS, the zone toast is told. A world coming back into the zone is always told. A change must hold for a while before it is told, and one world is told at most once per gap, because a class can flip back and forth at the zone edge. The keys of the worlds told as outside are saved, so a reload does not tell them again. */
 export class SavedWorlds {
   private readonly watches = new Map<string, Watch>()
   private readonly outside: Set<string>
+  private readonly pending = new Map<string, Pending>()
   private nextAt = Number.NEGATIVE_INFINITY
   private readonly d: SavedWorldsDeps
 
@@ -53,6 +65,7 @@ export class SavedWorlds {
       return
     }
     this.nextAt = nowMs + SAVED_WORLD_CHECK_MS
+    this.settlePending(nowMs)
     const seen = new Set<string>()
     for (const ref of this.d.book.rows) {
       if (ref.kind === 'star') {
@@ -79,10 +92,20 @@ export class SavedWorlds {
       this.setOutside(key, !next)
       const name = moon === undefined ? planet.name : moon.name
       const text = next ? say('savedWorldBack', name) : say('savedWorldLeft', name, habitabilityLostNote(state, this.d.lookup.hostLightOf(frame, at)))
-      if (this.d.lifeTold?.(hostSystemId(frame, at), ref.planet, nowMs) === true) {
+      const where: FocusTarget = { subject: { kind: 'planet', id: ref.id, sysId: ref.id, planetIndex: ref.planet }, x: frame.x[at], y: frame.y[at], time: frame.time }
+      const sysId = hostSystemId(frame, at)
+      const held = this.pending.delete(key)
+      if (next) {
+        if (!held) {
+          this.tell(text, where)
+        }
+      } else if (this.d.lifeTold?.(sysId, ref.planet, nowMs) === true) {
         continue
+      } else if (this.d.lifeTold !== undefined && (this.d.hasLife === undefined || this.d.hasLife(ref.id, ref.planet))) {
+        this.pending.set(key, { text, where, sysId, planet: ref.planet, dueAt: nowMs + (this.d.lifeWaitMs ?? SAVED_WORLD_LIFE_WAIT_MS) })
+      } else {
+        this.tell(text, where)
       }
-      this.tell(text, { subject: { kind: 'planet', id: ref.id, sysId: ref.id, planetIndex: ref.planet }, x: frame.x[at], y: frame.y[at], time: frame.time })
     }
     for (const key of this.watches.keys()) {
       if (!seen.has(key)) {
@@ -90,6 +113,17 @@ export class SavedWorlds {
       }
     }
     this.forgetUnsaved()
+  }
+
+  private settlePending(nowMs: number): void {
+    for (const [key, held] of this.pending) {
+      if (this.d.lifeTold?.(held.sysId, held.planet, nowMs) === true) {
+        this.pending.delete(key)
+      } else if (nowMs >= held.dueAt) {
+        this.pending.delete(key)
+        this.tell(held.text, held.where)
+      }
+    }
   }
 
   private forgetUnsaved(): void {

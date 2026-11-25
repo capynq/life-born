@@ -22,6 +22,7 @@ import type { SpeedControl, SpeedLag } from '../../ui/speed'
 import type { TitleCard } from '../../ui/titleCard'
 import type { SimClient } from '../../worker/client'
 import type { GalaxyWatch } from '../galaxies'
+import type { LifeTally } from '../lifeBook'
 import type { LifeWatch } from '../lifeWatch'
 import type { CrumbPort } from '../ports'
 import type { CloseUp } from '../closeUp'
@@ -63,6 +64,7 @@ export interface HudPhaseDeps {
 
 export class HudPhase {
   private readonly d: HudPhaseDeps
+  private readonly lifeScratch: LifeTally = { worlds: 0, ice: 0, minds: 0 }
 
   constructor(deps: HudPhaseDeps) {
     this.d = deps
@@ -72,6 +74,7 @@ export class HudPhase {
     const { client, hud, controls, codex, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory, opening } = this.d
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
     const established = galaxies.list.filter((g) => g.established !== false).length
+    const life = this.d.lifeWatch.book.tally(null, (id) => habitability.get(id)?.worlds, this.lifeScratch)
     const showDarkMatter = flags.darkMatter
     const quietOn = flags.quiet
     updateHud({
@@ -81,9 +84,9 @@ export class HudPhase {
         moonCount,
         rogueCount,
         habitableCount: habitability.habitableTotal,
-        lifeWorlds: this.d.lifeWatch.book.totals.worlds,
-        lifeIce: this.d.lifeWatch.book.totals.ice,
-        lifeMinds: this.d.lifeWatch.book.totals.minds,
+        lifeWorlds: life.worlds,
+        lifeIce: life.ice,
+        lifeMinds: life.minds,
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
         time: c.sceneState.time,

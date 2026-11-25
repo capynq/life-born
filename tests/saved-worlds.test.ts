@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { SavedBook } from '../src/app/savedBodies'
-import { SAVED_WORLD_CHECK_MS, SAVED_WORLD_GAP_MS, SAVED_WORLD_HOLD_MS, SavedWorlds } from '../src/app/savedWorlds'
+import { SAVED_WORLD_CHECK_MS, SAVED_WORLD_GAP_MS, SAVED_WORLD_HOLD_MS, SAVED_WORLD_LIFE_WAIT_MS, SavedWorlds } from '../src/app/savedWorlds'
 import { Kind } from '../src/sim/bodies'
 import type { PlanetSpec, PlanetState } from '../src/systems/types'
 import type { FeedDraft } from '../src/ui/feedTypes'
@@ -13,7 +13,7 @@ const MILD: PlanetState = { aAU: 1, tempK: 288, cls: 'temperate', inHabitableZon
 const HOT: PlanetState = { aAU: 0.8, tempK: 330, cls: 'desert', inHabitableZone: false }
 const STEP = SAVED_WORLD_CHECK_MS
 
-function rig(restored?: string[], lifeTold?: () => boolean) {
+function rig(restored?: string[], lifeTold?: () => boolean, hasLife?: () => boolean) {
   const toasts: Message[] = []
   const rows: FeedDraft[] = []
   const book = new SavedBook(() => [])
@@ -33,6 +33,7 @@ function rig(restored?: string[], lifeTold?: () => boolean) {
     toasts: { push: (messages) => toasts.push(...messages) },
     restored,
     ...(lifeTold === undefined ? {} : { lifeTold }),
+    ...(hasLife === undefined ? {} : { hasLife }),
   })
   const run = (from: number, to: number): void => {
     for (let at = from; at <= to; at += STEP) {
@@ -60,6 +61,50 @@ describe('saved worlds that leave the habitable zone', () => {
     run(2000 + STEP, 2000 + SAVED_WORLD_HOLD_MS + 2000)
     expect(toasts).toEqual([])
     expect(rows).toEqual([])
+  })
+
+  test('a world with life holds its zone toast for the sim answer: a life that ends later drops it', () => {
+    const state = { told: false }
+    const { toasts, rows, live, run } = rig(undefined, () => state.told)
+    run(0, 2000)
+    live.state = HOT
+    run(2000 + STEP, 2000 + SAVED_WORLD_HOLD_MS + 2000)
+    expect(toasts).toEqual([])
+    state.told = true
+    run(2000 + SAVED_WORLD_HOLD_MS + 2000, 2000 + SAVED_WORLD_HOLD_MS + SAVED_WORLD_LIFE_WAIT_MS + 5000)
+    expect(toasts).toEqual([])
+    expect(rows).toEqual([])
+  })
+
+  test('with no life event inside the wait, the held zone toast is told once', () => {
+    const { toasts, rows, live, run } = rig(undefined, () => false)
+    run(0, 2000)
+    live.state = HOT
+    run(2000 + STEP, 2000 + SAVED_WORLD_HOLD_MS + SAVED_WORLD_LIFE_WAIT_MS - 1000)
+    expect(toasts).toEqual([])
+    run(2000 + SAVED_WORLD_HOLD_MS + SAVED_WORLD_LIFE_WAIT_MS - 1000, 2000 + SAVED_WORLD_HOLD_MS + SAVED_WORLD_LIFE_WAIT_MS + 2000)
+    expect(toasts.map((t) => t.text)).toEqual(['Aurelia f left the habitable zone · its star brightened'])
+    expect(rows).toHaveLength(1)
+  })
+
+  test('a world without life is told at once, whatever the life watch says', () => {
+    const { toasts, live, run } = rig(undefined, () => false, () => false)
+    run(0, 2000)
+    live.state = HOT
+    run(2000 + STEP, 2000 + SAVED_WORLD_HOLD_MS + 1000)
+    expect(toasts.map((t) => t.text)).toEqual(['Aurelia f left the habitable zone · its star brightened'])
+  })
+
+  test('coming back into the zone is told even when the life on it was just told to end', () => {
+    const { toasts, live, run } = rig(undefined, () => true)
+    run(0, 2000)
+    live.state = HOT
+    run(2000 + STEP, 2000 + SAVED_WORLD_HOLD_MS + 1000)
+    expect(toasts).toEqual([])
+    live.state = MILD
+    const back = 2000 + SAVED_WORLD_GAP_MS + SAVED_WORLD_HOLD_MS
+    run(back, back + SAVED_WORLD_HOLD_MS + 1000)
+    expect(toasts.map((t) => t.text)).toEqual(['Aurelia f is back in the habitable zone'])
   })
 
   test('a flicker shorter than the hold is not told', () => {

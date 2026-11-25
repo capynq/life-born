@@ -19,17 +19,12 @@ export class LifeBook {
   private rows = new Map<number, LifeRow>()
   private alive: LifeRow[] = []
   private readonly losses = new Map<number, LifeLoss>()
-  private readonly total: LifeTally = { worlds: 0, ice: 0, minds: 0 }
   private nextAt = Number.NEGATIVE_INFINITY
   private stamp = 0
 
   /* Bumps whenever the rows were read again; a reader may cache its answer against it. */
   get version(): number {
     return this.stamp
-  }
-
-  get totals(): LifeTally {
-    return this.total
   }
 
   get aliveRows(): readonly LifeRow[] {
@@ -55,29 +50,18 @@ export class LifeBook {
     const before = this.rows
     const rows = new Map<number, LifeRow>()
     const alive: LifeRow[] = []
-    let minds = 0
-    let ice = 0
     for (const row of list) {
       const key = keyOf(row.hostId, row.slot)
       rows.set(key, row)
       if (row.rung >= 1) {
         alive.push(row)
         this.losses.delete(key)
-        if (row.mode === UNDER_ICE) {
-          ice++
-        }
-        if (row.rung === 7) {
-          minds++
-        }
       } else if (row.mode !== 0 && before.get(key)?.mode === 0) {
         this.losses.delete(key)
       }
     }
     this.rows = rows
     this.alive = alive
-    this.total.worlds = alive.length
-    this.total.ice = ice
-    this.total.minds = minds
     this.stamp++
   }
 
@@ -102,20 +86,23 @@ export class LifeBook {
     this.losses.delete(keyOf(hostId, slot))
   }
 
-  /* The worlds with life, those under ice and the minds among them, around the hosts in `members` (a galaxy's body ids). */
-  tally(members: ReadonlySet<number>, out: LifeTally = { worlds: 0, ice: 0, minds: 0 }): LifeTally {
+  /* The worlds with life, those under ice and the minds among them, around the hosts in `members` (a galaxy's body ids; null for every host). A world with surface life counts only while the page's own habitability reading still lists its slot (`slotsOf`, the same reading behind the HABITABLE count it sits next to): the sim reads a host every few game-seconds, so a row can still show a spell that the page's reading has already ended, and the surface count can then never exceed the habitable count. */
+  tally(members: ReadonlySet<number> | null, slotsOf: (hostId: number) => readonly number[] | undefined, out: LifeTally = { worlds: 0, ice: 0, minds: 0 }): LifeTally {
     out.worlds = 0
     out.ice = 0
     out.minds = 0
     for (const row of this.alive) {
-      if (members.has(row.hostId)) {
-        out.worlds++
-        if (row.mode === UNDER_ICE) {
-          out.ice++
-        }
-        if (row.rung === 7) {
-          out.minds++
-        }
+      if (members !== null && !members.has(row.hostId)) {
+        continue
+      }
+      if (row.mode === UNDER_ICE) {
+        out.ice++
+      } else if (slotsOf(row.hostId)?.includes(row.slot) !== true) {
+        continue
+      }
+      out.worlds++
+      if (row.rung === 7) {
+        out.minds++
       }
     }
     return out

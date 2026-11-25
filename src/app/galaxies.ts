@@ -97,6 +97,8 @@ export class GalaxyWatch {
     this.firsts = new GalaxyFirstToasts(deps.storage, deps.universe)
   }
 
+  habitableSlotsOf = (starId: number): readonly number[] => this.measure.habitableSlotsOf(starId)
+
   get sel(): GalaxySel | null {
     return this.selection
   }

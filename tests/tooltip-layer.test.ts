@@ -55,7 +55,10 @@ class StubNode {
   parentElement: StubParent | null = null
   readonly dataset: Record<string, string | undefined> = {}
   readonly style: Record<string, string> = {}
-  readonly offsetWidth = 120
+  get offsetWidth(): number {
+    return 120
+  }
+
   readonly offsetHeight = 20
 }
 
@@ -239,5 +242,33 @@ describe('one tooltip at a time', () => {
     button.fire('pointerenter')
     refreshElementTip(layer, other as unknown as HTMLElement)
     expect(node.textContent).toBe('Pause - Space')
+  })
+})
+
+class ShrinkNode extends StubNode {
+  override get offsetWidth(): number {
+    return Number.parseFloat(this.style.left ?? '0') > VIEW.width / 2 ? 60 : 200
+  }
+}
+
+describe('a tip is measured before it is moved, so its width does not shrink with its position', () => {
+  test('a point tip near the right edge is clamped by its full width', () => {
+    const node = new ShrinkNode()
+    node.style.left = '1200px'
+    const layer = new TipLayer(node as unknown as HTMLDivElement, () => VIEW)
+    new BodyTooltip(layer).show('A long planet tip', VIEW.width - 300, 300)
+    expect(Number.parseFloat(node.style.left)).toBeLessThanOrEqual(VIEW.width - 200 - TOOLTIP_EDGE_PX)
+  })
+
+  test('an element tip near the right edge is clamped by its full width', () => {
+    const node = new ShrinkNode()
+    node.style.left = '1200px'
+    const layer = new TipLayer(node as unknown as HTMLDivElement, () => VIEW)
+    const button = new StubElement()
+    button.box = { left: VIEW.width - 40, top: 760, width: 28, height: 28 }
+    button.dataset.tip = 'A long control tip'
+    attachElementTip(layer, button as unknown as HTMLElement)
+    button.fire('pointerenter')
+    expect(Number.parseFloat(node.style.left)).toBeLessThanOrEqual(VIEW.width - 200 - TOOLTIP_EDGE_PX)
   })
 })

@@ -12,6 +12,11 @@ import type { FeedDraft, PinKey } from '../src/ui/feedTypes'
 import type { Message } from '../src/ui/messages'
 import type { FrameData } from '../src/worker/protocol'
 import { Kind } from '../src/sim/bodies'
+import { emptyLive, LiveMeasure } from '../src/galaxies/measure'
+import { systemOfStar } from '../src/systems'
+import { GAME_MASS_PER_SUN } from '../src/systems/star'
+import { allocateFrame } from '../src/worker/frameData'
+import type { LifeRow } from '../src/features/life/frame'
 
 function rowsOf(...rows: { host: number; slot: number; mode: number; rung: number; cause?: number; since?: number; endedAt?: number }[]): Float64Array {
   const out = new Float64Array(rows.length * LIFE_COLUMNS)
@@ -79,11 +84,12 @@ describe('the life book', () => {
     expect(book.rungOf(5, 3)).toBe(1)
     expect(book.rungOf(9, 0)).toBe(0)
     expect(book.rungOf(77, 0)).toBe(0)
-    expect(book.totals).toEqual({ worlds: 2, ice: 0, minds: 1 })
-    expect(book.tally(new Set([5]))).toEqual({ worlds: 2, ice: 0, minds: 1 })
-    expect(book.tally(new Set([9]))).toEqual({ worlds: 0, ice: 0, minds: 0 })
+    const habitable = (hostId: number): readonly number[] | undefined => (hostId === 5 ? [2, 3] : undefined)
+    expect(book.tally(null, habitable)).toEqual({ worlds: 2, ice: 0, minds: 1 })
+    expect(book.tally(new Set([5]), habitable)).toEqual({ worlds: 2, ice: 0, minds: 1 })
+    expect(book.tally(new Set([9]), habitable)).toEqual({ worlds: 0, ice: 0, minds: 0 })
     book.load([{ hostId: 5, slot: 2, mode: 2, rung: 4, cause: 0, since: 0, endedAt: -1 }, { hostId: 5, slot: 3, mode: 1, rung: 0, cause: 0, since: 0, endedAt: -1 }])
-    expect(book.tally(new Set([5]))).toEqual({ worlds: 1, ice: 1, minds: 0 })
+    expect(book.tally(new Set([5]), habitable)).toEqual({ worlds: 1, ice: 1, minds: 0 })
   })
 
   test('it reads at most once per interval, and at once after an event asks for it', () => {
@@ -237,5 +243,49 @@ describe('the firsts and the saved-world toasts', () => {
     watch.noteEvent(event('lifeFell', 4, 0, LIFE_CAUSE.impact), 10)
     watch.observe(frameOf(rowsOf({ host: 7, slot: 2, mode: 1, rung: 0 })), 20)
     expect(life.lossOf(7, 2)).toEqual({ cause: LIFE_CAUSE.impact, time: 1000 })
+  })
+})
+
+describe('surface life never exceeds the habitable worlds it sits next to', () => {
+  const SEED = 4
+
+  function starsFrame(count: number): { frame: FrameData; ids: number[] } {
+    const frame = allocateFrame(count + 1)
+    const ids: number[] = []
+    let sys = 1
+    for (let i = 0; i < count; i++) {
+      while (systemOfStar(SEED, sys).planets.length === 0) {
+        sys++
+      }
+      frame.id[i] = 1000 + i
+      frame.kind[i] = Kind.Star
+      frame.mass[i] = GAME_MASS_PER_SUN * (0.8 + 0.05 * (i % 6))
+      frame.sysId[i] = sys++
+      frame.age[i] = 5
+      ids.push(frame.id[i])
+    }
+    frame.count = count
+    return { frame, ids }
+  }
+
+  test('a stale row on a world that has left the zone is not counted, and the counts keep the invariant', () => {
+    const { frame, ids } = starsFrame(60)
+    const members = new Set(ids)
+    const measure = new LiveMeasure(SEED)
+    const live = measure.measure(frame as never, members, emptyLive())
+    const book = new LifeBook()
+    const rows: LifeRow[] = []
+    for (let i = 0; i < ids.length; i++) {
+      for (let slot = 0; slot < 8; slot++) {
+        rows.push({ hostId: ids[i], slot, mode: 1, rung: 1 + ((i + slot) % 7), cause: 0, since: 0, endedAt: -1 })
+      }
+    }
+    book.load(rows)
+    const tally = book.tally(members, (id) => measure.habitableSlotsOf(id))
+    const habitable = live?.habitable ?? 0
+    expect(habitable).toBeGreaterThan(0)
+    expect(rows.length).toBeGreaterThan(habitable)
+    expect(tally.worlds - tally.ice).toBeLessThanOrEqual(habitable)
+    expect(tally.worlds).toBe(habitable)
   })
 })

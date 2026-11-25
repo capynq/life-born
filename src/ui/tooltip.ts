@@ -114,8 +114,9 @@ export class TipLayer {
   private placePoint(cssX: number, cssY: number): void {
     const view = this.viewport()
     const flip = pointFlips(cssX, view.width)
-    const width = this.node.offsetWidth || 0
     this.node.dataset.anchor = 'point'
+    setStyle(this.node, 'left', '0px')
+    const width = this.node.offsetWidth || 0
     setStyle(this.node, 'top', `${cssY + TOOLTIP_OFFSET_PX}px`)
     if (width > 0) {
       const start = flip ? cssX - TOOLTIP_OFFSET_PX - width : cssX + TOOLTIP_OFFSET_PX
@@ -128,6 +129,7 @@ export class TipLayer {
   }
 
   private placeAbove(box: Box): void {
+    setStyle(this.node, 'left', '0px')
     const size = { width: this.node.offsetWidth, height: this.node.offsetHeight }
     const at = anchorPlacement(box, size, this.viewport())
     this.node.dataset.anchor = 'element'
