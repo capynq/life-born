@@ -141,13 +141,25 @@ export function worldDraft(planetName: string, sysId: number, planetIndex: numbe
   }
 }
 
-/* A named central merge repeats by its galaxies and text, whichever holes merged: the first one is pinned, the rest collapse into a counted row. */
+const FOLD_PREFIX = 'fold|'
+
+/* Rows that name no body, so the same words from any body are one repeat: a white dwarf supernova and a rogue planet swallowed. */
+const NAMELESS_TEXTS: ReadonlySet<string> = new Set([say('typeIa').text, say('rogueSwallowed', 'star').text, say('rogueSwallowed', 'black hole').text])
+
+export function folds(key: string): boolean {
+  return key.startsWith(FOLD_PREFIX)
+}
+
+/* A named central merge repeats by its galaxies and text, whichever holes merged: the first one is pinned, the rest collapse into a counted row. A nameless row repeats by its text alone. */
 export function repeatKeyOf(draft: FeedDraft): string | undefined {
   if (draft.pin === 'centralMerge' && draft.namesLater === undefined) {
     return `central|${draft.text}`
   }
   const plain = draft.pin === undefined && draft.adopted === undefined && draft.burst === undefined && draft.group === undefined && draft.tidalGalaxy === undefined
-  return plain ? `${draft.subject.kind}:${draft.subject.id}|${draft.text}` : undefined
+  if (!plain) {
+    return undefined
+  }
+  return NAMELESS_TEXTS.has(draft.text) ? `${FOLD_PREFIX}${draft.text}` : `${draft.subject.kind}:${draft.subject.id}|${draft.text}`
 }
 
 export function countsForBadge(e: FeedEntry): boolean {

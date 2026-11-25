@@ -86,7 +86,7 @@ export class LifeBook {
     this.losses.delete(keyOf(hostId, slot))
   }
 
-  /* The worlds with life, those under ice and the minds among them, around the hosts in `members` (a galaxy's body ids; null for every host). A world with surface life counts only while the page's own habitability reading still lists its slot (`slotsOf`, the same reading behind the HABITABLE count it sits next to): the sim reads a host every few game-seconds, so a row can still show a spell that the page's reading has already ended, and the surface count can then never exceed the habitable count. */
+  /* The worlds with surface life, the worlds with life under ice (outside the habitable zone, so counted apart) and the minds on either, around the hosts in `members` (a galaxy's body ids; null for every host). A world with surface life counts only while the page's own habitability reading still lists its slot (`slotsOf`, the same reading behind the HABITABLE count it sits next to): the sim reads a host every few game-seconds, so a row can still show a spell that the page's reading has already ended, and the surface count can then never exceed the habitable count. */
   tally(members: ReadonlySet<number> | null, slotsOf: (hostId: number) => readonly number[] | undefined, out: LifeTally = { worlds: 0, ice: 0, minds: 0 }): LifeTally {
     out.worlds = 0
     out.ice = 0
@@ -97,10 +97,11 @@ export class LifeBook {
       }
       if (row.mode === UNDER_ICE) {
         out.ice++
-      } else if (slotsOf(row.hostId)?.includes(row.slot) !== true) {
+      } else if (slotsOf(row.hostId)?.includes(row.slot) === true) {
+        out.worlds++
+      } else {
         continue
       }
-      out.worlds++
       if (row.rung === 7) {
         out.minds++
       }

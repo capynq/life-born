@@ -84,10 +84,12 @@ export class CosmicCalendar {
   private readonly lateRow: HTMLDivElement
   private readonly lateMark: HTMLSpanElement
   private readonly note: HTMLSpanElement
+  private readonly list: HTMLDivElement
   private readonly ticks = new Map<number, HTMLButtonElement>()
   private readonly current = new Map<number, FeedEntry>()
   private open = false
   private dirty = true
+  private listSignature = ''
   private nextAt = Number.NEGATIVE_INFINITY
 
   constructor(
@@ -110,7 +112,8 @@ export class CosmicCalendar {
     const labels = element('div', 'calendar-labels')
     this.nowLabel = element('span', 'calendar-now')
     labels.append(element('span', undefined, 'BIG BANG'), this.nowLabel)
-    this.node.append(head, this.track, this.lateRow, labels)
+    this.list = element('div', 'calendar-list')
+    this.node.append(head, this.track, this.lateRow, labels, this.list)
     parent.append(this.node)
   }
 
@@ -142,6 +145,7 @@ export class CosmicCalendar {
     const nowAge = clock.epochTime
     setText(this.nowLabel, `NOW · ${formatYearsShort(yearsOf(nowAge))}`)
     const live = new Set<number>()
+    const named: { id: number; age: number; tip: string; life: boolean }[] = []
     for (const entry of pinnedFirsts(entries)) {
       live.add(entry.id)
       this.current.set(entry.id, entry)
@@ -153,6 +157,7 @@ export class CosmicCalendar {
       const age = ageAt(entry.time, clock)
       node.style.left = `${tickFraction(age, nowAge) * 100}%`
       const tip = tickTip(entry, nameOf(entry), age)
+      named.push({ id: entry.id, age, tip, life: entry.pin === 'firstLife' || entry.pin === 'firstMinds' })
       if (node.dataset.tip !== tip) {
         node.dataset.tip = tip
         node.setAttribute('aria-label', tip)
@@ -167,6 +172,29 @@ export class CosmicCalendar {
       }
     }
     this.placeLateMark(entries, clock, nowAge)
+    this.renderList(named.sort((a, b) => Number(b.life) - Number(a.life) || a.age - b.age))
+  }
+
+  /* The ticks by name, the firsts of life and of minds on top in the accent colour and the rest oldest first: the axis alone cannot say which tick is which without hovering each one. */
+  private renderList(rows: readonly { id: number; tip: string; life: boolean }[]): void {
+    const signature = rows.map((row) => `${row.id}|${row.tip}`).join(',')
+    if (signature === this.listSignature) {
+      return
+    }
+    this.listSignature = signature
+    this.list.replaceChildren(
+      ...rows.map((row) => {
+        const item = element('button', row.life ? 'calendar-row is-life' : 'calendar-row', row.tip)
+        item.type = 'button'
+        item.addEventListener('click', () => {
+          const entry = this.current.get(row.id)
+          if (entry !== undefined) {
+            this.onPick(entry)
+          }
+        })
+        return item
+      }),
+    )
   }
 
   private placeLateMark(entries: readonly FeedEntry[], clock: CosmicClock, nowAge: number): void {

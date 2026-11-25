@@ -77,7 +77,7 @@ export function selfCardLine(kind: number, spin: Rotation, feed: number, jet: bo
     case Kind.NeutronStar:
       return `SPIN ${neutronSpinText(spin.periodS).toUpperCase()} · ${spin.pulsar ? 'BEAMING' : 'NO LONGER BEAMING'}`
     case Kind.BlackHole:
-      return `FEEDING ${feedingText(feed, jet).toUpperCase()}`
+      return Math.abs(feed) < FLOW_FROM ? 'QUIET · NOT FEEDING' : `FEEDING ${feedingText(feed, jet).toUpperCase()}`
     default:
       return undefined
   }

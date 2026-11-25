@@ -210,7 +210,7 @@ export class InfoCard {
     this.hideStrip()
     this.setMode('galaxy', 'star')
     this.showTitle(lines.title, lines.naming)
-    const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age, lines.stars, lines.life, lines.ice, lines.minds]
+    const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age, lines.stars, lines.ice, lines.minds]
     this.dom.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
     })

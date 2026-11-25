@@ -53,7 +53,7 @@ export function holeSuns(gameMass: number): number {
   return HOLE_MIN_SUNS + WD_SLOPE * Math.max(0, gameMass - GALAXY_A.nsLimit)
 }
 
-/* A body's mass in labelled suns, by kind. Kinds with no solar reading (dust, planets) are not asked. */
+/* A body's mass in labelled suns, by kind. Planets have no solar reading and are not asked; a gas cloud reads on the star scale, so a cloud of the lightest stars' mass reads a fraction of a sun. */
 export function massSuns(kind: number, gameMass: number): number {
   switch (kind) {
     case Kind.WhiteDwarf:

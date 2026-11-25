@@ -67,6 +67,7 @@ describe('card lines', () => {
     expect(feedingText(0.001, false)).toBe('a trickle')
     expect(feedingText(1, false)).toBe('at its limit')
     expect(selfCardLine(Kind.BlackHole, { omega: 0, periodS: 0, pulsar: false }, 0.03, false)).toBe('FEEDING 3% OF ITS LIMIT')
+    expect(selfCardLine(Kind.BlackHole, { omega: 0, periodS: 0, pulsar: false }, 0, false)).toBe('QUIET · NOT FEEDING')
     expect(selfCardLine(Kind.Planet, { omega: 0, periodS: 1, pulsar: false }, 0, false)).toBeUndefined()
   })
 })

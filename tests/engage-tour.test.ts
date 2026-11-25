@@ -179,7 +179,8 @@ describe('card wording says what things are', () => {
     expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 24 }).mass).toBe('MASS 1.4 SUN · 2.6 SUN WHEN A STAR')
     expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('MASS 1.4 SUN')
     expect(cardLines(Kind.NeutronStar, 24).mass).toBe('MASS 2.2 SUN')
-    expect(cardLines(Kind.Dust, 2).mass).toBe('MASS 2.0')
+    expect(cardLines(Kind.Dust, 2).mass).toBe('MASS 0.17 SUN')
+    expect(cardLines(Kind.Dust, 0.26).mass).toBe('MASS 0.02 SUN')
   })
 
   test('galaxy member counts are singular for one and plural otherwise', () => {

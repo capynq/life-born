@@ -50,7 +50,6 @@ export interface GalaxyCardLines {
   history?: GalaxyHistory
   metals?: MetalBands
   band?: string
-  life?: string
   ice?: string
   minds?: string
 }

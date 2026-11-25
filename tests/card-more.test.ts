@@ -21,7 +21,7 @@ describe('the card split into story and More', () => {
   })
 
   test('a galaxy shows the short star count, the band and the latest three history rows', () => {
-    expect(shownRows('galaxy', false)).toEqual(['gtype', 'stars', 'habitable', 'life', 'ice', 'minds', 'band', 'history'])
+    expect(shownRows('galaxy', false)).toEqual(['gtype', 'stars', 'habitable', 'ice', 'minds', 'band', 'history'])
     expect(shownRows('galaxy', true)).toContain('metalStrip')
     expect(shownRows('galaxy', true)).toContain('historyMore')
   })

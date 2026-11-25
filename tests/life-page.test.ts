@@ -1,12 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { LifeBook, LIFE_INGEST_MS } from '../src/app/lifeBook'
-import { LifeWatch, LIFE_TOLD_MS } from '../src/app/lifeWatch'
+import { LifeWatch, LIFE_BACKFILL_MS, LIFE_TOLD_MS } from '../src/app/lifeWatch'
 import { SavedBook } from '../src/app/savedBodies'
 import { LIFE_COLUMNS } from '../src/features/life/frame'
 import { LIFE_CAUSE } from '../src/systems/life'
 import { BIOME, generateClimate, generateSurface, samplePlanet, type Climate } from '../src/surface'
 import { GATE_BARE, GATE_FULL, GATE_NONE, GATE_PALE, lifeGateOf } from '../src/surface/lifeGate'
-import { lifeCardLines, lifeIceLine, lifeMindsLine, lifeStory, lifeTallyLine, lifeTintOf, lifeTipText } from '../src/ui/describeLife'
+import { lifeCardLines, lifeIceLine, lifeMindsLine, lifeOnSuffix, lifeStory, lifeTallyLine, lifeTintOf, lifeTipText } from '../src/ui/describeLife'
 import { shownRows } from '../src/ui/cardRows'
 import type { FeedDraft, PinKey } from '../src/ui/feedTypes'
 import type { Message } from '../src/ui/messages'
@@ -48,11 +48,14 @@ describe('the words of a world with life', () => {
     expect(lifeTallyLine(1)).toBe('LIFE ON 1 WORLD')
     expect(lifeTallyLine(237)).toBe('LIFE ON 237 WORLDS')
     expect(lifeIceLine(0)).toBe('')
-    expect(lifeIceLine(193)).toBe('193 OF THEM UNDER ICE')
+    expect(lifeIceLine(1)).toBe('LIFE UNDER ICE ON 1 WORLD')
+    expect(lifeIceLine(193)).toBe('LIFE UNDER ICE ON 193 WORLDS')
+    expect(lifeOnSuffix(0)).toBe('')
+    expect(lifeOnSuffix(41)).toBe(' · LIFE ON 41')
     expect(lifeMindsLine(0)).toBe('')
     expect(lifeMindsLine(1)).toBe('MINDS ON 1 WORLD')
     expect(lifeMindsLine(5)).toBe('MINDS ON 5 WORLDS')
-    expect(lifeTipText(236, 181, 5)).toBe('LIFE ON 236 WORLDS · 181 OF THEM UNDER ICE · MINDS ON 5 WORLDS')
+    expect(lifeTipText(55, 181, 5)).toBe('LIFE ON 55 WORLDS · LIFE UNDER ICE ON 181 WORLDS · MINDS ON 5 WORLDS')
     expect(lifeTipText(0, 0, 0)).toBe('')
   })
 
@@ -60,6 +63,8 @@ describe('the words of a world with life', () => {
     const alive = lifeCardLines({ mode: 1, rung: 5, since: 0, endedAt: -1 }, undefined, 360, 400)
     expect(alive).toEqual({ story: 'MANY-CELLED LIFE', step: 'LIFE STEP 5 OF 7', span: 'HABITABLE FOR 1 GYR' })
     expect(lifeCardLines({ mode: 2, rung: 4, since: 0, endedAt: -1 }, undefined, 360, 400).step).toBe('LIFE STEP 2 OF 4')
+    expect(lifeCardLines({ mode: 2, rung: 4, since: 0, endedAt: -1 }, undefined, 360, 400).span).toBe('LIFE POSSIBLE FOR 1 GYR')
+    expect(lifeCardLines({ mode: 2, rung: 0, since: 0, endedAt: -1 }, undefined, 360, 400).span).toBe('LIFE POSSIBLE FOR 1 GYR')
     const lost = lifeCardLines({ mode: 0, rung: 0, since: 0, endedAt: 180 }, { cause: LIFE_CAUSE.star, time: 190 }, 360, 400)
     expect(lost.story).toBe('LIFE ENDED')
     expect(lost.step).toContain('ITS STAR CHANGED')
@@ -89,7 +94,43 @@ describe('the life book', () => {
     expect(book.tally(new Set([5]), habitable)).toEqual({ worlds: 2, ice: 0, minds: 1 })
     expect(book.tally(new Set([9]), habitable)).toEqual({ worlds: 0, ice: 0, minds: 0 })
     book.load([{ hostId: 5, slot: 2, mode: 2, rung: 4, cause: 0, since: 0, endedAt: -1 }, { hostId: 5, slot: 3, mode: 1, rung: 0, cause: 0, since: 0, endedAt: -1 }])
-    expect(book.tally(new Set([5]), habitable)).toEqual({ worlds: 1, ice: 1, minds: 0 })
+    expect(book.tally(new Set([5]), habitable)).toEqual({ worlds: 0, ice: 1, minds: 0 })
+  })
+
+  test('under-ice worlds are counted apart from surface worlds, and minds under the ice still count as minds', () => {
+    const book = new LifeBook()
+    const habitable = (hostId: number): readonly number[] | undefined => (hostId === 5 ? [0] : undefined)
+    book.load([
+      { hostId: 5, slot: 0, mode: 1, rung: 2, cause: 0, since: 0, endedAt: -1 },
+      { hostId: 5, slot: 1, mode: 2, rung: 7, cause: 0, since: 0, endedAt: -1 },
+      { hostId: 5, slot: 2, mode: 2, rung: 1, cause: 0, since: 0, endedAt: -1 },
+      { hostId: 5, slot: 3, mode: 2, rung: 2, cause: 0, since: 90, endedAt: 40 },
+    ])
+    expect(book.tally(null, habitable)).toEqual({ worlds: 1, ice: 3, minds: 1 })
+  })
+
+  test('shares of the universe never add up to more than the universe: disjoint galaxies sum to at most the whole, and ended or rung-0 rows are never counted', () => {
+    const book = new LifeBook()
+    const rows: LifeRow[] = []
+    for (let host = 1; host <= 30; host++) {
+      for (let slot = 0; slot < 4; slot++) {
+        const rung = (host + slot) % 3 === 0 ? 0 : 1 + ((host * slot) % 7)
+        rows.push({ hostId: host, slot, mode: (host + slot) % 2 === 0 ? 2 : 1, rung, cause: 0, since: 0, endedAt: rung === 0 ? 50 : -1 })
+      }
+    }
+    book.load(rows)
+    const habitable = (): readonly number[] => [0, 1, 2, 3]
+    const whole = book.tally(null, habitable)
+    const sets = [new Set(Array.from({ length: 10 }, (_, k) => k + 1)), new Set(Array.from({ length: 12 }, (_, k) => k + 11)), new Set([23, 24, 25, 26, 27, 28, 29, 30])]
+    const parts = sets.map((members) => book.tally(members, habitable))
+    expect(parts.reduce((sum, p) => sum + p.ice, 0)).toBe(whole.ice)
+    expect(parts.reduce((sum, p) => sum + p.worlds, 0)).toBe(whole.worlds)
+    const open = rows.filter((row) => row.rung >= 1)
+    expect(whole.ice + whole.worlds).toBe(open.length)
+    expect(whole.ice).toBe(open.filter((row) => row.mode === 2).length)
+    expect(whole.minds).toBe(open.filter((row) => row.rung === 7).length)
+    book.load(rows.map((row) => ({ ...row, rung: 0, endedAt: 60 })))
+    expect(book.tally(null, habitable)).toEqual({ worlds: 0, ice: 0, minds: 0 })
   })
 
   test('it reads at most once per interval, and at once after an event asks for it', () => {
@@ -213,6 +254,25 @@ describe('the firsts and the saved-world toasts', () => {
     known.watch.noteEvent(known.event('lifeRose', 0, 1), 10)
     expect(known.rows).toEqual([])
     expect(known.toasts).toEqual([])
+  })
+
+  test('life rows that arrive later with no event (a back-fill) are pinned without a toast once they have stood a moment, and a real rise still gets its toast', () => {
+    const late = watchRig(false)
+    late.watch.observe(frameOf(rowsOf()), 0)
+    late.watch.observe(frameOf(rowsOf({ host: 7, slot: 2, mode: 1, rung: 3, since: 400 })), 1000)
+    expect(late.rows).toEqual([])
+    late.watch.observe(frameOf(rowsOf({ host: 7, slot: 2, mode: 1, rung: 3, since: 400 })), 1000 + LIFE_BACKFILL_MS)
+    expect(late.rows.map((r) => r.pin)).toEqual(['firstLife'])
+    expect(late.toasts).toEqual([])
+    late.watch.noteEvent(late.event('lifeRose', 0, 1), 3000)
+    expect(late.toasts).toEqual([])
+    const fresh = watchRig(false)
+    fresh.watch.observe(frameOf(rowsOf()), 0)
+    fresh.watch.noteEvent(fresh.event('lifeRose', 0, 1), 1000)
+    fresh.watch.observe(frameOf(rowsOf({ host: 7, slot: 2, mode: 1, rung: 1 })), 1000)
+    fresh.watch.observe(frameOf(rowsOf({ host: 7, slot: 2, mode: 1, rung: 1 })), 1000 + LIFE_BACKFILL_MS * 2)
+    expect(fresh.toasts.map((t) => t.key)).toEqual(['firstLife'])
+    expect(fresh.rows.map((r) => r.pin)).toEqual(['firstLife'])
   })
 
   test('only a saved world is told when its minds arrive or its life ends', () => {

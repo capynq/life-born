@@ -5,7 +5,7 @@ import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCoun
 import { pairAt, primaryMassOf, turningMassOf } from '../../systems/pairDisplay'
 import { BINARY_KIND, cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
 import { moonStripOf } from '../../ui/moonStrip'
-import { lifeIceLine, lifeMindsLine, lifeTallyLine } from '../../ui/describeLife'
+import { lifeIceLine, lifeMindsLine, lifeOnSuffix } from '../../ui/describeLife'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { portraitLookOf } from '../portraitLook'
 import { feedWordOf, selfCardLine } from '../../ui/selfCardLines'
@@ -209,7 +209,7 @@ export class CardPhase {
         }
         galaxyLines.naming = naming.namingOfSubject({ kind: 'galaxy', uid: trackedGalaxy.uid })
         const tally = lookup.lifeTallyOf(trackedGalaxy.members, galaxyWatch.habitableSlotsOf)
-        galaxyLines.life = lifeTallyLine(tally.worlds) || undefined
+        galaxyLines.habitable += lifeOnSuffix(tally.worlds)
         galaxyLines.ice = lifeIceLine(tally.ice) || undefined
         galaxyLines.minds = lifeMindsLine(tally.minds) || undefined
         c.focusFact = galaxyFact(galaxyLines)

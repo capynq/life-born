@@ -4,7 +4,7 @@ export const DEFAULT_ROWS: Readonly<Record<CardView, readonly string[]>> = {
   star: ['kind', 'stage', 'life', 'remnant', 'feed', 'summary', 'notes', 'strip'],
   planet: ['cls', 'life', 'zone', 'host', 'impact', 'moonList', 'strip'],
   moon: ['mtype', 'mparent', 'strip'],
-  galaxy: ['gtype', 'stars', 'habitable', 'life', 'ice', 'minds', 'band', 'history'],
+  galaxy: ['gtype', 'stars', 'habitable', 'ice', 'minds', 'band', 'history'],
 }
 
 export const MORE_ROWS: Readonly<Record<CardView, readonly string[]>> = {

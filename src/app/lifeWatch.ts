@@ -11,6 +11,7 @@ import type { LifeBook } from './lifeBook'
 import type { SavedBook } from './savedBodies'
 
 export const LIFE_TOLD_MS = 15000
+export const LIFE_BACKFILL_MS = 500
 
 export interface LifeWatchDeps {
   book: LifeBook
@@ -27,6 +28,7 @@ const MINDS_RUNG = 7
 /* The page's watch over life: it reads the sim's life table into the LifeBook, tells the two firsts of the universe (First life, First minds) once each through the Story, the timeline and one toast, and tells a saved world, and only a saved world, when minds arise on it or its life ends. A first already in the log (a resumed save) is not told again; a life that is already there when the page opens is pinned quietly. Nothing else about life goes to the feed or to a toast. */
 export class LifeWatch {
   private armed = false
+  private unpinnedSince = Number.NEGATIVE_INFINITY
   private readonly told = new Map<string, number>()
   private readonly d: LifeWatchDeps
 
@@ -40,8 +42,27 @@ export class LifeWatch {
 
   observe(frame: FrameData, at: number): void {
     const read = this.d.book.observe(frame.lifeRows, at)
-    if (read && !this.armed) {
+    if (!read) {
+      return
+    }
+    if (!this.armed) {
       this.armed = true
+      this.pinQuietly(frame)
+    } else {
+      this.pinBackfill(frame, at)
+    }
+  }
+
+  /* Life rows that arrive with no lifeRose event behind them (the sim back-fills an older save a few game-seconds after load) are pinned quietly, once they have stood for LIFE_BACKFILL_MS with their first still unpinned; a real rise pins itself, with its toast, in the events phase of the same tick. */
+  private pinBackfill(frame: FrameData, at: number): void {
+    const { log, book } = this.d
+    const missing = (!log.hasPinned('firstLife') && earliest(book.aliveRows, 1) !== undefined) || (!log.hasPinned('firstMinds') && earliest(book.aliveRows, MINDS_RUNG) !== undefined)
+    if (!missing) {
+      this.unpinnedSince = Number.NEGATIVE_INFINITY
+    } else if (this.unpinnedSince === Number.NEGATIVE_INFINITY) {
+      this.unpinnedSince = at
+    } else if (at - this.unpinnedSince >= LIFE_BACKFILL_MS) {
+      this.unpinnedSince = Number.NEGATIVE_INFINITY
       this.pinQuietly(frame)
     }
   }

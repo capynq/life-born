@@ -22,7 +22,7 @@ export interface SavedRowsDeps {
   book: SavedBook
   adopted: () => NameRecord[]
   latest: () => FrameData | null
-  lookup: Pick<WorldLookup, 'slotAt' | 'hostSpecOf' | 'worldStateOf' | 'hostLookOf'>
+  lookup: Pick<WorldLookup, 'slotAt' | 'hostSpecOf' | 'worldStateOf' | 'hostLookOf'> & Partial<Pick<WorldLookup, 'lifeWordOf'>>
   bodyTitle: (starId: number) => string
   bodyName?: (ref: string) => string | undefined
   endingOf?: (starId: number) => string | undefined
@@ -132,7 +132,9 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
   const stage = hostStageAt(frame, at)
   const around = stage === null ? '' : ` · ${aroundHost(stage)}`
   if (moon === undefined) {
-    return { key, name, state: `${planetClassLabel(st.cls, st.tempK).toLowerCase()}${around}`, art, open, unsave: remove }
+    const word = d.lookup.lifeWordOf?.(frame.id[at], ref.planet) ?? ''
+    const life = word === '' ? '' : ` · ${word.toLowerCase()}`
+    return { key, name, state: `${planetClassLabel(st.cls, st.tempK).toLowerCase()}${life}${around}`, art, open, unsave: remove }
   }
   return { key, name, state: `${`moon of ${planet.name}`.toLowerCase()}${around}`, art, open, unsave: remove }
 }

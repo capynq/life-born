@@ -99,10 +99,16 @@ function spanText(state: LifeState, epochNow: number): string {
   if (state.mode === 0) {
     return state.endedAt < 0 ? '' : `WAS HABITABLE FOR ${formatYearsShort(yearsOf(state.endedAt - state.since))}`
   }
-  return `HABITABLE FOR ${formatYearsShort(yearsOf(epochNow - state.since))}`
+  const span = formatYearsShort(yearsOf(epochNow - state.since))
+  return state.mode === UNDER_ICE_MODE ? `LIFE POSSIBLE FOR ${span}` : `HABITABLE FOR ${span}`
 }
 
-/* The galaxy card's first life line: the worlds with an open spell of life ('' when there is none to count). The surface-habitable count above it leaves out the ones under ice, which the next line names. */
+/* What follows HABITABLE WORLDS on the galaxy card: the worlds with life on their surface, which a tally never lets exceed the habitable count it sits next to ('' when there are none). */
+export function lifeOnSuffix(worlds: number): string {
+  return worlds > 0 ? ` · LIFE ON ${worlds}` : ''
+}
+
+/* The same count for the HUD tooltip, where it stands alone. */
 export function lifeTallyLine(worlds: number): string {
   if (worlds <= 0) {
     return ''
@@ -110,9 +116,12 @@ export function lifeTallyLine(worlds: number): string {
   return worlds === 1 ? 'LIFE ON 1 WORLD' : `LIFE ON ${worlds} WORLDS`
 }
 
-/* The ice line, only when some of those worlds are under ice. */
+/* The ice line: worlds outside the habitable zone whose life sits under the ice, so they are not part of the count above. */
 export function lifeIceLine(ice: number): string {
-  return ice > 0 ? `${ice} OF THEM UNDER ICE` : ''
+  if (ice <= 0) {
+    return ''
+  }
+  return ice === 1 ? 'LIFE UNDER ICE ON 1 WORLD' : `LIFE UNDER ICE ON ${ice} WORLDS`
 }
 
 /* The line under it, only when some world has minds. */
@@ -123,7 +132,7 @@ export function lifeMindsLine(minds: number): string {
   return minds === 1 ? 'MINDS ON 1 WORLD' : `MINDS ON ${minds} WORLDS`
 }
 
-/* Both lines as one tooltip. */
+/* The three lines as one tooltip. */
 export function lifeTipText(worlds: number, ice: number, minds: number): string {
   return [lifeTallyLine(worlds), lifeIceLine(ice), lifeMindsLine(minds)].filter((line) => line !== '').join(' · ')
 }

@@ -1,5 +1,5 @@
 import { say } from './messages'
-import { repeatKeyOf, countsForBadge, lostSpanText, copyEntry } from './feedDraft'
+import { repeatKeyOf, folds, countsForBadge, lostSpanText, copyEntry } from './feedDraft'
 import { PIN_TIER } from './feedRules'
 import { FEED_CAPACITY, BURST_WINDOW, TIDAL_REPEAT_S, ADOPTED_KEEP, LOSS_WINDOW_S, REPEAT_WINDOW_S, TIER_RANK, burstText, passesFilter, highestTier } from './feedTypes'
 import type { FeedFilter, BurstKey, FeedDraft, FeedEntry, PinKey } from './feedTypes'
@@ -258,6 +258,7 @@ export class FeedLog {
       time: draft.time,
       since,
       count: prev.count + 1,
+      ...(folds(key) ? { subject: { ...draft.subject }, gone: false, lastX: draft.x, lastY: draft.y } : {}),
     }
     this.items.push(entry)
     return entry

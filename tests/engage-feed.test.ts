@@ -109,6 +109,23 @@ describe('E1 collision toasts', () => {
     expect(log.entries.length).toBe(1)
     expect(log.entries[0].count).toBe(2)
   })
+
+  test('nameless rows from different bodies fold into one counted row, and the row follows the latest body', () => {
+    const log = new FeedLog()
+    const w = world()
+    for (let k = 0; k < 17; k++) {
+      log.push(recordDraft(rec('rogueAbsorbed', { subjectId: 100 + k, otherId: 12, time: 100 + k }), w))
+    }
+    for (let k = 0; k < 14; k++) {
+      log.push(recordDraft(rec('typeIa', { subjectId: 200 + k, time: 150 + k }), w))
+    }
+    expect(log.entries.map((e) => [e.text, e.count])).toEqual([
+      ['A rogue planet is swallowed by a black hole', 17],
+      ['A white dwarf explodes as a supernova', 14],
+    ])
+    expect(log.entries[0].subject).toMatchObject({ kind: 'rogue', id: 116 })
+    expect(log.entries[1].tier).toBe('routine')
+  })
 })
 
 describe('E7 tiers', () => {
@@ -120,11 +137,11 @@ describe('E7 tiers', () => {
     expect(tierOfRecord(rec('starBorn'), w)).toBe('routine')
   })
 
-  test('supernovae, black hole collapses, Type Ia, tidal disruptions and formed galaxies are notable', () => {
+  test('supernovae, black hole collapses, tidal disruptions and formed galaxies are notable; a white dwarf supernova is routine', () => {
     const w = world()
     expect(tierOfRecord(rec('starDied', { extra: { end: 'neutronStar', supernova: true } }), w)).toBe('notable')
     expect(tierOfRecord(rec('starDied', { extra: { end: 'blackHole', supernova: false } }), w)).toBe('notable')
-    expect(tierOfRecord(rec('typeIa'), w)).toBe('notable')
+    expect(tierOfRecord(rec('typeIa'), w)).toBe('routine')
     expect(tierOfRecord(rec('blackHoleCapture', { subjectId: 12, otherId: 10, extra: { tidal: true } }), w)).toBe('notable')
     expect(galaxyDraft({ type: 'formed', name: 'A' }, w).tier).toBe('notable')
   })
@@ -142,7 +159,7 @@ describe('E7 tiers', () => {
     const w = world()
     const log = new FeedLog()
     log.push(recordDraft(rec('starDied', { extra: { end: 'whiteDwarf', supernova: false } }), w))
-    log.push(recordDraft(rec('typeIa', { time: 300 }), w))
+    log.push(recordDraft(rec('starDied', { time: 300, extra: { end: 'neutronStar', supernova: true } }), w))
     expect(log.visible('notable').map((e) => e.tier)).toEqual(['notable'])
     expect(log.visible('all').length).toBe(2)
     expect(passesFilter('critical', 'notable')).toBe(false)

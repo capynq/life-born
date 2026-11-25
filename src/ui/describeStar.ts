@@ -68,7 +68,7 @@ export function pairStageText(pair: PairDisplay, giant: boolean): string | undef
   return undefined
 }
 
-const SOLAR_MASS_KINDS: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar])
+const SOLAR_MASS_KINDS: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar, Kind.Dust])
 
 function noteOf(kind: number, flags: number): string | undefined {
   if (isGiant(kind, flags)) {

@@ -21,7 +21,7 @@ export const UNSAVE_TIP = 'Unsave (B)'
 
 const PLANET_ROW_KEYS = ['cls', 'zone', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons', 'host', 'impact', 'life', 'lifeStep', 'lifeSpan'] as const
 export const PLANET_OPTIONAL_ROWS: readonly number[] = ['impact', 'life', 'lifeStep', 'lifeSpan'].map((key) => PLANET_ROW_KEYS.indexOf(key as (typeof PLANET_ROW_KEYS)[number]))
-const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark', 'hole', 'planets', 'age', 'stars', 'life', 'ice', 'minds'] as const
+const GALAXY_ROW_KEYS = ['habitable', 'type', 'members', 'halo', 'mass', 'dark', 'hole', 'planets', 'age', 'stars', 'ice', 'minds'] as const
 const HOLE_CAP_TITLE = `Stops growing by feeding at ${Math.round(SMBH.share * 100)}% of its stars' mass. Black holes that merge in can push it past that.`
 const HALO_TITLE = 'Stars, dead stars and black holes that belong to this galaxy but sit outside its drawn edge. Hover or select it to see them tinted.'
 const MASS_TIP = 'The mass of its stars, dead stars and black holes together, in Suns: each light stands for about 100 million stars'
@@ -33,7 +33,6 @@ const YEAR_TIP = 'Orbits on screen are sped up · this is the real year'
 const GALAXY_HALO_ROW = GALAXY_ROW_KEYS.indexOf('halo')
 const GALAXY_STARS_ROW = GALAXY_ROW_KEYS.indexOf('stars')
 const GALAXY_HABITABLE_ROW = GALAXY_ROW_KEYS.indexOf('habitable')
-const GALAXY_LIFE_ROW = GALAXY_ROW_KEYS.indexOf('life')
 const GALAXY_ICE_ROW = GALAXY_ROW_KEYS.indexOf('ice')
 const GALAXY_MINDS_ROW = GALAXY_ROW_KEYS.indexOf('minds')
 const GALAXY_MORE_ROWS = ['members', 'mass', 'dark', 'hole', 'planets', 'age', 'halo'] as const
@@ -190,6 +189,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   orbitRow.dataset.tip = ORBIT_TIP
   attachElementTip(tips, orbitRow)
   dom.galaxyRows = GALAXY_ROW_KEYS.map(() => element('div', 'line'))
+  dom.galaxyRows[GALAXY_HABITABLE_ROW].classList.add('balanced')
   dom.galaxyRows[GALAXY_HOLE_ROW].dataset.tip = HOLE_CAP_TITLE
   attachElementTip(tips, dom.galaxyRows[GALAXY_HOLE_ROW])
   dom.galaxyRows[GALAXY_HALO_ROW].dataset.tip = HALO_TITLE
@@ -279,7 +279,6 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.galaxyRows[GALAXY_TYPE_ROW],
     dom.galaxyRows[GALAXY_STARS_ROW],
     dom.galaxyRows[GALAXY_HABITABLE_ROW],
-    dom.galaxyRows[GALAXY_LIFE_ROW],
     dom.galaxyRows[GALAXY_ICE_ROW],
     dom.galaxyRows[GALAXY_MINDS_ROW],
     dom.metalStrip.band,

@@ -103,6 +103,10 @@
   overflow-wrap: anywhere;
 }
 
+.line.balanced {
+  text-wrap: balance;
+}
+
 .hud .line {
   overflow: hidden;
   white-space: nowrap;
@@ -1925,6 +1929,31 @@
 .calendar-labels {
   display: flex;
   justify-content: space-between;
+}
+
+.calendar-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: calc(4px * var(--ui-scale));
+}
+
+.calendar-row {
+  padding: calc(2px * var(--ui-scale)) 0;
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calendar-row.is-life {
+  color: var(--accent);
+}
+
+.calendar-row:hover,
+.calendar-row:focus-visible {
+  color: var(--accent);
 }
 
 .calendar-late-row {
