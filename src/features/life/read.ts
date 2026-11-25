@@ -1,0 +1,112 @@
+import type { Region } from '../../engine/region'
+import { BIN_S } from '../../systems/bombardment'
+import { LIFE_CAUSE, nextRung, openLife, shiftMode, stepLadder, type LifeCause, type LifeSlot } from '../../systems/life'
+import type { PlanetSpec, PlanetState } from '../../systems/types'
+import type { SystemRecord } from '../planetSystems/types'
+import { isCandidate, modeNow, stateNow, worldOf, type HostFacts } from './facts'
+import { touchLife } from './stamp'
+import { changeTime } from './transition'
+import { LIFE_STRIDE } from './types'
+
+const scratch: LifeSlot[] = []
+
+/* Why a spell ended, from facts only: a tier 3 or 4 hit on the slot that LB-65's schedule folded since the last read, else the star (it brightened, swelled, dimmed, or gained a companion). A star-star merger is marked by its own hook. */
+function causeOf(record: SystemRecord, slot: number, from: number): LifeCause {
+  const hit = record.hit
+  if (hit !== undefined && hit > 0 && (hit & 7) === slot && Math.floor(hit / 16) - 1 >= Math.floor(from / BIN_S) - 1) {
+    return LIFE_CAUSE.impact
+  }
+  return LIFE_CAUSE.star
+}
+
+function announce(region: Region, facts: HostFacts, slot: number, from: number, to: number, mode: number, cause: LifeCause | null): void {
+  const { bodies } = region
+  const step = { sysId: facts.record.sysId, hostId: facts.id, index: slot, from, to, mode, x: bodies.x[facts.index], y: bodies.y[facts.index] }
+  if (cause === null) {
+    region.events.emit('lifeRose', step)
+  } else {
+    region.events.emit('lifeFell', { ...step, cause })
+  }
+}
+
+function climb(region: Region, facts: HostFacts, planet: PlanetSpec, state: PlanetState, entry: LifeSlot, from: number, to: number): LifeSlot {
+  if (entry.mode === 0 || to <= from || nextRung(entry.mode, entry.rung) === undefined) {
+    return entry
+  }
+  const stepped = stepLadder(entry, worldOf(facts, planet, state), from, to)
+  if (stepped.rung > entry.rung) {
+    announce(region, facts, planet.index, entry.rung, stepped.rung, entry.mode, null)
+  }
+  return stepped
+}
+
+/* Reads one host's worlds at `to`: each open ladder banks the time since the record's `lifeAt` in the mode it was on, the slot's mode is read at `to`, and a spell opens, ends or switches at the time it changed (changeTime), the ladder going on in the new mode from there. A slot that is no longer there loses its entry. The entry list stays in slot order and is replaced only when something changed; `lifeAt` moves to `to`. Reads out of order (a `to` before `lifeAt`) do nothing. */
+export function readHost(region: Region, facts: HostFacts, to: number): void {
+  const { record } = facts
+  const from = record.lifeAt ?? record.bornAt ?? to - LIFE_STRIDE
+  if (to <= from) {
+    return
+  }
+  const life = record.life ?? []
+  const next = scratch
+  next.length = 0
+  let changed = false
+  let shown = false
+  let k = 0
+  for (const planet of facts.spec.planets) {
+    if (!isCandidate(facts, planet)) {
+      continue
+    }
+    while (k < life.length && life[k].slot < planet.index) {
+      next.push(life[k++])
+    }
+    let entry: LifeSlot | undefined = k < life.length && life[k].slot === planet.index ? life[k++] : undefined
+    const state = stateNow(facts, planet)
+    if (state === null) {
+      if (entry !== undefined) {
+        changed = true
+        shown = true
+        if (entry.mode !== 0 && entry.rung > 0) {
+          announce(region, facts, planet.index, entry.rung, 0, entry.mode, LIFE_CAUSE.star)
+        }
+      }
+      continue
+    }
+    const mode = modeNow(state)
+    if (entry === undefined && mode === 0) {
+      continue
+    }
+    let at = from
+    if (entry === undefined) {
+      at = changeTime(facts, planet, mode, from, to, true)
+      entry = openLife(planet.index, mode, at)
+      changed = true
+      shown = true
+    } else if (entry.mode !== mode) {
+      at = changeTime(facts, planet, mode, from, to, false)
+      const before = climb(region, facts, planet, state, entry, from, at)
+      const cause = mode === 0 ? causeOf(record, planet.index, from) : LIFE_CAUSE.star
+      const shifted = shiftMode(before, mode, at, cause)
+      if (shifted.rung < before.rung) {
+        announce(region, facts, planet.index, before.rung, shifted.rung, before.mode, cause)
+      }
+      entry = shifted
+      changed = true
+      shown = true
+    }
+    const stepped = climb(region, facts, planet, state, entry, at, to)
+    changed ||= stepped !== entry
+    shown ||= stepped.rung !== entry.rung
+    next.push(stepped)
+  }
+  while (k < life.length) {
+    next.push(life[k++])
+  }
+  if (changed) {
+    record.life = next.slice()
+    if (shown) {
+      touchLife(region)
+    }
+  }
+  record.lifeAt = to
+}

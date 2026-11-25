@@ -6,10 +6,17 @@ import { ageHost, habitabilityLight, modeOfState, slotStateOf, type HostTime } f
 import { isLocked } from '../../src/systems/life'
 import { pairDisplayOf } from '../../src/systems/pairDisplay'
 import { specFor } from '../../src/systems/specMemo'
+import type { Region } from '../../src/engine/region'
 import { SimHost } from '../../src/worker/simHost'
 import type { GalaxyMark, Hit, Recorded, Spell } from './types'
 
 const MARKS = [1800, 2700, 3600, 4500, 5400]
+
+/* Optional taps for a driver that wants more than the spells: `start` once after the bang, `sample` after each sampled step (with the galaxy owner of each member id). */
+export interface RecordProbe {
+  start?(host: SimHost): void
+  sample?(region: Region, owner: ReadonlyMap<number, number>): void
+}
 
 interface Open {
   spell: Spell
@@ -17,10 +24,11 @@ interface Open {
 }
 
 /* Runs one headless universe and keeps what the life replay needs: every ever-habitable slot's spells (sampled every `every` game-s with the patched slotMode predicate over the record's impact traits, so bare, dry and water-delivery flips are in), the sim's own planetImpact events, and the galaxy records at marks. */
-export function recordUniverse(seed: number, duration: number, every: number, threads: number, log: (line: string) => void): Recorded {
+export function recordUniverse(seed: number, duration: number, every: number, threads: number, log: (line: string) => void, probe: RecordProbe = {}): Recorded {
   const host = new SimHost({ seed, threads })
   host.handle({ type: 'command', command: { type: 'bang' } })
   const { region } = host
+  probe.start?.(host)
   const spells: Spell[] = []
   const hits: Hit[] = []
   const born: Record<string, number> = {}
@@ -60,6 +68,7 @@ export function recordUniverse(seed: number, duration: number, every: number, th
         owner.set(id, rec.key)
       }
     }
+    probe.sample?.(region, owner)
     const { bodies } = region
     const seen = new Set<string>()
     for (let i = 0; i < bodies.count; i++) {

@@ -19,7 +19,7 @@ export const SAVE_FORMAT = 1
 
 export const DEFAULT_GOLDEN = '056cb8eeaef466da'
 export const SIM_FINGERPRINT = DEFAULT_GOLDEN
-export const RULES_VERSION = 10
+export const RULES_VERSION = 11
 
 export interface UniverseOptions {
   scale: number
@@ -179,4 +179,5 @@ export const migrations: Record<number, (record: SaveRecord) => SaveRecord> = {
   7: dropRemovedSwitchState,
   8: (record) => record,
   9: (record) => record,
+  10: (record) => record,
 }

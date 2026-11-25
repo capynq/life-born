@@ -28,7 +28,7 @@ function runSeed2(subscribe: boolean): Run {
   addSlowStarPair(host.region)
   const seen: Record<string, number> = {}
   if (subscribe) {
-    for (const type of ['compactAbsorbed', 'starCollision', 'pairBroken'] as const) {
+    for (const type of ['compactAbsorbed', 'starCollision', 'pairBroken', 'lifeRose', 'lifeFell'] as const) {
       host.region.events.on(type, () => {
         seen[type] = (seen[type] ?? 0) + 1
       })
@@ -58,7 +58,7 @@ function compactScene(subscribe: boolean): { hash: string; absorbed: SimEvent[] 
 }
 
 describe('names events leave the universe unchanged', () => {
-  test('a subscriber on compactAbsorbed, starCollision and pairBroken leaves the 6,000-step body hash unchanged', () => {
+  test('a subscriber on compactAbsorbed, starCollision, pairBroken, lifeRose and lifeFell leaves the 6,000-step body hash unchanged', () => {
     const quiet = runSeed2(false)
     const watched = runSeed2(true)
     expect(watched.hash).toBe(quiet.hash)

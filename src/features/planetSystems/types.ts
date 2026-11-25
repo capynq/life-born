@@ -1,5 +1,6 @@
 import { Kind } from '../../sim/bodies'
 import type { ImpactTier } from '../../systems/bombardment'
+import type { LifeSlot } from '../../systems/life'
 
 export type StripCause = 'pass' | 'supernova' | 'merger' | 'swallowed'
 
@@ -40,6 +41,10 @@ export interface SystemRecord {
   hit?: number
   /* The bin of the last close pass of a massive neighbour, which turns that bin into a comet shower. */
   showerBin?: number
+  /* Life (LB-7): one entry per planet slot that has ever been habitable, in slot order; absent on a record that predates life, which the first life tick back-fills. See systems/life.ts. */
+  life?: LifeSlot[]
+  /* The time the entries of `life` are credited to: the last read of this host's worlds, on the tick's grid or by a hook. */
+  lifeAt?: number
 }
 
 export interface ReleaseOptions {

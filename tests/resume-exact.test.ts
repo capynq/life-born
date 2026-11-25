@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { serialize } from 'node:v8'
+import { lifeDigestOf } from '../src/features/life'
 import { bodyStateHash, fullStateHash } from '../src/sim/stateHash'
 import type { ResumeState, WorkerSave } from '../src/worker/protocol'
 import { SimHost, startTickLoop } from '../src/worker/simHost'
@@ -10,6 +11,8 @@ const SEED = 2
 const SAVE_STEP = 3000
 const RESUME_STEP = 3900
 const FULL_STEP = 9000
+const LIFE_SAVE_STEP = 6000
+const LIFE_END_STEP = 9000
 const TIMEOUT = 120_000
 
 function bangedHost(): SimHost {
@@ -67,6 +70,24 @@ describe('resume is exact', () => {
     expect(resumed.region.steps).toBe(SAVE_STEP)
     runTo(resumed, RESUME_STEP)
     expect(bodyStateHash(resumed.region.bodies)).toBe(expected)
+  }, TIMEOUT)
+
+  test('a save at step 6,000 carries the life entries, and the resumed run ends with the same life digest', () => {
+    const straight = bangedHost()
+    runTo(straight, LIFE_SAVE_STEP)
+    const live = bangedHost()
+    runTo(live, LIFE_SAVE_STEP)
+    const save = structuredClone(live.takeSave(0))
+    const atSave = lifeDigestOf(live.region)
+    runTo(straight, LIFE_END_STEP)
+    const expected = lifeDigestOf(straight.region)
+    expect(expected).not.toBe(atSave)
+
+    const resumed = resumeFrom(save)
+    expect(lifeDigestOf(resumed.region)).toBe(atSave)
+    runTo(resumed, LIFE_END_STEP)
+    expect(bodyStateHash(resumed.region.bodies)).toBe(bodyStateHash(straight.region.bodies))
+    expect(lifeDigestOf(resumed.region)).toBe(expected)
   }, TIMEOUT)
 
   test('every saved column comes back exactly, the metal, rot, rotAge and progenitor columns included', () => {

@@ -74,6 +74,8 @@ export interface FrameData {
   halos: Float32Array
   /* One row per sim galaxy record (LB-62), GALAXY_COLUMNS floats each; decode with galaxyRowsOf. */
   galaxies: Float32Array
+  /* One row per life entry of a host (LB-7), LIFE_COLUMNS doubles each; decode with lifeRowsOf. */
+  lifeRows: Float64Array
   events: FeedRecord[]
 }
 
@@ -158,6 +160,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.progenitor,
     frame.halos,
     frame.galaxies,
+    frame.lifeRows,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

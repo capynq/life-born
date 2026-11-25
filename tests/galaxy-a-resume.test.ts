@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
+import { lifeDigestOf } from '../src/features/life'
 import type { RemnantLedger } from '../src/features/remnantLimits'
 import type { Snapshot } from '../src/engine/snapshot'
 import { bodyStateHash } from '../src/sim/stateHash'
@@ -9,6 +10,7 @@ const SEED = 1
 const SAVE_STEP = 23_400
 const RESUME_STEP = 25_200
 const TIMEOUT = 300_000
+const LIFE_DIGEST = '581e139a94a4ef16'
 
 interface Sticky {
   home: Record<number, number>
@@ -78,6 +80,8 @@ describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
     const expectedHash = bodyStateHash(live.region.bodies)
     expect(expectedHash).toBe('c80c858cdc4c4a30')
     const expectedFeatures = featureDigest(live.region.featureState)
+    const expectedLife = lifeDigestOf(live.region)
+    expect(expectedLife).toBe(LIFE_DIGEST)
 
     const resumed = galaxyHost({ snapshot: save.snapshot, host: save.host })
     expect(resumed.region.steps).toBe(SAVE_STEP)
@@ -85,5 +89,6 @@ describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
     expect(resumed.region.steps).toBe(RESUME_STEP)
     expect(bodyStateHash(resumed.region.bodies)).toBe(expectedHash)
     expect(featureDigest(resumed.region.featureState)).toBe(expectedFeatures)
+    expect(lifeDigestOf(resumed.region)).toBe(expectedLife)
   }, TIMEOUT)
 })

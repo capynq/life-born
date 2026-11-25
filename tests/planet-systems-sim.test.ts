@@ -142,7 +142,7 @@ describe('planet systems: ids and inheritance', () => {
   test('a new star gets sysId equal to its own id, with no losses', () => {
     const region = regionWith(7)
     const id = addBornStar(region, 0, 0, 12, false)
-    expect(recordOf(region, id)).toEqual({ sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE, bornAt: region.time, bornZ: 1, barren: 0 })
+    expect(recordOf(region, id)).toEqual({ sysId: id, mask: 0, cut: 0, rogueIdx: NO_ROGUE, bornAt: region.time, bornZ: 1, barren: 0, life: [] })
   })
 
   test('a star-star merger gives the remnant the more massive participant system', () => {

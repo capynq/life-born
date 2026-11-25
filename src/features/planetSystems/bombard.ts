@@ -2,7 +2,7 @@ import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
 import { BIN_S, foldBins, hazardRow, type BombardCursor, type ImpactTier } from '../../systems/bombardment'
 import type { PlanetSpec } from '../../systems/types'
-import { noteImpact } from './events'
+import { noteImpact, noteTraits } from './events'
 import { active, isLost, recordOf } from './record'
 import { HOST_KINDS, type SystemRecord } from './types'
 
@@ -39,6 +39,7 @@ function advance(region: Region, hostId: number, record: SystemRecord, toBin: nu
   record.bin = cursor.bin
   if (cursor.traits !== (record.traits ?? 0)) {
     record.traits = cursor.traits
+    noteTraits(region, hostId, record)
   }
   return steps
 }

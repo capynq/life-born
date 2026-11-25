@@ -2,6 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { gunzipSync } from 'node:zlib'
 import { deserialize, serialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
+import { lifeDigestOf, lifeFrame, lifeRowsOf } from '../src/features/life'
+import { SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
+import { HOST_KINDS } from '../src/features/planetSystems/types'
 import { bodyStateHash } from '../src/sim/stateHash'
 import type { ResumeState } from '../src/worker/protocol'
 import { openSimHost, SimHost } from '../src/worker/simHost'
@@ -14,6 +17,8 @@ import type { FeedRecord } from '../src/worker/feed'
 const FIXTURE = new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathname
 const SECOND_FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
 const FIXTURE_STEPS = 1000
+const LIFE_STEPS = 600
+const FIXTURE_LIFE_DIGEST = '8549b8afae0e7ba3'
 const TIMEOUT = 300_000
 
 function loadFixture(): SaveRecord {
@@ -80,6 +85,34 @@ describe('an old save made by base f4c5694', () => {
       expect(isOlderUniverse({ fingerprint: 'an-older-build', rules: RULES_VERSION })).toBe(true)
     }
   })
+})
+
+describe('life on an old save that has none', () => {
+  function backfilled(): SimHost {
+    const record = loadSecondFixture()
+    const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
+    if (!opened.ok) {
+      throw new Error('the fixture was refused')
+    }
+    stepsOf(opened.host, LIFE_STEPS)
+    return opened.host
+  }
+
+  test('the 0d09c47 fixture has no life, then every star and white dwarf gets its entries, the same way twice', () => {
+    const first = backfilled()
+    const second = backfilled()
+    const { region } = first
+    const records = region.component<SystemRecord>(SYSTEM_COMPONENT).entries()
+    const hosts = records.filter(([id]) => HOST_KINDS.includes(region.bodies.kind[region.bodies.indexOf(id)]))
+    expect(hosts.length).toBeGreaterThan(100)
+    expect(hosts.every(([, record]) => record.life !== undefined)).toBe(true)
+    const rows = lifeRowsOf(lifeFrame(region))
+    expect(rows.length).toBeGreaterThan(50)
+    expect(rows.some((row) => row.mode === 1)).toBe(true)
+    expect(rows.some((row) => row.mode === 2)).toBe(true)
+    expect(lifeDigestOf(first.region)).toBe(lifeDigestOf(second.region))
+    expect(lifeDigestOf(first.region)).toBe(FIXTURE_LIFE_DIGEST)
+  }, TIMEOUT)
 })
 
 describe('a real rules change, rehearsed', () => {

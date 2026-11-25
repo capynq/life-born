@@ -521,4 +521,4 @@ describe('the life digest', () => {
   })
 })
 
-const PINNED = 'd79ffc50fb7c517c'
+const PINNED = '8d9366881a082214'

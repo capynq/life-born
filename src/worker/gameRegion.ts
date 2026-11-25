@@ -9,6 +9,7 @@ import { dustCapFeature } from '../features/dustCap'
 import type { Feature } from '../engine/feature'
 import { haloFeature } from '../features/halos'
 import { galaxyRecordsFeature } from '../features/galaxyRecords'
+import { lifeFeature } from '../features/life'
 import { pressureFeature } from '../features/pressure'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
 import { stellarEvolutionFeature } from '../features/stellarEvolution'
@@ -57,6 +58,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
   }
   if (PLANET_SYSTEMS.enabled) {
     features.push(planetSystemsFeature)
+    if (!off.has(planetSystemsFeature.id)) {
+      features.push(lifeFeature)
+    }
   }
   features.push(binariesFeature)
   features.push(smbhFeature)

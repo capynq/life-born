@@ -42,6 +42,7 @@ export interface RungSpec {
 export interface LifeRecord {
   sysId: number
   life?: readonly LifeSlot[] | undefined
+  lifeAt?: number | undefined
 }
 
 export type LifeKey = Pick<LifeWorld, 'seed' | 'sysId'>
@@ -229,13 +230,13 @@ function fold(hash: number, bytes: Uint8Array): number {
   return h >>> 0
 }
 
-/* The life digest the resume and golden tests pin: FNV over every record's life, sorted by sysId then slot. Records that predate life (no `life`) are skipped; an empty list counts. The body hash cannot see life, so a resume that dropped it would otherwise pass. */
+/* The life digest the resume and golden tests pin: FNV over every record's life and the time it is credited to (`lifeAt`), sorted by sysId then slot. Records that predate life (no `life`) are skipped; an empty list counts. The body hash cannot see life, so a resume that dropped it would otherwise pass. */
 export function lifeDigest(records: Iterable<LifeRecord>): string {
   const rows = [...records].filter((record) => record.life !== undefined).sort((a, b) => a.sysId - b.sysId)
   const numbers: number[] = [rows.length]
   for (const record of rows) {
     const entries = [...(record.life ?? [])].sort((a, b) => a.slot - b.slot)
-    numbers.push(record.sysId, entries.length)
+    numbers.push(record.sysId, record.lifeAt ?? -1, entries.length)
     for (const e of entries) {
       numbers.push(e.slot, e.mode, e.since, e.run, e.rung, e.banked, e.tries, e.nudges, e.endedAt, e.cause)
     }

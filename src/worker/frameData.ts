@@ -5,6 +5,7 @@ import { dustCap } from '../features/dustCap'
 import { fateEndOf } from '../features/fate'
 import { haloFrame } from '../features/halos'
 import { galaxyFrame } from '../features/galaxyRecords'
+import { lifeFrame } from '../features/life'
 import { formingBits, NO_ROGUE, recordOf } from '../features/planetSystems'
 import { fillHoleStates } from '../features/smbh'
 import { fuelOf } from '../features/stellarFuel'
@@ -115,6 +116,7 @@ export function allocateFrame(capacity: number): FrameData {
     events: [],
     halos: new Float32Array(0),
     galaxies: new Float32Array(0),
+    lifeRows: new Float64Array(0),
     ...allocateArrays(capacity),
   }
 }
@@ -140,6 +142,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
   fillSpinColumns(region, frame)
   frame.halos = haloFrame(region)
   frame.galaxies = galaxyFrame(region)
+  frame.lifeRows = lifeFrame(region)
   if (region.hasComponent(BINARY_COMPONENT)) {
     for (let i = 0; i < n; i++) {
       const pair = pairFrameOf(region, bodies.id[i])
