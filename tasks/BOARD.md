@@ -57,7 +57,6 @@ _None._
 | [LB-98](LB-98-sim-planet-cache-thrashes-past-512-stars.md) | Sim planet cache thrashes past 512 stars | P2 | S | sim, planets, perf | - |
 | [LB-99](LB-99-play-test-polish-after-the-23-nov-rechecks.md) | Play-test polish after the 23 Nov rechecks | P2 | M | ui, camera, story, tour | - |
 | [LB-108](LB-108-return-point-after-n-lands-at-a-different-overview.md) | Return point after N lands at a different overview | P2 | S | camera | - |
-| [LB-109](LB-109-seam-on-a-supermassive-hole-lens-at-max-zoom.md) | Seam on a supermassive hole lens at max zoom | P2 | S | render | - |
 | [LB-111](LB-111-dust-cap-3-000-with-its-own-gate.md) | Dust cap 3,000 with its own gate | P2 | S | sim | - |
 | [LB-18](LB-18-mid-flight-redirect.md) | Mid-flight redirect switches the ridden body too late | P3 | S | camera | - |
 | [LB-20](LB-20-rogue-lost-toasts.md) | Rogue, lost and dispersed toasts have no click-through | P3 | S | ui, feed | [LB-1](LB-1-codex-fix-round.md) |
@@ -74,6 +73,7 @@ _None._
 | [LB-73](LB-73-collisions-drop-star-star-broadphase-pairs-that-ca.md) | Collisions: drop star-star broadphase pairs that cannot touch (re-pin) | P3 | S | sim, perf | - |
 | [LB-74](LB-74-hud-age-keeps-advancing-while-the-game-is-paused.md) | HUD age keeps advancing while the game is paused | P3 | S | ui | - |
 | [LB-79](LB-79-the-trace-s-largest-galaxy-pick-flips-between-near.md) | The trace's largest-galaxy pick flips between near-tied galaxies | P3 | S | tooling | - |
+| [LB-109](LB-109-seam-on-a-supermassive-hole-lens-at-max-zoom.md) | Seam on a supermassive hole lens at max zoom | P3 | S | render | - |
 | [LB-110](LB-110-galaxy-card-with-more-open-reaches-the-viewport-bo.md) | Galaxy card with More open reaches the viewport bottom | P3 | S | ui | - |
 
 ## Ideas (7)
