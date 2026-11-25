@@ -1,4 +1,5 @@
 import { formatReport, formatRows, type BenchMessage, type MeasureRow } from '../bench/measure'
+import { runCivMockLab } from '../bench/civMockLab'
 import { runGravityLab } from '../bench/gravityLab'
 import { runPlanetsLab } from '../bench/planetsLab'
 import { runProfileLab } from '../bench/profileLab'
@@ -36,6 +37,7 @@ const LABS = new Map<string, () => void>([
   ['stellar', runStellarLab],
   ['systems', runSystemsLab],
   ['planets', runPlanetsLab],
+  ['civmock', runCivMockLab],
 ])
 
 export function runLab(name: string | null): boolean {
