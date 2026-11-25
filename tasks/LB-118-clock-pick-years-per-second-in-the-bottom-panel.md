@@ -2,14 +2,14 @@
 id: LB-118
 title: Clock: pick years per second in the bottom panel
 kind: task
-status: backlog
+status: done
 priority: P1
 size: M
 area: [clock, ui]
 depends: []
 owner:
 created: 2026-11-25
-done:
+done: 2026-11-25 538bf40
 ---
 ## Why
 
@@ -23,3 +23,4 @@ Owner (2026-11-25, answering the LB-9 design): "Let's just reconfigure timeline 
 - A short design note first (docs/design), then one builder; pins moved on purpose and listed (CONTROLS hash and count, focus-line, pace, trace labels).
 
 ## Notes
+- 2026-11-25 landed in 538bf40. Builder picks (flip on request): the dock shows the short form (1 SEC = 2.8 MYR), long words in the tooltip and HUD; the idle tour no longer overrides the player's pick (opening and finale still set the rate); worker pace.ts keeps Rung and RUNG_SCALE for its tests (cleanup later); src/save/away.ts still says 'resumes at 1x'; the dock is 704 px wide (phones: LB-43). At 1 yr/s orbits move truthfully, which is too slow to see.

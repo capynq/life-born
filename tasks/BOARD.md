@@ -21,12 +21,11 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (43)
+## Backlog (42)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-117](LB-117-life-on-the-globe-from-the-first-step.md) | Life on the globe from the first step | P1 | M | life, render | - |
-| [LB-118](LB-118-clock-pick-years-per-second-in-the-bottom-panel.md) | Clock: pick years per second in the bottom panel | P1 | M | clock, ui | - |
 | [LB-14](LB-14-galaxy-heart-fallback.md) | Galaxy card heart percentage falls back to another denominator | P2 | S | galaxies, ui | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-15](LB-15-select-body-follows-body.md) | selectBody with follow does not set followsBody after a galaxy | P2 | S | camera, selection | - |
 | [LB-16](LB-16-single-owner-follow-and-pose.md) | One owner for the follow flag and the camera pose | P2 | M | camera, code-health | - |
@@ -81,7 +80,7 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 61)
+## Done (last 25 of 62)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -99,6 +98,7 @@ _None._
 | [LB-106](LB-106-speed-lock-harness.md) | Short speed gates: lockstep from each arm's own marks | P1 | S | perf, tools | - |
 | [LB-107](LB-107-moon-wheel-out-jumps-at-z0-and-the-follow-glides-t.md) | Moon wheel-out jumps at Z0 and the follow glides to the star | P0 | S | camera | - |
 | [LB-5](LB-5-clock-machinery.md) | Clock: world time inside a step, scale set by focus | P1 | L | clock, sim, ui | [LB-29](LB-29-trade-scope-probe.md) |
+| [LB-118](LB-118-clock-pick-years-per-second-in-the-bottom-panel.md) | Clock: pick years per second in the bottom panel | P1 | M | clock, ui | - |
 | [LB-110](LB-110-galaxy-card-with-more-open-reaches-the-viewport-bo.md) | Galaxy card with More open reaches the viewport bottom | P3 | S | ui | - |
 | [LB-105](LB-105-calm-cards.md) | Calm info cards: story first, stats behind More | P0 | M | ui | - |
 | [LB-104](LB-104-bright-background-star.md) | Bright star in the background of a system view | P1 | S | render | - |
@@ -109,7 +109,6 @@ _None._
 | [LB-29](LB-29-trade-scope-probe.md) | Probe: how many systems and trade links the economy can handle | P2 | S | economy, perf | - |
 | [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md) | Galaxy B: galaxy records in the sim, with dwarfs and subhalos | P1 | XL | galaxies, sim | [LB-61](LB-61-galaxy-a-becomes-the-default.md) |
 | [LB-61](LB-61-galaxy-a-becomes-the-default.md) | Galaxy A becomes the default | P1 | M | galaxies, sim | [LB-13](LB-13-vanishing-planets-remnants.md) |
-| [LB-92](LB-92-pacing-and-the-late-universe.md) | Pacing and the late universe | P2 | M | pacing, story | - |
 
 ## Dropped (1)
 
