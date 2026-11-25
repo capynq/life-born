@@ -18,7 +18,7 @@ import { createGameRegion, SimHost } from '../src/worker/simHost'
 
 const G = GAME_SIM.G
 const EPS = Math.max(GAME_SIM.softening, DISCS.softening)
-const LAMBDA_BOX_SEED1_3000 = '52360423fc3007b7'
+const LAMBDA_BOX_SEED1_3000 = '426d430c2685b908'
 
 function lightRegion(fate: Fate): Region {
   const region = new Region(1, GAME_SIM, { solver: new BarnesHutGravity(GAME_SIM.theta) })

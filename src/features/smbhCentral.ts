@@ -24,13 +24,16 @@ function stickyOf(region: Region): SmbhSticky {
 
 export function hostMassWithin(region: Region, x: number, y: number, radius: number): number {
   const { bodies } = region
+  const size = region.period()?.size ?? 0
   let total = 0
   for (let i = 0; i < bodies.count; i++) {
     const kind = bodies.kind[i]
     if (kind !== Kind.Star && kind !== Kind.WhiteDwarf && kind !== Kind.NeutronStar) {
       continue
     }
-    if (Math.hypot(bodies.x[i] - x, bodies.y[i] - y) <= radius) {
+    const dx = size > 0 ? wrapDelta(bodies.x[i] - x, size) : bodies.x[i] - x
+    const dy = size > 0 ? wrapDelta(bodies.y[i] - y, size) : bodies.y[i] - y
+    if (Math.hypot(dx, dy) <= radius) {
       total += bodies.mass[i]
     }
   }

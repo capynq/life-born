@@ -3,6 +3,7 @@ import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
 import { mergeReach, nearestOffset } from './mergeA'
 import { Kind, type Bodies } from '../../sim/bodies'
+import { wrapDelta } from '../../sim/period'
 import { halos, spacingOf } from '../../sim/fof'
 import {
   haloStateOf,
@@ -33,7 +34,14 @@ function anchorIndex(bodies: Bodies, rec: HaloRecord): number {
   return bodies.indexOf(rec.anchorId)
 }
 
-function groupStats(bodies: Bodies, ids: number[]): Group | null {
+function offsetOf(size: number, d: number): number {
+  return size > 0 ? wrapDelta(d, size) : d
+}
+
+function groupStats(bodies: Bodies, ids: number[], size: number): Group | null {
+  const first = bodies.indexOf(ids[0])
+  const x0 = bodies.x[first]
+  const y0 = bodies.y[first]
   let mass = 0
   let sx = 0
   let sy = 0
@@ -43,16 +51,16 @@ function groupStats(bodies: Bodies, ids: number[]): Group | null {
     const i = bodies.indexOf(id)
     const m = bodies.mass[i]
     mass += m
-    sx += m * bodies.x[i]
-    sy += m * bodies.y[i]
+    sx += m * offsetOf(size, bodies.x[i] - x0)
+    sy += m * offsetOf(size, bodies.y[i] - y0)
     px += m * bodies.vx[i]
     py += m * bodies.vy[i]
   }
   if (!(mass > 0)) {
     return null
   }
-  const cx = sx / mass
-  const cy = sy / mass
+  const cx = x0 + sx / mass
+  const cy = y0 + sy / mass
   const vx = px / mass
   const vy = py / mass
   let sq = 0
@@ -63,7 +71,7 @@ function groupStats(bodies: Bodies, ids: number[]): Group | null {
     const dvx = bodies.vx[i] - vx
     const dvy = bodies.vy[i] - vy
     sq += m * (dvx * dvx + dvy * dvy)
-    distances.push(Math.hypot(bodies.x[i] - cx, bodies.y[i] - cy))
+    distances.push(Math.hypot(offsetOf(size, bodies.x[i] - cx), offsetOf(size, bodies.y[i] - cy)))
   }
   distances.sort((a, b) => a - b)
   return {
@@ -78,10 +86,10 @@ function groupStats(bodies: Bodies, ids: number[]): Group | null {
   }
 }
 
-function insideAnyHalo(bodies: Bodies, records: readonly HaloRecord[], x: number, y: number): boolean {
+function insideAnyHalo(bodies: Bodies, records: readonly HaloRecord[], x: number, y: number, size: number): boolean {
   for (const rec of records) {
     const a = anchorIndex(bodies, rec)
-    if (a >= 0 && Math.hypot(x - bodies.x[a], y - bodies.y[a]) < rec.r_t) {
+    if (a >= 0 && Math.hypot(offsetOf(size, x - bodies.x[a]), offsetOf(size, y - bodies.y[a])) < rec.r_t) {
       return true
     }
   }
@@ -136,14 +144,15 @@ function promotionPass(region: Region, state: HaloState): void {
   const next: Candidate[] = []
   const used = new Set<number>()
   const previous = state.candidates.map((c) => ({ candidate: c, set: new Set(c.members) }))
+  const size = periodSize(region)
 
   for (const g of groups) {
     const ids = g.members.filter((id) => !claimed.has(id))
     if (ids.length < HALOS.minGrains) {
       continue
     }
-    const group = groupStats(bodies, ids)
-    if (group === null || insideAnyHalo(bodies, state.records, group.cx, group.cy)) {
+    const group = groupStats(bodies, ids, size)
+    if (group === null || insideAnyHalo(bodies, state.records, group.cx, group.cy, size)) {
       continue
     }
     let best = -1
@@ -202,8 +211,9 @@ function absorb(region: Region, rec: HaloRecord, id: number): void {
   let nvx = gvx
   let nvy = gvy
   if (M0 > 0) {
-    nx = (M0 * bodies.x[a] + m * gx) / M1
-    ny = (M0 * bodies.y[a] + m * gy) / M1
+    const size = periodSize(region)
+    nx = bodies.x[a] + (m * offsetOf(size, gx - bodies.x[a])) / M1
+    ny = bodies.y[a] + (m * offsetOf(size, gy - bodies.y[a])) / M1
     nvx = (M0 * bodies.vx[a] + m * gvx) / M1
     nvy = (M0 * bodies.vy[a] + m * gvy) / M1
   }
@@ -221,6 +231,7 @@ function absorb(region: Region, rec: HaloRecord, id: number): void {
 function drainPass(region: Region, state: HaloState): void {
   const { bodies } = region
   const G = region.config.G
+  const size = periodSize(region)
   for (const rec of state.records) {
     const count0 = rec.members.length
     if (count0 === 0) {
@@ -229,8 +240,8 @@ function drainPass(region: Region, state: HaloState): void {
     const a = anchorIndex(bodies, rec)
     const ranked = rec.members.map((id) => {
       const i = bodies.indexOf(id)
-      const dx = bodies.x[i] - bodies.x[a]
-      const dy = bodies.y[i] - bodies.y[a]
+      const dx = offsetOf(size, bodies.x[i] - bodies.x[a])
+      const dy = offsetOf(size, bodies.y[i] - bodies.y[a])
       const dvx = bodies.vx[i] - bodies.vx[a]
       const dvy = bodies.vy[i] - bodies.vy[a]
       const energy = 0.5 * (dvx * dvx + dvy * dvy) + truePotential(rec.massRef, rec.r_t, Math.hypot(dx, dy), G)
@@ -251,6 +262,7 @@ function capturePass(region: Region, state: HaloState): void {
   const claimed = claimedIds(state)
   const previous = new Map<number, Capture>(state.captures.map((c) => [c.id, c]))
   const next: Capture[] = []
+  const size = periodSize(region)
   for (const rec of state.records) {
     if (!(rec.M > 0)) {
       continue
@@ -266,8 +278,8 @@ function capturePass(region: Region, state: HaloState): void {
       if (claimed.has(id)) {
         continue
       }
-      const dx = bodies.x[i] - bodies.x[a]
-      const dy = bodies.y[i] - bodies.y[a]
+      const dx = offsetOf(size, bodies.x[i] - bodies.x[a])
+      const dy = offsetOf(size, bodies.y[i] - bodies.y[a])
       const r = Math.hypot(dx, dy)
       if (r >= reach) {
         continue
@@ -365,9 +377,8 @@ function encounterPass(region: Region, state: HaloState): void {
       if (!(sat.M > 0) || !(host.M > 0) || ih < 0 || is < 0) {
         continue
       }
-      const dx = bodies.x[is] - bodies.x[ih]
-      const dy = bodies.y[is] - bodies.y[ih]
-      const d = Math.hypot(dx, dy)
+      const offset = nearestOffset(region, host, sat)
+      const d = Math.hypot(offset.dx, offset.dy)
       if (!(d < host.r_t)) {
         continue
       }
@@ -396,6 +407,10 @@ function relaxPass(region: Region, state: HaloState, dt: number): void {
     const target = sizeTarget(Math.max(rec.M, rec.massRef))
     rec.r_t = relaxRadius(rec.r_t, rec.M, G, dt, target)
   }
+}
+
+function periodSize(region: Region): number {
+  return region.period()?.size ?? 0
 }
 
 /* In an expanding box the frozen link is kept comoving and stretched by a(t); without one a is 1 and the link stays the physical one frozen at the first census. */

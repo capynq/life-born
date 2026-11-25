@@ -1,4 +1,5 @@
 import { BarnesHutGravity, type PeriodicBox } from './barnesHut'
+import { DEFAULT_THETA } from './barnesHutTypes'
 import type { Bodies } from './bodies'
 import { DirectGravity, dueDirect, type GravitySolver } from './gravity'
 import { GravityPool, canUseGravityPool } from './gravityPool'
@@ -28,7 +29,7 @@ export class AutoGravity implements GravitySolver {
   private readonly tree: BarnesHutGravity
   private pool: GravityPool | null = null
 
-  constructor(threshold = TREE_THRESHOLD, theta = 1.3, options: AutoGravityOptions = {}) {
+  constructor(threshold = TREE_THRESHOLD, theta = DEFAULT_THETA, options: AutoGravityOptions = {}) {
     this.threshold = threshold
     const threads = options.threads ?? 0
     const shared = threads > 0 && canUseGravityPool()

@@ -220,7 +220,7 @@ console.log(
     `stars-in-halos ${medInHalos.toFixed(3)} [${verdict(medInHalos >= TARGET.inHalos)} >=0.5]`,
     `collisions ${medCollisions} [${verdict(medCollisions >= TARGET.collisionsMin && medCollisions <= TARGET.collisionsMax)} 10-60]`,
     `cap-max ${capText(medCapMax)} [${verdict(!Number.isFinite(medCapMax) || medCapMax >= TARGET.capMax)} >=480 or never]`,
-    `bodies@${SIM_SECONDS} ${medBodies} [${verdict(medBodies <= TARGET.bodies)} <=5000]`,
+    `bodies@${SIM_SECONDS} ${medBodies} [${verdict(medBodies <= TARGET.bodies)} <=${TARGET.bodies}]`,
     `halo-share@300 ${medShare300.toFixed(3)} halo-share@${SIM_SECONDS} ${medShare600.toFixed(3)} [${verdict(medShare600 >= TARGET.haloShare && medShare600 > medShare300)} >=0.25 and growing]`,
     `halos@${SIM_SECONDS} ${medHalos600} [${verdict(medHalos600 >= TARGET.haloCountMin && medHalos600 <= TARGET.haloCountMax)} 3-8]`,
     `gas-in-halos ${medGas.toFixed(3)} dm-in-halos ${medDm.toFixed(3)}`,

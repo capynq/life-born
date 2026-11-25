@@ -10,7 +10,7 @@ export function stepCosmic(region: Region, dt: number, cosmic: CosmicFrame, prof
   const t0 = region.epochElapsed
   cosmic.settle(region, t0)
   if (region.accelDirty) {
-    region.computeAccelerations()
+    refreshFresh(region, profiler)
   }
   if (profiler !== null) {
     profiler.begin('integrate')
@@ -64,4 +64,54 @@ export function stepBlocks(region: Region, dt: number, profiler: StepProfiler | 
   region.scheduler.run(region, 'afterDrift', dt, profiler)
   processBoundaries(region, n + 1, dt, profiler)
   region.accelDirty = false
+}
+
+/* Between steps a body keeps the acceleration of the last evaluation, so a removal or a mass change made by a pre or post system pulls from the next evaluation on. Only bodies added since then (ax = ay = 0 exactly, as Bodies.add leaves them) are evaluated now, gravity and force fields alike. */
+function refreshFresh(region: Region, profiler: StepProfiler | null): void {
+  const b = region.bodies
+  const n = b.count
+  const solver = region.solver
+  region.accelDirty = false
+  if (solver.computeDue === undefined) {
+    region.computeAccelerations()
+    return
+  }
+  if (region.maskScratch.length < n) {
+    region.maskScratch = new Uint8Array(b.capacity)
+    region.gxScratch = new Float64Array(b.capacity)
+    region.gyScratch = new Float64Array(b.capacity)
+  }
+  const { maskScratch: fresh, gxScratch: keepX, gyScratch: keepY } = region
+  const { ax, ay } = b
+  let count = 0
+  for (let i = 0; i < n; i++) {
+    const f = ax[i] === 0 && ay[i] === 0 ? 1 : 0
+    fresh[i] = f
+    count += f
+  }
+  if (count === 0) {
+    return
+  }
+  keepX.set(ax.subarray(0, n))
+  keepY.set(ay.subarray(0, n))
+  if (profiler !== null) {
+    profiler.begin('gravity')
+  }
+  solver.computeDue(b, region.config.G, region.config.softening, fresh, ax, ay)
+  if (profiler !== null) {
+    profiler.end('gravity:fresh')
+    profiler.begin('forces')
+  }
+  for (const force of region.forces) {
+    force.apply(region)
+  }
+  for (let i = 0; i < n; i++) {
+    if (fresh[i] === 0) {
+      ax[i] = keepX[i]
+      ay[i] = keepY[i]
+    }
+  }
+  if (profiler !== null) {
+    profiler.end('forces')
+  }
 }

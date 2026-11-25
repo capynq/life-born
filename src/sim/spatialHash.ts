@@ -6,6 +6,8 @@ import { SWEEP_MAX_CELLS, swept, sweepWrappedPairs } from './spatialHashSweep'
 
 export { overlaps, overlapsWrapped } from './spatialHashPrimitives'
 
+export type PairSkip = (i: number, j: number) => boolean
+
 function wrapCell(k: number, n: number): number {
   return k >= 0 && k < n ? k : wrapIndex(k, n)
 }
@@ -37,6 +39,7 @@ export class SpatialHash {
   size = 0
   originX = 0
   originY = 0
+  skip: PairSkip | null = null
 
   constructor(cellSize: number) {
     this.cellSize = cellSize
@@ -78,7 +81,15 @@ export class SpatialHash {
     return this.size === 0 ? overlaps(b, i, j) : overlapsWrapped(b, i, j, this.size)
   }
 
-  findOverlaps(b: Bodies, include: (index: number) => boolean, out: Int32Array | null, period: Period | null = null): Uint32Array {
+  /* `skip` drops found pairs the caller knows cannot interact, before they are stored and sorted; it is held only for the call, so the hash stays cloneable. */
+  findOverlaps(b: Bodies, include: (index: number) => boolean, out: Int32Array | null, period: Period | null = null, skip: PairSkip | null = null): Uint32Array {
+    this.skip = skip
+    const pairs = this.collectOverlaps(b, include, out, period)
+    this.skip = null
+    return pairs
+  }
+
+  private collectOverlaps(b: Bodies, include: (index: number) => boolean, out: Int32Array | null, period: Period | null): Uint32Array {
     this.setPeriod(period)
     const n = b.count
     this.links = out !== null && out.length >= n ? out : ensureInt32(this.links, n)
@@ -374,6 +385,9 @@ export class SpatialHash {
   }
 
   private push(b: Bodies, i: number, j: number): void {
+    if (this.skip !== null && this.skip(i, j)) {
+      return
+    }
     if (this.pairCount === this.pairA.length) {
       const capacity = capacityFor(this.pairA.length, this.pairCount + 1)
       const nextA = new Uint32Array(capacity)

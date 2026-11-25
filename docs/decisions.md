@@ -2,6 +2,12 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-11-25
+
+- **The camera wheel keeps a selected planet or moon** (LB-102, LB-107). Wheeling in or out keeps the selected body under the cursor and the follow on it at every zoom, with no glide back to the star; only Esc, Backspace or the parent button step out. A pointed star still wins. Why: the owner saw the zoom land between the star and the gas giant.
+- **Body cap 6,000, paid for by a re-pin** (LB-66, LB-72, LB-73). Gravity theta 1.4 (rms force error 0.4 to 0.85% to 120 game-min; 1.5 reached 1% in crowded late cores, chosen by the advisor), new bodies evaluated fresh only, a star-star collision prefilter and wrapped halo distances. Every 6-helper window to 120 game-min is at or below the 5,000-cap build (whole runs 0.90 to 0.94); no cap or rogue refusals, where the old build refused on one seed. Rogue cap 160. Stars at 120 min move -8.6%, -1.4% and +2.1% on seeds 1 to 3, read as trajectory spread (theta 1.5 gave a smaller seed-1 deficit with more force error).
+- **Speed is measured on each arm's own marks** (LB-106, scripts/speedLock.ts). Equal-state lockstep is enough for bit-identical changes; a result-changing batch is timed on its own trajectory, with a base-against-base noise pair. Why: the owner asked for short runs, and galaxy model A's late cost came from its own trajectory.
+
 ## 2026-11-24
 
 - **Minds odds: about 0.1 to 0.15 per long-lived world** (LB-7, design docs/design/2026-11-24-life.md). This replaces "minds in about one big galaxy in two": a big galaxy has a median of 13 worlds that stay habitable for 3 billion years or more by 60 game-min, so most big galaxies get minds, often several. It is judged by 60 game-min (about 10 billion years). About a quarter of minds come from under ice, on a slower four-step ladder. Tidally locked worlds climb 1.5 times slower and wait out their young star's flares (a billion years) before rising past microbes. The odds are re-run with scripts/lifeCalibrate.ts after the 6,000 cap lands.

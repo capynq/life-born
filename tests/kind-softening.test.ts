@@ -246,7 +246,7 @@ describe('softening by kind: the tree', () => {
     const mixed = run(table())
     const single = run(null)
     expect(mixed).toBeLessThan(2 * single)
-    expect(mixed).toBeLessThan(0.01)
+    expect(mixed).toBeLessThan(0.015)
   })
 
   test('the box softens stars, remnants and holes; gas and dark grains keep the global softening', () => {

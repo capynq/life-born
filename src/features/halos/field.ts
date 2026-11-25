@@ -132,6 +132,7 @@ export const haloField: ForceField = {
     const records = haloRecords(region)
     const { bodies } = region
     const G = region.config.G
+    const size = region.period()?.size ?? 0
     let u = 0
     for (const rec of records) {
       const a = bodies.indexOf(rec.anchorId)
@@ -142,7 +143,9 @@ export const haloField: ForceField = {
         if (i === a || bodies.kind[i] === Kind.Halo) {
           continue
         }
-        const r = Math.hypot(bodies.x[i] - bodies.x[a], bodies.y[i] - bodies.y[a])
+        const dx = size === 0 ? bodies.x[i] - bodies.x[a] : wrapDelta(bodies.x[i] - bodies.x[a], size)
+        const dy = size === 0 ? bodies.y[i] - bodies.y[a] : wrapDelta(bodies.y[i] - bodies.y[a], size)
+        const r = Math.hypot(dx, dy)
         if (r > 0) {
           u += bodies.mass[i] * potentialAt(rec.M, rec.r_t, r, G)
         }

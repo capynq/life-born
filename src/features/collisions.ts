@@ -2,9 +2,9 @@ import { ACCRETION, COLLISION } from '../config'
 import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
-import { Kind } from '../sim/bodies'
-import { toNearestImage } from '../sim/period'
-import { overlaps, SpatialHash } from '../sim/spatialHash'
+import { Kind, type Bodies } from '../sim/bodies'
+import { toNearestImage, wrapDelta } from '../sim/period'
+import { overlaps, SpatialHash, type PairSkip } from '../sim/spatialHash'
 
 interface CollisionState {
   hash: SpatialHash
@@ -59,18 +59,34 @@ function collidableTable(region: Region): Uint8Array {
   return table
 }
 
+/* Two stars touch only within starContactScale of their radius sum, which is at most starHitScale (settled stars reach less), so star pairs farther apart than that leave the broadphase. */
+function apartStars(bodies: Bodies, size: number): PairSkip {
+  const { kind, x, y, radius } = bodies
+  const scale = ACCRETION.starHitScale
+  return (i, j) => {
+    if (kind[i] !== Kind.Star || kind[j] !== Kind.Star) {
+      return false
+    }
+    const dx = size > 0 ? wrapDelta(x[i] - x[j], size) : x[i] - x[j]
+    const dy = size > 0 ? wrapDelta(y[i] - y[j], size) : y[i] - y[j]
+    const reach = scale * (radius[i] + radius[j])
+    return dx * dx + dy * dy > reach * reach
+  }
+}
+
 export function contactPairs(region: Region): Uint32Array {
   const { bodies } = region
   const hash = stateOf(region).hash
   const table = collidableTable(region)
   const collidable = (i: number): boolean => table[bodies.kind[i]] === 1
   const period = region.period()
+  const skip = apartStars(bodies, period?.size ?? 0)
   if (ACCRETION.dustDust === 'merge') {
-    return hash.findOverlaps(bodies, collidable, null, period)
+    return hash.findOverlaps(bodies, collidable, null, period, skip)
   }
   const nonDust = (i: number): boolean => collidable(i) && bodies.kind[i] !== Kind.Dust
   const dust = (i: number): boolean => collidable(i) && bodies.kind[i] === Kind.Dust
-  return mergeSortedPairs([hash.findOverlaps(bodies, nonDust, null, period), hash.findProbeOverlaps(bodies, dust, nonDust, period)])
+  return mergeSortedPairs([hash.findOverlaps(bodies, nonDust, null, period, skip), hash.findProbeOverlaps(bodies, dust, nonDust, period)])
 }
 
 const resolveSystem: System = {

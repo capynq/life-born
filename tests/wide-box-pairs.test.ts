@@ -91,11 +91,17 @@ function orderedIds(pairs: ArrayLike<number>): string[] {
   return out.sort()
 }
 
+/* Stars count as touching only inside starHitScale of their radius sum; every other pair at its radius sum. */
+function contactReach(b: Bodies, i: number, j: number): number {
+  const sum = b.radius[i] + b.radius[j]
+  return b.kind[i] === Kind.Star && b.kind[j] === Kind.Star ? ACCRETION.starHitScale * sum : sum
+}
+
 function bruteContacts(b: Bodies, size: number, keep: (i: number, j: number) => boolean): string[] {
   const out: number[] = []
   for (let i = 0; i < b.count; i++) {
     for (let j = i + 1; j < b.count; j++) {
-      if (keep(i, j) && wrappedInside(b, i, j, size, b.radius[i] + b.radius[j])) {
+      if (keep(i, j) && wrappedInside(b, i, j, size, contactReach(b, i, j))) {
         out.push(b.id[i], b.id[j])
       }
     }
@@ -157,17 +163,34 @@ describe('periodic boxes wider than the sweep takes', () => {
     const region = periodicRegion(p)
     const b = region.bodies
     const hi = p.lowX + p.size
-    b.add({ kind: Kind.Star, x: p.lowX + 1, y: 0, mass: 1, radius: 3 })
-    b.add({ kind: Kind.Star, x: hi - 1, y: 0, mass: 1, radius: 3 })
-    b.add({ kind: Kind.Star, x: 0, y: p.lowY + 1, mass: 1, radius: 3 })
-    b.add({ kind: Kind.Star, x: 0, y: hi - 1, mass: 1, radius: 3 })
-    b.add({ kind: Kind.Star, x: p.lowX + 1, y: p.lowY + 1, mass: 1, radius: 3 })
-    b.add({ kind: Kind.Star, x: hi - 1, y: hi - 1, mass: 1, radius: 3 })
-    b.add({ kind: Kind.Star, x: p.lowX + 500_000, y: 77, mass: 1, radius: 3 })
-    b.add({ kind: Kind.Star, x: 200_000, y: 77, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: p.lowX + 1, y: 0, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: hi - 1, y: 0, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: 0, y: p.lowY + 1, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: 0, y: hi - 1, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: p.lowX + 1, y: p.lowY + 1, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: hi - 1, y: hi - 1, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: p.lowX + 500_000, y: 77, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: 200_000, y: 77, mass: 1, radius: 3 })
     const found = orderedIds(contactPairs(region))
     expect(found).toEqual(bruteContacts(b, p.size, () => true))
     expect(found.length).toBe(3)
+  })
+
+  test('star pairs leave the broadphase unless they are inside starHitScale of their radius sum, across the seam too', () => {
+    setDustDust('merge')
+    const p = WIDE_CONTACT
+    const region = periodicRegion(p)
+    const b = region.bodies
+    const hi = p.lowX + p.size
+    const touch = 0.5 * ACCRETION.starHitScale * 6
+    b.add({ kind: Kind.Star, x: p.lowX + touch / 2, y: 0, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Star, x: hi - touch / 2, y: 0, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Star, x: 0, y: 40, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Star, x: 2, y: 40, mass: 1, radius: 3 })
+    b.add({ kind: Kind.Planet, x: 1, y: 40, mass: 1, radius: 3 })
+    const found = orderedIds(contactPairs(region))
+    expect(found).toEqual(['1,2', '3,5', '4,5'])
+    expect(found).toEqual(bruteContacts(b, p.size, () => true))
   })
 
   for (const [name, period] of [['wide', WIDE_WITHIN_PERIOD], ['narrow control', { size: 1_000_000, lowX: 0, lowY: 0 }]] as const) {

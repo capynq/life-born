@@ -16,7 +16,7 @@ export const RADIUS_FACTOR: Readonly<Record<number, number>> = {
   9: 0.3,
 }
 
-export const LIMITS = { maxBodies: 5000, maxDust: 2500 } as const
+export const LIMITS = { maxBodies: 6000, maxDust: 2500 } as const
 
 export const COLLISION = { cellSize: 16 } as const
 
@@ -54,7 +54,7 @@ export const STAR_GROWTH = {
   rockyShare: 0.1,
 }
 
-export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4, theta: 1.3 } as const
+export const GAME_SIM = { G: 3.3, dt: 1 / 30, softening: 4, theta: 1.4 } as const
 
 export const COSMIC = { radius: 1200, dmMass: 15, gasMass: 2.5 } as const
 
@@ -245,7 +245,7 @@ export const SMBH = {
 export const TDE = { hillsMass: 400 } as const
 export const STRIP = { scale: 0.1, k: 1 / 3, maxRange: 6, rateHz: 2, ratioMin: 0.6, ratioMax: 1.6 } as const
 export const ROGUE = {
-  maxActive: 64,
+  maxActive: 160,
   mass: 0,
   radius: 0.2,
   kick: 0.5,

@@ -1,3 +1,4 @@
+import { LIMITS } from '../../src/config'
 import { type CapState } from '../../src/features/blackHoleJets'
 import { type EnvelopeLedger } from '../../src/features/stellarEvolution'
 import { type StarLedger } from '../../src/features/starLedger'
@@ -21,7 +22,7 @@ export const TARGET = {
   stars600: 100,
   galaxy600: 30,
   inHalos: 0.5,
-  bodies: 5000,
+  bodies: LIMITS.maxBodies,
   collisionsMin: 10,
   collisionsMax: 60,
   capMax: 480,

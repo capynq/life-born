@@ -1,6 +1,7 @@
 import { HALOS } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
+import { nearestOffset } from './mergeA'
 import { frictionKick, frictionRate, haloRecords, type HaloRecord } from './model'
 
 const kick = new Float64Array(2)
@@ -32,7 +33,8 @@ export const frictionSystem: System = {
         if (ih < 0 || is < 0) {
           continue
         }
-        const d = Math.hypot(bodies.x[is] - bodies.x[ih], bodies.y[is] - bodies.y[ih])
+        const offset = nearestOffset(region, host, sat)
+        const d = Math.hypot(offset.dx, offset.dy)
         if (!(d < host.r_t)) {
           continue
         }

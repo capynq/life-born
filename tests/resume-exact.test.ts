@@ -81,8 +81,9 @@ describe('resume is exact', () => {
     runTo(resumed, RESUME_STEP)
     expect(fullStateHash(resumed.region.bodies)).toBe(expected)
 
+    /* rot, rotAge and progenitor are display-only; metal is left out because metal-aware planets decide which rogues a death releases */
     const lossy = structuredClone(save)
-    for (const column of ['metal', 'rot', 'rotAge', 'progenitor']) {
+    for (const column of ['rot', 'rotAge', 'progenitor']) {
       lossy.snapshot.bodies.arrays[column].fill(0)
     }
     const dropped = resumeFrom(lossy)

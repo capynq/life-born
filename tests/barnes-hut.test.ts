@@ -167,7 +167,7 @@ describe('BarnesHutGravity', () => {
     const bodies = cloud(new Rng(5), 600)
     const defaults = solve(new AutoGravity(), bodies)
     const configured = solve(new AutoGravity(TREE_THRESHOLD, GAME_SIM.theta), bodies)
-    const wider = solve(new AutoGravity(TREE_THRESHOLD, 1.5), bodies)
+    const wider = solve(new AutoGravity(TREE_THRESHOLD, 1.7), bodies)
     expect(Array.from(configured.ax)).toEqual(Array.from(defaults.ax))
     expect(Array.from(configured.ay)).toEqual(Array.from(defaults.ay))
     const diff = Array.from(wider.ax).reduce((max, v, i) => Math.max(max, Math.abs(v - configured.ax[i])), 0)

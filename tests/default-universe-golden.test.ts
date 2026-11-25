@@ -6,7 +6,7 @@ import { SimHost } from '../src/worker/simHost'
 const LONG = process.env.LONG_GOLDEN === '1'
 const SHORT_STEPS = 9000
 const LONG_STEPS = 36000
-const DEFAULT_SEED1_GOLDEN = '52360423fc3007b7'
+const DEFAULT_SEED1_GOLDEN = '426d430c2685b908'
 
 function bodyHashAfter(seed: number, steps: number): string {
   const host = new SimHost({ seed, threads: 0 })
@@ -28,10 +28,10 @@ describe('default universe golden: the expanding cosmos', () => {
   }, 60_000)
 
   test.skipIf(!LONG)('default options, seed 1, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(1, LONG_STEPS)).toBe('15ef5c911ea80a25')
+    expect(bodyHashAfter(1, LONG_STEPS)).toBe('cc4b03a51a75a4a9')
   }, 300_000)
 
   test.skipIf(!LONG)('default options, seed 2, bang at step 0, 1200 sim-s pins the exact body state', () => {
-    expect(bodyHashAfter(2, LONG_STEPS)).toBe('366c38731d72513f')
+    expect(bodyHashAfter(2, LONG_STEPS)).toBe('5cff55f355f27477')
   }, 300_000)
 })
