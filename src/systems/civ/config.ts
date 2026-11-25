@@ -29,8 +29,8 @@ export const CIV = {
   /* A10 settle rate per Myr: settleRate x R x (1 + min(lights, settleSat) / settleSat) */
   settleRate: 0.05,
   settleSat: 8,
-  /* A11 richness factors */
-  rich: { belt: 0.5, giant: 0.3, icy: 0.2, zMin: 0.3, zMax: 2, heavy: 1.2 },
+  /* A11 richness factors. zMin 0.6 (C2 replay, was 0.3): the first minds come on metal-poor stars, and at 0.3 a lone poor home light starved a new civ within a game-minute */
+  rich: { belt: 0.5, giant: 0.3, icy: 0.2, zMin: 0.6, zMax: 2, heavy: 1.2 },
   /* A12 home pattern rates per kyr (lengths in the pattern table): famine x (1 - P), plague x C (WORLDWIDE on), war x T, uprising x (1 - K) T, golden x P K, stagnation x K (1 - T), boom x P */
   homeRates: { famine: 0.5, plague: 0.3, war: 1, uprising: 1, golden: 0.3, stagnation: 0.2, boom: 0.2 },
   /* A13 star pattern rates per Gyr: boom x P K, golden x P K (1 - T), trade boom x P (link share), civil war x T (1 - K / 2), breakaway x (1 - K) T, stagnation x K (1 - T) when old; a dark age at `dark` while P <= darkP; the inward uprising x (1 - K) T */
@@ -68,17 +68,17 @@ export const CIV = {
   /* A22 crisis triggers: a lost light holding this share of the civ, the home warning horizon */
   crisisShare: 0.2,
   crisisWarnMyr: 100,
-  /* A23 drifts per Myr: K toward kTarget - kSize x log2(lights / 8) at kRate; T up tShort x short share and tGap x log2(lights / 8) (core-versus-edge gaps, design 2.2; a C1 gap fill), down tFall; P relaxes to mean stock / cap over pRelaxMyr */
+  /* A23 drifts per Myr (tGap 0.0006 from the C2 replay, was 0.0005: breakaways 10 to 25 by 90 min): K toward kTarget - kSize x log2(lights / 8) at kRate; T up tShort x short share and tGap x log2(lights / 8) (core-versus-edge gaps, design 2.2; a C1 gap fill), down tFall; P relaxes to mean stock / cap over pRelaxMyr */
   kTarget: 0.8,
   kRate: 0.001,
   kSize: 0.05,
   tShort: 0.01,
   tFall: 0.002,
-  tGap: 0.0005,
+  tGap: 0.0006,
   pRelaxMyr: 50,
-  /* A24 dusk: Weibull scale and shape; an Endure at dusk fades over fadeYears */
+  /* A24 dusk: Weibull scale and shape (3 from the C2 replay, was 2: fewer young civs reach their dusk, median 3.5 Gyr); an Endure at dusk fades over fadeYears */
   duskScale: 4e9,
-  duskShape: 2,
+  duskShape: 3,
   fadeYears: [200e6, 500e6],
   /* A25 brink weights by cause, over [endure, ascend, scatter, fall, flee] */
   brink: {
