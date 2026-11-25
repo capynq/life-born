@@ -52,21 +52,58 @@ function tpMask(civ: Civ): number {
 function rowsOf(state: CivState, w: CivWorld): Float64Array {
   const out = new Float64Array(w.live.length * CIV_ROW_COLUMNS)
   const g = w.graph
-  w.live.forEach((id, k) => {
+  const asking = new Set<number>()
+  for (const ask of w.asks) {
+    asking.add(ask.civ)
+  }
+  const watching = w.watch.size > 0
+  let o = 0
+  for (const id of w.live) {
     const civ = w.civs[id]
-    const asking = w.asks.some((ask) => ask.civ === id)
-    const flags = (isWatched(w, civ) ? CIV_FLAG.watched : 0) | (civ.ice ? CIV_FLAG.ice : 0) | (asking ? CIV_FLAG.asking : 0)
-    const home = civ.stage <= STAGE.spacefaring ? coverAt(civ, w.civYear) : civ.C
-    out.set([id, civ.parent, state.host[civ.home], civ.slot, civ.capital < 0 ? -1 : g.sys[civ.capital], civ.galaxy, civ.stage, civ.stageYear, civ.born, civ.lights, civ.peak, tpMask(civ), flags, civ.pattern, civ.patternStart, civ.K, civ.P, civ.C, home], k * CIV_ROW_COLUMNS)
-  })
+    out[o] = id
+    out[o + 1] = civ.parent
+    out[o + 2] = state.host[civ.home]
+    out[o + 3] = civ.slot
+    out[o + 4] = civ.capital < 0 ? -1 : g.sys[civ.capital]
+    out[o + 5] = civ.galaxy
+    out[o + 6] = civ.stage
+    out[o + 7] = civ.stageYear
+    out[o + 8] = civ.born
+    out[o + 9] = civ.lights
+    out[o + 10] = civ.peak
+    out[o + 11] = tpMask(civ)
+    out[o + 12] = (watching && isWatched(w, civ) ? CIV_FLAG.watched : 0) | (civ.ice ? CIV_FLAG.ice : 0) | (asking.has(id) ? CIV_FLAG.asking : 0)
+    out[o + 13] = civ.pattern
+    out[o + 14] = civ.patternStart
+    out[o + 15] = civ.K
+    out[o + 16] = civ.P
+    out[o + 17] = civ.C
+    out[o + 18] = civ.stage <= STAGE.spacefaring ? coverAt(civ, w.civYear) : civ.C
+    o += CIV_ROW_COLUMNS
+  }
   return out
 }
 
+function endedCount(w: CivWorld): number {
+  return w.civs.length - w.live.length
+}
+
 function epitaphsOf(w: CivWorld): Float64Array {
-  const ended = w.civs.filter((civ) => civ.stage === STAGE.ended)
-  const out = new Float64Array(ended.length * CIV_EPITAPH_COLUMNS)
-  ended.forEach((civ, k) => out.set([civ.id, w.graph.sys[civ.home], civ.born, civ.ended, civ.cause, civ.peak], k * CIV_EPITAPH_COLUMNS))
-  return out
+  const out = new Float64Array(endedCount(w) * CIV_EPITAPH_COLUMNS)
+  let o = 0
+  for (const civ of w.civs) {
+    if (civ.stage !== STAGE.ended) {
+      continue
+    }
+    out[o] = civ.id
+    out[o + 1] = w.graph.sys[civ.home]
+    out[o + 2] = civ.born
+    out[o + 3] = civ.ended
+    out[o + 4] = civ.cause
+    out[o + 5] = civ.peak
+    o += CIV_EPITAPH_COLUMNS
+  }
+  return o === out.length ? out : out.slice(0, o)
 }
 
 function asksOf(w: CivWorld): Float64Array {
@@ -86,49 +123,78 @@ function lightsOf(state: CivState, w: CivWorld): Float64Array {
   for (let s = 0; s < t.count; s++) {
     const light = t.light[s]
     const o = s * CIV_LIGHT_COLUMNS
-    out.set([g.sys[light], state.host[light], t.civ[s], t.share[s], t.stock[s], t.since[s], t.flags[s]], o)
+    out[o] = g.sys[light]
+    out[o + 1] = state.host[light]
+    out[o + 2] = t.civ[s]
+    out[o + 3] = t.share[s]
+    out[o + 4] = t.stock[s]
+    out[o + 5] = t.since[s]
+    out[o + 6] = t.flags[s]
     for (let k = 0; k < CIV.links; k++) {
       const j = t.links[s * CIV.links + k]
       out[o + 7 + k] = j < 0 ? -1 : g.sys[j]
     }
   }
-  let row = t.count
+  let o = t.count * CIV_LIGHT_COLUMNS
   for (const [maker, lights] of [...w.marks].sort((a, b) => a[0] - b[0])) {
     for (const light of lights) {
-      out.set([g.sys[light], state.host[light], maker, 0, 0, -1, CIV_MARK, -1, -1, -1, -1], row * CIV_LIGHT_COLUMNS)
-      row++
+      out[o] = g.sys[light]
+      out[o + 1] = state.host[light]
+      out[o + 2] = maker
+      out[o + 5] = -1
+      out[o + 6] = CIV_MARK
+      out[o + 7] = -1
+      out[o + 8] = -1
+      out[o + 9] = -1
+      out[o + 10] = -1
+      o += CIV_LIGHT_COLUMNS
     }
   }
   return out
 }
 
-/* Ships and probes in flight, the CIV_SHIP_MAX soonest arrivals: colony ships from their settle keys (arrival is the key less the settle delay), probes from their arrival keys. Launch years come back from the flight time on today's graph. */
+/* Ships and probes in flight, the CIV_SHIP_MAX soonest arrivals by (arrival, seq): colony ships from their settle keys (arrival is the key less the settle delay), probes from their arrival keys. Launch years come back from the flight time on today's graph, for the kept rows only. */
 function shipsOf(w: CivWorld): Float64Array {
   const g = w.graph
   const r = w.heap.rows
-  const found: number[][] = []
+  const at: number[] = []
   for (let i = 0; i < w.heap.size; i++) {
-    const o = i * ROW
-    const kind = r[o + 3]
-    if (kind === KEY.settle) {
+    const kind = r[i * ROW + 3]
+    if (kind === KEY.settle || kind === KEY.probe) {
+      at.push(i * ROW)
+    }
+  }
+  const arrival = (o: number): number => (r[o + 3] === KEY.settle ? r[o] - CIV.settleDelay : r[o])
+  at.sort((a, b) => arrival(a) - arrival(b) || r[a + 2] - r[b + 2])
+  const kept = Math.min(at.length, CIV_SHIP_MAX)
+  const out = new Float64Array(kept * CIV_SHIP_COLUMNS)
+  for (let k = 0; k < kept; k++) {
+    const o = at[k]
+    const q = k * CIV_SHIP_COLUMNS
+    out[q] = r[o + 4]
+    if (r[o + 3] === KEY.settle) {
       const from = r[o + 5]
       const to = r[o + 6]
       const arrive = r[o] - CIV.settleDelay
-      found.push([r[o + 4], g.sys[from], g.sys[to], arrive - Math.round(lightDist(g, from, to) * YEARS_PER_UNIT), arrive, SHIP_KIND.colony, r[o + 2]])
-    } else if (kind === KEY.probe) {
+      out[q + 1] = g.sys[from]
+      out[q + 2] = g.sys[to]
+      out[q + 3] = arrive - Math.round(lightDist(g, from, to) * YEARS_PER_UNIT)
+      out[q + 4] = arrive
+      out[q + 5] = SHIP_KIND.colony
+    } else {
       const packed = r[o + 6]
       const from = Math.floor(packed / PROBE_PACK) - 1
       const to = r[o + 5]
       const replicator = packed % 2 === 1
       const speed = replicator ? CIV.probeC : CIV.voyagerC
       const flight = Math.round((lightDist(g, from, to) * CIV.pcPerUnit * CIV.lyPerPc) / speed)
-      found.push([r[o + 4], g.sys[from], g.sys[to], r[o] - flight, r[o], replicator ? SHIP_KIND.replicator : SHIP_KIND.voyager, r[o + 2]])
+      out[q + 1] = g.sys[from]
+      out[q + 2] = g.sys[to]
+      out[q + 3] = r[o] - flight
+      out[q + 4] = r[o]
+      out[q + 5] = replicator ? SHIP_KIND.replicator : SHIP_KIND.voyager
     }
   }
-  found.sort((a, b) => a[4] - b[4] || a[6] - b[6])
-  const kept = found.slice(0, CIV_SHIP_MAX)
-  const out = new Float64Array(kept.length * CIV_SHIP_COLUMNS)
-  kept.forEach((ship, k) => out.set(ship.slice(0, CIV_SHIP_COLUMNS), k * CIV_SHIP_COLUMNS))
   return out
 }
 
@@ -137,11 +203,12 @@ interface Cache {
   stamp: number
   steps: number
   year: number
+  ended: number
 }
 
 const caches = new WeakMap<Region, Cache>()
 
-/* The civ tables for a frame, copied (the page takes the buffers). Rebuilt when the stamp moved (a model event or a refresh), the loop's year moved at a slow pace, or a game-second of steps passed (shares and stocks drift every step). */
+/* The civ tables for a frame, copied (the page takes the buffers). Rebuilt when the stamp moved (a shown model event or a refresh), the loop's year moved at a slow pace, or a game-second of steps passed (shares and stocks drift every step); the epitaphs only when a civ ended, since an ended civ's row never changes. */
 export function civFrame(region: Region): CivTables {
   if (!region.installed.includes(CIVS_ID)) {
     return empty()
@@ -154,7 +221,9 @@ export function civFrame(region: Region): CivTables {
   const stamp = civStampOf(region)
   let cache = caches.get(region)
   if (cache === undefined || cache.stamp !== stamp || (cache.year !== w.civYear && cache.steps === region.steps) || region.steps < cache.steps || region.steps - cache.steps >= MAX_STALE_STEPS) {
-    cache = { tables: { civRows: rowsOf(state, w), civEpitaphs: epitaphsOf(w), civAsks: asksOf(w), civLights: lightsOf(state, w), civShips: shipsOf(w) }, stamp, steps: region.steps, year: w.civYear }
+    const ended = endedCount(w)
+    const epitaphs = cache !== undefined && cache.ended === ended && region.steps >= cache.steps ? cache.tables.civEpitaphs : epitaphsOf(w)
+    cache = { tables: { civRows: rowsOf(state, w), civEpitaphs: epitaphs, civAsks: asksOf(w), civLights: lightsOf(state, w), civShips: shipsOf(w) }, stamp, steps: region.steps, year: w.civYear, ended }
     caches.set(region, cache)
   }
   const t = cache.tables

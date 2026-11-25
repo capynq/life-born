@@ -12,6 +12,8 @@ import { SimHost, type SimHostOptions } from '../../src/worker/simHost'
 
 export const FIXTURE_600 = new URL('../fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
 export const FIXTURE_MINDS = new URL('../fixtures/save-d8c5077.minds.v8.gz', import.meta.url).pathname
+/* Seed 3 at 5,850 game-s (scripts/make-save-fixture.ts --seed 3 --seconds 5850, tree 159508c): just before the civ light tier first coarsens. */
+export const FIXTURE_COARSE = new URL('../fixtures/save-159508c.coarse.v8.gz', import.meta.url).pathname
 
 export function loadRecord(path: string): SaveRecord {
   return deserialize(gunzipSync(readFileSync(path))) as SaveRecord

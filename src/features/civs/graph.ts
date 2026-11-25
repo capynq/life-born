@@ -23,9 +23,11 @@ interface Grid {
   bucketOf: Map<number, number>
   start: Int32Array
   members: Int32Array
+  xs: Float64Array
+  ys: Float64Array
 }
 
-/* The listed lights by cell (cell side about `reach`, wrapped on the periodic box), as one CSR table: bucket b holds members[start[b]..start[b + 1]], in index order. */
+/* The listed lights by cell (cell side about `reach`, wrapped on the periodic box), as one CSR table: bucket b holds members[start[b]..start[b + 1]], in index order, with their places copied in the same order (xs, ys). */
 function gridOf(g: LightGraph, listed: Uint8Array, reach: number): Grid {
   const n = g.n
   const cx = new Int32Array(n)
@@ -66,12 +68,17 @@ function gridOf(g: LightGraph, listed: Uint8Array, reach: number): Grid {
   }
   const fill = start.slice(0, bucketOf.size)
   const members = new Int32Array(start[bucketOf.size])
+  const xs = new Float64Array(members.length)
+  const ys = new Float64Array(members.length)
   for (let i = 0; i < n; i++) {
     if (listed[i] === 1) {
-      members[fill[bucket[i]]++] = i
+      const at = fill[bucket[i]]++
+      members[at] = i
+      xs[at] = g.x[i]
+      ys[at] = g.y[i]
     }
   }
-  return { cx, cy, nx, wrap, bucketOf, start, members }
+  return { cx, cy, nx, wrap, bucketOf, start, members, xs, ys }
 }
 
 /* The forward half of the 3 x 3 cell stencil: with the cell itself (pairs i < j), every unordered pair of nearby lights is met once. */
@@ -102,16 +109,22 @@ function grow(p: Pairs): void {
   p.d = nd
 }
 
-/* The pairs (i in one run of members, j in another, or later in the same run) within reach. */
-function pairRun(x: Float64Array, y: Float64Array, period: number, reach: number, members: Int32Array, from: number, to: number, oFrom: number, oTo: number, same: boolean, out: Pairs): void {
+/* The pairs (i in one run of members, j in another, or later in the same run) within reach. A pair with |dx| or |dy| past reach is passed over before the square root: sqrt(dx * dx) is |dx| to the bit and the sum only adds, so its distance would be past reach too. */
+function pairRun(grid: Grid, period: number, reach: number, from: number, to: number, oFrom: number, oTo: number, same: boolean, out: Pairs): void {
+  const { xs, ys, members } = grid
+  const wrap = period > 0
   for (let p = from; p < to; p++) {
-    const i = members[p]
-    const xi = x[i]
-    const yi = y[i]
+    const xi = xs[p]
+    const yi = ys[p]
     for (let q = same ? p + 1 : oFrom; q < oTo; q++) {
-      const j = members[q]
-      const dx = period > 0 ? wrapDelta(x[j] - xi, period) : x[j] - xi
-      const dy = period > 0 ? wrapDelta(y[j] - yi, period) : y[j] - yi
+      const dx = wrap ? wrapDelta(xs[q] - xi, period) : xs[q] - xi
+      if (dx > reach || dx < -reach) {
+        continue
+      }
+      const dy = wrap ? wrapDelta(ys[q] - yi, period) : ys[q] - yi
+      if (dy > reach || dy < -reach) {
+        continue
+      }
       const d = Math.sqrt(dx * dx + dy * dy)
       if (d > reach) {
         continue
@@ -119,25 +132,29 @@ function pairRun(x: Float64Array, y: Float64Array, period: number, reach: number
       if (out.count === out.a.length) {
         grow(out)
       }
-      out.a[out.count] = i
-      out.b[out.count] = j
+      out.a[out.count] = members[p]
+      out.b[out.count] = members[q]
       out.d[out.count] = d
       out.count++
     }
   }
 }
 
+/* One pair buffer for every build (a build never keeps it), grown as needed. */
+const scratch: Pairs = { a: new Int32Array(4096), b: new Int32Array(4096), d: new Float64Array(4096), count: 0 }
+
 /* Every pair of listed lights within reach, once, with its distance. wrapDelta is odd for any pair within reach, so d(i, j) is d(j, i) to the bit. */
 function pairsOf(g: LightGraph, grid: Grid, reach: number): Pairs {
-  const { x, y, period } = g
-  const { nx, wrap, bucketOf, start, members } = grid
-  const out: Pairs = { a: new Int32Array(4096), b: new Int32Array(4096), d: new Float64Array(4096), count: 0 }
+  const { period } = g
+  const { nx, wrap, bucketOf, start } = grid
+  const out = scratch
+  out.count = 0
   for (const [key, cell] of bucketOf) {
     const cx = key % nx
     const cy = (key - cx) / nx
     const from = start[cell]
     const to = start[cell + 1]
-    pairRun(x, y, period, reach, members, from, to, from, to, true, out)
+    pairRun(grid, period, reach, from, to, from, to, true, out)
     for (const [ox, oy] of HALF_STENCIL) {
       let gx = cx + ox
       let gy = cy + oy
@@ -147,28 +164,33 @@ function pairsOf(g: LightGraph, grid: Grid, reach: number): Pairs {
       }
       const other = bucketOf.get(gy * nx + gx)
       if (other !== undefined && other !== cell) {
-        pairRun(x, y, period, reach, members, from, to, start[other], start[other + 1], false, out)
+        pairRun(grid, period, reach, from, to, start[other], start[other + 1], false, out)
       }
     }
   }
   return out
 }
 
+/* Insertion sort by distance, then index: linear on a list that is nearly in order. */
+function insertionSort(d: Float64Array, j: Int32Array, from: number, to: number): void {
+  for (let a = from + 1; a < to; a++) {
+    const dv = d[a]
+    const jv = j[a]
+    let b = a - 1
+    while (b >= from && (d[b] > dv || (d[b] === dv && j[b] > jv))) {
+      d[b + 1] = d[b]
+      j[b + 1] = j[b]
+      b--
+    }
+    d[b + 1] = dv
+    j[b + 1] = jv
+  }
+}
+
 /* Sorts one list in place by distance, then index: insertion sort for short lists, a merge sort through scratch for long ones. */
 function sortList(d: Float64Array, j: Int32Array, from: number, to: number, td: Float64Array, tj: Int32Array): void {
   if (to - from <= 32) {
-    for (let a = from + 1; a < to; a++) {
-      const dv = d[a]
-      const jv = j[a]
-      let b = a - 1
-      while (b >= from && (d[b] > dv || (d[b] === dv && j[b] > jv))) {
-        d[b + 1] = d[b]
-        j[b + 1] = j[b]
-        b--
-      }
-      d[b + 1] = dv
-      j[b + 1] = jv
-    }
+    insertionSort(d, j, from, to)
     return
   }
   const mid = (from + to) >> 1
@@ -198,7 +220,7 @@ function sortList(d: Float64Array, j: Int32Array, from: number, to: number, td: 
   j.set(tj.subarray(from, to), from)
 }
 
-/* The neighbour columns over the listed lights: every other listed light within reach, sorted by (distance, index), as buildGraph gives them; a light that is not listed has no neighbours and is no one's. Arrays are sized to the graph's capacity, so a light added before the next build starts with an empty list. */
+/* The neighbour columns over the listed lights: every other listed light within reach, sorted by (distance, index), as buildGraph gives them; a light that is not listed has no neighbours and is no one's. Arrays are sized to the graph's capacity, so a light added before the next build starts with an empty list. The weights rich^richPow and rich^3 are a light's for good (addLight writes them, ensureRoom carries them), so they are computed here only when missing, after a restore. */
 export function linkNeighbours(g: LightGraph, listed: Uint8Array, reach: number = CIV.reach): void {
   const cap = g.x.length
   const n = g.n
@@ -229,16 +251,12 @@ export function linkNeighbours(g: LightGraph, listed: Uint8Array, reach: number 
   for (let i = 0; i < n; i++) {
     sortList(dist, idx, nStart[i], nStart[i + 1], td, tj)
   }
-  const nDist = dist
-  const nNear = new Float64Array(total)
-  const scale = CIV.distScale
-  for (let e = 0; e < total; e++) {
-    nNear[e] = Math.exp(-nDist[e] / scale)
-  }
   hide(g, 'nStart', nStart)
   hide(g, 'nIdx', idx)
-  hide(g, 'nDist', nDist)
-  hide(g, 'nNear', nNear)
+  hide(g, 'nDist', dist)
+  if (g.richW !== undefined && g.richW.length === cap && g.rich3 !== undefined && g.rich3.length === cap) {
+    return
+  }
   const richW = new Float64Array(cap)
   const rich3 = new Float64Array(cap)
   const rich = g.rich

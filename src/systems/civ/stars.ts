@@ -146,7 +146,7 @@ export function onLaunch(w: CivWorld, civ: Civ, index: number, year: number): vo
     const j = g.nIdx[e]
     if (t.owner[j] < 0 && w.inbound[j] < 0 && g.galaxy[j] === civ.galaxy && !blocked(w, civ, j)) {
       cands.push(e)
-      weights.push(rich[j] * g.nNear[e])
+      weights.push(rich[j] * Math.exp(-g.nDist[e] / CIV.distScale))
     }
   }
   const pick = pickIndex(weights, unit(w.seed, civ.id, year, SALT.target + index))

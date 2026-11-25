@@ -106,13 +106,14 @@ function warnHomes(region: Region, state: CivState, w: CivWorld, year: number): 
   }
 }
 
-/* Re-reads the lights from the bodies (design 2.5): every graph light's host, place and galaxy key; lights that closed (the host became a white dwarf, kept no planet, or left), lights that opened, and new lights in sysId order; then the neighbour lists and the home warnings. The model hears each change as the replay's open and close. */
+/* Re-reads the lights from the bodies (design 2.5): every graph light's host, place and galaxy key; lights that closed (the host became a white dwarf, kept no planet, or left), lights that opened, and new lights in sysId order; then the neighbour lists and the home warnings. The model hears each change as the replay's open and close. Whether a star keeps a planet is read once per body (`keeps`). */
 export function refreshLights(region: Region, state: CivState, w: CivWorld, year: number): void {
   const { bodies } = region
   const records = region.component<SystemRecord>(SYSTEM_COMPONENT)
   const keys = memberKeys(region)
   const seen = new Map<number, number>()
   const fresh: { sysId: number; index: number }[] = []
+  const keeps = new Uint8Array(bodies.count)
   for (let i = 0; i < bodies.count; i++) {
     const kind = bodies.kind[i]
     if (kind !== Kind.Star && kind !== Kind.WhiteDwarf) {
@@ -123,8 +124,11 @@ export function refreshLights(region: Region, state: CivState, w: CivWorld, year
       continue
     }
     seen.set(record.sysId, i)
-    if (kind === Kind.Star && indexOfSys(region, state, record.sysId) < 0 && presentPlanets(region, record).length > 0) {
-      fresh.push({ sysId: record.sysId, index: i })
+    if (kind === Kind.Star && presentPlanets(region, record).length > 0) {
+      keeps[i] = 1
+      if (indexOfSys(region, state, record.sysId) < 0) {
+        fresh.push({ sysId: record.sysId, index: i })
+      }
     }
   }
   const g = w.graph
@@ -141,7 +145,7 @@ export function refreshLights(region: Region, state: CivState, w: CivWorld, year
     g.x[j] = bodies.x[i]
     g.y[j] = bodies.y[i]
     const kind = bodies.kind[i]
-    const open = kind === Kind.Star && presentPlanets(region, records.get(bodies.id[i]) as SystemRecord).length > 0
+    const open = keeps[i] === 1
     if (g.open[j] === 1 && !open) {
       closeLight(state, w, j, kind === Kind.WhiteDwarf, year)
     } else if (g.open[j] === 0 && open && state.closed[j] === 0) {

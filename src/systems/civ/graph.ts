@@ -13,8 +13,7 @@ export interface LightGraph {
   nStart: Int32Array
   nIdx: Int32Array
   nDist: Float64Array
-  /* exp(-d / distScale) per neighbour entry, and rich^richPow and rich^3 per light: the target weights, computed once. */
-  nNear: Float64Array
+  /* rich^richPow and rich^3 per light: the target weights, computed once (the distance factor exp(-d / distScale) is taken at the launch, for the source's entries only). */
   richW: Float64Array
   rich3: Float64Array
   galaxySize: Map<number, number>
@@ -177,7 +176,6 @@ export function buildGraph(input: GraphInput, reach: number = CIV.reach): LightG
     nStart,
     nIdx: Int32Array.from(idx),
     nDist,
-    nNear: nDist.map((d) => Math.exp(-d / CIV.distScale)),
     richW: rich.map((r) => Math.pow(r, CIV.richPow)),
     rich3: rich.map((r) => r * r * r),
     galaxySize,

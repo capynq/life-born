@@ -5,19 +5,23 @@ import { civStateOf } from './state'
 
 const stamps = new WeakMap<Region, number>()
 
-/* Bumped on every model event and every light refresh, so the frame tables know their rows are out of date without a scan. */
+/* Bumped on every model event a frame table shows and every light refresh, so the frame tables know their rows are out of date without a scan. A contact (a relation) and a guard (the end rule turning an ending into a dark age, which emits its own pattern event) change no table. */
 export const civStampOf = (region: Region): number => stamps.get(region) ?? 0
 
 export function touchCivs(region: Region): void {
   stamps.set(region, civStampOf(region) + 1)
 }
 
+const UNSHOWN = new Set<CivEventKind>(['contact', 'guard'])
+
 const PATTERN_PHASE: Partial<Record<CivEventKind, 'start' | 'phase' | 'end'>> = { patternStart: 'start', patternPhase: 'phase', patternEnd: 'end' }
 
 /* The model's events out (design 3.1): founding, stage, pattern, turning point, ask, contact, split and ending go on the bus for the dev log and CivWatch, never the feed. Settling, trade, relabels and probes only move the stamp. */
 export function civSinkFor(region: Region): CivSink {
   return (kind, civ, year, a, b) => {
-    touchCivs(region)
+    if (!UNSHOWN.has(kind)) {
+      touchCivs(region)
+    }
     const w = civStateOf(region).world
     if (w === null) {
       return

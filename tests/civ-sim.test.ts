@@ -4,14 +4,14 @@ import { originOf, ORIGIN_TOLERANCE } from '../src/features/civs/backfill'
 import { hostGone } from '../src/features/civs/refresh'
 import { buildGraph } from '../src/systems/civ/graph'
 import { CIV } from '../src/systems/civ/config'
-import { claimLight } from '../src/systems/civ/world'
+import { claimLight, curveOf } from '../src/systems/civ/world'
 import { queueBreakaway } from '../src/systems/civ/split'
 import type { CivSink } from '../src/systems/civ/types'
 import { Rng } from '../src/sim/rng'
 import { bodyStateHash } from '../src/sim/stateHash'
 import type { StampedCommand } from '../src/engine/commands'
 import { SimHost } from '../src/worker/simHost'
-import { FIXTURE_600, foundTestCivs, loadRecord, openSave, settle, watch, worldOf, type TestHome } from './helpers/civSim'
+import { FIXTURE_600, FIXTURE_COARSE, foundTestCivs, loadRecord, openSave, settle, watch, worldOf, type TestHome } from './helpers/civSim'
 
 const TIMEOUT = 300_000
 const STEPS = 900
@@ -20,6 +20,15 @@ const CIVS = 6
 function outcome(host: SimHost): string {
   settle(host)
   return `${host.region.steps}|${bodyStateHash(host.region.bodies)}|${civDigestOf(host.region)}`
+}
+
+/* The fixture sits 333 steps before the light tier's first coarser cadence. */
+const COARSE_STEPS = 900
+
+function curveNow(host: SimHost): string {
+  const w = worldOf(host)
+  const { p, c } = curveOf(w).get(w.lights.count, w.lights.linkCount)
+  return `${p}/${c}`
 }
 
 function setUp(options: ConstructorParameters<typeof SimHost>[0] extends infer O ? Partial<O> : never = {}): { host: SimHost; homes: TestHome[]; start: number } {
@@ -203,5 +212,24 @@ describe('civs in the sim, founded by the test', () => {
     const child = w.civs[w.civs.length - 1]
     expect(child.parent).toBe(parent.id)
     expect(cluster.every((light) => w.lights.owner[light] === child.id)).toBe(true)
+  }, TIMEOUT)
+
+  test('a resume across the coarsening crossing (seed 3, step 175,833 at 1,502 settled lights and 5,321 links: cadence 4 to 5) equals the uninterrupted run', () => {
+    const straight = openSave(FIXTURE_COARSE)
+    const start = straight.region.steps
+    const floor = `1/${CIV.load.cMin}`
+    expect(curveNow(straight)).toBe(floor)
+    let crossed = false
+    while (straight.region.steps < start + COARSE_STEPS) {
+      straight.region.step()
+      crossed ||= curveNow(straight) !== floor
+    }
+    expect(crossed).toBe(true)
+    const live = openSave(FIXTURE_COARSE)
+    plainTo(live, start + 150)
+    const save = live.takeSave(0)
+    const resumed = new SimHost({ seed: live.region.seed, threads: 0, resume: { snapshot: save.snapshot, host: save.host } })
+    plainTo(resumed, start + COARSE_STEPS)
+    expect(outcome(resumed)).toBe(outcome(straight))
   }, TIMEOUT)
 })
