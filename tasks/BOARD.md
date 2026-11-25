@@ -21,11 +21,12 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (43)
+## Backlog (44)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-117](LB-117-life-on-the-globe-from-the-first-step.md) | Life on the globe from the first step | P1 | M | life, render | - |
+| [LB-118](LB-118-clock-pick-years-per-second-in-the-bottom-panel.md) | Clock: pick years per second in the bottom panel | P1 | M | clock, ui | - |
 | [LB-14](LB-14-galaxy-heart-fallback.md) | Galaxy card heart percentage falls back to another denominator | P2 | S | galaxies, ui | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-15](LB-15-select-body-follows-body.md) | selectBody with follow does not set followsBody after a galaxy | P2 | S | camera, selection | - |
 | [LB-16](LB-16-single-owner-follow-and-pose.md) | One owner for the follow flag and the camera pose | P2 | M | camera, code-health | - |
