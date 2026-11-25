@@ -23,3 +23,4 @@ done: 2026-11-25 bf199af
 
 - Source: tmp/perfA/perf-A.md section 4 (LB-28). It was not prototyped. Another option, parked: contact-sorted-cells.patch, which is bit-identical and gives −0.05 ms on seed 2 and about 0 on seed 1, but adds a second collision path.
 - 2026-11-25 landed (bf199af): star-star collision prefilter, bit-identical on or off over 3,000 steps; pairs per step 964 -> 382 at theta 1.4; collision resolve about -32% at 6 helpers late.
+- 2026-11-25 review (rev-cap): "bit-identical on or off" holds only in practice. A star that absorbs a small body in the resolve pass can reach a skipped star pair, whose merger then lands one step later; 15,000 steps from the 600 game-s fixture stayed hash-identical. Fix filed in LB-114.
