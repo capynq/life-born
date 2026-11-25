@@ -259,9 +259,9 @@ export const ROGUE = {
 } as const
 
 const MINDS_PASS = 0.92
-const ICE_MINDS_FACTOR = 0.42
+const ICE_MINDS_FACTOR = 0.65
 
-/* The life ladder (LB-7, design 2026-11-24 section 12), in game seconds (1 Gyr = 360 s). Each rung needs build + mean x Exp(1) of effective habitable time and a pass chance (a failed pass stalls the world until a lethal setback or a nudge re-draws it). Rung 1 microbes, 2 photosynthesis, 3 oxygen, 4 complex cells, 5 many-celled, 6 land, 7 minds. The under-ice ladder skips 2, 3 and 6. Minds pass is mindsPass on the surface and mindsPass x iceMindsFactor under ice. Minds arrive no sooner than mindsFloor (+-mindsFloorJitter, keyed) after the start of the continuous habitable run. A tidally locked surface world takes lockSlow times longer and waits flareAge after its star's birth before rung 2. A tier 3 hit leaves microbes with chance deepSurvive. A 10 km hit (clockFlux, per game second at the floor) costs clockDelta seconds of progress. Provisional until the 6,000 cap and the bare retune. */
+/* The life ladder (LB-7, design 2026-11-24 section 12), in game seconds (1 Gyr = 360 s). Each rung needs build + mean x Exp(1) of effective habitable time and a pass chance (a failed pass stalls the world until a lethal setback or a nudge re-draws it). Rung 1 microbes, 2 photosynthesis, 3 oxygen, 4 complex cells, 5 many-celled, 6 land, 7 minds. The under-ice ladder skips 2, 3 and 6. Minds pass is mindsPass on the surface and mindsPass x iceMindsFactor under ice. Minds arrive no sooner than mindsFloor (+-mindsFloorJitter, keyed) after the start of the continuous habitable run. A tidally locked surface world takes lockSlow times longer and waits flareAge after its star's birth before rung 2. A tier 3 hit leaves microbes with chance deepSurvive. A 10 km hit (clockFlux, per game second at the floor) costs clockDelta seconds of progress. Calibrated by replay on the 6,000-cap sim with bare 0.03 (scripts/lifeTune.ts: 0.115 per 3-Gyr world at 60 min, 24% of minds under ice, first-minds medians 33 to 34 min); provisional until the sim confirms it. */
 export const LIFE = {
   mindsPass: MINDS_PASS,
   iceMindsFactor: ICE_MINDS_FACTOR,
@@ -280,7 +280,7 @@ export const LIFE = {
     { rung: 5, build: 180, mean: 720, pass: 0.5 },
     { rung: 7, build: 180, mean: 360, pass: MINDS_PASS * ICE_MINDS_FACTOR },
   ],
-  mindsFloor: 1700,
+  mindsFloor: 1800,
   mindsFloorJitter: 0.15,
   timeScale: 1,
   lockSlow: 1.5,

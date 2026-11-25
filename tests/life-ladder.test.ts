@@ -123,8 +123,8 @@ describe('the table', () => {
       [5, 180, 720],
       [7, 180, 360],
     ])
-    expect(LIFE.ice[3].pass).toBeCloseTo(0.92 * 0.42, 12)
-    expect([LIFE.mindsFloor, LIFE.mindsFloorJitter, LIFE.lockSlow, LIFE.flareAge, LIFE.deepSurvive, LIFE.clockDelta]).toEqual([1700, 0.15, 1.5, 360, 0.85, 3.6])
+    expect(LIFE.ice[3].pass).toBeCloseTo(0.92 * 0.65, 12)
+    expect([LIFE.mindsFloor, LIFE.mindsFloorJitter, LIFE.lockSlow, LIFE.flareAge, LIFE.deepSurvive, LIFE.clockDelta]).toEqual([1800, 0.15, 1.5, 360, 0.85, 3.6])
   })
 
   test('each rung needs build + mean x ln 2 at the median', () => {
@@ -254,13 +254,13 @@ describe('the ladder step', () => {
 })
 
 describe('the minds floor', () => {
-  test('is 1,700 game-s after the start of the run with a keyed jitter of 15% and nothing else in its key', () => {
+  test('is 1,800 game-s after the start of the run with a keyed jitter of 15% and nothing else in its key', () => {
     const offsets = Array.from({ length: 600 }, (_, k) => mindsFloorAt(worldOf(k + 1), entryOf(1, { run: 1000 })) - 1000)
-    expect(Math.min(...offsets)).toBeGreaterThanOrEqual(1700 * 0.85)
-    expect(Math.max(...offsets)).toBeLessThanOrEqual(1700 * 1.15)
-    expect(Math.min(...offsets)).toBeLessThan(1500)
-    expect(Math.max(...offsets)).toBeGreaterThan(1900)
-    expect(Math.abs(median(offsets) - 1700)).toBeLessThan(40)
+    expect(Math.min(...offsets)).toBeGreaterThanOrEqual(1800 * 0.85)
+    expect(Math.max(...offsets)).toBeLessThanOrEqual(1800 * 1.15)
+    expect(Math.min(...offsets)).toBeLessThan(1600)
+    expect(Math.max(...offsets)).toBeGreaterThan(2000)
+    expect(Math.abs(median(offsets) - 1800)).toBeLessThan(40)
     const base = mindsFloorAt(worldOf(12), entryOf(1, { run: 50 }))
     expect(mindsFloorAt(worldOf(12), entryOf(2, { run: 50, tries: 4, nudges: 2, rung: 5, banked: 9, since: 700 }))).toBe(base)
     expect(mindsFloorAt(worldOf(12), entryOf(1, { run: 50, slot: 1 }))).not.toBe(base)
