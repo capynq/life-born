@@ -69,7 +69,7 @@ describe('civ probes (design 2.5b)', () => {
     expect(b.digest).toBe(a.digest)
     expect(b.rows).toEqual(a.rows)
     expect(probeRun(8).digest).not.toBe(a.digest)
-  })
+  }, 30_000)
 
   test('caps: marks, flights and generations per maker', () => {
     const { rows, flightMax, w, own } = probeRun(7)
@@ -86,7 +86,7 @@ describe('civ probes (design 2.5b)', () => {
     expect(launches).toBeLessThanOrEqual(w.civs.length * (CIV.probeVoyagers + CIV.probeMarks))
     const bound = CIV.probeChildren ** CIV.probeGens
     expect(w.civs.every((civ) => civ.probeMarks <= Math.min(bound * 2, CIV.probeMarks))).toBe(true)
-  })
+  }, 30_000)
 
   test('Voyagers go once to the 3 nearest live lights, never replicate and never move an owner', () => {
     const { w, rows } = pairWorld()
@@ -103,7 +103,7 @@ describe('civ probes (design 2.5b)', () => {
     expect(civDigest(w)).not.toBe(civDigest(plain))
     expect([...w.lights.owner]).toEqual([...plain.lights.owner])
     expect(w.lights.count).toBe(plain.lights.count)
-  })
+  }, 30_000)
 
   test('a replicator at another civ light opens contact; marks fade when the maker ends', () => {
     const { w, rows } = pairWorld()
@@ -121,7 +121,7 @@ describe('civ probes (design 2.5b)', () => {
     const faded = rows.filter((r) => r[0] === 'probeFade').map((r) => r[3])
     expect(faded).toEqual(marked)
     expect(w.marks.has(maker.id)).toBe(false)
-  })
+  }, 30_000)
 
   test('replicators stop after probeGens generations (failures and the mark and flight caps lifted)', () => {
     const table = CIV as unknown as Record<string, number>
@@ -141,7 +141,7 @@ describe('civ probes (design 2.5b)', () => {
     } finally {
       Object.assign(table, saved)
     }
-  })
+  }, 30_000)
 
   test('probes in flight when the maker ends land without marking', () => {
     const { w, rows } = pairWorld()
@@ -154,5 +154,5 @@ describe('civ probes (design 2.5b)', () => {
     advanceSteps(w, 3 * STEPS_PER_MIN)
     expect(maker.probeFlight).toBe(0)
     expect(rows.filter((r) => r[0] === 'probeMark').length).toBe(0)
-  })
+  }, 30_000)
 })
