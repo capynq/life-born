@@ -258,6 +258,38 @@ export const ROGUE = {
   unbindFactor: 1.5,
 } as const
 
+const MINDS_PASS = 0.92
+const ICE_MINDS_FACTOR = 0.42
+
+/* The life ladder (LB-7, design 2026-11-24 section 12), in game seconds (1 Gyr = 360 s). Each rung needs build + mean x Exp(1) of effective habitable time and a pass chance (a failed pass stalls the world until a lethal setback or a nudge re-draws it). Rung 1 microbes, 2 photosynthesis, 3 oxygen, 4 complex cells, 5 many-celled, 6 land, 7 minds. The under-ice ladder skips 2, 3 and 6. Minds pass is mindsPass on the surface and mindsPass x iceMindsFactor under ice. Minds arrive no sooner than mindsFloor (+-mindsFloorJitter, keyed) after the start of the continuous habitable run. A tidally locked surface world takes lockSlow times longer and waits flareAge after its star's birth before rung 2. A tier 3 hit leaves microbes with chance deepSurvive. A 10 km hit (clockFlux, per game second at the floor) costs clockDelta seconds of progress. Provisional until the 6,000 cap and the bare retune. */
+export const LIFE = {
+  mindsPass: MINDS_PASS,
+  iceMindsFactor: ICE_MINDS_FACTOR,
+  surface: [
+    { rung: 1, build: 0, mean: 180, pass: 1 },
+    { rung: 2, build: 90, mean: 230, pass: 0.95 },
+    { rung: 3, build: 110, mean: 36, pass: 1 },
+    { rung: 4, build: 70, mean: 110, pass: 0.85 },
+    { rung: 5, build: 180, mean: 270, pass: 0.9 },
+    { rung: 6, build: 18, mean: 18, pass: 0.95 },
+    { rung: 7, build: 70, mean: 90, pass: MINDS_PASS },
+  ],
+  ice: [
+    { rung: 1, build: 0, mean: 360, pass: 1 },
+    { rung: 4, build: 180, mean: 540, pass: 0.3 },
+    { rung: 5, build: 180, mean: 720, pass: 0.5 },
+    { rung: 7, build: 180, mean: 360, pass: MINDS_PASS * ICE_MINDS_FACTOR },
+  ],
+  mindsFloor: 1700,
+  mindsFloorJitter: 0.15,
+  timeScale: 1,
+  lockSlow: 1.5,
+  flareAge: 360,
+  deepSurvive: 0.85,
+  clockDelta: 3.6,
+  clockFlux: 0.023,
+} as const
+
 export const WORLD_SCALE_DEFAULT = 1.5
 export const VOID_CONTRAST_DEFAULT = 0.08
 export const WORLD = { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT, voidModes: 8, voidMin: 0.5, voidMax: 1.5 }

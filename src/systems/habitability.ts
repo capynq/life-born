@@ -1,6 +1,6 @@
 import { STELLAR } from '../config'
 import { Flag, Kind } from '../sim/bodies'
-import { effectiveSpec } from './bombardment'
+import { effectivePlanet, effectiveSpec } from './bombardment'
 import { lightOfLum, planetStateFor } from './classify'
 import { slotStatus } from './lost'
 import { equivalentMass, pairKeepsPlanet, type PairDisplay } from './pairDisplay'
@@ -40,7 +40,7 @@ export interface AgedHost {
   pair: PairDisplay | null
 }
 
-/* The one habitability predicate (the HUD count, N, the strip marks, the cards, saves and life all read it). A surface world in the zone with water: an ocean or temperate class. A tidally locked world keeps it only if it is massive enough to carry heat to its night side (`nightFrozen` is false), as real models say a thick atmosphere can; a small one freezes its air out there. Icy ocean worlds, sub-Neptunes and giants are never habitable: an ocean sealed under ice has no sunlit surface for life to build on (LB-7 may give `holdsHiddenOcean` worlds a microbes-only chance). */
+/* The one habitability predicate (the HUD count, N, the strip marks, the cards, saves and life all read it). A surface world in the zone with water: an ocean or temperate class. A tidally locked world keeps it only if it is massive enough to carry heat to its night side (`nightFrozen` is false), as real models say a thick atmosphere can; a small one freezes its air out there. Icy ocean worlds, sub-Neptunes and giants are not surface-habitable: an ocean sealed under ice has no sunlit surface, but `holdsHiddenOcean` worlds climb their own slower life ladder (see slotMode and systems/life.ts). */
 export function isHabitable(state: Pick<PlanetState, 'inHabitableZone' | 'cls' | 'nightFrozen'>): boolean {
   return state.inHabitableZone && (state.cls === 'ocean' || state.cls === 'temperate') && state.nightFrozen !== true
 }
@@ -106,18 +106,39 @@ export function habitabilityOf(planet: PlanetSpec, mass: number, pair: PairDispl
   return planetStateFor(planet, habitabilityLight(mass, pair))
 }
 
+/* What a slot can carry: 0 nothing, 1 surface life, 2 life under ice. */
+export type SlotMode = 0 | 1 | 2
+
+export function modeOfState(state: Pick<PlanetState, 'inHabitableZone' | 'cls' | 'nightFrozen'>): SlotMode {
+  return isHabitable(state) ? 1 : holdsHiddenOcean(state) ? 2 : 0
+}
+
+/* The state of one slot as the page and the sim read it, or null when the slot is not there (never formed, still forming, stripped, engulfed, or left out by a close companion). The planet goes through the impact traits first, so pass `traits` 0 for a spec that is already effective. */
+export function slotStateOf(planet: PlanetSpec, light: StarLight, mask: number, cut: number, forming: number, pair: PairDisplay | null, traits: number): PlanetState | null {
+  if (slotStatus(planet, mask, cut, forming) !== null || (pair !== null && !pairKeepsPlanet(pair, planet))) {
+    return null
+  }
+  return planetStateFor(traits === 0 ? planet : effectivePlanet(planet, traits), light)
+}
+
+/* The one slot predicate: whether a world carries surface life, life under ice, or neither. The sim's life ticks read it; summarizeSystem uses its two halves (slotStateOf and modeOfState) because it also needs the state. */
+export function slotMode(planet: PlanetSpec, light: StarLight, mask: number, cut: number, forming: number, pair: PairDisplay | null, traits: number): SlotMode {
+  const state = slotStateOf(planet, light, mask, cut, forming, pair, traits)
+  return state === null ? 0 : modeOfState(state)
+}
+
 export function summarizeSystem(spec: SystemSpec, mass: number, mask = 0, cut = 0, pair: PairDisplay | null = null, forming = 0): SystemSummary {
   const light: StarLight = habitabilityLight(mass, pair)
   const centreAU = (light.hzInnerAU + light.hzOuterAU) / 2
   let planets = 0
   const worlds: { index: number; gap: number }[] = []
   for (let k = 0; k < spec.planets.length; k++) {
-    if (slotStatus(spec.planets[k], mask, cut, forming) !== null || (pair !== null && !pairKeepsPlanet(pair, spec.planets[k]))) {
+    const state = slotStateOf(spec.planets[k], light, mask, cut, forming, pair, 0)
+    if (state === null) {
       continue
     }
     planets++
-    const state = planetStateFor(spec.planets[k], light)
-    if (isHabitable(state)) {
+    if (modeOfState(state) === 1) {
       worlds.push({ index: k, gap: Math.abs(state.aAU - centreAU) })
     }
   }
