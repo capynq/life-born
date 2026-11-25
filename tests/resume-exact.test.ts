@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { serialize } from 'node:v8'
+import { civDigestOf } from '../src/features/civs'
 import { lifeDigestOf } from '../src/features/life'
 import { bodyStateHash, fullStateHash } from '../src/sim/stateHash'
 import type { ResumeState, WorkerSave } from '../src/worker/protocol'
@@ -13,6 +14,7 @@ const RESUME_STEP = 3900
 const FULL_STEP = 9000
 const LIFE_SAVE_STEP = 6000
 const LIFE_END_STEP = 9000
+const CIV_DIGEST = '71d15b844d6b0ea8'
 const TIMEOUT = 120_000
 
 function bangedHost(): SimHost {
@@ -88,6 +90,8 @@ describe('resume is exact', () => {
     runTo(resumed, LIFE_END_STEP)
     expect(bodyStateHash(resumed.region.bodies)).toBe(bodyStateHash(straight.region.bodies))
     expect(lifeDigestOf(resumed.region)).toBe(expected)
+    expect(civDigestOf(resumed.region)).toBe(civDigestOf(straight.region))
+    expect(civDigestOf(straight.region)).toBe(CIV_DIGEST)
   }, TIMEOUT)
 
   test('every saved column comes back exactly, the metal, rot, rotAge and progenitor columns included', () => {

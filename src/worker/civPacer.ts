@@ -29,13 +29,43 @@ export class CivPacer {
     return live === null ? 0 : Math.max(0, live.civ.year() - live.base) / YEARS_PER_GAME_SECOND
   }
 
-  catchUp(accumulator: number): void {
+  /* The one way the host moves the loop (design 1.4): with a player present a held run (runHeld) that stops after the year an ask opens, else a plain run. True when the loop reached `limit`; false means it stopped short and the host must not step. */
+  advanceTo(limit: number, player: boolean): boolean {
     const live = this.anchored()
     if (live === null || this.region.halted()) {
-      return
+      return true
+    }
+    const { civ } = live
+    if (player && civ.runHeld !== undefined) {
+      civ.runHeld(limit)
+    } else {
+      civ.runTo(limit)
+    }
+    return civ.year() >= Math.min(limit, civ.yearAt(this.region.steps + 1) ?? limit)
+  }
+
+  /* Before a physics step: the loop runs to the step's year. False when a held run stopped short of it. */
+  beforeStep(player: boolean): boolean {
+    const live = this.anchored()
+    if (live === null || this.region.halted()) {
+      return true
+    }
+    return this.advanceTo(live.civ.yearAt(this.region.steps + 1) as number, player)
+  }
+
+  /* The years the accumulator covers past the last step, never past the next step's year. False when a held run stopped short. */
+  catchUp(accumulator: number, player = false): boolean {
+    const live = this.anchored()
+    if (live === null || this.region.halted()) {
+      return true
     }
     const limit = live.civ.yearAt(this.region.steps + 1) as number
-    live.civ.runTo(Math.min(live.base + Math.floor(accumulator * YEARS_PER_GAME_SECOND), limit))
+    return this.advanceTo(Math.min(live.base + Math.floor(accumulator * YEARS_PER_GAME_SECOND), limit), player)
+  }
+
+  /* True while an ask is open. */
+  get asking(): boolean {
+    return this.anchored()?.civ.asking?.() === true
   }
 
   /* The accumulator that puts the civ loop back where a save left it: half a year on top, so floor(accumulator * years per game-s) gives the saved offset again. */

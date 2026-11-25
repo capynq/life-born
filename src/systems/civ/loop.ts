@@ -16,7 +16,7 @@ import { drainRelabels, isLive } from './world'
 
 const ports = new WeakMap<CivWorld, CommandPort>()
 
-function applyCommand(w: CivWorld, command: CivCommand, year: number): void {
+export function applyCommand(w: CivWorld, command: CivCommand, year: number): void {
   if (command.type === 'civWatch') {
     const key = `${command.sysId}:${command.slot}`
     if (command.on === true) {

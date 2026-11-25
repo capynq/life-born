@@ -2,6 +2,14 @@ import { Kind } from '../../sim/bodies'
 import type { ImpactTier } from '../../systems/bombardment'
 import type { LifeSlot } from '../../systems/life'
 
+/* A system record changed host (LB-9): `to` is the body that holds it now (a white dwarf, or the star a merger left) and `kind` that body's kind, or -1 for both when the record left the universe with its host. */
+export interface HostMoved {
+  sysId: number
+  from: number
+  to: number
+  kind: number
+}
+
 export type StripCause = 'pass' | 'supernova' | 'merger' | 'swallowed'
 
 declare module '../../engine/events' {
@@ -9,6 +17,7 @@ declare module '../../engine/events' {
     planetStripped: { sysId: number; index: number; cause: StripCause; rogueId: number | null; x: number; y: number }
     rogueAbsorbed: { rogueId: number; byId: number; x: number; y: number }
     planetImpact: { sysId: number; hostId: number; index: number; tier: ImpactTier; lifeTier: 0 | ImpactTier; shower: boolean; bin: number; x: number; y: number }
+    hostMoved: HostMoved
   }
 }
 

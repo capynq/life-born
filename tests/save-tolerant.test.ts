@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { gunzipSync } from 'node:zlib'
 import { deserialize, serialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
+import { civDigestOf, civStateOf, civWorldOf } from '../src/features/civs'
 import { lifeDigestOf, lifeFrame, lifeRowsOf } from '../src/features/life'
+import { STAGE } from '../src/systems/civ/config'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
 import { HOST_KINDS } from '../src/features/planetSystems/types'
 import { bodyStateHash } from '../src/sim/stateHash'
@@ -19,6 +21,10 @@ const SECOND_FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url)
 const FIXTURE_STEPS = 1000
 const LIFE_STEPS = 600
 const FIXTURE_LIFE_DIGEST = '8549b8afae0e7ba3'
+const MINDS_FIXTURE = new URL('./fixtures/save-d8c5077.minds.v8.gz', import.meta.url).pathname
+const MINDS_STEPS = 300
+const FIXTURE_CIV_DIGEST = '3f53819538281e41'
+const MINDS_CIV_DIGEST = '8fc2ea62ea510096'
 const TIMEOUT = 300_000
 
 function loadFixture(): SaveRecord {
@@ -112,6 +118,50 @@ describe('life on an old save that has none', () => {
     expect(rows.some((row) => row.mode === 2)).toBe(true)
     expect(lifeDigestOf(first.region)).toBe(lifeDigestOf(second.region))
     expect(lifeDigestOf(first.region)).toBe(FIXTURE_LIFE_DIGEST)
+    const civs = civWorldOf(first.region)
+    expect(civs).not.toBeNull()
+    expect(civs!.civs).toHaveLength(0)
+    expect(civs!.graph.n).toBeGreaterThan(100)
+    expect(civDigestOf(first.region)).toBe(civDigestOf(second.region))
+    expect(civDigestOf(first.region)).toBe(FIXTURE_CIV_DIGEST)
+  }, TIMEOUT)
+})
+
+describe('civs on an old save that has none', () => {
+  function opened(): SimHost {
+    const record = deserialize(gunzipSync(readFileSync(MINDS_FIXTURE))) as SaveRecord
+    expect(record.rules).toBe(11)
+    expect(record.snapshot.featureState.civs).toBeUndefined()
+    const result = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
+    if (!result.ok) {
+      throw new Error('the minds fixture was refused')
+    }
+    stepsOf(result.host, MINDS_STEPS)
+    return result.host
+  }
+
+  test('the minds fixture back-fills one civ per world with minds, the same way twice', () => {
+    const first = opened()
+    const second = opened()
+    const w = civWorldOf(first.region)!
+    expect(w.civs.length).toBe(2)
+    expect(w.civs.every((civ) => civ.parent === -1 && civ.stage >= STAGE.rising)).toBe(true)
+    expect(civDigestOf(first.region)).toBe(civDigestOf(second.region))
+    expect(civDigestOf(first.region)).toBe(MINDS_CIV_DIGEST)
+    expect(civStateOf(first.region).lifeWait).toEqual([])
+  }, TIMEOUT)
+
+  test('a save from before life lists its hosts, and refreshes drop them as life back-fills them', () => {
+    const record = loadSecondFixture()
+    const result = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
+    if (!result.ok) {
+      throw new Error('the fixture was refused')
+    }
+    const state = civStateOf(result.host.region)
+    const waiting = state.lifeWait.length
+    expect(waiting).toBeGreaterThan(100)
+    stepsOf(result.host, LIFE_STEPS)
+    expect(state.lifeWait.length).toBeLessThan(waiting)
   }, TIMEOUT)
 })
 

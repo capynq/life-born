@@ -7,6 +7,8 @@ export interface PaceDeps {
   speed: Pick<SpeedControl, 'speed'>
   /* A rate in game-s per wall second the clock may not exceed, or null. LB-9 returns 1 yr/s while an ask is open; the pick comes back when it returns null. */
   hold(): number | null
+  /* True while a player watches (the page is visible and no autopilot runs): the worker holds at an ask and caps the rate only then. LB-9 C5 computes it; absent means false. */
+  player?(): boolean
 }
 
 /* The one sender of `setSpeed` and `setPace`. The player's pick is a rate (`SpeedControl.speed`); this turns it, or an ask's hold if lower, into the worker's speed and scale. Nothing slow goes out before the bang: a step is 25.7 h of wall time at 1 yr/s and the bang is a step-keyed command. */
@@ -14,6 +16,7 @@ export class PaceControl {
   private banged = false
   private held: number | null = null
   private scaleSent = 1
+  private playerSent = false
   private commanded = 0
 
   constructor(private readonly deps: PaceDeps) {}
@@ -37,14 +40,20 @@ export class PaceControl {
     const wire = wireOf(this.commanded)
     client.setSpeed(wire.speed)
     const scale = this.banged ? wire.scale : 1
-    if (scale !== this.scaleSent) {
+    const player = this.playerNow()
+    if (scale !== this.scaleSent || player !== this.playerSent) {
       this.scaleSent = scale
-      client.setPace(scale)
+      this.playerSent = player
+      client.setPace(scale, player)
     }
   }
 
+  private playerNow(): boolean {
+    return this.deps.player?.() === true
+  }
+
   step(banged: boolean): void {
-    if (banged !== this.banged || this.deps.hold() !== this.held) {
+    if (banged !== this.banged || this.deps.hold() !== this.held || this.playerNow() !== this.playerSent) {
       this.banged = banged
       this.sync()
     }

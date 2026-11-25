@@ -14,7 +14,7 @@ export { captureHost, markScorched, recordOf } from './record'
 export { captureRogues, guardRogues, passRogues } from './rogueHandlers'
 export { stripReach } from './strip'
 export { NO_ROGUE, SYSTEM_COMPONENT } from './types'
-export type { HostState, PlanetLedger, ReleaseOptions, StripCause, SystemRecord } from './types'
+export type { HostMoved, HostState, PlanetLedger, ReleaseOptions, StripCause, SystemRecord } from './types'
 export { planetLedger, planetRetention } from './report'
 export type { PlanetCounts, RetentionReport } from './report'
 

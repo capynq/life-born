@@ -9,6 +9,7 @@ import { dustCapFeature } from '../features/dustCap'
 import type { Feature } from '../engine/feature'
 import { haloFeature } from '../features/halos'
 import { galaxyRecordsFeature } from '../features/galaxyRecords'
+import { civsFeature } from '../features/civs'
 import { lifeFeature } from '../features/life'
 import { pressureFeature } from '../features/pressure'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
@@ -60,6 +61,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     features.push(planetSystemsFeature)
     if (!off.has(planetSystemsFeature.id)) {
       features.push(lifeFeature)
+    }
+    if (!off.has(planetSystemsFeature.id) && !off.has(lifeFeature.id) && !off.has(galaxyRecordsFeature.id)) {
+      features.push(civsFeature)
     }
   }
   features.push(binariesFeature)

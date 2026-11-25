@@ -61,12 +61,17 @@ const ACCUMULATOR_EPSILON = 1e-12
 const SMOOTHING_MS = 1000
 const SAVE_MIN_SIM_S = 30
 const COLLISIONS_STATE = 'collisions'
+/* The ask hold (LB-9): 1 world-year per wall second, in game-s per second. */
+const ASK_RATE = 1 / YEARS_PER_GAME_SECOND
 
 export class SimHost {
   readonly region: Region
   speed = 1
   readonly pace = new PaceEase()
   readonly civPacer: CivPacer
+  /* Set by setPace: a player is watching (the page is visible and no autopilot runs). Gates the ask hold and its ceiling; never part of sim state. */
+  player = false
+  private capped = false
 
   private readonly maxStepsPerTick: number
   private readonly budgetMs: number
@@ -194,6 +199,7 @@ export class SimHost {
         return
       case 'setPace':
         this.pace.retarget(message.scale)
+        this.player = message.player === true
         return
       case 'setSpeed':
         this.speed = clampSpeed(message.speed)
@@ -223,13 +229,43 @@ export class SimHost {
     }
   }
 
+  /* The rate cap in game-s per second: 1 yr/s while a player is present and an ask is open, else none. */
+  private ceiling(): number {
+    return this.player && this.civPacer.asking ? ASK_RATE : Infinity
+  }
+
+  /* The pace scale the clock runs at now: the ease, under the ask ceiling (design 1.4: a ceiling over the ease, never a retarget). */
+  get paceScaleNow(): number {
+    const speed = clampSpeed(this.speed)
+    const cap = this.ceiling()
+    return speed > 0 && cap < Infinity ? Math.min(this.pace.scale, cap / speed) : this.pace.scale
+  }
+
+  /* The paced rate for this slice of real time. When the last ask closes, the ceiling lifts and the ease starts again from it toward the goal it kept. */
+  private pacedRate(rate: number, elapsedReal: number): number {
+    const eased = rate * this.pace.advance(elapsedReal)
+    const cap = this.ceiling()
+    if (this.capped && cap === Infinity) {
+      this.capped = false
+      if (rate > 0) {
+        this.pace.restartFrom(ASK_RATE / rate)
+        return Math.min(eased, rate * this.pace.scale)
+      }
+    }
+    if (eased > cap) {
+      this.capped = true
+      return cap
+    }
+    return eased
+  }
+
   advance(realMs: number, budgetMs: number = this.budgetMs): boolean {
     const { region } = this
     const dt = region.config.dt
     const rate = clampSpeed(this.speed)
     const elapsedReal = Math.max(0, realMs)
     const stepCap = this.maxStepsPerTick * dt
-    const paced = rate * this.pace.advance(elapsedReal)
+    const paced = this.pacedRate(rate, elapsedReal)
 
     this.accumulator = Math.min(this.accumulator + (elapsedReal / 1000) * paced, stepCap)
 
@@ -243,12 +279,16 @@ export class SimHost {
       (!timed || this.clock() - start < budgetMs) &&
       fateEndOf(region) === null
     ) {
+      if (!this.civPacer.beforeStep(this.player)) {
+        this.accumulator = this.civPacer.restoredAccumulator()
+        break
+      }
       region.step()
       this.accumulator -= dt
       steps++
     }
-    if (rate > 0 && fateEndOf(region) === null) {
-      this.civPacer.catchUp(this.accumulator)
+    if (rate > 0 && fateEndOf(region) === null && !this.civPacer.catchUp(this.accumulator, this.player)) {
+      this.accumulator = this.civPacer.restoredAccumulator()
     }
     this.busyMsTotal += this.clock() - start
     this.stepsTotal += steps
@@ -270,7 +310,7 @@ export class SimHost {
   }
 
   msUntilNextStep(): number {
-    const rate = clampSpeed(this.speed) * this.pace.scale
+    const rate = clampSpeed(this.speed) * this.paceScaleNow
     if (rate <= 0 || fateEndOf(this.region) !== null) {
       return Infinity
     }
@@ -294,14 +334,14 @@ export class SimHost {
     frame.steps = region.steps
     frame.epoch = bangEpoch(region)
     frame.speed = clampSpeed(this.speed)
-    frame.paceScale = this.pace.scale
+    frame.paceScale = this.paceScaleNow
     frame.worldYear = this.civPacer.worldYear(frame.epochTime, frame.epoch === 'singularity')
     const wallMs = Math.max(0, atMs - this.postedWallMs)
     const clock = this.worldClock()
     const simSeconds = clock - this.postedSimTime
     const wallSeconds = wallMs / 1000
     const quantum = this.civPacer.active ? 1 / YEARS_PER_GAME_SECOND : region.config.dt
-    const ceiling = clampSpeed(this.speed) * this.pace.scale + quantum / wallSeconds
+    const ceiling = clampSpeed(this.speed) * this.paceScaleNow + quantum / wallSeconds
     const rawEffective = wallMs > 0 ? Math.min(ceiling, simSeconds / wallSeconds) : 0
     frame.effectiveSpeed = this.speedSmoother.push(rawEffective, wallMs)
     this.postedWallMs = atMs

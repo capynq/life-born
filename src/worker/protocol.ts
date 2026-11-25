@@ -76,6 +76,12 @@ export interface FrameData {
   galaxies: Float32Array
   /* One row per life entry of a host (LB-7), LIFE_COLUMNS doubles each; decode with lifeRowsOf. */
   lifeRows: Float64Array
+  /* The civ tables (LB-9, features/civs/frame.ts): live civs, epitaphs, open asks, settled lights and probe marks, ships in flight. */
+  civRows: Float64Array
+  civEpitaphs: Float64Array
+  civAsks: Float64Array
+  civLights: Float64Array
+  civShips: Float64Array
   events: FeedRecord[]
 }
 
@@ -114,7 +120,7 @@ export type ToWorker =
   | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; fate?: Fate; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
-  | { type: 'setPace'; scale: number }
+  | { type: 'setPace'; scale: number; player?: boolean }
   | { type: 'recycle'; frame: FrameData }
   | { type: 'save' }
   | { type: 'autosave'; ms: number }
@@ -161,6 +167,11 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.halos,
     frame.galaxies,
     frame.lifeRows,
+    frame.civRows,
+    frame.civEpitaphs,
+    frame.civAsks,
+    frame.civLights,
+    frame.civShips,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

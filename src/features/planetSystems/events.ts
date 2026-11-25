@@ -39,6 +39,8 @@ export function noteStarStarMerger(
   lifeMoves(region, light.record)
   lifeMoves(region, heavy.record)
   const starRemnant = remnantId !== null && remnantKind === Kind.Star
+  movedTo(region, heavy, starRemnant && heavy.record !== undefined ? remnantId : -1, remnantKind)
+  movedTo(region, light, -1, -1)
   if (starRemnant && heavy.record !== undefined) {
     setRecord(region, remnantId, { ...heavy.record, rogueIdx: NO_ROGUE, ...mergedLife(region, heavy, remnantId) })
   }
@@ -65,12 +67,20 @@ function mergedLife(region: Region, heavy: HostState, remnantId: number): Partia
   return { life }
 }
 
+/* The civ light of a record follows its host (hostMoved): to the remnant that keeps it, or out of the universe. */
+function movedTo(region: Region, host: HostState, to: number, kind: number): void {
+  if (host.record !== undefined) {
+    region.events.emit('hostMoved', { sysId: host.record.sysId, from: host.id, to, kind: to < 0 ? -1 : kind })
+  }
+}
+
 export function noteStarDeath(region: Region, host: HostState, remnantId: number, remnantKind: number): void {
   if (!active(region) || host.record === undefined) {
     return
   }
   const { record } = host
   lifeMoves(region, record)
+  movedTo(region, host, remnantId, remnantKind)
   if (remnantKind !== Kind.WhiteDwarf) {
     const remnantMass = region.bodies.mass[region.bodies.indexOf(remnantId)]
     releaseAll(region, host, 'supernova', ROGUE.supernovaChance, null, { guard: remnantId, unbindMass: remnantMass })

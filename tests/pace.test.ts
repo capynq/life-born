@@ -241,14 +241,14 @@ describe('SimHost at the world rung', () => {
   })
 })
 
-describe('SimHost without a civ loop', () => {
+describe('SimHost without a running civ loop', () => {
   test('keeps the cosmic rate: scale 1, world year from the epoch clock, step-gated autosave', () => {
     const host = new SimHost({ seed: SEED, threads: 0, budgetMs: Infinity })
     host.speed = 1
     const first = host.tick(1000 * GAME_SIM.dt)
     expect(first.frame.paceScale).toBe(1)
     expect(first.frame.worldYear).toBe(0)
-    expect(host.region.civ).toBeNull()
+    expect(host.civPacer.active).toBe(false)
     host.handle({ type: 'setPace', scale: 0.5 })
     host.tick(EASE_MAX_MS + 1)
     expect(host.tick(0).frame.paceScale).toBe(0.5)

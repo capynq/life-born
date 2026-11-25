@@ -23,16 +23,20 @@ import { GalaxyChronicle } from '../src/galaxies/chronicle'
 import { HeartTitles } from '../src/galaxies/heartLatch'
 import { HaloPairs } from '../src/galaxies/haloPairs'
 
-const SEED = 2
-const TARGET_STEPS = 18000
 const SAMPLE_EVERY = 30
 const NAMES = ['Thessaly', 'Corvin', 'Ardent']
 
-const outIndex = process.argv.indexOf('--out')
-if (outIndex < 0 || process.argv[outIndex + 1] === undefined) {
-  throw new Error('usage: bun scripts/make-save-fixture.ts --out <file.v8.gz>')
+function argOf(name: string): string | undefined {
+  const at = process.argv.indexOf(name)
+  return at < 0 ? undefined : process.argv[at + 1]
 }
-const outPath = process.argv[outIndex + 1]
+
+const outPath = argOf('--out')
+if (outPath === undefined) {
+  throw new Error('usage: bun scripts/make-save-fixture.ts --out <file.v8.gz> [--seed 2] [--seconds 600]')
+}
+const SEED = Number(argOf('--seed') ?? 2)
+const TARGET_STEPS = Math.round(Number(argOf('--seconds') ?? 600) * 30)
 
 const options = optionsFromSearch('', configUniverseDefaults())
 const host = new SimHost({

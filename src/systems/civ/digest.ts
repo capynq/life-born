@@ -62,7 +62,12 @@ export function civNumbers(w: CivWorld): number[] {
   return out
 }
 
-export function civDigest(w: CivWorld): string {
-  const bytes = new Uint8Array(Float64Array.from(civNumbers(w)).buffer)
+/* Two FNV-1a lanes over the numbers as float64 bytes. */
+export function numbersDigest(numbers: readonly number[]): string {
+  const bytes = new Uint8Array(Float64Array.from(numbers).buffer)
   return LANES.map((seed) => fold(seed, bytes).toString(16).padStart(8, '0')).join('')
+}
+
+export function civDigest(w: CivWorld): string {
+  return numbersDigest(civNumbers(w))
 }

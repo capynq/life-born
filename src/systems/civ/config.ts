@@ -111,8 +111,8 @@ export const CIV = {
   probePause: [5.56e7, 1.667e8],
   /* A30 faster than light (C7, not modelled in C1): chance at the leap or the dusk, theft at contact, hop multiplier */
   ftl: { chance: 0.03, theft: 0.2, hops: 100 },
-  /* A31 load weights in units of 10 ns (LB-29 typed: 7 and 1.5), the unit budget, cadence bounds and the share of the budget lights may take when they coarsen */
-  load: { light: 7, link: 1.5, budget: 8000, cMin: 4, cMax: 256, lightShare: 0.75 },
+  /* A31 load weights in units of 10 ns, refit in C3: the speedLock track (seed 1, 6 helpers) puts the civs at +21 us per step at 60 min (401 settled lights) and +66 us at 90 (1,124 settled, about 3,000 links; about 18 us of it the light refresh), against a same-tree noise pair of 0.7%; an in-situ timing of the light tier alone gives 1.7 per light and 0.4 per link at the floor. The unit budget, cadence bounds and the share of the budget lights may take when they coarsen */
+  load: { light: 4, link: 1.5, budget: 8000, cMin: 4, cMax: 256, lightShare: 0.75 },
   /* Floors: brink when K or P sits at or under its floor for floorMyr; a dark age at P darkP or under; overreach when lights exceed overreach x K */
   kFloor: 0.05,
   pFloor: 0.05,

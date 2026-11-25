@@ -64,6 +64,13 @@ export class PaceEase {
     this.duration = Math.min(EASE_MAX_MS, EASE_MS_PER_DECADE * decades)
   }
 
+  /* The ask ceiling lifted (LB-9): the ease starts again from the ceiling's scale toward the goal it kept. */
+  restartFrom(scale: number): void {
+    this.from = clampScale(scale)
+    this.elapsed = 0
+    this.duration = Math.min(EASE_MAX_MS, EASE_MS_PER_DECADE * Math.abs(Math.log10(this.to / this.from)))
+  }
+
   /* Moves the ease on by `ms` of real time and returns the mean scale over that span. */
   advance(ms: number): number {
     if (ms <= 0) {

@@ -4,10 +4,10 @@ import { SimHost, type SimHostOptions } from '../src/worker/simHost'
 
 const CHANGE_MESSAGE = 'Component names, body columns or feature state keys changed: bump RULES_VERSION in src/save/format.ts, add a migration if records need one, then update this pin. New body columns must be optional in Bodies.importState with a default.'
 
-const PINNED_RULES_VERSION = 11
+const PINNED_RULES_VERSION = 12
 const BODY_COLUMNS = ['age', 'ax', 'ay', 'evalKind', 'evalMass', 'flags', 'heldX', 'heldY', 'id', 'kickVx', 'kickVy', 'kind', 'lastStep', 'mass', 'metal', 'nextStep', 'progenitor', 'radius', 'rot', 'rotAge', 'rung', 'seed', 'spin', 'tilt', 'touched', 'vx', 'vy', 'water', 'x', 'y']
 const COMPONENTS = ['binary', 'planetSystems', 'stellarFuel']
-const FEATURE_STATE = ['bang', 'cosmos', 'cosmos.feed', 'dustCap', 'galaxyRecords', 'halos', 'holeFeed', 'metals', 'planetSystems', 'smbh']
+const FEATURE_STATE = ['bang', 'civs', 'cosmos', 'cosmos.feed', 'dustCap', 'galaxyRecords', 'halos', 'holeFeed', 'metals', 'planetSystems', 'smbh']
 const PINNED: Record<string, { options: Partial<SimHostOptions>; components: string[]; columns: string[]; featureState: string[] }> = {
   'the default cosmos universe': { options: {}, components: COMPONENTS, columns: BODY_COLUMNS, featureState: FEATURE_STATE },
 }
