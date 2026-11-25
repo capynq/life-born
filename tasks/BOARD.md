@@ -21,7 +21,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (45)
+## Backlog (44)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -46,7 +46,6 @@ _None._
 | [LB-49](LB-49-blocked-words-whole-words.md) | Blocked-word filter refuses real names | P2 | S | names | - |
 | [LB-78](LB-78-a-white-dwarf-pair-s-card-describes-one-main-seque.md) | A white dwarf pair's card describes one main-sequence star | P2 | S | ui | - |
 | [LB-85](LB-85-planet-looks-and-variety.md) | Planet looks and variety | P2 | L | render, planets | - |
-| [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
 | [LB-88](LB-88-deletes-and-code-health.md) | Deletes and code health | P2 | S | code | - |
 | [LB-91](LB-91-civilisation-readiness.md) | Civilisation readiness | P2 | XL | life, civs | - |
 | [LB-98](LB-98-sim-planet-cache-thrashes-past-512-stars.md) | Sim planet cache thrashes past 512 stars | P2 | S | sim, planets, perf | - |
@@ -83,10 +82,11 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 54)
+## Done (last 25 of 55)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
+| [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
 | [LB-102](LB-102-wheel-zoom-selected-body.md) | Wheel zoom stays on the selected body | P0 | M | camera, ui | - |
 | [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-85](LB-85-planet-looks-and-variety.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-66](LB-66-body-cap-about-6-000.md) |
 | [LB-73](LB-73-collisions-drop-star-star-broadphase-pairs-that-ca.md) | Collisions: drop star-star broadphase pairs that cannot touch (re-pin) | P3 | S | sim, perf | - |
@@ -111,7 +111,6 @@ _None._
 | [LB-82](LB-82-planet-slots.md) | Planet slots: one resolver for every reader | P1 | M | planets, ui | - |
 | [LB-56](LB-56-saved-an-ended-adopted-star-with-no-body-id-cannot.md) | Saved: an ended adopted star with no body id cannot be removed | P3 | S | ui, codex | - |
 | [LB-81](LB-81-seamless-zoom.md) | Seamless zoom: one level-of-detail rule for every body | P1 | L | render, camera, ui | - |
-| [LB-55](LB-55-story-a-burst-row-counts-as-saved-when-one-member.md) | Story: a burst row counts as saved when one member is saved | P3 | S | ui, codex | - |
 
 ## Dropped (1)
 
