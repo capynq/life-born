@@ -189,6 +189,16 @@ LB-118 stops: decades from 1 yr/s to 100 kyr/s, then today's ladder (0.25x to 64
 - **Breakaway split**: relabel at most 8 lights per step and rebuild their K-nearest links, so each step stays under the LB-29 0.3 ms rule. The new civ's capital is the cluster's richest light.
 - **Leader**: the civ with the most lights in a galaxy record [d the leader holds most].
 
+### 2.5b Probes (owner, after C2: stranded civs still reach out)
+
+- **Influence, not territory.** A probe marks a light in its maker's hue (a thin dim outline on the map); it never settles, never adds share and never bridges reach. A stranded civ stays one light.
+- **Voyager-like**: any civ at its space-age home stage, inward ones included, sends 3 one-shot probes to its 3 nearest lights. Marks only.
+- **Self-replicating**: from the starfaring leap. Each arrival sends 2 children to the nearest unvisited lights. Starting caps [a]: each child fails 1 in 5, 5 generations, 30 marks and 8 in flight per maker (about 26 marks expected).
+- **Contact** [d, owner may veto]: a replicator reaching another civ's light opens the contact turning point.
+- **After the maker ends**, probes in flight finish; the marks fade.
+- **Speed** [C2 measures the gaps]: the first mark 3 to 6 game-min after launch at the p50 stranded gap and within 12 at p90, between 0.001 and 0.1 c; if it needs more, launch earlier instead.
+- **Cost**: arrivals are scheduled keys in `runKeys` with keyed draws; no per-step scan.
+
 ### 2.6 Economy and contact
 
 | Item | Rule (A14 to A17) |

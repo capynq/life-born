@@ -12,6 +12,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 - **Civilisations: stage behaviours, not a spread rule** (owner, LB-9). "Consider basic civilisation rules: conflicts, uprisings, a couple of events that can slow everything down, or speed up and then collapse; as many similar behavioural patterns as possible for each stage of a civilisation's evolution." The map's rhythm comes from these patterns (breakaways, stagnation, boom then collapse, overreach and retreat), not from a fixed wave-and-pause rule. Each pattern shows as map behaviour plus one present-tense card line; no feed rows or toasts for its own sake.
 - **Asks go to saved worlds only** (owner, LB-9). Saving a world also watches the civilisation that rises on it; unsaved civilisations decide alone, with the same outcome as an unanswered ask.
 - **Under-ice civilisations can leave their world after a slower leap** (owner, LB-9).
+- **Stranded civilisations still reach out with probes** (owner, LB-9, answering C2: a third of minds worlds sit on lonely outskirt stars with no light within reach). "We should bring some analog of self-replicating spacecraft, so civilizations anyway somewhen influence nearest worlds with their spacecraft, like self-replicating, and voyager-like, and this way we can show their impact at least, if they can't leave their own world." Probes mark worlds and can open contact; they never settle or bridge reach (design section 2.5b).
 
 ## 2026-11-24
 
