@@ -24,7 +24,8 @@ import {
 } from '../src/ui/speed'
 import { ToastPolicy, observedToasts } from '../src/ui/toastPolicy'
 import { say, type Message } from '../src/ui/messages'
-import { RUNG_SCALE } from '../src/worker/pace'
+import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
+import { wireOf } from '../src/speedLadder'
 
 const WIDTH = 320
 const HEIGHT = 180
@@ -382,13 +383,13 @@ describe('speed control', () => {
     speed.togglePause()
     expect(speed.speed).toBe(1)
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
       speed.faster()
     }
     expect(speed.effective).toBe(MAX_SPEED)
     expect(speed.canFaster).toBe(false)
 
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
       speed.slower()
     }
     expect(speed.effective).toBe(MIN_SPEED)
@@ -396,8 +397,9 @@ describe('speed control', () => {
   })
 
   test('the ladder is exact and exported', () => {
-    expect(SPEED_LADDER).toEqual([0.25, 0.5, 1, 2, 4, 8, 16, 32, 64])
-    expect(MIN_SPEED).toBe(0.25)
+    expect(SPEED_LADDER.slice(6)).toEqual([0.25, 0.5, 1, 2, 4, 8, 16, 32, 64])
+    expect(SPEED_LADDER.slice(0, 6).map((rate) => Math.round(rate * YEARS_PER_GAME_SECOND))).toEqual([1, 10, 100, 1000, 10000, 100000])
+    expect(MIN_SPEED).toBe(SPEED_LADDER[0])
     expect(MAX_SPEED).toBe(64)
   })
 
@@ -414,11 +416,12 @@ describe('speed control', () => {
       speed.slower()
       down.push(speed.speed)
     }
-    expect(down).toEqual([32, 16, 8, 4, 2, 1, 0.5, 0.25])
+    expect(down).toEqual([32, 16, 8, 4, 2, 1, 0.5, 0.25, ...SPEED_LADDER.slice(0, 6).reverse()])
   })
 
-  test('canSlower is false at 0.25 and canFaster is false at 64', () => {
-    expect(new SpeedControl(0.25).canSlower).toBe(false)
+  test('canSlower is false at 1 yr/s and canFaster is false at 64x', () => {
+    expect(new SpeedControl(0.25).canSlower).toBe(true)
+    expect(new SpeedControl(MIN_SPEED).canSlower).toBe(false)
     expect(new SpeedControl(0.5).canSlower).toBe(true)
     expect(new SpeedControl(64).canFaster).toBe(false)
     expect(new SpeedControl(16).canFaster).toBe(true)
@@ -438,7 +441,9 @@ describe('speed control', () => {
     expect(snapToRung(18)).toBe(16)
     expect(snapToRung(10)).toBe(8)
     expect(snapToRung(99)).toBe(64)
-    expect(snapToRung(0.01)).toBe(0.25)
+    expect(snapToRung(0.01)).toBe(SPEED_LADDER[4])
+    expect(snapToRung(0.2)).toBe(0.25)
+    expect(snapToRung(1e-9)).toBe(MIN_SPEED)
     expect(speedFromSearch('?speed=7')).toBe(8)
     expect(speedFromSearch('?speed=18')).toBe(16)
     expect(speedFromSearch('?speed=40')).toBe(32)
@@ -495,8 +500,8 @@ describe('SpeedLag', () => {
     expect(lag.update(20, 10, 4300).lagging).toBe(false)
   })
 
-  test('at a slow rung the request is the speed times the pace scale', () => {
-    const galaxy = RUNG_SCALE.galaxy
+  test('at a decade stop the request is the carrier speed times the pace scale', () => {
+    const galaxy = wireOf(SPEED_LADDER[5]).scale
     const lag = new SpeedLag()
     lag.update(4, 4 * galaxy, 0, galaxy)
     expect(lag.update(4, 4 * galaxy, 5000, galaxy).lagging).toBe(false)
@@ -513,8 +518,8 @@ describe('SpeedLag', () => {
     expect(lag.update(4, 1, 5800, 0.4).lagging).toBe(true)
   })
 
-  test('where no step is due inside the hold window nothing is judged', () => {
-    for (const scale of [RUNG_SCALE.system, RUNG_SCALE.world]) {
+  test('at the slow decade stops, where no step is due inside the hold window, nothing is judged', () => {
+    for (const scale of [wireOf(SPEED_LADDER[3]).scale, wireOf(SPEED_LADDER[0]).scale]) {
       const lag = new SpeedLag()
       lag.update(1, 0, 0, scale)
       expect(lag.update(1, 0, 60000, scale).lagging).toBe(false)

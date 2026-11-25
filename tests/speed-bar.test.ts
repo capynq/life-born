@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { ACTION_LABELS, actionForKey } from '../src/ui/actions'
 import { CONTROLS } from '../src/ui/help'
-import { lagTip, rateAtIndex, rateFraction, rateLabel, resetDisabled, rungIndex, sliderValueText } from '../src/ui/controls'
+import { lagTip, rateAtIndex, rateFraction, rateLabel, rateShort, resetDisabled, rungIndex, sliderValueText, speedTip } from '../src/ui/controls'
 import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER } from '../src/speedLadder'
 import { SpeedControl } from '../src/ui/speed'
 
@@ -22,39 +22,40 @@ describe('speed slider mapping', () => {
 
   test('off-rung rates snap to the nearest index', () => {
     expect(rungIndex(23)).toBe(rungIndex(16))
-    expect(rungIndex(0.3)).toBe(0)
+    expect(rungIndex(0.3)).toBe(rungIndex(0.25))
+    expect(rungIndex(0.01)).toBe(4)
   })
 
-  test('aria-valuetext reads times', () => {
-    expect(sliderValueText(8)).toBe('8 times')
-    expect(sliderValueText(0.25)).toBe('0.25 times')
+  test('aria-valuetext and the track tip say one second in words', () => {
+    expect(sliderValueText(8)).toBe('1 SEC = 22 MILLION YEARS')
+    expect(sliderValueText(SPEED_LADDER[0])).toBe('1 SEC = 1 YEAR')
+    expect(speedTip(1)).toBe('1 SEC = 2.8 MILLION YEARS · drag, or [ and ] to step')
   })
 })
 
 describe('speed labels', () => {
-  test('fractions use glyphs and whole rates stay plain', () => {
-    expect(rateLabel(0.25)).toBe('¼×')
-    expect(rateLabel(0.5)).toBe('½×')
-    expect(rateLabel(1)).toBe('1×')
-    expect(rateLabel(8)).toBe('8×')
-    expect(rateLabel(64)).toBe('64×')
-    expect(rateLabel(23.4)).toBe('23×')
-    expect(rateLabel(1.6)).toBe('1.6×')
+  test('the dock says one second in short units, from the nominal years of each stop', () => {
+    const nominal = ['1 YR', '10 YR', '100 YR', '1 KYR', '10 KYR', '100 KYR', '694 KYR', '1.4 MYR', '2.8 MYR', '5.6 MYR', '11 MYR', '22 MYR', '44 MYR', '89 MYR', '180 MYR']
+    expect(SPEED_LADDER.map(rateShort)).toEqual(nominal)
+    expect(SPEED_LADDER.map(rateLabel)).toEqual(nominal.map((years) => `1 SEC = ${years}`))
   })
 })
 
 describe('lag marker', () => {
-  test('sits on a log2 scale matching the slider thumb travel', () => {
+  test('sits on the slider thumb travel: stops are evenly spaced and a rate between two is placed between them', () => {
+    const last = SPEED_LADDER.length - 1
     expect(rateFraction(0)).toBe(0)
     expect(rateFraction(MIN_SPEED)).toBe(0)
     expect(rateFraction(MAX_SPEED)).toBe(1)
-    expect(rateFraction(1)).toBeCloseTo(0.25, 10)
-    expect(rateFraction(16)).toBeCloseTo(6 / 8, 10)
-    expect(rateFraction(23)).toBeCloseTo((Math.log2(23) + 2) / 8, 10)
+    SPEED_LADDER.forEach((rate, index) => {
+      expect(rateFraction(rate)).toBeCloseTo(index / last, 10)
+    })
+    expect(rateFraction(Math.sqrt(16 * 32))).toBeCloseTo(12.5 / last, 10)
+    expect(rateFraction(1e9)).toBe(1)
   })
 
   test('tooltip names the effective rate and the requested rate', () => {
-    expect(lagTip(23.4, 64)).toBe("This device can't keep up with 64×, so the universe runs at 23×")
+    expect(lagTip(23.4, 64)).toBe("This device can't keep up with 180 MYR a second, so the universe runs at 65 MYR a second")
   })
 })
 
@@ -85,6 +86,7 @@ describe('reset speed', () => {
     expect(resetDisabled(1)).toBe(true)
     expect(resetDisabled(2)).toBe(false)
     expect(resetDisabled(0.25)).toBe(false)
+    expect(resetDisabled(SPEED_LADDER[0])).toBe(false)
   })
 
   test('backslash maps to resetSpeed and is listed in help', () => {

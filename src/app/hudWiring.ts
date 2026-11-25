@@ -1,4 +1,3 @@
-import type { SimClient } from '../worker/client'
 import type { HabitableHold } from '../render/planetOverlay'
 import { crumbAction, type CrumbLevel, type CrumbSource } from '../ui/breadcrumb'
 import type { Codex } from '../ui/codex'
@@ -6,13 +5,8 @@ import type { ControlBar } from '../ui/controls'
 import type { EventFeed } from '../ui/eventFeed'
 import type { Hud } from '../ui/hud'
 import type { Milestones } from '../ui/milestones'
-import type { SpeedControl } from '../ui/speed'
 import type { CosmicClock } from '../ui/timeScale'
 import type { CrumbPort } from './ports'
-
-export function pushSpeed(client: Pick<SimClient, 'setSpeed'>, speed: SpeedControl): void {
-  client.setSpeed(speed.speed)
-}
 
 export function crumbSourceOf(port: CrumbPort): CrumbSource {
   const starId = port.starId()

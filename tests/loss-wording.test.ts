@@ -58,6 +58,6 @@ describe('speed readout', () => {
   })
 
   test('a running sim keeps the speed line', () => {
-    expect(speedReadout(1, 1, false)).toBe('SPEED 1×')
+    expect(speedReadout(1, 1, false)).toBe('1 SEC = 2.8 MYR')
   })
 })

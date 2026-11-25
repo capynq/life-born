@@ -1,6 +1,6 @@
 import { focusLineOf } from '../../ui/focusLine'
 import { clockOf } from '../frameIntake'
-import { isSlow, worldSecondsOf } from '../visualClock'
+import { worldSecondsOf } from '../visualClock'
 import { crumbSourceOf, updateHud } from '../hudWiring'
 import { breadcrumbParts } from '../../ui/breadcrumb'
 import type { GalaxyTracker } from '../../galaxies/tracker'
@@ -17,6 +17,7 @@ import type { FatePicker } from '../../ui/fatePanels'
 import type { Hints } from '../../ui/hints'
 import type { Hud } from '../../ui/hud'
 import type { Opening } from '../opening'
+import type { PaceControl } from '../paceControl'
 import type { Milestones } from '../../ui/milestones'
 import type { Onboarding } from '../../ui/onboarding'
 import type { SpeedControl, SpeedLag } from '../../ui/speed'
@@ -56,6 +57,7 @@ export interface HudPhaseDeps {
   breadcrumb: Breadcrumb
   closeHints: CloseHints
   speed: SpeedControl
+  pace: Pick<PaceControl, 'rate'>
   lag: SpeedLag
   crumbPort: CrumbPort
   selector: SelectionControl
@@ -72,14 +74,13 @@ export class HudPhase {
   }
 
   update(c: TickContext): void {
-    const { client, hud, controls, codex, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory, opening } = this.d
+    const { client, hud, controls, pace, codex, feed, fateDirector, fateEnd, galaxies, galaxyWatch, habitability, nextHold, overlayPrefs, milestones, speed, lag, flags, selector, lateStory, opening } = this.d
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
     const established = galaxies.list.filter((g) => g.established !== false).length
     const life = this.d.lifeWatch.book.tally(null, (id) => habitability.get(id)?.worlds, this.lifeScratch)
-    const paceScale = frame ? frame.paceScale : 1
-    const lagging = lag.update(frame && !speed.paused ? speed.speed : 0, frame ? frame.effectiveSpeed : 0, at, paceScale).lagging
-    const effective = frame ? frame.effectiveSpeed / paceScale : 0
-    const rate = lagging && frame ? frame.effectiveSpeed : speed.speed * paceScale
+    const lagging = lag.update(frame && !speed.paused ? frame.speed : 0, frame ? frame.effectiveSpeed : 0, at, frame ? frame.paceScale : 1).lagging
+    const effective = frame ? frame.effectiveSpeed : 0
+    const rate = lagging && frame ? effective : pace.rate
     const showDarkMatter = flags.darkMatter
     const quietOn = flags.quiet
     updateHud({
@@ -101,9 +102,9 @@ export class HudPhase {
         dustCap: frame ? frame.dustCap : 0,
         starCount,
         remnantCount: census.remnants,
-        speed: speed.speed,
-        effectiveSpeed: frame ? frame.effectiveSpeed : 0,
-        paceScale,
+        speed: pace.rate,
+        effectiveSpeed: effective,
+        lagging,
         fps,
         stepMs: client.stats.stepMs,
         darkMatter: showDarkMatter,
@@ -113,7 +114,7 @@ export class HudPhase {
         ended: fateEnd.ended,
         lateRank: lateStory.rank,
         fateStage: opening.finale.stage,
-        focus: focusLineOf(c.focusFact, frame ? rate : 0, speed.paused, isSlow(frame)),
+        focus: focusLineOf(c.focusFact, frame ? rate : 0, speed.paused),
       },
       hud,
       feed,

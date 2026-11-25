@@ -136,7 +136,7 @@ describe('finale beats', () => {
     expect(ENDED_LINE).toBe('The universe has ended')
     expect(speedReadout(64, 0, true, true)).toBe('THE UNIVERSE HAS ENDED')
     expect(speedReadout(1, 0, true, true)).toBe('THE UNIVERSE HAS ENDED')
-    expect(speedReadout(1, 0, true)).toBe('SPEED 1× (running at 0.0×)')
+    expect(speedReadout(1, 0, true)).toBe('1 SEC = 2.8 MYR (running at 0 YR)')
   })
 
   test('the end latch stays ended after Look around', () => {

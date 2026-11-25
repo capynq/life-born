@@ -116,7 +116,7 @@ export function wireDevHooks(w: DevWiring): void {
   }
   installDevHooks(ports, {
     seed,
-    pace: { pace, latest: () => client.latest, visual: () => loop.visual() },
+    pace: { pace, speed, syncSpeed: () => pace.sync(), latest: () => client.latest, visual: () => loop.visual() },
     finale: () => finale.readout(),
     gravity: () => ({ threads: client.stats.gravityThreads ?? 0, pooled: client.stats.gravityPooled ?? 0 }),
     borderStats: () => scene.borders.lastStats(),

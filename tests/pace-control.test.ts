@@ -1,90 +1,123 @@
 import { describe, expect, test } from 'bun:test'
-import { PaceControl, SLOWER_DWELL_MS } from '../src/app/paceControl'
+import { PaceControl } from '../src/app/paceControl'
 import { VisualClock, DECOR_TURN_S, CARRY_MS, worldSecondsOf } from '../src/app/visualClock'
-import { RUNG_SCALE, type Rung } from '../src/worker/pace'
+import { GAME_SIM } from '../src/config'
+import { CARRIER_SPEED, DEFAULT_SPEED, SPEED_LADDER, wireOf, yearsPerSecondOf } from '../src/speedLadder'
+import { scaleForYearsPerSecond } from '../src/worker/pace'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
-import { parseRung } from '../src/ui/params'
 
-function control(forced: Rung | null = null): { pace: PaceControl; sent: number[]; ask: { wish: Rung; autopilot: boolean } } {
-  const sent: number[] = []
-  const ask = { wish: 'cosmic' as Rung, autopilot: false }
-  const pace = new PaceControl({ send: (scale) => sent.push(scale), wish: () => ask.wish, autopilot: () => ask.autopilot }, forced)
-  return { pace, sent, ask }
+const ONE_YEAR_A_SECOND = SPEED_LADDER[0]
+const HUNDRED_KYR = SPEED_LADDER[5]
+
+function control(pick = DEFAULT_SPEED): { pace: PaceControl; speeds: number[]; scales: number[]; state: { pick: number; hold: number | null } } {
+  const speeds: number[] = []
+  const scales: number[] = []
+  const state = { pick, hold: null as number | null }
+  const pace = new PaceControl({
+    client: { setSpeed: (value) => speeds.push(value), setPace: (scale) => scales.push(scale) },
+    speed: { get speed() { return state.pick } },
+    hold: () => state.hold,
+  })
+  return { pace, speeds, scales, state }
 }
 
+describe('the wire rate', () => {
+  test('from 0.25x up the speed is the rate and the scale is 1', () => {
+    for (const rate of SPEED_LADDER.filter((r) => r >= CARRIER_SPEED)) {
+      expect(wireOf(rate)).toEqual({ speed: rate, scale: 1 })
+    }
+  })
+
+  test('below 0.25x the speed stays at 0.25 and the scale carries the rest', () => {
+    for (const rate of SPEED_LADDER.filter((r) => r < CARRIER_SPEED)) {
+      const wire = wireOf(rate)
+      expect(wire.speed).toBe(CARRIER_SPEED)
+      expect(wire.scale).toBeGreaterThan(0)
+      expect(wire.scale).toBeLessThan(1)
+      expect(wire.speed * wire.scale).toBeCloseTo(rate, 15)
+    }
+  })
+
+  test('the slowest stop is 1 yr/s and its scale is within what the worker accepts', () => {
+    expect(yearsPerSecondOf(ONE_YEAR_A_SECOND)).toBeCloseTo(1, 9)
+    expect(wireOf(ONE_YEAR_A_SECOND).scale).toBeCloseTo(scaleForYearsPerSecond(1) / CARRIER_SPEED, 12)
+    expect(wireOf(ONE_YEAR_A_SECOND).scale).toBeGreaterThan(1e-8)
+  })
+})
+
 describe('pace control', () => {
-  test('in the default game nothing asks for a slower rung, so nothing is ever sent', () => {
-    const { pace, sent } = control()
-    for (let at = 0; at < 20000; at += 16) {
-      pace.step(at, true)
+  test('the default pick sends speed 1 and never a scale', () => {
+    const { pace, speeds, scales } = control()
+    pace.step(true)
+    pace.sync()
+    expect(speeds).toEqual([1, 1])
+    expect(scales).toEqual([])
+    expect(pace.rate).toBe(1)
+  })
+
+  test('a decade stop sends the carrier speed and the scale once the universe has banged', () => {
+    const { pace, speeds, scales } = control(HUNDRED_KYR)
+    pace.sync()
+    expect(speeds).toEqual([CARRIER_SPEED])
+    expect(scales).toEqual([])
+    pace.step(true)
+    expect(scales).toEqual([HUNDRED_KYR / CARRIER_SPEED])
+    pace.step(true)
+    pace.step(true)
+    expect(scales.length).toBe(1)
+    expect(pace.rate).toBe(HUNDRED_KYR)
+  })
+
+  test('going back up to the cosmic stops sends scale 1 again', () => {
+    const { pace, state, scales } = control(HUNDRED_KYR)
+    pace.step(true)
+    state.pick = 16
+    pace.sync()
+    expect(scales).toEqual([HUNDRED_KYR / CARRIER_SPEED, 1])
+  })
+
+  test('paused sends speed 0 and keeps the scale, so resuming does not ease up from the floor', () => {
+    const { pace, state, speeds, scales } = control(ONE_YEAR_A_SECOND)
+    pace.step(true)
+    state.pick = 0
+    pace.sync()
+    expect(speeds[speeds.length - 1]).toBe(0)
+    expect(pace.rate).toBe(0)
+    state.pick = ONE_YEAR_A_SECOND
+    pace.sync()
+    expect(speeds[speeds.length - 1]).toBe(CARRIER_SPEED)
+    expect(scales.length).toBe(1)
+  })
+
+  test('holding a world, a system or a civ phase is not a thing the pace reads', () => {
+    const { pace, scales } = control(DEFAULT_SPEED)
+    for (let k = 0; k < 100; k++) {
+      pace.step(true)
     }
-    expect(pace.current).toBe('cosmic')
-    expect(sent).toEqual([])
+    expect(scales).toEqual([])
   })
 
-  test('a slower rung is asked for only after a one second dwell, a faster one at once', () => {
-    const { pace, sent, ask } = control()
-    ask.wish = 'world'
-    pace.step(0, true)
-    pace.step(SLOWER_DWELL_MS - 1, true)
-    expect(pace.current).toBe('cosmic')
-    pace.step(SLOWER_DWELL_MS, true)
-    expect(pace.current).toBe('world')
-    expect(sent).toEqual([RUNG_SCALE.world])
-    ask.wish = 'galaxy'
-    pace.step(SLOWER_DWELL_MS + 16, true)
-    expect(pace.current).toBe('galaxy')
-    ask.wish = 'cosmic'
-    pace.step(SLOWER_DWELL_MS + 32, true)
-    expect(pace.current).toBe('cosmic')
-    expect(sent).toEqual([RUNG_SCALE.world, RUNG_SCALE.galaxy, RUNG_SCALE.cosmic])
+  test('an ask holds at 1 yr/s and the pick returns when it is answered', () => {
+    const { pace, state, speeds, scales } = control(16)
+    pace.step(true)
+    state.hold = ONE_YEAR_A_SECOND
+    pace.step(true)
+    expect(pace.rate).toBe(ONE_YEAR_A_SECOND)
+    expect(speeds[speeds.length - 1]).toBe(CARRIER_SPEED)
+    expect(scales[scales.length - 1]).toBeCloseTo(wireOf(ONE_YEAR_A_SECOND).scale, 15)
+    state.hold = null
+    pace.step(true)
+    expect(pace.rate).toBe(16)
+    expect(speeds[speeds.length - 1]).toBe(16)
+    expect(scales[scales.length - 1]).toBe(1)
   })
 
-  test('a wish that flickers never reaches the dwell', () => {
-    const { pace, sent, ask } = control()
-    for (let at = 0; at < 10000; at += 400) {
-      ask.wish = (at / 400) % 2 === 0 ? 'system' : 'cosmic'
-      pace.step(at, true)
-    }
-    expect(sent).toEqual([])
-  })
-
-  test('the autopilot never slows the clock', () => {
-    const { pace, sent, ask } = control()
-    ask.wish = 'world'
-    ask.autopilot = true
-    for (let at = 0; at < 10000; at += 16) {
-      pace.step(at, true)
-    }
-    expect(sent).toEqual([])
-    ask.autopilot = false
-    pace.step(10016, true)
-    pace.step(10016 + SLOWER_DWELL_MS, true)
-    expect(pace.current).toBe('world')
-    ask.autopilot = true
-    pace.step(12000, true)
-    expect(pace.current).toBe('cosmic')
-  })
-
-  test('a forced rung holds at cosmic until the universe is past the bang, then applies at once', () => {
-    const { pace, sent } = control('world')
-    pace.step(0, false)
-    expect(sent).toEqual([])
-    pace.step(16, true)
-    expect(sent).toEqual([RUNG_SCALE.world])
-    pace.force('system')
-    pace.step(32, true)
-    expect(sent).toEqual([RUNG_SCALE.world, RUNG_SCALE.system])
-    pace.force(null)
-    pace.step(48, true)
-    expect(pace.current).toBe('cosmic')
-  })
-
-  test('the rung param reads the four rungs and nothing else', () => {
-    expect(parseRung('?rung=world')).toBe('world')
-    expect(parseRung('?seed=3&rung=galaxy')).toBe('galaxy')
-    expect(parseRung('?rung=slow')).toBeNull()
-    expect(parseRung('')).toBeNull()
+  test('a hold above the pick changes nothing', () => {
+    const { pace, state } = control(HUNDRED_KYR)
+    pace.step(true)
+    state.hold = 1
+    pace.step(true)
+    expect(pace.rate).toBe(HUNDRED_KYR)
   })
 })
 
@@ -106,10 +139,10 @@ describe('visual clock', () => {
     const world = 5e6
     let last = 0
     for (let k = 0; k < 600; k++) {
-      last = clock.step(frame(world, RUNG_SCALE.world), 9, 16 + k * 16)
+      last = clock.step(frame(world, scaleForYearsPerSecond(1), 0), 9, 16 + k * 16)
     }
     expect(last).toBeCloseTo(world / YEARS_PER_GAME_SECOND, 6)
-    expect(worldSecondsOf(frame(world, RUNG_SCALE.world))).toBeCloseTo(world / YEARS_PER_GAME_SECOND, 9)
+    expect(worldSecondsOf(frame(world, scaleForYearsPerSecond(1)))).toBeCloseTo(world / YEARS_PER_GAME_SECOND, 9)
   })
 
   test('when the rung changes the visual clock does not jump, and the lag decays', () => {
@@ -117,12 +150,12 @@ describe('visual clock', () => {
     const played = 40
     const before = clock.step(frame(0, 1), played, 0)
     const worldGameS = 40.5
-    const first = clock.step(frame(worldGameS * YEARS_PER_GAME_SECOND, 0.5), played, 16)
+    const first = clock.step(frame(worldGameS * YEARS_PER_GAME_SECOND, 0.5, 0), played, 16)
     expect(first).toBeCloseTo(before, 6)
     let at = 16
     let value = first
     for (; at < 16 + 12 * CARRY_MS; at += 16) {
-      value = clock.step(frame(worldGameS * YEARS_PER_GAME_SECOND, 0.5), played, at)
+      value = clock.step(frame(worldGameS * YEARS_PER_GAME_SECOND, 0.5, 0), played, at)
     }
     expect(value).toBeCloseTo(worldGameS, 3)
   })
@@ -145,4 +178,32 @@ describe('visual clock', () => {
     eased.step(frame(1, 0.99), 0, 100)
     expect(eased.spin).toBeLessThan(clock.spin / 1000)
   })
+
+  test('between two steps it runs on at the commanded rate, never past one step, and holds while paused', () => {
+    const clock = new VisualClock()
+    const world = 40 * YEARS_PER_GAME_SECOND
+    const rate = 0.036
+    const at = (k: number, speed = 1) => clock.step(frame(world, rate, speed), 9, k * 16)
+    const start = at(0)
+    for (let k = 1; k < 30; k++) {
+      at(k)
+    }
+    expect(at(30)).toBeCloseTo(start + rate * 0.48, 6)
+    for (let k = 31; k < 700; k++) {
+      at(k)
+    }
+    expect(at(700)).toBeCloseTo(start + GAME_SIM.dt, 6)
+    const held = at(701, 0)
+    expect(at(1000, 0)).toBe(held)
+    const next = clock.step(frame(world + GAME_SIM.dt * YEARS_PER_GAME_SECOND, rate, 1), 9, 1001 * 16)
+    expect(next).toBeGreaterThanOrEqual(held - 1e-6)
+  })
+
+  test('at a stop with scale 1 nothing runs on', () => {
+    const clock = new VisualClock()
+    const first = clock.step(frame(1, 1, 64), 7, 0)
+    expect(first).toBe(7)
+    expect(clock.step(frame(1, 1, 64), 7, 500)).toBe(7)
+  })
 })
+

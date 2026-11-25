@@ -2,8 +2,11 @@ import { ACTION_LABELS, hotkeyTip, keyTip, type Action } from './actions'
 import { element, iconButton, setText } from './dom'
 import { iconSvg, type IconName } from './icons'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
-import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
+import { DEFAULT_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
 import { ENDED_LINE } from './hud'
+import { rateLabel, rateShort, rateWords } from './rateLabel'
+
+export { rateLabel, rateShort, rateWords }
 
 export interface ControlState {
   speed: number
@@ -23,15 +26,10 @@ export interface ControlState {
 const NO_HABITABLE_TIP = 'no habitable worlds yet'
 const SLOWEST_TIP = 'Already at the slowest speed'
 const FASTEST_TIP = 'Already at the fastest speed'
-const AT_ONE_TIP = 'Already at 1×'
+const AT_DEFAULT_TIP = 'Already at the default speed'
 const DIVE_BLOCKED_TIP = 'Select a body or galaxy first'
 const ENDED_TIP = ENDED_LINE
-const SPEED_TIP = 'Speed · drag, or [ and ] to step'
 const THUMB_PX = 8
-const FRACTION_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
-  [0.25, '¼×'],
-  [0.5, '½×'],
-])
 
 export function rungIndex(rate: number): number {
   return SPEED_LADDER.indexOf(snapToRung(rate))
@@ -42,34 +40,36 @@ export function rateAtIndex(index: number): number {
   return SPEED_LADDER[clamped]
 }
 
+/* Where a rate sits on the slider, 0 to 1: the stops are evenly spaced, so a rate between two stops (a measured one) is placed between them on a log scale. */
 export function rateFraction(rate: number): number {
-  if (rate <= 0) {
+  const last = SPEED_LADDER.length - 1
+  if (!(rate > SPEED_LADDER[0])) {
     return 0
   }
-  const low = Math.log2(MIN_SPEED)
-  const high = Math.log2(MAX_SPEED)
-  return Math.min(1, Math.max(0, (Math.log2(rate) - low) / (high - low)))
+  for (let index = 0; index < last; index++) {
+    const low = SPEED_LADDER[index]
+    const high = SPEED_LADDER[index + 1]
+    if (rate <= high) {
+      return (index + Math.log(rate / low) / Math.log(high / low)) / last
+    }
+  }
+  return 1
 }
 
 export function resetDisabled(rate: number): boolean {
   return rate === DEFAULT_SPEED
 }
 
-export function rateLabel(rate: number): string {
-  const named = FRACTION_LABELS.get(rate)
-  if (named !== undefined) {
-    return named
-  }
-  const shown = rate >= 10 ? Math.round(rate) : Math.round(rate * 10) / 10
-  return `${shown}×`
+export function sliderValueText(rate: number): string {
+  return rateWords(rate)
 }
 
-export function sliderValueText(rate: number): string {
-  return `${rate} times`
+export function speedTip(rate: number): string {
+  return `${rateWords(rate)} · drag, or [ and ] to step`
 }
 
 export function lagTip(effective: number, requested: number): string {
-  return `This device can't keep up with ${rateLabel(requested)}, so the universe runs at ${rateLabel(effective)}`
+  return `This device can't keep up with ${rateShort(requested)} a second, so the universe runs at ${rateShort(effective)} a second`
 }
 
 function group(id: string, ...nodes: HTMLElement[]): HTMLDivElement {
@@ -197,7 +197,7 @@ export class ControlBar {
       }
     }
     const lagging = state.lagging && !state.paused && state.ended !== true
-    setText(this.speedText, lagging ? `${rateLabel(state.speed)} · running at ${rateLabel(state.effective)}` : rateLabel(state.speed))
+    setText(this.speedText, lagging ? `${rateLabel(state.speed)} · running at ${rateShort(state.effective)}` : rateLabel(state.speed))
     this.speedText.classList.toggle('lagging', lagging)
     this.speedText.classList.toggle('is-paused', state.paused)
     this.root.classList.toggle('is-dormant', state.dormant === true)
@@ -210,7 +210,7 @@ export class ControlBar {
       this.track.dataset.tip = ENDED_TIP
       delete this.track.dataset.tipTone
     } else {
-      this.track.dataset.tip = SPEED_TIP
+      this.track.dataset.tip = speedTip(state.speed)
       delete this.track.dataset.tipTone
     }
     refreshElementTip(this.tips, this.track)
@@ -221,7 +221,7 @@ export class ControlBar {
     this.slider.setAttribute('aria-valuetext', sliderValueText(state.speed))
     this.slider.disabled = ended
     this.track.classList.toggle('is-ended', ended)
-    this.gate(this.resetButton, 'resetSpeed', ended || resetDisabled(state.speed), ended ? ENDED_TIP : AT_ONE_TIP)
+    this.gate(this.resetButton, 'resetSpeed', ended || resetDisabled(state.speed), ended ? ENDED_TIP : AT_DEFAULT_TIP)
     this.gate(this.slowerButton, 'slower', ended || !state.canSlower, ended ? ENDED_TIP : SLOWEST_TIP)
     this.gate(this.fasterButton, 'faster', ended || !state.canFaster, ended ? ENDED_TIP : FASTEST_TIP)
     this.gate(this.diveButton, 'diveIn', !state.canDive, DIVE_BLOCKED_TIP)

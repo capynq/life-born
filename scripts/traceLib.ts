@@ -12,8 +12,8 @@ export type Hook = {
   galaxies(): { id: number; key?: number; stars: number; outlined: boolean; labelShown: boolean }[]
   galaxyRecords(): { key: number; stars: number }[]
   selectGalaxy(uid?: number): string | null
-  setRung?(rung: string | null): string
-  paceInfo?(): { rung: string; paceScale: number } | null
+  setYears?(years: number): number
+  paceInfo?(): { yearsPerSecond: number; paceScale: number } | null
 }
 export type Win = Window & { __lifeborn: Hook }
 export type Facts = Record<string, unknown>

@@ -1,74 +1,52 @@
-import { RUNG_SCALE, type Rung } from '../worker/pace'
-import { parseRung } from '../ui/params'
+import { wireOf } from '../speedLadder'
 import type { SimClient } from '../worker/client'
-import type { IdleTour } from './idleTour'
-import type { Opening } from './opening'
+import type { SpeedControl } from '../ui/speed'
 
-export const SLOWER_DWELL_MS = 1000
-
-const ORDER: Readonly<Record<Rung, number>> = { cosmic: 0, galaxy: 1, system: 2, world: 3 }
-
-export interface PaceControlDeps {
-  send(scale: number): void
-  /* The rung the held focus asks for; the real resolver (civilisations alive at the focus, an open ask) comes with LB-9. */
-  wish(): Rung
-  /* True while a tour or a finale drives the camera: nothing the player did not hold may slow the clock. */
-  autopilot(): boolean
+export interface PaceDeps {
+  client: Pick<SimClient, 'setSpeed' | 'setPace'>
+  speed: Pick<SpeedControl, 'speed'>
+  /* A rate in game-s per wall second the clock may not exceed, or null. LB-9 returns 1 yr/s while an ask is open; the pick comes back when it returns null. */
+  hold(): number | null
 }
 
-/* Turns the held focus into a pace for the worker. Slowing needs the wish to hold for a dwell; speeding up is at once. A forced rung (the `rung=` dev param, `__lifeborn.setRung`) replaces the wish, but never before the universe has left the bang: a step is 25.7 h of wall time at the world rung, and the bang is a step-keyed command. */
+/* The one sender of `setSpeed` and `setPace`. The player's pick is a rate (`SpeedControl.speed`); this turns it, or an ask's hold if lower, into the worker's speed and scale. Nothing slow goes out before the bang: a step is 25.7 h of wall time at 1 yr/s and the bang is a step-keyed command. */
 export class PaceControl {
-  private rung: Rung = 'cosmic'
-  private forced: Rung | null
-  private wished: Rung = 'cosmic'
-  private wishedAt = 0
-  private sent = RUNG_SCALE.cosmic
+  private banged = false
+  private held: number | null = null
+  private scaleSent = 1
+  private commanded = 0
 
-  constructor(
-    private readonly deps: PaceControlDeps,
-    forced: Rung | null = null,
-  ) {
-    this.forced = forced
+  constructor(private readonly deps: PaceDeps) {}
+
+  /* The commanded rate in game-s per wall second: 0 while paused. */
+  get rate(): number {
+    return this.commanded
   }
 
-  get current(): Rung {
-    return this.rung
-  }
-
-  force(rung: Rung | null): void {
-    this.forced = rung
-  }
-
-  step(at: number, banged: boolean): void {
-    const target = this.targetOf(at, banged)
-    this.rung = target
-    const scale = RUNG_SCALE[target]
-    if (scale !== this.sent) {
-      this.sent = scale
-      this.deps.send(scale)
+  /* Called when the pick changes and by `step` when the hold or the bang changes. Paused sends speed 0 and keeps the last scale, so resuming does not ease back up from the floor. */
+  sync(): void {
+    const { client, speed } = this.deps
+    this.held = this.deps.hold()
+    const pick = speed.speed
+    if (!(pick > 0)) {
+      this.commanded = 0
+      client.setSpeed(0)
+      return
+    }
+    this.commanded = this.held === null ? pick : Math.min(pick, this.held)
+    const wire = wireOf(this.commanded)
+    client.setSpeed(wire.speed)
+    const scale = this.banged ? wire.scale : 1
+    if (scale !== this.scaleSent) {
+      this.scaleSent = scale
+      client.setPace(scale)
     }
   }
 
-  private targetOf(at: number, banged: boolean): Rung {
-    if (!banged) {
-      return 'cosmic'
+  step(banged: boolean): void {
+    if (banged !== this.banged || this.deps.hold() !== this.held) {
+      this.banged = banged
+      this.sync()
     }
-    if (this.forced !== null) {
-      return this.forced
-    }
-    const wish = this.deps.autopilot() ? 'cosmic' : this.deps.wish()
-    if (wish !== this.wished) {
-      this.wished = wish
-      this.wishedAt = at
-    }
-    if (ORDER[wish] <= ORDER[this.rung]) {
-      return wish
-    }
-    return at - this.wishedAt >= SLOWER_DWELL_MS ? wish : this.rung
   }
-}
-
-/* The page's pace: nothing yet asks for a rung below cosmic except the dev param, so in the game the clock stays at the cosmic rung until LB-9 gives `wish` its civilisations. */
-export function createPace(client: Pick<SimClient, 'setPace'>, tour: Pick<IdleTour, 'autopilot'>, opening: Pick<Opening, 'busy'>, search: string): PaceControl {
-  return new PaceControl({ send: (scale) => client.setPace(scale), wish: () => 'cosmic', autopilot: () => tour.autopilot || opening.busy }, parseRung(search))
 }

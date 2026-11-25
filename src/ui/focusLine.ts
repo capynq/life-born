@@ -25,9 +25,9 @@ export function spanOf(years: number): string {
   return plural(Math.max(1, Math.round(years * DAYS_PER_YEAR)), 'DAY', 'DAYS')
 }
 
-/* `rate` is game-s of the world clock per wall second, the speed times the pace scale. A selection's fact replaces the time scale at the cosmic rung; below it the time scale stays, because there it is the news (the card carries the fact). */
-export function focusLineOf(fact: string | undefined, rate: number, paused: boolean, slow = false): string {
-  if (!slow && fact !== undefined && fact !== '') {
+/* `rate` is game-s of the world clock per wall second, as commanded. A selection's fact takes the line; with none it says what one second spans. */
+export function focusLineOf(fact: string | undefined, rate: number, paused: boolean): string {
+  if (fact !== undefined && fact !== '') {
     return fact
   }
   if (paused || !(rate > 0)) {

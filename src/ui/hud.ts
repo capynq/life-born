@@ -1,7 +1,7 @@
 import { formatCount } from './describe'
 import { formatYears, yearsOf } from './timeScale'
 import type { KeyValueStorage } from './onboarding'
-import { SpeedLag } from './speed'
+import { rateLabel, rateShort } from './rateLabel'
 import { EraLatch, eraLabel, eraRank } from './eras'
 import { lifeTipText } from './describeLife'
 
@@ -26,7 +26,7 @@ export interface HudInfo {
   galaxyForming?: number
   speed: number
   effectiveSpeed: number
-  paceScale?: number
+  lagging?: boolean
   fps: number
   stepMs: number
   darkMatter: boolean
@@ -62,20 +62,6 @@ function element(className: string): HTMLDivElement {
   return node
 }
 
-function formatSpeed(speed: number): string {
-  return String(Math.round(speed * 100) / 100)
-}
-
-const EFF_INTEGER_FROM = 10
-
-export function formatEffective(effective: number): string {
-  const oneDecimal = effective.toFixed(1)
-  if (Number(oneDecimal) >= EFF_INTEGER_FROM) {
-    return String(Math.round(effective))
-  }
-  return oneDecimal
-}
-
 export const ENDED_LINE = 'The universe has ended'
 
 export function speedReadout(speed: number, effective: number, lagging: boolean, ended = false): string {
@@ -86,9 +72,9 @@ export function speedReadout(speed: number, effective: number, lagging: boolean,
     return 'PAUSED'
   }
   if (lagging) {
-    return `SPEED ${formatSpeed(speed)}× (running at ${formatEffective(effective)}×)`
+    return `${rateLabel(speed)} (running at ${rateShort(effective)})`
   }
-  return `SPEED ${formatSpeed(speed)}×`
+  return rateLabel(speed)
 }
 
 export function highlightLine(markedStars: number): string {
@@ -131,7 +117,6 @@ export class Hud {
   private dustFlashTimer: ReturnType<typeof setTimeout> | null = null
   private savedFlashTimer: ReturnType<typeof setTimeout> | null = null
   private savedFadeTimer: ReturnType<typeof setTimeout> | null = null
-  private readonly lag = new SpeedLag()
   private readonly eraLatch = new EraLatch()
 
   constructor(root: HTMLElement, store: KeyValueStorage, forced = false) {
@@ -249,9 +234,7 @@ export class Hud {
     const forming = info.galaxyForming ?? 0
     this.galaxyForming.hidden = forming === 0
     this.galaxyForming.textContent = forming === 0 ? '' : ` (+${formatCount(forming)} forming)`
-    const scale = info.paceScale ?? 1
-    const lagging = this.lag.update(info.speed, info.effectiveSpeed, now, scale).lagging
-    this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed / scale, lagging, info.ended === true)
+    this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, info.lagging === true, info.ended === true)
     this.space.hidden = !started || info.scale === undefined
     if (info.scale !== undefined && now - this.spaceWritten >= SCALE_INTERVAL_MS) {
       this.spaceWritten = now

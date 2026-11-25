@@ -1438,7 +1438,7 @@
 }
 
 .controls .speed {
-  min-width: calc(40px * var(--ui-scale));
+  min-width: calc(112px * var(--ui-scale));
 }
 
 .speed-track {

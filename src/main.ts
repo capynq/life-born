@@ -9,7 +9,7 @@ import { parseParams, syncSeedUrl } from './ui/params'
 import { Breadcrumb } from './ui/breadcrumb'
 import { CloseHints } from './ui/closeHints'
 import { runLab } from './app/labs'
-import { crumbAct, pushSpeed } from './app/hudWiring'
+import { crumbAct } from './app/hudWiring'
 import { InputClock } from './app/inputClock'
 import { createEndedStar } from './app/endedStar'
 import { requireCanvas, requireElement } from './ui/dom'
@@ -72,7 +72,7 @@ import { FeedFocus } from './app/feedFocus'
 import { CloseUp } from './app/closeUp'
 import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
-import { createPace } from './app/paceControl'
+import { PaceControl } from './app/paceControl'
 import { TourToastGate } from './app/tourToasts'
 
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
@@ -99,8 +99,9 @@ function start(plan: BootPlan, env: StartEnv): void {
 
   const speed = new SpeedControl(speedFromSearch(location.search))
   const lag = new SpeedLag()
+  const pace = new PaceControl({ client, speed, hold: () => null })
   const syncSpeed = (): void => {
-    pushSpeed(client, speed)
+    pace.sync()
   }
   syncSpeed()
   if (params.autobang) {
@@ -352,7 +353,6 @@ function start(plan: BootPlan, env: StartEnv): void {
 
   const crumbPort = createCrumbPort({ selection, selector, galaxyWatch, naming, lookup, closeUp, cam, ended, rogueCauses, latest: () => client.latest })
 
-  const pace = createPace(client, galaxyTour.tour, opening, location.search)
   const floating = new FloatingPanels({ help, codex, log: feed, settings: settingsPanel, galaxies: galaxyTour.finder.panel }, () => tips.clear())
   const resize = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight)

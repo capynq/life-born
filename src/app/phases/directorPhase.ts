@@ -30,7 +30,7 @@ export class DirectorPhase {
   step(c: TickContext): void {
     const { tour, pace, closeUp, opening, floating, help, speed, selector } = this.d
     const gate = c.frame === null || c.frame.epoch === 'singularity' || closeUp.stop() !== 'system' || closeUp.traveling || opening.busy || speed.paused || floating.anyOpen || help.isOpen
-    pace.step(c.at, c.frame !== null && c.frame.epoch === 'cosmos')
+    pace.step(c.frame !== null && c.frame.epoch === 'cosmos')
     tour.tick({ at: c.at, simTime: c.frame?.time ?? 0, gate, following: selector.snapshot().following })
   }
 }

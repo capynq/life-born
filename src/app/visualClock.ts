@@ -1,3 +1,4 @@
+import { GAME_SIM } from '../config'
 import { YEARS_PER_GAME_SECOND } from '../systems/star'
 
 export const DECOR_TURN_S = 60
@@ -23,19 +24,28 @@ export function worldSecondsOf(frame: (PacedFrame & { epochTime: number }) | nul
   return isSlow(frame) && frame.worldYear !== undefined ? frame.worldYear / YEARS_PER_GAME_SECOND : frame.epochTime
 }
 
-/* The visual clock V. At the cosmic rung it passes the played-back epoch time through untouched. Below it, orbits follow the world-year (true, and frozen only as far as the world clock is), so V is continuous between steps; a lag between the two clocks at the moment the rung changes decays over CARRY_MS instead of jumping. The decorative spin is a wall-clock turn that fades in as the rung slows, so a planet at a slow rung still turns gently while its orbit stays true; it holds while paused. */
+/* The visual clock V. At the cosmic rate it passes the played-back epoch time through untouched. Below it, orbits follow the world-year, and between two moves of that clock V adds the commanded rate times the wall time, never more than one step, so V is continuous even where the world clock moves only at steps (no civ loop yet); a lag between the two clocks at the moment the rung changes decays over CARRY_MS instead of jumping. The decorative spin is a wall-clock turn that fades in as the rung slows, so a planet at a slow rung still turns gently while its orbit stays true; it holds while paused. */
 export class VisualClock {
   spin = 0
   private slow = false
   private offset = 0
   private out = Number.NaN
   private lastAt = Number.NaN
+  private rawSeen = Number.NaN
+  private ahead = 0
 
   step(frame: (PacedFrame & { epochTime: number }) | null, played: number, at: number, still = false): number {
     const dt = Number.isNaN(this.lastAt) ? 0 : Math.min(MAX_STEP_MS, Math.max(0, at - this.lastAt))
     this.lastAt = at
     const slow = isSlow(frame)
-    const raw = slow && frame !== null && frame.worldYear !== undefined ? frame.worldYear / YEARS_PER_GAME_SECOND : played
+    const worldClock = slow && frame !== null && frame.worldYear !== undefined ? frame.worldYear / YEARS_PER_GAME_SECOND : null
+    if (worldClock === null || worldClock !== this.rawSeen) {
+      this.rawSeen = worldClock ?? Number.NaN
+      this.ahead = 0
+    } else if (frame !== null) {
+      this.ahead = Math.min(GAME_SIM.dt, this.ahead + (((frame.speed ?? 0) * (frame.paceScale ?? 1)) * dt) / 1000)
+    }
+    const raw = worldClock === null ? played : worldClock + this.ahead
     if (this.offset !== 0) {
       this.offset *= Math.exp(-dt / CARRY_MS)
       if (Math.abs(this.offset) < 1e-9) {

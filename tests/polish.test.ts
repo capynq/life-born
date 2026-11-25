@@ -3,7 +3,6 @@ import { PALETTE_RGB } from '../src/render/palette'
 import { applyImpacts, generateClimate, generateSurface, planetSeed, samplePlanet, TERRAIN, TERRAIN_RAMP } from '../src/surface'
 import { buildTerrestrial, type Recipe } from '../src/surface/generate'
 import { stampCraters, type Crater, type Impact } from '../src/surface/impacts'
-import { formatEffective } from '../src/ui/hud'
 import { parseParams } from '../src/ui/params'
 import { PortraitSurface } from '../src/ui/portrait'
 import { MAX_SPEED, SpeedLag } from '../src/ui/speed'
@@ -128,15 +127,6 @@ describe('speed and HUD labels', () => {
     expect(MAX_SPEED).toBe(64)
     expect(parseParams('?speed=99', () => 1).speed).toBe(MAX_SPEED)
     expect(parseParams('?speed=16', () => 1).speed).toBe(16)
-  })
-
-  test('EFF shows one decimal below 10x and an integer from 10x up', () => {
-    expect(formatEffective(4)).toBe('4.0')
-    expect(formatEffective(0.5)).toBe('0.5')
-    expect(formatEffective(9.94)).toBe('9.9')
-    expect(formatEffective(9.96)).toBe('10')
-    expect(formatEffective(10)).toBe('10')
-    expect(formatEffective(16.99)).toBe('17')
   })
 
   test('lag is judged on unrounded values, so a label of 17 can still lag a request of 20', () => {

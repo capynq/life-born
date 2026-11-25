@@ -334,7 +334,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       return true
     },
     setSpeed: (target: number): number => {
-      for (let k = 0; k < 12 && ports.speed.speed() !== target; k++) {
+      for (let k = 0; k < 16 && ports.speed.speed() !== target; k++) {
         ports.speed.step(ports.speed.speed() < target ? 'faster' : 'slower')
       }
       return ports.speed.speed()

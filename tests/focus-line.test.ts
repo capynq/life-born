@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { PAUSED_FOCUS, focusLineOf, spanOf } from '../src/ui/focusLine'
-import { RUNG_SCALE } from '../src/worker/pace'
+import { SPEED_LADDER } from '../src/speedLadder'
 import { formatYears } from '../src/ui/timeScale'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { galaxyFact, moonFact, planetFact, starFact } from '../src/ui/focusFacts'
@@ -20,26 +20,38 @@ describe('focus line', () => {
   })
 })
 
-describe('focus line at every rung', () => {
-  const at = (rung: keyof typeof RUNG_SCALE, speed: number): string => focusLineOf(undefined, speed * RUNG_SCALE[rung], false, rung !== 'cosmic')
+describe('focus line at every stop', () => {
+  const at = (rate: number): string => focusLineOf(undefined, rate, false)
+  const words: ReadonlyArray<readonly [number, string]> = [
+    [SPEED_LADDER[0], '1 SEC = 1 YEAR'],
+    [SPEED_LADDER[1], '1 SEC = 10 YEARS'],
+    [SPEED_LADDER[2], '1 SEC = 100 YEARS'],
+    [SPEED_LADDER[3], '1 SEC = 1 THOUSAND YEARS'],
+    [SPEED_LADDER[4], '1 SEC = 10 THOUSAND YEARS'],
+    [SPEED_LADDER[5], '1 SEC = 100 THOUSAND YEARS'],
+    [0.25, '1 SEC = 694 THOUSAND YEARS'],
+    [0.5, '1 SEC = 1.4 MILLION YEARS'],
+    [1, '1 SEC = 2.8 MILLION YEARS'],
+    [2, '1 SEC = 5.6 MILLION YEARS'],
+    [4, '1 SEC = 11 MILLION YEARS'],
+    [8, '1 SEC = 22 MILLION YEARS'],
+    [16, '1 SEC = 44 MILLION YEARS'],
+    [32, '1 SEC = 89 MILLION YEARS'],
+    [64, '1 SEC = 180 MILLION YEARS'],
+  ]
 
-  test('the cosmic rung reads the speed ladder in millions of years', () => {
-    expect(at('cosmic', 1)).toBe('1 SEC = 2.8 MILLION YEARS')
-    expect(at('cosmic', 64)).toBe('1 SEC = 180 MILLION YEARS')
-    expect(at('cosmic', 0.25)).toBe('1 SEC = 694 THOUSAND YEARS')
+  test('every stop of the ladder says what one second is', () => {
+    expect(words.map(([rate]) => rate)).toEqual([...SPEED_LADDER])
+    for (const [rate, line] of words) {
+      expect(at(rate)).toBe(line)
+    }
   })
 
-  test('the galaxy, system and world rungs say what one second is at 0.25, 1 and 64x', () => {
-    expect(at('galaxy', 0.25)).toBe('1 SEC = 25 THOUSAND YEARS')
-    expect(at('galaxy', 1)).toBe('1 SEC = 100 THOUSAND YEARS')
-    expect(at('galaxy', 64)).toBe('1 SEC = 6.4 MILLION YEARS')
-    expect(at('system', 0.25)).toBe('1 SEC = 250 YEARS')
-    expect(at('system', 1)).toBe('1 SEC = 1 THOUSAND YEARS')
-    expect(at('system', 64)).toBe('1 SEC = 64 THOUSAND YEARS')
-    expect(at('world', 0.25)).toBe('1 SEC = 3 MONTHS')
-    expect(at('world', 0.5)).toBe('1 SEC = 6 MONTHS')
-    expect(at('world', 1)).toBe('1 SEC = 1 YEAR')
-    expect(at('world', 64)).toBe('1 SEC = 64 YEARS')
+  test('a selection shows its fact at every stop, and paused still reads Paused', () => {
+    for (const rate of SPEED_LADDER) {
+      expect(focusLineOf('G STAR · 3 PLANETS', rate, false)).toBe('G STAR · 3 PLANETS')
+    }
+    expect(focusLineOf(undefined, SPEED_LADDER[0], true)).toBe(PAUSED_FOCUS)
   })
 
   test('below a year the span reads in months, then days, and never as zero', () => {
@@ -48,12 +60,6 @@ describe('focus line at every rung', () => {
     expect(spanOf(0.97)).toBe('1 YEAR')
     expect(spanOf(0.02)).toBe('7 DAYS')
     expect(spanOf(0.0001)).toBe('1 DAY')
-  })
-
-  test('below the cosmic rung the time scale stays under a selection and paused still reads Paused', () => {
-    expect(focusLineOf('G STAR · 3 PLANETS', RUNG_SCALE.world, false, true)).toBe('1 SEC = 1 YEAR')
-    expect(focusLineOf('G STAR · 3 PLANETS', 1, false, false)).toBe('G STAR · 3 PLANETS')
-    expect(focusLineOf(undefined, RUNG_SCALE.world, true, true)).toBe(PAUSED_FOCUS)
   })
 })
 
