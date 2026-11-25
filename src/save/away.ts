@@ -86,7 +86,10 @@ function durationText(ms: number): string {
 
 function universeLine(summary: SaveSummary): string {
   const age = formatYears(yearsOf(summary.epochTime)).toLowerCase()
-  const parts = [`Your universe is ${age} old`, plural(summary.stars, 'star', 'stars'), plural(summary.galaxies, 'galaxy', 'galaxies')]
+  const parts = [`Your universe is ${age} old`, plural(summary.stars, 'star', 'stars')]
+  if (summary.galaxies > 0) {
+    parts.push(plural(summary.galaxies, 'galaxy', 'galaxies'))
+  }
   if (summary.yourStars > 0) {
     parts.push(`${summary.yourStars.toLocaleString('en-US')} of your stars shining`)
   }

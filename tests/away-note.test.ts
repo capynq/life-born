@@ -38,6 +38,11 @@ describe('away note', () => {
     expect(note.lines.some((line) => line.startsWith('While you were away'))).toBe(false)
   })
 
+  test('a save that has no galaxies yet leaves the galaxy count out instead of saying 0', () => {
+    const note = awayNote(input({ nowMs: 5 * MINUTE_MS, savedAt: 0, summary: summaryAt(1.2e9, { galaxies: 0 }) }))
+    expect(note.lines[0]).toBe('Your universe is 1.2 billion years old · 1,321 stars · 4 of your stars shining')
+  })
+
   test('a hidden tab gives counts and years', () => {
     const tally: AwayTally = { sinceSimTime: 0, starsBorn: 42, supernovae: 3, starsLost: 0, holeMerges: 0, novae: 0 }
     const note = awayNote(input({ nowMs: 2 * HOUR_MS, savedAt: 0, summary: summaryAt(1.2e9), tally: { ...tally, sinceSimTime: 0 } }))
