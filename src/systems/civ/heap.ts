@@ -1,0 +1,104 @@
+/* The key heap: rows [year, prio, seq, kind, civ, a, b] in one Float64Array, ordered by (year, prio, seq). seq is unique per push, so the order is total and never depends on how pushes were grouped. prio is 0 except for foundings, whose same-year ties go by (birth kind, sysId, slot). */
+export const ROW = 7
+
+export class KeyHeap {
+  rows: Float64Array
+  size = 0
+
+  constructor(capacity = 64) {
+    this.rows = new Float64Array(capacity * ROW)
+  }
+
+  private before(i: number, j: number): boolean {
+    const r = this.rows
+    const a = i * ROW
+    const b = j * ROW
+    if (r[a] !== r[b]) {
+      return r[a] < r[b]
+    }
+    if (r[a + 1] !== r[b + 1]) {
+      return r[a + 1] < r[b + 1]
+    }
+    return r[a + 2] < r[b + 2]
+  }
+
+  private swap(i: number, j: number): void {
+    const r = this.rows
+    for (let k = 0; k < ROW; k++) {
+      const t = r[i * ROW + k]
+      r[i * ROW + k] = r[j * ROW + k]
+      r[j * ROW + k] = t
+    }
+  }
+
+  push(year: number, prio: number, seq: number, kind: number, civ: number, a: number, b: number): void {
+    if ((this.size + 1) * ROW > this.rows.length) {
+      const grown = new Float64Array(this.rows.length * 2)
+      grown.set(this.rows)
+      this.rows = grown
+    }
+    const o = this.size * ROW
+    const r = this.rows
+    r[o] = year
+    r[o + 1] = prio
+    r[o + 2] = seq
+    r[o + 3] = kind
+    r[o + 4] = civ
+    r[o + 5] = a
+    r[o + 6] = b
+    let i = this.size++
+    while (i > 0) {
+      const up = (i - 1) >> 1
+      if (!this.before(i, up)) {
+        break
+      }
+      this.swap(i, up)
+      i = up
+    }
+  }
+
+  peekYear(): number {
+    return this.size === 0 ? Infinity : this.rows[0]
+  }
+
+  pop(out: Float64Array): void {
+    const r = this.rows
+    for (let k = 0; k < ROW; k++) {
+      out[k] = r[k]
+    }
+    this.size--
+    if (this.size === 0) {
+      return
+    }
+    const last = this.size * ROW
+    for (let k = 0; k < ROW; k++) {
+      r[k] = r[last + k]
+    }
+    let i = 0
+    for (;;) {
+      const left = 2 * i + 1
+      const right = left + 1
+      let best = i
+      if (left < this.size && this.before(left, best)) {
+        best = left
+      }
+      if (right < this.size && this.before(right, best)) {
+        best = right
+      }
+      if (best === i) {
+        return
+      }
+      this.swap(i, best)
+      i = best
+    }
+  }
+
+  /* The live rows sorted by (year, prio, seq): a canonical form for the digest and the page. */
+  sorted(): number[][] {
+    const out: number[][] = []
+    for (let i = 0; i < this.size; i++) {
+      out.push(Array.from(this.rows.subarray(i * ROW, (i + 1) * ROW)))
+    }
+    return out.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2])
+  }
+}

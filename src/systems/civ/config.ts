@@ -1,0 +1,195 @@
+/* LB-9 civilisations, the pure model (C1). Starting values from the design's advisor table (docs/design/2026-11-25-civilisations.md, section 2.9), each under its id. All provisional: C2 replays and refits them. Times are world years unless a name says Myr or Gyr. */
+export const CIV = {
+  /* A1 rise, minds to farms: base + Exp(mean) */
+  riseBase: 3e6,
+  riseMean: 6e6,
+  /* A2 farming age */
+  farmBase: 6000,
+  farmMean: 4000,
+  /* A3 industrial age, and the filter opening this far into it */
+  industry: [150, 300],
+  filterIn: [60, 200],
+  /* A4 leap wait: base + Exp(mean), x ice under ice */
+  leapBase: 300,
+  leapMean: 2000,
+  leapIce: 5,
+  /* A5 ship speed as a fraction of c; A6 parsecs per map unit */
+  shipC: 0.01,
+  pcPerUnit: 50,
+  lyPerPc: 3.26156,
+  /* A7 settle delay after arrival */
+  settleDelay: 1000,
+  /* A8 reach in map units */
+  reach: 40,
+  /* A9 target weight rich^richPow x exp(-d / distScale); share logistic with e-fold shareFold Myr from shareStart */
+  richPow: 1.5,
+  distScale: 16,
+  shareFold: 2,
+  shareStart: 0.05,
+  /* A10 settle rate per Myr: settleRate x R x (1 + min(lights, settleSat) / settleSat) */
+  settleRate: 0.05,
+  settleSat: 8,
+  /* A11 richness factors */
+  rich: { belt: 0.5, giant: 0.3, icy: 0.2, zMin: 0.3, zMax: 2, heavy: 1.2 },
+  /* A12 home pattern rates per kyr (lengths in the pattern table): famine x (1 - P), plague x C (WORLDWIDE on), war x T, uprising x (1 - K) T, golden x P K, stagnation x K (1 - T), boom x P */
+  homeRates: { famine: 0.5, plague: 0.3, war: 1, uprising: 1, golden: 0.3, stagnation: 0.2, boom: 0.2 },
+  /* A13 star pattern rates per Gyr: boom x P K, golden x P K (1 - T), trade boom x P (link share), civil war x T (1 - K / 2), breakaway x (1 - K) T, stagnation x K (1 - T) when old; a dark age at `dark` while P <= darkP; the inward uprising x (1 - K) T */
+  starRates: { boom: 4, golden: 2, trade: 2, civilWar: 2, breakaway: 3, stagnation: 1.5, dark: 20, uprising: 2 },
+  /* A14 production rich per Myr, use per Myr, storage and shortage in Myr of use, the stock a new light starts with */
+  use: 0.8,
+  storeMyr: 50,
+  shortMyr: 2,
+  stockStartMyr: 20,
+  /* A15 trade: links per light and the flow share of the gap */
+  links: 4,
+  flow: 0.25,
+  /* A16 shortage turning point: this share of lights short for this long */
+  shortageShare: 0.25,
+  shortageMyr: 20,
+  /* A17 conflict chance per border-link update with a short side, times takeMul after Take */
+  conflict: 0.002,
+  takeMul: 10,
+  /* A18 ask deadline */
+  deadline: 60,
+  /* A19 filter: restraint weight base + caution x w; the Fall chance by option; the Fall's home dark age */
+  restraintBase: 0.35,
+  restraintCaution: 0.5,
+  fallRestraint: 0.08,
+  fallRace: 0.25,
+  raceLeap: 0.5,
+  fallYears: [2000, 5000],
+  /* A20 leap: go weight base + drive x w, x ice under ice */
+  goBase: 0.3,
+  goDrive: 0.6,
+  goIce: 0.5,
+  /* A21 contact options; union only at this size ratio */
+  contact: [0.65, 0.25, 0.1],
+  unionRatio: 3,
+  /* A22 crisis triggers: a lost light holding this share of the civ, the home warning horizon */
+  crisisShare: 0.2,
+  crisisWarnMyr: 100,
+  /* A23 drifts per Myr: K toward kTarget - kSize x log2(lights / 8) at kRate; T up tShort x short share and tGap x log2(lights / 8) (core-versus-edge gaps, design 2.2; a C1 gap fill), down tFall; P relaxes to mean stock / cap over pRelaxMyr */
+  kTarget: 0.8,
+  kRate: 0.001,
+  kSize: 0.05,
+  tShort: 0.01,
+  tFall: 0.002,
+  tGap: 0.0005,
+  pRelaxMyr: 50,
+  /* A24 dusk: Weibull scale and shape; an Endure at dusk fades over fadeYears */
+  duskScale: 4e9,
+  duskShape: 2,
+  fadeYears: [200e6, 500e6],
+  /* A25 brink weights by cause, over [endure, ascend, scatter, fall, flee] */
+  brink: {
+    dusk: [0.5, 0.2, 0.3, 0, 0],
+    collapse: [0.5, 0, 0.1, 0.4, 0],
+    home: [0, 0, 0, 0.4, 0.6],
+  },
+  /* A26 traits: drive and caution ~ U(0, 1), keyed by the civ at its founding; a breakaway draws its own */
+  traits: [0, 1],
+  /* A27 remnant hosts */
+  wdShare: 0.3,
+  wdRich: 0.5,
+  hopShare: 0.8,
+  /* A28 breakaway: the smallest cluster, lights relabelled per step */
+  splitMin: 10,
+  splitBatch: 8,
+  /* A29 civ-tier stride in steps, coarser per strideLive live civs */
+  stride: 32,
+  strideLive: 64,
+  /* A30 faster than light (C7, not modelled in C1): chance at the leap or the dusk, theft at contact, hop multiplier */
+  ftl: { chance: 0.03, theft: 0.2, hops: 100 },
+  /* A31 load weights in units of 10 ns (LB-29 typed: 7 and 1.5), the unit budget, cadence bounds and the share of the budget lights may take when they coarsen */
+  load: { light: 7, link: 1.5, budget: 8000, cMin: 4, cMax: 256, lightShare: 0.75 },
+  /* Floors: brink when K or P sits at or under its floor for floorMyr; a dark age at P darkP or under; overreach when lights exceed overreach x K */
+  kFloor: 0.05,
+  pFloor: 0.05,
+  floorMyr: 20,
+  darkP: 0.15,
+  overreach: 40,
+  /* Gaps the design leaves open, filled with the simplest reading (listed in the C1 report) */
+  oldMyr: 300,
+  healYears: 200,
+  crisisOptions: [0.5, 0.5],
+  shortageOptions: [0.4, 0.4, 0.2],
+  civilReunite: 0.6,
+  tradeBoomShortage: 0.5,
+  pairTrade: 0.7,
+} as const
+
+export const STAGE = { rising: 0, settled: 1, worldwide: 2, spacefaring: 3, starfaring: 4, inward: 5, ended: 6 } as const
+
+export const TP = { filter: 0, leap: 1, contact: 2, crisis: 3, shortage: 4, brink: 5 } as const
+export const TP_COUNT = 6
+
+export const OPTION = {
+  restraint: 0,
+  race: 1,
+  go: 0,
+  stay: 1,
+  trade: 0,
+  border: 1,
+  union: 2,
+  shelter: 0,
+  flee: 1,
+  tradeHarder: 0,
+  seekRich: 1,
+  take: 2,
+  endure: 0,
+  ascend: 1,
+  scatter: 2,
+  fall: 3,
+  brinkFlee: 4,
+} as const
+
+export const BRINK_CAUSE = { dusk: 0, collapse: 1, few: 2, home: 3 } as const
+
+/* Why a civ ended. physics: the world died before the leap or the universe halted, the two exceptions to the end rule. */
+export const END = { self: 1, cosmic: 2, other: 3, faded: 4, worldLost: 5, universe: 6 } as const
+
+export const KEY = {
+  found: 1,
+  stage: 2,
+  homePattern: 3,
+  patternEnd: 4,
+  tpOpen: 5,
+  tpDecide: 6,
+  launch: 7,
+  settle: 8,
+  abandon: 9,
+  dusk: 10,
+  fade: 11,
+} as const
+
+export const RELATION = { met: 0, trade: 1, border: 2, kin: 3 } as const
+
+export const SALT = {
+  rise: 0x63726973,
+  farm: 0x63666172,
+  industry: 0x63696e64,
+  filterIn: 0x6366696e,
+  leap: 0x636c6570,
+  homeWait: 0x63687774,
+  homePick: 0x6368706b,
+  length: 0x636c656e,
+  cover: 0x63636f76,
+  pattern: 0x63706174,
+  patternPick: 0x63707063,
+  tp: 0x63747030,
+  fall: 0x6366616c,
+  traits: 0x63747274,
+  dusk: 0x6364736b,
+  launch: 0x636c6e63,
+  source: 0x63737263,
+  target: 0x63746774,
+  conflict: 0x63636e66,
+  split: 0x6373706c,
+  civil: 0x6363766c,
+  pair: 0x63706172,
+  phase: 0x63706873,
+  fade: 0x63666164,
+  boom: 0x63626f6d,
+} as const
+
+export const LIGHT_FLAG = { short: 1, faction: 2, capital: 4 } as const

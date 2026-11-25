@@ -1,0 +1,145 @@
+import type { KeyHeap } from './heap'
+import type { LightGraph } from './graph'
+import type { LightTable } from './lights'
+
+/* One civilisation. Plain numbers only, so the digest can fold every field. Light fields are graph indices. */
+export interface Civ {
+  id: number
+  parent: number
+  home: number
+  slot: number
+  run: number
+  ice: number
+  galaxy: number
+  born: number
+  stage: number
+  stageYear: number
+  /* Home stages: progress years needed and banked, the year banked to, the growth multiplier, the token of the live STAGE key. */
+  need: number
+  banked: number
+  bankedAt: number
+  growth: number
+  stageToken: number
+  K: number
+  P: number
+  R: number
+  T: number
+  C: number
+  /* Home cover damage, healing from damageAt. */
+  damage: number
+  damageAt: number
+  varsAt: number
+  pattern: number
+  phase: number
+  patternStart: number
+  patternEnd: number
+  patternToken: number
+  drive: number
+  caution: number
+  tpCount: number
+  /* Per turning point: 0 none, 1 triggered, 2 open, 3 decided; the open year; the outcome; the cause (brink) or the other civ (contact). */
+  tpState: number[]
+  tpOpen: number[]
+  tpOutcome: number[]
+  tpCause: number[]
+  capital: number
+  lights: number
+  peak: number
+  carry: number
+  lastTier: number
+  tierPhase: number
+  kLowSince: number
+  pLowSince: number
+  shortSince: number
+  endured: number
+  flowMul: number
+  useMul: number
+  seekRich: number
+  take: number
+  tradeCut: number
+  lostHosts: number
+  lostConflict: number
+  accN: number
+  accStock: number
+  accShort: number
+  accLinks: number
+  dusk: number
+  ended: number
+  cause: number
+  joined: number
+}
+
+/* A founding waiting for its key: kind 0 minds (home light and slot), kind 1 breakaway (parent, capital and the cluster). */
+export interface Birth {
+  kind: number
+  home: number
+  slot: number
+  run: number
+  ice: number
+  parent: number
+  cluster: number[]
+}
+
+export interface Ask {
+  civ: number
+  tp: number
+  opened: number
+  deadline: number
+}
+
+export type CivEventKind =
+  | 'found'
+  | 'stage'
+  | 'patternStart'
+  | 'patternPhase'
+  | 'patternEnd'
+  | 'tpOpen'
+  | 'tpDecide'
+  | 'settle'
+  | 'abandon'
+  | 'relabel'
+  | 'flip'
+  | 'split'
+  | 'contact'
+  | 'ended'
+  | 'guard'
+
+export type CivSink = (kind: CivEventKind, civ: number, year: number, a: number, b: number) => void
+
+export interface CivCommand {
+  type: 'civChoice' | 'civWatch'
+  civ?: number
+  tp?: number
+  option?: number
+  sysId?: number
+  slot?: number
+  on?: boolean
+}
+
+export interface CivWorld {
+  seed: number
+  graph: LightGraph
+  /* The next step pass to run, and the next year whose keys run. */
+  step: number
+  civYear: number
+  nextCivId: number
+  seq: number
+  lightSeq: number
+  heap: KeyHeap
+  civs: Civ[]
+  live: number[]
+  lights: LightTable
+  /* The civ whose ship is bound for each graph light, or -1. */
+  inbound: Int32Array
+  births: (Birth | null)[]
+  pairs: Map<number, number>
+  relabel: number[]
+  relabelHead: number
+  halted: boolean
+  /* Outside the model state and the digest: inputs, ask rows and the event sink. */
+  watch: Set<string>
+  asks: Ask[]
+  commands: { year: number; order: number; command: CivCommand }[]
+  commandOrder: number
+  sink: CivSink | null
+}
