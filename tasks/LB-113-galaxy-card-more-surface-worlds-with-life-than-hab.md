@@ -20,5 +20,4 @@ A seed-1 galaxy card (Belakalor, about 3,700 game-s) read HABITABLE WORLDS 84, L
 For one galaxy and one frame, the habitable count and the surface-life count use the same host set and the same effective predicate, so surface life never exceeds habitable worlds; a unit test pins it.
 
 ## Notes
-## Notes
 - 2026-11-25 fixed in be3a507. Not reproduced (threads=2 page runs differ); one seed-1 frame had all 67 surface-life rows on habitable slots. Likely cause: instants (the sim reads a host every 12 game-s, so a row can outlive the zone). Fix: the tally counts a surface row only while its slot is in the same habitable reading (LiveMeasure.habitableSlotsOf); HABITABLE WORLDS unchanged everywhere. Same patch: the saved-world toast gate (rev-page finding 1), PlanetStrip.hide clears history, tooltip measures at left 0. Full 2,699 / 3 / 1 (galaxy-centre timing under load, passes alone); build OK; trace identical.
