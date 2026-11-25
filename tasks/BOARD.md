@@ -21,7 +21,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (44)
+## Backlog (43)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -67,7 +67,6 @@ _None._
 | [LB-53](LB-53-selected-planet-orbit-bright.md) | Selected planet keeps its orbit bright; star size follows mass in the live view | P3 | M | ui, planets | - |
 | [LB-74](LB-74-hud-age-keeps-advancing-while-the-game-is-paused.md) | HUD age keeps advancing while the game is paused | P3 | S | ui | - |
 | [LB-79](LB-79-the-trace-s-largest-galaxy-pick-flips-between-near.md) | The trace's largest-galaxy pick flips between near-tied galaxies | P3 | S | tooling | - |
-| [LB-109](LB-109-seam-on-a-supermassive-hole-lens-at-max-zoom.md) | Seam on a supermassive hole lens at max zoom | P3 | S | render | - |
 | [LB-115](LB-115-life-leftovers-from-the-sim-review.md) | Life leftovers from the sim review | P3 | S | life | - |
 
 ## Ideas (7)
@@ -82,12 +81,13 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 59)
+## Done (last 25 of 60)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-112](LB-112-impact-life-tier-ignores-the-binary-companion-for.md) | Impact life tier ignores the binary companion for under-ice worlds | P2 | S | life, planets | - |
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
+| [LB-109](LB-109-seam-on-a-supermassive-hole-lens-at-max-zoom.md) | Seam on a supermassive hole lens at max zoom | P3 | S | render | - |
 | [LB-102](LB-102-wheel-zoom-selected-body.md) | Wheel zoom stays on the selected body | P0 | M | camera, ui | - |
 | [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-85](LB-85-planet-looks-and-variety.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-66](LB-66-body-cap-about-6-000.md) |
 | [LB-73](LB-73-collisions-drop-star-star-broadphase-pairs-that-ca.md) | Collisions: drop star-star broadphase pairs that cannot touch (re-pin) | P3 | S | sim, perf | - |
@@ -110,7 +110,6 @@ _None._
 | [LB-61](LB-61-galaxy-a-becomes-the-default.md) | Galaxy A becomes the default | P1 | M | galaxies, sim | [LB-13](LB-13-vanishing-planets-remnants.md) |
 | [LB-92](LB-92-pacing-and-the-late-universe.md) | Pacing and the late universe | P2 | M | pacing, story | - |
 | [LB-90](LB-90-saves-and-options.md) | Saves and options | P2 | S | saves | - |
-| [LB-97](LB-97-camera-zooms-out-and-back-when-going-from-a-planet.md) | Camera zooms out and back when going from a planet to its star | P1 | M | camera | - |
 
 ## Dropped (1)
 
