@@ -2,12 +2,12 @@
 id: LB-7
 title: Life: each habitable world rolls its own ladder
 kind: task
-status: next
+status: doing
 priority: P1
 size: XL
 area: [life, planets, sim]
 depends: [LB-85, LB-65, LB-62, LB-66]
-owner:
+owner: life7
 created: 2026-11-21
 done:
 ---
@@ -36,3 +36,4 @@ Life is the missing rung of the chain. The owner decided: life is common, there 
 - 2026-11-24 owner on the design: keep about 0.1 to 0.15 per long-lived (3 Gyr) world, not the galaxy target (most big galaxies get minds, often several); judged by 60 min; under ice about a quarter; locked worlds slower with a 1 Gyr flare wait; firsts "First life" and "First minds" follow the Codex rules. Note: with the design's passes the per-3-Gyr-world chance is about 0.08 x M, so M alone cannot reach 0.1 to 0.15; the calibration must raise the hard-step passes too, and recheck that the first civilisation still lands at about 30 to 45 min and that the civ counts fit LB-29's caps.
 - 2026-11-24 replay (design section 11): rate at 60 min is about 0.21 x the product of the passes; minds by 60 min 7 to 15 per universe; the first civilisation lands at 26 to 38 min, early against 30 to 45. Tuning picks (advisor, the owner delegates numbers): target 0.115 per 3-Gyr world; P2 0.95, P4 0.85, P5 0.90, P6 0.95, M about 0.83, I about 0.45; a jittered minimum habitable age before minds or a slower ladder to move the first civilisation into 30 to 45 min (replay round 3 running). Constants live in LIFE and are provisional until the 6,000 cap and the bare retune; the calibration script asserts the criteria.
 - 2026-11-24 section 12 pick (provisional; advisor accepted): minds floor 1,700 game-s from the start of the continuous habitable run (+-15% keyed jitter; minds arrive at max(earned, start + floor)), M 0.92, I 0.42, passes P2 0.95, P4 0.85, P5 0.90, P6 0.95. Measured: rate 0.103 per 3-Gyr world at 60 min, 8 to 11 minds per universe, about 70% of big galaxies with minds, first minds median 32.6 to 38.4 min by seed (pooled 15% under 30, 5% over 45), 12% of surface ladders stop for good (rung 4 hardest). Shares are judged pooled over seeds and salts (one universe is one draw); the per-seed median is the hard check. Relaxation order for the re-run after the 6,000 cap and the bare retune: retune the floor for timing first; if the rate falls under 0.10, P6 to 1.0, then M cap 0.95, then P5 0.93; never P4. Build checks: the floor needs the continuous-run start in saved state (add a field if LifeSlot.since resets on a surface/ice switch, inside the same RULES_VERSION bump); scripts/lifeTune.ts in the repo imports the impact constants from src/systems/bombardment.ts and re-fits the shower boost; run it once with the final bare value before fixing the floor.
+- 2026-11-25 patch 1 landed (dce6202): src/systems/life.ts (246), lifeClock.ts (62), LIFE in src/config.ts, slotMode in habitability.ts (summarizeSystem output unchanged); tests/life-ladder.test.ts (35, digest d79ffc50fb7c517c). LifeSlot carries run (start of the continuous habitable run) apart from since, so the minds floor survives a surface/ice switch; lock is a per-call input, not saved. Picks left open by the design: a merger ends the run; a spell end bumps tries; the deep-survive coin is keyed by (bin, tries). No sim pin moved; full 2,661 / 3 / 0. Next: the calibration replay on the re-pinned sim (bf199af, bare 0.03), then patch 2 (sim).
