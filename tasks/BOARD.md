@@ -21,7 +21,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (44)
+## Backlog (43)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -50,7 +50,6 @@ _None._
 | [LB-91](LB-91-civilisation-readiness.md) | Civilisation readiness | P2 | XL | life, civs | - |
 | [LB-98](LB-98-sim-planet-cache-thrashes-past-512-stars.md) | Sim planet cache thrashes past 512 stars | P2 | S | sim, planets, perf | - |
 | [LB-99](LB-99-play-test-polish-after-the-23-nov-rechecks.md) | Play-test polish after the 23 Nov rechecks | P2 | M | ui, camera, story, tour | - |
-| [LB-108](LB-108-return-point-after-n-lands-at-a-different-overview.md) | Return point after N lands at a different overview | P2 | S | camera | - |
 | [LB-111](LB-111-dust-cap-3-000-with-its-own-gate.md) | Dust cap 3,000 with its own gate | P2 | S | sim | - |
 | [LB-114](LB-114-seam-and-cap-leftovers-from-the-body-cap-review.md) | Seam and cap leftovers from the body-cap review | P2 | M | sim, collisions | - |
 | [LB-116](LB-116-trace-galaxy-feed-and-toast-kind-flips-with-machin.md) | Trace: galaxy feed and toast kind flips with machine load | P2 | S | tools, galaxies | - |
@@ -82,11 +81,12 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 60)
+## Done (last 25 of 61)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-112](LB-112-impact-life-tier-ignores-the-binary-companion-for.md) | Impact life tier ignores the binary companion for under-ice worlds | P2 | S | life, planets | - |
+| [LB-108](LB-108-return-point-after-n-lands-at-a-different-overview.md) | Return point after N lands at a different overview | P2 | S | camera | - |
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
 | [LB-109](LB-109-seam-on-a-supermassive-hole-lens-at-max-zoom.md) | Seam on a supermassive hole lens at max zoom | P3 | S | render | - |
 | [LB-102](LB-102-wheel-zoom-selected-body.md) | Wheel zoom stays on the selected body | P0 | M | camera, ui | - |
@@ -110,7 +110,6 @@ _None._
 | [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md) | Galaxy B: galaxy records in the sim, with dwarfs and subhalos | P1 | XL | galaxies, sim | [LB-61](LB-61-galaxy-a-becomes-the-default.md) |
 | [LB-61](LB-61-galaxy-a-becomes-the-default.md) | Galaxy A becomes the default | P1 | M | galaxies, sim | [LB-13](LB-13-vanishing-planets-remnants.md) |
 | [LB-92](LB-92-pacing-and-the-late-universe.md) | Pacing and the late universe | P2 | M | pacing, story | - |
-| [LB-90](LB-90-saves-and-options.md) | Saves and options | P2 | S | saves | - |
 
 ## Dropped (1)
 
