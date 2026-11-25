@@ -1,6 +1,7 @@
 import { BRINK_CAUSE, END, KEY, STAGE, TP } from './config'
 import { PATTERN } from './patterns'
 import { startPattern, stopPattern } from './patternRun'
+import { fadeMarks } from './probes'
 import { triggerTp } from './turns'
 import type { Civ, CivWorld } from './types'
 import { emit, isLive, pushKey, queueRelabel } from './world'
@@ -42,6 +43,7 @@ export function endCiv(w: CivWorld, civ: Civ, year: number, cause: number, physi
       queueRelabel(w, t.light[s], civ.id, civ.joined)
     }
   }
+  fadeMarks(w, civ, year)
   emit(w, 'ended', civ.id, year, cause)
   return true
 }

@@ -67,6 +67,11 @@ export interface Civ {
   ended: number
   cause: number
   joined: number
+  /* Probes (design 2.5b): Voyagers sent (0 or 1), replicators started (0 or 1), replicator marks made, probes in flight. */
+  voyaged: number
+  replicating: number
+  probeMarks: number
+  probeFlight: number
 }
 
 /* A founding waiting for its key: kind 0 minds (home light and slot), kind 1 breakaway (parent, capital and the cluster). */
@@ -103,6 +108,9 @@ export type CivEventKind =
   | 'contact'
   | 'ended'
   | 'guard'
+  | 'probeLaunch'
+  | 'probeMark'
+  | 'probeFade'
 
 export type CivSink = (kind: CivEventKind, civ: number, year: number, a: number, b: number) => void
 
@@ -135,6 +143,9 @@ export interface CivWorld {
   pairs: Map<number, number>
   relabel: number[]
   relabelHead: number
+  /* Probe marks per maker (graph lights, in mark order) and every light a maker has marked or aimed at. */
+  marks: Map<number, number[]>
+  visited: Map<number, Set<number>>
   halted: boolean
   /* Outside the model state and the digest: inputs, ask rows and the event sink. */
   watch: Set<string>

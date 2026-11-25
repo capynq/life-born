@@ -6,6 +6,7 @@ import { foundMinds, onStageKey } from './home'
 import { runKeys, type CommandPort } from './keys'
 import { resolveTp } from './outcomes'
 import { onHomePattern, onPatternEnd } from './patternRun'
+import { onProbe } from './probes'
 import { foundBreakaway } from './split'
 import { civTier, onAbandon, onLaunch, onSettle } from './stars'
 import { stepLights } from './trade'
@@ -105,6 +106,10 @@ export function dispatch(w: CivWorld, row: Float64Array): void {
   }
   if (kind === KEY.settle) {
     onSettle(w, civ, row[6], year)
+    return
+  }
+  if (kind === KEY.probe) {
+    onProbe(w, civ, a, row[6], year)
     return
   }
   if (!isLive(civ)) {

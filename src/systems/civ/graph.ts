@@ -18,6 +18,8 @@ export interface LightGraph {
   richW: Float64Array
   rich3: Float64Array
   galaxySize: Map<number, number>
+  /* 1 while the light is live (a star that keeps a planet); probes aim only at live lights. The caller keeps it. */
+  open: Uint8Array
 }
 
 export interface GraphInput {
@@ -27,6 +29,7 @@ export interface GraphInput {
   galaxy?: ArrayLike<number>
   sys?: ArrayLike<number>
   period?: number
+  open?: ArrayLike<number>
 }
 
 export interface RichFacts {
@@ -178,5 +181,6 @@ export function buildGraph(input: GraphInput, reach: number = CIV.reach): LightG
     richW: rich.map((r) => Math.pow(r, CIV.richPow)),
     rich3: rich.map((r) => r * r * r),
     galaxySize,
+    open: input.open === undefined ? new Uint8Array(n).fill(1) : Uint8Array.from(input.open),
   }
 }

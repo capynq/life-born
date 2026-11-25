@@ -13,7 +13,7 @@ function fold(hash: number, bytes: Uint8Array): number {
   return h >>> 0
 }
 
-/* Every number of the model state, in a canonical order: scalars, civs (fields by name), lights by graph index, ships bound, the heap sorted by (year, prio, seq), pending births, pairs by key, the relabel queue. Left out: watch, asks and the command queue, so watching an unanswered civ cannot move the digest. */
+/* Every number of the model state, in a canonical order: scalars, civs (fields by name), lights by graph index, ships bound, the heap sorted by (year, prio, seq), pending births, pairs by key, the relabel queue, probe marks and visits by maker. Left out: watch, asks and the command queue, so watching an unanswered civ cannot move the digest. */
 export function civNumbers(w: CivWorld): number[] {
   const out: number[] = [w.step, w.civYear, w.nextCivId, w.seq, w.lightSeq, w.halted ? 1 : 0, w.live.length, ...w.live]
   for (const civ of w.civs) {
@@ -53,6 +53,12 @@ export function civNumbers(w: CivWorld): number[] {
     out.push(key, value)
   }
   out.push(...w.relabel.slice(w.relabelHead))
+  for (const [maker, lights] of [...w.marks].sort((a, b) => a[0] - b[0])) {
+    out.push(maker, lights.length, ...lights)
+  }
+  for (const [maker, seen] of [...w.visited].sort((a, b) => a[0] - b[0])) {
+    out.push(maker, seen.size, ...[...seen].sort((a, b) => a - b))
+  }
   return out
 }
 

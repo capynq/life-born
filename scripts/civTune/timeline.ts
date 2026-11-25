@@ -109,7 +109,7 @@ export function buildTimeline(rec: CivRecording, ref = 3600): Timeline {
       keyDrift++
     }
   })
-  const graph = buildGraph({ x, y, rich, galaxy, sys, period: snapAt.get(ref)!.size })
+  const graph = buildGraph({ x, y, rich, galaxy, sys, period: snapAt.get(ref)!.size, open: new Uint8Array(n) })
   const startStep = stepOf(rec.start, rec.offset)
   const endStep = stepOf(rec.end, rec.offset)
   const lastSample = rec.snaps[rec.snaps.length - 1].t

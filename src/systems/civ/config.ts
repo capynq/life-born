@@ -98,6 +98,17 @@ export const CIV = {
   /* A29 civ-tier stride in steps, coarser per strideLive live civs */
   stride: 32,
   strideLive: 64,
+  /* Probes (design 2.5b): Voyager-like, probeVoyagers one-shot probes at the space-age home stage to the nearest live lights; self-replicating from the starfaring leap, probeChildren per arrival to the nearest lights the maker has not visited, each failing at probeFail, at most probeGens generations, probeMarks marks and probeFlight in flight per maker. Speed probeC of c, the design's floor: C2 measured stranded homes 113/437/292 units from the nearest live light at p50 (seeds 1/2/3) and 465/2,850/1,276 at p90, so 0.001 c marks first in 0.1 to 0.4 game-min at p50 and within 2.8 at p90 (3 to 6 min would need about 5e-5 to 1e-4 c). Marks never settle; they fade when the maker ends. */
+  probeVoyagers: 3,
+  probeChildren: 2,
+  probeFail: 0.2,
+  probeGens: 5,
+  probeMarks: 30,
+  probeFlight: 8,
+  probeC: 0.001,
+  /* Voyagers fly at voyagerC (first mark 3 to 6 game-min out at the C2 p50 stranded gaps, 1 unit = 163 ly). Each replicator child waits a build pause drawn uniform in probePause years before it flies (C2 round 4: 20 to 60 game-s, 1 game-s = 2.78 Myr). */
+  voyagerC: 0.00006,
+  probePause: [5.56e7, 1.667e8],
   /* A30 faster than light (C7, not modelled in C1): chance at the leap or the dusk, theft at contact, hop multiplier */
   ftl: { chance: 0.03, theft: 0.2, hops: 100 },
   /* A31 load weights in units of 10 ns (LB-29 typed: 7 and 1.5), the unit budget, cadence bounds and the share of the budget lights may take when they coarsen */
@@ -160,6 +171,7 @@ export const KEY = {
   abandon: 9,
   dusk: 10,
   fade: 11,
+  probe: 12,
 } as const
 
 export const RELATION = { met: 0, trade: 1, border: 2, kin: 3 } as const
@@ -190,6 +202,7 @@ export const SALT = {
   phase: 0x63706873,
   fade: 0x63666164,
   boom: 0x63626f6d,
+  probe: 0x6370726f,
 } as const
 
 export const LIGHT_FLAG = { short: 1, faction: 2, capital: 4 } as const

@@ -3,6 +3,7 @@ import { contact } from './contact'
 import { between, expDraw } from './draws'
 import { brink, endCiv } from './ends'
 import { scheduleHomePattern, stopPattern } from './patternRun'
+import { sendVoyagers, startReplicating } from './probes'
 import { bank, enterStage, isHomeStage, raced, scheduleStage } from './progress'
 import { triggerTp } from './turns'
 import type { Birth, Civ, CivWorld } from './types'
@@ -43,6 +44,7 @@ export function onStageKey(w: CivWorld, civ: Civ, token: number, year: number): 
       break
     case STAGE.worldwide:
       enterStage(w, civ, STAGE.spacefaring, year, leapNeed(w, civ, year))
+      sendVoyagers(w, civ, year)
       break
     default:
       triggerTp(w, civ, TP.leap, year)
@@ -103,9 +105,11 @@ export function startStarfaring(w: CivWorld, civ: Civ, year: number): void {
     civ.stageYear = year
     civ.R = reachOf(civ, null)
     emit(w, 'stage', civ.id, year, civ.stage)
+    startReplicating(w, civ, year)
     return
   }
   leaveHome(w, civ, STAGE.starfaring, year)
+  startReplicating(w, civ, year)
 }
 
 export function startInward(w: CivWorld, civ: Civ, year: number): void {

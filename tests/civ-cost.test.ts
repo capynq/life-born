@@ -6,6 +6,7 @@ import { KeyHeap } from '../src/systems/civ/heap'
 import { civStride } from '../src/systems/civ/curve'
 import { runKeys } from '../src/systems/civ/keys'
 import { advanceSteps, commandPort, dispatch } from '../src/systems/civ/loop'
+import { sendVoyagers, startReplicating } from '../src/systems/civ/probes'
 import { civTier } from '../src/systems/civ/stars'
 import { stepLights } from '../src/systems/civ/trade'
 import type { CivWorld } from '../src/systems/civ/types'
@@ -140,6 +141,36 @@ describe('civ model cost', () => {
         worstStepUs: +worstUs.toFixed(1),
       })
       expect(keysUs + lightsUs + tierUs).toBeLessThan(2000)
+    }, 120_000)
+  }
+
+  /* Probes (design 2.5b): every civ sends its Voyagers and starts replicating at once, the worst burst; the launch pass is folded into the first step. Each repetition starts from a fresh world. */
+  for (const n of [10, 50, 250]) {
+    test(`${n} starfaring civs, all probing at once`, () => {
+      let worstUs = 0
+      let stepUs = 0
+      let launchUs = 0
+      let makers = 0
+      let totalUs = Infinity
+      let marks = 0
+      for (let rep = 0; rep < 3; rep++) {
+        const w = setup(n)
+        const t0 = performance.now()
+        for (const id of w.live) {
+          sendVoyagers(w, w.civs[id], w.civYear)
+          startReplicating(w, w.civs[id], w.civYear)
+        }
+        const launch = (performance.now() - t0) * 1000
+        const [k, l, t, x] = timedSteps(w, 1600)
+        makers = w.live.length
+        launchUs = Math.max(launchUs, launch)
+        stepUs = Math.max(stepUs, x)
+        worstUs = Math.max(worstUs, x, launch)
+        totalUs = Math.min(totalUs, k + l + t)
+        marks = [...w.marks.values()].reduce((sum, m) => sum + m.length, 0)
+      }
+      report({ case: `probes ${n}`, marks, launchUs: +launchUs.toFixed(1), launchUsPerCiv: +(launchUs / Math.max(1, makers)).toFixed(1), arrivalWorstStepUs: +stepUs.toFixed(1), totalUsPerStep: +totalUs.toFixed(3), worstStepUs: +worstUs.toFixed(1) })
+      expect(totalUs).toBeLessThan(2000)
     }, 120_000)
   }
 })

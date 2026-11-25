@@ -1,4 +1,7 @@
+import { GATE_MIN, longestQuiet, markShare, markWindows, patternBand, QUIET_FLOOR, quietFloor } from './gate'
 import type { Census } from './replay'
+
+export { GATE_MIN } from './gate'
 
 /* The C2 targets (docs/design/2026-11-25-civilisations.md, 2.9), judged on the pooled median over seeds and salts. First starfarers follow first minds, which the life tuning sets, so that row is reported, not judged. The rhythm target "a visible change every 10 to 30 s" is a rate of 1/3 to 1 star pattern change or split per 10 s. */
 export const TARGETS = {
@@ -9,6 +12,16 @@ export const TARGETS = {
   alive90: [25, 45],
   changesPer10s: [1 / 3, 1],
 } as const
+
+
+/* Changes per 10 s by civs of 2+ lights in the GATE_MIN minutes after the run's first starfarer. */
+export function anchoredRate(c: Census): number {
+  if (c.firstStarfarer < 0) {
+    return 0
+  }
+  const end = c.firstStarfarer + GATE_MIN
+  return c.wideAt.filter((m) => m >= c.firstStarfarer && m < end).length / (GATE_MIN * 6)
+}
 
 export function quantile(xs: readonly number[], q: number): number {
   if (xs.length === 0) {
@@ -50,6 +63,20 @@ export interface Summary {
   tpOpened: Record<number, number>
   changes: number[]
   wide: number[]
+  /* The 2+ light change rate per 10 s in the GATE_MIN minutes from the run's own first starfarer (0 when it has none). */
+  anchored: number[]
+  band: number[]
+  floor: number[]
+  quiet: number[]
+  markP50: number[]
+  markP95: number[]
+  markShare: number[]
+  probeContacts: number[]
+  firstProbeContact: number[]
+  firstContactOfProbeRuns: number[]
+  marks: number[]
+  markDelay: number[]
+  strandedDelay: number[]
   withWide: number[]
   patterns: number[]
   splits: number[]
@@ -110,6 +137,19 @@ export function summarise(label: string, runs: readonly Census[]): Summary {
     }, {}),
     changes: runs.map((c) => rate(c, c.rhythm.changes)),
     wide: runs.map((c) => rate(c, c.rhythm.wide)),
+    anchored: runs.map(anchoredRate),
+    band: runs.map(patternBand),
+    floor: runs.map(quietFloor),
+    quiet: runs.map(longestQuiet),
+    markP50: runs.map((c) => markWindows(c)[0]),
+    markP95: runs.map((c) => markWindows(c)[1]),
+    markShare: runs.map(markShare),
+    probeContacts: runs.map((c) => c.probeContacts),
+    firstProbeContact: runs.map((c) => c.firstProbeContact).filter((m) => m >= 0),
+    firstContactOfProbeRuns: runs.filter((c) => c.firstProbeContact >= 0).map((c) => c.firstContact),
+    markDelay: runs.flatMap((c) => c.markDelay),
+    strandedDelay: runs.flatMap((c) => c.strandedDelay),
+    marks: runs.map((c) => rate(c, c.rhythm.marks)),
     withWide: runs.map((c) => rate(c, c.rhythm.withWide)),
     patterns: runs.map((c) => rate(c, c.rhythm.patterns)),
     splits: runs.map((c) => rate(c, c.rhythm.splits)),
@@ -137,7 +177,10 @@ export function lines(s: Summary): string[] {
     `  settled lights 45/60/90 ${at(s.settled, 45)} | ${at(s.settled, 60)} | ${at(s.settled, 90)}   ended TP counts ${tps || '-'}   non-physics endings under 3 TPs ${s.endedUnder3}`,
     `  per run to 90 min: endings ${per(s.causes, END_NAMES) || '-'}; brinks ${per(s.brinks, BRINK_NAMES) || '-'}; first lost by ${Object.entries(s.firstLostWhy).map(([k, v]) => `${k} ${v}`).join(', ')}`,
     `  TPs opened per run: ${per(s.tpOpened, TP_NAMES) || '-'}`,
-    `  rhythm 37-55 min per 10 s: changes ${spread(s.changes, 2)} (patterns ${spread(s.patterns, 2)}, splits ${spread(s.splits, 2)}), settles ${spread(s.settles, 2)}, windows with a change ${spread(s.withChange, 2)}; civs of 2+ lights only: changes ${spread(s.wide, 2)}, windows ${spread(s.withWide, 2)}`,
+    `  rhythm 37-55 min per 10 s: changes ${spread(s.changes, 2)} (patterns ${spread(s.patterns, 2)}, splits ${spread(s.splits, 2)}, probe marks ${spread(s.marks, 2)}), settles ${spread(s.settles, 2)}, windows with a change ${spread(s.withChange, 2)}; civs of 2+ lights only: changes ${spread(s.wide, 2)}, windows ${spread(s.withWide, 2)}; from the first starfarer for ${GATE_MIN} min ${spread(s.anchored, 2)}`,
+    `  gate (${GATE_MIN} min from the first starfarer): pattern band per 10 s ${spread(s.band, 2)}, quiet floor ${spread(s.floor, 2)}, longest quiet s ${spread(s.quiet, 0)}, marks per 10 s window p50 ${spread(s.markP50, 0)} p95 ${spread(s.markP95, 0)}, mark share of place changes ${spread(s.markShare, 2)}`,
+    `  contacts opened by a replicator per run ${spread(s.probeContacts, 0)}, first at ${spread(s.firstProbeContact, 1)} min (runs with one ${s.firstProbeContact.length})`,
+    `  probes: launch to first mark (game-min) all makers ${spread(s.markDelay, 2)}, stranded makers ${spread(s.strandedDelay, 2)} (n ${s.strandedDelay.length})`,
   ]
 }
 
@@ -162,8 +205,24 @@ export function misses(s: Summary): string[] {
   return out
 }
 
+/* The round 4 gate per seed, on medians over its salts: the pattern band within TARGETS.changesPer10s and the quiet floor at QUIET_FLOOR or more. */
+export function gateMisses(perSeed: readonly Summary[]): string[] {
+  const out: string[] = []
+  for (const s of perSeed) {
+    const band = quantile(s.band, 0.5)
+    if (!(band >= TARGETS.changesPer10s[0] && band <= TARGETS.changesPer10s[1])) {
+      out.push(`${s.label} pattern band ${f(band, 2)} per 10 s`)
+    }
+    const floor = quantile(s.floor, 0.5)
+    if (!(floor >= QUIET_FLOOR)) {
+      out.push(`${s.label} quiet floor ${f(floor, 2)}`)
+    }
+  }
+  return out
+}
+
 /* One compact row for the sensitivity table: pooled medians of the judged numbers. */
 export function row(s: Summary): string {
   const m = (xs: readonly number[], d = 1): string => f(quantile(xs, 0.5), d)
-  return `contact ${m(s.firstContact)} united ${m(s.united)} lost ${m(s.firstLost)} alive60 ${m(s.alive[60] ?? [], 0)} alive90 ${m(s.alive[90] ?? [], 0)} settled60 ${m(s.settled[60] ?? [], 0)} settled90 ${m(s.settled[90] ?? [], 0)} breakaways90 ${m(s.breakaways[90] ?? [], 0)} changes/10s ${m(s.changes, 2)} (2+ lights ${m(s.wide, 2)})`
+  return `starfarer ${m(s.firstStarfarer)} contact ${m(s.firstContact)} united ${m(s.united)} lost ${m(s.firstLost)} alive60 ${m(s.alive[60] ?? [], 0)} alive90 ${m(s.alive[90] ?? [], 0)} settled60 ${m(s.settled[60] ?? [], 0)} settled90 ${m(s.settled[90] ?? [], 0)} breakaways90 ${m(s.breakaways[90] ?? [], 0)} changes/10s ${m(s.changes, 2)} (2+ lights ${m(s.wide, 2)}, from first starfarer ${m(s.anchored, 2)}) band ${m(s.band, 2)} floor ${m(s.floor, 2)} quiet ${m(s.quiet, 0)}s marks p50/p95 ${m(s.markP50, 0)}/${m(s.markP95, 0)} share ${m(s.markShare, 2)} probeContacts ${m(s.probeContacts, 0)} first ${m(s.firstProbeContact)} (first contact by a probe in ${s.firstProbeContact.filter((x, i) => x === s.firstContactOfProbeRuns[i]).length} runs) delay p50/p90 ${f(quantile(s.strandedDelay, 0.5), 2)}/${f(quantile(s.strandedDelay, 0.9), 2)}`
 }

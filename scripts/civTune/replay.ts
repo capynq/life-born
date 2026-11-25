@@ -38,10 +38,21 @@ export interface Census {
   /* Endings by END cause and brink TPs by BRINK_CAUSE, to 90 min. */
   causes: Record<number, number>
   brinks: Record<number, number>
+  /* Game-minutes of every change by a civ of 2 or more lights (a star pattern event or a split), to 90 min. */
+  wideAt: number[]
+  /* Game-minutes of every pattern change (a star pattern event or a split), of every place change (a settle, abandon, split or probe mark) and of the probe marks, to 90 min; contacts a replicator opened on arrival. */
+  changeAt: number[]
+  placeAt: number[]
+  probeContacts: number
+  firstProbeContact: number
+  markAt: number[]
+  /* Game-minutes from a maker's first probe launch to its first mark, for every maker and for stranded ones (no live light within reach of home at launch). */
+  markDelay: number[]
+  strandedDelay: number[]
   /* TPs opened by kind, to 90 min. */
   tpOpened: Record<number, number>
   /* changes: star pattern events and splits; wide: those of civs holding 2 or more lights (inward and one-light civs left out). */
-  rhythm: { windows: number; changes: number; wide: number; patterns: number; splits: number; settles: number; withChange: number; withWide: number }
+  rhythm: { windows: number; changes: number; wide: number; patterns: number; splits: number; marks: number; settles: number; withChange: number; withWide: number }
 }
 
 export type Tap = (kind: CivEventKind | 'owner', civ: number, year: number, a: number, b: number) => void
@@ -49,7 +60,7 @@ export type Tap = (kind: CivEventKind | 'owner', civ: number, year: number, a: n
 const minuteOf = (year: number): number => stepOfYear(year) / STEPS_PER_MIN
 
 function freshGraph(g: LightGraph): LightGraph {
-  return { ...g, galaxy: Int32Array.from(g.galaxy), galaxySize: new Map() }
+  return { ...g, galaxy: Int32Array.from(g.galaxy), open: Uint8Array.from(g.open), galaxySize: new Map() }
 }
 
 /* The civ seed of a salt: salt 0 is the world seed itself. */
@@ -82,12 +93,23 @@ export function replay(tl: Timeline, salt: number, tap: Tap | null = null, onWor
     causes: {},
     brinks: {},
     tpOpened: {},
-    rhythm: { windows: 0, changes: 0, wide: 0, patterns: 0, splits: 0, settles: 0, withChange: 0, withWide: 0 },
+    wideAt: [],
+    changeAt: [],
+    placeAt: [],
+    probeContacts: 0,
+    firstProbeContact: -1,
+    markAt: [],
+    markDelay: [],
+    strandedDelay: [],
+    rhythm: { windows: 0, changes: 0, wide: 0, patterns: 0, splits: 0, marks: 0, settles: 0, withChange: 0, withWide: 0 },
   }
   let minds = 0
   let breakaways = 0
   let ended = 0
   let windowChanges = 0
+  let lastMark = -1
+  const launched = new Map<number, { at: number; stranded: boolean }>()
+  const marked = new Set<number>()
   let windowWide = 0
   const inRhythm = (year: number): boolean => {
     const min = minuteOf(year)
@@ -125,6 +147,42 @@ export function replay(tl: Timeline, salt: number, tap: Tap | null = null, onWor
         }
       }
     }
+    const starChange = (kind === 'patternStart' || kind === 'patternEnd' || kind === 'patternPhase') && !PATTERNS[a].home
+    if ((starChange && w.civs[civ].lights >= 2) || kind === 'split') {
+      c.wideAt.push(minuteOf(year))
+    }
+    if (starChange || kind === 'split') {
+      c.changeAt.push(minuteOf(year))
+    }
+    if (kind === 'settle' || kind === 'abandon' || kind === 'split' || kind === 'probeMark') {
+      c.placeAt.push(minuteOf(year))
+    }
+    if (kind === 'contact' && lastMark === civ) {
+      c.probeContacts++
+      if (c.firstProbeContact < 0) {
+        c.firstProbeContact = minuteOf(year)
+      }
+    }
+    lastMark = kind === 'probeMark' ? civ : -1
+    if (kind === 'probeLaunch' && !launched.has(civ)) {
+      const home = w.civs[civ].home
+      let stranded = true
+      for (let k = graph.nStart[home]; k < graph.nStart[home + 1]; k++) {
+        stranded &&= graph.open[graph.nIdx[k]] !== 1
+      }
+      launched.set(civ, { at: minuteOf(year), stranded })
+    }
+    if (kind === 'probeMark') {
+      c.markAt.push(minuteOf(year))
+      const first = launched.get(civ)
+      if (first !== undefined && !marked.has(civ)) {
+        marked.add(civ)
+        c.markDelay.push(minuteOf(year) - first.at)
+        if (first.stranded) {
+          c.strandedDelay.push(minuteOf(year) - first.at)
+        }
+      }
+    }
     if (!inRhythm(year)) {
       return
     }
@@ -142,6 +200,8 @@ export function replay(tl: Timeline, salt: number, tap: Tap | null = null, onWor
       c.rhythm.wide++
       windowChanges++
       windowWide++
+    } else if (kind === 'probeMark') {
+      c.rhythm.marks++
     } else if (kind === 'settle') {
       c.rhythm.settles++
     }
@@ -194,12 +254,14 @@ export function replay(tl: Timeline, salt: number, tap: Tap | null = null, onWor
       const e = h[hi++]
       switch (e.kind) {
         case 'open':
+          graph.open[e.light] = 1
           if (e.key >= 0 && graph.galaxy[e.light] < -1) {
             graph.galaxy[e.light] = e.key
           }
           break
         case 'close':
           hostLost(w, e.light, e.dwarf, year)
+          graph.open[e.light] = 0
           graph.galaxy[e.light] = -2 - e.light
           break
         case 'merge':

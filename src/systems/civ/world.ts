@@ -31,6 +31,8 @@ export function createWorld(seed: number, graph: LightGraph, step = 0): CivWorld
     pairs: new Map(),
     relabel: [],
     relabelHead: 0,
+    marks: new Map(),
+    visited: new Map(),
     halted: false,
     watch: new Set(),
     asks: [],
@@ -144,6 +146,10 @@ export function newCiv(w: CivWorld, init: Pick<Civ, 'home' | 'slot' | 'run' | 'i
     ended: -1,
     cause: 0,
     joined: -1,
+    voyaged: 0,
+    replicating: 0,
+    probeMarks: 0,
+    probeFlight: 0,
   }
   w.civs.push(civ)
   w.live.push(id)
