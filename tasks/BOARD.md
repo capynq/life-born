@@ -50,7 +50,6 @@ _None._
 | [LB-99](LB-99-play-test-polish-after-the-23-nov-rechecks.md) | Play-test polish after the 23 Nov rechecks | P2 | M | ui, camera, story, tour | - |
 | [LB-108](LB-108-return-point-after-n-lands-at-a-different-overview.md) | Return point after N lands at a different overview | P2 | S | camera | - |
 | [LB-111](LB-111-dust-cap-3-000-with-its-own-gate.md) | Dust cap 3,000 with its own gate | P2 | S | sim | - |
-| [LB-112](LB-112-impact-life-tier-ignores-the-binary-companion-for.md) | Impact life tier ignores the binary companion for under-ice worlds | P2 | S | life, planets | - |
 | [LB-114](LB-114-seam-and-cap-leftovers-from-the-body-cap-review.md) | Seam and cap leftovers from the body-cap review | P2 | M | sim, collisions | - |
 | [LB-18](LB-18-mid-flight-redirect.md) | Mid-flight redirect switches the ridden body too late | P3 | S | camera | - |
 | [LB-20](LB-20-rogue-lost-toasts.md) | Rogue, lost and dispersed toasts have no click-through | P3 | S | ui, feed | [LB-1](LB-1-codex-fix-round.md) |
@@ -68,6 +67,7 @@ _None._
 | [LB-79](LB-79-the-trace-s-largest-galaxy-pick-flips-between-near.md) | The trace's largest-galaxy pick flips between near-tied galaxies | P3 | S | tooling | - |
 | [LB-109](LB-109-seam-on-a-supermassive-hole-lens-at-max-zoom.md) | Seam on a supermassive hole lens at max zoom | P3 | S | render | - |
 | [LB-110](LB-110-galaxy-card-with-more-open-reaches-the-viewport-bo.md) | Galaxy card with More open reaches the viewport bottom | P3 | S | ui | - |
+| [LB-115](LB-115-life-leftovers-from-the-sim-review.md) | Life leftovers from the sim review | P3 | S | life | - |
 
 ## Ideas (7)
 
@@ -81,10 +81,11 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 57)
+## Done (last 25 of 58)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
+| [LB-112](LB-112-impact-life-tier-ignores-the-binary-companion-for.md) | Impact life tier ignores the binary companion for under-ice worlds | P2 | S | life, planets | - |
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
 | [LB-102](LB-102-wheel-zoom-selected-body.md) | Wheel zoom stays on the selected body | P0 | M | camera, ui | - |
 | [LB-7](LB-7-life.md) | Life: each habitable world rolls its own ladder | P1 | XL | life, planets, sim | [LB-85](LB-85-planet-looks-and-variety.md), [LB-65](LB-65-bombardment-and-planet-change.md), [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md), [LB-66](LB-66-body-cap-about-6-000.md) |
@@ -109,7 +110,6 @@ _None._
 | [LB-90](LB-90-saves-and-options.md) | Saves and options | P2 | S | saves | - |
 | [LB-97](LB-97-camera-zooms-out-and-back-when-going-from-a-planet.md) | Camera zooms out and back when going from a planet to its star | P1 | M | camera | - |
 | [LB-57](LB-57-trace-lost-feed-coverage-when-the-log-moved-into-t.md) | Trace lost feed coverage when the log moved into the Codex | P2 | S | tools, ui | - |
-| [LB-82](LB-82-planet-slots.md) | Planet slots: one resolver for every reader | P1 | M | planets, ui | - |
 
 ## Dropped (1)
 
