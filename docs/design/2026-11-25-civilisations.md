@@ -1,270 +1,306 @@
-> Advisory design (2026-11-25, designer civ9, read-only, HEAD 7a1919d) for LB-9. No sim was run. Tags: [m] measured, with its source; [e] estimate or arithmetic; [r] real-world figure from memory, to verify before it reaches the Codex; [d] owner decision (docs/decisions.md). Every rate and odd is in the advisor table (section 2.8) as A1, A2, ...: starting values for the calibration patch C2, not owner questions.
+> Advisory design (2026-11-25, designer civ9; revision 2 on HEAD 8f5de67) for LB-9.
+> - This revision follows the owner's answers of 2026-11-25 (docs/decisions.md) and the rev-civ review.
+> - It replaces revision 1 (02adca9): the wave-and-pause rule and the focus-driven rung resolver are gone.
+> - No sim was run.
+> - Tags: [m] measured, with its source; [e] estimate or arithmetic; [r] a real-world figure from memory, to verify before it reaches the Codex; [d] owner decision; [a] advice from an earlier design (not a decision).
+> - Rates and odds are the advisor table's ids (A1 and up). They are starting values for the C2 replay, not owner questions.
 
 # Civilisations (LB-9)
 
 ## 0. Verdict
 
-- **A civ is born on every world that reaches minds**, one per continuous habitable run. It climbs four home stages (farms, cities, space, the stars), then spreads light to light at 0.01 c [d], and ends in one of the four decided ways [d].
-- **The default player sits at the cosmic rung**: one step is 92.6 kyr, so a homeworld's whole history after the rise fits inside one step, and a galaxy fills in 5 to 11 s [m swarm audit]. A single civ cannot fill 37 to 55 min. The window is carried by the population (a new civ about every 2 to 3 min there, then 9 to 15 per 10 min after 60 [m LB-7 sim]) and by Myr-to-Gyr rhythms: expansion **waves** separated by long **pauses** (a pulse per civ about every 45 s at cosmic speed), contact, crises and endings.
-- **Turning points (TPs)**: up to six per civ (filter, leap, contact, crisis, shortage, dusk). Every civ runs the same code. A saved civ's TP opens an ask; the paced worker stops at the year it opens and snaps to the world rung. The civ decides by its own keyed draw at the deadline (60 world-years) if no answer has come [d].
-- **Fine tier = year-resolved keys, never per-year ticks.** The state between keys is a pure function of the keys and the year (globe lights included). This settles the open question: the fine window is per TP, and it costs about 1 to 2 us per key, not per year (section 2.1).
-- **The CivLoop jumps from key to key** (heap head, `nextCommandYear()`, target), so an idle civ feature costs well under 1 us per step.
-- **State lives in one feature-state key, `civs`, with typed light columns.** No component, no body column, and no write to physics. Body goldens and `SIM_FINGERPRINT` stay; `RULES_VERSION` goes to 12. An older save with minds back-fills one civ per minds world at the load year.
-- **Budget**: lights and trade follow the LB-29 count curve (U = 0.08 ms); events, the fine band and frame tables add about 0.02 ms. Total civ work stays at or under 0.12 ms per step in every window. Bodies stay bit-identical, so an equal-state speedLock is enough.
-- **The page**: territory tint per settled light, dim ship dots, the home ring, globe lights (farms, cities, orbits, a glow under the ice), a civ line on cards, firsts plus saved-civ asks as the only toasts, and one Story epitaph per ended civ [d].
-- **Build**: C1 pure model, C2 calibration replay, C3 the sim feature (the only sim build), C3b speed, C4 map and pace, C5 cards, asks and Codex, C6 globe, then C7 (faster-than-light travel and the void, later).
+- **Births.** A civ is born on every world that reaches minds, one per continuous habitable run, and by breakaway from a larger civ (no minds event). It climbs four home stages (farms, cities, space, stars), then holds lights at 0.01 c [d].
+- **Behaviour comes from stage patterns, not a spread rule** [d].
+  - Each civ carries four slow variables: cohesion, prosperity, reach and tension.
+  - Their values set the odds of one active pattern at a time. At home: famine, plague, war, uprising, golden age, stagnation, boom then collapse. Among the stars: expansion boom, overreach and retreat, breakaway, civil war, long stagnation, trade boom then shortage collapse, dark age and recovery, golden age.
+  - The patterns are the map's rhythm. Each shows as map or globe behaviour plus one present-tense card line, never as a toast or a feed row [d].
+- **The player picks years per second** (LB-118, [d]). Holding a world changes nothing.
+  - At the default (2.78 Myr/s, today's 1x), the home patterns (years to centuries) pass inside a step. The star patterns (20 Myr to 1 Gyr) take 7 s to 3 min, and they fill 37 to 55 min. Slower picks reveal the home ones.
+- **Turning points (TPs).** One of each kind, at most 6: filter, leap, contact, crisis, shortage, brink.
+  - **A civ ends only at its third TP or later**, which resolves the "3 to 6" contradiction. Before that, the worst outcome is a dark age.
+  - The only exceptions are a world killed before its civ leaves, and a universe that ends (Q1).
+- **Every TP resolves at `deadlineYear` with the same salt, watched or not.** Watching (a saved world [d]) only adds an ask row.
+  - With a player present, the worker stops at the year a watched ask opens and holds at 1 yr/s until it is answered or past its deadline, then returns to the pick [d].
+- **The CivLoop jumps from key to key.**
+  - The home stages are year-resolved keys with no per-year ticks.
+  - Lights update in the step tier on the LB-29 count curve.
+  - Civs update in a civ tier: one update per civ every 32 steps, coarser above 64 live civs.
+  - The whole civ pass runs last in `post`.
+- **State** is one feature-state key, `civs`. Civs write no body column, so body goldens and `SIM_FINGERPRINT` stay. `RULES_VERSION` goes to 12. Older saves back-fill one civ per minds world at the load year.
+- **Budget**: at or under 0.12 ms per step in every window, with the strictest cell re-measured on the 6,000-cap tree.
+- **Build**: C1 pure model, C2 replay, C2m map mock for the owner, C3 sim (the only sim build), C3b speed, C4 map, C5 cards and asks, C6 globe, C7 later.
 
 ## 1. What the player sees and does
 
-### 1.1 Seconds on screen (1x; the speed ladder multiplies)
+### 1.1 Seconds on screen at the player's pick
 
-Rungs [d]: cosmic 2.78 Myr/s, galaxy 100 kyr/s, system 1 kyr/s, world 1 yr/s.
+LB-118 stops: decades from 1 yr/s to 100 kyr/s, then today's ladder (0.25x to 64x; 1x = 2.78 Myr/s is the default, 16x = 44.5 Myr/s, 32x = 89 Myr/s) [d].
 
-| Beat (advisor id) | World years | Cosmic | Galaxy | System | World |
-|---|---|---|---|---|---|
-| One sim step | 92.6 kyr | 33 ms | 0.9 s | 93 s | 26 h |
-| Rise: minds to farms (A1, median) | 7.2 Myr | 2.6 s | 72 s | 2 h | months |
-| Farming age to cities (A2, mean) | 10 kyr | 4 ms | 0.1 s | 10 s | 2.8 h (2.6 min at 64x) |
-| Industry to the filter TP (A3) | 60 to 200 yr | under 0.1 ms | 2 ms | 0.1 to 0.2 s | 1 to 3.3 min |
-| An ask's deadline (A18) | 60 yr | (held, see 1.4) | | | 60 s |
-| Space age to the leap TP (A4, mean) | 2.3 kyr | 1 ms | 23 ms | 2.3 s | 38 min |
-| One hop, 16 units at 50 pc (A5, A6) | 261 kyr [e] | 94 ms | 2.6 s | 4.4 min | 3 days |
-| New colony tint to full (A9) | about 10 Myr | 3.6 s | 100 s | 2.8 h | |
-| Galaxy crossing, 53 to 83 hops | 13 to 31 Myr [m swarm audit] | 4.7 to 11 s | 2.2 to 5.2 min [d] | | |
-| Pause between waves (A11, mean) | 120 Myr | 43 s | 20 min (drops to cosmic: no spread) | | |
-| A civ's life (A24, median) | 3.3 Gyr | 20 min | | | |
+| Beat (id) | World years | 1 yr/s | 1 kyr/s | 100 kyr/s | **Default 2.78 Myr/s** | 16x | 32x |
+|---|---|---|---|---|---|---|---|
+| One sim step | 92.6 kyr | 26 h | 93 s | 0.9 s | 33 ms | 2 ms | 1 ms |
+| Home: famine, war, uprising (A12) | 1 to 30 | 1 to 30 s | ms | | | | |
+| Home: golden age, boom then collapse (A12) | 50 to 300 | 1 to 5 min | 0.05 to 0.3 s | | | | |
+| An open ask (A18) | 60 | 60 s, held at 1 yr/s with a player | | | | | |
+| Farming age (A2) | 10 kyr | 2.8 h | 10 s | 0.1 s | 4 ms | | |
+| One hop, 16 units at 50 pc (A5, A6) | 261 kyr [e] | days | 4.4 min | 2.6 s | 94 ms | 6 ms | 3 ms |
+| Rise: minds to farms (A1, median) | 7.2 Myr | | 2 h | 72 s | 2.6 s | 0.16 s | 0.08 s |
+| Star: expansion boom, civil war (A13) | 20 to 100 Myr | | | 3 to 17 min | 7 to 36 s | 0.4 to 2.2 s | 0.2 to 1.1 s |
+| Star: overreach then retreat (A13) | 50 to 230 Myr | | | 8 to 38 min | 18 to 83 s | 1 to 5 s | 0.6 to 2.6 s |
+| Star: golden age, trade boom (A13) | 50 to 300 Myr | | | | 18 s to 1.8 min | 1 to 7 s | 0.6 to 3.4 s |
+| Star: long stagnation, dark age and recovery (A13) | 100 Myr to 1 Gyr | | | | 36 s to 6 min | 2 to 22 s | 1 to 11 s |
+| A civ's life (A24, median) | 3.3 Gyr | | | | 20 min | 74 s | 37 s |
 
-Reading: below about 90 kyr a beat falls inside one step at cosmic, so the card jumps from "farms" to "among the stars" in a frame. The homeworld story belongs to the world and system rungs, and the galaxy story to the galaxy rung and the cosmic map.
+- **At the default** the player sees the star patterns: tint growing, pushing out and pulling back, splitting into two hues, two shades flickering in a civil war, dimming to embers and recovering. Anything under about 10 Myr passes in under 4 s, so the homeworld's history after its rise is one frame and the card jumps from FARMS to AMONG THE STARS.
+- **At 100 kyr/s** a single hop and the rise become watchable. **At 1 kyr/s** the farming age and the space age play in seconds. **At 1 yr/s** the home patterns, the filter and the asks play at human pace on the globe.
+- At 16x and 32x a civ's whole life takes about 1 min, and the map churns.
 
-### 1.2 What each zoom shows
+### 1.2 What each zoom shows (the rate is the player's alone)
 
 | Zoom | Sees | Does |
 |---|---|---|
-| Map (the box) | A dim ring on a civ's home light; coloured tint patches on galaxies; HUD `CIVILISATIONS n` | Clicks firsts and asks; selects a galaxy |
-| Galaxy | Tint grows light to light; dim ship dots on hops; borders where two hues meet; trade lines for the selected civ | Holds the galaxy: the galaxy rung while it spreads; selects a light: `SETTLED BY THE KELANI` |
-| System | The home system: orbit sprites reaching moons and belts; ships leaving | Holds the system: the system rung; selects the homeworld |
-| World | The globe: farm lights, then city lights, then orbit stations; a glow under the ice; dark ruins after an ending | Save (watch); answer asks; read the civ line |
+| Map (the box) | A dim ring on each civ's home light; tint patches on galaxies; HUD `CIVILISATIONS n` | Click firsts and asks; select a galaxy |
+| Galaxy | Tint per settled light, growing or shrinking by pattern; dim ship dots; borders between hues; two shades in a civil war; embers in a dark age; trade lines for the selected civ | Select a light: `SETTLED BY THE KELANI` plus the civ's pattern line |
+| System | The home system: orbit sprites on moons and belts; ships leaving | Select the homeworld |
+| World | The globe: farm and city lights, orbit stations, a glow under the ice; home patterns as blackouts, scars, flicker and brightening; dark ruins after an ending | Save (watch); answer asks; read the civ line |
 
-### 1.3 Minute by minute from first minds (seed-typical, est.)
+### 1.3 Minute by minute at the default rate (est.; 37 to 55 min is 67 s at 16x, 34 s at 32x)
 
-| Game-min | What happens [e unless marked] | Map at cosmic speed | Toast (all of them) |
+| Game-min | What happens | Map | Toasts (all of them) |
 |---|---|---|---|
-| 33 to 34 [m: first-minds medians 33.0 to 34.1] | Minds; civ founded at the next year key; the rise takes about 2.6 s | Home ring | First minds (exists) |
-| +3 s | The home arc (about 12 kyr) passes in one step: filter, space, leap | Home light tint fades in | First starfarers |
-| +3 to +10 s | First wave: 2 to 10 lights, or the whole galaxy at about 1 in 2 per wave (A10) | Tint spreads over seconds | none |
-| 34 to 37 | Pause of about 45 s, next wave; first trade links | One hue pulses | none |
-| 37 to 45 | 2 to 4 more civs (births 3 to 5 by 45 [m LB-7 replay]), often in the same big galaxy; 17% fail their filter (A19) | 2 to 3 hues; a pulse every 15 to 30 s somewhere; a world goes dark | First civilisation lost (about 1 in 2 by 45 min) |
-| 40 to 55 | Two fronts meet: contact TP, then trade, border or union | A border between hues; cross-border lines | First contact |
-| 45 to 55 | A leader passes 50% of a big galaxy's open lights (calibration target) | One galaxy mostly one hue | A galaxy united |
-| 55 to 60 | 5 to 9 alive; first shortages; a supernova takes a settled light | Gaps, re-settling | Saved-civ asks only |
-| 60 to 90 | 9 to 15 births per 10 min [m LB-7 sim]; the first civs reach their dusk (median about 20 min after founding); unions; void crossings (if Q6) | Hues shift, fade and return | Epitaphs in the Story; saved asks |
-
-The window is filled by motion on the map plus four firsts spaced over about 20 min. No civ event toasts unless it is a first or belongs to a saved civ [d].
+| 33 to 34 [m: first-minds medians 33.0 to 34.1] | Minds; civ founded at the next key; rise about 2.6 s; the home arc (about 12 kyr, with its home patterns) inside one step | Home ring | First minds (exists) |
+| 34 | Leap: the home light settles | Tint fades in | First starfarers |
+| 34 to 40 | Steady settling (one light per 10 to 18 Myr, A10), then its first star pattern (a boom adds 10 to 20 lights in about 20 s) | One hue grows light to light | none |
+| 37 to 45 | 2 to 4 more civs (3 to 5 born by 45 [m LB-7 replay]); each in its own pattern (overreach, golden age, stagnation) | 2 to 3 hues, each changing every 30 to 90 s; a change somewhere every 10 to 30 s | none |
+| 40 to 55 | Two fronts meet; a leader passes 50% of a big galaxy's open lights; the first breakaway (a hue splits) | Borders; a split hue; civil-war flicker | First contact; A galaxy united |
+| 50 to 60 | First brinks: collapses and dusks; trade boom then shortages | Embers; edge lights go dark | First civilisation lost |
+| 60 to 90 | 9 to 15 births per 10 min [m LB-7 sim] plus breakaways; dark ages and recoveries; early civs fade | Hues split, fade and return | Saved-civ asks; Story epitaphs |
 
 ### 1.4 Turning points and the ask
 
-- **Deadline rule** [d]. An ask is sim state `{civ, tp, kind, options, openedYear, deadlineYear = openedYear + 60}` (A18). Pause freezes it. With no answer by `deadlineYear`, the civ draws its own option, weighted by its traits (A29).
-- **The answer** is `civChoice {civ, tp, option}`, keyed by the year it arrives. It takes effect that year, and its draws use that year, so when the player answers matters, as designed. "Let them decide" sends `option: -1`, the civ's own draw at that year.
-- **The hold (pacing only).** A TP opens one year after its trigger, as a queued key.
-  - The loop exposes `holdYear()`: the earliest queued TP opening of a watched civ.
-  - Before each `region.step()`, SimHost runs the loop to `min(Y(n+1), holdYear())`, rechecking after every key. If it stops short, it does not step: it re-syncs the accumulator to the loop's year and snaps the pace to the world rung (`PaceEase.snap`, no easing). After the answer it eases up.
-  - While an ask is open the worker caps the rate at 1 yr/s (Q4).
-  - A bare `region.step()` loop has no host, so it runs straight through and the civ decides. Keys and their order are the same either way, so outcomes are the same.
-- **No hold without a player** (integrator, from the advisor review). The worker holds only while the page is visible and no autopilot runs (idle tour, N flight, finale): a hidden tab, the tour or the finale never stop at an ask, and the civ decides at its deadline by its own draw. Outcomes do not depend on the hold, so this changes pacing only.
-- **Watching never changes the universe.** A watched civ whose ask is left unanswered resolves each turning point in the same year with the same draw as an unwatched civ. C1 pins this with a test (watched-unanswered digest equals unwatched digest); otherwise bookmarking alone would change outcomes.
-- **The click path to the first ask.**
-  1. Before minds (recommended): a world at LIFE ON LAND is saved. Saving a world watches any civ born on it (Q3, the `civWatch` world key), so its first ask is the filter.
-  2. After minds: the player clicks First minds and the camera holds the world. With Q2 the rise plays at the galaxy rung, which leaves about 70 s to press Save.
-  3. Odds: the rise is still running after a 2 s reaction about two times in three (A1). Otherwise the first ask is the civ's next TP (contact, crisis or dusk).
-
-### 1.5 The rung resolver ("alive here")
-
-| Held subject (selection, follow, close-up) | Rung |
-|---|---|
-| A live civ's homeworld (Q2 recommended: by phase) | rise: galaxy; farming age: system; industry, filter and asks: world; space age: system; starfaring: system |
-| The same, if Q2 keeps the decision | world (1 yr/s) once the civ has farms; galaxy during the rise |
-| A star or planet in a settled light's system | system |
-| A galaxy, or a body seen at galaxy scale, whose galaxy is spreading (a ship in flight, or a light settled in the last 2 Myr of world time) [d clock design] | galaxy |
-| Anything else; any autopilot (idle tour, N, finale) | cosmic |
-| An open ask anywhere (sim state, in the worker) | ceiling: world |
-
-The page computes the wish from frame tables. It is pacing only, so page galaxy identity is harmless here. It keeps the 1 s dwell before slowing and speeds up at once [m LB-5 P3].
+- **Every civ runs the same TP code.**
+  - A TP opens one year after its trigger (a `TP_OPEN` key).
+  - It resolves at `deadlineYear = openedYear + 60` (A18; a `TP_DECIDE` key), with the civ's own draw (traits A26, salt per TP), unless an answer arrived first.
+  - Watching only adds an ask row: no heap key, no `seq` and no draw depend on it.
+  - A second TP behind an open one resolves at its own deadline. Asks are a list, and the panel shows the oldest.
+- **Answer.** `civChoice {civ, tp, option}` is keyed by the year it arrives. It takes effect that year, with draws keyed by that year, so when the player answers matters.
+  - "Let them decide" only removes the ask row. The civ then decides at `deadlineYear`, exactly as it would unwatched.
+- **No hold without a player** (integrator rule).
+  - The page sends `setPace {scale, player}`. `player` is true while the page is visible and no autopilot runs (idle tour, N flight, finale, opening). It defaults to false.
+  - The flag stays out of feature state and out of every draw.
+  - A hidden tab, the tour or the finale never stop at an ask, and the 1 yr/s ceiling is gated by the same flag.
+- **Watching never changes the universe** (integrator rule). C1 pins it: an unanswered watched civ's digest equals the unwatched digest.
+  - The digest leaves out `watch`, `asks` and the watched flags, and `lightSeq` has its own counter.
+- **The hold (pacing only).** Both host paths go through one `CivPacer.advanceTo(limit)`: the run before each `region.step()`, and the `catchUp` after steps.
+  - With `player` set, it calls `runHeld(limit)`. That runs keys up to `min(limit, holdYear() + 1)`, so the opening key runs and the ask opens, then stops.
+  - It rechecks `holdYear()` after each key: a running minimum of the next `TP_OPEN` year over watched civs, kept per civ, never a heap scan.
+  - If the loop stops short of `Y(n+1)`, the host does not step. It re-syncs the accumulator to the loop's year.
+  - While an ask is open the paced rate is `min(speed x ease.scale, 1 yr/s)`: a **ceiling over the ease**, never a retarget, so the page's goal is never lost.
+  - When the last ask closes, the ceiling lifts, and the ease restarts from the ceiling toward the unchanged goal, back to the player's pick [d].
+  - A bare `region.step()` loop runs straight through, with the same keys in the same order.
+- **Catching the first asks.**
+  - Save the world before minds. Its card at LIFE ON LAND says so; saving a world watches the civ that rises on it [d].
+  - After First minds, the rise lasts 2.6 s at the default. A player who picks 100 kyr/s gets about 72 s to save.
+  - Otherwise the first ask is the civ's next TP.
 
 ## 2. The civ model
 
-### 2.1 Stages and tiers (by civ state, never by focus)
+### 2.1 Stages and tiers (by civ state, never by view or rate)
 
-| Stage | Meaning | Step tier | Event tier (heap keys) | Fine band (year-resolved keys) |
-|---|---|---|---|---|
-| RISING | Minds to farms (A1) | none | STAGE | yes |
-| SETTLED | Farms and villages (A2) | none | STAGE | yes |
-| WORLDWIDE | Cities cover the world; filter TP (A3) | none | STAGE, TP, HAZARD | yes |
-| SPACEFARING | Own system: moons, belts (A4); leap TP | none | STAGE, TP | yes |
-| STARFARING | Holds lights; waves and pauses | its lights (share, stock), links | WAVE, LAUNCH, ARRIVE, TP, HAZARD | only while a TP is open |
-| INWARD | Stayed home at the leap | home light only | TP (crisis, dusk), HAZARD | only while a TP is open |
-| ENDED | Epitaph (cause, span, peak lights) | none | none | none |
-
-- **The fine band in numbers.** At 2 us per tick, the LB-29 window (0.02 ms per step) holds 9 civs x 20,000 years per 10 game-min. The sim's own arrivals at 60 to 90 min are 9 to 15 per 10 min [m], so per-year ticks would be over budget even once per civ.
-- **What replaces them.** The fine band is event-driven: about 10 to 20 keys per homeworld arc and 2 to 4 per TP. Globe growth and hazards are closed forms keyed by stage years: an exponential wait is drawn once, as `civDraw(seed, civ, year, salt)`.
-- **Per TP or per civ?** Per TP, at no per-year cost. If a later rule ever needs per-year integration, it gets at most `floor(300 / us per tick)` ticks per step, by counts [m LB-29].
-
-### 2.2 Turning points (at most 6 per civ, A23)
-
-| TP | Opens | Options (unsaved weight) | Effect |
+| Stage | Meaning | Patterns | Tier |
 |---|---|---|---|
-| 1 Filter | 60 to 200 yr into the industrial age (A3) | Restraint (0.35 + 0.5 caution) · Race | A collapse within 500 yr with chance 0.08 / 0.25 (self-made end); Race halves the leap wait |
-| 2 Leap | End of the leap wait (A4) | To the stars (0.3 + 0.6 drive) · Stay home | STARFARING (the home light enters the lights, first wave) / INWARD |
-| 3 Contact | First meeting with each of the first 2 partners | Trade (0.65) · Border (0.25) · Union (0.10, only at a size ratio of 3 or more) | Cross-border links / waves avoid them / the smaller joins the larger (its ending: by another civ) |
-| 4 Crisis | The capital or a light holding 20% or more of the civ's share is lost; the home world's habitable end is 100 Myr or less ahead; its galaxy merges with another civ's (A22) | Shelter (0.5) · Flee (0.5) | Threatened lights keep half their share / abandon them and start a wave toward rich lights; an INWARD civ that flees makes its leap |
-| 5 Shortage | 25% or more of its lights short for 20 Myr (A16) | Trade harder · Seek rich systems · Take | Trade flow x2 / a wave now, weighted rich^3 / conflict odds on border links x10 (A17) |
-| 6 Dusk | Its fading draw comes due (A24) | Endure (0.5) · Ascend (0.2) · Scatter (0.3) | Decline x0.5 and no more waves / ends now, self-made and peaceful / one last wave at high q, then decline |
+| RISING | Minds to farms (A1) | none | Event keys |
+| SETTLED, WORLDWIDE, SPACEFARING | Home: farms, cities, own system (A2 to A4); filter and leap TPs | Home set | **Fine band**: year-resolved keys; globe and variables are closed forms between keys; about 30 to 60 keys per arc |
+| STARFARING | Holds lights | Star set | Step tier (its lights); civ tier (variables, pattern odds, settle and abandon counts); event keys (launch, arrive, split batches, TPs) |
+| INWARD | Stayed home at the leap | Long-home set (star set without light patterns) | Civ tier on the home light only |
+| ENDED | Epitaph | none | none |
 
-- TPs 1, 2 and 6 come to every civ that lives long enough; 3 to 5 depend on the cosmos. A civ that survives its filter sees 3 to 6 [e]; one that fails it sees one.
-- Under-ice civs (a quarter of minds, a third by 90 min [m]) wait 5 times longer for the leap and go with half the weight (A28, Q5). They must break the ice and find the sky first.
-- LB-10's "inspire" becomes a salt (`nudges`) on a civ's TP draws, as on the life ladder.
+- **The fine window** (open question in LB-9) is per arc and per TP. It costs per key (1 to 2 us), never per year.
+  - At 2 us per tick, per-year ticks would fit 9 civs x 20,000 years per 10 game-min, under the 9 to 15 arrivals there [m]. So the fine band uses no per-year ticks.
+- The home sets run only before the leap (about 12 kyr), so a civ's home patterns stay at about 50 keys or fewer. An INWARD civ switches to Myr-long patterns.
 
-### 2.3 Expansion: lights, waves, ships, territory
+### 2.2 Slow variables (per civ; the civ tier updates them every 32 steps, about 3 Myr)
 
-- **Light**: a representative system for about 10^8 stars [d]. A light is **eligible** when:
-  - it is a live `Kind.Star` with a planetSystems record that keeps at least one planet (`mask`) [m LB-29 "open lights": 893 to 948 at 30 min, 1,547 to 1,839 at 60, 1,806 to 2,038 at 120];
-  - it is a member of the civ's galaxy record (`liveKeyOf`), or of the target galaxy for a void crossing (Q6);
-  - no civ owns it.
-- **Keyed by `sysId`**, which survives the star-to-remnant spread, unlike the body id [m `planetSystems/events.ts`]. The host id and a cached index are refreshed by a new `hostMoved` event from `noteStarDeath` and `noteStarStarMerger`.
+| Variable | Range | Rises with | Falls with | Drives |
+|---|---|---|---|---|
+| Cohesion K | 0 to 1 | Time at peace, golden age, a rival on the border | Size (log lights), far lights, tension, war, overreach | Uprising, civil war, breakaway; brink at K 0.05 or less |
+| Prosperity P | 0 to 1 | Mean stock of its lights (rich systems), trade, booms | Shortage, war, famine, plague, dark age | Golden age, booms; dark age at P 0.15 or less |
+| Reach R | 0 to 4 (settle multiplier) | P x K, booms, the drive trait | Stagnation, dark age, retreat (R below 0 abandons) | Settle rate; overreach when lights exceed 40 x K |
+| Tension T | 0 to 1 | Shortage, core-versus-edge gaps, rival borders, overreach | Wars and uprisings (release), golden age | War, uprising, civil war, breakaway |
+| Cover C (home only) | 0 to 1 | Farming, cities, booms | Famine, plague, war, collapse | The globe's lit share; the next home stage at its threshold |
+
+- **Pattern draws.** At each civ-tier update (home: at each key), every pattern the stage allows has a hazard `rate(stage) x f(K, P, R, T)` (A12, A13). One keyed draw `civDraw(seed, civ, year, salt)` picks whether one starts and which.
+- **One pattern at a time.** Its length is drawn at its start. A boom can end early when a variable crosses its threshold, which is how a boom collapses.
+
+### 2.3 Stage x pattern (the map's rhythm)
+
+| Stage | Pattern | Trigger (odds rise with) | Effect | Length (world yr) | Map / globe | Card line (present tense) | Can end the civ? |
+|---|---|---|---|---|---|---|---|
+| Home | Famine | Low P, fast growth | C -5 to 15%, T up | 3 to 20 | Patches of lights go out, then return | A FAMINE GRIPS THE KELANI | no |
+| Home | Plague | High C (cities), WORLDWIDE | C -10 to 30%, K down | 5 to 50 | Lights thin everywhere, slowly return | PLAGUE SPREADS | no |
+| Home | War | High T | C down, T released, K reset | 5 to 30 | Dark scars between lit regions | THE KELANI ARE AT WAR | no |
+| Home | Uprising | Low K, high T | A new order: K reset, T down | 1 to 10 | One region flickers | AN UPRISING | no |
+| Home | Golden age | High P and K | Growth x2, leap wait x0.7 | 50 to 300 | Lights brighten, new cities | A GOLDEN AGE | no |
+| Home | Stagnation | High K, low T | Growth x0.2; the next stage waits | 100 to 2,000 | Unchanging, slightly dim | LITTLE CHANGES | no |
+| Home | Boom then collapse | High P | Growth x3, then C -30 to 60%; past the threshold, back a stage | 50 to 200, then 10 to 50 | Lights race out, then wide blackouts | A BOOM / THE BOOM HAS BROKEN | no (before the leap, a fall at worst) |
+| Stars | Expansion boom | High P and K, open targets in reach | R x4 | 20 to 100 M | Tint races light to light; streams of ship dots | THE KELANI ARE SPREADING | no |
+| Stars | Overreach and retreat | A boom while lights exceed 40 x K | K drains while R stays high; then R below 0: farthest lights abandoned | 30 to 150 M, then 20 to 80 M | Tint pushes out, then shrinks back to a core | ... HAVE OVERREACHED / ... ARE PULLING BACK | opens the brink if K hits 0.05 |
+| Stars | Breakaway | Low K, high T, a cluster of 10 or more lights beyond the median distance from the capital | The cluster becomes a new civ: a new hue, parent id kept, TPs 1 and 2 inherited | Split 1 to 5 M (batches of 8 lights per step) | A hue splits in two; a border appears | A COLONY BREAKS AWAY | no; a parent left with 2 lights or fewer reaches the brink |
+| Stars | Civil war | High T, mid K, 6 or more lights | Lights flip between two factions; trade cut; P down. Ends reunited (0.6: K reset 0.6) or as a breakaway (0.4) | 10 to 100 M | Two shades of the hue flicker; trade lines drop | CIVIL WAR AMONG THE KELANI | opens the brink |
+| Stars | Long stagnation | High K, low T, low R, old | R near 0; tint steady | 100 M to 1 G | Nothing moves; tint a little dimmer | THE KELANI HAVE GONE QUIET | no (raises fading odds) |
+| Stars | Trade boom then shortage | High P, many links | Flow x2 and P up while stocks drain; then shortages (0.5) or a soft landing | 30 to 150 M, then 10 to 50 M | Trade lines thicken and brighten, then flicker; edge lights dim | TRADE IS BOOMING / SHORTAGES SPREAD | opens the shortage TP; can open the brink |
+| Stars | Dark age and recovery | P 0.15 or less, or after a collapse, war or retreat | R 0, edge shares fall, some lights lost; then slow regrowth with K rebuilt | 50 to 300 M, then 100 to 500 M | Tint dims to embers, then regrows | A DARK AGE / THE KELANI RECOVER | opens the brink if P stays at 0.05 or less for 20 Myr |
+| Stars | Golden age | High P and K, low T | P and K up; holds a large size; trade bright | 50 to 300 M | Brightest tint, bright trade lines | A GOLDEN AGE FOR THE KELANI | no |
+| Long home (INWARD) | Golden age, long stagnation, dark age and recovery, uprising (1 to 10 M) | As above, on the home light | As above, on cover C and the home light | As above | Globe brightness and blackouts; one tinted light | As above | Only through the brink |
+
+- Each civ spends about half its time in a star pattern [e]. That gives a visible change per civ every 30 to 90 s at the default, and every 2 to 6 s at 16x.
+- The home set exists for slow picks and the globe. The star set carries the 37 to 55 min window.
+
+### 2.4 Turning points (one of each kind, so 6 at most)
+
+| TP | Opens | Options (unwatched weight) | Effect |
+|---|---|---|---|
+| 1 Filter | 60 to 200 yr into the industrial age (A3) | Restraint (0.35 + 0.5 caution) · Race | Race: leap wait x0.5. A failure (0.08 / 0.25) is **the Fall**: a home dark age back to farms (2 to 5 kyr), never an ending |
+| 2 Leap | End of the leap wait (A4; x5 under ice [d]) | To the stars (0.3 + 0.6 drive; x0.5 under ice) · Stay home | STARFARING (the home light settles) / INWARD |
+| 3 Contact | First meeting with another civ (not its own parent or breakaway) | Trade (0.65) · Border (0.25) · Union (0.10, only at a size ratio of 3 or more) | Cross-border links / no settling toward them / the smaller ends (by another civ) |
+| 4 Crisis | The capital or a light holding 20% or more of the share is lost; the home's habitable end is 100 Myr or less ahead; galaxy merger with another civ | Shelter (0.5) · Flee (0.5) | Threatened lights keep half their share / abandon them and boom toward rich lights; INWARD + Flee = its leap |
+| 5 Shortage | 25% or more of its lights short for 20 Myr | Trade harder · Seek rich systems · Take | Flow x2 / boom weighted rich^3 / border conflict x10 (A17) |
+| 6 Brink | K or P at its floor for 20 Myr; the dusk age (A24); 2 lights or fewer left; an INWARD world lost without warning | By cause: Endure · Ascend · Scatter · Fall · Flee | Endure: a dark age, survives; the next brink condition ends it with no TP. Ascend: ends, self-made. Scatter: splits into breakaways, parent ends. Fall: ends with the cause. Flee (home lost): a forced leap |
+
+- **The end rule.** A civ ends only through the outcome of a TP that is its third or later (Union at TP 3, or Brink), or after an Endure. A breakaway counts its parent's TPs 1 and 2.
+- So an ended civ has seen 3 to 6 TPs [d], with two exceptions:
+  - its world dies before the leap (est. about 1 in 100, mostly a 500 km impact or stripping during the 7 Myr rise);
+  - the universe halts (freeze, crunch, rip): every live civ ends at the halting step.
+- A live civ at the end of a session may have only 2 (filter and leap).
+
+### 2.5 Lights, settling and territory
+
+- **Eligible light**: a live `Kind.Star` whose planetSystems record keeps a planet (`mask`) [m LB-29: 893 to 948 open lights at 30 min, 1,547 to 1,839 at 60, 1,806 to 2,038 at 120]. It must be in the civ's galaxy record (`liveKeyOf`) and unowned. A light is a system standing for about 10^8 stars [d].
+- **Keyed by `sysId`**, which survives the star-to-remnant spread. The host id and cached index are refreshed by a new `hostMoved` event from `noteStarDeath` and `noteStarStarMerger`.
   - A white-dwarf host keeps the light at share x0.3 and richness x0.5.
-  - A neutron-star or black-hole host loses the light; a supernova harms only its own system [d]. Neighbours get the regional hazard of A27.
-- **Richness**: computed once, at the settle event, from `systemOfStar` (belts, giants with rings, icy moons) and the record (`bornZ`, traits, `cut`) (A13). It is stored in the light row. Colonies favour rich systems [d].
-- **Waves** (A10, A11), percolation-style [r Landis 1998]:
-  - When a wave starts, every frontier light launches one ship with chance q to its best target within reach (A8). The weight is richness^1.5 x exp(-d / 16 units) (A12).
-  - Each new colony launches after the settle delay (1 kyr [d]) with chance q x decay^generation.
-  - The wave ends when no ship is in flight; then the pause draws the next start. About half the waves stay local (6 lights or fewer); the rest sweep until stopped by borders or the galaxy edge.
-- **Ships**: `[civ, fromSys, toSys, launchYear, arriveYear]` plus one ARRIVE key. Hop years = wrapped distance x 50 pc x 3.26 / 0.01 (A5, A6). A target taken on arrival means contact, not a fight [d mostly peaceful].
-- **Settled share** c per light (0.01 at arrival, logistic, A9) drives tint alpha, production and trade weight. Launches do not wait for it, which keeps the decided hop pacing.
-- **Leader**: the civ with the most lights in a galaxy record. The galaxy card shows its share of open lights [d the leader holds most].
+  - A neutron-star or black-hole host loses it; neighbours within one hop lose share x0.8 (A27).
+- **Richness** is computed at the settle event (A11): belts, giants with rings, icy moons, `bornZ`, star mass. Colonies favour rich systems [d].
+- **Settling** replaces revision 1's waves.
+  - The civ tier turns R into a count: `due = 0.05 x R x (1 + min(lights, 8) / 8) per Myr x dt + carry` (A10).
+  - It schedules `due` LAUNCH keys at keyed years in the next interval. Each one picks a keyed settled light and scans its reach (A8) for the best target, weighted rich^1.5 x exp(-d / 16) (A9).
+  - The ship flies at 0.01 c (A5, A6) and settles after 1 kyr (A7); then share grows (logistic, e-fold 2 Myr, A9b).
+  - When R is below 0, the farthest lights from the capital are abandoned at the same rate.
+- **Ships**: `[civ, fromSys, toSys, launchYear, arriveYear]`. A foreign-owned target on arrival means contact, not a fight.
+- **Breakaway split**: relabel at most 8 lights per step and rebuild their K-nearest links, so each step stays under the LB-29 0.3 ms rule. The new civ's capital is the cluster's richest light.
+- **Leader**: the civ with the most lights in a galaxy record [d the leader holds most].
 
-### 2.4 Economy: mining, storage, trade, shortage
+### 2.6 Economy and contact
 
 | Item | Rule (A14 to A17) |
 |---|---|
-| Stock | One number per light: `stock += (rich x c - 0.8 c) x dMyr`, capped at 50 Myr of use |
-| Shortage | `stock` below 2 Myr of use sets the light's `short` flag |
-| Links | K = 4 nearest same-civ lights within reach (or a trade partner's border lights), rebuilt at settle and loss events, never per step |
-| Trade | Per link update, `flow = 0.25 x (stock_i - stock_j)`, staggered `link e on step = e mod c` [m LB-29: bursts are 1.5x the worst step] |
-| Conflict | Each border-link update where one side is short flips one border light with chance 0.002 (x10 after "Take"); a civ whose last light is taken ends by another civ |
+| Stock | `stock += (rich x c - 0.8 c) x dMyr`, capped at 50 Myr of use; `short` below 2 Myr of use |
+| Links | K 4 nearest same-civ (or trade partner's border) lights within reach, rebuilt only at settle, loss and split events |
+| Trade | `flow = 0.25 x (stock_i - stock_j)` per link update; link e updates on step `e mod c`; trade boom x2 |
+| Conflict | Per border-link update where one side is short, one border light flips with chance 0.002 (x10 after Take) |
+| Contact | A foreign target on arrival; a new light with a foreign light within reach; a galaxy merger (`successor`). A newcomer born inside a leader's lights starts in contact at its leap (the zoo case [r]) |
 
-### 2.5 Contact
+### 2.7 Endings [d four kinds]
 
-- Contact is made when:
-  - a ship's target is foreign-owned;
-  - a new colony has a foreign light within reach;
-  - or a galaxy merger joins two civs' galaxies (a key from the `successor` map, through `liveKeyOf`).
-- The first contact per pair opens TP 3 for both, if each has TP slots left; otherwise each draws.
-- A newcomer born inside a leader's territory starts with contact at its leap: the zoo case [r Ball 1973], with the same options.
-
-### 2.6 Hazards and endings [d four kinds]
-
-| Ending | Causes | Epitaph line |
+| Ending | Through | Epitaph line |
 |---|---|---|
-| Self-made | Filter collapse (A19); Ascend; all lights lost after "Take" | THEY ENDED THEMSELVES · THEY LEFT |
-| Cosmic | Homeworld lost before the leap: the star brightened (the main life killer [m LB-7]), a 500 km impact, stripping, the host died; every light lost to dying hosts; the universe halted (freeze, crunch, rip: the post on the halting step ends all, cause "the universe ended") | THEIR STAR ... · THE UNIVERSE ENDED |
-| By another civ | Union (absorbed peacefully); last light taken | JOINED THE ... · OVERRUN BY THE ... |
-| Fading out | The dusk's decline (A24): shares decay over about 200 Myr until every light is under 0.02 | THEY FADED |
+| Self-made | Brink: Ascend; Fall after civil war, collapse or Take | THEY ENDED THEMSELVES · THEY LEFT |
+| Cosmic | Brink: Fall after losing every light to dying hosts, or an INWARD world lost; exceptions: a world lost before the leap, the universe halted | THEIR STAR ... · THE UNIVERSE ENDED |
+| By another civ | Contact: Union (the smaller); Brink: Fall after conflict | JOINED THE ... · OVERRUN BY THE ... |
+| Fading out | Brink (dusk): Endure (a 200 to 500 Myr fade) or Scatter | THEY FADED |
 
-A homeworld that ends after the leap opens a crisis (TP 4) and the capital moves to the richest light. An INWARD civ dies with its world. Galaxy mergers bring contact, never an ending by themselves.
-
-### 2.7 Census (est., A19 and A24; calibrated in C2)
+### 2.8 Census (est.; C2 measures it)
 
 | | 45 min | 60 min | 90 min |
 |---|---|---|---|
-| Civs born (worlds with minds) | 3 to 5 [m replay] | 9 to 15 [m sim 15/12/9] | 41 to 54 [m sim] |
-| Ended: filter (17%) | 0 to 1 | 2 to 3 | 7 to 9 |
-| Ended: faded (Weibull 4 Gyr, k 2) | 0 | 2 to 3 | 17 to 20 |
-| Ended: cosmic (inward civs, home lost) | 0 | 0 to 1 | 2 to 4 |
-| **Alive** | 3 to 4 | 5 to 9 | 15 to 25 |
-| Settled lights (bounded by open lights in galaxies with civs) | 20 to 200 | 200 to 800 | 1,000 to 2,000 |
+| Born from minds | 3 to 5 [m replay] | 9 to 15 [m sim 15/12/9] | 41 to 54 [m sim] |
+| Born by breakaway | 0 to 1 | 1 to 3 | 10 to 25 |
+| Ended (brink, union) | 0 | 1 to 3 | 25 to 40 |
+| **Alive** | 3 to 5 | 8 to 14 | 25 to 45 |
+| Settled lights | 20 to 200 | 200 to 800 | 1,000 to 2,000 |
 
-### 2.8 Advisor table (starting values; "advisor to set")
+**Count bound.** Each breakaway takes 10 or more lights when it forms, so live breakaways stay near lights / 10 (about 200 or fewer). Above 64 live civs the civ-tier stride grows: `32 x ceil(live / 64)` steps. It is a coarser update, never a wait [d]; the count of 64 is [a].
 
-| Id | Quantity | Start | Why (realistic, sci-fi, engaging) |
+### 2.9 Advisor table (starting values)
+
+| Id | Quantity | Start | Why |
 |---|---|---|---|
-| A1 | Rise, minds to farms | 3 Myr + Exp(6 Myr), median 7.2 | Hominins about 7 Myr to farming [r]; at the galaxy rung about 70 s to save the world |
-| A2 | Farming age | 6 kyr + Exp(4 kyr) | Neolithic to industry about 10 kyr [r]; 10 s at the system rung |
-| A3 | Industrial age; filter opens | 150 to 300 yr; filter 60 to 200 yr in | 1760 to 1957 [r]; the ask lands mid-age |
-| A4 | Leap wait | 300 yr + Exp(2 kyr) | A 0.01 c drive within centuries; the space age is a few seconds at the system rung |
+| A1 | Rise: minds to farms | 3 Myr + Exp(6 Myr), median 7.2 | Hominins about 7 Myr to farming [r] |
+| A2 | Farming age | 6 kyr + Exp(4 kyr) | Neolithic to industry about 10 kyr [r] |
+| A3 | Industrial age; filter opens | 150 to 300 yr; filter 60 to 200 yr in | 1760 to 1957 [r] |
+| A4 | Leap wait | 300 yr + Exp(2 kyr); x5 under ice [d slower] | A 0.01 c drive within centuries |
 | A5 | Ship speed | 0.01 c | [d] |
 | A6 | Parsecs per map unit | 50 | [d] 30 to 70 |
-| A7 | Settle delay | 1 kyr | [d swarm audit] |
-| A8 | Reach | 40 units (2 kpc, 2.5 x the median spacing) | Enough for one gap; a hop takes 0.4 to 1 Myr at most |
-| A9 | Share growth | logistic, e-fold 2 Myr | 10^8 stars filled by an inner front; the tint grows in about 100 s at the galaxy rung |
-| A10 | Wave q; decay | q = clamp(0.2 + 0.5 drive + U(-0.15, 0.15), 0.1, 0.9); decay 0.8 | About half the waves local [r Landis 1998]; tune so a leader passes 50% at 45 to 55 min |
-| A11 | Pause between waves | Exp(120 Myr) | Long pauses as in the Polynesian spread [r]; a pulse per civ about every 45 s at cosmic speed |
-| A12 | Target weight | rich^1.5 x exp(-d / 16) | Favours rich systems [d], prefers near ones |
-| A13 | Richness | (1 + 0.5 belts + 0.3 giants + 0.2 icy moons) x clamp(Z/Zsun, 0.3, 2) x (1.2 if over 1 Msun) | [d list]; metals matter; LB-65's "metals lost to impacts" enter through traits |
-| A14 | Production, use, storage, shortage | rich x c; 0.8 c per Myr; 50 Myr; under 2 Myr | Poor regions (outskirts, young and metal-poor) run short |
+| A7 | Settle delay | 1 kyr | [a swarm audit] |
+| A8 | Reach | 40 units (2 kpc) | 2.5 x the median spacing [m swarm audit] |
+| A9 | Target weight; share growth | rich^1.5 x exp(-d / 16); logistic, e-fold 2 Myr | Rich systems first [d]; a 10^8-star region filled from inside |
+| A10 | Settle rate | 0.05 x R x (1 + min(lights, 8) / 8) per Myr | One light per 10 to 18 Myr at baseline, 10 to 20 per 50-Myr boom; leader at 50% by 45 to 60 min |
+| A11 | Richness | (1 + 0.5 belts + 0.3 giants + 0.2 icy moons) x clamp(Z/Zsun, 0.3, 2) x (1.2 above 1 Msun) | [d list] |
+| A12 | Home pattern rates per kyr; lengths as in 2.3 | famine 0.5(1-P), plague 0.3C, war 1T, uprising 1(1-K)T, golden 0.3PK, stagnation 0.2K(1-T), boom 0.2P | About 15 to 30 patterns per home arc |
+| A13 | Star pattern rates per Gyr; lengths as in 2.3 | boom 4PK, golden 2PK(1-T), trade boom 2P(links/lights), civil war 2T(1-K/2), breakaway 3(1-K)T, stagnation 1.5K(1-T), dark age on P 0.15 or less | A change per civ every 30 to 90 s at the default |
+| A14 | Production, use, storage, shortage | rich x c; 0.8 c per Myr; 50 Myr; under 2 Myr | Poor regions run short |
 | A15 | Trade | K 4, flow 0.25 x gap, cadence from the curve | [m LB-29] |
-| A16 | Shortage TP | 25% of lights for 20 Myr | Rare, about once in a long life |
-| A17 | Conflict | 0.002 per border-link update when short; x10 after Take | Mostly peaceful [d] |
-| A18 | Ask deadline | 60 world-years | 60 s at 1 yr/s [d clock design] |
-| A19 | Filter failure | Restraint 0.08, Race 0.25; restraint weight 0.35 + 0.5 caution | About 17% of civs fail [e]: a Great Filter that is real but not cruel |
-| A20 | Leap | Go weight 0.3 + 0.6 drive | About 60% go [e]; INWARD civs give quiet lit worlds |
-| A21 | Contact outcomes | Trade 0.65, border 0.25, union 0.10 | Mostly peaceful [d] |
-| A22 | Crisis triggers | 20% share or the capital; 100 Myr warning; merger | Cosmic beats tied to real sim events |
-| A23 | TP caps | 6 per civ; contact for the first 2 partners; one crisis per trigger kind | 3 to 6 TPs for survivors [d] |
-| A24 | Fading | Weibull scale 4 Gyr, shape 2 (median 3.3 Gyr, 20 game-min); decline 200 Myr; INWARD civs x1.5 scale | L is unknown [r Drake]; early civs end in the late game while new ones rise |
-| A25 | Dusk weights | Endure 0.5, Ascend 0.2, Scatter 0.3 | Transcension [r Smart 2012] as a peaceful self-made end |
-| A26 | Traits | drive, caution ~ U(0, 1) keyed at founding | Civs have characters; unsaved choices follow them |
-| A27 | Remnant hosts; regional hazard | White dwarf: share x0.3, richness x0.5; neutron star or black hole: light lost; neighbours within 1 hop lose share x0.8 | [d supernova harms its own system; neighbours add a regional rate] |
-| A28 | Under ice | Leap wait x5, go weight x0.5 | No sky until the ice breaks [r Europa] |
-| A29 | Unanswered ask | Own draw with the weights above, keyed at the deadline year | [d] |
-| A30 | Faster than light (C7) | 3% per civ at the leap or dusk; theft at contact 20%; hops x100 | [d rare, can be stolen] |
-| A31 | Void crossing (C7, Q6) | A leader holding 50% or more; nearest galaxy record; 0.01 c (1 Mpc in 326 Myr, about 2 game-min) | A late-game beat |
-| A32 | Load weights | W_L, W_K refit on C3 code (typed stub 7, 1.5) | [m LB-29] |
+| A16 | Shortage TP | 25% of lights for 20 Myr | Rare |
+| A17 | Conflict | 0.002 per border update when short; x10 after Take | Mostly peaceful [d] |
+| A18 | Ask deadline | 60 world-years | 60 s at 1 yr/s [a clock design] |
+| A19 | Filter failure (the Fall) | Restraint 0.08, Race 0.25 | A Great Filter that knocks back, not out |
+| A20 | Leap | Go 0.3 + 0.6 drive; x0.5 under ice | About 60% go [e] |
+| A21 | Contact | Trade 0.65, border 0.25, union 0.10 | Mostly peaceful [d] |
+| A22 | Crisis triggers | 20% share or the capital; 100 Myr warning; merger | Real sim events |
+| A23 | Variable drifts | K: +0.1 per 100 Myr toward 0.8, -0.05 x log2(lights / 8); T: +shortShare, -0.2 per 100 Myr; P: mean stock / cap | C2 fits them |
+| A24 | Fading (dusk brink) | Weibull scale 4 Gyr, shape 2 (median 3.3 Gyr) | L is unknown [r Drake]; early civs end in the late game |
+| A25 | Brink weights | Dusk: endure 0.5, ascend 0.2, scatter 0.3; collapse: endure 0.5, fall 0.4, scatter 0.1 | Transcension [r Smart 2012] |
+| A26 | Traits | drive, caution ~ U(0, 1) keyed at founding; a breakaway draws its own | Characters |
+| A27 | Remnant hosts | White dwarf: share x0.3, richness x0.5; neutron star or black hole: lost; neighbours x0.8 | [d own system; regional rate] |
+| A28 | Breakaway | 10 or more lights, beyond the median distance; 8 lights per step | Bounds civ count and split cost |
+| A29 | Civ-tier stride | 32 steps; x ceil(live / 64) | Per-civ cost bound |
+| A30 | Faster than light (C7) | 3% at leap or dusk; theft at contact 20%; hops x100 | [d rare] |
+| A31 | Load weights | W_L, W_K refit in C3 (LB-29 typed 7, 1.5) | [m LB-29] |
 
-**Calibration targets for C2** (seeds 1 to 3, 100 salts):
-- First starfarers by 34 to 38 min; first contact at 40 to 55; first civ lost at 35 to 50; a galaxy united at 45 to 60.
-- Alive: 5 to 9 at 60 min and 15 to 25 at 90; median civ life 15 to 25 game-min; 3 to 6 TPs per civ that survives its filter.
-- About half the waves local; a pulse somewhere every 15 to 30 s through 37 to 55 min.
+**C2 targets** (seeds 1 to 3, 100 salts):
+- First starfarers by 34 to 38 min; first contact at 40 to 55; a galaxy united at 45 to 60; first civ lost at 45 to 65.
+- Alive 8 to 14 at 60 min and 25 to 45 at 90.
+- Every ended civ has 3 to 6 TPs, except the two exceptions.
+- A visible pattern change somewhere every 10 to 30 s through 37 to 55 min at the default.
 
 ## 3. Sim integration
 
 ### 3.1 The feature
 
-- `src/features/civs/`, dependsOn `planetSystems`, `life`, `galaxyRecords`. Files (each under 300 lines): `index` (defineFeature, init), `loop` (CivLoop), `heap` (keys), `found` (minds hook, back-fill), `lights` (step tier), `waves`, `turns` (TPs, asks), `hooks` (events), `frame`, `digest`.
-- The pure model goes in `src/systems/civ/` (C1): draws, stage times, TP tables, richness, the share and stock step, the p/c curve and globe coverage. The page imports it for globe curves, so the two cannot drift.
-- **Systems**: one `post` system at order 30 (after life at 29) is the step tier.
-- **Hooks**:
-  - `lifeRose` to rung 7 queues FOUND at the step-landing year plus 1;
-  - `lifeFell` on a home slot means home lost;
-  - new event `hostMoved {sysId, from, to}`, one emit each in `noteStarDeath` and `noteStarStarMerger`;
-  - galaxy merges are read from `successor` on the 2 s records pass.
-- **Events out**: `civFounded`, `civStage`, `civTurn {kind, option, decidedBy}`, `civAsk`, `civContact`, `civEnded {cause}`, `civFirstColony`. They go to the dev log and to the page's CivWatch. The feed gets none of them [d logic over story log].
+- **Files.**
+  - `src/features/civs/`, depending on `planetSystems`, `life` and `galaxyRecords`: `index`, `loop`, `heap`, `found` (minds hook, back-fill), `lights` (step tier), `civTier` (variables, patterns, settle and abandon counts), `split`, `turns` (TPs and asks), `hooks`, `frame`, `digest`. Each stays under 300 lines.
+  - The pure model lives in `src/systems/civ/` (C1). The page imports its globe curves.
+- **One `post` system at order 100**, after every other post system (today's highest is 70). It runs the step tier over lights first, accumulating per-civ sums, then the civ updates due this step.
+- **Hooks.**
+  - `lifeRose` to rung 7 queues FOUND at the step-landing year plus 1.
+  - `lifeFell` on a home slot means home lost.
+  - New event `hostMoved {sysId, from, to}`: one emit each in `noteStarDeath` and `noteStarStarMerger`. names-events checks only bodies and the feed, so this is safe.
+  - Galaxy merges are read from `successor`.
+  - At the halting step, every live civ ends (cause: the universe ended).
+- **Events out**: `civFounded`, `civStage`, `civPattern`, `civTurn`, `civAsk`, `civContact`, `civSplit`, `civEnded`. They go to the dev log and CivWatch only, never the feed [d].
 
 ### 3.2 State, save, rules
 
-| Part of `featureState.civs` | Shape | Size at 1,000 lights and 100 civs [e] |
-|---|---|---|
-| `origin`, `civYear`, `nextCivId`, `seq` | numbers | |
-| `lights` | typed columns, packed (append on settle, swap-remove on loss): `sys` Int32, `host` Int32, `idx` Int32, `civ` Uint16, `share` / `stock` / `rich` Float64, `since` Float64, `gen` Uint8, `flags` Uint8, `links` Int32 x4 | about 60 KB |
-| `heap` | Float64Array rows `[year, seq, kind, civ, a, b]`, ordered by (year, seq) | under 20 KB |
-| `civs` | objects: id, home {sysId, slot, run}, galaxy key, stage and stage year, traits, TP mask and outcomes, wave {on, q, gen}, watched, partners, counters | about 30 KB |
-| `ended` | epitaphs: id, home, born, endYear, cause, peak | small |
-| `watch` | world keys `sysId * 8 + slot` from `civWatch` | small |
-| `asks` | at most one per watched civ | small |
+| Part of `featureState.civs` | Shape |
+|---|---|
+| `origin`, `civYear`, `nextCivId`, `seq` (heap), `lightSeq` (own counter) | numbers |
+| `lights` | Packed typed columns: `sys`, `host`, `idx` Int32; `civ` Uint16; `share`, `stock`, `rich`, `since` Float64; `seqKey` Uint32; `flags` Uint8 (short, faction, capital); `links` Int32 x4 |
+| `heap` | Float64Array rows `[year, seq, kind, civ, a, b]` |
+| `civs` | id, parent, home {sysId, slot or -1, run}, galaxy key, stage and year, K P R T C, pattern and its start and end, traits, TP mask and outcomes, `tpOpenAt`, carry, counters |
+| `ended` | Epitaphs |
+| `watch`, `asks` | World keys from `civWatch`; ask rows. Left out of the digest |
 
-- **Rules.** `RULES_VERSION` goes 11 to 12; `migrations[11]` is the identity.
-  - `save-components` adds `civs` to the construction-time feature-state keys (init creates it).
-  - No component and no body column changes.
-  - Snapshot and clone cost about +1.2 ms per 1,000 lights per save [m LB-29 on records], not per step.
-- **Back-fill.** When `civs` is missing, or `origin` is null after the bang:
-  - set `origin = steps - round(epochElapsed / dt)`. `epochElapsed` is summed by dt each step and saved [m `region.ts`]; C3 checks it equals the anchored origin on a fresh run;
-  - set `civYear = yearAt(steps)`;
-  - found one civ per minds slot (rung 7) in (sysId, slot) order, at RISING and the load year.
-  - `LifeSlot` stores no time of minds, so back-filled civs start fresh [d old saves: no polish].
-- **Fixtures.** `save-f4c5694` (10 s) and `save-0d09c47` (600 s) have no minds: they load to an empty civ state, the same twice, and are never regenerated [d]. C3 adds `tests/fixtures/save-<base>.minds.v8.gz` (about 2,200 game-s on a seed with minds by then, made by `scripts/make-save-fixture.ts` on the tree before C3, about 0.5 to 1 MB gzipped [e]) to test the minds back-fill for real.
+- **Rules.** `RULES_VERSION` goes 11 to 12; `migrations[11]` is the identity [m fits format.ts and migrate.ts]. `save-components` adds `civs`; no component or body column changes. Save cost is about +1.2 ms per 1,000 lights per save [m LB-29].
+- **Back-fill.** When `bangEpoch` says the epoch is cosmos and `civs` is missing or unanchored:
+  - set `origin = steps - round(epochElapsed / dt)`; this is exact [m rev-civ: drift 2.4e-5 steps after 2e6];
+  - assert `|epochElapsed / dt - round| < 1e-3`, and cross-check against the bang's step in `commandLog` while it is still held;
+  - found one civ per minds slot at the load year, at RISING. `LifeSlot` has no time of minds [d old saves: no polish].
+- **Fixtures.**
+  - The two existing fixtures have no minds: they load to an empty state, the same twice, and are never regenerated.
+  - C3 gives `scripts/make-save-fixture.ts` `--seed` and `--seconds` (defaults unchanged: seed 2, 600 s). It then adds `save-<base>.minds.v8.gz` at about 2,200 s on a seed with minds, made by the tree before C3.
 
 ### 3.3 The CivLoop
 
-- **Installed in `init`** (`region.civ = loop`, the probe pattern). `anchor(steps)` is called by `startEpoch` for new games; older saves use the back-fill above.
-- **`runTo(to)` jumps; it never iterates years** (`runYears` walks 92,593 per step):
+- **Installed in `init`**; `anchor` is called by `startEpoch`. `runTo(to)` jumps and never walks years (`runYears` walks 92,593 per step). The new `runKeys` in `src/engine/civClock.ts`:
 
   ```
   while civYear < to:
@@ -273,149 +309,132 @@ A homeworld that ends after the leap opens a crisis (TP 4) and the capital moves
     region.applyCommandsAt(civYear); run heap keys at civYear in seq order; civYear += 1
   ```
 
-  This is a new `runKeys` in `src/engine/civClock.ts`, an addition with no engine pin.
-- **`holdYear()`** and **`runHeld(to): number`** are used only by SimHost (section 1.4). `keyed(type)` is true for `civWatch` and `civChoice`.
-- **Order at one year** [d clock design]: the physics step landing there (the step tier is a post system of that step), then year-keyed commands, then heap keys. Civ code never writes a body column; it reads physics only through cached indices and records.
+- `holdYear()` and `runHeld(limit)` exist for SimHost only (1.4). `keyed(type)` is true for `civWatch` and `civChoice`.
+- **Order at one year**: the physics step landing there (its post runs the civ pass last), then year-keyed commands, then heap keys.
 
 ### 3.4 Determinism
 
-- **Draws.** Every draw is `civDraw(seed, civId, year, salt)`, or `civDraw(seed, sysId, year, salt)` for a light. Salts are per purpose: stage, TP open, option, hazard, wave q, launch, target, contact.
-  - Nothing touches `region.rng` or `Math.random`.
-  - Draws are keyed, never counted, so grouping, skipping and pacing cannot move them.
-- **Order.** Heap ties break by `seq`, which comes from a counter in state. Light order is packed order, which follows the event order. Civ ids are given in founding order, with same-year ties by (sysId, slot).
-- **The coarsening p and c** come from counts only (settled lights N, links L) at the start of each step-tier pass [m LB-29 curve]. Light i updates when `(step + lightSeq) % p == 0`, with rates scaled by p; `lightSeq` is stable, so a swap-remove cannot move the stagger.
-- **Rules read sim galaxy records only**, never the page tracker [d].
+- **Draws** are `civDraw(seed, civId or sysId, year, salt)`, with one salt per purpose. Nothing uses `region.rng` or `Math.random`.
+- **Ordering.**
+  - Heap ties go by `seq`.
+  - The light stagger is `(step + seqKey) % p`, from `lightSeq`, which watching never touches.
+  - Civ ids are given in key order, with same-year ties by (birth kind: minds before breakaway, sysId, slot; a breakaway uses slot -1 and its capital's sysId).
+- **p and c** come from counts [m LB-29 curve], and the civ stride from the live count.
+- Rules read sim galaxy records only, never the page tracker or the pace.
 
-### 3.5 Commands
+### 3.5 Commands and messages
 
-| Command | Payload | Keyed | Effect |
-|---|---|---|---|
-| `civWatch` | `{sysId, slot, on}` | by year | Watches the civ born on that world, now or later. The page sends it when a planet is saved or unsaved (Q3) |
-| `civChoice` | `{civ, tp, option}` (-1 means let them decide) | by year | Decides the open ask at its year; after the deadline it is ignored |
+| Message | Payload | Effect |
+|---|---|---|
+| `civWatch` (command, year-keyed) | `{sysId, slot, on}` | Watches the civ born on that world, now or later. The page sends it on planet save and unsave [d] |
+| `civChoice` (command, year-keyed) | `{civ, tp, option}` (-1 means let them decide) | Decides at its year; -1 only removes the ask row |
+| `setPace` (worker message) | `{scale, player}` | `player` gates the hold and the ceiling. It defaults to false and never enters sim state |
 
-The command log stays tiny, a few entries per saved civ. SimHost keeps the last 1,024 after each save [m `COMMAND_LOG_KEEP`].
+### 3.6 Frame tables (cached by stamp)
 
-### 3.6 Frame tables (cached by a stamp, as `lifeRows`)
+| Field | Content | Bytes [e] |
+|---|---|---|
+| `civRows` | 19 Float64 per live civ: id, parent, home host, slot, capital sysId, galaxy key, stage, stage year, born, lights, peak, TP mask, flags, pattern, pattern start, K, P, cover start, cover target | 152 B each; 250 live = 38 KB |
+| `civEpitaphs` | id, home, born, end, cause, peak | Sent only when they change |
+| `civAsks` | civ, tp, kind, opened, deadline | 10 rows or fewer |
+| `civLights` | sysId, host, civ, share, stock, since, flags, links (2 x 2 row indices) | 64 B each; 2,000 = 128 KB worst |
+| `civShips` | civ, from, to, launch, arrive (256 soonest) | 10 KB |
 
-| Field | Columns (Float64) | Rows | Bytes, typical / worst [e] |
-|---|---|---|---|
-| `civRows` | id, home host id, slot, sysId, galaxy key, stage, stage year, born year, end year or -1, cause, lights, peak, TP mask, flags (watched, inward, under ice, ask), ask kind, ask deadline | live plus ended (100 or fewer) | 6 / 13 KB |
-| `civLights` | sysId, host id, civ, share, stock, since, flags, links packed (2 x 2 row indices) | settled lights | 32 / 128 KB (2,000) |
-| `civShips` | civ, from sysId, to sysId, launch year, arrive year | in flight, 256 soonest | 3 / 10 KB |
-
-- **Copy cost.** The tables are copied per frame (about 10 us at typical size [e]). If C3's `fillFrame` bench shows more than 0.02 ms per step at 64x, send them only when the stamp changes, and let the page keep the last.
-- **Frame buffers** go up by 3 (`worker.test`).
+The tables are copied per frame (about 10 to 20 us typical). Past 0.02 ms per step at 64x, they are sent only on a stamp change. Frame buffers go up by 5 (`worker.test`).
 
 ## 4. Budgets
 
-| Item | Cost [source] | How it is bounded |
+Cells are from LB-29 on the 5,000-cap tree:
+- 0 helpers: 0.22 to 0.27 / 0.40 to 0.48 / 0.48 to 0.50 ms at min 30 / 60 / 120.
+- 6 helpers: 0.120 to 0.143 / 0.18 to 0.22 / 0.203 to 0.207 ms.
+- The 6,000-cap tree runs at 0.90 to 0.94x, so the strictest cell is now about 0.11 ms [e]; C3b re-measures it.
+
+| Item | Cost | Bound |
 |---|---|---|
-| Idle (no civ) | Under 1 us per step [e]: one heap peek, `nextCommandYear()` over an empty `pending`, an early return in the post system; the stub idle was 0.04 to 0.09 us [m LB-29] | Target 0.02 ms; 20x margin |
-| Step tier per light update | Ceiling 0.12 us; typed 0.04 to 0.07 [m LB-29, 5,000-cap tree] | The curve: lights and trade at most U = 0.08 ms |
-| Link update | Ceiling 0.03 us; typed 0.011 to 0.015 [m] | Cadence c from the curve, staggered |
-| Event key | 1 to 2 us; a launch with a target scan about 5 to 10 us over the galaxy's members [e] | Up to about 2 arrivals per step in a sweeping wave; well under 0.1 per step on average [e] |
-| Fine band | Per key, inside the event row | No per-year work |
-| Per civ (not per light) | About 20 keys in the home arc plus about 3 per TP: about 40 to 60 us per lifetime [e] | 50 civs is about 3 ms per run |
-| Frame tables | About 0.01 ms per frame, at most 0.3 frames per step at 64x [m LB-29 rule] | 0.02 ms |
-| Save | +1.2 ms per 1,000 lights per save [m] | Every 15 s, not per step |
+| Idle | Under 1 us per step: a heap peek, empty `pending`, an early return [e]; the stub measured 0.04 to 0.09 us [m LB-29] | 0.02 ms |
+| Lights (step tier) | 0.04 to 0.07 us typed, 0.12 us ceiling per light update; links 0.011 to 0.03 us [m LB-29] | The curve: U = 0.08 ms |
+| **Per civ** (civ tier) | About 1 us per update (variables, one `exp`, pattern draw) [e], one update per 32 steps per civ: about 0.03 us per civ per step | 64 civs or fewer per 32 steps (A29): 0.002 ms or less |
+| Settle and abandon events | 1 to 2 us, plus a target scan up to 10 us per launch; up to about 1 per step in a late boom, 0.1 to 0.3 on average [e] | 0.01 ms peak, 0.003 average |
+| Home fine band | About 50 keys or fewer per civ arc, 1 to 2 us each | Negligible |
+| Splits | Relabel plus link rebuild 5 to 10 us per light; 8 lights per step | 0.08 ms in a split step, under the 0.3 ms per-step rule; negligible per window |
+| Frame tables | 0.01 to 0.02 ms per frame, 0.3 frames per step at 64x | 0.02 ms |
+| Save | +1.2 ms per 1,000 lights per save | Not per step |
 
-- **p / c from the LB-29 curve** (typed W 7, 1.5; heavy 13, 3; to refit):
-
-  | Lights | 500 | 1,000 | 2,000 |
-  |---|---|---|---|
-  | Typed, K 4 | 1 / 4 | 1 / 6 | 3 / 4 |
-  | Heavy, K 4 | 1 / 4 | 3 / 4 | 5 / 9 |
-
-  At 50 civs, 500 lights is 10 each, so the curve, not a cap, carries the late game: updates get coarser, and nothing waits [d].
-- **A 90-min universe with about 50 civs born** (15 to 25 alive, 1,000 to 2,000 lights): lights and trade at most 0.08 ms by construction, events about 0.005, frame tables about 0.01, idle nil, so about 0.1 ms per step.
-  - That is under 10% of every 60 to 120 min cell (0.18 to 0.22 ms at 6 helpers, 0.40 to 0.50 at 0 [m LB-29]).
-  - At 30 to 45 min (strictest cell 0.12 ms) there are 5 civs or fewer and 200 lights or fewer: about 0.02 ms.
-  - LB-29 saw 2 to 4x slow chunks in its stub; keep the 0.12 ms ceiling with that in mind.
-- **Measure (C3b).** Civs write no body column, so bodies stay bit-identical and an equal-state `speedLock` (`MODE=track`, then marks) is valid.
-  - Windows 30, 60, 90 and 120 min; 0 and 6 helpers; with a base-against-base noise pair.
-  - Add a forced-load arm: every minds world founded at the mark and every wave sweeping.
-  - Refit W_L and W_K into `CIVS` before any cap is raised.
+- **By window** [e]:
+  - 30 to 45 min (5 civs or fewer, 200 lights or fewer): about 0.02 ms, or 1% / 1.6%.
+  - 60 min (8 to 14 civs, 800 lights or fewer): about 0.06 to 0.08 ms, 2% / 4%.
+  - 90 min (25 to 45 civs, 1,000 to 2,000 lights, p/c 1/6 to 3/4 typed): about 0.1 to 0.12 ms, 2.5% / 6%.
+  - That holds with about 2x margin late. LB-29 saw 2 to 4x slow chunks in its stub; the ceiling keeps them in view.
+- **Measure.** Civs write no body column, so equal-state `speedLock` is valid. C3b runs windows at 30, 60, 90 and 120 min, at 0 and 6 helpers, with a noise pair.
+  - It adds a forced-load arm whose state the script injects (every minds world founded at the mark, every civ booming). Never a `CIVS` flag or URL param.
 
 ## 5. Page
 
-- **Cards** (true facts, no history rows [d]):
-  - Homeworld: the life line becomes `THE KELANI · CITIES COVER THE WORLD` (or FARMS AND VILLAGES / IN SPACE / AMONG THE STARS · 34 LIGHTS / STAYED HOME). More shows `CIVILISATION FOR 1.2 GYR · TURNING POINTS 3 · LAST: TO THE STARS`. After the end: `THE KELANI ENDED 300 MYR AGO · THEY FADED`.
-  - Star (settled light): `SETTLED BY THE KELANI · 40%`, `TRADES WITH 3 LIGHTS`, `SHORT OF METALS` when short, `RICH: BELTS, RINGS`.
-  - Galaxy: `CIVILISATIONS 2 · THE KELANI HOLD 61% OF ITS LIGHTS`.
-  - Under ice: `MINDS UNDER THE ICE` becomes `THE SALO · BENEATH THE ICE`.
-  - Names come from the NameBook, keyed by (world seed, sysId, slot), and can be renamed (LB-101).
-- **The ask panel** (bottom centre, not modal):
-  - It shows the civ, the TP name, one plain question, 2 or 3 options with true odds in words ("about 1 in 4 such worlds do not survive"), and "Let them decide".
-  - It shows `42 YEARS LEFT` and a Show button (FeedFocus). It stays open until answered or the deadline passes.
-- **Toasts** (the full list):
-  - Firsts: First starfarers, First contact, First civilisation lost, A galaxy united; later First faster than light and First crossing of the void.
-  - For a saved civ: each ask; a TP it decided itself (one line); its ending.
-  - Nothing else: waves, colonies and later contacts never toast [d].
+- **Cards** (true facts, no history rows [d]).
+  - Homeworld: `THE KELANI · AMONG THE STARS · 34 LIGHTS` (or FARMS AND VILLAGES / CITIES COVER THE WORLD / IN SPACE / STAYED HOME), then the pattern line, for example `THE KELANI ARE PULLING BACK`. More shows `CIVILISATION FOR 1.2 GYR · TURNING POINTS 3`; after the end, `THE KELANI ENDED 300 MYR AGO · THEY FADED`.
+  - Star (settled light): `SETTLED BY THE KELANI · 40%`, the civ's pattern line, `TRADES WITH 3 LIGHTS`, `SHORT OF METALS`, `RICH: BELTS, RINGS`.
+  - Galaxy: `CIVILISATIONS 3 · THE KELANI HOLD 61% OF ITS LIGHTS`.
+  - Breakaway: `BROKE AWAY FROM THE KELANI`. Under ice: `THE SALO · BENEATH THE ICE`.
+  - Names come from the NameBook and can be renamed (LB-101).
+- **The ask panel** (bottom centre, not modal): civ, TP, one question, 2 or 3 options with true odds in words, "Let them decide", `42 YEARS LEFT`, Show (FeedFocus). It lists every open ask, oldest first.
+- **Toasts** (all of them):
+  - Firsts: First starfarers, First contact, A galaxy united, First civilisation lost (later: First faster than light, First crossing of the void).
+  - For a saved civ: each ask; a TP it decided itself; its ending.
+  - Patterns, breakaways and settling never toast [d].
 - **Codex.**
-  - Saved: a saved world's row gains the civ line (`the Kelani · among the stars · 34 lights · asking`).
-  - Story: the firsts; each TP of a saved civ; **one epitaph per ended civ** (`The Kelani · 2.1 Gyr · 61 lights at their height · faded`) [d done-when].
+  - Saved rows gain the civ line.
+  - Story: firsts, saved civs' TPs, one epitaph per ended civ [d done-when].
   - Timeline: firsts only.
-  - The idle tour may visit civ events only with the LB-12 setting, and never slows the clock [d].
-- **HUD** (`focusLine`): the scale line stays as built.
-
-  | Rung | Focus line |
-  |---|---|
-  | Cosmic | `1 SEC = 2.8 MILLION YEARS`, with the tally `CIVILISATIONS 4` (hover: `STARFARING 2 · LIGHTS SETTLED 41 · ENDED 1`) |
-  | Galaxy | `1 SEC = 100 THOUSAND YEARS · THE KELANI SPREAD` |
-  | System | `1 SEC = 1 THOUSAND YEARS · THE KELANI SETTLE THIS STAR` |
-  | World | `1 SEC = 1 YEAR · YEAR 41,230 OF THE KELANI` |
-  | Ask | `TURNING POINT · THE KELANI · 42 YEARS LEFT` |
-
-- **Globe layers** (`src/surface/civLayers.ts`; pure functions of the civ row, the world's cells and `worldYear`; dim and warm, distinct from real bodies [d]):
-  - Farms: night `LightLayer`. Cells are ranked by coast, river and temperate biome, with a keyed hash for ties. Coverage is a logistic over A2.
-  - Cities: from WORLDWIDE the top cells brighten, and grey day-side paint covers at most 15% of land.
-  - Space: `OrbitLayer`, 3 to 6 dot sprites, then an arc ring when STARFARING.
-  - Under ice: a very dim cyan `always` glow under the shell, growing by stage. After the leap, a few surface dots.
-  - Ended: lights fade over the ending span; a self-made end leaves dark scar paint.
-  - These layers share LB-117's SurfaceState wiring.
-- **Map layers** (`src/render/territory.ts`):
-  - Tint: one soft dithered disc per settled light (radius 8 units), in the civ's hue from a fixed 8-hue desaturated palette. Alpha is at most 0.2 x share, in the soft RGBA layer under stars, and it fades out below 1 px.
-  - Ships: 1 px dim dots placed by `(worldYear - launch) / (arrive - launch)`, at galaxy zoom only, 256 at most.
-  - Trade lines: only for the selected civ or the held galaxy.
-  - Home: a small ring glyph.
-  - Three legend lines: tint, colony ship, home.
+  - The idle tour visits civs only with LB-12's setting.
+- **HUD.** The rate line is LB-118's (`1 SEC = 2.8 MILLION YEARS`).
+  - A held subject of a civ adds its pattern line: `· THE KELANI ARE SPREADING`.
+  - During an ask: `TURNING POINT · THE KELANI · 42 YEARS LEFT`.
+  - The tally `CIVILISATIONS n`; hover shows starfaring, lights settled and ended.
+- **Map** (`src/render/territory.ts`; dim, desaturated 8-hue palette, alpha 0.2 x share or less, in the soft layer under stars [d dim]):
+  - Tint discs (radius 8 units); a civil war's two shades alternate slowly.
+  - Embers (alpha x0.4) in a dark age; trade lines that thicken in a trade boom and for the selected civ.
+  - Ship dots (256 or fewer); the home ring.
+  - Legend: tint, ship, home.
+- **Globe** (`src/surface/civLayers.ts`, on LB-117's SurfaceState; pure functions of `civRows` and `worldYear`):
+  - Farms and city night lights, at coverage C, ranked by coast, river and biome.
+  - Day-side city paint (15% of land or less); orbit sprites, then an arc ring.
+  - A dim cyan glow under ice.
+  - Home patterns: blackouts, scars, flicker, brightening. After an ending: ruins.
+- **Size rule.** `main.ts` (475), `cameraControl.ts` (496) and `closeUp.ts` (488) are near the limit, so every hook goes through new modules. `__lifeborn.civs()` goes in a new `src/dev/civHooks.ts` (`hooks.ts` is 485).
 
 ## 6. Build plan (one sim build at a time: C3, later C7)
 
 | Patch | Contents | Tests | Pins and re-pin | Size |
 |---|---|---|---|---|
-| C1 pure model | `src/systems/civ/` (draws, stages, TP table, waves on a given graph, richness, share, stock and trade step, p/c curve, globe coverage); `CIVS` in config; `runKeys` in `civClock.ts` | `civ-model.test`: synthetic 200-light graph, 3 civs, model digest; draws grouping-free; p/c equals LB-29's table; wave local/sweeping shares; TP count 3 to 6 for survivors; `runKeys` equals `runYears` on the probe feature | New model digest only; nothing moves | M |
-| C2 calibrate (read-only) | `scripts/civTune.ts`: the pure model replayed on real light graphs and minds times from saves at 33, 45, 60 and 90 min, seeds 1 to 3, 100 salts; prints the section 2.8 targets, the census, lights and p/c | Script asserts the targets and exits 1 on a miss | None; the advisor sets A1 to A31 | S |
-| C3 sim | `src/features/civs/`; CivLoop and back-fill origin; post system order 30; heap; hooks (+`hostMoved` in planetSystems); `civWatch`/`civChoice`; asks; SimHost hold (`CivPacer.runHeld`, `PaceEase.snap`, ask ceiling); frame tables; `__lifeborn.civs()`; RULES 12; the minds fixture | `civ-sim.test`: test-only founding (a seeded rung-7 slot on a small region); paced equals unpaced under random `runTo` chunking and holds; resume mid-ask with a pending `civChoice` equals the uninterrupted run and a log replay, hashing bodies plus the civ digest; idle-cost bound. `save-components`; `save-tolerant` (both fixtures empty twice; minds fixture back-fills the same twice); `worker.test`; LONG_GOLDEN | RULES 11 to 12; feature state +`civs`; frame buffers +3; new civ digests; `resume-exact` and `galaxy-a-resume` gain the digest (with a seeded civ, else vacuous). Unchanged, and checked: `DEFAULT_GOLDEN`, LONG body pins, the life digest, `determinism`, `names-events` (no civ before 33 min) | L |
-| C3b speed | speedLock equal state, section 4 | Per window, 0 and 6 helpers, noise pair, forced arm | None; W_L and W_K into `CIVS` | S |
-| C4 map and pace | CivBook decoder, `PaceWish` resolver into `createPace`, territory, ships, home ring, HUD lines and tally, legend; `docs/frame-order.md` if a value crosses frames | Resolver units, `focus-line`, territory units; trace base twice, then the tree (no civ before 33 min) | Help and legend FNV (`cosmos-opening`), `help-dialog` counts; cosmic pixel pins unchanged | M |
-| C5 cards, asks, Codex | CivWatch (firsts, saved, epitaphs), ask panel, card lines, Saved rows, calendar firsts | Toast policy units (firsts once, saved only), ask deadline and answer, Saved line | `messages` and calendar pins for the new firsts, listed | M |
-| C6 globe | `civLayers` on LB-117's SurfaceState | Globe crops per stage, surface and under ice | New globe pins; zoom-lod and cosmos-render unchanged | M |
-| C7 later | Faster than light (A30), void crossing (A31, if Q6) | civ-sim extensions | Civ digest re-pin, listed | M |
+| C1 pure | `src/systems/civ/`: variables, pattern table and hazards, TPs and the end rule, settle, abandon and split on a given graph, richness, share, stock and trade, p/c curve (weights passed in), globe coverage; `CIVS` in config; `runKeys` | `civ-model.test`: synthetic graph, model digest (no watch or asks); unanswered watched equals unwatched; grouping-free draws; p/c equals LB-29's table given LB-29's weights; every ended civ has 3 or more TPs except the two exceptions; `runKeys` equals `runYears` on the probe | New model digest only | M |
+| C2 replay | `scripts/civTune.ts`: the model on real light graphs and minds times from saves at 33, 45, 60 and 90 min, seeds 1 to 3, 100 salts; checks the 2.9 targets; writes a per-light event file (settle, abandon, owner, pattern) for C2m | Exits 1 on a missed target | None; the advisor sets A1 to A29 | M |
+| **C2m map mock** | Page only, throwaway: `lab=civmock` loads a bun save at 33 min and C2's event file and draws tint and home rings by body id (lights the browser has lost are skipped); `scripts/shoot` captures 33 to 60 game-min at the default, 16x and 32x picks | Visual only | None; shown to the owner **before C3**; removed in C4 | S |
+| C3 sim | `src/features/civs/`, CivLoop, back-fill, the post pass at order 100, heap, hooks with `hostMoved`, commands, asks, `setPace {scale, player}`, `CivPacer.advanceTo` / `runHeld`, the ceiling over the ease, frame tables, `civHooks.ts`, RULES 12, fixture params and the minds fixture. W_L and W_K are refit by lockstep **before** any digest is pinned | `civ-sim.test` (test-only founding): paced equals unpaced under random chunking with holds, both host paths; resume mid-ask with a pending `civChoice` equals the uninterrupted run and a log replay (bodies plus the civ digest); split bound. `save-components`, `save-tolerant` (empty twice; minds fixture back-fills the same twice), `worker.test`, LONG_GOLDEN | RULES 11 to 12, feature state +`civs`, frame buffers +5, new civ digests; `resume-exact` and `galaxy-a-resume` gain the digest. Unchanged, and checked: `DEFAULT_GOLDEN`, LONG body pins, life digest, `determinism`, `names-events` | L |
+| C3b speed | Equal-state `speedLock` acceptance (section 4), the strictest cell re-measured | Per window | None, unless a second weight refit moves p/c past c 4 (about 940 lights): then the civ digests, listed | S |
+| C4 map | CivBook decoder, territory, embers, civil-war shades, ships, trade lines, home ring, HUD phrase and tally, legend; removes C2m | Territory and HUD units; trace base twice, then the tree | Help and legend FNV, `help-dialog` counts | M |
+| C5 cards, asks, Codex | CivWatch, ask panel, `player` flag (with LB-118), card and pattern lines, Saved rows, calendar firsts | Toast policy, ask list and deadline, `civWatch` on save | `messages` and calendar pins, listed | M |
+| C6 globe | `civLayers` with home patterns | Globe crops per stage and pattern | New globe pins | M |
+| C7 later | Faster than light (A30); void crossing (deferred [d]) | civ-sim extensions | Civ digest re-pin | M |
 
-Order: C1, then C2, then C3, then C3b. C4 and C5 can run in parallel (page only). C6 follows LB-117. Every patch runs typecheck, the comment check and the size check.
+Order: C1, C2, C2m (owner look), C3, C3b, then C4 and C5 (after LB-118), then C6 (after LB-117). Every patch runs typecheck, the comment check and the size check.
 
-## 7. Owner questions (recommended answer first)
+## 7. Owner question
 
-1. **Spread rhythm.** Recommended: waves then long pauses, so each civ pulses about once a minute at cosmic speed and the map keeps moving through 37 to 55 min. Alternative: one continuous front, which fills a galaxy in 5 to 11 s and then sits still.
-2. **The clock on a held civ world.** Recommended: the rung follows the civ's phase (the rise at 100 kyr/s, the farming age at 1 kyr/s, the industrial age and asks at 1 yr/s), so a homeworld's story plays in minutes. Alternative: always 1 yr/s, as decided, where the 10-kyr farming age takes 2.8 h at 1x.
-3. **What saving means.** Recommended: saving a world also watches the civilisation that rises on it, so one Save made before minds catches its first asks. Alternative: civilisations are saved on their own once they exist, and their first one or two turning points are usually over by then.
-4. **An open ask's pace.** Recommended: at most 1 yr/s whatever the speed ladder, so a 60-year deadline always gives 60 s. Alternative: the ladder multiplies, and at 64x the ask lasts under 1 s.
-5. **Under-ice civilisations** (a quarter of minds). Recommended: they can leave home after a slower leap, because they must break the ice first, and more of them stay home. Alternative: they never leave their world.
-6. **Crossing the void.** Recommended: a civilisation holding most of its galaxy may send ships to the nearest galaxy at 0.01 c, about 2 game-min per crossing, as a late-game beat (C7). Alternative: civilisations stay in their home galaxy.
+1. **The two exceptions to "3 to 6 turning points".** A world destroyed before its civ leaves (est. about 1 in 100 civs) and a universe that ends (freeze, crunch, rip) end a civ with fewer than three.
+   - Recommended: accept both, since physics ends them and every other ending goes through a third turning point.
+   - Alternative: always open a last turning point (one with no real escape) to keep the count.
 
 ## 8. Risks and stale docs
 
-- **Load.** The sim makes more minds late (41 to 54 at 90 min) than LB-9's plan assumed (7 to 15 alive at 60). The count curve absorbs it, but the LB-29 ceilings come from the 5,000-cap tree: C3b refits them on 6,000.
-- **Pacing.** A10 and A11 decide whether the map is static or saturated; C2 tunes them on real graphs before C3 freezes a digest.
-- **The hold** is new SimHost code. A bug would make outcomes depend on pacing; the paced-equals-unpaced test with holds guards it.
-- **Back-fill origin** is derived from a float sum; C3 asserts it against an anchored run.
-- **Frame bytes** reach about 150 KB at 2,000 lights; fall back to sending on stamp change.
-- **Under-ice minds** rise to a third by 90 min [m], so many INWARD civs will show dim glows rather than tints.
-- **An ask slows the whole universe** while the camera may be elsewhere, so the ask panel must appear at once.
-- **LB-117** owns the SurfaceState wiring that C6 needs.
+- **Census.** The census and the pattern rates are estimates; C2 must hit the 2.9 targets before C3 freezes a digest. C2m shows the owner the rhythm before any sim code.
+- **Breakaways** raise the civ count. A28 and A29 bound the count and the per-step cost; C3b's forced arm checks the split steps.
+- **The hold and the ceiling** are new SimHost code. The paced-equals-unpaced test covers both host paths.
+- **Old saves.** Back-fill gives every minds world a fresh RISING civ at the load year.
+- **Frame bytes** reach about 180 KB at 2,000 lights and 250 civs; fall back to sending on a stamp change.
+- **Dependencies.** LB-118 (the rate control, the `player` flag) and LB-117 (SurfaceState) gate C5 and C6.
 - **Stale.**
-  - The civ-clock doc's fine tier "1 yr, capped at about 20,000 yr per civ" is replaced by section 2.1.
-  - The colonies doc's per-body columns and `civs=1` switch are stale.
-  - LB-91 civ-8 (the wave over in a blink) is answered by waves, and civ-10 by C6.
+  - Revision 1's sections 1.5 and 2.3 (waves) and its Q2 to Q6.
+  - The civ-clock doc's rungs and focus rule (superseded [d]) and its "1 yr fine tier, about 20,000 yr per civ".
+  - The colonies doc's per-body columns and `civs=1`.
+  - LB-91 civ-8 is answered by patterns; civ-10 by C6.
   - CLAUDE.md gets RULES 12 in C3.
