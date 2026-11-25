@@ -39,6 +39,13 @@ export class ReturnPoint {
     }
   }
 
+  /* A wheel step out past the remembered view: the player is further out than the place Back would fly to, so it is stale. */
+  forgetIfBeyond(): void {
+    if (this.saved !== null && this.camera.zoom < this.saved.zoom) {
+      this.saved = null
+    }
+  }
+
   currentScale(): number {
     return this.client.latest?.scale ?? 1
   }

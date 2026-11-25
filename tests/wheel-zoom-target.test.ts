@@ -19,7 +19,7 @@ interface Rig {
   screenOfPlanet(): { x: number; y: number }
 }
 
-function rig(zoom: number, opts: { follow: boolean; followBody?: boolean; chosen?: CloseBody | null } = { follow: true }): Rig {
+function rig(zoom: number, opts: { follow: boolean; followBody?: boolean; chosen?: CloseBody | null; keep?: () => void } = { follow: true }): Rig {
   const camera = new Camera()
   camera.setView(426, 266)
   camera.zoom = zoom
@@ -66,7 +66,10 @@ function rig(zoom: number, opts: { follow: boolean; followBody?: boolean; chosen
     backOut: () => {},
     remember: () => {},
     busy: () => false,
-    keepZoomPoint: () => calls.push('keepZoomPoint'),
+    keepZoomPoint: () => {
+      calls.push('keepZoomPoint')
+      opts.keep?.()
+    },
   }
   const closeUp = new CloseUp({
     seed: 1,
@@ -240,5 +243,102 @@ describe('a follow blend that a zoom moved', () => {
     follow.keepOffset(camera, FOLLOW_TRANSFER_MS * 2)
     follow.follow('p1', 0, 0, camera, FOLLOW_TRANSFER_MS * 2 + 16, FOLLOW_TRANSFER_MS)
     expect(camera.x).toBe(0)
+  })
+})
+
+describe('the zoomed point stays where the wheel put it while the wheel turns', () => {
+  const FRAME_MS = 16
+  const LIMIT_PX = 2
+
+  function liveRig(zoom: number, opts: { starFirst?: boolean } = {}): { r: Rig; frame: (ms?: number) => { x: number; y: number }; tick: (factor: number) => void } {
+    const follow = new FollowCentre()
+    let t = 0
+    const r = rig(zoom, { follow: true, followBody: opts.starFirst !== true, keep: () => follow.keepOffset(r.camera, t) })
+    r.camera.maxZoom = 9000
+    const frame = (ms = FRAME_MS): { x: number; y: number } => {
+      t += ms
+      if (r.selection.followsBody) {
+        follow.follow('p2', r.planet.x, r.planet.y, r.camera, t, FOLLOW_TRANSFER_MS)
+      } else {
+        follow.follow('s7', STAR.x, STAR.y, r.camera, t, FOLLOW_TRANSFER_MS)
+      }
+      return r.screenOfPlanet()
+    }
+    frame(0)
+    frame(opts.starFirst === true ? 5000 : 120)
+    return { r, frame, tick: (factor) => r.closeUp.zoomBy(0, 0, factor, null) }
+  }
+
+  function walk(zoom: number, ins: number, outs: number, idleFrames: number): number {
+    const { r, frame, tick } = liveRig(zoom)
+    const home = r.screenOfPlanet()
+    let worst = 0
+    const note = (p: { x: number; y: number }): void => {
+      worst = Math.max(worst, Math.hypot(p.x - home.x, p.y - home.y))
+    }
+    for (let i = 0; i < ins; i++) {
+      tick(1.25)
+      note(r.screenOfPlanet())
+      for (let k = 0; k < 4; k++) {
+        note(frame())
+      }
+    }
+    for (let k = 0; k < idleFrames; k++) {
+      note(frame())
+    }
+    for (let i = 0; i < outs; i++) {
+      tick(0.8)
+      note(r.screenOfPlanet())
+      for (let k = 0; k < 4; k++) {
+        note(frame())
+      }
+    }
+    return worst
+  }
+
+  test('wheel in below Z0 and straight back out: the planet never leaves its screen point', () => {
+    expect(walk(Z0 * 0.4, 5, 5, 0)).toBeLessThan(LIMIT_PX)
+  })
+
+  test('wheel in across Z0 and straight back out across it', () => {
+    expect(walk(Z0 * 0.8, 6, 6, 0)).toBeLessThan(LIMIT_PX)
+  })
+
+  test('a followed star with the pointer far from it: every wheel step of the lock keeps the star where it was, the crossing back below Z0 included', () => {
+    const follow = new FollowCentre()
+    let t = 0
+    const r = rig(Z0 * 1.5, { follow: true, followBody: true, chosen: STAR_BODY, keep: () => follow.keepOffset(r.camera, t) })
+    r.camera.maxZoom = 9000
+    r.camera.x = STAR.x + 0.3
+    const starAt = (): { x: number; y: number } => ({ x: r.camera.worldToScreenX(STAR.x), y: r.camera.worldToScreenY(STAR.y) })
+    const frame = (): void => {
+      t += FRAME_MS
+      follow.follow('s7', STAR.x, STAR.y, r.camera, t, FOLLOW_TRANSFER_MS)
+    }
+    frame()
+    frame()
+    const home = starAt()
+    const worstAfter = (factor: number, ticks: number): number => {
+      let worst = 0
+      for (let i = 0; i < ticks; i++) {
+        r.closeUp.zoomBy(0, 0, factor, null)
+        for (let k = 0; k < 4; k++) {
+          const p = starAt()
+          worst = Math.max(worst, Math.hypot(p.x - home.x, p.y - home.y))
+          frame()
+        }
+      }
+      return worst
+    }
+    expect(worstAfter(1.25, 4)).toBeLessThan(LIMIT_PX)
+    let worstLocked = 0
+    for (let i = 0; i < 12 && r.selection.followsBody; i++) {
+      r.closeUp.zoomBy(0, 0, 0.8, null)
+      const p = starAt()
+      worstLocked = Math.max(worstLocked, Math.hypot(p.x - home.x, p.y - home.y))
+      frame()
+    }
+    expect(worstLocked).toBeLessThan(LIMIT_PX)
+    expect(r.selection.followsBody).toBe(false)
   })
 })

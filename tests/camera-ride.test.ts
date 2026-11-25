@@ -280,6 +280,21 @@ describe('what lets go of a ride', () => {
   })
 })
 
+describe('the return point of a wheel walk', () => {
+  test('a wheel step out past the view that was remembered forgets it, so Back has no stale stop to fly to', () => {
+    const r = rig()
+    r.camera.zoom = 400
+    r.cam.remember()
+    expect(r.cam.back.pose?.zoom).toBe(400)
+    r.camera.zoom = 500
+    r.cam.keepZoomPoint()
+    expect(r.cam.back.pose).not.toBeNull()
+    r.camera.zoom = 320
+    r.cam.keepZoomPoint()
+    expect(r.cam.back.pose).toBeNull()
+  })
+})
+
 describe('the ride marker', () => {
   test('is four dim corner brackets around the target and nothing on it', () => {
     const camera = new Camera()
