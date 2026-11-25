@@ -219,8 +219,8 @@ describe('one hole look from a dot to the close-up', () => {
 })
 
 const HOLE_LADDER_PIN: Record<string, string> = {
-  flow: '26a6db51,f191ec60,51044724,415c1fe3,a486756e,64af6458,d1f3ad91,f2390040,2608961e,c69c17d0',
-  hot: '92a4cfd4,70b7e680,32b50755,e69d80fe,b131b279,d213c974,cb52ae95,a0e05a4f,47c2ee97,93106d50',
-  jet: '92a4cfd4,70b7e680,32b50755,e6304ef6,bca1fe2a,216b06a8,d7c3ee71,f97d4d86,2206aa74,57d8fb3',
+  flow: '26a6db51,f191ec60,51044724,b7175daa,b90e8bf2,79df9d49,71ab51d3,7e44d9d6,f9428728,80319c0a',
+  hot: '92a4cfd4,70b7e680,32b50755,280ff488,f252cb8f,85eeaaaf,1c55b340,dc277a0,492a3cb6,70e7237a',
+  jet: '92a4cfd4,70b7e680,32b50755,91b8d836,d9d9797c,a9a2344b,b9769dff,446f7bb1,2a9ff432,6c90c064',
   quiet: '26a6db51,f191ec60,51044724,730d2613,bd9ee170,de8fe0bf,fbb22d2f,4aa94be4,2278b50c,33087c7d',
 }

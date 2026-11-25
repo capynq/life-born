@@ -2,7 +2,7 @@ import { B_CRIT, R_DISC_OUT, R_ISCO, discCrossing, discFlux, discView, orbitTabl
 
 /* Per shadow size, a pixel-exact table of the disc image in the canonical view: spin axis up, observer above the disc.
    Cell (i, j) is the pixel whose centre sits at offset (x0 + i + 0.5, y0 + j + 0.5) from the hole centre, y down. Only
-   the first crossing that lands on the opaque disc is kept. Pixels on an image edge or near the photon ring are
+   the first crossing that lands on the disc is kept; at the thin rim (discOpacity) a Bayer threshold per sample (mirror-symmetric in x) lets the ray pass on to a later crossing instead. Pixels on an image edge or near the photon ring are
    supersampled, so cover is the disc's share of the pixel and logP / logM the log10 of the mean F(r) g^4 over the
    covered part, for each sense of rotation. */
 
@@ -197,7 +197,7 @@ export class HoleTableBuild {
         const oy = fine === 1 ? 0 : (q + 0.5) / fine - 0.5
         for (let p = 0; p < fine; p++) {
           const ox = fine === 1 ? 0 : (p + 0.5) / fine - 0.5
-          if (discCrossing(this.orbits, this.view, (dx + ox) / scale, -(dy + oy) / scale, hit)) {
+          if (discCrossing(this.orbits, this.view, (dx + ox) / scale, -(dy + oy) / scale, hit, Math.floor(Math.abs(dx + ox) * fine), j * fine + q)) {
             addHit(acc, hit, ox * ox + oy * oy)
           }
         }

@@ -1,3 +1,5 @@
+import { BAYER4 } from './dither'
+
 /* Schwarzschild photon orbits in units G = c = M = 1: u = 1/r obeys u'' = 3u^2 - u in the orbit angle phi, measured from the
    observer direction, with u(0) = 0 and u'(0) = 1/b. One table of u(phi) per impact parameter b, built once, serves every
    close-up size. The b grid is log-refined on both sides of b_crit = 3 sqrt 3 and never interpolated across it. */
@@ -189,8 +191,8 @@ export function discView(inclination: number, rIn = R_ISCO, rOut = R_DISC_OUT): 
 /* (a, beta) is the screen offset in M, a to the right, beta up, the disc axis projected up. The ray's orbit plane holds the
    observer direction o = (0, -sin i, cos i) and e = (a x + beta y_s) / b with y_s = (0, cos i, sin i); it meets the disc
    plane at phi_n = phi_0 + n pi with tan phi_0 = -cos i / (sin psi sin i). The emitter's L_z is -a sin i, so
-   g = sqrt(1 - 3/r) / (1 + sense Omega a sin i), and doppler holds Omega a sin i. */
-export function discCrossing(t: OrbitTable, v: DiscView, a: number, beta: number, out: DiscHit): boolean {
+   g = sqrt(1 - 3/r) / (1 + sense Omega a sin i), and doppler holds Omega a sin i. Without a sample position (sx, sy), the first crossing inside the disc is met; with one, the rim lets the ray pass by the Bayer threshold at that position. */
+export function discCrossing(t: OrbitTable, v: DiscView, a: number, beta: number, out: DiscHit, sx = -1, sy = 0): boolean {
   const b = Math.hypot(a, beta)
   if (b < 1e-9 || b > R_DISC_OUT + 2.5) {
     return false
@@ -200,23 +202,41 @@ export function discCrossing(t: OrbitTable, v: DiscView, a: number, beta: number
   const k = bracket(t, b)
   const wb = weightOf(t, k, b)
   const phi0 = Math.atan2(v.cosI, -sinPsi * v.sinI)
+  let pick = -1
+  let pickU = 0
   for (let n = 0; n < 3; n++) {
-    const phi = phi0 + n * Math.PI
-    const u = uAt(t, k, wb, phi)
+    const u = uAt(t, k, wb, phi0 + n * Math.PI)
     if (u >= v.uOut && u <= v.uIn) {
-      const sp = Math.sin(phi)
-      const cp = Math.cos(phi)
-      out.order = n
-      out.r = 1 / u
-      out.azimuth = Math.atan2(-cp * v.sinI + sp * sinPsi * v.cosI, sp * cosPsi)
-      out.doppler = u * Math.sqrt(u) * a * v.sinI
-      return true
+      if (u >= U_TAPER || sx < 0 || BAYER4[(sy & 3) * 4 + (sx & 3)] < discOpacity(1 / u)) {
+        pick = n
+        pickU = u
+        break
+      }
+      if (pick < 0) {
+        pick = n
+        pickU = u
+      }
     }
     if (u >= U_FILL_IN || u <= U_FILL_OUT) {
-      return false
+      break
     }
   }
-  return false
+  if (pick < 0) {
+    return false
+  }
+  const phi = phi0 + pick * Math.PI
+  const sp = Math.sin(phi)
+  const cp = Math.cos(phi)
+  out.order = pick
+  out.r = 1 / pickU
+  out.azimuth = Math.atan2(-cp * v.sinI + sp * sinPsi * v.cosI, sp * cosPsi)
+  out.doppler = pickU * Math.sqrt(pickU) * a * v.sinI
+  return true
+}
+
+/* The rim of the disc thins out: a ray meets the disc at radius r with probability discOpacity(r), decided by a Bayer threshold at the sample position, and otherwise passes through to its next crossing; with no later crossing it keeps the rim, which is then seen against the sky. */
+export function discOpacity(r: number): number {
+  return r <= R_TAPER ? 1 : Math.max(0, (R_DISC_OUT - r) / (R_DISC_OUT - R_TAPER))
 }
 
 export function redshift(r: number, doppler: number, sense: number): number {
@@ -236,8 +256,10 @@ function pageThorne(r: number): number {
 
 let fluxPeak = 0
 
-/* Page-Thorne flux over its peak, faded smoothly to zero from R_TAPER to the rim, so the disc has no hard outer edge. */
-export const R_TAPER = 14
+/* Page-Thorne flux over its peak, times a taper whose log10 falls by TAPER_DROP decades at the rim along w^1.5 (w: 0 at R_TAPER, 1 at the rim). The earlier smoothstep taper fell without limit in log10 at the last annulus, which read as a hard straight edge on the near rim of a tilted disc. */
+export const R_TAPER = 18
+const U_TAPER = 1 / R_TAPER
+export const TAPER_DROP = 2.4
 
 export function discFlux(r: number): number {
   if (fluxPeak === 0) {
@@ -245,7 +267,9 @@ export function discFlux(r: number): number {
       fluxPeak = Math.max(fluxPeak, pageThorne(q))
     }
   }
-  const w = r <= R_TAPER ? 0 : Math.min(1, (r - R_TAPER) / (R_DISC_OUT - R_TAPER))
-  const keep = 1 - w * w * (3 - 2 * w)
-  return (pageThorne(r) / fluxPeak) * keep
+  if (r <= R_TAPER) {
+    return pageThorne(r) / fluxPeak
+  }
+  const w = Math.min(1, (r - R_TAPER) / (R_DISC_OUT - R_TAPER))
+  return (pageThorne(r) / fluxPeak) * Math.exp(-TAPER_DROP * Math.LN10 * w * Math.sqrt(w))
 }
