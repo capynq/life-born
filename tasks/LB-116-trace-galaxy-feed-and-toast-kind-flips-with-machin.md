@@ -2,14 +2,14 @@
 id: LB-116
 title: Trace: galaxy feed and toast kind flips with machine load
 kind: bug
-status: doing
+status: done
 priority: P2
 size: S
 area: [tools, galaxies]
 depends: []
-owner: claude
+owner:
 created: 2026-11-25
-done:
+done: 2026-11-26 c1537c0
 ---
 ## Why
 
@@ -20,3 +20,4 @@ scripts/trace.ts is the gate for pure page moves (a pure move must give byte-ide
 Five back-to-back trace runs on one tree, under normal load, give byte-identical JSON: either the trace records these two steps in a load-free form (for example the set of galaxy event kinds over the leg, sorted, or a wait until the first galaxy event settles), or the tracker gets a deterministic test mode the trace uses. No change to the game.
 
 ## Notes
+- 2026-11-26 Fixed in scripts/traceLib.ts (one pattern). Caveat: if load ever lands a second galaxy event before the sim-900 pause the kinds could differ again; none in six runs.
