@@ -127,12 +127,14 @@ export class ViewGlide {
   private kickX = 0
   private kickY = 0
   private speedNow = 0
-  private relVx = 0
-  private relVy = 0
-  private relX = 0
-  private relY = 0
+  private worldVx = 0
+  private worldVy = 0
+  private lastX = 0
+  private lastY = 0
   private lastMs = 0
-  private hasRel = false
+  private hasLast = false
+  private entryMs = 0
+  private anchorStart: Point2 | null = null
   private s = 0
   private readonly at = { f: 0, w: 1 }
 
@@ -159,19 +161,21 @@ export class ViewGlide {
   start(from: ViewPose, nowMs: number, anchor: Point2 | null = null): void {
     const live = this.running && this.path !== null
     this.entrySpeed = live ? this.speedNow : 0
-    this.entryVx = live ? this.relVx : 0
-    this.entryVy = live ? this.relVy : 0
+    this.entryVx = live ? this.worldVx : 0
+    this.entryVy = live ? this.worldVy : 0
+    this.entryMs = live ? this.lastMs : nowMs
     this.lead = 0
     this.kickX = 0
     this.kickY = 0
     this.speedNow = 0
-    this.relVx = 0
-    this.relVy = 0
-    this.hasRel = false
+    this.worldVx = 0
+    this.worldVy = 0
+    this.hasLast = false
     this.from = { x: from.x, y: from.y, zoom: from.zoom }
     this.offset = anchor === null ? null : { x: from.x - anchor.x, y: from.y - anchor.y }
     this.origin = { x: from.x, y: from.y }
     this.anchorAt = anchor === null ? null : { x: anchor.x, y: anchor.y }
+    this.anchorStart = this.anchorAt
     this.goalAt = null
     this.path = null
     this.spanMs = GLIDE_MS
@@ -201,7 +205,7 @@ export class ViewGlide {
       const viewMin = Math.max(env.viewMin, 1e-9)
       this.path = zoomPath(viewMin / this.from.zoom, viewMin / goal.zoom, Math.hypot(g.x - p0.x, g.y - p0.y))
       this.spanMs = flightMs(this.path.S)
-      this.leave(g, p0)
+      this.leave(g, p0, nowMs)
     }
     const t = (nowMs - this.startMs) / this.spanMs
     if (t >= 1) {
@@ -217,18 +221,24 @@ export class ViewGlide {
     const swing = this.spanMs * t * (1 - t) * (1 - t)
     const x = p0.x + (g.x - p0.x) * this.at.f + this.kickX * swing
     const y = p0.y + (g.y - p0.y) * this.at.f + this.kickY * swing
-    this.trackVelocity(nowMs, x - p0.x, y - p0.y)
+    this.trackVelocity(nowMs, x, y)
     return { x, y, zoom: Math.max(env.minZoom, zoom) }
   }
 
   /* A press that redirects a flight in motion keeps the speed and heading the camera already has, then eases into the
      new path, instead of snapping to a fixed start speed. The kick is the world velocity the new path lacks at its
-     start; it fades out by the arrival. */
-  private leave(g: Point2, p0: Point2): void {
+     start, taken in the frame of the body the new flight rides (its anchor's motion since the last step of the old
+     flight); it fades out by the arrival. */
+  private leave(g: Point2, p0: Point2, nowMs: number): void {
     const path = this.path
     if (path === null) {
       return
     }
+    const dt = nowMs - this.entryMs
+    const was = this.anchorStart
+    const now = this.anchorAt
+    const frameVx = was !== null && now !== null && dt > 0 ? (now.x - was.x) / dt : 0
+    const frameVy = was !== null && now !== null && dt > 0 ? (now.y - was.y) / dt : 0
     const need = path.S > 0 ? (this.entrySpeed * this.spanMs) / path.S : 0
     if (need > LEAD_MAX) {
       this.spanMs = (LEAD_MAX * path.S) / this.entrySpeed
@@ -239,20 +249,20 @@ export class ViewGlide {
     }
     const probe = 1e-3
     zoomPathAt(path, path.S * glideProgress(probe, this.lead), this.at)
-    this.kickX = this.entryVx - ((g.x - p0.x) * this.at.f) / (probe * this.spanMs)
-    this.kickY = this.entryVy - ((g.y - p0.y) * this.at.f) / (probe * this.spanMs)
+    this.kickX = this.entryVx - frameVx - ((g.x - p0.x) * this.at.f) / (probe * this.spanMs)
+    this.kickY = this.entryVy - frameVy - ((g.y - p0.y) * this.at.f) / (probe * this.spanMs)
   }
 
-  private trackVelocity(nowMs: number, relX: number, relY: number): void {
-    if (this.hasRel && nowMs > this.lastMs) {
+  private trackVelocity(nowMs: number, x: number, y: number): void {
+    if (this.hasLast && nowMs > this.lastMs) {
       const dt = nowMs - this.lastMs
-      this.relVx = (relX - this.relX) / dt
-      this.relVy = (relY - this.relY) / dt
+      this.worldVx = (x - this.lastX) / dt
+      this.worldVy = (y - this.lastY) / dt
     }
-    this.relX = relX
-    this.relY = relY
+    this.lastX = x
+    this.lastY = y
     this.lastMs = nowMs
-    this.hasRel = true
+    this.hasLast = true
   }
 
   /* The path is frozen at launch; if the two ends drift apart while flying, widen the view by the same ratio so the

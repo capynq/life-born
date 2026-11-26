@@ -330,14 +330,22 @@ export class CameraControl implements FlightLink {
   }
 
   /* Every camera jump is one flight: the start view rides the body it was on, the goal is re-resolved each frame,
-     and the camera adopts the follow on arrival so nothing re-blends afterwards. */
+     and the camera adopts the follow on arrival so nothing re-blends afterwards. A redirect, a flight started while
+     another is in the air, rides its new target from the start, and the glide carries the camera's speed into that frame. */
   startFlight(next: FlightJob): void {
-    const { camera, intake, close } = this.d
+    const { camera, close } = this.d
     close.cancelGlide()
     this.ride.end()
-    const anchored = next.from !== null && intake.drawn !== null && this.focus.resolve(next.from, intake.drawn.pick, intake.drawn.systemTime, this.flyAnchor)
-    this.current = { ...next, from: anchored ? next.from : null }
+    const redirect = this.glide.active && this.current !== null && this.drawnAt(next.to)
+    const from = redirect ? next.to : next.from
+    const anchored = redirect || (from !== null && this.drawnAt(from))
+    this.current = { ...next, from: anchored ? from : null }
     this.glide.start(camera.pose(), this.d.now(), anchored ? { x: this.flyAnchor.x, y: this.flyAnchor.y } : null)
+  }
+
+  private drawnAt(f: Focus, out: Point2 = this.flyAnchor): boolean {
+    const drawn = this.d.intake.drawn
+    return drawn !== null && this.focus.resolve(f, drawn.pick, drawn.systemTime, out)
   }
 
   arrive(done: FlightJob): void {
@@ -378,7 +386,7 @@ export class CameraControl implements FlightLink {
   }
 
   userCancel(): void {
-    const { camera, intake, selector } = this.d
+    const { camera, selector } = this.d
     const flying = this.current
     this.cancelMotion()
     if (flying === null) {
@@ -388,7 +396,7 @@ export class CameraControl implements FlightLink {
     if (target === null) {
       return
     }
-    if (intake.drawn === null || !this.focus.resolve(target, intake.drawn.pick, intake.drawn.systemTime, this.flyGoal) || this.size.offScreenAt(this.flyGoal.x, this.flyGoal.y)) {
+    if (!this.drawnAt(target, this.flyGoal) || this.size.offScreenAt(this.flyGoal.x, this.flyGoal.y)) {
       selector.stopFollowing('flight-cancel')
       return
     }
@@ -477,11 +485,11 @@ export class CameraControl implements FlightLink {
 
   /* A place is only for what is gone: given a thing that is still there, the flight rides it instead. */
   flyPlace(x: number, y: number, reason: string, time: number | undefined, zoom: number, alive?: Focus): void {
-    const { intake, selector } = this.d
+    const { selector } = this.d
     const from = this.attachedNow()
     selector.clear(reason)
     this.back.rememberOnce()
-    const there = alive !== undefined && intake.drawn !== null && this.focus.resolve(alive, intake.drawn.pick, intake.drawn.systemTime, this.flyGoal)
+    const there = alive !== undefined && this.drawnAt(alive, this.flyGoal)
     if (alive !== undefined && there) {
       this.startFlight({ from, to: alive, zoom, arrive: 'ride', swap: null })
       return
