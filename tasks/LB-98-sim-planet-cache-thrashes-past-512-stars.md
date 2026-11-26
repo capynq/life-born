@@ -2,12 +2,12 @@
 id: LB-98
 title: Sim planet cache thrashes past 512 stars
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [sim, planets, perf]
 depends: []
-owner:
+owner: claude
 created: 2026-11-22
 done:
 ---

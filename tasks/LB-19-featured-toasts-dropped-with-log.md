@@ -2,12 +2,12 @@
 id: LB-19
 title: Featured toasts are dropped while the event log is open
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [ui, feed]
 depends: [LB-1]
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

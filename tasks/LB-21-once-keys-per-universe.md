@@ -2,12 +2,12 @@
 id: LB-21
 title: Once-keys for firsts are global per browser, not per universe
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [feed, saves]
 depends: [LB-4]
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

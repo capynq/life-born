@@ -2,12 +2,12 @@
 id: LB-14
 title: Galaxy card heart percentage falls back to another denominator
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [galaxies, ui]
 depends: [LB-6]
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

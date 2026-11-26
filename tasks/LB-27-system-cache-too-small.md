@@ -2,12 +2,12 @@
 id: LB-27
 title: Planet system cache (512 entries) is too small for live stars
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [perf, planets]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

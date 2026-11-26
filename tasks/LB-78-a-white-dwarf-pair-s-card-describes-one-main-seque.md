@@ -2,12 +2,12 @@
 id: LB-78
 title: A white dwarf pair's card describes one main-sequence star
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [ui]
 depends: []
-owner:
+owner: claude
 created: 2026-11-22
 done:
 ---

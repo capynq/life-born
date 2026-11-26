@@ -2,12 +2,12 @@
 id: LB-8
 title: Tier-1 powers: deliver a comet, shield from impacts, nudge climate
 kind: task
-status: next
+status: doing
 priority: P1
 size: M
 area: [powers, ui]
 depends: [LB-7]
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

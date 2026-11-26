@@ -2,12 +2,12 @@
 id: LB-15
 title: selectBody with follow does not set followsBody after a galaxy
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [camera, selection]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---
