@@ -9,8 +9,9 @@ import type { BookChange, StoryKind } from '../names/book'
 import { TOAST_RATE_MS } from './galaxyToasts'
 import type { FocusTarget } from './feedTypes'
 import { noSubject } from './feedTypes'
-import { firstToast, keptToast } from './toastKeep'
+import { firstToast, keptToast, savedToast } from './toastKeep'
 import { MessagePacer, type Cancel } from './messagePacer'
+import { OnceKeys, planetOnceKey } from './onceKeys'
 
 export { GalaxyFirstToasts, GalaxyToasts, TOAST_RATE_MS } from './galaxyToasts'
 
@@ -65,19 +66,24 @@ export interface HoleNames {
 
 export const MERGE_HOLE_RATE_MS = 60000
 
+/* `onces` is the list of galaxy and planet firsts told (OnceKeys); a save written before it was kept has none. */
 export interface ToastPolicyState {
   announced: string[]
+  onces?: string[]
 }
 
 export class ToastPolicy {
   private readonly announced = new Set<string>()
   private readonly lastShown = new Map<string, number>()
 
+  constructor(private readonly onces = new OnceKeys()) {}
+
   exportState(): ToastPolicyState {
-    return { announced: [...this.announced] }
+    return { announced: [...this.announced], onces: this.onces.list() }
   }
 
   importState(state: ToastPolicyState): void {
+    this.onces.load(state.onces)
     this.announced.clear()
     for (const key of state.announced) {
       this.announced.add(key)
@@ -201,7 +207,6 @@ interface PlanetToast {
   at: 'systemAt' | 'habitableAt' | 'lavaAt'
 }
 
-const PLANET_TOAST_PREFIX = 'lifeborn.planetToast.'
 const PLANET_TOASTS: readonly PlanetToast[] = [
   { id: 'system', visible: 'systemVisible', key: 'planetarySystem', at: 'systemAt' },
   { id: 'habitable', visible: 'habitableVisible', key: 'temperateHabitable', at: 'habitableAt' },
@@ -211,7 +216,7 @@ const PLANET_TOASTS: readonly PlanetToast[] = [
 export class PlanetToasts {
   private readonly queue: { toast: PlanetToast; at: PlanetAnchor | undefined }[] = []
 
-  constructor(private readonly store: KeyValueStorage) {}
+  constructor(private readonly onces: OnceKeys) {}
 
   observe(o: PlanetObservation, time = 0): Message[] {
     for (const toast of PLANET_TOASTS) {
@@ -226,14 +231,14 @@ export class PlanetToasts {
     if (next === undefined) {
       return []
     }
-    this.store.set(PLANET_TOAST_PREFIX + next.toast.id, 'shown')
+    this.onces.add(planetOnceKey(next.toast.id))
     const at = next.at
     const message = say(next.toast.key)
     return [at === undefined ? message : { ...message, where: { subject: { kind: 'star', id: at.starId }, x: at.x, y: at.y, time } }]
   }
 
   private announced(toast: PlanetToast): boolean {
-    return this.store.get(PLANET_TOAST_PREFIX + toast.id) !== null
+    return this.onces.has(planetOnceKey(toast.id))
   }
 }
 
@@ -288,10 +293,20 @@ export interface ToastTiming {
   later?: (run: () => void, ms: number) => Cancel
 }
 
-/* Two firsts that land in one frame show a few seconds apart; saved-body toasts show at once, but wait with the firsts while a gate holds them back. */
-export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean, focus?: (target: FocusTarget) => void, timing: ToastTiming = {}, gate?: ToastGate): ToastSink {
+export const PANEL_HELD_LIMIT = 5
+
+/* Two firsts that land in one frame show a few seconds apart; saved-body toasts show at once, but wait with the firsts while a gate holds them back. While `logOpen` is true nothing shows (quiet mode). While `panelOpen` is true (the Story log, which carries a row of its own) a first or a saved-body toast is kept, a few, newest, and shows when the panel closes; any other toast is only logged. */
+export function observedToasts(display: ToastDisplay, observe: (message: Message) => void, logOpen: () => boolean, focus?: (target: FocusTarget) => void, timing: ToastTiming = {}, gate?: ToastGate, panelOpen: () => boolean = () => false): ToastSink {
   const pacer = new ToastPacer()
   const clicks = new Map<Message, (() => void) | undefined>()
+  let behindPanel: HeldToast[] = []
+  const holdBehindPanel = (held: HeldToast): void => {
+    behindPanel.push(held)
+    if (behindPanel.length > PANEL_HELD_LIMIT) {
+      const droppable = behindPanel.findIndex((h) => !savedToast(h.message))
+      behindPanel.splice(droppable < 0 ? 0 : droppable, 1)
+    }
+  }
   const show = (messages: readonly Message[], onClick?: () => void): void => {
     if (onClick === undefined && focus !== undefined && messages.some((message) => message.where !== undefined)) {
       for (const message of messages) {
@@ -307,7 +322,12 @@ export function observedToasts(display: ToastDisplay, observe: (message: Message
       for (const message of out) {
         const onClick = clicks.get(message)
         clicks.delete(message)
-        if (!logOpen()) {
+        if (logOpen()) {
+          continue
+        }
+        if (panelOpen()) {
+          holdBehindPanel({ message, onClick })
+        } else {
           show([message], onClick)
         }
       }
@@ -333,18 +353,37 @@ export function observedToasts(display: ToastDisplay, observe: (message: Message
       gap.push([message])
     }
   }
+  const releaseBehindPanel = (): void => {
+    if (logOpen()) {
+      behindPanel = []
+    } else if (!panelOpen() && behindPanel.length > 0) {
+      const released = behindPanel
+      behindPanel = []
+      for (const held of released) {
+        present([held.message], held.onClick)
+      }
+    }
+  }
   return {
     push(messages, onClick) {
       for (const message of messages) {
         observe(message)
       }
+      releaseBehindPanel()
       if (logOpen()) {
+        return
+      }
+      if (panelOpen()) {
+        for (const message of messages.filter(keptToast)) {
+          holdBehindPanel({ message, onClick })
+        }
         return
       }
       present(messages, onClick)
     },
     releaseHeld() {
-      if (gate === undefined || logOpen()) {
+      releaseBehindPanel()
+      if (gate === undefined || logOpen() || panelOpen()) {
         return
       }
       for (const held of gate.take()) {

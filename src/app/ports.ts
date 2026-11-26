@@ -69,7 +69,7 @@ export interface SelectionPort {
   selectGalaxy(uid: number): void
   dropPlanet(): void
   followLargestGalaxy(): void
-  toggleFollow(): void
+  setFollowing(on: boolean): void
 }
 
 export interface SpeedPort {

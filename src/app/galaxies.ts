@@ -16,7 +16,7 @@ import { galaxyRowsOf, type GalaxyRow } from '../features/galaxyRecords/frame'
 import { HOLE_STATE } from '../features/smbh'
 import type { CosmicClock } from '../ui/timeScale'
 import { galaxyHistory, type GalaxyHistory, type HaloFacts } from '../ui/describe'
-import type { KeyValueStorage } from '../ui/onboarding'
+import type { OnceKeys } from '../ui/onceKeys'
 import { GalaxyFirstToasts, GalaxyToasts } from '../ui/galaxyToasts'
 import type { FocusTarget } from '../ui/feedTypes'
 import { GalaxySpots, type FirstGalaxy, type GalaxyPing } from './galaxySpots'
@@ -46,8 +46,7 @@ export interface GalaxyTrack {
 export interface GalaxyWatchDeps {
   seed: number
   ui: HTMLElement
-  storage: KeyValueStorage
-  universe: string
+  onces: OnceKeys
   haloPairs: HaloPairsState | undefined
   heartTitles: HeartTitlesState | undefined
   port: GalaxyWatchPort
@@ -93,8 +92,8 @@ export class GalaxyWatch {
     this.measure = new LiveMeasure(deps.seed)
     this.haloPairs = new HaloPairs(deps.haloPairs)
     this.heartTitles = new HeartTitles(deps.heartTitles)
-    this.toasts = new GalaxyToasts(deps.storage, deps.universe)
-    this.firsts = new GalaxyFirstToasts(deps.storage, deps.universe)
+    this.toasts = new GalaxyToasts(deps.onces)
+    this.firsts = new GalaxyFirstToasts(deps.onces)
   }
 
   habitableSlotsOf = (starId: number): readonly number[] => this.measure.habitableSlotsOf(starId)
@@ -323,7 +322,7 @@ export class GalaxyWatch {
     return row === undefined ? undefined : { mass: row.mass, stellarMass: row.stellarMass }
   }
 
-  holeFacts(galaxy: Galaxy, live: LiveGalaxy): CentralHoleFacts | undefined {
+  holeFacts(galaxy: Galaxy, live: Pick<LiveGalaxy, 'stellarMass'>): CentralHoleFacts | undefined {
     const frame = this.deps.port.latest()
     if (!frame) {
       return undefined

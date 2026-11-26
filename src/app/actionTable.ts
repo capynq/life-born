@@ -16,7 +16,6 @@ import type { SettingsPanel } from '../ui/settings'
 import type { SpeedControl } from '../ui/speed'
 import type { Toasts } from '../ui/toasts'
 import type { PlanetToasts, ToastSink } from '../ui/toastPolicy'
-import type { GalaxyWatch } from './galaxies'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
 import type { EndedStar } from './endedStar'
@@ -38,7 +37,6 @@ export interface ActionDeps {
   closeUp: CloseUp
   selector: SelectionControl
   ended: Pick<EndedStar, 'active' | 'dismiss'>
-  galaxyWatch: GalaxyWatch
   settingsUi: Pick<SettingsUi, 'clouds' | 'setClouds'>
   settingsPanel: Pick<SettingsPanel, 'toggleHidden' | 'setHidden' | 'isOpen' | 'uiHidden'>
   overlayPrefs: OverlayPrefs
@@ -59,7 +57,7 @@ export interface ActionDeps {
 
 /* One entry per action. The record type makes a missing action a compile error. */
 export function buildActions(d: ActionDeps): Record<Action, () => void> {
-  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, ended, galaxyWatch, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, help, codex, savedBook, galaxyList, now, devLog } = d
+  const { speed, syncSpeed, onboarding, milestones, flags, hud, camera, cam, closeUp, selector, ended, settingsUi, settingsPanel, overlayPrefs, overlayToasts, toasts, toastDisplay, nextWorld, floating, feed, help, codex, savedBook, galaxyList, now, devLog } = d
   const pressCodex = (tab: CodexTab): void => {
     if (codex.isOpen) {
       codex.press(tab)
@@ -175,11 +173,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       if (ended.active) {
         return
       }
-      if (galaxyWatch.sel !== null) {
-        galaxyWatch.sel.following = !galaxyWatch.sel.following
-      } else {
-        selector.model.toggleFollow(selector.bodyOfSelection() !== null)
-      }
+      selector.toggleFollow()
     },
     deselect: () => {
       switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {

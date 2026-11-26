@@ -28,9 +28,7 @@ export function restoreParts(plan: BootPlan, p: ResumedPages): void {
   if (page.milestones !== undefined) {
     p.milestones.importState(page.milestones)
   }
-  if (page.toasts !== undefined) {
-    p.toastPolicy.importState(page.toasts)
-  }
+  p.toastPolicy.importState(page.toasts ?? { announced: [] })
   if (page.rogueCauses !== undefined) {
     p.rogueCauses.importState(page.rogueCauses)
   }

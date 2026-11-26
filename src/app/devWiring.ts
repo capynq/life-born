@@ -104,12 +104,10 @@ export function wireDevHooks(w: DevWiring): void {
         const largest = [...galaxies.list].sort((a, b) => b.count - a.count)[0]
         if (largest !== undefined) {
           selector.selectGalaxy(largest.uid)
-          if (galaxyWatch.sel !== null) {
-            galaxyWatch.sel.following = true
-          }
+          selector.setFollowing(true)
         }
       },
-      toggleFollow: () => selection.toggleFollow(),
+      setFollowing: (on) => selector.setFollowing(on),
     },
     speed: {
       speed: () => speed.speed,
@@ -128,8 +126,7 @@ export function wireDevHooks(w: DevWiring): void {
     galaxy: (uid) => galaxies.find(uid),
     selectedGalaxyUid: () => (galaxyWatch.sel === null ? null : galaxyWatch.sel.uid),
     labelledGalaxyUids: () => new Set(galaxyWatch.labelList.map((label) => label.uid)),
-    haloRow: (uid) => galaxyWatch.haloRow(uid),
-    blackHoleMass: (id) => intake.blackHoleMassOf(id),
+    holeFacts: (galaxy) => galaxyWatch.holeFacts(galaxy, { stellarMass: galaxy.stellarMass }),
     drawTimes: () => loop.drawTimes(),
     drawn: () => intake.drawn,
     planetAnchor: markers.anchor,

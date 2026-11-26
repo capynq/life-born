@@ -14,18 +14,8 @@ import { Flag } from '../src/sim/bodies'
 import { galaxyDraft } from '../src/ui/feedDraft'
 import type { FeedWorld, FocusTarget } from '../src/ui/feedTypes'
 import { say, type Message } from '../src/ui/messages'
-import type { KeyValueStorage } from '../src/ui/onboarding'
+import { OnceKeys } from '../src/ui/onceKeys'
 
-function memoryStore(): KeyValueStorage & { data: Map<string, string> } {
-  const data = new Map<string, string>()
-  return {
-    data,
-    get: (key) => data.get(key) ?? null,
-    set: (key, value) => {
-      data.set(key, value)
-    },
-  }
-}
 
 function sourceOf(n: number): GalaxySource {
   return {
@@ -82,9 +72,8 @@ describe('announcement gate', () => {
 
 describe('galaxy toast keys', () => {
   test('once-keys are per universe, so a second universe in the same browser still toasts', () => {
-    const store = memoryStore()
-    const a = new GalaxyToasts(store, 'seed7|a')
-    const b = new GalaxyToasts(store, 'seed9|b')
+    const a = new GalaxyToasts(new OnceKeys())
+    const b = new GalaxyToasts(new OnceKeys())
     const formed: GalaxyEvent = { type: 'formed', name: 'Velor' }
     expect(a.observe([formed], 0)).toEqual([{ ...say('galaxyForms', 'Velor'), featured: true }])
     expect(a.observe([formed], 10000)).toEqual([])
@@ -92,8 +81,8 @@ describe('galaxy toast keys', () => {
   })
 
   test('a skipped first waits and keeps its own galaxy name', () => {
-    const store = memoryStore()
-    const firsts = new GalaxyFirstToasts(store, 'u')
+    const onces = new OnceKeys()
+    const firsts = new GalaxyFirstToasts(onces)
     const merge = (uid: number, name: string): ChronicleEntry => ({ kind: 'merge', time: 0, uid, name, absorbed: 'Other', absorbedUid: undefined })
     const core: ChronicleEntry = { kind: 'type', time: 0, uid: 9, name: 'Quasa', from: 'IRREGULAR', to: 'DISC' }
     expect(firsts.observe([merge(1, 'Alpha')], 0)).toEqual([say('firstMerger', 'Alpha', 'Other')])
@@ -101,14 +90,13 @@ describe('galaxy toast keys', () => {
     expect(firsts.observe([merge(2, 'Beta')], 2000)).toEqual([])
     expect(firsts.observe([], 5000)).toEqual([say('firstDisc', 'Quasa')])
     expect(firsts.observe([merge(3, 'Gamma')], 6000)).toEqual([])
-    expect(new GalaxyFirstToasts(store, 'u').observe([merge(4, 'Delta')], 9000)).toEqual([])
+    expect(new GalaxyFirstToasts(onces).observe([merge(4, 'Delta')], 9000)).toEqual([])
   })
 
   test('a first toast in a second universe is not blocked by the first universe', () => {
-    const store = memoryStore()
     const merge: ChronicleEntry = { kind: 'merge', time: 0, uid: 1, name: 'Alpha', absorbed: 'Other', absorbedUid: undefined }
-    expect(new GalaxyFirstToasts(store, 'a').observe([merge], 0)).toHaveLength(1)
-    expect(new GalaxyFirstToasts(store, 'b').observe([merge], 0)).toHaveLength(1)
+    expect(new GalaxyFirstToasts(new OnceKeys()).observe([merge], 0)).toHaveLength(1)
+    expect(new GalaxyFirstToasts(new OnceKeys()).observe([merge], 0)).toHaveLength(1)
   })
 })
 
@@ -253,7 +241,7 @@ describe('subjects for subject-less rows', () => {
   })
 
   test('a planetary system or lava toast names the system that tripped its own flag', () => {
-    const toasts = new PlanetToasts(memoryStore())
+    const toasts = new PlanetToasts(new OnceKeys())
     const system = { starId: 5, x: 7, y: 8 }
     const first = toasts.observe({ systemVisible: true, habitableVisible: false, lavaVisible: false, systemAt: system }, 9)
     expect(first).toEqual([{ ...say('planetarySystem'), where: { subject: { kind: 'star', id: 5 }, x: 7, y: 8, time: 9 } }])
@@ -262,7 +250,7 @@ describe('subjects for subject-less rows', () => {
   })
 
   test('a lava toast whose system was never identified stays subject-less', () => {
-    const toasts = new PlanetToasts(memoryStore())
+    const toasts = new PlanetToasts(new OnceKeys())
     expect(toasts.observe({ systemVisible: false, habitableVisible: false, lavaVisible: true }, 3)).toEqual([say('lavaWorld')])
   })
 })
@@ -284,7 +272,7 @@ describe('first galaxies in one run', () => {
   })
 
   test('a batch toast names the oldest and says how many more, in one message', () => {
-    const toasts = new GalaxyToasts(memoryStore(), 'u')
+    const toasts = new GalaxyToasts(new OnceKeys())
     const events: GalaxyEvent[] = [
       { type: 'formed', name: 'Velor', batch: 3 },
       { type: 'formed', name: 'Ashka' },

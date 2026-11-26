@@ -15,7 +15,7 @@ import {
 import { GALAXY_LABEL_MAX, LABEL_FADE_CALLS, layoutGalaxyLabels, type LabelView } from '../src/galaxies/labels'
 import { GalaxyToasts } from '../src/ui/toastPolicy'
 import { say } from '../src/ui/messages'
-import type { KeyValueStorage } from '../src/ui/onboarding'
+import { OnceKeys } from '../src/ui/onceKeys'
 
 const SEED = 7
 
@@ -123,15 +123,6 @@ function fakeGalaxy(uid: number, count: number, cx: number, radius: number): Gal
   }
 }
 
-function memoryStore(): KeyValueStorage {
-  const map = new Map<string, string>()
-  return {
-    get: (key) => map.get(key) ?? null,
-    set: (key, value) => {
-      map.set(key, value)
-    },
-  }
-}
 
 describe('friends-of-friends clustering', () => {
   test('two separated blobs give two galaxies, and fewer than eight members give none', () => {
@@ -312,7 +303,7 @@ describe('merger hold', () => {
     }
     const joins = events.filter((e) => e.type !== 'formed')
     expect(joins).toEqual([])
-    expect(new GalaxyToasts(memoryStore()).observe(events, 0)).toEqual([{ ...say('galaxyForms', identityOf(SEED, 1).name), featured: true }])
+    expect(new GalaxyToasts(new OnceKeys()).observe(events, 0)).toEqual([{ ...say('galaxyForms', identityOf(SEED, 1).name), featured: true }])
   })
 
   test('an announced group that joins with few members gives a routine absorption line', () => {
@@ -487,7 +478,7 @@ describe('galaxy labels', () => {
 
 describe('galaxy toasts', () => {
   test('formed is persistent once; a merger is a first-toast of the chronicle, never this one', () => {
-    const toasts = new GalaxyToasts(memoryStore())
+    const toasts = new GalaxyToasts(new OnceKeys())
     const formed: GalaxyEvent = { type: 'formed', name: 'Velor' }
     expect(toasts.observe([formed], 0)).toEqual([{ ...say('galaxyForms', 'Velor'), featured: true }])
     expect(toasts.observe([formed], 10000)).toEqual([])

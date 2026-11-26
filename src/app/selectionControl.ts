@@ -104,6 +104,30 @@ export class SelectionControl {
     }
   }
 
+  /* The F key: follow or stop following what is selected, a galaxy or a star, and a planet, moon or body chosen for itself as a body. */
+  toggleFollow(): void {
+    const { galaxyWatch } = this.d
+    if (galaxyWatch.sel !== null) {
+      galaxyWatch.sel.following = !galaxyWatch.sel.following
+    } else {
+      this.model.toggleFollow(this.bodyOfSelection() !== null)
+    }
+  }
+
+  /* Follow (or stop following) the selection so that `following` and `followsBody` agree whatever was followed before: a follow carried over from a galaxy or another star is kept, never toggled off. */
+  setFollowing(on: boolean): void {
+    const { galaxyWatch } = this.d
+    if (galaxyWatch.sel !== null) {
+      galaxyWatch.sel.following = on
+    } else if (!on) {
+      this.model.stopFollowing()
+    } else if (this.model.following) {
+      this.model.setFollowBody(this.bodyOfSelection() !== null)
+    } else {
+      this.model.toggleFollow(this.bodyOfSelection() !== null)
+    }
+  }
+
   followKept(): boolean {
     return this.model.following || (this.d.galaxyWatch.sel?.following ?? false)
   }

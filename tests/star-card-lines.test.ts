@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
-import { cardLines, pairStageText, type CardNaming } from '../src/ui/describe'
+import { cardLines, pairStageText, tagLivingStar, type CardNaming } from '../src/ui/describe'
 import { starClassOf } from '../src/ui/starClass'
 import { GAME_MASS_PER_SUN, YEARS_PER_GAME_SECOND, starLifetimeYears } from '../src/systems/star'
 import { formatYears } from '../src/ui/timeScale'
@@ -58,5 +58,27 @@ describe('pair stage lines', () => {
 
   test('a pair of two living stars keeps the single-star stage', () => {
     expect(pairStageText(pairOf('pair'), false)).toBeUndefined()
+  })
+})
+
+describe('the rows of a pair whose A has died (LB-78)', () => {
+  function row(stage: PairDisplay['stage']): { life?: string; spin?: string } {
+    const lines = { life: 'ABOUT 80 BILLION YEARS LEFT', spin: 'TURNS EVERY 24 DAYS' }
+    tagLivingStar(lines, pairOf(stage))
+    return lines
+  }
+
+  test('a white dwarf and a star, and a star feeding a white dwarf, name B on the time left and the turning', () => {
+    for (const stage of ['wdStar', 'accreting'] as const) {
+      expect(row(stage)).toEqual({ life: 'ABOUT 80 BILLION YEARS LEFT · STAR B', spin: 'TURNS EVERY 24 DAYS · STAR B' })
+    }
+  })
+
+  test('two living stars, a common envelope and a row that is not there stay as they were', () => {
+    expect(row('pair')).toEqual({ life: 'ABOUT 80 BILLION YEARS LEFT', spin: 'TURNS EVERY 24 DAYS' })
+    expect(row('commonEnvelope')).toEqual({ life: 'ABOUT 80 BILLION YEARS LEFT', spin: 'TURNS EVERY 24 DAYS' })
+    const none = {}
+    tagLivingStar(none, pairOf('wdStar'))
+    expect(none).toEqual({})
   })
 })

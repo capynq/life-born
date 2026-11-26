@@ -4,7 +4,7 @@ import type { GalaxyEvent } from '../src/galaxies/tracker'
 import { HOLE_STATE } from '../src/features/smbh'
 import { FeedLog, chronicleDrafts, type FeedWorld } from '../src/ui/feedPolicy'
 import { GalaxyFirstToasts } from '../src/ui/toastPolicy'
-import type { KeyValueStorage } from '../src/ui/onboarding'
+import { OnceKeys } from '../src/ui/onceKeys'
 
 const RUN_S = 16
 
@@ -27,15 +27,6 @@ function world(): FeedWorld {
   }
 }
 
-function memoryStore(): KeyValueStorage {
-  const map = new Map<string, string>()
-  return {
-    get: (key) => map.get(key) ?? null,
-    set: (key, value) => {
-      map.set(key, value)
-    },
-  }
-}
 
 function settleDisc(chronicle: GalaxyChronicle, uid: number, from: number): ReturnType<GalaxyChronicle['observe']> {
   chronicle.observe(from, [row(uid, { type: 'IRREGULAR' })])
@@ -82,7 +73,7 @@ describe('chronicle feed wiring', () => {
 describe('galaxy first toasts in the chronicle wiring', () => {
   test('the first disc toasts once, and a later disc stays silent', () => {
     const chronicle = new GalaxyChronicle()
-    const toasts = new GalaxyFirstToasts(memoryStore())
+    const toasts = new GalaxyFirstToasts(new OnceKeys())
     chronicle.observe(0, [row(1)])
     const first = chronicle.observe(RUN_S, [row(1, { type: 'DISC' })])
     const firstSettled = chronicle.observe(RUN_S + TYPE_HOLD_S, [row(1, { type: 'DISC' })])
@@ -94,10 +85,10 @@ describe('galaxy first toasts in the chronicle wiring', () => {
     expect(toasts.observe([...second, ...secondSettled], 100000)).toEqual([])
   })
 
-  test('a fresh store toasts again, so the once-only memory lives in storage', () => {
-    const store = memoryStore()
+  test('a fresh universe toasts again, so the once-only memory lives in its own keys', () => {
+    const onces = new OnceKeys()
     const entries = [{ kind: 'type' as const, time: 10, uid: 1, name: 'G1', from: 'IRREGULAR' as const, to: 'DISC' as const }]
-    expect(new GalaxyFirstToasts(store).observe(entries, 0).length).toBe(1)
-    expect(new GalaxyFirstToasts(store).observe(entries, 0)).toEqual([])
+    expect(new GalaxyFirstToasts(onces).observe(entries, 0).length).toBe(1)
+    expect(new GalaxyFirstToasts(onces).observe(entries, 0)).toEqual([])
   })
 })

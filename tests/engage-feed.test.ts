@@ -3,7 +3,6 @@ import { Kind } from '../src/sim/bodies'
 import type { SimEvent } from '../src/engine/events'
 import type { GalaxyEvent } from '../src/galaxies/tracker'
 import type { FeedRecord, FeedType } from '../src/worker/feed'
-import type { KeyValueStorage } from '../src/ui/onboarding'
 import { say } from '../src/ui/messages'
 import {
   FeedLog,
@@ -18,6 +17,7 @@ import {
   type FeedWorld,
 } from '../src/ui/feedPolicy'
 import { GalaxyToasts, MERGE_HOLE_RATE_MS, TOAST_RATE_MS, ToastPolicy } from '../src/ui/toastPolicy'
+import { OnceKeys } from '../src/ui/onceKeys'
 
 interface FakeWorld extends FeedWorld {
   bodies: Map<number, BodyPoint>
@@ -52,15 +52,6 @@ function rec(type: FeedType, over: Partial<FeedRecord> = {}): FeedRecord {
   return { type, time: 100, subjectId: 1, otherId: -1, x: 3, y: 4, value: 0, ...over }
 }
 
-function memoryStore(): KeyValueStorage {
-  const map = new Map<string, string>()
-  return {
-    get: (key) => map.get(key) ?? null,
-    set: (key, value) => {
-      map.set(key, value)
-    },
-  }
-}
 
 function collision(remnantKind: number): SimEvent {
   return {
@@ -194,7 +185,7 @@ describe('E17 wording', () => {
 describe('E27 dispersal', () => {
   test('a galaxy dispersal raises no toast, but still reaches the log', () => {
     const dispersed: GalaxyEvent = { type: 'dispersed', name: 'Quenutar' }
-    expect(new GalaxyToasts(memoryStore()).observe([dispersed], 0)).toEqual([])
+    expect(new GalaxyToasts(new OnceKeys()).observe([dispersed], 0)).toEqual([])
     const draft = galaxyDraft(dispersed, world())
     expect(draft.tier).toBe('routine')
     expect(draft.text).toBe(say('galaxyDispersed', 'Quenutar').text)

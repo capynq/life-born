@@ -4,8 +4,8 @@ import type { GalaxyEvent } from '../src/galaxies/tracker'
 import { HOLE_STATE } from '../src/features/smbh'
 import { FeedLog, chronicleDraft, describeRecord, type FeedWorld } from '../src/ui/feedPolicy'
 import { GalaxyFirstToasts } from '../src/ui/toastPolicy'
-import type { KeyValueStorage } from '../src/ui/onboarding'
 import { toFeedRecords, type FeedRecord } from '../src/worker/feed'
+import { OnceKeys } from '../src/ui/onceKeys'
 
 const RUN_S = 16
 
@@ -28,15 +28,6 @@ function world(): FeedWorld {
   }
 }
 
-function memoryStore(): KeyValueStorage {
-  const map = new Map<string, string>()
-  return {
-    get: (key) => map.get(key) ?? null,
-    set: (key, value) => {
-      map.set(key, value)
-    },
-  }
-}
 
 describe('galaxy chronicle samples', () => {
   test('the ring halves when full and still spans the whole life', () => {
@@ -241,7 +232,7 @@ describe('galaxy firsts', () => {
   })
 
   test('galaxy firsts toast once each and never as routine chatter', () => {
-    const toasts = new GalaxyFirstToasts(memoryStore())
+    const toasts = new GalaxyFirstToasts(new OnceKeys())
     const disc: ChronicleEntry = { kind: 'type', time: 1, uid: 4, name: 'Fenosa', from: 'IRREGULAR', to: 'DISC' }
     expect(toasts.observe([disc], 0).map((m) => m.key)).toEqual(['firstDisc'])
     expect(toasts.observe([{ ...disc, time: 2000 }], 10000)).toEqual([])

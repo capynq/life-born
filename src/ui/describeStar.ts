@@ -1,7 +1,7 @@
 import { Flag, Kind } from '../sim/bodies'
 import { starLifetimeYears } from '../systems/star'
 import { AU_PER_X } from '../systems/constants'
-import type { PairDisplay } from '../systems/pairDisplay'
+import { livingIsB, type PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
 import { starClassOf } from './starClass'
 import { formatYears, yearsOf } from './timeScale'
@@ -66,6 +66,19 @@ export function pairStageText(pair: PairDisplay, giant: boolean): string | undef
     return `STAGE A WHITE DWARF, B ${giant ? 'RED GIANT' : 'MAIN SEQUENCE'}`
   }
   return undefined
+}
+
+/* Once A has died, the time-left and TURNS rows come from B's fuel and spin; they say so, since the pair's name and mass rows are for both. Metals are the one cloud's, shared by both stars, so that row is left as it is. */
+export function tagLivingStar(lines: Pick<CardLines, 'life' | 'spin'>, pair: PairDisplay): void {
+  if (!livingIsB(pair)) {
+    return
+  }
+  if (lines.life !== undefined) {
+    lines.life = `${lines.life} · STAR B`
+  }
+  if (lines.spin !== undefined) {
+    lines.spin = `${lines.spin} · STAR B`
+  }
 }
 
 const SOLAR_MASS_KINDS: ReadonlySet<number> = new Set<number>([Kind.Star, Kind.BlackHole, Kind.WhiteDwarf, Kind.NeutronStar, Kind.Dust])

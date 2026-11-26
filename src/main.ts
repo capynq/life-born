@@ -35,6 +35,7 @@ import { SystemLabels } from './ui/systemLabels'
 import { Selection } from './ui/selection'
 import { SpeedControl, SpeedLag, speedFromSearch } from './ui/speed'
 import { browserStorage } from './ui/storage'
+import { OnceKeys, legacyOnceKeys } from './ui/onceKeys'
 import { firstLightLines } from './render/opening'
 import { FIRST_CLOSEUP, FIRST_GALAXY, FIRST_STAR, FIRST_WORLD, TitleCard, firstGalaxyBeat, type TitleBeat } from './ui/titleCard'
 import { Milestones, type FirstKind } from './ui/milestones'
@@ -207,6 +208,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       titleCard.request(kind === 'galaxy' ? firstGalaxyBeat(galaxyWatch.firstGroup()) : FIRST_BEATS[kind], performance.now(), false, () => opening.flyToFirst(kind))
     }
   })
+  const onces = new OnceKeys(() => legacyOnceKeys(storage, universeKey(seed, options)))
   const selection = new Selection()
   const overlayPrefs = new OverlayPrefs(storage)
   const habitability = new HabitabilityCache(
@@ -219,8 +221,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const galaxyWatch = new GalaxyWatch({
     seed: params.seed,
     ui,
-    storage,
-    universe: universeKey(seed, options),
+    onces,
     haloPairs: plan.kind === 'resume' ? plan.record.page.haloPairs : undefined,
     heartTitles: plan.kind === 'resume' ? plan.record.page.heartTitles : undefined,
     port: {
@@ -242,7 +243,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null), (id) => lookup.systemIdOfBody(id))
   savedBook.importState(plan.kind === 'resume' ? plan.record.page.saved : undefined)
   const tourGate = new TourToastGate(camera, client)
-  const feedWiring = new FeedWiring({ gate: tourGate, ui, storage, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.heirOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
+  const feedWiring = new FeedWiring({ gate: tourGate, ui, storage, onces, display: toastDisplay, world: feedWorld, isBookmarked: (id) => savedBook.bookmarked(id), isPlanetSaved: (sysId, planet) => savedBook.planetSaved(sysId, planet), followBookmarks: (batch) => { savedBook.follow(remnantLinks(batch), (id) => names.heirOf(id)) }, port: { quiet: () => flags.quiet, speed: () => speed.speed, focus: (entry) => feedFocus.focusEntry(entry), flushStories: () => naming.flushStories() } })
   const feed = feedWiring.feed
   const toasts = feedWiring.toasts
   const lateStory = new LateStory({ log: feed.log, toasts, cards: titleCard, restored: plan.kind === 'resume' ? plan.record.page.lateStory : undefined })
@@ -382,7 +383,6 @@ function start(plan: BootPlan, env: StartEnv): void {
     closeUp,
     selector,
     ended,
-    galaxyWatch,
     settingsUi,
     settingsPanel,
     overlayPrefs,

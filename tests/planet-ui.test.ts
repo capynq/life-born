@@ -2,10 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import { LEGEND } from '../src/ui/help'
 import { PLANET_CLASS_LABEL, planetCardLines, systemSummary } from '../src/ui/describe'
 import { PlanetToasts } from '../src/ui/toastPolicy'
-import type { KeyValueStorage } from '../src/ui/onboarding'
 import { planetState, starLight } from '../src/systems'
 import type { MoonSpec, PlanetClass, PlanetSpec, PlanetState, SystemSpec } from '../src/systems/types'
 import { say } from '../src/ui/messages'
+import { OnceKeys } from '../src/ui/onceKeys'
 
 const HOST = 'Hearth'
 
@@ -35,17 +35,6 @@ function system(planets: PlanetSpec[]): SystemSpec {
   return { designation: 'TEST-1', planets, belts: [] }
 }
 
-class MemoryStore implements KeyValueStorage {
-  private readonly values = new Map<string, string>()
-
-  get(key: string): string | null {
-    return this.values.get(key) ?? null
-  }
-
-  set(key: string, value: string): void {
-    this.values.set(key, value)
-  }
-}
 
 const TOAST_SYSTEM = say('planetarySystem')
 const TOAST_HABITABLE = say('temperateHabitable')
@@ -175,7 +164,7 @@ describe('systemSummary', () => {
 
 describe('PlanetToasts', () => {
   test('each planet toast fires once, one per call, in order', () => {
-    const toasts = new PlanetToasts(new MemoryStore())
+    const toasts = new PlanetToasts(new OnceKeys())
     const all = { systemVisible: true, habitableVisible: true, lavaVisible: true }
     expect(toasts.observe(all)).toEqual([TOAST_SYSTEM])
     expect(toasts.observe(all)).toEqual([TOAST_HABITABLE])
@@ -185,21 +174,21 @@ describe('PlanetToasts', () => {
   })
 
   test('a toast becomes visible later and still fires', () => {
-    const toasts = new PlanetToasts(new MemoryStore())
+    const toasts = new PlanetToasts(new OnceKeys())
     expect(toasts.observe({ systemVisible: false, habitableVisible: false, lavaVisible: false })).toEqual([])
     expect(toasts.observe({ systemVisible: false, habitableVisible: false, lavaVisible: true })).toEqual([TOAST_LAVA])
     expect(toasts.observe({ systemVisible: false, habitableVisible: false, lavaVisible: true })).toEqual([])
   })
 
   test('a queued toast waits for a later call rather than being dropped', () => {
-    const toasts = new PlanetToasts(new MemoryStore())
+    const toasts = new PlanetToasts(new OnceKeys())
     expect(toasts.observe({ systemVisible: true, habitableVisible: false, lavaVisible: true })).toEqual([TOAST_SYSTEM])
     expect(toasts.observe({ systemVisible: false, habitableVisible: false, lavaVisible: false })).toEqual([TOAST_LAVA])
     expect(toasts.observe({ systemVisible: false, habitableVisible: false, lavaVisible: false })).toEqual([])
   })
 
-  test('shown toasts persist across instances that share a store', () => {
-    const store = new MemoryStore()
+  test('shown toasts persist across instances that share one set of once-keys', () => {
+    const store = new OnceKeys()
     const all = { systemVisible: true, habitableVisible: true, lavaVisible: true }
     const first = new PlanetToasts(store)
     expect(first.observe(all)).toEqual([TOAST_SYSTEM])
@@ -212,7 +201,7 @@ describe('PlanetToasts', () => {
 
   test('a fresh store starts over', () => {
     const all = { systemVisible: true, habitableVisible: true, lavaVisible: true }
-    expect(new PlanetToasts(new MemoryStore()).observe(all)).toEqual([TOAST_SYSTEM])
+    expect(new PlanetToasts(new OnceKeys()).observe(all)).toEqual([TOAST_SYSTEM])
   })
 })
 

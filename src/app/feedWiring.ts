@@ -4,6 +4,7 @@ import type { FocusTarget } from '../ui/feedTypes'
 import { noSubject } from '../ui/feedTypes'
 import { RecordIntake } from './recordIntake'
 import type { KeyValueStorage } from '../ui/onboarding'
+import type { OnceKeys } from '../ui/onceKeys'
 import type { Message } from '../ui/messages'
 import { OverlayToasts, PlanetToasts, ToastPolicy, observedToasts, type ToastDisplay, type ToastGate, type ToastSink } from '../ui/toastPolicy'
 import type { FeedRecord } from '../worker/feed'
@@ -12,6 +13,7 @@ import type { FeedWiringPort } from './ports'
 export interface FeedWiringDeps {
   ui: HTMLElement
   storage: KeyValueStorage
+  onces: OnceKeys
   display: ToastDisplay
   world: FeedWorld
   port: FeedWiringPort
@@ -38,18 +40,19 @@ export class FeedWiring {
       (message) => {
         this.feed.pushToast(message)
       },
-      () => this.feed.isOpen || port.quiet(),
+      () => port.quiet(),
       (target) => {
         port.focus(target)
       },
       undefined,
       deps.gate,
+      () => this.feed.isOpen,
     )
     this.feed = new EventFeed(deps.ui, deps.storage, deps.world, (entry) => {
       port.focus(entry)
     })
-    this.policy = new ToastPolicy()
-    this.planets = new PlanetToasts(deps.storage)
+    this.policy = new ToastPolicy(deps.onces)
+    this.planets = new PlanetToasts(deps.onces)
     this.overlays = new OverlayToasts(deps.storage)
     this.records = new RecordIntake({ feed: this.feed, world: deps.world, toasts: this.toasts, isBookmarked: deps.isBookmarked, isPlanetSaved: deps.isPlanetSaved, followBookmarks: deps.followBookmarks, flushStories: () => port.flushStories() })
   }

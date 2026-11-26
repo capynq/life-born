@@ -12,7 +12,6 @@ import { OUTLINE_REACH } from '../galaxies/membership'
 import { isStellar, massWeight } from '../galaxies/cluster'
 import { morphLabel } from '../galaxies/morphology'
 import type { Galaxy } from '../galaxies/tracker'
-import type { HaloRow } from '../galaxies/haloRows'
 import { galaxyRowsOf, type GalaxyRow as GalaxyRecordRow } from '../features/galaxyRecords/frame'
 import { lifeRowsOf, type LifeRow } from '../features/life/frame'
 import { effectiveSpec, hostCut, hostForming, hostHit, hostMask, hostSystemId, hostTraits, readSlot, type PlanetState } from '../systems'
@@ -46,8 +45,7 @@ export interface DevExtras {
   galaxy(uid: number): Galaxy | undefined
   selectedGalaxyUid(): number | null
   labelledGalaxyUids(): Set<number>
-  haloRow(uid: number): HaloRow | undefined
-  blackHoleMass(id: number): number | undefined
+  holeFacts(galaxy: Galaxy): HoleFacts | undefined
   drawTimes(): number[]
   drawn(): { pick: PickView; systemTime: number } | null
   planetAnchor: Point
@@ -262,14 +260,6 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       const outlined = extras.borderStats()
       const labelled = extras.labelledGalaxyUids()
       const pose = ports.camera.pose()
-      const holeOf = (uid: number): HoleFacts | undefined => {
-        const row = extras.haloRow(uid)
-        if (row === undefined || row.centralHoleId < 0) {
-          return undefined
-        }
-        const mass = extras.blackHoleMass(row.centralHoleId)
-        return mass === undefined ? undefined : { mass, stellarMass: row.stellarMass }
-      }
       return extras.galaxyList().map((g) => {
         const anchor = extras.borderAnchor(g.uid)
         const wx = anchor?.x ?? nearImage(g.cx, pose.x, period)
@@ -281,7 +271,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
           name: g.name,
           count: g.count,
           type: morphLabel(g.morph, g.size),
-          hole: holeOf(g.uid),
+          hole: extras.holeFacts(g),
           worldX: wx,
           worldY: wy,
           screenX: screen.x * ART_SCALE,
@@ -329,7 +319,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       }
       ports.selection.selectStar(id)
       if (follow) {
-        ports.selection.toggleFollow()
+        ports.selection.setFollowing(true)
       }
       return true
     },
@@ -382,8 +372,8 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         if (mode === 'galaxy') {
           ports.selection.followLargestGalaxy()
         }
-        if (ports.selection.starId() !== null && !ports.selection.following()) {
-          ports.selection.toggleFollow()
+        if (ports.selection.starId() !== null) {
+          ports.selection.setFollowing(true)
         }
         ports.probe.arm(frames, mode, ports.clock.now() + PROBE_SETTLE_MS, resolve)
       }),
@@ -458,9 +448,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       } else {
         ports.selection.selectPlanet(starId, chosen.planet, planet.name)
       }
-      if (!ports.selection.following()) {
-        ports.selection.toggleFollow()
-      }
+      ports.selection.setFollowing(true)
       return moon ? planet.moons[0].name : planet.name
     },
     selectGalaxy: (uid?: number): string | null => {

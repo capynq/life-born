@@ -3,7 +3,7 @@ import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
 import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCount, hostCut, hostForming, hostMask, hostSystemId, presentPlanets, starSystemSeed, visibleSpec } from '../../systems'
 import { pairAt, primaryMassOf, turningMassOf } from '../../systems/pairDisplay'
-import { BINARY_KIND, cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary } from '../../ui/describe'
+import { BINARY_KIND, cardLines, endedStatusText, galaxyCardLines, moonCardLines, pairCardLine, pairStageText, planetCardLines, rogueCardLines, systemSummary, tagLivingStar } from '../../ui/describe'
 import { moonStripOf } from '../../ui/moonStrip'
 import { lifeIceLine, lifeMindsLine, lifeOnSuffix } from '../../ui/describeLife'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
@@ -189,6 +189,9 @@ export class CardPhase {
         }
         const turning = rotationNow(frame.kind[index], turningMassOf(frame.mass[index], pair), frame.age[index], frame.life[index], frame.rot[index], frame.rotAge[index])
         lines.spin = selfCardLine(frame.kind[index], turning, frame.feed[index], frame.holeJet[index] === 1)
+        if (pair !== null) {
+          tagLivingStar(lines, pair)
+        }
         if (frame.kind[index] === Kind.BlackHole) {
           lines.feed = feedWordOf(frame.feed[index], frame.holeJet[index] === 1)
         }

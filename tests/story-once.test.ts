@@ -13,7 +13,7 @@ import { GalaxyFirstToasts, GalaxyToasts } from '../src/ui/galaxyToasts'
 import { Kind } from '../src/sim/bodies'
 import type { FeedEntry, FeedWorld } from '../src/ui/feedTypes'
 import type { FeedRecord, FeedType } from '../src/worker/feed'
-import type { KeyValueStorage } from '../src/ui/onboarding'
+import { OnceKeys } from '../src/ui/onceKeys'
 
 function world(over: Partial<FeedWorld> = {}): FeedWorld {
   return {
@@ -35,10 +35,6 @@ function rec(type: FeedType, over: Partial<FeedRecord> = {}): FeedRecord {
   return { type, time: 10, subjectId: 1, otherId: -1, x: 3, y: 4, value: 0, ...over }
 }
 
-function memoryStore(): KeyValueStorage {
-  const data = new Map<string, string>()
-  return { get: (k) => data.get(k) ?? null, set: (k, v) => void data.set(k, v) }
-}
 
 interface Rig {
   log: FeedLog
@@ -116,10 +112,10 @@ describe('L08-4, L08-6, L08-19: a toast is never logged a second time, and a log
 
 describe('L08-7, L08-13: one trigger per first', () => {
   test('the first galaxy merger toasts once, from the chronicle', () => {
-    const store = memoryStore()
-    expect(new GalaxyToasts(store).observe([{ type: 'merged', into: 'Velor', absorbed: 'Ashka' }], 0)).toEqual([])
+    const onces = new OnceKeys()
+    expect(new GalaxyToasts(onces).observe([{ type: 'merged', into: 'Velor', absorbed: 'Ashka' }], 0)).toEqual([])
     const merge = { kind: 'merge' as const, time: 1, uid: 1, name: 'Velor', absorbed: 'Ashka', absorbedUid: undefined }
-    expect(new GalaxyFirstToasts(store).observe([merge], 0).map((m) => m.key)).toEqual(['firstMerger'])
+    expect(new GalaxyFirstToasts(onces).observe([merge], 0).map((m) => m.key)).toEqual(['firstMerger'])
   })
 
   test('the first quasar is the pinned wind record and toasts from it, once, with its galaxy', () => {
@@ -130,7 +126,7 @@ describe('L08-7, L08-13: one trigger per first', () => {
     r.intake.intake([rec('quasarWind', { subjectId: 41, time: 99 })])
     expect(r.toasts.filter((m) => m.key === 'firstQuasar')).toHaveLength(1)
     const core = { kind: 'core' as const, time: 4, uid: 4, name: 'Fenosa', awake: true }
-    expect(new GalaxyFirstToasts(memoryStore()).observe([core], 0)).toEqual([])
+    expect(new GalaxyFirstToasts(new OnceKeys()).observe([core], 0)).toEqual([])
   })
 })
 
