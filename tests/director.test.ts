@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test'
-import { HOLD_MS, IDLE_MS, IdleTour, NOTABLE_WINDOW_S, RECENT_LIMIT, STAR_AFTERMATH_MS, STAR_HOLD_MS, STARS_EVERY, TOUR_MIN_STARS, TOUR_SMALL_STARS, tourCaption, type IdleTourDeps, type TourStar, type TourTarget, type TourTick } from '../src/app/idleTour'
-import { directorOf, DEFAULT_SETTINGS, parseSettings, SETTINGS_KEY, updateSettings } from '../src/ui/settings'
+import { HOLD_MS, IDLE_MS, IdleTour, NOTABLE_WINDOW_S, RECENT_LIMIT, STAR_AFTERMATH_MS, STAR_HOLD_MS, STARS_EVERY, TOUR_MIN_STARS, WORLDS_EVERY, TOUR_SMALL_STARS, tourCaption, type IdleTourDeps, type TourStar, type TourTarget, type TourTick } from '../src/app/idleTour'
+import { directorOf, DEFAULT_SETTINGS, parseSettings, SETTINGS_KEY, tourWorldsOf, updateSettings } from '../src/ui/settings'
 import { directorParam } from '../src/ui/params'
 import type { Galaxy } from '../src/galaxies/tracker'
 import { morphLabel } from '../src/galaxies/morphology'
@@ -388,6 +388,79 @@ describe('idle tour lets go of the ride', () => {
   })
 })
 
+const WORLD: TourTarget = { kind: 'world', key: 'w4.0', caption: 'Ator e · cold world, water possible', starId: 4, planetIndex: 0, name: 'Ator e' }
+
+describe('idle tour worlds', () => {
+  test('a world stop clears the selection first, then flies, and is a stop of its own', () => {
+    const order: string[] = []
+    const r = rig({
+      clearSelection: () => order.push('clear'),
+      flyWorld: () => order.push('fly'),
+    })
+    r.setWorld(WORLD)
+    r.tour.tick(tick(IDLE_MS))
+    expect(order).toEqual(['clear', 'fly'])
+    expect(r.visits).toEqual([])
+    expect(r.selected).toEqual([])
+  })
+
+  test('the setter turns worlds on and off live, and off lets go of a world stop', () => {
+    const r = rig({ worlds: false })
+    r.setWorld(WORLD)
+    r.tour.setWorlds(true)
+    r.tour.tick(tick(IDLE_MS))
+    expect(r.visits).toEqual([])
+    expect(r.tour.autopilot).toBe(true)
+    r.tour.setWorlds(false)
+    expect(r.tour.autopilot).toBe(false)
+    expect(r.lets()).toBe(1)
+  })
+
+  test('after a world, WORLDS_EVERY galaxy stops pass before the next world', () => {
+    const log: string[] = []
+    const r = rig({
+      flyWorld: () => log.push('world'),
+      flyGalaxy: () => {
+        log.push('galaxy')
+      },
+    })
+    r.setWorld(WORLD)
+    let at = IDLE_MS
+    r.tour.tick(tick(at))
+    for (let stop = 0; stop < WORLDS_EVERY + 1; stop++) {
+      r.setFlying(false)
+      r.tour.tick(tick(at + 1))
+      at += 1 + HOLD_MS * 1.2
+      r.setFlying(true)
+      r.tour.tick(tick(at))
+    }
+    expect(log).toEqual(['world', ...Array<string>(WORLDS_EVERY).fill('galaxy'), 'world'])
+  })
+
+  test('hasWorld, not tourWorld, answers whether there is something to visit', () => {
+    let picks = 0
+    const r = rig({ galaxies: { list: [] }, hasWorld: () => false, tourWorld: () => (picks++, WORLD) })
+    r.tour.tick(tick(IDLE_MS))
+    r.tour.tick(tick(IDLE_MS + 1000))
+    expect(picks).toBe(0)
+    expect(r.tour.autopilot).toBe(false)
+  })
+
+  test('a world that is gone ends its stop and the tour moves on', () => {
+    let alive = true
+    const r = rig({ worldAlive: () => alive })
+    r.setWorld(WORLD)
+    r.tour.tick(tick(IDLE_MS))
+    r.land()
+    r.tour.tick(tick(IDLE_MS + 1))
+    r.setWorld(null)
+    alive = false
+    r.tour.tick(tick(IDLE_MS + 2))
+    expect(r.visits).toEqual([2])
+    expect(r.lets()).toBe(1)
+  })
+})
+
 describe('idle tour settings and params', () => {
   test('the setting is on by default and stored only when it is off', () => {
     expect(directorOf(parseSettings(null))).toBe(true)
@@ -399,6 +472,19 @@ describe('idle tour settings and params', () => {
     updateSettings(kv, { director: true })
     expect(JSON.parse(store.get(SETTINGS_KEY) ?? '{}')).not.toHaveProperty('director')
     expect(directorOf(parseSettings(store.get(SETTINGS_KEY) ?? null))).toBe(true)
+  })
+
+  test('tour worlds are off by default and stored only when on', () => {
+    expect(tourWorldsOf(parseSettings(null))).toBe(false)
+    expect(DEFAULT_SETTINGS).not.toHaveProperty('tourWorlds')
+    const store = new Map<string, string>()
+    const kv = { get: (k: string) => store.get(k) ?? null, set: (k: string, v: string) => void store.set(k, v) }
+    updateSettings(kv, { tourWorlds: true })
+    expect(JSON.parse(store.get(SETTINGS_KEY) ?? '{}')).toMatchObject({ tourWorlds: true })
+    expect(tourWorldsOf(parseSettings(store.get(SETTINGS_KEY) ?? null))).toBe(true)
+    updateSettings(kv, { tourWorlds: false })
+    expect(JSON.parse(store.get(SETTINGS_KEY) ?? '{}')).not.toHaveProperty('tourWorlds')
+    expect(parseSettings('{"uiScale":1,"motion":"auto","clouds":true,"quiet":false,"tourWorlds":"yes"}')).not.toHaveProperty('tourWorlds')
   })
 
   test('director=0 in the URL turns the tour off, and nothing else does', () => {

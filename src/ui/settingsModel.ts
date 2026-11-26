@@ -15,6 +15,7 @@ export interface Settings {
   nebulae?: NebulaeLevel
   selectGas?: boolean
   director?: boolean
+  tourWorlds?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = { uiScale: DEFAULT_UI_SCALE, motion: 'auto', clouds: true, quiet: false }
@@ -51,6 +52,7 @@ export function parseSettings(raw: string | null): Settings {
       ...(isNebulae(data?.nebulae) && data.nebulae !== DEFAULT_NEBULAE ? { nebulae: data.nebulae } : {}),
       ...(data?.selectGas === true ? { selectGas: true } : {}),
       ...(data?.director === false ? { director: false } : {}),
+      ...(data?.tourWorlds === true ? { tourWorlds: true } : {}),
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -76,6 +78,9 @@ export function updateSettings(store: KeyValueStorage, patch: Partial<Settings>)
   if (next.director !== false) {
     delete next.director
   }
+  if (next.tourWorlds !== true) {
+    delete next.tourWorlds
+  }
   saveSettings(store, next)
   return next
 }
@@ -90,6 +95,10 @@ export function selectGasOf(settings: Settings): boolean {
 
 export function directorOf(settings: Settings): boolean {
   return settings.director !== false
+}
+
+export function tourWorldsOf(settings: Settings): boolean {
+  return settings.tourWorlds === true
 }
 
 function isNebulae(value: unknown): value is NebulaeLevel {

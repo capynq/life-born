@@ -13,6 +13,8 @@ export const NOTABLE_WINDOW_S = 60
 export const RECENT_LIMIT = 4
 /* After this many galaxy stops in a row, the next stop is a dying star when one is on offer. */
 export const STARS_EVERY = 2
+/* With worlds on, a world stop comes after this many stops that were not worlds (the first stop may be one). */
+export const WORLDS_EVERY = 2
 export const STAR_HOLD_MS = 15000
 /* A star that ends while it is watched keeps the view this much longer, to see what it leaves. */
 export const STAR_AFTERMATH_MS = 8000
@@ -62,7 +64,13 @@ export interface IdleTourDeps {
   galaxyWatch: { notableUids(simTime: number, windowS: number): number[]; youngestUid(): number | null; chronicleView(uid: number): { type: Morphology } | undefined; firstFresh?(): FirstGalaxy | null }
   holdHint: (on: boolean) => void
   worlds: boolean
+  /* The next world worth a stop, or null. It only picks: the tour clears the selection, then calls `flyWorld`. */
   tourWorld: () => TourTarget | null
+  /* Is there a world to offer at all? Side-effect free; without it the tour asks `tourWorld`. */
+  hasWorld?: () => boolean
+  flyWorld?: (target: TourTarget) => void
+  /* Is the world still there to be shown? False once its star or slot is gone. */
+  worldAlive?: (starId: number, planetIndex: number) => boolean
   flyGalaxy: (uid: number) => void
   /* Would the galaxy's stars be a thin blob at the closest the tour may frame them? Such a galaxy waits while a fuller one is free. */
   thin?: (uid: number) => boolean
@@ -92,6 +100,8 @@ export class IdleTour {
   private readonly line: HTMLElement
   private lastInput: number
   private setting: boolean
+  private worlds: boolean
+  private sinceWorld = WORLDS_EVERY
   private faded = false
   private touring = false
   private holdUntil: number | null = null
@@ -107,6 +117,7 @@ export class IdleTour {
   constructor(deps: IdleTourDeps) {
     this.d = deps
     this.setting = deps.setting
+    this.worlds = deps.worlds
     this.lastInput = deps.now()
     this.line = element('div', 'tour-line', tourCaption(null))
     this.line.hidden = true
@@ -128,6 +139,14 @@ export class IdleTour {
   setSetting(on: boolean): void {
     this.setting = on
     if (!this.enabled) {
+      this.stand()
+    }
+  }
+
+  /* Turned off while a world is shown, the stop is let go at once. */
+  setWorlds(on: boolean): void {
+    this.worlds = on
+    if (!on && this.current?.kind === 'world') {
       this.stand()
     }
   }
@@ -182,7 +201,11 @@ export class IdleTour {
   }
 
   private somethingToVisit(): boolean {
-    return this.d.galaxies.list.some(litGalaxy) || (this.d.worlds && this.d.tourWorld() !== null)
+    return this.d.galaxies.list.some(litGalaxy) || (this.worlds && this.worldOnOffer())
+  }
+
+  private worldOnOffer(): boolean {
+    return this.d.hasWorld === undefined ? this.d.tourWorld() !== null : this.d.hasWorld()
   }
 
   private targetGone(): boolean {
@@ -192,6 +215,9 @@ export class IdleTour {
     }
     if (target.kind === 'star') {
       return this.d.starAlive !== undefined && !this.d.starAlive(target.starId, target.stop)
+    }
+    if (target.kind === 'world') {
+      return this.d.worldAlive !== undefined && !this.d.worldAlive(target.starId, target.planetIndex)
     }
     return target.kind === 'galaxy' && !this.d.galaxies.list.some((g) => g.uid === target.uid)
   }
@@ -248,10 +274,7 @@ export class IdleTour {
       this.visitGalaxy(notable, c.at)
       return
     }
-    const world = this.d.worlds ? this.d.tourWorld() : null
-    if (world !== null) {
-      this.clearForFlight()
-      this.begin(world, c.at)
+    if (this.worlds && this.sinceWorld >= WORLDS_EVERY && this.visitWorld(c.at)) {
       return
     }
     const young = this.d.galaxyWatch.youngestUid()
@@ -264,7 +287,21 @@ export class IdleTour {
       this.visitGalaxy(pick, c.at)
       return
     }
+    if (this.worlds && this.visitWorld(c.at)) {
+      return
+    }
     this.holdUntil = c.at + RETRY_MS
+  }
+
+  private visitWorld(at: number): boolean {
+    const world = this.d.tourWorld()
+    if (world === null) {
+      return false
+    }
+    this.clearForFlight()
+    this.d.flyWorld?.(world)
+    this.begin(world, at)
+    return true
   }
 
   private visitStar(at: number): boolean {
@@ -360,6 +397,7 @@ export class IdleTour {
     this.holdMs = target.kind === 'star' ? STAR_HOLD_MS : HOLD_MS * HOLD_SHAPE[this.stops % HOLD_SHAPE.length]
     this.stops++
     this.sinceStar = target.kind === 'star' ? 0 : this.sinceStar + 1
+    this.sinceWorld = target.kind === 'world' ? 0 : this.sinceWorld + 1
     this.current = target
     this.touring = this.d.flying()
     this.line.textContent = tourCaption(this.touring ? null : target.caption)

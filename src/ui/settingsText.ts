@@ -20,8 +20,10 @@ export const NEBULAE_HELP = 'How strong the see-through haze of gas clouds and n
 export const SELECT_GAS_HELP = 'On lets you hover and click gas clouds; off lets clicks pass through them'
 export const EXPORT_HELP = 'Downloads this universe as one file, to open in any browser'
 export const OPEN_HELP = 'Opens a universe file as a saved universe of its own'
-export const DIRECTOR_TIP = 'Idle tour · after 30 s with no input the view flies to galaxies and habitable worlds on its own · move the mouse or press a key to take over'
+export const DIRECTOR_TIP = 'Idle tour · after 30 s with no input the view flies to galaxies and dying stars on its own · move the mouse or press a key to take over'
 export const DIRECTOR_HELP = 'Off keeps the view still while nothing happens'
+export const TOUR_WORLDS_TIP = 'Tour worlds · on, the idle tour also visits worlds and civilisations, saved ones first · off, it keeps to galaxies and dying stars'
+export const TOUR_WORLDS_HELP = 'On lets the idle tour visit worlds and civilisations too'
 
 export function uiScaleLabel(scale: number): string {
   return SCALE_LABELS.get(scale) ?? `${scale}×`

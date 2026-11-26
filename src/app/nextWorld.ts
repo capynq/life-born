@@ -7,8 +7,6 @@ import { indexOfId } from '../ui/selection'
 import { say } from '../ui/messages'
 import type { ToastSink } from '../ui/toastPolicy'
 import type { SimClient } from '../worker/client'
-import { planetClassLabel } from '../ui/describePlanet'
-import type { TourTarget } from './idleTour'
 import type { FrameData } from '../worker/protocol'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
@@ -99,22 +97,6 @@ export class NextWorld {
     selector.selectPlanet(world.starId, world.planetIndex, lookup.systemAround(world.starId).planets[world.planetIndex].name)
     cam.back.rememberOnce()
     cam.startFlight({ from, to: { kind: 'body', body: world }, zoom: closeUp.targets.familyZoomOf(world), arrive: 'family', swap: null })
-  }
-
-  tour(): TourTarget | null {
-    const { client, camera, cam, lookup } = this.d
-    const frame = client.latest
-    if (!frame || frame.epoch !== 'cosmos') {
-      return null
-    }
-    const pick = this.choose(this.candidatesOf(frame))
-    if (pick === null) {
-      return null
-    }
-    const planet = lookup.systemAround(pick.id).planets[pick.bestIndex]
-    const state = lookup.worldStateOf(planet, frame, indexOfId(frame.id, frame.count, pick.id))
-    cam.rideTo({ kind: 'body', body: { starId: pick.id, planetIndex: pick.bestIndex, moonIndex: null } }, camera.systemViewZoom(), true)
-    return { kind: 'world', key: `w${pick.id}.${pick.bestIndex}`, caption: `${planet.name} · ${planetClassLabel(state.cls, state.tempK).toLowerCase()}`, starId: pick.id, planetIndex: pick.bestIndex, name: planet.name }
   }
 
   private candidatesOf(frame: FrameData): WorldCandidate[] {

@@ -15,7 +15,7 @@ import { createEndedStar } from './app/endedStar'
 import { requireCanvas, requireElement } from './ui/dom'
 import { HabitabilityCache, HabitableHold, OverlayPrefs, summarizeStar, type WorldCandidate } from './render/planetOverlay'
 import { reducedMotion } from './ui/motion'
-import { directorOf, loadSettings, nebulaeOf } from './ui/settings'
+import { directorOf, loadSettings, nebulaeOf, tourWorldsOf } from './ui/settings'
 import { SettingsUi } from './app/settingsWiring'
 import { pairAt } from './systems/pairDisplay'
 import { GalaxyLabels } from './ui/galaxyLabels'
@@ -70,6 +70,7 @@ import { WorldLookup } from './app/worldLookup'
 import { Markers } from './app/markers'
 import { CameraControl } from './app/cameraControl'
 import { NextWorld } from './app/nextWorld'
+import { TourWorlds } from './app/tourWorlds'
 import { FeedFocus } from './app/feedFocus'
 import { CloseUp } from './app/closeUp'
 import { SelectionControl } from './app/selectionControl'
@@ -320,7 +321,8 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const ended = createEndedStar({ camera, cam, closeUp, selection, selector, names, galaxyWatch, galaxies, input: inputClock })
   const nextWorld = new NextWorld({ client, camera, habitability, toasts, selector, lookup, cam, closeUp, now })
-  const galaxyTour = wireGalaxyTour({ gate: tourGate, toasts, ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), client, lookup, hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
+  const tourWorlds = new TourWorlds({ client, camera, habitability, lookup, saved: savedBook, civs: civs.book, life: lifeBook, civLine: (hostId, slot) => civPage.savedLine(hostId, slot), now })
+  const galaxyTour = wireGalaxyTour({ gate: tourGate, toasts, ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, tourWorlds, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), client, lookup, hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
   const feedFocus = new FeedFocus({ feedWorld, names, selector, lookup, cam })
   const settingsUi = new SettingsUi({
     ui,
@@ -341,6 +343,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     applied: (settings) => {
       scene.cloudLevel = nebulaeOf(settings)
       galaxyTour.tour.setSetting(directorOf(settings))
+      galaxyTour.tour.setWorlds(tourWorldsOf(settings))
       flags.applySettings(settings)
     },
   })

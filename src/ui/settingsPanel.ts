@@ -3,8 +3,8 @@ import { element, iconButton } from './dom'
 import { MOTION_SETTINGS, setMotionSetting, type MotionSetting } from './motion'
 import type { KeyValueStorage } from './onboarding'
 import { actionButton, autosaveRow, onOffRow, quietRow, row, segments, statusRow, tipButtons, type Segment } from './settingsControls'
-import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, UI_SCALES, updateSettings, type SaveControls, type Settings, type StatsControl, type Toggle } from './settingsModel'
-import { DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, uiScaleLabel } from './settingsText'
+import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, tourWorldsOf, UI_SCALES, updateSettings, type SaveControls, type Settings, type StatsControl, type Toggle } from './settingsModel'
+import { DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, TOUR_WORLDS_HELP, TOUR_WORLDS_TIP, uiScaleLabel } from './settingsText'
 import { attachElementTip, type TipLayer } from './tooltip'
 import { CLOSE_TIP } from './actions'
 
@@ -170,6 +170,7 @@ export class SettingsPanel {
       comfort.push(quietRow(quiet, (on) => this.setQuiet(quiet, on), this.tips))
     }
     comfort.push(onOffRow('Idle tour', directorOf(this.settings), (on) => this.setSetting({ director: on }), DIRECTOR_TIP, DIRECTOR_HELP, this.tips))
+    comfort.push(onOffRow('Tour worlds', tourWorldsOf(this.settings), (on) => this.setSetting({ tourWorlds: on }), TOUR_WORLDS_TIP, TOUR_WORLDS_HELP, this.tips))
     const saves = this.saves
     const saveRows = saves !== null ? [autosaveRow(saves, (on) => this.setAutosave(saves, on), () => this.forgetSaves(saves), this.tips), row('Export universe', statusRow('Export', () => saves.exportUniverse()), EXPORT_HELP), row('Open universe', statusRow('Open…', () => saves.openUniverse()), OPEN_HELP)] : []
     const advanced = [

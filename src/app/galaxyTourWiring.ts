@@ -1,7 +1,7 @@
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { Camera } from '../render/camera'
 import { directorParam } from '../ui/params'
-import { directorOf, loadSettings } from '../ui/settings'
+import { directorOf, loadSettings, tourWorldsOf } from '../ui/settings'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { Hints } from '../ui/hints'
 import { attachElementTip, type TipLayer } from '../ui/tooltip'
@@ -14,7 +14,7 @@ import { pickStarStop, starStopHolds, starStopZoom } from './tourStars'
 import type { TourToastGate } from './tourToasts'
 import type { ToastSink } from '../ui/toastPolicy'
 import { starsInView, TOUR_MIN_STARS_IN_VIEW } from './tourFraming'
-import type { NextWorld } from './nextWorld'
+import type { TourWorlds } from './tourWorlds'
 import { lostAt } from './planetResume'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
@@ -33,7 +33,7 @@ export interface GalaxyTourPorts {
   camera: Camera
   galaxies: GalaxyTracker
   galaxyWatch: GalaxyWatch
-  nextWorld: NextWorld
+  tourWorlds: TourWorlds
   selector: SelectionControl
   cam: CameraControl
   anchorOf: AnchorOf
@@ -63,7 +63,7 @@ export function selectTourTarget(target: TourTarget, selector: Pick<SelectionCon
 }
 
 export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
-  const { ui, tips, camera, galaxies, galaxyWatch, nextWorld, selector, cam, anchorOf, client, lookup } = p
+  const { ui, tips, camera, galaxies, galaxyWatch, tourWorlds, selector, cam, anchorOf, client, lookup } = p
   const selectedUid = (): number | null => {
     const { star, galaxy } = selector.snapshot()
     return star === null ? galaxy : (galaxyWatch.ofStar(star)?.uid ?? null)
@@ -84,8 +84,15 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
         p.toasts.releaseHeld?.()
       }
     },
-    worlds: false,
-    tourWorld: () => nextWorld.tour(),
+    worlds: tourWorldsOf(loadSettings(p.storage)),
+    tourWorld: () => tourWorlds.next(),
+    hasWorld: () => tourWorlds.has(),
+    flyWorld: (target) => {
+      if (target.kind === 'world') {
+        cam.rideTo({ kind: 'body', body: { starId: target.starId, planetIndex: target.planetIndex, moonIndex: null } }, camera.systemViewZoom(), true)
+      }
+    },
+    worldAlive: (starId, planetIndex) => tourWorlds.alive(starId, planetIndex),
     flyGalaxy: (uid) => {
       const shot = galaxyShot(client.latest, galaxies.list, uid, anchorOf, camera)
       cam.rideTo({ kind: 'galaxy', uid }, shot?.zoom, true, shot === undefined ? TOUR_FALLBACK_ZOOM : undefined)
