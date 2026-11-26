@@ -2,6 +2,16 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-11-26
+
+- **Powers: your hand** (owner, answering the LB-8 design, docs/design/2026-11-26-powers.md).
+  - **Targets:** any rocky or icy world, saved or not.
+  - **Comets may hit worlds with life**, as an exact, previewed reset: "for all the worlds which can have reasonable effect after comet or any body hit (I mean that no sense to put comets on stars or black holes - but on any other bodies why not)". Comets also take moons, gas giants and rogue planets; not white dwarfs, neutron stars, stars or holes.
+  - **A world with minds may be hit.** "If civs have other colonies and planets, it won't end them but can migrate their capital planet. And also hitted planet can be terraformed and populated again when safe enough."
+  - **Sparks** (placeholder word, replaces the "Seed" currency): Story firsts plus milestones of saved worlds and civs, each once; saving itself earns nothing; never lost.
+  - **The shield preview names the scheduled impacts** it would turn away.
+  - **Climate nudge:** permanent, both ways, at most two steps each way.
+
 ## 2026-11-25
 
 - **The camera wheel keeps a selected planet or moon** (LB-102, LB-107). Wheeling in or out keeps the selected body under the cursor and the follow on it at every zoom, with no glide back to the star; only Esc, Backspace or the parent button step out. A pointed star still wins. Why: the owner saw the zoom land between the star and the gas giant.
