@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { Flag, Kind } from '../src/sim/bodies'
+import { Flag, Kind, radiusFor } from '../src/sim/bodies'
 import { selfKindOf } from '../src/render/selfKind'
 import { Z0, bodyRadiusPx, closeMaxZoom } from '../src/render/closeup'
 import { holeAxis } from '../src/systems/holeAxis'
@@ -8,6 +8,7 @@ import { feedingText, neutronSpinText, periodText, selfCardLine } from '../src/u
 import { displayPeriodS, spotCoverOf, starSurfaceLook } from '../src/render/closeStarLook'
 import { beamStrength } from '../src/app/selfFocus'
 import { selfTarget } from '../src/render/closeSelfSize'
+import { holeShadowPx } from '../src/render/holeSize'
 
 describe('which bodies have a close-up of their own', () => {
   test('stars, remnants, holes and rogue planets, not system planets', () => {
@@ -25,10 +26,11 @@ describe('which bodies have a close-up of their own', () => {
 describe('no ladder: a body grows by size alone', () => {
   test('a star, giant, white dwarf and hole keep their map size up to Z0 and grow past the old 5 px cap', () => {
     for (const focus of [
-      { kind: 'star' as const, giant: false, protostar: false, disc: null },
-      { kind: 'star' as const, giant: true, protostar: false, disc: null },
-      { kind: 'whiteDwarf' as const, giant: false, protostar: false, disc: null },
-      { kind: 'hole' as const, giant: false, protostar: false, disc: null },
+      { kind: 'star' as const, giant: false, protostar: false, disc: null, mass: 12 },
+      { kind: 'star' as const, giant: true, protostar: false, disc: null, mass: 20 },
+      { kind: 'whiteDwarf' as const, giant: false, protostar: false, disc: null, mass: 3 },
+      { kind: 'hole' as const, giant: false, protostar: false, disc: null, mass: 21 },
+      { kind: 'hole' as const, giant: false, protostar: false, disc: null, mass: 600 },
     ]) {
       const target = selfTarget(focus)
       expect(bodyRadiusPx(target.basePx, Z0)).toBe(target.basePx)
@@ -97,8 +99,14 @@ describe('star look', () => {
 })
 
 describe('sizes and beams', () => {
-  test('a hole is pinned to its warmed table size', () => {
-    expect(selfTarget({ kind: 'hole', giant: false, protostar: false, disc: null }).fixedPx).toBe(24)
+  test('a hole starts at its map size by its mass and ends at the shadow its close-up was tuned at', () => {
+    const stellar = selfTarget({ kind: 'hole', giant: false, protostar: false, disc: null, mass: 21 })
+    const central = selfTarget({ kind: 'hole', giant: false, protostar: false, disc: null, mass: 600 })
+    expect(stellar.fixedPx).toBe(24)
+    expect(central.fixedPx).toBe(24)
+    expect(stellar.basePx).toBeCloseTo(holeShadowPx(radiusFor(Kind.BlackHole, 21), Z0), 9)
+    expect(central.basePx).toBeGreaterThan(stellar.basePx)
+    expect(closeMaxZoom(stellar, 427, 240)).toBeGreaterThan(closeMaxZoom(central, 427, 240))
   })
 
   test('a beam thins toward the death line', () => {

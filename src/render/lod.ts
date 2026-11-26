@@ -21,7 +21,7 @@ export const LOD_TABLES: Readonly<Record<LodKind, LodTable>> = {
   giant: { disc: 2, detail: GIANT_CORE_CAP_PX },
   whiteDwarf: { disc: 1.5, detail: 3 },
   neutron: { disc: 1.5, detail: 3 },
-  hole: { disc: 1.5, detail: LENS_BAND[0] },
+  hole: { disc: LENS_BAND[0] / 2, detail: LENS_BAND[0] },
 }
 
 export const DETAIL_CAP = 3

@@ -15,6 +15,7 @@ import {
 } from '../src/render/camera'
 import { GIANT_CORE_CAP_PX, STAR_CORE_CAP_PX, giantCorePx, giantPulse, starCorePx } from '../src/render/stars'
 import { BLACK_HOLE_CAP_PX, blackHoleRadiusPx } from '../src/render/scene'
+import { DISC_SPAN, holeRimCapPx } from '../src/render/holeSize'
 
 describe('zoom range', () => {
   test('max zoom is 1200 CSS px per world unit at the 3x art scale (300 before the 0.25 draw scale), min fits the whole world', () => {
@@ -98,10 +99,13 @@ describe('star size clamp', () => {
     expect(giantCorePx(1, 1)).toBe(2.5)
   })
 
-  test('black hole radius and ring stay within the ring cap', () => {
+  test('a black hole is sized by its disc: a stellar hole from a star to a giant, a central one up to twice a giant', () => {
     expect(blackHoleRadiusPx(1e4)).toBe(BLACK_HOLE_CAP_PX)
-    expect(blackHoleRadiusPx(1e4) + 1).toBeLessThanOrEqual(6)
-    expect(blackHoleRadiusPx(3)).toBe(3)
+    expect(BLACK_HOLE_CAP_PX * DISC_SPAN).toBeCloseTo(2 * GIANT_CORE_CAP_PX, 9)
+    expect(holeRimCapPx(7)).toBe(STAR_CORE_CAP_PX)
+    expect(holeRimCapPx(60)).toBeCloseTo(GIANT_CORE_CAP_PX, 9)
+    expect(holeRimCapPx(150)).toBeGreaterThan(GIANT_CORE_CAP_PX)
+    expect(blackHoleRadiusPx(0.1)).toBe(1)
   })
 })
 

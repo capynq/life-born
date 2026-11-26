@@ -8,12 +8,13 @@ import { buildHoleTable, N_ANN, type HoleTable } from './closeHoleTable'
 import type { Framebuffer } from './framebuffer'
 import { RAMP } from './palette'
 
-/* One black hole renderer for the map, the close-up and the card portrait, drawn at its true radius in pixels. The shadow and photon ring (tinted by feeding) are analytic at any radius and are the whole look of a small or crowded-out hole. From LENS_BAND[0] the lens look dithers in: the lensed disc, sampled from the next rung of the shared size ladder, and the jets. view() (or draw()) is called each frame before bending point sources, then draw():
+/* One black hole renderer for the map, the close-up and the card portrait, drawn at its true radius in pixels (holeSize). The shadow and photon ring (tinted by feeding) are analytic at any radius, at least a pixel, and are the whole look of a small or crowded-out hole; the disc and jets keep the true radius, under a pixel too. From LENS_BAND[0] the lens look dithers in: the lensed disc, sampled from the next rung of the shared size ladder, and the jets. view() (or draw()) is called each frame before bending point sources, then draw():
    shadow and photon ring, the back jet, the lensed disc, the front jet, and a dim haze glow. */
 
 export const DEFAULT_AXIS = -Math.PI / 2
 export const HAZE_BAND: readonly [number, number] = [6, 12]
 const CACHE_SIZES = 8
+const MIN_SHADOW_PX = 0.05
 const LENS_STEP = 0.25
 const GLOW = { gain: 0.32, sigmaM: 6, along: 12, warm: [1, 0.62, 0.36] as const }
 const WIND = { gain: 0.22, sigmaM: 18, tint: [0.55, 0.62, 1] as const }
@@ -122,7 +123,8 @@ export class CloseHole {
 
   draw(fb: Framebuffer, haze: CloudLayer | null, look: HoleLook): void {
     this.view(look)
-    const r = Math.max(1, look.shadowPx)
+    const r = Math.max(MIN_SHADOW_PX, look.shadowPx)
+    const core = Math.max(1, r)
     const inclination = look.inclination ?? INCLINATION
     const axis = look.axis ?? DEFAULT_AXIS
     const turn = axis - DEFAULT_AXIS
@@ -133,7 +135,7 @@ export class CloseHole {
     const sinI = Math.sin(inclination)
     const scale = r / B_CRIT
     const share = look.lens === false ? 0 : bandShare(r, LENS_BAND)
-    drawCore(fb, r, { cx: this.cx, cy: this.cy, cos, sin, sense, scale, sinI, tone })
+    drawCore(fb, core, { cx: this.cx, cy: this.cy, cos, sin, sense, scale, sinI, tone })
     const jet = share > 0 ? Math.max(0, Math.min(1, look.jet ?? 0)) * share : 0
     const beam = jetBeaming(inclination)
     const jetFrame = { cx: this.cx, cy: this.cy, ux: Math.cos(axis), uy: Math.sin(axis), scale, sinI, shadowPx: r, strength: jet, boost: beam.back }
@@ -152,7 +154,7 @@ export class CloseHole {
       drawJet(fb, jetFrame, true, null)
       clearJetMask(mask as JetMask)
     }
-    const hazeShare = bandShare(r, HAZE_BAND)
+    const hazeShare = bandShare(core, HAZE_BAND)
     if (haze !== null && hazeShare > 0) {
       this.hazeFor(haze, { scale, inclination, hazeShare }, tone, Math.abs(look.lambda), sense, cos, sin, jet, axis, look.wind ?? 0)
     }

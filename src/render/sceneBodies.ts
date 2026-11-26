@@ -15,9 +15,10 @@ import { drawPairDot, drawPairSuns } from './pairs'
 import { pairAt } from '../systems/pairDisplay'
 import { holeAxis } from '../systems/holeAxis'
 import type { MapHoles } from './sceneHoles'
-import { blackHoleRadiusPx, fadeSet, focusDimFor, isBrightStar, SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
+import { fadeSet, focusDimFor, isBrightStar, SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
 import { lodGrow } from './closeup'
 import { LOD_TABLES } from './lod'
+import { holeShadowPx } from './holeSize'
 import type { SceneState } from './sceneState'
 import type { BodyView } from './view'
 
@@ -175,7 +176,7 @@ export function drawBodies(
         }
         break
       case Kind.BlackHole: {
-        holes.add(fb, sx, sy, blackHoleRadiusPx(size, camera.zoom), view.feed ? view.feed[i] : 0, view.holeJet ? view.holeJet[i] === 1 : false, holeAxis(worldSeed, view.id ? view.id[i] : i, state.time))
+        holes.add(fb, sx, sy, holeShadowPx(view.radius[i], camera.zoom), view.feed ? view.feed[i] : 0, view.holeJet ? view.holeJet[i] === 1 : false, holeAxis(worldSeed, view.id ? view.id[i] : i, state.time))
         break
       }
       case Kind.Comet:

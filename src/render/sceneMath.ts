@@ -7,13 +7,14 @@ import type { Framebuffer } from './framebuffer'
 import type { BodyMarker } from './sceneState'
 import { giantCorePx, giantPulse, starCorePx } from './stars'
 import { lodGrow } from './closeup'
+import { HOLE_SHADOW_MAX_PX, holeMapShadowPx } from './holeSize'
 import type { BodyView } from './view'
 import { SYSTEM_REACH_BOUND_WORLD } from '../systems'
 
 export const FAR_SPACING_PX = 2
 export const FAR_BAND_RATIO = 0.6
 export const FAR_BRIGHT_MASS = 40
-export const BLACK_HOLE_CAP_PX = 5
+export const BLACK_HOLE_CAP_PX = HOLE_SHADOW_MAX_PX
 export const SYSTEM_SCREEN_MARGIN_PX = 4
 export const SYSTEM_PAIR_MIN_ALPHA = 0.5
 export const FOCUS_DIM = 0.35
@@ -70,8 +71,10 @@ export function otherStarDim(alpha: number): number {
   return 1 - (1 - FOCUS_DIM) * alpha
 }
 
+/* A hole's shadow for picking and markers, at least a pixel on the map: radiusPx is its world radius times the zoom (a zoom of 0 reads as 1). */
 export function blackHoleRadiusPx(radiusPx: number, zoom = 0): number {
-  return Math.min(Math.max(1, radiusPx), BLACK_HOLE_CAP_PX) * lodGrow(zoom)
+  const scale = zoom > 0 ? zoom : 1
+  return Math.max(1, holeMapShadowPx(radiusPx / scale, scale)) * lodGrow(zoom)
 }
 
 /* A body's radius on screen: its map size up to Z0, grown past it by lodGrow, so a star or a hole is no longer held at its map cap. */

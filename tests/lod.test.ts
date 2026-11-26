@@ -42,9 +42,10 @@ describe('one level-of-detail table per kind', () => {
 
   test('stars, holes and remnants keep their map size up to Z0 and grow on past it, no longer held at the cap', () => {
     for (const [kind, flags] of [[Kind.Star, 0], [Kind.Star, Flag.Giant], [Kind.BlackHole, 0], [Kind.WhiteDwarf, 0], [Kind.NeutronStar, 0]]) {
-      const atZ0 = clampedRadiusPx(kind, flags, 600, 0, Z0)
-      expect(clampedRadiusPx(kind, flags, 600, 0, Z0 / 2)).toBe(atZ0)
-      expect(clampedRadiusPx(kind, flags, 600, 0, Z0 * 8)).toBeCloseTo(atZ0 * 8, 9)
+      const world = 1.5
+      const atZ0 = clampedRadiusPx(kind, flags, world * Z0, 0, Z0)
+      expect(clampedRadiusPx(kind, flags, (world * Z0) / 2, 0, Z0 / 2)).toBe(atZ0)
+      expect(clampedRadiusPx(kind, flags, world * Z0 * 8, 0, Z0 * 8)).toBeCloseTo(atZ0 * 8, 9)
     }
   })
 })

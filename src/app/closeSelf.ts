@@ -51,6 +51,7 @@ export class SelfClose {
     const focus = {
       kind,
       giant: (frame.flags[index] & Flag.Giant) !== 0 && kind === 'star',
+      mass: frame.mass[index],
       protostar: false,
       disc: forming === 0 ? null : discPhaseOf(this.d.lookup.hostAt(frame, index), forming),
     }

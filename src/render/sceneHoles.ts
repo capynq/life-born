@@ -1,9 +1,10 @@
 import { CloseHole } from './closeHole'
-import { holeLadder } from './closeHoleLadder'
+import { holeLadder, rungIndexFor } from './closeHoleLadder'
 import { discTone } from './closeHoleShade'
 import type { Framebuffer } from './framebuffer'
 import { DETAIL_CAP, detailRanks, tierOf, type DetailCandidate } from './lod'
 import type { CloseScene } from './closeScene'
+import { HOLE_SHADOW_MAX_PX } from './holeSize'
 
 const HOLE_REACH = 12
 
@@ -15,7 +16,7 @@ interface MapHole extends DetailCandidate {
   axis: number
 }
 
-/* The holes of one map frame, drawn by the same renderer as the close-up and the card portrait. A hole is drawn at its true radius: shadow and photon ring tinted by its feeding. The ones that are feeding or jetting and big enough for the lens look compete for the detail cap (with the close-up's own actors); those the cap turns away keep the small look, the same core without the disc and jets. */
+/* The holes of one map frame, drawn by the same renderer as the close-up and the card portrait. A hole is drawn at its true radius (holeSize): shadow and photon ring tinted by its feeding. The ones that are feeding or jetting and big enough for the lens look compete for the detail cap (with the close-up's own actors); those the cap turns away keep the small look, the same core without the disc and jets. */
 export class MapHoles {
   readonly rig = new CloseHole()
   private readonly list: MapHole[] = []
@@ -68,7 +69,7 @@ export class MapHoles {
     if (this.count === 0) {
       return
     }
-    holeLadder.want(1)
+    holeLadder.want(rungIndexFor(HOLE_SHADOW_MAX_PX))
     const cx = fb.width / 2
     const cy = fb.height / 2
     const eligible = this.eligible

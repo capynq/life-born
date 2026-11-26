@@ -1,12 +1,12 @@
 import { INCLINATION } from './closeHoleOrbit'
 import { HoleTableBuild, type HoleTable } from './closeHoleTable'
 
-/* The disc table exists per shadow size, and building one costs from 1 ms (4 px) to 16 ms (24 px). A hole is drawn at its true radius; only its disc is sampled from the next rung of this ladder up, scaled to fit, so the look grows continuously while the costly part is built once for the whole page. Every rung is built in row slices, a few per frame, ahead of the zoom that needs it. */
+/* The disc table exists per shadow size, and building one costs from under 1 ms (4 px and under) to about 16 ms (24 px) and 110 ms (64 px). A hole is drawn at its true radius; only its disc is sampled from the next rung of this ladder up, scaled to fit, so the look grows continuously while the costly part is built once for the whole page. Every rung is built in row slices, a few per frame, ahead of the zoom that needs it. */
 
-export const HOLE_LADDER: readonly number[] = [4, 6, 8, 12, 16, 24]
+export const HOLE_LADDER: readonly number[] = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64]
 
-/* The lens look (the lensed disc and the jets) dithers in over this range of shadow radii, in art pixels; under it a hole is the small look, its shadow and photon ring. */
-export const LENS_BAND: readonly [number, number] = [3.5, 5]
+/* The lens look (the lensed disc and the jets) dithers in over this range of shadow radii, in art pixels (a disc rim of 3 to 5 px, under a star's); under it a hole is the small look, its shadow and photon ring. */
+export const LENS_BAND: readonly [number, number] = [0.6, 1]
 
 /* Cells advanced per frame by `pump`: about 1.5 ms of table building. */
 export const PUMP_CELLS = 5000
