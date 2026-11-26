@@ -1,37 +1,10 @@
 import { writeFileSync } from 'node:fs'
-import { chromium, type Page } from 'playwright-core'
-import { Kind } from '../src/sim/bodies'
-import { frames, TIMEOUT } from './traceLib'
+import { frames } from './traceLib'
+import { type Body, type Entry, bootProbe, clickPlanet, hook, logDuring, round, settle, systemView, wheelRun } from './camProbeLib'
 
 /* The camera probe (LB-122): the owner's path with real clicks and wheel ticks, read through the dev hooks on every drawn frame.
    bun scripts/camProbe.ts --url http://127.0.0.1:<port> [--seed 7] [--years <yr/s>] [--out <file.json>] */
 
-type Body = { starId: number; planetIndex: number | null; moonIndex: number | null }
-type Drawn = { x: number; y: number; r: number | null; src: string; layer: number | null }
-type Entry = { t: number; zoom: number; maxZoom: number; sel: Body | null; subject: Body | null; flight: string | null; glide: boolean; scene: string | null; bodies: Drawn[] }
-type Planet = { index: number; composition: string; radiusEarth: number; moons: number; present: boolean }
-type Hooks = {
-  frame(): { epoch: string } | null
-  simTime(): number
-  setSpeed(rate: number): number
-  setYears(years: number): number
-  bodies(): { id: number; kind: number }[]
-  selectBody(id: number, follow: boolean): boolean
-  selectionState(): { star: number | null; following: boolean; planet: number | null; moon: number | null; zoom: number }
-  cameraState(): { flight: string | null; zoom: number; maxZoom: number; lock: boolean }
-  planetScreenPos(hostId: number, index: number): { x: number; y: number } | null
-  pickAt(x: number, y: number): unknown
-  closeActors(): { x: number; y: number; r: number; planet: number; moon: number | null; layer: number }[]
-  camWatch(bodies: Body[]): void
-  camLogStart(limit?: number): void
-  camLogTake(): Entry[]
-  camDrawn(b: Body): Drawn
-  camBusy(): boolean
-  camReset(starId: number): boolean
-  camSuns(): { x: number; y: number; r: number; id: number; alpha: number }[]
-  camSystem(starId: number): Planet[]
-}
-type Win = Window & { __lifeborn: Hooks }
 
 const argv = process.argv
 const flag = (name: string, fallback?: string): string => {
@@ -50,43 +23,9 @@ const only = flag('only', '').split(',').filter((x) => x !== '')
 const want = (name: string): boolean => only.length === 0 || only.includes(name)
 const report: Record<string, unknown> = { seed, years: years === '' ? 'default' : Number(years) }
 
-const hook = <T>(page: Page, fn: (h: Hooks, arg: never) => T, arg?: unknown): Promise<T> =>
-  page.evaluate(({ src, a }) => new Function('h', 'a', `return (${src})(h, a)`)((window as unknown as Win).__lifeborn, a) as T, { src: fn.toString(), a: arg as never })
-
-const settle = async (page: Page): Promise<void> => {
-  await page.waitForFunction(() => !(window as unknown as Win).__lifeborn.camBusy(), undefined, { timeout: TIMEOUT })
-  await frames(page, 2)
-}
-const round = (v: number, d = 2): number => Math.round(v * 10 ** d) / 10 ** d
 const raw: Record<string, unknown> = {}
 const keep = (name: string, log: Entry[], from: number): void => {
   raw[name] = log.map((e) => [round(e.t - from, 1), round(e.zoom, 1), e.flight ?? (e.glide ? 'glide' : '-'), e.scene, e.subject === null ? null : `${e.subject.planetIndex}:${e.subject.moonIndex}`, e.sel === null ? null : `${e.sel.planetIndex}:${e.sel.moonIndex}`, ...e.bodies.map((b) => [round(b.x, 1), round(b.y, 1), b.r === null ? null : round(b.r, 1), b.src, b.layer])])
-}
-
-async function logDuring(page: Page, watch: Body[], act: () => Promise<void>): Promise<Entry[]> {
-  await hook(page, (h, w: Body[]) => {
-    h.camWatch(w)
-    h.camLogStart(6000)
-  }, watch)
-  await act()
-  return hook(page, (h) => h.camLogTake())
-}
-
-async function wheelRun(page: Page, at: { x: number; y: number }, dir: 1 | -1, gapFrames: number, stopZoom: (z: number) => boolean, maxTicks: number): Promise<number> {
-  await page.mouse.move(at.x, at.y)
-  let last = Number.NaN
-  let still = 0
-  let ticks = 0
-  for (; ticks < maxTicks; ticks++) {
-    await page.mouse.wheel(0, dir > 0 ? -100 : 100)
-    await frames(page, gapFrames)
-    const zoom = (await hook(page, (h) => h.cameraState())).zoom
-    still = Math.abs(zoom - last) < 1e-9 * zoom ? still + 1 : 0
-    last = zoom
-    if (still >= 3 || stopZoom(zoom)) break
-  }
-  await frames(page, 6)
-  return ticks
 }
 
 /* How far the watched body wanders from where it was drawn on the first frame of the wheel run; frames where it is not drawn are skipped. */
@@ -175,59 +114,8 @@ function zoomCurve(log: Entry[], clickAt: number): { maxStep: number; medianStep
   return { maxStep: round(sorted[sorted.length - 1] ?? 0, 3), medianStep: round(sorted[Math.floor(sorted.length / 2)] ?? 0, 3), reversals, preFlightSteps: pre, firstSteps: steps.slice(0, 8).map((s) => round(s, 3)), frames: steps.length, from: round(log[i0 - 1]?.zoom ?? 0), to: round(log[log.length - 1].zoom) }
 }
 
-async function systemView(page: Page, starId: number): Promise<void> {
-  if (!(await hook(page, (h, id: number) => h.camReset(id), starId))) throw new Error('reset failed')
-  await frames(page, 3)
-  await settle(page)
-  await page.waitForFunction((id) => {
-    const d = (window as unknown as Win).__lifeborn.camDrawn({ starId: id, planetIndex: null, moonIndex: null })
-    return Math.hypot(d.x - 640, d.y - 400) < 4
-  }, starId, { timeout: 8000 })
-  await frames(page, 10)
-}
-
-async function clickPlanet(page: Page, starId: number, index: number): Promise<{ x: number; y: number }> {
-  const at = await hook(page, (h, a: [number, number]) => h.camDrawn({ starId: a[0], planetIndex: a[1], moonIndex: null }), [starId, index])
-  if (!Number.isFinite(at.x)) throw new Error('planet not drawn')
-  await page.mouse.click(at.x, at.y)
-  await frames(page, 4)
-  const sel = await hook(page, (h) => h.selectionState())
-  if (sel.planet !== index) {
-    const why = await hook(page, (h, a: [number, number, number, number]) => ({ pick: h.pickAt(a[2], a[3]), pos: h.planetScreenPos(a[0], a[1]), cam: h.cameraState() }), [starId, index, at.x, at.y])
-    throw new Error(`click on planet ${index} at ${round(at.x)},${round(at.y)} selected ${JSON.stringify(sel)} ${JSON.stringify(why)}`)
-  }
-  return { x: at.x, y: at.y }
-}
-
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
+const { browser, page, errors, sys } = await bootProbe(base, seed, years)
 try {
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage()
-  const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(`${base}/?seed=${seed}&resume=0&director=0&threads=2`, { waitUntil: 'load' })
-  await page.addStyleTag({ content: '.toast { display: none !important; }' })
-  await page.waitForFunction(() => Boolean((window as unknown as Win).__lifeborn) && (window as unknown as Win).__lifeborn.frame() !== null, undefined, { timeout: TIMEOUT })
-  await page.keyboard.press('Space')
-  await page.waitForFunction(() => (window as unknown as Win).__lifeborn.frame()?.epoch !== 'singularity', undefined, { timeout: TIMEOUT })
-  await hook(page, (h) => h.setSpeed(16))
-  await page.waitForFunction(() => (window as unknown as Win).__lifeborn.simTime() >= 150, undefined, { timeout: TIMEOUT })
-  await hook(page, (h) => h.setSpeed(1))
-  if (years !== '') await hook(page, (h, y: number) => h.setYears(y), Number(years))
-
-  const stars = (await hook(page, (h) => h.bodies())).filter((b) => b.kind === Kind.Star)
-  let pick: { starId: number; rocky: number; giant: number; moonHost: number } | null = null
-  for (const s of stars) {
-    const planets = (await hook(page, (h, id: number) => h.camSystem(id), s.id)).filter((p) => p.present)
-    const rocky = planets.find((p) => p.composition === 'rocky')
-    const giant = planets.find((p) => p.composition === 'gasGiant' || p.composition === 'iceGiant' || p.composition === 'hotJupiter')
-    const moonHost = planets.find((p) => p.moons > 0 && p.composition === 'rocky') ?? planets.find((p) => p.moons > 0)
-    if (rocky && giant && moonHost) {
-      pick = { starId: s.id, rocky: rocky.index, giant: giant.index, moonHost: moonHost.index }
-      break
-    }
-  }
-  if (pick === null) throw new Error('no star with a rocky planet, a giant and a moon')
-  const sys = pick
   report.system = sys
   const { starId } = sys
   const deepEnough = (z: number): boolean => z <= 0

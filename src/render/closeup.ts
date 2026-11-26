@@ -197,9 +197,20 @@ export class CloseGlide {
   private pending = false
   private toZoom = 1
   private instant = false
+  private wheel = 1
 
   get active(): boolean {
     return this.running
+  }
+
+  /* The end zoom the glide was started for, before the wheel. */
+  get baseZoom(): number {
+    return this.toZoom
+  }
+
+  /* A wheel turned during the glide (LB-126): as ViewGlide.scaleBy, the zoom is scaled about the glide's target from now to the end, so the target keeps its path on screen. */
+  scaleBy(factor: number, min: number, max: number): void {
+    this.wheel = Math.min(max, Math.max(min, this.wheel * factor))
   }
 
   setInstant(on: boolean): void {
@@ -215,6 +226,7 @@ export class CloseGlide {
     this.startMs = nowMs
     this.spanMs = exact ? baseMs : glideDurationMs(from.zoom, toZoom, baseMs)
     this.running = true
+    this.wheel = 1
   }
 
   cancel(): void {
@@ -229,7 +241,7 @@ export class CloseGlide {
     }
     if (this.instant) {
       this.running = false
-      return { x: tx, y: ty, zoom: this.toZoom }
+      return { x: tx, y: ty, zoom: this.toZoom * this.wheel }
     }
     if (this.pending) {
       if (carried !== undefined) {
@@ -244,7 +256,9 @@ export class CloseGlide {
     if (t >= 1) {
       this.running = false
     }
-    return closeGlidePose(smoothstep(t), this.from, this.offX, this.offY, this.toZoom, tx, ty)
+    const pose = closeGlidePose(smoothstep(t), this.from, this.offX, this.offY, this.toZoom, tx, ty)
+    const k = this.wheel
+    return k === 1 ? pose : { x: tx + (pose.x - tx) / k, y: ty + (pose.y - ty) / k, zoom: pose.zoom * k }
   }
 }
 

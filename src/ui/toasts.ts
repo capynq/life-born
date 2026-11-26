@@ -37,6 +37,25 @@ export class ToastStack {
   }
 }
 
+/* A toast lying over the view does not take the wheel from it (LB-126): the wheel goes on to whatever is drawn under the toast. */
+export function passWheel(root: HTMLElement, event: WheelEvent): void {
+  const lifted: [HTMLElement, string][] = []
+  let under = document.elementFromPoint(event.clientX, event.clientY)
+  while (under instanceof HTMLElement && root.contains(under) && lifted.length < 8) {
+    lifted.push([under, under.style.pointerEvents])
+    under.style.pointerEvents = 'none'
+    under = document.elementFromPoint(event.clientX, event.clientY)
+  }
+  for (const [node, was] of lifted) {
+    node.style.pointerEvents = was
+  }
+  if (under === null || root.contains(under)) {
+    return
+  }
+  event.preventDefault()
+  under.dispatchEvent(new WheelEvent('wheel', event))
+}
+
 export class Toasts {
   private readonly root: HTMLDivElement
   private readonly stack = new ToastStack()
@@ -46,6 +65,7 @@ export class Toasts {
     this.root = element('div', 'toasts')
     this.root.setAttribute('role', 'status')
     this.root.setAttribute('aria-live', 'polite')
+    this.root.addEventListener('wheel', (event) => passWheel(this.root, event), { passive: false })
     parent.append(this.root)
   }
 

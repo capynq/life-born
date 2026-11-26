@@ -163,6 +163,8 @@ export class ViewGlide {
   private anchorStart: Point2 | null = null
   private s = 0
   private readonly at = { f: 0, w: 1 }
+  private wheel = 1
+  private readonly goalSeen: Point2 = { x: 0, y: 0 }
 
   get active(): boolean {
     return this.running
@@ -176,6 +178,16 @@ export class ViewGlide {
     return this.path !== null
   }
 
+  /* The wheel's share of the zoom, on top of the path: see scaleBy. */
+  get wheelScale(): number {
+    return this.wheel
+  }
+
+  /* A wheel turned during the flight (LB-126): the zoom of every pose from now on, the arrival too, is scaled by the wheel, about the flight's target, so the target keeps the screen path the flight gives it while the view around it grows or shrinks at once. The path is not planned again. */
+  scaleBy(factor: number, min: number, max: number): void {
+    this.wheel = Math.min(max, Math.max(min, this.wheel * factor))
+  }
+
   get pastWidest(): boolean {
     return this.path !== null && this.s >= this.path.widest
   }
@@ -186,6 +198,7 @@ export class ViewGlide {
 
   start(from: ViewPose, nowMs: number, anchor: Point2 | null = null, pivot = false): void {
     const live = this.running && this.path !== null
+    this.wheel = 1
     this.pivot = pivot
     this.pivoting = false
     this.entrySpeed = live ? this.speedNow : 0
@@ -217,6 +230,18 @@ export class ViewGlide {
   }
 
   step(nowMs: number, goal: ViewPose, env?: FlyEnv, anchor: Point2 | null = null): ViewPose | null {
+    this.goalSeen.x = goal.x
+    this.goalSeen.y = goal.y
+    const pose = this.stepPath(nowMs, goal, env, anchor)
+    const k = this.wheel
+    if (pose === null || k === 1) {
+      return pose
+    }
+    const g = this.goalSeen
+    return { x: g.x + (pose.x - g.x) / k, y: g.y + (pose.y - g.y) / k, zoom: pose.zoom * k }
+  }
+
+  private stepPath(nowMs: number, goal: ViewPose, env?: FlyEnv, anchor: Point2 | null = null): ViewPose | null {
     if (!this.running) {
       return null
     }
@@ -229,6 +254,8 @@ export class ViewGlide {
     }
     const p0 = this.startPoint(anchor, env.period)
     const g = this.unwrapGoal(goal, p0, env.period)
+    this.goalSeen.x = g.x
+    this.goalSeen.y = g.y
     if (this.path === null) {
       const viewMin = Math.max(env.viewMin, 1e-9)
       const q = this.pivot ? pivotOffset(p0, g, this.from.zoom, goal.zoom, this.pivotAt) : null

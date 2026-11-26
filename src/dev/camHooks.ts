@@ -6,6 +6,7 @@ import { nearImage } from '../render/period'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
 import { indexOfId, type SelectionView } from '../ui/selection'
 import type { CameraControl } from '../app/cameraControl'
+import type { Focus } from '../app/focus'
 import type { CloseUp } from '../app/closeUp'
 import type { FrameIntake } from '../app/frameIntake'
 import type { SelectionControl } from '../app/selectionControl'
@@ -41,6 +42,10 @@ export interface CamLogEntry {
   glide: boolean
   scene: string | null
   bodies: DrawnBody[]
+  follow: 'none' | 'star' | 'body'
+  target: { x: number; y: number } | null
+  jobStart: number | null
+  spanMs: number
 }
 
 export interface CamHooks {
@@ -52,6 +57,10 @@ export interface CamHooks {
   camReset(starId: number): boolean
   camSuns(): { x: number; y: number; r: number; id: number; alpha: number }[]
   camSystem(starId: number): { index: number; composition: string; radiusEarth: number; moons: number; present: boolean }[]
+  camView(starId: number, zoom: number, dx: number, dy: number): boolean
+  camFlyGalaxy(uid: number): boolean
+  camTarget(): { x: number; y: number } | null
+  camFlight(): { busy: boolean; arrive: string | null; elapsedMs: number | null; spanMs: number; planned: boolean; glide: boolean }
 }
 
 const NONE: DrawnBody = { x: NaN, y: NaN, r: null, src: 'none', layer: null }
@@ -114,10 +123,36 @@ export function installCamHooks(p: CamHookPorts): void {
     return mapOf(b)
   }
 
+  let lastTo: Focus | null = null
+  let jobFrom: number | null = null
+  const targetAt: Point = { x: 0, y: 0 }
+  const resolveFocus = (f: Focus, out: Point): boolean => (p.cam as unknown as { drawnAt(f: Focus, out: Point): boolean }).drawnAt(f, out)
+  const targetOnScreen = (): { x: number; y: number } | null => {
+    if (lastTo === null || !resolveFocus(lastTo, targetAt)) {
+      return null
+    }
+    return { x: p.camera.worldToScreenX(nearImage(targetAt.x, p.camera.x, p.camera.period)) * ART_SCALE, y: p.camera.worldToScreenY(nearImage(targetAt.y, p.camera.y, p.camera.period)) * ART_SCALE }
+  }
+  let glideFrom: number | null = null
+  const closeSpan = (): number => (p.closeUp.glide as unknown as { spanMs: number }).spanMs
+  const trackJob = (): void => {
+    glideFrom = p.closeUp.glide.active ? (glideFrom ?? performance.now()) : null
+    const job = p.cam.job
+    if (job === null) {
+      jobFrom = null
+      return
+    }
+    if (jobFrom === null || lastTo !== job.to) {
+      jobFrom = performance.now()
+    }
+    lastTo = job.to
+  }
+
   const original = p.closeUp.noteShown.bind(p.closeUp)
   p.closeUp.noteShown = (scene: CloseScene | null): void => {
     original(scene)
     shown = scene
+    trackJob()
     if (log === null || log.length >= cap) {
       return
     }
@@ -134,12 +169,17 @@ export function installCamHooks(p: CamHookPorts): void {
       glide: p.closeUp.glide.active,
       scene: scene === null ? null : `${scene.starId}:${scene.planetIndex}:${scene.moonIndex}`,
       bodies: frame === null || indexOfId(frame.pick.id, frame.pick.count, watched[0]?.starId ?? -1) < 0 ? watched.map(() => NONE) : watched.map(drawnOf),
+      follow: !p.selection.following ? 'none' : p.selection.followsBody ? 'body' : 'star',
+      target: targetOnScreen(),
+      jobStart: jobFrom ?? glideFrom,
+      spanMs: p.cam.job === null && p.closeUp.glide.active ? closeSpan() : p.cam.glide.durationMs,
     })
   }
 
   const hooks: CamHooks = {
     camWatch: (bodies) => {
       watched = bodies.map((b) => ({ ...b }))
+      lastTo = null
     },
     camLogStart: (limit = 4000) => {
       cap = limit
@@ -165,6 +205,38 @@ export function installCamHooks(p: CamHookPorts): void {
       p.closeUp.syncMaxZoom()
       p.camera.place(nearImage(drawn.pick.x[i], p.camera.x, p.camera.period), nearImage(drawn.pick.y[i], p.camera.y, p.camera.period), p.camera.systemFrameZoom(p.lookup.systemAround(starId)))
       return true
+    },
+    camView: (starId, zoom, dx, dy) => {
+      const drawn = p.intake.drawn
+      const i = drawn === null ? -1 : indexOfId(drawn.pick.id, drawn.pick.count, starId)
+      if (drawn === null || i < 0) {
+        return false
+      }
+      p.cam.cancelMotion()
+      p.closeUp.dropLock()
+      p.selector.clear('probe')
+      p.closeUp.syncMaxZoom()
+      lastTo = null
+      p.camera.place(nearImage(drawn.pick.x[i], p.camera.x, p.camera.period) + dx, nearImage(drawn.pick.y[i], p.camera.y, p.camera.period) + dy, zoom)
+      return true
+    },
+    camTarget: () => {
+      const t = targetOnScreen()
+      if (t !== null || watched[0] === undefined) {
+        return t
+      }
+      const d = drawnOf(watched[0])
+      return Number.isFinite(d.x) ? { x: d.x, y: d.y } : null
+    },
+    camFlyGalaxy: (uid) => {
+      p.selector.selectGalaxy(uid)
+      p.cam.flyToSelection()
+      return p.cam.job !== null
+    },
+    camFlight: () => {
+      const glide = p.closeUp.glide.active && p.cam.job === null
+      const from = glide ? glideFrom : jobFrom
+      return { busy: p.cam.job !== null || p.closeUp.glide.active, arrive: p.cam.job?.arrive ?? null, elapsedMs: from === null ? null : performance.now() - from, spanMs: glide ? closeSpan() : p.cam.glide.durationMs, planned: glide || p.cam.glide.planned, glide }
     },
     camBusy: () => p.cam.job !== null || p.closeUp.glide.active,
     camSuns: () => (shown?.suns ?? []).map((sun) => ({ x: sun.x * ART_SCALE, y: sun.y * ART_SCALE, r: sun.radius * ART_SCALE, id: sun.id, alpha: sun.alpha ?? 1 })),

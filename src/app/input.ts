@@ -15,6 +15,7 @@ import type { SimClient } from '../worker/client'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
 import type { FrameIntake } from './frameIntake'
+import { wheelIntoFlight } from './flightWheel'
 import type { Markers } from './markers'
 import type { Opening } from './opening'
 import type { SelectionControl } from './selectionControl'
@@ -102,8 +103,10 @@ export class Input {
 
   zoomBy(ax: number, ay: number, factor: number): void {
     const { cam, closeUp, onboarding } = this.d
-    cam.userCancel()
-    closeUp.zoomBy(ax, ay, factor, this.bodyAt(ax, ay))
+    if (!wheelIntoFlight(this.d, factor)) {
+      cam.userCancel()
+      closeUp.zoomBy(ax, ay, factor, this.bodyAt(ax, ay))
+    }
     onboarding.notify('zoomed', this.d.now())
   }
 
