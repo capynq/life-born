@@ -2,7 +2,7 @@
 id: LB-51
 title: Brightness budget: a quiet majority, one bright thing at a time
 kind: idea
-status: idea
+status: next
 priority: P3
 size: S
 area: [render, ui]
@@ -23,3 +23,4 @@ Fable's gap list asks for a quiet majority of the view with one bright thing at 
 ## Notes
 
 - Source: morning questions file, Fable's view (item 2).
+- 2026-11-26 Owner: yes, a written rule with a visual check (docs/decisions.md). Build: a docs/design note, then a check on the standard views (map, galaxy, system, close-up) that counts competing bright regions; queued after the powers page, since it needs the one shared headless browser.
