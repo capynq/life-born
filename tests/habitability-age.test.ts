@@ -168,7 +168,7 @@ describe('host light ages', () => {
     const pair = pairDisplayOf(SEEDS[0], 2, PAIR_STAGE_CODE.wdStar, core, living, 5) as PairDisplay
     const planet = systemOfStar(SEEDS[0], 2).planets[0]
     const age = 0.2 * lifetimeOfMass(living)
-    const span = habitableUntil(planet, { mass: core + living, pair, kind: Kind.Star, ageSeconds: age }, 0, { mask: 0xffffffff, cut: 0, forming: 0, traits: 0 })
+    const span = habitableUntil(planet, { mass: core + living, pair, kind: Kind.Star, ageSeconds: age }, 0, { mask: 0xffffffff, cut: 0, forming: 0, traits: 0, climate: 0 })
     expect(span).toBe(lifetimeOfMass(living) - age)
     expect(lifetimeOfMass(core)).toBeGreaterThan(lifetimeOfMass(living))
   })

@@ -45,12 +45,14 @@ export function lightOfLum(lum: number): StarLight {
   }
 }
 
+/* A nudged world (`flux`) is warmed and zoned at its light's distance aC; tides and the orbit it reports keep the true one. */
 export function planetStateFor(p: PlanetSpec, light: StarLight): PlanetState {
   const aAU = p.x * AU_PER_X
-  const eqK = (T_EQ_K * Math.pow(light.lum, 0.25)) / Math.sqrt(aAU)
-  const inHabitableZone = aAU >= light.hzInnerAU && aAU <= light.hzOuterAU
-  const cls = classify(p, eqK, aAU, inHabitableZone, light)
-  const tempK = cls === 'greenhouse' ? eqK + GREENHOUSE_BOOST_K * greenhouseShare(aAU, light.hzInnerAU) : eqK
+  const aC = p.flux === undefined ? aAU : aAU / Math.sqrt(p.flux)
+  const eqK = (T_EQ_K * Math.pow(light.lum, 0.25)) / Math.sqrt(aC)
+  const inHabitableZone = aC >= light.hzInnerAU && aC <= light.hzOuterAU
+  const cls = classify(p, eqK, aC, inHabitableZone, light)
+  const tempK = cls === 'greenhouse' ? eqK + GREENHOUSE_BOOST_K * greenhouseShare(aC, light.hzInnerAU) : eqK
   const lock = lockOf(p, aAU, light.lum)
   return { aAU, tempK, cls, inHabitableZone, lock, nightFrozen: lock === 'locked' && p.massEarth < LOCKED_AIR_MASS }
 }

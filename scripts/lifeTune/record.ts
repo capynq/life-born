@@ -94,7 +94,7 @@ export function recordUniverse(seed: number, duration: number, every: number, th
       }
       for (const planet of spec.planets) {
         const world = `${record.sysId}:${planet.index}`
-        const state = slotStateOf(planet, light, record.mask, record.cut, forming, pair, record.traits ?? 0)
+        const state = slotStateOf(planet, light, record.mask, record.cut, forming, pair, record.traits ?? 0, 0)
         const mode = state === null ? 0 : modeOfState(state)
         const cur = open.get(world)
         if (cur !== undefined) {

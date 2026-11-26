@@ -37,7 +37,7 @@ describe('the impact schedule on the old-save fixtures', () => {
         continue
       }
       const replay = { bin: start, traits: 0 }
-      foldBins(hazardRow(record.seed, entry.sysId), entry.bornAt ?? -Infinity, replay, entry.bin, Infinity, entry.showerBin ?? -1, entry.never ?? 0, null)
+      foldBins(hazardRow(record.seed, entry.sysId), entry.bornAt ?? -Infinity, replay, entry.bin, Infinity, entry.showerBin ?? -1, entry.never ?? 0, null, null)
       expect(replay.bin).toBe(entry.bin)
       expect(entry.traits ?? 0).toBe(replay.traits)
       compared++

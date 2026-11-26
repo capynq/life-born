@@ -167,6 +167,11 @@ export function lifeImpact(entry: LifeSlot, world: LifeKey, lifeTier: 0 | 3 | 4,
   return { ...entry, rung, banked: 0, tries: entry.tries + 1 }
 }
 
+/* LB-8's comet on a world with surface life (systems/hand.ts): the rung falls to `depth` if it stood higher, the banked time is lost and the draws are re-rolled, so a stalled ladder is drawn again even where the rung is kept. Nothing is drawn here. */
+export function handReset(entry: LifeSlot, depth: number): LifeSlot {
+  return { ...entry, rung: Math.min(entry.rung, depth), banked: 0, tries: entry.tries + 1 }
+}
+
 /* A star-star merger that keeps the record ends every open spell: life is lost, cause merger. */
 export function mergerReset(life: readonly LifeSlot[] | undefined, time: number): LifeSlot[] | undefined {
   return life?.map((entry) => shiftMode(entry, 0, time, LIFE_CAUSE.merger))
@@ -188,6 +193,7 @@ export interface SlotFacts {
   cut: number
   forming: number
   traits: number
+  climate: number
 }
 
 /* The pure light-curve forecast: seconds from now until the slot stops carrying `mode` as its host ages (the page's own ageHost, the host's present mass and pair, a giant from STELLAR.giantFrom of its life), capped at `limit` and at the host's remaining life (a white dwarf: WD_HORIZON). It samples SEARCH_STEPS times and bisects the first change; a brief excursion between samples is missed. */
@@ -198,7 +204,7 @@ export function habitableUntil(planet: PlanetSpec, host: HostAgeing, mode: SlotM
   const modeAfter = (dt: number): SlotMode => {
     const age = host.ageSeconds + dt
     const aged = ageHost(host.mass, host.pair, { ageSeconds: age, kind: host.kind, giant: !dwarf && age >= STELLAR.giantFrom * life })
-    return slotMode(planet, habitabilityLight(aged.mass, aged.pair), facts.mask, facts.cut, facts.forming, host.pair, facts.traits)
+    return slotMode(planet, habitabilityLight(aged.mass, aged.pair), facts.mask, facts.cut, facts.forming, host.pair, facts.traits, facts.climate)
   }
   if (modeAfter(0) !== mode) {
     return 0

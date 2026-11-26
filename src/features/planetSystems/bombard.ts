@@ -32,7 +32,7 @@ function advance(region: Region, hostId: number, record: SystemRecord, toBin: nu
   pass.hostId = hostId
   pass.record = record
   pass.toBin = toBin
-  const steps = row.planets.length === 0 ? 0 : foldBins(row, known ? (record.bornAt as number) : -Infinity, cursor, toBin, budget, record.showerBin ?? -1, record.never ?? 0, landed)
+  const steps = row.planets.length === 0 ? 0 : foldBins(row, known ? (record.bornAt as number) : -Infinity, cursor, toBin, budget, record.showerBin ?? -1, record.never ?? 0, landed, null)
   if (row.planets.length === 0) {
     cursor.bin = Math.max(cursor.bin, toBin)
   }

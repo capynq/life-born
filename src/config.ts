@@ -290,6 +290,18 @@ export const LIFE = {
   clockFlux: 0.023,
 } as const
 
+/* LB-8's hand on rocky and icy planets (design 2026-11-26-powers.md, section 7; the advisor's starting values): spark costs, the shield's window in bins with its renewal share and its lead in wall seconds at the commanded rate, the light share of one climate step and the steps allowed each way, the organics credit in effective habitable seconds, and the mass under which a comet sterilises a rocky world. */
+export const HAND = {
+  cost: { delivery: 2, reset: 3, shield: 1, climate: 2 },
+  shieldBins: 100,
+  renewShare: 0.25,
+  leadSeconds: 0.25,
+  climateFlux: 0.94,
+  climateSteps: 2,
+  organics: 60,
+  sterileMass: 0.5,
+} as const
+
 export const WORLD_SCALE_DEFAULT = 1.5
 export const VOID_CONTRAST_DEFAULT = 0.08
 export const WORLD = { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT, voidModes: 8, voidMin: 0.5, voidMax: 1.5 }

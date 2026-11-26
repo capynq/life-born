@@ -25,10 +25,10 @@ describe('the effective spec on the page', () => {
   test('a stripped ocean world leaves the habitable count, a delivered dry world joins it, a bare world leaves it', () => {
     const base = system([planet({ index: 0 }), planet({ index: 1, wet: false, x: ZONE_X * 1.02 })])
     expect(summarizeSystem(base, SUN_MASS).habitable).toBe(1)
-    expect(summarizeSystem(effectiveSpec(base, 0b01), SUN_MASS).habitable).toBe(0)
-    expect(summarizeSystem(effectiveSpec(base, 0b10), SUN_MASS).habitable).toBe(2)
-    expect(summarizeSystem(effectiveSpec(base, 1 << 8), SUN_MASS).habitable).toBe(0)
-    expect(planetState(effectiveSpec(base, 1 << 8).planets[0], SUN_MASS).cls).toBe('barren')
+    expect(summarizeSystem(effectiveSpec(base, 0b01, 0), SUN_MASS).habitable).toBe(0)
+    expect(summarizeSystem(effectiveSpec(base, 0b10, 0), SUN_MASS).habitable).toBe(2)
+    expect(summarizeSystem(effectiveSpec(base, 1 << 8, 0), SUN_MASS).habitable).toBe(0)
+    expect(planetState(effectiveSpec(base, 1 << 8, 0).planets[0], SUN_MASS).cls).toBe('barren')
   })
 
   test('summarizeStar reads the traits and the habitability cache summarises again when they change', () => {

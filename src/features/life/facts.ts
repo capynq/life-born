@@ -92,13 +92,13 @@ export const isCandidate = (facts: HostFacts, planet: PlanetSpec): boolean => ((
 
 /* The slot as the page reads it now: null when it is not there. */
 export function stateNow(facts: HostFacts, planet: PlanetSpec): PlanetState | null {
-  return slotStateOf(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, facts.traits)
+  return slotStateOf(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, facts.traits, 0)
 }
 
 export const modeNow = (state: PlanetState | null): SlotMode => (state === null ? 0 : modeOfState(state))
 
 /* The slot's mode now under other impact traits. */
-export const modeWith = (facts: HostFacts, planet: PlanetSpec, traits: number): SlotMode => slotMode(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, traits)
+export const modeWith = (facts: HostFacts, planet: PlanetSpec, traits: number): SlotMode => slotMode(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, traits, 0)
 
 export function worldOf(facts: HostFacts, planet: PlanetSpec, state: PlanetState | null): LifeWorld {
   return lifeWorld(hazardRow(facts.seed, facts.record.sysId), planet, facts.born, state !== null && isLocked(state))
@@ -110,7 +110,7 @@ export function modeAtAge(facts: HostFacts, planet: PlanetSpec, ageSeconds: numb
   const span = lifetimeOfMass(turningMassOf(facts.mass, facts.pair))
   const aged = ageHost(facts.mass, facts.pair, { ageSeconds, kind: facts.kind, giant: !dwarf && ageSeconds >= STELLAR.giantFrom * span })
   const { record } = facts
-  return slotMode(planet, habitabilityLight(aged.mass, aged.pair), record.mask, record.cut, facts.forming, facts.pair, facts.traits)
+  return slotMode(planet, habitabilityLight(aged.mass, aged.pair), record.mask, record.cut, facts.forming, facts.pair, facts.traits, 0)
 }
 
 export const modeAtTime = (facts: HostFacts, planet: PlanetSpec, time: number): SlotMode => modeAtAge(facts, planet, Math.max(0, facts.age - (facts.at - time)))

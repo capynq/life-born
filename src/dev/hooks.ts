@@ -242,7 +242,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         const forming = hostForming(frame, i)
         const mass = frame.mass[i]
         const pair = pairAt(extras.seed, frame, i, id)
-        const spec = effectiveSpec(systemOfStar(extras.seed, sysId), hostTraits(frame, i))
+        const spec = effectiveSpec(systemOfStar(extras.seed, sysId), hostTraits(frame, i), 0)
         const still = summarizeSystem(spec, mass, mask, cut, pair, forming)
         const aged = ageHost(mass, pair, hostTimeOf(frame, i))
         const now = summarizeSystem(spec, aged.mass, mask, cut, aged.pair, forming)
@@ -402,7 +402,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       }
       const pick = (): { index: number; planet: number } | null => {
         for (const c of want === undefined ? candidates.slice(0, 20) : candidates) {
-          const host = effectiveSpec(systemOfStar(extras.seed, hostSystemId(frame, c.index)), hostTraits(frame, c.index))
+          const host = effectiveSpec(systemOfStar(extras.seed, hostSystemId(frame, c.index)), hostTraits(frame, c.index), 0)
           const k = moon
             ? host.planets.findIndex((p) => p.moons.length > 0)
             : host.planets.findIndex((p, planetIndex) => {

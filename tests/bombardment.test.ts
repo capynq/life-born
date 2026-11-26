@@ -127,8 +127,8 @@ describe('impact schedule', () => {
     expect(showers).toBeGreaterThan(calm)
     const a: BombardCursor = { bin: OLD, traits: 0 }
     const b: BombardCursor = { bin: OLD, traits: 0 }
-    foldBins(row, 0, a, OLD + 60_000, Infinity, -1, 0, null)
-    foldBins(row, 0, b, OLD + 60_000, Infinity, OLD + 30_000, 0, null)
+    foldBins(row, 0, a, OLD + 60_000, Infinity, -1, 0, null, null)
+    foldBins(row, 0, b, OLD + 60_000, Infinity, OLD + 30_000, 0, null, null)
     expect(b.traits).toBe(a.traits)
   })
 
@@ -136,21 +136,21 @@ describe('impact schedule', () => {
     const spec = system([planet(0, 'rocky', EARTH_X, 1, false), planet(1, 'rocky', 0.8, 0.3, true), planet(2, 'icy', 2, 1, true)])
     const row = buildRow(5, 21, spec)
     const whole: BombardCursor = { bin: 0, traits: 0 }
-    foldBins(row, 0, whole, 3000, Infinity, -1, 0, null)
+    foldBins(row, 0, whole, 3000, Infinity, -1, 0, null, null)
     const staged: BombardCursor = { bin: 0, traits: 0 }
     let steps = 0
     while (staged.bin < 3000) {
-      steps += foldBins(row, 0, staged, 3000, 37, -1, 0, null)
+      steps += foldBins(row, 0, staged, 3000, 37, -1, 0, null, null)
     }
     expect(steps).toBe(3000)
     expect(staged).toEqual(whole)
     const hits: number[] = []
     const none: BombardCursor = { bin: 0, traits: 0 }
-    foldBins(row, 0, none, 3000, Infinity, -1, 0b111, (p) => hits.push(p.index))
+    foldBins(row, 0, none, 3000, Infinity, -1, 0b111, (p) => hits.push(p.index), null)
     expect(hits).toHaveLength(0)
     expect(none.traits).toBe(0)
     const only: BombardCursor = { bin: 0, traits: 0 }
-    foldBins(row, 0, only, 3000, Infinity, -1, 0b101, (p) => hits.push(p.index))
+    foldBins(row, 0, only, 3000, Infinity, -1, 0b101, (p) => hits.push(p.index), null)
     expect(hits.length).toBeGreaterThan(0)
     expect(hits.every((index) => index === 1)).toBe(true)
     expect(only.traits & 0b101).toBe(0)
@@ -218,22 +218,22 @@ describe('effective spec', () => {
   const base = system([planet(0, 'rocky', EARTH_X, 1, false), planet(1, 'rocky', 0.8, 1, true), planet(2, 'gasGiant', 3, 100, false)])
 
   test('zero traits and untouched planets keep their objects', () => {
-    expect(effectiveSpec(base, 0)).toBe(base)
-    const one = effectiveSpec(base, 1)
+    expect(effectiveSpec(base, 0, 0)).toBe(base)
+    const one = effectiveSpec(base, 1, 0)
     expect(one).not.toBe(base)
     expect(one.planets[0].wet).toBe(true)
     expect(one.planets[1]).toBe(base.planets[1])
     expect(one.planets[2]).toBe(base.planets[2])
-    expect(effectiveSpec(base, 1)).toBe(one)
+    expect(effectiveSpec(base, 1, 0)).toBe(one)
   })
 
   test('bits read as wet flips and bare worlds', () => {
-    const spec = effectiveSpec(base, (1 << 1) | (1 << 8))
+    const spec = effectiveSpec(base, (1 << 1) | (1 << 8), 0)
     expect(spec.planets[0].bare).toBe(true)
     expect(spec.planets[0].wet).toBe(false)
     expect(spec.planets[1].wet).toBe(false)
     expect(isBareNow(base.planets[0], (1 << 1) | (1 << 8))).toBe(true)
-    expect(effectiveSpec(base, 1 << 2).planets[2]).toBe(base.planets[2])
+    expect(effectiveSpec(base, 1 << 2, 0).planets[2]).toBe(base.planets[2])
   })
 
   test('classes follow: delivered water makes a temperate world, a stripped ocean a desert, a bare world barren or lava', () => {
@@ -242,12 +242,12 @@ describe('effective spec', () => {
     const wetZone = planet(1, 'rocky', EARTH_X, 1, true)
     const spec = system([dryZone, wetZone])
     expect(planetStateFor(spec.planets[0], light).cls).toBe('desert')
-    expect(planetStateFor(effectiveSpec(spec, 1).planets[0], light).cls).toBe('temperate')
+    expect(planetStateFor(effectiveSpec(spec, 1, 0).planets[0], light).cls).toBe('temperate')
     expect(planetStateFor(spec.planets[1], light).cls).toBe('temperate')
-    expect(planetStateFor(effectiveSpec(spec, 1 << 1).planets[1], light).cls).toBe('desert')
-    expect(planetStateFor(effectiveSpec(spec, 1 << 9).planets[1], light).cls).toBe('barren')
+    expect(planetStateFor(effectiveSpec(spec, 1 << 1, 0).planets[1], light).cls).toBe('desert')
+    expect(planetStateFor(effectiveSpec(spec, 1 << 9, 0).planets[1], light).cls).toBe('barren')
     const hot = planet(0, 'rocky', 0.02, 1, false)
-    expect(planetStateFor(effectiveSpec(system([hot]), 1 << 8).planets[0], light).cls).toBe('lava')
+    expect(planetStateFor(effectiveSpec(system([hot]), 1 << 8, 0).planets[0], light).cls).toBe('lava')
   })
 
   test('the row cache is keyed by the world seed and the system, so a second universe never reads the first one\'s rows', () => {

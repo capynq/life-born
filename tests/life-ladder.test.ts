@@ -427,7 +427,7 @@ describe('the slot predicate and the forecast', () => {
     for (let sysId = 1; sysId < 4000; sysId++) {
       const spec = systemOfStar(SEED, sysId)
       for (const planet of spec.planets) {
-        const mode = slotMode(planet, habitabilityLight(SUN), 0, 0, 0, null, 0)
+        const mode = slotMode(planet, habitabilityLight(SUN), 0, 0, 0, null, 0, 0)
         if (accept(mode)) {
           return { sysId, planet, mode }
         }
@@ -442,9 +442,9 @@ describe('the slot predicate and the forecast', () => {
     expect(surface.mode).toBe(1)
     expect(ice.mode).toBe(2)
     const light = habitabilityLight(SUN)
-    expect(slotMode(surface.planet, light, 1 << surface.planet.index, 0, 0, null, 0)).toBe(0)
-    expect(slotMode(surface.planet, light, 0, 1e9, 0, null, 0)).toBe(0)
-    expect(slotMode(surface.planet, light, 0, 0, 1 << surface.planet.index, null, 0)).toBe(0)
+    expect(slotMode(surface.planet, light, 1 << surface.planet.index, 0, 0, null, 0, 0)).toBe(0)
+    expect(slotMode(surface.planet, light, 0, 1e9, 0, null, 0, 0)).toBe(0)
+    expect(slotMode(surface.planet, light, 0, 0, 1 << surface.planet.index, null, 0, 0)).toBe(0)
   })
 
   test('the traits go through the effective spec, and summarizeSystem counts the same worlds', () => {
@@ -452,9 +452,9 @@ describe('the slot predicate and the forecast', () => {
     for (let sysId = 1; sysId <= 150; sysId++) {
       const spec = systemOfStar(SEED, sysId)
       for (const traits of [0, 0b1, 0b10, 1 << 8, 0b101]) {
-        const effective = effectiveSpec(spec, traits)
-        const modes = spec.planets.map((planet) => slotMode(planet, light, 0, 0, 0, null, traits))
-        expect(modes).toEqual(effective.planets.map((planet) => slotMode(planet, light, 0, 0, 0, null, 0)))
+        const effective = effectiveSpec(spec, traits, 0)
+        const modes = spec.planets.map((planet) => slotMode(planet, light, 0, 0, 0, null, traits, 0))
+        expect(modes).toEqual(effective.planets.map((planet) => slotMode(planet, light, 0, 0, 0, null, 0, 0)))
         expect(modes.filter((m) => m === 1).length).toBe(summarizeSystem(effective, SUN).habitable)
       }
     }
@@ -466,8 +466,8 @@ describe('the slot predicate and the forecast', () => {
     for (let sysId = 1; sysId < 4000 && checked < 6; sysId++) {
       for (const planet of systemOfStar(SEED, sysId).planets) {
         const host = { mass: SUN, pair: null, kind: Kind.Star, ageSeconds: 0 }
-        const facts = { mask: 0, cut: 0, forming: 0, traits: 0 }
-        const mode = slotMode(planet, habitabilityLight(SUN), 0, 0, 0, null, 0)
+        const facts = { mask: 0, cut: 0, forming: 0, traits: 0, climate: 0 }
+        const mode = slotMode(planet, habitabilityLight(SUN), 0, 0, 0, null, 0, 0)
         if (mode === 0) {
           expect(habitableUntil(planet, host, 1, facts)).toBe(0)
           continue
@@ -478,7 +478,7 @@ describe('the slot predicate and the forecast', () => {
         expect(until).toBeLessThanOrEqual(life)
         const at = (dt: number): SlotMode => {
           const aged = ageHost(SUN, null, { ageSeconds: dt, kind: Kind.Star, giant: dt >= 0.9 * life })
-          return slotMode(planet, habitabilityLight(aged.mass, aged.pair), 0, 0, 0, null, 0)
+          return slotMode(planet, habitabilityLight(aged.mass, aged.pair), 0, 0, 0, null, 0, 0)
         }
         if (until < life) {
           bisected++

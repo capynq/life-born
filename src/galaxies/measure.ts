@@ -166,7 +166,7 @@ export class LiveMeasure {
       this.memo.clear()
     }
     const spec = cached !== undefined && cached.sysId === sysId ? cached.spec : systemOfStar(this.worldSeed, sysId)
-    const summary = summarizeSystem(effectiveSpec(spec, traits), host.mass, mask, cut, pair, forming)
+    const summary = summarizeSystem(effectiveSpec(spec, traits, 0), host.mass, mask, cut, pair, forming)
     const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, forming, traits, planets: presentPlanets(spec.planets, mask, cut, forming).length, lum, habitable: summary.habitable, worlds: summary.worlds ?? NO_WORLDS }
     this.memo.set(starId, entry)
     return entry

@@ -37,7 +37,7 @@ function ageOf(region: Region, record: SystemRecord, planet: PlanetSpec): number
 function habitableNow(region: Region, hostIndex: number, planet: PlanetSpec, traits: number): boolean {
   const { bodies } = region
   const aged = ageHost(bodies.mass[hostIndex], null, hostTimeOf(bodies, hostIndex))
-  return isHabitable(habitabilityOf(effectivePlanet(planet, traits), aged.mass))
+  return isHabitable(habitabilityOf(effectivePlanet(planet, traits, 0), aged.mass))
 }
 
 function runSeed(seed: number): void {
@@ -177,7 +177,7 @@ function wetShares(region: Region, seed: number): string {
       if (isLost(record, planet) || ((record.never ?? 0) >>> planet.index & 1) !== 0 || ageOf(region, record, planet) < 0 || planet.composition !== 'rocky') {
         continue
       }
-      const eff = effectivePlanet(planet, record.traits ?? 0)
+      const eff = effectivePlanet(planet, record.traits ?? 0, 0)
       if (ageOf(region, record, planet) >= HEAVY_END_S) {
         before.n++
         before.wet += planet.wet ? 1 : 0

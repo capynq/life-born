@@ -69,12 +69,12 @@ export class WorldLookup {
   readonly hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => {
     const frame = this.d.client.latest
     const at = frame && bodyId !== undefined ? indexOfId(frame.id, frame.count, bodyId) : -1
-    return effectiveSpec(this.d.naming.hostSpecOf(sysId, bodyId), frame && at >= 0 ? hostTraits(frame, at) : 0)
+    return effectiveSpec(this.d.naming.hostSpecOf(sysId, bodyId), frame && at >= 0 ? hostTraits(frame, at) : 0, 0)
   }
 
   readonly systemAround = (starId: number): SystemSpec => this.hostSpecOf(this.systemIdOfBody(starId), starId)
 
-  readonly hostAt = (frame: FrameData, index: number): SystemSpec => effectiveSpec(this.d.naming.hostSpecOf(hostSystemId(frame, index), frame.id[index]), hostTraits(frame, index))
+  readonly hostAt = (frame: FrameData, index: number): SystemSpec => effectiveSpec(this.d.naming.hostSpecOf(hostSystemId(frame, index), frame.id[index]), hostTraits(frame, index), 0)
 
   readonly slotAt = (frame: FrameData, hostIndex: number, planetIndex: number): SlotReading => readSlot(frame, hostIndex, this.hostAt(frame, hostIndex), planetIndex)
 

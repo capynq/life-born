@@ -68,7 +68,7 @@ function strippable(): { seed: number; x: PlanetSpec; y: PlanetSpec } {
       if (p.composition !== 'rocky' || !p.wet || p.massEarth < 0.5 || p.massEarth >= 2.5) {
         continue
       }
-      if (modeOfState(habitabilityOf(p, STAR_MASS)) !== 1 || modeOfState(habitabilityOf(effectivePlanet(p, 1 << p.index), STAR_MASS)) !== 0) {
+      if (modeOfState(habitabilityOf(p, STAR_MASS)) !== 1 || modeOfState(habitabilityOf(effectivePlanet(p, 1 << p.index, 0), STAR_MASS)) !== 0) {
         continue
       }
       const other = row.planets.find((q) => q.index !== p.index)
@@ -119,7 +119,7 @@ describe('life hooks (LB-112 and the life review)', () => {
       const pairBlind = ageHost(bodies.mass[i], null, hostTimeOf(bodies, i))
       for (const planet of facts.spec.planets) {
         const entry = record.life?.find((candidate) => candidate.slot === planet.index)
-        const shelledBlind = habitabilityOf(effectivePlanet(planet, record.traits ?? 0), pairBlind.mass).cls === 'icy-ocean'
+        const shelledBlind = habitabilityOf(effectivePlanet(planet, record.traits ?? 0, 0), pairBlind.mass).cls === 'icy-ocean'
         if (isCandidate(facts, planet) && modeNow(stateNow(facts, planet)) === 2 && !shelledBlind && entry !== undefined && entry.mode === 2 && entry.since < Math.floor(region.time) - 2) {
           sample = { id, planet }
           break

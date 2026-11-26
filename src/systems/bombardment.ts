@@ -1,3 +1,4 @@
+import { HAND } from '../config'
 import { hash32 } from '../sim/rng'
 import { AU_PER_X, BARREN_MASS } from './constants'
 import { formsAt } from './formation'
@@ -80,6 +81,15 @@ export interface BombardCursor {
 }
 
 export type HitHandler = (planet: PlanetSpec, tier: ImpactTier, bin: number, shower: boolean) => void
+
+/* LB-8's shield on one slot: [slot, fromBin, untilBin, blocked, spared]. It covers the half-open window fromBin <= bin < untilBin (inShieldWindow). */
+export type ShieldRow = readonly [slot: number, fromBin: number, untilBin: number, blocked: number, spared: number]
+
+/* A host's shield rows for one fold, and who hears each hit they turn away. */
+export interface ShieldFold {
+  rows: readonly ShieldRow[]
+  onBlocked: HitHandler | null
+}
 
 const ROW_CAP = 8192
 const rows = new Map<number, HazardRow>()
@@ -250,8 +260,21 @@ export function applyHit(traits: number, planet: PlanetSpec, tier: ImpactTier, u
   return next
 }
 
-/* Steps `cursor` over the closed bins before `toBin`, at most `budget` of them, folding every base hit into its traits. `never` marks slots that did not form for this star; a hit on one is dropped. `onHit` hears every hit that lands on a formed target, shower hits included (they leave the traits alone), before it is applied, so `cursor.traits` still holds the world as the impact found it. Returns the bins stepped. */
-export function foldBins(row: HazardRow, bornAt: number, cursor: BombardCursor, toBin: number, budget: number, showerBin: number, never: number, onHit: HitHandler | null): number {
+export function inShieldWindow(fromBin: number, untilBin: number, bin: number): boolean {
+  return bin >= fromBin && bin < untilBin
+}
+
+export function shielded(rows: readonly ShieldRow[], slot: number, bin: number): boolean {
+  for (const row of rows) {
+    if (row[0] === slot && inShieldWindow(row[1], row[2], bin)) {
+      return true
+    }
+  }
+  return false
+}
+
+/* Steps `cursor` over the closed bins before `toBin`, at most `budget` of them, folding every base hit into its traits. `never` marks slots that did not form for this star; a hit on one is dropped. `onHit` hears every hit that lands on a formed target, shower hits included (they leave the traits alone), before it is applied, so `cursor.traits` still holds the world as the impact found it. A hit on a slot inside one of `shields`' windows is turned away: `onHit` does not hear it and the traits keep it out, and `shields.onBlocked` hears it instead. Returns the bins stepped. */
+export function foldBins(row: HazardRow, bornAt: number, cursor: BombardCursor, toBin: number, budget: number, showerBin: number, never: number, onHit: HitHandler | null, shields: ShieldFold | null): number {
   let steps = 0
   while (cursor.bin < toBin && steps < budget) {
     const bin = cursor.bin
@@ -260,6 +283,12 @@ export function foldBins(row: HazardRow, bornAt: number, cursor: BombardCursor, 
       const impact = scratch[j]
       const planet = row.planets.find((candidate) => candidate.index === impact.slot)
       if (planet === undefined || ((never >>> planet.index) & 1) !== 0) {
+        continue
+      }
+      if (shields !== null && shielded(shields.rows, planet.index, bin)) {
+        if (shields.onBlocked !== null) {
+          shields.onBlocked(planet, impact.tier, bin, impact.shower)
+        }
         continue
       }
       if (onHit !== null) {
@@ -275,34 +304,61 @@ export function foldBins(row: HazardRow, bornAt: number, cursor: BombardCursor, 
   return steps
 }
 
+/* LB-8's climate word: one signed nibble per trait slot, k from -HAND.climateSteps (cooler) to +HAND.climateSteps (warmer), packed unsigned into 32 bits. Step k scales the light the world takes in by climateFlux^-k; the shares are built by multiplication, so every engine reads the same numbers. */
+const CLIMATE_BITS = 4
+const CLIMATE_KEY = 65536
+const STEP_FLUX = ((f: number): readonly number[] => [f * f, f, 1, 1 / f, 1 / (f * f)])(HAND.climateFlux)
+
+export function climateStep(climate: number, slot: number): number {
+  const n = (climate >>> (CLIMATE_BITS * slot)) & 0xf
+  return n >= 8 ? n - 16 : n
+}
+
+export function withClimateStep(climate: number, slot: number, k: number): number {
+  const shift = CLIMATE_BITS * slot
+  return ((climate & ~(0xf << shift)) | ((k & 0xf) << shift)) >>> 0
+}
+
+export function fluxOfStep(k: number): number {
+  const steps = HAND.climateSteps
+  return STEP_FLUX[Math.max(-steps, Math.min(steps, k)) + steps]
+}
+
 const effective = new WeakMap<SystemSpec, Map<number, SystemSpec>>()
 
-export function effectivePlanet(planet: PlanetSpec, traits: number): PlanetSpec {
+export function effectivePlanet(planet: PlanetSpec, traits: number, climate: number): PlanetSpec {
   if (planet.index >= TRAIT_SLOTS || RESPONSE[planet.composition].target === false) {
     return planet
   }
   const wet = isWetNow(planet, traits)
   const bare = isBareNow(planet, traits)
+  const k = climate === 0 ? 0 : climateStep(climate, planet.index)
+  if (k !== 0) {
+    const flux = fluxOfStep(k)
+    return bare ? { ...planet, wet, bare: true, flux } : { ...planet, wet, flux }
+  }
   if (wet === planet.wet && !bare) {
     return planet
   }
   return bare ? { ...planet, wet, bare: true } : { ...planet, wet }
 }
 
-/* The one place a world's class is decided by impacts: the spec as it is now, with each slot's wet state and air read from the two bits. A zero word and every untouched planet keep their own objects, so identity-keyed readers see no change. */
-export function effectiveSpec(spec: SystemSpec, traits: number): SystemSpec {
-  if (traits === 0) {
+/* The one place a world's class is decided by impacts and climate: the spec as it is now, with each slot's wet state and air read from the two trait bits and its light share from its climate nibble. Zero words and every untouched planet keep their own objects, so identity-keyed readers see no change. Memoised per spec by traits + 65536 x climate, exact in a double. */
+export function effectiveSpec(spec: SystemSpec, traits: number, climate: number): SystemSpec {
+  if (traits === 0 && climate === 0) {
     return spec
   }
-  let byTraits = effective.get(spec)
-  if (byTraits === undefined) {
-    byTraits = new Map()
-    effective.set(spec, byTraits)
+  let byKey = effective.get(spec)
+  if (byKey === undefined) {
+    byKey = new Map()
+    effective.set(spec, byKey)
   }
-  let hit = byTraits.get(traits)
+  const word = climate >>> 0
+  const key = climate === 0 ? traits : traits + CLIMATE_KEY * word
+  let hit = byKey.get(key)
   if (hit === undefined) {
-    hit = { designation: spec.designation, planets: spec.planets.map((planet) => effectivePlanet(planet, traits)), belts: spec.belts }
-    byTraits.set(traits, hit)
+    hit = { designation: spec.designation, planets: spec.planets.map((planet) => effectivePlanet(planet, traits, word)), belts: spec.belts }
+    byKey.set(key, hit)
   }
   return hit
 }

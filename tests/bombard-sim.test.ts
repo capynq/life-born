@@ -41,7 +41,7 @@ function seedWithRocky(min: number): { seed: number; id: number } {
 
 function replay(seed: number, record: SystemRecord, toBin: number): { bin: number; traits: number } {
   const cursor = { bin: Math.floor(record.bornAt ?? 0), traits: 0 }
-  foldBins(hazardRow(seed, record.sysId), record.bornAt ?? -Infinity, cursor, toBin, Infinity, -1, record.never ?? 0, null)
+  foldBins(hazardRow(seed, record.sysId), record.bornAt ?? -Infinity, cursor, toBin, Infinity, -1, record.never ?? 0, null, null)
   return cursor
 }
 

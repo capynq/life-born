@@ -39,6 +39,8 @@ export interface PlanetSpec {
   wet: boolean
   /* Set by the page from the impact traits: an atmosphere worn away by impacts, so the world reads as bare rock. */
   bare?: boolean
+  /* Set from LB-8's climate nudge: the share of its star's light the world takes in, so its warmth and zone read as if it orbited at a / sqrt(flux). Absent for an untouched world. */
+  flux?: number
   moons: MoonSpec[]
 }
 
