@@ -4,6 +4,12 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-11-26
 
+- **Civilisations first, shown not told** (owner, after playing). The game does not yet let the player feel civilisations grow, and the pixel text is too hard to read. Direction:
+  - Civilisations are the feature to look at: where they are must be obvious at every zoom, the most important things (a dynasty among the stars) must be the most visible, and a world with minds shows several countries and cities, with a toggle between views (countries, buildings).
+  - Less text, more graphics: a card explains life and its stages with pictures, not rung letters and points; text that stays must be readable.
+  - This reverses the "faint" civ map level and lets civ milestones be loud.
+  - Camera and bodies: zoom never drops the selected body; a planet and its moon are one scene the camera moves through, with no redraw at other distances when the moon is clicked; planet to star is one smooth flight; every body zooms in further; a black hole's disc is sized against stars and scales with zoom.
+  - The powers batch (LB-8 P2) is parked until this lands.
 - **Binary pair framing is dropped** (owner, LB-40). The companion already fits at entry zoom in every measured case, so the parked framing patch is deleted.
 - **Brightness budget is a rule** (owner, LB-51). A view keeps a quiet majority with one bright thing at a time. It goes into docs/design, and a visual check on standard views flags frames where several bright things compete.
 - **Rogue, lost and dispersed events stay out of the toasts** (LB-20; applies the 2026-11-21 toasts rule). They are neither firsts nor saved bodies, so they live in Story and the log only. The keep table (`keptToast`) already enforced this; the selected-planet and galaxy pushes are now log-only calls (the galaxy one, already logged by its feed row, is removed). A saved planet that goes rogue or is lost keeps its clickable `savedEvent` toast, which flies to the planet.
