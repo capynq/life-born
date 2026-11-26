@@ -198,8 +198,6 @@ describe('the beats reach the player', () => {
       restored: {
         eras: { rank: LATE_RANK.waning, peak: 1, peakTime: 0, reference: 1, riseTime: 0, halfSince: null, tenthSince: null },
         births: 0,
-        deaths: 0,
-        halfDeadSaid: false,
         worldSeen: true,
         light: 1,
         lightAtWaning: 1,

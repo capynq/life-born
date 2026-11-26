@@ -27,4 +27,19 @@ describe('codex layout', () => {
     const needed = SAVED_ROWS_BEFORE_SCROLL * SAVED_ROW_PX + (SAVED_ROWS_BEFORE_SCROLL - 1) * SAVED_GAP_PX + SAVED_LIST_MARGIN_PX + CODEX_CHROME_PX
     expect(Number(height![1])).toBeGreaterThanOrEqual(needed)
   })
+
+  test('the centred hint stays clear of the open Codex on both sides (LB-99)', () => {
+    const hint = ruleOf('.hint')
+    expect(hint).toMatch(/box-sizing:\s*border-box;/)
+    expect(hint).toMatch(/max-width:\s*calc\(100vw - 2 \* \(max\(var\(--col\), var\(--col-codex\)\) \+ var\(--gutter\) \+ var\(--gap\)\)\);/)
+  })
+
+  test('a compact title card sits under the PAUSED pill when both show (LB-99)', () => {
+    const pill = ruleOf('.speed-pill').match(/top:\s*calc\(var\(--gutter\) \+ var\(--tap\) \+ (\d+)px \* var\(--ui-scale\)\);/)
+    const lowered = STYLE_CSS.match(/#ui:has\(\.speed-pill:not\(\[hidden\]\)\) \.title-card\.title-card-compact \{\s*top:\s*calc\(var\(--gutter\) \+ var\(--tap\) \+ (\d+)px \* var\(--ui-scale\)\);/)
+    expect(pill).not.toBeNull()
+    expect(lowered).not.toBeNull()
+    const PILL_HEIGHT_PX = 27
+    expect(Number(lowered![1])).toBeGreaterThanOrEqual(Number(pill![1]) + PILL_HEIGHT_PX)
+  })
 })

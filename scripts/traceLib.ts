@@ -9,7 +9,7 @@ export type Hook = {
   selectionState(): { star: number | null; following: boolean; planet: number | null }
   cameraState(): { flight: string | null; lock: boolean; mode: string; zoom: number; maxZoom: number; targetScreen: [number, number] | null; following: boolean; followKind: string | null }
   closeActors(): { r: number; layer: number }[]
-  galaxies(): { id: number; key?: number; stars: number; outlined: boolean; labelShown: boolean }[]
+  galaxies(): { id: number; key?: number; name: string; stars: number; outlined: boolean; labelShown: boolean }[]
   galaxyRecords(): { key: number; stars: number }[]
   selectGalaxy(uid?: number): string | null
   setYears?(years: number): number
@@ -227,3 +227,11 @@ export const isGalaxyKind = (kind: string): boolean => kind.startsWith('galaxy')
 export const labelOf = (text: string): string => text.split(/\s+/).find((word) => /^[A-Z]{2,}$/.test(word)) ?? 'TEXT'
 
 export const uniqueSorted = (values: string[]): string[] => [...new Set(values)].sort()
+
+export const STAR_BAND = 3
+
+/* The trace's largest galaxy. Star counts drift by a few between runs (the pause lands on a different step), so every galaxy within STAR_BAND stars of the top count is a tie, and the tie goes to the lowest name, which an anchor id fixes. */
+export function pickLargest<Row extends { id: number; name: string; stars: number }>(rows: readonly Row[], band = STAR_BAND): Row {
+  const top = Math.max(...rows.map((row) => row.stars))
+  return rows.filter((row) => row.stars >= top - band).reduce((best, row) => (row.name < best.name ? row : best))
+}

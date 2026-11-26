@@ -297,7 +297,8 @@
   z-index: var(--z-hint);
   left: 50%;
   bottom: var(--dock);
-  max-width: calc(100vw - 2 * var(--col) - 4 * var(--gutter));
+  box-sizing: border-box;
+  max-width: calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap)));
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -1350,6 +1351,10 @@
   top: calc(var(--gutter) + 36px * var(--ui-scale));
   gap: 0;
   padding: calc(3px * var(--ui-scale)) calc(10px * var(--ui-scale));
+}
+
+#ui:has(.speed-pill:not([hidden])) .title-card.title-card-compact {
+  top: calc(var(--gutter) + var(--tap) + 44px * var(--ui-scale));
 }
 
 .title-card-compact .title-card-title {

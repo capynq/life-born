@@ -10,11 +10,10 @@ export const WANING_RATIO = 0.5
 export const WANING_HOLD_S = 5 * SIM_MINUTE_S
 export const DIM_RATIO = 0.2
 export const DIM_HOLD_S = 10 * SIM_MINUTE_S
-export const HALF_DEAD_MIN_BORN = 200
 
 export const LATE_RANK = { peak: 4, waning: 5, dim: 6 } as const
 
-export const LATE_PINS: ReadonlySet<string> = new Set(['eraPeak', 'eraWaning', 'eraDim', 'halfDead', 'lastStar', 'halfWorlds', 'lastWorld'])
+export const LATE_PINS: ReadonlySet<string> = new Set(['eraPeak', 'eraWaning', 'eraDim', 'lastStar', 'halfWorlds', 'lastWorld'])
 
 export interface LateChange {
   rank: number
@@ -133,8 +132,6 @@ export interface LateStoryState {
   beats?: LateBeatsState
   eras: LateErasState
   births: number
-  deaths: number
-  halfDeadSaid: boolean
   worldSeen: boolean
   light: number
   lightAtWaning: number | null

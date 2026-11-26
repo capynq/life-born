@@ -143,21 +143,23 @@ function born(n: number): FeedRecord[] {
 }
 
 describe('late story triggers', () => {
-  test('the half-dead news fires once, after the birth floor, when deaths reach half the births', () => {
+  test('no half-dead news exists: deaths past half the births log and toast nothing (LB-47)', () => {
     const logged: string[] = []
+    const toasted: string[] = []
     const story = new LateStory({
       log: { push: (d) => logged.push(d.pin ?? '') },
-      toasts: { push: () => undefined, log: () => undefined, hint: () => undefined },
+      toasts: { push: (m) => toasted.push(...m.map((x) => x.key)), log: () => undefined, hint: () => undefined },
       cards: { request: () => undefined },
     })
     const habitable = 1
     const stars = [{ age: 1 }]
     story.observe({ frame: fakeFrame(10, stars) as never, births: born(300), habitable, at: 0, held: false })
-    expect(logged.filter((k) => k === 'halfDead').length).toBe(0)
     const died: FeedRecord[] = Array.from({ length: 150 }, () => ({ type: 'starDied', time: 0, subjectId: 1, otherId: -1, x: 0, y: 0, value: 1 }) as FeedRecord)
     story.observe({ frame: fakeFrame(20, stars) as never, births: died, habitable, at: 1, held: false })
     story.observe({ frame: fakeFrame(30, stars) as never, births: [], habitable, at: 2, held: false })
-    expect(logged.filter((k) => k === 'halfDead').length).toBe(1)
+    expect(logged).toEqual([])
+    expect(toasted).toEqual([])
+    expect(story.exportState()).not.toHaveProperty('halfDeadSaid')
   })
 
   test('nothing is announced before the worlds era, and a finale holds the state still', () => {

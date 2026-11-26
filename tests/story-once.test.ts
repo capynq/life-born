@@ -98,7 +98,7 @@ describe('L08-2: a bookmark follows its star into the remnant', () => {
 
 describe('L08-4, L08-6, L08-19: a toast is never logged a second time, and a logged one keeps its own time', () => {
   test('saved-event and late-era toasts leave no second row', () => {
-    for (const key of ['savedEvent', 'eraPeak', 'eraWaning', 'eraDim', 'halfDead'] as const) {
+    for (const key of ['savedEvent', 'eraPeak', 'eraWaning', 'eraDim'] as const) {
       const message = key === 'savedEvent' ? say(key, 'x') : say(key)
       expect(toastDraft(message, 900)).toBeNull()
     }

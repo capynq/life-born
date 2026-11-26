@@ -4,6 +4,8 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-11-26
 
+- **Rogue, lost and dispersed events stay out of the toasts** (LB-20; applies the 2026-11-21 toasts rule). They are neither firsts nor saved bodies, so they live in Story and the log only. The keep table (`keptToast`) already enforced this; the selected-planet and galaxy pushes are now log-only calls (the galaxy one, already logged by its feed row, is removed). A saved planet that goes rogue or is lost keeps its clickable `savedEvent` toast, which flies to the planet.
+- **No half-dead news** (LB-47, recommended by the builder and applied under logic over story log; revert the commit to bring it back). The rule needed deaths of half the births with at least 200 born. Seed 1 on the lambda run, headless to 21.5 Gyr: deaths are 30% of births at 17 Gyr and 32% at 21.5 Gyr, rising about 0.4 points per Gyr and slowing, so it would fire past 60 Gyr or never. The universe beats (last star, half the worlds gone, last world) and the per-galaxy beats (LB-92) already tell the decline, so the rule, its text and its calendar title are removed (logic over a story log).
 - **Powers: your hand** (owner, answering the LB-8 design, docs/design/2026-11-26-powers.md).
   - **Targets:** any rocky or icy world, saved or not.
   - **Comets may hit worlds with life**, as an exact, previewed reset: "for all the worlds which can have reasonable effect after comet or any body hit (I mean that no sense to put comets on stars or black holes - but on any other bodies why not)". Comets also take moons, gas giants and rogue planets; not white dwarfs, neutron stars, stars or holes.

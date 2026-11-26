@@ -53,7 +53,7 @@ describe('calendar ticks', () => {
   })
 
   test('every pin kind has a title', () => {
-    expect(Object.keys(PIN_TITLE).sort()).toEqual(['centralMerge', 'endCrunch', 'endFreeze', 'endRip', 'eraDim', 'eraPeak', 'eraWaning', 'firstCivLost', 'firstContact', 'firstDisc', 'firstGiant', 'firstKilonova', 'firstLife', 'firstMerger', 'firstMinds', 'firstNova', 'firstQuasar', 'firstStarfarers', 'firstTidal', 'galaxyFormed', 'galaxyUnited', 'habitableWorld', 'halfDead', 'halfWorlds', 'lastStar', 'lastWorld', 'metalRich', 'rockyWorld', 'starBorn', 'supernova'])
+    expect(Object.keys(PIN_TITLE).sort()).toEqual(['centralMerge', 'endCrunch', 'endFreeze', 'endRip', 'eraDim', 'eraPeak', 'eraWaning', 'firstCivLost', 'firstContact', 'firstDisc', 'firstGiant', 'firstKilonova', 'firstLife', 'firstMerger', 'firstMinds', 'firstNova', 'firstQuasar', 'firstStarfarers', 'firstTidal', 'galaxyFormed', 'galaxyUnited', 'habitableWorld', 'halfWorlds', 'lastStar', 'lastWorld', 'metalRich', 'rockyWorld', 'starBorn', 'supernova'])
   })
 
   test('the calendar subtitle names the late pins once they exist', () => {
@@ -65,6 +65,11 @@ describe('calendar ticks', () => {
     const disc = entryOf({ pin: 'firstDisc', pinned: true, time: GYR_TIME })
     expect(tickTip(disc, 'Fenosa', GYR_TIME)).toBe('First disc galaxy · Fenosa · 2.4 GYR')
     expect(tickTip(disc, undefined, GYR_TIME)).toBe('First disc galaxy · 2.4 GYR')
+  })
+
+  test('a restored row whose pin no longer exists (the dropped half-dead news) shows its own text', () => {
+    const old = entryOf({ pin: 'halfDead' as never, pinned: true, time: GYR_TIME, text: 'Half of all the stars ever born have died' })
+    expect(tickTip(old, undefined, GYR_TIME)).toBe('Half of all the stars ever born have died')
   })
 })
 

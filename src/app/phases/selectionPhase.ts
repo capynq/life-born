@@ -56,10 +56,10 @@ export class SelectionPhase {
         if (wasFollowing) {
           selection.toggleFollow()
         }
-        toasts.push([say('planetRogue', name)])
+        toasts.log([say('planetRogue', name)])
       } else {
         const cause = reading.state === 'engulfed' ? 'engulfed' : rogueCauses.get(hostSystemId(frame, index), selector.planet.index)?.cause
-        toasts.push([planetLossMessage(name, cause)])
+        toasts.log([planetLossMessage(name, cause)])
         selector.clear('planet-lost-mask')
       }
       index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
@@ -71,7 +71,7 @@ export class SelectionPhase {
       index = -1
       if (at - this.planetMissingSince >= MISS_GRACE_MS) {
         const lostSys = selection.id === null ? -1 : lookup.systemIdOfBody(selection.id)
-        toasts.push([planetLossMessage(selector.planetName(), rogueCauses.get(lostSys, selector.planet.index)?.cause)])
+        toasts.log([planetLossMessage(selector.planetName(), rogueCauses.get(lostSys, selector.planet.index)?.cause)])
         selector.clear('planet-missing-500ms')
         this.planetMissingSince = null
       }

@@ -390,7 +390,7 @@ describe('a selection cannot hold a slot that is not there', () => {
 })
 
 describe('the selected planet is dropped when its slot goes', () => {
-  function phaseFor(frame: FrameData, state: { cleared: string[]; toasts: string[][] }): { phase: SelectionPhase; selector: SelectionControl; selection: Selection } {
+  function phaseFor(frame: FrameData, state: { cleared: string[]; toasts: string[][]; logged: string[][] }): { phase: SelectionPhase; selector: SelectionControl; selection: Selection } {
     const selection = new Selection()
     const lookup = lookupFor(frame)
     const selector = new SelectionControl({
@@ -409,7 +409,7 @@ describe('the selected planet is dropped when its slot goes', () => {
     }
     const deps = {
       selection,
-      toasts: { push: (lines: string[]) => state.toasts.push(lines) },
+      toasts: { push: (lines: string[]) => state.toasts.push(lines), log: (lines: string[]) => state.logged.push(lines) },
       names: { successorOf: () => null },
       rogueCauses: { get: () => undefined },
       selector,
@@ -424,9 +424,9 @@ describe('the selected planet is dropped when its slot goes', () => {
     return c.index
   }
 
-  test('an engulfed planet is cleared at once, with a toast', () => {
+  test('an engulfed planet is cleared at once, logged and not toasted (LB-20)', () => {
     const frame = frameWithStar(id)
-    const state = { cleared: [] as string[], toasts: [] as string[][] }
+    const state = { cleared: [] as string[], toasts: [] as string[][], logged: [] as string[][] }
     const { phase, selector } = phaseFor(frame, state)
     selector.selectPlanet(id, p0.index, p0.name)
     expect(tick(phase, frame, 0)).toBe(0)
@@ -434,13 +434,14 @@ describe('the selected planet is dropped when its slot goes', () => {
     tick(phase, frame, 16)
     expect(selector.planet).toBeNull()
     expect(state.cleared).toEqual(['planet-lost-mask'])
-    expect(state.toasts).toHaveLength(1)
-    expect(JSON.stringify(state.toasts[0])).toContain('swallowed')
+    expect(state.toasts).toHaveLength(0)
+    expect(state.logged).toHaveLength(1)
+    expect(JSON.stringify(state.logged[0])).toContain('swallowed')
   })
 
   test('a planet whose host star has gone is cleared after the grace', () => {
     const frame = frameWithStar(id)
-    const state = { cleared: [] as string[], toasts: [] as string[][] }
+    const state = { cleared: [] as string[], toasts: [] as string[][], logged: [] as string[][] }
     const { phase, selector } = phaseFor(frame, state)
     selector.selectPlanet(id, p0.index, p0.name)
     frame.count = 0

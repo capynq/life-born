@@ -2,9 +2,8 @@ import { writeFileSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { Kind } from '../src/sim/bodies'
 import { systemOfStar } from '../src/systems/seed'
-import { TIMEOUT, focusRadius, frames, settle, pillPaused, waitPaused, settleHud, waitFocusPaused, storyOpenOf, storyBadgeCleared, labelsOf, linesOf, panelOpen, layersOf, layerClosed, kindOf, centredOnTarget, crumbCount, cardFirstLines, cardRowKeys, zoomBucket, fleshed, hasHabitable, shownTexts, shownAny, watchToasts, categoryOf, isGalaxyKind, labelOf, uniqueSorted, type Win, type Facts } from './traceLib'
+import { TIMEOUT, focusRadius, frames, settle, pillPaused, waitPaused, settleHud, waitFocusPaused, storyOpenOf, storyBadgeCleared, labelsOf, linesOf, panelOpen, layersOf, layerClosed, kindOf, centredOnTarget, crumbCount, cardFirstLines, cardRowKeys, zoomBucket, fleshed, hasHabitable, shownTexts, shownAny, watchToasts, pickLargest, categoryOf, isGalaxyKind, labelOf, uniqueSorted, type Win, type Facts } from './traceLib'
 
-const SEED = 7
 const SAVE_KEY = 'lifeborn.saves'
 
 const argv = process.argv.slice(2)
@@ -12,11 +11,13 @@ const flag = (name: string): string => {
   const at = argv.indexOf(`--${name}`)
   const value = at < 0 ? undefined : argv[at + 1]
   if (value === undefined) {
-    console.error('usage: bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json>')
+    console.error('usage: bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json> [--seed <n>] [--years <yr/s>]')
     process.exit(2)
   }
   return value
 }
+const seedAt = argv.indexOf('--seed')
+const SEED = seedAt < 0 ? 7 : Number(argv[seedAt + 1])
 const base = flag('url').replace(/\/$/, '')
 const outFile = flag('out')
 const yearsAt = argv.indexOf('--years')
@@ -256,12 +257,9 @@ try {
   await page.keyboard.press('l')
   await frames(page)
 
-  const chosen = await page.evaluate(() => {
-    const hook = (window as unknown as Win).__lifeborn
-    const largest = hook.galaxies().reduce((best, row) => (row.stars > best.stars ? row : best))
-    hook.selectGalaxy(largest.id)
-    return largest.id
-  })
+  const rows = await page.evaluate(() => (window as unknown as Win).__lifeborn.galaxies().map((g) => ({ id: g.id, name: g.name, stars: g.stars })))
+  const chosen = pickLargest(rows).id
+  await page.evaluate((id) => (window as unknown as Win).__lifeborn.selectGalaxy(id), chosen)
   await settle(page)
   const row = await page.evaluate((id) => (window as unknown as Win).__lifeborn.galaxies().find((g) => g.id === id) ?? null, chosen)
   record('galaxy-outline', { selectedRowFound: row !== null, outlined: row?.outlined ?? null, labelShown: row?.labelShown ?? null })

@@ -100,7 +100,6 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'eraPeak',
   'eraWaning',
   'eraDim',
-  'halfDead',
   'lastStar',
   'halfWorlds',
   'lastWorld',

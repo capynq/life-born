@@ -3,9 +3,7 @@ import { EFFECT_CAP } from '../../render/effectsSpawn'
 import { C } from '../../render/palette'
 import type { SceneRenderer, SceneState } from '../../render/scene'
 import { reducedMotion } from '../../ui/motion'
-import { say } from '../../ui/messages'
 import type { Milestones } from '../../ui/milestones'
-import type { ToastSink } from '../../ui/toastPolicy'
 import type { SimClient } from '../../worker/client'
 import type { GalaxyWatch } from '../galaxies'
 import type { Opening } from '../opening'
@@ -18,7 +16,6 @@ const PING_HEADROOM = 6
 export interface GalaxyPhaseDeps {
   client: SimClient
   scene: Pick<SceneRenderer, 'effects'>
-  toasts: ToastSink
   opening: Opening
   galaxyWatch: GalaxyWatch
   milestones: Milestones
@@ -33,7 +30,7 @@ export class GalaxyPhase {
   }
 
   watch(c: TickContext): void {
-    const { client, toasts, opening, galaxyWatch, milestones, selector } = this.d
+    const { client, opening, galaxyWatch, milestones, selector } = this.d
     const { at } = c
     const frame = client.latest
     const epoch: SceneState['epoch'] = frame ? frame.epoch : 'singularity'
@@ -52,7 +49,6 @@ export class GalaxyPhase {
     if (tracking.lost?.kind === 'rewound') {
       selector.clear('galaxy-rewound')
     } else if (tracking.lost?.kind === 'dissolved') {
-      toasts.push([say('galaxyDispersed', tracking.lost.name)])
       selector.clear('galaxy-dissolved')
     }
     const trackedGalaxy = tracking.tracked

@@ -25,7 +25,6 @@ export const PIN_TITLE: Record<PinKey, string> = {
   eraPeak: ERA_TITLES.peak,
   eraWaning: ERA_TITLES.waning,
   eraDim: ERA_TITLES.dim,
-  halfDead: 'Half of all stars ever born have died',
   lastStar: 'The last star is born',
   halfWorlds: 'Half the habitable worlds are gone',
   lastWorld: 'The last habitable world is gone',
@@ -62,7 +61,11 @@ export function tickTip(entry: FeedEntry, galaxyName: string | undefined, age: n
   if (entry.pin === undefined) {
     return entry.text
   }
-  const title = galaxyName === undefined ? PIN_TITLE[entry.pin] : `${PIN_TITLE[entry.pin]} · ${galaxyName}`
+  const label: string | undefined = PIN_TITLE[entry.pin]
+  if (label === undefined) {
+    return entry.text
+  }
+  const title = galaxyName === undefined ? label : `${label} · ${galaxyName}`
   return `${title} · ${formatYearsShort(yearsOf(age))}`
 }
 

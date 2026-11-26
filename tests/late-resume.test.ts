@@ -27,14 +27,24 @@ function waningState(): LateStoryState {
   return {
     eras: { rank: LATE_RANK.waning, peak: 1.4, peakTime: 100, reference: 1.4, riseTime: 50, halfSince: null, tenthSince: null },
     births: 4000,
-    deaths: 500,
-    halfDeadSaid: false,
     worldSeen: true,
     light: 0.9,
     lightAtWaning: 1000,
     lastTime: 500,
   }
 }
+
+describe('a save written with the half-dead counters', () => {
+  test('restores with the extra keys ignored, and never writes them back', () => {
+    const old = { ...waningState(), deaths: 3000, halfDeadSaid: false } as LateStoryState
+    const { story, logged } = harness(old)
+    story.observe({ frame: frameAt(600, 1), births: [], habitable: 1, at: 0, held: false })
+    expect(logged).toEqual([])
+    const state = story.exportState()
+    expect(state).not.toHaveProperty('deaths')
+    expect(state).not.toHaveProperty('halfDeadSaid')
+  })
+})
 
 describe('starlight dims from WANING only', () => {
   test('the reference ratio is the starlight now against the starlight at WANING entry', () => {

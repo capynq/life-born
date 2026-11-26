@@ -1,5 +1,6 @@
 import type { StoryEntry } from '../names/book'
-import { DEFAULT_SPEED, RESUME_SPEED_MAX } from '../ui/speed'
+import { rateLabel } from '../ui/rateLabel'
+import { DEFAULT_SPEED, RESUME_SPEED_MAX, snapToRung } from '../ui/speed'
 import { formatYears, yearsOf } from '../ui/timeScale'
 import type { FeedRecord } from '../worker/feed'
 import type { SaveSummary } from './format'
@@ -143,7 +144,7 @@ export function awayNote(input: AwayInput): AwayNote {
     lines.push('It resumes paused, as you left it · press Space to run.')
   }
   if (input.savedSpeed !== undefined && input.savedSpeed > RESUME_SPEED_MAX) {
-    lines.push(`It resumes at ${DEFAULT_SPEED}×, not the ${input.savedSpeed}× you left it at.`)
+    lines.push(`It resumes at ${rateLabel(DEFAULT_SPEED)}, not the ${rateLabel(snapToRung(input.savedSpeed))} you left it at.`)
   }
   const elapsed = input.nowMs - input.savedAt
   const heading = elapsed < MINUTE_MS ? 'Welcome back' : `Welcome back · away ${durationText(elapsed)}`

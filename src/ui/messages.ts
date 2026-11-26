@@ -140,7 +140,6 @@ export const MESSAGE_TEXT = {
   eraPeak: (since?: string) => (since === undefined ? `${ERA_TITLES.peak} · new stars form at their fastest` : `Star birth has peaked · fastest at ${since}`),
   eraWaning: (since?: string) => (since === undefined ? `${ERA_TITLES.waning} · fewer new stars each age` : `${ERA_TITLES.waning} · under half its peak since ${since}`),
   eraDim: (since?: string) => (since === undefined ? `${ERA_TITLES.dim} · the old stars grow faint, and few new ones form` : `${ERA_TITLES.dim} · under a fifth of its peak since ${since}`),
-  halfDead: () => 'Half of all the stars ever born have died',
   lastStar: () => 'The last star is born · no new light will come',
   halfWorlds: () => 'Half the habitable worlds are gone · the peak is behind us',
   lastWorld: () => 'The last habitable world is gone',

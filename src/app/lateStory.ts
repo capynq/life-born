@@ -1,6 +1,6 @@
 import type { FrameData } from '../worker/protocol'
 import type { FeedRecord } from '../worker/feed'
-import { BIRTH_WINDOW_S, HALF_DEAD_MIN_BORN, LATE_RANK, LateEras, type LateChange, type LateStoryState } from '../ui/lateEras'
+import { BIRTH_WINDOW_S, LATE_RANK, LateEras, type LateChange, type LateStoryState } from '../ui/lateEras'
 import { LateBeats, type BeatEvent, type BeatGalaxy } from '../ui/lateBeats'
 import { say } from '../ui/messages'
 import { noSubject, type FeedDraft, type PinKey } from '../ui/feedTypes'
@@ -69,8 +69,6 @@ export class LateStory {
   private worldSeen = false
   private quietUntil = Number.NEGATIVE_INFINITY
   private births = 0
-  private deaths = 0
-  private halfDeadSaid = false
   private light = 1
   private lightNow = 0
   private lightAtWaning: number | null = null
@@ -85,8 +83,6 @@ export class LateStory {
     this.beats = new LateBeats(saved?.beats)
     if (saved !== undefined) {
       this.births = saved.births
-      this.deaths = saved.deaths
-      this.halfDeadSaid = saved.halfDeadSaid
       this.worldSeen = saved.worldSeen
       this.light = saved.light
       this.lightAtWaning = saved.lightAtWaning
@@ -102,8 +98,6 @@ export class LateStory {
     return {
       eras: this.eras.exportState(),
       births: this.births,
-      deaths: this.deaths,
-      halfDeadSaid: this.halfDeadSaid,
       worldSeen: this.worldSeen,
       light: this.light,
       lightAtWaning: this.lightAtWaning,
@@ -122,8 +116,6 @@ export class LateStory {
     for (const record of input.births) {
       if (record.type === 'starBorn') {
         this.births++
-      } else if (record.type === 'starDied') {
-        this.deaths++
       }
     }
     if (input.held) {
@@ -142,7 +134,6 @@ export class LateStory {
     if (change !== null && frame.time >= this.quietUntil) {
       this.announce(change, at, frame)
     }
-    this.checkHalfDead(frame.time)
     this.noteBeats(this.beats.observe({ time: frame.time, rank: this.eras.currentRank, habitable, births: input.births.filter((r) => r.type === 'starBorn').map((r) => r.time), galaxies: input.galaxies ?? (() => []) }))
   }
 
@@ -177,15 +168,6 @@ export class LateStory {
     this.d.cards.request(card.beat, at)
     this.d.log.push(notableDraft(message.text, frame.time, card.pin))
     this.d.toasts.push([message])
-  }
-
-  private checkHalfDead(time: number): void {
-    if (this.halfDeadSaid || this.births < HALF_DEAD_MIN_BORN || this.deaths * 2 < this.births) {
-      return
-    }
-    this.halfDeadSaid = true
-    this.d.log.push(notableDraft(say('halfDead').text, time, 'halfDead'))
-    this.d.toasts.push([say('halfDead')])
   }
 
   private noteBeats(events: readonly BeatEvent[]): void {
