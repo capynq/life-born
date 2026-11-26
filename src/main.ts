@@ -254,6 +254,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const codex = wireCodex({ ui, tips, world: feedWorld, toasts: toastDisplay, book: savedBook, focus: (target) => feedFocus.focusEntry(target),
     saved: () => ({ seed: params.seed, adopted: () => names.adopted(), latest: () => client.latest, lookup, bodyTitle: (id) => crumbPort.bodyTitle(id), bodyName: (ref) => names.bodyName(ref), endingOf: (id) => names.endingOf(id), civLineOf: (hostId, planet) => civPage.savedLine(hostId, planet),
       jumpToStar: (key) => feedFocus.jumpToStar(key), showPlaceOf: (key) => feedFocus.showPlaceOf(key), selectStar: (id) => selector.selectStar(id), release: () => { naming.rename('') }, releaseKey: (key) => { naming.releaseKey(key) } }) })
+  feedWiring.watchStory(() => codex.isOpen && codex.tab === 'story')
   const rogueCauses = new RogueCauses()
   const lifeBook = new LifeBook()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet) } })

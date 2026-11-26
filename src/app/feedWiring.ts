@@ -31,6 +31,7 @@ export class FeedWiring {
   readonly overlays: OverlayToasts
   private readonly deps: FeedWiringDeps
   private readonly records: RecordIntake
+  private storyOpen: () => boolean = () => false
 
   constructor(deps: FeedWiringDeps) {
     this.deps = deps
@@ -46,7 +47,7 @@ export class FeedWiring {
       },
       undefined,
       deps.gate,
-      () => this.feed.isOpen,
+      () => this.feed.isOpen || this.storyOpen(),
     )
     this.feed = new EventFeed(deps.ui, deps.storage, deps.world, (entry) => {
       port.focus(entry)
@@ -55,6 +56,11 @@ export class FeedWiring {
     this.planets = new PlanetToasts(deps.onces)
     this.overlays = new OverlayToasts(deps.storage)
     this.records = new RecordIntake({ feed: this.feed, world: deps.world, toasts: this.toasts, isBookmarked: deps.isBookmarked, isPlanetSaved: deps.isPlanetSaved, followBookmarks: deps.followBookmarks, flushStories: () => port.flushStories() })
+  }
+
+  /* The Story tab of the codex is a panel of its own beside the dev log; both hold a first or a saved toast until they close. */
+  watchStory(open: () => boolean): void {
+    this.storyOpen = open
   }
 
   intake(batch: readonly FeedRecord[]): void {
