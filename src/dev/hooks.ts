@@ -121,15 +121,14 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
     gravityPooled: () => extras.gravity().pooled,
     borderStats: () => extras.borderStats().map((s) => ({ ...s })),
     galaxyCentroid: (): { x: number; y: number } | null => {
-      const body = ports.frame.rendered()
+      const body = ports.frame.latest()
       const uid = extras.selectedGalaxyUid()
       const galaxy = uid === null ? undefined : extras.galaxy(uid)
-      if (galaxy === undefined || body.id === undefined || body.mass === undefined) {
+      if (galaxy === undefined || body === null) {
         return null
       }
       const reach = OUTLINE_REACH * galaxy.radius
-      const frame = ports.frame.latest()
-      const period = frame ? frame.period : 0
+      const period = body.period
       const anchor = extras.borderAnchor(galaxy.uid)
       if (anchor === undefined) {
         return null

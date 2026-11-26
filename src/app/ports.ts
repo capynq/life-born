@@ -3,7 +3,6 @@ import type { GalaxyNames } from './bodyRenamer'
 import type { RenameSubject } from './renameSubject'
 import type { SavedRef } from '../save/format'
 import type { ProbeStats } from '../render/followProbe'
-import type { BodyView } from '../render/view'
 import type { CameraReadout } from '../ui/devReadouts'
 import type { SystemSpec } from '../systems/types'
 import type { BookChange } from '../names/book'
@@ -20,7 +19,6 @@ export type ProbeMode = 'star' | 'planet' | 'galaxy'
 export interface FramePort {
   latest(): FrameData | null
   simTime(): number
-  rendered(): BodyView
 }
 
 export interface ClockPort {

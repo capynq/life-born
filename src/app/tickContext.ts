@@ -11,7 +11,7 @@ import type { FrameData } from '../worker/protocol'
 import type { HintLine } from '../ui/onboarding'
 import { EMPTY_VIEW } from './frameIntake'
 
-/* The values one tick hands from phase to phase. One instance lives for the page; every field a phase reads is written by an earlier phase of the same tick (see tick-order), except the persistent block, which carries over between ticks. */
+/* The values one tick hands from phase to phase. One instance lives for the page; every field a phase reads is written by an earlier phase of the same tick (see docs/frame-order.md), except the persistent block, which carries over between ticks. */
 export class TickContext {
   lastFrameMs = performance.now()
   fps = 60

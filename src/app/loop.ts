@@ -16,7 +16,7 @@ const FPS_SMOOTHING = 0.1
 /* What the loop is built from: each phase names its own slice, and this is the union of them. */
 export type FramePorts = CameraPhaseDeps & CardPhaseDeps & CensusPhaseDeps & DirectorPhaseDeps & DrawPhaseDeps & EventsPhaseDeps & GalaxyPhaseDeps & HoverPhaseDeps & HudPhaseDeps & SelectionPhaseDeps & ViewPhaseDeps & { now: () => number }
 
-/* The per-frame orchestrator. Each call below is one step of the documented tick order (tick-order.md, T0 to T27); the steps hand values on through the one TickContext and must not be merged or reordered. */
+/* The per-frame orchestrator. Each call below is one step of the tick order in docs/frame-order.md; the steps hand values on through the one TickContext and must not be merged or reordered. */
 export class FrameLoop {
   private readonly ctx = new TickContext()
   private readonly now: () => number

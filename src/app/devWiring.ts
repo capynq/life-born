@@ -65,7 +65,6 @@ export function wireDevHooks(w: DevWiring): void {
     frame: {
       latest: () => client.latest,
       simTime: () => client.latest?.time ?? 0,
-      rendered: () => intake.rendered,
     },
     clock: { now },
     camera: {

@@ -172,6 +172,16 @@ describe('the card for a young star', () => {
     expect(strip.history).toContain(' by ')
   })
 
+  test('the forming note counts from the record birth, not the body age', () => {
+    const bits = 1 << giantFirst.index
+    const born = frameWithStar(id, bits, 1e6)
+    born.time = 50
+    born.sysBornAt[0] = 49.9
+    const expected = formingNote(SEED, id, giantFirst, 0.1)
+    expect(expected).not.toBe(formingNote(SEED, id, giantFirst, 1e6))
+    expect(lookupFor(born).siblingStrip(born, 0, spec, id, 0, 0).notes?.[spec.planets.indexOf(giantFirst)]).toBe(expected)
+  })
+
   test('the summary names the forming slots instead of counting them as lost', () => {
     expect(systemSummary(spec, [], spec.planets.length)).toBe(`NO PLANETS YET · ${spec.planets.length} FORMING`)
     expect(systemSummary(spec, [], 0)).toBe(`PLANETS 0 LEFT OF ${spec.planets.length} · ALL LOST`)

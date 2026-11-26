@@ -79,7 +79,6 @@ export interface HoleFeedReading {
 export class FrameIntake {
   readonly clock = new FrameClock()
   drawn: DrawnFrame | null = null
-  rendered: BodyView = EMPTY_VIEW
   private readonly client: Pick<SimClient, 'latest' | 'onFrame'>
   private readonly images = new ImagedPositions()
 

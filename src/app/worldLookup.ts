@@ -159,7 +159,9 @@ export class WorldLookup {
     }
     const changed = hostTraits(frame, index) === 0 ? [] : host.planets.map((p) => this.impactNoteOf(p, frame, index, sysId))
     if (forming !== 0) {
-      strip.notes = host.planets.map((p, k) => (conditions[k] === 'forming' ? formingNote(this.d.seed, sysId, p, frame.age[index]) : (changed[k] ?? '')))
+      const bornAt = hostBornAt(frame, index)
+      const systemAge = bornAt >= 0 ? frame.time - bornAt : frame.age[index]
+      strip.notes = host.planets.map((p, k) => (conditions[k] === 'forming' ? formingNote(this.d.seed, sysId, p, systemAge) : (changed[k] ?? '')))
     } else if (changed.some((note) => note !== undefined)) {
       strip.notes = changed.map((note) => note ?? '')
     }

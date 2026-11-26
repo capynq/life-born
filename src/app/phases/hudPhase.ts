@@ -1,6 +1,7 @@
 import { focusLineOf } from '../../ui/focusLine'
 import { clockOf } from '../frameIntake'
 import { worldSecondsOf } from '../visualClock'
+import { PausedReading } from '../pausedReading'
 import { crumbSourceOf, updateHud } from '../hudWiring'
 import { breadcrumbParts } from '../../ui/breadcrumb'
 import type { GalaxyTracker } from '../../galaxies/tracker'
@@ -72,6 +73,7 @@ export interface HudPhaseDeps {
 export class HudPhase {
   private readonly d: HudPhaseDeps
   private readonly lifeScratch: LifeTally = { worlds: 0, ice: 0, minds: 0 }
+  private readonly age = new PausedReading()
 
   constructor(deps: HudPhaseDeps) {
     this.d = deps
@@ -104,7 +106,7 @@ export class HudPhase {
         civTip: civTipText(civ.starfaring, civ.lights, civ.ended),
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
-        time: frame ? worldSecondsOf(frame) : c.sceneState.time,
+        time: this.age.read(speed.paused, frame ? worldSecondsOf(frame) : c.sceneState.time),
         epoch,
         count: frame ? frame.count : 0,
         dustCount: frame ? frame.dustCount : 0,

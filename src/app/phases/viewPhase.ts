@@ -62,10 +62,9 @@ export class ViewPhase {
   }
 
   settle(c: TickContext): void {
-    const { intake, camera, scene, cam, closeUp, selection, galaxies, galaxyWatch, galaxyLabels } = this.d
+    const { camera, scene, cam, closeUp, selection, galaxies, galaxyWatch, galaxyLabels } = this.d
     const { at, frame, view } = c
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
-    intake.rendered = view
     scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
     cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active || closeUp.held !== null)
