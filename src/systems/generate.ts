@@ -1,5 +1,5 @@
 import { Rng, hash32 } from '../sim/rng'
-import { LRU_CAPACITY } from './constants'
+import { SYSTEM_CACHE_CAP } from './constants'
 import { moonPeriod, planetPeriod } from './kepler'
 import { variantOf } from './variety'
 import type { BeltSpec, Composition, MoonSpec, PlanetSpec, SystemSpec } from './types'
@@ -60,7 +60,7 @@ export function generateSystem(starSeed: number): SystemSpec {
   }
   const spec = buildSystem(key)
   cache.set(key, spec)
-  if (cache.size > LRU_CAPACITY) {
+  if (cache.size > SYSTEM_CACHE_CAP) {
     const oldest = cache.keys().next().value
     if (oldest !== undefined) {
       cache.delete(oldest)

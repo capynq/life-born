@@ -5,7 +5,9 @@ export const MIN_PERIOD = 60
 export const MOON_P0 = 30
 export const MOON_XM_REF = 0.05
 export const MOON_MIN_PERIOD = 10
-export const LRU_CAPACITY = 512
+/* The system spec LRU and the pair orbit cache each hold every live host: a body carries at most one system and LIMITS.maxBodies caps the bodies, so the live set never thrashes them (LB-27, LB-98). */
+export const SYSTEM_CACHE_CAP = 8192
+export const ORBIT_CACHE_CAP = 8192
 export const T_EQ_K = 278
 export const LAVA_K = 1000
 export const FROZEN_K = 200

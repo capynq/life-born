@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test'
+import { LIMITS } from '../src/config'
 import {
   AU_PER_X,
   MIN_PERIOD,
+  ORBIT_CACHE_CAP,
   P0,
+  SYSTEM_CACHE_CAP,
   WORLD_PER_X,
   generateSystem,
   orbitOffset,
@@ -86,12 +89,22 @@ describe('orbitOffset', () => {
 describe('generateSystem', () => {
   test('the same seed gives a deep-equal spec even after the cache evicts it', () => {
     const first = generateSystem(42)
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i <= SYSTEM_CACHE_CAP; i++) {
       generateSystem(100000 + i)
     }
     const again = generateSystem(42)
     expect(again).not.toBe(first)
     expect(again).toEqual(first)
+  })
+
+  test('the spec and pair orbit caches hold every live host at the body cap', () => {
+    expect(SYSTEM_CACHE_CAP).toBeGreaterThan(LIMITS.maxBodies)
+    expect(ORBIT_CACHE_CAP).toBeGreaterThan(LIMITS.maxBodies)
+  })
+
+  test('a second pass over a body cap of hosts reads every spec from the cache', () => {
+    const first = Array.from({ length: LIMITS.maxBodies }, (_, i) => generateSystem(500000 + i))
+    expect(first.every((spec, i) => generateSystem(500000 + i) === spec)).toBe(true)
   })
 
   test('different seeds give different systems', () => {

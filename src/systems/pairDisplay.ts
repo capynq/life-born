@@ -2,7 +2,7 @@ import { TDE } from '../config'
 import { drawnOrbitRadius } from './drawn'
 import { planetPeriod } from './kepler'
 import { keepsPlanet, orbitOf, PAIR_STAGE_CODE, regimeOf, stableRange, systemLight, type PairOrbit, type PairStageLabel, type Regime } from './binary'
-import { AU_PER_X, LRU_CAPACITY } from './constants'
+import { AU_PER_X, ORBIT_CACHE_CAP } from './constants'
 import { GAME_MASS_PER_SUN, starLight } from './star'
 import type { PlanetSpec } from './types'
 
@@ -64,7 +64,7 @@ function cachedOrbit(seed: number, starId: number): OrbitEntry {
   }
   const entry = { seed, regime: regimeOf(seed, starId), orbit: orbitOf(seed, starId) }
   orbitCache.set(starId, entry)
-  if (orbitCache.size > LRU_CAPACITY) {
+  if (orbitCache.size > ORBIT_CACHE_CAP) {
     const oldest = orbitCache.keys().next().value
     if (oldest !== undefined) {
       orbitCache.delete(oldest)

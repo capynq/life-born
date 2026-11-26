@@ -102,7 +102,7 @@ export function buildRow(worldSeed: number, sysId: number, spec: SystemSpec): Ha
   }
 }
 
-/* The row of a star of the universe with this world seed. Kept per system seed and checked against both the world seed and the system id, capped like specMemo, because generateSystem's own cache is smaller than the host count; a row from another universe, or from a colliding hash, is rebuilt and replaced. */
+/* The row of a star of the universe with this world seed. Kept per system seed and checked against both the world seed and the system id, capped like specMemo; a row from another universe, or from a colliding hash, is rebuilt and replaced. */
 export function hazardRow(worldSeed: number, sysId: number): HazardRow {
   const mapKey = starSystemSeed(worldSeed, sysId) >>> 0
   const hit = rows.get(mapKey)
