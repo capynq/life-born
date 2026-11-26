@@ -17,6 +17,13 @@ export function lifeGateOf(life: number | undefined): number {
   return life >= LAND_RUNG ? GATE_FULL : life >= OXYGEN_RUNG ? GATE_BARE : GATE_PALE
 }
 
+export const LIFE_CODES = 9
+
+/* A world's life as a small key (0 for a look with no rung, 1 to 8 for rungs 0 to 7), for whatever caches what the life paints. */
+export function lifeCodeOf(life: number | undefined): number {
+  return life === undefined ? 0 : 1 + Math.min(7, Math.max(0, Math.floor(life)))
+}
+
 const GREEN_TO_ROCK: Partial<Record<BiomeCode, BiomeCode>> = {
   [BIOME.tundra]: BIOME.bareRock,
   [BIOME.taiga]: BIOME.bareRock,

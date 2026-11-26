@@ -1,7 +1,7 @@
 import { axialTiltRad, dayLength, generateClimate, generateSurface, moonSurface, planetSeed, ringKeyOf, ringSpecFor, seasonBucket, type Climate, type Surface } from '../surface'
 import { moonClimate, rampInputsOf } from '../surface/climate'
 import { ageTierOf, metalTierOf, NEUTRAL_LOOK, toneBucketOf, type PlanetLook } from '../surface/look'
-import { lifeGateOf } from '../surface/lifeGate'
+import { LIFE_CODES, lifeCodeOf } from '../surface/lifeGate'
 import { lockOf } from '../systems/classify'
 import { AU_PER_X } from '../systems/constants'
 import type { MoonSpec, PlanetClass, PlanetLock, PlanetSpec } from '../systems/types'
@@ -10,10 +10,9 @@ const CLIMATE_BUCKET_K = 5
 const TAU = 2 * Math.PI
 const TONE_CODES = 16
 const AGE_CODES = 3
-const GATE_CODES = 4
 
 function lookCode(look: PlanetLook): number {
-  return ((metalTierOf(look.metals) * AGE_CODES + ageTierOf(look.age)) * TONE_CODES + toneBucketOf(look.tone)) * GATE_CODES + lifeGateOf(look.life)
+  return ((metalTierOf(look.metals) * AGE_CODES + ageTierOf(look.age)) * TONE_CODES + toneBucketOf(look.tone)) * LIFE_CODES + lifeCodeOf(look.life)
 }
 
 export function lockFor(planet: PlanetSpec, look: PlanetLook): PlanetLock {

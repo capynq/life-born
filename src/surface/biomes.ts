@@ -26,7 +26,23 @@ export type BiomeCode = (typeof BIOME)[keyof typeof BIOME]
 export const BIOME_COUNT = 17
 export const BIOME_SHADE_BASE = TERRAIN_COUNT
 export const RIVER_SHADE = TERRAIN_COUNT + BIOME_COUNT
-export const SHADE_COUNT = RIVER_SHADE + 1
+export const LIFE_SHADE_BASE = RIVER_SHADE + 1
+
+/* The shades a world's life paints over its map (LB-117): a mat on the shore, a bloom in the water, a reef on the shelf, and a glow in the ice of a shell world. Only the life paint writes them. */
+export const LIFE_SHADE = {
+  shoreLand: LIFE_SHADE_BASE,
+  shoreWater: LIFE_SHADE_BASE + 1,
+  bloomThin: LIFE_SHADE_BASE + 2,
+  bloom: LIFE_SHADE_BASE + 3,
+  bloomDense: LIFE_SHADE_BASE + 4,
+  reef: LIFE_SHADE_BASE + 5,
+  iceTint: LIFE_SHADE_BASE + 6,
+  iceVein: LIFE_SHADE_BASE + 7,
+  iceGlow: LIFE_SHADE_BASE + 8,
+} as const
+
+export const LIFE_SHADE_COUNT = 9
+export const SHADE_COUNT = LIFE_SHADE_BASE + LIFE_SHADE_COUNT
 
 type Ramp = readonly [number, number, number, number]
 
@@ -52,6 +68,20 @@ const BIOME_RAMP: readonly Ramp[] = [
   [C.darkRock, C.rock, C.steel, C.haze],
 ]
 
+const LIFE_RAMP: readonly Ramp[] = [
+  [C.taiga, C.tundra, C.tundra, C.tundra],
+  [C.oceanMid, C.tundra, C.tundra, C.tundra],
+  [C.ocean, C.oceanShallow, C.cyan, C.cyan],
+  [C.oceanShallow, C.cyan, C.cyan, C.ice],
+  [C.cyan, C.cyan, C.ice, C.ice],
+  [C.jungle, C.tundra, C.toxic, C.toxic],
+  [C.glacier, C.glacier, C.glacier, C.glacier],
+  [C.teal, C.cyan, C.cyan, C.cyan],
+  [C.teal, C.teal, C.cyan, C.cyan],
+]
+
+const LIFE_NIGHT: readonly number[] = [C.deep, C.deep, C.deep, C.deep, C.deep, C.deep, C.deep, C.navy, C.teal]
+
 export const CELL_RAMP_FLAT: Uint8Array = (() => {
   const out = new Uint8Array(SHADE_COUNT * 4)
   for (let shade = 0; shade < SHADE_COUNT; shade++) {
@@ -60,7 +90,9 @@ export const CELL_RAMP_FLAT: Uint8Array = (() => {
         ? TERRAIN_RAMP[shade]
         : shade < RIVER_SHADE
           ? BIOME_RAMP[shade - BIOME_SHADE_BASE]
-          : WATER_RAMP
+          : shade === RIVER_SHADE
+            ? WATER_RAMP
+            : LIFE_RAMP[shade - LIFE_SHADE_BASE]
     for (let k = 0; k < 4; k++) {
       out[shade * 4 + k] = ramp[k]
     }
@@ -74,6 +106,9 @@ export const CELL_NIGHT: Uint8Array = (() => {
     out[shade] = TERRAIN_NIGHT[shade]
   }
   out[TERRAIN.lava] = TERRAIN_NIGHT[TERRAIN.lava]
+  for (let k = 0; k < LIFE_SHADE_COUNT; k++) {
+    out[LIFE_SHADE_BASE + k] = LIFE_NIGHT[k]
+  }
   return out
 })()
 

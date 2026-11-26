@@ -16,7 +16,7 @@ import { iconSvg } from './icons'
 import { FORMING_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
 import { lifeTintOf } from './describeLife'
-import { lifeGateOf } from '../surface/lifeGate'
+import { lifeCodeOf } from '../surface/lifeGate'
 import type { HabitableMark } from './stripSlots'
 import { STRIP_MAX_SLOTS, slotStyleFor, slotCount, slotPlacement, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, refreshPaint, legendFor, planetIndexOfSlot, type SlotStatus } from './stripSlots'
 export { STRIP_COLS, STRIP_MAX_SLOTS, slotStyleFor, lostSlotStatus, slotCount, slotPlacement, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, STRIP_LEGEND, FORMING_LEGEND, refreshPaint, legendFor, planetIndexOfSlot } from './stripSlots'
@@ -268,7 +268,7 @@ export class PlanetStrip {
       slot.button.dataset.mark = mark
     }
     const rung = this.lives[index]
-    const gate = lifeGateOf(rung)
+    const gate = lifeCodeOf(rung)
     const tint = lifeTintOf(rung ?? 0)
     if (tint === 0) {
       delete slot.button.dataset.life

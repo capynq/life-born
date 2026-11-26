@@ -181,7 +181,7 @@ describe('the globe shows only the life its world has', () => {
     expect(green(lifeless)).toBe(0)
     expect(green(oxygen)).toBe(0)
     expect(green(land)).toBe(green(ungated))
-    expect(land.shade).toEqual(ungated.shade)
+    expect(land.biome).toBe(ungated.biome)
   })
 
   test('the sky stays pale until oxygen air, and only on a wet world', () => {
@@ -192,8 +192,9 @@ describe('the globe shows only the life its world has', () => {
     expect(generateClimate(generateSurface(dry, 'desert', 11), dry, 330, 0, 0.4, look(0)).paleSky).toBeUndefined()
   })
 
-  test('a gated climate is shared between callers', () => {
-    expect(generateClimate(surface, planet, 288, 0, 0.4, look(0))).toBe(generateClimate(surface, planet, 288, 0, 0.4, look(1)))
+  test('a gated climate is shared between callers, and a painted one per rung', () => {
+    expect(generateClimate(surface, planet, 288, 0, 0.4, look(2)).biome).toBe(generateClimate(surface, planet, 288, 0, 0.4, look(1)).biome)
+    expect(generateClimate(surface, planet, 288, 0, 0.4, look(2))).toBe(generateClimate(surface, planet, 288, 0, 0.4, look(2)))
   })
 })
 
