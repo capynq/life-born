@@ -51,7 +51,7 @@ function advance(walk: Walk, to: number): void {
   }
 }
 
-/* Gives a record that predates life its entries (L12-civ-4), once, silently. Each slot habitable now gets an entry whose spell began where its light curve says it did, then the ladder runs to now with LB-65's base impact stream from the spell's first bin up to the record's impact cursor (impactsInBin as bombard reads it, the record's last shower bin included), a hit read on the ladder the world is on; the bins after the cursor reach the entries through the live hook. Slots not habitable now get none. It is a pure function of the record and the host, so the same save back-fills the same way. Returns the bins it walked, at least 1, for the tick's budget. */
+/* Gives a record that predates life its entries (L12-civ-4), once, silently. Each slot habitable now gets an entry whose spell began where its light curve says it did, then the ladder runs to now with LB-65's base impact stream from the spell's first bin up to the record's impact cursor (impactsInBin as bombard reads it, the record's last shower bin included), each hit read at the end of its bin on the ladder the world is on, as the live hook reads it (a bin that closed before the spell began is skipped); the bins after the cursor reach the entries through the live hook. Slots not habitable now get none. It is a pure function of the record and the host, so the same save back-fills the same way. Returns the bins it walked, at least 1, for the tick's budget. */
 export function backfillHost(region: Region, index: number, record: SystemRecord, now: number): number {
   const facts = hostFacts(region, index, record)
   const walks: Walk[] = []
@@ -81,7 +81,7 @@ export function backfillHost(region: Region, index: number, record: SystemRecord
     const n = impactsInBin(hazard, bin, known ? facts.born : -Infinity, bin === showerBin, scratch)
     for (let j = 0; j < n; j++) {
       const walk = walks.find((candidate) => candidate.planet.index === scratch[j].slot)
-      if (walk !== undefined && walk.at < bin + BIN_S) {
+      if (walk !== undefined && walk.entry.since < bin + BIN_S) {
         advance(walk, bin + BIN_S)
         walk.entry = lifeImpact(walk.entry, key, lifeTierOf(scratch[j].tier, walk.entry.mode === 2) as 0 | 3 | 4, bin)
       }

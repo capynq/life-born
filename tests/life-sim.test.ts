@@ -158,6 +158,24 @@ describe('the life hooks on a planet record', () => {
     noteStarStarMerger(region, older, light, other, Kind.Star)
     expect(Object.hasOwn(recordOf(region, other) as object, 'life') && recordOf(region, other)?.life !== undefined).toBe(false)
   })
+
+  test('a world the merged star keeps habitable opens its new spell at the merger, not at the next read on the grid', () => {
+    const { seed, planet } = seedWithHabitable()
+    const region = regionWith(seed)
+    const heavyId = bornStar(region)
+    const lightId = region.addBody({ kind: Kind.Star, x: 5, y: 0, mass: 3 })
+    region.time = 5000
+    region.bodies.age[region.bodies.indexOf(heavyId)] = 5000
+    const record = setLife(region, heavyId, [entryOf(planet.index, 1, 3)])
+    record.lifeAt = 4995
+    const remnantId = region.addBody({ kind: Kind.Star, x: 0, y: 1, mass: STAR_MASS })
+    const heavy = captureHost(region, region.bodies.indexOf(heavyId))
+    const light = captureHost(region, region.bodies.indexOf(lightId))
+    noteStarStarMerger(region, heavy, light, remnantId, Kind.Star)
+    const merged = recordOf(region, remnantId) as SystemRecord
+    expect(merged.lifeAt).toBe(5000)
+    expect(merged.life?.[0]).toMatchObject({ slot: planet.index, mode: 1, rung: 0, banked: 0, since: 5000, run: 5000, tries: 1, endedAt: 5000, cause: LIFE_CAUSE.merger })
+  })
 })
 
 describe('the life table of a frame', () => {

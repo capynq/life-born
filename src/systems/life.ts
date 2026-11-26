@@ -3,7 +3,7 @@ import { Kind } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
 import { ageHost, habitabilityLight, slotMode, type SlotMode } from './habitability'
 import { clockBetween, clockSolve, type LifeWorld } from './lifeClock'
-import type { PairDisplay } from './pairDisplay'
+import { turningMassOf, type PairDisplay } from './pairDisplay'
 import { lifetimeOfMass } from './star'
 import type { PlanetSpec, PlanetState } from './types'
 
@@ -193,7 +193,7 @@ export interface SlotFacts {
 /* The pure light-curve forecast: seconds from now until the slot stops carrying `mode` as its host ages (the page's own ageHost, the host's present mass and pair, a giant from STELLAR.giantFrom of its life), capped at `limit` and at the host's remaining life (a white dwarf: WD_HORIZON). It samples SEARCH_STEPS times and bisects the first change; a brief excursion between samples is missed. */
 export function habitableUntil(planet: PlanetSpec, host: HostAgeing, mode: SlotMode, facts: SlotFacts, limit = Infinity): number {
   const dwarf = host.kind === Kind.WhiteDwarf
-  const life = lifetimeOfMass(host.pair === null ? host.mass : host.pair.mA)
+  const life = lifetimeOfMass(turningMassOf(host.mass, host.pair))
   const span = Math.min(limit, dwarf ? WD_HORIZON : Math.max(0, life - host.ageSeconds))
   const modeAfter = (dt: number): SlotMode => {
     const age = host.ageSeconds + dt

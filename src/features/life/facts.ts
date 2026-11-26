@@ -5,7 +5,7 @@ import { BARREN_MASS } from '../../systems/constants'
 import { hazardRow } from '../../systems/bombardment'
 import { ageHost, habitabilityLight, hostTimeOf, modeOfState, slotMode, slotStateOf, type SlotMode } from '../../systems/habitability'
 import { isLocked, lifeWorld, type LifeWorld } from '../../systems/life'
-import { pairDisplayOf, type PairDisplay } from '../../systems/pairDisplay'
+import { pairDisplayOf, turningMassOf, type PairDisplay } from '../../systems/pairDisplay'
 import { specFor } from '../../systems/specMemo'
 import { lifetimeOfMass } from '../../systems/star'
 import type { PlanetSpec, PlanetState, StarLight, SystemSpec } from '../../systems/types'
@@ -104,10 +104,10 @@ export function worldOf(facts: HostFacts, planet: PlanetSpec, state: PlanetState
   return lifeWorld(hazardRow(facts.seed, facts.record.sysId), planet, facts.born, state !== null && isLocked(state))
 }
 
-/* What the slot would carry at host age `ageSeconds`, on the host's present mass and pair and the same record, forming bits and traits (a giant only past STELLAR.giantFrom of its life): the pure light curve. */
+/* What the slot would carry at host age `ageSeconds`, on the host's present mass and pair and the same record, forming bits and traits (a giant only past STELLAR.giantFrom of the living star's life): the pure light curve. */
 export function modeAtAge(facts: HostFacts, planet: PlanetSpec, ageSeconds: number): SlotMode {
   const dwarf = facts.kind === Kind.WhiteDwarf
-  const span = lifetimeOfMass(facts.pair === null ? facts.mass : facts.pair.mA)
+  const span = lifetimeOfMass(turningMassOf(facts.mass, facts.pair))
   const aged = ageHost(facts.mass, facts.pair, { ageSeconds, kind: facts.kind, giant: !dwarf && ageSeconds >= STELLAR.giantFrom * span })
   const { record } = facts
   return slotMode(planet, habitabilityLight(aged.mass, aged.pair), record.mask, record.cut, facts.forming, facts.pair, facts.traits)

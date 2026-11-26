@@ -23,3 +23,8 @@ From the LB-112 fix batch (life112 report, jobs tmp life112/). None shows in pla
 Each item fixed with a test (one life-digest re-pin, listed), or dropped here with a reason.
 
 ## Notes
+
+- 2026-11-26 repin12 batch (with LB-111 and LB-114):
+  - Item 1 fixed: the back-fill applies every hit of a bin whose spell began before the bin closed (entry.since, as impactLife), each banked to the bin end. Test: life-hooks (5 hits with a double bin; the old rule gave 4).
+  - Item 2 fixed: ageHost ages the living star (primaryMassOf: B in wdStar and accreting), keeps the dead A at its systemLight share, and counts B only in a close pair; modeAtAge and habitableUntil use the living star's lifetime (turningMassOf). Tests: habitability-age (close and wide wdStar, the forecast horizon; the direct reference follows the new rule). No pinned life digest moved.
+  - Item 3 dropped: it cannot occur. A pair attaches at the star's birth (binaries installs after planetSystems, so the record exists) and hideOrbits masks every slot its stable range leaves out; the range is fixed per star and mask bits never clear, so no entry is ever opened on such a slot and none can return.

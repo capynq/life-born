@@ -10,7 +10,7 @@ const LONG_STEPS = 36000
 const DEFAULT_SEED1_GOLDEN = '426d430c2685b908'
 
 const DEFAULT_LIFE_DIGEST = '818b817a208a4236'
-const LONG_LIFE_DIGEST = '6e7cc45fe1b7a01b'
+const LONG_LIFE_DIGEST = '86e1b2a4eb533d98'
 
 function stateAfter(seed: number, steps: number): { hash: string; life: string } {
   const host = new SimHost({ seed, threads: 0 })
@@ -42,6 +42,6 @@ describe('default universe golden: the expanding cosmos', () => {
   }, 300_000)
 
   test.skipIf(!LONG)('default options, seed 2, bang at step 0, 1200 sim-s pins the exact body state and the life digest', () => {
-    expect(stateAfter(2, LONG_STEPS)).toEqual({ hash: '5cff55f355f27477', life: LONG_LIFE_DIGEST })
+    expect(stateAfter(2, LONG_STEPS)).toEqual({ hash: '8bceec0e178c1752', life: LONG_LIFE_DIGEST })
   }, 300_000)
 })

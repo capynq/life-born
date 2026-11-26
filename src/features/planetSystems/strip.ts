@@ -2,6 +2,7 @@ import { STRIP } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
 import { CellGrid } from '../../sim/neighbors'
+import { imageNear, wrapDelta } from '../../sim/period'
 import { isForming } from './forming'
 import { active, captureHost, isLost, outermostOrbit, planetsOf, recordOf, setRecord } from './record'
 import { release } from './release'
@@ -43,7 +44,9 @@ export const stripSystem: System = {
     const reach = stripReach()
     const reachClear = reach * reach * (1 + 1e-9)
     const hostIds: number[] = []
-    const cells = new CellGrid(bodies, (i) => MASSIVE_KINDS.includes(bodies.kind[i]), reach)
+    const period = region.period()
+    const size = period?.size ?? 0
+    const cells = new CellGrid(bodies, (i) => MASSIVE_KINDS.includes(bodies.kind[i]), reach, period)
     for (let i = 0; i < bodies.count; i++) {
       if (HOST_KINDS.includes(bodies.kind[i]) && recordOf(region, bodies.id[i]) !== undefined) {
         hostIds.push(bodies.id[i])
@@ -83,8 +86,8 @@ export const stripSystem: System = {
         if (j === h) {
           continue
         }
-        const ex = bodies.x[j] - bodies.x[h]
-        const ey = bodies.y[j] - bodies.y[h]
+        const ex = size > 0 ? wrapDelta(bodies.x[j] - bodies.x[h], size) : bodies.x[j] - bodies.x[h]
+        const ey = size > 0 ? wrapDelta(bodies.y[j] - bodies.y[h], size) : bodies.y[j] - bodies.y[h]
         if (ex * ex + ey * ey > reachClear) {
           continue
         }
@@ -107,8 +110,8 @@ export const stripSystem: System = {
       }
       const host = captureHost(region, h)
       const passerState: Source = {
-        x: bodies.x[passer],
-        y: bodies.y[passer],
+        x: size > 0 ? imageNear(bodies.x[passer], bodies.x[h], size) : bodies.x[passer],
+        y: size > 0 ? imageNear(bodies.y[passer], bodies.y[h], size) : bodies.y[passer],
         vx: bodies.vx[passer],
         vy: bodies.vy[passer],
         mass: bodies.mass[passer],

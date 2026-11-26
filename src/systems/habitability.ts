@@ -3,7 +3,7 @@ import { Flag, Kind } from '../sim/bodies'
 import { effectivePlanet, effectiveSpec } from './bombardment'
 import { lightOfLum, planetStateFor } from './classify'
 import { slotStatus } from './lost'
-import { equivalentMass, pairKeepsPlanet, type PairDisplay } from './pairDisplay'
+import { equivalentMass, livingIsB, pairKeepsPlanet, primaryMassOf, type PairDisplay } from './pairDisplay'
 import { specFor } from './specMemo'
 import { gameSecondsOfYears, lifetimeOfMass, starLight } from './star'
 import type { PlanetSpec, PlanetState, StarLight, SystemSpec } from './types'
@@ -74,11 +74,14 @@ export function hostLight(mass: number, host: HostTime): number {
   return turnoff * (1 + (GIANT_GAIN - 1) * ramp)
 }
 
-function pairLumOf(pair: PairDisplay, primaryLum: number): number {
-  if (pair.stage === 'single' || pair.regime !== 'close' || pair.mB <= 0) {
-    return primaryLum
+/* The pair's light (systemLight) with the living star's own light aged: A until it dies, then B (primaryMassOf), whose light counts only in a close pair. */
+function pairLumOf(pair: PairDisplay, livingLum: number): number {
+  const withB = pair.stage !== 'single' && pair.regime === 'close' && pair.mB > 0
+  if (livingIsB(pair)) {
+    const dead = starLight(pair.mA).lum
+    return withB ? dead + livingLum : dead
   }
-  return primaryLum + starLight(pair.mB).lum
+  return withB ? livingLum + starLight(pair.mB).lum : livingLum
 }
 
 export function ageHost(mass: number, pair: PairDisplay | null, host: HostTime | undefined): AgedHost {
@@ -89,11 +92,12 @@ export function ageHost(mass: number, pair: PairDisplay | null, host: HostTime |
     const lum = hostLight(mass, host)
     return lum === starLight(mass).lum ? { mass, pair } : { mass: equivalentMass(lum), pair }
   }
-  const primary = hostLight(pair.mA, host)
-  if (primary === starLight(pair.mA).lum) {
+  const living = primaryMassOf(pair)
+  const aged = hostLight(living, host)
+  if (aged === starLight(living).lum) {
     return { mass, pair }
   }
-  const lum = pairLumOf(pair, primary)
+  const lum = pairLumOf(pair, aged)
   return { mass, pair: { ...pair, lum, lightMass: equivalentMass(lum) } }
 }
 

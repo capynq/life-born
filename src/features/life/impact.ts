@@ -35,11 +35,20 @@ export function impactLife(region: Region, hostId: number, record: SystemRecord,
   }
 }
 
-/* A bombard pass changed the host's traits from `before` (a world got wet, or lost its air): its worlds are read now, so a spell that the flip opened or ended is timed to the pass and not to the next read on the grid, and one it ended is blamed on the hit. */
-export function traitsLife(region: Region, hostId: number, record: SystemRecord, before: number): void {
+function readNow(region: Region, hostId: number, record: SystemRecord, seen: number): void {
   const host = region.bodies.indexOf(hostId)
   const facts = host < 0 || !lifeOn(region, record) ? undefined : hostFacts(region, host, record)
   if (facts !== undefined) {
-    readHost(region, facts, region.time, before)
+    readHost(region, facts, region.time, seen)
   }
+}
+
+/* A bombard pass changed the host's traits from `before` (a world got wet, or lost its air): its worlds are read now, so a spell that the flip opened or ended is timed to the pass and not to the next read on the grid, and one it ended is blamed on the hit. */
+export function traitsLife(region: Region, hostId: number, record: SystemRecord, before: number): void {
+  readNow(region, hostId, record, before)
+}
+
+/* A star-star merger handed the heavy record to the merged star with every spell ended (mergerReset): its worlds are read now, so a world the merged star keeps habitable opens its new spell at the merger and not at the next read on the grid. */
+export function mergerLife(region: Region, hostId: number, record: SystemRecord): void {
+  readNow(region, hostId, record, record.traits ?? 0)
 }

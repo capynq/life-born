@@ -5,6 +5,7 @@ import type { System } from '../engine/systems'
 import { Kind, type Bodies } from '../sim/bodies'
 import { toNearestImage, wrapDelta } from '../sim/period'
 import { overlaps, SpatialHash, type PairSkip } from '../sim/spatialHash'
+import { DeferredPairs } from './collisionQueue'
 
 interface CollisionState {
   hash: SpatialHash
@@ -59,18 +60,36 @@ function collidableTable(region: Region): Uint8Array {
   return table
 }
 
-/* Two stars touch only within starContactScale of their radius sum, which is at most starHitScale times the larger of 1 and oldHitFactor (settled stars reach less at the default, more if a tuning run sets oldHitFactor above 1), so star pairs farther apart than that leave the broadphase. */
-function apartStars(bodies: Bodies, size: number): PairSkip {
-  const { kind, x, y, radius } = bodies
-  const scale = ACCRETION.starHitScale * Math.max(1, ACCRETION.oldHitFactor)
+/* Two stars touch only within starContactScale of their radius sum, which is at most starHitScale times the larger of 1 and oldHitFactor (settled stars reach less at the default, more if a tuning run sets oldHitFactor above 1), so star pairs farther apart than that cannot interact. The test reads the columns at each call: the resolve pass may grow them. */
+function starsApart(bodies: Bodies, i: number, j: number, size: number): boolean {
+  if (bodies.kind[i] !== Kind.Star || bodies.kind[j] !== Kind.Star) {
+    return false
+  }
+  const dx = size > 0 ? wrapDelta(bodies.x[i] - bodies.x[j], size) : bodies.x[i] - bodies.x[j]
+  const dy = size > 0 ? wrapDelta(bodies.y[i] - bodies.y[j], size) : bodies.y[i] - bodies.y[j]
+  const reach = ACCRETION.starHitScale * Math.max(1, ACCRETION.oldHitFactor) * (bodies.radius[i] + bodies.radius[j])
+  return dx * dx + dy * dy > reach * reach
+}
+
+const deferredByRegion = new WeakMap<Region, DeferredPairs>()
+
+function deferredOf(region: Region): DeferredPairs {
+  let deferred = deferredByRegion.get(region)
+  if (deferred === undefined) {
+    deferred = new DeferredPairs()
+    deferredByRegion.set(region, deferred)
+  }
+  return deferred
+}
+
+/* The broadphase drops star pairs that are apart, and keeps them aside so the resolve pass can put one back if a star of it moves first. */
+function apartStars(bodies: Bodies, size: number, deferred: DeferredPairs): PairSkip {
   return (i, j) => {
-    if (kind[i] !== Kind.Star || kind[j] !== Kind.Star) {
+    if (!starsApart(bodies, i, j, size)) {
       return false
     }
-    const dx = size > 0 ? wrapDelta(x[i] - x[j], size) : x[i] - x[j]
-    const dy = size > 0 ? wrapDelta(y[i] - y[j], size) : y[i] - y[j]
-    const reach = scale * (radius[i] + radius[j])
-    return dx * dx + dy * dy > reach * reach
+    deferred.add(bodies.id[i], bodies.id[j])
+    return true
   }
 }
 
@@ -80,7 +99,9 @@ export function contactPairs(region: Region): Uint32Array {
   const table = collidableTable(region)
   const collidable = (i: number): boolean => table[bodies.kind[i]] === 1
   const period = region.period()
-  const skip = apartStars(bodies, period?.size ?? 0)
+  const deferred = deferredOf(region)
+  deferred.reset()
+  const skip = apartStars(bodies, period?.size ?? 0, deferred)
   if (ACCRETION.dustDust === 'merge') {
     return hash.findOverlaps(bodies, collidable, null, period, skip)
   }
@@ -89,35 +110,72 @@ export function contactPairs(region: Region): Uint32Array {
   return mergeSortedPairs([hash.findOverlaps(bodies, nonDust, null, period, skip), hash.findProbeOverlaps(bodies, dust, nonDust, period)])
 }
 
+interface Pass {
+  region: Region
+  state: CollisionState
+  deferred: DeferredPairs
+  stamp: number
+  size: number
+}
+
+function starMoved(pass: Pass, id: number, low: number, high: number): void {
+  const { bodies } = pass.region
+  const index = bodies.indexOf(id)
+  if (index >= 0 && bodies.kind[index] === Kind.Star) {
+    pass.deferred.moved(id, low, high)
+  }
+}
+
+/* One listed pair at its turn. A star pair apart now is passed over untouched, as the prefilter would have; any star moved here (an absorbed meal shifts and grows it, the seam relabels it) puts its dropped pairs that come later back in line, so the pass resolves what the full list would. */
+function resolvePair(pass: Pass, idI: number, idJ: number): void {
+  const { region, state, stamp, size } = pass
+  const { bodies } = region
+  const i = bodies.indexOf(idI)
+  const j = bodies.indexOf(idJ)
+  if (i < 0 || j < 0 || starsApart(bodies, i, j, size)) {
+    return
+  }
+  if (size > 0) {
+    const x = bodies.x[j]
+    const y = bodies.y[j]
+    toNearestImage(bodies, j, bodies.x[i], bodies.y[i], size)
+    if (bodies.x[j] !== x || bodies.y[j] !== y) {
+      starMoved(pass, idJ, idI, idJ)
+    }
+  }
+  if ((isTouched(state, idI, stamp) || isTouched(state, idJ, stamp)) && !overlaps(bodies, i, j)) {
+    return
+  }
+  const removals = bodies.removals
+  region.interactions.resolve(region, i, j)
+  if (bodies.removals !== removals) {
+    markTouched(state, idI, stamp)
+    markTouched(state, idJ, stamp)
+    starMoved(pass, idI, idI, idJ)
+    starMoved(pass, idJ, idI, idJ)
+  }
+}
+
 const resolveSystem: System = {
   id: 'collisions.resolve',
   phase: 'afterDrift',
   order: 10,
   update(region: Region): void {
-    const { bodies } = region
     const pairs = contactPairs(region)
     const state = stateOf(region)
-    const stamp = ++state.stamp
-    const size = region.period()?.size ?? 0
-    for (let k = 0; k < pairs.length; k += 2) {
-      const idI = pairs[k]
-      const idJ = pairs[k + 1]
-      const i = bodies.indexOf(idI)
-      const j = bodies.indexOf(idJ)
-      if (i < 0 || j < 0) {
-        continue
+    const pass: Pass = { region, state, deferred: deferredOf(region), stamp: ++state.stamp, size: region.period()?.size ?? 0 }
+    const { deferred } = pass
+    for (let k = 0; k <= pairs.length; k += 2) {
+      const low = k < pairs.length ? pairs[k] : -1
+      const high = k < pairs.length ? pairs[k + 1] : -1
+      while (deferred.nextBefore(low, high)) {
+        const a = deferred.nextLow
+        const b = deferred.nextHigh
+        deferred.pop()
+        resolvePair(pass, a, b)
       }
-      if (size > 0) {
-        toNearestImage(bodies, j, bodies.x[i], bodies.y[i], size)
-      }
-      if ((isTouched(state, idI, stamp) || isTouched(state, idJ, stamp)) && !overlaps(bodies, i, j)) {
-        continue
-      }
-      const removals = bodies.removals
-      region.interactions.resolve(region, i, j)
-      if (bodies.removals !== removals) {
-        markTouched(state, idI, stamp)
-        markTouched(state, idJ, stamp)
+      if (k < pairs.length) {
+        resolvePair(pass, low, high)
       }
     }
   },

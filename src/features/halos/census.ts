@@ -1,6 +1,7 @@
 import { COSMOS, HALOS } from '../../config'
 import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
+import { bodyRoom } from '../dustCap'
 import { mergeReach, nearestOffset } from './mergeA'
 import { Kind, type Bodies } from '../../sim/bodies'
 import { wrapDelta } from '../../sim/period'
@@ -186,7 +187,7 @@ function promotionPass(region: Region, state: HaloState): void {
 
   ranked.sort((p, q) => q.group.mass - p.group.mass || p.group.ids[0] - q.group.ids[0])
   for (const { group } of ranked) {
-    if (state.records.length < HALOS.maxHalos) {
+    if (state.records.length < HALOS.maxHalos && bodyRoom(region) > 0) {
       promote(region, state, group)
     } else {
       next.push({ members: group.ids, streak: HALOS.stablePasses })

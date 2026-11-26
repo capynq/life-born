@@ -5,6 +5,7 @@ import { hash32 } from '../src/sim/rng'
 import { lightOfLum, planetStateFor } from '../src/systems/classify'
 import { PAIR_STAGE_CODE } from '../src/systems/binary'
 import { ageHost, hostLight, hostTimeOf, isHabitable, summarizeSystem, type HostTime, type SystemSummary } from '../src/systems/habitability'
+import { habitableUntil } from '../src/systems/life'
 import { lifetimeOfMass } from '../src/systems/star'
 import { lostCause } from '../src/systems/lost'
 import { pairDisplayOf, pairKeepsPlanet, type PairDisplay } from '../src/systems/pairDisplay'
@@ -30,8 +31,12 @@ function mainSequence(ageSeconds: number): HostTime {
 function directSummary(spec: SystemSpec, host: HostTime, mass: number, mask: number, cut: number, pair: PairDisplay | null): SystemSummary {
   let lum = starLight(mass).lum
   if (pair !== null) {
-    const primary = hostLight(pair.mA, host)
-    lum = pair.stage === 'single' || pair.regime !== 'close' || pair.mB <= 0 ? primary : primary + starLight(pair.mB).lum
+    const withB = pair.stage !== 'single' && pair.regime === 'close' && pair.mB > 0
+    if (pair.stage === 'wdStar' || pair.stage === 'accreting') {
+      lum = withB ? starLight(pair.mA).lum + hostLight(pair.mB, host) : starLight(pair.mA).lum
+    } else {
+      lum = withB ? hostLight(pair.mA, host) + starLight(pair.mB).lum : hostLight(pair.mA, host)
+    }
   } else {
     lum = hostLight(mass, host)
   }
@@ -142,5 +147,29 @@ describe('host light ages', () => {
     }
     expect(compared).toBe(SEEDS.length * STAR_IDS * AGES.length)
     expect(flipped).toBeGreaterThan(0)
+  })
+
+  test('a pair whose A has died ages its living B: a close pair adds B\'s aged light to A\'s, and B\'s giant phase leaves a wide pair\'s light alone', () => {
+    const core = 7
+    const living = 10
+    const giant: HostTime = { ageSeconds: 0.95 * lifetimeOfMass(living), kind: Kind.Star, giant: true }
+    const pairs = Array.from({ length: 400 }, (_, id) => pairDisplayOf(SEEDS[0], id + 1, PAIR_STAGE_CODE.wdStar, core, living, 5) as PairDisplay)
+    const close = pairs.find((p) => p.regime === 'close') as PairDisplay
+    const wide = pairs.find((p) => p.regime !== 'close') as PairDisplay
+    const aged = ageHost(core + living, close, giant).pair as PairDisplay
+    expect(aged.lum).toBe(starLight(core).lum + hostLight(living, giant))
+    expect(aged.lum).toBeGreaterThan(10 * close.lum)
+    expect((ageHost(core + living, wide, giant).pair as PairDisplay).lum).toBe(wide.lum)
+  })
+
+  test('the light-curve forecast runs to the end of the living star\'s life', () => {
+    const core = 7
+    const living = 10
+    const pair = pairDisplayOf(SEEDS[0], 2, PAIR_STAGE_CODE.wdStar, core, living, 5) as PairDisplay
+    const planet = systemOfStar(SEEDS[0], 2).planets[0]
+    const age = 0.2 * lifetimeOfMass(living)
+    const span = habitableUntil(planet, { mass: core + living, pair, kind: Kind.Star, ageSeconds: age }, 0, { mask: 0xffffffff, cut: 0, forming: 0, traits: 0 })
+    expect(span).toBe(lifetimeOfMass(living) - age)
+    expect(lifetimeOfMass(core)).toBeGreaterThan(lifetimeOfMass(living))
   })
 })

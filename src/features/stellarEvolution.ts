@@ -3,8 +3,9 @@ import { defineFeature, type Feature } from '../engine/feature'
 import type { Region } from '../engine/region'
 import type { System } from '../engine/systems'
 import { Kind, radiusFor } from '../sim/bodies'
+import { wrapDelta } from '../sim/period'
 import { hash32 } from '../sim/rng'
-import { emitEjecta } from './dustCap'
+import { bodyRoom, emitEjecta } from './dustCap'
 import { noteBinaryCount, noteDeath, noteStarExit, noteStellarHole, type DeathEnd } from './starLedger'
 import { remnantLedger, ventToHalo, windOff } from './remnantLimits'
 import { fuelOf, FUEL_COMPONENT, setFuel } from './stellarFuel'
@@ -88,13 +89,14 @@ function depositOnto(region: Region, centre: number, amount: number, vx: number,
   const { bodies } = region
   const cx = bodies.x[centre]
   const cy = bodies.y[centre]
+  const size = region.period()?.size ?? 0
   const clear = STELLAR.envelopeDepositClear * bodies.radius[centre]
   const candidates: { i: number; d: number }[] = []
   for (let i = 0; i < bodies.count; i++) {
     if (bodies.kind[i] !== Kind.Dust) {
       continue
     }
-    const d = Math.hypot(bodies.x[i] - cx, bodies.y[i] - cy)
+    const d = size > 0 ? Math.hypot(wrapDelta(bodies.x[i] - cx, size), wrapDelta(bodies.y[i] - cy, size)) : Math.hypot(bodies.x[i] - cx, bodies.y[i] - cy)
     if (d >= clear && d <= STELLAR.envelopeDepositReach) {
       candidates.push({ i, d })
     }
@@ -222,6 +224,7 @@ interface PairDeath {
   which: 0 | 1
 }
 
+/* A pair supernova adds its remnant as a new body, so with no body room the death waits for the next pass (the component's fuel stays past 1); a single star's death and a pair white dwarf replace or keep their body. */
 function pairComponentDeath(region: Region, id: number, which: 0 | 1): void {
   const record = pairRecordOf(region, id)
   if (record === undefined) {
@@ -239,7 +242,9 @@ function pairComponentDeath(region: Region, id: number, which: 0 | 1): void {
   const outcome = outcomeOf(dying)
   const host: HostState = { ...captureHost(region, index), mass: dying }
   if (dying >= STELLAR.wdMax) {
-    pairSupernova(region, id, record, which, outcome, host)
+    if (bodyRoom(region) > 0) {
+      pairSupernova(region, id, record, which, outcome, host)
+    }
   } else {
     pairWhiteDwarf(region, id, record, which, outcome, host)
   }

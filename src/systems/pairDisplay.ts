@@ -30,9 +30,14 @@ export function stageOfCode(code: number): PairStageLabel {
   return STAGE_BY_CODE[code] ?? 'pair'
 }
 
+/* Whether A has died and B is the living star whose fuel the pair body carries. */
+export function livingIsB(pair: PairDisplay): boolean {
+  return pair.stage === 'wdStar' || pair.stage === 'accreting'
+}
+
 /* The living star whose fuel the pair body carries: A until it dies, then B. */
 export function primaryMassOf(pair: PairDisplay): number {
-  return pair.stage === 'wdStar' || pair.stage === 'accreting' ? pair.mB : pair.mA
+  return livingIsB(pair) ? pair.mB : pair.mA
 }
 
 /* The mass the TURNS row of a card reads: the body's own, or the living star's when the body is a pair. */

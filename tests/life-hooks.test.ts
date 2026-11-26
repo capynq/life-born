@@ -9,6 +9,7 @@ import { attachPair, binariesFeature, pairFrameOf, pairRecordOf } from '../src/f
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
 import { lifeDigestOf, lifeFeature, lifeFrame, lifeRowsOf } from '../src/features/life'
+import { backfillHost } from '../src/features/life/backfill'
 import { hostFacts, isCandidate, modeAtAge, modeNow, stateNow } from '../src/features/life/facts'
 import { touchLife } from '../src/features/life/stamp'
 import { METALS } from '../src/features/metals'
@@ -19,7 +20,7 @@ import { isOlderUniverse } from '../src/save/migrate'
 import type { SaveRecord } from '../src/save/format'
 import { Flag, Kind } from '../src/sim/bodies'
 import { bodyStateHash } from '../src/sim/stateHash'
-import { buildRow, effectivePlanet } from '../src/systems/bombardment'
+import { buildRow, effectivePlanet, hazardRow, impactsInBin, scratchImpacts } from '../src/systems/bombardment'
 import { ageHost, habitabilityOf, hostTimeOf, modeOfState } from '../src/systems/habitability'
 import { LIFE_CAUSE, ladderOf, openLife, type LifeSlot } from '../src/systems/life'
 import { systemOfStar } from '../src/systems/seed'
@@ -198,6 +199,45 @@ describe('life hooks (LB-112 and the life review)', () => {
     expect(entryAt(region, id, x)?.tries).toBe(1)
   })
 
+  test('the back-fill applies every hit a bin brings to a slot, as the live hook does, not one per bin', () => {
+    for (let seed = 1; seed < 400; seed++) {
+      const planet = systemOfStar(seed, 1).planets.find((c) => c.composition === 'rocky' && c.massEarth >= 0.5 && modeOfState(habitabilityOf(c, STAR_MASS)) === 1)
+      if (planet === undefined) {
+        continue
+      }
+      const row = hazardRow(seed, 1)
+      const hits = scratchImpacts()
+      let double = -1
+      for (let bin = 0; bin < 300 && double < 0; bin++) {
+        const n = impactsInBin(row, bin, 0, false, hits)
+        if (hits.slice(0, n).filter((hit) => hit.slot === planet.index).length >= 2) {
+          double = bin
+        }
+      }
+      if (double < 0) {
+        continue
+      }
+      const region = regionWith(seed)
+      const id = bornStar(region)
+      const now = double + 3
+      region.time = now
+      region.bodies.age[region.bodies.indexOf(id)] = now
+      const record = setRecord(region, id, { life: undefined, lifeAt: undefined, bornAt: 0, bin: now })
+      backfillHost(region, region.bodies.indexOf(id), record, now)
+      const entry = entryAt(region, id, planet.index) as LifeSlot
+      let expected = 0
+      for (let bin = 0; bin < now; bin++) {
+        const n = impactsInBin(row, bin, 0, false, hits)
+        expected += hits.slice(0, n).filter((hit) => hit.slot === planet.index && bin + 1 > entry.since).length
+      }
+      expect(entry.since).toBeLessThan(double + 1)
+      expect(expected).toBeGreaterThanOrEqual(2)
+      expect(entry.tries).toBe(expected)
+      return
+    }
+    throw new Error('no slot with two hits in one bin')
+  })
+
   test('the frame table follows a host that hands its life to a white dwarf or leaves the universe, with no stale rows', () => {
     const region = regionWith(14)
     const id = bornStar(region)
@@ -249,7 +289,7 @@ function invariantsOf(region: Region): string[] {
   return bad
 }
 
-/* A pair whose first star to die leaves a white dwarf beside a living star, stepped until the living star is flagged giant; the pure light curve at the host's age (modeAtAge, which ages the pair by pair.mA's lifetime even when A is the dead one) is compared with the live read on every candidate slot. */
+/* A pair whose first star to die leaves a white dwarf beside a living star, stepped until the living star is flagged giant; the pure light curve at the host's age (modeAtAge, which ages the pair by its living star's lifetime, B once the stage says A died) is compared with the live read on every candidate slot. */
 function wdStarSlots(seed: number, mA: number, mB: number): { dead: string; regime: string; slots: number; disagree: number } {
   const region = new Region(seed, GAME_SIM).install(collisionsFeature).install(dustCapFeature).install(accretionFeature).install(stellarEvolutionFeature).install(binariesFeature).install(planetSystemsFeature).install(lifeFeature)
   const id = region.addBody({ kind: Kind.Dust, x: 0, y: 0, mass: mA + mB })

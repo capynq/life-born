@@ -6,7 +6,7 @@ import { engulfX } from '../../systems/engulf'
 import { mergerReset } from '../../systems/life'
 import type { PlanetSpec } from '../../systems/types'
 import { hostFacts, modeNow, stateNow } from '../life/facts'
-import { impactLife, traitsLife } from '../life/impact'
+import { impactLife, mergerLife, traitsLife } from '../life/impact'
 import { touchLife } from '../life/stamp'
 import { isForming, neverFields } from './forming'
 import { active, captureHost, isRogue, ledgerOf, planetsOf, setRecord } from './record'
@@ -42,7 +42,9 @@ export function noteStarStarMerger(
   movedTo(region, heavy, starRemnant && heavy.record !== undefined ? remnantId : -1, remnantKind)
   movedTo(region, light, -1, -1)
   if (starRemnant && heavy.record !== undefined) {
-    setRecord(region, remnantId, { ...heavy.record, rogueIdx: NO_ROGUE, ...mergedLife(region, heavy, remnantId) })
+    const merged: SystemRecord = { ...heavy.record, rogueIdx: NO_ROGUE, ...mergedLife(region, heavy, remnantId) }
+    setRecord(region, remnantId, merged)
+    mergerLife(region, remnantId, merged)
   }
   const guard = remnantId ?? undefined
   releaseAll(region, light, 'merger', ROGUE.mergerChance, heavy, { guard })
@@ -51,7 +53,7 @@ export function noteStarStarMerger(
   }
 }
 
-/* A star-star merger that keeps the heavy record ends every open spell of its worlds (cause merger); the next life tick opens the ones that are habitable again. A record that predates life stays so. */
+/* A star-star merger that keeps the heavy record ends every open spell of its worlds (cause merger); the merged star's worlds are then read at once (mergerLife), which opens the ones that are habitable again. A record that predates life stays so. */
 function mergedLife(region: Region, heavy: HostState, remnantId: number): Partial<SystemRecord> {
   const before = heavy.record?.life
   if (before === undefined) {
