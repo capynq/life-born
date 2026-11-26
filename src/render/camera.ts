@@ -121,10 +121,11 @@ export class Camera {
     return (sy - this.viewH / 2) / this.zoom + this.y
   }
 
+  /* A cap below the current zoom (it drops when the selection changes deep in) never snaps the view out: a wheel out goes on from where the camera is, a wheel in holds. */
   zoomAt(sx: number, sy: number, factor: number): void {
     const wx = this.screenToWorldX(sx)
     const wy = this.screenToWorldY(sy)
-    const zoom = Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom * factor))
+    const zoom = Math.min(Math.max(this.maxZoom, Math.min(this.zoom, this.zoom * factor)), Math.max(this.minZoom, this.zoom * factor))
     this.place(wx - (sx - this.viewW / 2) / zoom, wy - (sy - this.viewH / 2) / zoom, zoom)
   }
 

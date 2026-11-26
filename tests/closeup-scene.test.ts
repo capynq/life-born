@@ -9,7 +9,6 @@ import {
   LAYER_FOCUS,
   LAYER_FOCUS_MOON,
   LAYER_FRONT,
-  LAYER_SKY,
   buildCloseScene,
   drawCloseScene,
   globeShare,
@@ -18,17 +17,13 @@ import {
   meanPaletteMix,
   moonAngleAt,
   moonOffsetInto,
-  PARENT_SKY_GAP,
-  PARENT_SKY_MAX_RATIO,
-  PARENT_SKY_VIEW_SHARE,
-  parentSkyInto,
-  parentSkyRatio,
   pixelUsesGlobe,
   planetOffsetInto,
   type CloseActor,
   type CloseScene,
 } from '../src/render/closeScene'
-import { Z0, closeFrameFor, moonBasePx } from '../src/render/closeup'
+import { DEEP_MAX_PX, Z0, closeFrameFor, moonBasePx } from '../src/render/closeup'
+import { capDetail } from '../src/render/closeNeighbours'
 import { planetRadiusPx } from '../src/render/planets'
 import { generateSystem, starSystemSeed } from '../src/systems'
 
@@ -186,61 +181,91 @@ describe('handoff from flat disc to globe', () => {
   })
 })
 
-describe('parent in the moon sky', () => {
-  test('apparent radius is the radius ratio times the moon and its centre sits a gap past the two limbs on the true bearing', () => {
-    const out = { cx: 0, cy: 0, r: 0 }
-    parentSkyInto(out, 100, 50, 100, 3, 4, 1.5)
-    expect(out.r).toBeCloseTo(150, 12)
-    const reach = (1 + 1.5 + PARENT_SKY_GAP) * 100
-    expect(Math.hypot(out.cx - 100, out.cy - 50)).toBeCloseTo(reach, 9)
-    expect((out.cx - 100) / reach).toBeCloseTo(0.6, 9)
-    expect((out.cy - 50) / reach).toBeCloseTo(0.8, 9)
+function buildShifted(zoom: number, moonIndex: number, shiftX: number, shiftY: number): CloseScene {
+  const scene = buildCloseScene(new CloseRigs(), {
+    starId: 1,
+    spec: generateSystem(SYS),
+    starSeed: starSystemSeed(SYS, 1),
+    planetIndex: PLANET,
+    moonIndex,
+    mass: MASS,
+    sunKind: 'star',
+    zoom,
+    time: 0,
+    viewW: VIEW_W,
+    viewH: VIEW_H,
+    shiftX,
+    shiftY,
   })
+  if (scene === null) {
+    throw new Error('no close scene for the test system')
+  }
+  return scene
+}
 
-  test('a parent never grows wider than half the view, nor smaller than its moon', () => {
-    const out = { cx: 0, cy: 0, r: 0 }
-    parentSkyInto(out, 0, 0, 100, 1, 0, 1.5, 200)
-    expect(out.r).toBeCloseTo(100, 9)
-    parentSkyInto(out, 0, 0, 100, 1, 0, 1.5, 400)
-    expect(out.r).toBeCloseTo(150, 9)
-    parentSkyInto(out, 0, 0, 400, 1, 0, 1.5, 200)
-    expect(out.r).toBeCloseTo(400, 9)
-  })
+/* The same camera, once with the planet as the subject and once with its moon: the shift puts the moon where the camera sees it. */
+function bothSubjects(zoom: number): { planet: CloseScene; moon: CloseScene } {
+  const spec = generateSystem(SYS)
+  const p = planetOffsetInto({ dx: 0, dy: 0 }, spec, PLANET, 0)
+  const m = moonOffsetInto({ dx: 0, dy: 0 }, spec, PLANET, 0, 0)
+  return { planet: buildShifted(zoom, -1, 0, 0), moon: buildShifted(zoom, 0, (m.dx - p.dx) * zoom, (m.dy - p.dy) * zoom) }
+}
 
-  test('the ratio is the true radius ratio, never under 1 and never past the clamp', () => {
-    expect(parentSkyRatio(10, 0.1)).toBe(PARENT_SKY_MAX_RATIO)
-    expect(parentSkyRatio(1.2, 1)).toBeCloseTo(1.2, 12)
-    expect(parentSkyRatio(0.5, 1)).toBe(1)
-  })
-
-  test('a zero bearing falls back to a fixed direction rather than NaN', () => {
-    const out = { cx: 0, cy: 0, r: 0 }
-    parentSkyInto(out, 0, 0, 10, 0, 0)
-    expect(Math.hypot(out.cx, out.cy)).toBeCloseTo((1 + PARENT_SKY_MAX_RATIO + PARENT_SKY_GAP) * 10, 9)
-  })
-
-  test('a moon close-up puts the real parent on its bearing and lights it from the moon light', () => {
-    const spec = generateSystem(SYS)
-    const scene = buildFor(moonZoomForRadius(100), 0)
-    const focus = scene.actors.find((a) => a.layer === LAYER_FOCUS_MOON)
-    const sky = scene.actors.find((a) => a.layer === LAYER_SKY)
-    if (focus === undefined || sky === undefined) {
-      throw new Error('moon close-up is missing the focus or the parent sky')
+describe('one layout for a planet and its moons (LB-122)', () => {
+  test('picking the moon keeps every body of the family at the same place and size', () => {
+    for (const zoom of [moonZoomForRadius(12), moonZoomForRadius(40), planetZoomForRadius(60)]) {
+      const { planet, moon } = bothSubjects(zoom)
+      const key = (a: CloseActor): string => `${a.planetIndex}:${a.moonIndex}`
+      expect(moon.actors.map(key).sort()).toEqual(planet.actors.map(key).sort())
+      for (const a of planet.actors) {
+        const b = moon.actors.find((x) => key(x) === key(a))
+        if (b === undefined) {
+          throw new Error(`no ${key(a)} in the moon scene`)
+        }
+        expect(Math.abs(b.sx - a.sx)).toBeLessThanOrEqual(1)
+        expect(Math.abs(b.sy - a.sy)).toBeLessThanOrEqual(1)
+        expect(b.r).toBeCloseTo(a.r, 9)
+      }
     }
-    const ratio = parentSkyRatio(spec.planets[PLANET].radiusEarth, spec.planets[PLANET].moons[0].radiusEarth)
-    const wanted = Math.min(ratio * focus.r, Math.max(focus.r, PARENT_SKY_VIEW_SHARE * VIEW_H))
-    expect(sky.r).toBeCloseTo(wanted, 9)
-    const dx = sky.sx - focus.sx
-    const dy = sky.sy - focus.sy
-    expect(Math.abs(Math.hypot(dx, dy) - (focus.r + wanted + PARENT_SKY_GAP * focus.r))).toBeLessThan(1)
-    const moonOff = moonOffsetInto({ dx: 0, dy: 0 }, spec, PLANET, 0, 0)
-    const planetOff = planetOffsetInto({ dx: 0, dy: 0 }, spec, PLANET, 0)
-    const bx = planetOff.dx - moonOff.dx
-    const by = planetOff.dy - moonOff.dy
-    const len = Math.hypot(bx, by)
-    expect(dx / Math.hypot(dx, dy)).toBeCloseTo(bx / len, 2)
-    expect(dy / Math.hypot(dx, dy)).toBeCloseTo(by / len, 2)
-    expect(sky.light).toEqual(focus.light)
+  })
+
+  test('a shifted subject lands on the pixel the map rounds its place to, round(view/2 + shift)', () => {
+    for (const [sx, sy] of [[0.3, -0.4], [-0.6, 0.49], [12.51, -7.5], [-40.2, 19.8]]) {
+      const planet = buildShifted(moonZoomForRadius(20), -1, sx, sy).actors.find((a) => a.layer === LAYER_FOCUS)!
+      expect(planet.sx).toBe(Math.round(VIEW_W / 2 + sx))
+      expect(planet.sy).toBe(Math.round(VIEW_H / 2 + sy))
+    }
+  })
+
+  test('the parent is a body of the scene, not a sky backdrop: the focus layers hold the planet and the moon', () => {
+    const { moon } = bothSubjects(moonZoomForRadius(30))
+    expect(moon.actors.filter((a) => a.layer === LAYER_FOCUS).map((a) => a.moonIndex)).toEqual([null])
+    expect(moon.actors.filter((a) => a.layer === LAYER_FOCUS_MOON).map((a) => a.moonIndex)).toEqual([0])
+    expect(moon.actors.some((a) => a.layer === 0 && a.moonIndex === null && a.planetIndex === PLANET)).toBe(false)
+  })
+
+  test('the moon rings and the sky sun hang off the planet, whichever body is the subject', () => {
+    const { planet, moon } = bothSubjects(moonZoomForRadius(30))
+    expect(moon.rings.length).toBe(planet.rings.length)
+    moon.rings.forEach((ring, i) => {
+      expect(Math.abs(ring.cx - planet.rings[i].cx)).toBeLessThanOrEqual(1)
+      expect(Math.abs(ring.cy - planet.rings[i].cy)).toBeLessThanOrEqual(1)
+      expect(ring.r).toBeCloseTo(planet.rings[i].r, 9)
+    })
+    expect(moon.suns.length).toBe(1)
+    expect(Math.abs(moon.suns[0].x - planet.suns[0].x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(moon.suns[0].y - planet.suns[0].y)).toBeLessThanOrEqual(1)
+    expect(moon.suns[0].radius).toBe(planet.suns[0].radius)
+  })
+})
+
+describe('a body past the deepest end size is a disc', () => {
+  test('the parent at its true size beside a deep moon is drawn as a disc, the moon keeps its detail', () => {
+    const parent = flatActor(LAYER_FOCUS, 600, 120, DEEP_MAX_PX * 3, C.ochre)
+    const moon = { ...flatActor(LAYER_FOCUS_MOON, 213, 120, 90, C.steel), moonIndex: 0 }
+    capDetail([parent, moon], [LAYER_FOCUS, LAYER_FOCUS_MOON], VIEW_W, VIEW_H)
+    expect(parent.tier).toBe('disc')
+    expect(moon.tier).toBe('detail')
   })
 })
 

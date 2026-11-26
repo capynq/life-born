@@ -1,5 +1,6 @@
 import { ART_SCALE } from '../config'
 import { cameraReadoutOf, type CameraReadout } from '../ui/devReadouts'
+import { installCamHooks } from '../dev/camHooks'
 import { installCivHooks } from '../dev/civHooks'
 import { installDevHooks } from '../dev/hooks'
 import type { FinaleController } from './finaleController'
@@ -143,5 +144,6 @@ export function wireDevHooks(w: DevWiring): void {
       return hit.kind === 'body' ? { kind: `body:${pick.kind[hit.index]}`, starId: pick.id[hit.index], planet: null, moon: null } : { kind: hit.kind, starId: hit.starId, planet: hit.planetIndex, moon: hit.kind === 'moon' ? hit.moonIndex : null }
     },
   })
+  installCamHooks({ camera, cam, closeUp, intake, lookup, selection, selector })
   installCivHooks({ latest: () => client.latest, command: (command) => client.command(command), layer: w.civs })
 }

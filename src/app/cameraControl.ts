@@ -219,7 +219,7 @@ export class CameraControl implements FlightLink {
     const target = this.focus.followed()
     if (target !== null && this.focus.resolve(target, view, systemTime, this.flyGoal)) {
       this.followMemory.set(focusKeyOf(target))
-      this.startFlight({ from: this.anchored, to: target, zoom: this.focus.diveZoomOf(target), arrive: 'follow', swap: null })
+      this.startFlight({ from: this.anchored, to: target, zoom: this.focus.diveZoomOf(target), arrive: 'follow', swap: null, pivot: this.focus.sameSystem(this.anchored, target) })
       return true
     }
     return false
@@ -340,7 +340,7 @@ export class CameraControl implements FlightLink {
     const from = redirect ? next.to : next.from
     const anchored = redirect || (from !== null && this.drawnAt(from))
     this.current = { ...next, from: anchored ? from : null }
-    this.glide.start(camera.pose(), this.d.now(), anchored ? { x: this.flyAnchor.x, y: this.flyAnchor.y } : null)
+    this.glide.start(camera.pose(), this.d.now(), anchored ? { x: this.flyAnchor.x, y: this.flyAnchor.y } : null, next.pivot === true)
   }
 
   private drawnAt(f: Focus, out: Point2 = this.flyAnchor): boolean {

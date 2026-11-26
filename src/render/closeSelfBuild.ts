@@ -1,4 +1,4 @@
-import { CLOSE_FADE_TO, bodyRadiusPx, closeAlpha, closeFrameFor, closeMaxZoom } from './closeup'
+import { CLOSE_FADE_TO, bodyRadiusPx, closeAlpha, closeFrameFor, closeFrameZoom, shiftFrame } from './closeup'
 import { SUN_RADIUS_PX, SUN_SKY_GAP_PX } from './closeSceneDraw'
 import { selfTarget } from './closeSelfSize'
 import { rogueActor } from './closeRogue'
@@ -41,11 +41,10 @@ export function buildSelfScene(input: SelfBuildInput): CloseScene {
   const { focus, zoom } = input
   const target = selfTarget(focus)
   const frame = closeFrameFor(0, 0, { dx: 0, dy: 0 }, zoom, input.viewW, input.viewH)
-  frame.viewCx += Math.round(input.shiftX)
-  frame.viewCy += Math.round(input.shiftY)
+  shiftFrame(frame, input.viewW, input.viewH, input.shiftX, input.shiftY)
   const rogue = focus.rogue === null ? null : rogueActor(input.globes, { rogue: focus.rogue, starId: input.starId, cx: frame.viewCx, cy: frame.viewCy, zoom, time: input.time, viewLon: input.viewLon })
   const r = rogue === null ? bodyRadiusPx(target.basePx, zoom) : rogue.r
-  const fade = rogue === null ? closeAlpha((zoom * CLOSE_FADE_TO) / closeMaxZoom(target, input.viewW, input.viewH)) : closeAlpha(zoom)
+  const fade = rogue === null ? closeAlpha((zoom * CLOSE_FADE_TO) / closeFrameZoom(target, input.viewW, input.viewH)) : closeAlpha(zoom)
   const self: SelfScene = { focus, cx: frame.viewCx, cy: frame.viewCy, r, realTime: input.realTime, rigs: input.rigs, fade, viewLon: input.viewLon }
   const actors: CloseActor[] = rogue === null ? [] : [rogue]
   /* The worlds of the body's own system keep their own tiers around it: the body takes the first place of the detail cap. */

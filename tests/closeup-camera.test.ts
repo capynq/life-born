@@ -5,6 +5,7 @@ import {
   Z0,
   bodyRadiusPx,
   closeFillPx,
+  deepEndPx,
   doubleClickStep,
   dropsLock,
   endShare,
@@ -34,10 +35,11 @@ describe('close lock zoom gate', () => {
     expect(cam.zoom).toBe(Z0)
   })
 
-  test('a planet target lifts the max to where the globe is its share of the fill disc', () => {
+  test('a planet target lifts the max to where the globe is its share of the deep end size', () => {
     const max = lockedMaxZoom(TARGET, ART_W, ART_H)
     expect(max).toBeGreaterThan(Z0)
-    expect(Math.abs(bodyRadiusPx(TARGET.basePx, max) - closeFillPx(ART_W, ART_H, 0) * endShare(TARGET.basePx))).toBeLessThan(0.5)
+    expect(Math.abs(bodyRadiusPx(TARGET.basePx, max) - deepEndPx(TARGET, ART_W, ART_H))).toBeLessThan(0.5)
+    expect(deepEndPx(TARGET, ART_W, ART_H)).toBeGreaterThan(closeFillPx(ART_W, ART_H, 0) * endShare(TARGET.basePx))
     const cam = new Camera()
     cam.maxZoom = max
     cam.zoomAt(cam.viewW / 2, cam.viewH / 2, 1e9)

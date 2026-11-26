@@ -1,7 +1,7 @@
 import { slotStatus, type Offset } from '../systems'
 import { habitabilityOf } from '../systems/habitability'
 import { pairKeepsPlanet } from '../systems/pairDisplay'
-import { bodyRadiusPx, closeScreenInto, fadeIn, moonBasePx, type CloseFrame, type ClosePoint } from './closeup'
+import { DEEP_MAX_PX, bodyRadiusPx, closeScreenInto, fadeIn, moonBasePx, type CloseFrame, type ClosePoint } from './closeup'
 import { lightTowardStarInto, moonOffsetInto, planetOffsetInto } from './closeFrame'
 import { lookOf, planetKey, pushMoonActor, scratchLight } from './closeSceneDraw'
 import type { CloseRigs } from './closeRigs'
@@ -61,11 +61,11 @@ export function pushNeighbours(actors: CloseActor[], rigs: CloseRigs, input: Clo
   return drawn
 }
 
-/* The detail cap over every actor of the scene: the focus first, then by size over distance from the centre; any other actor past the detail size is drawn as its disc. A scene whose subject is not an actor (a star, a hole) passes the cap left after it. */
+/* The detail cap over every actor of the scene: the focus first, then by size over distance from the centre; any other actor past the detail size is drawn as its disc. A scene whose subject is not an actor (a star, a hole) passes the cap left after it. A body grown past the deepest end size (a giant beside the moon the view is on) is a disc too: its globe sprite would be rendered whole. */
 export function capDetail(actors: CloseActor[], focusLayers: readonly number[], viewW: number, viewH: number, cap = DETAIL_CAP): void {
   const big: (DetailCandidate & { actor: CloseActor })[] = []
   for (const a of actors) {
-    const tier = tierOf(a.moonIndex === null ? 'planet' : 'moon', a.r)
+    const tier = a.r > DEEP_MAX_PX ? 'disc' : tierOf(a.moonIndex === null ? 'planet' : 'moon', a.r)
     a.tier = tier
     if (tier === 'detail') {
       big.push({ actor: a, r: a.r, dist: Math.hypot(a.sx - viewW / 2, a.sy - viewH / 2), subject: focusLayers.includes(a.layer) })

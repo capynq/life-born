@@ -14,6 +14,7 @@ export interface FlightJob {
   arrive: 'follow' | 'close' | 'family' | 'return' | 'place' | 'ride'
   swap: CloseBody | null
   mark?: boolean
+  pivot?: boolean
 }
 
 export interface SelectionSnapshot {

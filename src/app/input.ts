@@ -103,7 +103,7 @@ export class Input {
   zoomBy(ax: number, ay: number, factor: number): void {
     const { cam, closeUp, onboarding } = this.d
     cam.userCancel()
-    closeUp.zoomBy(ax, ay, factor, factor > 1 ? this.bodyAt(ax, ay) : null)
+    closeUp.zoomBy(ax, ay, factor, this.bodyAt(ax, ay))
     onboarding.notify('zoomed', this.d.now())
   }
 

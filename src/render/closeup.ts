@@ -4,6 +4,8 @@ import { smoothstep } from './camera'
 export const Z0 = 400
 export const R_FILL_FRACTION = 0.42
 export const R_FILL_MAX_PX = 200
+export const DEEP_FILL_FRACTION = 1
+export const DEEP_MAX_PX = 240
 export const RING_FIT_FRACTION = 0.46
 export const CLOSE_FADE_FROM = 3 * Z0
 export const CLOSE_FADE_TO = 8 * Z0
@@ -26,6 +28,7 @@ export interface CloseTarget {
   basePx: number
   ringOuter: number
   fixedPx?: number
+  deepPx?: number
 }
 
 export interface CloseFrame {
@@ -75,8 +78,22 @@ export function closeEndPx(target: CloseTarget, artW: number, artH: number): num
   return target.fixedPx === undefined ? closeFillPx(artW, artH, target.ringOuter) * endShare(target.basePx) : Math.min(target.fixedPx, closeFillPx(artW, artH, 0))
 }
 
-export function closeMaxZoom(target: CloseTarget, artW: number, artH: number): number {
+/* Where Enter frames a body of its own and where its own look fades in: the fill size above. */
+export function closeFrameZoom(target: CloseTarget, artW: number, artH: number): number {
   return (closeEndPx(target, artW, artH) * Z0) / target.basePx
+}
+
+/* How far the wheel may go (LB-122): past the frame, until the body is DEEP_FILL_FRACTION of the short view side at its size share, never past DEEP_MAX_PX, the radius a whole-disc globe or star sprite is rendered at within the frame budget. A body framed at a fixed size goes on to its own `deepPx` (a white dwarf, a neutron star), or keeps its frame as its cap (a hole, whose lens tables are built per size). */
+export function deepEndPx(target: CloseTarget, artW: number, artH: number): number {
+  const frame = closeEndPx(target, artW, artH)
+  if (target.fixedPx !== undefined) {
+    return target.deepPx === undefined ? frame : Math.max(frame, Math.min(target.deepPx, DEEP_MAX_PX))
+  }
+  return Math.max(frame, Math.min(DEEP_MAX_PX, DEEP_FILL_FRACTION * Math.min(artW, artH)) * endShare(target.basePx))
+}
+
+export function closeMaxZoom(target: CloseTarget, artW: number, artH: number): number {
+  return (deepEndPx(target, artW, artH) * Z0) / target.basePx
 }
 
 export function familyZoom(basePx: number, outerOrbitWorld: number, artW: number, artH: number): number {
@@ -116,6 +133,13 @@ export function closeFrameFor(starX: number, starY: number, focus: Offset, zoom:
     viewCx: centre.x,
     viewCy: centre.y,
   }
+}
+
+/* A close frame moved by the camera's offset from its focus (screen px): the focus lands on the pixel the map rounds the same point to, round(view/2 + shift), so the hand-over from the map disc to the close-up moves nothing (LB-122). */
+export function shiftFrame(frame: CloseFrame, viewW: number, viewH: number, shiftX: number, shiftY: number): CloseFrame {
+  frame.viewCx = Math.round(viewW / 2 + shiftX)
+  frame.viewCy = Math.round(viewH / 2 + shiftY)
+  return frame
 }
 
 export function closeCameraPose(frame: CloseFrame): ClosePoint {

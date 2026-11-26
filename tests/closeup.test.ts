@@ -11,6 +11,9 @@ import {
   closeFillPx,
   closeFrameFor,
   closeMaxZoom,
+  closeFrameZoom,
+  DEEP_FILL_FRACTION,
+  DEEP_MAX_PX,
   endShare,
   closeScreenInto,
   familyZoom,
@@ -101,7 +104,24 @@ describe('size law', () => {
 })
 
 describe('close-up framing', () => {
-  test('closeMaxZoom ends each world at its size share of the fill radius, bigger worlds bigger', () => {
+  test('the wheel cap goes past the Enter frame, to the deep end size at the same share, never past DEEP_MAX_PX (LB-122)', () => {
+    const artW = 427
+    const artH = 240
+    for (const radiusEarth of [0.5, 1, 3, 10]) {
+      const base = planetRadiusPx(radiusEarth)
+      const target = { basePx: base, ringOuter: 0 }
+      const deep = bodyRadiusPx(base, closeMaxZoom(target, artW, artH))
+      expect(closeMaxZoom(target, artW, artH)).toBeGreaterThan(closeFrameZoom(target, artW, artH))
+      expect(deep).toBeCloseTo(Math.min(DEEP_MAX_PX, DEEP_FILL_FRACTION * artH) * endShare(base), 6)
+      expect(deep).toBeLessThanOrEqual(DEEP_MAX_PX)
+    }
+    const hole = { basePx: 2, ringOuter: 0, fixedPx: 24 }
+    expect(closeMaxZoom(hole, artW, artH)).toBe(closeFrameZoom(hole, artW, artH))
+    const dwarf = { basePx: 2, ringOuter: 0, fixedPx: 80, deepPx: 160 }
+    expect(bodyRadiusPx(2, closeMaxZoom(dwarf, artW, artH))).toBeCloseTo(160, 6)
+  })
+
+  test('closeFrameZoom ends each world at its size share of the fill radius, bigger worlds bigger', () => {
     const artW = 427
     const artH = 240
     const fill = closeFillPx(artW, artH, 0)
@@ -109,7 +129,7 @@ describe('close-up framing', () => {
     let last = 0
     for (const radiusEarth of [0.5, 1, 3, 10]) {
       const base = planetRadiusPx(radiusEarth)
-      const zoom = closeMaxZoom({ basePx: base, ringOuter: 0 }, artW, artH)
+      const zoom = closeFrameZoom({ basePx: base, ringOuter: 0 }, artW, artH)
       const end = bodyRadiusPx(base, zoom)
       expect(Math.abs(end - fill * endShare(base))).toBeLessThanOrEqual(0.5)
       expect(end).toBeGreaterThan(last)

@@ -3,7 +3,7 @@ import { Kind } from '../src/sim/bodies'
 import { Camera } from '../src/render/camera'
 import { CloseRigs, buildCloseScene, moonWorldOrbit, type CloseScene } from '../src/render/closeScene'
 import { Z0, moonBasePx } from '../src/render/closeup'
-import { pickTarget, pickWithClose, type PickHit, type PickView } from '../src/render/pick'
+import { pickWithClose, type PickHit, type PickView } from '../src/render/pick'
 import { moonAnchorInto, planetAnchorInto, planetRadiusPx, type Point } from '../src/render/planets'
 import { drawnOffsetInto, systemOfStar, type Offset } from '../src/systems'
 
@@ -112,30 +112,24 @@ describe('close-up hit areas are where the close-up drew the bodies', () => {
     })
   }
 
-  test('around a moon, the parent is hit where the close-up drew it and not at its map position', () => {
+  test('around a moon, the parent is drawn and hit at its true place, the place the map and the planet close-up give it (LB-122)', () => {
     const base = planetRadiusPx(planet.radiusEarth)
-    let chosen: { moon: number; zoom: number } | null = null
-    for (let j = 0; j < planet.moons.length && chosen === null; j++) {
-      const zoom = (100 * Z0) / moonBasePx(base, planet.moons[j].radiusEarth, planet.radiusEarth)
-      const probe = stage(zoom, j)
-      const sky = probe.scene.actors.find((a) => a.moonIndex === null)!
-      const spot: Point = { x: 0, y: 0 }
-      planetAnchorInto(spot, probe.camera.worldToScreenX(0), probe.camera.worldToScreenY(0), probe.camera.zoom, planet, TIME)
-      if (Math.hypot(spot.x - sky.sx, spot.y - sky.sy) > sky.r * 1.05) {
-        chosen = { moon: j, zoom }
+    let checked = 0
+    for (let k = 0; k < planet.moons.length * 4; k++) {
+      const j = k % planet.moons.length
+      const zoom = ([4, 10, 30, 100][Math.floor(k / planet.moons.length)] * Z0) / moonBasePx(base, planet.moons[j].radiusEarth, planet.radiusEarth)
+      const { camera, scene } = stage(zoom, j)
+      const parent = scene.actors.find((a) => a.moonIndex === null)!
+      const mapSpot: Point = { x: 0, y: 0 }
+      planetAnchorInto(mapSpot, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, planet, TIME)
+      expect(Math.hypot(mapSpot.x - parent.sx, mapSpot.y - parent.sy)).toBeLessThanOrEqual(1)
+      const onCanvas = parent.sx >= 0 && parent.sx <= VIEW_W && parent.sy >= 0 && parent.sy <= VIEW_H
+      if (onCanvas && uncovered(scene, scene.actors.indexOf(parent))) {
+        expect(bodyOf(pickWithClose(view, camera, parent.sx, parent.sy, TIME, SEED, 0, false, scene))).toBe(`p${planetIndex}`)
+        checked++
       }
     }
-    expect(chosen).not.toBeNull()
-    const { camera, scene } = stage(chosen!.zoom, chosen!.moon)
-    const parent = scene.actors.find((a) => a.moonIndex === null)!
-    expect(bodyOf(pickWithClose(view, camera, parent.sx, parent.sy, TIME, SEED, 0, false, scene))).toBe(`p${planetIndex}`)
-    const mapSpot: Point = { x: 0, y: 0 }
-    planetAnchorInto(mapSpot, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, planet, TIME)
-    const apart = Math.hypot(mapSpot.x - parent.sx, mapSpot.y - parent.sy)
-    expect(apart).toBeGreaterThan(parent.r)
-    expect(bodyOf(pickTarget(view, camera, mapSpot.x, mapSpot.y, TIME, SEED, 0, false))).toBe(`p${planetIndex}`)
-    expect(bodyOf(pickWithClose(view, camera, mapSpot.x, mapSpot.y, TIME, SEED, 0, false, scene))).not.toBe(`p${planetIndex}`)
-    expect(bodyOf(pickTarget(view, camera, parent.sx, parent.sy, TIME, SEED, 0, false))).not.toBe(`p${planetIndex}`)
+    expect(checked).toBeGreaterThan(0)
   })
 
   test('the host sun is hit where the close-up drew it, on the light side, and a planet on top of it wins', () => {

@@ -168,10 +168,33 @@ describe('the wheel zooms on the selected body', () => {
     expect(past.selection.followsBody).toBe(false)
   })
 
-  test('wheel-out with the star followed does not hand the follow to the planet', () => {
+  test('wheel-out with the star followed hands the follow to the selected planet, and the planet stays put (LB-122)', () => {
     const r = rig(200, { follow: true })
+    const before = r.screenOfPlanet()
     r.closeUp.zoomBy(10, 10, 0.8, null)
-    expect(r.selection.followsBody).toBe(false)
+    expect(r.selection.followsBody).toBe(true)
+    const after = r.screenOfPlanet()
+    expect(Math.abs(after.x - before.x)).toBeLessThan(1e-6)
+    expect(Math.abs(after.y - before.y)).toBeLessThan(1e-6)
+  })
+
+  test('wheel-out with no follow and the selected planet on screen hands it the follow, wherever the pointer is', () => {
+    const r = rig(200, { follow: false })
+    const before = r.screenOfPlanet()
+    r.closeUp.zoomBy(5, 5, 0.8, null)
+    expect(r.selection.followsBody).toBe(true)
+    const after = r.screenOfPlanet()
+    expect(Math.abs(after.x - before.x)).toBeLessThan(1e-6)
+    expect(Math.abs(after.y - before.y)).toBeLessThan(1e-6)
+  })
+
+  test('a pointed star still keeps a wheel-in on the star, but not a wheel-out', () => {
+    const into = rig(200, { follow: true })
+    into.closeUp.zoomBy(213, 133, 1.25, STAR_BODY)
+    expect(into.selection.followsBody).toBe(false)
+    const out = rig(200, { follow: true })
+    out.closeUp.zoomBy(213, 133, 0.8, STAR_BODY)
+    expect(out.selection.followsBody).toBe(true)
   })
 
   test('with no follow, the wheel on the selected planet itself hands it the follow too, and the planet stays put', () => {
@@ -185,8 +208,9 @@ describe('the wheel zooms on the selected body', () => {
     expect(Math.abs(after.y - before.y)).toBeLessThan(1e-6)
   })
 
-  test('without a follow the wheel below Z0 keeps zooming on the pointer', () => {
+  test('without a follow the wheel below Z0 keeps zooming on the pointer while the selected planet is off screen', () => {
     const r = rig(200, { follow: false })
+    r.camera.x = STAR.x + 5
     const px = 40
     const py = 30
     const world = { x: r.camera.screenToWorldX(px), y: r.camera.screenToWorldY(py) }
@@ -194,6 +218,33 @@ describe('the wheel zooms on the selected body', () => {
     expect(r.selection.following).toBe(false)
     expect(Math.abs(r.camera.worldToScreenX(world.x) - px)).toBeLessThan(1e-6)
     expect(Math.abs(r.camera.worldToScreenY(world.y) - py)).toBeLessThan(1e-6)
+  })
+})
+
+describe('deep in, a moon under the pointer takes the wheel only off the subject (LB-122)', () => {
+  const MOON_BODY: CloseBody = { starId: STAR_ID, planetIndex: 2, moonIndex: 0 }
+  const deep = (): Rig => {
+    const r = rig(5000, { follow: true, followBody: true })
+    r.camera.maxZoom = 9000
+    r.camera.x = PLANET.x
+    r.camera.y = PLANET.y
+    r.closeUp.targets.targetOf = () => ({ basePx: 2, ringOuter: 0 })
+    return r
+  }
+
+  test('with the pointer on the planet disc a pointed moon does not take the subject', () => {
+    const r = deep()
+    const at = r.screenOfPlanet()
+    r.closeUp.zoomBy(at.x + 3, at.y, 1.25, MOON_BODY)
+    expect(r.calls).not.toContain('hold:2')
+    expect(r.selection.followsBody).toBe(true)
+  })
+
+  test('with the pointer off the planet disc the pointed moon takes it', () => {
+    const r = deep()
+    const at = r.screenOfPlanet()
+    r.closeUp.zoomBy(at.x + 40, at.y, 1.25, MOON_BODY)
+    expect(r.calls).toContain('hold:2')
   })
 })
 

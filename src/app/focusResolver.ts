@@ -91,6 +91,12 @@ export class FocusResolver {
     return frameZoom
   }
 
+  /* Two foci of one system: a star and its own planets and moons. */
+  sameSystem(a: Focus | null, b: Focus): boolean {
+    const star = (f: Focus): number | null => (f.kind === 'star' ? f.id : f.kind === 'body' ? f.body.starId : null)
+    return a !== null && star(a) !== null && star(a) === star(b)
+  }
+
   followed(): Focus | null {
     const { galaxyWatch, selection, selector, closeBody } = this.d
     if (galaxyWatch.sel !== null && galaxyWatch.sel.following) {

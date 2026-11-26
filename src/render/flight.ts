@@ -15,6 +15,7 @@ export const FLIGHT_BASE_MS = 700
 export const FLIGHT_MS_PER_S = 320
 const PURE_ZOOM_EPS = 1e-9
 const DRIFT_RELEASE_FROM = 0.75
+export const PIVOT_MIN_LOG = Math.log(2)
 
 export interface FlyEnv {
   period: number
@@ -109,8 +110,33 @@ export function zoomPathLength(fromZoom: number, toZoom: number, offsetScreens =
   return zoomPath(1, fromZoom / toZoom, Math.abs(offsetScreens)).S
 }
 
+/* The point that keeps its place on screen through a zoom from (c0, z0) to (c1, z1), as screen px from the view centre: q = (c0 - c1) z0 z1 / (z0 - z1). A flight that zooms by at least PIVOT_MIN_LOG about a point inside the view is one motion about that point, like a wheel held over it (LB-122). */
+export function pivotOffset(c0: Point2, c1: Point2, z0: number, z1: number, out: Point2): Point2 | null {
+  if (!(Math.abs(Math.log(z1 / z0)) >= PIVOT_MIN_LOG)) {
+    return null
+  }
+  const k = (z0 * z1) / (z0 - z1)
+  out.x = (c0.x - c1.x) * k
+  out.y = (c0.y - c1.y) * k
+  return out
+}
+
+export function pivotPoseAt(c0: Point2, c1: Point2, z0: number, z1: number, e: number, out: { x: number; y: number; zoom: number }): { x: number; y: number; zoom: number } {
+  const zoom = z0 * Math.pow(z1 / z0, e)
+  const k = (z0 * z1) / (z0 - z1)
+  const shrink = 1 / z0 - 1 / zoom
+  out.x = c0.x + (c0.x - c1.x) * k * shrink
+  out.y = c0.y + (c0.y - c1.y) * k * shrink
+  out.zoom = zoom
+  return out
+}
+
 export class ViewGlide {
   private running = false
+  private pivot = false
+  private pivoting = false
+  private readonly pivotAt: Point2 = { x: 0, y: 0 }
+  private readonly pivotPose = { x: 0, y: 0, zoom: 1 }
   private startMs = 0
   private from: ViewPose = { x: 0, y: 0, zoom: 1 }
   private instant = false
@@ -158,8 +184,10 @@ export class ViewGlide {
     this.instant = on
   }
 
-  start(from: ViewPose, nowMs: number, anchor: Point2 | null = null): void {
+  start(from: ViewPose, nowMs: number, anchor: Point2 | null = null, pivot = false): void {
     const live = this.running && this.path !== null
+    this.pivot = pivot
+    this.pivoting = false
     this.entrySpeed = live ? this.speedNow : 0
     this.entryVx = live ? this.worldVx : 0
     this.entryVy = live ? this.worldVy : 0
@@ -203,9 +231,13 @@ export class ViewGlide {
     const g = this.unwrapGoal(goal, p0, env.period)
     if (this.path === null) {
       const viewMin = Math.max(env.viewMin, 1e-9)
-      this.path = zoomPath(viewMin / this.from.zoom, viewMin / goal.zoom, Math.hypot(g.x - p0.x, g.y - p0.y))
+      const q = this.pivot ? pivotOffset(p0, g, this.from.zoom, goal.zoom, this.pivotAt) : null
+      this.pivoting = q !== null && Math.hypot(q.x, q.y) <= viewMin / 2
+      this.path = zoomPath(viewMin / this.from.zoom, viewMin / goal.zoom, this.pivoting ? 0 : Math.hypot(g.x - p0.x, g.y - p0.y))
       this.spanMs = flightMs(this.path.S)
-      this.leave(g, p0, nowMs)
+      if (!this.pivoting) {
+        this.leave(g, p0, nowMs)
+      }
     }
     const t = (nowMs - this.startMs) / this.spanMs
     if (t >= 1) {
@@ -216,6 +248,11 @@ export class ViewGlide {
     }
     this.s = this.path.S * glideProgress(t, this.lead)
     this.speedNow = (this.path.S * glideSlope(t, this.lead)) / this.spanMs
+    if (this.pivoting) {
+      const pose = pivotPoseAt(p0, g, this.from.zoom, goal.zoom, glideProgress(t, this.lead), this.pivotPose)
+      this.trackVelocity(nowMs, pose.x, pose.y)
+      return { x: pose.x, y: pose.y, zoom: Math.max(env.minZoom, pose.zoom) }
+    }
     zoomPathAt(this.path, this.s, this.at)
     const zoom = (Math.max(env.viewMin, 1e-9) / this.at.w) * this.driftFactor(Math.hypot(g.x - p0.x, g.y - p0.y))
     const swing = this.spanMs * t * (1 - t) * (1 - t)
