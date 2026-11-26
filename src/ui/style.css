@@ -1,7 +1,11 @@
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/400-italic.css';
 @import '@fontsource/pixelify-sans/400.css';
 
 :root {
   color-scheme: dark;
+  --font-body: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --font-title: 'Pixelify Sans', monospace;
 }
 
 [hidden] {
@@ -17,13 +21,13 @@
   --ui-scale: 1;
   --fs: calc(16px * var(--ui-scale));
   --fs-sm: calc(14px * var(--ui-scale));
-  --fs-xs: calc(12px * var(--ui-scale));
+  --fs-xs: calc(13px * var(--ui-scale));
   --fs-xl: calc(24px * var(--ui-scale));
   --tap: calc(28px * var(--ui-scale));
   --gutter: calc(16px * var(--ui-scale));
   --gap: calc(12px * var(--ui-scale));
   --dock: calc(72px * var(--ui-scale));
-  --col: calc(264px * var(--ui-scale));
+  --col: calc(280px * var(--ui-scale));
   --col-log: calc(352px * var(--ui-scale));
   --col-codex: calc(296px * var(--ui-scale));
   --ink-strong: #e6f3f7;
@@ -41,12 +45,40 @@
   position: fixed;
   inset: 0;
   pointer-events: none;
-  font-family: 'Pixelify Sans', monospace;
+  font-family: var(--font-body);
   font-size: var(--fs);
+  font-variant-numeric: tabular-nums;
   line-height: 1.25;
   color: #c0cbdc;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#ui :is(
+  .panel .title,
+  .panel-head,
+  .card .title,
+  .name-button,
+  .name-input,
+  .breadcrumb,
+  .crumb,
+  .galaxy-label,
+  .system-label,
+  .title-card-title,
+  .help-start-title,
+  .help-group-heading,
+  .help-group-head,
+  .fate-heading,
+  .card-history-title,
+  .ys-name,
+  .saved-name,
+  .galaxy-row-name,
+  .back-link,
+  .moon-link
+) {
+  font-family: var(--font-title);
+  font-variant-numeric: normal;
   -webkit-font-smoothing: none;
-  font-smooth: never;
   text-rendering: optimizeSpeed;
 }
 
@@ -451,7 +483,7 @@
 }
 
 .strip-cap {
-  font-size: var(--fs-sm);
+  font-size: var(--fs);
   line-height: 1;
 }
 
