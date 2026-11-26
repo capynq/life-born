@@ -184,6 +184,20 @@ export const INFLOW = { boundFactor: 0.6, spinFactor: 0.5 } as const
 
 export const PLANET_SYSTEMS = { enabled: true as boolean }
 
+/* Moons and rogue planets (LB-8 P1m, design 2026-11-26-powers 2.6, advisor starting values). H22 density of Earth's, mass density x R^3; H23 tidal heat bands, an ocean from oceanHeat, a giant's moon volcanic from volcanicHeat; H24 an icy moon this big keeps a radiogenic ocean; H25 natural life candidates per record; H26 none: no moon or rogue minds in this build (owner 2026-11-26), so their ladders stop at surfaceTop (land) and iceTop (many-celled); H27 air from this escape-to-thermal ratio; H28 the keyed chance a rocky moon is wet. H29, a rogue's ocean, is the classifier's own ICY_OCEAN_MASS. */
+export const MOONS = {
+  rockyDensity: 0.7,
+  icyDensity: 0.35,
+  oceanHeat: 0.3,
+  volcanicHeat: 10,
+  radiogenicRadius: 0.4,
+  maxLife: 6,
+  surfaceTop: 6,
+  iceTop: 5,
+  airQ: 0.4,
+  rockyWet: 0.3,
+} as const
+
 export const BINARY = {
   fractionLowMass: 4,
   fractionMidMass: 12,
