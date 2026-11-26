@@ -1,5 +1,6 @@
 import { fateScale, type Fate } from '../features/fate'
 import type { ViewPose } from '../render/camera'
+import { nearImage } from '../render/period'
 import { CRUNCH_PULLBACK, RIP_RIDE_S, RIP_ZOOM_EXPONENT, finaleEnd, finaleStart } from './finaleTiming'
 
 function smooth(p: number): number {
@@ -14,11 +15,9 @@ export class FinaleGuide {
 
   constructor(private readonly fate: Fate) {}
 
-  pose(t: number, current: ViewPose): ViewPose | null {
-    if (this.fate === 'crunch') {
-      return this.crunch(t, current)
-    }
-    return this.fate === 'rip' ? this.rip(t, current) : null
+  pose(t: number, current: ViewPose, period = 0): ViewPose | null {
+    const pose = this.fate === 'crunch' ? this.crunch(t, current) : this.fate === 'rip' ? this.rip(t, current) : null
+    return pose === null || !(period > 0) ? pose : { x: nearImage(pose.x, current.x, period), y: nearImage(pose.y, current.y, period), zoom: pose.zoom }
   }
 
   private crunch(t: number, current: ViewPose): ViewPose | null {

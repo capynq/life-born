@@ -121,7 +121,7 @@ export class Opening {
       this.deps.port.requestSave()
       this.showEnd(frame, end)
     }
-    this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended, veiled: this.end.isOpen, slow: isSlow(frame) })
+    this.finale.step({ at, realTime, t: frame.epochTime, ended: this.end.ended, veiled: this.end.isOpen, slow: isSlow(frame), period: frame.period })
   }
 
   restingSpeed(current: number): number {

@@ -316,8 +316,8 @@ describe('cosmos opening', () => {
     expect(fnv(JSON.stringify(LEGEND))).toBe(2128493275)
     const expected: [string, string, number, number, number][] = [
       ['off', 'zoom 0.5', 1869610585, 2166136261, 2166136261],
-      ['normal', 'zoom 0.5', 582852098, 1614125794, 241023941],
-      ['normal', 'zoom 0.9', 3828679198, 1249158035, 241023941],
+      ['normal', 'zoom 0.5', 582852098, 1349185353, 241023941],
+      ['normal', 'zoom 0.9', 3828679198, 273070473, 241023941],
       ['normal', 'zoom 1.6', 2553559596, 4092509382, 241023941],
       ['vivid', 'zoom 1.6', 2553559596, 1697927457, 241023941],
     ]

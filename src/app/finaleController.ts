@@ -43,12 +43,15 @@ export interface FinaleStep {
   veiled: boolean
   /* True below the cosmic rung: the countdown then runs on the player's speed as if at the cosmic rate. */
   slow?: boolean
+  /* The box side this tick, 0 when the box is off: the guide keeps its pose on the image of the box that the camera was wrapped to. */
+  period?: number
 }
 
 export class FinaleController {
   readonly meter = new RateMeter()
   private readonly countdown = new FateCountdown()
   private t = 0
+  private period = 0
   private framed = false
   private halted = false
   private active = false
@@ -89,6 +92,7 @@ export class FinaleController {
 
   step(s: FinaleStep): void {
     this.t = s.t
+    this.period = s.period ?? 0
     this.ended = s.ended
     this.meter.observe(s.at, s.t)
     this.active = !s.ended && inFinale(this.fate, s.t)
@@ -160,7 +164,7 @@ export class FinaleController {
 
   private guide(): void {
     const guide = new FinaleGuide(this.fate)
-    this.port.setGuide((current) => guide.pose(this.t, current))
+    this.port.setGuide((current) => guide.pose(this.t, current, this.period))
   }
 
   /* The rip's ride shows the biggest galaxy tearing; once that has had its few seconds the camera leaves it for the comoving hold, which keeps the torn stars in view. */
