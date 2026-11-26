@@ -41,7 +41,7 @@ _None._
 | [LB-50](LB-50-dust-parcel-halving.md) | Dust parcel count halves on one seed (Q25) | P3 | M | sim | - |
 | [LB-53](LB-53-selected-planet-orbit-bright.md) | Selected planet keeps its orbit bright; star size follows mass in the live view | P3 | M | ui, planets | - |
 
-## Ideas (7)
+## Ideas (8)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -52,6 +52,7 @@ _None._
 | [LB-41](LB-41-block-timesteps-parked.md) | Block timesteps: revisit only if speed stays short of 50x | P3 | L | perf, sim | - |
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
+| [LB-120](LB-120-minds-and-civilisations-on-moons-and-rogues.md) | Minds and civilisations on moons and rogues | P3 | M | - | - |
 
 ## Done (last 25 of 89)
 
