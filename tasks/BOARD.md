@@ -24,7 +24,7 @@ _None._
 | [LB-10](LB-10-tier-2-and-3-powers.md) | Tier-2 and tier-3 powers: inspire, rings through moons, end a massive star | P2 | L | powers, sim, ui | [LB-9](LB-9-civilisations.md), [LB-22](LB-22-mass-labels-follow-sim.md) |
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (31)
+## Backlog (30)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -38,7 +38,6 @@ _None._
 | [LB-34](LB-34-birth-clusters-kilonovae-core.md) | Birth clusters, kilonovae and quasar core suppression | P2 | L | galaxies, sim | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-35](LB-35-galactic-habitable-zone.md) | Galactic habitable zone readout | P2 | M | life, galaxies | [LB-6](LB-6-physics-repin-batch.md), [LB-7](LB-7-life.md) |
 | [LB-42](LB-42-welcome-back-card.md) | Welcome-back card: thumbnail and stats on a plain black page | P2 | S | saves, ui | [LB-4](LB-4-saves-survive-updates.md) |
-| [LB-48](LB-48-command-log-unbounded.md) | The command log has no size limit | P2 | S | saves, perf | - |
 | [LB-49](LB-49-blocked-words-whole-words.md) | Blocked-word filter refuses real names | P2 | S | names | - |
 | [LB-78](LB-78-a-white-dwarf-pair-s-card-describes-one-main-seque.md) | A white dwarf pair's card describes one main-sequence star | P2 | S | ui | - |
 | [LB-85](LB-85-planet-looks-and-variety.md) | Planet looks and variety | P2 | L | render, planets | - |
@@ -72,11 +71,12 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 72)
+## Done (last 25 of 73)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-117](LB-117-life-on-the-globe-from-the-first-step.md) | Life on the globe from the first step | P1 | M | life, render | - |
+| [LB-48](LB-48-command-log-unbounded.md) | The command log has no size limit | P2 | S | saves, perf | - |
 | [LB-116](LB-116-trace-galaxy-feed-and-toast-kind-flips-with-machin.md) | Trace: galaxy feed and toast kind flips with machine load | P2 | S | tools, galaxies | - |
 | [LB-119](LB-119-civ-colony-worlds-on-the-globe-a-planet-slot-in-th.md) | Civ colony worlds on the globe: a planet slot in the civ light table | P2 | M | civ, render | - |
 | [LB-21](LB-21-once-keys-per-universe.md) | Once-keys for firsts are global per browser, not per universe | P2 | S | feed, saves | [LB-4](LB-4-saves-survive-updates.md) |
@@ -100,7 +100,6 @@ _None._
 | [LB-106](LB-106-speed-lock-harness.md) | Short speed gates: lockstep from each arm's own marks | P1 | S | perf, tools | - |
 | [LB-107](LB-107-moon-wheel-out-jumps-at-z0-and-the-follow-glides-t.md) | Moon wheel-out jumps at Z0 and the follow glides to the star | P0 | S | camera | - |
 | [LB-5](LB-5-clock-machinery.md) | Clock: world time inside a step, scale set by focus | P1 | L | clock, sim, ui | [LB-29](LB-29-trade-scope-probe.md) |
-| [LB-118](LB-118-clock-pick-years-per-second-in-the-bottom-panel.md) | Clock: pick years per second in the bottom panel | P1 | M | clock, ui | - |
 
 ## Dropped (1)
 

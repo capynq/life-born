@@ -24,3 +24,4 @@ Life odds should depend on a world radius in its galaxy, the local supernova rat
 
 - Source: woolly plan, G4 "Galactic habitable zone" and B5.
 - 2026-11-22 swarm audit: L12-civ-16 in LB-91.
+- 2026-11-26 From the LB-91 triage (civ-16): the galactic habitable band is still a page ring only; no sim rule reads it. Life and civ odds were tuned without it; if this task makes it a sim rule, key it by halo uid and re-tune life.
