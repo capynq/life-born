@@ -2,14 +2,14 @@
 id: LB-44
 title: FrameLoop comment cites the old contract; intake.rendered is dev-only
 kind: task
-status: doing
+status: done
 priority: P3
 size: S
 area: [code-health, app]
 depends: []
-owner: claude
+owner:
 created: 2026-11-21
-done:
+done: 2026-11-26 5dc5f72
 ---
 ## Why
 
@@ -23,3 +23,4 @@ The FrameLoop class comment still cites the old T0 to T27 contract, and intake.r
 ## Notes
 
 - Source: [frame order](../docs/frame-order.md) debt list, and woolly plan "Frame-order doc placed".
+- 2026-11-26 bugs27: the `FrameLoop` comment now points to docs/frame-order.md (`tickContext.ts` too); `intake.rendered` is removed (set in `ViewPhase.settle`, read only by the dev hook `galaxyCentroid`, which now reads the latest frame and `nearImage`s it itself; the hook has no caller in tests or scripts). docs/frame-order.md step 8 and the debt list updated. Ready for review.
