@@ -23,7 +23,6 @@ export class CivLooks {
   private readonly homes = new Map<number, CivInfo>()
   private readonly lights = new Map<number, number>()
   private readonly ended = new Map<number, Epitaph[]>()
-  private readonly colonies = new Map<string, number>()
 
   constructor(private readonly d: CivLooksDeps) {}
 
@@ -42,7 +41,6 @@ export class CivLooks {
     this.homes.clear()
     this.lights.clear()
     this.ended.clear()
-    this.colonies.clear()
     for (const info of book.civs.values()) {
       if (info.homeHost >= 0 && info.slot >= 0) {
         this.homes.set(keyOf(info.homeHost, info.slot), info)
@@ -63,8 +61,8 @@ export class CivLooks {
     }
   }
 
-  /* The look of planet `planet` around host `hostId` in system `sysId`, or undefined for a world no civ marks. `colonyWorld(exclude)` names the one world of this system a settling civ lights (the planet index, or -1), leaving `exclude` out. */
-  markOf(hostId: number, sysId: number, planet: number, colonyWorld: (exclude: number) => number): CivLook | undefined {
+  /* The look of planet `planet` around host `hostId` in system `sysId`, or undefined for a world no civ marks. The light's colony slot comes from the sim in the civ lights table. */
+  markOf(hostId: number, sysId: number, planet: number): CivLook | undefined {
     this.index()
     const home = this.homes.get(keyOf(hostId, planet))
     if (home !== undefined) {
@@ -82,14 +80,7 @@ export class CivLooks {
     if (info === undefined || info.stage < STAGE.starfaring || info.stage > STAGE.inward) {
       return undefined
     }
-    const exclude = info.homeHost === hostId ? info.slot : -1
-    const memo = `${hostId}:${exclude}`
-    let world = this.colonies.get(memo)
-    if (world === undefined) {
-      world = colonyWorld(exclude)
-      this.colonies.set(memo, world)
-    }
-    if (world !== planet) {
+    if (this.d.book.colony[row] !== planet) {
       return undefined
     }
     return { stage: info.stage, hue: this.hueOf(info.id), cover: COLONY_COVER * this.d.book.share[row], mode: CIV_MODE.calm, ice: false, colony: true }

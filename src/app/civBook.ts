@@ -56,6 +56,8 @@ export class CivBook {
   sys = new Int32Array(0)
   host = new Int32Array(0)
   civ = new Int32Array(0)
+  /* The planet slot a settled light shows its colony on (-1 for none). */
+  colony = new Int32Array(0)
   share = new Float32Array(0)
   since = new Float64Array(0)
   flags = new Uint8Array(0)
@@ -196,6 +198,7 @@ export class CivBook {
       this.sys = new Int32Array(size)
       this.host = new Int32Array(size)
       this.civ = new Int32Array(size)
+      this.colony = new Int32Array(size)
       this.share = new Float32Array(size)
       this.since = new Float64Array(size)
       this.flags = new Uint8Array(size)
@@ -208,6 +211,7 @@ export class CivBook {
       this.sys[r] = table[o]
       this.host[r] = table[o + 1]
       this.civ[r] = table[o + 2]
+      this.colony[r] = table[o + 11]
       this.share[r] = table[o + 3]
       this.since[r] = table[o + 5]
       this.flags[r] = table[o + 6]

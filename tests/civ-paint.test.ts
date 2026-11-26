@@ -342,7 +342,7 @@ function row(o: { id: number; host: number; slot: number; stage: number; pattern
   return out
 }
 
-function lightRow(sys: number, host: number, civId: number, share: number): number[] {
+function lightRow(sys: number, host: number, civId: number, share: number, colony = -1): number[] {
   const out = new Array<number>(CIV_LIGHT_COLUMNS).fill(-1)
   out[0] = sys
   out[1] = host
@@ -350,62 +350,54 @@ function lightRow(sys: number, host: number, civId: number, share: number): numb
   out[3] = share
   out[5] = 0
   out[6] = 0
+  out[11] = colony
   return out
 }
 
 describe('what the page tells the globe about a civilisation', () => {
   const looks = (book: CivBook, phase = new Map<number, number>()): CivLooks => new CivLooks({ book, hues: { hueOf: (id) => (id === 1 ? 5 : -1) }, phase })
-  const none = (): number => -1
 
   test('a homeworld reads its stage, cover, pattern and hue from the tables', () => {
     const book = new CivBook()
     book.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.worldwide, pattern: PATTERN.homeBoom, cover: 0.37 })] }))
     const phase = new Map<number, number>([[1, 1]])
-    const mark = looks(book, phase).markOf(10, 10, 2, none)
+    const mark = looks(book, phase).markOf(10, 10, 2)
     expect(mark).toEqual({ stage: STAGE.worldwide, hue: 5, cover: 0.37, mode: CIV_MODE.broken, ice: false, colony: false })
-    expect(looks(book).markOf(10, 10, 3, none)).toBeUndefined()
-    expect(looks(book).markOf(11, 11, 2, none)).toBeUndefined()
+    expect(looks(book).markOf(10, 10, 3)).toBeUndefined()
+    expect(looks(book).markOf(11, 11, 2)).toBeUndefined()
   })
 
   test('a civ with no hue on the map gets a fixed one from its id, and a rising civ and an ice flag read', () => {
     const book = new CivBook()
     book.read(civFrame({ rows: [row({ id: 7, host: 10, slot: 1, stage: STAGE.spacefaring, flags: CIV_FLAG.ice }), row({ id: 8, host: 11, slot: 0, stage: STAGE.rising })] }))
-    const mark = looks(book).markOf(10, 10, 1, none)
+    const mark = looks(book).markOf(10, 10, 1)
     expect(mark?.ice).toBe(true)
     expect(mark?.hue).toBeGreaterThanOrEqual(0)
-    expect(looks(book).markOf(10, 10, 1, none)?.hue).toBe(mark?.hue as number)
-    expect(looks(book).markOf(11, 11, 0, none)).toBeUndefined()
+    expect(looks(book).markOf(10, 10, 1)?.hue).toBe(mark?.hue as number)
+    expect(looks(book).markOf(11, 11, 0)).toBeUndefined()
   })
 
-  test('a settled system lights one world, not its home', () => {
+  test('a settled system lights the world the sim names, and its home keeps the home look', () => {
     const book = new CivBook()
-    book.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.starfaring })], lights: [lightRow(10, 10, 1, 0.5), lightRow(11, 11, 1, 1)] }))
-    const asked: number[] = []
-    const colony = looks(book).markOf(11, 11, 4, (exclude) => {
-      asked.push(exclude)
-      return 4
-    })
+    book.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.starfaring })], lights: [lightRow(10, 10, 1, 0.5, 1), lightRow(11, 11, 1, 1, 4), lightRow(12, 12, 1, 1)], stars: [{ id: 10, sys: 10 }, { id: 11, sys: 11 }, { id: 12, sys: 12 }] }))
+    const colony = looks(book).markOf(11, 11, 4)
     expect(colony?.colony).toBe(true)
     expect(colony?.cover).toBeCloseTo(0.2, 5)
-    expect(looks(book).markOf(11, 11, 3, () => 4)).toBeUndefined()
-    expect(looks(book).markOf(10, 10, 1, () => 1)?.colony).toBe(true)
-    const home = looks(book)
-    home.markOf(10, 10, 1, (exclude) => {
-      asked.push(exclude)
-      return 1
-    })
-    expect(asked).toEqual([-1, 2])
+    expect(looks(book).markOf(11, 11, 3)).toBeUndefined()
+    expect(looks(book).markOf(10, 10, 1)?.colony).toBe(true)
+    expect(looks(book).markOf(10, 10, 2)?.colony).toBe(false)
+    expect(looks(book).markOf(12, 12, 0)).toBeUndefined()
   })
 
   test('an ended civ leaves ruins on the world the page saw it live on, and none when the page never saw it', () => {
     const book = new CivBook()
     book.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.starfaring })] }))
     book.read(civFrame({ epitaphs: [[1, 10, 0, 1e9, 1, 3].slice(0, CIV_EPITAPH_COLUMNS)] }))
-    const ruin = looks(book).markOf(10, 10, 2, none)
+    const ruin = looks(book).markOf(10, 10, 2)
     expect(ruin?.stage).toBe(STAGE.ended)
-    expect(looks(book).markOf(10, 10, 3, none)).toBeUndefined()
+    expect(looks(book).markOf(10, 10, 3)).toBeUndefined()
     const fresh = new CivBook()
     fresh.read(civFrame({ epitaphs: [[1, 10, 0, 1e9, 1, 3]] }))
-    expect(looks(fresh).markOf(10, 10, 2, none)).toBeUndefined()
+    expect(looks(fresh).markOf(10, 10, 2)).toBeUndefined()
   })
 })

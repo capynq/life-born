@@ -5,15 +5,16 @@ import { ROW } from '../../systems/civ/heap'
 import type { Civ, CivWorld } from '../../systems/civ/types'
 import { coverAt } from '../../systems/civ/vars'
 import { isWatched } from '../../systems/civ/turns'
+import { colonySlotOf, NO_SLOT } from './colony'
 import { civStampOf } from './events'
 import { civStateOf } from './state'
 import { CIVS_ID, type CivState } from './types'
 
-/* The frame's civ tables (design 3.6), Float64 rows. Years are world-years since the bang; lights and homes go out as sysIds and host body ids, never graph indices. */
+/* The frame's civ tables (design 3.6), Float64 rows. A civLights row is sysId, host, civ, share, stock, since, flags, four links, then the planet slot the colony shows on (colony.ts, -1 for none and for a probe mark). Years are world-years since the bang; lights and homes go out as sysIds and host body ids, never graph indices. */
 export const CIV_ROW_COLUMNS = 19
 export const CIV_EPITAPH_COLUMNS = 6
 export const CIV_ASK_COLUMNS = 5
-export const CIV_LIGHT_COLUMNS = 11
+export const CIV_LIGHT_COLUMNS = 12
 export const CIV_SHIP_COLUMNS = 6
 export const CIV_SHIP_MAX = 256
 /* civRows flags; civLights flags add MARK to the model's (short 1, faction 2, capital 4) for a probe mark; civShips kinds. */
@@ -112,7 +113,7 @@ function asksOf(w: CivWorld): Float64Array {
   return out
 }
 
-function lightsOf(state: CivState, w: CivWorld): Float64Array {
+function lightsOf(region: Region, state: CivState, w: CivWorld): Float64Array {
   const t = w.lights
   const g = w.graph
   let marks = 0
@@ -134,6 +135,7 @@ function lightsOf(state: CivState, w: CivWorld): Float64Array {
       const j = t.links[s * CIV.links + k]
       out[o + 7 + k] = j < 0 ? -1 : g.sys[j]
     }
+    out[o + 11] = colonySlotOf(region, state, w, light, t.civ[s])
   }
   let o = t.count * CIV_LIGHT_COLUMNS
   for (const [maker, lights] of [...w.marks].sort((a, b) => a[0] - b[0])) {
@@ -147,6 +149,7 @@ function lightsOf(state: CivState, w: CivWorld): Float64Array {
       out[o + 8] = -1
       out[o + 9] = -1
       out[o + 10] = -1
+      out[o + 11] = NO_SLOT
       o += CIV_LIGHT_COLUMNS
     }
   }
@@ -223,7 +226,7 @@ export function civFrame(region: Region): CivTables {
   if (cache === undefined || cache.stamp !== stamp || (cache.year !== w.civYear && cache.steps === region.steps) || region.steps < cache.steps || region.steps - cache.steps >= MAX_STALE_STEPS) {
     const ended = endedCount(w)
     const epitaphs = cache !== undefined && cache.ended === ended && region.steps >= cache.steps ? cache.tables.civEpitaphs : epitaphsOf(w)
-    cache = { tables: { civRows: rowsOf(state, w), civEpitaphs: epitaphs, civAsks: asksOf(w), civLights: lightsOf(state, w), civShips: shipsOf(w) }, stamp, steps: region.steps, year: w.civYear, ended }
+    cache = { tables: { civRows: rowsOf(state, w), civEpitaphs: epitaphs, civAsks: asksOf(w), civLights: lightsOf(region, state, w), civShips: shipsOf(w) }, stamp, steps: region.steps, year: w.civYear, ended }
     caches.set(region, cache)
   }
   const t = cache.tables

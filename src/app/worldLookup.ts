@@ -45,12 +45,10 @@ export interface WorldLookupDeps {
   galaxies: Pick<GalaxyTracker, 'galaxyNameOfBody'>
   rogueCauses: Pick<RogueCauses, 'get'>
   life?: Pick<LifeBook, 'rowOf' | 'rungOf' | 'lossOf' | 'tally'>
-  civ?: { markOf(hostId: number, sysId: number, planet: number, colonyWorld: (exclude: number) => number): CivLook | undefined }
+  civ?: { markOf(hostId: number, sysId: number, planet: number): CivLook | undefined }
 }
 
-
 /* Stateless reads of the world behind a body id: its system, host spec, light, planet state and the text the tooltips and the Your Stars rows show. Every member is an arrow property so a caller may hold it bare. */
-const NO_COLONY_WORLD = (): number => -1
 
 export class WorldLookup {
   private readonly followOffset: Offset = { dx: 0, dy: 0 }
@@ -107,8 +105,8 @@ export class WorldLookup {
     return { ...look, life: this.d.life.rungOf(frame.id[index], planetIndex), ...(civ === undefined ? {} : { civ }) }
   }
 
-  /* How a civilisation shows on this world, or undefined when none does. The civ tables name a settled system and not the world a colony lights, so a settled world shows nothing yet. */
-  readonly civOf = (frame: FrameData, index: number, planetIndex: number): CivLook | undefined => this.d.civ?.markOf(frame.id[index], hostSystemId(frame, index), planetIndex, NO_COLONY_WORLD)
+  /* How a civilisation shows on this world, or undefined when none does. A settled world shows the colony look on the planet slot the civ lights table names. */
+  readonly civOf = (frame: FrameData, index: number, planetIndex: number): CivLook | undefined => this.d.civ?.markOf(frame.id[index], hostSystemId(frame, index), planetIndex)
 
   readonly lifeCardOf = (frame: FrameData, index: number, planetIndex: number): LifeCardLines => {
     const { life } = this.d

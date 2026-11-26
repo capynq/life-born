@@ -32,7 +32,7 @@ function civRow(id: number, homeHost: number, capitalSys: number, lights: number
 }
 
 function lightRow(sys: number, host: number, civ: number, mark = false): number[] {
-  return [sys, host, civ, 1, 10, mark ? -1 : 0, mark ? CIV_MARK : 0, -1, -1, -1, -1]
+  return [sys, host, civ, 1, 10, mark ? -1 : 0, mark ? CIV_MARK : 0, -1, -1, -1, -1, -1]
 }
 
 function frameOf(stars: readonly Star[], rows: number[][], lights: number[][], ships: number[][] = [], worldYear = 1e10): FrameData {

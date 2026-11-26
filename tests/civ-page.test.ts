@@ -297,11 +297,11 @@ describe('civ firsts', () => {
   test('a galaxy is united when one civ holds more than half of its open lights', () => {
     const r = firstsRig()
     const stars = [{ id: 10, sys: 10 }, { id: 11, sys: 11 }, { id: 12, sys: 12 }, { id: 13, sys: 13, mask: 0 }]
-    const one = frameOf({ stars, rows: [civRow({ id: 1, host: 10, lights: 1, stage: STAGE.spacefaring })], lights: [[10, 10, 1, 1, 10, 0, 0, -1, -1, -1, -1]] })
+    const one = frameOf({ stars, rows: [civRow({ id: 1, host: 10, lights: 1, stage: STAGE.spacefaring })], lights: [[10, 10, 1, 1, 10, 0, 0, -1, -1, -1, -1, -1]] })
     r.book.read(one)
     r.firsts.observe(one, 0)
     expect(r.pins).toEqual([])
-    const two = frameOf({ stars, rows: [civRow({ id: 1, host: 10, lights: 2, stage: STAGE.spacefaring })], lights: [[10, 10, 1, 1, 10, 0, 0, -1, -1, -1, -1], [11, 11, 1, 1, 10, 0, 0, -1, -1, -1, -1]] })
+    const two = frameOf({ stars, rows: [civRow({ id: 1, host: 10, lights: 2, stage: STAGE.spacefaring })], lights: [[10, 10, 1, 1, 10, 0, 0, -1, -1, -1, -1, -1], [11, 11, 1, 1, 10, 0, 0, -1, -1, -1, -1, -1]] })
     r.book.read(two)
     r.firsts.observe(two, 5000)
     expect(r.pins).toEqual(['galaxyUnited'])
@@ -323,7 +323,7 @@ describe('civ card lines', () => {
 
   test('a settled star says who settled it', () => {
     const book = new CivBook()
-    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 2 })], lights: [[11, 11, 1, 0.4, 10, 0, 0, -1, -1, -1, -1], [10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1]] }))
+    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 2 })], lights: [[11, 11, 1, 0.4, 10, 0, 0, -1, -1, -1, -1, -1], [10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]] }))
     const lines = civCardLines({ ...base, book, sysId: 11, hostId: 11, planet: null })
     expect(lines?.story).toBe(`SETTLED BY ${civTitle(SEED, 1)} · AMONG THE STARS`)
     expect(lines?.more?.startsWith('40% SETTLED · 2 LIGHTS')).toBe(true)
@@ -341,7 +341,7 @@ describe('civ card lines', () => {
   test('a galaxy card counts the civs holding its stars and names the largest', () => {
     const book = new CivBook()
     const stars = [{ id: 10, sys: 10 }, { id: 11, sys: 11 }, { id: 12, sys: 12 }]
-    const frame = frameOf({ stars, rows: [civRow({ id: 1, host: 10, lights: 2 }), civRow({ id: 2, host: 12, lights: 1 })], lights: [[10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1], [11, 11, 1, 0.5, 10, 0, 0, -1, -1, -1, -1], [12, 12, 2, 1, 12, 0, LIGHT_FLAG.capital, -1, -1, -1, -1]] })
+    const frame = frameOf({ stars, rows: [civRow({ id: 1, host: 10, lights: 2 }), civRow({ id: 2, host: 12, lights: 1 })], lights: [[10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1], [11, 11, 1, 0.5, 10, 0, 0, -1, -1, -1, -1, -1], [12, 12, 2, 1, 12, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]] })
     book.read(frame)
     const idAt = (i: number): number => frame.id[i]
     expect(galaxyCivLine(SEED, book, new Set([10, 11, 12]), idAt)).toBe(`CIVILISATIONS 2 · LARGEST ${civTitle(SEED, 1)}`)

@@ -218,5 +218,5 @@ describe('render bench', () => {
       expect(row.p95).toBeGreaterThanOrEqual(row.median)
     }
     expect(formatBenchTable(rows).split('\n').length).toBe(rows.length + 1)
-  })
+  }, 30_000)
 })

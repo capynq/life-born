@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { civDigestOf, civStateOf } from '../src/features/civs'
+import { CIV_LIGHT_COLUMNS, civDigestOf, civFrame, civStateOf } from '../src/features/civs'
 import { originOf, ORIGIN_TOLERANCE } from '../src/features/civs/backfill'
-import { hostGone } from '../src/features/civs/refresh'
+import { NO_SLOT } from '../src/features/civs/colony'
+import { hostGone, presentPlanets } from '../src/features/civs/refresh'
+import { candidatesOf } from '../src/features/life/facts'
+import { SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems/types'
 import { buildGraph } from '../src/systems/civ/graph'
 import { CIV } from '../src/systems/civ/config'
 import { claimLight, curveOf } from '../src/systems/civ/world'
@@ -231,5 +234,36 @@ describe('civs in the sim, founded by the test', () => {
     const resumed = new SimHost({ seed: live.region.seed, threads: 0, resume: { snapshot: save.snapshot, host: save.host } })
     plainTo(resumed, start + COARSE_STEPS)
     expect(outcome(resumed)).toBe(outcome(straight))
+  }, TIMEOUT)
+
+  test('the civ light table names each settled light a kept life-capable slot, never its owner\'s home slot, and reading it moves nothing', () => {
+    const { host, start } = setUp()
+    plainTo(host, start + STEPS)
+    settle(host)
+    const before = civDigestOf(host.region)
+    const table = civFrame(host.region).civLights
+    expect(civDigestOf(host.region)).toBe(before)
+    expect(table.length % CIV_LIGHT_COLUMNS).toBe(0)
+    const w = worldOf(host)
+    const state = civStateOf(host.region)
+    const records = host.region.component<SystemRecord>(SYSTEM_COMPONENT)
+    let named = 0
+    for (let o = 0; o < table.length; o += CIV_LIGHT_COLUMNS) {
+      const slot = table[o + 11]
+      if (slot === NO_SLOT) {
+        continue
+      }
+      named++
+      const light = w.graph.sys.indexOf(table[o])
+      const record = records.get(state.host[light]) as SystemRecord
+      expect(presentPlanets(host.region, record).some((p) => p.index === slot)).toBe(true)
+      expect((candidatesOf(host.region.seed, record.sysId) >>> slot) & 1).toBe(1)
+      const owner = w.civs[table[o + 2]]
+      if (owner.home === light) {
+        expect(slot).not.toBe(owner.slot)
+      }
+    }
+    expect(named).toBeGreaterThan(0)
+    expect(civFrame(host.region).civLights).toEqual(table)
   }, TIMEOUT)
 })
