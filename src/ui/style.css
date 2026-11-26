@@ -998,6 +998,17 @@
   opacity: 1;
 }
 
+.galaxy-label.is-forming {
+  pointer-events: none;
+  cursor: default;
+  background: none;
+  padding: 0;
+  font-size: var(--fs-xs);
+  font-style: italic;
+  color: #7f8da4;
+  opacity: calc(var(--label-alpha, 1) * 0.5);
+}
+
 .system-label {
   position: absolute;
   z-index: var(--z-canvas);

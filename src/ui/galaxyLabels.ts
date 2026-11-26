@@ -46,6 +46,7 @@ export class GalaxyLabels {
       button.style.top = `${label.y}px`
       button.style.setProperty('--label-alpha', String(label.alpha))
       button.classList.toggle('is-selected', label.uid === selected)
+      button.classList.toggle('is-forming', label.forming)
     }
     for (let k = labels.length; k < this.nodes.length; k++) {
       this.nodes[k].style.display = 'none'

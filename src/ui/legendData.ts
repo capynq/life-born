@@ -128,6 +128,13 @@ export const LEGEND: readonly LegendEntry[] = [
     name: 'Galaxy names',
     note: 'groups of stars bound together; click a name to inspect',
   },
+  {
+    swatch: PALETTE_HEX[C.mist],
+    round: true,
+    dim: true,
+    name: 'Forming group',
+    note: 'a young group of stars marked "forming", not counted as a galaxy yet; it gets a name once it holds together',
+  },
   { swatch: PALETTE_HEX[C.teal], name: 'Galaxy border', note: 'a solid outline around a galaxy; cyan when selected' },
   { swatch: PALETTE_HEX[C.teal], dim: true, name: 'Galaxy reach', note: 'a faint fade past the border, with its stars tinted; shown on hover or select' },
   {

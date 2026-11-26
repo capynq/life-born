@@ -82,6 +82,7 @@ describe('legend entries', () => {
       'Black hole',
       'Galaxy border',
       'Galaxy names',
+      'Forming group',
       'Habitable world',
       'Rogue planet',
       'Moon',

@@ -125,7 +125,7 @@ export function wireDevHooks(w: DevWiring): void {
     galaxyList: () => galaxies.list,
     galaxy: (uid) => galaxies.find(uid),
     selectedGalaxyUid: () => (galaxyWatch.sel === null ? null : galaxyWatch.sel.uid),
-    labelledGalaxyUids: () => new Set(galaxyWatch.labelList.map((label) => label.uid)),
+    labelledGalaxyUids: () => new Set(galaxyWatch.labelList.filter((label) => !label.forming).map((label) => label.uid)),
     holeFacts: (galaxy) => galaxyWatch.holeFacts(galaxy, { stellarMass: galaxy.stellarMass }),
     drawTimes: () => loop.drawTimes(),
     drawn: () => intake.drawn,

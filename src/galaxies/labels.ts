@@ -12,6 +12,8 @@ export const LABEL_GAP_PX = 10
 /* A label sits this far from the core at most, as a share of the shorter view side: just above the tour's bracket, not out by a far star of a wide galaxy. */
 export const LABEL_REACH_MAX = 0.3
 export const LABEL_CLAMP_PX = 14
+export const FORMING_LABEL = 'forming'
+export const FORMING_LABEL_MAX = 6
 const LABEL_MIN_ALPHA = 0.02
 const SLOT_ABOVE = 0
 const SLOT_BELOW = 1
@@ -33,6 +35,7 @@ export interface GalaxyLabel {
   y: number
   radiusPx: number
   alpha: number
+  forming: boolean
 }
 
 export interface AvoidRect {
@@ -130,14 +133,21 @@ export function layoutGalaxyLabels(
   const next = new Map<number, Shown>()
   const nextSlots = new Map<number, number>()
   const placed: Spot[] = []
+  const formingOf = (g: Galaxy): boolean => g.established === false && g.uid !== keepUid
   const ordered = [...galaxies].sort(
-    (a, b) => (b.uid === keepUid ? 1 : 0) - (a.uid === keepUid ? 1 : 0) || b.stars - a.stars || a.uid - b.uid,
+    (a, b) =>
+      (b.uid === keepUid ? 1 : 0) - (a.uid === keepUid ? 1 : 0) ||
+      (formingOf(a) ? 1 : 0) - (formingOf(b) ? 1 : 0) ||
+      b.stars - a.stars ||
+      a.uid - b.uid,
   )
+  let formingShown = 0
   for (const g of ordered) {
     if (out.length >= GALAXY_LABEL_MAX) {
       break
     }
-    if (g.established === false && g.uid !== keepUid) {
+    const forming = formingOf(g)
+    if (forming && (far || formingShown >= FORMING_LABEL_MAX)) {
       continue
     }
     const anchor = anchors === undefined ? { x: g.cx, y: g.cy, presence: 1 } : anchors.anchorOf(g.uid)
@@ -176,11 +186,12 @@ export function layoutGalaxyLabels(
       spot = spotFor(SLOT_ABOVE, x, y, reach, view)
     }
     placed.push(spot)
+    formingShown += forming ? 1 : 0
     nextSlots.set(g.uid, slot)
     const calls = Math.min(LABEL_FADE_CALLS, (previous.get(g.uid)?.calls ?? 0) + 1)
     next.set(g.uid, { calls, missed: 0 })
     const ramp = Math.min(1, calls / LABEL_FADE_CALLS)
-    out.push({ uid: g.uid, name: g.name, x: spot.x, y: spot.y, radiusPx, alpha: alpha * ramp })
+    out.push({ uid: g.uid, name: forming ? FORMING_LABEL : g.name, x: spot.x, y: spot.y, radiusPx, alpha: alpha * ramp, forming })
   }
   for (const [uid, shown] of previous) {
     if (!next.has(uid) && shown.missed < LABEL_GRACE_CALLS) {
