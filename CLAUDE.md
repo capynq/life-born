@@ -67,7 +67,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - Per-tick values pass through `TickContext`.
   - Each phase declares its own `XPhaseDeps` interface; `FramePorts` is their intersection.
   - The phase order and the values that carry across frames (for example, what was drawn last frame) are a contract. Read `docs/frame-order.md` before you reorder or add a step.
-- **Cross-controller writes.** A few values still have more than one writer: `galaxyWatch.sel.following` and the camera pose. Route any new write through the owning controller's API.
+- **One owner per shared value** (LB-16). SelectionControl owns the follow flag (GalaxyWatch keeps the storage; other modules read a `SelectionView`), and `Camera.place` is the one writer of the camera pose. Route any new write through them; `tests/one-writer.test.ts` checks both.
 
 **Engine.**
 - `Region.step` (`src/engine/region.ts`) runs:
