@@ -7,12 +7,27 @@ export interface CivInfo {
   id: number
   parent: number
   homeHost: number
+  slot: number
   capitalSys: number
+  galaxy: number
   stage: number
+  stageYear: number
+  born: number
   lights: number
+  tpMask: number
   flags: number
   pattern: number
   patternStart: number
+}
+
+/* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config) and its peak lights. */
+export interface Epitaph {
+  id: number
+  homeSys: number
+  born: number
+  ended: number
+  cause: number
+  peak: number
 }
 
 export interface LightChange {
@@ -29,6 +44,7 @@ const keyOf = (sys: number, civ: number, mark: boolean): number => (sys * KEY_CI
 export class CivBook {
   readonly civs = new Map<number, CivInfo>()
   readonly ended = new Map<number, number>()
+  readonly epitaphs = new Map<number, Epitaph>()
   readonly indexOfSys = new Map<number, number>()
   count = 0
   sys = new Int32Array(0)
@@ -47,6 +63,7 @@ export class CivBook {
   private lastFrame: FrameData | null = null
   private lastLights: Float64Array = new Float64Array(0)
   private lastRows: Float64Array = new Float64Array(0)
+  private lastEpitaphs: Float64Array = new Float64Array(0)
   private primed = false
   private readonly hostSys = new Map<number, number>()
 
@@ -61,8 +78,9 @@ export class CivBook {
     this.added.length = 0
     this.removed.length = 0
     this.ships = copyInto(this.ships, frame.civShips)
-    if (!sameTable(this.lastRows, frame.civRows)) {
+    if (!sameTable(this.lastRows, frame.civRows) || !sameTable(this.lastEpitaphs, frame.civEpitaphs)) {
       this.lastRows = copyInto(this.lastRows, frame.civRows)
+      this.lastEpitaphs = copyInto(this.lastEpitaphs, frame.civEpitaphs)
       this.readRows(frame.civRows, frame.civEpitaphs)
     }
     if (!sameTable(this.lastLights, frame.civLights)) {
@@ -131,14 +149,19 @@ export class CivBook {
       seen.add(id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, capitalSys: -1, stage: 0, lights: 0, flags: 0, pattern: -1, patternStart: 0 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
       info.homeHost = rows[o + 2]
+      info.slot = rows[o + 3]
       info.capitalSys = rows[o + 4]
+      info.galaxy = rows[o + 5]
       info.stage = rows[o + 6]
+      info.stageYear = rows[o + 7]
+      info.born = rows[o + 8]
       info.lights = rows[o + 9]
+      info.tpMask = rows[o + 11]
       info.flags = rows[o + 12]
       info.pattern = rows[o + 13]
       info.patternStart = rows[o + 14]
@@ -150,6 +173,7 @@ export class CivBook {
     }
     for (let o = 0; o + CIV_EPITAPH_COLUMNS <= epitaphs.length; o += CIV_EPITAPH_COLUMNS) {
       this.ended.set(epitaphs[o], epitaphs[o + 1])
+      this.epitaphs.set(epitaphs[o], { id: epitaphs[o], homeSys: epitaphs[o + 1], born: epitaphs[o + 2], ended: epitaphs[o + 3], cause: epitaphs[o + 4], peak: epitaphs[o + 5] })
     }
   }
 

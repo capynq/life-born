@@ -8,7 +8,7 @@ export type FeedFilter = 'critical' | 'notable' | 'all'
 
 export type FeedSource = 'sim' | 'toast' | 'galaxy' | 'world'
 
-export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld' | 'metalRich' | 'rockyWorld' | 'firstLife' | 'firstMinds' | 'firstDisc' | 'firstMerger' | 'firstQuasar' | 'firstKilonova' | 'firstNova' | 'firstTidal' | 'firstGiant' | 'eraPeak' | 'eraWaning' | 'eraDim' | 'halfDead' | 'lastStar' | 'halfWorlds' | 'lastWorld' | 'endCrunch' | 'endRip' | 'endFreeze'
+export type PinKey = 'starBorn' | 'supernova' | 'galaxyFormed' | 'centralMerge' | 'habitableWorld' | 'metalRich' | 'rockyWorld' | 'firstLife' | 'firstMinds' | 'firstDisc' | 'firstMerger' | 'firstQuasar' | 'firstKilonova' | 'firstNova' | 'firstTidal' | 'firstGiant' | 'eraPeak' | 'eraWaning' | 'eraDim' | 'halfDead' | 'lastStar' | 'halfWorlds' | 'lastWorld' | 'endCrunch' | 'endRip' | 'endFreeze' | 'firstStarfarers' | 'firstContact' | 'galaxyUnited' | 'firstCivLost'
 
 export type SubjectKind = 'star' | 'planet' | 'system' | 'galaxy' | 'rogue' | 'none'
 

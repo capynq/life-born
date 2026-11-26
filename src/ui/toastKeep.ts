@@ -22,9 +22,13 @@ export const FIRST_TOAST_KEYS: ReadonlySet<string> = new Set<string>([
   'temperateHabitable',
   'lavaWorld',
   'overlayRings',
+  'firstStarfarers',
+  'firstContact',
+  'galaxyUnited',
+  'firstCivLost',
 ])
 
-const SAVED_TOAST_KEY = /^yourStar|^starAdopted$|^savedEvent$|^savedWorld/
+const SAVED_TOAST_KEY = /^yourStar|^starAdopted$|^savedEvent$|^savedWorld|^civAsk$|^civDecidedAlone$|^civEnded$/
 
 export function firstToast(message: Message): boolean {
   return message.featured === true || FIRST_TOAST_KEYS.has(message.key)

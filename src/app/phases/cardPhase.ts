@@ -34,6 +34,8 @@ import type { Markers } from '../markers'
 import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
+import type { CivCardLines } from '../civCard'
+import type { CivPage } from '../civWiring'
 
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
@@ -55,6 +57,7 @@ export interface CardPhaseDeps {
   closeUp: CloseUp
   fateEnd: Pick<FateEndLatch, 'ended'>
   ended: Pick<EndedStar, 'offer'>
+  civPage: Pick<CivPage, 'linesFor' | 'galaxyLine'>
 }
 
 export class CardPhase {
@@ -77,6 +80,8 @@ export class CardPhase {
       card.cancelRename()
     }
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
+    let civ: CivCardLines | null = null
+    let galaxyCiv: string | null = null
     card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
@@ -115,6 +120,7 @@ export class CardPhase {
           planetLines.life = life.story
           planetLines.lifeStep = life.step
           planetLines.lifeSpan = life.span
+          civ = this.d.civPage.linesFor(frame, index, selector.planet.index)
           c.focusFact = planetFact(planetLines)
           card.showPlanet(
             planetLines,
@@ -190,6 +196,7 @@ export class CardPhase {
           lines.kind = 'PLANETS LOST IN THE COLLAPSE'
         }
         c.focusFact = starFact(lines.kind, presentPlanets(host.planets, mask, cut, forming).length, formatYearsShort(yearsOf(frame.age[index])))
+        civ = this.d.civPage.linesFor(frame, index, null)
         card.show(
           lines,
           selection.following,
@@ -212,6 +219,7 @@ export class CardPhase {
         galaxyLines.habitable += lifeOnSuffix(tally.worlds)
         galaxyLines.ice = lifeIceLine(tally.ice) || undefined
         galaxyLines.minds = lifeMindsLine(tally.minds) || undefined
+        galaxyCiv = this.d.civPage.galaxyLine(frame, trackedGalaxy.members)
         c.focusFact = galaxyFact(galaxyLines)
         card.setBookmarked(false)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
@@ -223,5 +231,6 @@ export class CardPhase {
     } else {
       card.hide()
     }
+    card.setCiv(civ?.story, civ?.more, galaxyCiv ?? undefined)
   }
 }

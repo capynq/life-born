@@ -68,6 +68,9 @@ export interface CardDom {
   barren: HTMLDivElement
   remnant: HTMLDivElement
   summary: HTMLDivElement
+  civ: HTMLDivElement
+  civMore: HTMLDivElement
+  galaxyCiv: HTMLDivElement
   planetRows: HTMLDivElement[]
   galaxyRows: HTMLDivElement[]
   metalStrip: MetalStripDom
@@ -180,6 +183,12 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.barren = element('div', 'line card-barren')
   dom.remnant = element('div', 'line')
   dom.summary = element('div', 'line')
+  dom.civ = element('div', 'line card-civ')
+  dom.civ.hidden = true
+  dom.civMore = element('div', 'line card-civ-more')
+  dom.civMore.hidden = true
+  dom.galaxyCiv = element('div', 'line card-civ')
+  dom.galaxyCiv.hidden = true
   dom.spin = element('div', 'line')
   dom.planetRows = PLANET_ROW_KEYS.map(() => element('div', 'line'))
   const yearRow = dom.planetRows[PLANET_ROW_KEYS.indexOf('year')]
@@ -275,12 +284,14 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     ...dom.noteRows,
     dom.strip.node,
     ...PLANET_DEFAULT_ROWS.map(planetAt),
+    dom.civ,
     dom.moonList,
     dom.galaxyRows[GALAXY_TYPE_ROW],
     dom.galaxyRows[GALAXY_STARS_ROW],
     dom.galaxyRows[GALAXY_HABITABLE_ROW],
     dom.galaxyRows[GALAXY_ICE_ROW],
     dom.galaxyRows[GALAXY_MINDS_ROW],
+    dom.galaxyCiv,
     dom.metalStrip.band,
     dom.historyBox,
     dom.moonRows[0],
@@ -291,6 +302,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.moreToggle,
   )
   dom.moreBox.append(
+    dom.civMore,
     dom.mass,
     dom.age,
     dom.metals,

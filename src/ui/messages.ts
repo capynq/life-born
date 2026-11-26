@@ -19,6 +19,10 @@ export const LOSS_PHRASE = {
   lost: 'lost',
 } as const
 
+function capitalised(text: string): string {
+  return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1)
+}
+
 function centralMergeText(a?: string, b?: string): string {
   if (a !== undefined && b !== undefined) {
     return a === b ? `${a} · central black holes merge` : `${a} and ${b} · central black holes merge`
@@ -82,6 +86,15 @@ export const MESSAGE_TEXT = {
   firstLife: (name: string) => `First life · microbes stir on ${name} · its card tells the story`,
   firstMinds: (name: string) => `First minds · ${name}`,
   savedWorldMinds: (name: string) => `Minds have risen on ${name}`,
+  firstStarfarers: (civ: string) => `First starfarers · ${civ} settle another star`,
+  firstContact: (a: string, b: string) => `First contact · ${a} meet ${b}`,
+  galaxyUnited: (civ: string, galaxy: string) => `A galaxy united · ${civ} hold most of ${galaxy}`,
+  firstCivLost: (civ: string, why: string) => `First civilisation lost · ${civ} · ${why}`,
+  civAsk: (civ: string, tp: string) => `A turning point for ${civ} · ${tp} · answer in the panel above the dock`,
+  civChose: (civ: string, did: string) => `${capitalised(civ)} ${did}`,
+  civDecidedAlone: (civ: string, did: string) => `${capitalised(civ)} decided alone · they ${did}`,
+  civEnded: (civ: string, why: string) => `${capitalised(civ)} have ended · ${why}`,
+  civAskHint: () => 'Press a number or click an answer · the clock holds at a year a second while you choose',
   savedWorldLifeEnded: (name: string, why: string) => `Life on ${name} has ended · ${why}`,
   noLongerHabitable: (name: string, why: string) => (why === '' ? `${name} is no longer habitable` : `${name} is no longer habitable · ${why}`),
   habitableWorlds: (n: number) => `${n} habitable worlds found`,

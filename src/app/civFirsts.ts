@@ -1,0 +1,158 @@
+import type { SimEvent } from '../engine/events'
+import { civWord } from '../names/civNames'
+import { Kind } from '../sim/bodies'
+import { STAGE, TP } from '../systems/civ/config'
+import { YEARS_PER_GAME_SECOND } from '../systems/star'
+import { endLine } from '../ui/civText'
+import type { FeedDraft, FocusTarget, PinKey } from '../ui/feedTypes'
+import { say, type Message } from '../ui/messages'
+import type { ToastSink } from '../ui/toastPolicy'
+import type { FrameData } from '../worker/protocol'
+import type { CivBook } from './civBook'
+
+export const UNITED_CHECK_MS = 2000
+/* A galaxy counts as big at 80 stars, as the sim's galaxy records judge it (design 2.9, LB-62). */
+export const UNITED_MIN_STARS = 80
+
+export interface UnitedGalaxy {
+  uid: number
+  name: string
+  stars: number
+  members: ReadonlySet<number>
+  cx: number
+  cy: number
+}
+
+export interface CivFirstsDeps {
+  seed: number
+  book: CivBook
+  log: { hasPinned(pin: PinKey): boolean; push(draft: FeedDraft): unknown }
+  toasts: Pick<ToastSink, 'push'>
+  galaxies: () => readonly UnitedGalaxy[]
+  /* Where a civ lives now, for a toast or row to fly to. */
+  whereOf(civ: number, frame: FrameData): FocusTarget | null
+}
+
+/* The game-s on the sim clock of a world-year: the frame's time less the epoch time since the bang, plus the year in game-s. */
+export function timeOfYear(frame: FrameData, year: number): number {
+  return frame.time - frame.epochTime + year / YEARS_PER_GAME_SECOND
+}
+
+/* The four civilisation firsts of a universe (design 1.3 and 5): First starfarers, First contact, A galaxy united, First civilisation lost. Each is told once, as one pinned Story row (a Timeline tick) and one toast; a resumed save that already holds one is pinned quietly at its first read, with no toast. Nothing else about civs reaches the feed from here. "A galaxy united" has no sim event: the page checks every UNITED_CHECK_MS whether one civ holds more than half of the open lights (stars with planets) of a galaxy of UNITED_MIN_STARS stars or more, the C2 replay's rule on the page's galaxies. */
+export class CivFirsts {
+  private armed = false
+  private checked = false
+  private unitedAt = Number.NEGATIVE_INFINITY
+
+  constructor(private readonly d: CivFirstsDeps) {}
+
+  observe(frame: FrameData, at: number): void {
+    if (!this.armed) {
+      this.armed = true
+      this.pinExisting(frame)
+    }
+    if (at - this.unitedAt >= UNITED_CHECK_MS) {
+      this.unitedAt = at
+      this.checkUnited(frame, this.checked)
+      this.checked = true
+    }
+  }
+
+  noteEvent(event: SimEvent, frame: FrameData | null): void {
+    if (!this.armed || frame === null) {
+      return
+    }
+    const { seed } = this.d
+    if (event.type === 'civStage' && event.stage === STAGE.starfaring) {
+      this.tell('firstStarfarers', say('firstStarfarers', civWord(seed, event.civ)), this.d.whereOf(event.civ, frame), frame, event.year)
+    } else if (event.type === 'civContact') {
+      this.tell('firstContact', say('firstContact', civWord(seed, event.civ), civWord(seed, event.other)), this.d.whereOf(event.civ, frame), frame, event.year)
+    } else if (event.type === 'civEnded') {
+      this.tell('firstCivLost', say('firstCivLost', civWord(seed, event.civ), endLine(event.cause).toLowerCase()), this.d.whereOf(event.civ, frame), frame, event.year)
+    }
+  }
+
+  private tell(pin: PinKey, message: Message, where: FocusTarget | null, frame: FrameData, year: number, toast = true): void {
+    const { log, toasts } = this.d
+    if (log.hasPinned(pin)) {
+      return
+    }
+    const time = timeOfYear(frame, year)
+    log.push({ tier: 'notable', text: message.text, time, subject: where?.subject ?? { kind: 'none', id: -1 }, x: where?.x, y: where?.y, pin, source: 'world' })
+    if (toast) {
+      toasts.push([{ ...message, where: where ?? undefined }])
+    }
+  }
+
+  /* The first read after the page opens: a first that already happened (a resumed save) is pinned at its year when the tables carry it, with no toast. */
+  private pinExisting(frame: FrameData): void {
+    const { book, seed } = this.d
+    let starfarer: { civ: number; year: number } | null = null
+    let contact: number | null = null
+    for (const info of book.civs.values()) {
+      if (info.stage === STAGE.starfaring && (starfarer === null || info.stageYear < starfarer.year)) {
+        starfarer = { civ: info.id, year: info.stageYear }
+      }
+      if ((info.tpMask & (1 << TP.contact)) !== 0 && contact === null) {
+        contact = info.id
+      }
+    }
+    if (starfarer !== null) {
+      this.tell('firstStarfarers', say('firstStarfarers', civWord(seed, starfarer.civ)), this.d.whereOf(starfarer.civ, frame), frame, starfarer.year, false)
+    }
+    if (contact !== null) {
+      this.tell('firstContact', say('firstContact', civWord(seed, contact), 'another civilisation'), this.d.whereOf(contact, frame), frame, frame.worldYear, false)
+    }
+    let lost: { id: number; ended: number; cause: number } | null = null
+    for (const e of book.epitaphs.values()) {
+      if (lost === null || e.ended < lost.ended) {
+        lost = e
+      }
+    }
+    if (lost !== null) {
+      this.tell('firstCivLost', say('firstCivLost', civWord(seed, lost.id), endLine(lost.cause).toLowerCase()), null, frame, lost.ended, false)
+    }
+  }
+
+  private checkUnited(frame: FrameData, toast: boolean): void {
+    const { book, log } = this.d
+    if (log.hasPinned('galaxyUnited') || book.count === 0) {
+      return
+    }
+    const big = this.d.galaxies().filter((g) => g.stars >= UNITED_MIN_STARS)
+    if (big.length === 0) {
+      return
+    }
+    const open = new Array<number>(big.length).fill(0)
+    const galaxyOf = new Map<number, number>()
+    for (let i = 0; i < frame.count; i++) {
+      if (frame.kind[i] !== Kind.Star || frame.sysMask[i] === 0) {
+        continue
+      }
+      const id = frame.id[i]
+      const g = big.findIndex((galaxy) => galaxy.members.has(id))
+      if (g >= 0) {
+        open[g]++
+        galaxyOf.set(i, g)
+      }
+    }
+    const held = new Map<number, number>()
+    for (let r = 0; r < book.count; r++) {
+      const i = book.isMark(r) ? -1 : book.indexOfRow(r)
+      const g = i < 0 ? undefined : galaxyOf.get(i)
+      if (g !== undefined) {
+        const key = g * 65536 + book.civ[r]
+        held.set(key, (held.get(key) ?? 0) + 1)
+      }
+    }
+    for (const [key, n] of held) {
+      const g = Math.floor(key / 65536)
+      if (n * 2 > open[g]) {
+        const galaxy = big[g]
+        const where: FocusTarget = { subject: { kind: 'galaxy', id: galaxy.uid, uid: galaxy.uid }, x: galaxy.cx, y: galaxy.cy, time: frame.time }
+        this.tell('galaxyUnited', say('galaxyUnited', civWord(this.d.seed, key % 65536), galaxy.name), where, frame, frame.worldYear, toast)
+        return
+      }
+    }
+  }
+}

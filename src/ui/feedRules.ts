@@ -108,6 +108,14 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'firstMerger',
   'firstQuasar',
   'firstKilonova',
+  'firstStarfarers',
+  'firstContact',
+  'galaxyUnited',
+  'firstCivLost',
+  'civAsk',
+  'civChose',
+  'civDecidedAlone',
+  'civEnded',
 ])
 
 export const TOAST_PIN: Partial<Record<MessageKey, PinKey>> = { redGiant: 'firstGiant', fateEndCrunch: 'endCrunch', fateEndRip: 'endRip', fateEndFreeze: 'endFreeze' }

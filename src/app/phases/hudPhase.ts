@@ -33,6 +33,7 @@ import type { PageFlags } from '../pageFlags'
 import type { TickContext } from '../tickContext'
 import type { LateStory } from '../lateStory'
 import type { CivLayer } from '../civLayer'
+import type { CivPage } from '../civWiring'
 
 export interface HudPhaseDeps {
   opening: Opening
@@ -65,6 +66,7 @@ export interface HudPhaseDeps {
   closeUp: CloseUp
   flags: Pick<PageFlags, 'darkMatter' | 'quiet'>
   civs: Pick<CivLayer, 'tally'>
+  civPage: Pick<CivPage, 'tick' | 'held'>
 }
 
 export class HudPhase {
@@ -80,12 +82,14 @@ export class HudPhase {
     const { at, frame, epoch, census, starCount, cosmicOn, planetCount, moonCount, rogueCount, fps } = c
     const established = galaxies.list.filter((g) => g.established !== false).length
     const life = this.d.lifeWatch.book.tally(null, (id) => habitability.get(id)?.worlds, this.lifeScratch)
-    const lagging = lag.update(frame && !speed.paused ? frame.speed : 0, frame ? frame.effectiveSpeed : 0, at, frame ? frame.paceScale : 1).lagging
+    const held = this.d.civPage.held
+    const lagging = lag.update(frame && !speed.paused ? frame.speed : 0, frame ? frame.effectiveSpeed : 0, at, frame ? frame.paceScale : 1).lagging && !held
     const effective = frame ? frame.effectiveSpeed : 0
     const rate = lagging && frame ? effective : pace.rate
     const showDarkMatter = flags.darkMatter
     const quietOn = flags.quiet
     const civ = this.d.civs.tally()
+    const askLine = this.d.civPage.tick(frame)
     updateHud({
       at,
       stats: {
@@ -119,7 +123,7 @@ export class HudPhase {
         ended: fateEnd.ended,
         lateRank: lateStory.rank,
         fateStage: opening.finale.stage,
-        focus: focusLineOf(c.focusFact, frame ? rate : 0, speed.paused),
+        focus: focusLineOf(askLine ?? c.focusFact, frame ? rate : 0, speed.paused),
       },
       hud,
       feed,
@@ -143,6 +147,7 @@ export class HudPhase {
         canFaster: speed.canFaster,
         canDive: selector.starIndex() >= 0 || selector.selfIndex() >= 0 || galaxyWatch.sel !== null,
         ended: fateEnd.ended,
+        held,
       },
     })
   }

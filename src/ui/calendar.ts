@@ -32,6 +32,10 @@ export const PIN_TITLE: Record<PinKey, string> = {
   endCrunch: 'The Big Crunch',
   endRip: 'The Big Rip',
   endFreeze: 'The Big Freeze',
+  firstStarfarers: 'First starfarers',
+  firstContact: 'First contact',
+  galaxyUnited: 'A galaxy united',
+  firstCivLost: 'First civilisation lost',
 }
 
 export const CALENDAR_REFRESH_MS = 1000

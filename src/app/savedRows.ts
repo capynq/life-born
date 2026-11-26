@@ -26,6 +26,8 @@ export interface SavedRowsDeps {
   bodyTitle: (starId: number) => string
   bodyName?: (ref: string) => string | undefined
   endingOf?: (starId: number) => string | undefined
+  /* The civ that rose on a saved world, in a few words ("the kelani · among the stars"), LB-9 C5. */
+  civLineOf?: (hostId: number, planet: number) => string | undefined
   focus: (subject: { kind: 'star' | 'planet'; id: number; planetIndex?: number }) => void
   jumpToStar: (key: number) => void
   showPlaceOf: (key: number) => void
@@ -134,7 +136,9 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
   if (moon === undefined) {
     const word = d.lookup.lifeWordOf?.(frame.id[at], ref.planet) ?? ''
     const life = word === '' ? '' : ` · ${word.toLowerCase()}`
-    return { key, name, state: `${planetClassLabel(st.cls, st.tempK).toLowerCase()}${life}${around}`, art, open, unsave: remove }
+    const civ = d.civLineOf?.(frame.id[at], ref.planet)
+    const civText = civ === undefined ? '' : ` · ${civ}`
+    return { key, name, state: `${planetClassLabel(st.cls, st.tempK).toLowerCase()}${life}${civText}${around}`, art, open, unsave: remove }
   }
   return { key, name, state: `${`moon of ${planet.name}`.toLowerCase()}${around}`, art, open, unsave: remove }
 }

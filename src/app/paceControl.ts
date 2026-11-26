@@ -21,6 +21,11 @@ export class PaceControl {
 
   constructor(private readonly deps: PaceDeps) {}
 
+  /* LB-9 C5: the player flag, handed over once the controller that knows it exists. */
+  attachPlayer(player: () => boolean): void {
+    this.deps.player = player
+  }
+
   /* The commanded rate in game-s per wall second: 0 while paused. */
   get rate(): number {
     return this.commanded

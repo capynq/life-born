@@ -21,6 +21,8 @@ export interface ControlState {
   canNext: boolean
   ended?: boolean
   dormant?: boolean
+  /* A watched civ's turning point holds the clock at a year a second (LB-9 C5); the slider keeps the player's pick, dimmed. */
+  held?: boolean
 }
 
 const NO_HABITABLE_TIP = 'no habitable worlds yet'
@@ -29,6 +31,8 @@ const FASTEST_TIP = 'Already at the fastest speed'
 const AT_DEFAULT_TIP = 'Already at the default speed'
 const DIVE_BLOCKED_TIP = 'Select a body or galaxy first'
 const ENDED_TIP = ENDED_LINE
+export const HELD_LABEL = '1 SEC = 1 YR · HELD FOR A CHOICE'
+const HELD_TIP = 'A turning point waits for your answer: the clock holds at a year a second, then returns to this speed'
 const THUMB_PX = 8
 
 export function rungIndex(rate: number): number {
@@ -196,9 +200,12 @@ export class ControlBar {
         this.decorate(this.playButton, this.paused ? 'Play' : ACTION_LABELS.pause.label, 'pause')
       }
     }
-    const lagging = state.lagging && !state.paused && state.ended !== true
-    setText(this.speedText, lagging ? `${rateLabel(state.speed)} · running at ${rateShort(state.effective)}` : rateLabel(state.speed))
+    const held = state.held === true && !state.paused && !ended
+    const lagging = state.lagging && !state.paused && !ended && !held
+    setText(this.speedText, held ? HELD_LABEL : lagging ? `${rateLabel(state.speed)} · running at ${rateShort(state.effective)}` : rateLabel(state.speed))
     this.speedText.classList.toggle('lagging', lagging)
+    this.speedText.classList.toggle('is-held', held)
+    this.track.classList.toggle('is-held', held)
     this.speedText.classList.toggle('is-paused', state.paused)
     this.root.classList.toggle('is-dormant', state.dormant === true)
     this.lagMarker.hidden = !lagging
@@ -208,6 +215,9 @@ export class ControlBar {
       this.track.dataset.tipTone = 'warn'
     } else if (ended) {
       this.track.dataset.tip = ENDED_TIP
+      delete this.track.dataset.tipTone
+    } else if (held) {
+      this.track.dataset.tip = HELD_TIP
       delete this.track.dataset.tipTone
     } else {
       this.track.dataset.tip = speedTip(state.speed)

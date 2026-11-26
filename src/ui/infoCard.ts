@@ -140,6 +140,13 @@ export class InfoCard {
     this.starPortrait.canvas.hidden = this.compact
   }
 
+  /* The civ lines (LB-9 C5): the story line under the card's own, the numbers behind More; undefined hides them. */
+  setCiv(story: string | undefined, more: string | undefined, galaxy?: string): void {
+    setOptionalLine(this.dom.civ, story)
+    setOptionalLine(this.dom.civMore, more)
+    setOptionalLine(this.dom.galaxyCiv, galaxy)
+  }
+
   setBookmarked(on: boolean): void {
     this.dom.bookmark.setAttribute('aria-pressed', String(on))
     this.dom.bookmark.classList.toggle('is-on', on)
