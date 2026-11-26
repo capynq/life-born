@@ -2,12 +2,12 @@
 id: LB-49
 title: Blocked-word filter refuses real names
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [names]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

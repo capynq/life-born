@@ -2,12 +2,12 @@
 id: LB-23
 title: Young galaxies: show a dim forming label until established
 kind: task
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [galaxies, feed]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

@@ -2,12 +2,12 @@
 id: LB-52
 title: Browser checks for the UI changes nobody looked at
 kind: task
-status: backlog
+status: doing
 priority: P3
 size: M
 area: [ui, render]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

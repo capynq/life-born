@@ -2,12 +2,12 @@
 id: LB-44
 title: FrameLoop comment cites the old contract; intake.rendered is dev-only
 kind: task
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [code-health, app]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

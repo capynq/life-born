@@ -2,12 +2,12 @@
 id: LB-74
 title: HUD age keeps advancing while the game is paused
 kind: task
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [ui]
 depends: []
-owner:
+owner: claude
 created: 2026-11-22
 done:
 ---

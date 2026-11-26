@@ -2,12 +2,12 @@
 id: LB-24
 title: Red giant card shows 5.9 Gyr left (not reproduced in code)
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [ui, sim]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---
