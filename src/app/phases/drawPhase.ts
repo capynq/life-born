@@ -11,7 +11,7 @@ import type { SceneRenderer } from '../../render/scene'
 import type { FateDirector } from '../../ui/fate'
 import type { GalaxyLabels } from '../../ui/galaxyLabels'
 import type { Milestones } from '../../ui/milestones'
-import type { Selection } from '../../ui/selection'
+import type { SelectionView } from '../../ui/selection'
 import type { SystemLabels } from '../../ui/systemLabels'
 import type { PlanetToasts, ToastPolicy, ToastSink } from '../../ui/toastPolicy'
 import type { SimClient } from '../../worker/client'
@@ -38,7 +38,7 @@ export interface DrawPhaseDeps {
   scene: SceneRenderer
   presenter: Presenter
   cam: CameraControl
-  selection: Selection
+  selection: SelectionView
   toasts: ToastSink
   opening: Opening
   bangFx: BangFx

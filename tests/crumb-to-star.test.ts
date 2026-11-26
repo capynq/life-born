@@ -33,8 +33,8 @@ describe('the star crumb and the card back link land the same way', () => {
 
   test('the shared step selects the star, follows it, and drops a flight in progress', () => {
     const calls: string[] = []
-    const selection = { id: 7, following: false, toggleFollow: () => (calls.push('follow'), true) }
-    const selector = { selectStar: (id: number) => calls.push(`select:${id}`) }
+    const selection = { id: 7 }
+    const selector = { selectStar: (id: number) => calls.push(`select:${id}`), followStar: () => calls.push('follow') }
     const cam = { job: {} as never, cancelMotion: () => calls.push('cancel') }
     backToStar(selection, selector, cam)
     expect(calls).toEqual(['cancel', 'select:7', 'follow'])
@@ -42,7 +42,7 @@ describe('the star crumb and the card back link land the same way', () => {
 
   test('with nothing selected it does nothing', () => {
     const calls: string[] = []
-    backToStar({ id: null, following: false, toggleFollow: () => (calls.push('follow'), true) }, { selectStar: () => calls.push('select') }, { job: null, cancelMotion: () => calls.push('cancel') })
+    backToStar({ id: null }, { selectStar: () => calls.push('select'), followStar: () => calls.push('follow') }, { job: null, cancelMotion: () => calls.push('cancel') })
     expect(calls).toEqual([])
   })
 })

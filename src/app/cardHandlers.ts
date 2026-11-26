@@ -3,7 +3,7 @@ import { stripMove } from '../render/selectionMove'
 import { isPresent, systemOfStar } from '../systems'
 import type { Action } from '../ui/actions'
 import type { InfoCardHandlers } from '../ui/infoCard'
-import { indexOfId, type Selection } from '../ui/selection'
+import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import { backToStar } from './backToStar'
 import type { CameraControl } from './cameraControl'
@@ -19,7 +19,7 @@ export interface CardWorld {
   client: Pick<SimClient, 'latest'>
   camera: Camera
   naming: Pick<Naming, 'beginRename' | 'checkName' | 'rename'>
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   lookup: WorldLookup
   cam: CameraControl

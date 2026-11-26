@@ -2,7 +2,7 @@ import type { GalaxyTracker } from '../galaxies/tracker'
 import type { Camera, Point2 } from '../render/camera'
 import type { BodyMarker } from '../render/sceneState'
 import type { BodyView } from '../render/view'
-import { type Selection } from '../ui/selection'
+import { type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { GalaxyWatch } from './galaxies'
 import type { Focus } from './focus'
@@ -17,7 +17,7 @@ const RIDE_MARK_MAX_FRACTION = 0.3
 export interface CameraRideDeps {
   camera: Camera
   client: Pick<SimClient, 'latest'>
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   galaxyWatch: GalaxyWatch
   galaxies: Pick<GalaxyTracker, 'find'>

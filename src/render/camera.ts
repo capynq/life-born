@@ -80,9 +80,20 @@ export class Camera {
     this.holdPeriodFloor()
   }
 
+  /* The one write of the pose: every move of the camera, from any module, comes through here or a method below built on it. It clamps nothing; each caller keeps its own bounds. */
+  place(x: number, y: number, zoom: number = this.zoom): void {
+    this.x = x
+    this.y = y
+    this.zoom = zoom
+  }
+
+  zoomTo(zoom: number): void {
+    this.place(this.x, this.y, zoom)
+  }
+
   holdPeriodFloor(): void {
     if (this.period > 0 && this.zoom < this.minZoom) {
-      this.zoom = this.minZoom
+      this.zoomTo(this.minZoom)
     }
   }
 
@@ -91,8 +102,7 @@ export class Camera {
   }
 
   wrapToBox(originX: number, originY: number, period: number): void {
-    this.x = wrapCoord(this.x, originX, period)
-    this.y = wrapCoord(this.y, originY, period)
+    this.place(wrapCoord(this.x, originX, period), wrapCoord(this.y, originY, period))
   }
 
   worldToScreenX(wx: number): number {
@@ -114,14 +124,12 @@ export class Camera {
   zoomAt(sx: number, sy: number, factor: number): void {
     const wx = this.screenToWorldX(sx)
     const wy = this.screenToWorldY(sy)
-    this.zoom = Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom * factor))
-    this.x = wx - (sx - this.viewW / 2) / this.zoom
-    this.y = wy - (sy - this.viewH / 2) / this.zoom
+    const zoom = Math.min(this.maxZoom, Math.max(this.minZoom, this.zoom * factor))
+    this.place(wx - (sx - this.viewW / 2) / zoom, wy - (sy - this.viewH / 2) / zoom, zoom)
   }
 
   panBy(dsx: number, dsy: number): void {
-    this.x -= dsx / this.zoom
-    this.y -= dsy / this.zoom
+    this.place(this.x - dsx / this.zoom, this.y - dsy / this.zoom)
   }
 
   pose(): ViewPose {
@@ -129,9 +137,7 @@ export class Camera {
   }
 
   setPose(pose: ViewPose): void {
-    this.x = pose.x
-    this.y = pose.y
-    this.zoom = Math.min(this.maxZoom, Math.max(this.minZoom, pose.zoom))
+    this.place(pose.x, pose.y, Math.min(this.maxZoom, Math.max(this.minZoom, pose.zoom)))
   }
 
   systemViewZoom(): number {
@@ -172,14 +178,13 @@ export class AttachCarry {
   private key = ''
   private readonly last: Point2 = { x: 0, y: 0 }
 
-  carry(camera: { x: number; y: number }, key: string, now: Point2 | null, period: number): void {
+  carry(camera: Pick<Camera, 'x' | 'y' | 'place'>, key: string, now: Point2 | null, period: number): void {
     if (key === '' || key !== this.key || now === null) {
       return
     }
     const dx = now.x - this.last.x
     const dy = now.y - this.last.y
-    camera.x += period > 0 ? wrapDelta(dx, period) : dx
-    camera.y += period > 0 ? wrapDelta(dy, period) : dy
+    camera.place(camera.x + (period > 0 ? wrapDelta(dx, period) : dx), camera.y + (period > 0 ? wrapDelta(dy, period) : dy))
   }
 
   mark(key: string, at: Point2 | null): void {
@@ -250,8 +255,7 @@ export class FollowCentre {
     this.targetX = tx
     this.targetY = ty
     this.weight = w
-    camera.x = w > 0 ? tx + this.offX * w : tx
-    camera.y = w > 0 ? ty + this.offY * w : ty
+    camera.place(w > 0 ? tx + this.offX * w : tx, w > 0 ? ty + this.offY * w : ty)
   }
 
   /* A wheel step that moved the camera: the blend is held for a moment so the zoomed point stays put while the wheel turns, and the offset is re-taken from the camera as it now is, so the next frame goes on from it instead of putting the old offset back. A blend that is done holds the target and has no offset to keep. */

@@ -1,7 +1,7 @@
 import type { CloseBody, TipBody } from '../render/closeup'
 import { selfKindOf } from '../render/selfKind'
 import { hostsSystem, isPresent, readSlot } from '../systems'
-import { indexOfId, retarget, type Selection } from '../ui/selection'
+import { indexOfId, lockFollowBody, retarget, type Selection } from '../ui/selection'
 import type { Milestones } from '../ui/milestones'
 import type { NameBook } from '../names/book'
 import type { SimClient } from '../worker/client'
@@ -30,9 +30,9 @@ export interface SelectionControlDeps {
   now: () => number
 }
 
-/* The one owner of what is selected: a star, a planet or moon of it, or a galaxy. It composes the star `Selection` model and the galaxy selection that GalaxyWatch keeps, and holds the planet and moon choice and the log of why selections were cleared. */
+/* The one owner of what is selected and followed: a star, a planet or moon of it, or a galaxy. It composes the star `Selection` model and the galaxy selection that GalaxyWatch keeps, and holds the planet and moon choice and the log of why selections were cleared. Every write of a follow flag (star, body or galaxy) goes through it; other modules see the model as a SelectionView. */
 export class SelectionControl {
-  readonly model: Selection
+  private readonly model: Selection
   readonly clearLog: ClearRecord[] = []
   private chosen: PlanetSel | null = null
   private selfChosen = false
@@ -97,18 +97,36 @@ export class SelectionControl {
     if (this.snapshot().following) {
       this.noteClear(reason)
     }
+    this.dropFollow()
+  }
+
+  /* Lets go of every follow, star or galaxy, with no line in the clear log. */
+  dropFollow(): void {
     this.model.stopFollowing()
-    const { galaxyWatch } = this.d
-    if (galaxyWatch.sel !== null) {
-      galaxyWatch.sel.following = false
+    this.d.galaxyWatch.setFollowing(false)
+  }
+
+  /* Follows the selected star itself (not a body of it), unless a follow is already on. */
+  followStar(): void {
+    if (!this.model.following) {
+      this.model.toggleFollow(false)
     }
+  }
+
+  /* The follow rides the selected body itself (a planet, a moon, or a body chosen for itself), as the close-up lock does. */
+  lockBody(): void {
+    lockFollowBody(this.model)
+  }
+
+  unlockBody(): void {
+    this.model.setFollowBody(false)
   }
 
   /* The F key: follow or stop following what is selected, a galaxy or a star, and a planet, moon or body chosen for itself as a body. */
   toggleFollow(): void {
     const { galaxyWatch } = this.d
     if (galaxyWatch.sel !== null) {
-      galaxyWatch.sel.following = !galaxyWatch.sel.following
+      galaxyWatch.setFollowing(!galaxyWatch.sel.following)
     } else {
       this.model.toggleFollow(this.bodyOfSelection() !== null)
     }
@@ -118,7 +136,7 @@ export class SelectionControl {
   setFollowing(on: boolean): void {
     const { galaxyWatch } = this.d
     if (galaxyWatch.sel !== null) {
-      galaxyWatch.sel.following = on
+      galaxyWatch.setFollowing(on)
     } else if (!on) {
       this.model.stopFollowing()
     } else if (this.model.following) {

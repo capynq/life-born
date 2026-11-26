@@ -8,7 +8,7 @@ import { type Point } from '../render/planets'
 import type { BodyMarker } from '../render/sceneState'
 import type { BodyView } from '../render/view'
 import { systemOfStar } from '../systems'
-import { type Selection } from '../ui/selection'
+import { type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { GalaxyWatch } from './galaxies'
 import type { FlightLink } from './closeUp'
@@ -39,7 +39,7 @@ export interface CameraControlDeps {
   camera: Camera
   client: Pick<SimClient, 'latest'>
   intake: Pick<FrameIntake, 'drawn'>
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   galaxyWatch: GalaxyWatch
   galaxies: Pick<GalaxyTracker, 'find' | 'list'>
@@ -238,9 +238,7 @@ export class CameraControl implements FlightLink {
     const anchored = flying.from !== null && this.focus.resolve(flying.from, view, systemTime, this.flyAnchor)
     const pose = this.glide.step(at, { x: this.flyGoal.x, y: this.flyGoal.y, zoom: flying.zoom }, this.size.flyEnv(), anchored ? this.flyAnchor : null)
     if (pose) {
-      camera.x = pose.x
-      camera.y = pose.y
-      camera.zoom = Math.max(camera.minZoom, pose.zoom)
+      camera.place(pose.x, pose.y, Math.max(camera.minZoom, pose.zoom))
     }
     if (flying.swap !== null && this.glide.active && this.glide.pastWidest) {
       this.d.selector.applyBody(flying.swap)
@@ -343,7 +341,7 @@ export class CameraControl implements FlightLink {
   }
 
   arrive(done: FlightJob): void {
-    const { selection, selector, galaxyWatch, close } = this.d
+    const { selector, close } = this.d
     this.current = null
     if (done.arrive === 'family') {
       this.d.familyArrived()
@@ -370,12 +368,8 @@ export class CameraControl implements FlightLink {
     }
     if (done.arrive === 'close' || done.arrive === 'family') {
       close.arrived(done)
-    } else if (galaxyWatch.sel !== null) {
-      galaxyWatch.sel.following = true
-    } else if (selection.following) {
-      selection.setFollowBody(selector.bodyOfSelection() !== null)
     } else {
-      selection.toggleFollow(selector.bodyOfSelection() !== null)
+      selector.setFollowing(true)
     }
     const key = focusKeyOf(done.to)
     this.followCentre.adopt(key)

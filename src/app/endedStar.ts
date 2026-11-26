@@ -3,7 +3,7 @@ import type { GalaxyTracker } from '../galaxies/tracker'
 import type { EndedBy } from '../names/bookTypes'
 import type { NameBook } from '../names/book'
 import type { FrameData } from '../worker/protocol'
-import { indexOfId, type Selection, type SelectionStatus } from '../ui/selection'
+import { indexOfId, type SelectionView, type SelectionStatus } from '../ui/selection'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
 import type { GalaxyWatch } from './galaxies'
@@ -28,7 +28,7 @@ export interface EndedHost {
 }
 
 export interface EndedStarDeps {
-  selection: Pick<Selection, 'id' | 'following'>
+  selection: Pick<SelectionView, 'id' | 'following'>
   selector: Pick<SelectionControl, 'stopFollowing' | 'clear'>
   names: Pick<NameBook, 'endedByOf'>
   hostOf: (starId: number) => EndedHost | undefined
@@ -140,7 +140,7 @@ export interface EndedWorld {
   camera: Camera
   cam: CameraControl
   closeUp: CloseUp
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   names: Pick<NameBook, 'endedByOf'>
   galaxyWatch: GalaxyWatch
@@ -189,9 +189,7 @@ export function createEndedStar(w: EndedWorld): EndedStar {
     follow: (id) => {
       cam.cancelMotion()
       selector.selectStar(id)
-      if (!selection.following) {
-        selection.toggleFollow(false)
-      }
+      selector.followStar()
     },
   })
 }

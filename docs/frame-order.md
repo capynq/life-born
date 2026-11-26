@@ -28,7 +28,7 @@ The order matters for three reasons:
 10. `CensusPhase.systems`: frame only. Toasts, onboarding, milestones, habitability, `SavedWorlds.observe` (saved planets and moons that leave or re-enter the habitable zone, checked at most four times a second), `LifeWatch.observe` (reads `frame.lifeRows` into the `LifeBook` at most every 250 ms; the first read after the page opens pins a life already there, without a toast; the card, strip, globe look, galaxy tally and HUD tip read the book later in the same tick), `feed.tick`, `CivLayer.observe` (copies the frame's civ tables once per new frame, maps sysIds to this frame's body indices and diffs the lights for pulses and embers; the first read after load only primes), then `CivPage.observe` (LB-9 C5): `CivWatch` diffs the saved planets against what it sent at most every 500 ms and sends `civWatch` on or off, and copies the open asks (`civAsks`, oldest first); `CivFirsts` pins quietly, at its first read, any civ first already in the tables, and checks "A galaxy united" every 2 s. Refreshes the planet, moon and rogue counts every 1 s (`PLANET_COUNT_INTERVAL_MS`). Calls `LateStory.observe` (late eras, late news, starlight smoothing) with `c.feedBatch` from step 3; held during a finale and after an end.
 11. `SelectionPhase.resolve`: frame only. Follows a successor star, handles a lost planet (rogue or cleared) and the 500 ms missing grace. Sets `ctx.index`.
 12. `CameraPhase.syncZoom`: frame only. Calls `CloseUp.syncMaxZoom`.
-13. `CameraPhase.step`: frame only. Lost-body exit, close glide step (writes camera pose), flight job step (may re-read `ctx.index`), or, when no glide runs, `CameraControl.stepRide` (puts the camera on the live position of the ridden target), then `camera.holdPeriodFloor`.
+13. `CameraPhase.step`: frame only. Lost-body exit, close glide step (places the camera pose), flight job step (may re-read `ctx.index`), or, when no glide runs, `CameraControl.stepRide` (puts the camera on the live position of the ridden target), then `camera.holdPeriodFloor`.
 14. `SelectionPhase.observe`: frame only. Sets `ctx.status` (a selection whose body left the frame stays `absorbed` until the player closes or replaces it; there is no timeout). Feeds `EndedStar.observe`, which times the beat after a followed star ends and then starts the glide out to its galaxy. Calls `naming.noteStar`, refreshes "your stars" every 500 ms while the feed is open, drops a planet with no selection, and calls `CloseUp.observeSelection`, which lets go of a held body once something is selected.
 15. `CardPhase.show`: frame only. Sets the selected marker and `ctx.labelStarId`. Calls `cam.followStar` (or `followGalaxy`). Fills the info card: star, planet, moon, rogue, galaxy, ended (with a Follow button for the body that ended it, from `EndedStar.offer`), or hides it. Last, `InfoCard.setCiv` with the civ lines of a selected star or world (`CivPage.linesFor`, from the book read in step 10), or none.
 16. `HoverPhase.sample`: frame only. Feeds the star, planet and galaxy follow probes.
@@ -128,34 +128,23 @@ Result: 10 of the 21 old hand-offs are cross-frame and kept (H2, H6, H7 and H14 
 - Time throttles belong in the callee, as in `CensusPhase.systems` (1 s) and `SelectionPhase.observe` (500 ms). The loop does not gate on frames.
 - Do not gate a phase on "a new frame arrived". The loop has no such gate.
 
-## 6. Known cross-controller writes
+## 6. One writer for the follow flag and the camera pose (LB-16)
 
-Confirmed by grep at HEAD.
+`tests/one-writer.test.ts` greps the page code for both rules below, so a second writer fails the suite.
 
-**`galaxyWatch.sel.following`** (`GalaxyWatch.sel` is the galaxy selection object). Writers:
-- `actionTable.ts`, the `follow` action: toggles it.
-- `cameraControl.ts`, `CameraControl.arrive`: sets it true.
-- `selectionControl.ts`, `SelectionControl.stopFollowing`: sets it false.
-- `devWiring.ts`, `wireDevHooks`: sets it true (dev only).
+**The follow flag** (star, body and galaxy). Owner: `SelectionControl`, the owner of what is selected, since every follow decision (keep a follow across a reselect, the F key, the idempotent `setFollowing`) reads both the star model and the galaxy selection. Its follow API: `setFollowing(on)`, `toggleFollow()` (the F key), `stopFollowing(reason)` (with a clear-log line), `dropFollow()` (the same without one), `followStar()` (follow the selected star itself unless a follow is on), `lockBody()` and `unlockBody()` (the close-up lock on the selected body), plus the follow kept by `selectStar`, `selectPlanet` and `selectMoon`. The galaxy flag's storage stays in `GalaxyWatch`, whose `sel` is `Readonly<GalaxySel>`; `GalaxyWatch.setFollowing` is its one write, and only `SelectionControl` calls it. Every other module sees the star model as a `SelectionView` (`id`, `following`, `followsBody`, `observe`). Callers: `actionTable` (F, Esc), `CameraControl.arrive` (`setFollowing(true)`), `userCancel` and `backOut`, `CloseUp` (lock, unlock, hold), `Input.pan`, `stepOut`, `EndedStar`, `backToStar`, `FeedFocus.jumpToStar`, `EventsPhase.applyPendingSelect`, `SelectionPhase.resolve` (a planet gone rogue), the dev hooks.
 
-Readers: `focusResolver.ts`, `selectionControl.ts`, `phases/cardPhase.ts`, `phases/viewPhase.ts`, `phases/drawPhase.ts`, `phases/hoverPhase.ts`.
+Readers: `focusResolver.ts`, `selectionControl.ts`, `cameraRide.ts`, `openingPort.ts`, `phases/cardPhase.ts`, `phases/viewPhase.ts`, `phases/drawPhase.ts`, `phases/hoverPhase.ts`.
 
-**`camera.x`, `camera.y`, `camera.zoom`**. Writers:
-- `cameraControl.ts`, `CameraControl.stepJob`: flight pose.
-- `cameraControl.ts`, `CameraControl.stepRide`: the ridden target's live position, through the follow centre.
-- `phases/cameraPhase.ts`, `CameraPhase.step`: close-glide pose.
-- `resume.ts`, `restoreView`: resume.
-- `devWiring.ts`, `wireDevHooks`: the `setPose` dev hook.
-- `render/framing.ts`, `ViewFraming.home` and `ViewFraming.step`: framing, through `Camera.setPose`. `ViewFraming.step` also applies the finale guide (the crunch's pull back, the rip's comoving hold).
-- `render/camera.ts`, `Camera.wrapToBox`, `Camera.zoomAt`, `Camera.panBy`, `Camera.setPose`, `AttachCarry.carry`, `FollowCentre.follow`. Called from `ViewPhase.build` and from `Input`, and through `CameraControl`.
+**`camera.x`, `camera.y`, `camera.zoom`**. Owner: `Camera` (`src/render/camera.ts`). `Camera.place(x, y, zoom?)` is the one assignment of the pose; it clamps nothing, so each caller keeps its own bound. `zoomTo`, `setPose` (clamped to the zoom range), `zoomAt`, `panBy`, `wrapToBox` and `holdPeriodFloor` are built on it, as are `AttachCarry.carry` and `FollowCentre.follow`. Callers:
+- `CameraControl.stepJob` (flight pose, floored at `minZoom`), `stepRide` (through `FollowCentre.follow`), `carry` (`AttachCarry`), `backOut` (`zoomAt`), `resize` (`setView`).
+- `CameraPhase.step`: the close glide's pose and `holdPeriodFloor`, as a caller.
+- `CloseUp.resumeAt` and `syncMaxZoom` (`zoomTo`), `CloseUp.zoomBy` (`zoomAt`).
+- `ViewPhase.build`: `wrapToBox`, `setPeriod`, `holdPeriodFloor`.
+- `ViewFraming.home` and `step` (`place`, `setPose`; the finale guide too).
+- `Input.pan` (`panBy`), `restoreView` (resume), the `setPose` dev hook, the lab pages.
 
-The brief named three writers: `cameraControl`, `cameraPhase` and `resume`. The grep also found `devWiring`, `framing` and the `Camera` methods.
-
-Follow-up debt:
-1. Route `galaxyWatch.sel.following` through one method on `GalaxyWatch` (for example `setFollowing`), and have the four writers call it.
-2. Route camera pose writes through `Camera.setPose` or a `CameraControl` method. Keep `CameraPhase` as a caller, not a writer.
-3. Done (LB-44): the `FrameLoop` class comment points to this file.
-4. Done (LB-44): `intake.rendered` is removed; the dev hook `galaxyCentroid` reads the latest frame.
+### Later cross-frame hand-offs
 
 - **N8 the visual clock (LB-5 P3, LB-118).** `ViewPhase.visual` (`VisualClock`) keeps `out` (last V), `offset`, `slow`, `lastAt`, `rawSeen` and `ahead` across ticks, plus the accumulated decorative `spin`. Written by `ViewPhase.build` only; read in the next tick as the previous V when the pace scale crosses 1, so V never jumps (the old lag decays over `CARRY_MS`). At `paceScale` 1 it returns the played epoch time unchanged, `spin` stays 0 and `ahead` is 0. Below it, V is the world-year plus `ahead`: the commanded rate (`frame.speed x frame.paceScale`) times the wall time since the world-year last changed, capped at one sim step, reset when the world-year moves. Breaks: a second writer, a read of `ctx.systemTime` before `ViewPhase.build`, or an `ahead` that is not reset when the world clock moves (V would run past the next step and drop back).
 - **N10 the civ layer (LB-9 C4).** `CivLayer` keeps across ticks the last civ tables it copied (`CivBook`, read in `CensusPhase.systems`, so the copy survives the frame's recycling), each civ's pattern phase from the events, the hue book, the eased tint levels and the wall-time marks (pulses, embers, probe fades, ship glides). `DrawPhase.compose` reads them in the same tick after the read. Breaks: reading the tables in `compose` before `observe`, or keeping a frame array, would draw from a recycled buffer.

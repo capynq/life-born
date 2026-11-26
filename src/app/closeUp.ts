@@ -5,7 +5,7 @@ import { type CloseScene } from '../render/closeScene'
 import { type Point } from '../render/planets'
 import { selectionMove, type SelectionMove } from '../render/selectionMove'
 import type { BodyView } from '../render/view'
-import { indexOfId, lockFollowBody, type Selection } from '../ui/selection'
+import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 import type { FlightJob } from './focus'
@@ -35,7 +35,7 @@ export interface CloseUpDeps {
   client: Pick<SimClient, 'latest'>
   camera: Camera
   intake: Pick<FrameIntake, 'drawn'>
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   lookup: WorldLookup
   clouds: () => boolean
@@ -144,12 +144,11 @@ export class CloseUp {
       return
     }
     if (at !== null) {
-      camera.x = at.x
-      camera.y = at.y
+      camera.place(at.x, at.y)
     }
     this.enterLock()
     this.syncMaxZoom()
-    camera.zoom = Math.min(camera.maxZoom, zoom)
+    camera.zoomTo(Math.min(camera.maxZoom, zoom))
   }
 
   noteShown(scene: CloseScene | null): void {
@@ -177,7 +176,7 @@ export class CloseUp {
     }
     if (!locked && !moving && this.d.selector.self) {
       this.d.selector.dropSelf()
-      this.d.selection.setFollowBody(false)
+      this.d.selector.unlockBody()
     }
     if (this.parentOnArrival && !moving) {
       this.selectParentOfMoon()
@@ -218,7 +217,7 @@ export class CloseUp {
     const b = this.heldBody ?? (selection.followsBody ? this.d.selector.bodyOfSelection() : null)
     camera.maxZoom = b !== null ? this.targets.maxOf(b) : Z0
     if (b !== null && b.planetIndex === null && !this.glide.active && camera.zoom > camera.maxZoom) {
-      camera.zoom = camera.maxZoom
+      camera.zoomTo(camera.maxZoom)
     }
   }
 
@@ -239,12 +238,12 @@ export class CloseUp {
     if (this.d.selector.bodyOfSelection() === null) {
       return
     }
-    lockFollowBody(this.d.selection)
+    this.d.selector.lockBody()
     this.syncMaxZoom()
   }
 
   dropLock(): void {
-    this.d.selection.setFollowBody(false)
+    this.d.selector.unlockBody()
     this.d.selector.dropSelf()
     this.heldBody = null
     this.syncMaxZoom()

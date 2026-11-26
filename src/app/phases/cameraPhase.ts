@@ -2,7 +2,7 @@ import { lostBodyExit } from '../../render/closeup'
 import { indexOfId } from '../../ui/selection'
 import type { FrameData } from '../../worker/protocol'
 import { Camera } from '../../render/camera'
-import type { Selection } from '../../ui/selection'
+import type { SelectionView } from '../../ui/selection'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
 import type { TickContext } from '../tickContext'
@@ -10,7 +10,7 @@ import type { TickContext } from '../tickContext'
 export interface CameraPhaseDeps {
   camera: Camera
   cam: CameraControl
-  selection: Selection
+  selection: SelectionView
   closeUp: CloseUp
 }
 
@@ -43,9 +43,7 @@ export class CameraPhase {
       const goalAt = closeUp.glideGoal(view, systemTime)
       const pose = closeUp.glide.step(at, goalAt.x, goalAt.y, camera)
       if (pose) {
-        camera.x = pose.x
-        camera.y = pose.y
-        camera.zoom = pose.zoom
+        camera.place(pose.x, pose.y, pose.zoom)
       }
       cam.attachClose(closeUp.goal)
     } else if (cam.glide.active && cam.job !== null) {

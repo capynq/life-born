@@ -23,7 +23,7 @@ import type { SavedBook } from '../savedBodies'
 import type { InfoCard } from '../../ui/infoCard'
 import type { FateEndLatch } from '../../ui/fate'
 import type { RogueCauses } from '../../ui/rogueCauses'
-import type { Selection } from '../../ui/selection'
+import type { SelectionView } from '../../ui/selection'
 import type { GalaxyWatch } from '../galaxies'
 import type { Naming } from '../naming'
 import type { SettingsUi } from '../settingsWiring'
@@ -44,7 +44,7 @@ export interface CardPhaseDeps {
   camera: Camera
   scene: SceneRenderer
   cam: CameraControl
-  selection: Selection
+  selection: SelectionView
   card: InfoCard
   savedBook: Pick<SavedBook, 'hasRef' | 'planetSaved'>
   naming: Naming

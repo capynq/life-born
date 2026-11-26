@@ -1,7 +1,7 @@
 import type { FrameData } from '../worker/protocol'
 import { indexOfId } from '../ui/selection'
 import { Flag, Kind } from '../sim/bodies'
-import type { Selection } from '../ui/selection'
+import type { SelectionView } from '../ui/selection'
 import { backToStar } from './backToStar'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
@@ -15,7 +15,7 @@ import type { RogueCauses } from '../ui/rogueCauses'
 import { rogueTitleOf } from '../ui/describeStar'
 
 export interface CrumbWorld {
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   galaxyWatch: GalaxyWatch
   naming: Pick<Naming, 'bodyTitle' | 'rogueTitle'>

@@ -4,7 +4,7 @@ import type { CloseBody } from '../render/closeup'
 import { nearImage } from '../render/period'
 import { zoomToRevealMoons } from '../render/planets'
 import { systemOfStar } from '../systems'
-import { indexOfId, type Selection } from '../ui/selection'
+import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { GalaxyWatch } from './galaxies'
 import type { Focus } from './focus'
@@ -16,7 +16,7 @@ export interface FocusResolverDeps {
   seed: number
   camera: Camera
   client: Pick<SimClient, 'latest'>
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   galaxyWatch: GalaxyWatch
   galaxies: Pick<GalaxyTracker, 'find'>

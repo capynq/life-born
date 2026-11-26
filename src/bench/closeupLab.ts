@@ -208,9 +208,7 @@ export function runCloseupLab(): void {
       planetOffsetInto(offset, spec, planetIndex, t)
     }
     const pose = closeCameraPose(closeFrameFor(0, 0, offset, zoom, camera.viewW, camera.viewH))
-    camera.zoom = zoom
-    camera.x = pose.x
-    camera.y = pose.y
+    camera.place(pose.x, pose.y, zoom)
     const state: SceneState = {
       epoch: 'cosmos',
       time: t,

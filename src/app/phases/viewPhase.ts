@@ -5,7 +5,7 @@ import type { GalaxyTracker } from '../../galaxies/tracker'
 import { Camera } from '../../render/camera'
 import type { SceneRenderer } from '../../render/scene'
 import type { GalaxyLabels } from '../../ui/galaxyLabels'
-import type { Selection } from '../../ui/selection'
+import type { SelectionView } from '../../ui/selection'
 import type { FrameIntake } from '../frameIntake'
 import type { GalaxyWatch } from '../galaxies'
 import type { CameraControl } from '../cameraControl'
@@ -21,7 +21,7 @@ export interface ViewPhaseDeps {
   scene: SceneRenderer
   cam: CameraControl
   closeUp: CloseUp
-  selection: Selection
+  selection: SelectionView
   galaxies: GalaxyTracker
   galaxyWatch: GalaxyWatch
   galaxyLabels: GalaxyLabels

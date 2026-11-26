@@ -11,7 +11,6 @@ import type { Hud } from '../../ui/hud'
 import type { Milestones } from '../../ui/milestones'
 import type { Onboarding } from '../../ui/onboarding'
 import type { RogueCauses } from '../../ui/rogueCauses'
-import type { Selection } from '../../ui/selection'
 import type { TitleCard } from '../../ui/titleCard'
 import type { SavePersistence } from '../../save/persist'
 import type { SimClient } from '../../worker/client'
@@ -40,7 +39,6 @@ export interface EventsPhaseDeps {
   intake: FrameIntake
   persist: SavePersistence
   scene: SceneRenderer
-  selection: Selection
   hud: Hud
   feedWiring: FeedWiring
   opening: Opening
@@ -74,14 +72,14 @@ export class EventsPhase {
   }
 
   applyPendingSelect(): void {
-    const { client, persist, selection, selector, planetResume } = this.d
+    const { client, persist, selector, planetResume } = this.d
     const liveFrame = client.latest
     persist.observeLive(liveFrame)
     const pendingPick = persist.takePendingSelect(liveFrame)
     if (pendingPick !== null && liveFrame !== null && indexOfId(liveFrame.id, liveFrame.count, pendingPick.id) >= 0) {
       selector.selectStar(pendingPick.id)
-      if (pendingPick.following && !selection.following) {
-        selection.toggleFollow()
+      if (pendingPick.following) {
+        selector.followStar()
       }
       planetResume.restore(pendingPick.id, liveFrame)
     }

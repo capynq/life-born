@@ -9,7 +9,7 @@ import { savedPlanetOf } from './planetResume'
 import type { SelectionControl } from './selectionControl'
 import type { Hud } from '../ui/hud'
 import type { Milestones } from '../ui/milestones'
-import type { Selection } from '../ui/selection'
+import type { SelectionView } from '../ui/selection'
 import { loadSettings, updateSettings } from '../ui/settings'
 import type { SpeedControl } from '../ui/speed'
 import type { KeyValueStorage } from '../ui/onboarding'
@@ -39,7 +39,7 @@ export interface PersistWorld {
   rogueCauses: RogueCauses
   camera: Camera
   speed: SpeedControl
-  selection: Selection
+  selection: SelectionView
   habitability: HabitabilityCache
   hud: Hud
   now: () => number

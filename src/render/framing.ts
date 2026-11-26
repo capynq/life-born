@@ -146,9 +146,7 @@ export class ViewFraming {
 
   home(): void {
     const camera = this.camera
-    camera.x = 0
-    camera.y = 0
-    camera.zoom = this.fit()
+    camera.place(0, 0, this.fit())
     const pose = this.pose()
     if (pose !== null) {
       camera.setPose(pose)

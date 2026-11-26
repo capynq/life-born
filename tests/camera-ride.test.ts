@@ -55,7 +55,16 @@ function rig(): Rig {
   const target = { x: 400, y: -150 }
   const gone = { value: false }
   const model = new Selection()
-  const galaxyWatch: { sel: { uid: number; following: boolean } | null; drop: () => void; selected: () => unknown } = { sel: null, drop: () => undefined, selected: () => (galaxyWatch.sel === null ? undefined : {}) }
+  const galaxyWatch: { sel: { uid: number; following: boolean } | null; drop: () => void; selected: () => unknown; setFollowing: (on: boolean) => void } = {
+    sel: null,
+    drop: () => undefined,
+    selected: () => (galaxyWatch.sel === null ? undefined : {}),
+    setFollowing: (on) => {
+      if (galaxyWatch.sel !== null) {
+        galaxyWatch.sel.following = on
+      }
+    },
+  }
   const lookup = {
     systemIdOfBody: (id: number) => id,
     systemAround: () => spec,

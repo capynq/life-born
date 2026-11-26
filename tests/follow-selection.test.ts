@@ -14,10 +14,15 @@ function rig(): { selector: SelectionControl; selection: Selection; watch: { sel
     frame.radius[i] = 0.0001
   }
   const selection = new Selection()
-  const watch: { sel: { following: boolean } | null; drop(): void } = {
+  const watch: { sel: { following: boolean } | null; drop(): void; setFollowing(on: boolean): void } = {
     sel: null,
     drop() {
       watch.sel = null
+    },
+    setFollowing(on) {
+      if (watch.sel !== null) {
+        watch.sel.following = on
+      }
     },
   }
   const deps = {

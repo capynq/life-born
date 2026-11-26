@@ -5,7 +5,7 @@ import type { FrameData } from '../../worker/protocol'
 import { MISS_GRACE_MS } from '../galaxies'
 import type { NameBook } from '../../names/book'
 import type { RogueCauses } from '../../ui/rogueCauses'
-import type { Selection } from '../../ui/selection'
+import type { SelectionView } from '../../ui/selection'
 import type { ToastSink } from '../../ui/toastPolicy'
 import type { Naming } from '../naming'
 import type { CloseUp } from '../closeUp'
@@ -16,7 +16,7 @@ import type { TickContext } from '../tickContext'
 
 
 export interface SelectionPhaseDeps {
-  selection: Selection
+  selection: SelectionView
   toasts: ToastSink
   names: NameBook
   naming: Naming
@@ -54,7 +54,7 @@ export class SelectionPhase {
       if (rogue >= 0) {
         selector.selectStar(frame.id[rogue])
         if (wasFollowing) {
-          selection.toggleFollow()
+          selector.dropFollow()
         }
         toasts.log([say('planetRogue', name)])
       } else {

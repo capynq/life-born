@@ -6,7 +6,7 @@ import { selfTarget } from '../render/closeSelfSize'
 import type { SelfFocus } from '../render/closeSelfTypes'
 import { selfKindOf } from '../render/selfKind'
 import { hostForming, hostsSystem } from '../systems'
-import { indexOfId, type Selection } from '../ui/selection'
+import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 import { discPhaseOf, selfFocusOf } from './selfFocus'
@@ -17,7 +17,7 @@ export interface SelfCloseDeps {
   seed: number
   client: Pick<SimClient, 'latest'>
   camera: Camera
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   lookup: WorldLookup
   flying: () => boolean

@@ -6,7 +6,7 @@ import type { FinaleController } from './finaleController'
 import type { Camera } from '../render/camera'
 import type { SceneRenderer } from '../render/scene'
 import type { SystemSpec } from '../systems/types'
-import type { Selection } from '../ui/selection'
+import type { SelectionView } from '../ui/selection'
 import type { SpeedControl } from '../ui/speed'
 import type { SimClient } from '../worker/client'
 import type { CameraControl } from './cameraControl'
@@ -29,7 +29,7 @@ export interface DevWiring {
   intake: FrameIntake
   camera: Camera
   scene: SceneRenderer
-  selection: Selection
+  selection: SelectionView
   selector: SelectionControl
   galaxyWatch: GalaxyWatch
   speed: SpeedControl
@@ -78,7 +78,7 @@ export function wireDevHooks(w: DevWiring): void {
         targetScreen: cam.focusScreen === null ? null : [cam.focusScreen.x * ART_SCALE, cam.focusScreen.y * ART_SCALE],
       }),
       pose: () => ({ x: camera.x, y: camera.y, zoom: camera.zoom }),
-      setPose: (x: number, y: number, zoom: number) => { camera.x = x; camera.y = y; camera.zoom = zoom },
+      setPose: (x: number, y: number, zoom: number) => { camera.place(x, y, zoom) },
       maxZoom: () => camera.maxZoom,
       viewSize: () => ({ width: camera.viewW, height: camera.viewH }),
       worldToScreen: (x: number, y: number) => ({ x: camera.worldToScreenX(x), y: camera.worldToScreenY(y) }),

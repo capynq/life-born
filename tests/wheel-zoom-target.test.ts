@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { CloseUp, type FlightLink } from '../src/app/closeUp'
 import { Camera, FOLLOW_TRANSFER_MS, FollowCentre } from '../src/render/camera'
 import { Z0, type CloseBody } from '../src/render/closeup'
-import { Selection } from '../src/ui/selection'
+import { Selection, lockFollowBody } from '../src/ui/selection'
 
 const STAR = { x: 100, y: 50 }
 const PLANET = { x: 100.4, y: 50.1 }
@@ -43,6 +43,8 @@ function rig(zoom: number, opts: { follow: boolean; followBody?: boolean; chosen
       chosen = STAR_BODY
     },
     dropSelf: () => {},
+    lockBody: () => lockFollowBody(selection),
+    unlockBody: () => selection.setFollowBody(false),
     planet: null,
     self: false,
     applyBody: () => {},

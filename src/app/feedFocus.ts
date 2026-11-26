@@ -71,9 +71,7 @@ export class FeedFocus {
       return
     }
     selector.selectStar(body)
-    if (!selector.model.following) {
-      selector.model.toggleFollow()
-    }
+    selector.followStar()
     cam.dive()
   }
 

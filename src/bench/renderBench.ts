@@ -74,7 +74,7 @@ export function benchHaloGlow(iterations: number): BenchRow {
   const fb = new Framebuffer(GLOW_WIDTH, GLOW_HEIGHT)
   const cam = new Camera()
   cam.setView(GLOW_WIDTH, GLOW_HEIGHT)
-  cam.zoom = GLOW_ZOOM
+  cam.zoomTo(GLOW_ZOOM)
   const halos = new Float32Array(GLOW_HALOS * 8)
   for (let h = 0; h < GLOW_HALOS; h++) {
     const angle = (h / GLOW_HALOS) * Math.PI * 2

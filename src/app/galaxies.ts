@@ -98,8 +98,15 @@ export class GalaxyWatch {
 
   habitableSlotsOf = (starId: number): readonly number[] => this.measure.habitableSlotsOf(starId)
 
-  get sel(): GalaxySel | null {
+  get sel(): Readonly<GalaxySel> | null {
     return this.selection
+  }
+
+  /* The one write of the galaxy follow flag; SelectionControl, the owner of what is selected and followed, is its only caller. */
+  setFollowing(on: boolean): void {
+    if (this.selection !== null) {
+      this.selection.following = on
+    }
   }
 
   get established(): boolean {

@@ -29,6 +29,9 @@ export function indexOfId(ids: ArrayLike<number>, count: number, id: number): nu
   return -1
 }
 
+/* What every module but SelectionControl may see of the star selection: it reads, and SelectionControl alone selects and follows. */
+export type SelectionView = Pick<Selection, 'id' | 'following' | 'followsBody' | 'observe'>
+
 export class Selection {
   private selectedId: number | null = null
   private followed = false

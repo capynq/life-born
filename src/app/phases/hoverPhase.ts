@@ -9,7 +9,7 @@ import { Camera } from '../../render/camera'
 import type { SceneRenderer } from '../../render/scene'
 import type { GalaxyLabels } from '../../ui/galaxyLabels'
 import type { InfoCard } from '../../ui/infoCard'
-import type { Selection } from '../../ui/selection'
+import type { SelectionView } from '../../ui/selection'
 import type { BodyTooltip } from '../../ui/tooltip'
 import type { GalaxyWatch } from '../galaxies'
 import type { CameraControl } from '../cameraControl'
@@ -31,7 +31,7 @@ export interface HoverPhaseDeps {
   camera: Camera
   scene: SceneRenderer
   cam: CameraControl
-  selection: Selection
+  selection: SelectionView
   card: InfoCard
   tooltip: BodyTooltip
   bangFx: BangFx
