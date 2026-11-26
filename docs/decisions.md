@@ -4,6 +4,16 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-11-26
 
+- **Civilisation visuals: the owner's picks from the mock page** (LB-124; mocks at job scratchpad civ-mocks.html).
+  - **Map:** bold filled, bordered territories with a crown on the capital, name banners, routes and contact fronts, plus a civilisations view that dims the stars.
+  - **Roster:** a left rail listing every civilisation, with jump-to.
+  - **Home world:** Natural, Countries and Cities views; Countries opens first.
+  - **Closer view: yes, and richer.** Epochs must look clearly different. Buildings are procedurally generated. Cities have a purpose (capital, farming, mining, science, engineering and so on). Architecture and palette depend on the kind of life (ice, water, temperate, hot and so on). Later stages, above all the space ages, get sci-fi cities and taller buildings.
+  - **Card:** one card with tabs (world, civilisation), pictures first. Every window and every tab gets a [?] button that opens a guide for exactly that content, with screenshots and plain explanations.
+  - **Text:** a clean readable face for body text, a pixel face only for titles and names; mixed case.
+  - **Watching a civilisation:** yes, with the chronicle strip and a "their pace" clock stop.
+- **Countries are simulated, not only drawn** (owner). A world with minds runs a real, partial WorldBox-style simulation: countries with their own names, wars and histories, and cities, with realistic compromises on depth and cost.
+- **No backward compatibility is owed** (owner): "we don't have any user base and didn't pushed anything yet". Until the game is published, a batch may break old saves: they start fresh with a notice. This replaces the rule that old saves must keep loading and the three never-regenerate fixtures; migrations are no longer required.
 - **Civilisations first, shown not told** (owner, after playing). The game does not yet let the player feel civilisations grow, and the pixel text is too hard to read. Direction:
   - Civilisations are the feature to look at: where they are must be obvious at every zoom, the most important things (a dynasty among the stars) must be the most visible, and a world with minds shows several countries and cities, with a toggle between views (countries, buildings).
   - Less text, more graphics: a card explains life and its stages with pictures, not rung letters and points; text that stays must be readable.
