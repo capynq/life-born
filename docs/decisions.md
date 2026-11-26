@@ -4,6 +4,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-11-26
 
+- **An energy ladder with megastructures you can see** (owner). The stages are stages of spread; nothing shows a civilisation harnessing its star. Late eras get Kardashev-style rungs as real state: a Dyson swarm that dims and reddens its star as it is built ("a star that became less bright can be a reason of a Dyson sphere"), rings and habitats around the home world, and a territory of dimmed stars for the largest. Designed inside the world-sim report (docs/design/2026-11-27-world-sim.md), built after the views.
 - **Civilisation visuals: the owner's picks from the mock page** (LB-124; mocks at job scratchpad civ-mocks.html).
   - **Map:** bold filled, bordered territories with a crown on the capital, name banners, routes and contact fronts, plus a civilisations view that dims the stars.
   - **Roster:** a left rail listing every civilisation, with jump-to.
