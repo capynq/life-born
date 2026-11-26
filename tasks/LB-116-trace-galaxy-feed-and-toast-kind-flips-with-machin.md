@@ -2,12 +2,12 @@
 id: LB-116
 title: Trace: galaxy feed and toast kind flips with machine load
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [tools, galaxies]
 depends: []
-owner:
+owner: claude
 created: 2026-11-25
 done:
 ---

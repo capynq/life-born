@@ -2,12 +2,12 @@
 id: LB-111
 title: Dust cap 3,000 with its own gate
 kind: task
-status: backlog
+status: doing
 priority: P2
 size: S
 area: [sim]
 depends: []
-owner:
+owner: claude
 created: 2026-11-25
 done:
 ---

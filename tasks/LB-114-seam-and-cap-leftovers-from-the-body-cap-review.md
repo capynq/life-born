@@ -2,12 +2,12 @@
 id: LB-114
 title: Seam and cap leftovers from the body-cap review
 kind: bug
-status: backlog
+status: doing
 priority: P2
 size: M
 area: [sim, collisions]
 depends: []
-owner:
+owner: claude
 created: 2026-11-25
 done:
 ---

@@ -2,12 +2,12 @@
 id: LB-115
 title: Life leftovers from the sim review
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [life]
 depends: []
-owner:
+owner: claude
 created: 2026-11-25
 done:
 ---
