@@ -21,7 +21,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (42)
+## Backlog (41)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -51,7 +51,6 @@ _None._
 | [LB-111](LB-111-dust-cap-3-000-with-its-own-gate.md) | Dust cap 3,000 with its own gate | P2 | S | sim | - |
 | [LB-114](LB-114-seam-and-cap-leftovers-from-the-body-cap-review.md) | Seam and cap leftovers from the body-cap review | P2 | M | sim, collisions | - |
 | [LB-116](LB-116-trace-galaxy-feed-and-toast-kind-flips-with-machin.md) | Trace: galaxy feed and toast kind flips with machine load | P2 | S | tools, galaxies | - |
-| [LB-119](LB-119-civ-colony-worlds-on-the-globe-a-planet-slot-in-th.md) | Civ colony worlds on the globe: a planet slot in the civ light table | P2 | M | civ, render | - |
 | [LB-18](LB-18-mid-flight-redirect.md) | Mid-flight redirect switches the ridden body too late | P3 | S | camera | - |
 | [LB-20](LB-20-rogue-lost-toasts.md) | Rogue, lost and dispersed toasts have no click-through | P3 | S | ui, feed | [LB-1](LB-1-codex-fix-round.md) |
 | [LB-37](LB-37-opening-web-and-first-star.md) | Opening: check the web threads and first-star glow in a browser | P3 | S | opening, render | - |
@@ -80,11 +79,12 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 63)
+## Done (last 25 of 64)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
 | [LB-117](LB-117-life-on-the-globe-from-the-first-step.md) | Life on the globe from the first step | P1 | M | life, render | - |
+| [LB-119](LB-119-civ-colony-worlds-on-the-globe-a-planet-slot-in-th.md) | Civ colony worlds on the globe: a planet slot in the civ light table | P2 | M | civ, render | - |
 | [LB-112](LB-112-impact-life-tier-ignores-the-binary-companion-for.md) | Impact life tier ignores the binary companion for under-ice worlds | P2 | S | life, planets | - |
 | [LB-108](LB-108-return-point-after-n-lands-at-a-different-overview.md) | Return point after N lands at a different overview | P2 | S | camera | - |
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
@@ -108,7 +108,6 @@ _None._
 | [LB-101](LB-101-rename-every-cosmic-body.md) | Rename every cosmic body | P1 | M | ui, names | - |
 | [LB-22](LB-22-mass-labels-follow-sim.md) | Mass labels follow the sim supernova rule | P2 | M | sim, ui, stars | - |
 | [LB-29](LB-29-trade-scope-probe.md) | Probe: how many systems and trade links the economy can handle | P2 | S | economy, perf | - |
-| [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md) | Galaxy B: galaxy records in the sim, with dwarfs and subhalos | P1 | XL | galaxies, sim | [LB-61](LB-61-galaxy-a-becomes-the-default.md) |
 
 ## Dropped (1)
 

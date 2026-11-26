@@ -2,14 +2,14 @@
 id: LB-119
 title: Civ colony worlds on the globe: a planet slot in the civ light table
 kind: task
-status: backlog
+status: done
 priority: P2
 size: M
 area: [civ, render]
 depends: []
 owner:
 created: 2026-11-26
-done:
+done: 2026-11-26 9944fc6
 ---
 ## Why
 
