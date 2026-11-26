@@ -21,11 +21,10 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (42)
+## Backlog (41)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
-| [LB-117](LB-117-life-on-the-globe-from-the-first-step.md) | Life on the globe from the first step | P1 | M | life, render | - |
 | [LB-14](LB-14-galaxy-heart-fallback.md) | Galaxy card heart percentage falls back to another denominator | P2 | S | galaxies, ui | [LB-6](LB-6-physics-repin-batch.md) |
 | [LB-15](LB-15-select-body-follows-body.md) | selectBody with follow does not set followsBody after a galaxy | P2 | S | camera, selection | - |
 | [LB-16](LB-16-single-owner-follow-and-pose.md) | One owner for the follow flag and the camera pose | P2 | M | camera, code-health | - |
@@ -80,10 +79,11 @@ _None._
 | [LB-51](LB-51-brightness-budget.md) | Brightness budget: a quiet majority, one bright thing at a time | P3 | S | render, ui | - |
 | [LB-54](LB-54-first-halo-cue.md) | First real halo cue (P13, not built) | P3 | S | galaxies, feed | - |
 
-## Done (last 25 of 62)
+## Done (last 25 of 63)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
+| [LB-117](LB-117-life-on-the-globe-from-the-first-step.md) | Life on the globe from the first step | P1 | M | life, render | - |
 | [LB-112](LB-112-impact-life-tier-ignores-the-binary-companion-for.md) | Impact life tier ignores the binary companion for under-ice worlds | P2 | S | life, planets | - |
 | [LB-108](LB-108-return-point-after-n-lands-at-a-different-overview.md) | Return point after N lands at a different overview | P2 | S | camera | - |
 | [LB-87](LB-87-one-sim-batch.md) | One sim batch: honest star data | P2 | L | sim, stars, planets | - |
@@ -108,7 +108,6 @@ _None._
 | [LB-22](LB-22-mass-labels-follow-sim.md) | Mass labels follow the sim supernova rule | P2 | M | sim, ui, stars | - |
 | [LB-29](LB-29-trade-scope-probe.md) | Probe: how many systems and trade links the economy can handle | P2 | S | economy, perf | - |
 | [LB-62](LB-62-galaxy-b-galaxy-records-in-the-sim-with-dwarfs-and.md) | Galaxy B: galaxy records in the sim, with dwarfs and subhalos | P1 | XL | galaxies, sim | [LB-61](LB-61-galaxy-a-becomes-the-default.md) |
-| [LB-61](LB-61-galaxy-a-becomes-the-default.md) | Galaxy A becomes the default | P1 | M | galaxies, sim | [LB-13](LB-13-vanishing-planets-remnants.md) |
 
 ## Dropped (1)
 
