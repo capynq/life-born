@@ -202,7 +202,7 @@ export const GALAXY_PATTERNS: [RegExp, string][] = [
   [/^First disc galaxy/, 'first-disc'],
   [/^First galaxy merger/, 'first-merger'],
   [/^First quasar/, 'first-quasar'],
-  [/^A galaxy forms/, 'galaxy-forms'],
+  [/^(A galaxy forms|The first galaxies form)/, 'galaxy-forms'],
   [/ disperses$/, 'galaxy-disperses'],
   [/bursting with new stars/, 'galaxy-bursts'],
   [/ becomes an? .*galaxy$/, 'galaxy-becomes'],
