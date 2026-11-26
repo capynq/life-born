@@ -21,7 +21,7 @@ _None._
 | [LB-11](LB-11-bookmarks.md) | Galaxy and civilisation bookmarks in the Codex | P2 | M | codex, galaxies, civs | [LB-1](LB-1-codex-fix-round.md), [LB-4](LB-4-saves-survive-updates.md), [LB-6](LB-6-physics-repin-batch.md), [LB-9](LB-9-civilisations.md) |
 | [LB-12](LB-12-screensaver-setting.md) | Screensaver setting: cosmic only by default, optional worlds and civilisations | P2 | S | ui, settings | [LB-7](LB-7-life.md), [LB-9](LB-9-civilisations.md) |
 
-## Backlog (41)
+## Backlog (42)
 
 | ID | Title | Priority | Size | Area | Depends |
 | --- | --- | --- | --- | --- | --- |
@@ -51,6 +51,7 @@ _None._
 | [LB-111](LB-111-dust-cap-3-000-with-its-own-gate.md) | Dust cap 3,000 with its own gate | P2 | S | sim | - |
 | [LB-114](LB-114-seam-and-cap-leftovers-from-the-body-cap-review.md) | Seam and cap leftovers from the body-cap review | P2 | M | sim, collisions | - |
 | [LB-116](LB-116-trace-galaxy-feed-and-toast-kind-flips-with-machin.md) | Trace: galaxy feed and toast kind flips with machine load | P2 | S | tools, galaxies | - |
+| [LB-119](LB-119-civ-colony-worlds-on-the-globe-a-planet-slot-in-th.md) | Civ colony worlds on the globe: a planet slot in the civ light table | P2 | M | civ, render | - |
 | [LB-18](LB-18-mid-flight-redirect.md) | Mid-flight redirect switches the ridden body too late | P3 | S | camera | - |
 | [LB-20](LB-20-rogue-lost-toasts.md) | Rogue, lost and dispersed toasts have no click-through | P3 | S | ui, feed | [LB-1](LB-1-codex-fix-round.md) |
 | [LB-37](LB-37-opening-web-and-first-star.md) | Opening: check the web threads and first-star glow in a browser | P3 | S | opening, render | - |
