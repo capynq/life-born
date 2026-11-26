@@ -2,12 +2,12 @@
 id: LB-12
 title: Screensaver setting: cosmic only by default, optional worlds and civilisations
 kind: task
-status: next
+status: doing
 priority: P2
 size: S
 area: [ui, settings]
 depends: [LB-7, LB-9]
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---
