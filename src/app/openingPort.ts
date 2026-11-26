@@ -7,7 +7,9 @@ import { say } from '../ui/messages'
 import type { SpeedControl } from '../ui/speed'
 import type { SimClient } from '../worker/client'
 import type { CameraControl } from './cameraControl'
+import type { FrameIntake } from './frameIntake'
 import type { OpeningPort } from './ports'
+import { RipFrame } from './ripFrame'
 
 export interface OpeningPortDeps {
   speed: SpeedControl
@@ -16,6 +18,7 @@ export interface OpeningPortDeps {
   client: Pick<SimClient, 'requestSave'>
   camera: Camera
   cam: CameraControl
+  intake: Pick<FrameIntake, 'drawn'>
   galaxies: { readonly list: readonly Galaxy[] }
   selection: { readonly following: boolean }
   galaxyWatch: { readonly sel: { readonly following: boolean } | null; firstUid?(): number | null }
@@ -82,6 +85,11 @@ export function openingPortOf(deps: () => OpeningPortDeps): OpeningPort {
       deps().cam.flyPlace(x, y, reason, time, zoom, starId === undefined ? undefined : { kind: 'star', id: starId })
     },
     biggestGalaxy: () => biggestUid(deps().galaxies.list),
+    ripFrame: (uid) => {
+      const { galaxies, intake, camera } = deps()
+      const members = galaxies.list.find((g) => g.uid === uid)?.members
+      return members === undefined ? null : new RipFrame(members, { drawn: () => intake.drawn?.pick ?? null, period: () => camera.period, viewMin: () => Math.min(camera.viewW, camera.viewH) })
+    },
     rideTo: (uid) => {
       deps().cam.rideTo({ kind: 'galaxy', uid })
     },

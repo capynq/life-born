@@ -5,6 +5,7 @@ import type { FateClock } from '../ui/fateClock'
 import type { FinaleFlash } from '../ui/finaleFlash'
 import type { FramingGuide } from '../render/framing'
 import { FinaleGuide } from './finaleGuide'
+import type { RipFrame } from './ripFrame'
 import { FateCountdown, RateMeter } from './fateCountdown'
 import { CRUNCH_STREAK_LEVEL, ENDED_STAGE, FATE_STAGE, FINALE_IDLE_S, crawlCap, finaleStart, grade, inFinale, streaksOn, whiteAt, RIP_RIDE_S, type FinaleGrade, type Rgb } from './finaleTiming'
 
@@ -13,6 +14,8 @@ export interface FinalePort {
   setRate(rate: number): void
   halt(): void
   biggestGalaxy(): number | null
+  /* The galaxy's members latched now, framed where they are drawn from then on. */
+  ripFrame(uid: number): RipFrame | null
   rideTo(uid: number): void
   setGuide(guide: FramingGuide | null): void
   cancelMotion(): void
@@ -58,6 +61,7 @@ export class FinaleController {
   private ended = false
   private restore: number | null = null
   private handover = false
+  private torn: RipFrame | null = null
   private streaks: StreakStats | null = null
 
   constructor(
@@ -159,15 +163,16 @@ export class FinaleController {
       this.guide()
     } else if (this.fate === 'rip') {
       this.handover = true
+      this.torn = uid === null ? null : this.port.ripFrame(uid)
     }
   }
 
   private guide(): void {
-    const guide = new FinaleGuide(this.fate)
+    const guide = new FinaleGuide(this.fate, this.torn)
     this.port.setGuide((current) => guide.pose(this.t, current, this.period))
   }
 
-  /* The rip's ride shows the biggest galaxy tearing; once that has had its few seconds the camera leaves it for the comoving hold, which keeps the torn stars in view. */
+  /* The rip's ride flies to the biggest galaxy at galaxy zoom; once it has had its few seconds the camera leaves the ride for the frame of the members latched at the start (RipFrame), which keeps the torn stars in view. */
   private hand(t: number): void {
     const from = finaleStart(this.fate)
     if (this.handover && from !== null && t >= from + RIP_RIDE_S) {

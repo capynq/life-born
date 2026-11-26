@@ -146,7 +146,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     seed: params.seed,
     reducedMotion: reducedMotion(),
     clock: hud.fateLine,
-    port: openingPortOf(() => ({ speed, syncSpeed, toasts, client, camera, cam, galaxies, selection, galaxyWatch, nextWorld, feed, input: inputClock })),
+    port: openingPortOf(() => ({ speed, syncSpeed, toasts, client, camera, cam, intake, galaxies, selection, galaxyWatch, nextWorld, feed, input: inputClock })),
   })
   const bangFx = opening.bang
   const fatePicker = opening.picker

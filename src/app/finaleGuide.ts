@@ -2,18 +2,22 @@ import { fateScale, type Fate } from '../features/fate'
 import type { ViewPose } from '../render/camera'
 import { nearImage } from '../render/period'
 import { CRUNCH_PULLBACK, RIP_RIDE_S, RIP_ZOOM_EXPONENT, finaleEnd, finaleStart } from './finaleTiming'
+import type { RipFrame } from './ripFrame'
 
 function smooth(p: number): number {
   const c = Math.min(1, Math.max(0, p))
   return c * c * (3 - 2 * c)
 }
 
-/* Where the camera goes in the last stretch of a fate, once the player has left it alone. The crunch eases the zoom back toward the whole box while the stars draw in; the rip holds one comoving place and backs off at half the pace of the expansion, then at the full pace as the end nears, so the torn stars that the expansion carries off stay on screen. */
+/* Where the camera goes in the last stretch of a fate, once the player has left it alone. The crunch eases the zoom back toward the whole box while the stars draw in; the rip, after its ride, frames the torn galaxy's members (RipFrame), or with no galaxy holds one comoving place and backs off at half the pace of the expansion, then at the full pace as the end nears. */
 export class FinaleGuide {
   private base: ViewPose | null = null
   private scale = 1
 
-  constructor(private readonly fate: Fate) {}
+  constructor(
+    private readonly fate: Fate,
+    private readonly torn: RipFrame | null = null,
+  ) {}
 
   pose(t: number, current: ViewPose, period = 0): ViewPose | null {
     const pose = this.fate === 'crunch' ? this.crunch(t, current) : this.fate === 'rip' ? this.rip(t, current) : null
@@ -36,6 +40,9 @@ export class FinaleGuide {
     const end = finaleEnd(this.fate)
     if (from === null || end === null || t < from + RIP_RIDE_S) {
       return null
+    }
+    if (this.torn !== null) {
+      return this.torn.pose(Math.min(t, end), current)
     }
     if (this.base === null) {
       this.base = current
