@@ -5,16 +5,17 @@ import { Region } from '../src/engine/region'
 import { accretionFeature, ignite } from '../src/features/accretion'
 import { collisionsFeature } from '../src/features/collisions'
 import { dustCapFeature } from '../src/features/dustCap'
-import { lifeDigestOf, lifeFeature, lifeFrame, lifeRowsOf } from '../src/features/life'
+import { lifeDigestOf, lifeFeature, lifeFrame, lifeRowsOf, planetLifeDigestOf } from '../src/features/life'
 import { touchLife } from '../src/features/life/stamp'
 import { LIFE_STRIDE } from '../src/features/life/types'
 import { METALS } from '../src/features/metals'
-import { HOST_KINDS } from '../src/features/planetSystems/types'
+import { HOST_KINDS, NO_ROGUE } from '../src/features/planetSystems/types'
 import { captureHost, noteImpact, noteStarStarMerger, planetSystemsFeature, recordOf, SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
 import { stellarEvolutionFeature } from '../src/features/stellarEvolution'
 import { Kind } from '../src/sim/bodies'
 import { habitabilityOf, modeOfState } from '../src/systems/habitability'
 import { LIFE_CAUSE, lifeDigest, openLife, type LifeSlot } from '../src/systems/life'
+import { isPlanetLifeSlot, lifeSlotKind, moonDrawSlot, rogueDrawSlot } from '../src/systems/moons'
 import { systemOfStar } from '../src/systems/seed'
 import type { PlanetSpec } from '../src/systems/types'
 import { SimHost } from '../src/worker/simHost'
@@ -22,7 +23,8 @@ import { noWindHooks } from './mass-ledger'
 
 const STEPS = 9000
 const SETTLE_STEPS = 300
-const SEED2_DIGEST_AT_9000 = '818b817a208a4236'
+const SEED2_DIGEST_AT_9000 = 'cf8b75a33ed65e0f'
+const SEED2_PLANET_DIGEST_AT_9000 = '818b817a208a4236'
 
 function regionWith(seed: number): Region {
   return new Region(seed, GAME_SIM)
@@ -255,7 +257,7 @@ function universe(strip: boolean, stripFrom?: SimHost): Settled {
 function liveEntries(host: SimHost): Map<string, LifeSlot> {
   const out = new Map<string, LifeSlot>()
   for (const [id, record] of host.region.component<SystemRecord>(SYSTEM_COMPONENT).entries()) {
-    for (const entry of record.life ?? []) {
+    for (const entry of [...(record.life ?? []), ...(record.moonLife ?? [])]) {
       out.set(`${id}:${entry.slot}`, entry)
     }
   }
@@ -266,6 +268,7 @@ describe('life in the default universe', () => {
   const base = universe(false)
 
   test('seed 2 at 9,000 steps holds worlds that have been habitable, and the digest is pinned', () => {
+    expect(planetLifeDigestOf(base.host.region)).toBe(SEED2_PLANET_DIGEST_AT_9000)
     expect(base.digest).toBe(SEED2_DIGEST_AT_9000)
     const entries = [...liveEntries(base.host).values()]
     expect(entries.length).toBeGreaterThan(20)
@@ -273,6 +276,26 @@ describe('life in the default universe', () => {
     expect(entries.every((entry) => entry.rung >= 0 && entry.rung <= 7)).toBe(true)
     expect(lifeRowsOf(lifeFrame(base.host.region))).toHaveLength(entries.length)
   }, 120_000)
+
+  test('every entry and event names its world by its life slot: a host\'s planets below 8, its moons 64 to 127, a rogue its own rogueDrawSlot(rogueIdx)', () => {
+    let moons = 0
+    for (const [, record] of base.host.region.component<SystemRecord>(SYSTEM_COMPONENT).entries()) {
+      if (record.rogueIdx !== NO_ROGUE) {
+        expect({ slots: (record.life ?? []).map((e) => e.slot), moons: record.moonLife }).toEqual({ slots: (record.life ?? []).map(() => rogueDrawSlot(record.rogueIdx)), moons: undefined })
+        continue
+      }
+      expect((record.life ?? []).every((e) => isPlanetLifeSlot(e.slot))).toBe(true)
+      for (const entry of record.moonLife ?? []) {
+        expect(entry.slot >= moonDrawSlot(0, 0) && entry.slot < rogueDrawSlot(0) && lifeSlotKind(entry.slot) === 'moon').toBe(true)
+        moons++
+      }
+    }
+    expect(moons).toBeGreaterThan(0)
+    for (const event of heard) {
+      const index = (event as { index: number }).index
+      expect(isPlanetLifeSlot(index) || index >= moonDrawSlot(0, 0)).toBe(true)
+    }
+  })
 
   test('microbes rose in that run, each event a climb or a fall with a body to point at', () => {
     const rose = heard.filter((event) => event.type === 'lifeRose')

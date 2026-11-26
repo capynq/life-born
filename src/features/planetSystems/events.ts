@@ -3,20 +3,23 @@ import type { Region } from '../../engine/region'
 import { Kind } from '../../sim/bodies'
 import { lifeTierOf, type ImpactTier } from '../../systems/bombardment'
 import { engulfX } from '../../systems/engulf'
-import { mergerReset } from '../../systems/life'
+import { mergerReset, MINDS_RUNG } from '../../systems/life'
+import { isPlanetLifeSlot } from '../../systems/moons'
 import type { PlanetSpec } from '../../systems/types'
 import { hostFacts, modeNow, stateNow } from '../life/facts'
 import { impactLife, mergerLife, traitsLife } from '../life/impact'
+import { mergedMoons } from '../life/moonRead'
+import { rogueAbsorbed } from '../life/rogueRead'
 import { touchLife } from '../life/stamp'
 import { isForming, neverFields } from './forming'
-import { active, captureHost, isRogue, ledgerOf, planetsOf, setRecord } from './record'
+import { active, captureHost, isRogue, ledgerOf, planetsOf, recordOf, setRecord } from './record'
 import { releaseAll } from './release'
 import { HOST_KINDS, NO_ROGUE, type HostState, type SystemRecord } from './types'
 import { birthFields } from './barren'
 
 /* The frame's life table is keyed by host id: a host that leaves the universe or hands its record to a remnant moves its rows at once. */
 function lifeMoves(region: Region, record: SystemRecord | undefined): void {
-  if ((record?.life?.length ?? 0) > 0) {
+  if ((record?.life?.length ?? 0) > 0 || (record?.moonLife?.length ?? 0) > 0) {
     touchLife(region)
   }
 }
@@ -39,10 +42,11 @@ export function noteStarStarMerger(
   lifeMoves(region, light.record)
   lifeMoves(region, heavy.record)
   const starRemnant = remnantId !== null && remnantKind === Kind.Star
-  movedTo(region, heavy, starRemnant && heavy.record !== undefined ? remnantId : -1, remnantKind)
-  movedTo(region, light, -1, -1)
+  const keeps = starRemnant && heavy.record !== undefined
+  movedTo(region, heavy, keeps ? remnantId : -1, remnantKind, !keeps)
+  movedTo(region, light, -1, -1, true)
   if (starRemnant && heavy.record !== undefined) {
-    const merged: SystemRecord = { ...heavy.record, rogueIdx: NO_ROGUE, ...mergedLife(region, heavy, remnantId) }
+    const merged: SystemRecord = { ...heavy.record, rogueIdx: NO_ROGUE, ...mergedLife(region, heavy, remnantId), ...mergedMoons(region, heavy.record, remnantId, heavy.x, heavy.y) }
     setRecord(region, remnantId, merged)
     mergerLife(region, remnantId, merged)
   }
@@ -69,10 +73,21 @@ function mergedLife(region: Region, heavy: HostState, remnantId: number): Partia
   return { life }
 }
 
-/* The civ light of a record follows its host (hostMoved): to the remnant that keeps it, or out of the universe. */
-function movedTo(region: Region, host: HostState, to: number, kind: number): void {
+/* The planet slots whose life carries minds, a bit each. */
+function mindsOf(record: SystemRecord): number {
+  let bits = 0
+  for (const entry of record.life ?? []) {
+    if (isPlanetLifeSlot(entry.slot) && entry.mode !== 0 && entry.rung >= MINDS_RUNG) {
+      bits |= 1 << entry.slot
+    }
+  }
+  return bits
+}
+
+/* The civ light of a record follows its host (hostMoved): to the remnant that keeps it, or out of the universe. A record that dies with its body (`dies`) takes its worlds with it unannounced, so the event names the ones that carried minds; one that stays on a body announces its own falls when life next reads it. */
+function movedTo(region: Region, host: HostState, to: number, kind: number, dies: boolean): void {
   if (host.record !== undefined) {
-    region.events.emit('hostMoved', { sysId: host.record.sysId, from: host.id, to, kind: to < 0 ? -1 : kind })
+    region.events.emit('hostMoved', { sysId: host.record.sysId, from: host.id, to, kind: to < 0 ? -1 : kind, minds: dies ? mindsOf(host.record) : 0 })
   }
 }
 
@@ -82,7 +97,8 @@ export function noteStarDeath(region: Region, host: HostState, remnantId: number
   }
   const { record } = host
   lifeMoves(region, record)
-  movedTo(region, host, remnantId, remnantKind)
+  const handedOn = remnantKind === Kind.WhiteDwarf || remnantKind === Kind.Star
+  movedTo(region, host, remnantId, remnantKind, !handedOn && region.bodies.indexOf(host.id) < 0)
   if (remnantKind !== Kind.WhiteDwarf) {
     const remnantMass = region.bodies.mass[region.bodies.indexOf(remnantId)]
     releaseAll(region, host, 'supernova', ROGUE.supernovaChance, null, { guard: remnantId, unbindMass: remnantMass })
@@ -101,6 +117,7 @@ export function noteRemnantExplosion(region: Region, host: HostState): void {
     return
   }
   lifeMoves(region, host.record)
+  movedTo(region, host, -1, -1, true)
   releaseAll(region, host, 'supernova', ROGUE.supernovaChance, null, { unbindMass: host.mass })
 }
 
@@ -110,6 +127,7 @@ export function noteAbsorption(region: Region, keep: number, victim: number): vo
   }
   const { bodies } = region
   if (isRogue(bodies, victim)) {
+    rogueAbsorbed(region, victim, recordOf(region, bodies.id[victim]))
     ledgerOf(region).rogueAbsorbed++
     region.events.emit('rogueAbsorbed', { rogueId: bodies.id[victim], byId: bodies.id[keep], x: bodies.x[victim], y: bodies.y[victim] })
     return
@@ -119,6 +137,7 @@ export function noteAbsorption(region: Region, keep: number, victim: number): vo
   }
   const host = captureHost(region, victim)
   lifeMoves(region, host.record)
+  movedTo(region, host, -1, -1, true)
   if (bodies.kind[keep] === Kind.BlackHole) {
     releaseAll(region, host, 'swallowed', ROGUE.swallowChance, null, { guard: bodies.id[keep] })
   } else {

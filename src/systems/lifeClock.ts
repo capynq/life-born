@@ -1,5 +1,5 @@
 import { LIFE } from '../config'
-import { YOUNG_AMPLITUDE, YOUNG_TAU, type HazardRow } from './bombardment'
+import { focusWeight, YOUNG_AMPLITUDE, YOUNG_TAU, type HazardRow } from './bombardment'
 import { formsAt } from './formation'
 import type { PlanetSpec } from './types'
 
@@ -24,6 +24,16 @@ export function lifeWorld(row: HazardRow, planet: PlanetSpec, bornAt: number, lo
     locked,
     flareFrom: bornAt + LIFE.flareAge,
   }
+}
+
+/* A moon takes its parent slot's 10 km clock: the focus weight of the parent's orbit and the parent's formation time, read from the parent spec, since the hazard row leaves giants out. It is tidally locked to its parent, not its star, so it has no flare wait. */
+export function moonWorld(seed: number, sysId: number, parent: PlanetSpec, bornAt: number): LifeWorld {
+  return { seed, sysId, a0: bornAt + formsAt(seed, sysId, parent), w: focusWeight(parent), locked: false, flareFrom: bornAt + LIFE.flareAge }
+}
+
+/* A rogue takes no hits out in interstellar space: weight 0, so its clock runs at the plain rate from any finite a0 before its spell. */
+export function rogueWorld(seed: number, sysId: number): LifeWorld {
+  return { seed, sysId, a0: 0, w: 0, locked: false, flareFrom: 0 }
 }
 
 interface Clock {

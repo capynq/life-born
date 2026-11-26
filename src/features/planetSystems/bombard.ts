@@ -4,6 +4,7 @@ import { BIN_S, foldBins, hazardRow, type BombardCursor, type ImpactTier } from 
 import type { PlanetSpec } from '../../systems/types'
 import { noteImpact, noteTraits } from './events'
 import { active, isLost, recordOf } from './record'
+import { settleShields, shieldsOf } from './shields'
 import { HOST_KINDS, type SystemRecord } from './types'
 
 const BIN_BUDGET = 40000
@@ -32,17 +33,28 @@ function advance(region: Region, hostId: number, record: SystemRecord, toBin: nu
   pass.hostId = hostId
   pass.record = record
   pass.toBin = toBin
-  const steps = row.planets.length === 0 ? 0 : foldBins(row, known ? (record.bornAt as number) : -Infinity, cursor, toBin, budget, record.showerBin ?? -1, record.never ?? 0, landed, null)
+  const shields = shieldsOf(record)
+  const steps = row.planets.length === 0 ? 0 : foldBins(row, known ? (record.bornAt as number) : -Infinity, cursor, toBin, budget, record.showerBin ?? -1, record.never ?? 0, landed, shields?.fold ?? null)
   if (row.planets.length === 0) {
     cursor.bin = Math.max(cursor.bin, toBin)
   }
   record.bin = cursor.bin
+  if (shields !== null) {
+    settleShields(record, shields, cursor.bin)
+  }
   const before = record.traits ?? 0
   if (cursor.traits !== before) {
     record.traits = cursor.traits
     noteTraits(region, hostId, record, before)
   }
   return steps
+}
+
+/* The hand's catch-up (powers design 2, step 2): one host's closed bins folded to now, as the 1 Hz pass folds them, so no pending bin can land after a power. */
+export function catchUp(region: Region, hostId: number, record: SystemRecord): void {
+  advance(region, hostId, record, Math.floor(region.time / BIN_S), BIN_BUDGET)
+  pass.region = undefined
+  pass.record = undefined
 }
 
 /* Impacts on rocky and icy worlds, read from the pure schedule one closed bin at a time (1 Hz). It never draws from the region's Rng and never touches a body, so the universe's state hashes stay put. */

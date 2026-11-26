@@ -194,17 +194,36 @@ function gained(w: CivWorld, civ: Civ, light: number): void {
   }
 }
 
+/* Losing a held seat's light (conflict, abandoning, its host's death) leaves the civ seatless; the world is not lost, so nothing waits for a return. */
 function lostFrom(w: CivWorld, civ: Civ, light: number): void {
   civ.lights--
   if (civ.capital === light) {
     markCapital(w, civ, richestOf(w, civ.id))
   }
+  if (civ.seatLight === light) {
+    civ.seatLight = -1
+    civ.seatSlot = -1
+  }
 }
 
-export function claimLight(w: CivWorld, civ: Civ, light: number, year: number): void {
+/* A seat move takes the capital with it, clearing the old light's flag (markCapital only sets one). */
+export function moveCapital(w: CivWorld, civ: Civ, light: number): void {
+  const old = civ.capital
+  if (old >= 0 && old !== light && w.lights.owner[old] === civ.id) {
+    w.lights.flags[w.lights.slotOf[old]] &= ~LIGHT_FLAG.capital
+  }
+  markCapital(w, civ, light)
+}
+
+/* Only an open light can be claimed (LB-121): a closed one's host has died, turned white dwarf or kept no planet. */
+export function claimLight(w: CivWorld, civ: Civ, light: number, year: number): boolean {
+  if (w.graph.open[light] !== 1) {
+    return false
+  }
   w.lights.add(light, civ.id, year, w.lightSeq++, w.graph.rich[light], STOCK_START, CIV.shareStart)
   gained(w, civ, light)
   refreshAround(w.lights, w.graph, light, linkable(w))
+  return true
 }
 
 export function loseLight(w: CivWorld, light: number): Civ | null {

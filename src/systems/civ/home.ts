@@ -1,14 +1,13 @@
-import { BRINK_CAUSE, CIV, END, SALT, STAGE, TP } from './config'
+import { CIV, SALT, STAGE, TP } from './config'
 import { contact } from './contact'
 import { between, expDraw } from './draws'
-import { brink, endCiv } from './ends'
 import { scheduleHomePattern, stopPattern } from './patternRun'
 import { sendVoyagers, startReplicating } from './probes'
 import { bank, enterStage, isHomeStage, raced, scheduleStage } from './progress'
 import { triggerTp } from './turns'
 import type { Birth, Civ, CivWorld } from './types'
 import { driftHome, reachOf } from './vars'
-import { claimLight, emit, isLive, moveLight, newCiv, scheduleDusk } from './world'
+import { claimLight, emit, moveLight, newCiv, scheduleDusk } from './world'
 
 /* The home arc (design 2.1): RISING, then SETTLED, WORLDWIDE and SPACEFARING as year-resolved keys, the filter 60 to 200 years into the industrial age and the leap at the end of the leap wait. No per-year ticks: between keys, cover and the variables are closed forms. */
 
@@ -69,7 +68,7 @@ export function homeFall(w: CivWorld, civ: Civ, year: number): void {
   emit(w, 'stage', civ.id, year, civ.stage)
 }
 
-/* Takes the home light, or meets its owner (the zoo case: born inside another civ's lights) and takes it over. */
+/* Takes the home light while it is open, or meets its owner (the zoo case: born inside another civ's lights) and takes it over. */
 function settleHome(w: CivWorld, civ: Civ, year: number): void {
   const owner = w.lights.owner[civ.home]
   if (owner < 0) {
@@ -114,18 +113,4 @@ export function startStarfaring(w: CivWorld, civ: Civ, year: number): void {
 
 export function startInward(w: CivWorld, civ: Civ, year: number): void {
   leaveHome(w, civ, STAGE.inward, year)
-}
-
-/* The home world died (lifeFell on the home slot). Before the leap this is the first physics ending; an inward civ reaches the brink; a starfaring civ meets a crisis. */
-export function homeLost(w: CivWorld, civ: Civ, year: number): void {
-  if (!isLive(civ)) {
-    return
-  }
-  if (isHomeStage(civ.stage)) {
-    endCiv(w, civ, year, END.worldLost, true)
-  } else if (civ.stage === STAGE.inward) {
-    brink(w, civ, year, BRINK_CAUSE.home)
-  } else {
-    triggerTp(w, civ, TP.crisis, year)
-  }
 }

@@ -1,18 +1,21 @@
 import { describe, expect, test } from 'bun:test'
 import { createHash } from 'node:crypto'
 import { civDigestOf } from '../src/features/civs'
-import { lifeDigestOf } from '../src/features/life'
+import { lifeDigestOf, planetLifeDigestOf } from '../src/features/life'
 import type { RemnantLedger } from '../src/features/remnantLimits'
 import type { Snapshot } from '../src/engine/snapshot'
 import { bodyStateHash } from '../src/sim/stateHash'
 import { SimHost } from '../src/worker/simHost'
+import { applyEachPower, digestsOf } from './helpers/handPowers'
 
 const SEED = 1
 const SAVE_STEP = 23_400
 const RESUME_STEP = 25_200
 const TIMEOUT = 300_000
-const LIFE_DIGEST = '3a6704f240f5b7ce'
+const LIFE_DIGEST = 'c36c873d89a32ce1'
+const PLANET_LIFE_DIGEST = '3a6704f240f5b7ce'
 const CIV_DIGEST = 'bcbc401d28a6e031'
+const HAND_DIGEST = 'fe3c874de21a19c1'
 
 interface Sticky {
   home: Record<number, number>
@@ -71,6 +74,7 @@ describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
     live.handle({ type: 'command', command: { type: 'bang' } })
     runTo(live, SAVE_STEP)
     const save = structuredClone(live.takeSave(0))
+    const forPowers = structuredClone(save)
 
     const atSave = stickySizes(save.snapshot.featureState)
     const escapedAtSave = (save.snapshot.featureState.remnantLimits as RemnantLedger).escaped
@@ -83,6 +87,7 @@ describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
     expect(expectedHash).toBe('c80c858cdc4c4a30')
     const expectedFeatures = featureDigest(live.region.featureState)
     const expectedLife = lifeDigestOf(live.region)
+    expect(planetLifeDigestOf(live.region)).toBe(PLANET_LIFE_DIGEST)
     expect(expectedLife).toBe(LIFE_DIGEST)
     const expectedCivs = civDigestOf(live.region)
     expect(expectedCivs).toBe(CIV_DIGEST)
@@ -95,5 +100,16 @@ describe('galaxy A resume is exact with sticky holes and escaped mass', () => {
     expect(featureDigest(resumed.region.featureState)).toBe(expectedFeatures)
     expect(lifeDigestOf(resumed.region)).toBe(expectedLife)
     expect(civDigestOf(resumed.region)).toBe(expectedCivs)
+
+    /* LB-8's hand on the same save: one comet, one shield and one climate step, a save after them, and its resume; the hand writes no body. */
+    const powered = galaxyHost({ snapshot: forPowers.snapshot, host: forPowers.host })
+    applyEachPower(powered)
+    const poweredSave = structuredClone(powered.takeSave(0))
+    runTo(powered, RESUME_STEP)
+    const expectedPowered = digestsOf(powered)
+    const again = galaxyHost({ snapshot: poweredSave.snapshot, host: poweredSave.host })
+    runTo(again, RESUME_STEP)
+    expect(digestsOf(again)).toEqual(expectedPowered)
+    expect({ bodies: expectedPowered.bodies, hand: expectedPowered.hand }).toEqual({ bodies: expectedHash, hand: HAND_DIGEST })
   }, TIMEOUT)
 })

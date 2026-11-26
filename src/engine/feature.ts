@@ -24,6 +24,8 @@ export interface Feature {
   forces?: ForceField[]
   interactions?: { a: number; b: number; handler: InteractionHandler }[]
   commands?: { [K in keyof CommandMap]?: CommandHandler<K> }
+  /* The command types the worker keys by world-year where a civ loop runs (else by step, as every other command). */
+  yearKeyed?: (keyof CommandMap)[]
   settings?: SettingDef[]
   init?(region: Region): void
 }

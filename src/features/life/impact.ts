@@ -4,6 +4,7 @@ import { LIFE_CAUSE, lifeImpact } from '../../systems/life'
 import type { PlanetSpec } from '../../systems/types'
 import type { SystemRecord } from '../planetSystems/types'
 import { hostFacts, type HostFacts } from './facts'
+import { readMoonsOf } from './moonRead'
 import { readHost } from './read'
 import { touchLife } from './stamp'
 
@@ -35,11 +36,11 @@ export function impactLife(region: Region, hostId: number, record: SystemRecord,
   }
 }
 
-function readNow(region: Region, hostId: number, record: SystemRecord, seen: number): void {
+function readNow(region: Region, hostId: number, record: SystemRecord, seen: number, seenClimate?: number): void {
   const host = region.bodies.indexOf(hostId)
   const facts = host < 0 || !lifeOn(region, record) ? undefined : hostFacts(region, host, record)
   if (facts !== undefined) {
-    readHost(region, facts, region.time, seen)
+    readHost(region, facts, region.time, seen, seenClimate)
   }
 }
 
@@ -48,7 +49,16 @@ export function traitsLife(region: Region, hostId: number, record: SystemRecord,
   readNow(region, hostId, record, before)
 }
 
-/* A star-star merger handed the heavy record to the merged star with every spell ended (mergerReset): its worlds are read now, so a world the merged star keeps habitable opens its new spell at the merger and not at the next read on the grid. */
+/* Your hand nudged the host's climate word from `before` (LB-8, powers design 2.3), its worlds already read at now under the old word: they are read again at the same time, so a spell the nudge opens or ends does so exactly at the nudge, and one it ends is blamed on your hand. */
+export function climateLife(region: Region, hostId: number, record: SystemRecord, before: number): void {
+  readNow(region, hostId, record, record.traits ?? 0, before)
+}
+
+/* A star-star merger handed the heavy record to the merged star with every spell ended (mergerReset, mergedMoons): its worlds and then its moons are read now, so a world the merged star keeps habitable opens its new spell at the merger and not at the next read on the grid. */
 export function mergerLife(region: Region, hostId: number, record: SystemRecord): void {
   readNow(region, hostId, record, record.traits ?? 0)
+  const host = region.bodies.indexOf(hostId)
+  if (host >= 0 && lifeOn(region, record)) {
+    readMoonsOf(region, host, record, region.time, undefined)
+  }
 }

@@ -63,6 +63,7 @@ export class Region {
 
   private readonly components = new Map<string, ComponentTable<unknown>>()
   private readonly commandHandlers = new Map<string, AnyCommandHandler>()
+  private readonly yearKeyedTypes = new Set<string>()
   private pending: StampedCommand[] = []
   accelDirty = true
   readonly blocks: BlockSettings | null
@@ -141,6 +142,9 @@ export class Region {
       }
       this.commandHandlers.set(type, handler as unknown as AnyCommandHandler)
     }
+    for (const type of feature.yearKeyed ?? []) {
+      this.yearKeyedTypes.add(type)
+    }
     this.settings.push(...(feature.settings ?? []))
     this.installed.push(feature.id)
     feature.init?.(this)
@@ -193,6 +197,11 @@ export class Region {
 
   hasCommand(type: string): boolean {
     return this.commandHandlers.has(type)
+  }
+
+  /* True for a command type a feature keys by world-year, while a civ loop runs to key it by. */
+  yearKeyed(type: string): boolean {
+    return this.civ !== null && this.yearKeyedTypes.has(type)
   }
 
   enqueue(command: Command): void {

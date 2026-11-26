@@ -4,6 +4,7 @@ import { CIV, STAGE, TP } from '../../systems/civ/config'
 import { homeWarning, hostLost } from '../../systems/civ/hooks'
 import { richness } from '../../systems/civ/graph'
 import type { CivWorld } from '../../systems/civ/types'
+import { seatOf } from '../../systems/civ/seat'
 import { isLive } from '../../systems/civ/world'
 import { specFor } from '../../systems/specMemo'
 import { GAME_MASS_PER_SUN } from '../../systems/star'
@@ -15,6 +16,7 @@ import { isLost } from '../planetSystems/record'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../planetSystems/types'
 import { foundLateMinds } from './backfill'
 import { linkNeighbours } from './graph'
+import { seatPass } from './seat'
 import { addLight, indexOfSys, listedOf } from './state'
 import { WARN_SECONDS, type CivState } from './types'
 
@@ -84,19 +86,20 @@ export function hostGone(state: CivState, w: CivWorld, j: number, year: number):
   state.host[j] = -1
 }
 
-/* A22: a home world whose habitable spell ends within 100 Myr on its host's pure light curve warns its civ once it is past the leap. */
+/* A22: a seat world (the birth world while unmoved) whose habitable spell ends within 100 Myr on its host's pure light curve warns its civ once it is past the leap. A seatless civ has no world to warn about. */
 function warnHomes(region: Region, state: CivState, w: CivWorld, year: number): void {
   const records = region.component<SystemRecord>(SYSTEM_COMPONENT)
   for (const id of w.live) {
     const civ = w.civs[id]
-    if (civ.slot < 0 || civ.tpCount < 2 || civ.tpState[TP.crisis] !== 0 || (civ.stage !== STAGE.starfaring && civ.stage !== STAGE.inward)) {
+    const seat = seatOf(civ)
+    if (seat.light < 0 || seat.slot < 0 || civ.tpCount < 2 || civ.tpState[TP.crisis] !== 0 || (civ.stage !== STAGE.starfaring && civ.stage !== STAGE.inward)) {
       continue
     }
-    const hostId = state.host[civ.home]
+    const hostId = state.host[seat.light]
     const index = hostId < 0 ? -1 : region.bodies.indexOf(hostId)
     const record = index < 0 ? undefined : records.get(hostId)
     const facts = record === undefined ? undefined : hostFacts(region, index, record)
-    const planet = facts?.spec.planets.find((p) => p.index === civ.slot)
+    const planet = facts?.spec.planets.find((p) => p.index === seat.slot)
     if (facts === undefined || planet === undefined || modeNow(stateNow(facts, planet)) === 0) {
       continue
     }
@@ -106,7 +109,7 @@ function warnHomes(region: Region, state: CivState, w: CivWorld, year: number): 
   }
 }
 
-/* Re-reads the lights from the bodies (design 2.5): every graph light's host, place and galaxy key; lights that closed (the host became a white dwarf, kept no planet, or left), lights that opened, and new lights in sysId order; then the neighbour lists and the home warnings. The model hears each change as the replay's open and close. Whether a star keeps a planet is read once per body (`keeps`). */
+/* Re-reads the lights from the bodies (design 2.5): every graph light's host, place and galaxy key; lights that closed (the host became a white dwarf, kept no planet, or left), lights that opened, and new lights in sysId order; then the neighbour lists, the returns and re-seats of civs that lost a world (seat.ts) and the home warnings. The model hears each change as the replay's open and close. Whether a star keeps a planet is read once per body (`keeps`). */
 export function refreshLights(region: Region, state: CivState, w: CivWorld, year: number): void {
   const { bodies } = region
   const records = region.component<SystemRecord>(SYSTEM_COMPONENT)
@@ -166,5 +169,6 @@ export function refreshLights(region: Region, state: CivState, w: CivWorld, year
   foundLateMinds(region, state, w, seen, year)
   state.linked = listedOf(state, g.n)
   linkNeighbours(g, state.linked, CIV.reach)
+  seatPass(region, state, w, year)
   warnHomes(region, state, w, year)
 }

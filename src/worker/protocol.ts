@@ -1,3 +1,5 @@
+import type { HandPreview } from '../features/hand/preview'
+import type { HandPower } from '../systems/hand'
 import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import type { Snapshot } from '../engine/snapshot'
@@ -82,6 +84,8 @@ export interface FrameData {
   civAsks: Float64Array
   civLights: Float64Array
   civShips: Float64Array
+  /* LB-8's hand (features/hand/frame.ts): the spent and last-answer header, then the shield, mark and climate rows. */
+  hand: Float64Array
   events: FeedRecord[]
 }
 
@@ -124,12 +128,14 @@ export type ToWorker =
   | { type: 'recycle'; frame: FrameData }
   | { type: 'save' }
   | { type: 'autosave'; ms: number }
+  | { type: 'handPreview'; seq: number; power: HandPower; hostId: number; sysId: number; slot: number; moon: number; arg?: number }
 
 export type FromWorker =
   | { type: 'ready'; seed: number; resumed: boolean; migrated: MigrationReport | null }
   | { type: 'frame'; frame: FrameData; events: SimEvent[]; stats: FrameStats }
   | { type: 'saved'; save: WorkerSave }
   | { type: 'resumeFailed'; reason: string }
+  | { type: 'handPreview'; preview: HandPreview }
 
 export function frameTransferables(frame: FrameData): ArrayBuffer[] {
   const views: ArrayBufferView[] = [
@@ -172,6 +178,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.civAsks,
     frame.civLights,
     frame.civShips,
+    frame.hand,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

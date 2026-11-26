@@ -2,7 +2,7 @@ import { CIV_ASK_COLUMNS, CIV_EPITAPH_COLUMNS, CIV_LIGHT_COLUMNS, CIV_ROW_COLUMN
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer } from '../app/civLayer'
 
-const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover'] as const
+const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt'] as const
 const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak'] as const
 const ASK_NAMES = ['civ', 'tp', 'cause', 'opened', 'deadline'] as const
 

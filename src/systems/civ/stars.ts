@@ -159,7 +159,7 @@ export function onLaunch(w: CivWorld, civ: Civ, index: number, year: number): vo
   pushKey(w, year + flight + CIV.settleDelay, KEY.settle, civ.id, source, target)
 }
 
-/* Arrival plus the settle delay: an unowned target settles and meets any foreign light in its reach; a foreign-owned target means contact, not a fight. */
+/* Arrival plus the settle delay: an open, unowned target settles and meets any foreign light in its reach; a foreign-owned target means contact, not a fight; one that closed in flight is lost to the ship. */
 export function onSettle(w: CivWorld, civ: Civ, target: number, year: number): void {
   if (w.inbound[target] === civ.id) {
     w.inbound[target] = -1
@@ -175,7 +175,9 @@ export function onSettle(w: CivWorld, civ: Civ, target: number, year: number): v
     }
     return
   }
-  claimLight(w, civ, target, year)
+  if (!claimLight(w, civ, target, year)) {
+    return
+  }
   emit(w, 'settle', civ.id, year, target)
   const g = w.graph
   for (let e = g.nStart[target]; e < g.nStart[target + 1]; e++) {

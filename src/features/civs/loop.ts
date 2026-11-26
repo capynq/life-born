@@ -92,7 +92,6 @@ export function createCivLoop(region: Region): CivLoop {
       }
     },
     asking: () => (civWorldOf(region)?.asks.length ?? 0) > 0,
-    keyed: (type: string) => type === 'civWatch' || type === 'civChoice',
   }
   loops.set(region, loop)
   return loop

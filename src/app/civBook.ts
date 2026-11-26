@@ -20,6 +20,12 @@ export interface CivInfo {
   patternStart: number
   /* The lit share of the home world now (the frame's civRows column 18): it carries the stage's climb and the dents of famine, plague, war and a fall. */
   cover: number
+  /* The seat world's host and slot (the birth world while unmoved, -1 while seatless), and a lost world's host, slot and the year it was lost (-1 for none, the year -1 once resettled). */
+  seatHost: number
+  seatSlot: number
+  lostHost: number
+  lostSlot: number
+  lostAt: number
 }
 
 /* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config) and its peak lights. */
@@ -159,7 +165,7 @@ export class CivBook {
       seen.add(id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, cover: 0 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
@@ -176,6 +182,11 @@ export class CivBook {
       info.pattern = rows[o + 13]
       info.patternStart = rows[o + 14]
       info.cover = rows[o + 18]
+      info.seatHost = rows[o + 19]
+      info.seatSlot = rows[o + 20]
+      info.lostHost = rows[o + 21]
+      info.lostSlot = rows[o + 22]
+      info.lostAt = rows[o + 23]
       if (info.homeHost >= 0 && info.slot >= 0) {
         this.homeOf.set(id, { host: info.homeHost, slot: info.slot })
       }

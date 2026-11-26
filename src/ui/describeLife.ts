@@ -7,6 +7,8 @@ export interface LifeState {
   rung: number
   since: number
   endedAt: number
+  /* Why the last spell ended (LIFE_CAUSE), when the row says. */
+  cause?: number
 }
 
 export interface LifeLoss {
@@ -36,6 +38,7 @@ const CAUSE_TEXT: Readonly<Record<number, string>> = {
   [LIFE_CAUSE.star]: 'ITS STAR CHANGED',
   [LIFE_CAUSE.impact]: 'AN IMPACT',
   [LIFE_CAUSE.merger]: 'A STAR MERGER',
+  [LIFE_CAUSE.hand]: 'YOUR HAND',
 }
 
 export function lifeWord(rung: number): string {
@@ -92,7 +95,12 @@ export function lifeCardLines(state: LifeState | undefined, loss: LifeLoss | und
   if (state === undefined) {
     return {}
   }
-  return { step: state.mode === 0 ? '' : 'NO LIFE YET', span: spanText(state, epochNow) }
+  return { step: state.mode !== 0 ? 'NO LIFE YET' : endedByHand(state) ? 'NO LONGER HABITABLE · YOUR HAND' : '', span: spanText(state, epochNow) }
+}
+
+/* A lifeless spell your climate nudge ended (LB-8). */
+function endedByHand(state: LifeState): boolean {
+  return state.endedAt >= 0 && state.cause === LIFE_CAUSE.hand
 }
 
 function spanText(state: LifeState, epochNow: number): string {

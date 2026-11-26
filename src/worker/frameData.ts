@@ -1,3 +1,4 @@
+import { handFrame } from '../features/hand/frame'
 import { BINARY_COMPONENT, pairFrameOf } from '../features/binaries'
 import { bangEpoch } from '../features/bang'
 import { COSMOS_ID, cosmosState } from '../features/cosmos'
@@ -123,6 +124,7 @@ export function allocateFrame(capacity: number): FrameData {
     civAsks: new Float64Array(0),
     civLights: new Float64Array(0),
     civShips: new Float64Array(0),
+    hand: new Float64Array(0),
     ...allocateArrays(capacity),
   }
 }
@@ -150,6 +152,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
   frame.galaxies = galaxyFrame(region)
   frame.lifeRows = lifeFrame(region)
   Object.assign(frame, civFrame(region))
+  frame.hand = handFrame(region)
   if (region.hasComponent(BINARY_COMPONENT)) {
     for (let i = 0; i < n; i++) {
       const pair = pairFrameOf(region, bodies.id[i])

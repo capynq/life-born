@@ -38,7 +38,7 @@ export function candidatesOf(seed: number, sysId: number): number {
   return mask
 }
 
-/* What the life tick and the back-fill both read of one host, built the way the page and the replay recorder build it: the pair display from the pair record, the aged light from the host's age and giant flag, the forming bits, and the impact traits. */
+/* What the life tick and the back-fill both read of one host, built the way the page and the replay recorder build it: the pair display from the pair record, the aged light from the host's age and giant flag, the forming bits, the impact traits and the hand's climate word (LB-8, 0 until a nudge). */
 export interface HostFacts {
   /* The clock these facts were read on (region.time); age and light are as of then. */
   at: number
@@ -55,14 +55,21 @@ export interface HostFacts {
   light: StarLight
   forming: number
   traits: number
+  climate: number
   born: number
 }
 
 export function hostFacts(region: Region, index: number, record: SystemRecord, traits: number = record.traits ?? 0): HostFacts | undefined {
   const candidateBits = candidatesOf(region.seed, record.sysId)
-  if (candidateBits === 0) {
-    return undefined
-  }
+  return candidateBits === 0 ? undefined : factsOf(region, index, record, traits, candidateBits)
+}
+
+/* The same facts for a host whose moons are read, whether or not any of its planets could carry life. */
+export function moonHostFacts(region: Region, index: number, record: SystemRecord): HostFacts {
+  return factsOf(region, index, record, record.traits ?? 0, candidatesOf(region.seed, record.sysId))
+}
+
+function factsOf(region: Region, index: number, record: SystemRecord, traits: number, candidateBits: number): HostFacts {
   const { bodies } = region
   const id = bodies.id[index]
   const frame = pairFrameOf(region, id)
@@ -84,6 +91,7 @@ export function hostFacts(region: Region, index: number, record: SystemRecord, t
     light: habitabilityLight(aged.mass, aged.pair),
     forming: formingBits(region, record),
     traits,
+    climate: record.hand?.climate ?? 0,
     born: record.bornAt ?? (kind === Kind.WhiteDwarf ? LONG_BORN : region.time - bodies.age[index]),
   }
 }
@@ -92,25 +100,32 @@ export const isCandidate = (facts: HostFacts, planet: PlanetSpec): boolean => ((
 
 /* The slot as the page reads it now: null when it is not there. */
 export function stateNow(facts: HostFacts, planet: PlanetSpec): PlanetState | null {
-  return slotStateOf(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, facts.traits, 0)
+  return slotStateOf(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, facts.traits, facts.climate)
 }
 
 export const modeNow = (state: PlanetState | null): SlotMode => (state === null ? 0 : modeOfState(state))
 
-/* The slot's mode now under other impact traits. */
-export const modeWith = (facts: HostFacts, planet: PlanetSpec, traits: number): SlotMode => slotMode(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, traits, 0)
+/* The slot's mode now under other impact traits and climate word. */
+export const modeWith = (facts: HostFacts, planet: PlanetSpec, traits: number, climate: number = facts.climate): SlotMode => slotMode(planet, facts.light, facts.record.mask, facts.record.cut, facts.forming, facts.pair, traits, climate)
 
 export function worldOf(facts: HostFacts, planet: PlanetSpec, state: PlanetState | null): LifeWorld {
   return lifeWorld(hazardRow(facts.seed, facts.record.sysId), planet, facts.born, state !== null && isLocked(state))
 }
 
-/* What the slot would carry at host age `ageSeconds`, on the host's present mass and pair and the same record, forming bits and traits (a giant only past STELLAR.giantFrom of the living star's life): the pure light curve. */
+/* What the slot would carry at host age `ageSeconds`, on the host's present mass and pair and the same record, forming bits, traits and climate (a giant only past STELLAR.giantFrom of the living star's life): the pure light curve. */
 export function modeAtAge(facts: HostFacts, planet: PlanetSpec, ageSeconds: number): SlotMode {
+  const { record } = facts
+  return slotMode(planet, lightAtAge(facts, ageSeconds), record.mask, record.cut, facts.forming, facts.pair, facts.traits, facts.climate)
+}
+
+/* The host's light at age `ageSeconds` on its present mass and pair (a giant only past STELLAR.giantFrom of the living star's life). */
+export function lightAtAge(facts: HostFacts, ageSeconds: number): StarLight {
   const dwarf = facts.kind === Kind.WhiteDwarf
   const span = lifetimeOfMass(turningMassOf(facts.mass, facts.pair))
   const aged = ageHost(facts.mass, facts.pair, { ageSeconds, kind: facts.kind, giant: !dwarf && ageSeconds >= STELLAR.giantFrom * span })
-  const { record } = facts
-  return slotMode(planet, habitabilityLight(aged.mass, aged.pair), record.mask, record.cut, facts.forming, facts.pair, facts.traits, 0)
+  return habitabilityLight(aged.mass, aged.pair)
 }
 
-export const modeAtTime = (facts: HostFacts, planet: PlanetSpec, time: number): SlotMode => modeAtAge(facts, planet, Math.max(0, facts.age - (facts.at - time)))
+export const ageAtTime = (facts: HostFacts, time: number): number => Math.max(0, facts.age - (facts.at - time))
+
+export const modeAtTime = (facts: HostFacts, planet: PlanetSpec, time: number): SlotMode => modeAtAge(facts, planet, ageAtTime(facts, time))

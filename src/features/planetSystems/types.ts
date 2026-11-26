@@ -2,12 +2,13 @@ import { Kind } from '../../sim/bodies'
 import type { ImpactTier } from '../../systems/bombardment'
 import type { LifeSlot } from '../../systems/life'
 
-/* A system record changed host (LB-9): `to` is the body that holds it now (a white dwarf, or the star a merger left) and `kind` that body's kind, or -1 for both when the record left the universe with its host. */
+/* A system record changed host (LB-9): `to` is the body that holds it now (a white dwarf, or the star a merger left) and `kind` that body's kind, or -1 for both when the record left the universe with its host. `minds` has a bit per planet slot whose life carried minds when the record died with its body (LB-121): no fall is announced for those worlds, so the civs hear their loss through this. It is 0 when the record lives on. */
 export interface HostMoved {
   sysId: number
   from: number
   to: number
   kind: number
+  minds: number
 }
 
 export type StripCause = 'pass' | 'supernova' | 'merger' | 'swallowed'
@@ -52,8 +53,23 @@ export interface SystemRecord {
   showerBin?: number
   /* Life (LB-7): one entry per planet slot that has ever been habitable, in slot order; absent on a record that predates life, which the first life tick back-fills. See systems/life.ts. */
   life?: LifeSlot[]
-  /* The time the entries of `life` are credited to: the last read of this host's worlds, on the tick's grid or by a hook. */
+  /* The time the entries of `life` are credited to: the last read of this host's worlds, on the tick's grid or by a hook. On a rogue's own record, `life` holds the rogue's one entry (slot rogueDrawSlot(rogueIdx)) and `lifeAt` its last read. */
   lifeAt?: number
+  /* Moon life (LB-8 P2c): one entry per moon that has ever been habitable, slot moonDrawSlot(parent, moon), in slot order; absent until a moon's first spell opens. */
+  moonLife?: LifeSlot[]
+  /* The time the entries of `moonLife` are credited to, kept apart from `lifeAt` so moon reads never move the planets'. */
+  moonAt?: number
+  /* LB-8's hand on this record's worlds, absent until the first power lands on one (see HandRecord). */
+  hand?: HandRecord
+}
+
+/* What the player's hand left on a record (powers design 3), an immutable value replaced on every write and dropped once it holds nothing. `climate`: one signed nibble per trait slot, the climate steps (bombardment.ts climateStep). `comet`: bit s, slot s's oceans came from your comet; bit 8 + s, its organics were given; bit 16 + s, its air came back by your comet. `struck`: the `hit` word your last comet reset wrote, so a card says "your comet struck" while it is still the system's last large hit (-1 for none). `shields`: rows [slot, fromBin, untilBin, blocked, spared], at most one live per slot. `marks`: rows [slot, moon, bin, kind], kind 0 a crater and 1 a cloud scar, oldest first. */
+export interface HandRecord {
+  climate: number
+  comet: number
+  struck: number
+  shields: readonly (readonly number[])[]
+  marks: readonly (readonly number[])[]
 }
 
 export interface ReleaseOptions {

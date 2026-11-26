@@ -11,6 +11,8 @@ import { CIVS_ID } from './types'
 export { civDigestOf } from './digest'
 export { civFrame, CIV_ASK_COLUMNS, CIV_EPITAPH_COLUMNS, CIV_FLAG, CIV_LIGHT_COLUMNS, CIV_MARK, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS, SHIP_KIND, type CivTables } from './frame'
 export { anchoredState, ownsLoop } from './loop'
+export { hearNow } from './pass'
+export { seatCandidate, seatForLoss } from './seat'
 export { civStateOf, civWorldOf } from './state'
 export { CIVS_ID, REFRESH_STEPS, type CivState } from './types'
 
@@ -19,6 +21,7 @@ export const civsFeature: Feature = defineFeature({
   id: CIVS_ID,
   dependsOn: ['planetSystems', 'life', 'galaxyRecords'],
   systems: [civPass],
+  yearKeyed: ['civWatch', 'civChoice'],
   commands: {
     civWatch(region: Region, command: { type: 'civWatch'; sysId: number; slot: number; on: boolean }): void {
       const w = civWorldOf(region)

@@ -72,6 +72,13 @@ export interface Civ {
   replicating: number
   probeMarks: number
   probeFlight: number
+  /* The seat world (P2a, design 2026-11-26-powers 2.4), absent until the civ first loses one: a graph light and a planet slot, the light -1 while seatless. */
+  seatLight?: number
+  seatSlot?: number
+  /* A lost world waiting for its civ to return; lostAt -1 after the return. */
+  lostLight?: number
+  lostSlot?: number
+  lostAt?: number
 }
 
 /* A founding waiting for its key: kind 0 minds (home light and slot), kind 1 breakaway (parent, capital and the cluster). */
@@ -111,6 +118,8 @@ export type CivEventKind =
   | 'probeLaunch'
   | 'probeMark'
   | 'probeFade'
+  | 'seat'
+  | 'resettle'
 
 export type CivSink = (kind: CivEventKind, civ: number, year: number, a: number, b: number) => void
 

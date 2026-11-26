@@ -2,11 +2,13 @@ import { describe, expect, test } from 'bun:test'
 import { serialize } from 'node:v8'
 import { civDigestOf } from '../src/features/civs'
 import { lifeDigestOf } from '../src/features/life'
+import type { SystemRecord } from '../src/features/planetSystems'
 import { bodyStateHash, fullStateHash } from '../src/sim/stateHash'
 import type { ResumeState, WorkerSave } from '../src/worker/protocol'
 import { SimHost, startTickLoop } from '../src/worker/simHost'
 import { configUniverseDefaults, optionsFromSearch } from '../src/save/boot'
 import type { UniverseOptions } from '../src/save/format'
+import { applyEachPower, digestsOf } from './helpers/handPowers'
 
 const SEED = 2
 const SAVE_STEP = 3000
@@ -15,6 +17,8 @@ const FULL_STEP = 9000
 const LIFE_SAVE_STEP = 6000
 const LIFE_END_STEP = 9000
 const CIV_DIGEST = '71d15b844d6b0ea8'
+const HAND_END_STEP = 7200
+const HAND_DIGEST = '625b23a42851cb60'
 const TIMEOUT = 120_000
 
 function bangedHost(): SimHost {
@@ -74,13 +78,15 @@ describe('resume is exact', () => {
     expect(bodyStateHash(resumed.region.bodies)).toBe(expected)
   }, TIMEOUT)
 
-  test('a save at step 6,000 carries the life entries, and the resumed run ends with the same life digest', () => {
+  test('a save at step 6,000 carries the life entries, open moon spells among them, and the resumed run ends with the same life digest', () => {
     const straight = bangedHost()
     runTo(straight, LIFE_SAVE_STEP)
     const live = bangedHost()
     runTo(live, LIFE_SAVE_STEP)
     const save = structuredClone(live.takeSave(0))
     const atSave = lifeDigestOf(live.region)
+    const moonSpells = (save.snapshot.components.planetSystems as [number, SystemRecord][]).flatMap(([, record]) => record.moonLife ?? []).filter((entry) => entry.mode !== 0)
+    expect(moonSpells.length).toBeGreaterThan(0)
     runTo(straight, LIFE_END_STEP)
     const expected = lifeDigestOf(straight.region)
     expect(expected).not.toBe(atSave)
@@ -92,6 +98,19 @@ describe('resume is exact', () => {
     expect(lifeDigestOf(resumed.region)).toBe(expected)
     expect(civDigestOf(resumed.region)).toBe(civDigestOf(straight.region))
     expect(civDigestOf(straight.region)).toBe(CIV_DIGEST)
+  }, TIMEOUT)
+
+  test('a save at step 6,000 taken after one comet, one shield and one climate step resumes to the same bodies, life, civs and hand (LB-8), and the hand digest is pinned', () => {
+    const live = bangedHost()
+    runTo(live, LIFE_SAVE_STEP)
+    applyEachPower(live)
+    const save = structuredClone(live.takeSave(0))
+    runTo(live, HAND_END_STEP)
+    const expected = digestsOf(live)
+    const resumed = resumeFrom(save)
+    runTo(resumed, HAND_END_STEP)
+    expect(digestsOf(resumed)).toEqual(expected)
+    expect(expected.hand).toBe(HAND_DIGEST)
   }, TIMEOUT)
 
   test('every saved column comes back exactly, the metal, rot, rotAge and progenitor columns included', () => {

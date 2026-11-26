@@ -14,8 +14,6 @@ export interface CivLoop {
   runTo(year: number): void
   /* Called by Region.startEpoch inside the step that begins the epoch; the first state a tick may read is the one that step leaves. */
   anchor(steps: number): void
-  /* True for the command types the worker keys by year instead of by step. */
-  keyed?(type: string): boolean
   /* The hold (LB-9, SimHost only): runs like runTo but stops after the first year that opens an ask, so the host can slow down there. Pacing only: any mix of runHeld and runTo gives the same keys in the same order. */
   runHeld?(year: number): void
   /* True while an ask is open. */

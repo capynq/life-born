@@ -3,7 +3,10 @@ import { gunzipSync } from 'node:zlib'
 import { deserialize, serialize } from 'node:v8'
 import { readFileSync } from 'node:fs'
 import { civDigestOf, civStateOf, civWorldOf } from '../src/features/civs'
-import { lifeDigestOf, lifeFrame, lifeRowsOf } from '../src/features/life'
+import { lifeDigestOf, lifeFrame, lifeRowsOf, planetLifeDigestOf } from '../src/features/life'
+import { LIFE_STRIDE } from '../src/features/life/types'
+import { moonTopRung } from '../src/systems/moons'
+import type { Region } from '../src/engine/region'
 import { STAGE } from '../src/systems/civ/config'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
 import { HOST_KINDS } from '../src/features/planetSystems/types'
@@ -20,7 +23,8 @@ const FIXTURE = new URL('./fixtures/save-f4c5694.v8.gz', import.meta.url).pathna
 const SECOND_FIXTURE = new URL('./fixtures/save-0d09c47.v8.gz', import.meta.url).pathname
 const FIXTURE_STEPS = 1000
 const LIFE_STEPS = 600
-const FIXTURE_LIFE_DIGEST = '8549b8afae0e7ba3'
+const FIXTURE_LIFE_DIGEST = '99b7c4c39cf0872f'
+const FIXTURE_PLANET_LIFE_DIGEST = '8549b8afae0e7ba3'
 const MINDS_FIXTURE = new URL('./fixtures/save-d8c5077.minds.v8.gz', import.meta.url).pathname
 const MINDS_STEPS = 300
 const FIXTURE_CIV_DIGEST = '3f53819538281e41'
@@ -51,6 +55,22 @@ function stepsOf(host: SimHost, count: number): void {
   }
 }
 
+/* An old save has no moon or rogue life; once loaded, every moon and rogue spell starts fresh (no earlier than one stride before the load), and none passes its cap. Returns the moon and rogue entries. */
+function freshWorlds(record: SaveRecord, region: Region, loadedAt: number): number {
+  const saved = record.snapshot.components.planetSystems as [number, SystemRecord][] | undefined
+  expect((saved ?? []).every(([, r]) => r.moonLife === undefined && (r.rogueIdx === 255 || r.life === undefined))).toBe(true)
+  let count = 0
+  for (const [, r] of region.component<SystemRecord>(SYSTEM_COMPONENT).entries()) {
+    const worlds = r.rogueIdx === 255 ? (r.moonLife ?? []) : (r.life ?? [])
+    for (const entry of worlds) {
+      expect(entry.since).toBeGreaterThanOrEqual(loadedAt - LIFE_STRIDE)
+      expect(entry.rung).toBeLessThanOrEqual(moonTopRung(entry.mode === 0 ? 2 : entry.mode))
+      count++
+    }
+  }
+  return count
+}
+
 describe('an old save made by base f4c5694', () => {
   test('the committed fixture loads the way the page does and steps 1000 steps', () => {
     const record = loadFixture()
@@ -61,9 +81,11 @@ describe('an old save made by base f4c5694', () => {
       return
     }
     const start = opened.host.region.steps
+    const loadedAt = opened.host.region.time
     stepsOf(opened.host, FIXTURE_STEPS)
     expect(opened.host.region.steps - start).toBe(FIXTURE_STEPS)
     expect(opened.host.region.bodies.count).toBeGreaterThan(0)
+    freshWorlds(record, opened.host.region, loadedAt)
   }, TIMEOUT)
 
   test('the tolerant path gives the same universe as the strict path while the fingerprint matches', () => {
@@ -94,13 +116,17 @@ describe('an old save made by base f4c5694', () => {
 })
 
 describe('life on an old save that has none', () => {
+  const fresh: number[] = []
+
   function backfilled(): SimHost {
     const record = loadSecondFixture()
     const opened = openSimHost({ seed: record.seed, threads: 0, resume: { snapshot: record.snapshot, host: record.host, tolerant: isOlderUniverse(record) } })
     if (!opened.ok) {
       throw new Error('the fixture was refused')
     }
+    const loadedAt = opened.host.region.time
     stepsOf(opened.host, LIFE_STEPS)
+    fresh.push(freshWorlds(record, opened.host.region, loadedAt))
     return opened.host
   }
 
@@ -117,7 +143,9 @@ describe('life on an old save that has none', () => {
     expect(rows.some((row) => row.mode === 1)).toBe(true)
     expect(rows.some((row) => row.mode === 2)).toBe(true)
     expect(lifeDigestOf(first.region)).toBe(lifeDigestOf(second.region))
+    expect(planetLifeDigestOf(first.region)).toBe(FIXTURE_PLANET_LIFE_DIGEST)
     expect(lifeDigestOf(first.region)).toBe(FIXTURE_LIFE_DIGEST)
+    expect(fresh[0]).toBeGreaterThan(0)
     const civs = civWorldOf(first.region)
     expect(civs).not.toBeNull()
     expect(civs!.civs).toHaveLength(0)
@@ -136,7 +164,9 @@ describe('civs on an old save that has none', () => {
     if (!result.ok) {
       throw new Error('the minds fixture was refused')
     }
+    const loadedAt = result.host.region.time
     stepsOf(result.host, MINDS_STEPS)
+    expect(freshWorlds(record, result.host.region, loadedAt)).toBeGreaterThan(0)
     return result.host
   }
 

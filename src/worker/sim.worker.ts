@@ -15,6 +15,12 @@ function post(message: FromWorker): void {
   scope.postMessage(message, transfer)
 }
 
+function reply(message: FromWorker | null): void {
+  if (message !== null) {
+    post(message)
+  }
+}
+
 function start(init: Extract<ToWorker, { type: 'init' }>): void {
   const opened = openSimHost({
     seed: init.seed,
@@ -32,7 +38,7 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
   const created = opened.host
   host = created
   for (const message of buffered.splice(0)) {
-    created.handle(message)
+    reply(created.handle(message))
   }
   post({ type: 'ready', seed: init.seed, resumed: init.resume !== undefined, migrated: created.migrated })
   startTickLoop(
@@ -55,7 +61,7 @@ scope.onmessage = (event: MessageEvent<ToWorker>): void => {
     return
   }
   if (host) {
-    host.handle(message)
+    reply(host.handle(message))
   } else {
     buffered.push(message)
   }

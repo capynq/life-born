@@ -1,6 +1,7 @@
 import { WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
+import { handPreview } from '../features/hand/preview'
 import { markMetalsSince, METALS_ID } from '../features/metals'
 import type { Feature } from '../engine/feature'
 import { Region } from '../engine/region'
@@ -15,7 +16,7 @@ import { toFeedRecords } from './feed'
 import { allocateArrays, allocateFrame, fillFrame, nextPowerOfTwo } from './frameData'
 import { COMMAND_LOG_KEEP, clampSpeed, PaceEase } from './pace'
 import { Smoother } from './smoother'
-import type { FrameData, FrameStats, ResumeState, ToWorker, WorkerSave, WorldParams } from './protocol'
+import type { FrameData, FrameStats, FromWorker, ResumeState, ToWorker, WorkerSave, WorldParams } from './protocol'
 
 export { createGameRegion, type GameRegionOptions } from './gameRegion'
 export { Smoother } from './smoother'
@@ -34,6 +35,8 @@ export interface SimHostOptions {
   autosaveMs?: number
   /* A test seam, installed before a resume restores: never reachable from the worker's init message. */
   extraFeatures?: Feature[]
+  /* A test seam: feature ids left out of the game region (the hand's no-power identity). */
+  disable?: string[]
 }
 
 export type OpenedHost = { ok: true; host: SimHost } | { ok: false; reason: string }
@@ -107,6 +110,7 @@ export class SimHost {
       threads: options.threads ?? 0,
       spin: options.spin,
       fate: options.fate,
+      disable: options.disable,
     })
     for (const feature of options.extraFeatures ?? []) {
       this.region.install(feature)
@@ -192,37 +196,43 @@ export class SimHost {
     return (this.region.solver as AutoGravity).pooledEvaluations
   }
 
-  handle(message: ToWorker): void {
+  /* Applies a message; a query (the hand's preview) gets its answer back, to post at once. */
+  handle(message: ToWorker): FromWorker | null {
     switch (message.type) {
       case 'command':
         this.enqueue(message.command)
-        return
+        return null
+      case 'handPreview': {
+        const rate = clampSpeed(this.speed) * this.paceScaleNow
+        const target = { hostId: message.hostId, sysId: message.sysId, slot: message.slot, moon: message.moon }
+        return { type: 'handPreview', preview: handPreview(this.region, message.seq, message.power, target, message.arg ?? 0, rate) }
+      }
       case 'setPace':
         this.pace.retarget(message.scale)
         this.player = message.player === true
-        return
+        return null
       case 'setSpeed':
         this.speed = clampSpeed(message.speed)
-        return
+        return null
       case 'recycle':
         if (this.pool.length < FRAME_POOL_LIMIT) {
           this.pool.push(message.frame)
         }
-        return
+        return null
       case 'save':
         this.saveRequested = true
-        return
+        return null
       case 'autosave':
         this.autosaveMs = Math.max(0, message.ms)
-        return
+        return null
       case 'init':
-        return
+        return null
     }
   }
 
   private enqueue(command: Command): void {
     const { civ } = this.region
-    if (civ !== null && civ.keyed?.(command.type) === true) {
+    if (civ !== null && this.region.yearKeyed(command.type)) {
       this.region.enqueueAt(command, civ.year())
     } else {
       this.region.enqueue(command)

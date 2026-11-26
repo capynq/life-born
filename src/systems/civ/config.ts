@@ -68,6 +68,11 @@ export const CIV = {
   /* A22 crisis triggers: a lost light holding this share of the civ, the home warning horizon */
   crisisShare: 0.2,
   crisisWarnMyr: 100,
+  /* H14 to H16 (powers design 2.4): a lost seat world costs P x seatLossP and K x seatLossK; a lost world is safe to return to returnCalm game-s after its system's last large hit and returnDelayMyr after the loss */
+  seatLossP: 0.7,
+  seatLossK: 0.8,
+  returnCalm: 36,
+  returnDelayMyr: 10,
   /* A23 drifts per Myr (tGap 0.0006 from the C2 replay, was 0.0005: breakaways 10 to 25 by 90 min): K toward kTarget - kSize x log2(lights / 8) at kRate; T up tShort x short share and tGap x log2(lights / 8) (core-versus-edge gaps, design 2.2; a C1 gap fill), down tFall; P relaxes to mean stock / cap over pRelaxMyr */
   kTarget: 0.8,
   kRate: 0.001,

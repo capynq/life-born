@@ -1,4 +1,5 @@
 import { lifeRowsOf, type LifeRow } from '../features/life/frame'
+import { isPlanetLifeSlot } from '../systems/moons'
 import type { LifeLoss } from '../ui/describeLife'
 
 export const LIFE_INGEST_MS = 250
@@ -14,10 +15,14 @@ export interface LifeTally {
 
 const keyOf = (hostId: number, slot: number): number => hostId * SLOTS + slot
 
-/* The sim's life table as the page reads it: one row per world that has ever been habitable, keyed by its host's body id and its planet index. A world's rung (0 for none) is read from the row; the sim does not keep that a world once had life after it lost it, so the loss is learned from the lifeFell events the page hears, for as long as the page is open. */
+/* A planet's key; -1 (no key) for a moon's or a rogue's slot, which would land on another host's planet. */
+const planetKeyOf = (hostId: number, slot: number): number => (isPlanetLifeSlot(slot) ? keyOf(hostId, slot) : -1)
+
+/* The sim's life table as the page reads it: one row per world that has ever been habitable, keyed by its host's body id and its planet index. A world's rung (0 for none) is read from the row; the sim does not keep that a world once had life after it lost it, so the loss is learned from the lifeFell events the page hears, for as long as the page is open. Moon and rogue rows (a life slot of 8 or more, LB-8 P2c) are kept apart, in `aliveWorlds`: a moon row shares its parent's host id, so no planet reader (rowOf, rungOf, lossOf, aliveRows, tally) ever sees one. */
 export class LifeBook {
   private rows = new Map<number, LifeRow>()
   private alive: LifeRow[] = []
+  private worlds: LifeRow[] = []
   private readonly losses = new Map<number, LifeLoss>()
   private nextAt = Number.NEGATIVE_INFINITY
   private stamp = 0
@@ -29,6 +34,11 @@ export class LifeBook {
 
   get aliveRows(): readonly LifeRow[] {
     return this.alive
+  }
+
+  /* The moons and rogues with life, by their own life slot (systems/moons.ts: lifeSlotKind). */
+  get aliveWorlds(): readonly LifeRow[] {
+    return this.worlds
   }
 
   /* The next observe reads at once: an event has just said something the rows may not show yet. */
@@ -50,7 +60,14 @@ export class LifeBook {
     const before = this.rows
     const rows = new Map<number, LifeRow>()
     const alive: LifeRow[] = []
+    const worlds: LifeRow[] = []
     for (const row of list) {
+      if (!isPlanetLifeSlot(row.slot)) {
+        if (row.rung >= 1) {
+          worlds.push(row)
+        }
+        continue
+      }
       const key = keyOf(row.hostId, row.slot)
       rows.set(key, row)
       if (row.rung >= 1) {
@@ -62,28 +79,33 @@ export class LifeBook {
     }
     this.rows = rows
     this.alive = alive
+    this.worlds = worlds
     this.stamp++
   }
 
   rowOf(hostId: number, slot: number): LifeRow | undefined {
-    return this.rows.get(keyOf(hostId, slot))
+    return this.rows.get(planetKeyOf(hostId, slot))
   }
 
   /* The rung a world's life stands on; 0 for none, or for a world the sim has no row for. */
   rungOf(hostId: number, slot: number): number {
-    return this.rows.get(keyOf(hostId, slot))?.rung ?? 0
+    return this.rows.get(planetKeyOf(hostId, slot))?.rung ?? 0
   }
 
   lossOf(hostId: number, slot: number): LifeLoss | undefined {
-    return this.losses.get(keyOf(hostId, slot))
+    return this.losses.get(planetKeyOf(hostId, slot))
   }
 
   noteLoss(hostId: number, slot: number, loss: LifeLoss): void {
-    this.losses.set(keyOf(hostId, slot), loss)
+    if (isPlanetLifeSlot(slot)) {
+      this.losses.set(keyOf(hostId, slot), loss)
+    }
   }
 
   noteRise(hostId: number, slot: number): void {
-    this.losses.delete(keyOf(hostId, slot))
+    if (isPlanetLifeSlot(slot)) {
+      this.losses.delete(keyOf(hostId, slot))
+    }
   }
 
   /* The worlds with surface life, the worlds with life under ice (outside the habitable zone, so counted apart) and the minds on either, around the hosts in `members` (a galaxy's body ids; null for every host). A world with surface life counts only while the page's own habitability reading still lists its slot (`slotsOf`, the same reading behind the HABITABLE count it sits next to): the sim reads a host every few game-seconds, so a row can still show a spell that the page's reading has already ended, and the surface count can then never exceed the habitable count. */

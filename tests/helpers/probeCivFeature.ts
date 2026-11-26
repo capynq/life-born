@@ -53,6 +53,7 @@ export function probeCivFeature(options: ProbeOptions = {}): Feature {
   const trace = options.trace ?? ((): void => {})
   return defineFeature({
     id: PROBE_ID,
+    yearKeyed: ['probeChoice'],
     systems: [
       {
         id: 'probe-record',
@@ -105,7 +106,6 @@ export function probeCivFeature(options: ProbeOptions = {}): Feature {
             trace('tick', y)
           })
         },
-        keyed: (type: string) => type === 'probeChoice',
       }
       region.civ = loop
       probeState(region)

@@ -73,7 +73,12 @@ function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
     )
     return {
       send(message) {
-        host.handle(message)
+        const answer = host.handle(message)
+        if (answer !== null) {
+          queueMicrotask(() => {
+            onMessage(answer)
+          })
+        }
       },
       dispose() {
         loop.stop()

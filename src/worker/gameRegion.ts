@@ -10,6 +10,7 @@ import type { Feature } from '../engine/feature'
 import { haloFeature } from '../features/halos'
 import { galaxyRecordsFeature } from '../features/galaxyRecords'
 import { civsFeature } from '../features/civs'
+import { handFeature } from '../features/hand'
 import { lifeFeature } from '../features/life'
 import { pressureFeature } from '../features/pressure'
 import { discStarFormationFeature, starFormationFeature } from '../features/starFormation'
@@ -64,6 +65,9 @@ export function createGameRegion(seed: number, options: GameRegionOptions = {}):
     }
     if (!off.has(planetSystemsFeature.id) && !off.has(lifeFeature.id) && !off.has(galaxyRecordsFeature.id)) {
       features.push(civsFeature)
+    }
+    if (!off.has(planetSystemsFeature.id) && !off.has(lifeFeature.id)) {
+      features.push(handFeature)
     }
   }
   features.push(binariesFeature)

@@ -1,6 +1,6 @@
 import type { LifeCause } from '../../systems/life'
 
-/* A world's step on the ladder: `from` and `to` are rungs (a tick may climb several at once), `mode` is the ladder it was on (1 surface, 2 under ice) when it rose or fell, `cause` why it fell. */
+/* A world's step on the ladder: `from` and `to` are rungs (a tick may climb several at once), `mode` is the ladder it was on (1 surface, 2 under ice) when it rose or fell, `cause` why it fell. `index` is the world's life slot: a planet index below 8, a moon's 64 + 8 x slot + moon (`hostId` its parent's host), a rogue's 128 + its origin slot (`hostId` the rogue itself, `sysId` its origin's); systems/moons.ts reads it (lifeSlotKind, isPlanetLifeSlot). */
 export interface LifeStep {
   sysId: number
   hostId: number

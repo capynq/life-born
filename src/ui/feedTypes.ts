@@ -91,6 +91,8 @@ export interface FeedWorld {
   galaxyBornAt?(uid: number): number | undefined
   designation(starId: number): string
   planetName(starId: number, index: number): string
+  /* A world by its life slot (systems/moons.ts): a planet's, a moon's or a rogue's own name; `hostId` is a rogue's own body id for a rogue. */
+  worldName?(hostId: number, sysId: number, slot: number): string
   haloName(uid: number): string | undefined
   galaxyNameOfBody(id: number): string | undefined
 }

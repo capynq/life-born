@@ -5,6 +5,7 @@ import { createWorld } from '../../systems/civ'
 import type { CivWorld } from '../../systems/civ/types'
 import { queueFound } from '../../systems/civ/hooks'
 import { MINDS_RUNG } from '../../systems/life'
+import { isPlanetLifeSlot } from '../../systems/moons'
 import { bangEpoch } from '../bang'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../planetSystems/types'
 import { emptyGraph } from './graph'
@@ -46,7 +47,7 @@ export function backfillCivs(region: Region, state: CivState): void {
       state.lifeWait.push(record.sysId)
     }
     for (const entry of record?.life ?? []) {
-      if (record === undefined || entry.mode === 0 || entry.rung < MINDS_RUNG) {
+      if (record === undefined || entry.mode === 0 || entry.rung < MINDS_RUNG || !isPlanetLifeSlot(entry.slot)) {
         continue
       }
       let light = indexOfSys(region, state, record.sysId)
@@ -78,7 +79,7 @@ export function foundLateMinds(region: Region, state: CivState, w: CivWorld, see
     }
     for (const entry of record.life) {
       const key = `${sysId}:${entry.slot}`
-      if (entry.mode === 0 || entry.rung < MINDS_RUNG || state.runs[key] !== undefined) {
+      if (entry.mode === 0 || entry.rung < MINDS_RUNG || !isPlanetLifeSlot(entry.slot) || state.runs[key] !== undefined) {
         continue
       }
       let light = indexOfSys(region, state, sysId)

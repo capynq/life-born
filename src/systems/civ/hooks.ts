@@ -1,6 +1,6 @@
 import { CIV, KEY, TP } from './config'
 import { contact } from './contact'
-import { homeLost } from './home'
+import { claimedBy, homeLost, type Seat } from './seat'
 import { triggerTp } from './turns'
 import type { Birth, Civ, CivWorld } from './types'
 import { birthPrio, emit, isLive, loseLight, moveLight, pushKey } from './world'
@@ -14,8 +14,11 @@ export interface MindsBirth {
   ice: boolean
 }
 
-/* lifeRose to minds: the founding key at `year`; same-year foundings get ids in (kind, sysId, slot) order. */
+/* lifeRose to minds: the founding key at `year`; same-year foundings get ids in (kind, sysId, slot) order. A world a live civ was born on, sits on or waits to return to founds no second civ (powers design 2.4). */
 export function queueFound(w: CivWorld, minds: MindsBirth, year: number): void {
+  if (claimedBy(w, minds.light, minds.slot) >= 0) {
+    return
+  }
   const birth: Birth = { kind: 0, home: minds.light, slot: minds.slot, run: minds.run, ice: minds.ice ? 1 : 0, parent: -1, cluster: [] }
   w.births.push(birth)
   pushKey(w, year, KEY.found, -1, w.births.length - 1, 0, birthPrio(0, w.graph.sys[minds.light], minds.slot))
@@ -92,9 +95,9 @@ export function hostLost(w: CivWorld, light: number, dwarf: boolean, year: numbe
   emit(w, 'abandon', civ.id, year, light)
 }
 
-/* lifeFell on a civ's home slot. */
-export function homeWorldLost(w: CivWorld, civId: number, year: number): void {
-  homeLost(w, w.civs[civId], year)
+/* lifeFell on a civ's seat world, or its host gone with it (`gone`): `seat` is the sim's seat candidate among the civ's other lights, null for none (the C2 replay has no colony life). */
+export function homeWorldLost(w: CivWorld, civId: number, year: number, seat: Seat | null = null, gone = false): void {
+  homeLost(w, w.civs[civId], year, seat, gone)
 }
 
 /* The home's habitable end is crisisWarnMyr or less ahead. */

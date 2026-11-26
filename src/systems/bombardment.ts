@@ -94,7 +94,7 @@ export interface ShieldFold {
 const ROW_CAP = 8192
 const rows = new Map<number, HazardRow>()
 
-function focusWeight(planet: PlanetSpec): number {
+export function focusWeight(planet: PlanetSpec): number {
   const orbitAU = planet.x * AU_PER_X
   return Math.min(FOCUS_MAX, Math.max(FOCUS_MIN, Math.sqrt(1 / orbitAU)))
 }

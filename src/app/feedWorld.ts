@@ -3,6 +3,8 @@ import { nearImage } from '../render/period'
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook } from '../names/book'
 import { isPresent, systemOfStar } from '../systems'
+import { lifeSlotKind, moonOfLifeSlot, rogueIdxOfLifeSlot } from '../systems/moons'
+import { rogueTitleOf } from '../ui/describeStar'
 import { findHostStar, type FeedWorld } from '../ui/feedPolicy'
 import type { HabitabilityCache } from '../render/planetOverlay'
 import { indexOfId } from '../ui/selection'
@@ -48,6 +50,17 @@ export function createFeedWorld(d: FeedWorldDeps): FeedWorld {
     galaxyNameOfBody: (id) => galaxies.galaxyNameOfBody(id),
     designation: (starId) => names.baseOfBody(starId) ?? systemOfStar(seed, starId).designation,
     planetName: (starId, index) => lookup.systemAround(starId).planets[index]?.name ?? '',
+    worldName: (hostId, sysId, slot) => {
+      const kind = lifeSlotKind(slot)
+      if (kind === 'rogue') {
+        return rogueTitleOf(world.designation(sysId), rogueIdxOfLifeSlot(slot))
+      }
+      if (kind === 'moon') {
+        const at = moonOfLifeSlot(slot)
+        return lookup.systemAround(hostId).planets.find((planet) => planet.index === at.slot)?.moons[at.moon]?.name ?? ''
+      }
+      return world.planetName(hostId, slot)
+    },
   }
   return world
 }

@@ -4,7 +4,7 @@ import { lightOfLum, planetStateFor } from './classify'
 import { AU_PER_X, FROZEN_K, T_EQ_K } from './constants'
 import { isGiant } from './formation'
 import { modeOfState, type SlotMode } from './habitability'
-import { ladderOf, type RungSpec } from './life'
+import { ladderOf, nextRung, PLANET_LIFE_SLOTS, type RungSpec } from './life'
 import { slotStatus } from './lost'
 import { pairKeepsPlanet, type PairDisplay } from './pairDisplay'
 import { starSystemSeed } from './seed'
@@ -72,6 +72,24 @@ export function moonDrawSlot(slot: number, moon: number): number {
 export function rogueDrawSlot(rogueIdx: number): number {
   return ROGUE_DRAW_BASE + rogueIdx
 }
+
+/* What a life entry's or a life event's slot names: a planet below PLANET_LIFE_SLOTS, a moon from moonDrawSlot, a rogue from rogueDrawSlot. */
+export type LifeSlotKind = 'planet' | 'moon' | 'rogue'
+
+export function lifeSlotKind(slot: number): LifeSlotKind {
+  return slot >= ROGUE_DRAW_BASE ? 'rogue' : slot >= MOON_DRAW_BASE ? 'moon' : 'planet'
+}
+
+/* The one planet test for a life entry or a life event: a planet's slot, never a moon's or a rogue's. Civilisations rise on planets only, so the civ hooks read nothing else. */
+export const isPlanetLifeSlot = (slot: number): boolean => slot >= 0 && slot < PLANET_LIFE_SLOTS
+
+/* The parent slot and the moon index of a moon's life slot. */
+export function moonOfLifeSlot(slot: number): { slot: number; moon: number } {
+  const key = slot - MOON_DRAW_BASE
+  return { slot: Math.floor(key / KEY_MOONS), moon: key % KEY_MOONS }
+}
+
+export const rogueIdxOfLifeSlot = (slot: number): number => slot - ROGUE_DRAW_BASE
 
 /* The tidal power law, Mp^2.5 R^5 e^2 a^-7.5, normalised to 1 for a Europa of a Jupiter at the median moon spacing. */
 export function tidalHeat(parentMass: number, moon: Pick<MoonSpec, 'radiusEarth' | 'e' | 'xm'>): number {
@@ -229,7 +247,7 @@ const CAPPED_LADDERS: Record<1 | 2, readonly RungSpec[]> = {
   2: ladderOf(2).filter((step) => step.rung <= MOONS.iceTop),
 }
 
-/* No minds on moons or rogues in this build: their ladders are the planets' rungs, passes and floors, stopping at land on a surface and at many-celled life under ice. */
+/* No minds on moons or rogues in this build: their ladders are the planets' rungs, passes and floors, stopping at land on a surface and at many-celled life under ice. The sim passes this top to stepLadder and stalled, so the cap holds, not only shows. */
 export function moonTopRung(mode: SlotMode): number {
   return mode === 1 ? MOONS.surfaceTop : mode === 2 ? MOONS.iceTop : 0
 }
@@ -239,5 +257,5 @@ export function moonLadderOf(mode: SlotMode): readonly RungSpec[] {
 }
 
 export function nextMoonRung(mode: SlotMode, rung: number): RungSpec | undefined {
-  return moonLadderOf(mode).find((candidate) => candidate.rung > rung)
+  return nextRung(mode, rung, moonTopRung(mode))
 }

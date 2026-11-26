@@ -11,6 +11,18 @@ import { refreshLights } from './refresh'
 import { civWorldOf } from './state'
 import { CIV_PASS_ID, CIV_PASS_ORDER, REFRESH_STEPS } from './types'
 
+/* What the step has told the civs so far, fed to the model now at `year` instead of at the step's end (design 2.4): the hand's comet lands between steps, and its fall must reach the civ at the command's year. Inert where the civs feature does not own the loop. */
+export function hearNow(region: Region, year: number): void {
+  if (!ownsLoop(region)) {
+    return
+  }
+  const state = anchoredState(region)
+  const w = civWorldOf(region)
+  if (state.origin >= 0 && w !== null && !w.halted) {
+    applyHeard(region, state, w, year)
+  }
+}
+
 /* The civ pass, last in `post` (design 3.1): at the landing year of the step, the step's happenings (minds, home falls, hosts that moved, galaxy mergers), a light refresh every REFRESH_STEPS steps, then the model's step pass (relabels, the light tier, the civ tier). At the step that ends the universe every live civ ends. Inert when another civ loop owns the region. */
 export const civPass: System = {
   id: CIV_PASS_ID,

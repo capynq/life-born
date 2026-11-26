@@ -1,18 +1,21 @@
 import { LIFE, STELLAR } from '../config'
 import { Kind } from '../sim/bodies'
 import { hash32 } from '../sim/rng'
+import { TRAIT_SLOTS } from './bombardment'
 import { ageHost, habitabilityLight, slotMode, type SlotMode } from './habitability'
 import { clockBetween, clockSolve, type LifeWorld } from './lifeClock'
 import { turningMassOf, type PairDisplay } from './pairDisplay'
 import { lifetimeOfMass } from './star'
 import type { PlanetSpec, PlanetState } from './types'
 
-export { clockBetween, clockSolve, lifeWorld, type LifeWorld } from './lifeClock'
+export { clockBetween, clockSolve, lifeWorld, moonWorld, rogueWorld, type LifeWorld } from './lifeClock'
 
 /* The pure core of life (LB-7, design 2026-11-24-life.md). A slot's life is one small entry on its star's record: where it stands on the ladder, how much effective habitable time it has banked toward the next rung, and the counters that salt its draws. Nothing here keeps state, reads a clock or draws an Rng, so a tick, a replay and a resume give the same answer. */
-export const LIFE_CAUSE = { none: 0, star: 1, impact: 2, merger: 3 } as const
+export const LIFE_CAUSE = { none: 0, star: 1, impact: 2, merger: 3, hand: 4 } as const
 export type LifeCause = (typeof LIFE_CAUSE)[keyof typeof LIFE_CAUSE]
 export const MINDS_RUNG = 7
+/* A life entry's slot below this is a planet's, one of the trait slots; a moon's is 64 + 8 x slot + moon and a rogue's 128 + its origin slot (systems/moons.ts: isPlanetLifeSlot). */
+export const PLANET_LIFE_SLOTS = TRAIT_SLOTS
 
 export interface LifeSlot {
   slot: number
@@ -43,6 +46,12 @@ export interface LifeRecord {
   sysId: number
   life?: readonly LifeSlot[] | undefined
   lifeAt?: number | undefined
+  /* The record's key (its host's or its rogue's body id), which breaks ties: a rogue's record shares its origin's sysId. */
+  key?: number | undefined
+  /* A rogue planet's own record: its `life` is the rogue's one entry, never a planet's. */
+  rogue?: boolean | undefined
+  moonLife?: readonly LifeSlot[] | undefined
+  moonAt?: number | undefined
 }
 
 export type LifeKey = Pick<LifeWorld, 'seed' | 'sysId'>
@@ -72,9 +81,10 @@ export function ladderOf(mode: SlotMode): readonly RungSpec[] {
   return mode === 2 ? LIFE.ice : LIFE.surface
 }
 
-/* The rung above `rung` on the ladder of `mode`; the under-ice ladder skips 2, 3 and 6. */
-export function nextRung(mode: SlotMode, rung: number): RungSpec | undefined {
-  return ladderOf(mode).find((candidate) => candidate.rung > rung)
+/* The rung above `rung` on the ladder of `mode`, up to `top`; the under-ice ladder skips 2, 3 and 6. A moon or a rogue passes its cap (moonTopRung), so its ladder ends below minds. */
+export function nextRung(mode: SlotMode, rung: number, top: number = MINDS_RUNG): RungSpec | undefined {
+  const step = ladderOf(mode).find((candidate) => candidate.rung > rung)
+  return step !== undefined && step.rung <= top ? step : undefined
 }
 
 const drawKey = (entry: LifeSlot, rung: number): number => rung | (entry.tries << 3)
@@ -114,8 +124,8 @@ export function shiftMode(entry: LifeSlot, mode: SlotMode, time: number, cause: 
   return { ...entry, mode, since: time, rung: Math.min(entry.rung, 1), banked: 0, tries: entry.tries + 1 }
 }
 
-/* Advances one entry from `from` to `to` (times on the caller's clock): banks the effective seconds and raises every rung whose need is met, carrying the remainder, so one long step and many short ones agree. A rung whose pass failed stalls the world. A locked surface world banks nothing past rung 1 before its flare wait ends. Minds arrive at the later of when they are earned and the floor, and a world waiting there keeps its banked time. */
-export function stepLadder(entry: LifeSlot, world: LifeWorld, from: number, to: number): LifeSlot {
+/* Advances one entry from `from` to `to` (times on the caller's clock): banks the effective seconds and raises every rung whose need is met, carrying the remainder, so one long step and many short ones agree. It climbs no higher than `top`. A rung whose pass failed stalls the world. A locked surface world banks nothing past rung 1 before its flare wait ends. Minds arrive at the later of when they are earned and the floor, and a world waiting there keeps its banked time. */
+export function stepLadder(entry: LifeSlot, world: LifeWorld, from: number, to: number, top: number = MINDS_RUNG): LifeSlot {
   if (entry.mode === 0 || to <= from) {
     return entry
   }
@@ -125,7 +135,7 @@ export function stepLadder(entry: LifeSlot, world: LifeWorld, from: number, to: 
   let banked = entry.banked
   let at = Math.max(from, entry.since)
   for (;;) {
-    const step = nextRung(entry.mode, rung)
+    const step = nextRung(entry.mode, rung, top)
     if (step === undefined || !passesRung(world, entry, step)) {
       break
     }
@@ -148,9 +158,9 @@ function settle(earned: number, rung: number, floorAt: number): number {
   return rung === MINDS_RUNG ? Math.max(earned, floorAt) : earned
 }
 
-/* Whether the world is stalled: its next rung's pass draw failed, so it climbs no further until a lethal setback or a nudge re-rolls it. */
-export function stalled(entry: LifeSlot, world: LifeKey): boolean {
-  const step = nextRung(entry.mode, entry.rung)
+/* Whether the world is stalled: its next rung's pass draw failed, so it climbs no further until a lethal setback or a nudge re-rolls it. A world at its `top` is not stalled. */
+export function stalled(entry: LifeSlot, world: LifeKey, top: number = MINDS_RUNG): boolean {
+  const step = nextRung(entry.mode, entry.rung, top)
   return entry.mode !== 0 && step !== undefined && !passesRung(world, entry, step)
 }
 
@@ -236,18 +246,48 @@ function fold(hash: number, bytes: Uint8Array): number {
   return h >>> 0
 }
 
-/* The life digest the resume and golden tests pin: FNV over every record's life and the time it is credited to (`lifeAt`), sorted by sysId then slot. Records that predate life (no `life`) are skipped; an empty list counts. The body hash cannot see life, so a resume that dropped it would otherwise pass. */
-export function lifeDigest(records: Iterable<LifeRecord>): string {
-  const rows = [...records].filter((record) => record.life !== undefined).sort((a, b) => a.sysId - b.sysId)
+const bySlot = (a: LifeSlot, b: LifeSlot): number => a.slot - b.slot
+
+function pushEntries(numbers: number[], at: number | undefined, entries: readonly LifeSlot[]): void {
+  numbers.push(at ?? -1, entries.length)
+  for (const e of [...entries].sort(bySlot)) {
+    numbers.push(e.slot, e.mode, e.since, e.run, e.rung, e.banked, e.tries, e.nudges, e.endedAt, e.cause)
+  }
+}
+
+/* The planets' fold: every host record's planet entries (`life` holds only planets: the generator makes at most 8, so every slot is below PLANET_LIFE_SLOTS) and the time they are credited to (`lifeAt`), sorted by sysId then slot. Records that predate life (no `life`) and rogue records are skipped; an empty list counts. */
+function planetNumbers(records: readonly LifeRecord[]): number[] {
+  const rows = records.filter((record) => record.life !== undefined && record.rogue !== true).sort((a, b) => a.sysId - b.sysId)
   const numbers: number[] = [rows.length]
   for (const record of rows) {
-    const entries = [...(record.life ?? [])].sort((a, b) => a.slot - b.slot)
-    numbers.push(record.sysId, record.lifeAt ?? -1, entries.length)
-    for (const e of entries) {
-      numbers.push(e.slot, e.mode, e.since, e.run, e.rung, e.banked, e.tries, e.nudges, e.endedAt, e.cause)
-    }
+    numbers.push(record.sysId)
+    pushEntries(numbers, record.lifeAt, record.life ?? [])
   }
+  return numbers
+}
+
+function digestOf(numbers: readonly number[]): string {
   const array = Float64Array.from(numbers)
   const bytes = new Uint8Array(array.buffer)
   return DIGEST_LANES.map((seed) => fold(seed, bytes).toString(16).padStart(8, '0')).join('')
+}
+
+/* The planet-only life digest: the planets' fold alone, which moon and rogue life cannot move. */
+export function planetLifeDigest(records: Iterable<LifeRecord>): string {
+  return digestOf(planetNumbers([...records]))
+}
+
+/* The life digest the resume and golden tests pin: the planets' fold, then, when any exist, every host's moon entries (`moonLife`, credited to `moonAt`) and every rogue's entry (credited to its `lifeAt`), sorted by sysId then record key. With no moon or rogue life it equals the planet-only digest. The body hash cannot see life, so a resume that dropped it would otherwise pass. */
+export function lifeDigest(records: Iterable<LifeRecord>): string {
+  const all = [...records]
+  const numbers = planetNumbers(all)
+  const worlds = all.filter((record) => record.moonLife !== undefined || (record.rogue === true && record.life !== undefined)).sort((a, b) => a.sysId - b.sysId || (a.key ?? -1) - (b.key ?? -1))
+  if (worlds.length > 0) {
+    numbers.push(worlds.length)
+    for (const record of worlds) {
+      numbers.push(record.sysId, record.key ?? -1, record.rogue === true ? 1 : 0)
+      pushEntries(numbers, record.rogue === true ? record.lifeAt : record.moonAt, (record.rogue === true ? record.life : record.moonLife) ?? [])
+    }
+  }
+  return digestOf(numbers)
 }
