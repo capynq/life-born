@@ -2,14 +2,14 @@
 id: LB-114
 title: Seam and cap leftovers from the body-cap review
 kind: bug
-status: doing
+status: done
 priority: P2
 size: M
 area: [sim, collisions]
 depends: []
-owner: claude
+owner:
 created: 2026-11-25
-done:
+done: 2026-11-26 47dca6e
 ---
 ## Why
 
@@ -34,3 +34,4 @@ Each item fixed with a test, in one body re-pin listed old to new; or dropped he
   - The changeTime item is proven and fixed: after mergerReset the next read saw the merged star's age-0 light curve at both ends, so a habitable world reopened at that read (up to 12 s late). The merged star is now read at the merger (mergerLife, the traitsLife pattern). Test: life-sim (the new spell starts at the merger, lifeAt moves to it).
   - Pins: only the LONG seed 2 golden moves (1,200 sim-s: hash 5cff55f355f27477 -> 8bceec0e178c1752, life 6e7cc45fe1b7a01b -> 86e1b2a4eb533d98). An instrumented run shows why: by 1,200 s seed 2 puts back 3 dropped star pairs and one of them merges (t = 987 s), the old prefilter's miss; no seam, deposit or body-room path fires. Seeds 1 and 3 run bit-identical to base to 120 game-min. SIM_FINGERPRINT, the other goldens and the life and civ digests do not move, and RULES_VERSION stays 12 (no component, column or state key changes; the dropped pairs live in a WeakMap outside the saved state).
 
+- 2026-11-26 Speed (speedLock, base b6e179c, noise pair): every window +1 to +3% (seed 2 +7.8% at 30 min from 7% more bodies on its own trajectory, +0.6% per body); prefilter re-judging +0.03 ms/step (1.5 to 2.3% of a step), strip grid +0.01.
