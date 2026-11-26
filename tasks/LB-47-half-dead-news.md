@@ -2,12 +2,12 @@
 id: LB-47
 title: News for a galaxy in decline never fires
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [story, feed]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

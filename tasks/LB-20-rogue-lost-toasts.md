@@ -2,12 +2,12 @@
 id: LB-20
 title: Rogue, lost and dispersed toasts have no click-through
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [ui, feed]
 depends: [LB-1]
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

@@ -2,12 +2,12 @@
 id: LB-38
 title: Confirm the Big Rip fade and crunch tint in a browser
 kind: task
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [render, endings]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

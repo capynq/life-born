@@ -2,12 +2,12 @@
 id: LB-16
 title: One owner for the follow flag and the camera pose
 kind: task
-status: backlog
+status: doing
 priority: P2
 size: M
 area: [camera, code-health]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

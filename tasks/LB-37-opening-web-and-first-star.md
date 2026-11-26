@@ -2,12 +2,12 @@
 id: LB-37
 title: Opening: check the web threads and first-star glow in a browser
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [opening, render]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

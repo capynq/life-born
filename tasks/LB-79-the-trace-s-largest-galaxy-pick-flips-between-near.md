@@ -2,12 +2,12 @@
 id: LB-79
 title: The trace's largest-galaxy pick flips between near-tied galaxies
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [tooling]
 depends: []
-owner:
+owner: claude
 created: 2026-11-22
 done:
 ---

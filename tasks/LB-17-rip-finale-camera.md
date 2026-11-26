@@ -2,12 +2,12 @@
 id: LB-17
 title: Big Rip finale: keep the torn galaxy in view
 kind: task
-status: backlog
+status: doing
 priority: P2
 size: M
 area: [camera, endings]
 depends: [LB-16]
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

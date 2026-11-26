@@ -2,12 +2,12 @@
 id: LB-18
 title: Mid-flight redirect switches the ridden body too late
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [camera]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---

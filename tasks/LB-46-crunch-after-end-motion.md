@@ -2,12 +2,12 @@
 id: LB-46
 title: Crunch: the view still moves after the end
 kind: bug
-status: backlog
+status: doing
 priority: P3
 size: S
 area: [endings, render]
 depends: []
-owner:
+owner: claude
 created: 2026-11-21
 done:
 ---
