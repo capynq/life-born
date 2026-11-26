@@ -15,6 +15,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
   - **Round 2 answers.** The capital-move and return rules apply to every lost homeworld, natural losses included. A climate step never ends or switches a living world's spell (refused; the comet is the hard verb). A comet reset's depth depends on the world, exactly, with no dice: the preview says which (for example a big wet world keeps microbes, a small or dry one is sterilised). Life under an ice shell is out of a comet's reach.
   - **Moons and rogue planets get full comet effects now** (owner, 2026-11-26): "Full effects now", chosen over cosmetic marks. Moons (and rogues) gain a water, air and life model as part of the powers build, which touches life tuning.
   - **No minds on moons or rogues in this build** (owner, recommended option). Their life climbs to complex life and stops below minds, so civilisations stay on planets and the minds tuning holds. Moon minds can come later as their own task.
+  - **Any world can be first** (owner, recommended option). If life appears first on a moon or a rogue planet, it takes the "First life" beat under its own name.
 
 ## 2026-11-25
 
