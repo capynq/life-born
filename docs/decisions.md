@@ -11,6 +11,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
   - **Sparks** (placeholder word, replaces the "Seed" currency): Story firsts plus milestones of saved worlds and civs, each once; saving itself earns nothing; never lost.
   - **The shield preview names the scheduled impacts** it would turn away.
   - **Climate nudge:** permanent, both ways, at most two steps each way.
+  - **Round 2 answers.** The capital-move and return rules apply to every lost homeworld, natural losses included. A climate step never ends or switches a living world's spell (refused; the comet is the hard verb). A comet reset's depth depends on the world, exactly, with no dice: the preview says which (for example a big wet world keeps microbes, a small or dry one is sterilised). Life under an ice shell is out of a comet's reach.
 
 ## 2026-11-25
 
