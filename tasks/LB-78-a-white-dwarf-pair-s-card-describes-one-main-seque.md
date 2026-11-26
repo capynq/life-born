@@ -2,12 +2,12 @@
 id: LB-78
 title: A white dwarf pair's card describes one main-sequence star
 kind: bug
-status: doing
+status: backlog
 priority: P2
 size: S
 area: [ui]
 depends: []
-owner: claude
+owner:
 created: 2026-11-22
 done:
 ---
@@ -21,3 +21,5 @@ A binary whose first star has died reads "Binary · A 0.83 M☉ + B 0.18 M☉ ·
 
 ## Notes
 - 2026-11-22 swarm audit: CARD-2+VL03-2 in LB-87.
+- 2026-11-26 (bugs26): Mostly done already: the STAGE row reads "A WHITE DWARF, B MAIN SEQUENCE" (LB-87), and the time-left and TURNS rows are computed from B's mass for a wdStar or accreting pair (`primaryMassOf`, `turningMassOf`). What was left was that they did not say so; they now end "· STAR B" (`tagLivingStar`, tests/star-card-lines.test.ts). METALS is left as is: both stars formed from one cloud, so the row is true of both. A's own cooling time and spin are not done: they need the time A died, which no frame column carries (`pairStage`, `pairMassA`, `pairMassB`, `pairSep` only), so that part needs the sim.
+- 2026-11-26 Page part done (8f5585c): pair rows say STAR B. Left: A's own cooling time and spin need the time A died, which no frame column carries (a sim frame change).
