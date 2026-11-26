@@ -1,0 +1,318 @@
+<title>Civilisation Mocks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+{{CSS}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=DotGothic16&family=Jersey+10&family=Pixelify+Sans:wght@400;600&family=Tiny5&family=VT323&display=swap">
+
+<div class="wrap">
+  <header class="hero">
+    <div class="kicker">Life-Born &middot; design mocks &middot; civilisations</div>
+    <h1>Make civilisations the loudest thing in the universe</h1>
+    <p>Seven mock screens, each beside what the game shows today. Every colour, border and light is driven by a number the civ model already has. Answer with section numbers and letters, for example &ldquo;1A, 2B, 3A, 5A, 6C, Q A&rdquo;.</p>
+    <blockquote>&ldquo;I don&rsquo;t feel that civilizations are growing&hellip; I spend too much time trying to read this unreadable pixel text, and trying to figure out where the civilizations are located.&rdquo; &mdash; the owner, after a play session</blockquote>
+  </header>
+
+  <nav class="index" aria-label="Sections">
+    <ol>
+      <li><a href="#find"><b>1</b>Finding them</a></li>
+      <li><a href="#roster"><b>2</b>Roster</a></li>
+      <li><a href="#home"><b>3</b>Home world</a></li>
+      <li><a href="#closer"><b>4</b>Closer</a></li>
+      <li><a href="#card"><b>5</b>Card</a></li>
+      <li><a href="#text"><b>6</b>Text</a></li>
+      <li><a href="#watch"><b>7</b>Watching</a></li>
+      <li><a href="#question"><b>Q</b>The question</a></li>
+    </ol>
+  </nav>
+
+  <section class="mock" id="find">
+    <div class="sec-head">
+      <span class="n">1 / 7</span>
+      <h2>Finding them</h2>
+      <p class="lead">Territory becomes a filled, bordered region in the civ&rsquo;s own hue, with a crown on the capital, a name banner with a stage icon and a star count, trade routes and ships. Where two civs touch, the front flashes.</p>
+    </div>
+    <div class="controls">
+      <div class="optrow" id="findOpts" role="group" aria-label="How loud">
+        <button class="opt" type="button" data-v="A" aria-pressed="true" id="findA"><span class="letter">A</span>Bold fills</button>
+        <button class="opt" type="button" data-v="B" aria-pressed="false" id="findB"><span class="letter">B</span>Borders and banners</button>
+        <button class="opt" type="button" data-v="C" aria-pressed="false" id="findC"><span class="letter">C</span>Beacons only</button>
+      </div>
+      <button class="btn" type="button" id="civView" aria-pressed="false">Civilisations view (V): dim the stars</button>
+    </div>
+    <p class="optnote" data-find-note="A"><b>A, bold fills.</b> A half-tone fill and a bright edge. Readable at every zoom; it covers the stars beneath.</p>
+    <p class="optnote" data-find-note="B" hidden><b>B, borders and banners.</b> A faint wash and a crisp border. The galaxy stays visible, and the banners carry the names.</p>
+    <p class="optnote" data-find-note="C" hidden><b>C, beacons.</b> A pulsing ring sized by the star count. It is quiet, but the shape of the territory is lost.</p>
+    <div class="pair">
+      <figure>
+        <img class="shot" alt="Today: the universe view with seven live civilisations, of which only faint rings are visible" src="{{img:universe}}">
+        <figcaption><span class="tag today">Today</span>Seven civilisations are alive here. You can spot two faint rings.</figcaption>
+      </figure>
+      <figure>
+        <div class="stage" id="uniStage"><canvas class="px" id="uniCanvas"></canvas><div class="layer" id="uniLayer"></div></div>
+        <figcaption><span class="tag new">Proposed</span>The same seven: six alive, and the ended Gamalo. At universe zoom territory never shrinks below a few pixels, so a one-star civ still shows. The Gamalo leave a dotted grey outline.</figcaption>
+      </figure>
+    </div>
+    <div class="pair">
+      <figure>
+        <img class="shot" alt="Today: a galaxy with four civilisations whose territory tint cannot be seen" src="{{img:galaxy}}">
+        <figcaption><span class="tag today">Today</span>Oraiven holds 4 civilisations. Their tint is lost among the stars, and only the side card says they exist.</figcaption>
+      </figure>
+      <figure>
+        <div class="stage" id="galStage"><canvas class="px" id="galCanvas"></canvas><div class="layer" id="galLayer"></div></div>
+        <div class="controls">
+          <button class="btn" type="button" id="growPlay" aria-pressed="false">Play</button>
+          <div class="range">
+            <label for="growT">Replay the Nolithi: 1 star to 40 settled <output id="growOut" class="num">0 Myr</output></label>
+            <input type="range" id="growT" min="0" max="1000" value="780">
+          </div>
+        </div>
+        <div class="eventlog" id="growLog"></div>
+      </figure>
+    </div>
+    <p class="driven"><b>Driven by</b> settled stars and each star&rsquo;s share (region size), hue, capital, trade links (routes), ships in flight, parent (breakaway link), contact (the flashing front), stage (icon) and pattern (a blinking banner border for war or the brink).</p>
+  </section>
+
+  <section class="mock" id="roster">
+    <div class="sec-head">
+      <span class="n">2 / 7</span>
+      <h2>The roster</h2>
+      <p class="lead">A list of every civilisation, always on screen. The biggest sits on top, and the ones in trouble pulse. Click a row to fly there. A new civilisation or a dynasty-scale event announces itself here.</p>
+    </div>
+    <div class="controls">
+      <div class="optrow" id="rosterOpts" role="group" aria-label="Placement">
+        <button class="opt" type="button" data-v="top" aria-pressed="false" id="rosterA"><span class="letter">A</span>Top strip</button>
+        <button class="opt" type="button" data-v="left" aria-pressed="true" id="rosterB"><span class="letter">B</span>Left rail</button>
+        <button class="opt" type="button" data-v="bottom" aria-pressed="false" id="rosterC"><span class="letter">C</span>Bottom drawer</button>
+      </div>
+      <div class="group">
+        <span class="lbl">Try:</span>
+        <button class="btn" type="button" id="annNew">A new civ</button>
+        <button class="btn" type="button" id="annDyn">A dynasty</button>
+        <button class="btn" type="button" id="annBrink">At the brink</button>
+      </div>
+    </div>
+    <div class="scrollx"><div class="inner">
+      <div class="hudframe" id="rosterFrame"><canvas class="bg" id="rosterBg"></canvas></div>
+    </div></div>
+    <p class="optnote"><b>Today</b> there is no list. The count of civilisations appears only on hover, and the only way to reach one is to find it on the map.</p>
+    <p class="driven"><b>Driven by</b> name, hue (emblem), stage, settled stars and peak (the growth line), pattern and turning points (the badge), ended and how. The sort is by stars held; trouble adds a pulse but never reorders the list.</p>
+  </section>
+
+  <section class="mock" id="home">
+    <div class="sec-head">
+      <span class="n">3 / 7</span>
+      <h2>The home world</h2>
+      <p class="lead">One globe, three views. Countries follow cohesion: a divided people make a dozen small countries, and a united world is one. War flashes along one real border. An uprising breaks a region off. Cities grow from camps into lit coasts, with roads, shipping lanes and orbit traffic later on.</p>
+    </div>
+    <div class="globe-box">
+      <div class="stage globe-stage"><canvas class="px" id="globeCanvas"></canvas><div class="layer" id="globeLayer"></div></div>
+      <div class="side">
+        <div class="group" id="globeViews" role="group" aria-label="View">
+          <span class="lbl">View</span>
+          <button class="btn" type="button" data-v="natural" aria-pressed="false" id="gvNatural">Natural</button>
+          <button class="btn" type="button" data-v="countries" aria-pressed="true" id="gvCountries">Countries</button>
+          <button class="btn" type="button" data-v="cities" aria-pressed="false" id="gvCities">Cities</button>
+        </div>
+        <div class="range">
+          <label for="gStage">Stage <output id="gStageOut"></output></label>
+          <input type="range" id="gStage" min="0" max="6" step="1" value="4">
+          <div class="ticks"><span>Rise</span><span>Farm</span><span>City</span><span>Space</span><span>Stars</span><span>Home</span><span>End</span></div>
+        </div>
+        <div class="range">
+          <label for="gK">Cohesion K <output id="gKOut"></output></label>
+          <input type="range" id="gK" min="0" max="100" value="42">
+        </div>
+        <div class="range">
+          <label for="gP">Prosperity P <output id="gPOut"></output></label>
+          <input type="range" id="gP" min="0" max="100" value="70">
+        </div>
+        <div class="group" id="globePatterns" role="group" aria-label="Pattern">
+          <span class="lbl">Pattern</span>
+          <button class="btn" type="button" data-v="none" aria-pressed="true" id="gpNone">None</button>
+          <button class="btn" type="button" data-v="golden" aria-pressed="false" id="gpGolden">Golden age</button>
+          <button class="btn" type="button" data-v="war" aria-pressed="false" id="gpWar">War</button>
+          <button class="btn" type="button" data-v="uprising" aria-pressed="false" id="gpUprising">Uprising</button>
+          <button class="btn" type="button" data-v="famine" aria-pressed="false" id="gpFamine">Famine</button>
+          <button class="btn" type="button" data-v="plague" aria-pressed="false" id="gpPlague">Plague</button>
+          <button class="btn" type="button" data-v="dark" aria-pressed="false" id="gpDark">Dark age</button>
+        </div>
+        <div class="group"><button class="btn" type="button" id="gSpin" aria-pressed="false">Stop spin</button><span class="soft">or drag the globe</span></div>
+        <div class="readout hud-panel" id="globeReadout" style="padding:8px 12px"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="optrow" id="globeOpts" role="group" aria-label="Default view">
+        <span class="optnote" style="margin-right:4px">Which view opens first?</span>
+        <button class="opt" type="button" data-v="A" aria-pressed="true" id="globeA"><span class="letter">A</span>Countries</button>
+        <button class="opt" type="button" data-v="B" aria-pressed="false" id="globeB"><span class="letter">B</span>Cities</button>
+        <button class="opt" type="button" data-v="C" aria-pressed="false" id="globeC"><span class="letter">C</span>Natural</button>
+      </div>
+    </div>
+    <h3>The stages at a glance</h3>
+    <div class="scrollx"><div class="inner" style="min-width:600px">
+      <div class="rowlabel">Today: the stages are tints of one picture</div>
+      <img class="shot" alt="Today: ten globes of the home world at each civ stage, nearly identical" src="{{img:sheetE}}">
+      <div class="rowlabel">Proposed, Countries view</div>
+      <div class="strip" id="stripCountries"></div>
+      <div class="rowlabel">Proposed, Cities view</div>
+      <div class="strip" id="stripCities"></div>
+    </div></div>
+    <p class="driven"><b>Driven by</b> stage (what is built), cohesion K (how many countries: 1 + 11 &times; (1 &minus; K), cut from one fixed tree of regions, so borders never reshuffle), prosperity P (how many sites are lit, and how bright), cover (the settled share of land), and pattern (war, uprising, golden age, famine, plague, dark age). The world&rsquo;s land and ocean map, climate and rivers place the cities.</p>
+  </section>
+
+  <section class="mock" id="closer">
+    <div class="sec-head">
+      <span class="n">4 / 7</span>
+      <h2>Closer</h2>
+      <p class="lead">Zoom past the globe onto the capital&rsquo;s coast. The same river and the same border, built over by each stage: huts, then fields and villages, then towers and factories, a spaceport, glass domes, and finally overgrown ruins.</p>
+    </div>
+    <div class="controls">
+      <div class="group" id="closeStages" role="group" aria-label="Stage">
+        <span class="lbl">Stage</span>
+        <button class="btn" type="button" data-v="0" aria-pressed="false" id="cs0">Rising</button>
+        <button class="btn" type="button" data-v="1" aria-pressed="false" id="cs1">Farms</button>
+        <button class="btn" type="button" data-v="2" aria-pressed="true" id="cs2">Cities</button>
+        <button class="btn" type="button" data-v="3" aria-pressed="false" id="cs3">In space</button>
+        <button class="btn" type="button" data-v="4" aria-pressed="false" id="cs4">Among the stars</button>
+        <button class="btn" type="button" data-v="5" aria-pressed="false" id="cs5">Stayed home</button>
+        <button class="btn" type="button" data-v="6" aria-pressed="false" id="cs6">Ruins</button>
+      </div>
+      <button class="btn" type="button" id="closeNight" aria-pressed="false">Night</button>
+      <button class="btn" type="button" id="closeBorders" aria-pressed="true">Borders</button>
+    </div>
+    <div class="stage" id="closeStage"><canvas class="px" id="closeCanvas"></canvas><div class="layer" id="closeLayer"></div></div>
+    <div class="pair"><figure><img class="shot" alt="Today: the deepest zoom on the Nolithi home world, a system view with a small globe in the card" src="{{img:deepest}}"><figcaption><span class="tag today">Today</span>The deepest zoom on the Nolithi home: the system, and a small globe in the card. Nothing built on it shows.</figcaption></figure><p class="optnote" style="align-self:end">Proposed above: keep zooming past the globe into this view.</p></div>
+    <p class="driven"><b>Driven by</b> stage (which buildings), prosperity (density, set at 0.7 here), and the world&rsquo;s own coast and river. The border is the same one the Countries view draws. The capital is the civ&rsquo;s first city.</p>
+  </section>
+
+  <section class="mock" id="card">
+    <div class="sec-head">
+      <span class="n">5 / 7</span>
+      <h2>The card</h2>
+      <p class="lead">Pictures first, then one plain sentence that says what is happening now. Life is a ladder of seven pictures. The civ&rsquo;s stage is a track, and its turning points are icons with dates. Cohesion and prosperity are gauges, and the star count is a growth chart. The physical stats fold away.</p>
+    </div>
+    <div class="controls">
+      <div class="optrow" id="cardOpts" role="group" aria-label="Card layout">
+        <button class="opt" type="button" data-v="A" aria-pressed="true" id="cardA"><span class="letter">A</span>Two cards: world and civilisation</button>
+        <button class="opt" type="button" data-v="B" aria-pressed="false" id="cardB"><span class="letter">B</span>One card with two tabs</button>
+      </div>
+    </div>
+    <div class="pair">
+      <figure>
+        <div class="shot-pair">
+          <div style="display:grid;gap:8px;align-content:start"><img class="shot" alt="Today: the Nolithi home star, unmarked" src="{{img:star}}"><img class="shot" alt="Today: the home star's card, a wall of capital pixel text" src="{{img:card}}"></div>
+          <img class="shot" alt="Today: a minds world card, with LIFE STEP 7 OF 7 and blurred digits" src="{{img:minds}}">
+        </div>
+        <figcaption><span class="tag today">Today</span>The home of a 19-star civilisation: &ldquo;19 LIGHTS &middot; TURNING POINTS 2: THE FILTER, THE LEAP&rdquo;, then &ldquo;LIFE STEP 7 OF 7&rdquo;.</figcaption>
+      </figure>
+      <figure>
+        <div class="cards" id="cardHost"></div>
+        <figcaption><span class="tag new">Proposed</span>Hover a ladder picture for its name. Under the ice, the ladder has four pictures.</figcaption>
+      </figure>
+    </div>
+    <p class="driven"><b>Driven by</b> the life rung (1 to 7, or 4 under ice), habitable time, stage and its year, turning points with their years and outcomes, K and P, lights and peak, and the current pattern.</p>
+  </section>
+
+  <section class="mock" id="text">
+    <div class="sec-head">
+      <span class="n">6 / 7</span>
+      <h2>Text</h2>
+      <p class="lead">The same card lines and feed rows, set three ways at matched sizes: Pixelify Sans at the game&rsquo;s 16 px, Jersey 10 and VT323 at 19 and 20 px (their letters are smaller), the sans at 15 px. Check the digit line most: it holds the numbers that blur today.</p>
+    </div>
+    <div class="pair">
+      <figure>
+        <img class="shot" alt="Today: feed rows in Pixelify Sans" src="{{img:feed}}" style="max-width:320px">
+        <figcaption><span class="tag today">Today</span>The feed, at 2&times; zoom.</figcaption>
+      </figure>
+      <div class="soft" id="fontStatus" style="align-self:end">Loading fonts&hellip;</div>
+    </div>
+    <div class="fontsets" id="fontsets"></div>
+    <p class="optnote"><b>Recommended: C.</b> Use a clean sans for every sentence and number, and keep Pixelify Sans for names, titles and the HUD clock, where it carries the game&rsquo;s look. If the HUD should stay pixel-only, take B with Jersey 10: of the four pixel faces tried, its digits read clearest.</p>
+  </section>
+
+  <section class="mock watch" id="watch">
+    <div class="sec-head">
+      <span class="n">7 / 7</span>
+      <h2>Feeling the growth</h2>
+      <p class="lead">Watching one civilisation: the view follows its capital. A chronicle along the bottom fills era by era, with turning points as icons. The clock offers a &ldquo;their pace&rdquo; stop that slows to each stage&rsquo;s own time scale. Tap an era to look back at it.</p>
+    </div>
+    <div class="controls">
+      <div class="group" role="group" aria-label="Clock">
+        <span class="lbl">Clock</span>
+        <button class="btn" type="button" data-v="default" aria-pressed="false" id="paceDefault">Default: 1 sec = 2.8 Myr</button>
+        <button class="btn" type="button" data-v="theirs" aria-pressed="true" id="paceTheirs">Their pace</button>
+      </div>
+      <button class="btn" type="button" id="watchPlay" aria-pressed="true">Pause</button>
+      <button class="btn" type="button" id="watchRestart">From the start</button>
+      <span class="soft">The mock runs 4&times; faster than the game would.</span>
+    </div>
+    <div class="scrollx"><div class="inner">
+      <div class="hudframe" id="watchFrame">
+        <canvas class="bg" id="watchCanvas"></canvas>
+        <div class="hudtl hud-panel"><b>Following the Nolithi</b><span id="watchSay"></span></div>
+        <div class="clockbar hud-panel"><span class="soft">Clock</span><span class="now num" id="watchRate"></span></div>
+        <div class="announce" id="watchToast" hidden style="left:50%;top:40%;transform:translateX(-50%);max-width:70%;--hue:var(--alarm)"></div>
+        <div class="chron hud-panel">
+          <div class="rowt"><span><b id="chronNow"></b> <span class="soft" id="chronLen"></span></span><span class="soft">Chronicle of the Nolithi &middot; tap an era to look back</span></div>
+          <div id="chronSegs" style="display:flex;gap:3px"></div>
+        </div>
+      </div>
+    </div></div>
+    <div class="pair"><figure><img class="shot" alt="Today: the universe timeline panel, a list of firsts" src="{{img:timeline}}" style="max-width:300px"><figcaption><span class="tag today">Today</span>The only timeline is the universe&rsquo;s list of firsts. No civilisation has a story view.</figcaption></figure><div></div></div>
+    <h3>Why a &ldquo;their pace&rdquo; stop</h3>
+    <div class="pacebars" id="paceBars"></div>
+    <div class="scrollx"><table class="pacetable" style="min-width:520px">
+      <thead><tr><th>Stage</th><th>Lasts</th><th>At 2.8 Myr/s</th><th>Their pace stop</th></tr></thead>
+      <tbody>
+        <tr><td>Minds are rising</td><td>at least 3 Myr, about 9 on average</td><td>about 2 s</td><td>0.69 Myr/s (0.25&times;)</td></tr>
+        <tr><td>Farms and villages</td><td>at least 6,000 yr, about 10,000 on average</td><td>4 ms</td><td>1,000 yr/s</td></tr>
+        <tr><td>Cities cover the world</td><td>150 to 300 yr</td><td>0.08 ms</td><td>10 yr/s</td></tr>
+        <tr><td>In space</td><td>at least 300 yr, about 2,300 on average</td><td>0.4 ms</td><td>100 yr/s</td></tr>
+        <tr><td>Among the stars</td><td>tens to hundreds of Myr</td><td>tens of seconds</td><td>11 Myr/s (4&times;)</td></tr>
+      </tbody>
+    </table></div>
+    <p class="driven"><b>Driven by</b> the civ model&rsquo;s own era lengths (A1 to A4 in the civ config) and the clock stops that already exist, from 1 yr/s to 180 Myr/s. &ldquo;Their pace&rdquo; picks the stop that gives the current stage about ten seconds, then hands back to the default once they are among the stars. Looking back replays the saved stage and turning points; it never rewinds the sim.</p>
+  </section>
+
+  <section class="mock" id="question">
+    <div class="sec-head">
+      <span class="n">The one question</span>
+      <h2>What are countries?</h2>
+      <p class="lead">Everything above works with either answer. They differ in how deep countries go and in what they cost.</p>
+    </div>
+    <div class="ask">
+      <div class="choice hud-panel rec">
+        <h3><span class="letter">A</span>A look, derived from the real numbers <span class="pill">Recommended first step</span></h3>
+        <ul>
+          <li>Borders come from the world&rsquo;s own map: one fixed tree of regions, cut by cohesion. They are stable, and they never reshuffle.</li>
+          <li>War, uprising, golden age, famine and plague are the patterns the civ already runs, drawn on that map.</li>
+          <li>No new sim state: it reads numbers the civ model already keeps. Saves and goldens stay untouched, so it can ship soon.</li>
+          <li>Countries have no names or histories of their own. &ldquo;Nolithi, west&rdquo; is as far as it goes.</li>
+        </ul>
+      </div>
+      <div class="choice hud-panel">
+        <h3><span class="letter">B</span>A simulated model of countries</h3>
+        <ul>
+          <li>Each country gets its own name, ruler line, wars, treaties and history, so a world tells its own story.</li>
+          <li>Deeper, and the roster and chronicle could list countries too.</li>
+          <li>It is new sim state: the rules version goes up, the goldens move, and old saves start countries fresh.</li>
+          <li>Slower to build and to tune, and it adds a cost to the speed budget.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="answer">Answer key: 1 A/B/C &middot; 2 A/B/C &middot; 3 A/B/C &middot; 5 A/B &middot; 6 A/B/C &middot; Q A/B, plus yes or no on 4 and 7.</p>
+  </section>
+</div>
+
+<script>
+{{JS}}
+initFind();
+safe('roster', initRoster);
+safe('home', () => { initGlobe(); initStrips(); });
+safe('closer', initCloser);
+safe('card', initCards);
+safe('text', initText);
+safe('watch', () => { initWatch(); initPaceBars(); });
+safe('home', () => wireOptions(document.getElementById('globeOpts'), (v) => document.getElementById({ A: 'gvCountries', B: 'gvCities', C: 'gvNatural' }[v]).click()));
+</script>
