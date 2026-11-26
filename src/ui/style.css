@@ -25,6 +25,7 @@
   --dock: calc(72px * var(--ui-scale));
   --col: calc(264px * var(--ui-scale));
   --col-log: calc(352px * var(--ui-scale));
+  --col-codex: calc(296px * var(--ui-scale));
   --ink-strong: #e6f3f7;
   --ink-soft: #9fb0c8;
   --accent: #9fe0e6;
@@ -708,7 +709,7 @@
 .toasts {
   position: absolute;
   z-index: var(--z-hint);
-  left: calc(var(--col) + 2 * var(--gutter));
+  left: calc(var(--col-codex) + 2 * var(--gutter));
   bottom: max(calc(var(--dock) + 44px * var(--ui-scale)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, -100vh)));
   display: flex;
   flex-direction: column;
@@ -2205,7 +2206,7 @@
   z-index: var(--z-popover);
   left: var(--gutter);
   bottom: var(--dock);
-  width: calc(296px * var(--ui-scale));
+  width: var(--col-codex);
   max-width: calc(100vw - 2 * var(--gutter));
   box-sizing: border-box;
   display: flex;
@@ -2225,7 +2226,7 @@
   display: flex;
   flex-direction: column;
   gap: calc(6px * var(--ui-scale));
-  height: min(60dvh, calc(236px * var(--ui-scale)));
+  height: min(60dvh, calc(316px * var(--ui-scale)));
 }
 
 .codex-tabs {
