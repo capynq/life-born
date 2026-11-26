@@ -35,7 +35,7 @@ const TINT_DITHER = 0.5
 
 const SURFACE_KINDS = new Set(['temperate', 'ocean'])
 
-interface LifeFields {
+export interface LifeFields {
   dist: Uint8Array
   shore: Float32Array
   bloom: Float32Array
@@ -46,12 +46,12 @@ interface LifeFields {
 const fields = new WeakMap<Surface, LifeFields>()
 const painted = new WeakMap<Climate, Map<number, Climate>>()
 
-function isWater(code: number): boolean {
+export function isWater(code: number): boolean {
   return code === TERRAIN.deepWater || code === TERRAIN.shallowWater
 }
 
 /* A field turned into ranks, so that "the cells below 0.3" is exactly 30% of the map whatever the noise did. */
-function uniform(values: Float32Array): Float32Array {
+export function uniform(values: Float32Array): Float32Array {
   let lo = Infinity
   let hi = -Infinity
   for (let i = 0; i < values.length; i++) {
@@ -75,7 +75,7 @@ function uniform(values: Float32Array): Float32Array {
   return out
 }
 
-function cellHash(seed: number, cell: number): number {
+export function cellHash(seed: number, cell: number): number {
   let h = Math.imul(seed ^ Math.imul(cell + 1, 0x9e3779b1), 0x85ebca6b)
   h ^= h >>> 15
   h = Math.imul(h, 0xc2b2ae35)
@@ -127,7 +127,7 @@ function distances(surface: Surface): Uint8Array {
   return dist
 }
 
-function fieldsOf(surface: Surface): LifeFields {
+export function fieldsOf(surface: Surface): LifeFields {
   const hit = fields.get(surface)
   if (hit !== undefined) {
     return hit
@@ -194,7 +194,7 @@ function paintSurfaceWorld(base: Climate, f: LifeFields, rung: number): Uint8Arr
   return shade
 }
 
-function isDryLand(code: number): boolean {
+export function isDryLand(code: number): boolean {
   if (code < BIOME_SHADE_BASE) {
     return code !== TERRAIN.lava && code !== TERRAIN.snow && code !== TERRAIN.ice
   }

@@ -13,6 +13,7 @@ import type { FrameData } from '../worker/protocol'
 import { civCardLines, galaxyCivLine, type CivCardLines } from './civCard'
 import { CivFirsts, type UnitedGalaxy } from './civFirsts'
 import { CivLayer } from './civLayer'
+import { CivLooks } from './civLooks'
 import { CivWatch, type OpenAsk } from './civWatch'
 
 export interface CivPageDeps {
@@ -38,6 +39,7 @@ const askKey = (ask: OpenAsk): string => `${ask.civ}:${ask.tp}`
 /* The page side of civilisations (LB-9): the C4 map layer, and C5's watch, firsts, ask panel and card lines, built here so main.ts wires one object. It hands the pace control the player flag, and re-syncs the pace when the tab hides or shows (no tick runs in a hidden tab). */
 export class CivPage {
   readonly layer = new CivLayer()
+  readonly looks: CivLooks
   readonly watch: CivWatch
   readonly firsts: CivFirsts
   readonly panel: AskPanel
@@ -45,6 +47,7 @@ export class CivPage {
 
   constructor(private readonly d: CivPageDeps) {
     const book = this.layer.book
+    this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
     this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
     this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, whereOf: (civ, frame) => this.watch.whereOf(civ, frame) })
     this.panel = new AskPanel(d.ui, {

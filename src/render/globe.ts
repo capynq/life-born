@@ -5,7 +5,9 @@ import { subSolarLatitude } from '../surface/season'
 import { cloudCover } from '../surface/weather'
 import { RING_BACK, RING_FRONT, RING_TABLE_SIZE, ringTable, type RingSpec } from '../surface/rings'
 import { C, PALETTE_RGB } from './palette'
+import { ORBIT_BACK, ORBIT_FRONT } from '../surface/overlay'
 import { bayer } from './dither'
+import { stationPass } from './closeGlobeOrbit'
 import type { Framebuffer } from './framebuffer'
 
 export interface GlobeOptions {
@@ -131,6 +133,10 @@ export function drawGlobe(
   if (ring !== null) {
     drawRing(fb, cx, cy, R, ring, RING_BACK, lx, ly)
   }
+  const stations = climate?.orbits
+  if (stations !== undefined) {
+    stationPass(fb, stations, cx, cy, R, opts.gameTime ?? 0, ORBIT_BACK)
+  }
   const shearRate =
     GIANT_CLASSES.has(surface.cls) && opts.gameTime !== undefined ? (TAU / dayLength) * GIANT_SHEAR * opts.gameTime : 0
   const W = fb.width
@@ -244,6 +250,9 @@ export function drawGlobe(
   }
   if (ring !== null) {
     drawRing(fb, cx, cy, R, ring, RING_FRONT, lx, ly)
+  }
+  if (stations !== undefined) {
+    stationPass(fb, stations, cx, cy, R, opts.gameTime ?? 0, ORBIT_FRONT)
   }
 }
 

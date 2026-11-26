@@ -44,7 +44,11 @@ export const scratchLight: Light = { x: 0, y: 0 }
 /* What the host adds to every world's colours: its metals, its age, and the colour of its light; with a planet index, the rung its life has reached. */
 export function lookOf(input: CloseInput, planetIndex?: number): PlanetLook {
   const look: PlanetLook = { metals: input.metals ?? NEUTRAL_LOOK.metals, age: input.age ?? NEUTRAL_LOOK.age, tone: starTone(input.mass), lum: habitabilityLight(input.mass, input.pair ?? null).lum }
-  return planetIndex === undefined || input.life === undefined ? look : { ...look, life: input.life(planetIndex) }
+  if (planetIndex === undefined || input.life === undefined) {
+    return look
+  }
+  const civ = input.civ?.(planetIndex)
+  return { ...look, life: input.life(planetIndex), ...(civ === undefined ? {} : { civ }) }
 }
 
 export function moonPrep(input: CloseInput, planetIndex: number, moonIndex: number, tempK: number, parentCls: MoonPrep['parentCls']): RigPrep {

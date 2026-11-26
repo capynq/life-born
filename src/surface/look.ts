@@ -1,15 +1,17 @@
 import { C, PALETTE_RGB, PALETTE_SIZE, RAMP } from '../render/palette'
 import { METAL_POOR_Z, METAL_RICH_Z, PRISTINE_Z } from '../systems/metallicity'
-import { BIOME, BIOME_SHADE_BASE, CELL_NIGHT, CELL_RAMP_FLAT, RIVER_SHADE, SHADE_COUNT } from './biomes'
+import { BIOME, BIOME_SHADE_BASE, CELL_NIGHT, CELL_RAMP_FLAT, CIV_SHADE_BASE, RIVER_SHADE, SHADE_COUNT } from './biomes'
+import type { CivLook } from './civLook'
 import { TERRAIN } from './terrain'
 
-/* What a planet's colours depend on beyond its class: the host's metals (Z over solar; negative when unknown), the host's age in game seconds, and the host's colour tone (0 to 1, as `starTone`). The host's luminosity, when known, tells whether tides have locked the world's spin. `life` is the rung the world's life has reached (0 for none; absent in labs and tests, which paint ungated). */
+/* What a planet's colours depend on beyond its class: the host's metals (Z over solar; negative when unknown), the host's age in game seconds, and the host's colour tone (0 to 1, as `starTone`). The host's luminosity, when known, tells whether tides have locked the world's spin. `life` is the rung the world's life has reached (0 for none; absent in labs and tests, which paint ungated). `civ` is the civilisation on the world, if any (LB-9 C6). */
 export interface PlanetLook {
   metals: number
   age: number
   tone: number
   lum?: number
   life?: number
+  civ?: CivLook
 }
 
 export const SUN_TONE = 0.55
@@ -106,6 +108,9 @@ for (const code of [TERRAIN.iceDark, TERRAIN.iceMid, TERRAIN.iceLight, TERRAIN.i
 }
 for (const code of [TERRAIN.deepWater, TERRAIN.shallowWater, TERRAIN.lava, RIVER_SHADE, BIOME_SHADE_BASE + BIOME.ocean, BIOME_SHADE_BASE + BIOME.lake]) {
   HEAT_WEIGHT[code] = 0
+}
+for (let shade = CIV_SHADE_BASE; shade < SHADE_COUNT; shade++) {
+  HEAT_WEIGHT[shade] = 0
 }
 
 function clamp01(x: number): number {
@@ -313,7 +318,7 @@ function buildRamp(i: RampInputs): RampLook | null {
       if (heatW > 0) {
         colour = recolour(colour, hot, 1, HEAT_DARKEN * heat, null)
       }
-      if (gain !== null && shade !== TERRAIN.lava) {
+      if (gain !== null && shade !== TERRAIN.lava && shade < CIV_SHADE_BASE) {
         colour = recolour(colour, { rgb: [0, 0, 0], amount: 0 }, 0, 0, gain)
       }
       ramp[shade * 4 + k] = colour

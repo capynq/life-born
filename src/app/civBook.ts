@@ -18,6 +18,8 @@ export interface CivInfo {
   flags: number
   pattern: number
   patternStart: number
+  /* The lit share of the home world now (the frame's civRows column 18): it carries the stage's climb and the dents of famine, plague, war and a fall. */
+  cover: number
 }
 
 /* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config) and its peak lights. */
@@ -47,6 +49,10 @@ export class CivBook {
   readonly epitaphs = new Map<number, Epitaph>()
   readonly indexOfSys = new Map<number, number>()
   count = 0
+  /* Bumps whenever the civ rows or the lights changed, for what indexes them. */
+  rev = 0
+  /* Each civ's home slot, kept after it ends: an epitaph has the system and not the world. */
+  readonly homeOf = new Map<number, { host: number; slot: number }>()
   sys = new Int32Array(0)
   host = new Int32Array(0)
   civ = new Int32Array(0)
@@ -82,10 +88,12 @@ export class CivBook {
       this.lastRows = copyInto(this.lastRows, frame.civRows)
       this.lastEpitaphs = copyInto(this.lastEpitaphs, frame.civEpitaphs)
       this.readRows(frame.civRows, frame.civEpitaphs)
+      this.rev++
     }
     if (!sameTable(this.lastLights, frame.civLights)) {
       this.lastLights = copyInto(this.lastLights, frame.civLights)
       this.readLights(frame.civLights)
+      this.rev++
     }
     this.resolveHomes(frame)
     this.primed = true
@@ -149,7 +157,7 @@ export class CivBook {
       seen.add(id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, cover: 0 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
@@ -165,6 +173,10 @@ export class CivBook {
       info.flags = rows[o + 12]
       info.pattern = rows[o + 13]
       info.patternStart = rows[o + 14]
+      info.cover = rows[o + 18]
+      if (info.homeHost >= 0 && info.slot >= 0) {
+        this.homeOf.set(id, { host: info.homeHost, slot: info.slot })
+      }
     }
     for (const id of [...this.civs.keys()]) {
       if (!seen.has(id)) {

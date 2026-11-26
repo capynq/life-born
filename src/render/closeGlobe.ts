@@ -11,7 +11,7 @@ import type { PortraitSurface } from './surfaceSlot'
 import { blankShading, closeLightInto, NO_BYTES, NO_CELLS, shadeSprite, type Shading } from './closeGlobeShade'
 import { buildTable, fillTable, makeTable, tableCount, type SpriteTable } from './closeGlobeTable'
 import { blit, ensureSprite, newSpriteBuffers, type SpriteBuffers } from './closeGlobeSprite'
-import { orbitPass } from './closeGlobeOrbit'
+import { orbitPass, stationPass } from './closeGlobeOrbit'
 import { ringOuterE, ringPass } from './closeGlobeRing'
 import { sameKey, type FrameKey } from './closeGlobeKey'
 
@@ -150,16 +150,23 @@ export class CloseGlobe {
       this.stats.renders++
     }
     const hasOrbits = this.orbits.length > 0
+    const stations = climate?.orbits
     const ox = Math.round(cx)
     const oy = Math.round(cy)
     const glow = Math.min(1, Math.max(EMISSIVE_MIN, EMISSIVE_REF_R / R))
     if (hasOrbits) {
       orbitPass(fb, this.orbits, ox, oy, R, time, ORBIT_BACK, glow)
     }
+    if (stations !== undefined) {
+      stationPass(fb, stations, ox, oy, R, time, ORBIT_BACK)
+    }
     blit(fb, ix, iy, this.buf)
     this.stats.blits++
     if (hasOrbits) {
       orbitPass(fb, this.orbits, ox, oy, R, time, ORBIT_FRONT, glow)
+    }
+    if (stations !== undefined) {
+      stationPass(fb, stations, ox, oy, R, time, ORBIT_FRONT)
     }
     return rendered
   }

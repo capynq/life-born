@@ -7,6 +7,7 @@ import { LOOK } from '../render/planetGeometry'
 import { Presenter } from '../render/present'
 import { lockFor } from '../render/surfaceSlot'
 import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
+import { civKeyOf, CIV_KEYS, type CivLook } from '../surface/civLook'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { moonNumeral } from '../systems/generate'
@@ -50,6 +51,7 @@ export interface StripSystem {
   tips?: readonly string[]
   saved?: readonly boolean[]
   life?: readonly number[]
+  civ?: readonly (CivLook | undefined)[]
   lifeWords?: readonly string[]
 }
 
@@ -91,6 +93,7 @@ export class PlanetStrip {
   private tips: readonly string[] = []
   private saved: readonly boolean[] = []
   private lives: readonly number[] = []
+  private civs: readonly (CivLook | undefined)[] = []
   private lifeWords: readonly string[] = []
   private moons = false
   private key = Number.NaN
@@ -137,6 +140,7 @@ export class PlanetStrip {
     this.tips = system.tips ?? []
     this.saved = system.saved ?? []
     this.lives = system.life ?? []
+    this.civs = system.civ ?? []
     this.lifeWords = system.lifeWords ?? []
     this.moons = system.moons === true
     setText(this.history, system.history ?? '')
@@ -268,7 +272,7 @@ export class PlanetStrip {
       slot.button.dataset.mark = mark
     }
     const rung = this.lives[index]
-    const gate = lifeCodeOf(rung)
+    const gate = lifeCodeOf(rung) * CIV_KEYS + civKeyOf(this.civs[index])
     const tint = lifeTintOf(rung ?? 0)
     if (tint === 0) {
       delete slot.button.dataset.life
@@ -346,7 +350,8 @@ export class PlanetStrip {
     const planet = this.planets[index]
     const tilt = axialTiltRad(slot.seed)
     const surface = generateSurface(planet, slot.cls, slot.seed)
-    const look = this.lives[index] === undefined ? this.look : { ...this.look, life: this.lives[index] }
+    const civ = this.civs[index]
+    const look = this.lives[index] === undefined ? this.look : { ...this.look, life: this.lives[index], ...(civ === undefined ? {} : { civ }) }
     const climate = generateClimate(surface, planet, slot.bucket * CLIMATE_BUCKET_K, 0, tilt, look)
     this.opts.axialTilt = tilt
     const lock = lockFor(planet, this.look)

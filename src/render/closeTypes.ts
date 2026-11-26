@@ -2,6 +2,7 @@ import { type CloseDrawOptions } from './closeGlobe'
 import { type CloseFrame } from './closeup'
 import { type SystemSpec } from '../systems'
 import { type PairDisplay } from '../systems/pairDisplay'
+import { type CivLook } from '../surface/civLook'
 import { CloseBodyRig } from './closeRigs'
 import type { Light } from './closeFrame'
 import type { SelfScene } from './closeSelfTypes'
@@ -79,4 +80,5 @@ export interface CloseInput {
   shiftY?: number
   slots?: { mask: number; cut: number; forming: number }
   life?: (planetIndex: number) => number
+  civ?: (planetIndex: number) => CivLook | undefined
 }

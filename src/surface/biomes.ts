@@ -1,3 +1,4 @@
+import { CIV_HUES, lineInk, shadeInk, tintInk } from '../render/civInk'
 import { C } from '../render/palette'
 import { TERRAIN, TERRAIN_COUNT, TERRAIN_NIGHT, TERRAIN_RAMP } from './terrain'
 
@@ -42,7 +43,19 @@ export const LIFE_SHADE = {
 } as const
 
 export const LIFE_SHADE_COUNT = 9
-export const SHADE_COUNT = LIFE_SHADE_BASE + LIFE_SHADE_COUNT
+export const CIV_SHADE_BASE = LIFE_SHADE_BASE + LIFE_SHADE_COUNT
+
+/* The shades a civilisation paints over its home world (LB-9 C6): per civ hue four kinds, from settled land (a day tint) through dim, plain and bright lights, then two shared kinds for scars and ruins. Only the civ paint writes them. */
+export const CIV_KIND = { land: 0, dim: 1, light: 2, bright: 3 } as const
+const CIV_KINDS = 4
+export const CIV_SHADE_SCORCH = CIV_SHADE_BASE + CIV_HUES * CIV_KINDS
+export const CIV_SHADE_RUIN = CIV_SHADE_SCORCH + 1
+export const CIV_SHADE_COUNT = CIV_HUES * CIV_KINDS + 2
+export const SHADE_COUNT = CIV_SHADE_BASE + CIV_SHADE_COUNT
+
+export function civShadeOf(hue: number, kind: number): number {
+  return CIV_SHADE_BASE + hue * CIV_KINDS + kind
+}
 
 type Ramp = readonly [number, number, number, number]
 
@@ -82,6 +95,43 @@ const LIFE_RAMP: readonly Ramp[] = [
 
 const LIFE_NIGHT: readonly number[] = [C.deep, C.deep, C.deep, C.deep, C.deep, C.deep, C.deep, C.navy, C.teal]
 
+function civRamp(shade: number): Ramp {
+  if (shade === CIV_SHADE_SCORCH) {
+    return [C.crust, C.crust, C.darkRock, C.darkRock]
+  }
+  if (shade === CIV_SHADE_RUIN) {
+    return [C.darkRock, C.rock, C.rock, C.slate]
+  }
+  const hue = Math.floor((shade - CIV_SHADE_BASE) / CIV_KINDS)
+  switch ((shade - CIV_SHADE_BASE) % CIV_KINDS) {
+    case CIV_KIND.land:
+      return [tintInk(hue), tintInk(hue), shadeInk(hue), shadeInk(hue)]
+    case CIV_KIND.dim:
+      return [tintInk(hue), tintInk(hue), tintInk(hue), shadeInk(hue)]
+    case CIV_KIND.light:
+      return [tintInk(hue), shadeInk(hue), shadeInk(hue), lineInk(hue)]
+    default:
+      return [shadeInk(hue), shadeInk(hue), lineInk(hue), lineInk(hue)]
+  }
+}
+
+function civNight(shade: number): number {
+  if (shade >= CIV_SHADE_SCORCH) {
+    return C.deep
+  }
+  const hue = Math.floor((shade - CIV_SHADE_BASE) / CIV_KINDS)
+  switch ((shade - CIV_SHADE_BASE) % CIV_KINDS) {
+    case CIV_KIND.dim:
+      return tintInk(hue)
+    case CIV_KIND.light:
+      return shadeInk(hue)
+    case CIV_KIND.bright:
+      return lineInk(hue)
+    default:
+      return C.deep
+  }
+}
+
 export const CELL_RAMP_FLAT: Uint8Array = (() => {
   const out = new Uint8Array(SHADE_COUNT * 4)
   for (let shade = 0; shade < SHADE_COUNT; shade++) {
@@ -92,7 +142,9 @@ export const CELL_RAMP_FLAT: Uint8Array = (() => {
           ? BIOME_RAMP[shade - BIOME_SHADE_BASE]
           : shade === RIVER_SHADE
             ? WATER_RAMP
-            : LIFE_RAMP[shade - LIFE_SHADE_BASE]
+            : shade < CIV_SHADE_BASE
+              ? LIFE_RAMP[shade - LIFE_SHADE_BASE]
+              : civRamp(shade)
     for (let k = 0; k < 4; k++) {
       out[shade * 4 + k] = ramp[k]
     }
@@ -108,6 +160,9 @@ export const CELL_NIGHT: Uint8Array = (() => {
   out[TERRAIN.lava] = TERRAIN_NIGHT[TERRAIN.lava]
   for (let k = 0; k < LIFE_SHADE_COUNT; k++) {
     out[LIFE_SHADE_BASE + k] = LIFE_NIGHT[k]
+  }
+  for (let shade = CIV_SHADE_BASE; shade < SHADE_COUNT; shade++) {
+    out[shade] = civNight(shade)
   }
   return out
 })()

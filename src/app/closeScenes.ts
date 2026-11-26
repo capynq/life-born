@@ -92,7 +92,7 @@ export class CloseScenes {
       clouds: this.d.clouds(),
       pair: aged.pair,
       slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
-      ...(lookup.hasLife ? { life: (planetIndex: number): number => lookup.lifeRungOf(starId, planetIndex) } : {}),
+      ...(lookup.hasLife ? { life: (planetIndex: number): number => lookup.lifeRungOf(starId, planetIndex), civ: (planetIndex: number) => lookup.civOf(frame, at, planetIndex) } : {}),
     }
   }
 }

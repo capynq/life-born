@@ -1,4 +1,5 @@
 import type { PlanetClass } from '../systems/types'
+import type { OrbitSprite } from './overlay'
 import type { RingSpec } from './rings'
 
 export const MAP_COLS = 128
@@ -38,4 +39,6 @@ export interface Climate {
   heat?: number
   airless?: boolean
   paleSky?: boolean
+  /* The dots a civilisation keeps on a low orbit (LB-9 C6), drawn over the globe and not part of its map. */
+  orbits?: readonly OrbitSprite[]
 }

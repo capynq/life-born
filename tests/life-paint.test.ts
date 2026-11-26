@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { generateClimate, generateSurface, planetSeed, samplePlanet } from '../src/surface'
-import { LIFE_SHADE, LIFE_SHADE_BASE, SHADE_COUNT } from '../src/surface/biomes'
+import { CIV_SHADE_BASE, LIFE_SHADE, LIFE_SHADE_BASE } from '../src/surface/biomes'
 import { lifeCodeOf, LIFE_CODES } from '../src/surface/lifeGate'
 import { drawGlobe } from '../src/render/globe'
 import { Framebuffer } from '../src/render/framebuffer'
@@ -100,7 +100,7 @@ describe('the life paint on a globe', () => {
   })
 
   test('the life shades have their own colours and the look key tells the rungs apart', () => {
-    expect(SHADE_COUNT).toBe(LIFE_SHADE_BASE + 9)
+    expect(CIV_SHADE_BASE).toBe(LIFE_SHADE_BASE + 9)
     const keys = new Set([undefined, 0, 1, 2, 3, 4, 5, 6, 7].map(lifeCodeOf))
     expect(keys.size).toBe(LIFE_CODES)
   })
