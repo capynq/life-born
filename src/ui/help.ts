@@ -3,6 +3,7 @@ import { attachElementTip, type TipLayer } from './tooltip'
 import { CLOSE_TIP } from './actions'
 import { CONTROL_GROUPS, COSMOS_CONTROLS, START_HERE } from './helpData'
 import { controlRows, legendRows } from './helpRows'
+import { GUIDE_IDS, GUIDES } from './guides'
 import { HELP_GROUP_TITLES, helpGroupIds, helpGroupView, readHelpGroupState, toggleHelpGroup, viewerStorage, writeHelpGroupState, type HelpGroupId, type HelpGroupState } from './helpGroups'
 
 export { CONTROL_GROUPS, COSMOS_CONTROLS, CONTROLS, START_HERE, type ControlGroupId } from './helpData'
@@ -28,6 +29,20 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
     return current === 0 ? count - 1 : current - 1
   }
   return current === count - 1 ? 0 : current + 1
+}
+
+/* Help is the index of the [?] guides (LB-124 guides): one button per guide; the guide control on #ui opens it and closes Help. */
+function guideIndex(): HTMLElement {
+  const wrap = element('section', 'help-start help-guides')
+  const list = element('div', 'help-guide-list')
+  for (const id of GUIDE_IDS) {
+    const button = element('button', 'btn-text help-guide', GUIDES[id].title)
+    button.type = 'button'
+    button.dataset.guide = id
+    list.append(button)
+  }
+  wrap.append(element('h3', 'help-start-title', 'Guides'), element('p', 'help-guides-note', 'Pictures of each panel and what its parts mean. Every panel has a [?] button, and / opens the guide of the panel under the pointer.'), list)
+  return wrap
 }
 
 export class HelpOverlay {
@@ -93,7 +108,7 @@ export class HelpOverlay {
     }
     const start = element('section', 'help-start')
     start.append(element('h3', 'help-start-title', 'Start here'), controlRows(START_HERE))
-    this.panel.append(head, start, ...ids.map((id) => this.section(id, bodies[id]())))
+    this.panel.append(head, start, guideIndex(), ...ids.map((id) => this.section(id, bodies[id]())))
 
     const footer = element('div', 'card-actions')
     const expand = element('button', 'btn-text', 'Expand all')

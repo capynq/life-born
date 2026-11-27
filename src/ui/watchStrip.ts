@@ -1,5 +1,6 @@
 import { element, setText } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
+import { guideButton } from './guideButton'
 
 /* The watch strip (LB-124 watch): a band above the dock while a civilisation is watched. Left, its emblem (click: frame them again) and name with its stage now; middle, its stages as segments that fill, with each heard event as a pictogram at its year; right, Stop. A new pictogram slides in with a short glow, one at a time a few hundred ms apart in year order, so a batch heard in one frame still reads as a sequence; reduced motion shows them at once with no glow. Hover or focus gives three or four plain words; a click goes where it happened. */
 
@@ -115,7 +116,7 @@ export class WatchStrip {
     stop.setAttribute('aria-label', WATCH_STOP_TIP)
     attachElementTip(tips, stop)
     stop.addEventListener('click', () => h.stop())
-    this.root.append(head, this.track, stop)
+    this.root.append(head, this.track, stop, guideButton('watch', true))
     parent.append(this.root)
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => this.noteHeight()).observe(this.root)

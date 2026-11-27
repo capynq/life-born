@@ -1,5 +1,6 @@
 import type { AskOption } from './civAsks'
 import { element, setText } from './dom'
+import { guideButton } from './guideButton'
 
 export interface AskItemView {
   key: string
@@ -69,7 +70,7 @@ export class AskPanel {
         this.handlers.show(this.current.key)
       }
     })
-    top.append(this.head, this.left, show)
+    top.append(this.head, this.left, show, guideButton('ask'))
     this.question = element('div', 'line ask-question')
     this.hint = element('div', 'line ask-hint')
     this.hint.hidden = true

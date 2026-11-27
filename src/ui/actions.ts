@@ -31,6 +31,7 @@ export type Action =
   | 'civView'
   | 'nextCiv'
   | 'watchCiv'
+  | 'guide'
 
 export const CLOSE_TIP = 'Close (Esc)'
 
@@ -40,6 +41,8 @@ export interface ActionLabel {
 }
 
 export interface EscapeState {
+  /* A [?] guide is open (LB-124 guides): Esc closes it first. */
+  guideOpen?: boolean
   helpOpen: boolean
   logOpen: boolean
   galaxiesOpen?: boolean
@@ -55,6 +58,7 @@ export interface EscapeState {
 }
 
 export type EscapeStep =
+  | 'closeGuide'
   | 'closeSettings'
   | 'showUi'
   | 'closeHelp'
@@ -69,6 +73,9 @@ export type EscapeStep =
   | 'deselect'
 
 export function escapeStep(state: EscapeState): EscapeStep {
+  if (state.guideOpen) {
+    return 'closeGuide'
+  }
   if (state.settingsOpen) {
     return 'closeSettings'
   }
@@ -162,6 +169,7 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['J', 'nextCiv'],
   ['w', 'watchCiv'],
   ['W', 'watchCiv'],
+  ['/', 'guide'],
 ])
 
 /* The one tooltip shape for a control with a key: "Label (Key)", then the reason when the control is off. */
@@ -209,4 +217,5 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   civView: { label: 'Civilisations view', hotkey: 'V' },
   nextCiv: { label: 'Next civilisation', hotkey: 'J' },
   watchCiv: { label: 'Watch a civilisation', hotkey: 'W' },
+  guide: { label: 'Guide to the panel under the pointer', hotkey: '/' },
 }

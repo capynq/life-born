@@ -5,6 +5,7 @@ import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { DEFAULT_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
 import { ENDED_LINE } from './hud'
 import { rateLabel, rateShort, rateWords } from './rateLabel'
+import { guideButton } from './guideButton'
 
 export { rateLabel, rateShort, rateWords }
 
@@ -183,6 +184,7 @@ export class ControlBar {
       group('time', this.playButton, this.slowerButton, this.speedText, this.track, this.fasterButton, this.resetButton, this.theirButton),
       group('view', this.darkButton, this.overlayButton, zoomOut, zoomIn, this.diveButton, this.nextWorldButton, reset),
       group('panels', this.feedButton, settings, help),
+      guideButton('dock', true),
     )
 
     this.pill = element('button', 'speed-pill', 'Paused')

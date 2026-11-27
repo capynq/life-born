@@ -7,6 +7,7 @@ import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, tourWor
 import { DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, TOUR_WORLDS_HELP, TOUR_WORLDS_TIP, uiScaleLabel } from './settingsText'
 import { attachElementTip, type TipLayer } from './tooltip'
 import { CLOSE_TIP } from './actions'
+import { guideButton } from './guideButton'
 
 const NOTE_HOLD_MS = 2000
 const NOTE_FADE_MS = 400
@@ -156,7 +157,7 @@ export class SettingsPanel {
     close.addEventListener('click', () => {
       this.close()
     })
-    head.append(element('div', 'title', 'Settings'), close)
+    head.append(element('div', 'title', 'Settings'), guideButton('settings'), close)
     const scales = segments(UI_SCALES.map((scale): Segment => [uiScaleLabel(scale), scale === this.settings.uiScale, () => this.setScale(scale)]))
     const motion = segments(MOTION_SETTINGS.map((setting): Segment => [motionLabel(setting), setting === this.settings.motion, () => this.setMotion(setting)]))
     const hide = actionButton('Hide (U)', () => this.setHidden(true))
@@ -179,15 +180,18 @@ export class SettingsPanel {
     ]
     this.panel.replaceChildren(
       head,
-      ...this.group('Look', look),
-      ...this.group('Comfort', comfort),
-      ...this.group('Saves', saveRows),
-      ...this.group('Advanced', advanced),
+      this.group('Look', look, 'look'),
+      this.group('Comfort', comfort, 'comfort'),
+      this.group('Saves', saveRows, 'saves'),
+      this.group('Advanced', advanced, 'advanced'),
     )
   }
 
-  private group(title: string, rows: HTMLElement[]): HTMLElement[] {
-    return [element('div', 'settings-group', title), ...rows]
+  private group(title: string, rows: HTMLElement[], part: string): HTMLElement {
+    const section = element('div', 'settings-section')
+    section.dataset.guidePart = part
+    section.append(element('div', 'settings-group', title), ...rows)
+    return section
   }
 
   private setSetting(patch: Partial<Settings>): void {

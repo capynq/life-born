@@ -4,6 +4,7 @@ import type { KeyValueStorage } from './onboarding'
 import { rateLabel, rateShort } from './rateLabel'
 import { EraLatch, eraLabel, eraRank } from './eras'
 import { lifeTipText } from './describeLife'
+import { guideButton } from './guideButton'
 
 export { EraLatch, eraLabel, eraRank }
 
@@ -135,8 +136,8 @@ export class Hud {
     this.store = store
     this.statsOn = forced || store.get(STATS_KEY) === STATS_ON
     const panel = element('panel hud')
-    this.clock = element('line')
-    this.era = element('line')
+    this.clock = element('line hud-age')
+    this.era = element('line hud-era')
     this.focus = element('line hud-focus')
     this.bodies = element('line')
     this.dust = element('line')
@@ -176,6 +177,7 @@ export class Hud {
     this.counts.append(this.stars, this.planets, this.galaxies)
     this.counts.insertBefore(this.space, this.stars)
     panel.append(this.clock, this.era, this.focus, this.civs, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.marks, this.saved)
+    panel.append(guideButton('hud', true))
     root.append(panel)
   }
 

@@ -9,6 +9,7 @@ import { entrySaved, storyKeep, storyKindOf, storyNewest, storyOrder } from './s
 import { StoryList } from './storyList'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import type { CosmicClock } from './timeScale'
+import { guideButton, setGuide } from './guideButton'
 
 export const CODEX_TABS = ['saved', 'story', 'timeline'] as const
 export type CodexTab = (typeof CODEX_TABS)[number]
@@ -29,6 +30,7 @@ export interface CodexDeps {
 export class Codex implements FloatingPanel {
   private readonly panel: HTMLElement
   private readonly toggleButton: HTMLButtonElement
+  private readonly guide = guideButton('story')
   private readonly tabButtons = new Map<CodexTab, HTMLButtonElement>()
   private readonly bodies = new Map<CodexTab, HTMLElement>()
   private readonly savedList: SavedList
@@ -68,6 +70,7 @@ export class Codex implements FloatingPanel {
     this.bodies.get('saved')?.append(this.savedList.node)
     this.bodies.get('story')?.append(this.story.node)
     this.calendar = new CosmicCalendar(this.bodies.get('timeline') ?? this.panel, tips, deps.onPick)
+    tabRow.append(this.guide)
     this.panel.append(tabRow, ...this.bodies.values())
     this.toggleButton = iconButton('codex', ACTION_LABELS.codex.label, 'btn codex-toggle')
     this.toggleButton.setAttribute('aria-expanded', 'false')
@@ -172,6 +175,7 @@ export class Codex implements FloatingPanel {
     for (const [tab, body] of this.bodies) {
       body.hidden = tab !== this.current
     }
+    setGuide(this.guide, this.current)
     if (this.shown && this.current === 'saved') {
       this.savedList.render(this.savedRows())
     }

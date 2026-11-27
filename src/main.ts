@@ -77,6 +77,7 @@ import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
 import { PaceControl } from './app/paceControl'
 import { TourToastGate } from './app/tourToasts'
+import { GuideControl } from './ui/guideControl'
 
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 
@@ -397,7 +398,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     nextWorld,
     floating,
     feed,
-    help,
+    help, guides: new GuideControl(ui, tips, help),
     codex,
     savedBook,
     galaxyList: galaxyTour.finder.panel,

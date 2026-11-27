@@ -1,0 +1,97 @@
+/* The words of the [?] guides (LB-124 guides): one or two short lines per step, for a player who has never seen the game. Plain words, mixed case, no model symbols. Keys are `${guide}.${step}` from guides.ts. */
+
+export type GuideLines = readonly [string] | readonly [string, string]
+
+export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
+  'hud.age': ['How old the universe is.', 'It began with the Big Bang you set off.'],
+  'hud.era': ['The age it is in: early on stars are', 'born fast, then slower and slower.'],
+  'hud.focus': ['What you picked, in a few words.', 'With nothing picked, how fast time runs.'],
+  'hud.civs': ['How many civilisations are alive.', 'Click it, or press J, to visit one.'],
+
+  'dock.pause': ['Pause and play (Space).', 'Time stops, but you can still look around.'],
+  'dock.clock': ['How fast time runs: one second here', 'is this many years out there.'],
+  'dock.slider': ['Drag it, or press [ and ], to change it.', 'Slow down to see a civilisation grow.'],
+  'dock.theirs': ['While you watch a civilisation, Their pace', 'slows time so you can see them change.'],
+  'dock.view': ['Dark matter, habitable worlds, zoom,', 'frame your pick, next world, reset.'],
+  'dock.panels': ['Settings, and Help (H or ?).', 'Help lists every key and every guide.'],
+
+  'rail.head': ['Every civilisation, biggest first.', 'Click the title to fold the list away.'],
+  'rail.row': ['One row per people: emblem, name, stage.', 'Click a row, or press J, to fly to them.'],
+  'rail.stars': ['How many stars they hold,', 'and a line of how that grew.'],
+  'rail.badge': ['What is happening to them now:', 'a golden age, a war, a famine, a split.'],
+  'rail.eye': ['Watch them: time slows to their pace', 'and a strip tells their story.'],
+  'rail.news': ['The newest big moment of any people.', 'Click it to go there.'],
+
+  'map.view': ['View (or V) dims the stars and gas', 'so every civilisation stands out.'],
+  'map.land': ['Solid colour is land one people holds.', 'Each people has its own colour.'],
+  'map.shared': ['Grey stripes are shared ground.', 'Stars drift, so in time peoples mix.'],
+  'map.banner': ['A banner names a people and its stars.', 'The crown sits on its capital.'],
+  'map.edge': ['A banner at the screen edge points', 'to a people out of view.'],
+  'map.pips': ['Closer in, a dot in a people’s colour', 'sits on each star they hold.'],
+
+  'world.globe': ['The world itself, as it looks now.', 'Click it to frame it in view (Enter).'],
+  'world.orbit': ['Its star is on the left; green is where', 'water stays liquid. White marks this world.'],
+  'world.warmth': ['How warm it is: icy blue to burning red.', 'Water, air, ice: bright if it has them.'],
+  'world.ladder': ['Steps of life; the framed one is now.', 'A mark at the end: what set life back.'],
+  'world.strip': ['Its moons, then the worlds of its star.', 'Click one to go there.'],
+  'world.more': ['More shows the numbers:', 'size, mass, year, moons and history.'],
+
+  'civ.head': ['Their emblem, name and stage now.', 'When they must choose, a question waits.'],
+  'civ.ladder': ['Stages: fire, farms, cities, space, stars.', 'The framed one is where they are now.'],
+  'civ.holds': ['Stars held, worlds with cities, and stars', 'their probes reached; the line is growth.'],
+  'civ.meters': ['Unity, wealth, and how built up home is.', 'A fuller bar: more united, richer, busier.'],
+  'civ.turns': ['Their turning points, newest first,', 'and when each one came.'],
+  'civ.rel': ['Peoples they have met.', 'Click one to go to them.'],
+
+  'star.head': ['The star’s name.', 'Click it to give it a name of your own.'],
+  'star.picture': ['The star as it looks. Red stars live long;', 'blue ones burn out fast.'],
+  'star.lines': ['What kind of star, how long it has left,', 'and how many of its planets remain.'],
+  'star.strip': ['Its planets, nearest first; click one.', 'A cross is lost; hollow went rogue.'],
+  'star.save': ['Save (B) keeps it in the codex', 'and tells you what happens to it.'],
+
+  'galaxy.head': ['The galaxy’s name.', 'Click it to give it a name of your own.'],
+  'galaxy.lines': ['Its shape, how many stars it has,', 'and where life and minds are.'],
+  'galaxy.history': ['Its story, newest first: mergers,', 'bursts of star birth, a waking core.'],
+  'galaxy.actions': ['Follow (F) keeps it in view', 'as the universe moves.'],
+
+  'hole.picture': ['A black hole, with the hot gas', 'that swirls around it while it feeds.'],
+  'hole.lines': ['What kind it is, where it sits,', 'and what it has swallowed.'],
+  'hole.actions': ['Follow (F) keeps it in view.', 'More shows its numbers.'],
+
+  'watch.head': ['Who you are watching, and their stage now.', 'Click the emblem to fly to them.'],
+  'watch.segs': ['Their stages in order, oldest on the left.', 'A longer block is a longer stage.'],
+  'watch.marks': ['What happened to them, at its time.', 'Click one to fly to where it happened.'],
+  'watch.now': ['The bright line is now.', 'The strip grows as time runs.'],
+  'watch.stop': ['Stop ends watching (or W, or Esc)', 'and gives you back your own clock.'],
+
+  'saved.tabs': ['The codex has three tabs:', 'Saved (Y), Story (L) and Timeline (T).'],
+  'saved.rows': ['Everything you saved, with its picture.', 'Click a row to fly there.'],
+  'saved.state': ['How it is doing now:', 'its kind, its life, its people.'],
+  'saved.unsave': ['The cross unsaves it.', 'It goes back to being one body among many.'],
+
+  'story.tabs': ['The codex has three tabs:', 'Saved (Y), Story (L) and Timeline (T).'],
+  'story.rows': ['The story of the universe, newest first.', 'Click a line to fly to where it happened.'],
+  'story.kinds': ['The small picture tells the kind:', 'a first, a saved body, or a big event.'],
+
+  'timeline.tabs': ['The codex has three tabs:', 'Saved (Y), Story (L) and Timeline (T).'],
+  'timeline.strip': ['From the Big Bang on the left to now.', 'Each tick is a first; hover or click one.'],
+  'timeline.late': ['Where the late story starts: star birth', 'has peaked and slowly fades.'],
+  'timeline.list': ['Every first with its time.', 'The first life and first minds are lit.'],
+
+  'settings.look': ['How it looks: the size of the panels', 'and how strong the glowing haze is.'],
+  'settings.comfort': ['Comfort: less motion, fewer pop-ups,', 'and a tour when you leave it alone.'],
+  'settings.saves': ['The universe saves itself in this browser.', 'Export it to a file, or open one.'],
+
+  'ask.head': ['A people on a saved world must choose.', 'Show flies you to them.'],
+  'ask.question': ['What they face, in plain words.', 'Time slows to a year a second.'],
+  'ask.answers': ['Pick an answer, or press its number.', 'Each says what it will do.'],
+  'ask.left': ['How long they wait for you.', 'Then they decide on their own.'],
+
+  'finder.rows': ['Every galaxy, biggest first:', 'its name, its shape and its stars.'],
+  'finder.here': ['The one nearest to where you are looking.'],
+  'finder.keys': ['Click a row, or use the arrow keys', 'and Enter, to fly there.'],
+}
+
+export function guideLines(key: string): readonly string[] {
+  return GUIDE_TEXT[key] ?? []
+}

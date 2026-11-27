@@ -25,6 +25,7 @@ import { stepOutOfSystem } from './stepOut'
 import type { SelectionControl } from './selectionControl'
 import type { SettingsUi } from './settingsWiring'
 import type { CivPage } from './civWiring'
+import type { GuideControl } from '../ui/guideControl'
 
 export interface ActionDeps {
   speed: SpeedControl
@@ -48,6 +49,7 @@ export interface ActionDeps {
   floating: FloatingPanels
   feed: Pick<EventFeed, 'isOpen'>
   help: Pick<HelpOverlay, 'isOpen'>
+  guides: Pick<GuideControl, 'isOpen' | 'close' | 'fromKey'>
   codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show' | 'savedNameOf'>
   savedBook: Pick<SavedBook, 'toggle'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
@@ -113,7 +115,13 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       settingsUi.setClouds(!settingsUi.clouds)
     },
     help: () => {
+      d.guides.close()
       floating.toggle('help')
+    },
+    guide: () => {
+      if (!d.guides.fromKey()) {
+        floating.toggle('help')
+      }
     },
     planetOverlay: () => {
       if (overlayPrefs.toggle()) {
@@ -187,7 +195,10 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       selector.toggleFollow()
     },
     deselect: () => {
-      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, watching: d.civs.watchActive, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
+      switch (escapeStep({ guideOpen: d.guides.isOpen, helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, watching: d.civs.watchActive, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
+        case 'closeGuide':
+          d.guides.close()
+          break
         case 'closeSettings':
           floating.close('settings')
           break

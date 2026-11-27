@@ -4,6 +4,7 @@ import { formatCount } from './describe'
 import { capitalise } from './sentence'
 import { element, setText } from './dom'
 import type { FloatingPanel } from './panels'
+import { guideButton } from './guideButton'
 
 export const GALAXY_LIST_REFRESH_MS = 500
 
@@ -49,7 +50,7 @@ export class GalaxyList implements FloatingPanel {
     this.node.hidden = true
     this.node.setAttribute('aria-label', 'Galaxies')
     const head = element('div', 'panel-head')
-    head.append(element('span', 'title', 'Galaxies'), element('span', 'galaxy-list-note', 'by stars · click or ↑ ↓ Enter to fly there'))
+    head.append(element('span', 'title', 'Galaxies'), element('span', 'galaxy-list-note', 'by stars · click or ↑ ↓ Enter to fly there'), guideButton('finder'))
     this.body = element('div', 'galaxy-rows')
     this.body.setAttribute('role', 'listbox')
     this.empty = element('div', 'galaxy-list-note', 'No galaxies found yet')

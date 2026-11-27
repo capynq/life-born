@@ -1,5 +1,6 @@
 import { drawSparkline, iconUrl } from './civIcons'
 import { element } from './dom'
+import { guideButton } from './guideButton'
 
 /* The roster rail (LB-124 roster B): a panel on the left under the HUD, shown once a civilisation exists. Its head names the count and how many are in trouble, toggles the list and the civilisations view; a news line under it announces what changed; then one button per civ, biggest first. Rows are keyed by civ and rewritten only when their content changes. */
 
@@ -106,7 +107,7 @@ export class CivRail {
     this.viewButton.dataset.tip = 'Civilisations view: dim the stars (V)'
     this.viewButton.setAttribute('aria-label', 'Civilisations view (V)')
     this.viewButton.addEventListener('click', () => h.toggleView())
-    head.append(this.toggle, this.headText, this.viewButton)
+    head.append(this.toggle, guideButton('rail'), this.headText, this.viewButton, guideButton('map'))
     this.news = element('div', 'civ-news')
     this.news.hidden = true
     this.news.setAttribute('role', 'status')

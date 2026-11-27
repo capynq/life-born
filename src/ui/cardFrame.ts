@@ -2,10 +2,12 @@ import { cardIconUrl, type CardIcon } from './cardIcons'
 import { CardTabs, type CardTab } from './cardTabs'
 import { CivTab, type CivTabHandlers, type CivTabView } from './civTab'
 import { element } from './dom'
+import { guideButton, setGuide } from './guideButton'
+import { cardGuideOf } from './guides'
 import type { TipLayer } from './tooltip'
 import { WorldPictures } from './worldTab'
 
-/* The card's frame (LB-124 card): the kind picture in the title row, the place kept for a later [?] guide button, the tab row, the World pictures in the body's own pane and the Civilisation pane. The card phase names the place each tick; the frame decides the tab and draws the panes. */
+/* The card's frame (LB-124 card): the kind picture in the title row, the [?] guide button that follows the open tab and the kind of body, the tab row, the World pictures in the body's own pane and the Civilisation pane. The card phase names the place each tick; the frame decides the tab and draws the panes. */
 
 export interface CardPlace {
   key: string
@@ -20,9 +22,11 @@ export class CardFrame {
   readonly world: WorldPictures
   readonly civ: CivTab
   readonly kindIcon: HTMLSpanElement
-  /* Empty until the guides land: one [?] per tab goes here. */
+  /* Holds the [?]: its guide follows the open tab and the kind of body. */
   readonly guideSlot: HTMLSpanElement
+  private readonly guide: HTMLButtonElement
   private kind = ''
+  private icon: CardIcon | null = null
   private shown: CivTabView | null = null
   private cleared = false
 
@@ -31,6 +35,7 @@ export class CardFrame {
       if (tab === 'civ' && this.shown !== null) {
         this.civ.show(this.shown)
       }
+      this.syncGuide()
       onTab(tab)
     })
     this.world = new WorldPictures(tips)
@@ -40,7 +45,8 @@ export class CardFrame {
     this.kindIcon.setAttribute('aria-hidden', 'true')
     this.kindIcon.hidden = true
     this.guideSlot = element('span', 'card-guide-slot')
-    this.guideSlot.setAttribute('aria-hidden', 'true')
+    this.guide = guideButton('star')
+    this.guideSlot.append(this.guide)
   }
 
   setKind(icon: CardIcon | null): void {
@@ -49,6 +55,8 @@ export class CardFrame {
       return
     }
     this.kind = key
+    this.icon = icon
+    this.syncGuide()
     this.kindIcon.hidden = icon === null
     this.kindIcon.style.backgroundImage = icon === null ? '' : `url(${cardIconUrl(icon)})`
   }
@@ -62,7 +70,9 @@ export class CardFrame {
       this.cleared = true
       this.shown = null
       this.tabs.reset()
-      return this.tabs.sync('', -1, null, false, null)
+      const cleared = this.tabs.sync('', -1, null, false, null)
+      this.syncGuide()
+      return cleared
     }
     this.cleared = false
     const labels = civ === null ? null : { main: place.word, mainIcon: cardIconUrl(place.icon), civ: 'Civilisation', civIcon: civ.emblem, civHue: civ.hue }
@@ -71,6 +81,11 @@ export class CardFrame {
     if (civ !== null && tab === 'civ') {
       this.civ.show(civ)
     }
+    this.syncGuide()
     return tab
+  }
+
+  private syncGuide(): void {
+    setGuide(this.guide, cardGuideOf(this.tabs.current === 'civ' && this.shown !== null ? 'civ' : 'main', this.icon))
   }
 }

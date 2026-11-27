@@ -1,0 +1,722 @@
+{
+ "version": 1,
+ "images": {
+  "ask": {
+   "w": 620,
+   "h": 260
+  },
+  "hud": {
+   "w": 300,
+   "h": 120
+  },
+  "dock": {
+   "w": 736,
+   "h": 64
+  },
+  "rail": {
+   "w": 300,
+   "h": 540
+  },
+  "world": {
+   "w": 300,
+   "h": 595
+  },
+  "civ": {
+   "w": 300,
+   "h": 578
+  },
+  "star": {
+   "w": 300,
+   "h": 477
+  },
+  "galaxy": {
+   "w": 300,
+   "h": 470
+  },
+  "hole": {
+   "w": 300,
+   "h": 433
+  },
+  "watch": {
+   "w": 676,
+   "h": 83
+  },
+  "dock-watch": {
+   "w": 826,
+   "h": 64
+  },
+  "saved": {
+   "w": 316,
+   "h": 336
+  },
+  "story": {
+   "w": 316,
+   "h": 336
+  },
+  "timeline": {
+   "w": 316,
+   "h": 336
+  },
+  "finder": {
+   "w": 372,
+   "h": 213
+  },
+  "settings": {
+   "w": 300,
+   "h": 1136
+  },
+  "map": {
+   "w": 968,
+   "h": 728
+  },
+  "map-close": {
+   "w": 480,
+   "h": 320
+  }
+ },
+ "steps": {
+  "ask.head": {
+   "img": "ask",
+   "mark": [
+    21,
+    17,
+    578,
+    34
+   ]
+  },
+  "ask.question": {
+   "img": "ask",
+   "mark": [
+    21,
+    48,
+    578,
+    26
+   ]
+  },
+  "ask.answers": {
+   "img": "ask",
+   "mark": [
+    21,
+    92,
+    578,
+    152
+   ]
+  },
+  "ask.left": {
+   "img": "ask",
+   "mark": [
+    399,
+    21,
+    95,
+    26
+   ]
+  },
+  "hud.age": {
+   "img": "hud",
+   "mark": [
+    21,
+    17,
+    258,
+    26
+   ]
+  },
+  "hud.era": {
+   "img": "hud",
+   "mark": [
+    21,
+    37,
+    258,
+    26
+   ]
+  },
+  "hud.focus": {
+   "img": "hud",
+   "mark": [
+    21,
+    57,
+    258,
+    26
+   ]
+  },
+  "hud.civs": {
+   "img": "hud",
+   "mark": [
+    21,
+    77,
+    258,
+    26
+   ]
+  },
+  "dock.pause": {
+   "img": "dock",
+   "mark": [
+    17,
+    15,
+    34,
+    34
+   ]
+  },
+  "dock.clock": {
+   "img": "dock",
+   "mark": [
+    81,
+    19,
+    126,
+    26
+   ]
+  },
+  "dock.slider": {
+   "img": "dock",
+   "mark": [
+    205,
+    22,
+    134,
+    20
+   ]
+  },
+  "dock.view": {
+   "img": "dock",
+   "mark": [
+    405,
+    15,
+    236,
+    34
+   ]
+  },
+  "dock.panels": {
+   "img": "dock",
+   "mark": [
+    643,
+    15,
+    76,
+    34
+   ]
+  },
+  "rail.head": {
+   "img": "rail",
+   "mark": [
+    17,
+    15,
+    266,
+    46
+   ]
+  },
+  "rail.row": {
+   "img": "rail",
+   "mark": [
+    17,
+    109,
+    240,
+    54
+   ]
+  },
+  "rail.stars": {
+   "img": "rail",
+   "mark": [
+    157,
+    114,
+    93,
+    22
+   ]
+  },
+  "rail.badge": {
+   "img": "rail",
+   "mark": [
+    159,
+    133,
+    91,
+    24
+   ]
+  },
+  "rail.eye": {
+   "img": "rail",
+   "mark": [
+    253,
+    109,
+    30,
+    54
+   ]
+  },
+  "rail.news": {
+   "img": "rail",
+   "mark": [
+    17,
+    59,
+    266,
+    52
+   ]
+  },
+  "world.globe": {
+   "img": "world",
+   "mark": [
+    73,
+    117,
+    154,
+    154
+   ]
+  },
+  "world.orbit": {
+   "img": "world",
+   "mark": [
+    21,
+    273,
+    258,
+    34
+   ]
+  },
+  "world.warmth": {
+   "img": "world",
+   "mark": [
+    21,
+    307,
+    258,
+    28
+   ]
+  },
+  "world.ladder": {
+   "img": "world",
+   "mark": [
+    21,
+    335,
+    258,
+    33
+   ]
+  },
+  "world.strip": {
+   "img": "world",
+   "mark": [
+    21,
+    436,
+    258,
+    70
+   ]
+  },
+  "world.more": {
+   "img": "world",
+   "mark": [
+    21,
+    544,
+    78,
+    34
+   ]
+  },
+  "civ.head": {
+   "img": "civ",
+   "mark": [
+    21,
+    117,
+    258,
+    44
+   ]
+  },
+  "civ.ladder": {
+   "img": "civ",
+   "mark": [
+    21,
+    195,
+    258,
+    36
+   ]
+  },
+  "civ.holds": {
+   "img": "civ",
+   "mark": [
+    21,
+    233,
+    258,
+    26
+   ]
+  },
+  "civ.meters": {
+   "img": "civ",
+   "mark": [
+    21,
+    261,
+    258,
+    98
+   ]
+  },
+  "civ.turns": {
+   "img": "civ",
+   "mark": [
+    21,
+    409,
+    258,
+    80
+   ]
+  },
+  "civ.rel": {
+   "img": "civ",
+   "mark": [
+    21,
+    491,
+    258,
+    34
+   ]
+  },
+  "star.head": {
+   "img": "star",
+   "mark": [
+    47,
+    17,
+    120,
+    26
+   ]
+  },
+  "star.picture": {
+   "img": "star",
+   "mark": [
+    21,
+    83,
+    150,
+    150
+   ]
+  },
+  "star.lines": {
+   "img": "star",
+   "mark": [
+    21,
+    232,
+    258,
+    86
+   ]
+  },
+  "star.strip": {
+   "img": "star",
+   "mark": [
+    21,
+    318,
+    258,
+    70
+   ]
+  },
+  "star.save": {
+   "img": "star",
+   "mark": [
+    209,
+    17,
+    34,
+    34
+   ]
+  },
+  "galaxy.head": {
+   "img": "galaxy",
+   "mark": [
+    47,
+    17,
+    146,
+    26
+   ]
+  },
+  "galaxy.lines": {
+   "img": "galaxy",
+   "mark": [
+    21,
+    49,
+    258,
+    186
+   ]
+  },
+  "galaxy.history": {
+   "img": "galaxy",
+   "mark": [
+    21,
+    229,
+    258,
+    152
+   ]
+  },
+  "galaxy.actions": {
+   "img": "galaxy",
+   "mark": [
+    21,
+    383,
+    258,
+    34
+   ]
+  },
+  "hole.picture": {
+   "img": "hole",
+   "mark": [
+    21,
+    49,
+    150,
+    150
+   ]
+  },
+  "hole.lines": {
+   "img": "hole",
+   "mark": [
+    21,
+    198,
+    258,
+    146
+   ]
+  },
+  "hole.actions": {
+   "img": "hole",
+   "mark": [
+    21,
+    346,
+    258,
+    34
+   ]
+  },
+  "watch.head": {
+   "img": "watch",
+   "mark": [
+    19,
+    19,
+    161,
+    46
+   ]
+  },
+  "watch.segs": {
+   "img": "watch",
+   "mark": [
+    184,
+    38,
+    411,
+    30
+   ]
+  },
+  "watch.marks": {
+   "img": "watch",
+   "mark": [
+    173,
+    13,
+    28,
+    28
+   ]
+  },
+  "watch.now": {
+   "img": "watch",
+   "mark": [
+    587,
+    34,
+    8,
+    34
+   ]
+  },
+  "watch.stop": {
+   "img": "watch",
+   "mark": [
+    598,
+    25,
+    59,
+    34
+   ]
+  },
+  "dock.theirs": {
+   "img": "dock-watch",
+   "mark": [
+    401,
+    15,
+    91,
+    34
+   ]
+  },
+  "saved.tabs": {
+   "img": "saved",
+   "mark": [
+    21,
+    17,
+    274,
+    34
+   ]
+  },
+  "saved.rows": {
+   "img": "saved",
+   "mark": [
+    21,
+    51,
+    246,
+    85
+   ]
+  },
+  "saved.state": {
+   "img": "saved",
+   "mark": [
+    68,
+    77,
+    192,
+    55
+   ]
+  },
+  "saved.unsave": {
+   "img": "saved",
+   "mark": [
+    265,
+    78,
+    30,
+    30
+   ]
+  },
+  "story.tabs": {
+   "img": "story",
+   "mark": [
+    21,
+    17,
+    274,
+    34
+   ]
+  },
+  "story.rows": {
+   "img": "story",
+   "mark": [
+    21,
+    51,
+    274,
+    47
+   ]
+  },
+  "story.kinds": {
+   "img": "story",
+   "mark": [
+    83,
+    54,
+    16,
+    17
+   ]
+  },
+  "timeline.tabs": {
+   "img": "timeline",
+   "mark": [
+    21,
+    17,
+    274,
+    34
+   ]
+  },
+  "timeline.strip": {
+   "img": "timeline",
+   "mark": [
+    25,
+    51,
+    266,
+    24
+   ]
+  },
+  "timeline.late": {
+   "img": "timeline",
+   "mark": [
+    139,
+    73,
+    77,
+    20
+   ]
+  },
+  "timeline.list": {
+   "img": "timeline",
+   "mark": [
+    21,
+    115,
+    274,
+    221
+   ]
+  },
+  "finder.rows": {
+   "img": "finder",
+   "mark": [
+    21,
+    58,
+    330,
+    138
+   ]
+  },
+  "finder.here": {
+   "img": "finder",
+   "mark": [
+    255,
+    68,
+    92,
+    6
+   ]
+  },
+  "finder.keys": {
+   "img": "finder",
+   "mark": [
+    81,
+    17,
+    242,
+    39
+   ]
+  },
+  "settings.look": {
+   "img": "settings",
+   "mark": [
+    21,
+    55,
+    258,
+    228
+   ]
+  },
+  "settings.comfort": {
+   "img": "settings",
+   "mark": [
+    21,
+    287,
+    258,
+    320
+   ]
+  },
+  "settings.saves": {
+   "img": "settings",
+   "mark": [
+    21,
+    612,
+    258,
+    325
+   ]
+  },
+  "map.view": {
+   "img": "map",
+   "mark": null
+  },
+  "map.land": {
+   "img": "map",
+   "mark": [
+    364,
+    56,
+    56,
+    56
+   ]
+  },
+  "map.shared": {
+   "img": "map",
+   "mark": [
+    448,
+    420,
+    56,
+    56
+   ]
+  },
+  "map.banner": {
+   "img": "map",
+   "mark": [
+    441,
+    414,
+    131,
+    50
+   ]
+  },
+  "map.edge": {
+   "img": "map",
+   "mark": [
+    852,
+    583,
+    116,
+    26
+   ]
+  },
+  "map.pips": {
+   "img": "map-close",
+   "mark": [
+    214,
+    134,
+    52,
+    52
+   ]
+  }
+ }
+}
