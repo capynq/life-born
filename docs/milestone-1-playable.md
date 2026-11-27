@@ -24,8 +24,8 @@ Each item is small or already under way. Sizes: S is under a day of builder time
 |---|---|---|---|---|
 | 1 | Countries, Cities and Natural views on a home world's globe, in the close-up and on the card; Countries opens first | LB-124 (W4a) | M | Landed (0c2d089). Left for item 3's round: a one-country world (31% of home worlds) paints one flat colour |
 | 2 | The page and the sim build the same land, so borders never float over the sea; a world's land follows a climate nudge or a strike if the two diverge | LB-124 (W4a step 0; design 3.4 if needed) | S | Done for live worlds: measured on seeds 1 to 3, the land and sea mask never drifts without the player. Not done, and moved to "Out": land following the player's climate nudge or strike, and ended worlds whose planet changed class (22%) |
-| 3 | Watch strip: chronicle icons from the world's log, look-back pictures of past eras, countries and cities on the rail | LB-124 (W4b) | M | Builder running, with the one-country rule |
-| 4 | Every `[?]` guide re-shot from a fresh universe, with steps for the new views and the new clock | LB-124, LB-128 | S | In item 3's round (Home and World re-shot already) |
+| 3 | Watch strip: chronicle icons from the world's log, look-back pictures of past eras, countries and cities on the rail | LB-124 (W4b) | M | Landed, with the one-country rule |
+| 4 | Every `[?]` guide re-shot from a fresh universe, with steps for the new views and the new clock | LB-124, LB-128 | S | Done: every guide re-shot from a rules-14 universe (seed 2); no picture shows a live war |
 | 5 | The clock: steady control, 28 stops in four bands, the hold for the civilisation you look at | LB-128 | done | Landed; needs the owner's eye |
 | 6 | One pixel unit and one design across the HUD; pictures on whole pixels at the common setups | LB-127 | S left | Landed; left: the rail's sparkline half a pixel off in rows with a tag |
 | 7 | The owner's eye on the fixes waiting in review: camera (LB-122, LB-126), black hole disc (LB-123), gradual planet change (LB-125), powers (LB-8) | those tasks | owner | Waiting |
