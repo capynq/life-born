@@ -17,6 +17,8 @@ export const WORLD = {
   eventCap: 60,
   /* Population relaxes toward its target with this e-fold, in ticks of the running stage. */
   relaxTicks: 1.6,
+  /* In event mode (an event grid running) population moves at least this share of the way each tick (design 4.2). */
+  eventRelax: 0.2,
   /* Target population: popPerArea x habitable area x era capacity x the civ's cover; in RISING the bands hold risingPop x area x (0.1 + 0.9 progress). */
   popPerArea: 4,
   risingPop: 0.0004,
@@ -66,6 +68,43 @@ export const WORLD = {
   rare: 0.1,
   sacred: 0.05,
   palette: 14,
+  /* Event ticks per civ pattern (design 2.2): war and uprising one year, capped at eventCap; plague and famine two years, capped at blightCap. */
+  blightTick: 2,
+  blightCap: 30,
+  /* Unions (design 4.3): 0.6 per century x K x the excess over N*, the pair weighted by openness; near-equals (within unionEqual) from the industrial age form a named union. World government: space age on, K at least worldK, worldMax countries or fewer, once a century. A union breaks up at breakupRate per century x (1 - K) x (T + 0.2): its most restless member leaves under its old name. */
+  unionRate: 0.6 / 100,
+  unionEqual: 1.5,
+  worldRate: 1 / 100,
+  worldK: 0.7,
+  worldMax: 3,
+  breakupRate: 0.3 / 100,
+  /* A country younger than this does not join a union: it has just won its freedom. */
+  unionGrace: 150,
+  /* Plague (design 4.8): starts at the largest port, hops one route a blight tick with chance plagueHop, keeps a region sick sickYears, and on arrival kills 10 to 25% of its people (city size x0.75 to 0.9) until the civ's cover hit is met; a sick town under plagueTown people dies with chance plagueDeath. A struck region keeps a weight cut that heals with an e-fold of scarYears. */
+  plagueHop: 0.5,
+  sickYears: 6,
+  plagueKill: [0.1, 0.25] as readonly [number, number],
+  plagueTown: 0.15,
+  plagueDeath: 0.5,
+  scarYears: 25,
+  /* Famine (design 4.8): farm regions drier than the world median plus 15 to 30% of the rest are at risk; it starts in the driest one to three and spreads to bordering regions at risk with chance famineHop a blight tick; struck fields lose famineLoss of their people a tick until the civ's cover hit is met, then recover. */
+  famineHop: 0.6,
+  famineExtra: [0.15, 0.3] as readonly [number, number],
+  famineLoss: 0.15,
+  famineSeeds: 3,
+  /* The weight a struck region keeps while it is sick or starving. */
+  harm: 0.5,
+  /* The Fall (design 4.8): 60 to 80% of the cities become ruins of their era, every country ends and the borders dissolve; surviving towns beyond every capital's reach rise as small countries with an e-fold of riseYears by era (recovery). Boom then collapse: the largest country shatters along culture lines into 2 to 5 parts, and 20 to 40% of its cities lose half their people. */
+  fallRuin: [0.6, 0.8] as readonly [number, number],
+  /* After the Fall the world stays dark this many years: no town is founded, no land is claimed, no country rises; then recovery begins. */
+  darkYears: 300,
+  riseYears: [1e9, 300, 400, 600, 1e9, 1e9, 1e9, 1e9],
+  collapseParts: [2, 5] as readonly [number, number],
+  collapseHit: [0.2, 0.4] as readonly [number, number],
+  /* Snapshots for looking back (design 7): one at each era change, the Fall and the end (eraSnaps kept, the oldest dropped first), and keyframes every snapEvery ticks (keySnaps kept: when full every other one goes and the spacing doubles). */
+  eraSnaps: 8,
+  keySnaps: 8,
+  snapEvery: 32,
 } as const
 
 export const ERA = { camps: 0, villages: 1, kingdoms: 2, earlyModern: 3, industrial: 4, space: 5, interstellar: 6, mega: 7 } as const
@@ -75,7 +114,14 @@ export const MODE = { surface: 0, shelf: 1, under: 2 } as const
 export const PURPOSE = { capital: 0, farming: 1, port: 2, mining: 3, holy: 4, fortress: 5, industry: 6, science: 7, spaceport: 8 } as const
 export const PURPOSE_COUNT = 9
 
-export const RUIN = { none: 0, faded: 1, war: 2, ended: 3, starved: 4 } as const
+export const RUIN = { none: 0, faded: 1, war: 2, ended: 3, starved: 4, fall: 5, plague: 6 } as const
+
+/* A country's form: plain, a named union of near-equals, or the world government. */
+export const FORM = { plain: 0, union: 1, world: 2 } as const
+
+export const BLIGHT = { plague: 0, famine: 1 } as const
+
+export const SNAP = { era: 0, key: 1, fall: 2, end: 3 } as const
 
 export const WAR_KIND = { border: 0, great: 1, civil: 2 } as const
 
@@ -94,6 +140,18 @@ export const LOG = {
   civilWar: 11,
   countryFell: 12,
   razed: 13,
+  union: 14,
+  unionFormed: 15,
+  breakup: 16,
+  worldGov: 17,
+  plague: 18,
+  plagueEnded: 19,
+  famine: 20,
+  famineEnded: 21,
+  fall: 22,
+  collapse: 23,
+  rise: 24,
+  uprising: 25,
 } as const
 
 export const NONE = 255
@@ -121,4 +179,13 @@ export const SALT = {
   great: 0x77677274,
   breakaway: 0x7762726b,
   sack: 0x7773636b,
+  union: 0x77756e69,
+  unionPick: 0x7775706b,
+  breakup: 0x7762726c,
+  plague: 0x77706c67,
+  plagueKill: 0x77706b6c,
+  famine: 0x7766616d,
+  fall: 0x7766616c,
+  collapse: 0x77636f6d,
+  rise: 0x77726973,
 } as const

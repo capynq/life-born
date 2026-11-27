@@ -14,6 +14,9 @@ export interface Country {
   colour: number
   strength: number
   regions: number
+  /* FORM: plain, a named union (its second name root in `partner`) or the world government. */
+  form: number
+  partner: number
 }
 
 export interface City {
@@ -45,6 +48,32 @@ export interface War {
   fellB: number
 }
 
+/* A plague or famine running on the ground (design 4.8): its kind, the years it runs, where it began and whether the civ's cover hit has been met. */
+export interface Blight {
+  kind: number
+  start: number
+  end: number
+  origin: number
+  met: number
+}
+
+/* One look-back picture (design 7): the year, why it was taken (SNAP), the era and stage, the tick count and the packed bytes (owner per region, marks, cities) as base64. */
+export interface Snapshot {
+  year: number
+  kind: number
+  era: number
+  stage: number
+  ticks: number
+  data: string
+}
+
+export interface Snapshots {
+  era: Snapshot[]
+  keys: Snapshot[]
+  every: number
+  lastKey: number
+}
+
 export interface WorldState {
   seed: number
   civ: number
@@ -71,10 +100,20 @@ export interface WorldState {
   devast: Float64Array
   city: Uint16Array
   takenAt: Float64Array
+  /* Per region: the union member it came from (NONE when it is its owner's own), the year it joined by union, the year plague reached it, and the years famine struck it and its fields recovered (-1 for none). */
+  member: Uint8Array
+  joinedAt: Float64Array
+  sickAt: Float64Array
+  hungerAt: Float64Array
+  fedAt: Float64Array
   countries: Country[]
   cities: City[]
   wars: War[]
   log: number[][]
+  blights: Blight[]
+  snaps: Snapshots
+  /* The year of the last Fall, -1 for none. */
+  fallAt: number
   nextCity: number
   peakCities: number
 }

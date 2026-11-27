@@ -1,7 +1,9 @@
+import { touched } from './borders'
 import { ERA, LOG, NO_CITY, NONE, PURPOSE, PURPOSE_COUNT, RUIN, SALT, WORLD } from './config'
-import { canFound, capitalHops, foundCountry } from './countries'
+import { aliveCount, canFound, foundCountry, nearCapital } from './countries'
+import { targetCount } from './politics'
 import type { Land } from './land'
-import { addLog, draw } from './state'
+import { addLog, draw, inDark } from './state'
 import type { City, CivVars, WorldState } from './types'
 
 const weights = new Float64Array(PURPOSE_COUNT)
@@ -22,11 +24,11 @@ function purposeWeights(land: Land, r: number, era: number, K: number, aggr: num
   return weights
 }
 
-function bestPurpose(w: Float64Array, noise: (k: number) => number): number {
+function bestPurpose(s: WorldState, w: Float64Array, id: number, year: number): number {
   let best: number = PURPOSE.farming
   let bestV = -1
   for (let k = 1; k < PURPOSE_COUNT; k++) {
-    const v = w[k] * noise(k)
+    const v = w[k] === 0 ? 0 : w[k] * (0.85 + 0.3 * draw(s, id * 16 + k, year, SALT.city))
     if (v > bestV) {
       bestV = v
       best = k
@@ -35,21 +37,40 @@ function bestPurpose(w: Float64Array, noise: (k: number) => number): number {
   return best
 }
 
-function spaceportsOf(s: WorldState, country: number): number {
-  let n = 0
+/* Live spaceports per country, counted once per city pass and kept as purposes change in it. */
+const ports = new Int32Array(WORLD.countryIds)
+let portsFor: WorldState | null = null
+
+function countPorts(s: WorldState): void {
+  ports.fill(0)
   for (const c of s.cities) {
-    n += c.diedAt < 0 && c.country === country && c.purpose === PURPOSE.spaceport ? 1 : 0
+    if (c.diedAt < 0 && c.country !== NONE && c.purpose === PURPOSE.spaceport) {
+      ports[c.country]++
+    }
   }
-  return n
 }
 
 function pickPurpose(s: WorldState, land: Land, city: City, v: CivVars, year: number): number {
   const country = city.country === NONE ? undefined : s.countries[city.country]
-  const w = purposeWeights(land, city.region, v.era, v.K, country?.aggr ?? 0.5, country === undefined ? 1 : spaceportsOf(s, country.id))
-  return bestPurpose(w, (k) => 0.85 + 0.3 * draw(s, city.id * 16 + k, year, SALT.city))
+  if (v.era >= ERA.space && portsFor !== s) {
+    countPorts(s)
+    portsFor = s
+  }
+  const w = purposeWeights(land, city.region, v.era, v.K, country?.aggr ?? 0.5, country === undefined ? 1 : ports[country.id])
+  return bestPurpose(s, w, city.id, year)
+}
+
+function setPurpose(city: City, purpose: number): void {
+  if (city.country !== NONE) {
+    ports[city.country] += (purpose === PURPOSE.spaceport ? 1 : 0) - (city.purpose === PURPOSE.spaceport ? 1 : 0)
+  }
+  city.purpose = purpose
 }
 
 export function ruin(s: WorldState, city: City, year: number, cause: number): void {
+  if (city.purpose === PURPOSE.spaceport && city.country !== NONE) {
+    ports[city.country]--
+  }
   city.diedAt = year
   city.cause = cause
   s.city[city.region] = NO_CITY
@@ -79,6 +100,11 @@ function lastRuinAt(s: WorldState, r: number): number {
   return id
 }
 
+/* After a Fall, until the world again holds N* countries, a new town does not make itself a country: countries come back one by one through the rise (fall.ts). */
+function recovering(s: WorldState, v: CivVars): boolean {
+  return s.fallAt >= 0 && aliveCount(s) < targetCount(v.K, v.era)
+}
+
 function newCity(s: WorldState, land: Land, r: number, v: CivVars, year: number): City {
   const city: City = {
     id: s.nextCity++,
@@ -98,30 +124,18 @@ function newCity(s: WorldState, land: Land, r: number, v: CivVars, year: number)
   }
   s.cities.push(city)
   s.city[r] = city.id
-  if (s.peakCities === 0) {
+  if (city.id === 0) {
     addLog(s, year, LOG.firstCity, city.id, -1, r)
   }
-  if (s.owner[r] === NONE && !nearCapital(s, land, r, v.era) && canFound(s)) {
+  if (s.owner[r] === NONE && !nearCapital(s, land, r, v.era) && canFound(s) && !recovering(s, v)) {
     foundCountry(s, r, city.id, year)
     city.country = s.owner[r]
-    city.purpose = PURPOSE.capital
+    setPurpose(city, PURPOSE.capital)
   } else {
-    city.purpose = pickPurpose(s, land, city, v, year)
+    setPurpose(city, pickPurpose(s, land, city, v, year))
   }
   city.origin = city.purpose
   return city
-}
-
-function nearCapital(s: WorldState, land: Land, r: number, era: number): boolean {
-  for (const c of s.countries) {
-    if (c.ended < 0) {
-      const hops = capitalHops(s, land, c, era)
-      if (hops !== null && hops[r] <= WORLD.reach[era]) {
-        return true
-      }
-    }
-  }
-  return false
 }
 
 /* Cities (design 4.5): deaths, then foundings in region order, then sizes; purposes re-pick at an era change with hysteresis. No new city after the leap. */
@@ -144,6 +158,7 @@ export function updateCities(s: WorldState, land: Land, v: CivVars, eraChanged: 
   const dieMin = WORLD.cityDie * WORLD.cityMin
   const urban = WORLD.urban[v.era]
   const cities = s.cities
+  portsFor = null
   let live = 0
   for (let i = 0; i < cities.length; i++) {
     const city = cities[i]
@@ -172,11 +187,11 @@ export function updateCities(s: WorldState, land: Land, v: CivVars, eraChanged: 
     if (eraChanged && city.purpose !== PURPOSE.capital) {
       const next = pickPurpose(s, land, city, v, year)
       if (next !== city.purpose && weights[next] > WORLD.purposeHysteresis * weights[city.purpose]) {
-        city.purpose = next
+        setPurpose(city, next)
       }
     }
   }
-  if (v.era <= ERA.space && v.stage > 0 && live < WORLD.citiesAlive) {
+  if (v.era <= ERA.space && v.stage > 0 && live < WORLD.citiesAlive && !inDark(s, year)) {
     const foundMin = WORLD.cityMin
     const foundK = WORLD.cityFound * density
     for (let i = 0; i < list.length && live < WORLD.citiesAlive; i++) {
@@ -208,6 +223,7 @@ export function endAll(s: WorldState, year: number, cause: number): void {
   for (const c of s.countries) {
     if (c.ended < 0) {
       c.ended = year
+      touched()
       c.cause = LOG.ended
       c.capital = -1
     }

@@ -1,5 +1,6 @@
 import { STAGE } from '../systems/civ/config'
 import type { BuiltWorld } from '../systems/world/classes'
+import { LOG } from '../systems/world/config'
 import type { WorldState } from '../systems/world/types'
 import { countryCss } from './worldLabGlobe'
 import { agoText, nameOf, peopleText, sentence, yearsText } from './worldLabText'
@@ -15,6 +16,8 @@ const STAGE_ICONS: readonly { label: string; rgb: string; art: readonly string[]
   { label: 'Stay home', rgb: '#c8a0ff', art: ['.........', '...###...', '..#####..', '.#######.', '#########', '#.......#', '#.##.##.#', '#.##.##.#', '#########'] },
   { label: 'Ended', rgb: '#8a8478', art: ['.........', '.#.....#.', '.##...##.', '..##.##..', '...###...', '..##.##..', '.##...##.', '.#.....#.', '.........'] },
 ]
+
+const ALARM = new Set<number>([LOG.warBegun, LOG.cityTaken, LOG.greatWar, LOG.civilWar, LOG.razed, LOG.plague, LOG.famine, LOG.fall, LOG.collapse, LOG.uprising])
 
 export interface Sample {
   tick: number
@@ -261,7 +264,7 @@ export class Panel {
       if (text === '') {
         continue
       }
-      const li = el('li', row[1] === 1 || row[1] === 4 || row[1] === 10 || row[1] === 11 || row[1] === 13 ? 'wl-alarm' : '')
+      const li = el('li', ALARM.has(row[1]) ? 'wl-alarm' : '')
       li.append(el('span', 'wl-when', agoText(p.found + p.sinceMinds - row[0])), el('span', '', text))
       this.log.append(li)
     }

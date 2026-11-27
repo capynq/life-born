@@ -21,14 +21,14 @@ export interface WorldRun {
 
 export const FOUND_YEAR = 1000
 
-export function createRun(seed: number, land: Land, ice: boolean): WorldRun {
+export function createRun(seed: number, land: Land, ice: boolean, found = FOUND_YEAR): WorldRun {
   const civ = createWorld(seed, buildGraph({ x: [0], y: [0], rich: [1], sys: [seed % 100000] }), 0)
-  const run: WorldRun = { civ, world: createWorldState(land.seed, 0, ice), land, rows: [], found: FOUND_YEAR }
+  const run: WorldRun = { civ, world: createWorldState(land.seed, 0, ice), land, rows: [], found }
   recordScript(civ, 0, (row) => {
     run.rows.push(row)
     pushRow(run.world, row)
   })
-  queueFound(civ, { light: 0, slot: 0, run: 0, ice }, FOUND_YEAR)
+  queueFound(civ, { light: 0, slot: 0, run: 0, ice }, found)
   return run
 }
 

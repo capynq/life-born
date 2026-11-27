@@ -43,7 +43,7 @@ body {
 
 .wl-main {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
   min-width: 0;
 }
 
@@ -453,4 +453,159 @@ body {
   .wl-chip {
     transition: none;
   }
+}
+
+.wl-legend-icons {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px 14px;
+  padding: 8px 10px;
+  background: rgba(9, 12, 22, 0.78);
+  border: 1px solid var(--wl-rule);
+  border-radius: 8px;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.wl-icon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #5d6a84;
+}
+
+.wl-icon canvas {
+  width: 27px;
+  height: 27px;
+  image-rendering: pixelated;
+}
+
+.wl-icon-on {
+  color: var(--wl-ink);
+}
+
+.wl-scrub {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px 0;
+}
+
+.wl-scrub-title {
+  color: var(--wl-soft);
+}
+
+.wl-scrub-track {
+  position: relative;
+  flex: 1;
+  min-width: 160px;
+  display: grid;
+}
+
+.wl-scrub-strip {
+  width: 100%;
+  height: 8px;
+  image-rendering: pixelated;
+}
+
+.wl-scrub-track input {
+  width: 100%;
+  margin: 2px 0 0;
+  accent-color: var(--wl-accent);
+}
+
+.wl-scrub output {
+  min-width: 220px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wl-many-host {
+  display: block;
+  overflow: auto;
+}
+
+.wl-many {
+  padding: 12px 16px;
+}
+
+.wl-many-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 24px;
+  margin-bottom: 12px;
+}
+
+.wl-many-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wl-many-stats {
+  margin: 0;
+  font: 13px/1.5 var(--wl-body);
+  color: var(--wl-ink);
+  white-space: pre-wrap;
+}
+
+.wl-many-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+
+.wl-tile {
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  background: var(--wl-panel);
+  border: 1px solid var(--wl-rule);
+  border-radius: 6px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.wl-tile canvas {
+  width: 100%;
+  aspect-ratio: 2;
+  image-rendering: pixelated;
+}
+
+.wl-tile-bar {
+  display: block;
+  height: 4px;
+  background: var(--wl-war);
+  min-width: 2px;
+}
+
+.wl-tile-bar.wl-tile-ok {
+  background: var(--wl-accent);
+}
+
+.wl-tile-cap {
+  font-size: 12px;
+  color: var(--wl-soft);
+}
+
+.wl-tile-watched {
+  border-color: var(--wl-accent);
+  box-shadow: 0 0 0 1px var(--wl-accent);
+}
+
+.wl-panel[data-past] > * {
+  opacity: 0.35;
+}
+
+.wl-panel[data-past]::before {
+  content: 'The globe shows ' attr(data-past) '. This panel shows now.';
+  display: block;
+  margin-bottom: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--wl-accent);
+  border-radius: 6px;
+  color: var(--wl-ink);
 }

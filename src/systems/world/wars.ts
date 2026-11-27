@@ -2,62 +2,13 @@ import { LOG, NO_CITY, NONE, PURPOSE, RUIN, SALT, WAR_KIND, WORLD } from './conf
 import { ruin } from './cities'
 import { canFound, checkCapitals, endCountry, foundCountry, setOwner } from './countries'
 import { hopsFrom, type Land } from './land'
+import { atWar, borders, busy, ids, pairLen, SLOTS } from './borders'
 import { addLog, cityById, draw } from './state'
 import type { CivVars, War, WorldState } from './types'
 
-const SLOTS = WORLD.countriesAlive
-const pairLen = new Float64Array(SLOTS * SLOTS)
-const slotOf = new Int16Array(WORLD.countryIds).fill(-1)
-const ids = new Int16Array(SLOTS)
 const front = new Int16Array(WORLD.regions)
 const frontTo = new Uint8Array(WORLD.regions)
 const score = new Float64Array(WORLD.regions)
-
-function atWar(s: WorldState, a: number, b: number): boolean {
-  for (const w of s.wars) {
-    if ((w.a === a && w.b === b) || (w.a === b && w.b === a)) {
-      return true
-    }
-  }
-  return false
-}
-
-function busy(s: WorldState, id: number): boolean {
-  return s.wars.some((w) => w.a === id || w.b === id)
-}
-
-/* Border length between every pair of living countries, over land edges and sea links in the era's reach; returns the number of slots. */
-function borders(s: WorldState, land: Land, era: number): number {
-  slotOf.fill(-1)
-  let n = 0
-  for (const c of s.countries) {
-    if (c.ended < 0 && n < SLOTS) {
-      slotOf[c.id] = n
-      ids[n++] = c.id
-    }
-  }
-  pairLen.fill(0)
-  const sea = WORLD.seaReach[era]
-  for (const r of land.habList) {
-    const a = s.owner[r]
-    if (a === NONE || slotOf[a] < 0) {
-      continue
-    }
-    for (let e = land.eStart[r]; e < land.eStart[r + 1]; e++) {
-      const b = s.owner[land.eTo[e]]
-      if (b !== NONE && b > a && slotOf[b] >= 0) {
-        pairLen[slotOf[a] * SLOTS + slotOf[b]] += land.eLen[e]
-      }
-    }
-    for (let e = land.sStart[r]; e < land.sStart[r + 1]; e++) {
-      const b = s.owner[land.sTo[e]]
-      if (land.sDist[e] <= sea && b !== NONE && b > a && slotOf[b] >= 0) {
-        pairLen[slotOf[a] * SLOTS + slotOf[b]] += 1
-      }
-    }
-  }
-  return n
-}
 
 /* The best pair to fight, by border x aggression x balance x keyed noise (design 4.4), skipping pairs already at war; or -1. */
 function pickPair(s: WorldState, n: number, year: number, salt: number, skipBusy: boolean): number {
@@ -86,7 +37,7 @@ function pickPair(s: WorldState, n: number, year: number, salt: number, skipBusy
   return best
 }
 
-function startWar(s: WorldState, pair: number, kind: number, year: number, end: number): void {
+export function startWar(s: WorldState, pair: number, kind: number, year: number, end: number): void {
   const a = Math.floor(pair / 256)
   const b = pair % 256
   s.wars.push({ a, b, kind, start: year, end, gainedA: 0, gainedB: 0, fellA: 0, fellB: 0 })
@@ -128,7 +79,7 @@ export function maybeBorderWar(s: WorldState, land: Land, v: CivVars, dt: number
 }
 
 /* With one country, the civ's war is a civil war: the regions farthest from the capital, by culture first, rise as the old culture's country. */
-function civilSplit(s: WorldState, land: Land, era: number, year: number): number {
+export function civilSplit(s: WorldState, land: Land, era: number, year: number): number {
   const c = s.countries.find((x) => x.ended < 0)
   const capital = c === undefined ? -1 : cityById(s, c.capital)?.region ?? -1
   if (c === undefined || capital < 0 || !canFound(s)) {

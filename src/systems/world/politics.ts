@@ -27,7 +27,8 @@ function fillUnrest(s: WorldState, land: Land, era: number): void {
         continue
       }
       const far = hops === null ? 2 : Math.min(3, hops[r] / reach)
-      unrest[r] = far + (s.culture[r] !== c.id ? 1 : 0) + s.devast[r]
+      const line = s.member[r]
+      unrest[r] = far + (s.culture[r] !== c.id || (line !== NONE && line !== c.id) ? 1 : 0) + s.devast[r]
     }
   }
 }
@@ -43,7 +44,15 @@ export function maybeBreakaway(s: WorldState, land: Land, v: CivVars, dt: number
   if (draw(s, 1, year, SALT.breakaway) >= 1 - Math.exp(-rate * dt)) {
     return
   }
-  fillUnrest(s, land, v.era)
+  secede(s, land, v.era, year)
+}
+
+/* The country with the most restless regions loses them (a foreign culture or union member line, far from the capital, devastated): the rebels take the largest town among them as capital and revive the old name when they can. Returns the rebel country's id, or -1. */
+export function secede(s: WorldState, land: Land, era: number, year: number): number {
+  if (!canFound(s)) {
+    return -1
+  }
+  fillUnrest(s, land, era)
   let worst = -1
   let worstCount = 0
   for (const c of s.countries) {
@@ -60,7 +69,7 @@ export function maybeBreakaway(s: WorldState, land: Land, v: CivVars, dt: number
     }
   }
   if (worst < 0) {
-    return
+    return -1
   }
   const parent = s.countries[worst]
   const capital = cityById(s, parent.capital)?.region ?? -1
@@ -76,15 +85,17 @@ export function maybeBreakaway(s: WorldState, land: Land, v: CivVars, dt: number
     }
   }
   if (seat < 0) {
-    return
+    return -1
   }
+  const line = s.member[seat] !== NONE && s.member[seat] !== worst ? s.member[seat] : s.culture[seat]
+  const root = line !== NONE && line !== worst && s.countries[line].ended >= 0 ? s.countries[line].root : -1
   const culture = s.culture[seat]
-  const root = culture !== NONE && culture !== worst && s.countries[culture].ended >= 0 ? s.countries[culture].root : -1
   const rebel = foundCountry(s, seat, s.city[seat], year, worst, root)
   for (const r of land.habList) {
-    if (r !== seat && s.owner[r] === worst && unrest[r] >= UNREST_LINE && r !== capital && (s.culture[r] === culture || unrest[r] >= UNREST_LINE + 0.5)) {
+    if (r !== seat && s.owner[r] === worst && unrest[r] >= UNREST_LINE && r !== capital && (s.culture[r] === culture || (line !== NONE && s.member[r] === line) || unrest[r] >= UNREST_LINE + 0.5)) {
       setOwner(s, r, rebel.id)
     }
   }
   checkCapitals(s, year)
+  return rebel.id
 }

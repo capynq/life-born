@@ -1,6 +1,7 @@
-import { LOG, NO_CITY, NONE, PURPOSE, SALT, WORLD } from './config'
+import { touched } from './borders'
+import { FORM, LOG, NO_CITY, NONE, PURPOSE, SALT, WORLD } from './config'
 import { hopsFrom, type Land } from './land'
-import { addLog, cityById, draw } from './state'
+import { addLog, cityById, draw, inDark } from './state'
 import type { City, Country, WorldState } from './types'
 
 const strengthOf = new Float64Array(WORLD.countryIds)
@@ -10,10 +11,19 @@ export function isAlive(c: Country): boolean {
   return c.ended < 0
 }
 
+/* A country that ends never lives again, so every country before the first living one stays ended: the count starts there (a speed-up only, kept per state object outside it). */
+const firstAlive = new WeakMap<WorldState, number>()
+
 export function aliveCount(s: WorldState): number {
+  const list = s.countries
+  let lo = firstAlive.get(s) ?? 0
+  while (lo < list.length && list[lo].ended >= 0) {
+    lo++
+  }
+  firstAlive.set(s, lo)
   let n = 0
-  for (const c of s.countries) {
-    n += c.ended < 0 ? 1 : 0
+  for (let i = lo; i < list.length; i++) {
+    n += list[i].ended < 0 ? 1 : 0
   }
   return n
 }
@@ -41,8 +51,8 @@ export function canFound(s: WorldState): boolean {
   return s.countries.length < WORLD.countryIds && aliveCount(s) < WORLD.countriesAlive
 }
 
-/* A new country holding one region, with its traits drawn at founding. `root` revives an old culture's name, unless a living country already bears it. */
-export function foundCountry(s: WorldState, region: number, capital: number, year: number, parent = -1, root = -1): Country {
+/* A new country with no land yet, its traits drawn at founding. `root` revives an old culture's name, unless a living country already bears it. */
+export function newCountry(s: WorldState, capital: number, year: number, parent = -1, root = -1): Country {
   const id = s.countries.length
   const revived = root >= 0 && !s.countries.some((o) => o.ended < 0 && o.root === root)
   const c: Country = {
@@ -58,23 +68,56 @@ export function foundCountry(s: WorldState, region: number, capital: number, yea
     colour: pickColour(s, id, year),
     strength: 0,
     regions: 0,
+    form: FORM.plain,
+    partner: -1,
   }
   s.countries.push(c)
-  setOwner(s, region, id)
+  touched()
   const seat = capital >= 0 ? cityById(s, capital) : undefined
   if (seat !== undefined) {
     seat.purpose = PURPOSE.capital
   }
-  addLog(s, year, LOG.founded, id, parent, region)
   return c
 }
 
+/* A new country holding one region, logged as founded. */
+export function foundCountry(s: WorldState, region: number, capital: number, year: number, parent = -1, root = -1): Country {
+  const c = newCountry(s, capital, year, parent, root)
+  setOwner(s, region, c.id)
+  addLog(s, year, LOG.founded, c.id, parent, region)
+  return c
+}
+
+/* A capital that is no longer one goes back to the purpose it was founded with. */
+export function demoteCapital(s: WorldState, cityId: number): void {
+  const city = cityId >= 0 ? cityById(s, cityId) : undefined
+  if (city !== undefined && city.diedAt < 0 && city.purpose === PURPOSE.capital) {
+    city.purpose = city.origin === PURPOSE.capital ? PURPOSE.farming : city.origin
+  }
+}
+
+/* Whether region r lies within the era's reach of any living capital. */
+export function nearCapital(s: WorldState, land: Land, r: number, era: number): boolean {
+  for (const c of s.countries) {
+    if (c.ended < 0) {
+      const hops = capitalHops(s, land, c, era)
+      if (hops !== null && hops[r] <= WORLD.reach[era]) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/* The one writer of a region's owner. A change of owner clears its union member line; a union sets it again after. */
 export function setOwner(s: WorldState, region: number, id: number): void {
   const old = s.owner[region]
+  s.member[region] = NONE
   if (old !== NONE) {
     s.countries[old].regions--
   }
   s.owner[region] = id
+  touched()
   if (id !== NONE) {
     s.countries[id].regions++
     if (s.culture[region] === NONE) {
@@ -95,6 +138,7 @@ export function endCountry(c: Country, year: number, cause: number): void {
     return
   }
   c.ended = year
+  touched()
   c.cause = cause
   c.capital = -1
   c.strength = 0
@@ -136,10 +180,7 @@ export function checkCapitals(s: WorldState, year: number): void {
     if (r >= 0 && s.owner[r] === c.id) {
       continue
     }
-    const old = c.capital >= 0 ? cityById(s, c.capital) : undefined
-    if (old !== undefined && old.diedAt < 0 && old.purpose === PURPOSE.capital) {
-      old.purpose = old.origin === PURPOSE.capital ? PURPOSE.farming : old.origin
-    }
+    demoteCapital(s, c.capital)
     const next = largestCity(s, c.id)
     c.capital = next === undefined ? -1 : next.id
     if (next !== undefined) {
@@ -150,9 +191,24 @@ export function checkCapitals(s: WorldState, year: number): void {
 }
 
 /* Unowned farmland next to a country, within its reach of hops from the capital, joins it with an e-fold of the era's claim years; the strongest bordering country takes it. The keyed draw comes first, so a region that does not claim this tick costs no neighbour scan. */
+/* Whether any neighbour by land, or by a sea link in reach, is owned: a region with none cannot be claimed, so it needs no draw. */
+function ownedNear(land: Land, owner: Uint8Array, r: number, sea: number): boolean {
+  for (let e = land.eStart[r]; e < land.eStart[r + 1]; e++) {
+    if (owner[land.eTo[e]] !== NONE) {
+      return true
+    }
+  }
+  for (let e = land.sStart[r]; e < land.sStart[r + 1]; e++) {
+    if (land.sDist[e] <= sea && owner[land.sTo[e]] !== NONE) {
+      return true
+    }
+  }
+  return false
+}
+
 export function claim(s: WorldState, land: Land, era: number, dt: number, year: number): void {
   const chance = 1 - Math.exp(-dt / WORLD.claimYears[era])
-  if (chance <= 0) {
+  if (chance <= 0 || inDark(s, year)) {
     return
   }
   const reach = WORLD.reach[era]
@@ -163,7 +219,7 @@ export function claim(s: WorldState, land: Land, era: number, dt: number, year: 
   let n = 0
   for (let i = 0; i < list.length; i++) {
     const r = list[i]
-    if (owner[r] !== NONE || settled[r] < 2 || draw(s, r, year, SALT.claim) >= chance) {
+    if (owner[r] !== NONE || settled[r] < 2 || !ownedNear(land, owner, r, sea) || draw(s, r, year, SALT.claim) >= chance) {
       continue
     }
     let best = -1

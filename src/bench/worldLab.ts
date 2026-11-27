@@ -7,6 +7,7 @@ import { STAGE } from '../systems/civ/config'
 import { advance } from '../systems/civ/loop'
 import { buildWorld, classById, type BuiltWorld } from '../systems/world/classes'
 import { createRun, type WorldRun } from '../systems/world/run'
+import { WAR_KIND } from '../systems/world/config'
 import { COL, varsAt } from '../systems/world/script'
 import { advanceWorld } from '../systems/world/tick'
 import { frontRegions } from '../systems/world/wars'
@@ -14,8 +15,13 @@ import type { CivVars } from '../systems/world/types'
 import { Controls, DEFAULT_RATE, yearsPerSecond } from './worldLabControls'
 import { GlobeView, type View } from './worldLabGlobe'
 import { Labels } from './worldLabLabels'
+import { Legend } from './worldLabLegend'
+import { runManyWorlds } from './worldLabMany'
+import { eventsOf } from './worldLabMarks'
 import { Panel, type Sample } from './worldLabPanel'
-import { nameOf, sentence } from './worldLabText'
+import { Scrubber } from './worldLabScrub'
+import { eraText, nameOf, sentence, yearsText } from './worldLabText'
+import { liveView, pastAt, pastList, pastView, type WorldView } from './worldLabView'
 
 /* The world lab (LB-124 W1a): one civ of the real pure civ model on one world, its countries and cities on the game's own globe. Between ticks only the lights flicker and the fronts pulse; every shape on the globe is model state. */
 
@@ -27,6 +33,14 @@ const PACE: Record<number, number> = {
   [STAGE.starfaring]: SPEED_LADDER.indexOf(4),
   [STAGE.inward]: SPEED_LADDER.indexOf(4),
 }
+/* Their pace slows to 10 yr/s while a plague, a famine, a great or civil war, or the first century after a Fall runs: these last 5 to 30 years, under a second at the stage's pace (W1b pace table). Border wars do not slow it; in the farming age one is nearly always on. */
+const EVENT_RATE = 1
+const FALL_SLOW_YEARS = 100
+
+function eventful(w: WorldRun['world']): boolean {
+  return w.blights.length > 0 || w.wars.some((x) => x.kind !== WAR_KIND.border) || (w.fallAt >= 0 && w.year - w.fallAt < FALL_SLOW_YEARS)
+}
+
 const MAX_TICKS_PER_FRAME = 4000
 const MAX_SAMPLES = 1200
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -45,6 +59,8 @@ interface Lab {
   hover: number
   samples: Sample[]
   frames: number
+  /* The snapshot shown by the look-back scrubber, or null for now. */
+  past: number | null
 }
 
 const params = new URLSearchParams(location.search)
@@ -62,6 +78,10 @@ function freshRun(cls: string, seed: number): { built: BuiltWorld; run: WorldRun
 
 export function runWorldLab(): void {
   const host = document.getElementById('lab') as HTMLElement
+  if (params.get('many') !== null) {
+    runManyWorlds(host, params)
+    return
+  }
   const first = freshRun(params.get('cls') ?? 'temperate', Number(params.get('seed') ?? 2))
   const lab: Lab = {
     cls: first.built.kind.id,
@@ -77,6 +97,7 @@ export function runWorldLab(): void {
     hover: -1,
     samples: [],
     frames: 0,
+    past: null,
   }
   if (params.get('rate') !== null) {
     lab.rate = Number(params.get('rate'))
@@ -87,7 +108,9 @@ export function runWorldLab(): void {
   const canvas = document.createElement('canvas')
   canvas.className = 'wl-canvas'
   const labels = new Labels()
-  stage.append(canvas, labels.root)
+  const legend = new Legend()
+  stage.append(canvas, labels.root, legend.root)
+  const scrubber = new Scrubber({ onPick: (i) => (lab.past = i) })
   const panel = new Panel()
   const controls = new Controls({
     onClass: (id) => reset(id, lab.seed),
@@ -107,14 +130,14 @@ export function runWorldLab(): void {
   })
   const main = document.createElement('main')
   main.className = 'wl-main'
-  main.append(controls.top, stage, controls.bottom)
+  main.append(controls.top, stage, scrubber.root, controls.bottom)
   host.append(main, panel.root)
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
   let image: ImageData | null = null
 
   function reset(cls: string, seed: number): void {
     const next = freshRun(cls, seed)
-    Object.assign(lab, { cls: next.built.kind.id, seed, built: next.built, run: next.run, year: next.run.found, samples: [], hover: -1 })
+    Object.assign(lab, { cls: next.built.kind.id, seed, built: next.built, run: next.run, year: next.run.found, samples: [], hover: -1, past: null })
   }
 
   function catchUp(): void {
@@ -168,6 +191,12 @@ export function runWorldLab(): void {
     globe.R = Math.floor(Math.min(w, h) * 0.43 * lab.zoom)
   }
 
+  function viewNow(): WorldView {
+    const s = lab.run.world
+    const snap = lab.past === null ? undefined : pastAt(s, lab.past)
+    return snap === undefined ? liveView(s, lab.built.land, Math.max(s.year, Math.min(lab.year, s.year + 2 * Math.max(1, s.gridStep)))) : pastView(s, snap)
+  }
+
   let last = performance.now()
   let drag: number | null = null
   let panelAt = 0
@@ -178,6 +207,9 @@ export function runWorldLab(): void {
     const w = lab.run.world
     if (lab.follow) {
       lab.rate = PACE[w.stage] ?? DEFAULT_RATE
+      if (w.stage >= STAGE.settled && w.stage <= STAGE.spacefaring && eventful(w)) {
+        lab.rate = Math.min(lab.rate, EVENT_RATE)
+      }
     }
     if (lab.playing && w.stage !== STAGE.ended) {
       lab.year += yearsPerSecond(lab.rate) * dt
@@ -188,13 +220,22 @@ export function runWorldLab(): void {
     }
     layout()
     const time = STILL ? 0 : now / 1000
-    const tickYears = Math.max(1, lab.run.world.gridStep)
-    globe.render(lab.built, lab.run.world, { hoverCountry: lab.hover, time, view: lab.view, tickYears })
+    const view = viewNow()
+    const live = lab.past === null ? lab.run.world : null
+    globe.render(lab.built, view, { hoverCountry: lab.hover, time, view: lab.view }, live)
     if (image !== null) {
       image.data.set(globe.bytes)
       ctx.putImageData(image, 0, 0)
     }
-    labels.update(globe, lab.built, lab.run.world, lab.view, ART_SCALE, lab.hover)
+    labels.update(globe, lab.built, w.seed, w.civ, view, lab.view, ART_SCALE, lab.hover)
+    legend.update(eventsOf(view, live))
+    const pastText = lab.past === null ? 'Now' : `${yearsText(Math.max(0, view.year - lab.run.found))} · ${eraText(view.era)}`
+    scrubber.sync(w, lab.past, pastText)
+    if (lab.past === null) {
+      delete panel.root.dataset.past
+    } else {
+      panel.root.dataset.past = pastText
+    }
     if (now - panelAt > 120) {
       panelAt = now
       const s = lab.run.world
@@ -302,6 +343,11 @@ export function runWorldLab(): void {
       },
       zoom: (z: number) => (lab.zoom = z),
       hover: (c: number) => (lab.hover = c),
+      lookBack: (index: number | null) => (lab.past = index),
+      past: () => pastList(lab.run.world),
+      events: () => [...eventsOf(viewNow(), lab.past === null ? lab.run.world : null).entries()],
+      blights: () => lab.run.world.blights.map((b) => ({ ...b })),
+      faceRegion: (region: number) => (globe.rot = faceAngle(lab.built, region)),
     },
   })
   requestAnimationFrame(frame)

@@ -90,16 +90,39 @@ function pickWeighted(s: WorldState, land: Land, pool: readonly number[], weight
   return pool[pool.length - 1]
 }
 
-/* Population relaxes toward the civ's total, spread by area x the era's weights x access (design 4.2); unfarmed roamed land holds bands only. Devastation heals with an e-fold of devastFold years. */
-export function grow(s: WorldState, land: Land, v: CivVars, dt: number, relax: number): number {
+/* The civ's total for the world at these variables (design 1.3): in RISING the bands, after it popPerArea x area x era capacity x cover. */
+export function totalOf(land: Land, v: CivVars): number {
+  return v.stage === 0 ? WORLD.risingPop * land.habArea * (0.1 + 0.9 * v.progress) : WORLD.popPerArea * land.habArea * WORLD.eraCap[v.era] * v.cover
+}
+
+/* The share of its weight a region loses to plague or famine: the full harm while sick or starving, healing with an e-fold of scarYears after. */
+export function harmOf(s: WorldState, r: number, year: number): number {
+  let keep = 1
+  const sick = s.sickAt[r]
+  if (sick >= 0) {
+    const past = year - sick - WORLD.sickYears
+    keep *= 1 - (past <= 0 ? WORLD.harm : past < 6 * WORLD.scarYears ? WORLD.harm * Math.exp(-past / WORLD.scarYears) : 0)
+  }
+  if (s.hungerAt[r] >= 0) {
+    const fed = s.fedAt[r]
+    const past = fed < 0 ? 0 : year - fed
+    keep *= 1 - (past < 6 * WORLD.scarYears ? WORLD.harm * Math.exp(-past / WORLD.scarYears) : 0)
+  }
+  return 1 - keep
+}
+
+/* Population relaxes toward the civ's total, spread by area x the era's weights x access (design 4.2); unfarmed roamed land holds bands only, and plague or famine cuts a struck region's weight. Devastation heals with an e-fold of devastFold years. Returns the people after. */
+export function grow(s: WorldState, land: Land, v: CivVars, dt: number, relax: number, year: number): number {
   const group = land.weight[eraGroup(v.era)]
   const rising = v.stage === 0
-  const total = rising ? WORLD.risingPop * land.habArea * (0.1 + 0.9 * v.progress) : WORLD.popPerArea * land.habArea * WORLD.eraCap[v.era] * v.cover
+  const total = totalOf(land, v)
   const heal = Math.exp(-dt / WORLD.devastFold)
   const devast = s.devast
   const settled = s.settled
   const owner = s.owner
   const people = s.pop
+  const sick = s.sickAt
+  const hunger = s.hungerAt
   const list = land.habList
   const roamShare = rising ? 1 : WORLD.roamWeight
   let sum = 0
@@ -110,6 +133,9 @@ export function grow(s: WorldState, land: Land, v: CivVars, dt: number, relax: n
     let w = 0
     if (st === SETTLED_FARM && !rising) {
       w = group[r] * (owner[r] === NONE ? WORLD.unownedAccess : 1) * (1 - 0.5 * devast[r])
+      if (sick[r] >= 0 || hunger[r] >= 0) {
+        w *= 1 - harmOf(s, r, year)
+      }
     } else if (st >= SETTLED_ROAM) {
       w = group[r] * roamShare
     }
@@ -123,6 +149,15 @@ export function grow(s: WorldState, land: Land, v: CivVars, dt: number, relax: n
     const r = list[i]
     people[r] += (scale * target[r] - people[r]) * f
     pop += people[r]
+  }
+  return pop
+}
+
+/* The people the world holds now. */
+export function peopleOf(s: WorldState, land: Land): number {
+  let pop = 0
+  for (const r of land.habList) {
+    pop += s.pop[r]
   }
   return pop
 }

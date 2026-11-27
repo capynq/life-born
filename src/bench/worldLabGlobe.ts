@@ -2,18 +2,16 @@ import { Framebuffer } from '../render/framebuffer'
 import { drawGlobe, globeLightInto, type GlobeLight } from '../render/globe'
 import { C, PALETTE_RGB } from '../render/palette'
 import { axialTiltRad } from '../surface'
-import { NONE, WORLD } from '../systems/world/config'
-import { frontRegions } from '../systems/world/wars'
 import type { BuiltWorld } from '../systems/world/classes'
 import type { WorldState } from '../systems/world/types'
-import { drawCities, drawRoutes } from './worldLabMarks'
+import { drawCities, drawEvents, drawRoutes } from './worldLabMarks'
+import { tintRegions } from './worldLabTint'
+import type { WorldView } from './worldLabView'
 
 export type View = 'countries' | 'cities' | 'natural'
 
 const TILT = 0.32
 const LIGHT = { x: -0.75, y: -0.15 }
-const FRONT_RED: readonly [number, number, number] = [240, 52, 40]
-const FRONT_HOT: readonly [number, number, number] = [255, 150, 90]
 
 /* Fourteen bold country colours spread round the wheel, so neighbours read apart over a blue sea (the lab's own; the game's dim civ inks are a separate rule). */
 const COUNTRY_HEX = ['#e8553f', '#f0a030', '#e6cf48', '#8fd14f', '#3dbd6c', '#35c7b6', '#4aa8f0', '#7a82f5', '#a967ea', '#e05fc0', '#f29a8c', '#c9a36a', '#a6dccf', '#ff7b9c']
@@ -34,8 +32,6 @@ export interface FrameInfo {
   hoverCountry: number
   time: number
   view: View
-  /* Years per tick of the stage grid, for how long a taken region stays marked. */
-  tickYears: number
 }
 
 /* The lab globe: the game's own drawGlobe for the planet, then the model's countries, fronts, cities and routes over it, all read from real state. */
@@ -50,7 +46,6 @@ export class GlobeView {
   R = 1
   rot = 0
   private light: GlobeLight = { x: 0, y: 0, z: 0 }
-  private readonly front = new Uint8Array(WORLD.regions)
 
   resize(w: number, h: number): void {
     this.fb.resize(w, h)
@@ -119,7 +114,7 @@ export class GlobeView {
     }
   }
 
-  render(world: BuiltWorld, s: WorldState, info: FrameInfo): void {
+  render(world: BuiltWorld, view: WorldView, info: FrameInfo, s: WorldState | null): void {
     const fb = this.fb
     fb.clear(C.void)
     for (let k = 0; k < (fb.width * fb.height) / 140; k++) {
@@ -134,85 +129,14 @@ export class GlobeView {
     }
     this.mapPixels(world)
     if (info.view !== 'natural') {
-      this.tint(world, s, info)
+      tintRegions(this, world, view, info)
     }
-    if (info.view === 'cities') {
-      drawRoutes(this, world, s)
+    if (info.view === 'cities' && s !== null) {
+      drawRoutes(this, world, s, view)
     }
-    drawCities(this, world, s, info)
-  }
-
-  private tint(world: BuiltWorld, s: WorldState, info: FrameInfo): void {
-    const land = world.land
-    const { cols } = world.surface
-    const W = this.fb.width
-    const flash = Math.floor(info.time * 4) % 2 === 0
-    const pulse = 0.65 + 0.3 * Math.sin(info.time * 9)
-    const fresh = Math.max(1, info.tickYears)
-    const out = this.bytes
-    frontRegions(s, land, this.front)
-    const ownerAt = (cell: number): number => {
-      const r = land.cellRegion[cell]
-      return land.hab[cell] === 1 && land.habitable[r] === 1 ? s.owner[r] : NONE
-    }
-    const fighting = (a: number, b: number): boolean => s.wars.some((w) => (w.a === a && w.b === b) || (w.a === b && w.b === a))
-    for (let o = 0; o < this.cellOf.length; o++) {
-      const cell = this.cellOf[o]
-      if (cell < 0) {
-        continue
-      }
-      const b = o * 4
-      const lit = this.litOf[o]
-      const day = lit > 0.05 ? 0.62 + 0.38 * Math.min(1, lit * 1.4) : lit > -0.05 ? 0.4 : 0.2
-      const r = land.cellRegion[cell]
-      const owner = ownerAt(cell)
-      if (info.view === 'cities') {
-        const dim = land.hab[cell] === 1 ? 0.5 : 0.32
-        out[b] = out[b] * dim + 14 * (1 - dim)
-        out[b + 1] = out[b + 1] * dim + 18 * (1 - dim)
-        out[b + 2] = out[b + 2] * dim + 30 * (1 - dim)
-        continue
-      }
-      if (owner === NONE) {
-        const grey = (out[b] + out[b + 1] + out[b + 2]) / 3
-        const dim = land.hab[cell] === 1 ? 0.95 : 0.42
-        const keep = land.hab[cell] === 1 ? 0.45 : 0.6
-        out[b] = (out[b] * keep + grey * (1 - keep)) * dim
-        out[b + 1] = (out[b + 1] * keep + grey * (1 - keep)) * dim
-        out[b + 2] = (out[b + 2] * keep + grey * (1 - keep)) * dim
-        continue
-      }
-      const c = s.countries[owner]
-      const rgb = COUNTRY_RGB[c.colour]
-      const lum = (out[b] + out[b + 1] + out[b + 2]) / 765
-      let k = day * (0.86 + 0.3 * lum) * (1 - 0.45 * s.devast[r])
-      if (info.hoverCountry >= 0 && owner !== info.hoverCountry) {
-        k *= 0.45
-      }
-      let cr = rgb[0] * k
-      let cg = rgb[1] * k
-      let cb = rgb[2] * k
-      const right = cell - (cell % cols) + (((cell % cols) + 1) % cols)
-      const down = cell + cols < land.cellRegion.length ? cell + cols : cell
-      const ro = ownerAt(right)
-      const dn = ownerAt(down)
-      const other = ro !== owner && ro !== NONE ? ro : dn !== owner && dn !== NONE ? dn : -1
-      const taken = s.takenAt[r] >= 0 && s.year - s.takenAt[r] < fresh
-      if (other >= 0) {
-        const war = fighting(owner, other)
-        const edge = war ? (flash ? FRONT_HOT : FRONT_RED) : [Math.min(255, rgb[0] * 0.5 + 150), Math.min(255, rgb[1] * 0.5 + 150), Math.min(255, rgb[2] * 0.5 + 150)]
-        const m = war ? 1 : day
-        cr = edge[0] * m
-        cg = edge[1] * m
-        cb = edge[2] * m
-      } else if ((taken || this.front[r] === 1) && ((o % W) + Math.floor(o / W)) % (taken ? 2 : 3) === 0) {
-        cr = cr * (1 - pulse) + FRONT_RED[0] * pulse
-        cg = cg * (1 - pulse) + FRONT_RED[1] * pulse * 0.6
-        cb = cb * (1 - pulse) + FRONT_RED[2] * pulse * 0.6
-      }
-      out[b] = cr * 0.88 + out[b] * 0.12
-      out[b + 1] = cg * 0.88 + out[b + 1] * 0.12
-      out[b + 2] = cb * 0.88 + out[b + 2] * 0.12
+    drawCities(this, world, view, info)
+    if (info.view !== 'natural') {
+      drawEvents(this, world, view, s, info)
     }
   }
 

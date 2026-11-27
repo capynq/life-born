@@ -33,10 +33,18 @@ export function createWorldState(seed: number, civ: number, ice = false): WorldS
     devast: new Float64Array(R),
     city: new Uint16Array(R).fill(NO_CITY),
     takenAt: new Float64Array(R).fill(-1),
+    member: new Uint8Array(R).fill(NONE),
+    joinedAt: new Float64Array(R).fill(-1),
+    sickAt: new Float64Array(R).fill(-1),
+    hungerAt: new Float64Array(R).fill(-1),
+    fedAt: new Float64Array(R).fill(-1),
     countries: [],
     cities: [],
     wars: [],
     log: [],
+    blights: [],
+    snaps: { era: [], keys: [], every: WORLD.snapEvery, lastKey: 0 },
+    fallAt: -1,
     nextCity: 0,
     peakCities: 0,
   }
@@ -66,6 +74,11 @@ export function cityById(s: WorldState, id: number): City | undefined {
   return undefined
 }
 
+/* Whether the world is in the dark years after a Fall. */
+export function inDark(s: WorldState, year: number): boolean {
+  return s.fallAt >= 0 && year - s.fallAt < WORLD.darkYears
+}
+
 export function addLog(s: WorldState, year: number, kind: number, a: number, b = -1, region = -1): void {
   s.log.push([year, kind, a, b, region])
   if (s.log.length > WORLD.logRows) {
@@ -73,7 +86,7 @@ export function addLog(s: WorldState, year: number, kind: number, a: number, b =
   }
 }
 
-const TYPED = ['owner', 'culture', 'settled', 'pop', 'devast', 'city', 'takenAt'] as const
+const TYPED = ['owner', 'culture', 'settled', 'pop', 'devast', 'city', 'takenAt', 'member', 'joinedAt', 'sickAt', 'hungerAt', 'fedAt'] as const
 
 export type WorldExport = Record<string, unknown>
 

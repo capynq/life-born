@@ -1,6 +1,6 @@
 import { HEADS, isBlocked, MIDS, TAILS } from '../../names/generate'
 import { hash32 } from '../../sim/rng'
-import { ERA, PURPOSE } from './config'
+import { ERA, FORM, PURPOSE } from './config'
 import type { Land } from './land'
 import type { City, Country } from './types'
 
@@ -79,9 +79,21 @@ export function countryRoot(seed: number, civ: number, root: number): string {
   return nth(lang, lang.countries, lang.usedCountries, COUNTRY_SALT, seed, root)
 }
 
-/* The country's name with its government's form (design 4.6, for names only): by era, size and openness. */
+/* A named union's root, "Avar-Somi". */
+export function unionRoot(seed: number, civ: number, c: Country): string {
+  return c.partner >= 0 ? `${countryRoot(seed, civ, c.root)}-${countryRoot(seed, civ, c.partner)}` : countryRoot(seed, civ, c.root)
+}
+
+/* The country's name with its government's form (design 4.6, for names only): by era, size and openness; a union of near-equals takes both names, and the world government its own form. */
 export function countryName(seed: number, civ: number, c: Country, era: number): string {
   const n = countryRoot(seed, civ, c.root)
+  if (c.form === FORM.world) {
+    return era >= ERA.mega ? `${n} Concord` : `World Government of ${n}`
+  }
+  if (c.form === FORM.union) {
+    const pair = unionRoot(seed, civ, c)
+    return era <= ERA.villages ? `${pair} Confederacy` : era === ERA.kingdoms ? `Realm of ${pair}` : era <= ERA.industrial ? `${pair} Union` : `${pair} Federation`
+  }
   const small = c.regions <= 3
   const open = c.open >= 0.5
   if (era <= ERA.villages) {

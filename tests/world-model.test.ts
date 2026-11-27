@@ -192,6 +192,7 @@ function capsHold(run: WorldRun, end: number): { ticks: number; countriesMax: nu
     expect(w.wars.length).toBeLessThanOrEqual(WORLD.warsAlive)
     expect(w.cities.filter((c) => c.diedAt >= 0).length).toBeLessThanOrEqual(WORLD.ruinsKept)
     expect(w.log.length).toBeLessThanOrEqual(WORLD.logRows)
+    expect(w.countries.length).toBeLessThan(WORLD.countryIds / 2)
   })
   return { ticks, countriesMax, citiesMax }
 }
@@ -349,6 +350,6 @@ describe('names', () => {
 
 describe('golden', () => {
   test('the temperate world of seed 2 at 300 Myr past the leap is pinned', () => {
-    expect(digestAllAtOnce('temperate', 2, endOf('temperate', 2))).toBe('95ee96e3333b9257')
+    expect(digestAllAtOnce('temperate', 2, endOf('temperate', 2))).toBe('031e7288daa70c9c')
   }, 60_000)
 })

@@ -61,9 +61,39 @@ export function sentence(world: BuiltWorld, s: WorldState, row: readonly number[
       return `Farming began in ${regionName(world.land, region)}.`
     case LOG.ended:
       return 'The last of them is gone; only ruins remain.'
+    case LOG.union:
+      return `${nameOf(s, a)} absorbed ${nameOf(s, b)} in peace.`
+    case LOG.unionFormed:
+      return `${nameOf(s, b)} joined as an equal: ${nameOf(s, a)} was formed.`
+    case LOG.breakup:
+      return `${nameOf(s, b)} left ${nameOf(s, a)}.`
+    case LOG.worldGov:
+      return `${b} nations became one: ${nameOf(s, a)}.`
+    case LOG.plague:
+      return `Plague broke out in ${placeOf(world, s, region)}.`
+    case LOG.plagueEnded:
+      return `The plague passed after reaching ${a === 1 ? 'one province' : `${a} provinces`}.`
+    case LOG.famine:
+      return `The harvests failed around ${placeOf(world, s, region)}.`
+    case LOG.famineEnded:
+      return `The famine eased after striking ${a === 1 ? 'one province' : `${a} provinces`}.`
+    case LOG.fall:
+      return `The Fall: ${a} towns fell to ruin and ${b === 1 ? 'the last country' : `all ${b} countries`} ended.`
+    case LOG.collapse:
+      return `The boom broke: ${nameOf(s, a)} shattered into ${b + 1} parts.`
+    case LOG.rise:
+      return `${nameOf(s, a)} rose at ${placeOf(world, s, region)}.`
+    case LOG.uprising:
+      return `An uprising: ${nameOf(s, a)} rose against ${nameOf(s, b)}.`
     default:
       return ''
   }
+}
+
+const ERA_NAMES = ['camps', 'villages', 'kingdoms', 'early modern', 'industrial', 'space age', 'interstellar', 'megastructures']
+
+export function eraText(era: number): string {
+  return ERA_NAMES[era] ?? ''
 }
 
 const GROUP = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })

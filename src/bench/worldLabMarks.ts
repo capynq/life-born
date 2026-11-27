@@ -1,7 +1,10 @@
-import { ERA, NO_CITY, PURPOSE, WORLD } from '../systems/world/config'
+import { BLIGHT, ERA, FORM, NONE, PURPOSE } from '../systems/world/config'
 import type { BuiltWorld } from '../systems/world/classes'
-import type { City, WorldState } from '../systems/world/types'
+import { ROUTE, routesOf } from '../systems/world/routes'
+import type { WorldState } from '../systems/world/types'
 import type { FrameInfo, GlobeView } from './worldLabGlobe'
+import { ICONS, type Icon } from './worldLabIcons'
+import { DISSOLVE_YEARS, type ViewTown, type WorldView } from './worldLabView'
 
 /* Purpose colours and 3 x 3 glyphs (rows of three bits), the Cities view's icon per purpose. */
 export const PURPOSE_STYLE: readonly { name: string; rgb: readonly [number, number, number]; glyph: readonly number[] }[] = [
@@ -19,15 +22,11 @@ export const PURPOSE_STYLE: readonly { name: string; rgb: readonly [number, numb
 const CROWN = [0b10101, 0b11111, 0b11111]
 const ROAD: readonly [number, number, number] = [176, 150, 112]
 const LANE: readonly [number, number, number] = [110, 180, 220]
-const RUIN: readonly [number, number, number] = [150, 140, 128]
+const RUIN_RGB: readonly [number, number, number] = [150, 140, 128]
+const EMBER: readonly [number, number, number] = [255, 120, 50]
 const NIGHT_LIGHT: readonly [number, number, number] = [255, 196, 96]
 const LIT_LATE: readonly [number, number, number] = [235, 240, 255]
-const LANES_PER_PORT = 2
 const OUTLINE: readonly [number, number, number] = [10, 12, 20]
-
-function siteOf(world: BuiltWorld, region: number): number {
-  return world.land.site[region]
-}
 
 function line(g: GlobeView, x0: number, y0: number, x1: number, y1: number, rgb: readonly number[], a: number, dotted: boolean): void {
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))))
@@ -39,47 +38,31 @@ function line(g: GlobeView, x0: number, y0: number, x1: number, y1: number, rgb:
   }
 }
 
-/* Roads between cities of neighbouring regions, and from each port two sea lanes to the nearest towns over the era's sea links; derived from the city list each frame, nothing stored. */
-export function drawRoutes(g: GlobeView, world: BuiltWorld, s: WorldState): void {
-  const land = world.land
+/* The model's own routes (routes.ts, the graph the plague walks): roads and sea lanes; a route between two sick towns is drawn in the plague's colour. */
+export function drawRoutes(g: GlobeView, world: BuiltWorld, s: WorldState, v: WorldView): void {
   if (s.era < ERA.villages) {
     return
   }
-  const sea = WORLD.seaReach[s.era]
+  const land = world.land
+  const routes = routesOf(s, land, s.era)
   for (const r of land.habList) {
-    if (s.city[r] === NO_CITY) {
-      continue
-    }
-    const a = g.project(world, siteOf(world, r))
+    const a = g.project(world, land.site[r])
     if (!a.front) {
       continue
     }
-    for (let e = land.eStart[r]; e < land.eStart[r + 1]; e++) {
-      const t = land.eTo[e]
-      if (t > r && s.city[t] !== NO_CITY) {
-        const b = g.project(world, siteOf(world, t))
-        if (b.front) {
-          line(g, a.x, a.y, b.x, b.y, ROAD, s.era >= ERA.industrial ? 0.75 : 0.5, false)
-        }
+    for (let e = routes.start[r]; e < routes.start[r + 1]; e++) {
+      const t = routes.to[e]
+      if (t < r) {
+        continue
       }
-    }
-    const city = cityAt(s, r)
-    if (s.era < ERA.kingdoms || city === undefined || city.purpose !== PURPOSE.port) {
-      continue
-    }
-    const near: number[] = []
-    for (let e = land.sStart[r]; e < land.sStart[r + 1]; e++) {
-      const t = land.sTo[e]
-      if (land.sDist[e] <= sea && s.city[t] !== NO_CITY && land.coast[t] > 0) {
-        near.push(e)
+      const b = g.project(world, land.site[t])
+      if (!b.front) {
+        continue
       }
-    }
-    near.sort((x, y) => land.sDist[x] - land.sDist[y] || land.sTo[x] - land.sTo[y])
-    for (const e of near.slice(0, LANES_PER_PORT)) {
-      const b = g.project(world, siteOf(world, land.sTo[e]))
-      if (b.front) {
-        line(g, a.x, a.y, b.x, b.y, LANE, 0.45, true)
-      }
+      const sick = v.plague[r] >= 1 && v.plague[t] > 0
+      const lane = routes.kind[e] === ROUTE.lane
+      const rgb = sick ? ICONS.plague.rgb : lane ? LANE : ROAD
+      line(g, a.x, a.y, b.x, b.y, rgb, sick ? 0.9 : lane ? 0.45 : s.era >= ERA.industrial ? 0.75 : 0.5, lane)
     }
   }
 }
@@ -94,30 +77,39 @@ function stamp(g: GlobeView, x: number, y: number, rows: readonly number[], widt
   }
 }
 
-function sizeClass(city: City): number {
-  return city.size >= 40 ? 3 : city.size >= 4 ? 2 : city.size >= 0.3 ? 1 : 0
+/* A pictogram with a dark halo, centred on (x, y). */
+export function stampIcon(g: GlobeView, icon: Icon, x: number, y: number, a: number): void {
+  const halo = icon.rows.map((row, j) => row | (row << 1) | (row >> 1) | (icon.rows[j - 1] ?? 0) | (icon.rows[j + 1] ?? 0))
+  stamp(g, x - 4, y - 3, halo.map((row) => row << 1), 9, OUTLINE, 0.7 * a)
+  stamp(g, x - 3, y - 3, icon.rows, 7, icon.rgb, a)
 }
 
-/* Cities by size and purpose, capitals crowned, ruins as dim crosses; on the night side they glow. Only the flicker of the lights moves between ticks. */
-export function drawCities(g: GlobeView, world: BuiltWorld, s: WorldState, info: FrameInfo): void {
-  const capitals = new Set(s.countries.filter((c) => c.ended < 0 && c.capital >= 0).map((c) => c.capital))
-  const late = s.era >= ERA.space
-  for (const city of s.cities) {
-    const p = g.project(world, siteOf(world, city.region))
+function sizeClass(size: number): number {
+  return size >= 40 ? 3 : size >= 4 ? 2 : size >= 0.3 ? 1 : 0
+}
+
+/* Towns by size and purpose, capitals crowned; ruins as dim crosses, a fresh one smouldering; on the night side the towns glow. Only the flicker moves between ticks. */
+export function drawCities(g: GlobeView, world: BuiltWorld, v: WorldView, info: FrameInfo): void {
+  const late = v.era >= ERA.space
+  for (const town of v.towns) {
+    const p = g.project(world, world.land.site[town.region])
     if (!p.front) {
       continue
     }
     const x = Math.round(p.x)
     const y = Math.round(p.y)
-    if (city.diedAt >= 0) {
+    if (town.ruin) {
       if (info.view !== 'natural') {
-        stamp(g, x - 1, y - 1, [0b101, 0b010, 0b101], 3, RUIN, info.view === 'cities' ? 0.9 : 0.5)
+        const age = v.year - town.diedAt
+        const hot = !v.past && age >= 0 && age < DISSOLVE_YEARS / 3 ? 1 - age / (DISSOLVE_YEARS / 3) : 0
+        const ember = 0.6 + 0.4 * Math.sin(info.time * 7 + town.id)
+        stamp(g, x - 1, y - 1, [0b101, 0b010, 0b101], 3, hot > 0 ? EMBER : RUIN_RGB, hot > 0 ? 0.5 + 0.5 * hot * ember : info.view === 'cities' ? 0.9 : 0.5)
       }
       continue
     }
     const night = g.litAt(x, y) <= 0
-    const flicker = 0.75 + 0.25 * Math.sin(info.time * 3 + city.id * 1.7)
-    const k = sizeClass(city)
+    const flicker = 0.75 + 0.25 * Math.sin(info.time * 3 + town.id * 1.7)
+    const k = sizeClass(town.size)
     if (info.view === 'natural') {
       if (night && k > 0) {
         const glow = late ? LIT_LATE : NIGHT_LIGHT
@@ -134,8 +126,8 @@ export function drawCities(g: GlobeView, world: BuiltWorld, s: WorldState, info:
       }
       continue
     }
-    const style = PURPOSE_STYLE[city.purpose]
-    const hover = info.hoverCountry >= 0 && city.country !== info.hoverCountry
+    const style = PURPOSE_STYLE[town.purpose] ?? PURPOSE_STYLE[PURPOSE.farming]
+    const hover = info.hoverCountry >= 0 && town.country !== info.hoverCountry
     const alpha = hover ? 0.35 : 1
     if (info.view === 'cities') {
       const rgb = night ? (late ? LIT_LATE : NIGHT_LIGHT) : style.rgb
@@ -156,14 +148,66 @@ export function drawCities(g: GlobeView, world: BuiltWorld, s: WorldState, info:
         g.blend(x, y + 1, roof, 0.8 * alpha)
       }
     }
-    if (capitals.has(city.id) && info.view === 'countries') {
+    if (town.capital && info.view === 'countries') {
       stamp(g, x - 3, y - 6, [0b1111111, ...CROWN.map((r) => (r << 1) | 0b1000001), 0b1111111], 7, OUTLINE, 0.7 * alpha)
       stamp(g, x - 2, y - 5, CROWN, 5, PURPOSE_STYLE[PURPOSE.capital].rgb, alpha)
     }
   }
 }
 
-export function cityAt(s: WorldState, region: number): City | undefined {
-  const id = s.city[region]
-  return id === NO_CITY ? undefined : s.cities.find((c) => c.id === id)
+function biggestTown(v: WorldView, keep: (t: ViewTown) => boolean): ViewTown | undefined {
+  let best: ViewTown | undefined
+  for (const t of v.towns) {
+    if (keep(t) && (best === undefined || t.size > best.size)) {
+      best = t
+    }
+  }
+  return best
+}
+
+/* Which events are on the globe now, by pictogram key, with the region each one is pinned to (-1 for none). Read by the globe and the legend alike. */
+export function eventsOf(v: WorldView, s: WorldState | null): Map<string, number> {
+  const on = new Map<string, number>()
+  const front = v.front.findIndex((f, r) => f === 1 && v.owner[r] !== NONE)
+  if (front >= 0) {
+    on.set('war', front)
+  }
+  const blight = (kind: number): number | undefined => (v.past ? undefined : s?.blights.find((b) => b.kind === kind)?.origin)
+  const sick = biggestTown(v, (t) => !t.ruin && v.plague[t.region] >= 1)
+  if (sick !== undefined || blight(BLIGHT.plague) !== undefined) {
+    on.set('plague', blight(BLIGHT.plague) ?? sick?.region ?? -1)
+  }
+  const hungry = v.famine.findIndex((f) => f >= 1)
+  if (hungry >= 0) {
+    on.set('famine', blight(BLIGHT.famine) ?? hungry)
+  }
+  const joined = biggestTown(v, (t) => !t.ruin && v.joined[t.region] > 0.2)
+  if (joined !== undefined) {
+    on.set('union', joined.region)
+  }
+  const fresh = biggestTown(v, (t) => !t.ruin && t.capital && v.rising[t.region] > 0.2 && t.country !== NONE && v.countries[t.country]?.form === FORM.plain)
+  if (fresh !== undefined) {
+    on.set(v.countries[fresh.country].parent >= 0 ? 'breakup' : 'rise', fresh.region)
+  }
+  if (v.oldFade > 0) {
+    on.set('fall', biggestTown(v, (t) => t.ruin && t.diedAt >= v.year - DISSOLVE_YEARS)?.region ?? -1)
+  }
+  if (v.towns.some((t) => t.ruin)) {
+    on.set('ruin', -1)
+  }
+  return on
+}
+
+/* The pictograms pinned where each event is happening, pulsing gently so the eye finds them. */
+export function drawEvents(g: GlobeView, world: BuiltWorld, v: WorldView, s: WorldState | null, info: FrameInfo): void {
+  const pulse = 0.75 + 0.25 * Math.sin(info.time * 4)
+  for (const [key, region] of eventsOf(v, s)) {
+    if (region < 0 || key === 'ruin') {
+      continue
+    }
+    const p = g.project(world, world.land.site[region])
+    if (p.front) {
+      stampIcon(g, ICONS[key as keyof typeof ICONS], Math.round(p.x) + 4, Math.round(p.y) - 6, pulse)
+    }
+  }
 }

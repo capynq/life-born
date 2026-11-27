@@ -1,17 +1,23 @@
 import { STAGE } from '../civ/config'
-import { PATTERN } from '../civ/patterns'
 import { endAll, updateCities } from './cities'
-import { LOG, RUIN, WORLD } from './config'
+import { BLIGHT, LOG, RUIN, SNAP, WORLD } from './config'
 import { checkCapitals, claim, updateStrength } from './countries'
+import { maybeRise } from './fall'
+import { spreadFamine } from './famine'
 import { farm, grow, roam, seedCradle, seedFarms } from './growth'
 import type { Land } from './land'
+import { applyPattern } from './patterns'
+import { spreadPlague } from './plague'
 import { maybeBreakaway } from './politics'
 import { COL, varsAt } from './script'
+import { takeSnapshot } from './snapshot'
 import { addLog } from './state'
 import type { CivVars, WorldState } from './types'
-import { advanceWars, greatWar, maybeBorderWar } from './wars'
+import { maybeBreakup, maybeUnion, maybeWorldGov } from './unions'
+import { advanceWars, maybeBorderWar } from './wars'
 
 const vars: CivVars = { stage: 0, progress: 0, cover: 0, K: 0, T: 0, era: 0, pattern: -1 }
+const EVENT_RELAX = -Math.log(1 - WORLD.eventRelax)
 
 /* The stage's tick (design 2.2): its base, or the stage's need over the cap, on whole years. */
 function stageStep(stage: number, need: number, ice: boolean): number {
@@ -56,6 +62,9 @@ function enterStage(s: WorldState, land: Land, row: number[], year: number): voi
   if (stage === STAGE.ended) {
     s.gridNext = -1
     s.evNext = -1
+    if (from >= 0) {
+      takeSnapshot(s, land, SNAP.end, year)
+    }
     endAll(s, year, RUIN.ended)
     addLog(s, year, LOG.ended, row[COL.a])
     return
@@ -71,27 +80,39 @@ function enterStage(s: WorldState, land: Land, row: number[], year: number): voi
   s.gridNext = s.gridStep > 0 ? year + s.gridStep : -1
 }
 
-/* A consumed row: a stage change resets the grid at its year; the civ's war pattern starts a great war with one-year event ticks to the pattern's end. */
+/* A consumed row: a stage change resets the grid at its year; the civ's patterns land on the ground (patterns.ts). */
 function applyRow(s: WorldState, land: Land, row: number[], year: number): void {
   const prev = s.row
   s.row = row
   if (prev.length === 0 || row[COL.stage] !== prev[COL.stage] || row[COL.stageYear] !== prev[COL.stageYear]) {
     enterStage(s, land, row, year)
   }
-  if (s.stage === STAGE.ended) {
+  if (s.stage !== STAGE.ended) {
+    applyPattern(s, land, prev, row, varsAt(row, year, vars), year)
+  }
+}
+
+function spreadBlights(s: WorldState, land: Land, v: CivVars, from: number, year: number): void {
+  if (s.blights.length === 0) {
     return
   }
-  const war = row[COL.pattern] === PATTERN.war
-  const fresh = war && (prev.length === 0 || prev[COL.pattern] !== PATTERN.war || prev[COL.patternEnd] !== row[COL.patternEnd])
-  if (fresh && s.stage >= STAGE.settled && s.stage <= STAGE.spacefaring) {
-    const end = row[COL.patternEnd]
-    greatWar(s, land, varsAt(row, year, vars), year, end)
-    s.evStep = Math.max(1, Math.ceil((end - year) / WORLD.eventCap))
-    s.evNext = year + s.evStep
-    s.evEnd = end
-  } else if (!war) {
-    s.evNext = -1
-    s.evEnd = -1
+  for (const b of s.blights) {
+    if (b.kind === BLIGHT.plague) {
+      spreadPlague(s, land, b, v, from, year)
+    } else {
+      spreadFamine(s, land, b, v, from, year)
+    }
+  }
+  s.blights = s.blights.filter((b) => year < b.end)
+}
+
+/* Keyframes for looking back run through the home stages only: the star ages change little on the ground and would thin the home arc's pictures away. */
+function snapshots(s: WorldState, land: Land, eraChanged: boolean, year: number): void {
+  if (eraChanged) {
+    takeSnapshot(s, land, SNAP.era, year)
+  }
+  if (s.stage >= STAGE.settled && s.stage <= STAGE.spacefaring && s.ticks - s.snaps.lastKey >= s.snaps.every) {
+    takeSnapshot(s, land, SNAP.key, year)
   }
 }
 
@@ -101,28 +122,35 @@ function runTick(s: WorldState, land: Land, year: number): void {
   const v = varsAt(s.row, year, vars)
   const eraChanged = s.ticks > 0 && v.era !== s.era
   s.era = v.era
-  const relax = s.gridStep > 0 ? dt / (WORLD.relaxTicks * s.gridStep) : 0
+  const base = s.gridStep > 0 ? dt / (WORLD.relaxTicks * s.gridStep) : 0
+  const relax = s.evEnd >= 0 && year <= s.evEnd ? Math.max(base, EVENT_RELAX) : base
   if (s.stage === STAGE.rising) {
     roam(s, land, dt, year)
-    grow(s, land, v, dt, relax)
+    grow(s, land, v, dt, relax, year)
   } else if (s.stage >= STAGE.settled && s.stage <= STAGE.spacefaring) {
     farm(s, land, dt, v.era, year)
     advanceWars(s, land, v, from, year)
+    spreadBlights(s, land, v, from, year)
     claim(s, land, v.era, dt, year)
-    grow(s, land, v, dt, relax)
+    grow(s, land, v, dt, relax, year)
     updateCities(s, land, v, eraChanged, year)
     updateStrength(s, land, year)
     checkCapitals(s, year)
     maybeBorderWar(s, land, v, dt, year)
     maybeBreakaway(s, land, v, dt, year)
+    maybeUnion(s, land, v, dt, year)
+    maybeWorldGov(s, land, v, dt, year)
+    maybeBreakup(s, land, v, dt, year)
+    maybeRise(s, land, v, dt, year)
   } else if (s.stage === STAGE.starfaring || s.stage === STAGE.inward) {
-    grow(s, land, v, dt, relax)
+    grow(s, land, v, dt, relax, year)
     updateCities(s, land, v, eraChanged, year)
     updateStrength(s, land, year)
   }
   s.year = year
   s.ticks++
   s.stageTicks++
+  snapshots(s, land, eraChanged, year)
 }
 
 function earlier(t: number, y: number): number {
