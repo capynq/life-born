@@ -46,7 +46,7 @@ export interface EventsPhaseDeps {
   galaxyWatch: GalaxyWatch
   lifeWatch: Pick<LifeWatch, 'noteEvent'>
   civs: Pick<CivLayer, 'noteEvent'>
-  civPage: Pick<CivPage, 'noteEvent'>
+  civPage: Pick<CivPage, 'noteEvent' | 'stepWatch'>
   milestones: Milestones
   onboarding: Onboarding
   titleCard: TitleCard
@@ -93,6 +93,11 @@ export class EventsPhase {
   }
 
   playEvents(c: TickContext): void {
+    this.playSimEvents(c)
+    this.d.civPage.stepWatch()
+  }
+
+  private playSimEvents(c: TickContext): void {
     const { client, intake, scene, hud, feedWiring, opening, bangFx, galaxyWatch, milestones, onboarding, titleCard, input } = this.d
     const { at, realTime } = c
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED

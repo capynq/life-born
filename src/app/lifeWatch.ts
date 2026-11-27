@@ -29,6 +29,7 @@ const MINDS_RUNG = 7
 
 /* The page's watch over life: it reads the sim's life table into the LifeBook, tells the two firsts of the universe (First life, First minds) once each through the Story, the timeline and one toast, and tells a saved world, and only a saved world, when minds arise on it or its life ends. A first already in the log (a resumed save) is not told again; a life that is already there when the page opens is pinned quietly. Nothing else about life goes to the feed or to a toast. A moon or a rogue (a life slot of 8 or more) may take First life, by its own name; minds and the saved-world lines stay with planets. A fall by your own hand (cause hand, LB-8) is kept for the card but never told. */
 export class LifeWatch {
+  private mindsAction: ((host: number, slot: number, where: FocusTarget) => void) | null = null
   private armed = false
   private unpinnedSince = Number.NEGATIVE_INFINITY
   private readonly told = new Map<string, number>()
@@ -114,8 +115,14 @@ export class LifeWatch {
     }
     if (isMinds(event.to) && isPlanetLifeSlot(event.index) && !log.hasPinned('firstMinds')) {
       this.pin('firstMinds', say('firstMinds', name).text, where)
-      toasts.push([{ ...say('firstMinds', name), where }])
+      const watch = this.mindsAction
+      toasts.push([{ ...say('firstMinds', name), where }], watch === null ? undefined : () => watch(event.hostId, event.index, where))
     }
+  }
+
+  /* First minds' toast action (LB-124 watch): click to watch the civ that rises there. Without it the toast flies there. */
+  setMindsAction(action: (host: number, slot: number, where: FocusTarget) => void): void {
+    this.mindsAction = action
   }
 
   private nameOf(hostId: number, sysId: number, slot: number): string {

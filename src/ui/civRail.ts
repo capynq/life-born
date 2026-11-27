@@ -1,4 +1,4 @@
-import { drawSparkline } from './civIcons'
+import { drawSparkline, iconUrl } from './civIcons'
 import { element } from './dom'
 
 /* The roster rail (LB-124 roster B): a panel on the left under the HUD, shown once a civilisation exists. Its head names the count and how many are in trouble, toggles the list and the civilisations view; a news line under it announces what changed; then one button per civ, biggest first. Rows are keyed by civ and rewritten only when their content changes. */
@@ -35,16 +35,21 @@ export interface RailView {
   news: RailNewsView | null
   view: boolean
   selected: number
+  /* The civ watched now (LB-124 watch), -1 for none. */
+  watching?: number
 }
 
 export interface RailHandlers {
   pick(civ: number): void
+  watch?(civ: number): void
   toggleView(): void
   collapsed(open: boolean): void
 }
 
 interface Row {
+  wrap: HTMLDivElement
   button: HTMLButtonElement
+  watch: HTMLButtonElement
   emblem: HTMLSpanElement
   name: HTMLSpanElement
   stageIcon: HTMLSpanElement
@@ -63,6 +68,8 @@ const SPARK_H = 14
 const NEW_ROW_MS = 900
 const FLASH_MS = 1400
 const RAIL_GAP_PX = 8
+export const WATCH_TIP = 'Watch them: follow them at their pace (W)'
+const WATCH_STOP_TIP = 'Stop watching (W)'
 
 export class CivRail {
   readonly root: HTMLElement
@@ -151,11 +158,11 @@ export class CivRail {
     const live = new Set<number>()
     for (const r of view.rows) {
       live.add(r.civ)
-      this.renderRow(r, view.selected === r.civ)
+      this.renderRow(r, view.selected === r.civ, view.watching === r.civ)
     }
     for (const [civ, row] of this.rows) {
       if (!live.has(civ)) {
-        row.button.remove()
+        row.wrap.remove()
         this.rows.delete(civ)
       }
     }
@@ -165,7 +172,7 @@ export class CivRail {
       for (const r of view.rows) {
         const row = this.rows.get(r.civ)
         if (row !== undefined) {
-          this.list.append(row.button)
+          this.list.append(row.wrap)
         }
       }
     }
@@ -201,7 +208,7 @@ export class CivRail {
     setTimeout(() => row.button.classList.remove('is-flash'), FLASH_MS)
   }
 
-  private renderRow(r: RailRowView, selected: boolean): void {
+  private renderRow(r: RailRowView, selected: boolean, watching: boolean): void {
     let row = this.rows.get(r.civ)
     if (row === undefined) {
       row = this.makeRow(r.civ)
@@ -212,7 +219,7 @@ export class CivRail {
         setTimeout(() => button.classList.remove('is-new'), NEW_ROW_MS)
       }
     }
-    const sig = `${r.name}|${r.hue}|${r.stageText}|${r.count}|${r.badge}|${r.tone}|${r.trouble ? 1 : 0}|${r.ended ? 1 : 0}|${selected ? 1 : 0}`
+    const sig = `${r.name}|${r.hue}|${r.stageText}|${r.count}|${r.badge}|${r.tone}|${r.trouble ? 1 : 0}|${r.ended ? 1 : 0}|${selected ? 1 : 0}|${watching ? 1 : 0}`
     if (sig !== row.sig) {
       row.sig = sig
       const b = row.button
@@ -228,6 +235,11 @@ export class CivRail {
       row.badge.className = `civ-badge is-${r.tone}`
       row.badgeIcon.style.backgroundImage = r.badgeIcon === '' ? '' : `url(${r.badgeIcon})`
       row.badgeText.textContent = r.badge
+      row.wrap.classList.toggle('is-watching', watching)
+      row.watch.hidden = r.ended
+      row.watch.setAttribute('aria-pressed', String(watching))
+      row.watch.setAttribute('aria-label', watching ? `Stop watching ${r.name} (W)` : `Watch ${r.name}: follow them at their pace (W)`)
+      row.watch.dataset.tip = watching ? WATCH_STOP_TIP : WATCH_TIP
     }
     const spark = `${r.rev}|${r.hue}|${r.history.length}`
     if (spark !== row.spark_) {
@@ -262,6 +274,16 @@ export class CivRail {
     badge.append(badgeIcon, badgeText)
     right.append(top, badge)
     button.append(emblem, mid, right)
-    return { button, emblem, name, stageIcon, stageText, spark, count, badge, badgeIcon, badgeText, sig: '', spark_: '' }
+    const wrap = element('div', 'civ-row-wrap')
+    const watch = element('button', 'btn civ-watch')
+    watch.type = 'button'
+    watch.dataset.civ = String(civ)
+    const eye = element('span', 'civ-icon civ-watch-eye')
+    eye.style.backgroundImage = `url(${iconUrl('watch')})`
+    watch.append(eye)
+    watch.addEventListener('click', () => this.h.watch?.(civ))
+    watch.hidden = this.h.watch === undefined
+    wrap.append(button, watch)
+    return { wrap, watch, button, emblem, name, stageIcon, stageText, spark, count, badge, badgeIcon, badgeText, sig: '', spark_: '' }
   }
 }

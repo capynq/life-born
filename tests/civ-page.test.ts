@@ -192,7 +192,7 @@ describe('CivWatch', () => {
     r.setFrame(frame)
     r.watch.observe(frame, 0)
     expect(r.watch.asks.map((a) => a.civ)).toEqual([1, 2])
-    expect(r.watch.focusLine(420)).toBe(`CHOICE · ${civName(SEED, 1).toUpperCase()} · 40 YR`)
+    expect(r.watch.focusLine(420)).toBe(`Choice · ${civName(SEED, 1)} · 40 yr`)
     r.watch.choose(r.watch.asks[0], OPTION.race)
     expect(r.commands.at(-1)).toEqual({ type: 'civChoice', civ: 1, tp: TP.filter, option: OPTION.race })
     expect(r.watch.sentOf(r.watch.asks[0], 520)).toBe(OPTION.race)

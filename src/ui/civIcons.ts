@@ -30,6 +30,7 @@ export const CIV_ICONS = {
   crown: ['y.y.y.y.y', 'yyyyyyyyy', 'yoyyoyyoy', 'yyyyyyyyy', '.........', '.........', '.........', '.........', '.........'],
   filter: ['.wwwwwww.', '..wcccw..', '...wcw...', '....w....', '....w....', '...w.w...', '..wyyyw..', '.wyyyyyw.', '.wwwwwww.'],
   probe: ['s.......s', '.s.....s.', '..sCCCs..', '..CkkkC..', '..CkskC..', '..CkkkC..', '..sCCCs..', '.s.....s.', 's.......s'],
+  watch: ['.........', '..sssss..', '.s.....s.', 's..uuu..s', 's.uunuu.s', 's..uuu..s', '.s.....s.', '..sssss..', '.........'],
   crisis: ['...uuu...', '..uugGu..', '.uugmgGu.', '.ugmmgGu.', '.uGgmgGu.', '.uugGmuu.', '..uuumu..', '...uuu...', '.........'],
 } as const
 

@@ -51,7 +51,7 @@ export interface ActionDeps {
   codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show' | 'savedNameOf'>
   savedBook: Pick<SavedBook, 'toggle'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
-  civs: Pick<CivPage, 'toggleView' | 'nextCiv'>
+  civs: Pick<CivPage, 'toggleView' | 'nextCiv' | 'toggleWatch' | 'watchActive' | 'stopWatch'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
   devLog: boolean
@@ -159,6 +159,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
     nextCiv: () => {
       d.civs.nextCiv()
     },
+    watchCiv: () => {
+      d.civs.toggleWatch()
+    },
     yourStars: () => {
       pressCodex('saved')
     },
@@ -184,7 +187,7 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       selector.toggleFollow()
     },
     deselect: () => {
-      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
+      switch (escapeStep({ helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, watching: d.civs.watchActive, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
         case 'closeSettings':
           floating.close('settings')
           break
@@ -205,6 +208,9 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
           break
         case 'dismissEnded':
           ended.dismiss()
+          break
+        case 'stopWatching':
+          d.civs.stopWatch()
           break
         case 'leaveCloseUp':
           closeUp.leave()

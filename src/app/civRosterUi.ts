@@ -23,6 +23,9 @@ export interface CivPresenceDeps {
   focus(target: FocusTarget): void
   /* A jump from the rail, J or the card's other civs opens the card there on Civilisation. */
   civTab?(sysId: number, planet: number | null): void
+  /* The rail's Watch button (LB-124 watch), and which civ is watched now (-1 for none). */
+  watch?(civ: number): void
+  watching?(): number
 }
 
 export const CIV_RAIL_KEY = 'lifeborn.civRail'
@@ -46,7 +49,7 @@ export class CivPresence {
   readonly rail: CivRail
   readonly banners: CivBanners
   view = false
-  private picked = -1
+  private lastPicked = -1
   private railAt = 0
   private boxAt = 0
   private uiBoxes: Box[] = []
@@ -58,11 +61,21 @@ export class CivPresence {
   constructor(private readonly d: CivPresenceDeps) {
     this.roster = new CivRoster(d.seed)
     this.banners = new CivBanners(d.ui, (civ) => this.pick(civ))
-    this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
+    this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), watch: (civ) => d.watch?.(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
     const hud = d.ui.querySelector<HTMLElement>('.panel.hud')
     if (hud !== null) {
       this.rail.below(hud)
     }
+  }
+
+  /* The civ last picked on the rail, by J or from the card (-1 for none). */
+  get picked(): number {
+    return this.lastPicked
+  }
+
+  /* The biggest live civ, or -1. */
+  biggest(): number {
+    return this.roster.rows(this.d.layer.book, 0).find((r) => !r.ended)?.civ ?? -1
   }
 
   /* Off until a civilisation exists. */
@@ -115,7 +128,7 @@ export class CivPresence {
   }
 
   pick(civ: number, frame: FrameData | null = this.frame): void {
-    this.picked = civ
+    this.lastPicked = civ
     this.railAt = 0
     const target = this.targetOf(civ, frame)
     if (target !== null) {
@@ -131,7 +144,7 @@ export class CivPresence {
     if (rows.length === 0) {
       return
     }
-    const at = rows.findIndex((r) => r.civ === this.picked)
+    const at = rows.findIndex((r) => r.civ === this.lastPicked)
     this.pick(rows[(at + 1) % rows.length].civ, frame)
   }
 
@@ -232,7 +245,8 @@ export class CivPresence {
       head: `${live} alive${trouble > 0 ? ` · ${trouble} in trouble` : ''}`,
       news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, news.icon === 'ended'), emblem: emblemUrl(this.d.seed, news.civ, this.hueOf(news.civ, news.icon === 'ended')), title: news.title, text: news.text },
       view: this.view,
-      selected: this.picked,
+      selected: this.lastPicked,
+      watching: this.d.watching?.() ?? -1,
     })
   }
 

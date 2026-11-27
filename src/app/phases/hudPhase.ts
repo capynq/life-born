@@ -67,7 +67,7 @@ export interface HudPhaseDeps {
   closeUp: CloseUp
   flags: Pick<PageFlags, 'darkMatter' | 'quiet'>
   civs: Pick<CivLayer, 'tally'>
-  civPage: Pick<CivPage, 'tick' | 'held'>
+  civPage: Pick<CivPage, 'tick' | 'held' | 'watching'>
 }
 
 export class HudPhase {
@@ -150,6 +150,7 @@ export class HudPhase {
         canDive: selector.starIndex() >= 0 || selector.selfIndex() >= 0 || galaxyWatch.sel !== null,
         ended: fateEnd.ended,
         held,
+        theirPace: this.d.civPage.watching?.paceStop ?? null,
       },
     })
   }

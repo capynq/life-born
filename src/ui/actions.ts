@@ -30,6 +30,7 @@ export type Action =
   | 'galaxies'
   | 'civView'
   | 'nextCiv'
+  | 'watchCiv'
 
 export const CLOSE_TIP = 'Close (Esc)'
 
@@ -49,6 +50,8 @@ export interface EscapeState {
   closeUp?: boolean
   systemStop?: boolean
   ended?: boolean
+  /* Watching a civilisation (LB-124): Esc stops watching before it steps out. */
+  watching?: boolean
 }
 
 export type EscapeStep =
@@ -59,6 +62,7 @@ export type EscapeStep =
   | 'closeLog'
   | 'closeGalaxies'
   | 'dismissEnded'
+  | 'stopWatching'
   | 'leaveCloseUp'
   | 'stepOut'
   | 'stopFollowing'
@@ -85,6 +89,9 @@ export function escapeStep(state: EscapeState): EscapeStep {
   }
   if (state.ended) {
     return 'dismissEnded'
+  }
+  if (state.watching) {
+    return 'stopWatching'
   }
   if (state.closeUp) {
     return 'leaveCloseUp'
@@ -153,6 +160,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['V', 'civView'],
   ['j', 'nextCiv'],
   ['J', 'nextCiv'],
+  ['w', 'watchCiv'],
+  ['W', 'watchCiv'],
 ])
 
 /* The one tooltip shape for a control with a key: "Label (Key)", then the reason when the control is off. */
@@ -199,4 +208,5 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   galaxies: { label: 'Galaxy finder', hotkey: 'G' },
   civView: { label: 'Civilisations view', hotkey: 'V' },
   nextCiv: { label: 'Next civilisation', hotkey: 'J' },
+  watchCiv: { label: 'Watch a civilisation', hotkey: 'W' },
 }

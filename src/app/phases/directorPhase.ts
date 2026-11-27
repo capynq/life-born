@@ -18,7 +18,7 @@ export interface DirectorPhaseDeps {
   help: Pick<HelpOverlay, 'isOpen'>
   speed: Pick<SpeedControl, 'paused'>
   selector: Pick<SelectionControl, 'snapshot'>
-  civPage: Pick<CivPage, 'asking'>
+  civPage: Pick<CivPage, 'asking' | 'watchActive'>
 }
 
 /* Runs last in the tick, after the HUD, so a flight it starts is first applied by the next tick's camera step. */
@@ -31,7 +31,7 @@ export class DirectorPhase {
 
   step(c: TickContext): void {
     const { tour, pace, closeUp, opening, floating, help, speed, selector, civPage } = this.d
-    const gate = civPage.asking || c.frame === null || c.frame.epoch === 'singularity' || closeUp.stop() !== 'system' || closeUp.traveling || opening.busy || speed.paused || floating.anyOpen || help.isOpen
+    const gate = civPage.asking || civPage.watchActive || c.frame === null || c.frame.epoch === 'singularity' || closeUp.stop() !== 'system' || closeUp.traveling || opening.busy || speed.paused || floating.anyOpen || help.isOpen
     pace.step(c.frame !== null && c.frame.epoch === 'cosmos')
     tour.tick({ at: c.at, simTime: c.frame?.time ?? 0, gate, following: selector.snapshot().following })
   }

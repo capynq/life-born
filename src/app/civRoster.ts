@@ -40,7 +40,7 @@ export const STAGE_LOOK: Record<number, { text: string; icon: CivIcon }> = {
   [STAGE.ended]: { text: 'Ended', icon: 'ended' },
 }
 
-const PATTERN_STATUS: Partial<Record<number, CivStatus>> = {
+export const PATTERN_STATUS: Partial<Record<number, CivStatus>> = {
   [PATTERN.famine]: 'famine',
   [PATTERN.plague]: 'plague',
   [PATTERN.war]: 'war',

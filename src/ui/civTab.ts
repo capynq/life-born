@@ -1,4 +1,4 @@
-import { drawSparkline } from './civIcons'
+import { drawSparkline, iconUrl } from './civIcons'
 import { element, setText } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
@@ -49,11 +49,14 @@ export interface CivTabView {
   turns: CivTurnRow[]
   relations: CivRelation[]
   ask: { key: string; icon: string; text: string } | null
+  /* This civ is the one watched now (LB-124 watch). */
+  watching?: boolean
 }
 
 export interface CivTabHandlers {
   pickCiv(civ: number): void
   pickAsk(key: string): void
+  watch?(civ: number): void
 }
 
 const SPARK_W = 96
@@ -94,6 +97,8 @@ export class CivTab {
   private readonly turns: HTMLDivElement
   private readonly relations: HTMLDivElement
   private readonly ask: HTMLButtonElement
+  private readonly watch: HTMLButtonElement
+  private civ = -1
   private askKey = ''
   private sigs: Record<string, string> = {}
 
@@ -117,6 +122,18 @@ export class CivTab {
     this.badge.append(this.badgeIcon, this.badgeText)
     this.badge.tabIndex = 0
     attachElementTip(tips, this.badge)
+    this.watch = element('button', 'btn card-civ-watch')
+    this.watch.type = 'button'
+    this.watch.hidden = h.watch === undefined
+    const eye = element('span', 'civ-icon')
+    eye.style.backgroundImage = `url(${iconUrl('watch')})`
+    this.watch.append(eye, element('span', 'card-civ-watch-text', 'Watch'))
+    attachElementTip(tips, this.watch)
+    this.watch.addEventListener('click', () => {
+      if (this.civ >= 0) {
+        h.watch?.(this.civ)
+      }
+    })
     head.append(this.emblem, words, this.badge)
     this.ladder = element('div', 'card-civ-ladder')
     this.ladder.setAttribute('role', 'group')
@@ -141,12 +158,14 @@ export class CivTab {
         h.pickAsk(this.askKey)
       }
     })
-    this.root.append(head, this.ask, this.ladder, this.holds, this.meters, this.lines, this.turns, this.relations)
+    this.root.append(head, this.watch, this.ask, this.ladder, this.holds, this.meters, this.lines, this.turns, this.relations)
   }
 
   show(v: CivTabView): void {
     this.root.style.setProperty('--civ-hue', v.hue)
     this.root.classList.toggle('is-ended', v.ended)
+    this.civ = v.civ
+    this.showWatch(v)
     if (this.changed('head', `${v.civ}|${v.name}|${v.emblem}|${v.stage.icon}|${v.stage.text}|${v.stage.tip}`)) {
       this.emblem.style.backgroundImage = v.emblem === '' ? '' : `url(${v.emblem})`
       setText(this.name, v.name)
@@ -163,6 +182,20 @@ export class CivTab {
     }
     this.showTurns(v.turns)
     this.showRelations(v.relations)
+  }
+
+  private showWatch(v: CivTabView): void {
+    if (!this.changed('watch', `${v.ended ? 1 : 0}|${v.watching === true ? 1 : 0}`)) {
+      return
+    }
+    this.watch.hidden = this.h.watch === undefined || v.ended
+    const on = v.watching === true
+    this.watch.setAttribute('aria-pressed', String(on))
+    setText(this.watch.lastElementChild as HTMLElement, on ? 'Watching · stop' : 'Watch them')
+    const tip = on ? 'Stop watching (W)' : 'Watch them: follow them at their pace (W)'
+    this.watch.dataset.tip = tip
+    this.watch.setAttribute('aria-label', tip)
+    refreshElementTip(this.tips, this.watch)
   }
 
   private changed(part: string, sig: string): boolean {

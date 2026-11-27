@@ -18,6 +18,8 @@ import { CivLayer } from './civLayer'
 import { CivLooks } from './civLooks'
 import { CivPresence } from './civRosterUi'
 import { CivWatch, type OpenAsk } from './civWatch'
+import { CivTimeline } from './civTimeline'
+import { WatchMode, type WatchDeps } from './watchMode'
 
 export interface CivPageDeps {
   seed: number
@@ -41,6 +43,12 @@ export interface CivPageDeps {
   civTab?(sysId: number, planet: number | null): void
 }
 
+/* What watch mode needs from the page beyond the civ page itself, handed over once the camera and selection exist (main.ts). */
+export type WatchWiring = Pick<WatchDeps, 'tips' | 'speed' | 'syncSpeed' | 'selector' | 'cam' | 'camera' | 'reduced' | 'now'> & {
+  controls: { onTheirPace(action: () => void): void }
+  lifeWatch: { setMindsAction(action: (host: number, slot: number, where: FocusTarget) => void): void }
+}
+
 /* What the card shows about civilisations at a place: the Civilisation tab, or one line when there is none (a probe's mark, the save hint). */
 export interface CivCardFacts {
   view: CivTabView | null
@@ -58,12 +66,16 @@ export class CivPage {
   readonly panel: AskPanel
   readonly presence: CivPresence
   readonly chronicle = new CivChronicle()
+  readonly timeline: CivTimeline
+  /* Watch mode (LB-124), once attachWatch ran. */
+  watching: WatchMode | null = null
   private picked: string | null = null
   private cardKey = ''
   private cardFacts: CivCardFacts = { view: null }
 
   constructor(private readonly d: CivPageDeps) {
     const book = this.layer.book
+    this.timeline = new CivTimeline(d.seed)
     this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
     this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
     this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, whereOf: (civ, frame) => this.watch.whereOf(civ, frame) })
@@ -87,7 +99,7 @@ export class CivPage {
       },
       keysOff: () => d.covered(),
     })
-    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, storage: d.storage, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet) })
+    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, storage: d.storage, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), watch: (civ) => this.toggleWatch(civ), watching: () => this.watching?.watched ?? -1 })
     d.hudLine?.addEventListener('click', () => this.nextCiv())
     d.pace.attachPlayer(() => this.watch.player())
     document.addEventListener('visibilitychange', () => {
@@ -97,6 +109,41 @@ export class CivPage {
 
   get asking(): boolean {
     return this.watch.asking
+  }
+
+  attachWatch(w: WatchWiring): void {
+    const d = this.d
+    const mode = new WatchMode({ ...w, seed: d.seed, ui: d.ui, book: this.layer.book, timeline: this.timeline, client: d.client, presence: this.presence, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), held: () => this.held })
+    this.watching = mode
+    w.controls.onTheirPace(() => mode.backToTheirPace())
+    w.lifeWatch.setMindsAction((host, slot, where) => mode.watchWorld(host, slot, where))
+  }
+
+  /* W, the rail's and the tab's Watch buttons. */
+  toggleWatch(civ?: number): void {
+    if (civ === undefined) {
+      this.watching?.toggle()
+    } else {
+      this.watching?.toggleCiv(civ)
+    }
+  }
+
+  get watchActive(): boolean {
+    return this.watching?.active === true
+  }
+
+  stopWatch(): void {
+    this.watching?.stop()
+  }
+
+  /* What a save stores as the clock pick: never their pace. */
+  restingSpeed(current: number): number {
+    return this.watching?.restingSpeed(current) ?? current
+  }
+
+  /* Early every tick (EventsPhase): watch mode's selection check, clock and framing. */
+  stepWatch(): void {
+    this.watching?.step()
   }
 
   /* The worker holds the clock at a year a second: an ask is open and a player is present. */
@@ -112,10 +159,12 @@ export class CivPage {
     this.watch.observe(frame, at)
     this.firsts.observe(frame, at)
     this.presence.observe(frame, at / 1000)
+    this.timeline.observe(this.layer.book)
   }
 
   noteEvent(event: SimEvent, realTime = 0): void {
     this.chronicle.noteEvent(event)
+    this.timeline.noteEvent(event)
     this.watch.noteEvent(event)
     this.firsts.noteEvent(event, this.d.client.latest)
     this.presence.noteEvent(event, realTime)
@@ -141,6 +190,7 @@ export class CivPage {
     const items = this.watch.asks.map((ask) => this.viewOf(ask, year))
     const current = items.find((item) => item.key === this.picked) ?? items[0] ?? null
     this.panel.render(items, current, this.watch.firstAsk ? say('civAskHint').text : undefined)
+    this.watching?.render()
     return this.watch.focusLine(year)
   }
 
@@ -165,7 +215,8 @@ export class CivPage {
     const rung = planet === null ? 0 : this.d.lifeRung(hostId, planet)
     const saved = planet !== null && this.d.saved.planetSaved(sysId, planet)
     const asks = this.watch.asks
-    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${book.rev}|${this.presence.roster.version}|${this.chronicle.rev}|${asks.length}|${Math.floor(at / 1000)}`
+    const watched = this.watching?.watched ?? -1
+    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${book.rev}|${this.presence.roster.version}|${this.chronicle.rev}|${asks.length}|${Math.floor(at / 1000)}|${watched}`
     if (key === this.cardKey) {
       return this.cardFacts
     }
@@ -190,6 +241,9 @@ export class CivPage {
             place,
           ),
         }
+    if (this.cardFacts.view !== null) {
+      this.cardFacts.view.watching = this.cardFacts.view.civ === watched
+    }
     return this.cardFacts
   }
 

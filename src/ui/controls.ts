@@ -23,6 +23,8 @@ export interface ControlState {
   dormant?: boolean
   /* A watched civ's turning point holds the clock at a year a second (LB-9 C5); the slider keeps the player's pick, dimmed. */
   held?: boolean
+  /* Watching a civilisation (LB-124): the "Their pace" stop, pressed while the clock follows them; null when not watching. */
+  theirPace?: { on: boolean } | null
 }
 
 const NO_HABITABLE_TIP = 'no habitable worlds yet'
@@ -34,6 +36,9 @@ const ENDED_TIP = ENDED_LINE
 export const HELD_LABEL = '1 sec = 1 yr · held for a choice'
 const HELD_TIP = 'A turning point waits for your answer: the clock holds at a year a second, then returns to this speed'
 const THUMB_PX = 8
+export const THEIR_PACE_LABEL = 'Their pace'
+const THEIR_PACE_ON_TIP = 'Their pace: the clock follows the civilisation you watch. [ and ] pick your own'
+const THEIR_PACE_OFF_TIP = 'Back to their pace: the clock follows the civilisation you watch'
 
 export function rungIndex(rate: number): number {
   return SPEED_LADDER.indexOf(snapToRung(rate))
@@ -104,6 +109,9 @@ export class ControlBar {
   private readonly lagMarker: HTMLSpanElement
   private readonly tips: TipLayer
   private readonly pill: HTMLButtonElement
+  private readonly theirButton: HTMLButtonElement
+  private theirAction: (() => void) | null = null
+  private theirSig = ''
   private readonly root: HTMLElement
   private paused: boolean | null = null
   private endedShown = false
@@ -145,6 +153,14 @@ export class ControlBar {
     this.resetButton.addEventListener('click', () => {
       dispatch('resetSpeed')
     })
+    this.theirButton = element('button', 'btn speed-theirs', THEIR_PACE_LABEL)
+    this.theirButton.type = 'button'
+    this.theirButton.hidden = true
+    this.theirButton.setAttribute('aria-label', THEIR_PACE_LABEL)
+    attachElementTip(this.tips, this.theirButton)
+    this.theirButton.addEventListener('click', () => {
+      this.theirAction?.()
+    })
     this.darkButton = this.bind('toggleDarkMatter', 'darkMatter', dispatch)
     this.darkButton.setAttribute('aria-pressed', 'false')
     this.overlayButton = this.bind('planetOverlay', 'planets', dispatch)
@@ -164,7 +180,7 @@ export class ControlBar {
 
     this.root = root
     root.append(
-      group('time', this.playButton, this.slowerButton, this.speedText, this.track, this.fasterButton, this.resetButton),
+      group('time', this.playButton, this.slowerButton, this.speedText, this.track, this.fasterButton, this.resetButton, this.theirButton),
       group('view', this.darkButton, this.overlayButton, zoomOut, zoomIn, this.diveButton, this.nextWorldButton, reset),
       group('panels', this.feedButton, settings, help),
     )
@@ -247,6 +263,28 @@ export class ControlBar {
     }
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))
     this.overlayButton.setAttribute('aria-pressed', String(state.planetOverlay))
+    this.showTheirPace(state.theirPace ?? null)
+  }
+
+  /* The watch mode's action for the "Their pace" stop. */
+  onTheirPace(action: () => void): void {
+    this.theirAction = action
+  }
+
+  private showTheirPace(pace: { on: boolean } | null): void {
+    const sig = pace === null ? '' : pace.on ? 'on' : 'off'
+    if (sig === this.theirSig) {
+      return
+    }
+    this.theirSig = sig
+    this.theirButton.hidden = pace === null
+    this.root.classList.toggle('is-their-pace', pace?.on === true)
+    if (pace !== null) {
+      this.theirButton.setAttribute('aria-pressed', String(pace.on))
+      this.theirButton.dataset.tip = pace.on ? THEIR_PACE_ON_TIP : THEIR_PACE_OFF_TIP
+      this.theirButton.setAttribute('aria-label', pace.on ? THEIR_PACE_ON_TIP : THEIR_PACE_OFF_TIP)
+      refreshElementTip(this.tips, this.theirButton)
+    }
   }
 
   pulseNextWorld(): void {

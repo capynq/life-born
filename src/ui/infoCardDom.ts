@@ -101,7 +101,7 @@ export interface CardDom {
 export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRename: () => void, readBackTarget: () => 'star' | 'planet', onTab: (tab: CardTab) => void): CardDom {
   const dom = {} as CardDom
   dom.root = element('div', 'panel card')
-  dom.frame = new CardFrame(tips, { pickCiv: (civ) => handlers.onPickCiv(civ), pickAsk: (key) => handlers.onPickAsk(key) }, onTab)
+  dom.frame = new CardFrame(tips, { pickCiv: (civ) => handlers.onPickCiv(civ), pickAsk: (key) => handlers.onPickAsk(key), watch: handlers.onWatchCiv === undefined ? undefined : (civ) => handlers.onWatchCiv?.(civ) }, onTab)
   dom.portrait = new PlanetPortrait()
   dom.portrait.canvas.hidden = true
   dom.portrait.canvas.dataset.tip = PORTRAIT_TIP

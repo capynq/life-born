@@ -328,7 +328,7 @@
   position: absolute;
   z-index: var(--z-hint);
   left: 50%;
-  bottom: var(--dock);
+  bottom: calc(var(--dock) + var(--watch-h, 0px));
   box-sizing: border-box;
   max-width: calc(100vw - 2 * (max(var(--col), var(--col-codex)) + var(--gutter) + var(--gap)));
   transform: translateX(-50%);
@@ -743,7 +743,7 @@
   position: absolute;
   z-index: var(--z-hint);
   left: calc(var(--col-codex) + 2 * var(--gutter));
-  bottom: max(calc(var(--dock) + 44px * var(--ui-scale)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, -100vh)));
+  bottom: max(calc(var(--dock) + 44px * var(--ui-scale)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, -100vh)), calc(var(--dock) + 2 * var(--gap) + var(--ask-h, 0px) + var(--watch-h, -100vh)));
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3447,4 +3447,293 @@
 .card-civ [hidden],
 .card-civ-ask[hidden] {
   display: none;
+}
+
+/* LB-124 watch: the strip above the dock (above the ask panel while one is open), the rail's and the tab's Watch buttons and the dock's "Their pace" stop. */
+.watch-strip {
+  --civ-hue: #9fe0e6;
+  position: absolute;
+  z-index: var(--z-panel);
+  left: 50%;
+  bottom: calc(var(--dock) + var(--gap));
+  transform: translateX(-50%);
+  width: min(calc(680px * var(--ui-scale)), calc(100vw - 2 * var(--col) - 4 * var(--gutter)));
+  min-width: min(calc(420px * var(--ui-scale)), calc(100vw - 2 * var(--gutter)));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(10px * var(--ui-scale));
+  padding: calc(6px * var(--ui-scale)) calc(10px * var(--ui-scale));
+  border-top: 3px solid var(--civ-hue);
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  transition: opacity 0.9s ease;
+}
+
+.is-asking > .watch-strip {
+  bottom: calc(var(--dock) + 2 * var(--gap) + var(--ask-h, 0px));
+}
+
+.watch-strip.is-leaving {
+  opacity: 0;
+}
+
+.watch-strip.is-ended {
+  border-top-color: #6b7180;
+}
+
+.watch-head {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+  min-width: 0;
+  max-width: calc(170px * var(--ui-scale));
+}
+
+.watch-emblem {
+  width: calc(28px * var(--ui-scale));
+  height: calc(32px * var(--ui-scale));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.watch-emblem:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.watch-words {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.watch-name {
+  overflow: hidden;
+  font-family: var(--font-title);
+  font-size: var(--fs);
+  font-weight: normal;
+  color: var(--ink-strong);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.watch-stage {
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale));
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.watch-stage .civ-icon {
+  width: calc(14px * var(--ui-scale));
+  height: calc(14px * var(--ui-scale));
+}
+
+.watch-track {
+  position: relative;
+  isolation: isolate;
+  height: calc(46px * var(--ui-scale));
+  min-width: 0;
+}
+
+.watch-segs {
+  position: absolute;
+  inset: calc(22px * var(--ui-scale)) 0 0 0;
+  display: flex;
+  gap: 2px;
+}
+
+.watch-seg {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  background: rgba(20, 26, 46, 0.7);
+  border: 1px solid #2a3350;
+}
+
+.watch-seg.is-off {
+  opacity: 0.5;
+}
+
+.watch-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: color-mix(in srgb, var(--civ-hue) 38%, transparent);
+  transition: width 0.25s linear;
+}
+
+.watch-seg.is-now {
+  border-color: var(--civ-hue);
+}
+
+.watch-seg-icon {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  width: calc(16px * var(--ui-scale));
+  height: calc(16px * var(--ui-scale));
+  transform: translateY(-50%);
+}
+
+.watch-now {
+  position: absolute;
+  top: calc(18px * var(--ui-scale));
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #ffffff;
+  box-shadow: 0 0 4px var(--civ-hue);
+  pointer-events: none;
+}
+
+.watch-mark {
+  position: absolute;
+  top: 0;
+  width: calc(18px * var(--ui-scale));
+  height: calc(18px * var(--ui-scale));
+  margin-left: calc(-9px * var(--ui-scale));
+  padding: 0;
+  background: rgba(5, 6, 11, 0.85);
+  border: 1px solid #2a3350;
+  cursor: pointer;
+}
+
+.watch-mark .civ-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.watch-mark.is-rare {
+  top: calc(-3px * var(--ui-scale));
+  width: calc(22px * var(--ui-scale));
+  height: calc(22px * var(--ui-scale));
+  margin-left: calc(-11px * var(--ui-scale));
+  border-color: var(--civ-hue);
+  z-index: 1;
+}
+
+.watch-mark.is-past {
+  opacity: 0.55;
+  border-style: dashed;
+}
+
+.watch-mark.is-open,
+.watch-mark.is-ask {
+  border-color: #ffc65c;
+}
+
+.watch-mark:hover,
+.watch-mark:focus-visible {
+  border-color: var(--ink-strong);
+  outline: none;
+  z-index: 2;
+}
+
+.watch-mark.is-new {
+  animation: watch-in 0.45s ease-out, watch-glow 1.4s ease-out;
+}
+
+.watch-mark.is-bump {
+  animation: watch-glow 0.8s ease-out;
+}
+
+.watch-count {
+  position: absolute;
+  right: -6px;
+  bottom: -7px;
+  min-width: 10px;
+  padding: 0 2px;
+  font-size: calc(10px * var(--ui-scale));
+  line-height: 1.1;
+  color: var(--ink-strong);
+  background: #141a2e;
+  border: 1px solid var(--civ-hue);
+}
+
+@keyframes watch-in {
+  from {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+}
+
+@keyframes watch-glow {
+  from {
+    box-shadow: 0 0 0 3px #ffffff, 0 0 12px 4px var(--civ-hue);
+  }
+}
+
+.watch-stop {
+  width: auto;
+  padding: 0 calc(10px * var(--ui-scale));
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+}
+
+.watch-strip.is-still .watch-mark,
+.watch-strip.is-still .watch-fill,
+#ui.reduce-motion .watch-strip,
+#ui.reduce-motion .watch-mark,
+#ui.reduce-motion .watch-fill {
+  animation: none;
+  transition: none;
+}
+
+.civ-row-wrap {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px;
+}
+
+.civ-watch {
+  align-self: stretch;
+  width: calc(24px * var(--ui-scale));
+  height: auto;
+  border-width: 1px;
+}
+
+.civ-watch .civ-icon,
+.card-civ-watch .civ-icon {
+  width: calc(16px * var(--ui-scale));
+  height: calc(16px * var(--ui-scale));
+}
+
+.civ-watch[aria-pressed="true"],
+.card-civ-watch[aria-pressed="true"],
+.speed-theirs[aria-pressed="true"] {
+  color: var(--ink-strong);
+  border-color: var(--accent);
+  background: rgba(42, 68, 120, 0.75);
+}
+
+.civ-row-wrap.is-watching .civ-row {
+  border-color: var(--civ-hue);
+}
+
+.card-civ-watch {
+  justify-self: start;
+  align-self: flex-start;
+  width: auto;
+  height: calc(24px * var(--ui-scale));
+  gap: calc(4px * var(--ui-scale));
+  padding: 0 calc(8px * var(--ui-scale));
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+}
+
+.speed-theirs {
+  width: auto;
+  padding: 0 calc(8px * var(--ui-scale));
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+}
+
+.controls.is-their-pace .speed {
+  color: var(--accent);
 }

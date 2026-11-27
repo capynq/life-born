@@ -89,10 +89,10 @@ describe('z-order scale', () => {
     expect(Object.fromEntries(declared)).toEqual(Z_SCALE)
   })
 
-  test('only scale tokens and the two speed-track internals use z-index', () => {
+  test('only scale tokens and the internals of the speed track and the watch strip use z-index', () => {
     const values = [...STYLE_CSS.matchAll(/z-index:\s*([^;]+);/g)].map((match) => match[1].trim())
     const literal = values.filter((value) => !value.startsWith('var(--z-'))
-    expect(literal).toEqual(['1', '2'])
+    expect(literal).toEqual(['1', '2', '1', '2'])
   })
 
   test('the ::after tooltip rules are gone', () => {

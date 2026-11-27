@@ -182,19 +182,19 @@ export class CivWatch {
     const civ = book.civs.get(ask.civ)
     const other = book.civs.get(ask.cause)
     const known = ask.cause >= 0
-    return askOptions({ tp: ask.tp, cause: ask.cause, stage: civ?.stage ?? 0, lights: civ?.lights ?? 0, otherName: known ? civTitle(seed, ask.cause) : 'ANOTHER CIVILISATION', otherWord: known ? civWord(seed, ask.cause) : 'another civilisation', otherLights: other?.lights ?? -1 })
+    return askOptions({ tp: ask.tp, cause: ask.cause, stage: civ?.stage ?? 0, lights: civ?.lights ?? 0, otherName: known ? civTitle(seed, ask.cause) : 'Another civilisation', otherWord: known ? civWord(seed, ask.cause) : 'another civilisation', otherLights: other?.lights ?? -1 })
   }
 
-  /* The HUD focus line while an ask is open: "TURNING POINT · THE KELANI · 42 YEARS LEFT". */
-  /* The HUD focus line while an ask is open, short enough for the HUD box: "CHOICE · NYNOLAN · 53 YR", or "CHOICE · 53 YR LEFT" when the name would not fit. */
+  /* The HUD focus line while an ask is open: "Turning point · The Kelani · 42 years left". */
+  /* The HUD focus line while an ask is open, short enough for the HUD box: "Choice · Nynolan · 53 yr", or "Choice · 53 yr left" when the name would not fit. */
   focusLine(year: number): string | undefined {
     const ask = this.list[0]
     if (ask === undefined) {
       return undefined
     }
     const left = Math.max(0, Math.ceil(ask.deadline - year))
-    const line = `CHOICE · ${civName(this.d.seed, ask.civ).toUpperCase()} · ${left} YR`
-    return line.length <= FOCUS_MAX_CHARS ? line : `CHOICE · ${left} YR LEFT`
+    const line = `Choice · ${civName(this.d.seed, ask.civ)} · ${left} yr`
+    return line.length <= FOCUS_MAX_CHARS ? line : `Choice · ${left} yr left`
   }
 
   /* The civ's home world, for a toast or row to fly to; null when the frame does not hold it. */

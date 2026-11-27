@@ -36,6 +36,8 @@ export interface InfoCardHandlers {
   onRelease(): void
   onPickCiv(civ: number): void
   onPickAsk(key: string): void
+  /* The Civilisation tab's Watch button (LB-124 watch). */
+  onWatchCiv?(civ: number): void
 }
 
 export interface CloseCardView {
