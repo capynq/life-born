@@ -1,0 +1,116 @@
+# Handoff for future Claude sessions
+
+Written 2026-11-27/28 at the owner's request, to close Milestone 1 (`docs/milestone-1-playable.md`). Read this first, then `CLAUDE.md` (architecture, commands, rules), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
+
+## 1. Where the project stands
+
+Life-Born is a pixel-art universe sandbox: one click starts a universe, and dust becomes galaxies, stars, worlds, life and civilisations. The sim is deterministic and runs in a worker; the page draws it and derives galaxies.
+
+What a player has today, all on `main`:
+
+- **The cosmos:** an expanding periodic box, halos, galaxies (model A), stars and their deaths, black holes, planets, moons, rogues, impacts on a schedule.
+- **Life and civilisations in the sim:** a life ladder per world; civilisations that rise, spread among stars or stay home, meet, fall and end; turning points that ask the player.
+- **Countries, cities and wars on every home world, in the sim** (`src/features/worlds`, rules version 14), drawn on the globe in three views (Countries, Cities, Natural), on the card, on the watch strip (history icons, look back at past eras) and on the left rail.
+- **Powers:** comet, shield, warmer, cooler, paid for with sparks from seven firsts of life and civilisations.
+- **The clock:** 28 stops from 3 months a second to 180 million years a second in four bands; it holds itself at a civilisation's pace while you look at one in its fast ages.
+- **A HUD of pictures:** one card with tabs, a roster rail, watch mode, `[?]` guides with screenshots for every window, one pixel unit across the interface.
+
+Milestone 1's scope, state and exit check are in `docs/milestone-1-playable.md`. Its last open items when this was written are listed in section 6.
+
+## 2. The owner, and what they have decided
+
+The owner is the only user and plays the working tree live on port 5173. They answer in short messages, often from a phone. `docs/decisions.md` is the record of every owner decision, newest first; read the last three dated sections before proposing anything. The decisions that shape most work:
+
+- **Civilisations are the most important feature.** Make them the most visible thing.
+- **Show, not tell.** Less text, more graphics, icons with tooltips, and `[?]` guides that explain by picture. Judge by real screenshots you have looked at yourself, not by a builder's description.
+- **Logic over story log.** No history rows, ticks or toasts for their own sake. Fix behaviour and show true data.
+- **No behaviour switches.** New behaviour is the default, with no URL param or setting keeping the old one. If it is bad, revert the commit.
+- **No backwards compatibility before publishing** (2026-11-27). Old saves and old seed results owe nothing. Bump `RULES_VERSION` and move on; do not build migrations, back-fills or empty states for old saves. Goldens stay as development pins and are re-pinned on purpose.
+- **Decorative visuals stay dim; nothing fake.** For comets and built things the owner went further (2026-11-27): draw only what the sim really holds.
+- **Good-enough tuning.** Lock a workable number and move on.
+- **Desktop first.** Phones are deep backlog (LB-43).
+- **Speed matters:** new sim work keeps each time window within about 10% of today's speed, measured with `scripts/speedLock.ts` and a same-tree noise pair.
+
+Ask the owner only for fundamental gameplay, look or mechanics calls. Numbers, rates and design details are yours to settle with the advisor; record what you picked so they can flip it.
+
+## 3. How work is done here
+
+The owner's global instructions make the main session an **orchestrator**: it reads, decides, briefs and integrates; subagents read and edit code. No git worktrees.
+
+**The loop for one change**
+
+1. Orient, then call the advisor before committing to an approach.
+2. Brief one builder with: what to read, the owner's direction, a "step 0: prove the scope" demand, exact deliverables, the checks to run, and the report wanted. A builder works in its own copy and hands back a patch (`CLAUDE.md`, "Working as a subagent").
+3. Look at its screenshots yourself. Send it back if the picture is wrong.
+4. Integrate on a clean copy of the index: apply with `git apply --3way --index`, run typecheck, the comment check, the size check and a scope grep, then the full `bun test` (about 20 minutes at `nice -n 19`) and `bun run build`. For any sim change also run the `LONG_GOLDEN=1` set and a speed gate.
+5. Port the staged diff to the repo, commit by explicit paths as `capynq` with the session's trailers, never with the owner's personal email.
+6. Write a dated note on the task (what landed, what was measured, what is owed), run `bun run board`, commit `tasks/`.
+
+**Rules that have cost time when broken**
+
+- **Ports 5173 and 5174 belong to the owner.** Never start or stop anything there. Commits are live for them at once, so never commit a red tree.
+- **One headless Chrome at a time** across all agents, through a lock directory; one sim builder at a time; heavy work at `nice -n 19`.
+- **A builder's own Vite must allow the real `node_modules`** (`server.fs.allow`), or the pixel font silently falls back and every screenshot is wrong.
+- **Forbid background waiters in every brief** (`sleep`, `tail -f`, a second waiter). One bounded foreground wait only. A health check counts the session's child shells, not only bun and Chrome.
+- **A byte-identical behaviour trace proves little for new UI:** the trace universe has no home world with countries. Evidence for views is screenshots and tests.
+- **Read numbers through `window.__lifeborn` or the DOM,** never from a screenshot of the pixel font.
+- **Timing tests fail under load.** Rerun them alone before calling a failure.
+- **Bun and Chrome diverge** in the last bits of `Math` functions, so a headless bun run and the page drift apart after early steps.
+- **An unwatched world's row lags its civilisation** (the sim ticks unwatched worlds a few per step). A save taken from what the rows show reopens later than they showed.
+- **A refused command is reissued once, exactly.** Never work around a permission denial, and never do for a subagent what it was denied.
+
+**Measured facts worth keeping**
+
+- Body peak about 4,600 to 5,260 by 120 game-minutes; cap 6,000.
+- World sim cost: at most 1.6% slower in any 10-minute window (seed 2), with up to 18,104 world ticks a window.
+- Countries paint on the largest close-up globe: about 0.4 ms a redraw, 1.9 ms worst.
+- A universe file at 120 game-minutes: about 1.4 MB gzipped (0.9 MB before the world sim).
+- On seeds 1 to 3 a live home world's land-and-sea mask never drifts without the player; 31% of home worlds have exactly one country; about 22% of ended civilisations sit on a planet that later changed class.
+
+## 4. Where things live
+
+| What | Where |
+|---|---|
+| Architecture, commands, rules, save history | `CLAUDE.md` |
+| Owner decisions | `docs/decisions.md` |
+| Milestone scope and exit check | `docs/milestone-1-playable.md` |
+| Designs (advisory, dated) | `docs/design/`; the current ones: `2026-11-27-world-sim.md`, `2026-11-26-powers.md`, `2026-11-25-civilisations.md`, `2026-11-25-years-per-second.md`, `2026-11-24-bombardment.md`, `2026-11-24-life.md`, `2026-11-27-comets-as-bodies.md` |
+| Frame phase order (a contract) | `docs/frame-order.md` |
+| Tasks and the board | `tasks/LB-<n>-*.md`, `tasks/README.md`, `tasks/BOARD.md` (generated) |
+| Civilisation model, world model | `src/systems/civ`, `src/systems/world` (pure); `src/features/civs`, `src/features/worlds` (in the sim) |
+| World views on the page | `src/app/worldWatch.ts` (the one owner of which world is watched), `worldViews.ts`, `worldStrip.ts`, `worldChronicle.ts`, `src/render/world*.ts`, `src/ui/worldBar.ts`, `lookBackPanel.ts`, `watchWorldLane.ts` |
+| Clock | `src/ui/clockDock.ts`, `src/app/civHold.ts`, `PaceControl` |
+| Guides | `src/ui/guides.ts`, `guideText.ts`, `scripts/guideShots.ts`, `scripts/guideScenes.ts`, pictures in `public/guide/` |
+| Tools | `scripts/speedLock.ts` (speed), `scripts/trace.ts` (behaviour), `scripts/artProbe.ts` (whole pixels), `scripts/tune` (headless runs), `world-lab.html` (the world model alone) |
+| Claude's memory for this project | `~/.claude/projects/-Users-capynq-github-life-born/memory/` |
+
+Scratch folders from the sessions before this file (integration copies, builder stages, saves, screenshots) lived under `~/.claude/jobs/29385350/tmp/` and are not part of the repo; do not rely on them existing.
+
+## 5. Pins at the time of writing
+
+`RULES_VERSION` 14. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 1798124668 (43 entries), `LEGEND` hash 2887297581. Worker frame buffers 47. Every guide picture was shot from a seed 2 universe under rules 14. Check these against the code before trusting them.
+
+## 6. What is open
+
+**To close Milestone 1**
+
+- The play-check (LB-130): a fresh universe played from the bang to about 60 game-minutes in a browser at two sizes, frame times, the production build; fix or file what it finds.
+- The owner's eye on the work waiting in review: camera (LB-122, LB-126), black hole disc (LB-123), gradual planet change (LB-125), the pixel unit (LB-127), the clock (LB-128), powers (LB-8), the world views (LB-124).
+
+**Known gaps, filed on their tasks, deliberately after the pause**
+
+- A world's land does not follow a class change (the player's climate nudge or strike, or the planet's ageing after its civilisation ended): the country paint is partial there. A sim job with a rules bump.
+- The world log records no spaceports, wonders or impacts, and snapshots keep no war pairs or land key, so the strip has no icons for those and a past map is drawn on today's land.
+- Save size (compaction), the city view inside the zoom, the energy ladder and megastructures (W5), tier 2 and 3 powers, galaxy panels, sound, phones.
+- Half-pixel leftovers at device ratio 1.5 (LB-127).
+
+**The next feature after the pause: comets you can watch fall (LB-129)**
+
+`docs/design/2026-11-27-comets-as-bodies.md` holds the description, the levels of detail, the acceptance criteria and the owner's three answers: impactors on rails with a detailed body when zoomed in; one automatic slow-down so the impact is seen in real time, after which the player owns the clock; lively, with nothing drawn that the sim does not hold. Built satellites and structures follow the same rule and belong to the world sim's W5. The description was not reviewed by the advisor and its numbers are starting values: have a designer verify the two points marked `[?]` (a hit's year inside its bin, and one shared function for planet positions) before any build.
+
+## 7. Starting a new session
+
+1. Read this file, `CLAUDE.md`, the last three sections of `docs/decisions.md`, and `tasks/BOARD.md`.
+2. Run `git status` and `git log --oneline -15`. The tree should be clean; if it is not, the owner may be editing: ask before touching those files.
+3. Run `bun run typecheck` and one fast test file to confirm the tree is healthy. Do not run the full suite unprompted while the owner is playing.
+4. Ask the owner what they found while playing. Their findings outrank this file's list.
