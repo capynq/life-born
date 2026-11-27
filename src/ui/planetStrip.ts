@@ -1,4 +1,3 @@
-import { ART_SCALE } from '../config'
 import { Bloom } from '../render/bloom'
 import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
@@ -14,7 +13,8 @@ import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { moonNumeral } from '../systems/generate'
 import { planetLetter } from './describe'
 import { element, setText } from './dom'
-import { iconSvg } from './icons'
+import { artCanvas } from './cardUnit'
+import { glyphSvg, SAVED_PIP } from './cardGlyphs'
 import { FORMING_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
 import { lifeTintOf } from './describeLife'
@@ -24,19 +24,19 @@ import { STRIP_MAX_SLOTS, slotStyleFor, slotCount, slotPlacement, habitableMark,
 export { STRIP_COLS, STRIP_MAX_SLOTS, slotStyleFor, lostSlotStatus, slotCount, slotPlacement, habitableMark, slotTooltip, isPickable, ghostTooltip, isGhostStatus, UpgradeSchedule, STRIP_LEGEND, FORMING_LEGEND, refreshPaint, legendFor, planetIndexOfSlot } from './stripSlots'
 export type { SlotStatus, GhostStatus, HabitableMark, SlotStyle, SlotPaint } from './stripSlots'
 
-export const SLOT_ART_SIZE = 14
-export const SLOT_CSS_SIZE = SLOT_ART_SIZE * ART_SCALE
+/* A slot's globe in art pixels, shown at the card's unit (LB-127). */
+export const SLOT_ART_SIZE = 21
 
 const SLOT_CENTER = SLOT_ART_SIZE / 2
 const SLOT_RADIUS = SLOT_CENTER - 0.5
 const SLOT_RADIUS_SQ = SLOT_RADIUS * SLOT_RADIUS
 const SLOT_RIM_SQ = (SLOT_RADIUS - 1) * (SLOT_RADIUS - 1)
 const LIT_TERMINATOR = -0.2
-const CROSS_REACH = 2
+const CROSS_REACH = 3
 const CLIMATE_BUCKET_K = 5
 const NO_SEED = -1
 const NO_CURRENT = -1
-const DASH_COUNT = 12
+const DASH_COUNT = 16
 
 export interface StripSystem {
   key: number
@@ -195,10 +195,10 @@ export class PlanetStrip {
     canvas.setAttribute('aria-hidden', 'true')
     const cap = element('span', 'strip-cap')
     const pip = element('span', 'strip-pip')
-    pip.innerHTML = iconSvg('star')
+    pip.innerHTML = glyphSvg(SAVED_PIP)
     button.append(canvas, cap, pip)
     const presenter = new Presenter(canvas)
-    presenter.resize(SLOT_CSS_SIZE, SLOT_CSS_SIZE)
+    artCanvas(canvas, SLOT_ART_SIZE)
     const slot: Slot = {
       button,
       cap,

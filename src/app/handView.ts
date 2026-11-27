@@ -44,6 +44,8 @@ export interface HandStateView {
 const COST: Readonly<Record<HandKey, number>> = { comet: HAND.cost.delivery, shield: HAND.cost.shield, warmer: HAND.cost.climate, cooler: HAND.cost.climate }
 const NO_POWER: ReadonlySet<number> = new Set([HAND_REFUSAL.notYet, HAND_REFUSAL.noTarget, HAND_REFUSAL.gone])
 const CLIMATE_TIP = ['two steps cooler', 'one step cooler', '', 'one step warmer', 'two steps warmer']
+const WAIT_PAUSED = 'Your hand waits: the last power lands when time runs (Space)'
+const WAIT_SENDING = 'Your hand waits for the last power to land'
 const span = (gameSeconds: number): string => formatYearsShort(yearsOf(gameSeconds))
 const classOf = (cls: string | null): PlanetClass | null => (cls === null ? null : (cls as PlanetClass))
 const labelOf = (cls: string | null): string => (cls === null ? 'Gone' : PLANET_CLASS_LABEL[cls as PlanetClass] ?? cls)
@@ -64,19 +66,22 @@ export function rowShown(s: Pick<HandStateView, 'verdictOf'>): boolean {
   })
 }
 
+const busyOf = (s: Pick<HandStateView, 'stage'>): boolean => s.stage === 'sending' || s.stage === 'confirming'
+
 function buttonOf(s: HandStateView, key: HandKey): HandButtonView {
   const v = s.verdictOf(key)
   const cost = v !== undefined && v.refusal === 0 ? v.cost : COST[key]
   const refused = v === undefined || v.refusal !== 0
   const poor = !refused && cost > s.budget
-  const tip = v === undefined ? POWER_TIP[key] : refused ? refusalLine(v.refusal) : poor ? `${NOT_ENOUGH_SPARKS}. ${POWER_TIP[key]}` : POWER_TIP[key]
-  return { key, cost, off: refused || poor, tip, open: s.open?.key === key }
+  const waiting = busyOf(s)
+  const tip = waiting ? (s.paused ? WAIT_PAUSED : WAIT_SENDING) : v === undefined ? POWER_TIP[key] : refused ? refusalLine(v.refusal) : poor ? `${NOT_ENOUGH_SPARKS}. ${POWER_TIP[key]}` : POWER_TIP[key]
+  return { key, cost, off: refused || poor, waiting, tip, open: s.open?.key === key }
 }
 
 const liveShield = (w: HandWorldFacts): HostHand['shields'][number] | undefined => w.hand?.shields.find((row) => row.slot === w.planet.index && row.untilBin > Math.floor(w.time / BIN_S))
 
-/* What your hand already did to this world, as small marks; empty for an untouched world. */
-export function chipsOf(w: HandWorldFacts): HandChip[] {
+/* What your hand already did to this world, as small marks; empty for an untouched world. `noting` while the card's change note tells of an impact: the water and air marks wait until it ends, so the card says it once. */
+export function chipsOf(w: HandWorldFacts, noting = false): HandChip[] {
   const chips: HandChip[] = []
   const s = w.planet.index
   const shield = liveShield(w)
@@ -90,10 +95,10 @@ export function chipsOf(w: HandWorldFacts): HandChip[] {
     chips.push({ icon: k > 0 ? 'warmer' : 'cooler', text: `${Math.abs(k)} of ${HAND.climateSteps}`, tip: `Climate nudged ${CLIMATE_TIP[k + HAND.climateSteps]} by your hand` })
   }
   const comet = w.hand?.comet ?? 0
-  if (((comet >>> s) & 1) !== 0 && isWetNow(w.planet, w.traits)) {
+  if (!noting && ((comet >>> s) & 1) !== 0 && isWetNow(w.planet, w.traits)) {
     chips.push({ icon: 'water', text: '', tip: 'Oceans from your comet' })
   }
-  if (((comet >>> (2 * TRAIT_SLOTS + s)) & 1) !== 0) {
+  if (!noting && ((comet >>> (2 * TRAIT_SLOTS + s)) & 1) !== 0) {
     chips.push({ icon: 'air', text: '', tip: 'Air from your comet' })
   }
   const struck = w.hand?.struck ?? -1
@@ -198,17 +203,18 @@ function stateLine(s: HandStateView, open: HandOpen): string {
 
 export function previewOf(s: HandStateView, w: HandWorldFacts, names: HandNames): HandPreviewView | null {
   if (s.stage === 'landed') {
-    return { key: 'comet', pics: [], lines: [], civ: null, cost: 0, can: false, reason: '', state: STATE_LINE.landed, busy: true }
+    return { key: 'comet', pics: [], lines: [], civ: null, cost: 0, can: false, reason: '', state: STATE_LINE.landed, busy: true, cancel: false, keep: true }
   }
   const open = s.open
   if (open === null) {
     return null
   }
   const p = open.preview
-  const busy = s.stage === 'sending' || s.stage === 'confirming'
+  const busy = busyOf(s)
+  const cancel = s.stage !== 'sending'
   const state = stateLine(s, open)
   if (p === null) {
-    return { key: open.key, pics: [], lines: [], civ: null, cost: 0, can: false, reason: '', state, busy: true }
+    return { key: open.key, pics: [], lines: [], civ: null, cost: 0, can: false, reason: '', state, busy: true, cancel }
   }
   const pics: HandPic[] = []
   const lines: string[] = []
@@ -231,12 +237,12 @@ export function previewOf(s: HandStateView, w: HandWorldFacts, names: HandNames)
   }
   const poor = p.cost > s.budget
   const can = p.refusal === 0 && !poor && s.stage === 'open'
-  return { key: open.key, pics, lines: lines.filter((line) => line !== ''), civ, cost: p.refusal === 0 ? p.cost : 0, can, reason: p.refusal !== 0 ? refusalLine(p.refusal) : poor ? NOT_ENOUGH_SPARKS : '', state, busy }
+  return { key: open.key, pics, lines: lines.filter((line) => line !== ''), civ, cost: p.refusal === 0 ? p.cost : 0, can, reason: p.refusal !== 0 ? refusalLine(p.refusal) : poor ? NOT_ENOUGH_SPARKS : '', state, busy, cancel }
 }
 
-export function barViewOf(s: HandStateView, w: HandWorldFacts, names: HandNames): HandBarView | null {
+export function barViewOf(s: HandStateView, w: HandWorldFacts, names: HandNames, noting = false): HandBarView | null {
   if (!rowShown(s)) {
     return null
   }
-  return { budget: s.budget, buttons: HAND_KEYS.map((key) => buttonOf(s, key)), chips: chipsOf(w), preview: previewOf(s, w, names) }
+  return { budget: s.budget, buttons: HAND_KEYS.map((key) => buttonOf(s, key)), chips: chipsOf(w, noting), preview: previewOf(s, w, names) }
 }

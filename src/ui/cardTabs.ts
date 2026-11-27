@@ -1,3 +1,5 @@
+import { artBox, SPRITE_ART } from './cardUnit'
+import { EMBLEM_SMALL } from './civIcons'
 import { element } from './dom'
 
 /* The card's tab row (LB-124 card): the body's own tab (World for a planet, Star, Galaxy and so on) and Civilisation, shown only when a civilisation lives or lived there, so a card with one tab has no row. It owns which tab is open: a new selection opens on the body's own tab, unless the jump came from the civilisation rail or J (`requestCiv`), which opens Civilisation; a tab the player picks stays while the selection does. Arrow keys, Home and End move along the row once it has focus, and are kept from the map's arrow pan. */
@@ -111,13 +113,14 @@ export class CardTabs {
       return
     }
     this.labels = sig
-    this.fill(this.mainButton, l.main, l.mainIcon)
-    this.fill(this.civButton, l.civ, l.civIcon)
+    this.fill(this.mainButton, l.main, l.mainIcon, SPRITE_ART, SPRITE_ART)
+    this.fill(this.civButton, l.civ, l.civIcon, EMBLEM_SMALL[0], EMBLEM_SMALL[1])
     this.civButton.style.setProperty('--civ-hue', l.civHue)
   }
 
-  private fill(button: HTMLButtonElement, word: string, icon: string): void {
+  private fill(button: HTMLButtonElement, word: string, icon: string, w: number, h: number): void {
     const pic = element('span', 'card-tab-icon')
+    artBox(pic, w, h)
     pic.style.backgroundImage = icon === '' ? '' : `url(${icon})`
     button.replaceChildren(pic, element('span', 'card-tab-word', word))
   }

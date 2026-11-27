@@ -1,6 +1,7 @@
 import { civWord } from '../names/civNames'
 import { CIV_FLAG } from '../features/civs/frame'
 import { LIGHT_FLAG, OPTION, STAGE, TP, TP_COUNT } from '../systems/civ/config'
+import { ladderWord } from '../ui/cardLadder'
 import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
 import type { CivRelation, CivStep, CivTabView, CivTurnRow } from '../ui/civTab'
 import { endLine, TP_TITLE } from '../ui/civText'
@@ -156,7 +157,7 @@ function roleLine(d: CivCardDeps, place: CivPlace, info: CivInfo | undefined): s
 function ladderOf(info: CivInfo): CivStep[] {
   const steps = info.stage === STAGE.inward ? [...LADDER.slice(0, 4), HOME_STEP] : LADDER
   const at = steps.findIndex((s) => s.stage === info.stage)
-  return steps.map((s, k) => ({ icon: iconUrl(s.icon, k > at), tip: s.tip + (k === at ? ' (now)' : k < at ? ' (passed)' : ' (not yet)'), state: k < at ? 'on' : k === at ? 'now' : 'off' }))
+  return steps.map((s, k) => ({ icon: iconUrl(s.icon, k > at), tip: s.tip + ladderWord(k < at ? 'on' : k === at ? 'now' : 'off'), state: k < at ? 'on' : k === at ? 'now' : 'off' }))
 }
 
 function holdsOf(book: CivBook, info: CivInfo): CivTabView['holds'] {
@@ -263,7 +264,7 @@ function endedView(d: CivCardDeps, place: CivPlace): CivTabView {
   if (e !== undefined) {
     lines.push(capitalise(endLine(e.cause).toLowerCase()), `They lasted ${formatYears(Math.max(0, e.ended - e.born))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
   }
-  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: emblemUrl(d.seed, place.civ, hue, d.patternOf?.(place.civ)), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
+  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: emblemUrl(d.seed, place.civ, hue, d.patternOf?.(place.civ)), crest: emblemUrl(d.seed, place.civ, hue, d.patternOf?.(place.civ), true), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
 }
 
 export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
@@ -286,6 +287,7 @@ export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
     name: capitalise(civWord(d.seed, info.id)),
     hue,
     emblem: emblemUrl(d.seed, info.id, hue, d.patternOf?.(info.id)),
+    crest: emblemUrl(d.seed, info.id, hue, d.patternOf?.(info.id), true),
     ended: false,
     stage: { icon: iconUrl(d.stageIconOf(info.id, info.stage)), text: stage?.text ?? '', tip: ice ? 'Their stage, beneath the ice' : 'Their stage now' },
     badge: status === 'none' || status === 'home' || look.icon === null ? null : { icon: iconUrl(look.icon), text: look.text, tone: look.tone, tip: STATUS_TIP[status] ?? look.text },

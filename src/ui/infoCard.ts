@@ -11,6 +11,7 @@ import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, PLANET_OPTIONAL_ROWS,
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
 import { CardMore } from './cardMore'
+import { CardSteady } from './cardSteady'
 import type { CardIcon } from './cardIcons'
 import type { CardPlace } from './cardFrame'
 import type { CardTab } from './cardTabs'
@@ -74,6 +75,7 @@ export class InfoCard {
   readonly starPortrait: StarPortrait
   readonly strip: PlanetStrip
   private readonly more: CardMore
+  private readonly steady: CardSteady
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
@@ -85,6 +87,9 @@ export class InfoCard {
     this.title = new CardTitle(this.dom, handlers)
     this.more = new CardMore(this.dom.moreToggle, this.dom.moreBox)
     this.portrait = this.dom.portrait
+    const [impact, life] = PLANET_OPTIONAL_ROWS.map((k) => this.dom.planetRows[k])
+    this.steady = new CardSteady(this.dom.root, [impact, life, this.dom.frame.hand.root], [impact])
+    this.dom.frame.hand.steady = this.steady
     this.starPortrait = this.dom.starPortrait
     this.strip = this.dom.strip
   }
@@ -180,6 +185,7 @@ export class InfoCard {
   /* The hand row and mark for a planet the hand can reach, or none. */
   setHand(card: { bar: HandBarView | null; mark: string | null } | null): void {
     const planet = this.mode === 'planet'
+    this.steady.sync(planet && card?.bar?.preview?.busy === true)
     this.dom.frame.setHand(planet ? (card?.bar ?? null) : null, planet ? (card?.mark ?? null) : null)
   }
 
@@ -324,6 +330,7 @@ export class InfoCard {
       node.hidden = mode !== 'galaxy'
     }
     this.dom.historyBox.hidden = mode !== 'galaxy' || this.shownHistory === undefined
+    this.dom.galaxyPics.hidden = mode !== 'galaxy' || (this.shownHistory?.points.length ?? 0) < 2
     this.dom.historyMore.hidden = this.dom.historyBox.hidden
     if (mode !== 'galaxy') {
       this.dom.metalStrip.strip.hidden = true

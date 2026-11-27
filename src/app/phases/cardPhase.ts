@@ -41,7 +41,7 @@ import { worldPicture } from '../../ui/worldFacts'
 import type { SpeedControl } from '../../ui/speed'
 import { morphBook } from '../../render/morphBook'
 import { worldLookOf } from '../../render/morphSlot'
-import { shownLookOf } from '../../surface/morph'
+import { shownLookOf, shownTempOf } from '../../surface/morph'
 import type { HandWiring } from '../handWiring'
 import type { ShareView } from '../../ui/shareBar'
 
@@ -113,6 +113,7 @@ export class CardPhase {
     let galaxyShare: ShareView | null = null
     let place: CardPlace | null = null
     let handSlot: number | null = null
+    let noting = false
     card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
@@ -147,8 +148,10 @@ export class CardPhase {
           card.showMoon(moonLines, selection.following, planet.name, moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), planet, planetInfo, selector.planet.moon))
         } else {
           const look = lookup.hostLookOf(frame, index, selector.planet.index)
-          const shownCls = shownLookOf(morphBook.track(`g:${planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index)}`, worldLookOf(planet, planetInfo.cls, look, planetInfo.tempK), look.lum ?? 1).latch).cls
-          const planetLines = planetCardLines(planet, shownCls === planetInfo.cls ? planetInfo : { ...planetInfo, cls: shownCls }, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
+          const morph = morphBook.track(`g:${planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index)}`, worldLookOf(planet, planetInfo.cls, look, planetInfo.tempK), look.lum ?? 1)
+          const shownInfo = { ...planetInfo, cls: shownLookOf(morph.latch).cls, tempK: shownTempOf(morph.latch, morph.running, planetInfo.tempK) }
+          noting = morph.running && morph.cause === 'impact'
+          const planetLines = planetCardLines(planet, shownInfo, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
           planetLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: null })
           const life = lookup.lifeCardOf(frame, index, selector.planet.index)
           planetLines.life = life.story
@@ -166,7 +169,7 @@ export class CardPhase {
             planetStrip,
           )
           handSlot = selector.planet.index
-          card.setWorld(worldPicture({ planet, state: shownCls === planetInfo.cls ? planetInfo : { ...planetInfo, cls: shownCls }, light: lookup.hostLightOf(frame, index), tone: look.tone, ...lookup.lifeFactsOf(frame, index, selector.planet.index), epochNow: frame.epochTime, gameNow: frame.time }))
+          card.setWorld(worldPicture({ planet, state: shownInfo, light: lookup.hostLightOf(frame, index), tone: look.tone, ...lookup.lifeFactsOf(frame, index, selector.planet.index), epochNow: frame.epochTime, gameNow: frame.time }))
         }
         const stopNow = closeUp.stop()
         card.setCloseUp({ inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
@@ -278,7 +281,7 @@ export class CardPhase {
     } else {
       card.hide()
     }
-    card.setHand(this.d.hand.cardOf(frame, index, handSlot))
+    card.setHand(this.d.hand.cardOf(frame, index, handSlot, noting))
     card.setPlace(place, civ?.view ?? null, civ?.note, galaxyCiv ?? undefined)
     card.setShare(galaxyShare)
   }

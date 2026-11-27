@@ -98,18 +98,32 @@ function textured(pattern: number, x: number, y: number): boolean {
   return pattern === 1 ? y % 2 === 1 : pattern === 2 ? x % 2 === 1 : pattern === 3 ? x % 2 === 1 && y % 2 === 1 : false
 }
 
-/* A civ's emblem: a 7 x 8 shield in its hue, dark inside (laid in its texture), with a 3 x 4 charge mirrored across the middle, its bits from the world seed and the civ id. */
-export function emblemUrl(seed: number, civ: number, hue: string, pattern = 0): string {
-  const key = `e:${seed}:${civ}:${hue}:${pattern}`
+/* A civ's emblem: a 7 x 8 shield in its hue, dark inside (laid in its texture), with a 3 x 4 charge mirrored across the middle, its bits from the world seed and the civ id. `large` draws the same shield, texture and charge at 14 x 16 for the info card (LB-127): a one-pixel rim with a lit top and left, a softer point, and each charge cell as a lit 2 x 2 block. */
+export function emblemUrl(seed: number, civ: number, hue: string, pattern = 0, large = false): string {
+  const key = `${large ? 'E' : 'e'}:${seed}:${civ}:${hue}:${pattern}`
   const held = urls.get(key)
   if (held !== undefined) {
     return held
   }
-  const c = canvasOf(7, 8)
+  const c = large ? canvasOf(EMBLEM_LARGE[0], EMBLEM_LARGE[1]) : canvasOf(7, 8)
   if (c === null) {
     return ''
   }
-  const { ctx } = c
+  const bits = hash32(hash32(seed, 0x656d626c), civ)
+  if (large) {
+    drawLargeEmblem(c.ctx, bits, hue, pattern)
+  } else {
+    drawEmblem(c.ctx, bits, hue, pattern)
+  }
+  const url = c.canvas.toDataURL()
+  urls.set(key, url)
+  return url
+}
+
+export const EMBLEM_SMALL: readonly [number, number] = [7, 8]
+export const EMBLEM_LARGE: readonly [number, number] = [14, 16]
+
+function drawEmblem(ctx: CanvasRenderingContext2D, bits: number, hue: string, pattern: number): void {
   for (let y = 0; y < 8; y++) {
     for (let x = 0; x < 7; x++) {
       if (SHIELD[y][x] === 'H') {
@@ -121,7 +135,6 @@ export function emblemUrl(seed: number, civ: number, hue: string, pattern = 0): 
       }
     }
   }
-  const bits = hash32(hash32(seed, 0x656d626c), civ)
   ctx.fillStyle = mix(hue, 255, 0.45)
   for (let y = 0; y < 4; y++) {
     for (let x = 0; x < 3; x++) {
@@ -131,9 +144,43 @@ export function emblemUrl(seed: number, civ: number, hue: string, pattern = 0): 
       }
     }
   }
-  const url = c.canvas.toDataURL()
-  urls.set(key, url)
-  return url
+}
+
+/* Half-width of the large shield from its middle, row by row: straight sides, then a rounded point. */
+const LARGE_HALF = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 6.5, 6, 5, 4, 3, 2]
+
+function inLarge(x: number, y: number): boolean {
+  return y >= 0 && y < 16 && Math.abs(x + 0.5 - 7) < LARGE_HALF[y]
+}
+
+function drawLargeEmblem(ctx: CanvasRenderingContext2D, bits: number, hue: string, pattern: number): void {
+  const dark = mix(hue, 0, 0.72)
+  const laid = mix(hue, 0, 0.38)
+  const lit = mix(hue, 255, 0.3)
+  for (let y = 0; y < 16; y++) {
+    for (let x = 0; x < 14; x++) {
+      if (!inLarge(x, y)) {
+        continue
+      }
+      const rim = !inLarge(x - 1, y) || !inLarge(x + 1, y) || !inLarge(x, y - 1) || !inLarge(x, y + 1)
+      ctx.fillStyle = rim ? (y === 0 || (x < 7 && y < 10) ? lit : hue) : textured(pattern, x >> 1, y >> 1) ? laid : dark
+      ctx.fillRect(x, y, 1, 1)
+    }
+  }
+  const face = mix(hue, 255, 0.45)
+  const shine = mix(hue, 255, 0.75)
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 3; x++) {
+      if (((bits >>> (y * 3 + x)) & 1) === 1) {
+        for (const cx of [2 + 2 * x, 10 - 2 * x]) {
+          ctx.fillStyle = face
+          ctx.fillRect(cx, 2 + 2 * y, 2, 2)
+          ctx.fillStyle = shine
+          ctx.fillRect(cx, 2 + 2 * y, 1, 1)
+        }
+      }
+    }
+  }
 }
 
 /* A tiny growth line of a civ's star count: a line in its hue over a dotted fill, the latest point in white. */

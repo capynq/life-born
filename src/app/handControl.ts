@@ -272,8 +272,9 @@ export class HandControl {
     return true
   }
 
+  /* Closes the preview. While Do it is still asking its last check (confirming) nothing has left the page, so it withdraws; once the command is sent it is in the sim's queue and waits for the clock. */
   cancel(): void {
-    if (this.stageNow === 'confirming' || this.pending !== null) {
+    if (this.pending !== null) {
       return
     }
     this.opened = null

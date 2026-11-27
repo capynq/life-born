@@ -63,7 +63,7 @@ export function morphLine(cause: MorphCause, from: WorldLook, to: WorldLook): st
   return starLine(from, to, brighter ? 'The star is brightening' : 'The star is dimming')
 }
 
-/* The card's change note: hidden unless the world's look is changing and the card shows a planet. */
+/* The card's change note: on a planet card its line is always kept (LB-127), empty while the look is settled, so a change that starts or ends moves nothing on the card; hidden on any other card. */
 export class MorphNote {
   readonly node: HTMLDivElement
   private readonly icon: SVGPathElement
@@ -93,8 +93,9 @@ export class MorphNote {
 
   private render(): void {
     const latch = this.latch
+    this.node.hidden = !this.allowed
+    this.node.classList.toggle('is-idle', latch === null)
     if (!this.allowed || latch === null) {
-      this.node.hidden = true
       return
     }
     const from = latch.base === null ? latch.from : shownLookOf({ ...latch, p: 0 })
@@ -107,6 +108,5 @@ export class MorphNote {
       this.node.dataset.cause = latch.cause
       setText(this.text, line)
     }
-    this.node.hidden = false
   }
 }

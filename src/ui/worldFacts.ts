@@ -1,6 +1,7 @@
 import { LIFE_CAUSE } from '../systems/life'
 import type { PlanetClass, PlanetSpec, PlanetState, StarLight } from '../systems/types'
 import { type CardIcon, RUNG_ICON } from './cardIcons'
+import { ladderWord } from './cardLadder'
 import { MINUS } from './describeFormat'
 import { lifeLossText, type LifeLoss } from './describeLife'
 import { formatYearsShort, yearsOf } from './timeScale'
@@ -169,7 +170,7 @@ function ladderOf(input: WorldInput): LadderFacts | null {
   const ice = life?.mode === UNDER_ICE
   const rungs = ice ? ICE_LADDER : SURFACE_LADDER
   const rung = life?.rung ?? 0
-  const steps = rungs.map((r): LadderStep => ({ rung: r, icon: RUNG_ICON[r], state: r < rung ? 'on' : r === rung ? 'now' : 'off', tip: RUNG_TIP[r] + (r === rung ? ' (here now)' : r < rung ? ' (reached)' : ' (not yet)') }))
+  const steps = rungs.map((r): LadderStep => ({ rung: r, icon: RUNG_ICON[r], state: r < rung ? 'on' : r === rung ? 'now' : 'off', tip: RUNG_TIP[r] + ladderWord(r < rung ? 'on' : r === rung ? 'now' : 'off') }))
   const at = rungs.indexOf(rung) + 1
   const where = ice ? 'under the ice, a shorter ladder of four steps' : 'on the surface, seven steps'
   const tip = rung > 0 ? `Life: step ${at} of ${rungs.length}, ${where}` : life !== undefined && life.mode !== 0 ? `Life: none yet; it can start here (${where})` : 'Life: not possible here now'

@@ -1,4 +1,5 @@
 import { DEFAULT_NEBULAE, NEBULAE_LEVELS, type NebulaeLevel } from '../render/cloudLayer'
+import { applyCardUnit } from './cardUnit'
 import { MOTION_SETTINGS, type MotionSetting } from './motion'
 import type { KeyValueStorage } from './onboarding'
 
@@ -107,6 +108,7 @@ function isNebulae(value: unknown): value is NebulaeLevel {
 
 export function applyUiScale(root: HTMLElement, scale: number): void {
   root.style.setProperty('--ui-scale', String(scale))
+  applyCardUnit(root, scale)
 }
 
 export function uiScaleOf(computed: string): number {

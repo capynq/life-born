@@ -1,12 +1,12 @@
 import { BAND_W, drawBand, drawTemp, TEMP_W } from './cardPictures'
 import { cardIconUrl } from './cardIcons'
+import { CardLadder } from './cardLadder'
+import { artBox, SPRITE_ART } from './cardUnit'
 import { element } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import type { ElemFact, LadderFacts, WorldPicture } from './worldFacts'
 
 /* The World tab's picture block (LB-124 card): the orbit strip, the warmth bar with water, air and ice, and the life ladder. Each part redraws only when its own facts change; every picture has a hover and focus tip in plain words. */
-
-const STEPS = 7
 
 function tipped(tips: TipLayer, node: HTMLElement, label: string): void {
   node.tabIndex = 0
@@ -29,8 +29,7 @@ export class WorldPictures {
   private readonly band: HTMLCanvasElement
   private readonly temp: HTMLCanvasElement
   private readonly elems: HTMLSpanElement[]
-  private readonly ladder: HTMLDivElement
-  private readonly steps: HTMLSpanElement[]
+  private readonly ladder: CardLadder
   private readonly mark: HTMLSpanElement
   private keys = { band: '', temp: '', elems: '', ladder: '' }
 
@@ -39,26 +38,21 @@ export class WorldPictures {
     this.root.hidden = true
     this.band = element('canvas', 'card-orbit')
     tipped(tips, this.band, 'Its orbit')
-    const row = element('div', 'card-elems')
+    const row = element('div', 'card-elems card-row')
     this.temp = element('canvas', 'card-temp')
     tipped(tips, this.temp, 'Warmth')
     this.elems = ['water', 'air', 'ice'].map((name) => {
       const node = element('span', 'card-pic')
+      artBox(node, SPRITE_ART)
       tipped(tips, node, name)
       return node
     })
     row.append(this.temp, ...this.elems)
-    this.ladder = element('div', 'card-ladder')
-    this.ladder.setAttribute('role', 'group')
-    this.steps = Array.from({ length: STEPS }, () => {
-      const node = element('span', 'card-step')
-      tipped(tips, node, '')
-      return node
-    })
+    this.ladder = new CardLadder(tips, 'card-ladder', 'Life here')
     this.mark = element('span', 'card-pic card-step-mark')
+    artBox(this.mark, SPRITE_ART)
     tipped(tips, this.mark, '')
-    this.ladder.append(...this.steps, this.mark)
-    this.root.append(this.band, row, this.ladder)
+    this.root.append(this.band, row, this.ladder.root)
   }
 
   show(p: WorldPicture | null): void {
@@ -98,26 +92,15 @@ export class WorldPictures {
   }
 
   private showLadder(ladder: LadderFacts | null): void {
-    this.ladder.hidden = ladder === null
+    this.ladder.root.hidden = ladder === null
     if (ladder === null) {
       return
     }
-    const key = ladder.steps.map((s) => `${s.rung}${s.state}`).join(',') + `|${ladder.mark?.tip ?? ''}|${ladder.tip}`
-    if (key === this.keys.ladder) {
-      return
-    }
-    this.keys.ladder = key
-    this.ladder.setAttribute('aria-label', ladder.tip)
-    this.steps.forEach((node, k) => {
-      const step = ladder.steps[k]
-      node.hidden = step === undefined
-      if (step === undefined) {
-        return
-      }
-      node.className = `card-step is-${step.state}`
-      node.style.backgroundImage = `url(${cardIconUrl(step.icon, step.state === 'off')})`
-      retip(this.tips, node, step.state === 'now' ? `${step.tip}. ${ladder.tip}` : step.tip)
-    })
+    this.ladder.root.setAttribute('aria-label', ladder.tip)
+    this.ladder.show(
+      ladder.steps.map((step) => ({ icon: cardIconUrl(step.icon, step.state === 'off'), state: step.state, tip: step.state === 'now' ? `${step.tip}. ${ladder.tip}` : step.tip })),
+      ladder.mark === null ? null : this.mark,
+    )
     this.mark.hidden = ladder.mark === null
     if (ladder.mark !== null) {
       this.mark.style.backgroundImage = `url(${cardIconUrl(ladder.mark.icon)})`

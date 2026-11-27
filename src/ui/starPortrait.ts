@@ -8,10 +8,14 @@ import { holeFeedBucket, renderHolePortrait } from '../render/holePortrait'
 import { C, PALETTE_RGB } from '../render/palette'
 import { colourSuns } from '../systems/star'
 import { starTempK } from '../systems/spin'
+import { artCanvas } from './cardUnit'
 
 export const STAR_PORTRAIT_ART = 48
 export const STAR_PORTRAIT_CSS = STAR_PORTRAIT_ART * ART_SCALE
-const CENTER = STAR_PORTRAIT_ART / 2
+/* The info card's portrait (LB-127): the same look at more art pixels, every length scaled from the 48-pixel frame. */
+export const CARD_STAR_ART = 72
+const GRANULE = 4
+const GRANULE_DEPTH = 0.16
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 const DIM = 0.3
 const SURFACE_LEVEL = 0.82
@@ -96,51 +100,74 @@ function rampColour(ramp: readonly number[], level: number, x: number, y: number
   return paletteRgb(i >= last ? ramp[last] : s - i > bayer(x, y) ? ramp[i + 1] : ramp[i])
 }
 
-export function renderStar(look: StarLook, px: Uint8ClampedArray): void {
+/* Smooth cell noise in 0..1 over GRANULE-pixel cells: the granulation that a larger portrait has the pixels to show. */
+function granule(x: number, y: number): number {
+  const gx = x / GRANULE
+  const gy = y / GRANULE
+  const x0 = Math.floor(gx)
+  const y0 = Math.floor(gy)
+  const fx = gx - x0
+  const fy = gy - y0
+  const sx = fx * fx * (3 - 2 * fx)
+  const sy = fy * fy * (3 - 2 * fy)
+  const top = speckle(x0, y0) + (speckle(x0 + 1, y0) - speckle(x0, y0)) * sx
+  const bottom = speckle(x0, y0 + 1) + (speckle(x0 + 1, y0 + 1) - speckle(x0, y0 + 1)) * sx
+  return top + (bottom - top) * sy
+}
+
+/* `art` is the frame's size in pixels; lengths in the look are for a 48-pixel frame and scale with it. A frame larger than 48 adds the granulation and the dwarf's limb, which 48 pixels cannot hold. */
+export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = STAR_PORTRAIT_ART): void {
   px.fill(0)
+  const k = art / STAR_PORTRAIT_ART
+  const centre = art / 2
   if (look.kind === 'black') {
-    renderHolePortrait(px, STAR_PORTRAIT_ART, look.radius, look.lambda ?? 0)
+    renderHolePortrait(px, art, k === 1 ? look.radius : Math.floor(look.radius * k), look.lambda ?? 0)
     return
   }
+  const fine = k > 1
   const ramp = rampFor(look.tempK)
   const giant = look.kind === 'giant'
   const limbU = limbDarkeningOf(look.tempK, giant)
-  for (let y = 0; y < STAR_PORTRAIT_ART; y++) {
-    for (let x = 0; x < STAR_PORTRAIT_ART; x++) {
-      const dx = x + 0.5 - CENTER
-      const dy = y + 0.5 - CENTER
+  const radius = look.radius * k
+  for (let y = 0; y < art; y++) {
+    for (let x = 0; x < art; x++) {
+      const dx = x + 0.5 - centre
+      const dy = y + 0.5 - centre
       const d = Math.hypot(dx, dy)
-      const i = (y * STAR_PORTRAIT_ART + x) * 4
+      const i = (y * art + x) * 4
       if (look.kind === 'star' || look.kind === 'giant') {
-        const R = look.radius
+        const R = radius
         if (d < R) {
           const mu = Math.sqrt(1 - (d / R) * (d / R))
           const grain = speckle(x, y) > 0.84 ? 0.86 : 1
-          put(px, i, rampColour(ramp, (1 - limbU * (1 - mu)) * SURFACE_LEVEL * grain, x, y), 1)
-        } else if (d < R + 5) {
-          const halo = (1 - (d - R) / 5) ** 2 * DIM * 0.6
+          const cells = fine ? 1 - GRANULE_DEPTH * (granule(x, y) - 0.5) * (giant ? 2 : 1) : 1
+          put(px, i, rampColour(ramp, (1 - limbU * (1 - mu)) * SURFACE_LEVEL * grain * cells, x, y), 1)
+        } else if (d < R + 5 * k) {
+          const halo = (1 - (d - R) / (5 * k)) ** 2 * DIM * 0.6
           put(px, i, paletteRgb(ramp[ramp.length - 2]), halo * (bayer(x, y) > 0.5 ? 1 : 0.6))
         }
       } else if (look.kind === 'white') {
         const edge = paletteRgb(ramp[ramp.length - 2])
-        if (d < look.radius) {
-          put(px, i, rampColour(ramp, SURFACE_LEVEL * WHITE_DWARF_LEVEL, x, y), 1)
-        } else if (d < 9) {
-          put(px, i, edge, (1 - (d - look.radius) / (9 - look.radius)) ** 2 * DIM * 0.7)
+        if (d < radius) {
+          const limb = fine ? 1 - 0.25 * (d / radius) ** 2 : 1
+          put(px, i, rampColour(ramp, SURFACE_LEVEL * WHITE_DWARF_LEVEL * limb, x, y), 1)
+        } else if (d < 9 * k) {
+          put(px, i, edge, (1 - (d - radius) / (9 * k - radius)) ** 2 * DIM * 0.7)
         }
       } else if (look.kind === 'rogue') {
-        if (d < look.radius) {
-          const mu = Math.sqrt(1 - (d / look.radius) ** 2)
-          put(px, i, rampColour(ROGUE_RAMP, ROGUE_LEVEL * (1 - ROGUE_LIMB * (1 - mu)), x, y), 1)
+        if (d < radius) {
+          const mu = Math.sqrt(1 - (d / radius) ** 2)
+          const cells = fine ? 1 - GRANULE_DEPTH * (granule(x * 0.7, y * 0.7) - 0.5) * 2 : 1
+          put(px, i, rampColour(ROGUE_RAMP, ROGUE_LEVEL * (1 - ROGUE_LIMB * (1 - mu)) * cells, x, y), 1)
         }
       } else if (look.kind === 'neutron') {
-        if (d < 1.2) {
+        if (d < 1.2 * k) {
           put(px, i, [255, 255, 255], 1)
         }
         const along = Math.abs(dx * 0.6 - dy * 0.8)
         const beam = Math.abs(dx * 0.8 + dy * 0.6)
-        if (along < 0.7 && beam < 16) {
-          put(px, i, [170, 200, 255], (1 - beam / 16) * DIM)
+        if (along < 0.7 * k && beam < 16 * k) {
+          put(px, i, [170, 200, 255], (1 - beam / (16 * k)) * DIM)
         }
       }
     }
@@ -151,23 +178,30 @@ export class StarPortrait {
   readonly canvas: HTMLCanvasElement
   private readonly ctx: CanvasRenderingContext2D
   private readonly image: ImageData
+  private readonly art: number
   private key = ''
 
-  constructor() {
+  /* `card` draws at the card's art size, sized by the card's unit; without it the portrait keeps its 48 art pixels at the scene's scale (the Saved list). */
+  constructor(card = false) {
+    this.art = card ? CARD_STAR_ART : STAR_PORTRAIT_ART
     this.canvas = document.createElement('canvas')
-    this.canvas.width = STAR_PORTRAIT_ART
-    this.canvas.height = STAR_PORTRAIT_ART
     this.canvas.className = 'star-portrait'
     this.canvas.setAttribute('role', 'img')
     this.canvas.setAttribute('aria-label', 'Star portrait')
-    this.canvas.style.width = `${STAR_PORTRAIT_CSS}px`
-    this.canvas.style.height = `${STAR_PORTRAIT_CSS}px`
+    if (card) {
+      artCanvas(this.canvas, this.art)
+    } else {
+      this.canvas.width = this.art
+      this.canvas.height = this.art
+      this.canvas.style.width = `${STAR_PORTRAIT_CSS}px`
+      this.canvas.style.height = `${STAR_PORTRAIT_CSS}px`
+    }
     const ctx = this.canvas.getContext('2d')
     if (ctx === null) {
       throw new Error('2d canvas unavailable')
     }
     this.ctx = ctx
-    this.image = ctx.createImageData(STAR_PORTRAIT_ART, STAR_PORTRAIT_ART)
+    this.image = ctx.createImageData(this.art, this.art)
   }
 
   show(look: StarLook): void {
@@ -176,7 +210,7 @@ export class StarPortrait {
       return
     }
     this.key = key
-    renderStar(look, this.image.data)
+    renderStar(look, this.image.data, this.art)
     this.ctx.putImageData(this.image, 0, 0)
   }
 }

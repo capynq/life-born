@@ -89,6 +89,15 @@ export function shownLookOf(latch: LookLatch): WorldLook {
   return latch.base.step * 2 >= MORPH_STEPS ? latch.base.to : latch.base.from
 }
 
+/* The temperature to show with the picture (LB-127): while a change runs toward its new look, the number moves with the picture's steps from the temperature the old look was seen at to `nowK`; settled, it is `nowK`. */
+export function shownTempOf(latch: LookLatch, running: boolean, nowK: number): number {
+  const from = latch.from.tempK
+  if (!running || latch.aim !== 1 || from === undefined) {
+    return nowK
+  }
+  return from + ((nowK - from) * stepOf(latch)) / MORPH_STEPS
+}
+
 /* The step the picture shows: progress snapped to the morph's even steps, 0 to MORPH_STEPS. */
 export function stepOf(latch: LookLatch): number {
   return Math.round(latch.p * MORPH_STEPS)

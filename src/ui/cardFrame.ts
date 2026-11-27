@@ -1,5 +1,6 @@
 import { cardIconUrl, type CardIcon } from './cardIcons'
 import { CardTabs, type CardTab } from './cardTabs'
+import { artBox, SPRITE_ART } from './cardUnit'
 import { CivTab, type CivTabHandlers, type CivTabView } from './civTab'
 import { element } from './dom'
 import { guideButton, setGuide } from './guideButton'
@@ -51,6 +52,7 @@ export class CardFrame {
     this.hand = new HandBar(tips, hand)
     this.world.root.append(this.hand.root)
     this.handMark = element('span', 'card-pic card-hand-mark')
+    artBox(this.handMark, SPRITE_ART)
     this.handMark.style.backgroundImage = `url(${cardIconUrl('hand')})`
     this.handMark.tabIndex = 0
     this.handMark.setAttribute('role', 'img')
@@ -59,6 +61,7 @@ export class CardFrame {
     this.civ = new CivTab(tips, handlers)
     this.tabs.civPane.append(this.civ.root)
     this.kindIcon = element('span', 'civ-icon card-kind')
+    artBox(this.kindIcon, SPRITE_ART)
     this.kindIcon.setAttribute('aria-hidden', 'true')
     this.kindIcon.hidden = true
     this.guideSlot = element('span', 'card-guide-slot')

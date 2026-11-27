@@ -168,7 +168,7 @@ export class HandWiring {
   }
 
   /* Each tick from the card phase: the row and mark for the planet shown (slot null for any other card). */
-  cardOf(frame: FrameData, index: number, slot: number | null): HandCard {
+  cardOf(frame: FrameData, index: number, slot: number | null, noting = false): HandCard {
     const facts = slot === null ? null : this.factsOf(frame, index, slot)
     if (facts === null || slot === null) {
       this.control.setTarget(null)
@@ -176,14 +176,14 @@ export class HandWiring {
       return NO_CARD
     }
     this.control.setTarget({ hostId: frame.id[index], sysId: hostSystemId(frame, index), slot })
-    const chips = chipsOf(facts)
+    const chips = chipsOf(facts, noting)
     this.lastRecord = { hand: facts.hand ?? null, climate: facts.climate, traits: facts.traits, chips }
     const c = this.control
     const bar = barViewOf({ budget: c.budget, stage: c.stage, open: c.open, paused: this.d.paused(), verdictOf: (key) => c.verdictOf(key) }, facts, {
       civTitle: (civ) => civTitle(this.d.seed, civ),
       civEmblem: (civ) => this.d.emblemOf(civ),
       seatName: (sysId, seatSlot) => this.d.lookup.hostSpecOf(sysId).planets.find((p) => p.index === seatSlot)?.name ?? 'another world',
-    })
+    }, noting)
     return { bar, mark: chips.length === 0 ? null : chips.map((chip) => chip.tip).join('. ') }
   }
 

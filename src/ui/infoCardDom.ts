@@ -1,7 +1,7 @@
 import { StarPortrait } from './starPortrait'
 import { SMBH } from '../config'
-import { iconSvg } from './icons'
-import { HISTORY_ROWS, SPARK_H, SPARK_W } from './describe'
+import { glyphSvg, PENCIL } from './cardGlyphs'
+import { HISTORY_ROWS } from './describe'
 import { CLOSE_TIP } from './actions'
 import { element, iconButton } from './dom'
 import { NameEdit } from './nameEdit'
@@ -45,6 +45,7 @@ const PLANET_MORE_ROWS = ['zone', 'host', 'lifeStep', 'lifeSpan', 'mass', 'radiu
 const MOON_ROW_KEYS = ['type', 'parent', 'size', 'period'] as const
 const NOTE_ROWS = 3
 const HISTORY_LATEST = 3
+const SPARK_TIP = 'Stars in this galaxy over its life, the newest on the right'
 
 export interface CardDom {
   root: HTMLDivElement
@@ -79,6 +80,8 @@ export interface CardDom {
   historyBox: HTMLDivElement
   historyMore: HTMLDivElement
   sparkCanvas: HTMLCanvasElement
+  /* The galaxy card's top picture row (LB-127): its star history, framed like the portraits. */
+  galaxyPics: HTMLDivElement
   historyRows: HTMLDivElement[]
   moonRows: HTMLDivElement[]
   moonList: HTMLDivElement
@@ -105,8 +108,9 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.root = element('div', 'panel card')
   dom.frame = new CardFrame(tips, { pickCiv: (civ) => handlers.onPickCiv(civ), pickAsk: (key) => handlers.onPickAsk(key), watch: handlers.onWatchCiv === undefined ? undefined : (civ) => handlers.onWatchCiv?.(civ) }, onTab, (action) => handlers.onHand?.(action))
   dom.share = new ShareBar('share-card', tips, (civ) => handlers.onPickCiv(civ))
-  dom.portrait = new PlanetPortrait()
+  dom.portrait = new PlanetPortrait(true)
   dom.portrait.canvas.hidden = true
+  dom.portrait.canvas.classList.add('card-frame')
   dom.portrait.canvas.dataset.tip = PORTRAIT_TIP
   attachElementTip(tips, dom.portrait.canvas)
   dom.portrait.canvas.addEventListener('click', () => {
@@ -132,7 +136,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   attachElementTip(tips, dom.nameButton)
   dom.nameText = element('span', 'name-text')
   const pencil = element('span', 'name-pencil')
-  pencil.innerHTML = iconSvg('edit')
+  pencil.innerHTML = glyphSvg(PENCIL)
   dom.nameButton.append(dom.nameText, pencil)
   dom.nameButton.addEventListener('click', () => {
     beginRename()
@@ -155,8 +159,9 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   close.addEventListener('click', () => {
     handlers.onClose()
   })
-  dom.starPortrait = new StarPortrait()
+  dom.starPortrait = new StarPortrait(true)
   dom.starPortrait.canvas.hidden = true
+  dom.starPortrait.canvas.classList.add('card-frame')
   dom.bookmark = iconButton('star', 'Save', 'btn card-bookmark')
   dom.bookmark.setAttribute('aria-pressed', 'false')
   dom.bookmark.dataset.tip = SAVE_TIP
@@ -212,17 +217,21 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   attachElementTip(tips, dom.galaxyRows[GALAXY_TYPE_ROW])
   dom.metalStrip = buildMetalStrip(tips)
   dom.sparkCanvas = element('canvas', 'card-spark')
-  dom.sparkCanvas.width = SPARK_W
-  dom.sparkCanvas.height = SPARK_H
+  dom.sparkCanvas.tabIndex = 0
   dom.sparkCanvas.setAttribute('role', 'img')
-  dom.sparkCanvas.setAttribute('aria-label', 'Stars in this galaxy over its life')
+  dom.sparkCanvas.setAttribute('aria-label', SPARK_TIP)
+  dom.sparkCanvas.dataset.tip = SPARK_TIP
+  attachElementTip(tips, dom.sparkCanvas)
+  dom.galaxyPics = element('div', 'card-frame card-galaxy-pics')
+  dom.galaxyPics.hidden = true
+  dom.galaxyPics.append(dom.sparkCanvas)
   dom.historyRows = Array.from({ length: HISTORY_ROWS }, () => element('div', 'line card-history-row'))
   dom.historyBox = element('div', 'card-history')
   dom.historyBox.hidden = true
   dom.historyBox.append(element('div', 'line card-history-title', 'History'), ...dom.historyRows.slice(0, HISTORY_LATEST))
   dom.historyMore = element('div', 'card-history-more')
   dom.historyMore.hidden = true
-  dom.historyMore.append(dom.sparkCanvas, ...dom.historyRows.slice(HISTORY_LATEST))
+  dom.historyMore.append(...dom.historyRows.slice(HISTORY_LATEST))
   dom.moonRows = MOON_ROW_KEYS.map(() => element('div', 'line'))
   dom.moonList = element('div', 'card-moons')
   dom.moonList.hidden = true
@@ -276,6 +285,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.portrait.canvas,
     dom.portrait.note.node,
     dom.starPortrait.canvas,
+    dom.galaxyPics,
     dom.frame.world.root,
     dom.share.root,
     dom.kind,

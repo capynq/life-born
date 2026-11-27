@@ -1,5 +1,7 @@
 import { drawGlobe, drawTempShift } from './cardPictures'
 import { cardIconUrl, type CardIcon } from './cardIcons'
+import { artBox, SPRITE_ART } from './cardUnit'
+import { EMBLEM_SMALL } from './civIcons'
 import { element, setText } from './dom'
 import { BUDGET_TIP, POWER_NAME } from './handText'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
@@ -14,6 +16,8 @@ export interface HandButtonView {
   key: HandBarKey
   cost: number
   off: boolean
+  /* A power is on its way (or waits for the clock): no button takes a press until it lands. */
+  waiting: boolean
   tip: string
   open: boolean
 }
@@ -41,6 +45,10 @@ export interface HandPreviewView {
   reason: string
   state: string
   busy: boolean
+  /* Cancel is offered: always before Do it, and while Do it still asks; not once the command has left the page. */
+  cancel: boolean
+  /* The power has landed: the box keeps the pictures and lines it showed and only its foot says so (LB-127), so the card does not shrink as it lands. */
+  keep?: boolean
 }
 
 export interface HandBarView {
@@ -51,6 +59,7 @@ export interface HandBarView {
 }
 
 const PIP_MAX = 4
+const PIP_ART = 2
 
 function tipOn(tips: TipLayer, node: HTMLElement, text: string): void {
   if (node.dataset.tip !== text) {
@@ -62,6 +71,7 @@ function tipOn(tips: TipLayer, node: HTMLElement, text: string): void {
 
 function pic(icon: CardIcon, dim = false): HTMLSpanElement {
   const node = element('span', 'card-pic hand-pic')
+  artBox(node, SPRITE_ART)
   node.style.backgroundImage = `url(${cardIconUrl(icon, dim)})`
   return node
 }
@@ -73,7 +83,9 @@ function pips(cost: number): HTMLSpanElement {
     return box
   }
   for (let k = 0; k < cost; k++) {
-    box.append(element('span', 'hand-pip'))
+    const pip = element('span', 'hand-pip')
+    artBox(pip, PIP_ART)
+    box.append(pip)
   }
   return box
 }
@@ -92,6 +104,9 @@ export class HandBar {
   private readonly cancel: HTMLButtonElement
   private readonly state: HTMLSpanElement
   private keys = { budget: '', buttons: '', chips: '', pics: '', lines: '', foot: '' }
+  /* The card's hold (LB-127): told before the row's marks or preview change while the pointer is on the card. */
+  steady: { readonly active: boolean; hold(node: HTMLElement): void } | null = null
+  private shape = ''
 
   constructor(
     private readonly tips: TipLayer,
@@ -150,6 +165,13 @@ export class HandBar {
   }
 
   show(view: HandBarView | null): void {
+    if (this.steady?.active === true) {
+      const shape = view === null ? '' : JSON.stringify([view.chips, view.preview])
+      if (shape !== this.shape) {
+        this.steady.hold(this.root)
+      }
+      this.shape = shape
+    }
     this.root.hidden = view === null
     if (view === null) {
       return
@@ -176,12 +198,13 @@ export class HandBar {
       if (held === undefined) {
         continue
       }
-      held.node.classList.toggle('is-off', b.off)
+      held.node.classList.toggle('is-off', b.off && !b.waiting)
+      held.node.classList.toggle('is-waiting', b.waiting)
       held.node.classList.toggle('is-open', b.open)
-      held.node.setAttribute('aria-disabled', String(b.off))
+      held.node.setAttribute('aria-disabled', String(b.off || b.waiting))
       held.node.setAttribute('aria-expanded', String(b.open))
       held.cost.replaceChildren(pips(b.cost))
-      tipOn(this.tips, held.node, `${POWER_NAME[b.key]}, ${b.cost} ${b.cost === 1 ? 'spark' : 'sparks'}. ${b.tip}`)
+      tipOn(this.tips, held.node, b.waiting ? b.tip : `${POWER_NAME[b.key]}, ${b.cost} ${b.cost === 1 ? 'spark' : 'sparks'}. ${b.tip}`)
     }
   }
 
@@ -208,6 +231,12 @@ export class HandBar {
   private showPreview(p: HandPreviewView | null): void {
     this.preview.hidden = p === null
     if (p === null) {
+      this.keys.pics = ''
+      this.keys.lines = ''
+      return
+    }
+    if (p.keep === true && this.keys.pics !== '') {
+      this.showFoot(p)
       return
     }
     const picsKey = JSON.stringify(p.pics)
@@ -224,6 +253,7 @@ export class HandBar {
           const row = element('div', 'hand-line')
           if (k === 0 && p.civ !== null) {
             const emblem = element('span', 'civ-icon hand-emblem')
+            artBox(emblem, EMBLEM_SMALL[0], EMBLEM_SMALL[1])
             emblem.style.backgroundImage = `url(${p.civ.emblem})`
             row.append(emblem)
           }
@@ -233,13 +263,17 @@ export class HandBar {
       )
       this.lines.hidden = p.lines.length === 0
     }
-    const footKey = JSON.stringify([p.cost, p.can, p.reason, p.state, p.busy])
+    this.showFoot(p)
+  }
+
+  private showFoot(p: HandPreviewView): void {
+    const footKey = JSON.stringify([p.cost, p.can, p.reason, p.state, p.busy, p.cancel])
     if (footKey !== this.keys.foot) {
       this.keys.foot = footKey
       this.cost.replaceChildren(pips(p.cost))
       this.cost.hidden = p.cost === 0
       this.doIt.hidden = p.busy
-      this.cancel.hidden = p.busy
+      this.cancel.hidden = !p.cancel
       this.doIt.disabled = !p.can
       this.doIt.classList.toggle('is-off', !p.can)
       tipOn(this.tips, this.doIt, p.can ? `Spend ${p.cost} ${p.cost === 1 ? 'spark' : 'sparks'}` : p.reason)
