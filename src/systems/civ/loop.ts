@@ -16,7 +16,7 @@ import { drainRelabels, isLive } from './world'
 
 const ports = new WeakMap<CivWorld, CommandPort>()
 
-export function applyCommand(w: CivWorld, command: CivCommand, year: number): void {
+function applyOne(w: CivWorld, command: CivCommand, year: number): void {
   if (command.type === 'civWatch') {
     const key = `${command.sysId}:${command.slot}`
     if (command.on === true) {
@@ -48,6 +48,11 @@ export function applyCommand(w: CivWorld, command: CivCommand, year: number): vo
   } else if (optionAllowed(w, civ, tp, option)) {
     resolveTp(w, civ, tp, option, year)
   }
+}
+
+export function applyCommand(w: CivWorld, command: CivCommand, year: number): void {
+  applyOne(w, command, year)
+  w.script?.(w, year)
 }
 
 /* The model's own year-keyed command queue (civChoice, civWatch), in the shape of Region's: commands at a year run before that year's keys, in (year, arrival) order. Inputs, not state: the digest leaves them out. */
@@ -84,7 +89,7 @@ export function enqueueCommand(w: CivWorld, command: CivCommand, year: number): 
   w.commands.push({ year: Math.max(year, w.civYear), order: w.commandOrder++, command })
 }
 
-export function dispatch(w: CivWorld, row: Float64Array): void {
+function dispatchKey(w: CivWorld, row: Float64Array): void {
   const year = row[0]
   const kind = row[3]
   const a = row[5]
@@ -141,6 +146,12 @@ export function dispatch(w: CivWorld, row: Float64Array): void {
       endCiv(w, civ, year, END.faded)
       return
   }
+}
+
+/* One key, then the optional script reader (outside the state and the digest). */
+export function dispatch(w: CivWorld, row: Float64Array): void {
+  dispatchKey(w, row)
+  w.script?.(w, row[0])
 }
 
 /* One step pass at the step's landing year (design 3.1): the relabel batch, the step tier over lights, then the civ-tier updates due this step. */

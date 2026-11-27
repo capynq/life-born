@@ -1,0 +1,128 @@
+import { NONE, SALT, WORLD } from './config'
+import type { Land } from './land'
+import { draw } from './state'
+import type { CivVars, WorldState } from './types'
+
+const SETTLED_ROAM = 1
+const SETTLED_FARM = 2
+const target = new Float64Array(WORLD.regions)
+
+export function eraGroup(era: number): number {
+  return era <= 3 ? 0 : era === 4 ? 1 : 2
+}
+
+const fresh = new Int16Array(WORLD.regions)
+
+function spread(s: WorldState, land: Land, to: number, sea: number, chance: number, year: number, salt: number): void {
+  const settled = s.settled
+  const list = land.habList
+  let n = 0
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i]
+    if (settled[r] >= to) {
+      continue
+    }
+    let near = false
+    for (let e = land.eStart[r]; e < land.eStart[r + 1] && !near; e++) {
+      near = settled[land.eTo[e]] >= to
+    }
+    for (let e = land.sStart[r]; e < land.sStart[r + 1] && !near; e++) {
+      near = land.sDist[e] <= sea && settled[land.sTo[e]] >= to
+    }
+    if (near && draw(s, r, year, salt) < chance) {
+      fresh[n++] = r
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    settled[fresh[i]] = to
+  }
+}
+
+/* RISING: bands roam one region further with an e-fold of roamYears per hop. */
+export function roam(s: WorldState, land: Land, dt: number, year: number): void {
+  spread(s, land, SETTLED_ROAM, WORLD.seaReach[0], 1 - Math.exp(-dt / WORLD.roamYears), year, SALT.roam)
+}
+
+/* SETTLED and later: farming spreads a hop per farmHop years, over sea links in the era's reach. */
+export function farm(s: WorldState, land: Land, dt: number, era: number, year: number): void {
+  spread(s, land, SETTLED_FARM, WORLD.seaReach[era], 1 - Math.exp(-dt / WORLD.farmHop), year, SALT.farm)
+}
+
+/* The founding: one cradle, picked by fertility among the habitable regions. */
+export function seedCradle(s: WorldState, land: Land, year: number): void {
+  const r = pickWeighted(s, land, land.habList, (r) => land.weight[0][r], year, SALT.cradle)
+  if (r >= 0) {
+    s.settled[r] = SETTLED_ROAM
+  }
+}
+
+/* Farming begins in one to three cradles among the roamed regions, the first by fertility and river. */
+export function seedFarms(s: WorldState, land: Land, year: number): number {
+  const roamed = land.habList.filter((r) => s.settled[r] >= SETTLED_ROAM)
+  const pool = roamed.length > 0 ? roamed : land.habList
+  const count = 1 + Math.floor(draw(s, 0, year, SALT.cradles) * WORLD.cradlesMax)
+  let first = -1
+  for (let k = 0; k < count; k++) {
+    const r = pickWeighted(s, land, pool, (r) => (s.settled[r] === SETTLED_FARM ? 0 : land.weight[0][r] * land.weight[0][r]), year, SALT.cradles + 1 + k)
+    if (r >= 0) {
+      s.settled[r] = SETTLED_FARM
+      first = first < 0 ? r : first
+    }
+  }
+  return first
+}
+
+function pickWeighted(s: WorldState, land: Land, pool: readonly number[], weight: (r: number) => number, year: number, salt: number): number {
+  let total = 0
+  for (const r of pool) {
+    total += weight(r)
+  }
+  if (total <= 0) {
+    return pool.length > 0 ? pool[0] : -1
+  }
+  let goal = draw(s, land.habList.length, year, salt) * total
+  for (const r of pool) {
+    goal -= weight(r)
+    if (goal < 0 && weight(r) > 0) {
+      return r
+    }
+  }
+  return pool[pool.length - 1]
+}
+
+/* Population relaxes toward the civ's total, spread by area x the era's weights x access (design 4.2); unfarmed roamed land holds bands only. Devastation heals with an e-fold of devastFold years. */
+export function grow(s: WorldState, land: Land, v: CivVars, dt: number, relax: number): number {
+  const group = land.weight[eraGroup(v.era)]
+  const rising = v.stage === 0
+  const total = rising ? WORLD.risingPop * land.habArea * (0.1 + 0.9 * v.progress) : WORLD.popPerArea * land.habArea * WORLD.eraCap[v.era] * v.cover
+  const heal = Math.exp(-dt / WORLD.devastFold)
+  const devast = s.devast
+  const settled = s.settled
+  const owner = s.owner
+  const people = s.pop
+  const list = land.habList
+  const roamShare = rising ? 1 : WORLD.roamWeight
+  let sum = 0
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i]
+    devast[r] *= heal
+    const st = settled[r]
+    let w = 0
+    if (st === SETTLED_FARM && !rising) {
+      w = group[r] * (owner[r] === NONE ? WORLD.unownedAccess : 1) * (1 - 0.5 * devast[r])
+    } else if (st >= SETTLED_ROAM) {
+      w = group[r] * roamShare
+    }
+    target[r] = w
+    sum += w
+  }
+  const f = 1 - Math.exp(-relax)
+  const scale = sum > 0 ? total / sum : 0
+  let pop = 0
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i]
+    people[r] += (scale * target[r] - people[r]) * f
+    pop += people[r]
+  }
+  return pop
+}

@@ -7,6 +7,6 @@ export { galaxyMerged, homeWarning, homeWorldLost, hostLost, queueFound, type Mi
 export { runKeys, type CommandPort, type KeyClock } from './keys'
 export { advance, advanceSteps, enqueueCommand } from './loop'
 export { PATTERN, PATTERNS, patternLine, type PatternSpec } from './patterns'
-export type { Ask, Civ, CivCommand, CivSink, CivWorld } from './types'
+export type { Ask, Civ, CivCommand, CivScript, CivSink, CivWorld } from './types'
 export { coverAt } from './vars'
 export { createWorld } from './world'

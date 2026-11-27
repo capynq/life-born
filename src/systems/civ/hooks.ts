@@ -55,7 +55,7 @@ function triggerCrisis(w: CivWorld, civ: Civ, year: number): void {
 }
 
 /* A17 conflict: the light flips to the short side. */
-export function flipLight(w: CivWorld, light: number, to: number, year: number): void {
+function flipOnce(w: CivWorld, light: number, to: number, year: number): void {
   const o = w.lights.owner[light]
   if (o < 0 || o === to || !isLive(w.civs[to])) {
     return
@@ -68,7 +68,7 @@ export function flipLight(w: CivWorld, light: number, to: number, year: number):
 }
 
 /* A27: a white-dwarf host keeps the light at share x0.3 and richness x0.5 (the settled row's; the graph is the caller's input and stays as given); a neutron star or black hole loses it, and neighbours within one hop lose share x0.8. */
-export function hostLost(w: CivWorld, light: number, dwarf: boolean, year: number): void {
+function hostLostOnce(w: CivWorld, light: number, dwarf: boolean, year: number): void {
   const t = w.lights
   const s = t.slotOf[light]
   if (dwarf) {
@@ -98,15 +98,17 @@ export function hostLost(w: CivWorld, light: number, dwarf: boolean, year: numbe
 /* lifeFell on a civ's seat world, or its host gone with it (`gone`): `seat` is the sim's seat candidate among the civ's other lights, null for none (the C2 replay has no colony life). */
 export function homeWorldLost(w: CivWorld, civId: number, year: number, seat: Seat | null = null, gone = false): void {
   homeLost(w, w.civs[civId], year, seat, gone)
+  w.script?.(w, year)
 }
 
 /* The home's habitable end is crisisWarnMyr or less ahead. */
 export function homeWarning(w: CivWorld, civId: number, year: number): void {
   triggerCrisis(w, w.civs[civId], year)
+  w.script?.(w, year)
 }
 
 /* A galaxy merger (galaxy records' successor): civs of the lighter galaxy move to the survivor's key; a civ already there meets each newcomer and faces a crisis. It rewrites the graph's galaxy column, which settling reads: the caller's graph is changed in place. */
-export function galaxyMerged(w: CivWorld, from: number, to: number, year: number): void {
+function mergeOnce(w: CivWorld, from: number, to: number, year: number): void {
   const moved = w.live.map((id) => w.civs[id]).filter((civ) => civ.galaxy === from)
   const resident = w.live.map((id) => w.civs[id]).filter((civ) => civ.galaxy === to)
   for (const civ of moved) {
@@ -130,4 +132,20 @@ export function galaxyMerged(w: CivWorld, from: number, to: number, year: number
       contact(w, a, b, year)
     }
   }
+}
+
+/* The sim's hooks run outside the key loop, so each one ends with the optional script reader, as a key does. */
+export function flipLight(w: CivWorld, light: number, to: number, year: number): void {
+  flipOnce(w, light, to, year)
+  w.script?.(w, year)
+}
+
+export function hostLost(w: CivWorld, light: number, dwarf: boolean, year: number): void {
+  hostLostOnce(w, light, dwarf, year)
+  w.script?.(w, year)
+}
+
+export function galaxyMerged(w: CivWorld, from: number, to: number, year: number): void {
+  mergeOnce(w, from, to, year)
+  w.script?.(w, year)
 }
