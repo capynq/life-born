@@ -40,7 +40,7 @@ function frame(R: number): Framebuffer {
   return new Framebuffer(size, size)
 }
 
-describe('CloseGlobe LUT path', () => {
+describe('CloseGlobe lut path', () => {
   for (const R of [50, 100, 150]) {
     test(`matches the direct path pixel for pixel at R ${R}`, () => {
       const cases: Array<['temperate' | 'gas-giant', number]> = [

@@ -18,7 +18,7 @@ import { BLACK_HOLE_CAP_PX, blackHoleRadiusPx } from '../src/render/scene'
 import { DISC_SPAN, holeRimCapPx } from '../src/render/holeSize'
 
 describe('zoom range', () => {
-  test('max zoom is 1200 CSS px per world unit at the 3x art scale (300 before the 0.25 draw scale), min fits the whole world', () => {
+  test('max zoom is 1200 css px per world unit at the 3x art scale (300 before the 0.25 draw scale), min fits the whole world', () => {
     const cam = new Camera()
     expect(MAX_PX_PER_WORLD_CSS).toBe(1200)
     expect(cam.maxZoom * ART_SCALE).toBe(MAX_PX_PER_WORLD_CSS)
@@ -38,7 +38,7 @@ describe('zoom range', () => {
     expect(cam.zoom).toBe(cam.minZoom)
   })
 
-  test('a 2-unit radius fills about half the screen height at max zoom on a 1280x720 CSS screen', () => {
+  test('a 2-unit radius fills about half the screen height at max zoom on a 1280x720 css screen', () => {
     const cam = new Camera()
     const artH = 720 / ART_SCALE
     expect(2 * cam.maxZoom).toBeGreaterThanOrEqual(artH / 2)
@@ -159,7 +159,7 @@ describe('system view', () => {
 })
 
 describe('view glide', () => {
-  test('eases from the start pose to the goal in GLIDE_MS and then goes idle', () => {
+  test('eases from the start pose to the goal in glide_ms and then goes idle', () => {
     const glide = new ViewGlide()
     glide.start({ x: 0, y: 0, zoom: 1 }, 1000)
     const goal = { x: 10, y: -4, zoom: 100 }

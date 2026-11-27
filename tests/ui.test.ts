@@ -292,25 +292,25 @@ describe('Onboarding', () => {
 
 describe('describe', () => {
   test('exact strings for each kind', () => {
-    expect(describeBody(Kind.Star, 14.23)).toBe('STAR · 14.2')
-    expect(describeBody(Kind.Dust, 2.5)).toBe('GAS CLOUD · 2.5')
-    expect(describeBody(Kind.BlackHole, 160)).toBe('BLACK HOLE · 160.0')
-    expect(describeBody(Kind.Planet, 9)).toBe('PLANET · 9.0')
-    expect(describeBody(Kind.Comet, 1)).toBe('COMET · 1.0')
-    expect(kindName(99)).toBe('BODY')
+    expect(describeBody(Kind.Star, 14.23)).toBe('Star · 14.2')
+    expect(describeBody(Kind.Dust, 2.5)).toBe('Gas cloud · 2.5')
+    expect(describeBody(Kind.BlackHole, 160)).toBe('Black hole · 160.0')
+    expect(describeBody(Kind.Planet, 9)).toBe('Planet · 9.0')
+    expect(describeBody(Kind.Comet, 1)).toBe('Comet · 1.0')
+    expect(kindName(99)).toBe('Body')
   })
 
   test('card lines and speed labels', () => {
     expect(cardLines(Kind.Star, 14.23)).toEqual({
-      title: 'STAR',
-      mass: 'MASS 1.2 SUN',
-      age: 'AGE 0 YEARS',
-      stage: 'STAGE MAIN SEQUENCE',
-      life: 'ABOUT 6.5 BILLION YEARS LEFT',
+      title: 'Star',
+      mass: 'Mass 1.2 Sun',
+      age: 'Age 0 years',
+      stage: 'Stage main sequence',
+      life: 'About 6.5 billion years left',
     })
     expect(speedLabel(1, false)).toBe('1×')
     expect(speedLabel(0.25, false)).toBe('0.25×')
-    expect(speedLabel(1, true)).toBe('PAUSED')
+    expect(speedLabel(1, true)).toBe('Paused')
   })
 })
 
@@ -436,7 +436,7 @@ describe('speed control', () => {
     expect(speed.speed).toBe(16)
   })
 
-  test('URL speed snaps to the nearest rung, with ties going to the slower rung', () => {
+  test('Url speed snaps to the nearest rung, with ties going to the slower rung', () => {
     expect(snapToRung(7)).toBe(8)
     expect(snapToRung(18)).toBe(16)
     expect(snapToRung(10)).toBe(8)

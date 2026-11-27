@@ -34,7 +34,7 @@ describe('codex layout', () => {
     expect(hint).toMatch(/max-width:\s*calc\(100vw - 2 \* \(max\(var\(--col\), var\(--col-codex\)\) \+ var\(--gutter\) \+ var\(--gap\)\)\);/)
   })
 
-  test('a compact title card sits under the PAUSED pill when both show (LB-99)', () => {
+  test('a compact title card sits under the paused pill when both show (LB-99)', () => {
     const pill = ruleOf('.speed-pill').match(/top:\s*calc\(var\(--gutter\) \+ var\(--tap\) \+ (\d+)px \* var\(--ui-scale\)\);/)
     const lowered = STYLE_CSS.match(/#ui:has\(\.speed-pill:not\(\[hidden\]\)\) \.title-card\.title-card-compact \{\s*top:\s*calc\(var\(--gutter\) \+ var\(--tap\) \+ (\d+)px \* var\(--ui-scale\)\);/)
     expect(pill).not.toBeNull()

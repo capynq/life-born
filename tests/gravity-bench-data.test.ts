@@ -2,12 +2,12 @@ import { describe, expect, test } from 'bun:test'
 import { MISSING_BENCH_MESSAGE, benchResponseOk } from '../src/bench/gravityBench'
 
 describe('gravity lab data check', () => {
-  test('only a 200 JSON response counts as benchmark data', () => {
+  test('only a 200 json response counts as benchmark data', () => {
     expect(benchResponseOk(true, 'application/json')).toBe(true)
     expect(benchResponseOk(true, 'application/json; charset=utf-8')).toBe(true)
   })
 
-  test('the Vite HTML fallback and a missing file both count as missing', () => {
+  test('the Vite html fallback and a missing file both count as missing', () => {
     expect(benchResponseOk(true, 'text/html')).toBe(false)
     expect(benchResponseOk(true, null)).toBe(false)
     expect(benchResponseOk(false, 'application/json')).toBe(false)

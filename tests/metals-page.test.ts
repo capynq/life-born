@@ -37,17 +37,17 @@ function starsZ(frame: ReturnType<typeof allocateFrame>): number[] {
 
 describe('the star card metals line', () => {
   test('metals in plain words, with the exact terms in the tip, and nothing when metals are unknown', () => {
-    expect(metalsLine(0.42)).toBe('METALS 0.42× SUN')
+    expect(metalsLine(0.42)).toBe('Metals 0.42× Sun')
     expect(metalsTip(0.42)).toBe("Metals as a multiple of the Sun's · Sun-like · [Fe/H] −0.38")
-    expect(metalsLine(0.031)).toBe('METALS 0.031× SUN')
+    expect(metalsLine(0.031)).toBe('Metals 0.031× Sun')
     expect(metalsTip(0.031)).toBe("Metals as a multiple of the Sun's · metal-poor · [Fe/H] −1.51")
-    expect(metalsLine(0.02)).toBe('METALS 0.020× SUN')
+    expect(metalsLine(0.02)).toBe('Metals 0.020× Sun')
     expect(metalsTip(0.02)).toBe("Metals as a multiple of the Sun's · pristine · [Fe/H] −1.70")
-    expect(metalsLine(2.5)).toBe('METALS 2.5× SUN')
+    expect(metalsLine(2.5)).toBe('Metals 2.5× Sun')
     expect(metalsTip(2.5)).toBe("Metals as a multiple of the Sun's · metal-rich · [Fe/H] +0.40")
-    expect(metalsLine(0)).toBe('METALS NEARLY NONE')
-    expect(metalsLine(0.42, true)).toBe('METALS 0.42× SUN · AT BIRTH')
-    expect(metalsLine(0, true)).toBe('METALS NEARLY NONE · AT BIRTH')
+    expect(metalsLine(0)).toBe('Metals nearly none')
+    expect(metalsLine(0.42, true)).toBe('Metals 0.42× Sun · at birth')
+    expect(metalsLine(0, true)).toBe('Metals nearly none · at birth')
     expect(metalsLine(-1, true)).toBeUndefined()
     expect(metalsTip(0)).toBe("Born with less than 0.001 of the Sun's metals · pristine")
     expect(metalsLine(-1)).toBeUndefined()
@@ -272,9 +272,9 @@ describe('the first metal-rich star', () => {
 
 describe('the galaxy card metals heading', () => {
   test('carries the galaxy median as its number, like the star card line', () => {
-    expect(galaxyMetalsHeading({ medians: [2.6, 2.3, 1.4, 0.67], counts: [20, 20, 20, 20] })).toBe('METALS 1.4× SUN')
-    expect(galaxyMetalsHeading({ medians: [0.16, 0.16, 0.16, 0.16], counts: [9, 9, 9, 9] })).toBe('METALS 0.16× SUN')
-    expect(galaxyMetalsHeading({ medians: [0.0004, 0.0004, null, null], counts: [9, 9, 0, 0] })).toBe('METALS NEARLY NONE')
+    expect(galaxyMetalsHeading({ medians: [2.6, 2.3, 1.4, 0.67], counts: [20, 20, 20, 20] })).toBe('Metals 1.4× Sun')
+    expect(galaxyMetalsHeading({ medians: [0.16, 0.16, 0.16, 0.16], counts: [9, 9, 9, 9] })).toBe('Metals 0.16× Sun')
+    expect(galaxyMetalsHeading({ medians: [0.0004, 0.0004, null, null], counts: [9, 9, 0, 0] })).toBe('Metals nearly none')
   })
 
   test('weights each zone by its stars and skips zones with no value', () => {
@@ -284,6 +284,6 @@ describe('the galaxy card metals heading', () => {
   })
 
   test('keeps the bare heading while no zone has a value', () => {
-    expect(galaxyMetalsHeading({ medians: [null, null, null, null], counts: [0, 0, 0, 0] })).toBe('METALS × SUN')
+    expect(galaxyMetalsHeading({ medians: [null, null, null, null], counts: [0, 0, 0, 0] })).toBe('Metals × Sun')
   })
 })

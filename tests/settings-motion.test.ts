@@ -97,12 +97,12 @@ describe('escapeStep layering', () => {
 })
 
 describe('reduced motion precedence', () => {
-  test('an explicit override beats the OS preference', () => {
+  test('an explicit override beats the os preference', () => {
     expect(resolveReducedMotion('on', false)).toBe(true)
     expect(resolveReducedMotion('off', true)).toBe(false)
   })
 
-  test('auto follows the OS preference', () => {
+  test('auto follows the os preference', () => {
     expect(resolveReducedMotion('auto', true)).toBe(true)
     expect(resolveReducedMotion('auto', false)).toBe(false)
   })

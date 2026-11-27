@@ -175,7 +175,7 @@ export class CardPhase {
         const rogueLines = rogueCardLines(host.planets.find((p) => p.index === frame.rogueIdx[index])?.massEarth, frame.age[index], origin, frame.rogueIdx[index], cause)
         rogueLines.naming = naming.namingOfSubject({ kind: 'rogue', sysId, hostId: frame.id[index], index: frame.rogueIdx[index], title: rogueLines.title })
         if (rogueLines.naming !== undefined && rogueLines.naming.name !== rogueLines.title && rogueLines.kind !== undefined) {
-          rogueLines.kind = `ROGUE PLANET · ${rogueLines.kind}`
+          rogueLines.kind = `Rogue planet · ${rogueLines.kind}`
         }
         card.show(rogueLines, selection.following, false)
         card.setKind('rogue')
@@ -196,7 +196,7 @@ export class CardPhase {
           { progenitor: frame.progenitor[index], lifeMass: pair === null ? undefined : primaryMassOf(pair), pair: pair ?? undefined, central: heart !== null },
         )
         if (frame.kind[index] === Kind.BlackHole) {
-          lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart}`
+          lines.kind = heart === null ? 'Stellar black hole' : `Supermassive black hole · ${heart}`
         }
         lines.notes = naming.notesOf(frame.id[index])
         if (frame.kind[index] === Kind.Star) {
@@ -210,7 +210,7 @@ export class CardPhase {
           lines.barren = barrenLine(frame.z[index], host.planets, frame.sysBarren[index])
         }
         if (frame.kind[index] === Kind.WhiteDwarf && visible.planets.length > 0) {
-          lines.kind = 'WHITE DWARF · FROZEN WORLDS'
+          lines.kind = 'White dwarf · frozen worlds'
         }
         if (pair !== null) {
           lines.kind = BINARY_KIND
@@ -229,7 +229,7 @@ export class CardPhase {
           lines.feed = feedWordOf(frame.feed[index], frame.holeJet[index] === 1)
         }
         if (shown === null && frame.sysId[index] >= 0) {
-          lines.kind = 'PLANETS LOST IN THE COLLAPSE'
+          lines.kind = 'Planets lost in the collapse'
         }
         c.focusFact = starFact(lines.kind, presentPlanets(host.planets, mask, cut, forming).length, formatYearsShort(yearsOf(frame.age[index])))
         civ = this.d.civPage.cardFor(frame, index, null, at)

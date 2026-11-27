@@ -16,15 +16,15 @@ export const TITLE_GAP_MS = 8000
 export const TITLE_QUEUE_MAX = 4
 export const TITLE_QUEUED_GAP_MS = 0
 
-export const BIG_BANG: TitleBeat = { title: 'THE BIG BANG', sub: 'space itself begins to stretch', first: true, bang: true }
-export const FIRST_STAR: TitleBeat = { title: 'FIRST STAR', sub: 'a star ignites', first: true }
-export const FIRST_GALAXY: TitleBeat = { title: 'FIRST GALAXY', sub: 'matter gathers into a galaxy', first: true }
+export const BIG_BANG: TitleBeat = { title: 'The Big Bang', sub: 'space itself begins to stretch', first: true, bang: true }
+export const FIRST_STAR: TitleBeat = { title: 'First star', sub: 'a star ignites', first: true }
+export const FIRST_GALAXY: TitleBeat = { title: 'First galaxy', sub: 'matter gathers into a galaxy', first: true }
 export function firstGalaxyBeat(count: number): TitleBeat {
-  return count > 1 ? { title: 'FIRST GALAXIES', sub: `${count} galaxies gather at once`, first: true } : FIRST_GALAXY
+  return count > 1 ? { title: 'First galaxies', sub: `${count} galaxies gather at once`, first: true } : FIRST_GALAXY
 }
 
-export const FIRST_WORLD: TitleBeat = { title: 'FIRST HABITABLE WORLD', sub: 'a place where life could begin', first: true }
-export const FIRST_CLOSEUP: TitleBeat = { title: 'FIRST ZOOM-IN', sub: 'a star or a world, seen up close', first: true }
+export const FIRST_WORLD: TitleBeat = { title: 'First habitable world', sub: 'a place where life could begin', first: true }
+export const FIRST_CLOSEUP: TitleBeat = { title: 'First zoom-in', sub: 'a star or a world, seen up close', first: true }
 
 export function titleOpacity(elapsed: number): number {
   if (elapsed < 0 || elapsed >= TITLE_TOTAL_MS) {

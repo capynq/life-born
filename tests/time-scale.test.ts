@@ -28,54 +28,54 @@ describe('the mapping from game time to years', () => {
 
 describe('formatYears', () => {
   test('whole years and thousands below a million', () => {
-    expect(formatYears(0)).toBe('0 YEARS')
-    expect(formatYears(340)).toBe('340 YEARS')
-    expect(formatYears(340e3)).toBe('340 THOUSAND YEARS')
-    expect(formatYears(999e3)).toBe('999 THOUSAND YEARS')
+    expect(formatYears(0)).toBe('0 years')
+    expect(formatYears(340)).toBe('340 years')
+    expect(formatYears(340e3)).toBe('340 thousand years')
+    expect(formatYears(999e3)).toBe('999 thousand years')
   })
 
-  test('two significant figures below 100 million, so 1x focus reads 2.8 MILLION', () => {
-    expect(formatYears(2.78e6)).toBe('2.8 MILLION YEARS')
-    expect(formatYears(3.4e6)).toBe('3.4 MILLION YEARS')
-    expect(formatYears(13.9e6)).toBe('14 MILLION YEARS')
-    expect(formatYears(99.4e6)).toBe('99 MILLION YEARS')
-    expect(formatYears(999.6e3)).toBe('1 MILLION YEARS')
+  test('two significant figures below 100 million, so 1x focus reads 2.8 million', () => {
+    expect(formatYears(2.78e6)).toBe('2.8 million years')
+    expect(formatYears(3.4e6)).toBe('3.4 million years')
+    expect(formatYears(13.9e6)).toBe('14 million years')
+    expect(formatYears(99.4e6)).toBe('99 million years')
+    expect(formatYears(999.6e3)).toBe('1 million years')
   })
 
   test('two significant figures from 100 million to a billion', () => {
-    expect(formatYears(340e6)).toBe('340 MILLION YEARS')
-    expect(formatYears(123e6)).toBe('120 MILLION YEARS')
-    expect(formatYears(990e6)).toBe('990 MILLION YEARS')
+    expect(formatYears(340e6)).toBe('340 million years')
+    expect(formatYears(123e6)).toBe('120 million years')
+    expect(formatYears(990e6)).toBe('990 million years')
   })
 
   test('two significant figures in billions', () => {
-    expect(formatYears(1.2e9)).toBe('1.2 BILLION YEARS')
-    expect(formatYears(9.96e9)).toBe('10 BILLION YEARS')
-    expect(formatYears(999.6e6)).toBe('1 BILLION YEARS')
+    expect(formatYears(1.2e9)).toBe('1.2 billion years')
+    expect(formatYears(9.96e9)).toBe('10 billion years')
+    expect(formatYears(999.6e6)).toBe('1 billion years')
   })
 })
 
 describe('formatYearsShort', () => {
   test('astronomers abbreviations for the event log', () => {
-    expect(formatYearsShort(180e6)).toBe('180 MYR')
-    expect(formatYearsShort(1.7e9)).toBe('1.7 GYR')
-    expect(formatYearsShort(13.9e6)).toBe('14 MYR')
-    expect(formatYearsShort(340e3)).toBe('340 KYR')
-    expect(formatYearsShort(0)).toBe('0 YR')
+    expect(formatYearsShort(180e6)).toBe('180 Myr')
+    expect(formatYearsShort(1.7e9)).toBe('1.7 Gyr')
+    expect(formatYearsShort(13.9e6)).toBe('14 Myr')
+    expect(formatYearsShort(340e3)).toBe('340 kyr')
+    expect(formatYearsShort(0)).toBe('0 yr')
   })
 })
 
 describe('formatOrbit', () => {
   test('days under one Earth year', () => {
-    expect(formatOrbit(0.32)).toBe('117 DAYS')
-    expect(formatOrbit(1 / 365.25)).toBe('1 DAY')
-    expect(formatOrbit(1e-4)).toBe('LESS THAN A DAY')
+    expect(formatOrbit(0.32)).toBe('117 days')
+    expect(formatOrbit(1 / 365.25)).toBe('1 day')
+    expect(formatOrbit(1e-4)).toBe('less than a day')
   })
 
   test('Earth years from one year up', () => {
-    expect(formatOrbit(1)).toBe('1 EARTH YEAR')
-    expect(formatOrbit(3.4)).toBe('3.4 EARTH YEARS')
-    expect(formatOrbit(12.34)).toBe('12 EARTH YEARS')
+    expect(formatOrbit(1)).toBe('1 Earth year')
+    expect(formatOrbit(3.4)).toBe('3.4 Earth years')
+    expect(formatOrbit(12.34)).toBe('12 Earth years')
   })
 })
 

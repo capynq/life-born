@@ -51,7 +51,7 @@ describe('the last star born', () => {
     expect(run(beats, 5000, 20000, 50)).toEqual([])
   })
 
-  test('a long gap seen since WANING raises the bar: three times the longest gap, not just two Gyr', () => {
+  test('a long gap seen since waning raises the bar: three times the longest gap, not just two Gyr', () => {
     const beats = new LateBeats()
     step(beats, 0, { births: [0] })
     step(beats, 1000, { births: [1000] })
@@ -59,7 +59,7 @@ describe('the last star born', () => {
     expect(run(beats, 3980, 4020, 10).map((e) => e.beat)).toEqual(['lastStar'])
   })
 
-  test('it never fires before WANING, however quiet', () => {
+  test('it never fires before waning, however quiet', () => {
     const beats = new LateBeats()
     step(beats, 0, { births: [0], rank: LATE_RANK.peak })
     expect(run(beats, 10, 4 * LAST_STAR_FLOOR_S, 20, { rank: LATE_RANK.peak })).toEqual([])
@@ -169,7 +169,7 @@ describe('a galaxy lasts, as Story rows', () => {
 })
 
 describe('late beats survive a resume', () => {
-  test('state round-trips through JSON mid-hold, and a resumed run does not re-announce what was said', () => {
+  test('state round-trips through json mid-hold, and a resumed run does not re-announce what was said', () => {
     const beats = new LateBeats()
     run(beats, 0, 300, 10, { habitable: 100 })
     const half = run(beats, 310, 310 + HALF_WORLDS_HOLD_S + 20, 10, { habitable: 40 })

@@ -129,20 +129,20 @@ describe('the era label never steps back within a universe', () => {
   const info = (habitableCount: number, galaxyCount: number, starCount: number) => ({ habitableCount, galaxyCount, starCount })
 
   test('eraLabel stays a pure function of the counts', () => {
-    expect(eraLabel(info(0, 0, 0))).toBe('ERA · DARK AGES')
-    expect(eraLabel(info(0, 0, 4))).toBe('ERA · FIRST STARS')
-    expect(eraLabel(info(0, 2, 4))).toBe('ERA · GALAXIES')
-    expect(eraLabel(info(1, 2, 4))).toBe('ERA · WORLDS')
+    expect(eraLabel(info(0, 0, 0))).toBe('Era · dark ages')
+    expect(eraLabel(info(0, 0, 4))).toBe('Era · first stars')
+    expect(eraLabel(info(0, 2, 4))).toBe('Era · galaxies')
+    expect(eraLabel(info(1, 2, 4))).toBe('Era · worlds')
   })
 
-  test('a habitable count dropping 21 to 0 to 21 keeps the era on WORLDS', () => {
+  test('a habitable count dropping 21 to 0 to 21 keeps the era on worlds', () => {
     const latch = new EraLatch()
     expect(latch.observe(info(21, 40, 900))).toBe(3)
-    expect(latch.name()).toBe('ERA · WORLDS')
+    expect(latch.name()).toBe('Era · worlds')
     expect(latch.observe(info(0, 40, 900))).toBe(3)
-    expect(latch.name()).toBe('ERA · WORLDS')
+    expect(latch.name()).toBe('Era · worlds')
     expect(latch.observe(info(21, 40, 900))).toBe(3)
-    expect(latch.name()).toBe('ERA · WORLDS')
+    expect(latch.name()).toBe('Era · worlds')
   })
 
   test('the latch climbs with the universe and does not drop back to a lower era', () => {
@@ -151,14 +151,14 @@ describe('the era label never steps back within a universe', () => {
     expect(latch.observe(info(0, 0, 3))).toBe(1)
     expect(latch.observe(info(0, 2, 3))).toBe(2)
     expect(latch.observe(info(0, 0, 3))).toBe(2)
-    expect(latch.name()).toBe('ERA · GALAXIES')
+    expect(latch.name()).toBe('Era · galaxies')
   })
 
   test('reset returns the latch to the dark ages for a new universe', () => {
     const latch = new EraLatch()
     latch.observe(info(5, 5, 5))
     latch.reset()
-    expect(latch.name()).toBe('ERA · DARK AGES')
+    expect(latch.name()).toBe('Era · dark ages')
     expect(latch.observe(info(0, 0, 0))).toBe(0)
   })
 })
@@ -174,17 +174,17 @@ describe('card wording says what things are', () => {
   })
 
   test('black holes and remnants show mass in suns, like stars', () => {
-    expect(cardLines(Kind.BlackHole, 36).mass).toBe('MASS 14 SUN')
-    expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 12 }).mass).toBe('MASS 1.4 SUN · 1.0 SUN WHEN A STAR')
-    expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 24 }).mass).toBe('MASS 1.4 SUN · 2.6 SUN WHEN A STAR')
-    expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('MASS 1.4 SUN')
-    expect(cardLines(Kind.NeutronStar, 24).mass).toBe('MASS 2.2 SUN')
-    expect(cardLines(Kind.Dust, 2).mass).toBe('MASS 0.17 SUN')
-    expect(cardLines(Kind.Dust, 0.26).mass).toBe('MASS 0.02 SUN')
+    expect(cardLines(Kind.BlackHole, 36).mass).toBe('Mass 14 Sun')
+    expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 12 }).mass).toBe('Mass 1.4 Sun · 1.0 Sun when a star')
+    expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 24 }).mass).toBe('Mass 1.4 Sun · 2.6 Sun when a star')
+    expect(cardLines(Kind.WhiteDwarf, 12).mass).toBe('Mass 1.4 Sun')
+    expect(cardLines(Kind.NeutronStar, 24).mass).toBe('Mass 2.2 Sun')
+    expect(cardLines(Kind.Dust, 2).mass).toBe('Mass 0.17 Sun')
+    expect(cardLines(Kind.Dust, 0.26).mass).toBe('Mass 0.02 Sun')
   })
 
   test('galaxy member counts are singular for one and plural otherwise', () => {
-    const one = galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'STANDARD DISC', {
+    const one = galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'Standard disc', {
       stars: 1,
       whiteDwarfs: 1,
       neutronStars: 0,
@@ -194,10 +194,10 @@ describe('card wording says what things are', () => {
       habitable: 0,
       age: 0,
     })
-    expect(one.members).toBe('1 STAR · 1 DEAD STAR · 1 BLACK HOLE')
-    expect(one.mass).toBe('STELLAR MASS ABOUT 100 MILLION SUNS')
+    expect(one.members).toBe('1 star · 1 dead star · 1 black hole')
+    expect(one.mass).toBe('Stellar mass about 100 million Suns')
 
-    const many = galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'GIANT ELLIPTICAL', {
+    const many = galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'Giant elliptical', {
       stars: 120,
       whiteDwarfs: 4,
       neutronStars: 1,
@@ -207,19 +207,19 @@ describe('card wording says what things are', () => {
       habitable: 2,
       age: 300,
     })
-    expect(many.members).toBe('120 STARS · 5 DEAD STARS · 2 BLACK HOLES')
-    expect(many.mass).toBe('STELLAR MASS ABOUT 7.5 BILLION SUNS')
+    expect(many.members).toBe('120 stars · 5 dead stars · 2 black holes')
+    expect(many.mass).toBe('Stellar mass about 7.5 billion Suns')
   })
 
   test('the type line carries the label, and the gloss moves to a tip that claims only what is measured', () => {
     const live = { stars: 2, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, galaxySuns: 2, planets: 0, habitable: 0, age: 0 }
     const id = { name: 'Vorlor', tag: 'LBG-0042' }
-    expect(galaxyCardLines(id, 'STANDARD DISC', live).type).toBe('TYPE STANDARD DISC')
-    expect(galaxyCardLines(id, 'STANDARD DISC', live).typeTip).toBe('A flat disc, most of its stars turning the same way')
-    expect(galaxyCardLines(id, 'DWARF ELLIPTICAL', live).type).toBe('TYPE DWARF ELLIPTICAL')
-    expect(galaxyCardLines(id, 'DWARF ELLIPTICAL', live).typeTip).toBe('A round ball of stars, with no common turn')
-    expect(galaxyCardLines(id, 'GIANT IRREGULAR', live).type).toBe('TYPE GIANT IRREGULAR')
-    expect(galaxyCardLines(id, 'GIANT IRREGULAR', live).typeTip).toBe('No clear disc or round shape')
+    expect(galaxyCardLines(id, 'Standard disc', live).type).toBe('Type standard disc')
+    expect(galaxyCardLines(id, 'Standard disc', live).typeTip).toBe('A flat disc, most of its stars turning the same way')
+    expect(galaxyCardLines(id, 'Dwarf elliptical', live).type).toBe('Type dwarf elliptical')
+    expect(galaxyCardLines(id, 'Dwarf elliptical', live).typeTip).toBe('A round ball of stars, with no common turn')
+    expect(galaxyCardLines(id, 'Giant irregular', live).type).toBe('Type giant irregular')
+    expect(galaxyCardLines(id, 'Giant irregular', live).typeTip).toBe('No clear disc or round shape')
   })
 })
 
@@ -229,16 +229,16 @@ describe('the star card admits near misses', () => {
 
   test('planets in the zone but none habitable name the zone count', () => {
     const states = [planet('desert', true), planet('frozen', false), planet('lava', true), planet('gas-giant', false), planet('barren', true), planet('ice-giant', false)]
-    expect(systemSummary(spec(6), states)).toBe('PLANETS 6 · 3 IN THE ZONE, NONE HABITABLE')
+    expect(systemSummary(spec(6), states)).toBe('Planets 6 · 3 in the zone, none habitable')
   })
 
   test('a habitable planet keeps the habitable count', () => {
     const states = [planet('ocean', true), planet('desert', true), planet('frozen', false)]
-    expect(systemSummary(spec(3), states)).toBe('PLANETS 3 · 1 HABITABLE')
+    expect(systemSummary(spec(3), states)).toBe('Planets 3 · 1 habitable')
   })
 
   test('no planet in the zone keeps the plain line', () => {
     const states = [planet('frozen', false), planet('gas-giant', false)]
-    expect(systemSummary(spec(2), states)).toBe('PLANETS 2 · NONE HABITABLE')
+    expect(systemSummary(spec(2), states)).toBe('Planets 2 · none habitable')
   })
 })

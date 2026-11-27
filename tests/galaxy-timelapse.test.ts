@@ -74,7 +74,7 @@ describe('ring halving', () => {
 })
 
 describe('memory cap', () => {
-  test('total bytes stay under 2 MB and galaxies no longer asked for go first', () => {
+  test('total bytes stay under 2 mb and galaxies no longer asked for go first', () => {
     const rec = new TimelapseRecorder()
     const stars = ring(0, 0, 40)
     const src = source(stars)

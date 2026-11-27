@@ -67,9 +67,9 @@ describe('status render paths', () => {
 
   test('tooltip reads planet name, class, temperature and status note', () => {
     const state = { cls: 'ocean' as const, tempK: 281.4 }
-    expect(slotTooltip('LB-9193 c', state)).toBe('LB-9193 c · OCEAN WORLD · 281 K')
-    expect(slotTooltip('LB-9193 c', state, 'lost')).toBe('LB-9193 c · OCEAN WORLD · 281 K · lost')
-    expect(slotTooltip('LB-9193 b', state, 'engulfed')).toBe('LB-9193 b · OCEAN WORLD · 281 K · swallowed by its star')
+    expect(slotTooltip('LB-9193 c', state)).toBe('LB-9193 c · ocean world · 281 K')
+    expect(slotTooltip('LB-9193 c', state, 'lost')).toBe('LB-9193 c · ocean world · 281 K · lost')
+    expect(slotTooltip('LB-9193 b', state, 'engulfed')).toBe('LB-9193 b · ocean world · 281 K · swallowed by its star')
   })
 })
 
@@ -122,14 +122,14 @@ describe('designation in the star card', () => {
     const lines = cardLines(Kind.Star, 14.2, 0, 0, 0, { name: 'Vela', tag: 'LB-9193', generated: 'Vela', editable: true })
     expect(lines.title).toBe('Vela')
     expect(lines.naming).toMatchObject({ tag: 'LB-9193', editable: true })
-    expect(lines.kind).toBe('SUN-LIKE STAR')
-    expect(lines.stage).toBe('STAGE MAIN SEQUENCE')
+    expect(lines.kind).toBe('Sun-like star')
+    expect(lines.stage).toBe('Stage main sequence')
   })
 
   test('star card without a designation keeps the kind title', () => {
     const lines = cardLines(Kind.Star, 14.23)
-    expect(lines.title).toBe('STAR')
-    expect(lines.mass).toBe('MASS 1.2 SUN')
+    expect(lines.title).toBe('Star')
+    expect(lines.mass).toBe('Mass 1.2 Sun')
     expect(lines.kind).toBeUndefined()
   })
 
@@ -141,7 +141,7 @@ describe('designation in the star card', () => {
 
   test('non-star bodies keep the kind title', () => {
     const lines = cardLines(Kind.Comet, 1)
-    expect(lines.title).toBe('COMET')
+    expect(lines.title).toBe('Comet')
     expect(lines.kind).toBeUndefined()
   })
 })

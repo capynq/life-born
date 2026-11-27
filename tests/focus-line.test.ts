@@ -7,8 +7,8 @@ import { galaxyFact, moonFact, planetFact, starFact } from '../src/ui/focusFacts
 
 describe('focus line', () => {
   test('with nothing selected it shows the time scale at the effective speed', () => {
-    expect(focusLineOf(undefined, 1, false)).toBe(`1 SEC = ${formatYears(YEARS_PER_GAME_SECOND)}`)
-    expect(focusLineOf(undefined, 8, false)).toBe(`1 SEC = ${formatYears(8 * YEARS_PER_GAME_SECOND)}`)
+    expect(focusLineOf(undefined, 1, false)).toBe(`1 sec = ${formatYears(YEARS_PER_GAME_SECOND)}`)
+    expect(focusLineOf(undefined, 8, false)).toBe(`1 sec = ${formatYears(8 * YEARS_PER_GAME_SECOND)}`)
   })
 
   test('paused with nothing selected shows Paused', () => {
@@ -16,28 +16,28 @@ describe('focus line', () => {
   })
 
   test('a selection shows its fact', () => {
-    expect(focusLineOf('G STAR · 3 PLANETS · 4.2 GYR', 4, false)).toBe('G STAR · 3 PLANETS · 4.2 GYR')
+    expect(focusLineOf('G star · 3 planets · 4.2 Gyr', 4, false)).toBe('G star · 3 planets · 4.2 Gyr')
   })
 })
 
 describe('focus line at every stop', () => {
   const at = (rate: number): string => focusLineOf(undefined, rate, false)
   const words: ReadonlyArray<readonly [number, string]> = [
-    [SPEED_LADDER[0], '1 SEC = 1 YEAR'],
-    [SPEED_LADDER[1], '1 SEC = 10 YEARS'],
-    [SPEED_LADDER[2], '1 SEC = 100 YEARS'],
-    [SPEED_LADDER[3], '1 SEC = 1 THOUSAND YEARS'],
-    [SPEED_LADDER[4], '1 SEC = 10 THOUSAND YEARS'],
-    [SPEED_LADDER[5], '1 SEC = 100 THOUSAND YEARS'],
-    [0.25, '1 SEC = 694 THOUSAND YEARS'],
-    [0.5, '1 SEC = 1.4 MILLION YEARS'],
-    [1, '1 SEC = 2.8 MILLION YEARS'],
-    [2, '1 SEC = 5.6 MILLION YEARS'],
-    [4, '1 SEC = 11 MILLION YEARS'],
-    [8, '1 SEC = 22 MILLION YEARS'],
-    [16, '1 SEC = 44 MILLION YEARS'],
-    [32, '1 SEC = 89 MILLION YEARS'],
-    [64, '1 SEC = 180 MILLION YEARS'],
+    [SPEED_LADDER[0], '1 sec = 1 year'],
+    [SPEED_LADDER[1], '1 sec = 10 years'],
+    [SPEED_LADDER[2], '1 sec = 100 years'],
+    [SPEED_LADDER[3], '1 sec = 1 thousand years'],
+    [SPEED_LADDER[4], '1 sec = 10 thousand years'],
+    [SPEED_LADDER[5], '1 sec = 100 thousand years'],
+    [0.25, '1 sec = 694 thousand years'],
+    [0.5, '1 sec = 1.4 million years'],
+    [1, '1 sec = 2.8 million years'],
+    [2, '1 sec = 5.6 million years'],
+    [4, '1 sec = 11 million years'],
+    [8, '1 sec = 22 million years'],
+    [16, '1 sec = 44 million years'],
+    [32, '1 sec = 89 million years'],
+    [64, '1 sec = 180 million years'],
   ]
 
   test('every stop of the ladder says what one second is', () => {
@@ -49,35 +49,35 @@ describe('focus line at every stop', () => {
 
   test('a selection shows its fact at every stop, and paused still reads Paused', () => {
     for (const rate of SPEED_LADDER) {
-      expect(focusLineOf('G STAR · 3 PLANETS', rate, false)).toBe('G STAR · 3 PLANETS')
+      expect(focusLineOf('G star · 3 planets', rate, false)).toBe('G star · 3 planets')
     }
     expect(focusLineOf(undefined, SPEED_LADDER[0], true)).toBe(PAUSED_FOCUS)
   })
 
   test('below a year the span reads in months, then days, and never as zero', () => {
-    expect(spanOf(0.5)).toBe('6 MONTHS')
-    expect(spanOf(1 / 12)).toBe('1 MONTH')
-    expect(spanOf(0.97)).toBe('1 YEAR')
-    expect(spanOf(0.02)).toBe('7 DAYS')
-    expect(spanOf(0.0001)).toBe('1 DAY')
+    expect(spanOf(0.5)).toBe('6 months')
+    expect(spanOf(1 / 12)).toBe('1 month')
+    expect(spanOf(0.97)).toBe('1 year')
+    expect(spanOf(0.02)).toBe('7 days')
+    expect(spanOf(0.0001)).toBe('1 day')
   })
 })
 
 describe('focus facts', () => {
   test('a star names its kind, planets and age', () => {
-    expect(starFact('G STAR', 3, '4.2 GYR')).toBe('3 PLANETS · 4.2 GYR')
-    expect(starFact('BINARY · a 0.6 + b 0.6', 5, '280 MYR')).toBe('5 PLANETS · 280 MYR')
-    expect(starFact('PULSAR', 0, '170 MYR')).toBe('PULSAR · 170 MYR')
-    expect(starFact('STAR', 1, '1 GYR')).toBe('1 PLANET · 1 GYR')
+    expect(starFact('G star', 3, '4.2 Gyr')).toBe('3 planets · 4.2 Gyr')
+    expect(starFact('Binary · a 0.6 + b 0.6', 5, '280 Myr')).toBe('5 planets · 280 Myr')
+    expect(starFact('Pulsar', 0, '170 Myr')).toBe('Pulsar · 170 Myr')
+    expect(starFact('Star', 1, '1 Gyr')).toBe('1 planet · 1 Gyr')
   })
 
   test('a planet names its class and temperature', () => {
-    expect(planetFact({ cls: 'TEMPERATE WORLD', temp: 'TEMP 283 K (10 °C)' })).toBe('TEMPERATE WORLD · 283 K')
-    expect(planetFact({ cls: 'COLD WORLD · WATER POSSIBLE', temp: 'TEMP 254 K' })).toBe('COLD WORLD · 254 K')
+    expect(planetFact({ cls: 'Temperate world', temp: 'Temp 283 K (10 °C)' })).toBe('Temperate world · 283 K')
+    expect(planetFact({ cls: 'Cold world · water possible', temp: 'Temp 254 K' })).toBe('Cold world · 254 K')
   })
 
   test('a galaxy names its shape and member count', () => {
-    expect(galaxyFact({ type: 'TYPE GIANT DISC · SINCE 1.4 GYR', members: '120 STARS · 2 DEAD STARS' })).toBe('DISC · 120 STARS')
-    expect(moonFact({ type: 'TYPE BARREN MOON', size: 'RADIUS 0.14 EARTH' })).toBe('BARREN MOON · 0.14 EARTH')
+    expect(galaxyFact({ type: 'Type giant disc · since 1.4 Gyr', members: '120 stars · 2 dead stars' })).toBe('Disc · 120 stars')
+    expect(moonFact({ type: 'Type barren moon', size: 'Radius 0.14 Earth' })).toBe('Barren moon · 0.14 Earth')
   })
 })

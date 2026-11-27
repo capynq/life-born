@@ -25,7 +25,7 @@ function percentileOf(sorted: readonly number[], q: number): number {
 }
 
 describe('drawn mapping', () => {
-  test('the draw scale is a quarter and the drawn radius is DRAW_SCALE times the display radius', () => {
+  test('the draw scale is a quarter and the drawn radius is draw_scale times the display radius', () => {
     expect(DRAW_SCALE).toBe(0.25)
     for (const x of [0, 0.03, 0.5, 2, 9, 25]) {
       expect(drawnOrbitRadius(x)).toBeCloseTo(DRAW_SCALE * (R_IN + Math.sqrt(x)), 12)
@@ -80,14 +80,14 @@ describe('drawn mapping', () => {
 })
 
 describe('camera scaling', () => {
-  test('max zoom is 1200 CSS px per world at the 3x art scale, four times the old 300', () => {
+  test('max zoom is 1200 css px per world at the 3x art scale, four times the old 300', () => {
     const cam = new Camera()
     expect(MAX_PX_PER_WORLD_CSS).toBe(1200)
     expect(cam.maxZoom * ART_SCALE).toBe(MAX_PX_PER_WORLD_CSS)
     expect(cam.maxZoom).toBe(400)
   })
 
-  test('the system fade thresholds are 48 and 160 CSS px per unit, the old 12 and 40 divided by the draw scale', () => {
+  test('the system fade thresholds are 48 and 160 css px per unit, the old 12 and 40 divided by the draw scale', () => {
     expect(SYSTEM_FADE_FROM_PX).toBe(48)
     expect(SYSTEM_FADE_TO_PX).toBe(160)
     expect(systemViewAlpha(48)).toBe(0)

@@ -67,7 +67,7 @@ describe('finale timing', () => {
     expect(pageEndOf('lambda', FREEZE_END + 1)).toBeNull()
   })
 
-  test('freeze ends as a page end only at FREEZE_END, never before', () => {
+  test('freeze ends as a page end only at freeze_end, never before', () => {
     expect(pageEndOf('freeze', FREEZE_END - 0.001)).toBeNull()
     expect(pageEndOf('freeze', FREEZE_END)).toBe('freeze')
     expect(pageEndOf('crunch', FREEZE_END + 1)).toBeNull()
@@ -90,7 +90,7 @@ describe('finale timing', () => {
     expect(freezeMultiply(FREEZE_END + 500)).toEqual(end)
   })
 
-  test('the crunch bloom rises smoothly from 1 to GLOW_MAX across the window', () => {
+  test('the crunch bloom rises smoothly from 1 to glow_max across the window', () => {
     const from = crunchWindowStart()
     const to = stone('crunch', 'crunch')
     expect(glowAt('crunch', from)).toBeCloseTo(1, 9)
@@ -105,7 +105,7 @@ describe('finale timing', () => {
     }
   })
 
-  test('the crawl caps the speed only in the last CRAWL_SIM_S before the crunch end', () => {
+  test('the crawl caps the speed only in the last crawl_sim_s before the crunch end', () => {
     const end = stone('crunch', 'crunch')
     expect(crawlCap('crunch', end - CRAWL_SIM_S - 1)).toBeNull()
     expect(crawlCap('crunch', end - CRAWL_SIM_S)).toBe(CRAWL_RATE)
@@ -161,7 +161,7 @@ describe('the crunch white-out and the finale stage', () => {
   })
 
   test('each fate names its last era from the start of its finale', () => {
-    expect(FATE_STAGE).toEqual({ crunch: 'COLLAPSE', rip: 'TEARING', freeze: 'FADING' })
-    expect(ENDED_STAGE).toBe('THE END')
+    expect(FATE_STAGE).toEqual({ crunch: 'collapse', rip: 'tearing', freeze: 'fading' })
+    expect(ENDED_STAGE).toBe('the end')
   })
 })

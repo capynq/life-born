@@ -73,7 +73,7 @@ describe('a climate nudge reaches the life read', () => {
     expect(curveMode(host, found.target)).toBe(0)
     const row = rowOf(host, found.target)
     expect(row?.cause).toBe(LIFE_CAUSE.hand)
-    expect(lifeCardLines(row, undefined, host.region.epochElapsed, host.region.time).step).toBe('NO LONGER HABITABLE · YOUR HAND')
+    expect(lifeCardLines(row, undefined, host.region.epochElapsed, host.region.time).step).toBe('No longer habitable · your hand')
   }, TIMEOUT)
 
   test('a nudge that opens a spell opens it exactly at the nudge', () => {
@@ -128,7 +128,7 @@ describe('the comet\'s fall is your hand', () => {
     expect({ toasts: hand.toasts.length, rows: hand.rows.length }).toEqual({ toasts: 0, rows: 0 })
     const loss = hand.book.lossOf(found.target.hostId, found.target.slot)
     expect(loss?.cause).toBe(LIFE_CAUSE.hand)
-    expect(lifeCardLines(undefined, loss, 0, 10).step).toContain('· YOUR HAND')
+    expect(lifeCardLines(undefined, loss, 0, 10).step).toContain('· your hand')
     const impact = watchRig()
     impact.watch.noteEvent({ ...(fall as SimEvent), cause: LIFE_CAUSE.impact } as SimEvent, 10)
     expect(impact.toasts.map((t) => t.key)).toEqual(['savedWorldLifeEnded'])

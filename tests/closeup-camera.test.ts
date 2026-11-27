@@ -100,7 +100,7 @@ describe('close lock zoom gate', () => {
 })
 
 describe('close-up glide', () => {
-  test('duration follows GLIDE_MS times the clamped log ratio', () => {
+  test('duration follows glide_ms times the clamped log ratio', () => {
     expect(glideDurationMs(1, 4, GLIDE_MS)).toBe(GLIDE_MS)
     expect(glideDurationMs(1, 64, GLIDE_MS)).toBeCloseTo(GLIDE_MS * 2, 6)
     expect(glideDurationMs(1, 1e9, GLIDE_MS)).toBeCloseTo(GLIDE_MS * 2.5, 6)

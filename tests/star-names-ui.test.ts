@@ -10,14 +10,14 @@ describe('star names on the card', () => {
   test('the star card shows the name and the LB tag', () => {
     const lines = cardLines(Kind.Star, 1, 0, 0, 0, VELA)
     expect(lines.title).toBe('Vela')
-    expect(lines.kind).toBe('RED DWARF')
+    expect(lines.kind).toBe('Red dwarf')
     expect(lines.naming).toEqual(VELA)
   })
 
   test('a remnant card keeps the name and says what it is', () => {
     const lines = cardLines(Kind.WhiteDwarf, 0.6, 0, 0, 0, VELA)
     expect(lines.title).toBe('Vela')
-    expect(lines.kind).toBe('WHITE DWARF')
+    expect(lines.kind).toBe('White dwarf')
     expect(lines.naming?.tag).toBe('LB-5064')
   })
 
@@ -28,7 +28,7 @@ describe('star names on the card', () => {
   })
 
   test('a card without a record keeps today title', () => {
-    expect(cardLines(Kind.WhiteDwarf, 0.6).title).toBe('WHITE DWARF')
+    expect(cardLines(Kind.WhiteDwarf, 0.6).title).toBe('White dwarf')
     expect(cardLines(Kind.Star, 1).naming).toBeUndefined()
   })
 
@@ -54,7 +54,7 @@ describe('star names on the card', () => {
         expect(moon.name.startsWith(`${planet.name} `)).toBe(true)
       }
     }
-    expect(namedHoverText({ name: 'Vela', tag: 'LB-5064' }, 'STAR · 1.0 M☉')).toBe('Vela · STAR · 1.0 M☉ · LB-5064')
+    expect(namedHoverText({ name: 'Vela', tag: 'LB-5064' }, 'Star · 1.0 M☉')).toBe('Vela · star · 1.0 M☉ · LB-5064')
   })
 
   test('a named labelled system keeps every planet findable in its full spec, so moon bounds never see a missing planet', () => {

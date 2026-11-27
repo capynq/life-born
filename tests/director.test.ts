@@ -416,7 +416,7 @@ describe('idle tour worlds', () => {
     expect(r.lets()).toBe(1)
   })
 
-  test('after a world, WORLDS_EVERY galaxy stops pass before the next world', () => {
+  test('after a world, worlds_every galaxy stops pass before the next world', () => {
     const log: string[] = []
     const r = rig({
       flyWorld: () => log.push('world'),
@@ -487,7 +487,7 @@ describe('idle tour settings and params', () => {
     expect(parseSettings('{"uiScale":1,"motion":"auto","clouds":true,"quiet":false,"tourWorlds":"yes"}')).not.toHaveProperty('tourWorlds')
   })
 
-  test('director=0 in the URL turns the tour off, and nothing else does', () => {
+  test('director=0 in the url turns the tour off, and nothing else does', () => {
     expect(directorParam('')).toBe(true)
     expect(directorParam('?seed=7&resume=0')).toBe(true)
     expect(directorParam('?seed=7&director=0')).toBe(false)

@@ -109,16 +109,16 @@ export class CosmicCalendar {
     this.node.setAttribute('aria-label', 'Timeline')
     const head = element('div', 'panel-head')
     this.note = element('span', 'calendar-note', calendarNote(false))
-    head.append(element('span', 'title', 'TIMELINE'), this.note)
+    head.append(element('span', 'title', 'Timeline'), this.note)
     this.track = element('div', 'calendar-track')
     this.track.append(element('span', 'calendar-line'))
     this.lateRow = element('div', 'calendar-late-row')
     this.lateRow.hidden = true
-    this.lateMark = element('span', 'calendar-late', 'THE LATE STORY')
+    this.lateMark = element('span', 'calendar-late', 'The late story')
     this.lateRow.append(this.lateMark)
     const labels = element('div', 'calendar-labels')
     this.nowLabel = element('span', 'calendar-now')
-    labels.append(element('span', undefined, 'BIG BANG'), this.nowLabel)
+    labels.append(element('span', undefined, 'Big Bang'), this.nowLabel)
     this.list = element('div', 'calendar-list')
     this.node.append(head, this.track, this.lateRow, labels, this.list)
     parent.append(this.node)
@@ -150,7 +150,7 @@ export class CosmicCalendar {
     this.dirty = false
     this.nextAt = at + CALENDAR_REFRESH_MS
     const nowAge = clock.epochTime
-    setText(this.nowLabel, `NOW · ${formatYearsShort(yearsOf(nowAge))}`)
+    setText(this.nowLabel, `Now · ${formatYearsShort(yearsOf(nowAge))}`)
     const live = new Set<number>()
     const named: { id: number; age: number; tip: string; life: boolean }[] = []
     for (const entry of pinnedFirsts(entries)) {

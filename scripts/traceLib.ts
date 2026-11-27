@@ -163,9 +163,9 @@ export const zoomBucket = (zoom: number): number => Number(zoom.toPrecision(2))
 export const fleshed = (text: string): string => text.replace(/\d[\d.,]*/g, '#')
 
 export const hasHabitable = (lines: string[]): boolean | null => {
-  const planets = lines.find((line) => line.startsWith('PLANETS'))
+  const planets = lines.find((line) => /^planets/i.test(line))
   if (planets === undefined) return null
-  const match = /([\d,.]+) HABITABLE/.exec(planets)
+  const match = /([\d,.]+) habitable/i.exec(planets)
   return match !== null && Number(match[1].replace(/,/g, '')) > 0
 }
 
@@ -224,7 +224,7 @@ export const categoryOf = (text: string): string => {
 
 export const isGalaxyKind = (kind: string): boolean => kind.startsWith('galaxy') || kind.startsWith('first-')
 
-export const labelOf = (text: string): string => text.split(/\s+/).find((word) => /^[A-Z]{2,}$/.test(word)) ?? 'TEXT'
+export const labelOf = (text: string): string => (text.split(/\s+/).find((word) => /^[A-Za-z]{2,}$/.test(word)) ?? 'TEXT').toUpperCase()
 
 export const uniqueSorted = (values: string[]): string[] => [...new Set(values)].sort()
 

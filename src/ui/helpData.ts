@@ -85,7 +85,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
 export const CONTROLS: readonly Entry[] = CONTROL_GROUPS.flatMap((group) => group.entries)
 
 export const COSMOS_CONTROLS: readonly Entry[] = [
-  { keys: 'SPACE ×1.3', text: 'how much space has stretched since the Big Bang · the readout in the top panel updates about once a second' },
+  { keys: 'Space ×1.3', text: 'how much space has stretched since the Big Bang · the readout in the top panel updates about once a second' },
   { keys: 'Afterglow', text: 'the faint, mottled warmth across the view is the light left over from the first moments · Nebulae Off hides it' },
   { keys: 'Fate', text: 'how the universe ends, picked on the Singularity before the Big Bang · Realistic never ends, Freeze never ends with slowing expansion, Crunch falls back together at 60 minutes, Rip tears everything apart near 65 · the top panel says shrinking or tearing once that starts' },
 ]

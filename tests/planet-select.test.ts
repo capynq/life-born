@@ -84,16 +84,16 @@ const PROBE_STEP_PX = 0.25
 const PROBE_ANGLES = 72
 
 describe('planet hit zone', () => {
-  test('the zone is at least 12 CSS px for a mouse', () => {
+  test('the zone is at least 12 css px for a mouse', () => {
     expect(planetHitReachPx(0, false) * ART_SCALE).toBe(12)
     expect(planetHitReachPx(1, false) * ART_SCALE).toBe(12)
   })
 
-  test('the zone is the drawn radius plus 9 CSS px when that is larger', () => {
+  test('the zone is the drawn radius plus 9 css px when that is larger', () => {
     expect(planetHitReachPx(10, false) * ART_SCALE).toBe(10 * ART_SCALE + 9)
   })
 
-  test('a touch pointer gets at least 20 CSS px', () => {
+  test('a touch pointer gets at least 20 css px', () => {
     expect(planetHitReachPx(0, true) * ART_SCALE).toBe(20)
     expect(planetHitReachPx(2, true) * ART_SCALE).toBe(20)
     expect(planetHitReachPx(10, true) * ART_SCALE).toBe(10 * ART_SCALE + 9)

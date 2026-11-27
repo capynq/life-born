@@ -156,7 +156,7 @@ export class SettingsPanel {
     close.addEventListener('click', () => {
       this.close()
     })
-    head.append(element('div', 'title', 'SETTINGS'), close)
+    head.append(element('div', 'title', 'Settings'), close)
     const scales = segments(UI_SCALES.map((scale): Segment => [uiScaleLabel(scale), scale === this.settings.uiScale, () => this.setScale(scale)]))
     const motion = segments(MOTION_SETTINGS.map((setting): Segment => [motionLabel(setting), setting === this.settings.motion, () => this.setMotion(setting)]))
     const hide = actionButton('Hide (U)', () => this.setHidden(true))

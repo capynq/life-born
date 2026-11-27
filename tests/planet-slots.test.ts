@@ -259,7 +259,7 @@ describe('the Saved list reads a lost planet as lost', () => {
   test('a saved world with life says so after its class, and a lifeless one does not', () => {
     const frame = frameWithStar(id)
     const base = depsFor(frame, bookWith({ kind: 'planet', id, planet: p0.index }))
-    const lively = savedRowsOf({ ...base, lookup: { ...base.lookup, lifeWordOf: () => 'MINDS HAVE RISEN' } })
+    const lively = savedRowsOf({ ...base, lookup: { ...base.lookup, lifeWordOf: () => 'Minds have risen' } })
     expect(lively[0].state).toBe('temperate world · minds have risen')
     const bare = savedRowsOf({ ...base, lookup: { ...base.lookup, lifeWordOf: () => '' } })
     expect(bare[0].state).toBe('temperate world')

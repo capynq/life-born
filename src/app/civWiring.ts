@@ -150,7 +150,7 @@ export class CivPage {
       key: askKey(ask),
       civ: civTitle(seed, ask.civ),
       title: TP_TITLE[ask.tp] ?? '',
-      question: tpQuestion(ask.tp, ask.cause, ask.cause >= 0 ? civTitle(seed, ask.cause) : 'ANOTHER CIVILISATION'),
+      question: tpQuestion(ask.tp, ask.cause, ask.cause >= 0 ? civWord(seed, ask.cause) : 'another civilisation'),
       options: this.watch.optionsOf(ask),
       left: yearsLeftText(ask.deadline, year),
       sent: this.watch.sentOf(ask, year),

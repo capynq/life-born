@@ -88,8 +88,8 @@ describe('the card words', () => {
     expect(impactNote(base, planet({ wet: true }), 'desert', 'temperate')).toBe('oceans delivered by impacts')
     const st = planetState(planet({ wet: true }), SUN_MASS)
     expect(planetCardLines(planet({ wet: true }), st, 'T').impact).toBeUndefined()
-    expect(planetCardLines(planet({ wet: true }), st, 'T', undefined, SUN_MASS, 'oceans delivered by impacts').impact).toBe('OCEANS DELIVERED BY IMPACTS')
-    expect(PLANET_CLASS_LABEL.barren).toBe('BARREN WORLD')
+    expect(planetCardLines(planet({ wet: true }), st, 'T', undefined, SUN_MASS, 'oceans delivered by impacts').impact).toBe('Oceans delivered by impacts')
+    expect(PLANET_CLASS_LABEL.barren).toBe('Barren world')
   })
 
   test('the system line gains the heavy era of a young system and the age of the last ocean-boiling impact', () => {

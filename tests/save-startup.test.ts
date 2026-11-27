@@ -48,7 +48,7 @@ describe('page-state extras', () => {
   })
 })
 
-describe('ignored URL values', () => {
+describe('ignored url values', () => {
   test('bad values are listed, good ones are not', () => {
     expect(ignoredParams('?seed=abc')).toEqual(['Ignored seed=abc'])
     expect(ignoredParams('?seed=-5')).toEqual(['Ignored seed=-5'])

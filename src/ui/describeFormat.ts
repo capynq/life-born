@@ -52,7 +52,7 @@ const NEARLY_SPENT_YEARS = 1
 export function lifeLabel(life: number, gameMass: number): string {
   const leftYears = Math.min(1, Math.max(0, 1 - life)) * starLifetimeYears(gameMass)
   if (leftYears < NEARLY_SPENT_YEARS) {
-    return 'NEARLY SPENT'
+    return 'Nearly spent'
   }
-  return `ABOUT ${formatYears(leftYears)} LEFT`
+  return `About ${formatYears(leftYears)} left`
 }

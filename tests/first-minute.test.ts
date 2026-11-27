@@ -172,7 +172,7 @@ describe('bang look', () => {
     expect(FIRST_STAR.bang).toBeUndefined()
   })
 
-  test('the glow cools faster than before (COOL_S 12 to 9)', () => {
+  test('the glow cools faster than before (cool_s 12 to 9)', () => {
     expect(COOL_S).toBe(9)
   })
 })

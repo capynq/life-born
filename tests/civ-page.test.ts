@@ -117,20 +117,20 @@ describe('civ names and words', () => {
   test('a civ name is fixed by the seed and the civ id', () => {
     expect(civName(SEED, 3)).toBe(civName(SEED, 3))
     expect(civName(SEED, 3)).not.toBe(civName(SEED, 4))
-    expect(civTitle(SEED, 3)).toBe(`THE ${civName(SEED, 3).toUpperCase()}`)
+    expect(civTitle(SEED, 3)).toBe(`The ${civName(SEED, 3)}`)
   })
 
   test('odds read as plain fractions', () => {
-    expect(oddsWords(CIV.fallRestraint)).toBe('1 IN 12')
-    expect(oddsWords(CIV.fallRace)).toBe('1 IN 4')
-    expect(oddsWords(0.5)).toBe('EVEN ODDS')
-    expect(oddsWords(0.65)).toBe('2 IN 3')
+    expect(oddsWords(CIV.fallRestraint)).toBe('1 in 12')
+    expect(oddsWords(CIV.fallRace)).toBe('1 in 4')
+    expect(oddsWords(0.5)).toBe('even odds')
+    expect(oddsWords(0.65)).toBe('2 in 3')
   })
 
   test('the deadline counts whole years down to zero', () => {
-    expect(yearsLeftText(160, 118)).toBe('42 YEARS LEFT')
-    expect(yearsLeftText(160, 159.5)).toBe('1 YEAR LEFT')
-    expect(yearsLeftText(160, 170)).toBe('0 YEARS LEFT')
+    expect(yearsLeftText(160, 118)).toBe('42 years left')
+    expect(yearsLeftText(160, 159.5)).toBe('1 year left')
+    expect(yearsLeftText(160, 170)).toBe('0 years left')
   })
 })
 
@@ -153,7 +153,7 @@ describe('ask options follow the model', () => {
       const other = civOf({ id: 1, lights: c.other ?? 1, stage: STAGE.starfaring })
       const w = { civs: [civ, other] } as unknown as CivWorld
       const weights = optionWeights(w, civ, c.tp)
-      const options = askOptions({ tp: c.tp, cause: c.cause, stage: STAGE.starfaring, lights: 4, otherName: 'THE ORIN', otherWord: 'the Orin', otherLights: c.other ?? 1 })
+      const options = askOptions({ tp: c.tp, cause: c.cause, stage: STAGE.starfaring, lights: 4, otherName: 'The orin', otherWord: 'the Orin', otherLights: c.other ?? 1 })
       const allowed = weights.map((weight, option) => (weight > 0 ? option : -1)).filter((option) => option >= 0)
       expect(options.map((o) => o.option)).toEqual(allowed)
       if (c.tp !== TP.filter && c.tp !== TP.leap) {
@@ -346,7 +346,7 @@ describe('civ card facts', () => {
     chronicle.noteEvent({ type: 'civTurn', civ: 1, year: 1.3e9, tp: TP.contact, option: OPTION.trade } as SimEvent)
     const view = civTabView(deps(book, chronicle), civPlaceOf(book, 10, 10, 2)!)
     expect(view.turns[0].text).toBe(`Contact: trade with the ${civName(SEED, 2)}`)
-    expect(view.turns[0].when).toBe('1.3 GYR')
+    expect(view.turns[0].when).toBe('1.3 Gyr')
     expect(view.turns[1].text).toBe('The leap: went to the stars')
     expect(view.relations.map((r) => [r.civ, r.word])).toEqual([[2, 'Trade']])
   })

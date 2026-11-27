@@ -63,8 +63,8 @@ describe('calendar ticks', () => {
 
   test('the tooltip names the first, its galaxy and its age', () => {
     const disc = entryOf({ pin: 'firstDisc', pinned: true, time: GYR_TIME })
-    expect(tickTip(disc, 'Fenosa', GYR_TIME)).toBe('First disc galaxy · Fenosa · 2.4 GYR')
-    expect(tickTip(disc, undefined, GYR_TIME)).toBe('First disc galaxy · 2.4 GYR')
+    expect(tickTip(disc, 'Fenosa', GYR_TIME)).toBe('First disc galaxy · Fenosa · 2.4 Gyr')
+    expect(tickTip(disc, undefined, GYR_TIME)).toBe('First disc galaxy · 2.4 Gyr')
   })
 
   test('a restored row whose pin no longer exists (the dropped half-dead news) shows its own text', () => {

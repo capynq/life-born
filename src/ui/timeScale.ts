@@ -32,15 +32,15 @@ function scaleOf(years: number): { number: string; long: string; short: string }
   const value = Math.max(0, years)
   if (value < THOUSAND) {
     const whole = String(Math.round(value))
-    return { number: whole, long: whole === '1' ? 'YEAR' : 'YEARS', short: 'YR' }
+    return { number: whole, long: whole === '1' ? 'year' : 'years', short: 'yr' }
   }
   if (value < THOUSANDS_BELOW) {
-    return { number: String(Math.round(value / THOUSAND)), long: 'THOUSAND YEARS', short: 'KYR' }
+    return { number: String(Math.round(value / THOUSAND)), long: 'thousand years', short: 'kyr' }
   }
   if (value < MILLIONS_BELOW) {
-    return { number: twoSignificant(value / MILLION), long: 'MILLION YEARS', short: 'MYR' }
+    return { number: twoSignificant(value / MILLION), long: 'million years', short: 'Myr' }
   }
-  return { number: twoSignificant(value / BILLION), long: 'BILLION YEARS', short: 'GYR' }
+  return { number: twoSignificant(value / BILLION), long: 'billion years', short: 'Gyr' }
 }
 
 export function formatYears(years: number): string {
@@ -55,16 +55,16 @@ export function formatYearsShort(years: number): string {
 
 export function formatEarthYears(years: number): string {
   const value = twoSignificant(years)
-  return `${value} ${value === '1' ? 'EARTH YEAR' : 'EARTH YEARS'}`
+  return `${value} ${value === '1' ? 'Earth year' : 'Earth years'}`
 }
 
 export function formatOrbit(years: number): string {
   if (years < 1) {
     const days = Math.round(years * DAYS_PER_YEAR)
     if (days < 1) {
-      return 'LESS THAN A DAY'
+      return 'less than a day'
     }
-    return `${days} ${days === 1 ? 'DAY' : 'DAYS'}`
+    return `${days} ${days === 1 ? 'day' : 'days'}`
   }
   return formatEarthYears(years)
 }

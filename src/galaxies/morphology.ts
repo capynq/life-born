@@ -316,8 +316,16 @@ export function shapeOf(
   return { morph: classify(k), ...k }
 }
 
+const SIZE_WORD: Record<SizeClass, string> = { DWARF: 'Dwarf', STANDARD: 'Standard', GIANT: 'Giant' }
+
+const MORPH_WORD: Record<Morphology, string> = { DISC: 'disc', SPIRAL: 'spiral', 'BARRED SPIRAL': 'barred spiral', IRREGULAR: 'irregular', ELLIPTICAL: 'elliptical' }
+
+export function morphWord(morph: Morphology): string {
+  return MORPH_WORD[morph]
+}
+
 export function morphLabel(morph: Morphology, size: SizeClass): string {
-  return `${size} ${morph}`
+  return `${SIZE_WORD[size]} ${MORPH_WORD[morph]}`
 }
 
 export const MORPH_WINS = 3

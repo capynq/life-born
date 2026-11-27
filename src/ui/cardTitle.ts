@@ -1,4 +1,3 @@
-import { cardCase } from './cardCase'
 import type { CardNaming } from './describe'
 import { setText } from './dom'
 import type { InfoCardHandlers } from './infoCard'
@@ -68,9 +67,9 @@ export class CardTitle {
       this.place(beneath, naming)
     }
     this.dom.titleText.hidden = !beneath
-    setText(this.dom.titleText, beneath ? cardCase(title) : '')
+    setText(this.dom.titleText, beneath ? title : '')
     if (beneath) {
-      setText(this.dom.beneathText, ` · ${cardCase(naming.beneath ?? '')}`)
+      setText(this.dom.beneathText, ` · ${naming.beneath ?? ''}`)
     }
     const written = nameWriteOf(this.dom.edit.active, naming.name)
     if (written !== undefined) {
@@ -104,6 +103,6 @@ export class CardTitle {
   private plain(text: string): void {
     this.cancel()
     this.clear()
-    setText(this.dom.titleText, cardCase(text))
+    setText(this.dom.titleText, text)
   }
 }

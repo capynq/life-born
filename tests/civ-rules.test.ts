@@ -33,7 +33,7 @@ function watchTally(w: CivWorld): Tally {
 }
 
 describe('the end rule', () => {
-  test('over two synthetic galaxies to 75 min, no civ ends before its third TP except by physics', () => {
+  test('over two synthetic galaxies to 75 min, no civ ends before its third tp except by physics', () => {
     let ended = 0
     for (const seed of [1, 2]) {
       const g = galaxyGraph(seed)
@@ -87,7 +87,7 @@ describe('the end rule', () => {
     expect(w.civs.map((c) => c.tpCount)).toEqual([2, 2, 0])
   })
 
-  test('any other ending before the third TP becomes a dark age; a lost inward home opens the brink', () => {
+  test('any other ending before the third tp becomes a dark age; a lost inward home opens the brink', () => {
     const g = galaxyGraph(4, 200, 50)
     const w = createWorld(2, g, 0)
     const [a, b] = injectStarfaring(w, [0, 100], w.civYear)

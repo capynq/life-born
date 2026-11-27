@@ -86,9 +86,9 @@ export function centralHoleSuns(gameMass: number): number {
 }
 
 const WORD_UNITS: readonly { size: number; word: string }[] = [
-  { size: 1e6, word: 'MILLION' },
-  { size: 1e9, word: 'BILLION' },
-  { size: 1e12, word: 'TRILLION' },
+  { size: 1e6, word: 'million' },
+  { size: 1e9, word: 'billion' },
+  { size: 1e12, word: 'trillion' },
 ]
 const WORD_ROLLOVER = 1000
 

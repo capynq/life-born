@@ -1,16 +1,17 @@
 import { Flag, Kind } from '../sim/bodies'
+import { lowerFirst } from './sentence'
 
 const KIND_NAMES: ReadonlyMap<number, string> = new Map<number, string>([
-  [Kind.Dust, 'GAS CLOUD'],
-  [Kind.Planet, 'PLANET'],
-  [Kind.Star, 'STAR'],
-  [Kind.BlackHole, 'BLACK HOLE'],
-  [Kind.Comet, 'COMET'],
-  [Kind.DarkMatter, 'DARK MATTER'],
-  [Kind.Probe, 'PROBE'],
-  [Kind.WhiteDwarf, 'WHITE DWARF'],
-  [Kind.NeutronStar, 'PULSAR'],
-  [Kind.Halo, 'HALO'],
+  [Kind.Dust, 'Gas cloud'],
+  [Kind.Planet, 'Planet'],
+  [Kind.Star, 'Star'],
+  [Kind.BlackHole, 'Black hole'],
+  [Kind.Comet, 'Comet'],
+  [Kind.DarkMatter, 'Dark matter'],
+  [Kind.Probe, 'Probe'],
+  [Kind.WhiteDwarf, 'White dwarf'],
+  [Kind.NeutronStar, 'Pulsar'],
+  [Kind.Halo, 'Halo'],
 ])
 
 /* A display-only flag the card and tooltip add to a neutron star's flags once the sim says it no longer beams, so the page stops calling it a pulsar. */
@@ -81,7 +82,7 @@ export function runawayNote(from: string | undefined): string | undefined {
 }
 
 export function namedHoverText(naming: Pick<CardNaming, 'name' | 'tag'>, kindText: string): string {
-  return `${naming.name} · ${kindText} · ${naming.tag}`
+  return `${naming.name} · ${lowerFirst(kindText)} · ${naming.tag}`
 }
 
 export function planetLetter(index: number): string {
@@ -94,12 +95,12 @@ export function isGiant(kind: number, flags: number): boolean {
 
 export function kindName(kind: number, flags = 0): string {
   if (isGiant(kind, flags)) {
-    return 'RED GIANT'
+    return 'Red giant'
   }
   if (kind === Kind.NeutronStar && (flags & QUIET_NEUTRON_FLAG) !== 0) {
-    return 'NEUTRON STAR'
+    return 'Neutron star'
   }
-  return KIND_NAMES.get(kind) ?? 'BODY'
+  return KIND_NAMES.get(kind) ?? 'Body'
 }
 
 export function describe(kind: number, mass: number, flags = 0): string {
@@ -108,7 +109,7 @@ export function describe(kind: number, mass: number, flags = 0): string {
 
 export function speedLabel(speed: number, paused: boolean): string {
   if (paused) {
-    return 'PAUSED'
+    return 'Paused'
   }
   return `${Math.round(speed * 100) / 100}×`
 }

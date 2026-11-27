@@ -294,10 +294,10 @@ describe('cosmos opening', () => {
   test('the scale readout matches a(t)', () => {
     for (const t of [0, 30, 55, 300, 2400]) {
       const a = cosmicScale(t)
-      expect(scaleReadout(a)).toBe(`SPACE ×${a.toFixed(1)}`)
+      expect(scaleReadout(a)).toBe(`Space ×${a.toFixed(1)}`)
     }
-    expect(scaleReadout(cosmicScale(55))).toBe('SPACE ×1.1')
-    expect(scaleReadout(cosmicScale(0))).toBe('SPACE ×1.0')
+    expect(scaleReadout(cosmicScale(55))).toBe('Space ×1.1')
+    expect(scaleReadout(cosmicScale(0))).toBe('Space ×1.0')
     expect(SCALE_TIP).toBe('How much the universe has stretched since the Big Bang')
   })
 
@@ -311,7 +311,7 @@ describe('cosmos opening', () => {
   })
 
   test('cosmos off: the help rows and scene are unchanged', () => {
-    expect(CONTROLS.some((entry) => ['SPACE ×1.3', 'Afterglow', 'Fate'].includes(entry.keys))).toBe(false)
+    expect(CONTROLS.some((entry) => ['Space ×1.3', 'Afterglow', 'Fate'].includes(entry.keys))).toBe(false)
     expect(fnv(JSON.stringify(CONTROLS))).toBe(2933115785)
     expect(fnv(JSON.stringify(LEGEND))).toBe(709781613)
     const expected: [string, string, number, number, number][] = [

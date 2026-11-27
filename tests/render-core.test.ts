@@ -35,7 +35,7 @@ function countNonZero(fb: Framebuffer): number {
 }
 
 describe('palette', () => {
-  test('49 distinct hex colours, ABGR matches RGB, ramps in range', () => {
+  test('49 distinct hex colours, abgr matches rgb, ramps in range', () => {
     expect(PALETTE_SIZE).toBe(49)
     expect(PALETTE_HEX.length).toBe(49)
     for (const hex of PALETTE_HEX) {
@@ -209,7 +209,7 @@ describe('bloom', () => {
 })
 
 describe('png', () => {
-  test('signature, IHDR size and IDAT scanlines', () => {
+  test('signature, ihdr size and idat scanlines', () => {
     const rgba = new Uint8Array(16)
     for (let i = 0; i < 16; i++) {
       rgba[i] = i * 11
@@ -240,7 +240,7 @@ describe('png', () => {
 })
 
 describe('compose', () => {
-  test('scale 3 without bloom yields nearest-upscaled RGBA', () => {
+  test('scale 3 without bloom yields nearest-upscaled rgba', () => {
     const fb = new Framebuffer(4, 3)
     fb.clear(C.navy)
     fb.set(0, 0, C.lava)

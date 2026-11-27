@@ -1,6 +1,7 @@
 import type { Morphology } from '../galaxies/morphology'
 import type { FocusTarget } from './feedTypes'
 import { ERA_TITLES } from './eras'
+import { capitalise } from './sentence'
 
 const MORPH_PHRASE: Record<Morphology, string> = {
   DISC: 'a disc galaxy',
@@ -18,10 +19,6 @@ export const LOSS_PHRASE = {
   blackHole: 'falls into a black hole with its star',
   lost: 'lost',
 } as const
-
-function capitalised(text: string): string {
-  return text.length === 0 ? text : text[0].toUpperCase() + text.slice(1)
-}
 
 function centralMergeText(a?: string, b?: string): string {
   if (a !== undefined && b !== undefined) {
@@ -91,9 +88,9 @@ export const MESSAGE_TEXT = {
   galaxyUnited: (civ: string, galaxy: string) => `A galaxy united · ${civ} hold most of ${galaxy}`,
   firstCivLost: (civ: string, why: string) => `First civilisation lost · ${civ} · ${why}`,
   civAsk: (civ: string, tp: string) => `A turning point for ${civ} · ${tp} · answer in the panel above the dock`,
-  civChose: (civ: string, did: string) => `${capitalised(civ)} ${did}`,
-  civDecidedAlone: (civ: string, did: string) => `${capitalised(civ)} decided alone · they ${did}`,
-  civEnded: (civ: string, why: string) => `${capitalised(civ)} have ended · ${why}`,
+  civChose: (civ: string, did: string) => `${capitalise(civ)} ${did}`,
+  civDecidedAlone: (civ: string, did: string) => `${capitalise(civ)} decided alone · they ${did}`,
+  civEnded: (civ: string, why: string) => `${capitalise(civ)} have ended · ${why}`,
   civAskHint: () => 'Press a number or click an answer · the clock holds at a year a second while you choose',
   savedWorldLifeEnded: (name: string, why: string) => `Life on ${name} has ended · ${why}`,
   noLongerHabitable: (name: string, why: string) => (why === '' ? `${name} is no longer habitable` : `${name} is no longer habitable · ${why}`),

@@ -307,8 +307,8 @@ export class EventFeed {
     button.type = 'button'
     const time = element('span', 'feed-time')
     const mark = element('span', 'feed-mark')
-    const first = element('span', 'feed-first', 'FIRST')
-    const yours = element('span', 'feed-yours', 'SAVED')
+    const first = element('span', 'feed-first', 'First')
+    const yours = element('span', 'feed-yours', 'Saved')
     const text = element('span', 'feed-text')
     const gone = element('span', 'feed-gone', '(gone)')
     button.append(time, mark, first, yours, text, gone)

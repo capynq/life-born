@@ -6,6 +6,7 @@ import type { ChronicleEntry, ChronicleView } from '../galaxies/chronicle'
 import { say } from './messages'
 import { formatCount } from './describeFormat'
 import { sunsWords } from './massScale'
+import { lowerFirst } from './sentence'
 import type { CardNaming } from './describeKind'
 
 export const SPARK_W = 64
@@ -66,25 +67,25 @@ export interface HaloFacts {
   stellarMass: number
 }
 
-const FULL_NOTE = 'AT ITS FEEDING LIMIT'
+const FULL_NOTE = 'at its feeding limit'
 
 const DISC_GLOSS = 'A flat disc, most of its stars turning the same way'
 
 /* Only what the page measures: a one-way turn for the disc family, the shape of the cloud otherwise. Spiral arms are measured but not drawn, so a spiral reads as a disc here. */
 const MORPH_GLOSS: Partial<Record<string, string>> = {
-  DISC: DISC_GLOSS,
-  SPIRAL: DISC_GLOSS,
-  ELLIPTICAL: 'A round ball of stars, with no common turn',
-  IRREGULAR: 'No clear disc or round shape',
+  disc: DISC_GLOSS,
+  spiral: DISC_GLOSS,
+  elliptical: 'A round ball of stars, with no common turn',
+  irregular: 'No clear disc or round shape',
 }
 
 function countOf(value: number, word: string): string {
-  return `${formatCount(value)} ${value === 1 ? word : `${word}S`}`
+  return `${formatCount(value)} ${value === 1 ? word : `${word}s`}`
 }
 
 /* Galaxy scale: the measured sum, each light counting for about 100 million stars and a central hole at its own scale; the sim's own ratios (dark halo, hole share) stay on game mass. */
 function sunsPhrase(galaxySuns: number): string {
-  return `${sunsWords(Math.round(galaxySuns))} SUNS`
+  return `${sunsWords(Math.round(galaxySuns))} Suns`
 }
 
 export function galaxyCardLines(
@@ -98,28 +99,28 @@ export function galaxyCardLines(
   record?: GalaxyRecordCounts,
 ): GalaxyCardLines {
   const counts = record ?? { stars: live.stars, remnants: live.whiteDwarfs + live.neutronStars, holes: live.blackHoles }
-  const gloss = MORPH_GLOSS[morph.split(' ').pop() ?? '']
-  const since = history?.since === undefined ? '' : ` · SINCE ${history.since}`
+  const gloss = MORPH_GLOSS[(morph.split(' ').pop() ?? '').toLowerCase()]
+  const since = history?.since === undefined ? '' : ` · since ${history.since}`
   const lines: GalaxyCardLines = {
     title: `${identity.name} · ${identity.tag}`,
-    type: `TYPE ${morph}${since}`,
+    type: `Type ${lowerFirst(morph)}${since}`,
     typeTip: gloss,
-    members: `${countOf(counts.stars, 'STAR')} · ${countOf(counts.remnants, 'DEAD STAR')} · ${countOf(counts.holes, 'BLACK HOLE')}`,
-    stars: `ABOUT ${countOf(counts.stars, 'STAR')}`,
-    mass: `STELLAR MASS ABOUT ${sunsPhrase(live.galaxySuns)}`,
-    planets: `PLANETS ${formatCount(live.planets)}`,
-    habitable: `HABITABLE WORLDS ${formatCount(live.habitable)}`,
-    age: `AGE ${formatYears(yearsOf(live.age))}`,
+    members: `${countOf(counts.stars, 'star')} · ${countOf(counts.remnants, 'dead star')} · ${countOf(counts.holes, 'black hole')}`,
+    stars: `About ${countOf(counts.stars, 'star')}`,
+    mass: `Stellar mass about ${sunsPhrase(live.galaxySuns)}`,
+    planets: `Planets ${formatCount(live.planets)}`,
+    habitable: `Habitable worlds ${formatCount(live.habitable)}`,
+    age: `Age ${formatYears(yearsOf(live.age))}`,
   }
   if (halo !== undefined && halo.stellarMass > 0) {
-    lines.dark = `DARK HALO ${(halo.mass / halo.stellarMass).toFixed(1)}× ITS STARS`
+    lines.dark = `Dark halo ${(halo.mass / halo.stellarMass).toFixed(1)}× its stars`
   }
   if (hole !== undefined && hole.stellarMass > 0) {
-    const share = `BLACK HOLE PULLS LIKE ${Math.min(100, Math.round((100 * hole.mass) / hole.stellarMass))}% OF ITS STARS`
+    const share = `Black hole pulls like ${Math.min(100, Math.round((100 * hole.mass) / hole.stellarMass))}% of its stars`
     lines.hole = hole.full ? `${share} · ${FULL_NOTE}` : share
   }
   if (outer !== undefined) {
-    lines.halo = `${countOf(outer, 'MEMBER')} IN THE OUTER HALO`
+    lines.halo = `${countOf(outer, 'member')} in the outer halo`
   }
   if (history !== undefined) {
     lines.history = history

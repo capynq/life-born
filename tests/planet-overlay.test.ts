@@ -267,9 +267,9 @@ describe('overlay toggle and first-use toast', () => {
 
 describe('the HUD line while the highlight is on', () => {
   test('counts the marked stars, or says none yet', () => {
-    expect(highlightLine(0)).toBe('GREEN RINGS · NONE YET')
-    expect(highlightLine(1)).toBe('GREEN RINGS · 1 STAR')
-    expect(highlightLine(1234)).toBe('GREEN RINGS · 1,234 STARS')
+    expect(highlightLine(0)).toBe('Green rings · none yet')
+    expect(highlightLine(1)).toBe('Green rings · 1 star')
+    expect(highlightLine(1234)).toBe('Green rings · 1,234 stars')
   })
 })
 

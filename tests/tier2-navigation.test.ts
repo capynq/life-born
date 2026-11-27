@@ -43,7 +43,7 @@ describe('breadcrumb parts', () => {
   })
 })
 
-describe('seed in the URL', () => {
+describe('seed in the url', () => {
   test('withSeed writes the seed and keeps other params', () => {
     const search = withSeed('?world=1.5&voids=0.1&seed=7', 42)
     expect(search.startsWith('?')).toBe(true)

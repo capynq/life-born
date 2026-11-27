@@ -77,7 +77,7 @@ function settledDust(region: Region, x: number, y: number, count: number, spread
 }
 
 describe('grid cooling', () => {
-  test('momentum is conserved exactly by the CIC deposit and interpolation', () => {
+  test('momentum is conserved exactly by the cic deposit and interpolation', () => {
     const rng = new Rng(11)
     const b = new Bodies(400)
     for (let i = 0; i < 300; i++) {

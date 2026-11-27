@@ -27,7 +27,7 @@ function litPixels(fb: Framebuffer): { x: number; y: number }[] {
 }
 
 describe('halo profile', () => {
-  test('the projected NFW surface is normalised at the scale radius and falls outward', () => {
+  test('the projected nfw surface is normalised at the scale radius and falls outward', () => {
     expect(nfwProjected(1)).toBeCloseTo(1 / 3, 9)
     expect(haloProfile(1)).toBeCloseTo(1, 9)
     expect(haloProfile(2)).toBeLessThan(haloProfile(1))

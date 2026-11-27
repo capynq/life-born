@@ -27,17 +27,17 @@ describe('speed slider mapping', () => {
   })
 
   test('aria-valuetext and the track tip say one second in words', () => {
-    expect(sliderValueText(8)).toBe('1 SEC = 22 MILLION YEARS')
-    expect(sliderValueText(SPEED_LADDER[0])).toBe('1 SEC = 1 YEAR')
-    expect(speedTip(1)).toBe('1 SEC = 2.8 MILLION YEARS · drag, or [ and ] to step')
+    expect(sliderValueText(8)).toBe('1 sec = 22 million years')
+    expect(sliderValueText(SPEED_LADDER[0])).toBe('1 sec = 1 year')
+    expect(speedTip(1)).toBe('1 sec = 2.8 million years · drag, or [ and ] to step')
   })
 })
 
 describe('speed labels', () => {
   test('the dock says one second in short units, from the nominal years of each stop', () => {
-    const nominal = ['1 YR', '10 YR', '100 YR', '1 KYR', '10 KYR', '100 KYR', '694 KYR', '1.4 MYR', '2.8 MYR', '5.6 MYR', '11 MYR', '22 MYR', '44 MYR', '89 MYR', '180 MYR']
+    const nominal = ['1 yr', '10 yr', '100 yr', '1 kyr', '10 kyr', '100 kyr', '694 kyr', '1.4 Myr', '2.8 Myr', '5.6 Myr', '11 Myr', '22 Myr', '44 Myr', '89 Myr', '180 Myr']
     expect(SPEED_LADDER.map(rateShort)).toEqual(nominal)
-    expect(SPEED_LADDER.map(rateLabel)).toEqual(nominal.map((years) => `1 SEC = ${years}`))
+    expect(SPEED_LADDER.map(rateLabel)).toEqual(nominal.map((years) => `1 sec = ${years}`))
   })
 })
 
@@ -55,7 +55,7 @@ describe('lag marker', () => {
   })
 
   test('tooltip names the effective rate and the requested rate', () => {
-    expect(lagTip(23.4, 64)).toBe("This device can't keep up with 180 MYR a second, so the universe runs at 65 MYR a second")
+    expect(lagTip(23.4, 64)).toBe("This device can't keep up with 180 Myr a second, so the universe runs at 65 Myr a second")
   })
 })
 

@@ -61,7 +61,7 @@ describe('Your stars list', () => {
   })
 
   test('a living star names its kind and galaxy', () => {
-    expect(livingLine('RED GIANT', 'Veniarmo')).toBe('red giant · in Veniarmo')
+    expect(livingLine('Red giant', 'Veniarmo')).toBe('red giant · in Veniarmo')
     expect(livingLine('STAR', '')).toBe('star')
   })
 })

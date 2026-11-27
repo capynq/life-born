@@ -1,5 +1,7 @@
 import type { Galaxy } from '../galaxies/tracker'
+import { morphWord } from '../galaxies/morphology'
 import { formatCount } from './describe'
+import { capitalise } from './sentence'
 import { element, setText } from './dom'
 import type { FloatingPanel } from './panels'
 
@@ -18,7 +20,7 @@ export interface GalaxyRow {
 export function galaxyRows(galaxies: readonly Galaxy[], markedUid: number | null, nearest = false, recordStars: (uid: number) => number | undefined = () => undefined): GalaxyRow[] {
   return galaxies
     .filter((g) => g.established !== false)
-    .map((g) => ({ uid: g.uid, name: g.name, type: g.morph, stars: recordStars(g.uid) ?? g.stars, here: !nearest && g.uid === markedUid, nearest: nearest && g.uid === markedUid }))
+    .map((g) => ({ uid: g.uid, name: g.name, type: capitalise(morphWord(g.morph)), stars: recordStars(g.uid) ?? g.stars, here: !nearest && g.uid === markedUid, nearest: nearest && g.uid === markedUid }))
     .sort((a, b) => b.stars - a.stars || a.uid - b.uid)
 }
 
@@ -47,7 +49,7 @@ export class GalaxyList implements FloatingPanel {
     this.node.hidden = true
     this.node.setAttribute('aria-label', 'Galaxies')
     const head = element('div', 'panel-head')
-    head.append(element('span', 'title', 'GALAXIES'), element('span', 'galaxy-list-note', 'by stars · click or ↑ ↓ Enter to fly there'))
+    head.append(element('span', 'title', 'Galaxies'), element('span', 'galaxy-list-note', 'by stars · click or ↑ ↓ Enter to fly there'))
     this.body = element('div', 'galaxy-rows')
     this.body.setAttribute('role', 'listbox')
     this.empty = element('div', 'galaxy-list-note', 'No galaxies found yet')

@@ -53,9 +53,9 @@ export const SCALE_TIP = 'How much the universe has stretched since the Big Bang
 
 export function scaleReadout(scale: number, note?: string): string {
   if (note !== undefined) {
-    return `SPACE ×${scale.toFixed(1)} · ${note.toUpperCase()}`
+    return `Space ×${scale.toFixed(1)} · ${note}`
   }
-  return `SPACE ×${scale.toFixed(1)}`
+  return `Space ×${scale.toFixed(1)}`
 }
 
 function element(className: string): HTMLDivElement {
@@ -68,10 +68,10 @@ export const ENDED_LINE = 'The universe has ended'
 
 export function speedReadout(speed: number, effective: number, lagging: boolean, ended = false): string {
   if (ended) {
-    return ENDED_LINE.toUpperCase()
+    return ENDED_LINE
   }
   if (speed === 0) {
-    return 'PAUSED'
+    return 'Paused'
   }
   if (lagging) {
     return `${rateLabel(speed)} (running at ${rateShort(effective)})`
@@ -80,20 +80,20 @@ export function speedReadout(speed: number, effective: number, lagging: boolean,
 }
 
 export function highlightLine(markedStars: number): string {
-  return markedStars === 0 ? 'GREEN RINGS · NONE YET' : `GREEN RINGS · ${formatCount(markedStars)} ${markedStars === 1 ? 'STAR' : 'STARS'}`
+  return markedStars === 0 ? 'Green rings · none yet' : `Green rings · ${formatCount(markedStars)} ${markedStars === 1 ? 'star' : 'stars'}`
 }
 
 export function civLine(count: number): string {
-  return `CIVILISATIONS ${formatCount(count)}`
+  return `Civilisations ${formatCount(count)}`
 }
 
 /* The tally's hover (design 5, HUD): starfaring, lights settled and ended. */
 export function civTipText(starfaring: number, lights: number, ended: number): string {
-  return `${formatCount(starfaring)} STARFARING · ${formatCount(lights)} ${lights === 1 ? 'LIGHT' : 'LIGHTS'} SETTLED · ${formatCount(ended)} ENDED`
+  return `${formatCount(starfaring)} starfaring · ${formatCount(lights)} ${lights === 1 ? 'light' : 'lights'} settled · ${formatCount(ended)} ended`
 }
 
 export function remnantsLine(count: number): string {
-  return `DEAD STARS ${formatCount(count)}`
+  return `Dead stars ${formatCount(count)}`
 }
 
 export class Hud {
@@ -166,7 +166,7 @@ export class Hud {
     this.saved = element('line saved')
     const pip = document.createElement('span')
     pip.className = 'saved-pip'
-    this.saved.append(pip, 'AUTOSAVED')
+    this.saved.append(pip, 'Autosaved')
     this.saved.hidden = true
     this.space = element('line')
     this.space.hidden = true
@@ -222,34 +222,34 @@ export class Hud {
     this.planets.hidden = !started
     this.galaxies.hidden = !started
     this.speed.hidden = !started || info.ended !== true
-    this.clock.textContent = `AGE ${formatYears(yearsOf(info.time))}`
+    this.clock.textContent = `Age ${formatYears(yearsOf(info.time))}`
     this.clock.dataset.ageSeconds = String(info.time)
     if (started) {
       this.eraLatch.observe(info)
-      this.era.textContent = info.fateStage === undefined ? this.eraLatch.name(info.lateRank ?? 0) : `ERA · ${info.fateStage}`
+      this.era.textContent = info.fateStage === undefined ? this.eraLatch.name(info.lateRank ?? 0) : `Era · ${info.fateStage}`
     } else {
       this.eraLatch.reset()
     }
     this.focus.textContent = info.focus ?? ''
-    this.bodies.textContent = `BODIES ${formatCount(info.count)}`
-    this.dust.textContent = `GAS CLOUDS ${formatCount(info.dustCount)} / ${formatCount(info.dustCap)}`
-    this.stars.textContent = `STARS ${formatCount(info.starCount)}`
+    this.bodies.textContent = `Bodies ${formatCount(info.count)}`
+    this.dust.textContent = `Gas clouds ${formatCount(info.dustCount)} / ${formatCount(info.dustCap)}`
+    this.stars.textContent = `Stars ${formatCount(info.starCount)}`
     this.remnants.textContent = remnantsLine(info.remnantCount)
     this.planets.textContent =
       info.planetCount > 0
-        ? `PLANETS ${formatCount(info.planetCount)} · ${formatCount(info.habitableCount)} HABITABLE`
-        : `PLANETS ${formatCount(info.planetCount)}`
+        ? `Planets ${formatCount(info.planetCount)} · ${formatCount(info.habitableCount)} habitable`
+        : `Planets ${formatCount(info.planetCount)}`
     const lifeTip = lifeTipText(info.lifeWorlds ?? 0, info.lifeIce ?? 0, info.lifeMinds ?? 0)
     if (lifeTip === '') {
       delete this.planets.dataset.tip
     } else {
       this.planets.dataset.tip = lifeTip
     }
-    this.moons.textContent = `MOONS ${formatCount(info.moonCount ?? 0)}`
+    this.moons.textContent = `Moons ${formatCount(info.moonCount ?? 0)}`
     const rogueCount = info.rogueCount ?? 0
     this.rogues.hidden = !debug || rogueCount === 0
-    this.rogues.textContent = `ROGUES ${rogueCount}`
-    this.galaxyText.textContent = `GALAXIES ${formatCount(info.galaxyCount)}`
+    this.rogues.textContent = `Rogues ${rogueCount}`
+    this.galaxyText.textContent = `Galaxies ${formatCount(info.galaxyCount)}`
     const forming = info.galaxyForming ?? 0
     this.galaxyForming.hidden = forming === 0
     this.galaxyForming.textContent = forming === 0 ? '' : ` (+${formatCount(forming)} forming)`
@@ -267,9 +267,9 @@ export class Hud {
       this.spaceWritten = now
       this.space.textContent = scaleReadout(info.scale, info.scaleNote)
     }
-    this.perf.textContent = `FPS ${Math.round(info.fps)} · FRAME TIME ${info.stepMs.toFixed(2)} MS`
+    this.perf.textContent = `FPS ${Math.round(info.fps)} · frame time ${info.stepMs.toFixed(2)} ms`
     this.dark.hidden = !started || !info.darkMatter
-    this.dark.textContent = info.darkMatter ? 'DARK MATTER VIEW' : ''
+    this.dark.textContent = info.darkMatter ? 'Dark matter view' : ''
     this.marks.hidden = !started || info.markedStars === undefined
     this.marks.textContent = info.markedStars === undefined ? '' : highlightLine(info.markedStars)
   }

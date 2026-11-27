@@ -141,7 +141,7 @@ describe('turning points', () => {
     expect(w.asks).toEqual([])
   })
 
-  test('an answer takes effect in its year and leaves the other open TP to its deadline', () => {
+  test('an answer takes effect in its year and leaves the other open tp to its deadline', () => {
     const { w, decided } = oneCiv()
     const civ = w.civs[0]
     const first = w.civYear

@@ -10,16 +10,16 @@ const WHITE_BELOW_K = 9000
 export function starClassOf(mass: number): string {
   const tempK = starTempK(mass)
   if (tempK < RED_BELOW_K) {
-    return 'RED DWARF'
+    return 'Red dwarf'
   }
   if (tempK < ORANGE_BELOW_K) {
-    return 'ORANGE DWARF'
+    return 'Orange dwarf'
   }
   if (tempK < SUNLIKE_BELOW_K) {
-    return 'SUN-LIKE STAR'
+    return 'Sun-like star'
   }
   if (tempK < WHITE_BELOW_K) {
-    return 'WHITE STAR'
+    return 'White star'
   }
-  return mass >= STELLAR.wdMax ? 'BLUE GIANT' : 'BLUE-WHITE STAR'
+  return mass >= STELLAR.wdMax ? 'Blue giant' : 'Blue-white star'
 }

@@ -122,7 +122,7 @@ describe('generateSystem', () => {
     expect(empty / 2000).toBeLessThanOrEqual(0.2)
   })
 
-  test('planet periods follow MIN_PERIOD + P0 x^1.5 and rise strictly with x', () => {
+  test('planet periods follow min_period + P0 x^1.5 and rise strictly with x', () => {
     for (let seed = 1; seed <= 300; seed++) {
       for (const p of generateSystem(seed).planets) {
         expect(p.period).toBeCloseTo(MIN_PERIOD + P0 * Math.pow(p.x, 1.5), 9)

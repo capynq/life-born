@@ -36,20 +36,20 @@ describe('the card split into story and More', () => {
 
 describe('the short default lines', () => {
   test('a binary reads as two stars, with the full pair line kept for More', () => {
-    expect(BINARY_KIND).toBe('BINARY · TWO STARS')
+    expect(BINARY_KIND).toBe('Binary · two stars')
   })
 
   test('a black hole shows its feeding as one word, with no percentage', () => {
-    expect(feedWordOf(0, false)).toBe('QUIET')
-    expect(feedWordOf(0.05, false)).toBe('FEEDING')
-    expect(feedWordOf(0.05, true)).toBe('JETS')
-    expect(feedWordOf(0.00001, true)).toBe('QUIET')
+    expect(feedWordOf(0, false)).toBe('Quiet')
+    expect(feedWordOf(0.05, false)).toBe('Feeding')
+    expect(feedWordOf(0.05, true)).toBe('Jets')
+    expect(feedWordOf(0.00001, true)).toBe('Quiet')
   })
 
   test('a galaxy names its star count in words, and keeps the full members line', () => {
     const live = { stars: 1200, whiteDwarfs: 30, neutronStars: 4, blackHoles: 2, galaxySuns: 1, planets: 9, habitable: 3, age: 0 }
-    const lines = galaxyCardLines({ name: 'Ada', tag: 'A1' }, 'DISC', live as never)
-    expect(lines.stars).toBe('ABOUT 1,200 STARS')
-    expect(lines.members).toBe('1,200 STARS · 34 DEAD STARS · 2 BLACK HOLES')
+    const lines = galaxyCardLines({ name: 'Ada', tag: 'A1' }, 'Disc', live as never)
+    expect(lines.stars).toBe('About 1,200 stars')
+    expect(lines.members).toBe('1,200 stars · 34 dead stars · 2 black holes')
   })
 })

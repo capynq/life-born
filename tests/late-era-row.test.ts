@@ -16,7 +16,7 @@ function born(n: number, time: number): FeedRecord[] {
   return Array.from({ length: n }, () => ({ type: 'starBorn', time, subjectId: 1, otherId: -1, x: 0, y: 0, value: 1 }) as FeedRecord)
 }
 
-describe('the PEAK row goes in when the HUD era switches', () => {
+describe('the peak row goes in when the HUD era switches', () => {
   function drive(): { drafts: FeedDraft[]; switchedAt: number; peakAt: number } {
     const drafts: FeedDraft[] = []
     const story = new LateStory({

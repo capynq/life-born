@@ -44,9 +44,9 @@ interface EraCard {
 }
 
 const CARDS: Partial<Record<number, EraCard>> = {
-  [LATE_RANK.peak]: { beat: { title: ERA_TITLES.peak.toUpperCase(), sub: 'new stars form at their fastest', first: true }, pin: 'eraPeak', key: 'eraPeak' },
-  [LATE_RANK.waning]: { beat: { title: ERA_TITLES.waning.toUpperCase(), sub: 'fewer new stars are born each age', first: true }, pin: 'eraWaning', key: 'eraWaning' },
-  [LATE_RANK.dim]: { beat: { title: ERA_TITLES.dim.toUpperCase(), sub: 'the old stars grow faint', first: true }, pin: 'eraDim', key: 'eraDim' },
+  [LATE_RANK.peak]: { beat: { title: ERA_TITLES.peak, sub: 'new stars form at their fastest', first: true }, pin: 'eraPeak', key: 'eraPeak' },
+  [LATE_RANK.waning]: { beat: { title: ERA_TITLES.waning, sub: 'fewer new stars are born each age', first: true }, pin: 'eraWaning', key: 'eraWaning' },
+  [LATE_RANK.dim]: { beat: { title: ERA_TITLES.dim, sub: 'the old stars grow faint', first: true }, pin: 'eraDim', key: 'eraDim' },
 }
 
 function notableDraft(text: string, time: number, pin: PinKey): FeedDraft {

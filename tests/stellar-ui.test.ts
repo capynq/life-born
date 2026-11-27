@@ -12,36 +12,36 @@ function died(end: 'whiteDwarf' | 'neutronStar' | 'blackHole', supernova: boolea
 }
 
 describe('stellar names', () => {
-  test('a giant star is named RED GIANT; a main-sequence star keeps STAR', () => {
-    expect(kindName(Kind.Star, Flag.Giant)).toBe('RED GIANT')
-    expect(describeBody(Kind.Star, 3, Flag.Giant)).toBe('RED GIANT · 3.0')
-    expect(kindName(Kind.Star, Flag.Icy)).toBe('STAR')
-    expect(kindName(Kind.Star)).toBe('STAR')
+  test('a giant star is named red giant; a main-sequence star keeps star', () => {
+    expect(kindName(Kind.Star, Flag.Giant)).toBe('Red giant')
+    expect(describeBody(Kind.Star, 3, Flag.Giant)).toBe('Red giant · 3.0')
+    expect(kindName(Kind.Star, Flag.Icy)).toBe('Star')
+    expect(kindName(Kind.Star)).toBe('Star')
   })
 
   test('remnant names', () => {
-    expect(kindName(Kind.WhiteDwarf)).toBe('WHITE DWARF')
-    expect(kindName(Kind.NeutronStar)).toBe('PULSAR')
-    expect(describeBody(Kind.WhiteDwarf, 0.7)).toBe('WHITE DWARF · 0.7')
+    expect(kindName(Kind.WhiteDwarf)).toBe('White dwarf')
+    expect(kindName(Kind.NeutronStar)).toBe('Pulsar')
+    expect(describeBody(Kind.WhiteDwarf, 0.7)).toBe('White dwarf · 0.7')
   })
 })
 
 describe('stellar card lines', () => {
   test('a main-sequence star shows stage, age and remaining life', () => {
     expect(cardLines(Kind.Star, 2, 0, 75, 0.3)).toMatchObject({
-      title: 'STAR',
-      stage: 'STAGE MAIN SEQUENCE',
-      age: 'AGE 210 MILLION YEARS',
-      life: 'ABOUT 620 BILLION YEARS LEFT',
+      title: 'Star',
+      stage: 'Stage main sequence',
+      age: 'Age 210 million years',
+      life: 'About 620 billion years left',
     })
   })
 
   test('a red giant is titled and staged as a giant', () => {
     const lines = cardLines(Kind.Star, 3, Flag.Giant, 600, 0.9)
-    expect(lines.title).toBe('RED GIANT')
+    expect(lines.title).toBe('Red giant')
     expect(lines.stage).toBeUndefined()
-    expect(lines.age).toBe('AGE 1.7 BILLION YEARS')
-    expect(lines.life).toBe('ABOUT 32 BILLION YEARS LEFT')
+    expect(lines.age).toBe('Age 1.7 billion years')
+    expect(lines.life).toBe('About 32 billion years left')
     expect(lines.remnant).toBe('An old star, swollen and cooling')
   })
 
@@ -50,7 +50,7 @@ describe('stellar card lines', () => {
     expect(lines.stage).toBeUndefined()
     expect(lines.remnant).toBe('The core a dead star leaves behind')
     expect(lines.life).toBeUndefined()
-    expect(lines.age).toBe('AGE 11 BILLION YEARS')
+    expect(lines.age).toBe('Age 11 billion years')
   })
 
   test('a pulsar has a stage and a remnant line but no life line', () => {
@@ -63,7 +63,7 @@ describe('stellar card lines', () => {
   test('a black hole has a stage and a note, with its mass in suns', () => {
     const lines = cardLines(Kind.BlackHole, 36)
     expect(lines.stage).toBeUndefined()
-    expect(lines.mass).toBe('MASS 14 SUN')
+    expect(lines.mass).toBe('Mass 14 Sun')
     expect(lines.life).toBeUndefined()
     expect(lines.remnant).toBe('Gravity so strong that light cannot leave')
   })
@@ -89,10 +89,10 @@ describe('formatAge', () => {
 
 describe('lifeLabel', () => {
   test('years left are (1 - life) of the star lifetime, clamped to 0..1', () => {
-    expect(lifeLabel(0, 12)).toBe('ABOUT 10 BILLION YEARS LEFT')
-    expect(lifeLabel(0.5, 12)).toBe('ABOUT 5 BILLION YEARS LEFT')
-    expect(lifeLabel(1.2, 12)).toBe('NEARLY SPENT')
-    expect(lifeLabel(-0.1, 12)).toBe('ABOUT 10 BILLION YEARS LEFT')
+    expect(lifeLabel(0, 12)).toBe('About 10 billion years left')
+    expect(lifeLabel(0.5, 12)).toBe('About 5 billion years left')
+    expect(lifeLabel(1.2, 12)).toBe('Nearly spent')
+    expect(lifeLabel(-0.1, 12)).toBe('About 10 billion years left')
   })
 })
 
@@ -127,8 +127,8 @@ describe('takeCensus', () => {
 
 describe('remnantsLine', () => {
   test('formats the remnant count for the HUD', () => {
-    expect(remnantsLine(0)).toBe('DEAD STARS 0')
-    expect(remnantsLine(12)).toBe('DEAD STARS 12')
+    expect(remnantsLine(0)).toBe('Dead stars 0')
+    expect(remnantsLine(12)).toBe('Dead stars 12')
   })
 })
 

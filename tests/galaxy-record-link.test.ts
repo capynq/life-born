@@ -346,13 +346,13 @@ describe('what the card and the list count', () => {
   const IDENTITY = { name: 'Vorlor', tag: 'LBG-0042' }
 
   test('the star, dead star and black hole counts follow the record once linked, the rest stays measured', () => {
-    const plain = galaxyCardLines(IDENTITY, 'DISC', LIVE)
-    expect(plain.members).toBe('120 STARS · 5 DEAD STARS · 2 BLACK HOLES')
-    const linked = galaxyCardLines(IDENTITY, 'DISC', LIVE, undefined, undefined, 9, undefined, { stars: 104, remnants: 3, holes: 1 })
-    expect(linked.members).toBe('104 STARS · 3 DEAD STARS · 1 BLACK HOLE')
+    const plain = galaxyCardLines(IDENTITY, 'Disc', LIVE)
+    expect(plain.members).toBe('120 stars · 5 dead stars · 2 black holes')
+    const linked = galaxyCardLines(IDENTITY, 'Disc', LIVE, undefined, undefined, 9, undefined, { stars: 104, remnants: 3, holes: 1 })
+    expect(linked.members).toBe('104 stars · 3 dead stars · 1 black hole')
     expect(linked.mass).toBe(plain.mass)
     expect(linked.planets).toBe(plain.planets)
-    expect(linked.halo).toBe('9 MEMBERS IN THE OUTER HALO')
+    expect(linked.halo).toBe('9 members in the outer halo')
   })
 
   test('the finder list shows the record count and ranks by it', () => {

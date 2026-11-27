@@ -94,7 +94,7 @@ describe('impact schedule', () => {
     expect(expectedHitsPerBin(row, 0, 0)).toBe(0)
   })
 
-  test('giants, hot Jupiters and sub-Neptunes are never targets, and RESPONSE answers every composition', () => {
+  test('giants, hot Jupiters and sub-Neptunes are never targets, and response answers every composition', () => {
     const kinds: Composition[] = ['gasGiant', 'iceGiant', 'subNeptune', 'hotJupiter']
     const row = buildRow(2, 3, system(kinds.map((kind, i) => planet(i, kind, 0.5 + i, 20, false))))
     expect(row.planets).toHaveLength(0)

@@ -73,7 +73,7 @@ describe('ring and hover radius', () => {
     expect(markerReachPx(giant, 2, 4)).toBeLessThanOrEqual(GIANT_CORE_CAP_PX * 1.1 + 2)
   })
 
-  test('the system draw cap is 24 and the max zoom is 1200 CSS px per world', () => {
+  test('the system draw cap is 24 and the max zoom is 1200 css px per world', () => {
     expect(SYSTEM_DRAW_CAP).toBe(24)
     expect(MAX_PX_PER_WORLD_CSS).toBe(1200)
     expect(ART_SCALE).toBeGreaterThan(0)

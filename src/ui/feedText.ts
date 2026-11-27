@@ -29,7 +29,7 @@ function deathClause(r: FeedRecord): string {
 
 function deathText(r: FeedRecord, w: FeedWorld): string {
   const suns = massSunsText(Kind.Star, r.value)
-  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · from a star of ${suns} SUN`
+  return `${r.names?.subject ?? w.designation(r.subjectId)} ${deathClause(r)} · from a star of ${suns} Sun`
 }
 
 function definiteHole(label: string): string {

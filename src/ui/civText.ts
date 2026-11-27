@@ -1,18 +1,18 @@
 import { BRINK_CAUSE, CIV, END, STAGE, TP } from '../systems/civ/config'
 
-/* The words for civilisations (LB-9 C5, design 5): stage phrases, turning point titles and questions, epitaphs, and odds in words. Card and panel lines are upper case; toasts and Story rows use the message sentences. */
+/* The words for civilisations (LB-9 C5, design 5): stage phrases, turning point titles and questions, epitaphs, and odds in words. Card and panel lines are in sentence case, as are toasts and Story rows. */
 
 export const STAGE_PHRASE: Record<number, string> = {
-  [STAGE.rising]: 'MINDS ARE RISING',
-  [STAGE.settled]: 'FARMS AND VILLAGES',
-  [STAGE.worldwide]: 'CITIES COVER THE WORLD',
-  [STAGE.spacefaring]: 'IN SPACE',
-  [STAGE.starfaring]: 'AMONG THE STARS',
-  [STAGE.inward]: 'STAYED HOME',
-  [STAGE.ended]: 'ENDED',
+  [STAGE.rising]: 'Minds are rising',
+  [STAGE.settled]: 'Farms and villages',
+  [STAGE.worldwide]: 'Cities cover the world',
+  [STAGE.spacefaring]: 'In space',
+  [STAGE.starfaring]: 'Among the stars',
+  [STAGE.inward]: 'Stayed home',
+  [STAGE.ended]: 'Ended',
 }
 
-export const ICE_PHRASE = 'BENEATH THE ICE'
+export const ICE_PHRASE = 'beneath the ice'
 
 /* A civ's stage in words; a civ under ice says so until it leaves its world. */
 export function stagePhrase(stage: number, ice: boolean): string {
@@ -21,17 +21,17 @@ export function stagePhrase(stage: number, ice: boolean): string {
 }
 
 export const TP_TITLE: Record<number, string> = {
-  [TP.filter]: 'THE FILTER',
-  [TP.leap]: 'THE LEAP',
-  [TP.contact]: 'CONTACT',
-  [TP.crisis]: 'A CRISIS',
-  [TP.shortage]: 'SHORTAGES',
-  [TP.brink]: 'THE BRINK',
+  [TP.filter]: 'The filter',
+  [TP.leap]: 'The leap',
+  [TP.contact]: 'Contact',
+  [TP.crisis]: 'A crisis',
+  [TP.shortage]: 'Shortages',
+  [TP.brink]: 'The brink',
 }
 
 /* The turning point's title in a sentence: "the filter". */
 export function tpWord(tp: number): string {
-  return (TP_TITLE[tp] ?? 'A TURNING POINT').toLowerCase()
+  return (TP_TITLE[tp] ?? 'A turning point').toLowerCase()
 }
 
 const BRINK_QUESTION: Record<number, string> = {
@@ -60,30 +60,30 @@ export function tpQuestion(tp: number, cause: number, other: string): string {
 }
 
 const ODDS: readonly (readonly [number, string])[] = [
-  [1 / 20, '1 IN 20'],
-  [1 / 12, '1 IN 12'],
-  [1 / 10, '1 IN 10'],
-  [1 / 8, '1 IN 8'],
-  [1 / 6, '1 IN 6'],
-  [1 / 5, '1 IN 5'],
-  [1 / 4, '1 IN 4'],
-  [1 / 3, '1 IN 3'],
-  [2 / 5, '2 IN 5'],
-  [1 / 2, 'EVEN ODDS'],
-  [3 / 5, '3 IN 5'],
-  [2 / 3, '2 IN 3'],
-  [3 / 4, '3 IN 4'],
-  [4 / 5, '4 IN 5'],
-  [9 / 10, '9 IN 10'],
+  [1 / 20, '1 in 20'],
+  [1 / 12, '1 in 12'],
+  [1 / 10, '1 in 10'],
+  [1 / 8, '1 in 8'],
+  [1 / 6, '1 in 6'],
+  [1 / 5, '1 in 5'],
+  [1 / 4, '1 in 4'],
+  [1 / 3, '1 in 3'],
+  [2 / 5, '2 in 5'],
+  [1 / 2, 'even odds'],
+  [3 / 5, '3 in 5'],
+  [2 / 3, '2 in 3'],
+  [3 / 4, '3 in 4'],
+  [4 / 5, '4 in 5'],
+  [9 / 10, '9 in 10'],
 ]
 
-/* A chance in words, the nearest plain fraction: 0.08 is "1 IN 12", 0.65 "2 IN 3". */
+/* A chance in words, the nearest plain fraction: 0.08 is "1 in 12", 0.65 "2 in 3". */
 export function oddsWords(p: number): string {
   if (!(p > 0)) {
-    return 'NEVER'
+    return 'never'
   }
   if (p >= 0.95) {
-    return 'ALMOST SURELY'
+    return 'almost surely'
   }
   let best = ODDS[0]
   for (const row of ODDS) {
@@ -94,24 +94,24 @@ export function oddsWords(p: number): string {
   return best[1]
 }
 
-export const FALL_RESTRAINT = `A FALL BACK TO FARMS ${oddsWords(CIV.fallRestraint)}`
-export const FALL_RACE = `A FALL BACK TO FARMS ${oddsWords(CIV.fallRace)}`
+export const FALL_RESTRAINT = `A fall back to farms ${oddsWords(CIV.fallRestraint)}`
+export const FALL_RACE = `A fall back to farms ${oddsWords(CIV.fallRace)}`
 
 const END_LINE: Record<number, string> = {
-  [END.self]: 'THEY ENDED THEMSELVES',
-  [END.cosmic]: 'THEIR STARS FAILED THEM',
-  [END.other]: 'ANOTHER CIVILISATION ENDED THEM',
-  [END.faded]: 'THEY FADED',
-  [END.worldLost]: 'THEIR WORLD WAS LOST',
-  [END.universe]: 'THE UNIVERSE ENDED',
+  [END.self]: 'They ended themselves',
+  [END.cosmic]: 'Their stars failed them',
+  [END.other]: 'Another civilisation ended them',
+  [END.faded]: 'They faded',
+  [END.worldLost]: 'Their world was lost',
+  [END.universe]: 'The universe ended',
 }
 
 export function endLine(cause: number): string {
-  return END_LINE[cause] ?? 'THEY ARE GONE'
+  return END_LINE[cause] ?? 'They are gone'
 }
 
-/* "42 YEARS LEFT" on the ask panel and the HUD; a year past the deadline the civ decides. */
+/* "42 years left" on the ask panel and the HUD; a year past the deadline the civ decides. */
 export function yearsLeftText(deadline: number, year: number): string {
   const left = Math.max(0, Math.ceil(deadline - year))
-  return left === 1 ? '1 YEAR LEFT' : `${left} YEARS LEFT`
+  return left === 1 ? '1 year left' : `${left} years left`
 }

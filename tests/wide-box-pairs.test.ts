@@ -127,7 +127,7 @@ afterEach(() => {
 })
 
 describe('periodic boxes wider than the sweep takes', () => {
-  test('the wide boxes are really past SWEEP_MAX_CELLS cells and the narrow one is not', () => {
+  test('the wide boxes are really past sweep_max_cells cells and the narrow one is not', () => {
     expect(Math.floor(WIDE_CONTACT.size / CONTACT_CELL)).toBeGreaterThan(SWEEP_MAX_CELLS)
     expect(Math.floor(WIDE_WITHIN_PERIOD.size / WIDE_WITHIN)).toBeGreaterThan(SWEEP_MAX_CELLS)
     expect(Math.floor(NARROW.size / CONTACT_CELL)).toBeLessThanOrEqual(SWEEP_MAX_CELLS)

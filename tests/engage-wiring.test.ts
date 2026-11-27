@@ -86,11 +86,11 @@ describe('Quiet mode', () => {
 describe('hover text', () => {
   test('a star shows its mass in suns, the same unit as its card', () => {
     const text = hoverTextOf(Kind.Star, GAME_MASS_PER_SUN / 2)
-    expect(text).toBe('STAR · 0.50 SUN')
+    expect(text).toBe('Star · 0.50 Sun')
   })
 
   test('a gas cloud shows no number', () => {
-    expect(hoverTextOf(Kind.Dust, 3.7)).toBe('GAS CLOUD')
+    expect(hoverTextOf(Kind.Dust, 3.7)).toBe('Gas cloud')
     expect(/\d/.test(hoverTextOf(Kind.Dust, 3.7))).toBe(false)
   })
 

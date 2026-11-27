@@ -100,7 +100,7 @@ describe('a saved speed from before the ladder grew', () => {
     expect(resumeSpeed(0.01)).toBe(SPEED_LADDER[4])
   })
 
-  test('the speed URL param keeps its meaning as a multiplier and now also reaches the decade stops', () => {
+  test('the speed url param keeps its meaning as a multiplier and now also reaches the decade stops', () => {
     expect(speedFromSearch('?speed=16')).toBe(16)
     expect(speedFromSearch('?speed=0.25')).toBe(0.25)
     expect(speedFromSearch('?speed=0.01')).toBe(snapToRung(0.01))

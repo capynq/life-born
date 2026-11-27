@@ -2,7 +2,7 @@ import { MIN_BIN_STARS, type MetalBands } from '../galaxies/metalBands'
 import { metalTier } from '../systems/metallicity'
 import { formatZ, galaxyMetalsHeading, METALS_HEADING, ZONE_NAMES } from './describeMetals'
 import { element, setText } from './dom'
-import { cardCase } from './cardCase'
+import { capitalise } from './sentence'
 import { attachElementTip, type TipLayer } from './tooltip'
 
 const TIER_CLASS: Record<string, string> = { pristine: 'is-pristine', 'metal-poor': 'is-poor', 'Sun-like': 'is-sunlike', 'metal-rich': 'is-rich' }
@@ -22,7 +22,7 @@ export interface MetalStripDom {
 
 export function buildMetalStrip(tips: TipLayer): MetalStripDom {
   const strip = element('div', 'line card-metals')
-  const label = element('span', 'card-metals-label', cardCase(METALS_HEADING))
+  const label = element('span', 'card-metals-label', METALS_HEADING)
   label.dataset.tip = STRIP_TIP
   attachElementTip(tips, label)
   const cells: HTMLSpanElement[] = []
@@ -31,7 +31,7 @@ export function buildMetalStrip(tips: TipLayer): MetalStripDom {
     attachElementTip(tips, cell)
     cells.push(cell)
     const zone = element('span', 'metal-zone')
-    zone.append(element('span', 'card-metals-zone', cardCase(name.toUpperCase())), cell)
+    zone.append(element('span', 'card-metals-zone', capitalise(name)), cell)
     return zone
   })
   strip.append(label, ...zones)
@@ -44,11 +44,11 @@ export function buildMetalStrip(tips: TipLayer): MetalStripDom {
 export function paintMetalStrip(dom: MetalStripDom, bands: MetalBands | undefined, band: string | undefined): void {
   dom.strip.hidden = bands === undefined
   dom.band.hidden = band === undefined
-  setText(dom.band, cardCase(band ?? ''))
+  setText(dom.band, band ?? '')
   if (bands === undefined) {
     return
   }
-  setText(dom.label, cardCase(galaxyMetalsHeading(bands)))
+  setText(dom.label, galaxyMetalsHeading(bands))
   dom.cells.forEach((cell, k) => {
     const z = bands.medians[k]
     cell.className = z === null ? 'metal-cell is-empty' : `metal-cell ${TIER_CLASS[metalTier(z)]}`

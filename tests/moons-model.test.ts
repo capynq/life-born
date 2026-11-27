@@ -340,7 +340,7 @@ describe('rogue model: the dark light', () => {
     }
   })
 
-  test('the rogue ocean starts at the classifier ICY_OCEAN_MASS (H29)', () => {
+  test('the rogue ocean starts at the classifier icy_ocean_mass (H29)', () => {
     expect(rogueMode(planet({ wet: true, massEarth: ICY_OCEAN_MASS }))).toBe(2)
     expect(rogueMode(planet({ wet: true, massEarth: ICY_OCEAN_MASS * 0.99 }))).toBe(0)
   })

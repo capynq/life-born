@@ -149,7 +149,7 @@ describe('resume is exact', () => {
     expect(bodyStateHash(resumed.region.bodies)).toBe(expected)
   }, TIMEOUT)
 
-  test('the lean snapshot has no collisions state and is under 2 MB at 9,000 steps', () => {
+  test('the lean snapshot has no collisions state and is under 2 mb at 9,000 steps', () => {
     const host = bangedHost()
     runTo(host, FULL_STEP)
     const save = host.takeSave(0)

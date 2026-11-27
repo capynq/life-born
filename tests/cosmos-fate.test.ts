@@ -290,7 +290,7 @@ describe('fate in the box', () => {
 })
 
 describe('the fate option', () => {
-  test('parses from the URL, and leaves the default and Lambda keys unchanged', () => {
+  test('parses from the url, and leaves the default and Lambda keys unchanged', () => {
     expect(parseFate('?fate=crunch')).toBe('crunch')
     expect(parseFate('?fate=rip')).toBe('rip')
     expect(parseFate('?fate=freeze')).toBe('freeze')

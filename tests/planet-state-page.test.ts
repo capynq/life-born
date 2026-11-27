@@ -125,19 +125,19 @@ describe('rogue planets', () => {
   test('the card title carries the origin designation and planet letter', () => {
     const lines = rogueCardLines(4.2, 3, 'LB-4242', 2, 'stripped by a close pass')
     expect(lines.title).toBe('Rogue planet · LB-4242 d')
-    expect(lines.kind).toBe('FROM LB-4242 · STRIPPED BY A CLOSE PASS')
+    expect(lines.kind).toBe('From LB-4242 · stripped by a close pass')
     expect(lines.remnant).toBe('Drifting, frozen')
   })
 
   test('the mass row is the rogue planet\'s own mass in Earth masses, and absent without a spec', () => {
-    expect(rogueCardLines(4.2, 3, 'LB-4242', 2, 'ejected').mass).toBe('MASS 4.2 EARTH')
-    expect(rogueCardLines(0.004, 3, 'LB-4242', 2, 'ejected').mass).toBe('MASS 0.004 EARTH')
+    expect(rogueCardLines(4.2, 3, 'LB-4242', 2, 'ejected').mass).toBe('Mass 4.2 Earth')
+    expect(rogueCardLines(0.004, 3, 'LB-4242', 2, 'ejected').mass).toBe('Mass 0.004 Earth')
     expect(rogueCardLines(undefined, 3, 'LB-4242', 2, 'ejected').mass).toBeUndefined()
   })
 
   test('the default cause for a rogue is ejected', () => {
     const lines = rogueCardLines(4.2, 3, 'LB-4242', 1, 'ejected')
-    expect(lines.kind).toBe('FROM LB-4242 · EJECTED')
+    expect(lines.kind).toBe('From LB-4242 · ejected')
   })
 
   test('countRogues counts only massless rogue planets', () => {

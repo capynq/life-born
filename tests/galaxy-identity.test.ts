@@ -392,7 +392,7 @@ describe('merger hold', () => {
 })
 
 describe('morphology', () => {
-  test('a rotating disc reads as DISC', () => {
+  test('a rotating disc reads as disc', () => {
     const rand = mulberry32(6)
     const bodies: Body[] = []
     for (let i = 0; i < 300; i++) {
@@ -411,7 +411,7 @@ describe('morphology', () => {
     expect(shape.vOverSigma).toBeGreaterThan(1)
   })
 
-  test('an isotropic random blob reads as ELLIPTICAL', () => {
+  test('an isotropic random blob reads as elliptical', () => {
     const rand = mulberry32(8)
     const bodies: Body[] = []
     for (let i = 0; i < 300; i++) {

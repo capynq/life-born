@@ -31,7 +31,7 @@ const FASTEST_TIP = 'Already at the fastest speed'
 const AT_DEFAULT_TIP = 'Already at the default speed'
 const DIVE_BLOCKED_TIP = 'Select a body or galaxy first'
 const ENDED_TIP = ENDED_LINE
-export const HELD_LABEL = '1 SEC = 1 YR · HELD FOR A CHOICE'
+export const HELD_LABEL = '1 sec = 1 yr · held for a choice'
 const HELD_TIP = 'A turning point waits for your answer: the clock holds at a year a second, then returns to this speed'
 const THUMB_PX = 8
 
@@ -169,7 +169,7 @@ export class ControlBar {
       group('panels', this.feedButton, settings, help),
     )
 
-    this.pill = element('button', 'speed-pill', 'PAUSED')
+    this.pill = element('button', 'speed-pill', 'Paused')
     this.pill.type = 'button'
     this.pill.hidden = true
     this.pill.setAttribute('aria-label', 'Paused, press Space to resume')

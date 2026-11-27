@@ -695,7 +695,7 @@
 
 .card-ended {
   color: var(--accent);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
 }
 
 .card-actions {
@@ -805,7 +805,7 @@
   margin: 0 0 calc(4px * var(--ui-scale));
   font-size: var(--fs-sm);
   font-weight: normal;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
   color: var(--accent);
 }
 
@@ -1193,13 +1193,13 @@
 .feed-first {
   font-size: var(--fs-xs);
   color: #6b7893;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
 }
 
 .feed-yours {
   font-size: var(--fs-xs);
   color: #8fc9cf;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
 }
 
 .feed-row[data-adopted='true'] {
@@ -1388,7 +1388,7 @@
 
 .title-card-title {
   font-size: var(--fs-xl);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
 }
 
 .title-card-sub {
@@ -1413,7 +1413,7 @@
 
 .title-card-compact .title-card-title {
   font-size: var(--fs-sm);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
 }
 
 .title-card-compact .title-card-sub {
@@ -1645,7 +1645,7 @@
   transform: translateX(-50%);
   padding: calc(4px * var(--ui-scale)) calc(10px * var(--ui-scale));
   font-size: var(--fs-xs);
-  letter-spacing: 0.12em;
+  letter-spacing: 0.04em;
   color: #ffc65c;
   background: var(--panel-bg);
   border: 2px solid #ffc65c;
@@ -1711,8 +1711,7 @@
   margin-top: calc(10px * var(--ui-scale));
   padding-bottom: calc(2px * var(--ui-scale));
   font-size: var(--fs-xs);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--ink-soft);
   border-bottom: 1px solid #232b44;
 }
@@ -1842,7 +1841,7 @@
 
 .fate-heading {
   color: var(--ink-strong);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
 }
 
 .fate-options {
@@ -2254,7 +2253,7 @@
   white-space: nowrap;
   pointer-events: none;
   font-size: var(--fs-xl);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.02em;
   color: var(--ink-strong);
   background: var(--panel-bg);
   border: 2px solid var(--border);

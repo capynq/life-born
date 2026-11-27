@@ -90,7 +90,7 @@ describe('universe files', () => {
     expect(await rejection(await writeUniverseFile(legacy))).toContain('old, non-expanding')
   })
 
-  test('a file over 32 MB is rejected before it is read', async () => {
+  test('a file over 32 mb is rejected before it is read', async () => {
     const big = new Uint8Array(MAX_UNIVERSE_FILE_BYTES + 1)
     expect(await rejection(big)).toBe('the file is larger than 32 MB')
   })

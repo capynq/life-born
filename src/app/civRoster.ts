@@ -4,6 +4,7 @@ import { STAGE, TP } from '../systems/civ/config'
 import { PATTERN } from '../systems/civ/patterns'
 import { endLine } from '../ui/civText'
 import type { CivIcon } from '../ui/civIcons'
+import { capitalise } from '../ui/sentence'
 import type { CivBook, CivInfo } from './civBook'
 
 /* The roster of civilisations (LB-124 roster B), page side: one row per civ, biggest first, ended ones after; a short history of each civ's star count; a status per row; and the news line. Everything comes from diffing the civ rows between reads (a new id, a stage, the contact and brink bits of the turning-point mask, the pattern, an id gone to the epitaphs) and from the civ events the page already gets (who a contact met, a pattern or brink that started and ended inside one frame). A status or a piece of news holds for a few wall seconds, since at the cosmic clock a war or a brink lasts less than a frame. The first read after load only primes. */
@@ -185,7 +186,7 @@ export class CivRoster {
         }
         if (info.parent >= 0) {
           this.hold(info.id, 'breakaway', at, NEW_S)
-          this.tell(info.id, 'A breakaway', `${cap(this.name(info.id))} split from ${this.name(info.parent)}`, 'uprising', at, 3)
+          this.tell(info.id, 'A breakaway', `${capitalise(this.name(info.id))} split from ${this.name(info.parent)}`, 'uprising', at, 3)
         } else {
           this.hold(info.id, 'new', at, NEW_S)
           this.tell(info.id, 'A new civilisation', `Minds have risen: ${this.name(info.id)}`, 'rising', at, 3)
@@ -195,18 +196,18 @@ export class CivRoster {
       if (info.stage !== t.stage) {
         const look = STAGE_LOOK[info.stage]
         if (look !== undefined && info.stage !== STAGE.ended) {
-          this.tell(info.id, look.text, `${cap(this.name(info.id))} · ${look.text.toLowerCase()}`, look.icon, at, 2)
+          this.tell(info.id, look.text, `${capitalise(this.name(info.id))} · ${look.text.toLowerCase()}`, look.icon, at, 2)
         }
         t.stage = info.stage
         t.rev++
         this.version++
       }
       if ((info.tpMask & CONTACT_BIT) !== 0 && (t.tp & CONTACT_BIT) === 0) {
-        this.tell(info.id, 'Contact', `${cap(this.name(info.id))} meet another civilisation`, 'contact', at, 2)
+        this.tell(info.id, 'Contact', `${capitalise(this.name(info.id))} meet another civilisation`, 'contact', at, 2)
       }
       if ((info.tpMask & BRINK_BIT) !== 0 && (t.tp & BRINK_BIT) === 0) {
         this.hold(info.id, 'brink', at)
-        this.tell(info.id, 'At the brink', `${cap(this.name(info.id))} face the brink`, 'brink', at, 2)
+        this.tell(info.id, 'At the brink', `${capitalise(this.name(info.id))} face the brink`, 'brink', at, 2)
       }
       t.tp = info.tpMask
       if (info.pattern !== t.pattern) {
@@ -222,7 +223,7 @@ export class CivRoster {
         t.rev++
         this.version++
         const epitaph = book.epitaphs.get(civ)
-        this.tell(civ, 'Ended', `${cap(this.name(civ))} · ${endLine(epitaph?.cause ?? -1).toLowerCase()}`, 'ended', at, 3)
+        this.tell(civ, 'Ended', `${capitalise(this.name(civ))} · ${endLine(epitaph?.cause ?? -1).toLowerCase()}`, 'ended', at, 3)
         if (epitaph !== undefined) {
           t.peak = Math.max(t.peak, epitaph.peak)
         }
@@ -235,10 +236,10 @@ export class CivRoster {
     const status = PATTERN_STATUS[pattern]
     if (status === 'golden') {
       this.hold(civ, status, at)
-      this.tell(civ, 'Golden age', `${cap(this.name(civ))} enter a golden age`, 'golden', at, 1)
+      this.tell(civ, 'Golden age', `${capitalise(this.name(civ))} enter a golden age`, 'golden', at, 1)
     } else if (status === 'war') {
       this.hold(civ, status, at)
-      this.tell(civ, 'At war', pattern === PATTERN.civilWar ? `${cap(this.name(civ))} fall into civil war` : `War on the home world of ${this.name(civ)}`, 'war', at, 1)
+      this.tell(civ, 'At war', pattern === PATTERN.civilWar ? `${capitalise(this.name(civ))} fall into civil war` : `War on the home world of ${this.name(civ)}`, 'war', at, 1)
     } else if (status !== undefined && STATUS_LOOK[status].trouble) {
       this.hold(civ, status, at)
     }
@@ -249,7 +250,7 @@ export class CivRoster {
       return
     }
     if (event.type === 'civContact') {
-      this.tell(event.civ, 'Contact', `${cap(this.name(event.civ))} meet ${this.name(event.other)}`, 'contact', at, 2)
+      this.tell(event.civ, 'Contact', `${capitalise(this.name(event.civ))} meet ${this.name(event.other)}`, 'contact', at, 2)
       this.dropTold(event.civ, 'Contact', at)
     } else if (event.type === 'civPattern' && event.phase === 'start') {
       this.notePattern(event.civ, event.pattern, at)
@@ -354,8 +355,4 @@ export class CivRoster {
     }
     return n
   }
-}
-
-function cap(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }

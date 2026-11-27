@@ -69,7 +69,7 @@ export class HelpOverlay {
     this.panel.setAttribute('aria-modal', 'true')
     this.panel.setAttribute('aria-labelledby', 'help-title')
     const head = element('div', 'card-head')
-    const title = element('div', 'title', 'LIFE-BORN · HELP')
+    const title = element('div', 'title', 'Life-Born · help')
     title.id = 'help-title'
     head.append(title)
     this.closeButton = iconButton('close', CLOSE_TIP)

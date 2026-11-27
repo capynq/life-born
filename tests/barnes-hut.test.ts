@@ -155,7 +155,7 @@ describe('BarnesHutGravity', () => {
     expect(second.ay).toEqual(first.ay)
   })
 
-  test('AutoGravity uses direct below TREE_THRESHOLD bodies and tree from TREE_THRESHOLD', () => {
+  test('AutoGravity uses direct below tree_threshold bodies and tree from tree_threshold', () => {
     const solver = new AutoGravity()
     solver.compute(cloud(new Rng(1), TREE_THRESHOLD - 1), G, SOFTENING)
     expect(solver.lastMode).toBe('direct')

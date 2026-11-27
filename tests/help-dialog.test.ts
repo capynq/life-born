@@ -91,7 +91,7 @@ describe('help groups', () => {
     for (const id of helpGroupIds()) {
       expect(HELP_GROUP_TITLES[id].length).toBeGreaterThan(0)
     }
-    expect(HELP_GROUP_TITLES.select).toBe('SELECTING & FOLLOWING')
+    expect(HELP_GROUP_TITLES.select).toBe('Selecting & following')
   })
 
   test('the control groups hold every control row exactly once, in order', () => {

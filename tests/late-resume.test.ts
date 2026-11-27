@@ -46,15 +46,15 @@ describe('a save written with the half-dead counters', () => {
   })
 })
 
-describe('starlight dims from WANING only', () => {
-  test('the reference ratio is the starlight now against the starlight at WANING entry', () => {
+describe('starlight dims from waning only', () => {
+  test('the reference ratio is the starlight now against the starlight at waning entry', () => {
     expect(waningRatio(500, 1000)).toBe(0.5)
     expect(waningRatio(1000, 1000)).toBe(1)
     expect(waningRatio(500, null)).toBe(1)
     expect(ageFactor(waningRatio(1000, 1000))).toBe(1)
   })
 
-  test('before WANING the factor stays exactly 1, however the starlight changes', () => {
+  test('before waning the factor stays exactly 1, however the starlight changes', () => {
     const { story } = harness()
     story.observe({ frame: frameAt(10, 1), births: [], habitable: 1, at: 0, held: false })
     story.observe({ frame: frameAt(400, 4), births: [], habitable: 1, at: 1, held: false })
@@ -64,7 +64,7 @@ describe('starlight dims from WANING only', () => {
 })
 
 describe('late eras survive a resume', () => {
-  test('a page state saved in WANING restores to WANING, with no new era card', () => {
+  test('a page state saved in waning restores to waning, with no new era card', () => {
     const { story, cards, logged } = harness(waningState())
     expect(story.rank).toBe(LATE_RANK.waning)
     for (let t = 510; t <= 500 + 2 * BIRTH_WINDOW_S; t += 10) {
@@ -91,9 +91,9 @@ describe('late eras survive a resume', () => {
     expect(cards.length).toBe(0)
   })
 
-  test('the resumed peak is not re-announced: PEAK never fires again for a WANING universe', () => {
+  test('the resumed peak is not re-announced: peak never fires again for a waning universe', () => {
     const { story, cards } = harness(waningState())
     story.observe({ frame: frameAt(600, 1), births: [], habitable: 1, at: 1, held: false })
-    expect(cards.some((c) => c.title === 'PEAK STAR BIRTH')).toBe(false)
+    expect(cards.some((c) => c.title === 'Peak star birth')).toBe(false)
   })
 })

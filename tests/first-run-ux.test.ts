@@ -74,10 +74,10 @@ describe('title card', () => {
   test('an urgent beat starts at once and a queued first starts as soon as it ends', () => {
     const scheduler = new TitleScheduler()
     scheduler.request(BIG_BANG, 0, true)
-    expect(scheduler.update(0)?.beat.title).toBe('THE BIG BANG')
+    expect(scheduler.update(0)?.beat.title).toBe('The Big Bang')
     scheduler.request(FIRST_STAR, 1000)
-    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe('THE BIG BANG')
-    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe('FIRST STAR')
+    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe('The Big Bang')
+    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe('First star')
   })
 
   test('a burst of the four firsts shows all four, in order, 8 s apart', () => {
@@ -99,10 +99,10 @@ describe('title card', () => {
   test('the first cards queue one behind another, each starting as the last one ends', () => {
     const scheduler = new TitleScheduler()
     scheduler.request(FIRST_STAR, 0)
-    expect(scheduler.update(0)?.beat.title).toBe('FIRST STAR')
+    expect(scheduler.update(0)?.beat.title).toBe('First star')
     scheduler.request(FIRST_STAR, 1000)
-    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe('FIRST STAR')
-    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe('FIRST STAR')
+    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe('First star')
+    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe('First star')
   })
 })
 
@@ -171,7 +171,7 @@ describe('onboarding hold and fallback', () => {
   })
 })
 
-describe('world and void URL params', () => {
+describe('world and void url params', () => {
   test('defaults are the bigger void world', () => {
     expect(parseWorldParams('?seed=1')).toEqual({ scale: 1.5, voidContrast: 0.08 })
   })

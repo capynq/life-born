@@ -129,7 +129,7 @@ describe('handoff from flat disc to globe', () => {
     expect(flat.err).toBeLessThan(1e-9)
   })
 
-  test('colour agreement: the disc and the globe at the same size differ by a small mean RGB error', () => {
+  test('colour agreement: the disc and the globe at the same size differ by a small mean rgb error', () => {
     const scene = buildFor(planetZoomForRadius(HANDOFF_GLOBE_MIN_PX), -1)
     const focus = scene.actors[0]
     const rig = focus.rig

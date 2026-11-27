@@ -5,21 +5,22 @@ import type { MoonKind } from '../surface/moons'
 import { formatEarthYears, formatOrbit, keplerYears } from './timeScale'
 import { formatSignificant, MINUS } from './describeFormat'
 import type { CardNaming } from './describeKind'
+import { capitalise, lowerFirst } from './sentence'
 
 export const PLANET_CLASS_LABEL: Record<PlanetClass, string> = {
-  lava: 'LAVA WORLD',
-  desert: 'DESERT WORLD',
-  ocean: 'OCEAN WORLD',
-  temperate: 'TEMPERATE WORLD',
-  frozen: 'FROZEN WORLD',
-  'super-earth': 'SUPER-EARTH',
-  'gas-giant': 'GAS GIANT',
-  'ice-giant': 'ICE GIANT',
-  barren: 'BARREN WORLD',
-  greenhouse: 'GREENHOUSE WORLD',
-  'sub-neptune': 'SUB-NEPTUNE',
-  'hot-jupiter': 'HOT JUPITER',
-  'icy-ocean': 'ICY OCEAN WORLD',
+  lava: 'Lava world',
+  desert: 'Desert world',
+  ocean: 'Ocean world',
+  temperate: 'Temperate world',
+  frozen: 'Frozen world',
+  'super-earth': 'Super-Earth',
+  'gas-giant': 'Gas giant',
+  'ice-giant': 'Ice giant',
+  barren: 'Barren world',
+  greenhouse: 'Greenhouse world',
+  'sub-neptune': 'Sub-Neptune',
+  'hot-jupiter': 'Hot Jupiter',
+  'icy-ocean': 'Icy ocean world',
 }
 
 const JUPITER_IN_EARTHS = 318
@@ -34,29 +35,29 @@ const KELVIN_TO_CELSIUS = 273.15
 const NEAR_HOT_EDGE = 0.96
 
 const COLD_CLASS_LABEL: Partial<Record<PlanetClass, string>> = {
-  temperate: 'COLD WORLD · WATER POSSIBLE',
-  ocean: 'COLD OCEAN WORLD · WATER MAYBE ICE',
+  temperate: 'Cold world · water possible',
+  ocean: 'Cold ocean world · water maybe ice',
 }
 
 const IN_ZONE_SHORTFALL: Partial<Record<PlanetClass, string>> = {
-  desert: 'TOO DRY',
-  barren: 'TOO DRY',
-  lava: 'TOO HOT',
-  greenhouse: 'TOO HOT',
-  'gas-giant': 'NO SURFACE',
-  'ice-giant': 'NO SURFACE',
-  'hot-jupiter': 'NO SURFACE',
-  'sub-neptune': 'NO SURFACE',
+  desert: 'too dry',
+  barren: 'too dry',
+  lava: 'too hot',
+  greenhouse: 'too hot',
+  'gas-giant': 'no surface',
+  'ice-giant': 'no surface',
+  'hot-jupiter': 'no surface',
+  'sub-neptune': 'no surface',
 }
 
-const LOCK_SUFFIX: Record<PlanetLock, string> = { free: '', locked: ' · LOCKED', resonant: ' · 3:2 LOCK' }
+const LOCK_SUFFIX: Record<PlanetLock, string> = { free: '', locked: ' · locked', resonant: ' · 3:2 lock' }
 
 /* A small locked world in the zone is not habitable: its air freezes out on the night side. */
 function shortfallOf(st: PlanetState): string {
   if (st.nightFrozen === true && (st.cls === 'temperate' || st.cls === 'ocean')) {
-    return 'AIR FREEZES ON NIGHT SIDE'
+    return 'air freezes on night side'
   }
-  return IN_ZONE_SHORTFALL[st.cls] ?? 'TOO COLD'
+  return IN_ZONE_SHORTFALL[st.cls] ?? 'too cold'
 }
 
 export function planetClassLabel(cls: PlanetClass, tempK: number): string {
@@ -92,18 +93,18 @@ export interface MoonCardLines {
 }
 
 export const MOON_TYPE_LABEL: Record<MoonKind, string> = {
-  barren: 'BARREN MOON',
-  icy: 'ICY MOON',
-  volcanic: 'VOLCANIC MOON',
+  barren: 'Barren moon',
+  icy: 'Icy moon',
+  volcanic: 'Volcanic moon',
 }
 
 export function moonCardLines(moon: MoonSpec, parentName: string, parentYears: number, parentPeriod: number, kind: MoonKind): MoonCardLines {
   return {
     title: moon.name,
-    type: `TYPE ${MOON_TYPE_LABEL[kind]}`,
-    parent: `ORBITS ${parentName}`,
-    size: `RADIUS ${formatSignificant(moon.radiusEarth)} EARTH`,
-    period: `PERIOD ${formatOrbit((moon.period * parentYears) / parentPeriod)}`,
+    type: `Type ${lowerFirst(MOON_TYPE_LABEL[kind])}`,
+    parent: `Orbits ${parentName}`,
+    size: `Radius ${formatSignificant(moon.radiusEarth)} Earth`,
+    period: `Period ${formatOrbit((moon.period * parentYears) / parentPeriod)}`,
   }
 }
 
@@ -114,20 +115,20 @@ function celsiusText(tempK: number): string {
 
 export function massLabel(massEarth: number): string {
   if (massEarth >= JUPITER_LABEL_FROM_EARTHS) {
-    return `MASS ${formatSignificant(massEarth)} EARTH · ${formatSignificant(massEarth / JUPITER_IN_EARTHS)} JUPITER`
+    return `Mass ${formatSignificant(massEarth)} Earth · ${formatSignificant(massEarth / JUPITER_IN_EARTHS)} Jupiter`
   }
-  return `MASS ${formatSignificant(massEarth)} EARTH`
+  return `Mass ${formatSignificant(massEarth)} Earth`
 }
 
 function zoneLabel(st: PlanetState, light?: Pick<StarLight, 'hzInnerAU'>): string {
   if (st.inHabitableZone) {
-    return isHabitable(st) ? 'IN HABITABLE ZONE' : `IN ZONE · ${shortfallOf(st)}`
+    return isHabitable(st) ? 'In habitable zone' : `In zone · ${shortfallOf(st)}`
   }
   const tooHot = light !== undefined ? st.aAU < light.hzInnerAU : st.tempK > LIQUID_WATER_MAX_K
   if (!tooHot) {
-    return 'OUTSIDE HABITABLE ZONE · TOO COLD'
+    return 'Outside habitable zone · too cold'
   }
-  return light !== undefined && st.aAU >= light.hzInnerAU * NEAR_HOT_EDGE ? 'OUTSIDE HABITABLE ZONE · WARMING' : 'OUTSIDE HABITABLE ZONE · TOO HOT'
+  return light !== undefined && st.aAU >= light.hzInnerAU * NEAR_HOT_EDGE ? 'Outside habitable zone · warming' : 'Outside habitable zone · too hot'
 }
 
 export function planetCardLines(
@@ -142,36 +143,36 @@ export function planetCardLines(
     title: p.name,
     cls: `${planetClassLabel(st.cls, st.tempK)}${LOCK_SUFFIX[st.lock ?? 'free']}`,
     mass: massLabel(p.massEarth),
-    radius: `RADIUS ${formatSignificant(p.radiusEarth)} EARTH`,
-    orbit: `ORBIT ${formatSignificant(st.aAU)}× EARTH'S`,
-    year: `YEAR ${formatEarthYears(keplerYears(st.aAU, starGameMass))}`,
-    temp: `TEMP ${Math.round(st.tempK)} K (${celsiusText(st.tempK)} °C)`,
+    radius: `Radius ${formatSignificant(p.radiusEarth)} Earth`,
+    orbit: `Orbit ${formatSignificant(st.aAU)}× Earth's`,
+    year: `Year ${formatEarthYears(keplerYears(st.aAU, starGameMass))}`,
+    temp: `Temp ${Math.round(st.tempK)} K (${celsiusText(st.tempK)} °C)`,
     zone: zoneLabel(st, light),
-    moons: `MOONS ${p.moons.length}`,
-    host: `ORBITS ${hostName}`,
-    ...(impact === undefined ? {} : { impact: impact.toUpperCase() }),
+    moons: `Moons ${p.moons.length}`,
+    host: `Orbits ${hostName}`,
+    ...(impact === undefined ? {} : { impact: capitalise(impact) }),
   }
 }
 
 export function systemSummary(spec: SystemSpec, states: readonly PlanetState[], forming = 0): string {
   const total = spec.planets.length - forming
   if (spec.planets.length === 0) {
-    return 'NO PLANETS'
+    return 'No planets'
   }
-  const pending = forming > 0 ? ` · ${forming} FORMING` : ''
+  const pending = forming > 0 ? ` · ${forming} forming` : ''
   if (total === 0) {
-    return `NO PLANETS YET${pending}`
+    return `No planets yet${pending}`
   }
   const left = states.length
-  const head = left === total ? `PLANETS ${total}` : `PLANETS ${left} LEFT OF ${total}`
+  const head = left === total ? `Planets ${total}` : `Planets ${left} left of ${total}`
   if (left === 0) {
-    return `${head} · ALL LOST${pending}`
+    return `${head} · all lost${pending}`
   }
   const habitable = states.filter((st) => isHabitable(st)).length
   if (habitable > 0) {
-    return `${head} · ${habitable} HABITABLE${pending}`
+    return `${head} · ${habitable} habitable${pending}`
   }
   const inZone = states.filter((st) => st.inHabitableZone).length
-  const tail = inZone === 0 ? 'NONE HABITABLE' : `${inZone} IN THE ZONE, NONE HABITABLE`
+  const tail = inZone === 0 ? 'none habitable' : `${inZone} in the zone, none habitable`
   return `${head} · ${tail}${pending}`
 }

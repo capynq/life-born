@@ -3,6 +3,7 @@ import type { PlanetSpec, PlanetState } from '../systems/types'
 import { isHabitable } from '../systems/habitability'
 import { planetClassLabel } from './describe'
 import { FORMING_PHRASE, LOSS_PHRASE } from './messages'
+import { lowerFirst } from './sentence'
 
 export const STRIP_MAX_SLOTS = 8
 export const STRIP_COLS = 4
@@ -70,7 +71,7 @@ export function habitableMark(state: Pick<PlanetState, 'inHabitableZone' | 'cls'
 
 export function slotTooltip(name: string, state: Pick<PlanetState, 'cls' | 'tempK'>, status: SlotStatus = 'present'): string {
   const note = SLOT_STYLE[status].note
-  const base = `${name} · ${planetClassLabel(state.cls, state.tempK)} · ${Math.round(state.tempK)} K`
+  const base = `${name} · ${lowerFirst(planetClassLabel(state.cls, state.tempK))} · ${Math.round(state.tempK)} K`
   return note === '' ? base : `${base} · ${note}`
 }
 

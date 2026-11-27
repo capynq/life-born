@@ -331,8 +331,8 @@ describe('member tint and card line', () => {
   test('the card shows the outer-halo count in plain words, and nothing when it is unknown', () => {
     const live = { stars: 100, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, galaxySuns: 83.33333333333333, planets: 0, habitable: 0, age: 1000 }
     const id = { name: 'Vorlor', tag: 'LBG-0042' }
-    expect(galaxyCardLines(id, 'STANDARD DISC', live, undefined, undefined, 7).halo).toBe('7 MEMBERS IN THE OUTER HALO')
-    expect(galaxyCardLines(id, 'STANDARD DISC', live, undefined, undefined, 1).halo).toBe('1 MEMBER IN THE OUTER HALO')
-    expect(galaxyCardLines(id, 'STANDARD DISC', live).halo).toBeUndefined()
+    expect(galaxyCardLines(id, 'Standard disc', live, undefined, undefined, 7).halo).toBe('7 members in the outer halo')
+    expect(galaxyCardLines(id, 'Standard disc', live, undefined, undefined, 1).halo).toBe('1 member in the outer halo')
+    expect(galaxyCardLines(id, 'Standard disc', live).halo).toBeUndefined()
   })
 })

@@ -1,7 +1,6 @@
 import { civWord } from '../names/civNames'
 import { CIV_FLAG } from '../features/civs/frame'
 import { LIGHT_FLAG, OPTION, STAGE, TP, TP_COUNT } from '../systems/civ/config'
-import { cardCase } from '../ui/cardCase'
 import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
 import type { CivRelation, CivStep, CivTabView, CivTurnRow } from '../ui/civTab'
 import { endLine, TP_TITLE } from '../ui/civText'
@@ -9,6 +8,7 @@ import { formatYears, formatYearsShort } from '../ui/timeScale'
 import type { CivBook, CivInfo } from './civBook'
 import type { CivChronicle } from './civChronicle'
 import { STAGE_LOOK, STATUS_LOOK, type CivStatus } from './civRoster'
+import { capitalise } from '../ui/sentence'
 import type { OpenAsk } from './civWatch'
 
 /* The Civilisation tab's facts (LB-124 card): which civ a selected world or star belongs to and in what role, and everything the tab draws, from the page's civ book (the frame's civ rows and lights), the roster's state and star history, the turning points heard this session and the open asks. Cohesion and prosperity are the frame's K and P; tension is not shipped, so it has no gauge. */
@@ -81,9 +81,8 @@ const MAX_TURNS = 4
 const MAX_RELATIONS = 4
 const LINKS = 4
 const PERCENT = 100
-const tpTitle = (tp: number): string => cardCase(TP_TITLE[tp] ?? 'A TURNING POINT')
-const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
-const when = (year: number): string => cardCase(formatYearsShort(Math.max(0, year)))
+const tpTitle = (tp: number): string => TP_TITLE[tp] ?? 'A turning point'
+const when = (year: number): string => formatYearsShort(Math.max(0, year))
 
 function lightRow(book: CivBook, test: (r: number) => boolean): number {
   for (let r = 0; r < book.count; r++) {
@@ -137,7 +136,7 @@ function roleLine(d: CivCardDeps, place: CivPlace, info: CivInfo | undefined): s
     case 'home':
       return info?.seatHost === -1 ? 'Their first home; they have no capital world now' : 'Their first home; the capital is elsewhere'
     case 'lost':
-      return info === undefined || info.lostAt < 0 ? 'A world they lost' : `A world they lost ${cardCase(formatYears(Math.max(0, d.worldYear - info.lostAt)))} ago`
+      return info === undefined || info.lostAt < 0 ? 'A world they lost' : `A world they lost ${formatYears(Math.max(0, d.worldYear - info.lostAt))} ago`
     case 'colony':
       return 'One of their colonies'
     case 'capitalStar':
@@ -225,7 +224,7 @@ function relationsOf(d: CivCardDeps, info: CivInfo): CivRelation[] {
   }
   for (const t of d.chronicle.turnsOf(info.id)) {
     if (t.tp === TP.contact && t.other >= 0) {
-      words.set(t.other, capital(ANSWER[TP.contact][t.option] ?? 'met'))
+      words.set(t.other, capitalise(ANSWER[TP.contact][t.option] ?? 'met'))
     }
   }
   const civAt = new Map<number, number>()
@@ -249,7 +248,7 @@ function relationsOf(d: CivCardDeps, info: CivInfo): CivRelation[] {
   for (const [civ, word] of words) {
     const ended = !book.civs.has(civ)
     const hue = d.hueOf(civ, ended)
-    out.push({ civ, name: capital(civWord(d.seed, civ)), hue, emblem: emblemUrl(d.seed, civ, hue), word: ended ? 'Gone' : word })
+    out.push({ civ, name: capitalise(civWord(d.seed, civ)), hue, emblem: emblemUrl(d.seed, civ, hue), word: ended ? 'Gone' : word })
   }
   return out.slice(0, MAX_RELATIONS)
 }
@@ -259,9 +258,9 @@ function endedView(d: CivCardDeps, place: CivPlace): CivTabView {
   const hue = d.hueOf(place.civ, true)
   const lines = [roleLine(d, place, undefined)]
   if (e !== undefined) {
-    lines.push(capital(endLine(e.cause).toLowerCase()), `They lasted ${cardCase(formatYears(Math.max(0, e.ended - e.born)))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
+    lines.push(capitalise(endLine(e.cause).toLowerCase()), `They lasted ${formatYears(Math.max(0, e.ended - e.born))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
   }
-  return { civ: place.civ, name: capital(civWord(d.seed, place.civ)), hue, emblem: emblemUrl(d.seed, place.civ, hue), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
+  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: emblemUrl(d.seed, place.civ, hue), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
 }
 
 export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
@@ -274,14 +273,14 @@ export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
   const look = STATUS_LOOK[status]
   const ice = (info.flags & CIV_FLAG.ice) !== 0 && info.stage <= STAGE.spacefaring
   const stage = STAGE_LOOK[info.stage]
-  const lines = [roleLine(d, place, info), `A civilisation for ${cardCase(formatYears(Math.max(0, d.worldYear - info.born)))}`]
+  const lines = [roleLine(d, place, info), `A civilisation for ${formatYears(Math.max(0, d.worldYear - info.born))}`]
   if (ice) {
     lines.push('They live beneath the ice')
   }
   const ask = d.asks.find((a) => a.civ === info.id)
   return {
     civ: info.id,
-    name: capital(civWord(d.seed, info.id)),
+    name: capitalise(civWord(d.seed, info.id)),
     hue,
     emblem: emblemUrl(d.seed, info.id, hue),
     ended: false,

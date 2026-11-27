@@ -92,7 +92,7 @@ function cameraAt(zoom: number, w = WIDTH, h = HEIGHT): Camera {
   return cam
 }
 
-describe('zoom LOD', () => {
+describe('zoom lod', () => {
   test('the whole world fits at min zoom', () => {
     const cam = new Camera()
     cam.setView(ART_W, ART_H)

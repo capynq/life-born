@@ -33,7 +33,7 @@ describe('galaxy finder rows', () => {
   test('only established galaxies, sorted by star count, the one in view marked', () => {
     const rows = galaxyRows([galaxy(1, 40), galaxy(2, 90, 'ELLIPTICAL'), galaxy(3, 500, 'SPIRAL', false), galaxy(4, 40, 'DISC')], 4)
     expect(rows.map((r) => r.uid)).toEqual([2, 1, 4])
-    expect(rows[0]).toMatchObject({ name: 'Galaxy 2', type: 'ELLIPTICAL', stars: 90, here: false })
+    expect(rows[0]).toMatchObject({ name: 'Galaxy 2', type: 'Elliptical', stars: 90, here: false })
     expect(rows[2].here).toBe(true)
     expect(rows[0].here).toBe(false)
   })

@@ -139,7 +139,7 @@ describe('the stellarSpin feature hooks', () => {
     expect(spinOn(createGameRegion(1, { threads: 0, disable: ['stellarSpin'] }))).toBe(false)
   })
 
-  test('a hole meal feeds an average with time constant FEED_TAU, signed by its angular momentum; a hole merger sums both', () => {
+  test('a hole meal feeds an average with time constant feed_tau, signed by its angular momentum; a hole merger sums both', () => {
     const r = region()
     const holeId = r.addBody({ kind: Kind.BlackHole, x: 0, y: 0, mass: 150 })
     const gasId = r.addBody({ kind: Kind.Dust, x: 1, y: 0, vx: 0, vy: -1, mass: 2.5 })

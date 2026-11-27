@@ -80,7 +80,7 @@ try {
     await page.waitForTimeout(3500)
     const line = await page.evaluate(() => (document.querySelector<HTMLElement>('.hud-focus')?.textContent ?? '').trim())
     const info = await page.evaluate(() => (window as unknown as Win).__lifeborn.paceInfo?.() ?? null)
-    record('years', { yearsPerSecond: info === null ? null : Math.round(info.yearsPerSecond), slowed: (info?.paceScale ?? 1) < 1, focus: /^1 SEC = /.test(line) ? 'time scale' : line === 'PAUSED' ? 'Paused' : 'fact' })
+    record('years', { yearsPerSecond: info === null ? null : Math.round(info.yearsPerSecond), slowed: (info?.paceScale ?? 1) < 1, focus: /^1 sec = /i.test(line) ? 'time scale' : line.toUpperCase() === 'PAUSED' ? 'Paused' : 'fact' })
   }
   await page.keyboard.press('Space')
   await waitPaused(page, true)
@@ -113,7 +113,7 @@ try {
   const firstLines = await cardFirstLines(page)
   record('next-world', {
     selectionKind: await kindOf(page),
-    habitableOrColdLine: firstLines.slice(0, 3).some((line) => line.includes('HABITABLE') || line.includes('COLD WORLD')),
+    habitableOrColdLine: firstLines.slice(0, 3).some((line) => /habitable|cold world/i.test(line)),
     targetCentred: await centredOnTarget(page),
     crumbSegments: await crumbCount(page),
   })

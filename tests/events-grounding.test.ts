@@ -280,17 +280,17 @@ describe('first galaxies in one run', () => {
     expect(toasts.observe(events, 0, () => undefined, { name: 'Velor', more: 2 })).toEqual([{ ...say('firstGalaxies', 'Velor', 2), featured: true }])
   })
 
-  test('a single first galaxy keeps the FIRST GALAXY card, several get FIRST GALAXIES', () => {
-    expect(firstGalaxyBeat(1).title).toBe('FIRST GALAXY')
-    expect(firstGalaxyBeat(4).title).toBe('FIRST GALAXIES')
+  test('a single first galaxy keeps the first galaxy card, several get first galaxies', () => {
+    expect(firstGalaxyBeat(1).title).toBe('First galaxy')
+    expect(firstGalaxyBeat(4).title).toBe('First galaxies')
   })
 
   test('a first card queued behind another starts as soon as that card ends', () => {
     const scheduler = new TitleScheduler()
     scheduler.request(FIRST_WORLD, 0)
     scheduler.request(firstGalaxyBeat(4), 500)
-    expect(scheduler.update(0)?.beat.title).toBe('FIRST HABITABLE WORLD')
-    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe('FIRST HABITABLE WORLD')
-    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe('FIRST GALAXIES')
+    expect(scheduler.update(0)?.beat.title).toBe('First habitable world')
+    expect(scheduler.update(TITLE_TOTAL_MS - 1)?.beat.title).toBe('First habitable world')
+    expect(scheduler.update(TITLE_TOTAL_MS)?.beat.title).toBe('First galaxies')
   })
 })

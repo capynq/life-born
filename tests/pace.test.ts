@@ -229,7 +229,7 @@ describe('SimHost at the world rung', () => {
     expect(settled(resumed)).toBe(expected)
   }, 120_000)
 
-  test('a save keeps only the last COMMAND_LOG_KEEP log entries afterwards', () => {
+  test('a save keeps only the last command_log_keep log entries afterwards', () => {
     const host = hostFrom(base)
     for (let k = 0; k < COMMAND_LOG_KEEP + 76; k++) {
       host.handle({ type: 'command', command: { type: 'probeChoice', option: k } })

@@ -167,7 +167,7 @@ describe('the card for a young star', () => {
     const frame = frameWithStar(id, bits, 0.5)
     const strip = lookupFor(frame).siblingStrip(frame, 0, spec, id, 0, 0)
     expect(strip.statuses?.every((status) => status === 'forming')).toBe(true)
-    expect(strip.notes?.[0]).toMatch(/^forming · about \d+ MYR to go$/)
+    expect(strip.notes?.[0]).toMatch(/^forming · about \d+ Myr to go$/)
     expect(strip.history).not.toContain('Born')
     expect(strip.history).toContain(' by ')
   })
@@ -183,8 +183,8 @@ describe('the card for a young star', () => {
   })
 
   test('the summary names the forming slots instead of counting them as lost', () => {
-    expect(systemSummary(spec, [], spec.planets.length)).toBe(`NO PLANETS YET · ${spec.planets.length} FORMING`)
-    expect(systemSummary(spec, [], 0)).toBe(`PLANETS 0 LEFT OF ${spec.planets.length} · ALL LOST`)
+    expect(systemSummary(spec, [], spec.planets.length)).toBe(`No planets yet · ${spec.planets.length} forming`)
+    expect(systemSummary(spec, [], 0)).toBe(`Planets 0 left of ${spec.planets.length} · all lost`)
   })
 
   test('the history is derived from the rule: giants and rocky worlds by their latest slot', () => {
@@ -194,10 +194,10 @@ describe('the card for a young star', () => {
     const giants = spec.planets.filter((p) => p.composition === 'gasGiant' || p.composition === 'iceGiant')
     if (giants.length > 0) {
       const latest = Math.max(...giants.map((p) => formsAt(SEED, id, p))) * YEARS_PER_GAME_SECOND / 1e6
-      expect(line).toContain(`giants by ${Math.max(1, Math.round(latest))} MYR`)
+      expect(line).toContain(`giants by ${Math.max(1, Math.round(latest))} Myr`)
     }
     expect(systemHistory({ worldSeed: SEED, sysId: id, planets: [], lost: 0 })).toBeUndefined()
-    expect(formingNote(SEED, id, giantFirst, 1e9)).toBe('forming · about 1 MYR to go')
+    expect(formingNote(SEED, id, giantFirst, 1e9)).toBe('forming · about 1 Myr to go')
   })
 
   test('a slot that never formed reads as absent: no strip slot, no count, no lost mention', () => {
@@ -212,7 +212,7 @@ describe('the card for a young star', () => {
     expect(strip.history).not.toContain('lost')
     expect(formedPlanets(spec.planets, word).length).toBe(spec.planets.length - 1)
     expect(visibleSpec(spec, 1 << 1, 0, undefined, word).planets.some((p) => p.index === 1)).toBe(false)
-    expect(systemSummary({ ...spec, planets: spec.planets.filter((p) => p.index !== 1) }, [], 0)).toContain(`PLANETS 0 LEFT OF ${spec.planets.length - 1}`)
+    expect(systemSummary({ ...spec, planets: spec.planets.filter((p) => p.index !== 1) }, [], 0)).toContain(`Planets 0 left of ${spec.planets.length - 1}`)
   })
 })
 

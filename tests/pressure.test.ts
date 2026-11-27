@@ -52,7 +52,7 @@ function addGas(region: Region, rng: Rng, count: number, spread: number, velocit
 }
 
 describe('gas pressure', () => {
-  test('pressure accelerations conserve total momentum to 1e-9 relative, with HII heating on', () => {
+  test('pressure accelerations conserve total momentum to 1e-9 relative, with hii heating on', () => {
     withKnobs([[PRESSURE, { soundSpeed: 2, cell: 8, hiiSoundSpeed: 8, hiiRadius: 3, hiiMaxAge: 1e9 }]], () => {
       const region = new Region(31, { G: 0, dt: GAME_SIM.dt, softening: 4 })
       region.install(pressureFeature)
@@ -119,7 +119,7 @@ describe('gas pressure', () => {
     })
   })
 
-  test('gas on a star with hot HII nodes moves outward; with the HII sound speed at 0 it does not', () => {
+  test('gas on a star with hot hii nodes moves outward; with the hii sound speed at 0 it does not', () => {
     const meanDistance = (hii: number): [number, number] => {
       let start = 0
       let end = 0

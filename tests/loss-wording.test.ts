@@ -53,11 +53,11 @@ describe('lost slot status by cause', () => {
 })
 
 describe('speed readout', () => {
-  test('a paused sim reads PAUSED with no SPEED prefix', () => {
-    expect(speedReadout(0, 0, false)).toBe('PAUSED')
+  test('a paused sim reads paused with no speed prefix', () => {
+    expect(speedReadout(0, 0, false)).toBe('Paused')
   })
 
   test('a running sim keeps the speed line', () => {
-    expect(speedReadout(1, 1, false)).toBe('1 SEC = 2.8 MYR')
+    expect(speedReadout(1, 1, false)).toBe('1 sec = 2.8 Myr')
   })
 })

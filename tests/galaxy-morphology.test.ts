@@ -95,7 +95,7 @@ function shape(stars: readonly Star[], extra: Partial<GalaxySource> = {}): Retur
 }
 
 describe('galaxy type from kinematics', () => {
-  test('a cold, featureless rotating disc reads as DISC, never as arms, over many draws', () => {
+  test('a cold, featureless rotating disc reads as disc, never as arms, over many draws', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const s = shape(disc(seed, 200))
       expect(s.vOverSigma).toBeGreaterThan(1)
@@ -104,7 +104,7 @@ describe('galaxy type from kinematics', () => {
     }
   })
 
-  test('a trailing two-armed pattern reads as SPIRAL in either spin sense', () => {
+  test('a trailing two-armed pattern reads as spiral in either spin sense', () => {
     for (const spin of [1, -1]) {
       const s = shape(disc(3, 400, { amp: 0.45, p: 4 * spin, spin }))
       expect(s.spiral).toBeGreaterThan(0.15)
@@ -118,14 +118,14 @@ describe('galaxy type from kinematics', () => {
     expect(s.morph).toBe('DISC')
   })
 
-  test('an inner bar is measured, and a bar without arms stays a DISC', () => {
+  test('an inner bar is measured, and a bar without arms stays a disc', () => {
     const plain = shape(disc(5, 800, { bar: 0.4 }))
     expect(plain.bar).toBeGreaterThan(0.2)
     expect(plain.morph).toBe('DISC')
     expect(shape(disc(5, 800)).bar).toBeLessThan(0.1)
   })
 
-  test('a bar plus arms is a BARRED SPIRAL', () => {
+  test('a bar plus arms is a barred spiral', () => {
     const k: Kinematics = { vOverSigma: 1.5, oneWay: 0.9, axisRatio: 0.8, bar: 0.3, spiral: 0.2, barNoise: 0.06, spiralNoise: 0.05 }
     expect(classify(k)).toBe('BARRED SPIRAL')
     expect(classify({ ...k, bar: 0.1 })).toBe('SPIRAL')
@@ -142,7 +142,7 @@ describe('galaxy type from kinematics', () => {
     expect(shape(stars).bar).toBe(0)
   })
 
-  test('a hot, non-rotating blob reads as ELLIPTICAL', () => {
+  test('a hot, non-rotating blob reads as elliptical', () => {
     const s = shape(disc(11, 300, { spin: 0, dispersion: 1 }))
     expect(s.vOverSigma).toBeLessThan(0.5)
     expect(s.morph).toBe('ELLIPTICAL')
@@ -210,9 +210,9 @@ describe('galaxy type hysteresis', () => {
   })
 
   test('labels and card glosses read naturally', () => {
-    expect(morphLabel('BARRED SPIRAL', 'GIANT')).toBe('GIANT BARRED SPIRAL')
+    expect(morphLabel('BARRED SPIRAL', 'GIANT')).toBe('Giant barred spiral')
     const live = { stars: 10, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, galaxySuns: 2.5, planets: 0, habitable: 0, age: 1 }
-    expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'GIANT BARRED SPIRAL', live).type).toBe('TYPE GIANT BARRED SPIRAL')
-    expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'STANDARD SPIRAL', live).type).toBe('TYPE STANDARD SPIRAL')
+    expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'Giant barred spiral', live).type).toBe('Type giant barred spiral')
+    expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-0042' }, 'Standard spiral', live).type).toBe('Type standard spiral')
   })
 })

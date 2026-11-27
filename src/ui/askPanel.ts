@@ -19,8 +19,8 @@ export interface AskPanelHandlers {
   keysOff(): boolean
 }
 
-export const LET_THEM_DECIDE = 'LET THEM DECIDE'
-const LET_EFFECT = 'THE CLOCK RUNS ON · THEY CHOOSE AS IF NO ONE WATCHED'
+export const LET_THEM_DECIDE = 'Let them decide'
+const LET_EFFECT = 'The clock runs on · they choose as if no one watched'
 const SHOW_TIP = 'Fly to their home world'
 
 function typing(target: EventTarget | null): boolean {
@@ -132,9 +132,9 @@ export class AskPanel {
   private answerNodes(item: AskItemView): HTMLElement[] {
     if (item.sent !== null) {
       const label = item.sent < 0 ? LET_THEM_DECIDE : item.options.find((o) => o.option === item.sent)?.label ?? ''
-      return [element('div', 'line ask-sent', `SENT · ${label}`)]
+      return [element('div', 'line ask-sent', `Sent · ${label}`)]
     }
-    const rows = item.options.map((o, k) => this.answerButton(k + 1, o.label, o.alone === undefined ? o.effect : `${o.effect} · ALONE ${o.alone}`, () => {
+    const rows = item.options.map((o, k) => this.answerButton(k + 1, o.label, o.alone === undefined ? o.effect : `${o.effect} · alone ${o.alone}`, () => {
       this.handlers.choose(item.key, o.option)
     }))
     rows.push(this.answerButton(item.options.length + 1, LET_THEM_DECIDE, LET_EFFECT, () => {

@@ -5,6 +5,7 @@ import { livingIsB, type PairDisplay } from '../systems/pairDisplay'
 import type { PairStageLabel } from '../systems/binary'
 import { starClassOf } from './starClass'
 import { formatYears, yearsOf } from './timeScale'
+import { lowerFirst } from './sentence'
 import { formatMagnitude, lifeLabel } from './describeFormat'
 import { massLabel } from './describePlanet'
 import { centralHoleSuns, massSunsText, pairSuns, sunsText, sunsWords } from './massScale'
@@ -12,58 +13,58 @@ import { planetLetter, isGiant, kindName, stageOf, QUIET_NEUTRON_FLAG } from './
 import type { CardNaming, CardLines } from './describeKind'
 
 const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
-  commonEnvelope: 'COMMON ENVELOPE',
-  wdStar: 'WHITE DWARF AND STAR',
-  accreting: 'FEEDING A WHITE DWARF',
+  commonEnvelope: 'common envelope',
+  wdStar: 'white dwarf and star',
+  accreting: 'feeding a white dwarf',
 }
 
-export const BINARY_KIND = 'BINARY · TWO STARS'
+export const BINARY_KIND = 'Binary · two stars'
 
 const PROGENITOR_KINDS: ReadonlySet<number> = new Set<number>([Kind.WhiteDwarf, Kind.NeutronStar])
 
 /* A remnant with a known progenitor shows its own mass and the mass its star had, each on the one scale; one without (an old save) shows its own only, never a made-up progenitor. */
 export function solarMassText(kind: number, gameMass: number, progenitor = 0, central = false): string {
   if (central && kind === Kind.BlackHole) {
-    return `${sunsWords(centralHoleSuns(gameMass))} SUN`
+    return `${sunsWords(centralHoleSuns(gameMass))} Sun`
   }
-  const own = `${massSunsText(kind, gameMass)} SUN`
+  const own = `${massSunsText(kind, gameMass)} Sun`
   if (PROGENITOR_KINDS.has(kind) && progenitor > 0) {
-    return `${own} · ${massSunsText(Kind.Star, progenitor)} SUN WHEN A STAR`
+    return `${own} · ${massSunsText(Kind.Star, progenitor)} Sun when a star`
   }
   return own
 }
 
 function massLine(kind: number, mass: number, progenitor: number, central: boolean): string {
   if (SOLAR_MASS_KINDS.has(kind)) {
-    return `MASS ${solarMassText(kind, mass, progenitor, central)}`
+    return `Mass ${solarMassText(kind, mass, progenitor, central)}`
   }
-  return `MASS ${formatMagnitude(mass)}`
+  return `Mass ${formatMagnitude(mass)}`
 }
 
 export function pairMassText(pair: PairDisplay): string {
   const { a, b } = pairSuns(pair)
-  return `${sunsText(a + b)} SUN · A + B`
+  return `${sunsText(a + b)} Sun · A + B`
 }
 
 export function pairCardLine(pair: PairDisplay): string {
   const note = PAIR_STAGE_NOTE[pair.stage]
-  const orbit = pair.regime === 'close' ? 'PLANETS ORBIT BOTH' : 'PLANETS ORBIT A'
+  const orbit = pair.regime === 'close' ? 'Planets orbit both' : 'Planets orbit A'
   const { a, b } = pairSuns(pair)
-  const parts = [`BINARY · A ${sunsText(a)} SUN + B ${sunsText(b)} SUN`]
+  const parts = [`Binary · A ${sunsText(a)} Sun + B ${sunsText(b)} Sun`]
   if (note !== undefined) {
     parts.push(note)
   }
-  parts.push(`${formatMagnitude(pair.a0 * AU_PER_X)}× EARTH'S ORBIT`, orbit)
+  parts.push(`${formatMagnitude(pair.a0 * AU_PER_X)}× Earth's orbit`, orbit)
   return parts.join(' · ')
 }
 
 /* The stage line of a pair, which follows both stars: a dead A beside a living B, or a common envelope the pair is spiralling in through. A pair that has not yet lost a star keeps the single-star stage. */
 export function pairStageText(pair: PairDisplay, giant: boolean): string | undefined {
   if (pair.stage === 'commonEnvelope') {
-    return 'STAGE COMMON ENVELOPE · SPIRALLING IN'
+    return 'Stage common envelope · spiralling in'
   }
   if (pair.stage === 'wdStar' || pair.stage === 'accreting') {
-    return `STAGE A WHITE DWARF, B ${giant ? 'RED GIANT' : 'MAIN SEQUENCE'}`
+    return `Stage A white dwarf, B ${giant ? 'red giant' : 'main sequence'}`
   }
   return undefined
 }
@@ -74,10 +75,10 @@ export function tagLivingStar(lines: Pick<CardLines, 'life' | 'spin'>, pair: Pai
     return
   }
   if (lines.life !== undefined) {
-    lines.life = `${lines.life} · STAR B`
+    lines.life = `${lines.life} · star B`
   }
   if (lines.spin !== undefined) {
-    lines.spin = `${lines.spin} · STAR B`
+    lines.spin = `${lines.spin} · star B`
   }
 }
 
@@ -111,11 +112,11 @@ export interface CardSource {
 /* A remnant's own age counts from its birth as a remnant; the body is older by the years its star lived. */
 function remnantAge(kind: number, flags: number, age: number, progenitor: number): { age: string; stage?: string } {
   if (!PROGENITOR_KINDS.has(kind) || !(progenitor > 0)) {
-    return { age: `AGE ${formatYears(yearsOf(age))}` }
+    return { age: `Age ${formatYears(yearsOf(age))}` }
   }
   return {
-    age: `AGE ${formatYears(yearsOf(age) + starLifetimeYears(progenitor))}`,
-    stage: `STAGE ${kindName(kind, flags)} FOR ${formatYears(yearsOf(age))}`,
+    age: `Age ${formatYears(yearsOf(age) + starLifetimeYears(progenitor))}`,
+    stage: `Stage ${lowerFirst(kindName(kind, flags))} for ${formatYears(yearsOf(age))}`,
   }
 }
 
@@ -124,14 +125,14 @@ export function cardLines(kind: number, mass: number, flags = 0, age = 0, life =
   const remnant = remnantAge(kind, flags, age, source.progenitor ?? 0)
   const lines: CardLines = {
     title: naming === undefined ? kindName(kind, flags) : naming.name,
-    mass: source.pair === undefined ? massLine(kind, mass, source.progenitor ?? 0, source.central === true) : `MASS ${pairMassText(source.pair)}`,
+    mass: source.pair === undefined ? massLine(kind, mass, source.progenitor ?? 0, source.central === true) : `Mass ${pairMassText(source.pair)}`,
     age: remnant.age,
   }
   const stage = stageOf(kind, flags)
   if (remnant.stage !== undefined) {
     lines.stage = remnant.stage
-  } else if (stage !== undefined && stage.toUpperCase() !== kindName(kind, flags)) {
-    lines.stage = `STAGE ${stage.toUpperCase()}`
+  } else if (stage !== undefined && stage !== lowerFirst(kindName(kind, flags))) {
+    lines.stage = `Stage ${stage}`
   }
   if (naming !== undefined) {
     lines.naming = naming
@@ -159,7 +160,7 @@ export function rogueCardLines(massEarth: number | undefined, age: number, origi
     ...lines,
     mass: massEarth === undefined ? undefined : massLabel(massEarth),
     title: rogueTitleOf(origin, rogueIdx),
-    kind: `FROM ${origin} · ${cause.toUpperCase()}`,
+    kind: `From ${origin} · ${cause}`,
     remnant: 'Drifting, frozen',
   }
 }

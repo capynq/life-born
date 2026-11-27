@@ -63,7 +63,7 @@ describe('resume on the page', () => {
     expect(stories.some((story) => story.name === 'Lighthouse' && story.entry.kind === 'giant')).toBe(true)
   })
 
-  test('the URL carries the saved seed', () => {
+  test('the url carries the saved seed', () => {
     expect(withSeed('?speed=2', 77)).toContain('seed=77')
     expect(withSeed('?seed=3&speed=2', 77)).toContain('seed=77')
   })

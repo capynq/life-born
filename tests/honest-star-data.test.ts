@@ -87,11 +87,11 @@ describe('a remnant remembers its progenitor (CARD-1)', () => {
   })
 
   test('the card and the hover name the progenitor, not the remnant; an unknown progenitor shows only the remnant mass', () => {
-    expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 27 }).mass).toBe('MASS 1.4 SUN · 3.7 SUN WHEN A STAR')
-    expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 60 }).mass).toBe('MASS 1.4 SUN · 36 SUN WHEN A STAR')
-    expect(hoverTextOf(Kind.WhiteDwarf, 4.2, 0, 27)).toBe('WHITE DWARF · 1.4 SUN · 3.7 SUN WHEN A STAR')
-    expect(cardLines(Kind.WhiteDwarf, 4.2).mass).toBe('MASS 1.4 SUN')
-    expect(hoverTextOf(Kind.WhiteDwarf, 4.2)).toBe('WHITE DWARF · 1.4 SUN')
+    expect(cardLines(Kind.WhiteDwarf, 4.2, 0, 0, 0, undefined, { progenitor: 27 }).mass).toBe('Mass 1.4 Sun · 3.7 Sun when a star')
+    expect(cardLines(Kind.NeutronStar, 4.2, 0, 0, 0, undefined, { progenitor: 60 }).mass).toBe('Mass 1.4 Sun · 36 Sun when a star')
+    expect(hoverTextOf(Kind.WhiteDwarf, 4.2, 0, 27)).toBe('White dwarf · 1.4 Sun · 3.7 Sun when a star')
+    expect(cardLines(Kind.WhiteDwarf, 4.2).mass).toBe('Mass 1.4 Sun')
+    expect(hoverTextOf(Kind.WhiteDwarf, 4.2)).toBe('White dwarf · 1.4 Sun')
   })
 })
 
@@ -112,11 +112,11 @@ describe('a pair card counts its primary (CARD-2)', () => {
     const alone = cardLines(Kind.Star, 14.4, 0, 100, 0.4)
     expect(together.life).toBe(alone.life)
     expect(together.life).not.toBe(cardLines(Kind.Star, 20, 0, 100, 0.4).life)
-    expect(together.mass).toBe('MASS 1.7 SUN · A + B')
+    expect(together.mass).toBe('Mass 1.7 Sun · A + B')
   })
 })
 
-describe('the TURNS row of a binary counts the living star (LB-87)', () => {
+describe('the turns row of a binary counts the living star (LB-87)', () => {
   const pair = (stage: number, mA: number, mB: number) => pairDisplayOf(1, 9, stage, mA, mB, 1)
 
   test('a white dwarf and a star turn on the star\'s mass, a single body on its own, and a living pair on A', () => {
@@ -176,7 +176,7 @@ describe('the giant flag follows the fuel (CARD-3)', () => {
 
 describe('the rogue card gives its mass in Earth masses (CARD-4)', () => {
   test('it has a unit', () => {
-    expect(rogueCardLines(4.2, 10, 'LB-1', 0, 'ejected').mass).toMatch(/^MASS 4\.2 EARTH/)
+    expect(rogueCardLines(4.2, 10, 'LB-1', 0, 'ejected').mass).toMatch(/^Mass 4\.2 Earth/)
   })
 })
 

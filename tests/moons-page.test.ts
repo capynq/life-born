@@ -87,10 +87,10 @@ describe('moon designation and card', () => {
     }
     const lines = moonCardLines(moon, planet.name, 1, planet.period, 'barren')
     expect(lines.title).toBe(`${planet.name} I`)
-    expect(lines.type).toBe('TYPE BARREN MOON')
-    expect(lines.parent).toBe(`ORBITS ${planet.name}`)
-    expect(lines.size).toMatch(/^RADIUS \d+\.\d{2} EARTH$/)
-    expect(lines.period.startsWith('PERIOD ')).toBe(true)
+    expect(lines.type).toBe('Type barren moon')
+    expect(lines.parent).toBe(`Orbits ${planet.name}`)
+    expect(lines.size).toMatch(/^Radius \d+\.\d{2} Earth$/)
+    expect(lines.period.startsWith('Period ')).toBe(true)
   })
 
   test('the legend lists moons', () => {
@@ -215,7 +215,7 @@ describe('moon drawing and picking', () => {
 })
 
 describe('planet hit zone formula', () => {
-  test('reach is the drawn radius plus 9 CSS px, with a 12 CSS px floor for a mouse and 20 for touch', () => {
+  test('reach is the drawn radius plus 9 css px, with a 12 css px floor for a mouse and 20 for touch', () => {
     expect(planetHitReachPx(0, false) * ART_SCALE).toBe(12)
     expect(planetHitReachPx(1, false) * ART_SCALE).toBe(12)
     expect(planetHitReachPx(4, false) * ART_SCALE).toBe(4 * ART_SCALE + 9)

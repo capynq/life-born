@@ -14,7 +14,7 @@ function roundTrip<T>(value: T): T {
 }
 
 describe('chronicle in the page state', () => {
-  test('the chronicle round-trips through JSON with its samples and timeline', () => {
+  test('the chronicle round-trips through json with its samples and timeline', () => {
     const chronicle = new GalaxyChronicle()
     for (let i = 0; i < 20; i++) {
       chronicle.observe(i * RUN_S, [row(1, { stars: 50 + i, type: i < 10 ? 'IRREGULAR' : 'DISC' })])

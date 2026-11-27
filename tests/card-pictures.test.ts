@@ -4,7 +4,6 @@ import type { SimEvent } from '../src/engine/events'
 import { LIFE_CAUSE } from '../src/systems/life'
 import type { PlanetSpec, PlanetState } from '../src/systems/types'
 import { OPTION, TP } from '../src/systems/civ/config'
-import { cardCase } from '../src/ui/cardCase'
 import { worldPicture, type WorldInput } from '../src/ui/worldFacts'
 
 const PLANET = { name: 'x c', index: 2, composition: 'rocky', massEarth: 1, radiusEarth: 1, wet: true } as unknown as PlanetSpec
@@ -13,21 +12,6 @@ const LIGHT = { hzInnerAU: 0.9, hzOuterAU: 1.6, frostAU: 2.7 }
 function input(state: Partial<PlanetState>, extra: Partial<WorldInput> = {}): WorldInput {
   return { planet: PLANET, state: { aAU: 1, tempK: 288, cls: 'temperate', inHabitableZone: true, ...state }, light: LIGHT, tone: 0.6, epochNow: 0, gameNow: 100, ...extra }
 }
-
-describe('card voice', () => {
-  test('caps data lines read in sentence case; names, numbers, units and proper nouns keep theirs', () => {
-    expect(cardCase('TEMPERATE WORLD · LOCKED')).toBe('Temperate world · locked')
-    expect(cardCase('TEMP 287 K (−16 °C)')).toBe('Temp 287 K (−16 °C)')
-    expect(cardCase("ORBIT 0.88× EARTH'S")).toBe("Orbit 0.88× Earth's")
-    expect(cardCase('SUPERMASSIVE BLACK HOLE · Heart of Oraiven')).toBe('Supermassive black hole · Heart of Oraiven')
-    expect(cardCase('LB-9193 c · OCEAN WORLD · 281 K')).toBe('LB-9193 c · ocean world · 281 K')
-    expect(cardCase('Farus d II')).toBe('Farus d II')
-    expect(cardCase('MOON OF Odelis c I · PRESS (F)')).toBe('Moon of Odelis c I · press (F)')
-    expect(cardCase('FEEDING A WHITE DWARF')).toBe('Feeding a white dwarf')
-    expect(cardCase('STAGE A WHITE DWARF, B RED GIANT')).toBe('Stage A white dwarf, B red giant')
-    expect(cardCase('A civilisation for 1.2 billion years')).toBe('A civilisation for 1.2 billion years')
-  })
-})
 
 describe('world pictures', () => {
   test('a temperate world in the zone lights water and air, and sits inside the green band', () => {

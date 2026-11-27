@@ -19,14 +19,14 @@ function entryFor(seed: number, savedAt: number, options: UniverseOptions = DEFA
 }
 
 describe('save boot offers', () => {
-  test('a bare URL offers the newest save', () => {
+  test('a bare url offers the newest save', () => {
     const older = entryFor(5, 1)
     const newer = entryFor(9, 2)
     expect(saveOffer('', [older, newer], DEFAULTS)).toEqual(newer)
     expect(saveOffer('', [], DEFAULTS)).toBeNull()
   })
 
-  test('a seed URL offers only its own universe', () => {
+  test('a seed url offers only its own universe', () => {
     const two = entryFor(2, 1)
     const seven = entryFor(7, 2)
     const index = [seven, two]
@@ -64,7 +64,7 @@ describe('saves made while the removed switches existed', () => {
   const oldOptions = (extra: Record<string, unknown> = {}): UniverseOptions => ({ ...DEFAULTS, binaries: true, halos: false, smbh: true, bhRule: 'vent', quasar: false, cosmos: true, galaxy: 'classic', ...extra }) as unknown as UniverseOptions
   const oldEntry = (seed: number, options: UniverseOptions, overrides: Partial<SaveIndexEntry> = {}): SaveIndexEntry => ({ ...entryFor(seed, 1, options), rules: 1, ...overrides })
 
-  test('a plain URL offers a pre-flip classic save under its old key', () => {
+  test('a plain url offers a pre-flip classic save under its old key', () => {
     const old = oldEntry(2, oldOptions())
     expect(old.key).toBe('2.ce27414f3')
     expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
@@ -83,7 +83,7 @@ describe('saves made while the removed switches existed', () => {
     expect(saveOffer('?seed=2', [plain, switched], DEFAULTS)).toEqual(plain)
   })
 
-  test('an index entry with only the options that remain is offered to a plain URL', () => {
+  test('an index entry with only the options that remain is offered to a plain url', () => {
     const old = oldEntry(2, DEFAULTS, { rules: undefined })
     expect(saveOffer('?seed=2', [old], DEFAULTS)).toEqual(old)
   })

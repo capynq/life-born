@@ -1,7 +1,7 @@
 import { YEARS_PER_GAME_SECOND } from '../systems/star'
 import { formatYears } from './timeScale'
 
-export const PAUSED_FOCUS = 'PAUSED'
+export const PAUSED_FOCUS = 'Paused'
 
 const MONTHS_PER_YEAR = 12
 const DAYS_PER_YEAR = 365.25
@@ -20,9 +20,9 @@ export function spanOf(years: number): string {
     return formatYears(1)
   }
   if (months >= 1) {
-    return plural(months, 'MONTH', 'MONTHS')
+    return plural(months, 'month', 'months')
   }
-  return plural(Math.max(1, Math.round(years * DAYS_PER_YEAR)), 'DAY', 'DAYS')
+  return plural(Math.max(1, Math.round(years * DAYS_PER_YEAR)), 'day', 'days')
 }
 
 /* `rate` is game-s of the world clock per wall second, as commanded. A selection's fact takes the line; with none it says what one second spans. */
@@ -33,5 +33,5 @@ export function focusLineOf(fact: string | undefined, rate: number, paused: bool
   if (paused || !(rate > 0)) {
     return PAUSED_FOCUS
   }
-  return `1 SEC = ${spanOf(rate * YEARS_PER_GAME_SECOND)}`
+  return `1 sec = ${spanOf(rate * YEARS_PER_GAME_SECOND)}`
 }

@@ -22,18 +22,18 @@ function pair(stage: number, mA: number, mB: number) {
 }
 
 describe('a pair reads each component on its own map, and the total is their sum', () => {
-  test('two stars: the BINARY line, the MASS row and the hover agree', () => {
+  test('two stars: the binary line, the mass row and the hover agree', () => {
     const shown = pair(PAIR_BOTH_STARS, 35, 12)
-    expect(pairCardLine(shown).startsWith('BINARY · A 8.0 SUN + B 1.0 SUN')).toBe(true)
-    expect(pairMassText(shown)).toBe('9.0 SUN · A + B')
-    expect(cardLines(Kind.Star, 47, 0, 0, 0, undefined, { pair: shown }).mass).toBe('MASS 9.0 SUN · A + B')
-    expect(hoverTextOf(Kind.Star, 47, 0, 0, shown)).toBe('STAR · 9.0 SUN · A + B')
+    expect(pairCardLine(shown).startsWith('Binary · A 8.0 Sun + B 1.0 Sun')).toBe(true)
+    expect(pairMassText(shown)).toBe('9.0 Sun · A + B')
+    expect(cardLines(Kind.Star, 47, 0, 0, 0, undefined, { pair: shown }).mass).toBe('Mass 9.0 Sun · A + B')
+    expect(hoverTextOf(Kind.Star, 47, 0, 0, shown)).toBe('Star · 9.0 Sun · A + B')
   })
 
   test('a white dwarf and a star: A reads by the dwarf map', () => {
     const shown = pair(PAIR_WD_STAR, 4.2, 12)
-    expect(pairCardLine(shown).startsWith('BINARY · A 1.4 SUN + B 1.0 SUN')).toBe(true)
-    expect(pairMassText(shown)).toBe('2.4 SUN · A + B')
+    expect(pairCardLine(shown).startsWith('Binary · A 1.4 Sun + B 1.0 Sun')).toBe(true)
+    expect(pairMassText(shown)).toBe('2.4 Sun · A + B')
   })
 })
 
@@ -65,38 +65,38 @@ describe('a galaxy reads at galaxy scale: each light counts for 100 million star
   test('the card phrase is in words', () => {
     const live = (galaxySuns: number) => ({ stars: 3, whiteDwarfs: 0, neutronStars: 0, blackHoles: 0, galaxySuns, planets: 0, habitable: 0, age: 0 })
     const rows: [number, string][] = [
-      [7e9, 'STELLAR MASS ABOUT 7 BILLION SUNS'],
-      [7.24e9, 'STELLAR MASS ABOUT 7.2 BILLION SUNS'],
-      [1e8, 'STELLAR MASS ABOUT 100 MILLION SUNS'],
-      [4.2e11, 'STELLAR MASS ABOUT 420 BILLION SUNS'],
-      [999.6e9, 'STELLAR MASS ABOUT 1 TRILLION SUNS'],
-      [2.5e12, 'STELLAR MASS ABOUT 2.5 TRILLION SUNS'],
-      [5e5, 'STELLAR MASS ABOUT 500,000 SUNS'],
+      [7e9, 'Stellar mass about 7 billion Suns'],
+      [7.24e9, 'Stellar mass about 7.2 billion Suns'],
+      [1e8, 'Stellar mass about 100 million Suns'],
+      [4.2e11, 'Stellar mass about 420 billion Suns'],
+      [999.6e9, 'Stellar mass about 1 trillion Suns'],
+      [2.5e12, 'Stellar mass about 2.5 trillion Suns'],
+      [5e5, 'Stellar mass about 500,000 Suns'],
     ]
     for (const [suns, text] of rows) {
-      expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-1' }, 'STANDARD DISC', live(suns)).mass).toBe(text)
+      expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-1' }, 'Standard disc', live(suns)).mass).toBe(text)
     }
   })
 
   test('the hole line pulls like a share of its stars, from the sim ratio, and keeps the feeding-limit note', () => {
     const live = { stars: 3, whiteDwarfs: 0, neutronStars: 0, blackHoles: 1, galaxySuns: 1e9, planets: 0, habitable: 0, age: 0 }
-    expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-1' }, 'STANDARD DISC', live, undefined, { mass: 150, stellarMass: 1500, full: true }).hole).toBe('BLACK HOLE PULLS LIKE 10% OF ITS STARS · AT ITS FEEDING LIMIT')
+    expect(galaxyCardLines({ name: 'Vorlor', tag: 'LBG-1' }, 'Standard disc', live, undefined, { mass: 150, stellarMass: 1500, full: true }).hole).toBe('Black hole pulls like 10% of its stars · at its feeding limit')
   })
 })
 
 describe('a central hole reads in millions of suns at every reader', () => {
   test('the card and the hover take the central flag', () => {
-    expect(cardLines(Kind.BlackHole, 150, 0, 0, 0, undefined, { central: true }).mass).toBe('MASS 4 MILLION SUN')
-    expect(cardLines(Kind.BlackHole, 1000, 0, 0, 0, undefined, { central: true }).mass).toBe('MASS 27 MILLION SUN')
-    expect(cardLines(Kind.BlackHole, 150).mass).toBe('MASS 52 SUN')
-    expect(hoverTextOf(Kind.BlackHole, 150, 0, 0, null, true)).toBe('BLACK HOLE · 4 MILLION SUN')
-    expect(hoverTextOf(Kind.BlackHole, 150)).toBe('BLACK HOLE · 52 SUN')
+    expect(cardLines(Kind.BlackHole, 150, 0, 0, 0, undefined, { central: true }).mass).toBe('Mass 4 million Sun')
+    expect(cardLines(Kind.BlackHole, 1000, 0, 0, 0, undefined, { central: true }).mass).toBe('Mass 27 million Sun')
+    expect(cardLines(Kind.BlackHole, 150).mass).toBe('Mass 52 Sun')
+    expect(hoverTextOf(Kind.BlackHole, 150, 0, 0, null, true)).toBe('Black hole · 4 million Sun')
+    expect(hoverTextOf(Kind.BlackHole, 150)).toBe('Black hole · 52 Sun')
   })
 })
 
 describe('the star class', () => {
   test('a hot star at the supernova threshold, which reads 8 suns, is a blue giant; just under it is not', () => {
-    expect(starClassOf(STELLAR.wdMax)).toBe('BLUE GIANT')
-    expect(starClassOf(STELLAR.wdMax - 0.5)).toBe('BLUE-WHITE STAR')
+    expect(starClassOf(STELLAR.wdMax)).toBe('Blue giant')
+    expect(starClassOf(STELLAR.wdMax - 0.5)).toBe('Blue-white star')
   })
 })

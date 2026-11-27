@@ -49,15 +49,15 @@ describe('planetCardLines', () => {
     const lines = planetCardLines(p, st, HOST, starLight(12))
     expect(lines).toEqual({
       title: 'Terra',
-      cls: 'COLD WORLD · WATER POSSIBLE',
-      mass: 'MASS 1 EARTH',
-      radius: 'RADIUS 1 EARTH',
-      orbit: "ORBIT 1.4× EARTH'S",
-      year: 'YEAR 1.6 EARTH YEARS',
-      temp: 'TEMP 239 K (−34 °C)',
-      zone: 'IN HABITABLE ZONE',
-      moons: 'MOONS 0',
-      host: 'ORBITS Hearth',
+      cls: 'Cold world · water possible',
+      mass: 'Mass 1 Earth',
+      radius: 'Radius 1 Earth',
+      orbit: "Orbit 1.4× Earth's",
+      year: 'Year 1.6 Earth years',
+      temp: 'Temp 239 K (−34 °C)',
+      zone: 'In habitable zone',
+      moons: 'Moons 0',
+      host: 'Orbits Hearth',
     })
   })
 
@@ -67,18 +67,18 @@ describe('planetCardLines', () => {
     expect(st.cls).toBe('lava')
     expect(st.inHabitableZone).toBe(false)
     const lines = planetCardLines(p, st, HOST, starLight(12))
-    expect(lines.cls).toBe('LAVA WORLD · LOCKED')
-    expect(lines.zone).toBe('OUTSIDE HABITABLE ZONE · TOO HOT')
-    expect(lines.orbit).toBe("ORBIT 0.054× EARTH'S")
-    expect(lines.year).toBe('YEAR 0.013 EARTH YEARS')
-    expect(planetCardLines(p, st, HOST).zone).toBe('OUTSIDE HABITABLE ZONE · TOO HOT')
+    expect(lines.cls).toBe('Lava world · locked')
+    expect(lines.zone).toBe('Outside habitable zone · too hot')
+    expect(lines.orbit).toBe("Orbit 0.054× Earth's")
+    expect(lines.year).toBe('Year 0.013 Earth years')
+    expect(planetCardLines(p, st, HOST).zone).toBe('Outside habitable zone · too hot')
   })
 
   test('a world just inside the hot edge of the zone reads as warming, not too hot', () => {
     const p = planet({ name: 'Edge', wet: true })
     const light = { hzInnerAU: 1 }
-    expect(planetCardLines(p, state('temperate', false, 0.97, 286), HOST, light).zone).toBe('OUTSIDE HABITABLE ZONE · WARMING')
-    expect(planetCardLines(p, state('desert', false, 0.9, 300), HOST, light).zone).toBe('OUTSIDE HABITABLE ZONE · TOO HOT')
+    expect(planetCardLines(p, state('temperate', false, 0.97, 286), HOST, light).zone).toBe('Outside habitable zone · warming')
+    expect(planetCardLines(p, state('desert', false, 0.9, 300), HOST, light).zone).toBe('Outside habitable zone · too hot')
   })
 
   test('a gas giant beyond the habitable zone at mass 30 shows Jupiter masses and moons', () => {
@@ -95,38 +95,38 @@ describe('planetCardLines', () => {
     const st = planetState(p, 30)
     expect(st.cls).toBe('gas-giant')
     const lines = planetCardLines(p, st, HOST, starLight(30), 30)
-    expect(lines.cls).toBe('GAS GIANT')
-    expect(lines.mass).toBe('MASS 318 EARTH · 1 JUPITER')
-    expect(lines.radius).toBe('RADIUS 11 EARTH')
-    expect(lines.orbit).toBe("ORBIT 8.1× EARTH'S")
-    expect(lines.year).toBe('YEAR 15 EARTH YEARS')
-    expect(lines.zone).toBe('OUTSIDE HABITABLE ZONE · TOO COLD')
-    expect(lines.moons).toBe('MOONS 1')
-    expect(lines.host).toBe('ORBITS Hearth')
+    expect(lines.cls).toBe('Gas giant')
+    expect(lines.mass).toBe('Mass 318 Earth · 1 Jupiter')
+    expect(lines.radius).toBe('Radius 11 Earth')
+    expect(lines.orbit).toBe("Orbit 8.1× Earth's")
+    expect(lines.year).toBe('Year 15 Earth years')
+    expect(lines.zone).toBe('Outside habitable zone · too cold')
+    expect(lines.moons).toBe('Moons 1')
+    expect(lines.host).toBe('Orbits Hearth')
   })
 
   test('the class label covers every planet class', () => {
     expect(PLANET_CLASS_LABEL).toEqual({
-      lava: 'LAVA WORLD',
-      desert: 'DESERT WORLD',
-      ocean: 'OCEAN WORLD',
-      temperate: 'TEMPERATE WORLD',
-      frozen: 'FROZEN WORLD',
-      'super-earth': 'SUPER-EARTH',
-      'gas-giant': 'GAS GIANT',
-      'ice-giant': 'ICE GIANT',
-      barren: 'BARREN WORLD',
-      greenhouse: 'GREENHOUSE WORLD',
-      'sub-neptune': 'SUB-NEPTUNE',
-      'hot-jupiter': 'HOT JUPITER',
-      'icy-ocean': 'ICY OCEAN WORLD',
+      lava: 'Lava world',
+      desert: 'Desert world',
+      ocean: 'Ocean world',
+      temperate: 'Temperate world',
+      frozen: 'Frozen world',
+      'super-earth': 'Super-Earth',
+      'gas-giant': 'Gas giant',
+      'ice-giant': 'Ice giant',
+      barren: 'Barren world',
+      greenhouse: 'Greenhouse world',
+      'sub-neptune': 'Sub-Neptune',
+      'hot-jupiter': 'Hot Jupiter',
+      'icy-ocean': 'Icy ocean world',
     })
   })
 })
 
 describe('systemSummary', () => {
   test('no planets', () => {
-    expect(systemSummary(system([]), [])).toBe('NO PLANETS')
+    expect(systemSummary(system([]), [])).toBe('No planets')
   })
 
   test('counts habitable ocean and temperate worlds in the zone', () => {
@@ -138,19 +138,19 @@ describe('systemSummary', () => {
       state('frozen', false),
       state('super-earth', false),
     ]
-    expect(systemSummary(system(planets), states)).toBe('PLANETS 5 · 1 HABITABLE')
+    expect(systemSummary(system(planets), states)).toBe('Planets 5 · 1 habitable')
   })
 
   test('an ocean world in the zone is habitable; a desert in the zone is not', () => {
     const planets = [planet({ name: 'a' }), planet({ name: 'b' })]
-    expect(systemSummary(system(planets), [state('ocean', true), state('desert', true)])).toBe('PLANETS 2 · 1 HABITABLE')
-    expect(systemSummary(system(planets), [state('ocean', false), state('temperate', false)])).toBe('PLANETS 2 · NONE HABITABLE')
+    expect(systemSummary(system(planets), [state('ocean', true), state('desert', true)])).toBe('Planets 2 · 1 habitable')
+    expect(systemSummary(system(planets), [state('ocean', false), state('temperate', false)])).toBe('Planets 2 · none habitable')
   })
 
   test('planets but none habitable', () => {
     const planets = [planet({ name: 'a' }), planet({ name: 'b' }), planet({ name: 'c' })]
     const states = [state('frozen', false), state('lava', false), state('gas-giant', false)]
-    expect(systemSummary(system(planets), states)).toBe('PLANETS 3 · NONE HABITABLE')
+    expect(systemSummary(system(planets), states)).toBe('Planets 3 · none habitable')
   })
 
   test('an in-zone frozen world is not habitable and its zone line names the shortfall', () => {
@@ -158,7 +158,7 @@ describe('systemSummary', () => {
     const st = planetState(p, 12)
     expect(st.inHabitableZone).toBe(true)
     expect(st.cls).toBe('frozen')
-    expect(planetCardLines(p, st, HOST, starLight(12)).zone).toBe('IN ZONE · TOO COLD')
+    expect(planetCardLines(p, st, HOST, starLight(12)).zone).toBe('In zone · too cold')
   })
 })
 

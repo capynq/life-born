@@ -109,14 +109,14 @@ describe('galaxy scale and central holes', () => {
   test('big counts in words', () => {
     const rows: [number, string][] = [
       [999_999, '999,999'],
-      [1e6, '1 MILLION'],
-      [4e6, '4 MILLION'],
-      [26_666_667, '27 MILLION'],
-      [1e9, '1 BILLION'],
-      [7.24e9, '7.2 BILLION'],
-      [999.6e6, '1 BILLION'],
-      [4.2e11, '420 BILLION'],
-      [1.2e12, '1.2 TRILLION'],
+      [1e6, '1 million'],
+      [4e6, '4 million'],
+      [26_666_667, '27 million'],
+      [1e9, '1 billion'],
+      [7.24e9, '7.2 billion'],
+      [999.6e6, '1 billion'],
+      [4.2e11, '420 billion'],
+      [1.2e12, '1.2 trillion'],
     ]
     for (const [suns, words] of rows) {
       expect(sunsWords(suns)).toBe(words)

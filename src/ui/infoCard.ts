@@ -11,7 +11,6 @@ import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, PLANET_OPTIONAL_ROWS,
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
 import { CardMore } from './cardMore'
-import { cardCase } from './cardCase'
 import type { CardIcon } from './cardIcons'
 import type { CardPlace } from './cardFrame'
 import type { CardTab } from './cardTabs'
@@ -48,7 +47,7 @@ type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
   node.hidden = text === undefined
-  setText(node, cardCase(text ?? ''))
+  setText(node, text ?? '')
 }
 
 export class InfoCard {
@@ -135,7 +134,7 @@ export class InfoCard {
     this.showMore(false)
     this.setStatus(false, true)
     this.dom.status.hidden = false
-    setText(this.dom.status, cardCase(ending))
+    setText(this.dom.status, ending)
     this.dom.byButton.hidden = by === null
     setText(this.dom.byButton, by === null ? '' : `Follow ${by.name}`)
   }
@@ -189,7 +188,7 @@ export class InfoCard {
       this.title.showNaming(lines.title, lines.naming)
       setOptionalLine(this.dom.kind, lines.kind)
       setOptionalLine(this.dom.mass, lines.mass)
-      setText(this.dom.age, cardCase(lines.age))
+      setText(this.dom.age, lines.age)
       setOptionalLine(this.dom.stage, lines.stage)
       setOptionalLine(this.dom.life, this.ended ? undefined : lines.life)
       setOptionalLine(this.dom.feed, lines.feed)
@@ -216,7 +215,7 @@ export class InfoCard {
     setText(this.dom.backLink, `↑ ${backLabel}`)
     const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host, lines.impact ?? '', lines.life ?? '', lines.lifeStep ?? '', lines.lifeSpan ?? '']
     this.dom.planetRows.forEach((node, k) => {
-      setText(node, cardCase(values[k]))
+      setText(node, values[k])
     })
     for (const k of PLANET_OPTIONAL_ROWS) {
       this.dom.planetRows[k].hidden = values[k] === ''
@@ -234,7 +233,7 @@ export class InfoCard {
     setText(this.dom.backLink, `↑ ${parentLabel}`)
     const values = [lines.type, lines.parent, lines.size, lines.period]
     this.dom.moonRows.forEach((node, k) => {
-      setText(node, cardCase(values[k]))
+      setText(node, values[k])
     })
     this.setSiblings(system)
     this.showMore(true)

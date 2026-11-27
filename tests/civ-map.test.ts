@@ -590,9 +590,9 @@ describe('civ layer', () => {
 
 describe('hud tally', () => {
   test('reads as a count with a hover of starfaring, settled and ended', () => {
-    expect(civLine(3)).toBe('CIVILISATIONS 3')
-    expect(civTipText(1, 1, 0)).toBe('1 STARFARING · 1 LIGHT SETTLED · 0 ENDED')
-    expect(civTipText(2, 40, 1)).toBe('2 STARFARING · 40 LIGHTS SETTLED · 1 ENDED')
+    expect(civLine(3)).toBe('Civilisations 3')
+    expect(civTipText(1, 1, 0)).toBe('1 starfaring · 1 light settled · 0 ended')
+    expect(civTipText(2, 40, 1)).toBe('2 starfaring · 40 lights settled · 1 ended')
   })
 })
 

@@ -3,13 +3,13 @@ import { CONTROL_GROUPS } from './helpData'
 export const HELP_GROUPS_KEY = 'lifeborn.helpGroups'
 
 export const HELP_GROUP_TITLES = {
-  move: 'MOVING AROUND',
-  select: 'SELECTING & FOLLOWING',
-  time: 'TIME',
-  planets: 'ZOOMING IN & PLANETS',
-  view: 'VIEW & INTERFACE',
-  cosmos: 'COSMOS',
-  legend: 'LEGEND',
+  move: 'Moving around',
+  select: 'Selecting & following',
+  time: 'Time',
+  planets: 'Zooming in & planets',
+  view: 'View & interface',
+  cosmos: 'Cosmos',
+  legend: 'Legend',
 } as const
 
 export type HelpGroupId = keyof typeof HELP_GROUP_TITLES

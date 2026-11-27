@@ -29,7 +29,7 @@ function starCollisionsAt(oldHitFactor: number, ages: number, gapScale: number):
   }
 }
 
-test('a tuned oldHitFactor above 1 (scripts/tune OLD_HIT) widens star contact past starHitScale, and the broadphase prefilter keeps those pairs', () => {
+test('a tuned oldHitFactor above 1 (scripts/tune old_hit) widens star contact past starHitScale, and the broadphase prefilter keeps those pairs', () => {
   expect(starCollisionsAt(2, 200, 0.045)).toBe(1)
 })
 

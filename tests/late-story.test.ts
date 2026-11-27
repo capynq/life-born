@@ -19,7 +19,7 @@ function run(points: [number, number][]): { rank: number; changes: { t: number; 
 }
 
 describe('late eras', () => {
-  test('a rising birth rate never enters PEAK, however long it keeps rising', () => {
+  test('a rising birth rate never enters peak, however long it keeps rising', () => {
     const points: [number, number][] = []
     for (let k = 0; k < 400; k++) {
       points.push([k * 10, 1 + k * 0.05])
@@ -27,7 +27,7 @@ describe('late eras', () => {
     expect(run(points).rank).toBe(0)
   })
 
-  test('PEAK waits for the curve to flatten at 85% of its peak for the hold', () => {
+  test('Peak waits for the curve to flatten at 85% of its peak for the hold', () => {
     const points: [number, number][] = [[0, 1], [100, 2], [200, 3]]
     for (let t = 300; t <= 300 + PEAK_HOLD_S + 60; t += 10) {
       points.push([t, 3])
@@ -36,7 +36,7 @@ describe('late eras', () => {
     expect(result.changes[0]).toEqual({ t: 200 + PEAK_HOLD_S, rank: LATE_RANK.peak })
   })
 
-  test('WANING needs the rate below half the peak for the full hold, and a recovery resets it', () => {
+  test('Waning needs the rate below half the peak for the full hold, and a recovery resets it', () => {
     const base = 1000
     const points: [number, number][] = [[0, 10], [base, 10]]
     for (let t = base + 10; t < base + WANING_HOLD_S - 10; t += 10) {
@@ -51,7 +51,7 @@ describe('late eras', () => {
     expect(result.changes.find((c) => c.rank === LATE_RANK.waning)?.t).toBeGreaterThanOrEqual(base + 2 * WANING_HOLD_S - 10)
   })
 
-  test('THE LONG DIM needs the rate below a tenth of the peak for ten sim-minutes', () => {
+  test('The long dim needs the rate below a tenth of the peak for ten sim-minutes', () => {
     const points: [number, number][] = [[0, 10], [100, 10]]
     for (let t = 110; t <= 100 + DIM_HOLD_S + 60; t += 10) {
       points.push([t, 0.5])
@@ -69,10 +69,10 @@ describe('late eras', () => {
     expect(result.rank).toBe(LATE_RANK.dim)
   })
 
-  test('the late names sit after WORLDS, and the base rank stays monotone', () => {
-    expect(ERA_NAMES[LATE_RANK.peak]).toBe('ERA · PEAK STAR BIRTH')
-    expect(ERA_NAMES[LATE_RANK.waning]).toBe('ERA · STAR BIRTH WANING')
-    expect(ERA_NAMES[LATE_RANK.dim]).toBe('ERA · THE LONG DIM')
+  test('the late names sit after worlds, and the base rank stays monotone', () => {
+    expect(ERA_NAMES[LATE_RANK.peak]).toBe('Era · peak star birth')
+    expect(ERA_NAMES[LATE_RANK.waning]).toBe('Era · star birth waning')
+    expect(ERA_NAMES[LATE_RANK.dim]).toBe('Era · the long dim')
     expect(eraRank({ starCount: 1, galaxyCount: 0, habitableCount: 1 })).toBe(3)
     expect(SIM_MINUTE_S).toBe(60)
   })

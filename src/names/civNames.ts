@@ -20,9 +20,9 @@ export function civName(seed: number, civ: number): string {
   return `Civ ${civ}`
 }
 
-/* "THE KELANI", the form the cards, the panel and the HUD use. */
+/* "The Kelani", the form the cards, the panel and the HUD use. */
 export function civTitle(seed: number, civ: number): string {
-  return `THE ${civName(seed, civ).toUpperCase()}`
+  return `The ${civName(seed, civ)}`
 }
 
 /* "the Kelani", the form a sentence uses. */

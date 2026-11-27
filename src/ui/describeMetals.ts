@@ -4,9 +4,10 @@ import { HOT_CLEAR_X } from '../systems/variety'
 import { fehOf, knownZ, metalTier } from '../systems/metallicity'
 import type { PlanetSpec } from '../systems/types'
 import { MINUS } from './describeFormat'
+import { capitalise } from './sentence'
 
 const TRACE_Z = 0.001
-export const METALS_HEADING = 'METALS × SUN'
+export const METALS_HEADING = 'Metals × Sun'
 
 /* The four radial bins of the galaxy strip, in the player's words. */
 export const ZONE_NAMES: readonly string[] = ['core', 'inner', 'outer', 'outskirts']
@@ -33,8 +34,8 @@ export function metalsLine(z: number, atBirth = false): string | undefined {
   if (!knownZ(z)) {
     return undefined
   }
-  const tail = atBirth ? ' · AT BIRTH' : ''
-  return z < TRACE_Z ? `METALS NEARLY NONE${tail}` : `METALS ${formatZ(z)}× SUN${tail}`
+  const tail = atBirth ? ' · at birth' : ''
+  return z < TRACE_Z ? `Metals nearly none${tail}` : `Metals ${formatZ(z)}× Sun${tail}`
 }
 
 /* The galaxy-wide median of the four zone medians, each weighted by the stars of its zone. */
@@ -131,7 +132,7 @@ export function barrenLine(z: number, planets: readonly (Pick<PlanetSpec, 'index
     parts.push(`${neverPhrase(left, pool)} · ${cause}`)
   }
   const line = parts.join(' · ')
-  return `${line.charAt(0).toUpperCase()}${line.slice(1)}`
+  return capitalise(line)
 }
 
 function neverPhrase(never: readonly Pick<PlanetSpec, 'index' | 'composition'>[], pool: readonly Pick<PlanetSpec, 'index' | 'composition'>[]): string {

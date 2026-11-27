@@ -39,14 +39,14 @@ afterEach(() => {
 describe('a save of the legacy universe is not resumed', () => {
   const legacy = entry(2, '2.e27414f3', 5, { ...DEFAULTS, cosmos: false })
 
-  test('a seed URL that finds it starts that seed fresh in the expanding box, with a short notice', async () => {
+  test('a seed url that finds it starts that seed fresh in the expanding box, with a short notice', async () => {
     const { plan, env } = await bootWith('?seed=2', [legacy])
     expect(plan.kind).toBe('fresh')
     expect(plan.kind === 'fresh' && plan.seed).toBe(2)
     expect(env.notice).toBe(LEGACY_UNIVERSE_NOTICE)
   })
 
-  test('a bare URL whose newest save is the legacy one starts fresh with the notice and never resumes it', async () => {
+  test('a bare url whose newest save is the legacy one starts fresh with the notice and never resumes it', async () => {
     const { plan, env } = await bootWith('', [legacy])
     expect(plan.kind).toBe('fresh')
     expect(env.notice).toBe(LEGACY_UNIVERSE_NOTICE)

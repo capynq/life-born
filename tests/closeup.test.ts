@@ -104,7 +104,7 @@ describe('size law', () => {
 })
 
 describe('close-up framing', () => {
-  test('the wheel cap goes past the Enter frame, to the deep end size at the same share, never past DEEP_MAX_PX (LB-122)', () => {
+  test('the wheel cap goes past the Enter frame, to the deep end size at the same share, never past deep_max_px (LB-122)', () => {
     const artW = 427
     const artH = 240
     for (const radiusEarth of [0.5, 1, 3, 10]) {

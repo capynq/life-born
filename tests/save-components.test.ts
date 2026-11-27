@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { RULES_VERSION } from '../src/save/format'
 import { SimHost, type SimHostOptions } from '../src/worker/simHost'
 
-const CHANGE_MESSAGE = 'Component names, body columns or feature state keys changed: bump RULES_VERSION in src/save/format.ts, add a migration if records need one, then update this pin. New body columns must be optional in Bodies.importState with a default.'
+const CHANGE_MESSAGE = 'Component names, body columns or feature state keys changed: bump rules_version in src/save/format.ts, add a migration if records need one, then update this pin. New body columns must be optional in Bodies.importState with a default.'
 
 const PINNED_RULES_VERSION = 13
 const BODY_COLUMNS = ['age', 'ax', 'ay', 'evalKind', 'evalMass', 'flags', 'heldX', 'heldY', 'id', 'kickVx', 'kickVy', 'kind', 'lastStep', 'mass', 'metal', 'nextStep', 'progenitor', 'radius', 'rot', 'rotAge', 'rung', 'seed', 'spin', 'tilt', 'touched', 'vx', 'vy', 'water', 'x', 'y']
@@ -26,7 +26,7 @@ function pinnedLists(options: Partial<SimHostOptions>): { components: string[]; 
 }
 
 describe('the saved component names and body columns', () => {
-  test('RULES_VERSION matches the pinned rules version', () => {
+  test('Rules_version matches the pinned rules version', () => {
     expect(RULES_VERSION).toBe(PINNED_RULES_VERSION)
   })
 

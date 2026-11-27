@@ -45,12 +45,12 @@ const frameAt = (mass: number): StarFrame => ({
 })
 
 const cardSaysHabitable = (p: PlanetSpec, mass: number): boolean =>
-  planetCardLines(p, planetState(p, mass), 'Tevyn', starLight(mass), mass).zone === 'IN HABITABLE ZONE'
+  planetCardLines(p, planetState(p, mass), 'Tevyn', starLight(mass), mass).zone === 'In habitable zone'
 
 describe('one habitability definition', () => {
   test('the card puts Tevyn d outside the zone at the host mass of the report', () => {
     const lines = planetCardLines(tevyn.planets[0], planetState(tevyn.planets[0], 17.5), 'Tevyn', starLight(17.5), 17.5)
-    expect(lines.zone).toBe('OUTSIDE HABITABLE ZONE · TOO HOT')
+    expect(lines.zone).toBe('Outside habitable zone · too hot')
     expect(lines.temp).toContain('302')
   })
 
@@ -99,7 +99,7 @@ describe('one habitability definition around a close pair', () => {
     belts: [],
   }
   const cardInZone = (p: PlanetSpec, light: ReturnType<typeof starLight>, state: ReturnType<typeof planetState>): boolean =>
-    planetCardLines(p, state, 'Duo', light, pair.lightMass).zone === 'IN HABITABLE ZONE'
+    planetCardLines(p, state, 'Duo', light, pair.lightMass).zone === 'In habitable zone'
 
   test('ring, card and close-up globe agree on every world of a binary host', () => {
     const light = habitabilityLight(mA, pair)

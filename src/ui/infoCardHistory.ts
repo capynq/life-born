@@ -1,6 +1,5 @@
 import { type GalaxyHistory, sparkColumns, SPARK_H, SPARK_W } from './describe'
 import { element } from './dom'
-import { cardCase } from './cardCase'
 import type { CardDom } from './infoCardDom'
 
 const SPARK_COLOR = '#9fe0e6'
@@ -22,6 +21,6 @@ export function paintHistory(dom: Pick<CardDom, 'historyBox' | 'historyMore' | '
   dom.historyRows.forEach((node, k) => {
     const row = history.rows[k]
     node.hidden = row === undefined
-    node.replaceChildren(...(row === undefined ? [] : [element('span', 'card-history-time', row.time), ` ${cardCase(row.text)}`]))
+    node.replaceChildren(...(row === undefined ? [] : [element('span', 'card-history-time', row.time), ` ${row.text}`]))
   })
 }
