@@ -1,5 +1,6 @@
 import type { PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
+import { SMALL_ART } from './artUnit'
 import { iconButton, element } from './dom'
 import { attachElementTip, type TipLayer } from './tooltip'
 import { PlanetPortrait, type Vec2 } from './portrait'
@@ -67,8 +68,8 @@ export class SavedList {
   private art(key: string): Art {
     let art = this.arts.get(key)
     if (art === undefined) {
-      const star = new StarPortrait()
-      const planet = new PlanetPortrait()
+      const star = new StarPortrait(SMALL_ART)
+      const planet = new PlanetPortrait(SMALL_ART)
       art = { star, planet }
       this.arts.set(key, art)
     }

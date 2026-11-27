@@ -1,4 +1,4 @@
-import { artBox, SPRITE_ART } from './cardUnit'
+import { artBox, SPRITE_ART } from './artUnit'
 import { element } from './dom'
 import { attachElementTip, type TipLayer } from './tooltip'
 

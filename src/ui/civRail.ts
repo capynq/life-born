@@ -1,4 +1,5 @@
-import { drawSparkline, iconUrl } from './civIcons'
+import { artBox, artCanvas, SPRITE_ART } from './artUnit'
+import { drawSparkline, EMBLEM_LARGE, iconUrl } from './civIcons'
 import { element } from './dom'
 import { guideButton } from './guideButton'
 
@@ -64,8 +65,9 @@ interface Row {
   spark_: string
 }
 
-const SPARK_W = 44
-const SPARK_H = 14
+/* The row's star-count line at the HUD's unit: 22 x 7 art pixels, the 44 x 14 px it always took. */
+export const RAIL_SPARK_W = 22
+export const RAIL_SPARK_H = 7
 const NEW_ROW_MS = 900
 const FLASH_MS = 1400
 const RAIL_GAP_PX = 8
@@ -112,6 +114,7 @@ export class CivRail {
     this.news.hidden = true
     this.news.setAttribute('role', 'status')
     this.newsEmblem = element('span', 'civ-emblem')
+    artBox(this.newsEmblem, EMBLEM_LARGE[0], EMBLEM_LARGE[1])
     this.newsTitle = element('b', 'civ-news-title')
     this.newsText = element('div', 'civ-news-text')
     const words = element('div')
@@ -255,22 +258,24 @@ export class CivRail {
     button.dataset.civ = String(civ)
     button.addEventListener('click', () => this.h.pick(civ))
     const emblem = element('span', 'civ-emblem')
+    artBox(emblem, EMBLEM_LARGE[0], EMBLEM_LARGE[1])
     const mid = element('span', 'civ-row-mid')
     const name = element('span', 'civ-row-name')
     const meta = element('span', 'civ-row-meta')
     const stageIcon = element('span', 'civ-icon')
+    artBox(stageIcon, SPRITE_ART)
     const stageText = element('span')
     meta.append(stageIcon, stageText)
     mid.append(name, meta)
     const right = element('span', 'civ-row-right')
     const top = element('span', 'civ-row-top')
     const spark = element('canvas', 'civ-spark')
-    spark.width = SPARK_W
-    spark.height = SPARK_H
+    artCanvas(spark, RAIL_SPARK_W, RAIL_SPARK_H)
     const count = element('span', 'civ-row-count')
     top.append(spark, count)
     const badge = element('span', 'civ-badge')
     const badgeIcon = element('span', 'civ-icon')
+    artBox(badgeIcon, SPRITE_ART)
     const badgeText = element('span')
     badge.append(badgeIcon, badgeText)
     right.append(top, badge)
@@ -280,6 +285,7 @@ export class CivRail {
     watch.type = 'button'
     watch.dataset.civ = String(civ)
     const eye = element('span', 'civ-icon civ-watch-eye')
+    artBox(eye, SPRITE_ART)
     eye.style.backgroundImage = `url(${iconUrl('watch')})`
     watch.append(eye)
     watch.addEventListener('click', () => this.h.watch?.(civ))

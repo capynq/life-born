@@ -1,3 +1,4 @@
+import { glyphSvg, SAVED_PIP } from './cardGlyphs'
 import { formatCount } from './describe'
 import { formatYears, yearsOf } from './timeScale'
 import type { KeyValueStorage } from './onboarding'
@@ -167,6 +168,7 @@ export class Hud {
     this.saved = element('line saved')
     const pip = document.createElement('span')
     pip.className = 'saved-pip'
+    pip.innerHTML = glyphSvg(SAVED_PIP)
     this.saved.append(pip, 'Autosaved')
     this.saved.hidden = true
     this.space = element('line')

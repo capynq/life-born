@@ -155,7 +155,7 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
     civ,
     name: civName(d.seed, civ),
     hue,
-    emblem: emblemUrl(d.seed, civ, hue, d.patternOf?.(civ)),
+    emblem: emblemUrl(d.seed, civ, hue, d.patternOf?.(civ), true),
     ended,
     stageIcon: iconUrl(look.icon, ended),
     stageText: look.text,

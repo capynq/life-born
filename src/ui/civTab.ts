@@ -1,5 +1,5 @@
 import { CardLadder, type LadderStepView } from './cardLadder'
-import { artBox, artCanvas, SPRITE_ART } from './cardUnit'
+import { artBox, artCanvas, SPRITE_ART } from './artUnit'
 import { drawSparkline, EMBLEM_LARGE, EMBLEM_SMALL, iconUrl } from './civIcons'
 import { element, setText } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'

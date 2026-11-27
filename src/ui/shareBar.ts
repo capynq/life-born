@@ -1,3 +1,5 @@
+import { artBox } from './artUnit'
+import { EMBLEM_SMALL } from './civIcons'
 import { element } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
@@ -121,6 +123,7 @@ export class ShareBar {
     button.type = 'button'
     button.setAttribute('role', 'listitem')
     const emblem = element('span', 'civ-emblem share-emblem')
+    artBox(emblem, EMBLEM_SMALL[0], EMBLEM_SMALL[1])
     button.append(emblem)
     button.addEventListener('click', () => this.pick(civ))
     this.attach(button)

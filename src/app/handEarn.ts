@@ -7,8 +7,17 @@ type EarnKind = keyof typeof SPARKS
 
 const MINDS_RUNG = 7
 
+/* A hand command still in the sim's queue (its seq, cost, power key and world), saved so a reload keeps its cost off the budget until it lands. */
+export interface HandPending {
+  seq: number
+  cost: number
+  key: string
+  target: string
+}
+
 export interface HandPageState {
   earned: string[]
+  pending?: HandPending
 }
 
 export interface SeedWorld {
@@ -37,7 +46,7 @@ export class HandEarn {
     for (const key of restored?.earned ?? []) {
       this.add(key)
     }
-    this.seedOwed = resumed && restored === undefined
+    this.seedOwed = resumed && (restored === undefined || restored.earned.length === 0)
   }
 
   get sparks(): number {

@@ -1,6 +1,6 @@
 import { drawGlobe, drawTempShift } from './cardPictures'
 import { cardIconUrl, type CardIcon } from './cardIcons'
-import { artBox, SPRITE_ART } from './cardUnit'
+import { artBox, SPRITE_ART } from './artUnit'
 import { EMBLEM_SMALL } from './civIcons'
 import { element, setText } from './dom'
 import { BUDGET_TIP, POWER_NAME } from './handText'
@@ -90,6 +90,8 @@ function pips(cost: number): HTMLSpanElement {
   return box
 }
 
+export const PREVIEW_CLOSE_MS = 280
+
 export class HandBar {
   readonly root: HTMLDivElement
   private readonly budget: HTMLSpanElement
@@ -107,6 +109,7 @@ export class HandBar {
   /* The card's hold (LB-127): told before the row's marks or preview change while the pointer is on the card. */
   steady: { readonly active: boolean; hold(node: HTMLElement): void } | null = null
   private shape = ''
+  private closing: ReturnType<typeof setTimeout> | null = null
 
   constructor(
     private readonly tips: TipLayer,
@@ -160,7 +163,9 @@ export class HandBar {
     })
     this.state = element('span', 'hand-state')
     foot.append(this.cost, this.doIt, this.cancel, this.state)
-    this.preview.append(this.pics, this.lines, foot)
+    const body = element('div', 'hand-preview-body')
+    body.append(this.pics, this.lines, foot)
+    this.preview.append(body)
     this.root.append(row, this.preview)
   }
 
@@ -228,8 +233,30 @@ export class HandBar {
     )
   }
 
+  /* The preview opens at once; it closes (Done gone, a preview withdrawn) by folding up over PREVIEW_CLOSE_MS (none under reduced motion), so what sits below the card's row slides instead of jumping. */
+  private setOpen(open: boolean): void {
+    if (open) {
+      if (this.closing !== null) {
+        clearTimeout(this.closing)
+        this.closing = null
+      }
+      this.preview.classList.remove('is-closing')
+      this.preview.hidden = false
+      return
+    }
+    if (this.preview.hidden || this.closing !== null) {
+      return
+    }
+    this.preview.classList.add('is-closing')
+    this.closing = setTimeout(() => {
+      this.closing = null
+      this.preview.classList.remove('is-closing')
+      this.preview.hidden = true
+    }, PREVIEW_CLOSE_MS)
+  }
+
   private showPreview(p: HandPreviewView | null): void {
-    this.preview.hidden = p === null
+    this.setOpen(p !== null)
     if (p === null) {
       this.keys.pics = ''
       this.keys.lines = ''

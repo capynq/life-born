@@ -1,6 +1,6 @@
 import { cardIconUrl, type CardIcon } from './cardIcons'
 import { CardTabs, type CardTab } from './cardTabs'
-import { artBox, SPRITE_ART } from './cardUnit'
+import { artBox, SPRITE_ART } from './artUnit'
 import { CivTab, type CivTabHandlers, type CivTabView } from './civTab'
 import { element } from './dom'
 import { guideButton, setGuide } from './guideButton'

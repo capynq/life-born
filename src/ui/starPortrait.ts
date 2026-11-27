@@ -1,4 +1,3 @@
-import { ART_SCALE } from '../config'
 import { Flag, Kind } from '../sim/bodies'
 import { GIANT_TEMP_K, limbDarkeningOf } from '../render/closeStarLook'
 import { rampFor } from '../render/closeStar'
@@ -8,12 +7,11 @@ import { holeFeedBucket, renderHolePortrait } from '../render/holePortrait'
 import { C, PALETTE_RGB } from '../render/palette'
 import { colourSuns } from '../systems/star'
 import { starTempK } from '../systems/spin'
-import { artCanvas } from './cardUnit'
+import { artCanvas, PORTRAIT_ART } from './artUnit'
 
 export const STAR_PORTRAIT_ART = 48
-export const STAR_PORTRAIT_CSS = STAR_PORTRAIT_ART * ART_SCALE
 /* The info card's portrait (LB-127): the same look at more art pixels, every length scaled from the 48-pixel frame. */
-export const CARD_STAR_ART = 72
+export const CARD_STAR_ART = PORTRAIT_ART
 const GRANULE = 4
 const GRANULE_DEPTH = 0.16
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
@@ -32,9 +30,16 @@ export interface StarLook {
   tempK: number
   radius: number
   lambda?: number
+  /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching. */
+  pair?: { look: StarLook; close: boolean }
 }
 
-const HOLE_PORTRAIT_QUIET_RADIUS = 8
+/* The gap between a pair's two stars and the frame's margin, in art pixels of the 48-pixel frame. */
+const PAIR_GAP = 3
+const PAIR_MARGIN = 3
+const PAIR_TILT = 0.3
+
+const HOLE_PORTRAIT_QUIET_RADIUS = 9
 const HOLE_PORTRAIT_FEEDING_RADIUS = 5
 
 /* The look of a body's card portrait (a hole's is drawn by the hole renderer, smaller while its disc is lit so the disc fits the frame), from the same temperature and colour ramp its close-up uses: a star's map-dot temperature (a giant's fixed 3,500 K), a white dwarf's cooling by age, a rogue planet's cold night-side globe. */
@@ -115,7 +120,7 @@ function granule(x: number, y: number): number {
   return top + (bottom - top) * sy
 }
 
-/* `art` is the frame's size in pixels; lengths in the look are for a 48-pixel frame and scale with it. A frame larger than 48 adds the granulation and the dwarf's limb, which 48 pixels cannot hold. */
+/* `art` is the frame's size in pixels; lengths in the look are for a 48-pixel frame and scale with it. A frame larger than 48 adds the granulation and the dwarf's limb, which 48 pixels cannot hold. A binary draws both stars side by side on a slight tilt, the pair shrunk together when it would not fit. */
 export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = STAR_PORTRAIT_ART): void {
   px.fill(0)
   const k = art / STAR_PORTRAIT_ART
@@ -124,15 +129,32 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
     renderHolePortrait(px, art, k === 1 ? look.radius : Math.floor(look.radius * k), look.lambda ?? 0)
     return
   }
+  const pair = look.pair
+  if (pair === undefined) {
+    paintBody(look, px, art, centre, centre, look.radius * k, k)
+    return
+  }
+  const rA = look.radius
+  const rB = pair.look.radius
+  const between = rA + rB + (pair.close ? -0.5 * Math.min(rA, rB) : PAIR_GAP)
+  const s = k * Math.min(1, (STAR_PORTRAIT_ART - 2 * PAIR_MARGIN) / (between + rA + rB))
+  const offA = ((between + rB - rA) / 2) * s
+  const offB = between * s - offA
+  const ux = Math.cos(PAIR_TILT)
+  const uy = -Math.sin(PAIR_TILT)
+  paintBody(pair.look, px, art, centre + ux * offB, centre + uy * offB, rB * s, s)
+  paintBody(look, px, art, centre - ux * offA, centre - uy * offA, rA * s, s)
+}
+
+function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: number, cy: number, radius: number, k: number): void {
   const fine = k > 1
   const ramp = rampFor(look.tempK)
   const giant = look.kind === 'giant'
   const limbU = limbDarkeningOf(look.tempK, giant)
-  const radius = look.radius * k
   for (let y = 0; y < art; y++) {
     for (let x = 0; x < art; x++) {
-      const dx = x + 0.5 - centre
-      const dy = y + 0.5 - centre
+      const dx = x + 0.5 - cx
+      const dy = y + 0.5 - cy
       const d = Math.hypot(dx, dy)
       const i = (y * art + x) * 4
       if (look.kind === 'star' || look.kind === 'giant') {
@@ -181,21 +203,14 @@ export class StarPortrait {
   private readonly art: number
   private key = ''
 
-  /* `card` draws at the card's art size, sized by the card's unit; without it the portrait keeps its 48 art pixels at the scene's scale (the Saved list). */
-  constructor(card = false) {
-    this.art = card ? CARD_STAR_ART : STAR_PORTRAIT_ART
+  /* `art` is the frame's size in art pixels, shown at the HUD's unit: the card's portrait, or a smaller picture (the Saved list's). */
+  constructor(art: number = CARD_STAR_ART) {
+    this.art = art
     this.canvas = document.createElement('canvas')
     this.canvas.className = 'star-portrait'
     this.canvas.setAttribute('role', 'img')
     this.canvas.setAttribute('aria-label', 'Star portrait')
-    if (card) {
-      artCanvas(this.canvas, this.art)
-    } else {
-      this.canvas.width = this.art
-      this.canvas.height = this.art
-      this.canvas.style.width = `${STAR_PORTRAIT_CSS}px`
-      this.canvas.style.height = `${STAR_PORTRAIT_CSS}px`
-    }
+    artCanvas(this.canvas, this.art)
     const ctx = this.canvas.getContext('2d')
     if (ctx === null) {
       throw new Error('2d canvas unavailable')
@@ -205,7 +220,8 @@ export class StarPortrait {
   }
 
   show(look: StarLook): void {
-    const key = `${look.kind}|${look.tempK}|${look.radius}|${look.kind === 'black' ? holeFeedBucket(look.lambda ?? 0) : ''}`
+    const pair = look.pair === undefined ? '' : `${look.pair.look.kind}|${look.pair.look.tempK}|${look.pair.look.radius}|${look.pair.close ? 1 : 0}`
+    const key = `${look.kind}|${look.tempK}|${look.radius}|${look.kind === 'black' ? holeFeedBucket(look.lambda ?? 0) : ''}|${pair}`
     if (key === this.key) {
       return
     }

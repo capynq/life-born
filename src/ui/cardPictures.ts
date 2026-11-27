@@ -1,7 +1,7 @@
 import { LOOK } from '../render/planetGeometry'
 import { C, PALETTE_RGB, RAMP } from '../render/palette'
 import type { PlanetClass } from '../systems/types'
-import { artCanvas } from './cardUnit'
+import { artCanvas } from './artUnit'
 import type { BandFacts, TempFacts } from './worldFacts'
 import { tempSpot } from './worldFacts'
 

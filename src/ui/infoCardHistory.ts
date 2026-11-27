@@ -1,17 +1,17 @@
 import { C, PALETTE_HEX } from '../render/palette'
-import { artCanvas } from './cardUnit'
+import { artCanvas } from './artUnit'
 import { type GalaxyHistory, sparkColumns } from './describe'
 import { element } from './dom'
 import type { CardDom } from './infoCardDom'
 
-/* The galaxy card's picture (LB-127): its stars over its life as a sparkline at the top of the card, in the frame every card portrait has, drawn in art pixels at the card's unit: each column's count bright, the area under it dithered. */
+/* The galaxy card's star history (LB-127): its stars over its life as a sparkline under the History title, drawn in art pixels at the HUD's unit: each column's count bright, the area under it dithered. */
 export const GALAXY_SPARK_W = 124
 export const GALAXY_SPARK_H = 24
 
-export function paintHistory(dom: Pick<CardDom, 'historyBox' | 'historyMore' | 'sparkCanvas' | 'galaxyPics' | 'historyRows'>, history: GalaxyHistory | undefined): void {
+export function paintHistory(dom: Pick<CardDom, 'historyBox' | 'historyMore' | 'sparkCanvas' | 'historyRows'>, history: GalaxyHistory | undefined): void {
   dom.historyBox.hidden = history === undefined
   dom.historyMore.hidden = history === undefined
-  dom.galaxyPics.hidden = history === undefined || history.points.length < 2
+  dom.sparkCanvas.hidden = history === undefined || history.points.length < 2
   if (history === undefined) {
     return
   }

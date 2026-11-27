@@ -78,5 +78,5 @@ export function glyphPath(rows: readonly string[]): string {
 }
 
 export function iconSvg(name: IconName): string {
-  return `<svg viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true" focusable="false"><path d="${iconPath(name)}"/></svg>`
+  return `<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true" focusable="false"><path d="${iconPath(name)}"/></svg>`
 }

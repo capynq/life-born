@@ -1,4 +1,3 @@
-import { ART_SCALE } from '../config'
 import { Bloom } from '../render/bloom'
 import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
 import { Framebuffer } from '../render/framebuffer'
@@ -6,7 +5,7 @@ import { C } from '../render/palette'
 import { Presenter } from '../render/present'
 import { PortraitSurface } from '../render/surfaceSlot'
 import { MorphSurface } from '../render/morphSlot'
-import { artCanvas } from './cardUnit'
+import { artCanvas, PORTRAIT_ART } from './artUnit'
 import { MorphNote } from './morphNote'
 import { axialTiltRad, planetSeed, type Climate } from '../surface'
 import type { PlanetLook } from '../surface/look'
@@ -26,9 +25,8 @@ export interface OffsetLike {
 
 export const PORTRAIT_ART_SIZE = 48
 export const PORTRAIT_RADIUS = 21
-export const PORTRAIT_CSS_SIZE = PORTRAIT_ART_SIZE * ART_SCALE
-/* The info card's portrait (LB-127): more art pixels at the card's unit, the globe at the same share of the frame. */
-export const CARD_PORTRAIT_ART = 72
+/* The info card's portrait (LB-127): more art pixels at the HUD's unit, the globe at the same share of the frame. */
+export const CARD_PORTRAIT_ART = PORTRAIT_ART
 
 const PORTRAIT_FPS = 30
 const FRAME_MS = 1000 / PORTRAIT_FPS
@@ -76,9 +74,8 @@ export class PlanetPortrait {
   private lastLightY = Number.NaN
   private gameTime = 0
 
-  /* `card` draws at the card's art size, sized by the card's unit; without it the portrait keeps its 48 art pixels at the scene's scale (the Saved list). */
-  constructor(card = false) {
-    const art = card ? CARD_PORTRAIT_ART : PORTRAIT_ART_SIZE
+  /* `art` is the frame's size in art pixels, shown at the HUD's unit: the card's portrait, or a smaller picture (the Saved list's). */
+  constructor(art: number = CARD_PORTRAIT_ART) {
     this.fb = new Framebuffer(art, art)
     this.center = art / 2
     this.radius = (PORTRAIT_RADIUS * art) / PORTRAIT_ART_SIZE
@@ -87,11 +84,7 @@ export class PlanetPortrait {
     this.canvas.setAttribute('role', 'img')
     this.canvas.setAttribute('aria-label', 'Planet portrait')
     this.presenter = new Presenter(this.canvas)
-    if (card) {
-      artCanvas(this.canvas, art)
-    } else {
-      this.presenter.resize(PORTRAIT_CSS_SIZE, PORTRAIT_CSS_SIZE)
-    }
+    artCanvas(this.canvas, art)
   }
 
   show(planet: PlanetSpec, cls: PlanetClass, starSeed: number, planetIndex: number, tempK: number, look?: PlanetLook): void {

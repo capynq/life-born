@@ -145,7 +145,8 @@ export interface PageState {
   saved?: SavedRef[]
   outsideZone?: string[]
   /* LB-8's sparks: the keys earned on the page (app/handEarn.ts), absent while none is. A save without it (written before the hand) is seeded once from its Story, saved worlds and saved civs when it resumes, so no migration and no RULES_VERSION bump: the sim's state is untouched. */
-  hand?: { earned: string[] }
+  /* `pending` (LB-127): the cost of a hand command still in the sim's queue when the save was written, present only then, so the budget does not show the full amount after a reload until it lands. */
+  hand?: { earned: string[]; pending?: { seq: number; cost: number; key: string; target: string } }
 }
 
 export interface SaveRecord extends SaveIndexEntry {

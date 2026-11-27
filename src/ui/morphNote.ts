@@ -75,7 +75,7 @@ export class MorphNote {
   constructor() {
     this.node = element('div', 'card-morph')
     this.node.hidden = true
-    this.node.innerHTML = '<svg viewBox="0 0 8 8" width="16" height="16" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true" focusable="false"><path d=""/></svg>'
+    this.node.innerHTML = '<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true" focusable="false"><path d=""/></svg>'
     this.icon = this.node.querySelector('path') as SVGPathElement
     this.text = element('span', 'card-morph-text')
     this.node.append(this.text)

@@ -1,4 +1,4 @@
-import { artBox, SPRITE_ART } from './cardUnit'
+import { artBox, SPRITE_ART } from './artUnit'
 import { EMBLEM_SMALL } from './civIcons'
 import { element } from './dom'
 

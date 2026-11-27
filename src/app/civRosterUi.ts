@@ -180,9 +180,9 @@ export class CivPresence {
     return this.d.layer.hues.patternOf(civ)
   }
 
-  /* A civ's emblem in its hue and texture. */
-  emblemOf(civ: number, ended: boolean): string {
-    return emblemUrl(this.d.seed, civ, this.hueOf(civ, ended), this.patternOf(civ))
+  /* A civ's emblem in its hue and texture; `large` the 14 x 16 one the rail and the card head show. */
+  emblemOf(civ: number, ended: boolean, large = false): string {
+    return emblemUrl(this.d.seed, civ, this.hueOf(civ, ended), this.patternOf(civ), large)
   }
 
   /* Tooltips for the map's share strip, once the page's tip layer exists. */
@@ -325,7 +325,7 @@ export class CivPresence {
     this.rail.render({
       rows: rows.map((r) => this.rowView(r)),
       head: `${live} alive${trouble > 0 ? ` · ${trouble} in trouble` : ''}`,
-      news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, news.icon === 'ended'), emblem: this.emblemOf(news.civ, news.icon === 'ended'), title: news.title, text: news.text },
+      news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, news.icon === 'ended'), emblem: this.emblemOf(news.civ, news.icon === 'ended', true), title: news.title, text: news.text },
       view: this.view,
       selected: this.lastPicked,
       watching: this.d.watching?.() ?? -1,
@@ -340,7 +340,7 @@ export class CivPresence {
       civ: r.civ,
       name: r.name,
       hue,
-      emblem: this.emblemOf(r.civ, r.ended),
+      emblem: this.emblemOf(r.civ, r.ended, true),
       stageIcon: iconUrl(r.ended ? 'ended' : this.stageIcon(r.civ, r.stage), r.ended),
       stageText: stage?.text ?? '',
       count: r.ended ? `peak ${r.peak}★` : `${r.stars}★`,

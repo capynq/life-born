@@ -1,4 +1,7 @@
+import { artBox, SPRITE_ART } from './artUnit'
+import { EMBLEM_LARGE, EMBLEM_SMALL } from './civIcons'
 import { element, setText } from './dom'
+import { WatchArea, type AreaView } from './watchArea'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { guideButton } from './guideButton'
 
@@ -45,7 +48,7 @@ export interface StripView {
   segments: StripSegment[]
   marks: StripMark[]
   now: number
-  area: { xs: number[]; ys: number[]; low: number; top: number } | null
+  area: AreaView | null
   count: { stars: number; delta: number; at: number } | null
   heirs: StripHeir[]
   from: { civ: number; emblem: string; tip: string } | null
@@ -75,9 +78,6 @@ const TICK_MS = 1600
 const PERCENT = 100
 /* A rare pictogram's width with a gap, in CSS pixels at ui scale 1: closer than this, the next one takes the second row. */
 const MARK_ROOM_PX = 24
-const AREA_W = 1000
-const AREA_H = 100
-const SVG_NS = 'http://www.w3.org/2000/svg'
 
 export const WATCH_STARS_TIP = 'Stars they hold now; the arrow is the last stars won or lost'
 
@@ -98,10 +98,7 @@ export class WatchStrip {
   private readonly tick: HTMLSpanElement
   private readonly heirs: HTMLDivElement
   private readonly from: HTMLSpanElement
-  private readonly area: SVGSVGElement
-  private readonly areaFill: SVGPolygonElement
-  private readonly areaLine: SVGPolylineElement
-  private areaSig = ''
+  private readonly area: WatchArea
   private heirSig = ''
   private fromSig = ''
   private countAt = -1
@@ -127,6 +124,7 @@ export class WatchStrip {
     this.root.hidden = true
     const head = element('div', 'watch-head')
     this.emblem = element('button', 'watch-emblem civ-emblem')
+    artBox(this.emblem, EMBLEM_LARGE[0], EMBLEM_LARGE[1])
     this.emblem.type = 'button'
     this.emblem.dataset.tip = WATCH_FRAME_TIP
     this.emblem.setAttribute('aria-label', WATCH_FRAME_TIP)
@@ -136,6 +134,7 @@ export class WatchStrip {
     this.name = element('b', 'watch-name')
     const stage = element('span', 'watch-stage')
     this.stageIcon = element('span', 'civ-icon')
+    artBox(this.stageIcon, SPRITE_ART)
     this.stageText = element('span')
     stage.append(this.stageIcon, this.stageText)
     this.stars = element('span', 'watch-stars')
@@ -151,6 +150,7 @@ export class WatchStrip {
     tally.append(this.stars, this.tick)
     words.append(this.name, stage, tally, this.heirs)
     this.from = element('span', 'watch-from civ-emblem')
+    artBox(this.from, EMBLEM_SMALL[0], EMBLEM_SMALL[1])
     this.from.hidden = true
     this.from.tabIndex = 0
     this.from.setAttribute('role', 'img')
@@ -161,17 +161,8 @@ export class WatchStrip {
     this.track.setAttribute('aria-label', 'What happened to them')
     this.segs = element('div', 'watch-segs')
     this.nowLine = element('div', 'watch-now')
-    this.area = document.createElementNS(SVG_NS, 'svg')
-    this.area.setAttribute('class', 'watch-area')
-    this.area.setAttribute('viewBox', `0 0 ${AREA_W} ${AREA_H}`)
-    this.area.setAttribute('preserveAspectRatio', 'none')
-    this.area.setAttribute('role', 'img')
-    this.area.setAttribute('tabindex', '0')
-    attachElementTip(tips, this.area as unknown as HTMLElement)
-    this.areaFill = document.createElementNS(SVG_NS, 'polygon')
-    this.areaLine = document.createElementNS(SVG_NS, 'polyline')
-    this.area.append(this.areaFill, this.areaLine)
-    this.track.append(this.segs, this.area, this.nowLine)
+    this.area = new WatchArea(tips)
+    this.track.append(this.segs, this.area.node, this.nowLine)
     const stop = element('button', 'btn watch-stop', 'Stop')
     stop.type = 'button'
     stop.dataset.tip = WATCH_STOP_TIP
@@ -192,7 +183,9 @@ export class WatchStrip {
     } else {
       this.root.parentElement?.style.setProperty('--watch-h', `${this.root.offsetHeight}px`)
       this.trackW = this.track.clientWidth || this.trackW
-      this.scale = Number.parseFloat(getComputedStyle(this.root).getPropertyValue('--ui-scale')) || 1
+      const style = getComputedStyle(this.root)
+      this.scale = Number.parseFloat(style.getPropertyValue('--ui-scale')) || 1
+      this.area.fit(this.trackW, Number.parseFloat(style.getPropertyValue('--unit')) || 2)
     }
   }
 
@@ -244,7 +237,7 @@ export class WatchStrip {
     this.nowLine.style.left = `${(view.now * PERCENT).toFixed(2)}%`
     this.nowLine.hidden = view.ended
     this.renderCount(view.count)
-    this.renderArea(view.area)
+    this.area.show(view.area)
     this.renderHeirs(view.heirs, view.from)
     this.renderMarks(view.marks, at)
     this.lanes()
@@ -276,24 +269,6 @@ export class WatchStrip {
     }, TICK_MS)
   }
 
-  private renderArea(area: StripView['area']): void {
-    const sig = area === null ? '' : area.xs.map((x, k) => `${Math.round(x * AREA_W)},${Math.round((1 - area.ys[k]) * AREA_H)}`).join(' ')
-    if (sig === this.areaSig) {
-      return
-    }
-    this.areaSig = sig
-    this.area.style.display = sig === '' ? 'none' : ''
-    if (area !== null) {
-      const tip = area.low === area.top ? `Their stars this stage: ${area.top}` : `Their stars this stage: ${area.low} to ${area.top}`
-      this.area.dataset.tip = tip
-      this.area.setAttribute('aria-label', tip)
-      const x0 = Math.round(area.xs[0] * AREA_W)
-      const x1 = Math.round(area.xs[area.xs.length - 1] * AREA_W)
-      this.areaLine.setAttribute('points', sig)
-      this.areaFill.setAttribute('points', `${x0},${AREA_H} ${sig} ${x1},${AREA_H}`)
-    }
-  }
-
   private renderHeirs(heirs: readonly StripHeir[], from: StripView['from']): void {
     const sig = heirs.map((h) => `${h.civ}${h.emblem}${h.tip}`).join('|')
     if (sig !== this.heirSig) {
@@ -302,6 +277,7 @@ export class WatchStrip {
       this.heirs.replaceChildren(
         ...heirs.map((h) => {
           const b = element('button', 'watch-heir civ-emblem')
+          artBox(b, EMBLEM_SMALL[0], EMBLEM_SMALL[1])
           b.type = 'button'
           b.style.backgroundImage = h.emblem === '' ? '' : `url(${h.emblem})`
           b.dataset.tip = h.tip
@@ -347,6 +323,7 @@ export class WatchStrip {
           seg.style.flexGrow = String(s.weight)
           const fill = element('div', 'watch-fill')
           const icon = element('span', 'civ-icon watch-seg-icon')
+          artBox(icon, SPRITE_ART)
           icon.style.backgroundImage = `url(${s.icon})`
           icon.tabIndex = 0
           icon.setAttribute('role', 'img')
@@ -409,6 +386,7 @@ export class WatchStrip {
     button.type = 'button'
     button.setAttribute('role', 'listitem')
     const icon = element('span', 'civ-icon')
+    artBox(icon, SPRITE_ART)
     const count = element('span', 'watch-count')
     button.append(icon, count)
     attachElementTip(this.tips, button)

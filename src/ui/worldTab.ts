@@ -1,7 +1,7 @@
 import { BAND_W, drawBand, drawTemp, TEMP_W } from './cardPictures'
 import { cardIconUrl } from './cardIcons'
 import { CardLadder } from './cardLadder'
-import { artBox, SPRITE_ART } from './cardUnit'
+import { artBox, SPRITE_ART } from './artUnit'
 import { element } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import type { ElemFact, LadderFacts, WorldPicture } from './worldFacts'

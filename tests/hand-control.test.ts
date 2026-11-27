@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Command } from '../src/engine/commands'
 import { HandControl, LANDED_MS, type HandKey } from '../src/app/handControl'
+import { handRestored } from '../src/app/handWiring'
 import { HandEarn, sparksOf, SPARKS } from '../src/app/handEarn'
 import type { HandPreview } from '../src/features/hand/preview'
 import { HAND_MISS } from '../src/features/hand/types'
@@ -232,5 +233,57 @@ describe('earning sparks', () => {
     expect(e.has('life:8.1')).toBe(false)
     expect(sparksOf('minds:5.2')).toBe(2)
     expect(sparksOf('other:1')).toBe(0)
+  })
+})
+
+describe('a command in flight across a save (LB-127)', () => {
+  test('its cost is saved, restored off the budget, and cleared by its answer', () => {
+    const r = rig(10)
+    r.c.setTarget(TARGET)
+    r.c.observe(header(3, [0, 0, 0]), 0)
+    expect(r.c.pendingState()).toBeNull()
+    r.c.press('comet')
+    r.answer(lastOf(r.queries, 'comet'))
+    r.c.confirm()
+    r.answer(lastOf(r.queries, 'comet'))
+    const saved = r.c.pendingState()
+    expect(saved).toEqual({ seq: (r.commands[0] as { seq: number }).seq, cost: 2, key: 'comet', target: expect.any(String) })
+    const back = rig(10)
+    back.c.restorePending(saved ?? undefined)
+    back.c.observe(header(3, [0, 0, 0]), 0)
+    expect(back.c.budget).toBe(5)
+    expect(back.c.pendingState()).toEqual(saved)
+    back.c.observe(header(5, [saved?.seq ?? 0, 1, 0]), 100)
+    expect(back.c.budget).toBe(5)
+    expect(back.c.pendingState()).toBeNull()
+  })
+
+  test('a later answer clears it too, and new seqs start above it', () => {
+    const r = rig(10)
+    r.c.restorePending({ seq: 20, cost: 3, key: 'comet', target: 'x' })
+    r.c.observe(header(0, [12, 1, 0]), 0)
+    expect(r.c.budget).toBe(7)
+    r.c.setTarget(TARGET)
+    r.c.press('comet')
+    expect(r.queries.length).toBe(0)
+    r.c.observe(header(0, [21, 0, 0]), 50)
+    expect(r.c.pendingState()).toBeNull()
+    expect(r.c.budget).toBe(10)
+    r.c.press('comet')
+    expect(Math.min(...r.queries.map((q) => q.seq))).toBeGreaterThan(20)
+  })
+
+  test('an unknown power is not restored', () => {
+    const r = rig(10)
+    r.c.restorePending({ seq: 4, cost: 3, key: 'nope', target: 'x' })
+    expect(r.c.pendingState()).toBeNull()
+  })
+
+  test('the saved field is kept only while the sim still holds that command', () => {
+    const hand = { earned: ['a'], pending: { seq: 9, cost: 2, key: 'comet', target: 'x' } }
+    const queued = { step: 1, command: { type: 'hand', seq: 9 } }
+    expect(handRestored({ page: { hand }, snapshot: { pending: [queued] } } as never)).toEqual(hand)
+    expect(handRestored({ page: { hand }, snapshot: { pending: [] } } as never)).toEqual({ earned: ['a'] })
+    expect(handRestored({ page: {}, snapshot: { pending: [] } } as never)).toBeUndefined()
   })
 })

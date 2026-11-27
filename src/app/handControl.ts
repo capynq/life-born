@@ -4,6 +4,7 @@ import { HAND_MISS } from '../features/hand/types'
 import type { HandPower } from '../systems/hand'
 import { handBookOf } from '../systems/handRows'
 import type { FrameData, ToWorker } from '../worker/protocol'
+import type { HandPending } from './handEarn'
 
 /* The page's hand (LB-8, powers design 1 and 5): what the card's hand row shows and sends. It owns the world it offers powers on, the sim's verdict for each power there (asked again every IDLE_REFRESH_MS so a dimmed button says why), the one open preview, the one command in flight and the budget. A command carries the newest preview's key: confirming asks once more and sends only when the outcome is the one on screen, since a shield's window slides as time runs. The sim's answer comes back in the frame's hand header (`last`): applied, or a miss whose reason is shown with a new preview asked at once. A reply whose seq is no longer awaited is dropped. */
 
@@ -138,12 +139,14 @@ export class HandControl {
     this.lastNow = book.last
     if (!this.seeded) {
       this.seeded = true
-      this.seq = Math.max(this.seq, book.last[0])
+      this.seq = Math.max(this.seq, book.last[0], this.pending?.seq ?? 0)
     }
     const pending = this.pending
     if (pending !== null && book.last[0] === pending.seq) {
       this.pending = null
       this.settle(pending, book.last[1] === 1, book.last[2], at)
+    } else if (pending !== null && book.last[0] > pending.seq) {
+      this.pending = null
     }
     if (this.stageNow === 'landed' && at - this.landedAt >= LANDED_MS) {
       this.stageNow = 'closed'
@@ -243,6 +246,20 @@ export class HandControl {
     this.pending = { seq, cost: preview.cost, key, target: this.targetKey }
     this.stageNow = 'sending'
     this.d.client.command({ type: 'hand', seq, power, hostId: t.hostId, sysId: t.sysId, slot: t.slot, moon: -1, arg, expect: [...preview.key] })
+  }
+
+  /* The command in flight, for the saved page state; null while none is. */
+  pendingState(): HandPending | null {
+    const p = this.pending
+    return p === null ? null : { seq: p.seq, cost: p.cost, key: p.key, target: p.target }
+  }
+
+  /* After a reload: the saved command still in the sim's queue (handRestored checks it is there) holds its cost off the budget until its answer, or a later one, arrives. */
+  restorePending(saved: HandPending | undefined): void {
+    if (saved === undefined || this.pending !== null || !(HAND_KEYS as readonly string[]).includes(saved.key)) {
+      return
+    }
+    this.pending = { seq: saved.seq, cost: saved.cost, key: saved.key as HandKey, target: saved.target }
   }
 
   /* A power button: opens its preview (the last verdict at once, a fresh one asked), or closes it when it is the one open. */

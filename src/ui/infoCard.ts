@@ -19,6 +19,7 @@ import type { CivTabView } from './civTab'
 import type { WorldPicture } from './worldFacts'
 import type { HandAction, HandBarView } from './handBar'
 import type { ShareView } from './shareBar'
+import type { GalaxyLook } from './galaxyPortrait'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -97,7 +98,7 @@ export class InfoCard {
   setCloseUp(view: CloseCardView): void {
     this.compact = view.inClose
     this.dom.root.classList.toggle('is-compact', view.inClose)
-    this.portrait.canvas.hidden = view.inClose || this.mode !== 'planet'
+    this.portrait.canvas.hidden = view.inClose || (this.mode !== 'planet' && this.mode !== 'moon')
     this.dom.cloudsButton.hidden = !view.inClose || this.mode === 'moon'
     this.dom.closeRow.hidden = !view.inClose || this.mode === 'moon'
     const key = `${view.inClose}|${view.clouds}`
@@ -280,6 +281,11 @@ export class InfoCard {
   }
 
 
+  /* The galaxy card's portrait, each tick while it shows a galaxy (it redraws only on a new key). */
+  setGalaxyLook(look: GalaxyLook | null): void {
+    this.dom.galaxyPortrait.show(this.mode === 'galaxy' ? look : null)
+  }
+
   private showHistory(history: GalaxyHistory | undefined): void {
     if (history === this.shownHistory) {
       return
@@ -314,7 +320,7 @@ export class InfoCard {
       this.dom.frame.world.show(null)
     }
     this.dom.bookmark.hidden = mode === 'galaxy'
-    this.portrait.canvas.hidden = mode !== 'planet' || this.compact
+    this.portrait.canvas.hidden = (mode !== 'planet' && mode !== 'moon') || this.compact
     this.portrait.note.allow(mode === 'planet')
     this.dom.closeRow.hidden = true
     this.dom.backLink.hidden = mode !== 'planet' && mode !== 'moon'
@@ -330,7 +336,9 @@ export class InfoCard {
       node.hidden = mode !== 'galaxy'
     }
     this.dom.historyBox.hidden = mode !== 'galaxy' || this.shownHistory === undefined
-    this.dom.galaxyPics.hidden = mode !== 'galaxy' || (this.shownHistory?.points.length ?? 0) < 2
+    if (mode !== 'galaxy') {
+      this.dom.galaxyPortrait.show(null)
+    }
     this.dom.historyMore.hidden = this.dom.historyBox.hidden
     if (mode !== 'galaxy') {
       this.dom.metalStrip.strip.hidden = true

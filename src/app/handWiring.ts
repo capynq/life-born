@@ -3,6 +3,7 @@ import { CIV_FLAG } from '../features/civs/frame'
 import type { LifeRow } from '../features/life/frame'
 import { civTitle } from '../names/civNames'
 import type { HandPageState } from './handEarn'
+import type { SaveRecord } from '../save/format'
 import { Kind } from '../sim/bodies'
 import { hostSystemId, hostTraits } from '../systems'
 import { RESPONSE, TRAIT_SLOTS } from '../systems/bombardment'
@@ -53,6 +54,17 @@ export interface HandCard {
 
 const NO_CARD: HandCard = { bar: null, mark: null }
 
+/* A resumed save's `page.hand`, its pending command kept only while the save's sim queue still holds a hand command with that seq (else it was lost, and its cost must not stay off the budget). */
+export function handRestored(record: Pick<SaveRecord, 'page' | 'snapshot'>): HandPageState | undefined {
+  const hand = record.page.hand
+  const pending = hand?.pending
+  if (hand === undefined || pending === undefined) {
+    return hand
+  }
+  const queued = (record.snapshot.pending ?? []).some((entry) => entry.command.type === 'hand' && (entry.command as { seq?: number }).seq === pending.seq)
+  return queued ? hand : { earned: hand.earned }
+}
+
 /* The page's hand (LB-8 page, powers design 5): earning (HandEarn), the round trips and the budget (HandControl), the card's row and mark (handView), and the one toast, a shield that held on a saved world. Built once by main.ts; the census phase calls observe on each frame, the events phase noteEvent, the card phase cardOf. */
 export class HandWiring {
   readonly earn: HandEarn
@@ -73,10 +85,14 @@ export class HandWiring {
     d.client.onHandPreview = (preview) => {
       this.control.receive(preview)
     }
+    this.control.restorePending(d.restored?.pending)
   }
 
+  /* `page.hand`: the earned keys, and the command still in flight when there is one; absent while neither is. */
   exportState(): HandPageState | undefined {
-    return this.earn.exportState()
+    const earned = this.earn.exportState()
+    const pending = this.control.pendingState()
+    return pending === null ? earned : { earned: earned?.earned ?? [], pending }
   }
 
   /* Dev only: sparks for tests and pictures, never saved. */

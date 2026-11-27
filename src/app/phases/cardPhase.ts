@@ -1,3 +1,5 @@
+import type { PlanetSpec, PlanetState } from '../../systems/types'
+import { galaxyPortraitLookOf } from '../galaxyPortraitLook'
 import { morphLabel } from '../../galaxies/morphology'
 import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
@@ -140,12 +142,16 @@ export class CardPhase {
         const planetInfo = lookup.worldStateOf(planet, frame, index)
         const planetYears = keplerYears(planetInfo.aAU, mass)
         const planetStrip = shown === null ? undefined : lookup.siblingStrip(frame, index, host, sysId, mask, cut, selector.planet.index, savedWorld)
+        let moonPortrait: { spec: PlanetSpec; state: PlanetState; seed: number } | null = null
         if (selector.planet.moon !== null && planet.moons[selector.planet.moon] !== undefined) {
           const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), selector.planet.moon))
           moonLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: selector.planet.moon })
           c.focusFact = moonFact(moonLines)
           card.setKind('moon')
-          card.showMoon(moonLines, selection.following, planet.name, moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), planet, planetInfo, selector.planet.moon))
+          const moons = moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), planet, planetInfo, selector.planet.moon)
+          card.showMoon(moonLines, selection.following, planet.name, moons)
+          const moonSpec = moons.planets.find((spec) => spec.index === selector.planet?.moon)
+          moonPortrait = moonSpec === undefined ? null : { spec: moonSpec, state: moons.states[moonSpec.index], seed: moons.starSeed }
         } else {
           const look = lookup.hostLookOf(frame, index, selector.planet.index)
           const morph = morphBook.track(`g:${planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index)}`, worldLookOf(planet, planetInfo.cls, look, planetInfo.tempK), look.lum ?? 1)
@@ -173,7 +179,11 @@ export class CardPhase {
         }
         const stopNow = closeUp.stop()
         card.setCloseUp({ inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
-        card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK, lookup.hostLookOf(frame, index, selector.planet.index))
+        if (moonPortrait === null) {
+          card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK, lookup.hostLookOf(frame, index, selector.planet.index))
+        } else {
+          card.portrait.show(moonPortrait.spec, moonPortrait.state.cls, moonPortrait.seed, moonPortrait.spec.index, moonPortrait.state.tempK)
+        }
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
         if (!closeUp.inLock()) {
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)
@@ -272,6 +282,7 @@ export class CardPhase {
         card.setKind('galaxy')
         card.setBookmarked(false)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
+        card.setGalaxyLook(galaxyPortraitLookOf(trackedGalaxy, galaxyNow, frame))
       if (galaxyWatch.sel.following) {
         cam.followGalaxy(at, galaxyWatch.sel.uid, galaxyNow.x, galaxyNow.y, frame.period)
       }

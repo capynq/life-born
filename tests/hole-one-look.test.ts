@@ -208,14 +208,40 @@ describe('one hole look from a dot to the close-up', () => {
     expect(sums).toEqual(HOLE_LADDER_PIN)
   })
 
-  test('the card portrait is the same renderer: quiet is a dark disc with a rim, feeding adds the lit disc', () => {
+  test('the card portrait is the same renderer: quiet is a dark disc in a whole warm ring over a lensed sky, feeding adds the lit disc (LB-127)', () => {
     const portrait = (lambda: number): Uint8ClampedArray => {
       const px = new Uint8ClampedArray(STAR_PORTRAIT_ART * STAR_PORTRAIT_ART * 4)
       renderStar(starLook(Kind.BlackHole, 0, 300, 0, lambda), px)
       return px
     }
-    const opaque = (px: Uint8ClampedArray): number => px.filter((v, i) => i % 4 === 3 && v > 0).length
-    expect(opaque(portrait(0.3))).toBeGreaterThan(opaque(portrait(0)) * 2)
+    const warm = (px: Uint8ClampedArray): number => {
+      let n = 0
+      for (let i = 0; i < px.length; i += 4) {
+        n += px[i + 3] > 0 && px[i] > px[i + 2] + 24 ? 1 : 0
+      }
+      return n
+    }
+    const cool = (px: Uint8ClampedArray): number => {
+      let n = 0
+      for (let i = 0; i < px.length; i += 4) {
+        n += px[i + 3] > 0 && px[i + 2] > px[i] + 8 ? 1 : 0
+      }
+      return n
+    }
+    const quiet = portrait(0)
+    const c = STAR_PORTRAIT_ART / 2
+    const at = (x: number, y: number): number => (Math.floor(y) * STAR_PORTRAIT_ART + Math.floor(x)) * 4
+    expect(quiet[at(c, c)] + quiet[at(c, c) + 1] + quiet[at(c, c) + 2]).toBeLessThan(40)
+    const radius = starLook(Kind.BlackHole, 0, 300, 0, 0).radius * (STAR_PORTRAIT_ART / 48)
+    let ring = 0
+    for (let k = 0; k < 64; k++) {
+      const t = (k / 64) * 2 * Math.PI
+      const o = at(c + Math.cos(t) * radius, c + Math.sin(t) * radius)
+      ring += quiet[o + 3] > 0 && quiet[o] > quiet[o + 2] ? 1 : 0
+    }
+    expect(ring).toBeGreaterThan(48)
+    expect(cool(quiet)).toBeGreaterThan(40)
+    expect(warm(portrait(0.3))).toBeGreaterThan(warm(quiet) * 2)
     expect(starLook(Kind.BlackHole, 0, 300, 0, 0.3).radius).toBeLessThan(starLook(Kind.BlackHole, 0, 300, 0, 0).radius)
   })
 })

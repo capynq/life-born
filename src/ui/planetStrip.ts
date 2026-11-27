@@ -13,7 +13,7 @@ import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { moonNumeral } from '../systems/generate'
 import { planetLetter } from './describe'
 import { element, setText } from './dom'
-import { artCanvas } from './cardUnit'
+import { artCanvas, SMALL_ART } from './artUnit'
 import { glyphSvg, SAVED_PIP } from './cardGlyphs'
 import { FORMING_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
@@ -25,7 +25,7 @@ export { STRIP_COLS, STRIP_MAX_SLOTS, slotStyleFor, lostSlotStatus, slotCount, s
 export type { SlotStatus, GhostStatus, HabitableMark, SlotStyle, SlotPaint } from './stripSlots'
 
 /* A slot's globe in art pixels, shown at the card's unit (LB-127). */
-export const SLOT_ART_SIZE = 21
+export const SLOT_ART_SIZE = SMALL_ART
 
 const SLOT_CENTER = SLOT_ART_SIZE / 2
 const SLOT_RADIUS = SLOT_CENTER - 0.5

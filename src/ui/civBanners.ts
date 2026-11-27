@@ -1,3 +1,5 @@
+import { artBox, SPRITE_ART } from './artUnit'
+import { EMBLEM_SMALL } from './civIcons'
 import { element } from './dom'
 
 /* Civilisation banners on the map (LB-124 map A): a DOM label per civ near its capital (emblem, name, stage icon, star count), and at system zoom a small label beside each capital, home and colony world. A civ in view whose capital is off screen gets its banner at the screen's edge with an arrow toward the capital; a click on it jumps there. Banners never pile up: `placeBanners` takes them biggest first and drops any that would cover one already placed, a galaxy name or a planet's name. Nodes are pooled and written only when their content changes. */
@@ -29,10 +31,11 @@ export interface Box {
   h: number
 }
 
+/* A banner's box at UI scale 1 for the declutter: its pictures at the HUD's unit (emblem, stage icon, gaps and padding: PAD_PX) beside its words, one row of the unit's sprites tall. */
 const CHAR_PX = 7.4
-const PAD_PX = 44
-const HEIGHT_PX = 20
-const SMALL_HEIGHT_PX = 17
+const PAD_PX = 60
+const HEIGHT_PX = 22
+const SMALL_HEIGHT_PX = 22
 const LIFT_PX = 16
 const GAP_PX = 2
 
@@ -120,8 +123,10 @@ export class CivBanners {
       const root = element('div', 'civ-banner')
       const arrow = element('span', 'civ-arrow')
       const emblem = element('span', 'civ-emblem')
+      artBox(emblem, EMBLEM_SMALL[0], EMBLEM_SMALL[1])
       const name = element('span', 'civ-banner-name')
       const icon = element('span', 'civ-icon')
+      artBox(icon, SPRITE_ART)
       const count = element('span', 'civ-banner-count')
       arrow.hidden = true
       root.append(arrow, emblem, name, icon, count)
