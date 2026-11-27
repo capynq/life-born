@@ -135,6 +135,7 @@ export class CloseGlobe {
       clouds,
       overlay: this.overlayVersion,
       level: map.width,
+      code: map.code,
       phaseX: ix & 3,
       phaseY: iy & 3,
       compAngle,
@@ -144,7 +145,7 @@ export class CloseGlobe {
     let rendered = false
     if (!sameKey(this.key, key)) {
       const table = this.geometryFor(R, half)
-      this.render(table, surface, climate, map, ring, key, day, time)
+      this.render(table, surface, climate, this.detail?.bestClimate ?? climate, map, ring, key, day, time)
       this.key = key
       rendered = true
       this.stats.renders++
@@ -204,7 +205,7 @@ export class CloseGlobe {
   }
 
   private mapFor(surface: Surface, climate: Climate | undefined, R: number): DetailMap {
-    const detail = this.detailFor(surface, climate)
+    const detail = this.detailFor(surface, climate, true)
     detail.setPaint(this.paintSet, this.bodyVersion)
     const want = detailWidthFor(R)
     if (want > 0) {
@@ -216,13 +217,25 @@ export class CloseGlobe {
     return detail.best
   }
 
-  private detailFor(surface: Surface, climate: Climate | undefined): GlobeDetail {
-    if (this.detail === null || this.detailSource !== surface || this.detailClimate !== climate) {
-      const warm = this.detailSource === surface && this.detail !== null ? this.detail : undefined
-      this.detail = new GlobeDetail(surface, climate, warm)
+  /* A new map or climate of the same world keeps the shown map until its own is baked (and, while drawing, waits for a bake in flight to land first, so a world that changes step by step never falls back to the coarse map); one that paints the same cells reuses the detail as it is. */
+  private detailFor(surface: Surface, climate: Climate | undefined, drawing = false): GlobeDetail {
+    const detail = this.detail
+    const source = this.detailSource
+    if (detail === null || source === null || source.seed !== surface.seed) {
+      this.detail = new GlobeDetail(surface, climate)
+    } else if (source === surface && this.detailClimate === climate) {
+      return detail
+    } else if (sameCells(source, this.detailClimate, surface, climate)) {
       this.detailSource = surface
       this.detailClimate = climate
+      return detail
+    } else if (drawing && detail.showingStale && detail.pending) {
+      return detail
+    } else {
+      this.detail = new GlobeDetail(surface, climate, detail)
     }
+    this.detailSource = surface
+    this.detailClimate = climate
     return this.detail
   }
 
@@ -260,6 +273,7 @@ export class CloseGlobe {
     table: SpriteTable,
     surface: Surface,
     climate: Climate | undefined,
+    painted: Climate | undefined,
     map: DetailMap,
     ring: RingSpec | null,
     key: FrameKey,
@@ -288,8 +302,8 @@ export class CloseGlobe {
     s.cols = surface.cols
     s.rows = surface.rows
     s.cloud = climate === undefined || !key.clouds ? undefined : cloudCover(surface, climate, time, day)
-    s.ramp = climate === undefined ? TERRAIN_RAMP_FLAT : climate.ramp ?? CELL_RAMP_FLAT
-    s.night = climate === undefined ? TERRAIN_NIGHT : climate.night ?? CELL_NIGHT
+    s.ramp = painted === undefined ? TERRAIN_RAMP_FLAT : painted.ramp ?? CELL_RAMP_FLAT
+    s.night = painted === undefined ? TERRAIN_NIGHT : painted.night ?? CELL_NIGHT
     s.heat = climate?.heat ?? 0
     s.splash = surface.splash
     s.glow = surface.glow
@@ -333,6 +347,10 @@ export class CloseGlobe {
       ringPass(ring, R, key.half, s, this.buf)
     }
   }
+}
+
+function sameCells(a: Surface, ca: Climate | undefined, b: Surface, cb: Climate | undefined): boolean {
+  return a.terrain === b.terrain && a.cols === b.cols && a.rows === b.rows && ca?.shade === cb?.shade && ca?.river === cb?.river && ca?.ramp === cb?.ramp && ca?.night === cb?.night
 }
 
 export const closeGlobe = new CloseGlobe()

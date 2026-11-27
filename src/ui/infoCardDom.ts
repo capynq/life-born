@@ -274,6 +274,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.subtitle,
     dom.backLink,
     dom.portrait.canvas,
+    dom.portrait.note.node,
     dom.starPortrait.canvas,
     dom.kind,
     dom.stage,

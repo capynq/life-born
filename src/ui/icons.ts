@@ -52,7 +52,11 @@ const GLYPHS: Readonly<Record<IconName, readonly string[]>> = {
 }
 
 export function iconPath(name: IconName): string {
-  const rows = GLYPHS[name]
+  return glyphPath(GLYPHS[name])
+}
+
+/* An 8x8 glyph ('#' on) as one SVG path of horizontal runs. */
+export function glyphPath(rows: readonly string[]): string {
   let d = ''
   for (let y = 0; y < rows.length; y++) {
     const row = rows[y]

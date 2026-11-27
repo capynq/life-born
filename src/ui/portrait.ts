@@ -5,6 +5,8 @@ import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
 import { PortraitSurface } from '../render/surfaceSlot'
+import { MorphSurface } from '../render/morphSlot'
+import { MorphNote } from './morphNote'
 import { axialTiltRad, planetSeed, type Climate } from '../surface'
 import type { PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
@@ -57,7 +59,8 @@ export class PlanetPortrait {
   private readonly presenter: Presenter
   private readonly bloom = new Bloom(BLOOM_FACTOR)
   private readonly fb = new Framebuffer(PORTRAIT_ART_SIZE, PORTRAIT_ART_SIZE)
-  private readonly slot = new PortraitSurface()
+  private readonly slot = new MorphSurface()
+  readonly note = new MorphNote()
   private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 }, clouds: true }
   private planet: PlanetSpec | null = null
   private tilt = 0
@@ -86,6 +89,7 @@ export class PlanetPortrait {
       this.lastClimate = this.slot.climateMap
       this.dirty = true
     }
+    this.note.show(this.slot.morph?.latch ?? null)
   }
 
   frame(gameTime: number, light: Vec2, nowMs: number = performance.now()): void {

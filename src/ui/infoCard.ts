@@ -344,6 +344,7 @@ export class InfoCard {
     this.mode = mode
     this.dom.bookmark.hidden = mode === 'galaxy'
     this.portrait.canvas.hidden = mode !== 'planet' || this.compact
+    this.portrait.note.allow(mode === 'planet')
     this.dom.closeRow.hidden = true
     this.dom.backLink.hidden = mode !== 'planet' && mode !== 'moon'
     for (const node of this.dom.starRows) {

@@ -11,6 +11,7 @@ import { generateSystem, planetState, type Offset, type SystemSpec } from '../sy
 import { orbitOf, PAIR_STAGE_CODE, regimeOf, type Regime } from '../systems/binary'
 import { pairDisplayOf, type PairDisplay } from '../systems/pairDisplay'
 import { ringSpecFor } from '../surface/rings'
+import { LabMorph } from './closeupMorph'
 
 const RINGED = { seed: 21, planet: 4 }
 const TEMPERATE = { seed: 32, planet: 2 }
@@ -112,6 +113,7 @@ export function runCloseupLab(): void {
   scene.resolveSystem = () => spec
   const camera = new Camera()
   const rigs = new CloseRigs()
+  const morph = new LabMorph(window.location.search)
   const starArtPx = STAR_ART_BASE + STAR_ART_PER_LOG10_MASS * Math.log10(Math.max(params.mass, 1))
   const view: BodyView = {
     count: 1,
@@ -185,7 +187,8 @@ export function runCloseupLab(): void {
 
   const frame = (now: number): void => {
     const t = params.hold ? params.t : params.t + (now - start) / 1000
-    const close = params.stop === 'system' ? null : buildCloseScene(rigs, {
+    morph.tick(now)
+    const close = params.stop === 'system' ? null : buildCloseScene(rigs, morph.apply({
       starId: STAR_ID,
       spec,
       starSeed: params.sys,
@@ -197,7 +200,7 @@ export function runCloseupLab(): void {
       viewW: camera.viewW,
       viewH: camera.viewH,
       pair,
-    })
+    }))
     current = close
     if (params.stop === 'system') {
       offset.dx = 0
@@ -256,6 +259,15 @@ export function runCloseupLab(): void {
       }
     },
     centre: () => ({ x: camera.viewW / 2, y: camera.viewH / 2 }),
+    morph: {
+      key: (k: string) => morph.key(k),
+      state: () => ({ ...morph.state }),
+      view: () => {
+        const rig = current?.actors.find((actor) => actor.layer === 2)?.rig
+        const view = rig?.slot.morph ?? null
+        return { step: view?.step ?? -1, cause: view?.cause ?? null, shown: rig?.slot.shownClass ?? null }
+      },
+    },
   }
 
   layout()

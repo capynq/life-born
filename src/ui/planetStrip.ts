@@ -6,7 +6,8 @@ import { C } from '../render/palette'
 import { LOOK } from '../render/planetGeometry'
 import { Presenter } from '../render/present'
 import { lockFor } from '../render/surfaceSlot'
-import { axialTiltRad, dayLength, generateClimate, generateSurface, planetSeed } from '../surface'
+import { MorphSurface } from '../render/morphSlot'
+import { axialTiltRad, dayLength, planetSeed } from '../surface'
 import { civKeyOf, CIV_KEYS, type CivLook } from '../surface/civLook'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
@@ -72,6 +73,8 @@ interface Slot {
   status: SlotStatus
   mark: HabitableMark | ''
   gate: number
+  view: MorphSurface
+  stamp: number
 }
 
 export class PlanetStrip {
@@ -209,6 +212,8 @@ export class PlanetStrip {
       status: 'present',
       mark: '',
       gate: -1,
+      view: new MorphSurface(),
+      stamp: -1,
     }
     const { row, col } = slotPlacement(index)
     button.style.gridRow = String(row + 1)
@@ -279,7 +284,8 @@ export class PlanetStrip {
     } else {
       slot.button.dataset.life = String(tint)
     }
-    const same = seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate
+    const stamp = status === 'present' ? this.track(slot, planet, state, index, seed) : -1
+    const same = seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate && stamp === slot.stamp
     if (same && bucket === slot.bucket) {
       return
     }
@@ -289,6 +295,7 @@ export class PlanetStrip {
       return
     }
     if (!same) {
+      slot.stamp = stamp
       slot.gate = gate
       slot.seed = seed
       slot.cls = state.cls
@@ -349,10 +356,8 @@ export class PlanetStrip {
     }
     const planet = this.planets[index]
     const tilt = axialTiltRad(slot.seed)
-    const surface = generateSurface(planet, slot.cls, slot.seed)
-    const civ = this.civs[index]
-    const look = this.lives[index] === undefined ? this.look : { ...this.look, life: this.lives[index], ...(civ === undefined ? {} : { civ }) }
-    const climate = generateClimate(surface, planet, slot.bucket * CLIMATE_BUCKET_K, 0, tilt, look)
+    const surface = slot.view.select(planet, slot.cls, this.starSeed, planet.index, slot.bucket * CLIMATE_BUCKET_K, 0, tilt, this.lookAt(index))
+    const climate = slot.view.climateMap ?? undefined
     this.opts.axialTilt = tilt
     const lock = lockFor(planet, this.look)
     this.opts.rotation = lock === 'locked' ? lockedRotation(this.opts.lightDir) : 0
@@ -360,6 +365,17 @@ export class PlanetStrip {
     slot.fb.clear(C.void)
     drawGlobe(slot.fb, slot.fb.emissive, SLOT_CENTER, SLOT_CENTER, SLOT_RADIUS, surface, this.opts, climate)
     slot.presenter.present(slot.fb, this.bloom)
+  }
+
+  private lookAt(index: number): PlanetLook {
+    const civ = this.civs[index]
+    return this.lives[index] === undefined ? this.look : { ...this.look, life: this.lives[index], ...(civ === undefined ? {} : { civ }) }
+  }
+
+  /* Moves the slot's look latch (LB-125) and tells whether the picture it paints changed: -1 when settled. */
+  private track(slot: Slot, planet: PlanetSpec, state: PlanetState, index: number, seed: number): number {
+    slot.view.select(planet, state.cls, this.starSeed, planet.index, state.tempK, 0, axialTiltRad(seed), this.lookAt(index))
+    return slot.view.morph === null ? -1 : slot.view.pictureStamp
   }
 
   private readonly tick = (): void => {

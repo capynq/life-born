@@ -956,6 +956,28 @@
   background: #05060b;
 }
 
+/* LB-125: the change note under the planet portrait (cause glyph and one line). */
+.card-morph {
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+  margin: 0 0 calc(6px * var(--ui-scale));
+  font-size: var(--fs-sm);
+  color: #c0cbdc;
+}
+.card-morph[hidden] {
+  display: none;
+}
+.card-morph svg {
+  flex: none;
+  color: #feae34;
+}
+.card-morph[data-cause='star'] svg { color: #fee761; }
+.card-morph[data-cause='giant'] svg { color: #e43b44; }
+.card-morph[data-cause='death'] svg { color: #8b9bb4; }
+.card-morph[data-cause='life'] svg { color: #63c74d; }
+/* LB-125 end */
+
 @media (max-width: 520px) {
   #ui {
     font-size: 14px;

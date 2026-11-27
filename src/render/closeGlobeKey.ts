@@ -17,6 +17,7 @@ export interface FrameKey {
   clouds: boolean
   overlay: number
   level: number
+  code: Uint8Array
   phaseX: number
   phaseY: number
   compAngle: number
@@ -42,6 +43,7 @@ export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.clouds === b.clouds &&
     a.overlay === b.overlay &&
     a.level === b.level &&
+    a.code === b.code &&
     a.phaseX === b.phaseX &&
     a.phaseY === b.phaseY &&
     a.compAngle === b.compAngle &&

@@ -36,6 +36,10 @@ import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 import type { CivCardLines } from '../civCard'
 import type { CivPage } from '../civWiring'
+import type { SpeedControl } from '../../ui/speed'
+import { morphBook } from '../../render/morphBook'
+import { worldLookOf } from '../../render/morphSlot'
+import { shownLookOf } from '../../surface/morph'
 
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
@@ -58,6 +62,7 @@ export interface CardPhaseDeps {
   fateEnd: Pick<FateEndLatch, 'ended'>
   ended: Pick<EndedStar, 'offer'>
   civPage: Pick<CivPage, 'linesFor' | 'galaxyLine'>
+  speed: Pick<SpeedControl, 'paused'>
 }
 
 export class CardPhase {
@@ -75,6 +80,7 @@ export class CardPhase {
 
   show(c: TickContext, frame: FrameData): void {
     const { params, scene, cam, selection, card, naming, galaxyWatch, rogueCauses, settingsUi, selector, lookup, markers, closeUp, savedBook, fateEnd, ended } = this.d
+    morphBook.tick(c.at, this.d.speed.paused)
     card.setEnded(fateEnd.ended)
     if (card.renaming && naming.renameStale()) {
       card.cancelRename()
@@ -114,7 +120,9 @@ export class CardPhase {
           c.focusFact = moonFact(moonLines)
           card.showMoon(moonLines, selection.following, planet.name, moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), planet, planetInfo, selector.planet.moon))
         } else {
-          const planetLines = planetCardLines(planet, planetInfo, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
+          const look = lookup.hostLookOf(frame, index, selector.planet.index)
+          const shownCls = shownLookOf(morphBook.track(`g:${planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index)}`, worldLookOf(planet, planetInfo.cls, look, planetInfo.tempK), look.lum ?? 1).latch).cls
+          const planetLines = planetCardLines(planet, shownCls === planetInfo.cls ? planetInfo : { ...planetInfo, cls: shownCls }, hostName, lookup.hostLightOf(frame, index), mass, lookup.impactNoteOf(planet, frame, index, sysId))
           planetLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: null })
           const life = lookup.lifeCardOf(frame, index, selector.planet.index)
           planetLines.life = life.story

@@ -1,7 +1,7 @@
 import { CloseGlobe } from './closeGlobe'
 import { Framebuffer } from './framebuffer'
 import { C, PALETTE_RGB, PALETTE_SIZE } from './palette'
-import { PortraitSurface } from './surfaceSlot'
+import { MorphSurface } from './morphSlot'
 import { type PlanetSpec } from '../systems'
 import { heatStepOf, type PlanetLook } from '../surface/look'
 import type { MoonSpec, PlanetClass } from '../systems/types'
@@ -97,10 +97,10 @@ export interface RigPrep {
 }
 
 export class CloseBodyRig {
-  readonly slot = new PortraitSurface()
+  readonly slot = new MorphSurface()
   readonly globe = new CloseGlobe()
   private built = false
-  private stamp = -1
+  private stamp = ''
   discA: number = C.void
   discB: number = C.void
   discT = 0
@@ -116,7 +116,8 @@ export class CloseBodyRig {
     } else {
       this.slot.selectMoon(prep.moon.moon, prep.planet, prep.moon.parentCls, prep.moon.parentSeed, prep.moon.index, prep.tempK, season, prep.look)
     }
-    const stamp = this.slot.lookStamp * 8 + heatStepOf(prep.tempK)
+    const morphing = this.slot.morph !== null
+    const stamp = `${this.slot.lookStamp * 8 + heatStepOf(prep.tempK)}|${this.slot.shownClass ?? prep.cls}|${prep.planet.wet ? 1 : 0}${prep.planet.bare === true ? 1 : 0}|${morphing ? this.slot.pictureStamp : -1}`
     if (this.built && stamp === this.stamp) {
       return false
     }

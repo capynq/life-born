@@ -13,6 +13,7 @@ import { TAU, LOOK, ORBIT_MAX_DOTS, PLANET_MIN_PX, PLANET_LIT_T, planetRadiusPx,
 import { drawMoons } from './planetMoons'
 import { put, ring, disc, drawBands } from './planetPrimitives'
 import { drawFormingRings } from './planetDust'
+import { dotMorph } from './morphBook'
 import type { Point } from './planetGeometry'
 
 export interface SystemLabel {
@@ -173,7 +174,11 @@ export function drawSystemFront(
     const bound = p.moons.length > 0 ? moonBoundPx(gapSpec, gapSpec.planets.indexOf(p), ppw) : 0
     const reach = r + RING_HINT_PAD_PX + outermostMoonPx(r, p, bound, ppw)
     if (((options.skipMask ?? 0) >>> p.index) % 2 === 0 && reachesFramebuffer(fb, anchor.x, anchor.y, reach)) {
-      drawPlanet(fb, anchor.x, anchor.y, r, p, state.cls, options.emissive, alpha)
+      const morph = dotMorph(p, state.cls, light.lum)
+      drawPlanet(fb, anchor.x, anchor.y, r, p, morph?.from ?? state.cls, options.emissive, alpha)
+      if (morph !== null) {
+        drawPlanet(fb, anchor.x, anchor.y, r, p, morph.to, options.emissive, alpha * morph.share)
+      }
       drawRingHint(fb, anchor.x, anchor.y, r, p, state.cls, alpha)
       if (p.moons.length > 0) {
         drawMoons(fb, anchor.x, anchor.y, r, base, p, bound, ppw, t, alpha)

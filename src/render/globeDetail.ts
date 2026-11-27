@@ -104,6 +104,9 @@ export class GlobeDetail {
   private stale = false
   private paint: readonly PaintLayer[] = NO_PAINT
   private paintVersion = -1
+  private readonly climate: Climate | undefined
+  private readyFrom: Climate | undefined
+  private warmed = false
 
   constructor(surface: Surface, climate?: Climate, warm?: GlobeDetail) {
     this.cols = surface.cols
@@ -113,20 +116,34 @@ export class GlobeDetail {
     this.noiseX = new ValueNoise3(surface.seed ^ NOISE_SALT_X)
     this.noiseY = new ValueNoise3(surface.seed ^ NOISE_SALT_Y)
     this.cellCode = cellCodesFor(surface, climate)
+    this.climate = climate
     if (warm !== undefined && warm.seedKey === surface.seed) {
       this.warpX = warm.warpX
       this.warpY = warm.warpY
       this.ready = warm.ready
+      this.readyFrom = warm.readyFrom
+      this.warmed = true
       this.stale = true
       this.fresh = 0
     } else {
       this.ready = { width: this.cols, height: this.rows, code: this.cellCode }
+      this.readyFrom = climate
       this.fresh = this.cols
     }
   }
 
   get best(): DetailMap {
     return this.ready
+  }
+
+  /* The climate the best map's codes were baked from: while a warm detail still shows the previous map, its ramps are the ones that paint it. */
+  get bestClimate(): Climate | undefined {
+    return this.readyFrom
+  }
+
+  /* Whether the best map is still the one a previous climate left while this one bakes. */
+  get showingStale(): boolean {
+    return this.stale
   }
 
   setPaint(layers: readonly PaintLayer[], version: number): void {
@@ -143,6 +160,7 @@ export class GlobeDetail {
     this.fresh = 0
     if (this.ready.width === this.cols) {
       this.ready = { width: this.cols, height: this.rows, code: this.canonicalCodes() }
+      this.readyFrom = this.climate
       this.stale = false
     } else {
       this.stale = true
@@ -165,7 +183,7 @@ export class GlobeDetail {
 
   step(rows: number = DETAIL_SLICE_ROWS): boolean {
     if (this.baking === null) {
-      const width = DETAIL_WIDTHS.find((w) => w > this.fresh && w <= this.target)
+      const width = this.stale && this.warmed ? finestUpTo(this.fresh, this.target) : DETAIL_WIDTHS.find((w) => w > this.fresh && w <= this.target)
       if (width === undefined) {
         return false
       }
@@ -180,8 +198,9 @@ export class GlobeDetail {
     bake.row = end
     if (end >= bake.height) {
       this.fresh = bake.width
-      if (!this.stale || bake.width >= this.ready.width) {
+      if (!this.stale || bake.width >= this.ready.width || (this.warmed && bake.width >= this.target)) {
         this.ready = { width: bake.width, height: bake.height, code: bake.code }
+        this.readyFrom = this.climate
         this.stale = false
       }
       this.baking = null
@@ -323,6 +342,17 @@ export class GlobeDetail {
       out[y * width + x] = hasPaint ? paintedCode(paint, cell, cellCode[cell], x, y) : cellCode[cell]
     }
   }
+}
+
+/* A warm detail bakes straight at the level it is asked for: a coarser level would not replace the map it shows. */
+function finestUpTo(fresh: number, target: number): number | undefined {
+  let best: number | undefined
+  for (const w of DETAIL_WIDTHS) {
+    if (w > fresh && w <= target) {
+      best = w
+    }
+  }
+  return best
 }
 
 function warpValue(raw: number): number {
