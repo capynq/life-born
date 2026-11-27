@@ -50,7 +50,7 @@ The owner's global instructions make the main session an **orchestrator**: it re
 
 - **Ports 5173 and 5174 belong to the owner.** Never start or stop anything there. Commits are live for them at once, so never commit a red tree.
 - **One headless Chrome at a time** across all agents, through a lock directory; one sim builder at a time; heavy work at `nice -n 19`.
-- **A builder's own Vite must allow the real `node_modules`** (`server.fs.allow`), or the pixel font silently falls back and every screenshot is wrong.
+- **A builder's own Vite must allow the real `node_modules`** (`server.fs.allow`), or the pixel font silently falls back and every screenshot is wrong. Use `scripts/vite.fonts.mjs`.
 - **Forbid background waiters in every brief** (`sleep`, `tail -f`, a second waiter). One bounded foreground wait only. A health check counts the session's child shells, not only bun and Chrome.
 - **A byte-identical behaviour trace proves little for new UI:** the trace universe has no home world with countries. Evidence for views is screenshots and tests.
 - **Read numbers through `window.__lifeborn` or the DOM,** never from a screenshot of the pixel font.
@@ -90,7 +90,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 5. Pins at the time of writing
 
-`RULES_VERSION` 14. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 1798124668 (43 entries), `LEGEND` hash 2887297581. Worker frame buffers 47. Every guide picture was shot from a seed 2 universe under rules 14. Check these against the code before trusting them.
+`RULES_VERSION` 14. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 1798124668 (43 entries), `LEGEND` hash 2887297581. Worker frame buffers 47. Every guide picture was shot from a seed 2 universe under rules 14, saved to a scratch file that is not in the repo; a re-shoot needs a new universe (`SEED`, `CIVS`) or a fresh save, and its pictures will show other worlds. Check these against the code before trusting them.
 
 ## 6. What is open
 

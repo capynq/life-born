@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then watch dust become galaxies, stars, planets and life. It is TypeScript on Vite and bun, with no UI framework: a DOM HUD over a canvas framebuffer, and a deterministic N-body sim in a Web Worker.
 
+**Starting a session? Read `docs/handoff.md` first**: where the project stands, what the owner has decided, how work is landed here and what is open. The milestone's scope is `docs/milestone-1-playable.md`.
+
 ## Commands
 
 - `bun install`
@@ -25,6 +27,8 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - `trace`: a behaviour trace for refactors (`bun scripts/trace.ts --url http://127.0.0.1:<port> --out <file.json> [--years <yr/s>]`; `--years` picks that rate after the first leg's 120 game-s and resumes at it). It drives the game in headless Chrome and records categorical facts with digits masked: HUD labels, selection, dive, Esc, panels, save and resume, galaxies, feed, card, follow and toasts. Record the base tree and your tree. A pure move must give byte-identical JSON. Run the base twice first, to confirm it is stable.
   - `guide-shots`: the pictures of the `[?]` guides (LB-124; `src/ui/guides.ts`, words in `src/ui/guideText.ts`). It boots the game on its own Vite (port 5291, or `--url`), from `SAVE=<file.lifeborn>` or from `SEED` run until `CIVS` civilisations live, and writes each guide's cropped screenshots at 1x and 2x with `manifest.json` (highlight boxes) into `public/guide/`. `ONLY=<ids>` limits it; `GUIDE_LOCK=<dir>` takes a browser lock. Re-shoot after changing a window a guide shows; `tests/guides.test.ts` checks every `[?]` has a guide, a picture and its words.
   - `bun scripts/artProbe.ts --url http://127.0.0.1:<port>` (`SAVE=<file.lifeborn>`, `DPRS`, `VIEWS`, `SCALES`, `ONLY`, `OUT`, `WHY=1`): every HUD window and card kind and tab at 1280x800 and 1440x900, device ratios 1, 1.5 and 2, UI scales 1, 1.25 and 1.5; lists every `.art` element and canvas in `#ui` whose left, top, width or height is not a whole number of device pixels, with the fractional ancestors under `WHY=1`. It needs your own Vite and the browser lock; exits 1 while anything is listed. Re-run it after changing a window's layout.
+  - `bun scripts/wheelDriftProbe.ts --url http://127.0.0.1:<port>` (`--only`, `--clocks`): how far the wheel's target moves on screen per notch, 12 notches in and 12 out, for a selected star (followed or not), a planet, a moon, a black hole, a galaxy and nothing selected, with the clock running and paused (LB-130). Run it on the base and on your tree after touching the wheel, the follow or the close-up.
+  - `scripts/vite.fonts.mjs`: the Vite config for a copy of the tree whose `node_modules` is a symlink (`VROOT=<tree> VCACHE=<dir outside the repo> VPORT=<52xx> node_modules/.bin/vite --config scripts/vite.fonts.mjs`). Without it the pixel font is refused and falls back, and every screenshot from that copy is wrong.
 - Comment check, which must print nothing: `grep -rIn '//' src tests scripts | grep -v http | grep -vE '// (eslint|@ts-|prettier)|/// <'`
 
 ## Working in this repo
@@ -63,6 +67,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - `SelectionControl`: what is selected. Helpers: `WorldLookup`, `Markers`.
   - `CameraControl`: flights, follow and framing. Helpers: `ViewFit`, `ReturnPoint`, `FocusResolver`, `NextWorld` (the N key), `FeedFocus` (jumps from the log and toasts).
   - `CloseUp`: deep zoom on the selected body (seamless zoom, no separate close-up mode since LB-81).
+  - `WorldWatch`, `WorldViews`, `WorldStrip` (LB-124 W4): which home world is watched; its Countries, Cities and Natural views from the sim's world tables, painted by `src/render/world*.ts` on the close-up globe and the card portrait; the watch strip's history icons and look-back window.
   - `GalaxyWatch` (`galaxies.ts`): the galaxies the page tracks.
   - `Input` with `actionTable.ts`: the keys and the pointer. `buildActions` returns a `Record<Action, …>`, so the type check catches a missing action.
   - Wiring modules: saves (`persistWiring`, `resume`), the HUD, settings, naming, the opening and the feed.
@@ -70,7 +75,7 @@ Life-Born is a relaxing pixel-art universe sandbox: click the Singularity, then 
   - Per-tick values pass through `TickContext`.
   - Each phase declares its own `XPhaseDeps` interface; `FramePorts` is their intersection.
   - The phase order and the values that carry across frames (for example, what was drawn last frame) are a contract. Read `docs/frame-order.md` before you reorder or add a step.
-- **One owner per shared value** (LB-16). SelectionControl owns the follow flag (GalaxyWatch keeps the storage; other modules read a `SelectionView`), and `Camera.place` is the one writer of the camera pose. Route any new write through them; `tests/one-writer.test.ts` checks both.
+- **One owner per shared value** (LB-16). SelectionControl owns the follow flag (GalaxyWatch keeps the storage; other modules read a `SelectionView`), and `Camera.place` is the one writer of the camera pose, and `WorldWatch` (`src/app/worldWatch.ts`) is the one sender of `watchWorld` (a dev pin, then the home of the civilisation watch mode follows, then the selected home world). Route any new write through them; `tests/one-writer.test.ts` checks them.
 
 **Engine.**
 - `Region.step` (`src/engine/region.ts`) runs:
