@@ -111,8 +111,9 @@ Tools: a lab page (`lab=impacts` [t]) that plays one system's schedule at any cl
 | C5 | Mid impactors, giant and star hits, interstellar visitors, meteors | Criteria 4 and 10 again |
 | C6 | The hand: your comet's path, the shield's deflection | Criterion 9 |
 
-## 10. Questions for the owner (when this is picked up)
+## 10. The owner's answers (2026-11-27, docs/decisions.md)
 
-1. **Rails or real bodies?** This description recommends rails (section 2). Real N-body comets would be less predictable and cost speed everywhere.
-2. **May a coming hit hold the clock** on the world you are looking at (section 4), as a civilisation's fast ages do?
-3. **How busy should a system look?** One visible visitor every few game-minutes and mid impactors only in the system you are in is the quiet option.
+1. **Rails, if a zoomed-in comet is a partly detailed body.** So L3 gains a comet close-up: selecting or zooming into an impactor shows a nucleus with a seeded shape and shading, a coma that grows as it nears the star and a tail that points away from it, by the same size rule as other bodies (dot, then disc, then surface). This is a new acceptance criterion: a zoom ladder of one comet from a 1 px streak to a detailed body with no pop.
+2. **One automatic slow-down, then hands off.** When a big impactor nears the world you have selected or watch, the clock slows once, far enough to see the fall and the impact in real time. The game then leaves the clock where it is; the player speeds it up. This replaces section 4's "returns to your pick" and the last-leg film for the selected world; the film remains only for hits you are not looking at, if it is kept at all (a designer's call, since a film of a real path is still real).
+3. **Lively, and nothing fake.** Section 3's page-only meteors are dropped. Every comet and meteor drawn is a sim record with a path and an end, so the mid impactors, giant and star hits and visitors of section 3 carry the liveliness, and their rates are tuned for a system that visibly has traffic. Criterion 10 becomes: nothing drawn that the sim does not hold.
+   - **Built things follow the same rule.** Satellites, megastructures and smaller structures appear around a world or star when a civilisation has really built them (the world sim's spaceports and the energy ladder, W5), and never as decoration. That work belongs to the world sim's W5, not to this feature; this feature only shares the level-of-detail rule (nothing per object outside the system you are in).

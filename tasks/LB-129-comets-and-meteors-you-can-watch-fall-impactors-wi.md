@@ -20,3 +20,4 @@ The feature description, with the affected logic, levels of detail, cost bounds,
 ## Done when
 
 ## Notes
+- 2026-11-27 The owner answered the three questions (docs/decisions.md; section 10 of the description): rails, if a zoomed-in comet is a partly detailed body; one automatic slow-down to see the impact in real time, then the player owns the clock; lively, with nothing drawn that the sim does not hold (no decorative meteors). Built satellites and structures follow the same rule and belong to the world sim's W5.
