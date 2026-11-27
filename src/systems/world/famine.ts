@@ -5,31 +5,26 @@ import { addLog, draw } from './state'
 import type { Blight, CivVars, WorldState } from './types'
 
 const SETTLED_FARM = 2
-const risk = new Uint8Array(WORLD.regions)
 const fresh = new Int16Array(WORLD.regions)
 
-/* The fields at risk in a famine that began in `start` (design 4.8): farmed regions drier than the farmed median, plus a keyed 15 to 30% of the rest. A pure function of the land, the farmed set and the start year, so every tick of the famine reads the same set. */
-const memo = { land: null as Land | null, seed: -1, civ: -1, start: -1, n: 0, farmed: new Uint8Array(WORLD.regions) }
-
-function atRisk(s: WorldState, land: Land, start: number): number {
-  let same = memo.land === land && memo.seed === s.seed && memo.civ === s.civ && memo.start === start
+/* The fields at risk in a famine that began in `start` (design 4.8): farmed regions drier than the farmed median, plus a keyed 15 to 30% of the rest. A pure function of the land, the farmed set and the start year, so every tick of the famine reads the same set; it is kept in the world's cache with the farmed set it was read from. */
+function atRisk(s: WorldState, land: Land, start: number): Uint8Array {
+  const memo = s.cache
+  let same = memo.famineLand === land && memo.famineStart === start
   for (const r of land.habList) {
     const f = s.settled[r] === SETTLED_FARM ? 1 : 0
     same = same && memo.farmed[r] === f
     memo.farmed[r] = f
   }
-  if (same) {
-    return memo.n
+  if (!same) {
+    memo.famineLand = land
+    memo.famineStart = start
+    memo.famineN = riskOf(s, land, start, memo.risk)
   }
-  memo.land = land
-  memo.seed = s.seed
-  memo.civ = s.civ
-  memo.start = start
-  memo.n = riskOf(s, land, start)
-  return memo.n
+  return memo.risk
 }
 
-function riskOf(s: WorldState, land: Land, start: number): number {
+function riskOf(s: WorldState, land: Land, start: number, risk: Uint8Array): number {
   risk.fill(0)
   const rains: number[] = []
   for (const r of land.habList) {
@@ -55,9 +50,11 @@ function riskOf(s: WorldState, land: Land, start: number): number {
 
 /* The civ's famine pattern starts: the driest one to famineSeeds fields at risk fail first. */
 export function startFamine(s: WorldState, land: Land, year: number, end: number): void {
-  if (atRisk(s, land, year) === 0) {
+  const risk = atRisk(s, land, year)
+  if (s.cache.famineN === 0) {
     return
   }
+  s.cache.harmDirty = true
   s.hungerAt.fill(-1)
   s.fedAt.fill(-1)
   s.blights = s.blights.filter((b) => b.kind !== BLIGHT.famine)
@@ -77,8 +74,9 @@ function starving(s: WorldState, r: number, b: Blight): boolean {
 /* One tick of a running famine: starving fields lose famineLoss of their people a blight tick while the world holds more than the civ's total, and the failure spreads to bordering fields at risk with chance famineHop a blight tick. Once the cover hit is met, or at the pattern's end, every struck field starts to recover. */
 export function spreadFamine(s: WorldState, land: Land, b: Blight, v: CivVars, from: number, year: number): void {
   const dt = Math.min(year, b.end) - Math.max(from, b.start)
+  s.cache.harmDirty = true
   if (dt > 0 && b.met === 0) {
-    atRisk(s, land, b.start)
+    const risk = atRisk(s, land, b.start)
     const chance = 1 - Math.pow(1 - WORLD.famineHop, dt / WORLD.blightTick)
     let n = 0
     for (const r of land.habList) {

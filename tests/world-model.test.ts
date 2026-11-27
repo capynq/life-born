@@ -8,7 +8,7 @@ import { coverAt } from '../src/systems/civ/vars'
 import { LOG, NO_CITY, NONE, WORLD } from '../src/systems/world/config'
 import { buildLand } from '../src/systems/world/land'
 import { landInputOf, type LandInput } from '../src/systems/world/landInput'
-import { buildPartition, cellRegions, regionAt, regionAtBrute } from '../src/systems/world/partition'
+import { buildPartition, cellRegions, fbm2, regionAt, regionAtBrute } from '../src/systems/world/partition'
 import { createRun, FOUND_YEAR, runTo, type WorldRun } from '../src/systems/world/run'
 import { COL, coverOf } from '../src/systems/world/script'
 import { exportWorld, importWorld, worldDigest } from '../src/systems/world/state'
@@ -41,6 +41,19 @@ describe('regions', () => {
         const a = rng.range(0, 2 * Math.PI)
         const r = Math.sqrt(1 - u * u)
         expect(regionAt(p, r * Math.cos(a), u, r * Math.sin(a))).toBe(regionAtBrute(p, r * Math.cos(a), u, r * Math.sin(a)))
+      }
+    }
+  })
+
+  test("the warp's inlined two-octave noise equals ValueNoise3.fbm bit for bit", () => {
+    const rng = new Rng(17)
+    for (const seed of [1, 1001, 4242]) {
+      const p = buildPartition(seed)
+      for (let i = 0; i < 4000; i++) {
+        const x = rng.range(-40, 40)
+        const y = rng.range(-40, 40)
+        const z = rng.range(-40, 40)
+        expect(Object.is(fbm2(p, x, y, z), p.noise.fbm(x, y, z, 2))).toBe(true)
       }
     }
   })
@@ -95,6 +108,18 @@ describe('determinism and schedule independence', () => {
         }
       })
       expect(cuts).toBeGreaterThan(10)
+      expect(worldDigest(run.world)).toBe(once)
+    }, 60_000)
+
+    test(`${cls} ${seed}: export and import after every tick (a fresh cache every tick) equals the unbroken run`, () => {
+      const end = endOf(cls, seed)
+      const once = digestAllAtOnce(cls, seed, end)
+      const run = newRun(cls, seed)
+      const ticks = tickByTick(run, end, () => {
+        run.world = importWorld(exportWorld(run.world))
+      })
+      expect(ticks).toBeGreaterThan(100)
+      expect(Object.keys(run.world)).not.toContain('cache')
       expect(worldDigest(run.world)).toBe(once)
     }, 60_000)
   }
@@ -350,6 +375,6 @@ describe('names', () => {
 
 describe('golden', () => {
   test('the temperate world of seed 2 at 300 Myr past the leap is pinned', () => {
-    expect(digestAllAtOnce('temperate', 2, endOf('temperate', 2))).toBe('031e7288daa70c9c')
+    expect(digestAllAtOnce('temperate', 2, endOf('temperate', 2))).toBe('9190787c0714a838')
   }, 60_000)
 })

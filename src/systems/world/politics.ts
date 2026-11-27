@@ -5,6 +5,8 @@ import { cityById, draw } from './state'
 import type { CivVars, WorldState } from './types'
 
 const unrest = new Float64Array(WORLD.regions)
+const restless = new Int32Array(WORLD.countryIds)
+const hopsOf: (Uint8Array | null)[] = new Array<Uint8Array | null>(WORLD.countryIds).fill(null)
 const UNREST_LINE = 1.5
 
 /* The count K pulls toward (design 4.3, the mock's curve): 1 + (1 - K)^1.15 x 11 plus the era's bias, within 1 to 12. */
@@ -13,23 +15,23 @@ export function targetCount(K: number, era: number): number {
   return Math.min(12, Math.max(1, Math.round(1 + Math.pow(1 - K, 1.15) * 11) + bias))
 }
 
-/* Unrest per owned region: hops from the capital over the era's reach, a foreign culture and devastation. */
+/* Unrest per region owned by a living country: hops from the capital over the era's reach, a foreign culture and devastation. One pass over the regions, each read against its owner. */
 function fillUnrest(s: WorldState, land: Land, era: number): void {
   unrest.fill(0)
   const reach = Math.max(1, WORLD.reach[era])
   for (const c of s.countries) {
-    if (c.ended >= 0) {
+    hopsOf[c.id] = c.ended < 0 ? capitalHops(s, land, c, era) : null
+  }
+  const owner = s.owner
+  for (const r of land.habList) {
+    const o = owner[r]
+    if (o === NONE || s.countries[o].ended >= 0) {
       continue
     }
-    const hops = capitalHops(s, land, c, era)
-    for (const r of land.habList) {
-      if (s.owner[r] !== c.id) {
-        continue
-      }
-      const far = hops === null ? 2 : Math.min(3, hops[r] / reach)
-      const line = s.member[r]
-      unrest[r] = far + (s.culture[r] !== c.id || (line !== NONE && line !== c.id) ? 1 : 0) + s.devast[r]
-    }
+    const hops = hopsOf[o]
+    const far = hops === null ? 2 : Math.min(3, hops[r] / reach)
+    const line = s.member[r]
+    unrest[r] = far + (s.culture[r] !== o || (line !== NONE && line !== o) ? 1 : 0) + s.devast[r]
   }
 }
 
@@ -53,16 +55,19 @@ export function secede(s: WorldState, land: Land, era: number, year: number): nu
     return -1
   }
   fillUnrest(s, land, era)
+  restless.fill(0)
+  for (const r of land.habList) {
+    if (unrest[r] >= UNREST_LINE && s.owner[r] !== NONE) {
+      restless[s.owner[r]]++
+    }
+  }
   let worst = -1
   let worstCount = 0
   for (const c of s.countries) {
     if (c.ended >= 0 || c.regions < 3) {
       continue
     }
-    let count = 0
-    for (const r of land.habList) {
-      count += s.owner[r] === c.id && unrest[r] >= UNREST_LINE ? 1 : 0
-    }
+    const count = restless[c.id]
     if (count > worstCount) {
       worst = c.id
       worstCount = count

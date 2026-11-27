@@ -1,6 +1,7 @@
 import { civDraw } from '../../engine/civClock'
 import { hash32 } from '../../sim/rng'
 import { numbersDigest } from '../civ/digest'
+import { newCache } from './cache'
 import { NO_CITY, NONE, WORLD } from './config'
 import type { City, WorldState } from './types'
 
@@ -9,7 +10,7 @@ const SCALE = 1 / 4294967296
 
 /* A fresh world for one civ on one land. Nothing ticks until the script's founding row arrives. */
 export function createWorldState(seed: number, civ: number, ice = false): WorldState {
-  return {
+  const s: Omit<WorldState, 'cache'> = {
     seed,
     civ,
     ice: ice ? 1 : 0,
@@ -48,6 +49,8 @@ export function createWorldState(seed: number, civ: number, ice = false): WorldS
     nextCity: 0,
     peakCities: 0,
   }
+  Object.defineProperty(s, 'cache', { value: newCache(), enumerable: false, writable: false })
+  return s as WorldState
 }
 
 /* A keyed uniform in (0, 1) for (seed, civ, entity, tick year, salt): it never depends on how ticks were grouped. */
@@ -55,23 +58,51 @@ export function draw(s: WorldState, entity: number, year: number, salt: number):
   return (civDraw(s.seed, hash32(s.civ, entity), year, salt) + 0.5) * SCALE
 }
 
+/* The same draws for many regions at one (year, salt), as a hot loop takes them: regionDraws sets the year and salt, regionDraw(r) equals draw(s, r, year, salt) with the per-region part of civDraw's key read from the world's cache. */
+const rd = { keys: new Uint32Array(0) as Uint32Array, low: 0, tail: 0 }
+
+export function regionDraws(s: WorldState, year: number, salt: number): void {
+  const c = s.cache
+  if (c.drawKeys === null) {
+    const keys = new Uint32Array(WORLD.regions)
+    for (let r = 0; r < keys.length; r++) {
+      keys[r] = hash32(s.seed, hash32(s.civ, r))
+    }
+    c.drawKeys = keys
+  }
+  rd.keys = c.drawKeys
+  rd.low = year % 4294967296
+  rd.tail = hash32(Math.floor(year / 4294967296), salt)
+}
+
+export function regionDraw(r: number): number {
+  return (hash32(hash32(rd.keys[r], rd.low), rd.tail) + 0.5) * SCALE
+}
+
+/* A city by id, through an index kept in the world's cache: rebuilt when the city array is replaced (trimmed), extended when cities are appended. Ids are unique, so a stale slot never matches. */
 export function cityById(s: WorldState, id: number): City | undefined {
   const list = s.cities
-  let lo = 0
-  let hi = list.length - 1
-  while (lo <= hi) {
-    const mid = (lo + hi) >> 1
-    const v = list[mid].id
-    if (v === id) {
-      return list[mid]
-    }
-    if (v < id) {
-      lo = mid + 1
-    } else {
-      hi = mid - 1
-    }
+  const c = s.cache
+  if (c.cityList !== list || c.cityLen > list.length) {
+    c.cityList = list
+    c.cityLen = 0
   }
-  return undefined
+  if (c.cityLen < list.length) {
+    if (c.cityIdx.length < s.nextCity) {
+      const grown = new Int32Array(Math.max(s.nextCity, 2 * c.cityIdx.length))
+      grown.set(c.cityIdx)
+      c.cityIdx = grown
+    }
+    for (let i = c.cityLen; i < list.length; i++) {
+      c.cityIdx[list[i].id] = i
+    }
+    c.cityLen = list.length
+  }
+  if (id < 0 || id >= c.cityIdx.length) {
+    return undefined
+  }
+  const city = list[c.cityIdx[id]]
+  return city !== undefined && city.id === id ? city : undefined
 }
 
 /* Whether the world is in the dark years after a Fall. */
@@ -99,14 +130,17 @@ export function exportWorld(s: WorldState): WorldExport {
   return JSON.parse(JSON.stringify(out)) as WorldExport
 }
 
+/* The import fills a fresh world, so an imported world has the same shape as a created one and a fresh cache. */
 export function importWorld(data: WorldExport): WorldState {
-  const s = JSON.parse(JSON.stringify(data)) as Record<string, unknown>
-  const fresh = createWorldState(0, 0) as unknown as Record<string, unknown>
-  for (const key of TYPED) {
-    const make = fresh[key] as Uint8Array
-    s[key] = new (make.constructor as Uint8ArrayConstructor)(s[key] as number[])
+  const copy = JSON.parse(JSON.stringify(data)) as Record<string, unknown>
+  const s = createWorldState(0, 0)
+  const out = s as unknown as Record<string, unknown>
+  const makers = TYPED.map((key) => s[key].constructor as Uint8ArrayConstructor)
+  for (const key of Object.keys(copy)) {
+    out[key] = copy[key]
   }
-  return s as unknown as WorldState
+  TYPED.forEach((key, i) => (out[key] = new makers[i](copy[key] as number[])))
+  return s
 }
 
 export function worldDigest(s: WorldState): string {

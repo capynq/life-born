@@ -1,7 +1,8 @@
 import { touched } from './borders'
 import { FORM, LOG, NO_CITY, NONE, PURPOSE, SALT, WORLD } from './config'
+import { sums } from './growth'
 import { hopsFrom, type Land } from './land'
-import { addLog, cityById, draw, inDark } from './state'
+import { addLog, cityById, draw, inDark, regionDraw, regionDraws } from './state'
 import type { City, Country, WorldState } from './types'
 
 const strengthOf = new Float64Array(WORLD.countryIds)
@@ -11,21 +12,47 @@ export function isAlive(c: Country): boolean {
   return c.ended < 0
 }
 
-/* A country that ends never lives again, so every country before the first living one stays ended: the count starts there (a speed-up only, kept per state object outside it). */
-const firstAlive = new WeakMap<WorldState, number>()
-
+/* A country that ends never lives again, so every country before the first living one stays ended: the count starts there (a speed-up only, kept in the world's cache). */
 export function aliveCount(s: WorldState): number {
+  const cache = s.cache
+  if (cache.aliveStamp === cache.stamp) {
+    return cache.aliveN
+  }
   const list = s.countries
-  let lo = firstAlive.get(s) ?? 0
+  let lo = cache.firstAlive
   while (lo < list.length && list[lo].ended >= 0) {
     lo++
   }
-  firstAlive.set(s, lo)
+  s.cache.firstAlive = lo
   let n = 0
   for (let i = lo; i < list.length; i++) {
     n += list[i].ended < 0 ? 1 : 0
   }
+  cache.aliveStamp = cache.stamp
+  cache.aliveN = n
   return n
+}
+
+/* Regions holding a union member line (kept in the world's cache by setOwner and the unions). */
+export function memberCount(s: WorldState): number {
+  const cache = s.cache
+  if (cache.members < 0) {
+    let n = 0
+    for (let r = 0; r < s.member.length; r++) {
+      n += s.member[r] !== NONE ? 1 : 0
+    }
+    cache.members = n
+  }
+  return cache.members
+}
+
+/* The one writer of a union member line. */
+export function setMember(s: WorldState, region: number, line: number): void {
+  const cache = s.cache
+  if (cache.members >= 0) {
+    cache.members += (line !== NONE ? 1 : 0) - (s.member[region] !== NONE ? 1 : 0)
+  }
+  s.member[region] = line
 }
 
 /* The palette slot least used by the living countries, ties broken by a keyed rotation: fixed at founding, so a conquest never recolours the others. */
@@ -72,7 +99,7 @@ export function newCountry(s: WorldState, capital: number, year: number, parent 
     partner: -1,
   }
   s.countries.push(c)
-  touched()
+  touched(s)
   const seat = capital >= 0 ? cityById(s, capital) : undefined
   if (seat !== undefined) {
     seat.purpose = PURPOSE.capital
@@ -112,12 +139,12 @@ export function nearCapital(s: WorldState, land: Land, r: number, era: number): 
 /* The one writer of a region's owner. A change of owner clears its union member line; a union sets it again after. */
 export function setOwner(s: WorldState, region: number, id: number): void {
   const old = s.owner[region]
-  s.member[region] = NONE
+  setMember(s, region, NONE)
   if (old !== NONE) {
     s.countries[old].regions--
   }
   s.owner[region] = id
-  touched()
+  touched(s)
   if (id !== NONE) {
     s.countries[id].regions++
     if (s.culture[region] === NONE) {
@@ -133,12 +160,12 @@ export function setOwner(s: WorldState, region: number, id: number): void {
   }
 }
 
-export function endCountry(c: Country, year: number, cause: number): void {
+export function endCountry(s: WorldState, c: Country, year: number, cause: number): void {
   if (c.ended >= 0) {
     return
   }
   c.ended = year
-  touched()
+  touched(s)
   c.cause = cause
   c.capital = -1
   c.strength = 0
@@ -211,15 +238,25 @@ export function claim(s: WorldState, land: Land, era: number, dt: number, year: 
   if (chance <= 0 || inDark(s, year)) {
     return
   }
+  const cache = s.cache
+  if (cache.claimLand === land && cache.claimStamp === cache.stamp && cache.claimVer === cache.settledVer) {
+    return
+  }
   const reach = WORLD.reach[era]
   const sea = WORLD.seaReach[era]
   const owner = s.owner
   const settled = s.settled
   const list = land.habList
   let n = 0
+  let open = 0
+  regionDraws(s, year, SALT.claim)
   for (let i = 0; i < list.length; i++) {
     const r = list[i]
-    if (owner[r] !== NONE || settled[r] < 2 || !ownedNear(land, owner, r, sea) || draw(s, r, year, SALT.claim) >= chance) {
+    if (owner[r] !== NONE || settled[r] < 2) {
+      continue
+    }
+    open++
+    if (!ownedNear(land, owner, r, sea) || regionDraw(r) >= chance) {
       continue
     }
     let best = -1
@@ -251,29 +288,39 @@ export function claim(s: WorldState, land: Land, era: number, dt: number, year: 
   for (let i = 0; i < n; i += 2) {
     setOwner(s, fresh[i], fresh[i + 1])
   }
+  if (open === 0) {
+    cache.claimLand = land
+    cache.claimStamp = cache.stamp
+    cache.claimVer = cache.settledVer
+  }
 }
 
 /* Strength: the people a country holds, less its devastation (design 4.3; the era's tech and K are common to all and left out). Countries with no land end. */
 export function updateStrength(s: WorldState, land: Land, year: number): void {
-  strengthOf.fill(0)
-  const owner = s.owner
-  const pop = s.pop
-  const devast = s.devast
-  const list = land.habList
-  for (let i = 0; i < list.length; i++) {
-    const r = list[i]
-    const o = owner[r]
-    if (o !== NONE) {
-      strengthOf[o] += pop[r] * (1 - devast[r])
+  let strength = strengthOf
+  if (sums.world === s && sums.land === land && sums.ticks === s.ticks && sums.stamp === s.cache.stamp) {
+    strength = sums.strength
+  } else {
+    strengthOf.fill(0)
+    const owner = s.owner
+    const pop = s.pop
+    const devast = s.devast
+    const list = land.habList
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i]
+      const o = owner[r]
+      if (o !== NONE) {
+        strengthOf[o] += pop[r] * (1 - devast[r])
+      }
     }
   }
   for (const c of s.countries) {
     if (c.ended >= 0) {
       continue
     }
-    c.strength = strengthOf[c.id]
+    c.strength = strength[c.id]
     if (c.regions <= 0) {
-      endCountry(c, year, LOG.conquest)
+      endCountry(s, c, year, LOG.conquest)
     }
   }
 }

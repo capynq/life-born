@@ -96,14 +96,18 @@ function spreadBlights(s: WorldState, land: Land, v: CivVars, from: number, year
   if (s.blights.length === 0) {
     return
   }
+  let over = false
   for (const b of s.blights) {
     if (b.kind === BLIGHT.plague) {
       spreadPlague(s, land, b, v, from, year)
     } else {
       spreadFamine(s, land, b, v, from, year)
     }
+    over ||= year >= b.end
   }
-  s.blights = s.blights.filter((b) => year < b.end)
+  if (over) {
+    s.blights = s.blights.filter((b) => year < b.end)
+  }
 }
 
 /* Keyframes for looking back run through the home stages only: the star ages change little on the ground and would thin the home arc's pictures away. */

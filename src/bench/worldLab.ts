@@ -19,6 +19,7 @@ import { Labels } from './worldLabLabels'
 import { Legend } from './worldLabLegend'
 import { runManyWorlds } from './worldLabMany'
 import { runSheet } from './worldLabSheet'
+import { runTickBenchPage } from './worldLabTicksPage'
 import { eventsOf } from './worldLabMarks'
 import { Panel, type Sample } from './worldLabPanel'
 import { Scrubber } from './worldLabScrub'
@@ -84,6 +85,10 @@ export function runWorldLab(): void {
   const host = document.getElementById('lab') as HTMLElement
   if (params.get('many') !== null) {
     runManyWorlds(host, params)
+    return
+  }
+  if (params.get('bench') !== null) {
+    runTickBenchPage(host, params)
     return
   }
   if (params.get('sheet') !== null) {

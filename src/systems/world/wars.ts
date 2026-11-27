@@ -2,8 +2,8 @@ import { LOG, NO_CITY, NONE, PURPOSE, RUIN, SALT, WAR_KIND, WORLD } from './conf
 import { ruin } from './cities'
 import { canFound, checkCapitals, endCountry, foundCountry, setOwner } from './countries'
 import { hopsFrom, type Land } from './land'
-import { atWar, borders, busy, ids, pairLen, SLOTS } from './borders'
-import { addLog, cityById, draw } from './state'
+import { atWar, borders, busy, SLOTS } from './borders'
+import { addLog, cityById, draw, regionDraw, regionDraws } from './state'
 import type { CivVars, War, WorldState } from './types'
 
 const front = new Int16Array(WORLD.regions)
@@ -12,6 +12,8 @@ const score = new Float64Array(WORLD.regions)
 
 /* The best pair to fight, by border x aggression x balance x keyed noise (design 4.4), skipping pairs already at war; or -1. */
 function pickPair(s: WorldState, n: number, year: number, salt: number, skipBusy: boolean): number {
+  const pairLen = s.cache.pairLen
+  const ids = s.cache.ids
   let best = -1
   let bestScore = 0
   for (let i = 0; i < n; i++) {
@@ -54,7 +56,10 @@ export function maybeBorderWar(s: WorldState, land: Land, v: CivVars, dt: number
   if (u >= 1 - Math.exp(-rate * dt * (0.5 + v.T) * 2)) {
     return
   }
-  const n = borders(s, land, v.era)
+  const b = borders(s, land, v.era)
+  const n = b.bordersN
+  const pairLen = b.pairLen
+  const ids = b.ids
   let sum = 0
   let pairs = 0
   for (let k = 0; k < n * SLOTS; k++) {
@@ -105,7 +110,7 @@ export function civilSplit(s: WorldState, land: Land, era: number, year: number)
 
 /* The civ's war pattern (a great war): the top two bordering pairs fight until the pattern ends; with one country, a civil war. */
 export function greatWar(s: WorldState, land: Land, v: CivVars, year: number, end: number): void {
-  let n = borders(s, land, v.era)
+  let n = borders(s, land, v.era).bordersN
   if (n === 1) {
     const pair = civilSplit(s, land, v.era, year)
     if (pair >= 0) {
@@ -119,7 +124,7 @@ export function greatWar(s: WorldState, land: Land, v: CivVars, year: number, en
       return
     }
     startWar(s, pair, WAR_KIND.great, year, end)
-    n = borders(s, land, v.era)
+    n = borders(s, land, v.era).bordersN
   }
 }
 
@@ -163,13 +168,17 @@ function take(s: WorldState, w: War, r: number, to: number, year: number): void 
 
 /* Whether region r borders `other` by land, or by a sea link within the era's reach: the war front's rule. */
 function facesEnemy(s: WorldState, land: Land, r: number, other: number, sea: number): boolean {
-  for (let e = land.eStart[r]; e < land.eStart[r + 1]; e++) {
-    if (s.owner[land.eTo[e]] === other) {
+  const owner = s.owner
+  const eTo = land.eTo
+  for (let e = land.eStart[r], end = land.eStart[r + 1]; e < end; e++) {
+    if (owner[eTo[e]] === other) {
       return true
     }
   }
-  for (let e = land.sStart[r]; e < land.sStart[r + 1]; e++) {
-    if (land.sDist[e] <= sea && s.owner[land.sTo[e]] === other) {
+  const sTo = land.sTo
+  const sDist = land.sDist
+  for (let e = land.sStart[r], end = land.sStart[r + 1]; e < end; e++) {
+    if (sDist[e] <= sea && owner[sTo[e]] === other) {
       return true
     }
   }
@@ -197,21 +206,27 @@ function fight(s: WorldState, land: Land, w: War, era: number, from: number, yea
     return
   }
   const sea = WORLD.seaReach[era]
+  const owner = s.owner
+  const list = land.habList
+  const wa = w.a
+  const wb = w.b
   let n = 0
-  for (const r of land.habList) {
-    const o = s.owner[r]
-    if (o !== w.a && o !== w.b) {
+  for (let i = 0; i < list.length; i++) {
+    const r = list[i]
+    const o = owner[r]
+    if (o !== wa && o !== wb) {
       continue
     }
-    const other = o === w.a ? w.b : w.a
+    const other = o === wa ? wb : wa
     if (facesEnemy(s, land, r, other, sea)) {
       front[n] = r
       frontTo[n++] = other
     }
   }
-  const pushes = Math.floor(years * WORLD.flipPace[era] + draw(s, w.a * 256 + w.b, year, SALT.flip))
+  const pushes = Math.floor(years * WORLD.flipPace[era] + draw(s, wa * 256 + wb, year, SALT.flip))
+  regionDraws(s, year, SALT.flip + 1)
   for (let k = 0; k < n; k++) {
-    score[k] = pressure(s, land, front[k], frontTo[k], s.owner[front[k]]) * draw(s, front[k], year, SALT.flip + 1)
+    score[k] = pressure(s, land, front[k], frontTo[k], owner[front[k]]) * regionDraw(front[k])
   }
   for (let p = 0; p < pushes; p++) {
     let best = -1
@@ -238,7 +253,7 @@ function annex(s: WorldState, land: Land, winner: number, loser: number, year: n
       setOwner(s, r, winner)
     }
   }
-  endCountry(s.countries[loser], year, LOG.conquest)
+  endCountry(s, s.countries[loser], year, LOG.conquest)
   addLog(s, year, LOG.conquest, winner, loser)
 }
 
@@ -251,21 +266,25 @@ export function advanceWars(s: WorldState, land: Land, v: CivVars, from: number,
     fight(s, land, w, v.era, from, year)
   }
   checkCapitals(s, year)
-  const left: War[] = []
-  for (const w of s.wars) {
+  /* The wars that go on, copied only once one has ended. */
+  const wars = s.wars
+  let left: War[] | null = null
+  for (let i = 0; i < wars.length; i++) {
+    const w = wars[i]
     const a = s.countries[w.a]
     const b = s.countries[w.b]
+    if (year < w.end && a.ended < 0 && b.ended < 0 && a.regions !== 0 && b.regions !== 0) {
+      left?.push(w)
+      continue
+    }
+    left ??= wars.slice(0, i)
     if (a.ended >= 0 || b.ended >= 0 || a.regions === 0 || b.regions === 0) {
       const gone = a.ended >= 0 || a.regions === 0 ? a : b
       const other = gone === a ? b : a
       if (gone.ended < 0) {
-        endCountry(gone, year, LOG.conquest)
+        endCountry(s, gone, year, LOG.conquest)
         addLog(s, year, LOG.conquest, other.id, gone.id)
       }
-      continue
-    }
-    if (year < w.end) {
-      left.push(w)
       continue
     }
     const aLost = w.fellA === 1 && (w.fellB === 0 || a.strength < b.strength)
@@ -279,5 +298,7 @@ export function advanceWars(s: WorldState, land: Land, v: CivVars, from: number,
       addLog(s, year, LOG.warEnded, gainer, gainer === w.a ? w.b : w.a, Math.abs(w.gainedA - w.gainedB))
     }
   }
-  s.wars = left
+  if (left !== null) {
+    s.wars = left
+  }
 }

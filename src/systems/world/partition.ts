@@ -17,6 +17,8 @@ export interface Partition {
   sy: Float64Array
   sz: Float64Array
   noise: ValueNoise3
+  perm: Uint8Array
+  vals: Float32Array
   /* Candidate seeds per box of a grid over the warped point: every seed within SLACK (chord) of the box, which covers every nearest seed. */
   bStart: Int32Array
   bIdx: Int16Array
@@ -41,6 +43,18 @@ function boxGap(lo: number, v: number): number {
   return v < lo ? lo - v : v > hi ? v - hi : 0
 }
 
+function boxRange(v: number): [number, number] {
+  let lo = 0
+  while (lo < GRID - 1 && boxGap(-1 + (lo * 2) / GRID, v) > SLACK) {
+    lo++
+  }
+  let hi = GRID - 1
+  while (hi > lo && boxGap(-1 + (hi * 2) / GRID, v) > SLACK) {
+    hi--
+  }
+  return [lo, hi]
+}
+
 export function buildPartition(seed: number): Partition {
   const n = WORLD.regions
   const sx = new Float64Array(n)
@@ -61,21 +75,24 @@ export function buildPartition(seed: number): Partition {
     sy[k] = y
     sz[k] = z
   }
-  const lists: number[][] = []
-  for (let b = 0; b < GRID * GRID * GRID; b++) {
-    const lx = -1 + (Math.floor(b / (GRID * GRID)) * 2) / GRID
-    const ly = -1 + ((Math.floor(b / GRID) % GRID) * 2) / GRID
-    const lz = -1 + ((b % GRID) * 2) / GRID
-    const list: number[] = []
-    for (let k = 0; k < n; k++) {
-      const gx = boxGap(lx, sx[k])
-      const gy = boxGap(ly, sy[k])
-      const gz = boxGap(lz, sz[k])
-      if (gx * gx + gy * gy + gz * gz <= SLACK * SLACK) {
-        list.push(k)
+  const lists: number[][] = Array.from({ length: GRID * GRID * GRID }, () => [])
+  /* Seeds in id order, each tried only on the boxes whose own axis gaps are within SLACK (a box farther on any one axis fails the full test too). */
+  for (let k = 0; k < n; k++) {
+    const [x0, x1] = boxRange(sx[k])
+    const [y0, y1] = boxRange(sy[k])
+    const [z0, z1] = boxRange(sz[k])
+    for (let i = x0; i <= x1; i++) {
+      const gx = boxGap(-1 + (i * 2) / GRID, sx[k])
+      for (let j = y0; j <= y1; j++) {
+        const gy = boxGap(-1 + (j * 2) / GRID, sy[k])
+        for (let m = z0; m <= z1; m++) {
+          const gz = boxGap(-1 + (m * 2) / GRID, sz[k])
+          if (gx * gx + gy * gy + gz * gz <= SLACK * SLACK) {
+            lists[(i * GRID + j) * GRID + m].push(k)
+          }
+        }
       }
     }
-    lists.push(list)
   }
   const bStart = new Int32Array(lists.length + 1)
   let total = 0
@@ -86,14 +103,56 @@ export function buildPartition(seed: number): Partition {
   bStart[lists.length] = total
   const bIdx = new Int16Array(total)
   lists.forEach((list, b) => bIdx.set(list, bStart[b]))
-  return { seed, n, sx, sy, sz, noise: new ValueNoise3(hash32(seed, SALT.warp)), bStart, bIdx }
+  const noise = new ValueNoise3(hash32(seed, SALT.warp))
+  return { seed, n, sx, sy, sz, noise, perm: noise['perm'], vals: noise['vals'], bStart, bIdx }
+}
+
+/* ValueNoise3.sample on the partition's own tables, step for step (the warp's hot path, without the method calls). */
+function sample(p: Uint8Array, v: Float32Array, x: number, y: number, z: number): number {
+  const xf = Math.floor(x)
+  const yf = Math.floor(y)
+  const zf = Math.floor(z)
+  const fx = x - xf
+  const fy = y - yf
+  const fz = z - zf
+  const ux = fx * fx * fx * (fx * (fx * 6 - 15) + 10)
+  const uy = fy * fy * fy * (fy * (fy * 6 - 15) + 10)
+  const uz = fz * fz * fz * (fz * (fz * 6 - 15) + 10)
+  const x0 = xf & 255
+  const y0 = yf & 255
+  const z0 = zf & 255
+  const a = p[x0] + y0
+  const b = p[(x0 + 1) & 255] + y0
+  const aa = p[a] + z0
+  const ab = p[a + 1] + z0
+  const ba = p[b] + z0
+  const bb = p[b + 1] + z0
+  const c000 = v[p[aa]]
+  const c001 = v[p[aa + 1]]
+  const c010 = v[p[ab]]
+  const c011 = v[p[ab + 1]]
+  const k00 = c000 + (v[p[ba]] - c000) * ux
+  const k01 = c001 + (v[p[ba + 1]] - c001) * ux
+  const k10 = c010 + (v[p[bb]] - c010) * ux
+  const k11 = c011 + (v[p[bb + 1]] - c011) * ux
+  const k0 = k00 + (k10 - k00) * uy
+  const k1 = k01 + (k11 - k01) * uy
+  return k0 + (k1 - k0) * uz
+}
+
+/* ValueNoise3.fbm at two octaves, in the same order of operations. */
+export function fbm2(p: Partition, x: number, y: number, z: number): number {
+  let sum = 0
+  sum += sample(p.perm, p.vals, x, y, z)
+  sum += 0.5 * sample(p.perm, p.vals, x * 2.03 + 17.1, y * 2.03 + 5.3, z * 2.03 + 9.7)
+  return sum / 1.5
 }
 
 function warped(p: Partition, x: number, y: number, z: number, out: Float64Array): void {
   const f = WARP_FREQ
-  const wx = x + WARP * p.noise.fbm(x * f + 3.1, y * f + 7.7, z * f + 1.3, 2)
-  const wy = y + WARP * p.noise.fbm(x * f + 17.9, y * f + 5.2, z * f + 11.4, 2)
-  const wz = z + WARP * p.noise.fbm(x * f + 29.3, y * f + 23.6, z * f + 19.8, 2)
+  const wx = x + WARP * fbm2(p, x * f + 3.1, y * f + 7.7, z * f + 1.3)
+  const wy = y + WARP * fbm2(p, x * f + 17.9, y * f + 5.2, z * f + 11.4)
+  const wz = z + WARP * fbm2(p, x * f + 29.3, y * f + 23.6, z * f + 19.8)
   const l = Math.hypot(wx, wy, wz)
   out[0] = wx / l
   out[1] = wy / l
@@ -140,13 +199,19 @@ export function regionAt(p: Partition, x: number, y: number, z: number): number 
 /* The region of every cell centre of a cols x rows equirectangular map (the surface's grid). */
 export function cellRegions(p: Partition, cols: number, rows: number): Uint8Array {
   const out = new Uint8Array(cols * rows)
+  const cosLon = new Float64Array(cols)
+  const sinLon = new Float64Array(cols)
+  for (let col = 0; col < cols; col++) {
+    const lon = -Math.PI + ((col + 0.5) * 2 * Math.PI) / cols
+    cosLon[col] = Math.cos(lon)
+    sinLon[col] = Math.sin(lon)
+  }
   for (let row = 0; row < rows; row++) {
     const lat = Math.PI / 2 - ((row + 0.5) * Math.PI) / rows
     const cl = Math.cos(lat)
     const y = Math.sin(lat)
     for (let col = 0; col < cols; col++) {
-      const lon = -Math.PI + ((col + 0.5) * 2 * Math.PI) / cols
-      out[row * cols + col] = regionAt(p, cl * Math.cos(lon), y, cl * Math.sin(lon))
+      out[row * cols + col] = regionAt(p, cl * cosLon[col], y, cl * sinLon[col])
     }
   }
   return out

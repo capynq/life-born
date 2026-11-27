@@ -57,13 +57,19 @@ function dryLand(t: number, biome: number): boolean {
 function veinOf(seed: number, cols: number, rows: number): Float32Array {
   const noise = new ValueNoise3(seed ^ SALT.vein)
   const out = new Float32Array(cols * rows)
+  const cosLon = new Float64Array(cols)
+  const sinLon = new Float64Array(cols)
+  for (let col = 0; col < cols; col++) {
+    const lon = -Math.PI + ((col + 0.5) * 2 * Math.PI) / cols
+    cosLon[col] = Math.cos(lon)
+    sinLon[col] = Math.sin(lon)
+  }
   for (let row = 0; row < rows; row++) {
     const lat = Math.PI / 2 - ((row + 0.5) * Math.PI) / rows
     const cl = Math.cos(lat)
     const y = Math.sin(lat)
     for (let col = 0; col < cols; col++) {
-      const lon = -Math.PI + ((col + 0.5) * 2 * Math.PI) / cols
-      out[row * cols + col] = noise.ridged(cl * Math.cos(lon) * 2.2, y * 2.2, cl * Math.sin(lon) * 2.2, 2)
+      out[row * cols + col] = noise.ridged(cl * cosLon[col] * 2.2, y * 2.2, cl * sinLon[col] * 2.2, 2)
     }
   }
   return out

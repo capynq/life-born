@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { Rng } from '../src/sim/rng'
-import { civDigest } from '../src/systems/civ/digest'
+import { civDigest, numbersDigest } from '../src/systems/civ/digest'
 import { advance } from '../src/systems/civ/loop'
-import { WORLD } from '../src/systems/world/config'
+import { ERA, PURPOSE_COUNT, WORLD } from '../src/systems/world/config'
 import { createRun, FOUND_YEAR, runTo, type WorldRun } from '../src/systems/world/run'
 import { catchUpAll, owedSince, pendingTicks, schedulePass, type Slot } from '../src/systems/world/schedule'
-import { snapshotAt, snapshotBytes, snapshotsOf, unpack } from '../src/systems/world/snapshot'
+import { MAX_SNAP_CHARS, SNAP_WIDTHS, snapshotAt, snapshotBytes, snapshotsOf, unpack } from '../src/systems/world/snapshot'
 import { exportWorld, importWorld, worldDigest } from '../src/systems/world/state'
 import { landOf, leapYear, newRun } from './helpers/worldRun'
 
@@ -186,8 +186,19 @@ describe('snapshots', () => {
     expect(checked).toBeGreaterThan(5)
   }, 60_000)
 
+  test("the model's limits fit the snapshot layout's field widths", () => {
+    const fits = (n: number, bits: number): boolean => n <= 2 ** bits
+    expect(fits(WORLD.regions, SNAP_WIDTHS.region)).toBe(true)
+    expect(fits(WORLD.countryIds + 1, SNAP_WIDTHS.ownerId)).toBe(true)
+    expect(WORLD.countriesAlive + 1).toBeLessThanOrEqual(SNAP_WIDTHS.owners)
+    expect(fits(PURPOSE_COUNT, SNAP_WIDTHS.purpose)).toBe(true)
+    expect(fits(Object.keys(ERA).length, SNAP_WIDTHS.era)).toBe(true)
+    expect(WORLD.citiesAlive).toBeLessThan(2 ** SNAP_WIDTHS.live)
+    expect(WORLD.citiesAlive + WORLD.ruinsKept).toBeLessThan(2 ** SNAP_WIDTHS.ruins)
+  })
+
   test('memory is bounded: at most eraSnaps + keySnaps pictures per world, each under its byte cap, over seeds and classes', () => {
-    const perSnap = Math.ceil((WORLD.regions + WORLD.regions / 2 + 2 + 3 * (WORLD.citiesAlive + WORLD.ruinsKept)) / 3) * 4
+    const perSnap = MAX_SNAP_CHARS
     for (const [cls, seed] of SPECS) {
       const run = newRun(cls, seed)
       runTo(run, leapYear(cls, seed) + PAST_LEAP)
@@ -204,15 +215,15 @@ describe('snapshots', () => {
 
 describe('goldens', () => {
   const GOLDEN: [string, number, string][] = [
-    ['temperate', 2, '031e7288daa70c9c'],
-    ['temperate', 3, '020dca3f215d9e83'],
-    ['temperate', 9, '2c891d54f72c9900'],
-    ['temperate', 17, '166748f88d42d48c'],
-    ['ocean', 4, 'a73e642dd8979fe1'],
-    ['desert', 5, 'e826c19a638d327e'],
-    ['frozen', 6, 'ca243d96a3b2e162'],
-    ['under', 7, '01e7820a002a183e'],
-    ['heavy', 8, 'c1636bc44b3f7b00'],
+    ['temperate', 2, '9190787c0714a838'],
+    ['temperate', 3, '63f11e44069160d0'],
+    ['temperate', 9, '6b2e4d224c32f686'],
+    ['temperate', 17, '0d820740ab9e30d4'],
+    ['ocean', 4, '66643d3f68f183b3'],
+    ['desert', 5, 'dac946afc650861b'],
+    ['frozen', 6, '64e000de125a5efa'],
+    ['under', 7, 'da3ede454e16be41'],
+    ['heavy', 8, '8e28590bab4cb287'],
   ]
   for (const [cls, seed, digest] of GOLDEN) {
     test(`${cls} ${seed} at 300 Myr past the leap is pinned`, () => {
@@ -221,4 +232,14 @@ describe('goldens', () => {
       expect(worldDigest(run.world)).toBe(digest)
     }, 60_000)
   }
+
+  /* The same world without its snapshots: a change to the look-back coding alone moves the pin above, never this one. */
+  test('temperate 2 at 300 Myr past the leap, snapshots left out, is pinned', () => {
+    const run = newRun('temperate', 2)
+    runTo(run, leapYear('temperate', 2) + PAST_LEAP)
+    const data = exportWorld(run.world)
+    data.snaps = null
+    const text = JSON.stringify(data)
+    expect(numbersDigest(Array.from(text, (c) => c.charCodeAt(0)))).toBe('6671eb404bfa90f4')
+  }, 60_000)
 })

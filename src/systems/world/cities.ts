@@ -2,6 +2,7 @@ import { touched } from './borders'
 import { ERA, LOG, NO_CITY, NONE, PURPOSE, PURPOSE_COUNT, RUIN, SALT, WORLD } from './config'
 import { aliveCount, canFound, foundCountry, nearCapital } from './countries'
 import { targetCount } from './politics'
+import { sums } from './growth'
 import type { Land } from './land'
 import { addLog, draw, inDark } from './state'
 import type { City, CivVars, WorldState } from './types'
@@ -68,6 +69,7 @@ function setPurpose(city: City, purpose: number): void {
 }
 
 export function ruin(s: WorldState, city: City, year: number, cause: number): void {
+  s.cache.cityVer++
   if (city.purpose === PURPOSE.spaceport && city.country !== NONE) {
     ports[city.country]--
   }
@@ -123,6 +125,7 @@ function newCity(s: WorldState, land: Land, r: number, v: CivVars, year: number)
     builtOver: lastRuinAt(s, r),
   }
   s.cities.push(city)
+  s.cache.cityVer++
   s.city[r] = city.id
   if (city.id === 0) {
     addLog(s, year, LOG.firstCity, city.id, -1, r)
@@ -144,45 +147,58 @@ export function updateCities(s: WorldState, land: Land, v: CivVars, eraChanged: 
   const settled = s.settled
   const devast = s.devast
   const list = land.habList
+  const areas = land.area
   let pop = 0
   let area = 0
-  for (let i = 0; i < list.length; i++) {
-    const r = list[i]
-    if (settled[r] >= 2) {
-      pop += people[r]
-      area += land.area[r]
+  if (sums.world === s && sums.land === land && sums.ticks === s.ticks) {
+    pop = sums.farmPop
+    area = sums.farmArea
+  } else {
+    for (let i = 0; i < list.length; i++) {
+      const r = list[i]
+      if (settled[r] >= 2) {
+        pop += people[r]
+        area += areas[r]
+      }
     }
   }
   const density = area > 0 ? pop / area : 0
   const dieAt = WORLD.cityDie * WORLD.cityFound * density
   const dieMin = WORLD.cityDie * WORLD.cityMin
   const urban = WORLD.urban[v.era]
-  const cities = s.cities
+  const cityRuin = WORLD.cityRuin
+  const lowTicks = WORLD.cityLowTicks
+  const era = v.era
+  const cache = s.cache
+  if (cache.liveVer !== cache.cityVer) {
+    cache.live = s.cities.filter((c) => c.diedAt < 0)
+    cache.liveVer = cache.cityVer
+  }
+  const alive = cache.live
   portsFor = null
   let live = 0
-  for (let i = 0; i < cities.length; i++) {
-    const city = cities[i]
-    if (city.diedAt >= 0) {
-      continue
-    }
+  for (let i = 0; i < alive.length; i++) {
+    const city = alive[i]
     const r = city.region
-    if (devast[r] >= WORLD.cityRuin) {
+    if (devast[r] >= cityRuin) {
       ruin(s, city, year, RUIN.war)
       continue
     }
     const p = people[r]
-    city.low = p < dieMin || p < dieAt * land.area[r] ? city.low + 1 : 0
-    if (city.low >= WORLD.cityLowTicks) {
+    const low = p < dieMin || p < dieAt * areas[r] ? city.low + 1 : 0
+    city.low = low
+    if (low >= lowTicks) {
       ruin(s, city, year, RUIN.starved)
       continue
     }
     live++
-    city.size = p * urban
-    if (city.size > city.peak) {
-      city.peak = city.size
+    const size = p * urban
+    city.size = size
+    if (size > city.peak) {
+      city.peak = size
     }
-    if (city.eraNow !== v.era) {
-      city.eraNow = v.era
+    if (city.eraNow !== era) {
+      city.eraNow = era
     }
     if (eraChanged && city.purpose !== PURPOSE.capital) {
       const next = pickPurpose(s, land, city, v, year)
@@ -194,10 +210,11 @@ export function updateCities(s: WorldState, land: Land, v: CivVars, eraChanged: 
   if (v.era <= ERA.space && v.stage > 0 && live < WORLD.citiesAlive && !inDark(s, year)) {
     const foundMin = WORLD.cityMin
     const foundK = WORLD.cityFound * density
+    const cityOf = s.city
     for (let i = 0; i < list.length && live < WORLD.citiesAlive; i++) {
       const r = list[i]
       const p = people[r]
-      if (settled[r] >= 2 && s.city[r] === NO_CITY && p >= foundMin && p >= foundK * land.area[r]) {
+      if (settled[r] >= 2 && cityOf[r] === NO_CITY && p >= foundMin && p >= foundK * areas[r]) {
         const city = newCity(s, land, r, v, year)
         city.size = p * urban
         city.peak = city.size
@@ -208,7 +225,7 @@ export function updateCities(s: WorldState, land: Land, v: CivVars, eraChanged: 
   if (live > s.peakCities) {
     s.peakCities = live
   }
-  if (cities.length - live > WORLD.ruinsKept) {
+  if (s.cities.length - live > WORLD.ruinsKept) {
     trimRuins(s)
   }
 }
@@ -223,7 +240,7 @@ export function endAll(s: WorldState, year: number, cause: number): void {
   for (const c of s.countries) {
     if (c.ended < 0) {
       c.ended = year
-      touched()
+      touched(s)
       c.cause = LOG.ended
       c.capital = -1
     }

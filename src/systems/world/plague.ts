@@ -32,6 +32,7 @@ export function excessOf(s: WorldState, land: Land, v: CivVars): number {
 
 /* Plague reaches a region: it kills 10 to 25% there while the world holds more than the civ's total, and a small sick town may die. Returns the people it took. */
 function strike(s: WorldState, r: number, year: number, room: number, urban: number): number {
+  s.cache.harmDirty = true
   s.sickAt[r] = year
   const k = WORLD.plagueKill[0] + (WORLD.plagueKill[1] - WORLD.plagueKill[0]) * draw(s, r, year, SALT.plagueKill)
   const loss = Math.min(s.pop[r] * k, room)
@@ -52,6 +53,7 @@ export function startPlague(s: WorldState, land: Land, v: CivVars, year: number,
   if (origin < 0) {
     return
   }
+  s.cache.harmDirty = true
   s.sickAt.fill(-1)
   s.blights = s.blights.filter((b) => b.kind !== BLIGHT.plague)
   s.blights.push({ kind: BLIGHT.plague, start: year, end, origin, met: 0 })

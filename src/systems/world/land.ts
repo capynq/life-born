@@ -41,6 +41,13 @@ export interface Land {
   sStart: Int32Array
   sTo: Uint8Array
   sDist: Uint16Array
+  /* The same edges and links once each (a < b, in a's order): for passes over every pair, such as the border lengths. */
+  uA: Uint8Array
+  uB: Uint8Array
+  uLen: Uint16Array
+  vA: Uint8Array
+  vB: Uint8Array
+  vDist: Uint16Array
   hops: Map<number, Uint8Array>
 }
 
@@ -101,13 +108,16 @@ function attributes(input: LandInput, land: Land): void {
   const nb = new Int32Array(4)
   const sums = { rough: new Float64Array(R), forest: new Float64Array(R) }
   const siteScore = new Float64Array(R).fill(-1)
+  const rowWeight = new Float64Array(rows)
+  for (let row = 0; row < rows; row++) {
+    rowWeight[row] = Math.cos(Math.PI / 2 - ((row + 0.5) * Math.PI) / rows)
+  }
   for (let cell = 0; cell < cols * rows; cell++) {
     if (hab[cell] !== 1) {
       continue
     }
     const r = land.cellRegion[cell]
-    const row = Math.floor(cell / cols)
-    const w = Math.cos(Math.PI / 2 - ((row + 0.5) * Math.PI) / rows)
+    const w = rowWeight[Math.floor(cell / cols)]
     let wet = 0
     let shelf = 0
     let mouth = 0
@@ -277,6 +287,22 @@ function seaLinks(input: LandInput, land: Land): void {
   land.sDist = Uint16Array.from(v[0])
 }
 
+function once(start: Int32Array, to: Uint8Array, value: Uint16Array): { a: Uint8Array; b: Uint8Array; v: Uint16Array } {
+  const a: number[] = []
+  const b: number[] = []
+  const v: number[] = []
+  for (let r = 0; r < R; r++) {
+    for (let e = start[r]; e < start[r + 1]; e++) {
+      if (r < to[e]) {
+        a.push(r)
+        b.push(to[e])
+        v.push(value[e])
+      }
+    }
+  }
+  return { a: Uint8Array.from(a), b: Uint8Array.from(b), v: Uint16Array.from(v) }
+}
+
 export function buildLand(input: LandInput, partition: Partition = buildPartition(input.seed)): Land {
   const f = (): Float64Array => new Float64Array(R)
   const land: Land = {
@@ -315,11 +341,25 @@ export function buildLand(input: LandInput, partition: Partition = buildPartitio
     sStart: new Int32Array(R + 1),
     sTo: new Uint8Array(0),
     sDist: new Uint16Array(0),
+    uA: new Uint8Array(0),
+    uB: new Uint8Array(0),
+    uLen: new Uint16Array(0),
+    vA: new Uint8Array(0),
+    vB: new Uint8Array(0),
+    vDist: new Uint16Array(0),
     hops: new Map(),
   }
   attributes(input, land)
   landEdges(input, land)
   seaLinks(input, land)
+  const u = once(land.eStart, land.eTo, land.eLen)
+  land.uA = u.a
+  land.uB = u.b
+  land.uLen = u.v
+  const v = once(land.sStart, land.sTo, land.sDist)
+  land.vA = v.a
+  land.vB = v.b
+  land.vDist = v.v
   return land
 }
 

@@ -91,10 +91,18 @@ function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v
 }
 
-/* A Civ-shaped view of a row, enough for the real coverAt. */
+/* A Civ-shaped view of a row, enough for the real coverAt; one object, refilled per call. */
+const view = { stage: 0, need: 0, banked: 0, bankedAt: 0, growth: 0, damage: 0, damageAt: 0 }
+
 function viewOf(row: number[]): Civ {
-  const view = { stage: row[COL.stage], need: row[COL.need], banked: row[COL.banked], bankedAt: row[COL.bankedAt], growth: row[COL.growth], damage: row[COL.damage], damageAt: row[COL.damageAt] }
-  return view as Civ
+  view.stage = row[COL.stage]
+  view.need = row[COL.need]
+  view.banked = row[COL.banked]
+  view.bankedAt = row[COL.bankedAt]
+  view.growth = row[COL.growth]
+  view.damage = row[COL.damage]
+  view.damageAt = row[COL.damageAt]
+  return view as unknown as Civ
 }
 
 export function progressOf(row: number[], year: number): number {

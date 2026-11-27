@@ -1,6 +1,6 @@
 import { ERA, FORM, LOG, NO_CITY, NONE, PURPOSE, SALT, WORLD } from './config'
-import { atWar, borders, busy, ids, pairLen, SLOTS } from './borders'
-import { aliveCount, canFound, capitalRegion, checkCapitals, demoteCapital, endCountry, largestCity, newCountry, setOwner } from './countries'
+import { atWar, borders, busy, SLOTS } from './borders'
+import { aliveCount, canFound, capitalRegion, checkCapitals, demoteCapital, endCountry, largestCity, memberCount, newCountry, setMember, setOwner } from './countries'
 import { hopsFrom, type Land } from './land'
 import { targetCount } from './politics'
 import { addLog, cityById, draw } from './state'
@@ -24,12 +24,12 @@ function fold(s: WorldState, land: Land, from: Country, to: Country, year: numbe
     if (s.owner[r] === from.id) {
       const line = s.member[r] !== NONE ? s.member[r] : from.id
       setOwner(s, r, to.id)
-      s.member[r] = line
+      setMember(s, r, line)
       s.joinedAt[r] = year
     }
   }
   demoteCapital(s, from.capital)
-  endCountry(from, year, LOG.union)
+  endCountry(s, from, year, LOG.union)
 }
 
 /* Two countries join (design 4.3): the stronger absorbs the weaker; near-equals from the industrial age on form a named union in the stronger's colour, whose capital is the larger of the two. */
@@ -68,7 +68,10 @@ export function maybeUnion(s: WorldState, land: Land, v: CivVars, dt: number, ye
   if (draw(s, 2, year, SALT.union) >= 1 - Math.exp(-WORLD.unionRate * v.K * excess * dt)) {
     return
   }
-  const slots = borders(s, land, v.era)
+  const b = borders(s, land, v.era)
+  const slots = b.bordersN
+  const ids = b.ids
+  const pairLen = b.pairLen
   let total = 0
   for (let i = 0; i < slots; i++) {
     for (let j = i + 1; j < slots; j++) {
@@ -125,7 +128,7 @@ export function maybeBreakup(s: WorldState, land: Land, v: CivVars, dt: number, 
   }
   const u = force ? 0 : draw(s, 5, year, SALT.breakup)
   const rate = WORLD.breakupRate * (1 - v.K) * (v.T + 0.2) * dt
-  if (!force && u >= 1 - Math.exp(-rate * WORLD.countriesAlive)) {
+  if ((!force && u >= 1 - Math.exp(-rate * WORLD.countriesAlive)) || memberCount(s) === 0) {
     return -1
   }
   foreign.fill(0)

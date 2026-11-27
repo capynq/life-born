@@ -1,3 +1,5 @@
+import type { WorldCache } from './cache'
+
 /* The world model's state (design 4): plain numbers, typed arrays and records with a fixed key order, so one export serves the save and the digest. Years of "none" are -1. */
 
 export interface Country {
@@ -57,7 +59,7 @@ export interface Blight {
   met: number
 }
 
-/* One look-back picture (design 7): the year, why it was taken (SNAP), the era and stage, the tick count and the packed bytes (owner per region, marks, cities) as base64. */
+/* One look-back picture (design 7): the year, why it was taken (SNAP), the era and stage, the tick count and the packed picture (owners, marks, towns and ruins) as base-85 text (snapshot.ts). */
 export interface Snapshot {
   year: number
   kind: number
@@ -116,6 +118,8 @@ export interface WorldState {
   fallAt: number
   nextCity: number
   peakCities: number
+  /* Derived memos (cache.ts): a non-enumerable field, outside the export, the save and the digest. */
+  readonly cache: WorldCache
 }
 
 /* The variables the world reads from the civ at one tick year. */

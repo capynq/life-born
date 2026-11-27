@@ -31,7 +31,7 @@ export function theFall(s: WorldState, land: Land, year: number): void {
   let ended = 0
   for (const c of s.countries) {
     if (c.ended < 0) {
-      endCountry(c, year, LOG.fall)
+      endCountry(s, c, year, LOG.fall)
       ended++
     }
   }
