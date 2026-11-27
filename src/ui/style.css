@@ -45,6 +45,8 @@
   --border: #3a4466;
   --shade: #05060b;
   --panel-bg: rgba(5, 6, 11, 0.88);
+  /* The top band the breadcrumb and the Paused pill sit in: a window rising from the dock stops below it. */
+  --top-clear: calc(var(--gutter) + 2 * var(--tap) + var(--s20));
   --unit: calc(2px * var(--ui-scale));
   --unit-gap: calc(var(--unit) * 3);
   --s1: round(calc(1px * var(--ui-scale)), var(--dp));
@@ -131,7 +133,7 @@
   }
 
   /* Two device pixels, so what is centred in it sits on whole ones. */
-  :where(#ui) :is(.look-back, .look-back-chips) {
+  :where(#ui) .look-back-chips {
     width: calc-size(fit-content, round(up, size, calc(var(--dp) * 2)));
   }
 }
@@ -211,6 +213,11 @@
   width: var(--col);
   box-sizing: border-box;
   font-variant-numeric: tabular-nums;
+}
+
+/* Before the bang the top panel has nothing to say: no empty box (LB-130). */
+.hud:not(:has(.line:not([hidden]):not(:empty))) {
+  display: none;
 }
 
 .line {
@@ -686,7 +693,7 @@
 
 .card .title {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: baseline;
   gap: 0 var(--s6);
   min-width: 0;
@@ -697,6 +704,33 @@
   flex-wrap: wrap;
   align-items: baseline;
   min-width: 0;
+}
+
+/* The card's head keeps one line (LB-130): short of room the id gives way first, then the name ends in an ellipsis (its tooltip has it whole); nothing wraps under it. */
+.card .title .name-host {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.card .title .name-button {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.card .title .name-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.card .title .name-tag {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .name-button {
@@ -878,7 +912,9 @@
   background: rgba(5, 6, 11, 0.6);
 }
 
+/* Solid, so the breadcrumb and the pill under it do not read through (LB-130). */
 .help {
+  background: var(--shade);
   container-type: inline-size;
   width: min(var(--s680), 100%);
   max-height: calc(100vh - 48px);
@@ -1831,8 +1867,7 @@
 }
 
 .btn.speed-mark[data-mark='none'] {
-  border-color: #232b44;
-  background: none;
+  visibility: hidden;
   pointer-events: none;
 }
 
@@ -1907,6 +1942,7 @@
   opacity: 0;
 }
 
+/* Settings rises from the dock's gear and stops below the breadcrumb and the Paused pill (LB-130), on a solid ground so nothing reads through it. */
 .settings {
   position: fixed;
   z-index: var(--z-popover);
@@ -1914,8 +1950,9 @@
   bottom: calc(var(--dock) + var(--s48));
   width: var(--s280);
   max-width: calc(100% - 2 * var(--gutter));
-  max-height: calc(100vh - var(--dock) - var(--s48) - var(--gutter));
-  max-height: calc(100dvh - var(--dock) - var(--s48) - var(--gutter));
+  max-height: calc(100vh - var(--dock) - var(--s48) - var(--top-clear));
+  max-height: calc(100dvh - var(--dock) - var(--s48) - var(--top-clear));
+  background: var(--shade);
   overflow-y: auto;
   box-sizing: border-box;
 }
@@ -4069,9 +4106,12 @@
 }
 
 /* Look back (LB-124 W4b): a small window over the strip with a past picture of the home world. */
+/* One width for every moment (LB-130): the chips' row and the padding, so the window never re-centres under the pointer. */
 .look-back {
   position: absolute;
   z-index: var(--z-popover);
+  box-sizing: border-box;
+  width: calc(var(--unit) * 168);
   display: grid;
   justify-items: center;
   gap: var(--unit-gap);
@@ -4461,6 +4501,7 @@
 
 .hand {
   display: grid;
+  align-content: start;
   isolation: isolate;
 }
 

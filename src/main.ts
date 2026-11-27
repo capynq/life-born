@@ -265,7 +265,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
   const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, hudLine: hud.civLine, civTab: (sysId, planet) => card.requestCiv(sysId, planet) })
   const civs = civPage.layer
-  const hand = new HandWiring({ seed, client, restored: plan.kind === 'resume' ? handRestored(plan.record) : undefined, resumed: plan.kind === 'resume', log: feed.log, saved: savedBook, life: lifeBook, civs: civs.book, lookup, emblemOf: (civ) => civPage.presence.emblemOf(civ, false), planetName: (hostId, slot) => feedWorld.planetName(hostId, slot), toasts, paused: () => speed.paused })
+  const hand = new HandWiring({ seed, ui, client, restored: plan.kind === 'resume' ? handRestored(plan.record) : undefined, resumed: plan.kind === 'resume', log: feed.log, saved: savedBook, life: lifeBook, civs: civs.book, lookup, emblemOf: (civ) => civPage.presence.emblemOf(civ, false), planetName: (hostId, slot) => feedWorld.planetName(hostId, slot), toasts, paused: () => speed.paused })
   const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined, lifeTold: (sysId, planet, nowMs) => lifeWatch.toldRecently(sysId, planet, nowMs), hasLife: (hostId, planet) => lifeBook.rungOf(hostId, planet) >= 1 })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
@@ -403,7 +403,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     nextWorld,
     floating,
     feed,
-    help, guides: new GuideControl(ui, tips, help),
+    help, hand, guides: new GuideControl(ui, tips, help),
     codex,
     savedBook,
     galaxyList: galaxyTour.finder.panel,

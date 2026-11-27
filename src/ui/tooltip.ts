@@ -64,10 +64,20 @@ function currentViewport(): Size {
   return { width: window.innerWidth, height: window.innerHeight }
 }
 
+/* Whether a tip's anchor is still on screen: in the page and not hidden by itself or an ancestor. */
+function onScreen(el: Element): boolean {
+  return el.isConnected && (typeof el.checkVisibility !== 'function' || el.checkVisibility())
+}
+
+const isElement = (owner: TipOwner): owner is Element => 'isConnected' in owner && 'getBoundingClientRect' in owner
+
 export class TipLayer {
   private readonly node: HTMLDivElement
   private readonly viewport: () => Size
   private owner: TipOwner | null = null
+  /* The element the tip belongs to (an element owner, or a host a point tip names): when it leaves the screen without a pointerleave, the tip goes with it (LB-130). */
+  private host: Element | null = null
+  private watching = false
 
   constructor(node: HTMLDivElement, viewport: () => Size = currentViewport) {
     this.node = node
@@ -79,8 +89,10 @@ export class TipLayer {
     return this.owner === owner
   }
 
-  show(owner: TipOwner, text: string, anchor: TipAnchor, tone: TipTone = 'plain'): void {
+  show(owner: TipOwner, text: string, anchor: TipAnchor, tone: TipTone = 'plain', host: Element | null = null): void {
     this.owner = owner
+    this.host = host ?? (isElement(owner) ? owner : null)
+    this.watch()
     setText(this.node, text)
     this.node.dataset.tone = tone
     this.node.hidden = false
@@ -101,7 +113,28 @@ export class TipLayer {
 
   clear(): void {
     this.owner = null
+    this.host = null
     this.node.hidden = true
+  }
+
+  private watch(): void {
+    if (this.watching || this.host === null || typeof requestAnimationFrame !== 'function') {
+      return
+    }
+    this.watching = true
+    const look = (): void => {
+      if (this.host === null) {
+        this.watching = false
+        return
+      }
+      if (!onScreen(this.host)) {
+        this.watching = false
+        this.clear()
+        return
+      }
+      requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
   }
 
   private raise(): void {
@@ -169,8 +202,9 @@ export class BodyTooltip {
     this.layer = layer
   }
 
-  show(text: string, cssX: number, cssY: number): void {
-    this.layer.show(this, text, { kind: 'point', x: cssX, y: cssY })
+  /* `host`: the element the tip is about, when it has one; the tip hides when it leaves the screen. */
+  show(text: string, cssX: number, cssY: number, host: Element | null = null): void {
+    this.layer.show(this, text, { kind: 'point', x: cssX, y: cssY }, 'plain', host)
   }
 
   hide(): void {

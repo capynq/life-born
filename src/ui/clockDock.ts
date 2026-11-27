@@ -177,6 +177,7 @@ export class ClockDock {
     this.mark = element('button', 'btn speed-mark')
     this.mark.type = 'button'
     this.mark.dataset.mark = 'none'
+    this.quietMark(true)
     attachElementTip(this.tips, this.mark)
     this.mark.addEventListener('click', () => {
       if (this.markKind === 'hold') {
@@ -252,21 +253,31 @@ export class ClockDock {
     }
   }
 
+  /* An empty slot keeps its width but is no control: unseen, disabled, out of the tab order and the accessibility tree. */
+  private quietMark(quiet: boolean): void {
+    this.mark.disabled = quiet
+    this.mark.tabIndex = quiet ? -1 : 0
+    this.mark.setAttribute('aria-hidden', String(quiet))
+  }
+
   private showMark(kind: MarkKind, tip: string, pressed = false): void {
     if (kind !== this.markKind) {
       this.markKind = kind
       this.mark.dataset.mark = kind
       this.mark.innerHTML = kind === 'none' ? '' : iconSvg(MARK_ICON[kind])
       this.mark.classList.toggle('speed-theirs', kind === 'theirs')
-      this.mark.tabIndex = kind === 'none' ? -1 : 0
-      this.mark.setAttribute('aria-hidden', String(kind === 'none'))
+      this.quietMark(kind === 'none')
     }
     if (kind === 'theirs') {
       this.mark.setAttribute('aria-pressed', String(pressed))
     } else {
       this.mark.removeAttribute('aria-pressed')
     }
-    this.mark.setAttribute('aria-label', kind === 'theirs' ? `${THEIR_PACE_LABEL}. ${tip}` : tip === '' ? 'Clock' : tip)
+    if (kind === 'none') {
+      this.mark.removeAttribute('aria-label')
+    } else {
+      this.mark.setAttribute('aria-label', kind === 'theirs' ? `${THEIR_PACE_LABEL}. ${tip}` : tip)
+    }
     if (this.mark.dataset.tip !== tip) {
       this.mark.dataset.tip = tip
       refreshElementTip(this.tips, this.mark)

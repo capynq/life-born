@@ -5,6 +5,11 @@ import type { SimClient } from '../worker/client'
 const FIT_FRACTION = 0.45
 const OFF_SCREEN_FRACTION = 0.45
 
+/* A screen point the follow can take without a flight: inside the central box a fresh follow blends to; past it, it flies. */
+export function inFollowBox(camera: Pick<Camera, 'viewW' | 'viewH'>, sx: number, sy: number): boolean {
+  return Math.abs(sx - camera.viewW / 2) <= camera.viewW * OFF_SCREEN_FRACTION && Math.abs(sy - camera.viewH / 2) <= camera.viewH * OFF_SCREEN_FRACTION
+}
+
 export interface ViewFitDeps {
   camera: Camera
   client: Pick<SimClient, 'latest'>
@@ -57,9 +62,6 @@ export class ViewFit {
 
   offScreenAt(wx: number, wy: number): boolean {
     const camera = this.d.camera
-    return (
-      Math.abs(camera.worldToScreenX(wx) - camera.viewW / 2) > camera.viewW * OFF_SCREEN_FRACTION ||
-      Math.abs(camera.worldToScreenY(wy) - camera.viewH / 2) > camera.viewH * OFF_SCREEN_FRACTION
-    )
+    return !inFollowBox(camera, camera.worldToScreenX(wx), camera.worldToScreenY(wy))
   }
 }

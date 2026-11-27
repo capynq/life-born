@@ -6,7 +6,7 @@ import { PALETTE_RGB, PALETTE_SIZE } from './palette'
 import { atWar, type WorldMap } from './worldMap'
 import { COUNTRY_STEP, countryInk, UNCLAIMED_INK, WORLD_MARK } from './worldInk'
 
-/* The home world's views painted over a shaded globe (LB-124 W4), pixel by pixel on any palette picture: the close-up's sprite and the card's portrait each hand over a grid of land cells and light. Countries: every owned cell in its country's colour, shaded by the light and the ground's relief, a one-pixel line where two countries meet (red, flashing, where they fight), the front regions hatched, devastation as scars, unclaimed land greyed and the sea left as sea. Cities: the whole globe dimmed so the towns and routes read. Natural paints nothing. */
+/* The home world's views painted over a shaded globe (LB-124 W4), pixel by pixel on any palette picture: the close-up's sprite and the card's portrait each hand over a grid of land cells and light. Countries: every owned cell in its country's colour, shaded by the light and a little of the ground's relief, a one-pixel line where two countries meet (red, flashing, where they fight) and where a country meets the sea or unclaimed land, the front regions hatched, devastation as scars, unclaimed land greyed and the sea one plain blue (life's blooms would read as land). An owned cell the picture draws as water (its globe moved off the land it was founded on) keeps its country as a tint over that blue, inside the same lines, so no country vanishes (LB-130). Cities: the whole globe dimmed, the sea darker and plain, so the towns and routes read. Natural paints nothing. */
 export type WorldView = 'countries' | 'cities' | 'natural'
 
 export interface PaintGrid {
@@ -30,13 +30,25 @@ export interface PaintGrid {
 export interface PaintOptions {
   view: WorldView
   borders: boolean
+  /* A country's line also where it meets the sea or unclaimed land: on a globe big enough that the line does not swallow a small country (COAST_R). */
+  coast: boolean
   flash: boolean
-  /* The terrain the picture drew, per land cell (null when its grid is not the land's): an owned cell the picture shows as sea stays sea. */
+  /* The terrain the picture drew, per land cell (null when its grid is not the land's): where it is water the sea is drawn plain, and an owned cell there is tinted. */
   terrain: Uint8Array | null
 }
 
 const NIGHT_EDGE = -0.06
 const DIM_BG = [14, 18, 30] as const
+const RELIEF = 0.2
+const SEA_TINT = 0.4
+/* The globe radius in pixels from which a country is outlined against the sea and unclaimed land. */
+export const COAST_R = 48
+/* The plain sea of the Countries view and the darker one of Cities, darkest to lightest, picked by the picture's own brightness so the night side still reads; sea ice (the brightest water) keeps a pale step of its own. */
+const SEA_HEX = ['#0b0e1a', '#0c1b3a', '#14386b', '#1f5f9e'] as const
+const DIM_SEA_HEX = ['#05060b', '#0b0e1a', '#0c1b3a'] as const
+const ICE_HEX = '#a9c7e0'
+const DIM_ICE_HEX = '#3a4466'
+const ICE_LUM = 170
 
 function nearestArt(r: number, g: number, b: number): number {
   let best = 0
@@ -56,34 +68,46 @@ function nearestArt(r: number, g: number, b: number): number {
 
 interface Tables {
   grey: Uint8Array
+  sea: Uint8Array
   dimLand: Uint8Array
   dimSea: Uint8Array
   lum: Float32Array
 }
 
+function rampOf(hex: readonly string[]): number[] {
+  return hex.map((h) => nearestArt(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)))
+}
+
+const stepIn = (ramp: readonly number[], y: number, gain: number): number => ramp[Math.min(ramp.length - 1, Math.floor((y / 255) * gain * ramp.length))]
+
 let tables: Tables | null = null
 
-/* Per palette colour: its unclaimed grey, its dimmed land and sea for the Cities view, and its brightness. */
+/* Per palette colour: its unclaimed grey, its plain sea, its dimmed land and sea for the Cities view, and its brightness. */
 function tablesOf(): Tables {
   if (tables !== null) {
     return tables
   }
   const n = PALETTE_RGB.length / 3
   const grey = new Uint8Array(n)
+  const sea = new Uint8Array(n)
   const dimLand = new Uint8Array(n)
   const dimSea = new Uint8Array(n)
   const lum = new Float32Array(n)
+  const seaRamp = rampOf(SEA_HEX)
+  const dimSeaRamp = rampOf(DIM_SEA_HEX)
+  const [ice, dimIce] = rampOf([ICE_HEX, DIM_ICE_HEX])
   for (let i = 0; i < n; i++) {
     const r = PALETTE_RGB[i * 3]
     const g = PALETTE_RGB[i * 3 + 1]
     const b = PALETTE_RGB[i * 3 + 2]
     const y = (r + g + b) / 3
     lum[i] = y / 255
-    grey[i] = UNCLAIMED_INK[Math.min(UNCLAIMED_INK.length - 1, Math.floor((y / 255) * 1.6 * UNCLAIMED_INK.length))]
+    grey[i] = stepIn(UNCLAIMED_INK, y, 1.6)
+    sea[i] = y >= ICE_LUM ? ice : stepIn(seaRamp, y, 2.2)
     dimLand[i] = nearestArt(r * 0.5 + DIM_BG[0] * 0.5, g * 0.5 + DIM_BG[1] * 0.5, b * 0.5 + DIM_BG[2] * 0.5)
-    dimSea[i] = nearestArt(r * 0.32 + DIM_BG[0] * 0.68, g * 0.32 + DIM_BG[1] * 0.68, b * 0.32 + DIM_BG[2] * 0.68)
+    dimSea[i] = y >= ICE_LUM ? dimIce : stepIn(dimSeaRamp, y, 2.2)
   }
-  tables = { grey, dimLand, dimSea, lum }
+  tables = { grey, sea, dimLand, dimSea, lum }
   return tables
 }
 
@@ -91,13 +115,14 @@ function isWater(t: number): boolean {
   return t === TERRAIN.deepWater || t === TERRAIN.shallowWater
 }
 
-/* Whether the picture's own ground at a cell can hold the owner the land gives it: on a surface world only where the picture shows land, on the shelf where it shows land or shallows, under the ice anywhere. */
-function holds(map: WorldMap, terrain: Uint8Array | null, cell: number): boolean {
-  if (terrain === null || map.land.mode === MODE.under) {
-    return true
+/* Per land cell, how the picture draws it: GROUND, SEA (water nobody owns, or water an owner is tinted over), or SHELF (water that holds its owner: the shallows of a shelf world). Under the ice everything is ground. */
+export const DRAWN = { ground: 0, sea: 1, shelf: 2 } as const
+
+function drawnAs(map: WorldMap, terrain: Uint8Array | null, cell: number): number {
+  if (terrain === null || map.land.mode === MODE.under || !isWater(terrain[cell])) {
+    return DRAWN.ground
   }
-  const t = terrain[cell]
-  return map.land.mode === MODE.shelf ? t !== TERRAIN.deepWater : !isWater(t)
+  return map.land.mode === MODE.shelf && terrain[cell] !== TERRAIN.deepWater ? DRAWN.shelf : DRAWN.sea
 }
 
 function fillStep(lit: number, lum: number, b: number): number {
@@ -107,27 +132,43 @@ function fillStep(lit: number, lum: number, b: number): number {
   if (lit <= 0) {
     return b < (lit - NIGHT_EDGE) / -NIGHT_EDGE ? COUNTRY_STEP.dusk : COUNTRY_STEP.night
   }
-  const t = lit * 1.15 + (lum - 0.42) * 0.5
+  const t = lit * 1.15 + (lum - 0.42) * RELIEF
   const s = t < 0.16 ? 0 : t < 0.5 ? 1 : 2
   const f = s === 0 ? t / 0.16 : s === 1 ? (t - 0.16) / 0.34 : 1
   const up = s < 2 && f > 0.7 && b < (f - 0.7) / 0.3 ? 1 : 0
   return COUNTRY_STEP.dusk + s + up
 }
 
-const shown = new WeakMap<WorldMap, { terrain: Uint8Array | null; owners: Uint8Array }>()
+const drawn = new WeakMap<WorldMap, { terrain: Uint8Array | null; kind: Uint8Array }>()
 
-/* Per land cell: the owner the picture can show there (NONE where its ground cannot hold one), built once per map and terrain. */
-export function shownOwners(map: WorldMap, terrain: Uint8Array | null): Uint8Array {
-  const kept = shown.get(map)
+/* Per land cell: how the picture draws it (DRAWN), built once per map and terrain. */
+export function drawnCells(map: WorldMap, terrain: Uint8Array | null): Uint8Array {
+  const kept = drawn.get(map)
   if (kept !== undefined && kept.terrain === terrain) {
-    return kept.owners
+    return kept.kind
   }
-  const owners = new Uint8Array(map.ownerCell.length)
-  for (let c = 0; c < owners.length; c++) {
-    owners[c] = holds(map, terrain, c) ? map.ownerCell[c] : NONE
+  const kind = new Uint8Array(map.ownerCell.length)
+  for (let c = 0; c < kind.length; c++) {
+    kind[c] = drawnAs(map, terrain, c)
   }
-  shown.set(map, { terrain, owners })
-  return owners
+  drawn.set(map, { terrain, kind })
+  return kind
+}
+
+/* Per land cell: the owner the picture shows there. Every owned cell keeps its owner, whatever the picture draws under it. */
+export function shownOwners(map: WorldMap): Uint8Array {
+  return map.ownerCell
+}
+
+/* Whether a pixel touches a globe pixel nobody owns (the sea, unclaimed land): a country's outer line. */
+function lineAt(grid: PaintGrid, k: number, x: number, y: number): boolean {
+  const { cell, owner, stride } = grid
+  return (
+    (x > grid.x0 && owner[k - 1] === NONE && cell[k - 1] >= 0) ||
+    (x < grid.x1 && owner[k + 1] === NONE && cell[k + 1] >= 0) ||
+    (y > grid.y0 && owner[k - stride] === NONE && cell[k - stride] >= 0) ||
+    (y < grid.y1 && owner[k + stride] === NONE && cell[k + stride] >= 0)
+  )
 }
 
 /* `owned`: the caller has already filled the grid's owner per pixel from shownOwners (NONE off the globe). */
@@ -136,8 +177,9 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   const { stride, index, cell, lit, owner } = grid
   const terrain = o.terrain
   const cellRegion = map.land.cellRegion
+  const kind = drawnCells(map, terrain)
   if (!owned) {
-    const owners = shownOwners(map, terrain)
+    const owners = shownOwners(map)
     for (let y = grid.y0; y <= grid.y1; y++) {
       for (let x = grid.x0; x <= grid.x1; x++) {
         const k = y * stride + x
@@ -152,7 +194,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
         const k = y * stride + x
         const c = cell[k]
         if (c >= 0) {
-          index[k] = terrain !== null && isWater(terrain[c]) ? t.dimSea[index[k]] : t.dimLand[index[k]]
+          index[k] = kind[c] === DRAWN.sea ? t.dimSea[index[k]] : t.dimLand[index[k]]
         }
       }
     }
@@ -173,7 +215,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   const phX = grid.phX
   const phY = grid.phY
   if (map.alive === 1) {
-    paintSolo(grid, map, o, inkBase)
+    paintSolo(grid, map, o, inkBase, kind)
     return
   }
   for (let y = grid.y0; y <= grid.y1; y++) {
@@ -187,21 +229,23 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
         continue
       }
       const own = owner[k]
+      const wet = kind[c] === DRAWN.sea
       if (own === NONE) {
-        if (terrain === null || !isWater(terrain[c])) {
-          index[k] = grey[index[k]]
-        }
+        index[k] = wet ? t.sea[index[k]] : grey[index[k]]
         continue
       }
       const l = lit[k]
       const r = cellRegion[c]
-      let ink = inkBase[own] + fillStep(l, lumOf[index[k]], BAYER4[by | ((x + phX) & 3)])
+      const b = BAYER4[by | ((x + phX) & 3)]
+      let ink = wet && b >= SEA_TINT ? t.sea[index[k]] : inkBase[own] + fillStep(l, lumOf[index[k]], wet ? b / SEA_TINT : b)
       if (borders) {
         const right = x < grid.x1 ? owner[k + 1] : NONE
         const down = y < grid.y1 ? owner[k + stride] : NONE
         const other = right !== own && right !== NONE ? right : down !== own && down !== NONE ? down : NONE
         if (other !== NONE) {
           ink = atWar(map, own, other) ? hot : inkBase[own] + (l > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
+        } else if (o.coast && lineAt(grid, k, x, y)) {
+          ink = inkBase[own] + (l > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
         } else if (front[r] === 1 && ((x + phX + y + phY) & 3) === 0) {
           ink = frontInk
         }
@@ -215,19 +259,12 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   }
 }
 
-/* One living country (a world government, or a lone kingdom): a flat fill would hide the whole world, so the ground keeps its own colours under a light ordered tint of the country's colour, with the country's line where its land meets the sea or unclaimed land. Fronts, scars and unclaimed grey as for many countries. */
+/* One living country (a world government, or a lone kingdom): a flat fill would hide the whole world, so the ground keeps its own colours under a light ordered tint of the country's colour, with the country's line where its land meets the sea or unclaimed land. Fronts, scars, unclaimed grey and the plain sea as for many countries; an owned cell drawn as water is the plain sea under the same tint. */
 const SOLO_TINT = 0.25
 
-function lineAt(grid: PaintGrid, k: number, x: number, y: number): boolean {
-  const { cell, owner, stride } = grid
-  const open = (n: number): boolean => cell[n] >= 0 && owner[n] === NONE
-  return (x > grid.x0 && open(k - 1)) || (x < grid.x1 && open(k + 1)) || (y > grid.y0 && open(k - stride)) || (y < grid.y1 && open(k + stride))
-}
-
-function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int32Array): void {
+function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int32Array, kind: Uint8Array): void {
   const t = tablesOf()
   const { stride, index, cell, lit, owner } = grid
-  const terrain = o.terrain
   const cellRegion = map.land.cellRegion
   const { phX, phY } = grid
   for (let y = grid.y0; y <= grid.y1; y++) {
@@ -240,10 +277,11 @@ function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int
         continue
       }
       const own = owner[k]
+      const wet = kind[c] === DRAWN.sea
+      if (own === NONE || wet) {
+        index[k] = wet ? t.sea[index[k]] : t.grey[index[k]]
+      }
       if (own === NONE) {
-        if (terrain === null || !isWater(terrain[c])) {
-          index[k] = t.grey[index[k]]
-        }
         continue
       }
       const r = cellRegion[c]

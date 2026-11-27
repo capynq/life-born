@@ -20,14 +20,14 @@ describe('fate picker copy', () => {
     expect(FATE_NOTE).toBe("You can't change this later.")
   })
 
-  test('the promise is derived from the real end times, in minutes at 1x', () => {
-    expect(fatePromise('lambda')).toBe('At 1×, this one never ends.')
-    expect(fatePromise('crunch')).toBe(`At 1×, this one ends in about ${Math.round((finaleEnd('crunch') ?? 0) / 60)} minutes.`)
-    expect(fatePromise('freeze')).toBe(`At 1×, this one ends in about ${Math.round((finaleEnd('freeze') ?? 0) / 60)} minutes.`)
-    expect(fatePromise('rip')).toBe(`At 1×, this one ends in about ${Math.round((finaleEnd('rip') ?? 0) / 60)} minutes.`)
-    expect(fatePromise('crunch')).toBe('At 1×, this one ends in about 60 minutes.')
-    expect(fatePromise('freeze')).toBe('At 1×, this one ends in about 65 minutes.')
-    expect(fatePromise('rip')).toBe('At 1×, this one ends in about 65 minutes.')
+  test('the promise is derived from the real end times, in minutes at the default clock', () => {
+    expect(fatePromise('lambda')).toBe('This one never ends.')
+    expect(fatePromise('crunch')).toBe(`At the default 1 sec = 2.8 Myr, this one ends in about ${Math.round((finaleEnd('crunch') ?? 0) / 60)} minutes.`)
+    expect(fatePromise('freeze')).toBe(`At the default 1 sec = 2.8 Myr, this one ends in about ${Math.round((finaleEnd('freeze') ?? 0) / 60)} minutes.`)
+    expect(fatePromise('rip')).toBe(`At the default 1 sec = 2.8 Myr, this one ends in about ${Math.round((finaleEnd('rip') ?? 0) / 60)} minutes.`)
+    expect(fatePromise('crunch')).toBe('At the default 1 sec = 2.8 Myr, this one ends in about 60 minutes.')
+    expect(fatePromise('freeze')).toBe('At the default 1 sec = 2.8 Myr, this one ends in about 65 minutes.')
+    expect(fatePromise('rip')).toBe('At the default 1 sec = 2.8 Myr, this one ends in about 65 minutes.')
   })
 
   test('the glosses carry no hard-coded numbers, so the promise is the only place a time appears', () => {

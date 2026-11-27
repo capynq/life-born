@@ -98,6 +98,7 @@ export class HudPhase {
     const quietOn = flags.quiet
     const civ = this.d.civs.tally()
     const askLine = this.d.civPage.tick(frame)
+    const fineRate = pace.rate > 0 ? pace.rate : speed.effective
     updateHud({
       at,
       stats: {
@@ -113,7 +114,8 @@ export class HudPhase {
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
         time: this.age.read(speed.paused, frame ? worldSecondsOf(frame) : c.sceneState.time),
-        fineYears: this.fineYears(frame !== null && (pace.rate > 0 ? pace.rate : speed.effective) * YEARS_PER_GAME_SECOND < FINE_BELOW ? c.systemTime * YEARS_PER_GAME_SECOND : null),
+        fineYears: this.fineYears(frame !== null && fineRate * YEARS_PER_GAME_SECOND < FINE_BELOW ? c.systemTime * YEARS_PER_GAME_SECOND : null),
+        fineRate,
         epoch,
         count: frame ? frame.count : 0,
         dustCount: frame ? frame.dustCount : 0,

@@ -26,6 +26,7 @@ import type { SelectionControl } from './selectionControl'
 import type { SettingsUi } from './settingsWiring'
 import type { CivPage } from './civWiring'
 import type { GuideControl } from '../ui/guideControl'
+import type { HandWiring } from './handWiring'
 
 export interface ActionDeps {
   speed: SpeedControl
@@ -54,6 +55,7 @@ export interface ActionDeps {
   savedBook: Pick<SavedBook, 'toggle'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
   civs: Pick<CivPage, 'toggleView' | 'nextCiv' | 'toggleWatch' | 'watchActive' | 'stopWatch'>
+  hand: Pick<HandWiring, 'previewOpen' | 'closePreview'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
   devLog: boolean
@@ -203,9 +205,12 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       selector.toggleFollow()
     },
     deselect: () => {
-      switch (escapeStep({ guideOpen: d.guides.isOpen, helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, watching: d.civs.watchActive, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
+      switch (escapeStep({ guideOpen: d.guides.isOpen, previewOpen: d.hand.previewOpen, helpOpen: help.isOpen, calendarOpen: codex.isOpen, logOpen: feed.isOpen, galaxiesOpen: galaxyList.isOpen, following: selector.snapshot().following, ended: ended.active, settingsOpen: settingsPanel.isOpen, uiHidden: settingsPanel.uiHidden, watching: d.civs.watchActive, closeUp: closeUp.stop() !== 'system' && !closeUp.atSystemStop(), systemStop: camera.inSystemRange() && !cam.returning() })) {
         case 'closeGuide':
           d.guides.close()
+          break
+        case 'closePreview':
+          d.hand.closePreview()
           break
         case 'closeSettings':
           floating.close('settings')

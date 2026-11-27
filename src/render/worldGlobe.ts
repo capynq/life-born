@@ -5,7 +5,7 @@ import { DEFAULT_TILT, TAU } from './globe'
 import type { DetailMap, GlobeDetail } from './globeDetail'
 import type { WorldMap } from './worldMap'
 import { drawWorldMarks, type MarkGrid, type Projected } from './worldMarks'
-import { paintWorld, shownOwners, type WorldView } from './worldPaint'
+import { COAST_R, paintWorld, shownOwners, type WorldView } from './worldPaint'
 import { NONE } from '../systems/world/config'
 import { notePaintCost, WORLD_PAINT_COST } from './worldInk'
 
@@ -54,7 +54,7 @@ export class WorldGlobeLayer {
     const W = detailMap.width
     t.cells = W > surface.cols && detail !== null ? detail.cellsAt(W) : null
     this.rough = W > surface.cols && t.cells === null
-    t.owners = shownOwners(src.map, surface.terrain)
+    t.owners = shownOwners(src.map)
     this.prepMs = performance.now() - t0
     return t
   }
@@ -68,7 +68,7 @@ export class WorldGlobeLayer {
     const cols = surface.cols
     const rows = surface.rows
     const grid: MarkGrid = { stride, index: buf.index, cell, lit, owner, x0: 0, y0: 0, x1: size - 1, y1: size - 1, phX: s.phX, phY: s.phY, emissive: buf.emissive }
-    paintWorld(grid, src.map, { view: src.view, borders: s.R >= BORDER_R, flash: src.flash, terrain: surface.terrain }, true)
+    paintWorld(grid, src.map, { view: src.view, borders: s.R >= BORDER_R, coast: s.R >= COAST_R, flash: src.flash, terrain: surface.terrain }, true)
     const half = size / 2
     const R = s.R
     const rot = s.rotTurns

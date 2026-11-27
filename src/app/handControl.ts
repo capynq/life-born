@@ -108,6 +108,12 @@ export class HandControl {
     return this.opened
   }
 
+  /* A box is open under the hand row: a power's preview, or the note that it landed. */
+  get previewShown(): boolean {
+    const stage = this.stage
+    return stage !== 'closed' && (this.opened !== null || stage === 'landed')
+  }
+
   get current(): HandTargetRef | null {
     return this.target
   }
@@ -287,6 +293,14 @@ export class HandControl {
     this.stageNow = 'confirming'
     this.ask('confirm', open.key)
     return true
+  }
+
+  /* Esc (LB-130): the box goes, whatever it shows. Before the command leaves the page this is Cancel; once it is sent it stays in the sim's queue, the buttons wait for it and its answer still comes back. */
+  dismiss(): void {
+    this.opened = null
+    if (this.pending === null) {
+      this.stageNow = 'closed'
+    }
   }
 
   /* Closes the preview. While Do it is still asking its last check (confirming) nothing has left the page, so it withdraws; once the command is sent it is in the sim's queue and waits for the clock. */

@@ -3,7 +3,7 @@ import type { Framebuffer } from './framebuffer'
 import { DEFAULT_TILT, globeLightInto, TAU, type GlobeLight, type GlobeOptions } from './globe'
 import type { WorldPaintSource } from './worldGlobe'
 import { drawWorldMarks, type MarkGrid, type Projected } from './worldMarks'
-import { paintWorld } from './worldPaint'
+import { COAST_R, paintWorld } from './worldPaint'
 import { notePaintCost, WORLD_PAINT_COST } from './worldInk'
 
 /* A home world's view on a small globe drawn by drawGlobe (LB-124 W4): the card's portrait. The same paint and marks as the close-up, on drawGlobe's own pixel to cell mapping, and the reverse of it for the hover (which cell is under the pointer). */
@@ -55,7 +55,7 @@ export class WorldPortraitLayer {
       }
     }
     const grid: MarkGrid = { stride: W, index: fb.pixels, cell, lit, owner: this.owner, x0, y0, x1, y1, phX: 0, phY: 0, emissive: fb.emissive }
-    paintWorld(grid, src.map, { view: src.view, borders: R >= BORDER_R, flash: src.flash, terrain: surface.terrain })
+    paintWorld(grid, src.map, { view: src.view, borders: R >= BORDER_R, coast: R >= COAST_R, flash: src.flash, terrain: surface.terrain })
     const cols = surface.cols
     const rows = surface.rows
     const project = (c: number, out: Projected): Projected => {

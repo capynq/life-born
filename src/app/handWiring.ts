@@ -14,7 +14,7 @@ import { specFor } from '../systems/specMemo'
 import type { StarLight, SystemSpec } from '../systems/types'
 import { pinnedFirsts } from '../ui/calendar'
 import type { FeedEntry, FocusTarget } from '../ui/feedTypes'
-import type { HandAction, HandBarView } from '../ui/handBar'
+import { handPreviewShown, type HandAction, type HandBarView } from '../ui/handBar'
 import { say } from '../ui/messages'
 import { indexOfId } from '../ui/selection'
 import type { ToastSink } from '../ui/toastPolicy'
@@ -44,6 +44,8 @@ export interface HandWiringDeps {
   planetName(hostId: number, slot: number): string
   toasts: Pick<ToastSink, 'push'>
   paused(): boolean
+  /* The page's UI root: whether the card's preview box is on screen (its tab open, the UI shown) is read in it; absent, the hand's own state decides. */
+  ui?: ParentNode
 }
 
 export interface HandCard {
@@ -201,6 +203,15 @@ export class HandWiring {
       seatName: (sysId, seatSlot) => this.d.lookup.hostSpecOf(sysId).planets.find((p) => p.index === seatSlot)?.name ?? 'another world',
     }, noting)
     return { bar, mark: chips.length === 0 ? null : chips.map((chip) => chip.tip).join('. ') }
+  }
+
+  /* A power's preview is open and on screen: the first Esc closes it and nothing else (LB-130). */
+  get previewOpen(): boolean {
+    return this.control.previewShown && (this.d.ui === undefined || handPreviewShown(this.d.ui))
+  }
+
+  closePreview(): void {
+    this.control.dismiss()
   }
 
   act(action: HandAction): void {

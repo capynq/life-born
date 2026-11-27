@@ -14,6 +14,8 @@ export interface HudInfo {
   time: number
   /* The world clock in years with its fraction, while the clock runs slower than FINE_BELOW years a second: the age then reads in whole years (and months below a year a second). */
   fineYears?: number
+  /* The rate the fine age reads its month by: the commanded rate, or the pick while paused (LB-130: a paused clock at 1 yr/s or more shows no month). */
+  fineRate?: number
   epoch: string
   count: number
   dustCount: number
@@ -229,7 +231,7 @@ export class Hud {
     this.planets.hidden = !started
     this.galaxies.hidden = !started
     this.speed.hidden = !started || info.ended !== true
-    this.clock.textContent = info.fineYears === undefined ? `Age ${formatYears(yearsOf(info.time))}` : fineAgeText(info.fineYears, info.speed * YEARS_PER_GAME_SECOND)
+    this.clock.textContent = info.fineYears === undefined ? `Age ${formatYears(yearsOf(info.time))}` : fineAgeText(info.fineYears, (info.fineRate ?? info.speed) * YEARS_PER_GAME_SECOND)
     this.clock.dataset.ageSeconds = String(info.time)
     if (started) {
       this.eraLatch.observe(info)

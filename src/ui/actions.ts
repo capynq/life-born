@@ -45,6 +45,8 @@ export interface ActionLabel {
 export interface EscapeState {
   /* A [?] guide is open (LB-124 guides): Esc closes it first. */
   guideOpen?: boolean
+  /* A power's preview (LB-8) is shown on the card: Esc closes it before anything else but a guide, and nothing else moves (LB-130). */
+  previewOpen?: boolean
   helpOpen: boolean
   logOpen: boolean
   galaxiesOpen?: boolean
@@ -61,6 +63,7 @@ export interface EscapeState {
 
 export type EscapeStep =
   | 'closeGuide'
+  | 'closePreview'
   | 'closeSettings'
   | 'showUi'
   | 'closeHelp'
@@ -77,6 +80,9 @@ export type EscapeStep =
 export function escapeStep(state: EscapeState): EscapeStep {
   if (state.guideOpen) {
     return 'closeGuide'
+  }
+  if (state.previewOpen && !state.uiHidden) {
+    return 'closePreview'
   }
   if (state.settingsOpen) {
     return 'closeSettings'

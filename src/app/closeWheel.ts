@@ -9,6 +9,7 @@ import { sameBody } from './focus'
 import type { FrameIntake } from './frameIntake'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
+import { inFollowBox } from './viewFit'
 
 /* What the wheel needs of the close-up that owns the held body and the lock. */
 export interface WheelPort {
@@ -28,7 +29,7 @@ export interface CloseWheelDeps {
   selector: SelectionControl
   targets: Pick<CloseTargets, 'maxOf' | 'targetOf'>
   self: Pick<SelfClose, 'subject'>
-  flight: Pick<FlightLink, 'remember' | 'keepZoomPoint'>
+  flight: Pick<FlightLink, 'remember' | 'keepZoomPoint' | 'hold'>
   blocked: () => void
   close: WheelPort
 }
@@ -58,6 +59,47 @@ export class CloseWheel {
     return selection.following || (pointed !== null && sameBody(pointed, body)) || this.onScreen(body)
   }
 
+  /* The selected body seen as itself (a star, a remnant, a hole, a rogue planet, chosen for itself or not): the one the camera follows when the selection is followed and not as a planet or moon. */
+  private selectedSelf(): CloseBody | null {
+    const { selection, selector } = this.d
+    const body = selector.bodyOfSelection()
+    if (body !== null) {
+      return body.planetIndex === null ? body : null
+    }
+    return selection.id === null ? null : { starId: selection.id, planetIndex: null, moonIndex: null }
+  }
+
+  /* A selected star or other body not followed takes the follow on the first wheel tick, in or out, when it is on screen inside the box a fresh follow blends to (past it the follow would fly), as a planet does: the camera then carries it as time runs, so it stays where it is on screen instead of sliding away between ticks while the zoom grows its motion (LB-130). A different body under the pointer keeps a wheel-in. */
+  private takesSelfFollow(factor: number, pointed: CloseBody | null): boolean {
+    const self = this.selectedSelf()
+    if (self === null || this.d.selection.following || this.d.close.held !== null) {
+      return false
+    }
+    const onIt = pointed !== null && sameBody(pointed, self)
+    if ((factor > 1 && pointed !== null && !onIt) || !this.screenOf(self, this.shift)) {
+      return false
+    }
+    return inFollowBox(this.d.camera, this.shift.x, this.shift.y)
+  }
+
+  /* The camera rides the body from the frame it was drawn on, so the follow starts where it is on screen even when it moves far in one frame. */
+  private takeSelfFollow(): void {
+    const self = this.selectedSelf()
+    this.d.selector.followStar()
+    if (self !== null) {
+      this.d.flight.hold(self)
+    }
+  }
+
+  /* What the follow keeps in place: the selected planet or moon it rides as a body, else the selected star or body itself. */
+  private followed(): CloseBody | null {
+    const { selection, selector } = this.d
+    if (!selection.following) {
+      return null
+    }
+    return (selection.followsBody ? selector.bodyOfSelection() : null) ?? this.selectedSelf()
+  }
+
   private isStar(b: CloseBody | null): boolean {
     return b !== null && b.planetIndex === null
   }
@@ -82,6 +124,8 @@ export class CloseWheel {
     const zoomBefore = camera.zoom
     if (this.takesFollow(factor, pointed)) {
       close.enterLock()
+    } else if (this.takesSelfFollow(factor, pointed)) {
+      this.takeSelfFollow()
     }
     const engaged = this.engaged()
     const selected = selector.bodyOfSelection() ?? this.d.self.subject()?.body ?? null
@@ -125,10 +169,10 @@ export class CloseWheel {
     close.hold(b)
   }
 
-  /* The zoom keeps one screen point fixed: the held body or the selected body the camera follows, wherever it is on screen now, else the pointer. The viewport centre stands in only when the body's place is unknown. */
+  /* The zoom keeps one screen point fixed: the held body or the followed one, at its live place on screen now (it moves with its galaxy between ticks), else the pointer. The viewport centre stands in only when the body's place is unknown. */
   private anchorOnScreen(ax: number, ay: number): Point2 {
-    const { camera, selection, selector, close } = this.d
-    const target = close.held ?? (selection.followsBody ? selector.bodyOfSelection() : null)
+    const { camera, close } = this.d
+    const target = close.held ?? this.followed()
     if (target === null) {
       this.shift.x = ax
       this.shift.y = ay

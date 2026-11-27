@@ -92,6 +92,11 @@ function pips(cost: number): HTMLSpanElement {
 
 export const PREVIEW_CLOSE_MS = 280
 
+/* A hand preview box is on screen under `root`: shown, not folding away, and its card tab open. */
+export function handPreviewShown(root: ParentNode): boolean {
+  return [...root.querySelectorAll<HTMLElement>('.hand-preview')].some((node) => !node.hidden && !node.classList.contains('is-closing') && node.getClientRects().length > 0)
+}
+
 export class HandBar {
   readonly root: HTMLDivElement
   private readonly budget: HTMLSpanElement

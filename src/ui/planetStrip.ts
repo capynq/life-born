@@ -230,7 +230,7 @@ export class PlanetStrip {
       }
     })
     const showTip = (event: PointerEvent): void => {
-      this.tooltip.show(this.tipText(index), event.clientX, event.clientY)
+      this.tooltip.show(this.tipText(index), event.clientX, event.clientY, button)
     }
     button.addEventListener('pointerenter', showTip)
     button.addEventListener('pointermove', showTip)

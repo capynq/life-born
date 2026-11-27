@@ -402,7 +402,9 @@ export class InfoCard {
     this.dom.followButton.disabled = absorbed || this.ended
     this.dom.followButton.hidden = absorbed || this.ended
     this.dom.nameButton.disabled = absorbed
-    this.dom.nameButton.dataset.tip = absorbed ? ABSORBED_NAME_TIP : RENAME_TIP
+    const naming = this.title.naming
+    const name = naming === undefined ? '' : naming.tag === '' ? naming.name : `${naming.name} ${naming.tag}`
+    this.dom.nameButton.dataset.tip = absorbed ? ABSORBED_NAME_TIP : name === '' ? RENAME_TIP : `${name} · ${RENAME_TIP}`
     this.dom.releaseButton.hidden = absorbed || this.mode !== 'star' || this.title.naming?.adopted !== true
     this.dom.status.hidden = true
     setText(this.dom.status, '')

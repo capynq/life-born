@@ -202,12 +202,13 @@ export class CameraControl implements FlightLink {
     }
   }
 
-  /* An unselected body the wheel grows: no flight and no ride, the camera is only attached to it, so the carry keeps it where it is on screen. */
+  /* A body the wheel grows or hands the follow: no flight and no ride, the camera is only attached to it, so the carry keeps it where it is on screen from the next frame on (marked at its drawn place). */
   hold(body: CloseBody): void {
     this.current = null
     this.glide.cancel()
     this.ride.end()
     this.anchored = { kind: 'body', body }
+    this.attachCarry.mark(this.attachedKey(), this.drawnAt(this.anchored, this.carryAt) ? this.carryAt : null)
   }
 
   attachClose(goal: CloseBody | null): void {
