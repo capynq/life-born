@@ -166,6 +166,7 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
     count: ended ? null : countOf(samples),
     heirs: ended ? heirsOf(d, civ) : [],
     from: d.from === undefined || d.from < 0 ? null : { civ: d.from, emblem: emblemUrl(d.seed, d.from, d.hueOf(d.from, true)), tip: `Was watching the ${civName(d.seed, d.from)}, who broke apart` },
+    axis: segments.map((s, k) => ({ stage: s.stage, left: offsets[k], right: offsets[k] + s.weight / total, from: spans[k].from, to: spans[k].to })),
   }
 }
 

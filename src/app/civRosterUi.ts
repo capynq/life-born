@@ -6,7 +6,8 @@ import { STAGE } from '../systems/civ/config'
 import { ENDED_HEX, hueHex } from '../render/civInk'
 import { CivBanners, placeBanners, type BannerItem, type Box } from '../ui/civBanners'
 import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
-import { CivRail, type RailRowView } from '../ui/civRail'
+import { CivRail, type RailRowView, type RailWorldView } from '../ui/civRail'
+import { eraIconUrl, eraName } from '../ui/worldIcons'
 import { ShareBar, type ShareView } from '../ui/shareBar'
 import type { TipLayer } from '../ui/tooltip'
 import { LABEL_BOX_PX, type GalaxyLabel } from '../galaxies/labels'
@@ -17,6 +18,8 @@ import type { FrameData } from '../worker/protocol'
 import type { CivLayer, CivAnchor, WorldLabel } from './civLayer'
 import { CivRoster, STAGE_LOOK, STATUS_LOOK, type RosterRow } from './civRoster'
 import { galaxyShares, shareViewOf } from './civShare'
+import { RailWorlds } from './railWorlds'
+import type { WorldRow } from './worldWatch'
 
 /* The page's civ presence (LB-124): the roster rail, the map banners and the civilisations view flag. It owns the view flag and the rail's open state (kept in its own storage key, like the help groups); a pick goes through `focus`, the same jump the ask panel and the Story use (FeedFocus: SelectionControl selects, CameraControl flies), so it adds no pose or follow writer. */
 
@@ -74,6 +77,8 @@ export class CivPresence {
   private readonly places = new Map<number, Place>()
   private placesRev = -1
   private frame: FrameData | null = null
+  private worldRows: (() => readonly WorldRow[]) | null = null
+  private readonly railWorlds = new RailWorlds()
 
   constructor(private readonly d: CivPresenceDeps) {
     this.roster = new CivRoster(d.seed)
@@ -185,9 +190,24 @@ export class CivPresence {
     return emblemUrl(this.d.seed, civ, this.hueOf(civ, ended), this.patternOf(civ), large)
   }
 
-  /* Tooltips for the map's share strip, once the page's tip layer exists. */
+  /* Tooltips for the map's share strip and the rail's world columns, once the page's tip layer exists. */
   setTips(tips: TipLayer): void {
     this.mapShare.setTips(tips)
+    this.rail.setTips(tips)
+  }
+
+  /* The world rows (LB-124 W4b), once the home world views exist: the rail shows each civ's home world. */
+  setWorlds(rows: () => readonly WorldRow[]): void {
+    this.worldRows = rows
+  }
+
+  private worldOf(civ: number): RailWorldView | null {
+    const w = this.worldRows === null ? null : this.railWorlds.of(civ, this.worldRows())
+    if (w === null) {
+      return null
+    }
+    const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+    return { eraIcon: eraIconUrl(w.era), countries: w.countries, cities: w.cities, tip: `Home world: ${eraName(w.era)}, ${count(w.countries, 'country', 'countries')}, ${count(w.cities, 'city', 'cities')}` }
   }
 
   /* Who holds a galaxy, as its share bar shows it (null when no civ does); kept until the book, the star count or the hues change. */
@@ -352,6 +372,7 @@ export class CivPresence {
       history: r.history,
       peak: r.peak,
       rev: r.rev,
+      world: r.ended ? null : this.worldOf(r.civ),
     }
   }
 }

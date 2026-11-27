@@ -15,10 +15,10 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'dock.view': ['Dark matter, habitable worlds, zoom,', 'frame your pick, next world, reset.'],
   'dock.panels': ['Settings, and Help (H or ?).', 'Help lists every key and every guide.'],
 
-  'rail.head': ['Every civilisation, biggest first.', 'Click the title to fold the list away.'],
-  'rail.row': ['One row per people: emblem, name, stage.', 'Click a row, or press J, to fly to them.'],
+  'rail.row': ['Every people, biggest first. Click a row,', 'or press J, to fly; the title folds it.'],
+  'rail.world': ['Their home world: its age, countries', 'and cities. Far worlds report a bit late.'],
   'rail.stars': ['How many stars they hold,', 'and a line of how that grew.'],
-  'rail.badge': ['What is happening to them now:', 'a golden age, a war, a famine, a split.'],
+  'rail.badge': ['What is happening to them now: a golden', 'age, a war, a split. Hover it for words.'],
   'rail.eye': ['Watch them: time slows to their pace', 'and a strip tells their story.'],
   'rail.news': ['The newest big moment of any people.', 'Click it to go there.'],
 
@@ -71,6 +71,11 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'watch.marks': ['Their big moments, in two rows.', 'Click one to fly to where it happened.'],
   'watch.heirs': ['If they break apart, their heirs show here.', 'Click one to watch it.'],
   'watch.stop': ['Stop ends watching (or W, or Esc)', 'and gives you back your own clock.'],
+
+  'past.icons': ['Their world’s big moments: wars, unions,', 'splits, plague. Hover one for who and when.'],
+  'past.look': ['Click a stage to look back', 'at their world as it was then.'],
+  'past.window': ['Their countries and cities in that age,', 'and how many. Esc or a click closes it.'],
+  'past.chips': ['Each mark is a moment kept: an age, a', 'look, the Fall. Arrow keys step through.'],
 
   'saved.tabs': ['The codex has three tabs:', 'Saved (Y), Story (L) and Timeline (T).'],
   'saved.rows': ['Everything you saved, with its picture.', 'Click a row to fly there.'],

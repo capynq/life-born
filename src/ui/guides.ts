@@ -3,7 +3,7 @@ import type { CardIcon } from './cardIcons'
 
 /* The [?] guides (LB-124 guides): one per window and per card or codex tab. Each step names a part of its window by a CSS selector, looked up inside the window. The page outlines that live part, and scripts/guideShots.ts measures it to place the highlight on the step's picture, so the selectors here are the one source for both. The words are in guideText.ts, the pictures and their highlight boxes in public/guide/manifest.json. */
 
-export type GuideId = 'hud' | 'dock' | 'rail' | 'map' | 'world' | 'home' | 'civ' | 'star' | 'galaxy' | 'hole' | 'watch' | 'saved' | 'story' | 'timeline' | 'settings' | 'ask' | 'finder'
+export type GuideId = 'hud' | 'dock' | 'rail' | 'map' | 'world' | 'home' | 'civ' | 'star' | 'galaxy' | 'hole' | 'watch' | 'past' | 'saved' | 'story' | 'timeline' | 'settings' | 'ask' | 'finder'
 
 export interface GuideStep {
   /* Text key in GUIDE_TEXT and step key in the manifest: `${guide}.${name}`. */
@@ -61,8 +61,8 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     pulse: true,
     next: 'map',
     steps: steps('rail', [
-      ['head', '.civ-rail-head'],
       ['row', '.civ-row-wrap:first-of-type .civ-row'],
+      ['world', '.civ-row .civ-world'],
       ['stars', '.civ-row-wrap:first-of-type .civ-row-top'],
       ['badge', '.civ-row .civ-badge'],
       ['eye', '.civ-row-wrap:first-of-type .civ-watch'],
@@ -155,6 +155,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     title: 'Watching a civilisation',
     host: '.watch-strip',
     pulse: true,
+    next: 'past',
     steps: steps('watch', [
       ['head', '.watch-head'],
       ['segs', '.watch-segs'],
@@ -162,6 +163,16 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
       ['marks', '.watch-mark', 'all'],
       ['heirs', '.watch-heirs'],
       ['stop', '.watch-stop'],
+    ]),
+  },
+  past: {
+    title: 'Their world’s story',
+    host: '.watch-strip',
+    steps: steps('past', [
+      ['icons', '.watch-world-icon', 'all'],
+      ['look', '.watch-seg.is-look'],
+      ['window', '.look-back', 'page'],
+      ['chips', '.look-back-chips', 'page'],
     ]),
   },
   saved: {

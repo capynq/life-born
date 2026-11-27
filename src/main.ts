@@ -331,7 +331,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const tourWorlds = new TourWorlds({ client, camera, habitability, lookup, saved: savedBook, civs: civs.book, life: lifeBook, civLine: (hostId, slot) => civPage.savedLine(hostId, slot), now })
   const galaxyTour = wireGalaxyTour({ gate: tourGate, toasts, ui, tips, storage, search: location.search, reduced: reducedMotion(), now, camera, galaxies, galaxyWatch, tourWorlds, selector, cam, anchorOf: (uid) => scene.borders.anchorOf(uid), client, lookup, hudLine: hud.galaxyLine, hints, openFinder: () => { input.dispatch('galaxies') } })
   const feedFocus = new FeedFocus({ feedWorld, names, selector, lookup, cam })
-  civPage.attachWatch({ tips, speed, syncSpeed, selector, cam, camera, controls, lifeWatch, reduced: reducedMotion, now })
+  civPage.attachWatch({ tips, speed, syncSpeed, selector, cam, camera, controls, lifeWatch, reduced: reducedMotion, now, world: worldViews })
   const settingsUi = new SettingsUi({
     ui,
     storage,

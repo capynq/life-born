@@ -1,7 +1,9 @@
 import { artBox, artCanvas, SPRITE_ART } from './artUnit'
+import { cardIconUrl } from './cardIcons'
 import { drawSparkline, EMBLEM_LARGE, iconUrl } from './civIcons'
-import { element } from './dom'
+import { element, setText } from './dom'
 import { guideButton } from './guideButton'
+import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
 /* The roster rail (LB-124 roster B): a panel on the left under the HUD, shown once a civilisation exists. Its head names the count and how many are in trouble, toggles the list and the civilisations view; a news line under it announces what changed; then one button per civ, biggest first. Rows are keyed by civ and rewritten only when their content changes. */
 
@@ -21,6 +23,15 @@ export interface RailRowView {
   history: readonly number[]
   peak: number
   rev: number
+  /* Its home world (LB-124 W4b): era glyph, countries and cities, in place of the stage words; null when it has no world record. */
+  world?: RailWorldView | null
+}
+
+export interface RailWorldView {
+  eraIcon: string
+  countries: number
+  cities: number
+  tip: string
 }
 
 export interface RailNewsView {
@@ -61,8 +72,18 @@ interface Row {
   badge: HTMLSpanElement
   badgeIcon: HTMLSpanElement
   badgeText: HTMLSpanElement
+  world: RailWorldNodes
   sig: string
   spark_: string
+}
+
+interface RailWorldNodes {
+  root: HTMLSpanElement
+  era: HTMLSpanElement
+  countries: HTMLSpanElement
+  countriesNum: HTMLSpanElement
+  cities: HTMLSpanElement
+  citiesNum: HTMLSpanElement
 }
 
 /* The row's star-count line at the HUD's unit: 22 x 7 art pixels, the 44 x 14 px it always took. */
@@ -89,6 +110,7 @@ export class CivRail {
   private newsKey = ''
   private open: boolean
   private primed = false
+  private tips: TipLayer | null = null
 
   constructor(parent: HTMLElement, private readonly h: RailHandlers, open: boolean) {
     this.open = open
@@ -136,6 +158,15 @@ export class CivRail {
     place()
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(place).observe(anchor)
+    }
+  }
+
+  /* The world columns' tips, once the page's tip layer exists. */
+  setTips(tips: TipLayer): void {
+    this.tips = tips
+    for (const row of this.rows.values()) {
+      attachElementTip(tips, row.world.root, false)
+      attachElementTip(tips, row.badge, false)
     }
   }
 
@@ -223,22 +254,26 @@ export class CivRail {
         setTimeout(() => button.classList.remove('is-new'), NEW_ROW_MS)
       }
     }
-    const sig = `${r.name}|${r.hue}|${r.stageText}|${r.count}|${r.badge}|${r.tone}|${r.trouble ? 1 : 0}|${r.ended ? 1 : 0}|${selected ? 1 : 0}|${watching ? 1 : 0}`
+    const w = r.world ?? null
+    const sig = `${r.name}|${r.hue}|${r.stageText}|${r.count}|${r.badge}|${r.tone}|${r.trouble ? 1 : 0}|${r.ended ? 1 : 0}|${selected ? 1 : 0}|${watching ? 1 : 0}|${w === null ? '' : `${w.eraIcon}|${w.countries}|${w.cities}|${w.tip}`}`
     if (sig !== row.sig) {
       row.sig = sig
       const b = row.button
       b.className = `civ-row${r.ended ? ' is-ended' : ''}${r.trouble ? ' is-trouble' : ''}${selected ? ' is-selected' : ''}${b.classList.contains('is-new') ? ' is-new' : ''}${b.classList.contains('is-flash') ? ' is-flash' : ''}`
       b.style.setProperty('--civ-hue', r.hue)
-      b.setAttribute('aria-label', `${r.name}, ${r.stageText}${r.badge === '' ? '' : `, ${r.badge}`}: fly there`)
+      b.setAttribute('aria-label', `${r.name}, ${r.stageText}${w === null ? '' : `, ${w.tip}`}${r.badge === '' ? '' : `, ${r.badge}`}: fly there`)
       row.emblem.style.backgroundImage = r.emblem === '' ? '' : `url(${r.emblem})`
       row.name.textContent = r.name
       row.stageIcon.style.backgroundImage = r.stageIcon === '' ? '' : `url(${r.stageIcon})`
       row.stageText.textContent = r.stageText
+      row.stageText.hidden = w !== null
+      this.renderWorld(row.world, w)
       row.count.textContent = r.count
       row.badge.hidden = r.badge === ''
       row.badge.className = `civ-badge is-${r.tone}`
       row.badgeIcon.style.backgroundImage = r.badgeIcon === '' ? '' : `url(${r.badgeIcon})`
       row.badgeText.textContent = r.badge
+      this.retip(row.badge, r.badge)
       row.wrap.classList.toggle('is-watching', watching)
       row.watch.hidden = r.ended
       row.watch.setAttribute('aria-pressed', String(watching))
@@ -250,6 +285,51 @@ export class CivRail {
       row.spark_ = spark
       drawSparkline(row.spark, r.history, r.hue, r.peak)
     }
+  }
+
+  private renderWorld(n: RailWorldNodes, w: RailWorldView | null): void {
+    n.root.hidden = w === null
+    if (w === null) {
+      return
+    }
+    n.era.style.backgroundImage = `url(${w.eraIcon})`
+    setText(n.countriesNum, String(w.countries))
+    setText(n.citiesNum, String(w.cities))
+    n.countries.hidden = w.countries === 0
+    n.cities.hidden = w.cities === 0
+    this.retip(n.root, w.tip)
+  }
+
+  private retip(node: HTMLElement, tip: string): void {
+    if (node.dataset.tip !== tip) {
+      node.dataset.tip = tip
+      if (this.tips !== null) {
+        refreshElementTip(this.tips, node)
+      }
+    }
+  }
+
+  private worldNodes(): RailWorldNodes {
+    const root = element('span', 'civ-world')
+    root.hidden = true
+    const era = element('span', 'civ-icon civ-world-era')
+    artBox(era, SPRITE_ART)
+    const count = (icon: 'countries' | 'cities'): [HTMLSpanElement, HTMLSpanElement] => {
+      const box = element('span', 'civ-world-count')
+      const pic = element('span', 'civ-icon')
+      artBox(pic, SPRITE_ART)
+      pic.style.backgroundImage = `url(${cardIconUrl(icon)})`
+      const num = element('span', 'civ-world-num')
+      box.append(pic, num)
+      return [box, num]
+    }
+    const [countries, countriesNum] = count('countries')
+    const [cities, citiesNum] = count('cities')
+    root.append(era, countries, cities)
+    if (this.tips !== null) {
+      attachElementTip(this.tips, root, false)
+    }
+    return { root, era, countries, countriesNum, cities, citiesNum }
   }
 
   private makeRow(civ: number): Row {
@@ -265,7 +345,8 @@ export class CivRail {
     const stageIcon = element('span', 'civ-icon')
     artBox(stageIcon, SPRITE_ART)
     const stageText = element('span')
-    meta.append(stageIcon, stageText)
+    const world = this.worldNodes()
+    meta.append(stageIcon, stageText, world.root)
     mid.append(name, meta)
     const right = element('span', 'civ-row-right')
     const top = element('span', 'civ-row-top')
@@ -278,6 +359,9 @@ export class CivRail {
     artBox(badgeIcon, SPRITE_ART)
     const badgeText = element('span')
     badge.append(badgeIcon, badgeText)
+    if (this.tips !== null) {
+      attachElementTip(this.tips, badge, false)
+    }
     right.append(top, badge)
     button.append(emblem, mid, right)
     const wrap = element('div', 'civ-row-wrap')
@@ -291,6 +375,6 @@ export class CivRail {
     watch.addEventListener('click', () => this.h.watch?.(civ))
     watch.hidden = this.h.watch === undefined
     wrap.append(button, watch)
-    return { wrap, watch, button, emblem, name, stageIcon, stageText, spark, count, badge, badgeIcon, badgeText, sig: '', spark_: '' }
+    return { wrap, watch, button, emblem, name, stageIcon, stageText, spark, count, badge, badgeIcon, badgeText, world, sig: '', spark_: '' }
   }
 }

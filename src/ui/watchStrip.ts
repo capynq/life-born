@@ -4,6 +4,7 @@ import { element, setText } from './dom'
 import { WatchArea, type AreaView } from './watchArea'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { guideButton } from './guideButton'
+import { WorldLane, type LaneIcon } from './watchWorldLane'
 
 /* The watch strip (LB-124 watch): a band above the dock while a civilisation is watched. Left, its emblem (click: frame them again), its name, its stage now and its star count with a tick for the last stars won or lost; middle, its stages as segments that fill, a thin area line of its star count inside the stage it is in, and each rare beat (a stage, a turning point, contact, a breakaway, a pattern, the end) as a pictogram at its place, in two rows so close ones never cover each other; right, Stop. A new pictogram slides in with a short glow, one at a time a few hundred ms apart in year order, so a batch heard in one frame still reads as a sequence; reduced motion shows them at once with no glow. Hover or focus gives three or four plain words; a click goes where it happened. A civ that broke apart shows its heirs' emblems (click: watch that one); after a hand-over the parent's grey emblem sits by the new one for a moment. */
 
@@ -14,6 +15,8 @@ export interface StripSegment {
   state: 'off' | 'on' | 'now'
   weight: number
   fill: number
+  /* Its home world has a snapshot from this stage: a click looks back (LB-124 W4b). */
+  look?: boolean
 }
 
 export interface StripMark {
@@ -37,6 +40,15 @@ export interface StripHeir {
   tip: string
 }
 
+/* One stage block's place on the track (0 to 1) and its years (NaN when unknown): the world lane places its pictures on the same axis. */
+export interface StripAxis {
+  stage: number
+  left: number
+  right: number
+  from: number
+  to: number
+}
+
 export interface StripView {
   civ: number
   name: string
@@ -52,6 +64,9 @@ export interface StripView {
   count: { stars: number; delta: number; at: number } | null
   heirs: StripHeir[]
   from: { civ: number; emblem: string; tip: string } | null
+  axis?: StripAxis[]
+  /* The home world's lane (LB-124 W4b), null when the civ is not on the world the page watches. */
+  lane?: LaneIcon[] | null
 }
 
 export interface StripHandlers {
@@ -60,6 +75,8 @@ export interface StripHandlers {
   jump(mark: StripMark): void
   shown(at: number, mark: StripMark): void
   heir(civ: number): void
+  look?(stage: number, at: HTMLElement): void
+  lookYear?(key: string, at: HTMLElement): void
 }
 
 interface MarkNode {
@@ -99,6 +116,7 @@ export class WatchStrip {
   private readonly heirs: HTMLDivElement
   private readonly from: HTMLSpanElement
   private readonly area: WatchArea
+  readonly world: WorldLane
   private heirSig = ''
   private fromSig = ''
   private countAt = -1
@@ -162,7 +180,8 @@ export class WatchStrip {
     this.segs = element('div', 'watch-segs')
     this.nowLine = element('div', 'watch-now')
     this.area = new WatchArea(tips)
-    this.track.append(this.segs, this.area.node, this.nowLine)
+    this.world = new WorldLane(tips, (key, at) => h.lookYear?.(key, at))
+    this.track.append(this.segs, this.area.node, this.nowLine, this.world.node)
     const stop = element('button', 'btn watch-stop', 'Stop')
     stop.type = 'button'
     stop.dataset.tip = WATCH_STOP_TIP
@@ -187,6 +206,11 @@ export class WatchStrip {
       this.scale = Number.parseFloat(style.getPropertyValue('--ui-scale')) || 1
       this.area.fit(this.trackW, Number.parseFloat(style.getPropertyValue('--unit')) || 2)
     }
+  }
+
+  /* The track's width in CSS pixels and the UI scale, as last measured. */
+  get trackSize(): { width: number; scale: number } {
+    return { width: this.trackW, scale: this.scale }
   }
 
   hide(): void {
@@ -241,6 +265,8 @@ export class WatchStrip {
     this.renderHeirs(view.heirs, view.from)
     this.renderMarks(view.marks, at)
     this.lanes()
+    this.world.render(view.lane ?? null)
+    this.track.classList.toggle('has-world', this.world.open)
   }
 
   private renderCount(count: StripView['count']): void {
@@ -314,14 +340,14 @@ export class WatchStrip {
   }
 
   private renderSegments(segments: readonly StripSegment[]): void {
-    const sig = segments.map((s) => `${s.stage}${s.state}${s.weight}${s.icon}${s.tip}`).join('|')
+    const sig = segments.map((s) => `${s.stage}${s.state}${s.weight}${s.icon}${s.tip}${s.look === true ? 1 : 0}`).join('|')
     if (sig !== this.segSig) {
       this.segSig = sig
       const total = segments.reduce((sum, s) => sum + s.weight, 0) || 1
       this.segs.style.setProperty('--n', String(segments.length))
       this.segs.replaceChildren(
         ...segments.map((s) => {
-          const seg = element('div', `watch-seg is-${s.state}`)
+          const seg = element('div', `watch-seg is-${s.state}${s.look === true ? ' is-look' : ''}`)
           seg.style.setProperty('--w', (s.weight / total).toFixed(4))
           const fill = element('div', 'watch-fill')
           const icon = element('span', 'civ-icon watch-seg-icon')
@@ -329,9 +355,18 @@ export class WatchStrip {
           icon.style.backgroundImage = `url(${s.icon})`
           icon.tabIndex = 0
           icon.setAttribute('role', 'img')
-          icon.dataset.tip = s.tip
-          icon.setAttribute('aria-label', s.tip)
+          const tip = s.look === true ? `${s.tip}: click to look back at their world` : s.tip
+          icon.dataset.tip = tip
+          icon.setAttribute('aria-label', tip)
           attachElementTip(this.tips, icon)
+          if (s.look === true) {
+            seg.addEventListener('click', () => this.h.look?.(s.stage, seg))
+            icon.addEventListener('keydown', (event) => {
+              if (event.key === 'Enter') {
+                this.h.look?.(s.stage, seg)
+              }
+            })
+          }
           seg.append(fill, icon)
           return seg
         }),

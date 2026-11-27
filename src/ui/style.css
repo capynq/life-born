@@ -126,8 +126,13 @@
 
 /* Text sets the width of some boxes that a picture follows or sits in; the width is rounded up to a device pixel so the picture's left stays whole. */
 @supports (width: calc-size(fit-content, size)) {
-  :where(#ui) :is(.name-text, .card-tab, .civ-row-count, .civ-badge, .card-civ-hold, .civ-banner-name, .civ-banner-count, .hand-budget, .watch-head, .watch-stop, .controls .speed, .controls-group, .card-civ-words, .card-civ-ends) {
+  :where(#ui) :is(.name-text, .card-tab, .civ-row-count, .civ-badge, .card-civ-hold, .civ-banner-name, .civ-banner-count, .hand-budget, .watch-head, .watch-stop, .controls .speed, .controls-group, .card-civ-words, .card-civ-ends, .world-num, .civ-world-num, .look-back-band, .look-back-close) {
     width: calc-size(fit-content, round(up, size, var(--dp)));
+  }
+
+  /* Two device pixels, so what is centred in it sits on whole ones. */
+  :where(#ui) :is(.look-back, .look-back-chips) {
+    width: calc-size(fit-content, round(up, size, calc(var(--dp) * 2)));
   }
 }
 
@@ -3029,10 +3034,53 @@
   opacity: 0.55;
 }
 
-.civ-row-mid {
-  display: grid;
-  gap: var(--s2);
+/* Two lines on one grid (LB-124 W4b): the name and the star count, then the stage (or the home world's era, countries and cities) under both, with the status picture at its right end, so the world columns fit. */
+.civ-row {
+  grid-template-rows: auto auto;
+  row-gap: 0;
+}
+
+.civ-row > .civ-emblem {
+  grid-row: 1 / span 2;
+}
+
+.civ-row-mid,
+.civ-row-right {
+  display: contents;
+}
+
+.civ-row-name {
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
+}
+
+.civ-row-top {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+
+.civ-row-meta {
+  grid-column: 2 / span 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: calc(var(--unit) * 9 + var(--line-rule) * 2);
+}
+
+.civ-row:has(.civ-badge:not([hidden])) .civ-row-meta {
+  padding-right: calc(var(--unit) * 11);
+}
+
+.civ-row .civ-badge {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: end;
+  padding: 0;
+}
+
+.civ-row .civ-badge > span:not(.civ-icon) {
+  display: none;
 }
 
 .civ-row-name {
@@ -3054,10 +3102,25 @@
   overflow: hidden;
 }
 
-.civ-row-right {
-  display: grid;
-  justify-items: end;
-  gap: var(--s3);
+.civ-world,
+.civ-world-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--unit);
+}
+
+.civ-world {
+  gap: calc(var(--unit) * 2);
+}
+
+.civ-world[hidden],
+.civ-world-count[hidden],
+.civ-row-meta > span[hidden] {
+  display: none;
+}
+
+.civ-world-num {
+  color: var(--ink-strong);
 }
 
 .civ-row-top {
@@ -3958,6 +4021,136 @@
   from {
     box-shadow: 0 0 0 3px #ffffff, 0 0 12px 4px var(--civ-hue);
   }
+}
+
+/* The home world's lane (LB-124 W4b): one row of pictures under the stage blocks, shown only while the civ lives on the world the page watches. */
+.watch-track.has-world {
+  height: calc(var(--unit) * 43);
+}
+.watch-track.has-world > .watch-segs {
+  bottom: calc(var(--unit) * 11);
+}
+.watch-track.has-world > .watch-now {
+  bottom: calc(var(--unit) * 11);
+}
+.watch-world {
+  position: absolute;
+  inset: calc(var(--unit) * 33) 0 0 0;
+}
+.watch-world[hidden] {
+  display: none;
+}
+.watch-world-icon {
+  position: absolute;
+  top: 0;
+  left: round(down, calc(var(--at, 0) * 100% - var(--unit) * 9 / 2), var(--dp));
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.watch-world-icon .civ-icon {
+  display: block;
+}
+.watch-world-icon[data-rank='1'],
+.watch-world-icon[data-rank='2'] {
+  opacity: 0.75;
+}
+.watch-world-icon:hover,
+.watch-world-icon:focus-visible {
+  outline: var(--line-rule) solid var(--ink-strong);
+}
+.watch-seg.is-look {
+  cursor: pointer;
+}
+.watch-seg.is-look:hover {
+  border-color: var(--ink-strong);
+}
+
+/* Look back (LB-124 W4b): a small window over the strip with a past picture of the home world. */
+.look-back {
+  position: absolute;
+  z-index: var(--z-popover);
+  display: grid;
+  justify-items: center;
+  gap: var(--unit-gap);
+  padding: calc(var(--unit) * 4);
+  background: rgb(5, 6, 11);
+  border-top: calc(var(--line-frame) + var(--line-rule)) solid var(--civ-hue);
+}
+.look-back[hidden] {
+  display: none;
+}
+.look-back-head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--unit) * 3);
+  justify-self: stretch;
+}
+.look-back-band {
+  color: var(--ink-strong);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.look-back-counts {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--unit) * 3);
+}
+.look-back-close {
+  margin-left: auto;
+  padding: 0 var(--unit);
+  color: var(--ink-soft);
+  font-size: var(--fs);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.look-back-close:hover,
+.look-back-close:focus-visible {
+  color: var(--ink-strong);
+  outline: none;
+}
+.look-back-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--unit);
+  max-width: calc(var(--unit) * 160);
+}
+.look-back-chip {
+  display: block;
+  padding: 0;
+  background: rgba(20, 26, 46, 0.7);
+  border: var(--line-rule) solid #2a3350;
+  cursor: pointer;
+}
+.look-back-chip .civ-icon {
+  display: block;
+}
+.look-back-chip.is-key {
+  width: calc(var(--unit) * 3 + var(--line-rule) * 2);
+  height: calc(var(--unit) * 9 + var(--line-rule) * 2);
+}
+.look-back-chip.is-key::after {
+  content: '';
+  display: block;
+  margin: calc(var(--unit) * 3) var(--unit);
+  height: calc(var(--unit) * 3);
+  background: var(--ink-soft);
+}
+.look-back-chip.is-on {
+  border-color: var(--civ-hue);
+  background: color-mix(in srgb, var(--civ-hue) 30%, transparent);
+}
+.look-back-chip:hover,
+.look-back-chip:focus-visible {
+  border-color: var(--ink-strong);
+  outline: none;
+}
+.look-back [tabindex]:focus-visible {
+  outline: var(--line-rule) solid var(--accent);
 }
 
 .watch-stop {

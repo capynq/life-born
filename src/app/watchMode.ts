@@ -14,6 +14,7 @@ import type { SelectionControl } from './selectionControl'
 import { rateOfStop, TheirPace } from './theirPace'
 import { frameKindOf, starsFrameOf, type FrameKind } from './watchFraming'
 import { heirIdsOf, stripViewOf } from './watchStripView'
+import { WorldStrip, type WorldStripPort } from './worldStrip'
 
 /* Watch mode (LB-124, the owner's pick 7): one civilisation followed with the chronicle strip and the "their pace" clock stop. It owns the watch state: which civ, whether the clock is at their pace or the player's own pick, the pick to give back, and how the camera frames them. Selection and flights go through SelectionControl and CameraControl (one writer each, LB-16); the clock through SpeedControl and the page's one pace sender.
    - Entering flies to the civ's seat world (or, once it holds several stars, follows its capital star at a zoom that shows them; re-framed only when that kind or the capital changes), opens the card on Civilisation, sets their pace and shows the strip.
@@ -39,6 +40,8 @@ export interface WatchDeps {
   camera: Camera
   reduced(): boolean
   now(): number
+  /* The home world views (LB-124 W4b): the strip's world lane and look back. */
+  world?: WorldStripPort
 }
 
 type PaceMode = 'theirs' | 'player'
@@ -81,6 +84,7 @@ export class WatchMode {
   private from = -1
   private fromUntil = 0
   private readonly pace: TheirPace
+  private readonly world: WorldStrip | null
 
   constructor(private readonly d: WatchDeps) {
     this.pace = new TheirPace(d.seed)
@@ -94,7 +98,10 @@ export class WatchMode {
         }
       },
       heir: (civ) => this.handOver(civ),
+      look: (stage, at) => this.world?.openStage(stage, at),
+      lookYear: (key, at) => this.world?.openYear(key, at),
     })
+    this.world = d.world === undefined ? null : new WorldStrip({ seed: d.seed, port: d.world, parent: d.ui, strip: this.strip.root, tips: d.tips, born: (civ) => d.book.civs.get(civ)?.born ?? d.book.epitaphs.get(civ)?.born ?? 0, now: d.now })
     if (typeof window !== 'undefined') {
       for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
         window.addEventListener(type, () => { this.inputAt = d.now() }, { capture: true, passive: true })
@@ -207,6 +214,7 @@ export class WatchMode {
     this.civ = -1
     this.leavingAt = null
     this.pace.reset()
+    this.world?.close()
     this.strip.hide()
   }
 
@@ -399,6 +407,7 @@ export class WatchMode {
     if (this.civ < 0) {
       return
     }
+    this.world?.tick()
     const at = this.d.now()
     const rev = this.d.timeline.revOf(this.civ)
     if (rev === this.renderRev && at < this.renderAt) {
@@ -414,6 +423,8 @@ export class WatchMode {
     this.strip.root.dataset.civ = String(this.civ)
     this.strip.root.dataset.mode = this.mode
     this.strip.root.dataset.stage = view.ended ? 'ended' : String(this.d.book.civs.get(this.civ)?.stage ?? -1)
+    const track = this.strip.trackSize
+    this.world?.decorate(view, this.civ, track.width, track.scale)
     this.strip.render(view, at, this.d.reduced())
   }
 

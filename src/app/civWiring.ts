@@ -47,7 +47,7 @@ export interface CivPageDeps {
 }
 
 /* What watch mode needs from the page beyond the civ page itself, handed over once the camera and selection exist (main.ts). */
-export type WatchWiring = Pick<WatchDeps, 'tips' | 'speed' | 'syncSpeed' | 'selector' | 'cam' | 'camera' | 'reduced' | 'now'> & {
+export type WatchWiring = Pick<WatchDeps, 'tips' | 'speed' | 'syncSpeed' | 'selector' | 'cam' | 'camera' | 'reduced' | 'now' | 'world'> & {
   controls: { onTheirPace(action: () => void): void; onRelease(action: () => void): void }
   lifeWatch: { setMindsAction(action: (host: number, slot: number, where: FocusTarget) => void): void }
 }
@@ -122,6 +122,10 @@ export class CivPage {
     const mode = new WatchMode({ ...w, seed: d.seed, ui: d.ui, book: this.layer.book, timeline: this.timeline, client: d.client, presence: this.presence, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), held: () => this.held })
     this.watching = mode
     this.presence.setTips(w.tips)
+    const world = w.world
+    if (world !== undefined) {
+      this.presence.setWorlds(() => world.watch.rows)
+    }
     w.controls.onTheirPace(() => mode.backToTheirPace())
     const hold = new CivHold({ seed: d.seed, book: this.layer.book, client: d.client, selector: w.selector, speed: w.speed, watching: () => mode.active, busy: () => d.autopilot(), now: w.now })
     this.hold = hold

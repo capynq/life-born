@@ -79,6 +79,8 @@ export class PlanetPortrait {
   private world: WorldPaintSource | undefined = undefined
   private worldLayer: WorldPortraitLayer | null = null
   private drawnWorld = 0
+  /* A picture that turns on its own clock (look back, LB-124 W4b): its rotation in radians; null turns it with the planet's day. */
+  spin: number | null = null
 
   /* `art` is the frame's size in art pixels, shown at the HUD's unit: the card's portrait, or a smaller picture (the Saved list's). */
   constructor(art: number = CARD_PORTRAIT_ART) {
@@ -136,7 +138,7 @@ export class PlanetPortrait {
       this.lastClimate = this.slot.climateMap
       this.dirty = true
     }
-    const rotation = this.slot.locked ? lockedRotation(light) : portraitRotation(gameTime, this.slot.day)
+    const rotation = this.spin ?? (this.slot.locked ? lockedRotation(light) : portraitRotation(gameTime, this.slot.day))
     const moved = rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
     if (!this.dirty && !moved) {
       return

@@ -172,6 +172,10 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   const scar = WORLD_MARK.scar
   const phX = grid.phX
   const phY = grid.phY
+  if (map.alive === 1) {
+    paintSolo(grid, map, o, inkBase)
+    return
+  }
   for (let y = grid.y0; y <= grid.y1; y++) {
     const row = y * stride
     const by = ((y + phY) & 3) << 2
@@ -207,6 +211,58 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
         ink = scar
       }
       index[k] = ink
+    }
+  }
+}
+
+/* One living country (a world government, or a lone kingdom): a flat fill would hide the whole world, so the ground keeps its own colours under a light ordered tint of the country's colour, with the country's line where its land meets the sea or unclaimed land. Fronts, scars and unclaimed grey as for many countries. */
+const SOLO_TINT = 0.25
+
+function lineAt(grid: PaintGrid, k: number, x: number, y: number): boolean {
+  const { cell, owner, stride } = grid
+  const open = (n: number): boolean => cell[n] >= 0 && owner[n] === NONE
+  return (x > grid.x0 && open(k - 1)) || (x < grid.x1 && open(k + 1)) || (y > grid.y0 && open(k - stride)) || (y < grid.y1 && open(k + stride))
+}
+
+function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int32Array): void {
+  const t = tablesOf()
+  const { stride, index, cell, lit, owner } = grid
+  const terrain = o.terrain
+  const cellRegion = map.land.cellRegion
+  const { phX, phY } = grid
+  for (let y = grid.y0; y <= grid.y1; y++) {
+    const by = ((y + phY) & 3) << 2
+    const by2 = (((y + phY) >> 1) & 3) << 2
+    for (let x = grid.x0; x <= grid.x1; x++) {
+      const k = y * stride + x
+      const c = cell[k]
+      if (c < 0) {
+        continue
+      }
+      const own = owner[k]
+      if (own === NONE) {
+        if (terrain === null || !isWater(terrain[c])) {
+          index[k] = t.grey[index[k]]
+        }
+        continue
+      }
+      const r = cellRegion[c]
+      const b = BAYER4[by | ((x + phX) & 3)]
+      let ink = -1
+      if (o.borders && lineAt(grid, k, x, y)) {
+        ink = inkBase[own] + (lit[k] > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
+      } else if (o.borders && map.front[r] === 1 && ((x + phX + y + phY) & 3) === 0) {
+        ink = WORLD_MARK.front
+      } else if (b < SOLO_TINT) {
+        ink = inkBase[own] + fillStep(lit[k], t.lum[index[k]], b / SOLO_TINT)
+      }
+      const harm = map.devast[r]
+      if (harm > 0.05 && ink !== WORLD_MARK.front && BAYER4[by2 | (((x + phX) >> 1) & 3)] < harm * 0.6) {
+        ink = WORLD_MARK.scar
+      }
+      if (ink >= 0) {
+        index[k] = ink
+      }
     }
   }
 }

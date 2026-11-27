@@ -101,6 +101,111 @@ async function openHand(page: Page): Promise<void> {
   await settle(page)
 }
 
+/* A home world with several countries, at war when one is: the most countries first. Wars last decades, so each pick is watched (the clock slows to its people's pace) until the card's own war picture shows, then paused on it. */
+async function homeWorld(page: Page): Promise<void> {
+  await escapeAll(page)
+  const rows = (await hook<{ worlds: Record<string, number>[] }>(page, 'worlds')).worlds
+  const pool = rows.filter((r) => r.ended < 0 && r.countries >= 2).sort((a, b) => b.wars - a.wars || b.countries - a.countries)
+  const war = '.world-bar:not([hidden]) .world-war:not([hidden])'
+  const mainTab = async (): Promise<void> => {
+    await settle(page, 600)
+    if (await shown(page, '#card-tab-main')) {
+      await page.locator('#card-tab-main').click()
+    }
+  }
+  for (const row of pool.slice(0, 3)) {
+    if (!(await hook<boolean>(page, 'selectWorld', row.host, row.slot))) {
+      continue
+    }
+    await mainTab()
+    await press(page, 'w', 600)
+    await mainTab()
+    const atWar = await page
+      .waitForFunction(`[...document.querySelectorAll(${JSON.stringify(war)})].some((n) => n.getClientRects().length > 0)`, undefined, { timeout: 40000, polling: 'raf' })
+      .then(() => true)
+      .catch(() => false)
+    if (atWar) {
+      if ((await page.locator('[data-action="pause"]').getAttribute('aria-label')) === 'Pause') {
+        await page.keyboard.press('Space')
+      }
+      await page.mouse.move(640, 790)
+      await settle(page, 2500)
+      return
+    }
+    await escapeAll(page)
+  }
+  for (const row of pool.slice(0, 12)) {
+    if (!(await hook<boolean>(page, 'selectWorld', row.host, row.slot))) {
+      continue
+    }
+    await mainTab()
+    await settle(page, 2500)
+    const countries = await page.evaluate(() => {
+      const node = [...document.querySelectorAll('.world-bar .world-count:first-child')].find((n) => n.getClientRects().length > 0)
+      return Number(node?.querySelector('.world-num')?.textContent ?? 0)
+    })
+    if (countries >= 2) {
+      sceneNotes.push('no home world at war; the picture shows one with several countries')
+      return
+    }
+  }
+  sceneNotes.push('no home world with two countries; the picture shows any')
+  await civWorld(page, 'main', true, '.world-bar:not([hidden]) .world-counts:not([hidden]) .world-count:first-child:not([hidden])')
+  await settle(page, 2500)
+}
+
+/* The look back window on the moment with the most countries. */
+async function busiestLook(page: Page): Promise<void> {
+  const chips = page.locator('.look-back-chip')
+  const count = await chips.count()
+  let best = { at: -1, countries: -1 }
+  for (let i = 0; i < count; i++) {
+    await chips.nth(i).dispatchEvent('click')
+    await settle(page, 300)
+    const countries = Number(await page.locator('.look-back .world-num').first().textContent())
+    if (countries > best.countries) {
+      best = { at: i, countries }
+    }
+  }
+  if (best.at >= 0) {
+    await chips.nth(best.at).dispatchEvent('click')
+  }
+}
+
+/* Watching a people whose home world has a story (LB-124 W4b): J through the capitals on a world until the strip shows that world's pictures, then the look back window opened on an older stage. */
+async function lookBack(page: Page): Promise<void> {
+  for (let k = 0; k < 12; k++) {
+    await civWorld(page, 'civ', true)
+    await press(page, 'w', 6000)
+    const ready = await page
+      .waitForFunction("document.querySelector('.watch-world-icon') !== null && document.querySelector('.watch-seg.is-look') !== null", undefined, { timeout: 15000 })
+      .then(() => true)
+      .catch(() => false)
+    if (ready) {
+      const looks = page.locator('.watch-seg.is-look')
+      const count = await looks.count()
+      await looks.nth(Math.max(0, count - 2)).dispatchEvent('click')
+      await page.waitForFunction("[...document.querySelectorAll('.look-back')].some((n) => n.getClientRects().length > 0)", undefined, { timeout: 20000 })
+      await busiestLook(page)
+      await page.mouse.move(640, 790)
+      await settle(page, 2500)
+      return
+    }
+    await press(page, 'j', 300)
+  }
+  throw new Error('no watched people with a story on its home world')
+}
+
+async function unionBox(page: Page, selectors: readonly string[]): Promise<Box> {
+  const box = await page.evaluate((list) => {
+    const rects = list.flatMap((s) => [...document.querySelectorAll(s)].filter((n) => n.getClientRects().length > 0).map((n) => n.getBoundingClientRect()))
+    const left = Math.min(...rects.map((r) => r.left))
+    const top = Math.min(...rects.map((r) => r.top))
+    return { x: left, y: top, w: Math.max(...rects.map((r) => r.right)) - left, h: Math.max(...rects.map((r) => r.bottom)) - top }
+  }, selectors)
+  return { x: box.x - 10, y: box.y - 10, w: box.w + 20, h: box.h + 20 }
+}
+
 async function selectKind(page: Page, kind: number): Promise<void> {
   await escapeAll(page)
   const bodies = await hook<{ id: number; kind: number }[]>(page, 'bodies')
@@ -163,10 +268,7 @@ export const SCENES: readonly Scene[] = [
   {
     img: 'home',
     guide: 'home',
-    setup: async (page) => {
-      await civWorld(page, 'main', true, '.world-bar:not([hidden]) .world-counts:not([hidden])')
-      await settle(page, 2500)
-    },
+    setup: homeWorld,
   },
   {
     img: 'world-hand',
@@ -233,6 +335,12 @@ export const SCENES: readonly Scene[] = [
     setup: async () => {},
   },
   {
+    img: 'past',
+    guide: 'past',
+    setup: lookBack,
+    crop: (page) => unionBox(page, ['.watch-strip', '.look-back']),
+  },
+  {
     img: 'saved',
     guide: 'saved',
     hide: '.civ-rail',
@@ -267,6 +375,12 @@ export const SCENES: readonly Scene[] = [
     guide: 'finder',
     setup: async (page) => {
       await escapeAll(page)
+      const list = await hook<{ id: number; stars: number }[]>(page, 'galaxies')
+      const biggest = [...list].sort((a, b) => b.stars - a.stars)[0]
+      if (biggest !== undefined) {
+        await hook(page, 'selectGalaxy', biggest.id)
+        await settle(page, 1200)
+      }
       await press(page, 'g', 900)
     },
   },

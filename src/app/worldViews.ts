@@ -6,8 +6,13 @@ import type { WorldView } from '../render/worldPaint'
 import { countryHex, WORLD_PAINT_COST } from '../render/worldInk'
 import { NONE } from '../systems/world/config'
 import type { HomeWorldCard } from '../ui/worldBar'
+import { indexOfId } from '../ui/selection'
+import { starSystemSeed } from '../systems/seed'
+import type { WorldDetail, WorldSnapshots } from '../worker/worldTables'
+import type { FrameData } from '../worker/protocol'
 import { WorldLands } from './worldLands'
 import type { WorldLookup } from './worldLookup'
+import type { HomePlanet, WorldStripPort } from './worldStrip'
 import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } from './worldWatch'
 
 /* The home world's views on the page (LB-124 W4): which view the player picked (Countries opens first on a world with a living civilisation), the page's copy of the world's land, and the map built from the watched world's detail, rebuilt once per detail. It hands the close-up and the card's portrait the same paint, and the card its row of counts. Until the detail lands a world shows its Natural globe and the counts from its row. */
@@ -18,13 +23,16 @@ export interface WorldViewsDeps {
   watchedCiv(): number
   /* The world of a planet slot of a host star (null for none). */
   placeOf(starId: number, slot: number): WorldPlace | null
+  /* Look back (LB-124 W4b): ask the worker for a world's snapshots, and the home planet's picture inputs. */
+  lookBack?(civ: number): void
+  planetOf?(row: WorldRow): HomePlanet | null
 }
 
 const VIEWS: readonly WorldView[] = ['countries', 'cities', 'natural']
 const FLASH_HZ = 4
 const sameWorld = (a: WorldPlace | null, b: WorldPlace | null): boolean => a !== null && b !== null && a.sysId === b.sysId && a.slot === b.slot
 
-export class WorldViews {
+export class WorldViews implements WorldStripPort {
   readonly watch: WorldWatch
   private readonly lands: WorldLands
   private view: WorldView = 'natural'
@@ -33,7 +41,7 @@ export class WorldViews {
   private picked = false
   private map: WorldMap | null = null
   private mapKey = ''
-  private mapOf: WorldPlace | null = null
+  private mapPlace: WorldPlace | null = null
   private ticks = 0
   private flash = false
   private source: WorldPaintSource | null = null
@@ -59,7 +67,7 @@ export class WorldViews {
       this.view = row === null ? 'natural' : row.ended < 0 && row.countries > 0 ? 'countries' : row.ruins > 0 ? 'cities' : 'natural'
     }
     this.map = target === null ? null : this.mapFor(target)
-    this.mapOf = this.map === null ? null : target
+    this.mapPlace = this.map === null ? null : target
     this.source = null
   }
 
@@ -81,6 +89,27 @@ export class WorldViews {
     return this.map
   }
 
+  /* The watched world's map, when `place` is it. */
+  mapOf(place: WorldPlace): WorldMap | null {
+    return sameWorld(place, this.mapPlace) ? this.map : null
+  }
+
+  detailOf(place: WorldPlace): WorldDetail | null {
+    return this.watch.detailOf(place.sysId, place.slot)
+  }
+
+  get snapshots(): WorldSnapshots | null {
+    return this.d.client.worlds.snapshots
+  }
+
+  lookBack(civ: number): void {
+    this.d.lookBack?.(civ)
+  }
+
+  planetOf(row: WorldRow): HomePlanet | null {
+    return this.d.planetOf?.(row) ?? null
+  }
+
   get currentView(): WorldView {
     return this.view
   }
@@ -94,7 +123,7 @@ export class WorldViews {
   /* The paint for a world, when it is the one with a map and its view is not Natural. */
   paintFor(place: WorldPlace | null): WorldPaintSource | undefined {
     const map = this.map
-    if (map === null || this.view === 'natural' || !sameWorld(place, this.mapOf)) {
+    if (map === null || this.view === 'natural' || !sameWorld(place, this.mapPlace)) {
       return undefined
     }
     const flash = map.warList.length > 0 && this.flash
@@ -113,7 +142,7 @@ export class WorldViews {
     if (row === null) {
       return null
     }
-    const map = sameWorld(place, this.mapOf) ? this.map : null
+    const map = sameWorld(place, this.mapPlace) ? this.map : null
     const war = map === null ? null : warColours(map)
     const empty = row.countries === 0 && row.cities === 0 && row.ruins === 0
     return {
@@ -141,7 +170,7 @@ export class WorldViews {
 
   /* What the pointer is over on a home world's picture: the town on that cell, else the country that owns it. */
   nameAt(place: WorldPlace | null, cell: number): string {
-    const map = sameWorld(place, this.mapOf) ? this.map : null
+    const map = sameWorld(place, this.mapPlace) ? this.map : null
     if (map === null || cell < 0) {
       return ''
     }
@@ -171,7 +200,27 @@ function emptyNote(row: WorldRow): string {
   return row.stage === STAGE.rising ? 'Its peoples still wander: no countries yet' : 'No countries or cities on its map yet'
 }
 
-/* The page's views, wired: watch mode's civ and the lookup's systems (main.ts). */
-export function worldViewsFor(seed: number, client: WorldWatchSource, civ: { readonly watching: { readonly watched: number } | null }, lookup: Pick<WorldLookup, 'systemIdOfBody'>): WorldViews {
-  return new WorldViews({ seed, client, watchedCiv: () => civ.watching?.watched ?? -1, placeOf: (starId, slot) => ({ sysId: lookup.systemIdOfBody(starId), slot }) })
+type ViewsLookup = Pick<WorldLookup, 'systemIdOfBody' | 'slotAt' | 'worldStateOf' | 'hostLookOf'>
+
+/* A home world's planet as the card's portrait draws it, from the latest frame (null while its host is not in it). */
+function homePlanetOf(seed: number, frame: FrameData | null, lookup: ViewsLookup, row: WorldRow): HomePlanet | null {
+  const at = frame === null ? -1 : indexOfId(frame.id, frame.count, row.host)
+  const spec = frame === null || at < 0 ? undefined : lookup.slotAt(frame, at, row.slot).planet
+  if (frame === null || spec === undefined) {
+    return null
+  }
+  const state = lookup.worldStateOf(spec, frame, at)
+  return { spec, cls: state.cls, starSeed: starSystemSeed(seed, row.sysId), index: row.slot, tempK: state.tempK, look: lookup.hostLookOf(frame, at, row.slot) }
+}
+
+/* The page's views, wired: watch mode's civ, the lookup's systems and the client's look back (main.ts). */
+export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(civ: number): void }, civ: { readonly watching: { readonly watched: number } | null }, lookup: ViewsLookup): WorldViews {
+  return new WorldViews({
+    seed,
+    client,
+    watchedCiv: () => civ.watching?.watched ?? -1,
+    placeOf: (starId, slot) => ({ sysId: lookup.systemIdOfBody(starId), slot }),
+    lookBack: (c) => client.worldLookBack(c),
+    planetOf: (row) => homePlanetOf(seed, client.latest, lookup, row),
+  })
 }
