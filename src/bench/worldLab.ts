@@ -2,7 +2,7 @@ import '@fontsource/atkinson-hyperlegible/400.css'
 import '@fontsource/pixelify-sans/400.css'
 import './worldLab.css'
 import { ART_SCALE } from '../config'
-import { SPEED_LADDER } from '../speedLadder'
+import { SPEED_LADDER, stopOfYears } from '../speedLadder'
 import { STAGE } from '../systems/civ/config'
 import { advance } from '../systems/civ/loop'
 import { buildWorld, classById, type BuiltWorld } from '../systems/world/classes'
@@ -32,14 +32,14 @@ import { liveView, pastAt, pastList, pastView, type WorldView } from './worldLab
 
 const PACE: Record<number, number> = {
   [STAGE.rising]: SPEED_LADDER.indexOf(0.25),
-  [STAGE.settled]: 2,
-  [STAGE.worldwide]: 1,
-  [STAGE.spacefaring]: 2,
+  [STAGE.settled]: stopOfYears(100),
+  [STAGE.worldwide]: stopOfYears(10),
+  [STAGE.spacefaring]: stopOfYears(100),
   [STAGE.starfaring]: SPEED_LADDER.indexOf(4),
   [STAGE.inward]: SPEED_LADDER.indexOf(4),
 }
 /* Their pace slows to 10 yr/s while a plague, a famine, a great or civil war, or the first century after a Fall runs: these last 5 to 30 years, under a second at the stage's pace (W1b pace table). Border wars do not slow it; in the farming age one is nearly always on. */
-const EVENT_RATE = 1
+const EVENT_RATE = stopOfYears(10)
 const FALL_SLOW_YEARS = 100
 
 function eventful(w: WorldRun['world']): boolean {

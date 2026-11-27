@@ -9,9 +9,9 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'hud.civs': ['How many civilisations are alive.', 'Click it, or press J, to visit one.'],
 
   'dock.pause': ['Pause and play (Space).', 'Time stops, but you can still look around.'],
-  'dock.clock': ['How fast time runs: one second here', 'is this many years out there.'],
-  'dock.slider': ['Drag it, or press [ and ], to change it.', 'Slow down to see a civilisation grow.'],
-  'dock.theirs': ['While you watch a civilisation, Their pace', 'slows time so you can see them change.'],
+  'dock.clock': ['How fast time runs: one second here', 'is this many years. Gold when held.'],
+  'dock.slider': ['Drag, or [ and ]. Tints are bands, from', 'Orbits to Galaxies; { and } jump a band.'],
+  'dock.theirs': ['The eye: watching a civilisation, Their', 'pace slows time so you see them change.'],
   'dock.view': ['Dark matter, habitable worlds, zoom,', 'frame your pick, next world, reset.'],
   'dock.panels': ['Settings, and Help (H or ?).', 'Help lists every key and every guide.'],
 

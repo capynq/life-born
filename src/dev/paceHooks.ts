@@ -4,6 +4,9 @@ import type { FrameData } from '../worker/protocol'
 export interface PaceReadout {
   rate: number
   yearsPerSecond: number
+  /* The player's stop, and the hold below it (LB-128): its rate in years a second and the civ, or null. */
+  pickYearsPerSecond: number
+  hold: { yearsPerSecond: number; civ: number | null } | null
   paceScale: number
   worldYear: number
   speed: number
@@ -18,8 +21,8 @@ export interface PaceHooks {
 }
 
 export interface PaceSource {
-  pace: { readonly rate: number }
-  speed: { setRate(rate: number): void }
+  pace: { readonly rate: number; readonly holding: number | null; readonly holdFor: number | null }
+  speed: { setRate(rate: number): void; readonly effective: number }
   syncSpeed(): void
   latest(): FrameData | null
   visual(): { systemTime: number; spin: number }
@@ -40,7 +43,9 @@ export function paceHooksOf(source: PaceSource): PaceHooks {
         return null
       }
       const { systemTime, spin } = source.visual()
-      return { rate: source.pace.rate, yearsPerSecond: yearsPerSecondOf(source.pace.rate), paceScale: frame.paceScale, worldYear: frame.worldYear, speed: frame.speed, effectiveSpeed: frame.effectiveSpeed, systemTime, spin }
+      const held = source.pace.holding
+      const hold = held === null ? null : { yearsPerSecond: yearsPerSecondOf(held), civ: source.pace.holdFor }
+      return { rate: source.pace.rate, yearsPerSecond: yearsPerSecondOf(source.pace.rate), pickYearsPerSecond: yearsPerSecondOf(source.speed.effective), hold, paceScale: frame.paceScale, worldYear: frame.worldYear, speed: frame.speed, effectiveSpeed: frame.effectiveSpeed, systemTime, spin }
     },
   }
 }

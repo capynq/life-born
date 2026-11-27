@@ -53,6 +53,13 @@ export function formatYearsShort(years: number): string {
   return `${scale.number} ${scale.short}`
 }
 
+/* The age in whole years, and the month below a year a second (LB-128): what still moves on the HUD at the slow end of the clock. */
+export function fineAgeText(years: number, yearsPerSecond: number): string {
+  const whole = Math.floor(Math.max(0, years))
+  const head = `Age ${whole.toLocaleString('en-US')} yr`
+  return yearsPerSecond < 1 ? `${head} ${Math.floor((years - whole) * 12)} mo` : head
+}
+
 export function formatEarthYears(years: number): string {
   const value = twoSignificant(years)
   return `${value} ${value === '1' ? 'Earth year' : 'Earth years'}`

@@ -1,4 +1,4 @@
-import { SPEED_LADDER } from '../speedLadder'
+import { SPEED_LADDER, stopOfYears } from '../speedLadder'
 import { CIV, SALT, STAGE } from '../systems/civ/config'
 import { expDraw } from '../systems/civ/draws'
 import { YEARS_PER_GAME_SECOND } from '../systems/star'
@@ -17,14 +17,15 @@ export interface PaceCiv {
   ice: boolean
 }
 
+/* Ladder indices of the stops their pace uses, found by rate so a finer ladder keeps them. */
 export const STOP = {
-  yr10: 1,
-  yr100: 2,
-  kyr1: 3,
-  quarter: 6,
-  x1: 8,
-  x4: 10,
-  x8: 11,
+  yr10: stopOfYears(10),
+  yr100: stopOfYears(100),
+  kyr1: stopOfYears(1_000),
+  quarter: SPEED_LADDER.indexOf(0.25),
+  x1: SPEED_LADDER.indexOf(1),
+  x4: SPEED_LADDER.indexOf(4),
+  x8: SPEED_LADDER.indexOf(8),
 } as const
 
 const RISE_CRUISE_S = 10

@@ -3,6 +3,8 @@ export type Action =
   | 'pause'
   | 'slower'
   | 'faster'
+  | 'slowerBand'
+  | 'fasterBand'
   | 'toggleDarkMatter'
   | 'zoomIn'
   | 'zoomOut'
@@ -120,6 +122,8 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   [' ', 'pause'],
   ['[', 'slower'],
   [']', 'faster'],
+  ['{', 'slowerBand'],
+  ['}', 'fasterBand'],
   ['d', 'toggleDarkMatter'],
   ['D', 'toggleDarkMatter'],
   ['+', 'zoomIn'],
@@ -189,6 +193,8 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   pause: { label: 'Pause', hotkey: 'Space' },
   slower: { label: 'Slower', hotkey: '[' },
   faster: { label: 'Faster', hotkey: ']' },
+  slowerBand: { label: 'A band slower', hotkey: '{' },
+  fasterBand: { label: 'A band faster', hotkey: '}' },
   toggleDarkMatter: { label: 'Dark matter view', hotkey: 'D' },
   zoomIn: { label: 'Zoom in', hotkey: '+' },
   zoomOut: { label: 'Zoom out', hotkey: '-' },

@@ -42,9 +42,10 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
     id: 'time',
     entries: [
       { keys: 'Space', text: 'pause or resume (also with a button focused)' },
-      { keys: '[ and ]', text: 'slower and faster (¼× – 64×)' },
-      { keys: 'Speed slider', text: 'drag or use arrow keys · the hollow mark shows the speed this device actually runs' },
-      { keys: '\\', text: 'reset speed to 1×' },
+      { keys: '[ and ]', text: 'one stop slower or faster, from 3 months to 180 million years a second' },
+      { keys: '{ and }', text: 'a band slower or faster: Orbits, Peoples, Stars, Galaxies' },
+      { keys: 'Clock track', text: 'drag or use arrow keys · a tick per stop, a tint per band, a tall tick at the default · a gold bar is a held rate, a hollow mark what this device actually runs' },
+      { keys: '\\', text: 'reset the clock to 1 sec = 2.8 million years' },
     ],
   },
   {

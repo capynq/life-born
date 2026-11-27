@@ -2,12 +2,12 @@ import { describe, expect, test } from 'bun:test'
 import { PaceControl } from '../src/app/paceControl'
 import { VisualClock, DECOR_TURN_S, CARRY_MS, worldSecondsOf } from '../src/app/visualClock'
 import { GAME_SIM } from '../src/config'
-import { CARRIER_SPEED, DEFAULT_SPEED, SPEED_LADDER, wireOf, yearsPerSecondOf } from '../src/speedLadder'
+import { CARRIER_SPEED, DEFAULT_SPEED, MIN_SPEED, SPEED_LADDER, stopOfYears, wireOf, yearsPerSecondOf } from '../src/speedLadder'
 import { scaleForYearsPerSecond } from '../src/worker/pace'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
-const ONE_YEAR_A_SECOND = SPEED_LADDER[0]
-const HUNDRED_KYR = SPEED_LADDER[5]
+const ONE_YEAR_A_SECOND = SPEED_LADDER[stopOfYears(1)]
+const HUNDRED_KYR = SPEED_LADDER[stopOfYears(100_000)]
 
 function control(pick = DEFAULT_SPEED): { pace: PaceControl; speeds: number[]; scales: number[]; state: { pick: number; hold: number | null } } {
   const speeds: number[] = []
@@ -38,10 +38,12 @@ describe('the wire rate', () => {
     }
   })
 
-  test('the slowest stop is 1 yr/s and its scale is within what the worker accepts', () => {
+  test('1 yr/s is a stop, the slowest stop is 3 months a second, and both scales are within what the worker accepts', () => {
     expect(yearsPerSecondOf(ONE_YEAR_A_SECOND)).toBeCloseTo(1, 9)
     expect(wireOf(ONE_YEAR_A_SECOND).scale).toBeCloseTo(scaleForYearsPerSecond(1) / CARRIER_SPEED, 12)
-    expect(wireOf(ONE_YEAR_A_SECOND).scale).toBeGreaterThan(1e-8)
+    expect(yearsPerSecondOf(MIN_SPEED)).toBeCloseTo(0.25, 9)
+    expect(wireOf(MIN_SPEED).scale).toBeCloseTo(scaleForYearsPerSecond(0.25) / CARRIER_SPEED, 12)
+    expect(wireOf(MIN_SPEED).scale).toBeGreaterThan(1e-8)
   })
 })
 

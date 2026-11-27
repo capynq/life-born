@@ -1,5 +1,5 @@
 import { GAME_SIM } from '../config'
-import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
+import { bandJump, DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
 
 export { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER, snapToRung }
 
@@ -32,6 +32,8 @@ export class SpeedControl {
   private current: number
   private last: number
   private locked = false
+  private base: (() => number | null) | null = null
+  private picks = 0
 
   constructor(initial: number) {
     this.current = initial > 0 ? snapToRung(initial) : 0
@@ -51,11 +53,11 @@ export class SpeedControl {
   }
 
   get canSlower(): boolean {
-    return this.effective > MIN_SPEED
+    return this.stepFrom() > MIN_SPEED
   }
 
   get canFaster(): boolean {
-    return this.effective < MAX_SPEED
+    return this.stepFrom() < MAX_SPEED
   }
 
   halt(): void {
@@ -63,6 +65,11 @@ export class SpeedControl {
       this.togglePause()
     }
     this.locked = true
+  }
+
+  /* Counts every pick (a step, a band, the slider, a reset), equal to the last one or not, so a pick on the same stop still counts as the player's. */
+  get pickCount(): number {
+    return this.picks
   }
 
   get isLocked(): boolean {
@@ -81,6 +88,11 @@ export class SpeedControl {
     this.current = this.last
   }
 
+  /* While the clock is held below the pick, a step starts from the held rate the dock shows, not from the pick behind it. */
+  attachStepBase(base: () => number | null): void {
+    this.base = base
+  }
+
   slower(): void {
     const index = this.rungIndex()
     this.setRate(SPEED_LADDER[Math.max(0, index - 1)])
@@ -91,11 +103,21 @@ export class SpeedControl {
     this.setRate(SPEED_LADDER[Math.min(SPEED_LADDER.length - 1, index + 1)])
   }
 
+  /* `{` and `}`: the anchor stop of the band below or above. */
+  bandSlower(): void {
+    this.setRate(bandJump(this.stepFrom(), -1))
+  }
+
+  bandFaster(): void {
+    this.setRate(bandJump(this.stepFrom(), 1))
+  }
+
   setRate(value: number): void {
     if (this.locked) {
       return
     }
     const rung = snapToRung(value)
+    this.picks++
     if (this.current > 0) {
       this.current = rung
     }
@@ -110,11 +132,17 @@ export class SpeedControl {
       this.setRate(DEFAULT_SPEED)
       return
     }
+    this.picks++
     this.last = DEFAULT_SPEED
   }
 
+  private stepFrom(): number {
+    const held = this.current > 0 ? (this.base?.() ?? null) : null
+    return held !== null && held < this.effective ? held : this.effective
+  }
+
   private rungIndex(): number {
-    return SPEED_LADDER.indexOf(snapToRung(this.effective))
+    return SPEED_LADDER.indexOf(snapToRung(this.stepFrom()))
   }
 }
 

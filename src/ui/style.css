@@ -32,6 +32,10 @@
   --gutter: var(--s16);
   --gap: var(--s12);
   --dock: var(--s72);
+  /* The width left of an open card for the dock, and the dock's width with its track at the floor: the dock sits beside the card while it fits there, else across the bottom with the card stopping above it (LB-128). */
+  --dock-free: calc(100vw - 2 * var(--gutter) - var(--col) - var(--s16));
+  --dock-floor: var(--s768);
+  --dock-beside: calc((var(--dock-free) - var(--dock-floor)) * 1000);
   --col: var(--s280);
   --col-log: var(--s352);
   --col-codex: var(--s296);
@@ -55,6 +59,7 @@
   --s10: round(calc(10px * var(--ui-scale)), var(--q));
   --s11: round(calc(11px * var(--ui-scale)), var(--q));
   --s12: round(calc(12px * var(--ui-scale)), var(--q));
+  --s13: round(calc(13px * var(--ui-scale)), var(--q));
   --s14: round(calc(14px * var(--ui-scale)), var(--q));
   --s16: round(calc(16px * var(--ui-scale)), var(--q));
   --s18: round(calc(18px * var(--ui-scale)), var(--q));
@@ -79,6 +84,7 @@
   --s160: round(calc(160px * var(--ui-scale)), var(--q));
   --s170: round(calc(170px * var(--ui-scale)), var(--q));
   --s184: round(calc(184px * var(--ui-scale)), var(--q));
+  --s224: round(calc(224px * var(--ui-scale)), var(--q));
   --s280: round(calc(280px * var(--ui-scale)), var(--q));
   --s296: round(calc(296px * var(--ui-scale)), var(--q));
   --s316: round(calc(316px * var(--ui-scale)), var(--q));
@@ -89,6 +95,7 @@
   --s460: round(calc(460px * var(--ui-scale)), var(--q));
   --s600: round(calc(600px * var(--ui-scale)), var(--q));
   --s680: round(calc(680px * var(--ui-scale)), var(--q));
+  --s768: round(calc(768px * var(--ui-scale)), var(--q));
   --line-frame: 2px;
   --line-rule: 1px;
   --attn: #ffd27a;
@@ -348,11 +355,15 @@
 .controls {
   position: absolute;
   z-index: var(--z-panel);
-  left: 0;
-  right: 0;
+  --dock-l: 0px;
+  --dock-r: 0px;
+  left: var(--dock-l);
+  right: var(--dock-r);
   margin-inline: auto;
   width: fit-content;
   width: calc-size(fit-content, round(up, size, var(--q)));
+  max-width: calc(100% - var(--dock-l) - var(--dock-r));
+  box-sizing: border-box;
   bottom: var(--gutter);
   display: flex;
   align-items: center;
@@ -368,13 +379,13 @@
 
 .controls .speed {
   position: relative;
-  min-width: var(--s96);
+  box-sizing: border-box;
+  flex: none;
+  width: var(--s112);
   padding: 0 var(--s4);
+  overflow: hidden;
+  font-size: var(--fs-sm);
   text-align: center;
-}
-
-.controls .speed.lagging {
-  color: var(--attn);
 }
 
 .controls .speed.is-paused {
@@ -385,10 +396,31 @@
   color: var(--attn);
 }
 
+.controls .speed.is-theirs {
+  color: var(--accent);
+}
+
 .controls-group {
   display: flex;
   align-items: center;
   gap: var(--s4);
+}
+
+#ui:has(> .card) .controls {
+  --dock-l: clamp(0px, var(--dock-beside), var(--gutter));
+  --dock-r: clamp(0px, var(--dock-beside), calc(var(--gutter) + var(--col) + var(--s16)));
+}
+
+#ui:has(> .controls) > .card {
+  max-height: calc(100dvh - 2 * var(--gutter) - clamp(0px, -1 * var(--dock-beside), var(--dock) - var(--gutter)));
+}
+
+.controls-group > :not(.speed-track) {
+  flex-shrink: 0;
+}
+
+.controls-group[data-group='time'] {
+  min-width: 0;
 }
 
 .controls-group + .controls-group {
@@ -1070,10 +1102,6 @@
     padding: 4px;
   }
 
-  .controls .speed {
-    min-width: 72px;
-  }
-
   .hint {
     left: 16px;
     right: 16px;
@@ -1569,24 +1597,24 @@
   animation-timing-function: step-end;
 }
 
-.controls .speed {
-  min-width: var(--s112);
-}
-
 .speed-track {
   position: relative;
   box-sizing: border-box;
-  flex: none;
-  width: var(--s128);
-  height: var(--s14);
+  flex: 0 1 auto;
+  width: var(--s224);
+  min-width: var(--s128);
+  height: var(--tap);
+  container: clock / inline-size;
+  font-size: var(--fs-xs);
 }
 
 .speed-slider {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   z-index: 1;
   width: 100%;
-  height: 100%;
+  height: var(--s14);
   margin: 0;
   background: transparent;
   appearance: none;
@@ -1604,10 +1632,6 @@
 
 .speed-track.is-ended {
   opacity: 0.35;
-}
-
-.speed-track.is-held {
-  opacity: 0.45;
 }
 
 .speed-slider::-webkit-slider-runnable-track {
@@ -1649,32 +1673,167 @@
   background: var(--accent);
 }
 
-.speed-ticks {
+.speed-track.is-held .speed-slider::-webkit-slider-thumb {
+  background: #5d6884;
+}
+
+.speed-track.is-held .speed-slider::-moz-range-thumb {
+  background: #5d6884;
+}
+
+.speed-bands,
+.speed-ticks,
+.speed-names {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
+.speed-band {
+  position: absolute;
+  top: var(--s3);
+  height: var(--s8);
+  left: var(--from);
+  right: calc(100% - var(--to));
+  background: var(--band);
+  opacity: 0.55;
+}
+
+.speed-band.is-current {
+  opacity: 1;
+}
+
+.speed-band[data-band='orbits'] {
+  --band: #3f6f9e;
+}
+
+.speed-band[data-band='peoples'] {
+  --band: #4f8a5a;
+}
+
+.speed-band[data-band='stars'] {
+  --band: #7a5f9e;
+}
+
+.speed-band[data-band='galaxies'] {
+  --band: #3a4a78;
+}
+
 .speed-tick {
   position: absolute;
   top: var(--s10);
-  width: var(--s2);
+  width: var(--line-frame);
   height: var(--s4);
-  background: var(--border);
-  transform: translateX(-50%);
+  background: #56648a;
+  translate: calc(var(--line-frame) / -2) 0;
+}
+
+.speed-tick.is-default {
+  top: var(--s1);
+  height: var(--s13);
+  background: var(--ink-soft);
+}
+
+.speed-tick.is-divider {
+  top: 0;
+  height: var(--s14);
+  width: var(--line-rule);
+  background: #56648a;
+  translate: 0 0;
+}
+
+.speed-names {
+  top: auto;
+  height: var(--s13);
+}
+
+.speed-name {
+  position: absolute;
+  top: 0;
+  left: var(--from);
+  right: calc(100% - var(--to));
+  padding: 0;
+  font-size: var(--fs-xs);
+  --lh: 1;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--ink-soft);
+  background: none;
+  border: 0;
+  opacity: 0.5;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.speed-name:first-child {
+  left: 0;
+  text-align: left;
+}
+
+.speed-name:last-child {
+  right: 0;
+  text-align: right;
+}
+
+.speed-name.is-current {
+  color: #ffffff;
+  opacity: 1;
+}
+
+/* A shrunk track (a card open on a narrow screen) names only the band the clock is in, over the whole track. */
+@container clock (width < 17em) {
+  .speed-name {
+    left: 0;
+    right: 0;
+    visibility: hidden;
+  }
+
+  .speed-name.is-current {
+    visibility: visible;
+  }
+}
+
+.speed-name:hover,
+.speed-name:focus-visible {
+  color: var(--accent);
+  opacity: 1;
+  outline: none;
+}
+
+.speed-lag,
+.speed-held {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.speed-held {
+  top: 0;
+  width: calc(var(--unit) * 2);
+  height: var(--s14);
+  background: var(--attn);
+  translate: -50% 0;
 }
 
 .speed-lag {
-  position: absolute;
-  z-index: 2;
   top: var(--s3);
   box-sizing: border-box;
   width: var(--s8);
   height: var(--s8);
   border: var(--line-frame) solid var(--attn);
   background: transparent;
-  transform: translateX(-50%);
+  translate: -50% 0;
+}
+
+.btn.speed-mark[data-mark='none'] {
+  border-color: #232b44;
+  background: none;
   pointer-events: none;
+}
+
+.btn.speed-mark:is([data-mark='ask'], [data-mark='hold'], [data-mark='lag']) {
+  color: var(--attn);
+  border-color: var(--attn-line);
 }
 
 .speed-lag[hidden],
@@ -3779,17 +3938,6 @@
   padding: 0 calc(var(--unit) * 4);
   font-family: var(--font-body);
   font-size: var(--fs-sm);
-}
-
-.speed-theirs {
-  width: auto;
-  padding: 0 var(--s8);
-  font-family: var(--font-body);
-  font-size: var(--fs-sm);
-}
-
-.controls.is-their-pace .speed {
-  color: var(--accent);
 }
 
 .guide-btn,

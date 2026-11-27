@@ -5,7 +5,7 @@ import type { SpeedControl } from '../ui/speed'
 export interface PaceDeps {
   client: Pick<SimClient, 'setSpeed' | 'setPace'>
   speed: Pick<SpeedControl, 'speed'>
-  /* A rate in game-s per wall second the clock may not exceed, or null. LB-9 returns 1 yr/s while an ask is open; the pick comes back when it returns null. */
+  /* A rate in game-s per wall second the clock may not exceed, or null; the pick comes back when it returns null. An open ask is held by the worker's own ceiling (LB-9 C5); LB-128 attaches the hold for the civilisation you look at. */
   hold(): number | null
   /* True while a player watches (the page is visible and no autopilot runs): the worker holds at an ask and caps the rate only then. LB-9 C5 computes it; absent means false. */
   player?(): boolean
@@ -18,8 +18,31 @@ export class PaceControl {
   private scaleSent = 1
   private playerSent = false
   private commanded = 0
+  private readonly synced: (() => void)[] = []
+  private about: () => { civ: number } | null = () => null
 
   constructor(private readonly deps: PaceDeps) {}
+
+  /* LB-128: the hold for the civilisation looked at, handed over once the civ page exists. */
+  attachHold(hold: () => number | null, about: () => { civ: number } | null): void {
+    this.deps.hold = hold
+    this.about = about
+  }
+
+  /* The civ the hold is for, while it holds. */
+  get holdFor(): number | null {
+    return this.holding === null ? null : (this.about()?.civ ?? null)
+  }
+
+  /* Called after every send, so the dock shows a pick on the input event, not a frame later. */
+  onSync(listener: () => void): void {
+    this.synced.push(listener)
+  }
+
+  /* The rate held at now, below the pick, or null. */
+  get holding(): number | null {
+    return this.held !== null && this.commanded > 0 && this.held < this.deps.speed.speed ? this.held : null
+  }
 
   /* LB-9 C5: the player flag, handed over once the controller that knows it exists. */
   attachPlayer(player: () => boolean): void {
@@ -39,6 +62,7 @@ export class PaceControl {
     if (!(pick > 0)) {
       this.commanded = 0
       client.setSpeed(0)
+      this.tell()
       return
     }
     this.commanded = this.held === null ? pick : Math.min(pick, this.held)
@@ -50,6 +74,13 @@ export class PaceControl {
       this.scaleSent = scale
       this.playerSent = player
       client.setPace(scale, player)
+    }
+    this.tell()
+  }
+
+  private tell(): void {
+    for (const listener of this.synced) {
+      listener()
     }
   }
 

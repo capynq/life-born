@@ -19,6 +19,7 @@ import { CivFirsts, type UnitedGalaxy } from './civFirsts'
 import { CivLayer } from './civLayer'
 import { CivLooks } from './civLooks'
 import { CivPresence } from './civRosterUi'
+import { CivHold } from './civHold'
 import { CivWatch, type OpenAsk } from './civWatch'
 import { CivTimeline } from './civTimeline'
 import { WatchMode, type WatchDeps } from './watchMode'
@@ -38,7 +39,7 @@ export interface CivPageDeps {
   lifeRung(hostId: number, slot: number): number
   /* A panel (Settings, Help, the Codex, the log) covers the view: number keys belong to it, not the ask. */
   covered(): boolean
-  pace: { attachPlayer(player: () => boolean): void; sync(): void }
+  pace: { attachPlayer(player: () => boolean): void; attachHold(hold: () => number | null, about: () => { civ: number } | null): void; sync(): void }
   /* The HUD's civilisation count: a click flies to the next civ. */
   hudLine?: HTMLElement
   /* A jump to a civ asks the card to open on Civilisation there. */
@@ -47,7 +48,7 @@ export interface CivPageDeps {
 
 /* What watch mode needs from the page beyond the civ page itself, handed over once the camera and selection exist (main.ts). */
 export type WatchWiring = Pick<WatchDeps, 'tips' | 'speed' | 'syncSpeed' | 'selector' | 'cam' | 'camera' | 'reduced' | 'now'> & {
-  controls: { onTheirPace(action: () => void): void }
+  controls: { onTheirPace(action: () => void): void; onRelease(action: () => void): void }
   lifeWatch: { setMindsAction(action: (host: number, slot: number, where: FocusTarget) => void): void }
 }
 
@@ -71,6 +72,8 @@ export class CivPage {
   readonly timeline: CivTimeline
   /* Watch mode (LB-124), once attachWatch ran. */
   watching: WatchMode | null = null
+  /* The hold for the civilisation looked at (LB-128), once attachWatch ran. */
+  hold: CivHold | null = null
   private picked: string | null = null
   private cardKey = ''
   private cardFacts: CivCardFacts = { view: null }
@@ -120,6 +123,14 @@ export class CivPage {
     this.watching = mode
     this.presence.setTips(w.tips)
     w.controls.onTheirPace(() => mode.backToTheirPace())
+    const hold = new CivHold({ seed: d.seed, book: this.layer.book, client: d.client, selector: w.selector, speed: w.speed, watching: () => mode.active, busy: () => d.autopilot(), now: w.now })
+    this.hold = hold
+    d.pace.attachHold(() => hold.rate(), () => hold.info)
+    w.speed.attachStepBase(() => hold.info?.rate ?? null)
+    w.controls.onRelease(() => {
+      hold.release()
+      d.pace.sync()
+    })
     w.lifeWatch.setMindsAction((host, slot, where) => mode.watchWorld(host, slot, where))
   }
 

@@ -1,16 +1,19 @@
 import { glyphSvg, SAVED_PIP } from './cardGlyphs'
 import { formatCount } from './describe'
-import { formatYears, yearsOf } from './timeScale'
+import { fineAgeText, formatYears, yearsOf } from './timeScale'
 import type { KeyValueStorage } from './onboarding'
 import { rateLabel, rateShort } from './rateLabel'
 import { EraLatch, eraLabel, eraRank } from './eras'
 import { lifeTipText } from './describeLife'
 import { guideButton } from './guideButton'
+import { YEARS_PER_GAME_SECOND } from '../systems/star'
 
 export { EraLatch, eraLabel, eraRank }
 
 export interface HudInfo {
   time: number
+  /* The world clock in years with its fraction, while the clock runs slower than FINE_BELOW years a second: the age then reads in whole years (and months below a year a second). */
+  fineYears?: number
   epoch: string
   count: number
   dustCount: number
@@ -226,7 +229,7 @@ export class Hud {
     this.planets.hidden = !started
     this.galaxies.hidden = !started
     this.speed.hidden = !started || info.ended !== true
-    this.clock.textContent = `Age ${formatYears(yearsOf(info.time))}`
+    this.clock.textContent = info.fineYears === undefined ? `Age ${formatYears(yearsOf(info.time))}` : fineAgeText(info.fineYears, info.speed * YEARS_PER_GAME_SECOND)
     this.clock.dataset.ageSeconds = String(info.time)
     if (started) {
       this.eraLatch.observe(info)

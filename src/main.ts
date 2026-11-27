@@ -136,6 +136,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     tips,
   )
   controls.setDevLog(params.debug === true)
+  pace.onSync(() => controls.quick(pace.rate, speed.effective))
   const hints = new Hints(ui, () => {
     onboarding.skip()
     toasts.hint('Tips off · ? then Show tips again brings them back')

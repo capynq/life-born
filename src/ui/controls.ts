@@ -2,15 +2,20 @@ import { ACTION_LABELS, hotkeyTip, keyTip, type Action } from './actions'
 import { element, iconButton, setText } from './dom'
 import { iconSvg, type IconName } from './icons'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
-import { DEFAULT_SPEED, SPEED_LADDER, snapToRung } from '../speedLadder'
+import { DEFAULT_SPEED } from '../speedLadder'
 import { ENDED_LINE } from './hud'
 import { rateLabel, rateShort, rateWords } from './rateLabel'
 import { guideButton } from './guideButton'
+import { ClockDock, type CivHoldView } from './clockDock'
 
 export { rateLabel, rateShort, rateWords }
+export { ASK_RATE, bandOfRate, holdTip, lagTip, rateAtIndex, rateFraction, rungIndex, sliderValueText, speedTip, THEIR_PACE_LABEL, type CivHoldView } from './clockDock'
 
 export interface ControlState {
+  /* The player's stop, kept while paused. */
   speed: number
+  /* The rate the clock is told now: the pick, or a held rate below it (PaceControl.rate); absent reads as the pick. */
+  rate?: number
   effective: number
   lagging: boolean
   paused: boolean
@@ -22,9 +27,11 @@ export interface ControlState {
   canNext: boolean
   ended?: boolean
   dormant?: boolean
-  /* A watched civ's turning point holds the clock at a year a second (LB-9 C5); the slider keeps the player's pick, dimmed. */
+  /* A watched civ's turning point holds the clock at a year a second (LB-9 C5); the thumb keeps the player's pick. */
   held?: boolean
-  /* Watching a civilisation (LB-124): the "Their pace" stop, pressed while the clock follows them; null when not watching. */
+  /* The hold for the civilisation looked at (LB-128), or null. */
+  hold?: CivHoldView | null
+  /* Watching a civilisation (LB-124): the "Their pace" mark, pressed while the clock follows them; null when not watching. */
   theirPace?: { on: boolean } | null
 }
 
@@ -34,52 +41,9 @@ const FASTEST_TIP = 'Already at the fastest speed'
 const AT_DEFAULT_TIP = 'Already at the default speed'
 const DIVE_BLOCKED_TIP = 'Select a body or galaxy first'
 const ENDED_TIP = ENDED_LINE
-export const HELD_LABEL = '1 sec = 1 yr · held for a choice'
-const HELD_TIP = 'A turning point waits for your answer: the clock holds at a year a second, then returns to this speed'
-const THUMB_PX = 8
-export const THEIR_PACE_LABEL = 'Their pace'
-const THEIR_PACE_ON_TIP = 'Their pace: the clock follows the civilisation you watch. [ and ] pick your own'
-const THEIR_PACE_OFF_TIP = 'Back to their pace: the clock follows the civilisation you watch'
-
-export function rungIndex(rate: number): number {
-  return SPEED_LADDER.indexOf(snapToRung(rate))
-}
-
-export function rateAtIndex(index: number): number {
-  const clamped = Math.min(SPEED_LADDER.length - 1, Math.max(0, Math.round(index)))
-  return SPEED_LADDER[clamped]
-}
-
-/* Where a rate sits on the slider, 0 to 1: the stops are evenly spaced, so a rate between two stops (a measured one) is placed between them on a log scale. */
-export function rateFraction(rate: number): number {
-  const last = SPEED_LADDER.length - 1
-  if (!(rate > SPEED_LADDER[0])) {
-    return 0
-  }
-  for (let index = 0; index < last; index++) {
-    const low = SPEED_LADDER[index]
-    const high = SPEED_LADDER[index + 1]
-    if (rate <= high) {
-      return (index + Math.log(rate / low) / Math.log(high / low)) / last
-    }
-  }
-  return 1
-}
 
 export function resetDisabled(rate: number): boolean {
   return rate === DEFAULT_SPEED
-}
-
-export function sliderValueText(rate: number): string {
-  return rateWords(rate)
-}
-
-export function speedTip(rate: number): string {
-  return `${rateWords(rate)} · drag, or [ and ] to step`
-}
-
-export function lagTip(effective: number, requested: number): string {
-  return `This device can't keep up with ${rateShort(requested)} a second, so the universe runs at ${rateShort(effective)} a second`
 }
 
 function group(id: string, ...nodes: HTMLElement[]): HTMLDivElement {
@@ -87,10 +51,6 @@ function group(id: string, ...nodes: HTMLElement[]): HTMLDivElement {
   wrap.dataset.group = id
   wrap.append(...nodes)
   return wrap
-}
-
-function stopLeft(fraction: number): string {
-  return `calc(${THUMB_PX / 2}px * var(--ui-scale) + ${fraction} * (100% - ${THUMB_PX}px * var(--ui-scale)))`
 }
 
 export class ControlBar {
@@ -104,15 +64,11 @@ export class ControlBar {
   private readonly feedButton: HTMLButtonElement
   private readonly feedBadge: HTMLSpanElement
   private readonly diveButton: HTMLButtonElement
-  private readonly speedText: HTMLSpanElement
-  private readonly track: HTMLDivElement
-  private readonly slider: HTMLInputElement
-  private readonly lagMarker: HTMLSpanElement
+  private readonly clock: ClockDock
   private readonly tips: TipLayer
   private readonly pill: HTMLButtonElement
-  private readonly theirButton: HTMLButtonElement
   private theirAction: (() => void) | null = null
-  private theirSig = ''
+  private releaseAction: (() => void) | null = null
   private readonly root: HTMLElement
   private paused: boolean | null = null
   private endedShown = false
@@ -124,43 +80,17 @@ export class ControlBar {
 
     this.playButton = this.bind('pause', 'pause', dispatch)
     this.slowerButton = this.bind('slower', 'slower', dispatch)
-    this.speedText = element('span', 'speed')
-    this.speedText.setAttribute('aria-live', 'polite')
-    this.track = element('div', 'speed-track')
-    this.slider = element('input', 'speed-slider')
-    this.slider.type = 'range'
-    this.slider.min = '0'
-    this.slider.max = String(SPEED_LADDER.length - 1)
-    this.slider.step = '1'
-    this.slider.setAttribute('aria-label', 'Simulation speed')
-    this.slider.addEventListener('input', () => {
-      setRate(rateAtIndex(Number(this.slider.value)))
+    this.clock = new ClockDock(tips, {
+      setRate,
+      theirPace: () => this.theirAction?.(),
+      release: () => this.releaseAction?.(),
     })
-    const ticks = element('div', 'speed-ticks')
-    for (let index = 0; index < SPEED_LADDER.length; index++) {
-      const tick = element('span', 'speed-tick')
-      tick.style.left = stopLeft(index / (SPEED_LADDER.length - 1))
-      ticks.append(tick)
-    }
-    this.lagMarker = element('span', 'speed-lag')
-    this.lagMarker.hidden = true
-    this.track.append(this.slider, ticks, this.lagMarker)
-    attachElementTip(this.tips, this.track)
-
     this.fasterButton = this.bind('faster', 'faster', dispatch)
     this.resetButton = iconButton('resetSpeed', ACTION_LABELS.resetSpeed.label, 'btn speed-reset')
     this.decorate(this.resetButton, ACTION_LABELS.resetSpeed.label, 'resetSpeed')
     attachElementTip(this.tips, this.resetButton)
     this.resetButton.addEventListener('click', () => {
       dispatch('resetSpeed')
-    })
-    this.theirButton = element('button', 'btn speed-theirs', THEIR_PACE_LABEL)
-    this.theirButton.type = 'button'
-    this.theirButton.hidden = true
-    this.theirButton.setAttribute('aria-label', THEIR_PACE_LABEL)
-    attachElementTip(this.tips, this.theirButton)
-    this.theirButton.addEventListener('click', () => {
-      this.theirAction?.()
     })
     this.darkButton = this.bind('toggleDarkMatter', 'darkMatter', dispatch)
     this.darkButton.setAttribute('aria-pressed', 'false')
@@ -181,7 +111,7 @@ export class ControlBar {
 
     this.root = root
     root.append(
-      group('time', this.playButton, this.slowerButton, this.speedText, this.track, this.fasterButton, this.resetButton, this.theirButton),
+      group('time', this.playButton, this.slowerButton, this.clock.label, this.clock.track, this.fasterButton, this.resetButton, this.clock.mark),
       group('view', this.darkButton, this.overlayButton, zoomOut, zoomIn, this.diveButton, this.nextWorldButton, reset),
       group('panels', this.feedButton, settings, help),
       guideButton('dock', true),
@@ -218,37 +148,18 @@ export class ControlBar {
         this.decorate(this.playButton, this.paused ? 'Play' : ACTION_LABELS.pause.label, 'pause')
       }
     }
-    const held = state.held === true && !state.paused && !ended
-    const lagging = state.lagging && !state.paused && !ended && !held
-    setText(this.speedText, held ? HELD_LABEL : lagging ? `${rateLabel(state.speed)} · running at ${rateShort(state.effective)}` : rateLabel(state.speed))
-    this.speedText.classList.toggle('lagging', lagging)
-    this.speedText.classList.toggle('is-held', held)
-    this.track.classList.toggle('is-held', held)
-    this.speedText.classList.toggle('is-paused', state.paused)
     this.root.classList.toggle('is-dormant', state.dormant === true)
-    this.lagMarker.hidden = !lagging
-    if (lagging) {
-      this.lagMarker.style.left = stopLeft(rateFraction(state.effective))
-      this.track.dataset.tip = lagTip(state.effective, state.speed)
-      this.track.dataset.tipTone = 'warn'
-    } else if (ended) {
-      this.track.dataset.tip = ENDED_TIP
-      delete this.track.dataset.tipTone
-    } else if (held) {
-      this.track.dataset.tip = HELD_TIP
-      delete this.track.dataset.tipTone
-    } else {
-      this.track.dataset.tip = speedTip(state.speed)
-      delete this.track.dataset.tipTone
-    }
-    refreshElementTip(this.tips, this.track)
-    const index = String(rungIndex(state.speed))
-    if (this.slider.value !== index) {
-      this.slider.value = index
-    }
-    this.slider.setAttribute('aria-valuetext', sliderValueText(state.speed))
-    this.slider.disabled = ended
-    this.track.classList.toggle('is-ended', ended)
+    this.clock.update({
+      pick: state.speed,
+      rate: state.paused ? 0 : (state.rate ?? state.speed),
+      effective: state.effective,
+      lagging: state.lagging,
+      paused: state.paused,
+      ended,
+      ask: state.held === true,
+      hold: state.hold ?? null,
+      theirPace: state.theirPace ?? null,
+    })
     this.gate(this.resetButton, 'resetSpeed', ended || resetDisabled(state.speed), ended ? ENDED_TIP : AT_DEFAULT_TIP)
     this.gate(this.slowerButton, 'slower', ended || !state.canSlower, ended ? ENDED_TIP : SLOWEST_TIP)
     this.gate(this.fasterButton, 'faster', ended || !state.canFaster, ended ? ENDED_TIP : FASTEST_TIP)
@@ -265,28 +176,21 @@ export class ControlBar {
     }
     this.darkButton.setAttribute('aria-pressed', String(state.darkMatter))
     this.overlayButton.setAttribute('aria-pressed', String(state.planetOverlay))
-    this.showTheirPace(state.theirPace ?? null)
   }
 
-  /* The watch mode's action for the "Their pace" stop. */
+  /* On the input event (PaceControl.onSync): the readout and thumb follow a new pick before the next tick. */
+  quick(rate: number, pick: number): void {
+    this.clock.quick(rate, pick)
+  }
+
+  /* The watch mode's action for the "Their pace" mark. */
   onTheirPace(action: () => void): void {
     this.theirAction = action
   }
 
-  private showTheirPace(pace: { on: boolean } | null): void {
-    const sig = pace === null ? '' : pace.on ? 'on' : 'off'
-    if (sig === this.theirSig) {
-      return
-    }
-    this.theirSig = sig
-    this.theirButton.hidden = pace === null
-    this.root.classList.toggle('is-their-pace', pace?.on === true)
-    if (pace !== null) {
-      this.theirButton.setAttribute('aria-pressed', String(pace.on))
-      this.theirButton.dataset.tip = pace.on ? THEIR_PACE_ON_TIP : THEIR_PACE_OFF_TIP
-      this.theirButton.setAttribute('aria-label', pace.on ? THEIR_PACE_ON_TIP : THEIR_PACE_OFF_TIP)
-      refreshElementTip(this.tips, this.theirButton)
-    }
+  /* The civ hold's let-go, for the hold mark (LB-128). */
+  onRelease(action: () => void): void {
+    this.releaseAction = action
   }
 
   pulseNextWorld(): void {

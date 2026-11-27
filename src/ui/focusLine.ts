@@ -1,4 +1,6 @@
 import { YEARS_PER_GAME_SECOND } from '../systems/star'
+import { SPEED_LADDER } from '../speedLadder'
+import { rateWords } from './rateLabel'
 import { formatYears } from './timeScale'
 
 export const PAUSED_FOCUS = 'Paused'
@@ -33,5 +35,5 @@ export function focusLineOf(fact: string | undefined, rate: number, paused: bool
   if (paused || !(rate > 0)) {
     return PAUSED_FOCUS
   }
-  return `1 sec = ${spanOf(rate * YEARS_PER_GAME_SECOND)}`
+  return SPEED_LADDER.includes(rate) ? rateWords(rate) : `1 sec = ${spanOf(rate * YEARS_PER_GAME_SECOND)}`
 }

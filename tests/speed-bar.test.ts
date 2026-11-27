@@ -4,6 +4,7 @@ import { CONTROLS } from '../src/ui/help'
 import { lagTip, rateAtIndex, rateFraction, rateLabel, rateShort, resetDisabled, rungIndex, sliderValueText, speedTip } from '../src/ui/controls'
 import { DEFAULT_SPEED, MAX_SPEED, MIN_SPEED, SPEED_LADDER } from '../src/speedLadder'
 import { SpeedControl } from '../src/ui/speed'
+import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
 describe('speed slider mapping', () => {
   test('every ladder index maps to its rung and back', () => {
@@ -23,19 +24,19 @@ describe('speed slider mapping', () => {
   test('off-rung rates snap to the nearest index', () => {
     expect(rungIndex(23)).toBe(rungIndex(16))
     expect(rungIndex(0.3)).toBe(rungIndex(0.25))
-    expect(rungIndex(0.01)).toBe(4)
+    expect(rungIndex(0.01)).toBe(SPEED_LADDER.indexOf(25_000 / YEARS_PER_GAME_SECOND))
   })
 
   test('aria-valuetext and the track tip say one second in words', () => {
-    expect(sliderValueText(8)).toBe('1 sec = 22 million years')
-    expect(sliderValueText(SPEED_LADDER[0])).toBe('1 sec = 1 year')
-    expect(speedTip(1)).toBe('1 sec = 2.8 million years · drag, or [ and ] to step')
+    expect(sliderValueText(8)).toBe('1 sec = 22 million years, Galaxies')
+    expect(sliderValueText(SPEED_LADDER[0])).toBe('1 sec = 3 months, Orbits')
+    expect(speedTip(1)).toBe('1 sec = 2.8 million years · Galaxies · drag, or [ and ] to step, { and } to jump a band')
   })
 })
 
 describe('speed labels', () => {
   test('the dock says one second in short units, from the nominal years of each stop', () => {
-    const nominal = ['1 yr', '10 yr', '100 yr', '1 kyr', '10 kyr', '100 kyr', '694 kyr', '1.4 Myr', '2.8 Myr', '5.6 Myr', '11 Myr', '22 Myr', '44 Myr', '89 Myr', '180 Myr']
+    const nominal = ['3 mo', '6 mo', '1 yr', '2 yr', '5 yr', '10 yr', '25 yr', '50 yr', '100 yr', '250 yr', '500 yr', '1 kyr', '2.5 kyr', '5 kyr', '10 kyr', '25 kyr', '50 kyr', '100 kyr', '250 kyr', '694 kyr', '1.4 Myr', '2.8 Myr', '5.6 Myr', '11 Myr', '22 Myr', '44 Myr', '89 Myr', '180 Myr']
     expect(SPEED_LADDER.map(rateShort)).toEqual(nominal)
     expect(SPEED_LADDER.map(rateLabel)).toEqual(nominal.map((years) => `1 sec = ${years}`))
   })
@@ -50,12 +51,12 @@ describe('lag marker', () => {
     SPEED_LADDER.forEach((rate, index) => {
       expect(rateFraction(rate)).toBeCloseTo(index / last, 10)
     })
-    expect(rateFraction(Math.sqrt(16 * 32))).toBeCloseTo(12.5 / last, 10)
+    expect(rateFraction(Math.sqrt(16 * 32))).toBeCloseTo((SPEED_LADDER.indexOf(16) + 0.5) / last, 10)
     expect(rateFraction(1e9)).toBe(1)
   })
 
-  test('tooltip names the effective rate and the requested rate', () => {
-    expect(lagTip(23.4, 64)).toBe("This device can't keep up with 180 Myr a second, so the universe runs at 65 Myr a second")
+  test('tooltip names what the machine holds and the rate asked for', () => {
+    expect(lagTip(23.4, 64)).toBe('Your machine holds about 65 Myr a second, slower than 180 Myr')
   })
 })
 

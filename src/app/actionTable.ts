@@ -92,6 +92,14 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
       speedChanged()
       milestones.markDone('stars')
     },
+    slowerBand: () => {
+      speed.bandSlower()
+      speedChanged()
+    },
+    fasterBand: () => {
+      speed.bandFaster()
+      speedChanged()
+    },
     toggleDarkMatter: () => {
       flags.toggleDarkMatter()
       onboarding.notify('darkMatterToggled', now())

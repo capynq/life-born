@@ -6,7 +6,9 @@ import { restoreView } from '../src/app/resume'
 import { Camera } from '../src/render/camera'
 import type { BootPlan } from '../src/save/boot'
 import type { SaveRecord } from '../src/save/format'
-import { CARRIER_SPEED, DEFAULT_SPEED, DECADE_YEARS_PER_SECOND, MAX_SPEED, MIN_SPEED, MULTIPLIER_STOPS, SPEED_LADDER, snapToRung, wireOf, yearsPerSecondOf } from '../src/speedLadder'
+import { BANDS, bandJump, CARRIER_SPEED, DEFAULT_SPEED, DECADE_YEARS_PER_SECOND, MAX_SPEED, MIN_SPEED, MULTIPLIER_STOPS, SPEED_LADDER, STOP_YEARS, snapToRung, stopOfYears, wireOf, yearsPerSecondOf } from '../src/speedLadder'
+import { rateShort } from '../src/ui/rateLabel'
+import { MIN_SCALE } from '../src/worker/pace'
 import { RESUME_SPEED_MAX, SpeedControl, resumeSpeed, speedFromSearch } from '../src/ui/speed'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 
@@ -21,14 +23,63 @@ function resumedWith(saved: number): SpeedControl {
 }
 
 describe('the year-rate ladder', () => {
-  test('six decade stops from 1 yr/s to 100 kyr/s, then today\'s nine multipliers', () => {
-    expect(SPEED_LADDER.length).toBe(15)
-    expect(DECADE_YEARS_PER_SECOND).toEqual([1, 10, 100, 1000, 10000, 100000])
-    SPEED_LADDER.slice(0, 6).forEach((rate, index) => {
-      expect(yearsPerSecondOf(rate)).toBeCloseTo(DECADE_YEARS_PER_SECOND[index], 6)
+  test('19 stops from 3 months to 250 kyr a second, then today\'s nine multipliers; the old decade stops are all kept', () => {
+    expect(SPEED_LADDER.length).toBe(28)
+    expect(SPEED_LADDER.length).toBeLessThan(32)
+    const slow = SPEED_LADDER.slice(0, 19)
+    expect(slow.map((rate) => Number(yearsPerSecondOf(rate).toPrecision(6)))).toEqual([0.25, 0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000])
+    for (const rate of slow) {
       expect(rate).toBeLessThan(0.25)
-    })
-    expect(SPEED_LADDER.slice(6)).toEqual([...MULTIPLIER_STOPS])
+    }
+    expect(SPEED_LADDER.slice(19)).toEqual([...MULTIPLIER_STOPS])
+    for (const years of DECADE_YEARS_PER_SECOND) {
+      expect(stopOfYears(years)).toBeGreaterThanOrEqual(0)
+    }
+  })
+
+  test('neighbouring stops differ by 2 to 2.5, and by 2.8 from 250 kyr to the first cosmic stop', () => {
+    for (let i = 1; i < SPEED_LADDER.length; i++) {
+      const ratio = SPEED_LADDER[i] / SPEED_LADDER[i - 1]
+      expect(ratio).toBeGreaterThanOrEqual(2 - 1e-9)
+      expect(ratio).toBeLessThanOrEqual(i === 19 ? 2.8 : 2.5 + 1e-9)
+    }
+  })
+
+  test('every label is short and different', () => {
+    const labels = SPEED_LADDER.map(rateShort)
+    expect(new Set(labels).size).toBe(labels.length)
+    for (const label of labels) {
+      expect(label.length).toBeLessThanOrEqual(7)
+    }
+    expect(STOP_YEARS.length).toBe(SPEED_LADDER.length)
+  })
+
+  test('four bands cover the ladder in order, the galaxy band is the nine cosmic stops and holds the default', () => {
+    expect(BANDS.map((band) => band.name)).toEqual(['Orbits', 'Peoples', 'Stars', 'Galaxies'])
+    let next = 0
+    for (const band of BANDS) {
+      expect(band.first).toBe(next)
+      expect(band.anchor).toBeGreaterThanOrEqual(band.first)
+      expect(band.anchor).toBeLessThanOrEqual(band.last)
+      next = band.last + 1
+    }
+    expect(next).toBe(SPEED_LADDER.length)
+    const galaxies = BANDS[3]
+    expect(SPEED_LADDER.slice(galaxies.first, galaxies.last + 1)).toEqual([...MULTIPLIER_STOPS])
+    expect(SPEED_LADDER[galaxies.anchor]).toBe(DEFAULT_SPEED)
+    expect(BANDS.map((band) => rateShort(SPEED_LADDER[band.anchor]))).toEqual(['1 yr', '100 yr', '10 kyr', '2.8 Myr'])
+  })
+
+  test('a band jump lands on the next band\'s anchor and stays put at either end', () => {
+    expect(rateShort(bandJump(1, -1))).toBe('10 kyr')
+    expect(rateShort(bandJump(64, -1))).toBe('10 kyr')
+    expect(rateShort(bandJump(SPEED_LADDER[0], 1))).toBe('100 yr')
+    expect(bandJump(64, 1)).toBe(64)
+    expect(bandJump(SPEED_LADDER[0], -1)).toBe(SPEED_LADDER[0])
+  })
+
+  test('the slowest stop stays well above the worker\'s scale floor', () => {
+    expect(wireOf(MIN_SPEED).scale).toBeGreaterThan(MIN_SCALE * 10)
   })
 
   test('the default is today\'s 1x (2.78 Myr/s) and the top is today\'s 64x', () => {
@@ -55,6 +106,23 @@ describe('the year-rate ladder', () => {
     for (const rate of MULTIPLIER_STOPS) {
       expect(wireOf(rate)).toEqual({ speed: rate, scale: 1 })
     }
+  })
+
+  test('a step or a band jump while held starts from the held rate the dock shows', () => {
+    const speed = new SpeedControl(DEFAULT_SPEED)
+    let hold: number | null = SPEED_LADDER[stopOfYears(100)]
+    speed.attachStepBase(() => hold)
+    speed.faster()
+    expect(rateShort(speed.speed)).toBe('250 yr')
+    hold = null
+    speed.setRate(DEFAULT_SPEED)
+    hold = SPEED_LADDER[stopOfYears(100)]
+    speed.bandSlower()
+    expect(rateShort(speed.speed)).toBe('1 yr')
+    hold = null
+    speed.setRate(DEFAULT_SPEED)
+    speed.slower()
+    expect(rateShort(speed.speed)).toBe('1.4 Myr')
   })
 
   test('the stepper walks the whole ladder in both directions', () => {
@@ -93,17 +161,17 @@ describe('a saved speed from before the ladder grew', () => {
   })
 
   test('a speed saved at a decade stop comes back as that stop, and in-between values snap to a stop', () => {
-    for (const rate of SPEED_LADDER.slice(0, 6)) {
+    for (const rate of SPEED_LADDER.slice(0, 19)) {
       expect(resumedWith(rate).speed).toBe(rate)
       expect(resumeSpeed(rate * 1.05)).toBe(rate)
     }
-    expect(resumeSpeed(0.01)).toBe(SPEED_LADDER[4])
+    expect(resumeSpeed(0.01)).toBe(SPEED_LADDER[stopOfYears(25_000)])
   })
 
   test('the speed url param keeps its meaning as a multiplier and now also reaches the decade stops', () => {
     expect(speedFromSearch('?speed=16')).toBe(16)
     expect(speedFromSearch('?speed=0.25')).toBe(0.25)
     expect(speedFromSearch('?speed=0.01')).toBe(snapToRung(0.01))
-    expect(speedFromSearch('?speed=0.036')).toBe(SPEED_LADDER[5])
+    expect(speedFromSearch('?speed=0.036')).toBe(SPEED_LADDER[stopOfYears(100_000)])
   })
 })

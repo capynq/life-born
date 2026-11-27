@@ -25,7 +25,7 @@ import {
 import { ToastPolicy, observedToasts } from '../src/ui/toastPolicy'
 import { say, type Message } from '../src/ui/messages'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
-import { wireOf } from '../src/speedLadder'
+import { stopOfYears, wireOf } from '../src/speedLadder'
 
 const WIDTH = 320
 const HEIGHT = 180
@@ -383,13 +383,13 @@ describe('speed control', () => {
     speed.togglePause()
     expect(speed.speed).toBe(1)
 
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < SPEED_LADDER.length; i++) {
       speed.faster()
     }
     expect(speed.effective).toBe(MAX_SPEED)
     expect(speed.canFaster).toBe(false)
 
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < SPEED_LADDER.length; i++) {
       speed.slower()
     }
     expect(speed.effective).toBe(MIN_SPEED)
@@ -397,8 +397,8 @@ describe('speed control', () => {
   })
 
   test('the ladder is exact and exported', () => {
-    expect(SPEED_LADDER.slice(6)).toEqual([0.25, 0.5, 1, 2, 4, 8, 16, 32, 64])
-    expect(SPEED_LADDER.slice(0, 6).map((rate) => Math.round(rate * YEARS_PER_GAME_SECOND))).toEqual([1, 10, 100, 1000, 10000, 100000])
+    expect(SPEED_LADDER.slice(19)).toEqual([0.25, 0.5, 1, 2, 4, 8, 16, 32, 64])
+    expect(SPEED_LADDER.slice(0, 19).map((rate) => Math.round(rate * YEARS_PER_GAME_SECOND * 100) / 100)).toEqual([0.25, 0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000])
     expect(MIN_SPEED).toBe(SPEED_LADDER[0])
     expect(MAX_SPEED).toBe(64)
   })
@@ -416,7 +416,7 @@ describe('speed control', () => {
       speed.slower()
       down.push(speed.speed)
     }
-    expect(down).toEqual([32, 16, 8, 4, 2, 1, 0.5, 0.25, ...SPEED_LADDER.slice(0, 6).reverse()])
+    expect(down).toEqual([32, 16, 8, 4, 2, 1, 0.5, 0.25, ...SPEED_LADDER.slice(0, 19).reverse()])
   })
 
   test('canSlower is false at 1 yr/s and canFaster is false at 64x', () => {
@@ -441,7 +441,7 @@ describe('speed control', () => {
     expect(snapToRung(18)).toBe(16)
     expect(snapToRung(10)).toBe(8)
     expect(snapToRung(99)).toBe(64)
-    expect(snapToRung(0.01)).toBe(SPEED_LADDER[4])
+    expect(snapToRung(0.01)).toBe(SPEED_LADDER[stopOfYears(25_000)])
     expect(snapToRung(0.2)).toBe(0.25)
     expect(snapToRung(1e-9)).toBe(MIN_SPEED)
     expect(speedFromSearch('?speed=7')).toBe(8)
@@ -501,7 +501,7 @@ describe('SpeedLag', () => {
   })
 
   test('at a decade stop the request is the carrier speed times the pace scale', () => {
-    const galaxy = wireOf(SPEED_LADDER[5]).scale
+    const galaxy = wireOf(SPEED_LADDER[stopOfYears(100_000)]).scale
     const lag = new SpeedLag()
     lag.update(4, 4 * galaxy, 0, galaxy)
     expect(lag.update(4, 4 * galaxy, 5000, galaxy).lagging).toBe(false)

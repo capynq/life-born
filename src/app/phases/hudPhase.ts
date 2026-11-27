@@ -1,6 +1,7 @@
 import { focusLineOf } from '../../ui/focusLine'
 import { clockOf } from '../frameIntake'
 import { worldSecondsOf } from '../visualClock'
+import { YEARS_PER_GAME_SECOND } from '../../systems/star'
 import { PausedReading } from '../pausedReading'
 import { crumbSourceOf, updateHud } from '../hudWiring'
 import { breadcrumbParts } from '../../ui/breadcrumb'
@@ -67,13 +68,18 @@ export interface HudPhaseDeps {
   closeUp: CloseUp
   flags: Pick<PageFlags, 'darkMatter' | 'quiet'>
   civs: Pick<CivLayer, 'tally'>
-  civPage: Pick<CivPage, 'tick' | 'held' | 'watching'>
+  civPage: Pick<CivPage, 'tick' | 'held' | 'watching' | 'hold'>
 }
+
+/* Below this many years a second the age reads in whole years (LB-128). */
+const FINE_BELOW = 1_000
+const FINE_JUMP = 2
 
 export class HudPhase {
   private readonly d: HudPhaseDeps
   private readonly lifeScratch: LifeTally = { worlds: 0, ice: 0, minds: 0 }
   private readonly age = new PausedReading()
+  private fine = Number.NaN
 
   constructor(deps: HudPhaseDeps) {
     this.d = deps
@@ -107,6 +113,7 @@ export class HudPhase {
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
         time: this.age.read(speed.paused, frame ? worldSecondsOf(frame) : c.sceneState.time),
+        fineYears: this.fineYears(frame !== null && (pace.rate > 0 ? pace.rate : speed.effective) * YEARS_PER_GAME_SECOND < FINE_BELOW ? c.systemTime * YEARS_PER_GAME_SECOND : null),
         epoch,
         count: frame ? frame.count : 0,
         dustCount: frame ? frame.dustCount : 0,
@@ -141,6 +148,8 @@ export class HudPhase {
       controlsState: {
         dormant: !frame || frame.epoch === 'singularity',
         speed: speed.effective,
+        rate: pace.rate,
+        hold: this.d.civPage.hold?.view ?? null,
         effective,
         paused: speed.paused,
         darkMatter: showDarkMatter,
@@ -153,6 +162,16 @@ export class HudPhase {
         theirPace: this.d.civPage.watching?.paceStop ?? null,
       },
     })
+  }
+
+  /* The visual clock can step back a little when the world year catches up; the readout never runs backwards by less than FINE_JUMP years. */
+  private fineYears(years: number | null): number | undefined {
+    if (years === null) {
+      this.fine = Number.NaN
+      return undefined
+    }
+    this.fine = Number.isNaN(this.fine) || Math.abs(years - this.fine) > FINE_JUMP ? years : Math.max(this.fine, years)
+    return this.fine
   }
 
   private closeHintId(frame: FrameData | null): CloseHintId {
