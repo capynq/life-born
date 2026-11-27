@@ -11,6 +11,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
   - 9: only the Story firsts about life and civilisations pay a spark (habitable world, first life, first minds, first starfarers, first contact, galaxy united, first civilisation lost).
 - **The clock control must not stretch.** Picking a rate the machine cannot hold must not change the control's layout; "your machine is slower than this" becomes an optional tooltip (owner).
 - **More clock stops, one ladder.** From a few months a second up to a few years and more for civilisations, thousands and millions of years for galaxies; not two separate controls, but more subdivisions with the ranges visibly divided (owner).
+- **No backwards compatibility at all for now** (owner, evening): "Don't care about any old saves and seeds results, we don't have any user base." Old saves need no empty states, back-fills or tolerant paths in new work, and a seed's results may change (goldens re-pin when a change is wanted; they still pin the sim for development).
 - **The info card and the HUD use one pixel unit and one design** (owner: "make sure all the ui in the body info card is designed consistent and in the same high enough resolution"; LB-127).
 
 ## 2026-11-26
