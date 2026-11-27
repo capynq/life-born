@@ -234,7 +234,7 @@ export class WatchStrip {
       setText(this.stageText, view.stageText)
     }
     this.renderSegments(view.segments)
-    this.nowLine.style.left = `${(view.now * PERCENT).toFixed(2)}%`
+    this.nowLine.style.setProperty('--at', view.now.toFixed(4))
     this.nowLine.hidden = view.ended
     this.renderCount(view.count)
     this.area.show(view.area)
@@ -317,10 +317,12 @@ export class WatchStrip {
     const sig = segments.map((s) => `${s.stage}${s.state}${s.weight}${s.icon}${s.tip}`).join('|')
     if (sig !== this.segSig) {
       this.segSig = sig
+      const total = segments.reduce((sum, s) => sum + s.weight, 0) || 1
+      this.segs.style.setProperty('--n', String(segments.length))
       this.segs.replaceChildren(
         ...segments.map((s) => {
           const seg = element('div', `watch-seg is-${s.state}`)
-          seg.style.flexGrow = String(s.weight)
+          seg.style.setProperty('--w', (s.weight / total).toFixed(4))
           const fill = element('div', 'watch-fill')
           const icon = element('span', 'civ-icon watch-seg-icon')
           artBox(icon, SPRITE_ART)
@@ -422,7 +424,7 @@ export class WatchStrip {
     }
     if (Math.abs(node.left - m.left) > 0.0005) {
       node.left = m.left
-      node.button.style.left = `${(m.left * PERCENT).toFixed(2)}%`
+      node.button.style.setProperty('--at', m.left.toFixed(4))
     }
   }
 

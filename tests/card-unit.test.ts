@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { BAND_H, BAND_W, GLOBE_W, SHIFT_W, TEMP_H, TEMP_W } from '../src/ui/cardPictures'
-import { ART_UNIT, artUnitPx, PORTRAIT_ART, SMALL_ART, SPRITE_ART } from '../src/ui/artUnit'
+import { applyArtUnit, ART_UNIT, artUnitPx, PORTRAIT_ART, SMALL_ART, SPRITE_ART } from '../src/ui/artUnit'
 import { CELL_H, CELL_W, CIV_SPARK_H, CIV_SPARK_W } from '../src/ui/civTab'
 import { RAIL_SPARK_H, RAIL_SPARK_W } from '../src/ui/civRail'
 import { EMBLEM_LARGE, EMBLEM_SMALL, emblemUrl } from '../src/ui/civIcons'
@@ -155,6 +155,47 @@ describe('the HUD unit', () => {
   test('button glyphs and the morph glyph are .art at 8 by 8', () => {
     expect(read('ui/icons.ts')).toContain('<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8"')
     expect(read('ui/morphNote.ts')).toContain('<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8"')
+  })
+})
+
+describe('whole device pixels', () => {
+  const PICTURE_HOLDERS = ['.controls', '.watch-strip', '.watch-mark', '.watch-now', '.watch-seg']
+
+  test('no length is a bare scale product: each is a --s token rounded to the device pixel grid', () => {
+    const loose = CSS.replace(/--s\d+:[^;]*;/g, '').replace(/--(fs|unit)[\w-]*:[^;]*;/g, '')
+    expect(loose.match(/[\d.]+px\s*\*\s*var\(--ui-scale\)/g) ?? []).toEqual([])
+    const defined = [...CSS.matchAll(/--s(\d+):\s*round\(calc\(\1px \* var\(--ui-scale\)\), var\(--(q|dp)\)\);/g)].map((m) => m[1])
+    expect(defined.length).toBeGreaterThan(10)
+    const used = new Set([...CSS.matchAll(/var\(--s(\d+)\)/g)].map((m) => m[1]))
+    expect(defined.filter((n) => !used.has(n))).toEqual([])
+    expect([...used].filter((n) => !defined.includes(n))).toEqual([])
+  })
+
+  test('a line is its ratio times the font size rounded to the device grid, and no rule sets a bare line ratio', () => {
+    const lines = rules().flatMap((r) => r.decls.filter((d) => d.startsWith('line-height')).map((d) => [r.selector.replace(/\s+/g, ' '), d]))
+    expect(lines.filter(([sel]) => sel !== '#ui, #ui *').map((l) => l.join(' { '))).toEqual([])
+    expect(lines.some(([sel, d]) => sel === '#ui, #ui *' && d.includes('round(calc(var(--lh) * 1em - var(--odd)), var(--q))'))).toBe(true)
+  })
+
+  test('the unit writer also publishes the device pixel and the odd unit', () => {
+    const set: Record<string, string> = {}
+    const root = { style: { setProperty: (k: string, v: string): void => void (set[k] = v) } } as unknown as HTMLElement
+    const g = globalThis as { window?: unknown }
+    const held = g.window
+    g.window = { devicePixelRatio: 1.5 }
+    try {
+      applyArtUnit(root, 1)
+    } finally {
+      g.window = held
+    }
+    expect(set['--unit']).toBe('2px')
+    expect(Number.parseFloat(set['--dp']) * 1.5).toBeCloseTo(1, 9)
+    expect(Number.parseFloat(set['--odd-u']) * 1.5).toBeCloseTo(1, 9)
+  })
+
+  test('a window that holds pictures is not centred with a percentage transform, so its origin is whole', () => {
+    const bad = rules().filter((r) => PICTURE_HOLDERS.includes(r.selector) && r.decls.some((d) => /^(transform|translate)\s*:.*%/.test(d)))
+    expect(bad.map((r) => r.selector)).toEqual([])
   })
 })
 

@@ -76,13 +76,15 @@ export class ShareBar {
     }
     this.root.hidden = false
     const live = new Set<number>()
+    const total = view.segments.reduce((sum, s) => sum + s.count, 0) + Math.max(0, view.rest) || 1
+    this.root.style.setProperty('--n', String(view.segments.length + (view.rest > 0 ? 1 : 0)))
     for (const s of view.segments) {
       live.add(s.civ)
       const node = this.nodes.get(s.civ) ?? this.make(s.civ)
-      const sig = `${s.count}|${s.hue}|${s.pattern}|${s.emblem}|${s.tip}`
+      const sig = `${s.count}|${total}|${s.hue}|${s.pattern}|${s.emblem}|${s.tip}`
       if (sig !== node.sig) {
         node.sig = sig
-        node.button.style.flexGrow = String(s.count)
+        node.button.style.setProperty('--w', (s.count / total).toFixed(4))
         node.button.style.setProperty('--civ-hue', s.hue)
         node.button.className = `share-seg share-pat-${s.pattern}`
         node.emblem.hidden = s.emblem === ''
@@ -110,7 +112,7 @@ export class ShareBar {
         }
       }
     }
-    this.rest.style.flexGrow = String(view.rest)
+    this.rest.style.setProperty('--w', (Math.max(0, view.rest) / total).toFixed(4))
     this.rest.hidden = view.rest <= 0
     if (this.rest.dataset.tip !== view.restTip) {
       this.rest.dataset.tip = view.restTip

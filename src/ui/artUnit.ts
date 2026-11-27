@@ -39,7 +39,11 @@ function ratioNow(): number {
 }
 
 function write(root: HTMLElement, scale: number): void {
-  root.style.setProperty('--unit', `${artUnitPx(scale, ratioNow())}px`)
+  const ratio = ratioNow()
+  const unit = artUnitPx(scale, ratio)
+  root.style.setProperty('--unit', `${unit}px`)
+  root.style.setProperty('--dp', `${1 / ratio}px`)
+  root.style.setProperty('--odd-u', `${(Math.round(unit * ratio) % 2) / ratio}px`)
 }
 
 /* Browser zoom and a move to another screen change the device pixel ratio: the unit follows. */

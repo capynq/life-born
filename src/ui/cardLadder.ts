@@ -57,6 +57,7 @@ export class CardLadder {
       attachElementTip(this.tips, node)
       nodes.push(node)
     })
+    this.root.style.setProperty('--n', String(steps.length))
     this.root.replaceChildren(...nodes, ...(tail === null ? [] : [tail]))
   }
 }
