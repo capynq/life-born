@@ -7,11 +7,16 @@ import { ENDED_HEX, hueHex } from '../render/civInk'
 import { CivBanners, placeBanners, type BannerItem, type Box } from '../ui/civBanners'
 import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
 import { CivRail, type RailRowView } from '../ui/civRail'
+import { ShareBar, type ShareView } from '../ui/shareBar'
+import type { TipLayer } from '../ui/tooltip'
+import { LABEL_BOX_PX, type GalaxyLabel } from '../galaxies/labels'
+import type { Galaxy } from '../galaxies/trackerTypes'
 import type { FocusTarget } from '../ui/feedTypes'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer, CivAnchor, WorldLabel } from './civLayer'
 import { CivRoster, STAGE_LOOK, STATUS_LOOK, type RosterRow } from './civRoster'
+import { galaxyShares, shareViewOf } from './civShare'
 
 /* The page's civ presence (LB-124): the roster rail, the map banners and the civilisations view flag. It owns the view flag and the rail's open state (kept in its own storage key, like the help groups); a pick goes through `focus`, the same jump the ask panel and the Story use (FeedFocus: SelectionControl selects, CameraControl flies), so it adds no pose or follow writer. */
 
@@ -35,6 +40,11 @@ const MAX_FAR = 12
 const MAX_NEAR = 16
 const SMALL_UNDER = 3
 const SYSTEM_LABELS_FROM = 0.5
+/* The map's share strip under a galaxy's label: its size in CSS pixels, and how long it stays after the pointer leaves the label. */
+const STRIP_W = 132
+const STRIP_H = 14
+const STRIP_HOLD_S = 0.6
+const SHARE_MEMO = 8
 const PANEL_SELECTOR = ':scope > .panel, :scope > .controls, :scope > .breadcrumb, :scope > .codex-dock'
 
 interface Place {
@@ -48,7 +58,14 @@ export class CivPresence {
   readonly roster: CivRoster
   readonly rail: CivRail
   readonly banners: CivBanners
+  /* The share strip on the map (civilisations view, the hovered or selected galaxy). */
+  readonly mapShare: ShareBar
   view = false
+  private stripUid: number | null = null
+  private stripUntil = 0
+  private stripHover = false
+  private stripPos = ''
+  private readonly shareMemo = new Map<ReadonlySet<number>, { key: string; view: ShareView | null }>()
   private lastPicked = -1
   private railAt = 0
   private boxAt = 0
@@ -62,6 +79,10 @@ export class CivPresence {
     this.roster = new CivRoster(d.seed)
     this.banners = new CivBanners(d.ui, (civ) => this.pick(civ))
     this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), watch: (civ) => d.watch?.(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
+    this.mapShare = new ShareBar('share-map', null, (civ) => this.pick(civ))
+    this.mapShare.root.addEventListener('pointerenter', () => { this.stripHover = true })
+    this.mapShare.root.addEventListener('pointerleave', () => { this.stripHover = false })
+    d.ui.append(this.mapShare.root)
     const hud = d.ui.querySelector<HTMLElement>('.panel.hud')
     if (hud !== null) {
       this.rail.below(hud)
@@ -154,6 +175,67 @@ export class CivPresence {
     return ended || hue < 0 ? ENDED_HEX : hueHex(hue)
   }
 
+  /* A civ's texture (civHues PATTERNS), carried in its emblem wherever its hue stands for it. */
+  patternOf(civ: number): number {
+    return this.d.layer.hues.patternOf(civ)
+  }
+
+  /* A civ's emblem in its hue and texture. */
+  emblemOf(civ: number, ended: boolean): string {
+    return emblemUrl(this.d.seed, civ, this.hueOf(civ, ended), this.patternOf(civ))
+  }
+
+  /* Tooltips for the map's share strip, once the page's tip layer exists. */
+  setTips(tips: TipLayer): void {
+    this.mapShare.setTips(tips)
+  }
+
+  /* Who holds a galaxy, as its share bar shows it (null when no civ does); kept until the book, the star count or the hues change. */
+  shareOf(members: ReadonlySet<number>, stars: number): ShareView | null {
+    const { book, hues } = this.d.layer
+    const key = `${book.rev}|${stars}|${hues.size}|${hues.changes}`
+    const held = this.shareMemo.get(members)
+    if (held !== undefined && held.key === key) {
+      return held.view
+    }
+    if (this.shareMemo.size >= SHARE_MEMO) {
+      this.shareMemo.clear()
+    }
+    const view = shareViewOf(galaxyShares(book, members, stars), { seed: this.d.seed, hueOf: (civ) => this.hueOf(civ, false), patternOf: (civ) => this.patternOf(civ), emblemOf: (civ) => this.emblemOf(civ, false) })
+    this.shareMemo.set(members, { key, view })
+    return view
+  }
+
+  /* Every tick in DrawPhase.labels, in the civilisations view only: the share strip under the label of the galaxy hovered (held a moment, and while the pointer is on the strip) or else selected. Returns its box, for the banners to keep clear of. */
+  shareStrip(at: number, labels: readonly GalaxyLabel[], galaxies: readonly Galaxy[], selected: number | null, hovered: number | null): Box | null {
+    if (!this.view) {
+      this.mapShare.render(null)
+      return null
+    }
+    if (hovered !== null) {
+      this.stripUid = hovered
+      this.stripUntil = at + STRIP_HOLD_S
+    } else if (!this.stripHover && at > this.stripUntil) {
+      this.stripUid = null
+    }
+    const uid = this.stripUid ?? selected
+    const label = uid === null ? undefined : labels.find((l) => l.uid === uid)
+    const galaxy = label === undefined ? undefined : galaxies.find((g) => g.uid === uid)
+    const view = galaxy === undefined || label === undefined ? null : this.shareOf(galaxy.members, galaxy.stars)
+    this.mapShare.render(view)
+    if (view === null || label === undefined) {
+      return null
+    }
+    const top = label.y + LABEL_BOX_PX.h / 2 + 1
+    const pos = `${Math.round(label.x)}|${Math.round(top)}`
+    if (pos !== this.stripPos) {
+      this.stripPos = pos
+      this.mapShare.root.style.left = `${Math.round(label.x)}px`
+      this.mapShare.root.style.top = `${Math.round(top)}px`
+    }
+    return { x: label.x - STRIP_W / 2, y: top, w: STRIP_W, h: STRIP_H }
+  }
+
   /* A civ's stage picture, the ice one for a civ under the ice. */
   stageIcon(civ: number, stage: number): CivIcon {
     const info = this.d.layer.book.civs.get(civ)
@@ -207,7 +289,7 @@ export class CivPresence {
         y: a.y * ART_SCALE,
         name: civName(this.d.seed, a.civ),
         hue,
-        emblem: emblemUrl(this.d.seed, a.civ, hue),
+        emblem: this.emblemOf(a.civ, a.ended),
         icon: iconUrl(a.ended ? 'ended' : this.stageIcon(a.civ, info?.stage ?? 0), a.ended),
         count: a.ended ? 'ruins' : `${a.stars}★`,
         warn: status === 'war' || status === 'brink',
@@ -223,7 +305,7 @@ export class CivPresence {
     return worlds.map((w) => {
       const hue = this.hueOf(w.civ, false)
       const role = w.role === 'capital' ? 'capital' : w.role === 'home' ? 'home world' : 'colony'
-      return { key: `w${w.civ}:${w.role}:${Math.round(w.x)}`, civ: w.civ, edge: Number.NaN, x: w.x * ART_SCALE, y: w.y * ART_SCALE, name: `${civName(this.d.seed, w.civ)} ${role}`, hue, emblem: emblemUrl(this.d.seed, w.civ, hue), icon: w.role === 'capital' ? iconUrl('crown') : '', count: '', warn: false, ended: false, size: w.role === 'capital' ? 3 : w.role === 'home' ? 2 : 1, small: w.role === 'colony' }
+      return { key: `w${w.civ}:${w.role}:${Math.round(w.x)}`, civ: w.civ, edge: Number.NaN, x: w.x * ART_SCALE, y: w.y * ART_SCALE, name: `${civName(this.d.seed, w.civ)} ${role}`, hue, emblem: this.emblemOf(w.civ, false), icon: w.role === 'capital' ? iconUrl('crown') : '', count: '', warn: false, ended: false, size: w.role === 'capital' ? 3 : w.role === 'home' ? 2 : 1, small: w.role === 'colony' }
     })
   }
 
@@ -243,7 +325,7 @@ export class CivPresence {
     this.rail.render({
       rows: rows.map((r) => this.rowView(r)),
       head: `${live} alive${trouble > 0 ? ` · ${trouble} in trouble` : ''}`,
-      news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, news.icon === 'ended'), emblem: emblemUrl(this.d.seed, news.civ, this.hueOf(news.civ, news.icon === 'ended')), title: news.title, text: news.text },
+      news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, news.icon === 'ended'), emblem: this.emblemOf(news.civ, news.icon === 'ended'), title: news.title, text: news.text },
       view: this.view,
       selected: this.lastPicked,
       watching: this.d.watching?.() ?? -1,
@@ -258,7 +340,7 @@ export class CivPresence {
       civ: r.civ,
       name: r.name,
       hue,
-      emblem: emblemUrl(this.d.seed, r.civ, hue),
+      emblem: this.emblemOf(r.civ, r.ended),
       stageIcon: iconUrl(r.ended ? 'ended' : this.stageIcon(r.civ, r.stage), r.ended),
       stageText: stage?.text ?? '',
       count: r.ended ? `peak ${r.peak}★` : `${r.stars}★`,

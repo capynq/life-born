@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { CivBook } from '../src/app/civBook'
 import { CivTimeline } from '../src/app/civTimeline'
 import { rateOfStop, riseEndOf, STOP, stopAtMost, TheirPace } from '../src/app/theirPace'
-import { stripViewOf } from '../src/app/watchStripView'
+import { heirIdsOf, stripViewOf } from '../src/app/watchStripView'
 import { yearOfStep } from '../src/engine/civClock'
 import type { SimEvent } from '../src/engine/events'
 import { CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
@@ -138,7 +138,7 @@ describe('their pace', () => {
 })
 
 describe('the civ timeline and the strip', () => {
-  test('events become entries in their stage, colonies fold into one counted entry', () => {
+  test('events become entries in their stage; stars won and lost are a count series, not entries', () => {
     const book = new CivBook()
     const timeline = new CivTimeline(SEED)
     book.read(frameOf([], 100))
@@ -151,24 +151,24 @@ describe('the civ timeline and the strip', () => {
     timeline.noteEvent(ev({ type: 'civTurn', civ: 1, year: 7_010_100, tp: TP.filter, option: -1 }))
     timeline.noteEvent(ev({ type: 'civTurn', civ: 1, year: 7_010_160, tp: TP.filter, option: 0 }))
     timeline.noteEvent(ev({ type: 'civStage', civ: 1, year: 7_010_300, stage: STAGE.starfaring }))
-    const rows = [civRow({ id: 1, stage: STAGE.starfaring, stageYear: 7_010_300, born: 100, lights: 1 })]
-    book.read(frameOf(rows, 7_020_000, [lightRow(10, 1)]))
+    const rowsAt = (lights: number): number[][] => [civRow({ id: 1, stage: STAGE.starfaring, stageYear: 7_010_300, born: 100, lights })]
+    book.read(frameOf(rowsAt(1), 7_020_000, [lightRow(10, 1)]))
     timeline.observe(book)
-    book.read(frameOf(rows, 7_030_000, [lightRow(10, 1), lightRow(11, 1)]))
+    book.read(frameOf(rowsAt(2), 7_030_000, [lightRow(10, 1), lightRow(11, 1)]))
     timeline.observe(book)
-    book.read(frameOf(rows, 7_040_000, [lightRow(10, 1), lightRow(11, 1), lightRow(12, 1)]))
+    book.read(frameOf(rowsAt(3), 7_040_000, [lightRow(10, 1), lightRow(11, 1), lightRow(12, 1)]))
     timeline.observe(book)
     const entries = timeline.entriesOf(1)
-    expect(entries.map((e) => e.kind)).toEqual(['found', 'stage', 'patternStart', 'patternEnd', 'stage', 'tpOpen', 'tpDecide', 'stage', 'settle'])
+    expect(entries.map((e) => e.kind)).toEqual(['found', 'stage', 'patternStart', 'patternEnd', 'stage', 'tpOpen', 'tpDecide', 'stage'])
     expect(entries[2].stage).toBe(STAGE.settled)
     expect(entries[6].tip).toBe('Held back')
-    expect(entries[8].count).toBe(3)
-    expect(entries[8].tip).toBe('3 new stars')
+    expect(timeline.starsOf(1).map((p) => [p.stars, p.stage])).toEqual([[1, STAGE.starfaring], [2, STAGE.starfaring], [3, STAGE.starfaring]])
     for (const e of entries) {
       expect(e.tip.split(' ').length).toBeLessThanOrEqual(4)
     }
     const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6' }, 1, 7_040_000)
-    expect(view).not.toBeNull()
+    expect(view?.count).toEqual({ stars: 3, delta: 1, at: timeline.starsOf(1)[2].seq })
+    expect(view?.marks.some((m) => ['settle', 'lose', 'probe'].includes(m.kind))).toBe(false)
     expect(view?.segments.map((s) => s.state)).toEqual(['on', 'on', 'on', 'on', 'now'])
     for (const m of view?.marks ?? []) {
       expect(m.left).toBeGreaterThanOrEqual(0)
@@ -188,6 +188,59 @@ describe('the civ timeline and the strip', () => {
     expect(entries.map((e) => e.kind)).toEqual(['found', 'stage', 'tpDecide', 'tpDecide', 'patternStart'])
     expect(entries.filter((e) => e.kind === 'tpDecide').every((e) => Number.isNaN(e.year))).toBe(true)
     expect(timeline.stagesOf(7).get(STAGE.starfaring)).toBe(9e6)
+  })
+
+  test('past a hundred stars a flood of stars won and lost never pushes a rare beat out; the count series stays bounded', () => {
+    const book = new CivBook()
+    const timeline = new CivTimeline(SEED)
+    const row = (lights: number): number[][] => [civRow({ id: 3, stage: STAGE.starfaring, stageYear: 5e6, born: 1e6, lights })]
+    book.read(frameOf(row(100), 1e7))
+    timeline.observe(book)
+    timeline.noteEvent(ev({ type: 'civContact', civ: 3, year: 1.1e7, other: 4 }))
+    timeline.noteEvent(ev({ type: 'civTurn', civ: 3, year: 1.1e7 + 1, tp: TP.contact, option: -1 }))
+    for (let k = 1; k <= 600; k++) {
+      book.read(frameOf(row(100 + (k % 7) + Math.floor(k / 10)), 1.2e7 + k * 1000))
+      timeline.observe(book)
+    }
+    timeline.noteEvent(ev({ type: 'civSplit', civ: 3, year: 1.9e7, child: 5 }))
+    const kinds = timeline.entriesOf(3).map((e) => e.kind)
+    expect(kinds).toContain('contact')
+    expect(kinds).toContain('tpOpen')
+    expect(kinds).toContain('split')
+    expect(timeline.entriesOf(3).length).toBeLessThan(12)
+    const stars = timeline.starsOf(3)
+    expect(stars.length).toBeLessThanOrEqual(240)
+    expect(stars[stars.length - 1].stars).toBe(100 + (600 % 7) + 60)
+    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6' }, 3, 1.9e7)
+    const area = view?.area
+    expect(area).not.toBeNull()
+    expect(area?.xs.length).toBe((area?.ys.length ?? 0))
+    for (let k = 1; k < (area?.xs.length ?? 0); k++) {
+      expect(area!.xs[k]).toBeGreaterThanOrEqual(area!.xs[k - 1])
+    }
+    expect(area!.xs[area!.xs.length - 1]).toBeCloseTo(view!.now, 6)
+    expect(Math.max(...area!.ys)).toBe(1)
+    expect(view?.marks.every((m) => m.rare || m.kind.startsWith('pattern'))).toBe(true)
+  })
+
+  test('a civ that shatters names its heirs, biggest first: the breakaways founded as it ended, not the ones it lost before', () => {
+    const book = new CivBook()
+    const rows = [civRow({ id: 11, parent: 6, lights: 40, born: 5e8 }), civRow({ id: 12, parent: 6, lights: 70, born: 5e8 }), civRow({ id: 13, parent: 6, lights: 12, born: 3e8 }), civRow({ id: 14, lights: 90, born: 1e8 })]
+    const frame = frameOf(rows, 5e8 + 10)
+    ;(frame as unknown as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([6, 10, 1e8, 5e8, 2, 140])
+    book.read(frame)
+    expect(heirIdsOf(book, 6)).toEqual([12, 11])
+    expect(heirIdsOf(book, 14)).toEqual([])
+    const timeline = new CivTimeline(SEED)
+    timeline.observe(book)
+    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', from: -1 }, 6, 5e8 + 10)
+    expect(view?.ended).toBe(true)
+    expect(view?.heirs.map((h) => h.civ)).toEqual([12, 11])
+    expect(view?.heirs[0].tip).toContain('70 stars')
+    expect(view?.count).toBeNull()
+    const next = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', from: 6 }, 12, 5e8 + 10)
+    expect(next?.from?.civ).toBe(6)
+    expect(next?.heirs).toEqual([])
   })
 })
 

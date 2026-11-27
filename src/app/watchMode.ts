@@ -13,13 +13,13 @@ import type { CivTimeline } from './civTimeline'
 import type { SelectionControl } from './selectionControl'
 import { rateOfStop, TheirPace } from './theirPace'
 import { frameKindOf, starsFrameOf, type FrameKind } from './watchFraming'
-import { stripViewOf } from './watchStripView'
+import { heirIdsOf, stripViewOf } from './watchStripView'
 
 /* Watch mode (LB-124, the owner's pick 7): one civilisation followed with the chronicle strip and the "their pace" clock stop. It owns the watch state: which civ, whether the clock is at their pace or the player's own pick, the pick to give back, and how the camera frames them. Selection and flights go through SelectionControl and CameraControl (one writer each, LB-16); the clock through SpeedControl and the page's one pace sender.
    - Entering flies to the civ's seat world (or, once it holds several stars, follows its capital star at a zoom that shows them; re-framed only when that kind or the capital changes), opens the card on Civilisation, sets their pace and shows the strip.
    - Leaving (W, Esc, Stop, or the player selecting something else) gives the clock back as it was and hides the strip; the camera stays where it is.
    - A manual clock change keeps watching at the player's pace; the dock offers their pace back. A zoom or a pan stops the re-framing and keeps the strip; the emblem frames them again.
-   - A watched civ that ends shows its end on the strip, then watching ends by itself after a few unpaused seconds. */
+   - A watched civ that ends shows its end on the strip, then watching ends by itself after a few unpaused seconds. One that shatters into breakaways shows its heirs' emblems beside its grey end (a click watches that heir); after a short unpaused beat watching passes to the largest heir by itself, with the parent's grey emblem beside the heir's for a few seconds. The clock mode carries over, and the camera follows only if it was still framing (a player who took the camera keeps it). */
 
 export interface WatchDeps {
   seed: number
@@ -28,7 +28,7 @@ export interface WatchDeps {
   book: CivBook
   timeline: CivTimeline
   client: { readonly latest: FrameData | null }
-  presence: { pick(civ: number, frame: FrameData | null): void; targetOf(civ: number, frame: FrameData | null): FocusTarget | null; hueOf(civ: number, ended: boolean): string; readonly picked: number; biggest(): number }
+  presence: { pick(civ: number, frame: FrameData | null): void; targetOf(civ: number, frame: FrameData | null): FocusTarget | null; hueOf(civ: number, ended: boolean): string; patternOf(civ: number): number; readonly picked: number; biggest(): number }
   focus(target: FocusTarget): void
   civTab(sysId: number, planet: number | null): void
   held(): boolean
@@ -46,6 +46,8 @@ type PaceMode = 'theirs' | 'player'
 const REFRAME_GAP_MS = 4000
 const ZOOM_TOUCHED = 0.06
 const END_HOLD_MS = 6000
+const HANDOVER_MS = 3000
+const FROM_MS = 6000
 const FADE_MS = 900
 const PENDING_MS = 90_000
 const RENDER_MS = 250
@@ -76,6 +78,8 @@ export class WatchMode {
   private renderAt = 0
   private renderRev = -1
   private pending: { host: number; slot: number; until: number } | null = null
+  private from = -1
+  private fromUntil = 0
   private readonly pace: TheirPace
 
   constructor(private readonly d: WatchDeps) {
@@ -89,6 +93,7 @@ export class WatchMode {
           this.pace.noteShown(at)
         }
       },
+      heir: (civ) => this.handOver(civ),
     })
     if (typeof window !== 'undefined') {
       for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
@@ -166,8 +171,28 @@ export class WatchMode {
     this.leavingAt = null
     this.renderRev = -1
     this.pending = null
+    this.from = -1
     this.pace.reset()
     this.frameNow(this.d.now())
+  }
+
+  /* Watching passes from a civ that broke apart to one of its heirs: the clock mode and the pick to give back stay, and the camera moves only if it was still framing. */
+  private handOver(child: number): void {
+    if (this.civ < 0 || !this.d.book.civs.has(child)) {
+      return
+    }
+    const at = this.d.now()
+    this.from = this.civ
+    this.fromUntil = at + FROM_MS
+    this.civ = child
+    this.applied = Number.NaN
+    this.endedFor = 0
+    this.leavingAt = null
+    this.renderRev = -1
+    this.pace.reset()
+    if (this.framing) {
+      this.frameNow(at)
+    }
   }
 
   stop(): void {
@@ -222,7 +247,10 @@ export class WatchMode {
       if (!this.d.speed.paused) {
         this.endedFor += dt
       }
-      if (this.endedFor >= END_HOLD_MS) {
+      const heirs = heirIdsOf(this.d.book, this.civ)
+      if (heirs.length > 0 && this.endedFor >= HANDOVER_MS) {
+        this.handOver(heirs[0])
+      } else if (heirs.length === 0 && this.endedFor >= END_HOLD_MS) {
         this.leaveGently(at)
       }
       return
@@ -378,7 +406,7 @@ export class WatchMode {
     }
     this.renderRev = rev
     this.renderAt = at + RENDER_MS
-    const view = stripViewOf({ seed: this.d.seed, book: this.d.book, timeline: this.d.timeline, hueOf: (civ, ended) => this.d.presence.hueOf(civ, ended) }, this.civ, this.d.book.worldYear)
+    const view = stripViewOf({ seed: this.d.seed, book: this.d.book, timeline: this.d.timeline, hueOf: (civ, ended) => this.d.presence.hueOf(civ, ended), patternOf: (civ) => this.d.presence.patternOf(civ), from: at < this.fromUntil ? this.from : -1 }, this.civ, this.d.book.worldYear)
     if (view === null) {
       this.stop()
       return

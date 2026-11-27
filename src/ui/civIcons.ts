@@ -93,9 +93,14 @@ function mix(hex: string, toward: number, t: number): string {
   return `rgb(${ch((n >> 16) & 255)},${ch((n >> 8) & 255)},${ch(n & 255)})`
 }
 
-/* A civ's emblem: a 7 x 8 shield in its hue, dark inside, with a 3 x 4 charge mirrored across the middle, its bits from the world seed and the civ id. */
-export function emblemUrl(seed: number, civ: number, hue: string): string {
-  const key = `e:${seed}:${civ}:${hue}`
+/* A civ's texture inside its emblem (civHues PATTERNS, as its map region is laid): plain, rows, columns or dots in a mid tone of its hue. */
+function textured(pattern: number, x: number, y: number): boolean {
+  return pattern === 1 ? y % 2 === 1 : pattern === 2 ? x % 2 === 1 : pattern === 3 ? x % 2 === 1 && y % 2 === 1 : false
+}
+
+/* A civ's emblem: a 7 x 8 shield in its hue, dark inside (laid in its texture), with a 3 x 4 charge mirrored across the middle, its bits from the world seed and the civ id. */
+export function emblemUrl(seed: number, civ: number, hue: string, pattern = 0): string {
+  const key = `e:${seed}:${civ}:${hue}:${pattern}`
   const held = urls.get(key)
   if (held !== undefined) {
     return held
@@ -111,7 +116,7 @@ export function emblemUrl(seed: number, civ: number, hue: string): string {
         ctx.fillStyle = hue
         ctx.fillRect(x, y, 1, 1)
       } else if ((y < 6 && x > 0 && x < 6) || (y === 6 && x > 1 && x < 5)) {
-        ctx.fillStyle = mix(hue, 0, 0.72)
+        ctx.fillStyle = textured(pattern, x, y) ? mix(hue, 0, 0.38) : mix(hue, 0, 0.72)
         ctx.fillRect(x, y, 1, 1)
       }
     }

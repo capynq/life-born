@@ -2,7 +2,7 @@ import { element, setText } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { guideButton } from './guideButton'
 
-/* The watch strip (LB-124 watch): a band above the dock while a civilisation is watched. Left, its emblem (click: frame them again) and name with its stage now; middle, its stages as segments that fill, with each heard event as a pictogram at its year; right, Stop. A new pictogram slides in with a short glow, one at a time a few hundred ms apart in year order, so a batch heard in one frame still reads as a sequence; reduced motion shows them at once with no glow. Hover or focus gives three or four plain words; a click goes where it happened. */
+/* The watch strip (LB-124 watch): a band above the dock while a civilisation is watched. Left, its emblem (click: frame them again), its name, its stage now and its star count with a tick for the last stars won or lost; middle, its stages as segments that fill, a thin area line of its star count inside the stage it is in, and each rare beat (a stage, a turning point, contact, a breakaway, a pattern, the end) as a pictogram at its place, in two rows so close ones never cover each other; right, Stop. A new pictogram slides in with a short glow, one at a time a few hundred ms apart in year order, so a batch heard in one frame still reads as a sequence; reduced motion shows them at once with no glow. Hover or focus gives three or four plain words; a click goes where it happened. A civ that broke apart shows its heirs' emblems (click: watch that one); after a hand-over the parent's grey emblem sits by the new one for a moment. */
 
 export interface StripSegment {
   stage: number
@@ -28,6 +28,12 @@ export interface StripMark {
   open: boolean
 }
 
+export interface StripHeir {
+  civ: number
+  emblem: string
+  tip: string
+}
+
 export interface StripView {
   civ: number
   name: string
@@ -39,6 +45,10 @@ export interface StripView {
   segments: StripSegment[]
   marks: StripMark[]
   now: number
+  area: { xs: number[]; ys: number[]; low: number; top: number } | null
+  count: { stars: number; delta: number; at: number } | null
+  heirs: StripHeir[]
+  from: { civ: number; emblem: string; tip: string } | null
 }
 
 export interface StripHandlers {
@@ -46,6 +56,7 @@ export interface StripHandlers {
   frame(): void
   jump(mark: StripMark): void
   shown(at: number, mark: StripMark): void
+  heir(civ: number): void
 }
 
 interface MarkNode {
@@ -55,11 +66,20 @@ interface MarkNode {
   mark: StripMark
   sig: string
   left: number
+  lane: number
 }
 
 const REVEAL_MS = 320
 const GLOW_MS = 1400
+const TICK_MS = 1600
 const PERCENT = 100
+/* A rare pictogram's width with a gap, in CSS pixels at ui scale 1: closer than this, the next one takes the second row. */
+const MARK_ROOM_PX = 24
+const AREA_W = 1000
+const AREA_H = 100
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+export const WATCH_STARS_TIP = 'Stars they hold now; the arrow is the last stars won or lost'
 
 export const WATCH_STOP_TIP = 'Stop watching (W)'
 export const WATCH_FRAME_TIP = 'Frame them again'
@@ -73,6 +93,22 @@ export class WatchStrip {
   private readonly track: HTMLDivElement
   private readonly segs: HTMLDivElement
   private readonly nowLine: HTMLDivElement
+  private readonly stars: HTMLSpanElement
+  private readonly tally: HTMLSpanElement
+  private readonly tick: HTMLSpanElement
+  private readonly heirs: HTMLDivElement
+  private readonly from: HTMLSpanElement
+  private readonly area: SVGSVGElement
+  private readonly areaFill: SVGPolygonElement
+  private readonly areaLine: SVGPolylineElement
+  private areaSig = ''
+  private heirSig = ''
+  private fromSig = ''
+  private countAt = -1
+  private tickTimer: ReturnType<typeof setTimeout> | null = null
+  /* The track's width and the ui scale, read on a resize only. */
+  private trackW = 600
+  private scale = 1
   private readonly marks = new Map<number, MarkNode>()
   private readonly queue: StripMark[] = []
   private segSig = ''
@@ -102,14 +138,40 @@ export class WatchStrip {
     this.stageIcon = element('span', 'civ-icon')
     this.stageText = element('span')
     stage.append(this.stageIcon, this.stageText)
-    words.append(this.name, stage)
-    head.append(this.emblem, words)
+    this.stars = element('span', 'watch-stars')
+    this.tick = element('span', 'watch-tick')
+    this.heirs = element('div', 'watch-heirs')
+    this.heirs.hidden = true
+    this.tally = element('span', 'watch-tally')
+    this.tally.tabIndex = 0
+    this.tally.dataset.tip = WATCH_STARS_TIP
+    this.tally.setAttribute('role', 'img')
+    attachElementTip(tips, this.tally)
+    const tally = this.tally
+    tally.append(this.stars, this.tick)
+    words.append(this.name, stage, tally, this.heirs)
+    this.from = element('span', 'watch-from civ-emblem')
+    this.from.hidden = true
+    this.from.tabIndex = 0
+    this.from.setAttribute('role', 'img')
+    attachElementTip(tips, this.from)
+    head.append(this.from, this.emblem, words)
     this.track = element('div', 'watch-track')
     this.track.setAttribute('role', 'list')
     this.track.setAttribute('aria-label', 'What happened to them')
     this.segs = element('div', 'watch-segs')
     this.nowLine = element('div', 'watch-now')
-    this.track.append(this.segs, this.nowLine)
+    this.area = document.createElementNS(SVG_NS, 'svg')
+    this.area.setAttribute('class', 'watch-area')
+    this.area.setAttribute('viewBox', `0 0 ${AREA_W} ${AREA_H}`)
+    this.area.setAttribute('preserveAspectRatio', 'none')
+    this.area.setAttribute('role', 'img')
+    this.area.setAttribute('tabindex', '0')
+    attachElementTip(tips, this.area as unknown as HTMLElement)
+    this.areaFill = document.createElementNS(SVG_NS, 'polygon')
+    this.areaLine = document.createElementNS(SVG_NS, 'polyline')
+    this.area.append(this.areaFill, this.areaLine)
+    this.track.append(this.segs, this.area, this.nowLine)
     const stop = element('button', 'btn watch-stop', 'Stop')
     stop.type = 'button'
     stop.dataset.tip = WATCH_STOP_TIP
@@ -129,6 +191,8 @@ export class WatchStrip {
       this.root.parentElement?.style.removeProperty('--watch-h')
     } else {
       this.root.parentElement?.style.setProperty('--watch-h', `${this.root.offsetHeight}px`)
+      this.trackW = this.track.clientWidth || this.trackW
+      this.scale = Number.parseFloat(getComputedStyle(this.root).getPropertyValue('--ui-scale')) || 1
     }
   }
 
@@ -139,6 +203,7 @@ export class WatchStrip {
     this.root.hidden = true
     this.root.classList.remove('is-leaving')
     this.civ = -1
+    this.countAt = -1
     this.clearMarks()
     this.root.parentElement?.style.removeProperty('--watch-h')
   }
@@ -158,6 +223,7 @@ export class WatchStrip {
     }
     if (view.civ !== this.civ) {
       this.civ = view.civ
+      this.countAt = -1
       this.clearMarks()
       this.revealAt = 0
       for (const m of view.marks) {
@@ -177,7 +243,98 @@ export class WatchStrip {
     this.renderSegments(view.segments)
     this.nowLine.style.left = `${(view.now * PERCENT).toFixed(2)}%`
     this.nowLine.hidden = view.ended
+    this.renderCount(view.count)
+    this.renderArea(view.area)
+    this.renderHeirs(view.heirs, view.from)
     this.renderMarks(view.marks, at)
+    this.lanes()
+  }
+
+  private renderCount(count: StripView['count']): void {
+    this.tally.hidden = count === null
+    if (count === null) {
+      return
+    }
+    setText(this.stars, `${count.stars}★`)
+    this.tally.setAttribute('aria-label', `${WATCH_STARS_TIP}: ${count.stars}`)
+    if (count.at === this.countAt) {
+      return
+    }
+    const first = this.countAt < 0
+    this.countAt = count.at
+    if (first || count.delta === 0) {
+      return
+    }
+    setText(this.tick, count.delta > 0 ? `▲${count.delta}` : `▼${-count.delta}`)
+    this.tick.className = `watch-tick ${count.delta > 0 ? 'is-up' : 'is-down'}`
+    if (this.tickTimer !== null) {
+      clearTimeout(this.tickTimer)
+    }
+    this.tickTimer = setTimeout(() => {
+      this.tick.className = 'watch-tick'
+      this.tickTimer = null
+    }, TICK_MS)
+  }
+
+  private renderArea(area: StripView['area']): void {
+    const sig = area === null ? '' : area.xs.map((x, k) => `${Math.round(x * AREA_W)},${Math.round((1 - area.ys[k]) * AREA_H)}`).join(' ')
+    if (sig === this.areaSig) {
+      return
+    }
+    this.areaSig = sig
+    this.area.style.display = sig === '' ? 'none' : ''
+    if (area !== null) {
+      const tip = area.low === area.top ? `Their stars this stage: ${area.top}` : `Their stars this stage: ${area.low} to ${area.top}`
+      this.area.dataset.tip = tip
+      this.area.setAttribute('aria-label', tip)
+      const x0 = Math.round(area.xs[0] * AREA_W)
+      const x1 = Math.round(area.xs[area.xs.length - 1] * AREA_W)
+      this.areaLine.setAttribute('points', sig)
+      this.areaFill.setAttribute('points', `${x0},${AREA_H} ${sig} ${x1},${AREA_H}`)
+    }
+  }
+
+  private renderHeirs(heirs: readonly StripHeir[], from: StripView['from']): void {
+    const sig = heirs.map((h) => `${h.civ}${h.emblem}${h.tip}`).join('|')
+    if (sig !== this.heirSig) {
+      this.heirSig = sig
+      this.heirs.hidden = heirs.length === 0
+      this.heirs.replaceChildren(
+        ...heirs.map((h) => {
+          const b = element('button', 'watch-heir civ-emblem')
+          b.type = 'button'
+          b.style.backgroundImage = h.emblem === '' ? '' : `url(${h.emblem})`
+          b.dataset.tip = h.tip
+          b.setAttribute('aria-label', h.tip)
+          attachElementTip(this.tips, b)
+          b.addEventListener('click', () => this.h.heir(h.civ))
+          return b
+        }),
+      )
+    }
+    const fromSig = from === null ? '' : `${from.civ}|${from.emblem}`
+    if (fromSig !== this.fromSig) {
+      this.fromSig = fromSig
+      this.from.hidden = from === null
+      this.from.style.backgroundImage = from === null || from.emblem === '' ? '' : `url(${from.emblem})`
+      this.from.dataset.tip = from?.tip ?? ''
+      this.from.setAttribute('aria-label', from?.tip ?? '')
+    }
+  }
+
+  /* Two rows of pictograms: each takes the top row unless the one before it there is closer than MARK_ROOM_PX, then the second row. */
+  private lanes(): void {
+    const room = MARK_ROOM_PX * this.scale
+    const last = [Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY]
+    for (const node of [...this.marks.values()].sort((a, b) => a.left - b.left || a.mark.key - b.mark.key)) {
+      const x = node.left * this.trackW
+      const pick = x - last[0] >= room ? 0 : x - last[1] >= room ? 1 : last[0] <= last[1] ? 0 : 1
+      last[pick] = x
+      if (node.lane !== pick) {
+        node.lane = pick
+        node.button.dataset.lane = String(pick)
+      }
+    }
   }
 
   private renderSegments(segments: readonly StripSegment[]): void {
@@ -255,7 +412,7 @@ export class WatchStrip {
     const count = element('span', 'watch-count')
     button.append(icon, count)
     attachElementTip(this.tips, button)
-    const node: MarkNode = { button, icon, count, mark: m, sig: '', left: -1 }
+    const node: MarkNode = { button, icon, count, mark: m, sig: '', left: -1, lane: -1 }
     button.addEventListener('click', () => this.h.jump(node.mark))
     this.track.append(button)
     this.marks.set(m.key, node)

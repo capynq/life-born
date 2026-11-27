@@ -17,6 +17,7 @@ import type { CardTab } from './cardTabs'
 import type { CivTabView } from './civTab'
 import type { WorldPicture } from './worldFacts'
 import type { HandAction, HandBarView } from './handBar'
+import type { ShareView } from './shareBar'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -159,6 +160,11 @@ export class InfoCard {
     setOptionalLine(this.dom.galaxyCiv, galaxy)
     this.tab = this.dom.frame.place(place, civ)
     this.showMore(this.hasMore)
+  }
+
+  /* The galaxy card's share bar (who holds it), or none. */
+  setShare(view: ShareView | null): void {
+    this.dom.share.render(this.mode === 'galaxy' ? view : null)
   }
 
   /* A jump from the rail or J: the card for that place opens on Civilisation. */

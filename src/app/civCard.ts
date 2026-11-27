@@ -5,6 +5,7 @@ import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
 import type { CivRelation, CivStep, CivTabView, CivTurnRow } from '../ui/civTab'
 import { endLine, TP_TITLE } from '../ui/civText'
 import { formatYears, formatYearsShort } from '../ui/timeScale'
+import type { GalaxyShare } from './civShare'
 import type { CivBook, CivInfo } from './civBook'
 import type { CivChronicle } from './civChronicle'
 import { STAGE_LOOK, STATUS_LOOK, type CivStatus } from './civRoster'
@@ -30,6 +31,8 @@ export interface CivCardDeps {
   statusOf(civ: number, info: CivInfo | undefined): CivStatus
   historyOf(civ: number): { values: readonly number[]; peak: number; rev: number } | null
   hueOf(civ: number, ended: boolean): string
+  /* A civ's texture (civHues PATTERNS) for its emblem; plain when absent. */
+  patternOf?(civ: number): number
   stageIconOf(civ: number, stage: number): CivIcon
 }
 
@@ -248,7 +251,7 @@ function relationsOf(d: CivCardDeps, info: CivInfo): CivRelation[] {
   for (const [civ, word] of words) {
     const ended = !book.civs.has(civ)
     const hue = d.hueOf(civ, ended)
-    out.push({ civ, name: capitalise(civWord(d.seed, civ)), hue, emblem: emblemUrl(d.seed, civ, hue), word: ended ? 'Gone' : word })
+    out.push({ civ, name: capitalise(civWord(d.seed, civ)), hue, emblem: emblemUrl(d.seed, civ, hue, d.patternOf?.(civ)), word: ended ? 'Gone' : word })
   }
   return out.slice(0, MAX_RELATIONS)
 }
@@ -260,7 +263,7 @@ function endedView(d: CivCardDeps, place: CivPlace): CivTabView {
   if (e !== undefined) {
     lines.push(capitalise(endLine(e.cause).toLowerCase()), `They lasted ${formatYears(Math.max(0, e.ended - e.born))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
   }
-  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: emblemUrl(d.seed, place.civ, hue), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
+  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: emblemUrl(d.seed, place.civ, hue, d.patternOf?.(place.civ)), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
 }
 
 export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
@@ -282,7 +285,7 @@ export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
     civ: info.id,
     name: capitalise(civWord(d.seed, info.id)),
     hue,
-    emblem: emblemUrl(d.seed, info.id, hue),
+    emblem: emblemUrl(d.seed, info.id, hue, d.patternOf?.(info.id)),
     ended: false,
     stage: { icon: iconUrl(d.stageIconOf(info.id, info.stage)), text: stage?.text ?? '', tip: ice ? 'Their stage, beneath the ice' : 'Their stage now' },
     badge: status === 'none' || status === 'home' || look.icon === null ? null : { icon: iconUrl(look.icon), text: look.text, tone: look.tone, tip: STATUS_TIP[status] ?? look.text },
@@ -318,25 +321,18 @@ export function civNoteOf(seed: number, book: CivBook, sysId: number, planet: nu
   return held >= 0 && book.civs.has(book.civ[held]) ? `Its star belongs to ${civWord(seed, book.civ[held])}` : undefined
 }
 
-/* A galaxy card's one civ line: how many civilisations hold stars among its members, and the one with the most there. `idAt(index)` is a frame body's id. Null when none does. */
-export function galaxyCivLine(seed: number, book: CivBook, members: ReadonlySet<number>, idAt: (index: number) => number): string | null {
-  const held = new Map<number, number>()
-  for (let r = 0; r < book.count; r++) {
-    const i = book.isMark(r) ? -1 : book.indexOfRow(r)
-    if (i >= 0 && members.has(idAt(i))) {
-      held.set(book.civ[r], (held.get(book.civ[r]) ?? 0) + 1)
-    }
-  }
+/* A galaxy card's one civ line: how many civilisations hold stars among its members (as its share bar shows them), and the one with the most there. Null when none does. */
+export function galaxyCivLine(seed: number, share: GalaxyShare): string | null {
   let largest = -1
   let most = 0
-  for (const [civ, n] of held) {
-    if (n > most || (n === most && civ < largest)) {
-      largest = civ
-      most = n
+  for (const c of share.civs) {
+    if (c.here > most) {
+      largest = c.civ
+      most = c.here
     }
   }
   if (largest < 0) {
     return null
   }
-  return held.size === 1 ? `1 civilisation · ${civWord(seed, largest)}` : `${held.size} civilisations · the largest: ${civWord(seed, largest)}`
+  return share.civs.length === 1 ? `1 civilisation · ${civWord(seed, largest)}` : `${share.civs.length} civilisations · the largest: ${civWord(seed, largest)}`
 }

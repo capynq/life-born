@@ -2,11 +2,12 @@ import { CIV_FLAG } from '../features/civs/frame'
 import { civName } from '../names/civNames'
 import { STAGE } from '../systems/civ/config'
 import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
-import type { StripMark, StripSegment, StripView } from '../ui/watchStrip'
+import type { StripHeir, StripMark, StripSegment, StripView } from '../ui/watchStrip'
 import type { CivBook } from './civBook'
 import { STAGE_LOOK } from './civRoster'
 import type { CivTimeline, TimelineEntry } from './civTimeline'
 import { riseEndOf } from './theirPace'
+import { areaOf, countOf } from './watchStripArea'
 
 /* The watch strip's picture of one civ (LB-124 watch): its ladder of stages as segments that fill as it climbs, and its timeline entries as pictograms at their years inside their stage's segment. Stages behind it keep only their rare beats; the stage it is in shows everything. The stage it is in takes most of the width; the stages behind it stay readable; the stages ahead are thin. Inside the current stage a pictogram sits at its year between the stage's start and now (or the stage's expected end, so the fill grows); an entry known only as a bit (after a reload) is spread evenly in its stage. */
 
@@ -15,6 +16,9 @@ export interface StripDeps {
   book: CivBook
   timeline: CivTimeline
   hueOf(civ: number, ended: boolean): string
+  patternOf?(civ: number): number
+  /* The civ watching handed over from (the parent that shattered), shown for a moment; -1 for none. */
+  from?: number
 }
 
 const LADDER: readonly { stage: number; icon: CivIcon; tip: string }[] = [
@@ -33,11 +37,11 @@ const WEIGHT_PASSED = 1
 const WEIGHT_NOW = 4
 const WEIGHT_AHEAD = 0.45
 const MAX_MARKS = 18
-const MIN_GAP = 0.045
+const MIN_GAP = 0.03
 /* Inside an open-ended stage (among the stars, stayed home) the years of the last few events are a sliver of a stage a billion years long, so its pictograms sit in order, evenly, up to the now line. */
 const RANK_FROM = 0.06
 const FILL_CAP = 0.94
-/* The rare beats (turning points, a stage, contact, a breakaway, a lost world, the end) draw larger than the frequent ones (stars won or lost, probes, patterns). */
+/* The rare beats (turning points, a stage, contact, a breakaway, a lost world, the end) draw larger than the patterns; stars won and lost are a count and an area line, not pictograms (watchStripArea). */
 const RARE: ReadonlySet<string> = new Set(['stage', 'tpOpen', 'tpDecide', 'ask', 'contact', 'split', 'lostWorld', 'ended', 'found'])
 
 function ladderOf(stage: number, parent: number, inwardSeen: boolean): typeof LADDER {
@@ -136,19 +140,50 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
   spread(marks)
   const nowSeg = segments.findIndex((s) => s.state === 'now')
   const now = nowSeg < 0 ? 1 : offsets[nowSeg] + segments[nowSeg].fill * segments[nowSeg].weight / total
+  const samples = d.timeline.starsOf(civ)
+  const inCurrent = new Set(shown.filter((e) => segIndexOf(ladder, e) === current).map((e) => e.seq))
+  const area = current < 0 ? null : areaOf(samples, ladder[current].stage, {
+    left: offsets[current],
+    right: offsets[current] + segments[current].weight / total,
+    from: spans[current].from,
+    to: spans[current].to,
+    now: ended ? offsets[current] + segments[current].weight / total : now,
+    anchors: openEnded ? marks.filter((m) => inCurrent.has(m.key)).map((m) => ({ seq: m.key, left: m.left })) : null,
+  })
   const look = ended ? { text: 'Ended', icon: 'ended' as CivIcon } : (STAGE_LOOK[stage] ?? { text: '', icon: 'rising' as CivIcon })
   return {
     civ,
     name: civName(d.seed, civ),
     hue,
-    emblem: emblemUrl(d.seed, civ, hue),
+    emblem: emblemUrl(d.seed, civ, hue, d.patternOf?.(civ)),
     ended,
     stageIcon: iconUrl(look.icon, ended),
     stageText: look.text,
     segments,
     marks,
     now,
+    area,
+    count: ended ? null : countOf(samples),
+    heirs: ended ? heirsOf(d, civ) : [],
+    from: d.from === undefined || d.from < 0 ? null : { civ: d.from, emblem: emblemUrl(d.seed, d.from, d.hueOf(d.from, true)), tip: `Was watching the ${civName(d.seed, d.from)}, who broke apart` },
   }
+}
+
+/* A civ that shattered: its breakaways founded as it ended (born in its last year or after), biggest first. */
+export function heirIdsOf(book: CivBook, civ: number): number[] {
+  const end = book.epitaphs.get(civ)?.ended
+  if (end === undefined) {
+    return []
+  }
+  return [...book.civs.values()].filter((info) => info.parent === civ && info.born >= end - 1).sort((a, b) => b.lights - a.lights || a.id - b.id).map((info) => info.id)
+}
+
+function heirsOf(d: StripDeps, civ: number): StripHeir[] {
+  return heirIdsOf(d.book, civ).map((id) => {
+    const hue = d.hueOf(id, false)
+    const stars = Math.max(1, d.book.civs.get(id)?.lights ?? 0)
+    return { civ: id, emblem: emblemUrl(d.seed, id, hue, d.patternOf?.(id)), tip: `Watch the ${civName(d.seed, id)} (${stars} ${stars === 1 ? 'star' : 'stars'})` }
+  })
 }
 
 function lastStage(stages: ReadonlyMap<number, number>): number {

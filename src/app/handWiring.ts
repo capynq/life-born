@@ -12,7 +12,6 @@ import { isPlanetLifeSlot } from '../systems/moons'
 import { specFor } from '../systems/specMemo'
 import type { StarLight, SystemSpec } from '../systems/types'
 import { pinnedFirsts } from '../ui/calendar'
-import { emblemUrl } from '../ui/civIcons'
 import type { FeedEntry, FocusTarget } from '../ui/feedTypes'
 import type { HandAction, HandBarView } from '../ui/handBar'
 import { say } from '../ui/messages'
@@ -40,7 +39,7 @@ export interface HandWiringDeps {
   life: { readonly aliveRows: readonly LifeRow[]; rowOf(hostId: number, slot: number): LifeRow | undefined }
   civs: Pick<CivBook, 'civs'>
   lookup: { hostLightOf(frame: FrameData, index: number): StarLight; hostSpecOf(sysId: number): SystemSpec; systemIdOfBody(bodyId: number): number }
-  hueOf(civ: number): string
+  emblemOf(civ: number): string
   planetName(hostId: number, slot: number): string
   toasts: Pick<ToastSink, 'push'>
   paused(): boolean
@@ -182,7 +181,7 @@ export class HandWiring {
     const c = this.control
     const bar = barViewOf({ budget: c.budget, stage: c.stage, open: c.open, paused: this.d.paused(), verdictOf: (key) => c.verdictOf(key) }, facts, {
       civTitle: (civ) => civTitle(this.d.seed, civ),
-      civEmblem: (civ) => emblemUrl(this.d.seed, civ, this.d.hueOf(civ)),
+      civEmblem: (civ) => this.d.emblemOf(civ),
       seatName: (sysId, seatSlot) => this.d.lookup.hostSpecOf(sysId).planets.find((p) => p.index === seatSlot)?.name ?? 'another world',
     })
     return { bar, mark: chips.length === 0 ? null : chips.map((chip) => chip.tip).join('. ') }

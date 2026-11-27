@@ -1,4 +1,4 @@
-import type { CivScene } from './territory'
+import type { CivScene } from './territoryScene'
 
 /* Territory's memory between ticks (LB-124). Settling the regions is the layer's main cost, and from one tick to the next the stamps barely move: the log keeps every pixel the last settle wrote, and while each stamp stays within half a cell (at least MOVE_PX) of where it was settled, finer than the settle resolves, with the same group, team and inks and its alpha within ALPHA_STEP, the next tick replays the log instead of settling again. While the camera holds still a settle also stands for `scene.stale` seconds though lights came or went, so a busy clock settles a few times a second, not every frame. */
 
@@ -6,7 +6,7 @@ const MOVE_PX = 0.5
 const ALPHA_STEP = 1 / 32
 const ZOOM_STEP = 0.002
 
-/* Pixel writes: index, then two inks. The fill log's second ink is a flag (1: write only over a background pixel); the edge log's two inks are the fronts' two flash phases. */
+/* Pixel writes: index, then two inks. The fill log's second ink is a flag (1: write only over a background pixel); the edge log writes its first ink. */
 export class PaintLog {
   index = new Int32Array(4096)
   a = new Uint8Array(4096)
@@ -46,11 +46,10 @@ export class PaintLog {
     }
   }
 
-  replayEdge(pixels: Uint8Array, flash: number): void {
-    const { index, a, b, n } = this
-    const inks = flash === 1 ? b : a
+  replayEdge(pixels: Uint8Array): void {
+    const { index, a, n } = this
     for (let t = 0; t < n; t++) {
-      pixels[index[t]] = inks[t]
+      pixels[index[t]] = a[t]
     }
   }
 }
@@ -132,10 +131,10 @@ export class StampSnapshot {
 }
 
 function settingOf(scene: CivScene, width: number, height: number): string {
-  return `${width}x${height}|${scene.density}|${scene.sharedDensity}|${scene.stripes ? 1 : 0}|${scene.quiet ? 1 : 0}|${scene.view ? 1 : 0}|${scene.fronts ? 1 : 0}`
+  return `${width}x${height}|${scene.density}|${scene.sharedDensity}|${scene.stripes ? 1 : 0}|${scene.quiet ? 1 : 0}|${scene.view ? 1 : 0}|${scene.fronts ? 1 : 0}|${scene.borders.size}`
 }
 
 function inksOf(scene: CivScene, k: number): number {
   const s = scene.stamps
-  return s.fill[k] | (s.wash[k] << 8) | (s.edge[k] << 16) | (s.ended[k] << 24)
+  return s.fill[k] | (s.wash[k] << 8) | (s.edge[k] << 16) | ((s.ended[k] | (s.pattern[k] << 1)) << 24)
 }

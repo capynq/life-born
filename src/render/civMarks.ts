@@ -11,7 +11,7 @@ export const DOT = 4
 export const LINE = 7
 export const CROWN = 3
 export const SHIP = 5
-export const PIP = 4
+export const PIP = 5
 
 export function dithered(fb: Framebuffer, x: number, y: number, ink: number, alpha: number): void {
   const ix = Math.round(x)
@@ -124,7 +124,14 @@ export function ship(fb: Framebuffer, x: number, y: number, tx: number, ty: numb
   dithered(fb, x, y, MAP_INK.ship, alpha)
 }
 
-/* A settled star's pip: a 3 x 3 square in its civ's ink inside a dark cross-shaped rim, so it reads over a bright core. All rims go down before any square, so close pips never hide each other's colour. */
+/* A settled star's pip in its civ's ink inside a dark rim, so it reads over a bright core; its shape is its civ's texture (civHues PATTERNS): a square, a plus, a hollow square or an X, so two civs of one hue differ star by star. All rims go down before any pip, so close pips never hide each other's colour. */
+const PIP_SHAPES: readonly (readonly number[])[] = [
+  [-1, -1, 0, -1, 1, -1, -1, 0, 0, 0, 1, 0, -1, 1, 0, 1, 1, 1],
+  [0, -2, 0, -1, -2, 0, -1, 0, 0, 0, 1, 0, 2, 0, 0, 1, 0, 2],
+  [-1, -1, 0, -1, 1, -1, -1, 0, 1, 0, -1, 1, 0, 1, 1, 1],
+  [-1, -1, 1, -1, 0, 0, -1, 1, 1, 1],
+]
+
 function pips(fb: Framebuffer, list: readonly number[]): void {
   for (let o = 0; o < list.length; o += PIP) {
     const x = Math.round(list[o])
@@ -136,20 +143,22 @@ function pips(fb: Framebuffer, list: readonly number[]): void {
       dithered(fb, x - 2, y + k, C.void, alpha)
       dithered(fb, x + 2, y + k, C.void, alpha)
     }
+    if (list[o + 4] === 2) {
+      dithered(fb, x, y, C.void, alpha)
+    }
   }
   for (let o = 0; o < list.length; o += PIP) {
     const x = Math.round(list[o])
     const y = Math.round(list[o + 1])
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        dithered(fb, x + dx, y + dy, list[o + 2], list[o + 3])
-      }
+    const shape = PIP_SHAPES[list[o + 4]] ?? PIP_SHAPES[0]
+    for (let k = 0; k < shape.length; k += 2) {
+      dithered(fb, x + shape[k], y + shape[k + 1], list[o + 2], list[o + 3])
     }
   }
 }
 
 export interface CivMarks {
-  /* x, y, ink, alpha: one per settled star in view */
+  /* x, y, ink, alpha, pattern: one per settled star in view */
   pips: number[]
   /* x, y, r, ink, alpha */
   rings: number[]

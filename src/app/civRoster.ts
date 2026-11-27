@@ -6,6 +6,7 @@ import { endLine } from '../ui/civText'
 import type { CivIcon } from '../ui/civIcons'
 import { capitalise } from '../ui/sentence'
 import type { CivBook, CivInfo } from './civBook'
+import { railStars } from './civShare'
 
 /* The roster of civilisations (LB-124 roster B), page side: one row per civ, biggest first, ended ones after; a short history of each civ's star count; a status per row; and the news line. Everything comes from diffing the civ rows between reads (a new id, a stage, the contact and brink bits of the turning-point mask, the pattern, an id gone to the epitaphs) and from the civ events the page already gets (who a contact met, a pattern or brink that started and ended inside one frame). A status or a piece of news holds for a few wall seconds, since at the cosmic clock a war or a brink lasts less than a frame. The first read after load only primes. */
 
@@ -179,7 +180,7 @@ export class CivRoster {
       const t = this.track(info.id, info)
       t.peak = Math.max(t.peak, info.peak, info.lights)
       if (!known) {
-        t.history.push(Math.max(1, info.lights))
+        t.history.push(railStars(info.lights))
         this.version++
         if (!this.primed) {
           continue
@@ -336,7 +337,7 @@ export class CivRoster {
     const out: RosterRow[] = []
     for (const info of book.civs.values()) {
       const t = this.track(info.id, info)
-      out.push({ civ: info.id, name: civName(this.seed, info.id), stage: info.stage, stars: Math.max(1, info.lights), peak: Math.max(t.peak, info.lights), status: this.statusOf(info.id, info, at), ended: false, history: t.history, rev: t.rev })
+      out.push({ civ: info.id, name: civName(this.seed, info.id), stage: info.stage, stars: railStars(info.lights), peak: Math.max(t.peak, info.lights), status: this.statusOf(info.id, info, at), ended: false, history: t.history, rev: t.rev })
     }
     out.sort((a, b) => b.stars - a.stars || a.civ - b.civ)
     const ended = [...this.tracks.entries()].filter(([, t]) => t.ended).sort((a, b) => b[1].endedAt - a[1].endedAt)

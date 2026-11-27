@@ -9,6 +9,7 @@ import { HueBook, hueDistance } from '../src/render/civHues'
 import { Framebuffer } from '../src/render/framebuffer'
 import { PALETTE_ABGR, PALETTE_RGB, PALETTE_SIZE } from '../src/render/palette'
 import { Territory, emptyScene, growStamps, INNER_SHARE, type CivScene } from '../src/render/territory'
+import { pairOf } from '../src/render/territoryScene'
 import { placeBanners, type BannerItem } from '../src/ui/civBanners'
 import { civLine, civTipText } from '../src/ui/hud'
 import { LIGHT_FLAG, STAGE, TP } from '../src/systems/civ/config'
@@ -253,19 +254,35 @@ describe('territory', () => {
     expect(between(far)).toBe(0)
   })
 
-  test('two civs that each hold their side flash a front where they meet; a breakaway and its parent meet on a border instead', () => {
+  test('a border line is drawn only between two civs that chose a border, steady and pale; neighbours with no such relation, and a breakaway and its parent, meet on their plain edges', () => {
     const cluster = (cx: number, civ: number, hue: number, team?: number): StampSpec[] =>
       [-6, -3, 0, 3, 6].flatMap((dy) => [-3, 0, 3].map((dx) => ({ x: cx + dx, y: 15 + dy, civ, hue, r: 9, team })))
+    const plain = new Framebuffer(50, 30)
+    new Territory().draw(plain, sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4)]))
+    expect(inksAt(plain, MAP_INK.hatch).length).toBe(0)
+    expect(inksAt(plain, MAP_INK.front).length).toBe(0)
+    expect(inksAt(plain, edgeInk(0)).some(([x]) => x > 20 && x < 30)).toBe(true)
+    const bordered = sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4)])
+    bordered.borders = new Set([pairOf(2, 1)])
     const fb = new Framebuffer(50, 30)
-    const scene = sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4)])
-    scene.flash = 1
-    new Territory().draw(fb, scene)
-    expect(inksAt(fb, MAP_INK.front).length).toBeGreaterThan(4)
-    expect(inksAt(fb, MAP_INK.hatch).length).toBeGreaterThan(2)
+    new Territory().draw(fb, bordered)
+    const line = inksAt(fb, MAP_INK.hatch)
+    expect(line.length).toBeGreaterThan(4)
+    expect(line.every(([x]) => x > 18 && x < 32)).toBe(true)
+    expect(inksAt(fb, MAP_INK.front).length).toBe(0)
+    const later = new Framebuffer(50, 30)
+    new Territory().draw(later, { ...bordered, at: 7.3 })
+    expect([...later.pixels]).toEqual([...fb.pixels])
+    const other = sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4)])
+    other.borders = new Set([pairOf(1, 3)])
+    const none = new Framebuffer(50, 30)
+    new Territory().draw(none, other)
+    expect(inksAt(none, MAP_INK.hatch).length).toBe(0)
+    const kin = sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4, 1)])
+    kin.borders = new Set([pairOf(1, 2)])
     const team = new Framebuffer(50, 30)
-    new Territory().draw(team, sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4, 1)]))
-    expect(inksAt(team, MAP_INK.front).length).toBe(0)
-    expect(inksAt(team, edgeInk(0)).some(([x]) => x > 20 && x < 30)).toBe(true)
+    new Territory().draw(team, kin)
+    expect(inksAt(team, MAP_INK.hatch).length).toBe(0)
   })
 
   test('where civs mix with no clear lead the ground is shared: stripes of both civs at galaxy zoom, grey under the pips closer in; a civ\'s clear lead stays its own', () => {
@@ -366,15 +383,14 @@ describe('territory', () => {
     }
     const kept = new Territory()
     const a = sceneWith(stamps)
-    a.flash = 1
+    a.borders = new Set([pairOf(1, 2)])
     kept.draw(new Framebuffer(50, 30), a)
     const again = new Framebuffer(50, 30)
     const nudged = sceneWith(stamps.map((p) => ({ ...p, x: p.x + 0.3 })))
-    nudged.flash = 1
+    nudged.borders = a.borders
     kept.draw(again, nudged)
     expect([...again.pixels]).toEqual([...fresh(a)])
     const moved = sceneWith(stamps.map((p) => ({ ...p, x: p.x + 3 })))
-    moved.flash = 0
     const after = new Framebuffer(50, 30)
     kept.draw(after, moved)
     expect([...after.pixels]).toEqual([...fresh(moved)])

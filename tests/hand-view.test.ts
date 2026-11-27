@@ -67,7 +67,7 @@ function wiring(seed: number, frame: FrameData, over: Partial<HandWiringDeps> = 
     life: { aliveRows: [], rowOf: () => undefined },
     civs: { civs: new Map() },
     lookup: { hostLightOf: lookup.hostLightOf, hostSpecOf: (sysId) => systemOfStar(seed, sysId), systemIdOfBody: (id) => id },
-    hueOf: () => '#fff',
+    emblemOf: () => '',
     planetName: () => 'World',
     toasts: { push: () => {} },
     paused: () => false,

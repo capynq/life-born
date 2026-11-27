@@ -11,7 +11,9 @@ import type { KeyValueStorage } from '../ui/onboarding'
 import type { ToastSink } from '../ui/toastPolicy'
 import type { FrameData } from '../worker/protocol'
 import type { CivTabView } from '../ui/civTab'
+import type { ShareView } from '../ui/shareBar'
 import { civNoteOf, civPlaceOf, civTabView, galaxyCivLine } from './civCard'
+import { galaxyShares } from './civShare'
 import { CivChronicle } from './civChronicle'
 import { CivFirsts, type UnitedGalaxy } from './civFirsts'
 import { CivLayer } from './civLayer'
@@ -75,6 +77,7 @@ export class CivPage {
 
   constructor(private readonly d: CivPageDeps) {
     const book = this.layer.book
+    this.layer.map.borders = this.chronicle.borders
     this.timeline = new CivTimeline(d.seed)
     this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
     this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
@@ -115,6 +118,7 @@ export class CivPage {
     const d = this.d
     const mode = new WatchMode({ ...w, seed: d.seed, ui: d.ui, book: this.layer.book, timeline: this.timeline, client: d.client, presence: this.presence, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), held: () => this.held })
     this.watching = mode
+    this.presence.setTips(w.tips)
     w.controls.onTheirPace(() => mode.backToTheirPace())
     w.lifeWatch.setMindsAction((host, slot, where) => mode.watchWorld(host, slot, where))
   }
@@ -236,6 +240,7 @@ export class CivPage {
               statusOf: (civ, info) => roster.statusOf(civ, info, at / 1000),
               historyOf: (civ) => roster.historyOf(civ),
               hueOf: (civ, ended) => this.presence.hueOf(civ, ended),
+              patternOf: (civ) => this.presence.patternOf(civ),
               stageIconOf: (civ, stage) => this.presence.stageIcon(civ, stage),
             },
             place,
@@ -253,8 +258,13 @@ export class CivPage {
   }
 
   /* The galaxy card's civ line for a galaxy's member ids, or null. */
-  galaxyLine(frame: FrameData, members: ReadonlySet<number>): string | null {
-    return galaxyCivLine(this.d.seed, this.layer.book, members, (i) => (i < frame.count ? frame.id[i] : -1))
+  galaxyLine(members: ReadonlySet<number>): string | null {
+    return galaxyCivLine(this.d.seed, galaxyShares(this.layer.book, members, 0))
+  }
+
+  /* The galaxy card's share bar for a galaxy's members and star count, or null. */
+  galaxyShare(members: ReadonlySet<number>, stars: number): ShareView | null {
+    return this.presence.shareOf(members, stars)
   }
 
   /* The civ on a saved world for its Codex row: "the Kelani · among the stars". */

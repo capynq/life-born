@@ -12,6 +12,7 @@ import { attachElementTip, type TipLayer } from './tooltip'
 import type { InfoCardHandlers } from './infoCard'
 import { CardFrame } from './cardFrame'
 import type { CardTab } from './cardTabs'
+import { ShareBar } from './shareBar'
 
 export const RENAME_TIP = 'Click to rename'
 export const ABSORBED_NAME_TIP = 'This star is gone, so its name stays as it was'
@@ -96,12 +97,14 @@ export interface CardDom {
   portrait: PlanetPortrait
   strip: PlanetStrip
   frame: CardFrame
+  share: ShareBar
 }
 
 export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRename: () => void, readBackTarget: () => 'star' | 'planet', onTab: (tab: CardTab) => void): CardDom {
   const dom = {} as CardDom
   dom.root = element('div', 'panel card')
   dom.frame = new CardFrame(tips, { pickCiv: (civ) => handlers.onPickCiv(civ), pickAsk: (key) => handlers.onPickAsk(key), watch: handlers.onWatchCiv === undefined ? undefined : (civ) => handlers.onWatchCiv?.(civ) }, onTab, (action) => handlers.onHand?.(action))
+  dom.share = new ShareBar('share-card', tips, (civ) => handlers.onPickCiv(civ))
   dom.portrait = new PlanetPortrait()
   dom.portrait.canvas.hidden = true
   dom.portrait.canvas.dataset.tip = PORTRAIT_TIP
@@ -274,6 +277,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.portrait.note.node,
     dom.starPortrait.canvas,
     dom.frame.world.root,
+    dom.share.root,
     dom.kind,
     dom.stage,
     dom.life,

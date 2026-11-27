@@ -23,11 +23,11 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'rail.news': ['The newest big moment of any people.', 'Click it to go there.'],
 
   'map.view': ['View (or V) dims the stars and gas', 'so every civilisation stands out.'],
-  'map.land': ['Solid colour is land one people holds.', 'Each people has its own colour.'],
+  'map.land': ['Solid colour is land one people holds.', 'Two of one colour differ in texture.'],
   'map.shared': ['Grey stripes are shared ground.', 'Stars drift, so in time peoples mix.'],
   'map.banner': ['A banner names a people and its stars.', 'The crown sits on its capital.'],
   'map.edge': ['A banner at the screen edge points', 'to a people out of view.'],
-  'map.pips': ['Closer in, a dot in a people’s colour', 'sits on each star they hold.'],
+  'map.pips': ['Closer in, a dot in a people’s colour', 'sits on each star; twins differ in shape.'],
 
   'world.globe': ['The world itself, as it looks now.', 'Click it to frame it in view (Enter).'],
   'world.pictures': ['Its orbit, green where water stays liquid;', 'warmth, then water, air, ice if it has them.'],
@@ -58,9 +58,9 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'hole.lines': ['What kind it is, where it sits,', 'and what it has swallowed.'],
   'hole.actions': ['Follow (F) keeps it in view.', 'More shows its numbers.'],
 
-  'watch.head': ['Who you are watching, and their stage now.', 'Click the emblem to fly to them.'],
+  'watch.head': ['Who you watch, their stage and their stars.', 'Click the emblem to fly to them.'],
   'watch.segs': ['Their stages in order, oldest on the left.', 'A longer block is a longer stage.'],
-  'watch.marks': ['What happened to them, at its time.', 'Click one to fly to where it happened.'],
+  'watch.marks': ['Their big moments; the line is their stars.', 'Click one to fly to where it happened.'],
   'watch.now': ['The bright line is now.', 'The strip grows as time runs.'],
   'watch.stop': ['Stop ends watching (or W, or Esc)', 'and gives you back your own clock.'],
 

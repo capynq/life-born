@@ -3532,6 +3532,67 @@
   white-space: nowrap;
 }
 
+.watch-tally {
+  display: flex;
+  align-items: baseline;
+  gap: calc(4px * var(--ui-scale));
+}
+
+.watch-stars {
+  color: var(--ink-strong);
+  white-space: nowrap;
+}
+
+.watch-tally[hidden],
+.watch-heirs[hidden],
+.watch-from[hidden] {
+  display: none;
+}
+
+.watch-tick {
+  min-height: 0;
+  font-size: calc(11px * var(--ui-scale));
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+.watch-tick.is-up {
+  color: #8fe39a;
+  opacity: 1;
+}
+
+.watch-tick.is-down {
+  color: #ff9f8f;
+  opacity: 1;
+}
+
+.watch-heirs {
+  display: flex;
+  gap: calc(4px * var(--ui-scale));
+}
+
+.watch-heir {
+  width: calc(21px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.watch-heir:focus-visible,
+.watch-from:focus-visible,
+.watch-tally:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.watch-from {
+  width: calc(21px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  opacity: 0.7;
+}
+
 .watch-stage .civ-icon {
   width: calc(14px * var(--ui-scale));
   height: calc(14px * var(--ui-scale));
@@ -3540,13 +3601,14 @@
 .watch-track {
   position: relative;
   isolation: isolate;
-  height: calc(46px * var(--ui-scale));
+  height: calc(64px * var(--ui-scale));
   min-width: 0;
 }
 
-.watch-segs {
+.watch-segs,
+.watch-area {
   position: absolute;
-  inset: calc(22px * var(--ui-scale)) 0 0 0;
+  inset: calc(42px * var(--ui-scale)) 0 0 0;
   display: flex;
   gap: 2px;
 }
@@ -3584,9 +3646,32 @@
   transform: translateY(-50%);
 }
 
+.watch-area {
+  width: 100%;
+  height: calc(22px * var(--ui-scale));
+  pointer-events: none;
+}
+
+.watch-area:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.watch-area polygon {
+  fill: rgba(230, 243, 247, 0.22);
+  pointer-events: auto;
+}
+
+.watch-area polyline {
+  fill: none;
+  stroke: var(--ink-strong);
+  stroke-opacity: 0.8;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
 .watch-now {
   position: absolute;
-  top: calc(18px * var(--ui-scale));
+  top: calc(38px * var(--ui-scale));
   bottom: 0;
   width: 2px;
   margin-left: -1px;
@@ -3612,6 +3697,10 @@
   height: 100%;
 }
 
+.watch-mark[data-lane='1'] {
+  top: calc(20px * var(--ui-scale));
+}
+
 .watch-mark.is-rare {
   top: calc(-3px * var(--ui-scale));
   width: calc(22px * var(--ui-scale));
@@ -3619,6 +3708,10 @@
   margin-left: calc(-11px * var(--ui-scale));
   border-color: var(--civ-hue);
   z-index: 1;
+}
+
+.watch-mark.is-rare[data-lane='1'] {
+  top: calc(17px * var(--ui-scale));
 }
 
 .watch-mark.is-past {
@@ -4177,4 +4270,94 @@
 .hand-pics [tabindex]:focus-visible,
 .card-hand-mark:focus-visible {
   outline: 1px solid var(--accent);
+}
+
+/* LB-124 share bar: who holds a galaxy, on the galaxy card and as a strip under a galaxy's label in the civilisations view. One segment per civilisation in its hue, laid in its texture (share-pat-1 rows, -2 columns, -3 dots, as on the map); the dim rest is the stars nobody holds. */
+.share-bar {
+  display: flex;
+  gap: 1px;
+  box-sizing: border-box;
+  height: 16px;
+  padding: 1px;
+  background: rgba(5, 6, 11, 0.85);
+  border: 1px solid #2a3350;
+}
+
+.share-bar[hidden] {
+  display: none;
+}
+
+.share-card {
+  margin: 2px 0 6px;
+}
+
+.share-map {
+  position: absolute;
+  z-index: var(--z-canvas);
+  width: 132px;
+  height: 14px;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.share-seg,
+.share-rest {
+  flex: 0 1 0;
+  min-width: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  transition: flex-grow 0.6s ease;
+}
+
+.share-seg {
+  --civ-hue: #9fe0e6;
+  background-color: var(--civ-hue);
+  cursor: pointer;
+}
+
+.share-rest {
+  min-width: 0;
+  background: rgba(118, 129, 158, 0.18);
+}
+
+.share-rest[hidden] {
+  display: none;
+}
+
+.share-pat-1 {
+  background-image: repeating-linear-gradient(0deg, rgba(5, 6, 11, 0.5) 0 2px, transparent 2px 4px);
+}
+
+.share-pat-2 {
+  background-image: repeating-linear-gradient(90deg, rgba(5, 6, 11, 0.5) 0 2px, transparent 2px 4px);
+}
+
+.share-pat-3 {
+  background-image: radial-gradient(rgba(5, 6, 11, 0.6) 1px, transparent 1.5px);
+  background-size: 4px 4px;
+}
+
+.share-emblem {
+  width: 11px;
+  height: 12px;
+}
+
+.share-emblem[hidden] {
+  display: none;
+}
+
+.share-seg:hover,
+.share-seg:focus-visible,
+.share-rest:focus-visible {
+  outline: 2px solid var(--ink-strong);
+  outline-offset: -2px;
+}
+
+#ui.reduce-motion .share-seg,
+#ui.reduce-motion .share-rest {
+  transition: none;
 }

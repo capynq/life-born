@@ -43,6 +43,7 @@ import { morphBook } from '../../render/morphBook'
 import { worldLookOf } from '../../render/morphSlot'
 import { shownLookOf } from '../../surface/morph'
 import type { HandWiring } from '../handWiring'
+import type { ShareView } from '../../ui/shareBar'
 
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
@@ -81,7 +82,7 @@ export interface CardPhaseDeps {
   closeUp: CloseUp
   fateEnd: Pick<FateEndLatch, 'ended'>
   ended: Pick<EndedStar, 'offer'>
-  civPage: Pick<CivPage, 'cardFor' | 'galaxyLine'>
+  civPage: Pick<CivPage, 'cardFor' | 'galaxyLine' | 'galaxyShare'>
   speed: Pick<SpeedControl, 'paused'>
   hand: Pick<HandWiring, 'cardOf'>
 }
@@ -109,6 +110,7 @@ export class CardPhase {
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
     let civ: CivCardFacts | null = null
     let galaxyCiv: string | null = null
+    let galaxyShare: ShareView | null = null
     let place: CardPlace | null = null
     let handSlot: number | null = null
     card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
@@ -261,7 +263,8 @@ export class CardPhase {
         galaxyLines.habitable += lifeOnSuffix(tally.worlds)
         galaxyLines.ice = lifeIceLine(tally.ice) || undefined
         galaxyLines.minds = lifeMindsLine(tally.minds) || undefined
-        galaxyCiv = this.d.civPage.galaxyLine(frame, trackedGalaxy.members)
+        galaxyCiv = this.d.civPage.galaxyLine(trackedGalaxy.members)
+        galaxyShare = this.d.civPage.galaxyShare(trackedGalaxy.members, galaxyNow.stars)
         c.focusFact = galaxyFact(galaxyLines)
         card.setKind('galaxy')
         card.setBookmarked(false)
@@ -277,5 +280,6 @@ export class CardPhase {
     }
     card.setHand(this.d.hand.cardOf(frame, index, handSlot))
     card.setPlace(place, civ?.view ?? null, civ?.note, galaxyCiv ?? undefined)
+    card.setShare(galaxyShare)
   }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { CivBook } from '../src/app/civBook'
+import { galaxyShares } from '../src/app/civShare'
 import { civNoteOf, civPlaceOf, civTabView, galaxyCivLine, SAVE_TO_WATCH, type CivCardDeps } from '../src/app/civCard'
 import { CivChronicle } from '../src/app/civChronicle'
 import { CivFirsts } from '../src/app/civFirsts'
@@ -337,18 +338,33 @@ describe('civ card facts', () => {
     expect(view.turns.map((t) => t.text)).toEqual(['Among the stars', 'Boom began', 'The leap', 'The filter'])
   })
 
-  test('a turning point heard this session carries its year and answer; a contact names the civ met', () => {
+  test('a turning point heard this session carries its year and answer; a contact names the civ whose meeting opened it, a year before it opened', () => {
     const book = new CivBook()
-    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, slot: 2, tpMask: (1 << TP.leap) | (1 << TP.contact), stageYear: 1e9 }), civRow({ id: 2, host: 11, slot: 1 })] }))
+    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, slot: 2, tpMask: (1 << TP.leap) | (1 << TP.contact), stageYear: 1e9 }), civRow({ id: 2, host: 11, slot: 1 }), civRow({ id: 3, host: 12, slot: 1 })] }))
     const chronicle = new CivChronicle()
     chronicle.noteEvent({ type: 'civTurn', civ: 1, year: 1.1e9, tp: TP.leap, option: OPTION.go } as SimEvent)
     chronicle.noteEvent({ type: 'civContact', civ: 1, year: 1.2e9, other: 2 } as SimEvent)
+    chronicle.noteEvent({ type: 'civTurn', civ: 1, year: 1.2e9 + 1, tp: TP.contact, option: -1 } as SimEvent)
+    chronicle.noteEvent({ type: 'civContact', civ: 1, year: 1.25e9, other: 3 } as SimEvent)
     chronicle.noteEvent({ type: 'civTurn', civ: 1, year: 1.3e9, tp: TP.contact, option: OPTION.trade } as SimEvent)
     const view = civTabView(deps(book, chronicle), civPlaceOf(book, 10, 10, 2)!)
     expect(view.turns[0].text).toBe(`Contact: trade with the ${civName(SEED, 2)}`)
     expect(view.turns[0].when).toBe('1.3 Gyr')
     expect(view.turns[1].text).toBe('The leap: went to the stars')
-    expect(view.relations.map((r) => [r.civ, r.word])).toEqual([[2, 'Trade']])
+    expect(view.relations.map((r) => [r.civ, r.word])).toEqual([[2, 'Trade'], [3, 'Met']])
+    expect(chronicle.borders.size).toBe(0)
+  })
+
+  test('a border is known only from a heard contact turning point answered with a border, for the civ that opened it', () => {
+    const chronicle = new CivChronicle()
+    chronicle.noteEvent({ type: 'civContact', civ: 4, year: 2e9, other: 5 } as SimEvent)
+    chronicle.noteEvent({ type: 'civTurn', civ: 4, year: 2e9 + 1, tp: TP.contact, option: -1 } as SimEvent)
+    chronicle.noteEvent({ type: 'civContact', civ: 4, year: 2.1e9, other: 6 } as SimEvent)
+    chronicle.noteEvent({ type: 'civTurn', civ: 4, year: 2.2e9, tp: TP.contact, option: OPTION.border } as SimEvent)
+    expect(chronicle.bordered(5, 4)).toBe(true)
+    expect(chronicle.bordered(4, 6)).toBe(false)
+    chronicle.noteEvent({ type: 'civTurn', civ: 7, year: 2.3e9, tp: TP.contact, option: OPTION.border } as SimEvent)
+    expect(chronicle.borders.size).toBe(1)
   })
 
   test('a settled star and a colony name their civ; an ended civ leaves its epitaph on its home star', () => {
@@ -380,10 +396,10 @@ describe('civ card facts', () => {
     const stars = [{ id: 10, sys: 10 }, { id: 11, sys: 11 }, { id: 12, sys: 12 }]
     const frame = frameOf({ stars, rows: [civRow({ id: 1, host: 10, lights: 2 }), civRow({ id: 2, host: 12, lights: 1 })], lights: [[10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1], [11, 11, 1, 0.5, 10, 0, 0, -1, -1, -1, -1, -1], [12, 12, 2, 1, 12, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]] })
     book.read(frame)
-    const idAt = (i: number): number => frame.id[i]
-    expect(galaxyCivLine(SEED, book, new Set([10, 11, 12]), idAt)).toBe(`2 civilisations · the largest: the ${civName(SEED, 1)}`)
-    expect(galaxyCivLine(SEED, book, new Set([12]), idAt)).toBe(`1 civilisation · the ${civName(SEED, 2)}`)
-    expect(galaxyCivLine(SEED, book, new Set([99]), idAt)).toBeNull()
+    const line = (members: number[]): string | null => galaxyCivLine(SEED, galaxyShares(book, new Set(members), 0))
+    expect(line([10, 11, 12])).toBe(`2 civilisations · the largest: the ${civName(SEED, 1)}`)
+    expect(line([12])).toBe(`1 civilisation · the ${civName(SEED, 2)}`)
+    expect(line([99])).toBeNull()
   })
 
   test('the ask table width the page reads', () => {

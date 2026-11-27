@@ -10,7 +10,7 @@ import { LIFE, type CivFx } from './civFx'
 import { addMarks, addPulses, addRoutes, addShips, addWorlds, SYSTEM_MARKS_FROM } from './civMapMarks'
 import type { CivShapes } from './civShapes'
 
-/* The tick's civ scene (LB-124 map A): one stamp per settled light, each civ's stamps in one run, for the territory renderer, which draws settled ground (where any civ's lights are) and gives a stretch of it to one civ only where that civ clearly holds it, the rest shared (map6: a galaxy's civs are interleaved star by star, so a region per civ would be false), in stripes of the two civs that hold most there at galaxy zoom; closer in, a pip in its civ's hue on every settled star, so each star's owner shows; a crown on the capital, routes along trade links and ships between lights at galaxy zoom, fronts where two civs' own regions meet, and an ended civ's dotted grey outline while it fades. At system zoom the regions fade and the capital, home and colony worlds take a ring in their civ's edge ink and a label (civMapMarks). It also lists each civ's anchor (its capital on screen) for the banners. */
+/* The tick's civ scene (LB-124 map A): one stamp per settled light, each civ's stamps in one run, for the territory renderer, which draws settled ground (where any civ's lights are) and gives a stretch of it to one civ only where that civ clearly holds it, the rest shared (map6: a galaxy's civs are interleaved star by star, so a region per civ would be false), in stripes of the two civs that hold most there at galaxy zoom; closer in, a pip in its civ's hue on every settled star, so each star's owner shows; a crown on the capital, routes along trade links and ships between lights at galaxy zoom, a border line only where two civs that chose a border meet, and an ended civ's dotted grey outline while it fades. At system zoom the regions fade and the capital, home and colony worlds take a ring in their civ's edge ink and a label (civMapMarks). It also lists each civ's anchor (its capital on screen) for the banners. */
 
 export interface CivSceneInput {
   view: BodyView
@@ -56,7 +56,6 @@ const SETTLE_EVERY_S = 0.25
 /* How much the region fades at system zoom, where the world rings take over. */
 const SYSTEM_FADE = 0.6
 const WAR_SWAP_S = 1.6
-const FLASH_HZ = 3
 const ROUTES_UNTIL_FAR = 0.6
 const MARKS_UNTIL_FAR = 0.25
 const PIPS_UNTIL_FAR = 0.75
@@ -78,6 +77,8 @@ export class CivMapBuilder {
   seen = false
   rowX = new Float32Array(0)
   rowY = new Float32Array(0)
+  /* The pairs of civs that chose a border (CivChronicle), the only fact a border line is drawn from. */
+  borders: ReadonlySet<number> = new Set()
 
   constructor(
     readonly book: CivBook,
@@ -146,8 +147,8 @@ export class CivMapBuilder {
     out.stripes = far && out.view
     out.quiet = far && !out.view
     out.sharedDensity = out.stripes ? STRIPE_DENSITY : out.view ? VIEW_SHARED_DENSITY : SHARED_DENSITY
-    out.flash = input.still === true ? 0 : Math.floor(input.at * FLASH_HZ) & 1
     out.fronts = input.system < 0.5
+    out.borders = this.borders
     out.shipAlpha = 1 - input.system * 0.5
     out.at = input.at
     out.pose.x = input.camera.x
@@ -177,7 +178,7 @@ export class CivMapBuilder {
     out.stamps = growStamps(out.stamps, b.count + b.civs.size + fx.embers.length)
     const s = out.stamps
     const fade = 1 - SYSTEM_FADE * input.system
-    const swap = Math.floor(input.at / WAR_SWAP_S) & 1
+    const swap = input.still === true ? 0 : Math.floor(input.at / WAR_SWAP_S) & 1
     const pips = !out.stripes && !out.quiet && input.far < PIPS_UNTIL_FAR && input.system < 1 ? fade * (1 - input.system) : 0
     let n = 0
     for (const shape of this.shapes.shapes) {
@@ -186,6 +187,7 @@ export class CivMapBuilder {
       if (info === undefined || hue < 0) {
         continue
       }
+      const pattern = this.hues.patternOf(shape.civ)
       const war = info.pattern === PATTERN.civilWar
       const start = n
       const put = (x: number, y: number, share: number, faction: boolean): void => {
@@ -199,6 +201,7 @@ export class CivMapBuilder {
         s.edge[n] = edgeInk(hue)
         s.alpha[n] = fade
         s.ended[n] = 0
+        s.pattern[n] = pattern
         n++
       }
       for (let k = shape.from; k < shape.to; k++) {
@@ -209,7 +212,7 @@ export class CivMapBuilder {
         put(this.rowX[r], this.rowY[r], b.share[r], (b.flags[r] & 2) !== 0)
         s.alpha[n - 1] = fade * fx.fadeInOf(b.sys[r], shape.civ, input.at)
         if (pips > 0 && this.onScreen(input, r, 2)) {
-          out.pips.push(this.rowX[r], this.rowY[r], s.fill[n - 1], pips * s.alpha[n - 1])
+          out.pips.push(this.rowX[r], this.rowY[r], s.fill[n - 1], pips * s.alpha[n - 1], pattern)
         }
       }
       const capital = this.capitalOf(input, shape.civ, shape.capital)
@@ -242,6 +245,7 @@ export class CivMapBuilder {
       s.edge[n] = C.slate
       s.alpha[n] = Math.max(0, 1 - u) * fade
       s.ended[n] = 1
+      s.pattern[n] = 0
       n++
     }
     s.n = sortEmbers(s, n)

@@ -11,7 +11,7 @@ import type { TickContext } from './tickContext'
 export interface CivSceneOpts {
   /* The civilisations view (V) is on. */
   view: boolean
-  /* Reduced motion: fronts hold still. */
+  /* Reduced motion: a civil war's faction swap holds still. */
   still: boolean
   /* The slot reading (WorldLookup.slotAt): a ring or label goes only round a planet that is there now. */
   slotAt(frame: FrameData, hostIndex: number, slot: number): SlotReading

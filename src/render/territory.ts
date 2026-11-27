@@ -3,48 +3,14 @@ import type { Framebuffer } from './framebuffer'
 import { MAP_INK } from './civInk'
 import { C } from './palette'
 import { PAIR_HOLD, StripePairs } from './territoryPairs'
-import { drawMarks, type CivMarks } from './civMarks'
+import { drawMarks } from './civMarks'
+import { pairOf, type CivScene, type CivStamps } from './territoryScene'
 import { PaintLog, StampSnapshot } from './territoryMemo'
 
 export { CROWN, DIAMOND, DOT, LINE, RING, SHIP } from './civMarks'
+export { emptyScene, emptyStamps, growStamps, type CivScene, type CivStamps } from './territoryScene'
 
-/* The civ layer's regions (LB-9 C4, LB-124 map A), a pure function of the scene the page built and the framebuffer. The stamps (one per settled light, each civ's in one run) sum to one field per civ and a total. A cell is settled ground where the total passes INSIDE, so near lights of any civ merge into one shape. It is a civ's own where that civ clearly leads (OWN_SHARE of the total and at least OWN_FIELD, or no other civ's light reaches it); elsewhere it is shared ground (map6: in a crowded galaxy the civs are interleaved star by star, so own regions there would be false). An ended civ's stamps claim only unsettled cells. Where two own regions of different teams meet, the border is a contact front. Cells sit on a lattice fixed in the world, so shapes do not crawl while the camera pans. `fill` paints the half-tone fill (under the bodies, or over them in the civilisations view); `over` paints, after the bodies, a one-pixel edge where the label changes (flashing where it is a front), a dark line outside where settled ground ends, then the marks. All work is bounded by the stamps' own boxes, and a tick whose stamps stayed put replays the last settle's pixels (`territoryMemo`). */
-
-export interface CivStamps {
-  n: number
-  x: Float32Array
-  y: Float32Array
-  /* The kernel's reach in pixels; a lone stamp's region has a radius of INNER_SHARE of it. */
-  r: Float32Array
-  group: Int32Array
-  team: Int32Array
-  fill: Uint8Array
-  wash: Uint8Array
-  edge: Uint8Array
-  alpha: Float32Array
-  ended: Uint8Array
-}
-
-export interface CivScene extends CivMarks {
-  stamps: CivStamps
-  /* The half-tone share of a region's pixels that take the fill ink, and of shared ground's. */
-  density: number
-  sharedDensity: number
-  /* Shared ground in stripes of its two strongest civs' inks (the civilisations view at galaxy zoom), or plain grey under the star pips (closer in). */
-  stripes: boolean
-  /* The default view at galaxy zoom: shared ground draws nothing, so the stars stay the picture; only ground a civ clearly holds shows. */
-  quiet: boolean
-  /* The civilisations view: the empty pixels of a region take the wash ink, and the fill draws over the bodies. */
-  view: boolean
-  /* The fronts' flash phase (0 or 1), and whether fronts are drawn at all. */
-  flash: number
-  fronts: boolean
-  shipAlpha: number
-  /* For the replay (territoryMemo): the wall time, the camera pose, and for how many seconds a settle may stand while the camera holds still though lights came or went (0: never). */
-  at: number
-  pose: { x: number; y: number; zoom: number }
-  stale: number
-}
+/* The civ layer's regions (LB-9 C4, LB-124 map A), a pure function of the scene the page built and the framebuffer. The stamps (one per settled light, each civ's in one run) sum to one field per civ and a total. A cell is settled ground where the total passes INSIDE, so near lights of any civ merge into one shape. It is a civ's own where that civ clearly leads (OWN_SHARE of the total and at least OWN_FIELD, or no other civ's light reaches it); elsewhere it is shared ground (map6: in a crowded galaxy the civs are interleaved star by star, so own regions there would be false). An ended civ's stamps claim only unsettled cells. Where a civ's own region meets the ground of a civ it chose a border with (scene.borders), the edge is a border line; nothing else draws one, since the model has no other fact of two civs at odds (wars are inside one civ). Cells sit on a lattice fixed in the world, so shapes do not crawl while the camera pans. `fill` paints the half-tone fill (under the bodies, or over them in the civilisations view); `over` paints, after the bodies, a one-pixel edge where the label changes (a steady pale line where it is a border), a dark line outside where settled ground ends, then the marks. All work is bounded by the stamps' own boxes, and a tick whose stamps stayed put replays the last settle's pixels (`territoryMemo`). */
 
 const INSIDE = 0.5
 export const INNER_SHARE = Math.sqrt(1 - Math.sqrt(INSIDE))
@@ -52,7 +18,7 @@ export const INNER_SHARE = Math.sqrt(1 - Math.sqrt(INSIDE))
 const OWN_SHARE = 0.7
 const OWN_FIELD = 2
 const ALONE = 0.1
-/* A civ's own region meets shared ground where another team's field passes this: a contact front. */
+/* A civ's own region meets shared ground where a bordered civ's field passes this: a border. */
 const FRONT_FIELD = 0.5
 const OWN = 1
 const SHARED = 2
@@ -66,22 +32,13 @@ const MAX_CELL = 4
 const FINE_AREA = 30000
 const ENDED_STEP = 5
 const BACKGROUND_MAX = 4
-
-export function emptyStamps(): CivStamps {
-  return { n: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), group: new Int32Array(0), team: new Int32Array(0), fill: new Uint8Array(0), wash: new Uint8Array(0), edge: new Uint8Array(0), alpha: new Float32Array(0), ended: new Uint8Array(0) }
-}
-
-export function growStamps(s: CivStamps, n: number): CivStamps {
-  if (s.x.length >= n) {
-    return s
-  }
-  const size = Math.max(n, s.x.length * 2, 64)
-  return { n: s.n, x: new Float32Array(size), y: new Float32Array(size), r: new Float32Array(size), group: new Int32Array(size), team: new Int32Array(size), fill: new Uint8Array(size), wash: new Uint8Array(size), edge: new Uint8Array(size), alpha: new Float32Array(size), ended: new Uint8Array(size) }
-}
-
-export function emptyScene(): CivScene {
-  return { stamps: emptyStamps(), density: 0.5, sharedDensity: 0.25, stripes: true, quiet: false, view: false, flash: 0, fronts: true, shipAlpha: 1, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, pips: [], rings: [], diamonds: [], dots: [], lines: [], crowns: [], ships: [] }
-}
+/* Each texture's threshold screen over the 4 x 4 lattice (civHues PATTERNS): the plain ordered dither, rows, columns and clustered dots; a civ's own region is laid with its civ's, and an outline other than the plain one is notched every third pixel. */
+const PATTERN_SCREENS: readonly ArrayLike<number>[] = [
+  BAYER4,
+  [0, 1, 2, 3].flatMap((row) => [0, 1, 2, 3].map((col) => (2 * ((row + 1) % 4) + (col & 1) * 0.5 + 0.5) / 8)),
+  [0, 1, 2, 3].flatMap((row) => [0, 1, 2, 3].map((col) => (2 * ((col + 1) % 4) + (row & 1) * 0.5 + 0.5) / 8)),
+  [12, 5, 6, 13, 4, 0, 1, 7, 11, 3, 2, 8, 15, 10, 9, 14].map((v) => (v + 0.5) / 16),
+]
 
 export class Territory {
   private owner = new Int32Array(0)
@@ -146,7 +103,7 @@ export class Territory {
 
   over(fb: Framebuffer, scene: CivScene): void {
     if (this.replay) {
-      this.edgeLog.replayEdge(fb.pixels, scene.flash)
+      this.edgeLog.replayEdge(fb.pixels)
     } else {
       for (let t = 0; t < this.count; t++) {
         this.paintEdge(fb, scene, this.touched[t])
@@ -338,18 +295,20 @@ export class Territory {
     return this.gen[c] === this.stamp ? this.label[c] : -1
   }
 
-  /* Whether this civ's own cell, where it holds at least OWN_FIELD, faces another team's ground: its own region, or shared ground where another team's field passes FRONT_FIELD. The side between them is a contact front. */
+  /* Whether this civ's own cell, where it holds at least OWN_FIELD, faces the ground of a civ it chose a border with: that civ's own region, or shared ground where that civ's field passes FRONT_FIELD. The side between them is a border. */
   private frontWith(scene: CivScene, c: number, n: number): boolean {
-    if (!scene.fronts || this.gen[n] !== this.stamp || this.kind[c] !== OWN || this.best[c] < OWN_FIELD) {
+    if (!scene.fronts || scene.borders.size === 0 || this.gen[n] !== this.stamp || this.kind[c] !== OWN || this.best[c] < OWN_FIELD) {
       return false
     }
     const s = scene.stamps
-    const team = s.team[this.owner[c]]
-    const other = s.team[this.owner[n]] !== team
+    const mine = this.owner[c]
+    const theirs = this.owner[n]
+    const other = s.team[theirs] !== s.team[mine]
     if (this.kind[n] === OWN) {
-      return other
+      return other && scene.borders.has(pairOf(s.group[mine], s.group[theirs]))
     }
-    return this.kind[n] === SHARED && (other ? this.best[n] : this.rival[n]) >= FRONT_FIELD
+    const rival = other ? theirs : this.second[n]
+    return this.kind[n] === SHARED && rival >= 0 && (other ? this.best[n] : this.rival[n]) >= FRONT_FIELD && scene.borders.has(pairOf(s.group[mine], s.group[rival]))
   }
 
   private paintFill(fb: Framebuffer, scene: CivScene, c: number): void {
@@ -391,13 +350,14 @@ export class Territory {
       this.pairs.keep(c, lowFirst ? s.team[j] : s.team[k], lowFirst ? s.team[k] : s.team[j])
     }
     const flat = shared ? MAP_INK.shared : s.fill[k]
+    const screen = shared ? BAYER4 : (PATTERN_SCREENS[s.pattern[k]] ?? BAYER4)
     const wash = scene.view ? (shared ? MAP_INK.sharedWash : s.wash[k]) : 0
     const period = 2 * STRIPE
     for (let y = y0; y < y1; y++) {
       let phase = (((x0 - this.ax + y - this.ay) % period) + period) % period
       for (let x = x0; x < x1; x++, phase = phase === period - 1 ? 0 : phase + 1) {
         const i = y * w + x
-        if (cover > BAYER4[((y - this.ay) & 3) * 4 + ((x - this.ax) & 3)]) {
+        if (cover > screen[((y - this.ay) & 3) * 4 + ((x - this.ax) & 3)]) {
           const ink = striped ? (phase < STRIPE ? low : high) : flat
           pixels[i] = ink
           log.push(i, ink, 0)
@@ -411,7 +371,7 @@ export class Territory {
     }
   }
 
-  /* A cell's edge: the side pixels that face a cell of another label, as a solid line in its edge ink (the shared ink on shared ground, dotted grey for an ended civ), and a dark line on the outside where settled ground ends, so the edge holds over a bright core. A side that faces another team's own region is a contact front: on alternate beats the alarm ink, between them a light hatch. A side at the screen's edge draws nothing. */
+  /* A cell's edge: the side pixels that face a cell of another label, as a solid line in its edge ink (the shared ink on shared ground, dotted grey for an ended civ), and a dark line on the outside where settled ground ends, so the edge holds over a bright core. A side that faces the ground of a civ this one chose a border with is a border: a steady pale line. A side at the screen's edge draws nothing. */
   private paintEdge(fb: Framebuffer, scene: CivScene, c: number): void {
     const s = scene.stamps
     const { cell, cw, ch } = this
@@ -448,6 +408,7 @@ export class Territory {
     const kind = this.kind[c]
     const ended = kind === ENDED
     const ink = ended ? MAP_INK.endedEdge : kind === SHARED ? MAP_INK.sharedEdge : s.edge[k]
+    const notch = kind === OWN ? s.pattern[k] : 0
     const log = this.edgeLog
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
@@ -458,10 +419,9 @@ export class Territory {
         }
         const i = y * w + x
         if (onFront) {
-          const lit = (x + y) % 3 === 0 ? MAP_INK.hatch : MAP_INK.front
-          pixels[i] = scene.flash === 1 ? lit : MAP_INK.hatch
-          log.push(i, MAP_INK.hatch, lit)
-        } else if (!ended || ((x + y) & 1) === 0) {
+          pixels[i] = MAP_INK.hatch
+          log.push(i, MAP_INK.hatch, MAP_INK.hatch)
+        } else if (ended ? ((x + y) & 1) === 0 : notch === 0 || (x + y) % 3 !== 2) {
           pixels[i] = ink
           log.push(i, ink, ink)
         }
