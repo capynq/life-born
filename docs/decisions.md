@@ -2,6 +2,17 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-11-27
+
+- **Run the speed gate** for the powers batch (owner, going out). After it: the world tick cost, then countries and cities in the real game (W3, RULES_VERSION 14, and the in-game views W4).
+- **Open questions 6, 7 and 9: the recommendations apply** (owner).
+  - 6: the clock slows by itself for the civilisation you watch or have selected while it is in its fast ages, as well as in watch mode.
+  - 7: the honest shared-ground map stays, with the "who holds how much" bar; bold borders live on worlds. No region-owning civ model.
+  - 9: only the Story firsts about life and civilisations pay a spark (habitable world, first life, first minds, first starfarers, first contact, galaxy united, first civilisation lost).
+- **The clock control must not stretch.** Picking a rate the machine cannot hold must not change the control's layout; "your machine is slower than this" becomes an optional tooltip (owner).
+- **More clock stops, one ladder.** From a few months a second up to a few years and more for civilisations, thousands and millions of years for galaxies; not two separate controls, but more subdivisions with the ranges visibly divided (owner).
+- **The info card and the HUD use one pixel unit and one design** (owner: "make sure all the ui in the body info card is designed consistent and in the same high enough resolution"; LB-127).
+
 ## 2026-11-26
 
 - **An energy ladder with megastructures you can see** (owner). The stages are stages of spread; nothing shows a civilisation harnessing its star. Late eras get Kardashev-style rungs as real state: a Dyson swarm that dims and reddens its star as it is built ("a star that became less bright can be a reason of a Dyson sphere"), rings and habitats around the home world, and a territory of dimmed stars for the largest. Designed inside the world-sim report (docs/design/2026-11-27-world-sim.md), built after the views.
