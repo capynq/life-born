@@ -323,6 +323,23 @@ describe('stale subjects', () => {
     expect(findHostStar(cols, 7)).toBeUndefined()
     expect(findHostStar(cols, 999)).toBeUndefined()
   })
+
+  test('a white dwarf host still answers for its system; a neutron star or black hole cannot host one', () => {
+    const cols = {
+      count: 3,
+      kind: new Uint8Array([Kind.WhiteDwarf, Kind.NeutronStar, Kind.BlackHole]),
+      id: new Uint32Array([21, 22, 23]),
+      sysId: new Int32Array([60, 61, 62]),
+    }
+    expect(findHostStar(cols, 60)).toBe(21)
+    expect(findHostStar(cols, 21)).toBe(21)
+    expect(findHostStar(cols, 61)).toBeUndefined()
+    expect(findHostStar(cols, 62)).toBeUndefined()
+    const w = world()
+    w.bodies.set(21, { x: 2, y: 3, kind: Kind.WhiteDwarf, sysId: 60 })
+    w.hosts.set(60, 21)
+    expect(resolveSubject({ kind: 'system', id: 60, sysId: 60 }, w)).toEqual({ present: true, starId: 21, x: 2, y: 3 })
+  })
 })
 
 describe('habitable world watch', () => {

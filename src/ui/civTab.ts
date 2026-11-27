@@ -133,7 +133,7 @@ export class CivTab {
     this.lines = element('div', 'card-civ-lines')
     this.turns = element('div', 'card-civ-turns')
     this.relations = element('div', 'card-civ-rel')
-    this.ask = element('button', 'btn card-civ-ask')
+    this.ask = element('button', 'btn-text card-civ-ask')
     this.ask.type = 'button'
     this.ask.hidden = true
     this.ask.addEventListener('click', () => {

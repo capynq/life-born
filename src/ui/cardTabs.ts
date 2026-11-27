@@ -77,16 +77,22 @@ export class CardTabs {
   }
 
   private select(tab: CardTab, focus: boolean): void {
-    if (!this.hasCiv || tab === this.tab) {
+    if (!this.hasCiv) {
+      return
+    }
+    if (focus) {
+      this.buttonOf(tab).focus()
+    }
+    if (tab === this.tab) {
       return
     }
     this.tab = tab
     this.apply(tab)
-    if (focus) {
-      const target = tab === 'main' ? this.mainButton : this.civButton
-      target.focus()
-    }
     this.onChange(tab)
+  }
+
+  private buttonOf(tab: CardTab): HTMLButtonElement {
+    return tab === 'main' ? this.mainButton : this.civButton
   }
 
   private apply(tab: CardTab): void {
@@ -125,7 +131,7 @@ export class CardTabs {
     pane.setAttribute('role', 'tabpanel')
     pane.setAttribute('aria-labelledby', b.id)
     b.setAttribute('aria-controls', pane.id)
-    b.addEventListener('click', () => this.select(tab, false))
+    b.addEventListener('click', () => this.select(tab, true))
     return b
   }
 

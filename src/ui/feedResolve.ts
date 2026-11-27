@@ -1,4 +1,4 @@
-import { Kind } from '../sim/bodies'
+import { HOST_KINDS } from '../features/planetSystems/types'
 import type { FeedSubject, FeedWorld, FeedEntry } from './feedTypes'
 
 export interface Resolution {
@@ -61,7 +61,7 @@ export interface StarColumns {
 export function findHostStar(cols: StarColumns, sysId: number): number | undefined {
   let fallback: number | undefined
   for (let i = 0; i < cols.count; i++) {
-    if (cols.kind[i] !== Kind.Star) {
+    if (!HOST_KINDS.includes(cols.kind[i])) {
       continue
     }
     if (cols.sysId[i] === sysId) {
