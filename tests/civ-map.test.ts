@@ -4,6 +4,7 @@ import { CivLayer, type CivSceneInput } from '../src/app/civLayer'
 import { CivRoster } from '../src/app/civRoster'
 import { CIV_MARK, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS } from '../src/features/civs/frame'
 import { Camera } from '../src/render/camera'
+import { WORLD_INK_BASE, WORLD_INK_HEX } from '../src/render/worldInk'
 import { CIV_HUES, CIV_INK_HEX, edgeInk, fillInk, INK_BASE, lineInk, MAP_INK, routeInk, shadeInk, tintInk, washInk } from '../src/render/civInk'
 import { HueBook, hueDistance } from '../src/render/civHues'
 import { Framebuffer } from '../src/render/framebuffer'
@@ -84,7 +85,8 @@ describe('civ inks', () => {
   test('sit after the art palette, which colour searches still stop at; the globe inks keep their places', () => {
     expect(INK_BASE).toBe(PALETTE_SIZE)
     expect(CIV_INK_HEX.length).toBe(CIV_HUES * 3 + CIV_HUES * 4 + 10)
-    expect(PALETTE_ABGR.length).toBe(PALETTE_SIZE + CIV_INK_HEX.length)
+    expect(PALETTE_ABGR.length).toBe(PALETTE_SIZE + CIV_INK_HEX.length + WORLD_INK_HEX.length)
+    expect(WORLD_INK_BASE).toBe(PALETTE_SIZE + CIV_INK_HEX.length)
     expect(PALETTE_ABGR.length).toBeLessThanOrEqual(256)
     expect(PALETTE_RGB.length).toBe(PALETTE_ABGR.length * 3)
     expect(new Set(CIV_INK_HEX).size).toBe(CIV_INK_HEX.length)

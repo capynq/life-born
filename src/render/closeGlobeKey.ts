@@ -23,6 +23,7 @@ export interface FrameKey {
   compAngle: number
   compAmt: number
   dim: number
+  world: number
 }
 
 export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
@@ -48,6 +49,7 @@ export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.phaseY === b.phaseY &&
     a.compAngle === b.compAngle &&
     a.compAmt === b.compAmt &&
-    a.dim === b.dim
+    a.dim === b.dim &&
+    a.world === b.world
   )
 }

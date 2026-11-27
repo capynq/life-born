@@ -6,6 +6,7 @@ import { buildSelfScene } from '../render/closeSelfBuild'
 import { warmSelf } from '../render/closeSelfDraw'
 import { SelfRigs } from '../render/closeSelfRigs'
 import type { CloseInput } from '../render/closeTypes'
+import type { WorldPaintSource } from '../render/worldGlobe'
 import type { BodyView } from '../render/view'
 import { hostCut, hostForming, hostMask, starSystemSeed } from '../systems'
 import { indexOfId } from '../ui/selection'
@@ -21,6 +22,8 @@ export interface CloseScenesDeps {
   lookup: WorldLookup
   self: SelfClose
   clouds: () => boolean
+  /* A home world's view on a planet of a host star, by its slot (LB-124 W4). */
+  world?: (starId: number, slot: number) => WorldPaintSource | undefined
 }
 
 /* Builds the scene drawn past Z0 around the subject: a planet or moon with its system around it, or a body itself with the worlds of its system around it. Owns the globe and self rigs. */
@@ -92,6 +95,7 @@ export class CloseScenes {
       clouds: this.d.clouds(),
       pair: aged.pair,
       slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
+      ...(this.d.world === undefined ? {} : { world: (slot: number) => this.d.world?.(starId, slot) }),
       ...(lookup.hasLife ? { life: (planetIndex: number): number => lookup.lifeRungOf(starId, planetIndex), civ: (planetIndex: number) => lookup.civOf(frame, at, planetIndex) } : {}),
     }
   }

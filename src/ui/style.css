@@ -3427,6 +3427,79 @@
   margin-left: calc(var(--unit) * 4);
 }
 
+.world-bar {
+  flex-wrap: wrap;
+  gap: calc(var(--unit) * 4);
+}
+
+.world-bar[hidden],
+.world-counts[hidden],
+.world-note[hidden],
+.world-count[hidden] {
+  display: none;
+}
+
+.world-views {
+  display: inline-flex;
+  gap: var(--unit);
+}
+
+.world-view {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--unit);
+  background: var(--panel-bg);
+  border: var(--line-frame) solid var(--border);
+  cursor: pointer;
+}
+
+.world-view .world-pic {
+  cursor: inherit;
+}
+
+.world-view:hover,
+.world-view:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.world-view.is-on {
+  background: #1d2f4f;
+  border-color: var(--accent);
+}
+
+.world-counts,
+.world-count,
+.world-war,
+.world-note {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--unit);
+}
+
+.world-counts {
+  gap: calc(var(--unit) * 4);
+}
+
+.world-war {
+  gap: 0;
+}
+
+.world-num,
+.world-note-text {
+  color: var(--ink-strong);
+  font-size: var(--fs-xs);
+}
+
+.world-note-text {
+  color: var(--ink-soft);
+}
+
+.world-count:focus-visible,
+.world-note:focus-visible {
+  outline: var(--line-rule) solid var(--accent);
+}
+
 .card-pic:focus-visible,
 .card-ladder-step:focus-visible,
 .card-orbit:focus-visible,

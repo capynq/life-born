@@ -46,6 +46,8 @@ import { worldLookOf } from '../../render/morphSlot'
 import { shownLookOf, shownTempOf } from '../../surface/morph'
 import type { HandWiring } from '../handWiring'
 import type { ShareView } from '../../ui/shareBar'
+import type { WorldViews } from '../worldViews'
+import type { WorldPlace } from '../worldWatch'
 
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
@@ -87,6 +89,7 @@ export interface CardPhaseDeps {
   civPage: Pick<CivPage, 'cardFor' | 'galaxyLine' | 'galaxyShare'>
   speed: Pick<SpeedControl, 'paused'>
   hand: Pick<HandWiring, 'cardOf'>
+  worldViews: Pick<WorldViews, 'sync' | 'cardFor' | 'paintFor' | 'nameAt'>
 }
 
 export class CardPhase {
@@ -115,6 +118,7 @@ export class CardPhase {
     let galaxyShare: ShareView | null = null
     let place: CardPlace | null = null
     let handSlot: number | null = null
+    let home: WorldPlace | null = null
     let noting = false
     card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
     if (index >= 0) {
@@ -175,6 +179,7 @@ export class CardPhase {
             planetStrip,
           )
           handSlot = selector.planet.index
+          home = { sysId, slot: planet.index }
           card.setWorld(worldPicture({ planet, state: shownInfo, light: lookup.hostLightOf(frame, index), tone: look.tone, ...lookup.lifeFactsOf(frame, index, selector.planet.index), epochNow: frame.epochTime, gameNow: frame.time }))
         }
         const stopNow = closeUp.stop()
@@ -184,6 +189,7 @@ export class CardPhase {
         } else {
           card.portrait.show(moonPortrait.spec, moonPortrait.state.cls, moonPortrait.seed, moonPortrait.spec.index, moonPortrait.state.tempK)
         }
+        card.portrait.setWorld(this.d.worldViews.paintFor(home))
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
         if (!closeUp.inLock()) {
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)
@@ -292,6 +298,8 @@ export class CardPhase {
     } else {
       card.hide()
     }
+    this.d.worldViews.sync(home, realTime)
+    card.setHome(this.d.worldViews.cardFor(home), (cell) => this.d.worldViews.nameAt(home, cell))
     card.setHand(this.d.hand.cardOf(frame, index, handSlot, noting))
     card.setPlace(place, civ?.view ?? null, civ?.note, galaxyCiv ?? undefined)
     card.setShare(galaxyShare)

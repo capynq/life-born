@@ -63,7 +63,8 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     time,
   )
   const planetLight = { x: scratchLight.x, y: scratchLight.y }
-  actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls).lit, light: planetLight, time, draw })
+  const world = input.world?.(planet.index)
+  actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls).lit, light: planetLight, time, draw: world === undefined ? draw : { ...draw, clouds: false, world } })
 
   const suns = sunsFor(input, px, py, planetR, planetLight, state.aAU)
   closeScreenInto(scratchPoint, frame, 0, 0)

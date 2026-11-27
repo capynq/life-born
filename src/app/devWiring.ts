@@ -10,7 +10,8 @@ import type { FinaleController } from './finaleController'
 import type { Camera } from '../render/camera'
 import type { SceneRenderer } from '../render/scene'
 import type { SystemSpec } from '../systems/types'
-import type { SelectionView } from '../ui/selection'
+import { indexOfId, type SelectionView } from '../ui/selection'
+import { nearImage } from '../render/period'
 import type { SpeedControl } from '../ui/speed'
 import type { SimClient } from '../worker/client'
 import type { CameraControl } from './cameraControl'
@@ -26,6 +27,7 @@ import type { DevPorts } from './ports'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import type { CivLayer } from './civLayer'
+import type { WorldViews } from './worldViews'
 
 export interface DevWiring {
   seed: number
@@ -48,6 +50,7 @@ export interface DevWiring {
   pace: PaceControl
   civs: CivLayer
   hand: HandWiring
+  worldViews: WorldViews
 }
 
 /* The `window.__lifeborn` hooks of the dev build: ports onto the controllers for tests and probes. */
@@ -151,5 +154,19 @@ export function wireDevHooks(w: DevWiring): void {
   installCamHooks({ camera, cam, closeUp, intake, lookup, selection, selector })
   installCivHooks({ latest: () => client.latest, command: (command) => client.command(command), layer: w.civs })
   installHandHooks(w.hand)
-  installWorldHooks(client)
+  const worldSource = { worlds: client.worlds, watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world), worldLookBack: (civ: number) => client.worldLookBack(civ) }
+  installWorldHooks(worldSource, (hostId, slot) => {
+    const frame = client.latest
+    const at = frame === null ? -1 : indexOfId(frame.id, frame.count, hostId)
+    const planets = frame === null || at < 0 ? [] : lookup.hostAt(frame, at).planets
+    const planetIndex = planets.findIndex((p) => p.index === slot)
+    if (frame === null || planetIndex < 0) {
+      return false
+    }
+    cam.cancelMotion()
+    camera.place(nearImage(frame.x[at], camera.x, frame.period), nearImage(frame.y[at], camera.y, frame.period), camera.systemFrameZoom(lookup.hostAt(frame, at)))
+    selector.selectPlanet(hostId, planetIndex, planets[planetIndex].name)
+    selector.setFollowing(true)
+    return true
+  }, w.worldViews)
 }

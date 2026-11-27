@@ -3,7 +3,7 @@ import type { CardIcon } from './cardIcons'
 
 /* The [?] guides (LB-124 guides): one per window and per card or codex tab. Each step names a part of its window by a CSS selector, looked up inside the window. The page outlines that live part, and scripts/guideShots.ts measures it to place the highlight on the step's picture, so the selectors here are the one source for both. The words are in guideText.ts, the pictures and their highlight boxes in public/guide/manifest.json. */
 
-export type GuideId = 'hud' | 'dock' | 'rail' | 'map' | 'world' | 'civ' | 'star' | 'galaxy' | 'hole' | 'watch' | 'saved' | 'story' | 'timeline' | 'settings' | 'ask' | 'finder'
+export type GuideId = 'hud' | 'dock' | 'rail' | 'map' | 'world' | 'home' | 'civ' | 'star' | 'galaxy' | 'hole' | 'watch' | 'saved' | 'story' | 'timeline' | 'settings' | 'ask' | 'finder'
 
 export interface GuideStep {
   /* Text key in GUIDE_TEXT and step key in the manifest: `${guide}.${name}`. */
@@ -86,6 +86,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     title: 'A world',
     host: '.card',
     pulse: true,
+    next: 'home',
     steps: steps('world', [
       ['globe', '.card-portrait'],
       ['pictures', '.card-orbit, .card-elems', 'all'],
@@ -93,6 +94,16 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
       ['hand', '.hand-row'],
       ['preview', '.hand-preview'],
       ['strip', '.card-moons, .strip', 'all'],
+    ]),
+  },
+  home: {
+    title: 'A home world',
+    host: '.card',
+    steps: steps('home', [
+      ['views', '.world-views'],
+      ['countries', '.card-portrait'],
+      ['cities', '.world-view[data-view="cities"]'],
+      ['counts', '.world-counts, .world-note', 'all'],
     ]),
   },
   civ: {

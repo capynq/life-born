@@ -72,6 +72,18 @@ export interface Shading {
   ringScale: number
   ringNy: number
   ringNz: number
+  /* When set, the shading also writes each pixel's land cell, owner and light for a layer painted after it (the home world's views, render/worldGlobe.ts). */
+  world: WorldTexels | null
+}
+
+export interface WorldTexels {
+  /* Per pixel, written: the land cell (-1 on the atmosphere rim), its shown owner and the light. */
+  cell: Int32Array
+  owner: Uint8Array
+  lit: Float32Array
+  /* Read: the cell each texel of the map shows (null at cell resolution, or a plain scale while it is built) and each cell's shown owner. */
+  cells: Uint16Array | null
+  owners: Uint8Array
 }
 
 export function blankShading(): Shading {
@@ -117,6 +129,7 @@ export function blankShading(): Shading {
     ringScale: 0,
     ringNy: 0,
     ringNz: 1,
+    world: null,
   }
 }
 
@@ -221,6 +234,7 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
   const ringNy = s.ringNy
   const ringNz = s.ringNz
   const nDotL = ringNy * ly + ringNz * lz
+  const world = s.world
   const heatDay = s.heat * HEAT_DAY_GLOW
   const heatNight = s.heat * HEAT_NIGHT_GLOW
   const dimLadder = ambient > 0 ? ladderOf(ramp, night) : NO_LADDER
@@ -263,6 +277,10 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
     let lightAmt = 0
     if (atmosphere && ed < rimW && bayer < RIM_DITHER * (1 - ed / rimW)) {
       colour = dot > 0 ? rimDay : rimNight
+      if (world !== null) {
+        world.cell[k] = -1
+        world.owner[k] = 255
+      }
     } else {
       let lf = lonA[e] + rot
       const latF = latA[e]
@@ -279,6 +297,12 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
         row = H - 1
       }
       const tcode = code[row * W + col]
+      if (world !== null) {
+        const wc = world.cells !== null ? world.cells[row * W + col] : Math.min(rows - 1, Math.floor(latF * rows)) * cols + Math.min(cols - 1, Math.floor(lf * cols))
+        world.cell[k] = wc
+        world.owner[k] = world.owners[wc]
+        world.lit[k] = lit
+      }
       let cell = -1
       if (hasCells || hasLight) {
         const cc = Math.min(cols - 1, Math.floor(lf * cols))

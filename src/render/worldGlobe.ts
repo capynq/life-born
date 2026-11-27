@@ -1,0 +1,97 @@
+import type { Surface } from '../surface/types'
+import type { SpriteBuffers } from './closeGlobeSprite'
+import type { Shading, WorldTexels } from './closeGlobeShade'
+import { DEFAULT_TILT, TAU } from './globe'
+import type { DetailMap, GlobeDetail } from './globeDetail'
+import type { WorldMap } from './worldMap'
+import { drawWorldMarks, type MarkGrid, type Projected } from './worldMarks'
+import { paintWorld, shownOwners, type WorldView } from './worldPaint'
+import { NONE } from '../systems/world/config'
+import { notePaintCost, WORLD_PAINT_COST } from './worldInk'
+
+/* A home world's view on the close-up globe (LB-124 W4): what the globe is handed, and the layer that paints it into the globe's sprite right after the shading, so it turns, lights and caches with the globe and anything drawn later (a moon in front, the rings) stays on top. The sprite is redrawn only when its key moves; `key` folds the map's version, the view and the war flash into it. Below BORDER_R the countries are fills only. */
+export interface WorldPaintSource {
+  map: WorldMap
+  view: WorldView
+  flash: boolean
+  key: number
+}
+
+const BORDER_R = 12
+const FRONT_Z = 0.08
+const VIEW_CT = Math.cos(DEFAULT_TILT)
+const VIEW_ST = Math.sin(DEFAULT_TILT)
+
+export function worldPaintKey(map: WorldMap, view: WorldView, flash: boolean): number {
+  return map.version * 8 + (view === 'countries' ? 1 : view === 'cities' ? 2 : 3) * 2 + (flash ? 1 : 0)
+}
+
+export class WorldGlobeLayer {
+  private readonly texels: WorldTexels = { cell: new Int32Array(0), owner: new Uint8Array(0), lit: new Float32Array(0), cells: null, owners: new Uint8Array(0) }
+  private prepMs = 0
+  /* Painted on the plain cell grid while the warped texel map is still being built: the sprite asks again next frame. */
+  rough = false
+
+  /* Whether this surface can carry the world's map: the land grid must be the picture's own. */
+  static fits(surface: Surface, map: WorldMap): boolean {
+    return surface.cols === map.land.cols && surface.rows === map.land.rows
+  }
+
+  /* Before the shading: the buffers it fills per pixel, cleared, and the maps it reads. */
+  prepare(buf: SpriteBuffers, detailMap: DetailMap, detail: GlobeDetail | null, surface: Surface, src: WorldPaintSource): WorldTexels {
+    const t0 = performance.now()
+    const t = this.texels
+    const n = buf.stride * buf.stride
+    if (t.cell.length < n) {
+      t.cell = new Int32Array(n)
+      t.owner = new Uint8Array(n)
+      t.lit = new Float32Array(n)
+    }
+    for (let y = 0; y < buf.size; y++) {
+      t.cell.fill(-1, y * buf.stride, y * buf.stride + buf.size)
+      t.owner.fill(NONE, y * buf.stride, y * buf.stride + buf.size)
+    }
+    const W = detailMap.width
+    t.cells = W > surface.cols && detail !== null ? detail.cellsAt(W) : null
+    this.rough = W > surface.cols && t.cells === null
+    t.owners = shownOwners(src.map, surface.terrain)
+    this.prepMs = performance.now() - t0
+    return t
+  }
+
+  /* After the shading: the paint and the marks. */
+  apply(s: Shading, buf: SpriteBuffers, surface: Surface, src: WorldPaintSource): void {
+    const stride = buf.stride
+    const size = buf.size
+    const t0 = performance.now()
+    const { cell, lit, owner } = this.texels
+    const cols = surface.cols
+    const rows = surface.rows
+    const grid: MarkGrid = { stride, index: buf.index, cell, lit, owner, x0: 0, y0: 0, x1: size - 1, y1: size - 1, phX: s.phX, phY: s.phY, emissive: buf.emissive }
+    paintWorld(grid, src.map, { view: src.view, borders: s.R >= BORDER_R, flash: src.flash, terrain: surface.terrain }, true)
+    const half = size / 2
+    const R = s.R
+    const rot = s.rotTurns
+    const { lx, ly, lz } = s
+    const project = (c: number, out: Projected): Projected => {
+      const col = c % cols
+      const row = (c - col) / cols
+      const a = ((col + 0.5) / cols - rot) * TAU - Math.PI
+      const lat = Math.PI / 2 - ((row + 0.5) / rows) * Math.PI
+      const cl = Math.cos(lat)
+      const u = cl * Math.cos(a)
+      const qz = cl * Math.sin(a)
+      const qy = Math.sin(lat)
+      const v = qy * VIEW_CT + qz * VIEW_ST
+      const z = -qy * VIEW_ST + qz * VIEW_CT
+      out.x = half + u * R - 0.5
+      out.y = half - v * R - 0.5
+      out.front = z > FRONT_Z
+      out.lit = u * lx + v * ly + z * lz
+      return out
+    }
+    drawWorldMarks(grid, src.map, project, { view: src.view, radius: R })
+    buf.live = true
+    notePaintCost(WORLD_PAINT_COST.close, this.prepMs + performance.now() - t0, R)
+  }
+}

@@ -5,6 +5,9 @@ import { C } from '../render/palette'
 import { Presenter } from '../render/present'
 import { PortraitSurface } from '../render/surfaceSlot'
 import { MorphSurface } from '../render/morphSlot'
+import { DEFAULT_TILT } from '../render/globe'
+import type { WorldPaintSource } from '../render/worldGlobe'
+import { cellAt, WorldPortraitLayer } from '../render/worldPortrait'
 import { artCanvas, PORTRAIT_ART } from './artUnit'
 import { MorphNote } from './morphNote'
 import { axialTiltRad, planetSeed, type Climate } from '../surface'
@@ -73,6 +76,9 @@ export class PlanetPortrait {
   private lastLightX = Number.NaN
   private lastLightY = Number.NaN
   private gameTime = 0
+  private world: WorldPaintSource | undefined = undefined
+  private worldLayer: WorldPortraitLayer | null = null
+  private drawnWorld = 0
 
   /* `art` is the frame's size in art pixels, shown at the HUD's unit: the card's portrait, or a smaller picture (the Saved list's). */
   constructor(art: number = CARD_PORTRAIT_ART) {
@@ -96,6 +102,28 @@ export class PlanetPortrait {
       this.dirty = true
     }
     this.note.show(this.slot.morph?.latch ?? null)
+  }
+
+  /* A home world's Countries or Cities view on the portrait (LB-124 W4), or none. */
+  setWorld(world: WorldPaintSource | undefined): void {
+    this.world = world
+    if ((world?.key ?? 0) !== this.drawnWorld) {
+      this.dirty = true
+    }
+  }
+
+  /* The land cell under an art pixel of the portrait as last drawn, -1 off the globe. */
+  cellAtArt(ax: number, ay: number): number {
+    const surface = this.slot.current
+    if (surface === null || Number.isNaN(this.lastRotation)) {
+      return -1
+    }
+    const tilt = this.globeOptions.tilt ?? DEFAULT_TILT
+    return cellAt(Math.floor(ax), Math.floor(ay), this.center, this.center, this.radius, this.lastRotation, Math.cos(tilt), Math.sin(tilt), surface.cols, surface.rows)
+  }
+
+  get artSize(): number {
+    return this.fb.width
   }
 
   frame(gameTime: number, light: Vec2, nowMs: number = performance.now()): void {
@@ -125,7 +153,13 @@ export class PlanetPortrait {
     opts.axialTilt = this.tilt
     opts.season = this.orbitSeason(gameTime)
     this.fb.clear(C.void)
+    opts.clouds = this.world === undefined
     drawGlobe(this.fb, this.fb.emissive, this.center, this.center, this.radius, surface, opts, this.slot.climateMap ?? undefined)
+    if (this.world !== undefined) {
+      this.worldLayer ??= new WorldPortraitLayer()
+      this.worldLayer.apply(this.fb, this.center, this.center, this.radius, surface, opts, this.world)
+    }
+    this.drawnWorld = this.world?.key ?? 0
     this.bloom.process(this.fb, 1)
     this.presenter.present(this.fb, this.bloom)
     this.lastMs = nowMs

@@ -17,13 +17,23 @@ export interface WorldDetailReadout {
   log: Rows<typeof WORLD_LOG_NAMES>
 }
 
-/* Dev only (LB-124 W3): the world tables through `window.__lifeborn`. `worlds()` reads the rows of every world record, `worldDetail()` the watched world's regions, countries, cities, wars and log, `watchWorld(sysId, slot)` (or `watchWorld(null)`) sets the watched world, `worldLookBack(civ)` asks for a world's snapshots and `worldSnapshots()` reads the last answer. */
+/* Dev only (LB-124 W3): the world tables through `window.__lifeborn`. `worlds()` reads the rows of every world record, `worldDetail()` the watched world's regions, countries, cities, wars and log, `watchWorld(sysId, slot)` (or `watchWorld(null)`) pins the watched world through the page's one sender (W4), `worldLookBack(civ)` asks for a world's snapshots and `worldSnapshots()` reads the last answer. */
 export interface WorldHooks {
   worlds(): WorldReadout
   worldDetail(): WorldDetailReadout | null
   watchWorld(sysId: number | null, slot?: number): void
   worldLookBack(civ: number): void
   worldSnapshots(): WorldSnapshots | null
+  /* Selects a planet of a host and frames its system (a probe's way to a home world). */
+  selectWorld(hostId: number, slot: number): boolean
+  /* The home world views (LB-124 W4): what they hold, and the view to show. */
+  worldViews(): unknown
+  setWorldView(view: 'countries' | 'cities' | 'natural'): void
+}
+
+export interface WorldViewsPort {
+  readout(): unknown
+  setView(view: 'countries' | 'cities' | 'natural'): void
 }
 
 export interface WorldSource {
@@ -31,6 +41,8 @@ export interface WorldSource {
   watchWorld(world: { sysId: number; slot: number } | null): void
   worldLookBack(civ: number): void
 }
+
+export type SelectWorld = (hostId: number, slot: number) => boolean
 
 function rowsOf<const N extends readonly string[]>(table: Float64Array, names: N): Rows<N> {
   const out: Rows<N> = []
@@ -40,7 +52,7 @@ function rowsOf<const N extends readonly string[]>(table: Float64Array, names: N
   return out
 }
 
-export function worldHooksOf(source: WorldSource): WorldHooks {
+export function worldHooksOf(source: WorldSource, selectWorld: SelectWorld = () => false, views?: WorldViewsPort): WorldHooks {
   return {
     worlds: () => ({
       stamp: source.worlds.rowsStamp,
@@ -55,10 +67,13 @@ export function worldHooksOf(source: WorldSource): WorldHooks {
     watchWorld: (sysId, slot = 0) => source.watchWorld(sysId === null ? null : { sysId, slot }),
     worldLookBack: (civ) => source.worldLookBack(civ),
     worldSnapshots: () => source.worlds.snapshots,
+    selectWorld,
+    worldViews: () => views?.readout() ?? null,
+    setWorldView: (view) => views?.setView(view),
   }
 }
 
-export function installWorldHooks(source: WorldSource): void {
+export function installWorldHooks(source: WorldSource, selectWorld?: SelectWorld, views?: WorldViewsPort): void {
   const debugWindow = window as Window & { __lifeborn?: object }
-  debugWindow.__lifeborn = Object.assign(debugWindow.__lifeborn ?? {}, worldHooksOf(source))
+  debugWindow.__lifeborn = Object.assign(debugWindow.__lifeborn ?? {}, worldHooksOf(source, selectWorld, views))
 }

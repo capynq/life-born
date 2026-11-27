@@ -20,6 +20,8 @@ import type { WorldPicture } from './worldFacts'
 import type { HandAction, HandBarView } from './handBar'
 import type { ShareView } from './shareBar'
 import type { GalaxyLook } from './galaxyPortrait'
+import type { HomeWorldCard } from './worldBar'
+import { WorldPortraitTip, type NameAtCell } from './worldPortraitTip'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -77,6 +79,7 @@ export class InfoCard {
   readonly strip: PlanetStrip
   private readonly more: CardMore
   private readonly steady: CardSteady
+  private readonly homeTip: WorldPortraitTip
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
@@ -93,6 +96,7 @@ export class InfoCard {
     this.dom.frame.hand.steady = this.steady
     this.starPortrait = this.dom.starPortrait
     this.strip = this.dom.strip
+    this.homeTip = new WorldPortraitTip(this.portrait, tips)
   }
 
   setCloseUp(view: CloseCardView): void {
@@ -181,6 +185,13 @@ export class InfoCard {
   /* The World tab's pictures for a planet, or none. */
   setWorld(picture: WorldPicture | null): void {
     this.dom.frame.world.show(this.mode === 'planet' ? picture : null)
+  }
+
+  /* A home world's row of views and counts, and the names its portrait gives under the pointer (LB-124 W4); null for any other card. */
+  setHome(card: HomeWorldCard | null, nameAt: NameAtCell | null): void {
+    const home = this.mode === 'planet' ? card : null
+    this.dom.frame.world.showHome(home)
+    this.homeTip.show(home === null ? null : nameAt, home === null ? '' : home.largest.map((c) => c.name).join(', '))
   }
 
   /* The hand row and mark for a planet the hand can reach, or none. */

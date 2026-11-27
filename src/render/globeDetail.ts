@@ -17,6 +17,10 @@ const WARP_GAIN = 2.5
 const NOISE_SALT_X = 0x6c0b3e5d
 const NOISE_SALT_Y = 0x1f83d9ab
 const NO_PAINT: readonly PaintLayer[] = []
+const CELL_MAPS_KEPT = 6
+const CELL_SLICE_ROWS = 16
+/* Texel to cell maps by seed, grid and width: the warp is the seed's alone, so a new climate of the same world reuses its map. */
+const cellMaps = new Map<string, Uint16Array>()
 
 export interface DetailMap {
   readonly width: number
@@ -107,6 +111,7 @@ export class GlobeDetail {
   private readonly climate: Climate | undefined
   private readyFrom: Climate | undefined
   private warmed = false
+  private cellBuild: { key: string; bake: Bake; out: Uint16Array } | null = null
 
   constructor(surface: Surface, climate?: Climate, warm?: GlobeDetail) {
     this.cols = surface.cols
@@ -213,6 +218,69 @@ export class GlobeDetail {
       continue
     }
     return this.ready
+  }
+
+  /* The cell each texel of a level reads, by the same warp the bake applies, so a layer painted by cell (the home world's countries) follows the coast the bake drew. Built a slice of rows per ask (null until done, and at cell resolution), then kept per world and width across climates. */
+  cellsAt(width: number): Uint16Array | null {
+    if (width <= this.cols) {
+      return null
+    }
+    const key = `${this.seedKey}:${this.cols}:${this.rows}:${width}`
+    const map = cellMaps.get(key)
+    if (map !== undefined) {
+      return map
+    }
+    if (this.cellBuild === null || this.cellBuild.key !== key) {
+      this.ensureWarp()
+      const bake = this.startBake(width)
+      this.cellBuild = { key, bake, out: new Uint16Array(width * bake.height) }
+    }
+    const build = this.cellBuild
+    const end = Math.min(build.bake.height, build.bake.row + CELL_SLICE_ROWS)
+    for (let y = build.bake.row; y < end; y++) {
+      this.cellRow(build.bake, y, build.out)
+    }
+    build.bake.row = end
+    if (end < build.bake.height) {
+      return null
+    }
+    this.cellBuild = null
+    if (cellMaps.size >= CELL_MAPS_KEPT) {
+      const oldest = cellMaps.keys().next().value
+      if (oldest !== undefined) {
+        cellMaps.delete(oldest)
+      }
+    }
+    cellMaps.set(key, build.out)
+    return build.out
+  }
+
+  private cellRow(bake: Bake, y: number, out: Uint16Array): void {
+    const width = bake.width
+    const cols = this.cols
+    const rows = this.rows
+    const warpX = this.warpX as Float32Array
+    const warpY = this.warpY as Float32Array
+    const ry = bake.rowBase[y]
+    const fy = bake.rowFrac[y]
+    for (let x = 0; x < width; x++) {
+      const cx = bake.colBase[x]
+      const fx = bake.colFrac[x]
+      let col = cx
+      if (fx >= 0.5 + WARP_CELLS) {
+        col = cx + 1
+      } else if (fx >= 0.5 - WARP_CELLS) {
+        col = fx + WARP_CELLS * bilerp(warpX, bake.colGrid0[x], bake.colGrid1[x], bake.colGridT[x], bake.rowGrid0[y], bake.rowGrid1[y], bake.rowGridT[y]) >= 0.5 ? cx + 1 : cx
+      }
+      let row = ry
+      if (fy >= 0.5 + WARP_CELLS) {
+        row = ry + 1
+      } else if (fy >= 0.5 - WARP_CELLS) {
+        row = fy + WARP_CELLS * bilerp(warpY, bake.colGrid0[x], bake.colGrid1[x], bake.colGridT[x], bake.rowGrid0[y], bake.rowGrid1[y], bake.rowGridT[y]) >= 0.5 ? ry + 1 : ry
+      }
+      const clampRow = row < 0 ? 0 : row >= rows ? rows - 1 : row
+      out[y * width + x] = clampRow * cols + (((col % cols) + cols) % cols)
+    }
   }
 
   private canonicalCodes(): Uint8Array {

@@ -7,14 +7,14 @@ import type { WorldState } from '../systems/world/types'
 import { drawCities, drawEvents, drawRoutes } from './worldLabMarks'
 import { tintRegions } from './worldLabTint'
 import type { WorldView } from './worldLabView'
+import { COUNTRY_HEX } from '../render/worldInk'
 
 export type View = 'countries' | 'cities' | 'natural'
 
 const TILT = 0.32
 const LIGHT = { x: -0.75, y: -0.15 }
 
-/* Fourteen bold country colours spread round the wheel, so neighbours read apart over a blue sea (the lab's own; the game's dim civ inks are a separate rule). */
-const COUNTRY_HEX = ['#e8553f', '#f0a030', '#e6cf48', '#8fd14f', '#3dbd6c', '#35c7b6', '#4aa8f0', '#7a82f5', '#a967ea', '#e05fc0', '#f29a8c', '#c9a36a', '#a6dccf', '#ff7b9c']
+/* Fourteen bold country colours spread round the wheel, so neighbours read apart over a blue sea: the game's own (render/worldInk.ts, LB-124 W4), shared with the home world views. */
 export const COUNTRY_RGB: readonly (readonly [number, number, number])[] = COUNTRY_HEX.map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)] as const)
 
 export function countryCss(colour: number): string {

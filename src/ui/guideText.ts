@@ -36,6 +36,11 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'world.preview': ['What it would do, before and after, and', 'its cost. The row fades till it lands.'],
   'world.strip': ['Its moons, then the worlds of its star.', 'Click one to go there.'],
 
+  'home.views': ['A world with a people: pick Countries,', 'Cities or Natural for its globe.'],
+  'home.countries': ['Countries: each in its own colour, a', 'crown on its capital, red where at war.'],
+  'home.cities': ['Cities: towns by size and age, roads,', 'sea lanes, and their lights at night.'],
+  'home.counts': ['How many countries, cities and ruins;', 'the crossed swords mark a war.'],
+
   'civ.head': ['Their emblem, name and stage now.', 'When they must choose, a question waits.'],
   'civ.ladder': ['Stages: fire, farms, cities, the leap,', 'then stars or home. A bar marks now.'],
   'civ.holds': ['Stars held, worlds with cities, and stars', 'their probes reached; the line is growth.'],

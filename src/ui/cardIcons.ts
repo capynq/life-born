@@ -31,6 +31,10 @@ export const CARD_ICONS = {
   cooler: ['....u....', '....u....', '....u....', '....u....', '.uu.u.uu.', '..uuuuu..', '...uuu...', '....u....', '.........'],
   arrow: ['.........', '.........', '.....w...', '......w..', '.wwwwwww.', '......w..', '.....w...', '.........', '.........'],
   binary: ['.........', '.yy......', 'yyyy.....', 'yyyy.....', '.yy...oo.', '.....oooo', '.....oooo', '......oo.', '.........'],
+  countries: ['..rrrgg..', '.rrrrsgg.', 'rrryrsggg', 'rrrrsgggg', 'sssssssgg', 'pppppsggg', 'ppppppsgg', '.pppppsg.', '..pppps..'],
+  cities: ['....s....', '...sss...', '...sys..s', '.s.sss.ss', 'sss.s.sss', 'sys.s.sys', 'sss.s.sss', 'sssssssss', 'kkkkkkkkk'],
+  ruins: ['.........', '.........', '.k.....k.', '.kk...kk.', '.kk.k.kk.', '.kkkk.kk.', '.kkkkkkk.', 'KKKKKKKKK', '.........'],
+  war: ['s.......s', '.s.....s.', '..s...s..', '...s.s...', '....s....', '...s.s...', '.bb...bb.', 'bb.....bb', 'b.......b'],
 } as const
 
 export type CardIcon = keyof typeof CARD_ICONS

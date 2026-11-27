@@ -73,6 +73,7 @@ import { NextWorld } from './app/nextWorld'
 import { TourWorlds } from './app/tourWorlds'
 import { FeedFocus } from './app/feedFocus'
 import { CloseUp } from './app/closeUp'
+import { worldViewsFor } from './app/worldViews'
 import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
 import { PaceControl } from './app/paceControl'
@@ -307,6 +308,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
     now,
   })
+  const worldViews = worldViewsFor(params.seed, client, civPage, lookup)
   const closeUp = new CloseUp({
     seed: params.seed,
     client,
@@ -315,7 +317,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     selection,
     selector,
     lookup,
-    clouds: () => settingsUi.clouds,
+    clouds: () => settingsUi.clouds, world: worldViews.closeWorld,
     flight: cam,
     artW: () => cam.size.artW(),
     artH: () => cam.size.artH(),
@@ -466,7 +468,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       savedBook,
       savedWorlds,
       lifeWatch,
-      civs, civPage, hand,
+      civs, civPage, hand, worldViews,
       rogueCauses,
       closeHints,
       settingsUi,
@@ -481,7 +483,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
   )
   if (import.meta.env.DEV) {
-    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace, civs, hand })
+    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace, civs, hand, worldViews })
   }
   loop.start()
 }

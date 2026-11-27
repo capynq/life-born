@@ -14,6 +14,7 @@ import { blit, ensureSprite, newSpriteBuffers, type SpriteBuffers } from './clos
 import { orbitPass, stationPass } from './closeGlobeOrbit'
 import { ringOuterE, ringPass } from './closeGlobeRing'
 import { sameKey, type FrameKey } from './closeGlobeKey'
+import { WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
 
 export { closeLightInto } from './closeGlobeShade'
 export { ringShadowed, RING_SHADOW } from './closeGlobeRing'
@@ -49,6 +50,8 @@ export interface CloseDrawOptions {
   clouds?: boolean
   companion?: CompanionLight | null
   ambient?: number
+  /* A home world's Countries or Cities view (LB-124 W4); absent, or the Natural view, paints nothing. */
+  world?: WorldPaintSource
 }
 
 export interface CloseGlobeStats {
@@ -88,6 +91,7 @@ export class CloseGlobe {
   private lightCells: LightCells | null = null
   private paintSet: readonly PaintLayer[] = NO_PAINT
   private orbits: readonly OrbitSprite[] = NO_ORBITS
+  private worldLayer: WorldGlobeLayer | null = null
 
   constructor(options: CloseGlobeOptions = {}) {
     this.useLut = options.lut !== false
@@ -119,6 +123,7 @@ export class CloseGlobe {
     const compAmt = companion === null ? 0 : Math.round(saturate(Math.max(0, companion.strength)) * COMPANION_QUANT)
     const compAngle = compAmt === 0 || companion === null ? 0 : Math.round((Math.atan2(companion.y, companion.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const cloud = climate === undefined || !clouds ? -1 : Math.floor((time / day) * CLOUD_BUCKETS_PER_DAY)
+    const world = options.world !== undefined && options.world.view !== 'natural' && WorldGlobeLayer.fits(surface, options.world.map) ? options.world : undefined
     const key: FrameKey = {
       surface,
       climate,
@@ -141,12 +146,13 @@ export class CloseGlobe {
       compAngle,
       compAmt,
       dim: options.ambient === undefined ? 100 : Math.round(Math.min(1, Math.max(0, options.ambient)) * 100),
+      world: world?.key ?? 0,
     }
     let rendered = false
     if (!sameKey(this.key, key)) {
       const table = this.geometryFor(R, half)
-      this.render(table, surface, climate, this.detail?.bestClimate ?? climate, map, ring, key, day, time)
-      this.key = key
+      this.render(table, surface, climate, this.detail?.bestClimate ?? climate, map, ring, key, day, time, world)
+      this.key = world !== undefined && this.worldLayer?.rough === true ? { ...key, world: -1 } : key
       rendered = true
       this.stats.renders++
     }
@@ -279,6 +285,7 @@ export class CloseGlobe {
     key: FrameKey,
     day: number,
     time: number,
+    world: WorldPaintSource | undefined,
   ): void {
     const R = key.R
     ensureSprite(this.buf, 2 * key.half)
@@ -339,7 +346,12 @@ export class CloseGlobe {
       s.ringNy = -Math.sin(ring.tilt)
       s.ringNz = Math.cos(ring.tilt)
     }
+    const layer = world === undefined ? null : (this.worldLayer ??= new WorldGlobeLayer())
+    s.world = layer === null || world === undefined ? null : layer.prepare(this.buf, map, this.detail, surface, world)
     shadeSprite(table, s, this.buf)
+    if (layer !== null && world !== undefined) {
+      layer.apply(s, this.buf, surface, world)
+    }
     if (this.direct) {
       this.stats.directRenders++
     }

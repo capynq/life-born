@@ -58,6 +58,38 @@ async function civWorld(page: Page, tab: 'main' | 'civ', world = true, needs: st
   await settle(page)
 }
 
+/* A world with life that no civilisation calls home, picked from the life rows, so the card shows its ladder: the highest rung first, a neighbour world for the orbit strip when one is found. */
+async function lifeWorld(page: Page): Promise<void> {
+  await escapeAll(page)
+  const rows = await hook<{ hostId: number; slot: number; rung: number }[]>(page, 'life')
+  const civs = await hook<{ civs: Record<string, number>[] }>(page, 'civs')
+  const homes = new Set(civs.civs.flatMap((c) => [`${c.homeHost}:${c.slot}`, `${c.seatHost}:${c.seatSlot}`, `${c.lostHost}:${c.lostSlot}`]))
+  const pool = rows.filter((r) => r.rung >= 1 && r.rung < 7 && !homes.has(`${r.hostId}:${r.slot}`)).sort((a, b) => b.rung - a.rung)
+  let fallback: { hostId: number; slot: number } | null = null
+  for (const row of pool.slice(0, 30)) {
+    if (!(await hook<boolean>(page, 'selectWorld', row.hostId, row.slot))) {
+      continue
+    }
+    await settle(page, 1200)
+    if (!(await shown(page, '.card-portrait'))) {
+      await press(page, 'Escape', 1200)
+    }
+    if (!(await shown(page, '.card-ladder')) || !(await shown(page, '.card-portrait'))) {
+      continue
+    }
+    if (await page.evaluate(() => (document.querySelector('.card .strip')?.childElementCount ?? 0) > 1)) {
+      return
+    }
+    fallback = row
+  }
+  if (fallback === null) {
+    throw new Error('no living world that is not a civilisation home')
+  }
+  await hook(page, 'selectWorld', fallback.hostId, fallback.slot)
+  await settle(page, 1200)
+  sceneNotes.push('no living world has a neighbour on its orbit strip; the picture shows one without')
+}
+
 /* The hand's preview open on the world shown (LB-8): sparks granted through the dev hook, then the first power the sim allows here, comet first. */
 async function openHand(page: Page): Promise<void> {
   await hook(page, 'handGrant', 12)
@@ -124,7 +156,15 @@ export const SCENES: readonly Scene[] = [
     img: 'world',
     guide: 'world',
     setup: async (page) => {
-      await civWorld(page, 'main', true, '.card .strip:has(> :nth-child(2))')
+      await lifeWorld(page)
+      await settle(page, 1500)
+    },
+  },
+  {
+    img: 'home',
+    guide: 'home',
+    setup: async (page) => {
+      await civWorld(page, 'main', true, '.world-bar:not([hidden]) .world-counts:not([hidden])')
       await settle(page, 2500)
     },
   },

@@ -15,7 +15,7 @@ import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import { CloseTargets } from './closeTargets'
 import { SelfClose } from './closeSelf'
-import { CloseScenes } from './closeScenes'
+import { CloseScenes, type CloseScenesDeps } from './closeScenes'
 import { reachedSystemStop } from './systemStop'
 import { CloseWheel } from './closeWheel'
 
@@ -40,6 +40,7 @@ export interface CloseUpDeps {
   selector: SelectionControl
   lookup: WorldLookup
   clouds: () => boolean
+  world?: CloseScenesDeps['world']
   flight: FlightLink
   artW: () => number
   artH: () => number
@@ -73,7 +74,7 @@ export class CloseUp {
     this.d = deps
     this.self = new SelfClose({ seed: deps.seed, client: deps.client, camera: deps.camera, selection: deps.selection, selector: deps.selector, lookup: deps.lookup, flying: () => deps.flight.busy(), centres: deps.centres })
     this.targets = new CloseTargets({ client: deps.client, camera: deps.camera, selector: deps.selector, lookup: deps.lookup, self: this.self, artW: deps.artW, artH: deps.artH })
-    this.scenes = new CloseScenes({ seed: deps.seed, client: deps.client, camera: deps.camera, lookup: deps.lookup, self: this.self, clouds: deps.clouds })
+    this.scenes = new CloseScenes({ seed: deps.seed, client: deps.client, camera: deps.camera, lookup: deps.lookup, self: this.self, clouds: deps.clouds, world: deps.world })
     this.wheel = new CloseWheel({ camera: deps.camera, intake: deps.intake, lookup: deps.lookup, selection: deps.selection, selector: deps.selector, targets: this.targets, self: this.self, flight: deps.flight, blocked: deps.blocked, close: this })
   }
 

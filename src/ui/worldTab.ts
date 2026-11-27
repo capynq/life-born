@@ -5,8 +5,9 @@ import { artBox, SPRITE_ART } from './artUnit'
 import { element } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import type { ElemFact, LadderFacts, WorldPicture } from './worldFacts'
+import { WorldBar, type HomeWorldCard } from './worldBar'
 
-/* The World tab's picture block (LB-124 card): the orbit strip, the warmth bar with water, air and ice, and the life ladder. Each part redraws only when its own facts change; every picture has a hover and focus tip in plain words. */
+/* The World tab's picture block (LB-124 card): a home world's row of views and counts (W4), the orbit strip, the warmth bar with water, air and ice, and the life ladder, which a home world folds away (its minds are on the Civilisation tab). Each part redraws only when its own facts change; every picture has a hover and focus tip in plain words. */
 
 function tipped(tips: TipLayer, node: HTMLElement, label: string): void {
   node.tabIndex = 0
@@ -32,6 +33,9 @@ export class WorldPictures {
   private readonly ladder: CardLadder
   private readonly mark: HTMLSpanElement
   private keys = { band: '', temp: '', elems: '', ladder: '' }
+  readonly home: WorldBar
+  private homeOn = false
+  private ladderShown = false
 
   constructor(private readonly tips: TipLayer) {
     this.root = element('div', 'card-world')
@@ -52,7 +56,14 @@ export class WorldPictures {
     this.mark = element('span', 'card-pic card-step-mark')
     artBox(this.mark, SPRITE_ART)
     tipped(tips, this.mark, '')
-    this.root.append(this.band, row, this.ladder.root)
+    this.home = new WorldBar(tips)
+    this.root.append(this.home.root, this.band, row, this.ladder.root)
+  }
+
+  showHome(card: HomeWorldCard | null): void {
+    this.home.show(card)
+    this.homeOn = card !== null
+    this.ladder.root.hidden = !this.ladderShown || this.homeOn
   }
 
   show(p: WorldPicture | null): void {
@@ -92,7 +103,8 @@ export class WorldPictures {
   }
 
   private showLadder(ladder: LadderFacts | null): void {
-    this.ladder.root.hidden = ladder === null
+    this.ladderShown = ladder !== null
+    this.ladder.root.hidden = ladder === null || this.homeOn
     if (ladder === null) {
       return
     }
