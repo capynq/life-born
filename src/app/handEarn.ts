@@ -1,7 +1,14 @@
 import type { PinKey } from '../ui/feedTypes'
 
-/* Sparks, the hand's budget, earned on the page once per distinct key (powers design 1, "Costs and budget", and 5, "PageState.hand"): each Story first `first:<pin>` (+1); on a saved world its first life `life:<sysId>.<slot>` (+1) and its minds `minds:<sysId>.<slot>` (+2); each turning point of a saved civ `tp:<civ>.<tp>` (+1). Saving by itself earns nothing, and a key once earned stays earned after the world is unsaved, reset or destroyed. The weights are the design's H1 to H3. */
+/* Sparks, the hand's budget, earned on the page once per distinct key (powers design 1, "Costs and budget", and 5, "PageState.hand"): each Story first about life and civilisations `first:<pin>` (+1, see PAYING_FIRSTS); on a saved world its first life `life:<sysId>.<slot>` (+1) and its minds `minds:<sysId>.<slot>` (+2); each turning point of a saved civ `tp:<civ>.<tp>` (+1). Saving by itself earns nothing, and a key once earned stays earned after the world is unsaved, reset or destroyed. The weights are the design's H1 to H3. */
 export const SPARKS = { first: 1, life: 1, minds: 2, tp: 1 } as const
+
+/* The Story firsts that pay a spark (owner, 2026-11-27); every other first pays nothing and is not kept. */
+export const PAYING_FIRSTS: readonly PinKey[] = ['habitableWorld', 'firstLife', 'firstMinds', 'firstStarfarers', 'firstContact', 'galaxyUnited', 'firstCivLost']
+
+const PAYS_FIRST = new Set<string>(PAYING_FIRSTS)
+
+const FIRST_PREFIX = 'first:'
 
 type EarnKind = keyof typeof SPARKS
 
@@ -44,7 +51,9 @@ export class HandEarn {
   /* `restored` is the save's `page.hand`; a resumed save without one (written before the hand, or with nothing earned) is seeded once from what it already holds. */
   constructor(restored: HandPageState | undefined, resumed: boolean) {
     for (const key of restored?.earned ?? []) {
-      this.add(key)
+      if (!key.startsWith(FIRST_PREFIX) || PAYS_FIRST.has(key.slice(FIRST_PREFIX.length))) {
+        this.add(key)
+      }
     }
     this.seedOwed = resumed && (restored === undefined || restored.earned.length === 0)
   }
@@ -69,7 +78,9 @@ export class HandEarn {
   /* Each pinned Story first, by its pin. */
   noteFirsts(pins: Iterable<PinKey>): void {
     for (const pin of pins) {
-      this.add(`first:${pin}`)
+      if (PAYS_FIRST.has(pin)) {
+        this.add(`${FIRST_PREFIX}${pin}`)
+      }
     }
   }
 

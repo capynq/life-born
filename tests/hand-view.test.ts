@@ -226,9 +226,9 @@ describe('an older save is seeded once', () => {
       expect(hand.earn.has(`life:${other}.1`)).toBe(false)
       expect(hand.earn.has('tp:2.0')).toBe(false)
       expect(hand.exportState()?.earned.length).toBe(5)
-      const fresh = wiring(host.region.seed, frame, { resumed: true, restored: { earned: ['first:starBorn'] }, saved: { planetSaved: () => true, rows }, life: { aliveRows, rowOf: () => undefined } })
+      const fresh = wiring(host.region.seed, frame, { resumed: true, restored: { earned: ['first:firstLife'] }, saved: { planetSaved: () => true, rows }, life: { aliveRows, rowOf: () => undefined } })
       fresh.observe(frame, 0)
-      expect(fresh.earn.earned).toEqual(['first:starBorn'])
+      expect(fresh.earn.earned).toEqual(['first:firstLife'])
     },
     TIMEOUT,
   )

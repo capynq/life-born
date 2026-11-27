@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Command } from '../src/engine/commands'
 import { HandControl, LANDED_MS, type HandKey } from '../src/app/handControl'
 import { handRestored } from '../src/app/handWiring'
-import { HandEarn, sparksOf, SPARKS } from '../src/app/handEarn'
+import { HandEarn, PAYING_FIRSTS, sparksOf, SPARKS } from '../src/app/handEarn'
 import type { HandPreview } from '../src/features/hand/preview'
 import { HAND_MISS } from '../src/features/hand/types'
 import { HAND_REFUSAL } from '../src/systems/hand'
@@ -181,7 +181,7 @@ describe('earning sparks', () => {
   test('each key earns once, at the design weights', () => {
     expect(SPARKS).toEqual({ first: 1, life: 1, minds: 2, tp: 1 })
     const e = new HandEarn(undefined, false)
-    e.noteFirsts(['firstLife', 'firstLife', 'starBorn'])
+    e.noteFirsts(['firstLife', 'firstLife', 'galaxyUnited'])
     e.noteRise(5, 2, 1, true)
     e.noteRise(5, 2, 3, true)
     e.noteRise(5, 2, 7, true)
@@ -189,9 +189,37 @@ describe('earning sparks', () => {
     e.noteTurn(3, 0, true)
     e.noteTurn(3, 0, true)
     e.noteTurn(3, 1, false)
-    expect([...e.earned].sort()).toEqual(['first:firstLife', 'first:starBorn', 'life:5.2', 'minds:5.2', 'tp:3.0'])
+    expect([...e.earned].sort()).toEqual(['first:firstLife', 'first:galaxyUnited', 'life:5.2', 'minds:5.2', 'tp:3.0'])
     expect(e.sparks).toBe(1 + 1 + 1 + 2 + 1)
     expect(e.seeding).toBe(false)
+  })
+
+  test('each life and civilisation first pays one spark, once', () => {
+    expect(PAYING_FIRSTS).toEqual(['habitableWorld', 'firstLife', 'firstMinds', 'firstStarfarers', 'firstContact', 'galaxyUnited', 'firstCivLost'])
+    for (const pin of PAYING_FIRSTS) {
+      const e = new HandEarn(undefined, false)
+      e.noteFirsts([pin, pin])
+      expect(e.earned).toEqual([`first:${pin}`])
+      expect(e.sparks).toBe(1)
+    }
+  })
+
+  test('a first about anything else pays nothing and is not kept', () => {
+    const e = new HandEarn(undefined, false)
+    e.noteFirsts(['starBorn', 'supernova', 'eraPeak'])
+    expect(e.earned).toEqual([])
+    expect(e.sparks).toBe(0)
+    expect(e.exportState()).toBeUndefined()
+  })
+
+  test('a stored list keeps only the paying firsts, and is not written back without them', () => {
+    const stored = { earned: ['first:starBorn', 'first:supernova', 'first:habitableWorld', 'first:eraPeak', 'first:firstGiant', 'first:galaxyUnited', 'life:5.2', 'minds:5.2', 'tp:3.0'] }
+    const e = new HandEarn(stored, false)
+    expect([...e.earned].sort()).toEqual(['first:galaxyUnited', 'first:habitableWorld', 'life:5.2', 'minds:5.2', 'tp:3.0'])
+    expect(e.sparks).toBe(1 + 1 + 1 + 2 + 1)
+    expect(e.has('first:starBorn')).toBe(false)
+    expect(e.exportState()).toEqual({ earned: [...e.earned] })
+    expect(new HandEarn({ earned: ['first:starBorn'] }, false).exportState()).toBeUndefined()
   })
 
   test('saving earns nothing by itself: a world saved after its first life earns only its minds', () => {

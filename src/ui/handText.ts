@@ -37,7 +37,7 @@ export const POWER_TIP = {
   cooler: 'Nudge its climate one step cooler, for good',
 } as const
 
-export const BUDGET_TIP = 'Sparks: you earn them from firsts in the Story and from the life of worlds you save'
+export const BUDGET_TIP = 'Sparks: you earn them from firsts of life and civilisations, and from the life of worlds you save'
 
 export const STATE_LINE = {
   sending: 'On its way',

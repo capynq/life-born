@@ -32,7 +32,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'world.globe': ['The world itself, as it looks now.', 'Click it to frame it in view (Enter).'],
   'world.pictures': ['Its orbit, green where water stays liquid;', 'warmth, then water, air, ice if it has them.'],
   'world.ladder': ['Steps of life, from first cells to minds.', 'A bar under one marks where it is now.'],
-  'world.hand': ['Your hand: comet, shield, warmer, cooler.', 'Sparks come from firsts and saved worlds.'],
+  'world.hand': ['Your hand: comet, shield, warmer, cooler.', 'Sparks: firsts of life and saved worlds.'],
   'world.preview': ['What it would do, before and after, and', 'its cost. The row fades till it lands.'],
   'world.strip': ['Its moons, then the worlds of its star.', 'Click one to go there.'],
 
