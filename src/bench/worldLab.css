@@ -609,3 +609,103 @@ body {
   border-radius: 6px;
   color: var(--wl-ink);
 }
+
+.wl-closer {
+  position: absolute;
+  inset: 0;
+  background: var(--wl-space);
+}
+
+.wl-closer-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.wl-closer-head {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgb(5 6 11 / 0.72);
+  pointer-events: none;
+}
+
+.wl-closer-title {
+  font-family: var(--wl-title);
+  font-size: 20px;
+  color: var(--wl-warm);
+}
+
+.wl-closer-facts {
+  color: var(--wl-soft);
+}
+
+.wl-closer-bar {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wl-sheet {
+  display: block;
+  height: auto;
+  overflow: visible;
+  padding: 16px;
+}
+
+.wl-sheet h1 {
+  margin: 0 0 4px;
+  font: 22px var(--wl-title);
+  color: var(--wl-warm);
+}
+
+.wl-sheet p {
+  margin: 0 0 12px;
+  color: var(--wl-soft);
+}
+
+.wl-sheet-grid {
+  display: grid;
+  justify-content: start;
+  gap: 6px 6px;
+  align-items: start;
+}
+
+.wl-sheet-col,
+.wl-sheet-row {
+  font-size: 13px;
+  color: var(--wl-soft);
+}
+
+.wl-sheet-row {
+  align-self: center;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.wl-sheet-cell {
+  margin: 0;
+}
+
+.wl-sheet-cell canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.wl-sheet-cell figcaption {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--wl-soft);
+}
+
+.wl-sheet-dim canvas {
+  opacity: 0.35;
+}

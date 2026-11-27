@@ -12,15 +12,19 @@ import { COL, varsAt } from '../systems/world/script'
 import { advanceWorld } from '../systems/world/tick'
 import { frontRegions } from '../systems/world/wars'
 import type { CivVars } from '../systems/world/types'
+import { cityAt, cityOrder, CloserPane, type NightMode } from './worldLabCloser'
 import { Controls, DEFAULT_RATE, yearsPerSecond } from './worldLabControls'
 import { GlobeView, type View } from './worldLabGlobe'
 import { Labels } from './worldLabLabels'
 import { Legend } from './worldLabLegend'
 import { runManyWorlds } from './worldLabMany'
+import { runSheet } from './worldLabSheet'
 import { eventsOf } from './worldLabMarks'
 import { Panel, type Sample } from './worldLabPanel'
 import { Scrubber } from './worldLabScrub'
 import { eraText, nameOf, sentence, yearsText } from './worldLabText'
+import { cityName } from '../systems/world/names'
+import type { WorldLook as WorldLookIn } from '../render/closer/fromWorld'
 import { liveView, pastAt, pastList, pastView, type WorldView } from './worldLabView'
 
 /* The world lab (LB-124 W1a): one civ of the real pure civ model on one world, its countries and cities on the game's own globe. Between ticks only the lights flicker and the fronts pulse; every shape on the globe is model state. */
@@ -82,6 +86,10 @@ export function runWorldLab(): void {
     runManyWorlds(host, params)
     return
   }
+  if (params.get('sheet') !== null) {
+    runSheet(host, params)
+    return
+  }
   const first = freshRun(params.get('cls') ?? 'temperate', Number(params.get('seed') ?? 2))
   const lab: Lab = {
     cls: first.built.kind.id,
@@ -109,7 +117,10 @@ export function runWorldLab(): void {
   canvas.className = 'wl-canvas'
   const labels = new Labels()
   const legend = new Legend()
-  stage.append(canvas, labels.root, legend.root)
+  const closer = new CloserPane({ onBack: () => closer.close() }, (dir) => stepCity(dir))
+  closer.mode = (params.get('night') === '1' ? 'night' : params.get('night') === 'cycle' ? 'cycle' : 'day') as NightMode
+  stage.append(canvas, labels.root, legend.root, closer.root)
+  let dive: { t0: number; rot0: number; rot1: number; zoom0: number; region: number } | null = null
   const scrubber = new Scrubber({ onPick: (i) => (lab.past = i) })
   const panel = new Panel()
   const controls = new Controls({
@@ -130,6 +141,9 @@ export function runWorldLab(): void {
   })
   const main = document.createElement('main')
   main.className = 'wl-main'
+  const closerB = Object.assign(document.createElement('button'), { type: 'button', className: 'wl-chip', textContent: 'Closer', title: 'Zoom onto a city (or click a city on the globe)' })
+  closerB.addEventListener('click', () => enterCloser(cityOrder(lab.run.world)[0]?.region ?? -1))
+  controls.top.append(closerB)
   main.append(controls.top, stage, scrubber.root, controls.bottom)
   host.append(main, panel.root)
   const ctx = canvas.getContext('2d') as CanvasRenderingContext2D
@@ -138,6 +152,40 @@ export function runWorldLab(): void {
   function reset(cls: string, seed: number): void {
     const next = freshRun(cls, seed)
     Object.assign(lab, { cls: next.built.kind.id, seed, built: next.built, run: next.run, year: next.run.found, samples: [], hover: -1, past: null })
+  }
+
+  function look(): WorldLookIn {
+    return { surface: lab.built.surface, climate: lab.built.climate, input: lab.built.input, land: lab.built.land, massEarth: lab.built.planet.massEarth }
+  }
+
+  /* A short dive on the globe toward the city, then the Closer view. */
+  function enterCloser(region: number): void {
+    if (region < 0) {
+      return
+    }
+    const rot1 = faceAngle(lab.built, region)
+    const turn = rot1 - globe.rot - 2 * Math.PI * Math.round((rot1 - globe.rot) / (2 * Math.PI))
+    dive = STILL ? null : { t0: performance.now(), rot0: globe.rot, rot1: globe.rot + turn, zoom0: lab.zoom, region }
+    if (dive === null) {
+      closer.open(region)
+    }
+  }
+
+  function stepCity(dir: number): void {
+    const list = cityOrder(lab.run.world)
+    if (list.length === 0) {
+      return
+    }
+    const at = list.findIndex((c) => c.region === closer.region)
+    const next = list[(((at < 0 ? 0 : at + dir) % list.length) + list.length) % list.length]
+    closer.open(next.region)
+  }
+
+  function cityParam(v: string): number {
+    const list = cityOrder(lab.run.world)
+    const s = lab.run.world
+    const byName = list.find((c) => cityName(s.seed, s.civ, c).toLowerCase() === v.toLowerCase())
+    return (byName ?? list[Math.max(0, Math.min(list.length - 1, Number(v) || 0))])?.region ?? -1
   }
 
   function catchUp(): void {
@@ -220,15 +268,29 @@ export function runWorldLab(): void {
     }
     layout()
     const time = STILL ? 0 : now / 1000
+    if (dive !== null) {
+      const k = Math.min(1, (now - dive.t0) / 450)
+      globe.rot = dive.rot0 + (dive.rot1 - dive.rot0) * Math.min(1, k * 1.6)
+      lab.zoom = dive.zoom0 + (3 - dive.zoom0) * k * k
+      if (k >= 1) {
+        closer.open(dive.region)
+        lab.zoom = dive.zoom0
+        dive = null
+      }
+    }
     const view = viewNow()
     const live = lab.past === null ? lab.run.world : null
-    globe.render(lab.built, view, { hoverCountry: lab.hover, time, view: lab.view }, live)
-    if (image !== null) {
-      image.data.set(globe.bytes)
-      ctx.putImageData(image, 0, 0)
+    if (closer.active) {
+      closer.render(look(), lab.run.world, Math.max(lab.run.world.year, lab.year), time)
+    } else {
+      globe.render(lab.built, view, { hoverCountry: lab.hover, time, view: lab.view }, live)
+      if (image !== null) {
+        image.data.set(globe.bytes)
+        ctx.putImageData(image, 0, 0)
+      }
+      labels.update(globe, lab.built, w.seed, w.civ, view, lab.view, ART_SCALE, lab.hover)
+      legend.update(eventsOf(view, live))
     }
-    labels.update(globe, lab.built, w.seed, w.civ, view, lab.view, ART_SCALE, lab.hover)
-    legend.update(eventsOf(view, live))
     const pastText = lab.past === null ? 'Now' : `${yearsText(Math.max(0, view.year - lab.run.found))} · ${eraText(view.era)}`
     scrubber.sync(w, lab.past, pastText)
     if (lab.past === null) {
@@ -249,7 +311,9 @@ export function runWorldLab(): void {
     requestAnimationFrame(frame)
   }
 
+  let press: [number, number] = [0, 0]
   canvas.addEventListener('pointerdown', (e) => {
+    press = [e.clientX, e.clientY]
     drag = e.clientX
     canvas.setPointerCapture(e.pointerId)
   })
@@ -266,7 +330,28 @@ export function runWorldLab(): void {
     const owner = region >= 0 && land.habitable[region] === 1 ? lab.run.world.owner[region] : 255
     lab.hover = owner === 255 ? -1 : owner
   })
-  canvas.addEventListener('pointerup', () => (drag = null))
+  canvas.addEventListener('pointerup', (e) => {
+    drag = null
+    if (Math.hypot(e.clientX - press[0], e.clientY - press[1]) > 3) {
+      return
+    }
+    const r = canvas.getBoundingClientRect()
+    const cell = globe.pick((e.clientX - r.left) / ART_SCALE, (e.clientY - r.top) / ART_SCALE)
+    const region = cell >= 0 ? lab.built.land.cellRegion[cell] : -1
+    if (region >= 0 && cityAt(lab.run.world, region) !== undefined) {
+      enterCloser(region)
+    }
+  })
+  addEventListener('keydown', (e: KeyboardEvent) => {
+    if (!closer.active) {
+      return
+    }
+    if (e.key === 'Escape') {
+      closer.close()
+    } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      stepCity(e.key === 'ArrowRight' ? 1 : -1)
+    }
+  })
   canvas.addEventListener('pointerleave', () => {
     drag = null
     lab.hover = -1
@@ -290,8 +375,19 @@ export function runWorldLab(): void {
     catchUp()
   }
 
+  const cityAtParam = params.get('city')
+  if (params.get('closer') === '1' || cityAtParam !== null) {
+    closer.open(cityParam(cityAtParam ?? '0'))
+  }
+
   Object.assign(window, {
     __worldLab: {
+      closer: (v: string | number | null) => (v === null ? closer.close() : closer.open(cityParam(String(v)))),
+      closerNext: (dir = 1) => stepCity(dir),
+      closerNight: (mode: NightMode) => (closer.mode = mode),
+      closerState: () => ({ open: closer.active, region: closer.region, city: closer.lastCity === null ? null : { ...closer.lastCity, name: cityName(lab.run.world.seed, lab.run.world.civ, closer.lastCity) }, record: closer.last === null ? null : { ...closer.last, site: undefined } }),
+      closerCost: () => closer.cost(),
+      cities: () => cityOrder(lab.run.world).map((c, i) => ({ index: i, id: c.id, region: c.region, name: cityName(lab.run.world.seed, lab.run.world.civ, c), purpose: c.purpose, era: c.eraNow, ruin: c.diedAt >= 0, size: c.size })),
       state: () => {
         const s = lab.run.world
         const v = s.row.length > 0 ? varsAt(s.row, Math.max(s.year, s.row[COL.year]), { ...vars }) : vars
