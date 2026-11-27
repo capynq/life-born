@@ -2,7 +2,7 @@
 id: LB-127
 title: The info card: one pixel unit and one design for every picture
 kind: task
-status: doing
+status: review
 priority: P1
 size: M
 area: [ui]
@@ -26,3 +26,5 @@ The owner (2026-11-27): "make sure all the ui in the body info card is designed 
 ## Notes
 
 - 2026-11-27 builder card1 started (page only). It first makes a contact sheet of the card at units 1, 2 and 3 to confirm the pick of 2. The share bar for the galaxy card (LB-124 polish) lands from another builder in its own module; the guide fix round and re-shoot follow both.
+- 2026-11-27 landed. Unit 2 (confirmed on a sheet of units 1, 2 and 3 sent to the owner): `--card-unit = floor(2 x scale x dpr) / dpr`, one CSS rule sizes every picture from its art size. Portraits 48 -> 72 art px, strip 14 -> 21, sprites all 18 px (were 14 to 30), head emblem drawn at 14x16, sparklines at the unit; stars gained granulation, the hole ring is centred. One frame, dither everywhere, `--line-frame` / `--line-rule` / `--attn` tokens, one `.card-row`, one `CardLadder` (underline for now, dim for not yet). Hand fixes: height held under the pointer (was -85, -38, -23 px over 5 s), waiting state while pending, temperature eases, water told once. Card update 0.287 -> 0.342 ms. Full suite 3,289 pass; trace unchanged; no pins.
+- Left: the budget after a reload with a pending command still overstates until it lands (needs a field in the saved `hand` page state); the hole ring is small and dim; a binary shows one star; the galaxy card's top picture is a sparkline; the moon card was not shot; with the pointer away the card still drops 165 px once when "Done" closes; at device ratio 1 and UI scale 1.25 the pictures do not grow. Other windows break the unit rule (rail emblem 21x24 for 7x8 and 14 px icons, saved list 48-art portraits in 30 px, watch strip icons at 14, 18, 22 px, map banners 11x12 emblems and 13 px icons, the map share strip; codex, dock, settings, finder, story and toasts not checked). Guides to re-shoot: world, world-hand, civ, star, galaxy, hole.
