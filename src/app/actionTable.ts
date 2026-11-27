@@ -24,6 +24,7 @@ import type { PageFlags } from './pageFlags'
 import { stepOutOfSystem } from './stepOut'
 import type { SelectionControl } from './selectionControl'
 import type { SettingsUi } from './settingsWiring'
+import type { CivPage } from './civWiring'
 
 export interface ActionDeps {
   speed: SpeedControl
@@ -50,6 +51,7 @@ export interface ActionDeps {
   codex: Pick<Codex, 'isOpen' | 'toggle' | 'press' | 'close' | 'show' | 'savedNameOf'>
   savedBook: Pick<SavedBook, 'toggle'>
   galaxyList: Pick<GalaxyList, 'isOpen'>
+  civs: Pick<CivPage, 'toggleView' | 'nextCiv'>
   zoomBy: (ax: number, ay: number, factor: number) => void
   now: () => number
   devLog: boolean
@@ -150,6 +152,12 @@ export function buildActions(d: ActionDeps): Record<Action, () => void> {
     },
     galaxies: () => {
       floating.toggle('galaxies')
+    },
+    civView: () => {
+      d.civs.toggleView()
+    },
+    nextCiv: () => {
+      d.civs.nextCiv()
     },
     yourStars: () => {
       pressCodex('saved')

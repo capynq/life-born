@@ -14,6 +14,7 @@ import { civCardLines, galaxyCivLine, type CivCardLines } from './civCard'
 import { CivFirsts, type UnitedGalaxy } from './civFirsts'
 import { CivLayer } from './civLayer'
 import { CivLooks } from './civLooks'
+import { CivPresence } from './civRosterUi'
 import { CivWatch, type OpenAsk } from './civWatch'
 
 export interface CivPageDeps {
@@ -32,6 +33,8 @@ export interface CivPageDeps {
   /* A panel (Settings, Help, the Codex, the log) covers the view: number keys belong to it, not the ask. */
   covered(): boolean
   pace: { attachPlayer(player: () => boolean): void; sync(): void }
+  /* The HUD's civilisation count: a click flies to the next civ. */
+  hudLine?: HTMLElement
 }
 
 const askKey = (ask: OpenAsk): string => `${ask.civ}:${ask.tp}`
@@ -43,6 +46,7 @@ export class CivPage {
   readonly watch: CivWatch
   readonly firsts: CivFirsts
   readonly panel: AskPanel
+  readonly presence: CivPresence
   private picked: string | null = null
 
   constructor(private readonly d: CivPageDeps) {
@@ -70,6 +74,8 @@ export class CivPage {
       },
       keysOff: () => d.covered(),
     })
+    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, storage: d.storage, focus: (target) => d.focus(target) })
+    d.hudLine?.addEventListener('click', () => this.nextCiv())
     d.pace.attachPlayer(() => this.watch.player())
     document.addEventListener('visibilitychange', () => {
       d.pace.sync()
@@ -92,11 +98,27 @@ export class CivPage {
   observe(frame: FrameData, at: number): void {
     this.watch.observe(frame, at)
     this.firsts.observe(frame, at)
+    this.presence.observe(frame, at / 1000)
   }
 
-  noteEvent(event: SimEvent): void {
+  noteEvent(event: SimEvent, realTime = 0): void {
     this.watch.noteEvent(event)
     this.firsts.noteEvent(event, this.d.client.latest)
+    this.presence.noteEvent(event, realTime)
+  }
+
+  /* The civilisations view (V): stars and gas dim, territories stay. */
+  get view(): boolean {
+    return this.presence.view
+  }
+
+  toggleView(): void {
+    this.presence.toggleView()
+  }
+
+  /* J: fly to the next civilisation, biggest first. */
+  nextCiv(): void {
+    this.presence.next(this.d.client.latest)
   }
 
   /* Every tick: the ask panel, and the HUD focus line while an ask is open (undefined otherwise). */

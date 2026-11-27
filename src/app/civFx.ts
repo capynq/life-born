@@ -3,7 +3,7 @@ import type { CivBook } from './civBook'
 
 /* The civ layer's short-lived marks (LB-9 C4). Every life is in wall seconds, so what one event looks like does not change with the years-per-second pick; only how many land in a second does. Pulses and embers name a system (sysId), resolved to a body when drawn, so a system the page has lost is skipped. */
 
-export const LIFE = { pulse: 1.1, found: 2.6, ember: 7, ship: 1.3, fadeIn: 0.7, level: 0.8, markFade: 3 }
+export const LIFE = { pulse: 1.1, found: 2.6, ember: 14, ship: 1.3, fadeIn: 0.7, level: 0.8, markFade: 3 }
 
 export type PulseKind = 'settle' | 'lose' | 'found' | 'split' | 'meet'
 

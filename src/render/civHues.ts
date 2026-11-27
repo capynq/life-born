@@ -38,6 +38,45 @@ export class HueBook {
     }
   }
 
+  /* Civs out of view with no hue yet (LB-124: the rail lists every civ in its map hue) take the least-held hue that no civ in view wears, never their parent's while another is free, and among those the one furthest from the hues already held. They keep it; `assign` settles any clash once they come into view. */
+  fill(civs: readonly number[], inView: ReadonlySet<number>, parentOf: (civ: number) => number): void {
+    const taken = new Uint8Array(CIV_HUES)
+    for (const civ of inView) {
+      const hue = this.hues.get(civ)
+      if (hue !== undefined) {
+        taken[hue] = 1
+      }
+    }
+    for (const civ of civs) {
+      if (this.hues.has(civ)) {
+        continue
+      }
+      const parentHue = this.hues.get(parentOf(civ)) ?? -1
+      let best = HUE_ORDER[0]
+      let bestScore = Infinity
+      for (const hue of HUE_ORDER) {
+        const score = taken[hue] * 1000 + (hue === parentHue ? 500 : 0) + this.held[hue] * 10 - this.gapOf(hue)
+        if (score < bestScore) {
+          best = hue
+          bestScore = score
+        }
+      }
+      this.set(civ, best)
+    }
+  }
+
+  /* How far, in hue steps (at most 4), a hue sits from the nearest hue another civ holds. */
+  private gapOf(hue: number): number {
+    let gap = 4
+    for (let d = 1; d < 4; d++) {
+      if ((hue - d >= 0 && this.held[hue - d] > 0) || (hue + d < CIV_HUES && this.held[hue + d] > 0)) {
+        gap = d
+        break
+      }
+    }
+    return gap
+  }
+
   get size(): number {
     return this.hues.size
   }

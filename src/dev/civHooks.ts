@@ -20,6 +20,7 @@ export interface CivLayerReadout {
   read: { p50: number; p95: number; n: number }
   build: { p50: number; p95: number; n: number }
   draw: { p50: number; p95: number; n: number }
+  dom: { p50: number; p95: number; n: number }
   hues: Record<string, number>
   inView: number[]
   clash: boolean
@@ -78,7 +79,7 @@ function layerReadout(layer: CivLayer, frame: FrameData | null): CivLayerReadout
   }
   const inView = layer.inViewCivs()
   const shown = inView.map((civ) => layer.hues.hueOf(civ))
-  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), hues, inView, clash: new Set(shown).size !== shown.length, overflows: layer.hues.overflows, changes: layer.hues.changes, tally: layer.tally(), capitals: capitalsOf(layer, frame) }
+  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), dom: quantiles(layer.domMs), hues, inView, clash: new Set(shown).size !== shown.length, overflows: layer.hues.overflows, changes: layer.hues.changes, tally: layer.tally(), capitals: capitalsOf(layer, frame) }
 }
 
 /* Dev only (LB-9 C3): `civs()` decodes the latest frame's civ tables; `civWatch` and `civChoice` send the year-keyed commands the C5 card will send. */
@@ -108,6 +109,7 @@ export function civHooksOf(source: CivSource): CivHooks {
         layer.buildMs.length = 0
         layer.readMs.length = 0
         layer.drawMs.length = 0
+        layer.domMs.length = 0
       }
       return out
     },

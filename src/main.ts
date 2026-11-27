@@ -259,7 +259,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const lifeBook = new LifeBook()
   const lookup = new WorldLookup({ seed: params.seed, client, naming, names, galaxies, rogueCauses, life: lifeBook, civ: { markOf: (host, sys, planet) => civPage.looks.markOf(host, sys, planet) } })
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
-  const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace })
+  const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, hudLine: hud.civLine })
   const civs = civPage.layer
   const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined, lifeTold: (sysId, planet, nowMs) => lifeWatch.toldRecently(sysId, planet, nowMs), hasLife: (hostId, planet) => lifeBook.rungOf(hostId, planet) >= 1 })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
@@ -400,6 +400,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     codex,
     savedBook,
     galaxyList: galaxyTour.finder.panel,
+    civs: civPage,
     zoomBy: (ax, ay, factor) => {
       input.zoomBy(ax, ay, factor)
     },

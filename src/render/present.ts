@@ -83,7 +83,8 @@ export class Presenter {
     return { artW, artH }
   }
 
-  present(fb: Framebuffer, bloom: Bloom, clouds: CloudLayer | null = null, grade: FinaleGrade | null = null): void {
+  /* `veil` scales the soft cloud planes (the civilisations view dims the gas). */
+  present(fb: Framebuffer, bloom: Bloom, clouds: CloudLayer | null = null, grade: FinaleGrade | null = null, veil = 1): void {
     const art = this.artFor(fb.width, fb.height)
     fb.toRGBA(art.data)
     this.artContext.putImageData(art, 0, 0)
@@ -92,6 +93,7 @@ export class Presenter {
     ctx.globalCompositeOperation = 'source-over'
     ctx.drawImage(this.artCanvas, 0, 0)
 
+    ctx.globalAlpha = veil
     if (clouds !== null && clouds.hasBackdrop) {
       drawPlane(this.display, this.backdropPlane, clouds.backdrop, clouds.width, clouds.height, 'screen', fb.width, fb.height)
     }
@@ -104,6 +106,7 @@ export class Presenter {
     if (clouds !== null && clouds.hasAbsorb) {
       drawPlane(this.display, this.shadePlane, clouds.shade, clouds.width, clouds.height, 'source-over', fb.width, fb.height)
     }
+    ctx.globalAlpha = 1
 
     if (bloom.width !== 0 && bloom.height !== 0) {
       const glow = this.bloomFor(bloom.width, bloom.height)

@@ -2686,3 +2686,373 @@
 .ask-other {
   font-size: var(--fs-sm);
 }
+
+/* Civilisations (LB-124): the HUD count, the rail on the left, the map banners. Mixed case, the body face for text and the title face for names. */
+.hud .hud-civs {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.civ-emblem,
+.civ-icon {
+  flex: none;
+  display: inline-block;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.civ-rail {
+  position: absolute;
+  z-index: var(--z-panel);
+  left: var(--gutter);
+  top: calc(var(--gutter) + 96px * var(--ui-scale));
+  width: var(--col);
+  max-height: calc(100vh - var(--civ-rail-top, 112px) - var(--dock) - 64px * var(--ui-scale));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: calc(4px * var(--ui-scale));
+  padding: calc(6px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+}
+
+.civ-rail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(2px * var(--ui-scale)) calc(8px * var(--ui-scale));
+}
+
+.civ-rail-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(6px * var(--ui-scale));
+  padding: 0;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font-family: var(--font-title);
+  font-size: var(--fs);
+}
+
+.civ-rail-chevron::after {
+  content: '▾';
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  color: var(--ink-soft);
+}
+
+.civ-rail.is-collapsed .civ-rail-chevron::after {
+  content: '▸';
+}
+
+.civ-rail-count {
+  order: 3;
+  flex: 1 0 100%;
+  min-width: 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.civ-rail .civ-view-btn {
+  margin-left: auto;
+  width: auto;
+  height: calc(22px * var(--ui-scale));
+  padding: 0 calc(8px * var(--ui-scale));
+  font-size: var(--fs-xs);
+}
+
+.civ-rail .civ-view-btn[aria-pressed='true'] {
+  color: var(--ink-strong);
+  background: #2a4478;
+  border-color: var(--accent);
+}
+
+.civ-rail.is-collapsed .civ-rows {
+  display: none;
+}
+
+.civ-rows {
+  display: flex;
+  flex-direction: column;
+  gap: calc(2px * var(--ui-scale));
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.civ-row {
+  --civ-hue: #9fe0e6;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+  padding: calc(4px * var(--ui-scale)) calc(6px * var(--ui-scale));
+  color: #c0cbdc;
+  text-align: left;
+  background: rgba(20, 26, 46, 0.35);
+  border: 1px solid transparent;
+  border-left: 3px solid var(--civ-hue);
+  cursor: pointer;
+}
+
+.civ-row:hover,
+.civ-row:focus-visible {
+  border-color: var(--civ-hue);
+  outline: none;
+}
+
+.civ-row.is-selected {
+  background: rgba(42, 68, 120, 0.55);
+  border-color: var(--civ-hue);
+}
+
+.civ-row.is-ended {
+  opacity: 0.55;
+}
+
+.civ-row .civ-emblem {
+  width: calc(21px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+}
+
+.civ-row-mid {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.civ-row-name {
+  color: var(--ink-strong);
+  font-family: var(--font-title);
+  font-size: var(--fs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.civ-row-meta {
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale));
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.civ-row-meta .civ-icon,
+.civ-badge .civ-icon {
+  width: calc(14px * var(--ui-scale));
+  height: calc(14px * var(--ui-scale));
+}
+
+.civ-row-right {
+  display: grid;
+  justify-items: end;
+  gap: calc(3px * var(--ui-scale));
+}
+
+.civ-row-top {
+  display: flex;
+  align-items: center;
+  gap: calc(5px * var(--ui-scale));
+}
+
+.civ-spark {
+  width: calc(44px * var(--ui-scale));
+  height: calc(14px * var(--ui-scale));
+  image-rendering: pixelated;
+}
+
+.civ-row-count {
+  color: var(--ink-strong);
+  font-size: var(--fs-xs);
+}
+
+.civ-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--ui-scale));
+  padding: 0 calc(4px * var(--ui-scale));
+  font-size: var(--fs-xs);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.civ-badge.is-gold {
+  color: #ffd27a;
+  border-color: #b38b3a;
+}
+
+.civ-badge.is-bad {
+  color: #ff9b8f;
+  border-color: #c4473a;
+}
+
+.civ-badge.is-new {
+  color: #a7e36b;
+  border-color: #5f8f3a;
+}
+
+.civ-badge.is-calm {
+  color: var(--ink-soft);
+}
+
+.civ-row.is-trouble .civ-badge {
+  animation: civ-pulse 1.2s ease-in-out infinite;
+}
+
+.civ-row.is-new {
+  animation: civ-slide 0.6s ease-out;
+}
+
+.civ-row.is-flash {
+  animation: civ-flash 1.4s ease-out;
+}
+
+.civ-news {
+  --civ-hue: #9fe0e6;
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+  padding: calc(5px * var(--ui-scale)) calc(6px * var(--ui-scale));
+  color: #c0cbdc;
+  font-size: var(--fs-xs);
+  background: rgba(42, 68, 120, 0.4);
+  border: 1px solid var(--civ-hue);
+}
+
+.civ-news .civ-emblem {
+  width: calc(21px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+}
+
+.civ-news-title {
+  display: block;
+  color: var(--ink-strong);
+  font-family: var(--font-title);
+  font-size: var(--fs-sm);
+  font-weight: normal;
+}
+
+.civ-news.is-in {
+  animation: civ-slide 0.5s ease-out;
+}
+
+.civ-banners {
+  z-index: var(--z-canvas);
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.civ-banner {
+  --civ-hue: #9fe0e6;
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale));
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  white-space: nowrap;
+  color: var(--ink-strong);
+  background: rgba(5, 6, 11, 0.82);
+  border: 1px solid var(--civ-hue);
+  font-size: 13px;
+}
+
+.civ-banner .civ-emblem {
+  width: 11px;
+  height: 12px;
+}
+
+.civ-banner .civ-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.civ-banner-name {
+  font-family: var(--font-title);
+  color: var(--ink-strong);
+}
+
+.civ-banner-count {
+  color: #c0cbdc;
+  font-size: 12px;
+}
+
+.civ-banner.is-small {
+  height: 17px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.civ-banner.is-small .civ-emblem {
+  width: 7px;
+  height: 8px;
+}
+
+.civ-banner.is-ended {
+  color: var(--ink-soft);
+  border-style: dashed;
+  opacity: 0.8;
+}
+
+.civ-banner.is-warn {
+  animation: civ-warn 0.9s steps(2, jump-none) infinite;
+}
+
+@keyframes civ-warn {
+  from {
+    border-color: var(--civ-hue);
+  }
+  to {
+    border-color: #ff7a6b;
+    box-shadow: 0 0 0 1px #ff7a6b;
+  }
+}
+
+@keyframes civ-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes civ-slide {
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
+}
+
+@keyframes civ-flash {
+  from {
+    background: rgba(159, 224, 230, 0.35);
+  }
+}
+
+#ui.reduce-motion .civ-banner.is-warn,
+#ui.reduce-motion .civ-row,
+#ui.reduce-motion .civ-row .civ-badge,
+#ui.reduce-motion .civ-news {
+  animation: none;
+}
+
+#ui.reduce-motion .civ-banner.is-warn {
+  border-color: #ff7a6b;
+}
+
+#ui.tour-fade .civ-rail {
+  opacity: 0.2;
+  transition: opacity 2s ease;
+}

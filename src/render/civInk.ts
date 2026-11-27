@@ -1,4 +1,4 @@
-/* The civ inks (LB-9 C4): CIV_HUES dim, desaturated hues over the cool and magenta range (HUE_FROM_DEG to HUE_TO_DEG, away from the stars' red-to-yellow and near-white), so a tint never reads as a star or a glow; three inks each (tint, a second shade for a civil war's faction, a line for rings, borders and ships). They sit after the art palette (from INK_BASE), so the colour searches over PALETTE_SIZE never pick them. */
+/* The civ inks (LB-9 C4, LB-124): CIV_HUES hues over the cool and magenta range (HUE_FROM_DEG to HUE_TO_DEG, away from the stars' red-to-yellow and near-white). The globe's three muted inks per hue come first (tint, shade, line); the map's four bold inks per hue follow (fill, wash, edge, route), then the shared map inks (MAP_INK). All sit after the art palette (from INK_BASE), so the colour searches over PALETTE_SIZE never pick them. */
 export const INK_BASE = 49
 export const CIV_HUES = 16
 const INKS_PER_HUE = 3
@@ -30,17 +30,66 @@ function hex(h: number, s: number, l: number): string {
   return `#${byte(channel(p, q, h + 1 / 3))}${byte(channel(p, q, h))}${byte(channel(p, q, h - 1 / 3))}`
 }
 
+const MAP = { s: 0.62, l: 0.58 }
+const WASH = { s: 0.5, l: 0.16 }
+const EDGE = { s: 0.75, l: 0.8 }
+const ROUTE = { s: 0.66, l: 0.68 }
+const MAP_INKS_PER_HUE = 4
+/* Neighbouring hues on the wheel alternate darker and lighter, so two civs a step apart still read apart. */
+const MAP_LIFT = 0.09
+
+const hueOfIndex = (k: number): number => (HUE_FROM_DEG + ((HUE_TO_DEG - HUE_FROM_DEG) * k) / (CIV_HUES - 1)) / 360
+
+/* The shared map inks: the contact front's alarm and hatch, an ended civ's grey and its dotted edge, the capital crown's two golds and a ship's white. */
+const SHARED_HEX = ['#ff7a6b', '#ffecdc', '#4a4d5c', '#9a9cab', '#ffd27a', '#ff9f43', '#f2f6ff'] as const
+
 function inks(): string[] {
   const out: string[] = []
   for (let k = 0; k < CIV_HUES; k++) {
-    const h = (HUE_FROM_DEG + ((HUE_TO_DEG - HUE_FROM_DEG) * k) / (CIV_HUES - 1)) / 360
+    const h = hueOfIndex(k)
     out.push(hex(h, TINT.s, TINT.l), hex(h, SHADE.s, SHADE.l), hex(h, LINE.s, LINE.l))
   }
+  for (let k = 0; k < CIV_HUES; k++) {
+    const h = hueOfIndex(k)
+    const lift = k % 2 === 0 ? -MAP_LIFT : MAP_LIFT
+    out.push(hex(h, MAP.s, MAP.l + lift), hex(h, WASH.s, WASH.l), hex(h, EDGE.s, EDGE.l + lift * 0.6), hex(h, ROUTE.s, ROUTE.l + lift * 0.8))
+  }
+  out.push(...SHARED_HEX)
   return out
 }
 
 export const CIV_INK_HEX: readonly string[] = inks()
 export const INK_COUNT = CIV_INK_HEX.length
+export const MAP_BASE = INK_BASE + CIV_HUES * INKS_PER_HUE
+const SHARED_BASE = MAP_BASE + CIV_HUES * MAP_INKS_PER_HUE
+export const MAP_INK = { front: SHARED_BASE, hatch: SHARED_BASE + 1, ended: SHARED_BASE + 2, endedEdge: SHARED_BASE + 3, crown: SHARED_BASE + 4, crownDark: SHARED_BASE + 5, ship: SHARED_BASE + 6 } as const
+
+export function fillInk(hue: number): number {
+  return MAP_BASE + hue * MAP_INKS_PER_HUE
+}
+
+export function washInk(hue: number): number {
+  return MAP_BASE + hue * MAP_INKS_PER_HUE + 1
+}
+
+export function edgeInk(hue: number): number {
+  return MAP_BASE + hue * MAP_INKS_PER_HUE + 2
+}
+
+export function routeInk(hue: number): number {
+  return MAP_BASE + hue * MAP_INKS_PER_HUE + 3
+}
+
+/* A hue's map colour as CSS hex, for the banners and the rail. */
+export function hueHex(hue: number): string {
+  return CIV_INK_HEX[fillInk(hue) - INK_BASE]
+}
+
+export function hueEdgeHex(hue: number): string {
+  return CIV_INK_HEX[edgeInk(hue) - INK_BASE]
+}
+
+export const ENDED_HEX = SHARED_HEX[3]
 
 export function tintInk(hue: number): number {
   return INK_BASE + hue * INKS_PER_HUE

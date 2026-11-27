@@ -27,6 +27,7 @@ import { collectSystems, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystem
 import type { SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
 import { Territory } from './territory'
+import { CIV_VIEW_DIM, dimArt } from './civView'
 
 export type { BodyMarker, SceneState } from './sceneState'
 export {
@@ -145,10 +146,10 @@ export class SceneRenderer {
     if (state.ghz !== undefined) {
       drawGhzRing(fb, camera, state.ghz, galaxyBorderFade(alpha) * (state.borderFade ?? 1))
     }
-    if (state.civ !== undefined) {
-      const civBegin = performance.now()
-      this.territory.draw(fb, state.civ)
-      this.civMs = performance.now() - civBegin
+    const civ = state.civ
+    this.civMs = 0
+    if (civ !== undefined && !civ.view) {
+      this.civTimed(() => this.territory.fill(fb, civ))
     }
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
     if (state.close !== undefined) {
@@ -173,6 +174,15 @@ export class SceneRenderer {
     }
     this.effects.update(state.realTime, state.simTime)
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)
+    if (civ !== undefined) {
+      this.civTimed(() => {
+        if (civ.view) {
+          dimArt(fb)
+          this.territory.fill(fb, civ)
+        }
+        this.territory.over(fb, civ)
+      })
+    }
     const ownClose = state.close?.self !== undefined
     if (state.hover && !ownClose) {
       drawHover(fb, state.hover, camera, close)
@@ -190,10 +200,16 @@ export class SceneRenderer {
       drawBangFlash(fb, state.opening.bangFlash, grain, glowOrigin)
     }
     this.holes.pump()
-    this.bloom.process(fb, 1)
+    this.bloom.process(fb, civ?.view === true ? CIV_VIEW_DIM : 1)
     for (let k = 0; k < this.tintMarks.length; k += 2) {
       fb.set(this.tintMarks[k], this.tintMarks[k + 1], C.ice)
     }
     return streaks
+  }
+
+  private civTimed(draw: () => void): void {
+    const begin = performance.now()
+    draw()
+    this.civMs += performance.now() - begin
   }
 }

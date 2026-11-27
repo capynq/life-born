@@ -28,6 +28,8 @@ export type Action =
   | 'devLog'
   | 'bookmark'
   | 'galaxies'
+  | 'civView'
+  | 'nextCiv'
 
 export const CLOSE_TIP = 'Close (Esc)'
 
@@ -147,6 +149,10 @@ const KEY_ACTIONS: ReadonlyMap<string, Action> = new Map<string, Action>([
   ['B', 'bookmark'],
   ['g', 'galaxies'],
   ['G', 'galaxies'],
+  ['v', 'civView'],
+  ['V', 'civView'],
+  ['j', 'nextCiv'],
+  ['J', 'nextCiv'],
 ])
 
 /* The one tooltip shape for a control with a key: "Label (Key)", then the reason when the control is off. */
@@ -191,4 +197,6 @@ export const ACTION_LABELS: Record<Action, ActionLabel> = {
   devLog: { label: 'Dev log', hotkey: 'debug' },
   bookmark: { label: 'Save', hotkey: 'B' },
   galaxies: { label: 'Galaxy finder', hotkey: 'G' },
+  civView: { label: 'Civilisations view', hotkey: 'V' },
+  nextCiv: { label: 'Next civilisation', hotkey: 'J' },
 }

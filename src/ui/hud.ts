@@ -153,7 +153,7 @@ export class Hud {
     this.galaxyForming.className = 'hud-dim'
     this.galaxyForming.hidden = true
     this.galaxies.append(this.galaxyText, this.galaxyForming)
-    this.civs = element('line')
+    this.civs = element('line hud-civs is-link')
     this.civs.hidden = true
     this.speed = element('line')
     this.fateLine = element('line fate-clock')
@@ -173,14 +173,19 @@ export class Hud {
     this.space.dataset.tip = SCALE_TIP
     this.counts = element('hud-counts')
     this.debugLines = [this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf]
-    this.counts.append(this.stars, this.planets, this.galaxies, this.civs)
+    this.counts.append(this.stars, this.planets, this.galaxies)
     this.counts.insertBefore(this.space, this.stars)
-    panel.append(this.clock, this.era, this.focus, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.marks, this.saved)
+    panel.append(this.clock, this.era, this.focus, this.civs, this.speed, this.fateLine, this.counts, this.debugHead, this.bodies, this.dust, this.remnants, this.moons, this.rogues, this.perf, this.dark, this.marks, this.saved)
     root.append(panel)
   }
 
   get galaxyLine(): HTMLElement {
     return this.galaxies
+  }
+
+  /* The civilisation count, always shown once a civ exists (LB-124). */
+  get civLine(): HTMLElement {
+    return this.civs
   }
 
   get scaleElement(): HTMLElement {
@@ -254,7 +259,7 @@ export class Hud {
     if (info.civTip === undefined || civCount === 0) {
       delete this.civs.dataset.tip
     } else {
-      this.civs.dataset.tip = info.civTip
+      this.civs.dataset.tip = `${info.civTip} · click or J for the next one`
     }
     this.speed.textContent = speedReadout(info.speed, info.effectiveSpeed, info.lagging === true, info.ended === true)
     this.space.hidden = !started || info.scale === undefined

@@ -27,7 +27,12 @@ import type { GalaxyFinder } from '../galaxyFinder'
 import type { LateStory } from '../lateStory'
 import { combineGrade } from '../../render/starlight'
 import type { CivLayer } from '../civLayer'
-import { civSceneOf } from '../civScene'
+import { civBands, civSceneOf } from '../civScene'
+import type { CivPage } from '../civWiring'
+import { CIV_VIEW_DIM } from '../../render/civView'
+import { LABEL_BOX_PX } from '../../galaxies/labels'
+import { reducedMotion } from '../../ui/motion'
+import { ART_SCALE } from '../../config'
 
 const DRAW_SAMPLE_LIMIT = 600
 
@@ -59,6 +64,7 @@ export interface DrawPhaseDeps {
   finder: Pick<GalaxyFinder, 'refresh'>
   lateStory: LateStory
   civs: Pick<CivLayer, 'scene' | 'seen' | 'noteDrawn'>
+  civPage: Pick<CivPage, 'view' | 'presence'>
 }
 
 export class DrawPhase {
@@ -133,7 +139,7 @@ export class DrawPhase {
       tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),
       streaks: opening.finale.streakLook(frame),
       twinkle: opening.finale.twinkle(realTime),
-      civ: civSceneOf(this.d.civs, c, camera),
+      civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still: reducedMotion(), slotAt: (frame, index, slot) => this.d.lookup.slotAt(frame, index, slot) }),
       ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0) : undefined,
     }
     if (this.d.civs.seen) {
@@ -175,7 +181,11 @@ export class DrawPhase {
     systemLabels.update(scene.systemLabels)
     finder.refresh(at, frame)
     const farGlows = starLodAlpha(camera.zoom, farZoomOf(galaxies.list)) < 1
-    galaxyLabels.update(layoutGalaxyLabels(galaxiesImaged, camera, galaxyWatch.labelList, scene.borders, galaxyWatch.sel?.uid ?? null, galaxyWatch.avoid(at), farGlows), galaxyWatch.sel?.uid ?? null)
+    const laid = layoutGalaxyLabels(galaxiesImaged, camera, galaxyWatch.labelList, scene.borders, galaxyWatch.sel?.uid ?? null, galaxyWatch.avoid(at), farGlows)
+    galaxyLabels.update(laid, galaxyWatch.sel?.uid ?? null)
+    const bands = civBands(camera, galaxiesImaged)
+    const boxes = laid.map((l) => ({ x: l.x - LABEL_BOX_PX.w / 2, y: l.y - LABEL_BOX_PX.h / 2, w: LABEL_BOX_PX.w, h: LABEL_BOX_PX.h }))
+    this.d.civPage.presence.labels(frame, c.realTime, bands.system, bands.far, boxes, camera.viewW * ART_SCALE, camera.viewH * ART_SCALE)
     toasts.push(planetToasts.observe(scene.systemVisibility, client.latest?.time ?? 0))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))
@@ -184,6 +194,6 @@ export class DrawPhase {
 
   present(): void {
     const { scene, presenter, opening, lateStory } = this.d
-    presenter.present(scene.fb, scene.bloom, scene.activeClouds(), combineGrade(opening.finale.look(), lateStory.tint()))
+    presenter.present(scene.fb, scene.bloom, scene.activeClouds(), combineGrade(opening.finale.look(), lateStory.tint()), this.d.civPage.view && this.d.civs.seen ? CIV_VIEW_DIM : 1)
   }
 }

@@ -107,7 +107,7 @@ export class EventsPhase {
       galaxyWatch.noteEvent(event)
       this.d.lifeWatch.noteEvent(event, at)
       this.d.civs.noteEvent(event, realTime)
-      this.d.civPage.noteEvent(event)
+      this.d.civPage.noteEvent(event, realTime)
       feedWiring.noteEvent(event, at, holeMass)
       if (event.type === 'bang') {
         input.noteBang(at)

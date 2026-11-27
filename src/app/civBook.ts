@@ -14,6 +14,7 @@ export interface CivInfo {
   stageYear: number
   born: number
   lights: number
+  peak: number
   tpMask: number
   flags: number
   pattern: number
@@ -113,13 +114,29 @@ export class CivBook {
     return this.hostSys.get(info.homeHost) ?? -1
   }
 
+  /* The sysId of a host star seen in a light row or looked up for a home, or -1. */
+  sysOfHost(host: number): number {
+    return this.hostSys.get(host) ?? -1
+  }
+
+  /* The capital's system: the seat world's (the civRows seat column), else the model's capital light, else home. */
+  capitalSysOf(info: CivInfo): number {
+    const seat = info.seatHost >= 0 ? (this.hostSys.get(info.seatHost) ?? -1) : -1
+    if (seat >= 0) {
+      return seat
+    }
+    return info.capitalSys >= 0 ? info.capitalSys : this.homeSysOf(info)
+  }
+
   /* Home hosts are learned from the light rows; a home not settled (a civ before its leap, or one that stayed home) is looked up once in the frame's body ids. */
   private resolveHomes(frame: FrameData): void {
     let missing: Set<number> | null = null
     for (const info of this.civs.values()) {
-      if (info.homeHost >= 0 && !this.hostSys.has(info.homeHost)) {
-        missing ??= new Set<number>()
-        missing.add(info.homeHost)
+      for (const host of [info.homeHost, info.seatHost]) {
+        if (host >= 0 && !this.hostSys.has(host)) {
+          missing ??= new Set<number>()
+          missing.add(host)
+        }
       }
     }
     if (missing === null) {
@@ -165,7 +182,7 @@ export class CivBook {
       seen.add(id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
@@ -177,6 +194,7 @@ export class CivBook {
       info.stageYear = rows[o + 7]
       info.born = rows[o + 8]
       info.lights = rows[o + 9]
+      info.peak = rows[o + 10]
       info.tpMask = rows[o + 11]
       info.flags = rows[o + 12]
       info.pattern = rows[o + 13]
