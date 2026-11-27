@@ -1,7 +1,11 @@
 import type { Page } from 'playwright-core'
 import { Kind } from '../src/sim/bodies'
 import type { GuideId } from '../src/ui/guides'
-import { decodePng } from './guidePng'
+import { MAP_SCENES } from './guideMapScenes'
+import { escapeAll, hook, press, sceneNotes, settle, shown } from './guidePage'
+
+export { hook, sleep } from './guidePage'
+export { viewOff } from './guideMapScenes'
 
 /* The window states the guide pictures are taken in (LB-124 guides), for scripts/guideShots.ts. Each scene brings the game into one state through keys, clicks and window.__lifeborn hooks, then names the picture, the guide steps it serves, and the window to crop (or a crop of its own, for the map). */
 
@@ -25,49 +29,6 @@ export interface Scene {
   hide?: string
 }
 
-type Win = Window & { __lifeborn: Record<string, (...args: never[]) => unknown> }
-
-export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
-
-export const hook = <T>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
-  page.evaluate(({ n, a }) => ((window as unknown as Win).__lifeborn[n] as (...x: unknown[]) => unknown)(...a) as T, { n: name, a: args })
-
-async function frames(page: Page, count = 4): Promise<void> {
-  await page.evaluate((n) => new Promise<void>((resolve) => {
-    let left = n
-    const tick = (): void => {
-      left -= 1
-      if (left <= 0) {
-        resolve()
-      } else {
-        requestAnimationFrame(tick)
-      }
-    }
-    requestAnimationFrame(tick)
-  }), count)
-}
-
-async function settle(page: Page, ms = 900): Promise<void> {
-  await sleep(ms)
-  await frames(page, 4)
-}
-
-async function escapeAll(page: Page): Promise<void> {
-  for (let k = 0; k < 4; k++) {
-    await page.keyboard.press('Escape')
-    await sleep(120)
-  }
-}
-
-async function shown(page: Page, selector: string): Promise<boolean> {
-  return page.evaluate((s) => [...document.querySelectorAll(s)].some((n) => n.getClientRects().length > 0), selector)
-}
-
-async function press(page: Page, key: string, wait = 700): Promise<void> {
-  await page.keyboard.press(key)
-  await settle(page, wait)
-}
-
 /* J flies to each civilisation's capital in turn, biggest first: a star for a people among the stars, a world for one that stayed home. */
 async function civPlace(page: Page, world: boolean, needs: string | null): Promise<void> {
   await escapeAll(page)
@@ -80,6 +41,7 @@ async function civPlace(page: Page, world: boolean, needs: string | null): Promi
     }
   }
   if (needs !== null) {
+    sceneNotes.push(`no civilisation's place has ${needs}; the picture shows one without`)
     return civPlace(page, world, null)
   }
   throw new Error(world ? 'no civilisation on a world' : 'no civilisation')
@@ -118,86 +80,20 @@ async function selectKind(page: Page, kind: number): Promise<void> {
   await settle(page, 1200)
 }
 
-/* The capital with the most other capitals near it: the crowded galaxy, where the map has the most to show. */
-async function capitalStar(page: Page): Promise<number> {
-  const layer = await hook<{ capitals: { host: number; x: number; y: number }[] } | null>(page, 'civLayer')
-  const caps = layer?.capitals ?? []
-  const near = (c: { x: number; y: number }): number => caps.filter((o) => Math.hypot(o.x - c.x, o.y - c.y) < 1500).length
-  const best = [...caps].sort((a, b) => near(b) - near(a))[0]
-  if (best === undefined) {
-    throw new Error('no civilisation capital')
+/* The galaxy whose card shows the most peoples on its share bar. */
+async function sharedGalaxy(page: Page): Promise<void> {
+  const list = await hook<{ id: number }[]>(page, 'galaxies')
+  let best = { id: list[0].id, count: -1 }
+  for (const g of list.slice(0, 8)) {
+    await hook(page, 'selectGalaxy', g.id)
+    await settle(page, 700)
+    const count = await page.evaluate(() => document.querySelectorAll('.card .share-card .share-seg').length)
+    if (count > best.count) {
+      best = { id: g.id, count }
+    }
   }
-  return best.host
-}
-
-async function screenOf(page: Page, starId: number): Promise<{ x: number; y: number }> {
-  return hook(page, 'camDrawn', { starId, planetIndex: null, moonIndex: null })
-}
-
-function around(at: { x: number; y: number }, w: number, h: number): Box {
-  return { x: Math.round(Math.min(1280 - w, Math.max(0, at.x - w / 2))), y: Math.round(Math.min(800 - h, Math.max(0, at.y - h / 2))), w, h }
-}
-
-async function mapAt(page: Page, zoom: number): Promise<void> {
-  await escapeAll(page)
-  await hook(page, 'camView', await capitalStar(page), zoom, 0, 0)
+  await hook(page, 'selectGalaxy', best.id)
   await settle(page, 1500)
-  if ((await page.locator('.civ-view-btn').getAttribute('aria-pressed')) !== 'true') {
-    await press(page, 'v', 1200)
-  }
-}
-
-/* On the map's own pixels: the cell with the most solid civ colour (held land) and the one with the most grey stripes (shared ground). */
-async function landMarks(page: Page, crop: Box): Promise<{ land: Box | null; shared: Box | null }> {
-  const { w, h, rgb } = decodePng(await page.screenshot({ clip: { x: crop.x, y: crop.y, width: crop.w, height: crop.h }, scale: 'css' }))
-  const cell = 56
-  let land: { score: number; box: Box } | null = null
-  let shared: { score: number; box: Box } | null = null
-  for (let y0 = 0; y0 + cell <= h; y0 += cell / 2) {
-    for (let x0 = 0; x0 + cell <= w; x0 += cell / 2) {
-      let grey = 0
-      let vivid = 0
-      for (let y = y0; y < y0 + cell; y++) {
-        for (let x = x0; x < x0 + cell; x++) {
-          const c = rgb[y * w + x]
-          const r = (c >> 16) & 255
-          const g = (c >> 8) & 255
-          const b = c & 255
-          const hi = Math.max(r, g, b)
-          const lo = Math.min(r, g, b)
-          if (hi > 70 && hi - lo < 28) {
-            grey++
-          } else if (hi > 90 && hi - lo > 70) {
-            vivid++
-          }
-        }
-      }
-      const box = { x: x0, y: y0, w: cell, h: cell }
-      const area = cell * cell
-      const landScore = vivid / area - grey / area
-      const sharedScore = grey / area - vivid / area
-      if (land === null || landScore > land.score) {
-        land = { score: landScore, box }
-      }
-      if (shared === null || sharedScore > shared.score) {
-        shared = { score: sharedScore, box }
-      }
-    }
-  }
-  return { land: land?.box ?? null, shared: shared?.box ?? null }
-}
-
-async function bannerMark(page: Page, crop: Box): Promise<Box | null> {
-  const r = await page.evaluate((c) => {
-    for (const node of document.querySelectorAll('.civ-banner:not(.is-edge)')) {
-      const b = node.getBoundingClientRect()
-      if (b.width > 0 && b.left > c.x + 40 && b.right < c.x + c.w - 40 && b.top > c.y + 40 && b.bottom < c.y + c.h - 60) {
-        return { x: b.left, y: b.top, w: b.width, h: b.height }
-      }
-    }
-    return null
-  }, crop)
-  return r === null ? null : { x: Math.round(r.x - 4 - crop.x), y: Math.round(r.y - 4 - crop.y), w: Math.round(r.w + 8), h: Math.round(r.h + 30) }
 }
 
 export const SCENES: readonly Scene[] = [
@@ -228,7 +124,7 @@ export const SCENES: readonly Scene[] = [
     img: 'world',
     guide: 'world',
     setup: async (page) => {
-      await civWorld(page, 'main')
+      await civWorld(page, 'main', true, '.card .strip:has(> :nth-child(2))')
       await settle(page, 2500)
     },
   },
@@ -262,9 +158,7 @@ export const SCENES: readonly Scene[] = [
     guide: 'galaxy',
     setup: async (page) => {
       await escapeAll(page)
-      const list = await hook<{ id: number }[]>(page, 'galaxies')
-      await hook(page, 'selectGalaxy', list[0].id)
-      await settle(page, 1500)
+      await sharedGalaxy(page)
     },
   },
   {
@@ -279,7 +173,17 @@ export const SCENES: readonly Scene[] = [
     guide: 'watch',
     setup: async (page) => {
       await civWorld(page, 'civ', false)
-      await press(page, 'w', 6000)
+      await press(page, 'w', 9000)
+    },
+    marks: async (page, crop): Promise<Record<string, Box | null>> => {
+      if (await shown(page, '.watch-heirs')) {
+        return {}
+      }
+      const words = await page.evaluate(() => {
+        const b = [...document.querySelectorAll('.watch-words')].find((n) => n.getClientRects().length > 0)?.getBoundingClientRect()
+        return b === undefined ? null : { x: b.left, y: b.top, w: b.width, h: b.height }
+      })
+      return { heirs: words === null ? null : { x: Math.round(words.x - 3 - crop.x), y: Math.round(words.y - 3 - crop.y), w: Math.round(words.w + 6), h: Math.round(words.h + 6) } }
     },
   },
   {
@@ -335,33 +239,7 @@ export const SCENES: readonly Scene[] = [
       await press(page, ',', 900)
     },
   },
-  {
-    img: 'map',
-    guide: 'map',
-    steps: ['view', 'land', 'shared', 'banner', 'edge'],
-    canvas: true,
-    hide: '.hud, .controls, .card',
-    setup: async (page) => {
-      await mapAt(page, 2.5)
-    },
-    crop: () => Promise.resolve({ x: 312, y: 0, w: 968, h: 728 }),
-    marks: async (page, crop) => ({ view: null, ...(await landMarks(page, crop)), banner: await bannerMark(page, crop) }),
-  },
-  {
-    img: 'map-close',
-    guide: 'map',
-    steps: ['pips'],
-    canvas: true,
-    hide: '.civ-rail, .hud, .controls, .card, .civ-banners',
-    setup: async (page) => {
-      await mapAt(page, 6)
-    },
-    crop: async (page) => around(await screenOf(page, await capitalStar(page)), 480, 320),
-    marks: async (page, crop) => {
-      const at = await screenOf(page, await capitalStar(page))
-      return { pips: { x: Math.round(at.x - 26 - crop.x), y: Math.round(at.y - 26 - crop.y), w: 52, h: 52 } }
-    },
-  },
+  ...MAP_SCENES,
   {
     img: 'ask',
     guide: 'ask',

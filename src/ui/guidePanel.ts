@@ -28,6 +28,7 @@ export class GuidePanel {
   private readonly next: HTMLButtonElement
   private readonly dots: HTMLDivElement
   private readonly count: HTMLSpanElement
+  private readonly more: HTMLButtonElement
   private id: GuideId = 'hud'
   private at = 0
   private manifest: GuideManifest | null = null
@@ -66,7 +67,9 @@ export class GuidePanel {
     this.dots = element('div', 'guide-dots')
     this.count = element('span', 'guide-count')
     nav.append(this.prev, this.dots, this.next, this.count)
-    this.root.append(head, this.frame, this.words, nav)
+    this.more = element('button', 'btn-text guide-more')
+    this.more.type = 'button'
+    this.root.append(head, this.frame, this.words, nav, this.more)
     this.root.addEventListener('keydown', (event) => this.onKey(event))
     this.root.addEventListener('pointerenter', () => this.setLive('hover', true))
     this.root.addEventListener('pointerleave', () => this.setLive('hover', false))
@@ -95,6 +98,12 @@ export class GuidePanel {
     this.at = 0
     this.manifest = manifest
     setText(this.title, GUIDES[id].title)
+    const next = GUIDES[id].next
+    this.more.hidden = next === undefined
+    if (next !== undefined) {
+      this.more.dataset.guide = next
+      setText(this.more, `Next guide: ${GUIDES[next].title.charAt(0).toLowerCase()}${GUIDES[next].title.slice(1)} ›`)
+    }
     this.dots.replaceChildren(
       ...GUIDES[id].steps.map((_, k) => {
         const dot = element('button', 'guide-dot')

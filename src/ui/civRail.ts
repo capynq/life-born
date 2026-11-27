@@ -109,7 +109,7 @@ export class CivRail {
     this.viewButton.dataset.tip = 'Civilisations view: dim the stars (V)'
     this.viewButton.setAttribute('aria-label', 'Civilisations view (V)')
     this.viewButton.addEventListener('click', () => h.toggleView())
-    head.append(this.toggle, guideButton('rail'), this.headText, this.viewButton, guideButton('map'))
+    head.append(this.toggle, guideButton('rail'), this.headText, this.viewButton)
     this.news = element('div', 'civ-news')
     this.news.hidden = true
     this.news.setAttribute('role', 'status')

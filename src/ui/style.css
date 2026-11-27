@@ -3930,6 +3930,16 @@
   font-size: var(--fs-xs);
 }
 
+.guide-more {
+  align-self: flex-start;
+  color: var(--attn);
+  font-size: var(--fs-sm);
+}
+
+.guide-more[hidden] {
+  display: none;
+}
+
 .guide-live {
   outline: var(--line-frame) solid var(--attn);
   outline-offset: var(--line-frame);

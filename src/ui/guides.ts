@@ -22,6 +22,8 @@ export interface GuideSpec {
   steps: readonly GuideStep[]
   /* A picture-heavy window: its [?] pulses once the first time it shows in a session. */
   pulse?: boolean
+  /* A second guide for the same window, opened from a link in this one, so the window keeps one [?]. */
+  next?: GuideId
 }
 
 type StepRow = readonly [string, string] | readonly [string, string, 'page' | 'all']
@@ -57,6 +59,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     title: 'The civilisations list',
     host: '.civ-rail',
     pulse: true,
+    next: 'map',
     steps: steps('rail', [
       ['head', '.civ-rail-head'],
       ['row', '.civ-row-wrap:first-of-type .civ-row'],
@@ -111,7 +114,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     steps: steps('star', [
       ['head', '.card-head .title'],
       ['picture', '.star-portrait'],
-      ['lines', '.card-pane > .line', 'all'],
+      ['lines', '.card-pane > .line:not(:empty)', 'all'],
       ['strip', '.strip'],
       ['save', '.card-bookmark'],
     ]),
@@ -121,7 +124,9 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     host: '.card',
     steps: steps('galaxy', [
       ['head', '.card-head .title'],
-      ['lines', '.card-pane > .line', 'all'],
+      ['picture', '.galaxy-portrait'],
+      ['share', '.share-card'],
+      ['lines', '.card-pane > .line:not(:empty)', 'all'],
       ['history', '.card-history'],
       ['actions', '.card-actions'],
     ]),
@@ -131,7 +136,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     host: '.card',
     steps: steps('hole', [
       ['picture', '.star-portrait'],
-      ['lines', '.card-pane > .line', 'all'],
+      ['lines', '.card-pane > .line:not(:empty)', 'all'],
       ['actions', '.card-actions'],
     ]),
   },
@@ -142,8 +147,9 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     steps: steps('watch', [
       ['head', '.watch-head'],
       ['segs', '.watch-segs'],
-      ['marks', '.watch-mark'],
-      ['now', '.watch-now'],
+      ['area', '.watch-seg:last-child'],
+      ['marks', '.watch-mark', 'all'],
+      ['heirs', '.watch-heirs'],
       ['stop', '.watch-stop'],
     ]),
   },

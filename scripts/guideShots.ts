@@ -1,15 +1,16 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdirSync, rmdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
 import { GUIDES, GUIDE_IDS, type GuideId } from '../src/ui/guides'
 import { MANIFEST_FILE, type GuideManifest, type GuideShot } from '../src/ui/guideManifest'
-import { hook, SCENES, sleep, type Box, type Scene } from './guideScenes'
+import { sceneNotes } from './guidePage'
+import { hook, SCENES, sleep, viewOff, type Box, type Scene } from './guideScenes'
 import { indexedPng } from './guidePng'
 
 /* The [?] guide pictures (LB-124 guides): boots the game, brings each window into a scene's state and writes its cropped screenshot at 1x and 2x (indexed PNG) into public/guide/, with manifest.json holding each picture's size and each step's highlight box, measured from the live element the step names in src/ui/guides.ts.
    bun run guide-shots [--url http://127.0.0.1:5291]
-   Env: SAVE=<file.lifeborn> resumes a universe file; otherwise SEED (2) is run at the fastest clock until CIVS (4) civilisations live. The committed set was shot from a saved universe with 14 civilisations; a young seed may lack a civilisation with neighbours, an edge banner or a waiting question, and the run then names each step left without a picture and exits 1. PORT (5291) for the Vite it starts when no --url is given. GUIDE_LOCK=<dir> is taken (mkdir) before the browser starts and removed after. ONLY=img,img shoots some pictures and keeps the rest of the manifest. ASK_MS (240000) bounds the wait for a civilisation's question. CHROME_PATH as in shoot.ts. */
+   Env: SAVE=<file.lifeborn> resumes a universe file; otherwise SEED (2) is run at the fastest clock until CIVS (4) civilisations live. The committed set was shot from a saved universe with 14 civilisations; a young seed may lack a civilisation with neighbours, an edge banner or a waiting question, and the run then names each step left without a picture and exits 1. A picture not taken keeps its last shot: the manifest is carried over, then steps no guide has and files no step uses are dropped. PORT (5291) for the Vite it starts when no --url is given. GUIDE_LOCK=<dir> is taken (mkdir) before the browser starts and removed after. ONLY=img,img shoots some pictures. ASK_MS (240000) bounds the wait for a civilisation's question. CHROME_PATH as in shoot.ts. */
 
 const ROOT = resolve(import.meta.dirname, '..')
 const OUT = join(ROOT, 'public', 'guide')
@@ -20,6 +21,8 @@ const MARK_PAD = 3
 const env = process.env
 const argUrl = process.argv.indexOf('--url') >= 0 ? process.argv[process.argv.indexOf('--url') + 1] : undefined
 const only = env.ONLY === undefined ? null : new Set(env.ONLY.split(','))
+/* Steps or scenes that kept an old picture or got no highlight: the run exits 1. */
+const failed: string[] = []
 
 const HIDE = `.toasts, .hint, .title-card, .speed-pill, .tooltip, .breadcrumb { visibility: hidden !important; }
 #ui * { transition: none !important; animation: none !important; caret-color: transparent; }`
@@ -176,6 +179,14 @@ async function shoot(page: Page, scene: Scene, manifest: { images: Record<string
     throw new Error(`${scene.img}: ${spec.host} not shown`)
   }
   const crop = clampBox(raw, height)
+  const blurred = await page.evaluate((c) => [...document.querySelectorAll('#ui canvas')].flatMap((n) => {
+    const b = n.getBoundingClientRect()
+    const off = b.width > 0 && b.right > c.x && b.left < c.x + c.w && b.bottom > c.y && b.top < c.y + c.h && (b.left % 1 !== 0 || b.top % 1 !== 0)
+    return off ? [`${n.className || n.parentElement?.className || 'canvas'} at ${b.left},${b.top}`] : []
+  }), crop)
+  if (blurred.length > 0) {
+    report.push(`${scene.img}: off whole pixels, so the 1x shot blurs them: ${blurred.join('; ')}`)
+  }
   const extra = scene.marks === undefined ? {} : await scene.marks(page, crop)
   let bytes = 0
   for (const [scale, name] of [['css', `${scene.img}.png`], ['device', `${scene.img}@2x.png`]] as const) {
@@ -193,11 +204,16 @@ async function shoot(page: Page, scene: Scene, manifest: { images: Record<string
     let mark: Box | null = null
     if (Object.hasOwn(extra, name)) {
       mark = extra[name] ?? null
+      if (mark === null) {
+        report.push(`${step.key}: nothing to highlight in ${scene.img}`)
+        failed.push(step.key)
+      }
     } else if (step.part !== '') {
       const part = await partBox(page, step.page === true ? null : spec.host, step.part, step.all === true, crop)
       mark = part === null ? null : relative(part, crop)
       if (mark === null) {
         report.push(`${step.key}: ${step.part} not shown in ${scene.img}`)
+        failed.push(step.key)
       }
     }
     manifest.steps[step.key] = { img: scene.img, mark: mark === null ? null : [mark.x, mark.y, mark.w, mark.h] }
@@ -210,7 +226,7 @@ async function shoot(page: Page, scene: Scene, manifest: { images: Record<string
 
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true })
-  const previous: GuideManifest | null = only === null ? null : ((await Bun.file(join(OUT, MANIFEST_FILE)).json().catch(() => null)) as GuideManifest | null)
+  const previous = (await Bun.file(join(OUT, MANIFEST_FILE)).json().catch(() => null)) as GuideManifest | null
   const manifest = { version: 1 as const, images: { ...(previous?.images ?? {}) }, steps: { ...(previous?.steps ?? {}) } }
   const vite = argUrl === undefined ? await startVite(Number(env.PORT ?? 5291)) : null
   const base = argUrl ?? `http://127.0.0.1:${env.PORT ?? 5291}`
@@ -224,23 +240,33 @@ async function main(): Promise<void> {
       page.on('pageerror', (e) => report.push(`page error: ${e.message}`))
       await boot(page, base)
       const wanted = SCENES.filter((s) => only === null || only.has(s.img))
+      const run = async (scene: Scene): Promise<void> => {
+        try {
+          total += await shoot(page, scene, manifest, report)
+          console.log(`${scene.img}: ${manifest.images[scene.img].w}x${manifest.images[scene.img].h}`)
+        } catch (error) {
+          report.push(`${scene.img}: ${(error as Error).message.split('\n')[0]}; its picture is unchanged`)
+          failed.push(scene.img)
+        }
+      }
+      /* The map's pictures first, while the loaded universe is as saved; the clock runs on through the rest. */
+      for (const scene of wanted.filter((s) => s.canvas === true)) {
+        await run(scene)
+      }
+      await viewOff(page)
       const ask = wanted.find((s) => s.guide === 'ask')
       if (ask !== undefined) {
         if (await awaitAsk(page)) {
           total += await shoot(page, ask, manifest, report)
           await page.keyboard.press(String(await page.locator('.ask-answers .ask-answer').count()))
         } else {
-          report.push('ask: no question came; its pictures are unchanged')
+          report.push('ask: no question came; its picture is unchanged')
+          failed.push('ask')
         }
         await hook(page, 'setYears', 2.8e6)
       }
-      for (const scene of wanted.filter((s) => s !== ask)) {
-        try {
-          total += await shoot(page, scene, manifest, report)
-          console.log(`${scene.img}: ${manifest.images[scene.img].w}x${manifest.images[scene.img].h}`)
-        } catch (error) {
-          report.push(`${scene.img}: ${(error as Error).message.split('\n')[0]}`)
-        }
+      for (const scene of wanted.filter((s) => s !== ask && s.canvas !== true)) {
+        await run(scene)
       }
     } finally {
       await browser.close()
@@ -251,10 +277,25 @@ async function main(): Promise<void> {
     }
     vite?.kill()
   }
-  const missing = GUIDE_IDS.flatMap((id: GuideId) => GUIDES[id].steps.filter((s) => manifest.steps[s.key] === undefined).map((s) => s.key))
+  const keys = new Set(GUIDE_IDS.flatMap((id: GuideId) => GUIDES[id].steps.map((s) => s.key)))
+  for (const key of Object.keys(manifest.steps).filter((k) => !keys.has(k))) {
+    delete manifest.steps[key]
+  }
+  const used = new Set(Object.values(manifest.steps).map((s) => s.img))
+  for (const img of Object.keys(manifest.images).filter((k) => !used.has(k))) {
+    delete manifest.images[img]
+  }
+  const named = new Set([MANIFEST_FILE, ...[...used].flatMap((img) => [`${img}.png`, `${img}@2x.png`])])
+  for (const file of readdirSync(OUT).filter((f) => !named.has(f))) {
+    unlinkSync(join(OUT, file))
+  }
+  const missing = [...keys].filter((key) => manifest.steps[key] === undefined)
   writeFileSync(join(OUT, MANIFEST_FILE), `${JSON.stringify(manifest, null, 1)}\n`)
+  if (missing.length > 0 || failed.length > 0) {
+    process.exitCode = 1
+  }
   console.log(`wrote ${Object.keys(manifest.images).length} pictures, ${total} bytes this run`)
-  for (const line of [...report, ...missing.map((key) => `no picture for ${key}`)]) {
+  for (const line of [...report, ...sceneNotes, ...missing.map((key) => `no picture for ${key}`)]) {
     console.log(`  ${line}`)
   }
 }

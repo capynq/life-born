@@ -1,6 +1,6 @@
 import { loadGuideManifest } from './guideManifest'
 import { GuidePanel } from './guidePanel'
-import { placeGuide } from './guidePlace'
+import { placeGuide, type Rect } from './guidePlace'
 import { GUIDES, isGuideId, type GuideId } from './guides'
 import { showElementTip, type TipLayer } from './tooltip'
 
@@ -12,6 +12,34 @@ export interface GuideHelp {
 }
 
 const HOSTS = [...new Set(Object.values(GUIDES).map((g) => g.host))].join(', ')
+/* The windows a guide must not cover besides its own: every guide host and the breadcrumb. */
+const OTHERS = `${HOSTS}, .breadcrumb`
+/* Room kept round a part scrolled into view, so its outline (2 px out, 2 px wide) is not clipped. */
+const REVEAL_PX = 6
+
+function rectOf(node: Element): Rect {
+  const b = node.getBoundingClientRect()
+  return { x: b.left, y: b.top, w: b.width, h: b.height }
+}
+
+/* Scrolls the nearest scrolling box inside the window, not the page layer, so the part shows whole. */
+function reveal(node: HTMLElement, host: HTMLElement): void {
+  for (let box: HTMLElement | null = node.parentElement; box !== null && host.contains(box); box = box.parentElement) {
+    const flow = getComputedStyle(box).overflowY
+    if (box.scrollHeight > box.clientHeight + 1 && (flow === 'auto' || flow === 'scroll')) {
+      const outer = box.getBoundingClientRect()
+      const inner = node.getBoundingClientRect()
+      const up = outer.top + REVEAL_PX - inner.top
+      const down = inner.bottom - (outer.bottom - REVEAL_PX)
+      if (up > 0) {
+        box.scrollTop -= up
+      } else if (down > 0) {
+        box.scrollTop += Math.min(down, -up)
+      }
+      return
+    }
+  }
+}
 
 function shown(node: Element): boolean {
   return node.getClientRects().length > 0
@@ -140,7 +168,9 @@ export class GuideControl {
     const panel = this.ensurePanel()
     this.outline(null)
     this.openId = id
-    this.opener = from !== null && from.classList.contains('guide-btn') ? from : null
+    if (from === null || !panel.root.contains(from)) {
+      this.opener = from !== null && from.classList.contains('guide-btn') ? from : null
+    }
     this.host = this.hostOf(id, from)
     panel.show(id, null)
     this.ui.append(panel.root)
@@ -149,6 +179,7 @@ export class GuideControl {
     window.addEventListener('resize', this.onResize)
     this.place()
     panel.focusNext()
+    this.relive()
     void loadGuideManifest().then((manifest) => {
       if (this.openId === id && this.panel === panel) {
         panel.pictures(manifest)
@@ -172,15 +203,15 @@ export class GuideControl {
       return own
     }
     const button = firstShown(this.ui, `.guide-btn[data-guide="${id}"]`)
-    return button?.closest<HTMLElement>(GUIDES[id].host) ?? null
+    return button?.closest<HTMLElement>(GUIDES[id].host) ?? firstShown(this.ui, GUIDES[id].host)
   }
 
   private ensurePanel(): GuidePanel {
     this.panel ??= new GuidePanel(this.tips, {
       close: () => this.close(),
       stepped: () => {
-        this.place()
         this.relive()
+        this.place()
       },
       live: () => this.relive(),
     })
@@ -209,33 +240,42 @@ export class GuideControl {
     if (panel === null || this.openId === null) {
       return
     }
-    const box = this.host?.getBoundingClientRect() ?? null
-    const host = box === null ? null : { x: box.left, y: box.top, w: box.width, h: box.height }
-    const at = placeGuide(host, { w: panel.root.offsetWidth, h: panel.root.offsetHeight }, { w: window.innerWidth, h: window.innerHeight })
+    const own = this.host
+    const host = own === null ? null : rectOf(own)
+    const others = [...this.ui.querySelectorAll<HTMLElement>(OTHERS)].filter((node) => shown(node) && own !== null && !own.contains(node) && !node.contains(own) && !panel.root.contains(node))
+    const away = this.targets().filter((node) => own === null || !own.contains(node))
+    const avoid = [...others, ...away].map(rectOf)
+    const at = placeGuide(host, { w: panel.root.offsetWidth, h: panel.root.offsetHeight }, { w: window.innerWidth, h: window.innerHeight }, avoid)
     panel.root.style.left = `${at.x}px`
     panel.root.style.top = `${at.y}px`
     panel.root.dataset.side = at.side
   }
 
-  private relive(): void {
+  /* The live parts the current step names. */
+  private targets(): HTMLElement[] {
     const panel = this.panel
-    if (panel === null || this.openId === null || !panel.live || this.host === null) {
-      this.outline(null)
-      return
+    if (panel === null || this.openId === null || this.host === null) {
+      return []
     }
     const step = GUIDES[this.openId].steps[panel.step]
     const root = step.page === true ? this.ui : this.host
     if (step.part === '') {
-      this.outline(null)
-    } else if (step.all === true) {
-      this.outline([...root.querySelectorAll<HTMLElement>(step.part)].filter(shown))
-    } else {
-      this.outline(firstShown(root, step.part))
+      return []
     }
+    if (step.all === true) {
+      return [...root.querySelectorAll<HTMLElement>(step.part)].filter(shown)
+    }
+    const one = firstShown(root, step.part)
+    return one === null ? [] : [one]
   }
 
-  private outline(nodes: HTMLElement | HTMLElement[] | null): void {
-    const next = nodes === null ? [] : Array.isArray(nodes) ? nodes : [nodes]
+  private relive(): void {
+    const panel = this.panel
+    this.outline(panel === null || !panel.live ? [] : this.targets())
+  }
+
+  private outline(nodes: HTMLElement[] | null): void {
+    const next = nodes ?? []
     if (next.length === this.outlined.length && next.every((node, k) => node === this.outlined[k])) {
       return
     }
@@ -246,6 +286,9 @@ export class GuideControl {
     for (const node of next) {
       node.classList.add('guide-live')
       node.classList.toggle('guide-live-run', next.length > 1)
+    }
+    if (next.length > 0 && this.host !== null) {
+      reveal(next[0], this.host)
     }
   }
 }

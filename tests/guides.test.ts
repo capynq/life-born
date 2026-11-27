@@ -27,13 +27,20 @@ function sources(dir: string): string {
 }
 
 describe('every window and tab has a [?] with a guide', () => {
-  test('each guide id is reached by a [?] button: a literal one, the card (by tab and kind) or the codex (by tab)', () => {
+  test('each guide id is reached by a [?] button (a literal one, the card by tab and kind, the codex by tab) or by the next-guide link of one', () => {
     const code = sources(join(ROOT, 'src', 'ui'))
     const literal = [...code.matchAll(/guideButton\('(\w+)'/g)].map((m) => m[1])
     const card = (['world', 'moon', 'rogue', 'star', 'binary', 'dwarf', 'neutron', 'cloud', 'hole', 'galaxy'] as const).map((kind) => cardGuideOf('main', kind))
-    const reached = new Set<string>([...literal, ...card, cardGuideOf('civ', 'world'), ...CODEX_TABS])
-    expect([...reached].sort()).toEqual([...GUIDE_IDS].sort())
+    const buttons = new Set<string>([...literal, ...card, cardGuideOf('civ', 'world'), ...CODEX_TABS])
+    const linked = GUIDE_IDS.filter((id) => buttons.has(id)).flatMap((id) => GUIDES[id].next ?? [])
+    expect([...new Set([...buttons, ...linked])].sort()).toEqual([...GUIDE_IDS].sort())
     expect(code).toContain('setGuide(this.guide, this.current)')
+  })
+
+  test('one [?] per window: no guide with a button of its own is also another one\'s next guide', () => {
+    const code = sources(join(ROOT, 'src', 'ui'))
+    const literal = new Set([...code.matchAll(/guideButton\('(\w+)'/g)].map((m) => m[1]))
+    expect(GUIDE_IDS.flatMap((id) => GUIDES[id].next ?? []).filter((id) => literal.has(id))).toEqual([])
   })
 
   test('the card guide follows the tab and the kind of body', () => {
@@ -93,6 +100,7 @@ describe('guide pictures', () => {
         expect(shot, step.key).toBeDefined()
         const size = manifest?.images[shot?.img ?? '']
         expect(size, step.key).toBeDefined()
+        expect(shot?.mark ?? null, `${step.key} has a highlight`).not.toBeNull()
         if (shot?.mark != null && size !== undefined) {
           const [x, y, w, h] = shot.mark
           expect(x >= 0 && y >= 0 && x + w <= size.w && y + h <= size.h, step.key).toBe(true)
@@ -132,6 +140,28 @@ describe('guide placement', () => {
     const left = placeGuide(card, panel, view)
     expect(left.side).toBe('left')
     expect(overlaps({ ...left, ...panel }, card)).toBe(false)
+  })
+
+  test('beside the card it slides down clear of the breadcrumb at the top', () => {
+    const card = { x: 984, y: 16, w: 280, h: 603 }
+    const crumb = { x: 483, y: 16, w: 315, h: 32 }
+    const at = placeGuide(card, { w: 328, h: 340 }, view, [crumb])
+    expect(at.side).toBe('left')
+    expect(overlaps({ ...at, w: 328, h: 340 }, crumb)).toBe(false)
+    expect(overlaps({ ...at, w: 328, h: 340 }, card)).toBe(false)
+  })
+
+  test('at 1440 the watch guide clears the dock and the card', () => {
+    const wide = { w: 1440, h: 800 }
+    const strip = { x: 380, y: 635, w: 680, h: 81 }
+    const others = [
+      { x: 317, y: 740, w: 806, h: 44 },
+      { x: 1144, y: 16, w: 280, h: 539 },
+      { x: 16, y: 16, w: 280, h: 100 },
+      { x: 16, y: 124, w: 280, h: 305 },
+    ]
+    const box = { ...placeGuide(strip, { w: 328, h: 227 }, wide, others), w: 328, h: 227 }
+    expect([strip, ...others].some((o) => overlaps(box, o))).toBe(false)
   })
 
   test('a wide window at the bottom gets the guide above it', () => {
