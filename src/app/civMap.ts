@@ -6,10 +6,11 @@ import { C } from '../render/palette'
 import { emptyScene, growStamps, INNER_SHARE, type CivScene } from '../render/territory'
 import type { BodyView } from '../render/view'
 import type { CivBook } from './civBook'
-import { LIFE, type CivFx, type Flight, type Pulse } from './civFx'
+import { LIFE, type CivFx } from './civFx'
+import { addMarks, addPulses, addRoutes, addShips, addWorlds, SYSTEM_MARKS_FROM } from './civMapMarks'
 import type { CivShapes } from './civShapes'
 
-/* The tick's civ scene (LB-124 map A): one filled, bordered region per civ from its settled lights, a crown on the capital, routes along trade links and ships between lights at galaxy zoom, fronts where two civs' regions overlap, and an ended civ's dotted grey outline while it fades. At system zoom the regions fade and the capital, home and colony worlds take a ring in their civ's edge ink and a label. It also lists each civ's anchor (its capital on screen) for the banners. */
+/* The tick's civ scene (LB-124 map A): one stamp per settled light, each civ's stamps in one run, for the territory renderer, which draws settled ground (where any civ's lights are) and gives a stretch of it to one civ only where that civ clearly holds it, the rest shared (map6: a galaxy's civs are interleaved star by star, so a region per civ would be false), in stripes of the two civs that hold most there at galaxy zoom; closer in, a pip in its civ's hue on every settled star, so each star's owner shows; a crown on the capital, routes along trade links and ships between lights at galaxy zoom, fronts where two civs' own regions meet, and an ended civ's dotted grey outline while it fades. At system zoom the regions fade and the capital, home and colony worlds take a ring in their civ's edge ink and a label (civMapMarks). It also lists each civ's anchor (its capital on screen) for the banners. */
 
 export interface CivSceneInput {
   view: BodyView
@@ -30,6 +31,8 @@ export interface CivAnchor {
   y: number
   stars: number
   ended: boolean
+  /* For a civ in view whose capital is off screen: the anchor sits at the screen's edge toward the capital, and this is the direction to it (radians, screen axes); NaN otherwise. */
+  edge: number
 }
 
 export type WorldRole = 'capital' | 'home' | 'colony'
@@ -45,27 +48,27 @@ const UNITS = 7
 const MIN_INNER_FAR = 3
 const MIN_INNER = 3.5
 const MAX_INNER = 10
-/* Kernel reach per unit of a light's spacing to its second-nearest neighbour: past 1/sqrt(2) two lights that far apart join. */
-const SPREAD = 0.8
-const MAX_REACH_PX = 16
-const STAR_RING_PX = 14
+/* The settled ground's kernel reach in world units: about half the civs' own settling reach (CIV.reach 40), so a galaxy's settled lights join into one ground at galaxy zoom. */
+const GROUND_WORLD = 22
+export const MAX_REACH_PX = 22
 /* How long a settled map stands while the camera holds still (territoryMemo). */
 const SETTLE_EVERY_S = 0.25
 /* How much the region fades at system zoom, where the world rings take over. */
 const SYSTEM_FADE = 0.6
-const TRADE_REACH_PX = 70
-const MAX_SHIP_PX = 2000
 const WAR_SWAP_S = 1.6
 const FLASH_HZ = 3
 const ROUTES_UNTIL_FAR = 0.6
 const MARKS_UNTIL_FAR = 0.25
-const SYSTEM_MARKS_FROM = 0.3
-const WORLD_RING_PX = 6
-const WORLD_REACH_PX = 400
-const MARK_ALPHA = 0.55
+const PIPS_UNTIL_FAR = 0.75
 const VIEW_DENSITY = 0.62
 const DENSITY = 0.5
+/* Shared ground: at galaxy zoom (while the ground's reach is capped) nothing in the default view, stripes of its two strongest civs in the civilisations view; closer in, quiet grey under the star pips, which carry the colour. */
+const STRIPE_DENSITY = 0.6
+const VIEW_SHARED_DENSITY = 0.3
+const SHARED_DENSITY = 0.16
 const ENDED_GROUP = -1000
+/* How far inside the screen's edge an off-screen capital's banner anchors. */
+const EDGE_INSET_PX = 8
 
 export class CivMapBuilder {
   readonly scene: CivScene = emptyScene()
@@ -77,10 +80,10 @@ export class CivMapBuilder {
   rowY = new Float32Array(0)
 
   constructor(
-    private readonly book: CivBook,
-    private readonly fx: CivFx,
-    private readonly hues: HueBook,
-    private readonly shapes: CivShapes,
+    readonly book: CivBook,
+    readonly fx: CivFx,
+    readonly hues: HueBook,
+    readonly shapes: CivShapes,
   ) {}
 
   screen(input: CivSceneInput, sys: number, pad: number): { x: number; y: number } | null {
@@ -118,12 +121,11 @@ export class CivMapBuilder {
     }
   }
 
-  /* The kernel reach of a light in pixels: by zoom and by how firmly it is held (its share), widened to its spacing so a civ's lights join into one region; never under a few pixels, never past MAX_REACH_PX. */
-  private reach(input: CivSceneInput, share: number, space = 0): number {
+  /* The kernel reach of a light in pixels: the settled ground's world reach, fading towards system zoom to the star's own reach (by zoom and by how firmly it is held, its share); never under a few pixels, never past MAX_REACH_PX. */
+  private reach(input: CivSceneInput, share: number): number {
     const floor = MIN_INNER_FAR + (MIN_INNER - MIN_INNER_FAR) * (1 - input.far)
     const inner = Math.min(MAX_INNER, Math.max(floor, UNITS * input.camera.zoom * (0.8 + 0.4 * share)))
-    const held = 0.85 + 0.15 * share
-    return Math.min(MAX_REACH_PX, Math.max(inner / INNER_SHARE, SPREAD * space * input.camera.zoom * held))
+    return Math.min(MAX_REACH_PX, Math.max(inner / INNER_SHARE, GROUND_WORLD * input.camera.zoom * (1 - input.system)))
   }
 
   build(input: CivSceneInput): CivScene {
@@ -134,11 +136,16 @@ export class CivMapBuilder {
     out.lines.length = 0
     out.crowns.length = 0
     out.ships.length = 0
+    out.pips.length = 0
     this.anchors.length = 0
     this.worlds.length = 0
     this.seen = false
     out.view = input.civView === true
     out.density = out.view ? VIEW_DENSITY : DENSITY
+    const far = GROUND_WORLD * input.camera.zoom < MAX_REACH_PX
+    out.stripes = far && out.view
+    out.quiet = far && !out.view
+    out.sharedDensity = out.stripes ? STRIPE_DENSITY : out.view ? VIEW_SHARED_DENSITY : SHARED_DENSITY
     out.flash = input.still === true ? 0 : Math.floor(input.at * FLASH_HZ) & 1
     out.fronts = input.system < 0.5
     out.shipAlpha = 1 - input.system * 0.5
@@ -149,16 +156,16 @@ export class CivMapBuilder {
     out.stale = SETTLE_EVERY_S
     this.fillStamps(input)
     if (input.far < ROUTES_UNTIL_FAR && input.system < 0.5) {
-      this.addRoutes(input)
-      this.addShips(input)
+      addRoutes(this, input)
+      addShips(this, input)
     }
     if (input.far < MARKS_UNTIL_FAR && input.system < 0.5) {
-      this.addMarks(input)
+      addMarks(this, input)
     }
     if (input.system >= SYSTEM_MARKS_FROM && input.worldAt !== undefined) {
-      this.addWorlds(input)
+      addWorlds(this, input)
     }
-    this.addPulses(input)
+    addPulses(this, input)
     return out
   }
 
@@ -171,6 +178,7 @@ export class CivMapBuilder {
     const s = out.stamps
     const fade = 1 - SYSTEM_FADE * input.system
     const swap = Math.floor(input.at / WAR_SWAP_S) & 1
+    const pips = !out.stripes && !out.quiet && input.far < PIPS_UNTIL_FAR && input.system < 1 ? fade * (1 - input.system) : 0
     let n = 0
     for (const shape of this.shapes.shapes) {
       const info = b.civs.get(shape.civ)
@@ -180,10 +188,10 @@ export class CivMapBuilder {
       }
       const war = info.pattern === PATTERN.civilWar
       const start = n
-      const put = (x: number, y: number, share: number, faction: boolean, space = 0): void => {
+      const put = (x: number, y: number, share: number, faction: boolean): void => {
         s.x[n] = x
         s.y[n] = y
-        s.r[n] = this.reach(input, share, space)
+        s.r[n] = this.reach(input, share)
         s.group[n] = shape.civ
         s.team[n] = shape.team
         s.fill[n] = war && faction === (swap === 1) ? routeInk(hue) : fillInk(hue)
@@ -198,18 +206,21 @@ export class CivMapBuilder {
         if (!this.onScreen(input, r, MAX_REACH_PX)) {
           continue
         }
-        put(this.rowX[r], this.rowY[r], b.share[r], (b.flags[r] & 2) !== 0, this.shapes.space[k])
+        put(this.rowX[r], this.rowY[r], b.share[r], (b.flags[r] & 2) !== 0)
         s.alpha[n - 1] = fade * fx.fadeInOf(b.sys[r], shape.civ, input.at)
+        if (pips > 0 && this.onScreen(input, r, 2)) {
+          out.pips.push(this.rowX[r], this.rowY[r], s.fill[n - 1], pips * s.alpha[n - 1])
+        }
       }
       const capital = this.capitalOf(input, shape.civ, shape.capital)
       if (shape.from === shape.to && capital !== null) {
         put(capital.x, capital.y, 1, false)
       }
       if (capital !== null) {
-        this.anchors.push({ civ: shape.civ, x: capital.x, y: capital.y, stars: Math.max(1, info.lights), ended: false })
+        this.anchors.push({ civ: shape.civ, x: capital.x, y: capital.y, stars: Math.max(1, info.lights), ended: false, edge: Number.NaN })
         out.crowns.push(capital.x, capital.y, 1 - input.system * 0.6)
       } else if (n > start) {
-        this.anchors.push({ civ: shape.civ, x: s.x[start], y: s.y[start], stars: Math.max(1, info.lights), ended: false })
+        this.anchors.push(this.edgeAnchor(input, shape.civ, shape.capital, Math.max(1, info.lights)) ?? { civ: shape.civ, x: s.x[start], y: s.y[start], stars: Math.max(1, info.lights), ended: false, edge: Number.NaN })
       }
       if (n > start) {
         this.seen = true
@@ -245,6 +256,23 @@ export class CivMapBuilder {
     return info === undefined ? null : this.screen(input, this.book.capitalSysOf(info), 8)
   }
 
+  /* A civ in view whose capital is off screen: its anchor at the screen's edge on the line from the centre to the capital. */
+  private edgeAnchor(input: CivSceneInput, civ: number, row: number, stars: number): CivAnchor | null {
+    const info = this.book.civs.get(civ)
+    const at = row >= 0 && Number.isFinite(this.rowX[row]) ? { x: this.rowX[row], y: this.rowY[row] } : info === undefined ? null : this.screen(input, this.book.capitalSysOf(info), Infinity)
+    if (at === null) {
+      return null
+    }
+    const { viewW, viewH } = input.camera
+    const dx = at.x - viewW / 2
+    const dy = at.y - viewH / 2
+    const reach = Math.min(Math.abs(dx) > 0 ? (viewW / 2 - EDGE_INSET_PX) / Math.abs(dx) : Infinity, Math.abs(dy) > 0 ? (viewH / 2 - EDGE_INSET_PX) / Math.abs(dy) : Infinity)
+    if (!Number.isFinite(reach) || reach >= 1) {
+      return null
+    }
+    return { civ, x: viewW / 2 + dx * reach, y: viewH / 2 + dy * reach, stars, ended: false, edge: Math.atan2(dy, dx) }
+  }
+
   private endedAnchors(input: CivSceneInput): void {
     const shown = new Set<number>()
     for (const e of this.fx.embers) {
@@ -255,188 +283,7 @@ export class CivMapBuilder {
       const p = this.screen(input, sys, 8) ?? this.screen(input, e.sys, 8)
       if (p !== null) {
         shown.add(e.civ)
-        this.anchors.push({ civ: e.civ, x: p.x, y: p.y, stars: this.book.epitaphs.get(e.civ)?.peak ?? 1, ended: true })
-      }
-    }
-  }
-
-  /* Trade routes as dashed lines in the route ink; the selected light's civ draws solid. */
-  private addRoutes(input: CivSceneInput): void {
-    const b = this.book
-    const { routes, routeCount } = this.shapes
-    const selectedCiv = this.civAt(input.selected)
-    for (let k = 0; k < routeCount; k++) {
-      const p = routes[2 * k]
-      const q = routes[2 * k + 1]
-      const hue = this.hues.hueOf(b.civ[p])
-      if (hue < 0 || !this.onScreen(input, p, TRADE_REACH_PX) || !this.onScreen(input, q, TRADE_REACH_PX)) {
-        continue
-      }
-      if (Math.abs(this.rowX[q] - this.rowX[p]) + Math.abs(this.rowY[q] - this.rowY[p]) > 2 * TRADE_REACH_PX) {
-        continue
-      }
-      const chosen = b.civ[p] === selectedCiv
-      const boom = b.civs.get(b.civ[p])?.pattern === PATTERN.tradeBoom
-      this.scene.lines.push(this.rowX[p], this.rowY[p], this.rowX[q], this.rowY[q], routeInk(hue), chosen || boom ? 0.95 : 0.7, chosen ? 1 : 2)
-    }
-  }
-
-  private civAt(index: number): number {
-    const b = this.book
-    if (index < 0) {
-      return -1
-    }
-    for (let r = 0; r < b.count; r++) {
-      if (!b.isMark(r) && b.indexOfRow(r) === index) {
-        return b.civ[r]
-      }
-    }
-    return -1
-  }
-
-  private addShips(input: CivSceneInput): void {
-    for (const f of this.fx.flights.values()) {
-      const hue = this.book.civs.has(f.civ) && this.inView.has(f.civ) ? this.hues.hueOf(f.civ) : -1
-      const a = hue < 0 ? null : this.screen(input, f.from, MAX_SHIP_PX)
-      const z = hue < 0 ? null : this.screen(input, f.to, MAX_SHIP_PX)
-      if (a !== null && z !== null) {
-        this.addShip(input, f, a, z, hue)
-      }
-    }
-  }
-
-  private addShip(input: CivSceneInput, f: Flight, a: { x: number; y: number }, z: { x: number; y: number }, hue: number): void {
-    const u = this.fx.progress(f, this.book.worldYear, input.at)
-    const x = a.x + (z.x - a.x) * u
-    const y = a.y + (z.y - a.y) * u
-    if (x < 0 || y < 0 || x > input.camera.viewW || y > input.camera.viewH) {
-      return
-    }
-    if (f.probe) {
-      this.scene.dots.push(x, y, edgeInk(hue), 0.7)
-      return
-    }
-    const back = Math.max(0, u - 0.12)
-    this.scene.ships.push(x, y, a.x + (z.x - a.x) * back, a.y + (z.y - a.y) * back, routeInk(hue))
-  }
-
-  /* Probe marks: one diamond per light (its newest maker), only close in. */
-  private addMarks(input: CivSceneInput): void {
-    const b = this.book
-    const newest = new Map<number, number>()
-    for (let r = 0; r < b.count; r++) {
-      if (b.isMark(r) && this.hues.hueOf(b.civ[r]) >= 0) {
-        const held = newest.get(b.sys[r])
-        if (held === undefined || b.since[r] > b.since[held]) {
-          newest.set(b.sys[r], r)
-        }
-      }
-    }
-    for (const r of newest.values()) {
-      if (this.onScreen(input, r, 4)) {
-        this.scene.diamonds.push(this.rowX[r], this.rowY[r], 3, edgeInk(this.hues.hueOf(b.civ[r])), MARK_ALPHA, 0, 1)
-      }
-    }
-    for (const f of this.fx.fades) {
-      const hue = this.hues.hueOf(f.civ)
-      const p = hue < 0 || newest.has(f.sys) ? null : this.screen(input, f.sys, 4)
-      if (p !== null) {
-        this.scene.diamonds.push(p.x, p.y, 3, edgeInk(hue), MARK_ALPHA * (1 - (input.at - f.born) / LIFE.markFade), 0, 1)
-      }
-    }
-  }
-
-  /* System zoom: the capital, the home world and each colony world on screen take a ring in their civ's edge ink, and a label. */
-  private addWorlds(input: CivSceneInput): void {
-    const b = this.book
-    const worldAt = input.worldAt
-    if (worldAt === undefined) {
-      return
-    }
-    const alpha = Math.min(1, (input.system - SYSTEM_MARKS_FROM) / (1 - SYSTEM_MARKS_FROM) + 0.3)
-    const done = new Set<string>()
-    const mark = (civ: number, index: number, host: number, slot: number, role: WorldRole): void => {
-      const hue = this.hues.hueOf(civ)
-      const key = `${host}:${slot}`
-      if (hue < 0 || index < 0 || host < 0 || slot < 0 || done.has(key)) {
-        return
-      }
-      const p = worldAt(index, slot)
-      if (p === null || p.x < -10 || p.y < -10 || p.x > input.camera.viewW + 10 || p.y > input.camera.viewH + 10) {
-        return
-      }
-      done.add(key)
-      this.scene.rings.push(p.x, p.y, WORLD_RING_PX, edgeInk(hue), alpha)
-      if (role === 'capital') {
-        this.scene.rings.push(p.x, p.y, WORLD_RING_PX + 2, edgeInk(hue), alpha * 0.6)
-        this.scene.crowns.push(p.x, p.y - WORLD_RING_PX + 3, alpha)
-      }
-      this.worlds.push({ civ, x: p.x, y: p.y, role })
-    }
-    const indexOfHost = (host: number): number => (host < 0 ? -1 : (b.indexOfSys.get(b.sysOfHost(host)) ?? -1))
-    for (const info of b.civs.values()) {
-      if (info.seatSlot < 0) {
-        this.starCapital(input, info.id, indexOfHost(info.seatHost), alpha)
-      }
-      mark(info.id, indexOfHost(info.seatHost), info.seatHost, info.seatSlot, 'capital')
-      if (info.lostAt < 0 || info.lostHost !== info.homeHost) {
-        mark(info.id, indexOfHost(info.homeHost), info.homeHost, info.slot, 'home')
-      }
-    }
-    for (let r = 0; r < b.count; r++) {
-      if (!b.isMark(r) && b.colony[r] >= 0 && this.onScreen(input, r, WORLD_REACH_PX)) {
-        mark(b.civ[r], b.indexOfRow(r), b.host[r], b.colony[r], 'colony')
-      }
-    }
-  }
-
-  /* A civ whose seat is a star (a breakaway, which has no home world): the crown and a double ring go round the star itself. */
-  private starCapital(input: CivSceneInput, civ: number, index: number, alpha: number): void {
-    const hue = this.hues.hueOf(civ)
-    if (hue < 0 || index < 0 || index >= input.view.count) {
-      return
-    }
-    const x = input.camera.worldToScreenX(input.view.x[index])
-    const y = input.camera.worldToScreenY(input.view.y[index])
-    if (x < -10 || y < -10 || x > input.camera.viewW + 10 || y > input.camera.viewH + 10) {
-      return
-    }
-    const r = STAR_RING_PX
-    this.scene.rings.push(x, y, r, edgeInk(hue), alpha, x, y, r + 2, edgeInk(hue), alpha * 0.6)
-    this.scene.crowns.push(x, y - r + 3, alpha)
-    this.worlds.push({ civ, x, y: y - r + 2, role: 'capital' })
-  }
-
-  private pulseSys(p: Pulse): number {
-    if (p.sys >= 0) {
-      return p.sys
-    }
-    const info = this.book.civs.get(p.civ)
-    return info === undefined ? -1 : this.book.capitalSysOf(info)
-  }
-
-  private addPulses(input: CivSceneInput): void {
-    const k = input.far > 0.5 ? 0.6 : 1
-    for (const p of this.fx.pulses) {
-      const hue = this.inView.has(p.civ) ? this.hues.hueOf(p.civ) : -1
-      const at = hue < 0 ? null : this.screen(input, this.pulseSys(p), 12)
-      if (at === null || (k < 1 && (p.kind === 'settle' || p.kind === 'lose'))) {
-        continue
-      }
-      const big = p.kind === 'found' || p.kind === 'split' || p.kind === 'meet'
-      const u = (input.at - p.born) / (big ? LIFE.found : LIFE.pulse)
-      const fade = 1 - u
-      const rings = this.scene.rings
-      if (p.kind === 'settle') {
-        rings.push(at.x, at.y, 1.5 + 6 * u, edgeInk(hue), fade * 0.9)
-      } else if (p.kind === 'lose') {
-        rings.push(at.x, at.y, 6 - 4.5 * u, C.slate, fade * 0.7)
-      } else if (p.kind === 'found') {
-        rings.push(at.x, at.y, k * (3 + 16 * u), edgeInk(hue), fade * 0.9, at.x, at.y, k * (3 + 10 * u), fillInk(hue), fade * 0.9)
-      } else if (p.kind === 'split') {
-        rings.push(at.x, at.y, k * (3 + 12 * u), C.mist, fade * 0.8, at.x, at.y, k * (2 + 7 * u), edgeInk(hue), fade)
-      } else {
-        rings.push(at.x, at.y, k * (4 + 10 * u), C.mist, fade * 0.8)
+        this.anchors.push({ civ: e.civ, x: p.x, y: p.y, stars: this.book.epitaphs.get(e.civ)?.peak ?? 1, ended: true, edge: Number.NaN })
       }
     }
   }

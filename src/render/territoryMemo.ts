@@ -132,7 +132,7 @@ export class StampSnapshot {
 }
 
 function settingOf(scene: CivScene, width: number, height: number): string {
-  return `${width}x${height}|${scene.density}|${scene.view ? 1 : 0}|${scene.fronts ? 1 : 0}`
+  return `${width}x${height}|${scene.density}|${scene.sharedDensity}|${scene.stripes ? 1 : 0}|${scene.quiet ? 1 : 0}|${scene.view ? 1 : 0}|${scene.fronts ? 1 : 0}`
 }
 
 function inksOf(scene: CivScene, k: number): number {

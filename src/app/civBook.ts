@@ -1,4 +1,5 @@
 import { CIV_EPITAPH_COLUMNS, CIV_LIGHT_COLUMNS, CIV_MARK, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS } from '../features/civs/frame'
+import { Kind } from '../sim/bodies'
 import type { FrameData } from '../worker/protocol'
 
 /* The page's copy of the sim's civ tables (LB-9 C4, design 3.6), read once per new frame. The frame's buffers are recycled, so everything kept is copied. Lights and ships name systems by sysId; `indexOfSys` maps them to this frame's body index, and a light whose system the frame no longer holds is skipped by the readers. Each read also diffs the settled lights and probe marks against the last read, so the layer can pulse what changed; the first read after load only primes. */
@@ -46,6 +47,8 @@ export interface LightChange {
 }
 
 const LINKS = 4
+/* How many reads pass before a home or seat host that showed no system is looked up again. */
+const HOME_RETRY = 30
 const KEY_CIV = 65536
 
 const keyOf = (sys: number, civ: number, mark: boolean): number => (sys * KEY_CIV + civ) * 2 + (mark ? 1 : 0)
@@ -81,6 +84,7 @@ export class CivBook {
   private lastEpitaphs: Float64Array = new Float64Array(0)
   private primed = false
   private readonly hostSys = new Map<number, number>()
+  private homeRetry = HOME_RETRY
 
   /* Reads the frame's tables; false when this frame was read already. */
   read(frame: FrameData): boolean {
@@ -128,16 +132,21 @@ export class CivBook {
     return info.capitalSys >= 0 ? info.capitalSys : this.homeSysOf(info)
   }
 
-  /* Home hosts are learned from the light rows; a home not settled (a civ before its leap, or one that stayed home) is looked up once in the frame's body ids. */
+  /* Home and seat hosts are learned from the light rows; one not settled (a civ before its leap, one that stayed home, or a seat world whose star is not a light) is looked up in the frame's body ids, and a miss (-1) is looked up again every HOME_RETRY reads, so a host that showed no system once is not lost for good. */
   private resolveHomes(frame: FrameData): void {
     let missing: Set<number> | null = null
+    const retry = --this.homeRetry <= 0
     for (const info of this.civs.values()) {
       for (const host of [info.homeHost, info.seatHost]) {
-        if (host >= 0 && !this.hostSys.has(host)) {
+        const sys = this.hostSys.get(host)
+        if (host >= 0 && (sys === undefined || (retry && sys < 0))) {
           missing ??= new Set<number>()
           missing.add(host)
         }
       }
+    }
+    if (retry) {
+      this.homeRetry = HOME_RETRY
     }
     if (missing === null) {
       return
@@ -163,13 +172,14 @@ export class CivBook {
     return (this.flags[row] & CIV_MARK) !== 0
   }
 
+  /* Each system's host body; a rogue planet keeps its origin system's id, so planets are skipped (a civ's worlds and lights hang on the host star, never on a rogue). */
   private mapSystems(frame: FrameData): void {
     const map = this.indexOfSys
     map.clear()
     const sys = frame.sysId
     for (let i = 0; i < frame.count; i++) {
       const s = sys[i]
-      if (s >= 0) {
+      if (s >= 0 && frame.kind[i] !== Kind.Planet) {
         map.set(s, i)
       }
     }

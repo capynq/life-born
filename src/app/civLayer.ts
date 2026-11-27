@@ -10,7 +10,7 @@ import { CivShapes } from './civShapes'
 
 export type { CivAnchor, CivSceneInput, WorldLabel } from './civMap'
 
-/* The civ layer on the map (LB-9 C4, LB-124 map A): reads the sim's civ tables and events, keeps each civ's shape (CivShapes, rebuilt only when the tables change) and builds each tick's screen-space scene (CivMapBuilder). A civ's hue is unique among the civs in view (HueBook); a civ out of view still holds one, so the rail and the map agree. */
+/* The civ layer on the map (LB-9 C4, LB-124 map A): reads the sim's civ tables and events, keeps each civ's shape (CivShapes, rebuilt only when the tables change) and builds each tick's screen-space scene (CivMapBuilder). A civ's hue is unique among the civs in view and as unlike theirs as the hues allow (HueBook); a civ out of view still holds one, picked against the civs of its galaxy, so the rail, the banners, the globe and the map agree. */
 
 export interface CivTally {
   live: number
@@ -85,7 +85,7 @@ export class CivLayer {
     const begin = performance.now()
     if (this.book.read(frame)) {
       this.fx.noteRead(this.book, at)
-      this.shapes.sync(this.book, frame)
+      this.shapes.sync(this.book)
       push(this.readMs, performance.now() - begin)
     }
   }
@@ -161,7 +161,11 @@ export class CivLayer {
       }
     }
     const parentOf = (civ: number): number => b.civs.get(civ)?.parent ?? -1
-    this.hues.assign([...seen].sort((p, q) => p - q), parentOf)
+    const peersOf = (civ: number): number[] => {
+      const galaxy = b.civs.get(civ)?.galaxy ?? -1
+      return galaxy < 0 ? [] : [...b.civs.values()].filter((info) => info.galaxy === galaxy).map((info) => info.id)
+    }
+    this.hues.assign([...seen].sort((p, q) => p - q), parentOf, (civ) => b.civs.get(civ)?.lights ?? 0, peersOf)
     const rest: number[] = []
     for (const civ of b.civs.keys()) {
       if (!seen.has(civ) && this.hues.hueOf(civ) < 0) {
@@ -169,7 +173,7 @@ export class CivLayer {
       }
     }
     if (rest.length > 0) {
-      this.hues.fill(rest.sort((p, q) => p - q), seen, parentOf)
+      this.hues.fill(rest.sort((p, q) => (b.civs.get(q)?.lights ?? 0) - (b.civs.get(p)?.lights ?? 0) || p - q), seen, parentOf, peersOf)
     }
   }
 

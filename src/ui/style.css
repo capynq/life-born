@@ -3024,6 +3024,23 @@
   height: 8px;
 }
 
+.civ-banner.is-edge {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.civ-banner .civ-arrow {
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid var(--civ-hue);
+}
+
+.civ-banner .civ-arrow[hidden] {
+  display: none;
+}
+
 .civ-banner.is-ended {
   color: var(--ink-soft);
   border-style: dashed;

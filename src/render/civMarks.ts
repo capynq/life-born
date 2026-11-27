@@ -3,7 +3,7 @@ import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { MAP_INK } from './civInk'
 
-/* The civ layer's marks over the regions (LB-9 C4, LB-124): rings, probe diamonds, ship dots, dotted and solid route lines and the capital crown, each with a dithered alpha. Pure functions of their numbers and the framebuffer. */
+/* The civ layer's marks over the regions (LB-9 C4, LB-124): star pips, rings, probe diamonds, ship dots, dotted and solid route lines and the capital crown, each with a dithered alpha. Pure functions of their numbers and the framebuffer. */
 
 export const RING = 5
 export const DIAMOND = 7
@@ -11,6 +11,7 @@ export const DOT = 4
 export const LINE = 7
 export const CROWN = 3
 export const SHIP = 5
+export const PIP = 4
 
 export function dithered(fb: Framebuffer, x: number, y: number, ink: number, alpha: number): void {
   const ix = Math.round(x)
@@ -123,7 +124,33 @@ export function ship(fb: Framebuffer, x: number, y: number, tx: number, ty: numb
   dithered(fb, x, y, MAP_INK.ship, alpha)
 }
 
+/* A settled star's pip: a 3 x 3 square in its civ's ink inside a dark cross-shaped rim, so it reads over a bright core. All rims go down before any square, so close pips never hide each other's colour. */
+function pips(fb: Framebuffer, list: readonly number[]): void {
+  for (let o = 0; o < list.length; o += PIP) {
+    const x = Math.round(list[o])
+    const y = Math.round(list[o + 1])
+    const alpha = list[o + 3]
+    for (let k = -1; k <= 1; k++) {
+      dithered(fb, x + k, y - 2, C.void, alpha)
+      dithered(fb, x + k, y + 2, C.void, alpha)
+      dithered(fb, x - 2, y + k, C.void, alpha)
+      dithered(fb, x + 2, y + k, C.void, alpha)
+    }
+  }
+  for (let o = 0; o < list.length; o += PIP) {
+    const x = Math.round(list[o])
+    const y = Math.round(list[o + 1])
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        dithered(fb, x + dx, y + dy, list[o + 2], list[o + 3])
+      }
+    }
+  }
+}
+
 export interface CivMarks {
+  /* x, y, ink, alpha: one per settled star in view */
+  pips: number[]
   /* x, y, r, ink, alpha */
   rings: number[]
   /* x, y, r, ink, alpha, k, n: maker k of n shares the outline's pixels */
@@ -140,6 +167,7 @@ export interface CivMarks {
 
 export function drawMarks(fb: Framebuffer, m: CivMarks, shipAlpha: number): void {
   const { rings, diamonds, dots, lines, crowns, ships } = m
+  pips(fb, m.pips)
   for (let o = 0; o < lines.length; o += LINE) {
     line(fb, lines[o], lines[o + 1], lines[o + 2], lines[o + 3], lines[o + 4], lines[o + 5], lines[o + 6])
   }

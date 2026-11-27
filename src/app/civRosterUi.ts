@@ -55,7 +55,7 @@ export class CivPresence {
 
   constructor(private readonly d: CivPresenceDeps) {
     this.roster = new CivRoster(d.seed)
-    this.banners = new CivBanners(d.ui)
+    this.banners = new CivBanners(d.ui, (civ) => this.pick(civ))
     this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
     const hud = d.ui.querySelector<HTMLElement>('.panel.hud')
     if (hud !== null) {
@@ -182,6 +182,8 @@ export class CivPresence {
       const status = this.roster.statusOf(a.civ, info, at)
       out.push({
         key: `c${a.civ}`,
+        civ: a.civ,
+        edge: a.edge,
         x: a.x * ART_SCALE,
         y: a.y * ART_SCALE,
         name: civName(this.d.seed, a.civ),
@@ -202,7 +204,7 @@ export class CivPresence {
     return worlds.map((w) => {
       const hue = this.hueOf(w.civ, false)
       const role = w.role === 'capital' ? 'capital' : w.role === 'home' ? 'home world' : 'colony'
-      return { key: `w${w.civ}:${w.role}:${Math.round(w.x)}`, x: w.x * ART_SCALE, y: w.y * ART_SCALE, name: `${civName(this.d.seed, w.civ)} ${role}`, hue, emblem: emblemUrl(this.d.seed, w.civ, hue), icon: w.role === 'capital' ? iconUrl('crown') : '', count: '', warn: false, ended: false, size: w.role === 'capital' ? 3 : w.role === 'home' ? 2 : 1, small: w.role === 'colony' }
+      return { key: `w${w.civ}:${w.role}:${Math.round(w.x)}`, civ: w.civ, edge: Number.NaN, x: w.x * ART_SCALE, y: w.y * ART_SCALE, name: `${civName(this.d.seed, w.civ)} ${role}`, hue, emblem: emblemUrl(this.d.seed, w.civ, hue), icon: w.role === 'capital' ? iconUrl('crown') : '', count: '', warn: false, ended: false, size: w.role === 'capital' ? 3 : w.role === 'home' ? 2 : 1, small: w.role === 'colony' }
     })
   }
 

@@ -35,6 +35,9 @@ import { reducedMotion } from '../../ui/motion'
 import { ART_SCALE } from '../../config'
 
 const DRAW_SAMPLE_LIMIT = 600
+/* A planet's name label (SystemLabels, --fs-xs) as the civ banners keep clear of it. */
+const SYSTEM_LABEL_CHAR_PX = 7.4
+const SYSTEM_LABEL_H_PX = 18
 
 export interface DrawPhaseDeps {
   canvas: HTMLCanvasElement
@@ -185,6 +188,9 @@ export class DrawPhase {
     galaxyLabels.update(laid, galaxyWatch.sel?.uid ?? null)
     const bands = civBands(camera, galaxiesImaged)
     const boxes = laid.map((l) => ({ x: l.x - LABEL_BOX_PX.w / 2, y: l.y - LABEL_BOX_PX.h / 2, w: LABEL_BOX_PX.w, h: LABEL_BOX_PX.h }))
+    for (const l of scene.systemLabels) {
+      boxes.push({ x: l.x * ART_SCALE - 2, y: l.y * ART_SCALE - 2, w: l.text.length * SYSTEM_LABEL_CHAR_PX + 4, h: SYSTEM_LABEL_H_PX })
+    }
     this.d.civPage.presence.labels(frame, c.realTime, bands.system, bands.far, boxes, camera.viewW * ART_SCALE, camera.viewH * ART_SCALE)
     toasts.push(planetToasts.observe(scene.systemVisibility, client.latest?.time ?? 0))
     if (client.latest) {

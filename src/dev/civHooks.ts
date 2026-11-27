@@ -28,11 +28,14 @@ export interface CivLayerReadout {
   changes: number
   tally: ReturnType<CivLayer['tally']>
   capitals: { civ: number; lights: number; stage: number; host: number; x: number; y: number }[]
+  worlds: { civ: number; x: number; y: number; role: string }[]
 }
 
 export interface CivHooks {
   civs(): CivReadout | null
   civLayer(reset?: boolean): CivLayerReadout | null
+  /* Each settled light's civ and world place (unwrapped), and the box period: for map measurements. */
+  civPlaces(): { period: number; civ: number[]; x: number[]; y: number[]; share: number[] } | null
   civWatch(sysId: number, slot: number, on?: boolean): void
   civChoice(civ: number, tp: number, option: number): void
 }
@@ -79,7 +82,7 @@ function layerReadout(layer: CivLayer, frame: FrameData | null): CivLayerReadout
   }
   const inView = layer.inViewCivs()
   const shown = inView.map((civ) => layer.hues.hueOf(civ))
-  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), dom: quantiles(layer.domMs), hues, inView, clash: new Set(shown).size !== shown.length, overflows: layer.hues.overflows, changes: layer.hues.changes, tally: layer.tally(), capitals: capitalsOf(layer, frame) }
+  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), dom: quantiles(layer.domMs), hues, inView, clash: new Set(shown).size !== shown.length, overflows: layer.hues.overflows, changes: layer.hues.changes, tally: layer.tally(), capitals: capitalsOf(layer, frame), worlds: layer.worlds.map((w) => ({ ...w })) }
 }
 
 /* Dev only (LB-9 C3): `civs()` decodes the latest frame's civ tables; `civWatch` and `civChoice` send the year-keyed commands the C5 card will send. */
@@ -110,6 +113,24 @@ export function civHooksOf(source: CivSource): CivHooks {
         layer.readMs.length = 0
         layer.drawMs.length = 0
         layer.domMs.length = 0
+      }
+      return out
+    },
+    civPlaces: () => {
+      const frame = source.latest()
+      const book = source.layer?.book
+      if (frame === null || book === undefined) {
+        return null
+      }
+      const out = { period: frame.period, civ: [] as number[], x: [] as number[], y: [] as number[], share: [] as number[] }
+      for (let r = 0; r < book.count; r++) {
+        const i = book.indexOfRow(r)
+        if (!book.isMark(r) && i >= 0 && i < frame.count) {
+          out.civ.push(book.civ[r])
+          out.x.push(frame.x[i])
+          out.y.push(frame.y[i])
+          out.share.push(book.share[r])
+        }
       }
       return out
     },

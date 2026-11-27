@@ -1,15 +1,7 @@
-import { wrapDelta } from '../sim/period'
 import { LIGHT_FLAG } from '../systems/civ/config'
 import type { CivBook } from './civBook'
 
-/* Where the lights stand when the shapes are rebuilt: the frame the book was just read from. */
-export interface ShapePlaces {
-  x: ArrayLike<number>
-  y: ArrayLike<number>
-  period: number
-}
-
-/* Each civ's map shape in table terms (LB-124), rebuilt only when the book's rows or lights change (`rev`): its settled light rows in one run (so the territory renderer meets a civ's stamps together), the row of its capital, its team for contact fronts (a breakaway and its parent share one, so they meet on a border, not a front), and its trade routes as row pairs from the light rows' link columns. A civ with no settled light (before the leap, or one that stayed home) keeps an empty run and is drawn at its home. */
+/* Each civ's map shape in table terms (LB-124), rebuilt only when the book's rows or lights change (`rev`): its settled light rows in one run (so the territory renderer meets a civ's stamps together), the row of its capital (none when the capital is a system it has not settled, such as a seat world at home before its home star is a light: the map then finds the capital by its system), its team for contact fronts (a breakaway and its parent share one, so they meet on a border, not a front), and its trade routes as row pairs from the light rows' link columns. A civ with no settled light (before the leap, or one that stayed home) keeps an empty run and is drawn at its home. */
 
 export interface CivShape {
   civ: number
@@ -21,7 +13,6 @@ export interface CivShape {
 
 const LINKS = 4
 const MAX_ROUTES = 1200
-const MAX_SPACED = 600
 
 export class CivShapes {
   readonly shapes: CivShape[] = []
@@ -31,65 +22,15 @@ export class CivShapes {
   /* Pairs of light rows joined by a trade link. */
   routes = new Int32Array(0)
   routeCount = 0
-  /* World spacing per run entry (same index as `order`): the wrapped distance to the second-nearest light of the same civ, the nearest when it has one other, 0 alone. A light's map reach follows it, so a civ's lights join into one region however sparse or dense it is. */
-  space = new Float32Array(0)
   private rev = -1
 
-  sync(book: CivBook, places?: ShapePlaces): boolean {
+  sync(book: CivBook): boolean {
     if (book.rev === this.rev) {
       return false
     }
     this.rev = book.rev
     this.rebuild(book)
-    this.spacing(book, places)
     return true
-  }
-
-  private spacing(book: CivBook, places: ShapePlaces | undefined): void {
-    const total = this.shapes.length === 0 ? 0 : this.shapes[this.shapes.length - 1].to
-    if (this.space.length < total) {
-      this.space = new Float32Array(Math.max(total, this.space.length * 2, 64))
-    }
-    this.space.fill(0, 0, total)
-    if (places === undefined) {
-      return
-    }
-    const { x, y, period } = places
-    const xs: number[] = []
-    const ys: number[] = []
-    for (const shape of this.shapes) {
-      const n = Math.min(shape.to - shape.from, MAX_SPACED)
-      if (n < 2) {
-        continue
-      }
-      xs.length = 0
-      ys.length = 0
-      for (let k = 0; k < n; k++) {
-        const i = book.indexOfRow(this.order[shape.from + k])
-        xs.push(i < 0 ? Number.NaN : x[i])
-        ys.push(i < 0 ? Number.NaN : y[i])
-      }
-      for (let a = 0; a < n; a++) {
-        let d1 = Infinity
-        let d2 = Infinity
-        for (let b = 0; b < n; b++) {
-          if (a === b) {
-            continue
-          }
-          const dx = period > 0 ? wrapDelta(xs[b] - xs[a], period) : xs[b] - xs[a]
-          const dy = period > 0 ? wrapDelta(ys[b] - ys[a], period) : ys[b] - ys[a]
-          const d = dx * dx + dy * dy
-          if (d < d1) {
-            d2 = d1
-            d1 = d
-          } else if (d < d2) {
-            d2 = d
-          }
-        }
-        const pick = n === 2 ? d1 : d2
-        this.space[shape.from + a] = Number.isFinite(pick) ? Math.sqrt(pick) : 0
-      }
-    }
   }
 
   private rebuild(book: CivBook): void {
@@ -125,7 +66,7 @@ export class CivShapes {
           capital = r
         }
       }
-      if (capital < 0) {
+      if (capital < 0 && capitalSys < 0) {
         capital = rows.find((r) => (book.flags[r] & LIGHT_FLAG.capital) !== 0) ?? -1
       }
       const shape: CivShape = { civ, from: n, to: n + rows.length, capital, team: teamOf(book, civ) }
