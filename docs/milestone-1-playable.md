@@ -1,6 +1,6 @@
 # Milestone 1: a playable build, then a pause
 
-Written 2026-11-27 at the owner's request: "write down some milestone so far until which we will do everything and pause development a bit. Define key and not huge changes that are critical and required for playable build."
+Written 2026-11-27 at the owner's request, and accepted by the owner the same day: "write down some milestone so far until which we will do everything and pause development a bit. Define key and not huge changes that are critical and required for playable build."
 
 Status of each item lives in its task under `tasks/`; this page only fixes the scope. Anything not listed under "In" waits until after the pause.
 
@@ -40,7 +40,8 @@ The milestone is reached when all of these hold on one commit:
 - items 1 to 6 and 8 to 10 are done, and item 7 has either the owner's yes or a filed follow-up for each task;
 - typecheck, the comment check, the size check, the full suite, `LONG_GOLDEN` and the build pass on a clean copy;
 - the play-check's findings are fixed or filed with a priority;
-- `tasks/BOARD.md` shows nothing in `doing`.
+- `tasks/BOARD.md` shows nothing in `doing`;
+- a handoff file for future Claude sessions is written (owner, 2026-11-27): `docs/handoff.md`, with the state of the build, what was decided and why, what is open, how to verify and land work here, and where everything lives.
 
 Then development pauses and the owner plays.
 
