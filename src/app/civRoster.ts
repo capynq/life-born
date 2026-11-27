@@ -324,6 +324,12 @@ export class CivRoster {
     return info.stage === STAGE.inward ? 'home' : 'none'
   }
 
+  /* One civ's star-count history for the card's growth line, or null before the roster has seen it. */
+  historyOf(civ: number): { values: readonly number[]; peak: number; rev: number } | null {
+    const t = this.tracks.get(civ)
+    return t === undefined ? null : { values: t.history, peak: t.peak, rev: t.rev }
+  }
+
   /* Live civs biggest first, then the last few ended, newest ending first. */
   rows(book: CivBook, at: number): RosterRow[] {
     const out: RosterRow[] = []

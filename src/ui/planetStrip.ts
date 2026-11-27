@@ -14,6 +14,7 @@ import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
 import { moonNumeral } from '../systems/generate'
 import { planetLetter } from './describe'
 import { element, setText } from './dom'
+import { cardCase } from './cardCase'
 import { iconSvg } from './icons'
 import { FORMING_PHRASE } from './messages'
 import { BodyTooltip, type TipLayer } from './tooltip'
@@ -117,7 +118,7 @@ export class PlanetStrip {
 
   private syncLegend(): void {
     this.node.append(this.legend)
-    const text = legendFor(this.statuses.slice(0, this.count))
+    const text = cardCase(legendFor(this.statuses.slice(0, this.count)))
     setText(this.legend, text)
     this.legend.hidden = text === ''
   }
@@ -146,7 +147,7 @@ export class PlanetStrip {
     this.civs = system.civ ?? []
     this.lifeWords = system.lifeWords ?? []
     this.moons = system.moons === true
-    setText(this.history, system.history ?? '')
+    setText(this.history, cardCase(system.history ?? ''))
     this.history.hidden = system.history === undefined
     for (let k = 0; k < STRIP_MAX_SLOTS; k++) {
       this.statuses[k] = system.statuses?.[k] ?? 'present'
@@ -230,7 +231,7 @@ export class PlanetStrip {
       }
     })
     const showTip = (event: PointerEvent): void => {
-      this.tooltip.show(this.tipText(index), event.clientX, event.clientY)
+      this.tooltip.show(cardCase(this.tipText(index)), event.clientX, event.clientY)
     }
     button.addEventListener('pointerenter', showTip)
     button.addEventListener('pointermove', showTip)

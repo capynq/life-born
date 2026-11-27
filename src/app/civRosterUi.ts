@@ -21,6 +21,8 @@ export interface CivPresenceDeps {
   layer: CivLayer
   storage: KeyValueStorage
   focus(target: FocusTarget): void
+  /* A jump from the rail, J or the card's other civs opens the card there on Civilisation. */
+  civTab?(sysId: number, planet: number | null): void
 }
 
 export const CIV_RAIL_KEY = 'lifeborn.civRail'
@@ -117,6 +119,8 @@ export class CivPresence {
     this.railAt = 0
     const target = this.targetOf(civ, frame)
     if (target !== null) {
+      const s = target.subject
+      this.d.civTab?.(s.sysId ?? -1, s.kind === 'planet' ? (s.planetIndex ?? null) : null)
       this.d.focus(target)
     }
   }
@@ -131,12 +135,14 @@ export class CivPresence {
     this.pick(rows[(at + 1) % rows.length].civ, frame)
   }
 
-  private hueOf(civ: number, ended: boolean): string {
+  /* A civ's hue as the map, the rail and the banners draw it. */
+  hueOf(civ: number, ended: boolean): string {
     const hue = this.d.layer.hues.hueOf(civ)
     return ended || hue < 0 ? ENDED_HEX : hueHex(hue)
   }
 
-  private stageIcon(civ: number, stage: number): CivIcon {
+  /* A civ's stage picture, the ice one for a civ under the ice. */
+  stageIcon(civ: number, stage: number): CivIcon {
     const info = this.d.layer.book.civs.get(civ)
     const ice = info !== undefined && (info.flags & CIV_FLAG.ice) !== 0 && stage <= STAGE.spacefaring
     return ice ? 'ice' : (STAGE_LOOK[stage]?.icon ?? 'rising')

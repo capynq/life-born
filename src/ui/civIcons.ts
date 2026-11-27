@@ -28,6 +28,9 @@ export const CIV_ICONS = {
   war: ['m.......m', '.m.....m.', '..m...m..', '...m.m...', '....m....', '...m.m...', '.bm...mb.', 'b.......b', '.........'],
   uprising: ['..m......', '..mmmm...', '..mmmmm..', '..mmmm...', '..m......', '..m......', '..m......', '..m......', '.kkk.....'],
   crown: ['y.y.y.y.y', 'yyyyyyyyy', 'yoyyoyyoy', 'yyyyyyyyy', '.........', '.........', '.........', '.........', '.........'],
+  filter: ['.wwwwwww.', '..wcccw..', '...wcw...', '....w....', '....w....', '...w.w...', '..wyyyw..', '.wyyyyyw.', '.wwwwwww.'],
+  probe: ['s.......s', '.s.....s.', '..sCCCs..', '..CkkkC..', '..CkskC..', '..CkkkC..', '..sCCCs..', '.s.....s.', 's.......s'],
+  crisis: ['...uuu...', '..uugGu..', '.uugmgGu.', '.ugmmgGu.', '.uGgmgGu.', '.uugGmuu.', '..uuumu..', '...uuu...', '.........'],
 } as const
 
 export type CivIcon = keyof typeof CIV_ICONS
@@ -47,13 +50,17 @@ function canvasOf(w: number, h: number): { canvas: HTMLCanvasElement; ctx: Canva
 
 /* An icon as a data URL, one canvas pixel per icon pixel (CSS scales it with crisp edges); dim greys it for an ended civ. */
 export function iconUrl(name: CivIcon, dim = false): string {
+  return pixelUrl(name, CIV_ICONS[name], dim)
+}
+
+/* Any pixel picture in the icon palette, drawn once per key and kept: the card's life, world and kind pictures share it with the civ icons. */
+export function pixelUrl(name: string, rows: readonly string[], dim = false): string {
   const key = `${name}:${dim ? 1 : 0}`
   const held = urls.get(key)
   if (held !== undefined) {
     return held
   }
-  const rows = CIV_ICONS[name]
-  const c = canvasOf(9, rows.length)
+  const c = canvasOf(rows[0]?.length ?? 9, rows.length)
   if (c === null) {
     return ''
   }

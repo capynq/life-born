@@ -7,6 +7,12 @@ export const LIFE_INGEST_MS = 250
 const SLOTS = 8
 const UNDER_ICE = 2
 
+/* A world's last setback heard while the page is open (a lifeFell event): the rung it stood on, the rung it fell to, why and when. Unlike a loss it is kept after life climbs again, so the card can say the ladder was broken once. */
+export interface LifeFall extends LifeLoss {
+  from: number
+  to: number
+}
+
 export interface LifeTally {
   worlds: number
   ice: number
@@ -24,6 +30,7 @@ export class LifeBook {
   private alive: LifeRow[] = []
   private worlds: LifeRow[] = []
   private readonly losses = new Map<number, LifeLoss>()
+  private readonly falls = new Map<number, LifeFall>()
   private nextAt = Number.NEGATIVE_INFINITY
   private stamp = 0
 
@@ -100,6 +107,16 @@ export class LifeBook {
     if (isPlanetLifeSlot(slot)) {
       this.losses.set(keyOf(hostId, slot), loss)
     }
+  }
+
+  noteFall(hostId: number, slot: number, fall: LifeFall): void {
+    if (isPlanetLifeSlot(slot)) {
+      this.falls.set(keyOf(hostId, slot), fall)
+    }
+  }
+
+  fallOf(hostId: number, slot: number): LifeFall | undefined {
+    return this.falls.get(planetKeyOf(hostId, slot))
   }
 
   noteRise(hostId: number, slot: number): void {

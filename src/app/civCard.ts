@@ -1,97 +1,325 @@
-import { civName, civTitle } from '../names/civNames'
+import { civWord } from '../names/civNames'
 import { CIV_FLAG } from '../features/civs/frame'
-import { LIGHT_FLAG, STAGE, TP_COUNT } from '../systems/civ/config'
-import { patternLine } from '../systems/civ/patterns'
-import { endLine, stagePhrase, TP_TITLE } from '../ui/civText'
-import { formatYears } from '../ui/timeScale'
+import { LIGHT_FLAG, OPTION, STAGE, TP, TP_COUNT } from '../systems/civ/config'
+import { cardCase } from '../ui/cardCase'
+import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
+import type { CivRelation, CivStep, CivTabView, CivTurnRow } from '../ui/civTab'
+import { endLine, TP_TITLE } from '../ui/civText'
+import { formatYears, formatYearsShort } from '../ui/timeScale'
 import type { CivBook, CivInfo } from './civBook'
+import type { CivChronicle } from './civChronicle'
+import { STAGE_LOOK, STATUS_LOOK, type CivStatus } from './civRoster'
+import type { OpenAsk } from './civWatch'
 
-/* The civ lines on a card (LB-9 C5, design 5, the calm-card rule): one present-tense story line, the numbers behind More. */
-export interface CivCardLines {
-  story: string
-  more?: string
+/* The Civilisation tab's facts (LB-124 card): which civ a selected world or star belongs to and in what role, and everything the tab draws, from the page's civ book (the frame's civ rows and lights), the roster's state and star history, the turning points heard this session and the open asks. Cohesion and prosperity are the frame's K and P; tension is not shipped, so it has no gauge. */
+
+export type CivRole = 'seat' | 'home' | 'lost' | 'colony' | 'capitalStar' | 'homeStar' | 'settled' | 'ended'
+
+export interface CivPlace {
+  civ: number
+  role: CivRole
+  share: number
 }
 
-export interface CivCardInput {
+export interface CivCardDeps {
   seed: number
   book: CivBook
-  /* Each civ's pattern phase, from the events (civRows does not carry it). */
-  phase: ReadonlyMap<number, number>
+  chronicle: CivChronicle
   worldYear: number
-  sysId: number
-  hostId: number
-  /* The selected planet's index, or null for the star itself. */
-  planet: number | null
-  /* The planet's life rung (0 to 7) and whether it is saved, for the hint before minds. */
-  rung: number
-  saved: boolean
+  asks: readonly OpenAsk[]
+  statusOf(civ: number, info: CivInfo | undefined): CivStatus
+  historyOf(civ: number): { values: readonly number[]; peak: number; rev: number } | null
+  hueOf(civ: number, ended: boolean): string
+  stageIconOf(civ: number, stage: number): CivIcon
 }
 
-const LIFE_HINT_RUNG = 5
-const MINDS_RUNG = 7
+const LADDER: readonly { stage: number; icon: CivIcon; tip: string }[] = [
+  { stage: STAGE.rising, icon: 'rising', tip: 'Minds are rising: the first people, with fire and tools' },
+  { stage: STAGE.settled, icon: 'farms', tip: 'Farms and villages: they settle and grow food' },
+  { stage: STAGE.worldwide, icon: 'cities', tip: 'Cities cover the world: industry and nations' },
+  { stage: STAGE.spacefaring, icon: 'space', tip: 'In space: they leave the ground for orbit' },
+  { stage: STAGE.starfaring, icon: 'stars', tip: 'Among the stars: they settle other stars' },
+]
+const HOME_STEP = { stage: STAGE.inward, icon: 'home' as CivIcon, tip: 'Stayed home: they chose to keep to their own world' }
+
+export const TP_ICON: Readonly<Record<number, CivIcon>> = {
+  [TP.filter]: 'filter',
+  [TP.leap]: 'space',
+  [TP.contact]: 'contact',
+  [TP.crisis]: 'crisis',
+  [TP.shortage]: 'famine',
+  [TP.brink]: 'brink',
+}
+
+const ANSWER: Readonly<Record<number, Readonly<Record<number, string>>>> = {
+  [TP.filter]: { [OPTION.restraint]: 'held back', [OPTION.race]: 'raced ahead' },
+  [TP.leap]: { [OPTION.go]: 'went to the stars', [OPTION.stay]: 'stayed home' },
+  [TP.contact]: { [OPTION.trade]: 'trade', [OPTION.border]: 'a border', [OPTION.union]: 'union' },
+  [TP.crisis]: { [OPTION.shelter]: 'held on', [OPTION.flee]: 'moved on' },
+  [TP.shortage]: { [OPTION.tradeHarder]: 'traded harder', [OPTION.seekRich]: 'sought rich stars', [OPTION.take]: 'took by force' },
+  [TP.brink]: { [OPTION.endure]: 'endured', [OPTION.ascend]: 'ascended', [OPTION.scatter]: 'scattered', [OPTION.fall]: 'fell', [OPTION.brinkFlee]: 'fled their world' },
+}
+
+const STATUS_TIP: Partial<Record<CivStatus, string>> = {
+  golden: 'A golden age: rich and united',
+  boom: 'A boom: they grow fast',
+  trade: 'A trade boom along their routes',
+  war: 'At war: their worlds burn',
+  brink: 'At the brink: they may fall',
+  dark: 'A dark age: poor and shrinking',
+  famine: 'A famine: food runs short',
+  plague: 'A plague spreads',
+  uprising: 'An uprising against their rulers',
+  overreach: 'Overreach: more stars than they can hold together',
+  breakaway: 'A breakaway: a new people split off',
+  stagnation: 'Stagnation: nothing moves',
+  new: 'New: they have only just begun',
+  ended: 'They are gone',
+}
+
+const MAX_TURNS = 4
+const MAX_RELATIONS = 4
+const LINKS = 4
 const PERCENT = 100
-export const SAVE_TO_WATCH = 'SAVE IT (B) · IF MINDS RISE HERE, THEIR TURNING POINTS ASK YOU'
+const tpTitle = (tp: number): string => cardCase(TP_TITLE[tp] ?? 'A TURNING POINT')
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
+const when = (year: number): string => cardCase(formatYearsShort(Math.max(0, year)))
 
-/* The civ's now in one line: its stage, then the pattern it is living through. */
-function nowLine(seed: number, info: CivInfo, phase: number): string {
-  const stage = stagePhrase(info.stage, (info.flags & CIV_FLAG.ice) !== 0)
-  const pattern = patternOf(seed, info, phase)
-  return pattern === '' ? stage : `${stage} · ${pattern}`
-}
-
-/* The pattern's present-tense line; the model's lines carry "THE {CIV}" themselves. */
-function patternOf(seed: number, info: CivInfo, phase: number): string {
-  return patternLine(info.pattern, phase, civName(seed, info.id).toUpperCase())
-}
-
-function turningPoints(mask: number): string {
-  const seen: string[] = []
-  for (let tp = 0; tp < TP_COUNT; tp++) {
-    if ((mask & (1 << tp)) !== 0) {
-      seen.push(TP_TITLE[tp] ?? '')
-    }
-  }
-  return seen.length === 0 ? 'NO TURNING POINTS YET' : `TURNING POINTS ${seen.length}: ${seen.join(', ')}`
-}
-
-function moreLine(info: CivInfo, worldYear: number, lead?: string): string {
-  const parts = lead === undefined ? [] : [lead]
-  if (info.stage === STAGE.starfaring || info.lights > 1) {
-    parts.push(info.lights === 1 ? '1 LIGHT' : `${info.lights} LIGHTS`)
-  }
-  parts.push(`A CIVILISATION FOR ${formatYears(Math.max(0, worldYear - info.born))}`)
-  parts.push(turningPoints(info.tpMask))
-  return parts.join(' · ')
-}
-
-function homeCiv(book: CivBook, hostId: number, planet: number | null): CivInfo | undefined {
-  for (const info of book.civs.values()) {
-    if (info.homeHost === hostId && (planet === null || info.slot === planet)) {
-      return info
-    }
-  }
-  return undefined
-}
-
-function lightRow(book: CivBook, sysId: number, mark: boolean): number {
+function lightRow(book: CivBook, test: (r: number) => boolean): number {
   for (let r = 0; r < book.count; r++) {
-    if (book.sys[r] === sysId && book.isMark(r) === mark) {
+    if (!book.isMark(r) && test(r)) {
       return r
     }
   }
   return -1
 }
 
-function endedHere(seed: number, book: CivBook, sysId: number, worldYear: number): CivCardLines | null {
+/* Which civ a world (planet index) or a star (null) belongs to, and how: the seat first, so the rail's and J's jump always lands on a card with the tab. */
+export function civPlaceOf(book: CivBook, sysId: number, hostId: number, planet: number | null): CivPlace | null {
+  for (const info of book.civs.values()) {
+    if (planet !== null && info.seatHost === hostId && info.seatSlot === planet) {
+      return { civ: info.id, role: 'seat', share: 1 }
+    }
+  }
+  for (const info of book.civs.values()) {
+    if (planet !== null && info.lostHost === hostId && info.lostSlot === planet && info.lostAt >= 0) {
+      return { civ: info.id, role: 'lost', share: 0 }
+    }
+    if (planet !== null && info.homeHost === hostId && info.slot === planet) {
+      return { civ: info.id, role: 'home', share: 1 }
+    }
+  }
+  const row = planet === null ? lightRow(book, (r) => book.sys[r] === sysId) : lightRow(book, (r) => book.host[r] === hostId && book.colony[r] === planet)
+  if (row >= 0 && book.civs.has(book.civ[row])) {
+    const role: CivRole = planet !== null ? 'colony' : (book.flags[row] & LIGHT_FLAG.capital) !== 0 ? 'capitalStar' : 'settled'
+    return { civ: book.civ[row], role, share: book.share[row] }
+  }
+  if (planet === null) {
+    for (const info of book.civs.values()) {
+      if (info.seatHost === hostId || info.homeHost === hostId) {
+        return { civ: info.id, role: 'homeStar', share: 1 }
+      }
+    }
+  }
   for (const e of book.epitaphs.values()) {
-    if (e.homeSys === sysId) {
-      return { story: `ONCE HOME OF ${civTitle(seed, e.id)} · ${endLine(e.cause)}`, more: `ENDED ${formatYears(Math.max(0, worldYear - e.ended))} AGO, AFTER ${formatYears(Math.max(0, e.ended - e.born))}` }
+    const home = book.homeOf.get(e.id)
+    if (planet === null ? e.homeSys === sysId : home !== undefined && home.host === hostId && home.slot === planet) {
+      return { civ: e.id, role: 'ended', share: 0 }
     }
   }
   return null
 }
 
-/* A galaxy card's one civ line: how many civilisations hold stars among its members, and the one with the most there. `indexOf(row)` is the light row's frame index (or -1), `idAt(index)` that body's id. Null when none does. */
+function roleLine(d: CivCardDeps, place: CivPlace, info: CivInfo | undefined): string {
+  switch (place.role) {
+    case 'seat':
+      return info !== undefined && (info.seatHost !== info.homeHost || info.seatSlot !== info.slot) ? 'Their capital world, after they moved' : 'Their home world and capital'
+    case 'home':
+      return info?.seatHost === -1 ? 'Their first home; they have no capital world now' : 'Their first home; the capital is elsewhere'
+    case 'lost':
+      return info === undefined || info.lostAt < 0 ? 'A world they lost' : `A world they lost ${cardCase(formatYears(Math.max(0, d.worldYear - info.lostAt)))} ago`
+    case 'colony':
+      return 'One of their colonies'
+    case 'capitalStar':
+      return 'Their capital star'
+    case 'homeStar':
+      return 'Their home star'
+    case 'settled':
+      return `A star they settled · ${Math.round(place.share * PERCENT)}% settled`
+    default:
+      return 'They once lived here'
+  }
+}
+
+function ladderOf(info: CivInfo): CivStep[] {
+  const steps = info.stage === STAGE.inward ? [...LADDER.slice(0, 4), HOME_STEP] : LADDER
+  const at = steps.findIndex((s) => s.stage === info.stage)
+  return steps.map((s, k) => ({ icon: iconUrl(s.icon, k > at), tip: s.tip + (k === at ? ' (now)' : k < at ? ' (passed)' : ' (not yet)'), state: k < at ? 'on' : k === at ? 'now' : 'off' }))
+}
+
+function holdsOf(book: CivBook, info: CivInfo): CivTabView['holds'] {
+  let worlds = 0
+  let probes = 0
+  for (let r = 0; r < book.count; r++) {
+    if (book.civ[r] !== info.id) {
+      continue
+    }
+    if (book.isMark(r)) {
+      probes++
+    } else if (book.colony[r] >= 0) {
+      worlds++
+    }
+  }
+  const out: CivTabView['holds'] = []
+  const stars = Math.max(1, info.lights)
+  out.push({ icon: iconUrl('stars'), text: String(stars), tip: `Stars they hold: ${stars} now, ${Math.max(stars, info.peak)} at most` })
+  out.push({ icon: iconUrl('home'), text: String(Math.max(1, worlds)), tip: `Worlds with their cities: ${Math.max(1, worlds)}` })
+  if (probes > 0) {
+    out.push({ icon: iconUrl('probe'), text: String(probes), tip: `Stars their probes have reached: ${probes}` })
+  }
+  return out
+}
+
+function metersOf(info: CivInfo): CivTabView['meters'] {
+  return [
+    { icon: iconUrl('crown'), label: 'Unity', value: info.K, lo: 'divided', hi: 'united', tip: `Unity ${Math.round(info.K * PERCENT)}%: how well they hold together. Low unity brings uprisings and breakaways` },
+    { icon: iconUrl('boom'), label: 'Wealth', value: info.P, lo: 'poor', hi: 'rich', tip: `Wealth ${Math.round(info.P * PERCENT)}%: how well off their worlds are. Low wealth brings famine and dark ages` },
+    { icon: iconUrl('cities'), label: 'Built up', value: info.cover, lo: 'wild', hi: 'covered', tip: `Built up ${Math.round(info.cover * PERCENT)}%: how much of their home world their farms and cities cover` },
+  ]
+}
+
+function turnsOf(d: CivCardDeps, info: CivInfo): CivTurnRow[] {
+  const known: { year: number; row: CivTurnRow }[] = []
+  const heard = new Set<number>()
+  for (const t of d.chronicle.turnsOf(info.id)) {
+    heard.add(t.tp)
+    const answer = ANSWER[t.tp]?.[t.option] ?? 'decided'
+    const withOther = t.tp === TP.contact && t.other >= 0 ? `${answer} with ${civWord(d.seed, t.other)}` : answer
+    known.push({ year: t.year, row: { icon: iconUrl(TP_ICON[t.tp] ?? 'brink'), when: when(t.year), text: `${tpTitle(t.tp)}: ${withOther}` } })
+  }
+  const status = d.statusOf(info.id, info)
+  const look = STATUS_LOOK[status]
+  if (info.pattern >= 0 && look.icon !== null && status !== 'home' && status !== 'none') {
+    known.push({ year: info.patternStart, row: { icon: iconUrl(look.icon), when: when(info.patternStart), text: `${look.text} began` } })
+  }
+  if (info.stage !== STAGE.rising) {
+    const stage = STAGE_LOOK[info.stage]
+    known.push({ year: info.stageYear, row: { icon: iconUrl(stage?.icon ?? 'rising'), when: when(info.stageYear), text: stage?.text ?? '' } })
+  }
+  known.sort((a, b) => b.year - a.year)
+  const unheard: CivTurnRow[] = []
+  for (let tp = TP_COUNT - 1; tp >= 0; tp--) {
+    if ((info.tpMask & (1 << tp)) !== 0 && !heard.has(tp)) {
+      unheard.push({ icon: iconUrl(TP_ICON[tp] ?? 'brink'), when: '', text: (info.tpMask & (1 << (tp + 8))) !== 0 ? `${tpTitle(tp)}: deciding now` : tpTitle(tp) })
+    }
+  }
+  const born: CivTurnRow = { icon: iconUrl(info.parent >= 0 ? 'uprising' : 'rising'), when: when(info.born), text: info.parent >= 0 ? `Broke away from ${civWord(d.seed, info.parent)}` : 'Minds rose' }
+  return [...known.map((k) => k.row), ...unheard, born].slice(0, MAX_TURNS)
+}
+
+function relationsOf(d: CivCardDeps, info: CivInfo): CivRelation[] {
+  const { book } = d
+  const words = new Map<number, string>()
+  for (const [other] of d.chronicle.metOf(info.id)) {
+    words.set(other, 'Met')
+  }
+  for (const t of d.chronicle.turnsOf(info.id)) {
+    if (t.tp === TP.contact && t.other >= 0) {
+      words.set(t.other, capital(ANSWER[TP.contact][t.option] ?? 'met'))
+    }
+  }
+  const civAt = new Map<number, number>()
+  for (let r = 0; r < book.count; r++) {
+    if (!book.isMark(r) && book.civ[r] !== info.id) {
+      civAt.set(book.sys[r], book.civ[r])
+    }
+  }
+  for (let r = 0; r < book.count; r++) {
+    if (book.civ[r] !== info.id || book.isMark(r)) {
+      continue
+    }
+    for (let k = 0; k < LINKS; k++) {
+      const other = civAt.get(book.linkOf(r, k))
+      if (other !== undefined && !words.has(other)) {
+        words.set(other, 'Neighbours')
+      }
+    }
+  }
+  const out: CivRelation[] = []
+  for (const [civ, word] of words) {
+    const ended = !book.civs.has(civ)
+    const hue = d.hueOf(civ, ended)
+    out.push({ civ, name: capital(civWord(d.seed, civ)), hue, emblem: emblemUrl(d.seed, civ, hue), word: ended ? 'Gone' : word })
+  }
+  return out.slice(0, MAX_RELATIONS)
+}
+
+function endedView(d: CivCardDeps, place: CivPlace): CivTabView {
+  const e = d.book.epitaphs.get(place.civ)
+  const hue = d.hueOf(place.civ, true)
+  const lines = [roleLine(d, place, undefined)]
+  if (e !== undefined) {
+    lines.push(capital(endLine(e.cause).toLowerCase()), `They lasted ${cardCase(formatYears(Math.max(0, e.ended - e.born)))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
+  }
+  return { civ: place.civ, name: capital(civWord(d.seed, place.civ)), hue, emblem: emblemUrl(d.seed, place.civ, hue), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
+}
+
+export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
+  const info = d.book.civs.get(place.civ)
+  if (info === undefined || place.role === 'ended') {
+    return endedView(d, place)
+  }
+  const hue = d.hueOf(info.id, false)
+  const status = d.statusOf(info.id, info)
+  const look = STATUS_LOOK[status]
+  const ice = (info.flags & CIV_FLAG.ice) !== 0 && info.stage <= STAGE.spacefaring
+  const stage = STAGE_LOOK[info.stage]
+  const lines = [roleLine(d, place, info), `A civilisation for ${cardCase(formatYears(Math.max(0, d.worldYear - info.born)))}`]
+  if (ice) {
+    lines.push('They live beneath the ice')
+  }
+  const ask = d.asks.find((a) => a.civ === info.id)
+  return {
+    civ: info.id,
+    name: capital(civWord(d.seed, info.id)),
+    hue,
+    emblem: emblemUrl(d.seed, info.id, hue),
+    ended: false,
+    stage: { icon: iconUrl(d.stageIconOf(info.id, info.stage)), text: stage?.text ?? '', tip: ice ? 'Their stage, beneath the ice' : 'Their stage now' },
+    badge: status === 'none' || status === 'home' || look.icon === null ? null : { icon: iconUrl(look.icon), text: look.text, tone: look.tone, tip: STATUS_TIP[status] ?? look.text },
+    ladder: ladderOf(info),
+    holds: holdsOf(d.book, info),
+    history: d.historyOf(info.id),
+    meters: metersOf(info),
+    lines,
+    turns: turnsOf(d, info),
+    relations: relationsOf(d, info),
+    ask: ask === undefined ? null : { key: `${ask.civ}:${ask.tp}`, icon: iconUrl(TP_ICON[ask.tp] ?? 'brink'), text: `A question waits: ${tpTitle(ask.tp).toLowerCase()}` },
+  }
+}
+
+export const SAVE_TO_WATCH = 'Save it (B): if minds rise here, their turning points ask you'
+const LIFE_HINT_RUNG = 5
+const MINDS_RUNG = 7
+
+/* A line for a place with no civ tab: a probe that passed a star, or the save hint on a world with complex life and no civ yet. */
+export function civNoteOf(seed: number, book: CivBook, sysId: number, planet: number | null, rung: number, saved: boolean): string | undefined {
+  if (planet === null) {
+    for (let r = 0; r < book.count; r++) {
+      if (book.sys[r] === sysId && book.isMark(r)) {
+        return `A probe from ${civWord(seed, book.civ[r])} passed here`
+      }
+    }
+    return undefined
+  }
+  if (!saved && rung >= LIFE_HINT_RUNG && rung <= MINDS_RUNG) {
+    return SAVE_TO_WATCH
+  }
+  const held = lightRow(book, (r) => book.sys[r] === sysId)
+  return held >= 0 && book.civs.has(book.civ[held]) ? `Its star belongs to ${civWord(seed, book.civ[held])}` : undefined
+}
+
+/* A galaxy card's one civ line: how many civilisations hold stars among its members, and the one with the most there. `idAt(index)` is a frame body's id. Null when none does. */
 export function galaxyCivLine(seed: number, book: CivBook, members: ReadonlySet<number>, idAt: (index: number) => number): string | null {
   const held = new Map<number, number>()
   for (let r = 0; r < book.count; r++) {
@@ -111,40 +339,5 @@ export function galaxyCivLine(seed: number, book: CivBook, members: ReadonlySet<
   if (largest < 0) {
     return null
   }
-  return held.size === 1 ? `1 CIVILISATION · ${civTitle(seed, largest)}` : `CIVILISATIONS ${held.size} · LARGEST ${civTitle(seed, largest)}`
-}
-
-/* What a selected star or world says about the civilisation there: a homeworld names its civ and how it is now; a settled star says who settled it; a star a civ once lived at gives its epitaph; a world with complex life and no civ yet says that saving it watches the civ that may rise. Null when there is nothing to say. */
-export function civCardLines(c: CivCardInput): CivCardLines | null {
-  const { book, seed } = c
-  const home = homeCiv(book, c.hostId, c.planet)
-  if (home !== undefined) {
-    const title = civTitle(seed, home.id)
-    const from = home.parent >= 0 ? ` · BROKE AWAY FROM ${civTitle(seed, home.parent)}` : ''
-    return { story: `${c.planet === null ? 'HOME OF ' : ''}${title} · ${nowLine(seed, home, c.phase.get(home.id) ?? 0)}`, more: moreLine(home, c.worldYear) + from }
-  }
-  const row = lightRow(book, c.sysId, false)
-  const info = row < 0 ? undefined : book.civs.get(book.civ[row])
-  if (info !== undefined) {
-    const capital = (book.flags[row] & LIGHT_FLAG.capital) !== 0
-    const settled = `${Math.round(book.share[row] * PERCENT)}% SETTLED`
-    const pattern = patternOf(seed, info, c.phase.get(info.id) ?? 0)
-    const lead = `${capital ? 'CAPITAL' : 'SETTLED BY'} ${capital ? 'OF ' : ''}${civTitle(seed, info.id)}`
-    return { story: pattern === '' ? `${lead} · ${stagePhrase(info.stage, false)}` : `${lead} · ${pattern}`, more: moreLine(info, c.worldYear, settled) }
-  }
-  if (c.planet === null) {
-    const ended = endedHere(seed, book, c.sysId, c.worldYear)
-    if (ended !== null) {
-      return ended
-    }
-    const mark = lightRow(book, c.sysId, true)
-    if (mark >= 0) {
-      return { story: `A PROBE FROM ${civTitle(seed, book.civ[mark])} PASSED HERE` }
-    }
-    return null
-  }
-  if (!c.saved && c.rung >= LIFE_HINT_RUNG && c.rung <= MINDS_RUNG) {
-    return { story: SAVE_TO_WATCH }
-  }
-  return null
+  return held.size === 1 ? `1 civilisation · ${civWord(seed, largest)}` : `${held.size} civilisations · the largest: ${civWord(seed, largest)}`
 }

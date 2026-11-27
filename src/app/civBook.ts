@@ -20,6 +20,9 @@ export interface CivInfo {
   flags: number
   pattern: number
   patternStart: number
+  /* Cohesion and prosperity, 0 to 1 (the frame's civRows columns 15 and 16; tension is not shipped). */
+  K: number
+  P: number
   /* The lit share of the home world now (the frame's civRows column 18): it carries the stage's climb and the dents of famine, plague, war and a fall. */
   cover: number
   /* The seat world's host and slot (the birth world while unmoved, -1 while seatless), and a lost world's host, slot and the year it was lost (-1 for none, the year -1 once resettled). */
@@ -192,7 +195,7 @@ export class CivBook {
       seen.add(id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
@@ -209,6 +212,8 @@ export class CivBook {
       info.flags = rows[o + 12]
       info.pattern = rows[o + 13]
       info.patternStart = rows[o + 14]
+      info.K = rows[o + 15]
+      info.P = rows[o + 16]
       info.cover = rows[o + 18]
       info.seatHost = rows[o + 19]
       info.seatSlot = rows[o + 20]

@@ -34,14 +34,33 @@ import type { Markers } from '../markers'
 import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
-import type { CivCardLines } from '../civCard'
-import type { CivPage } from '../civWiring'
+import type { CivCardFacts, CivPage } from '../civWiring'
+import type { CardPlace } from '../../ui/cardFrame'
+import type { CardIcon } from '../../ui/cardIcons'
+import { worldPicture } from '../../ui/worldFacts'
 import type { SpeedControl } from '../../ui/speed'
 import { morphBook } from '../../render/morphBook'
 import { worldLookOf } from '../../render/morphSlot'
 import { shownLookOf } from '../../surface/morph'
 
 const NO_HOST = { designation: '', planets: [], belts: [] }
+
+/* The card's kind picture for a body that is not a planet or moon. */
+function kindIcon(kind: number, flags: number, pair: boolean): CardIcon {
+  if (kind === Kind.Star) {
+    return pair ? 'binary' : 'star'
+  }
+  if (kind === Kind.WhiteDwarf) {
+    return 'dwarf'
+  }
+  if (kind === Kind.NeutronStar) {
+    return 'neutron'
+  }
+  if (kind === Kind.BlackHole) {
+    return 'hole'
+  }
+  return kind === Kind.Planet && (flags & Flag.Rogue) !== 0 ? 'rogue' : 'cloud'
+}
 
 export interface CardPhaseDeps {
   params: { seed: number }
@@ -61,7 +80,7 @@ export interface CardPhaseDeps {
   closeUp: CloseUp
   fateEnd: Pick<FateEndLatch, 'ended'>
   ended: Pick<EndedStar, 'offer'>
-  civPage: Pick<CivPage, 'linesFor' | 'galaxyLine'>
+  civPage: Pick<CivPage, 'cardFor' | 'galaxyLine'>
   speed: Pick<SpeedControl, 'paused'>
 }
 
@@ -86,8 +105,9 @@ export class CardPhase {
       card.cancelRename()
     }
     const { at, realTime, index, status, systemAlpha, view, systemTime, trackedGalaxy, galaxyNow } = c
-    let civ: CivCardLines | null = null
+    let civ: CivCardFacts | null = null
     let galaxyCiv: string | null = null
+    let place: CardPlace | null = null
     card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
@@ -118,6 +138,7 @@ export class CardPhase {
           const moonLines = moonCardLines(planet.moons[selector.planet.moon], planet.name, planetYears, planet.period, moonKind(planet.moons[selector.planet.moon], planetInfo.cls, planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), selector.planet.moon))
           moonLines.naming = naming.namingOfSubject({ kind: 'planet', sysId, hostId: frame.id[index], index: selector.planet.index, moon: selector.planet.moon })
           c.focusFact = moonFact(moonLines)
+          card.setKind('moon')
           card.showMoon(moonLines, selection.following, planet.name, moonStripOf(frame.id[index], planetSeed(starSystemSeed(params.seed, sysId), selector.planet.index), planet, planetInfo, selector.planet.moon))
         } else {
           const look = lookup.hostLookOf(frame, index, selector.planet.index)
@@ -128,7 +149,9 @@ export class CardPhase {
           planetLines.life = life.story
           planetLines.lifeStep = life.step
           planetLines.lifeSpan = life.span
-          civ = this.d.civPage.linesFor(frame, index, selector.planet.index)
+          civ = this.d.civPage.cardFor(frame, index, selector.planet.index, at)
+          place = { key: `p:${frame.id[index]}:${selector.planet.index}`, sys: sysId, planet: selector.planet.index, word: 'World', icon: 'world' }
+          card.setKind('world')
           c.focusFact = planetFact(planetLines)
           card.showPlanet(
             planetLines,
@@ -137,6 +160,7 @@ export class CardPhase {
             planet.moons.map((m) => m.name),
             planetStrip,
           )
+          card.setWorld(worldPicture({ planet, state: shownCls === planetInfo.cls ? planetInfo : { ...planetInfo, cls: shownCls }, light: lookup.hostLightOf(frame, index), tone: look.tone, ...lookup.lifeFactsOf(frame, index, selector.planet.index), epochNow: frame.epochTime, gameNow: frame.time }))
         }
         const stopNow = closeUp.stop()
         card.setCloseUp({ inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
@@ -154,6 +178,7 @@ export class CardPhase {
           rogueLines.kind = `ROGUE PLANET · ${rogueLines.kind}`
         }
         card.show(rogueLines, selection.following, false)
+        card.setKind('rogue')
         this.selfClose(frame.kind[index], frame.flags[index])
       } else {
         const visible = visibleSpec(host, mask, cut, undefined, forming)
@@ -171,7 +196,7 @@ export class CardPhase {
           { progenitor: frame.progenitor[index], lifeMass: pair === null ? undefined : primaryMassOf(pair), pair: pair ?? undefined, central: heart !== null },
         )
         if (frame.kind[index] === Kind.BlackHole) {
-          lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart.toUpperCase()}`
+          lines.kind = heart === null ? 'STELLAR BLACK HOLE' : `SUPERMASSIVE BLACK HOLE · ${heart}`
         }
         lines.notes = naming.notesOf(frame.id[index])
         if (frame.kind[index] === Kind.Star) {
@@ -207,7 +232,9 @@ export class CardPhase {
           lines.kind = 'PLANETS LOST IN THE COLLAPSE'
         }
         c.focusFact = starFact(lines.kind, presentPlanets(host.planets, mask, cut, forming).length, formatYearsShort(yearsOf(frame.age[index])))
-        civ = this.d.civPage.linesFor(frame, index, null)
+        civ = this.d.civPage.cardFor(frame, index, null, at)
+        place = { key: `s:${frame.id[index]}`, sys: sysId, planet: null, word: pair === null ? 'Star' : 'Stars', icon: kindIcon(frame.kind[index], frame.flags[index], pair !== null) }
+        card.setKind(place.icon)
         card.show(
           lines,
           selection.following,
@@ -232,6 +259,7 @@ export class CardPhase {
         galaxyLines.minds = lifeMindsLine(tally.minds) || undefined
         galaxyCiv = this.d.civPage.galaxyLine(frame, trackedGalaxy.members)
         c.focusFact = galaxyFact(galaxyLines)
+        card.setKind('galaxy')
         card.setBookmarked(false)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
       if (galaxyWatch.sel.following) {
@@ -239,9 +267,10 @@ export class CardPhase {
       }
     } else if (selection.id !== null && status === 'absorbed') {
       card.showEnded(endedStatusText(selector.endingOfSelection()), ended.offer(frame))
+      card.setKind(null)
     } else {
       card.hide()
     }
-    card.setCiv(civ?.story, civ?.more, galaxyCiv ?? undefined)
+    card.setPlace(place, civ?.view ?? null, civ?.note, galaxyCiv ?? undefined)
   }
 }

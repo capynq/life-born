@@ -271,8 +271,8 @@ try {
     const hook = (window as unknown as Win).__lifeborn
     const key = hook.galaxies().find((g) => g.id === id)?.key
     const record = hook.galaxyRecords().find((r) => r.key === key)
-    const line = [...document.querySelectorAll('.panel.card .line')].map((node) => (node.textContent ?? '').trim()).find((text) => /^ABOUT [\d,]+ STARS?$/.test(text))
-    const shown = Number(/^ABOUT ([\d,]+) STARS?$/.exec(line ?? '')?.[1]?.replace(/,/g, ''))
+    const line = [...document.querySelectorAll('.panel.card .line')].map((node) => (node.textContent ?? '').trim()).find((text) => /^ABOUT [\d,]+ STARS?$/i.test(text))
+    const shown = Number(/^ABOUT ([\d,]+) STARS?$/i.exec(line ?? '')?.[1]?.replace(/,/g, ''))
     return { linked: key !== undefined, recordFound: record !== undefined, cardStarsAreRecord: record !== undefined && shown === record.stars }
   }, chosen)
   record('galaxy-link', link)

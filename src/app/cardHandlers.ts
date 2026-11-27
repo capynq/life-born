@@ -5,6 +5,7 @@ import type { Action } from '../ui/actions'
 import type { InfoCardHandlers } from '../ui/infoCard'
 import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
+import type { FrameData } from '../worker/protocol'
 import { backToStar } from './backToStar'
 import type { CameraControl } from './cameraControl'
 import type { CloseUp } from './closeUp'
@@ -27,6 +28,7 @@ export interface CardWorld {
   ended: () => Pick<EndedStar, 'followOffered'>
   settingsUi: Pick<SettingsUi, 'clouds' | 'setClouds'>
   dispatch: (action: Action) => void
+  civs: { presence: { pick(civ: number, frame: FrameData | null): void }; pickAsk(key: string): void }
 }
 
 /* What the info card's buttons do. The world is read when a button is pressed, so the card can be built before the controllers it calls. */
@@ -116,6 +118,13 @@ export function createCardHandlers(world: () => CardWorld): InfoCardHandlers {
     onBack: () => {
       const { selection, selector, cam } = world()
       backToStar(selection, selector, cam)
+    },
+    onPickCiv: (civ) => {
+      const { civs, client } = world()
+      civs.presence.pick(civ, client.latest ?? null)
+    },
+    onPickAsk: (key) => {
+      world().civs.pickAsk(key)
     },
   }
 }

@@ -1,12 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { CivBook } from '../src/app/civBook'
-import { civCardLines, galaxyCivLine, SAVE_TO_WATCH } from '../src/app/civCard'
+import { civNoteOf, civPlaceOf, civTabView, galaxyCivLine, SAVE_TO_WATCH, type CivCardDeps } from '../src/app/civCard'
+import { CivChronicle } from '../src/app/civChronicle'
 import { CivFirsts } from '../src/app/civFirsts'
 import { ASK_HINT_KEY, CivWatch } from '../src/app/civWatch'
 import { PaceControl } from '../src/app/paceControl'
 import type { Command } from '../src/engine/commands'
 import type { SimEvent } from '../src/engine/events'
-import { CIV_ASK_COLUMNS, CIV_EPITAPH_COLUMNS, CIV_FLAG, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
+import { CIV_ASK_COLUMNS, CIV_EPITAPH_COLUMNS, CIV_FLAG, CIV_MARK, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
 import { civName, civTitle } from '../src/names/civNames'
 import type { SavedRef } from '../src/save/format'
 import { Kind } from '../src/sim/bodies'
@@ -309,33 +310,69 @@ describe('civ firsts', () => {
   })
 })
 
-describe('civ card lines', () => {
-  const base = { seed: SEED, phase: new Map<number, number>(), worldYear: 2e9, rung: 0, saved: false }
-
-  test('a homeworld names its civ, its stage and its pattern; the numbers sit behind More', () => {
-    const book = new CivBook()
-    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, slot: 2, lights: 34, pattern: PATTERN.boom, tpMask: (1 << TP.filter) | (1 << TP.leap), born: 8e8 })] }))
-    const lines = civCardLines({ ...base, book, sysId: 10, hostId: 10, planet: 2 })
-    const title = civTitle(SEED, 1)
-    expect(lines?.story).toBe(`${title} · AMONG THE STARS · ${title} ARE SPREADING`)
-    expect(lines?.more).toBe('34 LIGHTS · A CIVILISATION FOR 1.2 BILLION YEARS · TURNING POINTS 2: THE FILTER, THE LEAP')
+describe('civ card facts', () => {
+  const deps = (book: CivBook, chronicle = new CivChronicle()): CivCardDeps => ({
+    seed: SEED,
+    book,
+    chronicle,
+    worldYear: 2e9,
+    asks: [],
+    statusOf: (_civ, info) => (info === undefined ? 'ended' : info.pattern === PATTERN.boom ? 'boom' : 'none'),
+    historyOf: () => ({ values: [1, 2, 3], peak: 3, rev: 1 }),
+    hueOf: () => '#6aa8ff',
+    stageIconOf: () => 'stars',
   })
 
-  test('a settled star says who settled it', () => {
+  test('a homeworld is its civ\'s seat; the tab lights the stages it passed and names its state', () => {
     const book = new CivBook()
-    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 2 })], lights: [[11, 11, 1, 0.4, 10, 0, 0, -1, -1, -1, -1, -1], [10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]] }))
-    const lines = civCardLines({ ...base, book, sysId: 11, hostId: 11, planet: null })
-    expect(lines?.story).toBe(`SETTLED BY ${civTitle(SEED, 1)} · AMONG THE STARS`)
-    expect(lines?.more?.startsWith('40% SETTLED · 2 LIGHTS')).toBe(true)
+    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, slot: 2, lights: 34, pattern: PATTERN.boom, tpMask: (1 << TP.filter) | (1 << TP.leap), born: 8e8, stageYear: 1.5e9 })] }))
+    const place = civPlaceOf(book, 10, 10, 2)
+    expect(place).toEqual({ civ: 1, role: 'home', share: 1 })
+    const view = civTabView(deps(book), place!)
+    expect(view.name).toBe(`The ${civName(SEED, 1)}`)
+    expect(view.ladder.map((s) => s.state)).toEqual(['on', 'on', 'on', 'on', 'now'])
+    expect(view.badge?.text).toBe('Boom')
+    expect(view.holds[0].text).toBe('34')
+    expect(view.lines[1]).toBe('A civilisation for 1.2 billion years')
+    expect(view.turns.map((t) => t.text)).toEqual(['Among the stars', 'Boom began', 'The leap', 'The filter'])
   })
 
-  test('an ended civ leaves its epitaph on its home star; a world with complex life asks to be saved', () => {
+  test('a turning point heard this session carries its year and answer; a contact names the civ met', () => {
     const book = new CivBook()
-    book.read(frameOf({ epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9]] }))
-    expect(civCardLines({ ...base, book, sysId: 12, hostId: 12, planet: null })?.story).toBe(`ONCE HOME OF ${civTitle(SEED, 4)} · THEY FADED`)
-    expect(civCardLines({ ...base, book, sysId: 13, hostId: 13, planet: 1, rung: 6 })?.story).toBe(SAVE_TO_WATCH)
-    expect(civCardLines({ ...base, book, sysId: 13, hostId: 13, planet: 1, rung: 6, saved: true })).toBeNull()
-    expect(civCardLines({ ...base, book, sysId: 13, hostId: 13, planet: 1, rung: 3 })).toBeNull()
+    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, slot: 2, tpMask: (1 << TP.leap) | (1 << TP.contact), stageYear: 1e9 }), civRow({ id: 2, host: 11, slot: 1 })] }))
+    const chronicle = new CivChronicle()
+    chronicle.noteEvent({ type: 'civTurn', civ: 1, year: 1.1e9, tp: TP.leap, option: OPTION.go } as SimEvent)
+    chronicle.noteEvent({ type: 'civContact', civ: 1, year: 1.2e9, other: 2 } as SimEvent)
+    chronicle.noteEvent({ type: 'civTurn', civ: 1, year: 1.3e9, tp: TP.contact, option: OPTION.trade } as SimEvent)
+    const view = civTabView(deps(book, chronicle), civPlaceOf(book, 10, 10, 2)!)
+    expect(view.turns[0].text).toBe(`Contact: trade with the ${civName(SEED, 2)}`)
+    expect(view.turns[0].when).toBe('1.3 GYR')
+    expect(view.turns[1].text).toBe('The leap: went to the stars')
+    expect(view.relations.map((r) => [r.civ, r.word])).toEqual([[2, 'Trade']])
+  })
+
+  test('a settled star and a colony name their civ; an ended civ leaves its epitaph on its home star', () => {
+    const book = new CivBook()
+    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 2 })], lights: [[11, 11, 1, 0.4, 10, 0, 0, -1, -1, -1, -1, 3], [10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9]] }))
+    expect(civPlaceOf(book, 11, 11, null)).toEqual({ civ: 1, role: 'settled', share: expect.closeTo(0.4, 5) as unknown as number })
+    expect(civPlaceOf(book, 11, 11, 3)?.role).toBe('colony')
+    expect(civPlaceOf(book, 10, 10, null)?.role).toBe('capitalStar')
+    expect(civPlaceOf(book, 11, 11, 1)).toBeNull()
+    expect(civNoteOf(SEED, book, 11, 1, 0, false)).toBe(`Its star belongs to the ${civName(SEED, 1)}`)
+    const ended = civPlaceOf(book, 12, 12, null)
+    expect(ended).toEqual({ civ: 4, role: 'ended', share: 0 })
+    const view = civTabView(deps(book), ended!)
+    expect(view.ended).toBe(true)
+    expect(view.lines).toEqual(['They once lived here', 'They faded', 'They lasted 500 million years and held 9 stars at most'])
+  })
+
+  test('a place with no civ gets one line: a probe\'s mark, or the save hint on a world with complex life', () => {
+    const book = new CivBook()
+    book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 1 })], lights: [[11, -1, 1, 0, 0, 0, CIV_MARK, -1, -1, -1, -1, -1]] }))
+    expect(civNoteOf(SEED, book, 11, null, 0, false)).toBe(`A probe from the ${civName(SEED, 1)} passed here`)
+    expect(civNoteOf(SEED, book, 13, 1, 6, false)).toBe(SAVE_TO_WATCH)
+    expect(civNoteOf(SEED, book, 13, 1, 6, true)).toBeUndefined()
+    expect(civNoteOf(SEED, book, 13, 1, 3, false)).toBeUndefined()
   })
 
   test('a galaxy card counts the civs holding its stars and names the largest', () => {
@@ -344,8 +381,8 @@ describe('civ card lines', () => {
     const frame = frameOf({ stars, rows: [civRow({ id: 1, host: 10, lights: 2 }), civRow({ id: 2, host: 12, lights: 1 })], lights: [[10, 10, 1, 1, 10, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1], [11, 11, 1, 0.5, 10, 0, 0, -1, -1, -1, -1, -1], [12, 12, 2, 1, 12, 0, LIGHT_FLAG.capital, -1, -1, -1, -1, -1]] })
     book.read(frame)
     const idAt = (i: number): number => frame.id[i]
-    expect(galaxyCivLine(SEED, book, new Set([10, 11, 12]), idAt)).toBe(`CIVILISATIONS 2 · LARGEST ${civTitle(SEED, 1)}`)
-    expect(galaxyCivLine(SEED, book, new Set([12]), idAt)).toBe(`1 CIVILISATION · ${civTitle(SEED, 2)}`)
+    expect(galaxyCivLine(SEED, book, new Set([10, 11, 12]), idAt)).toBe(`2 civilisations · the largest: the ${civName(SEED, 1)}`)
+    expect(galaxyCivLine(SEED, book, new Set([12]), idAt)).toBe(`1 civilisation · the ${civName(SEED, 2)}`)
     expect(galaxyCivLine(SEED, book, new Set([99]), idAt)).toBeNull()
   })
 

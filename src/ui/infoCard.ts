@@ -1,8 +1,8 @@
 import type { StarLook, StarPortrait } from './starPortrait'
-import { type CardLines, type CardNaming, type GalaxyCardLines, type GalaxyHistory, type MoonCardLines, type PlanetCardLines } from './describe'
+import { type CardLines, type GalaxyCardLines, type GalaxyHistory, type MoonCardLines, type PlanetCardLines } from './describe'
 import { element, setText } from './dom'
 import type { NameEditOutcome } from './nameEdit'
-import { nameWriteOf } from './nameEdit'
+import { CardTitle } from './cardTitle'
 import type { PlanetPortrait } from './portrait'
 import type { PlanetStrip, StripSystem } from './planetStrip'
 import type { TipLayer } from './tooltip'
@@ -11,6 +11,12 @@ import { ABSORBED_NAME_TIP, buildCardDom, GALAXY_TYPE_ROW, PLANET_OPTIONAL_ROWS,
 import { paintHistory } from './infoCardHistory'
 import { paintMetalStrip } from './infoCardMetals'
 import { CardMore } from './cardMore'
+import { cardCase } from './cardCase'
+import type { CardIcon } from './cardIcons'
+import type { CardPlace } from './cardFrame'
+import type { CardTab } from './cardTabs'
+import type { CivTabView } from './civTab'
+import type { WorldPicture } from './worldFacts'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -29,6 +35,8 @@ export interface InfoCardHandlers {
   checkName(text: string): RenameCheck
   onRename(text: string): NameEditOutcome
   onRelease(): void
+  onPickCiv(civ: number): void
+  onPickAsk(key: string): void
 }
 
 export interface CloseCardView {
@@ -40,15 +48,14 @@ type Mode = 'star' | 'planet' | 'galaxy' | 'moon'
 
 function setOptionalLine(node: HTMLDivElement, text: string | undefined): void {
   node.hidden = text === undefined
-  setText(node, text ?? '')
+  setText(node, cardCase(text ?? ''))
 }
 
 export class InfoCard {
   private readonly parent: HTMLElement
   private readonly handlers: InfoCardHandlers
   private readonly dom: CardDom
-  private namingKey = ''
-  private naming: CardNaming | undefined
+  private readonly title: CardTitle
   private shownHistory: GalaxyHistory | undefined
   private moonListKey = ''
   private backTarget: 'star' | 'planet' = 'star'
@@ -56,6 +63,8 @@ export class InfoCard {
   private mode: Mode = 'star'
   private compact = false
   private ended = false
+  private tab: CardTab = 'main'
+  private hasMore = false
   readonly portrait: PlanetPortrait
   readonly starPortrait: StarPortrait
   readonly strip: PlanetStrip
@@ -64,7 +73,11 @@ export class InfoCard {
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
     this.handlers = handlers
-    this.dom = buildCardDom(handlers, tips, () => this.beginRename(), () => this.backTarget)
+    this.dom = buildCardDom(handlers, tips, () => this.title.begin(), () => this.backTarget, (tab) => {
+      this.tab = tab
+      this.showMore(this.hasMore)
+    })
+    this.title = new CardTitle(this.dom, handlers)
     this.more = new CardMore(this.dom.moreToggle, this.dom.moreBox)
     this.portrait = this.dom.portrait
     this.starPortrait = this.dom.starPortrait
@@ -104,11 +117,7 @@ export class InfoCard {
   }
 
   cancelRename(): void {
-    if (!this.dom.edit.active) {
-      return
-    }
-    this.dom.edit.close()
-    this.dom.nameButton.hidden = false
+    this.title.cancel()
   }
 
   showEnded(ending: string, by: { name: string } | null = null): void {
@@ -123,10 +132,10 @@ export class InfoCard {
     }
     this.hideStrip()
     this.dom.moonList.hidden = true
-    this.more.show(false)
+    this.showMore(false)
     this.setStatus(false, true)
     this.dom.status.hidden = false
-    setText(this.dom.status, ending)
+    setText(this.dom.status, cardCase(ending))
     this.dom.byButton.hidden = by === null
     setText(this.dom.byButton, by === null ? '' : `Follow ${by.name}`)
   }
@@ -140,11 +149,31 @@ export class InfoCard {
     this.starPortrait.canvas.hidden = this.compact
   }
 
-  /* The civ lines (LB-9 C5): the story line under the card's own, the numbers behind More; undefined hides them. */
-  setCiv(story: string | undefined, more: string | undefined, galaxy?: string): void {
-    setOptionalLine(this.dom.civ, story)
-    setOptionalLine(this.dom.civMore, more)
+  /* Last each tick (LB-124 card): the place shown, its Civilisation tab or the one civ line for a place without one, and a galaxy's civ line; the frame picks the open tab. */
+  setPlace(place: CardPlace | null, civ: CivTabView | null, note?: string, galaxy?: string): void {
+    setOptionalLine(this.dom.civ, note)
     setOptionalLine(this.dom.galaxyCiv, galaxy)
+    this.tab = this.dom.frame.place(place, civ)
+    this.showMore(this.hasMore)
+  }
+
+  /* A jump from the rail or J: the card for that place opens on Civilisation. */
+  requestCiv(sysId: number, planet: number | null): void {
+    this.dom.frame.tabs.requestCiv(sysId, planet)
+  }
+
+  /* The World tab's pictures for a planet, or none. */
+  setWorld(picture: WorldPicture | null): void {
+    this.dom.frame.world.show(this.mode === 'planet' ? picture : null)
+  }
+
+  setKind(icon: CardIcon | null): void {
+    this.dom.frame.setKind(icon)
+  }
+
+  private showMore(hasMore: boolean): void {
+    this.hasMore = hasMore
+    this.more.show(hasMore && this.tab === 'main')
   }
 
   setBookmarked(on: boolean): void {
@@ -157,10 +186,10 @@ export class InfoCard {
     this.attach()
     this.setMode('star', 'star')
     if (lines) {
-      this.showNaming(lines.title, lines.naming)
+      this.title.showNaming(lines.title, lines.naming)
       setOptionalLine(this.dom.kind, lines.kind)
       setOptionalLine(this.dom.mass, lines.mass)
-      setText(this.dom.age, lines.age)
+      setText(this.dom.age, cardCase(lines.age))
       setOptionalLine(this.dom.stage, lines.stage)
       setOptionalLine(this.dom.life, this.ended ? undefined : lines.life)
       setOptionalLine(this.dom.feed, lines.feed)
@@ -176,39 +205,39 @@ export class InfoCard {
     }
     setOptionalLine(this.dom.summary, summary)
     this.setSiblings(system)
-    this.more.show(lines !== null)
+    this.showMore(lines !== null)
     this.setStatus(following, absorbed)
   }
 
   showPlanet(lines: PlanetCardLines, following: boolean, backLabel: string, moons: readonly string[], system?: StripSystem): void {
     this.attach()
     this.setMode('planet', 'star')
-    this.showTitle(lines.title, lines.naming)
+    this.title.show(lines.title, lines.naming)
     setText(this.dom.backLink, `↑ ${backLabel}`)
     const values = [lines.cls, lines.zone, lines.mass, lines.radius, lines.orbit, lines.year, lines.temp, lines.moons, lines.host, lines.impact ?? '', lines.life ?? '', lines.lifeStep ?? '', lines.lifeSpan ?? '']
     this.dom.planetRows.forEach((node, k) => {
-      setText(node, values[k])
+      setText(node, cardCase(values[k]))
     })
     for (const k of PLANET_OPTIONAL_ROWS) {
       this.dom.planetRows[k].hidden = values[k] === ''
     }
     this.setSiblings(system)
     this.setMoonList(moons)
-    this.more.show(true)
+    this.showMore(true)
     this.setStatus(following, false)
   }
 
   showMoon(lines: MoonCardLines, following: boolean, parentLabel: string, system?: StripSystem): void {
     this.attach()
     this.setMode('moon', 'planet')
-    this.showTitle(lines.title, lines.naming)
+    this.title.show(lines.title, lines.naming)
     setText(this.dom.backLink, `↑ ${parentLabel}`)
     const values = [lines.type, lines.parent, lines.size, lines.period]
     this.dom.moonRows.forEach((node, k) => {
-      setText(node, values[k])
+      setText(node, cardCase(values[k]))
     })
     this.setSiblings(system)
-    this.more.show(true)
+    this.showMore(true)
     this.setStatus(following, false)
   }
 
@@ -216,7 +245,7 @@ export class InfoCard {
     this.attach()
     this.hideStrip()
     this.setMode('galaxy', 'star')
-    this.showTitle(lines.title, lines.naming)
+    this.title.show(lines.title, lines.naming)
     const values = [lines.habitable, lines.type, lines.members, lines.halo, lines.mass, lines.dark, lines.hole, lines.planets, lines.age, lines.stars, lines.ice, lines.minds]
     this.dom.galaxyRows.forEach((node, k) => {
       setOptionalLine(node, values[k])
@@ -224,7 +253,7 @@ export class InfoCard {
     this.dom.galaxyRows[GALAXY_TYPE_ROW].dataset.tip = lines.typeTip ?? ''
     paintMetalStrip(this.dom.metalStrip, lines.metals, lines.band)
     this.showHistory(lines.history)
-    this.more.show(true)
+    this.showMore(true)
     this.setStatus(following, false)
   }
 
@@ -240,91 +269,8 @@ export class InfoCard {
   hide(): void {
     this.cancelRename()
     this.hideStrip()
+    this.dom.frame.place(null, null)
     this.dom.root.remove()
-  }
-
-  private beginRename(): void {
-    const naming = this.naming
-    if (this.dom.edit.active || naming === undefined || !naming.editable) {
-      return
-    }
-    this.handlers.onRenameStart()
-    this.dom.nameButton.hidden = true
-    this.dom.edit.open(naming.name, naming.generated, {
-      validate: (text) => this.handlers.checkName(text),
-      commit: (text): NameEditOutcome => {
-        const result = this.handlers.onRename(text)
-        if (result.ok) {
-          this.dom.nameButton.hidden = false
-          return { ok: true }
-        }
-        return { ok: false, reason: result.reason }
-      },
-      cancel: () => {
-        this.dom.nameButton.hidden = false
-      },
-    })
-  }
-
-  private showTitle(title: string, naming: CardNaming | undefined): void {
-    if (naming === undefined) {
-      this.showPlainTitle(title)
-    } else {
-      this.showNaming(title, naming)
-    }
-  }
-
-  private showNaming(title: string, naming: CardNaming | undefined): void {
-    this.naming = naming
-    if (naming === undefined) {
-      this.clearNaming()
-      this.showPlainTitle(title)
-      return
-    }
-    const beneath = naming.beneath !== undefined
-    const key = `${beneath}|${naming.editable}|${naming.tag}`
-    if (key !== this.namingKey) {
-      this.namingKey = key
-      this.placeNaming(beneath, naming)
-    }
-    this.dom.titleText.hidden = !beneath
-    setText(this.dom.titleText, beneath ? title : '')
-    if (beneath) {
-      setText(this.dom.beneathText, ` · ${naming.beneath}`)
-    }
-    const written = nameWriteOf(this.dom.edit.active, naming.name)
-    if (written !== undefined) {
-      setText(this.dom.nameText, written)
-    }
-    setText(this.dom.tagNode, naming.tag)
-  }
-
-  private placeNaming(beneath: boolean, naming: CardNaming): void {
-    this.dom.nameButton.hidden = !naming.editable
-    this.dom.nameHost.hidden = false
-    this.dom.tagNode.hidden = naming.tag === ''
-    if (beneath) {
-      this.dom.subtitle.replaceChildren(this.dom.nameHost, this.dom.beneathText, this.dom.tagNode)
-      this.dom.subtitle.hidden = false
-    } else {
-      this.dom.subtitle.hidden = true
-      this.dom.title.replaceChildren(this.dom.titleText, this.dom.nameHost, this.dom.tagNode)
-    }
-  }
-
-  private clearNaming(): void {
-    this.namingKey = ''
-    this.naming = undefined
-    this.cancelRename()
-    this.dom.subtitle.hidden = true
-    this.dom.title.replaceChildren(this.dom.titleText)
-    this.dom.titleText.hidden = false
-  }
-
-  private showPlainTitle(text: string): void {
-    this.cancelRename()
-    this.clearNaming()
-    setText(this.dom.titleText, text)
   }
 
   private showNotes(notes: readonly string[]): void {
@@ -342,6 +288,9 @@ export class InfoCard {
   private setMode(mode: Mode, back: 'star' | 'planet'): void {
     this.backTarget = back
     this.mode = mode
+    if (mode !== 'planet') {
+      this.dom.frame.world.show(null)
+    }
     this.dom.bookmark.hidden = mode === 'galaxy'
     this.portrait.canvas.hidden = mode !== 'planet' || this.compact
     this.portrait.note.allow(mode === 'planet')
@@ -412,7 +361,7 @@ export class InfoCard {
     this.dom.followButton.hidden = absorbed || this.ended
     this.dom.nameButton.disabled = absorbed
     this.dom.nameButton.dataset.tip = absorbed ? ABSORBED_NAME_TIP : RENAME_TIP
-    this.dom.releaseButton.hidden = absorbed || this.mode !== 'star' || this.naming?.adopted !== true
+    this.dom.releaseButton.hidden = absorbed || this.mode !== 'star' || this.title.naming?.adopted !== true
     this.dom.status.hidden = true
     setText(this.dom.status, '')
     this.dom.byButton.hidden = true

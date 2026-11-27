@@ -10,6 +10,8 @@ import { PlanetStrip } from './planetStrip'
 import { buildMetalStrip, type MetalStripDom } from './infoCardMetals'
 import { attachElementTip, type TipLayer } from './tooltip'
 import type { InfoCardHandlers } from './infoCard'
+import { CardFrame } from './cardFrame'
+import type { CardTab } from './cardTabs'
 
 export const RENAME_TIP = 'Click to rename'
 export const ABSORBED_NAME_TIP = 'This star is gone, so its name stays as it was'
@@ -36,8 +38,8 @@ const GALAXY_HABITABLE_ROW = GALAXY_ROW_KEYS.indexOf('habitable')
 const GALAXY_ICE_ROW = GALAXY_ROW_KEYS.indexOf('ice')
 const GALAXY_MINDS_ROW = GALAXY_ROW_KEYS.indexOf('minds')
 const GALAXY_MORE_ROWS = ['members', 'mass', 'dark', 'hole', 'planets', 'age', 'halo'] as const
-const PLANET_DEFAULT_ROWS = ['cls', 'life', 'zone', 'host', 'impact'] as const
-const PLANET_MORE_ROWS = ['lifeStep', 'lifeSpan', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons'] as const
+const PLANET_DEFAULT_ROWS = ['cls', 'life', 'impact'] as const
+const PLANET_MORE_ROWS = ['zone', 'host', 'lifeStep', 'lifeSpan', 'mass', 'radius', 'orbit', 'year', 'temp', 'moons'] as const
 
 const MOON_ROW_KEYS = ['type', 'parent', 'size', 'period'] as const
 const NOTE_ROWS = 3
@@ -69,7 +71,6 @@ export interface CardDom {
   remnant: HTMLDivElement
   summary: HTMLDivElement
   civ: HTMLDivElement
-  civMore: HTMLDivElement
   galaxyCiv: HTMLDivElement
   planetRows: HTMLDivElement[]
   galaxyRows: HTMLDivElement[]
@@ -94,11 +95,13 @@ export interface CardDom {
   cloudsButton: HTMLButtonElement
   portrait: PlanetPortrait
   strip: PlanetStrip
+  frame: CardFrame
 }
 
-export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRename: () => void, readBackTarget: () => 'star' | 'planet'): CardDom {
+export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRename: () => void, readBackTarget: () => 'star' | 'planet', onTab: (tab: CardTab) => void): CardDom {
   const dom = {} as CardDom
   dom.root = element('div', 'panel card')
+  dom.frame = new CardFrame(tips, { pickCiv: (civ) => handlers.onPickCiv(civ), pickAsk: (key) => handlers.onPickAsk(key) }, onTab)
   dom.portrait = new PlanetPortrait()
   dom.portrait.canvas.hidden = true
   dom.portrait.canvas.dataset.tip = PORTRAIT_TIP
@@ -158,7 +161,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.bookmark.addEventListener('click', () => {
     handlers.onBookmark()
   })
-  head.append(dom.title, dom.bookmark, close)
+  head.append(dom.frame.kindIcon, dom.title, dom.frame.guideSlot, dom.bookmark, close)
 
   dom.backLink = element('button', 'btn-text back-link')
   dom.backLink.type = 'button'
@@ -185,8 +188,6 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.summary = element('div', 'line')
   dom.civ = element('div', 'line card-civ')
   dom.civ.hidden = true
-  dom.civMore = element('div', 'line card-civ-more')
-  dom.civMore.hidden = true
   dom.galaxyCiv = element('div', 'line card-civ')
   dom.galaxyCiv.hidden = true
   dom.spin = element('div', 'line')
@@ -215,7 +216,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.historyRows = Array.from({ length: HISTORY_ROWS }, () => element('div', 'line card-history-row'))
   dom.historyBox = element('div', 'card-history')
   dom.historyBox.hidden = true
-  dom.historyBox.append(element('div', 'line card-history-title', 'HISTORY'), ...dom.historyRows.slice(0, HISTORY_LATEST))
+  dom.historyBox.append(element('div', 'line card-history-title', 'History'), ...dom.historyRows.slice(0, HISTORY_LATEST))
   dom.historyMore = element('div', 'card-history-more')
   dom.historyMore.hidden = true
   dom.historyMore.append(dom.sparkCanvas, ...dom.historyRows.slice(HISTORY_LATEST))
@@ -223,7 +224,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.moonList = element('div', 'card-moons')
   dom.moonList.hidden = true
   dom.status = element('div', 'line flash')
-  dom.ended = element('div', 'line card-ended', 'THE UNIVERSE HAS ENDED')
+  dom.ended = element('div', 'line card-ended', 'The universe has ended')
   dom.ended.hidden = true
   dom.status.hidden = true
   dom.starRows = [dom.kind, dom.mass, dom.stage, dom.age, dom.life, dom.feed, dom.pair, dom.remnant, dom.summary, dom.metals, dom.barren]
@@ -268,14 +269,11 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.moreBox = element('div', 'card-more')
   const planetAt = (key: (typeof PLANET_DEFAULT_ROWS)[number] | (typeof PLANET_MORE_ROWS)[number]): HTMLDivElement => dom.planetRows[PLANET_ROW_KEYS.indexOf(key)]
   const galaxyAt = (key: (typeof GALAXY_MORE_ROWS)[number]): HTMLDivElement => dom.galaxyRows[GALAXY_ROW_KEYS.indexOf(key)]
-  dom.root.append(
-    head,
-    dom.ended,
-    dom.subtitle,
-    dom.backLink,
+  dom.frame.tabs.mainPane.append(
     dom.portrait.canvas,
     dom.portrait.note.node,
     dom.starPortrait.canvas,
+    dom.frame.world.root,
     dom.kind,
     dom.stage,
     dom.life,
@@ -283,10 +281,10 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.remnant,
     dom.summary,
     ...dom.noteRows,
-    dom.strip.node,
     ...PLANET_DEFAULT_ROWS.map(planetAt),
     dom.civ,
     dom.moonList,
+    dom.strip.node,
     dom.galaxyRows[GALAXY_TYPE_ROW],
     dom.galaxyRows[GALAXY_STARS_ROW],
     dom.galaxyRows[GALAXY_HABITABLE_ROW],
@@ -297,13 +295,9 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
     dom.historyBox,
     dom.moonRows[0],
     dom.moonRows[1],
-    dom.status,
-    dom.closeRow,
-    actions,
-    dom.moreToggle,
   )
+  dom.root.append(head, dom.ended, dom.subtitle, dom.backLink, dom.frame.tabs.row, dom.frame.tabs.mainPane, dom.frame.tabs.civPane, dom.status, dom.closeRow, actions, dom.moreToggle)
   dom.moreBox.append(
-    dom.civMore,
     dom.mass,
     dom.age,
     dom.metals,

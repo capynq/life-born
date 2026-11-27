@@ -27,8 +27,9 @@ import type { SimClient } from '../worker/client'
 import { clockOf } from './frameIntake'
 import type { FrameData } from '../worker/protocol'
 import type { Naming } from './naming'
-import type { LifeBook, LifeTally } from './lifeBook'
-import { lifeCardLines, lifeStory, type LifeCardLines } from '../ui/describeLife'
+import type { LifeBook, LifeFall, LifeTally } from './lifeBook'
+import type { LifeRow } from '../features/life/frame'
+import { lifeCardLines, lifeStory, type LifeCardLines, type LifeLoss } from '../ui/describeLife'
 
 export interface Positions {
   count: number
@@ -44,7 +45,7 @@ export interface WorldLookupDeps {
   names: Pick<NameBook, 'recordOfBody'>
   galaxies: Pick<GalaxyTracker, 'galaxyNameOfBody'>
   rogueCauses: Pick<RogueCauses, 'get'>
-  life?: Pick<LifeBook, 'rowOf' | 'rungOf' | 'lossOf' | 'tally'>
+  life?: Pick<LifeBook, 'rowOf' | 'rungOf' | 'lossOf' | 'fallOf' | 'tally'>
   civ?: { markOf(hostId: number, sysId: number, planet: number): CivLook | undefined }
 }
 
@@ -111,6 +112,19 @@ export class WorldLookup {
   readonly lifeCardOf = (frame: FrameData, index: number, planetIndex: number): LifeCardLines => {
     const { life } = this.d
     return life === undefined ? {} : lifeCardLines(life.rowOf(frame.id[index], planetIndex), life.lossOf(frame.id[index], planetIndex), frame.epochTime, frame.time)
+  }
+
+  /* What the World tab's ladder reads: the sim's row, a loss and the last setback heard this session. */
+  readonly lifeFactsOf = (frame: FrameData, index: number, planetIndex: number): { life?: LifeRow; loss?: LifeLoss; fall?: LifeFall } => {
+    const book = this.d.life
+    if (book === undefined) {
+      return {}
+    }
+    const id = frame.id[index]
+    const life = book.rowOf(id, planetIndex)
+    const loss = book.lossOf(id, planetIndex)
+    const fall = book.fallOf(id, planetIndex)
+    return { ...(life === undefined ? {} : { life }), ...(loss === undefined ? {} : { loss }), ...(fall === undefined ? {} : { fall }) }
   }
 
   get hasLife(): boolean {

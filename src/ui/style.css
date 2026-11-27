@@ -3095,3 +3095,357 @@
   opacity: 0.2;
   transition: opacity 2s ease;
 }
+
+/* LB-124 card: the title's kind picture, the tab row, the World pictures and the Civilisation tab. */
+.card .line {
+  font-family: var(--font-body);
+}
+
+.card-kind {
+  width: calc(18px * var(--ui-scale));
+  height: calc(18px * var(--ui-scale));
+  align-self: center;
+}
+
+.card-guide-slot {
+  flex: 1 1 auto;
+}
+
+.card-tabs {
+  display: flex;
+  gap: calc(4px * var(--ui-scale));
+  margin: 0 0 calc(8px * var(--ui-scale));
+  border-bottom: 1px solid var(--border);
+}
+
+.card-tabs[hidden],
+.card-pane[hidden] {
+  display: none;
+}
+
+.card-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5px * var(--ui-scale));
+  padding: calc(3px * var(--ui-scale)) calc(8px * var(--ui-scale));
+  margin-bottom: -1px;
+  font-family: var(--font-body);
+  font-size: var(--fs-sm, 13px);
+  color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.card-tab[aria-selected='true'] {
+  color: var(--ink-strong);
+  background: var(--panel-bg);
+  border-color: var(--border);
+  border-bottom-color: var(--panel-bg);
+}
+
+.card-tab:last-child[aria-selected='true'] {
+  box-shadow: inset 0 2px 0 var(--civ-hue, var(--accent));
+}
+
+.card-tab:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.card-tab-icon {
+  width: calc(14px * var(--ui-scale));
+  height: calc(14px * var(--ui-scale));
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+}
+
+.card-world {
+  display: grid;
+  gap: calc(6px * var(--ui-scale));
+  margin: 0 0 calc(8px * var(--ui-scale));
+}
+
+.card-world[hidden] {
+  display: none;
+}
+
+.card-orbit {
+  display: block;
+  width: 100%;
+  aspect-ratio: 80 / 9;
+  image-rendering: pixelated;
+  cursor: help;
+}
+
+.card-elems {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+}
+
+.card-temp {
+  width: calc(120px * var(--ui-scale));
+  height: calc(15px * var(--ui-scale));
+  image-rendering: pixelated;
+  cursor: help;
+}
+
+.card-pic,
+.card-step {
+  display: inline-block;
+  width: calc(22px * var(--ui-scale));
+  height: calc(22px * var(--ui-scale));
+  background-size: 100% 100%;
+  image-rendering: pixelated;
+  cursor: help;
+}
+
+.card-pic.is-off {
+  opacity: 0.45;
+}
+
+.card-ladder {
+  display: flex;
+  align-items: center;
+  gap: calc(3px * var(--ui-scale));
+}
+
+.card-step.is-off {
+  opacity: 0.35;
+  width: calc(18px * var(--ui-scale));
+  height: calc(18px * var(--ui-scale));
+}
+
+.card-step.is-now {
+  width: calc(27px * var(--ui-scale));
+  height: calc(27px * var(--ui-scale));
+  outline: 1px solid #a7e36b;
+  outline-offset: 1px;
+}
+
+.card-step-mark {
+  margin-left: auto;
+}
+
+.card-pic:focus-visible,
+.card-step:focus-visible,
+.card-orbit:focus-visible,
+.card-temp:focus-visible,
+.card-civ [tabindex]:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+.card-civ {
+  display: grid;
+  gap: calc(8px * var(--ui-scale));
+}
+
+.card-civ-head {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--ui-scale));
+}
+
+.card-civ-emblem {
+  width: calc(36px * var(--ui-scale));
+  height: calc(36px * var(--ui-scale));
+}
+
+.card-civ-words {
+  display: grid;
+  gap: calc(2px * var(--ui-scale));
+  min-width: 0;
+}
+
+.card-civ-name {
+  font-family: var(--font-title);
+  font-weight: normal;
+  color: var(--civ-hue, var(--accent));
+}
+
+.card-civ-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale));
+  font-size: var(--fs-xs);
+  color: var(--ink-strong);
+}
+
+.card-civ-stage .civ-icon,
+.card-civ-hold .civ-icon,
+.card-civ-meter .civ-icon,
+.card-civ-turn .civ-icon,
+.card-civ-ask .civ-icon {
+  width: calc(16px * var(--ui-scale));
+  height: calc(16px * var(--ui-scale));
+}
+
+.card-civ-head .civ-badge {
+  justify-self: start;
+}
+
+.card-civ-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(5px * var(--ui-scale));
+  border-color: #b38b3a;
+  color: #ffd27a;
+}
+
+.card-civ-ladder {
+  display: flex;
+  align-items: center;
+}
+
+.card-civ-step {
+  width: calc(24px * var(--ui-scale));
+  height: calc(24px * var(--ui-scale));
+  cursor: help;
+}
+
+.card-civ-step.is-off {
+  opacity: 0.3;
+  width: calc(18px * var(--ui-scale));
+  height: calc(18px * var(--ui-scale));
+}
+
+.card-civ-step.is-now {
+  width: calc(30px * var(--ui-scale));
+  height: calc(30px * var(--ui-scale));
+  outline: 1px solid var(--civ-hue, var(--accent));
+  outline-offset: 1px;
+}
+
+.card-civ-link {
+  flex: 1 1 auto;
+  height: 2px;
+  margin: 0 calc(2px * var(--ui-scale));
+  background: var(--border);
+}
+
+.card-civ-link.is-on {
+  background: var(--civ-hue, var(--accent));
+}
+
+.card-civ-holds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(4px * var(--ui-scale)) calc(10px * var(--ui-scale));
+}
+
+.card-civ-hold {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(3px * var(--ui-scale));
+  color: var(--ink-strong);
+  cursor: help;
+}
+
+.card-civ-spark {
+  margin-left: auto;
+  width: calc(96px * var(--ui-scale));
+  height: calc(18px * var(--ui-scale));
+  image-rendering: pixelated;
+  cursor: help;
+}
+
+.card-civ-meters {
+  display: grid;
+  gap: calc(3px * var(--ui-scale));
+}
+
+.card-civ-meter {
+  display: grid;
+  grid-template-columns: auto calc(64px * var(--ui-scale)) 1fr;
+  align-items: center;
+  gap: 0 calc(5px * var(--ui-scale));
+  font-size: var(--fs-xs);
+  cursor: help;
+}
+
+.card-civ-meter .card-civ-ends {
+  grid-column: 3;
+  color: var(--ink-soft);
+  font-size: calc(10px * var(--ui-scale));
+  display: flex;
+  justify-content: space-between;
+}
+
+.card-civ-bar {
+  display: flex;
+  gap: 1px;
+  height: calc(8px * var(--ui-scale));
+}
+
+.card-civ-bar i {
+  flex: 1;
+  background: #262d45;
+}
+
+.card-civ-bar i.is-on {
+  background: var(--civ-hue, var(--accent));
+}
+
+.card-civ-lines .line {
+  color: var(--ink-soft);
+}
+
+.card-civ-turns {
+  display: grid;
+  gap: calc(3px * var(--ui-scale));
+  border-left: 2px solid var(--civ-hue, var(--border));
+  padding-left: calc(6px * var(--ui-scale));
+}
+
+.card-civ-turn {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: calc(5px * var(--ui-scale));
+  font-size: var(--fs-xs);
+}
+
+.card-civ-when {
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.card-civ-rel {
+  display: grid;
+  gap: calc(3px * var(--ui-scale));
+}
+
+.card-civ-other {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: calc(5px * var(--ui-scale));
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+}
+
+.card-civ-other .civ-emblem {
+  width: calc(18px * var(--ui-scale));
+  height: calc(18px * var(--ui-scale));
+}
+
+.card-civ-other-name {
+  color: var(--civ-hue, var(--ink-strong));
+}
+
+.card-civ-other-word {
+  color: var(--ink-soft);
+}
+
+.card-civ.is-ended .card-civ-emblem,
+.card-civ.is-ended .card-civ-ladder {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.card-civ [hidden],
+.card-civ-ask[hidden] {
+  display: none;
+}

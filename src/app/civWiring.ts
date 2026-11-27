@@ -10,7 +10,9 @@ import type { FeedDraft, FocusTarget, PinKey } from '../ui/feedTypes'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { ToastSink } from '../ui/toastPolicy'
 import type { FrameData } from '../worker/protocol'
-import { civCardLines, galaxyCivLine, type CivCardLines } from './civCard'
+import type { CivTabView } from '../ui/civTab'
+import { civNoteOf, civPlaceOf, civTabView, galaxyCivLine } from './civCard'
+import { CivChronicle } from './civChronicle'
 import { CivFirsts, type UnitedGalaxy } from './civFirsts'
 import { CivLayer } from './civLayer'
 import { CivLooks } from './civLooks'
@@ -35,6 +37,14 @@ export interface CivPageDeps {
   pace: { attachPlayer(player: () => boolean): void; sync(): void }
   /* The HUD's civilisation count: a click flies to the next civ. */
   hudLine?: HTMLElement
+  /* A jump to a civ asks the card to open on Civilisation there. */
+  civTab?(sysId: number, planet: number | null): void
+}
+
+/* What the card shows about civilisations at a place: the Civilisation tab, or one line when there is none (a probe's mark, the save hint). */
+export interface CivCardFacts {
+  view: CivTabView | null
+  note?: string | undefined
 }
 
 const askKey = (ask: OpenAsk): string => `${ask.civ}:${ask.tp}`
@@ -47,7 +57,10 @@ export class CivPage {
   readonly firsts: CivFirsts
   readonly panel: AskPanel
   readonly presence: CivPresence
+  readonly chronicle = new CivChronicle()
   private picked: string | null = null
+  private cardKey = ''
+  private cardFacts: CivCardFacts = { view: null }
 
   constructor(private readonly d: CivPageDeps) {
     const book = this.layer.book
@@ -74,7 +87,7 @@ export class CivPage {
       },
       keysOff: () => d.covered(),
     })
-    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, storage: d.storage, focus: (target) => d.focus(target) })
+    this.presence = new CivPresence({ seed: d.seed, ui: d.ui, layer: this.layer, storage: d.storage, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet) })
     d.hudLine?.addEventListener('click', () => this.nextCiv())
     d.pace.attachPlayer(() => this.watch.player())
     document.addEventListener('visibilitychange', () => {
@@ -102,6 +115,7 @@ export class CivPage {
   }
 
   noteEvent(event: SimEvent, realTime = 0): void {
+    this.chronicle.noteEvent(event)
     this.watch.noteEvent(event)
     this.firsts.noteEvent(event, this.d.client.latest)
     this.presence.noteEvent(event, realTime)
@@ -143,11 +157,45 @@ export class CivPage {
     }
   }
 
-  /* The civ lines of the selected star (planet null) or world. */
-  linesFor(frame: FrameData, index: number, planet: number | null): CivCardLines | null {
+  /* The card's civ facts for the selected star (planet null) or world, rebuilt only when the book, the roster, the heard turning points, the asks, the place or the wall second changes. `at` is the tick's wall time in ms. */
+  cardFor(frame: FrameData, index: number, planet: number | null, at: number): CivCardFacts {
     const sysId = frame.sysId[index] >= 0 ? frame.sysId[index] : frame.id[index]
     const hostId = frame.id[index]
-    return civCardLines({ seed: this.d.seed, book: this.layer.book, phase: this.layer.fx.phase, worldYear: frame.worldYear, sysId, hostId, planet, rung: planet === null ? 0 : this.d.lifeRung(hostId, planet), saved: planet !== null && this.d.saved.planetSaved(sysId, planet) })
+    const book = this.layer.book
+    const rung = planet === null ? 0 : this.d.lifeRung(hostId, planet)
+    const saved = planet !== null && this.d.saved.planetSaved(sysId, planet)
+    const asks = this.watch.asks
+    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${book.rev}|${this.presence.roster.version}|${this.chronicle.rev}|${asks.length}|${Math.floor(at / 1000)}`
+    if (key === this.cardKey) {
+      return this.cardFacts
+    }
+    this.cardKey = key
+    const place = civPlaceOf(book, sysId, hostId, planet)
+    const roster = this.presence.roster
+    this.cardFacts = place === null
+      ? { view: null, note: civNoteOf(this.d.seed, book, sysId, planet, rung, saved) }
+      : {
+          view: civTabView(
+            {
+              seed: this.d.seed,
+              book,
+              chronicle: this.chronicle,
+              worldYear: frame.worldYear,
+              asks,
+              statusOf: (civ, info) => roster.statusOf(civ, info, at / 1000),
+              historyOf: (civ) => roster.historyOf(civ),
+              hueOf: (civ, ended) => this.presence.hueOf(civ, ended),
+              stageIconOf: (civ, stage) => this.presence.stageIcon(civ, stage),
+            },
+            place,
+          ),
+        }
+    return this.cardFacts
+  }
+
+  /* The card's question button: the ask panel shows that ask. */
+  pickAsk(key: string): void {
+    this.picked = key
   }
 
   /* The galaxy card's civ line for a galaxy's member ids, or null. */

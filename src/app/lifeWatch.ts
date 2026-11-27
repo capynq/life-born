@@ -75,6 +75,9 @@ export class LifeWatch {
     }
     const { book } = this.d
     const planet = isPlanetLifeSlot(event.index)
+    if (event.type === 'lifeFell' && event.to < event.from) {
+      book.noteFall(event.hostId, event.index, { cause: event.cause, time: event.time, from: event.from, to: event.to })
+    }
     if (event.type === 'lifeFell' && event.to === 0 && event.from > 0) {
       book.noteLoss(event.hostId, event.index, { cause: event.cause, time: event.time })
       book.forceRead()

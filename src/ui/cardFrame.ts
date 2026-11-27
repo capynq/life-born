@@ -1,0 +1,76 @@
+import { cardIconUrl, type CardIcon } from './cardIcons'
+import { CardTabs, type CardTab } from './cardTabs'
+import { CivTab, type CivTabHandlers, type CivTabView } from './civTab'
+import { element } from './dom'
+import type { TipLayer } from './tooltip'
+import { WorldPictures } from './worldTab'
+
+/* The card's frame (LB-124 card): the kind picture in the title row, the place kept for a later [?] guide button, the tab row, the World pictures in the body's own pane and the Civilisation pane. The card phase names the place each tick; the frame decides the tab and draws the panes. */
+
+export interface CardPlace {
+  key: string
+  sys: number
+  planet: number | null
+  word: string
+  icon: CardIcon
+}
+
+export class CardFrame {
+  readonly tabs: CardTabs
+  readonly world: WorldPictures
+  readonly civ: CivTab
+  readonly kindIcon: HTMLSpanElement
+  /* Empty until the guides land: one [?] per tab goes here. */
+  readonly guideSlot: HTMLSpanElement
+  private kind = ''
+  private shown: CivTabView | null = null
+  private cleared = false
+
+  constructor(tips: TipLayer, handlers: CivTabHandlers, onTab: (tab: CardTab) => void) {
+    this.tabs = new CardTabs((tab) => {
+      if (tab === 'civ' && this.shown !== null) {
+        this.civ.show(this.shown)
+      }
+      onTab(tab)
+    })
+    this.world = new WorldPictures(tips)
+    this.civ = new CivTab(tips, handlers)
+    this.tabs.civPane.append(this.civ.root)
+    this.kindIcon = element('span', 'civ-icon card-kind')
+    this.kindIcon.setAttribute('aria-hidden', 'true')
+    this.kindIcon.hidden = true
+    this.guideSlot = element('span', 'card-guide-slot')
+    this.guideSlot.setAttribute('aria-hidden', 'true')
+  }
+
+  setKind(icon: CardIcon | null): void {
+    const key = icon ?? ''
+    if (key === this.kind) {
+      return
+    }
+    this.kind = key
+    this.kindIcon.hidden = icon === null
+    this.kindIcon.style.backgroundImage = icon === null ? '' : `url(${cardIconUrl(icon)})`
+  }
+
+  /* The place shown and its civ, if any; returns the open tab. */
+  place(place: CardPlace | null, civ: CivTabView | null): CardTab {
+    if (place === null) {
+      if (this.cleared) {
+        return 'main'
+      }
+      this.cleared = true
+      this.shown = null
+      this.tabs.reset()
+      return this.tabs.sync('', -1, null, false, null)
+    }
+    this.cleared = false
+    const labels = civ === null ? null : { main: place.word, mainIcon: cardIconUrl(place.icon), civ: 'Civilisation', civIcon: civ.emblem, civHue: civ.hue }
+    this.shown = civ
+    const tab = this.tabs.sync(place.key, place.sys, place.planet, civ !== null, labels)
+    if (civ !== null && tab === 'civ') {
+      this.civ.show(civ)
+    }
+    return tab
+  }
+}
