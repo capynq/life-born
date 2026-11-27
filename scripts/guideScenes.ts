@@ -96,6 +96,17 @@ async function civWorld(page: Page, tab: 'main' | 'civ', world = true, needs: st
   await settle(page)
 }
 
+/* The hand's preview open on the world shown (LB-8): sparks granted through the dev hook, then the first power the sim allows here, comet first. */
+async function openHand(page: Page): Promise<void> {
+  await hook(page, 'handGrant', 12)
+  await settle(page, 2500)
+  const world = await hook<{ verdicts: Record<string, { refusal: number } | null> } | null>(page, 'handWorld')
+  const key = ['comet', 'warmer', 'cooler', 'shield'].find((k) => world?.verdicts[k]?.refusal === 0) ?? 'shield'
+  await hook(page, 'handPreview', key)
+  await page.waitForFunction("[...document.querySelectorAll('.hand-preview')].some((n) => n.getClientRects().length > 0 && n.querySelector('.hand-pics, .hand-lines')?.childElementCount)", undefined, { timeout: 20000 })
+  await settle(page)
+}
+
 async function selectKind(page: Page, kind: number): Promise<void> {
   await escapeAll(page)
   const bodies = await hook<{ id: number; kind: number }[]>(page, 'bodies')
@@ -218,6 +229,16 @@ export const SCENES: readonly Scene[] = [
     guide: 'world',
     setup: async (page) => {
       await civWorld(page, 'main')
+      await settle(page, 2500)
+    },
+  },
+  {
+    img: 'world-hand',
+    guide: 'world',
+    steps: ['preview'],
+    setup: async (page) => {
+      await civWorld(page, 'main')
+      await openHand(page)
     },
   },
   {

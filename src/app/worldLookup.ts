@@ -10,6 +10,7 @@ import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'
 import { conceivedPlanets, drawnOffsetInto, effectiveSpec, findRogue, hostBornAt, hostForming, hostHit, hostSystemId, hostTraits, planetStateFor, readSlot, slotStatus, starSystemSeed, systemOfStar, type SlotReading, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
 import { lightMassAt, pairAt } from '../systems/pairDisplay'
+import { hostClimate, hostHandOf } from '../systems/handRows'
 import type { SystemSpec } from '../systems/types'
 import { kindName, namedHoverText } from '../ui/describe'
 import { lostSlotStatus, type StripSystem } from '../ui/planetStrip'
@@ -70,12 +71,12 @@ export class WorldLookup {
   readonly hostSpecOf = (sysId: number, bodyId?: number): SystemSpec => {
     const frame = this.d.client.latest
     const at = frame && bodyId !== undefined ? indexOfId(frame.id, frame.count, bodyId) : -1
-    return effectiveSpec(this.d.naming.hostSpecOf(sysId, bodyId), frame && at >= 0 ? hostTraits(frame, at) : 0, 0)
+    return effectiveSpec(this.d.naming.hostSpecOf(sysId, bodyId), frame && at >= 0 ? hostTraits(frame, at) : 0, frame && at >= 0 ? hostClimate(frame, at) : 0)
   }
 
   readonly systemAround = (starId: number): SystemSpec => this.hostSpecOf(this.systemIdOfBody(starId), starId)
 
-  readonly hostAt = (frame: FrameData, index: number): SystemSpec => effectiveSpec(this.d.naming.hostSpecOf(hostSystemId(frame, index), frame.id[index]), hostTraits(frame, index), 0)
+  readonly hostAt = (frame: FrameData, index: number): SystemSpec => effectiveSpec(this.d.naming.hostSpecOf(hostSystemId(frame, index), frame.id[index]), hostTraits(frame, index), hostClimate(frame, index))
 
   readonly slotAt = (frame: FrameData, hostIndex: number, planetIndex: number): SlotReading => readSlot(frame, hostIndex, this.hostAt(frame, hostIndex), planetIndex)
 
@@ -144,7 +145,8 @@ export class WorldLookup {
   /* What impacts did to this world, from how its effective spec differs from the one the generator made; undefined when nothing visible changed. */
   readonly impactNoteOf = (planet: PlanetSpec, frame: FrameData, index: number, sysId: number): string | undefined => {
     const base = systemOfStar(this.d.seed, sysId).planets.find((p) => p.index === planet.index)
-    return base === undefined ? undefined : impactNote(base, planet, this.worldStateOf(base, frame, index).cls, this.worldStateOf(planet, frame, index).cls)
+    const note = base === undefined ? undefined : impactNote(base, planet, this.worldStateOf(base, frame, index).cls, this.worldStateOf(planet, frame, index).cls)
+    return note === 'oceans delivered by impacts' && (((hostHandOf(frame, frame.id[index])?.comet ?? 0) >>> planet.index) & 1) !== 0 ? 'oceans from your comet' : note
   }
 
   readonly siblingStrip = (frame: FrameData, index: number, spec: SystemSpec, sysId: number, mask: number, cut: number, current?: number, savedOf?: (sysId: number, planetIndex: number) => boolean): StripSystem => {
@@ -171,7 +173,7 @@ export class WorldLookup {
     if (current !== undefined) {
       strip.current = forming === 0 ? current : host.planets.findIndex((p) => p.index === current)
     }
-    const changed = hostTraits(frame, index) === 0 ? [] : host.planets.map((p) => this.impactNoteOf(p, frame, index, sysId))
+    const changed = hostTraits(frame, index) === 0 && hostClimate(frame, index) === 0 ? [] : host.planets.map((p) => this.impactNoteOf(p, frame, index, sysId))
     if (forming !== 0) {
       const bornAt = hostBornAt(frame, index)
       const systemAge = bornAt >= 0 ? frame.time - bornAt : frame.age[index]

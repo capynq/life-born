@@ -3,8 +3,9 @@ import { CardTabs, type CardTab } from './cardTabs'
 import { CivTab, type CivTabHandlers, type CivTabView } from './civTab'
 import { element } from './dom'
 import { guideButton, setGuide } from './guideButton'
+import { HandBar, type HandAction, type HandBarView } from './handBar'
 import { cardGuideOf } from './guides'
-import type { TipLayer } from './tooltip'
+import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { WorldPictures } from './worldTab'
 
 /* The card's frame (LB-124 card): the kind picture in the title row, the [?] guide button that follows the open tab and the kind of body, the tab row, the World pictures in the body's own pane and the Civilisation pane. The card phase names the place each tick; the frame decides the tab and draws the panes. */
@@ -22,6 +23,9 @@ export class CardFrame {
   readonly world: WorldPictures
   readonly civ: CivTab
   readonly kindIcon: HTMLSpanElement
+  readonly hand: HandBar
+  /* A small hand by the title of a world your hand changed; its tip says how. */
+  readonly handMark: HTMLSpanElement
   /* Holds the [?]: its guide follows the open tab and the kind of body. */
   readonly guideSlot: HTMLSpanElement
   private readonly guide: HTMLButtonElement
@@ -30,7 +34,12 @@ export class CardFrame {
   private shown: CivTabView | null = null
   private cleared = false
 
-  constructor(tips: TipLayer, handlers: CivTabHandlers, onTab: (tab: CardTab) => void) {
+  constructor(
+    private readonly tips: TipLayer,
+    handlers: CivTabHandlers,
+    onTab: (tab: CardTab) => void,
+    hand: (action: HandAction) => void = () => {},
+  ) {
     this.tabs = new CardTabs((tab) => {
       if (tab === 'civ' && this.shown !== null) {
         this.civ.show(this.shown)
@@ -39,6 +48,14 @@ export class CardFrame {
       onTab(tab)
     })
     this.world = new WorldPictures(tips)
+    this.hand = new HandBar(tips, hand)
+    this.world.root.append(this.hand.root)
+    this.handMark = element('span', 'card-pic card-hand-mark')
+    this.handMark.style.backgroundImage = `url(${cardIconUrl('hand')})`
+    this.handMark.tabIndex = 0
+    this.handMark.setAttribute('role', 'img')
+    this.handMark.hidden = true
+    attachElementTip(tips, this.handMark)
     this.civ = new CivTab(tips, handlers)
     this.tabs.civPane.append(this.civ.root)
     this.kindIcon = element('span', 'civ-icon card-kind')
@@ -47,6 +64,17 @@ export class CardFrame {
     this.guideSlot = element('span', 'card-guide-slot')
     this.guide = guideButton('star')
     this.guideSlot.append(this.guide)
+  }
+
+  /* The hand row and mark of the world shown; null for any other card. */
+  setHand(bar: HandBarView | null, mark: string | null): void {
+    this.hand.show(bar)
+    this.handMark.hidden = mark === null
+    if (mark !== null && this.handMark.dataset.tip !== mark) {
+      this.handMark.dataset.tip = mark
+      this.handMark.setAttribute('aria-label', mark)
+      refreshElementTip(this.tips, this.handMark)
+    }
   }
 
   setKind(icon: CardIcon | null): void {

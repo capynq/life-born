@@ -15,6 +15,7 @@ import type { Galaxy } from '../galaxies/tracker'
 import { galaxyRowsOf, type GalaxyRow as GalaxyRecordRow } from '../features/galaxyRecords/frame'
 import { lifeRowsOf, type LifeRow } from '../features/life/frame'
 import { effectiveSpec, hostCut, hostForming, hostHit, hostMask, hostSystemId, hostTraits, readSlot, type PlanetState } from '../systems'
+import { hostClimate } from '../systems/handRows'
 import { systemOfStar } from '../systems/seed'
 import { rotationNow } from '../systems/spin'
 import { pairAt } from '../systems/pairDisplay'
@@ -242,7 +243,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
         const forming = hostForming(frame, i)
         const mass = frame.mass[i]
         const pair = pairAt(extras.seed, frame, i, id)
-        const spec = effectiveSpec(systemOfStar(extras.seed, sysId), hostTraits(frame, i), 0)
+        const spec = effectiveSpec(systemOfStar(extras.seed, sysId), hostTraits(frame, i), hostClimate(frame, i))
         const still = summarizeSystem(spec, mass, mask, cut, pair, forming)
         const aged = ageHost(mass, pair, hostTimeOf(frame, i))
         const now = summarizeSystem(spec, aged.mass, mask, cut, aged.pair, forming)
@@ -402,7 +403,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
       }
       const pick = (): { index: number; planet: number } | null => {
         for (const c of want === undefined ? candidates.slice(0, 20) : candidates) {
-          const host = effectiveSpec(systemOfStar(extras.seed, hostSystemId(frame, c.index)), hostTraits(frame, c.index), 0)
+          const host = effectiveSpec(systemOfStar(extras.seed, hostSystemId(frame, c.index)), hostTraits(frame, c.index), hostClimate(frame, c.index))
           const k = moon
             ? host.planets.findIndex((p) => p.moons.length > 0)
             : host.planets.findIndex((p, planetIndex) => {

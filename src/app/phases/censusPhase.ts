@@ -20,6 +20,7 @@ import type { CivLayer } from '../civLayer'
 import type { CivPage } from '../civWiring'
 import type { SavedWorlds } from '../savedWorlds'
 import type { TickContext } from '../tickContext'
+import type { HandWiring } from '../handWiring'
 
 const PLANET_COUNT_INTERVAL_MS = 1000
 
@@ -34,6 +35,7 @@ export interface CensusPhaseDeps {
   lifeWatch: Pick<LifeWatch, 'observe'>
   civs: Pick<CivLayer, 'observe'>
   civPage: Pick<CivPage, 'observe'>
+  hand: Pick<HandWiring, 'observe'>
   galaxyWatch: Pick<GalaxyWatch, 'tracker'>
   habitability: HabitabilityCache
   worldCandidates: WorldCandidate[]
@@ -91,6 +93,7 @@ export class CensusPhase {
     lifeWatch.observe(frame, at)
     this.d.civs.observe(frame, c.realTime)
     this.d.civPage.observe(frame, c.at)
+    this.d.hand.observe(frame, c.at)
     feed.noteMetals(frame, at, params.seed)
     feed.tick(at, () => habitability.candidates(frame, worldCandidates))
     if (frame && at >= c.nextPlanetCountMs) {

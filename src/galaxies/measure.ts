@@ -1,6 +1,7 @@
 import { Kind } from '../sim/bodies'
 import { effectiveSpec, hostCut, hostForming, hostMask, hostSystemId, hostsSystem, hostTraits, presentPlanets, systemOfStar, type SystemSpec } from '../systems'
 import { pairAt } from '../systems/pairDisplay'
+import { hostClimate } from '../systems/handRows'
 import { specFor } from '../systems/specMemo'
 import { isStellar, massWeight, type GalaxySource } from './cluster'
 import { nearImage } from '../render/period'
@@ -34,6 +35,7 @@ interface SystemMemo {
   cut: number
   forming: number
   traits: number
+  climate: number
   planets: number
   lum: number
   habitable: number
@@ -155,19 +157,20 @@ export class LiveMeasure {
     const cut = hostCut(source, index)
     const forming = hostForming(source, index)
     const traits = hostTraits(source, index)
+    const climate = hostClimate(source, index)
     const host = ageHost(mass, pairAt(this.worldSeed, source, index, starId), hostTimeOf(source, index))
     const pair = host.pair
     const lum = pair === null ? 0 : pair.lum
     const cached = this.memo.get(starId)
-    if (cached !== undefined && cached.sysId === sysId && cached.mass === host.mass && cached.mask === mask && cached.cut === cut && cached.forming === forming && cached.traits === traits && cached.lum === lum) {
+    if (cached !== undefined && cached.sysId === sysId && cached.mass === host.mass && cached.mask === mask && cached.cut === cut && cached.forming === forming && cached.traits === traits && cached.climate === climate && cached.lum === lum) {
       return cached
     }
     if (this.memo.size >= MEMO_LIMIT) {
       this.memo.clear()
     }
     const spec = cached !== undefined && cached.sysId === sysId ? cached.spec : systemOfStar(this.worldSeed, sysId)
-    const summary = summarizeSystem(effectiveSpec(spec, traits, 0), host.mass, mask, cut, pair, forming)
-    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, forming, traits, planets: presentPlanets(spec.planets, mask, cut, forming).length, lum, habitable: summary.habitable, worlds: summary.worlds ?? NO_WORLDS }
+    const summary = summarizeSystem(effectiveSpec(spec, traits, climate), host.mass, mask, cut, pair, forming)
+    const entry: SystemMemo = { sysId, spec, mass: host.mass, mask, cut, forming, traits, climate, planets: presentPlanets(spec.planets, mask, cut, forming).length, lum, habitable: summary.habitable, worlds: summary.worlds ?? NO_WORLDS }
     this.memo.set(starId, entry)
     return entry
   }

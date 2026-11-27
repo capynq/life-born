@@ -78,6 +78,7 @@ import { wireGalaxyTour } from './app/galaxyTourWiring'
 import { PaceControl } from './app/paceControl'
 import { TourToastGate } from './app/tourToasts'
 import { GuideControl } from './ui/guideControl'
+import { HandWiring } from './app/handWiring'
 
 const FIRST_BEATS: Record<FirstKind, TitleBeat> = { star: FIRST_STAR, galaxy: FIRST_GALAXY, habitable: FIRST_WORLD, closeup: FIRST_CLOSEUP }
 
@@ -96,7 +97,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   })
   const persist = createPersistence(
     { seed, options, store: env.store, resumed: plan.kind === 'resume' ? plan.record : null, storage },
-    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory, savedBook, savedWorlds, restingSpeed: () => opening.restingSpeed(civPage.restingSpeed(speed.speed)) }),
+    () => ({ client, names, naming, feed, toasts, toastPolicy, galaxies, galaxyWatch, milestones, rogueCauses, camera, speed, selection, selector, habitability, hud, now, lateStory, savedBook, savedWorlds, hand, restingSpeed: () => opening.restingSpeed(civPage.restingSpeed(speed.speed)) }),
   )
   const client = startClient(seed, options, plan, persist.autosaveMs)
   const intake = new FrameIntake(client)
@@ -155,7 +156,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const fateEnd = opening.end
   const card = new InfoCard(
     ui,
-    createCardHandlers(() => ({ seed: params.seed, client, camera, naming, selection, selector, lookup, cam, closeUp, settingsUi, ended: () => ended, civs: civPage, dispatch: (action) => { input.dispatch(action) } })),
+    createCardHandlers(() => ({ seed: params.seed, client, camera, naming, selection, selector, lookup, cam, closeUp, settingsUi, ended: () => ended, civs: civPage, hand, dispatch: (action) => { input.dispatch(action) } })),
     tips,
   )
   const tooltip = new BodyTooltip(tips)
@@ -214,7 +215,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const selection = new Selection()
   const overlayPrefs = new OverlayPrefs(storage)
   const habitability = new HabitabilityCache(
-    (_id, mass, sysId, mask, cut, pair, forming, traits) => summarizeStar(params.seed, sysId, mass, mask, cut, pair, forming, traits),
+    (_id, mass, sysId, mask, cut, pair, forming, traits, climate) => summarizeStar(params.seed, sysId, mass, mask, cut, pair, forming, traits, climate),
     (frame, index) => pairAt(params.seed, frame, index, frame.id[index]),
   )
   const worldCandidates: WorldCandidate[] = []
@@ -262,6 +263,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
   const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, hudLine: hud.civLine, civTab: (sysId, planet) => card.requestCiv(sysId, planet) })
   const civs = civPage.layer
+  const hand = new HandWiring({ seed, client, restored: plan.kind === 'resume' ? plan.record.page.hand : undefined, resumed: plan.kind === 'resume', log: feed.log, saved: savedBook, life: lifeBook, civs: civs.book, lookup, hueOf: (civ) => civPage.presence.hueOf(civ, false), planetName: (hostId, slot) => feedWorld.planetName(hostId, slot), toasts, paused: () => speed.paused })
   const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined, lifeTold: (sysId, planet, nowMs) => lifeWatch.toldRecently(sysId, planet, nowMs), hasLife: (hostId, planet) => lifeBook.rungOf(hostId, planet) >= 1 })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
@@ -463,7 +465,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       savedBook,
       savedWorlds,
       lifeWatch,
-      civs, civPage,
+      civs, civPage, hand,
       rogueCauses,
       closeHints,
       settingsUi,
@@ -478,7 +480,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
   )
   if (import.meta.env.DEV) {
-    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace, civs })
+    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace, civs, hand })
   }
   loop.start()
 }

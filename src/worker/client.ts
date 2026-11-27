@@ -3,6 +3,7 @@ import type { Command } from '../engine/commands'
 import type { SimEvent } from '../engine/events'
 import type { MigrationReport } from '../engine/restoreTolerant'
 import type { Fate } from '../features/fate'
+import type { HandPreview } from '../features/hand/preview'
 import { FeedQueue, type FeedRecord } from './feed'
 import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ResumeState, type ToWorker, type WorkerSave, type WorldParams } from './protocol'
 import { openSimHost, startTickLoop, type TickLoop } from './simHost'
@@ -109,6 +110,8 @@ export class SimClient {
   onSave: ((save: WorkerSave) => void) | null = null
   onResumeFailed: ((reason: string) => void) | null = null
   onMigrated: ((report: MigrationReport) => void) | null = null
+  /* The worker's answer to handPreview (LB-8): the page's HandControl drops a reply whose seq it no longer waits for. */
+  onHandPreview: ((preview: HandPreview) => void) | null = null
 
   private readonly transport: Transport
   private readonly queuedEvents: SimEvent[] = []
@@ -124,6 +127,10 @@ export class SimClient {
 
   command(command: Command): void {
     this.transport.send({ type: 'command', command }, [])
+  }
+
+  handPreview(query: Omit<Extract<ToWorker, { type: 'handPreview' }>, 'type'>): void {
+    this.transport.send({ type: 'handPreview', ...query }, [])
   }
 
   setSpeed(speed: number): void {
@@ -178,6 +185,9 @@ export class SimClient {
         if (message.migrated !== null) {
           this.onMigrated?.(message.migrated)
         }
+        return
+      case 'handPreview':
+        this.onHandPreview?.(message.preview)
         return
     }
   }

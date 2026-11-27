@@ -101,7 +101,7 @@ export interface CardDom {
 export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRename: () => void, readBackTarget: () => 'star' | 'planet', onTab: (tab: CardTab) => void): CardDom {
   const dom = {} as CardDom
   dom.root = element('div', 'panel card')
-  dom.frame = new CardFrame(tips, { pickCiv: (civ) => handlers.onPickCiv(civ), pickAsk: (key) => handlers.onPickAsk(key), watch: handlers.onWatchCiv === undefined ? undefined : (civ) => handlers.onWatchCiv?.(civ) }, onTab)
+  dom.frame = new CardFrame(tips, { pickCiv: (civ) => handlers.onPickCiv(civ), pickAsk: (key) => handlers.onPickAsk(key), watch: handlers.onWatchCiv === undefined ? undefined : (civ) => handlers.onWatchCiv?.(civ) }, onTab, (action) => handlers.onHand?.(action))
   dom.portrait = new PlanetPortrait()
   dom.portrait.canvas.hidden = true
   dom.portrait.canvas.dataset.tip = PORTRAIT_TIP
@@ -161,7 +161,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.bookmark.addEventListener('click', () => {
     handlers.onBookmark()
   })
-  head.append(dom.frame.kindIcon, dom.title, dom.frame.guideSlot, dom.bookmark, close)
+  head.append(dom.frame.kindIcon, dom.title, dom.frame.handMark, dom.frame.guideSlot, dom.bookmark, close)
 
   dom.backLink = element('button', 'btn-text back-link')
   dom.backLink.type = 'button'

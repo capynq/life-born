@@ -42,6 +42,7 @@ import type { SpeedControl } from '../../ui/speed'
 import { morphBook } from '../../render/morphBook'
 import { worldLookOf } from '../../render/morphSlot'
 import { shownLookOf } from '../../surface/morph'
+import type { HandWiring } from '../handWiring'
 
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
@@ -82,6 +83,7 @@ export interface CardPhaseDeps {
   ended: Pick<EndedStar, 'offer'>
   civPage: Pick<CivPage, 'cardFor' | 'galaxyLine'>
   speed: Pick<SpeedControl, 'paused'>
+  hand: Pick<HandWiring, 'cardOf'>
 }
 
 export class CardPhase {
@@ -108,6 +110,7 @@ export class CardPhase {
     let civ: CivCardFacts | null = null
     let galaxyCiv: string | null = null
     let place: CardPlace | null = null
+    let handSlot: number | null = null
     card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
@@ -160,6 +163,7 @@ export class CardPhase {
             planet.moons.map((m) => m.name),
             planetStrip,
           )
+          handSlot = selector.planet.index
           card.setWorld(worldPicture({ planet, state: shownCls === planetInfo.cls ? planetInfo : { ...planetInfo, cls: shownCls }, light: lookup.hostLightOf(frame, index), tone: look.tone, ...lookup.lifeFactsOf(frame, index, selector.planet.index), epochNow: frame.epochTime, gameNow: frame.time }))
         }
         const stopNow = closeUp.stop()
@@ -271,6 +275,7 @@ export class CardPhase {
     } else {
       card.hide()
     }
+    card.setHand(this.d.hand.cardOf(frame, index, handSlot))
     card.setPlace(place, civ?.view ?? null, civ?.note, galaxyCiv ?? undefined)
   }
 }

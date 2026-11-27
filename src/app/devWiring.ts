@@ -2,6 +2,8 @@ import { ART_SCALE } from '../config'
 import { cameraReadoutOf, type CameraReadout } from '../ui/devReadouts'
 import { installCamHooks } from '../dev/camHooks'
 import { installCivHooks } from '../dev/civHooks'
+import { installHandHooks } from '../dev/handHooks'
+import type { HandWiring } from './handWiring'
 import { installDevHooks } from '../dev/hooks'
 import type { FinaleController } from './finaleController'
 import type { Camera } from '../render/camera'
@@ -44,6 +46,7 @@ export interface DevWiring {
   finale: FinaleController
   pace: PaceControl
   civs: CivLayer
+  hand: HandWiring
 }
 
 /* The `window.__lifeborn` hooks of the dev build: ports onto the controllers for tests and probes. */
@@ -146,4 +149,5 @@ export function wireDevHooks(w: DevWiring): void {
   })
   installCamHooks({ camera, cam, closeUp, intake, lookup, selection, selector })
   installCivHooks({ latest: () => client.latest, command: (command) => client.command(command), layer: w.civs })
+  installHandHooks(w.hand)
 }

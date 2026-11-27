@@ -21,12 +21,14 @@ import type { RogueCauses } from '../ui/rogueCauses'
 import type { LateStory } from './lateStory'
 import type { SavedBook } from './savedBodies'
 import type { SavedWorlds } from './savedWorlds'
+import type { HandWiring } from './handWiring'
 
 export interface PersistWorld {
   selector: Pick<SelectionControl, 'planet' | 'self'>
   lateStory: LateStory
   savedBook: SavedBook
   savedWorlds: SavedWorlds
+  hand: Pick<HandWiring, 'exportState'>
   client: SimClient
   names: NameBook
   naming: Naming
@@ -73,8 +75,9 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
     latest: () => parts().client.latest,
     peekFeed: () => parts().client.peekFeed(),
     pieces: () => {
-      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, selection, selector, lateStory, savedBook, savedWorlds } = parts()
+      const { names, feed, galaxies, galaxyWatch, milestones, toastPolicy, rogueCauses, camera, selection, selector, lateStory, savedBook, savedWorlds, hand } = parts()
       const saved = savedBook.exportState()
+      const earned = hand.exportState()
       return {
         names: names.exportState(),
         feed: feed.log.exportState(),
@@ -88,6 +91,7 @@ export function createPersistence(args: PersistArgs, parts: () => PersistWorld):
         lateStory: lateStory.exportState(),
         outsideZone: savedWorlds.exportState(),
         ...(saved.length > 0 ? { saved } : {}),
+        ...(earned === undefined ? {} : { hand: earned }),
         view: { x: camera.x, y: camera.y, zoom: camera.zoom, speed: parts().restingSpeed(), selectedBody: selection.id, following: selection.following, ...planetPart(savedPlanetOf(selector, selection.id)), ...(selector.self ? { self: true as const } : {}) },
       }
     },

@@ -25,6 +25,7 @@ export interface GalaxySource {
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
   sysTraits?: ArrayLike<number>
+  hand?: Float64Array
   pairStage?: ArrayLike<number> | undefined
   pairMassA?: ArrayLike<number> | undefined
   pairMassB?: ArrayLike<number> | undefined

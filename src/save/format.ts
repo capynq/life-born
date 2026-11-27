@@ -144,6 +144,8 @@ export interface PageState {
   lateStory?: LateStoryState
   saved?: SavedRef[]
   outsideZone?: string[]
+  /* LB-8's sparks: the keys earned on the page (app/handEarn.ts), absent while none is. A save without it (written before the hand) is seeded once from its Story, saved worlds and saved civs when it resumes, so no migration and no RULES_VERSION bump: the sim's state is untouched. */
+  hand?: { earned: string[] }
 }
 
 export interface SaveRecord extends SaveIndexEntry {

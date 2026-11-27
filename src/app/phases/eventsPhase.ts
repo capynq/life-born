@@ -21,6 +21,7 @@ import type { GalaxyWatch } from '../galaxies'
 import type { LifeWatch } from '../lifeWatch'
 import type { CivLayer } from '../civLayer'
 import type { CivPage } from '../civWiring'
+import type { HandWiring } from '../handWiring'
 import type { Opening } from '../opening'
 import type { SelectionControl } from '../selectionControl'
 import type { TickContext } from '../tickContext'
@@ -47,6 +48,7 @@ export interface EventsPhaseDeps {
   lifeWatch: Pick<LifeWatch, 'noteEvent'>
   civs: Pick<CivLayer, 'noteEvent'>
   civPage: Pick<CivPage, 'noteEvent' | 'stepWatch'>
+  hand: Pick<HandWiring, 'noteEvent'>
   milestones: Milestones
   onboarding: Onboarding
   titleCard: TitleCard
@@ -113,6 +115,7 @@ export class EventsPhase {
       this.d.lifeWatch.noteEvent(event, at)
       this.d.civs.noteEvent(event, realTime)
       this.d.civPage.noteEvent(event, realTime)
+      this.d.hand.noteEvent(event)
       feedWiring.noteEvent(event, at, holeMass)
       if (event.type === 'bang') {
         input.noteBang(at)

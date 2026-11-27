@@ -16,6 +16,7 @@ import type { CardPlace } from './cardFrame'
 import type { CardTab } from './cardTabs'
 import type { CivTabView } from './civTab'
 import type { WorldPicture } from './worldFacts'
+import type { HandAction, HandBarView } from './handBar'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -38,6 +39,8 @@ export interface InfoCardHandlers {
   onPickAsk(key: string): void
   /* The Civilisation tab's Watch button (LB-124 watch). */
   onWatchCiv?(civ: number): void
+  /* The World tab's hand row (LB-8): a power pressed, Do it or Cancel. */
+  onHand?(action: HandAction): void
 }
 
 export interface CloseCardView {
@@ -166,6 +169,12 @@ export class InfoCard {
   /* The World tab's pictures for a planet, or none. */
   setWorld(picture: WorldPicture | null): void {
     this.dom.frame.world.show(this.mode === 'planet' ? picture : null)
+  }
+
+  /* The hand row and mark for a planet the hand can reach, or none. */
+  setHand(card: { bar: HandBarView | null; mark: string | null } | null): void {
+    const planet = this.mode === 'planet'
+    this.dom.frame.setHand(planet ? (card?.bar ?? null) : null, planet ? (card?.mark ?? null) : null)
   }
 
   setKind(icon: CardIcon | null): void {

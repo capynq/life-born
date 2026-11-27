@@ -19,7 +19,7 @@
   },
   "world": {
    "w": 300,
-   "h": 595
+   "h": 616
   },
   "civ": {
    "w": 300,
@@ -72,6 +72,10 @@
   "map-close": {
    "w": 480,
    "h": 320
+  },
+  "world-hand": {
+   "w": 300,
+   "h": 788
   }
  },
  "steps": {
@@ -255,24 +259,6 @@
     154
    ]
   },
-  "world.orbit": {
-   "img": "world",
-   "mark": [
-    21,
-    273,
-    258,
-    34
-   ]
-  },
-  "world.warmth": {
-   "img": "world",
-   "mark": [
-    21,
-    307,
-    258,
-    28
-   ]
-  },
   "world.ladder": {
    "img": "world",
    "mark": [
@@ -286,18 +272,9 @@
    "img": "world",
    "mark": [
     21,
-    436,
+    457,
     258,
     70
-   ]
-  },
-  "world.more": {
-   "img": "world",
-   "mark": [
-    21,
-    544,
-    78,
-    34
    ]
   },
   "civ.head": {
@@ -716,6 +693,33 @@
     134,
     52,
     52
+   ]
+  },
+  "world.pictures": {
+   "img": "world",
+   "mark": [
+    21,
+    273,
+    258,
+    62
+   ]
+  },
+  "world.hand": {
+   "img": "world",
+   "mark": [
+    21,
+    368,
+    258,
+    41
+   ]
+  },
+  "world.preview": {
+   "img": "world-hand",
+   "mark": [
+    21,
+    409,
+    258,
+    100
    ]
   }
  }

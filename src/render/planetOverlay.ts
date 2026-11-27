@@ -6,6 +6,7 @@ import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { ring } from './raster'
 import type { PairDisplay } from '../systems/pairDisplay'
+import { hostClimate, type HandColumns } from '../systems/handRows'
 
 export {
   EMPTY_SUMMARY,
@@ -25,7 +26,7 @@ export const NO_HABITABLE_WORLDS = 'No habitable worlds yet · give the universe
 export const NO_HABITABLE_NOW = 'No habitable world right now'
 export const ONLY_HABITABLE_WORLD = 'This is the only habitable world so far'
 
-export interface StarFrame extends HostColumns {
+export interface StarFrame extends HostColumns, HandColumns {
   count: number
   kind: ArrayLike<number>
   mass: ArrayLike<number>
@@ -76,6 +77,7 @@ interface CacheEntry {
   cut: number
   forming: number
   traits: number
+  climate: number
   stage: string
   summary: SystemSummary
   seen: number
@@ -89,7 +91,7 @@ export class HabitabilityCache {
   private markedCount = 0
 
   constructor(
-    private readonly summarize: (starId: number, mass: number, sysId: number, mask: number, cut: number, pair: PairDisplay | null, forming: number, traits: number) => SystemSummary,
+    private readonly summarize: (starId: number, mass: number, sysId: number, mask: number, cut: number, pair: PairDisplay | null, forming: number, traits: number, climate: number) => SystemSummary,
     private readonly pairOfIndex: (frame: StarFrame, index: number) => PairDisplay | null = () => null,
   ) {}
 
@@ -126,21 +128,23 @@ export class HabitabilityCache {
       const cut = hostCut(frame, i)
       const forming = hostForming(frame, i)
       const traits = hostTraits(frame, i)
+      const climate = hostClimate(frame, i)
       const light = host.pair === null ? host.mass : host.pair.lum
       let entry = this.entries.get(id)
       if (entry === undefined) {
-        entry = { light: Number.NaN, sysId: -1, mask: -1, cut: Number.NaN, forming: -1, traits: -1, stage: '', summary: EMPTY_SUMMARY, seen: 0 }
+        entry = { light: Number.NaN, sysId: -1, mask: -1, cut: Number.NaN, forming: -1, traits: -1, climate: -1, stage: '', summary: EMPTY_SUMMARY, seen: 0 }
         this.entries.set(id, entry)
       }
-      if (entry.light !== light || entry.sysId !== sysId || entry.mask !== mask || entry.cut !== cut || entry.forming !== forming || entry.traits !== traits || entry.stage !== stage) {
+      if (entry.light !== light || entry.sysId !== sysId || entry.mask !== mask || entry.cut !== cut || entry.forming !== forming || entry.traits !== traits || entry.climate !== climate || entry.stage !== stage) {
         entry.light = light
         entry.sysId = sysId
         entry.mask = mask
         entry.cut = cut
         entry.forming = forming
         entry.traits = traits
+        entry.climate = climate
         entry.stage = stage
-        entry.summary = this.summarize(id, host.mass, sysId, mask, cut, host.pair, forming, traits)
+        entry.summary = this.summarize(id, host.mass, sysId, mask, cut, host.pair, forming, traits, climate)
       }
       entry.seen = this.generation
       habitable += entry.summary.habitable

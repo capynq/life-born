@@ -170,3 +170,52 @@ export function drawTemp(canvas: HTMLCanvasElement, f: TempFacts): void {
   }
   pen.done()
 }
+
+export const GLOBE_W = 11
+
+/* A world's small disc in its class colour, lit from the left: the hand preview's before and after. */
+export function drawGlobe(canvas: HTMLCanvasElement, cls: PlanetClass | null): void {
+  const pen = penOf(canvas, GLOBE_W, GLOBE_W)
+  if (pen === null) {
+    return
+  }
+  const body = cls === null ? MARK : (CLASS_RGB[cls] ?? MARK)
+  const c = (GLOBE_W - 1) / 2
+  for (let y = 0; y < GLOBE_W; y++) {
+    for (let x = 0; x < GLOBE_W; x++) {
+      const d = Math.hypot(x - c, y - c)
+      const lit = 1 - Math.max(0, (x - c + (y - c) * 0.4) / c) * 0.55
+      pen.put(x, y, d > c + 0.3 ? SKY : d > c - 0.6 ? mix(body, SKY, 0.45) : mix(SKY, body, lit))
+    }
+  }
+  pen.done()
+}
+
+/* The warmth bar with the mark where it is now (dim) and where a nudge would take it (bright). */
+export function drawTempShift(canvas: HTMLCanvasElement, from: number, to: number): void {
+  const pen = penOf(canvas, TEMP_W, TEMP_H)
+  if (pen === null) {
+    return
+  }
+  /* One climate step moves the warmth by less than a pixel of the card's bar, so this bar is the card's scale zoomed on the step: the shift spans a third of it. */
+  const span = Math.max(Math.abs(to - from), 0.002)
+  const lo = Math.min(from, to) - span
+  const at = (spot: number): number => Math.round(((spot - lo) / (3 * span)) * (TEMP_W - 1))
+  const a = at(from)
+  const b = at(to)
+  const ghost = mix(MARK, SKY, 0.55)
+  for (let y = 0; y < TEMP_H; y++) {
+    for (let x = 0; x < TEMP_W; x++) {
+      const inBar = y >= 1 && y <= TEMP_H - 2
+      let c: Rgb = inBar ? mix(tempRgb(Math.min(1, Math.max(0, lo + (3 * span * x) / (TEMP_W - 1)))), SKY, x <= b ? 0 : 0.35) : SKY
+      if (x === a) {
+        c = ghost
+      }
+      if (x === b || (Math.abs(x - b) === 1 && (y === 0 || y === TEMP_H - 1))) {
+        c = MARK
+      }
+      pen.put(x, y, c)
+    }
+  }
+  pen.done()
+}

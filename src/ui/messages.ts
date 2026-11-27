@@ -83,6 +83,7 @@ export const MESSAGE_TEXT = {
   firstLife: (name: string) => `First life · microbes stir on ${name} · its card tells the story`,
   firstMinds: (name: string) => `First minds · ${name}`,
   savedWorldMinds: (name: string) => `Minds have risen on ${name}`,
+  savedWorldShieldHeld: (name: string) => `The shield held · ${name} keeps its life`,
   firstStarfarers: (civ: string) => `First starfarers · ${civ} settle another star`,
   firstContact: (a: string, b: string) => `First contact · ${a} meet ${b}`,
   galaxyUnited: (civ: string, galaxy: string) => `A galaxy united · ${civ} hold most of ${galaxy}`,

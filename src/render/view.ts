@@ -14,6 +14,7 @@ export interface BodyView {
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
   sysTraits?: ArrayLike<number>
+  hand?: Float64Array
   sysHit?: ArrayLike<number>
   sysBornAt?: ArrayLike<number>
   pairStage?: ArrayLike<number>

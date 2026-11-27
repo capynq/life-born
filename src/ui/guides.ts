@@ -85,11 +85,11 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     pulse: true,
     steps: steps('world', [
       ['globe', '.card-portrait'],
-      ['orbit', '.card-orbit'],
-      ['warmth', '.card-elems'],
+      ['pictures', '.card-orbit, .card-elems', 'all'],
       ['ladder', '.card-ladder'],
+      ['hand', '.hand-row'],
+      ['preview', '.hand-preview'],
       ['strip', '.card-moons, .strip', 'all'],
-      ['more', '.card-more-toggle'],
     ]),
   },
   civ: {

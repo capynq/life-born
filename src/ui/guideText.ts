@@ -30,11 +30,11 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'map.pips': ['Closer in, a dot in a people’s colour', 'sits on each star they hold.'],
 
   'world.globe': ['The world itself, as it looks now.', 'Click it to frame it in view (Enter).'],
-  'world.orbit': ['Its star is on the left; green is where', 'water stays liquid. White marks this world.'],
-  'world.warmth': ['How warm it is: icy blue to burning red.', 'Water, air, ice: bright if it has them.'],
+  'world.pictures': ['Its orbit, green where water stays liquid;', 'warmth, then water, air, ice if it has them.'],
   'world.ladder': ['Steps of life; the framed one is now.', 'A mark at the end: what set life back.'],
+  'world.hand': ['Your hand: comet, shield, warmer, cooler.', 'Sparks come from firsts and saved worlds.'],
+  'world.preview': ['What it would do, before and after.', 'Do it spends the sparks; Cancel keeps them.'],
   'world.strip': ['Its moons, then the worlds of its star.', 'Click one to go there.'],
-  'world.more': ['More shows the numbers:', 'size, mass, year, moons and history.'],
 
   'civ.head': ['Their emblem, name and stage now.', 'When they must choose, a question waits.'],
   'civ.ladder': ['Stages: fire, farms, cities, space, stars.', 'The framed one is where they are now.'],

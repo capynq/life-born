@@ -56,6 +56,7 @@ function viewOf(frame: FrameData, xs: ArrayLike<number>, ys: ArrayLike<number>):
     sysCut: frame.sysCut,
     sysForming: frame.sysForming,
     sysTraits: frame.sysTraits,
+    hand: frame.hand,
     sysHit: frame.sysHit,
     sysBornAt: frame.sysBornAt,
     pairStage: frame.pairStage,
