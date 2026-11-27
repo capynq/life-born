@@ -1,0 +1,30 @@
+---
+id: LB-130
+title: Milestone 1 play-check: a fresh universe from the bang to 60 game-minutes in a real browser
+kind: task
+status: doing
+priority: P1
+size: M
+area: [ui, qa]
+depends: []
+owner: integrator
+created: 2026-11-27
+done:
+---
+## Why
+
+Milestone 1 (docs/milestone-1-playable.md, items 8 to 10): nobody has played the whole build end to end since the views, the clock and the powers landed, and the production build has never been played.
+
+## Done when
+
+- A fresh universe is played from the bang to about 60 game-minutes in headless Chrome at 1280x800 and 1440x900: no page errors, no window under another, and select, zoom, follow, card tabs, the clock, watch mode, look back, the powers, and saving and loading a file all work.
+- Frame time is measured in the close-up of a home world and on the galaxy map with 15 or more civilisations.
+- The production build boots and plays without dev hooks.
+- Every finding is fixed or filed with a priority.
+
+## Notes
+- 2026-11-28 **Play-check done** (seed 2, fresh, 6 gravity threads, headless Chrome, 1280x800@1 and 1440x900@2; 130 screenshots in `tmp/play1/shots`). No blocker. 0 console errors, 0 page errors and 0 failed requests, dev and production. Played to about 74 game-min: bodies 1,927 / 3,037 / 3,961 at 20 / 40 / 60 game-min, 22 civilisations alive at 74. Frame times (headless, indicative): galaxy map with 17 civilisations median 16.7 ms, p95 33.3; close-up Countries median 16.7, p95 16.7; watch mode with the strip median 16.7, max 50. Sim at the default clock 27.8 to 30 steps a second at 74 game-min. Save and load of a file identical (1.04 MB at 74 game-min). The production build boots and plays, with no dev hooks. Only three `[?]` guides were opened by hand.
+  - **Major, being fixed:** (1) wheel zoom on a selected star that is not followed drifts off the pointer while time runs; (2) Esc with a power preview open drops the follow and flies out instead of closing the preview; (3) Settings sits over the breadcrumb and the pill, see-through; (4) Countries view paints nothing on a home world whose oceans were delivered by impacts (Zathezar d: 3 countries, 100 towns, two crowns and no colour).
+  - **Minor, the cheap ones being fixed:** old "At 1x" wording in the fate picker and an empty HUD box before the bang; the empty dock mark slot looks like a missing icon; the look-back window changes width per chip; stale tooltips after a card or finder closes; "0 mo" on a paused age; a card id wrapping to a second line; no hover names on the close-up globe; an empty gap on the card after committing Warmer.
+  - **Minor, filed here, not being fixed now:** a galaxy label with no visible galaxy and overlapping galaxy labels late; civ banners covering planet names; an ask and its toasts covering the watched world and pushing the strip to mid-screen at 1280; the home-world card is 768 px tall so Follow and More sit below the fold at 800; a neutron star is still a 4 px dot at zoom 406; a click on a hole in a crowded core can pick a neutron star; `}` at the top band gives no feedback; the finder header wraps one word; the canvas is 1281x801.
+
