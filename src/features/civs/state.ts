@@ -1,5 +1,5 @@
 import type { Region } from '../../engine/region'
-import type { CivSink, CivWorld } from '../../systems/civ'
+import type { CivScript, CivSink, CivWorld } from '../../systems/civ'
 import { CIV } from '../../systems/civ/config'
 import { KeyHeap } from '../../systems/civ/heap'
 import { LightTable } from '../../systems/civ/lights'
@@ -15,6 +15,7 @@ interface Live {
 
 const lives = new WeakMap<CivState, Live>()
 const sinks = new WeakMap<Region, CivSink>()
+const scripts = new WeakMap<Region, (w: CivWorld) => CivScript>()
 
 export function freshCivState(): CivState {
   return { origin: -1, world: null, host: new Int32Array(0), closed: new Uint8Array(0), linked: new Uint8Array(0), lifeWait: [], runs: {} }
@@ -28,6 +29,15 @@ export function setCivSink(region: Region, sink: CivSink): void {
   sinks.set(region, sink)
 }
 
+/* The world model's key script reader (world-sim design 2.4): made for each civ world on its first read (a new world or a restored one) and put on it beside the sink. */
+export function setCivScript(region: Region, make: (w: CivWorld) => CivScript): void {
+  scripts.set(region, make)
+  const state = civStateOf(region)
+  if (state.world !== null && lives.has(state)) {
+    hide(state.world, 'script', make(state.world))
+  }
+}
+
 /* The lights whose host is still in the universe: the ones the neighbour lists cover. */
 export function listedOf(state: CivState, n: number): Uint8Array {
   const listed = new Uint8Array(n)
@@ -37,7 +47,7 @@ export function listedOf(state: CivState, n: number): Uint8Array {
   return listed
 }
 
-/* The first read after a restore (a snapshot is a structured clone): the heap and the light table get their prototypes back, the neighbour columns are rebuilt from the saved inputs, and the sink is put back, all non-enumerable so the next snapshot skips them. */
+/* The first read after a restore (a snapshot is a structured clone): the heap and the light table get their prototypes back, the neighbour columns are rebuilt from the saved inputs, and the sink and the key script (when a worlds feature set one) are put back, all non-enumerable so the next snapshot skips them. */
 function hydrate(region: Region, state: CivState): Live {
   const w = state.world
   const indexOf = new Map<number, number>()
@@ -59,6 +69,10 @@ function hydrate(region: Region, state: CivState): Live {
   }
   const live = { indexOf }
   lives.set(state, live)
+  const make = scripts.get(region)
+  if (w !== null && make !== undefined) {
+    hide(w, 'script', make(w))
+  }
   return live
 }
 

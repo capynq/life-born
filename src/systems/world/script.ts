@@ -60,25 +60,38 @@ function kindOf(prev: number[] | null, civ: Civ, tps: number): number {
   return tps > 0 ? ROW_KIND.decide : ROW_KIND.vars
 }
 
+/* The turning points a civ has decided so far. */
+export function decidedOf(civ: Civ): number {
+  let n = 0
+  for (const s of civ.tpState) {
+    n += s === 3 ? 1 : 0
+  }
+  return n
+}
+
+/* The row a civ writes at `year` after `prev` (null for its first), with `newly` turning points decided since. */
+export function rowOf(prev: number[] | null, civ: Civ, newly: number, year: number): number[] {
+  return [year, kindOf(prev, civ, newly), civ.stage === STAGE.ended ? civ.cause : 0, 0, ...FIELDS.map((f) => civ[f])]
+}
+
 /* Reads one civ after every key and command, and hands on a row whenever a field the world reads changed. It only reads; the civ digest cannot see it. Returns a detach function. */
 export function recordScript(w: CivWorld, civId: number, push: (row: number[]) => void): () => void {
   let prev: number[] | null = null
   let decided = 0
   const before = w.script ?? null
-  w.script = (world, year) => {
-    before?.(world, year)
+  w.script = (world, year, hint) => {
+    before?.(world, year, hint)
     const civ = world.civs[civId]
     if (civ === undefined) {
       return
     }
-    const done = civ.tpState.filter((s) => s === 3).length
+    const done = decidedOf(civ)
     const same = prev !== null && FIELDS.every((f, i) => prev?.[COL.stage + i] === civ[f]) && done === decided
     if (same || (prev !== null && prev[COL.stage] === STAGE.ended)) {
       return
     }
-    const kind = kindOf(prev, civ, done - decided)
+    const row = rowOf(prev, civ, done - decided, year)
     decided = done
-    const row = [year, kind, civ.stage === STAGE.ended ? civ.cause : 0, 0, ...FIELDS.map((f) => civ[f])]
     prev = row
     push(row)
   }

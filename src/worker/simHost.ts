@@ -2,6 +2,7 @@ import { WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
 import { handPreview } from '../features/hand/preview'
+import { catchUpWorlds, requestLookBack, setWorldWatch } from '../features/worlds'
 import { markMetalsSince, METALS_ID } from '../features/metals'
 import type { Feature } from '../engine/feature'
 import { Region } from '../engine/region'
@@ -171,6 +172,7 @@ export class SimHost {
 
   takeSave(atMs: number = this.clock()): WorkerSave {
     const { region } = this
+    catchUpWorlds(region)
     const snapshot = region.snapshot()
     delete snapshot.featureState[COLLISIONS_STATE]
     this.saveRequested = false
@@ -224,6 +226,12 @@ export class SimHost {
         return null
       case 'autosave':
         this.autosaveMs = Math.max(0, message.ms)
+        return null
+      case 'watchWorld':
+        setWorldWatch(this.region, message.world)
+        return null
+      case 'worldLookBack':
+        requestLookBack(this.region, message.civ)
         return null
       case 'init':
         return null

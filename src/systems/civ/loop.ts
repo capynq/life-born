@@ -148,10 +148,10 @@ function dispatchKey(w: CivWorld, row: Float64Array): void {
   }
 }
 
-/* One key, then the optional script reader (outside the state and the digest). */
+/* One key, then the optional script reader (outside the state and the digest), told the key's civ (a founding names none). */
 export function dispatch(w: CivWorld, row: Float64Array): void {
   dispatchKey(w, row)
-  w.script?.(w, row[0])
+  w.script?.(w, row[0], row[3] === KEY.found ? -1 : row[4])
 }
 
 /* One step pass at the step's landing year (design 3.1): the relabel batch, the step tier over lights, then the civ-tier updates due this step. */

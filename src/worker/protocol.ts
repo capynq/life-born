@@ -86,6 +86,18 @@ export interface FrameData {
   civShips: Float64Array
   /* LB-8's hand (features/hand/frame.ts): the spent and last-answer header, then the shield, mark and climate rows. */
   hand: Float64Array
+  /* The world tables (LB-124 W3, features/worlds/frame.ts): rows per world record, the watched world's regions, countries, cities, wars and log, and the snapshots of a worldLookBack. A table is empty when unchanged; its stamp says whether it is new. */
+  worldStamp: number
+  worldRows: Float64Array
+  worldDetailCiv: number
+  worldDetailStamp: number
+  worldRegions: Float64Array
+  worldCountries: Float64Array
+  worldCities: Float64Array
+  worldWars: Float64Array
+  worldLog: Float64Array
+  worldSnapCiv: number
+  worldSnapshots: Uint8Array
   events: FeedRecord[]
 }
 
@@ -129,6 +141,8 @@ export type ToWorker =
   | { type: 'save' }
   | { type: 'autosave'; ms: number }
   | { type: 'handPreview'; seq: number; power: HandPower; hostId: number; sysId: number; slot: number; moon: number; arg?: number }
+  | { type: 'watchWorld'; world: { sysId: number; slot: number } | null }
+  | { type: 'worldLookBack'; civ: number }
 
 export type FromWorker =
   | { type: 'ready'; seed: number; resumed: boolean; migrated: MigrationReport | null }
@@ -179,6 +193,13 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.civLights,
     frame.civShips,
     frame.hand,
+    frame.worldRows,
+    frame.worldRegions,
+    frame.worldCountries,
+    frame.worldCities,
+    frame.worldWars,
+    frame.worldLog,
+    frame.worldSnapshots,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

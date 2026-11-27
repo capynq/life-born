@@ -138,12 +138,12 @@ describe('moon and rogue life never reach a civ', () => {
   }, TIMEOUT)
 })
 
-describe('the coarse fixture under rules 13', () => {
-  test('a rules-12 save upgrades with one no-op step, loads tolerantly and steps, each civ seated on its birth world', () => {
+describe('the coarse fixture under rules 13 and on', () => {
+  test('a rules-12 save upgrades with no-op steps, loads tolerantly and steps, each civ seated on its birth world', () => {
     const record = loadRecord(FIXTURE_COARSE)
     expect(record.rules).toBe(12)
     const upgraded = upgradeRecord(record)
-    expect({ rules: upgraded.record.rules, steps: upgraded.steps, older: isOlderUniverse(record) }).toEqual({ rules: RULES_VERSION, steps: [12], older: true })
+    expect({ rules: upgraded.record.rules, steps: upgraded.steps, older: isOlderUniverse(record) }).toEqual({ rules: RULES_VERSION, steps: [12, 13], older: true })
     expect(upgraded.record.snapshot).toBe(record.snapshot)
     const host = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: upgraded.record.snapshot, host: upgraded.record.host, tolerant: true } })
     stepTo(host, host.region.steps + REFRESH_STEPS)

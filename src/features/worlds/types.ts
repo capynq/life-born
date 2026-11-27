@@ -1,0 +1,45 @@
+import type { WorldState } from '../../systems/world/types'
+
+export const WORLDS_ID = 'worlds'
+export const WORLDS_PASS_ID = 'worlds.pass'
+/* Right after the civ pass (order 100), so a world reads the step's keys, hooks and tier changes. */
+export const WORLDS_PASS_ORDER = 101
+/* The background schedule (design 2.3): world ticks a step, round-robin over the worlds furthest behind the civ year, and land slices a step. */
+export const WORLD_TICKS_PER_STEP = 4
+export const LAND_SLICES_PER_STEP = 1
+/* Ended worlds kept (design 7): the oldest ending goes first. */
+export const ENDED_WORLDS_KEPT = 64
+
+/* The canonical land of a world (design 3.1, 3.4), fixed at its founding key: the system and slot, the class, wet and bare state and temperature bucket the globe inputs gave then, and whether the people live under the ice. The land is a pure function of it and is never saved; the page builds the same land from the same key. */
+export interface LandKey {
+  sysId: number
+  slot: number
+  seed: number
+  cls: string
+  wet: number
+  bare: number
+  tempK: number
+  under: number
+}
+
+/* One home world of a civ founded by minds (breakaways have no home world). `decided` is the civ's decided turning points as of the last row; `ended` the year of the ended row, -1 while the civ lives. The world's script queue holds the rows it has not consumed. */
+export interface WorldRecord {
+  civ: number
+  key: LandKey
+  decided: number
+  ended: number
+  world: WorldState
+}
+
+/* `featureState.worlds`. `anchored` is set once the civ world was first read (an older save's live minds civs get their records then, at the load year); `seen` counts the civs already looked at for a home world. */
+export interface WorldsState {
+  anchored: boolean
+  seen: number
+  records: WorldRecord[]
+}
+
+/* The watched world (design 2.3): pacing data from the page's watchWorld message, never state. */
+export interface WorldWatch {
+  sysId: number
+  slot: number
+}

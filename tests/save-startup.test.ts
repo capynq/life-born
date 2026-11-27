@@ -139,7 +139,7 @@ describe('saves written while the switches existed', () => {
     const record = oldSave(7, oldOptions())
     record.snapshot = { featureState: { starGrowth: true, envelopeEscapes: false, envelopeLedger: { deaths: 1 } } } as unknown as SaveRecord['snapshot']
     const upgraded = upgradeRecord(record)
-    expect(upgraded.steps).toEqual([7, 8, 9, 10, 11, 12])
+    expect(upgraded.steps).toEqual([7, 8, 9, 10, 11, 12, 13])
     expect(keysOf(upgraded.record.options)).toEqual(REMAINING)
     expect(upgraded.record.key).toBe(OLD_KEY)
     expect(upgraded.record.snapshot.featureState).toEqual({ envelopeLedger: { deaths: 1 } })

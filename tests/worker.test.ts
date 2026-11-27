@@ -171,8 +171,8 @@ describe('SimHost', () => {
     const host = new SimHost({ seed: 1, budgetMs: Infinity })
     const { frame } = host.tick(FRAME_MS)
     const buffers = frameTransferables(frame)
-    expect(buffers).toHaveLength(40)
-    expect(new Set(buffers).size).toBe(40)
+    expect(buffers).toHaveLength(47)
+    expect(new Set(buffers).size).toBe(47)
     expect(buffers).toContain(frame.galaxies.buffer as ArrayBuffer)
     expect(buffers).toContain(frame.lifeRows.buffer as ArrayBuffer)
     expect(buffers).toContain(frame.z.buffer as ArrayBuffer)
@@ -183,6 +183,9 @@ describe('SimHost', () => {
     expect(buffers).toContain(frame.flags.buffer as ArrayBuffer)
     expect(buffers).toContain(frame.age.buffer as ArrayBuffer)
     expect(buffers).toContain(frame.life.buffer as ArrayBuffer)
+    for (const table of [frame.worldRows, frame.worldRegions, frame.worldCountries, frame.worldCities, frame.worldWars, frame.worldLog, frame.worldSnapshots]) {
+      expect(buffers).toContain(table.buffer as ArrayBuffer)
+    }
   })
 
   test('frame carries flags, age and life; life is fuel for stars and zero otherwise', () => {
@@ -212,7 +215,7 @@ describe('SimHost', () => {
     expect(frame.life[gi]).toBeCloseTo(0.75, 5)
     expect(frame.life[di]).toBe(0)
     expect(frame.age[gi]).toBeCloseTo(bodies.age[bodies.indexOf(giant)], 2)
-    expect(frameTransferables(frame)).toHaveLength(40)
+    expect(frameTransferables(frame)).toHaveLength(47)
   })
 
   test('recycled frame overwrites stale life values', () => {

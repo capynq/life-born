@@ -123,8 +123,8 @@ export type CivEventKind =
 
 export type CivSink = (kind: CivEventKind, civ: number, year: number, a: number, b: number) => void
 
-/* A reader called after every key and every command has run, with that year (world-sim design 2.4): a world model copies the variables it reads from here. It must only read. */
-export type CivScript = (w: CivWorld, year: number) => void
+/* A reader called after every key and every command has run, with that year (world-sim design 2.4): a world model copies the variables it reads from here. It must only read. `civ` names the civ a key belonged to; absent (or -1) when any civ may have changed. */
+export type CivScript = (w: CivWorld, year: number, civ?: number) => void
 
 export interface CivCommand {
   type: 'civChoice' | 'civWatch'

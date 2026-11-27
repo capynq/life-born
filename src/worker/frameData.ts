@@ -7,6 +7,7 @@ import { fateEndOf } from '../features/fate'
 import { haloFrame } from '../features/halos'
 import { galaxyFrame } from '../features/galaxyRecords'
 import { civFrame } from '../features/civs'
+import { emptyWorldTables, worldFrame } from '../features/worlds'
 import { lifeFrame } from '../features/life'
 import { formingBits, NO_ROGUE, recordOf } from '../features/planetSystems'
 import { fillHoleStates } from '../features/smbh'
@@ -125,6 +126,7 @@ export function allocateFrame(capacity: number): FrameData {
     civLights: new Float64Array(0),
     civShips: new Float64Array(0),
     hand: new Float64Array(0),
+    ...emptyWorldTables(),
     ...allocateArrays(capacity),
   }
 }
@@ -153,6 +155,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
   frame.lifeRows = lifeFrame(region)
   Object.assign(frame, civFrame(region))
   frame.hand = handFrame(region)
+  Object.assign(frame, worldFrame(region))
   if (region.hasComponent(BINARY_COMPONENT)) {
     for (let i = 0; i < n; i++) {
       const pair = pairFrameOf(region, bodies.id[i])

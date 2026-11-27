@@ -1,0 +1,164 @@
+import type { Region } from '../../engine/region'
+import { END, STAGE } from '../../systems/civ/config'
+import type { Civ, CivScript, CivWorld } from '../../systems/civ/types'
+import { habitabilityLight } from '../../systems/habitability'
+import { starSystemSeed } from '../../systems/seed'
+import { specFor } from '../../systems/specMemo'
+import { COL, decidedOf, rowOf } from '../../systems/world/script'
+import { createWorldState } from '../../systems/world/state'
+import { pushRow } from '../../systems/world/tick'
+import { axialTiltRad } from '../../surface'
+import { globeInputsOf, type GlobeInputs } from '../../surface/inputs'
+import type { PlanetSpec } from '../../systems/types'
+import { civStateOf } from '../civs/state'
+import { hostFacts } from '../life/facts'
+import { SYSTEM_COMPONENT, type SystemRecord } from '../planetSystems/types'
+import { addRecord, liveOf, owedMemo, recordOfCiv, setOwedMemo, worldsStateOf } from './state'
+import { countScript } from './stats'
+import type { LandKey, WorldRecord, WorldsState } from './types'
+import { rowTapOf } from './watch'
+
+/* The fields that write a row (design 2.4). In the home stages every field the world reads; after the leap only the stage, the pattern and its phase and end (K and T drift at every tier visit there, and the world reads them only at its own sparse ticks), so a star-age world takes a row a pattern, not a row a step. P is never read. Decided turning points write a row in every stage. */
+const HOME_FIELDS = ['stage', 'need', 'banked', 'bankedAt', 'growth', 'damage', 'damageAt', 'K', 'T', 'pattern', 'phase', 'patternEnd', 'stageYear'] as const
+const STAR_FIELDS = ['stage', 'pattern', 'phase', 'patternEnd', 'stageYear'] as const
+
+/* A civ founded by minds on a world of its own: the only kind with a home world (a breakaway's capital is a colony world, design 2.5). */
+export const isHomeCiv = (civ: Civ): boolean => civ.parent < 0 && civ.slot >= 0 && civ.home >= 0
+
+function lastRow(record: WorldRecord): number[] {
+  const q = record.world.queue
+  return q.length > 0 ? q[q.length - 1] : record.world.row
+}
+
+function changed(prev: number[], civ: Civ): boolean {
+  const fields = civ.stage >= STAGE.starfaring && civ.stage !== STAGE.ended && prev[COL.stage] >= STAGE.starfaring ? STAR_FIELDS : HOME_FIELDS
+  for (const f of fields) {
+    if (prev[COL[f]] !== civ[f]) {
+      return true
+    }
+  }
+  return false
+}
+
+function push(region: Region, state: WorldsState, record: WorldRecord, row: number[]): void {
+  pushRow(record.world, row)
+  if (row[COL.year] < owedMemo(state)) {
+    setOwedMemo(state, row[COL.year])
+  }
+  countScript(region, 'rows', 1)
+  rowTapOf(region)?.(record, record.world.queue[record.world.queue.length - 1])
+}
+
+/* A live civ no longer seated on its birth world (the world fell under a star-age civ, which lives on elsewhere or seatless): the world reads it as an ending, cause worldLost, and freezes into its ruins (design 3.4). */
+function asSeen(civ: Civ): Civ {
+  const away = civ.stage !== STAGE.ended && civ.seatLight !== undefined && (civ.seatLight !== civ.home || civ.seatSlot !== civ.slot)
+  return away ? { ...civ, stage: STAGE.ended, cause: END.worldLost } : civ
+}
+
+/* One civ after a key, a hook or a command: a row when a field it writes on changed (the stage that ends it last of all). */
+export function checkCiv(region: Region, state: WorldsState, record: WorldRecord, live: Civ, year: number): void {
+  if (record.ended >= 0) {
+    return
+  }
+  const civ = asSeen(live)
+  const prev = lastRow(record)
+  const done = decidedOf(civ)
+  if (done === record.decided && !changed(prev, civ)) {
+    return
+  }
+  const row = rowOf(prev, civ, done - record.decided, year)
+  record.decided = done
+  if (civ.stage === STAGE.ended) {
+    record.ended = year
+  }
+  push(region, state, record, row)
+}
+
+/* Every live record's civ (a hook, a command, a founding, or the pass after the civ tier). */
+export function checkAll(region: Region, state: WorldsState, w: CivWorld, year: number): void {
+  for (const record of state.records) {
+    if (record.ended < 0) {
+      checkCiv(region, state, record, w.civs[record.civ], year)
+    }
+  }
+}
+
+export function planetOf(seed: number, sysId: number, slot: number): PlanetSpec {
+  const planets = specFor(seed, sysId).planets
+  return planets.find((p) => p.index === slot) ?? planets[Math.min(slot, planets.length - 1)]
+}
+
+/* The land key at the founding key, from the state the region holds then (the host's light, the record's traits and climate word): it is captured once and kept, so every schedule and a resume build the same land. */
+export function landKeyOf(region: Region, w: CivWorld, civ: Civ): LandKey {
+  const sysId = w.graph.sys[civ.home]
+  const planet = planetOf(region.seed, sysId, civ.slot)
+  const hostId = civStateOf(region).host[civ.home] ?? -1
+  const index = hostId < 0 ? -1 : region.bodies.indexOf(hostId)
+  const record = index < 0 ? undefined : region.component<SystemRecord>(SYSTEM_COMPONENT).get(hostId)
+  const facts = record === undefined ? undefined : hostFacts(region, index, record)
+  const light = facts?.light ?? habitabilityLight(index < 0 ? 1 : region.bodies.mass[index])
+  const inputs = globeInputsOf(starSystemSeed(region.seed, sysId), planet, light, record?.traits ?? 0, record?.hand?.climate ?? 0)
+  return { sysId, slot: civ.slot, seed: inputs.seed, cls: inputs.cls, wet: inputs.wet ? 1 : 0, bare: inputs.bare ? 1 : 0, tempK: inputs.tempK, under: civ.ice ? 1 : 0 }
+}
+
+/* The globe inputs a land key stands for: the generated planet with the key's wet and bare state. */
+export function inputsOfKey(worldSeed: number, key: LandKey): GlobeInputs {
+  const base = planetOf(worldSeed, key.sysId, key.slot)
+  const planet: PlanetSpec = key.bare === 1 ? { ...base, wet: key.wet === 1, bare: true } : { ...base, wet: key.wet === 1, bare: undefined }
+  return { seed: key.seed, cls: key.cls as GlobeInputs['cls'], wet: key.wet === 1, bare: key.bare === 1, tempK: key.tempK, tilt: axialTiltRad(key.seed), planet }
+}
+
+/* A home world's record at `year`: its land key and its world, whose first row is the civ as it stands. */
+export function adopt(region: Region, state: WorldsState, w: CivWorld, civ: Civ, year: number): void {
+  const key = landKeyOf(region, w, civ)
+  const world = createWorldState(key.seed, civ.id, civ.ice === 1)
+  const record: WorldRecord = { civ: civ.id, key, decided: decidedOf(civ), ended: civ.stage === STAGE.ended ? year : -1, world }
+  addRecord(state, record)
+  push(region, state, record, rowOf(null, civ, 0, year))
+}
+
+function adoptNew(region: Region, state: WorldsState, w: CivWorld, year: number): void {
+  while (state.seen < w.civs.length) {
+    const civ = w.civs[state.seen++]
+    if (isHomeCiv(civ) && civ.stage !== STAGE.ended && recordOfCiv(state, civ.id) === undefined) {
+      adopt(region, state, w, civ, year)
+    }
+  }
+}
+
+/* The first read of a civ world: a state with no anchor (a fresh universe, or an older save without worlds) is anchored, and every live minds civ it already holds, still on its birth world, gets its record at the load year, at its current stage. */
+function anchor(region: Region, w: CivWorld): void {
+  const state = worldsStateOf(region)
+  liveOf(state)
+  if (state.anchored) {
+    return
+  }
+  state.anchored = true
+  state.seen = w.civs.length
+  for (const id of w.live) {
+    const civ = w.civs[id]
+    if (isHomeCiv(civ) && asSeen(civ) === civ) {
+      adopt(region, state, w, civ, w.civYear)
+    }
+  }
+}
+
+/* The reader the civs feature puts on its world (civs/state.ts setCivScript). */
+export function worldScriptFor(region: Region): (w: CivWorld) => CivScript {
+  return (w) => {
+    anchor(region, w)
+    return (world, year, civ) => {
+      countScript(region, 'calls', 1)
+      const state = worldsStateOf(region)
+      adoptNew(region, state, world, year)
+      if (civ !== undefined && civ >= 0) {
+        const record = recordOfCiv(state, civ)
+        if (record !== undefined) {
+          checkCiv(region, state, record, world.civs[civ], year)
+        }
+        return
+      }
+      checkAll(region, state, world, year)
+    }
+  }
+}

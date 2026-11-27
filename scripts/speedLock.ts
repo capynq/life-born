@@ -7,7 +7,7 @@ import { deserialize, serialize } from 'node:v8'
 ARMS=base=/tree/a,new=/tree/b[,twin=/tree/c] SEEDS=1,2,3 MARKS=1800,3600,5400,7200 OUT=dir MODE=track|marks
 track (THREADS=6): one fresh universe per arm on its own trajectory, one step per arm in turn, the order rotated every step. Per WINDOW (600) game-s and arm: ms/step, bodies, stars, peak, steps with bodyRoom <= 0, rogues, rogue cap hits and profiler labels; at each mark a body hash, the galaxy records and a save in OUT.
 marks (THREADS=0): each arm resumes its own save from track at each mark (FROM=base2=base times a second copy of a tree on another arm's save, the noise pair), takes WARM untimed steps, then STEPS steps in CHUNK-step turns with the order rotated every round.
-PROBE=module.ts (track only): its default export (dir, host, seed) returns { observe(), measure(t) }, called outside the timing every step and at each window. Rows go to OUT/<mode>-s<seed>-t<threads>.jsonl; a summary prints per window and mark. */
+PROBE=module.ts: its default export (dir, host, seed, arm) returns { observe(), measure(t) }; in track it is called outside the timing every step and at each window, in marks it is set up on each resumed arm and measured once at the mark (its setup may put an arm in a test-only mode, scripts/speedProbeWorlds.ts). Rows go to OUT/<mode>-s<seed>-t<threads>.jsonl; a summary prints per window and mark. */
 const env = process.env
 const mode = env.MODE ?? 'track'
 const arms = (env.ARMS ?? '').split(',').filter((s) => s !== '').map((s, k) => (s.includes('=') ? s.split('=') : [`arm${k}`, s])).map(([name, dir]) => ({ name, dir: resolve(dir) }))
@@ -26,7 +26,7 @@ interface Probe {
   observe(): void
   measure(t: number): Record<string, unknown>
 }
-type ProbeFactory = (dir: string, host: unknown, seed: number) => Promise<Probe>
+type ProbeFactory = (dir: string, host: unknown, seed: number, arm: string) => Promise<Probe>
 /* The arms' modules come from other trees, so their types stay loose here. */
 interface Tree {
   SimHost: new (options: Record<string, unknown>) => any
@@ -79,7 +79,7 @@ async function start(arm: { name: string; dir: string }, seed: number, save: any
   }
   const profiler = mode === 'track' ? new tree.Profiler(() => performance.now()) : null
   host.region.profiler = profiler
-  const probe = probeOf === null || mode !== 'track' ? null : await probeOf(arm.dir, host, seed)
+  const probe = probeOf === null ? null : await probeOf(arm.dir, host, seed, arm.name)
   return { name: arm.name, tree, host, region: host.region, profiler, probe, ms: 0, steps: 0, peak: 0, room0: 0, capHits: tree.ledgerOf(host.region).capHits }
 }
 
@@ -193,7 +193,7 @@ async function timeMarks(seed: number): Promise<void> {
       }
     }
     const ms = runs.map((r) => r.ms / r.steps)
-    out({ type: 'mark', t: m, load: +loadavg()[0].toFixed(1), ...Object.fromEntries(runs.map((r, k) => [r.name, { ms: +ms[k].toFixed(4), steps: r.steps, ...census(r), room0: r.room0 }])) })
+    out({ type: 'mark', t: m, load: +loadavg()[0].toFixed(1), ...Object.fromEntries(runs.map((r, k) => [r.name, { ms: +ms[k].toFixed(4), steps: r.steps, ...census(r), room0: r.room0, probe: r.probe?.measure(m) }])) })
     summary(`seed ${seed} mark ${m}`, runs, ms)
     dispose(runs)
   }

@@ -3,6 +3,7 @@ import { cameraReadoutOf, type CameraReadout } from '../ui/devReadouts'
 import { installCamHooks } from '../dev/camHooks'
 import { installCivHooks } from '../dev/civHooks'
 import { installHandHooks } from '../dev/handHooks'
+import { installWorldHooks } from '../dev/worldHooks'
 import type { HandWiring } from './handWiring'
 import { installDevHooks } from '../dev/hooks'
 import type { FinaleController } from './finaleController'
@@ -150,4 +151,5 @@ export function wireDevHooks(w: DevWiring): void {
   installCamHooks({ camera, cam, closeUp, intake, lookup, selection, selector })
   installCivHooks({ latest: () => client.latest, command: (command) => client.command(command), layer: w.civs })
   installHandHooks(w.hand)
+  installWorldHooks(client)
 }

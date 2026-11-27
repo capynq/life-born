@@ -7,6 +7,7 @@ import type { HandPreview } from '../features/hand/preview'
 import { FeedQueue, type FeedRecord } from './feed'
 import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ResumeState, type ToWorker, type WorkerSave, type WorldParams } from './protocol'
 import { openSimHost, startTickLoop, type TickLoop } from './simHost'
+import { WorldTablesStore } from './worldTables'
 
 interface Transport {
   send(message: ToWorker, transfer: ArrayBuffer[]): void
@@ -112,6 +113,8 @@ export class SimClient {
   onMigrated: ((report: MigrationReport) => void) | null = null
   /* The worker's answer to handPreview (LB-8): the page's HandControl drops a reply whose seq it no longer waits for. */
   onHandPreview: ((preview: HandPreview) => void) | null = null
+  /* The world tables as last sent (LB-124 W3): rows, the watched world's detail and a look-back's snapshots. */
+  readonly worlds = new WorldTablesStore()
 
   private readonly transport: Transport
   private readonly queuedEvents: SimEvent[] = []
@@ -139,6 +142,15 @@ export class SimClient {
 
   setPace(scale: number, player = false): void {
     this.transport.send({ type: 'setPace', scale, player }, [])
+  }
+
+  /* The world the page shows (pacing data, never a command): the worker keeps it current and sends its detail. */
+  watchWorld(world: { sysId: number; slot: number } | null): void {
+    this.transport.send({ type: 'watchWorld', world }, [])
+  }
+
+  worldLookBack(civ: number): void {
+    this.transport.send({ type: 'worldLookBack', civ }, [])
   }
 
   drainEvents(): SimEvent[] {
@@ -197,6 +209,7 @@ export class SimClient {
     this.latest = message.frame
     this.latestReceivedAt = performance.now()
     this.stats = message.stats
+    this.worlds.take(message.frame)
     this.queuedEvents.push(...message.events)
     this.feed.push(message.frame.events)
     if (previous) {

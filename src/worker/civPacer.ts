@@ -1,5 +1,6 @@
 import type { CivLoop } from '../engine/civClock'
 import type { Region } from '../engine/region'
+import { worldsAfterRun } from '../features/worlds'
 import { YEARS_PER_GAME_SECOND } from '../systems/star'
 
 /* The worker's side of the world clock. Physics steps stay whole, so between two steps the clock moves only by civ ticks: the host hands over the accumulator (game-s since the last step) and the loop runs the years it covers. */
@@ -29,7 +30,7 @@ export class CivPacer {
     return live === null ? 0 : Math.max(0, live.civ.year() - live.base) / YEARS_PER_GAME_SECOND
   }
 
-  /* The one way the host moves the loop (design 1.4): with a player present a held run (runHeld) that stops after the year an ask opens, else a plain run. True when the loop reached `limit`; false means it stopped short and the host must not step. */
+  /* The one way the host moves the loop (design 1.4): with a player present a held run (runHeld) that stops after the year an ask opens, else a plain run; then the watched world is made current (world-sim design 2.3). True when the loop reached `limit`; false means it stopped short and the host must not step. */
   advanceTo(limit: number, player: boolean): boolean {
     const live = this.anchored()
     if (live === null || this.region.halted()) {
@@ -41,6 +42,7 @@ export class CivPacer {
     } else {
       civ.runTo(limit)
     }
+    worldsAfterRun(this.region)
     return civ.year() >= Math.min(limit, civ.yearAt(this.region.steps + 1) ?? limit)
   }
 
