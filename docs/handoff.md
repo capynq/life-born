@@ -1,6 +1,6 @@
 # Handoff for future Claude sessions
 
-Written 2026-11-27/28 at the owner's request, to close Milestone 1 (`docs/milestone-1-playable.md`). Read this first, then `CLAUDE.md` (architecture, commands, rules), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
+Written 2026-11-28 at the owner's request, closing Milestone 1 (`docs/milestone-1-playable.md`). Read this first, then `CLAUDE.md` (architecture, commands, rules), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
 
 ## 1. Where the project stands
 
@@ -15,7 +15,7 @@ What a player has today, all on `main`:
 - **The clock:** 28 stops from 3 months a second to 180 million years a second in four bands; it holds itself at a civilisation's pace while you look at one in its fast ages.
 - **A HUD of pictures:** one card with tabs, a roster rail, watch mode, `[?]` guides with screenshots for every window, one pixel unit across the interface.
 
-Milestone 1's scope, state and exit check are in `docs/milestone-1-playable.md`. Its last open items when this was written are listed in section 6.
+Milestone 1's scope, state and exit check are in `docs/milestone-1-playable.md`. It was reached on 2026-11-28; what waits on the owner is in section 6.
 
 ## 2. The owner, and what they have decided
 
@@ -64,6 +64,8 @@ The owner's global instructions make the main session an **orchestrator**: it re
 - Body peak about 4,600 to 5,260 by 120 game-minutes; cap 6,000.
 - World sim cost: at most 1.6% slower in any 10-minute window (seed 2), with up to 18,104 world ticks a window.
 - Countries paint on the largest close-up globe: about 0.4 ms a redraw, 1.9 ms worst.
+- Play-check, seed 2, headless: 0 page errors to 74 game-minutes; 3,961 bodies and 8 civilisations at 60 game-minutes, 22 at 74; the sim holds 28 to 30 steps a second at the default clock; frame median 16.7 ms.
+- The full suite is 3,390 tests.
 - A universe file at 120 game-minutes: about 1.4 MB gzipped (0.9 MB before the world sim).
 - On seeds 1 to 3 a live home world's land-and-sea mask never drifts without the player; 31% of home worlds have exactly one country; about 22% of ended civilisations sit on a planet that later changed class.
 
@@ -92,10 +94,13 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 6. What is open
 
-**To close Milestone 1**
+**Milestone 1 is reached** (176d5d3, 2026-11-28): the play-check (LB-130) found no blocker and no page error; its four major findings and the cheap minor ones are fixed, the rest are LB-131. Development is paused while the owner plays.
 
-- The play-check (LB-130): a fresh universe played from the bang to about 60 game-minutes in a browser at two sizes, frame times, the production build; fix or file what it finds.
-- The owner's eye on the work waiting in review: camera (LB-122, LB-126), black hole disc (LB-123), gradual planet change (LB-125), the pixel unit (LB-127), the clock (LB-128), powers (LB-8), the world views (LB-124).
+**Waiting on the owner**
+
+- Their eye on everything in review: camera (LB-122, LB-126), black hole disc (LB-123), gradual planet change (LB-125), the pixel unit (LB-127), the clock (LB-128), powers (LB-8), the world views (LB-124), the play-check fixes (LB-130).
+- Three picks made without them, easy to flip: wheeling on a selected star now follows it and zooms about it, not toward the pointer; the Countries view hides life blooms and the civilisation tint (it is a political map); rail status tags are pictures with the words in the tooltip.
+- A reading to confirm: after the automatic slow-down for a comet impact the game never speeds the clock back up (section "next feature").
 
 **Known gaps, filed on their tasks, deliberately after the pause**
 

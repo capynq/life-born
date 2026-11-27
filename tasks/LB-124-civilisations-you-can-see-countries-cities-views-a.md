@@ -2,12 +2,12 @@
 id: LB-124
 title: Civilisations you can see: countries, cities, views, a roster and graphic cards
 kind: task
-status: doing
+status: review
 priority: P1
 size: M
 area: []
 depends: []
-owner: claude
+owner:
 created: 2026-11-26
 done:
 ---
@@ -51,4 +51,4 @@ done:
 - 2026-11-27 **W4b landed: history icons and look back on the watch strip, world columns on the rail, the one-country rule.** Page only; full suite 3,369 pass, build green, no pin moved. Close-up paint unchanged (0.36 to 0.40 ms a redraw, max 1.9 ms). Every guide re-shot from the seed 2 war save (rules 14), with a new `past` guide; `rail.head` folded into `rail.row` (six steps is the cap).
   - **Not asked for:** rail status tags are pictures only now, the words in the tooltip (made room for the world columns without a taller row).
   - **Owed or open:** spaceport, wonder and impact have no icon because the world log has no rows for them (sim); snapshots keep no war pairs and no land key, so a past map is painted on today's land in today's colours without war edges; the log ring of 96 rows is mostly repeated wars, so a long-lived world shows 3 to 5 icons and the rest in tooltips; lane icons are unframed and read weaker than the civ marks; look-back blocks take a few seconds to become clickable on a fresh load; no guide picture shows a live war and the war count on the World tab was not seen on screen in this round (no war on any home world in the saves or a fresh seed 2 universe at shooting time; W4a saw one live); the rail's era and count icons sit off whole pixels at device ratio 1.5 (LB-127 leftovers).
-
+- 2026-11-28 **Play-check fixes (176d5d3):** the Countries view is now a political map (outlined countries, plain sea, flatter fill; a country stays whole as a tint where the globe draws its land as water); the look-back window has one width; the `past` guide scene waits for a face with countries. W4 (a and b) is with the owner for review. Still open here, all after the Milestone 1 pause: land following a class change in the sim (design 3.4), log rows for spaceports, wonders and impacts, snapshots with war pairs and a land key, the city view in the zoom (W4c), the energy ladder and built structures (W5), save compaction.

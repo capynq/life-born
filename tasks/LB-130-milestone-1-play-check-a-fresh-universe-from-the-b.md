@@ -2,12 +2,12 @@
 id: LB-130
 title: Milestone 1 play-check: a fresh universe from the bang to 60 game-minutes in a real browser
 kind: task
-status: doing
+status: review
 priority: P1
 size: M
 area: [ui, qa]
 depends: []
-owner: integrator
+owner:
 created: 2026-11-27
 done:
 ---
@@ -27,4 +27,4 @@ Milestone 1 (docs/milestone-1-playable.md, items 8 to 10): nobody has played the
   - **Major, being fixed:** (1) wheel zoom on a selected star that is not followed drifts off the pointer while time runs; (2) Esc with a power preview open drops the follow and flies out instead of closing the preview; (3) Settings sits over the breadcrumb and the pill, see-through; (4) Countries view paints nothing on a home world whose oceans were delivered by impacts (Zathezar d: 3 countries, 100 towns, two crowns and no colour).
   - **Minor, the cheap ones being fixed:** old "At 1x" wording in the fate picker and an empty HUD box before the bang; the empty dock mark slot looks like a missing icon; the look-back window changes width per chip; stale tooltips after a card or finder closes; "0 mo" on a paused age; a card id wrapping to a second line; no hover names on the close-up globe; an empty gap on the card after committing Warmer.
   - **Minor, filed here, not being fixed now:** a galaxy label with no visible galaxy and overlapping galaxy labels late; civ banners covering planet names; an ask and its toasts covering the watched world and pushing the strip to mid-screen at 1280; the home-world card is 768 px tall so Follow and More sit below the fold at 800; a neutron star is still a 4 px dot at zoom 406; a click on a hole in a crowded core can pick a neutron star; `}` at the top band gives no feedback; the finder header wraps one word; the canvas is 1281x801.
-
+- 2026-11-28 **Fixes landed (176d5d3):** all four majors and the cheap minors; full suite 3,390 pass, build green. (1) Wheel: a selected star or hole takes the follow on the first notch; drift per notch 142 px before, 0 after (default clock and paused). Side effect: the wheel zooms about the selected star, not toward the pointer, and Esc gains a stop-follow step. (2) Esc closes an open power preview first. (3) Settings and Help are solid and sit below the top band. (4) The Countries view was never blank: all 1,374 owned cells were painted but read as terrain; it now outlines every country, draws a plain sea and a flatter fill, and keeps a country whole as a tint where its land is drawn as water. The Countries view hides life blooms and the civ tint on purpose (owner may flip). Leftovers moved to LB-131. Handed to the owner for their own play.
