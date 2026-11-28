@@ -188,7 +188,7 @@ describe('the clock sizes in the style sheet', () => {
     const card = rulesFor(/^\s*#ui:has\(> \.controls\) > \.card\s*$/)
     expect(card.length).toBe(1)
     expect(card[0]).toContain('clamp(0px, -1 * var(--dock-beside), var(--dock) - var(--gutter))')
-    expect(rulesFor(/^\s*\.controls\s*$/)[0]).toContain('max-width: calc(100% - max(var(--dock-l), var(--gutter)) - max(var(--dock-r), var(--gutter)))')
+    expect(rulesFor(/^\s*\.controls\s*$/)[0]).toContain('max-width: calc(100% - max(var(--dock-l), var(--s10)) - max(var(--dock-r), var(--s10)))')
   })
 
   test('no state rule of the readout, the track or the mark sets a size, a padding, a font or display', () => {

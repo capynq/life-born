@@ -373,7 +373,7 @@
   right: var(--dock-r);
   margin-inline: auto;
   width: fit-content;
-  max-width: calc(100% - max(var(--dock-l), var(--gutter)) - max(var(--dock-r), var(--gutter)));
+  max-width: calc(100% - max(var(--dock-l), var(--s10)) - max(var(--dock-r), var(--s10)));
   box-sizing: border-box;
   bottom: var(--gutter);
   display: flex;
