@@ -2,12 +2,12 @@
 id: LB-130
 title: Milestone 1 play-check: a fresh universe from the bang to 60 game-minutes in a real browser
 kind: task
-status: review
+status: doing
 priority: P1
 size: M
 area: [ui, qa]
 depends: []
-owner:
+owner: claude
 created: 2026-11-27
 done:
 ---
@@ -28,3 +28,4 @@ Milestone 1 (docs/milestone-1-playable.md, items 8 to 10): nobody has played the
   - **Minor, the cheap ones being fixed:** old "At 1x" wording in the fate picker and an empty HUD box before the bang; the empty dock mark slot looks like a missing icon; the look-back window changes width per chip; stale tooltips after a card or finder closes; "0 mo" on a paused age; a card id wrapping to a second line; no hover names on the close-up globe; an empty gap on the card after committing Warmer.
   - **Minor, filed here, not being fixed now:** a galaxy label with no visible galaxy and overlapping galaxy labels late; civ banners covering planet names; an ask and its toasts covering the watched world and pushing the strip to mid-screen at 1280; the home-world card is 768 px tall so Follow and More sit below the fold at 800; a neutron star is still a 4 px dot at zoom 406; a click on a hole in a crowded core can pick a neutron star; `}` at the top band gives no feedback; the finder header wraps one word; the canvas is 1281x801.
 - 2026-11-28 **Fixes landed (176d5d3):** all four majors and the cheap minors; full suite 3,390 pass, build green. (1) Wheel: a selected star or hole takes the follow on the first notch; drift per notch 142 px before, 0 after (default clock and paused). Side effect: the wheel zooms about the selected star, not toward the pointer, and Esc gains a stop-follow step. (2) Esc closes an open power preview first. (3) Settings and Help are solid and sit below the top band. (4) The Countries view was never blank: all 1,374 owned cells were painted but read as terrain; it now outlines every country, draws a plain sea and a flatter fill, and keeps a country whole as a tint where its land is drawn as water. The Countries view hides life blooms and the civ tint on purpose (owner may flip). Leftovers moved to LB-131. Handed to the owner for their own play.
+- 2026-11-28 **Smoke of the merged tree (6a26e96):** 0 console errors, page errors or failed requests; `LONG_GOLDEN` passes. Holds: Esc closes only a preview; Settings is solid and clear of the top band; Countries reads as a political map on 7 worlds in the close-up; all 18 guides open and step, every picture loads. Found, being fixed in a second round: (1) look-back faces draw as plain ocean with no countries or crowns on the first 7 of Hasavi's 14 eras (regression from 176d5d3); (2) at 180 Myr/s a selected star still leaves the screen at notch 2 and never takes the follow; in a crowded core a neighbour under the pointer keeps the wheel for 4 notches (star slides 440 px); (3) the Settings guide closes with Settings on any mouse click inside it; (4) Esc closes a preview before a window opened over it; `/` over the look-back opens Help; (5) the name pencil sits at .44 px; a card portrait in Countries can still read as desert; guide popovers clip wide highlights and the ask text. Help still covers the breadcrumb and the pill while open (a dimmed modal; left as is).

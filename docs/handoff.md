@@ -15,7 +15,7 @@ What a player has today, all on `main`:
 - **The clock:** 28 stops from 3 months a second to 180 million years a second in four bands; it holds itself at a civilisation's pace while you look at one in its fast ages.
 - **A HUD of pictures:** one card with tabs, a roster rail, watch mode, `[?]` guides with screenshots for every window, one pixel unit across the interface.
 
-Milestone 1's scope, state and exit check are in `docs/milestone-1-playable.md`. It was reached on 2026-11-28; what waits on the owner is in section 6.
+Milestone 1's scope, state and exit check are in `docs/milestone-1-playable.md`. Its state is in section 6.
 
 ## 2. The owner, and what they have decided
 
@@ -94,7 +94,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 6. What is open
 
-**Milestone 1 is reached** (176d5d3, 2026-11-28): the play-check (LB-130) found no blocker and no page error; its four major findings and the cheap minor ones are fixed, the rest are LB-131. Development is paused while the owner plays.
+**Milestone 1 is not closed yet** (2026-11-28). The play-check (LB-130) found no blocker and no page error, and its four major findings were fixed in 176d5d3. A browser smoke of the merged tree then found three defects to fix before the pause: look-back faces lost their countries (a regression from 176d5d3's Countries paint), the wheel fix fails at the top clock stop, and the Settings guide cannot be stepped with the mouse. If you read this line, check LB-130's last note and `git log` for the second fix round; when it has landed, the milestone is reached and development pauses while the owner plays. The remaining leftovers are LB-131.
 
 **Waiting on the owner**
 

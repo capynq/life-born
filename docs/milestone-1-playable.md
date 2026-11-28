@@ -45,7 +45,7 @@ The milestone is reached when all of these hold on one commit:
 
 Then development pauses and the owner plays.
 
-**Reached on 2026-11-28 at 176d5d3**, except item 7, which is the owner's: every task is in review and nothing is in `doing`.
+**Not reached yet (2026-11-28).** A browser smoke of the merged fixes (6a26e96) found no blocker and no page error, but three defects that must be fixed first: look-back faces lost their countries (a regression from 176d5d3), the wheel fix fails at the top clock, and the Settings guide cannot be stepped with the mouse. A second fix round is running; `LONG_GOLDEN` passes on 6a26e96.
 
 ## Out: after the pause
 
