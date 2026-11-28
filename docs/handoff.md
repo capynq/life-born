@@ -98,9 +98,10 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 **Waiting on the owner**
 
-- Their eye on everything in review: camera (LB-122, LB-126), black hole disc (LB-123), gradual planet change (LB-125), the pixel unit (LB-127), the clock (LB-128), powers (LB-8), the world views (LB-124), the play-check fixes (LB-130).
-- Picks made without them, easy to flip: one country colour changed from sand to lavender (it read as desert); the look-back globe faces the past countries and sways instead of spinning; wheeling on a selected star now follows it and zooms about it, not toward the pointer; the Countries view hides life blooms and the civilisation tint (it is a political map); rail status tags are pictures with the words in the tooltip.
-- A reading to confirm: after the automatic slow-down for a comet impact the game never speeds the clock back up (section "next feature").
+- Their eye on everything in review while they play: camera (LB-122, LB-126), black hole disc (LB-123), gradual planet change (LB-125), the pixel unit (LB-127), the clock (LB-128), powers (LB-8), the world views (LB-124), the play-check fixes (LB-130). Frame time on the galaxy map with many civilisations is not confirmed on their machine.
+- Answered on 2026-11-28 (`docs/decisions.md`): every pick of the fix rounds is kept; the comet clock slows once, only if the player's clock is not already slow, and is never touched again.
+
+**First after the pause: LB-132** (owner, 2026-11-28). A world's land follows a class change, and a world lives on truthfully after its life or civilisation ends and is reborn. Start with a design note for the owner; comets (LB-129) come after it.
 
 **Known gaps, filed on their tasks, deliberately after the pause**
 
@@ -109,7 +110,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 - Save size (compaction), the city view inside the zoom, the energy ladder and megastructures (W5), tier 2 and 3 powers, galaxy panels, sound, phones.
 - Half-pixel leftovers at device ratio 1.5 (LB-127).
 
-**The next feature after the pause: comets you can watch fall (LB-129)**
+**After LB-132: comets you can watch fall (LB-129)**
 
 `docs/design/2026-11-27-comets-as-bodies.md` holds the description, the levels of detail, the acceptance criteria and the owner's three answers: impactors on rails with a detailed body when zoomed in; one automatic slow-down so the impact is seen in real time, after which the player owns the clock; lively, with nothing drawn that the sim does not hold. Built satellites and structures follow the same rule and belong to the world sim's W5. The description was not reviewed by the advisor and its numbers are starting values: have a designer verify the two points marked `[?]` (a hit's year inside its bin, and one shared function for planet positions) before any build.
 

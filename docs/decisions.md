@@ -2,6 +2,13 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-11-28
+
+- **Milestone 1 picks: all kept** (owner: "Other things - to keep"). Wheeling on a selected star follows it and zooms about it, and below the system zoom it does so even with another body under the pointer; the Countries view is a political map with no life blooms or civilisation tint; the look-back globe faces the past countries and sways instead of spinning; the sand country colour stays lavender; rail status tags are pictures with the words in the tooltip.
+- **The comet clock: slow down once, then hands off** (owner: "we just slow down once (if user's timeline wasn't already slowed) and then doing nothing with it"). If the player's clock is already slow enough to see the impact, the game does not touch it at all. After the slow-down the game never speeds back up.
+- **First after the pause: a world's land follows a class change** (owner: "Should be first after pause. Life should be well fully simulated and even after it dies and reborn"; LB-132). It goes before comets (LB-129). Integrator's reading of the second sentence: a world keeps being simulated truthfully through the end of its life or civilisation and through a later rebirth, so land, ruins and what a new life or people find there are real state, not a frozen record. The scope of that reading is to be designed and shown to the owner before building.
+- **The health check runs only while work runs** (owner: "Stop health check when no task").
+
 ## 2026-11-27
 
 - **Run the speed gate** for the powers batch (owner, going out). After it: the world tick cost, then countries and cities in the real game (W3, RULES_VERSION 14, and the in-game views W4).
