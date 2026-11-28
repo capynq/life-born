@@ -13,6 +13,8 @@ export interface GuideStep {
   page?: boolean
   /* Every shown match together (a run of plain card lines), not only the first. */
   all?: boolean
+  /* The part may be missing from a universe (heirs come only after a break-up): its picture then has no highlight. */
+  maybe?: boolean
 }
 
 export interface GuideSpec {
@@ -26,10 +28,10 @@ export interface GuideSpec {
   next?: GuideId
 }
 
-type StepRow = readonly [string, string] | readonly [string, string, 'page' | 'all']
+type StepRow = readonly [string, string] | readonly [string, string, 'page' | 'all' | 'maybe']
 
 function steps(id: GuideId, list: readonly StepRow[]): GuideStep[] {
-  return list.map(([name, part, how]) => ({ key: `${id}.${name}`, part, ...(how === 'page' ? { page: true } : how === 'all' ? { all: true } : {}) }))
+  return list.map(([name, part, how]) => ({ key: `${id}.${name}`, part, ...(how === 'page' ? { page: true } : how === 'all' ? { all: true } : how === 'maybe' ? { maybe: true } : {}) }))
 }
 
 export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
@@ -161,7 +163,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
       ['segs', '.watch-segs'],
       ['area', '.watch-seg:last-child'],
       ['marks', '.watch-mark', 'all'],
-      ['heirs', '.watch-heirs'],
+      ['heirs', '.watch-heirs', 'maybe'],
       ['stop', '.watch-stop'],
     ]),
   },

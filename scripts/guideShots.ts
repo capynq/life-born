@@ -211,7 +211,9 @@ async function shoot(page: Page, scene: Scene, manifest: { images: Record<string
     } else if (step.part !== '') {
       const part = await partBox(page, step.page === true ? null : spec.host, step.part, step.all === true, crop)
       mark = part === null ? null : relative(part, crop)
-      if (mark === null) {
+      if (mark === null && step.maybe === true) {
+        report.push(`${step.key}: ${step.part} not in this universe, so its picture has no highlight`)
+      } else if (mark === null) {
         report.push(`${step.key}: ${step.part} not shown in ${scene.img}`)
         failed.push(step.key)
       }

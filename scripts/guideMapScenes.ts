@@ -4,7 +4,7 @@ import { decodePng } from './guidePng'
 import { escapeAll, hook, press, sceneNotes, settle } from './guidePage'
 import type { Box, Scene } from './guideScenes'
 
-/* The map guide's pictures (LB-124 guides): the civilisations view staged on the crowded capital's galaxy, with each step's highlight found on the map's own pixels or banners, and the pips step centred on a settled star in shared ground. */
+/* The map guide's pictures (LB-124 guides): the civilisations view staged on the crowded capital's galaxy, with each step's highlight found on the map's own pixels or banners, and the pips step centred on a settled star in shared ground, with the clock paused first so the star is still under its highlight when the picture is taken. */
 
 /* The capital with the most other capitals near it: the crowded galaxy, where the map has the most to show. */
 async function capitalStar(page: Page): Promise<number> {
@@ -200,6 +200,9 @@ export const MAP_SCENES: readonly Scene[] = [
     setup: async (page) => {
       await mapAt(page, 6)
       const star = await pipStar(page)
+      if ((await page.locator('[data-action="pause"]').getAttribute('aria-label')) === 'Pause') {
+        await press(page, 'Space', 300)
+      }
       await hook(page, 'camView', star, 6, 0, 0)
       await settle(page, 1500)
       pipAt = await screenOf(page, star)

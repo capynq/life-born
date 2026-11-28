@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { actionForKey, escapeStep } from '../src/ui/actions'
 import { CODEX_TABS } from '../src/ui/codex'
 import { MANIFEST_FILE, parseManifest } from '../src/ui/guideManifest'
-import { frameView, placeGuide } from '../src/ui/guidePlace'
+import { clampMark, frameSizeFor, frameView, placeGuide } from '../src/ui/guidePlace'
 import { GUIDE_TEXT } from '../src/ui/guideText'
 import { cardGuideOf, GUIDE_IDS, GUIDES, type GuideId } from '../src/ui/guides'
 
@@ -100,7 +100,9 @@ describe('guide pictures', () => {
         expect(shot, step.key).toBeDefined()
         const size = manifest?.images[shot?.img ?? '']
         expect(size, step.key).toBeDefined()
-        expect(shot?.mark ?? null, `${step.key} has a highlight`).not.toBeNull()
+        if (step.maybe !== true) {
+          expect(shot?.mark ?? null, `${step.key} has a highlight`).not.toBeNull()
+        }
         if (shot?.mark != null && size !== undefined) {
           const [x, y, w, h] = shot.mark
           expect(x >= 0 && y >= 0 && x + w <= size.w && y + h <= size.h, step.key).toBe(true)
@@ -185,5 +187,21 @@ describe('guide placement', () => {
     expect(frameView({ w: 300, h: 600 }, { w: 300, h: 196 }, { x: 0, y: 300, w: 300, h: 40 })).toEqual({ x: 0, y: 222, w: 300, h: 196 })
     expect(frameView({ w: 300, h: 600 }, { w: 300, h: 196 }, null)).toEqual({ x: 0, y: 202, w: 300, h: 196 })
     expect(frameView({ w: 900, h: 600 }, { w: 300, h: 196 }, null)).toEqual({ x: 300, y: 202, w: 300, h: 196 })
+  })
+
+  test('a guide’s frame grows to its widest and tallest highlight, up to a cap and never past its pictures, so no highlighted text is cut (LB-130 smoke)', () => {
+    const min = { w: 300, h: 196 }
+    const cap = { w: 600, h: 340 }
+    expect(frameSizeFor([{ w: 620, h: 312 }], [{ x: 21, y: 48, w: 578, h: 26 }], min, cap)).toEqual({ w: 590, h: 196 })
+    expect(frameSizeFor([{ w: 300, h: 1136 }], [{ x: 21, y: 613, w: 258, h: 323 }], min, cap)).toEqual({ w: 300, h: 335 })
+    expect(frameSizeFor([{ w: 300, h: 120 }], [null, { x: 0, y: 0, w: 40, h: 20 }], min, cap)).toEqual({ w: 300, h: 120 })
+    expect(frameSizeFor([{ w: 372, h: 190 }], [{ x: 242, y: 62, w: 77, h: 22 }], min, cap)).toEqual({ w: 372, h: 190 })
+    expect(frameSizeFor([{ w: 676, h: 123 }], [{ x: 156, y: 15, w: 448, h: 48 }], min, cap)).toEqual({ w: 460, h: 123 })
+    expect(frameSizeFor([{ w: 968, h: 800 }, { w: 480, h: 320 }], [{ x: 0, y: 0, w: 900, h: 700 }], min, cap)).toEqual(cap)
+  })
+
+  test('a highlight bigger than the frame is clamped to the slice shown', () => {
+    expect(clampMark({ x: 10, y: 20, w: 500, h: 30 }, { x: 0, y: 0, w: 300, h: 196 })).toEqual({ x: 10, y: 20, w: 290, h: 30 })
+    expect(clampMark({ x: 40, y: 50, w: 20, h: 20 }, { x: 0, y: 0, w: 300, h: 196 })).toEqual({ x: 40, y: 50, w: 20, h: 20 })
   })
 })

@@ -75,7 +75,20 @@ export function frameView(image: Size, frame: Size, mark: Rect | null): Rect {
   return { x: Math.round(clamp(x, 0, image.w - w)), y: Math.round(clamp(y, 0, image.h - h)), w, h }
 }
 
-/* One frame size per picture, so stepping through a guide does not make the panel jump. */
-export function frameSizeOf(image: Size, max: Size): Size {
-  return { w: Math.min(image.w, max.w), h: Math.min(image.h, max.h) }
+/* One frame size per guide, so stepping through it does not make the panel jump: at least `min`, grown to hold its widest and tallest highlight with room round it (up to `cap`), and never past its largest picture; pictures no wider than `cap` are shown at their whole width. A wide window's highlighted row of words is then never cut (LB-130 smoke). */
+const MARK_ROOM = 6
+
+export function frameSizeFor(images: readonly Size[], marks: readonly (Rect | null)[], min: Size, cap: Size): Size {
+  const iw = Math.max(0, ...images.map((s) => s.w))
+  const ih = Math.max(0, ...images.map((s) => s.h))
+  const mw = Math.max(0, ...marks.map((m) => (m === null ? 0 : m.w + 2 * MARK_ROOM)))
+  const mh = Math.max(0, ...marks.map((m) => (m === null ? 0 : m.h + 2 * MARK_ROOM)))
+  return { w: iw <= cap.w ? iw : Math.max(min.w, Math.min(cap.w, mw)), h: Math.min(ih, Math.max(min.h, Math.min(cap.h, mh))) }
+}
+
+/* A highlight cut to the slice of the picture the frame shows, so its outline is drawn on the edges that show. */
+export function clampMark(mark: Rect, view: Rect): Rect {
+  const x = Math.max(mark.x, view.x)
+  const y = Math.max(mark.y, view.y)
+  return { x, y, w: Math.max(0, Math.min(mark.x + mark.w, view.x + view.w) - x), h: Math.max(0, Math.min(mark.y + mark.h, view.y + view.h) - y) }
 }

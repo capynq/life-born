@@ -11,7 +11,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'dock.pause': ['Pause and play (Space).', 'Time stops, but you can still look around.'],
   'dock.clock': ['How fast time runs: one second here', 'is this many years. Gold when held.'],
   'dock.slider': ['Drag, or [ and ]. Tints are bands, from', 'Orbits to Galaxies; { and } jump a band.'],
-  'dock.theirs': ['The eye: watching a civilisation, Their', 'pace slows time so you see them change.'],
+  'dock.theirs': ['The eye: watching a civilisation, their', 'pace slows time so you see them change.'],
   'dock.view': ['Dark matter, habitable worlds, zoom,', 'frame your pick, next world, reset.'],
   'dock.panels': ['Settings, and Help (H or ?).', 'Help lists every key and every guide.'],
 

@@ -1,9 +1,8 @@
 import type { Page } from 'playwright-core'
-import { COUNTRY_COLOURS, COUNTRY_STEPS, WORLD_INK_HEX, WORLD_MARK, WORLD_INK_BASE } from '../src/render/worldInk'
 import { Kind } from '../src/sim/bodies'
 import type { GuideId } from '../src/ui/guides'
 import { MAP_SCENES } from './guideMapScenes'
-import { escapeAll, hook, press, sceneNotes, settle, shown, sleep } from './guidePage'
+import { escapeAll, hook, press, sceneNotes, settle, shown } from './guidePage'
 
 export { hook, sleep } from './guidePage'
 export { viewOff } from './guideMapScenes'
@@ -155,88 +154,6 @@ async function homeWorld(page: Page): Promise<void> {
   await settle(page, 2500)
 }
 
-const GLOBE_POLL_MS = 120
-const GLOBE_SPIN_S = 24
-const COUNTRY_SHARE = 0.18
-const CROWN_ART_PX = 8
-
-const rgbOf = (hex: string): number[] => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16))
-const markHex = (mark: number): string => WORLD_INK_HEX[mark - WORLD_INK_BASE]
-
-/* The turning globe's face now, from the canvas pixels: the share of its disc inked in a country colour (day, dusk and light steps), and the gold crown pixels (each with its dark outline near) within the middle of the disc. */
-async function globeFace(page: Page): Promise<{ share: number; crown: number }> {
-  const countries: number[][] = []
-  for (let c = 0; c < COUNTRY_COLOURS; c++) {
-    for (const step of [1, 2, 3]) {
-      countries.push(rgbOf(WORLD_INK_HEX[c * COUNTRY_STEPS + step]))
-    }
-  }
-  const ink = { countries, gold: rgbOf(markHex(WORLD_MARK.crown)), dark: rgbOf(markHex(WORLD_MARK.outline)) }
-  return page.evaluate(({ countries: list, gold, dark }) => {
-    const canvas = document.querySelector<HTMLCanvasElement>('.look-back-globe')
-    const ctx = canvas?.getContext('2d')
-    if (canvas === null || canvas === undefined || ctx === null || ctx === undefined || canvas.width === 0) {
-      return { share: 0, crown: 0 }
-    }
-    const w = canvas.width
-    const h = canvas.height
-    const px = ctx.getImageData(0, 0, w, h).data
-    const near = (i: number, c: number[]): boolean => (px[i] - c[0]) ** 2 + (px[i + 1] - c[1]) ** 2 + (px[i + 2] - c[2]) ** 2 <= 900
-    const art = w / 72
-    const R = 31.5 * art
-    const reach = 2 * Math.ceil(art)
-    let disc = 0
-    let inked = 0
-    let crown = 0
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const d = Math.hypot(x + 0.5 - w / 2, y + 0.5 - h / 2)
-        if (d >= R) {
-          continue
-        }
-        disc++
-        const i = (y * w + x) * 4
-        if (list.some((c) => near(i, c))) {
-          inked++
-        } else if (d < 0.5 * R && near(i, gold)) {
-          const dark4 = [[reach, 0], [-reach, 0], [0, reach], [0, -reach]].some(([dx, dy]) => {
-            const nx = x + dx
-            const ny = y + dy
-            return nx >= 0 && ny >= 0 && nx < w && ny < h && near((ny * w + nx) * 4, dark)
-          })
-          crown += dark4 ? 1 : 0
-        }
-      }
-    }
-    return { share: inked / Math.max(1, disc), crown: crown / (art * art) }
-  }, ink)
-}
-
-/* The globe turns on its own clock (a turn in 24 s) and the window has nothing to hold it, so the picture waits for a face with countries and a capital's crown in the middle of the disc: the first such face within one turn, else the best face of the turn, waited for on the next. */
-async function countryFace(page: Page): Promise<void> {
-  const score = (f: { share: number; crown: number }): number => f.share + (f.crown >= CROWN_ART_PX ? 1 : 0)
-  const good = (f: { share: number; crown: number }): boolean => f.share >= COUNTRY_SHARE && f.crown >= CROWN_ART_PX
-  let best = -1
-  const t0 = Date.now()
-  while (Date.now() - t0 < (GLOBE_SPIN_S + 2) * 1000) {
-    const face = await globeFace(page)
-    if (good(face)) {
-      return
-    }
-    best = Math.max(best, score(face))
-    await sleep(GLOBE_POLL_MS)
-  }
-  const t1 = Date.now()
-  while (Date.now() - t1 < (GLOBE_SPIN_S + 2) * 1000) {
-    if (score(await globeFace(page)) >= best - 0.02) {
-      sceneNotes.push(`no look back face had ${Math.round(COUNTRY_SHARE * 100)}% countries and a crown; the picture shows the best seen`)
-      return
-    }
-    await sleep(GLOBE_POLL_MS)
-  }
-  sceneNotes.push('the look back globe never showed countries and a crown')
-}
-
 /* A real pointer click; where the element is covered, the click event is sent to it instead. */
 async function tap(target: ReturnType<Page['locator']>): Promise<void> {
   await target.click({ timeout: 4000 }).catch(async () => {
@@ -263,7 +180,7 @@ async function busiestLook(page: Page): Promise<void> {
   }
 }
 
-/* Watching a people whose home world has a story (LB-124 W4b): J through the capitals on a world until the strip shows that world's pictures, then the look back window opened on an older stage, and its globe turned to a face with countries. */
+/* Watching a people whose home world has a story (LB-124 W4b): J through the capitals on a world until the strip shows that world's pictures, then the look back window opened on an older stage. Its globe faces that moment's countries on its own. */
 async function lookBack(page: Page): Promise<void> {
   for (let k = 0; k < 12; k++) {
     await civWorld(page, 'civ', true)
@@ -279,8 +196,7 @@ async function lookBack(page: Page): Promise<void> {
       await page.waitForFunction("[...document.querySelectorAll('.look-back')].some((n) => n.getClientRects().length > 0)", undefined, { timeout: 20000 })
       await busiestLook(page)
       await page.mouse.move(640, 790)
-      await settle(page, 600)
-      await countryFace(page)
+      await settle(page, 1200)
       return
     }
     await press(page, 'j', 300)
@@ -408,16 +324,6 @@ export const SCENES: readonly Scene[] = [
     setup: async (page) => {
       await civWorld(page, 'civ', false)
       await press(page, 'w', 9000)
-    },
-    marks: async (page, crop): Promise<Record<string, Box | null>> => {
-      if (await shown(page, '.watch-heirs')) {
-        return {}
-      }
-      const words = await page.evaluate(() => {
-        const b = [...document.querySelectorAll('.watch-words')].find((n) => n.getClientRects().length > 0)?.getBoundingClientRect()
-        return b === undefined ? null : { x: b.left, y: b.top, w: b.width, h: b.height }
-      })
-      return { heirs: words === null ? null : { x: Math.round(words.x - 3 - crop.x), y: Math.round(words.y - 3 - crop.y), w: Math.round(words.w + 6), h: Math.round(words.h + 6) } }
     },
   },
   {

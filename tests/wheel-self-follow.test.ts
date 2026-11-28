@@ -186,13 +186,37 @@ describe('the wheel on a selected star that is not followed (LB-130)', () => {
     expect(out.jump).toBeLessThan(2 / 3)
   })
 
-  test('a different body under the pointer keeps a wheel-in: no follow, the pointer is the anchor', () => {
+  test('below the system zoom a neighbour under the pointer does not keep the wheel: the selected star takes the follow on the first notch and stays put', () => {
+    const r = rig(
+      [
+        { id: 1, x: 0, y: 0, vx: 4, vy: 1.5 },
+        { id: 2, x: 30, y: 10, vx: -3, vy: 2 },
+      ],
+      { x: 0, y: 0, zoom: 1 },
+      true,
+    )
+    r.selector.selectStar(1)
+    r.tick()
+    const pointer = r.screenOf(2)
+    const before = r.screenOf(1)
+    r.wheel.zoomBy(pointer.x, pointer.y, NOTCH, self(2))
+    expect(r.model.following).toBe(true)
+    expect(r.model.id).toBe(1)
+    const after = r.screenOf(1)
+    expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1e-6)
+    const out = run(r, 1, pointer, NOTCH, 2)
+    expect(out.left).toBe(false)
+    expect(out.jump).toBeLessThan(2 / 3)
+  })
+
+  test('at the system zoom a different body under the pointer keeps a wheel-in: no follow, the pointer is the anchor', () => {
     const r = rig(
       [
         { id: 1, x: 0, y: 0, vx: 0, vy: 0 },
-        { id: 2, x: 30, y: 10, vx: 0, vy: 0 },
+        { id: 2, x: 0.05, y: 0.02, vx: 0, vy: 0 },
       ],
-      { x: 0, y: 0, zoom: 1 },
+      { x: 0, y: 0, zoom: Z0 },
+      true,
     )
     r.selector.selectStar(1)
     const pointer = r.screenOf(2)

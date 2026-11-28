@@ -7,6 +7,7 @@ import { applyUiScale, directorOf, loadSettings, nebulaeOf, selectGasOf, tourWor
 import { DIRECTOR_HELP, DIRECTOR_TIP, EXPORT_HELP, motionLabel, NEBULAE_HELP, NEBULAE_LABELS, NEBULAE_TIP, OPEN_HELP, SELECT_GAS_HELP, SELECT_GAS_TIP, TOUR_WORLDS_HELP, TOUR_WORLDS_TIP, uiScaleLabel } from './settingsText'
 import { attachElementTip, type TipLayer } from './tooltip'
 import { CLOSE_TIP } from './actions'
+import { inGuide } from './guideZone'
 import { guideButton } from './guideButton'
 
 const NOTE_HOLD_MS = 2000
@@ -30,7 +31,7 @@ export class SettingsPanel {
   onChange: ((settings: Settings) => void) | null = null
   private readonly onPointer = (event: PointerEvent): void => {
     const target = event.target instanceof Node ? event.target : null
-    if (target !== null && (this.panel.contains(target) || (this.anchor !== null && this.anchor.contains(target)))) {
+    if (inGuide(event.target) || (target !== null && (this.panel.contains(target) || (this.anchor !== null && this.anchor.contains(target))))) {
       return
     }
     this.close()

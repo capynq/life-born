@@ -6,7 +6,7 @@ import { PALETTE_RGB, PALETTE_SIZE } from './palette'
 import { atWar, type WorldMap } from './worldMap'
 import { COUNTRY_STEP, countryInk, UNCLAIMED_INK, WORLD_MARK } from './worldInk'
 
-/* The home world's views painted over a shaded globe (LB-124 W4), pixel by pixel on any palette picture: the close-up's sprite and the card's portrait each hand over a grid of land cells and light. Countries: every owned cell in its country's colour, shaded by the light and a little of the ground's relief, a one-pixel line where two countries meet (red, flashing, where they fight) and where a country meets the sea or unclaimed land, the front regions hatched, devastation as scars, unclaimed land greyed and the sea one plain blue (life's blooms would read as land). An owned cell the picture draws as water (its globe moved off the land it was founded on) keeps its country as a tint over that blue, inside the same lines, so no country vanishes (LB-130). Cities: the whole globe dimmed, the sea darker and plain, so the towns and routes read. Natural paints nothing. */
+/* The home world's views painted over a shaded globe (LB-124 W4), pixel by pixel on any palette picture: the close-up's sprite and the card's portrait each hand over a grid of land cells and light. Countries: every owned cell in its country's colour, shaded by the light and a little of the ground's relief, a one-pixel line where two countries meet (red, flashing, where they fight) and where a country meets the sea or unclaimed land, the front regions hatched, devastation as scars, unclaimed land greyed and the sea one plain blue (life's blooms would read as land). An owned cell the picture draws as water (its globe moved off the land it was founded on, or a past map on today's land) keeps its country as a solid fill a step darker, inside the same lines, so no country vanishes (LB-130). On a globe too small for the coast line the fill is flat (no relief) and a dark line round each country is drawn on the sea or unclaimed side, so a country reads as a political colour without the line eating a small one. Cities: the whole globe dimmed, the sea darker and plain, so the towns and routes read. Natural paints nothing. */
 export type WorldView = 'countries' | 'cities' | 'natural'
 
 export interface PaintGrid {
@@ -40,7 +40,6 @@ export interface PaintOptions {
 const NIGHT_EDGE = -0.06
 const DIM_BG = [14, 18, 30] as const
 const RELIEF = 0.2
-const SEA_TINT = 0.4
 /* The globe radius in pixels from which a country is outlined against the sea and unclaimed land. */
 export const COAST_R = 48
 /* The plain sea of the Countries view and the darker one of Cities, darkest to lightest, picked by the picture's own brightness so the night side still reads; sea ice (the brightest water) keeps a pale step of its own. */
@@ -125,14 +124,25 @@ function drawnAs(map: WorldMap, terrain: Uint8Array | null, cell: number): numbe
   return map.land.mode === MODE.shelf && terrain[cell] !== TERRAIN.deepWater ? DRAWN.shelf : DRAWN.sea
 }
 
-function fillStep(lit: number, lum: number, b: number): number {
+/* The country's own step under it, a step darker where the picture draws water. */
+function wetStep(step: number): number {
+  return Math.max(COUNTRY_STEP.night, step - 1)
+}
+
+/* Whether a pixel nobody owns touches one a country owns: the dark line round a country on a small globe. */
+function besideOwned(grid: PaintGrid, k: number, x: number, y: number): boolean {
+  const { owner, stride } = grid
+  return (x > grid.x0 && owner[k - 1] !== NONE) || (x < grid.x1 && owner[k + 1] !== NONE) || (y > grid.y0 && owner[k - stride] !== NONE) || (y < grid.y1 && owner[k + stride] !== NONE)
+}
+
+function fillStep(lit: number, lum: number, b: number, relief = RELIEF): number {
   if (lit <= NIGHT_EDGE) {
     return COUNTRY_STEP.night
   }
   if (lit <= 0) {
     return b < (lit - NIGHT_EDGE) / -NIGHT_EDGE ? COUNTRY_STEP.dusk : COUNTRY_STEP.night
   }
-  const t = lit * 1.15 + (lum - 0.42) * RELIEF
+  const t = lit * 1.15 + (lum - 0.42) * relief
   const s = t < 0.16 ? 0 : t < 0.5 ? 1 : 2
   const f = s === 0 ? t / 0.16 : s === 1 ? (t - 0.16) / 0.34 : 1
   const up = s < 2 && f > 0.7 && b < (f - 0.7) / 0.3 ? 1 : 0
@@ -214,6 +224,8 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   const scar = WORLD_MARK.scar
   const phX = grid.phX
   const phY = grid.phY
+  const relief = o.coast ? RELIEF : 0
+  const rim = borders && !o.coast
   if (map.alive === 1) {
     paintSolo(grid, map, o, inkBase, kind)
     return
@@ -231,13 +243,13 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
       const own = owner[k]
       const wet = kind[c] === DRAWN.sea
       if (own === NONE) {
-        index[k] = wet ? t.sea[index[k]] : grey[index[k]]
+        index[k] = rim && besideOwned(grid, k, x, y) ? WORLD_MARK.outline : wet ? t.sea[index[k]] : grey[index[k]]
         continue
       }
       const l = lit[k]
       const r = cellRegion[c]
-      const b = BAYER4[by | ((x + phX) & 3)]
-      let ink = wet && b >= SEA_TINT ? t.sea[index[k]] : inkBase[own] + fillStep(l, lumOf[index[k]], wet ? b / SEA_TINT : b)
+      const step = fillStep(l, lumOf[index[k]], BAYER4[by | ((x + phX) & 3)], relief)
+      let ink = inkBase[own] + (wet ? wetStep(step) : step)
       if (borders) {
         const right = x < grid.x1 ? owner[k + 1] : NONE
         const down = y < grid.y1 ? owner[k + stride] : NONE
@@ -259,7 +271,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   }
 }
 
-/* One living country (a world government, or a lone kingdom): a flat fill would hide the whole world, so the ground keeps its own colours under a light ordered tint of the country's colour, with the country's line where its land meets the sea or unclaimed land. Fronts, scars, unclaimed grey and the plain sea as for many countries; an owned cell drawn as water is the plain sea under the same tint. */
+/* One living country (a world government, or a lone kingdom): a flat fill would hide the whole world, so the ground keeps its own colours under a light ordered tint of the country's colour, with the country's line where its land meets the sea or unclaimed land. Fronts, scars, unclaimed grey and the plain sea as for many countries. Where the picture draws its cells as water there is no ground to keep, so the country is a solid fill there: on the shallows a shelf world lives in, its own colour; on the sea, a step darker. */
 const SOLO_TINT = 0.25
 
 function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int32Array, kind: Uint8Array): void {
@@ -278,6 +290,8 @@ function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int
       }
       const own = owner[k]
       const wet = kind[c] === DRAWN.sea
+      const shelf = kind[c] === DRAWN.shelf
+      const lum = t.lum[index[k]]
       if (own === NONE || wet) {
         index[k] = wet ? t.sea[index[k]] : t.grey[index[k]]
       }
@@ -291,8 +305,12 @@ function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int
         ink = inkBase[own] + (lit[k] > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
       } else if (o.borders && map.front[r] === 1 && ((x + phX + y + phY) & 3) === 0) {
         ink = WORLD_MARK.front
+      } else if (wet) {
+        ink = inkBase[own] + wetStep(fillStep(lit[k], lum, b, 0))
+      } else if (shelf) {
+        ink = inkBase[own] + fillStep(lit[k], lum, b, 0)
       } else if (b < SOLO_TINT) {
-        ink = inkBase[own] + fillStep(lit[k], t.lum[index[k]], b / SOLO_TINT)
+        ink = inkBase[own] + fillStep(lit[k], lum, b / SOLO_TINT)
       }
       const harm = map.devast[r]
       if (harm > 0.05 && ink !== WORLD_MARK.front && BAYER4[by2 | (((x + phX) >> 1) & 3)] < harm * 0.6) {

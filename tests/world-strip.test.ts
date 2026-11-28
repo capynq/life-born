@@ -173,4 +173,17 @@ describe('a snapshot as a map', () => {
     ])
     expect(pastWorldMap(past, now).version).toBeLessThan(map.version)
   })
+
+  test('a region it held that today’s land cannot hold still carries its owner, and its towns stand on one of its cells', () => {
+    const owner = new Uint8Array(R).fill(NONE)
+    owner[0] = 1
+    const past: PastWorld = { year: 50, era: 1, stage: 3, kind: 0, owner, marks: new Uint8Array(R), towns: [{ region: 0, size: 3, capital: true, ruin: false, purpose: 0, era: 1 }] }
+    const now = nowMap()
+    now.land.site[0] = -1
+    const map = pastWorldMap(past, now)
+    expect([map.ownerCell[0], map.ownerCell[R]]).toEqual([1, 1])
+    expect(map.towns[0].cell).toBeGreaterThanOrEqual(0)
+    expect(now.land.cellRegion[map.towns[0].cell]).toBe(0)
+    expect(map.towns[0].capital).toBe(true)
+  })
 })

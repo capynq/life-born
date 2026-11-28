@@ -1,12 +1,12 @@
 import { CIV_INK_HEX, INK_BASE } from './civInk'
 
-/* The home world's inks (LB-124 W4): the countries' bold colours, then the marks the Countries and Cities views stamp. They sit after the civ inks, so the colour searches over PALETTE_SIZE never pick them. Fourteen country colours spread round the wheel (the lab's, which the owner picked), each in five steps: its night side, dusk, day, full light and its border line. */
+/* The home world's inks (LB-124 W4): the countries' bold colours, then the marks the Countries and Cities views stamp. They sit after the civ inks, so the colour searches over PALETTE_SIZE never pick them. Fourteen country colours spread round the wheel (the lab's, which the owner picked, but for the sand, which read as desert on a globe and is a light lavender since the LB-130 smoke), each in five steps: its night side, dusk, day, full light and its border line. */
 export const WORLD_INK_BASE = INK_BASE + CIV_INK_HEX.length
 export const COUNTRY_COLOURS = 14
 export const COUNTRY_STEPS = 5
 export const COUNTRY_STEP = { night: 0, dusk: 1, day: 2, light: 3, edge: 4 } as const
 
-export const COUNTRY_HEX = ['#e8553f', '#f0a030', '#e6cf48', '#8fd14f', '#3dbd6c', '#35c7b6', '#4aa8f0', '#7a82f5', '#a967ea', '#e05fc0', '#f29a8c', '#c9a36a', '#a6dccf', '#ff7b9c'] as const
+export const COUNTRY_HEX = ['#e8553f', '#f0a030', '#e6cf48', '#8fd14f', '#3dbd6c', '#35c7b6', '#4aa8f0', '#7a82f5', '#a967ea', '#e05fc0', '#f29a8c', '#c79bff', '#a6dccf', '#ff7b9c'] as const
 
 const rgbOf = (hex: string): [number, number, number] => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]
 const hexOf = (rgb: readonly number[]): string => `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('')}`

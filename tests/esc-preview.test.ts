@@ -6,17 +6,22 @@ import type { HandPreview } from '../src/features/hand/preview'
 import { escapeStep, type EscapeState } from '../src/ui/actions'
 import type { ToWorker } from '../src/worker/protocol'
 
-/* LB-130: Esc closes the topmost transient thing only, one per press: a guide, then a power's preview, then the windows and the camera ladder as before. With a preview open the first Esc closes it and nothing else: selection, follow and camera stay. */
+/* LB-130: Esc closes the topmost transient thing only, one per press: a guide, then a window opened over the card (settings, help, the codex, the log, the finder), then a power's preview, then the camera ladder as before. With a preview open the first Esc closes it and nothing else: selection, follow and camera stay. */
 
 type Query = Omit<Extract<ToWorker, { type: 'handPreview' }>, 'type'>
 
 const BASE: EscapeState = { helpOpen: false, logOpen: false, following: true, closeUp: true, systemStop: true }
 
 describe('the Esc ladder with a power preview', () => {
-  test('a guide first, then the preview, then everything else', () => {
+  test('a guide first, then a window opened over the preview, then the preview, then everything else', () => {
     expect(escapeStep({ ...BASE, previewOpen: true, guideOpen: true })).toBe('closeGuide')
     expect(escapeStep({ ...BASE, previewOpen: true })).toBe('closePreview')
-    for (const open of ['settingsOpen', 'helpOpen', 'calendarOpen', 'logOpen', 'galaxiesOpen', 'ended', 'watching', 'closeUp', 'systemStop', 'following'] as const) {
+    const over = { settingsOpen: 'closeSettings', helpOpen: 'closeHelp', calendarOpen: 'closeCalendar', logOpen: 'closeLog', galaxiesOpen: 'closeGalaxies' } as const
+    for (const [open, step] of Object.entries(over)) {
+      expect(escapeStep({ ...BASE, [open]: true, previewOpen: true })).toBe(step)
+      expect(escapeStep({ ...BASE, [open]: true, previewOpen: true, guideOpen: true })).toBe('closeGuide')
+    }
+    for (const open of ['ended', 'watching', 'closeUp', 'systemStop', 'following'] as const) {
       expect(escapeStep({ ...BASE, [open]: true, previewOpen: true })).toBe('closePreview')
     }
     expect(escapeStep({ helpOpen: false, logOpen: false, following: false, previewOpen: true })).toBe('closePreview')

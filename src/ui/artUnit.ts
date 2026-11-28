@@ -31,6 +31,24 @@ export function artBox(node: HTMLElement | SVGElement, w: number, h: number = w)
   node.style.setProperty('--art-h', String(h))
 }
 
+/* A picture that follows text (the card name's pencil) starts where the text ends, at a fraction of a pixel: a margin after the text makes up the fraction, so the picture sits on a whole device pixel. Redone whenever the text's box changes (a new name, the font, the UI scale). */
+export function wholeAfter(text: HTMLElement, picture: HTMLElement): void {
+  if (typeof ResizeObserver === 'undefined') {
+    return
+  }
+  const snap = (): void => {
+    const ratio = ratioNow()
+    const held = Number.parseFloat(text.style.marginRight) || 0
+    const at = (picture.getBoundingClientRect().left - held) * ratio
+    const rest = (Math.ceil(at - 1e-3) - at) / ratio
+    const next = rest > 1e-3 ? `${rest}px` : ''
+    if (text.style.marginRight !== next) {
+      text.style.marginRight = next
+    }
+  }
+  new ResizeObserver(snap).observe(text)
+}
+
 const roots = new Map<HTMLElement, number>()
 let watching = false
 

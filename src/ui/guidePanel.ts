@@ -1,7 +1,7 @@
 import { CLOSE_TIP } from './actions'
 import { element, iconButton, setText } from './dom'
 import { guideBase, type GuideManifest } from './guideManifest'
-import { frameSizeOf, frameView, type Rect, type Size } from './guidePlace'
+import { clampMark, frameSizeFor, frameView, type Rect, type Size } from './guidePlace'
 import { guideLines } from './guideText'
 import { GUIDES, type GuideId } from './guides'
 import { attachElementTip, type TipLayer } from './tooltip'
@@ -9,6 +9,8 @@ import { attachElementTip, type TipLayer } from './tooltip'
 /* The guide panel (LB-124 guides): the guide's title, a picture frame that shows the window's real screenshot at its own size with one part outlined, one or two lines of words, and arrows and dots to step. Arrow keys, Home and End step while focus is inside; the dots and arrows are buttons. It draws only when it opens or steps. */
 
 export const FRAME_MAX: Size = { w: 300, h: 196 }
+/* The most a frame grows to hold a guide's largest highlight; the panel widens with it. */
+export const FRAME_CAP: Size = { w: 600, h: 340 }
 
 export interface GuidePanelHandlers {
   close(): void
@@ -157,7 +159,7 @@ export class GuidePanel {
       return
     }
     this.frame.hidden = false
-    const frame = frameSizeOf(this.largest(m), FRAME_MAX)
+    const frame = this.frameOf(m)
     const mark: Rect | null = shot.mark === null ? null : { x: shot.mark[0], y: shot.mark[1], w: shot.mark[2], h: shot.mark[3] }
     const view = frameView(size, frame, mark)
     const base = guideBase()
@@ -167,32 +169,34 @@ export class GuidePanel {
       this.img.src = src
       this.img.srcset = `${src} 1x, ${base}${shot.img}@2x.png 2x`
     }
-    this.frame.style.setProperty('--fw', `${frame.w}px`)
-    this.frame.style.setProperty('--fh', `${frame.h}px`)
+    this.root.style.setProperty('--fw', `${frame.w}px`)
+    this.root.style.setProperty('--fh', `${frame.h}px`)
     this.shot.style.setProperty('--iw', `${size.w}px`)
     this.shot.style.setProperty('--ih', `${size.h}px`)
     this.shot.style.setProperty('--vx', `${-view.x}px`)
     this.shot.style.setProperty('--vy', `${-view.y}px`)
-    this.mark.hidden = mark === null
-    if (mark !== null) {
-      this.mark.style.left = `${mark.x}px`
-      this.mark.style.top = `${mark.y}px`
-      this.mark.style.width = `${mark.w}px`
-      this.mark.style.height = `${mark.h}px`
+    const shown = mark === null ? null : clampMark(mark, view)
+    this.mark.hidden = shown === null
+    if (shown !== null) {
+      this.mark.style.left = `${shown.x}px`
+      this.mark.style.top = `${shown.y}px`
+      this.mark.style.width = `${shown.w}px`
+      this.mark.style.height = `${shown.h}px`
     }
   }
 
-  private largest(m: GuideManifest): Size {
-    let w = 0
-    let h = 0
+  private frameOf(m: GuideManifest): Size {
+    const images: Size[] = []
+    const marks: (Rect | null)[] = []
     for (const step of GUIDES[this.id].steps) {
-      const size = m.images[m.steps[step.key]?.img ?? '']
-      if (size !== undefined) {
-        w = Math.max(w, size.w)
-        h = Math.max(h, size.h)
+      const shot = m.steps[step.key]
+      const size = m.images[shot?.img ?? '']
+      if (shot !== undefined && size !== undefined) {
+        images.push(size)
+        marks.push(shot.mark === null ? null : { x: shot.mark[0], y: shot.mark[1], w: shot.mark[2], h: shot.mark[3] })
       }
     }
-    return { w, h }
+    return frameSizeFor(images, marks, FRAME_MAX, FRAME_CAP)
   }
 
   private navButton(text: string, label: string, delta: number): HTMLButtonElement {

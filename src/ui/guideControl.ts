@@ -16,6 +16,8 @@ const HOSTS = [...new Set(Object.values(GUIDES).map((g) => g.host))].join(', ')
 const OTHERS = `${HOSTS}, .breadcrumb`
 /* Room kept round a part scrolled into view, so its outline (2 px out, 2 px wide) is not clipped. */
 const REVEAL_PX = 6
+const LOOK_BACK = '.look-back'
+const WATCH_STRIP = '.watch-strip'
 
 function rectOf(node: Element): Rect {
   const b = node.getBoundingClientRect()
@@ -123,7 +125,7 @@ export class GuideControl {
     return this.openId
   }
 
-  /* The / key: the guide of the focused or hovered window; false when there is none (the caller opens Help, the index). */
+  /* The / key: the guide of the focused or hovered window (the Past guide for the look-back window, and for the watch strip under it while it is open), else the Past guide while the look-back window is open; false when there is none (the caller opens Help, the index). */
   fromKey(): boolean {
     const focused = document.activeElement instanceof HTMLElement && this.ui.contains(document.activeElement) ? document.activeElement : null
     if (this.panel !== null && this.openId !== null && focused !== null && this.panel.root.contains(focused)) {
@@ -132,6 +134,9 @@ export class GuideControl {
     }
     const hovered = [...document.querySelectorAll<HTMLElement>(':hover')].pop() ?? null
     for (const from of [focused, hovered]) {
+      if (from?.closest(LOOK_BACK) != null || (from?.closest(WATCH_STRIP) != null && firstShown(this.ui, LOOK_BACK) !== null)) {
+        return this.openPast()
+      }
       const host = from?.closest<HTMLElement>(HOSTS) ?? null
       const button = host === null ? null : firstShown(host, '.guide-btn')
       if (button !== null && isGuideId(button.dataset.guide)) {
@@ -139,7 +144,17 @@ export class GuideControl {
         return true
       }
     }
-    return false
+    return firstShown(this.ui, LOOK_BACK) !== null && this.openPast()
+  }
+
+  /* The look-back window floats outside the watch strip and has no [?] of its own: the strip's Past guide is its guide. */
+  private openPast(): boolean {
+    if (this.openId === 'past') {
+      this.close()
+    } else {
+      this.open('past', firstShown(this.ui, '.guide-btn[data-guide="past"]'))
+    }
+    return true
   }
 
   close(returnFocus = true): void {

@@ -7,7 +7,7 @@ import type { WorldPaintSource } from '../render/worldGlobe'
 import { cityName } from '../systems/world/names'
 import type { WorldMap } from '../render/worldMap'
 import { countryNameOf } from '../render/worldMap'
-import { pastCounts, pastWorldMap } from '../render/worldPast'
+import { pastCounts, pastFacing, pastSpin, pastWorldMap, type PastFacing } from '../render/worldPast'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import type { PlanetLook } from '../surface/look'
 import { iconUrl } from '../ui/civIcons'
@@ -56,7 +56,6 @@ const ASK_EVERY_MS = 5000
 const STALE_OK_MS = 500
 const WAIT_MS = 2000
 const ROOM_PX = 20
-const SPIN_S = 24
 const LOOK_LIGHT = { x: -0.45, y: -0.3 }
 const SNAP_WORD: Readonly<Record<number, string>> = { [SNAP.key]: 'A look', [SNAP.fall]: 'The Fall', [SNAP.end]: 'The end' }
 
@@ -138,7 +137,7 @@ export class WorldStrip {
   private snaps: readonly Snapshot[] = []
   private shown = -1
   private want: { pick(snaps: readonly Snapshot[]): number; anchor: HTMLElement; from: WorldSnapshots | null; until: number } | null = null
-  private past: { snap: Snapshot; source: WorldPaintSource; planet: HomePlanet } | null = null
+  private past: { snap: Snapshot; source: WorldPaintSource; planet: HomePlanet; face: PastFacing } | null = null
 
   constructor(private readonly d: WorldStripDeps) {
     this.panel = new LookBackPanel(d.parent, d.strip, d.tips, {
@@ -264,7 +263,7 @@ export class WorldStrip {
     this.shown = index
     const past = unpack(snap)
     const map = pastWorldMap(past, home.map)
-    this.past = { snap, planet, source: { map, view: 'countries', flash: false, key: map.version } }
+    this.past = { snap, planet, source: { map, view: 'countries', flash: false, key: map.version }, face: pastFacing(map) }
     const e = this.epoch
     const next = this.snaps[index + 1]?.year ?? home.row.year
     const counts = pastCounts(past)
@@ -306,7 +305,7 @@ export class WorldStrip {
       const p = past.planet
       this.panel.portrait.show(p.spec, p.cls, p.starSeed, p.index, p.tempK, p.look)
       this.panel.portrait.setWorld(past.source)
-      this.panel.portrait.spin = ((at / 1000 / SPIN_S) % 1) * 2 * Math.PI
+      this.panel.portrait.spin = pastSpin(past.face, at)
       this.panel.portrait.frame(0, LOOK_LIGHT, at)
     }
   }

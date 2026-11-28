@@ -1,10 +1,11 @@
 import { artBox, SPRITE_ART } from './artUnit'
 import { cardIconUrl, type CardIcon } from './cardIcons'
 import { element, setText } from './dom'
+import { guideShown, inGuide } from './guideZone'
 import { PlanetPortrait } from './portrait'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
-/* Look back (LB-124 W4b, design 6.2 and 7): a small window over the watch strip that shows the home world as one of its snapshots holds it, its real borders, towns and ruins on a turning globe, never touching the sim or the camera. Its head is pictures: the era's glyph, the years it covers, then its countries, cities and ruins; under the globe one chip per snapshot (an era's glyph, a dot for a keyframe) to step through them (also with the arrow keys). Esc, a click elsewhere or the cross closes it. */
+/* Look back (LB-124 W4b, design 6.2 and 7): a small window over the watch strip that shows the home world as one of its snapshots holds it, its real borders, towns and ruins on a globe turned to face them, never touching the sim or the camera. Its head is pictures: the era's glyph, the years it covers, then its countries, cities and ruins; under the globe one chip per snapshot (an era's glyph, a dot for a keyframe) to step through them (also with the arrow keys). Esc, a click elsewhere or the cross closes it; a guide open over it takes Esc first (and the arrows while focus is in it), and a click in a guide or on a [?] is not elsewhere. */
 export interface LookBackChip {
   key: string
   icon: string
@@ -185,7 +186,7 @@ export class LookBackPanel {
   }
 
   private readonly onKey = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+    if ((event.key !== 'Escape' && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') || (guideShown() && (event.key === 'Escape' || inGuide(document.activeElement)))) {
       return
     }
     event.preventDefault()
@@ -199,7 +200,7 @@ export class LookBackPanel {
 
   private readonly onPointer = (event: PointerEvent): void => {
     const target = event.target as Node | null
-    if (target !== null && (this.root.contains(target) || (target instanceof Element && target.closest('.watch-seg, .watch-world-icon') !== null))) {
+    if (inGuide(target) || (target !== null && (this.root.contains(target) || (target instanceof Element && target.closest('.watch-seg, .watch-world-icon') !== null)))) {
       return
     }
     this.close()

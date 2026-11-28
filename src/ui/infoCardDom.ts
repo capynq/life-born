@@ -1,5 +1,6 @@
 import { StarPortrait } from './starPortrait'
 import { SMBH } from '../config'
+import { wholeAfter } from './artUnit'
 import { glyphSvg, PENCIL } from './cardGlyphs'
 import { HISTORY_ROWS } from './describe'
 import { CLOSE_TIP } from './actions'
@@ -139,6 +140,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   const pencil = element('span', 'name-pencil')
   pencil.innerHTML = glyphSvg(PENCIL)
   dom.nameButton.append(dom.nameText, pencil)
+  wholeAfter(dom.nameText, pencil)
   dom.nameButton.addEventListener('click', () => {
     beginRename()
   })

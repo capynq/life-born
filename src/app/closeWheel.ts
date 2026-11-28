@@ -69,14 +69,14 @@ export class CloseWheel {
     return selection.id === null ? null : { starId: selection.id, planetIndex: null, moonIndex: null }
   }
 
-  /* A selected star or other body not followed takes the follow on the first wheel tick, in or out, when it is on screen inside the box a fresh follow blends to (past it the follow would fly), as a planet does: the camera then carries it as time runs, so it stays where it is on screen instead of sliding away between ticks while the zoom grows its motion (LB-130). A different body under the pointer keeps a wheel-in. */
+  /* A selected star or other body not followed takes the follow on the first wheel tick, in or out, when it is on screen inside the box a fresh follow blends to (past it the follow would fly), as a planet does: the camera then carries it as time runs, so it stays where it is on screen instead of sliding away between ticks while the zoom grows its motion (LB-130). Below the system zoom a neighbour under the pointer does not keep the wheel (in a crowded core one nearly always is); from the system zoom on, a wheel-in over a different body is deliberate and goes to it. */
   private takesSelfFollow(factor: number, pointed: CloseBody | null): boolean {
     const self = this.selectedSelf()
     if (self === null || this.d.selection.following || this.d.close.held !== null) {
       return false
     }
-    const onIt = pointed !== null && sameBody(pointed, self)
-    if ((factor > 1 && pointed !== null && !onIt) || !this.screenOf(self, this.shift)) {
+    const other = pointed !== null && !sameBody(pointed, self)
+    if ((factor > 1 && other && this.d.camera.zoom >= Z0 * (1 - 1e-9)) || !this.screenOf(self, this.shift)) {
       return false
     }
     return inFollowBox(this.d.camera, this.shift.x, this.shift.y)

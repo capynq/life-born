@@ -4336,7 +4336,7 @@
   z-index: var(--z-popover);
   left: 0;
   top: 0;
-  width: var(--s328);
+  width: round(calc(var(--s328) + max(0px, var(--fw, 300px) - 300px) * var(--ui-scale)), var(--q));
   max-width: calc(100vw - 16px);
   box-sizing: border-box;
   display: flex;
@@ -4370,6 +4370,7 @@
   overflow: hidden;
   align-self: center;
   width: calc(var(--fw) * var(--ui-scale));
+  max-width: 100%;
   height: calc(var(--fh) * var(--ui-scale));
   border: var(--line-frame) solid var(--border);
   background: #05060b;
