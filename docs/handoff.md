@@ -15,7 +15,7 @@ What a player has today, all on `main`:
 - **The clock:** 28 stops from 3 months a second to 180 million years a second in four bands; it holds itself at a civilisation's pace while you look at one in its fast ages.
 - **A HUD of pictures:** one card with tabs, a roster rail, watch mode, `[?]` guides with screenshots for every window, one pixel unit across the interface.
 
-Milestone 1's scope, state and exit check are in `docs/milestone-1-playable.md`. Its state is in section 6.
+Milestone 1's scope, state and exit check are in `docs/milestone-1-playable.md`. It was reached on 2026-11-28; what waits on the owner is in section 6.
 
 ## 2. The owner, and what they have decided
 
@@ -65,7 +65,7 @@ The owner's global instructions make the main session an **orchestrator**: it re
 - World sim cost: at most 1.6% slower in any 10-minute window (seed 2), with up to 18,104 world ticks a window.
 - Countries paint on the largest close-up globe: about 0.4 ms a redraw, 1.9 ms worst.
 - Play-check, seed 2, headless: 0 page errors to 74 game-minutes; 3,961 bodies and 8 civilisations at 60 game-minutes, 22 at 74; the sim holds 28 to 30 steps a second at the default clock; frame median 16.7 ms.
-- The full suite is 3,390 tests.
+- The full suite is 3,402 tests.
 - A universe file at 120 game-minutes: about 1.4 MB gzipped (0.9 MB before the world sim).
 - On seeds 1 to 3 a live home world's land-and-sea mask never drifts without the player; 31% of home worlds have exactly one country; about 22% of ended civilisations sit on a planet that later changed class.
 
@@ -94,12 +94,12 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 6. What is open
 
-**Milestone 1 is not closed yet** (2026-11-28). The play-check (LB-130) found no blocker and no page error, and its four major findings were fixed in 176d5d3. A browser smoke of the merged tree then found three defects to fix before the pause: look-back faces lost their countries (a regression from 176d5d3's Countries paint), the wheel fix fails at the top clock stop, and the Settings guide cannot be stepped with the mouse. If you read this line, check LB-130's last note and `git log` for the second fix round; when it has landed, the milestone is reached and development pauses while the owner plays. The remaining leftovers are LB-131.
+**Milestone 1 is reached** (e1fabe6, 2026-11-28). The play-check (LB-130) found no blocker and no page error; its findings were fixed in two rounds (176d5d3, then e1fabe6 after a browser smoke of the first round found a look-back regression). The second round was checked in its builder's browser, not by another independent smoke. Leftovers are LB-131. Development is paused while the owner plays.
 
 **Waiting on the owner**
 
 - Their eye on everything in review: camera (LB-122, LB-126), black hole disc (LB-123), gradual planet change (LB-125), the pixel unit (LB-127), the clock (LB-128), powers (LB-8), the world views (LB-124), the play-check fixes (LB-130).
-- Three picks made without them, easy to flip: wheeling on a selected star now follows it and zooms about it, not toward the pointer; the Countries view hides life blooms and the civilisation tint (it is a political map); rail status tags are pictures with the words in the tooltip.
+- Picks made without them, easy to flip: one country colour changed from sand to lavender (it read as desert); the look-back globe faces the past countries and sways instead of spinning; wheeling on a selected star now follows it and zooms about it, not toward the pointer; the Countries view hides life blooms and the civilisation tint (it is a political map); rail status tags are pictures with the words in the tooltip.
 - A reading to confirm: after the automatic slow-down for a comet impact the game never speeds the clock back up (section "next feature").
 
 **Known gaps, filed on their tasks, deliberately after the pause**
