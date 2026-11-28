@@ -94,7 +94,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 6. What is open
 
-**Milestone 1 is reached** (e1fabe6, 2026-11-28). The play-check (LB-130) found no blocker and no page error; its findings were fixed in two rounds (176d5d3, then e1fabe6 after a browser smoke of the first round found a look-back regression). The second round was checked in its builder's browser, not by another independent smoke. Leftovers are LB-131. Development is paused while the owner plays.
+**Milestone 1 is reached** (e1fabe6, 2026-11-28). The play-check (LB-130) found no blocker and no page error; its findings were fixed in two rounds (176d5d3, then e1fabe6 after a browser smoke of the first round found look-back faces with no countries: the look-back globe used to spin, so a face often showed the empty side). An independent re-check confirmed the second round's wheel and look-back fixes; its guide-click, Esc-order and popover fixes rest on the builder's own browser check. Leftovers are LB-131. Development is paused while the owner plays.
 
 **Waiting on the owner**
 
@@ -104,7 +104,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 **Known gaps, filed on their tasks, deliberately after the pause**
 
-- A world's land does not follow a class change (the player's climate nudge or strike, or the planet's ageing after its civilisation ended): the country paint is partial there. A sim job with a rules bump.
+- A world's land does not follow a class change (the player's climate nudge or strike, or the planet's ageing after its civilisation ended): a country there is painted solid over the changed surface (water or ice), so it reads, but the land under it is today's. A sim job with a rules bump.
 - The world log records no spaceports, wonders or impacts, and snapshots keep no war pairs or land key, so the strip has no icons for those and a past map is drawn on today's land.
 - Save size (compaction), the city view inside the zoom, the energy ladder and megastructures (W5), tier 2 and 3 powers, galaxy panels, sound, phones.
 - Half-pixel leftovers at device ratio 1.5 (LB-127).

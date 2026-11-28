@@ -45,7 +45,7 @@ The milestone is reached when all of these hold on one commit:
 
 Then development pauses and the owner plays.
 
-**Reached on 2026-11-28 at e1fabe6**, except item 7, which is the owner's. A browser smoke of the first fix round found three more defects (look-back faces without countries, the wheel in a crowd and at the top clock, the Settings guide under the mouse); a second round fixed them. Full suite 3,402 pass and build green on e1fabe6; `LONG_GOLDEN` passed on 6a26e96 and nothing in the sim changed since. The second round was verified in its builder's browser only.
+**Reached on 2026-11-28 at e1fabe6**, except item 7, which is the owner's. A browser smoke of the first fix round found three more defects (look-back faces without countries, the wheel in a crowd and at the top clock, the Settings guide under the mouse); a second round fixed them. Full suite 3,402 pass and build green on e1fabe6; `LONG_GOLDEN` passes on 8649d10. An independent browser re-check on 8649d10 confirmed the wheel (follow on the first notch at the top and default clocks, sparse and crowded, both sizes) and the look-back on three more civilisations; it filed two leftovers on LB-131 (countries near a pole show as a sliver in the look-back; a star near a screen edge at the top clock can miss the follow). The other second-round fixes (guide clicks, Esc order, pencil, popovers) rest on their builder's browser check.
 
 ## Out: after the pause
 
@@ -55,7 +55,7 @@ These are wanted but not needed to play, or are too large for this milestone.
 - **Save size.** A universe file at 120 game-minutes is about 1.4 MB gzipped after the world sim (was 0.9 MB). Compaction is a sim job with a rules bump.
 - **The Closer city view inside the seamless zoom** (it exists in `world-lab.html` only).
 - **The energy ladder and megastructures** (world sim W5).
-- **A world's land following a class change** from the player's hand, a strike or the planet's ageing after the civilisation ended (a sim job with a rules bump). Until then the country paint is partial on such a world.
+- **A world's land following a class change** from the player's hand, a strike or the planet's ageing after the civilisation ended (a sim job with a rules bump). Until then a country on such a world is painted solid over the changed surface.
 - **Impacts, ruins reused by a later civilisation, a civilisation returning to its lost birth world** on the world model, beyond what item 2 needs.
 - **Pictures at odd pixel units** (device ratio 1.5, and two UI scale combinations): small icons sit half a device pixel off vertically.
 - **Tier 2 and 3 powers** (LB-10), the hand on moons, giants and rogues (LB-8 P2d), marks and the `hand` hint.
