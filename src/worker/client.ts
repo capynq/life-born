@@ -41,6 +41,12 @@ function createWorkerTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
       onMessage(event.data)
     }
+    worker.onerror = (event: ErrorEvent) => {
+      onMessage({ type: 'fault', where: 'sim', message: event.message || 'the simulation worker failed', stack: '' })
+    }
+    worker.onmessageerror = () => {
+      onMessage({ type: 'fault', where: 'sim', message: 'the simulation worker sent a message the page could not read', stack: '' })
+    }
     worker.postMessage(init, [])
     return {
       send(message, transfer) {
@@ -71,6 +77,9 @@ function createInlineTransport(init: Extract<ToWorker, { type: 'init' }>): Trans
       },
       (save) => {
         onMessage({ type: 'saved', save })
+      },
+      (info) => {
+        onMessage({ type: 'fault', where: 'sim', ...info })
       },
     )
     return {
@@ -113,6 +122,8 @@ export class SimClient {
   onMigrated: ((report: MigrationReport) => void) | null = null
   /* The worker's answer to handPreview (LB-8): the page's HandControl drops a reply whose seq it no longer waits for. */
   onHandPreview: ((preview: HandPreview) => void) | null = null
+  /* A fault in the simulation: its loop has stopped, and the universe resumes from its last autosave on reload. */
+  onFault: ((fault: { where: 'sim'; message: string; stack: string }) => void) | null = null
   /* The world tables as last sent (LB-124 W3): rows, the watched world's detail and a look-back's snapshots. */
   readonly worlds = new WorldTablesStore()
 
@@ -200,6 +211,9 @@ export class SimClient {
         return
       case 'handPreview':
         this.onHandPreview?.(message.preview)
+        return
+      case 'fault':
+        this.onFault?.({ where: message.where, message: message.message, stack: message.stack })
         return
     }
   }

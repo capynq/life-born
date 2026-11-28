@@ -1,3 +1,5 @@
+import { describeFault, type Fault } from '../worker/fault'
+import { reportFault } from './faults'
 import { TickContext } from './tickContext'
 import { CameraPhase, type CameraPhaseDeps } from './phases/cameraPhase'
 import { CardPhase, type CardPhaseDeps } from './phases/cardPhase'
@@ -31,9 +33,11 @@ export class FrameLoop {
   private readonly draw: DrawPhase
   private readonly hud: HudPhase
   private readonly director: DirectorPhase
+  private readonly report: (fault: Fault) => void
 
-  constructor(deps: FramePorts) {
+  constructor(deps: FramePorts, report: (fault: Fault) => void = reportFault) {
     this.now = deps.now
+    this.report = report
     this.events = new EventsPhase(deps)
     this.galaxy = new GalaxyPhase(deps)
     this.view = new ViewPhase(deps)
@@ -60,6 +64,16 @@ export class FrameLoop {
   }
 
   private readonly step = (): void => {
+    try {
+      this.tick()
+    } catch (error) {
+      this.report({ where: 'page', ...describeFault(error) })
+    } finally {
+      requestAnimationFrame(this.step)
+    }
+  }
+
+  private tick(): void {
     const c = this.ctx
     this.beginFrame(c)
     this.events.pollBang(c)
@@ -93,7 +107,6 @@ export class FrameLoop {
     this.hud.update(c)
     this.hud.after(c)
     this.director.step(c)
-    requestAnimationFrame(this.step)
   }
 
   private beginFrame(c: TickContext): void {

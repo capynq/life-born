@@ -6,6 +6,8 @@ Written against commit 3c0d51b, after the shared loop state (`LoopState`, `LoopD
 
 The frame loop is `FrameLoop.step` in `src/app/loop.ts`. The browser calls it once per requestAnimationFrame tick. Each tick reads the latest sim frame that the worker posted, updates selection and the camera, works out what is on screen, draws it and updates the HUD.
 
+The phases run in `FrameLoop.tick`, inside a try/catch: a throw ends that tick where it is thrown, is reported once per distinct message (`src/app/faults.ts`: the console and a panel), and the next tick is armed in `finally`, so one bad tick never stops the loop. A throw in the worker's pump (`src/worker/tickLoop.ts`) stops the sim and posts a `fault` message, which the page shows the same way.
+
 The order matters for three reasons:
 
 - Some steps read values that an earlier step wrote in the same tick. For example, the camera pose is read before the camera moves, and the selection index is read after the camera may have re-selected a body. If you reorder these, the frame still runs, but the picture or the card is one step off.

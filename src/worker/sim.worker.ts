@@ -49,6 +49,9 @@ function start(init: Extract<ToWorker, { type: 'init' }>): void {
     (save) => {
       post({ type: 'saved', save })
     },
+    (info) => {
+      post({ type: 'fault', where: 'sim', ...info })
+    },
   )
 }
 

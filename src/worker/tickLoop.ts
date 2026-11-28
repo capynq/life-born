@@ -1,4 +1,6 @@
 import type { WorkerSave } from './protocol'
+import type { FaultInfo } from './fault'
+import { describeFault } from './fault'
 import type { SimHost, TickResult } from './simHost'
 
 const FRAME_HZ = 60
@@ -14,7 +16,7 @@ function frameIntervalMs(speed: number): number {
   return 1000 / (speed > FAST_FRAME_ABOVE ? FAST_FRAME_HZ : FRAME_HZ)
 }
 
-export function startTickLoop(host: SimHost, emit: (result: TickResult) => void, emitSave?: (save: WorkerSave) => void): TickLoop {
+export function startTickLoop(host: SimHost, emit: (result: TickResult) => void, emitSave?: (save: WorkerSave) => void, fault?: (info: FaultInfo) => void): TickLoop {
   const channel = typeof MessageChannel === 'undefined' ? null : new MessageChannel()
   let timer: ReturnType<typeof setTimeout> | null = null
   let stopped = false
@@ -31,11 +33,7 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void,
 
   host.anchor(last)
 
-  const pump = (): void => {
-    timer = null
-    if (stopped) {
-      return
-    }
+  const runSlice = (): void => {
     const now = performance.now()
     const realMs = now - last
     last = now
@@ -55,6 +53,19 @@ export function startTickLoop(host: SimHost, emit: (result: TickResult) => void,
     }
     const untilFrame = nextFrameAt - performance.now()
     timer = setTimeout(pump, Math.max(0, Math.min(untilFrame, host.msUntilNextStep())))
+  }
+
+  const pump = (): void => {
+    timer = null
+    if (stopped) {
+      return
+    }
+    try {
+      runSlice()
+    } catch (error) {
+      stopped = true
+      fault?.(describeFault(error))
+    }
   }
 
   if (channel !== null) {

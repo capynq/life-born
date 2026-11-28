@@ -150,6 +150,7 @@ export type FromWorker =
   | { type: 'saved'; save: WorkerSave }
   | { type: 'resumeFailed'; reason: string }
   | { type: 'handPreview'; preview: HandPreview }
+  | { type: 'fault'; where: 'sim'; message: string; stack: string }
 
 export function frameTransferables(frame: FrameData): ArrayBuffer[] {
   const views: ArrayBufferView[] = [

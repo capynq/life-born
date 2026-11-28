@@ -2026,7 +2026,8 @@
   opacity: 0.7;
 }
 
-.welcome.replace-universe {
+.welcome.replace-universe,
+.welcome.fault-notice {
   z-index: var(--z-tip);
 }
 
