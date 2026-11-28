@@ -373,8 +373,7 @@
   right: var(--dock-r);
   margin-inline: auto;
   width: fit-content;
-  width: calc-size(fit-content, round(up, size, var(--q)));
-  max-width: calc(100% - var(--dock-l) - var(--dock-r));
+  max-width: calc(100% - max(var(--dock-l), var(--gutter)) - max(var(--dock-r), var(--gutter)));
   box-sizing: border-box;
   bottom: var(--gutter);
   display: flex;
@@ -387,6 +386,12 @@
   border: var(--line-frame) solid var(--border);
   box-shadow: 0 0 0 var(--line-frame) var(--shade), inset 0 0 0 var(--line-frame) #141a2e;
   white-space: nowrap;
+}
+
+@supports (width: calc-size(fit-content, size)) {
+  .controls {
+    width: calc-size(fit-content, round(up, size, var(--q)));
+  }
 }
 
 .controls .speed {
@@ -1643,7 +1648,7 @@
   box-sizing: border-box;
   flex: 0 1 auto;
   width: var(--s224);
-  min-width: var(--s128);
+  min-width: var(--s112);
   height: var(--tap);
   container: clock / inline-size;
   font-size: var(--fs-xs);

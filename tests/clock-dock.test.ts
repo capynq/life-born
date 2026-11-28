@@ -180,7 +180,7 @@ describe('the clock sizes in the style sheet', () => {
   test('the dock never sits under an open card: beside it while it fits there, the track shrinking first down to a floor, else across the bottom with the card stopping above it', () => {
     const track = rulesFor(/^\s*\.speed-track\s*$/)[0]
     expect(track).toContain('flex: 0 1 auto')
-    expect(track).toContain('min-width: var(--s128)')
+    expect(track).toContain('min-width: var(--s112)')
     expect(track).toContain('container: clock / inline-size')
     const beside = rulesFor(/^\s*#ui:has\(> \.card\) \.controls\s*$/)
     expect(beside.length).toBe(1)
@@ -188,7 +188,7 @@ describe('the clock sizes in the style sheet', () => {
     const card = rulesFor(/^\s*#ui:has\(> \.controls\) > \.card\s*$/)
     expect(card.length).toBe(1)
     expect(card[0]).toContain('clamp(0px, -1 * var(--dock-beside), var(--dock) - var(--gutter))')
-    expect(rulesFor(/^\s*\.controls\s*$/)[0]).toContain('max-width: calc(100% - var(--dock-l) - var(--dock-r))')
+    expect(rulesFor(/^\s*\.controls\s*$/)[0]).toContain('max-width: calc(100% - max(var(--dock-l), var(--gutter)) - max(var(--dock-r), var(--gutter)))')
   })
 
   test('no state rule of the readout, the track or the mark sets a size, a padding, a font or display', () => {
