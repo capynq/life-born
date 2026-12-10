@@ -2,12 +2,12 @@
 id: LB-132
 title: A world's land follows a class change, and the world lives on after its civilisation: death and rebirth fully simulated
 kind: task
-status: backlog
+status: doing
 priority: P1
 size: M
 area: [sim, civs]
 depends: []
-owner:
+owner: claude
 created: 2026-11-28
 done:
 ---
@@ -32,3 +32,4 @@ Owner, 2026-11-28: "Should be first after pause. Life should be well fully simul
 
 ## Notes
 - 2026-11-28 Filed from the owner's answer. Integrator's reading of "even after it dies and reborn" is in docs/decisions.md; confirm it in the design note.
+- 2026-12-11 Claimed. Design note for the owner: `docs/design/2026-12-11-worlds-that-live-on.md` (three questions at its top; nothing is built until they are answered). Checked in the code: the land key is captured once at the founding and never rewritten; region shapes depend on the seed only, so regions survive a rebuild; a record is keyed by its civilisation and a returning people does not reopen it; nothing lowers life when a civilisation ends, so a second people needs a lethal setback first. Slices: A land follows the key (worlds pins and RULES_VERSION 15), B places with ruins that wear and are reused, C minds fall back (life and civ pins; measured before it is built). A held prototype of slice A and a seeds 1 to 3 measurement (key changes, endings by cause, second foundings) are running; their results go here.
