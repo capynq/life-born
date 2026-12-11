@@ -1,7 +1,7 @@
 import type { Region } from '../../engine/region'
 import type { CivScript, CivSink, CivWorld } from '../../systems/civ'
 import { CIV } from '../../systems/civ/config'
-import { KeyHeap } from '../../systems/civ/heap'
+import { KeyHeap, widenHeap } from '../../systems/civ/heap'
 import { LightTable } from '../../systems/civ/lights'
 import { hide, linkNeighbours } from './graph'
 import { CIVS_ID, type CivState } from './types'
@@ -55,6 +55,9 @@ function hydrate(region: Region, state: CivState): Live {
     if (!(w.heap instanceof KeyHeap)) {
       Object.setPrototypeOf(w.heap, KeyHeap.prototype)
     }
+    if (w.heap.stride === undefined) {
+      widenHeap(w.heap)
+    }
     if (!(w.lights instanceof LightTable)) {
       Object.setPrototypeOf(w.lights, LightTable.prototype)
     }
@@ -64,6 +67,9 @@ function hydrate(region: Region, state: CivState): Live {
         civ.ring ??= 0
         civ.ringAt ??= w.civYear
       }
+    }
+    if (w.lights.flow === undefined) {
+      Object.assign(w.lights, { flow: new Float64Array(w.lights.links.length) })
     }
     if (w.graph.nStart === undefined) {
       state.linked ??= listedOf(state, w.graph.n)
@@ -127,6 +133,7 @@ function grownTable(t: LightTable, cap: number): LightTable {
   out.seqKey.set(t.seqKey)
   out.flags.set(t.flags)
   out.links.set(t.links.subarray(0, t.links.length))
+  out.flow.set(t.flow)
   out.swarm.set(t.swarm)
   out.swarmAt.set(t.swarmAt)
   out.count = t.count

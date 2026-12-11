@@ -15,6 +15,7 @@ import { createWorld } from '../src/systems/civ/world'
 import { escapeStep } from '../src/ui/actions'
 import type { FrameData } from '../src/worker/protocol'
 import { foundingPlan, galaxyGraph, queuePlan, STEPS_PER_MIN } from './helpers/civGraph'
+import { lightTable } from './helpers/civLights'
 
 const SEED = 2
 
@@ -55,7 +56,7 @@ function frameOf(rows: number[][], worldYear: number, lights: number[][] = []): 
     civRows: Float64Array.from(rows.flat()),
     civEpitaphs: new Float64Array(0),
     civAsks: new Float64Array(0),
-    civLights: Float64Array.from(lights.flat()),
+    civLights: lightTable(lights),
     civShips: new Float64Array(0),
   } as unknown as FrameData
 }

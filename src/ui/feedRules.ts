@@ -110,6 +110,7 @@ export const LOGGED_BY_FEED: ReadonlySet<MessageKey> = new Set<MessageKey>([
   'firstKilonova',
   'firstStarfarers',
   'firstContact',
+  'firstMegastructure',
   'galaxyUnited',
   'firstCivLost',
   'civAsk',

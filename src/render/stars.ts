@@ -3,6 +3,8 @@ import type { Framebuffer } from './framebuffer'
 import { bayer } from './dither'
 import { C, RAMP } from './palette'
 import { emitDisc, line, rampCircle } from './raster'
+import { SWARM_FLUX_CUT } from './swarmStar.constants'
+import { swarmCore } from './swarmStars'
 
 const TONE_MASSES = [1, 3, 12, 40, 150]
 const TONE_VALUES = [0, 0.3, 0.55, 0.8, 1]
@@ -140,11 +142,13 @@ export function drawStar(
   grow = 1,
   haloDim = dim,
   lift = 0,
+  swarm = 0,
 ): void {
   const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
   const tone = starTone(mass)
-  const colour = snappedStarIndex(tone + Math.max(0, FAR_TONE_FLOOR - tone) * lift)
+  const colour = swarm > 0 ? swarmCore(tone, swarm) : snappedStarIndex(tone + Math.max(0, FAR_TONE_FLOOR - tone) * lift)
+  const flux = swarm > 0 ? 1 - SWARM_FLUX_CUT * Math.min(1, swarm) : 1
   drawStarCore(fb, sx, sy, core * grow, colour, dim)
   emitDisc(
     fb,
@@ -152,9 +156,9 @@ export function drawStar(
     sy,
     HALO_BASE + HALO_PER_PIXEL * core,
     colour,
-    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * haloDim * (1 + TWINKLE_HALO_GAIN * wave),
+    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * haloDim * flux * (1 + TWINKLE_HALO_GAIN * wave),
   )
-  if (core >= TWINKLE_CROSS_MIN_CORE && dim >= 1) {
+  if (core >= TWINKLE_CROSS_MIN_CORE && dim >= 1 && swarm === 0) {
     const arm = Math.round((1 + core) * smoothstep(TWINKLE_CROSS_START, 1, wave))
     if (arm > 0) {
       drawTwinkle(fb, sx, sy, arm)
@@ -181,12 +185,15 @@ export function drawGiant(
   id: number,
   dim = 1,
   grow = 1,
+  swarm = 0,
 ): void {
   const pulse = giantPulse(realTime, id)
   const core = giantCorePx(radiusPx, pulse)
-  drawStarCore(fb, sx, sy, core * grow, snappedStarIndex(GIANT_TONE), dim)
+  const colour = swarm > 0 ? swarmCore(GIANT_TONE, swarm) : snappedStarIndex(GIANT_TONE)
+  const flux = swarm > 0 ? 1 - SWARM_FLUX_CUT * Math.min(1, swarm) : 1
+  drawStarCore(fb, sx, sy, core * grow, colour, dim)
   const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))
-  emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse * dim)
+  emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, swarm > 0 ? colour : C.starOrange, GIANT_HALO_STRENGTH * swell * pulse * dim * flux)
 }
 
 export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number): void {

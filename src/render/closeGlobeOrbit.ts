@@ -18,7 +18,7 @@ export function stationPass(fb: Framebuffer, orbits: readonly OrbitSprite[], cx:
   if (R >= CROSS_FROM_R) {
     let hit = crossed.get(orbits)
     if (hit === undefined) {
-      hit = orbits.map((sprite) => ({ ...sprite, glyph: 'cross' as const }))
+      hit = orbits.map((sprite) => (sprite.glyph === 'arc' ? sprite : { ...sprite, glyph: 'cross' as const }))
       crossed.set(orbits, hit)
     }
     sprites = hit

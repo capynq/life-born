@@ -4,19 +4,20 @@ import { rampFor } from '../render/closeStar'
 import { whiteDwarfTempK } from '../render/closeRemnant'
 import { discTone } from '../render/closeHoleShade'
 import { holeFeedBucket, renderHolePortrait } from '../render/holePortrait'
-import { C, PALETTE_RGB } from '../render/palette'
+import { C } from '../render/palette'
 import { colourSuns } from '../systems/star'
 import { starTempK } from '../systems/spin'
 import { artCanvas, PORTRAIT_ART } from './artUnit'
 import { renderCometPortrait } from './cometPortrait'
 import type { CometLook } from '../render/cometBody'
+import { paintSwarmed, swarmKey } from './swarmPortrait'
+import { bayer, paletteRgb, put, rampColour, speckle } from './portraitPaint'
 
 export const STAR_PORTRAIT_ART = 48
 /* The info card's portrait (LB-127): the same look at more art pixels, every length scaled from the 48-pixel frame. */
 export const CARD_STAR_ART = PORTRAIT_ART
 const GRANULE = 4
 const GRANULE_DEPTH = 0.16
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
 const DIM = 0.3
 const SURFACE_LEVEL = 0.82
 const WHITE_DWARF_LEVEL = 0.64
@@ -34,6 +35,8 @@ export interface StarLook {
   lambda?: number
   /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching. */
   pair?: { look: StarLook; close: boolean }
+  /* The share of its light a swarm catches (W5): the disc dims and reddens, collectors cross it as dark specks, and from DARK_FROM on it is a dark sphere with a red rim (swarmPortrait.ts). */
+  swarm?: number
   /* A comet's card picture (LB-129): drawn by drawCometBody, not by this file. */
   comet?: CometLook & { key: number }
 }
@@ -73,40 +76,6 @@ export function blackbody(tempK: number): [number, number, number] {
   const g = t <= 66 ? 99.47 * Math.log(t) - 161.1 : 288.1 * Math.pow(t - 60, -0.0755)
   const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5 * Math.log(t - 10) - 305
   return [r, g, b].map((c) => Math.min(255, Math.max(0, Math.round(c)))) as [number, number, number]
-}
-
-function bayer(x: number, y: number): number {
-  return (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16
-}
-
-function speckle(x: number, y: number): number {
-  let h = Math.imul(x, 374761393) + Math.imul(y, 668265263)
-  h = Math.imul(h ^ (h >>> 13), 1274126177)
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
-}
-
-function put(px: Uint8ClampedArray, i: number, rgb: readonly number[], alpha: number): void {
-  const a = Math.min(1, Math.max(0, alpha))
-  const prior = px[i + 3] / 255
-  const out = a + prior * (1 - a)
-  if (out <= 0) {
-    return
-  }
-  for (let c = 0; c < 3; c++) {
-    px[i + c] = Math.round((rgb[c] * a + px[i + c] * prior * (1 - a)) / out)
-  }
-  px[i + 3] = Math.round(out * 255)
-}
-
-function paletteRgb(index: number): readonly number[] {
-  return [PALETTE_RGB[index * 3], PALETTE_RGB[index * 3 + 1], PALETTE_RGB[index * 3 + 2]]
-}
-
-function rampColour(ramp: readonly number[], level: number, x: number, y: number): readonly number[] {
-  const last = ramp.length - 1
-  const s = Math.min(1, Math.max(0, level)) * last
-  const i = Math.floor(s)
-  return paletteRgb(i >= last ? ramp[last] : s - i > bayer(x, y) ? ramp[i + 1] : ramp[i])
 }
 
 /* Smooth cell noise in 0..1 over GRANULE-pixel cells: the granulation that a larger portrait has the pixels to show. */
@@ -155,6 +124,11 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
 }
 
 function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: number, cy: number, radius: number, k: number): void {
+  const swarm = look.swarm ?? 0
+  if (swarm > 0 && (look.kind === 'star' || look.kind === 'giant')) {
+    paintSwarmed(look, swarm, px, art, cx, cy, radius, k)
+    return
+  }
   const fine = k > 1
   const ramp = rampFor(look.tempK)
   const giant = look.kind === 'giant'
@@ -229,7 +203,7 @@ export class StarPortrait {
 
   show(look: StarLook): void {
     const pair = look.pair === undefined ? '' : `${look.pair.look.kind}|${look.pair.look.tempK}|${look.pair.look.radius}|${look.pair.close ? 1 : 0}`
-    const key = `${look.kind}|${look.tempK}|${look.radius}|${look.kind === 'black' ? holeFeedBucket(look.lambda ?? 0) : ''}|${pair}|${look.comet === undefined ? '' : `${look.comet.key}|${Math.round(look.comet.tailX * 8)}|${Math.round(look.comet.tailY * 8)}|${Math.round(Math.log2(look.comet.rAU + 1) * 8)}`}`
+    const key = `${look.kind}|${look.tempK}|${look.radius}|${swarmKey(look.swarm)}|${look.kind === 'black' ? holeFeedBucket(look.lambda ?? 0) : ''}|${pair}|${look.comet === undefined ? '' : `${look.comet.key}|${Math.round(look.comet.tailX * 8)}|${Math.round(look.comet.tailY * 8)}|${Math.round(Math.log2(look.comet.rAU + 1) * 8)}`}`
     if (key === this.key) {
       return
     }

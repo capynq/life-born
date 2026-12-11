@@ -156,7 +156,7 @@ export function onLaunch(w: CivWorld, civ: Civ, index: number, year: number): vo
   const target = g.nIdx[cands[pick]]
   w.inbound[target] = civ.id
   const flight = Math.round(g.nDist[cands[pick]] * YEARS_PER_UNIT)
-  pushKey(w, year + flight + CIV.settleDelay, KEY.settle, civ.id, source, target)
+  pushKey(w, year + flight + CIV.settleDelay, KEY.settle, civ.id, source, target, 0, year)
 }
 
 /* Arrival plus the settle delay: an open, unowned target settles and meets any foreign light in its reach; a foreign-owned target means contact, not a fight; one that closed in flight is lost to the ship. */

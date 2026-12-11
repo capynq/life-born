@@ -88,7 +88,7 @@ export interface CardPhaseDeps {
   closeUp: CloseUp
   fateEnd: Pick<FateEndLatch, 'ended'>
   ended: Pick<EndedStar, 'offer'>
-  civPage: Pick<CivPage, 'cardFor' | 'galaxyLine' | 'galaxyShare'>
+  civPage: Pick<CivPage, 'cardFor' | 'galaxyLine' | 'galaxyShare' | 'swarmOf'>
   speed: Pick<SpeedControl, 'paused'>
   hand: Pick<HandWiring, 'cardOf'>
   worldViews: Pick<WorldViews, 'sync' | 'cardFor' | 'paintFor' | 'nameAt'>
@@ -122,7 +122,7 @@ export class CardPhase {
     let handSlot: number | null = null
     let home: WorldPlace | null = null
     let noting = false
-    card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index) : null)
+    card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index, this.d.civPage.swarmOf(frame.id[index])) : null)
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
       const ref = refFor(selection.id, selector.planet)
@@ -307,6 +307,7 @@ export class CardPhase {
     card.setHome(this.d.worldViews.cardFor(home), (cell) => this.d.worldViews.nameAt(home, cell))
     card.setHand(this.d.hand.cardOf(frame, index, handSlot, noting))
     card.setPlace(place, civ?.view ?? null, civ?.note, galaxyCiv ?? undefined)
+    card.setSwarm(civ?.swarm ?? null)
     card.setShare(galaxyShare)
   }
 }

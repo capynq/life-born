@@ -3,6 +3,7 @@ import { cardIconUrl } from './cardIcons'
 import { drawSparkline, EMBLEM_LARGE, iconUrl } from './civIcons'
 import { element, setText } from './dom'
 import { guideButton } from './guideButton'
+import { RUNG_GLYPH, RUNG_TIP } from './swarmText'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
 /* The roster rail (LB-124 roster B): a panel on the left under the HUD, shown once a civilisation exists. Its head names the count and how many are in trouble, toggles the list and the civilisations view; a news line under it announces what changed; then one button per civ, biggest first. Rows are keyed by civ and rewritten only when their content changes. */
@@ -25,6 +26,8 @@ export interface RailRowView {
   rev: number
   /* Its home world (LB-124 W4b): era glyph, countries and cities, in place of the stage words; null when it has no world record. */
   world?: RailWorldView | null
+  /* Its rung on the energy ladder (civRung RUNG), or none for an ended civ. */
+  rung?: number
 }
 
 export interface RailWorldView {
@@ -73,6 +76,7 @@ interface Row {
   badgeIcon: HTMLSpanElement
   badgeText: HTMLSpanElement
   world: RailWorldNodes
+  rung: HTMLSpanElement
   sig: string
   spark_: string
 }
@@ -167,6 +171,7 @@ export class CivRail {
     for (const row of this.rows.values()) {
       attachElementTip(tips, row.world.root, false)
       attachElementTip(tips, row.badge, false)
+      attachElementTip(tips, row.rung, false)
     }
   }
 
@@ -255,7 +260,7 @@ export class CivRail {
       }
     }
     const w = r.world ?? null
-    const sig = `${r.name}|${r.hue}|${r.stageText}|${r.count}|${r.badge}|${r.tone}|${r.trouble ? 1 : 0}|${r.ended ? 1 : 0}|${selected ? 1 : 0}|${watching ? 1 : 0}|${w === null ? '' : `${w.eraIcon}|${w.countries}|${w.cities}|${w.tip}`}`
+    const sig = `${r.name}|${r.hue}|${r.stageText}|${r.count}|${r.badge}|${r.tone}|${r.trouble ? 1 : 0}|${r.ended ? 1 : 0}|${selected ? 1 : 0}|${watching ? 1 : 0}|${w === null ? '' : `${w.eraIcon}|${w.countries}|${w.cities}|${w.tip}`}|${r.rung ?? -1}`
     if (sig !== row.sig) {
       row.sig = sig
       const b = row.button
@@ -268,6 +273,7 @@ export class CivRail {
       row.stageText.textContent = r.stageText
       row.stageText.hidden = w !== null
       this.renderWorld(row.world, w)
+      this.renderRung(row.rung, r.rung)
       row.count.textContent = r.count
       row.badge.hidden = r.badge === ''
       row.badge.className = `civ-badge is-${r.tone}`
@@ -298,6 +304,16 @@ export class CivRail {
     n.countries.hidden = w.countries === 0
     n.cities.hidden = w.cities === 0
     this.retip(n.root, w.tip)
+  }
+
+  private renderRung(node: HTMLSpanElement, rung: number | undefined): void {
+    const glyph = rung === undefined ? undefined : RUNG_GLYPH[rung]
+    node.hidden = glyph === undefined
+    if (rung !== undefined && glyph !== undefined) {
+      setText(node, glyph)
+      node.dataset.rung = String(rung)
+      this.retip(node, RUNG_TIP[rung])
+    }
   }
 
   private retip(node: HTMLElement, tip: string): void {
@@ -346,7 +362,12 @@ export class CivRail {
     artBox(stageIcon, SPRITE_ART)
     const stageText = element('span')
     const world = this.worldNodes()
-    meta.append(stageIcon, stageText, world.root)
+    const rung = element('span', 'civ-rung')
+    rung.hidden = true
+    if (this.tips !== null) {
+      attachElementTip(this.tips, rung, false)
+    }
+    meta.append(rung, stageIcon, stageText, world.root)
     mid.append(name, meta)
     const right = element('span', 'civ-row-right')
     const top = element('span', 'civ-row-top')
@@ -375,6 +396,6 @@ export class CivRail {
     watch.addEventListener('click', () => this.h.watch?.(civ))
     watch.hidden = this.h.watch === undefined
     wrap.append(button, watch)
-    return { wrap, watch, button, emblem, name, stageIcon, stageText, spark, count, badge, badgeIcon, badgeText, world, sig: '', spark_: '' }
+    return { wrap, watch, button, emblem, name, stageIcon, stageText, spark, count, badge, badgeIcon, badgeText, world, rung, sig: '', spark_: '' }
   }
 }

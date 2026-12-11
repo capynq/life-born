@@ -13,6 +13,8 @@ export const MARKS_UNTIL_SYSTEM = 0.5
 export const SYSTEM_MARKS_FROM = 0.3
 export const SYSTEM_LABELS_FROM = 0.5
 export const FAR_VIEW_ABOVE = 0.5
+/* The swarmed stars' infrared halo (civilisations view, W5) is a map and galaxy picture: it fades out by the time the system view is half in, where the collector arcs take over. */
+export const SWARM_HALOS_UNTIL_SYSTEM = 0.5
 
 /* How far the settled regions, the ships and the crowns dim as the system view takes over. */
 export const SYSTEM_FADE = 0.6

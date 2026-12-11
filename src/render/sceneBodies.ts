@@ -18,6 +18,8 @@ import { holeShadowPx } from './holeSize'
 import type { SceneState } from './sceneState'
 import type { BodyView } from './view'
 import type { MemberYield } from './memberYield'
+import { SWARM_KEEP } from './swarmStar.constants'
+import type { SwarmStars } from './swarmStars'
 
 const FAR_HALO_KEEP = 0.3
 const ROGUE_CORE_COLOR = C.ice
@@ -52,6 +54,7 @@ export function drawBodies(
   tintMarks: number[],
   holes: MapHoles,
   yields: MemberYield,
+  swarms: SwarmStars,
 ): void {
   const realTime = state.realTime
   const focusStarId = state.focusStarId
@@ -80,7 +83,8 @@ export function drawBodies(
       case Kind.Star: {
         const starId = view.id ? view.id[i] : i
         const starMass = view.mass ? view.mass[i] : ACCRETION.starMass
-        const yielded = yields.modeOf(starId, sx, sy, starMass)
+        const swarm = swarms.of(starId)
+        const yielded = swarm >= SWARM_KEEP ? 0 : yields.modeOf(starId, sx, sy, starMass)
         if (yielded !== 0) {
           if (yielded === 1) {
             yields.drawDim(fb, sx, sy, starMass)
@@ -90,12 +94,19 @@ export function drawBodies(
         const dim = focusDimFor(starId, focusStarId) === 1 ? 1 : starDim
         const farMix = starAlpha < 1 && !isBrightStar(view, i) ? 1 - starAlpha : 0
         const pair = pairAt(worldSeed, view, i, starId)
-        if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
-          drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim, grow)
+        const giant = view.flags !== undefined && (view.flags[i] & Flag.Giant) !== 0
+        const swarmed = swarm > 0 && (systemAlpha < SYSTEM_PAIR_MIN_ALPHA || (pair === null && !giant))
+        if (swarm > 0) {
+          swarms.note(sx, sy, starId)
+        }
+        if (swarmed) {
+          drawStar(fb, sx, sy, size, starMass, realTime, starId, dim, starMass, grow, dim * (1 - farMix * (1 - FAR_HALO_KEEP)), 0, swarm)
+        } else if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
+          drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim, grow, swarm)
         } else if (pair !== null) {
           drawPairDot(fb, sx, sy, size, pair, realTime, starId, dim)
         } else if (view.flags && view.flags[i] & Flag.Giant) {
-          drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim, grow)
+          drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim, grow, swarm)
         } else {
           drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim, view.mass ? view.mass[i] : ACCRETION.starMass, grow, dim * (1 - farMix * (1 - FAR_HALO_KEEP)), farMix)
         }

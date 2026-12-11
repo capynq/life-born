@@ -131,7 +131,7 @@
 
 /* Text sets the width of some boxes that a picture follows or sits in; the width is rounded up to a device pixel so the picture's left stays whole. */
 @supports (width: calc-size(fit-content, size)) {
-  :where(#ui) :is(.name-text, .card-tab, .civ-row-count, .civ-badge, .card-civ-hold, .civ-banner-name, .civ-banner-count, .hand-budget, .watch-head, .watch-stop, .controls .speed, .controls-group, .card-civ-words, .card-civ-ends, .world-num, .civ-world-num, .look-back-band, .look-back-who, .look-back-close) {
+  :where(#ui) :is(.name-text, .card-tab, .civ-row-count, .civ-badge, .card-civ-hold, .civ-banner-name, .civ-banner-count, .hand-budget, .watch-head, .watch-stop, .controls .speed, .controls-group, .card-civ-words, .card-civ-ends, .world-num, .civ-world-num, .civ-rung, .look-back-band, .look-back-who, .look-back-close) {
     width: calc-size(fit-content, round(up, size, var(--dp)));
   }
 
@@ -3172,6 +3172,52 @@
 
 .civ-world-num {
   color: var(--ink-strong);
+}
+
+.card-swarm {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--unit) * 3);
+}
+
+.card-swarm[hidden] {
+  display: none;
+}
+
+.card-swarm-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card-swarm-title {
+  color: var(--ink-strong);
+}
+
+.card-swarm-by {
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+
+.civ-rung {
+  display: inline-block;
+  min-width: calc(var(--unit) * 7);
+  padding: 0 var(--unit);
+  border: var(--line-rule) solid currentColor;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.civ-rung[data-rung='1'],
+.civ-rung[data-rung='2'] {
+  color: var(--ink-strong);
+}
+
+.civ-rung[data-rung='3'],
+.civ-rung[data-rung='4'],
+.civ-rung[data-rung='5'] {
+  color: #e8875b;
+  background: #3b1f2b;
 }
 
 .civ-row-top {

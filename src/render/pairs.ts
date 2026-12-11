@@ -102,6 +102,7 @@ export function drawPairSuns(
   t: number,
   dim: number,
   grow = 1,
+  swarm = 0,
 ): void {
   const p = pairPoints(pair, cx, cy, ppw, t)
   if (pair.stage === 'wdStar' || pair.stage === 'accreting') {
@@ -110,9 +111,9 @@ export function drawPairSuns(
       fillCircle(fb, p.ax, p.ay, grow, C.white)
     }
   } else {
-    drawStar(fb, p.ax, p.ay, radiusPx, pair.mA, realTime, id, dim, pair.lightMass, grow)
+    drawStar(fb, p.ax, p.ay, radiusPx, pair.mA, realTime, id, dim, pair.lightMass, grow, dim, 0, swarm)
   }
-  drawStar(fb, p.bx, p.by, pair.regime === 'close' ? radiusPx : COMPANION_PX, pair.mB, realTime, id ^ COMPANION_SALT, dim, pair.mB, grow)
+  drawStar(fb, p.bx, p.by, pair.regime === 'close' ? radiusPx : COMPANION_PX, pair.mB, realTime, id ^ COMPANION_SALT, dim, pair.mB, grow, dim, 0, swarm)
   if (pair.stage === 'accreting') {
     drawStreamLine(fb, p, dim)
     emitDisc(fb, p.ax, p.ay, STREAM_GLOW_PX, C.cyan, STREAM_GLOW * dim)

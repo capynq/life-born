@@ -16,6 +16,7 @@ import { civLine, civTipText } from '../src/ui/hud'
 import { LIGHT_FLAG, STAGE, TP } from '../src/systems/civ/config'
 import { PATTERN } from '../src/systems/civ/patterns'
 import type { FrameData } from '../src/worker/protocol'
+import { lightTable } from './helpers/civLights'
 
 interface Star {
   id: number
@@ -40,7 +41,7 @@ function civRow(id: number, homeHost: number, capitalSys: number, lights: number
 
 function lightRow(sys: number, host: number, civ: number, mark = false, links: number[] = []): number[] {
   const l = [...links, -1, -1, -1, -1].slice(0, 4)
-  return [sys, host, civ, 1, 10, mark ? -1 : 0, mark ? CIV_MARK : 0, ...l, -1]
+  return [sys, host, civ, 1, 10, mark ? -1 : 0, mark ? CIV_MARK : 0, ...l, -1, 0, 0, 0, 0]
 }
 
 function frameOf(stars: readonly Star[], rows: number[][], lights: number[][], ships: number[][] = [], worldYear = 1e10): FrameData {
@@ -54,7 +55,7 @@ function frameOf(stars: readonly Star[], rows: number[][], lights: number[][], s
     civRows: Float64Array.from(rows.flat()),
     civEpitaphs: new Float64Array(0),
     civAsks: new Float64Array(0),
-    civLights: Float64Array.from(lights.flat()),
+    civLights: lightTable(lights),
     civShips: Float64Array.from(ships.flat()),
     worldYear,
   } as unknown as FrameData

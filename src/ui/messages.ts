@@ -86,6 +86,7 @@ export const MESSAGE_TEXT = {
   savedWorldShieldHeld: (name: string) => `The shield held · ${name} keeps its life`,
   firstStarfarers: (civ: string) => `First starfarers · ${civ} settle another star`,
   firstContact: (a: string, b: string) => `First contact · ${a} meet ${b}`,
+  firstMegastructure: (civ: string) => `First megastructure · ${civ} wrap a star in a swarm of collectors`,
   galaxyUnited: (civ: string, galaxy: string) => `A galaxy united · ${civ} hold most of ${galaxy}`,
   firstCivLost: (civ: string, why: string) => `First civilisation lost · ${civ} · ${why}`,
   civAsk: (civ: string, tp: string) => `A turning point for ${civ} · ${tp} · answer in the panel above the dock`,

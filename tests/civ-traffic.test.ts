@@ -10,6 +10,7 @@ import { Camera } from '../src/render/camera'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { PATTERN } from '../src/systems/civ/patterns'
 import type { FrameData } from '../src/worker/protocol'
+import { lightTable } from './helpers/civLights'
 
 interface Star {
   id: number
@@ -40,7 +41,7 @@ function civRow(id: number, pattern = -1): number[] {
 
 function light(sys: number, host: number, civ: number, stock: number, links: number[] = []): number[] {
   const l = [...links, -1, -1, -1, -1].slice(0, 4)
-  const row = [sys, host, civ, 1, stock, 0, 0, ...l, -1]
+  const row = [sys, host, civ, 1, stock, 0, 0, ...l, -1, 0, 0, 0, 0]
   expect(row.length).toBe(CIV_LIGHT_COLUMNS)
   return row
 }
@@ -56,7 +57,7 @@ function frameOf(stars: readonly Star[], rows: number[][], lights: number[][], s
     civRows: Float64Array.from(rows.flat()),
     civEpitaphs: new Float64Array(0),
     civAsks: new Float64Array(0),
-    civLights: Float64Array.from(lights.flat()),
+    civLights: lightTable(lights),
     civShips: Float64Array.from(ships.flat()),
     worldYear,
     speed: yearsPerSecond / YEARS_PER_GAME_SECOND,

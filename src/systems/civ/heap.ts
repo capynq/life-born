@@ -1,9 +1,12 @@
-/* The key heap: rows [year, prio, seq, kind, civ, a, b] in one Float64Array, ordered by (year, prio, seq). seq is unique per push, so the order is total and never depends on how pushes were grouped. prio is 0 except for foundings, whose same-year ties go by (birth kind, sysId, slot). */
-export const ROW = 7
+/* The key heap: rows [year, prio, seq, kind, civ, a, b, launch] in one Float64Array, ordered by (year, prio, seq). seq is unique per push, so the order is total and never depends on how pushes were grouped. prio is 0 except for foundings, whose same-year ties go by (birth kind, sysId, slot). launch is the year a ship set out, written for settle and probe keys (-1 for every other key, and for a ship keyed before the column existed): it is never read by the model, only by the frame's ship table. `stride` marks a heap written with the column; one without it is widened on the first read after a restore (features/civs/state.ts). */
+export const ROW = 8
+export const LAUNCH_NONE = -1
+const OLD_ROW = 7
 
 export class KeyHeap {
   rows: Float64Array
   size = 0
+  stride = ROW
 
   constructor(capacity = 64) {
     this.rows = new Float64Array(capacity * ROW)
@@ -31,7 +34,7 @@ export class KeyHeap {
     }
   }
 
-  push(year: number, prio: number, seq: number, kind: number, civ: number, a: number, b: number): void {
+  push(year: number, prio: number, seq: number, kind: number, civ: number, a: number, b: number, launch = LAUNCH_NONE): void {
     if ((this.size + 1) * ROW > this.rows.length) {
       const grown = new Float64Array(this.rows.length * 2)
       grown.set(this.rows)
@@ -46,6 +49,7 @@ export class KeyHeap {
     r[o + 4] = civ
     r[o + 5] = a
     r[o + 6] = b
+    r[o + 7] = launch
     let i = this.size++
     while (i > 0) {
       const up = (i - 1) >> 1
@@ -101,4 +105,16 @@ export class KeyHeap {
     }
     return out.sort((x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2])
   }
+}
+
+/* A heap saved before the launch column (rules 18 and older): rows of 7 numbers, widened in place with no launch year. */
+export function widenHeap(heap: KeyHeap): void {
+  const old = heap.rows
+  const rows = new Float64Array((old.length / OLD_ROW) * ROW)
+  for (let i = 0; i < heap.size; i++) {
+    rows.set(old.subarray(i * OLD_ROW, (i + 1) * OLD_ROW), i * ROW)
+    rows[i * ROW + OLD_ROW] = LAUNCH_NONE
+  }
+  heap.rows = rows
+  heap.stride = ROW
 }

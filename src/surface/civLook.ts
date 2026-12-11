@@ -22,6 +22,16 @@ export interface CivLook {
   ice: boolean
   /* A settled world of a civ that lives elsewhere: lights only. */
   colony: boolean
+  /* The home ring, 0 to 1 (W5, design 11.3): a ring line round the world and floor(ring x 12) habitats on it; absent or 0 for none. */
+  ring?: number
+}
+
+/* The ring's steps in the paint key: 0 for none, then one per habitat count (0 to RING_HABITATS). */
+export const RING_HABITATS = 12
+const RING_STEPS = RING_HABITATS + 2
+
+export function ringStepOf(ring: number | undefined): number {
+  return ring === undefined || !(ring > 0) ? 0 : 1 + Math.min(RING_HABITATS, Math.floor(ring * RING_HABITATS))
 }
 
 export function coverBucketOf(cover: number): number {
@@ -34,10 +44,11 @@ export function civKeyOf(civ: CivLook | undefined): number {
     return 0
   }
   const flags = (civ.ice ? 1 : 0) + (civ.colony ? 2 : 0)
-  return 1 + (((civ.stage * CIV_MODES + civ.mode) * CIV_HUES + civ.hue) * COVER_BUCKETS + coverBucketOf(civ.cover)) * 4 + flags
+  return 1 + (((civ.stage * CIV_MODES + civ.mode) * CIV_HUES + civ.hue) * COVER_BUCKETS + coverBucketOf(civ.cover)) * 4 + flags + ringStepOf(civ.ring) * LOOK_KEYS
 }
 
-export const CIV_KEYS = 1 + 8 * CIV_MODES * CIV_HUES * COVER_BUCKETS * 4
+const LOOK_KEYS = 8 * CIV_MODES * CIV_HUES * COVER_BUCKETS * 4
+export const CIV_KEYS = 1 + LOOK_KEYS * RING_STEPS
 
 /* The home look of a running pattern (design 2.3). `phase` is 0 for the first part of a two-part pattern and 1 for the second (a boom that has broken, a retreat, a shortage, a recovery). */
 export function civModeOf(pattern: number, phase: number): number {

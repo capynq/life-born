@@ -195,7 +195,7 @@ describe('earning sparks', () => {
   })
 
   test('each life and civilisation first pays one spark, once', () => {
-    expect(PAYING_FIRSTS).toEqual(['habitableWorld', 'firstLife', 'firstMinds', 'firstStarfarers', 'firstContact', 'galaxyUnited', 'firstCivLost'])
+    expect(PAYING_FIRSTS).toEqual(['habitableWorld', 'firstLife', 'firstMinds', 'firstStarfarers', 'firstContact', 'firstMegastructure', 'galaxyUnited', 'firstCivLost'])
     for (const pin of PAYING_FIRSTS) {
       const e = new HandEarn(undefined, false)
       e.noteFirsts([pin, pin])

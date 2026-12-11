@@ -9,6 +9,7 @@ import { say, type Message } from '../ui/messages'
 import type { ToastSink } from '../ui/toastPolicy'
 import type { FrameData } from '../worker/protocol'
 import type { CivBook } from './civBook'
+import type { SwarmIndex } from './civSwarms'
 
 export const UNITED_CHECK_MS = 2000
 /* A galaxy counts as big at 80 stars, as the sim's galaxy records judge it (design 2.9, LB-62). */
@@ -31,6 +32,10 @@ export interface CivFirstsDeps {
   galaxies: () => readonly UnitedGalaxy[]
   /* Where a civ lives now, for a toast or row to fly to. */
   whereOf(civ: number, frame: FrameData): FocusTarget | null
+  /* The swarm table (W5): a resumed universe that already holds a swarm at a half has had its first megastructure. */
+  swarms?: Pick<SwarmIndex, 'anyHalf'>
+  /* The one pulse on the star of the first megastructure, when it is told. */
+  pulse?(sysId: number, civ: number): void
 }
 
 /* The game-s on the sim clock of a world-year: the frame's time less the epoch time since the bang, plus the year in game-s. */
@@ -38,7 +43,7 @@ export function timeOfYear(frame: FrameData, year: number): number {
   return frame.time - frame.epochTime + year / YEARS_PER_GAME_SECOND
 }
 
-/* The four civilisation firsts of a universe (design 1.3 and 5): First starfarers, First contact, A galaxy united, First civilisation lost. Each is told once, as one pinned Story row (a Timeline tick) and one toast; a resumed save that already holds one is pinned quietly at its first read, with no toast. Nothing else about civs reaches the feed from here. "A galaxy united" has no sim event: the page checks every UNITED_CHECK_MS whether one civ holds more than half of the open lights (stars with planets) of a galaxy of UNITED_MIN_STARS stars or more, the C2 replay's rule on the page's galaxies. */
+/* The five civilisation firsts of a universe (design 1.3 and 5, world-sim 11.2): First starfarers, First contact, First megastructure, A galaxy united, First civilisation lost. Each is told once, as one pinned Story row (a Timeline tick) and one toast; a resumed save that already holds one is pinned quietly at its first read, with no toast. Nothing else about civs reaches the feed from here. "A galaxy united" has no sim event: the page checks every UNITED_CHECK_MS whether one civ holds more than half of the open lights (stars with planets) of a galaxy of UNITED_MIN_STARS stars or more, the C2 replay's rule on the page's galaxies. */
 export class CivFirsts {
   private armed = false
   private checked = false
@@ -67,21 +72,37 @@ export class CivFirsts {
       this.tell('firstStarfarers', say('firstStarfarers', civWord(seed, event.civ)), this.d.whereOf(event.civ, frame), frame, event.year)
     } else if (event.type === 'civContact') {
       this.tell('firstContact', say('firstContact', civWord(seed, event.civ), civWord(seed, event.other)), this.d.whereOf(event.civ, frame), frame, event.year)
+    } else if (event.type === 'civSwarmHalf') {
+      if (this.tell('firstMegastructure', say('firstMegastructure', civWord(seed, event.civ)), this.starOf(event.sysId, event.host, frame), frame, event.year)) {
+        this.d.pulse?.(event.sysId, event.civ)
+      }
     } else if (event.type === 'civEnded') {
       this.tell('firstCivLost', say('firstCivLost', civWord(seed, event.civ), endLine(event.cause).toLowerCase()), this.d.whereOf(event.civ, frame), frame, event.year)
     }
   }
 
-  private tell(pin: PinKey, message: Message, where: FocusTarget | null, frame: FrameData, year: number, toast = true): void {
+  /* The swarmed star itself, for the toast and the Story row to fly to. */
+  private starOf(sysId: number, host: number, frame: FrameData): FocusTarget | null {
+    for (let i = 0; i < frame.count; i++) {
+      if (frame.id[i] === host) {
+        return { subject: { kind: 'system', id: sysId, sysId }, x: frame.x[i], y: frame.y[i], time: frame.time }
+      }
+    }
+    return null
+  }
+
+  /* True when told now, false when it was told before. */
+  private tell(pin: PinKey, message: Message, where: FocusTarget | null, frame: FrameData, year: number, toast = true): boolean {
     const { log, toasts } = this.d
     if (log.hasPinned(pin)) {
-      return
+      return false
     }
     const time = timeOfYear(frame, year)
     log.push({ tier: 'notable', text: message.text, time, subject: where?.subject ?? { kind: 'none', id: -1 }, x: where?.x, y: where?.y, pin, source: 'world' })
     if (toast) {
       toasts.push([{ ...message, where: where ?? undefined }])
     }
+    return true
   }
 
   /* The first read after the page opens: a first that already happened (a resumed save) is pinned at its year when the tables carry it, with no toast. */
@@ -111,6 +132,10 @@ export class CivFirsts {
     }
     if (lost !== null) {
       this.tell('firstCivLost', say('firstCivLost', civWord(seed, lost.id), endLine(lost.cause).toLowerCase()), null, frame, lost.ended, false)
+    }
+    const swarm = this.d.swarms?.anyHalf() ?? null
+    if (swarm !== null) {
+      this.tell('firstMegastructure', say('firstMegastructure', swarm.civ >= 0 ? civWord(seed, swarm.civ) : 'a people now gone'), this.starOf(swarm.sysId, swarm.host, frame), frame, frame.worldYear, false)
     }
   }
 

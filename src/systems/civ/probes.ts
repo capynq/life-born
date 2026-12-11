@@ -5,7 +5,7 @@ import { lightDist } from './graph'
 import type { Civ, CivWorld } from './types'
 import { emit, isLive, pushKey } from './world'
 
-/* Probes (design 2.5b): influence, not territory. A probe marks a live light in its maker's hue and never settles, adds share or bridges reach. Voyager-like probes go once, at the space-age home stage, to the nearest live lights. Self-replicating probes start at the starfaring leap; each arrival sends children to the nearest lights the maker neither holds nor has visited, each failing by a keyed draw and waiting a keyed build pause, within the generation, mark and in-flight caps. A replicator at another civ's light opens contact. Arrivals are KEY.probe keys whose b packs (from + 1) * PACK + gen * 2 + kind; when the maker has ended, an arrival only lands (its marks faded with the maker); a light the maker settled meanwhile takes no mark. */
+/* Probes (design 2.5b): influence, not territory. A probe marks a live light in its maker's hue and never settles, adds share or bridges reach. Voyager-like probes go once, at the space-age home stage, to the nearest live lights. Self-replicating probes start at the starfaring leap; each arrival sends children to the nearest lights the maker neither holds nor has visited, each failing by a keyed draw and waiting a keyed build pause (the key records the year the probe leaves, after the pause), within the generation, mark and in-flight caps. A replicator at another civ's light opens contact. Arrivals are KEY.probe keys whose b packs (from + 1) * PACK + gen * 2 + kind; when the maker has ended, an arrival only lands (its marks faded with the maker); a light the maker settled meanwhile takes no mark. */
 
 const VOYAGER = 0
 const REPLICATOR = 1
@@ -54,8 +54,10 @@ function launch(w: CivWorld, civ: Civ, from: number, to: number, gen: number, ki
     civ.probeFlight++
   }
   const speed = kind === REPLICATOR ? CIV.probeC : CIV.voyagerC
-  const flight = Math.max(1, Math.round(pause + (lightDist(w.graph, from, to) * CIV.pcPerUnit * CIV.lyPerPc) / speed))
-  pushKey(w, year + flight, KEY.probe, civ.id, to, (from + 1) * PACK + gen * 2 + kind)
+  const distance = (lightDist(w.graph, from, to) * CIV.pcPerUnit * CIV.lyPerPc) / speed
+  const travel = Math.round(distance)
+  const flight = Math.max(1, Math.round(pause + distance))
+  pushKey(w, year + flight, KEY.probe, civ.id, to, (from + 1) * PACK + gen * 2 + kind, 0, Math.max(year, year + flight - travel))
   emit(w, 'probeLaunch', civ.id, year, to, from)
 }
 

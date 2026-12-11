@@ -91,7 +91,7 @@ export class CivLooks {
     if (info.stage < STAGE.settled || info.stage > STAGE.inward) {
       return undefined
     }
-    return { stage: info.stage, hue: this.hueOf(info.id), cover: info.cover, mode: civModeOf(info.pattern, this.d.phase.get(info.id) ?? 0), ice: (info.flags & CIV_FLAG.ice) !== 0, colony: false }
+    return { stage: info.stage, hue: this.hueOf(info.id), cover: info.cover, mode: civModeOf(info.pattern, this.d.phase.get(info.id) ?? 0), ice: (info.flags & CIV_FLAG.ice) !== 0, colony: false, ...(info.ring > 0 ? { ring: info.ring } : {}) }
   }
 
   /* An ended civ leaves ruins on its home world, when the page saw the slot it lived on (an epitaph has the system and not the world, so a civ that ended before this page loaded leaves none). */

@@ -19,6 +19,19 @@ export interface CivStamps {
   pattern: Uint8Array
 }
 
+/* A star's swarm as the map draws it (W5): the share of its light caught, and the civ that holds the light, -1 for a derelict. */
+export interface SwarmLook {
+  swarm: number
+  civ: number
+}
+
+/* A home world's ring as the system view marks it (W5, design 11.3): the planet's slot round its host, the ring (0 to 1) and the builder's hue. */
+export interface HomeRing {
+  slot: number
+  ring: number
+  hue: number
+}
+
 export interface CivScene extends CivMarks {
   stamps: CivStamps
   /* The half-tone share of a region's pixels that take the fill ink, and of shared ground's. */
@@ -38,9 +51,19 @@ export interface CivScene extends CivMarks {
   at: number
   pose: { x: number; y: number; zoom: number }
   stale: number
+  /* The swarmed stars by host body id: each is drawn dimmer and redder (the map and galaxy zoom); and the strength of their infrared halo in the civilisations view (0: none). */
+  swarms: ReadonlyMap<number, SwarmLook>
+  swarmHalo: number
+  /* The system view's collectors (W5): each swarm holder's hue by civ id, the home rings by host body id, and the seconds the collectors have turned (the civ clock's flow: still while paused). */
+  swarmHue: ReadonlyMap<number, number>
+  homeRings: ReadonlyMap<number, readonly HomeRing[]>
+  swarmSpin: number
 }
 
 const NO_BORDERS: ReadonlySet<number> = new Set()
+const NO_SWARMS: ReadonlyMap<number, SwarmLook> = new Map()
+const NO_HUES: ReadonlyMap<number, number> = new Map()
+const NO_RINGS: ReadonlyMap<number, readonly HomeRing[]> = new Map()
 
 export function emptyStamps(): CivStamps {
   return { n: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), group: new Int32Array(0), team: new Int32Array(0), fill: new Uint8Array(0), wash: new Uint8Array(0), edge: new Uint8Array(0), alpha: new Float32Array(0), ended: new Uint8Array(0), pattern: new Uint8Array(0) }
@@ -55,7 +78,7 @@ export function growStamps(s: CivStamps, n: number): CivStamps {
 }
 
 export function emptyScene(): CivScene {
-  return { stamps: emptyStamps(), density: 0.5, sharedDensity: 0.25, stripes: true, quiet: false, view: false, fronts: true, borders: NO_BORDERS, shipAlpha: 1, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, pips: [], rings: [], diamonds: [], dots: [], lines: [], crowns: [], ships: [] }
+  return { swarms: NO_SWARMS, swarmHalo: 0, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, stamps: emptyStamps(), density: 0.5, sharedDensity: 0.25, stripes: true, quiet: false, view: false, fronts: true, borders: NO_BORDERS, shipAlpha: 1, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, pips: [], rings: [], diamonds: [], dots: [], lines: [], crowns: [], ships: [] }
 }
 
 /* The pair key of two civs, as CivChronicle keeps its borders. */

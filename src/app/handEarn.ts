@@ -4,7 +4,7 @@ import type { PinKey } from '../ui/feedTypes'
 export const SPARKS = { first: 1, life: 1, minds: 2, tp: 1 } as const
 
 /* The Story firsts that pay a spark (owner, 2026-11-27); every other first pays nothing and is not kept. */
-export const PAYING_FIRSTS: readonly PinKey[] = ['habitableWorld', 'firstLife', 'firstMinds', 'firstStarfarers', 'firstContact', 'galaxyUnited', 'firstCivLost']
+export const PAYING_FIRSTS: readonly PinKey[] = ['habitableWorld', 'firstLife', 'firstMinds', 'firstStarfarers', 'firstContact', 'firstMegastructure', 'galaxyUnited', 'firstCivLost']
 
 const PAYS_FIRST = new Set<string>(PAYING_FIRSTS)
 

@@ -28,7 +28,7 @@ function scene(): { layer: CivLayer; input: CivSceneInput } {
     x[k] = ((k % COLS) - COLS / 2) * 8
     y[k] = (Math.floor(k / COLS) - ROWS / 2) * 8
     const link = k % COLS < COLS - 1 ? 1001 + k : k + COLS < n && k < COLS ? 1000 + k + COLS : -1
-    lights.push(1000 + k, k + 1, 1, 1, (k * 7) % 31, 0, 0, link, -1, -1, -1, -1)
+    lights.push(1000 + k, k + 1, 1, 1, (k * 7) % 31, 0, 0, link, -1, -1, -1, -1, 0, 0, 0, 0)
   }
   const ships: number[] = []
   for (let s = 0; s < 256; s++) {

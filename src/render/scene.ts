@@ -22,11 +22,13 @@ import { focusDimFor, farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } 
 import { drawBodies } from './sceneBodies'
 import { GalaxyForms } from './galaxyFormDraw'
 import { MemberYield } from './memberYield'
+import { SwarmStars } from './swarmStars'
 import { FarZoomEase } from './farZoomEase'
 import { drawHover, drawRide, drawSelected, drawSingularity } from './sceneOverlays'
 import { drawBangFlash, drawFirstLight, drawHotFallback } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
 import { collectSystems, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
+import { discSwarmOf, drawHomeRings, drawSystemSwarms } from './sceneSwarms'
 import type { SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
 import { Territory } from './territory'
@@ -71,10 +73,13 @@ export class SceneRenderer {
   readonly borders = new GalaxyBorders()
   readonly forms = new GalaxyForms()
   private readonly yields = new MemberYield()
+  private readonly swarms = new SwarmStars()
   private readonly farZoom = new FarZoomEase()
   readonly holes = new MapHoles()
   readonly territory = new Territory()
   civMs = 0
+  /* The collector dots the last draw wrote (W5), for the budget test. */
+  shellDots = 0
   private readonly tintMarks: number[] = []
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
@@ -155,16 +160,19 @@ export class SceneRenderer {
     if (civ !== undefined && !civ.view) {
       this.civTimed(() => this.territory.fill(fb, civ))
     }
+    this.shellDots = drawSystemSwarms(fb, this.roster, camera, state, alpha * close)
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
+    drawHomeRings(fb, this.roster, camera, state, alpha)
     if (state.close !== undefined) {
       if (state.galaxies !== undefined) {
         drawGalaxyHint(fb, state.galaxies, camera, 1 - close, clouds)
       }
-      drawCloseScene(fb, state.close, close * fadeIn(camera.zoom), clouds)
+      drawCloseScene(fb, state.close, close * fadeIn(camera.zoom), clouds, discSwarmOf(civ, state.close.starId))
     }
     this.holes.begin()
     this.yields.begin(this.forms.shares, state, camera)
-    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields)
+    this.swarms.begin(civ)
+    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields, this.swarms)
     this.holes.flush(fb, state.realTime, MapHoles.capLeft(state.close))
     const streaks = state.streaks === undefined ? null : drawRipStreaks(fb, view, camera, state.streaks)
     if (state.twinkle !== undefined) {
@@ -184,6 +192,7 @@ export class SceneRenderer {
         if (civ.view) {
           dimArt(fb)
           this.territory.fill(fb, civ)
+          this.swarms.drawHalos(fb, civ.swarmHalo)
         }
         this.territory.over(fb, civ)
       })

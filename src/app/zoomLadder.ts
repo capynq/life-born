@@ -19,6 +19,7 @@ import {
   SYSTEM_LABELS_FROM,
   SYSTEM_MARKS_FROM,
   SYSTEM_MARKS_LIFT,
+  SWARM_HALOS_UNTIL_SYSTEM,
   type Level,
 } from './zoomLadder.constants'
 
@@ -71,6 +72,7 @@ export const RULES = {
   systemMarks: { shown: (b) => b.system >= SYSTEM_MARKS_FROM, alpha: (b) => Math.min(1, (b.system - SYSTEM_MARKS_FROM) / (1 - SYSTEM_MARKS_FROM) + SYSTEM_MARKS_LIFT) },
   worldLabels: { shown: (b) => b.system >= SYSTEM_LABELS_FROM, alpha: full },
   farView: { shown: (b) => b.far > FAR_VIEW_ABOVE, alpha: full },
+  swarmHalos: { shown: (b) => b.system < SWARM_HALOS_UNTIL_SYSTEM, alpha: (b) => 1 - b.system / SWARM_HALOS_UNTIL_SYSTEM },
 } satisfies Record<string, LayerRule>
 
 export type RuleName = keyof typeof RULES

@@ -154,6 +154,27 @@ export const LEGEND: readonly LegendEntry[] = [
   { swatch: ink(MAP_INK.hatch), name: 'Border', note: 'a steady pale line where the ground of two civilisations that chose a border with each other meets' },
   { swatch: `repeating-linear-gradient(90deg, ${ink(routeInk(HUE_ORDER[2]))} 0 3px, transparent 3px 6px)`, name: 'Routes and ships', note: 'dashed lines in its hue along its trade links · a white dot with a short trail is a colony ship, a lone dot a probe' },
   { swatch: 'transparent', ring: ink(edgeInk(HUE_ORDER[1])), diamond: true, name: 'Probe mark', note: 'a diamond in its maker\'s hue, seen close in: a probe reached this star; it never settles there' },
+  {
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.rust]} 30%, ${PALETTE_HEX[C.maroon]} 60%, transparent)`,
+    round: true,
+    dim: true,
+    name: 'Swarmed star',
+    note: 'a megastructure: a swarm of collectors catches the star\'s light, so it shines dim and wine red; with V a dull red halo marks each, and a people that has swarmed many stars reads as a dim red patch · an abandoned swarm keeps its dimming and slowly falls apart',
+  },
+  {
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.rust]} 18%, transparent 22%)`,
+    ring: ink(fillInk(HUE_ORDER[3])),
+    round: true,
+    name: 'Collector swarm',
+    note: 'in a star\'s system: arcs of collectors on tilted circles round a swarmed star, in its builders\' hue, as much of the shell as the light they catch, slowly turning · close in the star goes dark behind them · grey arcs drifting apart are an abandoned swarm',
+  },
+  {
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.ocean]} 30%, transparent 34%)`,
+    ring: ink(edgeInk(HUE_ORDER[2])),
+    round: true,
+    name: 'Home ring',
+    note: 'a thin line round a people\'s home world in its hue, growing once they reach the stars, with up to twelve habitats on it as dots',
+  },
   { swatch: 'transparent', ring: ENDED_HEX, dim: true, name: 'Ended civilisation', note: 'a broken grey outline where a civilisation ended, fading over a few seconds' },
   { swatch: PALETTE_HEX[C.slate], dim: true, dashed: true, name: 'Distant sky', note: 'decorative background, not an object' },
 ]

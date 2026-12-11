@@ -22,12 +22,14 @@ import { CivPresence } from './civRosterUi'
 import { CivHold } from './civHold'
 import { CivWatch, type OpenAsk } from './civWatch'
 import { CivTimeline } from './civTimeline'
+import type { SwarmRows } from './civSwarms'
+import { swarmCardOf, type SwarmCardView } from './swarmCard'
 import { WatchMode, type WatchDeps } from './watchMode'
 
 export interface CivPageDeps {
   seed: number
   ui: HTMLElement
-  client: { readonly latest: FrameData | null; command(command: Command): void }
+  client: { readonly latest: FrameData | null; command(command: Command): void; readonly swarms?: SwarmRows }
   storage: KeyValueStorage
   saved: { readonly rows: readonly SavedRef[]; planetSaved(sysId: number, planet: number): boolean }
   systemOf(bodyId: number): number
@@ -56,6 +58,8 @@ export type WatchWiring = Pick<WatchDeps, 'tips' | 'speed' | 'syncSpeed' | 'sele
 export interface CivCardFacts {
   view: CivTabView | null
   note?: string | undefined
+  /* A star's swarm (W5): the card's Light captured row, owed to InfoCard.setSwarm. */
+  swarm?: SwarmCardView | null
 }
 
 const askKey = (ask: OpenAsk): string => `${ask.civ}:${ask.tp}`
@@ -76,6 +80,8 @@ export class CivPage {
   hold: CivHold | null = null
   private picked: string | null = null
   private cardKey = ''
+  /* The wall time of the event being heard, for the first megastructure's pulse. */
+  private eventAt = 0
   private cardFacts: CivCardFacts = { view: null }
 
   constructor(private readonly d: CivPageDeps) {
@@ -84,7 +90,7 @@ export class CivPage {
     this.timeline = new CivTimeline(d.seed)
     this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
     this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
-    this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, whereOf: (civ, frame) => this.watch.whereOf(civ, frame) })
+    this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, whereOf: (civ, frame) => this.watch.whereOf(civ, frame), swarms: this.layer.swarms, pulse: (sysId, civ) => this.layer.fx.pulse(sysId, civ, 'found', this.eventAt) })
     this.panel = new AskPanel(d.ui, {
       choose: (key, option) => {
         const ask = this.askOf(key)
@@ -175,6 +181,9 @@ export class CivPage {
   }
 
   observe(frame: FrameData, at: number): void {
+    if (this.d.client.swarms !== undefined) {
+      this.layer.swarms.sync(this.d.client.swarms)
+    }
     this.watch.observe(frame, at)
     this.firsts.observe(frame, at)
     this.presence.observe(frame, at / 1000)
@@ -182,6 +191,7 @@ export class CivPage {
   }
 
   noteEvent(event: SimEvent, realTime = 0): void {
+    this.eventAt = realTime
     this.chronicle.noteEvent(event)
     this.timeline.noteEvent(event)
     this.watch.noteEvent(event)
@@ -235,7 +245,7 @@ export class CivPage {
     const saved = planet !== null && this.d.saved.planetSaved(sysId, planet)
     const asks = this.watch.asks
     const watched = this.watching?.watched ?? -1
-    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${book.rev}|${this.presence.roster.version}|${this.chronicle.rev}|${asks.length}|${Math.floor(at / 1000)}|${watched}`
+    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${book.rev}|${this.presence.roster.version}|${this.chronicle.rev}|${asks.length}|${Math.floor(at / 1000)}|${watched}|${this.layer.swarms.rev}`
     if (key === this.cardKey) {
       return this.cardFacts
     }
@@ -261,6 +271,7 @@ export class CivPage {
             place,
           ),
         }
+    this.cardFacts.swarm = planet === null ? swarmCardOf(this.d.seed, this.layer.swarms.of(hostId), (civ) => this.presence.hueOf(civ, false)) : null
     if (this.cardFacts.view !== null) {
       this.cardFacts.view.watching = this.cardFacts.view.civ === watched
     }
@@ -273,6 +284,11 @@ export class CivPage {
   }
 
   /* The galaxy card's civ line for a galaxy's member ids, or null. */
+  /* The share of a star's light its swarm catches (W5), 0 for none: the card portrait draws it. */
+  swarmOf(hostId: number): number {
+    return this.layer.swarms.of(hostId)?.swarm ?? 0
+  }
+
   galaxyLine(members: ReadonlySet<number>): string | null {
     return galaxyCivLine(this.d.seed, galaxyShares(this.layer.book, members, 0))
   }

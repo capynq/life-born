@@ -1,6 +1,7 @@
 import { CIV_ASK_COLUMNS, CIV_EPITAPH_COLUMNS, CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS } from '../features/civs/frame'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer } from '../app/civLayer'
+import type { SwarmMark } from '../app/civSwarms'
 
 const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring'] as const
 const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak'] as const
@@ -34,6 +35,8 @@ export interface CivLayerReadout {
 export interface CivHooks {
   civs(): CivReadout | null
   civLayer(reset?: boolean): CivLayerReadout | null
+  /* The page's swarm index (W5): one entry per light with a swarm, by its host star. */
+  civSwarms(): SwarmMark[]
   /* Each settled light's civ and world place (unwrapped), and the box period: for map measurements. */
   civPlaces(): { period: number; civ: number[]; x: number[]; y: number[]; share: number[] } | null
   civWatch(sysId: number, slot: number, on?: boolean): void
@@ -102,6 +105,7 @@ export function civHooksOf(source: CivSource): CivHooks {
         ships: frame.civShips.length / CIV_SHIP_COLUMNS,
       }
     },
+    civSwarms: () => (source.layer === undefined ? [] : [...source.layer.swarms.byHost.values()].map((m) => ({ ...m }))),
     civLayer: (reset = false) => {
       const layer = source.layer
       if (layer === undefined) {

@@ -24,6 +24,7 @@ export const FIRST_TOAST_KEYS: ReadonlySet<string> = new Set<string>([
   'overlayRings',
   'firstStarfarers',
   'firstContact',
+  'firstMegastructure',
   'galaxyUnited',
   'firstCivLost',
 ])

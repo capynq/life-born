@@ -22,6 +22,7 @@ import type { ShareView } from './shareBar'
 import type { GalaxyLook } from './galaxyPortrait'
 import type { HomeWorldCard } from './worldBar'
 import { WorldPortraitTip, type NameAtCell } from './worldPortraitTip'
+import { SwarmRow, type SwarmCardView } from './swarmRow'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -80,6 +81,7 @@ export class InfoCard {
   private readonly more: CardMore
   private readonly steady: CardSteady
   private readonly homeTip: WorldPortraitTip
+  private readonly swarm: SwarmRow
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
@@ -97,6 +99,8 @@ export class InfoCard {
     this.starPortrait = this.dom.starPortrait
     this.strip = this.dom.strip
     this.homeTip = new WorldPortraitTip(this.portrait, tips)
+    this.swarm = new SwarmRow(tips)
+    this.dom.civ.before(this.swarm.root)
   }
 
   setCloseUp(view: CloseCardView): void {
@@ -170,6 +174,11 @@ export class InfoCard {
     setOptionalLine(this.dom.galaxyCiv, galaxy)
     this.tab = this.dom.frame.place(place, civ)
     this.showMore(this.hasMore)
+  }
+
+  /* A star's swarm row (W5): light captured and who built it, or none. */
+  setSwarm(view: SwarmCardView | null): void {
+    this.swarm.show(this.mode === 'star' ? view : null)
   }
 
   /* The galaxy card's share bar (who holds it), or none. */

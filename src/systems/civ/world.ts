@@ -3,7 +3,7 @@ import { CIV, KEY, LIGHT_FLAG, RELATION, SALT, STAGE, TP_COUNT } from './config'
 import { CurveMemo } from './curve'
 import { unit } from './draws'
 import type { LightGraph } from './graph'
-import { KeyHeap } from './heap'
+import { KeyHeap, LAUNCH_NONE } from './heap'
 import { LightTable, refreshAround, type Linkable } from './lights'
 import { abandonSwarm, inheritSwarm } from './swarm'
 import type { Civ, CivEventKind, CivWorld } from './types'
@@ -53,8 +53,8 @@ export function curveOf(w: CivWorld): CurveMemo {
 }
 
 /* Every key lands at the current year or later, so a handler can never schedule into a year that has already run. */
-export function pushKey(w: CivWorld, year: number, kind: number, civ: number, a = 0, b = 0, prio = 0): void {
-  w.heap.push(Math.max(Math.floor(year), w.civYear), prio, w.seq++, kind, civ, a, b)
+export function pushKey(w: CivWorld, year: number, kind: number, civ: number, a = 0, b = 0, prio = 0, launch = LAUNCH_NONE): void {
+  w.heap.push(Math.max(Math.floor(year), w.civYear), prio, w.seq++, kind, civ, a, b, launch)
 }
 
 /* Same-year foundings run in (birth kind, sysId, slot) order, whatever order they were queued in. */

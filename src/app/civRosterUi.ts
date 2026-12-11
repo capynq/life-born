@@ -22,6 +22,8 @@ import { RailWorlds } from './railWorlds'
 import { ruinShown } from '../systems/world/ruins'
 import type { WorldRow } from './worldWatch'
 import { RULES } from './zoomLadder'
+import { rungInputOf, rungOf } from './civRung'
+import { galaxyRowsOf } from '../features/galaxyRecords/frame'
 
 /* The page's civ presence (LB-124): the roster rail, the map banners and the civilisations view flag. It owns the view flag and the rail's open state (kept in its own storage key, like the help groups); a pick goes through `focus`, the same jump the ask panel and the Story use (FeedFocus: SelectionControl selects, CameraControl flies), so it adds no pose or follow writer. */
 
@@ -332,9 +334,19 @@ export class CivPresence {
     })
   }
 
+  /* Each galaxy record's star count by key, from the latest frame, for the rung's towards III. */
+  private galaxyStars(): (key: number) => number {
+    const stars = new Map<number, number>()
+    for (const row of galaxyRowsOf(this.frame?.galaxies)) {
+      stars.set(row.key, row.stars)
+    }
+    return (key) => stars.get(key) ?? 0
+  }
+
   private renderRail(at: number): void {
     const book = this.d.layer.book
     const rows = this.roster.rows(book, at)
+    const stars = this.galaxyStars()
     const live = rows.filter((r) => !r.ended).length
     const trouble = this.roster.troubled(book, at)
     const news = this.roster.news
@@ -346,7 +358,7 @@ export class CivPresence {
       }
     }
     this.rail.render({
-      rows: rows.map((r) => this.rowView(r)),
+      rows: rows.map((r) => this.rowView(r, stars)),
       head: `${live} alive${trouble > 0 ? ` · ${trouble} in trouble` : ''}`,
       news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, news.icon === 'ended'), emblem: this.emblemOf(news.civ, news.icon === 'ended', true), title: news.title, text: news.text },
       view: this.view,
@@ -355,7 +367,8 @@ export class CivPresence {
     })
   }
 
-  private rowView(r: RosterRow): RailRowView {
+  private rowView(r: RosterRow, stars: (key: number) => number): RailRowView {
+    const info = r.ended ? undefined : this.d.layer.book.civs.get(r.civ)
     const hue = this.hueOf(r.civ, r.ended)
     const status = STATUS_LOOK[r.status]
     const stage = STAGE_LOOK[r.stage]
@@ -376,6 +389,7 @@ export class CivPresence {
       peak: r.peak,
       rev: r.rev,
       world: r.ended ? null : this.worldOf(r.civ),
+      rung: info === undefined ? undefined : rungOf(rungInputOf(info, this.d.layer.swarms, stars)),
     }
   }
 }

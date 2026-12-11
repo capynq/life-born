@@ -32,6 +32,8 @@ export interface CivInfo {
   lostHost: number
   lostSlot: number
   lostAt: number
+  /* The home ring, 0 to 1 (the frame's civRows column 24; W5, design 11.3): habitats are floor(ring x 12). */
+  ring: number
 }
 
 /* An ended civ (civEpitaphs): its home system, the years it was born and ended, why (END in systems/civ/config) and its peak lights. */
@@ -201,7 +203,7 @@ export class CivBook {
       seen.add(id)
       let info = this.civs.get(id)
       if (info === undefined) {
-        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1 }
+        info = { id, parent: -1, homeHost: -1, slot: -1, capitalSys: -1, galaxy: -1, stage: 0, stageYear: 0, born: 0, lights: 0, peak: 0, tpMask: 0, flags: 0, pattern: -1, patternStart: 0, K: 0, P: 0, cover: 0, seatHost: -1, seatSlot: -1, lostHost: -1, lostSlot: -1, lostAt: -1, ring: 0 }
         this.civs.set(id, info)
       }
       info.parent = rows[o + 1]
@@ -226,6 +228,7 @@ export class CivBook {
       info.lostHost = rows[o + 21]
       info.lostSlot = rows[o + 22]
       info.lostAt = rows[o + 23]
+      info.ring = rows[o + 24] ?? 0
       if (info.homeHost >= 0 && info.slot >= 0) {
         this.homeOf.set(id, { host: info.homeHost, slot: info.slot })
       }

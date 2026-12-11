@@ -5,6 +5,7 @@ import { CIV_COVER_STEPS, CIV_MODE, RUIN_COVER, civKeyOf, coverBucketOf, type Ci
 import { civFieldsOf, type CivFields } from './civFields'
 import { cellHash, isDryLand } from './lifePaint'
 import type { OrbitSprite } from './overlay'
+import { homeRingSprites } from './homeRing'
 import { TERRAIN } from './terrain'
 import type { Climate, Surface } from './types'
 
@@ -202,7 +203,8 @@ export function civClimate(base: Climate, surface: Surface, civ: CivLook | undef
   if (hit === undefined) {
     const f = civFieldsOf(surface)
     const look = { ...civ, ice, cover: coverBucketOf(civ.cover) / CIV_COVER_STEPS }
-    const orbits = stationsOf(look, surface.seed)
+    const ring = civ.stage === STAGE.ended ? [] : homeRingSprites(look)
+    const orbits = ring.length === 0 ? stationsOf(look, surface.seed) : [...stationsOf(look, surface.seed), ...ring]
     hit = { ...base, shade: ice ? paintIceWorld(base, f, look, surface.cols) : paintSurfaceWorld(base, f, look, surface.cols), ...(orbits.length > 0 ? { orbits } : {}) }
     mine.set(key, hit)
   }

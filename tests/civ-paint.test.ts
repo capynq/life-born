@@ -19,6 +19,7 @@ import { PATTERN } from '../src/systems/civ/patterns'
 import type { FrameData } from '../src/worker/protocol'
 import type { Climate } from '../src/surface/types'
 import type { PlanetClass } from '../src/systems/types'
+import { lightTable } from './helpers/civLights'
 
 const civ = (stage: number, cover: number, mode: number = CIV_MODE.calm, extra: Partial<CivLook> = {}): CivLook => ({ stage, hue: 3, cover, mode, ice: false, colony: false, ...extra })
 
@@ -323,7 +324,7 @@ function civFrame(p: { rows?: number[][]; lights?: number[][]; epitaphs?: number
     civRows: Float64Array.from((p.rows ?? []).flat()),
     civEpitaphs: Float64Array.from((p.epitaphs ?? []).flat()),
     civAsks: new Float64Array(0),
-    civLights: Float64Array.from((p.lights ?? []).flat()),
+    civLights: lightTable(p.lights ?? []),
     civShips: new Float64Array(0),
   } as unknown as FrameData
 }

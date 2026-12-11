@@ -2,6 +2,7 @@ import { type CloseDrawOptions, type CompanionLight } from './closeGlobe'
 import { type ClosePoint } from './closeup'
 import type { CloudLayer } from './cloudLayer'
 import { drawSelf } from './closeSelfDraw'
+import type { DiscSwarm } from './swarmDisc'
 import { drawCometBody } from './cometBody'
 import { drawImpactFlash } from './impactFlash'
 import { Framebuffer } from './framebuffer'
@@ -139,7 +140,7 @@ export function hostInViewShare(hostX: number, hostY: number, viewW: number, vie
   return t * t * (3 - 2 * t)
 }
 
-function drawCloseSun(fb: Framebuffer, sun: CloseSun): void {
+function drawCloseSun(fb: Framebuffer, sun: CloseSun, swarm: number): void {
   const alpha = sun.alpha ?? 1
   if (sun.dwarf) {
     if (alpha >= SUN_DWARF_MIN_ALPHA) {
@@ -148,7 +149,7 @@ function drawCloseSun(fb: Framebuffer, sun: CloseSun): void {
     return
   }
   if (alpha > 0) {
-    drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, sun.time, sun.id, alpha, sun.mass, 1, alpha)
+    drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, sun.time, sun.id, alpha, sun.mass, 1, alpha, 0, swarm)
   }
 }
 
@@ -253,12 +254,12 @@ function drawActor(fb: Framebuffer, a: CloseActor): void {
   clearDiscOutsideShare(fb, cx, cy, a.r, share, rig)
 }
 
-export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null): void {
+export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null, swarm: DiscSwarm | null = null): void {
   if (scene.self !== undefined) {
-    drawSelf(fb, scene.self, haze)
+    drawSelf(fb, scene.self, haze, swarm)
   }
   for (const sun of scene.suns) {
-    drawCloseSun(fb, sun)
+    drawCloseSun(fb, sun, swarm !== null && sun.id === scene.starId ? swarm.swarm : 0)
   }
   const discs = closeDiscs(scene)
   const blocked = (x: number, y: number): boolean => insideAnyDisc(discs, x, y)

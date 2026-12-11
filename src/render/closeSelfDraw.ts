@@ -5,6 +5,7 @@ import type { SelfRigs } from './closeSelfRigs'
 import type { SelfFocus, SelfScene } from './closeSelfTypes'
 import { BEAM_REACH_FRACTION, drawNeutronClose, whiteDwarfLook } from './closeRemnant'
 import { starSurfaceLook } from './closeStarLook'
+import { drawDarkSphere, drawTransits, drawVeil, isDarkSphere, swarmSurface, type DiscSwarm } from './swarmDisc'
 import type { Framebuffer } from './framebuffer'
 
 const WD_GLOW = 0.9
@@ -38,15 +39,23 @@ export function holeBends(s: SelfScene | undefined): s is SelfScene {
   return s !== undefined && s.focus.kind === 'hole' && s.r >= BEND_BAND[0]
 }
 
-function drawStarSelf(fb: Framebuffer, s: SelfScene): void {
+function drawStarSelf(fb: Framebuffer, s: SelfScene, swarm: DiscSwarm | null): void {
   const { focus, rigs } = s
   rigs.advance(s.realTime, focus.omega, focus.periodS, false, false, false)
-  const look = starSurfaceLook({ id: focus.id, mass: focus.mass, giant: focus.giant, omega: focus.omega })
+  const look = swarmSurface(starSurfaceLook({ id: focus.id, mass: focus.mass, giant: focus.giant, omega: focus.omega }), swarm?.swarm ?? 0)
   const disc = s.r >= 4 ? focus.disc : null
   if (disc !== null) {
     drawDiscHalf(fb, s.cx, s.cy, s.r, disc, false, s.realTime)
   }
-  rigs.star.draw(fb, s.cx, s.cy, s.r, look, rigs.phase + s.viewLon)
+  if (swarm !== null && isDarkSphere(swarm.swarm)) {
+    drawDarkSphere(fb, s.cx, s.cy, s.r, swarm)
+  } else {
+    rigs.star.draw(fb, s.cx, s.cy, s.r, look, rigs.phase + s.viewLon)
+    if (swarm !== null) {
+      drawVeil(fb, s.cx, s.cy, s.r, swarm)
+      drawTransits(fb, s.cx, s.cy, s.r, swarm)
+    }
+  }
   if (disc !== null) {
     drawDiscHalf(fb, s.cx, s.cy, s.r, disc, true, s.realTime)
   }
@@ -59,10 +68,10 @@ function drawHoleSelf(fb: Framebuffer, s: SelfScene, haze: CloudLayer | null): v
   rigs.hole.draw(fb, haze, { cx: s.cx, cy: s.cy, shadowPx: s.r, lambda: focus.lambda, time: s.realTime, axis: focus.axis, jet: rigs.jet, wind: rigs.wind })
 }
 
-export function drawSelf(fb: Framebuffer, s: SelfScene, haze: CloudLayer | null): void {
+export function drawSelf(fb: Framebuffer, s: SelfScene, haze: CloudLayer | null, swarm: DiscSwarm | null = null): void {
   switch (s.focus.kind) {
     case 'star':
-      drawStarSelf(fb, s)
+      drawStarSelf(fb, s, swarm)
       return
     case 'whiteDwarf':
       s.rigs.advance(s.realTime, s.focus.omega, s.focus.periodS, false, false, false)

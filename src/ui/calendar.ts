@@ -33,6 +33,7 @@ export const PIN_TITLE: Record<PinKey, string> = {
   endFreeze: 'The Big Freeze',
   firstStarfarers: 'First starfarers',
   firstContact: 'First contact',
+  firstMegastructure: 'First megastructure',
   galaxyUnited: 'A galaxy united',
   firstCivLost: 'First civilisation lost',
 }

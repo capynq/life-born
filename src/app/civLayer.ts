@@ -7,6 +7,9 @@ import { CivBook } from './civBook'
 import { CivFx } from './civFx'
 import { CivMapBuilder, type CivAnchor, type CivSceneInput, type WorldLabel } from './civMap'
 import { CivShapes } from './civShapes'
+import { SwarmIndex } from './civSwarms'
+import { SwarmScene } from './swarmScene'
+import { RULES } from './zoomLadder'
 
 export type { CivAnchor, CivSceneInput, WorldLabel } from './civMap'
 
@@ -29,6 +32,9 @@ export class CivLayer {
   readonly fx = new CivFx()
   readonly hues = new HueBook()
   readonly shapes = new CivShapes()
+  /* The swarm table (W5), synced by CivPage from the client's store. */
+  readonly swarms = new SwarmIndex()
+  private readonly swarmScene = new SwarmScene()
   readonly map: CivMapBuilder
   readonly buildMs: number[] = []
   readonly drawMs: number[] = []
@@ -123,7 +129,7 @@ export class CivLayer {
   scene(input: CivSceneInput): CivScene | null {
     const b = this.book
     const fx = this.fx
-    if (b.civs.size === 0 && b.count === 0 && fx.embers.length === 0 && fx.fades.length === 0 && fx.pulses.length === 0) {
+    if (b.civs.size === 0 && b.count === 0 && fx.embers.length === 0 && fx.fades.length === 0 && fx.pulses.length === 0 && this.swarms.size === 0) {
       this.map.seen = false
       this.map.anchors.length = 0
       this.map.worlds.length = 0
@@ -135,6 +141,12 @@ export class CivLayer {
     this.map.placeRows(input)
     this.assignHues(input)
     const out = this.map.build(input)
+    out.swarms = this.swarms.byHost
+    out.swarmHalo = input.civView === true && RULES.swarmHalos.shown(input) ? RULES.swarmHalos.alpha(input) : 0
+    this.swarmScene.sync(b, this.swarms, this.hues)
+    out.swarmHue = this.swarmScene.hues
+    out.homeRings = this.swarmScene.rings
+    out.swarmSpin = fx.clock.flow
     this.release(input.at)
     push(this.buildMs, performance.now() - begin)
     return out

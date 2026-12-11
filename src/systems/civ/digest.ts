@@ -14,7 +14,7 @@ function fold(hash: number, bytes: Uint8Array): number {
   return h >>> 0
 }
 
-/* Every number of the model state, in a canonical order: scalars, civs (fields by name), lights by graph index (each with its swarm once begun, derelict or held), ships bound, the heap sorted by (year, prio, seq), pending births, pairs by key, the relabel queue, probe marks and visits by maker. Left out: watch, asks and the command queue, so watching an unanswered civ cannot move the digest. */
+/* Every number of the model state, in a canonical order: scalars, civs (fields by name), lights by graph index (with each link's trade flow; each with its swarm once begun, derelict or held), ships bound, the heap sorted by (year, prio, seq), pending births, pairs by key, the relabel queue, probe marks and visits by maker. Left out: watch, asks and the command queue, so watching an unanswered civ cannot move the digest. */
 export function civNumbers(w: CivWorld): number[] {
   const out: number[] = [w.step, w.civYear, w.nextCivId, w.seq, w.lightSeq, w.halted ? 1 : 0, w.live.length, ...w.live]
   for (const civ of w.civs) {
@@ -34,7 +34,7 @@ export function civNumbers(w: CivWorld): number[] {
     if (s >= 0) {
       out.push(light, t.civ[s], t.share[s], t.stock[s], t.rich[s], t.since[s], t.seqKey[s], t.flags[s])
       for (let k = 0; k < CIV.links; k++) {
-        out.push(t.links[s * CIV.links + k])
+        out.push(t.links[s * CIV.links + k], t.flow[s * CIV.links + k])
       }
     }
     if (w.inbound[light] >= 0) {

@@ -21,6 +21,7 @@ import { oddsWords, yearsLeftText } from '../src/ui/civText'
 import type { FeedDraft, PinKey } from '../src/ui/feedTypes'
 import type { Message } from '../src/ui/messages'
 import type { FrameData } from '../src/worker/protocol'
+import { lightTable } from './helpers/civLights'
 
 const SEED = 2
 
@@ -66,7 +67,7 @@ function frameOf(p: FrameParts): FrameData {
     civRows: Float64Array.from((p.rows ?? []).flat()),
     civEpitaphs: Float64Array.from((p.epitaphs ?? []).flat()),
     civAsks: Float64Array.from((p.asks ?? []).flat()),
-    civLights: Float64Array.from((p.lights ?? []).flat()),
+    civLights: lightTable(p.lights ?? []),
     civShips: new Float64Array(0),
   } as unknown as FrameData
 }
