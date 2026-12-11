@@ -4,6 +4,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 
 ## 2026-12-11
 
+- **Traffic at every level, and megastructures next** (owner: "I want we see more live traffic in the systems and galaxies", "something similar should happen on planets as well", and rendering split so the big picture and a zoomed-in world both work). Megastructures (W5) and traffic are queued after the comets' sim slice; the design is `docs/design/2026-12-11-traffic-and-zoom-levels.md` (LB-133). Open: whether flow dots may stand for a real volume on a real lane (section 3).
 - **A world is one lasting place** (LB-132; owner, from the design note `docs/design/2026-12-11-worlds-that-live-on.md`). Its land follows the planet, its ruins stay and wear away, and a later people on the same world finds what is left. This confirms the integrator's reading of 2026-11-28.
 - **Minds fall back when a people ends by its own hand or fades,** so a second people can rise on that world by itself (LB-132 slice C). Measured cost: at most 15 to 21 more peoples a universe by 120 game-min.
 - **Ruins last a realistic time, not a stretched one** (owner chose against the recommendation): gone in about a million years. A second people almost never finds ruins; the world's land and its history are what carry over.
