@@ -90,25 +90,25 @@ export class CivFx {
     if (this.clock.note(book.worldYear, book.yearsPerSecond, at)) {
       this.flights.clear()
     }
-    this.noteShips(book, at)
+    this.noteShips(book)
   }
 
   /* A row first seen becomes a flight that flies on from its own launch and arrive years, even after its row leaves the table (the table keeps only the 256 soonest to arrive). */
-  private noteShips(book: CivBook, at: number): void {
+  private noteShips(book: CivBook): void {
     const t = book.ships
     for (let o = 0; o + 6 <= t.length; o += 6) {
       const key = shipKey(t[o], t[o + 1], t[o + 2], t[o + 4])
       if (!this.flights.has(key)) {
         const streak = isStreak(t[o + 4] - t[o + 3], this.clock.rate)
-        this.flights.set(key, { civ: t[o], from: t[o + 1], to: t[o + 2], launch: t[o + 3], arrive: t[o + 4], probe: t[o + 5] !== 0, born: at, streak })
+        this.flights.set(key, { civ: t[o], from: t[o + 1], to: t[o + 2], launch: t[o + 3], arrive: t[o + 4], probe: t[o + 5] !== 0, born: this.clock.run, streak })
       }
     }
     evictLatest(this.flights, MAX_FLIGHTS)
   }
 
-  /* How far along its path a ship is drawn: its real place by the world year; a streak is also held to its wall-time glide, so a hop shorter than a frame still shows for LIFE.ship. */
-  progress(f: Flight, year: number, at: number): number {
-    return flightProgress(f, year, at)
+  /* How far along its path a ship is drawn: its real place by the world year; a streak is also held to its glide on the running clock, so a hop shorter than a frame still shows for LIFE.ship and stands while the game is paused. */
+  progress(f: Flight, year: number): number {
+    return flightProgress(f, year, this.clock.run)
   }
 
   fadeInOf(sys: number, civ: number, at: number): number {
@@ -150,7 +150,7 @@ export class CivFx {
     this.embers = this.embers.filter((e) => at - e.born < LIFE.ember)
     this.fades = this.fades.filter((e) => at - e.born < LIFE.markFade)
     for (const [key, f] of this.flights) {
-      if (this.progress(f, this.clock.year, at) >= 1 || !book.civs.has(f.civ) || (f.streak && at - f.born > 600)) {
+      if (this.progress(f, this.clock.year) >= 1 || !book.civs.has(f.civ) || (f.streak && this.clock.run - f.born > 600)) {
         this.flights.delete(key)
       }
     }

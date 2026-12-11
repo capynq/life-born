@@ -61,14 +61,17 @@ export function addShips(m: CivMapBuilder, input: CivSceneInput): void {
 }
 
 function addShip(m: CivMapBuilder, input: CivSceneInput, f: Flight, a: { x: number; y: number }, z: { x: number; y: number }, hue: number): void {
-  const u = m.fx.progress(f, m.fx.clock.year, input.at)
+  if (m.fx.clock.year < f.launch) {
+    return
+  }
+  const u = m.fx.progress(f, m.fx.clock.year)
   const x = a.x + (z.x - a.x) * u
   const y = a.y + (z.y - a.y) * u
   if (x < 0 || y < 0 || x > input.camera.viewW || y > input.camera.viewH) {
     return
   }
   if (f.probe) {
-    m.scene.dots.push(x, y, edgeInk(hue), 0.7)
+    m.scene.dots.push(x, y, edgeInk(hue), 1)
     return
   }
   const back = Math.max(0, u - 0.12)

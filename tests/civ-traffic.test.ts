@@ -3,7 +3,7 @@ import { CivLayer, type CivSceneInput } from '../src/app/civLayer'
 import { CivClock } from '../src/app/civClock'
 import { dotCountOf, dotPlace, flowMulOf, phaseOf, transferOf } from '../src/app/civFlow'
 import { evictLatest, flightProgress, isStreak, type Flight } from '../src/app/civFlight'
-import { FLOW_MAX_DOTS, FLOW_MAX_PER_ROUTE, FLOW_SPEED_PX, MAX_FLIGHTS, SHORT_FLIGHT_S, STREAK_LIFE_S } from '../src/app/civTraffic.constants'
+import { FLOW_DASH_PX, FLOW_MAX_DOTS, FLOW_MAX_PER_ROUTE, FLOW_SPEED_PX, MAX_FLIGHTS, SHORT_FLIGHT_S, STREAK_LIFE_S } from '../src/app/civTraffic.constants'
 import { RULES } from '../src/app/zoomLadder'
 import { CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
 import { Camera } from '../src/render/camera'
@@ -145,14 +145,25 @@ describe('a ship flies its real flight', () => {
     expect(a).toBeCloseTo(0.5, 2)
   })
 
-  test('at a fast clock a flight is the short streak: it starts at the launch and glides', () => {
+  test('at a fast clock a flight is the short streak: it starts at the launch, glides, and stands while paused', () => {
     const layer = new CivLayer()
     const frame = oneCiv([ship()], 0.9 * SPAN, 1e7)
     layer.observe(frame, 0)
     expect(placeOf(layer, frame, 0)).toBeCloseTo(0, 2)
+    for (let t = 0.1; t < STREAK_LIFE_S / 2; t += 0.1) {
+      layer.observe(frame, t)
+      layer.scene(inputOf(frame, t))
+    }
+    layer.observe(frame, STREAK_LIFE_S / 2)
     expect(placeOf(layer, frame, STREAK_LIFE_S / 2)).toBeCloseTo(0.5, 1)
     expect(layer.fx.flights.size).toBe(1)
-    layer.scene(inputOf(frame, STREAK_LIFE_S + 0.1))
+    const held = oneCiv([ship()], 0.9 * SPAN, 0)
+    layer.observe(held, STREAK_LIFE_S / 2 + 0.1)
+    expect(placeOf(layer, held, STREAK_LIFE_S / 2 + 3)).toBeCloseTo(0.5, 1)
+    for (let t = STREAK_LIFE_S / 2 + 3.1; t < STREAK_LIFE_S + 3.5; t += 0.1) {
+      layer.observe(frame, t)
+      layer.scene(inputOf(frame, t))
+    }
     expect(layer.fx.flights.size).toBe(0)
   })
 
@@ -220,17 +231,18 @@ describe('trade flow on the drawn routes', () => {
     expect(transferOf(-10, 1)).toBeCloseTo(2.5, 9)
     expect(transferOf(10, 8)).toBeCloseTo(5, 9)
     expect(dotCountOf(0)).toBe(0)
-    expect(dotCountOf(0.02)).toBe(0)
-    expect(dotCountOf(0.05)).toBe(1)
-    expect(dotCountOf(0.5)).toBe(2)
-    expect(dotCountOf(1.3)).toBe(5)
+    expect(dotCountOf(0.0005)).toBe(0)
+    expect(dotCountOf(0.001)).toBe(1)
+    expect(dotCountOf(0.004)).toBe(2)
+    expect(dotCountOf(0.01)).toBe(3)
+    expect(dotCountOf(0.03)).toBe(4)
     expect(dotCountOf(99)).toBe(FLOW_MAX_PER_ROUTE)
-    expect(dotCountOf(1)).toBeGreaterThan(dotCountOf(0.2))
+    expect(dotCountOf(0.01)).toBeGreaterThan(dotCountOf(0.002))
   })
 
   test('no trade between level lights, no dots; a gap draws them', () => {
     expect(dotsOf(rowsFor(-1, 10, 10)).length).toBe(0)
-    expect(dotsOf(rowsFor(-1)).length / 4).toBe(dotCountOf(transferOf(28, 1)))
+    expect(dotsOf(rowsFor(-1)).length / (4 * FLOW_DASH_PX)).toBe(dotCountOf(transferOf(28, 1)))
   })
 
   test('none in a dark age or a civil war, more in a trade boom', () => {
@@ -239,8 +251,8 @@ describe('trade flow on the drawn routes', () => {
     expect(flowMulOf(PATTERN.tradeBoom, 0)).toBe(2)
     expect(flowMulOf(PATTERN.golden, 0)).toBe(1.5)
     expect(flowMulOf(PATTERN.tradeBoom, 1)).toBe(1)
-    const calm = dotsOf(rowsFor(-1, 12, 8)).length
-    const boom = dotsOf(rowsFor(PATTERN.tradeBoom, 12, 8)).length
+    const calm = dotsOf(rowsFor(-1, 10.02, 10)).length
+    const boom = dotsOf(rowsFor(PATTERN.tradeBoom, 10.02, 10)).length
     expect(boom).toBeGreaterThan(calm)
   })
 
@@ -290,8 +302,10 @@ describe('trade flow on the drawn routes', () => {
       expect(phaseOf(s, s + 7)).toBeGreaterThanOrEqual(0)
       expect(phaseOf(s, s + 7)).toBeLessThan(1)
     }
-    expect(dotPlace(0, 50, 0.25, 0, 2)).toBeCloseTo(0.25, 9)
-    expect(dotPlace(0, 50, 0.25, 1, 2)).toBeCloseTo(0.75, 9)
+    expect(dotPlace(0, 50, 0.25, 0)).toBeCloseTo(0.25, 9)
+    expect(dotPlace(0, 50, 0.25, 1)).toBeCloseTo(0.75, 9)
+    expect(dotPlace(0, 50, 0.25, 2)).toBeCloseTo(0.5, 9)
+    expect(dotPlace(0, 50, 0.25, 3)).toBeCloseTo(0, 9)
     const one = dotsOf(rowsFor(-1))
     const two = dotsOf(rowsFor(-1))
     expect(two).toEqual(one)
@@ -329,7 +343,7 @@ describe('trade flow on the drawn routes', () => {
     }
     expect(layer.map.drawn.length).toBeGreaterThan(300)
     expect(demand).toBeGreaterThan(FLOW_MAX_DOTS)
-    expect(scene.dots.length / 4).toBeLessThanOrEqual(FLOW_MAX_DOTS)
-    expect(scene.dots.length / 4).toBeGreaterThan(FLOW_MAX_DOTS * 0.8)
+    expect(scene.dots.length / (4 * FLOW_DASH_PX)).toBeLessThanOrEqual(FLOW_MAX_DOTS)
+    expect(scene.dots.length / (4 * FLOW_DASH_PX)).toBeGreaterThan(FLOW_MAX_DOTS * 0.8)
   })
 })

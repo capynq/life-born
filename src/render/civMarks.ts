@@ -118,9 +118,9 @@ export function crown(fb: Framebuffer, cx: number, cy: number, alpha: number): v
   }
 }
 
-/* A ship: a white head and a short trail in its civ's route ink back toward where it left. */
+/* A ship: a white head and a short trail in its civ's route ink back toward where it left. The trail takes the head's alpha, so at full alpha it is solid: a dithered trail that moves crawls as its pixels cross the Bayer cells. */
 export function ship(fb: Framebuffer, x: number, y: number, tx: number, ty: number, ink: number, alpha: number): void {
-  line(fb, tx, ty, x, y, ink, alpha * 0.8, 1)
+  line(fb, tx, ty, x, y, ink, alpha, 1)
   dithered(fb, x, y, MAP_INK.ship, alpha)
 }
 
