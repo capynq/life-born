@@ -3,6 +3,7 @@ import { edgeInk, fillInk, routeInk } from '../render/civInk'
 import { C } from '../render/palette'
 import { LIFE, type Flight, type Pulse } from './civFx'
 import type { CivMapBuilder, CivSceneInput, WorldRole } from './civMap'
+import { RULES } from './zoomLadder'
 
 /* The civ scene's marks beside the regions (LB-124 map A): trade routes and ships at galaxy zoom, probe diamonds close in, the world rings and labels at system zoom, and the event pulses. Each writes into the builder's scene. */
 
@@ -12,7 +13,6 @@ const STAR_RING_PX = 14
 const WORLD_RING_PX = 6
 const WORLD_REACH_PX = 400
 const MARK_ALPHA = 0.55
-export const SYSTEM_MARKS_FROM = 0.3
 
 /* Trade routes as dashed lines in the route ink; the selected light's civ draws solid. */
 export function addRoutes(m: CivMapBuilder, input: CivSceneInput): void {
@@ -107,7 +107,7 @@ export function addWorlds(m: CivMapBuilder, input: CivSceneInput): void {
   if (worldAt === undefined) {
     return
   }
-  const alpha = Math.min(1, (input.system - SYSTEM_MARKS_FROM) / (1 - SYSTEM_MARKS_FROM) + 0.3)
+  const alpha = RULES.systemMarks.alpha(input)
   const done = new Set<string>()
   const mark = (civ: number, index: number, host: number, slot: number, role: WorldRole): void => {
     const hue = m.hues.hueOf(civ)
@@ -170,7 +170,7 @@ function pulseSys(m: CivMapBuilder, p: Pulse): number {
 }
 
 export function addPulses(m: CivMapBuilder, input: CivSceneInput): void {
-  const k = input.far > 0.5 ? 0.6 : 1
+  const k = RULES.farView.shown(input) ? 0.6 : 1
   for (const p of m.fx.pulses) {
     const hue = m.inView.has(p.civ) ? m.hues.hueOf(p.civ) : -1
     const at = hue < 0 ? null : m.screen(input, pulseSys(m, p), 12)

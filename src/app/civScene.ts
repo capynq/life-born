@@ -1,12 +1,12 @@
-import { ART_SCALE } from '../config'
-import { systemViewAlpha, type Camera } from '../render/camera'
+import type { Camera } from '../render/camera'
 import { planetAnchorInto } from '../render/planetGeometry'
-import { farZoomOf, starLodAlpha } from '../render/sceneMath'
+import { farZoomOf } from '../render/sceneMath'
 import type { CivScene } from '../render/territory'
 import { isPresent, type SlotReading } from '../systems/slots'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer } from './civLayer'
 import type { TickContext } from './tickContext'
+import { zoomBands, type Bands } from './zoomLadder'
 
 export interface CivSceneOpts {
   /* The civilisations view (V) is on. */
@@ -20,8 +20,8 @@ export interface CivSceneOpts {
 const anchor = { x: 0, y: 0 }
 
 /* The zoom bands the civ layer draws by: `far` near 1 at map zoom (stars folded into galaxy glows), `system` near 1 at system view. */
-export function civBands(camera: Camera, galaxies: TickContext['galaxiesImaged']): { far: number; system: number } {
-  return { far: 1 - starLodAlpha(camera.zoom, farZoomOf(galaxies)), system: systemViewAlpha(camera.zoom * ART_SCALE) }
+export function civBands(camera: Camera, galaxies: TickContext['galaxiesImaged']): Bands {
+  return zoomBands(camera.zoom, farZoomOf(galaxies))
 }
 
 /* The tick's civ scene (DrawPhase.compose): the zoom bands as the scene draws them, map (stars folded into galaxy glows) and system view, the selected body, and where a world sits on screen at system zoom. */

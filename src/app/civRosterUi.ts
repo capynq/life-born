@@ -21,6 +21,7 @@ import { galaxyShares, shareViewOf } from './civShare'
 import { RailWorlds } from './railWorlds'
 import { ruinShown } from '../systems/world/ruins'
 import type { WorldRow } from './worldWatch'
+import { RULES } from './zoomLadder'
 
 /* The page's civ presence (LB-124): the roster rail, the map banners and the civilisations view flag. It owns the view flag and the rail's open state (kept in its own storage key, like the help groups); a pick goes through `focus`, the same jump the ask panel and the Story use (FeedFocus: SelectionControl selects, CameraControl flies), so it adds no pose or follow writer. */
 
@@ -43,7 +44,6 @@ const BOX_EVERY_MS = 500
 const MAX_FAR = 12
 const MAX_NEAR = 16
 const SMALL_UNDER = 3
-const SYSTEM_LABELS_FROM = 0.5
 /* The map's share strip under a galaxy's label: its size in CSS pixels, and how long it stays after the pointer leaves the label. */
 const STRIP_W = 132
 const STRIP_H = 14
@@ -277,9 +277,11 @@ export class CivPresence {
       this.boxAt = at + BOX_EVERY_MS / 1000
       this.uiBoxes = this.panelBoxes()
     }
-    const items = system >= SYSTEM_LABELS_FROM ? this.worldItems(this.d.layer.worlds) : this.bannerItems(this.d.layer.anchors, at, far)
+    const bands = { far, system }
+    const farView = RULES.farView.shown(bands)
+    const items = RULES.worldLabels.shown(bands) ? this.worldItems(this.d.layer.worlds) : this.bannerItems(this.d.layer.anchors, at, farView)
     const avoid = this.uiBoxes.length === 0 ? galaxyBoxes : [...galaxyBoxes, ...this.uiBoxes]
-    this.banners.render(book.civs.size + book.epitaphs.size === 0 ? [] : placeBanners(items, avoid, width, height, far > 0.5 ? MAX_FAR : MAX_NEAR))
+    this.banners.render(book.civs.size + book.epitaphs.size === 0 ? [] : placeBanners(items, avoid, width, height, farView ? MAX_FAR : MAX_NEAR))
     this.d.layer.noteDom(performance.now() - begin)
   }
 
@@ -295,7 +297,7 @@ export class CivPresence {
     return out
   }
 
-  private bannerItems(anchors: readonly CivAnchor[], at: number, far: number): BannerItem[] {
+  private bannerItems(anchors: readonly CivAnchor[], at: number, farView: boolean): BannerItem[] {
     const book = this.d.layer.book
     const out: BannerItem[] = []
     for (const a of anchors) {
@@ -316,7 +318,7 @@ export class CivPresence {
         warn: status === 'war' || status === 'brink',
         ended: a.ended,
         size: a.ended ? 0 : a.stars,
-        small: a.ended || a.stars < SMALL_UNDER || far > 0.5,
+        small: a.ended || a.stars < SMALL_UNDER || farView,
       })
     }
     return out

@@ -7,8 +7,10 @@ import { emptyScene, growStamps, INNER_SHARE, type CivScene } from '../render/te
 import type { BodyView } from '../render/view'
 import type { CivBook } from './civBook'
 import { LIFE, type CivFx } from './civFx'
-import { addMarks, addPulses, addRoutes, addShips, addWorlds, SYSTEM_MARKS_FROM } from './civMapMarks'
+import { addMarks, addPulses, addRoutes, addShips, addWorlds } from './civMapMarks'
 import type { CivShapes } from './civShapes'
+import { groundCapped, RULES } from './zoomLadder'
+import { GROUND_WORLD, MAX_REACH_PX } from './zoomLadder.constants'
 
 /* The tick's civ scene (LB-124 map A): one stamp per settled light, each civ's stamps in one run, for the territory renderer, which draws settled ground (where any civ's lights are) and gives a stretch of it to one civ only where that civ clearly holds it, the rest shared (map6: a galaxy's civs are interleaved star by star, so a region per civ would be false), in stripes of the two civs that hold most there at galaxy zoom; closer in, a pip in its civ's hue on every settled star, so each star's owner shows; a crown on the capital, routes along trade links and ships between lights at galaxy zoom, a border line only where two civs that chose a border meet, and an ended civ's dotted grey outline while it fades. At system zoom the regions fade and the capital, home and colony worlds take a ring in their civ's edge ink and a label (civMapMarks). It also lists each civ's anchor (its capital on screen) for the banners. */
 
@@ -48,17 +50,9 @@ const UNITS = 7
 const MIN_INNER_FAR = 3
 const MIN_INNER = 3.5
 const MAX_INNER = 10
-/* The settled ground's kernel reach in world units: about half the civs' own settling reach (CIV.reach 40), so a galaxy's settled lights join into one ground at galaxy zoom. */
-const GROUND_WORLD = 22
-export const MAX_REACH_PX = 22
 /* How long a settled map stands while the camera holds still (territoryMemo). */
 const SETTLE_EVERY_S = 0.25
-/* How much the region fades at system zoom, where the world rings take over. */
-const SYSTEM_FADE = 0.6
 const WAR_SWAP_S = 1.6
-const ROUTES_UNTIL_FAR = 0.6
-const MARKS_UNTIL_FAR = 0.25
-const PIPS_UNTIL_FAR = 0.75
 const VIEW_DENSITY = 0.62
 const DENSITY = 0.5
 /* Shared ground: at galaxy zoom (while the ground's reach is capped) nothing in the default view, stripes of its two strongest civs in the civilisations view; closer in, quiet grey under the star pips, which carry the colour. */
@@ -143,27 +137,29 @@ export class CivMapBuilder {
     this.seen = false
     out.view = input.civView === true
     out.density = out.view ? VIEW_DENSITY : DENSITY
-    const far = GROUND_WORLD * input.camera.zoom < MAX_REACH_PX
+    const far = groundCapped(input.camera.zoom)
     out.stripes = far && out.view
     out.quiet = far && !out.view
     out.sharedDensity = out.stripes ? STRIPE_DENSITY : out.view ? VIEW_SHARED_DENSITY : SHARED_DENSITY
-    out.fronts = input.system < 0.5
+    out.fronts = RULES.fronts.shown(input)
     out.borders = this.borders
-    out.shipAlpha = 1 - input.system * 0.5
+    out.shipAlpha = RULES.ships.alpha(input)
     out.at = input.at
     out.pose.x = input.camera.x
     out.pose.y = input.camera.y
     out.pose.zoom = input.camera.zoom
     out.stale = SETTLE_EVERY_S
     this.fillStamps(input)
-    if (input.far < ROUTES_UNTIL_FAR && input.system < 0.5) {
+    if (RULES.routes.shown(input)) {
       addRoutes(this, input)
+    }
+    if (RULES.ships.shown(input)) {
       addShips(this, input)
     }
-    if (input.far < MARKS_UNTIL_FAR && input.system < 0.5) {
+    if (RULES.probes.shown(input)) {
       addMarks(this, input)
     }
-    if (input.system >= SYSTEM_MARKS_FROM && input.worldAt !== undefined) {
+    if (RULES.systemMarks.shown(input) && input.worldAt !== undefined) {
       addWorlds(this, input)
     }
     addPulses(this, input)
@@ -177,9 +173,9 @@ export class CivMapBuilder {
     const out = this.scene
     out.stamps = growStamps(out.stamps, b.count + b.civs.size + fx.embers.length)
     const s = out.stamps
-    const fade = 1 - SYSTEM_FADE * input.system
+    const fade = RULES.regions.alpha(input)
     const swap = input.still === true ? 0 : Math.floor(input.at / WAR_SWAP_S) & 1
-    const pips = !out.stripes && !out.quiet && input.far < PIPS_UNTIL_FAR && input.system < 1 ? fade * (1 - input.system) : 0
+    const pips = !out.stripes && !out.quiet && RULES.pips.shown(input) ? RULES.pips.alpha(input) : 0
     let n = 0
     for (const shape of this.shapes.shapes) {
       const info = b.civs.get(shape.civ)
@@ -221,7 +217,7 @@ export class CivMapBuilder {
       }
       if (capital !== null) {
         this.anchors.push({ civ: shape.civ, x: capital.x, y: capital.y, stars: Math.max(1, info.lights), ended: false, edge: Number.NaN })
-        out.crowns.push(capital.x, capital.y, 1 - input.system * 0.6)
+        out.crowns.push(capital.x, capital.y, RULES.crowns.alpha(input))
       } else if (n > start) {
         this.anchors.push(this.edgeAnchor(input, shape.civ, shape.capital, Math.max(1, info.lights)) ?? { civ: shape.civ, x: s.x[start], y: s.y[start], stars: Math.max(1, info.lights), ended: false, edge: Number.NaN })
       }
