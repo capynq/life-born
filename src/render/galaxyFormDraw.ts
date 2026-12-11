@@ -23,6 +23,7 @@ import {
   MIN_RADIUS_PX,
   RES_KEEP,
   RES_MAX,
+  SPREAD_PER_ROOT_STAR,
   TAIL_REACH,
 } from './galaxyForm.constants'
 import { blitForm, depositFormHaze, type FormPlace } from './galaxyFormBlit'
@@ -40,7 +41,7 @@ export interface FormMembers {
   pw: ArrayLike<number>
 }
 
-
+/* The members' mean distance from their centre, capped by the galaxy's size for its star count: a loose dwarf's few far members would otherwise paint it as a wide faint sheet. */
 function inputOf(g: Galaxy, cls: FormClass, members: FormMembers | undefined): FormInput {
   if (members !== undefined && members.n >= MIN_MEMBERS_READ) {
     let w = 0
@@ -66,7 +67,7 @@ function inputOf(g: Galaxy, cls: FormClass, members: FormMembers | undefined): F
         xy += members.pw[k] * dx * dy
         spread += members.pw[k] * Math.hypot(dx, dy)
       }
-      return { cls, cx, cy, xx: xx / w, yy: yy / w, xy: xy / w, spread: spread / w, mass: g.stellarMass }
+      return { cls, cx, cy, xx: xx / w, yy: yy / w, xy: xy / w, spread: Math.min(spread / w, SPREAD_PER_ROOT_STAR * Math.sqrt(g.count)), mass: g.stellarMass }
     }
   }
   const half = (g.radius * g.radius) / 4

@@ -316,10 +316,10 @@ describe('cosmos opening', () => {
     expect(fnv(JSON.stringify(LEGEND))).toBe(2887297581)
     const expected: [string, string, number, number, number][] = [
       ['off', 'zoom 0.5', 1869610585, 2166136261, 2166136261],
-      ['normal', 'zoom 0.5', 582852098, 718496185, 241023941],
-      ['normal', 'zoom 0.9', 3828679198, 4143294952, 241023941],
-      ['normal', 'zoom 1.6', 2553559596, 1547415676, 241023941],
-      ['vivid', 'zoom 1.6', 2553559596, 1180114353, 241023941],
+      ['normal', 'zoom 0.5', 582852098, 1119989076, 241023941],
+      ['normal', 'zoom 0.9', 3828679198, 3064557464, 241023941],
+      ['normal', 'zoom 1.6', 2553559596, 4176566290, 241023941],
+      ['vivid', 'zoom 1.6', 2553559596, 2472914446, 241023941],
     ]
     const galaxies = [galaxy, far]
     const zooms: Record<string, number> = { 'zoom 0.5': 0.5, 'zoom 0.9': 0.9, 'zoom 1.6': 1.6 }

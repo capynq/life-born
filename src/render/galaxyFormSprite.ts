@@ -1,6 +1,6 @@
 import { hash32 } from '../sim/rng'
-import { FORM_LOOK, FORM_REACH, HAZE_KNOT, KNOT_SOFT, LIT_HAZE, HAZE_OLD, HAZE_YOUNG, RES_MAX, RES_MIN, RES_STEP, SPRITE_CACHE, TAIL_REACH } from './galaxyForm.constants'
-import { formLightAt, formSpecOf, knotAt, valueNoise, type FormClass, type FormLight } from './galaxyForm'
+import { CORE_WARM_FROM, CORE_WARM_TO, DISC_BLUE, DISC_BLUE_TO, FORM_LOOK, FORM_REACH, HAZE_KNOT, KNOT_SOFT, LIT_HAZE, HAZE_OLD, HAZE_YOUNG, RES_MAX, RES_MIN, RES_STEP, SPRITE_CACHE, TAIL_REACH } from './galaxyForm.constants'
+import { formLightAt, formSpecOf, isDiscForm, knotAt, smooth, valueNoise, type FormClass, type FormLight } from './galaxyForm'
 
 /* A form's fields at one resolution, face-on and unrotated, spanning [-reach, reach] disc radii: the tone on the light ramp (0 to cap), youth, knot strength and colour, and the haze colour. The angle, tilt, size and dither are applied when it is drawn, so one sprite serves every angle and the dither stays still on screen. */
 export interface FormSprite {
@@ -89,6 +89,7 @@ export function buildFormSprite(seed: number, cls: FormClass, res: number): Form
   const px = (2 * FORM_REACH) / res
   const light: FormLight = { light: 0, young: 0, dust: 0 }
   const radiusPx = res / (2 * FORM_REACH)
+  const disc = isDiscForm(cls)
   for (let k = 0; k < spec.knots.length; k++) {
     const knot = knotAt(spec, k)
     const sig = Math.max(0.45, knot.size * radiusPx)
@@ -117,8 +118,10 @@ export function buildFormSprite(seed: number, cls: FormClass, res: number): Form
       formLightAt(spec, a, b, light)
       const lit = light.light * (1 - Math.min(0.9, light.dust))
       s.tone[o] = toneOf(lit)
-      s.young[o] = light.young
-      putHaze(s, o, light.light * (1 - Math.min(0.9, light.dust * 1.4)), light.young, s.knot[o], s.pink[o] === 1)
+      const rr = Math.hypot(a, b)
+      const young = Math.max(light.young, disc ? DISC_BLUE * smooth(CORE_WARM_TO, DISC_BLUE_TO, rr) : 0) * smooth(CORE_WARM_FROM, CORE_WARM_TO, rr)
+      s.young[o] = young
+      putHaze(s, o, light.light * (1 - Math.min(0.9, light.dust * 1.4)), young, s.knot[o], s.pink[o] === 1)
     }
   }
   return measureLit(s)

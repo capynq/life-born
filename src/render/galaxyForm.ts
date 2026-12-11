@@ -121,7 +121,7 @@ function irregularLight(s: FormSpec, a: number, b: number, out: FormLight): Form
   const lop = Math.hypot(a - 0.12, b * 1.15)
   const n = valueNoise(a * 3.2 + 7, b * 3.2 + 3, s.seed)
   let light = 0.7 * Math.exp(-lop / 0.3) * (0.45 + 0.9 * n)
-  let young = 0.55
+  let young = 0.65
   for (const k of s.knots) {
     const d2 = (a - k.a) ** 2 + (b - k.b) ** 2
     const g = Math.exp(-d2 / (2 * (k.size * 1.4) ** 2))

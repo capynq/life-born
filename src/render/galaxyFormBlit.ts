@@ -1,9 +1,8 @@
 import { CLOUD_FACTOR, type CloudLayer } from './cloudLayer'
 import { BAYER4 } from './dither'
 import type { Framebuffer } from './framebuffer'
-import { HAZE_BLOB_CELLS, HAZE_BLOB_SIGMA, KNOT_COLOURS, KNOT_HOT, KNOT_SOFT, KNOT_SOLID, OLD_RAMP, YOUNG_RAMP } from './galaxyForm.constants'
+import { HAZE_BLOB_CELLS, HAZE_BLOB_SIGMA, KNOT_COLOURS, KNOT_HOT, KNOT_SOFT, KNOT_SOLID, OLD_RAMP, YOUNG_FROM, YOUNG_RAMP, YOUNG_TO } from './galaxyForm.constants'
 import type { FormSprite } from './galaxyFormSprite'
-import { C } from './palette'
 
 /* Where and how one sprite lands on screen: its centre and disc radius in art pixels, position angle and axis ratio, a tone gain, the paint alpha, and the crossfade share with its dither half (keep = 1 for pixels where the share beats the shifted Bayer threshold, 0 for the others, -1 for all). */
 export interface FormPlace {
@@ -34,24 +33,38 @@ function bayerAt(x: number, y: number): number {
   return BAYER4[(y & 3) * 4 + (x & 3)]
 }
 
-/* The pixel of the form at sprite cell o, or -1 for none. */
-function formPixel(s: FormSprite, o: number, gain: number, x: number, y: number): number {
-  const knot = s.knot[o]
+/* Which ramp a cell paints from: old below YOUNG_FROM, young above YOUNG_TO, and an ordered mix only in the band between, so arms and bulge stay solid colours instead of a checker of both. */
+function isYoung(young: number, x: number, y: number): boolean {
+  if (young <= YOUNG_FROM) {
+    return false
+  }
+  if (young >= YOUNG_TO) {
+    return true
+  }
+  return (young - YOUNG_FROM) / (YOUNG_TO - YOUNG_FROM) > bayerAt(x + 1, y + 2)
+}
+
+/* The pixel of the form at sprite cell o, or -1 for none. The paint alpha dims the tone (and the knots) down the ramp, so a fading form stays solid and goes dark from its rim in, never thinning to spaced dots; light below the first step paints nothing, undithered. */
+function formPixel(s: FormSprite, o: number, gain: number, alpha: number, x: number, y: number): number {
+  const knot = s.knot[o] * alpha
   if (knot > KNOT_SOLID) {
     return s.pink[o] === 1 ? (knot > KNOT_HOT ? KNOT_COLOURS.pinkHot : KNOT_COLOURS.pink) : knot > KNOT_HOT ? KNOT_COLOURS.blueHot : KNOT_COLOURS.blue
   }
   if (knot > KNOT_SOFT && knot > bayerAt(x, y) * 0.8) {
     return s.pink[o] === 1 ? KNOT_COLOURS.pink : KNOT_COLOURS.blueSoft
   }
-  const tone = s.tone[o] * gain
+  const tone = s.tone[o] * gain * alpha
   if (tone <= 0) {
     return -1
   }
-  const young = s.young[o] > bayerAt(x + 1, y + 2)
+  const young = isYoung(s.young[o], x, y)
   const t = tone * (young ? YOUNG_LAST : OLD_LAST)
   const step = Math.floor(t)
-  const i = t - step > bayerAt(x, y) ? step + 1 : step
-  return young ? YOUNG_RAMP[Math.min(YOUNG_LAST, i)] : OLD_RAMP[Math.min(OLD_LAST, i)]
+  if (step === 0) {
+    return -1
+  }
+  const i = Math.min(young ? YOUNG_LAST : OLD_LAST, t - step > bayerAt(x, y) ? step + 1 : step)
+  return young ? YOUNG_RAMP[i] : OLD_RAMP[i]
 }
 
 /* Draws the sprite rotated, tilted and scaled into the framebuffer, sampling its fields per screen pixel so the dither stays put on screen. Returns the pixels written. */
@@ -87,21 +100,14 @@ export function blitForm(fb: Framebuffer, s: FormSprite, p: FormPlace): number {
       }
       const ix = u | 0
       const iy = w | 0
-      if (p.alpha < 1 && p.alpha <= bayerAt(x, y)) {
-        continue
-      }
       if (p.keep >= 0 && (p.share > bayerAt(x + 2, y + 1) ? 1 : 0) !== p.keep) {
         continue
       }
-      const index = formPixel(s, iy * res + ix, p.gain, x, y)
+      const index = formPixel(s, iy * res + ix, p.gain, p.alpha, x, y)
       if (index < 0) {
         continue
       }
-      const at = y * width + x
-      if (index === C.abyss && pixels[at] !== C.void) {
-        continue
-      }
-      pixels[at] = index
+      pixels[y * width + x] = index
       written++
     }
   }

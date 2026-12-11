@@ -15,8 +15,17 @@ export const FORM_LOOK = {
 /* An elliptical's light scale in disc radii: its members sit closer in than a disc's, so its glow is kept wider than the mock's 0.3 to reach them. */
 export const ELLIPTICAL_SCALE = 0.42
 
-export const YOUNG_RAMP: readonly number[] = [C.abyss, C.deep, C.navy, C.indigo, C.slate, C.steel, C.haze, C.mist, C.starWhiteBlue]
-export const OLD_RAMP: readonly number[] = [C.abyss, C.deep, C.darkRock, C.rock, C.desert, C.sand, C.starPale]
+/* The light ramps, step 0 unpainted: blue arms of young stars, and a warm old-star ramp from brown through gold to pale for every bulge and all of an elliptical. A cell's youth picks its ramp, old up to YOUNG_FROM and young from YOUNG_TO, mixed only between. */
+export const YOUNG_RAMP: readonly number[] = [C.abyss, C.deep, C.indigo, C.slate, C.steel, C.haze, C.mist, C.starWhiteBlue]
+export const OLD_RAMP: readonly number[] = [C.abyss, C.deep, C.darkRock, C.ochre, C.desert, C.starYellow, C.sand, C.starPale]
+export const YOUNG_FROM = 0.35
+export const YOUNG_TO = 0.6
+/* Youth is held off within the bulge, CORE_WARM_FROM to CORE_WARM_TO disc radii from the centre, so every class has a warm core. */
+export const CORE_WARM_FROM = 0.06
+export const CORE_WARM_TO = 0.24
+/* A disc's old light outside the bulge (between the arms) is the blue-grey of the disc, rising to DISC_BLUE youth from CORE_WARM_TO to DISC_BLUE_TO disc radii. */
+export const DISC_BLUE = 0.7
+export const DISC_BLUE_TO = 0.42
 /* Knot strengths: above SOLID a knot pixel is solid, above HOT its brighter colour, above SOFT it is dithered in. */
 export const KNOT_HOT = 0.85
 export const KNOT_SOLID = 0.55
@@ -36,9 +45,11 @@ export const SPRITE_CACHE = 160
 /* Sprite pixels built in one frame before a galaxy falls back to the nearest sprite it already has. */
 export const BUILD_BUDGET_PX = 40000
 
-/* The disc radius of the form as a multiple of its members' mean distance from the centre (the painted light fades out near 0.6 disc radii, out where the last tenth of the members lie); the mean is steadier than the rms against a few far members. */
-export const RADIUS_PER_SPREAD = 6
+/* The disc radius of the form as a multiple of its members' mean distance from the centre: the arm tips (about one disc radius) end just outside the members' outline, so the hovered outline and the form agree; the mean is steadier than the rms against a few far members. */
+export const RADIUS_PER_SPREAD = 4
 export const MIN_RADIUS_PX = 1.5
+/* The spread a galaxy of n stars may paint at most, in world units per square root of n (a 150-star disc reads about 400). */
+export const SPREAD_PER_ROOT_STAR = 45
 
 /* Easing, in wall seconds: the member moment tensor, the size in log space (about 95% of a step in SIZE_EASE_S), the merge tails. */
 export const MOMENT_EASE_S = 3
