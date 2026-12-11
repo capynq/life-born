@@ -1,7 +1,7 @@
 ---
 id: LB-133
 title: Traffic at every zoom level on one ladder of detail
-kind: feature
+kind: task
 status: doing
 priority: P1
 size: L
