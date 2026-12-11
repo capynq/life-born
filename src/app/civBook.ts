@@ -1,5 +1,6 @@
 import { CIV_EPITAPH_COLUMNS, CIV_LIGHT_COLUMNS, CIV_MARK, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS } from '../features/civs/frame'
 import { Kind } from '../sim/bodies'
+import { YEARS_PER_GAME_SECOND } from '../systems/star'
 import type { FrameData } from '../worker/protocol'
 
 /* The page's copy of the sim's civ tables (LB-9 C4, design 3.6), read once per new frame. The frame's buffers are recycled, so everything kept is copied. Lights and ships name systems by sysId; `indexOfSys` maps them to this frame's body index, and a light whose system the frame no longer holds is skipped by the readers. Each read also diffs the settled lights and probe marks against the last read, so the layer can pulse what changed; the first read after load only primes. */
@@ -72,11 +73,15 @@ export class CivBook {
   /* The planet slot a settled light shows its colony on (-1 for none). */
   colony = new Int32Array(0)
   share = new Float32Array(0)
+  /* Each light's stock (the frame's civLights column 4): the trade flow on a link is the sim's rate times the gap of its two lights' stock. */
+  stock = new Float32Array(0)
   since = new Float64Array(0)
   flags = new Uint8Array(0)
   links = new Int32Array(0)
   ships: Float64Array = new Float64Array(0)
   worldYear = 0
+  /* The commanded years a wall second (the player's pick times the eased pace scale; 0 while paused), from the frame's speed. */
+  yearsPerSecond = 0
   readonly added: LightChange[] = []
   readonly removed: LightChange[] = []
   private keys = new Set<number>()
@@ -96,6 +101,7 @@ export class CivBook {
     }
     this.lastFrame = frame
     this.worldYear = frame.worldYear
+    this.yearsPerSecond = frame.speed * frame.paceScale * YEARS_PER_GAME_SECOND
     this.mapSystems(frame)
     this.added.length = 0
     this.removed.length = 0
@@ -244,6 +250,7 @@ export class CivBook {
       this.civ = new Int32Array(size)
       this.colony = new Int32Array(size)
       this.share = new Float32Array(size)
+      this.stock = new Float32Array(size)
       this.since = new Float64Array(size)
       this.flags = new Uint8Array(size)
       this.links = new Int32Array(size * LINKS)
@@ -257,6 +264,7 @@ export class CivBook {
       this.civ[r] = table[o + 2]
       this.colony[r] = table[o + 11]
       this.share[r] = table[o + 3]
+      this.stock[r] = table[o + 4]
       this.since[r] = table[o + 5]
       this.flags[r] = table[o + 6]
       if (table[o + 1] >= 0) {

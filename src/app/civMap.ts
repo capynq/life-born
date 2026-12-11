@@ -7,6 +7,7 @@ import { emptyScene, growStamps, INNER_SHARE, type CivScene } from '../render/te
 import type { BodyView } from '../render/view'
 import type { CivBook } from './civBook'
 import { LIFE, type CivFx } from './civFx'
+import { TradeFlow } from './civFlow'
 import { addMarks, addPulses, addRoutes, addShips, addWorlds } from './civMapMarks'
 import type { CivShapes } from './civShapes'
 import { groundCapped, RULES } from './zoomLadder'
@@ -73,6 +74,9 @@ export class CivMapBuilder {
   rowY = new Float32Array(0)
   /* The pairs of civs that chose a border (CivChronicle), the only fact a border line is drawn from. */
   borders: ReadonlySet<number> = new Set()
+  /* The routes addRoutes drew this scene (indexes into shapes.routes), the only lanes trade flow runs on. */
+  readonly drawn: number[] = []
+  readonly tradeFlow = new TradeFlow()
 
   constructor(
     readonly book: CivBook,
@@ -134,6 +138,7 @@ export class CivMapBuilder {
     out.pips.length = 0
     this.anchors.length = 0
     this.worlds.length = 0
+    this.drawn.length = 0
     this.seen = false
     out.view = input.civView === true
     out.density = out.view ? VIEW_DENSITY : DENSITY
@@ -152,6 +157,9 @@ export class CivMapBuilder {
     this.fillStamps(input)
     if (RULES.routes.shown(input)) {
       addRoutes(this, input)
+      if (RULES.tradeFlow.shown(input)) {
+        this.tradeFlow.add(this)
+      }
     }
     if (RULES.ships.shown(input)) {
       addShips(this, input)

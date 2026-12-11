@@ -1,9 +1,14 @@
 import { PATTERN } from '../systems/civ/patterns'
 import type { CivBook } from './civBook'
+import { CivClock } from './civClock'
+import { evictLatest, flightProgress, isStreak, type Flight } from './civFlight'
+import { MAX_FLIGHTS, STREAK_LIFE_S } from './civTraffic.constants'
+
+export type { Flight } from './civFlight'
 
 /* The civ layer's short-lived marks (LB-9 C4). Every life is in wall seconds, so what one event looks like does not change with the years-per-second pick; only how many land in a second does. Pulses and embers name a system (sysId), resolved to a body when drawn, so a system the page has lost is skipped. */
 
-export const LIFE = { pulse: 1.1, found: 2.6, ember: 14, ship: 1.3, fadeIn: 0.7, level: 0.8, markFade: 3 }
+export const LIFE = { pulse: 1.1, found: 2.6, ember: 14, ship: STREAK_LIFE_S, fadeIn: 0.7, level: 0.8, markFade: 3 }
 
 export type PulseKind = 'settle' | 'lose' | 'found' | 'split' | 'meet'
 
@@ -20,20 +25,9 @@ export interface Ember {
   born: number
 }
 
-export interface Flight {
-  civ: number
-  from: number
-  to: number
-  launch: number
-  arrive: number
-  probe: boolean
-  born: number
-}
-
 const MAX_PULSES = 64
 const MAX_EMBERS = 400
 const MAX_FADES = 200
-const MAX_FLIGHTS = 320
 const FADE_KEEP = 2000
 
 /* Tint level by star pattern and phase (the approved mock's values): a boom brightens, a stagnation dims, a dark age sinks to embers and recovers. */
@@ -59,6 +53,7 @@ export class CivFx {
   readonly flights = new Map<string, Flight>()
   readonly phase = new Map<number, number>()
   readonly levels = new Map<number, number>()
+  readonly clock = new CivClock()
   private readonly fadeIns = new Map<number, number>()
   private lastAt = Number.NaN
 
@@ -92,24 +87,28 @@ export class CivFx {
     if (this.fadeIns.size > FADE_KEEP) {
       this.fadeIns.clear()
     }
+    if (this.clock.note(book.worldYear, book.yearsPerSecond, at)) {
+      this.flights.clear()
+    }
     this.noteShips(book, at)
   }
 
+  /* A row first seen becomes a flight that flies on from its own launch and arrive years, even after its row leaves the table (the table keeps only the 256 soonest to arrive). */
   private noteShips(book: CivBook, at: number): void {
     const t = book.ships
     for (let o = 0; o + 6 <= t.length; o += 6) {
       const key = shipKey(t[o], t[o + 1], t[o + 2], t[o + 4])
-      if (!this.flights.has(key) && this.flights.size < MAX_FLIGHTS) {
-        this.flights.set(key, { civ: t[o], from: t[o + 1], to: t[o + 2], launch: t[o + 3], arrive: t[o + 4], probe: t[o + 5] !== 0, born: at })
+      if (!this.flights.has(key)) {
+        const streak = isStreak(t[o + 4] - t[o + 3], this.clock.rate)
+        this.flights.set(key, { civ: t[o], from: t[o + 1], to: t[o + 2], launch: t[o + 3], arrive: t[o + 4], probe: t[o + 5] !== 0, born: at, streak })
       }
     }
+    evictLatest(this.flights, MAX_FLIGHTS)
   }
 
-  /* How far along its path a ship is drawn: its true place by the world year, but never ahead of its wall-time glide, so a hop shorter than a frame still shows for LIFE.ship. */
-  progress(f: Flight, worldYear: number, at: number): number {
-    const span = Math.max(1, f.arrive - f.launch)
-    const real = Math.min(1, Math.max(0, (worldYear - f.launch) / span))
-    return Math.min(real, (at - f.born) / LIFE.ship)
+  /* How far along its path a ship is drawn: its real place by the world year; a streak is also held to its wall-time glide, so a hop shorter than a frame still shows for LIFE.ship. */
+  progress(f: Flight, year: number, at: number): number {
+    return flightProgress(f, year, at)
   }
 
   fadeInOf(sys: number, civ: number, at: number): number {
@@ -126,7 +125,8 @@ export class CivFx {
   }
 
   /* Eases every live civ's level toward its pattern's, and drops what has run its life. */
-  step(book: CivBook, at: number): void {
+  step(book: CivBook, at: number, still = false): void {
+    this.clock.step(at, still)
     const dt = Number.isNaN(this.lastAt) ? 0 : Math.max(0, Math.min(0.25, at - this.lastAt))
     this.lastAt = at
     const step = dt / LIFE.level
@@ -150,7 +150,7 @@ export class CivFx {
     this.embers = this.embers.filter((e) => at - e.born < LIFE.ember)
     this.fades = this.fades.filter((e) => at - e.born < LIFE.markFade)
     for (const [key, f] of this.flights) {
-      if (this.progress(f, book.worldYear, at) >= 1 || at - f.born > 600) {
+      if (this.progress(f, this.clock.year, at) >= 1 || !book.civs.has(f.civ) || (f.streak && at - f.born > 600)) {
         this.flights.delete(key)
       }
     }

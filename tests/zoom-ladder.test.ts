@@ -25,6 +25,7 @@ describe('the zoom ladder', () => {
       const { far, system } = input
       expect(RULES.routes.shown(input)).toBe(far < 0.6 && system < 0.5)
       expect(RULES.ships.shown(input)).toBe(far < 0.6 && system < 0.5)
+      expect(RULES.tradeFlow.shown(input)).toBe(RULES.routes.shown(input))
       expect(RULES.ships.alpha(input)).toBe(1 - system * 0.5)
       expect(RULES.probes.shown(input)).toBe(far < 0.25 && system < 0.5)
       expect(RULES.fronts.shown(input)).toBe(system < 0.5)

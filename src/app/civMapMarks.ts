@@ -31,6 +31,7 @@ export function addRoutes(m: CivMapBuilder, input: CivSceneInput): void {
     }
     const chosen = b.civ[p] === selectedCiv
     const boom = b.civs.get(b.civ[p])?.pattern === PATTERN.tradeBoom
+    m.drawn.push(k)
     m.scene.lines.push(m.rowX[p], m.rowY[p], m.rowX[q], m.rowY[q], routeInk(hue), chosen || boom ? 0.95 : 0.7, chosen ? 1 : 2)
   }
 }
@@ -60,7 +61,7 @@ export function addShips(m: CivMapBuilder, input: CivSceneInput): void {
 }
 
 function addShip(m: CivMapBuilder, input: CivSceneInput, f: Flight, a: { x: number; y: number }, z: { x: number; y: number }, hue: number): void {
-  const u = m.fx.progress(f, m.book.worldYear, input.at)
+  const u = m.fx.progress(f, m.fx.clock.year, input.at)
   const x = a.x + (z.x - a.x) * u
   const y = a.y + (z.y - a.y) * u
   if (x < 0 || y < 0 || x > input.camera.viewW || y > input.camera.viewH) {

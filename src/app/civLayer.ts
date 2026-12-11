@@ -130,7 +130,7 @@ export class CivLayer {
       return null
     }
     const begin = performance.now()
-    fx.step(b, input.at)
+    fx.step(b, input.at, input.still === true)
     this.shapes.sync(b)
     this.map.placeRows(input)
     this.assignHues(input)

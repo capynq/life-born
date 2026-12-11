@@ -55,11 +55,14 @@ export function levelOf(b: Bands, zoom: number): Level {
 const always = (): boolean => true
 const full = (): number => 1
 
+const routesShown = (b: Bands): boolean => b.far < ROUTES_UNTIL_FAR && b.system < SHIPS_UNTIL_SYSTEM
+
 const regions: LayerRule = { shown: always, alpha: (b) => 1 - SYSTEM_FADE * b.system }
 
 export const RULES = {
   regions,
-  routes: { shown: (b) => b.far < ROUTES_UNTIL_FAR && b.system < SHIPS_UNTIL_SYSTEM, alpha: full },
+  routes: { shown: routesShown, alpha: full },
+  tradeFlow: { shown: routesShown, alpha: full },
   ships: { shown: (b) => b.far < ROUTES_UNTIL_FAR && b.system < SHIPS_UNTIL_SYSTEM, alpha: (b) => 1 - b.system * SHIP_SYSTEM_DIM },
   probes: { shown: (b) => b.far < MARKS_UNTIL_FAR && b.system < MARKS_UNTIL_SYSTEM, alpha: full },
   fronts: { shown: (b) => b.system < FRONTS_UNTIL_SYSTEM, alpha: full },
