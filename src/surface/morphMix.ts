@@ -21,6 +21,7 @@ export function mixAt(plan: MorphPlan, a: MorphSide, b: MorphSide, step: number)
   const n = plan.order.length
   const order = plan.order
   const shade = new Uint8Array(n)
+  const plain = new Uint8Array(n)
   const biome = new Uint8Array(n)
   const river = new Uint8Array(n)
   const lake = new Uint8Array(n)
@@ -31,6 +32,7 @@ export function mixAt(plan: MorphPlan, a: MorphSide, b: MorphSide, step: number)
   for (let cell = 0; cell < n; cell++) {
     const toB = order[cell] < t
     shade[cell] = toB ? plan.codesB[cell] : plan.codesA[cell]
+    plain[cell] = toB ? plan.plainB[cell] : plan.plainA[cell]
     biome[cell] = toB ? cb.biome[cell] : ca.biome[cell]
     river[cell] = toB ? cb.river[cell] : ca.river[cell]
     lake[cell] = toB ? cb.lake[cell] : ca.lake[cell]
@@ -64,6 +66,7 @@ export function mixAt(plan: MorphPlan, a: MorphSide, b: MorphSide, step: number)
     river,
     lake,
     shade,
+    plain,
     ramp: plan.ramp,
     night: plan.night,
     heat: lerp(ca.heat ?? 0, cb.heat ?? 0, t),

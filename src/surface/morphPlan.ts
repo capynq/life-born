@@ -1,5 +1,6 @@
-import { BIOME, BIOME_SHADE_BASE, CELL_NIGHT, CELL_RAMP_FLAT, LIFE_SHADE, SHADE_COUNT } from './biomes'
+import { BIOME, BIOME_SHADE_BASE, CELL_NIGHT, CELL_RAMP_FLAT, LIFE_SHADE } from './biomes'
 import { cellHash, fieldsOf } from './lifePaint'
+import { joinLooks } from './morphLooks'
 import { TERRAIN } from './terrain'
 import type { Climate, Surface } from './types'
 
@@ -9,12 +10,14 @@ export interface MorphSide {
   climate: Climate
 }
 
-/* How a change from side A to side B is revealed, cell by cell. `order` holds, for each cell whose colour differs, the share of the change at which it turns to B (spread evenly within each kind of change); a cell that looks the same on both sides holds -1 and shows B at once. Codes are the cells' shades with scars folded in; one side's codes are moved past SHADE_COUNT so the joined ramp paints each cell with its own side's colours. */
+/* How a change from side A to side B is revealed, cell by cell. `order` holds, for each cell whose colour differs, the share of the change at which it turns to B (spread evenly within each kind of change); a cell that looks the same on both sides holds -1 and shows B at once. `codesA` and `codesB` are each cell's code into the joined `ramp` and `night`, which paint every cell with its own side's colours (the side with more lava keeps its own shade codes); `plainA` and `plainB` are the cells' shades with scars folded in, whatever the joined codes. */
 export interface MorphPlan {
   order: Float32Array
   changed: number
   codesA: Uint8Array
   codesB: Uint8Array
+  plainA: Uint8Array
+  plainB: Uint8Array
   ramp: Uint8Array
   night: Uint8Array
   veil: boolean
@@ -53,9 +56,14 @@ function catOf(code: number, cloud: boolean): Cat {
   return CRATER.has(code) ? Cat.Crater : Cat.Land
 }
 
-/* A cell's shade as the globe reads it: the climate's shade, or a scar where the map has one. Rivers stay in their own layer. */
+/* A cell's code as the globe reads it, into the side's own ramp: the climate's shade, or a scar where the map has one. Rivers stay in their own layer. A picture part way through an earlier change already has its scars folded in. */
 export function cellCode(side: MorphSide, cell: number): number {
-  return side.surface.terrain[cell] === TERRAIN.scar ? TERRAIN.scar : side.climate.shade[cell]
+  return side.climate.plain === undefined && side.surface.terrain[cell] === TERRAIN.scar ? TERRAIN.scar : side.climate.shade[cell]
+}
+
+/* A cell's shade as the map has it, whichever rows of a joined ramp the picture paints it from. */
+function plainCode(side: MorphSide, cell: number): number {
+  return side.climate.plain === undefined ? cellCode(side, cell) : side.climate.plain[cell]
 }
 
 function rampOf(climate: Climate): Uint8Array {
@@ -66,8 +74,8 @@ function nightOf(climate: Climate): Uint8Array {
   return climate.night ?? CELL_NIGHT
 }
 
-function looksSame(rampA: Uint8Array, nightA: Uint8Array, a: number, rampB: Uint8Array, nightB: Uint8Array, b: number): boolean {
-  if (nightA[a] !== nightB[b] || (a === TERRAIN.lava) !== (b === TERRAIN.lava)) {
+function looksSame(rampA: Uint8Array, nightA: Uint8Array, a: number, plainA: number, rampB: Uint8Array, nightB: Uint8Array, b: number, plainB: number): boolean {
+  if (nightA[a] !== nightB[b] || (plainA === TERRAIN.lava) !== (plainB === TERRAIN.lava)) {
     return false
   }
   for (let k = 0; k < STEPS; k++) {
@@ -143,27 +151,30 @@ export function planMorph(a: MorphSide, b: MorphSide): MorphPlan {
   const n = cols * rows
   const cloudA = isCloudWorld(a.surface)
   const cloudB = isCloudWorld(b.surface)
-  const rawA = new Uint8Array(n)
-  const rawB = new Uint8Array(n)
+  const ownA = new Uint8Array(n)
+  const ownB = new Uint8Array(n)
+  const plainA = new Uint8Array(n)
+  const plainB = new Uint8Array(n)
   let lavaA = 0
   let lavaB = 0
   for (let cell = 0; cell < n; cell++) {
-    rawA[cell] = cellCode(a, cell)
-    rawB[cell] = cellCode(b, cell)
-    lavaA += rawA[cell] === TERRAIN.lava ? 1 : 0
-    lavaB += rawB[cell] === TERRAIN.lava ? 1 : 0
+    ownA[cell] = cellCode(a, cell)
+    ownB[cell] = cellCode(b, cell)
+    plainA[cell] = plainCode(a, cell)
+    plainB[cell] = plainCode(b, cell)
+    lavaA += plainA[cell] === TERRAIN.lava ? 1 : 0
+    lavaB += plainB[cell] === TERRAIN.lava ? 1 : 0
   }
-  const shiftA = lavaA <= lavaB
+  const aFirst = lavaA > lavaB
   const rampA = rampOf(a.climate)
   const rampB = rampOf(b.climate)
   const nightA = nightOf(a.climate)
   const nightB = nightOf(b.climate)
-  const ramp = new Uint8Array(2 * SHADE_COUNT * STEPS)
-  const night = new Uint8Array(2 * SHADE_COUNT)
-  ramp.set(shiftA ? rampB : rampA, 0)
-  ramp.set(shiftA ? rampA : rampB, SHADE_COUNT * STEPS)
-  night.set(shiftA ? nightB : nightA, 0)
-  night.set(shiftA ? nightA : nightB, SHADE_COUNT)
+  const sideA = { codes: ownA, ramp: rampA, night: nightA }
+  const sideB = { codes: ownB, ramp: rampB, night: nightB }
+  const joined = aFirst ? joinLooks(sideA, sideB) : joinLooks(sideB, sideA)
+  const codesA = aFirst ? joined.codesFirst : joined.codesSecond
+  const codesB = aFirst ? joined.codesSecond : joined.codesFirst
   const fields = fieldsOf(b.surface)
   const catsA = new Uint8Array(n)
   const catsB = new Uint8Array(n)
@@ -171,9 +182,9 @@ export function planMorph(a: MorphSide, b: MorphSide): MorphPlan {
   const riverA = a.climate.river
   const riverB = b.climate.river
   for (let cell = 0; cell < n; cell++) {
-    catsA[cell] = catOf(rawA[cell], cloudA)
-    catsB[cell] = catOf(rawB[cell], cloudB)
-    const same = looksSame(rampA, nightA, rawA[cell], rampB, nightB, rawB[cell]) && (riverA[cell] >= 1) === (riverB[cell] >= 1) && cloudA === cloudB
+    catsA[cell] = catOf(plainA[cell], cloudA)
+    catsB[cell] = catOf(plainB[cell], cloudB)
+    const same = looksSame(rampA, nightA, ownA[cell], plainA[cell], rampB, nightB, ownB[cell], plainB[cell]) && (riverA[cell] >= 1) === (riverB[cell] >= 1) && cloudA === cloudB
     if (!same) {
       changedCells.push(cell)
     }
@@ -200,11 +211,5 @@ export function planMorph(a: MorphSide, b: MorphSide): MorphPlan {
       order[entry.cell] = (rank + 0.5) / list.length
     })
   }
-  const codesA = new Uint8Array(n)
-  const codesB = new Uint8Array(n)
-  for (let cell = 0; cell < n; cell++) {
-    codesA[cell] = rawA[cell] + (shiftA ? SHADE_COUNT : 0)
-    codesB[cell] = rawB[cell] + (shiftA ? 0 : SHADE_COUNT)
-  }
-  return { order, changed: changedCells.length, codesA, codesB, ramp, night, veil: cloudA !== cloudB }
+  return { order, changed: changedCells.length, codesA, codesB, plainA, plainB, ramp: joined.ramp, night: joined.night, veil: cloudA !== cloudB }
 }

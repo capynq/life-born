@@ -34,6 +34,8 @@ export interface Climate {
   downstream: Int32Array
   liquidFraction: number
   iceFraction: number
+  /* Set on a picture part way through a change, whose shade codes reach into a joined ramp: each cell's shade as the map has it. */
+  plain?: Uint8Array
   ramp?: Uint8Array
   night?: Uint8Array
   heat?: number
