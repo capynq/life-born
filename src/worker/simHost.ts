@@ -1,4 +1,4 @@
-import { WORLD } from '../config'
+import { IMPACT_WATCH, WORLD } from '../config'
 import { bangEpoch } from '../features/bang'
 import { fateEndOf, type Fate } from '../features/fate'
 import { handPreview } from '../features/hand/preview'
@@ -15,6 +15,7 @@ import { CivPacer } from './civPacer'
 import { createGameRegion } from './gameRegion'
 import { toFeedRecords } from './feed'
 import { allocateArrays, allocateFrame, fillFrame, nextPowerOfTwo } from './frameData'
+import { ImpactWatch } from './impactWatch'
 import { COMMAND_LOG_KEEP, clampSpeed, PaceEase } from './pace'
 import { Smoother } from './smoother'
 import type { FrameData, FrameStats, FromWorker, ResumeState, ToWorker, WorkerSave, WorldParams } from './protocol'
@@ -67,15 +68,20 @@ const SAVE_MIN_SIM_S = 30
 const COLLISIONS_STATE = 'collisions'
 /* The ask hold (LB-9): 1 world-year per wall second, in game-s per second. */
 const ASK_RATE = 1 / YEARS_PER_GAME_SECOND
+/* The impact watch's ceiling (LB-129) within the lead of a watched fall, in game-s per second. */
+const IMPACT_RATE = IMPACT_WATCH.yearsPerSecond / YEARS_PER_GAME_SECOND
 
 export class SimHost {
   readonly region: Region
   speed = 1
   readonly pace = new PaceEase()
   readonly civPacer: CivPacer
+  /* The page's watched impacts (pacing data, out of saves and digests): the rows of one host's coming hits and the hold before a watched fall. */
+  readonly impacts = new ImpactWatch()
   /* Set by setPace: a player is watching (the page is visible and no autopilot runs). Gates the ask hold and its ceiling; never part of sim state. */
   player = false
   private capped = false
+  private lastCap = ASK_RATE
 
   private readonly maxStepsPerTick: number
   private readonly budgetMs: number
@@ -233,6 +239,9 @@ export class SimHost {
       case 'worldLookBack':
         requestLookBack(this.region, message.civ)
         return null
+      case 'watchImpacts':
+        this.impacts.set(message.hostId, message.slot, message.armed)
+        return null
       case 'init':
         return null
     }
@@ -247,9 +256,10 @@ export class SimHost {
     }
   }
 
-  /* The rate cap in game-s per second: 1 yr/s while a player is present and an ask is open, else none. */
+  /* The rate cap in game-s per second: 1 yr/s while a player is present and an ask is open, and the same within the lead of a watched fall (LB-129), else none. */
   private ceiling(): number {
-    return this.player && this.civPacer.asking ? ASK_RATE : Infinity
+    const ask = this.player && this.civPacer.asking ? ASK_RATE : Infinity
+    return this.impacts.holdKey(this.region, this.player) >= 0 ? Math.min(ask, IMPACT_RATE) : ask
   }
 
   /* The pace scale the clock runs at now: the ease, under the ask ceiling (design 1.4: a ceiling over the ease, never a retarget). */
@@ -266,14 +276,16 @@ export class SimHost {
     if (this.capped && cap === Infinity) {
       this.capped = false
       if (rate > 0) {
-        this.pace.restartFrom(ASK_RATE / rate)
+        this.pace.restartFrom(this.lastCap / rate)
         return Math.min(eased, rate * this.pace.scale)
       }
     }
     if (eased > cap) {
       this.capped = true
+      this.lastCap = cap
       return cap
     }
+    this.capped = false
     return eased
   }
 
@@ -297,7 +309,7 @@ export class SimHost {
       (!timed || this.clock() - start < budgetMs) &&
       fateEndOf(region) === null
     ) {
-      if (!this.civPacer.beforeStep(this.player)) {
+      if (!this.civPacer.beforeStep(this.player, this.impacts.holdYear(region, this.player))) {
         this.accumulator = this.civPacer.restoredAccumulator()
         break
       }
@@ -305,7 +317,7 @@ export class SimHost {
       this.accumulator -= dt
       steps++
     }
-    if (rate > 0 && fateEndOf(region) === null && !this.civPacer.catchUp(this.accumulator, this.player)) {
+    if (rate > 0 && fateEndOf(region) === null && !this.civPacer.catchUp(this.accumulator, this.player, this.impacts.holdYear(region, this.player))) {
       this.accumulator = this.civPacer.restoredAccumulator()
     }
     this.busyMsTotal += this.clock() - start
@@ -353,6 +365,7 @@ export class SimHost {
     frame.epoch = bangEpoch(region)
     frame.speed = clampSpeed(this.speed)
     frame.paceScale = this.paceScaleNow
+    this.impacts.fillFrame(region, frame, this.player)
     frame.worldYear = this.civPacer.worldYear(frame.epochTime, frame.epoch === 'singularity')
     const wallMs = Math.max(0, atMs - this.postedWallMs)
     const clock = this.worldClock()

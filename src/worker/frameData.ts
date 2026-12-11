@@ -8,6 +8,7 @@ import { haloFrame } from '../features/halos'
 import { galaxyFrame } from '../features/galaxyRecords'
 import { civFrame } from '../features/civs'
 import { emptyWorldTables, worldFrame } from '../features/worlds'
+import { emptyImpactTables } from './impactTables'
 import { lifeFrame } from '../features/life'
 import { formingBits, NO_ROGUE, recordOf } from '../features/planetSystems'
 import { fillHoleStates } from '../features/smbh'
@@ -127,6 +128,7 @@ export function allocateFrame(capacity: number): FrameData {
     civShips: new Float64Array(0),
     hand: new Float64Array(0),
     ...emptyWorldTables(),
+    ...emptyImpactTables(),
     ...allocateArrays(capacity),
   }
 }

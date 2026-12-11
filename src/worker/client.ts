@@ -160,6 +160,11 @@ export class SimClient {
     this.transport.send({ type: 'watchWorld', world }, [])
   }
 
+  /* The host and slot whose coming hits the page shows (pacing data, never a command): the worker ships their rows, and with `armed` holds the world clock before the slot's next fall. */
+  watchImpacts(hostId: number | null, slot: number | null, armed: boolean): void {
+    this.transport.send({ type: 'watchImpacts', hostId, slot, armed }, [])
+  }
+
   worldLookBack(civ: number): void {
     this.transport.send({ type: 'worldLookBack', civ }, [])
   }

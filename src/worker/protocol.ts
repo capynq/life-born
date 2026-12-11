@@ -98,6 +98,12 @@ export interface FrameData {
   worldLog: Float64Array
   worldSnapCiv: number
   worldSnapshots: Uint8Array
+  /* The watched host's coming hits (LB-129, worker/impactTables.ts): the host the worker watches (-1 none), the stamp of its rows, the row count when the rows changed since the last frame (-1: keep the last), the rows themselves (IMPACT_COLUMNS doubles each, valid up to impactCount) and the key of the row the worker holds the world clock for (-1 none). */
+  impactHost: number
+  impactStamp: number
+  impactCount: number
+  impactRows: Float64Array
+  impactHold: number
   events: FeedRecord[]
 }
 
@@ -143,6 +149,7 @@ export type ToWorker =
   | { type: 'handPreview'; seq: number; power: HandPower; hostId: number; sysId: number; slot: number; moon: number; arg?: number }
   | { type: 'watchWorld'; world: { sysId: number; slot: number } | null }
   | { type: 'worldLookBack'; civ: number }
+  | { type: 'watchImpacts'; hostId: number | null; slot: number | null; armed: boolean }
 
 export type FromWorker =
   | { type: 'ready'; seed: number; resumed: boolean; migrated: MigrationReport | null }
@@ -201,6 +208,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.worldWars,
     frame.worldLog,
     frame.worldSnapshots,
+    frame.impactRows,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

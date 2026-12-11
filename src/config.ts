@@ -316,6 +316,9 @@ export const HAND = {
   sterileMass: 0.5,
 } as const
 
+/* LB-129's hold before a watched fall (worker pacing only, never state): the world clock stops at the hit year minus `leadYears` and then runs at no more than `yearsPerSecond` world-years per wall second until the hit lands or the page lets go. */
+export const IMPACT_WATCH = { leadYears: 10, yearsPerSecond: 1 } as const
+
 export const WORLD_SCALE_DEFAULT = 1.5
 export const VOID_CONTRAST_DEFAULT = 0.08
 export const WORLD = { scale: WORLD_SCALE_DEFAULT, voidContrast: VOID_CONTRAST_DEFAULT, voidModes: 8, voidMin: 0.5, voidMax: 1.5 }
