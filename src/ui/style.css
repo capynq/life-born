@@ -82,7 +82,6 @@
   --s96: round(calc(96px * var(--ui-scale)), var(--q));
   --s100: round(calc(100px * var(--ui-scale)), var(--q));
   --s112: round(calc(112px * var(--ui-scale)), var(--q));
-  --s128: round(calc(128px * var(--ui-scale)), var(--q));
   --s160: round(calc(160px * var(--ui-scale)), var(--q));
   --s170: round(calc(170px * var(--ui-scale)), var(--q));
   --s184: round(calc(184px * var(--ui-scale)), var(--q));
