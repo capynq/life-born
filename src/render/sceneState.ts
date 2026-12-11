@@ -9,6 +9,7 @@ import type { FormingRings, LabelCandidate } from './planets'
 import type { StreakLook } from './finaleLook'
 import type { GhzRing } from './ghzRing'
 import type { CivScene } from './territory'
+import type { ImpactDrawSet } from './impactTypes'
 
 export interface BodyMarker {
   x: number
@@ -45,6 +46,8 @@ export interface SceneState {
   twinkle?: number
   ghz?: GhzRing
   civ?: CivScene
+  /* The watched host's impactors (LB-129): drawn with that system's planets. */
+  impacts?: ImpactDrawSet
 }
 
 export interface ActiveSystem {

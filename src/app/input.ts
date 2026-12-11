@@ -123,6 +123,9 @@ export class Input {
     if (hit.kind === 'moon') {
       return { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hit.moonIndex }
     }
+    if (hit.kind === 'comet') {
+      return { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: null, comet: hit.key }
+    }
     const pick = intake.drawn.pick
     return selfKindOf(pick.kind[hit.index], pick.flags ? pick.flags[hit.index] : 0) === null ? null : { starId: pick.id[hit.index], planetIndex: null, moonIndex: null }
   }
@@ -142,6 +145,10 @@ export class Input {
         return
       }
       selector.selectMoon(hit.starId, hit.planetIndex, hit.moonIndex)
+      return
+    }
+    if (hit.kind === 'comet') {
+      selector.selectComet(hit.starId, hit.planetIndex, hit.key)
       return
     }
     selector.selectStar(frame.id[hit.index])
@@ -207,7 +214,7 @@ export class Input {
       cam.backOut()
       return
     }
-    const target: Parameters<typeof doubleClickStep>[0] = hit.kind === 'body' ? (selfKindOf(intake.drawn.pick.kind[hit.index], intake.drawn.pick.flags ? intake.drawn.pick.flags[hit.index] : 0) !== null ? 'star' : 'body') : hit.kind
+    const target: Parameters<typeof doubleClickStep>[0] = hit.kind === 'body' ? (selfKindOf(intake.drawn.pick.kind[hit.index], intake.drawn.pick.flags ? intake.drawn.pick.flags[hit.index] : 0) !== null ? 'star' : 'body') : hit.kind === 'comet' ? 'planet' : hit.kind
     const step = doubleClickStep(target)
     if (step === 'ignore') {
       return

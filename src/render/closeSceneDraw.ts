@@ -2,6 +2,8 @@ import { type CloseDrawOptions, type CompanionLight } from './closeGlobe'
 import { type ClosePoint } from './closeup'
 import type { CloudLayer } from './cloudLayer'
 import { drawSelf } from './closeSelfDraw'
+import { drawCometBody } from './cometBody'
+import { drawImpactFlash } from './impactFlash'
 import { Framebuffer } from './framebuffer'
 import { ditherPick } from './dither'
 import { disc, drawMoonRing, lookFor } from './planets'
@@ -266,5 +268,15 @@ export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: nu
   scene.actors.sort((a, b) => a.layer - b.layer)
   for (const a of scene.actors) {
     drawActor(fb, a)
+  }
+  if (scene.comet !== undefined) {
+    drawCometBody(fb, scene.comet.cx, scene.comet.cy, scene.comet.r, scene.comet.look, scene.comet.light)
+  }
+  const { impact } = scene
+  if (impact !== undefined) {
+    const struck = scene.actors.find((a) => a.planetIndex === impact.planetIndex && a.moonIndex === null)
+    if (struck !== undefined) {
+      drawImpactFlash(fb, Math.round(struck.sx), Math.round(struck.sy), struck.r, impact)
+    }
   }
 }

@@ -48,7 +48,9 @@ import type { HandWiring } from '../handWiring'
 import type { ShareView } from '../../ui/shareBar'
 import type { WorldViews } from '../worldViews'
 import type { WorldPlace } from '../worldWatch'
+import { showCometCard } from '../cometCard'
 
+const COMET_MARK_PX = 2
 const NO_HOST = { designation: '', planets: [], belts: [] }
 
 /* The card's kind picture for a body that is not a planet or moon. */
@@ -135,11 +137,14 @@ export class CardPhase {
       const mask = hostMask(frame, index)
       const cut = hostCut(frame, index)
       const forming = hostForming(frame, index)
+      const impactor = selector.planet?.comet === undefined ? undefined : lookup.comets(selector.planet.comet)
       if (selector.planet !== null && systemAlpha >= SYSTEM_SHOWN_ALPHA) {
-        c.selected = markers.planetMarker(view, index, sysId, selector.planet.index, systemTime, selector.planet.moon).marker
+        c.selected = impactor === undefined ? markers.planetMarker(view, index, sysId, selector.planet.index, systemTime, selector.planet.moon).marker : { x: view.x[index] + impactor.dx, y: view.y[index] + impactor.dy, r: COMET_MARK_PX / this.d.camera.zoom, px: COMET_MARK_PX }
       }
       cam.followStar(at, view, index, frame.id[index], systemTime)
-      if (selector.planet !== null) {
+      if (impactor !== undefined && selector.planet !== null) {
+        showCometCard(card, impactor, host.planets.find((p) => p.index === impactor.slot)?.name ?? '', selection.following, closeUp.closeShown())
+      } else if (selector.planet !== null) {
         const planet = host.planets[selector.planet.index]
         const hostName = host.designation
         const mass = lookup.lightMassOf(frame, index)

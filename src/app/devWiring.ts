@@ -4,6 +4,8 @@ import { installCamHooks } from '../dev/camHooks'
 import { installCivHooks } from '../dev/civHooks'
 import { installHandHooks } from '../dev/handHooks'
 import { installWorldHooks } from '../dev/worldHooks'
+import { installImpactHooks } from '../dev/impactHooks'
+import type { ImpactWiring } from './impactWiring'
 import type { HandWiring } from './handWiring'
 import { installDevHooks } from '../dev/hooks'
 import type { FinaleController } from './finaleController'
@@ -51,6 +53,7 @@ export interface DevWiring {
   civs: CivLayer
   hand: HandWiring
   worldViews: WorldViews
+  impacts: ImpactWiring
 }
 
 /* The `window.__lifeborn` hooks of the dev build: ports onto the controllers for tests and probes. */
@@ -154,6 +157,19 @@ export function wireDevHooks(w: DevWiring): void {
   installCamHooks({ camera, cam, closeUp, intake, lookup, selection, selector })
   installCivHooks({ latest: () => client.latest, command: (command) => client.command(command), layer: w.civs })
   installHandHooks(w.hand)
+  installImpactHooks({
+    seed,
+    latest: () => client.latest,
+    wiring: w.impacts,
+    probe: {
+      drawn: () => intake.drawn,
+      toScreen: (x, y) => ({ x: camera.worldToScreenX(nearImage(x, camera.x, camera.period)), y: camera.worldToScreenY(nearImage(y, camera.y, camera.period)) }),
+      zoom: () => camera.zoom,
+      artScale: ART_SCALE,
+      selectComet: (starId, slot, key) => selector.selectComet(starId, slot, key),
+      shownComet: () => closeUp.shown?.comet ?? null,
+    },
+  })
   const worldSource = { worlds: client.worlds, watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world), worldLookBack: (civ: number) => client.worldLookBack(civ) }
   installWorldHooks(worldSource, (hostId, slot) => {
     const frame = client.latest

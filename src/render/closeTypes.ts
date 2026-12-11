@@ -8,6 +8,8 @@ import { CloseBodyRig } from './closeRigs'
 import type { Light } from './closeFrame'
 import type { SelfScene } from './closeSelfTypes'
 import type { Tier } from './lod'
+import type { CometLight, CometLook } from './cometBody'
+import type { ImpactMark } from './impactFlash'
 
 export interface CloseDisc {
   cx: number
@@ -48,6 +50,16 @@ export interface CloseSun {
   alpha?: number
 }
 
+/* The comet a close-up is built around (LB-129 P2): where its nucleus sits on screen, its radius there, what the picture reads and the light toward the star. `key` is the row key, so the system view skips the head drawn here. */
+export interface CometScene {
+  key: number
+  cx: number
+  cy: number
+  r: number
+  look: CometLook
+  light: CometLight
+}
+
 export interface CloseScene {
   starId: number
   planetIndex: number | null
@@ -57,6 +69,9 @@ export interface CloseScene {
   rings: CloseRing[]
   suns: CloseSun[]
   self?: SelfScene
+  comet?: CometScene
+  /* A landing on the planet in this scene, in its face coordinates (LB-129 P3); drawn over the planet's actor. */
+  impact?: ImpactMark
   drawnPlanets?: number
 }
 

@@ -81,7 +81,7 @@ function stage(zoom: number, moonIndex: number | null): { camera: Camera; scene:
 }
 
 const bodyOf = (hit: PickHit | null): string =>
-  hit === null ? 'none' : hit.kind === 'body' ? `star${hit.index}` : hit.kind === 'planet' ? `p${hit.planetIndex}` : `m${hit.planetIndex}:${hit.moonIndex}`
+  hit === null ? 'none' : hit.kind === 'body' ? `star${hit.index}` : hit.kind === 'planet' ? `p${hit.planetIndex}` : hit.kind === 'comet' ? `c${hit.planetIndex}` : `m${hit.planetIndex}:${hit.moonIndex}`
 
 function uncovered(scene: CloseScene, k: number): boolean {
   const a = scene.actors[k]

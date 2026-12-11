@@ -5,6 +5,7 @@ export const DECOR_TURN_S = 60
 export const CARRY_MS = 400
 const TAU = Math.PI * 2
 const MAX_STEP_MS = 100
+const CUT_WAIT_MS = 1000
 
 export interface PacedFrame {
   worldYear?: number
@@ -33,6 +34,13 @@ export class VisualClock {
   private lastAt = Number.NaN
   private rawSeen = Number.NaN
   private ahead = 0
+  private cutUntil = -1
+
+  /* The next change into the slow rungs, if it comes within CUT_WAIT_MS of `at`, takes no carry: V goes straight to the world clock (LB-129's one automatic slow-down, whose ten held years the carry of a lag of about one game-s would otherwise eat). Any carry still running ends now. */
+  cut(at: number): void {
+    this.cutUntil = at + CUT_WAIT_MS
+    this.offset = 0
+  }
 
   step(frame: (PacedFrame & { epochTime: number }) | null, played: number, at: number, still = false): number {
     const dt = Number.isNaN(this.lastAt) ? 0 : Math.min(MAX_STEP_MS, Math.max(0, at - this.lastAt))
@@ -53,7 +61,9 @@ export class VisualClock {
       }
     }
     if (slow !== this.slow) {
-      this.offset = Number.isNaN(this.out) ? 0 : this.out - raw
+      const cut = slow && at <= this.cutUntil
+      this.offset = Number.isNaN(this.out) || cut ? 0 : this.out - raw
+      this.cutUntil = cut ? -1 : this.cutUntil
       this.slow = slow
     }
     if (slow && !still && frame !== null && (frame.speed ?? 0) > 0) {

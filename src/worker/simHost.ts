@@ -204,8 +204,20 @@ export class SimHost {
     return (this.region.solver as AutoGravity).pooledEvaluations
   }
 
+  /* A message that moves the ceiling's inputs (speed, pace, the watch) first records a ceiling already in force, so the ease restarts from it when it lifts even if no advance has run since it began. */
+  private latchCeiling(): void {
+    const cap = this.ceiling()
+    if (cap < Infinity && !this.capped && clampSpeed(this.speed) * this.pace.scale > cap) {
+      this.capped = true
+      this.lastCap = cap
+    }
+  }
+
   /* Applies a message; a query (the hand's preview) gets its answer back, to post at once. */
   handle(message: ToWorker): FromWorker | null {
+    if (message.type === 'setSpeed' || message.type === 'setPace' || message.type === 'watchImpacts') {
+      this.latchCeiling()
+    }
     switch (message.type) {
       case 'command':
         this.enqueue(message.command)

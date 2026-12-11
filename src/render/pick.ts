@@ -6,6 +6,7 @@ import { bodyRadiusPx } from './closeup'
 import { LAYER_NEIGHBOUR } from './lod'
 import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
 import { hostsSystem, slotStatus, systemOfStar } from '../systems'
+import type { ImpactDrawSet } from './impactTypes'
 
 export interface PickView {
   count: number
@@ -26,6 +27,7 @@ export type PickHit =
   | { kind: 'body'; index: number }
   | { kind: 'planet'; starIndex: number; starId: number; planetIndex: number }
   | { kind: 'moon'; starIndex: number; starId: number; planetIndex: number; moonIndex: number }
+  | { kind: 'comet'; starIndex: number; starId: number; planetIndex: number; key: number }
 
 const moonOrbitScratch: number[] = []
 const PICK_RADIUS_PAD_PX = 2
@@ -36,6 +38,8 @@ const PLANET_HIT_MIN_CSS = 12
 const PLANET_HIT_MIN_TOUCH_CSS = 20
 const PLANET_HIT_PAD_CSS = 9
 const MOON_CORE_SHARE = 0.5
+const COMET_HEAD_PX = 2
+const COMET_PICK_SHOWN = 0.5
 
 export function planetHitReachPx(drawnPx: number, touch: boolean): number {
   const minCss = touch ? PLANET_HIT_MIN_TOUCH_CSS : PLANET_HIT_MIN_CSS
@@ -136,9 +140,10 @@ export function pickWithClose(
   realTime: number,
   touch: boolean,
   close: CloseHitScene | null,
+  comets: ImpactDrawSet | null = null,
 ): PickHit | null {
   if (close === null) {
-    return pickTarget(view, camera, sx, sy, systemTime, worldSeed, realTime, touch)
+    return pickTarget(view, camera, sx, sy, systemTime, worldSeed, realTime, touch, comets)
   }
   let starIndex = -1
   for (let i = 0; i < view.count; i++) {
@@ -169,8 +174,8 @@ export function pickWithClose(
       ? { kind: 'planet', starIndex, starId: close.starId, planetIndex: top.planetIndex }
       : { kind: 'moon', starIndex, starId: close.starId, planetIndex: top.planetIndex, moonIndex: top.moonIndex }
   }
-  const hit = pickTarget(view, camera, sx, sy, systemTime, worldSeed, realTime, touch)
-  if (hit !== null && hit.kind !== 'body' && hit.starId === close.starId && hit.planetIndex === close.planetIndex) {
+  const hit = pickTarget(view, camera, sx, sy, systemTime, worldSeed, realTime, touch, comets)
+  if (hit !== null && hit.kind !== 'body' && hit.kind !== 'comet' && hit.starId === close.starId && hit.planetIndex === close.planetIndex) {
     return null
   }
   return hit
@@ -185,9 +190,12 @@ export function pickTarget(
   worldSeed: number,
   realTime = 0,
   touch = false,
+  comets: ImpactDrawSet | null = null,
 ): PickHit | null {
   const alpha = systemViewAlpha(camera.zoom * ART_SCALE)
-  const planet = alpha >= SYSTEM_PICK_MIN_ALPHA ? pickPlanet(view, camera, sx, sy, systemTime, worldSeed, touch) : null
+  const found = alpha >= SYSTEM_PICK_MIN_ALPHA ? pickPlanet(view, camera, sx, sy, systemTime, worldSeed, touch) : null
+  /* A planet under the pointer wins over a comet head: the head ends on its planet, and the planet is the steadier target, so the comet is picked only where no world is. */
+  const planet = found !== null || comets === null || alpha < SYSTEM_PICK_MIN_ALPHA ? found : pickComet(view, camera, sx, sy, touch, comets)
   const index = pickBody(view, camera, sx, sy, realTime)
   if (index < 0) {
     return planet === null ? null : planet.hit
@@ -266,6 +274,32 @@ function pickPlanet(
             ratio: moonRatio,
           }
         }
+      }
+    }
+  }
+  return best
+}
+
+/* The impactor head under the pointer, nearest first by its own reach; only the watched host's, only those still falling and only those drawn inside the system's reach. */
+function pickComet(view: PickView, camera: Camera, sx: number, sy: number, touch: boolean, comets: ImpactDrawSet): { hit: PickHit; ratio: number } | null {
+  if (comets.hostId < 0 || comets.items.length === 0) {
+    return null
+  }
+  let best: { hit: PickHit; ratio: number } | null = null
+  const reach = planetHitReachPx(COMET_HEAD_PX, touch)
+  for (let i = 0; i < view.count; i++) {
+    if (view.id[i] !== comets.hostId) {
+      continue
+    }
+    const starX = camera.worldToScreenX(view.x[i])
+    const starY = camera.worldToScreenY(view.y[i])
+    for (const item of comets.items) {
+      if (item.landed || item.shown < COMET_PICK_SHOWN) {
+        continue
+      }
+      const ratio = Math.hypot(starX + item.dx * camera.zoom - sx, starY + item.dy * camera.zoom - sy) / reach
+      if (ratio <= 1 && (best === null || ratio < best.ratio)) {
+        best = { hit: { kind: 'comet', starIndex: i, starId: view.id[i], planetIndex: item.slot, key: item.key }, ratio }
       }
     }
   }

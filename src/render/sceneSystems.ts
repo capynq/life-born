@@ -4,6 +4,7 @@ import { effectiveSpec, hostsSystem, systemReachWorld, visibleSpec, type SystemS
 import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDisplay'
 import { hostClimate } from '../systems/handRows'
 import { ageHost, habitabilityLight, hostTimeOf } from '../systems/habitability'
+import { drawComets } from './cometDraw'
 import { drawSystemFront, placeLabels, type SystemAnchor, type SystemLabel, type SystemVisibility } from './planets'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
@@ -160,6 +161,9 @@ export function drawSystemFronts(
       pair: sys.pair,
       skipMask: state.close !== undefined && sys.id === state.close.starId ? (state.close.drawnPlanets ?? (state.close.planetIndex === null ? 0 : 1 << state.close.planetIndex)) : 0,
     })
+    if (state.impacts !== undefined && state.impacts.hostId === sys.id && state.impacts.items.length > 0) {
+      drawComets(fb, sys.sx, sys.sy, camera.zoom, state.impacts.items, alpha * focusDimFor(sys.id, state.focusStarId), state.close?.comet?.key ?? -1)
+    }
     if (!lavaBefore && visibility.lavaVisible) {
       visibility.lavaAt = anchorOf(sys)
     }

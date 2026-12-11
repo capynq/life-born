@@ -71,3 +71,16 @@ describe('one sender of the watched world (LB-124 W4)', () => {
     expect(readFileSync(join(ROOT, 'src/app/devWiring.ts'), 'utf8')).toContain('watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world)')
   })
 })
+
+describe('one sender of the watched impacts (LB-129)', () => {
+  test('only ImpactLook asks the worker to watch impacts, from one line', () => {
+    expect(hits(/\.watchImpacts\(/, ['src/app/impactLook.ts'])).toEqual([])
+    const own = readFileSync(join(ROOT, 'src/app/impactLook.ts'), 'utf8').split('\n').filter((line) => /\.watchImpacts\(/.test(line))
+    expect(own.length).toBe(1)
+  })
+
+  test('the automatic slow-down is the one place a fall changes the pick', () => {
+    expect(hits(/\bIMPACT_WATCH\b/, ['src/app/impact.constants.ts', 'src/config.ts'])).toEqual([])
+    expect(hits(/\bIMPACT_WATCH_YEARS_PER_SECOND\b/, ['src/app/impactSlow.ts', 'src/app/impact.constants.ts'])).toEqual([])
+  })
+})

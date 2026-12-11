@@ -28,6 +28,8 @@ export interface PlanetSel {
   index: number
   name: string
   moon: number | null
+  /* LB-129: the row key of the impactor selected in place of the planet; index is its target's slot. */
+  comet?: number
 }
 
 export interface FollowProbe {
@@ -38,8 +40,8 @@ export interface FollowProbe {
   resolve: (stats: ProbeStats) => void
 }
 
-export const bodyKey = (b: CloseBody): string => (b.moonIndex === null ? `p${b.starId}:${b.planetIndex}` : `m${b.starId}:${b.planetIndex}:${b.moonIndex}`)
+export const bodyKey = (b: CloseBody): string => (b.comet !== undefined ? `c${b.starId}:${b.planetIndex}:${b.comet}` : b.moonIndex === null ? `p${b.starId}:${b.planetIndex}` : `m${b.starId}:${b.planetIndex}:${b.moonIndex}`)
 
 export const focusKeyOf = (f: Focus): string => (f.kind === 'star' ? `s${f.id}` : f.kind === 'body' ? bodyKey(f.body) : f.kind === 'galaxy' ? `g${f.uid}` : 'place')
 
-export const sameBody = (a: CloseBody, b: CloseBody): boolean => a.starId === b.starId && a.planetIndex === b.planetIndex && a.moonIndex === b.moonIndex
+export const sameBody = (a: CloseBody, b: CloseBody): boolean => a.starId === b.starId && a.planetIndex === b.planetIndex && a.moonIndex === b.moonIndex && a.comet === b.comet

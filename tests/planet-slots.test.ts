@@ -414,6 +414,7 @@ describe('the selected planet is dropped when its slot goes', () => {
       rogueCauses: { get: () => undefined },
       selector,
       lookup,
+      impacts: { step() {} },
     } as unknown as SelectionPhaseDeps
     return { phase: new SelectionPhase(deps), selector, selection }
   }

@@ -9,6 +9,7 @@ import type { SelectionView } from '../../ui/selection'
 import type { ToastSink } from '../../ui/toastPolicy'
 import type { Naming } from '../naming'
 import type { CloseUp } from '../closeUp'
+import type { ImpactWiring } from '../impactWiring'
 import type { EndedStar } from '../endedStar'
 import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
@@ -25,6 +26,7 @@ export interface SelectionPhaseDeps {
   lookup: WorldLookup
   closeUp: CloseUp
   ended: EndedStar
+  impacts: Pick<ImpactWiring, 'step'>
 }
 
 export class SelectionPhase {
@@ -37,6 +39,7 @@ export class SelectionPhase {
 
   resolve(c: TickContext, frame: FrameData): void {
     const { selection, toasts, names, rogueCauses, selector, lookup } = this.d
+    this.d.impacts.step(c, frame)
     const { at } = c
     let index = selection.id === null ? -1 : indexOfId(frame.id, frame.count, selection.id)
     if (index < 0 && selection.id !== null && selector.planet === null) {

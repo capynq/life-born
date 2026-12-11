@@ -8,6 +8,7 @@ import type { BodyView } from '../render/view'
 import type { PlanetSpec } from '../systems'
 import type { FrameData } from '../worker/protocol'
 import type { FrameIntake } from './frameIntake'
+import type { ImpactDrawSet } from '../render/impactTypes'
 import type { WorldLookup } from './worldLookup'
 
 export interface MarkersDeps {
@@ -17,6 +18,8 @@ export interface MarkersDeps {
   intake: Pick<FrameIntake, 'drawn'>
   selectGas: () => boolean
   shownClose: () => CloseScene | null
+  /* The watched host's impactors, or null before the impact wiring exists. */
+  comets?: () => ImpactDrawSet | null
 }
 
 /* Screen markers for bodies and planets, and the two pick queries: one over a given view (hover) and one over the last drawn snapshot (clicks). */
@@ -55,11 +58,12 @@ export class Markers {
       at / 1000,
       touch,
       this.d.shownClose(),
+      this.d.comets?.() ?? null,
     )
 
   readonly pickDrawn = (ax: number, ay: number, touch: boolean): PickHit | null => {
     const drawn = this.d.intake.drawn
-    return drawn === null ? null : pickWithClose(drawn.pick, this.d.camera, ax, ay, drawn.systemTime, this.d.seed, drawn.at / 1000, touch, this.d.shownClose())
+    return drawn === null ? null : pickWithClose(drawn.pick, this.d.camera, ax, ay, drawn.systemTime, this.d.seed, drawn.at / 1000, touch, this.d.shownClose(), this.d.comets?.() ?? null)
   }
 
   readonly planetMarker = (

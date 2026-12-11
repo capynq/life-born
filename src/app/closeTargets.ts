@@ -2,6 +2,7 @@ import { FAMILY_RADIUS_MIN_PX, Z0, bodyRadiusPx, closeFrameZoom, familyZoom, loc
 import type { Camera } from '../render/camera'
 import { moonBoundPx, moonWorldOrbitsPx, planetRadiusPx } from '../render/planets'
 import { ringSpecFor } from '../surface/rings'
+import { cometBasePx } from '../render/cometBody'
 import { indexOfId } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { SelectionControl } from './selectionControl'
@@ -33,6 +34,10 @@ export class CloseTargets {
     const { client, lookup } = this.d
     const frame = client.latest
     const at = frame ? indexOfId(frame.id, frame.count, b.starId) : -1
+    if (b.comet !== undefined) {
+      const item = lookup.comets(b.comet)
+      return item === undefined ? null : { basePx: cometBasePx(item.sizeKm), ringOuter: 0 }
+    }
     if (b.planetIndex === null) {
       return frame && at >= 0 ? this.d.self.targetAt(frame, at) : null
     }
@@ -66,7 +71,7 @@ export class CloseTargets {
   }
 
   familyZoomOf(b: CloseBody): number {
-    if (b.planetIndex === null) {
+    if (b.planetIndex === null || b.comet !== undefined) {
       return this.frameOf(b) * SELF_UNPIN_SHARE
     }
     const spec = this.d.lookup.systemAround(b.starId)

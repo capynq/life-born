@@ -158,6 +158,8 @@ export interface CloseBody {
   starId: number
   planetIndex: number | null
   moonIndex: number | null
+  /* LB-129: the row key of an impactor aimed at planetIndex, when the body is the comet itself. */
+  comet?: number
 }
 
 export type WorldBody = CloseBody & { planetIndex: number }

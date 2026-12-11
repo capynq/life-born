@@ -13,6 +13,7 @@ import type { CloseUp } from '../closeUp'
 import type { PageFlags } from '../pageFlags'
 import { reducedMotion } from '../../ui/motion'
 import { VisualClock } from '../visualClock'
+import type { ImpactSlow } from '../impactSlow'
 import type { TickContext } from '../tickContext'
 
 export interface ViewPhaseDeps {
@@ -26,6 +27,7 @@ export interface ViewPhaseDeps {
   galaxyWatch: GalaxyWatch
   galaxyLabels: GalaxyLabels
   flags: Pick<PageFlags, 'selectGas'>
+  impacts: { slow: Pick<ImpactSlow, 'takeCut'> }
 }
 
 export class ViewPhase {
@@ -50,6 +52,9 @@ export class ViewPhase {
       camera.holdPeriodFloor()
       const rendered = intake.render(frame, at, camera.x, camera.y)
       view = rendered.view
+      if (this.d.impacts.slow.takeCut()) {
+        this.visual.cut(at)
+      }
       systemTime = this.visual.step(frame, rendered.epochTime, at, reducedMotion())
       renderAlpha = rendered.alpha
       intake.noteDrawn(view, frame, at, systemTime, flags.selectGas)

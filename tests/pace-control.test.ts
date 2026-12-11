@@ -181,6 +181,24 @@ describe('visual clock', () => {
     expect(eased.spin).toBeLessThan(clock.spin / 1000)
   })
 
+  test('a cut makes the next change into the slow rungs land on the world clock with no carry, once and only soon after it', () => {
+    const world = 40 * YEARS_PER_GAME_SECOND
+    const carried = new VisualClock()
+    carried.step(frame(world, 1), 39, 0)
+    expect(carried.step(frame(world, 1e-7), 39, 16)).toBeCloseTo(39, 6)
+    const cut = new VisualClock()
+    cut.step(frame(world, 1), 39, 0)
+    cut.cut(10)
+    expect(cut.step(frame(world, 1e-7, 0), 39, 26)).toBeCloseTo(40, 9)
+    cut.step(frame(world, 1, 0), 39, 40)
+    cut.step(frame(world, 1, 0), 39, 5000)
+    expect(cut.step(frame(world, 1e-7, 0), 39, 5016)).toBeLessThan(39.95)
+    const late = new VisualClock()
+    late.step(frame(world, 1), 39, 0)
+    late.cut(0)
+    expect(late.step(frame(world, 1e-7), 39, 2000)).toBeLessThan(39.5)
+  })
+
   test('between two steps it runs on at the commanded rate, never past one step, and holds while paused', () => {
     const clock = new VisualClock()
     const world = 40 * YEARS_PER_GAME_SECOND

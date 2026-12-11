@@ -3,6 +3,8 @@ import type { Camera, Point2 } from '../render/camera'
 import { type CloseBody } from '../render/closeup'
 import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
 import { buildSelfScene } from '../render/closeSelfBuild'
+import { buildCometScene } from '../render/cometScene'
+import { impactFaceOf } from '../render/impactFlash'
 import { warmSelf } from '../render/closeSelfDraw'
 import { SelfRigs } from '../render/closeSelfRigs'
 import type { CloseInput } from '../render/closeTypes'
@@ -53,6 +55,10 @@ export class CloseScenes {
     const placed = lookup.focusWorld(b, view, systemTime, this.shift)
     const shiftX = placed ? (this.shift.x - camera.x) * camera.zoom : 0
     const shiftY = placed ? (this.shift.y - camera.y) * camera.zoom : 0
+    if (b.comet !== undefined) {
+      const item = lookup.comets(b.comet)
+      return item === undefined ? null : buildCometScene({ input: this.systemInput(frame, at, -1, -1, systemTime, viewLon), item, rigs: this.rigs, shiftX, shiftY })
+    }
     if (b.planetIndex === null) {
       const focus = this.d.self.focusAt(frame, at, systemTime)
       if (focus === null) {
@@ -61,7 +67,12 @@ export class CloseScenes {
       const system = this.d.self.hosts(b.starId) ? this.systemInput(frame, at, -1, -1, systemTime, viewLon) : undefined
       return buildSelfScene({ focus, starId: b.starId, zoom: camera.zoom, viewW: camera.viewW, viewH: camera.viewH, shiftX, shiftY, realTime, time: systemTime, rigs: this.selfRigs, globes: this.rigs, viewLon, system })
     }
-    return buildCloseScene(this.rigs, { ...this.systemInput(frame, at, b.planetIndex, b.moonIndex ?? -1, systemTime, viewLon + spin), shiftX, shiftY })
+    const scene = buildCloseScene(this.rigs, { ...this.systemInput(frame, at, b.planetIndex, b.moonIndex ?? -1, systemTime, viewLon + spin), shiftX, shiftY })
+    const struck = scene === null ? undefined : lookup.landed(b.planetIndex)
+    if (scene !== null && struck !== undefined) {
+      scene.impact = { ...impactFaceOf(struck.inX, struck.inY), phase: 1 - struck.glow, tier: struck.tier, planetIndex: b.planetIndex }
+    }
+    return scene
   }
 
   warm(b: CloseBody): void {

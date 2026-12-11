@@ -74,6 +74,7 @@ import { TourWorlds } from './app/tourWorlds'
 import { FeedFocus } from './app/feedFocus'
 import { CloseUp } from './app/closeUp'
 import { worldViewsFor } from './app/worldViews'
+import { ImpactWiring } from './app/impactWiring'
 import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
 import { PaceControl } from './app/paceControl'
@@ -268,7 +269,8 @@ function start(plan: BootPlan, env: StartEnv): void {
   const hand = new HandWiring({ seed, ui, client, restored: plan.kind === 'resume' ? handRestored(plan.record) : undefined, resumed: plan.kind === 'resume', log: feed.log, saved: savedBook, life: lifeBook, civs: civs.book, lookup, emblemOf: (civ) => civPage.presence.emblemOf(civ, false), planetName: (hostId, slot) => feedWorld.planetName(hostId, slot), toasts, paused: () => speed.paused })
   const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined, lifeTold: (sysId, planet, nowMs) => lifeWatch.toldRecently(sysId, planet, nowMs), hasLife: (hostId, planet) => lifeBook.rungOf(hostId, planet) >= 1 })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
-  const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown })
+  const impacts = new ImpactWiring({ client, lookup, selector, speed, pace, watching: () => civPage.watchActive, busy: () => galaxyTour.tour.autopilot || opening.busy })
+  const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown, comets: () => impacts.look.set })
   restoreParts(plan, { onboarding, galaxyWatch, milestones, toastPolicy, rogueCauses })
 
   const closeHints = new CloseHints(storage, (text) => {
@@ -468,7 +470,7 @@ function start(plan: BootPlan, env: StartEnv): void {
       savedBook,
       savedWorlds,
       lifeWatch,
-      civs, civPage, hand, worldViews,
+      civs, civPage, hand, worldViews, impacts,
       rogueCauses,
       closeHints,
       settingsUi,
@@ -483,7 +485,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     },
   )
   if (import.meta.env.DEV) {
-    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace, civs, hand, worldViews })
+    wireDevHooks({ seed: params.seed, client, intake, camera, scene, selection, selector, galaxyWatch, speed, cam, closeUp, input, markers, lookup, loop, now, finale: opening.finale, pace, civs, hand, worldViews, impacts })
   }
   loop.start()
 }

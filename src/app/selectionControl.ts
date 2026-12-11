@@ -189,6 +189,27 @@ export class SelectionControl {
     this.chosen = { index: planetIndex, name: planet.name, moon: moonIndex }
   }
 
+  /* An impactor aimed at a planet of the star, selected in place of the planet (LB-129 P2): the planet's slot is kept so its star and system stay the context, and `comet` is the row key. */
+  selectComet(starId: number, planetIndex: number, key: number): void {
+    if (this.slotGone(starId, planetIndex)) {
+      return
+    }
+    const keepFollow = this.followKept()
+    this.d.galaxyWatch.drop()
+    const planet = this.d.lookup.systemAround(starId).planets.find((p) => p.index === planetIndex)
+    retarget(this.model, starId, keepFollow, true)
+    this.selfChosen = false
+    this.chosen = { index: planetIndex, name: planet?.name ?? '', moon: null, comet: key }
+  }
+
+  /* The comet landed or left: the planet it was aimed at is selected in its place, the follow kept. */
+  endComet(): void {
+    const c = this.chosen
+    if (c !== null && c.comet !== undefined) {
+      this.chosen = { index: c.index, name: c.name, moon: null }
+    }
+  }
+
   selectGalaxy(uid: number): void {
     if (this.model.id !== null) {
       this.noteClear('select-galaxy')
@@ -201,7 +222,9 @@ export class SelectionControl {
   }
 
   applyBody(b: CloseBody): void {
-    if (b.planetIndex === null) {
+    if (b.comet !== undefined && b.planetIndex !== null) {
+      this.selectComet(b.starId, b.planetIndex, b.comet)
+    } else if (b.planetIndex === null) {
       this.selectStar(b.starId)
       this.chooseSelf()
     } else if (b.moonIndex === null) {
@@ -218,7 +241,8 @@ export class SelectionControl {
     if (this.chosen === null) {
       return this.selfChosen ? { starId: this.model.id, planetIndex: null, moonIndex: null } : null
     }
-    return { starId: this.model.id, planetIndex: this.chosen.index, moonIndex: this.chosen.moon }
+    const { comet } = this.chosen
+    return { starId: this.model.id, planetIndex: this.chosen.index, moonIndex: this.chosen.moon, ...(comet === undefined ? {} : { comet }) }
   }
 
   starOfSelection(): TipBody | null {

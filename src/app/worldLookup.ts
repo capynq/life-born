@@ -9,6 +9,7 @@ import type { GalaxyTracker } from '../galaxies/tracker'
 import type { NameBook, NameRecord } from '../names/book'
 import { displayName } from '../names/book'
 import { conceivedPlanets, drawnOffsetInto, effectiveSpec, findRogue, hostBornAt, hostForming, hostHit, hostSystemId, hostTraits, planetStateFor, readSlot, slotStatus, starSystemSeed, systemOfStar, type SlotReading, type Offset, type PlanetSpec, type PlanetState, type StarLight } from '../systems'
+import type { ImpactItem } from '../render/impactTypes'
 import { lightMassAt, pairAt } from '../systems/pairDisplay'
 import { hostClimate, hostHandOf } from '../systems/handRows'
 import type { SystemSpec } from '../systems/types'
@@ -56,6 +57,10 @@ export class WorldLookup {
   private readonly followOffset: Offset = { dx: 0, dy: 0 }
   private readonly anchor: Point = { x: 0, y: 0 }
   private readonly d: WorldLookupDeps
+  /* The live impactor with this row key (LB-129), handed over by the impact wiring; none until then. */
+  comets: (key: number) => ImpactItem | undefined = () => undefined
+  /* The impactor of a slot that has landed and is in its afterglow (the flash), handed over the same way. */
+  landed: (slot: number) => ImpactItem | undefined = () => undefined
 
   constructor(deps: WorldLookupDeps) {
     this.d = deps
@@ -203,6 +208,15 @@ export class WorldLookup {
     const planet = spec.planets[b.planetIndex]
     if (at < 0 || planet === undefined || this.slotOfStar(b.starId, b.planetIndex).state !== 'present') {
       return false
+    }
+    if (b.comet !== undefined) {
+      const item = this.comets(b.comet)
+      if (item === undefined) {
+        return false
+      }
+      out.x = view.x[at] + item.dx
+      out.y = view.y[at] + item.dy
+      return true
     }
     drawnOffsetInto(this.followOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
     out.x = view.x[at] + this.followOffset.dx

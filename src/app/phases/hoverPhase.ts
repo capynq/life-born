@@ -11,6 +11,7 @@ import type { GalaxyLabels } from '../../ui/galaxyLabels'
 import type { InfoCard } from '../../ui/infoCard'
 import type { SelectionView } from '../../ui/selection'
 import type { BodyTooltip } from '../../ui/tooltip'
+import { COMET_TIP } from '../../ui/cometText'
 import type { GalaxyWatch } from '../galaxies'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
@@ -19,6 +20,7 @@ import type { SelectionControl } from '../selectionControl'
 import type { WorldLookup } from '../worldLookup'
 import type { TickContext } from '../tickContext'
 
+const COMET_HOVER_PX = 2
 const SINGULARITY_TIP = 'The Singularity · click to begin'
 
 function firstFormed(seed: number, frame: FrameData, index: number): number {
@@ -116,7 +118,13 @@ export class HoverPhase {
       this.showSingularityTip()
     } else if (pointer && !bangFx.tooltipQuiet(at)) {
       const hit = markers.hitAt(view, frame, pointer.x, pointer.y, at, systemTime)
-      if (hit !== null && hit.kind !== 'body') {
+      if (hit !== null && hit.kind === 'comet') {
+        const item = lookup.comets(hit.key)
+        if (item !== undefined) {
+          c.hover = { x: view.x[hit.starIndex] + item.dx, y: view.y[hit.starIndex] + item.dy, r: COMET_HOVER_PX / camera.zoom, px: COMET_HOVER_PX }
+          tooltip.show(COMET_TIP, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+        }
+      } else if (hit !== null && hit.kind !== 'body') {
         const hovered = markers.planetMarker(
           view,
           hit.starIndex,
