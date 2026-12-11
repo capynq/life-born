@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { civFrame, CIV_SHIP_COLUMNS, SHIP_KIND } from '../src/features/civs'
 import { shipsOf } from '../src/features/civs/frame'
-import { CIV } from '../src/systems/civ/config'
+import { CIV, LAUNCH_LOG } from '../src/systems/civ/config'
 import { lightDist } from '../src/systems/civ/graph'
 import { advanceSteps } from '../src/systems/civ/loop'
 import { sendVoyagers, startReplicating } from '../src/systems/civ/probes'
@@ -26,7 +26,7 @@ function hubWorld(): { w: ReturnType<typeof createWorld>; hub: number } {
 }
 
 describe('the flight table', () => {
-  test('colony ships and probes ship their true launch year and always satisfy launch <= civ year <= arrive', () => {
+  test('colony ships and probes ship their true launch year; in flight launch <= civ year <= arrive, landed ones come from the log inside its window', () => {
     const { w, hub } = hubWorld()
     const [civ] = injectStarfaring(w, [hub], w.civYear)
     for (let light = 0; light < w.graph.n; light++) {
@@ -43,14 +43,19 @@ describe('the flight table', () => {
     const seen = [0, 0, 0]
     let sawFirstBatch = false
     let pausedProbe = 0
+    let landed = 0
     for (let step = 0; step < 2400; step++) {
       advanceSteps(w, 1)
       const rows = shipsOf(w)
       for (let o = 0; o < rows.length; o += CIV_SHIP_COLUMNS) {
         const [, from, to, launch, arrive, kind] = rows.subarray(o, o + CIV_SHIP_COLUMNS)
         expect(launch).toBeLessThanOrEqual(w.civYear)
-        expect(arrive).toBeGreaterThanOrEqual(w.civYear)
         expect(arrive).toBeGreaterThanOrEqual(launch)
+        if (arrive < w.civYear) {
+          expect(w.civYear - launch).toBeLessThanOrEqual(LAUNCH_LOG.windowYears)
+          landed++
+          continue
+        }
         seen[kind]++
         if (kind === SHIP_KIND.colony) {
           expect(launch).toBeGreaterThanOrEqual(launchedAt)
@@ -69,6 +74,7 @@ describe('the flight table', () => {
     expect(seen[SHIP_KIND.replicator]).toBeGreaterThan(0)
     expect(seen[SHIP_KIND.voyager]).toBeGreaterThan(0)
     expect(pausedProbe).toBeGreaterThan(0)
+    expect(landed).toBeGreaterThan(0)
   })
 
   test('on a real run the frame never ships a row outside its flight, a widened old heap included', () => {
@@ -82,7 +88,8 @@ describe('the flight table', () => {
       for (let o = 0; o < ships.length; o += CIV_SHIP_COLUMNS) {
         rows++
         expect(ships[o + 3]).toBeLessThanOrEqual(w.civYear)
-        expect(ships[o + 4]).toBeGreaterThanOrEqual(w.civYear)
+        expect(ships[o + 4]).toBeGreaterThanOrEqual(ships[o + 3])
+        expect(w.civYear - ships[o + 3]).toBeLessThanOrEqual(Math.max(LAUNCH_LOG.windowYears, ships[o + 4] - ships[o + 3]))
       }
     }
     expect(rows).toBeGreaterThan(0)

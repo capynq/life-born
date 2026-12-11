@@ -232,3 +232,6 @@ export const SWARM = {
   ringInward: 2,
   habitats: 12,
 } as const
+
+/* LB-133 traffic: the recent-launch log. Every settle launch and probe departure is kept for LAUNCH_LOG.seconds game-s of the civ clock after it leaves (30 steps a game-s, 2.5e6 / 27 years a step, so 2.78 Myr a game-s whatever the player's pace), at most LAUNCH_LOG.keep held (probes that wait out a build pause are held from the moment they are keyed) and LAUNCH_LOG.cap shown a frame. A colony flight lasts 0.01 to 0.23 game-s, so the window holds every flight of a busy universe (about 3 launches a game-s at the measured peak, so about 24 rows) a long time after it lands. The host runs at most 128 steps a tick (SimHost MAX_STEPS_PER_TICK) and posts a frame each tick, so 240 steps (8 game-s) keep a launch for about two ticks at the fastest stop. Pacing data: unsaved, outside every digest. */
+export const LAUNCH_LOG = { seconds: 8, cap: 96, keep: 256, windowYears: 8 * 30 * (2_500_000 / 27) } as const

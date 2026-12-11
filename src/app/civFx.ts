@@ -1,8 +1,8 @@
 import { PATTERN } from '../systems/civ/patterns'
 import type { CivBook } from './civBook'
 import { CivClock } from './civClock'
-import { evictLatest, flightProgress, isStreak, type Flight } from './civFlight'
-import { MAX_FLIGHTS, STREAK_LIFE_S } from './civTraffic.constants'
+import { evictLatest, flightProgress, isStale, isStreak, type Flight } from './civFlight'
+import { MAX_FLIGHTS, MAX_STREAKS, STREAK_LIFE_S } from './civTraffic.constants'
 
 export type { Flight } from './civFlight'
 
@@ -44,7 +44,7 @@ const LEVEL: Partial<Record<number, readonly [number, number]>> = {
 export const BASE_LEVEL = 0.6
 
 const lightKey = (sys: number, civ: number): number => sys * 65536 + civ
-const shipKey = (civ: number, from: number, to: number, arrive: number): string => `${civ}:${from}:${to}:${arrive}`
+const shipKey = (civ: number, from: number, to: number, launch: number): string => `${civ}:${from}:${to}:${launch}`
 
 export class CivFx {
   pulses: Pulse[] = []
@@ -55,6 +55,8 @@ export class CivFx {
   readonly levels = new Map<number, number>()
   readonly clock = new CivClock()
   private readonly fadeIns = new Map<number, number>()
+  private readonly shipSeen = new Set<string>()
+  private readonly shipSpare = new Set<string>()
   private lastAt = Number.NaN
 
   pulse(sys: number, civ: number, kind: PulseKind, at: number): void {
@@ -89,21 +91,46 @@ export class CivFx {
     }
     if (this.clock.note(book.worldYear, book.yearsPerSecond, at)) {
       this.flights.clear()
+      this.shipSeen.clear()
     }
     this.noteShips(book)
   }
 
-  /* A row first seen becomes a flight that flies on from its own launch and arrive years, even after its row leaves the table (the table keeps only the 256 soonest to arrive). */
+  /* A launch first seen becomes one flight, played once (keyed by civ, from, to and launch year, which stays the same while its row moves from the in-flight rows to the sim's recent-launch log, so a row that stays in the table for many frames never replays). It flies on from its own launch and arrive years, even after its row leaves the table. A flight short at the current clock is a streak, started when the row is first seen, unless MAX_STREAKS already glide (it is then never drawn, so the fastest stops are not a storm); a short one first seen later than the log window after its launch is not drawn at all, so nothing pops in mid-flight at a fast clock. A long flight already under way may appear mid-path, at its true place. */
   private noteShips(book: CivBook): void {
     const t = book.ships
+    const present = this.shipSpare
+    present.clear()
+    let streaks = this.gliding()
     for (let o = 0; o + 6 <= t.length; o += 6) {
-      const key = shipKey(t[o], t[o + 1], t[o + 2], t[o + 4])
-      if (!this.flights.has(key)) {
-        const streak = isStreak(t[o + 4] - t[o + 3], this.clock.rate)
-        this.flights.set(key, { civ: t[o], from: t[o + 1], to: t[o + 2], launch: t[o + 3], arrive: t[o + 4], probe: t[o + 5] !== 0, born: this.clock.run, streak })
+      const key = shipKey(t[o], t[o + 1], t[o + 2], t[o + 3])
+      present.add(key)
+      if (this.shipSeen.has(key)) {
+        continue
+      }
+      this.shipSeen.add(key)
+      const streak = isStreak(t[o + 4] - t[o + 3], this.clock.rate)
+      if (streak && (isStale(book.worldYear - t[o + 3]) || streaks >= MAX_STREAKS)) {
+        continue
+      }
+      streaks += streak ? 1 : 0
+      this.flights.set(key, { civ: t[o], from: t[o + 1], to: t[o + 2], launch: t[o + 3], arrive: t[o + 4], probe: t[o + 5] !== 0, born: this.clock.run, streak })
+    }
+    for (const key of this.shipSeen) {
+      if (!present.has(key)) {
+        this.shipSeen.delete(key)
       }
     }
     evictLatest(this.flights, MAX_FLIGHTS)
+  }
+
+  /* Streaks still gliding: a launch past MAX_STREAKS of them is not drawn. */
+  private gliding(): number {
+    let n = 0
+    for (const f of this.flights.values()) {
+      n += f.streak && this.clock.run - f.born < STREAK_LIFE_S ? 1 : 0
+    }
+    return n
   }
 
   /* How far along its path a ship is drawn: its real place by the world year; a streak is also held to its glide on the running clock, so a hop shorter than a frame still shows for LIFE.ship and stands while the game is paused. */

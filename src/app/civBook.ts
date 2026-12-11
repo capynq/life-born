@@ -80,6 +80,8 @@ export class CivBook {
   since = new Float64Array(0)
   flags = new Uint8Array(0)
   links = new Int32Array(0)
+  /* Each light's four link flows (the frame's civLights columns 12 to 15, same order as `links`): the stock the link moved per year, positive away from this light, 0 for no link or a quiet one. */
+  flow = new Float32Array(0)
   ships: Float64Array = new Float64Array(0)
   worldYear = 0
   /* The commanded years a wall second (the player's pick times the eased pace scale; 0 while paused), from the frame's speed. */
@@ -257,6 +259,7 @@ export class CivBook {
       this.since = new Float64Array(size)
       this.flags = new Uint8Array(size)
       this.links = new Int32Array(size * LINKS)
+      this.flow = new Float32Array(size * LINKS)
     }
     const next = this.spare
     next.clear()
@@ -275,6 +278,7 @@ export class CivBook {
       }
       for (let k = 0; k < LINKS; k++) {
         this.links[r * LINKS + k] = table[o + 7 + k]
+        this.flow[r * LINKS + k] = table[o + 12 + k]
       }
       const mark = (table[o + 6] & CIV_MARK) !== 0
       const key = keyOf(table[o], table[o + 2], mark)
@@ -299,6 +303,16 @@ export class CivBook {
 
   linkOf(row: number, k: number): number {
     return this.links[row * LINKS + k]
+  }
+
+  /* The flow row p's link toward system `sys` reports (positive away from p), or 0 when it lists none. */
+  flowToward(row: number, sys: number): number {
+    for (let k = 0; k < LINKS; k++) {
+      if (this.links[row * LINKS + k] === sys) {
+        return this.flow[row * LINKS + k]
+      }
+    }
+    return 0
   }
 
   get shipCount(): number {

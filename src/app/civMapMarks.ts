@@ -3,6 +3,7 @@ import { edgeInk, fillInk, routeInk } from '../render/civInk'
 import { C } from '../render/palette'
 import { LIFE, type Flight, type Pulse } from './civFx'
 import type { CivMapBuilder, CivSceneInput, WorldRole } from './civMap'
+import { SHIP_TRAIL_MIN_PX, SHIP_TRAIL_SHARE } from './civTraffic.constants'
 import { RULES } from './zoomLadder'
 
 /* The civ scene's marks beside the regions (LB-124 map A): trade routes and ships at galaxy zoom, probe diamonds close in, the world rings and labels at system zoom, and the event pulses. Each writes into the builder's scene. */
@@ -14,7 +15,7 @@ const WORLD_RING_PX = 6
 const WORLD_REACH_PX = 400
 const MARK_ALPHA = 0.55
 
-/* Trade routes as dashed lines in the route ink; the selected light's civ draws solid. */
+/* Trade routes as dashed lines in the route ink; the selected light's civ draws solid. TradeFlow then sets each line's spacing by its lane's level. */
 export function addRoutes(m: CivMapBuilder, input: CivSceneInput): void {
   const b = m.book
   const { routes, routeCount } = m.shapes
@@ -74,8 +75,10 @@ function addShip(m: CivMapBuilder, input: CivSceneInput, f: Flight, a: { x: numb
     m.scene.dots.push(x, y, edgeInk(hue), 1)
     return
   }
-  const back = Math.max(0, u - 0.12)
-  m.scene.ships.push(x, y, a.x + (z.x - a.x) * back, a.y + (z.y - a.y) * back, routeInk(hue))
+  const path = Math.hypot(z.x - a.x, z.y - a.y)
+  const trail = Math.min(u * path, Math.max(SHIP_TRAIL_MIN_PX, SHIP_TRAIL_SHARE * path))
+  const back = path > 0 ? u - trail / path : 0
+  m.scene.ships.push(x, y, a.x + (z.x - a.x) * back, a.y + (z.y - a.y) * back, edgeInk(hue))
 }
 
 /* Probe marks: one diamond per light (its newest maker), only close in. */

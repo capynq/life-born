@@ -78,7 +78,7 @@ export interface FrameData {
   galaxies: Float32Array
   /* One row per life entry of a host (LB-7), LIFE_COLUMNS doubles each; decode with lifeRowsOf. */
   lifeRows: Float64Array
-  /* The civ tables (LB-9, features/civs/frame.ts): live civs, epitaphs, open asks, settled lights and probe marks, ships in flight. */
+  /* The civ tables (LB-9, features/civs/frame.ts): live civs, epitaphs, open asks, settled lights and probe marks, ships in flight and the launches of the last few game-s that have landed (the recent-launch log, systems/civ/launches.ts). */
   civRows: Float64Array
   civEpitaphs: Float64Array
   civAsks: Float64Array

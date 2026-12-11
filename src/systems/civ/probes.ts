@@ -2,6 +2,7 @@ import { CIV, KEY, SALT } from './config'
 import { contact } from './contact'
 import { between, unit } from './draws'
 import { lightDist } from './graph'
+import { LAUNCH_KIND, logLaunch } from './launches'
 import type { Civ, CivWorld } from './types'
 import { emit, isLive, pushKey } from './world'
 
@@ -57,7 +58,9 @@ function launch(w: CivWorld, civ: Civ, from: number, to: number, gen: number, ki
   const distance = (lightDist(w.graph, from, to) * CIV.pcPerUnit * CIV.lyPerPc) / speed
   const travel = Math.round(distance)
   const flight = Math.max(1, Math.round(pause + distance))
-  pushKey(w, year + flight, KEY.probe, civ.id, to, (from + 1) * PACK + gen * 2 + kind, 0, Math.max(year, year + flight - travel))
+  const left = Math.max(year, year + flight - travel)
+  pushKey(w, year + flight, KEY.probe, civ.id, to, (from + 1) * PACK + gen * 2 + kind, 0, left)
+  logLaunch(w, civ.id, from, to, left, year + flight, kind === REPLICATOR ? LAUNCH_KIND.replicator : LAUNCH_KIND.voyager)
   emit(w, 'probeLaunch', civ.id, year, to, from)
 }
 

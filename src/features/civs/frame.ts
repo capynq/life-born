@@ -1,5 +1,6 @@
 import type { Region } from '../../engine/region'
-import { CIV, KEY, STAGE, TP_COUNT } from '../../systems/civ/config'
+import { CIV, KEY, LAUNCH_LOG, STAGE, TP_COUNT } from '../../systems/civ/config'
+import { recentLaunches } from '../../systems/civ/launches'
 import { ringOf } from '../../systems/civ/ring'
 import { ROW } from '../../systems/civ/heap'
 import type { Civ, CivWorld } from '../../systems/civ/types'
@@ -165,7 +166,7 @@ function lightsOf(region: Region, state: CivState, w: CivWorld): Float64Array {
   return out
 }
 
-/* Ships and probes in flight now, the CIV_SHIP_MAX soonest arrivals by (arrival, seq): colony ships from their settle keys (arrival is the key less the settle delay), probes from their arrival keys. Each row's launch is the year its key recorded when the ship set out (a probe's after its build pause), so launch <= civYear <= arrive holds for every row: a probe still being built, a colony ship already arrived (waiting out the settle delay) and a ship keyed before the launch was recorded are left out. */
+/* The ships and probes the page draws: first those in flight now, the CIV_SHIP_MAX soonest arrivals by (arrival, seq): colony ships from their settle keys (arrival is the key less the settle delay), probes from their arrival keys. Each row's launch is the year its key recorded when the ship set out (a probe's after its build pause), so launch <= civYear holds for every row: a probe still being built and a ship keyed before the launch was recorded are left out. Then, after them, the recent-launch log's ships that have landed (arrive < civYear, launched within LAUNCH_LOG.seconds game-s, the newest LAUNCH_LOG.cap), which no heap row carries any more, since a flight is 0.01 to 0.23 game-s and the heap has dropped it. A launch is one row in either place, never both (in flight: the heap; landed: the log). */
 export function shipsOf(w: CivWorld): Float64Array {
   const g = w.graph
   const r = w.heap.rows
@@ -180,9 +181,10 @@ export function shipsOf(w: CivWorld): Float64Array {
     }
   }
   at.sort((a, b) => arrival(a) - arrival(b) || r[a + 2] - r[b + 2])
-  const kept = Math.min(at.length, CIV_SHIP_MAX)
-  const out = new Float64Array(kept * CIV_SHIP_COLUMNS)
-  for (let k = 0; k < kept; k++) {
+  const flying = Math.min(at.length, CIV_SHIP_MAX)
+  const landed = recentLaunches(w, now, LAUNCH_LOG.cap)
+  const out = new Float64Array((flying + landed.length) * CIV_SHIP_COLUMNS)
+  for (let k = 0; k < flying; k++) {
     const o = at[k]
     const q = k * CIV_SHIP_COLUMNS
     out[q] = r[o + 4]
@@ -198,6 +200,10 @@ export function shipsOf(w: CivWorld): Float64Array {
       out[q + 2] = g.sys[r[o + 5]]
       out[q + 5] = packed % 2 === 1 ? SHIP_KIND.replicator : SHIP_KIND.voyager
     }
+  }
+  for (let k = 0; k < landed.length; k++) {
+    const l = landed[k]
+    out.set([l.civ, l.from, l.to, l.launch, l.arrive, l.kind], (flying + k) * CIV_SHIP_COLUMNS)
   }
   return out
 }

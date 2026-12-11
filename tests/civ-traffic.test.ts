@@ -1,14 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { CivLayer, type CivSceneInput } from '../src/app/civLayer'
 import { CivClock } from '../src/app/civClock'
-import { dotCountOf, dotPlace, flowMulOf, phaseOf, transferOf } from '../src/app/civFlow'
 import { evictLatest, flightProgress, isStreak, type Flight } from '../src/app/civFlight'
-import { FLOW_DASH_PX, FLOW_MAX_DOTS, FLOW_MAX_PER_ROUTE, FLOW_SPEED_PX, MAX_FLIGHTS, SHORT_FLIGHT_S, STREAK_LIFE_S } from '../src/app/civTraffic.constants'
-import { RULES } from '../src/app/zoomLadder'
+import { MAX_FLIGHTS, MAX_STREAKS, SHORT_FLIGHT_S, STREAK_LIFE_S } from '../src/app/civTraffic.constants'
 import { CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
 import { Camera } from '../src/render/camera'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
-import { PATTERN } from '../src/systems/civ/patterns'
+import { LAUNCH_LOG } from '../src/systems/civ/config'
 import type { FrameData } from '../src/worker/protocol'
 import { lightTable } from './helpers/civLights'
 
@@ -39,9 +37,10 @@ function civRow(id: number, pattern = -1): number[] {
   return row
 }
 
-function light(sys: number, host: number, civ: number, stock: number, links: number[] = []): number[] {
+function light(sys: number, host: number, civ: number, stock: number, links: number[] = [], share = 1, flows: number[] = [], since = 0): number[] {
   const l = [...links, -1, -1, -1, -1].slice(0, 4)
-  const row = [sys, host, civ, 1, stock, 0, 0, ...l, -1, 0, 0, 0, 0]
+  const f = [...flows, 0, 0, 0, 0].slice(0, 4)
+  const row = [sys, host, civ, share, stock, since, 0, ...l, -1, ...f]
   expect(row.length).toBe(CIV_LIGHT_COLUMNS)
   return row
 }
@@ -182,6 +181,78 @@ describe('a ship flies its real flight', () => {
     expect(layer.fx.flights.size).toBe(0)
   })
 
+  test('a launch plays once: a row that stays in the log across frames does not replay after its streak ends', () => {
+    const layer = new CivLayer()
+    const row = ship(40_000, 40_000 + 60)
+    let year = 40_100
+    const frameAt = (): FrameData => oneCiv([row], year++, 1e7)
+    layer.observe(frameAt(), 0)
+    expect(layer.fx.flights.size).toBe(1)
+    for (let t = 0.1; t < STREAK_LIFE_S + 2; t += 0.1) {
+      const frame = frameAt()
+      layer.observe(frame, t)
+      layer.scene(inputOf(frame, t))
+    }
+    expect(layer.fx.flights.size).toBe(0)
+    for (let t = STREAK_LIFE_S + 2.1; t < STREAK_LIFE_S + 4; t += 0.1) {
+      const frame = frameAt()
+      layer.observe(frame, t)
+      layer.scene(inputOf(frame, t))
+      expect(layer.fx.flights.size).toBe(0)
+    }
+    layer.observe(oneCiv([], year++, 1e7), 9)
+    layer.observe(oneCiv([row], year++, 1e7), 9.1)
+    expect(layer.fx.flights.size).toBe(1)
+  })
+
+  test('two launches that differ only in their launch year are two flights, each once', () => {
+    const layer = new CivLayer()
+    const a = ship(1000, 1100)
+    const b = ship(1050, 1100)
+    layer.observe(oneCiv([a, b], 1200, 1e7), 0)
+    expect(layer.fx.flights.size).toBe(2)
+    layer.observe(oneCiv([a, b], 1210, 1e7), 0.05)
+    expect(layer.fx.flights.size).toBe(2)
+  })
+
+  test('at most MAX_STREAKS streaks glide at once: a launch past them is never drawn, and the next ones are once they land', () => {
+    const layer = new CivLayer()
+    const many = Array.from({ length: MAX_STREAKS + 25 }, (_, k) => ship(1000 + k, 1100 + k))
+    layer.observe(oneCiv(many, 1200, 1e7), 0)
+    expect(layer.fx.flights.size).toBe(MAX_STREAKS)
+    layer.observe(oneCiv(many, 1210, 1e7), 0.1)
+    expect(layer.fx.flights.size).toBe(MAX_STREAKS)
+    for (let t = 0.2; t < STREAK_LIFE_S + 0.5; t += 0.1) {
+      const frame = oneCiv(many, 1220, 1e7)
+      layer.observe(frame, t)
+      layer.scene(inputOf(frame, t))
+    }
+    expect(layer.fx.flights.size).toBe(0)
+    layer.observe(oneCiv([...many, ship(1300, 1400)], 1400, 1e7), STREAK_LIFE_S + 0.6)
+    expect(layer.fx.flights.size).toBe(1)
+  })
+
+  test('a short launch first seen after the log window is not drawn at a fast clock, a long one under way is, mid-path', () => {
+    const old = LAUNCH_LOG.windowYears + 1000
+    const fast = new CivLayer()
+    fast.observe(oneCiv([ship(10_000, 10_200)], 10_000 + old, 1e7), 0)
+    expect(fast.fx.flights.size).toBe(0)
+    const slow = new CivLayer()
+    const frame = oneCiv([ship(0, SPAN)], 0.4 * SPAN, 1000)
+    slow.observe(frame, 0)
+    expect(slow.fx.flights.size).toBe(1)
+    expect(placeOf(slow, frame, 0)).toBeCloseTo(0.4, 2)
+  })
+
+  test('paused, a new launch stands where the world clock puts it and nothing moves', () => {
+    const layer = new CivLayer()
+    const frame = oneCiv([ship(0, SPAN)], 0.25 * SPAN, 0)
+    layer.observe(frame, 0)
+    const at = placeOf(layer, frame, 0)
+    expect(at).toBeCloseTo(0.25, 2)
+    expect(placeOf(layer, frame, 5)).toBe(at)
+  })
+
   test('over the cap the latest arrivals go first, the incoming row included', () => {
     const flights = new Map<string, Flight>()
     for (let k = 0; k < MAX_FLIGHTS + 40; k++) {
@@ -216,135 +287,5 @@ describe('a ship flies its real flight', () => {
     clock.step(6)
     expect(clock.year).toBe(frozen)
     expect(clock.moving).toBe(false)
-  })
-})
-
-describe('trade flow on the drawn routes', () => {
-  const rowsFor = (pattern: number, a = 30, b = 2): FrameData =>
-    frameOf(STARS, [civRow(1, pattern)], [light(100, 10, 1, a, [101]), light(101, 11, 1, b, [100])], [], 1e9, 1000)
-  const dotsOf = (frame: FrameData, at = 0, layer = new CivLayer()): number[] => {
-    layer.observe(frame, 0)
-    return [...layer.scene(inputOf(frame, at))!.dots]
-  }
-
-  test('a link carries a transfer of the sim\'s own formula and shows more dots for more of it', () => {
-    expect(transferOf(10, 1)).toBeCloseTo(2.5, 9)
-    expect(transferOf(-10, 1)).toBeCloseTo(2.5, 9)
-    expect(transferOf(10, 8)).toBeCloseTo(5, 9)
-    expect(dotCountOf(0)).toBe(0)
-    expect(dotCountOf(0.0005)).toBe(0)
-    expect(dotCountOf(0.001)).toBe(1)
-    expect(dotCountOf(0.004)).toBe(2)
-    expect(dotCountOf(0.01)).toBe(3)
-    expect(dotCountOf(0.03)).toBe(4)
-    expect(dotCountOf(99)).toBe(FLOW_MAX_PER_ROUTE)
-    expect(dotCountOf(0.01)).toBeGreaterThan(dotCountOf(0.002))
-  })
-
-  test('no trade between level lights, no dots; a gap draws them', () => {
-    expect(dotsOf(rowsFor(-1, 10, 10)).length).toBe(0)
-    expect(dotsOf(rowsFor(-1)).length / (4 * FLOW_DASH_PX)).toBe(dotCountOf(transferOf(28, 1)))
-  })
-
-  test('none in a dark age or a civil war, more in a trade boom', () => {
-    expect(dotsOf(rowsFor(PATTERN.darkAge)).length).toBe(0)
-    expect(dotsOf(rowsFor(PATTERN.civilWar)).length).toBe(0)
-    expect(flowMulOf(PATTERN.tradeBoom, 0)).toBe(2)
-    expect(flowMulOf(PATTERN.golden, 0)).toBe(1.5)
-    expect(flowMulOf(PATTERN.tradeBoom, 1)).toBe(1)
-    const calm = dotsOf(rowsFor(-1, 10.02, 10)).length
-    const boom = dotsOf(rowsFor(PATTERN.tradeBoom, 10.02, 10)).length
-    expect(boom).toBeGreaterThan(calm)
-  })
-
-  test('dots ride the route from the richer light to the poorer, and only where the route is drawn', () => {
-    const frame = rowsFor(-1, 30, 2)
-    const layer = new CivLayer()
-    layer.observe(frame, 0)
-    const scene = layer.scene(inputOf(frame, 0))!
-    const camera = cameraAt(3)
-    const xs = [camera.worldToScreenX(-20), camera.worldToScreenX(-14)]
-    for (let o = 0; o < scene.dots.length; o += 4) {
-      expect(scene.dots[o]).toBeGreaterThanOrEqual(Math.min(...xs) - 1)
-      expect(scene.dots[o]).toBeLessThanOrEqual(Math.max(...xs) + 1)
-    }
-    const far = layer.scene({ ...inputOf(frame, 0), far: 1 })!
-    expect(far.dots.length).toBe(0)
-    expect(RULES.tradeFlow.shown({ far: 1, system: 0 })).toBe(false)
-  })
-
-  test('they move at a constant pixel speed while the clock runs and hold while it is paused', () => {
-    const frame = rowsFor(-1, 30, 2)
-    const layer = new CivLayer()
-    layer.observe(frame, 0)
-    const at = (t: number): number[] => [...layer.scene(inputOf(frame, t))!.dots]
-    const a = at(0.0)
-    const b = at(0.1)
-    expect(b).not.toEqual(a)
-    const dx = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1])
-    expect(dx).toBeCloseTo(FLOW_SPEED_PX * 0.1, 0)
-    const stopped = new CivLayer()
-    const pausedFrame = frameOf(STARS, [civRow(1)], [light(100, 10, 1, 30, [101]), light(101, 11, 1, 2, [100])], [], 1e9, 0)
-    stopped.observe(pausedFrame, 0)
-    const p = [...stopped.scene(inputOf(pausedFrame, 0))!.dots]
-    const q = [...stopped.scene(inputOf(pausedFrame, 3))!.dots]
-    expect(q).toEqual(p)
-    expect(p.length).toBeGreaterThan(0)
-    const reduced = new CivLayer()
-    reduced.observe(frame, 0)
-    const r = [...reduced.scene(inputOf(frame, 0, true))!.dots]
-    expect([...reduced.scene(inputOf(frame, 0.2, true))!.dots]).toEqual(r)
-  })
-
-  test('phases come from the two system ids alone', () => {
-    expect(phaseOf(100, 101)).toBe(phaseOf(101, 100))
-    expect(phaseOf(100, 101)).not.toBe(phaseOf(100, 102))
-    for (let s = 0; s < 50; s++) {
-      expect(phaseOf(s, s + 7)).toBeGreaterThanOrEqual(0)
-      expect(phaseOf(s, s + 7)).toBeLessThan(1)
-    }
-    expect(dotPlace(0, 50, 0.25, 0)).toBeCloseTo(0.25, 9)
-    expect(dotPlace(0, 50, 0.25, 1)).toBeCloseTo(0.75, 9)
-    expect(dotPlace(0, 50, 0.25, 2)).toBeCloseTo(0.5, 9)
-    expect(dotPlace(0, 50, 0.25, 3)).toBeCloseTo(0, 9)
-    const one = dotsOf(rowsFor(-1))
-    const two = dotsOf(rowsFor(-1))
-    expect(two).toEqual(one)
-  })
-
-  test('the tradeFlow rule is never shown where routes are not', () => {
-    for (let a = 0; a <= 40; a++) {
-      for (let c = 0; c <= 40; c++) {
-        const b = { far: a / 40, system: c / 40 }
-        expect(RULES.tradeFlow.shown(b)).toBe(RULES.routes.shown(b))
-      }
-    }
-  })
-
-  test('the dots in one frame are capped, the largest transfers kept', () => {
-    const stars: Star[] = []
-    const lights: number[][] = []
-    const COLS = 20
-    for (let r = 0; r < 20; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const k = r * COLS + c
-        stars.push({ id: k + 1, sys: 1000 + k, x: (c - 10) * 4, y: (r - 10) * 4 })
-        lights.push(light(1000 + k, k + 1, 1, (k * 7) % 31, c < COLS - 1 ? [1001 + k] : []))
-      }
-    }
-    const frame = frameOf(stars, [civRow(1, PATTERN.tradeBoom)], lights, [], 1e9, 1000)
-    const layer = new CivLayer()
-    layer.observe(frame, 0)
-    const scene = layer.scene({ ...inputOf(frame, 0), camera: cameraAt(1.5) })!
-    let demand = 0
-    for (let k = 0; k < stars.length; k++) {
-      if (k % COLS < COLS - 1) {
-        demand += dotCountOf(transferOf(((k * 7) % 31) - (((k + 1) * 7) % 31), 2))
-      }
-    }
-    expect(layer.map.drawn.length).toBeGreaterThan(300)
-    expect(demand).toBeGreaterThan(FLOW_MAX_DOTS)
-    expect(scene.dots.length / (4 * FLOW_DASH_PX)).toBeLessThanOrEqual(FLOW_MAX_DOTS)
-    expect(scene.dots.length / (4 * FLOW_DASH_PX)).toBeGreaterThan(FLOW_MAX_DOTS * 0.8)
   })
 })

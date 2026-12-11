@@ -3,6 +3,7 @@ import { contact } from './contact'
 import { pickIndex, unit } from './draws'
 import { brink } from './ends'
 import { lightDist } from './graph'
+import { LAUNCH_KIND, logLaunch } from './launches'
 import { PATTERN, PATTERNS } from './patterns'
 import { startPattern } from './patternRun'
 import { findCluster, queueBreakaway, startCivilWar } from './split'
@@ -157,6 +158,7 @@ export function onLaunch(w: CivWorld, civ: Civ, index: number, year: number): vo
   w.inbound[target] = civ.id
   const flight = Math.round(g.nDist[cands[pick]] * YEARS_PER_UNIT)
   pushKey(w, year + flight + CIV.settleDelay, KEY.settle, civ.id, source, target, 0, year)
+  logLaunch(w, civ.id, source, target, year, year + flight, LAUNCH_KIND.colony)
 }
 
 /* Arrival plus the settle delay: an open, unowned target settles and meets any foreign light in its reach; a foreign-owned target means contact, not a fight; one that closed in flight is lost to the ship. */

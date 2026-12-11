@@ -1,14 +1,16 @@
 import { describe, expect, test } from 'bun:test'
 import { CivLayer, type CivSceneInput } from '../src/app/civLayer'
-import { CIV_ROW_COLUMNS } from '../src/features/civs/frame'
+import { MAX_FLIGHTS, MAX_STREAKS } from '../src/app/civTraffic.constants'
+import { CIV_ROW_COLUMNS, CIV_SHIP_MAX } from '../src/features/civs/frame'
 import { Camera } from '../src/render/camera'
 import { drawMarks } from '../src/render/civMarks'
 import { Framebuffer } from '../src/render/framebuffer'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
+import { LAUNCH_LOG } from '../src/systems/civ/config'
 import { PATTERN } from '../src/systems/civ/patterns'
 import type { FrameData } from '../src/worker/protocol'
 
-/* The galaxy level's traffic budget (LB-133 step 2): the marks for 256 flights and flow on 400 drawn routes, built and drawn, under 1 ms median in bun. Timing tests fail under load: rerun alone before calling one a failure. */
+/* The galaxy level's traffic budget (LB-133 step 2): the marks for 256 flights in the air and the most streaks the recent-launch log may start at once (MAX_STREAKS of its 96) and flow on 400 drawn routes, built and drawn, under 1 ms median in bun. Timing tests fail under load: rerun alone before calling one a failure. */
 
 const COLS = 20
 const ROWS = 20
@@ -28,11 +30,14 @@ function scene(): { layer: CivLayer; input: CivSceneInput } {
     x[k] = ((k % COLS) - COLS / 2) * 8
     y[k] = (Math.floor(k / COLS) - ROWS / 2) * 8
     const link = k % COLS < COLS - 1 ? 1001 + k : k + COLS < n && k < COLS ? 1000 + k + COLS : -1
-    lights.push(1000 + k, k + 1, 1, 1, (k * 7) % 31, 0, 0, link, -1, -1, -1, -1, 0, 0, 0, 0)
+    lights.push(1000 + k, k + 1, 1, 1, (k * 7) % 31, -2e8, 0, link, -1, -1, -1, -1, 0, 0, 0, 0)
   }
   const ships: number[] = []
   for (let s = 0; s < 256; s++) {
     ships.push(1, 1000 + ((s * 13) % n), 1000 + ((s * 29 + 7) % n), 1000, 1000 + SPAN, 0)
+  }
+  for (let s = 0; s < LAUNCH_LOG.cap; s++) {
+    ships.push(1, 1000 + ((s * 17) % n), 1000 + ((s * 31 + 11) % n), 1000 + SPAN / 2 - 5000 - s, 1000 + SPAN / 2 - 4900 - s, 0)
   }
   const civ = new Array<number>(CIV_ROW_COLUMNS).fill(0)
   civ[0] = 1
@@ -72,10 +77,11 @@ function scene(): { layer: CivLayer; input: CivSceneInput } {
 const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
 
 describe('galaxy traffic budget', () => {
-  test('256 flights and flow on 400 routes are all drawn', () => {
+  test('256 flights in the air, MAX_STREAKS of the log\'s launches and flow on 400 routes are all drawn', () => {
     const { layer, input } = scene()
     const out = layer.scene(input)!
-    expect(layer.fx.flights.size).toBe(256)
+    expect(layer.fx.flights.size).toBe(CIV_SHIP_MAX + MAX_STREAKS)
+    expect(MAX_FLIGHTS).toBe(CIV_SHIP_MAX + LAUNCH_LOG.cap)
     expect(layer.map.drawn.length).toBeGreaterThanOrEqual(380)
     expect(out.ships.length / 5).toBeGreaterThan(100)
     expect(out.dots.length / 4).toBeGreaterThan(100)

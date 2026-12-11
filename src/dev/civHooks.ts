@@ -2,6 +2,7 @@ import { CIV_ASK_COLUMNS, CIV_EPITAPH_COLUMNS, CIV_LIGHT_COLUMNS, CIV_ROW_COLUMN
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer } from '../app/civLayer'
 import type { SwarmMark } from '../app/civSwarms'
+import type { FlowStats } from '../app/civFlow'
 
 const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring'] as const
 const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak'] as const
@@ -35,6 +36,8 @@ export interface CivLayerReadout {
 export interface CivHooks {
   civs(): CivReadout | null
   civLayer(reset?: boolean): CivLayerReadout | null
+  /* The last scene's galaxy traffic: routes drawn and their flow dot counts, ship marks drawn, and the flights held (streaks among them). */
+  civTraffic(): (FlowStats & { shipMarks: number; flights: { probes: number; streaks: number; real: number }; live: { civ: number; fromHost: number; toHost: number; u: number; span: number }[]; rate: number; moving: boolean }) | null
   /* The page's swarm index (W5): one entry per light with a swarm, by its host star. */
   civSwarms(): SwarmMark[]
   /* Each settled light's civ and world place (unwrapped), and the box period: for map measurements. */
@@ -119,6 +122,30 @@ export function civHooksOf(source: CivSource): CivHooks {
         layer.domMs.length = 0
       }
       return out
+    },
+    civTraffic: () => {
+      const layer = source.layer
+      if (layer === undefined) {
+        return null
+      }
+      const { clock } = layer.fx
+      const frame = source.latest()
+      const hostOf = (sys: number): number => {
+        const i = layer.book.indexOfSys.get(sys)
+        return frame === null || i === undefined || i >= frame.count ? -1 : frame.id[i]
+      }
+      const flights = { probes: 0, streaks: 0, real: 0 }
+      const live: { civ: number; fromHost: number; toHost: number; u: number; span: number }[] = []
+      for (const f of layer.fx.flights.values()) {
+        const u = layer.fx.progress(f, clock.year)
+        flights.probes += f.probe ? 1 : 0
+        flights.streaks += !f.probe && f.streak ? 1 : 0
+        flights.real += !f.probe && !f.streak ? 1 : 0
+        if (!f.probe && clock.year >= f.launch && u < 1) {
+          live.push({ civ: f.civ, fromHost: hostOf(f.from), toHost: hostOf(f.to), u, span: f.arrive - f.launch })
+        }
+      }
+      return { ...layer.map.tradeFlow.stats(), shipMarks: layer.map.scene.ships.length / 5, flights, live, rate: clock.rate, moving: clock.moving }
     },
     civPlaces: () => {
       const frame = source.latest()
