@@ -2,10 +2,11 @@ import type { HueBook } from '../render/civHues'
 import { CIV_HUES, HUE_ORDER } from '../render/civInk'
 import { CIV_FLAG } from '../features/civs/frame'
 import { STAGE } from '../systems/civ/config'
+import { ruinShown } from '../systems/world/ruins'
 import { CIV_MODE, civModeOf, type CivLook } from '../surface/civLook'
 import type { CivBook, CivInfo, Epitaph } from './civBook'
 
-/* What a civilisation looks like on a world's globe (LB-9 C6, design 1.2): the page reads it from the civ tables and hands the look to the globe. A homeworld shows its civ's stage, its cover and its pattern; a world a civ has settled shows a lighter version; a world whose civ ended shows ruins. */
+/* What a civilisation looks like on a world's globe (LB-9 C6, design 1.2): the page reads it from the civ tables and hands the look to the globe. A homeworld shows its civ's stage, its cover and its pattern; a world a civ has settled shows a lighter version; a world whose civ ended shows ruins while they last (the sim's one ruin rule, systems/world/ruins.ts). */
 const SLOTS = 8
 const COLONY_COVER = 0.2
 
@@ -97,7 +98,7 @@ export class CivLooks {
   private ruinLook(hostId: number, sysId: number, planet: number): CivLook | undefined {
     for (const e of this.ended.get(sysId) ?? []) {
       const home = this.d.book.homeOf.get(e.id)
-      if (home !== undefined && home.host === hostId && home.slot === planet) {
+      if (home !== undefined && home.host === hostId && home.slot === planet && ruinShown(e.ended, this.d.book.worldYear)) {
         return { stage: STAGE.ended, hue: this.hueOf(e.id), cover: 0, mode: CIV_MODE.calm, ice: false, colony: false }
       }
     }

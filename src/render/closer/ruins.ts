@@ -172,11 +172,15 @@ function growthNoise(seed: number): Float32Array {
   return out
 }
 
-function floodNoise(seed: number): Float32Array {
-  const out = new Float32Array(VIEW_W * VIEW_H)
+/* The drowned town's water, laid once per scene: the role the risen water gives each pixel it covers, 0 where the land stays dry. */
+function floodMask(seed: number): Uint8Array {
+  const out = new Uint8Array(VIEW_W * VIEW_H)
   for (let i = 0; i < out.length; i++) {
     const x = i % VIEW_W
-    out[i] = valueNoise(seed, x / 30, (i - x) / VIEW_W / 30)
+    const y = (i - x) / VIEW_W
+    if (valueNoise(seed, x / 30, y / 30) < 0.75) {
+      out[i] = bayer(x, y) < 0.25 ? ROLE.water2 : ROLE.shallow
+    }
   }
   return out
 }
@@ -291,14 +295,11 @@ export function ruinOverlay(s: CloserScene, city: CloserCity): void {
     }
   }
   if (city.cause === CAUSE.drowned) {
-    const flood = s.flood ?? floodNoise(city.seed + 7)
+    const flood = s.flood ?? floodMask(city.seed + 7)
     s.flood = flood
     for (let i = 0; i < pix.length; i++) {
-      const x = i % VIEW_W
-      const y = (i - x) / VIEW_W
-      const v = pix[i]
-      if (v <= ROLE.path && flood[i] < 0.75) {
-        pix[i] = bayer(x, y) < 0.25 ? ROLE.water2 : ROLE.shallow
+      if (flood[i] !== 0 && pix[i] <= ROLE.path) {
+        pix[i] = flood[i]
       }
     }
   }

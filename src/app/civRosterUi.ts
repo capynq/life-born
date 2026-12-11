@@ -19,6 +19,7 @@ import type { CivLayer, CivAnchor, WorldLabel } from './civLayer'
 import { CivRoster, STAGE_LOOK, STATUS_LOOK, type RosterRow } from './civRoster'
 import { galaxyShares, shareViewOf } from './civShare'
 import { RailWorlds } from './railWorlds'
+import { ruinShown } from '../systems/world/ruins'
 import type { WorldRow } from './worldWatch'
 
 /* The page's civ presence (LB-124): the roster rail, the map banners and the civilisations view flag. It owns the view flag and the rail's open state (kept in its own storage key, like the help groups); a pick goes through `focus`, the same jump the ask panel and the Story use (FeedFocus: SelectionControl selects, CameraControl flies), so it adds no pose or follow writer. */
@@ -311,7 +312,7 @@ export class CivPresence {
         hue,
         emblem: this.emblemOf(a.civ, a.ended),
         icon: iconUrl(a.ended ? 'ended' : this.stageIcon(a.civ, info?.stage ?? 0), a.ended),
-        count: a.ended ? 'ruins' : `${a.stars}★`,
+        count: a.ended ? (ruinShown(book.epitaphs.get(a.civ)?.ended ?? book.worldYear, book.worldYear) ? 'ruins' : '') : `${a.stars}★`,
         warn: status === 'war' || status === 'brink',
         ended: a.ended,
         size: a.ended ? 0 : a.stars,

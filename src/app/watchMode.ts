@@ -1,6 +1,7 @@
 import { CIV_FLAG } from '../features/civs/frame'
 import type { Camera } from '../render/camera'
 import type { FocusTarget } from '../ui/feedTypes'
+import { emblemUrl } from '../ui/civIcons'
 import { indexOfId } from '../ui/selection'
 import type { SpeedControl } from '../ui/speed'
 import type { TipLayer } from '../ui/tooltip'
@@ -100,8 +101,9 @@ export class WatchMode {
       heir: (civ) => this.handOver(civ),
       look: (stage, at) => this.world?.openStage(stage, at),
       lookYear: (key, at) => this.world?.openYear(key, at),
+      lookEarlier: (civ, index, at) => this.world?.openEarlier(civ, index, at),
     })
-    this.world = d.world === undefined ? null : new WorldStrip({ seed: d.seed, port: d.world, parent: d.ui, strip: this.strip.root, tips: d.tips, born: (civ) => d.book.civs.get(civ)?.born ?? d.book.epitaphs.get(civ)?.born ?? 0, now: d.now })
+    this.world = d.world === undefined ? null : new WorldStrip({ seed: d.seed, port: d.world, parent: d.ui, strip: this.strip.root, tips: d.tips, born: (civ) => d.book.civs.get(civ)?.born ?? d.book.epitaphs.get(civ)?.born ?? 0, now: d.now, emblem: (civ) => emblemUrl(d.seed, civ, d.presence.hueOf(civ, true), d.presence.patternOf(civ)) })
     if (typeof window !== 'undefined') {
       for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
         window.addEventListener(type, () => { this.inputAt = d.now() }, { capture: true, passive: true })

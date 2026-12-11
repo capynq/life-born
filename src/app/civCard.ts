@@ -7,7 +7,7 @@ import type { CivRelation, CivStep, CivTabView, CivTurnRow } from '../ui/civTab'
 import { endLine, TP_TITLE } from '../ui/civText'
 import { formatYears, formatYearsShort } from '../ui/timeScale'
 import type { GalaxyShare } from './civShare'
-import type { CivBook, CivInfo } from './civBook'
+import type { CivBook, CivInfo, Epitaph } from './civBook'
 import type { CivChronicle } from './civChronicle'
 import { STAGE_LOOK, STATUS_LOOK, type CivStatus } from './civRoster'
 import { capitalise } from '../ui/sentence'
@@ -124,13 +124,14 @@ export function civPlaceOf(book: CivBook, sysId: number, hostId: number, planet:
       }
     }
   }
+  let latest: Epitaph | null = null
   for (const e of book.epitaphs.values()) {
     const home = book.homeOf.get(e.id)
-    if (planet === null ? e.homeSys === sysId : home !== undefined && home.host === hostId && home.slot === planet) {
-      return { civ: e.id, role: 'ended', share: 0 }
+    if ((planet === null ? e.homeSys === sysId : home !== undefined && home.host === hostId && home.slot === planet) && (latest === null || e.ended >= latest.ended)) {
+      latest = e
     }
   }
-  return null
+  return latest === null ? null : { civ: latest.id, role: 'ended', share: 0 }
 }
 
 function roleLine(d: CivCardDeps, place: CivPlace, info: CivInfo | undefined): string {

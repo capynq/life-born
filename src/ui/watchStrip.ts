@@ -4,6 +4,8 @@ import { element, setText } from './dom'
 import { WatchArea, type AreaView } from './watchArea'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { guideButton } from './guideButton'
+import { WatchEarlier } from './watchEarlier'
+import type { EarlierPeople } from '../app/worldEarlier'
 import { WorldLane, type LaneIcon } from './watchWorldLane'
 
 /* The watch strip (LB-124 watch): a band above the dock while a civilisation is watched. Left, its emblem (click: frame them again), its name, its stage now and its star count with a tick for the last stars won or lost; middle, its stages as segments that fill, a thin area line of its star count inside the stage it is in, and each rare beat (a stage, a turning point, contact, a breakaway, a pattern, the end) as a pictogram at its place, in two rows so close ones never cover each other; right, Stop. A new pictogram slides in with a short glow, one at a time a few hundred ms apart in year order, so a batch heard in one frame still reads as a sequence; reduced motion shows them at once with no glow. Hover or focus gives three or four plain words; a click goes where it happened. A civ that broke apart shows its heirs' emblems (click: watch that one); after a hand-over the parent's grey emblem sits by the new one for a moment. */
@@ -67,6 +69,8 @@ export interface StripView {
   axis?: StripAxis[]
   /* The home world's lane (LB-124 W4b), null when the civ is not on the world the page watches. */
   lane?: LaneIcon[] | null
+  /* The peoples before this one on its world, oldest first (LB-132 slice B); none for a first people. */
+  earlier?: EarlierPeople[] | null
 }
 
 export interface StripHandlers {
@@ -77,6 +81,7 @@ export interface StripHandlers {
   heir(civ: number): void
   look?(stage: number, at: HTMLElement): void
   lookYear?(key: string, at: HTMLElement): void
+  lookEarlier?(civ: number, index: number, at: HTMLElement): void
 }
 
 interface MarkNode {
@@ -117,6 +122,7 @@ export class WatchStrip {
   private readonly from: HTMLSpanElement
   private readonly area: WatchArea
   readonly world: WorldLane
+  private readonly earlier: WatchEarlier
   private heirSig = ''
   private fromSig = ''
   private countAt = -1
@@ -181,6 +187,7 @@ export class WatchStrip {
     this.nowLine = element('div', 'watch-now')
     this.area = new WatchArea(tips)
     this.world = new WorldLane(tips, (key, at) => h.lookYear?.(key, at))
+    this.earlier = new WatchEarlier(tips, (civ, index, at) => h.lookEarlier?.(civ, index, at))
     this.track.append(this.segs, this.area.node, this.nowLine, this.world.node)
     const stop = element('button', 'btn watch-stop', 'Stop')
     stop.type = 'button'
@@ -188,10 +195,12 @@ export class WatchStrip {
     stop.setAttribute('aria-label', WATCH_STOP_TIP)
     attachElementTip(tips, stop)
     stop.addEventListener('click', () => h.stop())
-    this.root.append(head, this.track, stop, guideButton('watch', true))
+    this.root.append(this.earlier.node, head, this.track, stop, guideButton('watch', true))
     parent.append(this.root)
     if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(() => this.noteHeight()).observe(this.root)
+      const sizes = new ResizeObserver(() => this.noteHeight())
+      sizes.observe(this.root)
+      sizes.observe(this.track)
     }
   }
 
@@ -266,6 +275,7 @@ export class WatchStrip {
     this.renderMarks(view.marks, at)
     this.lanes()
     this.world.render(view.lane ?? null)
+    this.earlier.render(view.earlier ?? null)
     this.track.classList.toggle('has-world', this.world.open)
   }
 

@@ -1,6 +1,7 @@
 import { WORLD_LOG_COLUMNS } from '../features/worlds/frame'
+import { civName } from '../names/civNames'
 import { STAGE } from '../systems/civ/config'
-import { LOG, SNAP } from '../systems/world/config'
+import { LOG } from '../systems/world/config'
 import { unpack } from '../systems/world/snapshot'
 import type { Snapshot } from '../systems/world/types'
 import type { WorldPaintSource } from '../render/worldGlobe'
@@ -13,15 +14,20 @@ import type { Land } from '../systems/world/land'
 import { pastLandOf } from './worldPastLand'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import type { PlanetLook } from '../surface/look'
-import { iconUrl } from '../ui/civIcons'
-import { LookBackPanel, type LookBackView } from '../ui/lookBackPanel'
+import { LookBackPanel } from '../ui/lookBackPanel'
 import type { TipLayer } from '../ui/tooltip'
 import type { StripAxis, StripView } from '../ui/watchStrip'
 import type { LaneIcon } from '../ui/watchWorldLane'
-import { eraIconUrl, eraName, worldEventUrl } from '../ui/worldIcons'
+import { worldEventUrl } from '../ui/worldIcons'
+import { chainBefore, type ChainLink } from './worldChain'
 import { chronicleOf, moreText, thinChronicle, type ChronicleItem, type ChronicleNames } from './worldChronicle'
+import { earlierOf, pastNow, EARLIER_MAX } from './worldEarlier'
+import { lookViewOf } from './worldLookView'
+import { bandText, sinceText } from './worldTimeText'
 import type { WorldDetail, WorldSnapshots } from '../worker/worldTables'
 import type { WorldPlace, WorldRow, WorldWatch } from './worldWatch'
+
+export { bandText, sinceText }
 
 /* The watch strip's home world (LB-124 W4b): while the civ watched lives on the world the page watches, its log becomes the strip's world lane, and its snapshots let a stage block or a lane picture look back at the world as it stood (a small window with a past globe). The snapshots are asked for when watching starts, when the world's era or stage moves, every few seconds while watching, and on each look; the answer comes on a later frame, so a look opens once it is there. Nothing here touches the sim's state or the camera. */
 export interface HomePlanet {
@@ -36,7 +42,7 @@ export interface HomePlanet {
 /* What it reads from the home world views (WorldViews). */
 export interface WorldStripPort {
   readonly watch: WorldWatch
-  readonly snapshots: WorldSnapshots | null
+  snapshotsOf(civ: number): WorldSnapshots | null
   mapOf(place: WorldPlace): WorldMap | null
   detailOf(place: WorldPlace): WorldDetail | null
   lookBack(civ: number): void
@@ -54,6 +60,8 @@ export interface WorldStripDeps {
   tips: TipLayer
   born(civ: number): number
   now(): number
+  /* A people's shield in the ended grey (an earlier people of the world). */
+  emblem(civ: number): string
 }
 
 const ASK_EVERY_MS = 5000
@@ -62,31 +70,9 @@ const STALE_OK_MS = 500
 const WAIT_MS = 2000
 const ROOM_PX = 20
 const LOOK_LIGHT = { x: -0.45, y: -0.3 }
-const SNAP_WORD: Readonly<Record<number, string>> = { [SNAP.key]: 'A look', [SNAP.fall]: 'The Fall', [SNAP.end]: 'The end', [SNAP.land]: 'The land changed' }
-
-/* Years after their minds, short: 2,130 yr, 21 kyr, 2.1 Myr. */
-export function sinceText(years: number): string {
-  const y = Math.max(0, years)
-  if (y < 10_000) {
-    return `${Math.round(y).toLocaleString('en-US')} yr`
-  }
-  if (y < 1e6) {
-    return `${Number((y / 1e3).toPrecision(y < 1e5 ? 2 : 3))} kyr`
-  }
-  return y < 1e9 ? `${Number((y / 1e6).toPrecision(2))} Myr` : `${Number((y / 1e9).toPrecision(2))} Gyr`
-}
+const RETRY_MS = 2000
 
 /* The year to a place on the strip: inside the stage block whose years hold it (a stage the strip cannot date takes its start from the world's own log), null before the first. */
-/* A look's years: from and to, or from and how long when both round to the same words. */
-export function bandText(from: number, to: number): string {
-  if (to <= from) {
-    return sinceText(from)
-  }
-  const a = sinceText(from)
-  const b = sinceText(to)
-  return a === b ? `${a} +${sinceText(to - from)}` : `${a} – ${b}`
-}
-
 export function laneLeftOf(axis: readonly StripAxis[], stageYears: ReadonlyMap<number, number>): (year: number) => number | null {
   const from = axis.map((a) => (Number.isFinite(a.from) ? a.from : (stageYears.get(a.stage) ?? Number.NaN)))
   const to = axis.map((a, k) => (Number.isFinite(a.to) ? a.to : (from[k + 1] ?? Number.NaN)))
@@ -134,6 +120,10 @@ function namesOf(map: WorldMap): ChronicleNames {
 export class WorldStrip {
   readonly panel: LookBackPanel
   private civ = -1
+  /* The civ whose snapshots the look shows: an earlier people's while one is opened, else the watched civ's (-1). */
+  private lookCiv = -1
+  private links: readonly ChainLink[] = []
+  private readonly earlierAsked = new Map<number, { stamp: string; at: number }>()
   private epoch = 0
   private asked = ''
   private askedAt = Number.NEGATIVE_INFINITY
@@ -141,7 +131,7 @@ export class WorldStrip {
   private placed = new Map<string, ChronicleItem>()
   private snaps: readonly Snapshot[] = []
   private shown = -1
-  private want: { pick(snaps: readonly Snapshot[]): number; anchor: HTMLElement; from: WorldSnapshots | null; until: number } | null = null
+  private want: { civ: number; pick(snaps: readonly Snapshot[]): number; anchor: HTMLElement; from: WorldSnapshots | null; until: number } | null = null
   /* A look whose land is still being built: asked for again each frame, with the anchor it opens at. */
   private landWait: { index: number; anchor: HTMLElement | null; until: number } | null = null
   private past: { snap: Snapshot; source: WorldPaintSource; planet: HomePlanet; face: PastFacing } | null = null
@@ -151,6 +141,7 @@ export class WorldStrip {
       chip: (key) => this.showAt(Number(key)),
       step: (dir) => this.showAt(Math.max(0, Math.min(this.snaps.length - 1, this.shown + dir))),
       closed: () => {
+        this.lookCiv = -1
         this.past = null
         this.landWait = null
         this.shown = -1
@@ -178,16 +169,19 @@ export class WorldStrip {
       this.panel.close()
       this.landWait = null
       this.asked = ''
+      this.earlierAsked.clear()
     }
     const home = this.home(civ)
     if (home === null || view.axis === undefined) {
       view.lane = null
+      view.earlier = null
       return
     }
     this.ask(civ, home.row)
-    const snaps = this.d.port.snapshots
-    this.snaps = snaps !== null && snaps.civ === civ ? snaps.snaps : []
-    const stages = new Set(this.snaps.map((s) => s.stage))
+    const own = this.snapsOf(civ)
+    this.snaps = this.lookCiv < 0 ? own : this.snapsOf(this.lookCiv)
+    view.earlier = this.earlierView(civ)
+    const stages = new Set(own.map((s) => s.stage))
     for (const seg of view.segments) {
       seg.look = stages.has(seg.stage)
     }
@@ -207,6 +201,29 @@ export class WorldStrip {
   /* When, in their own history: years after the first farms on their world. */
   private when(year: number): string {
     return `${sinceText(year - this.epoch)} after the first farms`
+  }
+
+  private snapsOf(civ: number): readonly Snapshot[] {
+    return this.d.port.snapshotsOf(civ)?.snaps ?? []
+  }
+
+  /* The peoples before this one on its world (the chain, oldest first): each asked once for its book, and asked again when its record's tick or cut-down state moved or no answer came. */
+  private earlierView(civ: number): ReturnType<typeof earlierOf> {
+    const { port, seed } = this.d
+    this.links = chainBefore(port.watch.rows, civ, { name: (c) => civName(seed, c), born: this.d.born })
+    const at = this.d.now()
+    for (const link of this.links.slice(-EARLIER_MAX)) {
+      const asked = this.earlierAsked.get(link.civ)
+      if (asked === undefined || asked.stamp !== link.stamp || (port.snapshotsOf(link.civ) === null && at - asked.at >= RETRY_MS)) {
+        this.earlierAsked.set(link.civ, { stamp: link.stamp, at })
+        port.lookBack(link.civ)
+      }
+    }
+    const peoples = earlierOf(this.links, (c) => port.snapshotsOf(c)?.snaps ?? null, civName(seed, civ))
+    for (const p of peoples) {
+      p.emblem = this.d.emblem(p.civ)
+    }
+    return peoples
   }
 
   private ask(civ: number, row: WorldRow): void {
@@ -249,13 +266,27 @@ export class WorldStrip {
     })
   }
 
+  /* An earlier people's era picture's click: that people's own snapshot, asked for again only when the page has none. */
+  openEarlier(civ: number, index: number, anchor: HTMLElement): void {
+    this.lookAt(civ, anchor, () => index, this.d.port.snapshotsOf(civ) === null)
+  }
+
   private request(anchor: HTMLElement, pick: (snaps: readonly Snapshot[]) => number): void {
+    if (this.civ >= 0) {
+      this.lookAt(this.civ, anchor, pick, true)
+    }
+  }
+
+  private lookAt(civ: number, anchor: HTMLElement, pick: (snaps: readonly Snapshot[]) => number, fresh: boolean): void {
     if (this.civ < 0) {
       return
     }
-    this.d.port.lookBack(this.civ)
+    this.lookCiv = civ === this.civ ? -1 : civ
+    if (fresh) {
+      this.d.port.lookBack(civ)
+    }
     this.askedAt = this.d.now()
-    this.want = { pick, anchor, from: this.d.port.snapshots, until: this.d.now() + WAIT_MS }
+    this.want = { civ, pick, anchor, from: fresh ? this.d.port.snapshotsOf(civ) : null, until: this.d.now() + WAIT_MS }
     this.tick()
   }
 
@@ -277,19 +308,23 @@ export class WorldStrip {
     this.landWait = null
     this.shown = index
     const past = unpack(snap)
-    const map = pastWorldMap(past, home.map, land)
+    const subject = this.lookCiv < 0 ? this.civ : this.lookCiv
+    const link = this.links.find((l) => l.civ === subject)
+    const map = pastWorldMap(past, pastNow(home.map, subject), land)
     this.past = { snap, planet, source: { map, view: 'countries', flash: false, key: map.version }, face: pastFacing(map) }
-    const e = this.epoch
-    const next = this.snaps[index + 1]?.year ?? home.row.year
-    const counts = pastCounts(past)
-    const view: LookBackView = {
-      eraIcon: eraIconUrl(snap.era),
-      eraTip: `${eraName(snap.era)}${snap.kind === SNAP.era ? '' : ` · ${SNAP_WORD[snap.kind] ?? ''}`}`,
-      band: bandText(snap.year - e, next - e),
-      bandTip: next > snap.year ? `From ${sinceText(snap.year - e)} to ${sinceText(next - e)} after the first farms` : this.when(snap.year),
-      ...counts,
-      chips: this.snaps.map((s, i) => ({ key: String(i), icon: s.kind === SNAP.key ? '' : s.kind === SNAP.fall ? worldEventUrl('fall') : s.kind === SNAP.end ? iconUrl('ended') : s.kind === SNAP.land ? worldEventUrl('land') : eraIconUrl(s.era), tip: `${s.kind === SNAP.era ? eraName(s.era) : (SNAP_WORD[s.kind] ?? '')} · ${this.when(s.year)}`, on: i === index })),
-    }
+    const earlier = this.lookCiv >= 0
+    const founded = link !== undefined && Number.isFinite(link.founded) ? link.founded : (this.snaps[0]?.year ?? 0)
+    const view = lookViewOf({
+      snaps: this.snaps,
+      index,
+      until: earlier ? (link !== undefined && link.ended >= snap.year ? link.ended : snap.year) : (this.snaps[index + 1]?.year ?? home.row.year),
+      epoch: earlier ? founded : this.epoch,
+      after: earlier ? 'after their minds' : 'after the first farms',
+      counts: pastCounts(past),
+      who: earlier ? (link?.name ?? civName(this.d.seed, subject)) : '',
+      whoEmblem: earlier ? this.d.emblem(subject) : '',
+      whoTip: earlier ? `The ${link?.name ?? civName(this.d.seed, subject)} lived on this world before` : '',
+    })
     if (this.panel.isOpen) {
       this.panel.show(view)
     } else if (anchor !== null) {
@@ -310,9 +345,8 @@ export class WorldStrip {
     }
     const want = this.want
     if (want !== null) {
-      const snaps = this.d.port.snapshots
-      const mine = snaps !== null && snaps.civ === this.civ
-      if (mine && (snaps !== want.from || at >= want.until - WAIT_MS + STALE_OK_MS)) {
+      const snaps = this.d.port.snapshotsOf(want.civ)
+      if (snaps !== null && (snaps !== want.from || at >= want.until - WAIT_MS + STALE_OK_MS)) {
         this.snaps = snaps.snaps
         const index = want.pick(this.snaps)
         if (index >= 0) {
@@ -338,5 +372,6 @@ export class WorldStrip {
     this.landWait = null
     this.panel.close()
     this.civ = -1
+    this.lookCiv = -1
   }
 }

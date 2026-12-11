@@ -1,7 +1,7 @@
 import { iconUrl, pixelUrl } from './civIcons'
 import { cardIconUrl } from './cardIcons'
 
-/* A home world's pictures (LB-124 W4b): its eras, from camps to megastructures, and the moments of its own chronicle (the watch strip's world lane), in the civ icons' palette, 9 x 9 and drawn once each. A changed land is a coast seen from above with its old shore dotted in the sea, and a country the land took is a grey flag on cracked ground. Plague, famine, war, breakaways and the Fall reuse the rail's and the card's pictures, so one event looks the same everywhere. */
+/* A home world's pictures (LB-124 W4b): its eras, from camps to megastructures, and the moments of its own chronicle (the watch strip's world lane), in the civ icons' palette, 9 x 9 and drawn once each. A changed land is a coast seen from above with its old shore dotted in the sea, a country the land took is a grey flag on cracked ground, and a world that had a people before (LB-132) is new ground with a sprout over a buried layer of old stones. Plague, famine, war, breakaways and the Fall reuse the rail's and the card's pictures, so one event looks the same everywhere. */
 export const ERA_ICONS = [
   ['.........', '....b....', '...bBb...', '..bBBBb..', '.bBbBbBb.', 'bBbBBBbBb', '...BoB..o', '...BoB.oy', 'GGGGGGGGG'],
   ['....r....', '...rrr...', '..rrrrr..', '..wwwww..', '..wBwBw..', '..wwwBw..', '.........', 'ylylylyly', 'GgGgGgGgG'],
@@ -15,9 +15,9 @@ export const ERA_ICONS = [
 
 export const ERA_NAMES = ['Camps', 'Villages', 'Kingdoms', 'Early modern', 'Industrial', 'Space age', 'Interstellar', 'Megastructures'] as const
 
-export function eraIconUrl(era: number): string {
+export function eraIconUrl(era: number, dim = false): string {
   const e = Math.max(0, Math.min(ERA_ICONS.length - 1, Math.floor(era)))
-  return pixelUrl(`era-${e}`, ERA_ICONS[e])
+  return pixelUrl(`era-${e}`, ERA_ICONS[e], dim)
 }
 
 export function eraName(era: number): string {
@@ -34,6 +34,7 @@ const WORLD_EVENT_ICONS = {
   worldGov: ['..y.y.y..', '..yyyyy..', '..uuuuu..', '.uugguuu.', 'uuggggguu', 'uggwgguuu', 'uuugggguu', '.uuuuuuu.', '..uuuuu..'],
   land: ['.ggggtut.', 'gGgggtuuu', 'ggglgtutu', 'ggggtuuuu', 'gGggtutuu', 'ggggtuuuu', 'gggtutuuu', 'glgtuuuuu', '.ggtutuu.'],
   countryFell: ['.........', '.kWWW....', '.kWWWW...', '.kWWW....', '.k.......', '.k.......', '.k.......', 'tkbttbtbt', 'btbtbbtbb'],
+  before: ['..l...l..', '...l.l...', '....g....', 'GGGGgGGGG', 'bbbbbbbbb', 'BBBBBBBBB', '.k..kkk..', 'kKk.kKk.k', 'KKKKKKKKK'],
 } as const
 
 export type WorldEventIcon = keyof typeof WORLD_EVENT_ICONS | 'war' | 'breakaway' | 'plague' | 'famine' | 'fall' | 'leap' | 'stay' | 'ended'

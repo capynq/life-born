@@ -389,13 +389,17 @@ describe('what the page tells the globe about a civilisation', () => {
     expect(looks(book).markOf(12, 12, 0)).toBeUndefined()
   })
 
-  test('an ended civ leaves ruins on the world the page saw it live on, and none when the page never saw it', () => {
+  test('an ended civ leaves ruins on the world the page saw it live on while they last (the sim\'s ruin rule), and none when the page never saw it', () => {
     const book = new CivBook()
     book.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.starfaring })] }))
-    book.read(civFrame({ epitaphs: [[1, 10, 0, 1e9, 1, 3].slice(0, CIV_EPITAPH_COLUMNS)] }))
+    book.read(civFrame({ epitaphs: [[1, 10, 0, 1e10 - 5e5, 1, 3].slice(0, CIV_EPITAPH_COLUMNS)] }))
     const ruin = looks(book).markOf(10, 10, 2)
     expect(ruin?.stage).toBe(STAGE.ended)
     expect(looks(book).markOf(10, 10, 3)).toBeUndefined()
+    const faded = new CivBook()
+    faded.read(civFrame({ rows: [row({ id: 1, host: 10, slot: 2, stage: STAGE.starfaring })] }))
+    faded.read(civFrame({ epitaphs: [[1, 10, 0, 1e9, 1, 3].slice(0, CIV_EPITAPH_COLUMNS)] }))
+    expect(looks(faded).markOf(10, 10, 2)).toBeUndefined()
     const fresh = new CivBook()
     fresh.read(civFrame({ epitaphs: [[1, 10, 0, 1e9, 1, 3]] }))
     expect(looks(fresh).markOf(10, 10, 2)).toBeUndefined()

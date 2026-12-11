@@ -2,6 +2,7 @@ import { WORLD_CITY_COLUMNS, WORLD_CITY_NAMES, WORLD_COUNTRY_COLUMNS, WORLD_COUN
 import { ERA, NONE, NO_CITY, WORLD } from '../systems/world/config'
 import type { Land } from '../systems/world/land'
 import { cityName, countryName } from '../systems/world/names'
+import { ruinShown } from '../systems/world/ruins'
 import { ROUTE, routesOf } from '../systems/world/routes'
 import { createWorldState } from '../systems/world/state'
 import type { City, Country, War, WorldState } from '../systems/world/types'
@@ -93,6 +94,8 @@ export interface WorldMapInput {
   countries: Float64Array
   cities: Float64Array
   wars: Float64Array
+  /* The civ year, set for an ended world: its ruins older than ruinShown allows are not drawn or counted. A living world leaves it out and keeps every ruin. */
+  fadeYear?: number
 }
 
 export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
@@ -123,7 +126,7 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
     warSet.add(w.b * 256 + w.a)
   }
   const capitals = new Set(countries.filter((c) => c.ended < 0 && c.capital >= 0).map((c) => c.capital))
-  const towns: WorldTown[] = cities.map((c) => ({ id: c.id, region: c.region, cell: siteOf(land, c.region), size: c.diedAt >= 0 ? c.peak : c.size, era: c.eraNow, purpose: c.purpose, ruin: c.diedAt >= 0, capital: c.diedAt < 0 && capitals.has(c.id), country: c.country, diedAt: c.diedAt })).filter((t) => t.cell >= 0)
+  const towns: WorldTown[] = cities.map((c) => ({ id: c.id, region: c.region, cell: siteOf(land, c.region), size: c.diedAt >= 0 ? c.peak : c.size, era: c.eraNow, purpose: c.purpose, ruin: c.diedAt >= 0, capital: c.diedAt < 0 && capitals.has(c.id), country: c.country, diedAt: c.diedAt })).filter((t) => t.cell >= 0 && (input.fadeYear === undefined || !t.ruin || ruinShown(t.diedAt, input.fadeYear)))
   const routes: WorldRoute[] = []
   if (input.era >= ERA.villages) {
     const graph = routesOf(s, land, input.era)

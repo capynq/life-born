@@ -382,6 +382,12 @@ describe('civ card facts', () => {
     expect(view.lines).toEqual(['They once lived here', 'They faded', 'They lasted 500 million years and held 9 stars at most'])
   })
 
+  test('a star where two peoples ended names the later one, so watching it reaches the whole chain (LB-132 slice B)', () => {
+    const book = new CivBook()
+    book.read(frameOf({ rows: [], epitaphs: [[4, 12, 1e9, 1.5e9, END.faded, 9], [9, 12, 1.6e9, 1.9e9, END.self, 4], [6, 12, 1.2e9, 1.4e9, END.faded, 2]] }))
+    expect(civPlaceOf(book, 12, 12, null)).toEqual({ civ: 9, role: 'ended', share: 0 })
+  })
+
   test('a place with no civ gets one line: a probe\'s mark, or the save hint on a world with complex life', () => {
     const book = new CivBook()
     book.read(frameOf({ rows: [civRow({ id: 1, host: 10, lights: 1 })], lights: [[11, -1, 1, 0, 0, 0, CIV_MARK, -1, -1, -1, -1, -1]] }))

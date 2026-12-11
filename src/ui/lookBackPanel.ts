@@ -1,5 +1,6 @@
 import { artBox, SPRITE_ART } from './artUnit'
 import { cardIconUrl, type CardIcon } from './cardIcons'
+import { EMBLEM_SMALL } from './civIcons'
 import { element, setText } from './dom'
 import { guideShown, inGuide } from './guideZone'
 import { PlanetPortrait } from './portrait'
@@ -18,6 +19,11 @@ export interface LookBackView {
   eraTip: string
   band: string
   bandTip: string
+  /* Whose era it is, for an earlier people of the world; empty for the people the strip is on. */
+  who: string
+  whoTip: string
+  /* Their shield in the ended grey, beside the name (empty for the people the strip is on). */
+  whoEmblem: string
   countries: number
   cities: number
   ruins: number
@@ -44,6 +50,9 @@ export class LookBackPanel {
   readonly root: HTMLElement
   readonly portrait = new PlanetPortrait(LOOK_ART)
   private readonly era: HTMLSpanElement
+  private readonly who: HTMLDivElement
+  private readonly whoEmblem: HTMLSpanElement
+  private readonly whoName: HTMLSpanElement
   private readonly band: HTMLSpanElement
   private readonly nums = new Map<'countries' | 'cities' | 'ruins', { node: HTMLSpanElement; num: HTMLSpanElement }>()
   private readonly chips: HTMLDivElement
@@ -65,6 +74,12 @@ export class LookBackPanel {
     this.era = pic('')
     this.era.classList.add('look-back-era')
     this.tipped(this.era)
+    this.who = element('div', 'look-back-who')
+    this.whoEmblem = element('span', 'civ-emblem')
+    artBox(this.whoEmblem, EMBLEM_SMALL[0], EMBLEM_SMALL[1])
+    this.whoName = element('span')
+    this.who.append(this.whoEmblem, this.whoName)
+    this.tipped(this.who)
     this.band = element('span', 'look-back-band')
     this.tipped(this.band)
     const counts = element('span', 'look-back-counts')
@@ -88,7 +103,7 @@ export class LookBackPanel {
     this.chips = element('div', 'look-back-chips')
     this.chips.setAttribute('role', 'group')
     this.chips.setAttribute('aria-label', 'Moments to look back at')
-    this.root.append(head, this.portrait.canvas, this.chips)
+    this.root.append(this.who, head, this.portrait.canvas, this.chips)
     parent.append(this.root)
   }
 
@@ -133,6 +148,11 @@ export class LookBackPanel {
   show(view: LookBackView): void {
     this.era.style.backgroundImage = `url(${view.eraIcon})`
     this.retip(this.era, view.eraTip)
+    this.who.hidden = view.who === ''
+    this.root.classList.toggle('is-earlier', view.who !== '')
+    setText(this.whoName, view.who)
+    this.whoEmblem.style.backgroundImage = view.whoEmblem === '' ? '' : `url(${view.whoEmblem})`
+    this.retip(this.who, view.whoTip)
     setText(this.band, view.band)
     this.retip(this.band, view.bandTip)
     for (const [kind, { node, num }] of this.nums) {
@@ -200,7 +220,7 @@ export class LookBackPanel {
 
   private readonly onPointer = (event: PointerEvent): void => {
     const target = event.target as Node | null
-    if (inGuide(target) || (target !== null && (this.root.contains(target) || (target instanceof Element && target.closest('.watch-seg, .watch-world-icon') !== null)))) {
+    if (inGuide(target) || (target !== null && (this.root.contains(target) || (target instanceof Element && target.closest('.watch-seg, .watch-world-icon, .watch-earlier-chip') !== null)))) {
       return
     }
     this.close()

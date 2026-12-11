@@ -127,7 +127,7 @@
 
 /* Text sets the width of some boxes that a picture follows or sits in; the width is rounded up to a device pixel so the picture's left stays whole. */
 @supports (width: calc-size(fit-content, size)) {
-  :where(#ui) :is(.name-text, .card-tab, .civ-row-count, .civ-badge, .card-civ-hold, .civ-banner-name, .civ-banner-count, .hand-budget, .watch-head, .watch-stop, .controls .speed, .controls-group, .card-civ-words, .card-civ-ends, .world-num, .civ-world-num, .look-back-band, .look-back-close) {
+  :where(#ui) :is(.name-text, .card-tab, .civ-row-count, .civ-badge, .card-civ-hold, .civ-banner-name, .civ-banner-count, .hand-budget, .watch-head, .watch-stop, .controls .speed, .controls-group, .card-civ-words, .card-civ-ends, .world-num, .civ-world-num, .look-back-band, .look-back-who, .look-back-close) {
     width: calc-size(fit-content, round(up, size, var(--dp)));
   }
 
@@ -3578,7 +3578,7 @@
 .world-war,
 .world-note {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--unit);
 }
 
@@ -4110,6 +4110,57 @@
   border-color: var(--ink-strong);
 }
 
+/* The peoples before the watched one (LB-132 slice B): a dim block left of the track, in the strip's own row so its height never moves. One grey shield per earlier people at the stage blocks' height, then the strata mark (new ground over an old buried layer) where the next people begins. */
+.watch-head {
+  order: -1;
+}
+.watch-strip:has(> .watch-earlier:not([hidden])) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+.watch-earlier {
+  align-self: start;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit);
+  height: calc(var(--unit) * 32);
+  padding-top: calc(var(--unit) * 21);
+  box-sizing: border-box;
+  margin-right: calc(var(--unit) - var(--s10));
+}
+.watch-strip:has(.watch-track.has-world) > .watch-earlier {
+  height: calc(var(--unit) * 43);
+}
+.watch-earlier[hidden] {
+  display: none;
+}
+.watch-earlier > .watch-earlier-chip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit);
+  box-sizing: border-box;
+  height: calc(var(--unit) * 11);
+  padding: calc(var(--unit) - var(--line-rule)) calc(var(--unit) - var(--line-rule)) 0;
+  background: rgba(34, 38, 50, 0.6);
+  border-color: #30364a;
+}
+.watch-earlier-chip .civ-emblem {
+  display: block;
+  margin-top: round(down, calc(var(--unit) / 2), var(--dp));
+}
+.watch-earlier-chip .civ-icon {
+  display: block;
+}
+.watch-earlier > .watch-earlier-chip:disabled {
+  cursor: default;
+}
+.watch-earlier-mark {
+  display: block;
+  margin-top: var(--unit);
+}
+.watch-earlier-mark:focus-visible {
+  outline: var(--line-rule) solid var(--accent);
+}
+
 /* Look back (LB-124 W4b): a small window over the strip with a past picture of the home world. */
 /* One width for every moment (LB-130): the chips' row and the padding, so the window never re-centres under the pointer. */
 .look-back {
@@ -4132,6 +4183,21 @@
   align-items: center;
   gap: calc(var(--unit) * 3);
   justify-self: stretch;
+}
+.look-back-who {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--unit-gap);
+  justify-self: start;
+  font-family: var(--font-title);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.look-back-who[hidden] {
+  display: none;
+}
+.look-back.is-earlier {
+  border-top-color: #6b7180;
 }
 .look-back-band {
   color: var(--ink-strong);

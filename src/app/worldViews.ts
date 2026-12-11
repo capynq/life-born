@@ -12,7 +12,10 @@ import type { WorldDetail, WorldSnapshots } from '../worker/worldTables'
 import type { FrameData } from '../worker/protocol'
 import type { LandKey } from '../features/worlds/types'
 import type { Land } from '../systems/world/land'
+import { isCompact } from './worldChain'
 import { WorldLands } from './worldLands'
+import { LookBackQueue } from './worldLookBackQueue'
+import { ruinsOfRow, ruinsShownIn } from './worldRuins'
 import type { WorldLookup } from './worldLookup'
 import type { HomePlanet, WorldStripPort } from './worldStrip'
 import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } from './worldWatch'
@@ -28,6 +31,8 @@ export interface WorldViewsDeps {
   /* Look back (LB-124 W4b): ask the worker for a world's snapshots, and the home planet's picture inputs. */
   lookBack?(civ: number): void
   planetOf?(row: WorldRow): HomePlanet | null
+  /* The civ year (the frame's world year): an ended world shows only the ruins the sim's rule keeps for it. Without it every ruin is shown. */
+  civYear?(): number
 }
 
 const VIEWS: readonly WorldView[] = ['countries', 'cities', 'natural']
@@ -49,10 +54,16 @@ export class WorldViews implements WorldStripPort {
   private flash = false
   private source: WorldPaintSource | null = null
   private largest: { version: number; list: HomeWorldCard['largest'] } = { version: -1, list: [] }
+  private readonly asks: LookBackQueue
 
   constructor(private readonly d: WorldViewsDeps) {
     this.watch = new WorldWatch(d.client)
     this.lands = new WorldLands(d.seed)
+    this.asks = new LookBackQueue(d.client.worlds, (civ) => d.lookBack?.(civ))
+  }
+
+  private get civYear(): number {
+    return this.d.civYear?.() ?? Number.NEGATIVE_INFINITY
   }
 
   /* Each tick, from the card phase: the selected planet's world (null for none) and the wall clock in seconds. */
@@ -67,7 +78,7 @@ export class WorldViews implements WorldStripPort {
       this.picked = false
     }
     if (!this.picked) {
-      this.view = row === null ? 'natural' : row.ended < 0 && row.countries > 0 ? 'countries' : row.ruins > 0 ? 'cities' : 'natural'
+      this.view = row === null ? 'natural' : row.ended < 0 && row.countries > 0 ? 'countries' : ruinsOfRow(row, this.civYear) > 0 ? 'cities' : 'natural'
     }
     this.map = target === null ? null : this.mapFor(target)
     this.mapPlace = this.map === null ? null : target
@@ -84,10 +95,12 @@ export class WorldViews implements WorldStripPort {
     if (land === null) {
       return this.map !== null && sameWorld(this.mapPlace, target) && this.map.civ === row.civ ? this.map : null
     }
-    const key = `${row.civ}|${this.watch.detailStamp}|${land.seed}|${row.cls}|${row.bits & LAND_BITS}|${row.tempK}|${row.era}`
+    const fadeYear = row.ended >= 0 ? this.civYear : undefined
+    const shown = fadeYear === undefined ? 0 : ruinsShownIn(detail.cities, fadeYear)
+    const key = `${row.civ}|${this.watch.detailStamp}|${land.seed}|${row.cls}|${row.bits & LAND_BITS}|${row.tempK}|${row.era}|${shown}`
     if (key !== this.mapKey || this.map === null) {
       this.mapKey = key
-      return buildWorldMap({ civ: row.civ, seed: land.seed, era: row.era, stage: row.stage, regions: detail.regions, countries: detail.countries, cities: detail.cities, wars: detail.wars }, land)
+      return buildWorldMap({ civ: row.civ, seed: land.seed, era: row.era, stage: row.stage, regions: detail.regions, countries: detail.countries, cities: detail.cities, wars: detail.wars, fadeYear }, land)
     }
     return this.map
   }
@@ -101,12 +114,15 @@ export class WorldViews implements WorldStripPort {
     return this.watch.detailOf(place.sysId, place.slot)
   }
 
-  get snapshots(): WorldSnapshots | null {
-    return this.d.client.worlds.snapshots
+  /* The last look-back answer for a civ's world record (the page keeps a few, one per civ). */
+  snapshotsOf(civ: number): WorldSnapshots | null {
+    this.asks.pump()
+    return this.d.client.worlds.snapshotsOf(civ)
   }
 
+  /* Asks the worker for a civ's snapshots: one ask goes out at a time, as the worker holds one request at a time. */
   lookBack(civ: number): void {
-    this.d.lookBack?.(civ)
+    this.asks.ask(civ)
   }
 
   /* The land of a key (a past picture's own), at most one slice a frame; null until it is built. */
@@ -152,7 +168,8 @@ export class WorldViews implements WorldStripPort {
     }
     const map = sameWorld(place, this.mapPlace) ? this.map : null
     const war = map === null ? null : warColours(map)
-    const empty = row.countries === 0 && row.cities === 0 && row.ruins === 0
+    const ruins = map?.ruins ?? ruinsOfRow(row, this.civYear)
+    const empty = row.countries === 0 && row.cities === 0 && ruins === 0
     return {
       view: this.view,
       ready: map !== null,
@@ -160,7 +177,7 @@ export class WorldViews implements WorldStripPort {
       views: VIEWS,
       countries: map?.alive ?? row.countries,
       cities: map?.living ?? row.cities,
-      ruins: map?.ruins ?? row.ruins,
+      ruins,
       wars: map?.warList.length ?? row.wars,
       war,
       ended: row.ended >= 0,
@@ -205,6 +222,9 @@ function warColours(map: WorldMap): [string, string] | null {
 }
 
 function emptyNote(row: WorldRow): string {
+  if (row.ended >= 0) {
+    return isCompact(row) ? 'Its people are long gone: only their history is kept' : 'Its people are gone'
+  }
   return row.stage === STAGE.rising ? 'Its peoples still wander: no countries yet' : 'No countries or cities on its map yet'
 }
 
@@ -230,5 +250,6 @@ export function worldViewsFor(seed: number, client: WorldWatchSource & { readonl
     placeOf: (starId, slot) => ({ sysId: lookup.systemIdOfBody(starId), slot }),
     lookBack: (c) => client.worldLookBack(c),
     planetOf: (row) => homePlanetOf(seed, client.latest, lookup, row),
+    civYear: () => client.latest?.worldYear ?? 0,
   })
 }

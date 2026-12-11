@@ -25,10 +25,10 @@ export interface CloserScene {
   pix: Uint8Array
   /* Tops of the tall blocks drawn this frame (x, y, height), for sky bridges. */
   tops: number[]
-  /* Cold caches keyed by the city seed: the cut-away's backdrop (deep peoples), a ruin's growth noise and a drowned town's flood noise, made on first need. */
+  /* Cold caches keyed by the city seed: the cut-away's backdrop (deep peoples), a ruin's growth noise and a drowned town's water mask, made on first need. */
   back: Uint8Array | null
   noise: Float32Array | null
-  flood: Float32Array | null
+  flood: Uint8Array | null
 }
 
 export function prepareCloser(city: CloserCity): CloserScene {
