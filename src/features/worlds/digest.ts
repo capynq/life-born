@@ -19,7 +19,7 @@ function codeOf(cls: string): number {
   return code
 }
 
-/* The digest the schedule, resume and one-way tests pin (design 8): every world caught up to the civ year first, then in record order the anchor, the civs looked at, and per record its civ, land key, decided count, ended year, the civ it follows on its world (-1 for none), whether it was cut down and the world's own digest (land version, regions, countries, cities, wars, log, snapshots and the script queue). The watch target, the land builds, the caches and the stamps stay out. */
+/* The digest the schedule, resume and one-way tests pin (design 8): every world caught up to the civ year first, then in record order the anchor, the civs looked at, and per record its civ, land key, decided count, ended year, the civ it follows on its world (-1 for none), whether it was cut down and the world's own digest (land version, regions, countries or the kept country rows, cities, wars, log, snapshots and the script queue). The watch target, the land builds, the caches and the stamps stay out. */
 export function worldDigestOf(region: Region): string {
   if (!region.installed.includes(WORLDS_ID)) {
     return 'none'

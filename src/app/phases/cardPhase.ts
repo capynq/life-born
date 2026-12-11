@@ -102,7 +102,7 @@ export class CardPhase {
   }
 
   private selfClose(kind: number, flags: number): void {
-    this.d.card.setSelfClose(selfKindOf(kind, flags) !== null && this.d.closeUp.stop() === 'close')
+    this.d.card.setSelfClose(selfKindOf(kind, flags) !== null && this.d.closeUp.closeShown())
   }
 
   show(c: TickContext, frame: FrameData): void {
@@ -182,8 +182,8 @@ export class CardPhase {
           home = { sysId, slot: planet.index }
           card.setWorld(worldPicture({ planet, state: shownInfo, light: lookup.hostLightOf(frame, index), tone: look.tone, ...lookup.lifeFactsOf(frame, index, selector.planet.index), epochNow: frame.epochTime, gameNow: frame.time }))
         }
-        const stopNow = closeUp.stop()
-        card.setCloseUp({ inClose: stopNow === 'close', clouds: settingsUi.clouds && selector.planet.moon === null })
+        const inClose = closeUp.closeShown()
+        card.setCloseUp({ inClose, clouds: settingsUi.clouds && selector.planet.moon === null })
         if (moonPortrait === null) {
           card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK, lookup.hostLookOf(frame, index, selector.planet.index))
         } else {
@@ -191,7 +191,7 @@ export class CardPhase {
         }
         card.portrait.setWorld(this.d.worldViews.paintFor(home))
         drawnOffsetInto(this.portraitOffset, planet.x, planet.e, planet.omega, planet.m0, planet.period, systemTime)
-        if (!closeUp.inLock()) {
+        if (!inClose) {
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, this.portraitOffset), at)
         }
       } else if (frame.kind[index] === Kind.Planet && (frame.flags[index] & Flag.Rogue) !== 0) {

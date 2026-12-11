@@ -55,6 +55,11 @@ export class CardSteady {
     this.held.add(node)
   }
 
+  /* Lets `node` go back to its natural height while the pointer stays: the part it was held for has closed for good. It stays listed, so leaving the card still clears it. */
+  release(node: HTMLElement): void {
+    node.style.minHeight = ''
+  }
+
   private keep(node: HTMLElement): void {
     if (node.dataset.held === undefined) {
       node.dataset.held = '1'

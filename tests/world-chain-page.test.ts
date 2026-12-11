@@ -4,13 +4,16 @@ import { EARLIER_MAX, earlierOf, pastNow } from '../src/app/worldEarlier'
 import { WorldLands } from '../src/app/worldLands'
 import { LookBackQueue } from '../src/app/worldLookBackQueue'
 import { ruinsOfRow, ruinsShownIn } from '../src/app/worldRuins'
-import { WorldViews } from '../src/app/worldViews'
+import { emptyNote, WorldViews } from '../src/app/worldViews'
 import { WorldWatch, type WorldRow, type WorldWatchSource } from '../src/app/worldWatch'
 import { WORLD_CITY_COLUMNS, WORLD_CITY_NAMES, WORLD_ROW_NAMES } from '../src/features/worlds/frame'
 import { ENDED_WORLDS_KEPT } from '../src/features/worlds/types'
-import { buildWorldMap } from '../src/render/worldMap'
+import { buildWorldMap, countryNameOf } from '../src/render/worldMap'
 import { pastCounts, pastWorldMap } from '../src/render/worldPast'
+import { STAGE } from '../src/systems/civ/config'
 import { SNAP, WORLD } from '../src/systems/world/config'
+import { lookOf } from '../src/systems/world/looks'
+import { countryRoot } from '../src/systems/world/names'
 import { unpack } from '../src/systems/world/snapshot'
 import type { SimHost } from '../src/worker/simHost'
 import type { FrameData } from '../src/worker/protocol'
@@ -71,6 +74,17 @@ describe('the chain of a world (LB-132 slice B, page)', () => {
     expect(chainOf(other, 2, 0, names).map((l) => l.civ)).toEqual([2])
   })
 
+  test('the chain marks an ended record whose civ lives as away, and the strip and the look-back say so', () => {
+    const lives = (civ: number): boolean => civ === 1 || civ === 7
+    const chain = chainOf(rows, 5, 2, { ...names, lives })
+    expect(chain.map((l) => [l.civ, l.live, l.away])).toEqual([[1, false, true], [4, false, false], [7, true, false]])
+    const out = earlierOf(chain.slice(0, 2), () => null)
+    expect(out[0].tip).toBe('The P1 rose here and live on elsewhere')
+    expect(out[1].tip).toContain('lived here')
+    expect(chainOf(rows, 5, 2, names).every((l) => !l.away)).toBe(true)
+  })
+
+
   test('the head is the one WorldWatch.rowOf reads', () => {
     const store = new WorldTablesStore()
     store.rowsStamp = 1
@@ -79,6 +93,26 @@ describe('the chain of a world (LB-132 slice B, page)', () => {
     for (const [sysId, slot] of [[5, 2], [6, 0], [6, 1]]) {
       expect(headRowOf(watch.rows, sysId, slot)?.civ).toBe(watch.rowOf(sysId, slot)?.civ)
     }
+  })
+})
+
+describe('where a people rose when it lives on elsewhere', () => {
+  const ended = { ended: 100, bits: 0, stage: 5 }
+  const cut = { ended: 100, bits: 16, stage: 5 }
+
+  test('an ended record whose people live on says where they rose, cut down or not; one whose people ended says its people are gone', () => {
+    expect(emptyNote(ended, 'Kelani', true)).toBe('Where the Kelani rose: they live on elsewhere')
+    expect(emptyNote(cut, 'Kelani', true)).toBe('Where the Kelani rose: they live on elsewhere')
+    expect(emptyNote(ended, 'Kelani', false)).toBe('Its people are gone')
+    expect(emptyNote(cut, 'Kelani', false)).toBe('Its people are long gone: only their history is kept')
+  })
+
+  test('a living world keeps its own notes, whether or not the civ is listed as living', () => {
+    const rising = { ended: -1, bits: 0, stage: STAGE.rising }
+    const settled = { ended: -1, bits: 0, stage: STAGE.settled }
+    expect(emptyNote(rising, 'Kelani', true)).toBe('Its peoples still wander: no countries yet')
+    expect(emptyNote(settled, 'Kelani', true)).toBe(emptyNote(settled, 'Kelani', false))
+    expect(emptyNote(settled, 'Kelani', true)).toBe('No countries or cities on its map yet')
   })
 })
 
@@ -164,6 +198,7 @@ function rowsOf(store: WorldTablesStore): WorldRow[] {
 describe('a world with two peoples, from real tables', () => {
   let at24: Taken
   let at27: Taken
+  let at24b: Taken
 
   function take(host: SimHost, homes: TestHome[]): Taken {
     const store = new WorldTablesStore()
@@ -188,6 +223,10 @@ describe('a world with two peoples, from real tables', () => {
     drive(young.host, young.homes, young.start, 0, 24)
     at24 = take(young.host, young.homes)
     at24.frame()
+    const twin = chainStart(ENDED_WORLDS_KEPT)
+    drive(twin.host, twin.homes, twin.start, 0, 24)
+    at24b = take(twin.host, twin.homes)
+    at24b.frame()
     const old = chainStart(ENDED_WORLDS_KEPT)
     drive(old.host, old.homes, old.start, 0, 27)
     at27 = take(old.host, old.homes)
@@ -241,13 +280,13 @@ describe('a world with two peoples, from real tables', () => {
   })
 
   test(`at most ${EARLIER_MAX} earlier peoples are shown, the most recent`, () => {
-    const many = Array.from({ length: EARLIER_MAX + 3 }, (_, k) => ({ civ: k, name: `P${k}`, founded: 0, ended: 1, live: false, compact: true, sysId: 1, slot: 0, stamp: '' }))
+    const many = Array.from({ length: EARLIER_MAX + 3 }, (_, k) => ({ civ: k, name: `P${k}`, founded: 0, ended: 1, live: false, compact: true, away: false, sysId: 1, slot: 0, stamp: '' }))
     const out = earlierOf(many, () => null)
     expect(out.length).toBe(EARLIER_MAX)
     expect(out[0].civ).toBe(3)
   })
 
-  test("the look-back of an earlier people draws on a stand-in palette and its own civ, with counts from its snapshot", () => {
+  test("an answer with no country table falls back to a stand-in palette; the map has its own civ and counts from its snapshot", () => {
     const home0 = at27.homes[0]
     const rows = rowsOf(at27.store)
     const head = headRowOf(rows, home0.sysId, home0.slot)!
@@ -259,7 +298,7 @@ describe('a world with two peoples, from real tables', () => {
     }
     const detail = at27.store.detail
     const now = buildWorldMap({ civ: head.civ, seed: land.seed, era: head.era, stage: head.stage, regions: detail?.regions ?? new Float64Array(0), countries: new Float64Array(0), cities: new Float64Array(0), wars: new Float64Array(0) }, land)
-    const stand = pastNow(now, 0)
+    const stand = pastNow(now, 0, [])
     expect(stand.civ).toBe(0)
     expect(stand.countries).toEqual([])
     expect(Math.max(...stand.colour)).toBeLessThan(WORLD.palette)
@@ -272,6 +311,72 @@ describe('a world with two peoples, from real tables', () => {
       expect(map.alive).toBe(pastCounts(past).countries)
     }
   })
+
+  test('a card on the real tables names the people that rose there when the civ lives on, and says gone when it does not', () => {
+    const t = at27
+    const home1 = t.homes[1]
+    t.watch(home1)
+    t.frame()
+    const client: WorldWatchSource = { worlds: t.store, watchWorld: () => undefined }
+    const civYear = t.frame().worldYear
+    for (const lives of [true, false]) {
+      const views = new WorldViews({ seed: t.host.region.seed, client, watchedCiv: () => -1, placeOf: () => null, civYear: () => civYear, lives: () => lives })
+      const place = { sysId: home1.sysId, slot: home1.slot }
+      for (let k = 0; k < 40; k++) {
+        views.sync(place, k)
+      }
+      const note = views.cardFor(place)!.note!
+      expect(lives ? note.startsWith('Where the ') && note.endsWith('rose: they live on elsewhere') : note.includes('long gone')).toBe(true)
+    }
+  }, TIMEOUT)
+
+  test("an earlier people's past map has the true colours and names its record had before it was cut down", () => {
+    const home2 = at24b.homes[2]
+    at24b.watch(home2)
+    at24b.frame()
+    at24b.look(2)
+    at24b.frame()
+    const seed = at24b.host.region.seed
+    const lands = new WorldLands(seed)
+    const row24 = rowsOf(at24b.store).find((r) => r.civ === 2)!
+    expect(isCompact(row24)).toBe(false)
+    let frame = 0
+    let land = lands.landOf(row24, frame++)
+    while (land === null) {
+      land = lands.landOf(row24, frame++)
+    }
+    const detail = at24b.store.detail!
+    expect(detail.civ).toBe(2)
+    const before = buildWorldMap({ civ: 2, seed: land.seed, era: row24.era, stage: row24.stage, regions: detail.regions, countries: detail.countries, cities: detail.cities, wars: detail.wars }, land)
+    expect(before.countries.length).toBeGreaterThan(1)
+    const answer24 = at24b.store.snapshotsOf(2)!
+    expect(answer24.looks).toEqual(before.countries.map(lookOf))
+    at27.look(2)
+    at27.frame()
+    const answer27 = at27.store.snapshotsOf(2)!
+    expect(isCompact(rowsOf(at27.store).find((r) => r.civ === 2)!)).toBe(true)
+    expect(answer27.looks).toEqual(answer24.looks)
+    const home0 = at27.homes[0]
+    const head = headRowOf(rowsOf(at27.store), home0.sysId, home0.slot)!
+    const now = buildWorldMap({ civ: head.civ, seed: land.seed, era: head.era, stage: head.stage, regions: new Float64Array(0), countries: new Float64Array(0), cities: new Float64Array(0), wars: new Float64Array(0) }, land)
+    const after = pastNow(now, 2, answer27.looks)
+    for (const c of before.countries) {
+      expect({ id: c.id, colour: after.colour[c.id] }).toEqual({ id: c.id, colour: before.colour[c.id] })
+    }
+    const snap = answer27.snaps.find((s) => s.kind === SNAP.era && unpack(s).owner.some((o) => o !== 255))
+    expect(snap).toBeDefined()
+    const past = unpack(snap!)
+    const map = pastWorldMap(past, after, land)
+    const owners = [...new Set(Array.from(past.owner).filter((o) => o !== 255))]
+    expect(owners.length).toBeGreaterThan(0)
+    for (const id of owners) {
+      const was = before.countries.find((c) => c.id === id)!
+      expect(map.colour[id]).toBe(before.colour[id])
+      expect(countryNameOf(map, id)).toContain(countryRoot(map.seed, 2, was.root))
+      expect(countryNameOf(map, id)).not.toBe('')
+    }
+    expect(map.countries.every((c) => owners.includes(c.id))).toBe(true)
+  }, TIMEOUT)
 
   test('an ended record keeps its ruins on the page while they are young, and the map and the card drop them once they fade; a cut-down record draws and counts none', () => {
     const t = at24

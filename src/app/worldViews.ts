@@ -1,3 +1,4 @@
+import { civName } from '../names/civNames'
 import { STAGE } from '../systems/civ/config'
 import type { WorldPaintSource } from '../render/worldGlobe'
 import { worldPaintKey } from '../render/worldGlobe'
@@ -33,6 +34,8 @@ export interface WorldViewsDeps {
   planetOf?(row: WorldRow): HomePlanet | null
   /* The civ year (the frame's world year): an ended world shows only the ruins the sim's rule keeps for it. Without it every ruin is shown. */
   civYear?(): number
+  /* Whether a civ still lives among the stars (the page's civ rows): an ended record of a living people reads as where they rose, not as their end. Without it every ended record is an ended people. */
+  lives?(civ: number): boolean
 }
 
 const VIEWS: readonly WorldView[] = ['countries', 'cities', 'natural']
@@ -181,7 +184,7 @@ export class WorldViews implements WorldStripPort {
       wars: map?.warList.length ?? row.wars,
       war,
       ended: row.ended >= 0,
-      note: empty ? emptyNote(row) : null,
+      note: empty ? emptyNote(row, civName(this.d.seed, row.civ), this.d.lives?.(row.civ) === true) : null,
       largest: map === null ? [] : this.largestOf(map),
     }
   }
@@ -221,8 +224,12 @@ function warColours(map: WorldMap): [string, string] | null {
   return w === undefined ? null : [countryHex(map.colour[w.a & 255]), countryHex(map.colour[w.b & 255])]
 }
 
-function emptyNote(row: WorldRow): string {
+/* What a world with nothing on its map says. An ended record whose people live on elsewhere says where they rose (the seat moved off a lost world); one whose people ended says so, and says its history only is kept once it was cut down. */
+export function emptyNote(row: Pick<WorldRow, 'ended' | 'bits' | 'stage'>, people: string, lives: boolean): string {
   if (row.ended >= 0) {
+    if (lives) {
+      return `Where the ${people} rose: they live on elsewhere`
+    }
     return isCompact(row) ? 'Its people are long gone: only their history is kept' : 'Its people are gone'
   }
   return row.stage === STAGE.rising ? 'Its peoples still wander: no countries yet' : 'No countries or cities on its map yet'
@@ -242,7 +249,7 @@ function homePlanetOf(seed: number, frame: FrameData | null, lookup: ViewsLookup
 }
 
 /* The page's views, wired: watch mode's civ, the lookup's systems and the client's look back (main.ts). */
-export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(civ: number): void }, civ: { readonly watching: { readonly watched: number } | null }, lookup: ViewsLookup): WorldViews {
+export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(civ: number): void }, civ: { readonly watching: { readonly watched: number } | null; readonly layer: { readonly book: { readonly civs: ReadonlyMap<number, unknown> } } }, lookup: ViewsLookup): WorldViews {
   return new WorldViews({
     seed,
     client,
@@ -251,5 +258,6 @@ export function worldViewsFor(seed: number, client: WorldWatchSource & { readonl
     lookBack: (c) => client.worldLookBack(c),
     planetOf: (row) => homePlanetOf(seed, client.latest, lookup, row),
     civYear: () => client.latest?.worldYear ?? 0,
+    lives: (c) => civ.layer.book.civs.has(c),
   })
 }

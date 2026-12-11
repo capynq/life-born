@@ -113,6 +113,8 @@ export interface WorldState {
   hungerAt: Float64Array
   fedAt: Float64Array
   countries: Country[]
+  /* The rows of the page's country table (looks.ts), set once the world was cut down to its log and pictures and its countries went. */
+  looks?: number[][]
   cities: City[]
   wars: War[]
   log: number[][]

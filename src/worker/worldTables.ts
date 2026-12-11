@@ -13,6 +13,8 @@ export interface WorldDetail {
 export interface WorldSnapshots {
   civ: number
   snaps: Snapshot[]
+  /* The country table rows of the record (systems/world/looks.ts). */
+  looks: number[][]
 }
 
 const EMPTY = new Float64Array(0)

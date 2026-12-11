@@ -2,6 +2,7 @@ import { NONE, WORLD } from '../systems/world/config'
 import type { Land } from '../systems/world/land'
 import { MARK, type PastWorld } from '../systems/world/snapshot'
 import { DEFAULT_TILT, TAU } from './globe'
+import type { Country } from '../systems/world/types'
 import type { WorldMap, WorldTown } from './worldMap'
 import { siteOf } from './worldSite'
 
@@ -25,6 +26,15 @@ export function pastCounts(past: PastWorld): PastCounts {
   }
   const ruins = past.towns.filter((t) => t.ruin).length
   return { countries: owners.size, cities: past.towns.length - ruins, ruins }
+}
+
+/* The country table as the snapshot held it: each country that owned a region then, with the regions it held (a name's size words read them) and not yet ended. */
+function countriesIn(past: PastWorld, table: readonly Country[]): Country[] {
+  const held = new Map<number, number>()
+  for (let r = 0; r < R; r++) {
+    held.set(past.owner[r], (held.get(past.owner[r]) ?? 0) + 1)
+  }
+  return table.filter((c) => held.has(c.id)).map((c) => ({ ...c, regions: held.get(c.id) ?? 0, ended: -1 }))
 }
 
 /* `land` is the land of the snapshot's own key when it has one (worldStrip, worldPastLand), else today's. */
@@ -58,7 +68,7 @@ export function pastWorldMap(past: PastWorld, now: WorldMap, land: Land = now.la
     wars: new Set(),
     towns,
     routes: [],
-    countries: now.countries,
+    countries: countriesIn(past, now.countries),
     cities: [],
     alive: counts.countries,
     living: counts.cities,

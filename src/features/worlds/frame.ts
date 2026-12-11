@@ -1,4 +1,5 @@
 import type { Region } from '../../engine/region'
+import { looksOf } from '../../systems/world/looks'
 import { snapshotsOf } from '../../systems/world/snapshot'
 import type { City, Country, War, WorldState } from '../../systems/world/types'
 import { civStateOf } from '../civs/state'
@@ -8,7 +9,7 @@ import { takeLookBack, watchedRecord, worldWatchOf } from './watch'
 
 /* The frame's world tables (design 6.1). A table goes out only when what it shows changed; otherwise it is empty and its sequence number repeats, so the page keeps the last one it took: a frame with nothing new costs seven empty arrays. Years are world-years since the bang, -1 for none.
 worldRows, one per world record: civ, sysId, host body id, slot, the world's stage, era, the year it has ticked to, living countries, living cities, ruins, wars, the capital city id of its strongest country (-1), the largest city's size, total population, the land key's class (WORLD_CLASS_CODES), wet + 2 bare + 4 under + 8 land built + 16 cut down (an ended world past its ruins keeps only its log and pictures: it ships no countries, cities or ruins), the key's temperature, the ended row's year, the next year it owes a tick (-1 none), the civ id of the record before it on the same world (-1 none: the page walks the chain by it). An ended world's ruins column counts every ruin it still holds; the page shows those that ruinShown (systems/world/ruins.ts) keeps for the civ year.
-The watched world's detail: worldRegions (192 rows: owner, culture, pop, devastation, city id, takenAt, sickAt, hungerAt), worldCountries (Country fields in order), worldCities (City fields in order), worldWars (War fields in order) and worldLog (year, kind, a, b, region). worldSnapshots is UTF-8 JSON { civ, snaps } for a worldLookBack request, once. */
+The watched world's detail: worldRegions (192 rows: owner, culture, pop, devastation, city id, takenAt, sickAt, hungerAt), worldCountries (Country fields in order), worldCities (City fields in order), worldWars (War fields in order) and worldLog (year, kind, a, b, region). worldSnapshots is UTF-8 JSON { civ, snaps, looks } for a worldLookBack request, once: `looks` is the record's country table (systems/world/looks.ts: id, colour, name roots, form and open per country, kept on a cut-down record), so a past map has the true colours and names of any record, the head or an earlier people's. */
 export const WORLD_ROW_NAMES = ['civ', 'sysId', 'host', 'slot', 'stage', 'era', 'year', 'countries', 'cities', 'ruins', 'wars', 'capital', 'largest', 'pop', 'cls', 'bits', 'tempK', 'ended', 'nextTick', 'prev'] as const
 export const WORLD_REGION_NAMES = ['owner', 'culture', 'pop', 'devast', 'city', 'takenAt', 'sickAt', 'hungerAt'] as const
 export const WORLD_COUNTRY_NAMES = ['id', 'parent', 'founded', 'ended', 'cause', 'root', 'aggr', 'open', 'capital', 'colour', 'strength', 'regions', 'form', 'partner'] as const satisfies readonly (keyof Country)[]
@@ -152,7 +153,8 @@ function regionsOf(w: WorldState): Float64Array {
 function snapshotsBytes(region: Region, civ: number): Uint8Array {
   const record = worldsStateOf(region).records.find((r) => r.civ === civ)
   const snaps = record === undefined ? [] : snapshotsOf(record.world)
-  return new TextEncoder().encode(JSON.stringify({ civ, snaps }))
+  const looks = record === undefined ? [] : looksOf(record.world)
+  return new TextEncoder().encode(JSON.stringify({ civ, snaps, looks }))
 }
 
 export function emptyWorldTables(): WorldTables {

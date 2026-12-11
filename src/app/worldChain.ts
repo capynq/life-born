@@ -1,6 +1,6 @@
 import type { WorldRow } from './worldWatch'
 
-/* One people of a world, as the chain reads it (LB-132 slice B): each world row names the civ of the earlier record on the same world in its `prev` column (-1 for the first people), so the page walks a world's peoples back from the living or the latest record. Pure: names and founding years come from the callers. `founded` is the year its minds rose (NaN when the page has none), `ended` the year it ended (-1 while it lives), `compact` that the record was cut down to its log and pictures. */
+/* One people of a world, as the chain reads it (LB-132 slice B): each world row names the civ of the earlier record on the same world in its `prev` column (-1 for the first people), so the page walks a world's peoples back from the living or the latest record. Pure: names and founding years come from the callers. `founded` is the year its minds rose (NaN when the page has none), `ended` the year it ended (-1 while it lives), `compact` that the record was cut down to its log and pictures, `away` that it ended while its civ lives on elsewhere. */
 export interface ChainLink {
   civ: number
   name: string
@@ -8,6 +8,8 @@ export interface ChainLink {
   ended: number
   live: boolean
   compact: boolean
+  /* The record ended but its people live on elsewhere (the seat moved away: the world was lost, not the people). */
+  away: boolean
   sysId: number
   slot: number
   /* Moves when the record's own tick or cut-down state does: an answer asked before it may lack the end, so it is asked again. */
@@ -17,6 +19,8 @@ export interface ChainLink {
 export interface ChainNames {
   name(civ: number): string
   born(civ: number): number
+  /* Whether the civ still lives among the stars (the page's civ rows); absent reads as no. */
+  lives?(civ: number): boolean
 }
 
 export const COMPACT_BIT = 16
@@ -38,7 +42,7 @@ export function headRowOf(rows: readonly WorldRow[], sysId: number, slot: number
 
 function linkOf(row: WorldRow, names: ChainNames): ChainLink {
   const born = names.born(row.civ)
-  return { civ: row.civ, name: names.name(row.civ), founded: Number.isFinite(born) ? born : Number.NaN, ended: row.ended, live: row.ended < 0, compact: isCompact(row), sysId: row.sysId, slot: row.slot, stamp: `${row.year}|${row.nextTick < 0 ? 1 : 0}|${row.bits & COMPACT_BIT}` }
+  return { civ: row.civ, name: names.name(row.civ), founded: Number.isFinite(born) ? born : Number.NaN, ended: row.ended, live: row.ended < 0, compact: isCompact(row), away: row.ended >= 0 && names.lives?.(row.civ) === true, sysId: row.sysId, slot: row.slot, stamp: `${row.year}|${row.nextTick < 0 ? 1 : 0}|${row.bits & COMPACT_BIT}` }
 }
 
 /* The records from `start` back to the first people, newest first, never revisiting a record and stopping at a `prev` the table no longer holds or one on another world. */

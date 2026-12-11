@@ -112,7 +112,7 @@ export class HandBar {
   private readonly state: HTMLSpanElement
   private keys = { budget: '', buttons: '', chips: '', pics: '', lines: '', foot: '' }
   /* The card's hold (LB-127): told before the row's marks or preview change while the pointer is on the card. */
-  steady: { readonly active: boolean; hold(node: HTMLElement): void } | null = null
+  steady: { readonly active: boolean; hold(node: HTMLElement): void; release(node: HTMLElement): void } | null = null
   private shape = ''
   private closing: ReturnType<typeof setTimeout> | null = null
 
@@ -177,7 +177,9 @@ export class HandBar {
   show(view: HandBarView | null): void {
     if (this.steady?.active === true) {
       const shape = view === null ? '' : JSON.stringify([view.chips, view.preview])
-      if (shape !== this.shape) {
+      if (shape !== this.shape && view !== null && view.preview === null) {
+        this.steady.release(this.root)
+      } else if (shape !== this.shape) {
         this.steady.hold(this.root)
       }
       this.shape = shape

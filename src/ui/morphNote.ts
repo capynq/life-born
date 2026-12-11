@@ -63,7 +63,7 @@ export function morphLine(cause: MorphCause, from: WorldLook, to: WorldLook): st
   return starLine(from, to, brighter ? 'The star is brightening' : 'The star is dimming')
 }
 
-/* The card's change note: on a planet card its line is always kept (LB-127), empty while the look is settled, so a change that starts or ends moves nothing on the card; hidden on any other card. */
+/* The card's change note: on a planet card its line is kept under the portrait (LB-127), empty while the look is settled, so a change that starts or ends moves nothing on the card; a close-up card, with no portrait, drops the empty line; hidden on any other card. */
 export class MorphNote {
   readonly node: HTMLDivElement
   private readonly icon: SVGPathElement

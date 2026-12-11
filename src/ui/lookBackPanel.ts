@@ -130,7 +130,7 @@ export class LookBackPanel {
     this.place()
   }
 
-  /* Over the strip, centred on its anchor and kept inside the strip's width, in whole pixels. */
+  /* Over the strip, centred on its anchor and kept inside the strip's width, on whole device pixels. */
   private place(): void {
     const host = this.root.offsetParent?.getBoundingClientRect()
     const strip = this.strip.getBoundingClientRect()
@@ -141,8 +141,10 @@ export class LookBackPanel {
     const width = this.root.offsetWidth
     const gap = Number.parseFloat(getComputedStyle(this.strip).getPropertyValue('--gap')) || 12
     const left = Math.max(strip.left, Math.min(strip.right - width, at.left + at.width / 2 - width / 2)) - host.left
-    this.root.style.left = `${Math.round(left)}px`
-    this.root.style.bottom = `${Math.round(host.bottom - strip.top + gap)}px`
+    const ratio = window.devicePixelRatio || 1
+    const whole = (v: number): number => Math.round(v * ratio) / ratio
+    this.root.style.left = `${whole(left)}px`
+    this.root.style.bottom = `${whole(host.bottom - strip.top + gap)}px`
   }
 
   show(view: LookBackView): void {

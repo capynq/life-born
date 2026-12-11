@@ -2,6 +2,7 @@ import { iconUrl } from '../ui/civIcons'
 import { eraIconUrl, eraName } from '../ui/worldIcons'
 import type { WorldMap } from '../render/worldMap'
 import { SNAP, WORLD } from '../systems/world/config'
+import { countryOfLook } from '../systems/world/looks'
 import type { Snapshot } from '../systems/world/types'
 import type { ChainLink } from './worldChain'
 import { sinceText } from './worldTimeText'
@@ -42,11 +43,11 @@ export function earlierOf(links: readonly ChainLink[], snapsOf: (civ: number) =>
     const snaps = snapsOf(link.civ) ?? []
     snaps.forEach((snap, index) => {
       if (snap.kind === SNAP.era || snap.kind === SNAP.end) {
-        const word = snap.kind === SNAP.end ? 'The end' : eraName(snap.era)
+        const word = snap.kind === SNAP.end ? (link.away ? 'The end here' : 'The end') : eraName(snap.era)
         eras.push({ key: `${link.civ}:${index}`, civ: link.civ, index, icon: snap.kind === SNAP.end ? iconUrl('ended') : eraIconUrl(snap.era), tip: `The ${link.name}: ${word}${whenText(snap.year, link.founded)}` })
       }
     })
-    const lived = Number.isFinite(link.founded) && link.ended >= link.founded ? `lived here ${sinceText(link.ended - link.founded)}` : 'lived here before'
+    const lived = link.away ? 'rose here and live on elsewhere' : Number.isFinite(link.founded) && link.ended >= link.founded ? `lived here ${sinceText(link.ended - link.founded)}` : 'lived here before'
     let peak: EarlierEra | null = eras.at(-1) ?? null
     let height = ''
     let peakIcon = ''
@@ -64,14 +65,18 @@ export function earlierOf(links: readonly ChainLink[], snapsOf: (civ: number) =>
   })
 }
 
-/* The map a look-back at `civ`'s snapshot stands on, in place of the watched world's map: that map's seed and today's land, but this civ's number, and the colours of countries as a stand-in (the page holds the country table of the watched record only, and an ended record cut down to its log has none, so a past people's borders take the palette slot of their id). */
-export function pastNow(now: WorldMap, civ: number): WorldMap {
-  if (now.civ === civ && now.countries.length > 0) {
-    return now
-  }
+/* The map a look-back at `civ`'s snapshot stands on, in place of the watched world's map: that map's seed and today's land, but this civ's number and this civ's own country table, from the look-back answer's rows (the sim keeps them on every record, a cut-down one too), so a past people's borders have their true colours and names. A civ whose answer has no rows (none came) keeps the palette slot of each id. */
+export function pastNow(now: WorldMap, civ: number, looks: readonly (readonly number[])[]): WorldMap {
   const colour = new Uint8Array(256)
-  for (let id = 0; id < colour.length; id++) {
-    colour[id] = id % WORLD.palette
+  if (looks.length === 0) {
+    for (let id = 0; id < colour.length; id++) {
+      colour[id] = id % WORLD.palette
+    }
+    return { ...now, civ, colour, countries: [] }
   }
-  return { ...now, civ, colour, countries: [] }
+  const countries = looks.map((row) => countryOfLook(row, 0))
+  for (const c of countries) {
+    colour[c.id & 255] = c.colour
+  }
+  return { ...now, civ, colour, countries }
 }

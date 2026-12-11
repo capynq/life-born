@@ -17,6 +17,8 @@ export interface LookViewInput {
   who: string
   whoTip: string
   whoEmblem: string
+  /* The people lives on elsewhere: its last picture here is the end of its place, not of the people. */
+  away?: boolean
 }
 
 const SNAP_WORD: Readonly<Record<number, string>> = { [SNAP.key]: 'A look', [SNAP.fall]: 'The Fall', [SNAP.end]: 'The end', [SNAP.land]: 'The land changed' }
@@ -33,6 +35,6 @@ export function lookViewOf(i: LookViewInput): LookBackView {
     whoTip: i.whoTip,
     whoEmblem: i.whoEmblem,
     ...i.counts,
-    chips: i.snaps.map((s, k) => ({ key: String(k), icon: s.kind === SNAP.key ? '' : s.kind === SNAP.fall ? worldEventUrl('fall') : s.kind === SNAP.end ? iconUrl('ended') : s.kind === SNAP.land ? worldEventUrl('land') : eraIconUrl(s.era), tip: `${s.kind === SNAP.era ? eraName(s.era) : (SNAP_WORD[s.kind] ?? '')} · ${when(s.year)}`, on: k === i.index })),
+    chips: i.snaps.map((s, k) => ({ key: String(k), icon: s.kind === SNAP.key ? '' : s.kind === SNAP.fall ? worldEventUrl('fall') : s.kind === SNAP.end ? iconUrl('ended') : s.kind === SNAP.land ? worldEventUrl('land') : eraIconUrl(s.era), tip: `${s.kind === SNAP.era ? eraName(s.era) : s.kind === SNAP.end && i.away === true ? 'The end here' : (SNAP_WORD[s.kind] ?? '')} · ${when(s.year)}`, on: k === i.index })),
   }
 }

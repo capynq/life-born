@@ -103,7 +103,7 @@ export class WatchMode {
       lookYear: (key, at) => this.world?.openYear(key, at),
       lookEarlier: (civ, index, at) => this.world?.openEarlier(civ, index, at),
     })
-    this.world = d.world === undefined ? null : new WorldStrip({ seed: d.seed, port: d.world, parent: d.ui, strip: this.strip.root, tips: d.tips, born: (civ) => d.book.civs.get(civ)?.born ?? d.book.epitaphs.get(civ)?.born ?? 0, now: d.now, emblem: (civ) => emblemUrl(d.seed, civ, d.presence.hueOf(civ, true), d.presence.patternOf(civ)) })
+    this.world = d.world === undefined ? null : new WorldStrip({ seed: d.seed, port: d.world, parent: d.ui, strip: this.strip.root, tips: d.tips, born: (civ) => d.book.civs.get(civ)?.born ?? d.book.epitaphs.get(civ)?.born ?? 0, lives: (civ) => d.book.civs.has(civ), now: d.now, emblem: (civ) => emblemUrl(d.seed, civ, d.presence.hueOf(civ, true), d.presence.patternOf(civ)) })
     if (typeof window !== 'undefined') {
       for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
         window.addEventListener(type, () => { this.inputAt = d.now() }, { capture: true, passive: true })

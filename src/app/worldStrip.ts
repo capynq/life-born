@@ -59,6 +59,8 @@ export interface WorldStripDeps {
   strip: HTMLElement
   tips: TipLayer
   born(civ: number): number
+  /* Whether a civ still lives among the stars (the page's civ rows). */
+  lives?(civ: number): boolean
   now(): number
   /* A people's shield in the ended grey (an earlier people of the world). */
   emblem(civ: number): string
@@ -210,7 +212,7 @@ export class WorldStrip {
   /* The peoples before this one on its world (the chain, oldest first): each asked once for its book, and asked again when its record's tick or cut-down state moved or no answer came. */
   private earlierView(civ: number): ReturnType<typeof earlierOf> {
     const { port, seed } = this.d
-    this.links = chainBefore(port.watch.rows, civ, { name: (c) => civName(seed, c), born: this.d.born })
+    this.links = chainBefore(port.watch.rows, civ, { name: (c) => civName(seed, c), born: this.d.born, lives: this.d.lives })
     const at = this.d.now()
     for (const link of this.links.slice(-EARLIER_MAX)) {
       const asked = this.earlierAsked.get(link.civ)
@@ -310,7 +312,7 @@ export class WorldStrip {
     const past = unpack(snap)
     const subject = this.lookCiv < 0 ? this.civ : this.lookCiv
     const link = this.links.find((l) => l.civ === subject)
-    const map = pastWorldMap(past, pastNow(home.map, subject), land)
+    const map = pastWorldMap(past, pastNow(home.map, subject, this.d.port.snapshotsOf(subject)?.looks ?? []), land)
     this.past = { snap, planet, source: { map, view: 'countries', flash: false, key: map.version }, face: pastFacing(map) }
     const earlier = this.lookCiv >= 0
     const founded = link !== undefined && Number.isFinite(link.founded) ? link.founded : (this.snaps[0]?.year ?? 0)
@@ -323,7 +325,8 @@ export class WorldStrip {
       counts: pastCounts(past),
       who: earlier ? (link?.name ?? civName(this.d.seed, subject)) : '',
       whoEmblem: earlier ? this.d.emblem(subject) : '',
-      whoTip: earlier ? `The ${link?.name ?? civName(this.d.seed, subject)} lived on this world before` : '',
+      whoTip: earlier ? `The ${link?.name ?? civName(this.d.seed, subject)} ${link?.away === true ? 'rose on this world and live on elsewhere' : 'lived on this world before'}` : '',
+      away: earlier ? link?.away === true : home.row.ended >= 0 && this.d.lives?.(subject) === true,
     })
     if (this.panel.isOpen) {
       this.panel.show(view)

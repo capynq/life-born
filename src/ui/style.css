@@ -37,6 +37,10 @@
   --dock-floor: var(--s768);
   --dock-beside: calc((var(--dock-free) - var(--dock-floor)) * 1000);
   --col: var(--s280);
+  --watch-w: max(min(var(--s680), calc(100vw - 2 * var(--col) - 4 * var(--gutter))), min(var(--s420), calc(100vw - 2 * var(--gutter))));
+  --watch-lift: 0px;
+  --watch-clash: calc((var(--watch-w) - (100vw - 2 * var(--gutter) - 2 * var(--col))) * 1000);
+  --watch-stack: calc(var(--dock) + 2 * var(--gap) + var(--watch-lift) + var(--watch-h, -100vh) - var(--gutter));
   --col-log: var(--s352);
   --col-codex: var(--s296);
   --ink-strong: #e6f3f7;
@@ -427,8 +431,9 @@
   --dock-r: clamp(0px, var(--dock-beside), calc(var(--gutter) + var(--col) + var(--s16)));
 }
 
+/* The card stops above the watch strip when the strip's least width reaches into the card's column (UI scale 1.5): the strip keeps its width, height and place. */
 #ui:has(> .controls) > .card {
-  max-height: calc(100dvh - 2 * var(--gutter) - clamp(0px, -1 * var(--dock-beside), var(--dock) - var(--gutter)));
+  max-height: calc(100dvh - 2 * var(--gutter) - max(clamp(0px, -1 * var(--dock-beside), var(--dock) - var(--gutter)), clamp(0px, var(--watch-clash), var(--watch-stack))));
 }
 
 .controls-group > :not(.speed-track) {
@@ -1097,6 +1102,10 @@
 }
 .card-morph.is-idle {
   visibility: hidden;
+}
+/* The kept line belongs under the portrait; a close-up card has no portrait, so an idle line there is only a gap. */
+.card.is-compact .card-morph.is-idle {
+  display: none;
 }
 .card-morph svg {
   flex: none;
@@ -3772,9 +3781,8 @@
   left: 0;
   right: 0;
   margin-inline: auto;
-  bottom: calc(var(--dock) + var(--gap));
-  width: min(var(--s680), calc(100vw - 2 * var(--col) - 4 * var(--gutter)));
-  min-width: min(var(--s420), calc(100vw - 2 * var(--gutter)));
+  bottom: calc(var(--dock) + var(--gap) + var(--watch-lift));
+  width: var(--watch-w);
   box-sizing: border-box;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -3787,8 +3795,8 @@
   transition: opacity 0.9s ease;
 }
 
-.is-asking > .watch-strip {
-  bottom: calc(var(--dock) + 2 * var(--gap) + var(--ask-h, 0px));
+#ui.is-asking {
+  --watch-lift: calc(var(--gap) + var(--ask-h, 0px));
 }
 
 .watch-strip.is-leaving {
@@ -4230,9 +4238,10 @@
   gap: var(--unit);
   max-width: calc(var(--unit) * 160);
 }
+/* A border is drawn on whole CSS pixels (1.5 device pixels at a 1.5 ratio), so the picture sits one unit in from the chip's edge, as on the strip's earlier chips, and stays on whole device pixels. */
 .look-back-chip {
   display: block;
-  padding: 0;
+  padding: calc(var(--unit) - var(--line-rule));
   background: rgba(20, 26, 46, 0.7);
   border: var(--line-rule) solid #2a3350;
   cursor: pointer;
@@ -4241,13 +4250,13 @@
   display: block;
 }
 .look-back-chip.is-key {
-  width: calc(var(--unit) * 3 + var(--line-rule) * 2);
-  height: calc(var(--unit) * 9 + var(--line-rule) * 2);
+  width: calc(var(--unit) * 3);
+  height: calc(var(--unit) * 11);
 }
 .look-back-chip.is-key::after {
   content: '';
   display: block;
-  margin: calc(var(--unit) * 3) var(--unit);
+  margin: calc(var(--unit) * 3) 0;
   height: calc(var(--unit) * 3);
   background: var(--ink-soft);
 }

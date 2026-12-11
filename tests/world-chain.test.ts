@@ -3,6 +3,7 @@ import { compactEnded, setEndedKept, setWorldsBudget, setWorldsForced, trimEnded
 import { freshWorldsState } from '../src/features/worlds/state'
 import { ENDED_WORLDS_KEPT } from '../src/features/worlds/types'
 import { SNAP, WORLD } from '../src/systems/world/config'
+import { LOOK_COLUMNS, lookOf, looksOf } from '../src/systems/world/looks'
 import { ruinShown } from '../src/systems/world/ruins'
 import { snapshotsOf } from '../src/systems/world/snapshot'
 import { createWorldState } from '../src/systems/world/state'
@@ -226,6 +227,62 @@ describe('the frame tables', () => {
     expect(store.snapshots?.snaps.length).toBeGreaterThan(0)
     expect(shapeOf(host).find((s) => s.civ === 1)!.compact).toBe(true)
     expect(pinsOf(host).worlds).not.toBe('none')
+  }, TIMEOUT)
+})
+
+describe('the country table of an ended world', () => {
+  function lookBackOf(host: SimHost, home: { sysId: number; slot: number }, civ: number): { civ: number; snaps: unknown[]; looks: number[][] } {
+    host.handle({ type: 'watchWorld', world: { sysId: home.sysId, slot: home.slot } })
+    host.handle({ type: 'worldLookBack', civ })
+    const store = new WorldTablesStore()
+    store.take(host.snapshot().frame)
+    return store.snapshots!
+  }
+
+  test('its rows survive the freeze and the cut-down unchanged, come back through the look-back answer each time, and cost a few hundred bytes', () => {
+    const { host, homes } = homeSetUp()
+    plainTo(host, host.region.steps + 900)
+    const record = recordsOf(host)[1]
+    expect(record.world.countries.length).toBeGreaterThan(1)
+    expect(record.world.looks).toBeUndefined()
+    const live = record.world.countries.map(lookOf)
+    expect(lookBackOf(host, homes[1], 1).looks).toEqual(live)
+    end(host, 1)
+    for (let n = 0; n < 4; n++) {
+      host.region.step()
+    }
+    worldDigestOf(host.region)
+    expect(record.compact).toBeUndefined()
+    const frozen = looksOf(record.world)
+    expect(frozen.map((row) => row.length)).toEqual(frozen.map(() => LOOK_COLUMNS))
+    expect(frozen.map((row) => row[0])).toEqual(record.world.countries.map((c) => c.id))
+    expect(lookBackOf(host, homes[1], 1).looks).toEqual(frozen)
+    for (let n = 0; n < 14; n++) {
+      host.region.step()
+    }
+    worldDigestOf(host.region)
+    expect(record.compact).toBe(true)
+    expect(record.world.countries).toEqual([])
+    expect(record.world.looks).toEqual(frozen)
+    expect(lookBackOf(host, homes[1], 1).looks).toEqual(frozen)
+    expect(JSON.stringify(record.world.looks).length).toBeLessThan(40 * frozen.length + 2)
+    expect(compactEnded(worldsStateOf(host.region), Infinity)).toBeUndefined()
+    expect(record.world.looks).toEqual(frozen)
+  }, TIMEOUT)
+
+  test('the worlds digest covers them, and a save taken after the cut-down resumes with the same rows', () => {
+    const { host } = plain()
+    const first = recordsOf(host).find((r) => r.civ === 0)!
+    const rows = first.world.looks!
+    expect(rows.length).toBeGreaterThan(0)
+    const base = worldDigestOf(host.region)
+    rows[0][1] += 1
+    expect(worldDigestOf(host.region)).not.toBe(base)
+    rows[0][1] -= 1
+    expect(worldDigestOf(host.region)).toBe(base)
+    const back = resumed(host)
+    expect(recordsOf(back).find((r) => r.civ === 0)!.world.looks).toEqual(rows)
+    expect(worldDigestOf(back.region)).toBe(base)
   }, TIMEOUT)
 })
 

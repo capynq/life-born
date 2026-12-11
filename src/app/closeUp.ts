@@ -227,6 +227,11 @@ export class CloseUp {
     return this.glide.active ? this.goalStop : this.deep ? 'close' : 'system'
   }
 
+  /* A close-up is on screen: past Z0 and not resting at the system stop, which for a tight system lies past Z0 too. */
+  closeShown(): boolean {
+    return this.stop() === 'close' && !this.atSystemStop()
+  }
+
   syncMaxZoom(): void {
     const { camera, selection } = this.d
     const b = this.heldBody ?? (selection.followsBody ? this.d.selector.bodyOfSelection() : null)
