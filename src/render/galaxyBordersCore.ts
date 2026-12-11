@@ -116,6 +116,10 @@ export class GalaxyBorders {
     return this.frame.anchorOf(uid)
   }
 
+  formMembers(): readonly GalaxyTrack[] {
+    return this.frame.drawn
+  }
+
   /* The galaxy whose drawn outline, widened by PICK_PAD_PX to take in its glow, holds the screen point, or null. The outline must have been drawn visibly in the last frame; where outlines overlap, the one the point sits deepest inside wins. */
   galaxyAt(camera: Camera, sx: number, sy: number): number | null {
     let best: number | null = null
@@ -273,13 +277,13 @@ export class GalaxyBorders {
     const onScreen = !(maxX < 0 || minX > camera.viewW || maxY < 0 || minY > camera.viewH)
     let perimeter = 0
     let drawn = 0
-    if (onScreen) {
+    const focused = track.uid === this.highlight
+    const strength = focused ? fade : fade * DIM_STRENGTH * outline.focus
+    if (onScreen && strength > 0) {
       let n = chaikin(ring, OUTLINE_BINS, this.ringB)
       n = chaikin(this.ringB, n, this.ringA)
       const points = this.ringA
-      const focused = track.uid === this.highlight
       const colour = focused ? SELECTED_COLOUR : BORDER_COLOUR
-      const strength = focused ? fade : fade * DIM_STRENGTH
       for (let s = 0; s < n; s++) {
         const t = (s + 1) % n
         const x0 = points[2 * s]

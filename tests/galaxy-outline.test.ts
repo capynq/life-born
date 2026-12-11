@@ -71,12 +71,12 @@ function countIndex(fb: Framebuffer, index: number): number {
   return n
 }
 
-function runFor(borders: GalaxyBorders, stars: Star[], galaxies: readonly Galaxy[], fromMs: number, toMs: number): number {
+function runFor(borders: GalaxyBorders, stars: Star[], galaxies: readonly Galaxy[], fromMs: number, toMs: number, highlight: number | null = null): number {
   let t = fromMs
   const view = viewOf(stars)
   while (t <= toMs) {
     borders.clockMs = () => t
-    borders.update(view, galaxies, 10, t, null)
+    borders.update(view, galaxies, 10, t, highlight)
     t += STEP_MS
   }
   return t - STEP_MS
@@ -104,13 +104,13 @@ describe('one smooth outline per galaxy', () => {
     camera.zoom = 1
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
-    runFor(borders, stars, [establishedGalaxy(1, stars)], 0, SETTLE_MS)
+    runFor(borders, stars, [establishedGalaxy(1, stars)], 0, SETTLE_MS, 1)
     const fb = new Framebuffer(400, 240)
     fb.clear(C.void)
     borders.draw(fb, camera, 1)
     const stats = borders.lastStats()
     expect(stats.map((s) => s.contours)).toEqual([1])
-    expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
+    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
   })
 
   test('a ghost track draws no outline', () => {

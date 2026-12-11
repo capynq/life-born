@@ -19,7 +19,10 @@ import { drawPlanetMarks } from './planetMarks'
 import { drawSystemBack, type SystemLabel, type SystemVisibility } from './planets'
 import { systemViewAlpha, type Camera } from './camera'
 import { focusDimFor, farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } from './sceneMath'
-import { drawBodies, drawGlows } from './sceneBodies'
+import { drawBodies } from './sceneBodies'
+import { GalaxyForms } from './galaxyFormDraw'
+import { MemberYield } from './memberYield'
+import { FarZoomEase } from './farZoomEase'
 import { drawHover, drawRide, drawSelected, drawSingularity } from './sceneOverlays'
 import { drawBangFlash, drawFirstLight, drawHotFallback } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
@@ -48,7 +51,6 @@ export {
   starLodAlpha,
   systemCollectRadiusPx,
 } from './sceneMath'
-export { GLOW_GAIN, GLOW_MASS_REF, GLOW_MIN_SIGMA_PX, GLOW_RADIUS_SCALE } from './sceneBodies'
 export { SYSTEM_DRAW_CAP } from './sceneSystems'
 
 const BLOOM_FACTOR = 4
@@ -67,6 +69,9 @@ export class SceneRenderer {
   private readonly rockyDust: DustLayer
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
+  readonly forms = new GalaxyForms()
+  private readonly yields = new MemberYield()
+  private readonly farZoom = new FarZoomEase()
   readonly holes = new MapHoles()
   readonly territory = new Territory()
   civMs = 0
@@ -138,10 +143,9 @@ export class SceneRenderer {
     }
     this.dust.draw(fb, view, camera, undefined, clouds)
     this.rockyDust.draw(fb, view, camera, undefined, clouds)
-    const starAlpha = starLodAlpha(camera.zoom, farZoomOf(state.galaxies))
-    if (starAlpha < 1 && state.galaxies !== undefined) {
-      drawGlows(fb, state.galaxies, camera, 1 - starAlpha, clouds, state.redshift)
-    }
+    const starAlpha = starLodAlpha(camera.zoom, this.farZoom.of(farZoomOf(state.galaxies), state.realTime))
+    this.forms.update(state.galaxies, this.borders.formMembers(), state.realTime)
+    this.forms.draw(fb, camera, 1, 1 - alpha, clouds, state.redshift)
     this.borders.draw(fb, camera, galaxyBorderFade(alpha) * (state.borderFade ?? 1), starAlpha)
     if (state.ghz !== undefined) {
       drawGhzRing(fb, camera, state.ghz, galaxyBorderFade(alpha) * (state.borderFade ?? 1))
@@ -159,7 +163,8 @@ export class SceneRenderer {
       drawCloseScene(fb, state.close, close * fadeIn(camera.zoom), clouds)
     }
     this.holes.begin()
-    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes)
+    this.yields.begin(this.forms.shares, state, camera)
+    drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields)
     this.holes.flush(fb, state.realTime, MapHoles.capLeft(state.close))
     const streaks = state.streaks === undefined ? null : drawRipStreaks(fb, view, camera, state.streaks)
     if (state.twinkle !== undefined) {

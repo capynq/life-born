@@ -78,7 +78,7 @@ function countIndex(fb: Framebuffer, index: number): number {
 describe('border drawing', () => {
   const zooms = [0.6, 2, 6]
   for (const zoom of zooms) {
-    test(`the dotted border is 1 px with no solid 2x2 blocks at zoom ${zoom}`, () => {
+    test(`only a hovered or selected galaxy shows its border, 1 px with no solid 2x2 blocks, at zoom ${zoom}`, () => {
       const camera = new Camera()
       camera.setView(240, 240)
       camera.zoom = zoom
@@ -88,8 +88,12 @@ describe('border drawing', () => {
       const fb = new Framebuffer(240, 240)
       fb.clear(C.void)
       borders.draw(fb, camera, 1)
-      expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
-      expect(countSolidBlocks(fb, C.teal)).toBe(0)
+      expect(countIndex(fb, C.teal) + countIndex(fb, C.cyan)).toBe(0)
+      settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 12, 1)
+      fb.clear(C.void)
+      borders.draw(fb, camera, 1)
+      expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
+      expect(countSolidBlocks(fb, C.cyan)).toBe(0)
     })
   }
 
@@ -133,11 +137,11 @@ describe('border drawing', () => {
     camera.zoom = 2
     const members = blob(40, 20, 20, 40, 1)
     const borders = new GalaxyBorders()
-    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 10, null)
+    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 10, 1)
     const fb = new Framebuffer(120, 120)
     fb.clear(C.void)
     borders.draw(fb, camera, 1)
-    expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
+    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
   })
 })
 
@@ -225,7 +229,7 @@ describe('far zoom style', () => {
     const members = blob(0, 0, 12, 10, 1)
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
-    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 8, null)
+    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], 8, 1)
     const fb = new Framebuffer(240, 240)
     fb.clear(C.void)
     borders.draw(fb, camera, 1)
@@ -233,7 +237,7 @@ describe('far zoom style', () => {
     expect(stats.length).toBe(1)
     expect(stats[0].contours).toBe(1)
     expect(stats[0].perimeterPx).toBeGreaterThanOrEqual(24)
-    expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
+    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
   })
 })
 
@@ -246,11 +250,11 @@ describe('one contour per galaxy', () => {
     const members = Array.from({ length: 12 }, (_, k) => ({ x: k * 13 - 70, y: 0, id: k + 1 }))
     const borders = new GalaxyBorders()
     borders.statsEnabled = true
-    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], linkWorld, null)
+    settle(borders, viewOf(members), [galaxyOf(1, members.map((m) => m.id))], linkWorld, 1)
     const fb = new Framebuffer(400, 200)
     borders.draw(fb, camera, 1)
     expect(borders.lastStats().map((s) => s.contours)).toEqual([1])
-    expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
+    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
   })
 
   test('a small far island below the weight threshold is dropped, while its members still count', () => {
@@ -324,17 +328,17 @@ describe('timing', () => {
     const view = viewOf(points)
     const borders = new GalaxyBorders()
     const fb = new Framebuffer(640, 360)
-    settle(borders, view, galaxies, 10, null)
+    settle(borders, view, galaxies, 10, 1)
     borders.draw(fb, camera, 1)
     const frames = 60
     const start = performance.now()
     for (let f = 0; f < frames; f++) {
-      borders.update(view, galaxies, 10, (5 + f) * 16, null)
+      borders.update(view, galaxies, 10, (5 + f) * 16, 1)
       fb.clear(C.void)
       borders.draw(fb, camera, 1)
     }
     const perFrame = (performance.now() - start) / frames
     expect(perFrame).toBeLessThan(TIMING_GUARD_MS)
-    expect(countIndex(fb, C.teal)).toBeGreaterThan(0)
+    expect(countIndex(fb, C.cyan)).toBeGreaterThan(0)
   })
 })

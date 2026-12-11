@@ -1,4 +1,4 @@
-import { blurPass } from './bloom'
+import { gaussBlurPlane } from './cloudBlur'
 import { afterglowMottle, type OpeningLook, type Rgba } from './opening'
 import { glowFalloff, glowGrain, type GlowOrigin } from './bangGlow'
 
@@ -29,7 +29,6 @@ const ABSORB_GAIN = 1.2
 const BLOB_MAX_SIGMA = 24
 const BLOB_CUTOFF_SIGMA = 2
 const BLOB_MIN_WEIGHT = 1e-3
-const BLUR_PASSES = 2
 const THREAD_CAP = 0.16
 const THREAD_TINT: readonly [number, number, number] = [0.62, 0.6, 0.98]
 const THREAD_KNOT_MIN = 0.25
@@ -248,10 +247,8 @@ export class CloudLayer {
     }
     const w = this.width
     const h = this.height
-    for (let pass = 0; pass < BLUR_PASSES; pass++) {
-      blurPlane(this.glow, this.glowScratch, w, h)
-      blurPlane(this.field, this.fieldScratch, w, h)
-    }
+    gaussBlurPlane(this.glow, this.glowScratch, w, h)
+    gaussBlurPlane(this.field, this.fieldScratch, w, h)
     const style = HAZE[this.level]
     const absorbCap = style.cap * ABSORB_CAP_RATIO
     const emission = this.rgba
@@ -384,11 +381,6 @@ export class CloudLayer {
       }
     }
   }
-}
-
-function blurPlane(a: Float32Array, b: Float32Array, w: number, h: number): void {
-  blurPass(a, b, w, h, true)
-  blurPass(b, a, w, h, false)
 }
 
 function channelByte(v: number): number {

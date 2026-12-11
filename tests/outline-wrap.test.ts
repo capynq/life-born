@@ -54,10 +54,10 @@ function countIndex(fb: Framebuffer, index: number): number {
   return n
 }
 
-function step(borders: GalaxyBorders, camera: Camera, stars: Star[], galaxy: Galaxy, t: number, fb: Framebuffer | null): void {
+function step(borders: GalaxyBorders, camera: Camera, stars: Star[], galaxy: Galaxy, t: number, fb: Framebuffer | null, highlight: number | null = null): void {
   borders.clockMs = () => t
   const galaxies = imagedGalaxies([galaxy], camera.x, camera.y, PERIOD)
-  borders.update(viewAt(stars, camera.x, camera.y), galaxies, LINK, t, null, PERIOD)
+  borders.update(viewAt(stars, camera.x, camera.y), galaxies, LINK, t, highlight, PERIOD)
   if (fb !== null) {
     fb.clear(C.void)
     borders.draw(fb, camera, 1)
@@ -98,14 +98,14 @@ describe('outline birth and wrap', () => {
     let born: number | null = null
     const frames: { t: number; box: number[]; lit: number }[] = []
     for (let t = 0; t <= 1500; t += STEP_MS) {
-      step(borders, camera, stars, galaxy, t, fb)
+      step(borders, camera, stars, galaxy, t, fb, galaxy.uid)
       if (borders.lastStats().length === 0) {
         continue
       }
       if (born === null) {
         born = t
       }
-      frames.push({ t, box: boxOf(borders), lit: countIndex(fb, C.teal) })
+      frames.push({ t, box: boxOf(borders), lit: countIndex(fb, C.cyan) })
     }
     expect(born).not.toBeNull()
     const start = frames[0]
