@@ -35,6 +35,8 @@ interface FrameOptions {
   stamp?: number
   rows?: { key?: number; flags?: number; hitStep?: number; hitYear?: number }[] | null
   hold?: number
+  mask?: number
+  ids?: number[]
 }
 
 function frameOf(o: FrameOptions = {}): FrameData {
@@ -58,8 +60,9 @@ function frameOf(o: FrameOptions = {}): FrameData {
     paceScale: o.slow === true ? 0.01 : 1,
     worldYear: 0,
     speed: 1,
-    count: 1,
-    id: Uint32Array.of(HOST),
+    count: (o.ids ?? [HOST]).length,
+    id: Uint32Array.from(o.ids ?? [HOST]),
+    sysMask: Uint32Array.of(o.mask ?? 0),
     mass: Float32Array.of(12),
     impactHost: o.host ?? HOST,
     impactStamp: o.stamp ?? 1,
@@ -199,6 +202,37 @@ describe('an impactor falls, lands, glows and goes', () => {
     look.store.take(gone)
     look.step(input(gone, { at: 100 }))
     expect(look.set.items.length).toBe(0)
+  })
+
+  test('a normal landing, with the host in the frame and the slot there, still flashes', () => {
+    const { look } = started(false)
+    const gone = frameOf({ rows: [], stamp: 2, steps: HIT_STEP, mask: 0 })
+    look.store.take(gone)
+    look.step(input(gone, { at: 100 }))
+    expect(look.landedOf(planet.index)?.glow).toBe(1)
+  })
+
+  test('a hit whose host left the frame in its landing step is dropped with no flash', () => {
+    const { look } = started(false)
+    const gone = frameOf({ rows: [], stamp: 2, steps: HIT_STEP, ids: [HOST + 1] })
+    look.store.take(gone)
+    look.step(input(gone, { at: 100 }))
+    expect(look.set.items.length).toBe(0)
+    expect(look.landedOf(planet.index)).toBeUndefined()
+  })
+
+  test('a hit whose target slot was stripped in its landing step is dropped with no flash, leaving the table or not', () => {
+    const lost = 1 << planet.index
+    const { look } = started(false)
+    const gone = frameOf({ rows: [], stamp: 2, steps: HIT_STEP, mask: lost })
+    look.store.take(gone)
+    look.step(input(gone, { at: 100 }))
+    expect(look.set.items.length).toBe(0)
+    expect(look.landedOf(planet.index)).toBeUndefined()
+    const staying = started(false)
+    staying.look.step(input(frameOf({ rows: [{}], steps: HIT_STEP, mask: lost }), { at: 100 }))
+    expect(staying.look.set.items.length).toBe(0)
+    expect(staying.look.landedOf(planet.index)).toBeUndefined()
   })
 
   test('a shielded row is exposed with its flag and never lands', () => {

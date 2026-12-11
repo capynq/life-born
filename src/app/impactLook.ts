@@ -9,6 +9,7 @@ import type { FrameData } from '../worker/protocol'
 import { isSlow } from './visualClock'
 import { yearsToHit } from './impactClock'
 import { drawnOrbitRadius } from '../systems/drawn'
+import { hostMask, hostCut, hostForming, slotStatus } from '../systems/lost'
 import { IMPACT_AFTERGLOW_MS, IMPACT_INCOMING_STEP_YEARS, IMPACT_LEAD_YEARS, IMPACT_REACH_EDGE, IMPACT_REACH_FULL, IMPACT_REACH_LEAD, IMPACT_SHOWN_ALPHA } from './impact.constants'
 
 export interface ImpactLookDeps {
@@ -200,7 +201,7 @@ export class ImpactLook {
       next.push(item)
     }
     for (const gone of items) {
-      const landing = sameHost && !gone.landed && !gone.shielded && input.frame.steps >= gone.hitStep
+      const landing = sameHost && !gone.landed && !gone.shielded && input.frame.steps >= gone.hitStep && this.targetStands(input.frame, spec, host, gone.slot)
       if (landing) {
         gone.landed = true
         gone.landedAt = input.at
@@ -220,6 +221,13 @@ export class ImpactLook {
     this.parsedStamp = store.stamp
     this.parsedHost = store.host
     this.parsedSlow = slow
+  }
+
+  /* Whether a hit that reached its step had a world to land on: the host is still in the frame and the target slot is neither stripped, engulfed, never formed nor still forming. */
+  private targetStands(frame: FrameData, spec: SystemSpec, host: number, slot: number): boolean {
+    const at = indexOfId(frame.id, frame.count, host)
+    const planet = spec.planets.find((p) => p.index === slot)
+    return at >= 0 && planet !== undefined && slotStatus(planet, hostMask(frame, at), hostCut(frame, at), hostForming(frame, at)) === null
   }
 
   /* The target's drawn offset at the hit and the side the comet comes from. */
@@ -243,6 +251,10 @@ export class ImpactLook {
     let kept = 0
     for (const item of items) {
       if (!item.landed && !item.shielded && frame.steps >= item.hitStep) {
+        if (!this.targetStands(frame, this.d.lookup.systemAround(this.set.hostId), this.set.hostId, item.slot)) {
+          this.pool.push(item)
+          continue
+        }
         item.landed = true
         item.landedAt = at
       }

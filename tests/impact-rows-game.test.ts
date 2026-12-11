@@ -16,6 +16,14 @@ const DT = GAME_SIM.dt
 const TIMEOUT = 600_000
 const FOLD_STEPS = 30
 const REFRESH_EVERY = [7, 29]
+const LONG = process.env.LONG_GOLDEN === '1'
+const FOLD_SEEDS = LONG ? [1, 2, 3] : [1]
+const FOLD_SPAN = LONG ? 9000 : 3000
+const PAGE_RUNS = LONG ? [[1, 1, 5000], [2, 3, 3000], [3, 7, 2500]] : [[2, 3, 800]]
+const SWEEP_TICKS = LONG ? 6000 : 1500
+const MIN_LANDINGS = LONG ? 200 : 20
+const MIN_PROMISED = LONG ? 100 : 10
+const MIN_REPOINTED = LONG ? 4000 : 100
 
 interface Row {
   key: number
@@ -230,10 +238,10 @@ function foldRun(seed: number, steps: number): FoldRun {
 }
 
 describe('the rows of the real game region against what the fold applies', () => {
-  test('seeds 1 to 3 from the bang: every hit any host takes was a row for a watch one step older, on its step, with its slot, tier, bin and stream', () => {
+  test('every seed from the bang (1 to 3 under LONG_GOLDEN): every hit any host takes was a row for a watch one step older, on its step, with its slot, tier, bin and stream', () => {
     const totals = { landings: 0, hostFolds: 0, showers: 0, tier4: 0, planetLost: 0 }
-    for (const seed of [1, 2, 3]) {
-      const run = foldRun(seed, 9000)
+    for (const seed of FOLD_SEEDS) {
+      const run = foldRun(seed, FOLD_SPAN)
       expect(run.strayEvents).toBe(0)
       expect(run.eventMismatch).toBe(0)
       expect(run.hitMismatch).toBe(0)
@@ -248,7 +256,7 @@ describe('the rows of the real game region against what the fold applies', () =>
       totals.tier4 += run.tier4
       totals.planetLost += run.planetLost
     }
-    expect(totals.landings).toBeGreaterThan(200)
+    expect(totals.landings).toBeGreaterThan(MIN_LANDINGS)
     expect(totals.tier4).toBeGreaterThan(0)
   }, TIMEOUT)
 })
@@ -325,20 +333,20 @@ describe('the rows as the page receives them', () => {
     return out
   }
 
-  test('a watch that stays on its host sees every landing in the rows of the frames before it, at one, three and seven steps a tick', () => {
+  test('a watch that stays on its host sees every landing in the rows of the frames before it, at one, three and seven steps a tick (three only, by default)', () => {
     let promised = 0
-    for (const [seed, perTick, ticks] of [[1, 1, 5000], [2, 3, 3000], [3, 7, 2500]]) {
+    for (const [seed, perTick, ticks] of PAGE_RUNS) {
       const run = pageRun(seed, perTick, ticks, 'targeted')
       expect(run.mismatch).toBe(0)
       promised += run.promised
     }
-    expect(promised).toBeGreaterThan(100)
+    expect(promised).toBeGreaterThan(MIN_PROMISED)
   }, TIMEOUT)
 
   test('a watch re-pointed every tick has no rows for its first tick: hits landing then are the only ones the frames never listed', () => {
-    const run = pageRun(1, 1, 6000, 'sweep')
+    const run = pageRun(1, 1, SWEEP_TICKS, 'sweep')
     expect(run.mismatch).toBe(0)
-    expect(run.repointedTicks).toBeGreaterThan(4000)
+    expect(run.repointedTicks).toBeGreaterThan(MIN_REPOINTED)
   }, TIMEOUT)
 })
 

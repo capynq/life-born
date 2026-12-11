@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { IMPACT_WATCH } from '../src/config'
+import { wireOf } from '../src/speedLadder'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { ImpactTablesStore, IMPACT_COLUMNS, IMPACT_ROW_NAMES } from '../src/worker/impactTables'
 import type { SimEvent } from '../src/engine/events'
@@ -190,6 +191,51 @@ describe('the hold before a watched fall', () => {
     }
     expect(landed).toBe(fall.step)
   }, TIMEOUT)
+
+  for (const after of [0, 1]) {
+    test(`the page's slow-down batch sent at the hold frame (${after} more ticks first) ends at the watch rate: the hit lands on its step ten world years and about ten wall seconds later, never in the first tick`, () => {
+      const host = openSave(FIXTURE_600)
+      const { region } = host
+      const store = new ImpactTablesStore()
+      const fast = wireOf(1e6 / YEARS_PER_GAME_SECOND)
+      host.handle({ type: 'setSpeed', speed: fast.speed })
+      host.handle({ type: 'setPace', scale: fast.scale, player: true })
+      plainTo(host, fall.step - 2)
+      region.events.drain()
+      host.handle({ type: 'watchImpacts', hostId: fall.hostId, slot: fall.slot, armed: true })
+      let guard = 0
+      while (guard++ < 200 && tick(host, store, 16).impactHold < 0) {
+        expect(region.steps).toBeLessThan(fall.step)
+      }
+      const key = store.hold
+      expect(key).toBeGreaterThanOrEqual(0)
+      expect(region.steps).toBe(fall.step - 1)
+      for (let i = 0; i < after; i++) {
+        tick(host, store, 16)
+      }
+      const hitYear = field(store, key, 'hitYear')
+      const stop = hitYear - IMPACT_WATCH.leadYears
+      expect(region.civ!.year()).toBe(stop)
+      const slow = wireOf(IMPACT_WATCH.yearsPerSecond / YEARS_PER_GAME_SECOND)
+      host.handle({ type: 'setSpeed', speed: slow.speed })
+      host.handle({ type: 'setPace', scale: slow.scale, player: true })
+      host.handle({ type: 'watchImpacts', hostId: fall.hostId, slot: fall.slot, armed: false })
+      let wall = 0
+      let landed: { step: number; year: number } | null = null
+      while (landed === null && wall < 30_000) {
+        const frame = tick(host, store, 16)
+        wall += 16
+        if (frame.heard.some((e) => e.type === 'planetImpact' && e.hostId === fall.hostId && e.index === fall.slot && e.bin === fall.bin)) {
+          landed = { step: region.steps, year: region.civ!.year() }
+        }
+      }
+      expect(landed).not.toBeNull()
+      expect(landed!.step).toBe(fall.step)
+      expect(landed!.year - stop).toBe(IMPACT_WATCH.leadYears)
+      expect(wall).toBeGreaterThanOrEqual(8000)
+      expect(wall).toBeLessThanOrEqual(12_000)
+    }, TIMEOUT)
+  }
 
   test('without a player, or disarmed, the clock is never held', () => {
     const { host, store } = watched(fall, true)
