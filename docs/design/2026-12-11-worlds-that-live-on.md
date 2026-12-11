@@ -68,14 +68,14 @@ A world keeps one record for as long as it matters. Peoples come and go inside i
 - Each snapshot stores its land key, so a past map is drawn on the land of its time.
 - **On the page** the globe already blends a planet from its old look to its new one (LB-125). The countries follow when the rebuilt land arrives.
 
-### 3.2 A world after its people (slice B)
+### 3.2 A world after its people (slice B), as the owner's answers leave it
 
-- **Records are keyed by place.** A people is a tenancy inside it. An ending closes the tenancy; the place stays.
-- **An ended world costs nothing while nobody looks.** It is not ticked and keeps no history of changes. What is left of a ruin is a pure function of the year its city died, one keyed draw for its wear, the strikes since, and today's land: a ruin whose site is now sea or ice is hidden, and shows again if the site comes back.
-- **Ruins wear away** (default of question 3): half-life 1 Gyr on a living wet world [t]; no wear on dry, frozen or airless worlds. A large strike erases the ruins in its reach. Why 1 Gyr: a second people arrives 0.65 to 5.8 Gyr after the first (median 3.4) today, and about 0.45 Gyr (land) or 1.5 Gyr (under ice) with question 2; at 1 Gyr about 78%, 35% and 10% of ruins are still there after 0.45, 1.5 and 3.4 Gyr. At 300 Myr almost none would be.
-- **A second people** (by rebirth, or the first people returning from its colonies) starts with fresh borders on the land as it now is. The ruins of the earlier people are there: a city founded on one keeps a "built over" link, shown in the Closer view and on the card.
-- **One strip for the whole world.** Look-back reaches the earlier people's eras too.
-- **What is kept.** A place is dropped when it has no living people, no ruins left and is not in the 64 most recent. A place with ruins costs about 24 KB in a save [m]. Today's cap of 64 already drops 4 and 9 ended worlds by 120 game-min on seeds 2 and 3.
+- **One history per world, by a link.** A world's record stays keyed by its people. When a new people is founded on a world that had one before, its record points at the latest ended record of the same world, and the page reads the chain: one strip for the whole world, and the look-back reaches the earlier people's eras.
+- **Ruins last a realistic time** [t]: a ruin is shown while it is younger than about 1 Myr, by one pure rule the sim and the page share. At the default clock that is a third of a second, so the ruins of a dead world are gone almost at once; they are seen while a people lives and at slow clocks. A living world keeps today's rule for how many ruins it holds.
+- **An ended world costs nothing.** It is not ticked. Once its last ruin is gone the record is cut down to its log and its pictures, in the sim's own pass at a fixed year, never when it is viewed.
+- **What is kept.** With small ended records the cap of 64 can rise (measured first); a record that a kept one points to is never dropped. Today's cap already drops 4 and 9 ended worlds by 120 game-min on seeds 2 and 3, and with slice C every long run reaches it.
+- **Dropped by the realistic answer:** the "built over" link and any land remap of an ended world. Nothing is left on it to remap.
+- **A people returning to its lost birth world** (the powers design) is counted on seeds 1 to 3 first; if it happens often enough to matter it gets a resettle start in the world model as its own step.
 
 ### 3.3 Minds fall back (slice C, question 2)
 
@@ -98,7 +98,7 @@ A world keeps one record for as long as it matters. Peoples come and go inside i
 | C | Minds fall back after a self-made ending or a fading | Life and civ digests too; civilisation counts rise | Changes the game's balance: measured first |
 
 - **Speed rule.** Slice A adds one check per record every 300 steps and a rare 5.5 ms rebuild. The speed gate (seed 2, per 10-minute window, with a noise pair) runs before it lands.
-- **C, measured** (seeds 1 to 3, 120 game-min): 41, 53 and 47 home peoples ended by their own hand or faded; 24, 35 and 26 of them were still on a birth world with minds; an upper bound of 16.7, 21.0 and 15.2 more peoples a seed (it ignores impacts and lost habitable spells).
+- **C, measured** (seeds 1 to 3, 120 game-min): 41, 53 and 47 home peoples ended by their own hand or faded; 24, 35 and 26 of them were still on a birth world with minds; an upper bound of 16.7, 21.0 and 15.2 more peoples a seed (it ignores impacts and lost habitable spells). Built and measured: 14, 22 and 19 more foundings a seed (seed 2 is over the bound: a re-founded people can end and be followed again); worlds with a second people went from 3, 1, 3 to 11, 18, 17.
 - **A finding, not part of this work:** the 2026-11-23 target "minds in about one big galaxy in two" does not hold today. At 120 game-min every big galaxy on the three seeds holds 3 to 50 home peoples. Nothing here retunes it.
 - **A held prototype of slice A exists** (the builder's own checks: typecheck clean, 241 tests pass, no body, life, civ or hand pin moved; not re-run by the integrator, not applied). Owed before it could land: the page side in the same commit (strip word and icon, chronicle entry, the Closer view's causes, past maps on their own land), the full suite and the speed gate.
 - **Acceptance for A:** the worlds digest is identical with and without a watched world across a class change, and a save taken in the middle of a rebuild resumes to the same digest.
@@ -106,6 +106,6 @@ A world keeps one record for as long as it matters. Peoples come and go inside i
 
 ## 6. What you would see
 
-- Warm a living world two steps: its seas shrink over a few seconds, the coast cities of the old shore become ruins marked "dried", borders redraw on the new land, the strip gets a land icon.
-- Come back to a dead world an age later: fewer ruins than before, some under the sea, the terrain truly today's.
-- A second people on an old world: new colours over old ruins, a city with a "built over" mark, and a strip whose first half belongs to someone else.
+- A strike that boils a living world's sea: the coast cities of the old shore become ruins marked "dried", borders redraw on the new land, the strip gets a land icon.
+- A people ends by its own hand: the card reads "The end of its people", life on that world steps down from minds, and some minutes later a second people may rise there.
+- Select that second people's world: the strip's first part belongs to the earlier people, and the look-back shows their borders on the land of their time.

@@ -103,6 +103,7 @@ const CAUSE_ICON: Readonly<Record<number, CardIcon>> = {
   [LIFE_CAUSE.impact]: 'impact',
   [LIFE_CAUSE.merger]: 'merger',
   [LIFE_CAUSE.hand]: 'hand',
+  [LIFE_CAUSE.peopleEnded]: 'ruins',
 }
 
 function spot(a: number, lo: number, hi: number): number {

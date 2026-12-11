@@ -1,6 +1,7 @@
 import type { Region } from '../../engine/region'
 import type { CivEventKind, CivSink } from '../../systems/civ/types'
 import { CIV } from '../../systems/civ/config'
+import { lifeAfterEnd } from './people'
 import { civStateOf } from './state'
 
 const stamps = new WeakMap<Region, number>()
@@ -57,6 +58,7 @@ export function civSinkFor(region: Region): CivSink {
         ev.emit('civSplit', { civ, year, child: a })
         return
       case 'ended':
+        lifeAfterEnd(region, w.civs[civ], a)
         ev.emit('civEnded', { civ, year, cause: a })
         return
       default:

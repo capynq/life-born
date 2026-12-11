@@ -40,6 +40,7 @@ const CAUSE_TEXT: Readonly<Record<number, string>> = {
   [LIFE_CAUSE.impact]: 'An impact',
   [LIFE_CAUSE.merger]: 'A star merger',
   [LIFE_CAUSE.hand]: 'Your hand',
+  [LIFE_CAUSE.peopleEnded]: 'The end of its people',
 }
 
 export function lifeWord(rung: number): string {

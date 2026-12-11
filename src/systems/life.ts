@@ -11,7 +11,7 @@ import type { PlanetSpec, PlanetState } from './types'
 export { clockBetween, clockSolve, lifeWorld, moonWorld, rogueWorld, type LifeWorld } from './lifeClock'
 
 /* The pure core of life (LB-7, design 2026-11-24-life.md). A slot's life is one small entry on its star's record: where it stands on the ladder, how much effective habitable time it has banked toward the next rung, and the counters that salt its draws. Nothing here keeps state, reads a clock or draws an Rng, so a tick, a replay and a resume give the same answer. */
-export const LIFE_CAUSE = { none: 0, star: 1, impact: 2, merger: 3, hand: 4 } as const
+export const LIFE_CAUSE = { none: 0, star: 1, impact: 2, merger: 3, hand: 4, peopleEnded: 5 } as const
 export type LifeCause = (typeof LIFE_CAUSE)[keyof typeof LIFE_CAUSE]
 export const MINDS_RUNG = 7
 /* A life entry's slot below this is a planet's, one of the trait slots; a moon's is 64 + 8 x slot + moon and a rogue's 128 + its origin slot (systems/moons.ts: isPlanetLifeSlot). */
@@ -180,6 +180,12 @@ export function lifeImpact(entry: LifeSlot, world: LifeKey, lifeTier: 0 | 3 | 4,
 /* LB-8's comet on a world with surface life (systems/hand.ts): the rung falls to `depth` if it stood higher, the banked time is lost and the draws are re-rolled, so a stalled ladder is drawn again even where the rung is kept. Nothing is drawn here. */
 export function handReset(entry: LifeSlot, depth: number): LifeSlot {
   return { ...entry, rung: Math.min(entry.rung, depth), banked: 0, tries: entry.tries + 1 }
+}
+
+/* A people that ended by its own hand or faded, on the world it was born on (LB-132 slice C): the minds rung falls one step on the ladder of the entry's mode (6 on land, 5 under ice), the banked time is lost and the draws are re-rolled, so the climb back to minds is a fresh one. The run, the spell and the cause of the entry stay; nothing is drawn here. */
+export function mindsFall(entry: LifeSlot): LifeSlot {
+  const below = ladderOf(entry.mode).filter((step) => step.rung < MINDS_RUNG)
+  return { ...entry, rung: below.length === 0 ? 0 : below[below.length - 1].rung, banked: 0, tries: entry.tries + 1 }
 }
 
 /* A star-star merger that keeps the record ends every open spell: life is lost, cause merger. */

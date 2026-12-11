@@ -3,7 +3,7 @@ import { Kind } from '../../sim/bodies'
 import { galaxyMerged, homeWorldLost, queueFound } from '../../systems/civ/hooks'
 import { heldSeat, seatOf } from '../../systems/civ/seat'
 import type { CivWorld } from '../../systems/civ/types'
-import { MINDS_RUNG } from '../../systems/life'
+import { LIFE_CAUSE, MINDS_RUNG } from '../../systems/life'
 import { isPlanetLifeSlot } from '../../systems/moons'
 import { SYSTEM_COMPONENT, type HostMoved, type SystemRecord } from '../planetSystems/types'
 import type { LifeStep } from '../life/types'
@@ -34,7 +34,7 @@ export function listen(region: Region): void {
     }
   })
   region.events.on('lifeFell', (e) => {
-    if (isPlanetLifeSlot(e.index)) {
+    if (isPlanetLifeSlot(e.index) && e.cause !== LIFE_CAUSE.peopleEnded) {
       queue.push({ kind: 'fell', step: e })
     }
   })
