@@ -2,7 +2,7 @@
 
 Advisory design, 2026-12-11. Owner's ask: "I want we see more live traffic in the systems and galaxies", "something similar should happen on planets as well", and "figure out how to separate rendering of that so we can enjoy the bigger picture of the universe and zoom in to some world and look how it actually develops, doing wars and growing."
 
-> **One question for the owner is in section 3.** Everything else is a recommendation the integrator will build unless told otherwise.
+> **Answered 2026-12-11.** The owner approves the approach and allows drawing that is "more-less fake just for scale and beauty", on one condition: looking closer must find something real, processed by the game beyond a predictable path (section 3.1). The same approach is to be used for galaxy shapes and clouds (section 8).
 
 ## 1. Where the game stands
 
@@ -36,6 +36,15 @@ Two written rules pull apart. The owner's rule of 2026-11-27 says nothing fake i
 3. **Never a fake event.** A flow dot never arrives as news, is never selectable and never has a card. Anything the player can click or that appears in a log is a vessel with a record.
 
 The alternative is vessels only: honest to the letter, but planets and systems stay still at every clock stop, and the surface shows growth only as buildings changing.
+
+### 3.1 The owner's answer: flows far away, real things up close
+
+Flows are allowed for scale and beauty. The condition is promotion: when the player comes close enough to tell one dot from another, the dots there are real.
+
+- **Far (a level above):** flow dots under the three conditions above.
+- **Near (the level where one dot is a thing):** the sim holds a record for each: where it left, where it goes, what it carries, and what can happen to it. A convoy can be sunk by a war on its lane, turned back by a blockade, lost in a storm class; a shuttle run stops when its habitat is abandoned. These outcomes come from the world's own state at that year, so the trip is not a fixed path.
+- **Where records live:** only for the watched world and the watched system, made by the worlds pass when it brings that world current (the rule that the live game may depend on where the player looks; the deterministic test mode watches nothing, and a watched test pins its own digest). Records are short-lived cache, not saved.
+- **Continuity:** a flow dot crossing into the near level is replaced by a record on the same lane at the same place, so nothing pops.
 
 ## 4. The ladder
 
@@ -75,9 +84,20 @@ Sequenced against the comets session (LB-129), which is editing the worker's fra
 4. **Globe traffic and the moving war front.** After the comets page work has left the close-up.
 5. **Surface: Closer in the game**, then its traffic. The largest step; the look can be judged today at `world-lab.html?closer=1&night=cycle`.
 6. **System flow**, once W5 and the comets are both in.
+7. **Galaxy forms** (section 8): mocks first; page-only, can run beside steps 3 to 5.
+8. **Promotion to records** (section 3.1) lands with each near level: globe convoys with step 4, system craft with step 6.
 
 ## 7. Risks
 
 - **Clutter.** A late galaxy has thousands of links. Flow is drawn only on routes in view and thins by rank before it thins by distance; the budget test sets the ceiling.
 - **Speed.** New sim work is two small columns; the speed gate applies to step 3 only.
 - **Closer in the zoom** needs the globe-to-city transition designed with pictures first (Opus, mocks judged by real screenshots), and a rule for which city the wheel lands on.
+
+## 8. Galaxies that look like galaxies (owner, 2026-12-11)
+
+The owner: galaxies today read as "constantly resizing circles"; use the same approach (beauty for scale, real when close) for galaxy shape and clouds.
+
+- **Cause to confirm in step 0:** the page tracker re-derives each galaxy's outline from its member stars about every 2 s, so the drawn shape breathes with membership. The sim's galaxy records (LB-62: one per halo, stable key, stars, mass, spin) are shipped and the page does not read them yet.
+- **Direction:** draw each galaxy as a stable body whose form comes from its record: disc or ellipsoid from spin and age, arms and dust lanes seeded by the record's key, a bulge from the central mass, size from the halo and star count eased over many seconds, never the raw membership radius. Mergers, stripping and quenching change the form because the record changes.
+- **Up close it is real:** zooming in fades the painted form into the actual stars and clouds, as the system view fades into the map today.
+- This is its own build (level 1 of the ladder) and needs pictures first: Opus mocks of spiral, barred, elliptical, irregular and merging forms, judged in the real game.

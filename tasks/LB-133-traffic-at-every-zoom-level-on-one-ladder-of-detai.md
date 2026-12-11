@@ -1,13 +1,13 @@
 ---
 id: LB-133
 title: Traffic at every zoom level on one ladder of detail
-kind: idea
-status: idea
+kind: feature
+status: doing
 priority: P1
 size: L
 area: [civs, render, ui]
 depends: [LB-129]
-owner:
+owner: claude
 created: 2026-12-11
 done:
 ---
@@ -26,3 +26,4 @@ The owner wants live traffic in systems and galaxies and on planets, and a clear
 ## Notes
 
 - 2026-12-11 Design note written. One owner question is open (section 3): may flow dots stand for a real volume on a real lane, or only single vessels with records? Build order in section 6; steps 1 and 2 are page-only and do not touch files the LB-129 session is editing; W5 waits for its sim slice.
+- 2026-12-11 **Owner approved** the approach and the build order. Flows are allowed far away; near, each dot is a record with outcomes (design 3.1). Galaxy forms added (design 8). Step 1 (the ladder as a pure move) started.
