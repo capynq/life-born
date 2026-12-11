@@ -68,8 +68,8 @@ describe('the collector shell in the system view (W5)', () => {
     const half = systemScene(civWith(0.5, 4, 0))
     const full = systemScene(civWith(1, 4, 0))
     const inks = [routeInk(2), fillInk(2)]
-    expect(half.shellDots).toBeGreaterThan(100)
-    expect(full.shellDots).toBeGreaterThan(half.shellDots * 1.6)
+    expect(half.shellDots).toBeGreaterThan(70)
+    expect(full.shellDots).toBeGreaterThan(half.shellDots * 1.5)
     expect(count(half.fb, inks)).toBeGreaterThan(50)
     const derelict = systemScene(civWith(0.5, -1, 0))
     expect(count(derelict.fb, inks)).toBe(0)

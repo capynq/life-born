@@ -6,6 +6,9 @@ export class CivClock {
   rate = 0
   flow = 0
   run = 0
+  /* The world years the traffic has moved (rate times wall time, still while paused or under reduced motion): the clock a craft on a hop of real length rides, smooth where the frame's year moves in whole years. `pace` is the last moving rate, so a paused hop keeps its form. */
+  years = 0
+  pace = 0
   moving = false
   private base = Number.NaN
   private baseAt = 0
@@ -20,6 +23,9 @@ export class CivClock {
     this.base = worldYear
     this.baseAt = at
     this.rate = yearsPerSecond > 0 ? yearsPerSecond : 0
+    if (this.rate > 0) {
+      this.pace = this.rate
+    }
     return rewound
   }
 
@@ -37,6 +43,7 @@ export class CivClock {
       this.run += dt
       if (!still) {
         this.flow += dt
+        this.years += this.rate * dt
       }
     }
   }

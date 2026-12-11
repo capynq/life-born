@@ -45,6 +45,7 @@ import { morphBook } from '../../render/morphBook'
 import { worldLookOf } from '../../render/morphSlot'
 import { shownLookOf, shownTempOf } from '../../surface/morph'
 import type { HandWiring } from '../handWiring'
+import type { TrafficView } from '../../ui/trafficRow'
 import type { ShareView } from '../../ui/shareBar'
 import type { WorldViews } from '../worldViews'
 import type { WorldPlace } from '../worldWatch'
@@ -88,7 +89,7 @@ export interface CardPhaseDeps {
   closeUp: CloseUp
   fateEnd: Pick<FateEndLatch, 'ended'>
   ended: Pick<EndedStar, 'offer'>
-  civPage: Pick<CivPage, 'cardFor' | 'galaxyLine' | 'galaxyShare' | 'swarmOf'>
+  civPage: Pick<CivPage, 'cardFor' | 'galaxyLine' | 'galaxyShare' | 'swarmOf' | 'trafficFor'>
   speed: Pick<SpeedControl, 'paused'>
   hand: Pick<HandWiring, 'cardOf'>
   worldViews: Pick<WorldViews, 'sync' | 'cardFor' | 'paintFor' | 'nameAt'>
@@ -118,6 +119,7 @@ export class CardPhase {
     let civ: CivCardFacts | null = null
     let galaxyCiv: string | null = null
     let galaxyShare: ShareView | null = null
+    let traffic: TrafficView | null = null
     let place: CardPlace | null = null
     let handSlot: number | null = null
     let home: WorldPlace | null = null
@@ -173,6 +175,7 @@ export class CardPhase {
           planetLines.lifeStep = life.step
           planetLines.lifeSpan = life.span
           civ = this.d.civPage.cardFor(frame, index, selector.planet.index, at)
+          traffic = this.d.civPage.trafficFor(frame, index, presentPlanets(host.planets, mask, cut, forming), selector.planet.index)
           place = { key: `p:${frame.id[index]}:${selector.planet.index}`, sys: sysId, planet: selector.planet.index, word: 'World', icon: 'world' }
           card.setKind('world')
           c.focusFact = planetFact(planetLines)
@@ -263,6 +266,7 @@ export class CardPhase {
         }
         c.focusFact = starFact(lines.kind, presentPlanets(host.planets, mask, cut, forming).length, formatYearsShort(yearsOf(frame.age[index])))
         civ = this.d.civPage.cardFor(frame, index, null, at)
+        traffic = this.d.civPage.trafficFor(frame, index, visible.planets)
         place = { key: `s:${frame.id[index]}`, sys: sysId, planet: null, word: pair === null ? 'Star' : 'Stars', icon: kindIcon(frame.kind[index], frame.flags[index], pair !== null) }
         card.setKind(place.icon)
         card.show(
@@ -308,6 +312,7 @@ export class CardPhase {
     card.setHand(this.d.hand.cardOf(frame, index, handSlot, noting))
     card.setPlace(place, civ?.view ?? null, civ?.note, galaxyCiv ?? undefined)
     card.setSwarm(civ?.swarm ?? null)
+    card.setTraffic(traffic)
     card.setShare(galaxyShare)
   }
 }

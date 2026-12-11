@@ -3199,6 +3199,28 @@
   font-size: var(--fs-sm);
 }
 
+.card-traffic {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, calc(var(--unit) * 32));
+  align-items: start;
+  color: var(--ink-soft);
+}
+
+.card-traffic[hidden] {
+  display: none;
+}
+
+.card-traffic-item {
+  display: flex;
+  align-items: center;
+  gap: var(--unit);
+  height: calc(var(--unit) * 9);
+}
+
+.card-traffic-count {
+  white-space: nowrap;
+}
+
 .civ-rung {
   display: inline-block;
   min-width: calc(var(--unit) * 7);

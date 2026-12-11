@@ -40,6 +40,8 @@ export interface CivHooks {
   civTraffic(): (FlowStats & { shipMarks: number; flights: { probes: number; streaks: number; real: number }; live: { civ: number; fromHost: number; toHost: number; u: number; span: number }[]; rate: number; moving: boolean }) | null
   /* The page's swarm index (W5): one entry per light with a swarm, by its host star. */
   civSwarms(): SwarmMark[]
+  /* The system view's launch legs this tick (LB-133 step 6): host body id, out or in, how far along. */
+  craftLegs(): { host: number; inbound: boolean; u: number }[]
   /* Each settled light's civ and world place (unwrapped), and the box period: for map measurements. */
   civPlaces(): { period: number; civ: number[]; x: number[]; y: number[]; share: number[] } | null
   civWatch(sysId: number, slot: number, on?: boolean): void
@@ -108,6 +110,7 @@ export function civHooksOf(source: CivSource): CivHooks {
         ships: frame.civShips.length / CIV_SHIP_COLUMNS,
       }
     },
+    craftLegs: () => (source.layer === undefined ? [] : source.layer.craftLegs.map((l) => ({ host: l.host, inbound: l.inbound, u: l.u }))),
     civSwarms: () => (source.layer === undefined ? [] : [...source.layer.swarms.byHost.values()].map((m) => ({ ...m }))),
     civLayer: (reset = false) => {
       const layer = source.layer

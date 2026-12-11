@@ -1,4 +1,5 @@
 import type { CivMarks } from './civMarks'
+import type { CraftLeg, SystemCraft } from './trafficTypes'
 
 /* The civ scene the page builds each tick and the territory renderer draws (LB-9 C4, LB-124 map A): one stamp per settled light, each civ's stamps in one run, plus the marks. */
 
@@ -58,12 +59,20 @@ export interface CivScene extends CivMarks {
   swarmHue: ReadonlyMap<number, number>
   homeRings: ReadonlyMap<number, readonly HomeRing[]>
   swarmSpin: number
+  /* In-system traffic (LB-133 step 6): each host star's craft by body id, the legs of real launches in view, the years the traffic clock has moved and its last moving pace (years a second), and the system view's craft alpha from the ladder (0: none). */
+  craft: ReadonlyMap<number, SystemCraft>
+  craftLegs: readonly CraftLeg[]
+  craftYears: number
+  craftPace: number
+  craftAlpha: number
 }
 
 const NO_BORDERS: ReadonlySet<number> = new Set()
 const NO_SWARMS: ReadonlyMap<number, SwarmLook> = new Map()
 const NO_HUES: ReadonlyMap<number, number> = new Map()
 const NO_RINGS: ReadonlyMap<number, readonly HomeRing[]> = new Map()
+const NO_CRAFT: ReadonlyMap<number, SystemCraft> = new Map()
+const NO_LEGS: readonly CraftLeg[] = []
 
 export function emptyStamps(): CivStamps {
   return { n: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), group: new Int32Array(0), team: new Int32Array(0), fill: new Uint8Array(0), wash: new Uint8Array(0), edge: new Uint8Array(0), alpha: new Float32Array(0), ended: new Uint8Array(0), pattern: new Uint8Array(0) }
@@ -78,7 +87,7 @@ export function growStamps(s: CivStamps, n: number): CivStamps {
 }
 
 export function emptyScene(): CivScene {
-  return { swarms: NO_SWARMS, swarmHalo: 0, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, stamps: emptyStamps(), density: 0.5, sharedDensity: 0.25, stripes: true, quiet: false, view: false, fronts: true, borders: NO_BORDERS, shipAlpha: 1, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, pips: [], rings: [], diamonds: [], dots: [], lines: [], crowns: [], ships: [] }
+  return { swarms: NO_SWARMS, swarmHalo: 0, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, stamps: emptyStamps(), density: 0.5, sharedDensity: 0.25, stripes: true, quiet: false, view: false, fronts: true, borders: NO_BORDERS, shipAlpha: 1, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, pips: [], rings: [], diamonds: [], dots: [], lines: [], crowns: [], ships: [] }
 }
 
 /* The pair key of two civs, as CivChronicle keeps its borders. */

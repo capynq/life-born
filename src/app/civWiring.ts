@@ -24,6 +24,12 @@ import { CivWatch, type OpenAsk } from './civWatch'
 import { CivTimeline } from './civTimeline'
 import type { SwarmRows } from './civSwarms'
 import { swarmCardOf, type SwarmCardView } from './swarmCard'
+import { trafficCardOf } from './trafficCard'
+import { TRAFFIC_YEAR_STEP } from './systemTraffic.constants'
+import type { TrafficView } from '../ui/trafficRow'
+import type { CivInfo } from './civBook'
+import type { PlanetSpec } from '../systems'
+import { STAGE } from '../systems/civ/config'
 import { WatchMode, type WatchDeps } from './watchMode'
 
 export interface CivPageDeps {
@@ -80,6 +86,8 @@ export class CivPage {
   hold: CivHold | null = null
   private picked: string | null = null
   private cardKey = ''
+  private trafficKey = ''
+  private trafficView: TrafficView | null = null
   /* The wall time of the event being heard, for the first megastructure's pulse. */
   private eventAt = 0
   private cardFacts: CivCardFacts = { view: null }
@@ -131,6 +139,7 @@ export class CivPage {
     const world = w.world
     if (world !== undefined) {
       this.presence.setWorlds(() => world.watch.rows)
+      this.layer.setWorldLeft((sysId, slot) => (world.watch.rowOf(sysId, slot)?.ended ?? -1) >= 0)
     }
     w.controls.onTheirPace(() => mode.backToTheirPace())
     const hold = new CivHold({ seed: d.seed, book: this.layer.book, client: d.client, selector: w.selector, speed: w.speed, watching: () => mode.active, busy: () => d.autopilot(), now: w.now })
@@ -284,6 +293,26 @@ export class CivPage {
   }
 
   /* The galaxy card's civ line for a galaxy's member ids, or null. */
+  /* The Traffic row (LB-133 step 6) over the star's present worlds, or null when nothing flies there: on the star card, and on the planet card of the people's seat world. Rebuilt only when the place, the civ tables, the swarms, the star's craft, the ship rows or the world year's TRAFFIC_YEAR_STEP change. */
+  trafficFor(frame: FrameData, index: number, planets: readonly PlanetSpec[], planet: number | null = null): TrafficView | null {
+    const host = frame.id[index]
+    const book = this.layer.book
+    const key = `${host}|${planet}|${planets.length}|${book.rev}|${this.layer.swarms.rev}|${this.layer.craftKey(host)}|${book.ships.length}|${Math.floor(book.worldYear / TRAFFIC_YEAR_STEP)}`
+    if (key === this.trafficKey) {
+      return this.trafficView
+    }
+    this.trafficKey = key
+    let seated: CivInfo | undefined
+    for (const info of book.civs.values()) {
+      if (info.seatHost === host && info.stage !== STAGE.ended) {
+        seated = info
+      }
+    }
+    const sysId = frame.sysId[index] >= 0 ? frame.sysId[index] : host
+    this.trafficView = planet !== null && seated?.seatSlot !== planet ? null : trafficCardOf({ craft: this.layer.craftAt(host), seated, planets, sysId, ships: book.ships, year: book.worldYear })
+    return this.trafficView
+  }
+
   /* The share of a star's light its swarm catches (W5), 0 for none: the card portrait draws it. */
   swarmOf(hostId: number): number {
     return this.layer.swarms.of(hostId)?.swarm ?? 0

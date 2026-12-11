@@ -8,8 +8,8 @@ export const SHELL_SEGMENTS = 3
 export const SHELL_TILT: readonly [number, number] = [1.05, 1.32]
 export const SHELL_TURN = 0.07
 export const SHELL_DOT_PX = 2
-export const SHELL_FRONT = 0.95
-export const SHELL_BACK = 0.5
+export const SHELL_FRONT = 0.7
+export const SHELL_BACK = 0.35
 /* A swarm this full closes its arcs into whole circles. */
 export const SHELL_WHOLE = 0.97
 /* At most this many dots a circle, so a deep zoom on a huge shell costs no more than a large one. */

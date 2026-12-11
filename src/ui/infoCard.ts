@@ -23,6 +23,7 @@ import type { GalaxyLook } from './galaxyPortrait'
 import type { HomeWorldCard } from './worldBar'
 import { WorldPortraitTip, type NameAtCell } from './worldPortraitTip'
 import { SwarmRow, type SwarmCardView } from './swarmRow'
+import { TrafficRow, type TrafficView } from './trafficRow'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -82,6 +83,7 @@ export class InfoCard {
   private readonly steady: CardSteady
   private readonly homeTip: WorldPortraitTip
   private readonly swarm: SwarmRow
+  private readonly traffic: TrafficRow
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
@@ -101,6 +103,8 @@ export class InfoCard {
     this.homeTip = new WorldPortraitTip(this.portrait, tips)
     this.swarm = new SwarmRow(tips)
     this.dom.civ.before(this.swarm.root)
+    this.traffic = new TrafficRow(tips)
+    this.swarm.root.after(this.traffic.root)
   }
 
   setCloseUp(view: CloseCardView): void {
@@ -179,6 +183,11 @@ export class InfoCard {
   /* A star's swarm row (W5): light captured and who built it, or none. */
   setSwarm(view: SwarmCardView | null): void {
     this.swarm.show(this.mode === 'star' ? view : null)
+  }
+
+  /* The Traffic row of a star or a people's seat world (LB-133 step 6): a glyph and count per kind of craft, or none. */
+  setTraffic(view: TrafficView | null): void {
+    this.traffic.show(this.mode === 'star' || this.mode === 'planet' ? view : null)
   }
 
   /* The galaxy card's share bar (who holds it), or none. */

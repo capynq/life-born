@@ -2,13 +2,15 @@ import type { SimEvent } from '../engine/events'
 import { STAGE } from '../systems/civ/config'
 import { HueBook } from '../render/civHues'
 import type { CivScene } from '../render/territory'
+import type { CraftLeg, SystemCraft } from '../render/trafficTypes'
 import type { FrameData } from '../worker/protocol'
 import { CivBook } from './civBook'
 import { CivFx } from './civFx'
 import { CivMapBuilder, type CivAnchor, type CivSceneInput, type WorldLabel } from './civMap'
 import { CivShapes } from './civShapes'
 import { SwarmIndex } from './civSwarms'
-import { SwarmScene } from './swarmScene'
+import { hueOrFixed, SwarmScene } from './swarmScene'
+import { CraftScene } from './craftScene'
 import { RULES } from './zoomLadder'
 
 export type { CivAnchor, CivSceneInput, WorldLabel } from './civMap'
@@ -35,6 +37,7 @@ export class CivLayer {
   /* The swarm table (W5), synced by CivPage from the client's store. */
   readonly swarms = new SwarmIndex()
   private readonly swarmScene = new SwarmScene()
+  private readonly craftScene = new CraftScene()
   readonly map: CivMapBuilder
   readonly buildMs: number[] = []
   readonly drawMs: number[] = []
@@ -147,9 +150,50 @@ export class CivLayer {
     out.swarmHue = this.swarmScene.hues
     out.homeRings = this.swarmScene.rings
     out.swarmSpin = fx.clock.flow
+    this.placeCraft(out, input)
     this.release(input.at)
     push(this.buildMs, performance.now() - begin)
     return out
+  }
+
+  /* Whether a world's latest record has ended (watch mode's WorldWatch): its seat craft are not drawn. */
+  setWorldLeft(left: (sysId: number, slot: number) => boolean): void {
+    this.craftScene.worldLeft = left
+  }
+
+  /* One star's craft by its body id, for the card at any zoom. */
+  craftAt(host: number): SystemCraft | undefined {
+    this.craftScene.sync(this.book, this.swarms, this.hues, this.fx.phase)
+    return this.craftScene.craft.get(host)
+  }
+
+  /* The launch legs placed this tick. */
+  get craftLegs(): readonly CraftLeg[] {
+    return this.craftScene.legs
+  }
+
+  /* A stamp of one star's craft, for the card's cache. */
+  craftKey(host: number): string {
+    const c = this.craftAt(host)
+    return c === undefined ? '' : `${c.hops}.${c.busy}.${c.habitats}.${c.builders}.${c.left}.${Math.round(c.swarm * 100)}`
+  }
+
+  /* The system view's craft (LB-133 step 6): only where the ladder shows them, so the map and galaxy zooms pay nothing. */
+  private placeCraft(out: CivScene, input: CivSceneInput): void {
+    const shown = RULES.systemCraft.shown(input)
+    out.craftAlpha = shown ? RULES.systemCraft.alpha(input) : 0
+    out.craftYears = this.fx.clock.years
+    out.craftPace = this.fx.clock.pace
+    if (!shown) {
+      out.craft = this.craftScene.craft
+      this.craftScene.legs.length = 0
+      out.craftLegs = this.craftScene.legs
+      return
+    }
+    this.craftScene.sync(this.book, this.swarms, this.hues, this.fx.phase)
+    this.craftScene.placeLegs(this.book, this.fx, input.view, (civ) => hueOrFixed(this.hues, civ))
+    out.craft = this.craftScene.craft
+    out.craftLegs = this.craftScene.legs
   }
 
   private assignHues(input: CivSceneInput): void {

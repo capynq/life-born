@@ -29,6 +29,7 @@ import { drawBangFlash, drawFirstLight, drawHotFallback } from './sceneOpening'
 import { drawGhzRing } from './ghzRing'
 import { collectSystems, drawSystemFronts, SYSTEM_DRAW_CAP } from './sceneSystems'
 import { discSwarmOf, drawHomeRings, drawSystemSwarms } from './sceneSwarms'
+import { drawSystemTraffic } from './sceneTraffic'
 import type { SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
 import { Territory } from './territory'
@@ -80,6 +81,8 @@ export class SceneRenderer {
   civMs = 0
   /* The collector dots the last draw wrote (W5), for the budget test. */
   shellDots = 0
+  /* In-system craft pixels written last frame (LB-133 step 6). */
+  craftDots = 0
   private readonly tintMarks: number[] = []
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
@@ -163,6 +166,7 @@ export class SceneRenderer {
     this.shellDots = drawSystemSwarms(fb, this.roster, camera, state, alpha * close)
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
     drawHomeRings(fb, this.roster, camera, state, alpha)
+    this.craftDots = civ === undefined ? 0 : drawSystemTraffic(fb, this.roster, camera, state, civ.craftAlpha * close)
     if (state.close !== undefined) {
       if (state.galaxies !== undefined) {
         drawGalaxyHint(fb, state.galaxies, camera, 1 - close, clouds)

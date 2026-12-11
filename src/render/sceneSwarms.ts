@@ -32,7 +32,8 @@ export function shellOrbitX(spec: SystemSpec, light: StarLight, homeSlot: number
   return best > 0 ? best : Math.sqrt(light.hzInnerX * light.hzOuterX)
 }
 
-function homeSlotOf(rings: readonly HomeRing[] | undefined, hue: number): number {
+/* The slot a shell is sized from: the home ring's world of the builder's hue, -1 for none. */
+export function homeSlotOf(rings: readonly HomeRing[] | undefined, hue: number): number {
   for (const ring of rings ?? []) {
     if (ring.hue === hue) {
       return ring.slot
@@ -59,13 +60,13 @@ export function drawSystemSwarms(fb: Framebuffer, roster: SystemRoster, camera: 
     shell.seed = sys.sysId
     shell.spin = civ.swarmSpin
     const home = look.civ < 0 ? -1 : homeSlotOf(civ.homeRings.get(sys.id), shell.hue)
-    const r = Math.max(SHELL_MIN_PX, SHELL_ORBIT_SCALE * drawnOrbitRadius(shellOrbitX(sys.full, sys.light, home)) * camera.zoom)
+    const r = shellRadiusPx(sys, home, camera.zoom)
     dots += drawSwarmShell(fb, sys.sx, sys.sy, r, shell, alpha * focusDimFor(sys.id, state.focusStarId))
   }
   return dots
 }
 
-function skipped(state: SceneState, sys: ActiveSystem, p: PlanetSpec): boolean {
+export function skipped(state: SceneState, sys: ActiveSystem, p: PlanetSpec): boolean {
   const close = state.close
   if (close === undefined || sys.id !== close.starId) {
     return false
@@ -73,6 +74,25 @@ function skipped(state: SceneState, sys: ActiveSystem, p: PlanetSpec): boolean {
   const mask = close.drawnPlanets ?? (close.planetIndex === null ? 0 : 1 << close.planetIndex)
   return ((mask >>> p.index) & 1) === 1
 }
+
+/* How many habitat dots a ring mark of radius rr shows, and where the h-th of n sits on it. */
+export function ringMarkHabitats(ring: number, rr: number): number {
+  return Math.min(RING_MARK_HABITATS, Math.floor(ring * RING_MARK_HABITATS), Math.floor((TAU * Math.min(1, ring) * rr) / 3))
+}
+
+export function ringHabitatInto(out: Point, x: number, y: number, rr: number, ring: number, h: number, n: number): Point {
+  const t = Math.PI / 2 + (TAU * Math.min(1, ring) * (h + 0.5)) / n
+  out.x = Math.floor(x + rr * Math.cos(t))
+  out.y = Math.floor(y + rr * Math.sin(t) * RING_MARK_FLAT)
+  return out
+}
+
+/* The shell's radius on screen round a swarmed star: SHELL_ORBIT_SCALE x the drawn orbit it is sized from, never inside SHELL_MIN_PX. */
+export function shellRadiusPx(sys: Pick<ActiveSystem, 'full' | 'light'>, homeSlot: number, zoom: number): number {
+  return Math.max(SHELL_MIN_PX, SHELL_ORBIT_SCALE * drawnOrbitRadius(shellOrbitX(sys.full, sys.light, homeSlot)) * zoom)
+}
+
+const habitat: Point = { x: 0, y: 0 }
 
 function drawRingMark(fb: Framebuffer, x: number, y: number, planetPx: number, ring: HomeRing, alpha: number): void {
   const rr = planetPx + RING_MARK_PAD_PX
@@ -89,14 +109,13 @@ function drawRingMark(fb: Framebuffer, x: number, y: number, planetPx: number, r
       fb.set(px, py, line)
     }
   }
-  const habitats = Math.min(RING_MARK_HABITATS, Math.floor(ring.ring * RING_MARK_HABITATS), Math.floor((span * rr) / 3))
+  const habitats = ringMarkHabitats(ring.ring, rr)
   const bright = edgeInk(ring.hue)
   for (let h = 0; h < habitats; h++) {
     const t = Math.PI / 2 + (span * (h + 0.5)) / habitats
-    const px = Math.floor(x + rr * Math.cos(t))
-    const py = Math.floor(y + rr * Math.sin(t) * RING_MARK_FLAT)
-    if (!(Math.sin(t) < 0 && Math.hypot(px + 0.5 - x, py + 0.5 - y) < planetPx)) {
-      fb.set(px, py, bright)
+    ringHabitatInto(habitat, x, y, rr, ring.ring, h, habitats)
+    if (!(Math.sin(t) < 0 && Math.hypot(habitat.x + 0.5 - x, habitat.y + 0.5 - y) < planetPx)) {
+      fb.set(habitat.x, habitat.y, bright)
     }
   }
 }
