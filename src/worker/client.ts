@@ -7,6 +7,7 @@ import type { HandPreview } from '../features/hand/preview'
 import { FeedQueue, type FeedRecord } from './feed'
 import { frameTransferables, type FrameData, type FrameStats, type FromWorker, type ResumeState, type ToWorker, type WorkerSave, type WorldParams } from './protocol'
 import { openSimHost, startTickLoop, type TickLoop } from './simHost'
+import { SwarmTablesStore } from './swarmTables'
 import { WorldTablesStore } from './worldTables'
 
 interface Transport {
@@ -126,6 +127,8 @@ export class SimClient {
   onFault: ((fault: { where: 'sim'; message: string; stack: string }) => void) | null = null
   /* The world tables as last sent (LB-124 W3): rows, the watched world's detail and a look-back's snapshots. */
   readonly worlds = new WorldTablesStore()
+  /* The swarm table as last sent (W5). */
+  readonly swarms = new SwarmTablesStore()
 
   private readonly transport: Transport
   private readonly queuedEvents: SimEvent[] = []
@@ -229,6 +232,7 @@ export class SimClient {
     this.latestReceivedAt = performance.now()
     this.stats = message.stats
     this.worlds.take(message.frame)
+    this.swarms.take(message.frame)
     this.queuedEvents.push(...message.events)
     this.feed.push(message.frame.events)
     if (previous) {

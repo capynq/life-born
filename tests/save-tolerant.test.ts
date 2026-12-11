@@ -28,7 +28,7 @@ const FIXTURE_PLANET_LIFE_DIGEST = '8549b8afae0e7ba3'
 const MINDS_FIXTURE = new URL('./fixtures/save-d8c5077.minds.v8.gz', import.meta.url).pathname
 const MINDS_STEPS = 300
 const FIXTURE_CIV_DIGEST = '3f53819538281e41'
-const MINDS_CIV_DIGEST = '8fc2ea62ea510096'
+const MINDS_CIV_DIGEST = '03d88a05f43cfc41'
 const TIMEOUT = 300_000
 
 function loadFixture(): SaveRecord {

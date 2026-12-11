@@ -114,7 +114,7 @@ describe('ships and books', () => {
     const [civ] = injectStarfaring(w, [hub], w.civYear)
     for (let light = 0; light < g.n; light++) {
       if (light !== hub) {
-        loseLight(w, light)
+        loseLight(w, light, w.civYear)
       }
     }
     onLaunch(w, civ, 0, w.civYear)

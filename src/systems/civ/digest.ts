@@ -1,6 +1,7 @@
 import { CIV } from './config'
 import type { CivWorld } from './types'
 
+const SWARM_MARK = 1e9
 const FNV_PRIME = 0x01000193
 const LANES = [0x811c9dc5, 0x2545f491] as const
 
@@ -13,7 +14,7 @@ function fold(hash: number, bytes: Uint8Array): number {
   return h >>> 0
 }
 
-/* Every number of the model state, in a canonical order: scalars, civs (fields by name), lights by graph index, ships bound, the heap sorted by (year, prio, seq), pending births, pairs by key, the relabel queue, probe marks and visits by maker. Left out: watch, asks and the command queue, so watching an unanswered civ cannot move the digest. */
+/* Every number of the model state, in a canonical order: scalars, civs (fields by name), lights by graph index (each with its swarm once begun, derelict or held), ships bound, the heap sorted by (year, prio, seq), pending births, pairs by key, the relabel queue, probe marks and visits by maker. Left out: watch, asks and the command queue, so watching an unanswered civ cannot move the digest. */
 export function civNumbers(w: CivWorld): number[] {
   const out: number[] = [w.step, w.civYear, w.nextCivId, w.seq, w.lightSeq, w.halted ? 1 : 0, w.live.length, ...w.live]
   for (const civ of w.civs) {
@@ -38,6 +39,9 @@ export function civNumbers(w: CivWorld): number[] {
     }
     if (w.inbound[light] >= 0) {
       out.push(-light - 1, w.inbound[light])
+    }
+    if (t.swarmAt[light] >= 0) {
+      out.push(-SWARM_MARK - light, t.swarm[light], t.swarmAt[light])
     }
   }
   out.push(t.count, t.linkCount)

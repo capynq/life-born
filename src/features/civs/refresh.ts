@@ -5,6 +5,7 @@ import { homeWarning, hostLost } from '../../systems/civ/hooks'
 import { richness } from '../../systems/civ/graph'
 import type { CivWorld } from '../../systems/civ/types'
 import { seatOf } from '../../systems/civ/seat'
+import { clearSwarm } from '../../systems/civ/swarm'
 import { isLive } from '../../systems/civ/world'
 import { specFor } from '../../systems/specMemo'
 import { GAME_MASS_PER_SUN } from '../../systems/star'
@@ -84,6 +85,7 @@ export function hostGone(state: CivState, w: CivWorld, j: number, year: number):
   }
   state.closed[j] = 1
   state.host[j] = -1
+  clearSwarm(w.lights, j)
 }
 
 /* A22: a seat world (the birth world while unmoved) whose habitable spell ends within 100 Myr on its host's pure light curve warns its civ once it is past the leap. A seatless civ has no world to warn about. */

@@ -1,6 +1,7 @@
 import type { Region } from '../../engine/region'
 import { CIV, KEY, STAGE, TP_COUNT } from '../../systems/civ/config'
 import { lightDist } from '../../systems/civ/graph'
+import { ringOf } from '../../systems/civ/ring'
 import { ROW } from '../../systems/civ/heap'
 import type { Civ, CivWorld } from '../../systems/civ/types'
 import { coverAt } from '../../systems/civ/vars'
@@ -10,8 +11,8 @@ import { civStampOf } from './events'
 import { civStateOf } from './state'
 import { CIVS_ID, type CivState } from './types'
 
-/* The frame's civ tables (design 3.6), Float64 rows. A civRows row ends with the seat world's host and slot (the birth world while unmoved, -1 while seatless) and the lost world's host, slot and the year it was lost (-1 for none; the year is -1 once the civ returned). A civLights row is sysId, host, civ, share, stock, since, flags, four links, then the planet slot the colony shows on (colony.ts, -1 for none and for a probe mark). Years are world-years since the bang; lights and homes go out as sysIds and host body ids, never graph indices. */
-export const CIV_ROW_COLUMNS = 24
+/* The frame's civ tables (design 3.6), Float64 rows. A civRows row ends with the seat world's host and slot (the birth world while unmoved, -1 while seatless) and the lost world's host, slot and the year it was lost (-1 for none; the year is -1 once the civ returned), then the home world's ring at the build's year (0 to 1, systems/civ/ring.ts, 0 for a civ with no home world; habitats are floor(ring x 12)). A civLights row is sysId, host, civ, share, stock, since, flags, four links, then the planet slot the colony shows on (colony.ts, -1 for none and for a probe mark). Years are world-years since the bang; lights and homes go out as sysIds and host body ids, never graph indices. */
+export const CIV_ROW_COLUMNS = 25
 export const CIV_EPITAPH_COLUMNS = 6
 export const CIV_ASK_COLUMNS = 5
 export const CIV_LIGHT_COLUMNS = 12
@@ -86,6 +87,7 @@ function rowsOf(state: CivState, w: CivWorld): Float64Array {
     out[o + 21] = civ.lostLight === undefined ? -1 : state.host[civ.lostLight]
     out[o + 22] = civ.lostSlot ?? -1
     out[o + 23] = civ.lostAt ?? -1
+    out[o + 24] = civ.parent < 0 && civ.slot >= 0 ? ringOf(civ, w.civYear) : 0
     o += CIV_ROW_COLUMNS
   }
   return out

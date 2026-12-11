@@ -5,6 +5,7 @@ import { unit } from './draws'
 import type { LightGraph } from './graph'
 import { KeyHeap } from './heap'
 import { LightTable, refreshAround, type Linkable } from './lights'
+import { abandonSwarm, inheritSwarm } from './swarm'
 import type { Civ, CivEventKind, CivWorld } from './types'
 import { STOCK_START } from './vars'
 
@@ -150,6 +151,8 @@ export function newCiv(w: CivWorld, init: Pick<Civ, 'home' | 'slot' | 'run' | 'i
     replicating: 0,
     probeMarks: 0,
     probeFlight: 0,
+    ring: 0,
+    ringAt: year,
   }
   w.civs.push(civ)
   w.live.push(id)
@@ -220,18 +223,21 @@ export function claimLight(w: CivWorld, civ: Civ, light: number, year: number): 
   if (w.graph.open[light] !== 1) {
     return false
   }
+  inheritSwarm(w.lights, light, year)
   w.lights.add(light, civ.id, year, w.lightSeq++, w.graph.rich[light], STOCK_START, CIV.shareStart)
   gained(w, civ, light)
   refreshAround(w.lights, w.graph, light, linkable(w))
   return true
 }
 
-export function loseLight(w: CivWorld, light: number): Civ | null {
+/* A light lost or given up leaves its swarm behind as a derelict from `year`. */
+export function loseLight(w: CivWorld, light: number, year: number): Civ | null {
   const o = w.lights.owner[light]
   if (o < 0) {
     return null
   }
   w.lights.remove(light)
+  abandonSwarm(w.lights, light, year)
   const civ = w.civs[o]
   lostFrom(w, civ, light)
   refreshAround(w.lights, w.graph, light, linkable(w))
@@ -266,7 +272,7 @@ export function drainRelabels(w: CivWorld, year: number): void {
       continue
     }
     if (to < 0 || !isLive(w.civs[to])) {
-      loseLight(w, light)
+      loseLight(w, light, year)
     } else {
       moveLight(w, light, to)
     }

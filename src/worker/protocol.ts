@@ -84,6 +84,9 @@ export interface FrameData {
   civAsks: Float64Array
   civLights: Float64Array
   civShips: Float64Array
+  /* The swarm rows (W5, features/civs/swarmFrame.ts), SWARM_COLUMNS doubles each: sysId, host, swarm now, holding civ or -1, since. Empty when unchanged; civSwarmStamp moves when the table was rebuilt. */
+  civSwarmStamp: number
+  civSwarms: Float64Array
   /* LB-8's hand (features/hand/frame.ts): the spent and last-answer header, then the shield, mark and climate rows. */
   hand: Float64Array
   /* The world tables (LB-124 W3, features/worlds/frame.ts): rows per world record, the watched world's regions, countries, cities, wars and log, and the snapshots of a worldLookBack. A table is empty when unchanged; its stamp says whether it is new. */
@@ -200,6 +203,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.civAsks,
     frame.civLights,
     frame.civShips,
+    frame.civSwarms,
     frame.hand,
     frame.worldRows,
     frame.worldRegions,

@@ -1,6 +1,7 @@
 import { CIV, KEY, TP } from './config'
 import { contact } from './contact'
 import { claimedBy, homeLost, type Seat } from './seat'
+import { clearSwarm } from './swarm'
 import { triggerTp } from './turns'
 import type { Birth, Civ, CivWorld } from './types'
 import { birthPrio, emit, isLive, loseLight, moveLight, pushKey } from './world'
@@ -78,6 +79,7 @@ function hostLostOnce(w: CivWorld, light: number, dwarf: boolean, year: number):
     }
     return
   }
+  clearSwarm(t, light)
   const g = w.graph
   for (let e = g.nStart[light]; e < g.nStart[light + 1] && g.nDist[e] <= CIV.distScale; e++) {
     const sj = t.slotOf[g.nIdx[e]]
@@ -91,7 +93,7 @@ function hostLostOnce(w: CivWorld, light: number, dwarf: boolean, year: number):
   const civ = w.civs[t.owner[light]]
   crisisOnLoss(w, civ, light, year)
   civ.lostHosts++
-  loseLight(w, light)
+  loseLight(w, light, year)
   emit(w, 'abandon', civ.id, year, light)
 }
 

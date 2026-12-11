@@ -72,6 +72,9 @@ export interface Civ {
   replicating: number
   probeMarks: number
   probeFlight: number
+  /* The home world's ring (design 11.3): its value at ringAt, banked at every change of stage or pattern; ring.ts reads it as a closed form. */
+  ring: number
+  ringAt: number
   /* The seat world (P2a, design 2026-11-26-powers 2.4), absent until the civ first loses one: a graph light and a planet slot, the light -1 while seatless. */
   seatLight?: number
   seatSlot?: number
@@ -120,6 +123,7 @@ export type CivEventKind =
   | 'probeFade'
   | 'seat'
   | 'resettle'
+  | 'swarmHalf'
 
 export type CivSink = (kind: CivEventKind, civ: number, year: number, a: number, b: number) => void
 

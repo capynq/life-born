@@ -48,6 +48,9 @@ export interface War {
   gainedB: number
   fellA: number
   fellB: number
+  /* The region last taken and the year it changed hands (-1 for none yet): where the fighting is now. */
+  push: number
+  pushAt: number
 }
 
 /* A plague or famine running on the ground (design 4.8): its kind, the years it runs, where it began and whether the civ's cover hit has been met. */

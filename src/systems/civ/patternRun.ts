@@ -3,6 +3,7 @@ import { between, expDraw, pickIndex, unit } from './draws'
 import { brink } from './ends'
 import { effectOf, PATTERN, PATTERNS, type PatternEffect } from './patterns'
 import { enterStage, isHomeStage, setGrowth } from './progress'
+import { bankRing } from './ring'
 import { civilWarEnds } from './split'
 import { triggerTp } from './turns'
 import type { Civ, CivWorld } from './types'
@@ -48,6 +49,7 @@ function lengthOf(w: CivWorld, civ: Civ, range: readonly [number, number], year:
 }
 
 export function stopPattern(w: CivWorld, civ: Civ, year: number): void {
+  bankRing(civ, year)
   if (civ.pattern < 0) {
     return
   }
@@ -78,6 +80,7 @@ export function startPattern(w: CivWorld, civ: Civ, pid: number, year: number): 
 }
 
 function enterPhase(w: CivWorld, civ: Civ, year: number): void {
+  bankRing(civ, year)
   const spec = PATTERNS[civ.pattern]
   civ.phase = 1
   civ.patternEnd = year + lengthOf(w, civ, spec.after ?? spec.length, year, SALT.length + 64 + civ.pattern)

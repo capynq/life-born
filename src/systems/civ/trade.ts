@@ -1,15 +1,16 @@
-import { CIV, LIGHT_FLAG, SALT } from './config'
+import { CIV, LIGHT_FLAG, SALT, SWARM } from './config'
 import { unit } from './draws'
 import { flipLight } from './hooks'
+import { visitSwarm } from './swarm'
 import { STOCK_CAP, STOCK_SHORT } from './vars'
 import type { CivWorld } from './types'
-import { curveOf } from './world'
+import { curveOf, emit } from './world'
 
 const K = CIV.links
 const STEP_MYR = 2_500_000 / 27 / 1e6
 const MAX_FLOW = 0.5
 
-/* The step tier (design 2.5 and 2.6, LB-29 section 8): light p updates on steps where (step + seqKey) mod p is 0, rates scaled by p; link e = seqKey x K + k updates where e mod c equals step mod c. Share grows logistically, stock gains rich and pays use, links move flow x gap, and a border link with exactly one short side may flip the other light (A17). Per-civ sums feed the civ tier. */
+/* The step tier (design 2.5 and 2.6, LB-29 section 8): light p updates on steps where (step + seqKey) mod p is 0, rates scaled by p; link e = seqKey x K + k updates where e mod c equals step mod c. Share grows logistically, the light's swarm is brought up to date (swarm.ts), stock gains rich x (1 + bonus x swarm) and pays use, links move flow x gap, and a border link with exactly one short side may flip the other light (A17). Per-civ sums feed the civ tier. */
 export function stepLights(w: CivWorld, step: number, year: number): void {
   const t = w.lights
   const n = t.count
@@ -27,7 +28,13 @@ export function stepLights(w: CivWorld, step: number, year: number): void {
     const civ = civs[t.civ[s]]
     const sh = t.share[s]
     t.share[s] = sh / (sh + (1 - sh) * grow)
-    let stock = t.stock[s] + (t.rich[s] - CIV.use * civ.useMul) * dMyr
+    const light = t.light[s]
+    const was = t.swarm[light]
+    const swarm = visitSwarm(civ, t, s, light, year)
+    if (was < SWARM.half && swarm >= SWARM.half) {
+      emit(w, 'swarmHalf', civ.id, year, light)
+    }
+    let stock = t.stock[s] + (t.rich[s] * (1 + SWARM.bonus * swarm) - CIV.use * civ.useMul) * dMyr
     stock = stock < 0 ? 0 : stock > STOCK_CAP ? STOCK_CAP : stock
     t.stock[s] = stock
     const short = stock < STOCK_SHORT

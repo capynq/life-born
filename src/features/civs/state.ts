@@ -58,6 +58,13 @@ function hydrate(region: Region, state: CivState): Live {
     if (!(w.lights instanceof LightTable)) {
       Object.setPrototypeOf(w.lights, LightTable.prototype)
     }
+    if (w.lights.swarm === undefined) {
+      Object.assign(w.lights, { swarm: new Float32Array(w.lights.owner.length), swarmAt: new Float64Array(w.lights.owner.length).fill(-1) })
+      for (const civ of w.civs) {
+        civ.ring ??= 0
+        civ.ringAt ??= w.civYear
+      }
+    }
     if (w.graph.nStart === undefined) {
       state.linked ??= listedOf(state, w.graph.n)
       linkNeighbours(w.graph, state.linked)
@@ -120,6 +127,8 @@ function grownTable(t: LightTable, cap: number): LightTable {
   out.seqKey.set(t.seqKey)
   out.flags.set(t.flags)
   out.links.set(t.links.subarray(0, t.links.length))
+  out.swarm.set(t.swarm)
+  out.swarmAt.set(t.swarmAt)
   out.count = t.count
   out.linkCount = t.linkCount
   return out

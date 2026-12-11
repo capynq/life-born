@@ -211,3 +211,24 @@ export const SALT = {
 } as const
 
 export const LIGHT_FLAG = { short: 1, faction: 2, capital: 4 } as const
+
+/* W5, the energy ladder (world-sim design 11.2 and 11.3): the share of a star's light a civ has captured, per graph light, and the home world's ring. A tenth of a swarm takes tenthMyr / P Myr at the home star; a settled light gains lightRate times the home rate, times its richness; a derelict loses a tenth per decayMyr; production is x (1 + bonus x swarm). The design's first values (80, 40 and 4 for the three rates) put 88% of live civs at rung II by 60 game-min and a thousand lights at a half by 120, since P sits at 1 for most civs; the tune on seeds 1 to 3 (docs/design 11.6 targets) settled on 700, 100 and 0.5. */
+export const SWARM = {
+  homeStartMyr: 200,
+  homeP: 0.5,
+  homeK: 0.4,
+  homeTenthMyr: 700,
+  inwardStartMyr: 100,
+  inwardP: 0.4,
+  inwardTenthMyr: 100,
+  lightHeldMyr: 300,
+  lightShare: 0.6,
+  lightHomeSwarm: 0.5,
+  lightRate: 0.5,
+  decayMyr: 400,
+  bonus: 0.5,
+  half: 0.5,
+  ringMyr: 300,
+  ringInward: 2,
+  habitats: 12,
+} as const

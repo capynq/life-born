@@ -42,7 +42,7 @@ function pickPair(s: WorldState, n: number, year: number, salt: number, skipBusy
 export function startWar(s: WorldState, pair: number, kind: number, year: number, end: number): void {
   const a = Math.floor(pair / 256)
   const b = pair % 256
-  s.wars.push({ a, b, kind, start: year, end, gainedA: 0, gainedB: 0, fellA: 0, fellB: 0 })
+  s.wars.push({ a, b, kind, start: year, end, gainedA: 0, gainedB: 0, fellA: 0, fellB: 0, push: -1, pushAt: -1 })
   addLog(s, year, kind === WAR_KIND.border ? LOG.warBegun : kind === WAR_KIND.great ? LOG.greatWar : LOG.civilWar, a, b)
 }
 
@@ -152,6 +152,8 @@ function take(s: WorldState, w: War, r: number, to: number, year: number): void 
   s.devast[r] = Math.min(1, s.devast[r] + WORLD.devastHit)
   s.pop[r] *= WORLD.popHit
   s.takenAt[r] = year
+  w.push = r
+  w.pushAt = year
   if (to === w.a) {
     w.gainedA++
   } else {

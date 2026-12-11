@@ -16,6 +16,9 @@ export class LightTable {
   readonly seqKey: Uint32Array
   readonly flags: Uint8Array
   readonly links: Int32Array
+  /* Per graph light, not per settled slot, so a swarm outlives its owner (design 11.2): the share of the star's light captured, and the year it was brought up to date (below 0: none begun). */
+  readonly swarm: Float32Array
+  readonly swarmAt: Float64Array
   count = 0
   linkCount = 0
 
@@ -31,6 +34,8 @@ export class LightTable {
     this.seqKey = new Uint32Array(n)
     this.flags = new Uint8Array(n)
     this.links = new Int32Array(n * K).fill(-1)
+    this.swarm = new Float32Array(n)
+    this.swarmAt = new Float64Array(n).fill(-1)
   }
 
   add(light: number, civ: number, year: number, seqKey: number, rich: number, stock: number, share: number): number {

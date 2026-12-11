@@ -17,7 +17,7 @@ const UNSHOWN = new Set<CivEventKind>(['contact', 'guard'])
 
 const PATTERN_PHASE: Partial<Record<CivEventKind, 'start' | 'phase' | 'end'>> = { patternStart: 'start', patternPhase: 'phase', patternEnd: 'end' }
 
-/* The model's events out (design 3.1): founding, stage, pattern, turning point, ask, contact, split and ending go on the bus for the dev log and CivWatch, never the feed. Settling, trade, relabels and probes only move the stamp. */
+/* The model's events out (design 3.1): founding, stage, pattern, turning point, ask, contact, split and ending go on the bus for the dev log and CivWatch, never the feed; a swarm reaching a half on any light (W5) goes out as civSwarmHalf, the page's first megastructure. Settling, trade, relabels and probes only move the stamp. */
 export function civSinkFor(region: Region): CivSink {
   return (kind, civ, year, a, b) => {
     if (!UNSHOWN.has(kind)) {
@@ -56,6 +56,9 @@ export function civSinkFor(region: Region): CivSink {
         return
       case 'split':
         ev.emit('civSplit', { civ, year, child: a })
+        return
+      case 'swarmHalf':
+        ev.emit('civSwarmHalf', { civ, year, sysId: w.graph.sys[a], host: civStateOf(region).host[a] ?? -1 })
         return
       case 'ended':
         lifeAfterEnd(region, w.civs[civ], a)

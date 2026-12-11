@@ -4,6 +4,7 @@ import { between, expDraw } from './draws'
 import { scheduleHomePattern, stopPattern } from './patternRun'
 import { sendVoyagers, startReplicating } from './probes'
 import { bank, enterStage, isHomeStage, raced, scheduleStage } from './progress'
+import { bankRing } from './ring'
 import { triggerTp } from './turns'
 import type { Birth, Civ, CivWorld } from './types'
 import { driftHome, reachOf } from './vars'
@@ -83,6 +84,7 @@ function settleHome(w: CivWorld, civ: Civ, year: number): void {
 
 function leaveHome(w: CivWorld, civ: Civ, stage: number, year: number): void {
   stopPattern(w, civ, year)
+  bankRing(civ, year)
   civ.stage = stage
   civ.stageYear = year
   civ.need = 0
@@ -100,6 +102,7 @@ function leaveHome(w: CivWorld, civ: Civ, stage: number, year: number): void {
 
 export function startStarfaring(w: CivWorld, civ: Civ, year: number): void {
   if (civ.stage === STAGE.inward) {
+    bankRing(civ, year)
     civ.stage = STAGE.starfaring
     civ.stageYear = year
     civ.R = reachOf(civ, null)

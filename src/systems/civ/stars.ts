@@ -208,7 +208,7 @@ export function onAbandon(w: CivWorld, civ: Civ, year: number): void {
     }
   }
   if (far >= 0) {
-    loseLight(w, far)
+    loseLight(w, far, year)
     emit(w, 'abandon', civ.id, year, far)
   }
 }

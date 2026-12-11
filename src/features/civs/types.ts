@@ -36,6 +36,7 @@ declare module '../../engine/events' {
     civContact: CivEventBase & { other: number }
     civSplit: CivEventBase & { child: number }
     civEnded: CivEventBase & { cause: number }
+    civSwarmHalf: CivEventBase & { sysId: number; host: number }
   }
 }
 

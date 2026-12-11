@@ -7,6 +7,7 @@ import { fateEndOf } from '../features/fate'
 import { haloFrame } from '../features/halos'
 import { galaxyFrame } from '../features/galaxyRecords'
 import { civFrame } from '../features/civs'
+import { emptySwarmTables, swarmFrame } from '../features/civs/swarmFrame'
 import { emptyWorldTables, worldFrame } from '../features/worlds'
 import { emptyImpactTables } from './impactTables'
 import { lifeFrame } from '../features/life'
@@ -126,6 +127,7 @@ export function allocateFrame(capacity: number): FrameData {
     civAsks: new Float64Array(0),
     civLights: new Float64Array(0),
     civShips: new Float64Array(0),
+    ...emptySwarmTables(),
     hand: new Float64Array(0),
     ...emptyWorldTables(),
     ...emptyImpactTables(),
@@ -156,6 +158,7 @@ export function fillFrame(region: Region, frame: FrameData): void {
   frame.galaxies = galaxyFrame(region)
   frame.lifeRows = lifeFrame(region)
   Object.assign(frame, civFrame(region))
+  Object.assign(frame, swarmFrame(region))
   frame.hand = handFrame(region)
   Object.assign(frame, worldFrame(region))
   if (region.hasComponent(BINARY_COMPONENT)) {
