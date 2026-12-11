@@ -6,6 +6,8 @@ export const WORLD = {
   countryIds: 255,
   citiesAlive: 160,
   ruinsKept: 64,
+  /* Years a ruin of an ended world is shown after it fell (a starting value, realistic: about a million years); see ruins.ts. */
+  ruinFadeYears: 1e6,
   logRows: 96,
   warsAlive: 4,
   /* The tick grid by stage (design 2.2): base tick and the cap on ticks per stage entry (tick = max(base, need / cap)). */

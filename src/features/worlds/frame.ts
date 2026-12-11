@@ -7,9 +7,9 @@ import { WORLDS_ID, type WorldRecord } from './types'
 import { takeLookBack, watchedRecord, worldWatchOf } from './watch'
 
 /* The frame's world tables (design 6.1). A table goes out only when what it shows changed; otherwise it is empty and its sequence number repeats, so the page keeps the last one it took: a frame with nothing new costs seven empty arrays. Years are world-years since the bang, -1 for none.
-worldRows, one per world record: civ, sysId, host body id, slot, the world's stage, era, the year it has ticked to, living countries, living cities, ruins, wars, the capital city id of its strongest country (-1), the largest city's size, total population, the land key's class (WORLD_CLASS_CODES), wet + 2 bare + 4 under + 8 land built, the key's temperature, the ended row's year, the next year it owes a tick (-1 none).
+worldRows, one per world record: civ, sysId, host body id, slot, the world's stage, era, the year it has ticked to, living countries, living cities, ruins, wars, the capital city id of its strongest country (-1), the largest city's size, total population, the land key's class (WORLD_CLASS_CODES), wet + 2 bare + 4 under + 8 land built + 16 cut down (an ended world past its ruins keeps only its log and pictures: it ships no countries, cities or ruins), the key's temperature, the ended row's year, the next year it owes a tick (-1 none), the civ id of the record before it on the same world (-1 none: the page walks the chain by it). An ended world's ruins column counts every ruin it still holds; the page shows those that ruinShown (systems/world/ruins.ts) keeps for the civ year.
 The watched world's detail: worldRegions (192 rows: owner, culture, pop, devastation, city id, takenAt, sickAt, hungerAt), worldCountries (Country fields in order), worldCities (City fields in order), worldWars (War fields in order) and worldLog (year, kind, a, b, region). worldSnapshots is UTF-8 JSON { civ, snaps } for a worldLookBack request, once. */
-export const WORLD_ROW_NAMES = ['civ', 'sysId', 'host', 'slot', 'stage', 'era', 'year', 'countries', 'cities', 'ruins', 'wars', 'capital', 'largest', 'pop', 'cls', 'bits', 'tempK', 'ended', 'nextTick'] as const
+export const WORLD_ROW_NAMES = ['civ', 'sysId', 'host', 'slot', 'stage', 'era', 'year', 'countries', 'cities', 'ruins', 'wars', 'capital', 'largest', 'pop', 'cls', 'bits', 'tempK', 'ended', 'nextTick', 'prev'] as const
 export const WORLD_REGION_NAMES = ['owner', 'culture', 'pop', 'devast', 'city', 'takenAt', 'sickAt', 'hungerAt'] as const
 export const WORLD_COUNTRY_NAMES = ['id', 'parent', 'founded', 'ended', 'cause', 'root', 'aggr', 'open', 'capital', 'colour', 'strength', 'regions', 'form', 'partner'] as const satisfies readonly (keyof Country)[]
 export const WORLD_CITY_NAMES = ['id', 'region', 'founded', 'diedAt', 'country', 'purpose', 'origin', 'size', 'peak', 'eraFounded', 'eraNow', 'cause', 'low', 'builtOver'] as const satisfies readonly (keyof City)[]
@@ -116,10 +116,11 @@ function rowsOf(region: Region, records: readonly WorldRecord[]): Float64Array {
     const o = k * WORLD_ROW_COLUMNS
     out.set([r.civ, r.key.sysId, host, r.key.slot, w.stage, w.era, w.year, s.countries, s.cities, s.ruins, w.wars.length, s.capital, s.largest, s.pop], o)
     out[o + 14] = WORLD_CLASS_CODES.indexOf(r.key.cls as (typeof WORLD_CLASS_CODES)[number])
-    out[o + 15] = r.key.wet + 2 * r.key.bare + 4 * r.key.under + (landOf(state, r) !== null ? 8 : 0)
+    out[o + 15] = r.key.wet + 2 * r.key.bare + 4 * r.key.under + (landOf(state, r) !== null ? 8 : 0) + (r.compact === true ? 16 : 0)
     out[o + 16] = r.key.tempK
     out[o + 17] = r.ended
     out[o + 18] = nextTickOf(w)
+    out[o + 19] = r.prev ?? -1
   })
   return out
 }

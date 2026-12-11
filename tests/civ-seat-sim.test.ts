@@ -143,7 +143,7 @@ describe('the coarse fixture under rules 13 and on', () => {
     const record = loadRecord(FIXTURE_COARSE)
     expect(record.rules).toBe(12)
     const upgraded = upgradeRecord(record)
-    expect({ rules: upgraded.record.rules, steps: upgraded.steps, older: isOlderUniverse(record) }).toEqual({ rules: RULES_VERSION, steps: [12, 13, 14], older: true })
+    expect({ rules: upgraded.record.rules, steps: upgraded.steps, older: isOlderUniverse(record) }).toEqual({ rules: RULES_VERSION, steps: [12, 13, 14, 15], older: true })
     expect(upgraded.record.snapshot).toBe(record.snapshot)
     const host = new SimHost({ seed: record.seed, threads: 0, resume: { snapshot: upgraded.record.snapshot, host: upgraded.record.host, tolerant: true } })
     stepTo(host, host.region.steps + REFRESH_STEPS)

@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test'
+import { yearOfStep } from '../src/engine/civClock'
 import { civDigestOf, civStateOf } from '../src/features/civs'
 import { lifeDigestOf } from '../src/features/life'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../src/features/planetSystems'
-import { END } from '../src/systems/civ/config'
+import { END, KEY } from '../src/systems/civ/config'
 import { endCiv } from '../src/systems/civ/ends'
 import { SEATLESS, seatOf } from '../src/systems/civ/seat'
 import type { Civ, CivWorld } from '../src/systems/civ/types'
+import { pushKey } from '../src/systems/civ/world'
 import { LIFE_CAUSE, mindsFall, MINDS_RUNG, openLife, stalled, type LifeSlot } from '../src/systems/life'
 import { SimHost } from '../src/worker/simHost'
 import { FIXTURE_COARSE, openSave, settle, worldOf } from './helpers/civSim'
@@ -197,5 +199,63 @@ describe('a world that falls can found again', () => {
     expect(civStateOf(host.region).runs[`${found[0].record.sysId}:${slot}`]).toBe(2)
     expect(lifeDigestOf(resumed.region)).toBe(lifeDigestOf(host.region))
     expect(civDigestOf(resumed.region)).toBe(civDigestOf(host.region))
+  }, TIMEOUT)
+})
+
+describe('the clock held between two steps', () => {
+  test('an ending key run between steps or at the start of the next step gives one life and civ digest, with the host read just after or just before it', () => {
+    const { host, found } = ready(true)
+    expect(found.length).toBeGreaterThan(0)
+    const { civ, hostId } = found[0]
+    const seed = host.region.seed
+    const save = host.takeSave(0)
+    const open = (): SimHost => new SimHost({ seed, threads: 0, resume: { snapshot: structuredClone(save.snapshot), host: save.host } })
+    const probe = open()
+    const base = probe.region.steps
+    let readAt = -1
+    let lifeAt = recordOf(probe, hostId).lifeAt
+    for (let guard = 0; guard < 400 && readAt < 0; guard++) {
+      probe.region.step()
+      const now = recordOf(probe, hostId).lifeAt
+      if (now !== lifeAt) {
+        readAt = probe.region.steps
+      }
+      lifeAt = now
+    }
+    expect(readAt).toBeGreaterThan(base + 2)
+    const verdicts: string[] = []
+    for (const [name, key] of [['before the read', readAt], ['after the read', readAt + 1]] as const) {
+      const year = Math.floor((yearOfStep(key - 1) + yearOfStep(key)) / 2)
+      expect(year).toBeGreaterThan(yearOfStep(key - 1))
+      expect(year).toBeLessThan(yearOfStep(key))
+      const run = (paced: boolean): { life: string; civ: string; ended: boolean; rung: number } => {
+        const h = open()
+        while (h.region.steps < key - 1) {
+          h.region.step()
+        }
+        const w = worldOf(h)
+        const mine = w.civs[civ.id]
+        mine.tpCount = Math.max(mine.tpCount, 3)
+        pushKey(w, year, KEY.fade, mine.id)
+        if (paced) {
+          expect(h.civPacer.advanceTo(year + 1, false)).toBe(true)
+          expect(w.civs[civ.id].ended).toBeGreaterThanOrEqual(0)
+        } else {
+          expect(w.civs[civ.id].ended).toBeLessThan(0)
+        }
+        for (let n = 0; n < 40; n++) {
+          h.region.step()
+        }
+        const entry = entryOn(recordOf(h, hostId), civ.slot) as LifeSlot
+        return { life: lifeDigestOf(h.region), civ: civDigestOf(h.region), ended: w.civs[civ.id].ended >= 0, rung: entry.rung }
+      }
+      const plain = run(false)
+      const paced = run(true)
+      verdicts.push(`${name}: ${plain.life === paced.life && plain.civ === paced.civ ? 'same' : 'DIFFERENT'}`)
+      expect(plain.ended).toBe(true)
+      expect(plain.rung).toBe(6)
+      expect({ name, ...paced }).toEqual({ name, ...plain })
+    }
+    console.log(`pacing: ${verdicts.join(', ')}`)
   }, TIMEOUT)
 })

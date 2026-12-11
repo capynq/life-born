@@ -6,12 +6,13 @@ import type { WorldState } from '../../systems/world/types'
 import { isLandRow, keyOfRow } from './landRow'
 import { WORLDS_ID, type LandKey, type WorldRecord, type WorldsState } from './types'
 
-/* Derived per-state memos, never saved: the record of each civ, the land builds by key, the earliest year any world owes a tick (Infinity once none does; NaN when it must be recounted) and the stamp the frame tables follow. A restored state is a new object, so it gets fresh ones and every world a fresh cache. */
+/* Derived per-state memos, never saved: the record of each civ, the land builds by key, the earliest year any world owes a tick (Infinity once none does; NaN when it must be recounted), the stamp the frame tables follow and the ended count the last trim left (NaN until one ran). A restored state is a new object, so it gets fresh ones and every world a fresh cache. */
 interface Live {
   byCiv: Map<number, WorldRecord>
   builds: Map<string, LandBuild>
   owed: number
   stamp: number
+  trimmed: number
 }
 
 const lives = new WeakMap<WorldsState, Live>()
@@ -41,7 +42,7 @@ function withCache(world: WorldState): void {
 export function liveOf(state: WorldsState): Live {
   let live = lives.get(state)
   if (live === undefined) {
-    live = { byCiv: new Map(), builds: new Map(), owed: Number.NaN, stamp: 0 }
+    live = { byCiv: new Map(), builds: new Map(), owed: Number.NaN, stamp: 0, trimmed: Number.NaN }
     for (const record of state.records) {
       withCache(record.world)
       live.byCiv.set(record.civ, record)
@@ -130,7 +131,7 @@ export function releaseLand(state: WorldsState, record: WorldRecord): void {
   releaseKey(state, record.key)
 }
 
-/* What an ended world keeps once it has consumed its ended row (design 7, what survives the end): the owner, culture and city of each region, its countries, cities and ruins, wars, log and the last picture. The per-region population, harm and union columns and the earlier pictures go, so 64 ended worlds cost about half a live one each. It happens inside the world's own last advance, so every schedule reaches the same frozen state. */
+/* What an ended world keeps once it has consumed its ended row (design 7, what survives the end): the owner, culture and city of each region, its countries, cities and ruins, wars, log and the era book (every era, fall, land and end picture; the keyframes go). The per-region population, harm and union columns and the keyframes go. It happens inside the world's own last advance, so every schedule reaches the same frozen state. */
 export function freezeWorld(world: WorldState): void {
   if (world.pop.length === 0) {
     return
@@ -141,8 +142,6 @@ export function freezeWorld(world: WorldState): void {
   }
   w.settled = new Uint8Array(0)
   w.member = new Uint8Array(0)
-  const last = [...world.snaps.era, ...world.snaps.keys].sort((a, b) => a.year - b.year || a.ticks - b.ticks || a.kind - b.kind).at(-1)
-  world.snaps.era = last === undefined ? [] : [last]
   world.snaps.keys = []
   world.blights = []
 }

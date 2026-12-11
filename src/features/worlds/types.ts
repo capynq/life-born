@@ -9,8 +9,8 @@ export const WORLD_TICKS_PER_STEP = 4
 export const LAND_SLICES_PER_STEP = 1
 /* Each live record's land key is read again from the planet this often (design 3.1), on a phase from its civ id; a climate step or a wet or bare flip reads it at once. */
 export const LAND_POLL_STEPS = 300
-/* Ended worlds kept (design 7): the oldest ending goes first. */
-export const ENDED_WORLDS_KEPT = 64
+/* Ended worlds kept (design 7, LB-132 slice B): the oldest chain goes first (ended.ts). A cut-down record keeps its era book and is about 9 KB in a save, so the cap is 128 [t]. */
+export const ENDED_WORLDS_KEPT = 128
 
 /* The canonical land of a world (design 3.1, 3.4), as of its founding and then of each land row it has consumed: the system and slot, the class, wet and bare state and temperature bucket the globe inputs gave then, and whether the people live under the ice. The land is a pure function of it and is never saved; the page builds the same land from the same key. */
 export interface LandKey {
@@ -30,6 +30,10 @@ export interface WorldRecord {
   key: LandKey
   decided: number
   ended: number
+  /* The civ id of the latest record that had ended on this world (system and slot) when this one was founded: the page walks the chain by civ id. Absent for a world's first people. */
+  prev?: number
+  /* Set once an ended world's last ruin has faded and it was cut down to its log and pictures (ended.ts). */
+  compact?: true
   world: WorldState
 }
 

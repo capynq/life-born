@@ -5,13 +5,14 @@ import type { Land } from '../../systems/world/land'
 import { advanceWorld, nextTickYear, type LandSource } from '../../systems/world/tick'
 import { ownsLoop } from '../civs/loop'
 import { civWorldOf } from '../civs/state'
+import { compactEnded, trimEnded } from './ended'
 import { keyOfRow, isLandRow } from './landRow'
 import { checkAll, inputsOfKey } from './script'
 import { detectLand } from './landWatch'
-import { buildOf, dropRecords, finished, freezeWorld, landKeyText, landOf, owedMemo, releaseKey, releaseLand, setBuild, setOwedMemo, touchRecord, touchWorlds, worldsStateOf } from './state'
+import { buildOf, finished, freezeWorld, landKeyText, landOf, owedMemo, releaseKey, releaseLand, setBuild, setOwedMemo, touchRecord, touchWorlds, worldsStateOf } from './state'
 import { countPass, countSlice, countTicks } from './stats'
-import { ENDED_WORLDS_KEPT, LAND_SLICES_PER_STEP, WORLDS_ID, WORLDS_PASS_ID, WORLDS_PASS_ORDER, type LandKey, type WorldRecord, type WorldsState } from './types'
-import { watchedRecord, worldsBudget, worldsForced, worldWatchOf } from './watch'
+import { LAND_SLICES_PER_STEP, WORLDS_ID, WORLDS_PASS_ID, WORLDS_PASS_ORDER, type LandKey, type WorldRecord, type WorldsState } from './types'
+import { endedKeptOf, watchedRecord, worldsBudget, worldsForced, worldWatchOf } from './watch'
 
 /* The land of a key: built at once (`now`), or one slice; null while it is still being built. Records on the same land key share one build. */
 function landOfKey(region: Region, state: WorldsState, key: LandKey, now: boolean): Land | null {
@@ -104,6 +105,7 @@ export function catchUpWorlds(region: Region): number {
   for (const record of state.records) {
     ran += current(region, state, record, w.civYear)
   }
+  compactEnded(state, w.civYear)
   countTicks(region, 'catchUp', ran)
   return ran
 }
@@ -192,22 +194,7 @@ function background(region: Region, state: WorldsState, limit: number): { ran: n
   return { ran, owing: owing.length }
 }
 
-/* Ended worlds past ENDED_WORLDS_KEPT go, the oldest ending first (by the ended row's year, then civ id: both from the script, so every schedule drops the same ones). */
-function trimEnded(state: WorldsState): number {
-  let ended = 0
-  for (const record of state.records) {
-    ended += record.ended >= 0 ? 1 : 0
-  }
-  if (ended <= ENDED_WORLDS_KEPT) {
-    return state.records.length - ended
-  }
-  const order = state.records.filter((r) => r.ended >= 0).sort((a, b) => a.ended - b.ended || a.civ - b.civ)
-  const gone = new Set(order.slice(0, ended - ENDED_WORLDS_KEPT))
-  dropRecords(state, (record) => !gone.has(record))
-  return state.records.length - ENDED_WORLDS_KEPT
-}
-
-/* The worlds pass, right after the civ pass (design 2.3): rows for what the step's civ tier changed, at the step's year; ended worlds trimmed; the watched world current; then the background budget. Inert where the civs feature does not own the loop. */
+/* The worlds pass, right after the civ pass (design 2.3): rows for what the step's civ tier changed, at the step's year; ended worlds trimmed; the watched world current; then the background budget; then the ended worlds whose last ruin has faded cut down. Inert where the civs feature does not own the loop. */
 export const worldsPass: System = {
   id: WORLDS_PASS_ID,
   phase: 'post',
@@ -224,9 +211,10 @@ export const worldsPass: System = {
     const limit = w.civYear
     checkAll(region, state, w, limit)
     detectLand(region, state, w, limit)
-    const live = trimEnded(state)
+    const live = trimEnded(state, endedKeptOf(region))
     const watched = worldsAfterRun(region)
     const { ran, owing } = background(region, state, limit)
+    compactEnded(state, limit)
     countPass(region, watched + ran, live, state.records.length, owing)
   },
 }

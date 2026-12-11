@@ -1,5 +1,5 @@
 import type { Region } from '../../engine/region'
-import { WORLD_TICKS_PER_STEP, type WorldRecord, type WorldsState, type WorldWatch } from './types'
+import { ENDED_WORLDS_KEPT, WORLD_TICKS_PER_STEP, type WorldRecord, type WorldsState, type WorldWatch } from './types'
 
 /* Pacing data from the host (design 2.3, 6.1): the page's watchWorld target and its worldLookBack request; and, for tests and timing arms only, the forced mode, the background budget and a row tap. None of it is state, a command or a draw: watching only runs a world's ticks early, and the ticks are the same whenever they run. */
 interface Pacing {
@@ -7,6 +7,7 @@ interface Pacing {
   lookBack: number
   forced: boolean
   budget: number
+  kept: number
   tap: ((record: WorldRecord, row: number[]) => void) | null
 }
 
@@ -15,7 +16,7 @@ const pacing = new WeakMap<Region, Pacing>()
 function pacingOf(region: Region): Pacing {
   let p = pacing.get(region)
   if (p === undefined) {
-    p = { watch: null, lookBack: -1, forced: false, budget: WORLD_TICKS_PER_STEP, tap: null }
+    p = { watch: null, lookBack: -1, forced: false, budget: WORLD_TICKS_PER_STEP, kept: ENDED_WORLDS_KEPT, tap: null }
     pacing.set(region, p)
   }
   return p
@@ -52,6 +53,13 @@ export function setWorldsBudget(region: Region, ticks: number): void {
 }
 
 export const worldsBudget = (region: Region): number => pacingOf(region).budget
+
+/* The ended worlds kept (a test seam: a small cap makes the trim reachable in a short run; set it before the run starts, the same in every arm). */
+export function setEndedKept(region: Region, kept: number): void {
+  pacingOf(region).kept = kept
+}
+
+export const endedKeptOf = (region: Region): number => pacingOf(region).kept
 
 /* A test seam: called with each row as it joins a world's queue. */
 export function tapWorldRows(region: Region, tap: ((record: WorldRecord, row: number[]) => void) | null): void {

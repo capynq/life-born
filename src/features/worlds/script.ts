@@ -121,12 +121,27 @@ export function inputsOfKey(worldSeed: number, key: LandKey): GlobeInputs {
   return { seed: key.seed, cls: key.cls as GlobeInputs['cls'], wet: key.wet === 1, bare: key.bare === 1, tempK: key.tempK, tilt: axialTiltRad(key.seed), planet }
 }
 
-/* A home world's record at `year`: its land key and its world, whose first row is the civ as it stands. */
+/* The latest record that has ended on this world (its greatest ended year, ties to the higher civ id), whose civ id a new people's record points at. */
+function latestEnded(state: WorldsState, key: LandKey): WorldRecord | undefined {
+  let found: WorldRecord | undefined
+  for (const record of state.records) {
+    if (record.ended >= 0 && record.key.sysId === key.sysId && record.key.slot === key.slot && (found === undefined || record.ended > found.ended || (record.ended === found.ended && record.civ > found.civ))) {
+      found = record
+    }
+  }
+  return found
+}
+
+/* A home world's record at `year`: its land key and its world, whose first row is the civ as it stands; when the world had a people before, `prev` names the latest record that ended there (LB-132 slice B). */
 export function adopt(region: Region, state: WorldsState, w: CivWorld, civ: Civ, year: number): void {
   const key = landKeyOf(region, w, civ)
   const world = createWorldState(key.seed, civ.id, civ.ice === 1)
   world.landKey = landKeyText(key)
   const record: WorldRecord = { civ: civ.id, key, decided: decidedOf(civ), ended: civ.stage === STAGE.ended ? year : -1, world }
+  const before = latestEnded(state, key)
+  if (before !== undefined) {
+    record.prev = before.civ
+  }
   addRecord(state, record)
   push(region, state, record, rowOf(null, civ, 0, year))
 }
