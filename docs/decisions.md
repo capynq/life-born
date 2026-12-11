@@ -2,6 +2,13 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-12-11
+
+- **A world is one lasting place** (LB-132; owner, from the design note `docs/design/2026-12-11-worlds-that-live-on.md`). Its land follows the planet, its ruins stay and wear away, and a later people on the same world finds what is left. This confirms the integrator's reading of 2026-11-28.
+- **Minds fall back when a people ends by its own hand or fades,** so a second people can rise on that world by itself (LB-132 slice C). Measured cost: at most 15 to 21 more peoples a universe by 120 game-min.
+- **Ruins last a realistic time, not a stretched one** (owner chose against the recommendation): gone in about a million years. A second people almost never finds ruins; the world's land and its history are what carry over.
+- **"Minds in about one big galaxy in two" is dropped** (the 2026-11-23 target). Measured on seeds 1 to 3: every big galaxy holds 3 to 50 home peoples at 120 game-min. Today's abundance stays; nothing is retuned.
+
 ## 2026-11-28
 
 - **Milestone 1 picks: all kept** (owner: "Other things - to keep"). Wheeling on a selected star follows it and zooms about it, and below the system zoom it does so even with another body under the pointer; the Countries view is a political map with no life blooms or civilisation tint; the look-back globe faces the past countries and sways instead of spinning; the sand country colour stays lavender; rail status tags are pictures with the words in the tooltip.

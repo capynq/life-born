@@ -2,6 +2,8 @@
 
 # Worlds that live on: land that follows the planet, and a world after its people
 
+> **Answered by the owner on 2026-12-11** (`docs/decisions.md`): 1 yes; 2 yes; 3 **realistic** ruins (about a million years), against the default below, so sections 3.2 and 6 read with short-lived ruins: a second people almost never finds any, the "built over" link is rare, and what carries over is the land and the world's one history. The "one big galaxy in two" target is dropped.
+
 ## 0. Three answers wanted (short replies are enough)
 
 | # | Question | Default if you say nothing | The other choice |
