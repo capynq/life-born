@@ -9,7 +9,8 @@ import type { Land } from './land'
 import { applyPattern } from './patterns'
 import { spreadPlague } from './plague'
 import { maybeBreakaway } from './politics'
-import { COL, varsAt } from './script'
+import { remapLand } from './remap'
+import { COL, ROW_KIND, varsAt } from './script'
 import { takeSnapshot } from './snapshot'
 import { addLog } from './state'
 import type { CivVars, WorldState } from './types'
@@ -165,19 +166,51 @@ function nextYear(s: WorldState): number {
   return earlier(earlier(s.gridNext, s.evNext), s.queue.length > 0 ? s.queue[0][0] : -1)
 }
 
-/* Runs every tick of a year below `limit`, at most `budget` of them, and returns how many ran. Ticks fall on the stage grid, the event grid and every row's own year; rows of a year are consumed before its tick. Any split of the same span gives the same state. */
-export function advanceWorld(s: WorldState, land: Land, limit: number, budget = Infinity): number {
+/* Where a land row's land comes from, and what the game does once the world has swapped to it (features/worlds/run.ts). `landFor` returns null while the land is still being built: the world then stops before the row, and ticks no further until it can go on. */
+export interface LandSource {
+  landFor(row: number[]): { land: Land; key: string; loud: boolean } | null
+  applied(row: number[]): void
+}
+
+/* A land row, consumed at its tick year: the world's regions are re-read on the new land (remap.ts), and it stands on that land from here on. Returns the new land. */
+function swapLand(s: WorldState, from: Land, to: { land: Land; key: string; loud: boolean }, year: number): Land {
+  s.landKey = to.key
+  if (s.stage >= 0 && s.stage !== STAGE.ended) {
+    remapLand(s, from, to.land, year, to.loud)
+  }
+  return to.land
+}
+
+/* Runs every tick of a year below `limit`, at most `budget` of them, and returns how many ran. Ticks fall on the stage grid, the event grid and every row's own year; rows of a year are consumed before its tick. A land row swaps the world's land (`source`; without one the world stops there). Any split of the same span gives the same state. */
+export function advanceWorld(s: WorldState, land: Land, limit: number, budget = Infinity, source?: LandSource): number {
   let ran = 0
+  let on = land
   while (ran < budget) {
     const t = nextYear(s)
     if (t < 0 || t >= limit) {
       break
     }
+    let blocked = false
     while (s.queue.length > 0 && s.queue[0][0] <= t) {
-      applyRow(s, land, s.queue.shift() as number[], t)
+      const row = s.queue[0]
+      if (row[COL.kind] === ROW_KIND.land) {
+        const to = source === undefined ? null : source.landFor(row)
+        if (to === null) {
+          blocked = true
+          break
+        }
+        s.queue.shift()
+        on = swapLand(s, on, to, t)
+        source?.applied(row)
+        continue
+      }
+      applyRow(s, on, s.queue.shift() as number[], t)
+    }
+    if (blocked) {
+      break
     }
     if (s.stage !== STAGE.ended) {
-      runTick(s, land, t)
+      runTick(s, on, t)
       ran++
     }
     if (s.gridNext >= 0 && s.gridNext <= t) {

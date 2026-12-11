@@ -12,6 +12,9 @@ export interface Land {
   partition: Partition
   cellRegion: Uint8Array
   hab: Uint8Array
+  /* The input's sea and ice masks, shared not copied: what a lost home cell became (remap.ts). */
+  water: Uint8Array
+  frozen: Uint8Array
   habCells: Int32Array
   habitable: Uint8Array
   habList: number[]
@@ -313,6 +316,8 @@ export function buildLand(input: LandInput, partition: Partition = buildPartitio
     partition,
     cellRegion: cellRegions(partition, input.cols, input.rows),
     hab: input.hab,
+    water: input.water,
+    frozen: input.frozen ?? new Uint8Array(input.hab.length),
     habCells: new Int32Array(R),
     habitable: new Uint8Array(R),
     habList: [],

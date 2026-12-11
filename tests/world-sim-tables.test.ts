@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { setWorldsBudget, tapWorldRows, worldDigestOf, WORLD_CITY_NAMES, WORLD_COUNTRY_NAMES, WORLD_REGION_NAMES, WORLD_ROW_NAMES, type WorldRecord } from '../src/features/worlds'
 import { worldHooksOf } from '../src/dev/worldHooks'
+import { isLandRow } from '../src/features/worlds/landRow'
 import { WORLD } from '../src/systems/world/config'
 import { COL } from '../src/systems/world/script'
 import { SimClient } from '../src/worker/client'
@@ -24,6 +25,9 @@ describe('the script queue', () => {
     let inStep = new Map<WorldRecord, number>()
     let mostInStep = 0
     tapWorldRows(host.region, (record, row) => {
+      if (isLandRow(row)) {
+        return
+      }
       const list = pushed.get(record) ?? []
       list.push(row)
       pushed.set(record, list)
@@ -39,7 +43,7 @@ describe('the script queue', () => {
       }
       for (const record of recordsOf(host)) {
         const all = pushed.get(record) ?? []
-        const q = record.world.queue
+        const q = record.world.queue.filter((row) => !isLandRow(row))
         longest = Math.max(longest, q.length)
         const consumed = all.length - q.length
         expect(consumed).toBeGreaterThanOrEqual(0)
@@ -54,7 +58,7 @@ describe('the script queue', () => {
     }
     worldDigestOf(host.region)
     for (const record of recordsOf(host)) {
-      expect(record.world.queue.length).toBe(0)
+      expect(record.world.queue.filter((row) => !isLandRow(row)).length).toBe(0)
       expect(record.world.row).toBe(pushed.get(record)!.at(-1)!)
     }
     expect(mostInStep).toBeGreaterThan(16)

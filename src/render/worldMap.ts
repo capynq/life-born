@@ -6,6 +6,7 @@ import { ROUTE, routesOf } from '../systems/world/routes'
 import { createWorldState } from '../systems/world/state'
 import type { City, Country, War, WorldState } from '../systems/world/types'
 import { frontRegions } from '../systems/world/wars'
+import { siteOf } from './worldSite'
 
 /* What a home world's globe draws in its Countries and Cities views (LB-124 W4), read from the watched world's detail on the page's own copy of the sim's land: the owner of every habitable cell, the fronts of the wars, the towns and the routes between them. Built once per detail (its stamp) and never written by a reader. */
 export interface WorldTown {
@@ -122,7 +123,7 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
     warSet.add(w.b * 256 + w.a)
   }
   const capitals = new Set(countries.filter((c) => c.ended < 0 && c.capital >= 0).map((c) => c.capital))
-  const towns: WorldTown[] = cities.map((c) => ({ id: c.id, region: c.region, cell: land.site[c.region], size: c.diedAt >= 0 ? c.peak : c.size, era: c.eraNow, purpose: c.purpose, ruin: c.diedAt >= 0, capital: c.diedAt < 0 && capitals.has(c.id), country: c.country, diedAt: c.diedAt }))
+  const towns: WorldTown[] = cities.map((c) => ({ id: c.id, region: c.region, cell: siteOf(land, c.region), size: c.diedAt >= 0 ? c.peak : c.size, era: c.eraNow, purpose: c.purpose, ruin: c.diedAt >= 0, capital: c.diedAt < 0 && capitals.has(c.id), country: c.country, diedAt: c.diedAt })).filter((t) => t.cell >= 0)
   const routes: WorldRoute[] = []
   if (input.era >= ERA.villages) {
     const graph = routesOf(s, land, input.era)

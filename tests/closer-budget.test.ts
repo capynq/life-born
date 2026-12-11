@@ -14,6 +14,9 @@ const CASES: [number, number, number, number][] = [
   [3, ERA.mega, PURPOSE.port, CAUSE.none],
   [4, ERA.mega, PURPOSE.capital, CAUSE.none],
   [0, ERA.interstellar, PURPOSE.capital, CAUSE.war],
+  [0, ERA.interstellar, PURPOSE.capital, CAUSE.iced],
+  [1, ERA.industrial, PURPOSE.port, CAUSE.dried],
+  [0, ERA.industrial, PURPOSE.port, CAUSE.drowned],
 ]
 
 test('closer draw under 2 ms for 240x128', () => {

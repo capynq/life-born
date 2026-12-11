@@ -296,7 +296,7 @@ describe('closer render', () => {
     const causes: number[] = []
     for (const e of [ERA.kingdoms, ERA.industrial, ERA.interstellar]) {
       const life = [5e4, 5e4, 5e6, 5e6, 5e7, 5e7, 5e8, 5e8][e] * 0.2
-      const r = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((c) => render(sampleCity(0, e, 0, c === 0 ? {} : { cause: c, ruinAge: life })))
+      const r = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((c) => render(sampleCity(0, e, 0, c === 0 ? {} : { cause: c, ruinAge: life })))
       for (let a = 0; a < r.length; a++) {
         for (let b = a + 1; b < r.length; b++) {
           causes.push(townMoved(r[a], r[b], 0))

@@ -2,12 +2,13 @@ import { hash32 } from '../../sim/rng'
 import { BIOME } from '../../surface/biomes'
 import { TERRAIN } from '../../surface/terrain'
 import type { Climate, Surface } from '../../surface/types'
-import { MODE, SNAP, WORLD } from '../../systems/world/config'
+import { MODE, RUIN, SNAP, WORLD } from '../../systems/world/config'
 import type { Land } from '../../systems/world/land'
 import type { LandInput } from '../../systems/world/landInput'
 import { cityById } from '../../systems/world/state'
 import type { City, WorldState } from '../../systems/world/types'
-import { BLIGHT_NOW, FAMILY, PATCH_COLS, PATCH_ROWS, type CloserCity, type CloserSite } from './types'
+import { siteOf as regionCell } from '../worldSite'
+import { BLIGHT_NOW, CAUSE, FAMILY, PATCH_COLS, PATCH_ROWS, type CloserCity, type CloserSite } from './types'
 
 /* The Closer view's record of a model city (design 5.6): the fields the model keeps (purpose, size, peak, eras, cause, builtOver) plus those the design derives (seed, style, damage), read from the world state without writing it. */
 export interface WorldLook {
@@ -67,7 +68,7 @@ export function siteOf(look: WorldLook, region: number): CloserSite {
   const rows = input.rows
   const n = PATCH_COLS * PATCH_ROWS
   const site: CloserSite = { key: hash32(land.seed, region + 1), water: new Float32Array(n), rough: new Float32Array(n), river: new Uint8Array(n), cold: new Float32Array(n), sand: new Float32Array(n), shallow: new Float32Array(n), down: new Int16Array(n).fill(-1) }
-  const centre = Math.max(0, land.site[region])
+  const centre = Math.max(0, regionCell(land, region))
   const c0 = centre % cols
   const r0 = Math.floor(centre / cols)
   const index = new Map<number, number>()
@@ -104,14 +105,28 @@ function blightAt(s: WorldState, r: number, year: number): number {
   return s.hungerAt[r] >= 0 && s.fedAt[r] < 0 ? BLIGHT_NOW.famine : BLIGHT_NOW.none
 }
 
-/* The era a world had reached when its Fall came: the Fall's own snapshot, or the last era picture before it. */
+/* The era a world had reached when its Fall came: the Fall's own snapshot, or the last era picture before it (a look or a change of land is no era picture). */
 export function fallEraOf(s: WorldState): number {
   if (s.fallAt < 0) {
     return -1
   }
-  const at = s.snaps.era.filter((p) => p.year <= s.fallAt && p.kind !== SNAP.key)
+  const at = s.snaps.era.filter((p) => p.year <= s.fallAt && p.kind !== SNAP.key && p.kind !== SNAP.land)
   const fall = at.filter((p) => p.kind === SNAP.fall).at(-1) ?? at.at(-1)
   return fall?.era ?? -1
+}
+
+/* The closer's cause of a city's ruin, by the model's RUIN code (the two lists differ from drowned on: the closer keeps impact at 7). */
+const CAUSE_OF_RUIN: Readonly<Record<number, number>> = {
+  [RUIN.none]: CAUSE.none,
+  [RUIN.faded]: CAUSE.faded,
+  [RUIN.war]: CAUSE.war,
+  [RUIN.ended]: CAUSE.ended,
+  [RUIN.starved]: CAUSE.starved,
+  [RUIN.fall]: CAUSE.fall,
+  [RUIN.plague]: CAUSE.plague,
+  [RUIN.drowned]: CAUSE.drowned,
+  [RUIN.iced]: CAUSE.iced,
+  [RUIN.dried]: CAUSE.dried,
 }
 
 export function closerCityOf(look: WorldLook, s: WorldState, city: City, year: number, family = familyOf(look)): CloserCity {
@@ -132,7 +147,7 @@ export function closerCityOf(look: WorldLook, s: WorldState, city: City, year: n
     eraFounded: Math.min(city.eraFounded, city.eraNow),
     eraNow: city.eraNow,
     fallEra,
-    cause: dead ? city.cause : 0,
+    cause: dead ? (CAUSE_OF_RUIN[city.cause] ?? CAUSE.faded) : 0,
     ruinAge: dead ? Math.max(0, year - city.diedAt) : 0,
     damage: dead ? 0 : Math.min(1, s.devast[city.region]),
     blight: dead ? BLIGHT_NOW.none : blightAt(s, city.region, year),

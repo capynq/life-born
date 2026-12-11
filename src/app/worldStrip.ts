@@ -8,6 +8,9 @@ import { cityName } from '../systems/world/names'
 import type { WorldMap } from '../render/worldMap'
 import { countryNameOf } from '../render/worldMap'
 import { pastCounts, pastFacing, pastSpin, pastWorldMap, type PastFacing } from '../render/worldPast'
+import type { LandKey } from '../features/worlds/types'
+import type { Land } from '../systems/world/land'
+import { pastLandOf } from './worldPastLand'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import type { PlanetLook } from '../surface/look'
 import { iconUrl } from '../ui/civIcons'
@@ -38,6 +41,8 @@ export interface WorldStripPort {
   detailOf(place: WorldPlace): WorldDetail | null
   lookBack(civ: number): void
   planetOf(row: WorldRow): HomePlanet | null
+  /* The land of a key, built a slice a frame; null until it is built (a snapshot's own land). */
+  landOfKey(key: LandKey): Land | null
 }
 
 export interface WorldStripDeps {
@@ -57,7 +62,7 @@ const STALE_OK_MS = 500
 const WAIT_MS = 2000
 const ROOM_PX = 20
 const LOOK_LIGHT = { x: -0.45, y: -0.3 }
-const SNAP_WORD: Readonly<Record<number, string>> = { [SNAP.key]: 'A look', [SNAP.fall]: 'The Fall', [SNAP.end]: 'The end' }
+const SNAP_WORD: Readonly<Record<number, string>> = { [SNAP.key]: 'A look', [SNAP.fall]: 'The Fall', [SNAP.end]: 'The end', [SNAP.land]: 'The land changed' }
 
 /* Years after their minds, short: 2,130 yr, 21 kyr, 2.1 Myr. */
 export function sinceText(years: number): string {
@@ -137,6 +142,8 @@ export class WorldStrip {
   private snaps: readonly Snapshot[] = []
   private shown = -1
   private want: { pick(snaps: readonly Snapshot[]): number; anchor: HTMLElement; from: WorldSnapshots | null; until: number } | null = null
+  /* A look whose land is still being built: asked for again each frame, with the anchor it opens at. */
+  private landWait: { index: number; anchor: HTMLElement | null; until: number } | null = null
   private past: { snap: Snapshot; source: WorldPaintSource; planet: HomePlanet; face: PastFacing } | null = null
 
   constructor(private readonly d: WorldStripDeps) {
@@ -145,6 +152,7 @@ export class WorldStrip {
       step: (dir) => this.showAt(Math.max(0, Math.min(this.snaps.length - 1, this.shown + dir))),
       closed: () => {
         this.past = null
+        this.landWait = null
         this.shown = -1
       },
     })
@@ -168,6 +176,7 @@ export class WorldStrip {
     if (civ !== this.civ) {
       this.civ = civ
       this.panel.close()
+      this.landWait = null
       this.asked = ''
     }
     const home = this.home(civ)
@@ -184,7 +193,7 @@ export class WorldStrip {
     }
     const log = home.detail.log
     if (this.items.log !== log) {
-      this.items = { log, list: chronicleOf(log, namesOf(home.map)) }
+      this.items = { log, list: chronicleOf(log, namesOf(home.map), home.detail.countries) }
     }
     const stageYears = stageYearsOf(log)
     const farms = view.axis.find((a) => a.stage === STAGE.settled)?.from
@@ -250,7 +259,7 @@ export class WorldStrip {
     this.tick()
   }
 
-  private showAt(index: number): void {
+  private showAt(index: number, anchor: HTMLElement | null = this.want?.anchor ?? null): void {
     const snap = this.snaps[index]
     const home = this.home(this.civ)
     if (snap === undefined || home === null) {
@@ -260,9 +269,15 @@ export class WorldStrip {
     if (planet === null) {
       return
     }
+    const land = pastLandOf(this.d.seed, this.d.port, snap, home.row, home.map.land)
+    if (land === null) {
+      this.landWait = { index, anchor, until: this.landWait?.index === index ? this.landWait.until : this.d.now() + WAIT_MS }
+      return
+    }
+    this.landWait = null
     this.shown = index
     const past = unpack(snap)
-    const map = pastWorldMap(past, home.map)
+    const map = pastWorldMap(past, home.map, land)
     this.past = { snap, planet, source: { map, view: 'countries', flash: false, key: map.version }, face: pastFacing(map) }
     const e = this.epoch
     const next = this.snaps[index + 1]?.year ?? home.row.year
@@ -273,18 +288,26 @@ export class WorldStrip {
       band: bandText(snap.year - e, next - e),
       bandTip: next > snap.year ? `From ${sinceText(snap.year - e)} to ${sinceText(next - e)} after the first farms` : this.when(snap.year),
       ...counts,
-      chips: this.snaps.map((s, i) => ({ key: String(i), icon: s.kind === SNAP.key ? '' : s.kind === SNAP.fall ? worldEventUrl('fall') : s.kind === SNAP.end ? iconUrl('ended') : eraIconUrl(s.era), tip: `${s.kind === SNAP.era ? eraName(s.era) : (SNAP_WORD[s.kind] ?? '')} · ${this.when(s.year)}`, on: i === index })),
+      chips: this.snaps.map((s, i) => ({ key: String(i), icon: s.kind === SNAP.key ? '' : s.kind === SNAP.fall ? worldEventUrl('fall') : s.kind === SNAP.end ? iconUrl('ended') : s.kind === SNAP.land ? worldEventUrl('land') : eraIconUrl(s.era), tip: `${s.kind === SNAP.era ? eraName(s.era) : (SNAP_WORD[s.kind] ?? '')} · ${this.when(s.year)}`, on: i === index })),
     }
     if (this.panel.isOpen) {
       this.panel.show(view)
-    } else if (this.want !== null) {
-      this.panel.open(this.want.anchor, view)
+    } else if (anchor !== null) {
+      this.panel.open(anchor, view)
     }
   }
 
   /* Each frame while watching: opens a look once its snapshots came, and turns the past globe. */
   tick(): void {
     const at = this.d.now()
+    const waiting = this.landWait
+    if (waiting !== null) {
+      if (at < waiting.until) {
+        this.showAt(waiting.index, waiting.anchor)
+      } else {
+        this.landWait = null
+      }
+    }
     const want = this.want
     if (want !== null) {
       const snaps = this.d.port.snapshots
@@ -312,6 +335,7 @@ export class WorldStrip {
 
   close(): void {
     this.want = null
+    this.landWait = null
     this.panel.close()
     this.civ = -1
   }

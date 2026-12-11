@@ -27,7 +27,8 @@ export const COL = {
 } as const
 export const ROW_LENGTH = 18
 
-export const ROW_KIND = { found: 0, stage: 1, patternStart: 2, patternPhase: 3, patternEnd: 4, decide: 5, ended: 6, vars: 7 } as const
+/* `land` is not a civ row: it carries a new land key in its a and b columns (features/worlds/landRow.ts), changes no civ column and is applied by swapping the world's land (tick.ts, remap.ts). */
+export const ROW_KIND = { found: 0, stage: 1, patternStart: 2, patternPhase: 3, patternEnd: 4, decide: 5, ended: 6, vars: 7, land: 8 } as const
 
 const FIELDS = ['stage', 'need', 'banked', 'bankedAt', 'growth', 'damage', 'damageAt', 'K', 'P', 'T', 'pattern', 'phase', 'patternEnd', 'stageYear'] as const
 

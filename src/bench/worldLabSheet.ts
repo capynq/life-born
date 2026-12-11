@@ -1,6 +1,6 @@
 import { drawCloser, prepareCloser, resolveCloser } from '../render/closer/draw'
 import { sampleCity } from '../render/closer/sample'
-import { CAUSE, CAUSE_NAMES, FAMILY_NAMES, VIEW_H, VIEW_W, type CloserCity } from '../render/closer/types'
+import { CAUSE, CAUSE_NAMES, FAMILY_NAMES, VIEW_H, VIEW_W, type CloserCity, type CloserSite } from '../render/closer/types'
 import { ERA } from '../systems/world/config'
 import { growthFilm, struckFilm } from './worldLabFilm'
 import { PURPOSE_STYLE } from './worldLabMarks'
@@ -62,16 +62,35 @@ function purposesSheet(fam: number): Sheet {
 }
 
 function ruinsSheet(fam: number): Sheet {
-  const causes = [CAUSE.none, CAUSE.faded, CAUSE.war, CAUSE.ended, CAUSE.starved, CAUSE.fall, CAUSE.plague, CAUSE.impact, CAUSE.drowned]
+  const causes = [CAUSE.none, CAUSE.faded, CAUSE.war, CAUSE.ended, CAUSE.starved, CAUSE.fall, CAUSE.plague, CAUSE.impact, CAUSE.drowned, CAUSE.iced, CAUSE.dried]
+  const ruin = (e: number, c: number, own: boolean): CloserCity => {
+    const city = sampleCity(fam, e, 0, c === CAUSE.none ? {} : { cause: c, ruinAge: [5e4, 5e4, 5e6, 5e6, 5e7, 5e7, 5e8, 5e8][e] * 0.2 })
+    return own ? { ...city, site: ownGround(city.site, c) } : city
+  }
   return {
     title: `Ruins by cause · ${FAMILY_NAMES[fam]}`,
-    note: 'Impact and Drowned are drawn by the renderer but not yet raised by the model. Ruins shown a fifth of the way through their ruin life.',
+    note: 'Impact is drawn by the renderer but not raised by the model. Ruins shown a fifth of the way through their ruin life. The last row stands each Industrial ruin on the ground its cause leaves (iced on frozen ground, dried on sand, drowned under a risen sea), as the game draws it.',
     cols: causes.map((c) => CAUSE_NAMES[c]),
-    rows: [ERA.kingdoms, ERA.industrial, ERA.interstellar].map((e) => ({
-      head: SHORT[e],
-      cells: causes.map((c) => ({ city: sampleCity(fam, e, 0, c === CAUSE.none ? {} : { cause: c, ruinAge: [5e4, 5e4, 5e6, 5e6, 5e7, 5e7, 5e8, 5e8][e] * 0.2 }), caption: `${CAUSE_NAMES[c]} · ${SHORT[e]}` })),
-    })),
+    rows: [
+      ...[ERA.kingdoms, ERA.industrial, ERA.interstellar].map((e) => ({ head: SHORT[e], cells: causes.map((c) => ({ city: ruin(e, c, false), caption: `${CAUSE_NAMES[c]} · ${SHORT[e]}` })) })),
+      { head: `${SHORT[ERA.industrial]} · own ground`, cells: causes.map((c) => ({ city: ruin(ERA.industrial, c, true), caption: `${CAUSE_NAMES[c]} · ${SHORT[ERA.industrial]} · own ground` })) },
+    ],
   }
+}
+
+function ownGround(site: CloserSite, cause: number): CloserSite {
+  const own = { ...site, cold: site.cold.slice(), sand: site.sand.slice(), water: site.water.slice() }
+  for (let i = 0; i < own.water.length; i++) {
+    if (cause === CAUSE.iced) {
+      own.cold[i] = 1
+    } else if (cause === CAUSE.dried) {
+      own.sand[i] = 1
+      own.water[i] = Math.max(0, own.water[i] - 0.4)
+    } else if (cause === CAUSE.drowned) {
+      own.water[i] = Math.min(1, own.water[i] + 0.25)
+    }
+  }
+  return own
 }
 
 function nightSheet(): Sheet {

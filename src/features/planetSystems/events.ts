@@ -12,6 +12,7 @@ import { mergedMoons } from '../life/moonRead'
 import { rogueAbsorbed } from '../life/rogueRead'
 import { touchLife } from '../life/stamp'
 import { isForming, neverFields } from './forming'
+import { noteLandMoved } from './landMoved'
 import { active, captureHost, isRogue, ledgerOf, planetsOf, recordOf, setRecord } from './record'
 import { releaseAll } from './release'
 import { HOST_KINDS, NO_ROGUE, type HostState, type SystemRecord } from './types'
@@ -147,6 +148,9 @@ export function noteAbsorption(region: Region, keep: number, victim: number): vo
 
 export function noteTraits(region: Region, hostId: number, record: SystemRecord, before: number): void {
   traitsLife(region, hostId, record, before)
+  if ((record.traits ?? 0) !== before) {
+    noteLandMoved(region, hostId)
+  }
 }
 
 export interface ImpactHit {

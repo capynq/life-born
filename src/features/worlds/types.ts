@@ -7,10 +7,12 @@ export const WORLDS_PASS_ORDER = 101
 /* The background schedule (design 2.3): world ticks a step, round-robin over the worlds furthest behind the civ year, and land slices a step. */
 export const WORLD_TICKS_PER_STEP = 4
 export const LAND_SLICES_PER_STEP = 1
+/* Each live record's land key is read again from the planet this often (design 3.1), on a phase from its civ id; a climate step or a wet or bare flip reads it at once. */
+export const LAND_POLL_STEPS = 300
 /* Ended worlds kept (design 7): the oldest ending goes first. */
 export const ENDED_WORLDS_KEPT = 64
 
-/* The canonical land of a world (design 3.1, 3.4), fixed at its founding key: the system and slot, the class, wet and bare state and temperature bucket the globe inputs gave then, and whether the people live under the ice. The land is a pure function of it and is never saved; the page builds the same land from the same key. */
+/* The canonical land of a world (design 3.1, 3.4), as of its founding and then of each land row it has consumed: the system and slot, the class, wet and bare state and temperature bucket the globe inputs gave then, and whether the people live under the ice. The land is a pure function of it and is never saved; the page builds the same land from the same key. */
 export interface LandKey {
   sysId: number
   slot: number

@@ -1,7 +1,7 @@
 import { iconUrl, pixelUrl } from './civIcons'
 import { cardIconUrl } from './cardIcons'
 
-/* A home world's pictures (LB-124 W4b): its eras, from camps to megastructures, and the moments of its own chronicle (the watch strip's world lane), in the civ icons' palette, 9 x 9 and drawn once each. Plague, famine, war, breakaways and the Fall reuse the rail's and the card's pictures, so one event looks the same everywhere. */
+/* A home world's pictures (LB-124 W4b): its eras, from camps to megastructures, and the moments of its own chronicle (the watch strip's world lane), in the civ icons' palette, 9 x 9 and drawn once each. A changed land is a coast seen from above with its old shore dotted in the sea, and a country the land took is a grey flag on cracked ground. Plague, famine, war, breakaways and the Fall reuse the rail's and the card's pictures, so one event looks the same everywhere. */
 export const ERA_ICONS = [
   ['.........', '....b....', '...bBb...', '..bBBBb..', '.bBbBbBb.', 'bBbBBBbBb', '...BoB..o', '...BoB.oy', 'GGGGGGGGG'],
   ['....r....', '...rrr...', '..rrrrr..', '..wwwww..', '..wBwBw..', '..wwwBw..', '.........', 'ylylylyly', 'GgGgGgGgG'],
@@ -32,6 +32,8 @@ const WORLD_EVENT_ICONS = {
   firstCity: ['....y....', '...ccc...', '...cyc...', '.c.ccc...', 'ccc.c.cc.', 'cyc.c.cyc', 'ccccccccc', 'ccccccccc', 'KKKKKKKKK'],
   capital: ['y.y.y....', 'yyyyy....', 'yoyoy....', 'yyyyy..w.', '.......ww', 'wwwwwwwww', '.......ww', '.......w.', '.........'],
   worldGov: ['..y.y.y..', '..yyyyy..', '..uuuuu..', '.uugguuu.', 'uuggggguu', 'uggwgguuu', 'uuugggguu', '.uuuuuuu.', '..uuuuu..'],
+  land: ['.ggggtut.', 'gGgggtuuu', 'ggglgtutu', 'ggggtuuuu', 'gGggtutuu', 'ggggtuuuu', 'gggtutuuu', 'glgtuuuuu', '.ggtutuu.'],
+  countryFell: ['.........', '.kWWW....', '.kWWWW...', '.kWWW....', '.k.......', '.k.......', '.k.......', 'tkbttbtbt', 'btbtbbtbb'],
 } as const
 
 export type WorldEventIcon = keyof typeof WORLD_EVENT_ICONS | 'war' | 'breakaway' | 'plague' | 'famine' | 'fall' | 'leap' | 'stay' | 'ended'

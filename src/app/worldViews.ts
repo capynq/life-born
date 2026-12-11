@@ -10,12 +10,14 @@ import { indexOfId } from '../ui/selection'
 import { starSystemSeed } from '../systems/seed'
 import type { WorldDetail, WorldSnapshots } from '../worker/worldTables'
 import type { FrameData } from '../worker/protocol'
+import type { LandKey } from '../features/worlds/types'
+import type { Land } from '../systems/world/land'
 import { WorldLands } from './worldLands'
 import type { WorldLookup } from './worldLookup'
 import type { HomePlanet, WorldStripPort } from './worldStrip'
 import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } from './worldWatch'
 
-/* The home world's views on the page (LB-124 W4): which view the player picked (Countries opens first on a world with a living civilisation), the page's copy of the world's land, and the map built from the watched world's detail, rebuilt once per detail. It hands the close-up and the card's portrait the same paint, and the card its row of counts. Until the detail lands a world shows its Natural globe and the counts from its row. */
+/* The home world's views on the page (LB-124 W4): which view the player picked (Countries opens first on a world with a living civilisation), the page's copy of the world's land (a world whose land key changes keeps showing its old map until the new land is built, then swaps), and the map built from the watched world's detail, rebuilt once per detail. It hands the close-up and the card's portrait the same paint, and the card its row of counts. Until the detail lands a world shows its Natural globe and the counts from its row. */
 export interface WorldViewsDeps {
   seed: number
   client: WorldWatchSource
@@ -30,6 +32,7 @@ export interface WorldViewsDeps {
 
 const VIEWS: readonly WorldView[] = ['countries', 'cities', 'natural']
 const FLASH_HZ = 4
+const LAND_BITS = 7
 const sameWorld = (a: WorldPlace | null, b: WorldPlace | null): boolean => a !== null && b !== null && a.sysId === b.sysId && a.slot === b.slot
 
 export class WorldViews implements WorldStripPort {
@@ -79,9 +82,9 @@ export class WorldViews implements WorldStripPort {
     }
     const land = this.lands.landOf(row, this.ticks)
     if (land === null) {
-      return null
+      return this.map !== null && sameWorld(this.mapPlace, target) && this.map.civ === row.civ ? this.map : null
     }
-    const key = `${row.civ}|${this.watch.detailStamp}|${land.seed}|${row.era}`
+    const key = `${row.civ}|${this.watch.detailStamp}|${land.seed}|${row.cls}|${row.bits & LAND_BITS}|${row.tempK}|${row.era}`
     if (key !== this.mapKey || this.map === null) {
       this.mapKey = key
       return buildWorldMap({ civ: row.civ, seed: land.seed, era: row.era, stage: row.stage, regions: detail.regions, countries: detail.countries, cities: detail.cities, wars: detail.wars }, land)
@@ -104,6 +107,11 @@ export class WorldViews implements WorldStripPort {
 
   lookBack(civ: number): void {
     this.d.lookBack?.(civ)
+  }
+
+  /* The land of a key (a past picture's own), at most one slice a frame; null until it is built. */
+  landOfKey(key: LandKey): Land | null {
+    return this.lands.landOfKey(key, this.ticks)
   }
 
   planetOf(row: WorldRow): HomePlanet | null {

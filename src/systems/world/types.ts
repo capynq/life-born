@@ -67,6 +67,8 @@ export interface Snapshot {
   stage: number
   ticks: number
   data: string
+  /* The land key text the picture was taken on (a game world's; a bare model run has none). */
+  land?: string
 }
 
 export interface Snapshots {
@@ -80,6 +82,8 @@ export interface WorldState {
   seed: number
   civ: number
   ice: number
+  /* The land key text the world stands on, set by the game (features/worlds) and kept by every land swap; a bare model run has none. */
+  landKey?: string
   /* The tick clock: the last tick's year, ticks run, ticks in this stage entry, the stage grid and the event grid (-1 when off). */
   year: number
   ticks: number

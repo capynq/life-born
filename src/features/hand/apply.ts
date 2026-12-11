@@ -7,6 +7,7 @@ import { climateLife } from '../life/impact'
 import { touchLife } from '../life/stamp'
 import { noteTraits } from '../planetSystems/events'
 import { catchUp } from '../planetSystems/bombard'
+import { noteLandMoved } from '../planetSystems/landMoved'
 import { keptHand } from '../planetSystems/shields'
 import type { HandRecord, SystemRecord } from '../planetSystems/types'
 import { HAND_ID, HAND_MISS, type HandCommand, type HandState } from './types'
@@ -105,6 +106,7 @@ export function applyHand(region: Region, command: HandCommand): void {
     const before = record.hand?.climate ?? 0
     setHand(record, { climate: effect.climate })
     climateLife(region, command.hostId, record, before)
+    noteLandMoved(region, command.hostId)
   }
   state.spent += verdict.cost
   state.last = [command.seq, 1, 0]

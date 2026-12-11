@@ -13,7 +13,8 @@ import type { PlanetSpec } from '../../systems/types'
 import { civStateOf } from '../civs/state'
 import { hostFacts } from '../life/facts'
 import { SYSTEM_COMPONENT, type SystemRecord } from '../planetSystems/types'
-import { addRecord, liveOf, owedMemo, recordOfCiv, setOwedMemo, worldsStateOf } from './state'
+import { addRecord, landKeyText, liveOf, owedMemo, recordOfCiv, setOwedMemo, worldsStateOf } from './state'
+import { isLandRow } from './landRow'
 import { countScript } from './stats'
 import type { LandKey, WorldRecord, WorldsState } from './types'
 import { rowTapOf } from './watch'
@@ -25,9 +26,15 @@ const STAR_FIELDS = ['stage', 'pattern', 'phase', 'patternEnd', 'stageYear'] as 
 /* A civ founded by minds on a world of its own: the only kind with a home world (a breakaway's capital is a colony world, design 2.5). */
 export const isHomeCiv = (civ: Civ): boolean => civ.parent < 0 && civ.slot >= 0 && civ.home >= 0
 
+/* The last civ row of a record (a queued land row is not one: it leaves every civ column as it was). */
 function lastRow(record: WorldRecord): number[] {
   const q = record.world.queue
-  return q.length > 0 ? q[q.length - 1] : record.world.row
+  for (let i = q.length - 1; i >= 0; i--) {
+    if (!isLandRow(q[i])) {
+      return q[i]
+    }
+  }
+  return record.world.row
 }
 
 function changed(prev: number[], civ: Civ): boolean {
@@ -40,7 +47,7 @@ function changed(prev: number[], civ: Civ): boolean {
   return false
 }
 
-function push(region: Region, state: WorldsState, record: WorldRecord, row: number[]): void {
+export function push(region: Region, state: WorldsState, record: WorldRecord, row: number[]): void {
   pushRow(record.world, row)
   if (row[COL.year] < owedMemo(state)) {
     setOwedMemo(state, row[COL.year])
@@ -88,7 +95,7 @@ export function planetOf(seed: number, sysId: number, slot: number): PlanetSpec 
   return planets.find((p) => p.index === slot) ?? planets[Math.min(slot, planets.length - 1)]
 }
 
-/* The land key at the founding key, from the state the region holds then (the host's light, the record's traits and climate word): it is captured once and kept, so every schedule and a resume build the same land. */
+/* The land key from the state the region holds (the host's light, the record's traits and climate word): captured at the founding, and read again by landWatch.ts, which queues a land row when its text changes, so every schedule and a resume build the same land. */
 export function landKeyOf(region: Region, w: CivWorld, civ: Civ): LandKey {
   const sysId = w.graph.sys[civ.home]
   const planet = planetOf(region.seed, sysId, civ.slot)
@@ -99,6 +106,12 @@ export function landKeyOf(region: Region, w: CivWorld, civ: Civ): LandKey {
   const light = facts?.light ?? habitabilityLight(index < 0 ? 1 : region.bodies.mass[index])
   const inputs = globeInputsOf(starSystemSeed(region.seed, sysId), planet, light, record?.traits ?? 0, record?.hand?.climate ?? 0)
   return { sysId, slot: civ.slot, seed: inputs.seed, cls: inputs.cls, wet: inputs.wet ? 1 : 0, bare: inputs.bare ? 1 : 0, tempK: inputs.tempK, under: civ.ice ? 1 : 0 }
+}
+
+/* The land key of a live world now, or null when its host star is not in the universe (a gone host has no light to read: the land stays as it is). */
+export function liveLandKey(region: Region, w: CivWorld, civ: Civ): LandKey | null {
+  const hostId = civStateOf(region).host[civ.home] ?? -1
+  return hostId < 0 || region.bodies.indexOf(hostId) < 0 ? null : landKeyOf(region, w, civ)
 }
 
 /* The globe inputs a land key stands for: the generated planet with the key's wet and bare state. */
@@ -112,6 +125,7 @@ export function inputsOfKey(worldSeed: number, key: LandKey): GlobeInputs {
 export function adopt(region: Region, state: WorldsState, w: CivWorld, civ: Civ, year: number): void {
   const key = landKeyOf(region, w, civ)
   const world = createWorldState(key.seed, civ.id, civ.ice === 1)
+  world.landKey = landKeyText(key)
   const record: WorldRecord = { civ: civ.id, key, decided: decidedOf(civ), ended: civ.stage === STAGE.ended ? year : -1, world }
   addRecord(state, record)
   push(region, state, record, rowOf(null, civ, 0, year))

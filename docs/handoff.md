@@ -40,10 +40,10 @@ The owner's global instructions make the main session an **orchestrator**: it re
 **The loop for one change**
 
 1. Orient, then call the advisor before committing to an approach.
-2. Brief one builder with: what to read, the owner's direction, a "step 0: prove the scope" demand, exact deliverables, the checks to run, and the report wanted. A builder works in its own copy and hands back a patch (`CLAUDE.md`, "Working as a subagent").
+2. Brief one builder with: what to read, the owner's direction, a "step 0: prove the scope" demand, exact deliverables, the checks to run, and the report wanted. A builder edits the repo in place and does not commit (owner, 2026-12-11; `CLAUDE.md`, "Working as a subagent").
 3. Look at its screenshots yourself. Send it back if the picture is wrong.
-4. Integrate on a clean copy of the index: apply with `git apply --3way --index`, run typecheck, the comment check, the size check and a scope grep, then the full `bun test` (about 20 minutes at `nice -n 19`) and `bun run build`. For any sim change also run the `LONG_GOLDEN=1` set and a speed gate.
-5. Port the staged diff to the repo, commit by explicit paths as `capynq` with the session's trailers, never with the owner's personal email.
+4. Integrate in the repo: run typecheck, the comment check, the size check and a scope grep, then the full `bun test` (about 20 minutes at `nice -n 19`) and `bun run build`. For any sim change also run the `LONG_GOLDEN=1` set and a speed gate.
+5. Commit by explicit paths as `capynq` with the session's trailers, never with the owner's personal email.
 6. Write a dated note on the task (what landed, what was measured, what is owed), run `bun run board`, commit `tasks/`.
 
 **Rules that have cost time when broken**
@@ -90,7 +90,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 5. Pins at the time of writing
 
-`RULES_VERSION` 14. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 1798124668 (43 entries), `LEGEND` hash 2887297581. Worker frame buffers 47. Every guide picture was shot from a seed 2 universe under rules 14, saved to a scratch file that is not in the repo; a re-shoot needs a new universe (`SEED`, `CIVS`) or a fresh save, and its pictures will show other worlds. Check these against the code before trusting them.
+`RULES_VERSION` 15. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 1798124668 (43 entries), `LEGEND` hash 2887297581. Worker frame buffers 47. Every guide picture was shot from a seed 2 universe under rules 14, saved to a scratch file that is not in the repo; a re-shoot needs a new universe (`SEED`, `CIVS`) or a fresh save, and its pictures will show other worlds. Check these against the code before trusting them.
 
 ## 6. What is open
 

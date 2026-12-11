@@ -25,15 +25,16 @@ export interface CloserScene {
   pix: Uint8Array
   /* Tops of the tall blocks drawn this frame (x, y, height), for sky bridges. */
   tops: number[]
-  /* Cold caches keyed by the city seed: the cut-away's backdrop (deep peoples) and a ruin's growth noise, made on first need. */
+  /* Cold caches keyed by the city seed: the cut-away's backdrop (deep peoples), a ruin's growth noise and a drowned town's flood noise, made on first need. */
   back: Uint8Array | null
   noise: Float32Array | null
+  flood: Float32Array | null
 }
 
 export function prepareCloser(city: CloserCity): CloserScene {
   const ground = buildGround(city.site, city.family)
   const plan = buildPlan(ground, city.seed, city.origin)
-  return { seed: city.seed, family: city.family, ground, plan, layers: makeLayers(plan.count), pix: new Uint8Array(VIEW_W * VIEW_H), tops: [], back: null, noise: null }
+  return { seed: city.seed, family: city.family, ground, plan, layers: makeLayers(plan.count), pix: new Uint8Array(VIEW_W * VIEW_H), tops: [], back: null, noise: null, flood: null }
 }
 
 /* Field reach beyond the built edge, by era: wide strips in the farming ages, little after the cities fill. */
@@ -51,8 +52,9 @@ function drawFields(s: CloserScene, city: CloserCity, era: number): void {
   if (reach <= 0 || layers.peak === 0) {
     return
   }
-  const dry = city.blight === 2 || city.cause === CAUSE.starved || city.cause === CAUSE.plague || city.cause === CAUSE.ended
-  const wild = city.cause === CAUSE.faded || city.cause === CAUSE.fall || city.cause === CAUSE.war
+  const cause = city.cause
+  const dry = city.blight === 2 || cause === CAUSE.starved || cause === CAUSE.plague || cause === CAUSE.ended || cause === CAUSE.dried
+  const wild = cause === CAUSE.faded || cause === CAUSE.fall || cause === CAUSE.war
   for (let i = 0; i < pix.length; i++) {
     const d = plan.dist[i]
     const g = ground.kind[i]

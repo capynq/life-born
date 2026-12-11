@@ -1,6 +1,7 @@
 import { defineFeature, type Feature } from '../../engine/feature'
 import type { Region } from '../../engine/region'
 import { setCivScript } from '../civs/state'
+import { watchLandMoves } from '../planetSystems/landMoved'
 import { worldsPass } from './run'
 import { worldScriptFor } from './script'
 import { worldsStateOf } from './state'
@@ -21,6 +22,7 @@ export const worldsFeature: Feature = defineFeature({
   systems: [worldsPass],
   init(region: Region): void {
     worldsStateOf(region)
+    watchLandMoves(region)
     setCivScript(region, worldScriptFor(region))
   },
 })

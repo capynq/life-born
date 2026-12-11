@@ -3,6 +3,7 @@ import { newCache } from '../../systems/world/cache'
 import type { LandBuild } from '../../systems/world/globeLand'
 import type { Land } from '../../systems/world/land'
 import type { WorldState } from '../../systems/world/types'
+import { isLandRow, keyOfRow } from './landRow'
 import { WORLDS_ID, type LandKey, type WorldRecord, type WorldsState } from './types'
 
 /* Derived per-state memos, never saved: the record of each civ, the land builds by key, the earliest year any world owes a tick (Infinity once none does; NaN when it must be recounted) and the stamp the frame tables follow. A restored state is a new object, so it gets fresh ones and every world a fresh cache. */
@@ -111,13 +112,22 @@ export function setOwedMemo(state: WorldsState, year: number): void {
   liveOf(state).owed = year
 }
 
-/* A finished world's land goes once no unfinished world shares its key. */
-export function releaseLand(state: WorldsState, record: WorldRecord): void {
-  const text = landKeyText(record.key)
+/* The land of `key` goes once no unfinished world stands on it or has a land row for it waiting. */
+export function releaseKey(state: WorldsState, key: LandKey): void {
+  const text = landKeyText(key)
   const live = liveOf(state)
-  if (live.builds.has(text) && !state.records.some((other) => !finished(other) && landKeyText(other.key) === text)) {
+  if (live.builds.has(text) && !state.records.some((other) => !finished(other) && (landKeyText(other.key) === text || queuesKey(other, text)))) {
     live.builds.delete(text)
   }
+}
+
+function queuesKey(record: WorldRecord, text: string): boolean {
+  return record.world.queue.some((row) => isLandRow(row) && landKeyText(keyOfRow(record.key, row)) === text)
+}
+
+/* A finished world's land goes once no unfinished world shares its key. */
+export function releaseLand(state: WorldsState, record: WorldRecord): void {
+  releaseKey(state, record.key)
 }
 
 /* What an ended world keeps once it has consumed its ended row (design 7, what survives the end): the owner, culture and city of each region, its countries, cities and ruins, wars, log and the last picture. The per-region population, harm and union columns and the earlier pictures go, so 64 ended worlds cost about half a live one each. It happens inside the world's own last advance, so every schedule reaches the same frozen state. */

@@ -35,6 +35,20 @@ export function keyText(key: LandKey): string {
   return `${key.seed}|${key.cls}|${key.wet}${key.bare}${key.under}|${key.tempK}`
 }
 
+/* The key a snapshot names (its `land` text, features/worlds landKeyText: system, slot, class, wet, bare, temperature, under), on the planet of this world seed; null for a text that is not one. */
+export function landKeyOfText(worldSeed: number, text: string | undefined): LandKey | null {
+  const part = text === undefined ? [] : text.split(':')
+  if (part.length !== 7) {
+    return null
+  }
+  const [sysId, slot, wet, bare, tempK, under] = [part[0], part[1], part[3], part[4], part[5], part[6]].map(Number)
+  if (![sysId, slot, wet, bare, tempK, under].every(Number.isFinite) || !(WORLD_CLASS_CODES as readonly string[]).includes(part[2])) {
+    return null
+  }
+  const planet = planetOf(worldSeed, sysId, slot)
+  return { sysId, slot, seed: planetSeed(starSystemSeed(worldSeed, sysId), planet.index), cls: part[2], wet, bare, tempK, under }
+}
+
 export class WorldLands {
   private readonly builds = new Map<string, LandBuild>()
   private sliced = -1
@@ -43,7 +57,11 @@ export class WorldLands {
 
   /* The land of a row's key: at most one slice a frame (`frame` is the caller's tick count); null until it is built. */
   landOf(row: WorldRowKey, frame: number): Land | null {
-    const key = landKeyOfRow(this.worldSeed, row)
+    return this.landOfKey(landKeyOfRow(this.worldSeed, row), frame)
+  }
+
+  /* The same for a key (a snapshot's own land). */
+  landOfKey(key: LandKey, frame: number): Land | null {
     const text = keyText(key)
     let build = this.builds.get(text)
     if (build === undefined) {

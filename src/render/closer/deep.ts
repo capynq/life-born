@@ -184,7 +184,8 @@ function deepMark(p: Pix, city: CloserCity, x: number, era: number, time: number
 
 function deepRuin(p: Pix, city: CloserCity): void {
   const green = Math.min(0.7, 0.1 + city.ruinAge / 5e6)
-  const grows = city.cause === CAUSE.faded || city.cause === CAUSE.fall || city.cause === CAUSE.starved
+  const cause = city.cause
+  const grows = cause === CAUSE.faded || cause === CAUSE.fall || cause === CAUSE.starved
   for (let i = 0; i < p.length; i++) {
     const x = i % VIEW_W
     const y = (i - x) / VIEW_W

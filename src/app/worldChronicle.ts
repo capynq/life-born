@@ -1,10 +1,10 @@
-import { WORLD_LOG_COLUMNS } from '../features/worlds/frame'
+import { WORLD_COUNTRY_COLUMNS, WORLD_COUNTRY_NAMES, WORLD_LOG_COLUMNS } from '../features/worlds/frame'
 import { STAGE } from '../systems/civ/config'
 import { LOG } from '../systems/world/config'
 import type { WorldEventIcon } from '../ui/worldIcons'
 
-/* A home world's chronicle on the watch strip (LB-124 W4b, design 6.2 and 7): the world's own log read as a few pictures. Each log kind is decoded by how the world writes it (systems/world: who is `a`, who is `b`, what `region` holds). A war and the peace that ends it are one picture; the leap (the stage row into the stars or home) and the end of the world's story get their own pictures; ordinary city foundings, towns taken and the other stage rows are left out (the stage blocks show those). The log holds no spaceport, wonder or impact rows, so those have no picture. */
-export type ChronicleKind = 'war' | 'greatWar' | 'civilWar' | 'peace' | 'union' | 'breakaway' | 'collapse' | 'fall' | 'conquest' | 'firstCity' | 'capital' | 'plague' | 'famine' | 'worldGov' | 'leap' | 'ended'
+/* A home world's chronicle on the watch strip (LB-124 W4b, design 6.2 and 7): the world's own log read as a few pictures. Each log kind is decoded by how the world writes it (systems/world: who is `a`, who is `b`, what `region` holds). A war and the peace that ends it are one picture; the leap (the stage row into the stars or home) and the end of the world's story get their own pictures; ordinary city foundings, towns taken and the other stage rows are left out (the stage blocks show those). The log holds no spaceport, wonder or impact rows, so those have no picture. A change of the land (LB-132) is a picture of its own, and so is a country that fell with its land. */
+export type ChronicleKind = 'war' | 'greatWar' | 'civilWar' | 'peace' | 'union' | 'breakaway' | 'collapse' | 'fall' | 'conquest' | 'firstCity' | 'capital' | 'plague' | 'famine' | 'worldGov' | 'leap' | 'ended' | 'land' | 'countryFell'
 
 export interface ChronicleItem {
   key: string
@@ -34,6 +34,8 @@ export const CHRONICLE_RANK: Readonly<Record<ChronicleKind, number>> = {
   union: 6,
   breakaway: 6,
   firstCity: 6,
+  land: 6,
+  countryFell: 6,
   plague: 5,
   famine: 5,
   greatWar: 5,
@@ -60,6 +62,8 @@ const ICON: Readonly<Record<ChronicleKind, WorldEventIcon>> = {
   worldGov: 'worldGov',
   leap: 'leap',
   ended: 'ended',
+  land: 'land',
+  countryFell: 'countryFell',
 }
 
 const WAR_WORD: Readonly<Record<string, string>> = { war: 'War', greatWar: 'Great war', civilWar: 'Civil war' }
@@ -75,8 +79,29 @@ function itemOf(kind: ChronicleKind, year: number, a: number, b: number, text: s
   return { key: `${year}:${kind}:${a}:${b}`, kind, icon: ICON[kind], year, rank: CHRONICLE_RANK[kind], text }
 }
 
-/* The log rows (year, kind, a, b, region) as chronicle items, oldest first. */
-export function chronicleOf(log: Float64Array, names: ChronicleNames): ChronicleItem[] {
+/* The land changed: `towns` lost and `regions` given up, either or neither (a change of class, wet or bare alone writes a row too). */
+function landText(towns: number, regions: number): string {
+  const lost = [towns > 0 ? `${plural(towns, 'town', 'towns')} lost` : '', regions > 0 ? `${plural(regions, 'region', 'regions')} given up` : ''].filter((part) => part !== '')
+  return lost.length === 0 ? 'The land changed' : `The land changed: ${lost.join(', ')}`
+}
+
+/* The countries the land took (LB-132): the model sets the cause countryFell on the country and writes no log row for it, so they are read from the country table (WORLD_COUNTRY_NAMES order). */
+function fallenOf(countries: Float64Array, names: ChronicleNames): ChronicleItem[] {
+  const id = WORLD_COUNTRY_NAMES.indexOf('id')
+  const ended = WORLD_COUNTRY_NAMES.indexOf('ended')
+  const cause = WORLD_COUNTRY_NAMES.indexOf('cause')
+  const out: ChronicleItem[] = []
+  for (let o = 0; o + WORLD_COUNTRY_COLUMNS <= countries.length; o += WORLD_COUNTRY_COLUMNS) {
+    if (countries[o + ended] >= 0 && countries[o + cause] === LOG.countryFell) {
+      const a = countries[o + id]
+      out.push(itemOf('countryFell', countries[o + ended], a, -1, `${names.country(a) || 'a country'} fell: its land could no longer be lived on`))
+    }
+  }
+  return out
+}
+
+/* The log rows (year, kind, a, b, region) as chronicle items, oldest first, and with the country table the countries that fell with their land among them. */
+export function chronicleOf(log: Float64Array, names: ChronicleNames, countries?: Float64Array): ChronicleItem[] {
   const out: ChronicleItem[] = []
   const open = new Map<number, number>()
   const pair = (a: number, b: number): number => Math.min(a, b) * 256 + Math.max(a, b)
@@ -158,9 +183,16 @@ export function chronicleOf(log: Float64Array, names: ChronicleNames): Chronicle
       case LOG.famine:
         out.push(itemOf('famine', year, -1, region, `Famine${near(names, region)}`))
         break
+      case LOG.landChanged:
+        out.push(itemOf('land', year, a, b, landText(a, b)))
+        break
     }
   }
-  return out
+  if (countries === undefined) {
+    return out
+  }
+  const fallen = fallenOf(countries, names)
+  return fallen.length === 0 ? out : [...out, ...fallen].sort((p, q) => p.year - q.year)
 }
 
 export interface PlacedItem {
@@ -209,7 +241,7 @@ export function moreText(more: readonly ChronicleItem[]): string {
   }
   const counts = new Map<string, number>()
   for (const m of more) {
-    const word = m.kind === 'greatWar' || m.kind === 'civilWar' ? 'war' : m.kind === 'firstCity' ? 'first city' : m.kind === 'worldGov' ? 'world government' : m.kind === 'capital' ? 'capital moved' : m.kind === 'ended' ? 'end' : m.kind
+    const word = m.kind === 'greatWar' || m.kind === 'civilWar' ? 'war' : m.kind === 'firstCity' ? 'first city' : m.kind === 'worldGov' ? 'world government' : m.kind === 'capital' ? 'capital moved' : m.kind === 'ended' ? 'end' : m.kind === 'land' ? 'land change' : m.kind === 'countryFell' ? 'country fell' : m.kind
     counts.set(word, (counts.get(word) ?? 0) + 1)
   }
   return ` (and ${[...counts].map(([word, n]) => (n === 1 ? `1 ${word}` : `${n} ${pluralWord(word)}`)).join(', ')} nearby)`
@@ -218,6 +250,9 @@ export function moreText(more: readonly ChronicleItem[]): string {
 function pluralWord(word: string): string {
   if (word === 'capital moved') {
     return 'capital moves'
+  }
+  if (word === 'country fell') {
+    return 'countries fell'
   }
   return word === 'first city' ? 'first cities' : `${word}s`
 }

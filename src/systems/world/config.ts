@@ -114,14 +114,14 @@ export const MODE = { surface: 0, shelf: 1, under: 2 } as const
 export const PURPOSE = { capital: 0, farming: 1, port: 2, mining: 3, holy: 4, fortress: 5, industry: 6, science: 7, spaceport: 8 } as const
 export const PURPOSE_COUNT = 9
 
-export const RUIN = { none: 0, faded: 1, war: 2, ended: 3, starved: 4, fall: 5, plague: 6 } as const
+export const RUIN = { none: 0, faded: 1, war: 2, ended: 3, starved: 4, fall: 5, plague: 6, drowned: 7, iced: 8, dried: 9 } as const
 
 /* A country's form: plain, a named union of near-equals, or the world government. */
 export const FORM = { plain: 0, union: 1, world: 2 } as const
 
 export const BLIGHT = { plague: 0, famine: 1 } as const
 
-export const SNAP = { era: 0, key: 1, fall: 2, end: 3 } as const
+export const SNAP = { era: 0, key: 1, fall: 2, end: 3, land: 4 } as const
 
 export const WAR_KIND = { border: 0, great: 1, civil: 2 } as const
 
@@ -152,6 +152,7 @@ export const LOG = {
   collapse: 23,
   rise: 24,
   uprising: 25,
+  landChanged: 26,
 } as const
 
 export const NONE = 255

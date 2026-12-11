@@ -15,6 +15,8 @@ export interface LandInput {
   mode: number
   hab: Uint8Array
   water: Uint8Array
+  /* Cells under ice or snow (an ice sheet, sea ice or frozen ground): not home, and not sea either. Absent in a hand-made mask, which has none. */
+  frozen?: Uint8Array
   shallow: Uint8Array
   rough: Uint8Array
   river: Uint8Array
@@ -81,6 +83,7 @@ export function landInputOf(surface: Surface, climate: Climate, under: boolean):
   const n = cols * rows
   const hab = new Uint8Array(n)
   const water = new Uint8Array(n)
+  const frozen = new Uint8Array(n)
   const shallow = new Uint8Array(n)
   const rough = new Uint8Array(n)
   const forest = new Uint8Array(n)
@@ -93,6 +96,7 @@ export function landInputOf(surface: Surface, climate: Climate, under: boolean):
     const b = climate.biome[i]
     water[i] = isWaterTerrain(t) ? 1 : 0
     shallow[i] = t === TERRAIN.shallowWater ? 1 : 0
+    frozen[i] = t === TERRAIN.snow || t === TERRAIN.ice || b === BIOME.iceSheet || b === BIOME.seaIce ? 1 : 0
     rough[i] = t === TERRAIN.mountain || t === TERRAIN.highland ? 1 : 0
     forest[i] = b === BIOME.temperateForest || b === BIOME.taiga || b === BIOME.rainforest ? 1 : 0
     const rain = climate.precip[i]
@@ -125,5 +129,5 @@ export function landInputOf(surface: Surface, climate: Climate, under: boolean):
       }
     }
   }
-  return { seed, cols, rows, mode, hab, water, shallow, rough, river, forest, temp: Float32Array.from(climate.temp), rain: Float32Array.from(climate.precip), fert, vein }
+  return { seed, cols, rows, mode, hab, water, frozen, shallow, rough, river, forest, temp: Float32Array.from(climate.temp), rain: Float32Array.from(climate.precip), fert, vein }
 }

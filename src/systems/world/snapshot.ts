@@ -233,6 +233,9 @@ export function packWorld(s: WorldState, land: Land, year: number): string {
 /* A snapshot taken inside a tick, at a moment the state defines (an era change, a keyframe, the Fall, the end), so every schedule takes the same ones. Era pictures keep the newest eraSnaps; keyframes thin to every other one and double their spacing when full. */
 export function takeSnapshot(s: WorldState, land: Land, kind: number, year: number): void {
   const snap: Snapshot = { year, kind, era: s.era, stage: s.stage, ticks: s.ticks, data: packWorld(s, land, year) }
+  if (s.landKey !== undefined) {
+    snap.land = s.landKey
+  }
   const book = s.snaps
   if (kind === SNAP.key) {
     book.keys.push(snap)

@@ -3,8 +3,9 @@ import type { Land } from '../systems/world/land'
 import { MARK, type PastWorld } from '../systems/world/snapshot'
 import { DEFAULT_TILT, TAU } from './globe'
 import type { WorldMap, WorldTown } from './worldMap'
+import { siteOf } from './worldSite'
 
-/* A home world as one of its snapshots holds it (LB-124 W4b, look back, design 7), as a map the Countries view paints: the owner of every region, fronts hatched and devastation scarred from the marks, and the towns and ruins of that year. Painted on the world's land as the page has it now, in today's colour of each country (the country table keeps the ended ones), with no war pairs (a snapshot keeps none) and no routes. A region it held that today's land cannot hold keeps all its cells, and its towns stand on its middle cell, so no country or capital of the past is lost. */
+/* A home world as one of its snapshots holds it (LB-124 W4b, look back, design 7), as a map the Countries view paints: the owner of every region, fronts hatched and devastation scarred from the marks, and the towns and ruins of that year. Painted on the land of the snapshot's own key (a world's land follows its planet, LB-132), or on the land as the page has it now when the snapshot names none, in today's colour of each country (the country table keeps the ended ones), with no war pairs (a snapshot keeps none) and no routes. A region it held that today's land cannot hold keeps all its cells, and its towns stand on its middle cell, so no country or capital of the past is lost. */
 const R = WORLD.regions
 const SCAR = 0.5
 let versions = 0
@@ -26,22 +27,8 @@ export function pastCounts(past: PastWorld): PastCounts {
   return { countries: owners.size, cities: past.towns.length - ruins, ruins }
 }
 
-/* A cell of region r to stand a town on: its site, else the middle one of its cells (-1 when it has none). */
-function siteOf(land: Land, r: number): number {
-  if (land.site[r] >= 0) {
-    return land.site[r]
-  }
-  const cells: number[] = []
-  for (let c = 0; c < land.cellRegion.length; c++) {
-    if (land.cellRegion[c] === r) {
-      cells.push(c)
-    }
-  }
-  return cells.length === 0 ? -1 : cells[cells.length >> 1]
-}
-
-export function pastWorldMap(past: PastWorld, now: WorldMap): WorldMap {
-  const land = now.land
+/* `land` is the land of the snapshot's own key when it has one (worldStrip, worldPastLand), else today's. */
+export function pastWorldMap(past: PastWorld, now: WorldMap, land: Land = now.land): WorldMap {
   const ownerCell = new Uint8Array(land.cellRegion.length).fill(NONE)
   for (let cell = 0; cell < ownerCell.length; cell++) {
     const r = land.cellRegion[cell]

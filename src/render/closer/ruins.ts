@@ -8,9 +8,10 @@ import { KIND, type Spec } from './grammar'
 import { STATUS, type Layers } from './layers'
 import { ROLE } from './palette'
 import { dither, dot, rect, vline, type Pix } from './sprites'
+import { driedBuilding, driedGround, drownedBuilding, icedBuilding, icedGround } from './ruinsLand'
 import { BLIGHT_NOW, CAUSE, VIEW_H, VIEW_W, type CloserCity } from './types'
 
-/* Ruins by cause (design 5.2): war leaves rubble and scorch; the Fall snaps the towers and lets the green in; a faded town sinks to low walls under trees; a plague town stands whole and dark, with graves at its edge; a town whose people left stands pristine and empty; famine empties the edge first; an impact buries it in grey ejecta; a drowned town stands in the water. A ruin ages: growth spreads over its ruin life (wood 50 kyr, stone 5 Myr, concrete 50 Myr, the late eras 500 Myr). */
+/* Ruins by cause (design 5.2): war leaves rubble and scorch; the Fall snaps the towers and lets the green in; a faded town sinks to low walls under trees; a plague town stands whole and dark, with graves at its edge; a town whose people left stands pristine and empty; famine empties the edge first; an impact buries it in grey ejecta; a drowned town stands in the water; an iced town lies under snow and frost; a dried one is half buried in sand on cracked ground. A ruin ages: growth spreads over its ruin life (wood 50 kyr, stone 5 Myr, concrete 50 Myr, the late eras 500 Myr). */
 const RUIN_LIFE = [5e4, 5e4, 5e6, 5e6, 5e7, 5e7, 5e8, 5e8]
 
 export function growthOf(city: CloserCity): number {
@@ -113,6 +114,22 @@ export function drawRuin(p: Pix, s: Spec, city: CloserCity, status: number, k: n
       drawBuilding(p, dark(s), city.family)
       dither(p, s.x, s.y - s.h, s.w, s.d, ROLE.ash, u < 0.3 ? 0.7 : 0.3)
       break
+    case CAUSE.iced:
+      drawBuilding(p, dark(s), city.family)
+      icedBuilding(p, s)
+      break
+    case CAUSE.dried:
+      if (s.era <= ERA.villages || u < 0.3) {
+        shell(p, s, 2)
+      } else {
+        drawBuilding(p, dark(s), city.family)
+      }
+      driedBuilding(p, s)
+      break
+    case CAUSE.drowned:
+      drawBuilding(p, dark(s), city.family)
+      drownedBuilding(p, s)
+      break
     case CAUSE.impact:
       if (u < 0.5) {
         rubble(p, s.x, s.y, s.w, s.d, s.seed, 1)
@@ -151,6 +168,15 @@ function growthNoise(seed: number): Float32Array {
   for (let i = 0; i < out.length; i++) {
     const x = i % VIEW_W
     out[i] = valueNoise(seed, x / 5, (i - x) / VIEW_W / 5)
+  }
+  return out
+}
+
+function floodNoise(seed: number): Float32Array {
+  const out = new Float32Array(VIEW_W * VIEW_H)
+  for (let i = 0; i < out.length; i++) {
+    const x = i % VIEW_W
+    out[i] = valueNoise(seed, x / 30, (i - x) / VIEW_W / 30)
   }
   return out
 }
@@ -202,14 +228,15 @@ export function ruinOverlay(s: CloserScene, city: CloserCity): void {
     return
   }
   const grow = growthOf(city)
-  if (city.cause === CAUSE.war || (city.cause === CAUSE.fall && city.eraNow >= ERA.industrial)) {
+  const cause = city.cause
+  if (cause === CAUSE.war || (cause === CAUSE.fall && city.eraNow >= ERA.industrial)) {
     for (let k = 0; k < lots; k += 2) {
       if (hash32(city.seed, k * 5) % 3 === 0) {
-        scorch(pix, plan.x[k] + 3, plan.y[k] + 2, city.cause === CAUSE.war ? 5 : 3, city.seed + k)
+        scorch(pix, plan.x[k] + 3, plan.y[k] + 2, cause === CAUSE.war ? 5 : 3, city.seed + k)
       }
     }
   }
-  const green = city.cause === CAUSE.faded ? grow + 0.25 : city.cause === CAUSE.fall ? grow + 0.1 : city.cause === CAUSE.war ? grow * 0.6 : city.cause === CAUSE.starved ? grow * 0.5 : 0
+  const green = cause === CAUSE.faded ? grow + 0.25 : cause === CAUSE.fall ? grow + 0.1 : cause === CAUSE.war ? grow * 0.6 : cause === CAUSE.starved ? grow * 0.5 : 0
   if (green > 0) {
     const noise = s.noise ?? growthNoise(city.seed)
     s.noise = noise
@@ -225,18 +252,27 @@ export function ruinOverlay(s: CloserScene, city: CloserCity): void {
       }
     }
   }
-  if (city.cause === CAUSE.plague) {
+  if (cause === CAUSE.plague) {
     graves(pix, plan, ground.kind, r, lots)
     for (let k = 1; k < lots; k += 7) {
       scorch(pix, plan.x[k] + 3, plan.y[k] + 4, 2, city.seed + k)
     }
   }
-  if (city.cause === CAUSE.ended || city.cause === CAUSE.plague) {
+  if (cause === CAUSE.ended || cause === CAUSE.plague) {
     for (let i = 0; i < pix.length; i++) {
       const v = pix[i]
       if ((v === ROLE.road || v === ROLE.path) && bayer(i % VIEW_W, (i / VIEW_W) | 0) < 0.5) {
         pix[i] = ROLE.dust
       }
+    }
+  }
+  if (cause === CAUSE.iced || cause === CAUSE.dried) {
+    const noise = s.noise ?? growthNoise(city.seed)
+    s.noise = noise
+    if (cause === CAUSE.iced) {
+      icedGround(s, noise)
+    } else {
+      driedGround(s, noise)
     }
   }
   if (city.cause === CAUSE.impact) {
@@ -255,11 +291,13 @@ export function ruinOverlay(s: CloserScene, city: CloserCity): void {
     }
   }
   if (city.cause === CAUSE.drowned) {
+    const flood = s.flood ?? floodNoise(city.seed + 7)
+    s.flood = flood
     for (let i = 0; i < pix.length; i++) {
       const x = i % VIEW_W
       const y = (i - x) / VIEW_W
       const v = pix[i]
-      if (v <= ROLE.path && valueNoise(city.seed + 7, x / 30, y / 30) < 0.75) {
+      if (v <= ROLE.path && flood[i] < 0.75) {
         pix[i] = bayer(x, y) < 0.25 ? ROLE.water2 : ROLE.shallow
       }
     }
