@@ -26,6 +26,25 @@ export function worldPaintKey(map: WorldMap, view: WorldView, flash: boolean): n
   return map.version * 8 + (view === 'countries' ? 1 : view === 'cities' ? 2 : 3) * 2 + (flash ? 1 : 0)
 }
 
+/* Where a land cell sits on the globe as shaded: about the point `half` of the sprite (its centre), with whether it faces the viewer and how much the star lights it. The marks and the city view (LB-133 step 5) read the same projection. */
+export function projectGlobeCell(s: Pick<Shading, 'R' | 'rotTurns' | 'lx' | 'ly' | 'lz'>, cols: number, rows: number, half: number, c: number, out: Projected): Projected {
+  const col = c % cols
+  const row = (c - col) / cols
+  const a = ((col + 0.5) / cols - s.rotTurns) * TAU - Math.PI
+  const lat = Math.PI / 2 - ((row + 0.5) / rows) * Math.PI
+  const cl = Math.cos(lat)
+  const u = cl * Math.cos(a)
+  const qz = cl * Math.sin(a)
+  const qy = Math.sin(lat)
+  const v = qy * VIEW_CT + qz * VIEW_ST
+  const z = -qy * VIEW_ST + qz * VIEW_CT
+  out.x = half + u * s.R - 0.5
+  out.y = half - v * s.R - 0.5
+  out.front = z > FRONT_Z
+  out.lit = u * s.lx + v * s.ly + z * s.lz
+  return out
+}
+
 export class WorldGlobeLayer {
   private readonly texels: WorldTexels = { cell: new Int32Array(0), owner: new Uint8Array(0), lit: new Float32Array(0), cells: null, owners: new Uint8Array(0) }
   private prepMs = 0
@@ -70,28 +89,9 @@ export class WorldGlobeLayer {
     const grid: MarkGrid = { stride, index: buf.index, cell, lit, owner, x0: 0, y0: 0, x1: size - 1, y1: size - 1, phX: s.phX, phY: s.phY, emissive: buf.emissive }
     paintWorld(grid, src.map, { view: src.view, borders: s.R >= BORDER_R, coast: s.R >= COAST_R, flash: src.flash, terrain: surface.terrain }, true)
     const half = size / 2
-    const R = s.R
-    const rot = s.rotTurns
-    const { lx, ly, lz } = s
-    const project = (c: number, out: Projected): Projected => {
-      const col = c % cols
-      const row = (c - col) / cols
-      const a = ((col + 0.5) / cols - rot) * TAU - Math.PI
-      const lat = Math.PI / 2 - ((row + 0.5) / rows) * Math.PI
-      const cl = Math.cos(lat)
-      const u = cl * Math.cos(a)
-      const qz = cl * Math.sin(a)
-      const qy = Math.sin(lat)
-      const v = qy * VIEW_CT + qz * VIEW_ST
-      const z = -qy * VIEW_ST + qz * VIEW_CT
-      out.x = half + u * R - 0.5
-      out.y = half - v * R - 0.5
-      out.front = z > FRONT_Z
-      out.lit = u * lx + v * ly + z * lz
-      return out
-    }
-    drawWorldMarks(grid, src.map, project, { view: src.view, radius: R })
+    const project = (c: number, out: Projected): Projected => projectGlobeCell(s, cols, rows, half, c, out)
+    drawWorldMarks(grid, src.map, project, { view: src.view, radius: s.R })
     buf.live = true
-    notePaintCost(WORLD_PAINT_COST.close, this.prepMs + performance.now() - t0, R)
+    notePaintCost(WORLD_PAINT_COST.close, this.prepMs + performance.now() - t0, s.R)
   }
 }

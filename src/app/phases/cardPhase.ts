@@ -309,6 +309,7 @@ export class CardPhase {
     }
     this.d.worldViews.sync(home, realTime)
     card.setHome(this.d.worldViews.cardFor(home), (cell) => this.d.worldViews.nameAt(home, cell))
+    card.setCity(this.d.closeUp.city?.card() ?? null)
     card.setHand(this.d.hand.cardOf(frame, index, handSlot, noting))
     card.setPlace(place, civ?.view ?? null, civ?.note, galaxyCiv ?? undefined)
     card.setSwarm(civ?.swarm ?? null)

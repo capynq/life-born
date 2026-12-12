@@ -39,3 +39,13 @@ export const SHUTTLE_MIN_PX = 5
 /* A launch's leg runs from its world to LEG_REACH x the system's outermost drawn orbit, at least LEG_MIN_PX. */
 export const LEG_REACH = 1.3
 export const LEG_MIN_PX = 40
+
+/* Real trips (the watched system's rows, sceneTrips.ts): a lane is drawn from its rows once one trip lasts PROMOTE_S wall seconds at the clock's pace, and goes back to the flow under DEMOTE_S (trafficHandover.ts). A lost trip ends in a small dim flash at its place for FLASH_S wall seconds: FLASH_INKS from its first pixel outward. A craft is hovered within TRIP_HOVER_PX framebuffer pixels of its head. */
+export const PROMOTE_S = 1.5
+export const DEMOTE_S = 1.2
+export const FLASH_S = 0.9
+export const FLASH_INKS: readonly number[] = [C.sand, C.ochre, C.darkRock]
+export const TRIP_HOVER_PX = 3
+/* A hovered trip's craft flies on under a still pointer: its words stay for TRIP_HOLD_S wall seconds while the pointer moves less than TRIP_HOLD_PX framebuffer pixels and the craft is still drawn. */
+export const TRIP_HOLD_S = 2.5
+export const TRIP_HOLD_PX = 2

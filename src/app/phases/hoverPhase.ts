@@ -12,6 +12,7 @@ import type { InfoCard } from '../../ui/infoCard'
 import type { SelectionView } from '../../ui/selection'
 import type { BodyTooltip } from '../../ui/tooltip'
 import { COMET_TIP } from '../../ui/cometText'
+import { tripHoverAt } from '../tripHover'
 import type { GalaxyWatch } from '../galaxies'
 import type { CameraControl } from '../cameraControl'
 import type { CloseUp } from '../closeUp'
@@ -117,8 +118,13 @@ export class HoverPhase {
     if (overSingularity) {
       this.showSingularityTip()
     } else if (pointer && !bangFx.tooltipQuiet(at)) {
-      const hit = markers.hitAt(view, frame, pointer.x, pointer.y, at, systemTime)
-      if (hit !== null && hit.kind === 'comet') {
+      const body = markers.hitAt(view, frame, pointer.x, pointer.y, at, systemTime)
+      const trip = tripHoverAt(pointer.x, pointer.y, realTime, lookup, body !== null)
+      const hit = trip === null ? body : null
+      if (trip !== null) {
+        c.hover = { x: camera.screenToWorldX(trip.mark.x + 0.5), y: camera.screenToWorldY(trip.mark.y + 0.5), r: COMET_HOVER_PX / camera.zoom, px: COMET_HOVER_PX }
+        tooltip.show(trip.text, pointer.x * ART_SCALE, pointer.y * ART_SCALE)
+      } else if (hit !== null && hit.kind === 'comet') {
         const item = lookup.comets(hit.key)
         if (item !== undefined) {
           c.hover = { x: view.x[hit.starIndex] + item.dx, y: view.y[hit.starIndex] + item.dy, r: COMET_HOVER_PX / camera.zoom, px: COMET_HOVER_PX }

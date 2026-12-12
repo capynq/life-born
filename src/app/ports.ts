@@ -139,6 +139,9 @@ export interface CrumbPort {
   selectPlanet(starId: number, planetIndex: number, name: string): void
   frame(body: CloseBody): void
   toStar(): void
+  /* The surface level's city (LB-133 step 5), and the step back from it to the globe. */
+  city?(): string | null
+  leaveCity?(): boolean
 }
 
 export interface GalaxyWatchPort {

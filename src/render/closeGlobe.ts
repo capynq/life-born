@@ -14,7 +14,8 @@ import { blit, ensureSprite, newSpriteBuffers, type SpriteBuffers } from './clos
 import { orbitPass, stationPass } from './closeGlobeOrbit'
 import { ringOuterE, ringPass } from './closeGlobeRing'
 import { sameKey, type FrameKey } from './closeGlobeKey'
-import { WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
+import { projectGlobeCell, WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
+import type { Projected } from './worldMarks'
 
 export { closeLightInto } from './closeGlobeShade'
 export { ringShadowed, RING_SHADOW } from './closeGlobeRing'
@@ -92,6 +93,8 @@ export class CloseGlobe {
   private paintSet: readonly PaintLayer[] = NO_PAINT
   private orbits: readonly OrbitSprite[] = NO_ORBITS
   private worldLayer: WorldGlobeLayer | null = null
+  private drawnX = 0
+  private drawnY = 0
 
   constructor(options: CloseGlobeOptions = {}) {
     this.useLut = options.lut !== false
@@ -160,6 +163,8 @@ export class CloseGlobe {
     const stations = climate?.orbits
     const ox = Math.round(cx)
     const oy = Math.round(cy)
+    this.drawnX = ox
+    this.drawnY = oy
     const glow = Math.min(1, Math.max(EMISSIVE_MIN, EMISSIVE_REF_R / R))
     if (hasOrbits) {
       orbitPass(fb, this.orbits, ox, oy, R, time, ORBIT_BACK, glow)
@@ -176,6 +181,22 @@ export class CloseGlobe {
       stationPass(fb, stations, ox, oy, R, time, ORBIT_FRONT)
     }
     return rendered
+  }
+
+  /* Where a land cell of the globe last drawn sits in framebuffer pixels, with its facing and light (the city view, LB-133 step 5); null before a draw or on another grid. */
+  cellOnScreen(cell: number, cols: number, rows: number, out: Projected): Projected | null {
+    if (this.key === null || this.sh.cols !== cols || this.sh.rows !== rows || !(this.sh.R >= 1)) {
+      return null
+    }
+    projectGlobeCell(this.sh, cols, rows, 0, cell, out)
+    out.x += this.drawnX
+    out.y += this.drawnY
+    return out
+  }
+
+  /* The rotation of the globe last shaded, in turns. */
+  get shownTurns(): number {
+    return this.sh.rotTurns
   }
 
   settle(slot: PortraitSurface, R: number, options: CloseDrawOptions = {}): void {

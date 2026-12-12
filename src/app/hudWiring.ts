@@ -20,6 +20,7 @@ export function crumbSourceOf(port: CrumbPort): CrumbSource {
     star: port.bodyTitle(starId),
     planet: planet === null ? null : port.planetName(),
     moon,
+    city: port.city?.() ?? null,
   }
 }
 
@@ -39,6 +40,9 @@ export function crumbAct(port: CrumbPort, level: CrumbLevel): void {
   }
   const starId = port.starId()
   if (starId === null) {
+    return
+  }
+  if (level === 'planet' && port.leaveCity?.() === true) {
     return
   }
   const stop = port.stop()

@@ -42,3 +42,13 @@ export const LEG_S = 1.2
 
 /* The Traffic row's arrival counts are read again when the world year crosses a step of this many years. */
 export const TRAFFIC_YEAR_STEP = 1000
+
+/* The trip clock (tripClock.ts): wall seconds of one step at most (a stall flies nothing), how fast it closes on a frame year that got ahead of it (a share a second), and a gap it jumps rather than closes (a load, a clock change: this many years plus TRIP_JUMP_S seconds of the pace). */
+export const TRIP_STEP_MAX_S = 0.25
+export const TRIP_CATCH_PER_S = 3
+export const TRIP_JUMP_YEARS = 2
+export const TRIP_JUMP_S = 2
+/* Above this many years a second no trip lasts long enough to draw from its row (the longest hops are a few years): the clock just follows the frame's year. */
+export const TRIP_FAST_RATE = 50
+/* The page keeps a trip it has drawn this many years of its own length after its row leaves the table, at most (a recall flying home, a loss's flash). */
+export const TRIP_KEEP_SHARE = 1

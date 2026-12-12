@@ -11,6 +11,8 @@ import { CivShapes } from './civShapes'
 import { SwarmIndex } from './civSwarms'
 import { hueOrFixed, SwarmScene } from './swarmScene'
 import { CraftScene } from './craftScene'
+import type { TripRows } from './tripBook'
+import { TripScene } from './tripScene'
 import { RULES } from './zoomLadder'
 
 export type { CivAnchor, CivSceneInput, WorldLabel } from './civMap'
@@ -38,6 +40,7 @@ export class CivLayer {
   readonly swarms = new SwarmIndex()
   private readonly swarmScene = new SwarmScene()
   private readonly craftScene = new CraftScene()
+  readonly trips = new TripScene()
   readonly map: CivMapBuilder
   readonly buildMs: number[] = []
   readonly drawMs: number[] = []
@@ -161,6 +164,11 @@ export class CivLayer {
     this.craftScene.worldLeft = left
   }
 
+  /* The watched system's trip table (TripWatch's store): its trips are drawn one for one at a slow clock. */
+  setTrips(rows: TripRows): void {
+    this.trips.attach(rows)
+  }
+
   /* One star's craft by its body id, for the card at any zoom. */
   craftAt(host: number): SystemCraft | undefined {
     this.craftScene.sync(this.book, this.swarms, this.hues, this.fx.phase)
@@ -184,6 +192,8 @@ export class CivLayer {
     out.craftAlpha = shown ? RULES.systemCraft.alpha(input) : 0
     out.craftYears = this.fx.clock.years
     out.craftPace = this.fx.clock.pace
+    this.trips.step(this.book.worldYear, input.still === true ? 0 : this.book.yearsPerSecond, input.at)
+    this.trips.into(out)
     if (!shown) {
       out.craft = this.craftScene.craft
       this.craftScene.legs.length = 0

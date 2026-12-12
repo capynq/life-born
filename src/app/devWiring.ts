@@ -31,6 +31,7 @@ import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 import type { CivLayer } from './civLayer'
 import type { WorldViews } from './worldViews'
+import { installCityHooks } from '../dev/cityHooks'
 
 export interface DevWiring {
   seed: number
@@ -172,6 +173,7 @@ export function wireDevHooks(w: DevWiring): void {
     },
   })
   installTripHooks(w.impacts.trips)
+  installCityHooks(() => closeUp.city?.readout() ?? null)
   const worldSource = { worlds: client.worlds, watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world), worldLookBack: (civ: number) => client.worldLookBack(civ) }
   installWorldHooks(worldSource, (hostId, slot) => {
     const frame = client.latest

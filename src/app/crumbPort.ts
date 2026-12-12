@@ -72,5 +72,7 @@ export function createCrumbPort(w: CrumbWorld): CrumbPort {
     toStar: () => {
       backToStar(selection, selector, cam)
     },
+    city: () => closeUp.city?.crumb() ?? null,
+    leaveCity: () => closeUp.city?.leave() === true,
   }
 }

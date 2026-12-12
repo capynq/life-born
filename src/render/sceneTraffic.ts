@@ -12,8 +12,11 @@ import { focusDimFor } from './sceneMath'
 import { homeSlotOf, ringHabitatInto, ringMarkHabitats, shellOrbitX, shellRadiusPx, skipped } from './sceneSwarms'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
 import { RING_MARK_PAD_PX } from './swarmShell.constants'
-import { BLINK_PX, BUILDER_DEPTH, BUILDER_GAP_PX, BUILDER_SPREAD, CONVOY_SHARE, CRAFT_INKS, CRAFT_MIN_ALPHA, HOP_BEND, LEG_MIN_PX, LEG_REACH, LEG_TAIL_PX, MIN_SPEED_PX, MOON_BEND, SHUTTLE_MIN_PX } from './sceneTraffic.constants'
+import { BUILDER_DEPTH, BUILDER_GAP_PX, BUILDER_SPREAD, CONVOY_SHARE, CRAFT_MIN_ALPHA, HOP_BEND, LEG_MIN_PX, LEG_REACH, LEG_TAIL_PX, MIN_SPEED_PX, MOON_BEND, SHUTTLE_MIN_PX } from './sceneTraffic.constants'
 import { lanePhase, phaseDrawn } from './trafficPhase'
+import { flowDrawn, handover, handoverDrawn, laneKey, type Handover } from './trafficHandover'
+import { clearTripMarks, drawTrips } from './sceneTrips'
+import { arc, craftAt, hide, path, put } from './trafficPath'
 import { LANE, lanesOf, type Lane } from './trafficLanes'
 import type { CivScene } from './territoryScene'
 import type { CraftLeg, SystemCraft } from './trafficTypes'
@@ -23,95 +26,7 @@ import type { CraftLeg, SystemCraft } from './trafficTypes'
 const UNIT = 1 / 4294967296
 const a: Point = { x: 0, y: 0 }
 const b: Point = { x: 0, y: 0 }
-const c: Point = { x: 0, y: 0 }
 const moonOrbits: number[] = []
-
-interface Path {
-  ax: number
-  ay: number
-  cx: number
-  cy: number
-  bx: number
-  by: number
-  len: number
-}
-
-const path: Path = { ax: 0, ay: 0, cx: 0, cy: 0, bx: 0, by: 0, len: 0 }
-
-/* A quadratic arc from A to B whose middle is pushed `bend` of its length to one side: away from the star at (sx, sy), or to the left of A to B when side is set. */
-function arc(ax: number, ay: number, bx: number, by: number, sx: number, sy: number, bend: number, side: boolean): void {
-  const dx = bx - ax
-  const dy = by - ay
-  const len = Math.hypot(dx, dy)
-  let nx = len > 0 ? -dy / len : 0
-  let ny = len > 0 ? dx / len : 0
-  const mx = (ax + bx) / 2
-  const my = (ay + by) / 2
-  if (!side && nx * (mx - sx) + ny * (my - sy) < 0) {
-    nx = -nx
-    ny = -ny
-  }
-  path.ax = ax
-  path.ay = ay
-  path.bx = bx
-  path.by = by
-  path.cx = mx + nx * bend * len
-  path.cy = my + ny * bend * len
-  path.len = len
-}
-
-function at(u: number, out: Point): Point {
-  const v = 1 - u
-  out.x = v * v * path.ax + 2 * v * u * path.cx + u * u * path.bx
-  out.y = v * v * path.ay + 2 * v * u * path.cy + u * u * path.by
-  return out
-}
-
-/* A disc no craft pixel is drawn inside (a shuttle rising from its world's face), radius 0 for none. */
-const hide = { x: 0, y: 0, r: 0 }
-
-function put(fb: Framebuffer, x: number, y: number, ink: number): number {
-  const px = Math.floor(x)
-  const py = Math.floor(y)
-  if (px < 0 || py < 0 || px >= fb.width || py >= fb.height || (hide.r > 0 && Math.hypot(px + 0.5 - hide.x, py + 0.5 - hide.y) < hide.r)) {
-    return 0
-  }
-  fb.set(px, py, ink)
-  return 1
-}
-
-/* One craft at u along the path, flying toward B (toward A when `back`): an open chevron (the head pixel and a wing either side of the unlit pixel behind it) and a tail from the pixel behind that, stepping down CRAFT_INKS. Not drawn within `endA` px of A or `endB` px of B, where it would sit on a body: there the body's edge blinks for the first and last BLINK_PX of the trip instead. */
-function craftAt(fb: Framebuffer, u: number, back: boolean, endA: number, endB: number): number {
-  const len = Math.max(1, path.len)
-  const fromA = u * len
-  const fromB = (1 - u) * len
-  if (fromA < endA || fromB < endB) {
-    const atA = fromA < endA
-    if ((atA ? endA - fromA : endB - fromB) <= BLINK_PX) {
-      at(atA ? endA / len : 1 - endB / len, c)
-      return put(fb, c.x, c.y, CRAFT_INKS[1])
-    }
-    return 0
-  }
-  let n = 0
-  const dir = back ? 1 : -1
-  for (let k = CRAFT_INKS.length - 1; k >= 2; k--) {
-    const t = u + (dir * k) / len
-    if (t > 0 && t < 1 && t * len >= endA && (1 - t) * len >= endB) {
-      at(t, c)
-      n += put(fb, c.x, c.y, CRAFT_INKS[k])
-    }
-  }
-  at(Math.min(1, Math.max(0, u + (dir * 1.5) / len)), c)
-  const bx = c.x
-  const by = c.y
-  at(u, c)
-  const m = Math.hypot(bx - c.x, by - c.y) || 1
-  const dx = (bx - c.x) / m
-  const dy = (by - c.y) / m
-  n += put(fb, c.x + dx - dy, c.y + dy + dx, CRAFT_INKS[1]) + put(fb, c.x + dx + dy, c.y + dy - dx, CRAFT_INKS[1])
-  return n + put(fb, c.x, c.y, CRAFT_INKS[0])
-}
 
 /* The planets the system view draws round this star now (the close-up's own planets and a pair's lost ones are left out). */
 function presentPlanets(state: SceneState, sys: ActiveSystem): PlanetSpec[] {
@@ -122,6 +37,14 @@ function presentPlanets(state: SceneState, sys: ActiveSystem): PlanetSpec[] {
 function speedOf(civ: CivScene, l: Lane, len: number): number {
   const real = civ.craftPace > 0 ? (len * ART_SCALE * civ.craftPace) / l.years : Infinity
   return Math.max(MIN_SPEED_PX, Math.min(l.speedPx, real)) / ART_SCALE
+}
+
+/* The flow lane's key in the handover, the same as its rows' (sceneTrips.ts). */
+function flowKey(sysId: number, l: Lane): number {
+  if (l.kind === LANE.hop && l.to !== null) {
+    return laneKey(sysId, l.kind, Math.min(l.from.index, l.to.index), Math.max(l.from.index, l.to.index))
+  }
+  return laneKey(sysId, l.kind, l.from.index, l.kind === LANE.moon ? l.moon : -1)
 }
 
 function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, planets: PlanetSpec[], civ: CivScene, zoom: number, t: number): number {
@@ -136,6 +59,7 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
     const key = l.kind * 64 + l.from.index * 8 + Math.max(0, l.moon) + (l.to?.index ?? 0) * 512
     hide.r = 0
     let phase = 0
+    let h: Handover | null = null
     for (let k = 0; k < l.count; k++) {
       let endB = 1
       let endA = fromPx + 1
@@ -173,12 +97,16 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
       const len = Math.max(1, path.len)
       if (k === 0) {
         phase = lanePhase(sys.sysId * 8192 + key, civ.swarmSpin, speedOf(civ, l, len) / len, hash32(sys.sysId * 97 + key, 0) * UNIT * 2)
+        h = handover(flowKey(sys.sysId, l), l.years, civ.tripPace, civ.tripLive && civ.tripSys === sys.sysId, civ.tripYear, phase)
       }
       if (l.kind === LANE.builders && k * BUILDER_GAP_PX > CONVOY_SHARE * len) {
         break
       }
       const lag = l.kind === LANE.builders ? (k * BUILDER_GAP_PX) / len : (2 * k) / l.count + (0.3 * hash32(sys.sysId * 97 + key, k + 1) * UNIT) / l.count
       const trip = phase - lag
+      if (h !== null && !flowDrawn(h, trip, lag)) {
+        continue
+      }
       const u = trip - Math.floor(trip)
       const back = l.both && (Math.floor(trip) & 1) === 1
       n += craftAt(fb, back ? 1 - u : u, back, endA, endB)
@@ -225,26 +153,32 @@ function drawLeg(fb: Framebuffer, sys: ActiveSystem, leg: CraftLeg, planets: Pla
 /* Every in-system craft of the roster's systems; after the planets and the home rings, so craft fly in front of the worlds. */
 export function drawSystemTraffic(fb: Framebuffer, roster: SystemRoster, camera: Camera, state: SceneState, alpha: number): number {
   const civ = state.civ
-  if (civ === undefined || (civ.craft.size === 0 && civ.craftLegs.length === 0) || alpha <= 0) {
+  clearTripMarks()
+  if (civ === undefined || (civ.craft.size === 0 && civ.craftLegs.length === 0 && civ.trips.length === 0) || alpha <= 0) {
     return 0
   }
   const t = state.systemTime ?? 0
   let n = 0
   phaseDrawn()
+  handoverDrawn()
   for (let k = 0; k < roster.count; k++) {
     const sys = roster.slots[k]
     const craft = civ.craft.get(sys.id)
+    const trips = sys.sysId === civ.tripSys && civ.trips.length > 0
     let legs = false
     for (const leg of civ.craftLegs) {
       legs ||= leg.host === sys.id
     }
-    if ((craft === undefined && !legs) || alpha * focusDimFor(sys.id, state.focusStarId) < CRAFT_MIN_ALPHA) {
+    if ((craft === undefined && !legs && !trips) || alpha * focusDimFor(sys.id, state.focusStarId) < CRAFT_MIN_ALPHA) {
       continue
     }
     const planets = presentPlanets(state, sys)
     if (craft !== undefined) {
       n += drawLanes(fb, sys, craft, planets, civ, camera.zoom, t)
       hide.r = 0
+    }
+    if (trips) {
+      n += drawTrips(fb, sys, craft, planets, civ, camera.zoom, t)
     }
     for (const leg of civ.craftLegs) {
       if (leg.host === sys.id) {

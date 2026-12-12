@@ -1,5 +1,5 @@
-import { AU_PER_X } from '../systems/constants'
 import type { PlanetSpec } from '../systems'
+import { hohmannYears } from '../systems/hohmann'
 import { BUILDER_SPEED_PX, HOP_SPEED_PX, MAX_HOP_LANES, MAX_MOON_LANES, MAX_SHUTTLES, MOON_HOP_YEARS, MOON_SPEED_PX, NEAR_WORLDS, SHUTTLE_SPEED_PX, SHUTTLE_YEARS } from './sceneTraffic.constants'
 import type { SystemCraft } from './trafficTypes'
 
@@ -21,12 +21,6 @@ export interface Lane {
   speedPx: number
   /* Craft go both ways (alternate craft head back). */
   both: boolean
-}
-
-/* The time of a Hohmann transfer between two circular orbits round a star of `massSun` suns, in years: half the period of the ellipse that touches both. */
-export function hohmannYears(xa: number, xb: number, massSun: number): number {
-  const a = ((xa + xb) / 2) * AU_PER_X
-  return (0.5 * Math.pow(a, 1.5)) / Math.sqrt(Math.max(0.05, massSun))
 }
 
 function lane(kind: number, from: PlanetSpec, to: PlanetSpec | null, moon: number, count: number, years: number, speedPx: number, both: boolean): Lane {

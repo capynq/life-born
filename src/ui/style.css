@@ -4918,3 +4918,23 @@
 #ui.reduce-motion .share-rest {
   transition: none;
 }
+
+/* The surface level's card row (LB-133 step 5): the city shown, its name and one quiet line of facts. */
+.card-city {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card-city[hidden] {
+  display: none;
+}
+
+.card-city-name {
+  color: var(--ink-strong);
+}
+
+.card-city-facts {
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}

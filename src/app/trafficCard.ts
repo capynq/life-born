@@ -4,7 +4,8 @@ import { STAGE } from '../systems/civ/config'
 import { LANE, lanesOf } from '../render/trafficLanes'
 import type { SystemCraft } from '../render/trafficTypes'
 import { formatYearsShort } from '../ui/timeScale'
-import { TRAFFIC_DARK, TRAFFIC_TIP, trafficBuilders, trafficHops, trafficLaunches, trafficShuttles } from '../ui/trafficText'
+import { TRAFFIC_DARK, TRAFFIC_TIP, trafficBuilders, trafficHops, trafficLaunches, trafficShuttles, tripFlyingLine } from '../ui/trafficText'
+import { TRIP_KIND } from '../worker/sysTripsTables'
 import type { TrafficItem, TrafficView } from '../ui/trafficRow'
 import type { CivInfo } from './civBook'
 import { patternBusy } from './systemTraffic'
@@ -19,6 +20,8 @@ export interface TrafficFacts {
   sysId: number
   ships: Float64Array
   year: number
+  /* The watched system's real trips in flight now by TRIP_KIND (TripScene.flying), null when the page holds none for this system: the hop count is then the hops in flight (a shuttle's half-day trips are a sample in the table, so its count stays the lanes'). */
+  flying?: number[] | null
 }
 
 function launchLines(f: TrafficFacts, items: TrafficItem[]): string[] {
@@ -57,13 +60,17 @@ export function trafficCardOf(f: TrafficFacts): TrafficView | null {
       worlds += l.kind === LANE.hop ? 1 : 0
       shuttles += l.kind === LANE.shuttle ? c.habitats : 0
     }
+    const real = c.left ? null : (f.flying ?? null)
     if (moons + worlds > 0) {
       lines.push(trafficHops(moons, worlds))
-      items.push({ glyph: 'hop', count: String(moons + worlds) })
+      items.push({ glyph: 'hop', count: String(real === null ? moons + worlds : real[TRIP_KIND.hop]) })
     }
     if (shuttles > 0) {
       lines.push(trafficShuttles(shuttles))
       items.push({ glyph: 'shuttle', count: String(shuttles) })
+    }
+    if (real !== null && real[TRIP_KIND.hop] + real[TRIP_KIND.shuttle] + real[TRIP_KIND.builder] > 0) {
+      lines.push(tripFlyingLine(real[TRIP_KIND.hop], real[TRIP_KIND.shuttle], real[TRIP_KIND.builder]))
     }
     if (c.builders > 0) {
       const percent = Math.round(Math.min(1, c.swarm) * 100)

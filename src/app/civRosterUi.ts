@@ -267,7 +267,7 @@ export class CivPresence {
   }
 
   /* Every tick in DrawPhase.labels: the banners (each tick, they follow the map) and the rail (every RAIL_EVERY_MS). */
-  labels(frame: FrameData | null, at: number, system: number, far: number, galaxyBoxes: readonly Box[], width: number, height: number): void {
+  labels(frame: FrameData | null, at: number, system: number, far: number, galaxyBoxes: readonly Box[], width: number, height: number, surface = 0): void {
     const begin = performance.now()
     this.frame = frame
     const book = this.d.layer.book
@@ -279,11 +279,11 @@ export class CivPresence {
       this.boxAt = at + BOX_EVERY_MS / 1000
       this.uiBoxes = this.panelBoxes()
     }
-    const bands = { far, system }
+    const bands = { far, system, surface }
     const farView = RULES.farView.shown(bands)
     const items = RULES.worldLabels.shown(bands) ? this.worldItems(this.d.layer.worlds) : this.bannerItems(this.d.layer.anchors, at, farView)
     const avoid = this.uiBoxes.length === 0 ? galaxyBoxes : [...galaxyBoxes, ...this.uiBoxes]
-    this.banners.render(book.civs.size + book.epitaphs.size === 0 ? [] : placeBanners(items, avoid, width, height, farView ? MAX_FAR : MAX_NEAR))
+    this.banners.render(book.civs.size + book.epitaphs.size === 0 || !RULES.civLabels.shown(bands) ? [] : placeBanners(items, avoid, width, height, farView ? MAX_FAR : MAX_NEAR))
     this.d.layer.noteDom(performance.now() - begin)
   }
 

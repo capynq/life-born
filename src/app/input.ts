@@ -179,6 +179,9 @@ export class Input {
         return
       }
     }
+    if (this.d.closeUp.city?.click(ax, ay) === true) {
+      return
+    }
     const hit = markers.pickDrawn(ax, ay, touch)
     if (frame && intake.drawn !== null && hit === null) {
       const galaxy = this.d.borders.galaxyAt(this.d.camera, ax, ay)

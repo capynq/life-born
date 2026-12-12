@@ -74,6 +74,7 @@ import { TourWorlds } from './app/tourWorlds'
 import { FeedFocus } from './app/feedFocus'
 import { CloseUp } from './app/closeUp'
 import { worldViewsFor } from './app/worldViews'
+import { citySurfaceFor } from './app/cityWiring'
 import { ImpactWiring } from './app/impactWiring'
 import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
@@ -270,6 +271,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined, lifeTold: (sysId, planet, nowMs) => lifeWatch.toldRecently(sysId, planet, nowMs), hasLife: (hostId, planet) => lifeBook.rungOf(hostId, planet) >= 1 })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })
   const impacts = new ImpactWiring({ client, lookup, selector, speed, pace, watching: () => civPage.watchActive, busy: () => galaxyTour.tour.autopilot || opening.busy })
+  civs.setTrips(impacts.trips.store)
   const markers = new Markers({ seed: params.seed, camera, lookup, intake, selectGas: () => flags.selectGas, shownClose: () => closeUp.shown, comets: () => impacts.look.set })
   restoreParts(plan, { onboarding, galaxyWatch, milestones, toastPolicy, rogueCauses })
 
@@ -319,7 +321,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     selection,
     selector,
     lookup,
-    clouds: () => settingsUi.clouds, world: worldViews.closeWorld,
+    clouds: () => settingsUi.clouds, world: worldViews.closeWorld, city: citySurfaceFor(params.seed, client, worldViews, lookup, camera, canvas),
     flight: cam,
     artW: () => cam.size.artW(),
     artH: () => cam.size.artH(),

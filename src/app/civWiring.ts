@@ -293,11 +293,13 @@ export class CivPage {
   }
 
   /* The galaxy card's civ line for a galaxy's member ids, or null. */
-  /* The Traffic row (LB-133 step 6) over the star's present worlds, or null when nothing flies there: on the star card, and on the planet card of the people's seat world. Rebuilt only when the place, the civ tables, the swarms, the star's craft, the ship rows or the world year's TRAFFIC_YEAR_STEP change. */
+  /* The Traffic row (LB-133 step 6) over the star's present worlds, or null when nothing flies there: on the star card, and on the planet card of the people's seat world. Rebuilt only when the place, the civ tables, the swarms, the star's craft, the ship rows, the world year's TRAFFIC_YEAR_STEP or the watched system's real trips in flight change. */
   trafficFor(frame: FrameData, index: number, planets: readonly PlanetSpec[], planet: number | null = null): TrafficView | null {
     const host = frame.id[index]
     const book = this.layer.book
-    const key = `${host}|${planet}|${planets.length}|${book.rev}|${this.layer.swarms.rev}|${this.layer.craftKey(host)}|${book.ships.length}|${Math.floor(book.worldYear / TRAFFIC_YEAR_STEP)}`
+    const sysId = frame.sysId[index] >= 0 ? frame.sysId[index] : host
+    const flying = this.layer.trips.flying(sysId)
+    const key = `${host}|${planet}|${planets.length}|${book.rev}|${this.layer.swarms.rev}|${this.layer.craftKey(host)}|${book.ships.length}|${Math.floor(book.worldYear / TRAFFIC_YEAR_STEP)}|${flying?.join('.') ?? ''}`
     if (key === this.trafficKey) {
       return this.trafficView
     }
@@ -308,8 +310,7 @@ export class CivPage {
         seated = info
       }
     }
-    const sysId = frame.sysId[index] >= 0 ? frame.sysId[index] : host
-    this.trafficView = planet !== null && seated?.seatSlot !== planet ? null : trafficCardOf({ craft: this.layer.craftAt(host), seated, planets, sysId, ships: book.ships, year: book.worldYear })
+    this.trafficView = planet !== null && seated?.seatSlot !== planet ? null : trafficCardOf({ craft: this.layer.craftAt(host), seated, planets, sysId, ships: book.ships, year: book.worldYear, flying })
     return this.trafficView
   }
 

@@ -173,6 +173,8 @@ export class DrawPhase {
       this.d.civs.noteDrawn(scene.civMs)
     }
     closeUp.noteShown(closeScene)
+    closeUp.city?.draw(c.at)
+    closeUp.city?.warm()
     if (import.meta.env.DEV) {
       this.drawSamples.push(performance.now() - drawBegin)
       if (this.drawSamples.length > DRAW_SAMPLE_LIMIT) {
@@ -198,7 +200,7 @@ export class DrawPhase {
     for (const l of scene.systemLabels) {
       boxes.push({ x: l.x * ART_SCALE - 2, y: l.y * ART_SCALE - 2, w: l.text.length * SYSTEM_LABEL_CHAR_PX + 4, h: SYSTEM_LABEL_H_PX })
     }
-    this.d.civPage.presence.labels(frame, c.realTime, bands.system, bands.far, boxes, camera.viewW * ART_SCALE, camera.viewH * ART_SCALE)
+    this.d.civPage.presence.labels(frame, c.realTime, bands.system, bands.far, boxes, camera.viewW * ART_SCALE, camera.viewH * ART_SCALE, this.d.closeUp.city?.depth ?? 0)
     toasts.push(planetToasts.observe(scene.systemVisibility, client.latest?.time ?? 0))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))

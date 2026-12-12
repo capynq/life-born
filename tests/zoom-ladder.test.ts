@@ -48,7 +48,7 @@ describe('the zoom ladder', () => {
     expect(MAX_REACH_PX).toBe(22)
   })
 
-  test('levels run from the universe to the globe; surface has no layer yet', () => {
+  test('levels run from the universe to the globe; the surface only from a city’s depth', () => {
     expect(LEVELS).toEqual(['universe', 'galaxy', 'system', 'globe', 'surface'])
     expect(levelOf({ far: 1, system: 0 }, 0.01)).toBe('universe')
     expect(levelOf({ far: 0.3, system: 0 }, 0.1)).toBe('galaxy')

@@ -2,6 +2,7 @@ import { ART_SCALE } from '../config'
 import { systemViewAlpha } from '../render/camera'
 import { CLOSE_FADE_FROM } from '../render/closeup'
 import { starLodAlpha } from '../render/sceneMath'
+import { isSurface } from './citySurfaceRules'
 import {
   CROWN_SYSTEM_DIM,
   FAR_VIEW_ABOVE,
@@ -32,6 +33,8 @@ export interface Bands {
   far: number
   /* Near 1 at system view. */
   system: number
+  /* The surface level's depth past the globe's closest stop (CitySurface): 0 on the globe, 1 when a city fills the view. */
+  surface?: number
 }
 
 export interface LayerRule {
@@ -44,8 +47,11 @@ export function zoomBands(zoom: number, farZoom: number): Bands {
   return { far: 1 - starLodAlpha(zoom, farZoom), system: systemViewAlpha(zoom * ART_SCALE) }
 }
 
-/* The level a zoom reads at; surface has no layer yet, so it is never returned. */
+/* The level a zoom reads at: a city's depth past the globe reads as the surface. */
 export function levelOf(b: Bands, zoom: number): Level {
+  if (isSurface(b.surface ?? 0)) {
+    return 'surface'
+  }
   if (zoom >= CLOSE_FADE_FROM) {
     return 'globe'
   }
@@ -73,6 +79,7 @@ export const RULES = {
   crowns: { shown: always, alpha: (b) => 1 - b.system * CROWN_SYSTEM_DIM },
   systemMarks: { shown: (b) => b.system >= SYSTEM_MARKS_FROM, alpha: (b) => Math.min(1, (b.system - SYSTEM_MARKS_FROM) / (1 - SYSTEM_MARKS_FROM) + SYSTEM_MARKS_LIFT) },
   worldLabels: { shown: (b) => b.system >= SYSTEM_LABELS_FROM, alpha: full },
+  civLabels: { shown: (b) => !isSurface(b.surface ?? 0), alpha: full },
   farView: { shown: (b) => b.far > FAR_VIEW_ABOVE, alpha: full },
   systemCraft: { shown: (b) => b.system >= SYSTEM_CRAFT_FROM, alpha: (b) => Math.min(1, (b.system - SYSTEM_CRAFT_FROM) / (SYSTEM_CRAFT_FULL - SYSTEM_CRAFT_FROM)) },
   swarmHalos: { shown: (b) => b.system < SWARM_HALOS_UNTIL_SYSTEM, alpha: (b) => 1 - b.system / SWARM_HALOS_UNTIL_SYSTEM },

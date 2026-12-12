@@ -5,7 +5,8 @@ import { Camera, SYSTEM_FADE_TO_PX } from '../src/render/camera'
 import { SceneRenderer } from '../src/render/scene'
 import { drawSystemTraffic } from '../src/render/sceneTraffic'
 import { emptyScene, type CivScene } from '../src/render/territoryScene'
-import { hohmannYears, LANE, lanesOf } from '../src/render/trafficLanes'
+import { LANE, lanesOf } from '../src/render/trafficLanes'
+import { hohmannYears } from '../src/systems/hohmann'
 import { lanePhase } from '../src/render/trafficPhase'
 import { MIN_SPEED_PX } from '../src/render/sceneTraffic.constants'
 import type { CraftLeg, SystemCraft } from '../src/render/trafficTypes'
@@ -106,7 +107,7 @@ describe('a lane\'s place is carried from draw to draw', () => {
     expect(lanePhase(key, 10.4, 2, 0)).toBeCloseTo(0.75, 9)
     expect(lanePhase(key, 30, 0.5, 0)).toBeCloseTo(0.75, 9)
     expect(lanePhase(key, 3, 0.5, 0)).toBeCloseTo(0.75, 9)
-    expect(lanePhase(key, 3.4, 4, 0)).toBeCloseTo(0.35, 9)
+    expect(lanePhase(key, 3.4, 4, 0)).toBeCloseTo(2.35, 9)
   })
 })
 

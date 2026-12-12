@@ -1,6 +1,6 @@
 import { element } from './dom'
 
-export type CrumbLevel = 'universe' | 'galaxy' | 'star' | 'planet' | 'moon'
+export type CrumbLevel = 'universe' | 'galaxy' | 'star' | 'planet' | 'moon' | 'city'
 
 export interface Crumb {
   level: CrumbLevel
@@ -12,6 +12,8 @@ export interface CrumbSource {
   star: string | null
   planet: string | null
   moon: string | null
+  /* The city the surface level shows (LB-133 step 5). */
+  city?: string | null
 }
 
 export const UNIVERSE_LABEL = 'Universe'
@@ -45,6 +47,9 @@ export function breadcrumbParts(source: CrumbSource): Crumb[] {
   }
   if (source.moon !== null) {
     parts.push({ level: 'moon', label: source.moon })
+  }
+  if (source.city !== undefined && source.city !== null) {
+    parts.push({ level: 'city', label: source.city })
   }
   return parts
 }

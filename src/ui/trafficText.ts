@@ -17,3 +17,38 @@ export function trafficLaunches(probe: boolean, n: number, inbound: boolean, fir
   const what = probe ? plural(n, 'probe', 'probes') : plural(n, 'colony ship', 'colony ships')
   return `${what} ${inbound ? 'inbound' : 'outbound'} · ${n === 1 ? 'arrives' : 'first arrives'} in ${first}`
 }
+
+/* A real trip's hover (LB-133 sysTrips): what its row says, in true terms. */
+export const TRIP_KIND_WORDS: readonly string[] = ['Hop', 'Shuttle', 'Builder', 'Ship']
+export const TRIP_MOON_HOP = 'Moon hop'
+export const TRIP_CARGO_WORDS: readonly string[] = ['people', 'ore', 'collectors', 'a probe']
+export const TRIP_SWARM = 'the swarm'
+export const TRIP_EDGE = 'deep space'
+export const TRIP_ARRIVED = 'arrived'
+export const TRIP_RECALLED = 'recalled, flying home'
+export const TRIP_LOST = 'lost'
+export const tripHabitat = (n: number): string => `habitat ${n}`
+export const tripArrives = (when: string): string => `arrives in ${when}`
+
+const DAYS_PER_YEAR = 365.25
+
+/* A trip's time left in the plainest unit: hours under a day, days under two months, months under two years, else years. */
+export function tripSpan(years: number): string {
+  const days = years * DAYS_PER_YEAR
+  if (days < 1) {
+    return plural(Math.max(1, Math.round(days * 24)), 'hour', 'hours')
+  }
+  if (days < 60) {
+    return plural(Math.round(days), 'day', 'days')
+  }
+  if (years < 2) {
+    return plural(Math.round(years * 12), 'month', 'months')
+  }
+  return `${(Math.round(years * 10) / 10).toLocaleString('en-US')} years`
+}
+
+export function tripLine(kind: string, from: string, to: string, cargo: string, state: string): string {
+  return `${kind} · ${from} to ${to} · ${cargo} · ${state}`
+}
+
+export const tripFlyingLine = (hops: number, shuttles: number, builders: number): string => `In flight now, each a real trip: ${[hops > 0 ? plural(hops, 'hop', 'hops') : '', shuttles > 0 ? plural(shuttles, 'shuttle', 'shuttles') : '', builders > 0 ? plural(builders, 'builder', 'builders') : ''].filter((p) => p !== '').join(', ')}`

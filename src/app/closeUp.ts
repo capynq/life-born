@@ -18,6 +18,7 @@ import { SelfClose } from './closeSelf'
 import { CloseScenes, type CloseScenesDeps } from './closeScenes'
 import { reachedSystemStop } from './systemStop'
 import { CloseWheel } from './closeWheel'
+import type { CitySurface } from './citySurface'
 
 /* What the close-up asks of the camera: start a flight, drop the current one, hold an unselected body in view, or take the dive and back-out steps of the path. */
 export interface FlightLink {
@@ -48,6 +49,8 @@ export interface CloseUpDeps {
   centres: () => readonly { cx: number; cy: number }[]
   blocked: () => void
   now: () => number
+  /* The surface level past the globe (LB-133 step 5): CloseUp hands it the wheel, Esc and a click first. */
+  city?: CitySurface
 }
 
 /* Seamless zoom past Z0: the body the wheel grows (the selected one, locked and followed, or an unselected one held under the pointer), the frame Enter flies to, the step Esc takes back to the system view, the close glide and the turn of the view. It owns the held body, the glide goal, the turn and the scene last drawn. */
@@ -76,6 +79,16 @@ export class CloseUp {
     this.targets = new CloseTargets({ client: deps.client, camera: deps.camera, selector: deps.selector, lookup: deps.lookup, self: this.self, artW: deps.artW, artH: deps.artH })
     this.scenes = new CloseScenes({ seed: deps.seed, client: deps.client, camera: deps.camera, lookup: deps.lookup, self: this.self, clouds: deps.clouds, world: deps.world })
     this.wheel = new CloseWheel({ camera: deps.camera, intake: deps.intake, lookup: deps.lookup, selection: deps.selection, selector: deps.selector, targets: this.targets, self: this.self, flight: deps.flight, blocked: deps.blocked, close: this })
+    deps.city?.bind(this)
+  }
+
+  get city(): CitySurface | null {
+    return this.d.city ?? null
+  }
+
+  /* The surface level holds the view still on the globe while a city is shown. */
+  holdTurn(rad: number): void {
+    this.turned += rad
   }
 
   /* The body grown past Z0: the held one, else the locked selection. */
@@ -212,6 +225,9 @@ export class CloseUp {
   }
 
   turnBy(dx: number): void {
+    if (this.d.city?.active === true) {
+      return
+    }
     this.turned = turnedViewLon(this.turned, dx, this.targets.radius())
   }
 
@@ -312,6 +328,9 @@ export class CloseUp {
 
   /* Esc and Backspace from past Z0: back to the system view of the body's star, or for a body with no system, back to where the view was before. */
   leave(): void {
+    if (this.d.city?.leave() === true) {
+      return
+    }
     this.travel = null
     const b = this.subject()
     if (b === null) {
@@ -398,6 +417,9 @@ export class CloseUp {
 
   /* The wheel past Z0 and below it: see CloseWheel. */
   zoomBy(ax: number, ay: number, factor: number, pointed: CloseBody | null): void {
+    if (this.d.city?.wheel(ax, ay, factor) === true) {
+      return
+    }
     this.wheel.zoomBy(ax, ay, factor, pointed)
   }
 
@@ -430,6 +452,9 @@ export class CloseUp {
 
   /* Backspace: from past Z0 the same step back as Esc, else the old back-out to the view before the last dive. */
   backOutStep(): void {
+    if (this.d.city?.leave() === true) {
+      return
+    }
     if (this.stop() === 'close' && this.subject() !== null && !this.atSystemStop()) {
       this.leave()
       return

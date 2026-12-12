@@ -24,6 +24,7 @@ import type { HomeWorldCard } from './worldBar'
 import { WorldPortraitTip, type NameAtCell } from './worldPortraitTip'
 import { SwarmRow, type SwarmCardView } from './swarmRow'
 import { TrafficRow, type TrafficView } from './trafficRow'
+import { CityRow, type CityCardView } from './cityRow'
 
 export { PORTRAIT_TIP, RELEASE_TIP, RENAME_TIP } from './infoCardDom'
 
@@ -84,6 +85,7 @@ export class InfoCard {
   private readonly homeTip: WorldPortraitTip
   private readonly swarm: SwarmRow
   private readonly traffic: TrafficRow
+  private readonly city: CityRow
 
   constructor(parent: HTMLElement, handlers: InfoCardHandlers, tips: TipLayer) {
     this.parent = parent
@@ -105,6 +107,8 @@ export class InfoCard {
     this.dom.civ.before(this.swarm.root)
     this.traffic = new TrafficRow(tips)
     this.swarm.root.after(this.traffic.root)
+    this.city = new CityRow(tips)
+    this.dom.subtitle.after(this.city.root)
   }
 
   setCloseUp(view: CloseCardView): void {
@@ -188,6 +192,11 @@ export class InfoCard {
   /* The Traffic row of a star or a people's seat world (LB-133 step 6): a glyph and count per kind of craft, or none. */
   setTraffic(view: TrafficView | null): void {
     this.traffic.show(this.mode === 'star' || this.mode === 'planet' ? view : null)
+  }
+
+  /* The city the surface level shows (LB-133 step 5), on a home world's card, or none. */
+  setCity(view: CityCardView | null): void {
+    this.city.show(this.mode === 'planet' ? view : null)
   }
 
   /* The galaxy card's share bar (who holds it), or none. */

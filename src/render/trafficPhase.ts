@@ -1,6 +1,6 @@
 import { MAX_STEP_S } from './sceneTraffic.constants'
 
-/* Each traffic lane's place along its trips, carried from draw to draw (LB-133 step 6): a craft's screen speed is fixed while its lane's length moves with the zoom and the orbits, so its place cannot be a function of the clock alone without jumping. A lane's phase moves by the flow seconds since its last draw times its trips a second; it stands while the flow clock stands, and a backwards or long jump of the clock (a load, a stall) moves nothing. Phase counts trips, kept below 2 so the trip's parity (out or back) survives. */
+/* Each traffic lane's place along its trips, carried from draw to draw (LB-133 step 6): a craft's screen speed is fixed while its lane's length moves with the zoom and the orbits, so its place cannot be a function of the clock alone without jumping. A lane's phase moves by the flow seconds since its last draw times its trips a second; it stands while the flow clock stands, and a backwards or long jump of the clock (a load, a stall) moves nothing. Phase counts trips since the lane was first drawn (never wrapped), so a trip's parity (out or back) and its number survive: the handover to real trips (trafficHandover.ts) compares trip numbers. */
 
 interface Slot {
   phase: number
@@ -23,7 +23,6 @@ export function lanePhase(key: number, flow: number, rate: number, start: number
   const d = flow - s.flow
   if (d > 0 && d <= MAX_STEP_S && rate > 0) {
     s.phase += d * rate
-    s.phase -= 2 * Math.floor(s.phase / 2)
   }
   s.flow = flow
   s.seen = draws
