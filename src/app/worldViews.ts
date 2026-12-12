@@ -20,6 +20,9 @@ import { ruinsOfRow, ruinsShownIn } from './worldRuins'
 import type { WorldLookup } from './worldLookup'
 import type { HomePlanet, WorldStripPort } from './worldStrip'
 import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } from './worldWatch'
+import { WorldWarBook } from './worldWarBook'
+import { FACE_ASK_TICKS } from './worldStrip.constants'
+import { hasWarMarks, NO_WAR, pairFront, type WarLook, type WarMark } from '../render/worldWar'
 
 /* The home world's views on the page (LB-124 W4): which view the player picked (Countries opens first on a world with a living civilisation), the page's copy of the world's land (a world whose land key changes keeps showing its old map until the new land is built, then swaps), and the map built from the watched world's detail, rebuilt once per detail. It hands the close-up and the card's portrait the same paint, and the card its row of counts. Until the detail lands a world shows its Natural globe and the counts from its row. */
 export interface WorldViewsDeps {
@@ -58,6 +61,10 @@ export class WorldViews implements WorldStripPort {
   private source: WorldPaintSource | null = null
   private largest: { version: number; list: HomeWorldCard['largest'] } = { version: -1, list: [] }
   private readonly asks: LookBackQueue
+  private readonly wars = new WorldWarBook()
+  private warLook: WarLook = NO_WAR
+  /* A region of the watched world the player asked to see (the strip's war mark): the close-up turns to it once. */
+  private faceAsk: { place: WorldPlace; region: number; seq: number; tick: number } | null = null
 
   constructor(private readonly d: WorldViewsDeps) {
     this.watch = new WorldWatch(d.client)
@@ -85,7 +92,29 @@ export class WorldViews implements WorldStripPort {
     }
     this.map = target === null ? null : this.mapFor(target)
     this.mapPlace = this.map === null ? null : target
+    if (this.map !== null) {
+      this.wars.feed(this.map, realTime * 1000)
+    }
+    this.warLook = this.map === null ? NO_WAR : this.wars.lookAt(realTime * 1000)
     this.source = null
+  }
+
+  /* The watched world's war marks now (LB-133). */
+  get war(): WarLook {
+    return this.warLook
+  }
+
+  /* The strip's war mark: turn the watched world's globe to a region. */
+  face(region: number): void {
+    const place = this.mapPlace
+    if (place !== null && region >= 0) {
+      this.faceAsk = { place, region, seq: (this.faceAsk?.seq ?? 0) + 1, tick: this.ticks }
+    }
+  }
+
+  /* The ask, for a few ticks after it was made: a globe not in the close-up then is not turned later. */
+  get faceGoal(): { place: WorldPlace; region: number; seq: number } | null {
+    return this.faceAsk !== null && this.ticks - this.faceAsk.tick <= FACE_ASK_TICKS ? this.faceAsk : null
   }
 
   private mapFor(target: WorldPlace): WorldMap | null {
@@ -147,21 +176,22 @@ export class WorldViews implements WorldStripPort {
     this.source = null
   }
 
-  /* The paint for a world, when it is the one with a map and its view is not Natural. */
-  paintFor(place: WorldPlace | null): WorldPaintSource | undefined {
+  /* The paint for a world, when it is the one with a map and its view is not Natural (with `quiet`, a Natural view that has a war's marks too). */
+  paintFor(place: WorldPlace | null, quiet = false): WorldPaintSource | undefined {
     const map = this.map
-    if (map === null || this.view === 'natural' || !sameWorld(place, this.mapPlace)) {
+    const war = this.warLook
+    if (map === null || !sameWorld(place, this.mapPlace) || (this.view === 'natural' && !(quiet && hasWarMarks(war)))) {
       return undefined
     }
     const flash = map.warList.length > 0 && this.flash
-    const key = worldPaintKey(map, this.view, flash)
+    const key = worldPaintKey(map, this.view, flash) * 1048576 + war.key
     if (this.source === null || this.source.key !== key) {
-      this.source = { map, view: this.view, flash, key }
+      this.source = { map, view: this.view, flash, key, war, owners: this.wars.ownersOf(map, war) }
     }
     return this.source
   }
 
-  readonly closeWorld = (starId: number, slot: number): WorldPaintSource | undefined => (this.map === null ? undefined : this.paintFor(this.d.placeOf(starId, slot)))
+  readonly closeWorld = (starId: number, slot: number): WorldPaintSource | undefined => (this.map === null ? undefined : this.paintFor(this.d.placeOf(starId, slot), true))
 
   /* The card's row for a home world: the view picker, the counts and a war's two colours; null for any other world. */
   cardFor(place: WorldPlace | null): HomeWorldCard | null {
@@ -212,10 +242,12 @@ export class WorldViews implements WorldStripPort {
     return country
   }
 
-  /* Dev: what the views hold now. */
-  readout(): { target: WorldPlace | null; view: WorldView; map: { civ: number; version: number; countries: number; towns: number; wars: number; mode: number } | null; cost: typeof WORLD_PAINT_COST } {
+  /* Dev: what the views hold now, with the war marks and the regions on a live war's front (LB-133). */
+  readout(): { target: WorldPlace | null; view: WorldView; map: { civ: number; version: number; countries: number; towns: number; wars: number; mode: number } | null; cost: typeof WORLD_PAINT_COST; war: { marks: Omit<WarMark, 'cell'>[]; sweeps: number; flashes: number; fronts: number[] } } {
     const m = this.map
-    return { target: this.watch.watched, view: this.view, map: m === null ? null : { civ: m.civ, version: m.version, countries: m.alive, towns: m.living, wars: m.warList.length, mode: m.land.mode }, cost: WORLD_PAINT_COST }
+    const war = this.warLook
+    const fronts = m === null ? [] : [...new Set(m.warList.flatMap((w) => pairFront(m, w.a, w.b)))]
+    return { target: this.watch.watched, view: this.view, map: m === null ? null : { civ: m.civ, version: m.version, countries: m.alive, towns: m.living, wars: m.warList.length, mode: m.land.mode }, cost: WORLD_PAINT_COST, war: { marks: war.marks.map(({ cell: _cell, ...rest }) => rest), sweeps: war.sweeps.length, flashes: war.flashes.length, fronts } }
   }
 }
 

@@ -5,6 +5,7 @@ import type { WorldPaintSource } from './worldGlobe'
 import { drawWorldMarks, type MarkGrid, type Projected } from './worldMarks'
 import { COAST_R, paintWorld } from './worldPaint'
 import { notePaintCost, WORLD_PAINT_COST } from './worldInk'
+import { drawWarMarks, paintWarRegions } from './worldWarPaint'
 
 /* A home world's view on a small globe drawn by drawGlobe (LB-124 W4): the card's portrait. The same paint and marks as the close-up, on drawGlobe's own pixel to cell mapping, and the reverse of it for the hover (which cell is under the pointer). */
 const BORDER_R = 12
@@ -55,7 +56,10 @@ export class WorldPortraitLayer {
       }
     }
     const grid: MarkGrid = { stride: W, index: fb.pixels, cell, lit, owner: this.owner, x0, y0, x1, y1, phX: 0, phY: 0, emissive: fb.emissive }
-    paintWorld(grid, src.map, { view: src.view, borders: R >= BORDER_R, coast: R >= COAST_R, flash: src.flash, terrain: surface.terrain })
+    paintWorld(grid, src.map, { view: src.view, borders: R >= BORDER_R, coast: R >= COAST_R, flash: src.flash, terrain: surface.terrain, owners: src.owners })
+    if (src.war !== undefined) {
+      paintWarRegions(grid, src.map, src.war, src.view, R)
+    }
     const cols = surface.cols
     const rows = surface.rows
     const project = (c: number, out: Projected): Projected => {
@@ -76,6 +80,9 @@ export class WorldPortraitLayer {
       return out
     }
     drawWorldMarks(grid, src.map, project, { view: src.view, radius: R })
+    if (src.war !== undefined) {
+      drawWarMarks(grid, src.war, project, src.view, R)
+    }
     notePaintCost(WORLD_PAINT_COST.portrait, performance.now() - t0, R)
   }
 }

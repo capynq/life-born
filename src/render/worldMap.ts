@@ -43,6 +43,9 @@ export interface WorldMap {
   /* Per country id: its colour slot. */
   colour: Uint8Array
   devast: Float32Array
+  /* Per region: its owner (NONE for none) and the civ year it was last taken in a war (-1 for never). */
+  owner: Uint8Array
+  takenAt: Float64Array
   front: Uint8Array
   /* Pairs at war, as a * 256 + b both ways. */
   wars: Set<number>
@@ -115,8 +118,10 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
     }
   }
   const devast = new Float32Array(R)
+  const takenAt = new Float64Array(R)
   for (let r = 0; r < R; r++) {
     devast[r] = input.regions[r * WORLD_REGION_COLUMNS + 3] ?? 0
+    takenAt[r] = input.regions[r * WORLD_REGION_COLUMNS + 5] ?? -1
   }
   const front = new Uint8Array(R)
   frontRegions(s, land, front)
@@ -150,6 +155,8 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
     ownerCell,
     colour,
     devast,
+    owner: s.owner,
+    takenAt,
     front,
     wars: warSet,
     towns,

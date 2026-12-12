@@ -64,6 +64,8 @@ export function pastWorldMap(past: PastWorld, now: WorldMap, land: Land = now.la
     ownerCell,
     colour: now.colour,
     devast,
+    owner: Uint8Array.from(past.owner),
+    takenAt: new Float64Array(R).fill(-1),
     front,
     wars: new Set(),
     towns,

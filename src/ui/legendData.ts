@@ -1,6 +1,7 @@
 import { SMBH } from '../config'
 import { C, PALETTE_HEX } from '../render/palette'
 import { CIV_INK_HEX, edgeInk, ENDED_HEX, fillInk, HUE_ORDER, MAP_INK, routeInk, tintInk } from '../render/civInk'
+import { COUNTRY_HEX } from '../render/worldInk'
 
 interface LegendEntry {
   swatch: string
@@ -174,6 +175,12 @@ export const LEGEND: readonly LegendEntry[] = [
     round: true,
     name: 'Home ring',
     note: 'a thin line round a people\'s home world in its hue, growing once they reach the stars, with up to twelve habitats on it as dots',
+  },
+  {
+    swatch: `repeating-linear-gradient(135deg, ${COUNTRY_HEX[0]} 0 3px, ${COUNTRY_HEX[6]} 3px 6px)`,
+    ring: COUNTRY_HEX[1],
+    name: 'War on a home world',
+    note: 'close up on a home world: the fighting border flashes red and a cross marks where a war is fought · a region it took is striped in both colours, and fills with its new owner\'s colour from the border it was taken across',
   },
   { swatch: 'transparent', ring: ENDED_HEX, dim: true, name: 'Ended civilisation', note: 'a broken grey outline where a civilisation ended, fading over a few seconds' },
   { swatch: PALETTE_HEX[C.slate], dim: true, dashed: true, name: 'Distant sky', note: 'decorative background, not an object' },

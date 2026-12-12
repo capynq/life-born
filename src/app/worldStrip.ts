@@ -25,6 +25,9 @@ import { earlierOf, pastNow, EARLIER_MAX } from './worldEarlier'
 import { lookViewOf } from './worldLookView'
 import { bandText, sinceText } from './worldTimeText'
 import type { WorldDetail, WorldSnapshots } from '../worker/worldTables'
+import { countryHex } from '../render/worldInk'
+import type { WarLook } from '../render/worldWar'
+import { LIVE_WAR_COPY, LIVE_WAR_KEY } from './worldStrip.constants'
 import type { WorldPlace, WorldRow, WorldWatch } from './worldWatch'
 
 export { bandText, sinceText }
@@ -49,6 +52,9 @@ export interface WorldStripPort {
   planetOf(row: WorldRow): HomePlanet | null
   /* The land of a key, built a slice a frame; null until it is built (a snapshot's own land). */
   landOfKey(key: LandKey): Land | null
+  /* The watched world's war marks, and a turn of its globe to a region (LB-133). */
+  readonly war?: WarLook
+  face?(region: number): void
 }
 
 export interface WorldStripDeps {
@@ -137,6 +143,7 @@ export class WorldStrip {
   /* A look whose land is still being built: asked for again each frame, with the anchor it opens at. */
   private landWait: { index: number; anchor: HTMLElement | null; until: number } | null = null
   private past: { snap: Snapshot; source: WorldPaintSource; planet: HomePlanet; face: PastFacing } | null = null
+  private warRegion = -1
 
   constructor(private readonly d: WorldStripDeps) {
     this.panel = new LookBackPanel(d.parent, d.strip, d.tips, {
@@ -198,6 +205,22 @@ export class WorldStrip {
     const placed = thinChronicle(this.items.list, leftOf, width, ROOM_PX * scale)
     this.placed = new Map(placed.map((p) => [p.item.key, p.item]))
     view.lane = placed.map((p): LaneIcon => ({ key: p.item.key, icon: worldEventUrl(p.item.icon), tip: `${p.item.text} · ${this.when(p.item.year)}${moreText(p.more)}`, left: p.left, rank: p.item.rank }))
+    const war = this.liveWar(home.map, view.now)
+    if (war !== null) {
+      view.lane.push(war)
+    }
+  }
+
+  /* The newest war being fought on the world now, as the lane's live mark at the strip's now. */
+  private liveWar(map: WorldMap, now: number): LaneIcon | null {
+    const marks = (this.d.port.war?.marks ?? []).filter((m) => m.alpha >= 1)
+    const newest = marks.find((m) => m.rank === 0) ?? marks[0]
+    this.warRegion = newest?.region ?? -1
+    if (newest === undefined) {
+      return null
+    }
+    const pair: [string, string] = [countryHex(map.colour[newest.a & 255]), countryHex(map.colour[newest.b & 255])]
+    return { key: LIVE_WAR_KEY, icon: '', tip: LIVE_WAR_COPY.tip(countryNameOf(map, newest.a), countryNameOf(map, newest.b), marks.length - 1), left: now, rank: 0, pair }
   }
 
   /* When, in their own history: years after the first farms on their world. */
@@ -253,6 +276,10 @@ export class WorldStrip {
 
   /* A lane picture's click: the picture nearest its year. */
   openYear(key: string, anchor: HTMLElement): void {
+    if (key === LIVE_WAR_KEY) {
+      this.d.port.face?.(this.warRegion)
+      return
+    }
     const item = this.placed.get(key)
     if (item === undefined) {
       return

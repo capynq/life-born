@@ -35,6 +35,8 @@ export interface PaintOptions {
   flash: boolean
   /* The terrain the picture drew, per land cell (null when its grid is not the land's): where it is water the sea is drawn plain, and an owned cell there is tinted. */
   terrain: Uint8Array | null
+  /* The owners per cell to show instead of the map's (a taken region sweeping in, LB-133). */
+  owners?: Uint8Array
 }
 
 const NIGHT_EDGE = -0.06
@@ -189,7 +191,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   const cellRegion = map.land.cellRegion
   const kind = drawnCells(map, terrain)
   if (!owned) {
-    const owners = shownOwners(map)
+    const owners = o.owners ?? shownOwners(map)
     for (let y = grid.y0; y <= grid.y1; y++) {
       for (let x = grid.x0; x <= grid.x1; x++) {
         const k = y * stride + x

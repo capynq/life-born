@@ -4179,6 +4179,53 @@
 .watch-world-icon:focus-visible {
   outline: var(--line-rule) solid var(--ink-strong);
 }
+
+.watch-world-war {
+  position: absolute;
+  top: 0;
+  left: round(down, calc(var(--at, 0) * 100% + var(--unit) * 5), var(--dp));
+  display: block;
+  box-sizing: border-box;
+  width: calc(var(--unit) * 9);
+  height: calc(var(--unit) * 9);
+  padding: var(--unit);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.watch-world-war[hidden] {
+  display: none;
+}
+
+.watch-world-war-pair {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, var(--war-a) 0 50%, var(--war-b) 50% 100%);
+  box-shadow: 0 0 0 var(--unit) #0a0c14;
+  animation: watch-war-beat 1.2s steps(2, jump-none) infinite;
+}
+
+.watch-world-war:hover,
+.watch-world-war:focus-visible {
+  outline: var(--line-rule) solid var(--ink-strong);
+}
+
+@keyframes watch-war-beat {
+  from {
+    box-shadow: 0 0 0 var(--unit) #0a0c14;
+  }
+  to {
+    box-shadow: 0 0 0 var(--unit) #f03428;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .watch-world-war-pair {
+    animation: none;
+  }
+}
 .watch-seg.is-look {
   cursor: pointer;
 }
@@ -4927,6 +4974,24 @@
 }
 
 .card-city[hidden] {
+  display: none;
+}
+
+.card-city-head {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--unit) * 3);
+  min-width: 0;
+}
+
+.card-city-flag {
+  flex: none;
+  width: calc(var(--unit) * 4);
+  height: calc(var(--unit) * 4);
+  box-shadow: 0 0 0 var(--unit) #0a0c14;
+}
+
+.card-city-flag[hidden] {
   display: none;
 }
 

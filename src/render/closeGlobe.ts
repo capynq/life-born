@@ -15,6 +15,7 @@ import { orbitPass, stationPass } from './closeGlobeOrbit'
 import { ringOuterE, ringPass } from './closeGlobeRing'
 import { sameKey, type FrameKey } from './closeGlobeKey'
 import { projectGlobeCell, WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
+import { hasWarMarks } from './worldWar'
 import type { Projected } from './worldMarks'
 
 export { closeLightInto } from './closeGlobeShade'
@@ -51,7 +52,7 @@ export interface CloseDrawOptions {
   clouds?: boolean
   companion?: CompanionLight | null
   ambient?: number
-  /* A home world's Countries or Cities view (LB-124 W4); absent, or the Natural view, paints nothing. */
+  /* A home world's Countries or Cities view (LB-124 W4); absent, or the Natural view, paints nothing but a war's quiet marks (LB-133). */
   world?: WorldPaintSource
 }
 
@@ -126,7 +127,7 @@ export class CloseGlobe {
     const compAmt = companion === null ? 0 : Math.round(saturate(Math.max(0, companion.strength)) * COMPANION_QUANT)
     const compAngle = compAmt === 0 || companion === null ? 0 : Math.round((Math.atan2(companion.y, companion.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const cloud = climate === undefined || !clouds ? -1 : Math.floor((time / day) * CLOUD_BUCKETS_PER_DAY)
-    const world = options.world !== undefined && options.world.view !== 'natural' && WorldGlobeLayer.fits(surface, options.world.map) ? options.world : undefined
+    const world = options.world !== undefined && (options.world.view !== 'natural' || hasWarMarks(options.world.war)) && WorldGlobeLayer.fits(surface, options.world.map) ? options.world : undefined
     const key: FrameKey = {
       surface,
       climate,

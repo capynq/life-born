@@ -152,7 +152,7 @@ export class WorldBar {
     if (card.wars > 0) {
       this.sides[0].style.background = card.war?.[0] ?? 'transparent'
       this.sides[1].style.background = card.war?.[1] ?? 'transparent'
-      retip(this.tips, this.war, card.wars === 1 ? 'A war is being fought: its front is drawn in red' : `${card.wars} wars are being fought: their fronts are drawn in red`)
+      retip(this.tips, this.war, card.wars === 1 ? 'A war is being fought: its front is drawn in red, and a cross marks where it is fought' : `${card.wars} wars are being fought: their fronts are drawn in red, and a cross marks where each is fought`)
     }
   }
 

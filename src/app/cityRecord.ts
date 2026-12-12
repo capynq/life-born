@@ -1,6 +1,7 @@
 import { closerCityOf, familyOf, type WorldLook } from '../render/closer/fromWorld'
 import { CAUSE_NAMES, type CloserCity } from '../render/closer/types'
-import { countryNameOf, type WorldMap } from '../render/worldMap'
+import { countryNameOf, countryOf, type WorldMap } from '../render/worldMap'
+import { countryHex } from '../render/worldInk'
 import { NO_CITY } from '../systems/world/config'
 import { cityName } from '../systems/world/names'
 import { cityById } from '../systems/world/state'
@@ -75,5 +76,6 @@ function cardOf(map: WorldMap, s: WorldState, city: City, cause: number, year: n
   const capital = s.countries.some((c) => c.ended < 0 && c.capital === city.id)
   const country = countryNameOf(map, city.country)
   const facts = [`${sunsWords(city.size * 1e6)} ${CITY_COPY.people}`, `${CITY_COPY.founded} ${sinceText(year - city.founded)} ${CITY_COPY.ago}`, country === '' ? '' : capital ? CITY_COPY.capitalOf(country) : country].filter((t) => t !== '')
-  return { name, facts: facts.join(' · '), tip: CITY_COPY.rowTip }
+  const holder = countryOf(map, city.country)
+  return { name, facts: facts.join(' · '), tip: CITY_COPY.rowTip, hex: holder === undefined || holder.ended >= 0 ? undefined : countryHex(holder.colour) }
 }

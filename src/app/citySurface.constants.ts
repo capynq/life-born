@@ -36,3 +36,8 @@ export const CITY_COPY = {
   ago: 'ago',
   rowTip: 'The city you are looking at: its people, when it was founded and who holds it. Scroll out or press Esc to go back to the globe',
 } as const
+
+/* The strip's war mark turns the globe to the fought region: eased by this many ms, done within FACE_NEAR of a turn, given up after FACE_GIVE_UP_MS. */
+export const FACE_EASE_MS = 180
+export const FACE_NEAR = 0.004
+export const FACE_GIVE_UP_MS = 2500

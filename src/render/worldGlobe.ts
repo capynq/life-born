@@ -8,6 +8,8 @@ import { drawWorldMarks, type MarkGrid, type Projected } from './worldMarks'
 import { COAST_R, paintWorld, shownOwners, type WorldView } from './worldPaint'
 import { NONE } from '../systems/world/config'
 import { notePaintCost, WORLD_PAINT_COST } from './worldInk'
+import type { WarLook } from './worldWar'
+import { drawWarMarks, paintWarRegions } from './worldWarPaint'
 
 /* A home world's view on the close-up globe (LB-124 W4): what the globe is handed, and the layer that paints it into the globe's sprite right after the shading, so it turns, lights and caches with the globe and anything drawn later (a moon in front, the rings) stays on top. The sprite is redrawn only when its key moves; `key` folds the map's version, the view and the war flash into it. Below BORDER_R the countries are fills only. */
 export interface WorldPaintSource {
@@ -15,6 +17,9 @@ export interface WorldPaintSource {
   view: WorldView
   flash: boolean
   key: number
+  /* A war's marks (LB-133), and the owners per cell while a taken region sweeps in; absent, none. */
+  war?: WarLook
+  owners?: Uint8Array
 }
 
 const BORDER_R = 12
@@ -73,7 +78,7 @@ export class WorldGlobeLayer {
     const W = detailMap.width
     t.cells = W > surface.cols && detail !== null ? detail.cellsAt(W) : null
     this.rough = W > surface.cols && t.cells === null
-    t.owners = shownOwners(src.map)
+    t.owners = src.owners ?? shownOwners(src.map)
     this.prepMs = performance.now() - t0
     return t
   }
@@ -87,10 +92,18 @@ export class WorldGlobeLayer {
     const cols = surface.cols
     const rows = surface.rows
     const grid: MarkGrid = { stride, index: buf.index, cell, lit, owner, x0: 0, y0: 0, x1: size - 1, y1: size - 1, phX: s.phX, phY: s.phY, emissive: buf.emissive }
-    paintWorld(grid, src.map, { view: src.view, borders: s.R >= BORDER_R, coast: s.R >= COAST_R, flash: src.flash, terrain: surface.terrain }, true)
+    if (src.view !== 'natural') {
+      paintWorld(grid, src.map, { view: src.view, borders: s.R >= BORDER_R, coast: s.R >= COAST_R, flash: src.flash, terrain: surface.terrain }, true)
+    }
     const half = size / 2
     const project = (c: number, out: Projected): Projected => projectGlobeCell(s, cols, rows, half, c, out)
+    if (src.war !== undefined) {
+      paintWarRegions(grid, src.map, src.war, src.view, s.R)
+    }
     drawWorldMarks(grid, src.map, project, { view: src.view, radius: s.R })
+    if (src.war !== undefined) {
+      drawWarMarks(grid, src.war, project, src.view, s.R)
+    }
     buf.live = true
     notePaintCost(WORLD_PAINT_COST.close, this.prepMs + performance.now() - t0, s.R)
   }

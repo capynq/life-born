@@ -9,6 +9,9 @@ import { siteOf } from '../render/worldSite'
 import type { WorldMap } from '../render/worldMap'
 import type { CityCardView } from '../ui/cityRow'
 import { CityOverlay } from '../render/cityOverlay'
+import { drawCityWar } from '../render/cityWar'
+import { cityWarOf } from './citySurfaceWar'
+import { GlobeFace } from './citySurfaceFace'
 import { CityLook } from './cityLook'
 import { CityRecords, type CityNow } from './cityRecord'
 import { FALLBACK_CYCLE_S, NIGHT_EASE_MS, SCENES_KEPT, SURFACE_GLIDE_MS } from './citySurface.constants'
@@ -28,7 +31,7 @@ export interface CityClose {
 export interface CitySurfaceDeps {
   seed: number
   camera: { readonly zoom: number; readonly maxZoom: number }
-  views: Pick<WorldViews, 'mapOf' | 'detailOf' | 'snapshotsOf' | 'lookBack' | 'watch' | 'currentView'>
+  views: Pick<WorldViews, 'mapOf' | 'detailOf' | 'snapshotsOf' | 'lookBack' | 'watch' | 'currentView' | 'faceGoal' | 'war'>
   placeOf(starId: number, slot: number): WorldPlace
   running(): boolean
   /* The element the picture is laid after (the game canvas), and the view in CSS pixels. */
@@ -58,6 +61,7 @@ export class CitySurface {
   private view: CityOverlay | null = null
   private readonly look: CityLook
   private readonly records = new CityRecords()
+  private readonly face = new GlobeFace()
   private readonly scenes = new Map<number, CloserScene>()
   private readonly costs: number[] = []
   private readonly at: Projected = { x: 0, y: 0, front: false, lit: 0 }
@@ -130,6 +134,7 @@ export class CitySurface {
   }
 
   private begin(town: TownSpot): void {
+    this.face.cancel()
     this.region = town.region
     this.anchor = { x: town.x * ART_SCALE, y: town.y * ART_SCALE }
     this.entryTurns = Number.NaN
@@ -189,6 +194,10 @@ export class CitySurface {
     const here = this.here()
     this.spots = here === null ? [] : this.spotsOf(here)
     if (!this.active) {
+      const turn = here === null || here.globe === null ? 0 : this.face.step(this.d.views.faceGoal ?? null, here.map, here.globe, wall, dt)
+      if (turn !== 0) {
+        this.close?.holdTurn(turn)
+      }
       return
     }
     if (here === null || here.key !== this.placeKey) {
@@ -245,6 +254,10 @@ export class CitySurface {
     const t0 = performance.now()
     drawCloser(scene, rec, this.anim)
     resolveCloser(scene, rec, this.night, this.view.image.data)
+    const war = rec.cause === 0 ? cityWarOf(map, this.region, this.d.views.war?.marks ?? []) : null
+    if (war !== null) {
+      drawCityWar(this.view.image.data, war, scene.plan.cx, scene.plan.cy, this.anim)
+    }
     this.noteCost(performance.now() - t0)
     const vp = this.d.viewport()
     this.view.show(cityPose(this.depthNow, this.anchor, { ...vp, art: ART_SCALE }, scene.plan.cx, scene.plan.cy))
