@@ -79,6 +79,7 @@ import { ImpactWiring } from './app/impactWiring'
 import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
 import { PaceControl } from './app/paceControl'
+import { ResumeGate } from './app/resumeGate'
 import { TourToastGate } from './app/tourToasts'
 import { GuideControl } from './ui/guideControl'
 import { HandWiring, handRestored } from './app/handWiring'
@@ -107,7 +108,8 @@ function start(plan: BootPlan, env: StartEnv): void {
 
   const speed = new SpeedControl(speedFromSearch(location.search))
   const lag = new SpeedLag()
-  const pace = new PaceControl({ client, speed, hold: () => null })
+  const resumeGate = new ResumeGate(plan.kind === 'resume' && plan.record.page.view.selectedBody !== null)
+  const pace = new PaceControl({ client, speed, hold: () => null, gate: resumeGate })
   const syncSpeed = (): void => {
     pace.sync()
   }
@@ -267,6 +269,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const lifeWatch = new LifeWatch({ book: lifeBook, log: feed.log, toasts, world: feedWorld, saved: savedBook })
   const civPage = new CivPage({ seed: params.seed, ui, client, storage, saved: savedBook, systemOf: (id) => lookup.systemIdOfBody(id), log: feed.log, toasts, galaxies: () => galaxies.list, autopilot: () => galaxyTour.tour.autopilot || opening.busy, focus: (target) => feedFocus.focusEntry(target), lifeRung: (hostId, slot) => lifeBook.rungOf(hostId, slot), covered: () => floating.anyOpen || help.isOpen, pace, hudLine: hud.civLine, civTab: (sysId, planet) => card.requestCiv(sysId, planet) })
   const civs = civPage.layer
+  resumeGate.attach({ latest: () => client.latest, read: () => civs.book.readFrame, now: () => now() })
   const hand = new HandWiring({ seed, ui, client, restored: plan.kind === 'resume' ? handRestored(plan.record) : undefined, resumed: plan.kind === 'resume', log: feed.log, saved: savedBook, life: lifeBook, civs: civs.book, lookup, emblemOf: (civ) => civPage.presence.emblemOf(civ, false), planetName: (hostId, slot) => feedWorld.planetName(hostId, slot), toasts, paused: () => speed.paused })
   const savedWorlds = new SavedWorlds({ book: savedBook, lookup, log: feed.log, toasts, restored: plan.kind === 'resume' ? plan.record.page.outsideZone : undefined, lifeTold: (sysId, planet, nowMs) => lifeWatch.toldRecently(sysId, planet, nowMs), hasLife: (hostId, planet) => lifeBook.rungOf(hostId, planet) >= 1 })
   const selector = new SelectionControl({ model: selection, galaxyWatch, milestones, lookup, names, client, now: () => now() })

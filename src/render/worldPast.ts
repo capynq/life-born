@@ -67,6 +67,7 @@ export function pastWorldMap(past: PastWorld, now: WorldMap, land: Land = now.la
     owner: Uint8Array.from(past.owner),
     takenAt: new Float64Array(R).fill(-1),
     front,
+    starving: new Uint8Array(R),
     wars: new Set(),
     towns,
     routes: [],

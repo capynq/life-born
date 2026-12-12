@@ -124,7 +124,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 - A resettled birth world keeps its ended world record, so its card says the people live on elsewhere and it shows no countries; the fix moves the worlds digest and should ride one worlds re-pin together with the fought region before a take and the attacker's side.
 - Nothing has been speed-locked since d6ff759, and artProbe has not been run on the new card rows, the city row or the strip's war mark.
-- City smoke, the final war stripes and the space-age craft were committed without a live look, because a save of the fast ages reloaded past its leap (page fix in progress on 2026-12-12).
+- City smoke, the final war stripes and the space-age craft were committed without a live look. A save of the fast ages now reloads under the hold (`src/app/resumeGate.ts`), so they can be shot.
 
 ## 7. Starting a new session
 

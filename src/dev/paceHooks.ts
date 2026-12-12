@@ -8,6 +8,8 @@ export interface PaceReadout {
   pickYearsPerSecond: number
   hold: { yearsPerSecond: number; civ: number | null } | null
   paceScale: number
+  /* True while the resume gate keeps the worker at rest. */
+  resting: boolean
   worldYear: number
   speed: number
   effectiveSpeed: number
@@ -21,7 +23,7 @@ export interface PaceHooks {
 }
 
 export interface PaceSource {
-  pace: { readonly rate: number; readonly holding: number | null; readonly holdFor: number | null }
+  pace: { readonly rate: number; readonly holding: number | null; readonly holdFor: number | null; readonly resting: boolean }
   speed: { setRate(rate: number): void; readonly effective: number }
   syncSpeed(): void
   latest(): FrameData | null
@@ -45,7 +47,7 @@ export function paceHooksOf(source: PaceSource): PaceHooks {
       const { systemTime, spin } = source.visual()
       const held = source.pace.holding
       const hold = held === null ? null : { yearsPerSecond: yearsPerSecondOf(held), civ: source.pace.holdFor }
-      return { rate: source.pace.rate, yearsPerSecond: yearsPerSecondOf(source.pace.rate), pickYearsPerSecond: yearsPerSecondOf(source.speed.effective), hold, paceScale: frame.paceScale, worldYear: frame.worldYear, speed: frame.speed, effectiveSpeed: frame.effectiveSpeed, systemTime, spin }
+      return { rate: source.pace.rate, yearsPerSecond: yearsPerSecondOf(source.pace.rate), pickYearsPerSecond: yearsPerSecondOf(source.speed.effective), hold, paceScale: frame.paceScale, resting: source.pace.resting, worldYear: frame.worldYear, speed: frame.speed, effectiveSpeed: frame.effectiveSpeed, systemTime, spin }
     },
   }
 }

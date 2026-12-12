@@ -47,6 +47,8 @@ export interface WorldMap {
   owner: Uint8Array
   takenAt: Float64Array
   front: Uint8Array
+  /* Per region: 1 while its fields starve in a running famine (struck and not yet fed again). */
+  starving: Uint8Array
   /* Pairs at war, as a * 256 + b both ways. */
   wars: Set<number>
   towns: WorldTown[]
@@ -119,9 +121,12 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
   }
   const devast = new Float32Array(R)
   const takenAt = new Float64Array(R)
+  const starving = new Uint8Array(R)
   for (let r = 0; r < R; r++) {
-    devast[r] = input.regions[r * WORLD_REGION_COLUMNS + 3] ?? 0
-    takenAt[r] = input.regions[r * WORLD_REGION_COLUMNS + 5] ?? -1
+    const o = r * WORLD_REGION_COLUMNS
+    devast[r] = input.regions[o + 3] ?? 0
+    takenAt[r] = input.regions[o + 5] ?? -1
+    starving[r] = (input.regions[o + 7] ?? -1) >= 0 && (input.regions[o + 8] ?? -1) < 0 ? 1 : 0
   }
   const front = new Uint8Array(R)
   frontRegions(s, land, front)
@@ -158,6 +163,7 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
     owner: s.owner,
     takenAt,
     front,
+    starving,
     wars: warSet,
     towns,
     routes,

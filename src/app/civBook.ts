@@ -98,6 +98,11 @@ export class CivBook {
   private readonly hostSys = new Map<number, number>()
   private homeRetry = HOME_RETRY
 
+  /* The last frame read, or null before the first. */
+  get readFrame(): FrameData | null {
+    return this.lastFrame
+  }
+
   /* Reads the frame's tables; false when this frame was read already. */
   read(frame: FrameData): boolean {
     if (frame === this.lastFrame) {

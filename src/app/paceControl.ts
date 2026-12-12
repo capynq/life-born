@@ -9,6 +9,8 @@ export interface PaceDeps {
   hold(): number | null
   /* True while a player watches (the page is visible and no autopilot runs): the worker holds at an ask and caps the rate only then. LB-9 C5 computes it; absent means false. */
   player?(): boolean
+  /* A resume that saved a selection keeps the worker at rest until the hold has decided (ResumeGate). */
+  gate?: { closed(held: boolean, scale: number): boolean }
 }
 
 /* The one sender of `setSpeed` and `setPace`. The player's pick is a rate (`SpeedControl.speed`); this turns it, or an ask's hold if lower, into the worker's speed and scale. Nothing slow goes out before the bang: a step is 25.7 h of wall time at 1 yr/s and the bang is a step-keyed command. */
@@ -18,6 +20,7 @@ export class PaceControl {
   private scaleSent = 1
   private playerSent = false
   private commanded = 0
+  private rested = false
   private readonly synced: (() => void)[] = []
   private about: () => { civ: number } | null = () => null
 
@@ -49,6 +52,11 @@ export class PaceControl {
     this.deps.player = player
   }
 
+  /* True while the resume gate keeps the worker at rest: the commanded rate is unchanged, the wire speed is 0. */
+  get resting(): boolean {
+    return this.rested
+  }
+
   /* The commanded rate in game-s per wall second: 0 while paused. */
   get rate(): number {
     return this.commanded
@@ -60,6 +68,7 @@ export class PaceControl {
     this.held = this.deps.hold()
     const pick = speed.speed
     if (!(pick > 0)) {
+      this.rested = false
       this.commanded = 0
       client.setSpeed(0)
       this.tell()
@@ -67,8 +76,9 @@ export class PaceControl {
     }
     this.commanded = this.held === null ? pick : Math.min(pick, this.held)
     const wire = wireOf(this.commanded)
-    client.setSpeed(wire.speed)
     const scale = this.banged ? wire.scale : 1
+    this.rested = this.restFor(this.held)
+    client.setSpeed(this.rested ? 0 : wire.speed)
     const player = this.playerNow()
     if (scale !== this.scaleSent || player !== this.playerSent) {
       this.scaleSent = scale
@@ -88,8 +98,19 @@ export class PaceControl {
     return this.deps.player?.() === true
   }
 
+  private restFor(held: number | null): boolean {
+    const { gate, speed } = this.deps
+    const pick = speed.speed
+    if (gate === undefined || !(pick > 0)) {
+      return false
+    }
+    const rate = held === null ? pick : Math.min(pick, held)
+    return gate.closed(held !== null && held < pick, this.banged ? wireOf(rate).scale : 1)
+  }
+
   step(banged: boolean): void {
-    if (banged !== this.banged || this.deps.hold() !== this.held || this.playerNow() !== this.playerSent) {
+    const held = this.deps.hold()
+    if (banged !== this.banged || held !== this.held || this.playerNow() !== this.playerSent || this.restFor(held) !== this.rested) {
       this.banged = banged
       this.sync()
     }

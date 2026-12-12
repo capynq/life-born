@@ -23,6 +23,9 @@ import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } fro
 import { WorldWarBook } from './worldWarBook'
 import { FACE_ASK_TICKS } from './worldStrip.constants'
 import { hasWarMarks, NO_WAR, pairFront, type WarLook, type WarMark } from '../render/worldWar'
+import { WorldTraffic } from '../render/worldTraffic'
+import { NO_TRAFFIC, planWorldTraffic } from '../render/worldTrafficPlan'
+import { patternBusy } from './systemTraffic'
 
 /* The home world's views on the page (LB-124 W4): which view the player picked (Countries opens first on a world with a living civilisation), the page's copy of the world's land (a world whose land key changes keeps showing its old map until the new land is built, then swaps), and the map built from the watched world's detail, rebuilt once per detail. It hands the close-up and the card's portrait the same paint, and the card its row of counts. Until the detail lands a world shows its Natural globe and the counts from its row. */
 export interface WorldViewsDeps {
@@ -39,6 +42,17 @@ export interface WorldViewsDeps {
   civYear?(): number
   /* Whether a civ still lives among the stars (the page's civ rows): an ended record of a living people reads as where they rose, not as their end. Without it every ended record is an ended people. */
   lives?(civ: number): boolean
+  /* The traffic clock (seconds the flow has moved, still while paused) and a living people's stage, pattern, ring and seat (LB-133): the globe's traffic. Without them nothing moves. */
+  flow?(): number
+  people?(civ: number): TrafficCiv | undefined
+}
+
+export interface TrafficCiv {
+  stage: number
+  pattern: number
+  ring: number
+  seatHost: number
+  seatSlot: number
 }
 
 const VIEWS: readonly WorldView[] = ['countries', 'cities', 'natural']
@@ -65,11 +79,14 @@ export class WorldViews implements WorldStripPort {
   private warLook: WarLook = NO_WAR
   /* A region of the watched world the player asked to see (the strip's war mark): the close-up turns to it once. */
   private faceAsk: { place: WorldPlace; region: number; seq: number; tick: number } | null = null
+  private readonly traffic: WorldTraffic
+  private trafficKey = ''
 
   constructor(private readonly d: WorldViewsDeps) {
     this.watch = new WorldWatch(d.client)
     this.lands = new WorldLands(d.seed)
     this.asks = new LookBackQueue(d.client.worlds, (civ) => d.lookBack?.(civ))
+    this.traffic = new WorldTraffic(() => d.flow?.() ?? 0)
   }
 
   private get civYear(): number {
@@ -96,7 +113,30 @@ export class WorldViews implements WorldStripPort {
       this.wars.feed(this.map, realTime * 1000)
     }
     this.warLook = this.map === null ? NO_WAR : this.wars.lookAt(realTime * 1000)
+    this.planTraffic(target)
     this.source = null
+  }
+
+  /* The watched world's traffic plan, made again when its map or its people's pattern, stage, ring or seat change. */
+  private planTraffic(target: WorldPlace | null): void {
+    const map = this.map
+    const row = target === null || map === null ? null : this.watch.rowOf(target.sysId, target.slot)
+    if (map === null || row === null || this.d.flow === undefined) {
+      this.trafficKey = ''
+      this.traffic.plan = NO_TRAFFIC
+      return
+    }
+    const info = this.d.people?.(row.civ)
+    const ended = row.ended >= 0 || info === undefined || info.stage === STAGE.ended
+    const busy = info === undefined ? 0 : patternBusy(info.pattern)
+    const seated = info !== undefined && info.seatHost === row.host && info.seatSlot === row.slot
+    const spacefaring = info !== undefined && info.stage >= STAGE.spacefaring
+    const ring = info?.ring ?? 0
+    const key = `${map.version}|${ended}|${busy}|${seated}|${spacefaring}|${ring > 0}`
+    if (key !== this.trafficKey) {
+      this.trafficKey = key
+      this.traffic.plan = planWorldTraffic(map, { ended, busy, spacefaring, ring, seated })
+    }
   }
 
   /* The watched world's war marks now (LB-133). */
@@ -186,7 +226,7 @@ export class WorldViews implements WorldStripPort {
     const flash = map.warList.length > 0 && this.flash
     const key = worldPaintKey(map, this.view, flash) * 1048576 + war.key
     if (this.source === null || this.source.key !== key) {
-      this.source = { map, view: this.view, flash, key, war, owners: this.wars.ownersOf(map, war) }
+      this.source = { map, view: this.view, flash, key, war, owners: this.wars.ownersOf(map, war), traffic: this.traffic }
     }
     return this.source
   }
@@ -243,11 +283,17 @@ export class WorldViews implements WorldStripPort {
   }
 
   /* Dev: what the views hold now, with the war marks and the regions on a live war's front (LB-133). */
-  readout(): { target: WorldPlace | null; view: WorldView; map: { civ: number; version: number; countries: number; towns: number; wars: number; mode: number } | null; cost: typeof WORLD_PAINT_COST; war: { marks: Omit<WarMark, 'cell'>[]; sweeps: number; flashes: number; fronts: number[] } } {
+  readout(): { target: WorldPlace | null; view: WorldView; map: { civ: number; version: number; countries: number; towns: number; wars: number; mode: number } | null; cost: typeof WORLD_PAINT_COST; war: { marks: Omit<WarMark, 'cell'>[]; sweeps: number; flashes: number; fronts: number[] }; traffic: { era: number; links: number; air: number; orbit: number; total: number; drawn: number; angle: number; ms: number; max: number; draws: number } } {
     const m = this.map
     const war = this.warLook
     const fronts = m === null ? [] : [...new Set(m.warList.flatMap((w) => pairFront(m, w.a, w.b)))]
-    return { target: this.watch.watched, view: this.view, map: m === null ? null : { civ: m.civ, version: m.version, countries: m.alive, towns: m.living, wars: m.warList.length, mode: m.land.mode }, cost: WORLD_PAINT_COST, war: { marks: war.marks.map(({ cell: _cell, ...rest }) => rest), sweeps: war.sweeps.length, flashes: war.flashes.length, fronts } }
+    return { target: this.watch.watched, view: this.view, map: m === null ? null : { civ: m.civ, version: m.version, countries: m.alive, towns: m.living, wars: m.warList.length, mode: m.land.mode }, cost: WORLD_PAINT_COST, war: { marks: war.marks.map(({ cell: _cell, ...rest }) => rest), sweeps: war.sweeps.length, flashes: war.flashes.length, fronts }, traffic: this.trafficReadout() }
+  }
+
+  private trafficReadout(): ReturnType<WorldViews['readout']>['traffic'] {
+    const p = this.traffic.plan
+    const c = this.traffic.cost
+    return { era: p.era, links: p.links.length, air: p.air.length, orbit: p.orbit?.marks ?? 0, total: p.total, drawn: c.marks, angle: this.traffic.angle, ms: c.draws > 0 ? c.ms / c.draws : 0, max: c.max, draws: c.draws }
   }
 }
 
@@ -281,7 +327,7 @@ function homePlanetOf(seed: number, frame: FrameData | null, lookup: ViewsLookup
 }
 
 /* The page's views, wired: watch mode's civ, the lookup's systems and the client's look back (main.ts). */
-export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(civ: number): void }, civ: { readonly watching: { readonly watched: number } | null; readonly layer: { readonly book: { readonly civs: ReadonlyMap<number, unknown> } } }, lookup: ViewsLookup): WorldViews {
+export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(civ: number): void }, civ: { readonly watching: { readonly watched: number } | null; readonly layer: { readonly book: { readonly civs: ReadonlyMap<number, TrafficCiv> }; readonly fx: { readonly clock: { readonly flow: number } } } }, lookup: ViewsLookup): WorldViews {
   return new WorldViews({
     seed,
     client,
@@ -291,5 +337,7 @@ export function worldViewsFor(seed: number, client: WorldWatchSource & { readonl
     planetOf: (row) => homePlanetOf(seed, client.latest, lookup, row),
     civYear: () => client.latest?.worldYear ?? 0,
     lives: (c) => civ.layer.book.civs.has(c),
+    flow: () => civ.layer.fx.clock.flow,
+    people: (c) => civ.layer.book.civs.get(c),
   })
 }

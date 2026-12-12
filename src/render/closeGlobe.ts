@@ -175,6 +175,7 @@ export class CloseGlobe {
     }
     blit(fb, ix, iy, this.buf)
     this.stats.blits++
+    world?.traffic?.draw(fb, this.sh, ox, oy, world.view)
     if (hasOrbits) {
       orbitPass(fb, this.orbits, ox, oy, R, time, ORBIT_FRONT, glow)
     }

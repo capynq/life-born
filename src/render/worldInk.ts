@@ -17,8 +17,8 @@ function steps(hex: string): string[] {
   return [scale(0.3, 6), scale(0.56), scale(0.8), scale(1), hexOf([r * 0.5 + 150, g * 0.5 + 150, b * 0.5 + 150])]
 }
 
-/* The shared marks: a war's front and its flash, a scar of devastation, a ruin, a town by day, the two night lights (to the space age, then after), the dark outline under every glyph, the crown's gold and shadow, a road and a sea lane, the dim grey of unclaimed land, then the city glyphs' colours by era (camps and villages, kingdoms to early modern, industrial, the space ages), then four greys for unclaimed land by its light. */
-const MARK_HEX = ['#f03428', '#ffb070', '#2e2420', '#968c80', '#f4f0e4', '#ffc460', '#e6eeff', '#0a0c14', '#ffd27a', '#b8742c', '#b09670', '#6eb4dc', '#6a6a64', '#d8b27a', '#ece4d2', '#ffb27a', '#c8dcff', '#24262a', '#3c3e40', '#545450', '#7c7a74'] as const
+/* The shared marks: a war's front and its flash, a scar of devastation, a ruin, a town by day, the two night lights (to the space age, then after), the dark outline under every glyph, the crown's gold and shadow, a road and a sea lane, the dim grey of unclaimed land, then the city glyphs' colours by era (camps and villages, kingdoms to early modern, industrial, the space ages), then four greys for unclaimed land by its light, then the traffic marks (LB-133): a cart on a road, a boat on a sea lane, a moving light on the night side, an aircraft or a launch, and the dark tail behind a mark by day. */
+const MARK_HEX = ['#f03428', '#ffb070', '#2e2420', '#968c80', '#f4f0e4', '#ffc460', '#e6eeff', '#0a0c14', '#ffd27a', '#b8742c', '#b09670', '#6eb4dc', '#6a6a64', '#d8b27a', '#ece4d2', '#ffb27a', '#c8dcff', '#24262a', '#3c3e40', '#545450', '#7c7a74', '#efe2c0', '#dff2fb', '#d9a05a', '#bcd0f0', '#3b2f24'] as const
 
 export const WORLD_INK_HEX: readonly string[] = [...COUNTRY_HEX.flatMap(steps), ...MARK_HEX]
 
@@ -38,6 +38,11 @@ export const WORLD_MARK = {
   road: MARK_BASE + 10,
   lane: MARK_BASE + 11,
   unclaimed: MARK_BASE + 12,
+  traffic: MARK_BASE + 21,
+  trafficSea: MARK_BASE + 22,
+  trafficNight: MARK_BASE + 23,
+  trafficAir: MARK_BASE + 24,
+  trafficTail: MARK_BASE + 25,
 } as const
 
 /* Unclaimed land in the Countries view, darkest to lightest: the ground's own brightness picks the step, so the relief and the night side still read under the grey. */

@@ -1,4 +1,5 @@
 import type { Surface } from '../surface/types'
+import type { Framebuffer } from './framebuffer'
 import type { SpriteBuffers } from './closeGlobeSprite'
 import type { Shading, WorldTexels } from './closeGlobeShade'
 import { DEFAULT_TILT, TAU } from './globe'
@@ -20,6 +21,19 @@ export interface WorldPaintSource {
   /* A war's marks (LB-133), and the owners per cell while a taken region sweeps in; absent, none. */
   war?: WarLook
   owners?: Uint8Array
+  /* The moving traffic (LB-133): drawn over the globe after its sprite, so it is never part of the sprite or its key. */
+  traffic?: GlobeOverlay
+}
+
+/* Something drawn on the framebuffer over the blitted globe each frame: `s` is the shading the sprite was made with, (ox, oy) the pixel its centre sits on. */
+export interface GlobeOverlay {
+  draw(fb: Framebuffer, s: Pick<Shading, 'R' | 'rotTurns' | 'lx' | 'ly' | 'lz' | 'cols' | 'rows'>, ox: number, oy: number, view: WorldView): void
+}
+
+export interface Dir3 {
+  x: number
+  y: number
+  z: number
 }
 
 const BORDER_R = 12
@@ -46,6 +60,37 @@ export function projectGlobeCell(s: Pick<Shading, 'R' | 'rotTurns' | 'lx' | 'ly'
   out.x = half + u * s.R - 0.5
   out.y = half - v * s.R - 0.5
   out.front = z > FRONT_Z
+  out.lit = u * s.lx + v * s.ly + z * s.lz
+  return out
+}
+
+/* A land cell's centre as a unit vector in the globe's own frame (before its turn and tilt). */
+export function cellDirInto(cols: number, rows: number, c: number, out: Dir3): Dir3 {
+  const col = c % cols
+  const row = (c - col) / cols
+  const lon = ((col + 0.5) / cols) * TAU
+  const lat = Math.PI / 2 - ((row + 0.5) / rows) * Math.PI
+  const cl = Math.cos(lat)
+  out.x = cl * Math.cos(lon)
+  out.y = Math.sin(lat)
+  out.z = cl * Math.sin(lon)
+  return out
+}
+
+/* A unit vector of the globe's own frame `alt` radii above the ground, projected as projectGlobeCell projects a cell (the same turn and tilt). A point on the ground is shown where it faces the viewer; one above it also where it stands clear of the disc. */
+export function projectGlobeDir(s: Pick<Shading, 'R' | 'rotTurns' | 'lx' | 'ly' | 'lz'>, d: Dir3, alt: number, half: number, out: Projected): Projected {
+  const phi = -s.rotTurns * TAU - Math.PI
+  const cp = Math.cos(phi)
+  const sp = Math.sin(phi)
+  const u = d.x * cp - d.z * sp
+  const qz = d.x * sp + d.z * cp
+  const qy = d.y
+  const v = qy * VIEW_CT + qz * VIEW_ST
+  const z = -qy * VIEW_ST + qz * VIEW_CT
+  const k = 1 + alt
+  out.x = half + u * k * s.R - 0.5
+  out.y = half - v * k * s.R - 0.5
+  out.front = alt <= 0 ? z > FRONT_Z : z > 0 || (u * u + v * v) * k * k > 1
   out.lit = u * s.lx + v * s.ly + z * s.lz
   return out
 }
