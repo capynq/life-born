@@ -114,6 +114,18 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 `docs/design/2026-11-27-comets-as-bodies.md` holds the description, the levels of detail, the acceptance criteria and the owner's three answers: impactors on rails with a detailed body when zoomed in; one automatic slow-down so the impact is seen in real time, after which the player owns the clock; lively, with nothing drawn that the sim does not hold. Built satellites and structures follow the same rule and belong to the world sim's W5. The description was not reviewed by the advisor and its numbers are starting values: have a designer verify the two points marked `[?]` (a hit's year inside its bin, and one shared function for planet positions) before any build.
 
+### Questions waiting for the owner (LB-133, asked 2026-12-12, no answer yet)
+
+- **War pace on a watched world.** Under the hold a war in the settled ages lasts 0.4 to 1 wall-second (the world tick is 50 years there); only the city age is watchable (2-year ticks, about 2 s a war). Recommended: fine steps for every war in the sim and a held clock of 10 yr/s only while the watched world is at war (a home history grows from about 2 minutes to 6 to 8). Alternative: keep today's pace; wars stay a sweep and a blink.
+- **Risks for in-system trips.** Over 1 Myr at five swarm-building homes every `sysTrips` row arrived: dark ages, civil wars and impacts never overlap a trip of days to years. Still to check before it is the owner's call: whether the home world's own wars (about 17 years in the space age) overlap hops; if so that is a real cause.
+- **The galaxy look.** Warm core and blue arms as committed, or bolder arms.
+
+### Known flaws found on the way (LB-133)
+
+- A resettled birth world keeps its ended world record, so its card says the people live on elsewhere and it shows no countries; the fix moves the worlds digest and should ride one worlds re-pin together with the fought region before a take and the attacker's side.
+- Nothing has been speed-locked since d6ff759, and artProbe has not been run on the new card rows, the city row or the strip's war mark.
+- City smoke, the final war stripes and the space-age craft were committed without a live look, because a save of the fast ages reloaded past its leap (page fix in progress on 2026-12-12).
+
 ## 7. Starting a new session
 
 1. Read this file, `CLAUDE.md`, the last three sections of `docs/decisions.md`, and `tasks/BOARD.md`.
