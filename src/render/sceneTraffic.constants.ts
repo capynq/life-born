@@ -1,32 +1,38 @@
+import { MAP_INK } from './civInk'
+import { C } from './palette'
+
 /* In-system craft as the system view draws them (LB-133 step 6). */
 
 /* A hop between two worlds lasts its Hohmann transfer round the star (from the two orbits and the star's mass); a hop to a moon and a shuttle to a ring habitat are taken as these many years (days, a convention: the drawn moon orbits are not to scale). */
 export const MOON_HOP_YEARS = 4 / 365
 export const SHUTTLE_YEARS = 0.5 / 365
 
-/* Lanes: at most MAX_MOON_LANES of the seat's moons; NEAR_WORLDS of the worlds nearest the seat at hop reach 1 and at most MAX_HOP_LANES at reach 2; MAX_SHUTTLES shuttles on a ring; builders from at most MAX_BUILDER_SOURCES of the inner rocky worlds. */
-export const MAX_MOON_LANES = 3
+/* Lanes: at most MAX_MOON_LANES of the seat's moons; NEAR_WORLDS of the worlds nearest the seat at hop reach 1 and at most MAX_HOP_LANES at reach 2; MAX_SHUTTLES shuttles on a ring; builders from one world. */
+export const MAX_MOON_LANES = 2
 export const NEAR_WORLDS = 2
-export const MAX_HOP_LANES = 6
-export const MAX_SHUTTLES = 6
-export const MAX_BUILDER_SOURCES = 3
+export const MAX_HOP_LANES = 5
+export const MAX_SHUTTLES = 3
 
-/* A hop whose real length lasts at least VESSEL_MIN_S wall seconds at the current pace is drawn as itself, on the world clock; a shorter one is a steady flow, each craft crossing its lane in the lane kind's TRIP_S wall seconds. */
-export const VESSEL_MIN_S = 1.5
-export const HOP_TRIP_S = 5
-export const MOON_TRIP_S = 2.2
-export const SHUTTLE_TRIP_S = 1.6
-export const BUILDER_TRIP_S = 6
+/* A craft crosses the screen at its lane kind's speed in CSS pixels a second, whatever the clock and the zoom, unless its real trip is slower to watch (a slow clock), and never under MIN_SPEED_PX. A lane's place is carried from frame to frame, so a zoom or a clock change never moves a craft along its lane; a gap in the flow clock over MAX_STEP_S (a stall, a load) is not flown. */
+export const HOP_SPEED_PX = 24
+export const MOON_SPEED_PX = 14
+export const SHUTTLE_SPEED_PX = 12
+export const BUILDER_SPEED_PX = 18
+export const MIN_SPEED_PX = 12
+export const MAX_STEP_S = 0.5
 
 /* A path bulges away from the star by this share of its length (a transfer arc); a moon hop and a shuttle by MOON_BEND, to one side. */
 export const HOP_BEND = 0.22
 export const MOON_BEND = 0.3
-/* Builders aim at the shell within this many radians either side of their world's direction, and between BUILDER_DEPTH and 1 of its radius. */
+/* Builders aim at the shell within this many radians either side of their world's direction, and between BUILDER_DEPTH and 1 of its radius; they fly in a convoy, BUILDER_GAP_PX apart, as many as fit in CONVOY_SHARE of the lane (the rest wait at their world while the lane is short on screen), so the convoy keeps a gap behind it. */
 export const BUILDER_SPREAD = 0.8
 export const BUILDER_DEPTH = 0.88
+export const BUILDER_GAP_PX = 8
+export const CONVOY_SHARE = 0.5
 
-/* A craft is a head pixel and a tail of CRAFT_TAIL_PX behind it; a launch's vessel a 2 x 2 head and LEG_TAIL_PX of trail. Nothing is drawn under CRAFT_MIN_ALPHA of the system view, and a shuttle not while its ring is under SHUTTLE_MIN_PX. */
-export const CRAFT_TAIL_PX = 2
+/* A craft is a warm white open chevron on its heading with a tail fading through sand to dark: CRAFT_INKS[0] the head, [1] the two wings beside the unlit pixel behind it, then one tail pixel per ink after those. Warm, because the people's hues are kept out of the stars' warm band (civInk.ts), so a craft never melts into its people's collectors, arcs or routes; the open chevron tells it from a warm star's dot, a small world's mark and a comet's crossed core (a big comet is white-blue, a giant one warm), and its tail runs along its path, not away from the star. A launch's vessel a 2 x 2 head and LEG_TAIL_PX of trail. Where a craft leaves or reaches a body, the body's edge blinks for the last and first BLINK_PX of the trip. Nothing is drawn under CRAFT_MIN_ALPHA of the system view, and a shuttle not while its ring is under SHUTTLE_MIN_PX. */
+export const CRAFT_INKS: readonly number[] = [MAP_INK.hatch, C.starPale, C.sand, C.desert, C.ochre, C.darkRock]
+export const BLINK_PX = 2
 export const LEG_TAIL_PX = 7
 export const CRAFT_MIN_ALPHA = 0.35
 export const SHUTTLE_MIN_PX = 5

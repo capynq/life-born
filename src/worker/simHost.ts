@@ -16,6 +16,7 @@ import { createGameRegion } from './gameRegion'
 import { toFeedRecords } from './feed'
 import { allocateArrays, allocateFrame, fillFrame, nextPowerOfTwo } from './frameData'
 import { ImpactWatch } from './impactWatch'
+import { SysTripsWatch } from './sysTrips'
 import { COMMAND_LOG_KEEP, clampSpeed, PaceEase } from './pace'
 import { Smoother } from './smoother'
 import type { FrameData, FrameStats, FromWorker, ResumeState, ToWorker, WorkerSave, WorldParams } from './protocol'
@@ -78,6 +79,8 @@ export class SimHost {
   readonly civPacer: CivPacer
   /* The page's watched impacts (pacing data, out of saves and digests): the rows of one host's coming hits and the hold before a watched fall. */
   readonly impacts = new ImpactWatch()
+  /* The page's watched system's real in-system trips (LB-133 sysTrips): the same kind of data, derived from the civ world for the one system the page watches. */
+  readonly trips = new SysTripsWatch()
   /* Set by setPace: a player is watching (the page is visible and no autopilot runs). Gates the ask hold and its ceiling; never part of sim state. */
   player = false
   private capped = false
@@ -254,6 +257,9 @@ export class SimHost {
       case 'watchImpacts':
         this.impacts.set(message.hostId, message.slot, message.armed)
         return null
+      case 'watchTrips':
+        this.trips.set(message.sysId)
+        return null
       case 'init':
         return null
     }
@@ -378,6 +384,7 @@ export class SimHost {
     frame.speed = clampSpeed(this.speed)
     frame.paceScale = this.paceScaleNow
     this.impacts.fillFrame(region, frame, this.player)
+    this.trips.fillFrame(region, frame)
     frame.worldYear = this.civPacer.worldYear(frame.epochTime, frame.epoch === 'singularity')
     const wallMs = Math.max(0, atMs - this.postedWallMs)
     const clock = this.worldClock()

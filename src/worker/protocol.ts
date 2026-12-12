@@ -107,6 +107,11 @@ export interface FrameData {
   impactCount: number
   impactRows: Float64Array
   impactHold: number
+  /* The watched system's trips (LB-133 sysTrips, worker/sysTripsTables.ts): the system id the worker watches (-1 none), the stamp of its table, the row count when the table changed since the last frame (-1: keep the last) and the rows (TRIP_COLUMNS doubles each, valid up to tripCount). */
+  tripHost: number
+  tripStamp: number
+  tripCount: number
+  tripRows: Float64Array
   events: FeedRecord[]
 }
 
@@ -153,6 +158,7 @@ export type ToWorker =
   | { type: 'watchWorld'; world: { sysId: number; slot: number } | null }
   | { type: 'worldLookBack'; civ: number }
   | { type: 'watchImpacts'; hostId: number | null; slot: number | null; armed: boolean }
+  | { type: 'watchTrips'; sysId: number | null }
 
 export type FromWorker =
   | { type: 'ready'; seed: number; resumed: boolean; migrated: MigrationReport | null }
@@ -213,6 +219,7 @@ export function frameTransferables(frame: FrameData): ArrayBuffer[] {
     frame.worldLog,
     frame.worldSnapshots,
     frame.impactRows,
+    frame.tripRows,
   ]
   const buffers = new Set<ArrayBuffer>()
   for (const view of views) {

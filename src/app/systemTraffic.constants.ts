@@ -10,11 +10,11 @@ export const HOPS_BY_STAGE: Readonly<Record<number, number>> = {
   [STAGE.inward]: 2,
 }
 
-/* Craft on each hop lane at once by stage, before the pattern's multiplier. */
+/* Craft a hop lane carries at once by stage, before the pattern's multiplier: the system's hop craft are this times its hop lanes, rounded, nearest lanes first: a space-age seat has one on each of its two lanes, a starfaring home two on each (one out, one back). */
 export const BUSY_BY_STAGE: Readonly<Record<number, number>> = {
   [STAGE.spacefaring]: 1,
   [STAGE.starfaring]: 2,
-  [STAGE.inward]: 3,
+  [STAGE.inward]: 2.5,
 }
 
 /* A pattern's multiplier on the hop lanes: a dark age or a fall empties them, a civil war or a stagnation thins them, a golden age or a boom fills them. */

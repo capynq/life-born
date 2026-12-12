@@ -1,3 +1,4 @@
+import { ART_SCALE } from '../config'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { drawnOrbitRadius, type PlanetSpec } from '../systems'
 import { pairKeepsPlanet } from '../systems/pairDisplay'
@@ -11,7 +12,8 @@ import { focusDimFor } from './sceneMath'
 import { homeSlotOf, ringHabitatInto, ringMarkHabitats, shellOrbitX, shellRadiusPx, skipped } from './sceneSwarms'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
 import { RING_MARK_PAD_PX } from './swarmShell.constants'
-import { BUILDER_DEPTH, BUILDER_SPREAD, CRAFT_MIN_ALPHA, CRAFT_TAIL_PX, HOP_BEND, LEG_MIN_PX, LEG_REACH, LEG_TAIL_PX, MOON_BEND, SHUTTLE_MIN_PX, VESSEL_MIN_S } from './sceneTraffic.constants'
+import { BLINK_PX, BUILDER_DEPTH, BUILDER_GAP_PX, BUILDER_SPREAD, CONVOY_SHARE, CRAFT_INKS, CRAFT_MIN_ALPHA, HOP_BEND, LEG_MIN_PX, LEG_REACH, LEG_TAIL_PX, MIN_SPEED_PX, MOON_BEND, SHUTTLE_MIN_PX } from './sceneTraffic.constants'
+import { lanePhase, phaseDrawn } from './trafficPhase'
 import { LANE, lanesOf, type Lane } from './trafficLanes'
 import type { CivScene } from './territoryScene'
 import type { CraftLeg, SystemCraft } from './trafficTypes'
@@ -78,22 +80,37 @@ function put(fb: Framebuffer, x: number, y: number, ink: number): number {
   return 1
 }
 
-/* One craft at u along the path: its tail first, behind it along the way it flies, then its head. Not drawn within `endA` px of A or `endB` px of B, where it would sit on a body. */
-function craftAt(fb: Framebuffer, u: number, back: boolean, endA: number, endB: number, head: number, tail: number): number {
+/* One craft at u along the path, flying toward B (toward A when `back`): an open chevron (the head pixel and a wing either side of the unlit pixel behind it) and a tail from the pixel behind that, stepping down CRAFT_INKS. Not drawn within `endA` px of A or `endB` px of B, where it would sit on a body: there the body's edge blinks for the first and last BLINK_PX of the trip instead. */
+function craftAt(fb: Framebuffer, u: number, back: boolean, endA: number, endB: number): number {
   const len = Math.max(1, path.len)
-  if (u * len < endA || (1 - u) * len < endB) {
+  const fromA = u * len
+  const fromB = (1 - u) * len
+  if (fromA < endA || fromB < endB) {
+    const atA = fromA < endA
+    if ((atA ? endA - fromA : endB - fromB) <= BLINK_PX) {
+      at(atA ? endA / len : 1 - endB / len, c)
+      return put(fb, c.x, c.y, CRAFT_INKS[1])
+    }
     return 0
   }
   let n = 0
-  for (let k = CRAFT_TAIL_PX; k >= 1; k--) {
-    const t = u + ((back ? 1 : -1) * k) / len
-    if (t > 0 && t < 1) {
+  const dir = back ? 1 : -1
+  for (let k = CRAFT_INKS.length - 1; k >= 2; k--) {
+    const t = u + (dir * k) / len
+    if (t > 0 && t < 1 && t * len >= endA && (1 - t) * len >= endB) {
       at(t, c)
-      n += put(fb, c.x, c.y, tail)
+      n += put(fb, c.x, c.y, CRAFT_INKS[k])
     }
   }
+  at(Math.min(1, Math.max(0, u + (dir * 1.5) / len)), c)
+  const bx = c.x
+  const by = c.y
   at(u, c)
-  return n + put(fb, c.x, c.y, head)
+  const m = Math.hypot(bx - c.x, by - c.y) || 1
+  const dx = (bx - c.x) / m
+  const dy = (by - c.y) / m
+  n += put(fb, c.x + dx - dy, c.y + dy + dx, CRAFT_INKS[1]) + put(fb, c.x + dx + dy, c.y + dy - dx, CRAFT_INKS[1])
+  return n + put(fb, c.x, c.y, CRAFT_INKS[0])
 }
 
 /* The planets the system view draws round this star now (the close-up's own planets and a pair's lost ones are left out). */
@@ -101,13 +118,10 @@ function presentPlanets(state: SceneState, sys: ActiveSystem): PlanetSpec[] {
   return sys.spec.planets.filter((p) => !skipped(state, sys, p) && (sys.pair === null || pairKeepsPlanet(sys.pair, p)))
 }
 
-/* How far along its trip craft k of a lane is, 0 to 1: on the world years when its real length shows for VESSEL_MIN_S at the pace, else on the flow seconds. */
-function tripU(civ: CivScene, sysId: number, key: number, l: Lane, k: number): number {
-  const vessel = civ.craftPace > 0 && l.years / civ.craftPace >= VESSEL_MIN_S
-  const s = vessel ? civ.craftYears / l.years : civ.swarmSpin / l.tripS
-  const jitter = l.kind === LANE.builders ? 0 : hash32(sysId * 97 + key, k) * UNIT
-  const u = s + (k + 0.6 * jitter) / l.count
-  return u - Math.floor(u)
+/* The screen speed of a lane's craft in framebuffer pixels a second: its kind's, or its real trip's when that is slower (a slow clock), never under MIN_SPEED_PX. */
+function speedOf(civ: CivScene, l: Lane, len: number): number {
+  const real = civ.craftPace > 0 ? (len * ART_SCALE * civ.craftPace) / l.years : Infinity
+  return Math.max(MIN_SPEED_PX, Math.min(l.speedPx, real)) / ART_SCALE
 }
 
 function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, planets: PlanetSpec[], civ: CivScene, zoom: number, t: number): number {
@@ -117,12 +131,11 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
   let n = 0
   for (let li = 0; li < lanes.length; li++) {
     const l = lanes[li]
-    const head = MAP_INK.sharedEdge
-    const tail = MAP_INK.shared
     planetAnchorInto(a, sys.sx, sys.sy, zoom, l.from, t)
     const fromPx = bodyRadiusPx(planetRadiusPx(l.from.radiusEarth), zoom)
     const key = l.kind * 64 + l.from.index * 8 + Math.max(0, l.moon) + (l.to?.index ?? 0) * 512
     hide.r = 0
+    let phase = 0
     for (let k = 0; k < l.count; k++) {
       let endB = 1
       let endA = fromPx + 1
@@ -157,9 +170,18 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
         arc(a.x, a.y, sys.sx + r * Math.cos(ang), sys.sy + r * Math.sin(ang), sys.sx, sys.sy, HOP_BEND, false)
         endB = 0
       }
-      const u = tripU(civ, sys.sysId, key, l, k)
-      const back = l.both && k % 2 === 1
-      n += craftAt(fb, back ? 1 - u : u, back, back ? endB : endA, back ? endA : endB, head, tail)
+      const len = Math.max(1, path.len)
+      if (k === 0) {
+        phase = lanePhase(sys.sysId * 8192 + key, civ.swarmSpin, speedOf(civ, l, len) / len, hash32(sys.sysId * 97 + key, 0) * UNIT * 2)
+      }
+      if (l.kind === LANE.builders && k * BUILDER_GAP_PX > CONVOY_SHARE * len) {
+        break
+      }
+      const lag = l.kind === LANE.builders ? (k * BUILDER_GAP_PX) / len : (2 * k) / l.count + (0.3 * hash32(sys.sysId * 97 + key, k + 1) * UNIT) / l.count
+      const trip = phase - lag
+      const u = trip - Math.floor(trip)
+      const back = l.both && (Math.floor(trip) & 1) === 1
+      n += craftAt(fb, back ? 1 - u : u, back, endA, endB)
     }
   }
   return n
@@ -208,6 +230,7 @@ export function drawSystemTraffic(fb: Framebuffer, roster: SystemRoster, camera:
   }
   const t = state.systemTime ?? 0
   let n = 0
+  phaseDrawn()
   for (let k = 0; k < roster.count; k++) {
     const sys = roster.slots[k]
     const craft = civ.craft.get(sys.id)

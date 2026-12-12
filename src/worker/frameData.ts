@@ -10,6 +10,7 @@ import { civFrame } from '../features/civs'
 import { emptySwarmTables, swarmFrame } from '../features/civs/swarmFrame'
 import { emptyWorldTables, worldFrame } from '../features/worlds'
 import { emptyImpactTables } from './impactTables'
+import { emptySysTripTables } from './sysTripsTables'
 import { lifeFrame } from '../features/life'
 import { formingBits, NO_ROGUE, recordOf } from '../features/planetSystems'
 import { fillHoleStates } from '../features/smbh'
@@ -131,6 +132,7 @@ export function allocateFrame(capacity: number): FrameData {
     hand: new Float64Array(0),
     ...emptyWorldTables(),
     ...emptyImpactTables(),
+    ...emptySysTripTables(),
     ...allocateArrays(capacity),
   }
 }

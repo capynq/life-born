@@ -168,6 +168,11 @@ export class SimClient {
     this.transport.send({ type: 'watchImpacts', hostId, slot, armed }, [])
   }
 
+  /* The system whose trips the page shows (pacing data, never a command): the worker keeps a table of its real in-system trips. */
+  watchTrips(sysId: number | null): void {
+    this.transport.send({ type: 'watchTrips', sysId }, [])
+  }
+
   worldLookBack(civ: number): void {
     this.transport.send({ type: 'worldLookBack', civ }, [])
   }

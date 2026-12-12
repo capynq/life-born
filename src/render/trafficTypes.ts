@@ -12,7 +12,7 @@ export interface SystemCraft {
   left: boolean
   /* How far the hops reach: 0 none, 1 the seat's moons and its nearest worlds, 2 every world. */
   hops: number
-  /* Craft on each hop lane at once. */
+  /* Craft on each hop lane at once, on average (the lanes share the rounded total, nearest first). */
   busy: number
   /* Habitats on the seat's ring that shuttles serve, 0 for none, and the ring itself (0 to 1), which places them as the ring mark does. */
   habitats: number

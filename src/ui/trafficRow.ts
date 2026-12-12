@@ -1,7 +1,7 @@
 import { artCanvas, SPRITE_ART } from './artUnit'
 import { element, setText } from './dom'
 import { attachElementTip, type TipLayer } from './tooltip'
-import { GLYPH_DIM_HEX, GLYPH_HEX, TRAFFIC_GLYPHS, type TrafficGlyph } from './trafficRow.constants'
+import { CRAFT_GLYPHS, GLYPH_INKS, TRAFFIC_GLYPHS, type TrafficGlyph } from './trafficRow.constants'
 
 /* One kind of craft on the row: its glyph and a short count. */
 export interface TrafficItem {
@@ -21,10 +21,11 @@ function drawGlyph(canvas: HTMLCanvasElement, glyph: TrafficGlyph): void {
     return
   }
   ctx.clearRect(0, 0, SPRITE_ART, SPRITE_ART)
+  const inks = GLYPH_INKS[CRAFT_GLYPHS.has(glyph) ? 'craft' : 'ship']
   TRAFFIC_GLYPHS[glyph].forEach((line, y) => {
     for (let x = 0; x < line.length; x++) {
       if (line[x] !== '.') {
-        ctx.fillStyle = line[x] === '#' ? GLYPH_HEX : GLYPH_DIM_HEX
+        ctx.fillStyle = line[x] === '#' ? inks.lit : inks.dim
         ctx.fillRect(x, y, 1, 1)
       }
     }

@@ -24,7 +24,7 @@ const HOME_RATE = TENTH / (SWARM.homeTenthMyr * MYR)
 const INWARD_RATE = TENTH / (SWARM.inwardTenthMyr * MYR)
 
 /* The swarm a civ's own light gains per year: a tenth per tenthMyr / P at the home star (inward civs faster), lightRate times that and times the light's richness anywhere else. */
-function ratePerYear(civ: Civ, light: number, rich: number): number {
+export function ratePerYear(civ: Civ, light: number, rich: number): number {
   const base = civ.P * (civ.stage === STAGE.inward ? INWARD_RATE : HOME_RATE)
   return light === civ.home ? base : base * SWARM.lightRate * rich
 }
@@ -61,6 +61,11 @@ export function visitSwarm(civ: Civ, t: LightTable, s: number, light: number, ye
   const next = v + ratePerYear(civ, light, t.rich[s]) * (year - at)
   t.swarm[light] = next > 1 ? 1 : next
   return t.swarm[light]
+}
+
+/* Whether `visitSwarm` would let the swarm of settled light `light` (table slot s) grow now: begun, not full, its owner not paused and, away from the home star, not short. Read-only; the same test as the growth line of `visitSwarm`. */
+export function swarmBuilding(civ: Civ, t: LightTable, s: number, light: number): boolean {
+  return t.swarmAt[light] >= 0 && t.swarm[light] < 1 && !swarmPaused(civ) && (light === civ.home || (t.flags[s] & LIGHT_FLAG.short) === 0)
 }
 
 /* The swarm on a light at `year`, evaluated and never written: a held light keeps the value of its last visit, a derelict one loses a tenth per decayMyr from the year it was left. */

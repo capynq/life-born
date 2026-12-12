@@ -5,6 +5,7 @@ import { installCivHooks } from '../dev/civHooks'
 import { installHandHooks } from '../dev/handHooks'
 import { installWorldHooks } from '../dev/worldHooks'
 import { installImpactHooks } from '../dev/impactHooks'
+import { installTripHooks } from '../dev/tripHooks'
 import type { ImpactWiring } from './impactWiring'
 import type { HandWiring } from './handWiring'
 import { installDevHooks } from '../dev/hooks'
@@ -170,6 +171,7 @@ export function wireDevHooks(w: DevWiring): void {
       shownComet: () => closeUp.shown?.comet ?? null,
     },
   })
+  installTripHooks(w.impacts.trips)
   const worldSource = { worlds: client.worlds, watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world), worldLookBack: (civ: number) => client.worldLookBack(civ) }
   installWorldHooks(worldSource, (hostId, slot) => {
     const frame = client.latest

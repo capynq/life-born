@@ -79,6 +79,13 @@ describe('one sender of the watched impacts (LB-129)', () => {
     expect(own.length).toBe(1)
   })
 
+  test('the worker is asked to watch a system\'s trips from one line, which only TripWatch\'s send reaches', () => {
+    expect(hits(/\.watchTrips\??\.?\(/, [])).toEqual(['src/app/impactWiring.ts: this.trips = new TripWatch((sysId) => deps.client.watchTrips?.(sysId))'])
+    expect(hits(/\bnew TripWatch\(/, [])).toEqual(['src/app/impactWiring.ts: this.trips = new TripWatch((sysId) => deps.client.watchTrips?.(sysId))'])
+    const own = readFileSync(join(ROOT, 'src/app/tripWatch.ts'), 'utf8').split('\n').filter((line) => /this\.send\(/.test(line))
+    expect(own.length).toBe(1)
+  })
+
   test('the automatic slow-down is the one place a fall changes the pick', () => {
     expect(hits(/\bIMPACT_WATCH\b/, ['src/app/impact.constants.ts', 'src/config.ts'])).toEqual([])
     expect(hits(/\bIMPACT_WATCH_YEARS_PER_SECOND\b/, ['src/app/impactSlow.ts', 'src/app/impact.constants.ts'])).toEqual([])

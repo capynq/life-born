@@ -155,7 +155,7 @@ describe('the selection falls back to the planet when the row lands', () => {
     rows[IMPACT_COL.hitEpoch] = HIT_EPOCH
     rows[IMPACT_COL.approach] = 0.6
     rows[IMPACT_COL.sizeKm] = 400
-    return { steps: opts.steps, paceScale: 1, worldYear: 0, speed: 1, count: 1, id: Uint32Array.of(HOST), mass: Float32Array.of(12), impactHost: HOST, impactStamp: opts.stamp, impactCount: opts.rows ? 1 : 0, impactRows: rows, impactHold: -1 } as unknown as FrameData
+    return { steps: opts.steps, paceScale: 1, worldYear: 0, speed: 1, count: 1, id: Uint32Array.of(HOST), kind: Uint8Array.of(Kind.Star), sysId: Int32Array.of(-1), mass: Float32Array.of(12), impactHost: HOST, impactStamp: opts.stamp, impactCount: opts.rows ? 1 : 0, impactRows: rows, impactHold: -1 } as unknown as FrameData
   }
 
   test('a comet that lands is the planet again in the same step, and a live one stays selected', () => {

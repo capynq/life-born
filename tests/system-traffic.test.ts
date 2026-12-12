@@ -6,6 +6,8 @@ import { SceneRenderer } from '../src/render/scene'
 import { drawSystemTraffic } from '../src/render/sceneTraffic'
 import { emptyScene, type CivScene } from '../src/render/territoryScene'
 import { hohmannYears, LANE, lanesOf } from '../src/render/trafficLanes'
+import { lanePhase } from '../src/render/trafficPhase'
+import { MIN_SPEED_PX } from '../src/render/sceneTraffic.constants'
 import type { CraftLeg, SystemCraft } from '../src/render/trafficTypes'
 import type { PlanetSpec } from '../src/systems'
 import { STAGE } from '../src/systems/civ/config'
@@ -31,7 +33,7 @@ describe('who has craft (LB-133 step 6)', () => {
 
   test('more as the stage rises; a golden age fills, a civil war thins; habitats from the ring', () => {
     const busy = [STAGE.spacefaring, STAGE.starfaring, STAGE.inward].map((s) => seatCraftOf(seat(s)).busy)
-    expect(busy).toEqual([1, 2, 3])
+    expect(busy).toEqual([1, 2, 2.5])
     expect(seatCraftOf(seat(STAGE.spacefaring)).hops).toBe(1)
     expect(seatCraftOf(seat(STAGE.starfaring)).hops).toBe(2)
     expect(seatCraftOf(seat(STAGE.starfaring, PATTERN.golden)).busy).toBe(3)
@@ -67,14 +69,44 @@ describe('lanes between real bodies', () => {
     expect(hohmannYears(1 / 2.7, 1.52 / 2.7, 1)).toBeCloseTo(0.709, 2)
   })
 
-  test('reach 1: the seat\'s moons and its two nearest worlds; reach 2: every world; builders from inner rocky worlds', () => {
+  test('reach 1: the seat\'s moons and its two nearest worlds; reach 2: every world; builders in one convoy from one world', () => {
     const near = lanesOf(craftOf({ hops: 1 }), worlds, 1, 0.5)
     expect(near.filter((l) => l.kind === LANE.moon).length).toBe(2)
     expect(near.filter((l) => l.kind === LANE.hop).map((l) => l.to?.index).sort()).toEqual([1, 3])
     expect(lanesOf(craftOf({ hops: 2 }), worlds, 1, 0.5).filter((l) => l.kind === LANE.hop).length).toBe(4)
     const build = lanesOf(craftOf({ hops: 0, builders: 5, seat: -1 }), worlds, 1, 0.5)
-    expect(build.map((l) => [l.from.index, l.count])).toEqual([[0, 3], [2, 2]])
+    expect(build.map((l) => [l.from.index, l.count])).toEqual([[0, 5]])
     expect(lanesOf(craftOf({ hops: 0, builders: 4, builderSeat: 3 }), worlds, 1, 0.5).map((l) => l.from.index)).toEqual([3])
+  })
+
+  test('the hop craft are shared over the lanes, nearest first: a space-age seat 1 to 3 in all, a starfaring one a few on each', () => {
+    const hopCraft = (busy: number, hops: number): number[] => lanesOf(craftOf({ hops, busy }), worlds, 1, 0.5).filter((l) => l.kind === LANE.hop).map((l) => l.count)
+    expect(hopCraft(1, 1)).toEqual([1, 1])
+    expect(hopCraft(0.5, 2)).toEqual([1, 1])
+    expect(hopCraft(2, 2)).toEqual([2, 2, 2, 2])
+    expect(hopCraft(1.25, 2)).toEqual([2, 1, 1, 1])
+  })
+
+  test('every lane flies at a screen speed in the watchable window', () => {
+    const lanes = lanesOf(craftOf({ hops: 2, habitats: 6, ring: 1, builders: 3 }), worlds, 1, 0.5)
+    expect(new Set(lanes.map((l) => l.kind)).size).toBe(4)
+    for (const l of lanes) {
+      expect(l.speedPx).toBeGreaterThanOrEqual(MIN_SPEED_PX)
+      expect(l.speedPx).toBeLessThanOrEqual(40)
+    }
+  })
+})
+
+describe('a lane\'s place is carried from draw to draw', () => {
+  test('it moves by the flow seconds times its rate, stands while the clock stands, and a load or a stall moves nothing', () => {
+    const key = 987654321
+    expect(lanePhase(key, 10, 0.5, 0.25)).toBeCloseTo(0.25, 9)
+    expect(lanePhase(key, 10, 0.5, 0)).toBeCloseTo(0.25, 9)
+    expect(lanePhase(key, 10.2, 0.5, 0)).toBeCloseTo(0.35, 9)
+    expect(lanePhase(key, 10.4, 2, 0)).toBeCloseTo(0.75, 9)
+    expect(lanePhase(key, 30, 0.5, 0)).toBeCloseTo(0.75, 9)
+    expect(lanePhase(key, 3, 0.5, 0)).toBeCloseTo(0.75, 9)
+    expect(lanePhase(key, 3.4, 4, 0)).toBeCloseTo(0.35, 9)
   })
 })
 
@@ -181,7 +213,7 @@ describe('drawing the craft', () => {
     }
     expect(bytes(render(civWith(BUSY, 101, 0.3, 4), 3))).toBe(bytes(a))
     expect(craftPixels(9)).toEqual(craftPixels(3))
-    expect(bytes(render(civWith(BUSY, 101, 0.6, 5), 3))).not.toBe(bytes(a))
+    expect(bytes(render(civWith(BUSY, 101, 0.6, 4.3), 3))).not.toBe(bytes(a))
   })
 
   test('a launch\'s vessel flies out from the star along its true heading', () => {

@@ -29,7 +29,7 @@ export function seatCraftOf(info: SeatInfo): SeatCraft {
   }
   return {
     hops,
-    busy: Math.max(1, Math.round((BUSY_BY_STAGE[info.stage] ?? 1) * mul)),
+    busy: (BUSY_BY_STAGE[info.stage] ?? 1) * mul,
     habitats: Math.floor(Math.min(1, Math.max(0, info.ring)) * RING_HABITATS),
   }
 }
