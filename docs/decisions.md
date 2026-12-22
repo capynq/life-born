@@ -2,6 +2,11 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-12-22
+
+- **Milestone 2 is version 1.0, ready to publish** (owner: "Write it down"). Five stages: the living universe (LB-133), the owner's play-check, more to do as a player, beauty and polish, then 1.0. The stages, their tasks and the exit check are in [milestone-2-version-1.md](milestone-2-version-1.md). From 1.0 on, saves survive updates.
+- **Wars on a watched world are slow enough to watch** (owner: "Build slower wars", on the recommendation; LB-133). Every war in the sim moves in fine steps in every age, and while the world you watch is at war the held clock drops to 10 years a second. A home world's history grows from about 2 minutes to an expected 6 to 8. A pick of your own, or a click on the clock's mark, still lets go of the hold.
+
 ## 2026-12-11
 
 - **Beauty for scale is allowed, if looking closer finds something real** (owner, on LB-133: "we can draw something more-less fake just for scale and beauty picture, but we still should be able to look into it closer and game will process it a bit more than just predictable path"). Far away, traffic may be flow dots on real lanes; at the level where one dot is a thing, the sim holds a record for it with outcomes from the world's state. This relaxes the 2026-11-27 "nothing fake" rule for distant views only. The same approach is to give galaxies real forms and clouds instead of "constantly resizing circles". The build order of the design note is approved.
