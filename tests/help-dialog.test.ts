@@ -167,7 +167,7 @@ describe('help groups', () => {
   test('every help entry is still defined', () => {
     expect(CONTROLS).toHaveLength(43)
     expect(COSMOS_CONTROLS).toHaveLength(3)
-    expect(LEGEND).toHaveLength(42)
+    expect(LEGEND).toHaveLength(41)
     expect(CONTROL_GROUPS.map((group) => group.entries.length)).toEqual([5, 8, 5, 6, 19])
   })
 })

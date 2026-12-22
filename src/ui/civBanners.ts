@@ -64,8 +64,8 @@ function edgeSpots(item: BannerItem, width: number, height: number): Box[] {
   return out
 }
 
-/* Greedy declutter: items biggest first; each takes the first free spot of above, below, right, left, then a row further above or below its anchor (an edge banner: along the edge), else is dropped. At most `max` show. Returns the placed items with their boxes. */
-export function placeBanners(items: readonly BannerItem[], avoid: readonly Box[], width: number, height: number, max: number): { item: BannerItem; box: Box }[] {
+/* Greedy declutter: items biggest first; each takes the first free spot of above, below, right, left, then a row further above or below its anchor (an edge banner: along the edge), else is dropped. A free spot that also keeps off `rather` comes first. At most `max` show. Returns the placed items with their boxes. */
+export function placeBanners(items: readonly BannerItem[], avoid: readonly Box[], width: number, height: number, max: number, rather: readonly Box[] = []): { item: BannerItem; box: Box }[] {
   const order = [...items].sort((a, b) => b.size - a.size || (a.key < b.key ? -1 : 1))
   const placed: { item: BannerItem; box: Box }[] = []
   for (const item of order) {
@@ -78,12 +78,10 @@ export function placeBanners(items: readonly BannerItem[], avoid: readonly Box[]
     const right = { ...above, x: item.x + LIFT_PX * 0.6, y: item.y - above.h / 2 }
     const left = { ...right, x: item.x - LIFT_PX * 0.6 - above.w }
     const spots = Number.isNaN(item.edge) ? [above, below, right, left, { ...above, y: above.y - step }, { ...below, y: below.y + step }] : edgeSpots(item, width, height)
-    for (const box of spots) {
-      const inside = box.x >= 0 && box.y >= 0 && box.x + box.w <= width && box.y + box.h <= height
-      if (inside && !placed.some((p) => overlaps(p.box, box)) && !avoid.some((a) => overlaps(a, box))) {
-        placed.push({ item, box })
-        break
-      }
+    const free = spots.filter((box) => box.x >= 0 && box.y >= 0 && box.x + box.w <= width && box.y + box.h <= height && !placed.some((p) => overlaps(p.box, box)) && !avoid.some((a) => overlaps(a, box)))
+    const box = free.find((spot) => !rather.some((r) => overlaps(r, spot))) ?? free[0]
+    if (box !== undefined) {
+      placed.push({ item, box })
     }
   }
   return placed

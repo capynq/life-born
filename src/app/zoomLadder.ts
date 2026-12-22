@@ -20,7 +20,6 @@ import {
   SYSTEM_LABELS_FROM,
   SYSTEM_MARKS_FROM,
   SYSTEM_MARKS_LIFT,
-  SWARM_HALOS_UNTIL_SYSTEM,
   SYSTEM_CRAFT_FROM,
   SYSTEM_CRAFT_FULL,
   type Level,
@@ -82,7 +81,6 @@ export const RULES = {
   civLabels: { shown: (b) => !isSurface(b.surface ?? 0), alpha: full },
   farView: { shown: (b) => b.far > FAR_VIEW_ABOVE, alpha: full },
   systemCraft: { shown: (b) => b.system >= SYSTEM_CRAFT_FROM, alpha: (b) => Math.min(1, (b.system - SYSTEM_CRAFT_FROM) / (SYSTEM_CRAFT_FULL - SYSTEM_CRAFT_FROM)) },
-  swarmHalos: { shown: (b) => b.system < SWARM_HALOS_UNTIL_SYSTEM, alpha: (b) => 1 - b.system / SWARM_HALOS_UNTIL_SYSTEM },
 } satisfies Record<string, LayerRule>
 
 export type RuleName = keyof typeof RULES

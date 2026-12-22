@@ -313,11 +313,6 @@ export class CivPage {
     return this.trafficView
   }
 
-  /* The share of a star's light its swarm catches (W5), 0 for none: the card portrait draws it. */
-  swarmOf(hostId: number): number {
-    return this.layer.swarms.of(hostId)?.swarm ?? 0
-  }
-
   galaxyLine(members: ReadonlySet<number>): string | null {
     return galaxyCivLine(this.d.seed, galaxyShares(this.layer.book, members, 0))
   }

@@ -3,12 +3,14 @@ import { WORLD_CITY_NAMES, WORLD_COUNTRY_NAMES, WORLD_LOG_COLUMNS, WORLD_REGION_
 import { CityRecords, cityOn } from '../src/app/cityRecord'
 import { CitySurface, type CityClose } from '../src/app/citySurface'
 import { SURFACE_SPAN, TOWN_PICK_ART } from '../src/app/citySurface.constants'
-import { cityPose, depthAfter, entersSurface, glideDepth, isSurface, nightOfLight, restScale, townUnder, turnDrift, type TownSpot } from '../src/app/citySurfaceRules'
+import { cityPose, depthAfter, entersSurface, glideDepth, isSurface, nightOfLight, shownWindow, townUnder, turnDrift, type TownSpot } from '../src/app/citySurfaceRules'
 import { cityWorldOf, famineRunning, fallYearOf } from '../src/app/cityWorld'
 import { levelOf, RULES } from '../src/app/zoomLadder'
-import { closerCityOf, type WorldLook } from '../src/render/closer/fromWorld'
+import { closerCityOf, siteOf, type WorldLook } from '../src/render/closer/fromWorld'
 import { drawCloser, prepareCloser, resolveCloser } from '../src/render/closer/draw'
-import { VIEW_H, VIEW_W } from '../src/render/closer/types'
+import { CORE_FRAME, frameFor, restScale } from '../src/render/closer/frame'
+import { PATCH_COLS, PATCH_ROWS, VIEW_H, VIEW_W } from '../src/render/closer/types'
+import { siteOf as regionCell } from '../src/render/worldSite'
 import { buildWorldMap, type WorldMap } from '../src/render/worldMap'
 import { STAGE } from '../src/systems/civ/config'
 import { advance } from '../src/systems/civ/loop'
@@ -116,27 +118,74 @@ describe('the surface level rules', () => {
     expect(townUnder(spots.filter((s) => s.region === 3), 101, 100)).toBeNull()
   })
 
-  test('the handover: at depth 0 the centre of town sits on the town’s mark, at depth 1 the picture is centred on whole device pixels', () => {
-    const view = { w: 1280, h: 800, dpr: 2, art: 3 }
+  test('the handover: at depth 0 the centre of town sits on the town’s mark, at depth 1 the picture lies on whole device pixels', () => {
+    const view = { w: 1290, h: 806, dpr: 2 }
     const anchor = { x: 411, y: 233 }
     for (const [cx, cy] of [[120, 64], [97, 51], [150, 80]]) {
-      const p0 = cityPose(0, anchor, view, cx, cy)
-      expect(p0.left + cx * p0.scale).toBeCloseTo(anchor.x, 9)
-      expect(p0.top + cy * p0.scale).toBeCloseTo(anchor.y, 9)
+      const placed = frameFor(view, cx, cy)
+      const { frame } = placed
+      const at = (depth: number): ReturnType<typeof cityPose> => cityPose(depth, anchor, placed, 3, cx, cy)
+      const p0 = at(0)
+      expect(p0.left + (frame.ox + cx) * p0.scale).toBeCloseTo(anchor.x, 9)
+      expect(p0.top + (frame.oy + cy) * p0.scale).toBeCloseTo(anchor.y, 9)
       expect(p0.image).toBe(0)
       expect(VIEW_W * p0.scale).toBeCloseTo(6 * 3, 9)
-      const p = cityPose(0.05, anchor, view, cx, cy)
-      expect(Math.hypot(p.left + cx * p.scale - anchor.x, p.top + cy * p.scale - anchor.y)).toBeLessThan(5)
-      const p1 = cityPose(1, anchor, view, cx, cy)
-      expect(p1.scale).toBe(restScale(1280, 800, 2))
+      const p = at(0.05)
+      expect(Math.hypot(p.left + (frame.ox + cx) * p.scale - anchor.x, p.top + (frame.oy + cy) * p.scale - anchor.y)).toBeLessThan(5)
+      const p1 = at(1)
+      expect([p1.scale, p1.left, p1.top]).toEqual([placed.scale, placed.left, placed.top])
       expect((p1.scale * view.dpr) % 1).toBe(0)
-      expect((p1.left * view.dpr) % 1).toBe(0)
-      expect((p1.top * view.dpr) % 1).toBe(0)
-      expect(Math.abs(p1.left + (VIEW_W * p1.scale) / 2 - 640)).toBeLessThanOrEqual(0.5)
-      expect(Math.abs(p1.top + (VIEW_H * p1.scale) / 2 - 400)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs((p1.left * view.dpr) % 1)).toBe(0)
+      expect(Math.abs((p1.top * view.dpr) % 1)).toBe(0)
+      const near = at(1 - 1e-7)
+      expect(near.left).toBeCloseTo(p1.left, 2)
+      expect(near.top).toBeCloseTo(p1.top, 2)
     }
-    expect(restScale(1280, 800, 1)).toBe(5)
-    expect(restScale(1440, 900, 1.5)).toBe(9 / 1.5)
+    expect(restScale({ w: 1280, h: 800, dpr: 1 })).toBe(5)
+    expect(restScale({ w: 1440, h: 900, dpr: 1.5 })).toBe(8 / 1.5)
+  })
+
+  test('at rest the core is whole on screen, the picture reaches every edge with under one city pixel over it, and the town is centred when there is room', () => {
+    const exact = frameFor({ w: 1280, h: 800, dpr: 1 }, 97, 51)
+    expect(exact).toEqual({ frame: CORE_FRAME, scale: 5, left: 0, top: 0 })
+    for (const [w, h, dpr] of [[1280, 800, 1], [1440, 900, 1], [1440, 900, 2], [1920, 969, 1], [1536, 730, 1.25], [1366, 650, 1], [1290, 700, 1], [3440, 1300, 1], [2560, 1080, 1.5], [1000, 1300, 1]]) {
+      for (const [cx, cy] of [[128, 80], [90, 50], [200, 120]]) {
+        const view = { w, h, dpr }
+        const { frame, scale, left, top } = frameFor(view, cx, cy)
+        const eps = 1 / dpr + 1e-9
+        for (const [size, before, start, side, core, centre] of [[frame.w, frame.ox, left, w, VIEW_W, cx], [frame.h, frame.oy, top, h, VIEW_H, cy]]) {
+          expect(start).toBeLessThanOrEqual(0)
+          expect(start).toBeGreaterThan(-scale)
+          expect(start + size * scale).toBeGreaterThanOrEqual(side - 1e-9)
+          expect(start + size * scale).toBeLessThan(side + scale + eps)
+          const first = start + before * scale
+          expect(first).toBeGreaterThanOrEqual(-1e-9)
+          expect(first + core * scale).toBeLessThanOrEqual(side + 1e-9)
+          const middle = first + centre * scale
+          const room = Math.min(centre, core - centre) * scale + (side - core * scale) >= side / 2
+          if (room) {
+            expect(Math.abs(middle - side / 2)).toBeLessThanOrEqual(eps)
+          } else {
+            expect(Math.min(first, side - first - core * scale)).toBeLessThanOrEqual(eps)
+          }
+        }
+      }
+    }
+  })
+
+  test('the window of what shows agrees with the pose, at rest and while the picture grows', () => {
+    const view = { w: 1366, h: 650, dpr: 1 }
+    const [cx, cy] = [97, 51]
+    const placed = frameFor(view, cx, cy)
+    const { frame } = placed
+    expect(frame).toEqual({ w: 342, h: 163, ox: 74, oy: 3 })
+    expect(shownWindow(cityPose(1, { x: 0, y: 0 }, placed, 3, cx, cy), view, frame)).toEqual({ x0: -frame.ox, y0: -frame.oy, x1: frame.w - frame.ox, y1: frame.h - frame.oy })
+    for (const depth of [0.2, 0.5, 0.8, 0.95, 1]) {
+      const pose = cityPose(depth, { x: 1340, y: 20 }, placed, 3, cx, cy)
+      expect(shownWindow(pose, view, frame)).toEqual({ x0: -frame.ox, y0: -frame.oy, x1: frame.w - frame.ox, y1: frame.h - frame.oy })
+    }
+    const off = shownWindow({ scale: 2, left: -21, top: 500 }, view, frame)
+    expect(off).toEqual({ x0: 10 - frame.ox, y0: -frame.oy, x1: frame.w - frame.ox, y1: 75 - frame.oy })
   })
 
   test('night follows the light on the site; the held turn undoes the globe’s drift the short way round', () => {
@@ -177,6 +226,36 @@ describe('the city from the page’s tables', () => {
       compared++
     }
     expect(compared).toBeGreaterThan(4)
+  })
+
+  test('the land round a town flows as the world’s own rivers do, and the row repeated past a pole has none', () => {
+    const { climate, input, land } = grown.look
+    let past = 0
+    let flows = 0
+    for (let region = 0; region < WORLD.regions; region++) {
+      const site = siteOf(grown.look, region)
+      const centre = regionCell(land, region)
+      if (centre < 0) {
+        continue
+      }
+      const cellOf = (p: number): number => {
+        const row = Math.floor(centre / input.cols) + Math.floor(p / PATCH_COLS) - (PATCH_ROWS >> 1)
+        const col = (centre + (p % PATCH_COLS) - (PATCH_COLS >> 1) + input.cols - (centre - (centre % input.cols))) % input.cols
+        return row < 0 || row >= input.rows ? -1 : row * input.cols + col
+      }
+      for (let p = 0; p < site.river.length; p++) {
+        const cell = cellOf(p)
+        if (cell < 0) {
+          past++
+          expect([site.river[p], site.down[p]]).toEqual([0, -1])
+        } else if (site.down[p] >= 0) {
+          flows++
+          expect(cellOf(site.down[p])).toBe(climate.downstream[cell])
+        }
+      }
+    }
+    expect(past).toBeGreaterThan(0)
+    expect(flows).toBeGreaterThan(0)
   })
 
   test('the famine and the Fall are read from the log only where it is exact', () => {

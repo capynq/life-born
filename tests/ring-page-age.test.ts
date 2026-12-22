@@ -28,6 +28,8 @@ function emptyRoster(): SystemRoster {
     sx: 0,
     sy: 0,
     dist: 0,
+    radius: 0,
+    base: 1,
     spec: { designation: '', planets: [], belts: [] },
     full: { designation: '', planets: [], belts: [] },
     light: starLight(0),

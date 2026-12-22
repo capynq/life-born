@@ -9,9 +9,10 @@ import { bodyRadiusPx } from './closeup'
 import type { Framebuffer } from './framebuffer'
 import { moonAnchorInto, moonBoundPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planetGeometry'
 import { focusDimFor } from './sceneMath'
-import { homeSlotOf, ringHabitatInto, ringMarkHabitats, shellOrbitX, shellRadiusPx, skipped } from './sceneSwarms'
+import { homeSlotOf, ringHabitatInto, ringMarkHabitats, shellOrbitX, skipped } from './sceneSwarms'
+import { shellRadiusPx } from './swarmStars'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
-import { RING_MARK_PAD_PX } from './swarmShell.constants'
+import { RING_MARK_PAD_PX } from './homeRingMark.constants'
 import { BUILDER_DEPTH, BUILDER_GAP_PX, BUILDER_SPREAD, CONVOY_SHARE, CRAFT_MIN_ALPHA, HOP_BEND, LEG_MIN_PX, LEG_REACH, LEG_TAIL_PX, MIN_SPEED_PX, MOON_BEND, SHUTTLE_MIN_PX } from './sceneTraffic.constants'
 import { lanePhase, phaseDrawn } from './trafficPhase'
 import { flowDrawn, handover, handoverDrawn, laneKey, type Handover } from './trafficHandover'
@@ -21,7 +22,7 @@ import { LANE, lanesOf, type Lane } from './trafficLanes'
 import type { CivScene } from './territoryScene'
 import type { CraftLeg, SystemCraft } from './trafficTypes'
 
-/* In-system craft in the system view (builders aim at the shell exactly as drawSystemSwarms sizes it) (LB-133 step 6; design 2 and 3): each lane's craft fly a curved path between the drawn places of real bodies, a hop of real length on the traffic's world years when one lasts long enough to see, else as a steady flow on the traffic's seconds; both clocks stand while paused. A craft is a solid pale head pixel and a short grey tail, neutral inks that stand out from its people's coloured arcs and orbits (a dithered moving pixel blinks), smaller than any body; builders fly in file on one curve from their world to the shell. Each craft's place on its lane comes from (sysId, lane, craft), never Math.random. A launch's leg is a larger vessel on the true heading of its lane. Returns the pixels written. */
+/* In-system craft in the system view (builders aim at the shell exactly as shellRadiusPx sizes it) (LB-133 step 6; design 2 and 3): each lane's craft fly a curved path between the drawn places of real bodies, a hop of real length on the traffic's world years when one lasts long enough to see, else as a steady flow on the traffic's seconds; both clocks stand while paused. A craft is a solid pale head pixel and a short grey tail, neutral inks that stand out from its people's coloured arcs and orbits (a dithered moving pixel blinks), smaller than any body; builders fly in file on one curve from their world to the shell. Each craft's place on its lane comes from (sysId, lane, craft), never Math.random. A launch's leg is a larger vessel on the true heading of its lane. Returns the pixels written. */
 
 const UNIT = 1 / 4294967296
 const a: Point = { x: 0, y: 0 }
@@ -89,7 +90,7 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
         endA = 0
         endB = 0
       } else {
-        const r = shellRadiusPx(sys, shellSlot, zoom) * BUILDER_DEPTH
+        const r = shellRadiusPx(sys, zoom) * BUILDER_DEPTH
         const ang = Math.atan2(a.y - sys.sy, a.x - sys.sx) + BUILDER_SPREAD * (2 * hash32(sys.sysId * 7 + li, 0) * UNIT - 1)
         arc(a.x, a.y, sys.sx + r * Math.cos(ang), sys.sy + r * Math.sin(ang), sys.sx, sys.sy, HOP_BEND, false)
         endB = 0

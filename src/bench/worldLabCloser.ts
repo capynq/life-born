@@ -1,6 +1,7 @@
 import { closerCityOf, familyOf, type WorldLook } from '../render/closer/fromWorld'
-import { drawCloser, prepareCloser, resolveCloser, type CloserScene } from '../render/closer/draw'
-import { CAUSE_NAMES, FAMILY_NAMES, VIEW_H, VIEW_W, type CloserCity } from '../render/closer/types'
+import { drawCloser, prepareCloser, reframeCloser, resolveCloser, type CloserScene } from '../render/closer/draw'
+import { frameFor, type CloserFrame, type CloserView } from '../render/closer/frame'
+import { CAUSE_NAMES, FAMILY_NAMES, type CloserCity } from '../render/closer/types'
 import { NO_CITY } from '../systems/world/config'
 import { cityName } from '../systems/world/names'
 import { cityById } from '../systems/world/state'
@@ -61,7 +62,7 @@ export class CloserPane {
   private readonly nightB = button('Night', 'Night: the lights are the bright thing')
   private readonly cycleB = button('Cycle', 'A slow day and night')
   private readonly ctx: CanvasRenderingContext2D
-  private readonly image: ImageData
+  private image: ImageData
   private readonly scenes = new Map<number, CloserScene>()
   private readonly costs: number[] = []
   last: CloserCity | null = null
@@ -71,10 +72,8 @@ export class CloserPane {
     this.root.className = 'wl-closer'
     this.root.hidden = true
     this.canvas.className = 'wl-closer-canvas'
-    this.canvas.width = VIEW_W
-    this.canvas.height = VIEW_H
     this.ctx = this.canvas.getContext('2d') as CanvasRenderingContext2D
-    this.image = this.ctx.createImageData(VIEW_W, VIEW_H)
+    this.image = this.ctx.createImageData(this.canvas.width, this.canvas.height)
     const head = document.createElement('div')
     head.className = 'wl-closer-head'
     this.title.className = 'wl-closer-title'
@@ -119,6 +118,18 @@ export class CloserPane {
     return Math.max(0, Math.min(1, (k - 0.3) / 0.4))
   }
 
+  /* Lays the canvas over the pane as the game lays its picture over the view (closer/frame.ts). */
+  private place(view: CloserView, cx: number, cy: number): CloserFrame {
+    const { frame, scale, left, top } = frameFor(view, cx, cy)
+    if (this.canvas.width !== frame.w || this.canvas.height !== frame.h) {
+      this.canvas.width = frame.w
+      this.canvas.height = frame.h
+      this.image = this.ctx.createImageData(frame.w, frame.h)
+    }
+    Object.assign(this.canvas.style, { left: `${left}px`, top: `${top}px`, width: `${frame.w * scale}px`, height: `${frame.h * scale}px` })
+    return frame
+  }
+
   private sceneFor(city: CloserCity): CloserScene {
     const key = city.seed ^ (city.family << 28)
     let scene = this.scenes.get(key)
@@ -145,12 +156,13 @@ export class CloserPane {
     if (city === undefined) {
       this.title.textContent = 'No town here yet'
       this.facts.textContent = ''
-      this.ctx.clearRect(0, 0, VIEW_W, VIEW_H)
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height)
       return false
     }
     const rec = closerCityOf(look, s, city, year, familyOf(look))
     this.last = rec
     const scene = this.sceneFor(rec)
+    reframeCloser(scene, rec, this.place({ w: this.root.clientWidth, h: this.root.clientHeight, dpr: window.devicePixelRatio }, scene.plan.cx, scene.plan.cy))
     const t0 = performance.now()
     drawCloser(scene, rec, time)
     resolveCloser(scene, rec, this.nightAt(time), this.image.data)

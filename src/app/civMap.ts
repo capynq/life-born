@@ -26,6 +26,8 @@ export interface CivSceneInput {
   still?: boolean
   /* A world's place on screen at system zoom, from its host star's view index, body id and planet slot. */
   worldAt?: (index: number, slot: number) => { x: number; y: number } | null
+  /* The radius on screen of the plates round a swarmed star, by its view index. */
+  plateAt?: (index: number) => number
 }
 
 export interface CivAnchor {
@@ -68,12 +70,16 @@ export class CivMapBuilder {
   readonly scene: CivScene = emptyScene()
   readonly anchors: CivAnchor[] = []
   readonly worlds: WorldLabel[] = []
+  /* The plates on screen at system zoom (art px), which the world labels keep off. */
+  readonly plateDiscs: { x: number; y: number; r: number }[] = []
   readonly inView = new Set<number>()
   seen = false
   rowX = new Float32Array(0)
   rowY = new Float32Array(0)
   /* The pairs of civs that chose a border (CivChronicle), the only fact a border line is drawn from. */
   borders: ReadonlySet<number> = new Set()
+  /* The systems whose star's plates show whose it is, so it gets no pip (SwarmIndex.plated). */
+  plated: ReadonlySet<number> = new Set()
   /* The routes addRoutes drew this scene (indexes into shapes.routes), the only lanes trade flow runs on. */
   readonly drawn: number[] = []
   readonly tradeFlow = new TradeFlow()
@@ -138,6 +144,7 @@ export class CivMapBuilder {
     out.pips.length = 0
     this.anchors.length = 0
     this.worlds.length = 0
+    this.plateDiscs.length = 0
     this.drawn.length = 0
     this.seen = false
     out.view = input.civView === true
@@ -215,7 +222,10 @@ export class CivMapBuilder {
         }
         put(this.rowX[r], this.rowY[r], b.share[r], (b.flags[r] & 2) !== 0)
         s.alpha[n - 1] = fade * fx.fadeInOf(b.sys[r], shape.civ, input.at)
-        if (pips > 0 && this.onScreen(input, r, 2)) {
+        if (this.plated.has(b.sys[r])) {
+          s.alpha[n - 1] *= 1 - input.system
+        }
+        if (pips > 0 && !this.plated.has(b.sys[r]) && this.onScreen(input, r, 2)) {
           out.pips.push(this.rowX[r], this.rowY[r], s.fill[n - 1], pips * s.alpha[n - 1], pattern)
         }
       }
@@ -224,8 +234,10 @@ export class CivMapBuilder {
         put(capital.x, capital.y, 1, false)
       }
       if (capital !== null) {
-        this.anchors.push({ civ: shape.civ, x: capital.x, y: capital.y, stars: Math.max(1, info.lights), ended: false, edge: Number.NaN })
-        out.crowns.push(capital.x, capital.y, RULES.crowns.alpha(input))
+        const plates = this.platesOf(input, b.capitalSysOf(info))
+        const y = capital.y - Math.max(0, plates - 1)
+        this.anchors.push({ civ: shape.civ, x: capital.x, y, stars: Math.max(1, info.lights), ended: false, edge: Number.NaN })
+        out.crowns.push(capital.x, y, RULES.crowns.alpha(input) * (plates > 0 ? 1 - input.system : 1))
       } else if (n > start) {
         this.anchors.push(this.edgeAnchor(input, shape.civ, shape.capital, Math.max(1, info.lights)) ?? { civ: shape.civ, x: s.x[start], y: s.y[start], stars: Math.max(1, info.lights), ended: false, edge: Number.NaN })
       }
@@ -254,6 +266,12 @@ export class CivMapBuilder {
     }
     s.n = sortEmbers(s, n)
     this.endedAnchors(input)
+  }
+
+  /* The radius on screen of the plates round a system's star, 0 with none: the crown, the banner and the seat's rings stand outside them. */
+  platesOf(input: CivSceneInput, sys: number): number {
+    const index = this.plated.has(sys) ? this.book.indexOfSys.get(sys) : undefined
+    return index === undefined ? 0 : (input.plateAt?.(index) ?? 0)
   }
 
   private capitalOf(input: CivSceneInput, civ: number, row: number): { x: number; y: number } | null {

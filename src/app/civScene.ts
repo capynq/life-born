@@ -2,10 +2,11 @@ import type { Camera } from '../render/camera'
 import { planetAnchorInto } from '../render/planetGeometry'
 import { farZoomOf } from '../render/sceneMath'
 import type { CivScene } from '../render/territory'
-import { isPresent, type SlotReading } from '../systems/slots'
-import type { FrameData } from '../worker/protocol'
+import { holdsSwarm, swarmBasePx, swarmRadiusPx } from '../render/swarmSize'
+import { isPresent } from '../systems/slots'
 import type { CivLayer } from './civLayer'
 import type { TickContext } from './tickContext'
+import type { WorldLookup } from './worldLookup'
 import { zoomBands, type Bands } from './zoomLadder'
 
 export interface CivSceneOpts {
@@ -13,8 +14,8 @@ export interface CivSceneOpts {
   view: boolean
   /* Reduced motion: a civil war's faction swap holds still. */
   still: boolean
-  /* The slot reading (WorldLookup.slotAt): a ring or label goes only round a planet that is there now. */
-  slotAt(frame: FrameData, hostIndex: number, slot: number): SlotReading
+  /* The slot reading: a ring or label goes only round a planet that is there now; and the host's worlds and pair, for the size of its swarm's plates. */
+  lookup: Pick<WorldLookup, 'slotAt' | 'hostAt' | 'hostAged'>
 }
 
 const anchor = { x: 0, y: 0 }
@@ -33,12 +34,19 @@ export function civSceneOf(civs: Pick<CivLayer, 'scene'>, c: TickContext, camera
   const view = c.view
   const frame = c.frame
   const worldAt = (index: number, slot: number): { x: number; y: number } | null => {
-    const reading = opts.slotAt(frame, index, slot)
+    const reading = opts.lookup.slotAt(frame, index, slot)
     if (!isPresent(reading) || reading.planet === undefined || index >= view.count) {
       return null
     }
     planetAnchorInto(anchor, camera.worldToScreenX(view.x[index]), camera.worldToScreenY(view.y[index]), camera.zoom, reading.planet, c.systemTime)
     return { x: anchor.x, y: anchor.y }
   }
-  return civs.scene({ view, camera, at: c.realTime, far, system, selected: c.index, civView: opts.view, still: opts.still, worldAt }) ?? undefined
+  const plateAt = (index: number): number => {
+    if (index < 0 || index >= view.count || !holdsSwarm(frame.kind[index])) {
+      return 0
+    }
+    const { pair } = opts.lookup.hostAged(frame, index)
+    return swarmRadiusPx({ radius: view.radius[index], base: swarmBasePx(frame.kind[index], frame.flags[index], pair), spec: system > 0 ? opts.lookup.hostAt(frame, index) : null, pair }, camera.zoom, system)
+  }
+  return civs.scene({ view, camera, at: c.realTime, far, system, selected: c.index, civView: opts.view, still: opts.still, worldAt, plateAt }) ?? undefined
 }

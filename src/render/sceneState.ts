@@ -59,6 +59,9 @@ export interface ActiveSystem {
   sx: number
   sy: number
   dist: number
+  /* The star's radius in world units and its own disc at the system view, which its swarm's plates are sized from. */
+  radius: number
+  base: number
   spec: SystemSpec
   full: SystemSpec
   light: StarLight

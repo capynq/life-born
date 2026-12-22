@@ -52,10 +52,9 @@ export interface CivScene extends CivMarks {
   at: number
   pose: { x: number; y: number; zoom: number }
   stale: number
-  /* The swarmed stars by host body id: each is drawn dimmer and redder (the map and galaxy zoom); and the strength of their infrared halo in the civilisations view (0: none). */
+  /* The swarmed stars by host body id: each is drawn as its plates, at every zoom (swarmStars.ts). */
   swarms: ReadonlyMap<number, SwarmLook>
-  swarmHalo: number
-  /* The system view's collectors (W5): each swarm holder's hue by civ id, the home rings by host body id, and the seconds the collectors have turned (the civ clock's flow: still while paused). */
+  /* Each swarm holder's hue by civ id, the home rings by host body id, and the seconds the plates have turned (the civ clock's flow: still while paused). */
   swarmHue: ReadonlyMap<number, number>
   homeRings: ReadonlyMap<number, readonly HomeRing[]>
   swarmSpin: number
@@ -94,7 +93,7 @@ export function growStamps(s: CivStamps, n: number): CivStamps {
 }
 
 export function emptyScene(): CivScene {
-  return { swarms: NO_SWARMS, swarmHalo: 0, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, trips: NO_TRIPS, tripSys: -1, tripLive: false, tripYear: 0, tripPace: 0, stamps: emptyStamps(), density: 0.5, sharedDensity: 0.25, stripes: true, quiet: false, view: false, fronts: true, borders: NO_BORDERS, shipAlpha: 1, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, pips: [], rings: [], diamonds: [], dots: [], lines: [], crowns: [], ships: [] }
+  return { swarms: NO_SWARMS, swarmHue: NO_HUES, homeRings: NO_RINGS, swarmSpin: 0, craft: NO_CRAFT, craftLegs: NO_LEGS, craftYears: 0, craftPace: 0, craftAlpha: 0, trips: NO_TRIPS, tripSys: -1, tripLive: false, tripYear: 0, tripPace: 0, stamps: emptyStamps(), density: 0.5, sharedDensity: 0.25, stripes: true, quiet: false, view: false, fronts: true, borders: NO_BORDERS, shipAlpha: 1, at: 0, pose: { x: 0, y: 0, zoom: 1 }, stale: 0, pips: [], rings: [], diamonds: [], dots: [], lines: [], crowns: [], ships: [] }
 }
 
 /* The pair key of two civs, as CivChronicle keeps its borders. */

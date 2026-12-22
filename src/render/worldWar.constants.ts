@@ -14,9 +14,18 @@ export const BRIGHT_WARS = 2
 export const SWEEP_MAX = 6
 /* The animation's steps a second: the globe's sprite is redrawn at most this often while a mark moves. */
 export const STEP_HZ = 15
-/* The globe radius (pixels) from which the fought region's hatch and the war mark show, and the smaller quiet mark of the Natural view. */
-export const HATCH_R = 14
-export const CROSS_R = 16
+/* The red stripes run in both sides' land within this angle (radians) of the edge the war is fought on: about 11 pixels either way at the globe's closest stop. */
+export const BAND_ANGLE = 0.09
+/* The globe radius (pixels) from which the stripes show in the Cities view, the battle mark shows, and the smaller quiet mark of the Natural view. */
+export const STRIPES_R = 14
+export const BATTLE_R = 8
 export const QUIET_R = 20
-/* The crossed mark stands this many pixels below the site, clear of a town's glyph and a capital's crown. */
-export const CROSS_BELOW = 6
+/* The battle mark's size by the globe's radius: the tiniest up to SMALL_BATTLE_R (a planet framed with its far moons is 10 pixels in radius), the largest from BIG_BATTLE_R. */
+export const SMALL_BATTLE_R = 14
+export const MID_BATTLE_R = 28
+export const BIG_BATTLE_R = 64
+/* A battle mark near the limb is moved in until this many pixels lie between it and the rim. */
+export const BATTLE_INSET = 2
+/* The glow of the newest war's mark and of a taken town's blink. */
+export const BATTLE_GLOW = 0.35
+export const BLINK_GLOW = 0.8

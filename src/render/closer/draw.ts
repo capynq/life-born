@@ -3,38 +3,66 @@ import { ERA, PURPOSE } from '../../systems/world/config'
 import { bayer } from '../dither'
 import { drawBuilding } from './buildings'
 import { drawDeep } from './deep'
-import { GROUND, buildGround, type Ground } from './ground'
+import { CORE_FRAME, sameFrame, type CloserFrame } from './frame'
+import { buildGround, extendGround, GROUND, paintGround, type Ground } from './ground'
 import { KIND, specOf } from './grammar'
 import { drawLandmark, drawWalls, fieldRole } from './landmarks'
 import { DISTRICT, layLots, lotsFor, makeLayers, STATUS, type Layers } from './layers'
-import { resolve, ROLE, styleTable } from './palette'
-import { buildPlan, FOOT_D, FOOT_W, LOT_H, LOT_W, type Plan } from './plan'
+import { resolveEvery4, ROLE, styleTable } from './palette'
+import { ASPECT, buildPlan, distances, FOOT_D, FOOT_W, LOT_H, LOT_W, type Plan } from './plan'
 import { drawRuin, ruinOverlay, isStill } from './ruins'
-import { dot, line, rect } from './sprites'
+import { dot, inside, line, makePix, pixAt, rect, type Pix } from './sprites'
 import { drawEdges } from './edges'
 import { eraGround, eraSky } from './eras'
-import { CAUSE, FAMILY, VIEW_H, VIEW_W, type CloserCity } from './types'
+import { CAUSE, EDGE_ROWS, FAMILY, type CloserCity } from './types'
 
 /* The Closer view (design 5.4 to 5.6): prepare builds the ground and the lot plan of a city once (cold, owned by the caller: a sheet keeps one per cell, the lab one per city); draw paints the city as it stands into a role buffer (hot); resolve turns the roles into RGBA by day or by night. Same record, same pixels. */
 export interface CloserScene {
   seed: number
   family: number
+  frame: CloserFrame
+  /* The core's ground, which the plan and the lots read, and the same ground over the whole picture with its bare roles and each pixel's distance from the centre. */
+  core: Ground
   ground: Ground
+  base: Uint8Array
+  dist: Float32Array
   plan: Plan
   layers: Layers
-  pix: Uint8Array
+  pix: Pix
   /* Tops of the tall blocks drawn this frame (x, y, height), for sky bridges. */
   tops: number[]
+  /* Whether a ruined lot was drawn this frame: only those cut pixels out for the ground to show. */
+  broken: boolean
   /* Cold caches keyed by the city seed: the cut-away's backdrop (deep peoples), a ruin's growth noise and a drowned town's water mask, made on first need. */
   back: Uint8Array | null
   noise: Float32Array | null
   flood: Uint8Array | null
 }
 
-export function prepareCloser(city: CloserCity): CloserScene {
-  const ground = buildGround(city.site, city.family)
-  const plan = buildPlan(ground, city.seed, city.origin)
-  return { seed: city.seed, family: city.family, ground, plan, layers: makeLayers(plan.count), pix: new Uint8Array(VIEW_W * VIEW_H), tops: [], back: null, noise: null, flood: null }
+type Picture = Pick<CloserScene, 'frame' | 'ground' | 'base' | 'dist' | 'pix' | 'back' | 'noise' | 'flood'>
+
+const EMPTY_BASE = new Uint8Array(0)
+const EMPTY_DIST = new Float32Array(0)
+
+/* Everything of a scene that has the picture's size. The cut-away of the deep peoples paints its own backdrop and reads no ground. */
+function pictureOf(city: CloserCity, core: Ground, plan: Plan, frame: CloserFrame): Picture {
+  const deep = city.family === FAMILY.deepglow
+  const ground = deep || sameFrame(frame, CORE_FRAME) ? core : extendGround(core, city.site, frame)
+  return { frame, ground, base: deep ? EMPTY_BASE : paintGround(city.site, ground), dist: deep ? EMPTY_DIST : distances(plan, frame), pix: makePix(frame), back: null, noise: null, flood: null }
+}
+
+/* `frameOf` gives the picture for a town whose centre is (cx, cy); the core alone when left out. */
+export function prepareCloser(city: CloserCity, frameOf: (cx: number, cy: number) => CloserFrame = () => CORE_FRAME): CloserScene {
+  const core = buildGround(city.site, city.family)
+  const plan = buildPlan(core, city.seed, city.origin)
+  return { seed: city.seed, family: city.family, core, plan, layers: makeLayers(plan.count), tops: [], broken: false, ...pictureOf(city, core, plan, frameOf(plan.cx, plan.cy)) }
+}
+
+/* Gives a scene a picture of another size (the window changed); the town in it stays as it is. */
+export function reframeCloser(s: CloserScene, city: CloserCity, frame: CloserFrame): void {
+  if (!sameFrame(s.frame, frame)) {
+    Object.assign(s, pictureOf(city, s.core, s.plan, frame))
+  }
 }
 
 /* Field reach beyond the built edge, by era: wide strips in the farming ages, little after the cities fill. */
@@ -45,7 +73,7 @@ function lotSeed(city: CloserCity, k: number, plan: Plan): number {
 }
 
 function drawFields(s: CloserScene, city: CloserCity, era: number): void {
-  const { pix, plan, ground, layers } = s
+  const { pix, plan, ground, layers, dist } = s
   const reach = FIELD_REACH[era] * (city.purpose === PURPOSE.farming ? 1.7 : 1)
   const r0 = Math.max(4, (city.cause !== CAUSE.none ? layers.peakRadius : layers.radius) - 3)
   const r1 = r0 + reach
@@ -55,22 +83,26 @@ function drawFields(s: CloserScene, city: CloserCity, era: number): void {
   const cause = city.cause
   const dry = city.blight === 2 || cause === CAUSE.starved || cause === CAUSE.plague || cause === CAUSE.ended || cause === CAUSE.dried
   const wild = cause === CAUSE.faded || cause === CAUSE.fall || cause === CAUSE.war
-  for (let i = 0; i < pix.length; i++) {
-    const d = plan.dist[i]
-    const g = ground.kind[i]
-    if (d < r0 || d > r1 || (g !== GROUND.land && g !== GROUND.hill)) {
-      continue
+  const yMax = Math.min(pix.y1 - 1, Math.floor(plan.cy + r1 / ASPECT))
+  const xMin = Math.max(pix.x0, Math.ceil(plan.cx - r1))
+  const xMax = Math.min(pix.x1 - 1, Math.floor(plan.cx + r1))
+  for (let y = Math.max(pix.y0, Math.ceil(plan.cy - r1 / ASPECT)); y <= yMax; y++) {
+    for (let x = xMin; x <= xMax; x++) {
+      const i = pixAt(pix, x, y)
+      const d = dist[i]
+      const g = ground.kind[i]
+      if (d < r0 || d > r1 || (g !== GROUND.land && g !== GROUND.hill)) {
+        continue
+      }
+      const edge = (d - r0) / Math.max(1, r1 - r0)
+      if (edge > 0.7 && bayer(x, y) < (edge - 0.7) * 3) {
+        continue
+      }
+      if (wild && bayer(x, y) < 0.55) {
+        continue
+      }
+      pix.data[i] = fieldRole(x, y, city.seed, era, dry)
     }
-    const x = i % VIEW_W
-    const y = (i - x) / VIEW_W
-    const edge = (d - r0) / Math.max(1, r1 - r0)
-    if (edge > 0.7 && bayer(x, y) < (edge - 0.7) * 3) {
-      continue
-    }
-    if (wild && bayer(x, y) < 0.55) {
-      continue
-    }
-    pix[i] = fieldRole(x, y, city.seed, era, dry)
   }
 }
 
@@ -90,15 +122,15 @@ function drawStreets(s: CloserScene, city: CloserCity, era: number): void {
     for (let t = 3; t < n; t++) {
       const x = Math.round(plan.cx + Math.cos(a) * t)
       const y = Math.round(plan.cy + (Math.sin(a) * t) / 1.3)
-      const o = y * VIEW_W + x
-      if (x < 0 || y < 0 || x >= VIEW_W || y >= VIEW_H || ground.kind[o] <= GROUND.shallow) {
+      const o = pixAt(pix, x, y)
+      if (!inside(pix, x, y) || ground.kind[o] <= GROUND.shallow) {
         continue
       }
       if (ground.kind[o] === GROUND.river) {
-        pix[o] = era >= ERA.kingdoms ? ROLE.stone : ROLE.timber
+        pix.data[o] = era >= ERA.kingdoms ? ROLE.stone : ROLE.timber
         continue
       }
-      pix[o] = dead && bayer(x, y) < 0.5 ? ROLE.moss : role
+      pix.data[o] = dead && bayer(x, y) < 0.5 ? ROLE.moss : role
       if (era >= ERA.space && !dead && t % 2 === 0) {
         dot(pix, x, y + 1, ROLE.roadLine)
       }
@@ -160,6 +192,7 @@ function drawLots(s: CloserScene, city: CloserCity, time: number): void {
   const { pix, plan, layers } = s
   const covered = new Uint8Array(plan.count)
   s.tops.length = 0
+  s.broken = false
   const still = isStill(city)
   const radius = Math.max(8, layers.radius)
   for (let k = 0; k < layers.peak; k++) {
@@ -211,6 +244,7 @@ function drawLots(s: CloserScene, city: CloserCity, time: number): void {
       drawBuilding(pix, spec, city.family)
     } else {
       drawRuin(pix, spec, city, status, k, layers)
+      s.broken = true
     }
   }
 }
@@ -222,16 +256,16 @@ function drawOrbital(s: CloserScene, city: CloserCity, era: number): void {
   const k = s.layers.landmark
   const x = s.plan.x[k] + 3
   const top = s.plan.y[k] - 50
-  line(s.pix, x, top, x, -1, ROLE.tether)
+  line(s.pix, x, top, x, s.pix.y0 - 1, ROLE.tether)
   if (era >= ERA.mega) {
-    rect(s.pix, x - 5, 1, 11, 2, ROLE.metalD)
-    rect(s.pix, x - 3, 0, 7, 1, ROLE.metal)
+    rect(s.pix, x - 5, EDGE_ROWS + 1, 11, 2, ROLE.metalD)
+    rect(s.pix, x - 3, EDGE_ROWS, 7, 1, ROLE.metal)
   }
 }
 
 function drawSurface(s: CloserScene, city: CloserCity, time: number): void {
   const { pix, ground, layers, plan } = s
-  pix.set(ground.base)
+  pix.data.set(s.base)
   const era = city.eraNow
   if (city.under !== null) {
     drawUnder(s, city)
@@ -241,7 +275,7 @@ function drawSurface(s: CloserScene, city: CloserCity, time: number): void {
   const palisade = era === ERA.villages && city.purpose === PURPOSE.capital
   const walled = palisade || ((era === ERA.kingdoms || era === ERA.earlyModern) && (layers.now >= 22 || city.purpose === PURPOSE.fortress || city.purpose === PURPOSE.capital))
   if (walled && city.cause === CAUSE.none) {
-    drawWalls(pix, plan.cx, plan.cy, layers.radius + 2, era === ERA.earlyModern && city.purpose === PURPOSE.fortress, (x, y) => x >= 0 && y >= 0 && x < VIEW_W && y < VIEW_H && ground.kind[y * VIEW_W + x] >= GROUND.land, palisade)
+    drawWalls(pix, plan.cx, plan.cy, layers.radius + 2, era === ERA.earlyModern && city.purpose === PURPOSE.fortress, (x, y) => inside(pix, x, y) && ground.kind[pixAt(pix, x, y)] >= GROUND.land, palisade)
   }
   drawEdges(s, city, era, time)
   eraGround(s, city, era, time)
@@ -276,27 +310,25 @@ function drawUnder(s: CloserScene, city: CloserCity): void {
   }
 }
 
+/* The roles of the whole picture, row by row (s.frame gives its size). */
 export function drawCloser(s: CloserScene, city: CloserCity, time: number): Uint8Array {
   if (city.family === FAMILY.deepglow) {
     drawDeep(s, city, time)
-    return s.pix
+    return s.pix.data
   }
-  layLots(city, s.plan, s.ground, s.layers)
+  layLots(city, s.plan, s.core, s.layers)
   drawSurface(s, city, time)
-  return s.pix
+  return s.pix.data
 }
 
-/* RGBA of the drawn roles, by day (night 0) or by night (1); in between, a dithered mix of the two tables. */
+/* RGBA of the drawn roles, by day (night 0) or by night (1); in between, a dithered mix of the two tables, a quarter of each row at a time so that every pass reads one table. */
 export function resolveCloser(s: CloserScene, city: CloserCity, night: number, out: Uint8Array | Uint8ClampedArray): void {
   const t = styleTable(city.family, city.hue)
-  if (night <= 0 || night >= 1) {
-    resolve(s.pix, night >= 1 ? t.night : t.day, out)
-    return
-  }
-  const view = new Uint32Array(out.buffer, out.byteOffset, s.pix.length)
-  for (let i = 0; i < s.pix.length; i++) {
-    const x = i % VIEW_W
-    const y = (i - x) / VIEW_W
-    view[i] = (night > bayer(x, y) ? t.night : t.day)[s.pix[i]]
+  const { data, w, h, x0, y0 } = s.pix
+  const view = new Uint32Array(out.buffer, out.byteOffset, data.length)
+  for (let j = 0; j < h; j++) {
+    for (let k = 0; k < 4; k++) {
+      resolveEvery4(data, j * w + k, (j + 1) * w, night > bayer(x0 + k, y0 + j) ? t.night : t.day, view)
+    }
   }
 }

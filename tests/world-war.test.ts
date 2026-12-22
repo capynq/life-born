@@ -9,8 +9,12 @@ import { countryHex } from '../src/render/worldInk'
 import { buildWorldMap, countryNameOf, type WorldMap } from '../src/render/worldMap'
 import { NO_WAR, pairFront, sweepOf, sweepOwner, sweptOwners, warPlace, type WarMark } from '../src/render/worldWar'
 import { FADE_MS, MIN_SHOWN_MS, SWEEP_MS } from '../src/render/worldWar.constants'
-import { siteOf } from '../src/render/worldSite'
-import { drawWarMarks, paintWarRegions } from '../src/render/worldWarPaint'
+import { battleCell, warBand, warEdge } from '../src/render/worldWarBand'
+import { battleSprite, drawWarMarks, paintWarBand, type MarkPlace } from '../src/render/worldWarPaint'
+import { paintWorld } from '../src/render/worldPaint'
+import { pastWorldMap } from '../src/render/worldPast'
+import { WORLD_MARK } from '../src/render/worldInk'
+import { MARK } from '../src/systems/world/snapshot'
 import type { MarkGrid, Projected } from '../src/render/worldMarks'
 import { STAGE } from '../src/systems/civ/config'
 import { advance } from '../src/systems/civ/loop'
@@ -99,6 +103,8 @@ const flat = (land: Land) => (c: number, out: Projected): Projected => {
   return out
 }
 
+const placeOf = (land: Land, over: Partial<MarkPlace> = {}): MarkPlace => ({ view: 'countries', radius: 60, cx: land.cols / 2, cy: land.rows / 2, flash: false, ...over })
+
 describe('a war on the watched home world', () => {
   test('the model gives a live war, a take and a war that ended with nothing taken', () => {
     expect(seen.live).not.toBeNull()
@@ -119,7 +125,8 @@ describe('a war on the watched home world', () => {
     expect(w.fought).toBeGreaterThanOrEqual(0)
     expect(m.region).toBe(w.fought!)
     expect(m.fought).toBe(true)
-    expect(m.cell).toBe(siteOf(map.land, w.fought!))
+    expect(m.cell).toBe(battleCell(map, w, w.fought!))
+    expect(map.land.cellRegion[m.cell]).toBe(w.fought!)
     expect(pairFront(map, w.a, w.b)).toContain(m.region)
     expect(warPlace(map, w)).toBe(m.region)
   })
@@ -136,29 +143,83 @@ describe('a war on the watched home world', () => {
     return book.lookAt(1).marks[0]
   }
 
-  test('the mark stands at the region fought over, not at the one last taken, which keeps the hatch', () => {
+  test('the mark stands at the region fought over, on its edge with the enemy, not at the one last taken', () => {
     const w = seen.live!.warList[0]
     const front = pairFront(seen.live!, w.a, w.b)
     expect(front.length).toBeGreaterThan(1)
     const { map } = rowed({ push: front[0], fought: front[1] })
     const m = markOf(map)
-    expect([m.region, m.fought, m.taken]).toEqual([front[1], true, front[0]])
-    expect(m.holder).toBe(map.owner[front[0]])
+    expect([m.region, m.fought]).toEqual([front[1], true])
+    const enemy = map.owner[front[1]] === w.a ? w.b : w.a
+    expect(warEdge(map, front[1], enemy)).toContain(m.cell)
+  })
+
+  test('the red stripes keep to a narrow band of the two sides beside the fighting, and leave most of both countries their own colour', () => {
+    const all = [seen.live!, ...seen.took!, ...seen.quiet!]
+    const byLand = all.flatMap((m) => m.land.habList.flatMap((r) => m.land.habList.map((q) => ({ m, r, a: m.owner[r], b: m.owner[q] }))))
+      .filter((p) => p.a !== NONE && p.b !== NONE && p.a !== p.b)
+      .map((p) => ({ ...p, edge: warEdge(p.m, p.r, p.b).length }))
+      .sort((p, q) => q.edge - p.edge)[0]
+    expect(byLand.edge).toBeGreaterThan(3)
+    const w: War = { ...seen.live!.warList[0], a: byLand.a, b: byLand.b, fought: byLand.r }
+    const map: WorldMap = { ...byLand.m, warList: [w], wars: new Set([w.a * 256 + w.b, w.b * 256 + w.a]) }
+    const band = warBand(map).cells
+    const inBand = [...band].flatMap((v, c) => (v === 1 ? [c] : []))
+    expect(inBand.length).toBeGreaterThan(0)
+    expect(inBand.every((c) => map.ownerCell[c] === w.a || map.ownerCell[c] === w.b)).toBe(true)
+    const fronts = new Set(pairFront(map, w.a, w.b))
+    const frontCells = map.land.cellRegion.reduce((n, r) => n + (fronts.has(r) ? 1 : 0), 0)
+    expect(inBand.length).toBeLessThan(frontCells / 2)
+    expect(warBand(map)).toBe(warBand(map))
     const g = gridOf(map.land)
-    const was = g.index.slice()
-    paintWarRegions(g, map, { ...NO_WAR, marks: [m] }, 'countries', 40)
-    const hatched = new Set([...g.index].flatMap((v, i) => (v !== was[i] ? [map.land.cellRegion[i]] : [])))
-    expect([...hatched]).toEqual([front[0]])
+    paintWorld(g, map, { view: 'countries', borders: true, coast: true, flash: false, terrain: null })
+    const red = [...g.index].flatMap((v, c) => (v === WORLD_MARK.front ? [c] : []))
+    const line = (c: number): boolean => [c + 1, c + map.land.cols].some((n) => map.ownerCell[n] !== map.ownerCell[c])
+    expect(red.filter((c) => band[c] === 1 && !line(c)).length).toBeGreaterThan(0)
+    expect(red.every((c) => band[c] === 1 || line(c))).toBe(true)
+  })
+
+  test('a past picture, which keeps no wars, stripes only the borders between its front regions', () => {
+    const map = seen.live!
+    const w = map.warList[0]
+    const marks = new Uint8Array(WORLD.regions)
+    for (const r of pairFront(map, w.a, w.b)) {
+      marks[r] = MARK.front
+    }
+    const past = { year: 1, era: map.era, stage: map.stage, kind: 0, owner: map.owner, marks, towns: [] }
+    const then = warBand(pastWorldMap(past, map))
+    expect(then.any).toBe(true)
+    expect([...then.cells].filter((v) => v === 1).length).toBeLessThan(map.land.cellRegion.reduce((n, r) => n + (marks[r] === MARK.front ? 1 : 0), 0))
+    expect(warBand(pastWorldMap({ ...past, marks: new Uint8Array(WORLD.regions) }, map)).any).toBe(false)
+  })
+
+  test('the battle mark grows with the globe, is whole near the limb and has its own size for older wars', () => {
+    const sizes = [10, 16, 40, 128].map((r) => battleSprite(r, 0).length)
+    expect(sizes[0]).toBeLessThan(sizes[1])
+    expect(sizes[1]).toBeLessThan(sizes[2])
+    expect(sizes[2]).toBeLessThan(sizes[3])
+    expect(battleSprite(128, 1).length).toBeLessThan(sizes[3])
+    for (const r of [10, 16, 40, 128]) {
+      const rows = battleSprite(r, 0)
+      expect(rows.every((row) => row.length === rows.length)).toBe(true)
+    }
+    const map = seen.live!
+    const n = 80
+    const g: MarkGrid = { stride: n, index: new Uint8Array(n * n), cell: new Int32Array(n * n), lit: new Float32Array(n * n), owner: new Uint8Array(n * n), x0: 0, y0: 0, x1: n - 1, y1: n - 1, phX: 0, phY: 0, emissive: null }
+    const limb = (_: number, out: Projected): Projected => Object.assign(out, { x: n - 1, y: n / 2, front: true, lit: 1 })
+    drawWarMarks(g, { ...NO_WAR, marks: [markOf(map)] }, limb, placeOf(map.land, { radius: 40, cx: 40, cy: 40 }))
+    const want = battleSprite(40, 0).join('').replaceAll('.', '').length
+    expect(g.index.filter((v) => v !== 0).length).toBe(want)
   })
 
   test('a war that names no region (-1), or one neither side holds any more, stands where it did: its last taken region, else the middle of its front', () => {
     const w = seen.live!.warList[0]
     const front = pairFront(seen.live!, w.a, w.b)
     const taken = markOf(rowed({ push: front[0], fought: -1 }).map)
-    expect([taken.region, taken.fought, taken.taken]).toEqual([front[0], false, front[0]])
+    expect([taken.region, taken.fought]).toEqual([front[0], false])
     const fresh = markOf(rowed({ push: -1, fought: -1 }).map)
     expect(front).toContain(fresh.region)
-    expect([fresh.fought, fresh.taken]).toEqual([false, -1])
+    expect(fresh.fought).toBe(false)
     const older = rowed({ push: -1 })
     delete older.war.fought
     expect(markOf(older.map).region).toBe(fresh.region)
@@ -203,7 +264,7 @@ describe('a war on the watched home world', () => {
     expect(at(rowed({ fought: -1 }).map)).toEqual(front)
   })
 
-  test('a taken region sweeps in from its old owner to its new one over SWEEP_MS, its town blinks, and the hatch shows both sides', () => {
+  test('a taken region sweeps in from its old owner to its new one over SWEEP_MS, its town blinks, and the war keeps its mark', () => {
     const [before, after] = seen.took!
     const book = new WorldWarBook()
     book.feed(before, 0)
@@ -221,15 +282,7 @@ describe('a war on the watched home world', () => {
     expect(done).toBeGreaterThan(0)
     expect(book.lookAt(1000 + SWEEP_MS + 1).sweeps).toHaveLength(0)
     expect(book.ownersOf(after, book.lookAt(1000 + SWEEP_MS + 1))).toBeUndefined()
-    const mark = start.marks.find((m) => m.taken >= 0)
-    expect(mark).toBeDefined()
-    {
-      const g = gridOf(after.land)
-      const was = g.index.slice()
-      paintWarRegions(g, after, start, 'countries', 40)
-      const changed = [...g.index].filter((v, i) => v !== was[i]).length
-      expect(changed).toBeGreaterThan(0)
-    }
+    expect(start.marks.length).toBeGreaterThan(0)
   })
 
   test('the sweep is a pure function of (before, after, rank, time)', () => {
@@ -273,8 +326,8 @@ describe('a war on the watched home world', () => {
     expect(look).toBe(NO_WAR)
     const g = gridOf(map.land)
     const was = g.index.slice()
-    paintWarRegions(g, calm, look, 'countries', 60)
-    drawWarMarks(g, look, flat(map.land), 'countries', 60)
+    paintWarBand(g, calm, look, 'cities', 60)
+    drawWarMarks(g, look, flat(map.land), placeOf(map.land))
     expect([...g.index]).toEqual([...was])
   })
 
@@ -327,8 +380,8 @@ describe('a war on the watched home world', () => {
     const n = 50
     for (let i = 0; i < n; i++) {
       book.ownersOf(after, look)
-      paintWarRegions(g, after, look, 'countries', 60)
-      drawWarMarks(g, look, project, 'countries', 60)
+      paintWarBand(g, after, look, 'cities', 60)
+      drawWarMarks(g, look, project, placeOf(after.land, { view: 'cities' }))
     }
     expect((performance.now() - t0) / n).toBeLessThan(1)
   })

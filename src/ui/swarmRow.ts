@@ -3,7 +3,7 @@ import { artCanvas } from './artUnit'
 import { element, setText } from './dom'
 import { SWARM_PICTURE_TIP } from './swarmText'
 import { attachElementTip, type TipLayer } from './tooltip'
-import { SWARM_ART, SWARM_COLLECTORS, SWARM_EMPTY_HEX, SWARM_RING_R, SWARM_STAR_R, SWARM_STAR_TONES } from './swarmRow.constants'
+import { SWARM_ART, SWARM_COLLECTORS, SWARM_EMPTY_HEX, SWARM_RING_R, SWARM_STAR_R, SWARM_STAR_HEX } from './swarmRow.constants'
 
 /* The star card's swarm row (W5): what share of the star's light is caught, as words and a picture. */
 export interface SwarmCardView {
@@ -14,7 +14,7 @@ export interface SwarmCardView {
   by: string
 }
 
-/* The picture: the star, dimmer and redder as more is caught, inside a ring of collector dots filled clockwise from the top to the share, in the builder's hue; the empty part of the ring is a faint grey. */
+/* The picture: the star inside a ring of collector dots filled clockwise from the top to the share, in the builder's hue; the empty part of the ring is a faint grey. */
 export function drawSwarm(canvas: HTMLCanvasElement, view: SwarmCardView): void {
   const ctx = canvas.getContext('2d')
   if (ctx === null) {
@@ -23,8 +23,7 @@ export function drawSwarm(canvas: HTMLCanvasElement, view: SwarmCardView): void 
   const n = SWARM_ART
   const c = (n - 1) / 2
   ctx.clearRect(0, 0, n, n)
-  const tone = SWARM_STAR_TONES[Math.min(SWARM_STAR_TONES.length - 1, Math.floor(view.share * SWARM_STAR_TONES.length))]
-  ctx.fillStyle = PALETTE_HEX[tone]
+  ctx.fillStyle = SWARM_STAR_HEX
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       if ((x - c) ** 2 + (y - c) ** 2 <= SWARM_STAR_R * SWARM_STAR_R) {

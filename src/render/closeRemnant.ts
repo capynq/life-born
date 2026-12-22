@@ -9,6 +9,7 @@ import type { StarSurfaceLook } from './closeStarLook'
 /* White dwarf and neutron-star close-ups. A white dwarf is framed like a planet: a smooth sphere with limb darkening and a faint mottling that turns with its spin, hot blue-white when young and cooling toward yellow and orange with age. A neutron star is a few pixels across: a pulsar is a hot blue-white sphere with two opposite tapered cones of light sweeping around it at the display rate, soft on the haze layer and dithered where there is none, and only while the sim says it is a pulsar; any other neutron star is a small cool grey-blue sphere with a faint limb and no beams. */
 
 export const WD_RADIUS_PX = 80
+export const WD_BASE_PX = 1
 export const WD_START_K = 18000
 export const WD_COOL_S = 150
 export const WD_COOL_POWER = 0.75

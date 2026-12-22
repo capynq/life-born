@@ -3,8 +3,6 @@ import type { Framebuffer } from './framebuffer'
 import { bayer } from './dither'
 import { C, RAMP } from './palette'
 import { emitDisc, line, rampCircle } from './raster'
-import { SWARM_FLUX_CUT } from './swarmStar.constants'
-import { swarmCore } from './swarmStars'
 
 const TONE_MASSES = [1, 3, 12, 40, 150]
 const TONE_VALUES = [0, 0.3, 0.55, 0.8, 1]
@@ -23,12 +21,12 @@ const TWINKLE_HALO_GAIN = 0.15
 const TWINKLE_CROSS_START = 0.9
 const TWINKLE_CROSS_MIN_CORE = 3
 const FAR_TONE_FLOOR = 0.34
-const GIANT_SCALE = 2.5
+export const GIANT_SCALE = 2.5
 const GIANT_PULSE_PERIOD = 5
 const GIANT_PULSE_SPREAD = 0.3
 const GIANT_PULSE_SALT = 0x3c6e
 const GIANT_PULSE_DEPTH = 0.1
-const GIANT_TONE = 0.12
+export const GIANT_TONE = 0.12
 const GIANT_HALO_BASE = 6
 const GIANT_HALO_PER_PIXEL = 4
 const GIANT_HALO_STRENGTH = 1.1
@@ -128,7 +126,7 @@ function drawStarCore(fb: Framebuffer, sx: number, sy: number, core: number, col
   rampCircle(fb, sx, sy, core, [colour], 0, dim)
 }
 
-/* `haloDim` and `lift` serve the wide view: a star there keeps its point at full strength, its halo thinned to `haloDim`, and a faint (red) star lifted toward orange by `lift` so an old galaxy's core still reads as star light. */
+/* `haloDim` and `lift` serve the wide view: a star there keeps its point at full strength, its halo thinned to `haloDim`, and a faint (red) star lifted toward orange by `lift` so an old galaxy's core still reads as star light. `glow` is the share of its halo that gets past a swarm's plates (1: no swarm), and a swarmed star has no twinkle cross. */
 export function drawStar(
   fb: Framebuffer,
   sx: number,
@@ -142,13 +140,12 @@ export function drawStar(
   grow = 1,
   haloDim = dim,
   lift = 0,
-  swarm = 0,
+  glow = 1,
 ): void {
   const core = starCorePx(radiusPx)
   const wave = twinkleWave(id, realTime)
   const tone = starTone(mass)
-  const colour = swarm > 0 ? swarmCore(tone, swarm) : snappedStarIndex(tone + Math.max(0, FAR_TONE_FLOOR - tone) * lift)
-  const flux = swarm > 0 ? 1 - SWARM_FLUX_CUT * Math.min(1, swarm) : 1
+  const colour = snappedStarIndex(tone + Math.max(0, FAR_TONE_FLOOR - tone) * lift)
   drawStarCore(fb, sx, sy, core * grow, colour, dim)
   emitDisc(
     fb,
@@ -156,9 +153,9 @@ export function drawStar(
     sy,
     HALO_BASE + HALO_PER_PIXEL * core,
     colour,
-    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * haloDim * flux * (1 + TWINKLE_HALO_GAIN * wave),
+    (HALO_MASS_BASE + HALO_MASS_GAIN * Math.log10(1 + haloMass)) * haloDim * glow * (1 + TWINKLE_HALO_GAIN * wave),
   )
-  if (core >= TWINKLE_CROSS_MIN_CORE && dim >= 1 && swarm === 0) {
+  if (core >= TWINKLE_CROSS_MIN_CORE && dim >= 1 && glow >= 1) {
     const arm = Math.round((1 + core) * smoothstep(TWINKLE_CROSS_START, 1, wave))
     if (arm > 0) {
       drawTwinkle(fb, sx, sy, arm)
@@ -185,15 +182,13 @@ export function drawGiant(
   id: number,
   dim = 1,
   grow = 1,
-  swarm = 0,
+  glow = 1,
 ): void {
   const pulse = giantPulse(realTime, id)
   const core = giantCorePx(radiusPx, pulse)
-  const colour = swarm > 0 ? swarmCore(GIANT_TONE, swarm) : snappedStarIndex(GIANT_TONE)
-  const flux = swarm > 0 ? 1 - SWARM_FLUX_CUT * Math.min(1, swarm) : 1
-  drawStarCore(fb, sx, sy, core * grow, colour, dim)
+  drawStarCore(fb, sx, sy, core * grow, snappedStarIndex(GIANT_TONE), dim)
   const swell = GIANT_HALO_FLOOR + (1 - GIANT_HALO_FLOOR) * Math.min(1, Math.max(0, life))
-  emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, swarm > 0 ? colour : C.starOrange, GIANT_HALO_STRENGTH * swell * pulse * dim * flux)
+  emitDisc(fb, sx, sy, GIANT_HALO_BASE + GIANT_HALO_PER_PIXEL * core, C.starOrange, GIANT_HALO_STRENGTH * swell * pulse * dim * glow)
 }
 
 export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number): void {

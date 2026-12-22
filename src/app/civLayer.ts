@@ -64,6 +64,10 @@ export class CivLayer {
     return this.map.worlds
   }
 
+  get plateDiscs(): readonly { x: number; y: number; r: number }[] {
+    return this.map.plateDiscs
+  }
+
   noteEvent(event: SimEvent, at: number): void {
     switch (event.type) {
       case 'civFounded':
@@ -146,9 +150,9 @@ export class CivLayer {
     this.shapes.sync(b)
     this.map.placeRows(input)
     this.assignHues(input)
+    this.map.plated = this.swarms.plated
     const out = this.map.build(input)
     out.swarms = this.swarms.byHost
-    out.swarmHalo = input.civView === true && RULES.swarmHalos.shown(input) ? RULES.swarmHalos.alpha(input) : 0
     this.swarmScene.sync(b, this.swarms, this.hues)
     out.swarmHue = this.swarmScene.hues
     out.homeRings = this.swarmScene.rings

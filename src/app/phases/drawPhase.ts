@@ -29,6 +29,7 @@ import { combineGrade } from '../../render/starlight'
 import type { CivLayer } from '../civLayer'
 import { civBands, civSceneOf } from '../civScene'
 import type { CivPage } from '../civWiring'
+import type { Markers } from '../markers'
 import type { ImpactWiring } from '../impactWiring'
 import { CIV_VIEW_DIM } from '../../render/civView'
 import { LABEL_BOX_PX } from '../../galaxies/labels'
@@ -63,6 +64,7 @@ export interface DrawPhaseDeps {
   planetToasts: PlanetToasts
   selector: SelectionControl
   lookup: WorldLookup
+  markers: Markers
   closeUp: CloseUp
   flags: Pick<PageFlags, 'darkMatter'>
   finder: Pick<GalaxyFinder, 'refresh'>
@@ -144,7 +146,7 @@ export class DrawPhase {
       tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),
       streaks: opening.finale.streakLook(frame),
       twinkle: opening.finale.twinkle(realTime),
-      civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still: reducedMotion(), slotAt: (frame, index, slot) => this.d.lookup.slotAt(frame, index, slot) }),
+      civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still: reducedMotion(), lookup: this.d.lookup }),
       impacts: this.d.impacts.look.set,
       ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0) : undefined,
     }
@@ -169,6 +171,7 @@ export class DrawPhase {
     const state = c.sceneState
     const drawBegin = import.meta.env.DEV ? performance.now() : 0
     opening.finale.noteStreaks(scene.draw(view, camera, state))
+    this.d.markers.plates = scene.plates
     if (state.civ !== undefined) {
       this.d.civs.noteDrawn(scene.civMs)
     }

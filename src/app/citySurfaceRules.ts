@@ -1,4 +1,6 @@
-import { VIEW_H, VIEW_W } from '../render/closer/types'
+import type { CityWindow } from '../render/cityWar'
+import type { CloserFrame, PlacedFrame } from '../render/closer/frame'
+import { VIEW_W } from '../render/closer/types'
 import { BACKDROP_FROM, BACKDROP_MAX, IMAGE_FADE_UNTIL, NIGHT_FROM, NIGHT_FULL, START_ART_PX, SURFACE_ENTER_AT, SURFACE_FROM, SURFACE_SPAN, TOWN_PICK_ART } from './citySurface.constants'
 
 /* The surface level's rules (LB-133 step 5), pure: when the wheel goes on into a city, how a notch moves the depth, which town is under the pointer, where the city picture sits for a depth, and night from the light on the site. The depth runs from 0 (the globe) to 1 (the city fills the view). */
@@ -50,12 +52,6 @@ export function townUnder(spots: readonly TownSpot[], ax: number, ay: number, re
   return best
 }
 
-/* The picture's size at rest, in CSS pixels per city pixel: the most whole device pixels per city pixel that fit the view. */
-export function restScale(viewW: number, viewH: number, dpr: number): number {
-  const device = Math.max(1, Math.floor(Math.min((viewW * dpr) / VIEW_W, (viewH * dpr) / VIEW_H)))
-  return device / dpr
-}
-
 export interface CityPose {
   scale: number
   left: number
@@ -66,22 +62,33 @@ export interface CityPose {
 
 const ease = (t: number): number => t * t * (3 - 2 * t)
 
-/* Where the city picture sits for a depth (CSS pixels): its centre of town (cx, cy in city pixels) starts on the town's mark on the globe (anchor) at about the mark's size, and grows on the zoom's log scale to the rest size, centred in the view; it fades in over the first notches while the globe behind it is veiled. At depth 1 the picture lies on whole device pixels. */
-export function cityPose(depth: number, anchor: { x: number; y: number }, view: { w: number; h: number; dpr: number; art: number }, cx: number, cy: number): CityPose {
-  const rest = restScale(view.w, view.h, view.dpr)
-  const start = Math.min(rest, (START_ART_PX * view.art) / VIEW_W)
+/* Where the city picture sits for a depth (CSS pixels): its centre of town (cx, cy in the core) starts on the town's mark on the globe (anchor) with the core at about the mark's size, and grows on the zoom's log scale to the picture's place at rest, where it fills the view; it fades in over the first notches while the globe behind it is veiled. `art` is the game's CSS pixels per art pixel. */
+export function cityPose(depth: number, anchor: { x: number; y: number }, placed: PlacedFrame, art: number, cx: number, cy: number): CityPose {
+  const rest = placed.scale
+  const start = Math.min(rest, (START_ART_PX * art) / VIEW_W)
   const scale = start * Math.pow(rest / start, depth)
   const e = ease(depth)
-  const restLeft = Math.round(((view.w - VIEW_W * rest) / 2) * view.dpr) / view.dpr
-  const restTop = Math.round(((view.h - VIEW_H * rest) / 2) * view.dpr) / view.dpr
-  const px = anchor.x + (restLeft + cx * rest - anchor.x) * e
-  const py = anchor.y + (restTop + cy * rest - anchor.y) * e
+  const mx = cx + placed.frame.ox
+  const my = cy + placed.frame.oy
+  const px = anchor.x + (placed.left + mx * rest - anchor.x) * e
+  const py = anchor.y + (placed.top + my * rest - anchor.y) * e
   return {
     scale,
-    left: depth >= 1 ? restLeft : px - cx * scale,
-    top: depth >= 1 ? restTop : py - cy * scale,
+    left: depth >= 1 ? placed.left : px - mx * scale,
+    top: depth >= 1 ? placed.top : py - my * scale,
     image: Math.min(1, depth / IMAGE_FADE_UNTIL),
     backdrop: BACKDROP_MAX * Math.min(1, Math.max(0, (depth - BACKDROP_FROM) / (1 - BACKDROP_FROM))),
+  }
+}
+
+/* The part of the picture on screen at a pose, growing or at rest, in city pixels from the core's corner (x1 and y1 past the last). */
+export function shownWindow(pose: Pick<CityPose, 'scale' | 'left' | 'top'>, view: { w: number; h: number }, f: CloserFrame): CityWindow {
+  const cut = (at: number, size: number): number => Math.min(size, Math.max(0, at))
+  return {
+    x0: cut(Math.floor(-pose.left / pose.scale + 1e-6), f.w) - f.ox,
+    y0: cut(Math.floor(-pose.top / pose.scale + 1e-6), f.h) - f.oy,
+    x1: cut(Math.ceil((view.w - pose.left) / pose.scale - 1e-6), f.w) - f.ox,
+    y1: cut(Math.ceil((view.h - pose.top) / pose.scale - 1e-6), f.h) - f.oy,
   }
 }
 

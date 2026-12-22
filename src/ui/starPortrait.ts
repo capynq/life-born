@@ -10,7 +10,10 @@ import { starTempK } from '../systems/spin'
 import { artCanvas, PORTRAIT_ART } from './artUnit'
 import { renderCometPortrait } from './cometPortrait'
 import type { CometLook } from '../render/cometBody'
-import { paintSwarmed, swarmKey } from './swarmPortrait'
+import type { PlateLook } from '../render/plateShell'
+import { paintPlates, swarmKey } from './swarmPortrait'
+import { CORE_SHARE } from '../render/swarmSize.constants'
+import { SWARM_COMPANION_MIN, SWARM_FRAME_SHARE, SWARM_PAIR_GAP, SWARM_PAIR_TILT, SWARM_TWIN_FILL } from './swarmPortrait.constants'
 import { bayer, paletteRgb, put, rampColour, speckle } from './portraitPaint'
 
 export const STAR_PORTRAIT_ART = 48
@@ -33,10 +36,10 @@ export interface StarLook {
   tempK: number
   radius: number
   lambda?: number
-  /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching. */
-  pair?: { look: StarLook; close: boolean }
-  /* The share of its light a swarm catches (W5): the disc dims and reddens, collectors cross it as dark specks, and from DARK_FROM on it is a dark sphere with a red rim (swarmPortrait.ts). */
-  swarm?: number
+  /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching; `inside` for a pair close enough to share one swarm. */
+  pair?: { look: StarLook; close: boolean; inside?: boolean }
+  /* The plates of its swarm, which the star is drawn inside (swarmPortrait.ts). */
+  swarm?: PlateLook
   /* A comet's card picture (LB-129): drawn by drawCometBody, not by this file. */
   comet?: CometLook & { key: number }
 }
@@ -106,6 +109,10 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
     renderHolePortrait(px, art, k === 1 ? look.radius : Math.floor(look.radius * k), look.lambda ?? 0)
     return
   }
+  if (look.swarm !== undefined) {
+    renderSwarmed(look, look.swarm, px, art, k)
+    return
+  }
   const pair = look.pair
   if (pair === undefined) {
     paintBody(look, px, art, centre, centre, look.radius * k, k)
@@ -123,12 +130,37 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
   paintBody(look, px, art, centre - ux * offA, centre - uy * offA, rA * s, s)
 }
 
-function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: number, cy: number, radius: number, k: number): void {
-  const swarm = look.swarm ?? 0
-  if (swarm > 0 && (look.kind === 'star' || look.kind === 'giant')) {
-    paintSwarmed(look, swarm, px, art, cx, cy, radius, k)
+/* A swarmed star fills the frame with its plates, as its close-up does; a close companion stands inside them with it, any other outside at its size against the star's. */
+function renderSwarmed(look: StarLook, swarm: PlateLook, px: Uint8ClampedArray, art: number, k: number): void {
+  const centre = art / 2
+  const { pair } = look
+  const full = SWARM_FRAME_SHARE * art
+  if (pair?.inside === true) {
+    const s = (SWARM_TWIN_FILL * full) / (look.radius + pair.look.radius)
+    const [offA, offB] = [pair.look.radius * s, look.radius * s]
+    const [ux, uy] = [Math.cos(PAIR_TILT), -Math.sin(PAIR_TILT)]
+    paintPlates(swarm, px, art, centre, centre, full, look.radius * s, () => {
+      paintBody(pair.look, px, art, centre + ux * offB, centre + uy * offB, pair.look.radius * s, k)
+      paintBody(look, px, art, centre - ux * offA, centre - uy * offA, look.radius * s, k)
+    }, { ax: -ux * offA, ay: -uy * offA, bx: ux * offB, by: uy * offB, r: pair.look.radius * s })
     return
   }
+  if (pair === undefined) {
+    paintPlates(swarm, px, art, centre, centre, full, full * CORE_SHARE, () => paintBody(look, px, art, centre, centre, full * CORE_SHARE, k))
+    return
+  }
+  const beside = Math.max(SWARM_COMPANION_MIN * k, (full * CORE_SHARE * pair.look.radius) / Math.max(look.radius, pair.look.radius))
+  const ux = Math.cos(SWARM_PAIR_TILT)
+  const width = full + beside + (full + beside + SWARM_PAIR_GAP * k) * ux
+  const s = Math.min(1, (art - 2 * k) / width)
+  const [R, r] = [full * s, beside * s]
+  const [ax, ay] = [k + R, art - k - R]
+  const reach = R + r + SWARM_PAIR_GAP * k * s
+  paintBody(pair.look, px, art, ax + ux * reach, ay - ux * reach, r, k)
+  paintPlates(swarm, px, art, ax, ay, R, R * CORE_SHARE, () => paintBody(look, px, art, ax, ay, R * CORE_SHARE, k))
+}
+
+function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: number, cy: number, radius: number, k: number): void {
   const fine = k > 1
   const ramp = rampFor(look.tempK)
   const giant = look.kind === 'giant'
@@ -202,7 +234,7 @@ export class StarPortrait {
   }
 
   show(look: StarLook): void {
-    const pair = look.pair === undefined ? '' : `${look.pair.look.kind}|${look.pair.look.tempK}|${look.pair.look.radius}|${look.pair.close ? 1 : 0}`
+    const pair = look.pair === undefined ? '' : `${look.pair.look.kind}|${look.pair.look.tempK}|${look.pair.look.radius}|${look.pair.close ? 1 : 0}${look.pair.inside === true ? 1 : 0}`
     const key = `${look.kind}|${look.tempK}|${look.radius}|${swarmKey(look.swarm)}|${look.kind === 'black' ? holeFeedBucket(look.lambda ?? 0) : ''}|${pair}|${look.comet === undefined ? '' : `${look.comet.key}|${Math.round(look.comet.tailX * 8)}|${Math.round(look.comet.tailY * 8)}|${Math.round(Math.log2(look.comet.rAU + 1) * 8)}`}`
     if (key === this.key) {
       return

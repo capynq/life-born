@@ -6,10 +6,12 @@ import { C } from '../src/render/palette'
 import type { PortraitSurface } from '../src/render/surfaceSlot'
 import { worldPaintKey, type WorldPaintSource } from '../src/render/worldGlobe'
 import { WORLD_MARK } from '../src/render/worldInk'
-import { buildWorldMap, type WorldMap } from '../src/render/worldMap'
+import { buildWorldMap, type WorldMap, type WorldRoute } from '../src/render/worldMap'
 import { rungOffset, WorldTraffic } from '../src/render/worldTraffic'
 import { AIR_ERA, MAX_MARKS, TRAFFIC_R } from '../src/render/worldTraffic.constants'
 import { NO_TRAFFIC, planWorldTraffic, type TrafficPeople, type TrafficPlan } from '../src/render/worldTrafficPlan'
+import type { WorldView } from '../src/render/worldPaint'
+import { mainRoads, sizeClass } from '../src/render/worldRoads'
 import { STAGE } from '../src/systems/civ/config'
 import { advance } from '../src/systems/civ/loop'
 import { buildWorld, classById } from '../src/systems/world/classes'
@@ -228,6 +230,45 @@ describe('the marks on the globe', () => {
     flow.t = 0.1
     tiny.draw(small, SIZE / 2, SIZE / 2, TRAFFIC_R - 2, slot, light, 5, { clouds: false, world: src })
     expect(traffic.cost.draws).toBe(0)
+  })
+
+  test('the main roads join every town the whole web joins, with far fewer links, and hold while a town merely grows', () => {
+    const groups = (routes: readonly WorldRoute[]): string => {
+      const root = new Map<number, number>()
+      const find = (c: number): number => (root.has(c) ? find(root.get(c) as number) : c)
+      for (const r of routes) {
+        const a = find(r.a)
+        const b = find(r.b)
+        if (a !== b) {
+          root.set(a, b)
+        }
+      }
+      const cells = [...new Set(map.routes.flatMap((r) => [r.a, r.b]))]
+      return cells.map((c) => cells.findIndex((d) => find(d) === find(c))).join()
+    }
+    const roads = mainRoads(map)
+    expect(groups(roads)).toBe(groups(map.routes))
+    expect(roads.length).toBeLessThan(map.routes.length * 0.75)
+    expect(roads.every((r) => map.routes.includes(r))).toBe(true)
+    expect(mainRoads(map)).toBe(roads)
+    const same = { ...map, towns: map.towns.map((t) => ({ ...t, size: sizeClass(t.size * 1.04) === sizeClass(t.size) ? t.size * 1.04 : t.size })) }
+    expect(mainRoads(same)).toEqual([...roads])
+  })
+
+  test('the Countries view carries traffic too, no more to a link than its own cap', () => {
+    const flow = { t: 0 }
+    const { src, traffic } = sourceOf(plan, flow)
+    const count = (view: WorldView): number => {
+      const globe = new CloseGlobe()
+      globe.settle(slot, R)
+      drawn(globe, src)
+      drawn(globe, { ...src, view, key: worldPaintKey(map, view, false) })
+      return traffic.cost.marks
+    }
+    const cities = count('cities')
+    const countries = count('countries')
+    expect(countries).toBeGreaterThan(5)
+    expect(countries).toBeLessThanOrEqual(cities)
   })
 
   test('budget: the busiest plan draws well under half a millisecond, capped in marks', () => {

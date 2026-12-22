@@ -2,7 +2,8 @@ import { ART_SCALE } from '../config'
 import type { CloseBody } from '../render/closeup'
 import type { CloseGlobe } from '../render/closeGlobe'
 import type { CloseScene } from '../render/closeScene'
-import { drawCloser, prepareCloser, resolveCloser, type CloserScene } from '../render/closer/draw'
+import { drawCloser, prepareCloser, reframeCloser, resolveCloser, type CloserScene } from '../render/closer/draw'
+import { frameFor, type CloserView } from '../render/closer/frame'
 import type { CloserCity } from '../render/closer/types'
 import type { Projected } from '../render/worldMarks'
 import { siteOf } from '../render/worldSite'
@@ -15,7 +16,7 @@ import { GlobeFace } from './citySurfaceFace'
 import { CityLook } from './cityLook'
 import { CityRecords, type CityNow } from './cityRecord'
 import { FALLBACK_CYCLE_S, NIGHT_EASE_MS, SCENES_KEPT, SURFACE_GLIDE_MS } from './citySurface.constants'
-import { cityPose, depthAfter, entersSurface, glideDepth, isSurface, nightOfCycle, nightOfLight, townUnder, turnDrift, type TownSpot } from './citySurfaceRules'
+import { cityPose, depthAfter, entersSurface, glideDepth, isSurface, nightOfCycle, nightOfLight, shownWindow, townUnder, turnDrift, type TownSpot } from './citySurfaceRules'
 import { landKeyOfRow } from './worldLands'
 import type { WorldViews } from './worldViews'
 import type { WorldPlace } from './worldWatch'
@@ -249,25 +250,29 @@ export class CitySurface {
       return
     }
     const rec = this.now.record
-    this.view ??= new CityOverlay(this.d.mount())
-    const scene = this.sceneFor(rec)
+    const vp = this.d.viewport()
+    const scene = this.sceneFor(rec, vp)
+    const { cx, cy } = scene.plan
+    const placed = frameFor(vp, cx, cy)
+    const pose = cityPose(this.depthNow, this.anchor, placed, ART_SCALE, cx, cy)
+    this.view ??= new CityOverlay(this.d.mount(), placed.frame)
+    const out = this.view.imageFor(placed.frame).data
     const t0 = performance.now()
     drawCloser(scene, rec, this.anim)
-    resolveCloser(scene, rec, this.night, this.view.image.data)
+    resolveCloser(scene, rec, this.night, out)
     const war = rec.cause === 0 ? cityWarOf(map, this.region, this.d.views.war?.marks ?? []) : null
     if (war !== null) {
-      drawCityWar(this.view.image.data, war, scene.plan.cx, scene.plan.cy, this.anim)
+      drawCityWar(out, war, cx, cy, this.anim, placed.frame, shownWindow(pose, vp, placed.frame))
     }
     this.noteCost(performance.now() - t0)
-    const vp = this.d.viewport()
-    this.view.show(cityPose(this.depthNow, this.anchor, { ...vp, art: ART_SCALE }, scene.plan.cx, scene.plan.cy))
+    this.view.show(pose)
   }
 
-  private sceneFor(city: CloserCity): CloserScene {
+  private sceneFor(city: CloserCity, vp: CloserView): CloserScene {
     const key = city.seed ^ (city.family << 28)
     let scene = this.scenes.get(key)
     if (scene === undefined) {
-      scene = prepareCloser(city)
+      scene = prepareCloser(city, (cx, cy) => frameFor(vp, cx, cy).frame)
       if (this.scenes.size >= SCENES_KEPT) {
         const first = this.scenes.keys().next().value
         if (first !== undefined) {
@@ -275,6 +280,7 @@ export class CitySurface {
         }
       }
     } else {
+      reframeCloser(scene, city, frameFor(vp, scene.plan.cx, scene.plan.cy).frame)
       this.scenes.delete(key)
     }
     this.scenes.set(key, scene)

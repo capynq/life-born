@@ -4,19 +4,28 @@ import { bayer } from '../dither'
 import type { CloserScene } from './draw'
 import { GROUND } from './ground'
 import { ROLE } from './palette'
-import { dot, line, rect, vline } from './sprites'
+import { dot, inside, line, pixAt, rect, vline } from './sprites'
 import { CAUSE, FAMILY, VIEW_H, VIEW_W, type CloserCity } from './types'
 
-/* What each era adds to the whole town (design 5.2, "signature at a glance"): windmills and bastions (E3), rail and smog (E4), highways and a launch pad (E5), sky bridges and rising ships (E6), the elevator (E6, E7). Ground marks go under the lots, sky marks over them. */
+/* What each era adds to the whole town (design 5.2, "signature at a glance"): windmills and bastions (E3), rail and smog (E4), highways and a launch pad (E5), sky bridges and rising ships (E6), the elevator (E6, E7). Ground marks go under the lots, sky marks over them. Roads and rails run on to the picture's edge; what stands in one place (mills, the launch pad) stands in the core. */
 function onLand(s: CloserScene, x: number, y: number): boolean {
-  return x >= 0 && y >= 0 && x < VIEW_W && y < VIEW_H && s.ground.kind[y * VIEW_W + x] >= GROUND.land && s.ground.kind[y * VIEW_W + x] !== GROUND.river
+  if (!inside(s.pix, x, y)) {
+    return false
+  }
+  const g = s.ground.kind[pixAt(s.pix, x, y)]
+  return g >= GROUND.land && g !== GROUND.river
 }
+
+const inCore = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < VIEW_W && y < VIEW_H
+
+/* How far a road runs out from the centre: past every edge of the picture. */
+const roadEnd = (s: CloserScene): number => 200 + s.frame.w - VIEW_W + s.frame.h - VIEW_H
 
 function ray(s: CloserScene, a: number, from: number, to: number, each: (x: number, y: number, t: number) => void): void {
   for (let t = from; t < to; t++) {
     const x = Math.round(s.plan.cx + Math.cos(a) * t)
     const y = Math.round(s.plan.cy + (Math.sin(a) * t) / 1.3)
-    if (x < 0 || y < 0 || x >= VIEW_W || y >= VIEW_H) {
+    if (!inside(s.pix, x, y)) {
       return
     }
     each(x, y, t)
@@ -37,11 +46,11 @@ function windmill(s: CloserScene, x: number, y: number, time: number, still: boo
 }
 
 function rail(s: CloserScene, a: number, from: number, role: number, tie: number): void {
-  ray(s, a + 0.35, from, 200, (x, y, t) => {
+  ray(s, a + 0.35, from, roadEnd(s), (x, y, t) => {
     if (!onLand(s, x, y)) {
       return
     }
-    s.pix[y * VIEW_W + x] = role
+    s.pix.data[pixAt(s.pix, x, y)] = role
     if (tie >= 0 && t % 2 === 0) {
       dot(s.pix, x, y + 1, tie)
     }
@@ -61,7 +70,7 @@ export function eraGround(s: CloserScene, city: CloserCity, era: number, time: n
       const a = plan.spokes[0] + ((k + 0.5) * Math.PI * 2) / n
       const x = Math.round(plan.cx + Math.cos(a) * (r + 9))
       const y = Math.round(plan.cy + (Math.sin(a) * (r + 9)) / 1.3)
-      if (onLand(s, x, y) && onLand(s, x + 1, y - 4)) {
+      if (inCore(x, y) && inCore(x + 1, y - 4) && onLand(s, x, y) && onLand(s, x + 1, y - 4)) {
         windmill(s, x, y, time, dead)
       }
     }
@@ -73,7 +82,7 @@ export function eraGround(s: CloserScene, city: CloserCity, era: number, time: n
   }
   if (era >= ERA.space && !dead) {
     for (let k = 0; k < plan.spokes.length; k++) {
-      ray(s, plan.spokes[k], r * 0.5, 200, (x, y, t) => {
+      ray(s, plan.spokes[k], r * 0.5, roadEnd(s), (x, y, t) => {
         if (onLand(s, x, y)) {
           rect(pix, x, y, 1, 3, ROLE.road)
           if (t % 3 === 0) {
@@ -88,7 +97,7 @@ export function eraGround(s: CloserScene, city: CloserCity, era: number, time: n
       const x = Math.round(plan.cx + Math.cos(a) * ringR)
       const y = Math.round(plan.cy + (Math.sin(a) * ringR) / 1.3)
       if (onLand(s, x, y)) {
-        pix[y * VIEW_W + x] = ROLE.road
+        pix.data[pixAt(pix, x, y)] = ROLE.road
         dot(pix, x, y + 1, ROLE.road)
       }
     }
@@ -108,7 +117,7 @@ function townPad(s: CloserScene, city: CloserCity, time: number): void {
   const r = layers.radius + 8
   const x = Math.round(plan.cx + Math.cos(a) * r)
   const y = Math.round(plan.cy + (Math.sin(a) * r) / 1.3)
-  if (!onLand(s, x - 4, y) || !onLand(s, x + 4, y + 2)) {
+  if (!inCore(x - 4, y) || !inCore(x + 4, y + 2) || !onLand(s, x - 4, y) || !onLand(s, x + 4, y + 2)) {
     return
   }
   for (let j = -2; j <= 2; j++) {
@@ -151,7 +160,7 @@ export function eraSky(s: CloserScene, city: CloserCity, era: number, time: numb
       const t = (time * 0.07 + k / 3 + (city.seed % 31) / 31) % 1
       const sx = Math.round(plan.cx + Math.cos(plan.spokes[k % plan.spokes.length]) * (layers.radius + 10) * (1 - t))
       const sy = Math.round(plan.cy - t * 90)
-      if (sy > 1) {
+      if (sy > pix.y0 + 1) {
         dot(pix, sx, sy, ROLE.wallL)
         dot(pix, sx, sy + 1, ROLE.flame)
         if (bayer(sx, sy + 2) < 0.6) {

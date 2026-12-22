@@ -1,5 +1,5 @@
 import { SWARM_COLUMNS } from '../features/civs/swarmFrame'
-import { SWARM_HALF } from './civRung.constants'
+import { PIP_OFF_FROM, SWARM_HALF } from './civRung.constants'
 
 /* One light's swarm as the page holds it (W5, the frame's civSwarms row): its system, host star body id, the share of its light captured now (0 to 1), the civ that holds the light or -1 for a derelict, and the year that holder took it (a derelict: the year it was left). */
 export interface SwarmMark {
@@ -18,6 +18,8 @@ export interface SwarmRows {
 export class SwarmIndex {
   readonly byHost = new Map<number, SwarmMark>()
   readonly halfOf = new Map<number, number>()
+  /* The systems whose star's plates are enough to stand for it on the map, so its people's pip is left off. */
+  readonly plated = new Set<number>()
   /* Bumps on every rebuild, for what memoises on it. */
   rev = 0
   private rows: Float64Array | null = null
@@ -39,12 +41,16 @@ export class SwarmIndex {
   read(rows: Float64Array): void {
     this.byHost.clear()
     this.halfOf.clear()
+    this.plated.clear()
     for (let o = 0; o + SWARM_COLUMNS <= rows.length; o += SWARM_COLUMNS) {
       const mark: SwarmMark = { sysId: rows[o], host: rows[o + 1], swarm: rows[o + 2], civ: rows[o + 3], since: rows[o + 4] }
       if (mark.host < 0 || !(mark.swarm > 0)) {
         continue
       }
       this.byHost.set(mark.host, mark)
+      if (mark.swarm >= PIP_OFF_FROM) {
+        this.plated.add(mark.sysId)
+      }
       if (mark.civ >= 0 && mark.swarm >= SWARM_HALF) {
         this.halfOf.set(mark.civ, (this.halfOf.get(mark.civ) ?? 0) + 1)
       }

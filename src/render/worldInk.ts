@@ -17,8 +17,11 @@ function steps(hex: string): string[] {
   return [scale(0.3, 6), scale(0.56), scale(0.8), scale(1), hexOf([r * 0.5 + 150, g * 0.5 + 150, b * 0.5 + 150])]
 }
 
-/* The shared marks: a war's front and its flash, a scar of devastation, a ruin, a town by day, the two night lights (to the space age, then after), the dark outline under every glyph, the crown's gold and shadow, a road and a sea lane, the dim grey of unclaimed land, then the city glyphs' colours by era (camps and villages, kingdoms to early modern, industrial, the space ages), then four greys for unclaimed land by its light, then the traffic marks (LB-133): a cart on a road, a boat on a sea lane, a moving light on the night side, an aircraft or a launch, and the dark tail behind a mark by day. */
-const MARK_HEX = ['#f03428', '#ffb070', '#2e2420', '#968c80', '#f4f0e4', '#ffc460', '#e6eeff', '#0a0c14', '#ffd27a', '#b8742c', '#b09670', '#6eb4dc', '#6a6a64', '#d8b27a', '#ece4d2', '#ffb27a', '#c8dcff', '#24262a', '#3c3e40', '#545450', '#7c7a74', '#efe2c0', '#dff2fb', '#d9a05a', '#bcd0f0', '#3b2f24'] as const
+/* The shared marks: a war's front and its flash, a scar of devastation, a ruin, a town by day, the two night lights (to the space age, then after), the dark outline under every glyph, the crown's gold and shadow, a cart's dust and a boat's wake, the dim grey of unclaimed land, then the city glyphs' colours by era (camps and villages, kingdoms to early modern, industrial, the space ages), then four greys for unclaimed land by its light, then the traffic marks (LB-133): a cart on a road, a boat on a sea lane, a moving light on the night side, an aircraft or a launch, and the dark outline round a mark; last the battle mark's disc and its beat, and the quiet roads and sea lanes by day and by night (LB-133: the network stays under the towns and the traffic). */
+const MARK_HEX = ['#f03428', '#ff7a4a', '#2e2420', '#968c80', '#f4f0e4', '#ffc460', '#e6eeff', '#0a0c14', '#ffd27a', '#b8742c', '#c98a3c', '#7fb8d8', '#6a6a64', '#d8b27a', '#ece4d2', '#ffb27a', '#c8dcff', '#24262a', '#3c3e40', '#545450', '#7c7a74', '#fff0b8', '#d8fbff', '#ffcf70', '#bcd0f0', '#14110f', '#b81c1c', '#e8402c', '#75654f', '#544a44', '#41708f', '#20344c'] as const
+
+/* The red of a war's front, for the legend. */
+export const FRONT_HEX = MARK_HEX[0]
 
 export const WORLD_INK_HEX: readonly string[] = [...COUNTRY_HEX.flatMap(steps), ...MARK_HEX]
 
@@ -35,14 +38,20 @@ export const WORLD_MARK = {
   outline: MARK_BASE + 7,
   crown: MARK_BASE + 8,
   crownDark: MARK_BASE + 9,
-  road: MARK_BASE + 10,
-  lane: MARK_BASE + 11,
+  trafficDust: MARK_BASE + 10,
+  trafficWake: MARK_BASE + 11,
   unclaimed: MARK_BASE + 12,
   traffic: MARK_BASE + 21,
   trafficSea: MARK_BASE + 22,
   trafficNight: MARK_BASE + 23,
   trafficAir: MARK_BASE + 24,
   trafficTail: MARK_BASE + 25,
+  battle: MARK_BASE + 26,
+  battleHot: MARK_BASE + 27,
+  road: MARK_BASE + 28,
+  roadNight: MARK_BASE + 29,
+  lane: MARK_BASE + 30,
+  laneNight: MARK_BASE + 31,
 } as const
 
 /* Unclaimed land in the Countries view, darkest to lightest: the ground's own brightness picks the step, so the relief and the night side still read under the grey. */

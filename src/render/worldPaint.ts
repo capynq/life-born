@@ -2,11 +2,13 @@ import { TERRAIN } from '../surface/terrain'
 import { MODE } from '../systems/world/config'
 import { NONE } from '../systems/world/config'
 import { BAYER4 } from './dither'
-import { PALETTE_RGB, PALETTE_SIZE } from './palette'
+import { C, PALETTE_RGB, PALETTE_SIZE } from './palette'
+import { DIM_BG, DIM_KEEP, WAR_REDS } from './worldPaint.constants'
 import { atWar, type WorldMap } from './worldMap'
 import { COUNTRY_STEP, countryInk, UNCLAIMED_INK, WORLD_MARK } from './worldInk'
+import { warBand } from './worldWarBand'
 
-/* The home world's views painted over a shaded globe (LB-124 W4), pixel by pixel on any palette picture: the close-up's sprite and the card's portrait each hand over a grid of land cells and light. Countries: every owned cell in its country's colour, shaded by the light and a little of the ground's relief, a one-pixel line where two countries meet (red, flashing, where they fight) and where a country meets the sea or unclaimed land, the front regions hatched, devastation as scars, unclaimed land greyed and the sea one plain blue (life's blooms would read as land). An owned cell the picture draws as water (its globe moved off the land it was founded on, or a past map on today's land) keeps its country as a solid fill a step darker, inside the same lines, so no country vanishes (LB-130). On a globe too small for the coast line the fill is flat (no relief) and a dark line round each country is drawn on the sea or unclaimed side, so a country reads as a political colour without the line eating a small one. Cities: the whole globe dimmed, the sea darker and plain, so the towns and routes read. Natural paints nothing. */
+/* The home world's views painted over a shaded globe (LB-124 W4), pixel by pixel on any palette picture: the close-up's sprite and the card's portrait each hand over a grid of land cells and light. Countries: every owned cell in its country's colour, shaded by the light and a little of the ground's relief, a one-pixel line where two countries meet (red, flashing, where they fight) and where a country meets the sea or unclaimed land, red stripes in a narrow band where a war is fought (worldWarBand), devastation as scars, unclaimed land greyed and the sea one plain blue (life's blooms would read as land). An owned cell the picture draws as water (its globe moved off the land it was founded on, or a past map on today's land) keeps its country as a solid fill a step darker, inside the same lines, so no country vanishes (LB-130). On a globe too small for the coast line the fill is flat (no relief) and a dark line round each country is drawn on the sea or unclaimed side, so a country reads as a political colour without the line eating a small one. Cities: the whole globe dimmed, the sea darker and plain, so the towns and routes read. Natural paints nothing. */
 export type WorldView = 'countries' | 'cities' | 'natural'
 
 export interface PaintGrid {
@@ -40,7 +42,6 @@ export interface PaintOptions {
 }
 
 const NIGHT_EDGE = -0.06
-const DIM_BG = [14, 18, 30] as const
 const RELIEF = 0.2
 /* The globe radius in pixels from which a country is outlined against the sea and unclaimed land. */
 export const COAST_R = 48
@@ -51,10 +52,13 @@ const ICE_HEX = '#a9c7e0'
 const DIM_ICE_HEX = '#3a4466'
 const ICE_LUM = 170
 
-function nearestArt(r: number, g: number, b: number): number {
+function nearestArt(r: number, g: number, b: number, skip: readonly number[] = []): number {
   let best = 0
   let bestD = Infinity
   for (let c = 0; c < PALETTE_SIZE; c++) {
+    if (skip.includes(c)) {
+      continue
+    }
     const dr = PALETTE_RGB[c * 3] - r
     const dg = PALETTE_RGB[c * 3 + 1] - g
     const db = PALETTE_RGB[c * 3 + 2] - b
@@ -71,6 +75,7 @@ interface Tables {
   grey: Uint8Array
   sea: Uint8Array
   dimLand: Uint8Array
+  dimNight: Uint8Array
   dimSea: Uint8Array
   lum: Float32Array
 }
@@ -92,6 +97,7 @@ function tablesOf(): Tables {
   const grey = new Uint8Array(n)
   const sea = new Uint8Array(n)
   const dimLand = new Uint8Array(n)
+  const dimNight = new Uint8Array(n)
   const dimSea = new Uint8Array(n)
   const lum = new Float32Array(n)
   const seaRamp = rampOf(SEA_HEX)
@@ -105,10 +111,13 @@ function tablesOf(): Tables {
     lum[i] = y / 255
     grey[i] = stepIn(UNCLAIMED_INK, y, 1.6)
     sea[i] = y >= ICE_LUM ? ice : stepIn(seaRamp, y, 2.2)
-    dimLand[i] = nearestArt(r * 0.5 + DIM_BG[0] * 0.5, g * 0.5 + DIM_BG[1] * 0.5, b * 0.5 + DIM_BG[2] * 0.5)
+    const skip = i === C.lava || i === C.starRed ? [] : WAR_REDS
+    const dimmed = (keep: number): number => nearestArt(r * keep + DIM_BG[0] * (1 - keep), g * keep + DIM_BG[1] * (1 - keep), b * keep + DIM_BG[2] * (1 - keep), skip)
+    dimLand[i] = dimmed(DIM_KEEP.day)
+    dimNight[i] = dimmed(DIM_KEEP.night)
     dimSea[i] = y >= ICE_LUM ? dimIce : stepIn(dimSeaRamp, y, 2.2)
   }
-  tables = { grey, sea, dimLand, dimSea, lum }
+  tables = { grey, sea, dimLand, dimNight, dimSea, lum }
   return tables
 }
 
@@ -206,7 +215,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
         const k = y * stride + x
         const c = cell[k]
         if (c >= 0) {
-          index[k] = kind[c] === DRAWN.sea ? t.dimSea[index[k]] : t.dimLand[index[k]]
+          index[k] = kind[c] === DRAWN.sea ? t.dimSea[index[k]] : (lit[k] > 0 ? t.dimLand : t.dimNight)[index[k]]
         }
       }
     }
@@ -218,7 +227,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
   }
   const grey = t.grey
   const lumOf = t.lum
-  const front = map.front
+  const band = warBand(map).cells
   const devast = map.devast
   const borders = o.borders
   const hot = o.flash ? WORLD_MARK.frontHot : WORLD_MARK.front
@@ -260,7 +269,7 @@ export function paintWorld(grid: PaintGrid, map: WorldMap, o: PaintOptions, owne
           ink = atWar(map, own, other) ? hot : inkBase[own] + (l > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
         } else if (o.coast && lineAt(grid, k, x, y)) {
           ink = inkBase[own] + (l > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
-        } else if (front[r] === 1 && ((x + phX + y + phY) & 3) === 0) {
+        } else if (band[c] === 1 && ((x + phX + y + phY) & 3) === 0) {
           ink = frontInk
         }
       }
@@ -280,6 +289,7 @@ function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int
   const t = tablesOf()
   const { stride, index, cell, lit, owner } = grid
   const cellRegion = map.land.cellRegion
+  const band = warBand(map).cells
   const { phX, phY } = grid
   for (let y = grid.y0; y <= grid.y1; y++) {
     const by = ((y + phY) & 3) << 2
@@ -305,7 +315,7 @@ function paintSolo(grid: PaintGrid, map: WorldMap, o: PaintOptions, inkBase: Int
       let ink = -1
       if (o.borders && lineAt(grid, k, x, y)) {
         ink = inkBase[own] + (lit[k] > 0 ? COUNTRY_STEP.edge : COUNTRY_STEP.day)
-      } else if (o.borders && map.front[r] === 1 && ((x + phX + y + phY) & 3) === 0) {
+      } else if (o.borders && band[c] === 1 && ((x + phX + y + phY) & 3) === 0) {
         ink = WORLD_MARK.front
       } else if (wet) {
         ink = inkBase[own] + wetStep(fillStep(lit[k], lum, b, 0))

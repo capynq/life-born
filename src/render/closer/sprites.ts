@@ -1,24 +1,49 @@
 import { hash32 } from '../../sim/rng'
 import { bayer } from '../dither'
 import { ROLE } from './palette'
-import { VIEW_H, VIEW_W } from './types'
+import type { CloserFrame } from './frame'
 
-/* Pixel primitives of the Closer view, in the mock's 3/4 top-down style (design 5.5): a footprint on the ground, a roof lifted by the height and a front wall below it. Every call writes roles into a VIEW_W x VIEW_H role buffer. */
-export type Pix = Uint8Array
+/* Pixel primitives of the Closer view, in the mock's 3/4 top-down style (design 5.5): a footprint on the ground, a roof lifted by the height and a front wall below it. Every call writes roles into the picture's role buffer; x and y count from the core's top left corner, so they run from x0, y0 (0 or less) up to x1, y1 (past the last). */
+export interface Pix {
+  data: Uint8Array
+  w: number
+  h: number
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+export function makePix(f: CloserFrame): Pix {
+  return { data: new Uint8Array(f.w * f.h), w: f.w, h: f.h, x0: 0 - f.ox, y0: 0 - f.oy, x1: f.w - f.ox, y1: f.h - f.oy }
+}
+
+export function inside(p: Pix, x: number, y: number): boolean {
+  return x >= p.x0 && y >= p.y0 && x < p.x1 && y < p.y1
+}
+
+/* The place of a whole pixel in the buffer. */
+export function pixAt(p: Pix, x: number, y: number): number {
+  return (y - p.y0) * p.w + x - p.x0
+}
 
 export function dot(p: Pix, x: number, y: number, role: number): void {
-  if (x >= 0 && y >= 0 && x < VIEW_W && y < VIEW_H) {
-    p[(y | 0) * VIEW_W + (x | 0)] = role
+  if (x >= p.x0 && y >= p.y0 && x < p.x1 && y < p.y1) {
+    p.data[((y - p.y0) | 0) * p.w + ((x - p.x0) | 0)] = role
   }
 }
 
 export function rect(p: Pix, x: number, y: number, w: number, h: number, role: number): void {
-  const x0 = Math.max(0, x | 0)
-  const y0 = Math.max(0, y | 0)
-  const x1 = Math.min(VIEW_W, (x + w) | 0)
-  const y1 = Math.min(VIEW_H, (y + h) | 0)
+  const { data } = p
+  const x0 = Math.max(0, (x - p.x0) | 0)
+  const y0 = Math.max(0, (y - p.y0) | 0)
+  const x1 = Math.min(p.w, (x - p.x0 + w) | 0)
+  const y1 = Math.min(p.h, (y - p.y0 + h) | 0)
   for (let j = y0; j < y1; j++) {
-    p.fill(role, j * VIEW_W + x0, j * VIEW_W + Math.max(x0, x1))
+    const end = j * p.w + x1
+    for (let o = j * p.w + x0; o < end; o++) {
+      data[o] = role
+    }
   }
 }
 
@@ -165,10 +190,10 @@ export function shadow(p: Pix, x: number, y: number, d: number, h: number): void
     for (let i = 1; i <= len; i++) {
       const px = x - i
       const py = y + j + 1
-      if (px >= 0 && py < VIEW_H && py >= 0 && bayer(px, py) < 0.7) {
-        const o = py * VIEW_W + px
-        if (p[o] <= ROLE.path && p[o] >= ROLE.sand) {
-          p[o] = ROLE.shadow
+      if (inside(p, px, py) && bayer(px, py) < 0.7) {
+        const o = pixAt(p, px, py)
+        if (p.data[o] <= ROLE.path && p.data[o] >= ROLE.sand) {
+          p.data[o] = ROLE.shadow
         }
       }
     }

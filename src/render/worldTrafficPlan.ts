@@ -2,9 +2,10 @@ import { hash32 } from '../sim/rng'
 import { ERA, NONE } from '../systems/world/config'
 import { cellDirInto, type Dir3 } from './worldGlobe'
 import { atWar, countryOf, type WorldMap, type WorldTown } from './worldMap'
+import { mainRoads } from './worldRoads'
 import { AIR_BUSY_SIZE, AIR_ERA, AIR_MAX_ARC, AIR_MIN_ARC, AIR_PAIRS, AIR_TOWNS, CLOSED_BORDER, ERA_MAX, ERA_WEIGHT, JITTER, LADDER, LADDER_AT, OPEN_BORDER, ORBIT_MARKS, ORBIT_RING_MARKS, PEOPLE_SCALE } from './worldTraffic.constants'
 
-/* Who moves on a home world's globe (LB-133 step 4), read once per map from what the page holds of the watched world. Real: the links are the routes the Cities view draws (roads between the towns of bordering regions, sea lanes between ports: the same graph the sim's plague walks), and a link's volume comes from its two towns' people, its two countries (none between two at war, thin across a closed border), the devastation and famine of its two regions and the people's running pattern (a golden age or a boom fills the roads, a dark age empties them). A ruined or starving town sends nothing, and nothing moves on a world whose people ended. Convention: the marks themselves (a flow, never a trip with a record), the air arcs between the biggest towns of the space age and the stream to orbit from the capital of a spacefaring people. */
+/* Who moves on a home world's globe (LB-133 step 4), read once per map from what the page holds of the watched world. Real: the links are the routes the Cities view draws (the main ones of the roads between the towns of bordering regions and the sea lanes between ports: worldRoads, of the same graph the sim's plague walks), and a link's volume comes from its two towns' people, its two countries (none between two at war, thin across a closed border), the devastation and famine of its two regions and the people's running pattern (a golden age or a boom fills the roads, a dark age empties them). A ruined or starving town sends nothing, and nothing moves on a world whose people ended. Convention: the marks themselves (a flow, never a trip with a record), the air arcs between the biggest towns of the space age and the stream to orbit from the capital of a spacefaring people. */
 export interface TrafficLink {
   a: number
   b: number
@@ -90,7 +91,7 @@ export function planWorldTraffic(map: WorldMap, people: TrafficPeople): TrafficP
   const cellRegion = map.land.cellRegion
   const links: TrafficLink[] = []
   let total = 0
-  for (const route of map.routes) {
+  for (const route of mainRoads(map)) {
     const ra = cellRegion[route.a]
     const rb = cellRegion[route.b]
     const ta = towns.get(ra)

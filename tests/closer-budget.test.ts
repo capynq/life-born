@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
 import { drawCloser, prepareCloser, resolveCloser } from '../src/render/closer/draw'
+import { frameFor, type CloserView } from '../src/render/closer/frame'
 import { sampleCity } from '../src/render/closer/sample'
-import { CAUSE, VIEW_H, VIEW_W } from '../src/render/closer/types'
+import { CAUSE } from '../src/render/closer/types'
 import { ERA, PURPOSE } from '../src/systems/world/config'
 
-/* The Closer view's draw budget (design 9, W2): under 2 ms for 240x128 per frame, the hot path only (draw plus resolve with a day and night blend); the cold prepare (ground and plan, once per city) is reported but not held to it. A timing test: rerun it alone before calling a failure. */
+/* The Closer view's draw budget (design 9, W2): under 2 ms per frame in the common windows (the picture is as large as the window needs, closer/frame.ts), the hot path only (draw plus resolve with a day and night blend); the cold prepare (ground and plan, once per city) is reported but not held to it. A timing test: rerun it alone before calling a failure. */
 const CASES: [number, number, number, number][] = [
   [0, ERA.villages, PURPOSE.capital, CAUSE.none],
   [0, ERA.industrial, PURPOSE.port, CAUSE.none],
@@ -19,16 +20,23 @@ const CASES: [number, number, number, number][] = [
   [0, ERA.industrial, PURPOSE.port, CAUSE.drowned],
 ]
 
-test('closer draw under 2 ms for 240x128', () => {
-  const out = new Uint8Array(VIEW_W * VIEW_H * 4)
+const VIEWS: CloserView[] = [
+  { w: 1280, h: 800, dpr: 1 },
+  { w: 1440, h: 900, dpr: 1 },
+  { w: 1920, h: 969, dpr: 1 },
+  { w: 3440, h: 1300, dpr: 1 },
+]
+
+test.each(VIEWS)('closer draw under 2 ms at $w x $h', (view) => {
   const medians: number[] = []
   let worst = 0
   const lines: string[] = []
   for (const [f, e, p, c] of CASES) {
     const city = sampleCity(f, e, p, c === CAUSE.none ? {} : { cause: c, ruinAge: 1e7 })
     const t0 = performance.now()
-    const scene = prepareCloser(city)
+    const scene = prepareCloser(city, (cx, cy) => frameFor(view, cx, cy).frame)
     const cold = performance.now() - t0
+    const out = new Uint8Array(scene.frame.w * scene.frame.h * 4)
     for (let i = 0; i < 10; i++) {
       drawCloser(scene, city, i * 0.1)
       resolveCloser(scene, city, 0.5, out)

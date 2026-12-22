@@ -281,10 +281,19 @@ export class CivPresence {
     }
     const bands = { far, system, surface }
     const farView = RULES.farView.shown(bands)
-    const items = RULES.worldLabels.shown(bands) ? this.worldItems(this.d.layer.worlds) : this.bannerItems(this.d.layer.anchors, at, farView)
+    const worldLabels = RULES.worldLabels.shown(bands)
+    const items = worldLabels ? this.worldItems(this.d.layer.worlds) : this.bannerItems(this.d.layer.anchors, at, farView)
     const avoid = this.uiBoxes.length === 0 ? galaxyBoxes : [...galaxyBoxes, ...this.uiBoxes]
-    this.banners.render(book.civs.size + book.epitaphs.size === 0 || !RULES.civLabels.shown(bands) ? [] : placeBanners(items, avoid, width, height, farView ? MAX_FAR : MAX_NEAR))
+    this.banners.render(book.civs.size + book.epitaphs.size === 0 || !RULES.civLabels.shown(bands) ? [] : placeBanners(items, avoid, width, height, farView ? MAX_FAR : MAX_NEAR, worldLabels ? this.plateBoxes() : []))
     this.d.layer.noteDom(performance.now() - begin)
+  }
+
+  /* The square inside each swarm's plates: a world's label takes a spot off them when it has one. */
+  private plateBoxes(): Box[] {
+    return this.d.layer.plateDiscs.map(({ x, y, r }) => {
+      const half = r * Math.SQRT1_2 * ART_SCALE
+      return { x: x * ART_SCALE - half, y: y * ART_SCALE - half, w: 2 * half, h: 2 * half }
+    })
   }
 
   /* The open panels, the toolbar and the crumbs: banners keep clear of them. */

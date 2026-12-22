@@ -325,11 +325,10 @@ export function styleTable(family: number, hue: number): StyleTable {
   return made
 }
 
-/* Roles to RGBA through one table (day or night), into a byte buffer of width x height x 4. */
-export function resolve(pixels: Uint8Array, table: Uint32Array, out: Uint8Array | Uint8ClampedArray): void {
-  const view = new Uint32Array(out.buffer, out.byteOffset, pixels.length)
-  for (let i = 0; i < pixels.length; i++) {
-    view[i] = table[pixels[i]]
+/* Roles to RGBA through one table (day or night), for every fourth pixel from `from` up to `end`: the dither of day into night repeats every four. */
+export function resolveEvery4(pixels: Uint8Array, from: number, end: number, table: Uint32Array, out: Uint32Array): void {
+  for (let i = from; i < end; i += 4) {
+    out[i] = table[pixels[i]]
   }
 }
 

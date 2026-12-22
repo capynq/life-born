@@ -21,6 +21,8 @@ export interface PickView {
   sysCut?: ArrayLike<number>
   sysForming?: ArrayLike<number>
   selectGas?: boolean
+  /* The plates drawn round the swarmed stars, by body id: `px` is their radius on screen. */
+  plates?: ReadonlyMap<number, { px?: number }>
 }
 
 export type PickHit =
@@ -117,6 +119,8 @@ export interface CloseHitSun {
   y: number
   radius: number
   id: number
+  alpha?: number
+  plates?: { x: number; y: number; r: number }
 }
 
 export interface CloseHitScene {
@@ -124,11 +128,11 @@ export interface CloseHitScene {
   planetIndex: number | null
   actors: readonly CloseHitActor[]
   suns?: readonly CloseHitSun[]
-  self?: { cx: number; cy: number; r: number }
+  self?: { cx: number; cy: number; r: number; plates?: number }
 }
 
 /* At the family and close stops the close-up scene draws the selected planet, its moons and, around a moon, the parent
-   in its own layout. Those bodies are hit exactly where that scene drew them (top-most first) and nowhere else. The host's sun
+   in its own layout. Those bodies are hit exactly where that scene drew them (top-most first) and nowhere else, a swarmed star over the whole of its plates. The host's sun
    is drawn in the sky on the light side, so it is hit there too, and not at the star's own position, which is far off screen. */
 export function pickWithClose(
   view: PickView,
@@ -158,13 +162,14 @@ export function pickWithClose(
       top = a
     }
   }
-  const overSelf = close.self !== undefined && starIndex >= 0 && Math.hypot(close.self.cx - sx, close.self.cy - sy) <= planetHitReachPx(close.self.r, touch)
+  const overSelf = close.self !== undefined && starIndex >= 0 && Math.hypot(close.self.cx - sx, close.self.cy - sy) <= planetHitReachPx(Math.max(close.self.r, close.self.plates ?? 0), touch)
   if (overSelf && (top === null || top.layer !== LAYER_NEIGHBOUR)) {
     return { kind: 'body', index: starIndex }
   }
   if (top === null && starIndex >= 0 && close.suns !== undefined) {
     for (const sun of close.suns) {
-      if (sun.id === close.starId && Math.hypot(sun.x - sx, sun.y - sy) <= planetHitReachPx(sun.radius, touch)) {
+      const { x, y, r } = sun.plates !== undefined && sun.alpha !== 0 ? sun.plates : { x: sun.x, y: sun.y, r: sun.radius }
+      if (sun.id === close.starId && Math.hypot(x - sx, y - sy) <= planetHitReachPx(r, touch)) {
         return { kind: 'body', index: starIndex }
       }
     }
@@ -198,12 +203,26 @@ export function pickTarget(
   const planet = found !== null || comets === null || alpha < SYSTEM_PICK_MIN_ALPHA ? found : pickComet(view, camera, sx, sy, touch, comets)
   const index = pickBody(view, camera, sx, sy, realTime)
   if (index < 0) {
-    return planet === null ? null : planet.hit
+    return planet === null ? pickPlates(view, camera, sx, sy) : planet.hit
   }
   if (planet !== null && planet.ratio <= bodyRatio(view, camera, index, sx, sy, realTime)) {
     return planet.hit
   }
   return { kind: 'body', index }
+}
+
+/* Where no body or world is: the swarmed star whose plates are under the pointer. */
+function pickPlates(view: PickView, camera: Camera, sx: number, sy: number): PickHit | null {
+  if (view.plates === undefined || view.plates.size === 0) {
+    return null
+  }
+  for (let i = 0; i < view.count; i++) {
+    const px = view.plates.get(view.id[i])?.px
+    if (px !== undefined && Math.hypot(camera.worldToScreenX(view.x[i]) - sx, camera.worldToScreenY(view.y[i]) - sy) <= px) {
+      return { kind: 'body', index: i }
+    }
+  }
+  return null
 }
 
 function bodyRatio(view: PickView, camera: Camera, index: number, sx: number, sy: number, realTime: number): number {

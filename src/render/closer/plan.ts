@@ -1,9 +1,10 @@
 import { hash32 } from '../../sim/rng'
+import type { CloserFrame } from './frame'
 import { GROUND, type Ground } from './ground'
 import { PURPOSE } from '../../systems/world/config'
 import { FAMILY, VIEW_H, VIEW_W } from './types'
 
-/* The lot plan of a city (design 5.5): a fixed grid of lots keyed by the city's seed, ordered in rings from the centre, with radial spokes left open as the main roads. It never depends on the era or the size, so a growing town keeps its old core and a new era only rebuilds lots: it never moves them. Built once per city (cold). */
+/* The lot plan of a city (design 5.5): a fixed grid of lots keyed by the city's seed, ordered in rings from the centre, with radial spokes left open as the main roads. It never depends on the era or the size, so a growing town keeps its old core and a new era only rebuilds lots: it never moves them. Read from the core's ground alone, so it never depends on the window. Built once per city (cold). */
 export const LOT_W = 7
 export const LOT_H = 5
 export const FOOT_W = 6
@@ -27,8 +28,6 @@ export interface Plan {
   rows: number
   grid: Int16Array
   order: Int16Array
-  /* Per pixel: distance from the centre in the same metric, for fields, walls and districts at the edge. */
-  dist: Float32Array
   /* The spoke angles (radians) of the main roads, and the axis of the parade (the first spoke). */
   spokes: Float32Array
 }
@@ -144,7 +143,6 @@ export function buildPlan(g: Ground, seed: number, origin: number): Plan {
     rows,
     grid: new Int16Array(cols * rows).fill(-1),
     order: new Int16Array(n),
-    dist: new Float32Array(VIEW_W * VIEW_H),
     spokes,
   }
   cand.forEach((c, i) => {
@@ -159,12 +157,18 @@ export function buildPlan(g: Ground, seed: number, origin: number): Plan {
   })
   const order = Array.from({ length: n }, (_, i) => i).sort((p, q) => plan.y[p] - plan.y[q] || plan.x[p] - plan.x[q])
   plan.order.set(order)
-  for (let y = 0; y < VIEW_H; y++) {
-    for (let x = 0; x < VIEW_W; x++) {
-      plan.dist[y * VIEW_W + x] = Math.hypot(x - cx, (y - cy) * ASPECT)
+  return plan
+}
+
+/* Per pixel of a picture: its distance from the centre in the same metric, for fields and growth at the edge. */
+export function distances(plan: Plan, f: CloserFrame): Float32Array {
+  const out = new Float32Array(f.w * f.h)
+  for (let y = 0 - f.oy, i = 0; y < f.h - f.oy; y++) {
+    for (let x = 0 - f.ox; x < f.w - f.ox; x++, i++) {
+      out[i] = Math.hypot(x - plan.cx, (y - plan.cy) * ASPECT)
     }
   }
-  return plan
+  return out
 }
 
 /* The angle from the centre to a pixel offset, in the plan's metric. */

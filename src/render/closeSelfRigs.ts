@@ -11,6 +11,8 @@ const TAU = 2 * Math.PI
 /* What a self close-up keeps between frames: the surface renderers with their caches and the clocks that must not jump when the sim changes a period (a meal, a giant swelling): the rotation phase is integrated each frame from the display period, and a hole's jet and wind fade in and out instead of switching. */
 export class SelfRigs {
   readonly star = new CloseStar()
+  /* The companion of a swarmed close pair. */
+  readonly twin = new CloseStar()
   readonly hole = new CloseHole()
   private phaseNow = 0
   private lastTime: number | null = null

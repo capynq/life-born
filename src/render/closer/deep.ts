@@ -6,13 +6,14 @@ import { valueNoise } from './ground'
 import { LIT_SHARE } from './grammar'
 import { layLots, STATUS } from './layers'
 import { lightRole, ROLE } from './palette'
-import { dome, dot, rect, vline, windows, type Pix } from './sprites'
-import { CAUSE, VIEW_H, VIEW_W, type CloserCity } from './types'
+import { dome, dot, makePix, rect, vline, windows, type Pix } from './sprites'
+import { CAUSE, EDGE_ROWS, VIEW_W, type CloserCity } from './types'
 
 /* Deepglow (design 5.1, owner question 4): a people under an ice shell, seen as a cut-away. Sky, the shell, the dark sea and the floor with its vents. Camps glow at the vents; villages farm kelp and build shell huts on the floor; kingdoms hang reef towns from the underside of the shell; the industrial age fires vent foundries; the space age cuts shafts through the ice; launch towers breach it; ring stations stand above it. Height becomes depth: the towers hang. Each column of the cut-away takes the lot layers of the town's plan, one column every STRIDE lots, so a town grows and layers its eras as on the surface. */
-const SKY = 9
-const ICE = 30
-const FLOOR = 112
+const TOP = EDGE_ROWS
+const SKY = TOP + 9
+const ICE = TOP + 30
+const FLOOR = TOP + 112
 const STRIDE = 9
 const COL_W = 7
 const MAX_COLS = 32
@@ -26,20 +27,21 @@ function floorAt(city: CloserCity, x: number): number {
 
 function background(p: Pix, city: CloserCity): void {
   const seed = city.seed
-  for (let y = 0; y < VIEW_H; y++) {
-    for (let x = 0; x < VIEW_W; x++) {
-      const o = y * VIEW_W + x
-      const n = valueNoise(seed, x / 12, y / 6)
+  const out = p.data
+  const floor = Array.from({ length: p.w }, (_, i) => floorAt(city, i + p.x0))
+  for (let y = p.y0, o = 0; y < p.y1; y++) {
+    for (let x = p.x0; x < p.x1; x++, o++) {
+      const n = y < SKY ? 0 : valueNoise(seed, x / 12, y / 6)
       if (y < SKY) {
-        p[o] = hash32(seed, o) % 97 === 0 ? ROLE.iceL : ROLE.skyD
+        out[o] = hash32(seed, y * VIEW_W + x) % 97 === 0 ? ROLE.iceL : ROLE.skyD
       } else if (y < ICE) {
         const t = (y - SKY) / (ICE - SKY)
-        p[o] = t < 0.15 ? ROLE.iceL : n > 0.78 && bayer(x, y) < 0.6 ? ROLE.iceCrack : t > 0.8 ? ROLE.iceD : n < 0.35 + t * 0.4 ? ROLE.ice : ROLE.iceL
-      } else if (y < floorAt(city, x)) {
+        out[o] = t < 0.15 ? ROLE.iceL : n > 0.78 && bayer(x, y) < 0.6 ? ROLE.iceCrack : t > 0.8 ? ROLE.iceD : n < 0.35 + t * 0.4 ? ROLE.ice : ROLE.iceL
+      } else if (y < floor[x - p.x0]) {
         const t = (y - ICE) / (FLOOR - ICE)
-        p[o] = t * 1.3 > bayer(x, y) + 0.15 ? ROLE.deep : ROLE.sea
+        out[o] = t * 1.3 > bayer(x, y) + 0.15 ? ROLE.deep : ROLE.sea
       } else {
-        p[o] = n > 0.6 ? ROLE.hillDark : bayer(x, y) < 0.5 ? ROLE.rock : ROLE.hill
+        out[o] = n > 0.6 ? ROLE.hillDark : bayer(x, y) < 0.5 ? ROLE.rock : ROLE.hill
       }
     }
   }
@@ -92,9 +94,9 @@ function shaft(p: Pix, x: number): void {
 }
 
 function launchTower(p: Pix, x: number, time: number): void {
-  rect(p, x - 1, 2, 3, ICE - 2, ROLE.metal)
-  vline(p, x + 1, 2, ICE, ROLE.metalD)
-  dot(p, x, 1, ROLE.fireD)
+  rect(p, x - 1, TOP + 2, 3, ICE - TOP - 2, ROLE.metal)
+  vline(p, x + 1, TOP + 2, ICE, ROLE.metalD)
+  dot(p, x, TOP + 1, ROLE.fireD)
   const t = (time * 0.15) % 1
   if (t > 0.7) {
     const y = Math.round(SKY - (t - 0.7) * 30)
@@ -104,14 +106,14 @@ function launchTower(p: Pix, x: number, time: number): void {
 }
 
 function ring(p: Pix, cx: number): void {
-  for (let x = 0; x < VIEW_W; x++) {
+  for (let x = p.x0; x < p.x1; x++) {
     if (x % 3 !== 0) {
-      dot(p, x, 3, ROLE.ringLine)
+      dot(p, x, TOP + 3, ROLE.ringLine)
     }
   }
   for (const dx of [-60, 0, 60]) {
-    rect(p, cx + dx - 3, 2, 7, 3, ROLE.metal)
-    dot(p, cx + dx, 2, ROLE.glow)
+    rect(p, cx + dx - 3, TOP + 2, 7, 3, ROLE.metal)
+    dot(p, cx + dx, TOP + 2, ROLE.glow)
   }
 }
 
@@ -157,10 +159,10 @@ function deepMark(p: Pix, city: CloserCity, x: number, era: number, time: number
       break
     case PURPOSE.port:
       for (let k = 0; k < 3; k++) {
-        const t = (time * 0.05 + k / 3) % 1
-        const sx = Math.round(t * VIEW_W)
-        rect(p, sx, 70 + k * 12, 6, 2, ROLE.metal)
-        dot(p, sx + 5, 70 + k * 12, ROLE.lit2)
+        const t = ((time * 0.05 * VIEW_W) / p.w + k / 3) % 1
+        const sx = p.x0 + Math.round(t * p.w)
+        rect(p, sx, TOP + 70 + k * 12, 6, 2, ROLE.metal)
+        dot(p, sx + 5, TOP + 70 + k * 12, ROLE.lit2)
       }
       break
     case PURPOSE.farming:
@@ -186,25 +188,30 @@ function deepRuin(p: Pix, city: CloserCity): void {
   const green = Math.min(0.7, 0.1 + city.ruinAge / 5e6)
   const cause = city.cause
   const grows = cause === CAUSE.faded || cause === CAUSE.fall || cause === CAUSE.starved
-  for (let i = 0; i < p.length; i++) {
-    const x = i % VIEW_W
-    const y = (i - x) / VIEW_W
-    if (grows && y > ICE && (p[i] === ROLE.wall || p[i] === ROLE.metal || p[i] === ROLE.wallL) && bayer(x, y) < green) {
-      p[i] = ROLE.kelpD
+  if (!grows) {
+    return
+  }
+  const { data } = p
+  for (let y = p.y0, i = 0; y < p.y1; y++) {
+    for (let x = p.x0; x < p.x1; x++, i++) {
+      if (y > ICE && (data[i] === ROLE.wall || data[i] === ROLE.metal || data[i] === ROLE.wallL) && bayer(x, y) < green) {
+        data[i] = ROLE.kelpD
+      }
     }
   }
 }
 
 export function drawDeep(s: CloserScene, city: CloserCity, time: number): void {
   const p = s.pix
-  const layers = layLots(city, s.plan, s.ground, s.layers)
+  const layers = layLots(city, s.plan, s.core, s.layers)
   const dead = city.cause !== CAUSE.none
   const era = city.eraNow
   if (s.back === null) {
-    s.back = new Uint8Array(p.length)
-    background(s.back, city)
+    const back = makePix(s.frame)
+    background(back, city)
+    s.back = back.data
   }
-  p.set(s.back)
+  p.data.set(s.back)
   const total = layers.peak
   const cols = Math.min(MAX_COLS, Math.max(1, Math.ceil(total / STRIDE)))
   const cx = VIEW_W / 2

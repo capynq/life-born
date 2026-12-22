@@ -24,5 +24,5 @@ test('drowned ruins draw the same pixels', () => {
       }
     }
   }
-  expect(h).toBe(1027287510)
+  expect(h).toBe(1748332626)
 })

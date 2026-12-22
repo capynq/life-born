@@ -7,7 +7,7 @@ import { valueNoise } from './ground'
 import { KIND, type Spec } from './grammar'
 import { STATUS, type Layers } from './layers'
 import { ROLE } from './palette'
-import { dither, dot, rect, vline, type Pix } from './sprites'
+import { dither, dot, inside, pixAt, rect, vline, type Pix } from './sprites'
 import { driedBuilding, driedGround, drownedBuilding, icedBuilding, icedGround } from './ruinsLand'
 import { BLIGHT_NOW, CAUSE, VIEW_H, VIEW_W, type CloserCity } from './types'
 
@@ -53,8 +53,8 @@ function snap(p: Pix, s: Spec, keep: number): void {
   for (let i = s.x; i < s.x + s.w; i++) {
     const ragged = cut + (hash32(s.seed, i) % 3)
     for (let j = s.y - s.h - 4; j < ragged; j++) {
-      if (j >= 0 && j < VIEW_H && i >= 0 && i < VIEW_W) {
-        p[j * VIEW_W + i] = 255
+      if (inside(p, i, j)) {
+        p.data[pixAt(p, i, j)] = 255
       }
     }
     dot(p, i, ragged, ROLE.rubbleD)
@@ -154,32 +154,33 @@ function scorch(p: Pix, cx: number, cy: number, r: number, seed: number): void {
       if (d < 1 && bayer(cx + i, cy + j) < (1 - d) * 1.4 && hash32(seed, (j + 64) * 512 + i) % 4 !== 0) {
         const x = cx + i
         const y = cy + j
-        if (x >= 0 && y >= 0 && x < VIEW_W && y < VIEW_H) {
-          const o = y * VIEW_W + x
-          p[o] = p[o] <= ROLE.path ? ROLE.scorch : p[o] === ROLE.rubble ? ROLE.ash : p[o]
+        if (inside(p, x, y)) {
+          const o = pixAt(p, x, y)
+          p.data[o] = p.data[o] <= ROLE.path ? ROLE.scorch : p.data[o] === ROLE.rubble ? ROLE.ash : p.data[o]
         }
       }
     }
   }
 }
 
-function growthNoise(seed: number): Float32Array {
-  const out = new Float32Array(VIEW_W * VIEW_H)
-  for (let i = 0; i < out.length; i++) {
-    const x = i % VIEW_W
-    out[i] = valueNoise(seed, x / 5, (i - x) / VIEW_W / 5)
+function growthNoise(seed: number, p: Pix): Float32Array {
+  const out = new Float32Array(p.data.length)
+  for (let y = p.y0, i = 0; y < p.y1; y++) {
+    for (let x = p.x0; x < p.x1; x++, i++) {
+      out[i] = valueNoise(seed, x / 5, y / 5)
+    }
   }
   return out
 }
 
 /* The drowned town's water, laid once per scene: the role the risen water gives each pixel it covers, 0 where the land stays dry. */
-function floodMask(seed: number): Uint8Array {
-  const out = new Uint8Array(VIEW_W * VIEW_H)
-  for (let i = 0; i < out.length; i++) {
-    const x = i % VIEW_W
-    const y = (i - x) / VIEW_W
-    if (valueNoise(seed, x / 30, y / 30) < 0.75) {
-      out[i] = bayer(x, y) < 0.25 ? ROLE.water2 : ROLE.shallow
+function floodMask(seed: number, p: Pix): Uint8Array {
+  const out = new Uint8Array(p.data.length)
+  for (let y = p.y0, i = 0; y < p.y1; y++) {
+    for (let x = p.x0; x < p.x1; x++, i++) {
+      if (valueNoise(seed, x / 30, y / 30) < 0.75) {
+        out[i] = bayer(x, y) < 0.25 ? ROLE.water2 : ROLE.shallow
+      }
     }
   }
   return out
@@ -210,12 +211,14 @@ function graves(pix: Pix, plan: CloserScene['plan'], kind: Uint8Array, r: number
   }
 }
 
-/* Whole-view marks of a ruin's cause, laid after the lots: scorch, green growth, graves, ejecta, the risen water. The snapped tops (role 255) are given back to the ground under them. */
+/* Whole-picture marks of a ruin's cause, laid after the lots: scorch, green growth, graves, ejecta, the risen water. The snapped tops (role 255) are given back to the ground under them. */
 export function ruinOverlay(s: CloserScene, city: CloserCity): void {
-  const { pix, ground, plan, layers } = s
-  for (let i = 0; i < pix.length; i++) {
-    if (pix[i] === 255) {
-      pix[i] = ground.base[i]
+  const { pix, ground, plan, layers, dist } = s
+  const { data, x0, x1, y0, y1 } = pix
+  const base = s.base
+  for (let i = 0; s.broken && i < data.length; i++) {
+    if (data[i] === 255) {
+      data[i] = base[i]
     }
   }
   const lots = layers.peak
@@ -242,36 +245,38 @@ export function ruinOverlay(s: CloserScene, city: CloserCity): void {
   }
   const green = cause === CAUSE.faded ? grow + 0.25 : cause === CAUSE.fall ? grow + 0.1 : cause === CAUSE.war ? grow * 0.6 : cause === CAUSE.starved ? grow * 0.5 : 0
   if (green > 0) {
-    const noise = s.noise ?? growthNoise(city.seed)
+    const noise = s.noise ?? growthNoise(city.seed, pix)
     s.noise = noise
-    for (let i = 0; i < pix.length; i++) {
-      if (plan.dist[i] > r + 8 || ground.kind[i] <= 2) {
-        continue
-      }
-      const x = i % VIEW_W
-      const y = (i - x) / VIEW_W
-      const n = noise[i]
-      if (n < green && bayer(x, y) < green * 1.2) {
-        pix[i] = n < green * 0.45 ? ROLE.treeDark : n < green * 0.75 ? ROLE.vine : ROLE.moss
+    for (let y = y0, i = 0; y < y1; y++) {
+      for (let x = x0; x < x1; x++, i++) {
+        if (dist[i] > r + 8 || ground.kind[i] <= 2) {
+          continue
+        }
+        const n = noise[i]
+        if (n < green && bayer(x, y) < green * 1.2) {
+          data[i] = n < green * 0.45 ? ROLE.treeDark : n < green * 0.75 ? ROLE.vine : ROLE.moss
+        }
       }
     }
   }
   if (cause === CAUSE.plague) {
-    graves(pix, plan, ground.kind, r, lots)
+    graves(pix, plan, s.core.kind, r, lots)
     for (let k = 1; k < lots; k += 7) {
       scorch(pix, plan.x[k] + 3, plan.y[k] + 4, 2, city.seed + k)
     }
   }
   if (cause === CAUSE.ended || cause === CAUSE.plague) {
-    for (let i = 0; i < pix.length; i++) {
-      const v = pix[i]
-      if ((v === ROLE.road || v === ROLE.path) && bayer(i % VIEW_W, (i / VIEW_W) | 0) < 0.5) {
-        pix[i] = ROLE.dust
+    for (let y = y0, i = 0; y < y1; y++) {
+      for (let x = x0; x < x1; x++, i++) {
+        const v = data[i]
+        if ((v === ROLE.road || v === ROLE.path) && bayer(x, y) < 0.5) {
+          data[i] = ROLE.dust
+        }
       }
     }
   }
   if (cause === CAUSE.iced || cause === CAUSE.dried) {
-    const noise = s.noise ?? growthNoise(city.seed)
+    const noise = s.noise ?? growthNoise(city.seed, pix)
     s.noise = noise
     if (cause === CAUSE.iced) {
       icedGround(s, noise)
@@ -283,23 +288,23 @@ export function ruinOverlay(s: CloserScene, city: CloserCity): void {
     const a = (hash32(city.seed, 0x696d70) / 4294967296) * Math.PI * 2
     const cx = plan.cx + Math.cos(a) * r * 0.6
     const cy = plan.cy + Math.sin(a) * r * 0.4
-    for (let i = 0; i < pix.length; i++) {
-      const x = i % VIEW_W
-      const y = (i - x) / VIEW_W
-      const d = Math.hypot(x - cx, (y - cy) * 1.3)
-      if (d < 9) {
-        pix[i] = d < 6 ? ROLE.ash : ROLE.rubbleD
-      } else if (bayer(x, y) < Math.max(0, 1.1 - d / (r + 30))) {
-        pix[i] = ROLE.ejecta
+    for (let y = y0, i = 0; y < y1; y++) {
+      for (let x = x0; x < x1; x++, i++) {
+        const d = Math.hypot(x - cx, (y - cy) * 1.3)
+        if (d < 9) {
+          data[i] = d < 6 ? ROLE.ash : ROLE.rubbleD
+        } else if (bayer(x, y) < Math.max(0, 1.1 - d / (r + 30))) {
+          data[i] = ROLE.ejecta
+        }
       }
     }
   }
   if (city.cause === CAUSE.drowned) {
-    const flood = s.flood ?? floodMask(city.seed + 7)
+    const flood = s.flood ?? floodMask(city.seed + 7, pix)
     s.flood = flood
-    for (let i = 0; i < pix.length; i++) {
-      if (flood[i] !== 0 && pix[i] <= ROLE.path) {
-        pix[i] = flood[i]
+    for (let i = 0; i < data.length; i++) {
+      if (flood[i] !== 0 && data[i] <= ROLE.path) {
+        data[i] = flood[i]
       }
     }
   }

@@ -4,10 +4,11 @@ import { TRIP_KIND, TRIP_PLACE } from '../systems/civ/trips.constants'
 import { bodyRadiusPx } from './closeup'
 import type { Framebuffer } from './framebuffer'
 import { moonAnchorInto, moonBoundPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planetGeometry'
-import { homeSlotOf, ringHabitatInto, ringMarkHabitats, shellRadiusPx } from './sceneSwarms'
+import { ringHabitatInto, ringMarkHabitats } from './sceneSwarms'
+import { shellRadiusPx } from './swarmStars'
 import type { ActiveSystem } from './sceneState'
 import { BUILDER_DEPTH, BUILDER_SPREAD, FLASH_INKS, HOP_BEND, MOON_BEND, SHUTTLE_MIN_PX } from './sceneTraffic.constants'
-import { RING_MARK_PAD_PX } from './swarmShell.constants'
+import { RING_MARK_PAD_PX } from './homeRingMark.constants'
 import { handover, laneKey, rowDrawn } from './trafficHandover'
 import { LANE } from './trafficLanes'
 import { arc, at, craftAt, head, hide, path, put } from './trafficPath'
@@ -105,7 +106,7 @@ function keyOf(sysId: number, l: Lane): number {
 }
 
 /* The path of lane `l` from its world at `a`, into trafficPath's path; the ends' clearances, or null when the far end is not drawn now. */
-function pathOf(sys: ActiveSystem, l: Lane, from: PlanetSpec, planets: readonly PlanetSpec[], craft: SystemCraft | undefined, civ: CivScene, civId: number, zoom: number, t: number): { endA: number; endB: number } | null {
+function pathOf(sys: ActiveSystem, l: Lane, from: PlanetSpec, planets: readonly PlanetSpec[], craft: SystemCraft | undefined, zoom: number, t: number): { endA: number; endB: number } | null {
   const fromPx = bodyRadiusPx(planetRadiusPx(from.radiusEarth), zoom)
   hide.r = 0
   if (l.kind === LANE.hop) {
@@ -139,8 +140,7 @@ function pathOf(sys: ActiveSystem, l: Lane, from: PlanetSpec, planets: readonly 
     hide.r = fromPx
     return { endA: 0, endB: 0 }
   }
-  const hue = civ.swarmHue.get(civId) ?? craft?.builderHue ?? -1
-  const r = shellRadiusPx(sys, homeSlotOf(civ.homeRings.get(sys.id), hue), zoom) * BUILDER_DEPTH
+  const r = shellRadiusPx(sys, zoom) * BUILDER_DEPTH
   const ang = Math.atan2(a.y - sys.sy, a.x - sys.sx) + BUILDER_SPREAD * (2 * hash32(sys.sysId * 7 + l.world, 1) * UNIT - 1)
   arc(a.x, a.y, sys.sx + r * Math.cos(ang), sys.sy + r * Math.sin(ang), sys.sx, sys.sy, HOP_BEND, false)
   return { endA: fromPx + 1, endB: 0 }
@@ -174,7 +174,7 @@ export function drawTrips(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft
     }
     const inbound = l.inbound
     planetAnchorInto(a, sys.sx, sys.sy, zoom, from, t)
-    const ends = pathOf(sys, l, from, planets, craft, civ, trip.civ, zoom, t)
+    const ends = pathOf(sys, l, from, planets, craft, zoom, t)
     if (ends === null) {
       continue
     }

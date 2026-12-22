@@ -9,14 +9,10 @@ export interface WarMark {
   b: number
   /* The two sides in order: the one that opened the war, and the other (a, b when the war names no attacker). */
   sides: [number, number]
-  /* The region the mark stands on and its site cell; `fought` when the sim names it as the region fought over now, else it is the page's own guess. */
+  /* The region the war is fought over and the cell its mark stands on (battleCell, on the edge with the enemy); `fought` when the sim names it as the region fought over now, else it is the page's own guess. */
   region: number
   cell: number
   fought: boolean
-  /* The region the war last took, hatched in the two sides' colours (-1 for none), the side holding it now and the side it was taken from. */
-  taken: number
-  holder: number
-  loser: number
   /* 0 newest: from BRIGHT_WARS on, dim. */
   rank: number
   /* 1 while the war is fought, down to 0 as its mark fades. */

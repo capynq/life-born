@@ -170,7 +170,7 @@ function foundry(p: Pix, m: Mark): void {
   const { x, y, era } = m
   if (era >= ERA.interstellar) {
     box(p, x - 2, y + 1, 10, 3, 5, MAT.metal)
-    vline(p, x + 3, 0, y - 5, ROLE.tether)
+    vline(p, x + 3, p.y0, y - 5, ROLE.tether)
     return
   }
   if (era >= ERA.space) {

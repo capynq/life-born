@@ -215,7 +215,7 @@ describe('the closer on a changed land', () => {
       const city = sampleCity(0, 4, 0, cause === CAUSE.none ? {} : { cause, ruinAge: 1e7 })
       const scene = prepareCloser(city)
       drawCloser(scene, city, 0)
-      return scene.pix.slice()
+      return scene.pix.data.slice()
     }
     const all = Object.values(CAUSE).map(draw)
     for (const c of [CAUSE.drowned, CAUSE.iced, CAUSE.dried]) {

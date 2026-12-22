@@ -5,12 +5,9 @@ import { rungInputOf, rungOf, type RungInput } from '../src/app/civRung'
 import { RUNG } from '../src/app/civRung.constants'
 import { SwarmIndex } from '../src/app/civSwarms'
 import { swarmCardOf } from '../src/app/swarmCard'
-import { RULES } from '../src/app/zoomLadder'
 import { Framebuffer } from '../src/render/framebuffer'
-import { C, RAMP } from '../src/render/palette'
+import { C } from '../src/render/palette'
 import { drawStar } from '../src/render/stars'
-import { swarmCore, SwarmStars } from '../src/render/swarmStars'
-import { emptyScene } from '../src/render/territory'
 import { RUNG_GLYPH, RUNG_TIP } from '../src/ui/swarmText'
 
 function rows(...r: [number, number, number, number, number][]): Float64Array {
@@ -71,51 +68,20 @@ describe('the page swarm index', () => {
 })
 
 describe('a swarmed star on the map', () => {
-  test('its core goes down the ramp to deep red by a half, then wine red', () => {
-    expect(swarmCore(1, 0.25)).toBe(RAMP.star[Math.round(0.5 * (RAMP.star.length - 1))])
-    expect(swarmCore(1, 0.49)).toBe(RAMP.star[0])
-    expect(swarmCore(1, 0.5)).toBe(C.rust)
-    expect(swarmCore(0, 0.95)).toBe(C.rust)
-  })
-
-  test('its core pixel is written at every Bayer position (never dithered away)', () => {
-    for (let y = 0; y < 4; y++) {
-      for (let x = 0; x < 4; x++) {
-        const fb = new Framebuffer(8, 8)
-        fb.clear(C.void)
-        drawStar(fb, 2 + x, 2 + y, 1, 1, 0, 1, 1, 1, 1, 1, 0, 0.95)
-        expect(fb.pixels[(2 + y) * 8 + 2 + x]).toBe(C.rust)
-      }
-    }
-  })
-
   test('a star with no swarm draws exactly as before', () => {
     const a = new Framebuffer(16, 16)
     const b = new Framebuffer(16, 16)
     a.clear(C.void)
     b.clear(C.void)
     drawStar(a, 8, 8, 2, 5, 1.3, 42, 1, 5, 1, 0.8, 0.2)
-    drawStar(b, 8, 8, 2, 5, 1.3, 42, 1, 5, 1, 0.8, 0.2, 0)
+    drawStar(b, 8, 8, 2, 5, 1.3, 42, 1, 5, 1, 0.8, 0.2, 1)
     expect([...b.pixels]).toEqual([...a.pixels])
   })
 
-  test('the civilisations view draws a dull halo round each swarmed star drawn, fading by the system view', () => {
-    const scene = emptyScene()
-    scene.swarms = new Map([[5, { swarm: 0.9, civ: 1 }]])
-    const s = new SwarmStars()
-    s.begin(scene)
-    expect(s.of(5)).toBe(0.9)
-    expect(s.of(6)).toBe(0)
-    s.note(10, 10, 5)
-    const fb = new Framebuffer(20, 20)
-    fb.clear(C.void)
-    s.drawHalos(fb, 1)
-    const inks = new Set(fb.pixels)
-    expect(fb.pixels[10 * 20 + 10]).toBe(C.rust)
-    expect(inks.has(C.maroon) || inks.has(C.rust)).toBe(true)
-    expect([...fb.pixels].filter((p) => p !== C.void).length).toBeGreaterThan(4)
-    expect(RULES.swarmHalos.shown({ far: 1, system: 0 })).toBe(true)
-    expect(RULES.swarmHalos.shown({ far: 0, system: 0.6 })).toBe(false)
+  test('its people\'s pip is left off once its plates are seen', () => {
+    const index = new SwarmIndex()
+    index.read(rows([7, 70, 0.8, 3, 0], [8, 80, 0.01, 3, 0]))
+    expect([...index.plated]).toEqual([7])
   })
 })
 

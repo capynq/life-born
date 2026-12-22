@@ -48,6 +48,15 @@ export interface CloseSun {
   time: number
   radius: number
   alpha?: number
+  /* The plates round a swarmed host, and whether its companion stands inside them too (a close pair). */
+  plates?: SunPlates
+}
+
+export interface SunPlates {
+  x: number
+  y: number
+  r: number
+  both: boolean
 }
 
 /* The comet a close-up is built around (LB-129 P2): where its nucleus sits on screen, its radius there, what the picture reads and the light toward the star. `key` is the row key, so the system view skips the head drawn here. */
@@ -83,6 +92,7 @@ export interface CloseInput {
   moonIndex: number
   mass: number
   sunKind?: 'star' | 'dwarf'
+  swarmed?: boolean
   metals?: number
   age?: number
   zoom: number

@@ -75,7 +75,7 @@ export function endShare(basePx: number): number {
 }
 
 export function closeEndPx(target: CloseTarget, artW: number, artH: number): number {
-  return target.fixedPx === undefined ? closeFillPx(artW, artH, target.ringOuter) * endShare(target.basePx) : Math.min(target.fixedPx, closeFillPx(artW, artH, 0))
+  return target.fixedPx === undefined ? closeFillPx(artW, artH, target.ringOuter) * endShare(target.basePx) : Math.min(target.fixedPx, closeFillPx(artW, artH, target.ringOuter))
 }
 
 /* Where Enter frames a body of its own and where its own look fades in: the fill size above. */
@@ -83,13 +83,13 @@ export function closeFrameZoom(target: CloseTarget, artW: number, artH: number):
   return (closeEndPx(target, artW, artH) * Z0) / target.basePx
 }
 
-/* How far the wheel may go (LB-122): past the frame, until the body is DEEP_FILL_FRACTION of the short view side at its size share, never past DEEP_MAX_PX, the radius a whole-disc globe or star sprite is rendered at within the frame budget. A body framed at a fixed size goes on to its own `deepPx` (a white dwarf, a neutron star), or keeps its frame as its cap (a hole, whose lens tables are built per size). */
+/* How far the wheel may go (LB-122): past the frame, until the body is DEEP_FILL_FRACTION of the short view side at its size share, never past DEEP_MAX_PX, the radius a whole-disc globe or star sprite is rendered at within the frame budget. A body framed at a fixed size goes on to its own `deepPx` (a white dwarf, a neutron star), or keeps its frame as its cap (a hole, whose lens tables are built per size). A `deepPx` on any other body caps it lower (a swarmed star, whose plates reach DEEP_MAX_PX first). */
 export function deepEndPx(target: CloseTarget, artW: number, artH: number): number {
   const frame = closeEndPx(target, artW, artH)
   if (target.fixedPx !== undefined) {
     return target.deepPx === undefined ? frame : Math.max(frame, Math.min(target.deepPx, DEEP_MAX_PX))
   }
-  return Math.max(frame, Math.min(DEEP_MAX_PX, DEEP_FILL_FRACTION * Math.min(artW, artH)) * endShare(target.basePx))
+  return Math.max(frame, Math.min(target.deepPx ?? DEEP_MAX_PX, Math.min(DEEP_MAX_PX, DEEP_FILL_FRACTION * Math.min(artW, artH)) * endShare(target.basePx)))
 }
 
 export function closeMaxZoom(target: CloseTarget, artW: number, artH: number): number {

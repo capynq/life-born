@@ -3,8 +3,9 @@ import { PALETTE_RGB } from './palette'
 import type { PaintGrid, WorldView } from './worldPaint'
 import type { WorldMap, WorldTown } from './worldMap'
 import { ERA_INK, WORLD_MARK } from './worldInk'
+import { mainRoads, sizeClass } from './worldRoads'
 
-/* The marks a home world's views stamp over their paint (LB-124 W4), projected from each town's site cell so they turn with the globe: Countries puts a crown on every capital and a dot on each town; Cities draws the roads and sea lanes, then every town by size in its era's colour (lit up on the night side), its ruins (and those an earlier record left) as small crosses and its capital crowned. Each mark shows from the globe size where it can be read. */
+/* The marks a home world's views stamp over their paint (LB-124 W4), projected from each town's site cell so they turn with the globe: Countries puts a crown on every capital and a dot on each town; Cities draws the main roads and sea lanes (worldRoads), then every town by size in its era's colour (lit up on the night side), its ruins (and those an earlier record left) as small crosses and its capital crowned. Each mark shows from the globe size where it can be read. */
 export interface Projected {
   x: number
   y: number
@@ -33,10 +34,6 @@ const NIGHT_GLOW = 0.9
 const CROWN = [0b10101, 0b11111, 0b11111] as const
 const scratch: Projected = { x: 0, y: 0, front: false, lit: 0 }
 const other: Projected = { x: 0, y: 0, front: false, lit: 0 }
-
-function sizeClass(size: number): number {
-  return size >= 40 ? 3 : size >= 4 ? 2 : size >= 0.3 ? 1 : 0
-}
 
 function put(g: MarkGrid, x: number, y: number, ink: number, glow = 0): void {
   if (x < g.x0 || y < g.y0 || x > g.x1 || y > g.y1) {
@@ -76,11 +73,16 @@ function ruinCross(g: MarkGrid, x: number, y: number): void {
   stamp(g, x - 1, y - 1, [0b101, 0b010, 0b101], 3, WORLD_MARK.ruin)
 }
 
-function line(g: MarkGrid, x0: number, y0: number, x1: number, y1: number, ink: number, dotted: boolean): void {
+/* A road (a line) or a sea lane (dots) between two towns, in its quiet day ink or its night one by the light on each pixel. */
+function roadLine(g: MarkGrid, x0: number, y0: number, x1: number, y1: number, lane: boolean): void {
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))))
+  const day = lane ? WORLD_MARK.lane : WORLD_MARK.road
+  const night = lane ? WORLD_MARK.laneNight : WORLD_MARK.roadNight
   for (let k = 1; k < n; k++) {
-    if (!dotted || k % 2 === 0) {
-      put(g, Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), ink)
+    if (!lane || k % 2 === 0) {
+      const x = Math.round(x0 + ((x1 - x0) * k) / n)
+      const y = Math.round(y0 + ((y1 - y0) * k) / n)
+      put(g, x, y, g.lit[y * g.stride + x] > 0 ? day : night)
     }
   }
 }
@@ -113,11 +115,11 @@ export function drawWorldMarks(g: MarkGrid, map: WorldMap, project: Project, o: 
     return
   }
   if (o.view === 'cities' && R >= ROUTES_R) {
-    for (const route of map.routes) {
+    for (const route of mainRoads(map)) {
       const a = project(route.a, scratch)
       const b = project(route.b, other)
       if (a.front && b.front) {
-        line(g, Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y), route.lane ? WORLD_MARK.lane : WORLD_MARK.road, route.lane)
+        roadLine(g, Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y), route.lane)
       }
     }
   }

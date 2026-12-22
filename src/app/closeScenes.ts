@@ -105,6 +105,7 @@ export class CloseScenes {
       viewLon,
       clouds: this.d.clouds(),
       pair: aged.pair,
+      swarmed: this.d.self.swarmed(frame, at),
       slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
       ...(this.d.world === undefined ? {} : { world: (slot: number) => this.d.world?.(starId, slot) }),
       ...(lookup.hasLife ? { life: (planetIndex: number): number => lookup.lifeRungOf(starId, planetIndex), civ: (planetIndex: number) => lookup.civOf(frame, at, planetIndex) } : {}),

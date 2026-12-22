@@ -1,6 +1,8 @@
 import { PATTERN } from '../systems/civ/patterns'
 import { edgeInk, fillInk, routeInk } from '../render/civInk'
 import { C } from '../render/palette'
+import { CAGE_PX, PLATE_RING_GAP_PX } from '../render/swarmSize.constants'
+import { platesBoundPx } from '../render/swarmSize'
 import { LIFE, type Flight, type Pulse } from './civFx'
 import type { CivMapBuilder, CivSceneInput, WorldRole } from './civMap'
 import { SHIP_TRAIL_MIN_PX, SHIP_TRAIL_SHARE } from './civTraffic.constants'
@@ -114,6 +116,14 @@ export function addWorlds(m: CivMapBuilder, input: CivSceneInput): void {
   if (worldAt === undefined) {
     return
   }
+  const reach = platesBoundPx(input.camera.zoom)
+  for (const sys of m.plated) {
+    const at = m.screen(input, sys, reach)
+    const r = at === null ? 0 : m.platesOf(input, sys)
+    if (at !== null && r > 0) {
+      m.plateDiscs.push({ x: at.x, y: at.y, r })
+    }
+  }
   const alpha = RULES.systemMarks.alpha(input)
   const done = new Set<string>()
   const mark = (civ: number, index: number, host: number, slot: number, role: WorldRole): void => {
@@ -137,7 +147,7 @@ export function addWorlds(m: CivMapBuilder, input: CivSceneInput): void {
   const indexOfHost = (host: number): number => (host < 0 ? -1 : (b.indexOfSys.get(b.sysOfHost(host)) ?? -1))
   for (const info of b.civs.values()) {
     if (info.seatSlot < 0) {
-      starCapital(m, input, info.id, indexOfHost(info.seatHost), alpha)
+      starCapital(m, input, info.id, indexOfHost(info.seatHost), info.seatHost, alpha)
     }
     mark(info.id, indexOfHost(info.seatHost), info.seatHost, info.seatSlot, 'capital')
     if (info.lostAt < 0 || info.lostHost !== info.homeHost) {
@@ -151,8 +161,8 @@ export function addWorlds(m: CivMapBuilder, input: CivSceneInput): void {
   }
 }
 
-/* A civ whose seat is a star (a breakaway, which has no home world): the crown and a double ring go round the star itself. */
-function starCapital(m: CivMapBuilder, input: CivSceneInput, civ: number, index: number, alpha: number): void {
+/* A civ whose seat is a star (a breakaway, which has no home world): the crown and a double ring go round the star itself, and fade as its plates grow past their size in the system view. */
+function starCapital(m: CivMapBuilder, input: CivSceneInput, civ: number, index: number, host: number, alpha: number): void {
   const hue = m.hues.hueOf(civ)
   if (hue < 0 || index < 0 || index >= input.view.count) {
     return
@@ -162,9 +172,14 @@ function starCapital(m: CivMapBuilder, input: CivSceneInput, civ: number, index:
   if (x < -10 || y < -10 || x > input.camera.viewW + 10 || y > input.camera.viewH + 10) {
     return
   }
-  const r = STAR_RING_PX
-  m.scene.rings.push(x, y, r, edgeInk(hue), alpha, x, y, r + 2, edgeInk(hue), alpha * 0.6)
-  m.scene.crowns.push(x, y - r + 3, alpha)
+  const plates = m.platesOf(input, m.book.sysOfHost(host))
+  const shown = alpha * Math.max(0, 1 - Math.max(0, plates - CAGE_PX[1]) / CAGE_PX[1])
+  if (shown <= 0) {
+    return
+  }
+  const r = Math.max(STAR_RING_PX, plates + PLATE_RING_GAP_PX)
+  m.scene.rings.push(x, y, r, edgeInk(hue), shown, x, y, r + 2, edgeInk(hue), shown * 0.6)
+  m.scene.crowns.push(x, y - r + 3, shown)
   m.worlds.push({ civ, x, y: y - r + 2, role: 'capital' })
 }
 

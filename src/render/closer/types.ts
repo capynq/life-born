@@ -12,9 +12,9 @@ export const CAUSE_NAMES = ['Living', 'Faded', 'War', 'They left', 'Famine', 'Th
 /* A blight running on a living town: its edge stands empty and its fields fail while it lasts. */
 export const BLIGHT_NOW = { none: 0, plague: 1, famine: 2 } as const
 
-/* The land around a city's site: a small patch of the world's cells centred on the site cell (PATCH_COLS x PATCH_ROWS), so the coast, the river and the hills of the view are the world's own. */
-export const PATCH_COLS = 7
-export const PATCH_ROWS = 5
+/* The land around a city's site: a small patch of the world's cells centred on the site cell (PATCH_COLS x PATCH_ROWS, both odd), so the coast, the river and the hills of the view are the world's own, out to the edges of the widest and tallest common windows. */
+export const PATCH_COLS = 15
+export const PATCH_ROWS = 11
 
 export interface CloserSite {
   /* A key for the ground: the world seed and the region, so a town resettled on a ruin stands on the same coast. */
@@ -57,5 +57,8 @@ export interface CloserCity {
   site: CloserSite
 }
 
-export const VIEW_W = 240
-export const VIEW_H = 128
+/* The core of the picture in city pixels: the town, its docks, pads and pits stand in it, and it is always on screen whole (frame.ts). EDGE_COLS and EDGE_ROWS keep a pier's tip and the stations over the town clear of the core's own edge, which in some windows is the edge of the screen and lies under the HUD's top bar. */
+export const VIEW_W = 256
+export const VIEW_H = 160
+export const EDGE_COLS = 17
+export const EDGE_ROWS = 13

@@ -119,7 +119,7 @@ export function drawDistrict(p: Pix, s: Spec, family: number): void {
       dot(p, x + 1, y + 3, lit)
       dot(p, x + 4, y + 3, lit)
       if (era >= ERA.interstellar && u < 0.2) {
-        vline(p, x + 3, 0, y - 6, ROLE.tether)
+        vline(p, x + 3, p.y0, y - 6, ROLE.tether)
       }
       break
     }

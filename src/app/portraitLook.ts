@@ -1,14 +1,27 @@
+import { PLATE_TABLES } from '../render/plateTables'
+import { plateLookOf } from '../render/swarmStars'
+import { holdsSwarm, swarmTone } from '../render/swarmSize'
 import { pairRoles } from '../render/selfKind'
 import { Kind } from '../sim/bodies'
 import { pairAt } from '../systems/pairDisplay'
 import { starLook, type StarLook } from '../ui/starPortrait'
 import type { FrameData } from '../worker/protocol'
+import type { CivLayer } from './civLayer'
 import { PAIR_DWARF_COOLING_AGE } from './selfFocus'
+import { hueOrFixed } from './swarmScene'
 
-/* The card portrait of a body, drawn as its close-up draws it (a swarmed star with its swarm, W5): a pair shows its primary component (a white dwarf where the stage says it died, else the star at its own mass, not the pair's total) with its companion beside it at the companion's own mass (LB-127), touching inside a shared envelope; a remnant its cooling age, a rogue planet its cold globe. */
-export function portraitLookOf(seed: number, frame: FrameData, index: number, swarm = 0): StarLook {
+/* The card portrait of a body, drawn as its close-up draws it (a swarmed star inside its plates, plain until their tables are built, so a card never waits on them): a pair shows its primary component (a white dwarf where the stage says it died, else the star at its own mass, not the pair's total) with its companion beside it at the companion's own mass (LB-127), touching inside a shared envelope; a remnant its cooling age, a rogue planet its cold globe. */
+export function portraitLookOf(seed: number, frame: FrameData, index: number, civs?: Pick<CivLayer, 'swarms' | 'hues'>): StarLook {
   const look = bodyLookOf(seed, frame, index)
-  return swarm > 0 && (look.kind === 'star' || look.kind === 'giant') ? { ...look, swarm } : look
+  const id = frame.id[index]
+  const mark = civs?.swarms.of(id)
+  if (civs === undefined || mark === undefined || !holdsSwarm(frame.kind[index]) || !PLATE_TABLES.ready) {
+    return look
+  }
+  const pair = frame.kind[index] === Kind.Star ? pairAt(seed, frame, index, id) : null
+  const tone = swarmTone(look.kind === 'white', look.kind === 'giant', pair === null ? frame.mass[index] : pair.mA)
+  const hue = mark.civ < 0 ? -1 : hueOrFixed(civs.hues, mark.civ)
+  return { ...look, swarm: plateLookOf({ swarmHue: new Map([[mark.civ, hue]]), swarmSpin: 0 }, id, mark, tone) }
 }
 
 function bodyLookOf(seed: number, frame: FrameData, index: number): StarLook {
@@ -18,7 +31,7 @@ function bodyLookOf(seed: number, frame: FrameData, index: number): StarLook {
   if (pair === null) {
     return starLook(kind, flags, frame.mass[index], frame.age[index], frame.feed[index])
   }
-  const companion = { look: starLook(Kind.Star, 0, pair.mB, frame.age[index]), close: pair.stage === 'commonEnvelope' }
+  const companion = { look: starLook(Kind.Star, 0, pair.mB, frame.age[index]), close: pair.stage === 'commonEnvelope', inside: pair.regime === 'close' }
   if (pairRoles(pair.stage).a === 'whiteDwarf') {
     return { ...starLook(Kind.WhiteDwarf, 0, pair.mA, PAIR_DWARF_COOLING_AGE), pair: companion }
   }

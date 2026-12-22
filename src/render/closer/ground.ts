@@ -1,22 +1,24 @@
 import { hash32 } from '../../sim/rng'
 import { bayer } from '../dither'
+import { CORE_FRAME, type CloserFrame } from './frame'
 import { ROLE } from './palette'
+import { sinkSpecks } from './specks'
 import { FAMILY, PATCH_COLS, PATCH_ROWS, VIEW_H, VIEW_W, type CloserSite } from './types'
 
-/* The ground under a city (design 3.3): the world's own cells around the site, read at a finer grain. Water, rough ground and rivers come from the patch by bilinear reading plus a small keyed noise for the coastline, so a port sits on its real coast and a mine looks at its real hills. Built once per site (cold); the draw only copies it. */
+/* The ground under a city (design 3.3): the world's own cells around the site, read at a finer grain. Water, rough ground and rivers come from the patch by bilinear reading plus a small keyed noise for the coastline, so a port sits on its real coast and a mine looks at its real hills. Built once per site (cold); the draw only copies it. Every reading is keyed by the pixel's place from the core, so a larger picture shows the same land with more of it round the edges. */
 export const GROUND = { deep: 0, sea: 1, shallow: 2, land: 3, hill: 4, rock: 5, river: 6, shore: 7 } as const
 
 export interface Ground {
   key: number
   family: number
-  w: number
-  h: number
+  frame: CloserFrame
   kind: Uint8Array
-  base: Uint8Array
-  /* Unit vectors from the centre toward open water and toward the highest ground (0, 0 when there is none). */
+  /* The core's kinds before the specks, the river and the shore, for a larger picture to start from. */
+  raw: Uint8Array
+  /* Unit vectors from the core's centre toward open water and toward the highest ground in it (0, 0 when there is none). */
   toWater: [number, number]
   toHill: [number, number]
-  /* Share of the view under water, and whether a river runs within reach of the centre. */
+  /* Share of the core under water, and whether a river runs within reach of the centre. */
   wet: number
   river: boolean
 }
@@ -71,7 +73,7 @@ function patchV(y: number): number {
   return PATCH_ROWS / 2 + (y + 0.5 - VIEW_H / 2) / CELL_PX
 }
 
-function carveRiver(site: CloserSite, kind: Uint8Array, seed: number): boolean {
+function carveRiver(site: CloserSite, kind: Uint8Array, seed: number, f: CloserFrame): boolean {
   let near = false
   for (let c = 0; c < site.river.length; c++) {
     const to = site.down[c]
@@ -95,10 +97,10 @@ function carveRiver(site: CloserSite, kind: Uint8Array, seed: number): boolean {
       }
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-          const px = Math.round(cx + dx * 0.7)
-          const py = Math.round(cy + dy * 0.7)
-          if (px >= 0 && py >= 0 && px < VIEW_W && py < VIEW_H) {
-            const i = py * VIEW_W + px
+          const px = Math.round(cx + dx * 0.7) + f.ox
+          const py = Math.round(cy + dy * 0.7) + f.oy
+          if (px >= 0 && py >= 0 && px < f.w && py < f.h) {
+            const i = py * f.w + px
             if (kind[i] >= GROUND.land) {
               kind[i] = GROUND.river
             }
@@ -127,72 +129,108 @@ function landRole(family: number, g: number, x: number, y: number, n: number, co
   return t > bayer(x, y) + 0.5 ? ROLE.land2 : t < bayer(x, y) - 0.4 ? ROLE.land1 : ROLE.land0
 }
 
-export function buildGround(site: CloserSite, family: number): Ground {
-  const W = VIEW_W
-  const H = VIEW_H
-  const kind = new Uint8Array(W * H)
-  const base = new Uint8Array(W * H)
-  const seed = hash32(site.key, 0x67726e64)
-  const shelf = family === FAMILY.tidewright
-  let wx = 0
-  let wy = 0
-  let hx = 0
-  let hy = 0
-  let wet = 0
-  for (let y = 0; y < H; y++) {
-    const v = patchV(y)
-    for (let x = 0; x < W; x++) {
-      const u = patchU(x)
-      const d = Math.hypot((x - W / 2) / 1.2, y - H / 2)
-      const keep = shelf ? 0 : 0.7 * Math.max(0, 1 - d / 34)
-      const noise = fbm(seed, x / 26, y / 26)
-      const water = bilinear(site.water, u, v) + 0.36 * (noise - 0.5) - keep
-      const rough = bilinear(site.rough, u, v) + 0.5 * (fbm(seed + 5, x / 20, y / 20) - 0.5) - 0.5 * keep
-      const i = y * W + x
-      let g: number = GROUND.land
-      if (shelf) {
-        const bar = bilinear(site.shallow, u, v) * 0.4 + noise
-        g = bar > 0.78 ? GROUND.land : bar > 0.42 ? GROUND.shallow : bar > 0.3 ? GROUND.sea : GROUND.deep
-      } else if (water > 0.5) {
-        g = water > 0.86 ? GROUND.deep : water > 0.62 ? GROUND.sea : GROUND.shallow
-      } else if (rough > 0.62) {
-        g = rough > 0.84 ? GROUND.rock : GROUND.hill
-      }
-      kind[i] = g
-      if (g <= GROUND.shallow) {
-        wet++
-        wx += x - W / 2
-        wy += y - H / 2
-      }
-      if (g === GROUND.hill || g === GROUND.rock) {
-        hx += x - W / 2
-        hy += y - H / 2
-      }
-    }
+const seedOf = (site: CloserSite): number => hash32(site.key, 0x67726e64)
+
+/* What lies at a pixel before the specks, the river and the shore. */
+function kindOf(site: CloserSite, shelf: boolean, seed: number, x: number, y: number): number {
+  const u = patchU(x)
+  const v = patchV(y)
+  const noise = fbm(seed, x / 26, y / 26)
+  if (shelf) {
+    const bar = bilinear(site.shallow, u, v) * 0.4 + noise
+    return bar > 0.78 ? GROUND.land : bar > 0.42 ? GROUND.shallow : bar > 0.3 ? GROUND.sea : GROUND.deep
   }
-  const river = shelf ? false : carveRiver(site, kind, seed)
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x
+  const keep = 0.7 * Math.max(0, 1 - Math.hypot((x - VIEW_W / 2) / 1.2, y - VIEW_H / 2) / 34)
+  const water = bilinear(site.water, u, v) + 0.36 * (noise - 0.5) - keep
+  if (water > 0.5) {
+    return water > 0.86 ? GROUND.deep : water > 0.62 ? GROUND.sea : GROUND.shallow
+  }
+  const rough = bilinear(site.rough, u, v) + 0.5 * (fbm(seed + 5, x / 20, y / 20) - 0.5) - 0.5 * keep
+  return rough > 0.84 ? GROUND.rock : rough > 0.62 ? GROUND.hill : GROUND.land
+}
+
+/* Sinks the specks, carves the rivers and lays the shore; true when a river runs near the centre. */
+function finishKinds(site: CloserSite, shelf: boolean, kind: Uint8Array, f: CloserFrame): boolean {
+  const { w, h } = f
+  if (!shelf) {
+    sinkSpecks(kind, w, h, GROUND.sea, GROUND.deep)
+  }
+  const river = shelf ? false : carveRiver(site, kind, seedOf(site), f)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x
       const g = kind[i]
       if (g >= GROUND.land && g !== GROUND.river) {
-        const nearWater = (x > 0 && kind[i - 1] <= GROUND.shallow) || (x < W - 1 && kind[i + 1] <= GROUND.shallow) || (y > 0 && kind[i - W] <= GROUND.shallow) || (y < H - 1 && kind[i + W] <= GROUND.shallow)
+        const nearWater = (x > 0 && kind[i - 1] <= GROUND.shallow) || (x < w - 1 && kind[i + 1] <= GROUND.shallow) || (y > 0 && kind[i - w] <= GROUND.shallow) || (y < h - 1 && kind[i + w] <= GROUND.shallow)
         if (nearWater) {
           kind[i] = GROUND.shore
         }
       }
     }
   }
-  for (let y = 0; y < H; y++) {
+  return river
+}
+
+/* The ground of the core: the town's plan and its docks read only this, so they never depend on the window. */
+export function buildGround(site: CloserSite, family: number): Ground {
+  const shelf = family === FAMILY.tidewright
+  const seed = seedOf(site)
+  const raw = new Uint8Array(VIEW_W * VIEW_H)
+  let wx = 0
+  let wy = 0
+  let hx = 0
+  let hy = 0
+  let wet = 0
+  for (let y = 0, i = 0; y < VIEW_H; y++) {
+    for (let x = 0; x < VIEW_W; x++, i++) {
+      const g = kindOf(site, shelf, seed, x, y)
+      raw[i] = g
+      if (g <= GROUND.shallow) {
+        wet++
+        wx += x - VIEW_W / 2
+        wy += y - VIEW_H / 2
+      }
+      if (g === GROUND.hill || g === GROUND.rock) {
+        hx += x - VIEW_W / 2
+        hy += y - VIEW_H / 2
+      }
+    }
+  }
+  const kind = raw.slice()
+  const river = finishKinds(site, shelf, kind, CORE_FRAME)
+  const wl = Math.hypot(wx, wy)
+  const hl = Math.hypot(hx, hy)
+  return { key: site.key, family, frame: CORE_FRAME, kind, raw, toWater: wl > 0 ? [wx / wl, wy / wl] : [0, 0], toHill: hl > 0 ? [hx / hl, hy / hl] : [0, 0], wet: wet / (VIEW_W * VIEW_H), river }
+}
+
+/* The same ground over a larger picture: the core as it was read, and the land round it read on. */
+export function extendGround(core: Ground, site: CloserSite, f: CloserFrame): Ground {
+  const shelf = core.family === FAMILY.tidewright
+  const seed = seedOf(site)
+  const kind = new Uint8Array(f.w * f.h)
+  for (let y = 0 - f.oy, i = 0; y < f.h - f.oy; y++) {
+    const across = y >= 0 && y < VIEW_H
+    for (let x = 0 - f.ox; x < f.w - f.ox; x++, i++) {
+      kind[i] = across && x >= 0 && x < VIEW_W ? core.raw[y * VIEW_W + x] : kindOf(site, shelf, seed, x, y)
+    }
+  }
+  finishKinds(site, shelf, kind, f)
+  return { ...core, frame: f, kind }
+}
+
+/* The roles of the bare ground, one per pixel of its picture. */
+export function paintGround(site: CloserSite, ground: Ground): Uint8Array {
+  const { frame: f, kind, family } = ground
+  const seed = seedOf(site)
+  const base = new Uint8Array(f.w * f.h)
+  for (let y = 0 - f.oy, i = 0; y < f.h - f.oy; y++) {
     const v = patchV(y)
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x
+    for (let x = 0 - f.ox; x < f.w - f.ox; x++, i++) {
       const g = kind[i]
-      const n = valueNoise(seed + 3, x / 7, y / 7)
       if (g === GROUND.deep) {
         base[i] = bayer(x, y) < 0.2 ? ROLE.sea : ROLE.deep
       } else if (g === GROUND.sea) {
-        base[i] = n > 0.7 && bayer(x, y) < 0.4 ? ROLE.water2 : ROLE.sea
+        base[i] = bayer(x, y) < 0.4 && valueNoise(seed + 3, x / 7, y / 7) > 0.7 ? ROLE.water2 : ROLE.sea
       } else if (g === GROUND.shallow) {
         base[i] = bayer(x, y) < 0.3 ? ROLE.water2 : ROLE.shallow
       } else if (g === GROUND.river) {
@@ -201,13 +239,11 @@ export function buildGround(site: CloserSite, family: number): Ground {
         base[i] = ROLE.sand
       } else {
         const u = patchU(x)
-        base[i] = landRole(family, g, x, y, n, bilinear(site.cold, u, v), bilinear(site.sand, u, v))
+        base[i] = landRole(family, g, x, y, valueNoise(seed + 3, x / 7, y / 7), bilinear(site.cold, u, v), bilinear(site.sand, u, v))
       }
     }
   }
-  const wl = Math.hypot(wx, wy)
-  const hl = Math.hypot(hx, hy)
-  return { key: site.key, family, w: W, h: H, kind, base, toWater: wl > 0 ? [wx / wl, wy / wl] : [0, 0], toHill: hl > 0 ? [hx / hl, hy / hl] : [0, 0], wet: wet / (W * H), river }
+  return base
 }
 
 /* A site with no land data: a coast to the south-east, a river through the centre and hills to the north-west. Tests and the contact sheets use it, so a purpose or an era is judged on one fixed ground. */
@@ -217,21 +253,18 @@ export function sampleSite(key: number, kind: 'coast' | 'inland' | 'shelf' = 'co
   for (let r = 0; r < PATCH_ROWS; r++) {
     for (let c = 0; c < PATCH_COLS; c++) {
       const i = r * PATCH_COLS + c
-      const se = (c - 3) * 0.55 + (r - 2) * 0.8
+      const [dc, dr] = [c - (PATCH_COLS >> 1), r - (PATCH_ROWS >> 1)]
+      const se = dc * 0.55 + dr * 0.8
       site.water[i] = kind === 'coast' ? Math.max(0, Math.min(1, (se - 0.35) * 0.9)) : kind === 'shelf' ? 1 : 0
       site.rough[i] = kind === 'shelf' ? 0 : Math.max(0, Math.min(1, -se * 0.55 - 0.15))
-      site.shallow[i] = kind === 'shelf' ? 0.5 + 0.5 * Math.cos(c + r * 1.7) : 0
+      site.shallow[i] = kind === 'shelf' ? 0.5 + 0.5 * Math.cos(dc + 3 + (dr + 2) * 1.7) : 0
     }
   }
   if (kind !== 'shelf') {
-    for (const [a, b] of [
-      [1, 0],
-      [2, 1],
-      [3, 2],
-      [4, 3],
-    ]) {
-      site.river[b * PATCH_COLS + a] = 1
-      site.down[b * PATCH_COLS + a] = (b + 1) * PATCH_COLS + a + 1
+    for (let k = -(PATCH_ROWS >> 1); k < 2; k++) {
+      const i = ((PATCH_ROWS >> 1) + k) * PATCH_COLS + (PATCH_COLS >> 1) + k
+      site.river[i] = 1
+      site.down[i] = i + PATCH_COLS + 1
     }
   }
   return site

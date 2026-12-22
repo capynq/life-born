@@ -6,9 +6,9 @@ import { ERA_INK, WORLD_MARK } from './worldInk'
 import type { Projected } from './worldMarks'
 import type { WorldView } from './worldPaint'
 import { NO_TRAFFIC, type TrafficLink, type TrafficPlan } from './worldTrafficPlan'
-import { AIR_ALT, AIR_NIGHT_GLOW, AIR_SPEED_PX, AIR_TRAIL, ERA_SPEED_PX, INSET_PX, LANE_SPEED, MAX_MARKS, MAX_STEP_S, MIN_GAP_PX, NIGHT_GLOW, ORBIT_ALT, ORBIT_FADE_T, ORBIT_SPEED_PX, ORBIT_SWEEP, QUIET_FROM, QUIET_TRAFFIC_R, TRAFFIC_R } from './worldTraffic.constants'
+import { AIR_ALT, AIR_NIGHT_GLOW, AIR_SPEED_PX, AIR_TRAIL, ERA_SPEED_PX, INSET_PX, LANE_SPEED, MAX_MARKS, MAX_STEP_S, MIN_GAP_PX, NIGHT_GLOW, ORBIT_ALT, ORBIT_FADE_T, ORBIT_SPEED_PX, ORBIT_SWEEP, QUIET_MAX, TRAFFIC_R } from './worldTraffic.constants'
 
-/* The traffic of the watched home world drawn over its globe each frame (LB-133 step 4), after the globe's sprite is blitted, so the cached sprite is never repainted for it. Motion is one carried angle: each frame adds the flow clock's step (still while the game is paused) over the globe's radius, so a mark moves a fixed number of pixels a second at the surface whatever the zoom, and a mark's place along its link is that angle over the link's own arc plus a phase of its seed and its rung on the ladder: the same (world, link, mark) at the same angle is always in the same place, and a globe that turns or zooms carries every mark with it. Marks ride the straight line the Cities view draws between two towns, stand clear of the towns and never paint over a town, a crown, a ruin or a war's marks; on the night side they are dim moving lights. */
+/* The traffic of the watched home world drawn over its globe each frame (LB-133 step 4), after the globe's sprite is blitted, so the cached sprite is never repainted for it. Motion is one carried angle: each frame adds the flow clock's step (still while the game is paused) over the globe's radius, so a mark moves a fixed number of pixels a second at the surface whatever the zoom, and a mark's place along its link is that angle over the link's own arc plus a phase of its seed and its rung on the ladder: the same (world, link, mark) at the same angle is always in the same place, and a globe that turns or zooms carries every mark with it. Marks ride the straight line the Cities view draws between two towns, bright and outlined over the quiet road, stand clear of the towns and never paint over a town, a crown, a ruin or a war's marks; on the night side they are moving lights. The Countries view has the same marks, fewer to a link, with no road drawn under them, and no flights or stream to orbit. */
 export interface TrafficCost {
   draws: number
   ms: number
@@ -20,7 +20,7 @@ type Shade = Parameters<GlobeOverlay['draw']>[1]
 
 const UNIT = 1 / 4294967296
 const KEEP = new Uint8Array(256)
-for (const ink of [WORLD_MARK.outline, WORLD_MARK.crown, WORLD_MARK.crownDark, WORLD_MARK.front, WORLD_MARK.frontHot, WORLD_MARK.ruin, WORLD_MARK.town, WORLD_MARK.night, WORLD_MARK.nightLate, ...ERA_INK]) {
+for (const ink of [WORLD_MARK.outline, WORLD_MARK.crown, WORLD_MARK.crownDark, WORLD_MARK.front, WORLD_MARK.frontHot, WORLD_MARK.battle, WORLD_MARK.battleHot, WORLD_MARK.ruin, WORLD_MARK.town, WORLD_MARK.night, WORLD_MARK.nightLate, ...ERA_INK]) {
   KEEP[ink] = 1
 }
 const pa: Projected = { x: 0, y: 0, front: false, lit: 0 }
@@ -66,7 +66,7 @@ export class WorldTraffic implements GlobeOverlay {
   draw(fb: Framebuffer, s: Shade, ox: number, oy: number, view: WorldView): void {
     this.advance(s.R)
     const plan = this.plan
-    if (view === 'natural' || plan.total === 0 || s.R < (view === 'cities' ? TRAFFIC_R : QUIET_TRAFFIC_R)) {
+    if (view === 'natural' || plan.total === 0 || s.R < TRAFFIC_R) {
       this.cost.marks = 0
       return
     }
@@ -77,7 +77,7 @@ export class WorldTraffic implements GlobeOverlay {
     const kept = this.place(s, quiet)
     for (let i = 0; i < plan.links.length; i++) {
       if (this.shown[i] > 0) {
-        this.link(fb, ox, oy, plan.links[i], i, speed, kept, !quiet)
+        this.link(fb, ox, oy, plan.links[i], i, speed, kept)
       }
     }
     if (!quiet) {
@@ -104,7 +104,7 @@ export class WorldTraffic implements GlobeOverlay {
     for (let i = 0; i < links.length; i++) {
       const l = links[i]
       this.shown[i] = 0
-      const marks = quiet ? (l.marks >= QUIET_FROM ? 1 : 0) : l.marks
+      const marks = quiet ? Math.min(QUIET_MAX, l.marks) : l.marks
       if (marks === 0 || !projectGlobeDir(s, l.da, 0, 0, pa).front || !projectGlobeDir(s, l.db, 0, 0, pb).front) {
         continue
       }
@@ -129,7 +129,7 @@ export class WorldTraffic implements GlobeOverlay {
     return sum <= MAX_MARKS ? 1 : MAX_MARKS / sum
   }
 
-  private link(fb: Framebuffer, ox: number, oy: number, l: TrafficLink, i: number, speed: number, kept: number, tails: boolean): void {
+  private link(fb: Framebuffer, ox: number, oy: number, l: TrafficLink, i: number, speed: number, kept: number): void {
     const e = this.ends
     const o = i * 6
     const ax = e[o]
@@ -140,6 +140,7 @@ export class WorldTraffic implements GlobeOverlay {
     const run = L - 2 * INSET_PX
     const n = this.shown[i]
     const base = l.seed * UNIT + (this.angle * speed * (l.lane ? LANE_SPEED : 1)) / l.arc
+    const wide = Math.abs(dx) >= Math.abs(dy)
     for (let k = 0; k < n; k++) {
       if (kept < 1 && hash32(l.seed, k) * UNIT >= kept) {
         continue
@@ -147,19 +148,30 @@ export class WorldTraffic implements GlobeOverlay {
       const p = frac(base + rungOffset(k, n))
       const back = (k & 1) === 1
       const t = back ? 1 - p : p
+      const sx = dx < 0 === back ? 1 : -1
+      const sy = dy < 0 === back ? 1 : -1
       const f = (INSET_PX + t * run) / L
       const night = e[o + 4] + (e[o + 5] - e[o + 4]) * f <= 0
       const x = Math.round(ox + ax + dx * f)
       const y = Math.round(oy + ay + dy * f)
-      if (tails) {
-        const g = f + (back ? 1 : -1) / L
-        const tx = Math.round(ox + ax + dx * g)
-        const ty = Math.round(oy + ay + dy * g)
-        if (tx !== x || ty !== y) {
-          this.put(fb, tx, ty, WORLD_MARK.trafficTail, 0, false)
-        }
+      const ink = night ? (l.lane ? WORLD_MARK.trafficAir : WORLD_MARK.trafficNight) : l.lane ? WORLD_MARK.trafficSea : WORLD_MARK.traffic
+      this.craft(fb, x, y, wide ? sx : 0, wide ? 0 : sy, ink, l.lane ? WORLD_MARK.trafficWake : WORLD_MARK.trafficDust, night ? NIGHT_GLOW : 0)
+    }
+  }
+
+  /* A cart or a boat heading (ux, uy): two bright pixels in a dark outline, with a short coloured trail of dust or wake behind, so it stands clear of the road and of a country's colour alike and shows which way it goes. */
+  private craft(fb: Framebuffer, x: number, y: number, ux: number, uy: number, ink: number, trail: number, glow: number): void {
+    const below = ux !== 0 ? 1 : 0
+    const beside = 1 - below
+    this.put(fb, x + ux, y + uy, WORLD_MARK.trafficTail, 0, false)
+    for (let k = 0; k <= 3; k++) {
+      const px = x - ux * k
+      const py = y - uy * k
+      if (k < 2) {
+        this.put(fb, px + beside, py + below, WORLD_MARK.trafficTail, 0, false)
+        this.put(fb, px - beside, py - below, WORLD_MARK.trafficTail, 0, false)
       }
-      this.put(fb, x, y, night ? WORLD_MARK.trafficNight : l.lane ? WORLD_MARK.trafficSea : WORLD_MARK.traffic, night ? NIGHT_GLOW : 0)
+      this.put(fb, px, py, k < 2 ? ink : trail, k < 2 ? glow : 0, k === 0)
     }
   }
 

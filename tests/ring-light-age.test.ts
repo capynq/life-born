@@ -40,6 +40,8 @@ function emptyRoster(): SystemRoster {
     sx: 0,
     sy: 0,
     dist: 0,
+    radius: 0,
+    base: 1,
     spec: EMPTY_SPEC_FOR_TEST,
     full: EMPTY_SPEC_FOR_TEST,
     light: starLight(0),

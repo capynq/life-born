@@ -1,7 +1,7 @@
 import { bodyRadiusPx } from '../render/closeup'
 import type { Camera } from '../render/camera'
 import type { CloseScene } from '../render/closeScene'
-import { pickWithClose, type PickHit } from '../render/pick'
+import { pickWithClose, type PickHit, type PickView } from '../render/pick'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
 import { clampedRadiusPx, type BodyMarker } from '../render/scene'
 import type { BodyView } from '../render/view'
@@ -25,6 +25,8 @@ export interface MarkersDeps {
 /* Screen markers for bodies and planets, and the two pick queries: one over a given view (hover) and one over the last drawn snapshot (clicks). */
 export class Markers {
   readonly anchor: Point = { x: 0, y: 0 }
+  /* The plates the last frame drew round swarmed stars (SceneRenderer.plates), so a click on them picks their star. */
+  plates: PickView['plates']
   private readonly moonOrbits: number[] = []
   private readonly d: MarkersDeps
 
@@ -49,6 +51,7 @@ export class Markers {
         sysCut: frame.sysCut,
         sysForming: frame.sysForming,
         selectGas: this.d.selectGas(),
+        plates: this.plates,
       },
       this.d.camera,
       ax,
@@ -63,7 +66,7 @@ export class Markers {
 
   readonly pickDrawn = (ax: number, ay: number, touch: boolean): PickHit | null => {
     const drawn = this.d.intake.drawn
-    return drawn === null ? null : pickWithClose(drawn.pick, this.d.camera, ax, ay, drawn.systemTime, this.d.seed, drawn.at / 1000, touch, this.d.shownClose(), this.d.comets?.() ?? null)
+    return drawn === null ? null : pickWithClose({ ...drawn.pick, plates: this.plates }, this.d.camera, ax, ay, drawn.systemTime, this.d.seed, drawn.at / 1000, touch, this.d.shownClose(), this.d.comets?.() ?? null)
   }
 
   readonly planetMarker = (

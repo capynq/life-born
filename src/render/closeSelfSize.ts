@@ -1,19 +1,30 @@
-import type { CloseTarget } from './closeup'
-import { NS_RADIUS_PX, WD_RADIUS_PX } from './closeRemnant'
+import { DEEP_MAX_PX, type CloseTarget } from './closeup'
+import { NS_RADIUS_PX, WD_BASE_PX, WD_RADIUS_PX } from './closeRemnant'
 import { holeShadowBasePx } from './holeSize'
+import type { PairDisplay } from '../systems/pairDisplay'
 import type { SelfFocus } from './closeSelfTypes'
+import { shellOuter } from './swarmSize'
 
 export const HOLE_SHADOW_PX = 24
 export const STAR_BASE_PX = 5
 export const GIANT_BASE_PX = 10
 export const PROTOSTAR_RING = 5
 export const ROGUE_BASE_PX = 1
-export const WD_BASE_PX = 1
 export const NEUTRON_BASE_PX = 1
 export const REMNANT_DEEP = 2
 
-/* The close-up target of a body itself: how big it is on the map at Z0 and how big it ends up filling the view. A hole grows from its map size by its mass (holeSize) and ends at the shadow its close-up was tuned at, HOLE_SHADOW_PX; a protostar is framed so its disc fits. */
-export function selfTarget(focus: Pick<SelfFocus, 'kind' | 'giant' | 'protostar' | 'disc' | 'mass'>, rogueBasePx = ROGUE_BASE_PX): CloseTarget {
+function swarmedTarget(dwarf: boolean, giant: boolean, pair: PairDisplay | null): CloseTarget {
+  const basePx = dwarf ? WD_BASE_PX : giant && pair === null ? GIANT_BASE_PX : STAR_BASE_PX
+  const ringOuter = shellOuter(basePx, pair)
+  const target = { basePx, ringOuter, deepPx: DEEP_MAX_PX / ringOuter }
+  return dwarf ? { ...target, fixedPx: WD_RADIUS_PX } : target
+}
+
+/* The close-up target of a body itself: how big it is on the map at Z0 and how big it ends up filling the view. A hole grows from its map size by its mass (holeSize) and ends at the shadow its close-up was tuned at, HOLE_SHADOW_PX; a protostar is framed so its disc fits, a swarmed star or white dwarf so its plates do, and the wheel goes on until the plates themselves are DEEP_MAX_PX. */
+export function selfTarget(focus: Pick<SelfFocus, 'kind' | 'giant' | 'protostar' | 'disc' | 'mass' | 'swarm'>, rogueBasePx = ROGUE_BASE_PX): CloseTarget {
+  if (focus.swarm !== undefined) {
+    return swarmedTarget(focus.kind === 'whiteDwarf', focus.giant, focus.swarm.pair)
+  }
   switch (focus.kind) {
     case 'rogue':
       return { basePx: rogueBasePx, ringOuter: 0 }

@@ -61,7 +61,7 @@ export function hueOf(worldSeed: number, civ: number): number {
   return Math.round((hash32(hash32(worldSeed, civ), 0x68756521) / 4294967296) * 40 - 20)
 }
 
-/* The patch of land cells around a region's site. */
+/* The patch of land cells around a region's site; past a pole the last row repeats, with no river of its own. */
 export function siteOf(look: WorldLook, region: number): CloserSite {
   const { input, land, surface, climate } = look
   const cols = input.cols
@@ -74,16 +74,19 @@ export function siteOf(look: WorldLook, region: number): CloserSite {
   const index = new Map<number, number>()
   for (let j = 0; j < PATCH_ROWS; j++) {
     for (let i = 0; i < PATCH_COLS; i++) {
-      const row = Math.max(0, Math.min(rows - 1, r0 + j - Math.floor(PATCH_ROWS / 2)))
+      const at = r0 + j - Math.floor(PATCH_ROWS / 2)
+      const row = Math.max(0, Math.min(rows - 1, at))
       const col = (((c0 + i - Math.floor(PATCH_COLS / 2)) % cols) + cols) % cols
       const cell = row * cols + col
       const p = j * PATCH_COLS + i
-      index.set(cell, p)
+      if (row === at) {
+        index.set(cell, p)
+      }
       const t = surface.terrain[cell]
       site.water[p] = input.water[cell] === 1 && input.hab[cell] === 0 ? 1 : 0
       site.shallow[p] = input.shallow[cell]
       site.rough[p] = input.rough[cell] === 1 ? (t === TERRAIN.mountain ? 1 : 0.7) : 0
-      site.river[p] = input.river[cell] >= 2 ? 1 : 0
+      site.river[p] = row === at && input.river[cell] >= 2 ? 1 : 0
       site.cold[p] = t === TERRAIN.snow || t === TERRAIN.ice || climate.biome[cell] === BIOME.iceSheet ? 1 : climate.biome[cell] === BIOME.tundra ? 0.6 : 0
       site.sand[p] = t === TERRAIN.dune || t === TERRAIN.beach || climate.biome[cell] === BIOME.hotDesert ? 1 : 0
     }

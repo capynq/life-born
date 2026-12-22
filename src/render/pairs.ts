@@ -8,7 +8,7 @@ import { drawStar, drawWhiteDwarf } from './stars'
 
 const MIN_SEP_PX = 2
 const COMPANION_PX = 2
-const COMPANION_SALT = 0x3b9a
+export const COMPANION_SALT = 0x3b9a
 const RING_STEP_PX = 3
 const RING_DENSITY = 0.35
 const STREAM_DENSITY = 0.5
@@ -76,6 +76,12 @@ export function drawPairOrbit(fb: Framebuffer, cx: number, cy: number, ppw: numb
   }
 }
 
+/* The gas a living star spills onto its dead companion, and the glow where it lands. */
+export function drawPairStream(fb: Framebuffer, p: PairPoints, dim: number): void {
+  drawStreamLine(fb, p, dim)
+  emitDisc(fb, p.ax, p.ay, STREAM_GLOW_PX, C.cyan, STREAM_GLOW * dim)
+}
+
 function drawStreamLine(fb: Framebuffer, from: PairPoints, dim: number): void {
   const dx = from.ax - from.bx
   const dy = from.ay - from.by
@@ -102,7 +108,7 @@ export function drawPairSuns(
   t: number,
   dim: number,
   grow = 1,
-  swarm = 0,
+  glow = 1,
 ): void {
   const p = pairPoints(pair, cx, cy, ppw, t)
   if (pair.stage === 'wdStar' || pair.stage === 'accreting') {
@@ -111,11 +117,10 @@ export function drawPairSuns(
       fillCircle(fb, p.ax, p.ay, grow, C.white)
     }
   } else {
-    drawStar(fb, p.ax, p.ay, radiusPx, pair.mA, realTime, id, dim, pair.lightMass, grow, dim, 0, swarm)
+    drawStar(fb, p.ax, p.ay, radiusPx, pair.mA, realTime, id, dim, pair.lightMass, grow, dim, 0, glow)
   }
-  drawStar(fb, p.bx, p.by, pair.regime === 'close' ? radiusPx : COMPANION_PX, pair.mB, realTime, id ^ COMPANION_SALT, dim, pair.mB, grow, dim, 0, swarm)
+  drawStar(fb, p.bx, p.by, pair.regime === 'close' ? radiusPx : COMPANION_PX, pair.mB, realTime, id ^ COMPANION_SALT, dim, pair.mB, grow, dim, 0, pair.regime === 'close' ? glow : 1)
   if (pair.stage === 'accreting') {
-    drawStreamLine(fb, p, dim)
-    emitDisc(fb, p.ax, p.ay, STREAM_GLOW_PX, C.cyan, STREAM_GLOW * dim)
+    drawPairStream(fb, p, dim)
   }
 }

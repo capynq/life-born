@@ -1,4 +1,6 @@
+import type { PairDisplay } from '../systems/pairDisplay'
 import type { PlanetSpec } from '../systems/types'
+import type { PairPoints } from './pairs'
 import type { SelfKind } from './selfKind'
 import type { SelfRigs } from './closeSelfRigs'
 
@@ -36,6 +38,15 @@ export interface SelfFocus {
   disc: DiscPhase | null
   companion: SelfCompanion | null
   rogue: SelfRogue | null
+  /* A swarm's plates stand round it: its close-up is framed to hold them, and both suns of a close `pair` inside. */
+  swarm?: { pair: PairDisplay | null }
+}
+
+/* Both suns of a close pair inside one swarm, where the system view has them, grown with the zoom: A at (ax, ay), its companion at (bx, by) at radius r. */
+export interface SelfTwin extends PairPoints {
+  r: number
+  mass: number
+  accreting: boolean
 }
 
 export interface SelfScene {
@@ -47,4 +58,7 @@ export interface SelfScene {
   rigs: SelfRigs
   fade: number
   viewLon: number
+  /* The radius of the plates round it, when it has a swarm. */
+  plates?: number
+  twin?: SelfTwin
 }

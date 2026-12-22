@@ -10,7 +10,7 @@ import { COAST_R, paintWorld, shownOwners, type WorldView } from './worldPaint'
 import { NONE } from '../systems/world/config'
 import { notePaintCost, WORLD_PAINT_COST } from './worldInk'
 import type { WarLook } from './worldWar'
-import { drawWarMarks, paintWarRegions } from './worldWarPaint'
+import { drawWarMarks, paintWarBand } from './worldWarPaint'
 
 /* A home world's view on the close-up globe (LB-124 W4): what the globe is handed, and the layer that paints it into the globe's sprite right after the shading, so it turns, lights and caches with the globe and anything drawn later (a moon in front, the rings) stays on top. The sprite is redrawn only when its key moves; `key` folds the map's version, the view and the war flash into it. Below BORDER_R the countries are fills only. */
 export interface WorldPaintSource {
@@ -143,11 +143,11 @@ export class WorldGlobeLayer {
     const half = size / 2
     const project = (c: number, out: Projected): Projected => projectGlobeCell(s, cols, rows, half, c, out)
     if (src.war !== undefined) {
-      paintWarRegions(grid, src.map, src.war, src.view, s.R)
+      paintWarBand(grid, src.map, src.war, src.view, s.R)
     }
     drawWorldMarks(grid, src.map, project, { view: src.view, radius: s.R })
     if (src.war !== undefined) {
-      drawWarMarks(grid, src.war, project, src.view, s.R)
+      drawWarMarks(grid, src.war, project, { view: src.view, radius: s.R, cx: half, cy: half, flash: src.flash })
     }
     buf.live = true
     notePaintCost(WORLD_PAINT_COST.close, this.prepMs + performance.now() - t0, s.R)

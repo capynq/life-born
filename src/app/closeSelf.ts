@@ -4,18 +4,21 @@ import type { CloseBody, CloseTarget } from '../render/closeup'
 import { planetRadiusPx } from '../render/planets'
 import { selfTarget } from '../render/closeSelfSize'
 import type { SelfFocus } from '../render/closeSelfTypes'
-import { selfKindOf } from '../render/selfKind'
+import { pairRoles, selfKindOf } from '../render/selfKind'
+import { holdsSwarm } from '../render/swarmSize'
 import { hostForming, hostsSystem } from '../systems'
+import { pairAt } from '../systems/pairDisplay'
 import { indexOfId, type SelectionView } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
+import { SwarmIndex, type SwarmRows } from './civSwarms'
 import { discPhaseOf, selfFocusOf } from './selfFocus'
 import type { SelectionControl } from './selectionControl'
 import type { WorldLookup } from './worldLookup'
 
 export interface SelfCloseDeps {
   seed: number
-  client: Pick<SimClient, 'latest'>
+  client: Pick<SimClient, 'latest'> & { readonly swarms?: SwarmRows }
   camera: Camera
   selection: SelectionView
   selector: SelectionControl
@@ -33,13 +36,26 @@ export interface SelfSubject {
 /* The close-up of a body itself, as opposed to one of a system's planets: which selected bodies have one, whether the ladder has them stop at the system view first (hosts do: a star, or a white dwarf with planets; a neutron star, hole or rogue planet go straight in), and what they are drawn from. */
 export class SelfClose {
   private readonly d: SelfCloseDeps
+  private readonly swarms = new SwarmIndex()
 
   constructor(deps: SelfCloseDeps) {
     this.d = deps
   }
 
   focusAt(frame: FrameData, index: number, systemTime: number): SelfFocus | null {
-    return selfFocusOf({ seed: this.d.seed, specOf: (f, i) => this.d.lookup.hostAt(f, i), centres: this.d.centres }, frame, index, systemTime)
+    const focus = selfFocusOf({ seed: this.d.seed, specOf: (f, i) => this.d.lookup.hostAt(f, i), centres: this.d.centres }, frame, index, systemTime)
+    return focus !== null && this.swarmed(frame, index) ? { ...focus, swarm: { pair: pairAt(this.d.seed, frame, index, focus.id) } } : focus
+  }
+
+  /* Whether the body at a frame index has a swarm round it. */
+  swarmed(frame: FrameData, index: number): boolean {
+    if (!holdsSwarm(frame.kind[index])) {
+      return false
+    }
+    if (this.d.client.swarms !== undefined) {
+      this.swarms.sync(this.d.client.swarms)
+    }
+    return this.swarms.of(frame.id[index]) !== undefined
   }
 
   targetAt(frame: FrameData, index: number): CloseTarget | null {
@@ -48,10 +64,12 @@ export class SelfClose {
       return null
     }
     const forming = kind === 'star' ? hostForming(frame, index) : 0
+    const swarm = this.swarmed(frame, index) ? { pair: pairAt(this.d.seed, frame, index, frame.id[index]) } : undefined
     const focus = {
-      kind,
+      kind: swarm !== undefined && swarm.pair !== null && pairRoles(swarm.pair.stage).a === 'whiteDwarf' ? ('whiteDwarf' as const) : kind,
       giant: (frame.flags[index] & Flag.Giant) !== 0 && kind === 'star',
       mass: frame.mass[index],
+      ...(swarm === undefined ? {} : { swarm }),
       protostar: false,
       disc: forming === 0 ? null : discPhaseOf(this.d.lookup.hostAt(frame, index), forming),
     }

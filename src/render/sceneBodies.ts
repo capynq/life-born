@@ -18,7 +18,7 @@ import { holeShadowPx } from './holeSize'
 import type { SceneState } from './sceneState'
 import type { BodyView } from './view'
 import type { MemberYield } from './memberYield'
-import { SWARM_KEEP } from './swarmStar.constants'
+import { SWARM_KEEP } from './swarmSize.constants'
 import type { SwarmStars } from './swarmStars'
 
 const FAR_HALO_KEEP = 0.3
@@ -83,6 +83,9 @@ export function drawBodies(
       case Kind.Star: {
         const starId = view.id ? view.id[i] : i
         const starMass = view.mass ? view.mass[i] : ACCRETION.starMass
+        if (swarms.drew(starId)) {
+          break
+        }
         const swarm = swarms.of(starId)
         const yielded = swarm >= SWARM_KEEP ? 0 : yields.modeOf(starId, sx, sy, starMass)
         if (yielded !== 0) {
@@ -94,33 +97,36 @@ export function drawBodies(
         const dim = focusDimFor(starId, focusStarId) === 1 ? 1 : starDim
         const farMix = starAlpha < 1 && !isBrightStar(view, i) ? 1 - starAlpha : 0
         const pair = pairAt(worldSeed, view, i, starId)
-        const giant = view.flags !== undefined && (view.flags[i] & Flag.Giant) !== 0
-        const swarmed = swarm > 0 && (systemAlpha < SYSTEM_PAIR_MIN_ALPHA || (pair === null && !giant))
-        if (swarm > 0) {
-          swarms.note(sx, sy, starId)
+        const haloDim = 1 - farMix * (1 - FAR_HALO_KEEP)
+        const plated = swarm > 0 && swarms.draw(fb, view, i, starId, sx, sy, camera.zoom, state, systemAlpha, dim, haloDim)
+        if (plated) {
+          break
         }
-        if (swarmed) {
-          drawStar(fb, sx, sy, size, starMass, realTime, starId, dim, starMass, grow, dim * (1 - farMix * (1 - FAR_HALO_KEEP)), 0, swarm)
-        } else if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
-          drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim, grow, swarm)
+        if (pair !== null && systemAlpha >= SYSTEM_PAIR_MIN_ALPHA) {
+          drawPairSuns(fb, sx, sy, camera.zoom, pair, size, realTime, starId, systemTime, dim, grow)
         } else if (pair !== null) {
           drawPairDot(fb, sx, sy, size, pair, realTime, starId, dim)
         } else if (view.flags && view.flags[i] & Flag.Giant) {
-          drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim, grow, swarm)
+          drawGiant(fb, sx, sy, size, view.life ? view.life[i] : 0, realTime, starId, dim, grow)
         } else {
-          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim, view.mass ? view.mass[i] : ACCRETION.starMass, grow, dim * (1 - farMix * (1 - FAR_HALO_KEEP)), farMix)
+          drawStar(fb, sx, sy, size, view.mass ? view.mass[i] : ACCRETION.starMass, realTime, starId, dim, view.mass ? view.mass[i] : ACCRETION.starMass, grow, dim * haloDim, farMix)
         }
         if (farMix === 0 && state.tint?.has(starId)) {
           tintMarks.push(Math.floor(sx), Math.floor(sy))
         }
         break
       }
-      case Kind.WhiteDwarf:
+      case Kind.WhiteDwarf: {
+        const id = view.id ? view.id[i] : i
+        if (swarms.drew(id) || (swarms.of(id) > 0 && swarms.draw(fb, view, i, id, sx, sy, camera.zoom, state, systemAlpha, focusDimFor(id, focusStarId) === 1 ? 1 : starDim))) {
+          break
+        }
         drawWhiteDwarf(fb, sx, sy)
         if (grow > LOD_TABLES.whiteDwarf.disc) {
           fillCircle(fb, sx, sy, grow, C.white)
         }
         break
+      }
       case Kind.NeutronStar:
         if (beamsAt(view, i)) {
           drawPulsar(fb, sx, sy, view.id ? view.id[i] : i, realTime)

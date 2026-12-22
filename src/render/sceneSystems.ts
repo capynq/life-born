@@ -10,6 +10,7 @@ import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { focusDimFor, SYSTEM_SCREEN_MARGIN_PX, systemCollectRadiusPx } from './sceneMath'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
+import { swarmBasePx } from './swarmSize'
 import type { BodyView } from './view'
 
 export const SYSTEM_DRAW_CAP = 24
@@ -62,7 +63,7 @@ export function collectSystems(
     const bodyMass = view.mass ? view.mass[i] : ACCRETION.starMass
     const host = ageHost(bodyMass, pair, hostTimeOf(view, i))
     const dist = Math.hypot(sx - vw / 2, sy - vh / 2)
-    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, host.mass, host.pair, view.x[i], view.y[i], forming)
+    offerSystem(roster, i, id, sysId, sx, sy, dist, spec, full, host.mass, host.pair, view.x[i], view.y[i], forming, view.radius[i], swarmBasePx(view.kind[i], view.flags?.[i] ?? 0, pair))
   }
   let withPlanets = false
   for (let k = 0; k < roster.count; k++) {
@@ -100,6 +101,8 @@ function offerSystem(
   wx: number,
   wy: number,
   forming: number,
+  radius: number,
+  base: number,
 ): void {
   const slots = roster.slots
   if (roster.count === SYSTEM_DRAW_CAP && dist >= slots[SYSTEM_DRAW_CAP - 1].dist) {
@@ -123,6 +126,8 @@ function offerSystem(
   slot.sx = sx
   slot.sy = sy
   slot.dist = dist
+  slot.radius = radius
+  slot.base = base
   slot.spec = spec
   slot.full = full
   slot.mass = mass

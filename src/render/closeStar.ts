@@ -13,6 +13,7 @@ const TAU = 2 * Math.PI
 const PAL_R = Float32Array.from(PALETTE_RGB, (v) => v / 255)
 const JITTER = 1 / 1024
 const SPOT_TRIES = 64
+const SPOTS_A_BAKE = 4
 const LEVEL = 0.82
 
 export function rampFor(tempK: number): readonly number[] {
@@ -98,12 +99,19 @@ export class CloseStar {
   private readonly map = new Float32Array(MAP_W * MAP_H)
   private readonly spot = new Uint8Array(MAP_W * MAP_H)
   private mapKey = ''
+  private baked = 0
+  /* The tries at a spot made so far, -1 once they are all painted. */
+  private spotted = 0
+  private cover = 0
   builds = 0
 
-  private paintSpots(look: StarSurfaceLook): void {
-    this.spot.fill(0)
-    let cover = 0
-    for (let k = 0; k < SPOT_TRIES && cover < look.spotCover; k++) {
+  /* The spots of tries `from` to `to`; true once their cover is reached or the tries are spent. */
+  private paintSpots(look: StarSurfaceLook, from: number, to: number): boolean {
+    if (from === 0) {
+      this.spot.fill(0)
+      this.cover = 0
+    }
+    for (let k = from; k < to && this.cover < look.spotCover; k++) {
       const h1 = hash32(look.seed, 0x5000 + k) / 4294967296
       const h2 = hash32(look.seed, 0x6000 + k) / 4294967296
       const h3 = hash32(look.seed, 0x7000 + k) / 4294967296
@@ -111,7 +119,7 @@ export class CloseStar {
       const r = 0.04 + 0.12 * h3 * Math.sqrt(look.spotCover / 0.1 + 0.2)
       const sLat = (h2 < 0.5 ? -1 : 1) * band
       const sLon = TAU * ((h2 * 7.31) % 1)
-      cover += (r * r) / 4
+      this.cover += (r * r) / 4
       const y0 = Math.max(0, Math.floor(((sLat - r) / Math.PI + 0.5) * MAP_H))
       const y1 = Math.min(MAP_H - 1, Math.ceil(((sLat + r) / Math.PI + 0.5) * MAP_H))
       for (let y = y0; y <= y1; y++) {
@@ -126,18 +134,30 @@ export class CloseStar {
         }
       }
     }
+    return to >= SPOT_TRIES || this.cover >= look.spotCover
   }
 
-  private buildMap(look: StarSurfaceLook): void {
+  /* Bakes the surface map of a look, at most `rows` of its lines a call and then a few of its spots; true once it is whole. */
+  bake(look: StarSurfaceLook, rows = MAP_H): boolean {
     const key = `${look.seed}|${look.spotCover.toFixed(3)}|${look.cellFrac.toFixed(3)}|${look.cellContrast}`
-    if (key === this.mapKey) {
-      return
+    if (key !== this.mapKey) {
+      this.mapKey = key
+      this.baked = 0
+      this.spotted = 0
+      this.builds++
     }
-    this.mapKey = key
-    this.builds++
+    if (this.spotted < 0) {
+      return true
+    }
+    if (this.baked >= MAP_H) {
+      const to = this.spotted + SPOTS_A_BAKE
+      this.spotted = this.paintSpots(look, this.spotted, to) ? -1 : to
+      return this.spotted < 0
+    }
     const k = 1 / look.cellFrac
     const seed = look.seed
-    for (let y = 0; y < MAP_H; y++) {
+    const to = Math.min(MAP_H, this.baked + rows)
+    for (let y = this.baked; y < to; y++) {
       const lat = ((y + 0.5) / MAP_H - 0.5) * Math.PI
       const cl = Math.cos(lat) * k
       const sl = Math.sin(lat) * k
@@ -146,11 +166,14 @@ export class CloseStar {
         this.map[y * MAP_W + x] = look.cellContrast * (cellValue(cl * Math.cos(lon), sl, cl * Math.sin(lon), seed) - 0.5)
       }
     }
-    this.paintSpots(look)
+    this.baked = to
+    return false
   }
 
   prepare(look: StarSurfaceLook): void {
-    this.buildMap(look)
+    while (!this.bake(look)) {
+      continue
+    }
   }
 
   draw(fb: Framebuffer, cx: number, cy: number, radius: number, look: StarSurfaceLook, phase: number, glow = 0.5): void {
@@ -158,7 +181,7 @@ export class CloseStar {
     if (this.geo === null || this.geo.R !== R || this.geo.oblate !== look.oblate) {
       this.geo = buildGeometry(R, look.oblate)
     }
-    this.buildMap(look)
+    this.prepare(look)
     const { half, lonT, row, grav, mu } = this.geo
     const side = 2 * half + 1
     const ramp = rampFor(look.tempK)

@@ -2,7 +2,10 @@ import { type CloseDrawOptions, type CompanionLight } from './closeGlobe'
 import { type ClosePoint } from './closeup'
 import type { CloudLayer } from './cloudLayer'
 import { drawSelf } from './closeSelfDraw'
-import type { DiscSwarm } from './swarmDisc'
+import { drawPlates, type PlateLook } from './plateShell'
+import { swarmGlow } from './swarmStars'
+import { swarmTone } from './swarmSize'
+import { CORE_SHARE, PAIR_GAP_PX } from './swarmSize.constants'
 import { drawCometBody } from './cometBody'
 import { drawImpactFlash } from './impactFlash'
 import { Framebuffer } from './framebuffer'
@@ -19,7 +22,7 @@ import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import { HANDOFF_GLOBE_MIN_PX, MOON_SEED_OFFSET, MOON_SEED_STRIDE, globeShare, pixelUsesGlobe, lightTowardStarInto, moonSpecAsPlanet } from './closeFrame'
 import { CloseBodyRig, CloseRigs, type MoonPrep, type RigPrep } from './closeRigs'
 import type { Light } from './closeFrame'
-import type { CloseDisc, CloseActor, CloseSun, CloseScene, CloseInput } from './closeTypes'
+import type { CloseDisc, CloseActor, CloseSun, CloseScene, CloseInput, SunPlates } from './closeTypes'
 
 export const SUN_RADIUS_PX = 2
 
@@ -101,6 +104,31 @@ export function sunRadiusPx(mass: number, dAU: number): number {
 
 /* The host is drawn in the sky on the light direction, at the size its distance gives; a companion on its own bearing at the size of its separation. A close pair is two suns a few pixels apart. A host with no `sunKind` (a hand-built input) draws no sun of its own. */
 export function sunsFor(input: CloseInput, cx: number, cy: number, focusR: number, light: Light, aAU = 1): CloseSun[] {
+  const suns = skySuns(input, cx, cy, focusR, light, aAU)
+  if (input.swarmed === true && suns.length > 0) {
+    suns[0].plates = sunPlates(suns, input.pair ?? null)
+  }
+  return suns
+}
+
+function sunCorePx(sun: CloseSun): number {
+  return sun.dwarf ? SUN_MIN_PX : sun.radius
+}
+
+/* The plates of a swarmed host in a world's sky, in the shares of its close-up: round the star, or round both suns of a close pair about their common centre. */
+function sunPlates(suns: readonly CloseSun[], pair: PairDisplay | null): SunPlates {
+  const [a, b] = suns
+  const r = sunCorePx(a) / CORE_SHARE
+  if (b === undefined || pair === null || pair.regime !== 'close') {
+    return { x: a.x, y: a.y, r, both: false }
+  }
+  const share = pair.mA + pair.mB > 0 ? pair.mB / (pair.mA + pair.mB) : 0.5
+  const x = a.x + (b.x - a.x) * share
+  const y = a.y + (b.y - a.y) * share
+  return { x, y, r: Math.max(r, ...[a, b].map((s) => Math.hypot(s.x - x, s.y - y) + sunCorePx(s) + PAIR_GAP_PX)), both: true }
+}
+
+function skySuns(input: CloseInput, cx: number, cy: number, focusR: number, light: Light, aAU: number): CloseSun[] {
   const pair = input.pair ?? null
   const edge = Math.min(input.viewW, input.viewH) / 2
   const reach = focusR + Math.max(SUN_SKY_GAP_PX, (edge - focusR) / 2)
@@ -140,7 +168,7 @@ export function hostInViewShare(hostX: number, hostY: number, viewW: number, vie
   return t * t * (3 - 2 * t)
 }
 
-function drawCloseSun(fb: Framebuffer, sun: CloseSun, swarm: number): void {
+function drawCloseSun(fb: Framebuffer, sun: CloseSun, glow = 1): void {
   const alpha = sun.alpha ?? 1
   if (sun.dwarf) {
     if (alpha >= SUN_DWARF_MIN_ALPHA) {
@@ -149,7 +177,21 @@ function drawCloseSun(fb: Framebuffer, sun: CloseSun, swarm: number): void {
     return
   }
   if (alpha > 0) {
-    drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, sun.time, sun.id, alpha, sun.mass, 1, alpha, 0, swarm)
+    drawStar(fb, sun.x, sun.y, sun.radius, sun.mass, sun.time, sun.id, alpha, sun.mass, 1, alpha, 0, glow)
+  }
+}
+
+/* The suns of a world's sky, a swarmed host inside its plates and a close companion with it. */
+function drawSkySuns(fb: Framebuffer, suns: readonly CloseSun[], swarm: PlateLook | null): void {
+  for (const [k, sun] of suns.entries()) {
+    const at = swarm === null ? undefined : suns[0].plates
+    if (swarm === null || at === undefined || (k > 0 && !at.both)) {
+      drawCloseSun(fb, sun)
+    } else if (k === 0) {
+      const look = { ...swarm, tone: swarmTone(sun.dwarf, false, sun.mass) }
+      const inside = at.both ? suns : [sun]
+      drawPlates(fb, at.x, at.y, at.r, sunCorePx(sun), look, sun.alpha ?? 1, () => inside.forEach((s) => drawCloseSun(fb, s, swarmGlow(look))), at.both ? { ax: sun.x - at.x, ay: sun.y - at.y, bx: suns[1].x - at.x, by: suns[1].y - at.y, r: sunCorePx(suns[1]) } : null)
+    }
   }
 }
 
@@ -254,13 +296,11 @@ function drawActor(fb: Framebuffer, a: CloseActor): void {
   clearDiscOutsideShare(fb, cx, cy, a.r, share, rig)
 }
 
-export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null, swarm: DiscSwarm | null = null): void {
+export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null, swarm: PlateLook | null = null): void {
   if (scene.self !== undefined) {
     drawSelf(fb, scene.self, haze, swarm)
   }
-  for (const sun of scene.suns) {
-    drawCloseSun(fb, sun, swarm !== null && sun.id === scene.starId ? swarm.swarm : 0)
-  }
+  drawSkySuns(fb, scene.suns, swarm)
   const discs = closeDiscs(scene)
   const blocked = (x: number, y: number): boolean => insideAnyDisc(discs, x, y)
   for (const ring of scene.rings) {
