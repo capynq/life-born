@@ -1,7 +1,7 @@
 import { yearOfStep } from '../../engine/civClock'
 import { CIV, KEY, LIGHT_FLAG, RELATION, SALT, STAGE, TP_COUNT } from './config'
 import { CurveMemo } from './curve'
-import { unit } from './draws'
+import { traitsOf, unit } from './draws'
 import type { LightGraph } from './graph'
 import { KeyHeap, LAUNCH_NONE } from './heap'
 import { LightTable, refreshAround, type Linkable } from './lights'
@@ -115,8 +115,7 @@ export function newCiv(w: CivWorld, init: Pick<Civ, 'home' | 'slot' | 'run' | 'i
     patternStart: -1,
     patternEnd: -1,
     patternToken: 0,
-    drive: CIV.traits[0] + (CIV.traits[1] - CIV.traits[0]) * unit(w.seed, id, year, SALT.traits),
-    caution: CIV.traits[0] + (CIV.traits[1] - CIV.traits[0]) * unit(w.seed, id, year, SALT.traits + 1),
+    ...traitsOf(w.seed, id, year),
     tpCount: 0,
     tpState: new Array<number>(TP_COUNT).fill(0),
     tpOpen: new Array<number>(TP_COUNT).fill(-1),

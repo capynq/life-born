@@ -1,4 +1,5 @@
 import { civDraw } from '../../engine/civClock'
+import { CIV, SALT } from './config'
 
 const SCALE = 1 / 4294967296
 
@@ -9,6 +10,12 @@ export function unit(seed: number, id: number, year: number, salt: number): numb
 
 export function between(seed: number, id: number, year: number, salt: number, lo: number, hi: number): number {
   return lo + (hi - lo) * unit(seed, id, year, salt)
+}
+
+/* How bold (`drive`) and how careful (`caution`) a people is for good, drawn once from the year it was founded. The page asks the same function what the sim drew, so the frame need not carry it (tests/civ-nods.test.ts holds the two together). */
+export function traitsOf(seed: number, id: number, born: number): { drive: number; caution: number } {
+  const draw = (salt: number): number => CIV.traits[0] + (CIV.traits[1] - CIV.traits[0]) * unit(seed, id, born, salt)
+  return { drive: draw(SALT.traits), caution: draw(SALT.traits + 1) }
 }
 
 export function expDraw(seed: number, id: number, year: number, salt: number, mean: number): number {

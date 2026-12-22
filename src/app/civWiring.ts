@@ -1,6 +1,6 @@
 import type { SimEvent } from '../engine/events'
 import type { Command } from '../engine/commands'
-import { civTitle, civWord } from '../names/civNames'
+import { civTitle, civWord, giveCivNames } from '../names/civNames'
 import type { SavedRef } from '../save/format'
 import { AskPanel, type AskItemView } from '../ui/askPanel'
 import { stagePhrase, tpQuestion, TP_TITLE, yearsLeftText } from '../ui/civText'
@@ -18,6 +18,9 @@ import { CivChronicle } from './civChronicle'
 import { CivFirsts, type UnitedGalaxy } from './civFirsts'
 import { CivLayer } from './civLayer'
 import { CivLooks } from './civLooks'
+import { CivNods } from './civNods'
+import { NOD_HUE } from './civNods.constants'
+import { NOD_TEXT } from '../ui/nodText'
 import { CivPresence } from './civRosterUi'
 import { CivHold } from './civHold'
 import { CivWatch, type OpenAsk } from './civWatch'
@@ -95,6 +98,7 @@ export class CivPage {
   constructor(private readonly d: CivPageDeps) {
     const book = this.layer.book
     this.layer.map.borders = this.chronicle.borders
+    this.attachNods()
     this.timeline = new CivTimeline(d.seed)
     this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
     this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
@@ -124,6 +128,20 @@ export class CivPage {
     d.pace.attachPlayer(() => this.watch.player())
     document.addEventListener('visibilitychange', () => {
       d.pace.sync()
+    })
+  }
+
+  /* The nods to classic science fiction (civNods.ts): their names go into every text, their hues to the map while free; the shields and the card ask the layer. */
+  private attachNods(): void {
+    const nods = new CivNods(this.d.seed, () => this.d.client.latest)
+    this.layer.nods = nods
+    this.layer.hues.wishOf = (civ) => {
+      const nod = nods.nodOf(civ)
+      return nod === null ? -1 : NOD_HUE[nod]
+    }
+    giveCivNames(this.d.seed, (civ) => {
+      const nod = nods.nodOf(civ)
+      return nod === null ? null : NOD_TEXT[nod].name
     })
   }
 
@@ -281,6 +299,8 @@ export class CivPage {
         }
     this.cardFacts.swarm = planet === null ? swarmCardOf(this.d.seed, this.layer.swarms.of(hostId), (civ) => this.presence.hueOf(civ, false)) : null
     if (this.cardFacts.view !== null) {
+      const nod = this.layer.nods?.nodOf(this.cardFacts.view.civ) ?? null
+      this.cardFacts.view.motto = nod === null ? '' : NOD_TEXT[nod].line
       this.cardFacts.view.watching = this.cardFacts.view.civ === watched
     }
     return this.cardFacts

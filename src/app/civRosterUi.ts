@@ -87,7 +87,7 @@ export class CivPresence {
 
   constructor(private readonly d: CivPresenceDeps) {
     this.roster = new CivRoster(d.seed)
-    this.shields = new CivShields({ seed: d.seed, book: d.layer.book, hues: d.layer.hues })
+    this.shields = new CivShields({ seed: d.seed, book: d.layer.book, hues: d.layer.hues, nodOf: (civ) => d.layer.nods?.nodOf(civ) ?? null })
     this.banners = new CivBanners(d.ui, (civ) => this.pick(civ))
     this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), watch: (civ) => d.watch?.(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
     this.mapShare = new ShareBar('share-map', null, (civ) => this.pick(civ))
@@ -205,7 +205,6 @@ export class CivPresence {
   /* The world rows (LB-124 W4b), once the home world views exist: the rail shows each civ's home world. */
   setWorlds(rows: () => readonly WorldRow[]): void {
     this.worldRows = rows
-    this.shields.setWorlds(rows)
   }
 
   private worldOf(civ: number): RailWorldView | null {

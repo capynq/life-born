@@ -6,6 +6,7 @@ import type { CraftLeg, SystemCraft } from '../render/trafficTypes'
 import type { FrameData } from '../worker/protocol'
 import { CivBook } from './civBook'
 import { CivFx } from './civFx'
+import type { CivNods } from './civNods'
 import { CivMapBuilder, type CivAnchor, type CivSceneInput, type WorldLabel } from './civMap'
 import { CivShapes } from './civShapes'
 import { SwarmIndex } from './civSwarms'
@@ -36,6 +37,8 @@ export class CivLayer {
   readonly fx = new CivFx()
   readonly hues = new HueBook()
   readonly shapes = new CivShapes()
+  /* Which peoples are nods to classic science fiction, set by CivPage, which has the newest frame. */
+  nods: CivNods | null = null
   /* The swarm table (W5), synced by CivPage from the client's store. */
   readonly swarms = new SwarmIndex()
   private readonly swarmScene = new SwarmScene()

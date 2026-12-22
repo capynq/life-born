@@ -39,6 +39,8 @@ export class HueBook {
   private readonly hues = new Map<number, number>()
   private readonly held = new Uint16Array(CIV_HUES)
   private readonly patterns = new Map<number, number>()
+  /* The hue a civ would like (-1 for none): it gets it when it takes its hue, if no civ in view or peer wears that hue and it is not its parent's. */
+  wishOf: (civ: number) => number = () => -1
   overflows = 0
   changes = 0
 
@@ -81,7 +83,7 @@ export class HueBook {
       const near = peers.includes(1) ? peers : taken
       const neighbours = [...peersOf(civ), ...civs]
       if (taken.includes(0)) {
-        const hue = this.pick(taken, near, parentHue, civ)
+        const hue = this.wished(civ, taken, peers, parentHue) ?? this.pick(taken, near, parentHue, civ)
         this.set(civ, hue, neighbours)
         taken[hue] = 1
         continue
@@ -107,8 +109,14 @@ export class HueBook {
       const peers = this.peerHues(civ, peersOf)
       const avoid = peers.includes(1) ? peers : taken
       const neighbours = [...peersOf(civ), ...inView]
-      this.set(civ, this.pick(avoid, avoid, this.hues.get(parentOf(civ)) ?? -1, civ, true, this.fullHues(neighbours, civ)), neighbours)
+      const parentHue = this.hues.get(parentOf(civ)) ?? -1
+      this.set(civ, this.wished(civ, taken, peers, parentHue) ?? this.pick(avoid, avoid, parentHue, civ, true, this.fullHues(neighbours, civ)), neighbours)
     }
+  }
+
+  private wished(civ: number, inView: Uint8Array, peers: Uint8Array, parentHue: number): number | null {
+    const wish = this.wishOf(civ)
+    return wish >= 0 && inView[wish] === 0 && peers[wish] === 0 && wish !== parentHue ? wish : null
   }
 
   private peerHues(civ: number, peersOf: (civ: number) => readonly number[]): Uint8Array {

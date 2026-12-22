@@ -1,14 +1,16 @@
 import { CIV_INK_HEX, ENDED_HEX, edgeInk, fillInk, INK_BASE, routeInk, washInk } from '../render/civInk'
 import { EMBLEM_LARGE, EMBLEM_SMALL } from './civIcons'
 import { mixHex } from './mixHex'
-import { CHARGES, type Charge, type HomeKind } from './shieldCharges.constants'
+import { NOD_CHARGES } from './nodCharges.constants'
+import type { NodKey } from './nodText'
+import { CHARGES, type Charge, type ChargeArt, type HomeKind } from './shieldCharges.constants'
 import { BANNER_CUT, BAR, CHARGE_AT, CRACK, FORMS, GEM, VOID_HEX, type ShieldForm } from './shieldShape.constants'
 
 /* A people's shield as pixels (LB-134, approved sheet ui/sheet-shields.png): the outline says what kind of world it comes from, the cloth is laid in the texture of its map region (civHues PATTERNS), and its charge stands on it in the light ink of its hue. Its story shows too: a gold gem at the foot among the stars, a torn banner under a white bar for a people that broke away, grey, cracked and plain for one that is gone. A pure function of the look, so one people is one picture everywhere. */
 export interface ShieldLook {
   /* The kind of world the people was born on (a people that broke away has none, and flies a banner). */
   home: HomeKind
-  charge: Charge
+  charge: Charge | NodKey
   /* The civ's hue index on the map (civHues), or -1 while it has none. */
   hue: number
   pattern: number
@@ -41,14 +43,15 @@ function textured(pattern: number, x: number, y: number): boolean {
   return pattern === 1 ? y % 2 === 1 : pattern === 2 ? x % 2 === 1 : pattern === 3 ? x % 2 === 1 && y % 2 === 1 : false
 }
 
+const ART: Readonly<Record<Charge | NodKey, ChargeArt>> = { ...CHARGES, ...NOD_CHARGES }
 const chargeRows = new Map<string, readonly string[]>()
 
 /* A charge's rows at full width: a half row gets its mirror image. */
-export function chargeRowsOf(charge: Charge, large: boolean): readonly string[] {
+export function chargeRowsOf(charge: Charge | NodKey, large: boolean): readonly string[] {
   const key = `${charge}:${large ? 1 : 0}`
   let rows = chargeRows.get(key)
   if (rows === undefined) {
-    const drawn = (large ? CHARGES[charge].large : CHARGES[charge].small).split(' ')
+    const drawn = (large ? ART[charge].large : ART[charge].small).split(' ')
     rows = large && drawn[0].length === 5 ? drawn.map((row) => row + [...row].reverse().join('')) : drawn
     chargeRows.set(key, rows)
   }

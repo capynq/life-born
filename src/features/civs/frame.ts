@@ -11,8 +11,8 @@ import { civStampOf } from './events'
 import { civStateOf } from './state'
 import { CIVS_ID, type CivState } from './types'
 
-/* The frame's civ tables (design 3.6), Float64 rows. A civRows row ends with the seat world's host and slot (the birth world while unmoved, -1 while seatless) and the lost world's host, slot and the year it was lost (-1 for none; the year is -1 once the civ returned), then the home world's ring at the build's year (0 to 1, systems/civ/ring.ts, 0 for a civ with no home world; habitats are floor(ring x 12)). A civEpitaphs row is one ended civ: id, home sysId, the years it was born and ended, why, its peak lights, then what stays true of where it came from, read from the civ the model keeps for good: the civ it broke away from (-1 for none), its birth world's slot (-1 for a breakaway), whether it lived under the ice and whether it reached the stars (born starfaring as a breakaway, or ever set out: the replicators of startReplicating). A civLights row is sysId, host, civ, share, stock, since, flags, four links, then the planet slot the colony shows on (colony.ts, -1 for none and for a probe mark), then four trade flows, one per link in the same order: the stock moved along that link per year, the average of its last visits (trade.ts), positive away from this light and 0 for no link, a quiet link and a probe mark. A lane listed from both ends carries one entry at each; both move stock the same way, so its total from A to B is A's entry minus B's. Years are world-years since the bang; lights and homes go out as sysIds and host body ids, never graph indices. */
-export const CIV_ROW_COLUMNS = 25
+/* The frame's civ tables (design 3.6), Float64 rows. A civRows row ends with the seat world's host and slot (the birth world while unmoved, -1 while seatless) and the lost world's host, slot and the year it was lost (-1 for none; the year is -1 once the civ returned), then the home world's ring at the build's year (0 to 1, systems/civ/ring.ts, 0 for a civ with no home world; habitats are floor(ring x 12)), and last its home sysId, which never changes (a breakaway's is the light it began on), so a people whose home star is gone still says where it came from. A civEpitaphs row is one ended civ: id, home sysId, the years it was born and ended, why, its peak lights, then what stays true of where it came from, read from the civ the model keeps for good: the civ it broke away from (-1 for none), its birth world's slot (-1 for a breakaway), whether it lived under the ice and whether it reached the stars (born starfaring as a breakaway, or ever set out: the replicators of startReplicating). A civLights row is sysId, host, civ, share, stock, since, flags, four links, then the planet slot the colony shows on (colony.ts, -1 for none and for a probe mark), then four trade flows, one per link in the same order: the stock moved along that link per year, the average of its last visits (trade.ts), positive away from this light and 0 for no link, a quiet link and a probe mark. A lane listed from both ends carries one entry at each; both move stock the same way, so its total from A to B is A's entry minus B's. Years are world-years since the bang; lights and homes go out as sysIds and host body ids, never graph indices. */
+export const CIV_ROW_COLUMNS = 26
 export const CIV_EPITAPH_COLUMNS = 10
 export const CIV_ASK_COLUMNS = 5
 export const CIV_LIGHT_COLUMNS = 16
@@ -50,7 +50,7 @@ function tpMask(civ: Civ): number {
   return mask
 }
 
-function rowsOf(state: CivState, w: CivWorld): Float64Array {
+export function rowsOf(state: Pick<CivState, 'host'>, w: CivWorld): Float64Array {
   const out = new Float64Array(w.live.length * CIV_ROW_COLUMNS)
   const g = w.graph
   const asking = new Set<number>()
@@ -87,6 +87,7 @@ function rowsOf(state: CivState, w: CivWorld): Float64Array {
     out[o + 22] = civ.lostSlot ?? -1
     out[o + 23] = civ.lostAt ?? -1
     out[o + 24] = civ.parent < 0 && civ.slot >= 0 ? ringOf(civ, w.civYear) : 0
+    out[o + 25] = g.sys[civ.home]
     o += CIV_ROW_COLUMNS
   }
   return out

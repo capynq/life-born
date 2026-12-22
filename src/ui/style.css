@@ -121,6 +121,8 @@
   color: #c0cbdc;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  /* Pixelify Sans draws its joined "fi" like an A. */
+  font-variant-ligatures: no-common-ligatures;
 }
 
 /* Whole device pixels (LB-127): a line is its ratio (--lh) times the element's own font size, snapped to a device pixel, so rows and the pictures beside them stack on whole pixels. The ratio is a custom property so a window that wants tighter lines sets --lh and its children follow. */
@@ -3717,6 +3719,11 @@
   display: inline-flex;
   font-size: var(--fs-xs);
   color: var(--ink-strong);
+}
+
+.card-civ-motto {
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
 }
 
 .card-civ-head .civ-badge {

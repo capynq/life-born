@@ -1,9 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { CivShields, type CivShieldsDeps } from '../src/app/civShields'
 import { homeKindOf } from '../src/app/homeKind'
-import type { WorldRow } from '../src/app/worldWatch'
 import { CIV_FLAG } from '../src/features/civs/frame'
-import { WORLD_ROW_UNDER } from '../src/features/worlds/frame'
 import { CIV_HUES, CIV_INK_HEX, edgeInk, fillInk, INK_BASE } from '../src/render/civInk'
 import { STAGE } from '../src/systems/civ/config'
 import { lightOfLum, planetStateFor } from '../src/systems/classify'
@@ -11,6 +9,8 @@ import { holdsHiddenOcean, isHabitable } from '../src/systems/habitability'
 import { specFor } from '../src/systems/specMemo'
 import type { PlanetSpec } from '../src/systems/types'
 import { EMBLEM_LARGE, EMBLEM_SMALL } from '../src/ui/civIcons'
+import { NOD_CHARGES } from '../src/ui/nodCharges.constants'
+import type { NodKey } from '../src/ui/nodText'
 import { ChargeBook } from '../src/ui/shieldCharge'
 import { CHARGE_BOOK, CHARGE_LARGE, CHARGE_SMALL, EVERY_CHARGE, type HomeKind } from '../src/ui/shieldCharges.constants'
 import { shieldUrl } from '../src/ui/shieldImage'
@@ -21,6 +21,8 @@ const SEED = 3
 const HOMES: readonly HomeKind[] = ['sea', 'land', 'ice', 'desert']
 const FORMS: readonly ShieldForm[] = [...HOMES, 'banner']
 const SIZES = [true, false]
+const NODS = Object.keys(NOD_CHARGES) as NodKey[]
+const DRAWN = [...EVERY_CHARGE, ...NODS]
 const look = (over: Partial<ShieldLook> = {}): ShieldLook => ({ home: 'land', charge: 'stag', hue: 3, pattern: 0, stars: false, brokeAway: false, gone: false, ...over })
 const picture = (l: ShieldLook, large: boolean): string => shieldPixels(l, large).map((hex) => hex ?? '.').join()
 
@@ -29,7 +31,7 @@ describe('charges', () => {
     for (const large of SIZES) {
       const [w, h] = large ? CHARGE_LARGE : CHARGE_SMALL
       const seen = new Map<string, string>()
-      for (const charge of EVERY_CHARGE) {
+      for (const charge of DRAWN) {
         const rows = chargeRowsOf(charge, large)
         expect(rows.length).toBe(h)
         expect(rows.every((row) => row.length === w && /^[.#+o]+$/.test(row))).toBe(true)
@@ -37,18 +39,18 @@ describe('charges', () => {
         expect(`${charge} like ${seen.get(drawn) ?? 'none'}`).toBe(`${charge} like none`)
         seen.set(drawn, charge)
       }
-      const outlines = new Set(EVERY_CHARGE.map((charge) => chargeRowsOf(charge, large).join().replace(/[+]/g, '#')))
-      expect(outlines.size).toBe(EVERY_CHARGE.length)
+      const outlines = new Set(DRAWN.map((charge) => chargeRowsOf(charge, large).join().replace(/[+]/g, '#')))
+      expect(outlines.size).toBe(DRAWN.length)
     }
   })
 
   test('at the small size the lit pixels of any two charges differ in three places or more', () => {
-    const lit = EVERY_CHARGE.map((charge) => [...chargeRowsOf(charge, false).join('')].map((ch) => ch === '#' || ch === '+'))
+    const lit = DRAWN.map((charge) => [...chargeRowsOf(charge, false).join('')].map((ch) => ch === '#' || ch === '+'))
     const close: string[] = []
     lit.forEach((a, i) => {
       for (let j = 0; j < i; j++) {
         if (a.filter((on, k) => on !== lit[j][k]).length < 3) {
-          close.push(`${EVERY_CHARGE[i]} ${EVERY_CHARGE[j]}`)
+          close.push(`${DRAWN[i]} ${DRAWN[j]}`)
         }
       }
     })
@@ -63,7 +65,7 @@ describe('charges', () => {
         const inside = outlineOf(form, large)
         const rim = rimOf(form, large)
         const top = form === 'banner' ? CHARGE_AT[size].banner : CHARGE_AT[size].shield
-        for (const charge of EVERY_CHARGE) {
+        for (const charge of DRAWN) {
           chargeRowsOf(charge, large).forEach((row, dy) => {
             for (let dx = 0; dx < row.length; dx++) {
               const x = CHARGE_AT[size].x + dx
@@ -78,6 +80,10 @@ describe('charges', () => {
       }
     }
     expect(bad).toEqual([])
+  })
+
+  test('the charge of a nod is in no book, so no ordinary people bears it', () => {
+    expect(NODS.filter((nod) => (EVERY_CHARGE as readonly string[]).includes(nod))).toEqual([])
   })
 
   test('a book holds no charge of another, and a charge comes from the seed, the id and the birth world only', () => {
@@ -204,22 +210,18 @@ describe('one shield per people', () => {
   })()
   interface Gone { parent: number; slot: number; ice: boolean; stars: boolean; peak: number; homeSys: number }
   const goneOf = (over: Partial<Gone> = {}): Gone => ({ parent: -1, slot: home.slot, ice: false, stars: false, peak: 1, homeSys: home.sys, ...over })
-  const rig = (live: Record<number, Info>, ended: Record<number, Gone> = {}, rows: Partial<WorldRow>[] = [], hue = 2): CivShields => {
+  const rig = (live: Record<number, Info>, ended: Record<number, Gone> = {}, hue = 2): CivShields => {
     const civs = new Map(Object.entries(live).map(([id, info]) => [Number(id), { id: Number(id), ...info }]))
     const epitaphs = new Map(Object.entries(ended).map(([id, epitaph]) => [Number(id), { id: Number(id), ...epitaph }]))
-    const book = { civs, epitaphs, homeSysOf: (info: { homeSys: number }) => info.homeSys } as unknown as CivShieldsDeps['book']
-    const shields = new CivShields({ seed: SEED, book, hues: { hueOf: () => hue, patternOf: () => 1 } })
-    shields.setWorlds(() => rows as WorldRow[])
-    return shields
+    const book = { civs, epitaphs } as unknown as CivShieldsDeps['book']
+    return new CivShields({ seed: SEED, book, hues: { hueOf: () => hue, patternOf: () => 1 } })
   }
   const born: Info = { parent: -1, stage: STAGE.settled, slot: home.slot, flags: 0, homeSys: home.sys }
-  const row = { civ: 7, sysId: home.sys, slot: home.slot, bits: 0 }
 
   test('the same people has the same shield alive, reloaded and gone', () => {
     const alive = rig({ 7: born }).lookOf(7, false)
     expect(alive.home).toBe(home.kind)
     expect(rig({ 7: born }).lookOf(7, false)).toEqual(alive)
-    expect(rig({ 7: { ...born, homeSys: -1 } }, {}, [row]).lookOf(7, false)).toEqual(alive)
     expect(rig({}, { 7: goneOf() }).lookOf(7, true)).toEqual({ ...alive, gone: true, pattern: 0 })
   })
 
@@ -233,7 +235,6 @@ describe('one shield per people', () => {
 
   test('a people under the ice wears the ice shield, alive or gone', () => {
     expect(rig({ 7: { ...born, flags: CIV_FLAG.ice } }).lookOf(7, false).home).toBe('ice')
-    expect(rig({ 7: { ...born, homeSys: -1 } }, {}, [{ ...row, bits: WORLD_ROW_UNDER }]).lookOf(7, false).home).toBe('ice')
     expect(rig({}, { 7: goneOf({ ice: true }) }).lookOf(7, true).home).toBe('ice')
   })
 

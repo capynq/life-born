@@ -1,4 +1,5 @@
 import { SUPER_EARTH_MASS } from '../systems/constants'
+import { specFor } from '../systems/specMemo'
 import type { PlanetSpec } from '../systems/types'
 import type { HomeKind } from '../ui/shieldCharges.constants'
 
@@ -15,4 +16,10 @@ export function homeKindOf(planet: Pick<PlanetSpec, 'composition' | 'massEarth' 
     return 'sea'
   }
   return planet.wet ? 'land' : 'desert'
+}
+
+/* The same for the world at a place in the universe; a world the page cannot find counts as land. */
+export function homeKindAt(seed: number, sysId: number, slot: number, underIce: boolean): HomeKind {
+  const planet = sysId < 0 ? undefined : specFor(seed, sysId).planets.find((p) => p.index === slot)
+  return planet === undefined ? 'land' : homeKindOf(planet, underIce)
 }

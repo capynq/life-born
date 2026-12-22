@@ -52,6 +52,8 @@ export interface CivTabView {
   ask: { key: string; icon: string; text: string } | null
   /* This civ is the one watched now (LB-124 watch). */
   watching?: boolean
+  /* The calm line under the head of a people that is a nod (nodText.ts); absent or empty for the others. */
+  motto?: string
 }
 
 export interface CivTabHandlers {
@@ -98,6 +100,7 @@ export class CivTab {
   private readonly badge: HTMLSpanElement
   private readonly badgeIcon: HTMLSpanElement
   private readonly badgeText: HTMLSpanElement
+  private readonly motto: HTMLDivElement
   private readonly ladder: CardLadder
   private readonly holds: HTMLDivElement
   private readonly spark: HTMLCanvasElement
@@ -145,6 +148,8 @@ export class CivTab {
       }
     })
     head.append(this.emblem, words, this.badge)
+    this.motto = element('div', 'card-civ-motto')
+    this.motto.hidden = true
     this.ladder = new CardLadder(tips, 'card-civ-ladder', 'Stages')
     this.holds = element('div', 'card-civ-holds')
     this.spark = element('canvas', 'card-civ-spark')
@@ -165,7 +170,7 @@ export class CivTab {
         h.pickAsk(this.askKey)
       }
     })
-    this.root.append(head, this.watch, this.ask, this.ladder.root, this.holds, this.meters, this.lines, this.turns, this.relations)
+    this.root.append(head, this.motto, this.watch, this.ask, this.ladder.root, this.holds, this.meters, this.lines, this.turns, this.relations)
   }
 
   show(v: CivTabView): void {
@@ -178,6 +183,11 @@ export class CivTab {
       setText(this.name, v.name)
       setPic(this.tips, this.stageIcon, v.stage.icon, v.stage.tip)
       setText(this.stageText, v.stage.text)
+    }
+    const motto = v.motto ?? ''
+    if (this.changed('motto', motto)) {
+      this.motto.hidden = motto === ''
+      setText(this.motto, motto)
     }
     this.showBadge(v.badge)
     this.showAsk(v.ask)

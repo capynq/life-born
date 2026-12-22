@@ -15,6 +15,10 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
   - Neutron stars are drawn larger up close. An old one stays a dim point on the map but shows a cooling, cracked crust up close and on its card; this changes that part of LB-77.
   - Their motion stops on pause, does not speed up with the clock, and never flashes the whole body more than 3 times a second.
 - **Some peoples nod to classic sci-fi peoples from films** (owner: "as similar as copyright allows us to, no need to recreate but we should be able to recognise them at least in some way"; LB-134). Flags and names; original drawings and made-up names only.
+- **The sci-fi peoples carry bent classic names** (owner: "use few original names but somehow distort them", then "already good enough"; LB-134): Vulcanny, Clangons, Cuborg, Fremworm, Navine, Ewoolks, Stormtrips, Rebeloons, Jedlight, Predatusk, Xenomunch, Cylonely, Chairlings, Marchians, Dolfinks, Planetapes. Drawings stay original. Trademark risk is known: a lawyer checks the names before publishing, and each has a made-up spare.
+- **A portrait of the people stands beside its shield on its card,** in the manner of Stellaris (owner; LB-134). Design first.
+- **Nebulae stay for some time in galaxies** (owner, on seeing the new star deaths; LB-134). A dead star's cloud settles, dims and lingers for a minute or more instead of fading in seconds, a few per galaxy. This replaces "event clouds last a few seconds" for star deaths.
+- **Portraits: beside the shield, and a breakaway gets its own face** (owner, on the sheets in `docs/design/2026-12-22-art-redesign/peoples/`; LB-134). Card layout A. The face matches the shield and never changes; clothes and view tell the time. No faces in the list or the news.
 
 ## 2026-12-11
 

@@ -4,7 +4,7 @@ import type { CivLayer } from '../app/civLayer'
 import type { SwarmMark } from '../app/civSwarms'
 import type { FlowStats } from '../app/civFlow'
 
-const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring'] as const
+const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring', 'homeSys'] as const
 const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak', 'parent', 'slot', 'ice', 'stars'] as const
 const ASK_NAMES = ['civ', 'tp', 'cause', 'opened', 'deadline'] as const
 
@@ -31,6 +31,9 @@ export interface CivLayerReadout {
   tally: ReturnType<CivLayer['tally']>
   capitals: { civ: number; lights: number; stage: number; host: number; x: number; y: number }[]
   worlds: { civ: number; x: number; y: number; role: string }[]
+  /* The nods to classic science fiction so far, and the peoples asked for before a frame showed them (always none). */
+  nods: { civ: number; nod: string }[]
+  nodsMissed: number[]
 }
 
 export interface CivHooks {
@@ -90,7 +93,7 @@ function layerReadout(layer: CivLayer, frame: FrameData | null): CivLayerReadout
   }
   const inView = layer.inViewCivs()
   const shown = inView.map((civ) => layer.hues.hueOf(civ))
-  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), dom: quantiles(layer.domMs), hues, inView, clash: new Set(shown).size !== shown.length, overflows: layer.hues.overflows, changes: layer.hues.changes, tally: layer.tally(), capitals: capitalsOf(layer, frame), worlds: layer.worlds.map((w) => ({ ...w })) }
+  return { read: quantiles(layer.readMs), build: quantiles(layer.buildMs), draw: quantiles(layer.drawMs), dom: quantiles(layer.domMs), hues, inView, clash: new Set(shown).size !== shown.length, overflows: layer.hues.overflows, changes: layer.hues.changes, tally: layer.tally(), capitals: capitalsOf(layer, frame), worlds: layer.worlds.map((w) => ({ ...w })), nods: layer.nods?.all() ?? [], nodsMissed: [...(layer.nods?.missed ?? [])] }
 }
 
 /* Dev only (LB-9 C3): `civs()` decodes the latest frame's civ tables; `civWatch` and `civChoice` send the year-keyed commands the C5 card will send. */
