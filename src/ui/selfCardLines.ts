@@ -60,14 +60,6 @@ export function feedingText(lambda: number, jet: boolean): string {
   return jet && m >= FLOW_FROM ? `${text} · jets` : text
 }
 
-export function feedWordOf(lambda: number, jet: boolean): string {
-  const m = Math.abs(lambda)
-  if (jet && m >= FLOW_FROM) {
-    return 'Jets'
-  }
-  return m >= FLOW_FROM ? 'Feeding' : 'Quiet'
-}
-
 /* The card's line for what a body's close-up turns on: a star or white dwarf's true period, a neutron star's spin and whether it still beams, a hole's feeding. */
 export function selfCardLine(kind: number, spin: Rotation, feed: number, jet: boolean): string | undefined {
   switch (kind) {

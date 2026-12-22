@@ -1,86 +1,55 @@
-import { R_ISCO, discFlux, redshift } from './closeHoleOrbit'
-import { annulusRadius, N_ANN, TEX_N, type HoleTable } from './closeHoleTable'
-import type { JetMask } from './closeHoleJet'
-import { BAYER4 } from './dither'
+import { discFlux, redshift } from './closeHoleOrbit'
+import { TEX_N, type HoleTable } from './closeHoleTable'
 import type { Framebuffer } from './framebuffer'
-import { C, PALETTE_RGB } from './palette'
-import { hash32 } from '../sim/rng'
+import { gasTile, type GasFrame } from './holeGas'
+import { tornLight, torn, type TornFrame } from './holeTorn'
+import { C } from './palette'
+import { BAYER4 } from './dither'
+import { CALM_S, FEED_FROM, FIRE, QUIET_RING, TORN_GAS } from './remnant.constants'
+import { band, ease01, litAt, TAU } from './remnantPaint'
 
-/* Tone: the disc's bolometric intensity F(r) g^4 is drawn on a log scale, t = (log10 I + shift) / SPAN, with shift
-   rising with log10 lambda; t below 0 fades into the background by dither instead of a hard cut. The display clock is
-   the star close-up's 2 s floor: the ISCO turns once per ISCO_TURN_S and each radius follows Kepler, P ~ r^1.5. */
+/* Tone: the disc's bolometric intensity F(r) g^4 is drawn on a log scale, v = (log10 I + shift) / SPAN of the fire ramp, with shift rising with log10 lambda. A thin feed is torn into wisps that stay under the ramp's middle; a strong one is a full disc with lanes. Every number slides from one to the other over FEED_BAND, and the whole disc dithers in over LIGHT_BAND, so no feeding rate is a step. */
 
-export const HOT_RAMP = [C.maroon, C.rust, C.ember, C.peach, C.starYellow, C.starPale, C.white] as const
-export const RING_QUIET = C.maroon
-export const RING_QUIET_DENSITY = 0.22
-const RING_FILL_BAND: readonly [number, number] = [1.5, 16]
-export const ISCO_TURN_S = 2
-export const TONE = { span: 2, fade: 0.35, base: 1.74, slope: 0.35, thinFrom: 0.01, flowFrom: 1e-4, flowBase: 0.6, flowSlope: 0.25, flowCap: 2 }
-const TEX_AMP = 0.07
+const SPAN = 2
+const LIGHT_BAND: readonly [number, number] = [-4.2, -3.85]
+const FEED_BAND: readonly [number, number] = [-2.25, -1.75]
+const WISPY = { shift: 0.6, slope: 0.25, grain: 0.62, lift: 0.15, cap: 0.52, cut: 0.17, soft: 0 }
+const FULL = { shift: 1.74, slope: 0.35, grain: 0.3, lift: 0.02, cap: 1, cut: -0.22, soft: 0.22 }
+const EMIT_FROM = 0.45
+const EMIT_GAIN = 0.5
+const RING_R = 8
+const RING_LIGHT = 0.2
+const QUIET_RING_LIGHT = 0.12
+const RING_SMALL_PX: readonly [number, number] = [4, 6]
 const TEX_MASK = TEX_N - 1
-const EMIT_FROM = 0.35
-const EMIT_GAIN = 0.55
-const RING_EMIT_R = 8
-const RING_QUIET_EMIT = 0.05
-const RING_WARM_STEPS = 2
-const RING_SMALL_EMIT = 0.12
-const PAL = Float32Array.from(PALETTE_RGB, (v) => v / 255)
 
 export interface DiscTone {
+  /* Whether anything of the disc shows. */
   on: boolean
+  /* How much of it has dithered in. */
+  share: number
+  /* 0 a wispy thin feed, 1 a full disc. */
+  feeding: number
   shift: number
+  grain: number
+  lift: number
   cap: number
+  cut: number
+  soft: number
 }
 
 export function discTone(lambda: number): DiscTone {
   const m = Math.abs(lambda)
-  if (!(m >= TONE.flowFrom)) {
-    return { on: false, shift: 0, cap: HOT_RAMP.length - 1 }
+  const lg = m > 0 ? Math.log10(m) : -Infinity
+  const share = m > 0 ? ease01(LIGHT_BAND[0], LIGHT_BAND[1], lg) : 0
+  if (share === 0) {
+    return { on: false, share: 0, feeding: 0, shift: 0, grain: 0, lift: 0, cap: 1, cut: 0, soft: 0 }
   }
-  if (m < TONE.thinFrom) {
-    return { on: true, shift: TONE.flowBase + TONE.flowSlope * Math.log10(m / TONE.thinFrom), cap: TONE.flowCap }
-  }
-  return { on: true, shift: TONE.base + TONE.slope * Math.log10(Math.min(m, 1)), cap: HOT_RAMP.length - 1 }
-}
-
-export function toneT(logI: number, tone: DiscTone): number {
-  return (logI + tone.shift) / TONE.span
-}
-
-let tex: Float32Array | null = null
-
-export function discTexture(): Float32Array {
-  if (tex !== null) {
-    return tex
-  }
-  tex = new Float32Array(N_ANN * TEX_N)
-  for (let a = 0; a < N_ANN; a++) {
-    let peak = 0
-    const row = a * TEX_N
-    for (let h = 0; h < 3; h++) {
-      const m = 2 + (hash32(0x40e, a * 7 + h) % 9)
-      const phase = (hash32(0x51f, a * 7 + h) / 4294967296) * 2 * Math.PI
-      const amp = 1 / (h + 1)
-      for (let k = 0; k < TEX_N; k++) {
-        tex[row + k] += amp * Math.sin((2 * Math.PI * m * k) / TEX_N + phase)
-      }
-    }
-    for (let k = 0; k < TEX_N; k++) {
-      peak = Math.max(peak, Math.abs(tex[row + k]))
-    }
-    for (let k = 0; k < TEX_N; k++) {
-      tex[row + k] *= TEX_AMP / peak
-    }
-  }
-  return tex
-}
-
-export function annulusTurns(time: number, sense: number, out: Int32Array): void {
-  for (let a = 0; a < N_ANN; a++) {
-    const period = ISCO_TURN_S * Math.pow(annulusRadius(a) / R_ISCO, 1.5)
-    const turns = (sense * time) / period
-    out[a] = Math.floor((turns - Math.floor(turns)) * TEX_N)
-  }
+  const w = ease01(FEED_BAND[0], FEED_BAND[1], lg)
+  const mix = (a: number, b: number): number => a + (b - a) * w
+  const thin = WISPY.shift + WISPY.slope * Math.min(0, lg - Math.log10(FEED_FROM))
+  const full = FULL.shift + FULL.slope * Math.min(0, lg)
+  return { on: true, share, feeding: w, shift: mix(thin, full), grain: mix(WISPY.grain, FULL.grain), lift: mix(WISPY.lift, FULL.lift), cap: mix(WISPY.cap, FULL.cap), cut: mix(WISPY.cut, FULL.cut), soft: mix(WISPY.soft, FULL.soft) }
 }
 
 export interface ShadeFrame {
@@ -90,25 +59,13 @@ export interface ShadeFrame {
   sin: number
   sense: number
   tone: DiscTone
-  rot: Int32Array
-  mask: JetMask | null
-  shadowPx?: number
-  share?: number
-}
-
-function rampPick(t: number, cap: number, thr: number): number {
-  const s = t * (HOT_RAMP.length - 1)
-  if (s >= cap) {
-    return HOT_RAMP[cap]
-  }
-  const i = Math.floor(s)
-  return s - i > thr ? HOT_RAMP[i + 1] : HOT_RAMP[i]
-}
-
-function setEmit(fb: Framebuffer, o: number, color: number, e: number): void {
-  fb.emissive[o * 3] = PAL[color * 3] * e
-  fb.emissive[o * 3 + 1] = PAL[color * 3 + 1] * e
-  fb.emissive[o * 3 + 2] = PAL[color * 3 + 2] * e
+  gas: GasFrame
+  shadowPx: number
+  /* Dithers the disc in pixel by pixel. */
+  share: number
+  /* A torn star's gas takes over this share of the pixels. */
+  torn: TornFrame | null
+  tornShare: number
 }
 
 function spanOf(lo: number, hi: number, k0: number, slope: number, out: { a: number; b: number }): void {
@@ -132,29 +89,24 @@ function spanOf(lo: number, hi: number, k0: number, slope: number, out: { a: num
 
 const span = { a: 0, b: 0 }
 
-/* Every screen pixel inside the rotated table rectangle is mapped back to its canonical cell (nearest). Secondary-image
-   cells give way to the back jet and to the photon ring, which stands for every image of order two and up. A hole drawn
-   at shadowPx samples a table built for a larger size t.size: the map is scaled by t.size / shadowPx, so the disc keeps
-   the proportions of the hole whatever rung it came from. share (default 1) dithers the disc in pixel by pixel. */
+/* Every screen pixel inside the rotated table rectangle is mapped back to its canonical cell (nearest). Secondary-image cells give way to the photon ring, which stands for every image of order two and up. A hole drawn at shadowPx samples a table built for a larger size t.size: the map is scaled by t.size / shadowPx, so the disc keeps the proportions of the hole whatever rung it came from. */
 export function shadeDisc(fb: Framebuffer, t: HoleTable, f: ShadeFrame): void {
-  if (t.w === 0) {
+  const share = f.share * f.tone.share
+  if (t.w === 0 || share <= 0) {
     return
   }
   const W = fb.width
   const H = fb.height
-  const shadow = f.shadowPx ?? t.size
-  const k = t.size / shadow
-  const share = f.share ?? 1
+  const { gas, tone, sense, torn: arm } = f
+  const { turnA, turnB, weightA, weightB, add, spotRow, spotAngle, spotAt } = gas
+  const tile = gasTile()
+  const k = t.size / f.shadowPx
   const c = f.cos * k
   const s = f.sin * k
-  const texture = discTexture()
-  const logs = f.sense > 0 ? t.logP : t.logM
-  const ringIn = (shadow - 0.5) * (shadow - 0.5)
-  const ringOut = (shadow + 0.5) * (shadow + 0.5)
-  const bits = f.mask === null ? null : f.mask.bits
-  const cap = f.tone.cap
-  const shift = f.tone.shift
-  const inv = 1 / TONE.span
+  const logs = sense > 0 ? t.logP : t.logM
+  const ringIn = (f.shadowPx - 0.5) * (f.shadowPx - 0.5)
+  const ringOut = (f.shadowPx + 0.5) * (f.shadowPx + 0.5)
+  const { cap, shift, cut, soft } = tone
   const reach = Math.hypot(Math.max(-t.x0, t.x0 + t.w), Math.max(-t.y0, t.y0 + t.h)) / k + 1
   const yA = Math.max(0, Math.floor(f.cy - reach))
   const yB = Math.min(H - 1, Math.ceil(f.cy + reach))
@@ -174,6 +126,7 @@ export function shadeDisc(fb: Framebuffer, t: HoleTable, f: ShadeFrame): void {
     let v = -dx * s + dy * c
     const row = y * W
     const brow = (y & 3) * 4
+    const erow = ((y + 2) & 3) * 4
     for (let x = xA; x <= xB; x++, dx += 1, u += c, v -= s) {
       const i = Math.floor(u) - t.x0
       const j = Math.floor(v) - t.y0
@@ -185,52 +138,45 @@ export function shadeDisc(fb: Framebuffer, t: HoleTable, f: ShadeFrame): void {
       if (cov === 0) {
         continue
       }
-      const thr = BAYER4[brow + (x & 3)]
-      if (share < 1 && share <= thr) {
+      const q = BAYER4[brow + (x & 3)]
+      if (share <= q) {
         continue
       }
-      const o = row + x
       if (t.order[cell] > 0) {
         const rr = dx * dx + dy * dy
-        if ((rr >= ringIn && rr <= ringOut) || (bits !== null && bits[o] === 1)) {
+        if (rr >= ringIn && rr <= ringOut) {
           continue
         }
       }
       const a = t.ann[cell]
-      const tt = (logs[cell] + texture[a * TEX_N + ((t.azi[cell] - f.rot[a]) & TEX_MASK)] + shift) * inv
+      const z = t.azi[cell]
+      const at = a * TEX_N
+      const g = tile[at + ((z - turnA[a]) & TEX_MASK)] * weightA + tile[at + ((z - turnB[a]) & TEX_MASK)] * weightB
+      const base = (logs[cell] + shift) / SPAN
+      const edge = BAYER4[erow + ((x + 1) & 3)]
+      let light: number
       let color: number
-      if (tt < 0) {
-        if (cov * (1 + tt / TONE.fade) <= thr) {
+      if (arm !== null && f.tornShare > edge) {
+        const b = tornLight(arm, a, z * sense)
+        if (b < 0) {
           continue
         }
-        color = HOT_RAMP[0]
+        light = torn.armLit ? base * 0.28 + b * 0.78 + g : base * 0.5 + b * 0.72 + g * 0.8
+        if (cov < 1 && cov <= edge) {
+          continue
+        }
+        color = band(torn.armLit ? TORN_GAS : FIRE, light, x, y)
       } else {
-        if (cov < 1 && cov <= BAYER4[((y + 2) & 3) * 4 + ((x + 1) & 3)]) {
+        light = base + g + add[a] + spotRow[a] * spotAngle[(z - spotAt) & TEX_MASK]
+        if (light < cut + soft * q || (cov < 1 && cov <= edge)) {
           continue
         }
-        color = rampPick(tt, cap, thr)
+        color = band(FIRE, light > cap ? cap : light, x, y)
+        light = light > cap ? cap : light
       }
-      fb.pixels[o] = color
-      setEmit(fb, o, color, tt > EMIT_FROM ? EMIT_GAIN * (tt - EMIT_FROM) : 0)
+      litAt(fb, row + x, color, light > EMIT_FROM ? EMIT_GAIN * (light - EMIT_FROM) : 0)
     }
   }
-}
-
-/* A quiet hole's photon ring is a sparse dither at its full size and fills in as the hole shrinks, so a hole of a pixel or two is still a visible rim. */
-export function smallness(size: number): number {
-  return 1 - Math.min(1, Math.max(0, (size - RING_FILL_BAND[0]) / (RING_FILL_BAND[1] - RING_FILL_BAND[0])))
-}
-
-/* The quiet ring warms from maroon toward ember as the hole shrinks, by dither. */
-function quietColour(small: number, thr: number): number {
-  const s = small * RING_WARM_STEPS
-  const i = Math.min(RING_WARM_STEPS, Math.floor(s))
-  return HOT_RAMP[s - i > thr && i < RING_WARM_STEPS ? i + 1 : i]
-}
-
-export function quietDensity(size: number): number {
-  const small = smallness(size)
-  return RING_QUIET_DENSITY + (1 - RING_QUIET_DENSITY) * small * small
 }
 
 export interface CoreFrame {
@@ -239,25 +185,24 @@ export interface CoreFrame {
   cos: number
   sin: number
   sense: number
-  scale: number
   sinI: number
+  /* M per pixel is 1 / scale. */
+  scale: number
   tone: DiscTone
-  density?: number
+  time: number
 }
 
-/* The shadow (every pixel whose centre lies inside b_crit by more than half a pixel) and a one-pixel photon ring on the
-   edge; when the disc is lit, the ring carries the disc's light (r = RING_EMIT_R) with its Doppler tilt. */
+/* The shadow (every pixel whose centre lies inside b_crit by more than half a pixel) and a one-pixel photon ring on its edge: starlight with a slow swell going round it while the hole is quiet, the disc's own light (r = RING_R) with its Doppler tilt while it feeds. */
 export function drawCore(fb: Framebuffer, size: number, f: CoreFrame): void {
   const W = fb.width
-  const H = fb.height
   const reach = size + 1
   const inner = (size - 0.5) * (size - 0.5)
   const outer = (size + 0.5) * (size + 0.5)
-  const omega = Math.pow(RING_EMIT_R, -1.5) * f.sinI
-  const flux = discFlux(RING_EMIT_R)
-  const density = f.density ?? quietDensity(size)
-  const small = smallness(size)
-  for (let y = Math.max(0, Math.ceil(f.cy - reach)); y < Math.min(H, f.cy + reach); y++) {
+  const omega = Math.pow(RING_R, -1.5) * f.sinI
+  const flux = Math.log10(discFlux(RING_R))
+  const swell = (f.time / CALM_S) * TAU
+  const whole = ease01(RING_SMALL_PX[0], RING_SMALL_PX[1], size)
+  for (let y = Math.max(0, Math.ceil(f.cy - reach)); y < Math.min(fb.height, f.cy + reach); y++) {
     const dy = y + 0.5 - f.cy
     for (let x = Math.max(0, Math.ceil(f.cx - reach)); x < Math.min(W, f.cx + reach); x++) {
       const dx = x + 0.5 - f.cx
@@ -267,28 +212,18 @@ export function drawCore(fb: Framebuffer, size: number, f: CoreFrame): void {
       }
       const o = y * W + x
       if (rr < inner) {
-        fb.pixels[o] = C.void
-        setEmit(fb, o, C.void, 0)
+        litAt(fb, o, C.void, 0)
         continue
       }
-      let color: number = quietColour(small, BAYER4[((y + 1) & 3) * 4 + ((x + 2) & 3)])
-      let e = RING_QUIET_EMIT + RING_SMALL_EMIT * small
-      let drawn = BAYER4[(y & 3) * 4 + (x & 3)] < density
-      if (f.tone.on) {
-        const a = (dx * f.cos + dy * f.sin) / f.scale
-        const g = redshift(RING_EMIT_R, omega * a, f.sense)
-        const tt = toneT(Math.log10(flux * g * g * g * g), f.tone)
-        if (tt > 0.3) {
-          color = rampPick(tt, f.tone.cap, BAYER4[(y & 3) * 4 + (x & 3)])
-          e = tt > EMIT_FROM ? EMIT_GAIN * (tt - EMIT_FROM) : RING_QUIET_EMIT
-          drawn = true
-        }
-      }
-      if (!drawn) {
+      if (f.tone.share > BAYER4[((y + 1) & 3) * 4 + ((x + 2) & 3)]) {
+        const g = redshift(RING_R, (omega * (dx * f.cos + dy * f.sin)) / f.scale, f.sense)
+        const v = (flux + 4 * Math.log10(g) + f.tone.shift) / SPAN
+        litAt(fb, o, band(FIRE, Math.max(0.5, v + 0.12), x, y), RING_LIGHT)
         continue
       }
-      fb.pixels[o] = color
-      setEmit(fb, o, color, e)
+      const w = 0.5 + 0.5 * Math.cos(Math.atan2(dy, dx) - swell)
+      const color = whole > BAYER4[(y & 3) * 4 + (x & 3)] ? band(QUIET_RING, 0.25 + 0.6 * w, x, y) : w > 0.55 ? C.starPale : C.starYellow
+      litAt(fb, o, color, QUIET_RING_LIGHT)
     }
   }
 }

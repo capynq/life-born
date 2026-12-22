@@ -1,22 +1,23 @@
-import { CloseHole } from './closeHole'
+import { CloseHole, SKY_BAND, type HoleLook } from './closeHole'
 import { holeLadder, rungIndexFor } from './closeHoleLadder'
+import { ORBITS } from './closeHoleOrbit'
 import { discTone } from './closeHoleShade'
 import type { Framebuffer } from './framebuffer'
 import { DETAIL_CAP, detailRanks, tierOf, type DetailCandidate } from './lod'
 import type { CloseScene } from './closeScene'
 import { HOLE_SHADOW_MAX_PX } from './holeSize'
-
-const HOLE_REACH = 12
+import type { HoleShown } from './remnantBook'
+import { holeReach } from './remnantLook'
+import { pumpRemnantTables } from './remnantTables'
+import { motionTime } from './stars'
 
 interface MapHole extends DetailCandidate {
   x: number
   y: number
-  lambda: number
-  jet: number
-  axis: number
+  shown: Readonly<HoleShown>
 }
 
-/* The holes of one map frame, drawn by the same renderer as the close-up and the card portrait. A hole is drawn at its true radius (holeSize): shadow and photon ring tinted by its feeding. The ones that are feeding or jetting and big enough for the lens look compete for the detail cap (with the close-up's own actors); those the cap turns away keep the small look, the same core without the disc and jets. */
+/* The holes of one map frame, drawn by the same renderer as the close-up and the card portrait. A hole is drawn at its true radius (holeSize): shadow and photon ring, and what its feeding and its last events give it (remnantBook). The ones that are feeding, jetting or tearing a star and big enough for the lens look compete for the detail cap (with the close-up's own actors); those the cap turns away keep the small look, the same core without the disc and jets. A quiet one costs next to nothing and is always whole. */
 export class MapHoles {
   readonly rig = new CloseHole()
   private readonly list: MapHole[] = []
@@ -32,22 +33,20 @@ export class MapHoles {
     this.count = 0
   }
 
-  add(fb: Framebuffer, x: number, y: number, r: number, lambda: number, jet: boolean, axis: number): void {
-    const reach = r * HOLE_REACH + 2
+  add(fb: Framebuffer, x: number, y: number, r: number, shown: Readonly<HoleShown>): void {
+    const reach = r * holeReach(shown.jet, shown.torn) + 2
     if (x < -reach || y < -reach || x > fb.width + reach || y > fb.height + reach) {
       return
     }
     let h = this.list[this.count]
     if (h === undefined) {
-      h = { x: 0, y: 0, r: 0, dist: 0, subject: false, lambda: 0, jet: 0, axis: 0 }
+      h = { x, y, r, dist: 0, subject: false, shown }
       this.list.push(h)
     }
     h.x = x
     h.y = y
     h.r = r
-    h.lambda = lambda
-    h.jet = jet ? 1 : 0
-    h.axis = axis
+    h.shown = shown
     this.count++
   }
 
@@ -65,7 +64,7 @@ export class MapHoles {
     return Math.max(0, DETAIL_CAP - used)
   }
 
-  flush(fb: Framebuffer, time: number, cap: number): void {
+  flush(fb: Framebuffer, realTime: number, cap: number): void {
     if (this.count === 0) {
       return
     }
@@ -77,20 +76,27 @@ export class MapHoles {
     for (let k = 0; k < this.count; k++) {
       const h = this.list[k]
       h.dist = Math.hypot(h.x - cx, h.y - cy)
-      if (tierOf('hole', h.r) === 'detail' && (h.jet > 0 || discTone(h.lambda).on)) {
+      if (tierOf('hole', h.r) === 'detail' && (h.shown.jet > 0 || h.shown.torn > 0 || discTone(h.shown.lambda).on)) {
         eligible.push(h)
       }
     }
     const chosen = detailRanks(eligible, Math.min(fb.width, fb.height), cap)
+    const time = motionTime(realTime)
     for (let k = 0; k < this.count; k++) {
       const h = this.list[k]
-      this.rig.draw(fb, null, { cx: h.x, cy: h.y, shadowPx: h.r, lambda: h.lambda, time, axis: h.axis, jet: h.jet, lens: chosen.has(h) })
+      const look: HoleLook = { cx: h.x, cy: h.y, shadowPx: h.r, time, ...h.shown, wind: 0, lens: chosen.has(h) }
+      if (h.r > SKY_BAND[0]) {
+        this.rig.sky(fb, look)
+      }
+      this.rig.draw(fb, null, look)
     }
   }
 
   pump(): void {
-    if (holeLadder.pending) {
+    if (holeLadder.pending && ORBITS.ready) {
       holeLadder.pump()
+    } else {
+      pumpRemnantTables()
     }
   }
 }

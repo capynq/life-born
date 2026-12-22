@@ -11,6 +11,7 @@ import { massLabel } from './describePlanet'
 import { centralHoleSuns, massSunsText, pairSuns, sunsText, sunsWords } from './massScale'
 import { planetLetter, isGiant, kindName, stageOf, QUIET_NEUTRON_FLAG } from './describeKind'
 import type { CardNaming, CardLines } from './describeKind'
+import { HOLE_NOTES, NEUTRON_NOTES } from './remnantWords.constants'
 
 const PAIR_STAGE_NOTE: Partial<Record<PairStageLabel, string>> = {
   commonEnvelope: 'common envelope',
@@ -94,9 +95,9 @@ function noteOf(kind: number, flags: number): string | undefined {
     case Kind.WhiteDwarf:
       return 'The core a dead star leaves behind'
     case Kind.NeutronStar:
-      return (flags & QUIET_NEUTRON_FLAG) !== 0 ? 'A dead star, spinning too slowly to beam' : 'A spinning dead star sweeping a beam'
+      return (flags & QUIET_NEUTRON_FLAG) !== 0 ? 'A dead star, spinning too slowly to beam' : NEUTRON_NOTES.pulsar
     case Kind.BlackHole:
-      return 'Gravity so strong that light cannot leave'
+      return HOLE_NOTES.quiet
   }
   return undefined
 }

@@ -43,9 +43,15 @@ describe('the dying star a tour stop can visit', () => {
       { id: 3, kind: Kind.BlackHole, hole: 1, age: 1 },
     ]
     expect(pickStarStop(frameOf(rows), homes, never, 0)).toBeNull()
-    expect(pickStarStop(frameOf([...rows, { id: 4, kind: Kind.NeutronStar, age: 5 }]), homes, never, 0)?.kind).toBe('pulsar')
+    const pulsar = pickStarStop(frameOf([...rows, { id: 4, kind: Kind.NeutronStar, age: 5 }]), homes, never, 0)
+    expect(pulsar).toMatchObject({ kind: 'pulsar', caption: 'Evune · a pulsar' })
     expect(pickStarStop(frameOf([{ id: 5, kind: Kind.WhiteDwarf, age: 5 }]), homes, never, 0)?.kind).toBe('whiteDwarf')
     expect(pickStarStop(frameOf([{ id: 6, kind: Kind.BlackHole, hole: 3, age: 5 }]), homes, never, 0)?.kind).toBe('blackHole')
+  })
+
+  test('a neutron star stop is named by what its spin columns show', () => {
+    const born = { ...frameOf([{ id: 4, kind: Kind.NeutronStar, age: 1 }]), mass: [4.2], rot: [(-2 * Math.PI) / 0.11], rotAge: [0] }
+    expect(pickStarStop(born, homes, never, 0)).toMatchObject({ kind: 'pulsar', caption: 'Evune · a newborn neutron star' })
   })
 
   test('a giant is preferred to a remnant, a star seen lately is skipped and the turn rotates the rest', () => {

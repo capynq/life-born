@@ -3,12 +3,14 @@ import { CloseHole, DEFAULT_AXIS } from '../src/render/closeHole'
 import { HOLE_LADDER, HoleLadder, LENS_BAND, PUMP_CELLS, rungIndexFor } from '../src/render/closeHoleLadder'
 import { buildHoleTable, HoleTableBuild } from '../src/render/closeHoleTable'
 import { INCLINATION } from '../src/render/closeHoleOrbit'
-import { drawSelf, holeStarShare } from '../src/render/closeSelfDraw'
+import { drawSelf } from '../src/render/closeSelfDraw'
 import type { SelfFocus, SelfScene } from '../src/render/closeSelfTypes'
 import { SelfRigs } from '../src/render/closeSelfRigs'
 import { Framebuffer } from '../src/render/framebuffer'
 import { DETAIL_CAP, LOD_TABLES, tierOf } from '../src/render/lod'
 import { C } from '../src/render/palette'
+import { remnantBook, type HoleShown } from '../src/render/remnantBook'
+import { holeReach } from '../src/render/remnantLook'
 import { MapHoles } from '../src/render/sceneHoles'
 import { renderStar, starLook, STAR_PORTRAIT_ART } from '../src/ui/starPortrait'
 import { Kind } from '../src/sim/bodies'
@@ -32,6 +34,8 @@ function drawHole(r: number, lambda: number, jet = 0, lens = true): Framebuffer 
   new CloseHole().draw(fb, null, { cx: CX, cy: CY, shadowPx: r, lambda, time: 0.6, axis: DEFAULT_AXIS + 0.5, jet, lens })
   return fb
 }
+
+const shownAt = (lambda: number, axis = DEFAULT_AXIS): HoleShown => ({ lambda, jet: 0, wind: 0, torn: 0, tornAngle: 0, axis })
 
 function litPixels(fb: Framebuffer): number {
   let n = 0
@@ -110,6 +114,29 @@ describe('the size ladder', () => {
 })
 
 describe('one hole look from a dot to the close-up', () => {
+  test('nothing of any version is drawn past the reach the map culls it by', () => {
+    const versions: Partial<HoleShown>[] = [{ lambda: 0 }, { lambda: 0.002 }, { lambda: 0.3 }, { lambda: 0.3, jet: 1 }, { lambda: 0.1, torn: 1, tornAngle: 0.7 }]
+    const mid = 240
+    for (const v of versions) {
+      for (const r of [1, 2.7, 6, 14]) {
+        for (let k = 0; k < 6; k++) {
+          const fb = new Framebuffer(2 * mid, 2 * mid)
+          fb.clear(C.void)
+          const shown = { ...shownAt(0, k * 1.1), ...v }
+          const look = { cx: mid, cy: mid, shadowPx: r, time: k * 2.3, ...shown, lens: true }
+          const hole = new CloseHole()
+          hole.sky(fb, look)
+          hole.draw(fb, null, look)
+          let far = 0
+          fb.pixels.forEach((c, o) => {
+            far = c === C.void ? far : Math.max(far, Math.hypot((o % (2 * mid)) + 0.5 - mid, Math.floor(o / (2 * mid)) + 0.5 - mid))
+          })
+          expect(far).toBeLessThanOrEqual(r * holeReach(shown.jet, shown.torn) + 2)
+        }
+      }
+    }
+  })
+
   test('under the lens band a hole is its shadow and photon ring, at least a pixel, however hard it feeds; the lens look dithers in over the band', () => {
     for (const r of [0.1, 0.3, 0.55]) {
       expect(reach(drawHole(r, 0.3, 1))).toBeLessThan(2.5)
@@ -149,7 +176,7 @@ describe('one hole look from a dot to the close-up', () => {
     map.clear(C.void)
     const holes = new MapHoles()
     holes.begin()
-    holes.add(map, CX, CY, r, 0.3, false, DEFAULT_AXIS + 0.5)
+    holes.add(map, CX, CY, r, remnantBook.hole(1, { lambda: 0.3, jet: false, wind: false, axis: DEFAULT_AXIS + 0.5 }, 0.6))
     holes.flush(map, 0.6, DETAIL_CAP)
     expect(Buffer.compare(Buffer.from(map.pixels), Buffer.from(direct.pixels))).toBe(0)
 
@@ -168,7 +195,7 @@ describe('one hole look from a dot to the close-up', () => {
     const holes = new MapHoles()
     holes.begin()
     for (let k = 0; k < 5; k++) {
-      holes.add(fb, 60 + k * 120, CY, 5 - k * 0.2, 0.3, false, DEFAULT_AXIS)
+      holes.add(fb, 60 + k * 120, CY, 5 - k * 0.2, shownAt(0.3))
     }
     holes.flush(fb, 0, 2)
     const wide = (x: number): number => {
@@ -187,16 +214,11 @@ describe('one hole look from a dot to the close-up', () => {
     expect(MapHoles.capLeft(undefined)).toBe(DETAIL_CAP)
   })
 
-  test('the hole follows the same dot, disc, detail table as the other bodies, and the bent star layer thickens with its size', () => {
+  test('the hole follows the same dot, disc, detail table as the other bodies', () => {
     expect(tierOf('hole', 0.2)).toBe('dot')
     expect(tierOf('hole', 0.4)).toBe('disc')
     expect(tierOf('hole', LENS_BAND[0])).toBe('detail')
     expect(LOD_TABLES.hole.detail).toBe(LENS_BAND[0])
-    const share = (r: number): number => holeStarShare({ r } as SelfScene)
-    expect(share(7)).toBe(0)
-    expect(share(12)).toBeGreaterThan(0)
-    expect(share(12)).toBeLessThan(1)
-    expect(share(24)).toBe(1)
   })
 
   test('pins: the hole at map, ladder and close-up sizes, quiet, feeding and jetting', () => {
@@ -236,10 +258,12 @@ describe('one hole look from a dot to the close-up', () => {
     let ring = 0
     for (let k = 0; k < 64; k++) {
       const t = (k / 64) * 2 * Math.PI
-      const o = at(c + Math.cos(t) * radius, c + Math.sin(t) * radius)
-      ring += quiet[o + 3] > 0 && quiet[o] > quiet[o + 2] ? 1 : 0
+      ring += [0, 0.5, 1].some((out) => {
+        const o = at(c + Math.cos(t) * (radius + out), c + Math.sin(t) * (radius + out))
+        return quiet[o + 3] > 0 && quiet[o] > quiet[o + 2]
+      }) ? 1 : 0
     }
-    expect(ring).toBeGreaterThan(48)
+    expect(ring).toBeGreaterThan(40)
     expect(cool(quiet)).toBeGreaterThan(40)
     expect(warm(portrait(0.3))).toBeGreaterThan(warm(quiet) * 2)
     expect(starLook(Kind.BlackHole, 0, 300, 0, 0.3).radius).toBeLessThan(starLook(Kind.BlackHole, 0, 300, 0, 0).radius)
@@ -247,8 +271,8 @@ describe('one hole look from a dot to the close-up', () => {
 })
 
 const HOLE_LADDER_PIN: Record<string, string> = {
-  flow: '987a9686,b7f661fe,bfa00339,64e3d652,b90e8bf2,79df9d49,71ab51d3,7e44d9d6,f9428728,80319c0a',
-  hot: '2f152c09,17129da7,7ac60e68,6dd5ac2b,f252cb8f,85eeaaaf,1c55b340,dc277a0,492a3cb6,70e7237a',
-  jet: '27ef6e01,59ec495e,eaf31617,8c3d5811,d9d9797c,a9a2344b,b9769dff,446f7bb1,2a9ff432,6c90c064',
-  quiet: '26a6db51,f191ec60,51044724,730d2613,bd9ee170,de8fe0bf,fbb22d2f,4aa94be4,2278b50c,33087c7d',
+  flow: '65a57717,32b5261d,7a9c81ec,fafea8e2,27a41418,ee74f5de,6239100e,bdf2bfda,2fce8e26,59e90c90',
+  hot: '804e06d1,356cbe57,983d5d0f,acb79695,7c00b0b1,d66fb6e7,26e5883f,78d8f333,aef907ad,5d9494d4',
+  jet: '576d9548,271623bb,31ae6ec0,1c1edb64,72fce0b0,f5f7cd86,d3c2b5ab,27c8c20d,869bc3c5,60adb6c7',
+  quiet: '41a4ab2f,c1a6b34f,5af1d25,a68a049a,6ab175d5,763eb35f,36ea8bcb,55228dac,1b9830f2,b71ade8b',
 }

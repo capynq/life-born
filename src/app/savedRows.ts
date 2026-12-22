@@ -2,6 +2,7 @@ import type { NameRecord } from '../names/bookTypes'
 import { displayName } from '../names/bookHelpers'
 import type { FrameData } from '../worker/protocol'
 import { kindName } from '../ui/describeKind'
+import { remnantWords } from '../ui/remnantWords'
 import { planetClassLabel } from '../ui/describePlanet'
 import { indexOfId } from '../ui/selection'
 import type { StarLook } from '../ui/starPortrait'
@@ -43,8 +44,11 @@ function starArt(seed: number, frame: FrameData, at: number): RowArt {
   return { kind: 'star', look: portraitLookOf(seed, frame, at) }
 }
 
-function starState(frame: FrameData, at: number): string {
-  return kindName(frame.kind[at], frame.flags[at]).toLowerCase()
+/* The kind word of a remnant is read off the picture the row already draws. */
+function starState(frame: FrameData, at: number, art: RowArt): string {
+  const look = art.kind === 'star' ? art.look : undefined
+  const remnant = look === undefined ? undefined : remnantWords.nameOf(frame.id[at], { hole: look.hole, neutron: look.neutron?.shown })
+  return (remnant ?? kindName(frame.kind[at], frame.flags[at])).toLowerCase()
 }
 
 const GONE_STATE: Partial<Record<SlotState, string>> = { forming: 'still forming', never: 'never formed', rogue: 'rogue planet', engulfed: LOSS_PHRASE.engulfed, stripped: LOSS_PHRASE.lost }
@@ -102,11 +106,13 @@ function refRow(d: SavedRowsDeps, frame: FrameData | null, ref: SavedRef): Saved
     d.book.remove(ref)
   }
   if (ref.kind === 'star') {
-    const name = d.bodyTitle(ref.id)
     if (frame === null || at < 0) {
+      const name = d.bodyTitle(ref.id)
       return { key, name, state: endedState(name, d.endingOf?.(ref.id)), art: { kind: 'star', look: PLACEHOLDER }, open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
     }
-    return { key, name, state: starState(frame, at), art: starArt(d.seed, frame, at), open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
+    /* The picture first: drawing it is what tells the title which remnant this is. */
+    const art = starArt(d.seed, frame, at)
+    return { key, name: d.bodyTitle(ref.id), state: starState(frame, at, art), art, open: () => d.focus({ kind: 'star', id: ref.id }), unsave: remove }
   }
   if (frame === null) {
     return null
@@ -147,8 +153,8 @@ function adoptedRow(d: SavedRowsDeps, frame: FrameData | null, rec: NameRecord):
   const body = rec.body
   const at = frame === null || body === null ? -1 : indexOfId(frame.id, frame.count, body)
   const ended = rec.ended !== undefined
-  const state = ended ? endingLine(rec, clockOf(frame)) : frame !== null && at >= 0 ? starState(frame, at) : OUT_OF_VIEW
   const art: RowArt = frame !== null && at >= 0 ? starArt(d.seed, frame, at) : { kind: 'star', look: PLACEHOLDER }
+  const state = ended ? endingLine(rec, clockOf(frame)) : frame !== null && at >= 0 ? starState(frame, at, art) : OUT_OF_VIEW
   const open = (): void => {
     if (ended) {
       d.showPlaceOf(rec.key)

@@ -1,12 +1,11 @@
 import { discFlux } from '../../src/render/closeHoleOrbit'
 import { LENS_DISTANCE } from '../../src/render/closeHoleLens'
-import { JET, JET_COLOR_GAIN, JET_GAIN, JET_PRESENCE, JET_RAMP, jetBeaming } from '../../src/render/closeHoleJet'
-import { discTone, HOT_RAMP, TONE, toneT } from '../../src/render/closeHoleShade'
 import { C, PALETTE_RGB } from '../../src/render/palette'
+import { HOT_RAMP, JET, JET_COLOR_GAIN, JET_GAIN, JET_PRESENCE, JET_RAMP, jetBeaming, refTone, TONE, toneT } from './refTone'
 import { refRedshift } from './trace'
 import { F_CAPTURED, F_DEFLECTION, F_JET_BACK, F_JET_FRONT, F_LZ, F_ORDER, F_R, rayIndex, type RayGrid } from './rays'
 
-/* Reference picture from traced rays, in continuous colour: the same tone curve and palette stops as the game, but no
+/* Reference picture from traced rays, in continuous colour: its own tone curve (refTone), no
    dither, no table, no point-source shortcut. Background stars are one-pixel squares on the source plane, sampled
    through each ray's own deflection, so arcs and the Einstein ring come out of the trace. */
 
@@ -62,7 +61,7 @@ function background(free: RayGrid, x: number, y: number, p: number, q: number, s
 export function shadeReference(grid: RayGrid, free: RayGrid, c: ShotCase, stars: Map<number, number>, scaleUp: number): Uint8Array {
   const { spec, data } = grid
   const sub = spec.sub
-  const tone = discTone(c.lambda)
+  const tone = refTone(c.lambda)
   const sense = c.lambda < 0 ? -1 : 1
   const beam = jetBeaming((80 * Math.PI) / 180)
   const voidRgb = rgbOf(C.void)

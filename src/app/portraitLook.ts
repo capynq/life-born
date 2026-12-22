@@ -4,15 +4,19 @@ import { holdsSwarm, swarmTone } from '../render/swarmSize'
 import { pairRoles } from '../render/selfKind'
 import { Kind } from '../sim/bodies'
 import { pairAt } from '../systems/pairDisplay'
-import { starLook, type StarLook } from '../ui/starPortrait'
+import { holeLook, neutronLook, starLook, type StarLook } from '../ui/starPortrait'
+import { neutronAxis, neutronPhase } from '../render/neutronStar'
+import { remnantBook } from '../render/remnantBook'
+import { holeFactsOf, neutronFactsOf } from '../render/remnantFacts'
+import { holeAxis } from '../systems/holeAxis'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer } from './civLayer'
 import { PAIR_DWARF_COOLING_AGE } from './selfFocus'
 import { hueOrFixed } from './swarmScene'
 
 /* The card portrait of a body, drawn as its close-up draws it (a swarmed star inside its plates, plain until their tables are built, so a card never waits on them): a pair shows its primary component (a white dwarf where the stage says it died, else the star at its own mass, not the pair's total) with its companion beside it at the companion's own mass (LB-127), touching inside a shared envelope; a remnant its cooling age, a rogue planet its cold globe. */
-export function portraitLookOf(seed: number, frame: FrameData, index: number, civs?: Pick<CivLayer, 'swarms' | 'hues'>): StarLook {
-  const look = bodyLookOf(seed, frame, index)
+export function portraitLookOf(seed: number, frame: FrameData, index: number, civs?: Pick<CivLayer, 'swarms' | 'hues'>, realTime = performance.now() / 1000): StarLook {
+  const look = bodyLookOf(seed, frame, index, realTime)
   const id = frame.id[index]
   const mark = civs?.swarms.of(id)
   if (civs === undefined || mark === undefined || !holdsSwarm(frame.kind[index]) || !PLATE_TABLES.ready) {
@@ -24,12 +28,19 @@ export function portraitLookOf(seed: number, frame: FrameData, index: number, ci
   return { ...look, swarm: plateLookOf({ swarmHue: new Map([[mark.civ, hue]]), swarmSpin: 0 }, id, mark, tone) }
 }
 
-function bodyLookOf(seed: number, frame: FrameData, index: number): StarLook {
+function bodyLookOf(seed: number, frame: FrameData, index: number, realTime: number): StarLook {
   const kind = frame.kind[index]
+  const id = frame.id[index]
+  if (kind === Kind.BlackHole) {
+    return holeLook(remnantBook.hole(id, holeFactsOf(frame, index, holeAxis(seed, id, frame.epochTime)), realTime))
+  }
+  if (kind === Kind.NeutronStar) {
+    return neutronLook({ axis: neutronAxis(id), shown: remnantBook.neutron(id, neutronFactsOf(frame, index), realTime, neutronPhase(id)) })
+  }
   const flags = frame.flags[index]
   const pair = kind === Kind.Star ? pairAt(seed, frame, index, frame.id[index]) : null
   if (pair === null) {
-    return starLook(kind, flags, frame.mass[index], frame.age[index], frame.feed[index])
+    return starLook(kind, flags, frame.mass[index], frame.age[index])
   }
   const companion = { look: starLook(Kind.Star, 0, pair.mB, frame.age[index]), close: pair.stage === 'commonEnvelope', inside: pair.regime === 'close' }
   if (pairRoles(pair.stage).a === 'whiteDwarf') {

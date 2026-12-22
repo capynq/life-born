@@ -6,7 +6,7 @@ import { holeAxis } from '../src/systems/holeAxis'
 import { jetAxis } from '../src/features/blackHoleJets/jet'
 import { feedingText, neutronSpinText, periodText, selfCardLine } from '../src/ui/selfCardLines'
 import { displayPeriodS, spotCoverOf, starSurfaceLook } from '../src/render/closeStarLook'
-import { beamStrength } from '../src/app/selfFocus'
+import { beamStrength } from '../src/render/remnantFacts'
 import { selfTarget } from '../src/render/closeSelfSize'
 import { holeShadowPx } from '../src/render/holeSize'
 

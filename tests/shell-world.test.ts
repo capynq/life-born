@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
 import { CloudLayer } from '../src/render/cloudLayer'
+import { BARE_SCENE } from '../src/render/deathStore'
 import { Effects, MEMORY_S } from '../src/render/effects'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
@@ -20,7 +21,7 @@ import {
   type ShellStyle,
 } from '../src/render/shells'
 
-const STYLE: ShellStyle = { rim: [C.cyan, C.ice, C.white], interior: C.starWhiteBlue, filament: C.starRed, emit: 0.5 }
+const STYLE: ShellStyle = { rim: [C.cyan, C.ice, C.white], emit: 0.5 }
 const SIZE = 201
 const CENTRE = 100
 
@@ -92,21 +93,20 @@ describe('on-screen size follows zoom', () => {
     expect(large / small).toBeLessThan(2.3)
   })
 
-  test('a remnant at zoom z has art radius sedovRadius * z, so zooming in grows the ring', () => {
+  test('a nova shell at zoom z has art radius novaRadius * z, so zooming in grows the ring', () => {
     const cam = new Camera()
     cam.setView(SIZE, SIZE)
-    const fxSmall = new Effects()
-    const fxLarge = new Effects()
-    cam.zoom = 1
-    fxSmall.add({ kind: 'shell', x: 0, y: 0, born: 0, duration: 1, maxWorld: REMNANT_MAX_WORLD })
-    const a = new Framebuffer(SIZE, SIZE)
-    fxSmall.draw(a, cam, 0.9)
-    cam.zoom = 4
-    fxLarge.add({ kind: 'shell', x: 0, y: 0, born: 0, duration: 1, maxWorld: REMNANT_MAX_WORLD })
-    const b = new Framebuffer(SIZE, SIZE)
-    fxLarge.draw(b, cam, 0.9)
-    expect(extent(a)).toBeGreaterThan(0)
-    expect(extent(b) / extent(a)).toBeGreaterThan(3)
+    const at = (zoom: number): Framebuffer => {
+      cam.zoom = zoom
+      const fx = new Effects()
+      fx.add({ kind: 'nova', x: 0, y: 0, born: 0, duration: 1, shellWorld: 10 })
+      const fb = new Framebuffer(SIZE, SIZE)
+      fx.draw(fb, cam, 0.5)
+      return fb
+    }
+    const small = extent(at(1))
+    expect(small).toBeGreaterThan(0)
+    expect(extent(at(4)) / small).toBeGreaterThan(3)
   })
 })
 
@@ -151,25 +151,20 @@ describe('filaments', () => {
     expect(filamentArcs(4, 60).length / 4).toBeGreaterThan(filamentArcs(4, 12).length / 4)
     expect(filamentArcs(4, 500).length / 4).toBeLessThanOrEqual(5)
   })
-
-  test('a small shell draws no filament pixels', () => {
-    const fb = new Framebuffer(SIZE, SIZE)
-    drawShellAt(fb, CENTRE, CENTRE, 5, 1, 0.5, STYLE, 8)
-    expect(Array.from(fb.pixels).includes(STYLE.filament)).toBe(false)
-  })
 })
 
 describe('clouds', () => {
-  test('a remnant memory deposits a haze in the cloud layer, and draws nothing without one', () => {
+  test('a remnant deposits a haze in the cloud layer', () => {
     const cam = new Camera()
     cam.setView(96, 96)
     cam.zoom = 6
     const fx = new Effects()
-    fx.add({ kind: 'remnant', x: 0, y: 0, born: 0, duration: MEMORY_S, seed: 5 })
+    fx.add({ kind: 'death', x: 0, y: 0, born: 0, duration: MEMORY_S, shape: 'neutron', seed: 5, mass: 16, bodyId: -1, fast: false })
+    fx.update(3)
     const clouds = new CloudLayer()
     clouds.ensure(96, 96)
     clouds.clear()
-    fx.draw(new Framebuffer(96, 96), cam, 3, 1, clouds)
+    fx.drawUnder(new Framebuffer(96, 96), cam, 3, { ...BARE_SCENE, clouds })
     clouds.finish()
     expect(clouds.hasEmission).toBe(true)
   })

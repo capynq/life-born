@@ -6,13 +6,12 @@ import { hostForming, hostSystemId, starSystemSeed } from '../systems'
 import { hasEnvelope } from '../systems/formation'
 import { holeAxis } from '../systems/holeAxis'
 import { pairAt, pairPhase, type PairDisplay } from '../systems/pairDisplay'
-import { nsDeathPeriod, rotationNow } from '../systems/spin'
+import { rotationNow } from '../systems/spin'
+import { beamStrength, holeFactsOf } from '../render/remnantFacts'
 import type { SystemSpec } from '../systems/types'
 import { nearImage } from '../render/period'
 import type { FrameData } from '../worker/protocol'
 
-const HOLE_AT_CAP = 2
-const BEAM_SPAN_DEX = 0.7
 export const PAIR_DWARF_COOLING_AGE = 100
 
 export interface SelfSource {
@@ -55,12 +54,6 @@ export function discPhaseOf(spec: SystemSpec, forming: number): DiscPhase | null
   return rocky ? 'belt' : null
 }
 
-/* How strongly a pulsar beams: full until its period nears the death line, then thinning to nothing at it. */
-export function beamStrength(mass: number, periodS: number): number {
-  const death = nsDeathPeriod(mass)
-  return periodS < death ? Math.min(1, Math.log10(death / periodS) / BEAM_SPAN_DEX) : 0
-}
-
 function companionOf(pair: PairDisplay | null, time: number): SelfFocus['companion'] {
   return pair === null ? null : { mass: pair.mB, dwarf: pairRoles(pair.stage).b === 'whiteDwarf', angle: pairPhase(pair, time) }
 }
@@ -86,7 +79,7 @@ export function selfFocusOf(source: SelfSource, frame: FrameData, index: number,
     ? rotationNow(Kind.WhiteDwarf, mass, age, 0, 0, 0)
     : rotationNow(frame.kind[index], mass, age, frame.life[index], frame.rot[index], frame.rotAge[index])
   const forming = kind === 'star' ? hostForming(frame, index) : 0
-  const feed = frame.feed[index]
+  const hole = holeFactsOf(frame, index, kind === 'hole' ? holeAxis(source.seed, id, frame.epochTime) : 0)
   return {
     kind: dwarfPrimary ? 'whiteDwarf' : kind,
     id,
@@ -98,10 +91,8 @@ export function selfFocusOf(source: SelfSource, frame: FrameData, index: number,
     periodS: spin.periodS,
     pulsar: spin.pulsar,
     beam: spin.pulsar ? beamStrength(mass, spin.periodS) : 0,
-    lambda: feed,
-    jet: frame.holeJet[index] === 1,
-    wind: frame.holeState[index] === HOLE_AT_CAP && Math.abs(feed) >= 0.01,
-    axis: kind === 'hole' ? holeAxis(source.seed, id, frame.epochTime) : 0,
+    progenitor: frame.progenitor[index],
+    ...hole,
     disc: forming === 0 ? null : discPhaseOf(source.specOf(frame, index), forming),
     companion: companionOf(pair, systemTime),
     rogue: kind === 'rogue' ? rogueOf(source, frame, index) : null,

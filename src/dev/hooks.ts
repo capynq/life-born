@@ -23,6 +23,7 @@ import type { PlanetSpec, SystemSpec } from '../systems/types'
 import { galaxyRow, fieldShare, frameReadout, hudLinesOf, type CameraReadout, type FrameReadout, type GalaxyRow, type HoleFacts } from '../ui/devReadouts'
 import { indexOfId } from '../ui/selection'
 import { impactNote } from '../ui/impactNotes'
+import { remnantBook } from '../render/remnantBook'
 import { requireElement } from '../ui/dom'
 import type { FrameData } from '../worker/protocol'
 import type { DevPorts } from '../app/ports'
@@ -354,7 +355,7 @@ export function installDevHooks(ports: DevPorts, extras: DevExtras): void {
     pickAt: (x: number, y: number) => extras.pickAt(x / ART_SCALE, y / ART_SCALE),
     selfClose: () => {
       const self = extras.shownClose()?.self
-      return self === undefined ? null : { kind: self.focus.kind, r: self.r, cx: self.cx, cy: self.cy, phase: self.rigs.phase, jet: self.rigs.jet, wind: self.rigs.wind, holeBuilds: self.rigs.hole.stats.builds, starBuilds: self.rigs.star.builds }
+      return self === undefined ? null : { kind: self.focus.kind, r: self.r, cx: self.cx, cy: self.cy, phase: self.rigs.phase, jet: remnantBook.shownHole(self.focus.id)?.jet ?? 0, wind: remnantBook.shownHole(self.focus.id)?.wind ?? 0, holeBuilds: self.rigs.hole.stats.builds, starBuilds: self.rigs.star.builds }
     },
     selectionState: () => ({
       star: ports.selection.starId(),

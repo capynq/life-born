@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { galaxyCardLines } from '../src/ui/describe'
 import { BINARY_KIND } from '../src/ui/describeStar'
-import { feedWordOf } from '../src/ui/selfCardLines'
+import { holeKindOf } from '../src/ui/remnantWords'
+import { HOLE_WORDS } from '../src/ui/remnantWords.constants'
 import { DEFAULT_ROWS, MORE_ROWS, shownRows } from '../src/ui/cardRows'
 
 describe('the card split into story and More', () => {
@@ -39,11 +40,13 @@ describe('the short default lines', () => {
     expect(BINARY_KIND).toBe('Binary · two stars')
   })
 
-  test('a black hole shows its feeding as one word, with no percentage', () => {
-    expect(feedWordOf(0, false)).toBe('Quiet')
-    expect(feedWordOf(0.05, false)).toBe('Feeding')
-    expect(feedWordOf(0.05, true)).toBe('Jets')
-    expect(feedWordOf(0.00001, true)).toBe('Quiet')
+  test('a black hole shows what it is doing in a few plain words, with no percentage', () => {
+    const said = (lambda: number, jet = 0, torn = 0): string => HOLE_WORDS[holeKindOf({ lambda, jet, torn })]
+    expect(said(0)).toBe('Quiet')
+    expect(said(0.001)).toBe('Sipping gas')
+    expect(said(-0.05)).toBe('Feeding')
+    expect(said(0.05, 1)).toBe('Firing jets')
+    expect(said(0.1, 1, 1)).toBe('Tearing a star apart')
   })
 
   test('a galaxy names its star count in words, and keeps the full members line', () => {

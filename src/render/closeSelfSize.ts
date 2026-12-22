@@ -1,5 +1,5 @@
 import { DEEP_MAX_PX, type CloseTarget } from './closeup'
-import { NS_RADIUS_PX, WD_BASE_PX, WD_RADIUS_PX } from './closeRemnant'
+import { WD_BASE_PX, WD_RADIUS_PX } from './closeRemnant'
 import { holeShadowBasePx } from './holeSize'
 import type { PairDisplay } from '../systems/pairDisplay'
 import type { SelfFocus } from './closeSelfTypes'
@@ -11,6 +11,8 @@ export const GIANT_BASE_PX = 10
 export const PROTOSTAR_RING = 5
 export const ROGUE_BASE_PX = 1
 export const NEUTRON_BASE_PX = 1
+/* A neutron star close up, its light reaching half the view and more (owner, 2026-12-22: larger than before). */
+export const NS_RADIUS_PX = 14
 export const REMNANT_DEEP = 2
 
 function swarmedTarget(dwarf: boolean, giant: boolean, pair: PairDisplay | null): CloseTarget {

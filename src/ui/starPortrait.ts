@@ -2,8 +2,9 @@ import { Flag, Kind } from '../sim/bodies'
 import { GIANT_TEMP_K, limbDarkeningOf } from '../render/closeStarLook'
 import { rampFor } from '../render/closeStar'
 import { whiteDwarfTempK } from '../render/closeRemnant'
-import { discTone } from '../render/closeHoleShade'
-import { holeFeedBucket, renderHolePortrait } from '../render/holePortrait'
+import { holePictureKey, holePortraitRadius, renderHolePortrait, type HolePicture } from '../render/holePortrait'
+import { neutronPictureKey, neutronPortraitRadius, renderNeutronPortrait, type NeutronPicture } from '../render/neutronPortrait'
+import { motionTime } from '../render/stars'
 import { C } from '../render/palette'
 import { colourSuns } from '../systems/star'
 import { starTempK } from '../systems/spin'
@@ -35,7 +36,9 @@ export interface StarLook {
   kind: StarPortraitKind
   tempK: number
   radius: number
-  lambda?: number
+  /* A black hole's or a neutron star's own picture, as the map and the close-up draw it. */
+  hole?: HolePicture
+  neutron?: NeutronPicture
   /* A binary's companion (LB-127), drawn beside this star in the same frame at its own size and colour; `close` for a pair in one shared envelope, drawn touching; `inside` for a pair close enough to share one swarm. */
   pair?: { look: StarLook; close: boolean; inside?: boolean }
   /* The plates of its swarm, which the star is drawn inside (swarmPortrait.ts). */
@@ -49,10 +52,11 @@ const PAIR_GAP = 3
 const PAIR_MARGIN = 3
 const PAIR_TILT = 0.3
 
-const HOLE_PORTRAIT_QUIET_RADIUS = 9
-const HOLE_PORTRAIT_FEEDING_RADIUS = 5
+const REMNANT_FPS = 12
+const REMNANT_START_S = 1.1
+const YOUNG_PULSAR: NeutronPicture = { axis: -1.9, shown: { hot: 1, nebula: 0, beam: 1, loops: 1, fan: 0, ring: 0, wings: 0, cool: 2, phase: 2.2 } }
 
-/* The look of a body's card portrait (a hole's is drawn by the hole renderer, smaller while its disc is lit so the disc fits the frame), from the same temperature and colour ramp its close-up uses: a star's map-dot temperature (a giant's fixed 3,500 K), a white dwarf's cooling by age, a rogue planet's cold night-side globe. */
+/* The look of a body's card portrait (a hole's and a neutron star's are drawn by their own renderers, small enough that their light fits the frame), from the same temperature and colour ramp its close-up uses: a star's map-dot temperature (a giant's fixed 3,500 K), a white dwarf's cooling by age, a rogue planet's cold night-side globe. */
 export function starLook(kind: number, flags: number, mass: number, age = 0, lambda = 0): StarLook {
   if (kind === Kind.Planet) {
     return { kind: 'rogue', tempK: 0, radius: ROGUE_RADIUS }
@@ -61,16 +65,24 @@ export function starLook(kind: number, flags: number, mass: number, age = 0, lam
     return { kind: 'white', tempK: Math.round(whiteDwarfTempK(age)), radius: 3 }
   }
   if (kind === Kind.NeutronStar) {
-    return { kind: 'neutron', tempK: 20000, radius: 1 }
+    return neutronLook(YOUNG_PULSAR)
   }
   if (kind === Kind.BlackHole) {
-    return { kind: 'black', tempK: 0, radius: discTone(lambda).on ? HOLE_PORTRAIT_FEEDING_RADIUS : HOLE_PORTRAIT_QUIET_RADIUS, lambda }
+    return holeLook({ lambda, jet: 0, torn: 0, tornAngle: 0 })
   }
   const suns = colourSuns(mass)
   if ((flags & Flag.Giant) !== 0) {
     return { kind: 'giant', tempK: GIANT_TEMP_K, radius: 16 }
   }
   return { kind: 'star', tempK: Math.round(starTempK(mass)), radius: 9 + 2 * Math.min(suns, 2) }
+}
+
+export function holeLook(hole: HolePicture): StarLook {
+  return { kind: 'black', tempK: 0, radius: holePortraitRadius(hole), hole }
+}
+
+export function neutronLook(neutron: NeutronPicture): StarLook {
+  return { kind: 'neutron', tempK: 0, radius: neutronPortraitRadius(neutron), neutron }
 }
 
 export function blackbody(tempK: number): [number, number, number] {
@@ -97,7 +109,7 @@ function granule(x: number, y: number): number {
 }
 
 /* `art` is the frame's size in pixels; lengths in the look are for a 48-pixel frame and scale with it. A frame larger than 48 adds the granulation and the dwarf's limb, which 48 pixels cannot hold. A binary draws both stars side by side on a slight tilt, the pair shrunk together when it would not fit. */
-export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = STAR_PORTRAIT_ART): void {
+export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = STAR_PORTRAIT_ART, time = REMNANT_START_S): void {
   px.fill(0)
   if (look.kind === 'comet' && look.comet !== undefined) {
     renderCometPortrait(look.comet, px, art)
@@ -105,8 +117,12 @@ export function renderStar(look: StarLook, px: Uint8ClampedArray, art: number = 
   }
   const k = art / STAR_PORTRAIT_ART
   const centre = art / 2
-  if (look.kind === 'black') {
-    renderHolePortrait(px, art, k === 1 ? look.radius : Math.floor(look.radius * k), look.lambda ?? 0)
+  if (look.hole !== undefined) {
+    renderHolePortrait(px, art, look.radius * k, look.hole, time)
+    return
+  }
+  if (look.neutron !== undefined) {
+    renderNeutronPortrait(px, art, look.radius * k, look.neutron, time)
     return
   }
   if (look.swarm !== undefined) {
@@ -196,15 +212,6 @@ function paintBody(look: StarLook, px: Uint8ClampedArray, art: number, cx: numbe
           const cells = fine ? 1 - GRANULE_DEPTH * (granule(x * 0.7, y * 0.7) - 0.5) * 2 : 1
           put(px, i, rampColour(ROGUE_RAMP, ROGUE_LEVEL * (1 - ROGUE_LIMB * (1 - mu)) * cells, x, y), 1)
         }
-      } else if (look.kind === 'neutron') {
-        if (d < 1.2 * k) {
-          put(px, i, [255, 255, 255], 1)
-        }
-        const along = Math.abs(dx * 0.6 - dy * 0.8)
-        const beam = Math.abs(dx * 0.8 + dy * 0.6)
-        if (along < 0.7 * k && beam < 16 * k) {
-          put(px, i, [170, 200, 255], (1 - beam / (16 * k)) * DIM)
-        }
       }
     }
   }
@@ -233,14 +240,22 @@ export class StarPortrait {
     this.image = ctx.createImageData(this.art, this.art)
   }
 
-  show(look: StarLook): void {
+  /* The next show draws, whatever was drawn before. */
+  forget(): void {
+    this.key = ''
+  }
+
+  /* A black hole or a neutron star moves here as it does on the map, a dozen pictures a second, and stands still when the map does. */
+  show(look: StarLook, realTime = REMNANT_START_S): void {
+    const time = motionTime(Math.floor(realTime * REMNANT_FPS) / REMNANT_FPS)
+    const remnant = look.hole !== undefined ? `${holePictureKey(look.hole)}|${time}` : look.neutron !== undefined ? `${neutronPictureKey(look.neutron)}|${time}` : ''
     const pair = look.pair === undefined ? '' : `${look.pair.look.kind}|${look.pair.look.tempK}|${look.pair.look.radius}|${look.pair.close ? 1 : 0}${look.pair.inside === true ? 1 : 0}`
-    const key = `${look.kind}|${look.tempK}|${look.radius}|${swarmKey(look.swarm)}|${look.kind === 'black' ? holeFeedBucket(look.lambda ?? 0) : ''}|${pair}|${look.comet === undefined ? '' : `${look.comet.key}|${Math.round(look.comet.tailX * 8)}|${Math.round(look.comet.tailY * 8)}|${Math.round(Math.log2(look.comet.rAU + 1) * 8)}`}`
+    const key = `${look.kind}|${look.tempK}|${remnant === '' ? look.radius : ''}|${swarmKey(look.swarm)}|${remnant}|${pair}|${look.comet === undefined ? '' : `${look.comet.key}|${Math.round(look.comet.tailX * 8)}|${Math.round(look.comet.tailY * 8)}|${Math.round(Math.log2(look.comet.rAU + 1) * 8)}`}`
     if (key === this.key) {
       return
     }
     this.key = key
-    renderStar(look, this.image.data, this.art)
+    renderStar(look, this.image.data, this.art, time)
     this.ctx.putImageData(this.image, 0, 0)
   }
 }

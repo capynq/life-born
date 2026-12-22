@@ -1,6 +1,7 @@
 import { ART_SCALE } from '../config'
 import { Camera } from '../render/camera'
 import { effectsFor } from '../render/effects'
+import { remnantBook } from '../render/remnantBook'
 import { Presenter } from '../render/present'
 import { SceneRenderer } from '../render/scene'
 import { drawPairSuns } from '../render/pairs'
@@ -47,6 +48,8 @@ const NOVA_LOOP_S = 9
 const TIDAL_LOOP_S = 6
 const JET_EVERY_S = 1.2
 const JET_ANGLE = -0.7
+const TIDAL_ANGLE = 0.5
+const HOLE_RADIUS = 16
 const LABEL_OFFSET = 26
 const LAB_SEED = 1
 const PAIR_ID_START = 100
@@ -61,27 +64,27 @@ const SAMPLES: readonly Sample[] = [
   { label: 'red giant', body: { id: 14, kind: Kind.Star, mass: 3, radius: 1.2, flags: Flag.Giant, life: 0.9 } },
   { label: 'white dwarf', body: { id: 15, kind: Kind.WhiteDwarf, mass: 0.7, radius: 0.4, flags: 0, life: 0 } },
   { label: 'pulsar', body: { id: 16, kind: Kind.NeutronStar, mass: 1.4, radius: 0.5, flags: 0, life: 0 } },
-  { label: 'black hole, jet', body: { id: 17, kind: Kind.BlackHole, mass: 40, radius: 3, flags: 0, life: 0 }, jet: true },
+  { label: 'black hole, jet', body: { id: 17, kind: Kind.BlackHole, mass: 40, radius: HOLE_RADIUS, flags: 0, life: 0 }, jet: true },
   { label: 'supernova (core collapse)', loop: 'supernova', loopS: LOOP_S },
   { label: 'Type Ia, same every time', loop: 'typeIa', loopS: LOOP_S },
   { label: 'planetary nebula', loop: 'haze', loopS: LOOP_S },
   { label: 'nova', loop: 'nova', loopS: NOVA_LOOP_S },
-  { label: 'star torn apart', loop: 'tidal', loopS: TIDAL_LOOP_S },
+  { label: 'star torn apart', body: { id: 18, kind: Kind.BlackHole, mass: 40, radius: HOLE_RADIUS, flags: 0, life: 0 }, loop: 'tidal', loopS: TIDAL_LOOP_S },
   { label: 'close pair, 18 + 12 M', pair: { regime: 'close', stage: 'pair', mA: 18, mB: 12, sep: 0.06 } },
   { label: 'white dwarf + stream', pair: { regime: 'mid', stage: 'accreting', mA: 6, mB: 15, sep: 0 } },
   { label: 'wide pair, companion outside', pair: { regime: 'wide', stage: 'pair', mA: 18, mB: 12, sep: 0 } },
 ]
 
-function starDied(x: number, y: number, supernova: boolean): SimEvent {
+function starDied(id: number, x: number, y: number, supernova: boolean): SimEvent {
   return {
     type: 'starDied',
     time: 0,
-    id: 0,
+    id,
     x,
     y,
     mass: 1,
     end: supernova ? 'neutronStar' : 'whiteDwarf',
-    remnantId: 0,
+    remnantId: id,
     ejectaMass: 0,
     supernova,
   }
@@ -90,15 +93,15 @@ function starDied(x: number, y: number, supernova: boolean): SimEvent {
 function loopEvents(loop: LoopKind, id: number, x: number, y: number): SimEvent[] {
   switch (loop) {
     case 'supernova':
-      return [starDied(x, y, true)]
+      return [starDied(id, x, y, true)]
     case 'haze':
-      return [starDied(x, y, false)]
+      return [starDied(id, x, y, false)]
     case 'typeIa':
       return [{ type: 'typeIa', time: 0, id, x, y, core: 4 } as unknown as SimEvent]
     case 'nova':
       return [{ type: 'nova', time: 0, id, sysId: id, x, y, count: 1, core: 2.3 } as unknown as SimEvent]
     case 'tidal':
-      return [{ type: 'blackHoleCapture', time: 0, holeId: id, starId: id + 1, x, y, mass: 1 } as unknown as SimEvent]
+      return [{ type: 'blackHoleCapture', time: 0, holeId: id, starId: id + 1, x, y, mass: 1, angle: TIDAL_ANGLE, tidal: true } as unknown as SimEvent]
   }
 }
 
@@ -207,13 +210,12 @@ export function runStellarLab(): void {
       if (sample.jet && realTime >= nextJet[index]) {
         nextJet[index] = realTime + JET_EVERY_S
         const event: SimEvent = { type: 'blackHoleJet', time: 0, id: sample.body?.id ?? 0, x, y, angle: JET_ANGLE, mass: 1 }
-        for (const effect of effectsFor(event, realTime)) {
-          scene.effects.add(effect)
-        }
+        remnantBook.note(event, realTime)
       }
       if (sample.loop && realTime >= nextLoop[index]) {
         nextLoop[index] = realTime + (sample.loopS ?? LOOP_S)
-        for (const event of loopEvents(sample.loop, 1000 + index, x, y)) {
+        for (const event of loopEvents(sample.loop, sample.body?.id ?? 1000 + index, x, y)) {
+          remnantBook.note(event, realTime)
           for (const effect of effectsFor(event, realTime, { fast: false, holeMass: PAIR_HOLE_MASS })) {
             scene.effects.add(effect)
           }

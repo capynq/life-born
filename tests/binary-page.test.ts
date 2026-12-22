@@ -210,14 +210,13 @@ describe('disruption and effect caps', () => {
     expect(effectsFor(capture(0, 5, true), 0, { fast: false, holeMass: 1000 })).toHaveLength(1)
   })
 
-  test('above the fast speed a nova, a Type Ia or a disruption shortens to the flash only', () => {
+  test('above the fast speed a nova or a disruption shortens to the flash only', () => {
     expect(FAST_EFFECT_SPEED).toBe(16)
     const fast = { fast: true, holeMass: 100 }
     const [novaFast] = effectsFor(nova(0), 0, fast) as Extract<Effect, { kind: 'nova' }>[]
     expect(novaFast.shellWorld).toBe(0)
     expect(novaFast.duration).toBeLessThan(1)
     const [disruptFast] = effectsFor(capture(0, 5), 0, fast) as Extract<Effect, { kind: 'disruption' }>[]
-    expect(disruptFast.streamS).toBe(0)
     expect(disruptFast.duration).toBeLessThan(1)
   })
 
@@ -251,13 +250,14 @@ describe('disruption and effect caps', () => {
     expect(fbShell.pixels.some((v) => v !== 0)).toBe(true)
   })
 
-  test('a Type Ia flash is white, and its size does not depend on the dwarf', () => {
+  test('a Type Ia flash is white', () => {
     const cam = new Camera()
     cam.setView(64, 64)
     const fx = new Effects()
-    fx.add({ kind: 'typeIa', x: 0, y: 0, born: 0, duration: 1.6 })
+    fx.add({ kind: 'death', x: 0, y: 0, born: 0, duration: 7, shape: 'ia', seed: 3, mass: 6, bodyId: -1, fast: false })
+    fx.update(0.15)
     const fb = new Framebuffer(64, 64)
-    fx.draw(fb, cam, 0)
+    fx.draw(fb, cam, 0.15)
     const cx = Math.round(cam.worldToScreenX(0))
     const cy = Math.round(cam.worldToScreenY(0))
     expect(fb.get(cx, cy)).toBe(C.white)

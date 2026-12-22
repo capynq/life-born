@@ -19,6 +19,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 - **A portrait of the people stands beside its shield on its card,** in the manner of Stellaris (owner; LB-134). Design first.
 - **Nebulae stay for some time in galaxies** (owner, on seeing the new star deaths; LB-134). A dead star's cloud settles, dims and lingers for a minute or more instead of fading in seconds, a few per galaxy. This replaces "event clouds last a few seconds" for star deaths.
 - **Portraits: beside the shield, and a breakaway gets its own face** (owner, on the sheets in `docs/design/2026-12-22-art-redesign/peoples/`; LB-134). Card layout A. The face matches the shield and never changes; clothes and view tell the time. No faces in the list or the news.
+- **The civilisation map becomes stained glass** (owner: "Stained glass", design A of three in `docs/design/2026-12-22-calm-civ-map/`; LB-133). Ground takes the dark colour of the nearest held star, with one thin outer coast and the stars, plates and nebulae shining on top; trade and travel are small moving lights over it; a selected people lights up and the others lose their colour; a ring with one arc per people stands round an inhabited galaxy seen from afar. This drops the striped and grey "shared ground" on the map (point 7 of the earlier civilisation answers); the "who holds how much" bar stays.
 
 ## 2026-12-11
 

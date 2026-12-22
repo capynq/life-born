@@ -56,7 +56,7 @@ export const LEGEND: readonly LegendEntry[] = [
     note: 'a massive star explodes · its gas seeds new stars',
   },
   {
-    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.teal]}, ${PALETTE_HEX[C.jungle]})`,
+    swatch: `radial-gradient(circle, ${PALETTE_HEX[C.cyan]}, ${PALETTE_HEX[C.teal]}, ${PALETTE_HEX[C.starRed]})`,
     round: true,
     name: 'Planetary nebula',
     note: 'the glowing shell a small star sheds',

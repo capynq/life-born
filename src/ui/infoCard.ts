@@ -74,6 +74,8 @@ export class InfoCard {
   private closeKey = ''
   private mode: Mode = 'star'
   private compact = false
+  private portraitLook: StarLook | null = null
+  private portraitTime: number | undefined
   private ended = false
   private tab: CardTab = 'main'
   private hasMore = false
@@ -112,8 +114,7 @@ export class InfoCard {
   }
 
   setCloseUp(view: CloseCardView): void {
-    this.compact = view.inClose
-    this.dom.root.classList.toggle('is-compact', view.inClose)
+    this.setCompact(view.inClose)
     this.portrait.canvas.hidden = view.inClose || (this.mode !== 'planet' && this.mode !== 'moon')
     this.dom.cloudsButton.hidden = !view.inClose || this.mode === 'moon'
     this.dom.closeRow.hidden = !view.inClose || this.mode === 'moon'
@@ -134,8 +135,7 @@ export class InfoCard {
 
   /* The card of a body itself (a star, remnant, hole or rogue planet) turns compact while that body is grown past Z0; false for any other card puts it back to its full size. */
   setSelfClose(inClose: boolean): void {
-    this.compact = inClose
-    this.dom.root.classList.toggle('is-compact', this.compact)
+    this.setCompact(inClose)
     this.dom.closeRow.hidden = true
   }
 
@@ -167,13 +167,32 @@ export class InfoCard {
     setText(this.dom.byButton, by === null ? '' : `Follow ${by.name}`)
   }
 
-  setStarPortrait(look: StarLook | null): void {
-    if (look === null) {
+  setStarPortrait(look: StarLook | null, realTime?: number): void {
+    this.portraitLook = look
+    this.portraitTime = realTime
+    this.paintStarPortrait()
+  }
+
+  private setCompact(on: boolean): void {
+    const changed = on !== this.compact
+    this.compact = on
+    this.dom.root.classList.toggle('is-compact', on)
+    if (changed) {
+      this.paintStarPortrait()
+    }
+  }
+
+  /* A compact card hides the portrait, so nothing is drawn for it; opening the card draws it afresh in the same tick. */
+  private paintStarPortrait(): void {
+    if (this.portraitLook === null || this.compact) {
       this.starPortrait.canvas.hidden = true
+      if (this.compact) {
+        this.starPortrait.forget()
+      }
       return
     }
-    this.starPortrait.show(look)
-    this.starPortrait.canvas.hidden = this.compact
+    this.starPortrait.show(this.portraitLook, this.portraitTime)
+    this.starPortrait.canvas.hidden = false
   }
 
   /* Last each tick (LB-124 card): the place shown, its Civilisation tab or the one civ line for a place without one, and a galaxy's civ line; the frame picks the open tab. */

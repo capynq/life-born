@@ -1,7 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { galaxyCardLines } from '../src/ui/describe'
-import { effectsFor, EFFECT_TIMINGS } from '../src/render/effects'
-import type { SimEvent } from '../src/engine/events'
 
 const LIVE = { stars: 120, whiteDwarfs: 4, neutronStars: 1, blackHoles: 2, galaxySuns: 75, planets: 30, habitable: 2, age: 300 }
 const IDENTITY = { name: 'Vorlor', tag: 'LBG-0042' }
@@ -44,20 +42,3 @@ describe('galaxy card halo lines', () => {
   })
 })
 
-describe('venting black-hole jets', () => {
-  const jet: SimEvent = { type: 'blackHoleJet', time: 1, id: 5, x: 10, y: 20, angle: 0.5, mass: 300 } as SimEvent
-
-  test('a jet from a capped, venting hole lasts longer and is flagged', () => {
-    const [vent] = effectsFor(jet, 0, { fast: false, capped: true })
-    const [calm] = effectsFor(jet, 0, { fast: false, capped: false })
-    expect(vent.kind).toBe('jet')
-    expect(vent.kind === 'jet' && vent.vent).toBe(true)
-    expect(vent.kind === 'jet' && calm.kind === 'jet' && calm.vent).toBeFalsy()
-    expect(vent.kind === 'jet' ? vent.duration : 0).toBeGreaterThan(EFFECT_TIMINGS.jet)
-  })
-
-  test('a jet with no capped context keeps the old duration exactly', () => {
-    const [plain] = effectsFor(jet, 0)
-    expect(plain.kind === 'jet' ? plain.duration : -1).toBe(EFFECT_TIMINGS.jet)
-  })
-})

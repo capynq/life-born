@@ -1,3 +1,4 @@
+import { BakedTable } from './bakedTable'
 import { BAYER4 } from './dither'
 
 /* Schwarzschild photon orbits in units G = c = M = 1: u = 1/r obeys u'' = 3u^2 - u in the orbit angle phi, measured from the
@@ -23,6 +24,8 @@ const U_STOP_IN = 1
 const U_STOP_OUT = -0.02
 const U_FILL_IN = 2
 const U_FILL_OUT = -1
+/* Impact parameters integrated a slice. */
+const ORBIT_SLICE = 2
 
 export interface OrbitTable {
   b: Float64Array
@@ -30,8 +33,6 @@ export interface OrbitTable {
   u: Float32Array
   phiEnd: Float64Array
 }
-
-let shared: OrbitTable | null = null
 
 function bGrid(): { b: Float64Array; edge: number } {
   const below: number[] = []
@@ -103,18 +104,23 @@ function integrate(b: number, row: Float32Array, base: number): number {
   return Number.isNaN(end) ? PHI_MAX : end
 }
 
-export function orbitTable(): OrbitTable {
-  if (shared !== null) {
-    return shared
-  }
+export function* bakeOrbits(): Generator<void, OrbitTable> {
   const { b, edge } = bGrid()
   const u = new Float32Array(b.length * N_PHI)
   const phiEnd = new Float64Array(b.length)
   for (let k = 0; k < b.length; k++) {
     phiEnd[k] = integrate(b[k], u, k * N_PHI)
+    if (k % ORBIT_SLICE === ORBIT_SLICE - 1) {
+      yield
+    }
   }
-  shared = { b, edge, u, phiEnd }
-  return shared
+  return { b, edge, u, phiEnd }
+}
+
+export const ORBITS = new BakedTable(bakeOrbits)
+
+export function orbitTable(): OrbitTable {
+  return ORBITS.get()
 }
 
 export function bracket(t: OrbitTable, b: number): number {

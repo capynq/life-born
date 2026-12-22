@@ -25,4 +25,6 @@ export interface BodyView {
   rotAge?: ArrayLike<number>
   feed?: ArrayLike<number>
   holeJet?: ArrayLike<number>
+  holeState?: ArrayLike<number>
+  progenitor?: ArrayLike<number>
 }

@@ -1,15 +1,17 @@
 import type { CloudLayer } from './cloudLayer'
 import { drawDiscHalf } from './closeDisc'
-import { bandShare } from './closeHole'
+import type { HoleLook } from './closeHole'
 import type { SelfRigs } from './closeSelfRigs'
 import { STAR_BASE_PX } from './closeSelfSize'
 import type { SelfFocus, SelfScene, SelfTwin } from './closeSelfTypes'
-import { BEAM_REACH_FRACTION, drawNeutronClose, whiteDwarfLook } from './closeRemnant'
+import { whiteDwarfLook } from './closeRemnant'
 import { starSurfaceLook, type StarSurfaceLook } from './closeStarLook'
 import { COMPANION_SALT, drawPairStream } from './pairs'
 import { aimPlates, drawFarPlates, drawNearPlates, type PlateLook } from './plateShell'
 import { PLATE_TURN } from './plates.constants'
-import { drawStar } from './stars'
+import { neutronAxis, neutronPhase, drawNeutronStar } from './neutronStar'
+import { remnantBook } from './remnantBook'
+import { drawStar, motionTime } from './stars'
 import { swarmTone } from './swarmSize'
 import { CLOSE_GLOW, CLOSE_GLOW_CUT, CORE_SHARE } from './swarmSize.constants'
 import type { Framebuffer } from './framebuffer'
@@ -18,16 +20,24 @@ const WD_GLOW = 0.9
 /* The lines of a companion's surface baked each frame, so that it never holds one up; it is a plain disc for the frames that takes. */
 const TWIN_ROWS = 16
 
-/* The bent background stars appear with the hole's size: the lens bends the starfield from BEND_BAND[0] and the decorative star layer around it thickens to full by BEND_BAND[1]. */
-export const BEND_BAND: readonly [number, number] = [8, 16]
+/* The lens bends the starfield from this shadow radius. */
+export const BEND_FROM_PX = 8
 
-export function holeStarShare(s: SelfScene): number {
-  return bandShare(s.r, BEND_BAND)
+function holeLookOf(s: SelfScene): HoleLook {
+  const shown = remnantBook.hole(s.focus.id, s.focus, s.realTime)
+  return { cx: s.cx, cy: s.cy, shadowPx: s.r, time: motionTime(s.realTime), ...shown }
+}
+
+/* After the starfield: the sky a quiet hole bends round itself, under everything else. */
+export function drawSelfSky(fb: Framebuffer, s: SelfScene): void {
+  if (s.focus.kind === 'hole') {
+    s.rigs.hole.sky(fb, holeLookOf(s))
+  }
 }
 
 /* Before the starfield is drawn: a hole must know where it is so the stars can be bent around it. */
 export function prepareSelf(s: SelfScene): void {
-  if (s.focus.kind === 'hole' && s.r >= BEND_BAND[0]) {
+  if (s.focus.kind === 'hole' && s.r >= BEND_FROM_PX) {
     s.rigs.hole.view({ cx: s.cx, cy: s.cy, shadowPx: s.r })
   }
 }
@@ -44,7 +54,7 @@ export function warmSelf(rigs: SelfRigs, focus: SelfFocus): void {
 }
 
 export function holeBends(s: SelfScene | undefined): s is SelfScene {
-  return s !== undefined && s.focus.kind === 'hole' && s.r >= BEND_BAND[0]
+  return s !== undefined && s.focus.kind === 'hole' && s.r >= BEND_FROM_PX
 }
 
 function drawTwin(fb: Framebuffer, s: SelfScene, twin: SelfTwin, glow: number): void {
@@ -85,7 +95,7 @@ function drawPlated(fb: Framebuffer, s: SelfScene, swarm: PlateLook | null, look
 
 function drawStarSelf(fb: Framebuffer, s: SelfScene, swarm: PlateLook | null): void {
   const { focus, rigs } = s
-  rigs.advance(s.realTime, focus.omega, focus.periodS, false, false, false)
+  rigs.advance(s.realTime, focus.omega, focus.periodS)
   const look = starSurfaceLook({ id: focus.id, mass: focus.mass, giant: focus.giant, omega: focus.omega })
   const disc = s.r >= 4 ? focus.disc : null
   if (disc !== null) {
@@ -97,11 +107,10 @@ function drawStarSelf(fb: Framebuffer, s: SelfScene, swarm: PlateLook | null): v
   }
 }
 
-function drawHoleSelf(fb: Framebuffer, s: SelfScene, haze: CloudLayer | null): void {
-  const { focus, rigs } = s
-  rigs.settleHole(focus.id, focus.jet)
-  rigs.advance(s.realTime, 0, Infinity, false, focus.jet, focus.wind)
-  rigs.hole.draw(fb, haze, { cx: s.cx, cy: s.cy, shadowPx: s.r, lambda: focus.lambda, time: s.realTime, axis: focus.axis, jet: rigs.jet, wind: rigs.wind })
+function drawNeutronSelf(fb: Framebuffer, s: SelfScene): void {
+  const { focus } = s
+  const facts = { mass: focus.mass, age: focus.age, progenitor: focus.progenitor ?? 0, pulsar: focus.pulsar, beam: focus.beam, periodS: focus.periodS, sense: focus.omega < 0 ? -1 : 1 }
+  drawNeutronStar(fb, s.cx, s.cy, s.r, neutronAxis(focus.id), remnantBook.neutron(focus.id, facts, s.realTime, neutronPhase(focus.id)), motionTime(s.realTime))
 }
 
 export function drawSelf(fb: Framebuffer, s: SelfScene, haze: CloudLayer | null, swarm: PlateLook | null = null): void {
@@ -110,15 +119,14 @@ export function drawSelf(fb: Framebuffer, s: SelfScene, haze: CloudLayer | null,
       drawStarSelf(fb, s, swarm)
       return
     case 'whiteDwarf':
-      s.rigs.advance(s.realTime, s.focus.omega, s.focus.periodS, false, false, false)
+      s.rigs.advance(s.realTime, s.focus.omega, s.focus.periodS)
       drawPlated(fb, s, swarm, whiteDwarfLook(s.focus.id, s.focus.age), WD_GLOW)
       return
     case 'neutron':
-      s.rigs.advance(s.realTime, s.focus.omega, s.focus.periodS, true, false, false)
-      drawNeutronClose(fb, haze, s.cx, s.cy, s.r, { pulsar: s.focus.pulsar, angle: s.rigs.phase, reach: Math.max(fb.width, fb.height) * BEAM_REACH_FRACTION, strength: s.focus.beam })
+      drawNeutronSelf(fb, s)
       return
     case 'hole':
-      drawHoleSelf(fb, s, haze)
+      s.rigs.hole.draw(fb, haze, holeLookOf(s))
       return
     default:
   }

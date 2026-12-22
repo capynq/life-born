@@ -1,29 +1,40 @@
 import { hash32 } from '../sim/rng'
 import { CloseHole, DEFAULT_AXIS } from './closeHole'
 import { holeLadder, rungIndexFor } from './closeHoleLadder'
-import { discTone, HOT_RAMP } from './closeHoleShade'
-import { Framebuffer } from './framebuffer'
-import { C, PALETTE_RGB, RAMP } from './palette'
+import { discTone } from './closeHoleShade'
+import type { Framebuffer } from './framebuffer'
+import { RAMP } from './palette'
+import { copyPortrait, portraitFrame } from './portraitFrame'
 
-const NONE = 255
 const TILT = 0.45
+const AXIS_KEYS = 20
 const portraitHole = new CloseHole()
-const frames = new Map<number, Framebuffer>()
-const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]
-/* The portrait's ground (LB-127): a fixed field of faint stars per art pixel, bent by the hole as the close-up bends its sky, so the shadow and its Einstein arcs read on the card without the close-up's bloom. */
-const STARS_PER_PIXEL = 0.022
+/* The portrait's ground (LB-127): a fixed field of faint stars per art pixel, bent by the hole as the close-up bends its sky. */
+const STARS_PER_PIXEL = 0.012
 const STAR_SEED = 0x686f6c65
-const STAR_SHADES = [RAMP.space[2], RAMP.space[3], RAMP.space[3], RAMP.space[4], RAMP.space[5], RAMP.space[6]] as const
-/* The photon ring drawn whole, in the warm ramp, with a dithered glow a few pixels out: the close-up's haze, which the card has no bloom for. */
-const RING_STEP = 3
-const GLOW_PX = 4
-const GLOW_PER_RADIUS = 0.35
-const GLOW_DENSITY = 0.8
+const STAR_SHADES = [RAMP.space[2], RAMP.space[3], RAMP.space[3], RAMP.space[4], RAMP.space[5]] as const
+/* The shadow radius in a frame of 48 art pixels: a hole whose light reaches farther out is drawn smaller, so that it fits. */
+const RADIUS = { quiet: 7.4, lit: 4.7, far: 4 }
 
-/* How a hole's portrait key follows its feeding: the disc state and a half-decade of brightness, so the card redraws on a real change and not on every wobble. */
-export function holeFeedBucket(lambda: number): string {
-  const tone = discTone(lambda)
-  return tone.on ? `${lambda < 0 ? '-' : '+'}${Math.round(2 * Math.log10(Math.min(1, Math.abs(lambda))))}` : 'q'
+/* What the card draws of a hole, from the page's own facts. */
+export interface HolePicture {
+  lambda: number
+  jet: number
+  torn: number
+  tornAngle: number
+  /* Its spin axis on the screen; a picture of no hole in particular leaves it out. */
+  axis?: number
+}
+
+export function holePortraitRadius(p: HolePicture): number {
+  const lit = RADIUS.quiet + (RADIUS.lit - RADIUS.quiet) * discTone(p.lambda).share
+  return lit + (RADIUS.far - lit) * Math.max(p.jet, p.torn)
+}
+
+/* How a hole's portrait key follows it: the disc state, a half-decade of brightness and its jets and torn gas in tenths, so a card that stands still redraws on a real change and not on every wobble. */
+export function holePictureKey(p: HolePicture): string {
+  const feed = discTone(p.lambda).on ? `${p.lambda < 0 ? '-' : '+'}${Math.round(2 * Math.log10(Math.min(1, Math.abs(p.lambda))))}` : 'q'
+  return `${feed}|${Math.round(p.jet * 10)}|${Math.round(p.torn * 10)}|${p.torn > 0 ? Math.round(p.tornAngle * AXIS_KEYS) : ''}|${Math.round((p.axis ?? 0) * AXIS_KEYS)}`
 }
 
 function plotSky(fb: Framebuffer, art: number): void {
@@ -36,52 +47,16 @@ function plotSky(fb: Framebuffer, art: number): void {
   }
 }
 
-const SKY = new Set<number>([NONE, ...RAMP.space.filter((index) => index !== C.void)])
-
-/* The ring at the shadow's edge in full, where the hole renderer left a gap, and its glow: dithered, fading over a third of the radius (at most GLOW_PX), so a small frame's hole keeps its shape. Only sky pixels change; the disc and the shadow stay as drawn. */
-function ringAndGlow(fb: Framebuffer, art: number, radiusPx: number): void {
-  const c = art / 2
-  const glow = Math.min(GLOW_PX, GLOW_PER_RADIUS * radiusPx)
-  for (let y = 0; y < art; y++) {
-    for (let x = 0; x < art; x++) {
-      const o = y * art + x
-      if (!SKY.has(fb.pixels[o])) {
-        continue
-      }
-      const d = Math.hypot(x + 0.5 - c, y + 0.5 - c) - radiusPx
-      const thr = (BAYER4[(y & 3) * 4 + (x & 3)] + 0.5) / 16
-      if (d >= -0.5 && d < 0.5) {
-        fb.pixels[o] = HOT_RAMP[thr < 0.5 ? RING_STEP : RING_STEP - 1]
-      } else if (d >= 0.5 && d < glow && thr < GLOW_DENSITY * (1 - d / glow) ** 1.5) {
-        fb.pixels[o] = HOT_RAMP[d < 1.5 ? 1 : 0]
-      }
-    }
-  }
-}
-
-/* A hole's card portrait is the one hole renderer at the portrait's size: shadow, photon ring and the lensed disc for its feeding, over a faint lensed sky, with the ring drawn whole and a dim glow. */
-export function renderHolePortrait(px: Uint8ClampedArray, art: number, radiusPx: number, lambda: number): void {
-  let fb = frames.get(art)
-  if (fb === undefined) {
-    fb = new Framebuffer(art, art)
-    frames.set(art, fb)
-  }
-  fb.clear(NONE)
-  const look = { cx: art / 2, cy: art / 2, shadowPx: radiusPx, lambda, time: 0, axis: DEFAULT_AXIS + TILT }
+/* A hole's card portrait is the one hole renderer at the portrait's size, over a faint lensed sky. */
+export function renderHolePortrait(px: Uint8ClampedArray, art: number, radiusPx: number, picture: HolePicture, time = 0): void {
+  const fb = portraitFrame(art)
+  const look = { cx: art / 2, cy: art / 2, shadowPx: radiusPx, ...picture, time, axis: picture.axis ?? DEFAULT_AXIS + TILT }
   portraitHole.view(look)
   plotSky(fb, art)
-  if (discTone(lambda).on) {
+  if (discTone(picture.lambda).on) {
     holeLadder.ensure(rungIndexFor(radiusPx))
   }
+  portraitHole.sky(fb, look)
   portraitHole.draw(fb, null, look)
-  ringAndGlow(fb, art, radiusPx)
-  for (let k = 0; k < art * art; k++) {
-    const index = fb.pixels[k]
-    if (index !== NONE) {
-      px[k * 4] = PALETTE_RGB[index * 3]
-      px[k * 4 + 1] = PALETTE_RGB[index * 3 + 1]
-      px[k * 4 + 2] = PALETTE_RGB[index * 3 + 2]
-      px[k * 4 + 3] = 255
-    }
-  }
+  copyPortrait(fb, px)
 }

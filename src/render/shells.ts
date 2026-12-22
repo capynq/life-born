@@ -45,8 +45,6 @@ const DOT_FADE_START_PX = 0.5
 
 export interface ShellStyle {
   rim: readonly number[]
-  interior: number
-  filament: number
   emit: number
 }
 
@@ -187,8 +185,6 @@ export function drawShellPixels(fb: Framebuffer, sx: number, sy: number, rPx: nu
   const cx = Math.round(sx)
   const cy = Math.round(sy)
   const g = geometry(rPx, seed)
-  const hasInterior = rPx <= INTERIOR_CAP_PX && style.interior >= 0
-  const hasFilament = style.filament >= 0
   const reach = Math.ceil(g.outer)
   const y0 = Math.max(0, cy - reach)
   const y1 = Math.min(fb.height - 1, cy + reach)
@@ -199,19 +195,12 @@ export function drawShellPixels(fb: Framebuffer, sx: number, sy: number, rPx: nu
       const x0 = Math.max(0, cx + Math.ceil(spans[s]))
       const x1 = Math.min(fb.width - 1, cx + Math.floor(spans[s + 1]))
       for (let x = x0; x <= x1; x++) {
-        const sh = shadeAt(x - cx, dy, g, hasInterior)
-        const total = lift * Math.min(1, sh.rim + sh.core + FILAMENT_GAIN * sh.fil)
+        const { rim, fil } = shadeAt(x - cx, dy, g, false)
+        const total = lift * Math.min(1, rim + FILAMENT_GAIN * fil)
         if (total <= bayer(x, y)) {
           continue
         }
-        let index: number
-        if (hasFilament && sh.fil > sh.rim * 0.6 && sh.fil > sh.core) {
-          index = style.filament
-        } else if (hasInterior && sh.core > sh.rim) {
-          index = style.interior
-        } else {
-          index = rampIndex(style.rim, tone, x, y)
-        }
+        const index = rampIndex(style.rim, tone, x, y)
         fb.set(x, y, index)
         fb.emit(x, y, index, style.emit * total)
       }

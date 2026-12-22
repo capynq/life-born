@@ -31,6 +31,8 @@ export interface SelfFocus {
   periodS: number
   pulsar: boolean
   beam: number
+  /* The mass of the star a neutron star was, 0 or absent when it is not known. */
+  progenitor?: number
   lambda: number
   jet: boolean
   wind: boolean

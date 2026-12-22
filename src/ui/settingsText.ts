@@ -16,7 +16,7 @@ const SCALE_LABELS: ReadonlyMap<number, string> = new Map<number, string>([
 ])
 const MOTION_LABELS: Record<MotionSetting, string> = { auto: 'System', on: 'Yes', off: 'No' }
 
-export const NEBULAE_HELP = 'How strong the see-through haze of gas clouds and nebulae looks'
+export const NEBULAE_HELP = 'How strong the haze of gas clouds and the nebulae of dead stars look · Off clears a nebula away in seconds'
 export const SELECT_GAS_HELP = 'On lets you hover and click gas clouds; off lets clicks pass through them'
 export const EXPORT_HELP = 'Downloads this universe as one file, to open in any browser'
 export const OPEN_HELP = 'Opens a universe file as a saved universe of its own'

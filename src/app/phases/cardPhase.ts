@@ -10,7 +10,8 @@ import { moonStripOf } from '../../ui/moonStrip'
 import { lifeIceLine, lifeMindsLine, lifeOnSuffix } from '../../ui/describeLife'
 import { galaxyFact, moonFact, planetFact, starFact } from '../../ui/focusFacts'
 import { portraitLookOf } from '../portraitLook'
-import { feedWordOf, selfCardLine } from '../../ui/selfCardLines'
+import { selfCardLine } from '../../ui/selfCardLines'
+import { describeHole, describeNeutron, remnantWords } from '../../ui/remnantWords'
 import { selfKindOf } from '../../render/selfKind'
 import { rotationNow } from '../../systems/spin'
 import { barrenLine, galaxyMetalLines, metalsLine, metalsTip } from '../../ui/describeMetals'
@@ -124,7 +125,8 @@ export class CardPhase {
     let handSlot: number | null = null
     let home: WorldPlace | null = null
     let noting = false
-    card.setStarPortrait(index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index, this.d.civPage.layer) : null)
+    const portrait = index >= 0 && selector.planet === null ? portraitLookOf(params.seed, frame, index, this.d.civPage.layer, realTime) : null
+    card.setStarPortrait(portrait, realTime)
     if (index >= 0) {
       c.labelStarId = selection.id ?? undefined
       const ref = refFor(selection.id, selector.planet)
@@ -258,8 +260,12 @@ export class CardPhase {
         if (pair !== null) {
           tagLivingStar(lines, pair)
         }
-        if (frame.kind[index] === Kind.BlackHole) {
-          lines.feed = feedWordOf(frame.feed[index], frame.holeJet[index] === 1)
+        if (portrait?.hole !== undefined) {
+          describeHole(lines, remnantWords.hole(frame.id[index], portrait.hole), portrait.hole.lambda, frame.feed[index])
+        }
+        if (portrait?.neutron !== undefined) {
+          const { shown: parts } = portrait.neutron
+          describeNeutron(lines, remnantWords.neutron(frame.id[index], parts), parts, turning.periodS, frame.age[index])
         }
         if (shown === null && frame.sysId[index] >= 0) {
           lines.kind = 'Planets lost in the collapse'

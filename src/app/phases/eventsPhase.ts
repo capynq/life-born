@@ -1,8 +1,8 @@
-import { HOLE_CAPPED } from '../../galaxies/haloRows'
 import { type EffectContext, FAST_EFFECT_SPEED, MEMORY_S, effectsFor } from '../../render/effects'
 import { C } from '../../render/palette'
 import { Kind } from '../../sim/bodies'
 import { indexOfId } from '../../ui/selection'
+import { remnantBook } from '../../render/remnantBook'
 import { BIG_BANG } from '../../ui/titleCard'
 import type { Input } from '../input'
 import type { BangFx } from '../../render/bangFx'
@@ -103,14 +103,15 @@ export class EventsPhase {
     const { client, intake, scene, hud, feedWiring, opening, bangFx, galaxyWatch, milestones, onboarding, titleCard, input } = this.d
     const { at, realTime } = c
     const fastEffects = (client.latest?.effectiveSpeed ?? 0) > FAST_EFFECT_SPEED
+    remnantBook.clock(client.latest?.time ?? 0)
     for (const event of client.drainEvents()) {
+      remnantBook.note(event, realTime)
       if (event.type === 'cosmicFate') {
         opening.onEvent(event.kind)
         continue
       }
       const holeMass = event.type === 'blackHoleCapture' ? intake.massOf(event.holeId) : undefined
-      const capped = event.type === 'blackHoleJet' && intake.holeStateOf(event.id) === HOLE_CAPPED
-      const effectContext: EffectContext = { fast: fastEffects, holeMass, capped, clouds: scene.cloudLevel !== 'off' }
+      const effectContext: EffectContext = { fast: fastEffects, holeMass, clouds: scene.cloudLevel !== 'off' }
       galaxyWatch.noteEvent(event)
       this.d.lifeWatch.noteEvent(event, at)
       this.d.civs.noteEvent(event, realTime)

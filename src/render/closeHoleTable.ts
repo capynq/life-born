@@ -6,7 +6,7 @@ import { B_CRIT, R_DISC_OUT, R_ISCO, discCrossing, discFlux, discView, orbitTabl
    supersampled, so cover is the disc's share of the pixel and logP / logM the log10 of the mean F(r) g^4 over the
    covered part, for each sense of rotation. */
 
-export const N_ANN = 40
+export const N_ANN = 128
 export const TEX_N = 256
 export const NO_LIGHT = -99
 const RING_FINE_IN = 0.4

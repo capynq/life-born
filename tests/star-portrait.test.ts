@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
 import { Flag, Kind } from '../src/sim/bodies'
 import { GAME_MASS_PER_SUN } from '../src/systems/star'
-import { STAR_PORTRAIT_ART, blackbody, renderStar, starLook } from '../src/ui/starPortrait'
+import { STAR_PORTRAIT_ART, StarPortrait, blackbody, neutronLook, renderStar, starLook } from '../src/ui/starPortrait'
+import { RemnantBook } from '../src/render/remnantBook'
+import { holePictureKey } from '../src/render/holePortrait'
+import { neutronPictureKey, type NeutronPicture } from '../src/render/neutronPortrait'
 import { renderGalaxy } from '../src/ui/galaxyPortrait'
 import { PORTRAIT_ART } from '../src/ui/artUnit'
 
@@ -49,7 +52,7 @@ describe('star portraits', () => {
     for (let y = 0; y < STAR_PORTRAIT_ART; y++) {
       for (let x = 0; x < STAR_PORTRAIT_ART; x++) {
         const d = Math.hypot(x + 0.5 - 24, y + 0.5 - 24)
-        if (d > 8 && d < 9 && px[(y * STAR_PORTRAIT_ART + x) * 4 + 3] > 0) {
+        if (d > 7 && d < 9 && px[(y * STAR_PORTRAIT_ART + x) * 4 + 3] > 0) {
           rim++
         }
       }
@@ -57,11 +60,13 @@ describe('star portraits', () => {
     expect(rim).toBeGreaterThan(0)
   })
 
-  test('a neutron star is a point with faint beams', () => {
+  test('a neutron star of no known past is a small bright ball with light round it that stays in the frame', () => {
     const { px, count } = drawn(Kind.NeutronStar, 0, 1)
-    expect(count).toBeLessThan(20)
-    const faint = px.filter((v, i) => i % 4 === 3 && v > 0 && v <= 200).length
-    expect(faint).toBeGreaterThan(0)
+    const centre = (24 * STAR_PORTRAIT_ART + 24) * 4
+    expect(px[centre + 3]).toBe(255)
+    expect(px[centre]).toBeGreaterThan(150)
+    expect(count).toBeGreaterThan(100)
+    expect(count).toBeLessThan(STAR_PORTRAIT_ART * STAR_PORTRAIT_ART * 0.4)
   })
 })
 
@@ -157,5 +162,41 @@ describe('the galaxy portrait (LB-127)', () => {
       tall += flat[(k * PORTRAIT_ART + PORTRAIT_ART / 2) * 4 + 3] > 0 ? 1 : 0
     }
     expect(wide).toBeGreaterThan(tall)
+  })
+})
+
+describe('when a remnant picture is drawn again', () => {
+  const shown = { hot: 1, nebula: 0, beam: 1, loops: 1, fan: 0, ring: 0, wings: 0, cool: 2, phase: 2.2 }
+  const star: NeutronPicture = { axis: -1.9, shown }
+
+  test('two neutron stars with the same parts differ by their axis, and by the phase they stand at when motion is off, so a still card redraws', () => {
+    const turned = { axis: star.axis, shown: { ...shown, phase: 4 } }
+    expect(neutronPictureKey({ axis: -1.2, shown })).not.toBe(neutronPictureKey(star))
+    expect(neutronPictureKey(turned, true)).not.toBe(neutronPictureKey(star, true))
+    expect(neutronPictureKey(turned, false)).toBe(neutronPictureKey(star, false))
+    expect(neutronPictureKey({ axis: star.axis, shown: { ...shown } }, true)).toBe(neutronPictureKey(star, true))
+  })
+
+  test('a turning neutron star is drawn a dozen times a second on the card, however often it is shown', () => {
+    let drawn = 0
+    const card = Object.assign(Object.create(StarPortrait.prototype) as object, {
+      key: '',
+      art: STAR_PORTRAIT_ART,
+      image: { data: new Uint8ClampedArray(STAR_PORTRAIT_ART * STAR_PORTRAIT_ART * 4) },
+      ctx: { putImageData: () => drawn++ },
+    }) as unknown as StarPortrait
+    const book = new RemnantBook()
+    const facts = { mass: 4.2, age: 30, progenitor: 30, pulsar: true, beam: 1, periodS: 0.2, sense: 1 }
+    for (let k = 0; k < 60; k++) {
+      const at = 10 + (k + 0.5) / 60
+      card.show(neutronLook({ axis: star.axis, shown: book.neutron(1, facts, at, 0) }), at)
+    }
+    expect(drawn).toBe(12)
+  })
+
+  test('two holes that tear a star differ by the side it came from', () => {
+    const torn = { lambda: 0.1, jet: 0, torn: 1, tornAngle: 0.5 }
+    expect(holePictureKey({ ...torn, tornAngle: 2 })).not.toBe(holePictureKey(torn))
+    expect(holePictureKey({ ...torn, torn: 0, tornAngle: 2 })).toBe(holePictureKey({ ...torn, torn: 0 }))
   })
 })

@@ -1,24 +1,28 @@
 import { CLOUD_FACTOR, type CloudLayer } from './cloudLayer'
 import { B_CRIT, INCLINATION } from './closeHoleOrbit'
 import { ARC_MIN, blankBent, bendInto, buildLens, type BentPoint, type HoleLens } from './closeHoleLens'
-import { clearJetMask, drawJet, jetBeaming, jetMaskFor, JET, type JetMask } from './closeHoleJet'
+import { drawJet } from './closeHoleJet'
 import { holeLadder, LENS_BAND, rungIndexFor, type HoleLadder } from './closeHoleLadder'
-import { annulusTurns, discTone, drawCore, shadeDisc, type DiscTone } from './closeHoleShade'
-import { buildHoleTable, N_ANN, type HoleTable } from './closeHoleTable'
+import { discTone, drawCore, shadeDisc } from './closeHoleShade'
+import { buildHoleTable, type HoleTable } from './closeHoleTable'
 import type { Framebuffer } from './framebuffer'
+import { blankGas, setGas } from './holeGas'
+import { drawFarLight, drawFarStars, drawSmallArcs, type SkyFrame } from './holeSky'
+import { blankTorn, drawTails, planeAngle, setTorn } from './holeTorn'
 import { RAMP } from './palette'
+import { ease01 } from './remnantPaint'
 
-/* One black hole renderer for the map, the close-up and the card portrait, drawn at its true radius in pixels (holeSize). The shadow and photon ring (tinted by feeding) are analytic at any radius, at least a pixel, and are the whole look of a small or crowded-out hole; the disc and jets keep the true radius, under a pixel too. From LENS_BAND[0] the lens look dithers in: the lensed disc, sampled from the next rung of the shared size ladder, and the jets. view() (or draw()) is called each frame before bending point sources, then draw():
-   shadow and photon ring, the back jet, the lensed disc, the front jet, and a dim haze glow. */
+/* One black hole renderer for the map, the close-up and the card portrait, drawn at its true radius in pixels (holeSize). The shadow and photon ring are analytic at any radius, at least a pixel, and are the whole look of a small or crowded-out hole; the disc and jets keep the true radius, under a pixel too. From LENS_BAND[0] the lens look dithers in: the lensed disc, sampled from the next rung of the shared size ladder, the jets and a torn star's gas. A quiet hole shows the bent sky instead: arcs round the rim while it is small, and from SKY_BAND the far light and stars that sky() draws under everything.
+   view() (or draw()) is called each frame before bending point sources, then draw(): a torn star's tails, the shadow and photon ring, the back jet, the lensed disc, the front jet, and the dim haze of a wind. */
 
 export const DEFAULT_AXIS = -Math.PI / 2
-export const HAZE_BAND: readonly [number, number] = [6, 12]
+const HAZE_BAND: readonly [number, number] = [6, 12]
+/* Shadow radii over which the arcs of a small quiet hole give way to the sky bent round a big one. */
+export const SKY_BAND: readonly [number, number] = [6, 11]
 const CACHE_SIZES = 8
 const MIN_SHADOW_PX = 0.05
 const LENS_STEP = 0.25
-const GLOW = { gain: 0.32, sigmaM: 6, along: 12, warm: [1, 0.62, 0.36] as const }
 const WIND = { gain: 0.22, sigmaM: 18, tint: [0.55, 0.62, 1] as const }
-const JET_HAZE = { gain: 0.1, sigmaM: 3, tint: [0.45, 0.85, 1] as const, at: [14, 32] as const }
 const DIM_STEP = 1.6
 const DIM_FLOOR = 1
 const DIM_KEEP = 0.3
@@ -30,20 +34,22 @@ export interface HoleView {
   inclination?: number
 }
 
-export function bandShare(radiusPx: number, band: readonly [number, number]): number {
+function bandShare(radiusPx: number, band: readonly [number, number]): number {
   return Math.min(1, Math.max(0, (radiusPx - band[0]) / (band[1] - band[0])))
 }
 
 /* shadowPx: shadow radius in art pixels (b_crit = 3 sqrt 3 M; the close-up frames it at 24). lambda: signed Eddington
    ratio, FrameData.feed: |lambda| sets brightness, the sign the sense (+: counter-clockwise seen from the +axis end, so
    with the axis up the left side approaches). axis: screen angle (radians, y down) of the +axis end, the one tipped
-   toward the viewer; default up. jet, wind: 0..1. time: display seconds (the ISCO turns once per 2 s). */
+   toward the viewer; default up. jet, torn, wind: 0..1; tornAngle: the screen angle the torn star came from. time: wall seconds. */
 export interface HoleLook extends HoleView {
   lambda: number
   time: number
   axis?: number
   jet?: number
   wind?: number
+  torn?: number
+  tornAngle?: number
   lens?: boolean
 }
 
@@ -65,12 +71,12 @@ export class CloseHole {
   private readonly bent: BentPoint = blankBent()
   private readonly entries: SizeEntry[] = []
   private readonly lenses: LensEntry[] = []
-  private readonly rot = new Int32Array(N_ANN)
+  private readonly gas = blankGas()
+  private readonly arm = blankTorn()
   private current: HoleLens | null = null
   private lensRadius = 0
   private cx = 0
   private cy = 0
-  private mask: JetMask | null = null
 
   view(v: HoleView): void {
     this.cx = Math.round(v.cx)
@@ -121,43 +127,63 @@ export class CloseHole {
     }
   }
 
+  /* The bent sky of a quiet hole, drawn right after the starfield and under everything else. */
+  sky(fb: Framebuffer, look: HoleLook): void {
+    const share = ease01(SKY_BAND[0], SKY_BAND[1], look.shadowPx) * (1 - discTone(look.lambda).share)
+    if (share <= 0) {
+      return
+    }
+    this.view(look)
+    const f = this.skyFrame(look, share)
+    drawFarLight(fb, f)
+    drawFarStars(fb, this.lensAt(look.shadowPx), f)
+  }
+
   draw(fb: Framebuffer, haze: CloudLayer | null, look: HoleLook): void {
     this.view(look)
+    const { cx, cy } = this
     const r = Math.max(MIN_SHADOW_PX, look.shadowPx)
     const core = Math.max(1, r)
     const inclination = look.inclination ?? INCLINATION
     const axis = look.axis ?? DEFAULT_AXIS
-    const turn = axis - DEFAULT_AXIS
-    const cos = Math.cos(turn)
-    const sin = Math.sin(turn)
+    const cos = Math.cos(axis - DEFAULT_AXIS)
+    const sin = Math.sin(axis - DEFAULT_AXIS)
     const sense = look.lambda < 0 ? -1 : 1
     const tone = discTone(look.lambda)
     const sinI = Math.sin(inclination)
     const scale = r / B_CRIT
     const share = look.lens === false ? 0 : bandShare(r, LENS_BAND)
-    drawCore(fb, core, { cx: this.cx, cy: this.cy, cos, sin, sense, scale, sinI, tone })
-    const jet = share > 0 ? Math.max(0, Math.min(1, look.jet ?? 0)) * share : 0
-    const beam = jetBeaming(inclination)
-    const jetFrame = { cx: this.cx, cy: this.cy, ux: Math.cos(axis), uy: Math.sin(axis), scale, sinI, shadowPx: r, strength: jet, boost: beam.back }
-    let mask: JetMask | null = null
+    const torn = share * Math.min(1, look.torn ?? 0)
+    const jet = share * Math.min(1, Math.max(0, look.jet ?? 0))
+    const tornAngle = torn > 0 ? planeAngle(look.tornAngle ?? 0, axis - DEFAULT_AXIS) : 0
+    if (torn > 0) {
+      setTorn(this.arm, tornAngle, look.time)
+      drawTails(fb, { cx, cy, shadowPx: r, cos, sin, sense, angle: tornAngle, time: look.time, strength: torn })
+    }
+    drawCore(fb, core, { cx, cy, cos, sin, sense, scale: core / B_CRIT, sinI, tone, time: look.time })
+    const beam = { cx, cy, ux: Math.cos(axis), uy: Math.sin(axis), scale, shadowPx: r, strength: jet, time: look.time }
     if (jet > 0) {
-      mask = jetMaskFor(this.mask, fb.width * fb.height)
-      this.mask = mask
-      drawJet(fb, jetFrame, false, mask)
+      drawJet(fb, beam, false)
     }
     if (tone.on && share > 0) {
-      annulusTurns(look.time, sense, this.rot)
-      shadeDisc(fb, this.discFor(r, inclination), { cx: this.cx, cy: this.cy, cos, sin, sense, tone, rot: this.rot, mask, shadowPx: r, share })
+      setGas(this.gas, look.time, sense, r, tone)
+      shadeDisc(fb, this.discFor(r, inclination), { cx, cy, cos, sin, sense, tone, gas: this.gas, shadowPx: r, share, torn: torn > 0 ? this.arm : null, tornShare: torn })
     }
     if (jet > 0) {
-      jetFrame.boost = beam.front
-      drawJet(fb, jetFrame, true, null)
-      clearJetMask(mask as JetMask)
+      drawJet(fb, beam, true)
     }
-    const hazeShare = bandShare(core, HAZE_BAND)
-    if (haze !== null && hazeShare > 0) {
-      this.hazeFor(haze, { scale, inclination, hazeShare }, tone, Math.abs(look.lambda), sense, cos, sin, jet, axis, look.wind ?? 0)
+    const arcs = (1 - ease01(SKY_BAND[0], SKY_BAND[1], r)) * (1 - tone.share)
+    if (arcs > 0) {
+      drawSmallArcs(fb, this.skyFrame(look, arcs))
     }
+    const windShare = bandShare(core, HAZE_BAND) * Math.min(1, look.wind ?? 0)
+    if (haze !== null && windShare > 0) {
+      haze.depositBlob(cx / CLOUD_FACTOR, cy / CLOUD_FACTOR, (WIND.sigmaM * scale) / CLOUD_FACTOR, WIND.tint[0], WIND.tint[1], WIND.tint[2], WIND.gain * windShare)
+    }
+  }
+
+  private skyFrame(look: HoleLook, share: number): SkyFrame {
+    return { cx: this.cx, cy: this.cy, shadowPx: look.shadowPx, axis: look.axis ?? DEFAULT_AXIS, time: look.time, share }
   }
 
   /* The disc table a hole of this radius samples: the next rung of the shared ladder (the nearest built one while a deferred ladder is still filling), or a table of its own size for an off-default inclination. */
@@ -168,31 +194,6 @@ export class CloseHole {
     const index = rungIndexFor(r)
     this.ladder.want(index + 1)
     return this.ladder.best(index).table
-  }
-
-  private hazeFor(haze: CloudLayer, f: { scale: number; inclination: number; hazeShare: number }, tone: DiscTone, lambda: number, sense: number, cos: number, sin: number, jet: number, axis: number, wind: number): void {
-    const s = f.scale
-    const g = f.hazeShare
-    const cf = CLOUD_FACTOR
-    if (tone.on) {
-      const level = GLOW.gain * g * Math.max(0.15, Math.min(1, (Math.log10(lambda) + 4) / 4))
-      const sigma = (GLOW.sigmaM * s) / cf
-      const w = GLOW.warm
-      for (const [side, share] of [[-1, 1], [0, 0.6], [1, 0.25]] as const) {
-        const u = side * sense * GLOW.along * s
-        haze.depositBlob((this.cx + u * cos) / cf, (this.cy + u * sin) / cf, sigma, w[0], w[1], w[2], level * share)
-      }
-    }
-    if (wind > 0) {
-      haze.depositBlob(this.cx / cf, this.cy / cf, (WIND.sigmaM * s) / cf, WIND.tint[0], WIND.tint[1], WIND.tint[2], WIND.gain * g * Math.min(1, wind))
-    }
-    if (jet > 0) {
-      const along = s * Math.sin(f.inclination)
-      for (const z of JET_HAZE.at) {
-        const d = Math.min(z, JET.zMax) * along
-        haze.depositBlob((this.cx + d * Math.cos(axis)) / cf, (this.cy + d * Math.sin(axis)) / cf, (JET_HAZE.sigmaM * s) / cf, JET_HAZE.tint[0], JET_HAZE.tint[1], JET_HAZE.tint[2], JET_HAZE.gain * g * jet)
-      }
-    }
   }
 
   private lensAt(shadowPx: number): HoleLens {

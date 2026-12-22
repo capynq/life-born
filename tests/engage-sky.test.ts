@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from 'bun:test'
 import { Bloom, BLOOM_PEAK } from '../src/render/bloom'
 import { Camera } from '../src/render/camera'
-import { Effects, EFFECT_TIMINGS } from '../src/render/effects'
+import { Effects } from '../src/render/effects'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C, PALETTE_RGB, RAMP } from '../src/render/palette'
-import { drawPulsar, drawStar, giantPulse, pulsarPeriod, setTwinkleStill, twinkleWave } from '../src/render/stars'
+import { drawStar, giantPulse, motionTime, setTwinkleStill, twinkleWave } from '../src/render/stars'
 
 const SIZE = 64
 const CENTRE = 32
@@ -125,36 +125,25 @@ describe('bloom tone map', () => {
 })
 
 describe('softer flashes', () => {
-  test('a burst is white while it grows, then warms to star yellow', () => {
+  test('a supernova is white while it grows, then cools and is gone from over its shell', () => {
     const cam = new Camera()
     cam.setView(SIZE, SIZE)
-    const sx = Math.round(cam.worldToScreenX(0))
-    const sy = Math.round(cam.worldToScreenY(0))
-    const burst = {
-      kind: 'burst' as const,
-      x: 0,
-      y: 0,
-      born: 0,
-      duration: EFFECT_TIMINGS.burst,
-      radius: 8,
-      color: C.white,
+    cam.zoom = 3
+    const at = (age: number): number => {
+      const effects = new Effects()
+      effects.add({ kind: 'death', x: 0, y: 0, born: 0, duration: 7, shape: 'neutron', seed: 5, mass: 16, bodyId: -1, fast: false })
+      effects.update(age)
+      const fb = new Framebuffer(SIZE, SIZE)
+      effects.draw(fb, cam, age)
+      return fb.pixels[Math.round(cam.worldToScreenY(0)) * SIZE + Math.round(cam.worldToScreenX(0))]
     }
-
-    const early = new Framebuffer(SIZE, SIZE)
-    const earlyEffects = new Effects()
-    earlyEffects.add(burst)
-    earlyEffects.draw(early, cam, 0.1)
-    expect(early.pixels[sy * SIZE + sx]).toBe(C.white)
-
-    const late = new Framebuffer(SIZE, SIZE)
-    const lateEffects = new Effects()
-    lateEffects.add(burst)
-    lateEffects.draw(late, cam, 1.5)
-    expect(late.pixels[sy * SIZE + sx]).toBe(C.starYellow)
+    expect(at(0.15)).toBe(C.white)
+    expect([C.starRed, C.starOrange, C.starYellow] as number[]).toContain(at(1))
+    expect(at(1.4)).toBe(C.void)
   })
 })
 
-describe('reduced motion pulsars and giants', () => {
+describe('reduced motion holes, neutron stars and giants', () => {
   afterEach(() => {
     setTwinkleStill(false)
   })
@@ -166,28 +155,10 @@ describe('reduced motion pulsars and giants', () => {
     }
   })
 
-  test('a still pulsar holds one angle and never flashes white', () => {
+  test('a still sky stops the clock that turns black holes and neutron stars', () => {
+    expect(motionTime(7.9)).toBe(7.9)
     setTwinkleStill(true)
-    const id = 3
-    const a = new Framebuffer(SIZE, SIZE)
-    const b = new Framebuffer(SIZE, SIZE)
-    drawPulsar(a, CENTRE, CENTRE, id, 1.3)
-    drawPulsar(b, CENTRE, CENTRE, id, 7.9)
-    expect(Array.from(b.pixels)).toEqual(Array.from(a.pixels))
-    expect(countIndex(a, C.white)).toBe(0)
-  })
-
-  test('a moving pulsar does flash white at some phase, so the control is meaningful', () => {
-    setTwinkleStill(false)
-    const id = 3
-    let flashed = false
-    const period = pulsarPeriod(id)
-    for (let k = 0; k < 200 && !flashed; k++) {
-      const fb = new Framebuffer(SIZE, SIZE)
-      drawPulsar(fb, CENTRE, CENTRE, id, (k / 200) * period)
-      flashed = countIndex(fb, C.white) > 0
-    }
-    expect(flashed).toBe(true)
+    expect(motionTime(7.9)).toBe(motionTime(1.3))
   })
 })
 

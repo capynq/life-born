@@ -1,4 +1,4 @@
-import { jetEmissivity } from '../../src/render/closeHoleJet'
+import { jetEmissivity } from './refTone'
 
 /* Offline reference for the hole close-up: one Schwarzschild null geodesic per ray, integrated in 3D Cartesian form,
    x'' = -3 h^2 x / r^5 (G = c = M = 1, h = |x cross x'|), which traces the exact orbit u'' + u = 3u^2. Rays start

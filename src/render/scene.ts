@@ -5,11 +5,11 @@ import { Bloom } from './bloom'
 import { CloudLayer, type NebulaeLevel } from './cloudLayer'
 import { closeAlpha, fadeIn } from './closeup'
 import { drawCloseScene } from './closeScene'
-import { drawHoleStars } from './closeHoleStars'
 import { MapHoles } from './sceneHoles'
-import { holeBends, holeStarShare, prepareSelf } from './closeSelfDraw'
+import { drawSelfSky, holeBends, prepareSelf } from './closeSelfDraw'
 import { DarkMatterLayer, DustLayer } from './dust'
 import { Effects } from './effects'
+import { LINGER_AT } from './linger.constants'
 import { drawRipStreaks, drawTwinkle, type StreakStats } from './finaleLook'
 import { GalaxyBorders } from './galaxyBorders'
 import { drawGalaxyHint } from './galaxyHint'
@@ -72,6 +72,7 @@ export class SceneRenderer {
   private readonly rockyDust: DustLayer
   private readonly darkMatter: DarkMatterLayer
   readonly borders = new GalaxyBorders()
+  private readonly anchorOf = (uid: number) => this.borders.anchorOf(uid)
   readonly forms = new GalaxyForms()
   private readonly yields = new MemberYield()
   private readonly swarms: SwarmStars
@@ -139,8 +140,8 @@ export class SceneRenderer {
       prepareSelf(lens)
     }
     this.starfield.draw(fb, camera, state.realTime, holeBends(lens) ? lens.rigs.hole : undefined)
-    if (holeBends(lens)) {
-      drawHoleStars(fb, lens.rigs.hole, lens.focus.id, lens.cx, lens.cy, holeStarShare(lens))
+    if (lens !== undefined) {
+      drawSelfSky(fb, lens)
     }
     if (state.epoch === 'singularity') {
       drawSingularity(fb, camera, state.realTime, state.singularity)
@@ -169,6 +170,8 @@ export class SceneRenderer {
     if (civ !== undefined && !civ.view) {
       this.civTimed(() => this.territory.fill(fb, civ))
     }
+    this.effects.update(state.realTime, state.simTime)
+    this.effects.drawUnder(fb, camera, state.realTime, { clouds, view, galaxies: state.galaxies ?? [], anchorOf: this.anchorOf, stars: starAlpha, linger: LINGER_AT[this.cloudLevel] })
     this.swarms.begin(civ, alpha)
     this.swarms.drawSystems(fb, view, this.roster, camera, state, alpha)
     this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
@@ -195,7 +198,6 @@ export class SceneRenderer {
     if (state.firstLight !== undefined) {
       drawFirstLight(fb, camera, state.firstLight, clouds, grain)
     }
-    this.effects.update(state.realTime, state.simTime)
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)
     if (civ !== undefined) {
       this.civTimed(() => {

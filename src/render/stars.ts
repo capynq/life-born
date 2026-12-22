@@ -2,7 +2,7 @@ import { hash32 } from '../sim/rng'
 import type { Framebuffer } from './framebuffer'
 import { bayer } from './dither'
 import { C, RAMP } from './palette'
-import { emitDisc, line, rampCircle } from './raster'
+import { emitDisc, rampCircle } from './raster'
 
 const TONE_MASSES = [1, 3, 12, 40, 150]
 const TONE_VALUES = [0, 0.3, 0.55, 0.8, 1]
@@ -33,17 +33,6 @@ const GIANT_HALO_STRENGTH = 1.1
 const GIANT_HALO_FLOOR = 0.7
 const WHITE_DWARF_HALO_RADIUS = 3
 const WHITE_DWARF_HALO_STRENGTH = 0.35
-const PULSAR_GLOW_RADIUS = 1.5
-const PULSAR_GLOW_STRENGTH = 0.25
-const PULSAR_MIN_PERIOD = 1.2
-const PULSAR_PERIOD_SPAN = 1.4
-const PULSAR_SALT = 0x51a7
-const PULSAR_BEAM_NEAR = 2
-const PULSAR_BEAM_FAR = 5
-const PULSAR_SWEEP_SHARPNESS = 12
-const PULSAR_FLASH_THRESHOLD = 0.5
-const PULSAR_FLASH_RADIUS = 1.5
-const PULSAR_FLASH_STRENGTH = 0.5
 const UINT32_SCALE = 1 / 4294967296
 export const STAR_CORE_CAP_PX = 5
 export const GIANT_CORE_CAP_PX = 2 * STAR_CORE_CAP_PX
@@ -72,6 +61,17 @@ function unitHash(id: number, salt: number): number {
 }
 
 let twinkleStill = false
+
+const STILL_S = 1.1
+
+/* The clock of everything that turns by itself on the map: the wall clock, or one fixed moment when the player asked for less motion. */
+export function motionTime(realTime: number): number {
+  return twinkleStill ? STILL_S : realTime
+}
+
+export function motionStill(): boolean {
+  return twinkleStill
+}
 
 export function setTwinkleStill(on: boolean): void {
   twinkleStill = on
@@ -200,52 +200,4 @@ export function drawWhiteDwarf(fb: Framebuffer, sx: number, sy: number): void {
   fb.set(cx, cy + 1, C.ice)
   fb.set(cx, cy - 1, C.ice)
   fb.set(cx, cy, C.white)
-}
-
-const QUIET_NEUTRON_GLOW_RADIUS = 2
-const QUIET_NEUTRON_GLOW_STRENGTH = 0.08
-
-/* A neutron star past its pulsar years: a dim point with a faint glow, nothing sweeping. */
-export function drawQuietNeutron(fb: Framebuffer, sx: number, sy: number): void {
-  emitDisc(fb, sx, sy, QUIET_NEUTRON_GLOW_RADIUS, C.starBlue, QUIET_NEUTRON_GLOW_STRENGTH)
-  fb.set(Math.round(sx), Math.round(sy), C.slate)
-}
-
-export function pulsarPeriod(id: number): number {
-  return PULSAR_MIN_PERIOD + PULSAR_PERIOD_SPAN * hash32(id, PULSAR_SALT) * UINT32_SCALE
-}
-
-export function drawPulsar(fb: Framebuffer, sx: number, sy: number, id: number, realTime: number): void {
-  const cx = Math.round(sx)
-  const cy = Math.round(sy)
-  const period = pulsarPeriod(id)
-  const phase = hash32(id, PULSAR_SALT + 1) * UINT32_SCALE * 2 * Math.PI
-  const t = twinkleStill ? 0 : realTime
-  const angle = (2 * Math.PI * t) / period + phase
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
-  emitDisc(fb, sx, sy, PULSAR_GLOW_RADIUS, C.cyan, PULSAR_GLOW_STRENGTH)
-  fb.set(cx + 1, cy, C.teal)
-  fb.set(cx - 1, cy, C.teal)
-  fb.set(cx, cy + 1, C.teal)
-  fb.set(cx, cy - 1, C.teal)
-  for (const sign of [1, -1]) {
-    const dx = cos * sign
-    const dy = sin * sign
-    line(
-      fb,
-      Math.round(cx + dx * PULSAR_BEAM_NEAR),
-      Math.round(cy + dy * PULSAR_BEAM_NEAR),
-      Math.round(cx + dx * PULSAR_BEAM_FAR),
-      Math.round(cy + dy * PULSAR_BEAM_FAR),
-      C.cyan,
-    )
-  }
-  const sweep = Math.pow(Math.max(0, cos), PULSAR_SWEEP_SHARPNESS)
-  if (!twinkleStill && sweep > PULSAR_FLASH_THRESHOLD) {
-    fb.set(cx, cy, C.white)
-    emitDisc(fb, sx, sy, PULSAR_FLASH_RADIUS, C.cyan, PULSAR_FLASH_STRENGTH * sweep)
-  } else {
-    fb.set(cx, cy, C.cyan)
-  }
 }

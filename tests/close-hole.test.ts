@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { CloseHole, DEFAULT_AXIS, type HoleLook } from '../src/render/closeHole'
 import { B_CRIT, bracket, INCLINATION, N_PHI, orbitTable } from '../src/render/closeHoleOrbit'
 import { blankBent, bendInto, buildLens, einsteinRadius } from '../src/render/closeHoleLens'
-import { HOT_RAMP, RING_QUIET } from '../src/render/closeHoleShade'
+import { FIRE, QUIET_RING } from '../src/render/remnant.constants'
 import { HoleLadder, rungIndexFor } from '../src/render/closeHoleLadder'
 import { Framebuffer } from '../src/render/framebuffer'
 import { C } from '../src/render/palette'
@@ -82,18 +82,17 @@ describe('hole close-up geometry', () => {
     expect(Math.abs(median(edges) - integrated)).toBeLessThan(0.75)
   })
 
-  test('the quiet photon ring is a sparse faint dither around the shadow, not a solid marker', () => {
+  test('the quiet photon ring is a thin warm circle, whole on every axis', () => {
     const hole = new CloseHole()
+    const warm = new Set<number>(QUIET_RING)
     for (const axis of AXES) {
       const fb = render(hole, { axis })
       let ring = 0
       for (let i = 0; i < W * H; i++) {
-        if (fb.pixels[i] === RING_QUIET) {
-          ring++
-        }
+        ring += warm.has(fb.pixels[i]) ? 1 : 0
       }
-      expect(ring).toBeGreaterThan(2 * Math.PI * SIZE * 0.1)
-      expect(ring).toBeLessThan(2 * Math.PI * SIZE * 0.6)
+      expect(ring).toBeGreaterThan(2 * Math.PI * SIZE * 0.6)
+      expect(ring).toBeLessThan(2 * Math.PI * SIZE * 1.6)
     }
   })
 
@@ -216,7 +215,7 @@ describe('hole close-up geometry', () => {
     const skyJet = render(hole, { inclination, jet: 1 })
     const disc = render(hole, { inclination, lambda: 0.5 })
     const discJet = render(hole, { inclination, lambda: 0.5, jet: 1 })
-    const hot = new Set<number>(HOT_RAMP)
+    const hot = new Set<number>(FIRE)
     let hidden = 0
     for (let y = CY + 1; y < H; y++) {
       for (let x = 0; x < W; x++) {

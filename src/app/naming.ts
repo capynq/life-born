@@ -17,6 +17,8 @@ import type { NamingPort } from './ports'
 import { BodyRenamer, type BodyRename } from './bodyRenamer'
 import { savedRefOf, subjectKey, type RenameSubject } from './renameSubject'
 import { say } from '../ui/messages'
+import { remnantBook } from '../render/remnantBook'
+import { remnantWords } from '../ui/remnantWords'
 
 const NAME_HINT_KEY = 'lifeborn.nameHint'
 const NAME_HINT_MS = 5000
@@ -119,11 +121,17 @@ export class Naming {
     }
   }
 
-  /* What the player named: a star, or the white dwarf, pulsar, neutron star or black hole it is now. */
+  /* A neutron star that has been drawn goes by the word its card says. */
+  private kindWordAt(frame: { id: ArrayLike<number>; kind: ArrayLike<number>; flags: ArrayLike<number> }, index: number): string {
+    const id = frame.id[index]
+    return remnantWords.nameOf(id, { neutron: remnantBook.shownNeutron(id) }) ?? kindName(frame.kind[index], frame.flags[index])
+  }
+
+  /* What the player named: a star, or the white dwarf, neutron star of some kind or black hole it is now. */
   private nounOf(id: number): string {
     const frame = this.port.latest()
     const index = frame ? indexOfId(frame.id, frame.count, id) : -1
-    return !frame || index < 0 || frame.kind[index] === Kind.Star ? 'star' : kindName(frame.kind[index], frame.flags[index]).toLowerCase()
+    return !frame || index < 0 || frame.kind[index] === Kind.Star ? 'star' : this.kindWordAt(frame, index).toLowerCase()
   }
 
   releaseKey(key: number): void {
@@ -177,7 +185,7 @@ export class Naming {
     if (!frame || index < 0) {
       return designation
     }
-    return frame.kind[index] === Kind.Star ? designation : kindName(frame.kind[index], frame.flags[index])
+    return frame.kind[index] === Kind.Star ? designation : this.kindWordAt(frame, index)
   }
 
   namingOf(bodyId: number, kind: number, fallback: string): CardNaming | undefined {

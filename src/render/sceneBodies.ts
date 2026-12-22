@@ -5,8 +5,10 @@ import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { fillCircle, fillRect, ring } from './raster'
-import { drawGiant, drawPulsar, drawQuietNeutron, drawStar, drawWhiteDwarf } from './stars'
-import { rotationNow } from '../systems/spin'
+import { drawGiant, drawStar, drawWhiteDwarf, motionTime } from './stars'
+import { drawNeutronStar, neutronAxis, neutronPhase } from './neutronStar'
+import { remnantBook } from './remnantBook'
+import { holeFactsOf, neutronFactsOf } from './remnantFacts'
 import { drawPairDot, drawPairSuns } from './pairs'
 import { pairAt } from '../systems/pairDisplay'
 import { holeAxis } from '../systems/holeAxis'
@@ -32,14 +34,6 @@ const ROGUE_DISC_PX = 1.75
 function drawRogue(fb: Framebuffer, sx: number, sy: number): void {
   fillRect(fb, Math.round(sx) - 1, Math.round(sy) - 1, 2, 2, ROGUE_CORE_COLOR)
   ring(fb, sx, sy, ROGUE_RING_INNER_PX, ROGUE_RING_OUTER_PX, ROGUE_RING_COLOR, ROGUE_RING_DENSITY)
-}
-
-/* A neutron star beams only while the sim says it is a pulsar (its period under the death line of its field); a view without spin columns keeps the old always-beaming look. */
-export function beamsAt(view: BodyView, i: number): boolean {
-  if (view.rot === undefined || view.rotAge === undefined || view.mass === undefined || view.age === undefined) {
-    return true
-  }
-  return rotationNow(Kind.NeutronStar, view.mass[i], view.age[i], 0, view.rot[i], view.rotAge[i]).pulsar
 }
 
 export function drawBodies(
@@ -127,16 +121,11 @@ export function drawBodies(
         }
         break
       }
-      case Kind.NeutronStar:
-        if (beamsAt(view, i)) {
-          drawPulsar(fb, sx, sy, view.id ? view.id[i] : i, realTime)
-        } else {
-          drawQuietNeutron(fb, sx, sy)
-        }
-        if (grow > LOD_TABLES.neutron.disc) {
-          fillCircle(fb, sx, sy, grow, C.ice)
-        }
+      case Kind.NeutronStar: {
+        const id = view.id ? view.id[i] : i
+        drawNeutronStar(fb, sx, sy, grow, neutronAxis(id), remnantBook.neutron(id, neutronFactsOf(view, i), realTime, neutronPhase(id)), motionTime(realTime))
         break
+      }
       case Kind.Planet:
         if (view.flags && view.flags[i] & Flag.Rogue) {
           const discPx = ROGUE_DISC_PX * grow
@@ -151,7 +140,8 @@ export function drawBodies(
         }
         break
       case Kind.BlackHole: {
-        holes.add(fb, sx, sy, holeShadowPx(view.radius[i], camera.zoom), view.feed ? view.feed[i] : 0, view.holeJet ? view.holeJet[i] === 1 : false, holeAxis(worldSeed, view.id ? view.id[i] : i, state.time))
+        const id = view.id ? view.id[i] : i
+        holes.add(fb, sx, sy, holeShadowPx(view.radius[i], camera.zoom), remnantBook.hole(id, holeFactsOf(view, i, holeAxis(worldSeed, id, state.time)), realTime))
         break
       }
       case Kind.Comet:

@@ -214,7 +214,7 @@ describe('memories', () => {
 
   test('a memory is not in the effect list and draws nothing without a layer', () => {
     const fx = new Effects()
-    fx.add({ kind: 'remnant', x: 10, y: 10, born: 0, duration: MEMORY_S })
+    fx.add({ kind: 'nursery', x: 10, y: 10, born: 0, duration: MEMORY_S })
     expect(fx.list.length).toBe(0)
     const fb = new Framebuffer(WIDTH, HEIGHT)
     fx.draw(fb, camera(1), 2)

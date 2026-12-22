@@ -1,6 +1,10 @@
 import { Flag, Kind } from '../sim/bodies'
 import { isCentralHoleState } from '../galaxies/haloRows'
+import { neutronFactsOf } from '../render/remnantFacts'
+import { neutronVersion } from '../render/remnantLook'
 import { QUIET_NEUTRON_FLAG } from '../ui/describeKind'
+import { NEUTRON_WORDS } from '../ui/remnantWords.constants'
+import { lowerFirst } from '../ui/sentence'
 import { indexOfId } from '../ui/selection'
 
 /* A remnant counts as fresh for this many game seconds after its body appears. */
@@ -36,10 +40,9 @@ export interface StarHome {
   members: ReadonlySet<number>
 }
 
-const LABEL: Record<StarStopKind, string> = {
+const LABEL: Record<Exclude<StarStopKind, 'pulsar'>, string> = {
   giant: 'a red giant',
   whiteDwarf: 'a fresh white dwarf',
-  pulsar: 'a newborn pulsar',
   blackHole: 'a new black hole',
 }
 
@@ -73,7 +76,8 @@ export function pickStarStop(frame: StarFrame, homes: readonly StarHome[], seen:
     if (home === undefined || seen(`g${home.uid}`)) {
       continue
     }
-    const stop = { kind, starId: frame.id[i], uid: home.uid, caption: `${home.name} · ${LABEL[kind]}`, radius: frame.radius[i] }
+    const label = kind === 'pulsar' ? `a ${lowerFirst(NEUTRON_WORDS[neutronVersion(neutronFactsOf(frame, i))])}` : LABEL[kind]
+    const stop = { kind, starId: frame.id[i], uid: home.uid, caption: `${home.name} · ${label}`, radius: frame.radius[i] }
     ;(kind === 'giant' ? giants : remnants).push(stop)
   }
   const pool = giants.length > 0 ? giants : remnants

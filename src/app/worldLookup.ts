@@ -20,6 +20,8 @@ import { impactNote } from '../ui/impactNotes'
 import type { RogueCauses } from '../ui/rogueCauses'
 import { indexOfId } from '../ui/selection'
 import { hoverTextOf } from '../ui/tooltip'
+import { remnantWords } from '../ui/remnantWords'
+import { remnantBook } from '../render/remnantBook'
 import { QUIET_NEUTRON_FLAG } from '../ui/describeKind'
 import { isCentralHoleState } from '../galaxies/haloRows'
 import { Kind } from '../sim/bodies'
@@ -234,7 +236,7 @@ export class WorldLookup {
   readonly quietFlag = (frame: FrameData, index: number): number => (frame.kind[index] === Kind.NeutronStar && !rotationNow(Kind.NeutronStar, frame.mass[index], frame.age[index], 0, frame.rot[index], frame.rotAge[index]).pulsar ? QUIET_NEUTRON_FLAG : 0)
 
   readonly hoverOf = (frame: FrameData, index: number): string => {
-    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index] | this.quietFlag(frame, index), frame.progenitor[index], pairAt(this.d.seed, frame, index, frame.id[index]), isCentralHoleState(frame.holeState[index]))
+    const base = hoverTextOf(frame.kind[index], frame.mass[index], frame.flags[index] | this.quietFlag(frame, index), frame.progenitor[index], pairAt(this.d.seed, frame, index, frame.id[index]), isCentralHoleState(frame.holeState[index]), remnantWords.nameOf(frame.id[index], { hole: remnantBook.shownHole(frame.id[index]), neutron: remnantBook.shownNeutron(frame.id[index]) }))
     const rec = this.d.names.recordOfBody(frame.id[index])
     if (rec === undefined) {
       return base
