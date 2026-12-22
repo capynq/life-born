@@ -1,11 +1,13 @@
 import { CardLadder, type LadderStepView } from './cardLadder'
 import { artBox, artCanvas, SPRITE_ART } from './artUnit'
 import { EMBLEM_LARGE, EMBLEM_SMALL, iconUrl } from './civIcons'
+import { CivPortrait } from './civPortrait'
 import { drawSparkline } from './sparkline'
 import { element, setText } from './dom'
+import type { FaceLook } from './faces/kit'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
-/* The Civilisation tab (LB-124 card): the emblem and name in the civ's map hue, its stage as the rail's picture, its state now as the rail's badge, the stage ladder, what it holds with a growth line, gauges for its cohesion, prosperity and how built-up its home is, a few plain lines, its turning points newest first, the civs it has met (each a jump), and an open question. Each block is rewritten only when its own signature changes. */
+/* The Civilisation tab (LB-124 card): a portrait of its people, the emblem and name in the civ's map hue, its stage as the rail's picture, its state now as the rail's badge, the stage ladder, what it holds with a growth line, gauges for its cohesion, prosperity and how built-up its home is, a few plain lines, its turning points newest first, the civs it has met (each a jump), and an open question. Each block is rewritten only when its own signature changes. */
 
 export type CivStep = LadderStepView
 
@@ -54,6 +56,10 @@ export interface CivTabView {
   watching?: boolean
   /* The calm line under the head of a people that is a nod (nodText.ts); absent or empty for the others. */
   motto?: string
+  /* What its people look like; null or absent until the page knows for good (civFaces.ts). */
+  face?: FaceLook | null
+  /* The game clock stands, so the portrait holds still. */
+  paused?: boolean
 }
 
 export interface CivTabHandlers {
@@ -93,6 +99,7 @@ function setPic(tips: TipLayer, node: HTMLElement, url: string, tip: string): vo
 
 export class CivTab {
   readonly root: HTMLDivElement
+  private readonly portrait = new CivPortrait()
   private readonly emblem: HTMLSpanElement
   private readonly name: HTMLElement
   private readonly stageIcon: HTMLSpanElement
@@ -128,7 +135,6 @@ export class CivTab {
     this.stageIcon = pic(tips)
     this.stageText = element('span')
     meta.append(this.stageIcon, this.stageText)
-    words.append(this.name, meta)
     this.badge = element('span', 'civ-badge')
     this.badgeIcon = sprite()
     this.badgeText = element('span')
@@ -147,7 +153,10 @@ export class CivTab {
         h.watch?.(this.civ)
       }
     })
-    head.append(this.emblem, words, this.badge)
+    const signs = element('div', 'card-civ-signs')
+    signs.append(this.emblem, this.badge)
+    words.append(signs, this.name, meta, this.watch)
+    head.append(this.portrait.root, words)
     this.motto = element('div', 'card-civ-motto')
     this.motto.hidden = true
     this.ladder = new CardLadder(tips, 'card-civ-ladder', 'Stages')
@@ -170,13 +179,14 @@ export class CivTab {
         h.pickAsk(this.askKey)
       }
     })
-    this.root.append(head, this.motto, this.watch, this.ask, this.ladder.root, this.holds, this.meters, this.lines, this.turns, this.relations)
+    this.root.append(head, this.motto, this.ask, this.ladder.root, this.holds, this.meters, this.lines, this.turns, this.relations)
   }
 
   show(v: CivTabView): void {
     this.root.style.setProperty('--civ-hue', v.hue)
     this.root.classList.toggle('is-ended', v.ended)
     this.civ = v.civ
+    this.portrait.show(v.civ, v.name, v.face ?? null, undefined, v.paused)
     this.showWatch(v)
     if (this.changed('head', `${v.civ}|${v.name}|${v.crest}|${v.stage.icon}|${v.stage.text}|${v.stage.tip}`)) {
       this.emblem.style.backgroundImage = v.crest === '' ? '' : `url(${v.crest})`

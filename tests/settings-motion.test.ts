@@ -118,6 +118,53 @@ describe('reduced motion precedence', () => {
   })
 })
 
+describe('a change of the system reduced motion setting', () => {
+  test('is heard although reducedMotion() reads the setting before the change event arrives', async () => {
+    const path = '../src/ui/motion?change'
+    const motion = (await import(path)) as typeof import('../src/ui/motion')
+    let system = false
+    const lists: { seen: boolean; hear: (() => void)[] }[] = []
+    const matchMedia = (): unknown => {
+      const list = {
+        seen: system,
+        hear: [] as (() => void)[],
+        get matches(): boolean {
+          this.seen = system
+          return system
+        },
+        addEventListener(_: string, listener: () => void): void {
+          this.hear.push(listener)
+        },
+      }
+      lists.push(list)
+      return list
+    }
+    const dispatch = (): void => {
+      for (const list of lists.filter((l) => l.seen !== system)) {
+        list.seen = system
+        list.hear.forEach((listener) => listener())
+      }
+    }
+    const g = globalThis as { window?: unknown }
+    const held = g.window
+    try {
+      motion.onMotionChange(() => {})()
+      g.window = { matchMedia }
+      const heard: boolean[] = []
+      motion.onMotionChange((reduced) => heard.push(reduced))
+      system = true
+      expect(motion.reducedMotion()).toBe(true)
+      dispatch()
+      system = false
+      expect(motion.reducedMotion()).toBe(false)
+      dispatch()
+      expect(heard).toEqual([false, true, false])
+    } finally {
+      g.window = held
+    }
+  })
+})
+
 describe('reduced motion effects', () => {
   test('a still twinkle does not change with time', () => {
     setTwinkleStill(true)

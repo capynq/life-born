@@ -15,10 +15,12 @@ import type { ShareView } from '../ui/shareBar'
 import { civNoteOf, civPlaceOf, civTabView, galaxyCivLine } from './civCard'
 import { galaxyShares } from './civShare'
 import { CivChronicle } from './civChronicle'
+import { CivFaces } from './civFaces'
 import { CivFirsts, type UnitedGalaxy } from './civFirsts'
 import { CivLayer } from './civLayer'
 import { CivLooks } from './civLooks'
 import { CivNods } from './civNods'
+import { CivShields } from './civShields'
 import { NOD_HUE } from './civNods.constants'
 import { NOD_TEXT } from '../ui/nodText'
 import { CivPresence } from './civRosterUi'
@@ -81,6 +83,7 @@ export class CivPage {
   readonly firsts: CivFirsts
   readonly panel: AskPanel
   readonly presence: CivPresence
+  private readonly faces: CivFaces
   readonly chronicle = new CivChronicle()
   readonly timeline: CivTimeline
   /* Watch mode (LB-124), once attachWatch ran. */
@@ -100,6 +103,7 @@ export class CivPage {
     this.layer.map.borders = this.chronicle.borders
     this.attachNods()
     this.timeline = new CivTimeline(d.seed)
+    this.faces = new CivFaces({ seed: d.seed, book, shields: new CivShields({ seed: d.seed, book, hues: this.layer.hues, nodOf: (civ) => this.layer.nods?.nodOf(civ) ?? null }) })
     this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
     this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
     this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, whereOf: (civ, frame) => this.watch.whereOf(civ, frame), swarms: this.layer.swarms, pulse: (sysId, civ) => this.layer.fx.pulse(sysId, civ, 'found', this.eventAt) })
@@ -262,7 +266,7 @@ export class CivPage {
     }
   }
 
-  /* The card's civ facts for the selected star (planet null) or world, rebuilt only when the book, the roster, the heard turning points, the asks, the place or the wall second changes. `at` is the tick's wall time in ms. */
+  /* The card's civ facts for the selected star (planet null) or world, rebuilt only when the book, the roster, the heard turning points, the asks, the map hues, the pause, the place or the wall second changes. `at` is the tick's wall time in ms. */
   cardFor(frame: FrameData, index: number, planet: number | null, at: number): CivCardFacts {
     const sysId = frame.sysId[index] >= 0 ? frame.sysId[index] : frame.id[index]
     const hostId = frame.id[index]
@@ -271,7 +275,7 @@ export class CivPage {
     const saved = planet !== null && this.d.saved.planetSaved(sysId, planet)
     const asks = this.watch.asks
     const watched = this.watching?.watched ?? -1
-    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${book.rev}|${this.presence.roster.version}|${this.chronicle.rev}|${asks.length}|${Math.floor(at / 1000)}|${watched}|${this.layer.swarms.rev}`
+    const key = `${sysId}|${hostId}|${planet}|${rung}|${saved}|${book.rev}|${this.presence.roster.version}|${this.chronicle.rev}|${asks.length}|${Math.floor(at / 1000)}|${watched}|${this.layer.swarms.rev}|${this.layer.hues.size}|${this.layer.hues.changes}|${frame.speed === 0}`
     if (key === this.cardKey) {
       return this.cardFacts
     }
@@ -300,6 +304,8 @@ export class CivPage {
     this.cardFacts.swarm = planet === null ? swarmCardOf(this.d.seed, this.layer.swarms.of(hostId), (civ) => this.presence.hueOf(civ, false)) : null
     if (this.cardFacts.view !== null) {
       const nod = this.layer.nods?.nodOf(this.cardFacts.view.civ) ?? null
+      this.cardFacts.view.face = this.faces.lookOf(this.cardFacts.view.civ, this.cardFacts.view.ended)
+      this.cardFacts.view.paused = frame.speed === 0
       this.cardFacts.view.motto = nod === null ? '' : NOD_TEXT[nod].line
       this.cardFacts.view.watching = this.cardFacts.view.civ === watched
     }

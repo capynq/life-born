@@ -19,7 +19,7 @@ type Listener = (reduced: boolean) => void
 let setting: MotionSetting = 'auto'
 const listeners = new Set<Listener>()
 let osQuery: MediaQueryList | null = null
-let watching = false
+let watched: MediaQueryList | null = null
 
 function osQueryList(): MediaQueryList | null {
   if (osQuery === null && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -52,13 +52,19 @@ export function setMotionSetting(next: MotionSetting): void {
   emit()
 }
 
+/* A list of its own that nothing reads: Chromium drops the change event of a list whose `matches` was read between the change and the event, and reducedMotion() reads the other one every tick. */
+function watchOs(): void {
+  if (watched === null && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    const list = window.matchMedia(OS_REDUCED_MOTION_QUERY)
+    list.addEventListener('change', emit)
+    watched = list
+  }
+}
+
 export function onMotionChange(listener: Listener): () => void {
   listeners.add(listener)
   listener(reducedMotion())
-  if (!watching) {
-    watching = true
-    osQueryList()?.addEventListener('change', emit)
-  }
+  watchOs()
   return () => {
     listeners.delete(listener)
   }

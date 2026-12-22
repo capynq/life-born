@@ -32,14 +32,15 @@ export class CivShields {
 
   lookOf(civ: number, gone: boolean): ShieldLook {
     const { book, hues } = this.d
-    const origin = this.originOf(civ)
+    const known = this.knownOrigin(civ)
+    const origin = known === undefined ? 'land' : known
     const info = book.civs.get(civ)
     const stars = info !== undefined ? info.stage === STAGE.starfaring : (book.epitaphs.get(civ)?.stars ?? false)
     return { home: origin ?? 'land', charge: this.d.nodOf?.(civ) ?? this.charges.of(civ, origin), hue: hues.hueOf(civ), pattern: gone ? 0 : hues.patternOf(civ), stars, brokeAway: origin === null, gone }
   }
 
-  /* The kind of its home world, or null for a people that broke away. */
-  private originOf(civ: number): HomeKind | null {
+  /* The kind of its home world, or null for a people that broke away; undefined while the page has not been told yet. */
+  knownOrigin(civ: number): HomeKind | null | undefined {
     const known = this.origins.get(civ)
     if (known !== undefined) {
       return known
@@ -48,10 +49,9 @@ export class CivShields {
     if (found !== undefined) {
       this.origins.set(civ, found)
     }
-    return found === undefined ? 'land' : found
+    return found
   }
 
-  /* Undefined while the page has not been told yet. */
   private findOrigin(civ: number): HomeKind | null | undefined {
     const { book, seed } = this.d
     const info = book.civs.get(civ)
