@@ -31,7 +31,6 @@ import { civBands, civSceneOf } from '../civScene'
 import type { CivPage } from '../civWiring'
 import type { Markers } from '../markers'
 import type { ImpactWiring } from '../impactWiring'
-import { CIV_VIEW_DIM } from '../../render/civView'
 import { LABEL_BOX_PX } from '../../galaxies/labels'
 import { reducedMotion } from '../../ui/motion'
 import { ART_SCALE } from '../../config'
@@ -206,6 +205,6 @@ export class DrawPhase {
 
   present(): void {
     const { scene, presenter, opening, lateStory } = this.d
-    presenter.present(scene.fb, scene.bloom, scene.activeClouds(), combineGrade(opening.finale.look(), lateStory.tint()), this.d.civPage.view && this.d.civs.seen ? CIV_VIEW_DIM : 1)
+    presenter.present(scene.fb, scene.bloom, scene.activeClouds(), combineGrade(opening.finale.look(), lateStory.tint()), scene.gas)
   }
 }

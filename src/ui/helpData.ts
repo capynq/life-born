@@ -70,7 +70,7 @@ export const CONTROL_GROUPS: readonly { id: ControlGroupId; entries: readonly En
       { keys: 'X', text: 'codex: the panel at the bottom left, with the Saved, Story and Timeline tabs' },
       { keys: 'B', text: 'save the selected body: it is kept in the codex Saved tab, and its events reach the Story tab and pop-ups · a saved world also watches the civilisation that rises on it · press again to unsave' },
       { keys: '1 to 4', text: "a saved world's civilisation at a turning point: the panel above the dock asks, and the clock holds at a year a second · press a number or click an answer, or let them decide · unsaved civilisations decide alone" },
-      { keys: 'V', text: "civilisations view: dims the stars and gas so every civilisation's region stands out · the View button on the list of civilisations does the same" },
+      { keys: 'V', text: "civilisations view: lays dark glass in each people's colour behind its stars and dims the sky · the View button on the list of civilisations does the same" },
       { keys: 'J', text: 'next civilisation: flies to its capital world, biggest first · the list on the left lists every civilisation (click a row to fly there), and the HUD count does the same as J' },
       { keys: 'W', text: "watch a civilisation: the clock moves to their pace and a strip above the dock shows their stages and what happens to them · it picks the selected place's civilisation, or the one picked on the list · the Watch buttons on the list and the card do the same · W, Esc or Stop ends it" },
       { keys: 'G', text: 'galaxy finder: galaxies by star count · click a row or use ↑ ↓ Enter to fly there · the HUD galaxy line opens it too' },

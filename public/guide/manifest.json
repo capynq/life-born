@@ -652,17 +652,17 @@
   "map.land": {
    "img": "map",
    "mark": [
-    504,
-    480,
+    156,
+    168,
     48,
     48
    ]
   },
-  "map.shared": {
+  "map.traffic": {
    "img": "map",
    "mark": [
-    300,
-    600,
+    794,
+    143,
     48,
     48
    ]
@@ -670,22 +670,22 @@
   "map.banner": {
    "img": "map",
    "mark": [
-    482,
-    331,
-    146,
+    577,
+    198,
+    141,
     52
    ]
   },
   "map.edge": {
    "img": "map",
    "mark": [
-    776,
-    762,
-    151,
+    18,
+    9,
+    159,
     30
    ]
   },
-  "map.pips": {
+  "map.pick": {
    "img": "map-close",
    "mark": [
     226,

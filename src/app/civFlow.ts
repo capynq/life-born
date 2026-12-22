@@ -1,13 +1,15 @@
 import { hash32 } from '../sim/rng'
 import { effectOf, PATTERN } from '../systems/civ/patterns'
 import { STOCK_CAP } from '../systems/civ/vars'
-import { edgeInk, MAP_INK } from '../render/civInk'
-import { LINE } from '../render/civMarks'
-import type { CivMapBuilder } from './civMap'
+import { over } from '../render/glass/ease'
+import { SHOWN_ZOOM } from '../render/glass/glass.constants'
+import { LANE_BOW, LANE_BOWED, LANE_LEAST_PX } from '../render/glass/lanes.constants'
+import type { CivMapBuilder, CivSceneInput } from './civMap'
 import { CivTrunk } from './civTrunk'
-import { FLOW_DASH_PX, FLOW_END_SHARE, FLOW_LANE_EVERY, FLOW_LEVELS, FLOW_MAX_DOTS, FLOW_MAX_SHIFT, FLOW_MIN_BUSY, FLOW_PHASE_PX, FLOW_SMOOTH_S, FLOW_SPACING_PX, FLOW_SPEED_PX } from './civTraffic.constants'
+import { FLOW_LEVELS, FLOW_MIN_BUSY, FLOW_SMOOTH_S, LANE_OFF_PX } from './civTraffic.constants'
+import { RULES } from './zoomLadder'
 
-/* Trade flow on the drawn routes (LB-133 step 2; design 3 and 3.1: a real lane, a real volume, never a fake event). A dot is a mark, not a thing: it is not picked, has no card and never arrives as news. The lane is a route the galaxy layer already draws (a trade link between two lights of one civ). Its volume is how many of the civ's lights trade through it on their way to the capital (civTrunk.ts: the civ's links as a tree from its capital), times the gross figure of its two ends (a young colony's share and stock still climbing keep its lane thin), times the civ's pattern (a trade boom 2, a golden age 1.5; none in a dark age or a civil war). The sim's net link flow cannot give the volume: balanced trade nets exactly 0 on two links in three. Dots run toward the capital, which changes only when the civ's links or capital change, and a turn is eased through no dots, so a lane never flickers back and forth at a fast clock. A lane's level (civTraffic.constants) sets the gap between its dots: dots sit every `spacing` pixels on a line that moves at FLOW_SPEED_PX, from a phase of the lane's two system ids, and every spacing is a power of two of one base, so a lane whose level changes gains or loses dots and none jumps. Motion rides the traffic clock (still while the game is paused). A dot is a short solid dash, a pale head (the shared edge grey, so it reads on every hue and over the civ's own route) and a tail in the civ's edge ink, either drawn or not: a dithered alpha on a moving pixel blinks as it crosses the Bayer cells. */
+/* Trade flow on the lanes in view (LB-133; docs/design/2026-12-11-traffic-and-zoom-levels.md 3 and 3.1: a real lane, a real volume, never a fake event). A light on a lane is a mark, not a thing: it is not picked, has no card and never arrives as news. A lane is a trade link between two lights of one civ. Its volume is how many of the civ's lights trade through it on their way to the capital (civTrunk.ts: the civ's links as a tree from its capital), times the gross figure of its two ends (a young colony's share and stock still climbing keep its lane thin), times the civ's pattern (a trade boom 2, a golden age 1.5; none in a dark age or a civil war). The sim's net link flow cannot give the volume: balanced trade nets exactly 0 on two links in three. Lights run toward the capital, which changes only when the civ's links or capital change, and a turn is eased through none, so a lane never flickers back and forth at a fast clock. This hands each lane to the renderer (render/glass/lanes.ts), which moves its lights on the traffic clock. */
 
 /* What the civ's running pattern does to its trade: 0 for none, else the sim's flow multiplier (a trade boom 2, a golden age 1.5). */
 export function flowMulOf(pattern: number, phase: number): number {
@@ -32,30 +34,18 @@ export function flowLevelOf(busy: number): number {
   return Math.max(0, Math.min(FLOW_LEVELS - 1, Math.floor(Math.log2(busy))))
 }
 
-/* The gap between a lane's dots in pixels at a level, after `shift` doublings for the frame's cap. */
-export function spacingOf(level: number, shift: number): number {
-  return FLOW_SPACING_PX * 2 ** (shift - level)
-}
-
-/* A link's phase, 0 to 1, from its two systems only. */
-export function phaseOf(sysA: number, sysB: number): number {
-  return hash32(Math.min(sysA, sysB), Math.max(sysA, sysB)) / 4294967296
-}
-
-/* How far the first dot is from the lane's source, in pixels, at traffic clock `flow`: the next ones follow every `spacing`. */
-export function firstDot(flow: number, phase: number, spacing: number): number {
-  const d = flow * FLOW_SPEED_PX + phase * FLOW_PHASE_PX
-  return d - Math.floor(d / spacing) * spacing
+/* How far a lane has come in: with its zoom, and with how near its nearer end is to the view, so none appears at once. */
+export function laneShown(input: Pick<CivSceneInput, 'camera' | 'far' | 'system'>, ax: number, ay: number, bx: number, by: number): number {
+  const { viewW, viewH, zoom } = input.camera
+  const off = (x: number, y: number): number => Math.max(0, -x, -y, x - viewW, y - viewH)
+  return over(SHOWN_ZOOM, zoom) * (1 - over([0, LANE_OFF_PX], Math.min(off(ax, ay), off(bx, by)))) * RULES.tradeFlow.alpha(input)
 }
 
 export interface FlowStats {
   routes: number
-  /* Lanes with no dots, then at each level. */
+  /* Lanes with no lights, then at each level. */
   byLevel: number[]
-  /* Dash heads drawn in the last scene. */
-  heads: number
-  shift: number
-  /* Lanes whose dots turned round between scenes while shown, since the layer began (a turn eased through no dots is not one), and lanes whose direction toward the capital turned at all (eased or not). */
+  /* Lanes whose lights turned round between scenes while shown, since the layer began (a turn eased through none is not one), and lanes whose direction toward the capital turned at all (eased or not). */
   flips: number
   turns: number
   /* Drawn lanes whose sim net flow is non-zero and runs toward the capital, against it, or is zero. */
@@ -65,12 +55,12 @@ export interface FlowStats {
   fromCapital: number
 }
 
-/* The routes the flow draws on, as scratch the builder reuses: a route's index, its eased busyness, its level, its length and whether it runs from its first light to its second. */
+/* The routes the flow draws on, as scratch the builder reuses: a route's index, its eased busyness, its level and whether it runs from its first light to its second. */
 export class TradeFlow {
   readonly trunk = new CivTrunk()
   private route = new Int32Array(0)
+  private busy = new Float32Array(0)
   private level = new Int8Array(0)
-  private length = new Float32Array(0)
   private forward = new Uint8Array(0)
   private readonly held = new Map<number, number>()
   private readonly ways = new Map<number, boolean>()
@@ -78,8 +68,6 @@ export class TradeFlow {
   private heldAt = 0
   private ease = 0
   private routes = 0
-  private shift = 0
-  private heads = 0
   private flips = 0
   private turns = 0
   private readonly real: [number, number, number] = [0, 0, 0]
@@ -89,10 +77,10 @@ export class TradeFlow {
     for (let i = 0; i < this.routes; i++) {
       byLevel[this.level[i] + 1]++
     }
-    return { routes: this.routes, byLevel, heads: this.heads, shift: this.shift, flips: this.flips, real: [...this.real], pieces: this.trunk.pieces, fromCapital: this.trunk.fromCapital, turns: this.turns }
+    return { routes: this.routes, byLevel, flips: this.flips, real: [...this.real], pieces: this.trunk.pieces, fromCapital: this.trunk.fromCapital, turns: this.turns }
   }
 
-  add(m: CivMapBuilder): void {
+  add(m: CivMapBuilder, input: CivSceneInput): void {
     const drawn = m.drawn
     this.trunk.sync(m.book, m.shapes)
     this.fit(drawn.length)
@@ -100,26 +88,8 @@ export class TradeFlow {
     const at = m.fx.clock.flow
     this.ease = at > this.heldAt ? 1 - Math.exp(-(at - this.heldAt) / FLOW_SMOOTH_S) : 0
     this.heldAt = at
-    let total = this.measure(m, drawn)
-    this.shift = 0
-    while (total > FLOW_MAX_DOTS && this.shift < FLOW_MAX_SHIFT) {
-      this.shift++
-      total = this.total(drawn.length)
-    }
-    this.weigh(m, drawn.length)
-    this.emit(m, drawn.length)
-  }
-
-  /* Each drawn route's line takes its lane's weight (FLOW_LANE_EVERY): a quiet or frontier lane is sparse dots, a trunk lane solid, so the busy core reads in a still frame. The selected civ's routes stay solid. addRoutes pushes one line per drawn route, in order. */
-  private weigh(m: CivMapBuilder, n: number): void {
-    const lines = m.scene.lines
-    if (lines.length !== n * LINE) {
-      return
-    }
-    for (let i = 0; i < n; i++) {
-      const o = i * LINE + 6
-      lines[o] = lines[o] === 1 ? 1 : FLOW_LANE_EVERY[this.level[i] + 1]
-    }
+    this.measure(m, drawn)
+    this.lay(m, input, drawn.length)
   }
 
   private fit(n: number): void {
@@ -127,7 +97,7 @@ export class TradeFlow {
       const size = Math.max(n, this.route.length * 2, 64)
       this.route = new Int32Array(size)
       this.level = new Int8Array(size)
-      this.length = new Float32Array(size)
+      this.busy = new Float32Array(size)
       this.forward = new Uint8Array(size)
     }
   }
@@ -159,7 +129,7 @@ export class TradeFlow {
     this.seen.clear()
   }
 
-  private measure(m: CivMapBuilder, drawn: readonly number[]): number {
+  private measure(m: CivMapBuilder, drawn: readonly number[]): void {
     const b = m.book
     const { routes } = m.shapes
     this.real.fill(0)
@@ -177,72 +147,37 @@ export class TradeFlow {
       this.real[net === 0 ? 2 : net > 0 === lane > 0 ? 0 : 1]++
       const held = this.eased(key, lane > 0 === lowFirst ? busy : -busy, lane > 0 === lowFirst)
       this.route[i] = k
+      this.busy[i] = Math.abs(held)
       this.level[i] = flowLevelOf(Math.abs(held))
       this.forward[i] = held > 0 === lowFirst ? 1 : 0
-      this.length[i] = Math.hypot(m.rowX[q] - m.rowX[p], m.rowY[q] - m.rowY[p])
     }
     this.forget()
-    return this.total(drawn.length)
   }
 
-  /* The dash pixels the lanes would draw at the current shift. */
-  private total(n: number): number {
-    let sum = 0
-    for (let i = 0; i < n; i++) {
-      const level = this.level[i]
-      if (level >= 0) {
-        sum += (this.length[i] / spacingOf(level, this.shift)) * FLOW_DASH_PX[level]
-      }
-    }
-    return sum
-  }
-
-  private emit(m: CivMapBuilder, n: number): void {
+  /* Each lane with trade on it, from the light its goods leave to the one they run to, bowed aside by a side of its own. */
+  private lay(m: CivMapBuilder, input: CivSceneInput, n: number): void {
     const b = m.book
-    const flow = m.fx.clock.flow
     const { routes } = m.shapes
-    const dots = m.scene.dots
-    this.heads = 0
+    const lanes = m.scene.lanes
     for (let i = 0; i < n; i++) {
-      const level = this.level[i]
-      const length = this.length[i]
-      if (level < 0 || !(length >= 1)) {
+      if (this.level[i] < 0) {
         continue
       }
-      const k = this.route[i]
-      let p = routes[2 * k]
-      let q = routes[2 * k + 1]
-      const hue = m.hues.hueOf(b.civ[p])
-      if (hue < 0) {
+      const from = routes[2 * this.route[i] + (this.forward[i] === 1 ? 0 : 1)]
+      const to = routes[2 * this.route[i] + (this.forward[i] === 1 ? 1 : 0)]
+      const ax = m.rowX[from]
+      const ay = m.rowY[from]
+      const bx = m.rowX[to]
+      const by = m.rowY[to]
+      const span = Math.hypot(bx - ax, by - ay)
+      const shown = laneShown(input, ax, ay, bx, by)
+      const hue = m.hues.hueOf(b.civ[from])
+      if (hue < 0 || shown <= 0 || !(span >= LANE_LEAST_PX)) {
         continue
       }
-      const phase = phaseOf(b.sys[p], b.sys[q])
-      if (this.forward[i] === 0) {
-        const swap = p
-        p = q
-        q = swap
-      }
-      const ax = m.rowX[p]
-      const ay = m.rowY[p]
-      const ux = (m.rowX[q] - ax) / length
-      const uy = (m.rowY[q] - ay) / length
-      const spacing = spacingOf(level, this.shift)
-      const dash = FLOW_DASH_PX[level]
-      const lo = FLOW_END_SHARE * length
-      const hi = length - lo
-      const head = MAP_INK.sharedEdge
-      const tail = edgeInk(hue)
-      for (let d = firstDot(flow, phase, spacing); d < hi; d += spacing) {
-        if (d <= lo) {
-          continue
-        }
-        for (let t = dash - 1; t > 0; t--) {
-          const back = Math.max(lo, d - t)
-          dots.push(ax + ux * back, ay + uy * back, tail, 1)
-        }
-        dots.push(ax + ux * d, ay + uy * d, head, 1)
-        this.heads++
-      }
+      const seed = hash32(Math.min(b.sys[from], b.sys[to]), Math.max(b.sys[from], b.sys[to]))
+      const bow = LANE_BOW * ((seed & 1) === 1 ? 1 : -1) * (b.sys[from] < b.sys[to] ? 1 : -1)
+      lanes.push({ civ: b.civ[from], hue, tone: m.hues.patternOf(b.civ[from]), level: this.level[i], busy: this.busy[i], ax, ay, bx, by, mx: (ax + bx) / 2 - (by - ay) * bow, my: (ay + by) / 2 + (bx - ax) * bow, length: span * LANE_BOWED, seed, shown })
     }
   }
 }

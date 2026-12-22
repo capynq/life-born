@@ -1,0 +1,7 @@
+/* A real galaxy whose spin reading crosses the disc line twice: raw, and with a latch and a fade. */
+import { load, Sheet } from './base'; import { looksOf, type Look } from './look'; import { scene } from './comp'; import { PAINT } from './painters'; import { readdirSync } from 'node:fs'
+const recs = readdirSync('rec').filter((x) => x.startsWith('settled-war')).map((x) => x.slice(0, -3)).sort((a, b) => Number(a.split('-').pop()) - Number(b.split('-').pop()))
+const s = new Sheet(11 * 98 * 0 + 6 * 98, 11 * 98), as = (L: Look, disc: boolean): Look => { const at = (L as any)._f ??= {}; return at[+disc] ??= disc ? { ...L, disc: Math.max(0.6, L.disc), clump: 0 } : { ...L, disc: 0.1, q: 0.95 } }
+const lat = (f: number) => (d: string) => ({ ...PAINT[d], draw: (fb: any, cl: any, L: any, p: any, r: any) => { const D = as(L, true), B = as(L, false); if (f > 0) PAINT[d].draw(fb, cl, B, { ...p, alpha: p.alpha * Math.sqrt(f) }, r); if (f < 1) PAINT[d].draw(fb, cl, D, { ...p, alpha: p.alpha * Math.sqrt(1 - f) }, r) } })
+;['A', 'B', 'C'].forEach((d, k) => recs.forEach((n, i) => { const r = load(n), L = looksOf(r).find((l) => l.name === 'Rhuoevel')!, o = { w: 64, h: 64, k: 1.5 as number, zoom: 25 / L.R, x: L.cx, y: L.cy }; o.k = 1; const o2 = { ...o, w: 96, h: 96, zoom: 40 / L.R }; s.put(scene(r, o2, PAINT[d]), i * 98, k * 196); s.put(scene(r, o2, lat(i / 10)(d)), i * 98, k * 196 + 98) }))
+await s.save('latch.png')

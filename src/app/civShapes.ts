@@ -1,14 +1,14 @@
 import { LIGHT_FLAG } from '../systems/civ/config'
 import type { CivBook } from './civBook'
+import { CivTopology } from './civTopology'
 
-/* Each civ's map shape in table terms (LB-124), rebuilt only when the book's rows or lights change (`rev`): its settled light rows in one run (so the territory renderer meets a civ's stamps together), the row of its capital (none when the capital is a system it has not settled, such as a seat world at home before its home star is a light: the map then finds the capital by its system), its team for contact fronts (a breakaway and its parent share one, so they meet on a border, not a front), and its trade routes as row pairs from the light rows' link columns. A civ with no settled light (before the leap, or one that stayed home) keeps an empty run and is drawn at its home. */
+/* Each civ's map shape in table terms (LB-124), rebuilt only when its lights change hands or are joined anew (`version`): its settled light rows in one run (so a people's stars come together), the row of its capital (none when the capital is a system it has not settled, such as a seat world at home before its home star is a light: the map then finds the capital by its system), and its trade routes as row pairs from the light rows' link columns. A civ with no settled light (before the leap, or one that stayed home) keeps an empty run and is drawn at its home. */
 
 export interface CivShape {
   civ: number
   from: number
   to: number
   capital: number
-  team: number
 }
 
 const LINKS = 4
@@ -19,16 +19,27 @@ export class CivShapes {
   readonly byCiv = new Map<number, CivShape>()
   /* Light rows in civ runs; `shapes[k]` spans order[from..to). */
   order = new Int32Array(0)
+  /* The systems some people has settled. */
+  readonly settled = new Set<number>()
   /* Pairs of light rows joined by a trade link. */
   routes = new Int32Array(0)
   routeCount = 0
   private rev = -1
+  private readonly topology = new CivTopology()
+
+  /* Rises when the shapes are built again. */
+  get version(): number {
+    return this.topology.version
+  }
 
   sync(book: CivBook): boolean {
     if (book.rev === this.rev) {
       return false
     }
     this.rev = book.rev
+    if (!this.topology.sync(book)) {
+      return false
+    }
     this.rebuild(book)
     return true
   }
@@ -36,6 +47,7 @@ export class CivShapes {
   private rebuild(book: CivBook): void {
     this.shapes.length = 0
     this.byCiv.clear()
+    this.settled.clear()
     if (this.order.length < book.count) {
       this.order = new Int32Array(Math.max(book.count, this.order.length * 2, 64))
     }
@@ -53,6 +65,7 @@ export class CivShapes {
       }
       list.push(r)
       rowOfSys.set(book.sys[r] * 65536 + civ, r)
+      this.settled.add(book.sys[r])
     }
     const civs = [...new Set([...book.civs.keys(), ...rowsOf.keys()])].sort((a, b) => a - b)
     let n = 0
@@ -69,7 +82,7 @@ export class CivShapes {
       if (capital < 0 && capitalSys < 0) {
         capital = rows.find((r) => (book.flags[r] & LIGHT_FLAG.capital) !== 0) ?? -1
       }
-      const shape: CivShape = { civ, from: n, to: n + rows.length, capital, team: teamOf(book, civ) }
+      const shape: CivShape = { civ, from: n, to: n + rows.length, capital }
       for (const r of rows) {
         this.order[n++] = r
       }
@@ -102,17 +115,4 @@ export class CivShapes {
     this.routes.set(pairs)
     this.routeCount = pairs.length / 2
   }
-}
-
-/* A civ's team: the oldest ancestor still known to the book, so a breakaway and its parent never flash a front at each other. */
-function teamOf(book: CivBook, civ: number): number {
-  let id = civ
-  for (let hop = 0; hop < 8; hop++) {
-    const parent = book.civs.get(id)?.parent ?? -1
-    if (parent < 0) {
-      return id
-    }
-    id = parent
-  }
-  return id
 }

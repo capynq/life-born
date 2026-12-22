@@ -2,7 +2,7 @@
 export const INK_BASE = 49
 export const CIV_HUES = 8
 const INKS_PER_HUE = 3
-const HUE_DEG = [125, 152, 176, 198, 220, 248, 280, 315] as const
+export const HUE_DEG = [125, 152, 176, 198, 220, 248, 280, 315] as const
 
 const TINT = { s: 0.3, l: 0.34 }
 const SHADE = { s: 0.26, l: 0.44 }
@@ -22,7 +22,7 @@ function channel(p: number, q: number, t: number): number {
   return p
 }
 
-function hex(h: number, s: number, l: number): string {
+export function hex(h: number, s: number, l: number): string {
   const q = l < 0.5 ? l * (1 + s) : l + s - l * s
   const p = 2 * l - q
   const byte = (v: number): string => Math.round(v * 255).toString(16).padStart(2, '0')
@@ -40,7 +40,7 @@ const HUE_LIFT = [-1, -1, -1, -1, -1, -1, 1, -1] as const
 
 const hueOfIndex = (k: number): number => HUE_DEG[k] / 360
 
-/* The shared map inks: the contact front's alarm and hatch, an ended civ's grey and its dotted edge, the capital crown's two golds, a ship's white, and shared ground's fill, edge and wash (a cool grey, so it reads as no one civ's). */
+/* The shared map inks: the coral of a front, a spark's pale, an ended people's grey and its lighter edge, the capital crown's two golds, a ship's white, and three cool greys that read as no one people's: a craft's trail and a probe's head in the system view, and the ground of a people that ended or steps back behind a chosen one. */
 const SHARED_HEX = ['#ff7a6b', '#ffecdc', '#4a4d5c', '#9a9cab', '#ffd27a', '#ff9f43', '#f2f6ff', '#76819e', '#cfd6e6', '#161a26'] as const
 
 function inks(): string[] {
@@ -59,7 +59,6 @@ function inks(): string[] {
 }
 
 export const CIV_INK_HEX: readonly string[] = inks()
-export const INK_COUNT = CIV_INK_HEX.length
 export const MAP_BASE = INK_BASE + CIV_HUES * INKS_PER_HUE
 const SHARED_BASE = MAP_BASE + CIV_HUES * MAP_INKS_PER_HUE
 export const MAP_INK = { front: SHARED_BASE, hatch: SHARED_BASE + 1, ended: SHARED_BASE + 2, endedEdge: SHARED_BASE + 3, crown: SHARED_BASE + 4, crownDark: SHARED_BASE + 5, ship: SHARED_BASE + 6, shared: SHARED_BASE + 7, sharedEdge: SHARED_BASE + 8, sharedWash: SHARED_BASE + 9 } as const
@@ -85,12 +84,7 @@ export function hueHex(hue: number): string {
   return CIV_INK_HEX[fillInk(hue) - INK_BASE]
 }
 
-export function hueEdgeHex(hue: number): string {
-  return CIV_INK_HEX[edgeInk(hue) - INK_BASE]
-}
-
 export const ENDED_HEX = SHARED_HEX[3]
-export const SHARED_GROUND_HEX = SHARED_HEX[8]
 
 export function tintInk(hue: number): number {
   return INK_BASE + hue * INKS_PER_HUE

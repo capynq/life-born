@@ -1,4 +1,5 @@
 import { CIV_INK_HEX } from './civInk'
+import { GLASS_HEX } from './glass/glassPalette'
 import { WORLD_INK_HEX } from './worldInk'
 
 export const C = {
@@ -107,8 +108,8 @@ export const PALETTE_HEX: readonly string[] = [
 
 export const PALETTE_SIZE = 49
 
-/* The art palette, then the civ inks (civInk.ts) from index PALETTE_SIZE, then the home world's inks (worldInk.ts): every pixel reader maps through these arrays, while colour searches stay within PALETTE_SIZE. */
-const ALL_HEX: readonly string[] = [...PALETTE_HEX, ...CIV_INK_HEX, ...WORLD_INK_HEX]
+/* The art palette, then the civ inks (civInk.ts) from index PALETTE_SIZE, then the home world's inks (worldInk.ts), then the glass of the civilisation map (glass/glassPalette.ts): every pixel reader maps through these arrays, while colour searches stay within PALETTE_SIZE. */
+const ALL_HEX: readonly string[] = [...PALETTE_HEX, ...CIV_INK_HEX, ...WORLD_INK_HEX, ...GLASS_HEX]
 
 export const PALETTE_RGB = new Uint8Array(ALL_HEX.length * 3)
 export const PALETTE_ABGR = new Uint32Array(ALL_HEX.length)

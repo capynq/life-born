@@ -140,6 +140,7 @@ export class HoverPhase {
           hit.kind === 'moon' ? hit.moonIndex : null,
         )
         c.hover = hovered.marker
+        c.hoverIndex = hit.starIndex
         const hitMoon = hit.kind === 'moon' ? hit.moonIndex : null
         if (hidesFocusTip(selector.bodyOfSelection(), { starId: hit.starId, planetIndex: hit.planetIndex, moonIndex: hitMoon }, closeUp.glide.active || closeUp.inLock() || cam.glidingToward(at))) {
           tooltip.hide()
@@ -149,6 +150,7 @@ export class HoverPhase {
         }
       } else if (hit !== null) {
         c.hover = markers.bodyMarker(view, hit.index, realTime)
+        c.hoverIndex = hit.index
         if (hidesFocusTip(selector.starOfSelection() ?? (selector.self ? selector.bodyOfSelection() : null), { starId: frame.id[hit.index], planetIndex: null, moonIndex: null }, cam.glidingToward(at) || (selector.self && closeUp.inLock()))) {
           tooltip.hide()
         } else {

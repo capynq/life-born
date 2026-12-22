@@ -24,6 +24,8 @@ export interface BannerItem {
   /* Bigger civs first; also sets the font step. */
   size: number
   small: boolean
+  /* The crown on its star, which it keeps clear of; left out when there is none. */
+  crown?: Box
 }
 
 export interface Box {
@@ -33,7 +35,7 @@ export interface Box {
   h: number
 }
 
-/* A banner's box at UI scale 1 for the declutter: its pictures at the HUD's unit (emblem, stage icon, gaps and padding: PAD_PX) beside its words, one row of the unit's sprites tall. */
+/* A banner's pictures at the HUD's unit (emblem, stage icon, gaps and padding: PAD_PX) beside its words, one row of the unit's sprites tall. */
 const CHAR_PX = 7.4
 const PAD_PX = 60
 const HEIGHT_PX = 22
@@ -41,19 +43,23 @@ const SMALL_HEIGHT_PX = 22
 const LIFT_PX = 16
 const GAP_PX = 2
 
-export function bannerBox(item: BannerItem): Box {
+type SizeOf = (item: BannerItem) => { w: number; h: number }
+
+/* What a banner takes at UI scale 1, for a page that lays nothing out (a test's). */
+export function bannerSize(item: BannerItem): { w: number; h: number } {
   const w = PAD_PX + item.name.length * CHAR_PX + item.count.length * CHAR_PX * 0.8
-  const h = item.small ? SMALL_HEIGHT_PX : HEIGHT_PX
-  return { x: item.x - w / 2, y: item.y - LIFT_PX - h, w, h }
+  return { w, h: item.small ? SMALL_HEIGHT_PX : HEIGHT_PX }
+}
+
+/* A banner's first spot: over its anchor, and over the crown that stands there. */
+function boxAbove(item: BannerItem, { w, h }: { w: number; h: number }): Box {
+  return { x: item.x - w / 2, y: Math.min(item.y - LIFT_PX, (item.crown?.y ?? Infinity) - GAP_PX) - h, w, h }
 }
 
 const overlaps = (a: Box, b: Box): boolean => a.x < b.x + b.w + GAP_PX && b.x < a.x + a.w + GAP_PX && a.y < b.y + b.h + GAP_PX && b.y < a.y + a.h + GAP_PX
 
 /* An edge banner's spots: centred on its anchor and pulled inside the screen, then slid along the edge a step at a time. */
-function edgeSpots(item: BannerItem, width: number, height: number): Box[] {
-  const base = bannerBox(item)
-  const w = base.w
-  const h = base.h
+function edgeSpots(item: BannerItem, { w, h }: { w: number; h: number }, width: number, height: number): Box[] {
   const x = Math.max(0, Math.min(width - w, item.x - w / 2))
   const y = Math.max(0, Math.min(height - h, item.y - h / 2))
   const along = Math.abs(Math.cos(item.edge)) > Math.abs(Math.sin(item.edge)) ? { x: 0, y: h + GAP_PX * 2 } : { x: w + GAP_PX * 2, y: 0 }
@@ -66,20 +72,22 @@ function edgeSpots(item: BannerItem, width: number, height: number): Box[] {
   return out
 }
 
-/* Greedy declutter: items biggest first; each takes the first free spot of above, below, right, left, then a row further above or below its anchor (an edge banner: along the edge), else is dropped. At most `max` show. Returns the placed items with their boxes. */
-export function placeBanners(items: readonly BannerItem[], avoid: readonly Box[], width: number, height: number, max: number): { item: BannerItem; box: Box }[] {
+/* Greedy declutter: items biggest first; each takes the first free spot of above, below, right, left, then a row further above or below its anchor (an edge banner: along the edge), else is dropped. At most `max` show. `sizeOf` gives what each really takes on the page. Returns the placed items with their boxes. */
+export function placeBanners(items: readonly BannerItem[], avoid: readonly Box[], width: number, height: number, max: number, sizeOf: SizeOf = bannerSize): { item: BannerItem; box: Box }[] {
   const order = [...items].sort((a, b) => b.size - a.size || (a.key < b.key ? -1 : 1))
   const placed: { item: BannerItem; box: Box }[] = []
   for (const item of order) {
     if (placed.length >= max) {
       break
     }
-    const above = bannerBox(item)
+    const size = sizeOf(item)
+    const above = boxAbove(item, size)
     const below = { ...above, y: item.y + LIFT_PX * 0.6 }
     const step = above.h + GAP_PX * 2
-    const right = { ...above, x: item.x + LIFT_PX * 0.6, y: item.y - above.h / 2 }
-    const left = { ...right, x: item.x - LIFT_PX * 0.6 - above.w }
-    const spots = Number.isNaN(item.edge) ? [above, below, right, left, { ...above, y: above.y - step }, { ...below, y: below.y + step }] : edgeSpots(item, width, height)
+    const aside = Math.max(LIFT_PX * 0.6, (item.crown?.w ?? 0) / 2 + GAP_PX * 2)
+    const right = { ...above, x: item.x + aside, y: item.y - above.h / 2 }
+    const left = { ...right, x: item.x - aside - above.w }
+    const spots = Number.isNaN(item.edge) ? [above, below, right, left, { ...above, y: above.y - step }, { ...below, y: below.y + step }] : edgeSpots(item, size, width, height)
     const box = spots.find((box) => box.x >= 0 && box.y >= 0 && box.x + box.w <= width && box.y + box.h <= height && !placed.some((p) => overlaps(p.box, box)) && !avoid.some((a) => overlaps(a, box)))
     if (box !== undefined) {
       placed.push({ item, box })

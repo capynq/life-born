@@ -2,7 +2,7 @@ import type { CivBook } from './civBook'
 import { LightGraph } from './civLightGraph'
 import type { CivShapes } from './civShapes'
 
-/* Each civ's trade tree on the page (LB-133): a breadth-first tree over its trade links (the routes CivShapes lists) from its capital light, rebuilt only when the book's rows change. Per light row: its hops from the capital, its parent toward the capital, and its reach, the number of lights whose path to the capital runs through it (itself included). A lane on the tree carries the reach of its outer end, so a lane next to the capital carries most of the civ and a frontier leaf carries one: the busy core and the thin frontier come from the civ's own links. A piece of the civ the capital cannot reach (its links run only to its own civ's lights, so lights among another civ's split it) is rooted at its light nearest the capital through the whole light graph (hubOf). */
+/* Each civ's trade tree on the page (LB-133): a breadth-first tree over its trade links (the routes CivShapes lists) from its capital light, rebuilt only when the civs' shapes are. Per light row: its hops from the capital, its parent toward the capital, and its reach, the number of lights whose path to the capital runs through it (itself included). A lane on the tree carries the reach of its outer end, so a lane next to the capital carries most of the civ and a frontier leaf carries one: the busy core and the thin frontier come from the civ's own links. A piece of the civ the capital cannot reach (its links run only to its own civ's lights, so lights among another civ's split it) is rooted at its light nearest the capital through the whole light graph (hubOf). */
 
 export class CivTrunk {
   hop = new Int32Array(0)
@@ -11,17 +11,18 @@ export class CivTrunk {
   private start = new Int32Array(0)
   private next = new Int32Array(0)
   private queue = new Int32Array(0)
-  private rev = -1
+  /* The shapes' version it was built from. */
+  version = -1
   /* Dev readout: pieces the capital cannot reach, and the lights it does. */
   pieces = 0
   fromCapital = 0
   private readonly graph = new LightGraph()
 
   sync(book: CivBook, shapes: CivShapes): void {
-    if (book.rev === this.rev) {
+    if (shapes.version === this.version) {
       return
     }
-    this.rev = book.rev
+    this.version = shapes.version
     this.fit(book.count, shapes.routeCount)
     this.adjacency(book.count, shapes)
     this.hop.fill(-1, 0, book.count)
@@ -32,14 +33,19 @@ export class CivTrunk {
     this.graph.build(book)
     for (const shape of shapes.shapes) {
       const info = book.civs.get(shape.civ)
-      this.graph.measureFrom(info === undefined ? -1 : book.capitalSysOf(info))
+      let measured = false
       if (shape.capital >= 0) {
         this.fromCapital += this.grow(book, shape.capital)
       }
       for (let k = shape.from; k < shape.to; k++) {
         const r = shapes.order[k]
         if (this.hop[r] < 0) {
-          this.grow(book, this.hubOf(book, r))
+          const alone = this.start[r] === this.start[r + 1]
+          if (!alone && !measured) {
+            this.graph.measureFrom(info === undefined ? -1 : book.capitalSysOf(info), shapes.order, shape.from, shape.to)
+            measured = true
+          }
+          this.grow(book, alone ? r : this.hubOf(book, r))
           this.pieces++
         }
       }
@@ -48,8 +54,8 @@ export class CivTrunk {
 
   /* Whether row r roots a piece before row q: nearer the capital through the whole light graph, then more links, then the lower system id, so the order of the table's rows never matters. */
   private before(book: CivBook, r: number, q: number): boolean {
-    const hr = this.graph.hopOf(book.sys[r])
-    const hq = this.graph.hopOf(book.sys[q])
+    const hr = this.graph.hopOf(r)
+    const hq = this.graph.hopOf(q)
     if (hr !== hq) {
       return hr < hq
     }
@@ -58,7 +64,7 @@ export class CivTrunk {
     return dr !== dq ? dr > dq : book.sys[r] < book.sys[q]
   }
 
-  /* The root of a piece the capital cannot reach through the civ's own lanes: its light nearest the capital through the whole light graph (LightGraph), so the piece's dots run toward the capital side. */
+  /* The root of a piece the capital cannot reach through the civ's own lanes: its light nearest the capital through the whole light graph (LightGraph), so the piece's lights run toward the capital side; the graph is measured only for a people with such a piece, as it is the dear part of a rebuild. */
   private hubOf(book: CivBook, seed: number): number {
     const queue = this.queue
     let head = 0

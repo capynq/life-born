@@ -78,10 +78,10 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     steps: steps('map', [
       ['view', '.civ-view-btn'],
       ['land', ''],
-      ['shared', ''],
+      ['traffic', ''],
       ['banner', '.civ-banner:not(.is-edge)', 'page'],
       ['edge', '.civ-banner.is-edge', 'page'],
-      ['pips', ''],
+      ['pick', ''],
     ]),
   },
   world: {

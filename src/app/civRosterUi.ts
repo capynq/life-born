@@ -17,6 +17,7 @@ import type { FocusTarget } from '../ui/feedTypes'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer, CivAnchor, WorldLabel } from './civLayer'
+import { crownBox } from './civMap'
 import { SystemTags, type TagSizes } from './systemTags'
 import type { SceneTags } from '../render/systemTag'
 import type { NameTag } from '../ui/systemLabels'
@@ -296,10 +297,11 @@ export class CivPresence {
     }
     const farView = RULES.farView.shown(bands)
     const shown = book.civs.size + book.epitaphs.size > 0 && RULES.civLabels.shown(bands)
-    const avoid = this.uiBoxes.length === 0 ? galaxyBoxes : [...galaxyBoxes, ...this.uiBoxes]
+    const { anchors } = this.d.layer
     const inSystem = RULES.worldLabels.shown(bands)
+    const avoid = [...galaxyBoxes, ...this.uiBoxes, ...(shown && !inSystem ? anchors.flatMap((a) => crownBox(a) ?? []) : [])]
     const placed = this.tags.place(scene, inSystem && shown ? this.d.layer.worlds : [], (w) => this.worldItem(w), this.sizes, avoid, width, height)
-    this.banners.render(inSystem || !shown ? placed.banners : placeBanners(this.bannerItems(this.d.layer.anchors, at, farView), avoid, width, height, farView ? MAX_FAR : MAX_NEAR))
+    this.banners.render(inSystem || !shown ? placed.banners : placeBanners(this.bannerItems(anchors, at, farView), avoid, width, height, farView ? MAX_FAR : MAX_NEAR, this.sizes.banner))
     this.d.layer.noteDom(performance.now() - begin)
     return placed.names
   }
@@ -338,6 +340,7 @@ export class CivPresence {
         ended: a.ended,
         size: a.ended ? 0 : a.stars,
         small: a.ended || a.stars < SMALL_UNDER || farView,
+        crown: crownBox(a),
       })
     }
     return out

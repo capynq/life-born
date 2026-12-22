@@ -2,8 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { ART_SCALE } from '../src/config'
 import { systemViewAlpha } from '../src/render/camera'
 import { starLodAlpha } from '../src/render/sceneMath'
-import { groundCapped, levelOf, RULES, zoomBands } from '../src/app/zoomLadder'
-import { LEVELS, MAX_REACH_PX } from '../src/app/zoomLadder.constants'
+import { levelOf, RULES, zoomBands } from '../src/app/zoomLadder'
+import { LEVELS } from '../src/app/zoomLadder.constants'
 
 const SWEEP = Array.from({ length: 41 }, (_, k) => k / 40)
 const BANDS = SWEEP.flatMap((far) => SWEEP.map((system) => ({ far, system })))
@@ -20,19 +20,13 @@ describe('the zoom ladder', () => {
     }
   })
 
-  test('every rule equals its old inline expression across the sweep', () => {
+  test('every rule says where its layer shows, written out', () => {
     for (const input of BANDS) {
       const { far, system } = input
-      expect(RULES.routes.shown(input)).toBe(far < 0.6 && system < 0.5)
       expect(RULES.ships.shown(input)).toBe(far < 0.6 && system < 0.5)
-      expect(RULES.tradeFlow.shown(input)).toBe(RULES.routes.shown(input))
-      expect(RULES.ships.alpha(input)).toBe(1 - system * 0.5)
+      expect(RULES.tradeFlow.shown(input)).toBe(RULES.ships.shown(input))
       expect(RULES.probes.shown(input)).toBe(far < 0.25 && system < 0.5)
-      expect(RULES.fronts.shown(input)).toBe(system < 0.5)
-      expect(RULES.regions.alpha(input)).toBe(1 - 0.6 * system)
-      expect(RULES.pips.shown(input)).toBe(far < 0.75 && system < 1)
-      expect(RULES.pips.alpha(input)).toBe((1 - 0.6 * system) * (1 - system))
-      expect(RULES.crowns.alpha(input)).toBe(1 - system * 0.6)
+      expect(RULES.crowns.alpha(input)).toBe(1 - system)
       expect(RULES.systemMarks.shown(input)).toBe(system >= 0.3)
       expect(RULES.systemMarks.alpha(input)).toBe(Math.min(1, (system - 0.3) / (1 - 0.3) + 0.3))
       expect(RULES.worldLabels.shown(input)).toBe(system >= 0.5)
@@ -40,12 +34,15 @@ describe('the zoom ladder', () => {
     }
   })
 
-  test('the ground reads as capped exactly where the old comparison said', () => {
-    for (let k = 0; k < 200; k++) {
-      const zoom = k / 100
-      expect(groundCapped(zoom)).toBe(22 * zoom < 22)
+  test('trade thins out before the zooms where it stops, so no lane is cut off', () => {
+    const alpha = (far: number, system: number): number => RULES.tradeFlow.alpha({ far, system })
+    expect(alpha(0, 0)).toBe(1)
+    expect(alpha(0.59, 0)).toBeLessThan(0.02)
+    expect(alpha(0, 0.49)).toBeLessThan(0.02)
+    for (let k = 1; k < SWEEP.length; k++) {
+      expect(alpha(SWEEP[k], 0)).toBeLessThanOrEqual(alpha(SWEEP[k - 1], 0))
+      expect(alpha(0, SWEEP[k])).toBeLessThanOrEqual(alpha(0, SWEEP[k - 1]))
     }
-    expect(MAX_REACH_PX).toBe(22)
   })
 
   test('levels run from the universe to the globe; the surface only from a city’s depth', () => {

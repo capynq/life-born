@@ -1,0 +1,6 @@
+import { inks } from './ink'; import { build, draw, get } from './civ'; import { CASES } from './cases'; import { today, view, layerOf } from './sheets'
+for (let t = 0; t < 4; t++) { const i = inks(0, t); console.log('tone', t, i.wash, i.tint, i.shade, i.line, 'body', i.body, 'pale', i.pale) }
+for (const v of ['crowd', 'half', 'five', 'giant', 'war', 'far']) { const o = CASES[v](), d = draw(o, true), b = d.b, T = new Map<string, number>(), bk = b.layer.book; const civs = new Set<number>(); for (let k = 0; k < bk.count; k++) { const x = b.layer.map.rowX[k], y = b.layer.map.rowY[k]; if (x > 0 && y > 0 && x < 480 && y < 300) civs.add(bk.civ[k]) } for (const c of civs) { const k = b.layer.hues.hueOf(c) + '/' + b.layer.hues.patternOf(c); T.set(k, (T.get(k) ?? 0) + 1) }
+  console.log(v, 'clouds', (d.s.activeClouds() as any)?.length ?? d.s.activeClouds(), 'peoples in view', civs.size, 'hues', new Set([...T.keys()].map((k) => k[0])).size, 'hue+tone', T.size, 'civMs', d.s.civMs.toFixed(2)) }
+const a = view('half', 267, 190, 0.7), p = today(a), q = today({ ...a, sel: 45 }); let n = 0; for (let i = 0; i < p.rgba.length; i++) if (p.rgba[i] !== q.rgba[i]) n++; console.log('today selected: bytes changed', n)
+void get; void build; void layerOf

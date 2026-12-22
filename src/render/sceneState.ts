@@ -10,7 +10,7 @@ import type { Light } from './closeFrame'
 import type { CloseBodyRig } from './closeBodyRig'
 import type { StreakLook } from './finaleLook'
 import type { GhzRing } from './ghzRing'
-import type { CivScene } from './territory'
+import type { CivScene } from './territoryScene'
 import type { ImpactDrawSet } from './impactTypes'
 
 export interface BodyMarker {

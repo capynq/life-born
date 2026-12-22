@@ -1,17 +1,23 @@
 import { describe, expect, test } from 'bun:test'
 import { CivLayer, type CivSceneInput } from '../src/app/civLayer'
-import { firstDot, flowLevelOf, flowMulOf, grossOf, phaseOf, spacingOf } from '../src/app/civFlow'
-import { FLOW_DASH_PX, FLOW_LANE_EVERY, FLOW_LEVELS, FLOW_MAX_DOTS, FLOW_MIN_BUSY, FLOW_SPACING_PX, FLOW_SPEED_PX } from '../src/app/civTraffic.constants'
+import { flowLevelOf, flowMulOf, grossOf } from '../src/app/civFlow'
+import { FLOW_LEVELS, FLOW_MIN_BUSY } from '../src/app/civTraffic.constants'
 import { RULES } from '../src/app/zoomLadder'
 import { CIV_LIGHT_COLUMNS, CIV_ROW_COLUMNS } from '../src/features/civs/frame'
 import { Camera } from '../src/render/camera'
+import { Framebuffer } from '../src/render/framebuffer'
+import { Focus } from '../src/render/glass/focus'
+import { glassInks } from '../src/render/glass/glassInks'
+import { drawLanes, leadsOf, lightsKept, type Lane } from '../src/render/glass/lanes'
+import { LIGHT_GAP_PX, LIGHT_LOOP_PX, LIGHT_SPEED_PX, LIGHTS_MAX } from '../src/render/glass/lanes.constants'
+import { MAP_INK } from '../src/render/civInk'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { PATTERN } from '../src/systems/civ/patterns'
 import { STOCK_CAP } from '../src/systems/civ/vars'
 import type { FrameData } from '../src/worker/protocol'
 import { lightTable } from './helpers/civLights'
 
-/* Trade flow on the drawn routes (LB-133): a lane carries the lights behind it toward the capital, its level sets the gap between its dots, and the dots run toward the capital at a constant pixel speed. */
+/* Trade flow on the lanes (LB-133): a lane carries the lights behind it toward the capital, its level sets the gap between its moving lights, and they run toward the capital at a constant pixel speed. */
 
 interface Star {
   id: number
@@ -84,11 +90,32 @@ const TREE: Star[] = [
 const TREE_LINKS: Record<number, number[]> = { 100: [101, 105], 101: [100, 102, 103, 104], 102: [101], 103: [101], 104: [101], 105: [100] }
 const treeLights = (order = [100, 101, 102, 103, 104, 105]): number[][] => order.map((sys) => light(sys, sys - 90, TREE_LINKS[sys]))
 
-/* The flow's dash heads and every dot pixel of one scene. */
-function sceneOf(frame: FrameData, at = 0, layer = new CivLayer(), zoom = 2): { heads: number; dots: number[]; layer: CivLayer } {
+/* The lanes of one scene. */
+function sceneOf(frame: FrameData, at = 0, layer = new CivLayer(), zoom = 2): { lanes: Lane[]; layer: CivLayer } {
   layer.observe(frame, at)
-  const dots = [...layer.scene(inputOf(frame, at, false, zoom))!.dots]
-  return { heads: layer.map.tradeFlow.stats().heads, dots, layer }
+  return { lanes: [...layer.scene(inputOf(frame, at, false, zoom))!.lanes], layer }
+}
+
+const FB = { w: 400, h: 240 }
+const NONE = new Focus()
+
+/* The lanes drawn alone: how many lights, and the pixels. */
+function drawn(lanes: readonly Lane[], flow = 0, focus = NONE): { lights: number; fb: Framebuffer } {
+  const fb = new Framebuffer(FB.w, FB.h)
+  return { lights: drawLanes(fb, lanes, flow, focus), fb }
+}
+
+/* The columns where a lane's lights have their heads. */
+function headsOf(lane: Lane, flow: number): number[] {
+  const { fb } = drawn([lane], flow)
+  const inks = glassInks(lane.hue, lane.tone)
+  const head = lane.level >= 2 ? MAP_INK.ship : inks.pale
+  return [...fb.pixels].flatMap((p, k) => (p === head ? [k % FB.w] : [])).sort((a, b) => a - b)
+}
+
+const laneAt = (lanes: readonly Lane[], ax: number, bx: number): Lane => {
+  const camera = cameraAt(2)
+  return lanes.find((l) => Math.abs(l.ax - camera.worldToScreenX(ax)) < 1 && Math.abs(l.bx - camera.worldToScreenX(bx)) < 1)!
 }
 
 /* Row of a system in the layer's book. */
@@ -149,34 +176,19 @@ describe('the civ trade tree', () => {
   })
 })
 
-describe('trade flow on the drawn routes', () => {
-  test('a route\'s line takes its lane\'s weight: the trunk solid, a leaf sparse, the selected civ solid', () => {
-    const frame = frameOf(TREE, civRow(100), treeLights())
-    const layer = new CivLayer()
-    layer.observe(frame, 0)
-    const lines = [...layer.scene(inputOf(frame, 0))!.lines]
-    const every = new Map<string, number>()
-    for (let o = 0; o < lines.length; o += 7) {
-      every.set(`${Math.round(lines[o])},${Math.round(lines[o + 2])}`, lines[o + 6])
-    }
-    const camera = cameraAt(2)
-    const x = (wx: number): number => Math.round(camera.worldToScreenX(wx))
-    const key = (a: number, b: number): number | undefined => every.get(`${x(a)},${x(b)}`) ?? every.get(`${x(b)},${x(a)}`)
-    expect(key(-40, 0)).toBe(FLOW_LANE_EVERY[3])
-    expect(key(-40, -40)).toBe(FLOW_LANE_EVERY[1])
-    const boom = frameOf(TREE, civRow(100, PATTERN.tradeBoom), treeLights())
-    const boomLayer = new CivLayer()
-    boomLayer.observe(boom, 0)
-    expect(boomLayer.scene(inputOf(boom, 0))!.lines[6]).toBe(FLOW_LANE_EVERY[FLOW_LEVELS])
-    expect(FLOW_LANE_EVERY[FLOW_LEVELS]).toBe(1)
-    expect(FLOW_LANE_EVERY[1]).toBeGreaterThan(2)
-    const chosen = layer.scene({ ...inputOf(frame, 0), selected: 5 })!.lines
-    for (let o = 0; o < chosen.length; o += 7) {
-      expect(chosen[o + 6]).toBe(1)
-    }
+describe('trade flow on the lanes', () => {
+  test('a lane runs from a light to the one nearer the capital, at the level of what it carries', () => {
+    const { lanes } = sceneOf(frameOf(TREE, civRow(100), treeLights()))
+    expect(lanes.length).toBe(5)
+    expect(laneAt(lanes, 0, -40).level).toBe(2)
+    expect(laneAt(lanes, -40, -40).level).toBe(0)
+    expect(laneAt(lanes, 35, 0).level).toBe(0)
+    expect(laneAt(lanes, -40, 0)).toBeUndefined()
+    const boom = sceneOf(frameOf(TREE, civRow(100, PATTERN.tradeBoom), treeLights())).lanes
+    expect(laneAt(boom, 0, -40).level).toBe(FLOW_LEVELS - 1)
   })
 
-  test('levels: none under the least busyness, then the whole log2 up to the top; spacings halve and nest', () => {
+  test('levels: none under the least busyness, then the whole log2 up to the top; every gap divides the one before it and the loop, so a light keeps its place and its number', () => {
     expect(flowLevelOf(0)).toBe(-1)
     expect(flowLevelOf(FLOW_MIN_BUSY - 0.001)).toBe(-1)
     expect(flowLevelOf(Number.NaN)).toBe(-1)
@@ -186,15 +198,11 @@ describe('trade flow on the drawn routes', () => {
     expect(flowLevelOf(5)).toBe(2)
     expect(flowLevelOf(8)).toBe(FLOW_LEVELS - 1)
     expect(flowLevelOf(500)).toBe(FLOW_LEVELS - 1)
-    expect(spacingOf(0, 0)).toBe(FLOW_SPACING_PX)
-    expect(spacingOf(1, 0)).toBe(FLOW_SPACING_PX / 2)
-    expect(spacingOf(0, 1)).toBe(FLOW_SPACING_PX * 2)
-    for (let t = 0; t < 5; t += 0.37) {
-      const coarse = firstDot(t, 0.3, spacingOf(0, 0))
-      const fine = firstDot(t, 0.3, spacingOf(2, 0))
-      const k = (coarse - fine) / spacingOf(2, 0)
-      expect(Math.abs(k - Math.round(k))).toBeLessThan(1e-6)
-    }
+    expect(LIGHT_GAP_PX.length).toBe(FLOW_LEVELS)
+    LIGHT_GAP_PX.forEach((gap, k) => {
+      expect(LIGHT_LOOP_PX % gap).toBe(0)
+      expect(k === 0 || LIGHT_GAP_PX[k - 1] % gap === 0).toBe(true)
+    })
     expect(grossOf(1, 1, STOCK_CAP, STOCK_CAP)).toBe(1)
     expect(grossOf(1, 0.8, STOCK_CAP, STOCK_CAP / 2)).toBeCloseTo(0.4, 9)
     expect(grossOf(-1, 1, STOCK_CAP, STOCK_CAP)).toBe(0)
@@ -206,56 +214,60 @@ describe('trade flow on the drawn routes', () => {
     expect(byLevel[0]).toBe(0)
     expect(byLevel[1]).toBe(4)
     expect(byLevel[3]).toBe(1)
-    const wide = (stockLeaf: number, shareLeaf: number): number => {
-      const stars: Star[] = [
-        { id: 10, sys: 100, x: -30, y: 0 },
-        { id: 11, sys: 101, x: 30, y: 0 },
-      ]
-      return sceneOf(frameOf(stars, civRow(100), [light(100, 10, [101]), light(101, 11, [100], stockLeaf, shareLeaf)]), 0.3).heads
-    }
-    expect(wide(STOCK_CAP, 1)).toBeGreaterThan(0)
+    const stars: Star[] = [
+      { id: 10, sys: 100, x: -30, y: 0 },
+      { id: 11, sys: 101, x: 30, y: 0 },
+    ]
+    const wide = (stockLeaf: number, shareLeaf: number): number => sceneOf(frameOf(stars, civRow(100), [light(100, 10, [101]), light(101, 11, [100], stockLeaf, shareLeaf)])).lanes.length
+    expect(wide(STOCK_CAP, 1)).toBe(1)
     expect(wide(16, 0.05)).toBe(0)
   })
 
-  test('the busy lane shows more dots than a leaf lane of the same length', () => {
-    const stars: Star[] = [
-      { id: 10, sys: 100, x: -50, y: 0 },
-      { id: 11, sys: 101, x: 0, y: 0 },
-      { id: 12, sys: 102, x: 50, y: 0 },
-      ...Array.from({ length: 8 }, (_, k) => ({ id: 20 + k, sys: 110 + k, x: k * 2, y: 30 + k })),
-    ]
-    const lights = [light(100, 10, [101]), light(101, 11, [100, 102, 110]), light(102, 12, [101]), ...Array.from({ length: 8 }, (_, k) => light(110 + k, 20 + k, [k === 0 ? 101 : 109 + k, ...(k < 7 ? [111 + k] : [])]))]
-    let busy = 0
-    let leaf = 0
-    const layer = new CivLayer()
-    for (let t = 0; t < 6; t += 0.25) {
-      const { dots } = sceneOf(frameOf(stars, civRow(100), lights), t, layer)
-      const camera = cameraAt(2)
-      for (let o = 0; o < dots.length; o += 4) {
-        const onAxis = Math.abs(dots[o + 1] - camera.worldToScreenY(0)) < 1
-        if (onAxis && dots[o] < camera.worldToScreenX(0)) {
-          busy++
-        } else if (onAxis) {
-          leaf++
-        }
-      }
-    }
-    expect(busy).toBeGreaterThan(3 * leaf)
-    expect(leaf).toBeGreaterThan(0)
+  test('a busy lane shows more lights than a quiet one as long', () => {
+    const { lanes } = sceneOf(frameOf(TREE, civRow(100, PATTERN.tradeBoom), treeLights()))
+    const busy = laneAt(lanes, 0, -40)
+    const long = { ...busy, civ: 2, ax: 20, bx: 380, ay: 60, by: 60, mx: 200, my: 60, length: 360 }
+    const quiet = { ...long, civ: 1, level: 0, busy: 0.5 }
+    const lead = { ...quiet, busy: 9 }
+    const count = (l: Lane): number => drawn([lead, l]).lights - drawn([lead]).lights
+    expect(count({ ...long, civ: 1, busy: 8 })).toBeGreaterThan(2 * count(quiet))
+    expect(count(quiet)).toBeGreaterThan(0)
   })
 
-  test('dots run toward the capital whatever the net link flow says', () => {
+  test('every people that trades has moving lights: its busiest lane carries its own in full, whatever the crowd', () => {
+    const base = sceneOf(frameOf(TREE, civRow(100), treeLights())).lanes[0]
+    const crowd: Lane[] = Array.from({ length: 400 }, (_, k) => ({ ...base, civ: 1, seed: k * 7919, level: 3, busy: 20 + k, ax: 0, bx: 390, ay: (k * 11) % 240, by: (k * 11) % 240, mx: 195, my: (k * 11) % 240, length: 390 }))
+    const small: Lane[] = Array.from({ length: 30 }, (_, k) => ({ ...base, civ: 10 + k, seed: 50000 + k, level: 0, busy: 0.3, ax: 20, bx: 90, ay: 5 + k * 7, by: 5 + k * 7, mx: 55, my: 5 + k * 7, length: 70 }))
+    expect(lightsKept([...crowd, ...small])).toBeLessThan(0.2)
+    const leads = leadsOf([...crowd, ...small])
+    expect(leads.size).toBe(31)
+    const inks = glassInks(base.hue, base.tone)
+    for (const l of small) {
+      expect(leads.has(l)).toBe(true)
+      const { lights, fb } = drawn([l])
+      expect(lights).toBeGreaterThan(0)
+      expect(fb.pixels.filter((p) => p === inks.tint).length).toBeGreaterThan(8)
+    }
+  })
+
+  test('lights run toward the capital whatever the net link flow says', () => {
     const stars: Star[] = [
       { id: 10, sys: 100, x: -30, y: 0 },
       { id: 11, sys: 101, x: 30, y: 0 },
     ]
     const heading = (capital: number, flow: number): number => {
       const frame = frameOf(stars, civRow(capital), [light(100, 10, [101], STOCK_CAP, 1, [flow]), light(101, 11, [100])])
-      const layer = new CivLayer()
-      layer.observe(frame, 0)
-      const a = [...layer.scene(inputOf(frame, 0.5))!.dots]
-      const b = [...layer.scene(inputOf(frame, 0.52))!.dots]
-      return Math.sign(b[0] - a[0])
+      const [lane] = sceneOf(frame).lanes
+      const steps: number[] = []
+      for (let k = 0; k < 40; k++) {
+        const was = headsOf(lane, k / LIGHT_SPEED_PX)
+        const now = headsOf(lane, (k + 1) / LIGHT_SPEED_PX)
+        if (was.length > 0 && was.length === now.length) {
+          steps.push(now[0] - was[0])
+        }
+      }
+      expect(steps.every((d) => Math.abs(d) <= 2)).toBe(true)
+      return Math.sign(steps.reduce((a, d) => a + d, 0))
     }
     expect(heading(100, 0)).toBe(-1)
     expect(heading(100, 0.5)).toBe(-1)
@@ -263,41 +275,31 @@ describe('trade flow on the drawn routes', () => {
     expect(heading(101, -0.5)).toBe(1)
   })
 
-  test('a lane whose capital end turns fades through no dots and comes back the other way, never jumping', () => {
+  test('a lane whose capital end turns fades through none and comes back the other way, never jumping', () => {
     const stars: Star[] = [
       { id: 10, sys: 100, x: -30, y: 0 },
       { id: 11, sys: 101, x: 30, y: 0 },
     ]
     const lights = [light(100, 10, [101]), light(101, 11, [100])]
     const layer = new CivLayer()
-    const counts: number[] = []
-    const xs: number[] = []
+    const ways: number[] = []
     let year = 1e9
     for (let t = 0; t < 16; t += 0.1) {
-      const frame = frameOf(stars, civRow(t < 1 ? 100 : 101, PATTERN.tradeBoom), lights, 1000, year++)
-      layer.observe(frame, t)
-      const dots = [...layer.scene(inputOf(frame, t))!.dots]
-      counts.push(layer.map.tradeFlow.stats().heads)
-      xs.push(dots.length === 0 ? Number.NaN : dots[0])
+      const { lanes } = sceneOf(frameOf(stars, civRow(t < 1 ? 100 : 101, PATTERN.tradeBoom), lights, 1000, year++), t, layer)
+      ways.push(lanes.length === 0 ? 0 : Math.sign(lanes[0].bx - lanes[0].ax))
     }
-    expect(counts[0]).toBeGreaterThan(0)
-    expect(counts.some((c) => c === 0)).toBe(true)
-    expect(counts[counts.length - 1]).toBeGreaterThan(0)
+    expect(ways[0]).toBe(-1)
+    expect(ways[ways.length - 1]).toBe(1)
+    for (let k = 1; k < ways.length; k++) {
+      expect(ways[k] * ways[k - 1]).not.toBe(-1)
+    }
     expect(layer.map.tradeFlow.stats().flips).toBe(0)
-    const spacing = spacingOf(1, 0)
-    for (let k = 1; k < xs.length; k++) {
-      if (!Number.isNaN(xs[k]) && !Number.isNaN(xs[k - 1])) {
-        const step = Math.abs(xs[k] - xs[k - 1])
-        const wrapped = Math.abs((step % spacing) - spacing) < 2 || step % spacing < FLOW_SPEED_PX * 0.1 + 1
-        expect(step < FLOW_SPEED_PX * 0.1 + 1 || wrapped).toBe(true)
-      }
-    }
   })
 
   test('none in a dark age or a civil war, busier in a trade boom', () => {
     const frame = (pattern: number): FrameData => frameOf(TREE, civRow(100, pattern), treeLights())
-    expect(sceneOf(frame(PATTERN.darkAge)).dots.length).toBe(0)
-    expect(sceneOf(frame(PATTERN.civilWar)).dots.length).toBe(0)
+    expect(sceneOf(frame(PATTERN.darkAge)).lanes.length).toBe(0)
+    expect(sceneOf(frame(PATTERN.civilWar)).lanes.length).toBe(0)
     expect(flowMulOf(PATTERN.tradeBoom, 0)).toBe(2)
     expect(flowMulOf(PATTERN.golden, 0)).toBe(1.5)
     expect(flowMulOf(PATTERN.tradeBoom, 1)).toBe(1)
@@ -306,61 +308,51 @@ describe('trade flow on the drawn routes', () => {
     expect(boom[2]).toBe(calm[1])
   })
 
-  test('dots ride the lane only where the route is drawn, on the route between its two lights, and every dash is pale-headed', () => {
+  test('lights stay by their lane, and lanes go from afar', () => {
     const frame = frameOf(TREE, civRow(100), treeLights())
-    const layer = new CivLayer()
-    layer.observe(frame, 0)
-    const scene = layer.scene(inputOf(frame, 0.4))!
+    const { lanes, layer } = sceneOf(frame)
     const camera = cameraAt(2)
-    expect(scene.dots.length).toBeGreaterThan(0)
-    for (let o = 0; o < scene.dots.length; o += 4) {
-      expect(scene.dots[o]).toBeGreaterThanOrEqual(camera.worldToScreenX(-40) - 1)
-      expect(scene.dots[o]).toBeLessThanOrEqual(camera.worldToScreenX(35) + 1)
-      expect(scene.dots[o + 3]).toBe(1)
-    }
-    expect(layer.scene({ ...inputOf(frame, 0), far: 1 })!.dots.length).toBe(0)
+    const { fb } = drawn(lanes, 0.4)
+    const xs = [...fb.pixels].flatMap((p, k) => (p === 0 ? [] : [k % FB.w]))
+    expect(xs.length).toBeGreaterThan(0)
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(camera.worldToScreenX(-40) - 6)
+    expect(Math.max(...xs)).toBeLessThanOrEqual(camera.worldToScreenX(35) + 6)
+    expect(layer.scene({ ...inputOf(frame, 0), far: 1 })!.lanes.length).toBe(0)
     expect(RULES.tradeFlow.shown({ far: 1, system: 0 })).toBe(false)
-    for (let a = 0; a <= 40; a++) {
-      for (let c = 0; c <= 40; c++) {
-        const b = { far: a / 40, system: c / 40 }
-        expect(RULES.tradeFlow.shown(b)).toBe(RULES.routes.shown(b))
-      }
-    }
   })
 
   test('they move at a constant pixel speed while the clock runs and hold while it is paused or in reduced motion', () => {
+    const flowAt = (layer: CivLayer, frame: FrameData, t: number, still = false): number => layer.scene(inputOf(frame, t, still))!.glass.flow
     const frame = frameOf(TREE, civRow(100), treeLights())
     const layer = new CivLayer()
     layer.observe(frame, 0)
-    const at = (t: number): number[] => [...layer.scene(inputOf(frame, t))!.dots]
-    const a = at(0.5)
-    const b = at(0.55)
-    expect(b).not.toEqual(a)
+    const a = flowAt(layer, frame, 0.5)
+    expect(flowAt(layer, frame, 0.55)).toBeGreaterThan(a)
     const paused = frameOf(TREE, civRow(100), treeLights(), 0)
     const stopped = new CivLayer()
     stopped.observe(paused, 0)
-    const p = [...stopped.scene(inputOf(paused, 0))!.dots]
-    expect([...stopped.scene(inputOf(paused, 3))!.dots]).toEqual(p)
-    expect(p.length).toBeGreaterThan(0)
+    const p = flowAt(stopped, paused, 0)
+    expect(flowAt(stopped, paused, 3)).toBe(p)
+    expect(stopped.scene(inputOf(paused, 3))!.lanes.length).toBeGreaterThan(0)
     const reduced = new CivLayer()
     reduced.observe(frame, 0)
-    const r = [...reduced.scene(inputOf(frame, 0, true))!.dots]
-    expect([...reduced.scene(inputOf(frame, 0.2, true))!.dots]).toEqual(r)
-    expect(firstDot(1, 0, 1000) - firstDot(0, 0, 1000)).toBeCloseTo(FLOW_SPEED_PX, 9)
+    const r = flowAt(reduced, frame, 0, true)
+    expect(flowAt(reduced, frame, 0.2, true)).toBe(r)
   })
 
-  test('phases come from the two system ids alone, and two runs draw the same', () => {
-    expect(phaseOf(100, 101)).toBe(phaseOf(101, 100))
-    expect(phaseOf(100, 101)).not.toBe(phaseOf(100, 102))
-    for (let s = 0; s < 50; s++) {
-      expect(phaseOf(s, s + 7)).toBeGreaterThanOrEqual(0)
-      expect(phaseOf(s, s + 7)).toBeLessThan(1)
-    }
+  test('two runs draw the same; with a people chosen only its lanes stay', () => {
     const frame = frameOf(TREE, civRow(100), treeLights())
-    expect(sceneOf(frame, 0.7).dots).toEqual(sceneOf(frame, 0.7).dots)
+    const { lanes } = sceneOf(frame, 0.7)
+    expect([...drawn(lanes, 0.7).fb.pixels]).toEqual([...drawn(sceneOf(frame, 0.7).lanes, 0.7).fb.pixels])
+    const other = new Focus()
+    other.update(99, 0, false)
+    expect(drawn(lanes, 0.7, other).lights).toBe(0)
+    const own = new Focus()
+    own.update(1, 0, false)
+    expect(drawn(lanes, 0.7, own).lights).toBeGreaterThan(0)
   })
 
-  test('over the cap every lane is thinned together: the dash pixels fit and the busy lanes stay busier', () => {
+  test('over the cap every lane is thinned together, and the busy lanes stay busier', () => {
     const stars: Star[] = []
     const lights: number[][] = []
     const COLS = 20
@@ -375,11 +367,11 @@ describe('trade flow on the drawn routes', () => {
     const frame = frameOf(stars, civRow(1000 + 10 * COLS, PATTERN.tradeBoom), lights)
     const layer = new CivLayer()
     layer.observe(frame, 0)
-    const scene = layer.scene({ ...inputOf(frame, 0.3), camera: cameraAt(3) })!
+    const { lanes } = layer.scene({ ...inputOf(frame, 0.3), camera: cameraAt(3) })!
     const stats = layer.map.tradeFlow.stats()
     expect(layer.map.drawn.length).toBeGreaterThan(100)
-    expect(stats.shift).toBeGreaterThan(0)
-    expect(scene.dots.length / 4).toBeLessThanOrEqual(FLOW_MAX_DOTS + FLOW_DASH_PX[FLOW_LEVELS - 1] * layer.map.drawn.length)
+    expect(lightsKept(lanes)).toBeLessThan(1)
+    expect(drawn(lanes, 0.3).lights).toBeLessThan(LIGHTS_MAX * 1.5)
     expect(stats.byLevel[FLOW_LEVELS]).toBeGreaterThan(0)
     expect(stats.byLevel[2]).toBeGreaterThan(0)
   })

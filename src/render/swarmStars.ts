@@ -16,7 +16,7 @@ import { fillCircle, rampCircle } from './raster'
 import { focusDimFor, otherStarDim, SYSTEM_PAIR_MIN_ALPHA } from './sceneMath'
 import type { ActiveSystem, BodyMarker, SceneState, SystemRoster } from './sceneState'
 import { drawGiant, drawStar, drawWhiteDwarf, GIANT_SCALE, giantCorePx, starCorePx } from './stars'
-import { DERELICT_FLUX_CUT, SWARM_FLUX_CUT } from './swarmSize.constants'
+import { DERELICT_FLUX_CUT, PLATED_FROM, SWARM_FLUX_CUT } from './swarmSize.constants'
 import { swarmBasePx, swarmCorePx, swarmRadiusPx, swarmTone } from './swarmSize'
 import type { CivScene, SwarmLook } from './territoryScene'
 import type { BodyView } from './view'
@@ -48,8 +48,6 @@ export class SwarmStars {
   /* The plates of the last draw by star id, each with its radius on screen. */
   readonly drawn = new Map<number, BodyMarker>()
   private readonly specs = new Map<number, SystemSpec>()
-  private readonly again: number[] = []
-  private over = false
   private layouts = LAYOUTS_A_DRAW
   private readonly worldSeed: number
 
@@ -61,7 +59,6 @@ export class SwarmStars {
     this.civ = civ
     this.swarms = civ?.swarms ?? NONE
     this.drawn.clear()
-    this.again.length = 0
     this.layouts = LAYOUTS_A_DRAW
     this.pixels = 0
     this.count = 0
@@ -111,7 +108,7 @@ export class SwarmStars {
     if (hasLayout(starId)) {
       return true
     }
-    if (this.layouts <= 0 && !this.over) {
+    if (this.layouts <= 0) {
       return false
     }
     this.layouts--
@@ -137,12 +134,6 @@ export class SwarmStars {
       return false
     }
     this.drawn.set(starId, { x: view.x[i], y: view.y[i], r: 0, px: R })
-    if (civ.view && !this.over) {
-      this.again.push(i, starId, sx, sy, dim)
-      if (alpha <= 0) {
-        return true
-      }
-    }
     const dwarf = base === WD_BASE_PX
     const giant = pair === null && ((view.flags?.[i] ?? 0) & Flag.Giant) !== 0
     const mass = pair !== null ? pair.mA : (view.mass?.[i] ?? ACCRETION.starMass)
@@ -152,7 +143,9 @@ export class SwarmStars {
     const grow = lodGrow(zoom)
     const core = swarmCorePx(R, own, alpha)
     const glow = swarmGlow(look) * haloDim
-    if (dim >= 1) {
+    if (civ.view && swarm.swarm < PLATED_FROM) {
+      /* A plate or two: the glass runs on behind them. */
+    } else if (dim >= 1) {
       fillCircle(fb, sx, sy, R + 1, C.void)
     } else {
       rampCircle(fb, sx, sy, R + 1, [C.void], 0, dim)
@@ -174,18 +167,6 @@ export class SwarmStars {
       }
     }, twin)
     return true
-  }
-
-  /* The civilisations view dims the art and lays its regions over it: on the map every swarm is laid down on top of it all (there only then), so a people's finished stars stand out; in the system view it stays under its worlds. */
-  drawOver(fb: Framebuffer, view: BodyView, camera: Camera, state: SceneState, alpha: number): void {
-    this.over = true
-    if (alpha < 1) {
-      const list = this.again
-      for (let k = 0; k < list.length; k += 5) {
-        this.draw(fb, view, list[k], list[k + 1], list[k + 2], list[k + 3], camera.zoom, state, alpha, list[k + 4] * (1 - alpha))
-      }
-    }
-    this.over = false
   }
 
   /* A marker round a swarmed star stands outside its plates. */

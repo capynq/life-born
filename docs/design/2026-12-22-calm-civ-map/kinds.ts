@@ -1,0 +1,2 @@
+import { build } from './civ'; import { CASES } from './cases'
+for (const v of ['half','five','four','giant','crowd']) { const o = CASES[v](), b = build(o, true), n: Record<string, number> = {}; for (let i = 0; i < b.v.x.length; i++) { const x = b.cam.worldToScreenX(b.v.x[i]), y = b.cam.worldToScreenY(b.v.y[i]); if (x > 0 && y > 0 && x < 480 && y < 300) n[b.v.kind[i]] = (n[b.v.kind[i]] ?? 0) + 1 } console.log(v, JSON.stringify(n)) }

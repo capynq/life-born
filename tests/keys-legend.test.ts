@@ -99,7 +99,7 @@ describe('legend entries', () => {
 
   test('no entry still mentions a dotted border', () => {
     for (const entry of LEGEND) {
-      expect(`${entry.note}`.includes('dotted')).toBe(false)
+      expect(`${entry.note}`.includes('dotted border')).toBe(false)
     }
   })
 

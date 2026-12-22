@@ -15,6 +15,8 @@ export const DERELICT_FLUX_CUT = 0.5
 /* Its own glow close up. */
 export const CLOSE_GLOW = 0.5
 export const CLOSE_GLOW_CUT = 0.6
+/* From this share on a star's plates are seen on the map and stand for it. */
+export const PLATED_FROM = 0.05
 /* From this share on a swarmed star never yields to its galaxy's painted form. */
 export const SWARM_KEEP = 0.5
 /* The star-capital's rings stand this far outside its plates (art px). */

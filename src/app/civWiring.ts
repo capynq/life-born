@@ -100,7 +100,6 @@ export class CivPage {
 
   constructor(private readonly d: CivPageDeps) {
     const book = this.layer.book
-    this.layer.map.borders = this.chronicle.borders
     this.attachNods()
     this.timeline = new CivTimeline(d.seed)
     this.faces = new CivFaces({ seed: d.seed, book, shields: new CivShields({ seed: d.seed, book, hues: this.layer.hues, nodOf: (civ) => this.layer.nods?.nodOf(civ) ?? null }) })

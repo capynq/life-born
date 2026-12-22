@@ -22,12 +22,12 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'rail.eye': ['Watch them: time slows to their pace', 'and a strip tells their story.'],
   'rail.news': ['The newest big moment of any people.', 'Click it to go there.'],
 
-  'map.view': ['View (or V) dims the stars and gas', 'so every civilisation stands out.'],
-  'map.land': ['Colour is land one people holds. Two of', 'one hue: one is in rows, columns or dots.'],
-  'map.shared': ['Grey is shared ground, where the stars', 'of several peoples mix as they drift.'],
-  'map.banner': ['A banner names a people and its stars.', 'The crown sits on its capital.'],
+  'map.view': ['View (or V) lays dark glass behind', 'the stars of every civilisation.'],
+  'map.land': ['A colour is a people: each spot goes', 'to the one whose star is nearest.'],
+  'map.traffic': ['Small lights are trade on its way to', 'a capital. More lights, more trade.'],
+  'map.banner': ['A banner names a people and its stars.', 'A crown marks the biggest capitals.'],
   'map.edge': ['A banner at the screen edge points', 'to a people out of view.'],
-  'map.pips': ['Closer in, a dot in a people’s colour', 'sits on each star; twins differ in shape.'],
+  'map.pick': ['Click a star and its people light up,', 'while the others lose their colour.'],
 
   'world.globe': ['The world itself, as it looks now.', 'Click it to frame it in view (Enter).'],
   'world.pictures': ['Its orbit, green where water stays liquid;', 'warmth, then water, air, ice if it has them.'],

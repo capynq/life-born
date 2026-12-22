@@ -43,6 +43,8 @@ export class TickContext {
   status: SelectionStatus = 'none'
   selected: BodyMarker | undefined = undefined
   hover: BodyMarker | undefined = undefined
+  /* The star under the pointer (a planet's or moon's own star), by its index in the view, -1 for none. */
+  hoverIndex = -1
   labelStarId: number | undefined = undefined
   closeScene: CloseScene | null = null
   cosmicOn = false

@@ -1,0 +1,2 @@
+import { build, get } from './civ'; import { CASES } from './cases'
+for (const v of ['half','crowd','giant','five','war']) { const o = CASES[v](), b = build(o, true), m = new Map<number, number>(); for (let k = 0; k < b.layer.book.count; k++) { const x = b.layer.map.rowX[k], y = b.layer.map.rowY[k]; if (x > 0 && y > 0 && x < 480 && y < 300) m.set(b.layer.book.civ[k], (m.get(b.layer.book.civ[k]) ?? 0) + 1) } console.log(v, [...m].sort((p, q) => q[1] - p[1]).slice(0, 8).map(([c, n]) => `${c}:${n}:h${b.layer.hues.hueOf(c)}/${b.layer.hues.patternOf(c)}`).join(' ')) }

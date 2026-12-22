@@ -34,8 +34,8 @@ import { drawHomeRings } from './sceneSwarms'
 import { drawSystemTraffic } from './sceneTraffic'
 import type { BodyMarker, SceneState, SystemRoster } from './sceneState'
 import type { BodyView } from './view'
-import { Territory } from './territory'
-import { CIV_VIEW_DIM, dimArt } from './civView'
+import { CivGlass } from './glass/civGlass'
+import { gasKept, glowKept, StepBack } from './glass/stepBack'
 
 export type { BodyMarker, SceneState } from './sceneState'
 export {
@@ -80,7 +80,10 @@ export class SceneRenderer {
   private readonly swarms: SwarmStars
   private readonly farZoom = new FarZoomEase()
   readonly holes = new MapHoles()
-  readonly territory = new Territory()
+  readonly glass = new CivGlass()
+  private readonly stepBack = new StepBack()
+  /* How much of the soft gas the last scene leaves (the civilisations view steps the art back). */
+  gas = 1
   civMs = 0
   /* The pixels of plates the last draw wrote and how many swarms they stand round, for the budget test. */
   platePixels = 0
@@ -170,11 +173,15 @@ export class SceneRenderer {
     }
     const civ = state.civ
     this.civMs = 0
-    if (civ !== undefined && !civ.view) {
-      this.civTimed(() => this.territory.fill(fb, civ))
-    }
     this.effects.update(state.realTime, state.simTime)
-    this.effects.drawUnder(fb, camera, state.realTime, { clouds, view, galaxies: state.galaxies ?? [], anchorOf: this.anchorOf, stars: starAlpha, linger: LINGER_AT[this.cloudLevel] })
+    const nebulae = (): void => this.effects.drawUnder(fb, camera, state.realTime, { clouds, view, galaxies: state.galaxies ?? [], anchorOf: this.anchorOf, stars: starAlpha, linger: LINGER_AT[this.cloudLevel] })
+    if (civ === undefined) {
+      nebulae()
+    } else {
+      this.stepBack.begin(fb)
+      this.stepBack.keepDrawn(fb, nebulae)
+      this.civTimed(() => this.glass.under(fb, civ, this.stepBack.covered))
+    }
     this.swarms.begin(civ, alpha)
     this.swarms.drawSystems(fb, view, this.roster, camera, state, alpha)
     this.tags.names.length = 0
@@ -194,6 +201,14 @@ export class SceneRenderer {
     this.holes.begin()
     this.yields.begin(this.forms.shares, state, camera)
     drawBodies(fb, view, camera, state, otherStarDim(alpha), alpha, starAlpha, this.worldSeed, this.tintMarks, this.holes, this.yields, this.swarms)
+    this.gas = civ === undefined ? 1 : gasKept(civ.glass.dim)
+    if (civ !== undefined && civ.glass.dim < 1) {
+      this.civTimed(() => {
+        this.glass.keep(this.stepBack, civ, camera, this.swarms.drawn)
+        this.stepBack.keepNeutronStars(view, camera)
+        this.stepBack.apply(fb, civ.glass.dim)
+      })
+    }
     this.holes.flush(fb, state.realTime, MapHoles.capLeft(state.close))
     const streaks = state.streaks === undefined ? null : drawRipStreaks(fb, view, camera, state.streaks)
     if (state.twinkle !== undefined) {
@@ -208,14 +223,7 @@ export class SceneRenderer {
     }
     this.effects.draw(fb, camera, state.realTime, 1 - NEBULA_THIN_IN_SYSTEM * alpha, clouds)
     if (civ !== undefined) {
-      this.civTimed(() => {
-        if (civ.view) {
-          dimArt(fb)
-          this.territory.fill(fb, civ)
-          this.swarms.drawOver(fb, view, camera, state, alpha)
-        }
-        this.territory.over(fb, civ)
-      })
+      this.civTimed(() => this.glass.over(fb, civ))
     }
     const ownClose = state.close?.self !== undefined
     if (state.hover && !ownClose) {
@@ -236,8 +244,8 @@ export class SceneRenderer {
     this.platePixels = this.swarms.pixels
     this.plateCount = this.swarms.count
     this.holes.pump()
-    this.bloom.process(fb, civ?.view === true ? CIV_VIEW_DIM : 1)
-    for (let k = 0; k < this.tintMarks.length; k += 2) {
+    this.bloom.process(fb, civ === undefined ? 1 : glowKept(civ.glass.dim))
+    for (let k = 0; k < this.tintMarks.length && civ?.view !== true; k += 2) {
       fb.set(this.tintMarks[k], this.tintMarks[k + 1], C.ice)
     }
     return streaks

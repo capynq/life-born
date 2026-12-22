@@ -8,6 +8,8 @@ const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'sta
 const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak', 'parent', 'slot', 'ice', 'stars'] as const
 const ASK_NAMES = ['civ', 'tp', 'cause', 'opened', 'deadline'] as const
 
+const ALONG = Array.from({ length: 19 }, (_, k) => (k + 1) / 20)
+
 export interface CivReadout {
   worldYear: number
   civs: Record<(typeof ROW_NAMES)[number], number>[]
@@ -39,8 +41,8 @@ export interface CivLayerReadout {
 export interface CivHooks {
   civs(): CivReadout | null
   civLayer(reset?: boolean): CivLayerReadout | null
-  /* The last scene's galaxy traffic: routes drawn and their flow dot counts, ship marks drawn, and the flights held (streaks among them). */
-  civTraffic(): (FlowStats & { shipMarks: number; flights: { probes: number; streaks: number; real: number }; live: { civ: number; fromHost: number; toHost: number; u: number; span: number }[]; rate: number; moving: boolean }) | null
+  /* The last scene's galaxy traffic: links in view and how busy, the lanes laid (with some places along each), ship marks drawn, and the flights held (streaks among them). */
+  civTraffic(): (FlowStats & { shipMarks: number; flights: { probes: number; streaks: number; real: number }; live: { civ: number; fromHost: number; toHost: number; u: number; span: number }[]; rate: number; moving: boolean; lanes: { civ: number; level: number; length: number; shown: number; places: { x: number; y: number }[] }[] }) | null
   /* The page's swarm index (W5): one entry per light with a swarm, by its host star. */
   civSwarms(): SwarmMark[]
   /* The system view's launch legs this tick (LB-133 step 6): host body id, out or in, how far along. */
@@ -151,7 +153,7 @@ export function civHooksOf(source: CivSource): CivHooks {
           live.push({ civ: f.civ, fromHost: hostOf(f.from), toHost: hostOf(f.to), u, span: f.arrive - f.launch })
         }
       }
-      return { ...layer.map.tradeFlow.stats(), shipMarks: layer.map.scene.ships.length / 5, flights, live, rate: clock.rate, moving: clock.moving }
+      return { ...layer.map.tradeFlow.stats(), shipMarks: layer.map.scene.ships.length / 5, flights, live, rate: clock.rate, moving: clock.moving, lanes: layer.map.scene.lanes.map(({ civ, level, length, shown, ax, bx, mx, ay, by, my }) => ({ civ, level, length, shown, places: ALONG.map((u) => ({ x: (1 - u) ** 2 * ax + 2 * u * (1 - u) * mx + u * u * bx, y: (1 - u) ** 2 * ay + 2 * u * (1 - u) * my + u * u * by })) })) }
     },
     civPlaces: () => {
       const frame = source.latest()

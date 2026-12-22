@@ -1,4 +1,4 @@
-import { bannerBox, type BannerItem, type CivBanners } from './civBanners'
+import { bannerSize, type BannerItem, type CivBanners } from './civBanners'
 import { element } from './dom'
 
 export interface TagSize {
@@ -40,10 +40,12 @@ export class TagRuler {
     })
   }
 
+  /* Read with every digit of the count as a 0, so that a count that moves is not read again each time. */
   bannerSize(item: BannerItem): TagSize {
-    return this.sized(`b${item.name}|${item.count}|${item.icon === '' ? 0 : 1}|${item.small ? 1 : 0}`, () => {
-      const size = this.banners.measure(item)
-      return size.w > 0 ? size : bannerBox(item)
+    const count = item.count.replace(/\d/g, '0')
+    return this.sized(`b${item.name}|${count}|${item.icon === '' ? 0 : 1}|${item.small ? 1 : 0}|${Number.isNaN(item.edge) ? 0 : 1}`, () => {
+      const size = this.banners.measure({ ...item, count })
+      return size.w > 0 ? size : bannerSize(item)
     })
   }
 

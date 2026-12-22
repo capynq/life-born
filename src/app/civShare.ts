@@ -1,6 +1,6 @@
 import { civName } from '../names/civNames'
 import type { ShareView } from '../ui/shareBar'
-import type { CivBook } from './civBook'
+import type { CivBook, CivInfo } from './civBook'
 
 /* Who holds a galaxy (LB-124 share bar): each live civ's settled stars among the galaxy's members, in founding order (civ ids rise as civs are founded, so a segment never jumps place as shares move), and the stars nobody holds. A civ's stars are counted as the rail counts them: its settled lights, or its home star while it holds none (`railStars`); a light counts here when its host star is one of the galaxy's members, so a civ with lights outside the galaxy's outline shows part of its rail count, and its tip says so. */
 
@@ -21,6 +21,11 @@ export function railStars(lights: number): number {
   return Math.max(1, lights)
 }
 
+/* The home of a people that holds no star yet, by its host's body id; -1 for one that does, or whose home is not known. */
+export function homeOnlyHost(info: CivInfo): number {
+  return info.lights > 0 ? -1 : info.seatHost >= 0 ? info.seatHost : info.homeHost
+}
+
 export function galaxyShares(book: CivBook, members: ReadonlySet<number>, stars: number): GalaxyShare {
   const here = new Map<number, number>()
   for (let r = 0; r < book.count; r++) {
@@ -30,8 +35,8 @@ export function galaxyShares(book: CivBook, members: ReadonlySet<number>, stars:
     }
   }
   for (const info of book.civs.values()) {
-    const home = info.seatHost >= 0 ? info.seatHost : info.homeHost
-    if (info.lights === 0 && home >= 0 && members.has(home)) {
+    const home = homeOnlyHost(info)
+    if (home >= 0 && members.has(home)) {
       here.set(info.id, 1)
     }
   }

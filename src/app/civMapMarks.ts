@@ -1,15 +1,13 @@
-import { PATTERN } from '../systems/civ/patterns'
-import { edgeInk, fillInk, routeInk } from '../render/civInk'
+import { edgeInk, fillInk, lineInk } from '../render/civInk'
 import { C } from '../render/palette'
 import { CAGE_PX, PLATE_RING_GAP_PX } from '../render/swarmSize.constants'
 import { LIFE, type Flight, type Pulse } from './civFx'
 import type { CivMapBuilder, CivSceneInput, WorldRole } from './civMap'
-import { SHIP_TRAIL_MIN_PX, SHIP_TRAIL_SHARE } from './civTraffic.constants'
+import { LANE_OFF_PX, SHIP_TRAIL_MIN_PX, SHIP_TRAIL_SHARE } from './civTraffic.constants'
 import { RULES } from './zoomLadder'
 
-/* The civ scene's marks beside the regions (LB-124 map A): trade routes and ships at galaxy zoom, probe diamonds close in, the world rings and labels at system zoom, and the event pulses. Each writes into the builder's scene. */
+/* The civ scene's marks beside the ground (LB-124, LB-133): the trade links in view and ships at galaxy zoom, probe diamonds close in, the world rings and labels at system zoom, and the event pulses. Each writes into the builder's scene. */
 
-const TRADE_REACH_PX = 70
 const MAX_SHIP_PX = 2000
 const STAR_RING_PX = 14
 /* A world's ring clears the world inside it and is never smaller than this. */
@@ -17,31 +15,24 @@ const WORLD_RING_PX = 6
 const WORLD_RING_GAP_PX = 4
 const CROWN_REACH_PX = 6
 const WORLD_REACH_PX = 400
-const MARK_ALPHA = 0.55
+const MARK_PX = 2
 
-/* Trade routes as dashed lines in the route ink; the selected light's civ draws solid. TradeFlow then sets each line's spacing by its lane's level. */
+/* The trade links with an end in view or near it: the lanes TradeFlow lays. A link that spans half the box joins two images of its stars and is no lane. */
 export function addRoutes(m: CivMapBuilder, input: CivSceneInput): void {
-  const b = m.book
   const { routes, routeCount } = m.shapes
-  const selectedCiv = civAt(m, input.selected)
+  const { camera } = input
+  const widest = camera.period > 0 ? (camera.period * camera.zoom) / 2 : Infinity
   for (let k = 0; k < routeCount; k++) {
     const p = routes[2 * k]
     const q = routes[2 * k + 1]
-    const hue = m.hues.hueOf(b.civ[p])
-    if (hue < 0 || !m.onScreen(input, p, TRADE_REACH_PX) || !m.onScreen(input, q, TRADE_REACH_PX)) {
-      continue
+    if ((m.onScreen(input, p, LANE_OFF_PX) || m.onScreen(input, q, LANE_OFF_PX)) && Math.abs(m.rowX[q] - m.rowX[p]) < widest && Math.abs(m.rowY[q] - m.rowY[p]) < widest) {
+      m.drawn.push(k)
     }
-    if (Math.abs(m.rowX[q] - m.rowX[p]) + Math.abs(m.rowY[q] - m.rowY[p]) > 2 * TRADE_REACH_PX) {
-      continue
-    }
-    const chosen = b.civ[p] === selectedCiv
-    const boom = b.civs.get(b.civ[p])?.pattern === PATTERN.tradeBoom
-    m.drawn.push(k)
-    m.scene.lines.push(m.rowX[p], m.rowY[p], m.rowX[q], m.rowY[q], routeInk(hue), chosen || boom ? 0.95 : 0.7, chosen ? 1 : 2)
   }
 }
 
-function civAt(m: CivMapBuilder, index: number): number {
+/* The people that holds a body, by its index in the view: its settled star, or the capital of a people with no settled star; -1 for none. */
+export function civAt(m: CivMapBuilder, index: number): number {
   const b = m.book
   if (index < 0) {
     return -1
@@ -49,6 +40,11 @@ function civAt(m: CivMapBuilder, index: number): number {
   for (let r = 0; r < b.count; r++) {
     if (!b.isMark(r) && b.indexOfRow(r) === index) {
       return b.civ[r]
+    }
+  }
+  for (const info of b.civs.values()) {
+    if (b.indexOfSys.get(b.capitalSysOf(info)) === index) {
+      return info.id
     }
   }
   return -1
@@ -85,12 +81,16 @@ function addShip(m: CivMapBuilder, input: CivSceneInput, f: Flight, a: { x: numb
   m.scene.ships.push(x, y, a.x + (z.x - a.x) * back, a.y + (z.y - a.y) * back, edgeInk(hue))
 }
 
-/* Probe marks: one diamond per light (its newest maker), only close in. */
+/* The stars the chosen people's probes reached and nobody of theirs settled: a small diamond each. With no people chosen there are none. */
 export function addMarks(m: CivMapBuilder, input: CivSceneInput): void {
   const b = m.book
+  const { chosen } = m.scene.glass
   const newest = new Map<number, number>()
+  if (chosen < 0) {
+    return
+  }
   for (let r = 0; r < b.count; r++) {
-    if (b.isMark(r) && m.hues.hueOf(b.civ[r]) >= 0) {
+    if (b.isMark(r) && b.civ[r] === chosen && m.hues.hueOf(chosen) >= 0) {
       const held = newest.get(b.sys[r])
       if (held === undefined || b.since[r] > b.since[held]) {
         newest.set(b.sys[r], r)
@@ -99,14 +99,14 @@ export function addMarks(m: CivMapBuilder, input: CivSceneInput): void {
   }
   for (const r of newest.values()) {
     if (m.onScreen(input, r, 4)) {
-      m.scene.diamonds.push(m.rowX[r], m.rowY[r], 3, edgeInk(m.hues.hueOf(b.civ[r])), MARK_ALPHA, 0, 1)
+      m.scene.diamonds.push(m.rowX[r], m.rowY[r], MARK_PX, lineInk(m.hues.hueOf(chosen)), 1, 0, 1)
     }
   }
   for (const f of m.fx.fades) {
-    const hue = m.hues.hueOf(f.civ)
+    const hue = f.civ === chosen ? m.hues.hueOf(f.civ) : -1
     const p = hue < 0 || newest.has(f.sys) ? null : m.screen(input, f.sys, 4)
     if (p !== null) {
-      m.scene.diamonds.push(p.x, p.y, 3, edgeInk(hue), MARK_ALPHA * (1 - (input.at - f.born) / LIFE.markFade), 0, 1)
+      m.scene.diamonds.push(p.x, p.y, MARK_PX, lineInk(hue), (1 - (input.at - f.born) / LIFE.markFade), 0, 1)
     }
   }
 }

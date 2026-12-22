@@ -354,19 +354,17 @@ describe('civ card facts', () => {
     expect(view.turns[0].when).toBe('1.3 Gyr')
     expect(view.turns[1].text).toBe('The leap: went to the stars')
     expect(view.relations.map((r) => [r.civ, r.word])).toEqual([[2, 'Trade'], [3, 'Met']])
-    expect(chronicle.borders.size).toBe(0)
   })
 
-  test('a border is known only from a heard contact turning point answered with a border, for the civ that opened it', () => {
+  test('a contact answered names the civ whose meeting opened it, and nobody when the opening was not heard', () => {
     const chronicle = new CivChronicle()
     chronicle.noteEvent({ type: 'civContact', civ: 4, year: 2e9, other: 5 } as SimEvent)
     chronicle.noteEvent({ type: 'civTurn', civ: 4, year: 2e9 + 1, tp: TP.contact, option: -1 } as SimEvent)
     chronicle.noteEvent({ type: 'civContact', civ: 4, year: 2.1e9, other: 6 } as SimEvent)
     chronicle.noteEvent({ type: 'civTurn', civ: 4, year: 2.2e9, tp: TP.contact, option: OPTION.border } as SimEvent)
-    expect(chronicle.bordered(5, 4)).toBe(true)
-    expect(chronicle.bordered(4, 6)).toBe(false)
+    expect(chronicle.turnsOf(4).map((t) => t.other)).toEqual([5])
     chronicle.noteEvent({ type: 'civTurn', civ: 7, year: 2.3e9, tp: TP.contact, option: OPTION.border } as SimEvent)
-    expect(chronicle.borders.size).toBe(1)
+    expect(chronicle.turnsOf(7).map((t) => t.other)).toEqual([-1])
   })
 
   test('a settled star and a colony name their civ; an ended civ leaves its epitaph on its home star', () => {

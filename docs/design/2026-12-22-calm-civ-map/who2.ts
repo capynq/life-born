@@ -1,0 +1,3 @@
+import { panel } from './civ'; import { CASES } from './cases'; import { NEB } from './dirs'
+const o = CASES.neb(), p: any = panel(o, {}, 1), fb = p.s.fb, N = NEB.get(fb)!; let n = 0, m = 0; for (let y = 135; y < 175; y++) for (let x = 228; x < 254; x++) { if (N[y * 480 + x] >= 0) n++; if (fb.pixels[y * 480 + x] > 3) m++ } console.log('effect px in box', n, 'lit', m, 'standing', p.s.effects.deaths.standing.map((d: any) => [d.kind, d.shape, Math.round(p.b.cam.worldToScreenX(d.x)), Math.round(p.b.cam.worldToScreenY(d.y))].join(',')).join(' | '))
+for (let y = 140; y < 170; y += 2) console.log([...fb.pixels.slice(y * 480 + 230, y * 480 + 252)].map((v) => String(v).padStart(2)).join(' '))

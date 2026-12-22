@@ -5,12 +5,15 @@ import { CIV_ROW_COLUMNS, CIV_SHIP_MAX } from '../src/features/civs/frame'
 import { Camera } from '../src/render/camera'
 import { drawMarks } from '../src/render/civMarks'
 import { Framebuffer } from '../src/render/framebuffer'
+import { Focus } from '../src/render/glass/focus'
+import { drawShips } from '../src/render/glass/glassMarks'
+import { drawLanes } from '../src/render/glass/lanes'
 import { YEARS_PER_GAME_SECOND } from '../src/systems/star'
 import { LAUNCH_LOG } from '../src/systems/civ/config'
 import { PATTERN } from '../src/systems/civ/patterns'
 import type { FrameData } from '../src/worker/protocol'
 
-/* The galaxy level's traffic budget (LB-133 step 2): the marks for 256 flights in the air and the most streaks the recent-launch log may start at once (MAX_STREAKS of its 96) and flow on 400 drawn routes, built and drawn, under 1 ms median in bun. Timing tests fail under load: rerun alone before calling one a failure. */
+/* The galaxy level's traffic budget (LB-133 step 2): the marks for 256 flights in the air and the most streaks the recent-launch log may start at once (MAX_STREAKS of its 96) and flow on 400 lanes, built and drawn, under 1 ms median in bun. Timing tests fail under load: rerun alone before calling one a failure. */
 
 const COLS = 20
 const ROWS = 20
@@ -77,24 +80,28 @@ function scene(): { layer: CivLayer; input: CivSceneInput } {
 const median = (v: number[]): number => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
 
 describe('galaxy traffic budget', () => {
-  test('256 flights in the air, MAX_STREAKS of the log\'s launches and flow on 400 routes are all drawn', () => {
+  test('256 flights in the air, MAX_STREAKS of the log\'s launches and flow on 400 lanes are all drawn', () => {
     const { layer, input } = scene()
     const out = layer.scene(input)!
     expect(layer.fx.flights.size).toBe(CIV_SHIP_MAX + MAX_STREAKS)
     expect(MAX_FLIGHTS).toBe(CIV_SHIP_MAX + LAUNCH_LOG.cap)
     expect(layer.map.drawn.length).toBeGreaterThanOrEqual(380)
     expect(out.ships.length / 5).toBeGreaterThan(100)
-    expect(out.dots.length / 4).toBeGreaterThan(100)
+    expect(out.lanes.length).toBeGreaterThan(300)
+    expect(drawLanes(new Framebuffer(400, 300), out.lanes, 0.3, new Focus())).toBeGreaterThan(10)
   })
 
   test('their marks build and draw under 1 ms median', () => {
     const { layer, input } = scene()
     const fb = new Framebuffer(400, 300)
+    const focus = new Focus()
     const times: number[] = []
     for (let k = 0; k < 80; k++) {
       const begin = performance.now()
       const out = layer.scene({ ...input, at: k * 0.016 })!
-      drawMarks(fb, out, out.shipAlpha)
+      drawLanes(fb, out.lanes, out.glass.flow, focus)
+      drawShips(fb, out.ships)
+      drawMarks(fb, out)
       times.push(performance.now() - begin)
     }
     const m = median(times.slice(20))

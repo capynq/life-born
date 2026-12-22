@@ -1,8 +1,9 @@
+import { galaxyRowsOf } from '../features/galaxyRecords/frame'
 import type { Camera } from '../render/camera'
 import { planetAnchorInto } from '../render/planetGeometry'
 import { drawnPlanetPx } from '../render/planetSize'
 import { farZoomOf } from '../render/sceneMath'
-import type { CivScene } from '../render/territory'
+import type { CivScene } from '../render/territoryScene'
 import { holdsSwarm, swarmBasePx, swarmRadiusPx } from '../render/swarmSize'
 import { isPresent } from '../systems/slots'
 import type { CivLayer } from './civLayer'
@@ -13,7 +14,7 @@ import { zoomBands, type Bands } from './zoomLadder'
 export interface CivSceneOpts {
   /* The civilisations view (V) is on. */
   view: boolean
-  /* Reduced motion: a civil war's faction swap holds still. */
+  /* Reduced motion: the traffic and a civil war's sparks hold still. */
   still: boolean
   /* The slot reading: a ring or label goes only round a planet that is there now; and the host's worlds and pair, for the size of its swarm's plates. */
   lookup: Pick<WorldLookup, 'slotAt' | 'hostAt' | 'hostAged'>
@@ -49,5 +50,5 @@ export function civSceneOf(civs: Pick<CivLayer, 'scene'>, c: TickContext, camera
     const { pair } = opts.lookup.hostAged(frame, index)
     return swarmRadiusPx({ radius: view.radius[index], base: swarmBasePx(frame.kind[index], frame.flags[index], pair), spec: system > 0 ? opts.lookup.hostAt(frame, index) : null, pair }, camera.zoom, system)
   }
-  return civs.scene({ view, camera, at: c.realTime, far, system, selected: c.index, civView: opts.view, still: opts.still, worldAt, plateAt }) ?? undefined
+  return civs.scene({ view, camera, at: c.realTime, far, system, selected: c.index, hovered: c.hoverIndex, galaxies: c.galaxiesImaged, records: galaxyRowsOf(frame.galaxies), civView: opts.view, still: opts.still, worldAt, plateAt }) ?? undefined
 }

@@ -2,21 +2,15 @@ import { ART_SCALE } from '../config'
 import { systemViewAlpha } from '../render/camera'
 import { CLOSE_FADE_FROM } from '../render/closeup'
 import { starLodAlpha } from '../render/sceneMath'
+import { over } from '../render/glass/ease'
 import { isSurface } from './citySurfaceRules'
 import {
-  CROWN_SYSTEM_DIM,
   FAR_VIEW_ABOVE,
-  FRONTS_UNTIL_SYSTEM,
-  GROUND_WORLD,
+  LANES_LEAVE_FAR,
   MARKS_UNTIL_FAR,
   MARKS_UNTIL_SYSTEM,
-  MAX_REACH_PX,
-  PIPS_UNTIL_FAR,
-  PIPS_UNTIL_SYSTEM,
   ROUTES_UNTIL_FAR,
   SHIPS_UNTIL_SYSTEM,
-  SHIP_SYSTEM_DIM,
-  SYSTEM_FADE,
   SYSTEM_LABELS_FROM,
   SYSTEM_MARKS_FROM,
   SYSTEM_MARKS_LIFT,
@@ -60,22 +54,15 @@ export function levelOf(b: Bands, zoom: number): Level {
   return b.far < ROUTES_UNTIL_FAR ? 'galaxy' : 'universe'
 }
 
-const always = (): boolean => true
 const full = (): number => 1
 
 const routesShown = (b: Bands): boolean => b.far < ROUTES_UNTIL_FAR && b.system < SHIPS_UNTIL_SYSTEM
 
-const regions: LayerRule = { shown: always, alpha: (b) => 1 - SYSTEM_FADE * b.system }
-
 export const RULES = {
-  regions,
-  routes: { shown: routesShown, alpha: full },
-  tradeFlow: { shown: routesShown, alpha: full },
-  ships: { shown: (b) => b.far < ROUTES_UNTIL_FAR && b.system < SHIPS_UNTIL_SYSTEM, alpha: (b) => 1 - b.system * SHIP_SYSTEM_DIM },
+  tradeFlow: { shown: routesShown, alpha: (b) => (1 - over(LANES_LEAVE_FAR, b.far)) * (1 - over([0, SHIPS_UNTIL_SYSTEM], b.system)) },
+  ships: { shown: routesShown, alpha: full },
   probes: { shown: (b) => b.far < MARKS_UNTIL_FAR && b.system < MARKS_UNTIL_SYSTEM, alpha: full },
-  fronts: { shown: (b) => b.system < FRONTS_UNTIL_SYSTEM, alpha: full },
-  pips: { shown: (b) => b.far < PIPS_UNTIL_FAR && b.system < PIPS_UNTIL_SYSTEM, alpha: (b) => regions.alpha(b) * (1 - b.system) },
-  crowns: { shown: always, alpha: (b) => 1 - b.system * CROWN_SYSTEM_DIM },
+  crowns: { shown: (b) => b.system < 1, alpha: (b) => 1 - b.system },
   systemMarks: { shown: (b) => b.system >= SYSTEM_MARKS_FROM, alpha: (b) => Math.min(1, (b.system - SYSTEM_MARKS_FROM) / (1 - SYSTEM_MARKS_FROM) + SYSTEM_MARKS_LIFT) },
   worldLabels: { shown: (b) => b.system >= SYSTEM_LABELS_FROM, alpha: full },
   civLabels: { shown: (b) => !isSurface(b.surface ?? 0), alpha: full },
@@ -84,8 +71,3 @@ export const RULES = {
 } satisfies Record<string, LayerRule>
 
 export type RuleName = keyof typeof RULES
-
-/* Whether the settled ground's world reach is held at its pixel cap at this zoom (galaxy zoom): the ground reads as one sheet. */
-export function groundCapped(zoom: number): boolean {
-  return GROUND_WORLD * zoom < MAX_REACH_PX
-}

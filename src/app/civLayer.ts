@@ -1,7 +1,7 @@
 import type { SimEvent } from '../engine/events'
 import { STAGE } from '../systems/civ/config'
 import { HueBook } from '../render/civHues'
-import type { CivScene } from '../render/territory'
+import type { CivScene } from '../render/territoryScene'
 import type { CraftLeg, SystemCraft } from '../render/trafficTypes'
 import type { FrameData } from '../worker/protocol'
 import { CivBook } from './civBook'

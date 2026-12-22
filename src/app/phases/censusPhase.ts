@@ -59,6 +59,7 @@ export class CensusPhase {
     const { frame, epoch } = c
     c.selected = undefined
     c.hover = undefined
+    c.hoverIndex = -1
     c.labelStarId = undefined
     c.focusFact = undefined
     const systemAlpha = systemViewAlpha(camera.zoom * ART_SCALE)

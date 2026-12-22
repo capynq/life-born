@@ -1,16 +1,23 @@
 import { describe, expect, test } from 'bun:test'
 import { CivBook } from '../src/app/civBook'
 import { CivLayer, type CivSceneInput } from '../src/app/civLayer'
+import { crownBox } from '../src/app/civMap'
 import { CivRoster } from '../src/app/civRoster'
+import { ART_SCALE } from '../src/config'
 import { CIV_MARK, CIV_ROW_COLUMNS, CIV_SHIP_COLUMNS } from '../src/features/civs/frame'
 import { Camera } from '../src/render/camera'
 import { WORLD_INK_BASE, WORLD_INK_HEX } from '../src/render/worldInk'
 import { CIV_HUES, CIV_INK_HEX, edgeInk, fillInk, INK_BASE, lineInk, MAP_INK, routeInk, shadeInk, tintInk, washInk } from '../src/render/civInk'
 import { HueBook, hueDistance } from '../src/render/civHues'
+import { CivGlass } from '../src/render/glass/civGlass'
+import { REACH_PX } from '../src/render/glass/glass.constants'
 import { Framebuffer } from '../src/render/framebuffer'
 import { PALETTE_ABGR, PALETTE_RGB, PALETTE_SIZE } from '../src/render/palette'
-import { Territory, emptyScene, growStamps, INNER_SHARE, type CivScene } from '../src/render/territory'
-import { pairOf } from '../src/render/territoryScene'
+import { drawMarks } from '../src/render/civMarks'
+import { GLASS_BASE, GLASS_HEX, lumaOf, paneInk } from '../src/render/glass/glassPalette'
+import { GLASS_LUMA } from '../src/render/glass/glassPalette.constants'
+import { HELD } from '../src/render/glass/held'
+import { emptyScene, type CivScene } from '../src/render/territoryScene'
 import { placeBanners, type BannerItem } from '../src/ui/civBanners'
 import { civLine, civTipText } from '../src/ui/hud'
 import { LIGHT_FLAG, STAGE, TP } from '../src/systems/civ/config'
@@ -86,8 +93,9 @@ describe('civ inks', () => {
   test('sit after the art palette, which colour searches still stop at; the globe inks keep their places', () => {
     expect(INK_BASE).toBe(PALETTE_SIZE)
     expect(CIV_INK_HEX.length).toBe(CIV_HUES * 3 + CIV_HUES * 4 + 10)
-    expect(PALETTE_ABGR.length).toBe(PALETTE_SIZE + CIV_INK_HEX.length + WORLD_INK_HEX.length)
+    expect(PALETTE_ABGR.length).toBe(PALETTE_SIZE + CIV_INK_HEX.length + WORLD_INK_HEX.length + GLASS_HEX.length)
     expect(WORLD_INK_BASE).toBe(PALETTE_SIZE + CIV_INK_HEX.length)
+    expect(GLASS_BASE).toBe(WORLD_INK_BASE + WORLD_INK_HEX.length)
     expect(PALETTE_ABGR.length).toBeLessThanOrEqual(256)
     expect(PALETTE_RGB.length).toBe(PALETTE_ABGR.length * 3)
     expect(new Set(CIV_INK_HEX).size).toBe(CIV_INK_HEX.length)
@@ -99,6 +107,15 @@ describe('civ inks', () => {
       expect(lum(shadeInk(hue))).toBeLessThan(lum(lineInk(hue)))
       expect(lum(washInk(hue))).toBeLessThan(lum(fillInk(hue)))
       expect(lum(fillInk(hue))).toBeLessThan(lum(edgeInk(hue)))
+    }
+  })
+
+  test('the glass steps are as light in every hue, so panes side by side read as one mosaic', () => {
+    for (let hue = 0; hue < CIV_HUES; hue++) {
+      GLASS_LUMA.forEach((luma, step) => {
+        const ink = paneInk(hue, step)
+        expect(Math.abs(lumaOf(PALETTE_RGB[ink * 3], PALETTE_RGB[ink * 3 + 1], PALETTE_RGB[ink * 3 + 2]) - luma)).toBeLessThan(1.5)
+      })
     }
   })
 
@@ -183,272 +200,20 @@ describe('hue book', () => {
   })
 })
 
-interface StampSpec {
-  x: number
-  y: number
-  civ: number
-  hue: number
-  r?: number
-  team?: number
-  ended?: boolean
-}
-
-function sceneWith(stamps: StampSpec[]): CivScene {
-  const scene = emptyScene()
-  const s = growStamps(scene.stamps, stamps.length)
-  stamps.forEach((p, k) => {
-    s.x[k] = p.x
-    s.y[k] = p.y
-    s.r[k] = p.r ?? 8
-    s.group[k] = p.civ
-    s.team[k] = p.team ?? p.civ
-    s.fill[k] = fillInk(p.hue)
-    s.wash[k] = washInk(p.hue)
-    s.edge[k] = edgeInk(p.hue)
-    s.alpha[k] = 1
-    s.ended[k] = p.ended === true ? 1 : 0
-  })
-  s.n = stamps.length
-  scene.stamps = s
-  return scene
-}
-
-function inksAt(fb: Framebuffer, ink: number): [number, number][] {
-  const out: [number, number][] = []
-  fb.pixels.forEach((p, i) => {
-    if (p === ink) {
-      out.push([i % fb.width, Math.floor(i / fb.width)])
-    }
-  })
-  return out
-}
-
-describe('territory', () => {
-  test('an empty scene writes no pixel', () => {
-    const fb = new Framebuffer(40, 30)
-    new Territory().draw(fb, sceneWith([]))
-    expect(fb.pixels.every((p) => p === 0)).toBe(true)
-  })
-
-  test('a lone light is a half-tone region inside a one-pixel border in its hue', () => {
-    const fb = new Framebuffer(40, 30)
-    new Territory().draw(fb, sceneWith([{ x: 20, y: 15, civ: 1, hue: 3, r: 10 }]))
-    const inner = 10 * INNER_SHARE
-    const fill = inksAt(fb, fillInk(3))
-    const edge = inksAt(fb, edgeInk(3))
-    expect(fill.length).toBeGreaterThan(Math.PI * inner * inner * 0.3)
-    expect(fill.length).toBeLessThan(Math.PI * inner * inner * 0.6)
-    expect(edge.length).toBeGreaterThan(2 * Math.PI * inner * 0.8)
-    for (const [x, y] of [...fill, ...edge]) {
-      expect(Math.hypot(x + 0.5 - 20, y + 0.5 - 15)).toBeLessThan(inner + 1)
-    }
-    const right = Math.max(...edge.map(([x]) => x))
-    expect(Math.abs(right + 0.5 - 20 - inner)).toBeLessThan(1.5)
-  })
-
-  test('two near lights of one civ merge into one region; far ones stay apart', () => {
-    const near = new Framebuffer(60, 30)
-    new Territory().draw(near, sceneWith([{ x: 22, y: 15, civ: 1, hue: 2, r: 12 }, { x: 34, y: 15, civ: 1, hue: 2, r: 12 }]))
-    const between = (fb: Framebuffer): number => [...fb.pixels.slice(15 * 60 + 27, 15 * 60 + 30)].filter((p) => p !== 0).length
-    expect(between(near)).toBeGreaterThan(0)
-    expect(inksAt(near, edgeInk(2)).some(([x, y]) => x === 28 && (y === 15 || y === 14))).toBe(false)
-    const far = new Framebuffer(60, 30)
-    new Territory().draw(far, sceneWith([{ x: 8, y: 15, civ: 1, hue: 2, r: 12 }, { x: 52, y: 15, civ: 1, hue: 2, r: 12 }]))
-    expect(between(far)).toBe(0)
-  })
-
-  test('a border line is drawn only between two civs that chose a border, steady and pale; neighbours with no such relation, and a breakaway and its parent, meet on their plain edges', () => {
-    const cluster = (cx: number, civ: number, hue: number, team?: number): StampSpec[] =>
-      [-6, -3, 0, 3, 6].flatMap((dy) => [-3, 0, 3].map((dx) => ({ x: cx + dx, y: 15 + dy, civ, hue, r: 9, team })))
-    const plain = new Framebuffer(50, 30)
-    new Territory().draw(plain, sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4)]))
-    expect(inksAt(plain, MAP_INK.hatch).length).toBe(0)
-    expect(inksAt(plain, MAP_INK.front).length).toBe(0)
-    expect(inksAt(plain, edgeInk(0)).some(([x]) => x > 20 && x < 30)).toBe(true)
-    const bordered = sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4)])
-    bordered.borders = new Set([pairOf(2, 1)])
-    const fb = new Framebuffer(50, 30)
-    new Territory().draw(fb, bordered)
-    const line = inksAt(fb, MAP_INK.hatch)
-    expect(line.length).toBeGreaterThan(4)
-    expect(line.every(([x]) => x > 18 && x < 32)).toBe(true)
-    expect(inksAt(fb, MAP_INK.front).length).toBe(0)
-    const later = new Framebuffer(50, 30)
-    new Territory().draw(later, { ...bordered, at: 7.3 })
-    expect([...later.pixels]).toEqual([...fb.pixels])
-    const other = sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4)])
-    other.borders = new Set([pairOf(1, 3)])
-    const none = new Framebuffer(50, 30)
-    new Territory().draw(none, other)
-    expect(inksAt(none, MAP_INK.hatch).length).toBe(0)
-    const kin = sceneWith([...cluster(17, 1, 0), ...cluster(33, 2, 4, 1)])
-    kin.borders = new Set([pairOf(1, 2)])
-    const team = new Framebuffer(50, 30)
-    new Territory().draw(team, kin)
-    expect(inksAt(team, MAP_INK.hatch).length).toBe(0)
-  })
-
-  test('where civs mix with no clear lead the ground is shared: stripes of both civs at galaxy zoom, grey under the pips closer in; a civ\'s clear lead stays its own', () => {
-    const mixed = [0, 1, 2, 3, 4, 5].map((k) => ({ x: 22 + 3 * k, y: 15 + (k % 2) * 2, civ: 1 + (k % 2), hue: k % 2 === 0 ? 0 : 4, r: 9 }))
-    const striped = new Framebuffer(60, 30)
-    new Territory().draw(striped, sceneWith(mixed))
-    expect(inksAt(striped, fillInk(0)).filter(([x]) => x > 26 && x < 33).length).toBeGreaterThan(3)
-    expect(inksAt(striped, fillInk(4)).filter(([x]) => x > 26 && x < 33).length).toBeGreaterThan(3)
-    expect([...inksAt(striped, edgeInk(0)), ...inksAt(striped, edgeInk(4))].filter(([x]) => x > 26 && x < 33).length).toBe(0)
-    const fb = new Framebuffer(60, 30)
-    const grey = sceneWith(mixed)
-    grey.stripes = false
-    new Territory().draw(fb, grey)
-    const shared = inksAt(fb, MAP_INK.shared)
-    expect(shared.length).toBeGreaterThan(10)
-    expect(shared.some(([x]) => x > 26 && x < 33)).toBe(true)
-    expect(inksAt(fb, fillInk(0)).filter(([x]) => x > 26 && x < 33).length).toBe(0)
-    expect(inksAt(fb, fillInk(4)).filter(([x]) => x > 26 && x < 33).length).toBe(0)
-    expect(inksAt(fb, MAP_INK.sharedEdge).length).toBeGreaterThan(10)
-    const lead = new Framebuffer(60, 30)
-    const held = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ x: 22 + 2 * (k % 4), y: 13 + 3 * Math.floor(k / 4), civ: 1, hue: 0, r: 9 }))
-    new Territory().draw(lead, sceneWith([...held, { x: 25, y: 15, civ: 2, hue: 4, r: 9 }]))
-    expect(inksAt(lead, fillInk(0)).some(([x, y]) => x > 23 && x < 27 && y > 12 && y < 18)).toBe(true)
-  })
-
-  test('the cells sit on a lattice fixed in the world: the same lights seen from a shifted camera draw the same shape, shifted', () => {
-    const draw = (shift: number): Uint8Array => {
-      const fb = new Framebuffer(60, 30)
-      const scene = sceneWith(Array.from({ length: 40 }, (_, k) => ({ x: 12 + 0.9 * k + shift, y: 15 + 6 * Math.sin(k), civ: 1 + (k % 3), hue: (k % 3) * 2, r: 9 })))
-      scene.pose.x = -shift
-      new Territory().draw(fb, scene)
-      return fb.pixels
-    }
-    const a = draw(0)
-    const b = draw(2)
-    expect(inksAt({ pixels: draw(0.4), width: 60 } as Framebuffer, MAP_INK.sharedEdge).length).toBeGreaterThan(20)
-    let same = 0
-    let all = 0
-    for (let y = 0; y < 30; y++) {
-      for (let x = 0; x < 50; x++) {
-        all++
-        same += a[y * 60 + x] === b[y * 60 + x + 2] ? 1 : 0
-      }
-    }
-    expect(same / all).toBeGreaterThan(0.97)
-  })
-
-  test('in the default view at galaxy zoom shared ground draws nothing, while ground a civ clearly holds keeps its fill and border', () => {
-    const mixed = [0, 1, 2, 3, 4, 5].map((k) => ({ x: 22 + 3 * k, y: 15 + (k % 2) * 2, civ: 1 + (k % 2), hue: k % 2 === 0 ? 0 : 4, r: 9 }))
-    const held = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ x: 48 + 2 * (k % 4), y: 12 + 3 * Math.floor(k / 4), civ: 3, hue: 2, r: 9 }))
-    const fb = new Framebuffer(70, 30)
-    const scene = sceneWith([...mixed, ...held])
-    scene.quiet = true
-    scene.stripes = false
-    new Territory().draw(fb, scene)
-    expect(inksAt(fb, MAP_INK.shared).length + inksAt(fb, MAP_INK.sharedEdge).length).toBe(0)
-    expect(inksAt(fb, fillInk(0)).filter(([x]) => x > 26 && x < 33).length).toBe(0)
-    expect(inksAt(fb, fillInk(2)).length).toBeGreaterThan(10)
-    expect(inksAt(fb, edgeInk(2)).length).toBeGreaterThan(10)
-  })
-
-  test('a sub-pixel pan moves the drawn ground with the world: stripes, cells and dither stay put', () => {
-    const lights = Array.from({ length: 40 }, (_, k) => ({ x: 12 + 0.9 * k, y: 15 + 6 * Math.sin(k), civ: 1 + (k % 3), hue: (k % 3) * 2, r: 9 }))
-    const draw = (pan: number): Uint8Array => {
-      const fb = new Framebuffer(60, 30)
-      const scene = sceneWith(lights.map((l) => ({ ...l, x: l.x - pan })))
-      scene.pose.x = pan
-      new Territory().draw(fb, scene)
-      return fb.pixels
-    }
-    const a = draw(0)
-    const b = draw(0.3)
-    const c = draw(1)
-    expect([...a].every((v, i) => v === b[i])).toBe(true)
-    let same = 0
-    for (let y = 0; y < 30; y++) {
-      for (let x = 1; x < 60; x++) {
-        same += a[y * 60 + x] === c[y * 60 + x - 1] ? 1 : 0
-      }
-    }
-    expect(same / (30 * 59)).toBeGreaterThan(0.99)
-  })
-
-  test('where settled ground ends a dark line runs outside its edge', () => {
-    const fb = new Framebuffer(40, 30)
-    fb.pixels.fill(30)
-    new Territory().draw(fb, sceneWith([{ x: 20, y: 15, civ: 1, hue: 3, r: 10 }]))
-    const right = Math.max(...inksAt(fb, edgeInk(3)).map(([x]) => x))
-    expect(fb.pixels[15 * 40 + right + 1]).toBe(0)
-  })
-
-  test('a tick whose stamps stayed put replays the last settle pixel for pixel; a stamp that moved settles again', () => {
-    const stamps = [{ x: 20, y: 15, civ: 1, hue: 0, r: 12 }, { x: 31, y: 15, civ: 2, hue: 4, r: 12 }]
-    const fresh = (scene: CivScene): Uint8Array => {
-      const fb = new Framebuffer(50, 30)
-      new Territory().draw(fb, scene)
-      return fb.pixels
-    }
-    const kept = new Territory()
-    const a = sceneWith(stamps)
-    a.borders = new Set([pairOf(1, 2)])
-    kept.draw(new Framebuffer(50, 30), a)
-    const again = new Framebuffer(50, 30)
-    const nudged = sceneWith(stamps.map((p) => ({ ...p, x: p.x + 0.3 })))
-    nudged.borders = a.borders
-    kept.draw(again, nudged)
-    expect([...again.pixels]).toEqual([...fresh(a)])
-    const moved = sceneWith(stamps.map((p) => ({ ...p, x: p.x + 3 })))
-    const after = new Framebuffer(50, 30)
-    kept.draw(after, moved)
-    expect([...after.pixels]).toEqual([...fresh(moved)])
-  })
-
-  test('while the camera holds still a settle stands for the stale time, then the new lights show', () => {
-    const kept = new Territory()
-    const one = sceneWith([{ x: 15, y: 15, civ: 1, hue: 0, r: 10 }])
-    one.stale = 0.25
-    one.at = 1
-    kept.draw(new Framebuffer(50, 30), one)
-    const two = sceneWith([{ x: 15, y: 15, civ: 1, hue: 0, r: 10 }, { x: 38, y: 15, civ: 2, hue: 4, r: 10 }])
-    two.stale = 0.25
-    two.at = 1.1
-    const soon = new Framebuffer(50, 30)
-    kept.draw(soon, two)
-    expect(inksAt(soon, fillInk(4)).length).toBe(0)
-    two.at = 1.4
-    const later = new Framebuffer(50, 30)
-    kept.draw(later, two)
-    expect(inksAt(later, fillInk(4)).length).toBeGreaterThan(0)
-  })
-
-  test('an ended civ is a dotted grey outline over a sparse grey fill', () => {
-    const fb = new Framebuffer(40, 30)
-    new Territory().draw(fb, sceneWith([{ x: 20, y: 15, civ: -1007, hue: 0, ended: true }]))
-    const edge = inksAt(fb, MAP_INK.endedEdge)
-    expect(edge.length).toBeGreaterThan(6)
-    expect(edge.every(([x, y]) => (x + y) % 2 === 0)).toBe(true)
-    expect(inksAt(fb, fillInk(0)).length).toBe(0)
-  })
-
-  test('the civilisations view washes the empty pixels of a region and leaves bodies alone', () => {
-    const fb = new Framebuffer(40, 30)
-    fb.pixels[15 * 40 + 21] = 24
-    const scene = sceneWith([{ x: 20, y: 15, civ: 1, hue: 5, r: 10 }])
-    scene.view = true
-    new Territory().draw(fb, scene)
-    expect(inksAt(fb, washInk(5)).length).toBeGreaterThan(10)
-    expect(fb.pixels[15 * 40 + 21] === 24 || fb.pixels[15 * 40 + 21] === fillInk(5)).toBe(true)
-  })
-
+describe('civ marks', () => {
   test('a probe mark is a diamond, a ring a ring, a crown five gold pixels wide above its star', () => {
     const fb = new Framebuffer(40, 30)
-    const scene = sceneWith([])
+    const inksAt = (ink: number): [number, number][] => [...fb.pixels].flatMap((p, i): [number, number][] => (p === ink ? [[i % fb.width, Math.floor(i / fb.width)]] : []))
+    const scene = emptyScene()
     scene.diamonds.push(10, 10, 3, lineInk(2), 1, 0, 1)
     scene.rings.push(30, 15, 4, lineInk(5), 1)
     scene.crowns.push(20, 25, 1)
-    new Territory().draw(fb, scene)
-    const diamond = inksAt(fb, lineInk(2))
+    drawMarks(fb, scene)
+    const diamond = inksAt(lineInk(2))
     expect(diamond.length).toBe(12)
     expect(diamond.every(([x, y]) => Math.abs(x - 10) + Math.abs(y - 10) === 3)).toBe(true)
-    const ring = inksAt(fb, lineInk(5))
-    expect(ring.some(([x, y]) => Math.abs(x - 30) + Math.abs(y - 15) > 4)).toBe(true)
-    const crown = [...inksAt(fb, MAP_INK.crown), ...inksAt(fb, MAP_INK.crownDark)]
+    expect(inksAt(lineInk(5)).some(([x, y]) => Math.abs(x - 30) + Math.abs(y - 15) > 4)).toBe(true)
+    const crown = [...inksAt(MAP_INK.crown), ...inksAt(MAP_INK.crownDark)]
     expect(Math.min(...crown.map(([x]) => x))).toBe(18)
     expect(Math.max(...crown.map(([x]) => x))).toBe(22)
     expect(Math.max(...crown.map(([, y]) => y))).toBe(22)
@@ -495,7 +260,7 @@ describe('civ book', () => {
 
 describe('civ layer', () => {
   const input = (frame: FrameData, camera: Camera, at = 10): CivSceneInput => ({ view: viewOf(frame), camera, at, far: 0, system: 0, selected: -1 })
-  const groups = (scene: CivScene): number[] => [...new Set([...scene.stamps.group.slice(0, scene.stamps.n)])]
+  const groups = (scene: CivScene): number[] => [...new Set([...scene.held.civ.slice(0, scene.held.n)])]
 
   test('no civ: no scene, so the map is untouched', () => {
     const layer = new CivLayer()
@@ -505,41 +270,50 @@ describe('civ layer', () => {
     expect(layer.anchors.length).toBe(0)
   })
 
-  test('two civs in view wear two hues and one region each, with a crown and an anchor on each capital', () => {
+  test('two civs in view wear two hues and hold their own stars, with an anchor on each capital; a probe mark shows for the chosen civ alone', () => {
     const layer = new CivLayer()
     const frame = frameOf(STARS, [civRow(1, 10, 100, 2), civRow(2, 13, 103, 2), civRow(3, 77, 777, 1)], [lightRow(100, 10, 1), lightRow(101, 11, 1), lightRow(102, 12, 2), lightRow(103, 13, 2), lightRow(777, 77, 3), lightRow(104, 14, 2, true)])
     layer.observe(frame, 0)
     const scene = layer.scene(input(frame, cameraAt(3)))!
     expect(groups(scene).sort()).toEqual([1, 2])
     expect(layer.hues.hueOf(1)).not.toBe(layer.hues.hueOf(2))
-    expect(scene.crowns.length / 3).toBe(2)
+    const { held } = scene
+    expect([...held.id.slice(0, held.n)]).toEqual([10, 11, 12, 13])
+    expect([...held.id.slice(0, held.n)].filter((_, k) => (held.flags[k] & HELD.capital) !== 0)).toEqual([10, 13])
     expect(layer.anchors.map((a) => a.civ).sort()).toEqual([1, 2])
-    expect(scene.diamonds.length / 7).toBe(1)
+    expect(scene.diamonds.length).toBe(0)
     expect(layer.seen).toBe(true)
     expect(layer.tally()).toEqual({ live: 3, starfaring: 3, lights: 5, ended: 0 })
+    expect(layer.scene({ ...input(frame, cameraAt(3), 11), selected: 3 })!.diamonds.length / 7).toBe(1)
   })
 
-  test('a one-star civ keeps a region of a few pixels even far out', () => {
+  test('a one-star civ holds its star at every zoom; its ground goes from afar and inside a system', () => {
     const layer = new CivLayer()
     const frame = frameOf(STARS, [civRow(1, 10, 100, 1)], [lightRow(100, 10, 1)])
     layer.observe(frame, 0)
-    const scene = layer.scene({ ...input(frame, cameraAt(0.05)), far: 1 })!
-    expect(scene.stamps.n).toBe(1)
-    expect(scene.stamps.r[0] * INNER_SHARE).toBeGreaterThanOrEqual(3)
+    const reach = (zoom: number, system = 0): number => {
+      const scene = layer.scene({ ...input(frame, cameraAt(zoom)), system })!
+      expect(scene.held.n).toBe(1)
+      return scene.glass.reach
+    }
+    expect(reach(0.05)).toBe(0)
+    expect(reach(0.3)).toBeGreaterThanOrEqual(3)
+    expect(reach(3)).toBe(REACH_PX[1])
+    expect(reach(3, 1)).toBe(0)
   })
 
-  test('routes follow the trade links of the light rows; probes show only close in', () => {
+  test('lanes follow the trade links of the light rows; probes show only close in', () => {
     const layer = new CivLayer()
     const frame = frameOf(STARS, [civRow(1, 10, 100, 2)], [lightRow(100, 10, 1, false, [101]), lightRow(101, 11, 1, false, [100]), lightRow(104, 14, 1, true)])
     layer.observe(frame, 0)
-    const near = layer.scene(input(frame, cameraAt(3)))!
-    expect(near.lines.length / 7).toBe(1)
+    const near = layer.scene({ ...input(frame, cameraAt(3)), selected: 0 })!
+    expect(near.lanes.length).toBe(1)
     expect(near.diamonds.length / 7).toBe(1)
-    const map = layer.scene({ ...input(frame, cameraAt(3), 11), far: 0.4 })!
-    expect(map.lines.length / 7).toBe(1)
+    const map = layer.scene({ ...input(frame, cameraAt(3), 11), selected: 0, far: 0.4 })!
+    expect(map.lanes.length).toBe(1)
     expect(map.diamonds.length).toBe(0)
     const far = layer.scene({ ...input(frame, cameraAt(3), 12), far: 1 })!
-    expect(far.lines.length).toBe(0)
+    expect(far.lanes.length).toBe(0)
   })
 
   test('a ship flies along its route at map zoom and not far out', () => {
@@ -574,7 +348,8 @@ describe('civ layer', () => {
     layer.observe(frame, 0)
     const scene = layer.scene(input(frame, cameraAt(3)))!
     expect(layer.anchors.map((a) => [a.civ, a.x, a.y])).toEqual([[1, 40, 60]])
-    expect([scene.crowns[0], scene.crowns[1]]).toEqual([40, 60])
+    const seat = [...scene.held.flags.slice(0, scene.held.n)].findIndex((f) => (f & HELD.capital) !== 0)
+    expect([scene.held.x[seat], scene.held.y[seat]]).toEqual([40, 60])
   })
 
   test('a world whose slot is gone (worldAt null) takes no ring and no label', () => {
@@ -589,7 +364,7 @@ describe('civ layer', () => {
     expect(layer.worlds.length).toBe(0)
   })
 
-  test('a settled light pulses once the book is primed; an ended civ leaves a fading outline', () => {
+  test('a settled light pulses once the book is primed; an ended civ leaves ground that shrinks away', () => {
     const layer = new CivLayer()
     layer.observe(frameOf(STARS, [civRow(1, 10, 100, 1)], [lightRow(100, 10, 1)]), 0)
     layer.observe(frameOf(STARS, [civRow(1, 10, 100, 2)], [lightRow(100, 10, 1), lightRow(101, 11, 1)]), 1)
@@ -599,11 +374,11 @@ describe('civ layer', () => {
     layer.observe(ended, 2)
     expect(layer.fx.embers.map((e) => e.sys).sort()).toEqual([100, 101])
     const scene = layer.scene(input(ended, cameraAt(3), 2.5))!
-    expect(scene.stamps.n).toBe(2)
-    expect(scene.stamps.ended[0]).toBe(1)
-    const early = scene.stamps.alpha[0]
+    expect(scene.held.n).toBe(2)
+    expect(scene.held.flags[0] & HELD.ended).toBe(HELD.ended)
+    const early = scene.held.grown[0]
     const later = layer.scene(input(ended, cameraAt(3), 9))!
-    expect(later.stamps.alpha[0]).toBeLessThan(early)
+    expect(later.held.grown[0]).toBeLessThan(early)
   })
 })
 
@@ -680,5 +455,45 @@ describe('civ banners', () => {
       expect(p.box.x + p.box.w).toBeGreaterThan(390)
     }
     expect(Math.abs(placed[0].box.y - placed[1].box.y)).toBeGreaterThanOrEqual(placed[0].box.h)
+  })
+
+  test('a banner wider on the page than its letters suggest still ends inside the screen, at every edge', () => {
+    const real = { w: 210, h: 34 }
+    for (const [x, y, edge] of [[398, 150, 0], [2, 150, Math.PI], [390, 298, Math.PI / 2], [390, 2, -Math.PI / 2]]) {
+      const [{ box }] = placeBanners([{ ...item('a', x, 5), y, edge }], [], 400, 300, 5, () => real)
+      expect([box.w, box.h]).toEqual([real.w, real.h])
+      expect(box.x >= 0 && box.y >= 0 && box.x + box.w <= 400 && box.y + box.h <= 300).toBe(true)
+    }
+  })
+
+  test('no banner covers a crown, its own or a neighbour\'s, at any zoom that shows one', () => {
+    const layer = new CivLayer()
+    const frame = frameOf(STARS, [civRow(1, 10, 100, 2), civRow(2, 13, 103, 2)], [lightRow(100, 10, 1), lightRow(101, 11, 1), lightRow(102, 12, 2), lightRow(103, 13, 2)])
+    layer.observe(frame, 0)
+    for (const zoom of [0.3, 0.6, 1, 1.5, 2, 3, 5, 8]) {
+      for (const wide of [90, 170]) {
+        const camera = cameraAt(zoom)
+        camera.setView(400, 200)
+        const scene = layer.scene({ view: viewOf(frame), camera, at: 10, far: 0, system: 0, selected: -1 })!
+        const boxes = layer.anchors.flatMap((a) => crownBox(a) ?? [])
+        expect(boxes.length).toBe(scene.glass.crowned.length)
+        expect(boxes.length).toBeGreaterThan(0)
+        const items = layer.anchors.map((a) => ({ ...item(`c${a.civ}`, a.x * ART_SCALE, a.stars), y: a.y * ART_SCALE, crown: crownBox(a) }))
+        const placed = placeBanners(items, boxes, 2000, 2000, 9, () => ({ w: wide, h: 30 }))
+        expect(placed[0].box.y + placed[0].box.h).toBeLessThanOrEqual(placed[0].item.crown!.y)
+        for (const { box } of placed) {
+          for (const b of boxes) {
+            expect(box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h).toBe(false)
+          }
+        }
+        const fb = new Framebuffer(400, 200)
+        new CivGlass().over(fb, scene)
+        for (const a of layer.anchors) {
+          if (a.crown !== null) {
+            expect(fb.pixels[(a.crown.y + 2) * 400 + a.crown.x + 3]).toBe(MAP_INK.crown)
+          }
+        }
+      }
+    }
   })
 })
