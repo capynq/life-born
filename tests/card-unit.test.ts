@@ -204,7 +204,7 @@ describe('one HUD design', () => {
     const dom = read('ui/infoCardDom.ts')
     expect(dom).toContain('new PlanetPortrait()')
     expect(dom).toContain('new StarPortrait()')
-    expect(dom).toContain('new GalaxyPortrait()')
+    expect(dom).toContain('new GalaxyPortrait(PORTRAIT_ART,')
     expect(dom.match(/classList\.add\('card-frame'\)/g)?.length ?? 0).toBe(3)
     const frame = rules().find((r) => r.selector === '.card-frame')
     expect(frame?.decls).toContain('border: var(--line-frame) solid var(--border)')

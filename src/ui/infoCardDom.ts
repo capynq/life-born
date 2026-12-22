@@ -1,6 +1,6 @@
 import { StarPortrait } from './starPortrait'
 import { SMBH } from '../config'
-import { wholeAfter } from './artUnit'
+import { PORTRAIT_ART, wholeAfter } from './artUnit'
 import { glyphSvg, PENCIL } from './cardGlyphs'
 import { HISTORY_ROWS } from './describe'
 import { CLOSE_TIP } from './actions'
@@ -225,7 +225,7 @@ export function buildCardDom(handlers: InfoCardHandlers, tips: TipLayer, beginRe
   dom.sparkCanvas.setAttribute('aria-label', SPARK_TIP)
   dom.sparkCanvas.dataset.tip = SPARK_TIP
   attachElementTip(tips, dom.sparkCanvas)
-  dom.galaxyPortrait = new GalaxyPortrait()
+  dom.galaxyPortrait = new GalaxyPortrait(PORTRAIT_ART, 'galaxy-portrait', 'Galaxy portrait')
   dom.galaxyPortrait.canvas.hidden = true
   dom.galaxyPortrait.canvas.classList.add('card-frame')
   dom.historyRows = Array.from({ length: HISTORY_ROWS }, () => element('div', 'line card-history-row'))

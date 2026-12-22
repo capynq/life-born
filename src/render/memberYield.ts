@@ -1,10 +1,10 @@
 import { hash32 } from '../sim/rng'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
-import { YIELD_BRIGHT_MASS, YIELD_COOL, YIELD_FAINT_MASS, YIELD_FAINT_SKIP, YIELD_HOT, YIELD_KEEP_PX, YIELD_SALT } from './galaxyForm.constants'
+import { YIELD_BRIGHT_MASS, YIELD_GREAT, YIELD_GREAT_MASS, YIELD_HOT, YIELD_KEEP_PX, YIELD_SALT } from './galaxyForm.constants'
 import type { SceneState } from './sceneState'
 
-/* Member stars yield to their galaxy's painted form (beauty for scale, real when close): while a form is painted at share a, about a of its member stars are drawn as one dim pixel (the faintest skipped once the paint is nearly whole), the rest as today. A star that is focused, labelled, marked (selected, hovered, ridden) or under a civilisation's crown never yields. Picking reads the bodies, not these pixels, so it still hits the real stars. */
+/* Member stars yield to their galaxy's painted form (beauty for scale, real when close): while a form is painted at share a, about a of its member stars stand back for it (a bright one stays as one dim pixel), the rest are drawn as they are. A star that is focused, labelled, marked (selected, hovered, ridden) or under a civilisation's crown never yields. Picking reads the bodies, not these pixels, so it still hits the real stars. */
 export class MemberYield {
   private readonly keepX: number[] = []
   private readonly keepY: number[] = []
@@ -47,10 +47,10 @@ export class MemberYield {
         return 0
       }
     }
-    return share > YIELD_FAINT_SKIP && mass < YIELD_FAINT_MASS ? 2 : 1
+    return mass < YIELD_BRIGHT_MASS ? 2 : 1
   }
 
   drawDim(fb: Framebuffer, sx: number, sy: number, mass: number): void {
-    fb.set(Math.floor(sx), Math.floor(sy), mass >= YIELD_BRIGHT_MASS ? YIELD_HOT : YIELD_COOL)
+    fb.set(Math.floor(sx), Math.floor(sy), mass >= YIELD_GREAT_MASS ? YIELD_GREAT : YIELD_HOT)
   }
 }

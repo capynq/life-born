@@ -165,7 +165,7 @@ export class SceneRenderer {
     this.dust.draw(fb, view, camera, undefined, clouds)
     this.rockyDust.draw(fb, view, camera, undefined, clouds)
     const starAlpha = starLodAlpha(camera.zoom, this.farZoom.of(farZoomOf(state.galaxies), state.realTime))
-    this.forms.update(state.galaxies, this.borders.formMembers(), state.realTime)
+    this.forms.update(state.galaxies, state.realTime)
     this.forms.draw(fb, camera, 1, 1 - alpha, clouds, state.redshift)
     this.borders.draw(fb, camera, galaxyBorderFade(alpha) * (state.borderFade ?? 1), starAlpha)
     if (state.ghz !== undefined) {

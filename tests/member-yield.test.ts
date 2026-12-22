@@ -34,10 +34,10 @@ describe('member stars yield to a painted form', () => {
     expect(y.modeOf(7, 1000, 1000, 50)).toBe(1)
   })
 
-  test('faint members are skipped only once the paint is nearly whole', () => {
-    expect(yieldsOf(1, ids).modeOf(7, 1000, 1000, 1)).toBe(2)
-    const half = yieldsOf(0.5, ids)
-    expect(ids.every((id) => half.modeOf(id, 1000, 1000, 1) !== 2)).toBe(true)
+  test('a yielded star is left to the paint, a bright one stays as one pixel', () => {
+    const y = yieldsOf(1, ids)
+    expect(y.modeOf(7, 1000, 1000, 1)).toBe(2)
+    expect(y.modeOf(7, 1000, 1000, 50)).toBe(1)
   })
 
   test('a star under a marker keeps its full dot', () => {

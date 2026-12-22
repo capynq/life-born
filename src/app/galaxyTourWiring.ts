@@ -1,3 +1,5 @@
+import type { GalaxyForms } from '../render/galaxyFormDraw'
+import { shownMorph } from './galaxyKind'
 import type { GalaxyTracker } from '../galaxies/tracker'
 import type { Camera } from '../render/camera'
 import { directorParam } from '../ui/params'
@@ -38,6 +40,7 @@ export interface GalaxyTourPorts {
   cam: CameraControl
   anchorOf: AnchorOf
   client: Pick<SimClient, 'latest'>
+  forms: Pick<GalaxyForms, 'formOf' | 'modelOf'>
   lookup: WorldLookup
   hudLine: HTMLElement
   hints: Hints
@@ -68,7 +71,7 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     const { star, galaxy } = selector.snapshot()
     return star === null ? galaxy : (galaxyWatch.ofStar(star)?.uid ?? null)
   }
-  const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam, selectedUid, recordStars: (uid) => galaxyWatch.recordOf(uid)?.stars })
+  const finder = new GalaxyFinder(ui, { camera, galaxies, anchorOf, selector, cam, selectedUid, recordStars: (uid) => galaxyWatch.recordOf(uid)?.stars, forms: p.forms })
   const tour = new IdleTour({
     ui,
     reduced: p.reduced,
@@ -77,6 +80,7 @@ export function wireGalaxyTour(p: GalaxyTourPorts): GalaxyTour {
     now: p.now,
     galaxies,
     galaxyWatch,
+    morphOf: (g) => shownMorph(p.forms, g),
     holdHint: (on) => {
       p.hints.hold(on)
       p.gate.active = on

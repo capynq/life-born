@@ -141,6 +141,11 @@
   :where(#ui) .look-back-chips {
     width: calc-size(fit-content, round(up, size, calc(var(--dp) * 2)));
   }
+
+  /* The finder's title line and rows, so each row's picture starts on a whole pixel. */
+  :where(#ui) :is(.galaxy-list .panel-head, .galaxy-row) {
+    height: calc-size(fit-content, round(up, size, calc(var(--dp) * 2)));
+  }
 }
 
 #ui :is(
@@ -2428,7 +2433,7 @@
   z-index: var(--z-panel);
   top: calc(var(--gutter) + var(--s88));
   left: calc(var(--col) + 2 * var(--gutter));
-  width: var(--col-log);
+  width: calc(var(--col-log) + var(--s88));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -2442,10 +2447,10 @@
 
 .galaxy-rows {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   column-gap: var(--s8);
   align-content: start;
-  max-height: calc(12 * var(--s22));
+  max-height: calc(16 * var(--s22));
   overflow-y: auto;
 }
 

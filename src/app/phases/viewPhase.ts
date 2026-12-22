@@ -13,6 +13,7 @@ import type { CloseUp } from '../closeUp'
 import type { PageFlags } from '../pageFlags'
 import { reducedMotion } from '../../ui/motion'
 import { VisualClock } from '../visualClock'
+import { GalaxyReader } from '../galaxyReader'
 import type { ImpactSlow } from '../impactSlow'
 import type { TickContext } from '../tickContext'
 
@@ -28,11 +29,13 @@ export interface ViewPhaseDeps {
   galaxyLabels: GalaxyLabels
   flags: Pick<PageFlags, 'selectGas'>
   impacts: { slow: Pick<ImpactSlow, 'takeCut'> }
+  params: { seed: number }
 }
 
 export class ViewPhase {
   private readonly d: ViewPhaseDeps
   private readonly visual = new VisualClock()
+  private reader: GalaxyReader | null = null
 
   constructor(deps: ViewPhaseDeps) {
     this.d = deps
@@ -70,6 +73,10 @@ export class ViewPhase {
     const { camera, scene, cam, closeUp, selection, galaxies, galaxyWatch, galaxyLabels } = this.d
     const { at, frame, view } = c
     const galaxiesImaged = imagedGalaxies(galaxies.list, camera.x, camera.y, frame ? frame.period : 0)
+    if (frame) {
+      this.reader ??= new GalaxyReader(scene.forms, this.d.params.seed)
+      this.reader.step(frame, galaxiesImaged, c.haloRows, c.systemTime, c.realTime, reducedMotion())
+    }
     scene.borders.update(view, galaxiesImaged, galaxies.linkWorld, at, galaxyWatch.sel?.uid ?? galaxyLabels.hovered, frame ? frame.period : 0)
     const galaxyFollowing = galaxyWatch.sel !== null && galaxyWatch.sel.following
     cam.releaseFollow(selection.following, galaxyFollowing, closeUp.glide.active || closeUp.held !== null)

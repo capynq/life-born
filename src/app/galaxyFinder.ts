@@ -1,6 +1,8 @@
 import type { Galaxy } from '../galaxies/tracker'
 import type { Camera } from '../render/camera'
 import { nearImage } from '../render/period'
+import type { GalaxyForms } from '../render/galaxyFormDraw'
+import { shownMorph } from './galaxyKind'
 import { galaxyRows, GalaxyList, GALAXY_LIST_REFRESH_MS } from '../ui/galaxyList'
 import type { FrameData } from '../worker/protocol'
 
@@ -35,6 +37,7 @@ export interface GalaxyFinderDeps {
   cam: { flyToSelection(): void }
   selectedUid: () => number | null
   recordStars?: (uid: number) => number | undefined
+  forms?: Pick<GalaxyForms, 'formOf' | 'modelOf'>
 }
 
 export function hereUid(galaxies: readonly Galaxy[], camera: Camera, period: number, anchorOf: AnchorOf, point: Point2D): number | null {
@@ -73,14 +76,19 @@ export class GalaxyFinder {
   }
 
   refresh(at: number, frame: FrameData | null): void {
-    if (!this.panel.isOpen || at < this.nextAt) {
+    if (!this.panel.isOpen) {
+      return
+    }
+    const { forms } = this.d
+    this.panel.paint((uid) => forms?.modelOf(uid) ?? null)
+    if (at < this.nextAt) {
       return
     }
     this.nextAt = at + GALAXY_LIST_REFRESH_MS
     const { camera, galaxies, anchorOf } = this.d
     const selected = this.d.selectedUid()
     const marked = selected ?? (frame === null ? null : hereUid(galaxies.list, camera, frame.period, anchorOf, this.point))
-    this.panel.update(galaxyRows(galaxies.list, marked, selected === null, this.d.recordStars))
+    this.panel.update(galaxyRows(galaxies.list, marked, selected === null, this.d.recordStars, forms === undefined ? undefined : (g) => shownMorph(forms, g)))
   }
 
   visit(uid: number): void {

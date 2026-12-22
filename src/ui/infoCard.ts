@@ -19,7 +19,7 @@ import type { CivTabView } from './civTab'
 import type { WorldPicture } from './worldFacts'
 import type { HandAction, HandBarView } from './handBar'
 import type { ShareView } from './shareBar'
-import type { GalaxyLook } from './galaxyPortrait'
+import type { GalaxyModel } from '../render/galaxyPicture'
 import type { HomeWorldCard } from './worldBar'
 import { WorldPortraitTip, type NameAtCell } from './worldPortraitTip'
 import { SwarmRow, type SwarmCardView } from './swarmRow'
@@ -338,9 +338,9 @@ export class InfoCard {
   }
 
 
-  /* The galaxy card's portrait, each tick while it shows a galaxy (it redraws only on a new key). */
-  setGalaxyLook(look: GalaxyLook | null): void {
-    this.dom.galaxyPortrait.show(this.mode === 'galaxy' ? look : null)
+  /* The galaxy card's portrait, each tick while it shows a galaxy. */
+  setGalaxyModel(model: GalaxyModel | null): void {
+    this.dom.galaxyPortrait.show(this.mode === 'galaxy' ? model : null)
   }
 
   private showHistory(history: GalaxyHistory | undefined): void {

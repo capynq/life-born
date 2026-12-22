@@ -62,6 +62,8 @@ export interface IdleTourDeps {
   now: () => number
   galaxies: { readonly list: readonly Galaxy[] }
   galaxyWatch: { notableUids(simTime: number, windowS: number): number[]; youngestUid(): number | null; chronicleView(uid: number): { type: Morphology } | undefined; firstFresh?(): FirstGalaxy | null }
+  /* The type the map paints a galaxy as. */
+  morphOf?: (g: Galaxy) => Morphology
   holdHint: (on: boolean) => void
   worlds: boolean
   /* The next world worth a stop, or null. It only picks: the tour clears the selection, then calls `flyWorld`. */
@@ -370,7 +372,7 @@ export class IdleTour {
     if (g === undefined) {
       return null
     }
-    const morph = this.d.galaxyWatch.chronicleView(uid)?.type ?? g.morph
+    const morph = this.d.morphOf?.(g) ?? this.d.galaxyWatch.chronicleView(uid)?.type ?? g.morph
     return `${g.name} · ${morphLabel(morph, g.size).toLowerCase()}`
   }
 

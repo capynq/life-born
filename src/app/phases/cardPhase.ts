@@ -1,5 +1,5 @@
 import type { PlanetSpec, PlanetState } from '../../systems/types'
-import { galaxyPortraitLookOf } from '../galaxyPortraitLook'
+import { shownHistory, shownMorph } from '../galaxyKind'
 import { morphLabel } from '../../galaxies/morphology'
 import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
@@ -285,7 +285,8 @@ export class CardPhase {
         this.selfClose(frame.kind[index], frame.flags[index])
       }
     } else if (trackedGalaxy !== undefined && galaxyWatch.sel !== null && galaxyNow !== null) {
-      const galaxyLines = galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(trackedGalaxy.morph, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame)), galaxyWatch.recordOf(trackedGalaxy.uid))
+      const painted = shownMorph(scene.forms, trackedGalaxy)
+      const galaxyLines = galaxyCardLines({ name: trackedGalaxy.name, tag: trackedGalaxy.tag }, morphLabel(painted, trackedGalaxy.size), galaxyNow, galaxyWatch.haloFacts(trackedGalaxy.uid), galaxyWatch.holeFacts(trackedGalaxy, galaxyNow), scene.borders.outerCountOf(galaxyWatch.sel.uid), shownHistory(galaxyWatch.historyOf(trackedGalaxy.uid, clockOf(frame)), painted, trackedGalaxy), galaxyWatch.recordOf(trackedGalaxy.uid))
         const metals = galaxyWatch.metalsOf(trackedGalaxy.uid)
         if (metals !== null) {
           const shown = galaxyMetalLines(metals)
@@ -303,7 +304,7 @@ export class CardPhase {
         card.setKind('galaxy')
         card.setBookmarked(false)
         card.showGalaxy(galaxyLines, galaxyWatch.sel.following)
-        card.setGalaxyLook(galaxyPortraitLookOf(trackedGalaxy, galaxyNow, frame))
+        card.setGalaxyModel(scene.forms.modelOf(trackedGalaxy.uid))
       if (galaxyWatch.sel.following) {
         cam.followGalaxy(at, galaxyWatch.sel.uid, galaxyNow.x, galaxyNow.y, frame.period)
       }

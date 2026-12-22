@@ -116,10 +116,6 @@ export class GalaxyBorders {
     return this.frame.anchorOf(uid)
   }
 
-  formMembers(): readonly GalaxyTrack[] {
-    return this.frame.drawn
-  }
-
   /* The galaxy whose drawn outline, widened by PICK_PAD_PX to take in its glow, holds the screen point, or null. The outline must have been drawn visibly in the last frame; where outlines overlap, the one the point sits deepest inside wins. */
   galaxyAt(camera: Camera, sx: number, sy: number): number | null {
     let best: number | null = null

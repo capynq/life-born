@@ -5,7 +5,6 @@ import { STAR_PORTRAIT_ART, StarPortrait, blackbody, neutronLook, renderStar, st
 import { RemnantBook } from '../src/render/remnantBook'
 import { holePictureKey } from '../src/render/holePortrait'
 import { neutronPictureKey, type NeutronPicture } from '../src/render/neutronPortrait'
-import { renderGalaxy } from '../src/ui/galaxyPortrait'
 import { PORTRAIT_ART } from '../src/ui/artUnit'
 
 function drawn(kind: number, flags: number, mass: number): { px: Uint8ClampedArray; count: number } {
@@ -118,50 +117,6 @@ describe('a binary in one frame (LB-127)', () => {
     const px = new Uint8ClampedArray(PORTRAIT_ART * PORTRAIT_ART * 4)
     renderStar(look, px, PORTRAIT_ART)
     expect(blobs(px, PORTRAIT_ART)).toBe(2)
-  })
-})
-
-describe('the galaxy portrait (LB-127)', () => {
-  const lit = (morph: 'ELLIPTICAL' | 'DISC' | 'SPIRAL' | 'BARRED SPIRAL' | 'IRREGULAR', q: number): { px: Uint8ClampedArray; n: number; warm: number } => {
-    const pts: number[] = []
-    for (let k = 0; k < 200; k++) {
-      const t = k * 2.399
-      const r = Math.sqrt(k / 200) * 10
-      pts.push(r * Math.cos(t), r * Math.sin(t) * q)
-    }
-    const points = Float64Array.from(pts)
-    const px = new Uint8ClampedArray(PORTRAIT_ART * PORTRAIT_ART * 4)
-    renderGalaxy({ key: '', seed: 3, morph, axisRatio: q, points: () => points }, points, px, PORTRAIT_ART)
-    let n = 0
-    let warm = 0
-    for (let i = 0; i < px.length; i += 4) {
-      n += px[i + 3] > 0 ? 1 : 0
-      warm += px[i + 3] > 0 && px[i] > px[i + 2] ? 1 : 0
-    }
-    return { px, n, warm }
-  }
-
-  test('each type draws a dim picture, an elliptical warm and a disc cool, lying along its stars', () => {
-    for (const morph of ['ELLIPTICAL', 'DISC', 'SPIRAL', 'BARRED SPIRAL', 'IRREGULAR'] as const) {
-      const g = lit(morph, 0.5)
-      expect(g.n).toBeGreaterThan(200)
-      expect(g.n).toBeLessThan(PORTRAIT_ART * PORTRAIT_ART * 0.8)
-      let peak = 0
-      for (let i = 0; i < g.px.length; i += 4) {
-        peak = Math.max(peak, g.px[i] + g.px[i + 1] + g.px[i + 2])
-      }
-      expect(peak).toBeLessThan(3 * 250)
-    }
-    expect(lit('ELLIPTICAL', 0.8).warm).toBeGreaterThan(lit('ELLIPTICAL', 0.8).n / 2)
-    expect(lit('DISC', 0.4).warm).toBeLessThan(lit('DISC', 0.4).n / 10)
-    const flat = lit('DISC', 0.35).px
-    let wide = 0
-    let tall = 0
-    for (let k = 0; k < PORTRAIT_ART; k++) {
-      wide += flat[((PORTRAIT_ART / 2) * PORTRAIT_ART + k) * 4 + 3] > 0 ? 1 : 0
-      tall += flat[(k * PORTRAIT_ART + PORTRAIT_ART / 2) * 4 + 3] > 0 ? 1 : 0
-    }
-    expect(wide).toBeGreaterThan(tall)
   })
 })
 

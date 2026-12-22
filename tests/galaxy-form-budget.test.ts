@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { Camera } from '../src/render/camera'
 import { CloudLayer } from '../src/render/cloudLayer'
 import { Framebuffer } from '../src/render/framebuffer'
-import { GalaxyForms, type FormMembers } from '../src/render/galaxyFormDraw'
+import { GalaxyForms } from '../src/render/galaxyFormDraw'
 import { C } from '../src/render/palette'
 import type { Galaxy } from '../src/galaxies/tracker'
 import type { Morphology } from '../src/galaxies/morphology'
@@ -24,24 +24,9 @@ function galaxyOf(k: number): Galaxy {
   }
 }
 
-function membersOf(g: Galaxy): FormMembers {
-  const n = g.count
-  const px = new Float64Array(n)
-  const py = new Float64Array(n)
-  const pw = new Float64Array(n).fill(1)
-  for (let k = 0; k < n; k++) {
-    const a = k * 2.39996
-    const r = g.radius * Math.sqrt((k + 0.5) / n)
-    px[k] = g.cx + r * Math.cos(a)
-    py[k] = g.cy + 0.6 * r * Math.sin(a)
-  }
-  return { uid: g.uid, n, px, py, pw }
-}
-
 describe('galaxy form draw budget', () => {
   test(`${GALAXIES} galaxies in view draw with a median under ${MEDIAN_LIMIT_MS} ms a frame`, () => {
     const galaxies = Array.from({ length: GALAXIES }, (_, k) => galaxyOf(k))
-    const members = galaxies.map(membersOf)
     const camera = new Camera()
     camera.setView(WIDTH, HEIGHT)
     camera.zoom = 0.04
@@ -50,15 +35,16 @@ describe('galaxy form draw budget', () => {
     clouds.ensure(WIDTH, HEIGHT)
     const forms = new GalaxyForms()
     for (let f = 0; f < 10; f++) {
-      forms.update(galaxies, members, f / 60)
+      forms.update(galaxies, f / 60)
       forms.draw(fb, camera, 1, 1, clouds)
     }
+    forms.baker.pump(Number.POSITIVE_INFINITY)
     const times: number[] = []
     for (let f = 0; f < FRAMES; f++) {
       fb.clear(C.void)
       clouds.clear()
       const start = performance.now()
-      forms.update(galaxies, members, (10 + f) / 60)
+      forms.update(galaxies, (10 + f) / 60)
       forms.draw(fb, camera, 1, 1, clouds)
       times.push(performance.now() - start)
     }

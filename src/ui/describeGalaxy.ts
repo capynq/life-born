@@ -71,7 +71,7 @@ const FULL_NOTE = 'at its feeding limit'
 
 const DISC_GLOSS = 'A flat disc, most of its stars turning the same way'
 
-/* Only what the page measures: a one-way turn for the disc family, the shape of the cloud otherwise. Spiral arms are measured but not drawn, so a spiral reads as a disc here. */
+/* Only what the page measures: a one-way turn for the disc family, the shape of the cloud otherwise. The arms are painted, so the words speak of the turn alone. */
 const MORPH_GLOSS: Partial<Record<string, string>> = {
   disc: DISC_GLOSS,
   spiral: DISC_GLOSS,

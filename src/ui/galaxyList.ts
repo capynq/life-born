@@ -1,8 +1,11 @@
 import type { Galaxy } from '../galaxies/tracker'
-import { morphWord } from '../galaxies/morphology'
+import { morphWord, type Morphology } from '../galaxies/morphology'
+import type { GalaxyModel } from '../render/galaxyPicture'
 import { formatCount } from './describe'
 import { capitalise } from './sentence'
 import { element, setText } from './dom'
+import { SMALL_ART } from './artUnit'
+import { GalaxyPortrait } from './galaxyPortrait'
 import type { FloatingPanel } from './panels'
 import { guideButton } from './guideButton'
 
@@ -18,15 +21,16 @@ export interface GalaxyRow {
 }
 
 /* The marked row is the galaxy of the selection ("you are here", as the crumb says); with nothing selected it is the galaxy nearest the view centre, labelled as that. */
-export function galaxyRows(galaxies: readonly Galaxy[], markedUid: number | null, nearest = false, recordStars: (uid: number) => number | undefined = () => undefined): GalaxyRow[] {
+export function galaxyRows(galaxies: readonly Galaxy[], markedUid: number | null, nearest = false, recordStars: (uid: number) => number | undefined = () => undefined, morphOf: (g: Galaxy) => Morphology = (g) => g.morph): GalaxyRow[] {
   return galaxies
     .filter((g) => g.established !== false)
-    .map((g) => ({ uid: g.uid, name: g.name, type: capitalise(morphWord(g.morph)), stars: recordStars(g.uid) ?? g.stars, here: !nearest && g.uid === markedUid, nearest: nearest && g.uid === markedUid }))
+    .map((g) => ({ uid: g.uid, name: g.name, type: capitalise(morphWord(morphOf(g))), stars: recordStars(g.uid) ?? g.stars, here: !nearest && g.uid === markedUid, nearest: nearest && g.uid === markedUid }))
     .sort((a, b) => b.stars - a.stars || a.uid - b.uid)
 }
 
 interface RowNodes {
   button: HTMLButtonElement
+  picture: GalaxyPortrait
   name: HTMLSpanElement
   type: HTMLSpanElement
   stars: HTMLSpanElement
@@ -97,6 +101,11 @@ export class GalaxyList implements FloatingPanel {
     this.moveFocus(Math.min(this.focus, Math.max(rows.length - 1, 0)))
   }
 
+  /* The rows' pictures, each frame: every galaxy as the map paints it. */
+  paint(modelOf: (uid: number) => GalaxyModel | null): void {
+    this.shown.forEach((row, k) => this.nodes[k].picture.show(modelOf(row.uid)))
+  }
+
   private setOpen(open: boolean): void {
     if (open === this.open) {
       return
@@ -156,16 +165,18 @@ export class GalaxyList implements FloatingPanel {
     button.type = 'button'
     button.tabIndex = -1
     button.setAttribute('role', 'option')
+    const picture = new GalaxyPortrait(SMALL_ART, 'galaxy-row-picture', '', true)
+    picture.canvas.setAttribute('aria-hidden', 'true')
     const name = element('span', 'galaxy-row-name')
     const type = element('span', 'galaxy-row-type')
     const stars = element('span', 'galaxy-row-stars')
     const here = element('span', 'galaxy-row-here')
-    button.append(name, type, stars, here)
+    button.append(picture.canvas, name, type, stars, here)
     button.addEventListener('click', () => {
       this.pick(Number(button.dataset.uid))
     })
     this.body.append(button)
-    const nodes: RowNodes = { button, name, type, stars, here }
+    const nodes: RowNodes = { button, picture, name, type, stars, here }
     this.nodes.push(nodes)
     return nodes
   }
