@@ -1,0 +1,1 @@
+export const CAST: [string, string, string][] = [['s1-848', 'Mireitar', 'YOUNG'], ['s3-2064', 'Rhueiorix', 'FEEDING'], ['settled-war-2202', 'Zoraka', 'SPIRAL'], ['settled-war-2202', 'Venuomne', 'SPIRAL'], ['late-5853', 'Queneith', 'OLD DISC'], ['resettled-4480', 'Naheomran', 'BALL'], ['s2-1200', 'Lumeivex', 'QUASAR'], ['late-5853', 'Oroda', 'DWARF']]

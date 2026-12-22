@@ -1,0 +1,7 @@
+import { load, today, Sheet } from './base'; import { looksOf } from './look'; import { scene } from './comp'; import { PAINT } from './painters'
+const s = new Sheet(3 * 206, 8 * 206), W: [string, string][] = [['s2-2064', 'Evaiven'], ['late-5853', 'Queneith']]
+W.forEach(([rec, name], j) => ['A', 'B', 'C'].forEach((d, k) => [60, 85, 110, 140].forEach((R, i) => { const r = load(rec), L = looksOf(r).find((l) => l.name === name)!; s.put(scene(r, { w: 202, h: 202, k: 1, zoom: R / L.R, x: L.cx, y: L.cy }, { ...PAINT[d], draw: (fb, cl, l, p, q) => PAINT[d].draw(fb, cl, l, p, q) }), (j * 4 + i) * 206, k * 206) })))
+await s.save('hand.png')
+/* how many member stars fall outside the painted ellipse */
+import { nearImage } from './src/render/period'; import { Kind } from './src/sim/bodies'
+for (const n of ['s2-2064', 'late-5853', 'settled-war-2202', 's3-2064']) { const r = load(n); for (const L of looksOf(r)) if (L.disc > 0.35 && L.mass > 400) { let a = 0, o = 0; const ca = Math.cos(L.pa), sa = Math.sin(L.pa); for (let i = 0; i < r.count; i++) { if (r.kind[i] !== Kind.Star) continue; const x = nearImage(r.x[i], L.cx, r.period) - L.cx, y = nearImage(r.y[i], L.cy, r.period) - L.cy; if (Math.hypot(x, y) > L.R) continue; a++; if (Math.hypot(x * ca + y * sa, (-x * sa + y * ca) / Math.max(0.88, L.q)) > L.R) o++ } console.log(n, L.name, 'q', L.q.toFixed(2), 'stars', a, 'outside at the handover, disc opened', (100 * o / a).toFixed(0) + '%') } }

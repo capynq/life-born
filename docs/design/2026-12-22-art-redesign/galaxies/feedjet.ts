@@ -1,0 +1,2 @@
+import { load } from './base'; import { looksOf } from './look'; import { readdirSync } from 'node:fs'
+for (const n of readdirSync('rec').filter((x) => x.endsWith('.v8')).map((x) => x.slice(0, -3))) for (const l of looksOf(load(n))) { if (l.feed > 0.15 || l.jet || (l.tail && l.tail.d < 1.1 && l.disc > 0.6 && l.mass > 500)) console.log(n, l.name, 'n', l.n, 'M', l.mass | 0, 'disc', l.disc.toFixed(2), 'feed', l.feed.toFixed(2), l.jet ? 'JET' : '', l.tail ? 'tail ' + l.tail.d.toFixed(2) : '', 'gas', l.gas.toFixed(2), 'gold', l.gold.toFixed(2)) }

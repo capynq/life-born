@@ -1,0 +1,5 @@
+import { load } from './base'; import { looksOf } from './look'; import { nearImage } from './src/render/period'; import { readdirSync } from 'node:fs'
+const all = readdirSync('rec').filter((x) => /^(s\d|sett)/.test(x) && x.endsWith('.v8')).map((x) => x.slice(0, -3)), out: any[] = []
+for (const n of all) { const r = load(n); if (r.time < 600) continue; const L = looksOf(r).filter((l) => l.mass > 250), z = 480 / r.period, hw = 165 / z, hh = 72 / z; let b = { s: 0, x: 0, y: 0, k: 0 }
+  for (let i = 0; i < 24; i++) for (let j = 0; j < 24; j++) { const x = r.originX + (i / 24) * r.period, y = r.originY + (j / 24) * r.period; let s = 0, k = 0; for (const l of L) if (Math.abs(nearImage(l.cx, x, r.period) - x) < hw && Math.abs(nearImage(l.cy, y, r.period) - y) < hh) { k++; s += 1 + (l.disc > 0.5 ? 1 : 0) + (l.tail ? 1 : 0) + (l.feed > 0.05 ? 0.7 : 0) } if (s > b.s) b = { s, x, y, k } } out.push([n, b.s, b.k, b.x | 0, b.y | 0, z.toFixed(4)]) }
+out.sort((a, b) => b[2] - a[2] || b[1] - a[1]); for (const o of out.slice(0, 14)) console.log(o.join(' '))

@@ -1,0 +1,2 @@
+import { load } from './base'; import { looksOf } from './look'
+for (const n of ['s3-2064', 'late-5853', 's3-4192']) { const r = load(n), t: number[] = []; for (let i = 0; i < 25; i++) { const c = { ...r }, a = performance.now(); looksOf(c); if (i > 5) t.push(performance.now() - a) } t.sort((a, b) => a - b); console.log(n, 'bodies', r.count, 'looks', looksOf(r).length, 'read ms median', t[10].toFixed(2), 'max', t[18].toFixed(2)) }

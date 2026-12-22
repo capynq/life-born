@@ -120,7 +120,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 - **War pace on a watched world.** Answered 2026-12-22: build the slower wars (docs/decisions.md); in progress.
 - **Risks for in-system trips.** Over 1 Myr at five swarm-building homes every `sysTrips` row arrived: dark ages, civil wars and impacts never overlap a trip of days to years. Still to check before it is the owner's call: whether the home world's own wars (about 17 years in the space age) overlap hops; if so that is a real cause.
-- **The galaxy look.** Warm core and blue arms as committed, or bolder arms.
+- **The galaxy look: answered 2026-12-22** (LB-134, docs/decisions.md): painted form A with star points at the handover.
 
 ### Known flaws found on the way (LB-133)
 

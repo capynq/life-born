@@ -1,0 +1,3 @@
+import { load, today, Sheet, crop } from './base'; import { looksOf } from './look'
+const s = new Sheet(3 * 200, 600); [['resettled-4480', 'Naheomran'], ['late-5853', 'Queneith'], ['settled-war-2202', 'Venuomne']].forEach(([n, w], j) => { const r = load(n), L = looksOf(r).find((l) => l.name === w)!, z = 480 / r.period; s.put(today(r, { w: 33, h: 33, k: 6, zoom: z, x: L.cx, y: L.cy }), 0, j * 200); const f = today(r, { w: 480, h: 300, k: 3, zoom: z, x: L.cx, y: L.cy }), c = crop(f, 1, (720 - 99) , (450 - 99), 198, 198); s.put(c, 200, j * 200); s.put(crop(f, 1, 720 - 50, 450 - 50, 99, 99), 400, j * 200) })
+await s.save('buf.png')

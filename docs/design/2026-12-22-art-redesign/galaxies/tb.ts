@@ -1,0 +1,4 @@
+import { load, Sheet } from './base'; import { looksOf } from './look'; import { scene } from './comp'; import { PAINT } from './painters'; import { bake, drawBaked } from './baked'; import { CAST } from './cast'
+const s = new Sheet(8 * 180, 8 * 180), K = new Map<string, any>(); const B = (d: 'A' | 'B') => ({ under: PAINT[d].under, draw: (fb: any, cl: any, L: any, p: any) => { const k = d + L.seed + '/' + p.Rpx; if (!K.has(k)) K.set(k, bake(d, L, p.Rpx)); drawBaked(d, fb, cl, L, p, K.get(k)) } })
+CAST.forEach(([rec, name], j) => { const r = load(rec), L = looksOf(r).find((l) => l.name === name)!; [8, 24].forEach((R, i) => { const o = { w: i ? 60 : 30, h: i ? 60 : 30, k: i ? 3 : 6, zoom: R / L.R, x: L.cx, y: L.cy, t: 3 }; ['A', 'B'].forEach((d, q) => { s.put(scene(r, o, PAINT[d]), (i * 4 + q * 2) * 180, j * 180); s.put(scene(r, o, B(d as 'A')), (i * 4 + q * 2 + 1) * 180, j * 180) }) }) })
+await s.save('tb.png')
