@@ -1,7 +1,7 @@
 import { CIV_FLAG } from '../features/civs/frame'
 import { civName } from '../names/civNames'
 import { STAGE } from '../systems/civ/config'
-import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
+import { iconUrl, type CivIcon } from '../ui/civIcons'
 import type { StripHeir, StripMark, StripSegment, StripView } from '../ui/watchStrip'
 import type { CivBook } from './civBook'
 import { STAGE_LOOK } from './civRoster'
@@ -16,7 +16,7 @@ export interface StripDeps {
   book: CivBook
   timeline: CivTimeline
   hueOf(civ: number, ended: boolean): string
-  patternOf?(civ: number): number
+  emblemOf(civ: number, ended: boolean, large?: boolean): string
   /* The civ watching handed over from (the parent that shattered), shown for a moment; -1 for none. */
   from?: number
 }
@@ -155,7 +155,7 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
     civ,
     name: civName(d.seed, civ),
     hue,
-    emblem: emblemUrl(d.seed, civ, hue, d.patternOf?.(civ), true),
+    emblem: d.emblemOf(civ, ended, true),
     ended,
     stageIcon: iconUrl(look.icon, ended),
     stageText: look.text,
@@ -165,7 +165,7 @@ export function stripViewOf(d: StripDeps, civ: number, year: number): StripView 
     area,
     count: ended ? null : countOf(samples),
     heirs: ended ? heirsOf(d, civ) : [],
-    from: d.from === undefined || d.from < 0 ? null : { civ: d.from, emblem: emblemUrl(d.seed, d.from, d.hueOf(d.from, true)), tip: `Was watching the ${civName(d.seed, d.from)}, who broke apart` },
+    from: d.from === undefined || d.from < 0 ? null : { civ: d.from, emblem: d.emblemOf(d.from, true), tip: `Was watching the ${civName(d.seed, d.from)}, who broke apart` },
     axis: segments.map((s, k) => ({ stage: s.stage, left: offsets[k], right: offsets[k] + s.weight / total, from: spans[k].from, to: spans[k].to })),
   }
 }
@@ -181,9 +181,8 @@ export function heirIdsOf(book: CivBook, civ: number): number[] {
 
 function heirsOf(d: StripDeps, civ: number): StripHeir[] {
   return heirIdsOf(d.book, civ).map((id) => {
-    const hue = d.hueOf(id, false)
     const stars = Math.max(1, d.book.civs.get(id)?.lights ?? 0)
-    return { civ: id, emblem: emblemUrl(d.seed, id, hue, d.patternOf?.(id)), tip: `Watch the ${civName(d.seed, id)} (${stars} ${stars === 1 ? 'star' : 'stars'})` }
+    return { civ: id, emblem: d.emblemOf(id, false), tip: `Watch the ${civName(d.seed, id)} (${stars} ${stars === 1 ? 'star' : 'stars'})` }
   })
 }
 

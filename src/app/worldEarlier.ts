@@ -32,7 +32,7 @@ export interface EarlierPeople {
   nextTip: string
   /* Their height's era picture in grey, empty before the answer comes. */
   peakIcon: string
-  /* Their shield, in the ended grey (set by the strip). */
+  /* Their shield (set by the strip). */
   emblem?: string
 }
 

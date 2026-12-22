@@ -17,6 +17,8 @@ import type { FrameData } from '../src/worker/protocol'
 import { foundingPlan, galaxyGraph, queuePlan, STEPS_PER_MIN } from './helpers/civGraph'
 import { lightTable } from './helpers/civLights'
 
+const shieldName = (civ: number, ended: boolean, large = false): string => `${civ}${ended ? ' gone' : ''}${large ? ' large' : ''}`
+
 const SEED = 2
 
 function civRow(o: { id: number; host?: number; stage?: number; lights?: number; born?: number; stageYear?: number; parent?: number; tpMask?: number; pattern?: number; patternStart?: number }): number[] {
@@ -167,7 +169,7 @@ describe('the civ timeline and the strip', () => {
     for (const e of entries) {
       expect(e.tip.split(' ').length).toBeLessThanOrEqual(4)
     }
-    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6' }, 1, 7_040_000)
+    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', emblemOf: shieldName }, 1, 7_040_000)
     expect(view?.count).toEqual({ stars: 3, delta: 1, at: timeline.starsOf(1)[2].seq })
     expect(view?.marks.some((m) => ['settle', 'lose', 'probe'].includes(m.kind))).toBe(false)
     expect(view?.segments.map((s) => s.state)).toEqual(['on', 'on', 'on', 'on', 'now'])
@@ -212,7 +214,7 @@ describe('the civ timeline and the strip', () => {
     const stars = timeline.starsOf(3)
     expect(stars.length).toBeLessThanOrEqual(240)
     expect(stars[stars.length - 1].stars).toBe(100 + (600 % 7) + 60)
-    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6' }, 3, 1.9e7)
+    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', emblemOf: shieldName }, 3, 1.9e7)
     const area = view?.area
     expect(area).not.toBeNull()
     expect(area?.xs.length).toBe((area?.ys.length ?? 0))
@@ -228,18 +230,18 @@ describe('the civ timeline and the strip', () => {
     const book = new CivBook()
     const rows = [civRow({ id: 11, parent: 6, lights: 40, born: 5e8 }), civRow({ id: 12, parent: 6, lights: 70, born: 5e8 }), civRow({ id: 13, parent: 6, lights: 12, born: 3e8 }), civRow({ id: 14, lights: 90, born: 1e8 })]
     const frame = frameOf(rows, 5e8 + 10)
-    ;(frame as unknown as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([6, 10, 1e8, 5e8, 2, 140])
+    ;(frame as unknown as { civEpitaphs: Float64Array }).civEpitaphs = Float64Array.from([6, 10, 1e8, 5e8, 2, 140, -1, 1, 0, 1])
     book.read(frame)
     expect(heirIdsOf(book, 6)).toEqual([12, 11])
     expect(heirIdsOf(book, 14)).toEqual([])
     const timeline = new CivTimeline(SEED)
     timeline.observe(book)
-    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', from: -1 }, 6, 5e8 + 10)
+    const view = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', emblemOf: shieldName, from: -1 }, 6, 5e8 + 10)
     expect(view?.ended).toBe(true)
     expect(view?.heirs.map((h) => h.civ)).toEqual([12, 11])
     expect(view?.heirs[0].tip).toContain('70 stars')
     expect(view?.count).toBeNull()
-    const next = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', from: 6 }, 12, 5e8 + 10)
+    const next = stripViewOf({ seed: SEED, book, timeline, hueOf: () => '#9fe0e6', emblemOf: shieldName, from: 6 }, 12, 5e8 + 10)
     expect(next?.from?.civ).toBe(6)
     expect(next?.heirs).toEqual([])
   })

@@ -70,7 +70,7 @@ export interface WorldStripDeps {
   /* Whether a civ still lives among the stars (the page's civ rows). */
   lives?(civ: number): boolean
   now(): number
-  /* A people's shield in the ended grey (an earlier people of the world). */
+  /* An earlier people's shield, grey only when that people is gone (one that lives on elsewhere keeps its colours). */
   emblem(civ: number): string
 }
 

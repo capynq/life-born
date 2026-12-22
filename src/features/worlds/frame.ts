@@ -19,6 +19,8 @@ export const WORLD_CITY_NAMES = ['id', 'region', 'founded', 'diedAt', 'country',
 export const WORLD_WAR_NAMES = ['a', 'b', 'kind', 'start', 'end', 'gainedA', 'gainedB', 'fellA', 'fellB', 'push', 'pushAt', 'fought', 'attacker'] as const satisfies readonly (keyof War)[]
 export const WORLD_LOG_NAMES = ['year', 'kind', 'a', 'b', 'region'] as const
 export const WORLD_ROW_COLUMNS = WORLD_ROW_NAMES.length
+/* The bit of a world row's `bits` for a people under the ice. */
+export const WORLD_ROW_UNDER = 4
 export const WORLD_REGION_COLUMNS = WORLD_REGION_NAMES.length
 export const WORLD_COUNTRY_COLUMNS = WORLD_COUNTRY_NAMES.length
 export const WORLD_CITY_COLUMNS = WORLD_CITY_NAMES.length
@@ -121,7 +123,7 @@ function rowsOf(region: Region, records: readonly WorldRecord[]): Float64Array {
     const o = k * WORLD_ROW_COLUMNS
     out.set([r.civ, r.key.sysId, host, r.key.slot, w.stage, w.era, Math.max(w.year, w.warAt ?? -1), s.countries, s.cities, s.ruins, w.wars.length, s.capital, s.largest, s.pop], o)
     out[o + 14] = WORLD_CLASS_CODES.indexOf(r.key.cls as (typeof WORLD_CLASS_CODES)[number])
-    out[o + 15] = r.key.wet + 2 * r.key.bare + 4 * r.key.under + (landOf(state, r) !== null ? 8 : 0) + (r.compact === true ? 16 : 0)
+    out[o + 15] = r.key.wet + 2 * r.key.bare + WORLD_ROW_UNDER * r.key.under + (landOf(state, r) !== null ? 8 : 0) + (r.compact === true ? 16 : 0)
     out[o + 16] = r.key.tempK
     out[o + 17] = r.ended
     out[o + 18] = nextTickYear(w)

@@ -1,7 +1,6 @@
 import { CIV_FLAG } from '../features/civs/frame'
 import type { Camera } from '../render/camera'
 import type { FocusTarget } from '../ui/feedTypes'
-import { emblemUrl } from '../ui/civIcons'
 import { indexOfId } from '../ui/selection'
 import type { SpeedControl } from '../ui/speed'
 import type { TipLayer } from '../ui/tooltip'
@@ -30,7 +29,7 @@ export interface WatchDeps {
   book: CivBook
   timeline: CivTimeline
   client: { readonly latest: FrameData | null }
-  presence: { pick(civ: number, frame: FrameData | null): void; targetOf(civ: number, frame: FrameData | null): FocusTarget | null; hueOf(civ: number, ended: boolean): string; patternOf(civ: number): number; readonly picked: number; biggest(): number }
+  presence: { pick(civ: number, frame: FrameData | null): void; targetOf(civ: number, frame: FrameData | null): FocusTarget | null; hueOf(civ: number, ended: boolean): string; emblemOf(civ: number, ended: boolean, large?: boolean): string; readonly picked: number; biggest(): number }
   focus(target: FocusTarget): void
   civTab(sysId: number, planet: number | null): void
   held(): boolean
@@ -105,7 +104,7 @@ export class WatchMode {
       lookYear: (key, at) => this.world?.openYear(key, at),
       lookEarlier: (civ, index, at) => this.world?.openEarlier(civ, index, at),
     })
-    this.world = d.world === undefined ? null : new WorldStrip({ seed: d.seed, port: d.world, parent: d.ui, strip: this.strip.root, tips: d.tips, born: (civ) => d.book.civs.get(civ)?.born ?? d.book.epitaphs.get(civ)?.born ?? 0, lives: (civ) => d.book.civs.has(civ), now: d.now, emblem: (civ) => emblemUrl(d.seed, civ, d.presence.hueOf(civ, true), d.presence.patternOf(civ)) })
+    this.world = d.world === undefined ? null : new WorldStrip({ seed: d.seed, port: d.world, parent: d.ui, strip: this.strip.root, tips: d.tips, born: (civ) => d.book.civs.get(civ)?.born ?? d.book.epitaphs.get(civ)?.born ?? 0, lives: (civ) => d.book.civs.has(civ), now: d.now, emblem: (civ) => d.presence.emblemOf(civ, !d.book.civs.has(civ)) })
     if (typeof window !== 'undefined') {
       for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
         window.addEventListener(type, () => { this.inputAt = d.now() }, { capture: true, passive: true })
@@ -423,7 +422,7 @@ export class WatchMode {
     }
     this.renderRev = rev
     this.renderAt = at + RENDER_MS
-    const view = stripViewOf({ seed: this.d.seed, book: this.d.book, timeline: this.d.timeline, hueOf: (civ, ended) => this.d.presence.hueOf(civ, ended), patternOf: (civ) => this.d.presence.patternOf(civ), from: at < this.fromUntil ? this.from : -1 }, this.civ, this.d.book.worldYear)
+    const view = stripViewOf({ seed: this.d.seed, book: this.d.book, timeline: this.d.timeline, hueOf: (civ, ended) => this.d.presence.hueOf(civ, ended), emblemOf: (civ, ended, large) => this.d.presence.emblemOf(civ, ended, large), from: at < this.fromUntil ? this.from : -1 }, this.civ, this.d.book.worldYear)
     if (view === null) {
       this.stop()
       return

@@ -5,7 +5,7 @@ import type { SwarmMark } from '../app/civSwarms'
 import type { FlowStats } from '../app/civFlow'
 
 const ROW_NAMES = ['id', 'parent', 'homeHost', 'slot', 'capital', 'galaxy', 'stage', 'stageYear', 'born', 'lights', 'peak', 'tpMask', 'flags', 'pattern', 'patternStart', 'K', 'P', 'C', 'cover', 'seatHost', 'seatSlot', 'lostHost', 'lostSlot', 'lostAt', 'ring'] as const
-const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak'] as const
+const EPITAPH_NAMES = ['id', 'homeSys', 'born', 'ended', 'cause', 'peak', 'parent', 'slot', 'ice', 'stars'] as const
 const ASK_NAMES = ['civ', 'tp', 'cause', 'opened', 'deadline'] as const
 
 export interface CivReadout {

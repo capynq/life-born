@@ -14,6 +14,7 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
   - Black holes: quiet, sipping, feeding, giant with jets, torn star. Neutron stars: newborn, pulsar, spun up, magnetar (from the heaviest stars), old and quiet. Which one shows follows the body's data. The hole feeding on a companion star waits: it is very rare and the sim has no gas flow for it.
   - Neutron stars are drawn larger up close. An old one stays a dim point on the map but shows a cooling, cracked crust up close and on its card; this changes that part of LB-77.
   - Their motion stops on pause, does not speed up with the clock, and never flashes the whole body more than 3 times a second.
+- **Some peoples nod to classic sci-fi peoples from films** (owner: "as similar as copyright allows us to, no need to recreate but we should be able to recognise them at least in some way"; LB-134). Flags and names; original drawings and made-up names only.
 
 ## 2026-12-11
 

@@ -4,7 +4,7 @@ import { BAND_H, BAND_W, GLOBE_W, SHIFT_W, TEMP_H, TEMP_W } from '../src/ui/card
 import { applyArtUnit, ART_UNIT, artUnitPx, PORTRAIT_ART, SMALL_ART, SPRITE_ART } from '../src/ui/artUnit'
 import { CELL_H, CELL_W, CIV_SPARK_H, CIV_SPARK_W } from '../src/ui/civTab'
 import { RAIL_SPARK_H, RAIL_SPARK_W } from '../src/ui/civRail'
-import { EMBLEM_LARGE, EMBLEM_SMALL, emblemUrl } from '../src/ui/civIcons'
+import { EMBLEM_LARGE, EMBLEM_SMALL } from '../src/ui/civIcons'
 import { GALAXY_SPARK_H, GALAXY_SPARK_W } from '../src/ui/infoCardHistory'
 import { SLOT_ART_SIZE } from '../src/ui/planetStrip'
 import { CARD_PORTRAIT_ART } from '../src/ui/portrait'
@@ -20,8 +20,8 @@ const list = (dir: string): string[] => readdirSync(new URL(`../src/${dir}`, imp
 /* Every module that builds a HUD window. The [?] guides show screenshots, not art, and belong to their own task. */
 const MODULES = [...list('ui').filter((f) => !f.startsWith('ui/guide')), ...list('app'), ...list('app/phases')]
 
-/* Where code sets a size for a reason other than a picture's box: the unit's own helpers, the emblem canvases drawn once at their art size, the camera's view size, and the watch strip's fill bars (percentages). */
-const SIZE_SETTERS: Record<string, number> = { 'ui/artUnit.ts': 2, 'ui/civIcons.ts': 2, 'app/viewFit.ts': 2, 'ui/watchStrip.ts': 2 }
+/* Where code sets a size for a reason other than a picture's box: the unit's own helpers, the small pictures drawn once at their art size, the camera's view size, and the watch strip's fill bars (percentages). */
+const SIZE_SETTERS: Record<string, number> = { 'ui/artUnit.ts': 2, 'ui/pixelCanvas.ts': 2, 'app/viewFit.ts': 2, 'ui/watchStrip.ts': 2 }
 
 interface Rule {
   selector: string
@@ -251,37 +251,5 @@ describe('the watch strip area line', () => {
     expect(rows[30]).toBe(Math.round(0.5 * (WATCH_AREA_H - 1)))
     expect(rows.slice(31).every((y) => y === -1)).toBe(true)
     expect(rows.every((y) => Number.isInteger(y) && y < WATCH_AREA_H)).toBe(true)
-  })
-})
-
-describe('the emblem', () => {
-  let log: string[] = []
-  const fake = {
-    createElement: (): unknown => {
-      const canvas = { width: 0, height: 0, getContext: (): unknown => ctx, toDataURL: (): string => `${canvas.width}x${canvas.height}|${log.join(';')}` }
-      const ctx = { fillStyle: '', fillRect: (x: number, y: number, w: number, h: number): void => void log.push(`${ctx.fillStyle}@${x},${y},${w},${h}`) }
-      return canvas
-    },
-  }
-
-  test('the small emblem every other window draws is the same pixels as before; the card draws it at twice the art', () => {
-    const g = globalThis as { document?: unknown }
-    const held = g.document
-    g.document = fake
-    try {
-      let h = 0x811c9dc5
-      for (const [seed, civ, hue] of [[1, 0, '#4a8fe0'], [77, 3, '#e0604a'], [123456, 11, '#7ad06b'], [9, 40, '#c8a0ff']] as const) {
-        log = []
-        const url = emblemUrl(seed, civ, hue)
-        for (let i = 0; i < url.length; i++) {
-          h = Math.imul(h ^ url.charCodeAt(i), 0x01000193) >>> 0
-        }
-      }
-      expect(h.toString(16)).toBe('b141ea35')
-      log = []
-      expect(emblemUrl(5, 2, '#4a8fe0', 0, true).startsWith('14x16|')).toBe(true)
-    } finally {
-      g.document = held
-    }
   })
 })

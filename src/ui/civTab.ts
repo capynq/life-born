@@ -1,6 +1,7 @@
 import { CardLadder, type LadderStepView } from './cardLadder'
 import { artBox, artCanvas, SPRITE_ART } from './artUnit'
-import { drawSparkline, EMBLEM_LARGE, EMBLEM_SMALL, iconUrl } from './civIcons'
+import { EMBLEM_LARGE, EMBLEM_SMALL, iconUrl } from './civIcons'
+import { drawSparkline } from './sparkline'
 import { element, setText } from './dom'
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 
@@ -312,7 +313,7 @@ export class CivTab {
   }
 
   private showRelations(relations: readonly CivRelation[]): void {
-    if (!this.changed('rel', relations.map((r) => `${r.civ}${r.hue}${r.word}`).join('|'))) {
+    if (!this.changed('rel', relations.map((r) => `${r.civ}${r.hue}${r.emblem}${r.word}`).join('|'))) {
       return
     }
     this.relations.hidden = relations.length === 0

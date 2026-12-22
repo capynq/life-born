@@ -2,7 +2,7 @@ import { civWord } from '../names/civNames'
 import { CIV_FLAG } from '../features/civs/frame'
 import { LIGHT_FLAG, OPTION, STAGE, TP, TP_COUNT } from '../systems/civ/config'
 import { ladderWord } from '../ui/cardLadder'
-import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
+import { iconUrl, type CivIcon } from '../ui/civIcons'
 import type { CivRelation, CivStep, CivTabView, CivTurnRow } from '../ui/civTab'
 import { endLine, TP_TITLE } from '../ui/civText'
 import { formatYears, formatYearsShort } from '../ui/timeScale'
@@ -32,8 +32,8 @@ export interface CivCardDeps {
   statusOf(civ: number, info: CivInfo | undefined): CivStatus
   historyOf(civ: number): { values: readonly number[]; peak: number; rev: number } | null
   hueOf(civ: number, ended: boolean): string
-  /* A civ's texture (civHues PATTERNS) for its emblem; plain when absent. */
-  patternOf?(civ: number): number
+  /* A civ's shield; `large` the one its tab's head shows. */
+  emblemOf(civ: number, ended: boolean, large?: boolean): string
   stageIconOf(civ: number, stage: number): CivIcon
 }
 
@@ -253,7 +253,7 @@ function relationsOf(d: CivCardDeps, info: CivInfo): CivRelation[] {
   for (const [civ, word] of words) {
     const ended = !book.civs.has(civ)
     const hue = d.hueOf(civ, ended)
-    out.push({ civ, name: capitalise(civWord(d.seed, civ)), hue, emblem: emblemUrl(d.seed, civ, hue, d.patternOf?.(civ)), word: ended ? 'Gone' : word })
+    out.push({ civ, name: capitalise(civWord(d.seed, civ)), hue, emblem: d.emblemOf(civ, ended), word: ended ? 'Gone' : word })
   }
   return out.slice(0, MAX_RELATIONS)
 }
@@ -265,7 +265,7 @@ function endedView(d: CivCardDeps, place: CivPlace): CivTabView {
   if (e !== undefined) {
     lines.push(capitalise(endLine(e.cause).toLowerCase()), `They lasted ${formatYears(Math.max(0, e.ended - e.born))} and held ${e.peak} ${e.peak === 1 ? 'star' : 'stars'} at most`)
   }
-  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: emblemUrl(d.seed, place.civ, hue, d.patternOf?.(place.civ)), crest: emblemUrl(d.seed, place.civ, hue, d.patternOf?.(place.civ), true), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
+  return { civ: place.civ, name: capitalise(civWord(d.seed, place.civ)), hue, emblem: d.emblemOf(place.civ, true), crest: d.emblemOf(place.civ, true, true), ended: true, stage: { icon: iconUrl('ended', true), text: 'Ended', tip: 'This civilisation has ended' }, badge: null, ladder: [], holds: [], history: d.historyOf(place.civ), meters: [], lines, turns: e === undefined ? [] : [{ icon: iconUrl('ended', true), when: when(e.ended), text: 'Ended' }, { icon: iconUrl('rising', true), when: when(e.born), text: 'Minds rose' }], relations: [], ask: null }
 }
 
 export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
@@ -287,8 +287,8 @@ export function civTabView(d: CivCardDeps, place: CivPlace): CivTabView {
     civ: info.id,
     name: capitalise(civWord(d.seed, info.id)),
     hue,
-    emblem: emblemUrl(d.seed, info.id, hue, d.patternOf?.(info.id)),
-    crest: emblemUrl(d.seed, info.id, hue, d.patternOf?.(info.id), true),
+    emblem: d.emblemOf(info.id, false),
+    crest: d.emblemOf(info.id, false, true),
     ended: false,
     stage: { icon: iconUrl(d.stageIconOf(info.id, info.stage)), text: stage?.text ?? '', tip: ice ? 'Their stage, beneath the ice' : 'Their stage now' },
     badge: status === 'none' || status === 'home' || look.icon === null ? null : { icon: iconUrl(look.icon), text: look.text, tone: look.tone, tip: STATUS_TIP[status] ?? look.text },

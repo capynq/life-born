@@ -5,7 +5,7 @@ import { civName } from '../names/civNames'
 import { STAGE } from '../systems/civ/config'
 import { ENDED_HEX, hueHex } from '../render/civInk'
 import { CivBanners, placeBanners, type BannerItem, type Box } from '../ui/civBanners'
-import { emblemUrl, iconUrl, type CivIcon } from '../ui/civIcons'
+import { iconUrl, type CivIcon } from '../ui/civIcons'
 import { CivRail, type RailRowView, type RailWorldView } from '../ui/civRail'
 import { eraIconUrl, eraName } from '../ui/worldIcons'
 import { ShareBar, type ShareView } from '../ui/shareBar'
@@ -16,6 +16,7 @@ import type { FocusTarget } from '../ui/feedTypes'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer, CivAnchor, WorldLabel } from './civLayer'
+import { CivShields } from './civShields'
 import { CivRoster, STAGE_LOOK, STATUS_LOOK, type RosterRow } from './civRoster'
 import { galaxyShares, shareViewOf } from './civShare'
 import { RailWorlds } from './railWorlds'
@@ -82,9 +83,11 @@ export class CivPresence {
   private frame: FrameData | null = null
   private worldRows: (() => readonly WorldRow[]) | null = null
   private readonly railWorlds = new RailWorlds()
+  private readonly shields: CivShields
 
   constructor(private readonly d: CivPresenceDeps) {
     this.roster = new CivRoster(d.seed)
+    this.shields = new CivShields({ seed: d.seed, book: d.layer.book, hues: d.layer.hues })
     this.banners = new CivBanners(d.ui, (civ) => this.pick(civ))
     this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), watch: (civ) => d.watch?.(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
     this.mapShare = new ShareBar('share-map', null, (civ) => this.pick(civ))
@@ -188,9 +191,9 @@ export class CivPresence {
     return this.d.layer.hues.patternOf(civ)
   }
 
-  /* A civ's emblem in its hue and texture; `large` the 14 x 16 one the rail and the card head show. */
+  /* A civ's shield (CivShields), cracked and grey once `ended`; `large` the 14 x 16 one the rail and the card head show. */
   emblemOf(civ: number, ended: boolean, large = false): string {
-    return emblemUrl(this.d.seed, civ, this.hueOf(civ, ended), this.patternOf(civ), large)
+    return this.shields.urlOf(civ, ended, large)
   }
 
   /* Tooltips for the map's share strip and the rail's world columns, once the page's tip layer exists. */
@@ -202,6 +205,7 @@ export class CivPresence {
   /* The world rows (LB-124 W4b), once the home world views exist: the rail shows each civ's home world. */
   setWorlds(rows: () => readonly WorldRow[]): void {
     this.worldRows = rows
+    this.shields.setWorlds(rows)
   }
 
   private worldOf(civ: number): RailWorldView | null {
@@ -359,6 +363,7 @@ export class CivPresence {
     const live = rows.filter((r) => !r.ended).length
     const trouble = this.roster.troubled(book, at)
     const news = this.roster.news
+    const newsGone = news !== null && !book.civs.has(news.civ)
     const newsKey = news === null ? '' : `${news.civ}:${news.at}:${news.title}`
     if (newsKey !== this.lastNews) {
       this.lastNews = newsKey
@@ -369,7 +374,7 @@ export class CivPresence {
     this.rail.render({
       rows: rows.map((r) => this.rowView(r, stars)),
       head: `${live} alive${trouble > 0 ? ` · ${trouble} in trouble` : ''}`,
-      news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, news.icon === 'ended'), emblem: this.emblemOf(news.civ, news.icon === 'ended', true), title: news.title, text: news.text },
+      news: news === null ? null : { key: newsKey, hue: this.hueOf(news.civ, newsGone), emblem: this.emblemOf(news.civ, newsGone, true), title: news.title, text: news.text },
       view: this.view,
       selected: this.lastPicked,
       watching: this.d.watching?.() ?? -1,

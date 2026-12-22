@@ -140,7 +140,7 @@ export class CivBanners {
       const { item, box } = placed[k]
       const n = this.node(k)
       const edge = !Number.isNaN(item.edge)
-      const sig = `${item.key}|${item.name}|${item.hue}|${item.icon}|${item.count}|${item.warn ? 1 : 0}|${item.ended ? 1 : 0}|${item.small ? 1 : 0}|${edge ? Math.round(item.edge * 16) : 'n'}`
+      const sig = `${item.key}|${item.name}|${item.hue}|${item.emblem}|${item.icon}|${item.count}|${item.warn ? 1 : 0}|${item.ended ? 1 : 0}|${item.small ? 1 : 0}|${edge ? Math.round(item.edge * 16) : 'n'}`
       if (sig !== n.sig) {
         n.sig = sig
         n.root.className = `civ-banner${item.small ? ' is-small' : ''}${item.warn ? ' is-warn' : ''}${item.ended ? ' is-ended' : ''}${edge ? ' is-edge' : ''}`

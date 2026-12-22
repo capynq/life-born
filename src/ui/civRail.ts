@@ -1,6 +1,7 @@
 import { artBox, artCanvas, SPRITE_ART } from './artUnit'
 import { cardIconUrl } from './cardIcons'
-import { drawSparkline, EMBLEM_LARGE, iconUrl } from './civIcons'
+import { EMBLEM_LARGE, iconUrl } from './civIcons'
+import { drawSparkline } from './sparkline'
 import { element, setText } from './dom'
 import { guideButton } from './guideButton'
 import { RUNG_GLYPH, RUNG_TIP } from './swarmText'
@@ -112,6 +113,7 @@ export class CivRail {
   private readonly rows = new Map<number, Row>()
   private order = ''
   private newsKey = ''
+  private newsLook = ''
   private open: boolean
   private primed = false
   private tips: TipLayer | null = null
@@ -221,7 +223,14 @@ export class CivRail {
 
   private renderNews(news: RailNewsView | null): void {
     const key = news?.key ?? ''
-    if (key === this.newsKey) {
+    const look = news === null ? '' : `${news.hue}|${news.emblem}`
+    const fresh = key !== this.newsKey
+    if (news !== null && (fresh || look !== this.newsLook)) {
+      this.newsLook = look
+      this.news.style.setProperty('--civ-hue', news.hue)
+      this.newsEmblem.style.backgroundImage = news.emblem === '' ? '' : `url(${news.emblem})`
+    }
+    if (!fresh) {
       return
     }
     this.newsKey = key
@@ -229,8 +238,6 @@ export class CivRail {
     if (news === null) {
       return
     }
-    this.news.style.setProperty('--civ-hue', news.hue)
-    this.newsEmblem.style.backgroundImage = news.emblem === '' ? '' : `url(${news.emblem})`
     this.newsTitle.textContent = news.title
     this.newsText.textContent = news.text
     this.news.classList.remove('is-in')
@@ -260,7 +267,7 @@ export class CivRail {
       }
     }
     const w = r.world ?? null
-    const sig = `${r.name}|${r.hue}|${r.stageText}|${r.count}|${r.badge}|${r.tone}|${r.trouble ? 1 : 0}|${r.ended ? 1 : 0}|${selected ? 1 : 0}|${watching ? 1 : 0}|${w === null ? '' : `${w.eraIcon}|${w.countries}|${w.cities}|${w.tip}`}|${r.rung ?? -1}`
+    const sig = `${r.name}|${r.hue}|${r.emblem}|${r.stageText}|${r.count}|${r.badge}|${r.tone}|${r.trouble ? 1 : 0}|${r.ended ? 1 : 0}|${selected ? 1 : 0}|${watching ? 1 : 0}|${w === null ? '' : `${w.eraIcon}|${w.countries}|${w.cities}|${w.tip}`}|${r.rung ?? -1}`
     if (sig !== row.sig) {
       row.sig = sig
       const b = row.button

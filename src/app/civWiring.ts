@@ -273,7 +273,7 @@ export class CivPage {
               statusOf: (civ, info) => roster.statusOf(civ, info, at / 1000),
               historyOf: (civ) => roster.historyOf(civ),
               hueOf: (civ, ended) => this.presence.hueOf(civ, ended),
-              patternOf: (civ) => this.presence.patternOf(civ),
+              emblemOf: (civ, ended, large) => this.presence.emblemOf(civ, ended, large),
               stageIconOf: (civ, stage) => this.presence.stageIcon(civ, stage),
             },
             place,
