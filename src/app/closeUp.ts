@@ -167,6 +167,11 @@ export class CloseUp {
     this.drawnScene = scene
   }
 
+  /* The system view's worlds, drawn from the close-up's own pictures. */
+  get worldRig(): CloseScenes['worlds']['rig'] {
+    return this.scenes.worlds.rig
+  }
+
   beginFrame(): void {
     this.scenes.beginFrame()
     const s = this.subject()

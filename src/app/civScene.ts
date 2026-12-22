@@ -1,5 +1,6 @@
 import type { Camera } from '../render/camera'
 import { planetAnchorInto } from '../render/planetGeometry'
+import { drawnPlanetPx } from '../render/planetSize'
 import { farZoomOf } from '../render/sceneMath'
 import type { CivScene } from '../render/territory'
 import { holdsSwarm, swarmBasePx, swarmRadiusPx } from '../render/swarmSize'
@@ -33,13 +34,13 @@ export function civSceneOf(civs: Pick<CivLayer, 'scene'>, c: TickContext, camera
   const { far, system } = civBands(camera, c.galaxiesImaged)
   const view = c.view
   const frame = c.frame
-  const worldAt = (index: number, slot: number): { x: number; y: number } | null => {
+  const worldAt = (index: number, slot: number): { x: number; y: number; r: number } | null => {
     const reading = opts.lookup.slotAt(frame, index, slot)
     if (!isPresent(reading) || reading.planet === undefined || index >= view.count) {
       return null
     }
     planetAnchorInto(anchor, camera.worldToScreenX(view.x[index]), camera.worldToScreenY(view.y[index]), camera.zoom, reading.planet, c.systemTime)
-    return { x: anchor.x, y: anchor.y }
+    return { x: anchor.x, y: anchor.y, r: drawnPlanetPx(opts.lookup.hostAt(frame, index), reading.planet, camera.zoom) }
   }
   const plateAt = (index: number): number => {
     if (index < 0 || index >= view.count || !holdsSwarm(frame.kind[index])) {

@@ -3,13 +3,13 @@ import { isHabitable } from '../systems/habitability'
 import { pairKeepsPlanet } from '../systems/pairDisplay'
 import type { Camera } from './camera'
 import { edgeInk, fillInk } from './civInk'
-import { bodyRadiusPx } from './closeup'
 import { bayer } from './dither'
 import type { Framebuffer } from './framebuffer'
-import { planetAnchorInto, planetRadiusPx, type Point } from './planetGeometry'
+import { planetAnchorInto, type Point } from './planetGeometry'
+import { drawnPlanetPx } from './planetSize'
 import { focusDimFor } from './sceneMath'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
-import { RING_MARK_FLAT, RING_MARK_HABITATS, RING_MARK_PAD_PX } from './homeRingMark.constants'
+import { RING_MARK_CLEAR_PX, RING_MARK_CLEAR_UNDER_PX, RING_MARK_FLAT, RING_MARK_HABITATS, RING_MARK_PAD_PX } from './homeRingMark.constants'
 import type { HomeRing } from './territoryScene'
 
 const TAU = 2 * Math.PI
@@ -62,6 +62,12 @@ export function ringHabitatInto(out: Point, x: number, y: number, rr: number, ri
 
 const habitat: Point = { x: 0, y: 0 }
 
+/* The world covers the far half of its ring, and all of it while the world is so small that the near half would hide it. */
+function onDisc(px: number, py: number, x: number, y: number, planetPx: number, far: boolean): boolean {
+  const small = planetPx < RING_MARK_CLEAR_UNDER_PX
+  return (far || small) && Math.hypot(px + 0.5 - x, py + 0.5 - y) < planetPx + (small ? RING_MARK_CLEAR_PX : 0)
+}
+
 function drawRingMark(fb: Framebuffer, x: number, y: number, planetPx: number, ring: HomeRing, alpha: number): void {
   const rr = planetPx + RING_MARK_PAD_PX
   const span = TAU * Math.min(1, ring.ring)
@@ -72,8 +78,7 @@ function drawRingMark(fb: Framebuffer, x: number, y: number, planetPx: number, r
     const sn = Math.sin(t)
     const px = Math.floor(x + rr * Math.cos(t))
     const py = Math.floor(y + rr * sn * RING_MARK_FLAT)
-    const behind = sn < 0 && Math.hypot(px + 0.5 - x, py + 0.5 - y) < planetPx
-    if (!behind && alpha > bayer(px, py)) {
+    if (!onDisc(px, py, x, y, planetPx, sn < 0) && alpha > bayer(px, py)) {
       fb.set(px, py, line)
     }
   }
@@ -82,13 +87,13 @@ function drawRingMark(fb: Framebuffer, x: number, y: number, planetPx: number, r
   for (let h = 0; h < habitats; h++) {
     const t = Math.PI / 2 + (span * (h + 0.5)) / habitats
     ringHabitatInto(habitat, x, y, rr, ring.ring, h, habitats)
-    if (!(Math.sin(t) < 0 && Math.hypot(habitat.x + 0.5 - x, habitat.y + 0.5 - y) < planetPx)) {
+    if (!onDisc(habitat.x, habitat.y, x, y, planetPx, Math.sin(t) < 0)) {
       fb.set(habitat.x, habitat.y, bright)
     }
   }
 }
 
-/* A home world's ring in the system view (W5, design 11.3): a thin flat ellipse round the planet in its people's hue, its arc the ring's share, with its habitats as brighter dots; after the planets, hidden behind the planet's disc. */
+/* A home world's ring in the system view (W5, design 11.3): a thin flat ellipse round the planet in its people's hue, its arc the ring's share, with its habitats as brighter dots; after the planets, never over a small planet's disc. */
 export function drawHomeRings(fb: Framebuffer, roster: SystemRoster, camera: Camera, state: SceneState, alpha: number): void {
   const civ = state.civ
   if (civ === undefined || civ.homeRings.size === 0 || alpha <= 0) {
@@ -108,7 +113,7 @@ export function drawHomeRings(fb: Framebuffer, roster: SystemRoster, camera: Cam
         continue
       }
       planetAnchorInto(anchor, sys.sx, sys.sy, camera.zoom, p, t)
-      drawRingMark(fb, anchor.x, anchor.y, bodyRadiusPx(planetRadiusPx(p.radiusEarth), camera.zoom), ring, a)
+      drawRingMark(fb, anchor.x, anchor.y, drawnPlanetPx(sys.full, p, camera.zoom), ring, a)
     }
   }
 }

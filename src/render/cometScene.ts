@@ -5,7 +5,7 @@ import { capDetail, pushNeighbours } from './closeNeighbours'
 import { cometBasePx } from './cometBody'
 import { DETAIL_CAP } from './lod'
 import type { ImpactItem } from './impactTypes'
-import type { CloseActor, CloseInput, CloseScene } from './closeTypes'
+import type { CloseActor, CloseInput, CloseRing, CloseScene } from './closeTypes'
 import type { CloseRigs } from './closeRigs'
 import type { Light } from './closeFrame'
 
@@ -28,11 +28,12 @@ export function buildCometScene(a: CometSceneInput): CloseScene {
   lightTowardStarInto(light, item.dx, item.dy)
   const toStar = { x: light.x, y: light.y }
   const actors: CloseActor[] = []
-  const drawnPlanets = pushNeighbours(actors, a.rigs, input, frame, -1)
+  const rings: CloseRing[] = []
+  const drawnPlanets = pushNeighbours(actors, rings, a.rigs, input, frame, -1)
   if (drawnPlanets !== 0) {
     capDetail(actors, [], input.viewW, input.viewH, DETAIL_CAP - 1)
   }
   const suns = sunsFor(input, frame.viewCx, frame.viewCy, r, toStar, item.rAU)
   const comet = { key: item.key, cx: frame.viewCx, cy: frame.viewCy, r, look: { shape: item.shape, sizeKm: item.sizeKm, rAU: item.rAU, tailX: item.tx, tailY: item.ty, tier: item.tier }, light: toStar }
-  return { starId: input.starId, planetIndex: null, moonIndex: -1, frame, actors, rings: [], suns, comet, drawnPlanets }
+  return { starId: input.starId, planetIndex: null, moonIndex: -1, frame, actors, rings, suns, comet, drawnPlanets }
 }

@@ -1,5 +1,6 @@
-import { cellHash, fieldsOf, isWater, uniform, type LifeFields } from './lifePaint'
+import { cellHash, isWater, lifeFieldSlices, uniform, type LifeFields } from './lifePaint'
 import { ValueNoise3 } from './noise'
+import { whole, type Slices } from './slices'
 import { TERRAIN } from './terrain'
 import type { Surface } from './types'
 
@@ -16,6 +17,7 @@ const NOT_ELIGIBLE = 2
 const REGION_RANK = 0.2
 /* A world with less land than this carries its settlements on its shallow shelf too (an ocean world's civilisation is not invisible). */
 const FLOATING_BELOW = 0.06
+const CELLS_A_SLICE = 1024
 const COAST_SCORE = [0, 1, 0.75, 0.5, 0.25]
 
 export interface CivFields {
@@ -41,22 +43,26 @@ function isLandCell(code: number): boolean {
 }
 
 function ranksAmong(values: Float32Array, eligible: Uint8Array): Float32Array {
-  const picked: number[] = []
-  for (let cell = 0; cell < values.length; cell++) {
+  const { length } = values
+  const bits = new Int32Array(Float32Array.from(values, (v) => v + 0).buffer)
+  const keys = new Float64Array(length)
+  let picked = 0
+  for (let cell = 0; cell < length; cell++) {
     if (eligible[cell] === 1) {
-      picked.push(cell)
+      const at = bits[cell]
+      keys[picked++] = (at < 0 ? -(at & 0x7fffffff) : at) * length + cell
     }
   }
-  picked.sort((a, b) => values[a] - values[b] || a - b)
-  const out = new Float32Array(values.length).fill(NOT_ELIGIBLE)
-  for (let k = 0; k < picked.length; k++) {
-    out[picked[k]] = (k + 0.5) / picked.length
+  const out = new Float32Array(length).fill(NOT_ELIGIBLE)
+  const order = keys.subarray(0, picked).sort()
+  for (let k = 0; k < picked; k++) {
+    out[order[k] - Math.floor(order[k] / length) * length] = (k + 0.5) / picked
   }
   return out
 }
 
 /* The angle of every cell from the centre of the region an uprising flickers in: a settled cell picked by the seed from the first fifth of the settlement order, so the region always falls on lit land. */
-function fillRegion(region: Float32Array, rank: Float32Array, cols: number, rows: number, seed: number): void {
+function* fillRegion(region: Float32Array, rank: Float32Array, cols: number, rows: number, seed: number): Slices<void> {
   const aim = REGION_RANK * cellHash(seed ^ SALT_REGION, 1)
   let centre = 0
   let nearest = Infinity
@@ -78,15 +84,22 @@ function fillRegion(region: Float32Array, rank: Float32Array, cols: number, rows
   for (let cell = 0; cell < region.length; cell++) {
     const [x, y, z] = unit(cell)
     region[cell] = Math.acos(Math.max(-1, Math.min(1, x * cx + y * cy + z * cz)))
+    if (cell % (2 * CELLS_A_SLICE) === 2 * CELLS_A_SLICE - 1) {
+      yield
+    }
   }
 }
 
 export function civFieldsOf(surface: Surface): CivFields {
+  return whole(civFieldSlices(surface))
+}
+
+export function* civFieldSlices(surface: Surface): Slices<CivFields> {
   const hit = made.get(surface)
   if (hit !== undefined) {
     return hit
   }
-  const life: LifeFields = fieldsOf(surface)
+  const life: LifeFields = yield* lifeFieldSlices(surface)
   const { cols, rows, seed, terrain } = surface
   const n = cols * rows
   const settleNoise = new ValueNoise3(seed ^ SALT_SETTLE)
@@ -137,18 +150,30 @@ export function civFieldsOf(surface: Surface): CivFields {
     scar[cell] = scarNoise.ridged(x * 2.6, y * 2.6, z * 2.6, 2)
     lit[cell] = cellHash(seed ^ SALT_LIT, cell)
     flick[cell] = cellHash(seed ^ SALT_FLICK, cell)
+    if (cell % CELLS_A_SLICE === CELLS_A_SLICE - 1) {
+      yield
+    }
   }
   const rank = ranksAmong(settle, land)
-  fillRegion(region, rank, cols, rows, seed)
+  yield
+  yield* fillRegion(region, rank, cols, rows, seed)
+  yield
   const scarRank = uniform(scar)
   for (let cell = 0; cell < n; cell++) {
     scarRank[cell] = 1 - scarRank[cell]
   }
+  yield
+  const blobRank = uniform(blob)
+  yield
+  const coreRank = uniform(core)
+  yield
+  const patchRank = uniform(patch)
+  yield
   const fields: CivFields = {
     rank,
-    blob: uniform(blob),
-    core: uniform(core),
-    patch: uniform(patch),
+    blob: blobRank,
+    core: coreRank,
+    patch: patchRank,
     scar: scarRank,
     lit,
     flick,

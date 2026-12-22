@@ -5,9 +5,10 @@ import { pairKeepsPlanet } from '../systems/pairDisplay'
 import { hash32 } from '../sim/rng'
 import type { Camera } from './camera'
 import { edgeInk, MAP_INK } from './civInk'
-import { bodyRadiusPx } from './closeup'
 import type { Framebuffer } from './framebuffer'
-import { moonAnchorInto, moonBoundPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planetGeometry'
+import { moonPathsPx } from './moonLayout'
+import { moonAnchorInto, moonVisible, planetAnchorInto, type Point } from './planetGeometry'
+import { drawnPlanetPx } from './planetSize'
 import { focusDimFor } from './sceneMath'
 import { homeSlotOf, ringHabitatInto, ringMarkHabitats, shellOrbitX, skipped } from './sceneSwarms'
 import { shellRadiusPx } from './swarmStars'
@@ -17,12 +18,12 @@ import { BUILDER_DEPTH, BUILDER_GAP_PX, BUILDER_SPREAD, CONVOY_SHARE, CRAFT_MIN_
 import { lanePhase, phaseDrawn } from './trafficPhase'
 import { flowDrawn, handover, handoverDrawn, laneKey, type Handover } from './trafficHandover'
 import { clearTripMarks, drawTrips } from './sceneTrips'
-import { arc, craftAt, hide, path, put } from './trafficPath'
+import { addWorld, arc, clearWorlds, craftAt, path, put } from './trafficPath'
 import { LANE, lanesOf, type Lane } from './trafficLanes'
 import type { CivScene } from './territoryScene'
 import type { CraftLeg, SystemCraft } from './trafficTypes'
 
-/* In-system craft in the system view (builders aim at the shell exactly as shellRadiusPx sizes it) (LB-133 step 6; design 2 and 3): each lane's craft fly a curved path between the drawn places of real bodies, a hop of real length on the traffic's world years when one lasts long enough to see, else as a steady flow on the traffic's seconds; both clocks stand while paused. A craft is a solid pale head pixel and a short grey tail, neutral inks that stand out from its people's coloured arcs and orbits (a dithered moving pixel blinks), smaller than any body; builders fly in file on one curve from their world to the shell. Each craft's place on its lane comes from (sysId, lane, craft), never Math.random. A launch's leg is a larger vessel on the true heading of its lane. Returns the pixels written. */
+/* In-system craft in the system view (builders aim at the shell exactly as shellRadiusPx sizes it) (LB-133 step 6; design 2 and 3): each lane's craft fly a curved path between the drawn places of real bodies, a hop of real length on the traffic's world years when one lasts long enough to see, else as a steady flow on the traffic's seconds; both clocks stand while paused. A craft is a pale dart with a warm tail (trafficPath.ts), solid inks that stand out from its people's coloured arcs and orbits (a dithered moving pixel blinks), clipped at every world's edge so it hides none; builders fly in file on one curve from their world to the shell. Each craft's place on its lane comes from (sysId, lane, craft), never Math.random. A launch's leg is a larger vessel on the true heading of its lane. Returns the pixels written. */
 
 const UNIT = 1 / 4294967296
 const a: Point = { x: 0, y: 0 }
@@ -56,9 +57,8 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
   for (let li = 0; li < lanes.length; li++) {
     const l = lanes[li]
     planetAnchorInto(a, sys.sx, sys.sy, zoom, l.from, t)
-    const fromPx = bodyRadiusPx(planetRadiusPx(l.from.radiusEarth), zoom)
+    const fromPx = drawnPlanetPx(sys.full, l.from, zoom)
     const key = l.kind * 64 + l.from.index * 8 + Math.max(0, l.moon) + (l.to?.index ?? 0) * 512
-    hide.r = 0
     let phase = 0
     let h: Handover | null = null
     for (let k = 0; k < l.count; k++) {
@@ -67,11 +67,10 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
       if (l.kind === LANE.hop && l.to !== null) {
         planetAnchorInto(b, sys.sx, sys.sy, zoom, l.to, t)
         arc(a.x, a.y, b.x, b.y, sys.sx, sys.sy, HOP_BEND, false)
-        endB = bodyRadiusPx(planetRadiusPx(l.to.radiusEarth), zoom) + 1
+        endB = drawnPlanetPx(sys.full, l.to, zoom) + 1
       } else if (l.kind === LANE.moon) {
-        const bound = moonBoundPx(sys.full, sys.full.planets.indexOf(l.from), zoom)
-        const orbit = moonOrbitsBlendPx(fromPx, l.from, bound, zoom, moonOrbits)[l.moon]
-        if (orbit === undefined || !moonVisible(orbit)) {
+        const orbit = moonPathsPx(sys.full, l.from, zoom, moonOrbits)[l.moon]
+        if (orbit === undefined || !moonVisible(orbit, fromPx)) {
           break
         }
         moonAnchorInto(b, a.x, a.y, orbit, l.from.moons[l.moon], t)
@@ -84,9 +83,6 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
         }
         ringHabitatInto(b, a.x, a.y, rr, craft.ring, (k * 5) % habitats, habitats)
         arc(a.x, a.y, b.x + 0.5, b.y + 0.5, sys.sx, sys.sy, MOON_BEND, true)
-        hide.x = a.x
-        hide.y = a.y
-        hide.r = fromPx
         endA = 0
         endB = 0
       } else {
@@ -116,7 +112,7 @@ function drawLanes(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft, plane
   return n
 }
 
-/* A launch's vessel on its system's leg: from its world (or the star) out along the heading to the system's edge, a 2 x 2 head and a trail toward the world it left (an arrival's toward where it came from). */
+/* A launch's vessel on its system's leg: from its world (or the star) out along the heading to the system's edge, a 3 x 3 hull with its people's corners and a trail toward the world it left (an arrival's toward where it came from). */
 function drawLeg(fb: Framebuffer, sys: ActiveSystem, leg: CraftLeg, planets: PlanetSpec[], zoom: number, t: number): number {
   const p = leg.slot < 0 ? undefined : planets.find((q) => q.index === leg.slot)
   if (p === undefined) {
@@ -143,11 +139,15 @@ function drawLeg(fb: Framebuffer, sys: ActiveSystem, leg: CraftLeg, planets: Pla
   const away = leg.inbound ? 1 : -1
   const trail = Math.min(LEG_TAIL_PX, leg.inbound ? (1 - leg.u) * len : leg.u * len)
   let n = 0
-  for (let k = Math.floor(trail); k >= 2; k--) {
+  for (let k = Math.floor(trail); k >= 3; k--) {
     n += put(fb, hx + away * ux * k, hy + away * uy * k, k > trail / 2 ? MAP_INK.shared : edgeInk(leg.hue))
   }
   const head = leg.probe ? MAP_INK.sharedEdge : MAP_INK.ship
-  n += put(fb, hx, hy, head) + put(fb, hx + 1, hy, head) + put(fb, hx, hy + 1, head) + put(fb, hx + 1, hy + 1, head)
+  for (let j = -1; j <= 1; j++) {
+    for (let i = -1; i <= 1; i++) {
+      n += put(fb, hx + i, hy + j, i !== 0 && j !== 0 ? edgeInk(leg.hue) : head)
+    }
+  }
   return n
 }
 
@@ -174,9 +174,13 @@ export function drawSystemTraffic(fb: Framebuffer, roster: SystemRoster, camera:
       continue
     }
     const planets = presentPlanets(state, sys)
+    clearWorlds()
+    for (const p of planets) {
+      planetAnchorInto(a, sys.sx, sys.sy, camera.zoom, p, t)
+      addWorld(a.x, a.y, drawnPlanetPx(sys.full, p, camera.zoom))
+    }
     if (craft !== undefined) {
       n += drawLanes(fb, sys, craft, planets, civ, camera.zoom, t)
-      hide.r = 0
     }
     if (trips) {
       n += drawTrips(fb, sys, craft, planets, civ, camera.zoom, t)

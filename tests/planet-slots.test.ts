@@ -457,7 +457,7 @@ describe('the selected planet is dropped when its slot goes', () => {
 describe('no reader reaches a planet by a raw index without asking the slot', () => {
   const ALLOWED: Record<string, number> = {
     'app/cardHandlers.ts': 0,
-    'app/closeTargets.ts': 2,
+    'app/closeTargets.ts': 1,
     'app/closeUp.ts': 1,
     'app/closeSelf.ts': 1,
     'app/crumbPort.ts': 1,

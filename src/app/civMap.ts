@@ -25,7 +25,7 @@ export interface CivSceneInput {
   civView?: boolean
   still?: boolean
   /* A world's place on screen at system zoom, from its host star's view index, body id and planet slot. */
-  worldAt?: (index: number, slot: number) => { x: number; y: number } | null
+  worldAt?: (index: number, slot: number) => { x: number; y: number; r: number } | null
   /* The radius on screen of the plates round a swarmed star, by its view index. */
   plateAt?: (index: number) => number
 }
@@ -43,9 +43,12 @@ export interface CivAnchor {
 export type WorldRole = 'capital' | 'home' | 'colony'
 
 export interface WorldLabel {
+  key: string
   civ: number
   x: number
   y: number
+  /* The reach of its ring and crown, which no tag covers. */
+  r: number
   role: WorldRole
 }
 
@@ -70,8 +73,6 @@ export class CivMapBuilder {
   readonly scene: CivScene = emptyScene()
   readonly anchors: CivAnchor[] = []
   readonly worlds: WorldLabel[] = []
-  /* The plates on screen at system zoom (art px), which the world labels keep off. */
-  readonly plateDiscs: { x: number; y: number; r: number }[] = []
   readonly inView = new Set<number>()
   seen = false
   rowX = new Float32Array(0)
@@ -144,7 +145,6 @@ export class CivMapBuilder {
     out.pips.length = 0
     this.anchors.length = 0
     this.worlds.length = 0
-    this.plateDiscs.length = 0
     this.drawn.length = 0
     this.seen = false
     out.view = input.civView === true

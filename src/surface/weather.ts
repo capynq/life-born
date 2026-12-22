@@ -1,5 +1,6 @@
 import { hash32 } from '../sim/rng'
 import { ValueNoise3 } from './noise'
+import { whole, type Slices } from './slices'
 import { TERRAIN } from './terrain'
 import type { Climate, Surface } from './types'
 
@@ -46,6 +47,7 @@ interface CloudEntry {
 
 const noises = new WeakMap<Surface, ValueNoise3>()
 const fields = new WeakMap<Climate, CloudEntry>()
+const ROWS_A_SLICE = 16
 const cyclones = new Float64Array(CYCLONE_SLOTS * STRIDE)
 
 function noiseFor(surface: Surface): ValueNoise3 {
@@ -173,6 +175,11 @@ function clearGrid(n: number): Float32Array {
 }
 
 export function cloudCover(surface: Surface, climate: Climate, gameTime: number, dayLen: number): Float32Array {
+  return whole(cloudSlices(surface, climate, gameTime, dayLen, fields.get(climate)?.grid))
+}
+
+/* The same grid in slices, into `into` or a grid of its own, so one that is being drawn is never half new. */
+export function* cloudSlices(surface: Surface, climate: Climate, gameTime: number, dayLen: number, into?: Float32Array): Slices<Float32Array> {
   if (climate.airless === true) {
     return clearGrid(surface.cols * surface.rows)
   }
@@ -182,10 +189,11 @@ export function cloudCover(surface: Surface, climate: Climate, gameTime: number,
   if (hit !== undefined && hit.bucket === bucket) {
     return hit.grid
   }
-  const grid = hit !== undefined ? hit.grid : new Float32Array(surface.cols * surface.rows)
+  const grid = into ?? new Float32Array(surface.cols * surface.rows)
   const { cols, rows } = surface
   const noise = noiseFor(surface)
   fillCyclones(surface, climate, days)
+  const storms = cyclones.slice()
   const morph = days * 0.04
   const veil = 1 - HEAT_CLOUD_CUT * (climate.heat ?? 0)
   for (let row = 0; row < rows; row++) {
@@ -206,24 +214,27 @@ export function cloudCover(surface: Surface, climate: Climate, gameTime: number,
       let cover = clamp01((f - threshold) / CLOUD_RAMP) * (0.2 + 0.8 * precip)
       for (let k = 0; k < CYCLONE_SLOTS; k++) {
         const base = k * STRIDE
-        if (cyclones[base + 5] === 0) {
+        if (storms[base + 5] === 0) {
           continue
         }
-        const latNow = cyclones[base + 6]
+        const latNow = storms[base + 6]
         const dlat = lat - latNow
-        const dlon = wrapPi(lon - cyclones[base + 7]) * Math.cos(latNow)
+        const dlon = wrapPi(lon - storms[base + 7]) * Math.cos(latNow)
         const r = Math.hypot(dlat, dlon) / CYCLONE_RADIUS
         if (r >= SPIRAL_REACH) {
           continue
         }
         const theta = Math.atan2(dlat, dlon)
         const spiral = 0.5 + 0.5 * Math.cos(2 * theta + 5 * r)
-        const value = cyclones[base + 4] * Math.exp(-r * r) * (0.4 + 0.6 * spiral)
+        const value = storms[base + 4] * Math.exp(-r * r) * (0.4 + 0.6 * spiral)
         if (value > cover) {
           cover = value
         }
       }
       grid[i] = clamp01(cover) * veil
+    }
+    if (row % ROWS_A_SLICE === ROWS_A_SLICE - 1) {
+      yield
     }
   }
   fields.set(climate, { bucket, grid })

@@ -3,7 +3,7 @@ import { starLight, systemOfStar, type SystemSpec } from '../systems'
 import { Starfield } from './background'
 import { Bloom } from './bloom'
 import { CloudLayer, type NebulaeLevel } from './cloudLayer'
-import { closeAlpha, fadeIn } from './closeup'
+import { closeAlpha } from './closeup'
 import { drawCloseScene } from './closeScene'
 import { MapHoles } from './sceneHoles'
 import { drawSelfSky, holeBends, prepareSelf } from './closeSelfDraw'
@@ -16,7 +16,9 @@ import { drawGalaxyHint } from './galaxyHint'
 import { Framebuffer } from './framebuffer'
 import { C } from './palette'
 import { drawPlanetMarks } from './planetMarks'
-import { drawSystemBack, type SystemLabel, type SystemVisibility } from './planets'
+import { drawSystemBack, type SystemVisibility } from './planets'
+import { addStarDiscs } from './sceneTags'
+import type { SceneTags } from './systemTag'
 import { systemViewAlpha, type Camera } from './camera'
 import { focusDimFor, farZoomOf, galaxyBorderFade, otherStarDim, starLodAlpha } from './sceneMath'
 import { drawBodies } from './sceneBodies'
@@ -89,9 +91,10 @@ export class SceneRenderer {
   private readonly worldSeed: number
   resolveSystem: (sysId: number) => SystemSpec = (sysId) => systemOfStar(this.worldSeed, sysId)
   nameSystem: ((sysId: number, starId: number) => SystemSpec) | null = null
-  private readonly roster: SystemRoster = { slots: [], count: 0, labels: [] }
+  private readonly roster: SystemRoster = { slots: [], count: 0 }
   readonly systemVisibility: SystemVisibility = { systemVisible: false, habitableVisible: false, lavaVisible: false }
-  systemLabels: SystemLabel[] = []
+  /* The worlds to name and what their tags keep off, from the last draw. */
+  readonly tags: SceneTags = { names: [], discs: [] }
 
   constructor(width: number, height: number, seed: number) {
     this.fb = new Framebuffer(width, height)
@@ -154,7 +157,7 @@ export class SceneRenderer {
     collectSystems(this.roster, view, camera, alpha, this.resolveSystem, this.worldSeed, this.systemVisibility)
     for (let k = 0; k < this.roster.count; k++) {
       const sys = this.roster.slots[k]
-      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, alpha * close * focusDimFor(sys.id, state.focusStarId), sys.pair, sys.forming ?? null)
+      drawSystemBack(fb, sys.sx, sys.sy, camera.zoom, sys.spec, sys.light, state.systemTime ?? 0, sys.sysId, alpha * close * focusDimFor(sys.id, state.focusStarId), sys.pair, sys.forming ?? null, sys.full)
     }
     this.dust.draw(fb, view, camera, undefined, clouds)
     this.rockyDust.draw(fb, view, camera, undefined, clouds)
@@ -174,14 +177,19 @@ export class SceneRenderer {
     this.effects.drawUnder(fb, camera, state.realTime, { clouds, view, galaxies: state.galaxies ?? [], anchorOf: this.anchorOf, stars: starAlpha, linger: LINGER_AT[this.cloudLevel] })
     this.swarms.begin(civ, alpha)
     this.swarms.drawSystems(fb, view, this.roster, camera, state, alpha)
-    this.systemLabels = drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility)
+    this.tags.names.length = 0
+    this.tags.discs.length = 0
+    drawSystemFronts(fb, this.roster, camera, state, alpha, close, this.nameSystem, this.systemVisibility, this.tags)
+    if (this.tags.discs.length > 0) {
+      addStarDiscs(this.tags, this.roster, camera, state.systemTime ?? 0, this.swarms.drawn)
+    }
     drawHomeRings(fb, this.roster, camera, state, alpha)
     this.craftDots = civ === undefined ? 0 : drawSystemTraffic(fb, this.roster, camera, state, civ.craftAlpha * close)
     if (state.close !== undefined) {
       if (state.galaxies !== undefined) {
         drawGalaxyHint(fb, state.galaxies, camera, 1 - close, clouds)
       }
-      drawCloseScene(fb, state.close, close * fadeIn(camera.zoom), clouds, this.swarms.closeLook(state.close.starId))
+      drawCloseScene(fb, state.close, close, clouds, this.swarms.closeLook(state.close.starId))
     }
     this.holes.begin()
     this.yields.begin(this.forms.shares, state, camera)

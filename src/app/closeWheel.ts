@@ -1,5 +1,5 @@
 import type { Camera, Point2 } from '../render/camera'
-import { Z0, bodyRadiusPx, dropsLock, wheelHandoff, wheelSubject, type CloseBody } from '../render/closeup'
+import { Z0, dropsLock, wheelHandoff, wheelSubject, type CloseBody } from '../render/closeup'
 import { type Point } from '../render/planets'
 import type { SelectionView } from '../ui/selection'
 import type { FlightLink } from './closeUp'
@@ -27,7 +27,7 @@ export interface CloseWheelDeps {
   lookup: WorldLookup
   selection: SelectionView
   selector: SelectionControl
-  targets: Pick<CloseTargets, 'maxOf' | 'targetOf'>
+  targets: Pick<CloseTargets, 'maxOf' | 'targetOf' | 'drawnPx'>
   self: Pick<SelfClose, 'subject'>
   flight: Pick<FlightLink, 'remember' | 'keepZoomPoint' | 'hold'>
   blocked: () => void
@@ -106,11 +106,11 @@ export class CloseWheel {
 
   /* The pointer is on the subject's own disc: a moon whose pick reach overlaps the planet does not take the wheel from it. */
   private pointerOn(b: CloseBody | null, ax: number, ay: number): boolean {
-    const target = b === null ? null : this.d.targets.targetOf(b)
-    if (b === null || target === null || !this.screenOf(b, this.shift)) {
+    const px = b === null ? null : this.d.targets.drawnPx(b)
+    if (b === null || px === null || !this.screenOf(b, this.shift)) {
       return false
     }
-    return Math.hypot(this.shift.x - ax, this.shift.y - ay) <= Math.max(1, bodyRadiusPx(target.basePx, this.d.camera.zoom))
+    return Math.hypot(this.shift.x - ax, this.shift.y - ay) <= Math.max(1, px)
   }
 
   private onScreen(b: CloseBody): boolean {

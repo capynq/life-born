@@ -2,7 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import { ART_SCALE } from '../src/config'
 import { Kind } from '../src/sim/bodies'
 import { Camera } from '../src/render/camera'
-import { MOON_DOT_PX, MOON_HILL_FRACTION, MOON_MIN_ORBIT_PX, moonAnchorInto, moonBoundPx, moonOrbitPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point, zoomToRevealMoons } from '../src/render/planets'
+import { MOON_DOT_PX, MOON_HILL_FRACTION, MOON_MIN_ORBIT_PX, moonAnchorInto, moonBoundPx, moonOrbitPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../src/render/planets'
+import { moonPathsPx } from '../src/render/moonLayout'
+import { drawnPlanetPx } from '../src/render/planetSize'
+import { zoomToRevealMoons } from '../src/render/moonReveal'
 import { pickTarget, planetHitReachPx, type PickView } from '../src/render/pick'
 import { countMoons, countPlanets, lostCause, orbitGapWorld, systemOfStar } from '../src/systems'
 import { moonCardLines } from '../src/ui/describe'
@@ -126,17 +129,22 @@ describe('moon orbit bound', () => {
     }
   })
 
-  test('zoomToRevealMoons is the zoom where the bound is exactly the minimum visible radius', () => {
+  test('zoomToRevealMoons is the first zoom where every moon has its least path and stands clear of its planet', () => {
     const id = systemWithMoons()
     const spec = systemOfStar(SEED, id)
     const k = spec.planets.findIndex((p) => p.moons.length > 0)
     const zoom = zoomToRevealMoons(spec, k)
-    expect(moonBoundPx(spec, k, zoom)).toBeCloseTo(MOON_MIN_ORBIT_PX, 9)
+    const p = spec.planets[k]
+    const all = (z: number): boolean => moonPathsPx(spec, p, z, []).every((orbit) => moonVisible(orbit, drawnPlanetPx(spec, p, z)))
+    expect(all(zoom)).toBe(true)
+    expect(all(zoom / 1.03)).toBe(false)
   })
 
-  test('a moon orbit below the minimum is not visible', () => {
-    expect(moonVisible(MOON_MIN_ORBIT_PX)).toBe(true)
-    expect(moonVisible(MOON_MIN_ORBIT_PX - 0.01)).toBe(false)
+  test('a moon orbit below the minimum, or on its planet\'s disc, is not visible', () => {
+    expect(moonVisible(MOON_MIN_ORBIT_PX, 1)).toBe(true)
+    expect(moonVisible(MOON_MIN_ORBIT_PX - 0.01, 1)).toBe(false)
+    expect(moonVisible(6, 6)).toBe(false)
+    expect(moonVisible(6.5, 6)).toBe(true)
   })
 })
 
@@ -166,8 +174,9 @@ describe('moon drawing and picking', () => {
         }
         const camera = cameraAt(ZOOM)
         const planetAt = planetAnchorInto({ x: 0, y: 0 }, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, p, TIME)
-        const orbit = moonOrbitPx(planetRadiusPx(p.radiusEarth), p.moons[0], moonBoundPx(spec, k, ZOOM))
-        if (!moonVisible(orbit)) {
+        const px = drawnPlanetPx(spec, p, ZOOM)
+        const orbit = moonPathsPx(spec, p, ZOOM, [])[0]
+        if (!moonVisible(orbit, px)) {
           continue
         }
         const at: Point = { x: 0, y: 0 }
@@ -191,12 +200,13 @@ describe('moon drawing and picking', () => {
       const spec = systemOfStar(SEED, id)
       for (let k = 0; k < spec.planets.length && found === null; k++) {
         const p = spec.planets[k]
-        if (p.moons.length === 0 || moonVisible(moonOrbitPx(planetRadiusPx(p.radiusEarth), p.moons[0], moonBoundPx(spec, k, zoom)))) {
+        const px = drawnPlanetPx(spec, p, zoom)
+        if (p.moons.length === 0 || moonVisible(moonOrbitPx(px, p.moons[0], moonBoundPx(spec, k, zoom)), px)) {
           continue
         }
         const camera = cameraAt(zoom)
         const planetAt = planetAnchorInto({ x: 0, y: 0 }, camera.worldToScreenX(0), camera.worldToScreenY(0), camera.zoom, p, TIME)
-        const wouldBe = moonOrbitPx(planetRadiusPx(p.radiusEarth), p.moons[0], Number.POSITIVE_INFINITY)
+        const wouldBe = moonOrbitPx(px, p.moons[0], Number.POSITIVE_INFINITY)
         found = { id, planetIndex: k, x: planetAt.x + wouldBe, y: planetAt.y }
       }
     }

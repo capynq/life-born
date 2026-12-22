@@ -36,7 +36,7 @@ function emptyRoster(): SystemRoster {
     mass: 0,
     pair: null,
   }))
-  return { slots, count: 0, labels: [] }
+  return { slots, count: 0 }
 }
 
 function starWithSystem(): { frame: FrameData; id: number } {

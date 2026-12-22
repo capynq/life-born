@@ -4,18 +4,13 @@ import { type CloseFrame } from './closeup'
 import { type SystemSpec } from '../systems'
 import { type PairDisplay } from '../systems/pairDisplay'
 import { type CivLook } from '../surface/civLook'
-import { CloseBodyRig } from './closeRigs'
+import { CloseBodyRig } from './closeBodyRig'
 import type { Light } from './closeFrame'
 import type { SelfScene } from './closeSelfTypes'
 import type { Tier } from './lod'
+import type { Look } from './planetGeometry'
 import type { CometLight, CometLook } from './cometBody'
 import type { ImpactMark } from './impactFlash'
-
-export interface CloseDisc {
-  cx: number
-  cy: number
-  r: number
-}
 
 export interface CloseActor {
   layer: number
@@ -25,10 +20,15 @@ export interface CloseActor {
   planetIndex: number
   moonIndex: number | null
   rig: CloseBodyRig | null
-  fallback: number
+  /* The class's two tones, until its own surface is made. */
+  fallback: Look
+  /* A moon's one pixel while it is too small for a globe. */
+  ink?: number
   light: Light
   time: number
   draw?: CloseDrawOptions
+  /* A world still in its class's two tones, as the map draws it there. */
+  flat?: boolean
   alpha?: number
   tier?: Tier
 }
@@ -37,6 +37,7 @@ export interface CloseRing {
   cx: number
   cy: number
   r: number
+  alpha?: number
 }
 
 export interface CloseSun {

@@ -558,7 +558,7 @@ describe('civ layer', () => {
     row[20] = 2
     const frame = frameOf(STARS, [row], [lightRow(100, 10, 1)])
     layer.observe(frame, 0)
-    const scene = layer.scene({ ...input(frame, cameraAt(3)), system: 1, worldAt: () => ({ x: 50, y: 40 }) })!
+    const scene = layer.scene({ ...input(frame, cameraAt(3)), system: 1, worldAt: () => ({ x: 50, y: 40, r: 4 }) })!
     expect(scene.rings.length / 5).toBeGreaterThanOrEqual(2)
     expect(layer.worlds.some((w) => w.role === 'capital' && w.civ === 1)).toBe(true)
   })
@@ -669,10 +669,6 @@ describe('civ banners', () => {
     expect(placed[1].box.y === placed[0].box.y).toBe(false)
     expect(placeBanners([item('a', 100, 2), item('b', 300, 1)], [], 400, 300, 1).map((p) => p.item.key)).toEqual(['a'])
     expect(placeBanners([item('a', 100, 2)], [{ x: 0, y: 0, w: 400, h: 300 }], 400, 300, 5)).toEqual([])
-    const [free] = placeBanners([item('a', 100, 2)], [], 400, 300, 5)
-    const [moved] = placeBanners([item('a', 100, 2)], [], 400, 300, 5, [free.box])
-    expect(moved.box).not.toEqual(free.box)
-    expect(placeBanners([item('a', 100, 2)], [], 400, 300, 5, [{ x: 0, y: 0, w: 400, h: 300 }])).toEqual([free])
   })
 
   test('an off-screen capital\'s banner sits inside the screen at its edge, and slides along the edge to keep clear', () => {

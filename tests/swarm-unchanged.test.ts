@@ -52,7 +52,7 @@ function systemScene(civ: boolean, at: number): number {
 
 describe('no swarm, no ring: drawn as before', () => {
   test('the system view (a single, a giant and a pair host)', () => {
-    expect([systemScene(false, 3), systemScene(true, 3), systemScene(true, 7.5)]).toEqual([3572093476, 3572093476, 3453942626])
+    expect([systemScene(false, 3), systemScene(true, 3), systemScene(true, 7.5)]).toEqual([2367821054, 2367821054, 3083049388])
   })
 
   test('the star close-up disc', () => {

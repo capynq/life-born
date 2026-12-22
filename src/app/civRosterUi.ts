@@ -6,6 +6,7 @@ import { STAGE } from '../systems/civ/config'
 import { ENDED_HEX, hueHex } from '../render/civInk'
 import { CivBanners, placeBanners, type BannerItem, type Box } from '../ui/civBanners'
 import { iconUrl, type CivIcon } from '../ui/civIcons'
+import { trimmedIcon } from '../ui/trimmedIcon'
 import { CivRail, type RailRowView, type RailWorldView } from '../ui/civRail'
 import { eraIconUrl, eraName } from '../ui/worldIcons'
 import { ShareBar, type ShareView } from '../ui/shareBar'
@@ -16,13 +17,17 @@ import type { FocusTarget } from '../ui/feedTypes'
 import type { KeyValueStorage } from '../ui/onboarding'
 import type { FrameData } from '../worker/protocol'
 import type { CivLayer, CivAnchor, WorldLabel } from './civLayer'
+import { SystemTags, type TagSizes } from './systemTags'
+import type { SceneTags } from '../render/systemTag'
+import type { NameTag } from '../ui/systemLabels'
+import { TagRuler } from '../ui/tagRuler'
 import { CivShields } from './civShields'
 import { CivRoster, STAGE_LOOK, STATUS_LOOK, type RosterRow } from './civRoster'
 import { galaxyShares, shareViewOf } from './civShare'
 import { RailWorlds } from './railWorlds'
 import { ruinShown } from '../systems/world/ruins'
 import type { WorldRow } from './worldWatch'
-import { RULES } from './zoomLadder'
+import { RULES, type Bands } from './zoomLadder'
 import { rungInputOf, rungOf } from './civRung'
 import { galaxyRowsOf } from '../features/galaxyRecords/frame'
 
@@ -47,6 +52,8 @@ const BOX_EVERY_MS = 500
 const MAX_FAR = 12
 const MAX_NEAR = 16
 const SMALL_UNDER = 3
+/* A capital's banner takes its place before a home world's, and that before a colony's. */
+const WORLD_SIZE: Record<WorldLabel['role'], number> = { capital: 3, home: 2, colony: 1 }
 /* The map's share strip under a galaxy's label: its size in CSS pixels, and how long it stays after the pointer leaves the label. */
 const STRIP_W = 132
 const STRIP_H = 14
@@ -77,6 +84,9 @@ export class CivPresence {
   private railAt = 0
   private boxAt = 0
   private uiBoxes: Box[] = []
+  private readonly tags = new SystemTags()
+  private readonly ruler: TagRuler
+  private readonly sizes: TagSizes = { name: (text) => this.ruler.nameSize(text), banner: (item) => this.ruler.bannerSize(item) }
   private lastNews = ''
   private readonly places = new Map<number, Place>()
   private placesRev = -1
@@ -89,6 +99,7 @@ export class CivPresence {
     this.roster = new CivRoster(d.seed)
     this.shields = new CivShields({ seed: d.seed, book: d.layer.book, hues: d.layer.hues, nodOf: (civ) => d.layer.nods?.nodOf(civ) ?? null })
     this.banners = new CivBanners(d.ui, (civ) => this.pick(civ))
+    this.ruler = new TagRuler(d.ui, this.banners)
     this.rail = new CivRail(d.ui, { pick: (civ) => this.pick(civ), watch: (civ) => d.watch?.(civ), toggleView: () => this.toggleView(), collapsed: (open) => d.storage.set(CIV_RAIL_KEY, open ? 'open' : 'closed') }, d.storage.get(CIV_RAIL_KEY) !== 'closed')
     this.mapShare = new ShareBar('share-map', null, (civ) => this.pick(civ))
     this.mapShare.root.addEventListener('pointerenter', () => { this.stripHover = true })
@@ -269,8 +280,8 @@ export class CivPresence {
     return ice ? 'ice' : (STAGE_LOOK[stage]?.icon ?? 'rising')
   }
 
-  /* Every tick in DrawPhase.labels: the banners (each tick, they follow the map) and the rail (every RAIL_EVERY_MS). */
-  labels(frame: FrameData | null, at: number, system: number, far: number, galaxyBoxes: readonly Box[], width: number, height: number, surface = 0): void {
+  /* Every tick in DrawPhase.labels: the banners (each tick, they follow the map) and the rail (every RAIL_EVERY_MS). Inside a system the banners and the planets' names are placed together; the names' places are the answer. */
+  labels(frame: FrameData | null, at: number, bands: Bands, galaxyBoxes: readonly Box[], width: number, height: number, scene: SceneTags): NameTag[] {
     const begin = performance.now()
     this.frame = frame
     const book = this.d.layer.book
@@ -281,22 +292,16 @@ export class CivPresence {
     if (at >= this.boxAt) {
       this.boxAt = at + BOX_EVERY_MS / 1000
       this.uiBoxes = this.panelBoxes()
+      this.ruler.refresh()
     }
-    const bands = { far, system, surface }
     const farView = RULES.farView.shown(bands)
-    const worldLabels = RULES.worldLabels.shown(bands)
-    const items = worldLabels ? this.worldItems(this.d.layer.worlds) : this.bannerItems(this.d.layer.anchors, at, farView)
+    const shown = book.civs.size + book.epitaphs.size > 0 && RULES.civLabels.shown(bands)
     const avoid = this.uiBoxes.length === 0 ? galaxyBoxes : [...galaxyBoxes, ...this.uiBoxes]
-    this.banners.render(book.civs.size + book.epitaphs.size === 0 || !RULES.civLabels.shown(bands) ? [] : placeBanners(items, avoid, width, height, farView ? MAX_FAR : MAX_NEAR, worldLabels ? this.plateBoxes() : []))
+    const inSystem = RULES.worldLabels.shown(bands)
+    const placed = this.tags.place(scene, inSystem && shown ? this.d.layer.worlds : [], (w) => this.worldItem(w), this.sizes, avoid, width, height)
+    this.banners.render(inSystem || !shown ? placed.banners : placeBanners(this.bannerItems(this.d.layer.anchors, at, farView), avoid, width, height, farView ? MAX_FAR : MAX_NEAR))
     this.d.layer.noteDom(performance.now() - begin)
-  }
-
-  /* The square inside each swarm's plates: a world's label takes a spot off them when it has one. */
-  private plateBoxes(): Box[] {
-    return this.d.layer.plateDiscs.map(({ x, y, r }) => {
-      const half = r * Math.SQRT1_2 * ART_SCALE
-      return { x: x * ART_SCALE - half, y: y * ART_SCALE - half, w: 2 * half, h: 2 * half }
-    })
+    return placed.names
   }
 
   /* The open panels, the toolbar and the crumbs: banners keep clear of them. */
@@ -338,12 +343,10 @@ export class CivPresence {
     return out
   }
 
-  private worldItems(worlds: readonly WorldLabel[]): BannerItem[] {
-    return worlds.map((w) => {
-      const hue = this.hueOf(w.civ, false)
-      const role = w.role === 'capital' ? 'capital' : w.role === 'home' ? 'home world' : 'colony'
-      return { key: `w${w.civ}:${w.role}:${Math.round(w.x)}`, civ: w.civ, edge: Number.NaN, x: w.x * ART_SCALE, y: w.y * ART_SCALE, name: `${civName(this.d.seed, w.civ)} ${role}`, hue, emblem: this.emblemOf(w.civ, false), icon: w.role === 'capital' ? iconUrl('crown') : '', count: '', warn: false, ended: false, size: w.role === 'capital' ? 3 : w.role === 'home' ? 2 : 1, small: w.role === 'colony' }
-    })
+  private worldItem(w: WorldLabel): BannerItem {
+    const role = w.role === 'capital' ? 'capital' : w.role === 'home' ? 'home world' : 'colony'
+    const crown = trimmedIcon('crown')
+    return { key: w.key, civ: w.civ, edge: Number.NaN, x: w.x * ART_SCALE, y: w.y * ART_SCALE, name: `${civName(this.d.seed, w.civ)} ${role}`, hue: this.hueOf(w.civ, false), emblem: this.emblemOf(w.civ, false), icon: w.role === 'capital' ? crown.url : '', iconRows: crown.rows, count: '', warn: false, ended: false, size: WORLD_SIZE[w.role], small: w.role === 'colony' }
   }
 
   /* Each galaxy record's star count by key, from the latest frame, for the rung's towards III. */

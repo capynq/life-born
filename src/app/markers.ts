@@ -1,8 +1,9 @@
-import { bodyRadiusPx } from '../render/closeup'
 import type { Camera } from '../render/camera'
 import type { CloseScene } from '../render/closeScene'
 import { pickWithClose, type PickHit, type PickView } from '../render/pick'
-import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
+import { moonPathsPx } from '../render/moonLayout'
+import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
+import { drawnPlanetPx } from '../render/planetSize'
 import { clampedRadiusPx, type BodyMarker } from '../render/scene'
 import type { BodyView } from '../render/view'
 import type { PlanetSpec } from '../systems'
@@ -33,8 +34,6 @@ export class Markers {
   constructor(deps: MarkersDeps) {
     this.d = deps
   }
-
-  private readonly drawnPlanetPx = (planet: PlanetSpec): number => bodyRadiusPx(planetRadiusPx(planet.radiusEarth), this.d.camera.zoom)
 
   readonly hitAt = (view: BodyView, frame: FrameData, ax: number, ay: number, at: number, time: number, touch = false): PickHit | null =>
     pickWithClose(
@@ -84,10 +83,10 @@ export class Markers {
     const sx = camera.worldToScreenX(view.x[starIndex])
     const sy = camera.worldToScreenY(view.y[starIndex])
     planetAnchorInto(planetAnchor, sx, sy, camera.zoom, planet, t)
-    const radiusPx = this.drawnPlanetPx(planet)
+    const radiusPx = drawnPlanetPx(host, planet, camera.zoom)
     const moon = moonIndex === null ? undefined : planet.moons[moonIndex]
     if (moon !== undefined && moonIndex !== null) {
-      const orbit = moonOrbitsBlendPx(radiusPx, planet, moonBoundPx(host, planetIndex, camera.zoom), camera.zoom, this.moonOrbits)[moonIndex]
+      const orbit = moonPathsPx(host, planet, camera.zoom, this.moonOrbits)[moonIndex]
       moonAnchorInto(planetAnchor, planetAnchor.x, planetAnchor.y, orbit, moon, t)
       const moonPx = Math.max(MOON_DOT_PX, moonDrawPx(planetRadiusPx(planet.radiusEarth), moon, planet.radiusEarth, camera.zoom))
       return {

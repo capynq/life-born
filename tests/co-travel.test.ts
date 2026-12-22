@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { Camera, FollowCentre, ViewGlide, type ViewPose } from '../src/render/camera'
 import { Z0 } from '../src/render/closeup'
-import { moonOrbitsBlendPx, moonBoundPx, planetRadiusPx } from '../src/render/planets'
-import { bodyRadiusPx } from '../src/render/closeup'
+import { moonPathsPx } from '../src/render/moonLayout'
 import { moonWorldOrbit } from '../src/render/closeScene'
 import { systemOfStar } from '../src/systems'
 
@@ -112,9 +111,7 @@ describe('moon offset across the Z0 band', () => {
   function moonOffsetAt(zoom: number, seed: number, id: number, k: number, m: number): number {
     const spec = systemOfStar(seed, id)
     const planet = spec.planets[k]
-    const px = bodyRadiusPx(planetRadiusPx(planet.radiusEarth), zoom)
-    const orbit = moonOrbitsBlendPx(px, planet, moonBoundPx(spec, k, zoom), zoom, [])[m]
-    return orbit / zoom
+    return moonPathsPx(spec, planet, zoom, [])[m] / zoom
   }
 
   test('the moon focus offset matches the drawn layout at and above Z0', () => {

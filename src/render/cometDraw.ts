@@ -3,11 +3,15 @@ import { AU_PER_X } from '../systems/constants'
 import { R_IN } from '../systems/display'
 import { DRAW_SCALE } from '../systems/drawn'
 import type { Offset } from '../systems/types'
-import { drawCometHead } from './cometHead'
+import { cometActivity, drawCometHead, dustSide, headTailPx } from './cometHead'
+import { drawCometTails } from './cometTails'
+import { GIANT_TIER } from './comet.constants'
 import type { Framebuffer } from './framebuffer'
 import type { ImpactItem } from './impactTypes'
 import { C } from './palette'
 import { put } from './planetPrimitives'
+import { drawnPlanetPx } from './planetSize'
+import type { SystemSpec } from '../systems'
 
 const SAMPLES = 48
 const DOT_STEP_PX = 3
@@ -15,7 +19,9 @@ const HEAD_GAP_PX = 3
 const END_GAP_PX = 4
 const PATH_SOLID = 0.5
 const MARK_PX = 3
-const GIANT_TIER = 4
+/* The corners stand MARK_CLEAR_PX outside a larger world's disc, whose edge lies MARK_CORNER of its radius across and down at a corner. */
+const MARK_CORNER = Math.SQRT1_2
+const MARK_CLEAR_PX = 1.5
 const SHIELD_DIM = 0.5
 const SHIELD_BEND_PX = 12
 const SHIELD_MISS = 0.75
@@ -97,23 +103,24 @@ function drawPath(fb: Framebuffer, item: ImpactItem, cx: number, cy: number, ppw
   }
 }
 
-/* The mark on the world a comet will strike: four corner dots round it in the path's colour, so the end of the line is unmistakable without a word. A shielded comet marks nothing: it will not land. */
-function drawTargetMark(fb: Framebuffer, x: number, y: number, item: ImpactItem): void {
+/* The mark on the world a comet will strike, drawn at radius `worldPx`: four corner dots round it in the path's colour, so the end of the line is unmistakable without a word. A shielded comet marks nothing: it will not land. */
+function drawTargetMark(fb: Framebuffer, x: number, y: number, item: ImpactItem, worldPx: number): void {
+  const reach = Math.max(MARK_PX, Math.round(worldPx * MARK_CORNER + MARK_CLEAR_PX))
   const index = item.tier >= GIANT_TIER ? C.sand : C.ice
   const mx = Math.round(x)
   const my = Math.round(y)
-  fb.set(mx - MARK_PX, my - MARK_PX, index)
-  fb.set(mx + MARK_PX, my - MARK_PX, index)
-  fb.set(mx - MARK_PX, my + MARK_PX, index)
-  fb.set(mx + MARK_PX, my + MARK_PX, index)
+  fb.set(mx - reach, my - reach, index)
+  fb.set(mx + reach, my - reach, index)
+  fb.set(mx - reach, my + reach, index)
+  fb.set(mx + reach, my + reach, index)
 }
 
-function drawFalling(fb: Framebuffer, cx: number, cy: number, ppw: number, item: ImpactItem, alpha: number): void {
+function drawFalling(fb: Framebuffer, cx: number, cy: number, ppw: number, item: ImpactItem, worldPx: number, alpha: number): void {
   pathInto(item.aim, item.years, item.reach, cx, cy, ppw)
   const side = (item.shape & 1) === 0 ? 1 : -1
   drawPath(fb, item, cx, cy, ppw, alpha, side)
   if (!item.shielded && alpha >= PATH_SOLID) {
-    drawTargetMark(fb, xs[SAMPLES - 1], ys[SAMPLES - 1], item)
+    drawTargetMark(fb, xs[SAMPLES - 1], ys[SAMPLES - 1], item, worldPx)
   }
   let hx = cx + item.dx * ppw
   let hy = cy + item.dy * ppw
@@ -122,7 +129,10 @@ function drawFalling(fb: Framebuffer, cx: number, cy: number, ppw: number, item:
     hx += -item.inY * side * bendOf(left)
     hy += item.inX * side * bendOf(left)
   }
-  drawCometHead(fb, hx, hy, item.tier, item.rAU, item.tx, item.ty, alpha)
+  if (alpha >= PATH_SOLID) {
+    drawCometTails(fb, Math.round(hx), Math.round(hy), { tx: item.tx, ty: item.ty, length: headTailPx(item.rAU, item.tier) * alpha, act: cometActivity(item.rAU), side: dustSide(item.shape), root: 0, gas: 0 })
+  }
+  drawCometHead(fb, hx, hy, item.tier, item.rAU, alpha)
 }
 
 /* The landing seen from the system view: a white-hot 3 px cross on the world's face toward the comet's side, cooling to orange and fading over the afterglow. */
@@ -141,8 +151,8 @@ function drawFlash(fb: Framebuffer, x: number, y: number, item: ImpactItem, alph
   fb.emit(hx, hy, g > FLASH_HOT ? C.starPale : C.ember, FLASH_GLOW * g * alpha * (item.tier >= 4 ? 1.5 : 1))
 }
 
-/* The impactors of one watched system in the system view (LB-129 P1), in the same framebuffer pass as the system's planets: (cx, cy) is the star's screen place, `ppw` the pixels per world unit and `alpha` the system's own alpha, so a head ends on its planet at the hit. Each falling impactor inside the system's reach is the head of cometHead.ts (a bright core, a tail away from the star that grows near it) on an evenly dotted path in its own colour to its world, which carries four corner dots as the target mark, fading in at the reach's edge. A shielded one is dimmer and bends past its world. A landed one is a small flash on its world for the afterglow. `skipKey` is the row key of the impactor whose close-up is drawn instead (-1 for none). */
-export function drawComets(fb: Framebuffer, cx: number, cy: number, ppw: number, items: readonly ImpactItem[], alpha: number, skipKey = -1): void {
+/* The impactors of one watched system in the system view (LB-129 P1), in the same framebuffer pass as the system's planets: (cx, cy) is the star's screen place, `ppw` the pixels per world unit and `alpha` the system's own alpha, so a head ends on its planet at the hit. Each falling impactor inside the system's reach is the head of cometHead.ts with its two tails (cometTails.ts) away from the star, growing near it, on an evenly dotted path in its own colour to its world, which carries four corner dots as the target mark, fading in at the reach's edge. A shielded one is dimmer and bends past its world. A landed one is a small flash on its world for the afterglow. `skipKey` is the row key of the impactor whose close-up is drawn instead (-1 for none); `whole` is the system the worlds are sized in. */
+export function drawComets(fb: Framebuffer, cx: number, cy: number, ppw: number, items: readonly ImpactItem[], alpha: number, skipKey = -1, whole: SystemSpec | null = null): void {
   if (alpha <= 0) {
     return
   }
@@ -150,7 +160,8 @@ export function drawComets(fb: Framebuffer, cx: number, cy: number, ppw: number,
     if (item.landed) {
       drawFlash(fb, cx + item.endDx * ppw, cy + item.endDy * ppw, item, alpha)
     } else if (item.key !== skipKey && item.shown > 0) {
-      drawFalling(fb, cx, cy, ppw, item, alpha * item.shown * (item.shielded ? SHIELD_DIM : 1))
+      const world = whole?.planets[item.slot]
+      drawFalling(fb, cx, cy, ppw, item, whole === null || world === undefined ? 0 : drawnPlanetPx(whole, world, ppw), alpha * item.shown * (item.shielded ? SHIELD_DIM : 1))
     }
   }
 }

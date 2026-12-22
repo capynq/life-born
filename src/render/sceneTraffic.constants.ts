@@ -27,15 +27,20 @@ export const MOON_BEND = 0.3
 /* Builders aim at the shell within this many radians either side of their world's direction, and between BUILDER_DEPTH and 1 of its radius; they fly in a convoy, BUILDER_GAP_PX apart, as many as fit in CONVOY_SHARE of the lane (the rest wait at their world while the lane is short on screen), so the convoy keeps a gap behind it. */
 export const BUILDER_SPREAD = 0.8
 export const BUILDER_DEPTH = 0.88
-export const BUILDER_GAP_PX = 8
+export const BUILDER_GAP_PX = 13
 export const CONVOY_SHARE = 0.5
 
-/* A craft is a warm white open chevron on its heading with a tail fading through sand to dark: CRAFT_INKS[0] the head, [1] the two wings beside the unlit pixel behind it, then one tail pixel per ink after those. Warm, because the people's hues are kept out of the stars' warm band (civInk.ts), so a craft never melts into its people's collectors, arcs or routes; the open chevron tells it from a warm star's dot, a small world's mark and a comet's crossed core (a big comet is white-blue, a giant one warm), and its tail runs along its path, not away from the star. A launch's vessel a 2 x 2 head and LEG_TAIL_PX of trail. Where a craft leaves or reaches a body, the body's edge blinks for the last and first BLINK_PX of the trip. Nothing is drawn under CRAFT_MIN_ALPHA of the system view, and a shuttle not while its ring is under SHUTTLE_MIN_PX. */
-export const CRAFT_INKS: readonly number[] = [MAP_INK.hatch, C.starPale, C.sand, C.desert, C.ochre, C.darkRock]
+/* A craft is a warm white swept dart on its heading, HULL_PX long and up to five px across, notched at the back by HULL_NOTCH_PX: CRAFT_INKS[0] its nose, [1] its wings; then one tail pixel per CRAFT_TAIL_INKS from TAIL_FROM_PX behind the nose, fading through sand to dark. Warm, because the people's hues are kept out of the stars' warm band (civInk.ts), so a craft never melts into its people's collectors, arcs or routes; the open dart tells it from a warm star's dot, a small world's mark and a comet's round head, and its tail runs along its path, not away from the star. It never paints within CRAFT_CLEAR_PX of a world. A launch's vessel is a 3 x 3 hull with LEG_TAIL_PX of trail. Where a craft leaves or reaches a body, the clear edge round the body blinks for the last and first BLINK_PX of the trip. Nothing is drawn under CRAFT_MIN_ALPHA of the system view, and a shuttle not while its ring is under SHUTTLE_MIN_PX. */
+export const HULL_PX = 3
+export const HULL_NOTCH_PX = 1.2
+export const CRAFT_INKS: readonly number[] = [MAP_INK.hatch, C.starPale]
+export const TAIL_FROM_PX = 2
+export const CRAFT_TAIL_INKS: readonly number[] = [C.sand, C.sand, C.desert, C.desert, C.ochre, C.ochre, C.darkRock]
 export const BLINK_PX = 2
-export const LEG_TAIL_PX = 7
+export const LEG_TAIL_PX = 11
 export const CRAFT_MIN_ALPHA = 0.35
-export const SHUTTLE_MIN_PX = 5
+export const SHUTTLE_MIN_PX = 7
+export const CRAFT_CLEAR_PX = 1
 /* A launch's leg runs from its world to LEG_REACH x the system's outermost drawn orbit, at least LEG_MIN_PX. */
 export const LEG_REACH = 1.3
 export const LEG_MIN_PX = 40
@@ -45,7 +50,7 @@ export const PROMOTE_S = 1.5
 export const DEMOTE_S = 1.2
 export const FLASH_S = 0.9
 export const FLASH_INKS: readonly number[] = [C.sand, C.ochre, C.darkRock]
-export const TRIP_HOVER_PX = 3
+export const TRIP_HOVER_PX = 4
 /* A hovered trip's craft flies on under a still pointer: its words stay for TRIP_HOLD_S wall seconds while the pointer moves less than TRIP_HOLD_PX framebuffer pixels and the craft is still drawn. */
 export const TRIP_HOLD_S = 2.5
 export const TRIP_HOLD_PX = 2

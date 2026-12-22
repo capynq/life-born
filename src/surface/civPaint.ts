@@ -183,16 +183,18 @@ function kindOf(surface: Surface): string {
   return surface.kind ?? surface.cls
 }
 
+/* Whether a civilisation shows on this world: not on one it cannot live on, nor under the ice once it has ended. */
+export function paintsCiv(surface: Surface, civ: CivLook | undefined): boolean {
+  const kind = kindOf(surface)
+  return civ !== undefined && (kind === 'icy-ocean' ? civ.stage !== STAGE.ended : SURFACE_KINDS.has(kind))
+}
+
 /* The climate with the civilisation on it, over the life paint: the marks depend on the world's seed and the civ's look, and the result is cached per climate and look, so a frame costs nothing. A look with no civ, or a world a civilisation cannot live on, returns the climate as it is. */
 export function civClimate(base: Climate, surface: Surface, civ: CivLook | undefined): Climate {
-  if (civ === undefined) {
+  if (civ === undefined || !paintsCiv(surface, civ)) {
     return base
   }
-  const kind = kindOf(surface)
-  const ice = kind === 'icy-ocean'
-  if (ice ? civ.stage === STAGE.ended : !SURFACE_KINDS.has(kind)) {
-    return base
-  }
+  const ice = kindOf(surface) === 'icy-ocean'
   const key = civKeyOf({ ...civ, ice })
   let mine = painted.get(base)
   if (mine === undefined) {

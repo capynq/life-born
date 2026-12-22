@@ -5,7 +5,9 @@ import type { SingularityLook } from './bangFx'
 import type { CloseScene } from './closeScene'
 import type { FirstLightPose, OpeningLook } from './opening'
 import type { HabitabilityCache } from './planetOverlay'
-import type { FormingRings, LabelCandidate } from './planets'
+import type { FormingRings } from './planets'
+import type { Light } from './closeFrame'
+import type { CloseBodyRig } from './closeBodyRig'
 import type { StreakLook } from './finaleLook'
 import type { GhzRing } from './ghzRing'
 import type { CivScene } from './territory'
@@ -48,6 +50,8 @@ export interface SceneState {
   civ?: CivScene
   /* The watched host's impactors (LB-129): drawn with that system's planets. */
   impacts?: ImpactDrawSet
+  /* The drawn systems' worlds with their own surfaces (app/systemWorlds.ts); without it they are drawn in their class's two tones. */
+  worldRig?: (starId: number, planetIndex: number, light: Light, time: number) => CloseBodyRig | null
 }
 
 export interface ActiveSystem {
@@ -73,5 +77,4 @@ export interface ActiveSystem {
 export interface SystemRoster {
   slots: ActiveSystem[]
   count: number
-  labels: LabelCandidate[]
 }

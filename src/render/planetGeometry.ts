@@ -40,6 +40,12 @@ const MOON_DISTINCT_GAP_DIAMS = 2.5
 
 export const MOON_MIN_ORBIT_PX = 3
 
+/* The least room between a planet's disc and a moon that is drawn. */
+const MOON_CLEAR_PX = 0.5
+
+/* The room a crowded planet's inner moon keeps from the disc. */
+const MOON_CROWD_CLEAR_PX = 1
+
 export const MOON_HILL_FRACTION = 0.35
 
 export const MOON_DOT_PX = 1
@@ -48,7 +54,6 @@ export const PLANET_MIN_PX = 1
 
 const PLANET_MAX_PX = 6
 
-export const PLANET_LIT_T = 0.65
 
 const PLANET_LOG_GAIN = 2.5
 
@@ -83,6 +88,12 @@ export function moonOrbitPx(planetPx: number, moon: MoonSpec, boundPx: number): 
   return Math.min(planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moon.xm / MOON_XM_REF), boundPx)
 }
 
+/* The nearest a crowded planet's inner moon comes to its centre: by the planet's own size, and clear of the disc it is drawn at (`planetPx`), which may be larger. The moons themselves are never drawn larger. */
+function moonClearPx(planetPx: number, planet: PlanetSpec, inner: MoonSpec): number {
+  const own = planetRadiusPx(planet.radiusEarth)
+  return Math.max(own * MOON_CLEAR_PLANET_MULT, planetPx + MOON_CROWD_CLEAR_PX) + moonBasePx(own, inner.radiusEarth, planet.radiusEarth)
+}
+
 export function moonOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx: number, out: number[]): number[] {
   const moons = planet.moons
   let freeMin = Infinity
@@ -101,11 +112,11 @@ export function moonOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx: numb
   if (moons.length === 0 || freeMax <= boundPx) {
     return out
   }
-  const clearPx = planetPx * MOON_CLEAR_PLANET_MULT + moonBasePx(planetPx, moons[inner].radiusEarth, planet.radiusEarth)
+  const clearPx = moonClearPx(planetPx, planet, moons[inner])
   const lo = Math.min(Math.max(clearPx, MOON_MIN_ORBIT_PX), boundPx)
   const span = freeMax - freeMin
   for (let i = 0; i < moons.length; i++) {
-    out[i] = span > 0 ? lo + ((boundPx - lo) * (out[i] - freeMin)) / span : lo
+    out[i] = span > 0 ? lo + ((boundPx - lo) * (out[i] - freeMin)) / span : boundPx
   }
   return out
 }
@@ -116,6 +127,7 @@ export function moonWorldOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx:
   if (moons.length === 0) {
     return out
   }
+  const own = planetRadiusPx(planet.radiusEarth)
   let inner = 0
   let freeMax = -Infinity
   let diamPx = 0
@@ -124,9 +136,9 @@ export function moonWorldOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx:
       inner = i
     }
     freeMax = Math.max(freeMax, planetPx * MOON_ORBIT_PX_PER_PLANET_PX * (moons[i].xm / MOON_XM_REF))
-    diamPx = Math.max(diamPx, 2 * moonBasePx(planetPx, moons[i].radiusEarth, planet.radiusEarth))
+    diamPx = Math.max(diamPx, 2 * moonBasePx(own, moons[i].radiusEarth, planet.radiusEarth))
   }
-  const clearPx = planetPx * MOON_CLEAR_PLANET_MULT + moonBasePx(planetPx, moons[inner].radiusEarth, planet.radiusEarth)
+  const clearPx = moonClearPx(planetPx, planet, moons[inner])
   if (!(freeMax > boundPx) || Math.max(clearPx, MOON_MIN_ORBIT_PX) < boundPx) {
     return out
   }
@@ -143,8 +155,9 @@ export function moonWorldOrbitsPx(planetPx: number, planet: PlanetSpec, boundPx:
   return out
 }
 
-export function moonVisible(orbitPx: number): boolean {
-  return orbitPx >= MOON_MIN_ORBIT_PX
+/* A moon shows once its path has room to be seen and stands clear of its planet's disc. */
+export function moonVisible(orbitPx: number, planetPx: number): boolean {
+  return orbitPx >= Math.max(MOON_MIN_ORBIT_PX, planetPx + MOON_CLEAR_PX)
 }
 
 export function moonLayoutBlend(zoom: number): number {
@@ -153,13 +166,14 @@ export function moonLayoutBlend(zoom: number): number {
   return c * c * (3 - 2 * c)
 }
 
-export function moonOrbitsBlendPx(planetPx: number, planet: PlanetSpec, boundPx: number, zoom: number, out: number[]): number[] {
+/* `closePx` is the planet's drawn size at Z0, which the layout past Z0 goes by. That layout is never the tighter one at Z0, so a path only takes it on as far as it leads outward, and no moon comes nearer on screen on the way in. One held at its bound can still be overtaken, until this layout leads it out, by a disc that grows faster than the bound does (planetSize.ts): a few lone moons. */
+export function moonOrbitsBlendPx(planetPx: number, closePx: number, planet: PlanetSpec, boundPx: number, zoom: number, out: number[]): number[] {
   const w = moonLayoutBlend(zoom)
   if (w <= 0 || planet.moons.length === 0) {
     return moonOrbitsPx(planetPx, planet, boundPx, out)
   }
   const scale = zoom / Z0
-  const world = moonWorldOrbitsPx(planetRadiusPx(planet.radiusEarth), planet, boundPx / scale, moonBlendWorldScratch)
+  const world = moonWorldOrbitsPx(closePx, planet, boundPx / scale, moonBlendWorldScratch)
   if (w >= 1) {
     out.length = planet.moons.length
     for (let i = 0; i < planet.moons.length; i++) {
@@ -170,13 +184,9 @@ export function moonOrbitsBlendPx(planetPx: number, planet: PlanetSpec, boundPx:
   const system = moonOrbitsPx(planetPx, planet, boundPx, moonBlendSystemScratch)
   out.length = planet.moons.length
   for (let i = 0; i < planet.moons.length; i++) {
-    out[i] = system[i] + (world[i] * scale - system[i]) * w
+    out[i] = system[i] + Math.max(0, world[i] * scale - system[i]) * w
   }
   return out
-}
-
-export function zoomToRevealMoons(spec: SystemSpec, planetIndex: number): number {
-  return MOON_MIN_ORBIT_PX / (MOON_HILL_FRACTION * orbitGapWorld(spec, planetIndex))
 }
 
 export function moonAnchorInto(out: Point, planetX: number, planetY: number, orbitPx: number, moon: MoonSpec, t: number): Point {
@@ -194,11 +204,3 @@ export function planetAnchorInto(out: Point, cx: number, cy: number, ppw: number
 }
 
 export const moonOrbitScratch: number[] = []
-
-export function outermostMoonPx(planetPx: number, p: PlanetSpec, boundPx: number, zoom: number): number {
-  let outer = 0
-  for (const o of moonOrbitsBlendPx(planetPx, p, boundPx, zoom, moonOrbitScratch)) {
-    outer = Math.max(outer, o)
-  }
-  return outer
-}

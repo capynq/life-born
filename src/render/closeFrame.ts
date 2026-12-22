@@ -1,11 +1,9 @@
-import { bodyRadiusPx, Z0 } from './closeup'
-import { bayer } from './dither'
-import { moonAnchorInto, moonBoundPx, moonWorldOrbitsPx, planetRadiusPx, type Point } from './planets'
+import { Z0 } from './closeup'
+import { closeMoonPathsPx, moonPathsPx } from './moonLayout'
+import { moonAnchorInto, type Point } from './planetGeometry'
 import { drawnOffsetInto, type MoonSpec, type Offset, type PlanetSpec, type SystemSpec } from '../systems'
 
 const TAU = 2 * Math.PI
-
-export const HANDOFF_DISC_MAX_PX = 6
 
 export const HANDOFF_GLOBE_MIN_PX = 10
 
@@ -16,25 +14,6 @@ export const MOON_SEED_STRIDE = 64
 export interface Light {
   x: number
   y: number
-}
-
-export type HandoffMode = 'disc' | 'mix' | 'globe'
-
-export function globeShare(radiusPx: number): number {
-  const t = (radiusPx - HANDOFF_DISC_MAX_PX) / (HANDOFF_GLOBE_MIN_PX - HANDOFF_DISC_MAX_PX)
-  return Math.min(1, Math.max(0, t))
-}
-
-export function handoffMode(radiusPx: number): HandoffMode {
-  const share = globeShare(radiusPx)
-  if (share <= 0) {
-    return 'disc'
-  }
-  return share >= 1 ? 'globe' : 'mix'
-}
-
-export function pixelUsesGlobe(share: number, x: number, y: number): boolean {
-  return share > bayer(x, y)
 }
 
 export function moonAngleAt(moon: MoonSpec, t: number): number {
@@ -65,13 +44,18 @@ export function lightTowardStarInto(out: Light, dx: number, dy: number): Light {
   return out
 }
 
-const worldOrbitScratch: number[] = []
+const orbitScratch: number[] = []
 
 export function moonWorldOrbit(spec: SystemSpec, planetIndex: number, moonIndex: number): number {
-  const planet = spec.planets[planetIndex]
-  const bound = moonBoundPx(spec, planetIndex, Z0)
-  const orbits = moonWorldOrbitsPx(bodyRadiusPx(planetRadiusPx(planet.radiusEarth), Z0), planet, bound, worldOrbitScratch)
-  return orbits[moonIndex] / Z0
+  return closeMoonPathsPx(spec, spec.planets[planetIndex], orbitScratch)[moonIndex] / Z0
+}
+
+/* A moon's path in world units as it is drawn at `zoom`: past Z0 it grows with the view, under it the map's layout draws it in. */
+export function moonDrawnOrbit(spec: SystemSpec, planetIndex: number, moonIndex: number, zoom: number): number {
+  if (zoom >= Z0) {
+    return moonWorldOrbit(spec, planetIndex, moonIndex)
+  }
+  return moonPathsPx(spec, spec.planets[planetIndex], zoom, orbitScratch)[moonIndex] / zoom
 }
 
 export function planetOffsetInto(out: Offset, spec: SystemSpec, planetIndex: number, t: number): Offset {
@@ -82,10 +66,10 @@ export function planetOffsetInto(out: Offset, spec: SystemSpec, planetIndex: num
 
 const anchorScratch: Point = { x: 0, y: 0 }
 
-export function moonOffsetInto(out: Offset, spec: SystemSpec, planetIndex: number, moonIndex: number, t: number): Offset {
+export function moonOffsetInto(out: Offset, spec: SystemSpec, planetIndex: number, moonIndex: number, t: number, zoom = Z0): Offset {
   planetOffsetInto(out, spec, planetIndex, t)
   const moon = spec.planets[planetIndex].moons[moonIndex]
-  moonAnchorInto(anchorScratch, 0, 0, moonWorldOrbit(spec, planetIndex, moonIndex), moon, t)
+  moonAnchorInto(anchorScratch, 0, 0, moonDrawnOrbit(spec, planetIndex, moonIndex, zoom), moon, t)
   out.dx += anchorScratch.x
   out.dy += anchorScratch.y
   return out

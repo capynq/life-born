@@ -9,7 +9,6 @@ import {
   doubleClickStep,
   dropsLock,
   endShare,
-  fadeIn,
   familyZoom,
   lockedMaxZoom,
   lostBodyExit,
@@ -52,17 +51,6 @@ describe('close lock zoom gate', () => {
       expect(ends[k]).toBeGreaterThan(ends[k - 1] + 5)
     }
     expect(ends[ends.length - 1] / ends[0]).toBeGreaterThan(3)
-  })
-
-  test('moons and rings fade in past Z0 on one ramp instead of dropping in', () => {
-    expect(fadeIn(Z0)).toBe(0)
-    expect(fadeIn(Z0 * 0.5)).toBe(0)
-    expect(fadeIn(Z0 * 2)).toBe(1)
-    let last = 0
-    for (let z = Z0; z <= Z0 * 2; z += 10) {
-      expect(fadeIn(z)).toBeGreaterThanOrEqual(last)
-      last = fadeIn(z)
-    }
   })
 
   test('the lock sets an explicit body follow on the selected body', () => {

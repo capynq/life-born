@@ -3,8 +3,10 @@ import { Bloom } from '../render/bloom'
 import { drawPairSuns } from '../render/pairs'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
-import { drawSystem, drawSystemBack, drawSystemFront, placeLabels as placeSystemLabels, type SystemLabel } from '../render/planets'
+import { drawSystem, drawSystemBack, drawSystemFront } from '../render/planets'
 import { Presenter } from '../render/present'
+import type { SceneTags } from '../render/systemTag'
+import { WorldNames } from './worldNames'
 import { generateSystem, lightOfLum, planetState, systemOfStar, systemReachWorld, type SystemSpec } from '../systems'
 import { orbitOf, regimeOf, PAIR_STAGE_CODE, type Regime } from '../systems/binary'
 import { pairCardLine } from '../ui/describe'
@@ -23,7 +25,6 @@ const CAPTION_TOP_ART = 8
 const CAPTION_PAD_ART = 2
 const CAPTION_FONT = "12px 'Pixelify Sans', ui-monospace, Menlo, monospace"
 const CAPTION_COLOR = '#8b9bb4'
-const LABEL_COLOR = '#c0cbdc'
 const KUIPER_OUTER_FACTOR = 2
 
 interface Pick {
@@ -73,7 +74,6 @@ interface Cell extends Pick {
   col: number
   row: number
   caption: HTMLElement
-  labels: HTMLElement[]
 }
 
 function outerX(spec: SystemSpec): number {
@@ -126,27 +126,11 @@ export function runSystemsLab(): void {
     caption.style.cssText = `position:absolute;white-space:pre;font:${CAPTION_FONT};color:${CAPTION_COLOR};`
     caption.textContent = captionText(pick)
     overlay.appendChild(caption)
-    return { ...pick, cx: 0, cy: 0, ppw: 1, col: 0, row: 0, caption, labels: [] }
+    return { ...pick, cx: 0, cy: 0, ppw: 1, col: 0, row: 0, caption }
   })
 
-  const placeLabels = (cell: Cell, labels: SystemLabel[]): void => {
-    labels.forEach((label, k) => {
-      if (cell.labels.length <= k) {
-        const el = document.createElement('div')
-        el.style.cssText = `position:absolute;white-space:nowrap;font:${CAPTION_FONT};color:${LABEL_COLOR};`
-        overlay.appendChild(el)
-        cell.labels.push(el)
-      }
-      const el = cell.labels[k]
-      el.textContent = label.text
-      el.style.display = ''
-      el.style.left = `${label.x * ART_SCALE}px`
-      el.style.top = `${label.y * ART_SCALE}px`
-    })
-    for (let k = labels.length; k < cell.labels.length; k++) {
-      cell.labels[k].style.display = 'none'
-    }
-  }
+  const names = new WorldNames(overlay)
+  const tags: SceneTags = { names: [], discs: [] }
 
   const layout = (): void => {
     const size = presenter.resize(window.innerWidth, window.innerHeight)
@@ -173,28 +157,30 @@ export function runSystemsLab(): void {
 
   const drawPairCell = (cell: Cell, pair: PairDisplay, t: number): void => {
     const light = lightOfLum(pair.lum)
-    drawSystemBack(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, 1, pair)
+    drawSystemBack(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, t, 0, 1, pair)
     drawPairSuns(fb, cell.cx, cell.cy, cell.ppw, pair, PAIR_RADIUS_PX, t, cell.starId ?? PAIR_ID_START, t, 1)
-    const candidates: { label: SystemLabel; radius: number }[] = []
     drawSystemFront(fb, cell.cx, cell.cy, cell.ppw, cell.spec, light, t, 1, {
       emissive: true,
-      labels: candidates,
+      names: tags.names,
+      discs: tags.discs,
       visibility: null,
       pair,
     })
-    placeLabels(cell, placeSystemLabels(candidates))
   }
 
   const frame = (now: number): void => {
     const t = (now / 1000) * CLOCK_SPEED
     fb.clear(C.void)
+    tags.names.length = 0
+    tags.discs.length = 0
     for (const cell of cells) {
       if (cell.pair !== undefined) {
         drawPairCell(cell, cell.pair, t)
         continue
       }
-      placeLabels(cell, drawSystem(fb, cell.cx, cell.cy, cell.ppw, cell.spec, cell.mass, t, { labels: true, emissive: true }))
+      drawSystem(fb, cell.cx, cell.cy, cell.ppw, cell.spec, cell.mass, t, { ...tags, emissive: true })
     }
+    names.update(tags)
     bloom.process(fb, 1)
     presenter.present(fb, bloom)
     requestAnimationFrame(frame)

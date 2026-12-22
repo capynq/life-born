@@ -1,6 +1,7 @@
 import { BIOME, BIOME_SHADE_BASE, CELL_NIGHT, CELL_RAMP_FLAT, LIFE_SHADE } from './biomes'
-import { cellHash, fieldsOf } from './lifePaint'
+import { cellHash, lifeFieldSlices } from './lifePaint'
 import { joinLooks } from './morphLooks'
+import { whole, type Slices } from './slices'
 import { TERRAIN } from './terrain'
 import type { Climate, Surface } from './types'
 
@@ -147,6 +148,11 @@ function keyOf(a: MorphSide, b: MorphSide, cell: number, catA: Cat, catB: Cat, b
 }
 
 export function planMorph(a: MorphSide, b: MorphSide): MorphPlan {
+  return whole(planSlices(a, b))
+}
+
+/* planMorph in slices. */
+export function* planSlices(a: MorphSide, b: MorphSide): Slices<MorphPlan> {
   const { cols, rows } = b.surface
   const n = cols * rows
   const cloudA = isCloudWorld(a.surface)
@@ -165,6 +171,7 @@ export function planMorph(a: MorphSide, b: MorphSide): MorphPlan {
     lavaA += plainA[cell] === TERRAIN.lava ? 1 : 0
     lavaB += plainB[cell] === TERRAIN.lava ? 1 : 0
   }
+  yield
   const aFirst = lavaA > lavaB
   const rampA = rampOf(a.climate)
   const rampB = rampOf(b.climate)
@@ -175,7 +182,9 @@ export function planMorph(a: MorphSide, b: MorphSide): MorphPlan {
   const joined = aFirst ? joinLooks(sideA, sideB) : joinLooks(sideB, sideA)
   const codesA = aFirst ? joined.codesFirst : joined.codesSecond
   const codesB = aFirst ? joined.codesSecond : joined.codesFirst
-  const fields = fieldsOf(b.surface)
+  yield
+  const fields = yield* lifeFieldSlices(b.surface)
+  yield
   const catsA = new Uint8Array(n)
   const catsB = new Uint8Array(n)
   const changedCells: number[] = []
@@ -189,11 +198,13 @@ export function planMorph(a: MorphSide, b: MorphSide): MorphPlan {
       changedCells.push(cell)
     }
   }
+  yield
   const craterCats = new Uint8Array(n)
   for (const cell of changedCells) {
     craterCats[cell] = catsA[cell] === Cat.Crater || catsB[cell] === Cat.Crater ? Cat.Crater : Cat.Land
   }
   const craters = craterRanks(craterCats, cols, rows, b.surface.seed)
+  yield
   const groups = new Map<number, { cell: number; key: number }[]>()
   for (const cell of changedCells) {
     const [group, key] = keyOf(a, b, cell, catsA[cell] as Cat, catsB[cell] as Cat, fields.bloom[cell], craters[cell])
@@ -204,12 +215,14 @@ export function planMorph(a: MorphSide, b: MorphSide): MorphPlan {
     }
     list.push({ cell, key: key + TIE * fields.jitter[cell] })
   }
+  yield
   const order = new Float32Array(n).fill(UNCHANGED)
   for (const list of groups.values()) {
     list.sort((x, y) => x.key - y.key)
     list.forEach((entry, rank) => {
       order[entry.cell] = (rank + 0.5) / list.length
     })
+    yield
   }
   return { order, changed: changedCells.length, codesA, codesB, plainA, plainB, ramp: joined.ramp, night: joined.night, veil: cloudA !== cloudB }
 }

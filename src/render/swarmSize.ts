@@ -3,12 +3,12 @@ import { Flag, Kind } from '../sim/bodies'
 import { drawnOrbitRadius, type SystemSpec } from '../systems'
 import { companionRadius, type PairDisplay } from '../systems/pairDisplay'
 import { WD_BASE_PX } from './closeRemnant'
-import { Z0, bodyRadiusPx, lodGrow } from './closeup'
+import { Z0, lodGrow } from './closeup'
 import { pairPoints } from './pairs'
-import { planetRadiusPx } from './planetGeometry'
 import { pairRoles } from './selfKind'
 import { GIANT_CORE_CAP_PX, GIANT_TONE, STAR_CORE_CAP_PX, starCorePx, starTone } from './stars'
 import { CAGE_PX, CORE_MAX_SHARE, CORE_SHARE, DOT_CORE_SHARE, DOT_MIN_PX, DOT_PER_CORE, FULL_CORE_PX, PAIR_GAP_PX, ROOM_GAP_PX } from './swarmSize.constants'
+import { drawnPlanetPx } from './planetSize'
 
 /* What a swarmed star's plates are sized from: the body's radius in world units, its own disc at the system view (`base`: a star's, a giant's or a white dwarf's), its worlds (null on the map, where they are not looked up) and its companion. */
 export interface SwarmedStar {
@@ -43,8 +43,11 @@ function mix(a: number, b: number, t: number): number {
 /* The radius clear of every world: inside the innermost path at its nearest to the star, less the world's own disc. */
 export function roomPx(spec: Pick<SystemSpec, 'planets'> | null, zoom: number): number {
   let room = Infinity
-  for (const p of spec?.planets ?? []) {
-    room = Math.min(room, drawnOrbitRadius(p.x * (1 - p.e)) * zoom - bodyRadiusPx(planetRadiusPx(p.radiusEarth), zoom) - ROOM_GAP_PX)
+  if (spec === null) {
+    return room
+  }
+  for (const p of spec.planets) {
+    room = Math.min(room, drawnOrbitRadius(p.x * (1 - p.e)) * zoom - drawnPlanetPx(spec, p, zoom) - ROOM_GAP_PX)
   }
   return room
 }

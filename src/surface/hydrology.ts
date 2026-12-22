@@ -1,3 +1,5 @@
+import type { Slices } from './slices'
+
 export interface Hydrology {
   filled: Float32Array
   downstream: Int32Array
@@ -13,10 +15,12 @@ export interface HydrologyOptions {
   lakeMinPrecip: number
 }
 
+const CELLS_A_SLICE = 1024
 const UNVISITED = -2
 const TERMINAL = -1
 
-export function buildHydrology(
+/* The rivers and lakes of a height map, in slices. */
+export function* hydrologySlices(
   height: Float32Array,
   cols: number,
   rows: number,
@@ -25,7 +29,7 @@ export function buildHydrology(
   riverOk: Uint8Array,
   lakeOk: Uint8Array,
   opts: HydrologyOptions,
-): Hydrology {
+): Slices<Hydrology> {
   const n = cols * rows
   const filled = new Float32Array(n)
   const downstream = new Int32Array(n).fill(UNVISITED)
@@ -81,7 +85,11 @@ export function buildHydrology(
     }
   }
 
+  yield
   while (size > 0) {
+    if (count % CELLS_A_SLICE === CELLS_A_SLICE - 1) {
+      yield
+    }
     const cur = pop()
     order[count++] = cur
     const row = Math.floor(cur / cols)
@@ -106,6 +114,7 @@ export function buildHydrology(
     }
   }
 
+  yield
   const river = new Uint8Array(n)
   const lake = new Uint8Array(n)
   const playa = new Uint8Array(n)
@@ -124,6 +133,7 @@ export function buildHydrology(
     }
   }
 
+  yield
   for (let k = count - 1; k >= 0; k--) {
     const i = order[k]
     const p = downstream[i]
@@ -132,6 +142,7 @@ export function buildHydrology(
     }
   }
 
+  yield
   for (let i = 0; i < n; i++) {
     if (sea[i] === 1 || lake[i] === 1 || riverOk[i] === 0 || acc[i] < opts.riverMin) {
       continue

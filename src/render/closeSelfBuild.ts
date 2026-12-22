@@ -3,7 +3,7 @@ import { SUN_RADIUS_PX, SUN_SKY_GAP_PX } from './closeSceneDraw'
 import { selfTarget, STAR_BASE_PX } from './closeSelfSize'
 import { rogueActor } from './closeRogue'
 import type { CloseRigs } from './closeRigs'
-import type { CloseActor, CloseInput, CloseScene, CloseSun } from './closeTypes'
+import type { CloseActor, CloseInput, CloseRing, CloseScene, CloseSun } from './closeTypes'
 import { capDetail, pushNeighbours } from './closeNeighbours'
 import { DETAIL_CAP } from './lod'
 import type { SelfFocus, SelfScene, SelfTwin } from './closeSelfTypes'
@@ -63,9 +63,10 @@ export function buildSelfScene(input: SelfBuildInput): CloseScene {
   const self: SelfScene = { focus, cx: frame.viewCx, cy: frame.viewCy, r, realTime: input.realTime, rigs: input.rigs, fade, viewLon: input.viewLon, ...(plates > 0 ? { plates } : {}), ...(twin === undefined ? {} : { twin }) }
   const actors: CloseActor[] = rogue === null ? [] : [rogue]
   /* The worlds of the body's own system keep their own tiers around it: the body takes the first place of the detail cap. */
-  const drawnPlanets = rogue === null && input.system !== undefined ? pushNeighbours(actors, input.globes, input.system, frame, -1) : 0
+  const rings: CloseRing[] = []
+  const drawnPlanets = rogue === null && input.system !== undefined ? pushNeighbours(actors, rings, input.globes, input.system, frame, -1) : 0
   if (drawnPlanets !== 0) {
     capDetail(actors, [], input.viewW, input.viewH, DETAIL_CAP - 1)
   }
-  return { starId: input.starId, planetIndex: null, moonIndex: -1, frame, actors, rings: [], suns: twin === undefined ? companionSun(focus, frame.viewCx, frame.viewCy, Math.max(r, plates), input) : [], self, drawnPlanets }
+  return { starId: input.starId, planetIndex: null, moonIndex: -1, frame, actors, rings, suns: twin === undefined ? companionSun(focus, frame.viewCx, frame.viewCy, Math.max(r, plates), input) : [], self, drawnPlanets }
 }

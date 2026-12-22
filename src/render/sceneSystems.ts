@@ -5,12 +5,13 @@ import { companionRadius, pairAt, type PairDisplay } from '../systems/pairDispla
 import { hostClimate } from '../systems/handRows'
 import { ageHost, habitabilityLight, hostTimeOf } from '../systems/habitability'
 import { drawComets } from './cometDraw'
-import { drawSystemFront, placeLabels, type SystemAnchor, type SystemLabel, type SystemVisibility } from './planets'
+import { drawSystemFront, type SystemAnchor, type SystemVisibility } from './planets'
 import type { Camera } from './camera'
 import type { Framebuffer } from './framebuffer'
 import { focusDimFor, SYSTEM_SCREEN_MARGIN_PX, systemCollectRadiusPx } from './sceneMath'
 import type { ActiveSystem, SceneState, SystemRoster } from './sceneState'
 import { swarmBasePx } from './swarmSize'
+import type { SceneTags } from './systemTag'
 import type { BodyView } from './view'
 
 export const SYSTEM_DRAW_CAP = 24
@@ -145,29 +146,29 @@ export function drawSystemFronts(
   close: number,
   nameSystem: ((sysId: number, starId: number) => SystemSpec) | null,
   visibility: SystemVisibility,
-): SystemLabel[] {
+  tags: SceneTags,
+): void {
   const labelled = alpha >= SYSTEM_LABEL_MIN_ALPHA && close >= LABEL_MIN_CLOSE_ALPHA && state.labelStarId !== undefined
-  roster.labels.length = 0
+  const { worldRig } = state
   for (let k = 0; k < roster.count; k++) {
     const sys: ActiveSystem = roster.slots[k]
     const isLabelled = labelled && sys.id === state.labelStarId
-    if (isLabelled) {
-      roster.labels.length = 0
-    }
     const named = isLabelled && nameSystem !== null ? nameSystem(sys.sysId, sys.id) : null
     const spec = named === null ? sys.spec : namedVisible(sys.spec, sys.full, named)
     const lavaBefore = visibility.lavaVisible
     const habitableBefore = visibility.habitableVisible
     drawSystemFront(fb, sys.sx, sys.sy, camera.zoom, spec, sys.light, state.systemTime ?? 0, alpha * focusDimFor(sys.id, state.focusStarId), {
       emissive: true,
-      labels: isLabelled ? roster.labels : null,
+      names: isLabelled ? tags.names : null,
+      discs: alpha >= SYSTEM_LABEL_MIN_ALPHA ? tags.discs : null,
+      rigOf: worldRig === undefined ? null : (planetIndex, light, time) => worldRig(sys.id, planetIndex, light, time),
       visibility,
       gapSpec: named === null ? sys.full : named,
       pair: sys.pair,
       skipMask: state.close !== undefined && sys.id === state.close.starId ? (state.close.drawnPlanets ?? (state.close.planetIndex === null ? 0 : 1 << state.close.planetIndex)) : 0,
     })
     if (state.impacts !== undefined && state.impacts.hostId === sys.id && state.impacts.items.length > 0) {
-      drawComets(fb, sys.sx, sys.sy, camera.zoom, state.impacts.items, alpha * focusDimFor(sys.id, state.focusStarId), state.close?.comet?.key ?? -1)
+      drawComets(fb, sys.sx, sys.sy, camera.zoom, state.impacts.items, alpha * focusDimFor(sys.id, state.focusStarId), state.close?.comet?.key ?? -1, sys.full)
     }
     if (!lavaBefore && visibility.lavaVisible) {
       visibility.lavaAt = anchorOf(sys)
@@ -176,5 +177,4 @@ export function drawSystemFronts(
       visibility.habitableAt = anchorOf(sys)
     }
   }
-  return labelled && roster.labels.length > 0 ? placeLabels(roster.labels) : []
 }

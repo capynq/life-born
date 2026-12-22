@@ -3,7 +3,6 @@ import { Framebuffer } from '../src/render/framebuffer'
 import { C, PALETTE_RGB } from '../src/render/palette'
 import {
   CloseRigs,
-  HANDOFF_DISC_MAX_PX,
   HANDOFF_GLOBE_MIN_PX,
   LAYER_BACK,
   LAYER_FOCUS,
@@ -11,17 +10,14 @@ import {
   LAYER_FRONT,
   buildCloseScene,
   drawCloseScene,
-  globeShare,
-  handoffMode,
   isFrontPhase,
-  meanPaletteMix,
   moonAngleAt,
   moonOffsetInto,
-  pixelUsesGlobe,
   planetOffsetInto,
   type CloseActor,
   type CloseScene,
 } from '../src/render/closeScene'
+import { meanPaletteMix } from '../src/render/paletteMix'
 import { DEEP_MAX_PX, Z0, closeFrameFor, moonBasePx } from '../src/render/closeup'
 import { capDetail } from '../src/render/closeNeighbours'
 import { planetRadiusPx } from '../src/render/planets'
@@ -64,7 +60,7 @@ function moonZoomForRadius(radiusPx: number): number {
 }
 
 function flatActor(layer: number, sx: number, sy: number, r: number, colour: number): CloseActor {
-  return { layer, sx, sy, r, planetIndex: 0, moonIndex: null, rig: null, fallback: colour, light: { x: -1, y: 0 }, time: 0 }
+  return { layer, sx, sy, r, planetIndex: 0, moonIndex: null, rig: null, fallback: { lit: colour, shade: colour }, light: { x: -1, y: 0 }, time: 0 }
 }
 
 function flatScene(actors: CloseActor[], rings: { cx: number; cy: number; r: number }[] = []): CloseScene {
@@ -83,45 +79,7 @@ function countIndex(fb: Framebuffer, index: number, cx: number, cy: number, r: n
   return n
 }
 
-describe('handoff from flat disc to globe', () => {
-  test('thresholds: disc below 6 art px, mix from 6 to 10, globe at 10 and above', () => {
-    expect(HANDOFF_DISC_MAX_PX).toBe(6)
-    expect(HANDOFF_GLOBE_MIN_PX).toBe(10)
-    expect(handoffMode(5.99)).toBe('disc')
-    expect(handoffMode(6)).toBe('disc')
-    expect(handoffMode(8)).toBe('mix')
-    expect(handoffMode(9.99)).toBe('mix')
-    expect(handoffMode(10)).toBe('globe')
-    expect(handoffMode(60)).toBe('globe')
-  })
-
-  test('globe share is clamped, linear across the band and never falls', () => {
-    expect(globeShare(0)).toBe(0)
-    expect(globeShare(6)).toBe(0)
-    expect(globeShare(8)).toBeCloseTo(0.5, 12)
-    expect(globeShare(10)).toBe(1)
-    expect(globeShare(500)).toBe(1)
-    let last = -1
-    for (let r = 5; r <= 11; r += 0.25) {
-      expect(globeShare(r)).toBeGreaterThanOrEqual(last)
-      last = globeShare(r)
-    }
-  })
-
-  test('the dither gives the globe exactly its share of pixels on a 4x4 tile', () => {
-    for (const share of [0.25, 0.5, 0.75]) {
-      let globe = 0
-      for (let y = 0; y < 4; y++) {
-        for (let x = 0; x < 4; x++) {
-          if (pixelUsesGlobe(share, x, y)) {
-            globe++
-          }
-        }
-      }
-      expect(globe).toBe(share * 16)
-    }
-  })
-
+describe('a small world and the disc of one past detail', () => {
   test('the disc colour is the two-colour dither closest to the globe mean', () => {
     const uniform = new Uint8Array(16 * 16).fill(7)
     const flat = meanPaletteMix(uniform, 16, 8, 8, 6)
@@ -160,18 +118,18 @@ describe('handoff from flat disc to globe', () => {
     expect(err).toBeLessThan(MAX_MEAN_RGB_ERROR)
   })
 
-  test('the mix band leaves no holes: every pixel inside the disc is drawn', () => {
-    for (const radius of [7, 8, 9]) {
+  test('a small world has no holes: every pixel inside it is drawn', () => {
+    for (const radius of [2, 5, 7, 8, 9]) {
       const scene = buildFor(planetZoomForRadius(radius), -1)
       const fb = new Framebuffer(VIEW_W, VIEW_H)
       drawCloseScene(fb, scene, 1)
-      const focus = scene.actors[0]
+      const focus = scene.actors.find((a) => a.layer === LAYER_FOCUS)!
       const cx = Math.round(focus.sx)
       const cy = Math.round(focus.sy)
       let holes = 0
       for (let y = cy - Math.ceil(focus.r); y <= cy + Math.ceil(focus.r); y++) {
         for (let x = cx - Math.ceil(focus.r); x <= cx + Math.ceil(focus.r); x++) {
-          if ((x - cx) ** 2 + (y - cy) ** 2 <= focus.r * focus.r && fb.pixels[y * VIEW_W + x] === C.void) {
+          if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 <= (focus.r - 0.5) ** 2 && fb.pixels[y * VIEW_W + x] === C.void) {
             holes++
           }
         }
@@ -293,30 +251,30 @@ describe('moon front and back by orbit phase', () => {
 
 describe('draw order and overlap', () => {
   test('the focus is drawn on top of a sibling that overlaps it', () => {
-    const focusColour = 60
-    const siblingColour = 200
+    const focusColour = C.ochre
+    const siblingColour = C.steel
     const focus = flatActor(LAYER_FOCUS_MOON, 100, 60, 20, focusColour)
     const sibling = flatActor(LAYER_BACK, 112, 60, 20, siblingColour)
     const fb = new Framebuffer(VIEW_W, VIEW_H)
     drawCloseScene(fb, flatScene([focus, sibling]), 1)
     expect(fb.pixels[60 * VIEW_W + 100]).toBe(focusColour)
-    expect(fb.pixels[60 * VIEW_W + 112 + 15]).toBe(siblingColour)
-    expect(countIndex(fb, focusColour, 100, 60, 20)).toBeGreaterThan(Math.PI * 400 * 0.9)
+    expect<number[]>([siblingColour, C.navy]).toContain(fb.pixels[60 * VIEW_W + 112 + 15])
+    expect(countIndex(fb, focusColour, 100, 60, 20) + countIndex(fb, C.navy, 100, 60, 20)).toBeGreaterThan(Math.PI * 400 * 0.9)
   })
 
   test('orbit dots never overwrite a body pixel', () => {
-    const bodyColour = 90
+    const bodyColour = C.ochre
     const body = flatActor(LAYER_FOCUS, 150, 120, 30, bodyColour)
     const fb = new Framebuffer(VIEW_W, VIEW_H)
     drawCloseScene(fb, flatScene([body], [{ cx: 150, cy: 120, r: 30 }]), 1)
-    expect(countIndex(fb, bodyColour, 150, 120, 30)).toBeGreaterThan(Math.PI * 900 * 0.95)
-    expect(countIndex(fb, C.haze, 150, 120, 30)).toBe(0)
-    expect(countIndex(fb, C.haze, 150, 120, 45)).toBeGreaterThan(0)
+    expect(countIndex(fb, bodyColour, 150, 120, 30) + countIndex(fb, C.navy, 150, 120, 30)).toBeGreaterThan(Math.PI * 900 * 0.95)
+    expect(countIndex(fb, C.indigo, 150, 120, 29)).toBe(0)
+    expect(countIndex(fb, C.indigo, 150, 120, 45)).toBeGreaterThan(0)
   })
 })
 
 describe('surface budget', () => {
-  test('at most one new moon surface is built per frame, while the focus is never held back', () => {
+  test('moons are made one at a time, over the frames, while the focus is never held back', () => {
     const rigs = new CloseRigs()
     const moonsReady = (scene: CloseScene): number =>
       scene.actors.filter((a) => (a.layer === LAYER_BACK || a.layer === LAYER_FRONT) && a.rig?.ready === true).length
@@ -325,7 +283,13 @@ describe('surface budget', () => {
       return buildFor(4 * Z0, -1, rigs)
     }
     expect(frame().actors[0].rig?.ready).toBe(true)
-    expect(moonsReady(frame())).toBe(1)
-    expect(moonsReady(frame())).toBe(2)
+    let ready = moonsReady(frame())
+    expect(ready).toBeLessThanOrEqual(1)
+    for (let k = 0; k < 60 && ready < 2; k++) {
+      const now = moonsReady(frame())
+      expect(now - ready).toBeLessThanOrEqual(1)
+      ready = now
+    }
+    expect(ready).toBe(2)
   })
 })

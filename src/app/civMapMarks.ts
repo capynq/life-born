@@ -2,7 +2,6 @@ import { PATTERN } from '../systems/civ/patterns'
 import { edgeInk, fillInk, routeInk } from '../render/civInk'
 import { C } from '../render/palette'
 import { CAGE_PX, PLATE_RING_GAP_PX } from '../render/swarmSize.constants'
-import { platesBoundPx } from '../render/swarmSize'
 import { LIFE, type Flight, type Pulse } from './civFx'
 import type { CivMapBuilder, CivSceneInput, WorldRole } from './civMap'
 import { SHIP_TRAIL_MIN_PX, SHIP_TRAIL_SHARE } from './civTraffic.constants'
@@ -13,7 +12,10 @@ import { RULES } from './zoomLadder'
 const TRADE_REACH_PX = 70
 const MAX_SHIP_PX = 2000
 const STAR_RING_PX = 14
+/* A world's ring clears the world inside it and is never smaller than this. */
 const WORLD_RING_PX = 6
+const WORLD_RING_GAP_PX = 4
+const CROWN_REACH_PX = 6
 const WORLD_REACH_PX = 400
 const MARK_ALPHA = 0.55
 
@@ -116,14 +118,6 @@ export function addWorlds(m: CivMapBuilder, input: CivSceneInput): void {
   if (worldAt === undefined) {
     return
   }
-  const reach = platesBoundPx(input.camera.zoom)
-  for (const sys of m.plated) {
-    const at = m.screen(input, sys, reach)
-    const r = at === null ? 0 : m.platesOf(input, sys)
-    if (at !== null && r > 0) {
-      m.plateDiscs.push({ x: at.x, y: at.y, r })
-    }
-  }
   const alpha = RULES.systemMarks.alpha(input)
   const done = new Set<string>()
   const mark = (civ: number, index: number, host: number, slot: number, role: WorldRole): void => {
@@ -137,12 +131,13 @@ export function addWorlds(m: CivMapBuilder, input: CivSceneInput): void {
       return
     }
     done.add(key)
-    m.scene.rings.push(p.x, p.y, WORLD_RING_PX, edgeInk(hue), alpha)
+    const ring = Math.max(WORLD_RING_PX, Math.round(p.r + WORLD_RING_GAP_PX))
+    m.scene.rings.push(p.x, p.y, ring, edgeInk(hue), alpha)
     if (role === 'capital') {
-      m.scene.rings.push(p.x, p.y, WORLD_RING_PX + 2, edgeInk(hue), alpha * 0.6)
-      m.scene.crowns.push(p.x, p.y - WORLD_RING_PX + 3, alpha)
+      m.scene.rings.push(p.x, p.y, ring + 2, edgeInk(hue), alpha * 0.6)
+      m.scene.crowns.push(p.x, p.y - ring + 1, alpha)
     }
-    m.worlds.push({ civ, x: p.x, y: p.y, role })
+    m.worlds.push({ key: `w${key}:${role}`, civ, x: p.x, y: p.y, r: ring + (role === 'capital' ? CROWN_REACH_PX : 1), role })
   }
   const indexOfHost = (host: number): number => (host < 0 ? -1 : (b.indexOfSys.get(b.sysOfHost(host)) ?? -1))
   for (const info of b.civs.values()) {
@@ -180,7 +175,7 @@ function starCapital(m: CivMapBuilder, input: CivSceneInput, civ: number, index:
   const r = Math.max(STAR_RING_PX, plates + PLATE_RING_GAP_PX)
   m.scene.rings.push(x, y, r, edgeInk(hue), shown, x, y, r + 2, edgeInk(hue), shown * 0.6)
   m.scene.crowns.push(x, y - r + 3, shown)
-  m.worlds.push({ civ, x, y: y - r + 2, role: 'capital' })
+  m.worlds.push({ key: `w${host}:star`, civ, x, y, r: r + CROWN_REACH_PX, role: 'capital' })
 }
 
 function pulseSys(m: CivMapBuilder, p: Pulse): number {

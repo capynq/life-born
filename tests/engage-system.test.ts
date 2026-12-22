@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { SYSTEM_ORBIT_ALPHA, systemStarRadiusPx } from '../src/render/planets'
+import { systemStarRadiusPx } from '../src/render/planets'
 import { galaxyBorderFade } from '../src/render/scene'
 
 describe('system star size', () => {
@@ -19,14 +19,6 @@ describe('system star size', () => {
       expect(r).toBeGreaterThanOrEqual(previous)
       previous = r
     }
-  })
-})
-
-describe('system orbit dimming', () => {
-  test('orbit rings sit well below the old full strength', () => {
-    expect(SYSTEM_ORBIT_ALPHA).toBe(0.4)
-    expect(SYSTEM_ORBIT_ALPHA).toBeLessThan(0.9)
-    expect(SYSTEM_ORBIT_ALPHA).toBeGreaterThan(0)
   })
 })
 

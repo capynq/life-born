@@ -1,5 +1,6 @@
 import { moonBasePx } from './closeup'
-import { cometActivity, drawCometHead, headTailPx } from './cometHead'
+import { cometActivity, drawCometHead, dustSide, headTailPx } from './cometHead'
+import { drawCometTails } from './cometTails'
 import { drawNucleus, nucleusShapeOf, type NucleusShape } from './cometNucleus'
 import type { Framebuffer } from './framebuffer'
 import { ditherPick } from './dither'
@@ -32,14 +33,8 @@ const COMA_ALPHA = 0.8
 const COMA_SHIFT = 0.35
 const COMA_GLOW = 0.2
 const TAIL_GROW = 26
-const TAIL_START = 0.6
-const DUST_SPREAD = 0.13
-const DUST_BEND = 0.12
-const DUST_ALPHA = 0.75
-const ION_FROM = 0.3
-const ION_LENGTH = 1.5
-const ION_WIDTH = 0.1
-const ION_ALPHA = 0.8
+const GAS_WIDTH = 0.12
+const TAIL_ROOT = 0.6
 const TAIL_CAP_SCREENS = 1.2
 const JET_FROM = 0.45
 const JET_MIN_PX = 6
@@ -79,64 +74,7 @@ function rampPut(fb: Framebuffer, x: number, y: number, ramp: readonly number[],
   }
 }
 
-const DUST_RAMP = [C.deep, C.darkRock, C.rockyDust, C.rock] as const
-const ION_RAMP = [C.indigo, C.teal, C.cyan, C.ice] as const
 const COMA_RAMP = [C.navy, C.teal, C.cyan, C.ice] as const
-
-/* The tails as one pass over the pixels of their box: a dust fan (warm grey, widening, bent a little to the seed's side) and, near the star, a thin straight bluish ion streak, both pointing away from the star and fading out along their length. */
-function drawTails(fb: Framebuffer, cx: number, cy: number, tx: number, ty: number, r: number, coma: number, act: number, bend: number, least: number): void {
-  const cap = TAIL_CAP_SCREENS * Math.max(fb.width, fb.height)
-  const dust = Math.min(cap, Math.max(least, r * TAIL_GROW * act))
-  const ionOn = act > ION_FROM ? (act - ION_FROM) / (1 - ION_FROM) : 0
-  const ion = Math.min(cap, dust * ION_LENGTH)
-  const length = ionOn > 0 ? ion : dust
-  if (act <= 0 || length < 1) {
-    return
-  }
-  const nx = -ty
-  const ny = tx
-  const start = r * TAIL_START
-  const wide = coma * 0.6 + length * (DUST_SPREAD + DUST_BEND)
-  const xs = [cx, cx + tx * length + nx * wide, cx + tx * length - nx * wide, cx + nx * wide, cx - nx * wide]
-  const ys = [cy, cy + ty * length + ny * wide, cy + ty * length - ny * wide, cy + ny * wide, cy - ny * wide]
-  const x0 = Math.max(0, Math.floor(Math.min(...xs)))
-  const x1 = Math.min(fb.width - 1, Math.ceil(Math.max(...xs)))
-  const y0 = Math.max(0, Math.floor(Math.min(...ys)))
-  const y1 = Math.min(fb.height - 1, Math.ceil(Math.max(...ys)))
-  const ionW = Math.max(0.7, r * ION_WIDTH)
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      const px = x + 0.5 - cx
-      const py = y + 0.5 - cy
-      const s = px * tx + py * ty
-      if (s < start) {
-        continue
-      }
-      const side = px * nx + py * ny
-      let dustLevel = 0
-      if (s < dust) {
-        const f = s / dust
-        const w = coma * 0.6 + s * DUST_SPREAD
-        const across = (side - bend * DUST_BEND * s * f) / w
-        if (across > -1 && across < 1) {
-          dustLevel = DUST_ALPHA * act * Math.pow(1 - f, 1.3) * (1 - across * across)
-        }
-      }
-      let ionLevel = 0
-      if (ionOn > 0 && s < ion) {
-        const across = side / (ionW + s * 0.012)
-        if (across > -1 && across < 1) {
-          ionLevel = ION_ALPHA * ionOn * (1 - s / ion) * (1 - Math.abs(across))
-        }
-      }
-      if (ionLevel > dustLevel) {
-        rampPut(fb, x, y, ION_RAMP, ionLevel)
-      } else {
-        rampPut(fb, x, y, DUST_RAMP, dustLevel)
-      }
-    }
-  }
-}
 
 /* The coma: a soft dithered glow round the nucleus, pushed a little down the tail, ice at the middle to navy at the edge, grown with the activity and absent on a frozen comet. */
 function drawComa(fb: Framebuffer, cx: number, cy: number, tx: number, ty: number, coma: number, act: number): void {
@@ -183,18 +121,23 @@ function drawJets(fb: Framebuffer, cx: number, cy: number, r: number, lx: number
 
 /* The one place a comet's inside is drawn (LB-129 P2), by the same size rule as every body: under HEAD_ONLY_PX the system view's head; then a nucleus that grows from a lit disc to a seeded, pitted, two-lobed body (cometNucleus.ts), inside a coma that grows as `rAU` falls, with a dust fan and, near the star, an ion streak away from it and jets off the lit side. The head's bright cross (without its tail) is laid over the growing nucleus and fades out by CORE_GONE_PX, so there is no pop in size or brightness. `radiusPx` is the nucleus' mean radius, `light` the unit vector toward the star. */
 export function drawCometBody(fb: Framebuffer, cx: number, cy: number, radiusPx: number, look: CometLook, light: CometLight): void {
+  const act = cometActivity(look.rAU)
+  const least = headTailPx(look.rAU, look.tier)
+  const tails = { tx: look.tailX, ty: look.tailY, act, side: dustSide(look.shape) }
   if (radiusPx < HEAD_ONLY_PX) {
-    drawCometHead(fb, cx, cy, look.tier, look.rAU, look.tailX, look.tailY, 1)
+    drawCometTails(fb, Math.round(cx), Math.round(cy), { ...tails, length: least, root: 0, gas: 0 })
+    drawCometHead(fb, cx, cy, look.tier, look.rAU, 1)
     return
   }
-  const act = cometActivity(look.rAU)
+  const grown = Math.min(1, (radiusPx - HEAD_ONLY_PX) / (CORE_GONE_PX - HEAD_ONLY_PX))
   const shape = shapeOf(look.shape)
   const coma = radiusPx * (COMA_BASE + COMA_GROW * act) + 1
-  drawTails(fb, cx, cy, look.tailX, look.tailY, radiusPx, coma, act, shape.bend, headTailPx(look.rAU, look.tier))
-  drawComa(fb, cx, cy, look.tailX, look.tailY, coma, act)
+  const length = Math.min(TAIL_CAP_SCREENS * Math.max(fb.width, fb.height), Math.max(least, radiusPx * TAIL_GROW * act))
+  drawCometTails(fb, Math.round(cx), Math.round(cy), { ...tails, length, root: coma * TAIL_ROOT * grown, gas: radiusPx * GAS_WIDTH })
+  drawComa(fb, cx, cy, look.tailX, look.tailY, coma, act * grown)
   drawNucleus(fb, cx, cy, radiusPx, shape, light.x, light.y)
   drawJets(fb, cx, cy, radiusPx, light.x, light.y, act, shape)
   if (radiusPx < CORE_GONE_PX) {
-    drawCometHead(fb, cx, cy, look.tier, look.rAU, look.tailX, look.tailY, 1 - (radiusPx - HEAD_ONLY_PX) / (CORE_GONE_PX - HEAD_ONLY_PX), false)
+    drawCometHead(fb, cx, cy, look.tier, look.rAU, 1 - grown)
   }
 }

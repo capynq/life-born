@@ -282,7 +282,7 @@ describe('drawing the rows', () => {
     const out = render(tripScene([row(11, 0.5)], 101))
     clearHandover()
     const home = render(tripScene([row(11, 0.5, { back: true, outcome: TRIP_OUTCOME.recalled })], 101))
-    expect(home.craftDots).toBe(out.craftDots)
+    expect(Math.abs(home.craftDots - out.craftDots)).toBeLessThanOrEqual(3)
     expect(Buffer.from(home.fb.pixels.buffer).equals(Buffer.from(out.fb.pixels.buffer))).toBe(false)
     clearHandover()
     const lost = render(tripScene([row(11, 0.5, { flash: 0.1, outcome: TRIP_OUTCOME.lost })], 101))

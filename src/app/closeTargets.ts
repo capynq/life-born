@@ -1,6 +1,9 @@
 import { FAMILY_RADIUS_MIN_PX, Z0, bodyRadiusPx, closeFrameZoom, familyZoom, lockedMaxZoom, moonBasePx, type CloseBody, type CloseTarget } from '../render/closeup'
 import type { Camera } from '../render/camera'
-import { moonBoundPx, moonWorldOrbitsPx, planetRadiusPx } from '../render/planets'
+import { closeMoonPathsPx } from '../render/moonLayout'
+import { planetRadiusPx } from '../render/planets'
+import { drawnPlanetPx } from '../render/planetSize'
+import type { PlanetSpec, SystemSpec } from '../systems'
 import { ringSpecFor } from '../surface/rings'
 import { cometBasePx } from '../render/cometBody'
 import { indexOfId } from '../ui/selection'
@@ -41,7 +44,7 @@ export class CloseTargets {
     if (b.planetIndex === null) {
       return frame && at >= 0 ? this.d.self.targetAt(frame, at) : null
     }
-    const planet = lookup.systemAround(b.starId).planets[b.planetIndex]
+    const planet = this.worldOf(b)?.planet
     if (!frame || at < 0 || planet === undefined) {
       return null
     }
@@ -56,8 +59,27 @@ export class CloseTargets {
 
   radius(): number {
     const b = this.d.selector.bodyOfSelection()
-    const target = b === null ? null : this.targetOf(b)
-    return target === null ? 0 : bodyRadiusPx(target.basePx, this.d.camera.zoom)
+    return b === null ? 0 : (this.drawnPx(b) ?? 0)
+  }
+
+  private worldOf(b: CloseBody): { spec: SystemSpec; planet: PlanetSpec } | null {
+    if (b.planetIndex === null) {
+      return null
+    }
+    const spec = this.d.lookup.systemAround(b.starId)
+    const planet = spec.planets[b.planetIndex]
+    return planet === undefined ? null : { spec, planet }
+  }
+
+  /* The radius a body is drawn at now, or null for one that is gone. */
+  drawnPx(b: CloseBody): number | null {
+    const { zoom } = this.d.camera
+    const target = this.targetOf(b)
+    if (target === null) {
+      return null
+    }
+    const world = b.moonIndex !== null || b.comet !== undefined ? null : this.worldOf(b)
+    return world === null ? bodyRadiusPx(target.basePx, zoom) : drawnPlanetPx(world.spec, world.planet, zoom)
   }
 
   maxOf(b: CloseBody): number {
@@ -74,14 +96,14 @@ export class CloseTargets {
     if (b.planetIndex === null || b.comet !== undefined) {
       return this.frameOf(b) * SELF_UNPIN_SHARE
     }
-    const spec = this.d.lookup.systemAround(b.starId)
-    const planet = spec.planets[b.planetIndex]
-    if (planet === undefined) {
+    const world = this.worldOf(b)
+    if (world === null) {
       return Z0
     }
+    const { spec, planet } = world
     const base = planetRadiusPx(planet.radiusEarth)
     let outer = 0
-    for (const o of moonWorldOrbitsPx(base, planet, moonBoundPx(spec, b.planetIndex, Z0), this.moonOrbits)) {
+    for (const o of closeMoonPathsPx(spec, planet, this.moonOrbits)) {
       outer = Math.max(outer, o)
     }
     const zoom = familyZoom(base, outer / Z0, this.d.artW(), this.d.artH())

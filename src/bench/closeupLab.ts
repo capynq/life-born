@@ -1,9 +1,9 @@
-import { ART_SCALE } from '../config'
 import { Kind } from '../sim/bodies'
 import { Camera } from '../render/camera'
 import { buildCloseScene, CloseRigs, moonWorldOrbit, moonOffsetInto, planetOffsetInto, type CloseScene } from '../render/closeScene'
 import { closeCameraPose, closeFrameFor, closeMaxZoom, familyZoom, moonBasePx, Z0 } from '../render/closeup'
-import { planetRadiusPx, type SystemLabel } from '../render/planets'
+import { WorldNames } from './worldNames'
+import { planetRadiusPx } from '../render/planets'
 import { Presenter } from '../render/present'
 import { SceneRenderer, type SceneState } from '../render/scene'
 import type { BodyView } from '../render/view'
@@ -25,8 +25,6 @@ const STAR_ART_PER_LOG10_MASS = 0.5
 const STOPS = ['system', 'family', 'close'] as const
 type Stop = (typeof STOPS)[number]
 const SAMPLE_LIMIT = 600
-const LABEL_FONT = "12px 'Pixelify Sans', ui-monospace, Menlo, monospace"
-const LABEL_COLOR = '#c0cbdc'
 const FNV_OFFSET = 0x811c9dc5
 const FNV_PRIME = 0x01000193
 
@@ -133,7 +131,7 @@ export function runCloseupLab(): void {
   const overlay = document.createElement('div')
   overlay.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;'
   document.body.appendChild(overlay)
-  const labelEls: HTMLDivElement[] = []
+  const names = new WorldNames(overlay)
 
   const drawMs: number[] = []
   const offset: Offset = { dx: 0, dy: 0 }
@@ -164,25 +162,6 @@ export function runCloseupLab(): void {
       return closeMaxZoom({ basePx: focusBase, ringOuter: 0 }, artW, artH)
     }
     return closeMaxZoom({ basePx: planetBase, ringOuter: ring?.outer ?? 0 }, artW, artH)
-  }
-
-  const placeLabels = (labels: SystemLabel[]): void => {
-    labels.forEach((label, k) => {
-      if (labelEls.length <= k) {
-        const el = document.createElement('div')
-        el.style.cssText = `position:absolute;white-space:nowrap;font:${LABEL_FONT};color:${LABEL_COLOR};`
-        overlay.appendChild(el)
-        labelEls.push(el)
-      }
-      const el = labelEls[k]
-      el.textContent = label.text
-      el.style.display = ''
-      el.style.left = `${label.x * ART_SCALE}px`
-      el.style.top = `${label.y * ART_SCALE}px`
-    })
-    for (let k = labels.length; k < labelEls.length; k++) {
-      labelEls[k].style.display = 'none'
-    }
   }
 
   const frame = (now: number): void => {
@@ -229,7 +208,7 @@ export function runCloseupLab(): void {
       drawMs.shift()
     }
     presenter.present(scene.fb, scene.bloom)
-    placeLabels(scene.systemLabels)
+    names.update(scene.tags)
     requestAnimationFrame(frame)
   }
 

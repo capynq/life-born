@@ -39,7 +39,6 @@ export interface NucleusShape {
   lumpPhase: number[]
   pits: { x: number; y: number; r: number }[]
   ice: { x: number; y: number; r: number }[]
-  bend: number
   jets: number[]
 }
 
@@ -67,7 +66,7 @@ export function nucleusShapeOf(seed: number): NucleusShape {
     ice.push({ x: Math.cos(a) * d, y: Math.sin(a) * d, r: 0.08 + 0.07 * unit(seed, 70 + k) })
   }
   const jets = [unit(seed, 80) - 0.5, unit(seed, 81) - 0.5, unit(seed, 82) - 0.5]
-  return { seed, elong: ELONG_MIN + ELONG_SPAN * unit(seed, 1), rot: unit(seed, 2) * TAU, lumpAmp, lumpPhase, pits, ice, bend: unit(seed, 3) < 0.5 ? -1 : 1, jets }
+  return { seed, elong: ELONG_MIN + ELONG_SPAN * unit(seed, 1), rot: unit(seed, 2) * TAU, lumpAmp, lumpPhase, pits, ice, jets }
 }
 
 /* How much of the seeded detail a nucleus of mean radius `r` px shows: 0 as a plain disc, 1 in full. */

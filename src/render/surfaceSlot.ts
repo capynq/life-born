@@ -7,12 +7,13 @@ import { lockOf } from '../systems/classify'
 import { AU_PER_X } from '../systems/constants'
 import type { MoonSpec, PlanetClass, PlanetLock, PlanetSpec } from '../systems/types'
 
-const CLIMATE_BUCKET_K = 5
+export const CLIMATE_BUCKET_K = 5
 const TAU = 2 * Math.PI
 const TONE_CODES = 16
 const AGE_CODES = 3
 
-function lookCode(look: PlanetLook): number {
+/* A look as the paint tells it apart. */
+export function lookCode(look: PlanetLook): number {
   return (((metalTierOf(look.metals) * AGE_CODES + ageTierOf(look.age)) * TONE_CODES + toneBucketOf(look.tone)) * LIFE_CODES + lifeCodeOf(look.life)) * CIV_KEYS + civKeyOf(look.civ)
 }
 

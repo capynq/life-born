@@ -1,5 +1,4 @@
 import { type CloseDrawOptions, type CompanionLight } from './closeGlobe'
-import { type ClosePoint } from './closeup'
 import type { CloudLayer } from './cloudLayer'
 import { drawSelf } from './closeSelfDraw'
 import { drawPlates, type PlateLook } from './plateShell'
@@ -9,20 +8,21 @@ import { CORE_SHARE, PAIR_GAP_PX } from './swarmSize.constants'
 import { drawCometBody } from './cometBody'
 import { drawImpactFlash } from './impactFlash'
 import { Framebuffer } from './framebuffer'
-import { ditherPick } from './dither'
-import { disc, drawMoonRing, lookFor } from './planets'
-import { type Offset } from '../systems'
+import { LOOK } from './planetGeometry'
+import { disc, drawMoonRing, put } from './planets'
+import { drawFlatWorld, drawLavaGlow, drawWorld } from './smallWorld'
+import { MOON_GLOBE_FROM_PX } from './smallWorld.constants'
 import { companionStrength, pairPhase, type PairDisplay } from '../systems/pairDisplay'
 import { AU_PER_X } from '../systems/constants'
 import { GAME_MASS_PER_SUN } from '../systems/star'
 import { drawStar, drawWhiteDwarf, starTone } from './stars'
-import { habitabilityLight, habitabilityOf } from '../systems/habitability'
+import { habitabilityLight } from '../systems/habitability'
 import { planetSeed } from '../surface'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
-import { HANDOFF_GLOBE_MIN_PX, MOON_SEED_OFFSET, MOON_SEED_STRIDE, globeShare, pixelUsesGlobe, lightTowardStarInto, moonSpecAsPlanet } from './closeFrame'
-import { CloseBodyRig, CloseRigs, type MoonPrep, type RigPrep } from './closeRigs'
+import { HANDOFF_GLOBE_MIN_PX, MOON_SEED_OFFSET, MOON_SEED_STRIDE, moonSpecAsPlanet } from './closeFrame'
+import type { MoonPrep, RigPrep } from './closeBodyRig'
 import type { Light } from './closeFrame'
-import type { CloseDisc, CloseActor, CloseSun, CloseScene, CloseInput, SunPlates } from './closeTypes'
+import type { CloseActor, CloseSun, CloseScene, CloseInput, SunPlates } from './closeTypes'
 
 export const SUN_RADIUS_PX = 2
 
@@ -195,105 +195,30 @@ function drawSkySuns(fb: Framebuffer, suns: readonly CloseSun[], swarm: PlateLoo
   }
 }
 
-export function pushMoonActor(
-  actors: CloseActor[],
-  rigs: CloseRigs,
-  input: CloseInput,
-  planetIndex: number,
-  moonIndex: number,
-  offset: Offset,
-  at: ClosePoint,
-  r: number,
-  layer: number,
-  alpha = 1,
-): void {
-  const planet = input.spec.planets[planetIndex]
-  const state = habitabilityOf(planet, input.mass, input.pair)
-  const light = lightTowardStarInto(scratchLight, offset.dx, offset.dy)
-  const rig = rigs.acquire(
-    moonKey(input.starId, planetIndex, moonIndex),
-    false,
-    () => moonPrep(input, planetIndex, moonIndex, state.tempK, state.cls),
-    light,
-    input.time,
-  )
-  actors.push({
-    layer,
-    sx: at.x,
-    sy: at.y,
-    r,
-    planetIndex,
-    moonIndex,
-    rig,
-    fallback: lookFor('barren').lit,
-    light: { x: light.x, y: light.y },
-    time: input.time,
-    alpha,
-  })
-}
-
-export function closeDiscs(scene: CloseScene): CloseDisc[] {
-  return scene.actors.map((a) => ({ cx: Math.round(a.sx), cy: Math.round(a.sy), r: a.r }))
-}
-
-function insideAnyDisc(discs: CloseDisc[], x: number, y: number): boolean {
-  for (const d of discs) {
-    const dx = x - d.cx
-    const dy = y - d.cy
-    if (dx * dx + dy * dy <= d.r * d.r) {
-      return true
-    }
-  }
-  return false
-}
-
-function clearDiscOutsideShare(fb: Framebuffer, cx: number, cy: number, r: number, share: number, rig: CloseBodyRig): void {
-  const reach = Math.ceil(r)
-  const rr = r * r
-  for (let y = cy - reach; y <= cy + reach; y++) {
-    for (let x = cx - reach; x <= cx + reach; x++) {
-      const dx = x - cx
-      const dy = y - cy
-      if (x < 0 || y < 0 || x >= fb.width || y >= fb.height || dx * dx + dy * dy > rr || pixelUsesGlobe(share, x, y)) {
-        continue
-      }
-      const o = y * fb.width + x
-      fb.pixels[o] = ditherPick(rig.discA, rig.discB, rig.discT, x, y)
-      fb.emissive[o * 3] = 0
-      fb.emissive[o * 3 + 1] = 0
-      fb.emissive[o * 3 + 2] = 0
-    }
-  }
-}
-
 function drawActor(fb: Framebuffer, a: CloseActor): void {
-  const cx = Math.round(a.sx)
-  const cy = Math.round(a.sy)
-  const rig = a.rig
+  const { rig } = a
   const alpha = a.alpha ?? 1
   if (alpha <= 0) {
     return
   }
-  if (rig === null || !rig.ready) {
-    disc(fb, cx, cy, a.r, a.fallback, a.fallback, 0, alpha)
+  if (a.moonIndex !== null && a.r < MOON_GLOBE_FROM_PX) {
+    put(fb, a.sx, a.sy, a.ink ?? a.fallback.lit, alpha)
     return
   }
-  if (alpha < 1) {
-    disc(fb, cx, cy, a.r, rig.discA, rig.discB, rig.discT, alpha)
+  if (rig !== null && rig.ready && a.tier === 'disc' && a.r >= HANDOFF_GLOBE_MIN_PX) {
+    disc(fb, Math.round(a.sx), Math.round(a.sy), a.r, rig.discA, rig.discB, rig.discT, alpha)
     return
   }
-  const share = a.tier === 'disc' && a.r >= HANDOFF_GLOBE_MIN_PX ? 0 : globeShare(a.r)
-  if (share <= 0) {
-    disc(fb, cx, cy, a.r, rig.discA, rig.discB, rig.discT, 1)
-    return
+  const share = rig === null || a.flat === true ? 0 : rig.shown
+  if (share < 1) {
+    drawFlatWorld(fb, a.sx, a.sy, a.r, a.fallback, false, null, a.light, alpha)
+    if (a.fallback === LOOK.lava) {
+      drawLavaGlow(fb, a.sx, a.sy, a.r, alpha * (1 - share))
+    }
   }
-  if (share >= 1) {
-    rig.globe.draw(fb, cx, cy, a.r, rig.slot, a.light, a.time, a.draw)
-    return
+  if (rig !== null && share > 0) {
+    drawWorld(fb, a.sx, a.sy, a.r, rig, a.light, a.time, alpha * share, a.draw)
   }
-  disc(fb, cx, cy, a.r, rig.discA, rig.discB, rig.discT, 1)
-  rig.globe.draw(fb, cx, cy, a.r, rig.slot, a.light, a.time, a.draw)
-  clearDiscOutsideShare(fb, cx, cy, a.r, share, rig)
 }
 
 export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: number, haze: CloudLayer | null = null, swarm: PlateLook | null = null): void {
@@ -301,10 +226,8 @@ export function drawCloseScene(fb: Framebuffer, scene: CloseScene, ringAlpha: nu
     drawSelf(fb, scene.self, haze, swarm)
   }
   drawSkySuns(fb, scene.suns, swarm)
-  const discs = closeDiscs(scene)
-  const blocked = (x: number, y: number): boolean => insideAnyDisc(discs, x, y)
   for (const ring of scene.rings) {
-    drawMoonRing(fb, ring.cx, ring.cy, ring.r, ringAlpha, blocked)
+    drawMoonRing(fb, ring.cx, ring.cy, ring.r, ringAlpha * (ring.alpha ?? 1))
   }
   scene.actors.sort((a, b) => a.layer - b.layer)
   for (const a of scene.actors) {

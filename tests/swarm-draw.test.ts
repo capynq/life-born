@@ -8,12 +8,16 @@ import { SceneRenderer } from '../src/render/scene'
 import { PALETTE_RGB } from '../src/render/palette'
 import { DERELICT_OUTER } from '../src/render/plates.constants'
 import { PLATE_TABLES } from '../src/render/plateTables'
+import { RING_MARK_CLEAR_PX, RING_MARK_CLEAR_UNDER_PX } from '../src/render/homeRingMark.constants'
+import { planetAnchorInto } from '../src/render/planetGeometry'
+import { drawnPlanetPx } from '../src/render/planetSize'
 import { emptyScene, type CivScene, type HomeRing, type SwarmLook } from '../src/render/territoryScene'
 import { SwarmScene } from '../src/app/swarmScene'
 import { SwarmIndex } from '../src/app/civSwarms'
 import { HueBook } from '../src/render/civHues'
 import { CIV_KEYS, civKeyOf } from '../src/surface/civLook'
 import { homeRingSprites } from '../src/surface/homeRing'
+import { systemOfStar } from '../src/systems'
 import { STAGE } from '../src/systems/civ/config'
 import { renderStar, starLook } from '../src/ui/starPortrait'
 
@@ -137,5 +141,30 @@ describe('the home ring (W5)', () => {
     expect([...scene.hues.keys()]).toEqual([4])
     expect(scene.rings.get(101)).toEqual([{ slot: 2, ring: 0.5, hue: scene.hues.get(4) ?? -1 }])
     expect(scene.rings.has(103)).toBe(false)
+  })
+})
+
+describe('the ring of a small home world on the map', () => {
+  test('keeps the whole disc, and the pixels right round it, in sight', () => {
+    const spec = systemOfStar(5, 101)
+    const zoom = (SYSTEM_FADE_TO_PX * 1.2) / ART_SCALE
+    const at = { x: 0, y: 0 }
+    for (const planet of spec.planets) {
+      const plain = systemScene(civWith(0, -1, 0))
+      const ringed = systemScene(civWith(0, -1, 0, [{ slot: planet.index, ring: 1, hue: 2 }]))
+      planetAnchorInto(at, W / 2, H / 2, zoom, planet, 3)
+      const r = drawnPlanetPx(spec, planet, zoom)
+      expect(r).toBeLessThan(RING_MARK_CLEAR_UNDER_PX)
+      let moved = 0
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (plain.fb.get(x, y) !== ringed.fb.get(x, y)) {
+            moved++
+            expect(Math.hypot(x + 0.5 - at.x, y + 0.5 - at.y)).toBeGreaterThanOrEqual(r + RING_MARK_CLEAR_PX)
+          }
+        }
+      }
+      expect(moved).toBeGreaterThan(3)
+    }
   })
 })

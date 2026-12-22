@@ -2,11 +2,12 @@ import { AU_PER_X } from '../systems/constants'
 import { lockOf } from '../systems/classify'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { BIOME, biomeShade, type BiomeCode } from './biomes'
-import { buildHydrology } from './hydrology'
+import { hydrologySlices } from './hydrology'
 import { gateClimate, lifeGateOf } from './lifeGate'
 import { paintedClimate } from './paint'
 import { giantFamilyOf, lookKeyOf, NEUTRAL_LOOK, rampLookFor, type PlanetLook, type RampInputs } from './look'
 import { TERRAIN } from './terrain'
+import { whole, type Slices } from './slices'
 import { axialTiltRad, MAX_AXIAL_TILT, seasonBucket, seasonOfBucket } from './season'
 import type { Climate, Surface } from './types'
 
@@ -51,6 +52,8 @@ const LAKE_EPS = 0.006
 const PLAYA_EPS = 0.12
 const RIVER_MIN = 2
 const CACHE_STEP_K = 5
+const ROWS_A_SLICE = 24
+const CELLS_A_SLICE = 2048
 const LOCK_SPAN_K = 45
 const LOCK_SMALL_SPAN_K = 45
 const LOCK_ZONAL_SHARE = 0.4
@@ -95,6 +98,11 @@ export function generateClimate(
   axialTilt: number = axialTiltRad(surface.seed),
   look: PlanetLook = NEUTRAL_LOOK,
 ): Climate {
+  return whole(climateSlices(surface, planet, tempK, season, axialTilt, look))
+}
+
+/* generateClimate in slices: the same climate, from the same cache and into it. */
+export function* climateSlices(surface: Surface, planet: PlanetSpec, tempK: number, season = 0, axialTilt: number = axialTiltRad(surface.seed), look: PlanetLook = NEUTRAL_LOOK): Slices<Climate> {
   const bucket = Math.round(tempK / CACHE_STEP_K)
   const phase = seasonBucket(season)
   const tiltKey = Math.round((axialTilt * 1000) / MAX_AXIAL_TILT)
@@ -112,7 +120,7 @@ export function generateClimate(
       surface.cls === 'ice-giant' ||
       surface.cls === 'greenhouse'
         ? trivialClimate(surface, bucket * CACHE_STEP_K)
-        : computeClimate(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt, locked)
+        : yield* computeSlices(surface, planet, bucket * CACHE_STEP_K, seasonOfBucket(phase), axialTilt, locked)
     cache.set(key, base)
     if (cache.size > CACHE_LIMIT) {
       const oldest = cache.keys().next().value
@@ -262,7 +270,7 @@ function landBiome(code: number, t: number, p: number, rel: number, river: numbe
         : BIOME.hotDesert
 }
 
-function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, season: number, axialTilt: number, locked = false): Climate {
+function* computeSlices(surface: Surface, planet: PlanetSpec, tempK: number, season: number, axialTilt: number, locked: boolean): Slices<Climate> {
   const { cols, rows, height, terrain, seaLevel } = surface
   const n = cols * rows
   const cls = surface.cls
@@ -312,6 +320,7 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, sea
     wind[row] = latDeg[row] < TRADE_DEG || latDeg[row] >= MID_DEG ? -1 : 1
   }
 
+  yield
   const temp = new Float32Array(n)
   const seasonAmp = SEASON_SPAN_K * (axialTilt / MAX_AXIAL_TILT) * Math.sin(2 * Math.PI * season)
   const lockSpan = locked ? LOCK_SPAN_K + LOCK_SMALL_SPAN_K * clamp(1 - planet.massEarth, 0, 1) : 0
@@ -331,6 +340,7 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, sea
     }
   }
 
+  yield
   const precip = new Float32Array(n)
   for (let row = 0; row < rows; row++) {
     const dir = wind[row]
@@ -357,6 +367,9 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, sea
         moisture *= 1 - rainout
       }
     }
+    if (row % ROWS_A_SLICE === ROWS_A_SLICE - 1) {
+      yield
+    }
   }
 
   const riverOk = new Uint8Array(n)
@@ -366,13 +379,14 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, sea
     riverOk[i] = riverAllowed
     lakeOk[i] = riverAllowed === 1 && temp[i] >= LIQUID_K ? 1 : 0
   }
-  const hydro = buildHydrology(height, cols, rows, sea, precip, riverOk, lakeOk, {
+  const hydro = yield* hydrologySlices(height, cols, rows, sea, precip, riverOk, lakeOk, {
     eps: LAKE_EPS,
     playaEps: PLAYA_EPS,
     riverMin: RIVER_MIN / (budget * budget),
     lakeMinPrecip: LAKE_PRECIP,
   })
 
+  yield
   const biome = new Uint8Array(n)
   const shade = new Uint8Array(n)
   let ice = 0
@@ -395,6 +409,9 @@ function computeClimate(surface: Surface, planet: PlanetSpec, tempK: number, sea
     }
     if (b === BIOME.ocean || b === BIOME.lake) {
       liquidCount++
+    }
+    if (i % CELLS_A_SLICE === CELLS_A_SLICE - 1) {
+      yield
     }
   }
 

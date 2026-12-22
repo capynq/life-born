@@ -151,12 +151,12 @@ export function runRenderBench(options: BenchOptions = {}): BenchRow[] {
   rows.push(
     timeIt(`drawSystemBack (${spec.planets.length} planets, system zoom)`, iterations, () => {
       sysFb.clear(0)
-      drawSystemBack(sysFb, cx, cy, SYSTEM_PX_PER_WORLD, spec, light, 1)
+      drawSystemBack(sysFb, cx, cy, SYSTEM_PX_PER_WORLD, spec, light, 1, 0, 1)
     }),
   )
   rows.push(
     timeIt(`drawSystemFront (${spec.planets.length} planets, system zoom)`, iterations, (i) => {
-      drawSystemFront(sysFb, cx, cy, SYSTEM_PX_PER_WORLD, spec, light, i * 0.5, 1, { emissive: false, labels: null, visibility: null })
+      drawSystemFront(sysFb, cx, cy, SYSTEM_PX_PER_WORLD, spec, light, i * 0.5, 1, { emissive: false, names: null, discs: null, visibility: null })
     }),
   )
   rows.push(

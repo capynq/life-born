@@ -1,7 +1,8 @@
 import { hash32 } from '../sim/rng'
 import type { MoonSpec, PlanetClass } from '../systems/types'
-import { buildTerrestrial, craterField, type Recipe } from './generate'
+import { craterSlices, terrestrialSlices, type Recipe } from './generate'
 import { unitFrom } from './seed'
+import { whole, type Slices } from './slices'
 import { TERRAIN } from './terrain'
 import { MAP_COLS, MAP_ROWS, type Surface } from './types'
 
@@ -41,13 +42,18 @@ function remap(surface: Surface, from: readonly number[], to: number): Surface {
 }
 
 export function moonSurface(moon: MoonSpec, parentCls: PlanetClass, seed: number, moonIndex = 0): Surface {
+  return whole(moonSlices(moon, parentCls, seed, moonIndex))
+}
+
+/* moonSurface in slices: the same surface, from the same cache and into it. */
+export function* moonSlices(moon: MoonSpec, parentCls: PlanetClass, seed: number, moonIndex: number): Slices<Surface> {
   const kind = moonKind(moon, parentCls, seed, moonIndex)
   const key = `${seed >>> 0}|${moonIndex}|${kind}`
   const hit = cache.get(key)
   if (hit !== undefined) {
     return hit
   }
-  const surface = buildMoon(kind, seed, moonIndex)
+  const surface = yield* buildSlices(kind, seed, moonIndex)
   cache.set(key, surface)
   if (cache.size > CACHE_LIMIT) {
     const oldest = cache.keys().next().value
@@ -58,16 +64,16 @@ export function moonSurface(moon: MoonSpec, parentCls: PlanetClass, seed: number
   return surface
 }
 
-function buildMoon(kind: MoonKind, seed: number, moonIndex: number): Surface {
+function* buildSlices(kind: MoonKind, seed: number, moonIndex: number): Slices<Surface> {
   const salted = hash32(seed ^ MOON_SALT, moonIndex)
   if (kind === 'volcanic') {
-    const base = buildTerrestrial(VOLCANIC_MOON, 'lava', salted, MAP_COLS, MAP_ROWS)
+    const base = yield* terrestrialSlices(VOLCANIC_MOON, 'lava', salted, MAP_COLS, MAP_ROWS)
     return remap(base, [TERRAIN.crust], TERRAIN.sulphur)
   }
   if (kind === 'icy') {
-    const base = buildTerrestrial(ICE_MOON, 'frozen', salted, MAP_COLS, MAP_ROWS)
+    const base = yield* terrestrialSlices(ICE_MOON, 'frozen', salted, MAP_COLS, MAP_ROWS)
     const icy = remap(base, [TERRAIN.lowland, TERRAIN.highland, TERRAIN.tundra, TERRAIN.crust], TERRAIN.ice)
-    return craterField(icy, salted, MOON_CRATERS)
+    return yield* craterSlices(icy, salted, MOON_CRATERS)
   }
-  return craterField(buildTerrestrial(BARREN_MOON, 'barren', salted, MAP_COLS, MAP_ROWS), salted, MOON_CRATERS)
+  return yield* craterSlices(yield* terrestrialSlices(BARREN_MOON, 'barren', salted, MAP_COLS, MAP_ROWS), salted, MOON_CRATERS)
 }

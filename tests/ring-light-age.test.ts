@@ -48,7 +48,7 @@ function emptyRoster(): SystemRoster {
     mass: 0,
     pair: null,
   }))
-  return { slots, count: 0, labels: [] }
+  return { slots, count: 0 }
 }
 
 const camera = { zoom: 1, viewW: 4000, viewH: 4000, worldToScreenX: (x: number) => x, worldToScreenY: (y: number) => y } as unknown as Camera

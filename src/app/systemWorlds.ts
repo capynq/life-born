@@ -1,0 +1,40 @@
+import type { Light } from '../render/closeFrame'
+import type { CloseBodyRig } from '../render/closeBodyRig'
+import type { CloseRigs } from '../render/closeRigs'
+import { lookOf, planetKey } from '../render/closeSceneDraw'
+import type { CloseInput } from '../render/closeTypes'
+import { habitabilityOf } from '../systems/habitability'
+import { WORLDS_A_FRAME } from './systemWorlds.constants'
+
+/* The system view's worlds as the close-up pictures them (LB-134): the same rig under the same key and from the same facts, so nothing changes when the wheel passes Z0. Worlds are asked for nearest system first, at most WORLDS_A_FRAME of them a frame, and made a step a frame inside CloseRigs' own budget. */
+export class SystemWorlds {
+  private readonly inputs = new Map<number, CloseInput | null>()
+  private asked = 0
+
+  constructor(private readonly rigs: CloseRigs, private readonly inputOf: (starId: number, time: number) => CloseInput | null) {}
+
+  beginFrame(): void {
+    this.inputs.clear()
+    this.asked = 0
+  }
+
+  readonly rig = (starId: number, planetIndex: number, light: Light, time: number): CloseBodyRig | null => {
+    if (this.asked >= WORLDS_A_FRAME) {
+      return null
+    }
+    let input = this.inputs.get(starId)
+    if (input === undefined) {
+      input = this.inputOf(starId, time)
+      this.inputs.set(starId, input)
+    }
+    const planet = input?.spec.planets.find((p) => p.index === planetIndex)
+    if (input === null || planet === undefined) {
+      return null
+    }
+    this.asked++
+    const facts = input
+    const state = habitabilityOf(planet, facts.mass, facts.pair)
+    const rig = this.rigs.acquire(planetKey(starId, planetIndex), false, () => ({ planet, cls: state.cls, starSeed: facts.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(facts, planetIndex) }), light, time)
+    return rig !== null && rig.ready ? rig : null
+  }
+}

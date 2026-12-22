@@ -15,6 +15,7 @@ import { indexOfId } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
 import type { SelfClose } from './closeSelf'
+import { SystemWorlds } from './systemWorlds'
 import type { WorldLookup } from './worldLookup'
 
 export interface CloseScenesDeps {
@@ -33,14 +34,22 @@ export class CloseScenes {
   private readonly rigs = new CloseRigs()
   private readonly selfRigs = new SelfRigs()
   private readonly shift: Point2 = { x: 0, y: 0 }
+  /* The system view's worlds, on the same rigs. */
+  readonly worlds: SystemWorlds
   private readonly d: CloseScenesDeps
 
   constructor(deps: CloseScenesDeps) {
     this.d = deps
+    this.worlds = new SystemWorlds(this.rigs, (starId, time) => {
+      const frame = deps.client.latest
+      const at = frame === null ? -1 : indexOfId(frame.id, frame.count, starId)
+      return frame === null || at < 0 ? null : this.systemInput(frame, at, -1, -1, time, 0)
+    })
   }
 
   beginFrame(): void {
     this.rigs.beginFrame()
+    this.worlds.beginFrame()
   }
 
   build(b: CloseBody | null, frame: FrameData, view: BodyView, systemTime: number, realTime: number, viewLon: number, spin = 0): CloseScene | null {

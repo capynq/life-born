@@ -237,9 +237,9 @@ export function runStellarLab(): void {
       const ppw = (Math.min(artW / COLS, artH / ROWS) * PAIR_SPAN) / extent
       const t = realTime * 20
       const id = pairIds.get(sample.pair.regime) ?? PAIR_ID_START
-      drawSystemBack(scene.fb, cell.x, cell.y, ppw, spec, light, 1, pair)
+      drawSystemBack(scene.fb, cell.x, cell.y, ppw, spec, light, t, 0, 1, pair)
       drawPairSuns(scene.fb, cell.x, cell.y, ppw, pair, PAIR_RADIUS_PX, realTime, id, t, 1)
-      drawSystemFront(scene.fb, cell.x, cell.y, ppw, spec, light, t, 1, { emissive: true, labels: null, visibility: null, pair })
+      drawSystemFront(scene.fb, cell.x, cell.y, ppw, spec, light, t, 1, { emissive: true, names: null, discs: null, visibility: null, pair })
     })
   }
 

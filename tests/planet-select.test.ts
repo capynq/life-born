@@ -4,6 +4,7 @@ import { Kind } from '../src/sim/bodies'
 import { Camera, FollowCentre, ViewGlide } from '../src/render/camera'
 import { pickTarget, planetHitReachPx, type PickView } from '../src/render/pick'
 import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonOrbitPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../src/render/planets'
+import { drawnPlanetPx } from '../src/render/planetSize'
 import { retarget, Selection } from '../src/ui/selection'
 import { systemOfStar } from '../src/systems'
 
@@ -42,14 +43,14 @@ function zoneCovers(spec: ReturnType<typeof systemOfStar>, camera: Camera, starX
   for (let k = 0; k < spec.planets.length; k++) {
     const p = spec.planets[k]
     planetAnchorInto(anchor, starX, starY, camera.zoom, p, TIME)
-    const px = planetRadiusPx(p.radiusEarth)
+    const px = drawnPlanetPx(spec, p, camera.zoom)
     if (Math.hypot(anchor.x - x, anchor.y - y) <= planetHitReachPx(px, touch)) {
       return true
     }
     const bound = p.moons.length > 0 ? moonBoundPx(spec, k, camera.zoom) : 0
     for (const moon of p.moons) {
       const orbit = moonOrbitPx(px, moon, bound)
-      if (!moonVisible(orbit)) {
+      if (!moonVisible(orbit, px)) {
         continue
       }
       moonAnchorInto(moonAt, anchor.x, anchor.y, orbit, moon, TIME)

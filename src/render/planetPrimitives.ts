@@ -1,8 +1,5 @@
 import { bayer, ditherPick } from './dither'
 import type { Framebuffer } from './framebuffer'
-import type { Look } from './planetGeometry'
-
-const BAND_PHASE = 0
 
 export function put(fb: Framebuffer, x: number, y: number, index: number, alpha: number): void {
   if (alpha >= 1 || alpha > bayer(Math.floor(x), Math.floor(y))) {
@@ -64,26 +61,6 @@ export function disc(
       if (alpha >= 1 || alpha > bayer(px, py)) {
         fb.set(px, py, ditherPick(indexA, indexB, t, px, py))
       }
-    }
-  }
-}
-
-export function drawBands(fb: Framebuffer, sx: number, sy: number, r: number, look: Look, alpha: number): void {
-  const ccx = Math.round(sx)
-  const ccy = Math.round(sy)
-  const reach = Math.ceil(r)
-  const rr = r * r
-  for (let py = Math.max(0, ccy - reach); py <= Math.min(fb.height - 1, ccy + reach); py++) {
-    const dy = py - ccy
-    for (let px = Math.max(0, ccx - reach); px <= Math.min(fb.width - 1, ccx + reach); px++) {
-      const dx = px - ccx
-      if (dx * dx + dy * dy > rr) {
-        continue
-      }
-      if (alpha < 1 && alpha <= bayer(px, py)) {
-        continue
-      }
-      fb.pixels[py * fb.width + px] = (dy - BAND_PHASE) & 1 ? look.shade : look.lit
     }
   }
 }

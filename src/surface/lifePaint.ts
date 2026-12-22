@@ -1,5 +1,6 @@
 import { BIOME, BIOME_SHADE_BASE, LIFE_SHADE } from './biomes'
 import { ValueNoise3 } from './noise'
+import { whole, type Slices } from './slices'
 import { TERRAIN } from './terrain'
 import type { Climate, Surface } from './types'
 
@@ -13,6 +14,7 @@ const SHORE_REACH = 2
 const SHELF_REACH = 3
 const SEARCH_REACH = 4
 const NO_DIST = 255
+const CELLS_A_SLICE = 1024
 
 /* Per rung (0 to 7): the share of shore cells carrying the mat, and the share of water carrying the bloom. */
 const SHORE_COVER = [0, 0.7, 0.78, 0.84, 0.9, 0.94, 0.94, 0.94]
@@ -84,7 +86,7 @@ export function cellHash(seed: number, cell: number): number {
 }
 
 /* The distance of each cell to the nearest cell of the other medium (water to land, land to water), up to SEARCH_REACH, by a breadth-first pass over the eight neighbours. */
-function distances(surface: Surface): Uint8Array {
+function* distances(surface: Surface): Slices<Uint8Array> {
   const { cols, rows, terrain } = surface
   const n = cols * rows
   const dist = new Uint8Array(n).fill(NO_DIST)
@@ -110,6 +112,9 @@ function distances(surface: Surface): Uint8Array {
         break
       }
     }
+    if (cell % CELLS_A_SLICE === CELLS_A_SLICE - 1) {
+      yield
+    }
   }
   for (let head = 0; head < tail; head++) {
     const cell = queue[head]
@@ -123,11 +128,18 @@ function distances(surface: Surface): Uint8Array {
         queue[tail++] = other
       }
     }
+    if (head % CELLS_A_SLICE === CELLS_A_SLICE - 1) {
+      yield
+    }
   }
   return dist
 }
 
 export function fieldsOf(surface: Surface): LifeFields {
+  return whole(lifeFieldSlices(surface))
+}
+
+export function* lifeFieldSlices(surface: Surface): Slices<LifeFields> {
   const hit = fields.get(surface)
   if (hit !== undefined) {
     return hit
@@ -141,6 +153,7 @@ export function fieldsOf(surface: Surface): LifeFields {
   const bloom = new Float32Array(n)
   const vein = new Float32Array(n)
   const jitter = new Float32Array(n)
+  yield
   for (let cell = 0; cell < n; cell++) {
     const col = cell % cols
     const row = (cell - col) / cols
@@ -153,16 +166,25 @@ export function fieldsOf(surface: Surface): LifeFields {
     shore[cell] = shoreNoise.fbm(x * 5, y * 5, z * 5, 3)
     bloom[cell] = bloomNoise.fbm(x * 2.6, y * 2.6, z * 2.6, 3)
     vein[cell] = veinNoise.ridged(x * 2.2, y * 2.2, z * 2.2, 2)
+    if (cell % CELLS_A_SLICE === CELLS_A_SLICE - 1) {
+      yield
+    }
   }
   const shoreRank = uniform(shore)
   for (let cell = 0; cell < n; cell++) {
     shoreRank[cell] = 0.65 * shoreRank[cell] + 0.35 * jitter[cell]
   }
+  yield
   const veinRank = uniform(vein)
   for (let cell = 0; cell < n; cell++) {
     veinRank[cell] = 1 - veinRank[cell]
   }
-  const made = { dist: distances(surface), shore: uniform(shoreRank), bloom: uniform(bloom), vein: veinRank, jitter }
+  yield
+  const dist = yield* distances(surface)
+  yield
+  const shoreShare = uniform(shoreRank)
+  yield
+  const made = { dist, shore: shoreShare, bloom: uniform(bloom), vein: veinRank, jitter }
   fields.set(surface, made)
   return made
 }
@@ -220,16 +242,22 @@ function paintIceWorld(base: Climate, f: LifeFields, rung: number): Uint8Array {
   return shade
 }
 
+function kindOf(surface: Surface): string {
+  return surface.kind ?? surface.cls
+}
+
+/* Whether life at this rung shows on this world. */
+export function paintsLife(surface: Surface, rung: number | undefined): boolean {
+  const kind = kindOf(surface)
+  return rung !== undefined && rung >= 1 && (kind === 'icy-ocean' || SURFACE_KINDS.has(kind))
+}
+
 /* The climate with the life of its world painted on: `rung` is the world's life (0 or none for no paint). The marks depend on the world's seed and the rung, and the result is cached per base climate and rung, so a frame costs nothing. */
 export function lifeClimate(base: Climate, surface: Surface, rung: number | undefined): Climate {
-  if (rung === undefined || rung < 1) {
+  if (rung === undefined || !paintsLife(surface, rung)) {
     return base
   }
-  const kind = surface.kind ?? surface.cls
-  const ice = kind === 'icy-ocean'
-  if (!ice && !SURFACE_KINDS.has(kind)) {
-    return base
-  }
+  const ice = kindOf(surface) === 'icy-ocean'
   const level = Math.min(7, Math.floor(rung))
   let mine = painted.get(base)
   if (mine === undefined) {

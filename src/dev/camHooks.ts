@@ -1,9 +1,11 @@
 import { ART_SCALE } from '../config'
 import type { Camera } from '../render/camera'
-import { bodyRadiusPx, type CloseBody } from '../render/closeup'
+import { type CloseBody } from '../render/closeup'
 import type { CloseScene } from '../render/closeScene'
 import { nearImage } from '../render/period'
-import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
+import { moonPathsPx } from '../render/moonLayout'
+import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from '../render/planets'
+import { drawnPlanetPx } from '../render/planetSize'
 import { indexOfId, type SelectionView } from '../ui/selection'
 import type { CameraControl } from '../app/cameraControl'
 import type { Focus } from '../app/focus'
@@ -96,13 +98,13 @@ export function installCamHooks(p: CamHookPorts): void {
     }
     planetAnchorInto(at, sx, sy, zoom, planet, drawn.systemTime)
     const base = planetRadiusPx(planet.radiusEarth)
-    const r = bodyRadiusPx(base, zoom)
+    const r = drawnPlanetPx(spec, planet, zoom)
     const moon = b.moonIndex === null ? undefined : planet.moons[b.moonIndex]
     if (moon === undefined || b.moonIndex === null) {
       return { x: at.x * ART_SCALE, y: at.y * ART_SCALE, r: r * ART_SCALE, src: 'map', layer: null }
     }
-    const orbit = moonOrbitsBlendPx(r, planet, moonBoundPx(spec, b.planetIndex, zoom), zoom, orbits)[b.moonIndex]
-    if (!moonVisible(orbit)) {
+    const orbit = moonPathsPx(spec, planet, zoom, orbits)[b.moonIndex]
+    if (!moonVisible(orbit, r)) {
       return NONE
     }
     moonAnchorInto(moonAt, at.x, at.y, orbit, moon, drawn.systemTime)

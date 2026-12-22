@@ -67,10 +67,6 @@ export class CivLayer {
     return this.map.worlds
   }
 
-  get plateDiscs(): readonly { x: number; y: number; r: number }[] {
-    return this.map.plateDiscs
-  }
-
   noteEvent(event: SimEvent, at: number): void {
     switch (event.type) {
       case 'civFounded':

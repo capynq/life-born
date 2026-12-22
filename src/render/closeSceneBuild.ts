@@ -1,11 +1,15 @@
-import { bodyRadiusPx, closeFrameFor, closeScreenInto, fadeIn, moonBasePx, shiftFrame, type ClosePoint } from './closeup'
-import { lookFor, moonVisible, planetRadiusPx } from './planets'
-import { type Offset, type PlanetClass } from '../systems'
+import { ART_SCALE } from '../config'
+import { systemViewAlpha } from './camera'
+import { Z0, closeFrameFor, closeScreenInto, shiftFrame, type ClosePoint } from './closeup'
+import { lookFor } from './planets'
+import { drawnPlanetPx } from './planetSize'
+import { wearsGlobe } from './smallWorld'
+import { type Offset } from '../systems'
 import { habitabilityOf } from '../systems/habitability'
-import { moonAngleAt, isFrontPhase, lightTowardStarInto, moonWorldOrbit, planetOffsetInto, moonOffsetInto } from './closeFrame'
+import { lightTowardStarInto, planetOffsetInto, moonOffsetInto } from './closeFrame'
 import { CloseRigs } from './closeRigs'
-import { type CloseDrawOptions } from './closeGlobe'
-import { scratchLight, moonKey, planetKey, focusDrawOptions, hostInViewShare, sunsFor, pushMoonActor, lookOf, moonPrep } from './closeSceneDraw'
+import { pushMoons } from './closeMoons'
+import { scratchLight, planetKey, focusDrawOptions, hostInViewShare, sunsFor, lookOf } from './closeSceneDraw'
 import { capDetail, pushNeighbours } from './closeNeighbours'
 import type { CloseActor, CloseRing, CloseScene, CloseInput } from './closeTypes'
 
@@ -18,8 +22,6 @@ export const LAYER_FRONT = 3
 export const LAYER_FOCUS_MOON = 4
 
 const FOCUS_LAYERS = [LAYER_FOCUS, LAYER_FOCUS_MOON]
-
-const scratchOffset: Offset = { dx: 0, dy: 0 }
 
 const scratchFocus: Offset = { dx: 0, dy: 0 }
 
@@ -42,11 +44,17 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
     return null
   }
   const state = habitabilityOf(planet, input.mass, input.pair)
-  const planetBase = planetRadiusPx(planet.radiusEarth)
+  const alpha = systemViewAlpha(zoom * ART_SCALE)
   planetOffsetInto(scratchPlanet, spec, planetIndex, time)
   const focusOffset = moon === undefined ? scratchPlanet : moonOffsetInto(scratchFocus, spec, planetIndex, moonIndex, time)
   const frame = closeFrameFor(0, 0, focusOffset, zoom, input.viewW, input.viewH)
-  shiftFrame(frame, input.viewW, input.viewH, input.shiftX ?? 0, input.shiftY ?? 0)
+  /* In a glide under Z0 the frame is the camera's own, not on whole pixels, so every body stands on the map's pixel. */
+  if (zoom > Z0) {
+    shiftFrame(frame, input.viewW, input.viewH, input.shiftX ?? 0, input.shiftY ?? 0)
+  } else {
+    frame.viewCx = input.viewW / 2 + (input.shiftX ?? 0)
+    frame.viewCy = input.viewH / 2 + (input.shiftY ?? 0)
+  }
   closeScreenInto(scratchPlanetAt, frame, scratchPlanet.dx, scratchPlanet.dy)
   const px = scratchPlanetAt.x
   const py = scratchPlanetAt.y
@@ -54,7 +62,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const rings: CloseRing[] = []
   const draw = focusDrawOptions(input, time)
 
-  const planetR = bodyRadiusPx(planetBase, zoom)
+  const planetR = drawnPlanetPx(spec, planet, zoom)
   const planetRig = rigs.acquire(
     planetKey(input.starId, planetIndex),
     true,
@@ -64,7 +72,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   )
   const planetLight = { x: scratchLight.x, y: scratchLight.y }
   const world = input.world?.(planet.index)
-  actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls).lit, light: planetLight, time, draw: world === undefined ? draw : { ...draw, clouds: false, world } })
+  actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls), light: planetLight, time, alpha, flat: !wearsGlobe(planetR, zoom, alpha), draw: world === undefined ? draw : { ...draw, clouds: false, world } })
 
   const suns = sunsFor(input, px, py, planetR, planetLight, state.aAU)
   closeScreenInto(scratchPoint, frame, 0, 0)
@@ -74,26 +82,8 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
       sun.alpha = 1 - hostShare
     }
   }
-  planet.moons.forEach((m, j) => {
-    moonOffsetInto(scratchOffset, spec, planetIndex, j, time)
-    closeScreenInto(scratchPoint, frame, scratchOffset.dx, scratchOffset.dy)
-    const r = bodyRadiusPx(moonBasePx(planetBase, m.radiusEarth, planet.radiusEarth), zoom)
-    if (j === moonIndex) {
-      pushFocusMoon(actors, rigs, input, j, scratchOffset, r, frame.viewCx, frame.viewCy, state, draw)
-    } else {
-      pushMoonActor(actors, rigs, input, planetIndex, j, scratchOffset, scratchPoint, r, isFrontPhase(moonAngleAt(m, time)) ? LAYER_FRONT : LAYER_BACK, fadeIn(zoom))
-    }
-    const orbitPx = moonWorldOrbit(spec, planetIndex, j) * zoom
-    if (moonVisible(orbitPx)) {
-      rings.push({ cx: px, cy: py, r: orbitPx })
-    }
-  })
-  const drawnPlanets = (1 << planetIndex) | pushNeighbours(actors, rigs, input, frame, planetIndex)
+  pushMoons(actors, rings, rigs, input, frame, planetIndex, px, py, planetR, alpha, { back: LAYER_BACK, front: LAYER_FRONT, focus: moon === undefined ? null : { moonIndex, layer: LAYER_FOCUS_MOON, draw } })
+  const drawnPlanets = (1 << planetIndex) | pushNeighbours(actors, rings, rigs, input, frame, planetIndex)
   capDetail(actors, FOCUS_LAYERS, input.viewW, input.viewH)
   return { starId: input.starId, planetIndex, moonIndex, frame, actors, rings, suns, drawnPlanets }
-}
-
-function pushFocusMoon(actors: CloseActor[], rigs: CloseRigs, input: CloseInput, moonIndex: number, offset: Offset, r: number, cx: number, cy: number, state: { tempK: number; cls: PlanetClass }, draw: CloseDrawOptions): void {
-  const rig = rigs.acquire(moonKey(input.starId, input.planetIndex, moonIndex), true, () => moonPrep(input, input.planetIndex, moonIndex, state.tempK, state.cls), lightTowardStarInto(scratchLight, offset.dx, offset.dy), input.time)
-  actors.push({ layer: LAYER_FOCUS_MOON, sx: cx, sy: cy, r, planetIndex: input.planetIndex, moonIndex, rig, fallback: lookFor('barren').lit, light: { x: scratchLight.x, y: scratchLight.y }, time: input.time, draw })
 }

@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import { Kind } from '../src/sim/bodies'
 import { pickBody, pickTarget, planetHitReachPx, type PickView } from '../src/render/pick'
-import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx } from '../src/render/planets'
-import { bodyRadiusPx } from '../src/render/closeup'
+import { moonPathsPx } from '../src/render/moonLayout'
+import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonVisible, planetAnchorInto, planetRadiusPx } from '../src/render/planets'
+import { drawnPlanetPx } from '../src/render/planetSize'
 import { Camera } from '../src/render/camera'
 import { starSystemSeed, systemOfStar } from '../src/systems'
 
@@ -114,10 +115,10 @@ describe('pick with a selected moon', () => {
         for (let m = 0; m < planet.moons.length; m++) {
           const moon = planet.moons[m]
           for (let zoom = 20; zoom < 60000; zoom *= 1.04) {
-            const planetPx = bodyRadiusPx(planetRadiusPx(planet.radiusEarth), zoom)
-            const orbits = moonOrbitsBlendPx(planetPx, planet, moonBoundPx(spec, k, zoom), zoom, [])
+            const planetPx = drawnPlanetPx(spec, planet, zoom)
+            const orbits = moonPathsPx(spec, planet, zoom, [])
             const orbit = orbits[m]
-            if (!moonVisible(orbit)) {
+            if (!moonVisible(orbit, planetPx)) {
               continue
             }
             const moonPx = Math.max(MOON_DOT_PX, moonDrawPx(planetRadiusPx(planet.radiusEarth), moon, planet.radiusEarth, zoom))

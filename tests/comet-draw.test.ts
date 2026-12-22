@@ -5,6 +5,8 @@ import { drawImpactFlash } from '../src/render/impactFlash'
 import { Framebuffer } from '../src/render/framebuffer'
 import { emptyAim } from '../src/systems/comet'
 import { C } from '../src/render/palette'
+import { drawnPlanetPx } from '../src/render/planetSize'
+import { generateSystem } from '../src/systems'
 import type { ImpactItem } from '../src/render/impactTypes'
 
 function item(over: Partial<ImpactItem>): ImpactItem {
@@ -30,20 +32,21 @@ describe('the impactors in the system view draw nothing they should not', () => 
     expect(lit(fb)).toBe(0)
   })
 
-  test('the head is a bright core with a dim cross at the star plus its drawn offset times the scale, a giant warmer and a pixel wider', () => {
+  test('the head is a bright core in ice at the star plus its drawn offset times the scale, a giant warmer and a pixel wider', () => {
     const fb = new Framebuffer(100, 100)
     fb.clear(C.void)
     drawComets(fb, 20, 30, 100, [item({ dx: 0.3, dy: 0.2, rAU: 9 })], 1)
     expect(fb.get(50, 50)).toBe(C.white)
-    expect(fb.get(49, 50)).toBe(C.teal)
-    expect(fb.get(51, 51)).toBe(C.void)
+    expect(fb.get(49, 50)).toBe(C.ice)
+    expect(fb.get(49, 49)).toBe(C.void)
     expect(lit(fb)).toBeGreaterThanOrEqual(5)
-    expect(lit(fb)).toBeLessThanOrEqual(12)
+    expect(lit(fb)).toBeLessThanOrEqual(20)
     const big = new Framebuffer(100, 100)
     big.clear(C.void)
     drawComets(big, 20, 30, 100, [item({ dx: 0.3, dy: 0.2, tier: 4, rAU: 9 })], 1)
-    expect(big.get(50, 50)).toBe(C.starPale)
-    expect(big.get(51, 51)).not.toBe(C.void)
+    expect(big.get(50, 50)).toBe(C.white)
+    expect(big.get(49, 50)).toBe(C.starPale)
+    expect(big.get(49, 49)).toBe(C.sand)
   })
 
   test('the tail points away from the star and grows as the comet nears it; a frozen comet far out keeps a short one', () => {
@@ -57,7 +60,7 @@ describe('the impactors in the system view draw nothing they should not', () => 
           far = fb.get(x, y) !== C.void ? Math.max(far, x - 50) : far
         }
       }
-      for (let x = 0; x < 49; x++) {
+      for (let x = 0; x < 48; x++) {
         expect(fb.get(x, 50)).toBe(C.void)
       }
       return far
@@ -67,6 +70,33 @@ describe('the impactors in the system view draw nothing they should not', () => 
     expect(length(9)).toBeGreaterThan(3)
     expect(length(2)).toBeGreaterThan(length(9))
     expect(length(0.5)).toBeGreaterThan(length(2))
+  })
+
+  test('an awake comet has a blue gas tail and a dust tail, a world in the way keeps its pixels, and the head and the close-up body draw the same tails', () => {
+    const count = (fb: Framebuffer, inks: number[]): number => fb.pixels.filter((p) => inks.includes(p)).length
+    const blank = (): Framebuffer => {
+      const fb = new Framebuffer(100, 100)
+      fb.clear(C.void)
+      return fb
+    }
+    const near = blank()
+    drawComets(near, 10, 50, 100, [item({ dx: 0.3, dy: 0, rAU: 0.8 })], 1)
+    expect(count(near, [C.cyan, C.teal])).toBeGreaterThan(15)
+    expect(count(near, [C.sand, C.rockyDust, C.rock])).toBeGreaterThan(25)
+    const world = blank()
+    world.pixels.fill(C.ochre, 50 * 100 + 50, 50 * 100 + 60)
+    drawComets(world, 10, 50, 100, [item({ dx: 0.3, dy: 0, rAU: 0.8 })], 1)
+    expect([...world.pixels.subarray(5050, 5060)]).toEqual(Array.from({ length: 10 }, () => C.ochre))
+    const look = { shape: 7, sizeKm: 300, rAU: 0.8, tailX: 1, tailY: 0, tier: 3 }
+    const small = blank()
+    drawCometBody(small, 40, 50, 1.19, look, { x: -1, y: 0 })
+    const grown = blank()
+    drawCometBody(grown, 40, 50, 1.21, look, { x: -1, y: 0 })
+    let moved = 0
+    for (let k = 0; k < small.pixels.length; k++) {
+      moved += small.pixels[k] === grown.pixels[k] ? 0 : 1
+    }
+    expect(moved).toBeLessThan(30)
   })
 
   test('nothing is drawn for a comet outside the reach of its system', () => {
@@ -79,7 +109,7 @@ describe('the impactors in the system view draw nothing they should not', () => 
   test('a shielded head bends aside and passes its world', () => {
     const fb = new Framebuffer(100, 100)
     fb.clear(C.void)
-    drawComets(fb, 50, 50, 100, [item({ shielded: true, dx: 0, dy: 0, endDx: 0, endDy: 0, inX: 0, inY: -1 })], 1)
+    drawComets(fb, 50, 50, 100, [item({ shielded: true, rAU: 30, dx: 0, dy: 0, endDx: 0, endDy: 0, inX: 0, inY: -1 })], 1)
     expect(fb.get(50, 50)).toBe(C.void)
     let near = 0
     for (let y = 40; y <= 60; y++) {
@@ -183,5 +213,27 @@ describe('the impact on the globe', () => {
     expect(spread(3, 0.6)).toBeLessThanOrEqual(30 * 0.32 * 1.25 + 2)
     expect(spread(4, 0.6)).toBeGreaterThan(spread(3, 0.6))
     expect(spread(3, 1)).toBe(0)
+  })
+})
+
+describe('the mark on the world a comet will strike', () => {
+  test('stands outside the disc of a world of any size', () => {
+    const system = generateSystem(21)
+    const zoom = 150
+    let large = 0
+    for (const planet of system.planets) {
+      const px = drawnPlanetPx(system, planet, zoom)
+      const far = item({ slot: planet.index, dx: 0.6, rAU: 30 })
+      const marked = new Framebuffer(200, 200)
+      marked.clear(C.void)
+      drawComets(marked, 100, 100, zoom, [far], 1, -1, system)
+      const reach = Math.max(3, Math.round(px * Math.SQRT1_2 + 1.5))
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        expect(marked.get(100 + sx * reach, 100 + sy * reach)).toBe(C.ice)
+      }
+      expect(Math.hypot(reach, reach)).toBeGreaterThan(px)
+      large += reach > 3 ? 1 : 0
+    }
+    expect(large).toBeGreaterThan(0)
   })
 })

@@ -43,7 +43,7 @@ export function rogueActor(globes: CloseRigs, input: RogueActorInput): CloseActo
     planetIndex: rogue.index,
     moonIndex: null,
     rig: globes.acquire(`rogue${input.starId}`, true, () => ({ planet: rogue.spec, cls, starSeed: rogue.starSeed, seedIndex: rogue.index, tempK: ROGUE_TEMP_K }), light, input.time),
-    fallback: lookFor(cls).lit,
+    fallback: lookFor(cls),
     light,
     time: input.time,
     draw: { viewLon: input.viewLon, clouds: false, ambient: ROGUE_AMBIENT },

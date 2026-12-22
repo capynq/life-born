@@ -1,0 +1,21 @@
+/* A planet's name waiting for a place beside its world: the world's centre and its drawn reach, rings and close moons included, in art px. */
+export interface SystemTag {
+  text: string
+  x: number
+  y: number
+  r: number
+  size: number
+}
+
+/* Something drawn that no tag may cover, in art px. */
+export interface TagDisc {
+  x: number
+  y: number
+  r: number
+}
+
+/* What the last draw of the system view leaves for the tags: the named worlds and every disc. */
+export interface SceneTags {
+  names: SystemTag[]
+  discs: TagDisc[]
+}

@@ -1,8 +1,9 @@
 import { Kind } from '../sim/bodies'
 import { systemViewAlpha, type Camera } from './camera'
 import { ART_SCALE } from '../config'
-import { MOON_DOT_PX, moonAnchorInto, moonBoundPx, moonDrawPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
-import { bodyRadiusPx } from './closeup'
+import { moonPathsPx } from './moonLayout'
+import { MOON_DOT_PX, moonAnchorInto, moonDrawPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planets'
+import { drawnPlanetPx } from './planetSize'
 import { LAYER_NEIGHBOUR } from './lod'
 import { clampedRadiusPx, systemCollectRadiusPx } from './scene'
 import { hostsSystem, slotStatus, systemOfStar } from '../systems'
@@ -112,6 +113,8 @@ export interface CloseHitActor {
   r: number
   planetIndex: number
   moonIndex: number | null
+  /* 0 for a moon that is not drawn. */
+  alpha?: number
 }
 
 export interface CloseHitSun {
@@ -158,7 +161,7 @@ export function pickWithClose(
   }
   let top: CloseHitActor | null = null
   for (const a of close.actors) {
-    if (Math.hypot(a.sx - sx, a.sy - sy) <= planetHitReachPx(a.r, touch) && (top === null || a.layer >= top.layer)) {
+    if (a.alpha !== 0 && Math.hypot(a.sx - sx, a.sy - sy) <= planetHitReachPx(a.r, touch) && (top === null || a.layer >= top.layer)) {
       top = a
     }
   }
@@ -265,7 +268,7 @@ function pickPlanet(
         continue
       }
       planetAnchorInto(anchor, starX, starY, camera.zoom, p, systemTime)
-      const planetPx = bodyRadiusPx(planetRadiusPx(p.radiusEarth), camera.zoom)
+      const planetPx = drawnPlanetPx(spec, p, camera.zoom)
       const distance = Math.hypot(anchor.x - sx, anchor.y - sy)
       const reach = planetHitReachPx(planetPx, touch)
       const ratio = distance / reach
@@ -273,12 +276,11 @@ function pickPlanet(
         bestRatio = ratio
         best = { hit: { kind: 'planet', starIndex: i, starId: view.id[i], planetIndex: k }, ratio }
       }
-      const bound = p.moons.length > 0 ? moonBoundPx(spec, k, camera.zoom) : 0
-      const orbits = moonOrbitsBlendPx(planetPx, p, bound, camera.zoom, moonOrbitScratch)
+      const orbits = moonPathsPx(spec, p, camera.zoom, moonOrbitScratch)
       for (let m = 0; m < p.moons.length; m++) {
         const moon = p.moons[m]
         const orbit = orbits[m]
-        if (!moonVisible(orbit)) {
+        if (!moonVisible(orbit, planetPx)) {
           continue
         }
         moonAnchorInto(moonAnchor, anchor.x, anchor.y, orbit, moon, systemTime)

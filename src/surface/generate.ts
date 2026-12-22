@@ -2,9 +2,10 @@ import { hash32 } from '../sim/rng'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 import { type Crater, stampCraters } from './impacts'
 import { unitDirection } from './geometry'
-import { buildGiantMap, type GiantKind } from './giants'
+import { giantSlices, type GiantKind } from './giants'
 import { ValueNoise3 } from './noise'
 import { unitFrom } from './seed'
+import { whole, type Slices } from './slices'
 import { TERRAIN } from './terrain'
 import { ringKeyOf, ringSpecFor, type RingSpec } from './rings'
 import { MAP_COLS, MAP_ROWS, type Surface } from './types'
@@ -51,6 +52,8 @@ const RECIPES: Record<Exclude<SurfaceClass, 'gas-giant' | 'ice-giant' | 'greenho
 
 const BASIN_QUANTILE = 0.3
 const CACHE_LIMIT = 64
+const ROWS_A_SLICE = 6
+const CRATERS_A_SLICE = 12
 const cache = new Map<string, Surface>()
 
 function recipeFor(planet: PlanetSpec, cls: SurfaceClass): Recipe {
@@ -73,15 +76,11 @@ function quantileIndex(n: number, frac: number): number {
   return Math.min(n - 1, Math.max(0, Math.floor(frac * n)))
 }
 
-export function buildTerrestrial(recipe: Recipe, cls: PlanetClass, seed: number, cols: number, rows: number): Surface {
-  const n = cols * rows
-  const noise = new ValueNoise3(seed)
-  const height = new Float32Array(n)
-  const ridge = new Float32Array(n)
+/* The raw heights and ridges of the rows from `from` up to `to`; the largest height seen, `most` included. */
+function raiseRows(noise: ValueNoise3, recipe: Recipe, cols: number, rows: number, from: number, to: number, height: Float32Array, ridge: Float32Array, most: number): number {
   const dir = new Float64Array(3)
-  let maxAbs = 1e-9
-
-  for (let row = 0; row < rows; row++) {
+  let maxAbs = most
+  for (let row = from; row < to; row++) {
     for (let col = 0; col < cols; col++) {
       unitDirection(col, row, cols, rows, dir)
       const px = dir[0]
@@ -105,20 +104,21 @@ export function buildTerrestrial(recipe: Recipe, cls: PlanetClass, seed: number,
       }
     }
   }
+  return maxAbs
+}
 
-  for (let i = 0; i < n; i++) {
-    height[i] /= maxAbs
-  }
-  const sorted = Float32Array.from(height).sort()
-  const sea = sorted[quantileIndex(n, targetSeaFraction(recipe, seed))]
-  const minH = sorted[0]
-  const maxH = sorted[n - 1]
-  const landRange = Math.max(1e-6, maxH - sea)
-  const depthRange = Math.max(1e-6, sea - minH)
-  const basinLevel = sorted[quantileIndex(n, BASIN_QUANTILE)]
-  const terrain = new Uint8Array(n)
+interface Levels {
+  sea: number
+  landRange: number
+  depthRange: number
+  basinLevel: number
+}
 
-  for (let row = 0; row < rows; row++) {
+/* What the ground is, in the rows from `from` up to `to`. */
+function nameRows(noise: ValueNoise3, recipe: Recipe, cols: number, rows: number, from: number, to: number, height: Float32Array, ridge: Float32Array, levels: Levels, terrain: Uint8Array): void {
+  const { sea, landRange, depthRange, basinLevel } = levels
+  const dir = new Float64Array(3)
+  for (let row = from; row < to; row++) {
     for (let col = 0; col < cols; col++) {
       unitDirection(col, row, cols, rows, dir)
       const px = dir[0]
@@ -145,6 +145,40 @@ export function buildTerrestrial(recipe: Recipe, cls: PlanetClass, seed: number,
         crack: Math.abs(noise.sample(px * 6.5 + 3, py * 6.5 + 3, pz * 6.5 + 3)),
       })
     }
+  }
+}
+
+export function buildTerrestrial(recipe: Recipe, cls: PlanetClass, seed: number, cols: number, rows: number): Surface {
+  return whole(terrestrialSlices(recipe, cls, seed, cols, rows))
+}
+
+export function* terrestrialSlices(recipe: Recipe, cls: PlanetClass, seed: number, cols: number, rows: number): Slices<Surface> {
+  const n = cols * rows
+  const noise = new ValueNoise3(seed)
+  const height = new Float32Array(n)
+  const ridge = new Float32Array(n)
+  let maxAbs = 1e-9
+  for (let row = 0; row < rows; row += ROWS_A_SLICE) {
+    maxAbs = raiseRows(noise, recipe, cols, rows, row, Math.min(rows, row + ROWS_A_SLICE), height, ridge, maxAbs)
+    yield
+  }
+
+  for (let i = 0; i < n; i++) {
+    height[i] /= maxAbs
+  }
+  const sorted = Float32Array.from(height).sort()
+  const sea = sorted[quantileIndex(n, targetSeaFraction(recipe, seed))]
+  const minH = sorted[0]
+  const maxH = sorted[n - 1]
+  const landRange = Math.max(1e-6, maxH - sea)
+  const depthRange = Math.max(1e-6, sea - minH)
+  const basinLevel = sorted[quantileIndex(n, BASIN_QUANTILE)]
+  const terrain = new Uint8Array(n)
+  yield
+  const levels: Levels = { sea, landRange, depthRange, basinLevel }
+  for (let row = 0; row < rows; row += ROWS_A_SLICE) {
+    nameRows(noise, recipe, cols, rows, row, Math.min(rows, row + ROWS_A_SLICE), height, ridge, levels, terrain)
+    yield
   }
 
   let water = 0
@@ -228,8 +262,8 @@ function landTerrain(mode: Mode, s: LandSample): number {
   return s.rel < 0.35 ? TERRAIN.lowland : TERRAIN.highland
 }
 
-function buildGiant(kind: GiantKind, seed: number, cols: number, rows: number): Surface {
-  const map = buildGiantMap(kind, seed, cols, rows)
+function* giantSurfaceSlices(kind: GiantKind, seed: number, cols: number, rows: number): Slices<Surface> {
+  const map = yield* giantSlices(kind, seed, cols, rows)
   return {
     cls: kind,
     seed,
@@ -263,27 +297,40 @@ export function craterSpecs(seed: number, count: number): Crater[] {
   return craters
 }
 
-export function craterField(surface: Surface, seed: number, count: number): Surface {
+export function* craterSlices(surface: Surface, seed: number, count: number): Slices<Surface> {
   const height = Float32Array.from(surface.height)
   const terrain = Uint8Array.from(surface.terrain)
-  stampCraters(height, terrain, surface.cols, surface.rows, craterSpecs(seed, count))
+  const craters = craterSpecs(seed, count)
+  for (let k = 0; k < craters.length; k += CRATERS_A_SLICE) {
+    stampCraters(height, terrain, surface.cols, surface.rows, craters.slice(k, k + CRATERS_A_SLICE))
+    yield
+  }
   return { ...surface, height, terrain, craters: { seed, count } }
 }
 
 export function buildSurface(planet: PlanetSpec, kind: PlanetClass, seed: number, ring: RingSpec | null = ringSpecFor(planet, kind)): Surface {
+  return whole(buildSlices(planet, kind, seed, ring))
+}
+
+function* buildSlices(planet: PlanetSpec, kind: PlanetClass, seed: number, ring: RingSpec | null): Slices<Surface> {
   const cls = surfaceClassOf(kind)
   let surface: Surface
   if (cls === 'gas-giant' || cls === 'ice-giant' || cls === 'greenhouse') {
-    surface = buildGiant(cls, seed, MAP_COLS, MAP_ROWS)
+    surface = yield* giantSurfaceSlices(cls, seed, MAP_COLS, MAP_ROWS)
   } else if (cls === 'barren') {
-    surface = craterField(buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS), seed, planet.bare === true ? BARE_CRATERS : BARREN_CRATERS)
+    surface = yield* craterSlices(yield* terrestrialSlices(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS), seed, planet.bare === true ? BARE_CRATERS : BARREN_CRATERS)
   } else {
-    surface = buildTerrestrial(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS)
+    surface = yield* terrestrialSlices(recipeFor(planet, cls), cls, seed, MAP_COLS, MAP_ROWS)
   }
   return { ...surface, kind, rings: ring }
 }
 
 export function generateSurface(planet: PlanetSpec, cls: PlanetClass, seed: number): Surface {
+  return whole(surfaceSlices(planet, cls, seed))
+}
+
+/* generateSurface in slices: the same surface, from the same cache and into it. */
+export function* surfaceSlices(planet: PlanetSpec, cls: PlanetClass, seed: number): Slices<Surface> {
   const ring = ringSpecFor(planet, cls)
   const key = `${seed >>> 0}|${cls}|${planet.wet ? 1 : 0}|${planet.bare === true ? 1 : 0}|${ringKeyOf(ring)}`
   const hit = cache.get(key)
@@ -292,7 +339,7 @@ export function generateSurface(planet: PlanetSpec, cls: PlanetClass, seed: numb
     cache.set(key, hit)
     return hit
   }
-  const surface = buildSurface(planet, cls, seed >>> 0, ring)
+  const surface = yield* buildSlices(planet, cls, seed >>> 0, ring)
   cache.set(key, surface)
   if (cache.size > CACHE_LIMIT) {
     const oldest = cache.keys().next().value

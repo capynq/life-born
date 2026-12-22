@@ -1,9 +1,10 @@
 import type { PlanetSpec } from '../systems'
 import { hash32 } from '../sim/rng'
 import { TRIP_KIND, TRIP_PLACE } from '../systems/civ/trips.constants'
-import { bodyRadiusPx } from './closeup'
 import type { Framebuffer } from './framebuffer'
-import { moonAnchorInto, moonBoundPx, moonOrbitsBlendPx, moonVisible, planetAnchorInto, planetRadiusPx, type Point } from './planetGeometry'
+import { moonPathsPx } from './moonLayout'
+import { moonAnchorInto, moonVisible, planetAnchorInto, type Point } from './planetGeometry'
+import { drawnPlanetPx } from './planetSize'
 import { ringHabitatInto, ringMarkHabitats } from './sceneSwarms'
 import { shellRadiusPx } from './swarmStars'
 import type { ActiveSystem } from './sceneState'
@@ -11,11 +12,11 @@ import { BUILDER_DEPTH, BUILDER_SPREAD, FLASH_INKS, HOP_BEND, MOON_BEND, SHUTTLE
 import { RING_MARK_PAD_PX } from './homeRingMark.constants'
 import { handover, laneKey, rowDrawn } from './trafficHandover'
 import { LANE } from './trafficLanes'
-import { arc, at, craftAt, head, hide, path, put } from './trafficPath'
+import { arc, at, craftAt, head, path, put } from './trafficPath'
 import type { CivScene } from './territoryScene'
 import type { SystemCraft, TripCraft } from './trafficTypes'
 
-/* The watched system's real trips in the system view (LB-133 sysTrips; design 3.1): one craft a row, at its true share of its trip between the drawn places of its real ends (a world, a moon, a ring habitat, the swarm's shell), on the same arcs and in the same chevron as the steady flow, on the lanes the handover gives to the rows (trafficHandover.ts). A recalled craft flies home from where it turned; a lost one is a small dim flash at its place. Each drawn craft's head is kept for the hover (tripMarks). Returns the pixels written. */
+/* The watched system's real trips in the system view (LB-133 sysTrips; design 3.1): one craft a row, at its true share of its trip between the drawn places of its real ends (a world, a moon, a ring habitat, the swarm's shell), on the same arcs and in the same hull as the steady flow, on the lanes the handover gives to the rows (trafficHandover.ts). A recalled craft flies home from where it turned; a lost one is a small dim flash at its place. Each drawn craft's head is kept for the hover (tripMarks). Returns the pixels written. */
 
 const UNIT = 1 / 4294967296
 const a: Point = { x: 0, y: 0 }
@@ -107,8 +108,7 @@ function keyOf(sysId: number, l: Lane): number {
 
 /* The path of lane `l` from its world at `a`, into trafficPath's path; the ends' clearances, or null when the far end is not drawn now. */
 function pathOf(sys: ActiveSystem, l: Lane, from: PlanetSpec, planets: readonly PlanetSpec[], craft: SystemCraft | undefined, zoom: number, t: number): { endA: number; endB: number } | null {
-  const fromPx = bodyRadiusPx(planetRadiusPx(from.radiusEarth), zoom)
-  hide.r = 0
+  const fromPx = drawnPlanetPx(sys.full, from, zoom)
   if (l.kind === LANE.hop) {
     const to = planets.find((p) => p.index === l.far)
     if (to === undefined) {
@@ -116,11 +116,11 @@ function pathOf(sys: ActiveSystem, l: Lane, from: PlanetSpec, planets: readonly 
     }
     planetAnchorInto(b, sys.sx, sys.sy, zoom, to, t)
     arc(a.x, a.y, b.x, b.y, sys.sx, sys.sy, HOP_BEND, false)
-    return { endA: fromPx + 1, endB: bodyRadiusPx(planetRadiusPx(to.radiusEarth), zoom) + 1 }
+    return { endA: fromPx + 1, endB: drawnPlanetPx(sys.full, to, zoom) + 1 }
   }
   if (l.kind === LANE.moon) {
-    const orbit = moonOrbitsBlendPx(fromPx, from, moonBoundPx(sys.full, sys.full.planets.indexOf(from), zoom), zoom, moonOrbits)[l.far]
-    if (orbit === undefined || !moonVisible(orbit) || from.moons[l.far] === undefined) {
+    const orbit = moonPathsPx(sys.full, from, zoom, moonOrbits)[l.far]
+    if (orbit === undefined || !moonVisible(orbit, fromPx) || from.moons[l.far] === undefined) {
       return null
     }
     moonAnchorInto(b, a.x, a.y, orbit, from.moons[l.far], t)
@@ -135,9 +135,6 @@ function pathOf(sys: ActiveSystem, l: Lane, from: PlanetSpec, planets: readonly 
     }
     ringHabitatInto(b, a.x, a.y, rr, craft.ring, Math.max(0, l.far) % habitats, habitats)
     arc(a.x, a.y, b.x + 0.5, b.y + 0.5, sys.sx, sys.sy, MOON_BEND, true)
-    hide.x = a.x
-    hide.y = a.y
-    hide.r = fromPx
     return { endA: 0, endB: 0 }
   }
   const r = shellRadiusPx(sys, zoom) * BUILDER_DEPTH
@@ -190,6 +187,5 @@ export function drawTrips(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft
       mark(trip, sys, head.x, head.y, civ.tripYear)
     }
   }
-  hide.r = 0
   return n
 }

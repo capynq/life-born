@@ -37,9 +37,6 @@ import { reducedMotion } from '../../ui/motion'
 import { ART_SCALE } from '../../config'
 
 const DRAW_SAMPLE_LIMIT = 600
-/* A planet's name label (SystemLabels, --fs-xs) as the civ banners keep clear of it. */
-const SYSTEM_LABEL_CHAR_PX = 7.4
-const SYSTEM_LABEL_H_PX = 18
 
 export interface DrawPhaseDeps {
   canvas: HTMLCanvasElement
@@ -148,6 +145,7 @@ export class DrawPhase {
       twinkle: opening.finale.twinkle(realTime),
       civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still: reducedMotion(), lookup: this.d.lookup }),
       impacts: this.d.impacts.look.set,
+      worldRig: closeUp.worldRig,
       ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0) : undefined,
     }
     if (this.d.civs.seen) {
@@ -189,7 +187,6 @@ export class DrawPhase {
   labels(c: TickContext): void {
     const { client, camera, scene, toasts, galaxies, galaxyWatch, galaxyLabels, systemLabels, toastPolicy, planetToasts, finder } = this.d
     const { at, galaxiesImaged, frame } = c
-    systemLabels.update(scene.systemLabels)
     finder.refresh(at, frame)
     const farGlows = starLodAlpha(camera.zoom, farZoomOf(galaxies.list)) < 1
     const laid = layoutGalaxyLabels(galaxiesImaged, camera, galaxyWatch.labelList, scene.borders, galaxyWatch.sel?.uid ?? null, galaxyWatch.avoid(at), farGlows)
@@ -200,10 +197,7 @@ export class DrawPhase {
     if (strip !== null) {
       boxes.push(strip)
     }
-    for (const l of scene.systemLabels) {
-      boxes.push({ x: l.x * ART_SCALE - 2, y: l.y * ART_SCALE - 2, w: l.text.length * SYSTEM_LABEL_CHAR_PX + 4, h: SYSTEM_LABEL_H_PX })
-    }
-    this.d.civPage.presence.labels(frame, c.realTime, bands.system, bands.far, boxes, camera.viewW * ART_SCALE, camera.viewH * ART_SCALE, this.d.closeUp.city?.depth ?? 0)
+    systemLabels.update(this.d.civPage.presence.labels(frame, c.realTime, { ...bands, surface: this.d.closeUp.city?.depth ?? 0 }, boxes, camera.viewW * ART_SCALE, camera.viewH * ART_SCALE, scene.tags))
     toasts.push(planetToasts.observe(scene.systemVisibility, client.latest?.time ?? 0))
     if (client.latest) {
       toasts.push(toastPolicy.onPairs(client.latest))

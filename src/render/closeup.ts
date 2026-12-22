@@ -17,7 +17,6 @@ export const FAMILY_RADIUS_MAX_PX = 40
 export const FAMILY_MOONLESS_PX = 24
 export const SIZE_REF_PX = 6
 export const END_MIN_SHARE = 0.3
-export const FADE_IN_TO = 2 * Z0
 
 export interface ClosePoint {
   x: number
@@ -104,12 +103,6 @@ export function familyZoom(basePx: number, outerOrbitWorld: number, artW: number
   }
   const orbitZoom = (FAMILY_FRAME_FRACTION * Math.min(artW, artH)) / outerOrbitWorld
   return Math.min(maxZoom, Math.max(minZoom, orbitZoom))
-}
-
-/* What appears only past Z0 (a planet's moons and their rings) fades in over one shared ramp instead of dropping in. */
-export function fadeIn(zoom: number): number {
-  const t = Math.min(1, Math.max(0, (zoom - Z0) / (FADE_IN_TO - Z0)))
-  return t * t * (3 - 2 * t)
 }
 
 export function closeAlpha(zoom: number): number {

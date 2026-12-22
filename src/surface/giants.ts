@@ -1,6 +1,7 @@
 import { ValueNoise3 } from './noise'
 import { TERRAIN } from './terrain'
 import { unitFrom } from './seed'
+import type { Slices } from './slices'
 
 export type GiantKind = 'gas-giant' | 'ice-giant' | 'greenhouse'
 
@@ -19,6 +20,7 @@ const STORM_SIZE_RANGE = 0.08
 const STORM_CHANCE = 0.45
 const TURB_COARSE = 0.05
 const TURB_FINE = 0.02
+const ROWS_A_SLICE = 24
 
 function bandsFor(kind: GiantKind): readonly number[] {
   if (kind === 'gas-giant') {
@@ -30,7 +32,7 @@ function bandsFor(kind: GiantKind): readonly number[] {
   return DECK_BANDS
 }
 
-export function buildGiantMap(kind: GiantKind, seed: number, cols: number, rows: number): GiantMap {
+export function* giantSlices(kind: GiantKind, seed: number, cols: number, rows: number): Slices<GiantMap> {
   const noise = new ValueNoise3(seed ^ 0x6a17)
   const height = new Float32Array(cols * rows)
   const terrain = new Uint8Array(cols * rows)
@@ -65,6 +67,9 @@ export function buildGiantMap(kind: GiantKind, seed: number, cols: number, rows:
           terrain[i] = stormCode
         }
       }
+    }
+    if (row % ROWS_A_SLICE === ROWS_A_SLICE - 1) {
+      yield
     }
   }
   return { height, terrain, storm }
