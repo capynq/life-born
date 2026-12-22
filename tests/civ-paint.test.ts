@@ -303,14 +303,14 @@ describe('the civilisation paint on a globe', () => {
 })
 
 const PINS = {
-  settled: 2723594794,
-  cities: 3494158285,
-  starfaring: 3669358404,
-  war: 2710502208,
-  golden: 2881263991,
-  ended: 23397268,
-  colony: 831471279,
-  ice: 3984455119,
+  settled: 1232017603,
+  cities: 2247956516,
+  starfaring: 3678421947,
+  war: 763593924,
+  golden: 1848399476,
+  ended: 291935034,
+  colony: 738139421,
+  ice: 712664412,
 }
 
 function civFrame(p: { rows?: number[][]; lights?: number[][]; epitaphs?: number[][]; stars?: { id: number; sys: number }[] }): FrameData {

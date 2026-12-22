@@ -155,7 +155,7 @@ export function withLook(base: Climate, inputs: RampInputs): Climate {
   }
   let hit = mine.get(key)
   if (hit === undefined) {
-    hit = { ...base, ramp: ramp.ramp, night: ramp.night, heat: ramp.heat }
+    hit = { ...base, ramp: ramp.ramp, night: ramp.night, heat: ramp.heat, tint: inputs }
     mine.set(key, hit)
   }
   return hit

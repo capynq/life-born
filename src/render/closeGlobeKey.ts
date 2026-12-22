@@ -24,6 +24,8 @@ export interface FrameKey {
   compAmt: number
   dim: number
   world: number
+  /* The stamp of a solid world's ground (LB-134), which sharpens over a few draws; 0 for a cloud world. */
+  ground: number
 }
 
 export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
@@ -50,6 +52,7 @@ export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.compAngle === b.compAngle &&
     a.compAmt === b.compAmt &&
     a.dim === b.dim &&
-    a.world === b.world
+    a.world === b.world &&
+    a.ground === b.ground
   )
 }

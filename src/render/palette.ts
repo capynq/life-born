@@ -135,3 +135,20 @@ export const RAMP = {
   ocean: [27, 28, 29, 30],
   lava: [43, 44, 45],
 } as const
+
+/* The palette colour closest to an RGB triple (0 to 255). */
+export function nearestColour(r: number, g: number, b: number): number {
+  let best = 0
+  let bestD = Infinity
+  for (let c = 0; c < PALETTE_SIZE; c++) {
+    const dr = PALETTE_RGB[c * 3] - r
+    const dg = PALETTE_RGB[c * 3 + 1] - g
+    const db = PALETTE_RGB[c * 3 + 2] - b
+    const d = dr * dr + dg * dg + db * db
+    if (d < bestD) {
+      bestD = d
+      best = c
+    }
+  }
+  return best
+}

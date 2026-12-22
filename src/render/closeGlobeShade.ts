@@ -1,9 +1,9 @@
-import { TERRAIN, TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
+import { TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
 import { BAYER4 } from './dither'
-import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, HEAT_DAY_GLOW, HEAT_NIGHT_GLOW, LAVA_DAY_GLOW, LAVA_GLOW_INDEX, LAVA_NIGHT_GLOW, RIM_DAY, RIM_DAY_PALE, RIM_NIGHT, RIM_NIGHT_PALE, SHADE_STEPS, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globe'
-import { C, PALETTE_RGB, PALETTE_SIZE } from './palette'
+import { CLOUD_DAY_RAMP, CLOUD_NIGHT, DEFAULT_TILT, DITHER_BAND, FRESH_GLOW, HEAT_DAY_GLOW, HEAT_NIGHT_GLOW, LAVA_GLOW_INDEX, RIM_DAY, RIM_DAY_PALE, RIM_NIGHT, RIM_NIGHT_PALE, SHADE_STEPS, TWILIGHT_BAND, globeLightInto, type GlobeLight } from './globeLight'
+import { C, nearestColour, PALETTE_RGB } from './palette'
 import type { SpriteBuffers } from './closeGlobeSprite'
-import type { SpriteTable } from './closeGlobeTable'
+import { VIEW_CT, VIEW_ST, type SpriteTable } from './closeGlobeTable'
 
 const RIM_DITHER = 0.75
 const SHEAR_BANDS = 256
@@ -35,8 +35,13 @@ export interface Shading {
   lx: number
   ly: number
   lz: number
+  /* The cosine and sine of the axis' lean toward the viewer. */
+  viewCt: number
+  viewSt: number
   phX: number
   phY: number
+  /* How far the ground's dither has moved along with the turning ground, in art pixels. */
+  ride: number
   rotTurns: number
   shearAmp: number
   W: number
@@ -92,8 +97,11 @@ export function blankShading(): Shading {
     lx: 0,
     ly: 0,
     lz: 1,
+    viewCt: VIEW_CT,
+    viewSt: VIEW_ST,
     phX: 0,
     phY: 0,
+    ride: 0,
     rotTurns: 0,
     shearAmp: 0,
     W: 1,
@@ -138,22 +146,6 @@ const AMBIENT_SOFT = 0.35
 const AMBIENT_REACH = 7
 const NO_LADDER = new Uint8Array(0)
 
-function nearestColour(r: number, g: number, b: number): number {
-  let best = 0
-  let bestD = Infinity
-  for (let c = 0; c < PALETTE_SIZE; c++) {
-    const dr = PALETTE_RGB[c * 3] - r
-    const dg = PALETTE_RGB[c * 3 + 1] - g
-    const db = PALETTE_RGB[c * 3 + 2] - b
-    const d = dr * dr + dg * dg + db * db
-    if (d < bestD) {
-      bestD = d
-      best = c
-    }
-  }
-  return best
-}
-
 /* Per terrain, four palette colours from its night colour up to its lowest day shade, picked by nearest colour: the steps a faint ambient light climbs. */
 let lastLadder: { ramp: ArrayLike<number>; night: ArrayLike<number>; out: Uint8Array } | null = null
 
@@ -175,6 +167,7 @@ function ladderOf(ramp: ArrayLike<number>, night: ArrayLike<number>): Uint8Array
   return out
 }
 
+/* A world under a cloud deck (a giant or a greenhouse): four flat steps of its deck's colours. Solid worlds are lit by relief/reliefShade.ts. */
 export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers): void {
   const count = table.count
   const sx = table.sx
@@ -210,6 +203,7 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
   const ramp = s.ramp
   const night = s.night
   const hasCells = s.hasCells
+  const world = s.world
   const hasSplash = s.splash !== undefined
   const splash = s.splash ?? NO_CELLS
   const hasGlow = s.glow !== undefined
@@ -234,7 +228,6 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
   const ringNy = s.ringNy
   const ringNz = s.ringNz
   const nDotL = ringNy * ly + ringNz * lz
-  const world = s.world
   const heatDay = s.heat * HEAT_DAY_GLOW
   const heatNight = s.heat * HEAT_NIGHT_GLOW
   const dimLadder = ambient > 0 ? ladderOf(ramp, night) : NO_LADDER
@@ -340,7 +333,7 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
         }
         colour = dimLadder[tcode * AMBIENT_STEPS + step + (pos - step > bayer ? 1 : 0)]
       } else if (lit <= 0) {
-        strength = (tcode === TERRAIN.lava ? LAVA_NIGHT_GLOW : heatNight) + glowHere * FRESH_GLOW
+        strength = heatNight + glowHere * FRESH_GLOW
         const useRamp = lit > -TWILIGHT_BAND && bayer < 1 + lit / TWILIGHT_BAND
         let faint = 0
         if (hasComp) {
@@ -374,7 +367,7 @@ export function shadeSprite(table: SpriteTable, s: Shading, buf: SpriteBuffers):
             }
           }
         }
-        strength = (tcode === TERRAIN.lava ? LAVA_DAY_GLOW : heatDay) + glowHere * FRESH_GLOW
+        strength = heatDay + glowHere * FRESH_GLOW
         colour = ramp[tcode * SHADE_STEPS + kk]
       }
       if (hasLight && !cloudHit && cell >= 0) {

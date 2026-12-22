@@ -1,5 +1,6 @@
 import { Bloom } from '../render/bloom'
 import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
+import { GroundView } from '../render/relief/groundView'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
@@ -66,7 +67,8 @@ export class PlanetPortrait {
   private readonly radius: number
   private readonly slot = new MorphSurface()
   readonly note = new MorphNote()
-  private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 }, clouds: true }
+  private readonly ground = new GroundView()
+  private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 }, clouds: true, ground: this.ground }
   private planet: PlanetSpec | null = null
   private tilt = 0
   private dirty = true
@@ -168,7 +170,7 @@ export class PlanetPortrait {
     this.lastRotation = rotation
     this.lastLightX = light.x
     this.lastLightY = light.y
-    this.dirty = false
+    this.dirty = this.ground.pending
   }
 
   private orbitSeason(gameTime: number): number {

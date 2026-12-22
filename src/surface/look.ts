@@ -36,11 +36,11 @@ const UNDER_ICE_AMOUNT = 1
 const GIANT_HEAT_SCALE = 0.55
 const FAMILIES = 5
 /* Light sources and the loud magentas are never what a recoloured surface snaps to. */
-const SKIPPED = new Set<number>([C.starDeepRed, C.starRed, C.starOrange, C.starYellow, C.starPale, C.starWhiteBlue, C.starBlue, C.plum, C.violet, C.orchid, C.lava, C.lavaBright])
+export const SKIPPED = new Set<number>([C.starDeepRed, C.starRed, C.starOrange, C.starYellow, C.starPale, C.starWhiteBlue, C.starBlue, C.plum, C.violet, C.orchid, C.lava, C.lavaBright])
 
 type Rgb = readonly [number, number, number]
 
-interface Tint {
+export interface Tint {
   rgb: Rgb
   amount: number
 }
@@ -241,7 +241,7 @@ function flattened(colour: number, toward: Rgb, amount: number): number {
   return nearestPlanetColour(mix(0), mix(1), mix(2))
 }
 
-function recolour(colour: number, tint: Tint, weight: number, darken: number, gain: Rgb | null): number {
+export function recolour(colour: number, tint: Tint, weight: number, darken: number, gain: Rgb | null): number {
   let r = PALETTE_RGB[colour * 3]
   let g = PALETTE_RGB[colour * 3 + 1]
   let b = PALETTE_RGB[colour * 3 + 2]
@@ -259,6 +259,15 @@ function recolour(colour: number, tint: Tint, weight: number, darken: number, ga
     b *= gain[2]
   }
   return nearestPlanetColour(r, g, b)
+}
+
+/* How a hot world's ground reddens and darkens, by its heat (0 to 1). */
+export function scorchOf(heat: number): Tint {
+  return { rgb: SCORCH, amount: HEAT_AMOUNT * heat }
+}
+
+export function scorchDarken(heat: number): number {
+  return HEAT_DARKEN * heat
 }
 
 const ramps = new Map<string, RampLook | null>()
@@ -300,7 +309,7 @@ function buildRamp(i: RampInputs): RampLook | null {
   if (rock === null && giant === null && heat === 0 && gain === null) {
     return null
   }
-  const hot: Tint = { rgb: SCORCH, amount: HEAT_AMOUNT * heat * (i.gas || i.ice ? GIANT_HEAT_SCALE : 1) }
+  const hot = scorchOf(heat * (i.gas || i.ice ? GIANT_HEAT_SCALE : 1))
   const ramp = Uint8Array.from(CELL_RAMP_FLAT)
   const night = Uint8Array.from(CELL_NIGHT)
   for (let shade = 0; shade < SHADE_COUNT; shade++) {
@@ -316,7 +325,7 @@ function buildRamp(i: RampInputs): RampLook | null {
         }
       }
       if (heatW > 0) {
-        colour = recolour(colour, hot, 1, HEAT_DARKEN * heat, null)
+        colour = recolour(colour, hot, 1, scorchDarken(heat), null)
       }
       if (gain !== null && shade !== TERRAIN.lava && shade < CIV_SHADE_BASE) {
         colour = recolour(colour, { rgb: [0, 0, 0], amount: 0 }, 0, 0, gain)

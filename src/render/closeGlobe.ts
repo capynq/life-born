@@ -13,6 +13,10 @@ import { buildTable, fillTable, makeTable, tableCount, type SpriteTable } from '
 import { blit, ensureSprite, newSpriteBuffers, type SpriteBuffers } from './closeGlobeSprite'
 import { orbitPass, stationPass } from './closeGlobeOrbit'
 import { ringOuterE, ringPass } from './closeGlobeRing'
+import { GroundView } from './relief/groundView'
+import { reliefLookOf, type ReliefLook } from './relief/reliefLook'
+import { shadeRelief } from './relief/reliefShade'
+import { isCloudWorld } from '../surface/morphPlan'
 import { sameKey, type FrameKey } from './closeGlobeKey'
 import { projectGlobeCell, WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
 import { hasWarMarks } from './worldWar'
@@ -93,7 +97,9 @@ export class CloseGlobe {
   private lightCells: LightCells | null = null
   private paintSet: readonly PaintLayer[] = NO_PAINT
   private orbits: readonly OrbitSprite[] = NO_ORBITS
+  private readonly ground = new GroundView()
   private worldLayer: WorldGlobeLayer | null = null
+  private ditherFrom = 0
   private drawnX = 0
   private drawnY = 0
 
@@ -109,6 +115,7 @@ export class CloseGlobe {
     const climate = slot.climateMap ?? undefined
     this.prepareOverlay(options.overlay, surface)
     const map = this.mapFor(surface, climate, R)
+    const look = this.groundFor(this.detail?.bestSurface ?? surface, this.detail?.bestClimate ?? climate, R)
     const day = slot.day
     const ring = surface.rings ?? null
     const half = Math.ceil(Math.max(R + 1, ring === null ? 0 : ringOuterE(ring, R) * R)) + 2
@@ -151,11 +158,13 @@ export class CloseGlobe {
       compAmt,
       dim: options.ambient === undefined ? 100 : Math.round(Math.min(1, Math.max(0, options.ambient)) * 100),
       world: world?.key ?? 0,
+      ground: look === null ? 0 : this.ground.stamp,
     }
     let rendered = false
     if (!sameKey(this.key, key)) {
+      this.carryDither(key)
       const table = this.geometryFor(R, half)
-      this.render(table, surface, climate, this.detail?.bestClimate ?? climate, map, ring, key, day, time, world)
+      this.render(table, surface, climate, this.detail?.bestClimate ?? climate, map, look, ring, key, day, time, world)
       this.key = world !== undefined && this.worldLayer?.rough === true ? { ...key, world: -1 } : key
       rendered = true
       this.stats.renders++
@@ -211,6 +220,35 @@ export class CloseGlobe {
     detail.setPaint(this.paintSet, this.bodyVersion)
     detail.request(detailWidthFor(R))
     detail.bakeAll()
+    if (!isCloudWorld(surface)) {
+      this.ground.settle(reliefLookOf(surface, detail.bestClimate), R)
+    }
+  }
+
+  /* The ground's dither rides along as it turns and stands still while the size changes, so it never crawls over the relief. */
+  private carryDither(next: FrameKey): void {
+    const last = this.key
+    if (last === null || last.surface !== next.surface) {
+      this.ditherFrom = 0
+      return
+    }
+    const step = next.rot - last.rot
+    if (last.R !== next.R) {
+      this.ditherFrom += step
+    } else if (Math.abs(step) > Math.PI * next.R) {
+      /* Past the end of a turn the angle starts over; the dither goes on by the pixel or two the ground really moved. */
+      this.ditherFrom += step - Math.round(step - Math.sign(step) * TAU * next.R)
+    }
+  }
+
+  /* What a solid world's ground is drawn from (the state its map was baked from, so a change shows its map and its ground together), with one more slice of its finer levels made once the map itself is ready; null for a cloud world. */
+  private groundFor(surface: Surface, climate: Climate | undefined, R: number): ReliefLook | null {
+    if (isCloudWorld(surface)) {
+      return null
+    }
+    const look = reliefLookOf(surface, climate)
+    this.ground.update(look, R, this.detail?.pending !== true)
+    return look
   }
 
   private prepareOverlay(overlay: BodyOverlay | undefined, surface: Surface): void {
@@ -255,6 +293,7 @@ export class CloseGlobe {
     } else if (source === surface && this.detailClimate === climate) {
       return detail
     } else if (sameCells(source, this.detailClimate, surface, climate)) {
+      detail.adopt(surface, climate)
       this.detailSource = surface
       this.detailClimate = climate
       return detail
@@ -304,6 +343,7 @@ export class CloseGlobe {
     climate: Climate | undefined,
     painted: Climate | undefined,
     map: DetailMap,
+    look: ReliefLook | null,
     ring: RingSpec | null,
     key: FrameKey,
     day: number,
@@ -324,6 +364,7 @@ export class CloseGlobe {
     s.ambient = key.dim < 100 ? key.dim / 100 : 0
     s.phX = key.phaseX
     s.phY = key.phaseY
+    s.ride = this.ditherFrom - key.rot
     s.rotTurns = key.rot / R / TAU
     s.shearAmp = key.shear === 0 ? 0 : key.shear / R / TAU
     s.W = map.width
@@ -371,7 +412,11 @@ export class CloseGlobe {
     }
     const layer = world === undefined ? null : (this.worldLayer ??= new WorldGlobeLayer())
     s.world = layer === null || world === undefined ? null : layer.prepare(this.buf, map, this.detail, surface, world)
-    shadeSprite(table, s, this.buf)
+    if (look === null) {
+      shadeSprite(table, s, this.buf)
+    } else {
+      shadeRelief(table, s, look, this.ground, this.buf)
+    }
     if (layer !== null && world !== undefined) {
       layer.apply(s, this.buf, surface, world)
     }

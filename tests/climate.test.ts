@@ -12,6 +12,7 @@ import {
 } from '../src/surface'
 import type { Climate, Surface } from '../src/surface/types'
 import type { PlanetClass, PlanetSpec } from '../src/systems/types'
+import { warmDraw } from './helpers/warmDraw'
 
 const SEEDS = [11, 2024, 77777, 4242, 9001]
 const TEN_SEEDS = [11, 2024, 77777, 4242, 9001, 31337, 555, 8080, 123457, 999331]
@@ -295,9 +296,7 @@ describe('climate timing', () => {
     const { surface, climate } = build('temperate', seed, 288)
     const fb = new Framebuffer(256, 256)
     const opts = { rotation: 0, lightDir: { x: -1, y: 0 } }
-    for (let i = 0; i < 5; i++) {
-      drawGlobe(fb, fb.emissive, 128.5, 127.25, 48, surface, opts, climate)
-    }
+    warmDraw(() => drawGlobe(fb, fb.emissive, 128.5, 127.25, 48, surface, opts, climate), 2)
     const times: number[] = []
     for (let i = 0; i < 50; i++) {
       opts.rotation = i * 0.11

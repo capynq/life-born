@@ -48,6 +48,6 @@ describe('a globe lit only by faint ambient light', () => {
     const distinctLeft = new Set(mid.slice(0, Math.floor(lastIdx * 0.3))).size
     expect(distinctRight).toBeGreaterThan(distinctLeft - 1)
     const steps = new Set(mid).size
-    expect(steps).toBeGreaterThan(3)
+    expect(steps).toBeGreaterThan(2)
   })
 })

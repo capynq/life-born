@@ -1,6 +1,7 @@
 import { RIVER_SHADE } from '../surface/biomes'
 import { ValueNoise3 } from '../surface/noise'
 import type { PaintLayer } from '../surface/overlay'
+import { isCloudWorld } from '../surface/morphPlan'
 import { TERRAIN } from '../surface/terrain'
 import type { Climate, Surface } from '../surface/types'
 import { bayer } from './dither'
@@ -73,10 +74,11 @@ export function paintedCode(paint: readonly PaintLayer[], cell: number, base: nu
   return code
 }
 
+/* Each cell's shade as the globe paints it. A solid world part way through a change reads its plain shades, since its materials bring their own colours; a cloud world reads the codes of the joined ramp. */
 export function cellCodesFor(surface: Surface, climate?: Climate): Uint8Array {
   const count = surface.cols * surface.rows
   const out = new Uint8Array(count)
-  const shade = climate === undefined ? surface.terrain : climate.shade
+  const shade = climate === undefined ? surface.terrain : isCloudWorld(surface) ? climate.shade : climate.plain ?? climate.shade
   const river = climate?.river
   for (let cell = 0; cell < count; cell++) {
     let code = shade[cell]
@@ -108,7 +110,9 @@ export class GlobeDetail {
   private stale = false
   private paint: readonly PaintLayer[] = NO_PAINT
   private paintVersion = -1
-  private readonly climate: Climate | undefined
+  private surface: Surface
+  private climate: Climate | undefined
+  private readySurface: Surface
   private readyFrom: Climate | undefined
   private warmed = false
   private cellBuild: { key: string; bake: Bake; out: Uint16Array } | null = null
@@ -121,17 +125,20 @@ export class GlobeDetail {
     this.noiseX = new ValueNoise3(surface.seed ^ NOISE_SALT_X)
     this.noiseY = new ValueNoise3(surface.seed ^ NOISE_SALT_Y)
     this.cellCode = cellCodesFor(surface, climate)
+    this.surface = surface
     this.climate = climate
     if (warm !== undefined && warm.seedKey === surface.seed) {
       this.warpX = warm.warpX
       this.warpY = warm.warpY
       this.ready = warm.ready
+      this.readySurface = warm.readySurface
       this.readyFrom = warm.readyFrom
       this.warmed = true
       this.stale = true
       this.fresh = 0
     } else {
       this.ready = { width: this.cols, height: this.rows, code: this.cellCode }
+      this.readySurface = surface
       this.readyFrom = climate
       this.fresh = this.cols
     }
@@ -144,6 +151,21 @@ export class GlobeDetail {
   /* The climate the best map's codes were baked from: while a warm detail still shows the previous map, its ramps are the ones that paint it. */
   get bestClimate(): Climate | undefined {
     return this.readyFrom
+  }
+
+  /* The surface that belongs to `bestClimate`: a world part way through a change has both or neither from its new state. */
+  get bestSurface(): Surface {
+    return this.readySurface
+  }
+
+  /* A new state of the world that paints the very same cells: what is baked, or baking, for the old one is the new one's. */
+  adopt(surface: Surface, climate: Climate | undefined): void {
+    if (this.readySurface === this.surface && this.readyFrom === this.climate) {
+      this.readySurface = surface
+      this.readyFrom = climate
+    }
+    this.surface = surface
+    this.climate = climate
   }
 
   /* Whether the best map is still the one a previous climate left while this one bakes. */
@@ -165,6 +187,7 @@ export class GlobeDetail {
     this.fresh = 0
     if (this.ready.width === this.cols) {
       this.ready = { width: this.cols, height: this.rows, code: this.canonicalCodes() }
+      this.readySurface = this.surface
       this.readyFrom = this.climate
       this.stale = false
     } else {
@@ -205,6 +228,7 @@ export class GlobeDetail {
       this.fresh = bake.width
       if (!this.stale || bake.width >= this.ready.width || (this.warmed && bake.width >= this.target)) {
         this.ready = { width: bake.width, height: bake.height, code: bake.code }
+        this.readySurface = this.surface
         this.readyFrom = this.climate
         this.stale = false
       }

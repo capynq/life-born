@@ -4,6 +4,7 @@ import { Framebuffer } from '../src/render/framebuffer'
 import { buildSurface, clearSurfaceCache, generateSurface, planetSeed, samplePlanet, TERRAIN, ValueNoise3 } from '../src/surface'
 import type { PlanetClass } from '../src/systems/types'
 import { unitDirection } from '../src/surface/generate'
+import { warmDraw } from './helpers/warmDraw'
 
 const WATER_RANGE: Partial<Record<PlanetClass, [number, number]>> = {
   temperate: [0.55, 0.7],
@@ -192,9 +193,7 @@ describe('globe renderer', () => {
     const surface = generateSurface(samplePlanet('temperate', seed), 'temperate', seed)
     const fb = new Framebuffer(SIZE, SIZE)
     const opts = { rotation: 0, lightDir: { x: -1, y: 0 } }
-    for (let i = 0; i < 5; i++) {
-      drawGlobe(fb, fb.emissive, CX, CY, 48, surface, opts)
-    }
+    warmDraw(() => drawGlobe(fb, fb.emissive, CX, CY, 48, surface, opts), 2)
     const times: number[] = []
     for (let i = 0; i < 50; i++) {
       opts.rotation = i * 0.11

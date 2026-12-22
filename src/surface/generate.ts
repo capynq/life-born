@@ -248,7 +248,7 @@ function buildGiant(kind: GiantKind, seed: number, cols: number, rows: number): 
 const RADIUS_RAW_MIN = 1 / (CRATER_MIN_CELLS * CRATER_MIN_CELLS)
 const RADIUS_RAW_MAX = 1 / (CRATER_MAX_CELLS * CRATER_MAX_CELLS)
 
-function craterSpecs(seed: number, count: number): Crater[] {
+export function craterSpecs(seed: number, count: number): Crater[] {
   const craters: Crater[] = []
   for (let k = 0; k < count; k++) {
     const h1 = hash32(seed ^ 0x6f3d, k) / 4294967296
@@ -267,7 +267,7 @@ export function craterField(surface: Surface, seed: number, count: number): Surf
   const height = Float32Array.from(surface.height)
   const terrain = Uint8Array.from(surface.terrain)
   stampCraters(height, terrain, surface.cols, surface.rows, craterSpecs(seed, count))
-  return { ...surface, height, terrain }
+  return { ...surface, height, terrain, craters: { seed, count } }
 }
 
 export function buildSurface(planet: PlanetSpec, kind: PlanetClass, seed: number, ring: RingSpec | null = ringSpecFor(planet, kind)): Surface {
