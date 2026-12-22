@@ -9,7 +9,6 @@ export const DISSOLVE_STEPS = 8
 const FIRST_WIDTH = GROUND_WIDTHS[1]
 /* A globe reads the finest level whose texels are still about a pixel wide, so nothing flickers between pixels as it turns. */
 const WIDTH_PER_R = 8.2
-const NO_GROUND: GroundLevel = { width: 2, texels: new Int32Array(2) }
 
 let windowStart = Number.NEGATIVE_INFINITY
 let spent = 0
@@ -58,7 +57,7 @@ export class GroundView {
 
   update(look: ReliefLook, R: number, bake: boolean): void {
     const want = groundWidthFor(R)
-    const key = look.sides.map((side) => (side.surface === null ? '-' : groundKey(side.surface))).join('|')
+    const key = look.sides.map((side) => groundKey(side.surface)).join('|')
     if (key !== this.key) {
       this.key = key
       this.before = null
@@ -68,9 +67,7 @@ export class GroundView {
     this.waiting = false
     if (bake) {
       for (const { surface } of look.sides) {
-        if (surface !== null) {
-          bakeWithin(surface, want)
-        }
+        bakeWithin(surface, want)
       }
     }
     if (this.before !== null) {
@@ -89,27 +86,16 @@ export class GroundView {
       this.step = 1
       this.share = 1 / DISSOLVE_STEPS
     }
-    this.waiting = this.shown.some((level) => level !== NO_GROUND && level.width !== want)
-  }
-
-  /* The picture has no ground (a cloud deck): nothing is shown, and nothing is waited for. */
-  rest(): void {
-    this.key = ''
-    this.shown = []
-    this.before = null
-    this.step = DISSOLVE_STEPS
-    this.waiting = false
+    this.waiting = this.shown.some((level) => level.width !== want)
   }
 
   /* Everything at once, for a picture drawn a single time. */
   settle(look: ReliefLook, R: number): void {
     const want = groundWidthFor(R)
     for (const { surface } of look.sides) {
-      if (surface !== null) {
-        wholeGround(surface, want)
-      }
+      wholeGround(surface, want)
     }
-    this.key = look.sides.map((side) => (side.surface === null ? '-' : groundKey(side.surface))).join('|')
+    this.key = look.sides.map((side) => groundKey(side.surface)).join('|')
     this.before = null
     this.step = DISSOLVE_STEPS
     this.waiting = false
@@ -126,6 +112,6 @@ export class GroundView {
   }
 
   private best(look: ReliefLook, want: number): GroundLevel[] {
-    return look.sides.map(({ surface }) => (surface === null ? NO_GROUND : readyGround(surface, want) ?? wholeGround(surface, Math.min(want, FIRST_WIDTH))))
+    return look.sides.map(({ surface }) => readyGround(surface, want) ?? wholeGround(surface, Math.min(want, FIRST_WIDTH)))
   }
 }

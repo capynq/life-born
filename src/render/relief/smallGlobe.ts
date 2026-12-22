@@ -1,5 +1,7 @@
+import { isCloudWorld } from '../../surface/morphPlan'
 import { cloudCover } from '../../surface/weather'
 import type { Climate, Surface } from '../../surface/types'
+import { ringInto, ringOuterE, ringPass } from '../closeGlobeRing'
 import { blankShading } from '../closeGlobeShade'
 import { blit, ensureSprite, newSpriteBuffers } from '../closeGlobeSprite'
 import { buildTable, type SpriteTable } from '../closeGlobeTable'
@@ -7,11 +9,12 @@ import type { Framebuffer } from '../framebuffer'
 import { cellCodesFor } from '../globeDetail'
 import { DEFAULT_DAY_LENGTH, DEFAULT_TILT, globeLightInto, TAU, type GlobeLight } from '../globeLight'
 import type { GlobeOptions } from '../globe'
+import { driftAt } from './deckDrift'
 import { GroundView } from './groundView'
 import { reliefLookOf } from './reliefLook'
 import { shadeRelief } from './reliefShade'
 
-/* A solid world drawn small and by itself (the card's portrait, the planet strip, the labs): the close-up's ground and light on the map's own cells. */
+/* A world drawn small and by itself (the card's portrait, the planet strip, the labs): the close-up's ground or cloud deck, light and rings, on the map's own cells. */
 const TABLES_KEPT = 6
 const RIVER_FLOORS = [
   { from: 80, floor: 1 },
@@ -57,7 +60,7 @@ function codesFor(surface: Surface, climate: Climate | undefined, R: number): Ui
   return codes
 }
 
-export function drawSmallSolid(fb: Framebuffer, emissive: Float32Array | undefined, cx: number, cy: number, R: number, surface: Surface, opts: GlobeOptions, climate: Climate | undefined): void {
+export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefined, cx: number, cy: number, R: number, surface: Surface, opts: GlobeOptions, climate: Climate | undefined): void {
   const look = reliefLookOf(surface, climate)
   const view = opts.ground ?? whole
   if (opts.ground === undefined) {
@@ -66,7 +69,8 @@ export function drawSmallSolid(fb: Framebuffer, emissive: Float32Array | undefin
     view.update(look, R, true)
   }
   const tilt = opts.tilt ?? DEFAULT_TILT
-  const reach = Math.ceil(R + 1) + 1
+  const ring = opts.rings === false ? null : surface.rings ?? null
+  const reach = Math.ceil(ring === null ? R + 1 : Math.max(R + 1, ringOuterE(ring, R) * R)) + 1
   const half = reach + (cx - Math.floor(cx))
   const halfY = reach + (cy - Math.floor(cy))
   const table = tableFor(R, half, halfY, tilt)
@@ -86,13 +90,17 @@ export function drawSmallSolid(fb: Framebuffer, emissive: Float32Array | undefin
   s.W = s.cols = surface.cols
   s.H = s.rows = surface.rows
   s.code = codesFor(surface, climate, R)
-  s.cloud = climate !== undefined && (opts.clouds ?? true) ? cloudCover(surface, climate, opts.gameTime ?? 0, opts.dayLength ?? DEFAULT_DAY_LENGTH) : undefined
+  s.cloud = climate !== undefined && (opts.clouds ?? true) && !isCloudWorld(surface) ? cloudCover(surface, climate, opts.gameTime ?? 0, opts.dayLength ?? DEFAULT_DAY_LENGTH) : undefined
   s.heat = climate?.heat ?? 0
   s.splash = surface.splash
   s.glow = surface.glow
-  s.ringOn = false
+  driftAt(s.drift, opts.drift ?? 0, R)
+  ringInto(s, ring)
   ensureSprite(sprite, Math.ceil(2 * Math.max(half, halfY)))
   shadeRelief(table, s, look, view, sprite)
+  if (ring !== null) {
+    ringPass(ring, R, half, s, sprite, halfY)
+  }
   sprite.live = sprite.live && emissive !== undefined
   blit(fb, ix, iy, sprite)
 }

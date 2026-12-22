@@ -8,6 +8,8 @@ export interface RingSpec {
   gapInner: number
   gapOuter: number
   seed: number
+  /* What it is made of; a gas giant's is left out, its look goes by its seed. */
+  stuff?: 'ice' | 'rock'
 }
 
 export const RING_NONE = 0
@@ -53,6 +55,7 @@ export function ringSpecFor(planet: PlanetSpec, cls: PlanetClass): RingSpec | nu
     gapInner: gapCentre - GAP_HALF_WIDTH,
     gapOuter: gapCentre + GAP_HALF_WIDTH,
     seed: h0,
+    ...(cls === 'gas-giant' || cls === 'hot-jupiter' ? {} : { stuff: cls === 'ice-giant' || cls === 'sub-neptune' ? ('ice' as const) : ('rock' as const) }),
   }
 }
 
@@ -70,22 +73,6 @@ export function ringOpacity(ring: RingSpec, rho: number): number {
   const wave = 0.5 * Math.sin(rho * 37 + (ring.seed & 255)) + 0.25 * Math.sin(rho * 91 + (ring.seed >>> 8 & 255))
   const value = 0.75 + 0.25 * wave
   return value < 0 ? 0 : value > 1 ? 1 : value
-}
-
-export const RING_TABLE_SIZE = 256
-const tables = new WeakMap<RingSpec, Float32Array>()
-
-export function ringTable(ring: RingSpec): Float32Array {
-  let table = tables.get(ring)
-  if (table === undefined) {
-    table = new Float32Array(RING_TABLE_SIZE)
-    const span = ring.outer - ring.inner
-    for (let k = 0; k < RING_TABLE_SIZE; k++) {
-      table[k] = ringOpacity(ring, ring.inner + (span * k) / (RING_TABLE_SIZE - 1))
-    }
-    tables.set(ring, table)
-  }
-  return table
 }
 
 export function ringHit(ring: RingSpec, u: number, v: number): number {

@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import { CloseGlobe } from '../src/render/closeGlobe'
-import { blankShading, shadeSprite } from '../src/render/closeGlobeShade'
+import { blankShading } from '../src/render/closeGlobeShade'
 import { ensureSprite, newSpriteBuffers } from '../src/render/closeGlobeSprite'
 import { buildTable } from '../src/render/closeGlobeTable'
 import { drawGlobe } from '../src/render/globe'
 import { clearGrounds } from '../src/render/relief/groundBake'
-import { GroundView } from '../src/render/relief/groundView'
+import { DISSOLVE_STEPS, GroundView, groundWidthFor } from '../src/render/relief/groundView'
 import { generateClimate } from '../src/surface'
 import { MORPH_STEPS } from '../src/surface/morph'
 import { Framebuffer } from '../src/render/framebuffer'
@@ -14,6 +14,7 @@ import { FEATURE } from '../src/render/relief/groundGrid'
 import { MAT, MAT_OF_SHADE, MATERIALS } from '../src/render/relief/materials.constants'
 import { matTable, TABLE_SHIFT } from '../src/render/relief/matTable'
 import { reliefLookOf } from '../src/render/relief/reliefLook'
+import { shadeRelief } from '../src/render/relief/reliefShade'
 import { PortraitSurface } from '../src/render/surfaceSlot'
 import { generateSurface, planetSeed, representativeTempK, samplePlanet, type Surface } from '../src/surface'
 import { LIFE_SHADE } from '../src/surface/biomes'
@@ -161,15 +162,27 @@ describe('the materials', () => {
     expect(share(MORPH_STEPS)).toBe(1)
   })
 
-  test('a card waiting for a finer ground stops waiting when it turns to a cloud world', () => {
+  test('a card waiting for a finer ground stops waiting once the deck it turned to is made', () => {
     clearGrounds()
     const ground = new GroundView()
     const fb = new Framebuffer(96, 96)
     const opts = { rotation: 0, lightDir: { x: -1, y: 0 }, ground }
     drawGlobe(fb, undefined, 48, 48, 40, surfaceOf('temperate'), opts)
     expect(ground.pending).toBe(true)
-    drawGlobe(fb, undefined, 48, 48, 40, surfaceOf('gas-giant'), opts)
+    const deck = surfaceOf('gas-giant')
+    const want = groundWidthFor(40)
+    drawGlobe(fb, undefined, 48, 48, 40, deck, opts)
+    expect(ground.pending).toBe(true)
+    expect(ground.shown[0].width).toBeLessThan(want)
+    const until = performance.now() + 4000
+    let draws = 0
+    while (ground.pending && performance.now() < until) {
+      drawGlobe(fb, undefined, 48, 48, 40, deck, opts)
+      draws++
+    }
     expect(ground.pending).toBe(false)
+    expect(ground.shown[0].width).toBe(want)
+    expect(draws).toBeGreaterThanOrEqual(DISSOLVE_STEPS - 1)
   })
 
   test('a cloud deck tells the layer painted over it which cell, whose land and what light each pixel has', () => {
@@ -178,7 +191,10 @@ describe('the materials', () => {
     ensureSprite(buf, 48)
     const n = buf.stride * buf.stride
     const world = { cell: new Int32Array(n).fill(-1), owner: new Uint8Array(n).fill(255), lit: new Float32Array(n), cells: null, owners: Uint8Array.from({ length: 8 * 4 }, (_, k) => k) }
-    shadeSprite(table, { ...blankShading(), R: 20, W: 8, H: 4, cols: 8, rows: 4, code: new Uint8Array(32), world }, buf)
+    const look = reliefLookOf(surfaceOf('gas-giant'), undefined)
+    const ground = new GroundView()
+    ground.settle(look, 20)
+    shadeRelief(table, { ...blankShading(), R: 20, W: 8, H: 4, cols: 8, rows: 4, code: new Uint8Array(32), world }, look, ground, buf)
     const mid = 24 * buf.stride + 24
     expect(world.cell[mid]).toBeGreaterThanOrEqual(0)
     expect(world.owner[mid]).toBe(world.cell[mid])

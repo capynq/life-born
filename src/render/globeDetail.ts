@@ -1,7 +1,6 @@
 import { RIVER_SHADE } from '../surface/biomes'
 import { ValueNoise3 } from '../surface/noise'
 import type { PaintLayer } from '../surface/overlay'
-import { isCloudWorld } from '../surface/morphPlan'
 import { TERRAIN } from '../surface/terrain'
 import type { Climate, Surface } from '../surface/types'
 import { bayer } from './dither'
@@ -74,11 +73,11 @@ export function paintedCode(paint: readonly PaintLayer[], cell: number, base: nu
   return code
 }
 
-/* Each cell's shade as the globe paints it. A solid world part way through a change reads its plain shades, since its materials bring their own colours; a cloud world reads the codes of the joined ramp. */
+/* Each cell's shade as the globe paints it. A world part way through a change reads its plain shades, since its materials bring their own colours. */
 export function cellCodesFor(surface: Surface, climate?: Climate): Uint8Array {
   const count = surface.cols * surface.rows
   const out = new Uint8Array(count)
-  const shade = climate === undefined ? surface.terrain : isCloudWorld(surface) ? climate.shade : climate.plain ?? climate.shade
+  const shade = climate === undefined ? surface.terrain : climate.plain ?? climate.shade
   const river = climate?.river
   for (let cell = 0; cell < count; cell++) {
     let code = shade[cell]

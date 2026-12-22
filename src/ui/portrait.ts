@@ -1,6 +1,8 @@
 import { Bloom } from '../render/bloom'
 import { drawGlobe, lockedRotation, type GlobeOptions } from '../render/globe'
+import { driftAt, DriftClock, type DriftNow } from '../render/relief/deckDrift'
 import { GroundView } from '../render/relief/groundView'
+import { reliefLookOf } from '../render/relief/reliefLook'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
@@ -10,9 +12,11 @@ import { DEFAULT_TILT } from '../render/globe'
 import type { WorldPaintSource } from '../render/worldGlobe'
 import { cellAt, WorldPortraitLayer } from '../render/worldPortrait'
 import { artCanvas, PORTRAIT_ART } from './artUnit'
+import { reducedMotion } from './motion'
 import { MorphNote } from './morphNote'
 import { axialTiltRad, planetSeed, type Climate } from '../surface'
 import type { PlanetLook } from '../surface/look'
+import { isCloudWorld } from '../surface/morphPlan'
 import type { PlanetClass, PlanetSpec } from '../systems/types'
 
 export { PortraitSurface }
@@ -75,6 +79,10 @@ export class PlanetPortrait {
   private lastClimate: Climate | null = null
   private lastMs = Number.NEGATIVE_INFINITY
   private lastRotation = Number.NaN
+  /* Its own clock of the winds: the close-up's runs only while that is open, and the two are never seen together. */
+  private readonly winds = new DriftClock()
+  private readonly drift: DriftNow = { step: 0, a: 0, b: 0, shareA: 1 }
+  private lastDrift = 0
   private lastLightX = Number.NaN
   private lastLightY = Number.NaN
   private gameTime = 0
@@ -126,6 +134,11 @@ export class PlanetPortrait {
     return cellAt(Math.floor(ax), Math.floor(ay), this.center, this.center, this.radius, this.lastRotation, Math.cos(tilt), Math.sin(tilt), surface.cols, surface.rows)
   }
 
+  /* Whether it shows a world wrapped in cloud, which has no clouds to put away. */
+  get deck(): boolean {
+    return this.slot.current !== null && isCloudWorld(this.slot.current)
+  }
+
   get artSize(): number {
     return this.fb.width
   }
@@ -141,7 +154,9 @@ export class PlanetPortrait {
       this.dirty = true
     }
     const rotation = this.spin ?? (this.slot.locked ? lockedRotation(light) : portraitRotation(gameTime, this.slot.day))
-    const moved = rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
+    this.winds.step(gameTime, nowMs / 1000, reducedMotion())
+    const drift = reliefLookOf(surface, this.slot.climateMap ?? undefined).windy ? driftAt(this.drift, this.winds.phase, this.radius).step : 0
+    const moved = drift !== this.lastDrift || rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
     if (!this.dirty && !moved) {
       return
     }
@@ -150,6 +165,7 @@ export class PlanetPortrait {
     }
     const opts = this.globeOptions
     opts.rotation = rotation
+    opts.drift = this.winds.phase
     opts.lightDir.x = light.x
     opts.lightDir.y = light.y
     opts.gameTime = gameTime
@@ -168,6 +184,7 @@ export class PlanetPortrait {
     this.presenter.present(this.fb, this.bloom)
     this.lastMs = nowMs
     this.lastRotation = rotation
+    this.lastDrift = drift
     this.lastLightX = light.x
     this.lastLightY = light.y
     this.dirty = this.ground.pending

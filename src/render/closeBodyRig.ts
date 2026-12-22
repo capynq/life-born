@@ -202,13 +202,10 @@ export class CloseBodyRig {
 
   /* The relief the picture stands on, made before it is shown. */
   private *groundSlices({ surface: ground, climate }: MorphSide): Slices<void> {
-    if (isCloudWorld(ground)) {
-      return
-    }
     const { sides } = reliefLookOf(ground, climate)
     yield
     for (const { surface } of sides) {
-      while (surface !== null && bakeSlice(surface, groundWidthFor(HANDOFF_GLOBE_MIN_PX))) {
+      while (bakeSlice(surface, groundWidthFor(HANDOFF_GLOBE_MIN_PX))) {
         yield
       }
     }
@@ -226,7 +223,7 @@ export class CloseBodyRig {
   private *pictureSlices(light: Light, time: number): Slices<void> {
     const { slot } = this
     const prep = this.shownNow?.prep
-    if (slot.current !== null && slot.climateMap !== null) {
+    if (slot.current !== null && slot.climateMap !== null && !isCloudWorld(slot.current)) {
       yield* cloudSlices(slot.current, slot.climateMap, time, slot.day)
       yield
     }

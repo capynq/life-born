@@ -10,7 +10,8 @@ export interface FrameKey {
   R: number
   half: number
   rot: number
-  shear: number
+  /* The step the winds of a cloud deck have reached (relief/deckDrift.ts); 0 for solid ground. */
+  drift: number
   angle: number
   season: number
   cloud: number
@@ -24,7 +25,7 @@ export interface FrameKey {
   compAmt: number
   dim: number
   world: number
-  /* The stamp of a solid world's ground (LB-134), which sharpens over a few draws; 0 for a cloud world. */
+  /* The stamp of the world's ground or deck (LB-134), which sharpens over a few draws. */
   ground: number
 }
 
@@ -39,7 +40,7 @@ export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.R === b.R &&
     a.half === b.half &&
     a.rot === b.rot &&
-    a.shear === b.shear &&
+    a.drift === b.drift &&
     a.angle === b.angle &&
     a.season === b.season &&
     a.cloud === b.cloud &&

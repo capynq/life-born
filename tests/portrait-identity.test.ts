@@ -8,7 +8,7 @@ import { PortraitSurface, portraitLightInto, portraitRotation } from '../src/ui/
 import { axialTiltRad, planetSeed, representativeTempK, samplePlanet, SAMPLE_CLASSES } from '../src/surface'
 
 const TAU = 2 * Math.PI
-const PINNED = '938ad721fb2c435292503e2a015c0581783fa10cd2c728ec0a7175a423a98c02'
+const PINNED = 'c2440ebcba0cab393205df7a2f45ed8ac9a328c7c7e9d5d070a6615dc35b6005'
 const CENTER = 24
 const RADIUS = 21
 const STAR_SEED = 101

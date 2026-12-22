@@ -1,4 +1,8 @@
+import { isCloudWorld } from '../../surface/morphPlan'
 import type { Surface } from '../../surface/types'
+import type { DeckKind } from './deck.constants'
+import { deckKindOf } from './deckPlan'
+import { deckGround } from './groundDeck'
 import { blankGrid, texelRad, type GroundGrid, type GroundMaker } from './groundGrid'
 import { frozenGround } from './groundIce'
 import { desertGround, landGround } from './groundLand'
@@ -8,10 +12,10 @@ import { shellGround } from './groundShell'
 import { WeighedStore } from './lru'
 import { RowDirs } from './noiseField'
 
-/* A world's ground at the widths a globe reads (LB-134), made from its seed and heights alone, never its climate, so a season or a new people leaves it be. One texel is one number: the feature in the low byte, then the slopes east and north (signed), then the glow. */
+/* A world's ground, or the top of its cloud deck, at the widths a globe reads (LB-134), made from its seed and heights alone, never its climate, so a season or a new people leaves it be. One texel is one number: the feature in the low byte, then the slopes east and north (signed), then the glow. */
 export const GROUND_WIDTHS: readonly number[] = [64, 128, 256, 512, 1024]
 
-export type GroundKind = 'rock' | 'lava' | 'frozen' | 'shell' | 'desert' | 'land'
+export type GroundKind = 'rock' | 'lava' | 'frozen' | 'shell' | 'desert' | 'land' | DeckKind
 
 const LEVELS_KEPT_BYTES = 28 * 1024 * 1024
 const JOBS_KEPT = 4
@@ -27,6 +31,9 @@ const levels = new WeighedStore<GroundLevel>(LEVELS_KEPT_BYTES)
 const jobs = new Map<string, GroundJob>()
 
 export function groundKindOf(surface: Surface): GroundKind {
+  if (isCloudWorld(surface)) {
+    return deckKindOf(surface)
+  }
   switch (surface.kind ?? surface.cls) {
     case 'barren':
       return 'rock'
@@ -43,7 +50,7 @@ export function groundKindOf(surface: Surface): GroundKind {
   }
 }
 
-const MAKERS: Record<GroundKind, (surface: Surface) => GroundMaker> = { rock: rockGround, lava: lavaGround, frozen: frozenGround, shell: shellGround, desert: desertGround, land: landGround }
+const MAKERS: Record<GroundKind, (surface: Surface) => GroundMaker> = { rock: rockGround, lava: lavaGround, frozen: frozenGround, shell: shellGround, desert: desertGround, land: landGround, gas: deckGround, hot: deckGround, ice: deckGround, haze: deckGround, smother: deckGround }
 
 const keys = new WeakMap<Surface, string>()
 const heightKeys = new WeakMap<Float32Array, number>()

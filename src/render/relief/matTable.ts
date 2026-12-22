@@ -1,8 +1,9 @@
 import { BIOME, BIOME_SHADE_BASE, LIFE_SHADE } from '../../surface/biomes'
 import { TERRAIN } from '../../surface/terrain'
+import { DECK_TONES, type DeckKind } from './deck.constants'
 import type { GroundKind } from './groundBake'
 import { FEATURE, FEATURE_MASK, WATER_DEEP, WATER_SHELF } from './groundGrid'
-import { MAT, MAT_OF_SHADE } from './materials.constants'
+import { DECK_ROW, MAT, MAT_OF_SHADE } from './materials.constants'
 
 /* Which material a texel shows, by the shade the map gives it and what the ground has there. The map leads: a feature only shows on the plain ground of its kind of world, so a fresh scar on a world with a ground of its own, life, rivers and a people's marks stay what they are. */
 const PLAIN_ROCK = [TERRAIN.regolith, TERRAIN.ejecta, TERRAIN.scar, TERRAIN.highland, TERRAIN.mountain, TERRAIN.crust, TERRAIN.ice, TERRAIN.snow, TERRAIN.basin, BIOME_SHADE_BASE + BIOME.bareRock]
@@ -22,9 +23,9 @@ type Rule = readonly [codes: readonly number[], feature: number, material: numbe
 const SHELL_ICE = [...FROZEN_WATER, LIFE_SHADE.iceTint]
 
 /* The kinds of table: one per ground, and the ice shell whose sea has come alive, where every crack is lit from below. */
-export type TableKind = GroundKind | 'shellAlive'
+export type TableKind = Exclude<GroundKind, DeckKind> | 'shellAlive' | 'deck'
 
-const RULES: Record<TableKind, readonly Rule[]> = {
+const RULES: Record<Exclude<TableKind, 'deck'>, readonly Rule[]> = {
   rock: [
     [PLAIN_ROCK, FEATURE.none, MAT.regolith],
     [PLAIN_ROCK, FEATURE.mare, MAT.mare],
@@ -99,15 +100,22 @@ function build(rules: readonly Rule[]): Uint8Array {
   return out
 }
 
-const tables = new Map<TableKind | 'flat', Uint8Array>()
+/* A cloud deck shows its tones whatever the map's cells say; only a fresh scar shows, as the darkest of them. */
+function deckTable(): Uint8Array {
+  const out = new Uint8Array(256 << TABLE_SHIFT)
+  for (let i = 0; i < out.length; i++) {
+    out[i] = DECK_ROW + (i >> TABLE_SHIFT === TERRAIN.scar ? DECK_TONES - 1 : Math.min(DECK_TONES - 1, i & 255))
+  }
+  return out
+}
 
-/* The table of a kind of ground, or of none (a cloud deck, which has no ground). */
-export function matTable(kind: TableKind | null): Uint8Array {
-  const key = kind ?? 'flat'
-  let hit = tables.get(key)
+const tables = new Map<TableKind, Uint8Array>()
+
+export function matTable(kind: TableKind): Uint8Array {
+  let hit = tables.get(kind)
   if (hit === undefined) {
-    hit = build(kind === null ? [] : RULES[kind])
-    tables.set(key, hit)
+    hit = kind === 'deck' ? deckTable() : build(RULES[kind])
+    tables.set(kind, hit)
   }
   return hit
 }

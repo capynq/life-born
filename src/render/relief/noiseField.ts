@@ -18,9 +18,10 @@ export interface FieldSpec {
   octaves: number
   ridged?: boolean
   at?: readonly [number, number, number]
-  /* Stretch of the y axis over the others. */
+  /* Stretch of the y axis over the others: over one, features lie flat along the lanes of latitude and are as thin as that much higher a frequency. */
   tall?: number
-  warp?: { by: readonly NoiseField[]; amount: number }
+  /* Three fields that push the point along x, y and z; null leaves that axis be. */
+  warp?: { by: readonly (NoiseField | null)[]; amount: number }
 }
 
 /* The unit directions of one map row's texels. */
@@ -120,7 +121,8 @@ export class NoiseField {
     this.mid = new Float32Array(width / 2)
     this.width = width
     this.lo = this.hi
-    while (this.hi < this.spec.octaves && this.spec.freq * LACUNARITY ** this.hi <= width / TEXELS_PER_FREQ) {
+    const finest = this.spec.freq * Math.max(1, this.spec.tall ?? 1)
+    while (this.hi < this.spec.octaves && finest * LACUNARITY ** this.hi <= width / TEXELS_PER_FREQ) {
       this.hi++
     }
   }
@@ -140,7 +142,7 @@ export class NoiseField {
     const { noise, freq, warp } = spec
     const [ax, ay, az] = spec.at ?? [0, 0, 0]
     const tall = spec.tall ?? 1
-    const by = warp?.by
+    const [bx, by, bz] = warp?.by ?? [null, null, null]
     const k = warp?.amount ?? 0
     const { x, z, y } = dirs
     for (let i = 0; i < width; i++) {
@@ -148,10 +150,14 @@ export class NoiseField {
       let px = x[i]
       let py = y
       let pz = z[i]
-      if (by !== undefined) {
-        px += k * by[0].data[t]
-        py += k * by[1].data[t]
-        pz += k * by[2].data[t]
+      if (bx !== null) {
+        px += k * bx.data[t]
+      }
+      if (by !== null) {
+        py += k * by.data[t]
+      }
+      if (bz !== null) {
+        pz += k * bz.data[t]
       }
       let fx = px * freq + ax
       let fy = py * freq * tall + ay

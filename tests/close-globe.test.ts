@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { closeLightInto, CloseGlobe, ringShadowed, RING_SHADOW, type CloseDrawOptions } from '../src/render/closeGlobe'
-import { globeLightInto, RING_RAMP } from '../src/render/globe'
+import { closeLightInto, CloseGlobe, type CloseDrawOptions } from '../src/render/closeGlobe'
+import { ringShade } from '../src/render/closeGlobeRing'
+import { ringLookOf } from '../src/render/ringLook'
+import { RING_SHADOW } from '../src/render/ring.constants'
+import { globeLightInto } from '../src/render/globe'
 import { Framebuffer } from '../src/render/framebuffer'
 import { PortraitSurface } from '../src/render/surfaceSlot'
 import { generateSurface, planetSeed, representativeTempK, samplePlanet, seasonBucket, type Surface } from '../src/surface'
@@ -29,6 +32,11 @@ function ringedIndex(): number {
     }
   }
   return -1
+}
+
+function inksOf(ring: RingSpec): number[] {
+  const { ink, dark } = ringLookOf(ring)
+  return [...new Set([...ink, ...dark])]
 }
 
 function lightAt(deg: number): { x: number; y: number } {
@@ -191,18 +199,18 @@ describe('ring front and back split', () => {
   })
 })
 
-describe('ringShadowed', () => {
+describe('ringShade', () => {
   test('a ring point directly behind the planet from the light is shadowed', () => {
-    expect(ringShadowed(0, 0, -2, 0, 0, 1)).toBe(true)
-    expect(ringShadowed(3, 0, -1, -1, 0, 0)).toBe(false)
-    expect(ringShadowed(3, 0, 0, -1, 0, 0)).toBe(true)
+    expect(ringShade(0, 0, -2, 0, 0, 1)).toBeGreaterThan(0)
+    expect(ringShade(3, 0, -1, -1, 0, 0)).toBeLessThanOrEqual(0)
+    expect(ringShade(3, 0, 0, -1, 0, 0)).toBeGreaterThan(0)
   })
 
   test('a point beside the planet or on the sunward side is not shadowed', () => {
-    expect(ringShadowed(1.5, 0, -2, 0, 0, 1)).toBe(false)
-    expect(ringShadowed(0, 0, 2, 0, 0, 1)).toBe(false)
-    expect(ringShadowed(2, 0, 0, 0, 0, 1)).toBe(false)
-    expect(ringShadowed(3, 2, 0, -1, 0, 0)).toBe(false)
+    expect(ringShade(1.5, 0, -2, 0, 0, 1)).toBeLessThanOrEqual(0)
+    expect(ringShade(0, 0, 2, 0, 0, 1)).toBeLessThanOrEqual(0)
+    expect(ringShade(2, 0, 0, 0, 0, 1)).toBeLessThanOrEqual(0)
+    expect(ringShade(3, 2, 0, -1, 0, 0)).toBeLessThanOrEqual(0)
   })
 })
 
@@ -249,7 +257,7 @@ describe('shading inputs', () => {
         if (colour === RING_SHADOW) {
           shadowed++
           shadowedSum += u
-        } else if (RING_RAMP.includes(colour as (typeof RING_RAMP)[number])) {
+        } else if (inksOf(ring).includes(colour)) {
           lit++
         }
       }
@@ -263,7 +271,6 @@ describe('shading inputs', () => {
 describe('ring occlusion against the planet disc', () => {
   const R = 100
   const cx = 150
-  const RING_PALETTE: number[] = [...RING_RAMP, RING_SHADOW]
 
   function bareSlot(slot: PortraitSurface): PortraitSurface {
     return { current: { ...(slot.current as Surface), rings: null }, climateMap: slot.climateMap, day: slot.day, season: slot.season, tilt: slot.tilt, orbitSeasonAt: (t: number) => slot.orbitSeasonAt(t) } as unknown as PortraitSurface
@@ -317,7 +324,7 @@ describe('ring occlusion against the planet disc', () => {
           }
           if (withRing.pixels[o] !== without.pixels[o]) {
             frontPainted++
-            expect(RING_PALETTE.includes(withRing.pixels[o])).toBe(true)
+            expect([...inksOf(ring), RING_SHADOW]).toContain(withRing.pixels[o])
           }
         }
       }
@@ -331,23 +338,23 @@ type GoldenCase = [cls: 'temperate' | 'gas-giant', index: number | 'RINGED', R: 
 const GOLDEN_HEAD: GoldenCase[] = [
   ['temperate', 3, 30, 30, 0.37, 'b7c41916c4a749f2315b98733a79d07390d81084ded5936648b5b530bd81a064'],
   ['temperate', 2, 30, 200, 0.81, '3a0a9587965d7cf0f8e197c20ca9dd1add537b137f0b3c74fc755881286ba0fb'],
-  ['gas-giant', 'RINGED', 30, 115, 0.2, '4287cbb7158f1fb2dc7e5a75f919da88a287ecb2098e412a8c4d2db797918ccb'],
+  ['gas-giant', 'RINGED', 30, 115, 0.2, '035aac25c422d889867fd93b5ad1d83fe0b9d31950afbb29c304aa7de4ece911'],
   ['temperate', 3, 60, 30, 0.37, '8083f92b06a5f5c3c5d7a6d9c25da928f4dda20bfaa707c8204acf6bc0ce6f30'],
   ['temperate', 2, 60, 200, 0.81, '340529d02337a70709a447bb15842c2fce60ebb8b38ae15ff17e1005219501da'],
-  ['gas-giant', 'RINGED', 60, 115, 0.2, 'b6e23f519cd749172f80959cf2cd4101711391c41157203522b1c3ea47ced977'],
+  ['gas-giant', 'RINGED', 60, 115, 0.2, 'b3bb4a8642daaa9284e2b3e53ba9c86cdfe3c915164402cd89a8dd734c3a870d'],
   ['temperate', 3, 100, 30, 0.37, '44d7f753a6ee972dfd83567d9a09049d3996a414c7ce82f781c0d2a89ea2d8c1'],
   ['temperate', 2, 100, 200, 0.81, '8289e751104cb647cbebd791ba4b71ddc11031277542b37fd880db10250c34f0'],
-  ['gas-giant', 'RINGED', 100, 115, 0.2, 'd85f1fa3238f66d52ce451ebaf3f9928671337d212a10817a29c2e5c7377b7e2'],
+  ['gas-giant', 'RINGED', 100, 115, 0.2, 'f9a7c506b4850d2b77346351105ff8fbc17f06c2299753328ac5e09e9daa41db'],
   ['temperate', 3, 150, 30, 0.37, 'd29d860e21b5fb64155b36e4a23585ca4d9878856976cf4c5f87391e6412cb88'],
   ['temperate', 2, 150, 200, 0.81, 'a5b8476485f97e73a14a62e11fdc3b133d8b8bbcdf9ab0ec72d510a29703c74c'],
-  ['gas-giant', 'RINGED', 150, 115, 0.2, '78945c38f5b9eb09574c299a98dbf994809a1546f9b90d6ce2b22c584ea5a0f8'],
+  ['gas-giant', 'RINGED', 150, 115, 0.2, '1bcbdbad6c63c6288c141a04a938d9edbaf07d790b6cf960bddbe8d8565c7386'],
   ['temperate', 3, 200, 30, 0.37, 'df1f3569fc6fd06f2fade0afc39e08e6e42ca0a4973eb0f1d0dc568fcce7ddc1'],
   ['temperate', 2, 200, 200, 0.81, 'a47c1eeb16b37889f8656265394c07b139ad2a4ca11866d9acec7629ccd23e07'],
-  ['gas-giant', 'RINGED', 200, 115, 0.2, 'ffd07c70d725f2e23820e27bb41822805fd608d7751af2da9af51682bc34a58c'],
+  ['gas-giant', 'RINGED', 200, 115, 0.2, '1bdf55894d033b04a7146e54c7983c2aa19dff71d0c3ecfe3a392203b94a4064'],
   ['temperate', 3, 100, 0, 0, '0219c5aac9ab6640754d0c0f5b357d38b1dc0d90a8c700a5f0e89563eb88b292'],
   ['temperate', 3, 100, 0, 1.5, 'd3afca9eeee79d166cb227560f62ff654f0a8145b0072f5eb0750c5160981203'],
   ['temperate', 2, 40, 90, 0.5, 'fc1e48b047365f014dbcaf8be7d880eabd184745d4590ce4592975fff5b34cc5'],
-  ['gas-giant', 'RINGED', 120, 250, 0.66, '1484fcc10d865153207771122c9909d273098715d41eb611169e6b241100a3be'],
+  ['gas-giant', 'RINGED', 120, 250, 0.66, '92d6c7e986f4438b52ecf19dc8a2776007f07f74233a68b160136ba1c5928c09'],
   ['temperate', 3, 80, 330, 2.25, '9a9a71661d9ae770e64e22663defab9cd7bbb1b493610b89dc631db387457ee7'],
 ]
 

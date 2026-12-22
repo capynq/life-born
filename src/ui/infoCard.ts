@@ -116,7 +116,7 @@ export class InfoCard {
   setCloseUp(view: CloseCardView): void {
     this.setCompact(view.inClose)
     this.portrait.canvas.hidden = view.inClose || (this.mode !== 'planet' && this.mode !== 'moon')
-    this.dom.cloudsButton.hidden = !view.inClose || this.mode === 'moon'
+    this.dom.cloudsButton.hidden = !view.inClose || this.mode === 'moon' || this.portrait.deck
     this.dom.closeRow.hidden = !view.inClose || this.mode === 'moon'
     const key = `${view.inClose}|${view.clouds}`
     if (key === this.closeKey) {

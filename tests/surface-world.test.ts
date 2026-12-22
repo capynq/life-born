@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test'
 import { drawGlobe } from '../src/render/globe'
 import { Framebuffer } from '../src/render/framebuffer'
 import {
-  dayLength,
   generateSurface,
   moonKind,
   moonSurface,
@@ -147,16 +146,15 @@ describe('rings', () => {
 })
 
 describe('giant bands', () => {
-  test('bands move over game time (differential rotation and storm drift)', () => {
+  test('lanes drift with the winds, and game time alone does not move them', () => {
     const planet = samplePlanet('gas-giant', 9)
     const surface = generateSurface(planet, 'gas-giant', 9)
     const size = 128
-    const day = dayLength(planet, 9)
     const a = new Framebuffer(size, size)
     const b = new Framebuffer(size, size)
-    const opts = { rotation: 0.2, lightDir: { x: -1, y: 0 }, dayLength: day, rings: false }
-    drawGlobe(a, a.emissive, 64, 64, 48, surface, { ...opts, gameTime: 0 })
-    drawGlobe(b, b.emissive, 64, 64, 48, surface, { ...opts, gameTime: day * 0.4 })
+    const opts = { rotation: 0.2, lightDir: { x: -1, y: 0 }, rings: false }
+    drawGlobe(a, a.emissive, 64, 64, 48, surface, { ...opts, drift: 0.25 })
+    drawGlobe(b, b.emissive, 64, 64, 48, surface, { ...opts, drift: 0.7 })
     let differing = 0
     for (let i = 0; i < a.pixels.length; i++) {
       if (a.pixels[i] !== b.pixels[i]) {
@@ -164,6 +162,9 @@ describe('giant bands', () => {
       }
     }
     expect(differing).toBeGreaterThan(0)
+    const later = new Framebuffer(size, size)
+    drawGlobe(later, later.emissive, 64, 64, 48, surface, { ...opts, drift: 0.25, gameTime: 1e4 })
+    expect(later.pixels).toEqual(a.pixels)
   })
 })
 

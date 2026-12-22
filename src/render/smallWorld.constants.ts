@@ -11,6 +11,8 @@ export const RING_MIN_COS = 0.24
 /* The share of a ring's width averaged into one pixel, and the density a pixel needs. */
 export const RING_BLUR = 0.12
 export const RING_DENSITY = 0.3
+/* Where the world's shadow falls on it: lighter than on the large ring, or a few pixels of it would read as a gap. */
+export const SMALL_RING_SHADOW = C.slate
 
 /* A world past this radius that is not the view's own is drawn flat on the map: its globe would be rendered whole for nothing. */
 export const MAP_GLOBE_MAX_PX = 24

@@ -1,29 +1,17 @@
 import { subSolarLatitude } from '../surface/season'
 import { C } from './palette'
 
-/* How a globe is held and lit, shared by every way one is drawn: the small globes (globe.ts), the close-up (closeGlobe.ts) and the solid worlds' ground (relief). */
+/* How a globe is held and lit, shared by every way one is drawn: the small globes (globe.ts), the close-up (closeGlobe.ts) and the ground they stand on (relief). */
 export const DEFAULT_TILT = 0.41
 export const DEFAULT_DAY_LENGTH = 60
 export const LIGHT_Z = 0.55
 export const SHADE_STEPS = 4
-export const DITHER_BAND = 0.15
 export const HEAT_DAY_GLOW = 0.22
 export const HEAT_NIGHT_GLOW = 0.4
-export const LAVA_GLOW_INDEX = C.lavaBright
 export const FRESH_GLOW = 1
-export const RIM_DAY = C.cyan
-export const RIM_NIGHT = C.indigo
-export const RIM_DAY_PALE = C.steel
-export const RIM_NIGHT_PALE = C.navy
-export const TWILIGHT_BAND = 0.06
 export const TAU = 2 * Math.PI
 export const CLOUD_DAY_RAMP = [C.slate, C.haze, C.mist, C.white] as const
 export const CLOUD_NIGHT = C.navy
-export const RING_RAMP = [C.haze, C.mist, C.sand, C.white] as const
-export const RING_DARK = C.slate
-export const RING_BANDS_PER_RADIUS = 29
-export const GIANT_SHEAR = 0.15
-export const GIANT_CLASSES = new Set(['gas-giant', 'ice-giant', 'greenhouse'])
 
 export interface GlobeLight {
   x: number

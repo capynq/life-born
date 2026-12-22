@@ -7,10 +7,12 @@ import { buildCometScene } from '../render/cometScene'
 import { impactFaceOf } from '../render/impactFlash'
 import { warmSelf } from '../render/closeSelfDraw'
 import { SelfRigs } from '../render/closeSelfRigs'
+import { driftClock } from '../render/relief/deckDrift'
 import type { CloseInput } from '../render/closeTypes'
 import type { WorldPaintSource } from '../render/worldGlobe'
 import type { BodyView } from '../render/view'
 import { hostCut, hostForming, hostMask, starSystemSeed } from '../systems'
+import { reducedMotion } from '../ui/motion'
 import { indexOfId } from '../ui/selection'
 import type { SimClient } from '../worker/client'
 import type { FrameData } from '../worker/protocol'
@@ -29,7 +31,7 @@ export interface CloseScenesDeps {
   world?: (starId: number, slot: number) => WorldPaintSource | undefined
 }
 
-/* Builds the scene drawn past Z0 around the subject: a planet or moon with its system around it, or a body itself with the worlds of its system around it. Owns the globe and self rigs. */
+/* Builds the scene drawn past Z0 around the subject: a planet or moon with its system around it, or a body itself with the worlds of its system around it. Owns the globe and self rigs, and runs the winds of the cloud decks. */
 export class CloseScenes {
   private readonly rigs = new CloseRigs()
   private readonly selfRigs = new SelfRigs()
@@ -53,6 +55,7 @@ export class CloseScenes {
   }
 
   build(b: CloseBody | null, frame: FrameData, view: BodyView, systemTime: number, realTime: number, viewLon: number, spin = 0): CloseScene | null {
+    driftClock.step(systemTime, realTime, reducedMotion())
     if (b === null) {
       return null
     }

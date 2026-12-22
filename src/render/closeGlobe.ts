@@ -1,18 +1,17 @@
 import { cloudCover } from '../surface'
-import { CELL_NIGHT, CELL_RAMP_FLAT } from '../surface/biomes'
-import { TERRAIN_NIGHT, TERRAIN_RAMP_FLAT } from '../surface/terrain'
-import { RING_TABLE_SIZE, ringTable, type RingSpec } from '../surface/rings'
+import type { RingSpec } from '../surface/rings'
 import type { Climate, Surface } from '../surface/types'
 import { buildLightCells, ORBIT_BACK, ORBIT_FRONT, type BodyOverlay, type LightCells, type OrbitSprite, type PaintLayer, type SurfaceLayer } from '../surface/overlay'
-import { GIANT_CLASSES, GIANT_SHEAR, TAU, lockedRotation, type GlobeLight } from './globe'
+import { TAU, lockedRotation, type GlobeLight } from './globe'
 import { detailWidthFor, GlobeDetail, type DetailMap } from './globeDetail'
 import type { Framebuffer } from './framebuffer'
 import type { PortraitSurface } from './surfaceSlot'
-import { blankShading, closeLightInto, NO_BYTES, NO_CELLS, shadeSprite, type Shading } from './closeGlobeShade'
+import { blankShading, closeLightInto, NO_BYTES, NO_CELLS, type Shading } from './closeGlobeShade'
 import { buildTable, fillTable, makeTable, tableCount, type SpriteTable } from './closeGlobeTable'
 import { blit, ensureSprite, newSpriteBuffers, type SpriteBuffers } from './closeGlobeSprite'
 import { orbitPass, stationPass } from './closeGlobeOrbit'
-import { ringOuterE, ringPass } from './closeGlobeRing'
+import { ringInto, ringOuterE, ringPass } from './closeGlobeRing'
+import { driftAt, driftClock, type DriftNow } from './relief/deckDrift'
 import { GroundView } from './relief/groundView'
 import { reliefLookOf, type ReliefLook } from './relief/reliefLook'
 import { shadeRelief } from './relief/reliefShade'
@@ -23,11 +22,11 @@ import { hasWarMarks } from './worldWar'
 import type { Projected } from './worldMarks'
 
 export { closeLightInto } from './closeGlobeShade'
-export { ringShadowed, RING_SHADOW } from './closeGlobeRing'
 
 const CLOUD_BUCKETS_PER_DAY = 48
 const SEASON_STEPS = 360
 const EMISSIVE_REF_R = 21
+const ZOOM_BAKE_R = 130
 const EMISSIVE_MIN = 0.25
 const LIGHT_QUANTUM_DEG = 1
 const COMPANION_CAP = 0.05
@@ -56,6 +55,8 @@ export interface CloseDrawOptions {
   clouds?: boolean
   companion?: CompanionLight | null
   ambient?: number
+  /* How far the winds of a cloud deck have run; the page's own clock when absent. */
+  drift?: number
   /* A home world's Countries or Cities view (LB-124 W4); absent, or the Natural view, paints nothing but a war's quiet marks (LB-133). */
   world?: WorldPaintSource
 }
@@ -98,6 +99,7 @@ export class CloseGlobe {
   private paintSet: readonly PaintLayer[] = NO_PAINT
   private orbits: readonly OrbitSprite[] = NO_ORBITS
   private readonly ground = new GroundView()
+  private readonly drift: DriftNow = { step: 0, a: 0, b: 0, shareA: 1 }
   private worldLayer: WorldGlobeLayer | null = null
   private ditherFrom = 0
   private drawnX = 0
@@ -125,11 +127,11 @@ export class CloseGlobe {
     const view = wrapTurns(options.viewLon ?? 0)
     const spin = slot.locked ? lockedRotation(light) : (TAU * time) / day
     const rotQ = Math.round((spin + view) * R)
-    const shearRate = GIANT_CLASSES.has(surface.cls) ? (TAU / day) * GIANT_SHEAR * time : 0
-    const shearQ = Math.round(shearRate * R)
+    const deck = isCloudWorld(surface)
+    driftAt(this.drift, look.windy ? options.drift ?? driftClock.phase : 0, R)
     const angleQ = Math.round((Math.atan2(light.y, light.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const season = Math.round(slot.orbitSeasonAt(time) * SEASON_STEPS)
-    const clouds = options.clouds ?? true
+    const clouds = !deck && (options.clouds ?? true)
     const companion = options.companion ?? null
     const compAmt = companion === null ? 0 : Math.round(saturate(Math.max(0, companion.strength)) * COMPANION_QUANT)
     const compAngle = compAmt === 0 || companion === null ? 0 : Math.round((Math.atan2(companion.y, companion.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
@@ -144,7 +146,7 @@ export class CloseGlobe {
       R,
       half,
       rot: rotQ,
-      shear: shearQ,
+      drift: this.drift.step,
       angle: angleQ,
       season,
       cloud,
@@ -158,13 +160,13 @@ export class CloseGlobe {
       compAmt,
       dim: options.ambient === undefined ? 100 : Math.round(Math.min(1, Math.max(0, options.ambient)) * 100),
       world: world?.key ?? 0,
-      ground: look === null ? 0 : this.ground.stamp,
+      ground: this.ground.stamp,
     }
     let rendered = false
     if (!sameKey(this.key, key)) {
       this.carryDither(key)
       const table = this.geometryFor(R, half)
-      this.render(table, surface, climate, this.detail?.bestClimate ?? climate, map, look, ring, key, day, time, world)
+      this.render(table, surface, climate, map, look, ring, key, day, time, world)
       this.key = world !== undefined && this.worldLayer?.rough === true ? { ...key, world: -1 } : key
       rendered = true
       this.stats.renders++
@@ -218,11 +220,11 @@ export class CloseGlobe {
     this.prepareOverlay(options.overlay, surface)
     const detail = this.detailFor(surface, slot.climateMap ?? undefined)
     detail.setPaint(this.paintSet, this.bodyVersion)
-    detail.request(detailWidthFor(R))
-    detail.bakeAll()
     if (!isCloudWorld(surface)) {
-      this.ground.settle(reliefLookOf(surface, detail.bestClimate), R)
+      detail.request(detailWidthFor(R))
     }
+    detail.bakeAll()
+    this.ground.settle(reliefLookOf(surface, detail.bestClimate), R)
   }
 
   /* The ground's dither rides along as it turns and stands still while the size changes, so it never crawls over the relief. */
@@ -241,13 +243,12 @@ export class CloseGlobe {
     }
   }
 
-  /* What a solid world's ground is drawn from (the state its map was baked from, so a change shows its map and its ground together), with one more slice of its finer levels made once the map itself is ready; null for a cloud world. */
-  private groundFor(surface: Surface, climate: Climate | undefined, R: number): ReliefLook | null {
-    if (isCloudWorld(surface)) {
-      return null
-    }
+  /* What a world's ground or deck is drawn from (the state its map was baked from, so a change shows its map and its ground together), with one more slice of its finer levels made once the map itself is ready; a globe that fills the window while its size changes is dear enough to draw, so its ground waits until it rests. */
+  private groundFor(surface: Surface, climate: Climate | undefined, R: number): ReliefLook {
     const look = reliefLookOf(surface, climate)
-    this.ground.update(look, R, this.detail?.pending !== true)
+    const last = this.key?.R
+    const zooming = R > ZOOM_BAKE_R && last !== undefined && last !== R
+    this.ground.update(look, R, this.detail?.pending !== true && !zooming)
     return look
   }
 
@@ -274,7 +275,7 @@ export class CloseGlobe {
   private mapFor(surface: Surface, climate: Climate | undefined, R: number): DetailMap {
     const detail = this.detailFor(surface, climate, true)
     detail.setPaint(this.paintSet, this.bodyVersion)
-    const want = detailWidthFor(R)
+    const want = isCloudWorld(surface) ? 0 : detailWidthFor(R)
     if (want > 0) {
       detail.request(want)
     }
@@ -341,9 +342,8 @@ export class CloseGlobe {
     table: SpriteTable,
     surface: Surface,
     climate: Climate | undefined,
-    painted: Climate | undefined,
     map: DetailMap,
-    look: ReliefLook | null,
+    look: ReliefLook,
     ring: RingSpec | null,
     key: FrameKey,
     day: number,
@@ -366,23 +366,17 @@ export class CloseGlobe {
     s.phY = key.phaseY
     s.ride = this.ditherFrom - key.rot
     s.rotTurns = key.rot / R / TAU
-    s.shearAmp = key.shear === 0 ? 0 : key.shear / R / TAU
+    s.drift = this.drift
     s.W = map.width
     s.H = map.height
     s.code = map.code
     s.cols = surface.cols
     s.rows = surface.rows
     s.cloud = climate === undefined || !key.clouds ? undefined : cloudCover(surface, climate, time, day)
-    s.ramp = painted === undefined ? TERRAIN_RAMP_FLAT : painted.ramp ?? CELL_RAMP_FLAT
-    s.night = painted === undefined ? TERRAIN_NIGHT : painted.night ?? CELL_NIGHT
     s.heat = climate?.heat ?? 0
     s.splash = surface.splash
     s.glow = surface.glow
-    s.hasCells = surface.splash !== undefined || surface.glow !== undefined
-    s.atmosphere = surface.atmosphere
-    s.paleSky = climate?.paleSky === true
     s.emScale = Math.min(1, Math.max(EMISSIVE_MIN, EMISSIVE_REF_R / R))
-    s.rimW = Math.max(1, R / 40)
     s.lightOn = this.lightCells !== null
     s.lAlways = this.lightCells?.always ?? NO_CELLS
     s.lAlwaysCol = this.lightCells?.alwaysColour ?? NO_BYTES
@@ -401,22 +395,10 @@ export class CloseGlobe {
       s.compAmt = 0
     }
 
-    s.ringOn = ring !== null
-    if (ring !== null) {
-      s.ringTable = ringTable(ring)
-      s.ringInner = ring.inner
-      s.ringOuter = ring.outer
-      s.ringScale = (RING_TABLE_SIZE - 1) / (ring.outer - ring.inner)
-      s.ringNy = -Math.sin(ring.tilt)
-      s.ringNz = Math.cos(ring.tilt)
-    }
+    ringInto(s, ring)
     const layer = world === undefined ? null : (this.worldLayer ??= new WorldGlobeLayer())
     s.world = layer === null || world === undefined ? null : layer.prepare(this.buf, map, this.detail, surface, world)
-    if (look === null) {
-      shadeSprite(table, s, this.buf)
-    } else {
-      shadeRelief(table, s, look, this.ground, this.buf)
-    }
+    shadeRelief(table, s, look, this.ground, this.buf)
     if (layer !== null && world !== undefined) {
       layer.apply(s, this.buf, surface, world)
     }

@@ -1,5 +1,5 @@
 import { nearestColour, PALETTE_RGB } from '../palette'
-import { NIGHT_AT, RAMP_ROW } from './reliefRamps'
+import { NIGHT_AT, RAMP_ROW } from './materials.constants'
 
 /* A world with no sun near it (a rogue) climbs from each material's night colour only as far as its fourth step, in four steps. */
 export const AMBIENT_LADDER = 4

@@ -1,6 +1,7 @@
 import { BIOME, BIOME_SHADE_BASE, CIV_SHADE_BASE, CIV_SHADE_RUIN, CIV_SHADE_SCORCH, LIFE_SHADE, RIVER_SHADE, SHADE_COUNT } from '../../surface/biomes'
 import { TERRAIN } from '../../surface/terrain'
 import { C } from '../palette'
+import { DECK_TONES } from './deck.constants'
 
 /* What the ground of a solid world is made of (LB-134): six palette steps from deep shade to full light, the colour at night, how much of the relief shows, whether it is water, and how far the world's own tint (metals, age, mass, cold) and its heat reach it. */
 export interface Material {
@@ -13,6 +14,10 @@ export interface Material {
 }
 
 export const RAMP_STEPS = 6
+/* One row of colours per material: its six steps, its night, and its night where a second star lights it faintly, so a row is found by a shift. */
+export const RAMP_ROW = 8
+export const NIGHT_AT = 6
+export const FAINT_AT = 7
 
 const list: Material[] = []
 
@@ -69,32 +74,19 @@ export const MAT = {
 
 export const MATERIALS: readonly Material[] = list
 
-/* Shades the relief has no material of its own for keep the picture's four steps, as rows after the materials: a cloud deck closing over a world part way through a change, and the marks a civilisation paints. */
-const KEPT_SHADES = [
-  TERRAIN.gasDark,
-  TERRAIN.gasMid,
-  TERRAIN.gasLight,
-  TERRAIN.gasStorm,
-  TERRAIN.iceDark,
-  TERRAIN.iceMid,
-  TERRAIN.iceLight,
-  TERRAIN.iceStorm,
-  TERRAIN.deckLight,
-  TERRAIN.deckDark,
-  TERRAIN.gasDeep,
-  TERRAIN.gasPale,
-]
-
+/* The marks a civilisation paints have no material of their own: they keep the picture's four steps, as rows after the materials. The tones of a cloud deck (deckRamps.ts) come after them. */
 export interface KeptRow {
   row: number
   shade: number
   relief: number
 }
 
-const DECKS: readonly KeptRow[] = KEPT_SHADES.map((shade, k) => ({ row: list.length + k, shade, relief: 0 }))
-const CIVS: readonly KeptRow[] = Array.from({ length: CIV_SHADE_SCORCH - CIV_SHADE_BASE }, (_, k) => ({ row: list.length + DECKS.length + k, shade: CIV_SHADE_BASE + k, relief: 0.6 }))
-export const KEPT_ROWS: readonly KeptRow[] = [...DECKS, ...CIVS]
-export const ROW_COUNT = list.length + KEPT_ROWS.length
+export const KEPT_ROWS: readonly KeptRow[] = Array.from({ length: CIV_SHADE_SCORCH - CIV_SHADE_BASE }, (_, k) => ({ row: list.length + k, shade: CIV_SHADE_BASE + k, relief: 0.6 }))
+export const DECK_ROW = list.length + KEPT_ROWS.length
+export const ROW_COUNT = DECK_ROW + DECK_TONES
+
+const DECK_EDGE_PALE = 3
+const DECK_EDGE_DARK = 8
 
 /* The material of each shade of a world's map. */
 export const MAT_OF_SHADE: Uint8Array = (() => {
@@ -149,6 +141,9 @@ export const MAT_OF_SHADE: Uint8Array = (() => {
   for (const { row, shade } of KEPT_ROWS) {
     t[shade] = row
   }
+  /* Where a closing deck's cells and the ground beside them meet, a pixel may read a deck's shade as ground. */
+  t[TERRAIN.deckLight] = DECK_ROW + DECK_EDGE_PALE
+  t[TERRAIN.deckDark] = DECK_ROW + DECK_EDGE_DARK
   return t
 })()
 
