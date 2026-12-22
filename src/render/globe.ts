@@ -13,12 +13,13 @@ export interface GlobeOptions {
   season?: number
   clouds?: boolean
   gameTime?: number
-  dayLength?: number
   rings?: boolean
   /* A world's ground that sharpens over the next draws, for a picture drawn again and again; without it the whole ground is made at once. */
   ground?: GroundView
   /* How far the winds of a cloud deck have run (relief/deckDrift.ts); a picture that never moves leaves it out. */
   drift?: number
+  /* How far the clouds have slid round (relief/cloudClock.ts), in turns. */
+  sky?: number
 }
 
 export * from './globeLight'

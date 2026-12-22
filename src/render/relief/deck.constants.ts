@@ -131,6 +131,8 @@ export const RAMP_SNAP = 0.2
 export const PALE_TONES = 6
 export const COLD_NIGHT = [C.deep, C.abyss] as const
 export const SMOTHER_NIGHT = [C.maroon, C.crust] as const
+/* What a second star lights of that night: a tone just over it, for its light falls in single pixels. */
+export const SMOTHER_FAINT = [C.starDeepRed, C.maroon] as const
 export const HOT_NIGHT_STEP = 1
 /* A second star lights the night by the first step that is brighter than it by this much (0 to 255), so its light stays faint. */
 export const LEAST_LIFT = 4

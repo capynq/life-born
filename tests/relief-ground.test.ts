@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test'
-import { bakeSlice, clearGrounds, GROUND_WIDTHS, groundKindOf, readyGround, wholeGround } from '../src/render/relief/groundBake'
-import { bakeWithin, DISSOLVE_STEPS, GroundView, groundWidthFor } from '../src/render/relief/groundView'
+import { bakeSlice, clearGrounds, GROUND_WIDTHS, groundBakeOf, groundKindOf, readyGround, wholeGround } from '../src/render/relief/groundBake'
+import { bakeWithin, groundWidthFor } from '../src/render/relief/bakeBudget'
+import { DISSOLVE_STEPS, GroundView } from '../src/render/relief/groundView'
 import { blankGrid, FEATURE, FEATURE_MASK } from '../src/render/relief/groundGrid'
 import { WeighedStore } from '../src/render/relief/lru'
 import { reliefLookOf } from '../src/render/relief/reliefLook'
@@ -210,8 +211,8 @@ describe('the ground a globe shows', () => {
         continue
       }
       const t1 = performance.now()
-      bakeWithin(surface, 1024)
-      bakeWithin(surface, 1024)
+      bakeWithin(groundBakeOf(surface), 1024)
+      bakeWithin(groundBakeOf(surface), 1024)
       times.push(performance.now() - t1)
     }
     times.sort((a, b) => a - b)

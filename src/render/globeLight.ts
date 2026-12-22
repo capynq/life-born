@@ -1,17 +1,12 @@
 import { subSolarLatitude } from '../surface/season'
-import { C } from './palette'
 
 /* How a globe is held and lit, shared by every way one is drawn: the small globes (globe.ts), the close-up (closeGlobe.ts) and the ground they stand on (relief). */
 export const DEFAULT_TILT = 0.41
-export const DEFAULT_DAY_LENGTH = 60
 export const LIGHT_Z = 0.55
-export const SHADE_STEPS = 4
 export const HEAT_DAY_GLOW = 0.22
 export const HEAT_NIGHT_GLOW = 0.4
 export const FRESH_GLOW = 1
 export const TAU = 2 * Math.PI
-export const CLOUD_DAY_RAMP = [C.slate, C.haze, C.mist, C.white] as const
-export const CLOUD_NIGHT = C.navy
 
 export interface GlobeLight {
   x: number

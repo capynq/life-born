@@ -60,7 +60,7 @@ function startFrameReadout(canvas: HTMLCanvasElement, readout: HTMLElement): voi
       fb.height / 2,
       Math.min(DEMO_RADIUS, Math.floor(Math.min(fb.width, fb.height) / 2) - 12),
       surface,
-      { rotation: (t * 2 * Math.PI) / day, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: t * 8, dayLength: day, axialTilt: tilt, season: (t / 30) % 1, rings: true },
+      { rotation: (t * 2 * Math.PI) / day, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: t * 8, axialTilt: tilt, season: (t / 30) % 1, rings: true },
       climate,
     )
     bloom.process(fb, 1)

@@ -1,5 +1,3 @@
-import { isCloudWorld } from '../../surface/morphPlan'
-import { cloudCover } from '../../surface/weather'
 import type { Climate, Surface } from '../../surface/types'
 import { ringInto, ringOuterE, ringPass } from '../closeGlobeRing'
 import { blankShading } from '../closeGlobeShade'
@@ -7,8 +5,9 @@ import { blit, ensureSprite, newSpriteBuffers } from '../closeGlobeSprite'
 import { buildTable, type SpriteTable } from '../closeGlobeTable'
 import type { Framebuffer } from '../framebuffer'
 import { cellCodesFor } from '../globeDetail'
-import { DEFAULT_DAY_LENGTH, DEFAULT_TILT, globeLightInto, TAU, type GlobeLight } from '../globeLight'
+import { DEFAULT_TILT, globeLightInto, TAU, type GlobeLight } from '../globeLight'
 import type { GlobeOptions } from '../globe'
+import { skyStep, turnsOfStep } from './cloudClock'
 import { driftAt } from './deckDrift'
 import { GroundView } from './groundView'
 import { reliefLookOf } from './reliefLook'
@@ -90,7 +89,10 @@ export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefin
   s.W = s.cols = surface.cols
   s.H = s.rows = surface.rows
   s.code = codesFor(surface, climate, R)
-  s.cloud = climate !== undefined && (opts.clouds ?? true) && !isCloudWorld(surface) ? cloudCover(surface, climate, opts.gameTime ?? 0, opts.dayLength ?? DEFAULT_DAY_LENGTH) : undefined
+  const step = skyStep(opts.sky ?? 0, R)
+  s.clouds = opts.clouds ?? true
+  s.cloudTurns = turnsOfStep(step, R)
+  s.cloudRide = -step
   s.heat = climate?.heat ?? 0
   s.splash = surface.splash
   s.glow = surface.glow
@@ -101,6 +103,5 @@ export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefin
   if (ring !== null) {
     ringPass(ring, R, half, s, sprite, halfY)
   }
-  sprite.live = sprite.live && emissive !== undefined
-  blit(fb, ix, iy, sprite)
+  blit(fb, ix, iy, sprite, emissive !== undefined)
 }

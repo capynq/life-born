@@ -22,7 +22,6 @@ import {
   sampleClassOf,
   samplePlanet,
   SAMPLE_CLASSES,
-  spawnedCyclones,
   TERRAIN,
 } from '../src/surface'
 import { bodyKey, SurfaceState, type LayerSpec } from '../src/surface/overlay'
@@ -143,23 +142,6 @@ function cellLon(index: number, surface: Surface): number {
   return -Math.PI + ((index % surface.cols) + 0.5) * ((2 * Math.PI) / surface.cols)
 }
 
-function findCycloneTime(seed: number): number {
-  const planet = samplePlanet('temperate', seed)
-  const surface = generateSurface(planet, 'temperate', seed)
-  const climate = generateClimate(surface, planet, 288, 0.25, WEATHER_TILT)
-  let best = 0
-  let bestStrength = 0
-  for (let t = 0; t < 4 * WEATHER_DAY; t += 3) {
-    for (const cyclone of spawnedCyclones(surface, climate, t, WEATHER_DAY)) {
-      if (cyclone.strength > bestStrength) {
-        bestStrength = cyclone.strength
-        best = t
-      }
-    }
-  }
-  return best
-}
-
 function drawWeatherCell(fb: Framebuffer, cell: WeatherCell, col: number, row: number): void {
   const planet: PlanetSpec = samplePlanet(cell.cls, cell.seed)
   const base = generateSurface(planet, cell.cls, cell.seed)
@@ -182,7 +164,6 @@ function drawWeatherCell(fb: Framebuffer, cell: WeatherCell, col: number, row: n
       season: cell.season,
       clouds: cell.clouds,
       gameTime: cell.gameTime,
-      dayLength: WEATHER_DAY,
     },
     climate,
   )
@@ -194,15 +175,15 @@ for (const season of [0, 0.25, 0.5, 0.75]) {
   weatherCells.push({ cls: 'temperate', seed: CLIMATE_SEED, tempK: 288, season, tilt: WEATHER_TILT, clouds: true, gameTime: 0, impacts: [] })
 }
 weatherCells.push({ cls: 'temperate', seed: CLIMATE_SEED, tempK: 288, season: 0.25, tilt: WEATHER_TILT, clouds: false, gameTime: 0, impacts: [] })
-const cycloneSeed = 11
+const stormSeed = 11
 weatherCells.push({
   cls: 'temperate',
-  seed: cycloneSeed,
+  seed: stormSeed,
   tempK: 288,
   season: 0.25,
   tilt: WEATHER_TILT,
   clouds: true,
-  gameTime: findCycloneTime(cycloneSeed),
+  gameTime: 0,
   impacts: [],
 })
 const frozenSeed = 808
@@ -211,7 +192,7 @@ const frozenImpacts: Impact[] = [
   { lat: -0.2, lon: 2.4, radiusCells: 5, time: 2 * WEATHER_DAY - 1.0 * WEATHER_DAY },
   { lat: 0.9, lon: -1.5, radiusCells: 4, time: 2 * WEATHER_DAY - 4 * WEATHER_DAY },
 ]
-const oceanBase = generateSurface(samplePlanet('temperate', cycloneSeed), 'temperate', cycloneSeed)
+const oceanBase = generateSurface(samplePlanet('temperate', stormSeed), 'temperate', stormSeed)
 const oceanIdx = findOcean(oceanBase)
 const desertImpacts: Impact[] = [
   { lat: 0.3, lon: -0.8, radiusCells: 6, time: 2 * WEATHER_DAY - 0.2 * WEATHER_DAY },
@@ -221,7 +202,7 @@ weatherCells.push({ cls: 'frozen', seed: frozenSeed, tempK: 190, season: 0.25, t
 weatherCells.push({ cls: 'desert', seed: 11, tempK: 330, season: 0.25, tilt: WEATHER_TILT, clouds: true, gameTime: 2 * WEATHER_DAY, impacts: desertImpacts })
 weatherCells.push({
   cls: 'temperate',
-  seed: cycloneSeed,
+  seed: stormSeed,
   tempK: 288,
   season: 0.25,
   tilt: WEATHER_TILT,
@@ -247,7 +228,6 @@ interface GiantSlot {
   surface: Surface
   climate: Climate | undefined
   gameTime: number
-  dayLen: number
 }
 
 function findSeed(limit: number, accept: (seed: number) => boolean): number {
@@ -291,7 +271,6 @@ function giantSlot(cls: PlanetClass, seed: number): GiantSlot {
     surface,
     climate: generateClimate(surface, planet, representativeTempK(cls)),
     gameTime: 0.3 * dayLength(planet, seed),
-    dayLen: dayLength(planet, seed),
   }
 }
 
@@ -302,7 +281,7 @@ const giantSlots: GiantSlot[] = [
 ]
 const moonSlots: GiantSlot[] = [volcanicMoonSeed, icyMoonSeed].map((seed) => {
   const surface = moonSurface(moonSpec, 'gas-giant', seed)
-  return { surface, climate: undefined, gameTime: 0, dayLen: WEATHER_DAY }
+  return { surface, climate: undefined, gameTime: 0 }
 })
 const barrenSeed = 2000
 const greenhouseSeed = 3000
@@ -324,7 +303,7 @@ giantCells.forEach((slot, index) => {
     row * CELL + CELL / 2,
     GIANT_RADIUS,
     slot.surface,
-    { rotation: 0.4 * index, lightDir: { x: -1, y: -0.2 }, gameTime: slot.gameTime, dayLength: slot.dayLen, rings: true },
+    { rotation: 0.4 * index, lightDir: { x: -1, y: -0.2 }, gameTime: slot.gameTime, rings: true },
     slot.climate,
   )
 })

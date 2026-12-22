@@ -1,12 +1,14 @@
 import { TERRAIN } from '../../surface/terrain'
 import { BAYER4 } from '../dither'
 import type { Shading } from '../closeGlobeShade'
-import type { SpriteBuffers } from '../closeGlobeSprite'
+import { clearGlow, type SpriteBuffers } from '../closeGlobeSprite'
 import type { SpriteTable } from '../closeGlobeTable'
 import { PALETTE_RGB } from '../palette'
 import { RING_SHADE } from '../ring.constants'
 import { DECK_TONES, DRIFT_ROWS, GLOW_LEAST_AT } from './deck.constants'
 import type { GroundView } from './groundView'
+import type { AirMix } from './air'
+import type { Air } from './air.constants'
 import { DECK_ROW, NIGHT_AT as NIGHT_COLUMN, RAMP_ROW, RAMP_STEPS } from './materials.constants'
 import type { ReliefLook } from './reliefLook'
 import { CRACK_DAY_GLOW, CRACK_NIGHT_GLOW, DUSK_FROM, DUSK_TO, HAZE_Z, NIGHT_AT, NIGHT_WIDTH, RIM_DENSITY, RIM_PER_R } from './reliefShade.constants'
@@ -23,7 +25,7 @@ export function deckGlow(lit: number): number {
 /* Whether a picture is only a deck in the light of one star: no second ground, no scars, marks or lights over it. */
 export function plainDeck(s: Shading, look: ReliefLook): boolean {
   const [side] = look.sides
-  return side.drift !== null && look.pick === null && look.air !== null && look.air.tiny === null && s.ambient === 0 && s.compAmt === 0 && !s.lightOn && s.world === null && s.cloud === undefined && s.splash === undefined && s.glow === undefined && !s.code.includes(TERRAIN.scar)
+  return side.drift !== null && look.pick === null && look.air !== null && look.air.airs[0]?.tiny === null && s.ambient === 0 && s.compAmt === 0 && !s.lightOn && s.world === null && s.splash === undefined && s.glow === undefined && !s.code.includes(TERRAIN.scar)
 }
 
 /* The same picture shadeRelief draws of a plain deck, pixel for pixel, with every question left out whose answer is known: a large giant turning is the dearest globe there is. */
@@ -33,7 +35,7 @@ export function shadeDeck(table: SpriteTable, s: Shading, look: ReliefLook, view
   const { lx, ly, lz, phX, phY, rotTurns: rot, emScale } = s
   const [{ ramps, strength, gain, drift }] = look.sides
   const winds = drift as Float32Array
-  const { day: rimDay, night: rimNight, haze } = look.air as NonNullable<ReliefLook['air']>
+  const { day: rimDay, night: rimNight, haze } = (look.air as AirMix).airs[0] as Air
   const { a: carryA, b: carryB, shareA } = s.drift
   const { width: W, texels } = view.shown[0]
   const old = view.before === null ? null : view.before[0]
@@ -52,7 +54,7 @@ export function shadeDeck(table: SpriteTable, s: Shading, look: ReliefLook, view
   const { ringOn, ringTable, ringInner, ringOuter, ringScale, ringNy, ringNz } = s
   const nDotL = ringNy * ly + ringNz * lz
   const ringed = ringOn && nDotL !== 0
-  emissive.fill(0, 0, stride * buf.size * 3)
+  clearGlow(buf)
   let live = false
   let prevRow = -1
   let line = 0

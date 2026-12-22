@@ -1,56 +1,31 @@
-import type { Surface } from '../../surface/types'
-import { bakeSlice, groundKey, GROUND_WIDTHS, readyGround, wholeGround, type GroundLevel } from './groundBake'
+import { bakeWithin, groundWidthFor } from './bakeBudget'
+import { CloudView } from './cloudView'
+import { groundBakeOf, groundKey, GROUND_WIDTHS, readyGround, wholeGround, type GroundLevel } from './groundBake'
 import type { ReliefLook } from './reliefLook'
 
 /* The ground levels one globe shows (LB-134). A new world shows a coarse level at once; finer ones are baked in slices inside a budget all globes share, and each takes over texel by texel in the dither pattern over a few draws, so detail comes in without a jump. */
-const FRAME_MS = 8
-const BUDGET_MS = 1.5
 export const DISSOLVE_STEPS = 8
 const FIRST_WIDTH = GROUND_WIDTHS[1]
-/* A globe reads the finest level whose texels are still about a pixel wide, so nothing flickers between pixels as it turns. */
-const WIDTH_PER_R = 8.2
-
-let windowStart = Number.NEGATIVE_INFINITY
-let spent = 0
-
-export function groundWidthFor(R: number): number {
-  let best = GROUND_WIDTHS[0]
-  for (const w of GROUND_WIDTHS) {
-    if (w <= R * WIDTH_PER_R) {
-      best = w
-    }
-  }
-  return best
-}
-
-/* Bakes toward a level while this frame's budget lasts. */
-export function bakeWithin(surface: Surface, width: number): void {
-  let now = performance.now()
-  if (now - windowStart > FRAME_MS) {
-    windowStart = now
-    spent = 0
-  }
-  const from = now
-  const left = BUDGET_MS - spent
-  while (now - from < left && bakeSlice(surface, width)) {
-    now = performance.now()
-  }
-  spent += now - from
-}
 
 export class GroundView {
   shown: readonly GroundLevel[] = []
   /* While a level gives way to the next: the one before, and how far the change has come (0 to 1). */
   before: readonly GroundLevel[] | null = null
   share = 1
-  /* Moves whenever the picture of the ground does. */
-  stamp = 0
+  /* The clouds above it, made from the same budget. */
+  readonly clouds = new CloudView()
+  private moved = 0
   private key = ''
   private step = DISSOLVE_STEPS
 
   /* Whether a finer level is still to come or fading in. */
   get pending(): boolean {
-    return this.before !== null || this.waiting
+    return this.before !== null || this.waiting || this.clouds.pending
+  }
+
+  /* Moves whenever the picture of the ground or of its clouds does. */
+  get stamp(): number {
+    return this.moved + this.clouds.stamp
   }
 
   private waiting = false
@@ -66,14 +41,16 @@ export class GroundView {
     }
     this.waiting = false
     if (bake) {
+      this.clouds.first(look.sky, R)
       for (const { surface } of look.sides) {
-        bakeWithin(surface, want)
+        bakeWithin(groundBakeOf(surface), want)
       }
     }
+    this.clouds.update(look.sky, R, bake)
     if (this.before !== null) {
       this.step++
       this.share = this.step / DISSOLVE_STEPS
-      this.stamp++
+      this.moved++
       if (this.step >= DISSOLVE_STEPS) {
         this.before = null
       }
@@ -95,6 +72,7 @@ export class GroundView {
     for (const { surface } of look.sides) {
       wholeGround(surface, want)
     }
+    this.clouds.settle(look.sky, R)
     this.key = look.sides.map((side) => groundKey(side.surface)).join('|')
     this.before = null
     this.step = DISSOLVE_STEPS
@@ -108,7 +86,7 @@ export class GroundView {
   private show(levels: readonly GroundLevel[]): void {
     this.shown = levels
     this.share = 1
-    this.stamp++
+    this.moved++
   }
 
   private best(look: ReliefLook, want: number): GroundLevel[] {

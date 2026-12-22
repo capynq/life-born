@@ -1,6 +1,6 @@
 import { HEAT_STEPS, recolour, scorchDarken, scorchOf, SKIPPED } from '../../surface/look'
 import { C, PALETTE_RGB } from '../palette'
-import { COLD_NIGHT, DECK_TONES, GAS_RAMPS, GIANT_HEAT_SHARE, HAZE_RAMPS, HOT_NIGHT_STEP, HOT_RAMPS, ICE_RAMPS, LEAST_LIFT, LIMB_STEP, PALE_TONES, RAMP_SNAP, SMOTHER_NIGHT, SMOTHER_RAMPS, type DeckKind } from './deck.constants'
+import { COLD_NIGHT, DECK_TONES, GAS_RAMPS, GIANT_HEAT_SHARE, HAZE_RAMPS, HOT_NIGHT_STEP, HOT_RAMPS, ICE_RAMPS, LEAST_LIFT, LIMB_STEP, PALE_TONES, RAMP_SNAP, SMOTHER_FAINT, SMOTHER_NIGHT, SMOTHER_RAMPS, type DeckKind } from './deck.constants'
 import { FAINT_AT, NIGHT_AT, RAMP_ROW, RAMP_STEPS } from './materials.constants'
 
 type Gain = readonly [number, number, number] | null
@@ -42,6 +42,13 @@ function brightnessOf(ink: number): number {
   return 0.2126 * PALETTE_RGB[ink * 3] + 0.7152 * PALETTE_RGB[ink * 3 + 1] + 0.0722 * PALETTE_RGB[ink * 3 + 2]
 }
 
+/* What a second star lights of a lane's night: the first of its steps that is clearly brighter than that night, whatever its own star makes of them. */
+function faintOf(out: Uint8Array, row: number): number {
+  const over = brightnessOf(out[row + NIGHT_AT]) + LEAST_LIFT
+  const steps = out.subarray(row, row + RAMP_STEPS)
+  return steps.find((ink) => brightnessOf(ink) > over) ?? steps[RAMP_STEPS - 1]
+}
+
 /* The colour of a gas giant's limb: its own pale cloud in half light. */
 export function limbInkOf(family: number): number {
   return rampsOf('gas', family)[0][LIMB_STEP]
@@ -73,11 +80,11 @@ export function writeDeckRows(out: Uint8Array, at: number, kind: DeckKind, famil
       const glow = out[row + HOT_NIGHT_STEP]
       out.fill(glow, row, row + HOT_NIGHT_STEP)
       out[row + NIGHT_AT] = glow
-      out[row + FAINT_AT] = out[row + HOT_NIGHT_STEP + 1]
+      out[row + FAINT_AT] = faintOf(out, row)
     } else {
-      const [pale, dark] = kind === 'smother' ? SMOTHER_NIGHT : COLD_NIGHT
-      out[row + NIGHT_AT] = tone < PALE_TONES ? pale : dark
-      out[row + FAINT_AT] = out[brightnessOf(out[row]) > brightnessOf(out[row + NIGHT_AT]) + LEAST_LIFT ? row : row + 1]
+      const lane = tone < PALE_TONES ? 0 : 1
+      out[row + NIGHT_AT] = (kind === 'smother' ? SMOTHER_NIGHT : COLD_NIGHT)[lane]
+      out[row + FAINT_AT] = kind === 'smother' ? SMOTHER_FAINT[lane] : faintOf(out, row)
     }
   }
 }

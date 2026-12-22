@@ -135,7 +135,6 @@ export function runPlanetsLab(): void {
           season,
           clouds: true,
           gameTime: t * GAME_SPEED,
-          dayLength: cell.day,
         },
         climate,
       )

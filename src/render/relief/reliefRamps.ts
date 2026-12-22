@@ -37,11 +37,16 @@ function softened(gain: number): number {
   return 1 + (gain - 1) * STAR_SHARE
 }
 
+/* The star's share in the colours of a world, or null where it is a plain white one. */
+export function starTintOf(inputs: RampInputs = NEUTRAL): readonly [number, number, number] | null {
+  const full = starGainOf(inputs.look.tone)
+  return full === null ? null : [softened(full[0]), softened(full[1]), softened(full[2])]
+}
+
 function build(inputs: RampInputs, heat: number, deck: DeckKind): Uint8Array {
   const solid = !inputs.gas && !inputs.ice
   const rock = solid ? rockTintOf(inputs.look.metals, inputs.look.age, inputs.massEarth, inputs.tempK) : null
-  const full = starGainOf(inputs.look.tone)
-  const gain: readonly [number, number, number] | null = full === null ? null : [softened(full[0]), softened(full[1]), softened(full[2])]
+  const gain = starTintOf(inputs)
   const hot = scorchOf(heat)
   const out = new Uint8Array(ROW_COUNT * RAMP_ROW)
   MATERIALS.forEach((m, row) => {

@@ -17,9 +17,9 @@ export interface SpriteTable {
   sy: Int32Array
   u: Float64Array
   v: Float64Array
-  z: Float64Array
+  z: Float32Array
   disc: Uint8Array
-  edge: Float64Array
+  edge: Float32Array
   lonTurns: Float64Array
   latFrac: Float64Array
   /* One over the cosine of the latitude, held short of the poles: what turns a slope east or north into a lean (LB-134). */
@@ -64,9 +64,9 @@ export function makeTable(count: number): SpriteTable {
     sy: new Int32Array(count),
     u: new Float64Array(count),
     v: new Float64Array(count),
-    z: new Float64Array(count),
+    z: new Float32Array(count),
     disc: new Uint8Array(count),
-    edge: new Float64Array(count),
+    edge: new Float32Array(count),
     lonTurns: new Float64Array(count),
     latFrac: new Float64Array(count),
     invCos: new Float32Array(count),

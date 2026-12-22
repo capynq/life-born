@@ -22,7 +22,11 @@ export interface FieldSpec {
   tall?: number
   /* Three fields that push the point along x, y and z; null leaves that axis be. */
   warp?: { by: readonly (NoiseField | null)[]; amount: number }
+  /* Moves a point, held in three numbers, before any of this: what a storm winds up. */
+  bend?: (point: Float64Array) => void
 }
+
+const POINT = new Float64Array(3)
 
 /* The unit directions of one map row's texels. */
 export class RowDirs {
@@ -139,7 +143,7 @@ export class NoiseField {
     if (hi === lo) {
       return
     }
-    const { noise, freq, warp } = spec
+    const { noise, freq, warp, bend } = spec
     const [ax, ay, az] = spec.at ?? [0, 0, 0]
     const tall = spec.tall ?? 1
     const [bx, by, bz] = warp?.by ?? [null, null, null]
@@ -150,6 +154,15 @@ export class NoiseField {
       let px = x[i]
       let py = y
       let pz = z[i]
+      if (bend !== undefined) {
+        POINT[0] = px
+        POINT[1] = py
+        POINT[2] = pz
+        bend(POINT)
+        px = POINT[0]
+        py = POINT[1]
+        pz = POINT[2]
+      }
       if (bx !== null) {
         px += k * bx.data[t]
       }

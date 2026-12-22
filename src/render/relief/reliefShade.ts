@@ -1,10 +1,13 @@
 import { BAYER4 } from '../dither'
-import { CLOUD_DAY_RAMP, CLOUD_NIGHT, FRESH_GLOW, HEAT_DAY_GLOW, HEAT_NIGHT_GLOW, SHADE_STEPS } from '../globeLight'
-import type { SpriteBuffers } from '../closeGlobeSprite'
+import { FRESH_GLOW, HEAT_DAY_GLOW, HEAT_NIGHT_GLOW } from '../globeLight'
+import { clearGlow, type SpriteBuffers } from '../closeGlobeSprite'
 import type { Shading } from '../closeGlobeShade'
 import type { SpriteTable } from '../closeGlobeTable'
 import { C, PALETTE_RGB } from '../palette'
 import { RING_SHADE } from '../ring.constants'
+import { NO_RIM, rimInksOf } from './air'
+import { CLOUD_INK, SHADOW_UNIT } from './cloud.constants'
+import { cloudPass } from './cloudShade'
 import { DRIFT_ROWS } from './deck.constants'
 import { deckGlow, plainDeck, shadeDeck } from './deckShade'
 import type { GroundView } from './groundView'
@@ -17,7 +20,6 @@ import {
   CRACK_NIGHT_GLOW,
   DUSK_FROM,
   DUSK_TO,
-  FULL_RIM_R,
   GLINT_FROM,
   GLINT_SCALE,
   HAZE_Z,
@@ -26,9 +28,7 @@ import {
   HOT_MELT,
   NIGHT_AT,
   NIGHT_WIDTH,
-  RIM_DENSITY,
   RIM_PER_R,
-  TINY_RIM_R,
 } from './reliefShade.constants'
 import { DITHER, LEAN_REACH, LIGHT_BUCKETS, POWER, RELIEF_OF, WATER_OF } from './reliefTables'
 
@@ -36,7 +36,7 @@ const COMPANION_SPREAD = 0.4
 const AMBIENT_SOFT = 0.35
 const AMBIENT_REACH = 7
 
-/* A field held per cell (clouds, a splash, fresh heat), read smoothly between the cells' centres. */
+/* A field held per cell (a splash, fresh heat), read smoothly between the cells' centres. */
 function smooth(grid: Float32Array, cols: number, rows: number, lf: number, latF: number): number {
   const fc = lf * cols - 0.5
   const c0 = Math.floor(fc)
@@ -82,15 +82,9 @@ export function shadeAny(table: SpriteTable, s: Shading, look: ReliefLook, view:
   const hy = ly / hl
   const hz = (lz + 1) / hl
   const rimW = air === null ? 0 : Math.max(1, s.R / RIM_PER_R)
-  const rimDay = air === null ? 0 : ambient > 0 ? air.dim : air.day
-  const rimNight = air === null ? 0 : air.night
+  const { day: rimDay, night: rimNight, dense: rimDense } = air === null ? NO_RIM : rimInksOf(air, s.R, ambient > 0)
   const haze = air === null ? 0 : air.haze
-  const tiny = air === null ? null : air.tiny
-  const rimShare = tiny === null ? 1 : Math.min(1, Math.max(0, (s.R - TINY_RIM_R) / (FULL_RIM_R - TINY_RIM_R)))
-  const tinyDay = tiny === null ? 0 : tiny.day
-  const tinyNight = tiny === null ? 0 : tiny.night
-  const rimDense = RIM_DENSITY * rimShare
-  const cloud = air === null ? undefined : s.cloud
+  const weather = look.sky !== null && s.clouds ? cloudPass(table, s, look.sky, view.clouds) : null
   const splash = s.splash
   const glow = s.glow
   const hasLight = s.lightOn
@@ -101,7 +95,7 @@ export function shadeAny(table: SpriteTable, s: Shading, look: ReliefLook, view:
   const heatDay = s.heat * look.heatGlow * HEAT_DAY_GLOW
   const heatNight = s.heat * look.heatGlow * HEAT_NIGHT_GLOW
   const { shown, before, share } = view
-  emissive.fill(0, 0, stride * buf.size * 3)
+  clearGlow(buf)
   let table0 = sides[0].table
   let ramps = sides[0].ramps
   let strength = sides[0].strength
@@ -126,22 +120,26 @@ export function shadeAny(table: SpriteTable, s: Shading, look: ReliefLook, view:
     const v = V[e]
     const k = py * stride + px
     if (disc[e] === 0) {
-      if (air !== null) {
-        const day = u * lx + v * ly > 0
-        const calm = BAYER4[(((py + phY) & 3) << 2) | ((px + phX) & 3)] >= rimShare
-        index[k] = day ? (calm ? tinyDay : rimDay) : calm ? tinyNight : rimNight
+      const ink = (u * lx + v * ly > 0 ? rimDay : rimNight)[(((py + phY) & 3) << 2) | ((px + phX) & 3)]
+      if (ink >= 0) {
+        index[k] = ink
         cover[k] = 1
       }
       continue
     }
     cover[k] = 1
+    const over = weather === null ? 0 : weather[e]
+    if (over >= CLOUD_INK && world === null && edge[e] >= rimW) {
+      index[k] = over - CLOUD_INK
+      continue
+    }
     const z = Z[e]
     const dot = u * lx + v * ly
     const lit = dot + z * lz
     const by = (((py + phY) & 3) << 2) | ((px + phX) & 3)
     const bayer = BAYER4[by]
-    if (edge[e] < rimW && bayer < rimDense * (1 - edge[e] / rimW)) {
-      index[k] = dot > 0 ? rimDay : rimNight
+    if (edge[e] < rimW && bayer < rimDense[by] * (1 - edge[e] / rimW)) {
+      index[k] = (dot > 0 ? rimDay : rimNight)[by]
       if (world !== null) {
         world.cell[k] = -1
         world.owner[k] = 255
@@ -188,6 +186,10 @@ export function shadeAny(table: SpriteTable, s: Shading, look: ReliefLook, view:
       world.owner[k] = world.owners[wc]
       world.lit[k] = lit
     }
+    if (over >= CLOUD_INK) {
+      index[k] = over - CLOUD_INK
+      continue
+    }
     let g: number
     if (old !== null && bayer >= share) {
       const w = old.width
@@ -206,10 +208,7 @@ export function shadeAny(table: SpriteTable, s: Shading, look: ReliefLook, view:
     }
     let colour: number
     let em = 0
-    const cloudHere = cloud !== undefined && smooth(cloud, cols, rows, lf, latF) > bayer
-    if (cloudHere) {
-      colour = lit <= 0 ? CLOUD_NIGHT : CLOUD_DAY_RAMP[Math.min(3, (lit * SHADE_STEPS) | 0)]
-    } else if (lit <= DUSK_FROM && ambient === 0) {
+    if (lit <= DUSK_FROM && ambient === 0) {
       /* Deep night: no light reaches the slopes, so only the glow and a companion star are left to see by. */
       em = ((g >>> 24) / 255) * CRACK_NIGHT_GLOW + heatNight + heatHere * FRESH_GLOW
       let faint = 0
@@ -224,7 +223,7 @@ export function shadeAny(table: SpriteTable, s: Shading, look: ReliefLook, view:
       const ic = invCos[e]
       const le = (u * ltoward - lx * qz) * ic
       const ln = (lnorth - qy * lit) * ic
-      let sl = lit - (((g << 16) >> 24) * le + ((g << 8) >> 24) * ln) * strength * RELIEF_OF[mat]
+      let sl = lit - (((g << 16) >> 24) * le + ((g << 8) >> 24) * ln) * strength * RELIEF_OF[mat] - over * SHADOW_UNIT
       em = (g >>> 24) / 255
       if (ambient > 0) {
         const t = Math.min(1, Math.max(0, (sl + AMBIENT_SOFT) / (1 + AMBIENT_SOFT)))
@@ -286,7 +285,7 @@ export function shadeAny(table: SpriteTable, s: Shading, look: ReliefLook, view:
       emissive[o + 2] = emB * em
       live = true
     }
-    if (hasLight && !cloudHere) {
+    if (hasLight) {
       let level = s.lAlways[cell]
       let hue = s.lAlwaysCol[cell]
       if (lit <= 0 && s.lNight[cell] > level) {

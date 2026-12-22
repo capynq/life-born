@@ -1,4 +1,3 @@
-import { cloudCover } from '../surface'
 import type { RingSpec } from '../surface/rings'
 import type { Climate, Surface } from '../surface/types'
 import { buildLightCells, ORBIT_BACK, ORBIT_FRONT, type BodyOverlay, type LightCells, type OrbitSprite, type PaintLayer, type SurfaceLayer } from '../surface/overlay'
@@ -11,6 +10,7 @@ import { buildTable, fillTable, makeTable, tableCount, type SpriteTable } from '
 import { blit, ensureSprite, newSpriteBuffers, type SpriteBuffers } from './closeGlobeSprite'
 import { orbitPass, stationPass } from './closeGlobeOrbit'
 import { ringInto, ringOuterE, ringPass } from './closeGlobeRing'
+import { cloudClock, skyStep, turnsOfStep } from './relief/cloudClock'
 import { driftAt, driftClock, type DriftNow } from './relief/deckDrift'
 import { GroundView } from './relief/groundView'
 import { reliefLookOf, type ReliefLook } from './relief/reliefLook'
@@ -23,7 +23,6 @@ import type { Projected } from './worldMarks'
 
 export { closeLightInto } from './closeGlobeShade'
 
-const CLOUD_BUCKETS_PER_DAY = 48
 const SEASON_STEPS = 360
 const EMISSIVE_REF_R = 21
 const ZOOM_BAKE_R = 130
@@ -57,6 +56,8 @@ export interface CloseDrawOptions {
   ambient?: number
   /* How far the winds of a cloud deck have run; the page's own clock when absent. */
   drift?: number
+  /* How far the clouds have slid round, in turns; the page's own clock when absent. */
+  sky?: number
   /* A home world's Countries or Cities view (LB-124 W4); absent, or the Natural view, paints nothing but a war's quiet marks (LB-133). */
   world?: WorldPaintSource
 }
@@ -102,6 +103,7 @@ export class CloseGlobe {
   private readonly drift: DriftNow = { step: 0, a: 0, b: 0, shareA: 1 }
   private worldLayer: WorldGlobeLayer | null = null
   private ditherFrom = 0
+  private cloudFrom = 0
   private drawnX = 0
   private drawnY = 0
 
@@ -127,15 +129,14 @@ export class CloseGlobe {
     const view = wrapTurns(options.viewLon ?? 0)
     const spin = slot.locked ? lockedRotation(light) : (TAU * time) / day
     const rotQ = Math.round((spin + view) * R)
-    const deck = isCloudWorld(surface)
     driftAt(this.drift, look.windy ? options.drift ?? driftClock.phase : 0, R)
     const angleQ = Math.round((Math.atan2(light.y, light.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const season = Math.round(slot.orbitSeasonAt(time) * SEASON_STEPS)
-    const clouds = !deck && (options.clouds ?? true)
+    const clouds = look.sky !== null && (options.clouds ?? true)
     const companion = options.companion ?? null
     const compAmt = companion === null ? 0 : Math.round(saturate(Math.max(0, companion.strength)) * COMPANION_QUANT)
     const compAngle = compAmt === 0 || companion === null ? 0 : Math.round((Math.atan2(companion.y, companion.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
-    const cloud = climate === undefined || !clouds ? -1 : Math.floor((time / day) * CLOUD_BUCKETS_PER_DAY)
+    const cloud = clouds ? skyStep(options.sky ?? cloudClock.turns, R) : -1
     const world = options.world !== undefined && (options.world.view !== 'natural' || hasWarMarks(options.world.war)) && WorldGlobeLayer.fits(surface, options.world.map) ? options.world : undefined
     const key: FrameKey = {
       surface,
@@ -150,7 +151,6 @@ export class CloseGlobe {
       angle: angleQ,
       season,
       cloud,
-      clouds,
       overlay: this.overlayVersion,
       level: map.width,
       code: map.code,
@@ -166,7 +166,7 @@ export class CloseGlobe {
     if (!sameKey(this.key, key)) {
       this.carryDither(key)
       const table = this.geometryFor(R, half)
-      this.render(table, surface, climate, map, look, ring, key, day, time, world)
+      this.render(table, surface, climate, map, look, ring, key, world)
       this.key = world !== undefined && this.worldLayer?.rough === true ? { ...key, world: -1 } : key
       rendered = true
       this.stats.renders++
@@ -232,7 +232,11 @@ export class CloseGlobe {
     const last = this.key
     if (last === null || last.surface !== next.surface) {
       this.ditherFrom = 0
+      this.cloudFrom = 0
       return
+    }
+    if (last.R !== next.R) {
+      this.cloudFrom += next.cloud - last.cloud
     }
     const step = next.rot - last.rot
     if (last.R !== next.R) {
@@ -346,8 +350,6 @@ export class CloseGlobe {
     look: ReliefLook,
     ring: RingSpec | null,
     key: FrameKey,
-    day: number,
-    time: number,
     world: WorldPaintSource | undefined,
   ): void {
     const R = key.R
@@ -372,7 +374,9 @@ export class CloseGlobe {
     s.code = map.code
     s.cols = surface.cols
     s.rows = surface.rows
-    s.cloud = climate === undefined || !key.clouds ? undefined : cloudCover(surface, climate, time, day)
+    s.clouds = key.cloud >= 0
+    s.cloudTurns = turnsOfStep(key.cloud, R)
+    s.cloudRide = s.ride + this.cloudFrom - key.cloud
     s.heat = climate?.heat ?? 0
     s.splash = surface.splash
     s.glow = surface.glow

@@ -30,7 +30,10 @@ export interface Shading {
   code: Uint8Array
   cols: number
   rows: number
-  cloud: Float32Array | undefined
+  /* Whether its clouds are drawn, how far round they have slid, and how far their dither has moved with them. */
+  clouds: boolean
+  cloudTurns: number
+  cloudRide: number
   splash: Float32Array | undefined
   glow: Float32Array | undefined
   emScale: number
@@ -85,7 +88,9 @@ export function blankShading(): Shading {
     code: new Uint8Array(1),
     cols: 1,
     rows: 1,
-    cloud: undefined,
+    clouds: false,
+    cloudTurns: 0,
+    cloudRide: 0,
     splash: undefined,
     glow: undefined,
     emScale: 1,

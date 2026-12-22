@@ -6,7 +6,7 @@ import { DarkMatterLayer } from '../render/dust'
 import { PortraitSurface } from '../render/surfaceSlot'
 import { drawGlobe } from '../render/globe'
 import { drawSystem, drawSystemBack, drawSystemFront } from '../render/planets'
-import { applyImpacts, axialTiltRad, cloudCover, clearClimateCache, clearSurfaceCache, dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, samplePlanet, type Climate, type Impact, type RingSpec, type Surface } from '../surface'
+import { applyImpacts, axialTiltRad, clearClimateCache, clearSurfaceCache, dayLength, generateClimate, generateSurface, planetSeed, representativeTempK, samplePlanet, type Climate, type Impact, type RingSpec, type Surface } from '../surface'
 import { generateSystem, starLight, type SystemSpec } from '../systems'
 import { bodyKey, SurfaceState, type PaintLayer } from '../surface/overlay'
 import { benchLayers } from './overlayDemo'
@@ -98,7 +98,7 @@ export function runRenderBench(options: BenchOptions = {}): BenchRow[] {
   const dl = dayLength(planet, DEMO_SEED)
   const fb = new Framebuffer(FB_SIZE, FB_SIZE)
   for (const r of [21, 48, 96]) {
-    const opts = { rotation: 0.3, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: DEMO_GAME_TIME, dayLength: dl, axialTilt: axialTiltRad(DEMO_SEED), season: 0.3, rings: true }
+    const opts = { rotation: 0.3, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: DEMO_GAME_TIME, axialTilt: axialTiltRad(DEMO_SEED), season: 0.3, rings: true }
     rows.push(
       timeIt(`drawGlobe r=${r} (climate, clouds, rings)`, iterations, (i) => {
         opts.rotation = 0.3 + i * 0.07
@@ -125,11 +125,6 @@ export function runRenderBench(options: BenchOptions = {}): BenchRow[] {
     timeIt('generateClimate (uncached, 5 K buckets)', iterations, (i) => {
       clearClimateCache()
       generateClimate(surface, planet, 280 + (Math.abs(i) % 40) * 5)
-    }),
-  )
-  rows.push(
-    timeIt('cloudCover (grid recompute)', iterations, (i) => {
-      cloudCover(surface, climate, DEMO_GAME_TIME + (i + 1) * (dl / 48), dl)
     }),
   )
   const impactBase = generateSurface(samplePlanet('frozen', DEMO_SEED), 'frozen', DEMO_SEED)

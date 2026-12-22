@@ -26,7 +26,7 @@ function side(planet: PlanetSpec, cls: PlanetClass, tempK: number): MorphSide {
 
 function pixels(s: MorphSide): Uint8Array {
   const fb = new Framebuffer(64, 64)
-  drawGlobe(fb, fb.emissive, 32, 32, 28, s.surface, { rotation: 0.4, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: 3, dayLength: 100, season: 0.25 }, s.climate)
+  drawGlobe(fb, fb.emissive, 32, 32, 28, s.surface, { rotation: 0.4, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: 3, season: 0.25 }, s.climate)
   return Uint8Array.from(fb.pixels)
 }
 

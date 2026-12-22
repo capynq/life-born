@@ -12,14 +12,14 @@ import { seasonBucket } from '../surface'
 import { moonClimate, rampInputsOf } from '../surface/climate'
 import { heatStepOf, NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import { moonSlices } from '../surface/moons'
-import { isCloudWorld, type MorphSide } from '../surface/morphPlan'
+import type { MorphSide } from '../surface/morphPlan'
 import { whole, type Slices } from '../surface/slices'
-import { cloudSlices } from '../surface/weather'
 import type { MoonSpec, PlanetClass } from '../systems/types'
 import { CLIMATE_BUCKET_K, lockFor, lookCode } from './surfaceSlot'
 import { HANDOFF_GLOBE_MIN_PX, orbitSeasonOf } from './closeFrame'
-import { bakeSlice } from './relief/groundBake'
-import { groundWidthFor } from './relief/groundView'
+import { groundWidthFor } from './relief/bakeBudget'
+import { cloudWidthFor } from './relief/cloudView'
+import { bakeSlice, bakeStep } from './relief/groundBake'
 import { reliefLookOf } from './relief/reliefLook'
 import type { Light } from './closeFrame'
 
@@ -223,8 +223,9 @@ export class CloseBodyRig {
   private *pictureSlices(light: Light, time: number): Slices<void> {
     const { slot } = this
     const prep = this.shownNow?.prep
-    if (slot.current !== null && slot.climateMap !== null && !isCloudWorld(slot.current)) {
-      yield* cloudSlices(slot.current, slot.climateMap, time, slot.day)
+    const sky = slot.current === null ? null : reliefLookOf(slot.current, slot.climateMap ?? undefined).sky
+    yield
+    while (sky !== null && bakeStep(sky.bake, cloudWidthFor(HANDOFF_GLOBE_MIN_PX))) {
       yield
     }
     this.pictureNext = true

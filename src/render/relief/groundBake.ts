@@ -18,13 +18,19 @@ export const GROUND_WIDTHS: readonly number[] = [64, 128, 256, 512, 1024]
 export type GroundKind = 'rock' | 'lava' | 'frozen' | 'shell' | 'desert' | 'land' | DeckKind
 
 const LEVELS_KEPT_BYTES = 28 * 1024 * 1024
-const JOBS_KEPT = 4
+const JOBS_KEPT = 6
 const POLE_CLIP = 0.12
 
 /* One level of a ground, ready to be read. */
 export interface GroundLevel {
   width: number
   texels: Int32Array
+}
+
+/* Anything made level by level in slices: a ground, a cloud deck, or the clouds above a ground. */
+export interface Bake {
+  key: string
+  maker: () => GroundMaker
 }
 
 const levels = new WeighedStore<GroundLevel>(LEVELS_KEPT_BYTES)
@@ -52,7 +58,7 @@ export function groundKindOf(surface: Surface): GroundKind {
 
 const MAKERS: Record<GroundKind, (surface: Surface) => GroundMaker> = { rock: rockGround, lava: lavaGround, frozen: frozenGround, shell: shellGround, desert: desertGround, land: landGround, gas: deckGround, hot: deckGround, ice: deckGround, haze: deckGround, smother: deckGround }
 
-const keys = new WeakMap<Surface, string>()
+const bakes = new WeakMap<Surface, Bake>()
 const heightKeys = new WeakMap<Float32Array, number>()
 
 function heightKey(height: Float32Array): number {
@@ -67,13 +73,18 @@ function heightKey(height: Float32Array): number {
   return h
 }
 
-export function groundKey(surface: Surface): string {
-  let key = keys.get(surface)
-  if (key === undefined) {
-    key = `${surface.seed}:${groundKindOf(surface)}:${heightKey(surface.height)}:${surface.seaLevel}:${surface.craters?.count ?? 0}`
-    keys.set(surface, key)
+export function groundBakeOf(surface: Surface): Bake {
+  let bake = bakes.get(surface)
+  if (bake === undefined) {
+    const kind = groundKindOf(surface)
+    bake = { key: `${surface.seed}:${kind}:${heightKey(surface.height)}:${surface.seaLevel}:${surface.craters?.count ?? 0}`, maker: () => MAKERS[kind](surface) }
+    bakes.set(surface, bake)
   }
-  return key
+  return bake
+}
+
+export function groundKey(surface: Surface): string {
+  return groundBakeOf(surface).key
 }
 
 /* Steepness squeezed into a signed byte: gentle slopes in proportion, a cliff at the end of the scale. */
@@ -98,11 +109,13 @@ function packRow(g: GroundGrid, r: number, relief: number, out: Int32Array): voi
 /* The levels of one world made in order, a row at a time, each built on the one before. */
 class GroundJob {
   private readonly steps: Generator<void>
+  private readonly key: string
   private readonly maker: GroundMaker
   reached = 0
 
-  constructor(private readonly key: string, surface: Surface) {
-    this.maker = MAKERS[groundKindOf(surface)](surface)
+  constructor({ key, maker }: Bake) {
+    this.key = key
+    this.maker = maker()
     this.steps = this.run()
   }
 
@@ -147,14 +160,14 @@ class GroundJob {
 }
 
 /* One more slice of the work toward a level; false once it is made. */
-export function bakeSlice(surface: Surface, width: number): boolean {
-  const key = groundKey(surface)
+export function bakeStep(bake: Bake, width: number): boolean {
+  const { key } = bake
   if (levels.has(`${key}:${width}`)) {
     return false
   }
   let job = jobs.get(key)
   if (job === undefined || job.reached >= width) {
-    job = new GroundJob(key, surface)
+    job = new GroundJob(bake)
   }
   jobs.delete(key)
   jobs.set(key, job)
@@ -169,16 +182,15 @@ export function bakeSlice(surface: Surface, width: number): boolean {
 }
 
 /* The level made now, all of it. */
-export function wholeGround(surface: Surface, width: number): GroundLevel {
-  while (bakeSlice(surface, width)) {
+export function wholeLevel(bake: Bake, width: number): GroundLevel {
+  while (bakeStep(bake, width)) {
     continue
   }
-  return levels.get(`${groundKey(surface)}:${width}`) as GroundLevel
+  return levels.get(`${bake.key}:${width}`) as GroundLevel
 }
 
 /* The best level made so far for a globe that wants `width`: the finest no finer than that, or null. */
-export function readyGround(surface: Surface, width: number): GroundLevel | null {
-  const key = groundKey(surface)
+export function readyLevel(key: string, width: number): GroundLevel | null {
   for (let k = GROUND_WIDTHS.length - 1; k >= 0; k--) {
     const hit = GROUND_WIDTHS[k] <= width ? levels.get(`${key}:${GROUND_WIDTHS[k]}`) : undefined
     if (hit !== undefined) {
@@ -186,6 +198,18 @@ export function readyGround(surface: Surface, width: number): GroundLevel | null
     }
   }
   return null
+}
+
+export function bakeSlice(surface: Surface, width: number): boolean {
+  return bakeStep(groundBakeOf(surface), width)
+}
+
+export function wholeGround(surface: Surface, width: number): GroundLevel {
+  return wholeLevel(groundBakeOf(surface), width)
+}
+
+export function readyGround(surface: Surface, width: number): GroundLevel | null {
+  return readyLevel(groundKey(surface), width)
 }
 
 export function clearGrounds(): void {

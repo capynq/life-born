@@ -121,7 +121,7 @@ export class GlobeView {
       const h = Math.imul(k + 1, 0x9e3779b1) >>> 0
       fb.set(h % fb.width, (h >>> 12) % fb.height, k % 3 === 0 ? C.steel : C.slate)
     }
-    drawGlobe(fb, undefined, this.cx, this.cy, this.R, world.surface, { rotation: this.rot, tilt: TILT, lightDir: LIGHT, axialTilt: axialTiltRad(world.seed), season: 0, clouds: info.view === 'natural', gameTime: info.time * 0.4, dayLength: 60 }, world.climate)
+    drawGlobe(fb, undefined, this.cx, this.cy, this.R, world.surface, { rotation: this.rot, tilt: TILT, lightDir: LIGHT, axialTilt: axialTiltRad(world.seed), season: 0, clouds: info.view === 'natural', gameTime: info.time * 0.4 }, world.climate)
     const px = fb.pixels
     for (let i = 0; i < px.length; i++) {
       const p = px[i] * 3

@@ -8,7 +8,7 @@ import { PortraitSurface, portraitLightInto, portraitRotation } from '../src/ui/
 import { axialTiltRad, planetSeed, representativeTempK, samplePlanet, SAMPLE_CLASSES } from '../src/surface'
 
 const TAU = 2 * Math.PI
-const PINNED = 'c2440ebcba0cab393205df7a2f45ed8ac9a328c7c7e9d5d070a6615dc35b6005'
+const PINNED = 'b863cb9b00fcc0cf3650c81656655f2386ee47479ec416ad275b835aa197a744'
 const CENTER = 24
 const RADIUS = 21
 const STAR_SEED = 101
@@ -47,7 +47,6 @@ describe('card portrait at r = 21', () => {
               lightDir: { x: light.x, y: light.y },
               clouds: true,
               gameTime,
-              dayLength: slot.day,
               axialTilt: tilt,
               season,
             },

@@ -79,5 +79,5 @@ export class DriftClock {
   }
 }
 
-/* The one every globe of the scene blows by; the close scenes step it. */
+/* The one every picture of the page blows by, stepped once a frame. */
 export const driftClock = new DriftClock()

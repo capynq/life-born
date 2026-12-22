@@ -1,6 +1,8 @@
 import { layoutGalaxyLabels } from '../../galaxies/labels'
 import { Z0 } from '../../render/closeup'
 import { darkAgesLine, openingLook } from '../../render/opening'
+import { cloudClock } from '../../render/relief/cloudClock'
+import { driftClock } from '../../render/relief/deckDrift'
 import { type SceneState, farZoomOf, memberTintOf, starLodAlpha } from '../../render/scene'
 import type { GalaxyTracker } from '../../galaxies/tracker'
 import type { BangFx } from '../../render/bangFx'
@@ -105,6 +107,9 @@ export class DrawPhase {
     const { camera, cam, selection, opening, bangFx, fateDirector, galaxyWatch, galaxyLabels, habitability, overlayPrefs, milestones, flags, closeUp } = this.d
     const { at, realTime, frame, epoch, haloRows, view, systemTime, galaxiesImaged, selected, hover, labelStarId, overSingularity } = c
     const showDarkMatter = flags.darkMatter
+    const still = reducedMotion()
+    driftClock.step(systemTime, realTime, still)
+    cloudClock.step(systemTime, realTime, still)
     closeUp.beginFrame()
     const closeScene = frame !== null && closeUp.sceneSubject() !== null && (closeUp.deep || closeUp.glide.active || (cam.glide.active && camera.zoom > Z0)) ? closeUp.buildFocus(frame, view, systemTime, realTime, c.spin) : null
     const cosmicOn = epoch === 'cosmos'
@@ -142,7 +147,7 @@ export class DrawPhase {
       tint: memberTintOf(galaxiesImaged, galaxyWatch.sel?.uid ?? galaxyLabels.hovered),
       streaks: opening.finale.streakLook(frame),
       twinkle: opening.finale.twinkle(realTime),
-      civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still: reducedMotion(), lookup: this.d.lookup }),
+      civ: civSceneOf(this.d.civs, c, camera, { view: this.d.civPage.view, still, lookup: this.d.lookup }),
       impacts: this.d.impacts.look.set,
       worldRig: closeUp.worldRig,
       ghz: c.index < 0 && c.trackedGalaxy !== undefined && galaxyWatch.sel !== null && c.galaxyNow !== null ? galaxyWatch.ghzRing(c.trackedGalaxy.uid, c.galaxyNow, frame?.period ?? 0) : undefined,

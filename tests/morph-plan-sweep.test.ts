@@ -39,7 +39,7 @@ function side(cls: PlanetClass, tempK: number): MorphSide {
 
 function pixels(s: MorphSide): Uint8Array {
   const fb = new Framebuffer(64, 64)
-  drawGlobe(fb, fb.emissive, 32, 32, 28, s.surface, { rotation: 0.4, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: 3, dayLength: 100, season: 0.25 }, s.climate)
+  drawGlobe(fb, fb.emissive, 32, 32, 28, s.surface, { rotation: 0.4, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: 3, season: 0.25 }, s.climate)
   return Uint8Array.from(fb.pixels)
 }
 
@@ -134,7 +134,7 @@ describe('planMorph over every class pair and temperature', () => {
       morph.select(planet, cls, STAR, INDEX, tempK, 0.25, undefined, LOOK)
       retargeted = retargeted || (now >= 5000 && morph.morph !== null && morph.morph.latch.base !== null)
       const fb = new Framebuffer(32, 32)
-      drawGlobe(fb, fb.emissive, 16, 16, 14, morph.current as NonNullable<typeof morph.current>, { rotation: 0.4, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: 3, dayLength: 100, season: 0.25 }, morph.climateMap ?? undefined)
+      drawGlobe(fb, fb.emissive, 16, 16, 14, morph.current as NonNullable<typeof morph.current>, { rotation: 0.4, lightDir: { x: -1, y: -0.2 }, clouds: true, gameTime: 3, season: 0.25 }, morph.climateMap ?? undefined)
     }
     expect(retargeted).toBe(true)
     expect(morph.morph).toBeNull()

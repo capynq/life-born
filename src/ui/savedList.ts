@@ -87,7 +87,7 @@ export class SavedList {
     if (data.art.kind === 'planet') {
       const a = data.art
       art.planet.show(a.planet, a.cls, a.starSeed, a.planetIndex, a.tempK, a.look)
-      art.planet.frame(0, LIGHT, performance.now())
+      art.planet.still(LIGHT)
       art.star.canvas.hidden = true
     } else {
       art.star.show(data.art.look)

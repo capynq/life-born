@@ -4,6 +4,7 @@ export interface SpriteBuffers {
   capacity: number
   stride: number
   size: number
+  /* Whether the picture glows anywhere; while it does not, all of `emissive` is nothing. */
   live: boolean
   index: Uint8Array
   cover: Uint8Array
@@ -44,7 +45,15 @@ export function ensureSprite(buf: SpriteBuffers, size: number): void {
   buf.spanHi.fill(-1, 0, size)
 }
 
-export function blit(fb: Framebuffer, ix: number, iy: number, buf: SpriteBuffers): void {
+/* Puts out the glow of the picture before, if it had any. */
+export function clearGlow(buf: SpriteBuffers): void {
+  if (buf.live) {
+    buf.emissive.fill(0)
+    buf.live = false
+  }
+}
+
+export function blit(fb: Framebuffer, ix: number, iy: number, buf: SpriteBuffers, glow = true): void {
   const stride = buf.stride
   const W = fb.width
   const pixels = fb.pixels
@@ -52,7 +61,7 @@ export function blit(fb: Framebuffer, ix: number, iy: number, buf: SpriteBuffers
   const index = buf.index
   const cover = buf.cover
   const sEm = buf.emissive
-  const live = buf.live
+  const live = buf.live && glow
   for (let y = 0; y < buf.size; y++) {
     const lo = buf.spanLo[y]
     const hi = buf.spanHi[y]

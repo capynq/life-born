@@ -4,9 +4,10 @@ import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { LOOK } from '../render/planetGeometry'
 import { Presenter } from '../render/present'
+import { cloudClock } from '../render/relief/cloudClock'
 import { lockFor } from '../render/surfaceSlot'
 import { MorphSurface } from '../render/morphSlot'
-import { axialTiltRad, dayLength, planetSeed } from '../surface'
+import { axialTiltRad, planetSeed } from '../surface'
 import { civKeyOf, CIV_KEYS, type CivLook } from '../surface/civLook'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
 import type { PlanetClass, PlanetSpec, PlanetState } from '../systems/types'
@@ -361,7 +362,7 @@ export class PlanetStrip {
     this.opts.axialTilt = tilt
     const lock = lockFor(planet, this.look)
     this.opts.rotation = lock === 'locked' ? lockedRotation(this.opts.lightDir) : 0
-    this.opts.dayLength = dayLength(planet, slot.seed, lock)
+    this.opts.sky = cloudClock.turns
     slot.fb.clear(C.void)
     drawGlobe(slot.fb, slot.fb.emissive, SLOT_CENTER, SLOT_CENTER, SLOT_RADIUS, surface, this.opts, climate)
     slot.presenter.present(slot.fb, this.bloom)

@@ -14,8 +14,8 @@ export interface FrameKey {
   drift: number
   angle: number
   season: number
+  /* The step the clouds have reached; -1 without clouds. */
   cloud: number
-  clouds: boolean
   overlay: number
   level: number
   code: Uint8Array
@@ -44,7 +44,6 @@ export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.angle === b.angle &&
     a.season === b.season &&
     a.cloud === b.cloud &&
-    a.clouds === b.clouds &&
     a.overlay === b.overlay &&
     a.level === b.level &&
     a.code === b.code &&
