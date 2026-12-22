@@ -338,7 +338,7 @@ describe('the war rows', () => {
             fought++
             expect(w.push).toBeGreaterThanOrEqual(0)
             expect(w.pushAt).toBeGreaterThanOrEqual(w.start)
-            expect(w.pushAt).toBeLessThanOrEqual(run.world.year)
+            expect(w.pushAt).toBeLessThanOrEqual(Math.max(run.world.year, run.world.warAt ?? -1))
           }
         }
       })

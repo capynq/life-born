@@ -2,10 +2,12 @@ import { SPEED_LADDER, stopOfYears } from '../speedLadder'
 import { CIV, SALT, STAGE } from '../systems/civ/config'
 import { expDraw } from '../systems/civ/draws'
 import { YEARS_PER_GAME_SECOND } from '../systems/star'
+import { WAR_LINGER_MS } from './theirPace.constants'
 
 /* "Their pace" (LB-124 watch): the clock stop that lets a watched civilisation's next turning points arrive seconds apart. Every stop is a stop of the speed ladder, so the dock shows it like any pick.
    - Home stages play at the world lab's stops: the rise at about ten seconds for its predicted length, farming at 100 yr/s, the city age at 10 yr/s, the space age at 100 yr/s (1,000 under the ice, whose leap wait is five times longer).
    - The rise is the one stage whose end the page can know exactly: the sim draws its length from (seed, civ, born) with no pattern to bend it (systems/civ/home.ts foundMinds), so the stop gears down a decade at a time as the years left fall under half a second at the next stop, and farming starts at its own pace instead of passing inside the ease. The later home stages differ by a decade or less, so following the stage is enough.
+   - While the civ's home world is at war (and WAR_LINGER_MS after), farming to the space age play no faster than 10 yr/s, so the war can be watched. A rising world fights none.
    - Among the stars the stop follows what the player sees: pictograms per wall second over a window, with a dead band and a dwell, between 1x and a cap of 8x. */
 
 export interface PaceCiv {
@@ -83,6 +85,8 @@ export class TheirPace {
   private cruise: number = STOP.quarter
   private changedAt = 0
   private readonly seen: number[] = []
+  private warUntil = Number.NEGATIVE_INFINITY
+  private war = false
 
   constructor(private readonly seed: number) {}
 
@@ -91,6 +95,13 @@ export class TheirPace {
     this.civ = -1
     this.stage = -1
     this.seen.length = 0
+    this.warUntil = Number.NEGATIVE_INFINITY
+    this.war = false
+  }
+
+  /* True when the last stop chosen was a war's, the linger after it included. */
+  get slowedForWar(): boolean {
+    return this.war
   }
 
   /* A pictogram the strip showed for the watched civ, at wall time `at` (ms). */
@@ -98,8 +109,20 @@ export class TheirPace {
     this.seen.push(at)
   }
 
-  /* The stop for the civ at `year`, wall time `at` in ms. Never flaps: home stages only gear down inside a stage, and among the stars a change waits out the dwell and the dead band. */
-  choose(civ: PaceCiv, year: number, at: number): number {
+  /* The stop for the civ at `year`, wall time `at` in ms; `atWar` says its home world has a war on. Never flaps: home stages only gear down inside a stage (a war's stop ends only after its linger), and among the stars a change waits out the dwell and the dead band. */
+  choose(civ: PaceCiv, year: number, at: number, atWar = false): number {
+    if (civ.id !== this.civ) {
+      this.warUntil = Number.NEGATIVE_INFINITY
+    }
+    if (atWar) {
+      this.warUntil = at + WAR_LINGER_MS
+    }
+    const stop = this.peaceStop(civ, year, at)
+    this.war = civ.stage >= STAGE.settled && civ.stage <= STAGE.spacefaring && at < this.warUntil
+    return this.war ? Math.min(stop, STOP.yr10) : stop
+  }
+
+  private peaceStop(civ: PaceCiv, year: number, at: number): number {
     const fresh = civ.id !== this.civ || civ.stage !== this.stage
     if (fresh) {
       this.civ = civ.id

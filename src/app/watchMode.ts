@@ -43,6 +43,8 @@ export interface WatchDeps {
   now(): number
   /* The home world views (LB-124 W4b): the strip's world lane and look back. */
   world?: WorldStripPort
+  /* Called when a war beginning lowers their pace (PaceControl.dropAtOnce). */
+  dropAtOnce?(): void
 }
 
 type PaceMode = 'theirs' | 'player'
@@ -313,9 +315,13 @@ export class WatchMode {
     if (info === undefined) {
       return
     }
-    const stop = this.pace.choose({ id: info.id, parent: info.parent, stage: info.stage, stageYear: info.stageYear, born: info.born, ice: (info.flags & CIV_FLAG.ice) !== 0 }, book.worldYear, at)
+    const wasWar = this.pace.slowedForWar
+    const stop = this.pace.choose({ id: info.id, parent: info.parent, stage: info.stage, stageYear: info.stageYear, born: info.born, ice: (info.flags & CIV_FLAG.ice) !== 0 }, book.worldYear, at, this.d.world?.watch.atWar(this.civ) === true)
     const rate = rateOfStop(stop)
     if (rate !== this.applied) {
+      if (!wasWar && this.pace.slowedForWar && rate < this.applied) {
+        this.d.dropAtOnce?.()
+      }
       speed.setRate(rate)
       this.applied = speed.effective
       this.d.syncSpeed()

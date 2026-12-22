@@ -16,6 +16,7 @@ export function createWorldState(seed: number, civ: number, ice = false): WorldS
     civ,
     ice: ice ? 1 : 0,
     year: -1,
+    warAt: -1,
     ticks: 0,
     stageTicks: 0,
     gridStart: -1,
@@ -141,6 +142,9 @@ export function importWorld(data: WorldExport): WorldState {
     out[key] = copy[key]
   }
   TYPED.forEach((key, i) => (out[key] = new makers[i](copy[key] as number[])))
+  if (copy.warAt === undefined) {
+    s.warAt = s.year
+  }
   for (const w of s.wars) {
     w.fought ??= -1
     w.attacker ??= attackerOf(s, w.a, w.b, w.kind)

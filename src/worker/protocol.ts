@@ -150,7 +150,7 @@ export type ToWorker =
   | { type: 'init'; seed: number; world?: WorldParams; threads?: number; spin?: number; fate?: Fate; resume?: ResumeState; autosaveMs?: number }
   | { type: 'command'; command: Command }
   | { type: 'setSpeed'; speed: number }
-  | { type: 'setPace'; scale: number; player?: boolean }
+  | { type: 'setPace'; scale: number; player?: boolean; now?: boolean }
   | { type: 'recycle'; frame: FrameData }
   | { type: 'save' }
   | { type: 'autosave'; ms: number }

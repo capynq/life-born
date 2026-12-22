@@ -79,7 +79,7 @@ import { ImpactWiring } from './app/impactWiring'
 import { SelectionControl } from './app/selectionControl'
 import { wireGalaxyTour } from './app/galaxyTourWiring'
 import { PaceControl } from './app/paceControl'
-import { ResumeGate } from './app/resumeGate'
+import { ResumeGate, resumeNeedsGate } from './app/resumeGate'
 import { TourToastGate } from './app/tourToasts'
 import { GuideControl } from './ui/guideControl'
 import { HandWiring, handRestored } from './app/handWiring'
@@ -108,7 +108,7 @@ function start(plan: BootPlan, env: StartEnv): void {
 
   const speed = new SpeedControl(speedFromSearch(location.search))
   const lag = new SpeedLag()
-  const resumeGate = new ResumeGate(plan.kind === 'resume' && plan.record.page.view.selectedBody !== null)
+  const resumeGate = new ResumeGate(plan.kind === 'resume' && resumeNeedsGate(plan.record.page.view))
   const pace = new PaceControl({ client, speed, hold: () => null, gate: resumeGate })
   const syncSpeed = (): void => {
     pace.sync()

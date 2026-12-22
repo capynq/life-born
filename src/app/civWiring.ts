@@ -47,7 +47,7 @@ export interface CivPageDeps {
   lifeRung(hostId: number, slot: number): number
   /* A panel (Settings, Help, the Codex, the log) covers the view: number keys belong to it, not the ask. */
   covered(): boolean
-  pace: { attachPlayer(player: () => boolean): void; attachHold(hold: () => number | null, about: () => { civ: number } | null): void; sync(): void }
+  pace: { attachPlayer(player: () => boolean): void; attachHold(hold: () => number | null, about: () => { civ: number } | null): void; sync(): void; dropAtOnce(): void }
   /* The HUD's civilisation count: a click flies to the next civ. */
   hudLine?: HTMLElement
   /* A jump to a civ asks the card to open on Civilisation there. */
@@ -133,7 +133,7 @@ export class CivPage {
 
   attachWatch(w: WatchWiring): void {
     const d = this.d
-    const mode = new WatchMode({ ...w, seed: d.seed, ui: d.ui, book: this.layer.book, timeline: this.timeline, client: d.client, presence: this.presence, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), held: () => this.held })
+    const mode = new WatchMode({ ...w, seed: d.seed, ui: d.ui, book: this.layer.book, timeline: this.timeline, client: d.client, presence: this.presence, focus: (target) => d.focus(target), civTab: (sysId, planet) => d.civTab?.(sysId, planet), held: () => this.held, dropAtOnce: () => d.pace.dropAtOnce() })
     this.watching = mode
     this.presence.setTips(w.tips)
     const world = w.world
@@ -141,7 +141,7 @@ export class CivPage {
       this.presence.setWorlds(() => world.watch.rows)
     }
     w.controls.onTheirPace(() => mode.backToTheirPace())
-    const hold = new CivHold({ seed: d.seed, book: this.layer.book, client: d.client, selector: w.selector, speed: w.speed, watching: () => mode.active, busy: () => d.autopilot(), now: w.now })
+    const hold = new CivHold({ seed: d.seed, book: this.layer.book, client: d.client, selector: w.selector, speed: w.speed, watching: () => mode.active, busy: () => d.autopilot(), now: w.now, atWar: (civ) => world?.watch.atWar(civ) === true, dropAtOnce: () => d.pace.dropAtOnce() })
     this.hold = hold
     d.pace.attachHold(() => hold.rate(), () => hold.info)
     w.speed.attachStepBase(() => hold.info?.rate ?? null)

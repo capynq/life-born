@@ -44,6 +44,10 @@ export function startWar(s: WorldState, land: Land, era: number, pair: number, k
   const a = Math.floor(pair / 256)
   const b = pair % 256
   const w: War = { a, b, kind, start: year, end, gainedA: 0, gainedB: 0, fellA: 0, fellB: 0, push: -1, pushAt: -1, fought: -1, attacker: attackerOf(s, a, b, kind) }
+  /* The war clock starts with the first war: no war tick can fall before it. */
+  if (s.wars.length === 0) {
+    s.warAt = year
+  }
   s.wars.push(w)
   w.fought = contested(s, land, w, era, year)
   addLog(s, year, kind === WAR_KIND.border ? LOG.warBegun : kind === WAR_KIND.great ? LOG.greatWar : LOG.civilWar, a, b)
@@ -243,17 +247,34 @@ function contested(s: WorldState, land: Land, w: War, era: number, year: number)
   return best
 }
 
+/* Whether the region a war is fought over is still on its front with a side that can press on it: a pass with no push then changes nothing. */
+function stillFought(s: WorldState, land: Land, w: War, era: number): boolean {
+  const r = w.fought ?? -1
+  if (r < 0) {
+    return false
+  }
+  const o = s.owner[r]
+  if (o !== w.a && o !== w.b) {
+    return false
+  }
+  const other = o === w.a ? w.b : w.a
+  return facesEnemy(s, land, r, other, WORLD.seaReach[era]) && pressure(s, land, r, other, o) > 0
+}
+
 /* One front pass per war over the years of the tick it was fighting (design 4.4): the front is snapshotted first, then one keyed draw per front region in region order. The region the war is fought over is tried first; when the pass takes it (or it has left the front) the war picks its next from the new front. */
 function fight(s: WorldState, land: Land, w: War, era: number, from: number, year: number): void {
   const years = Math.min(year, w.end) - Math.max(from, w.start)
   if (years <= 0) {
     return
   }
+  const pushes = Math.floor(years * WORLD.flipPace[era] + draw(s, w.a * 256 + w.b, year, SALT.flip))
+  if (pushes === 0 && stillFought(s, land, w, era)) {
+    return
+  }
   const owner = s.owner
   const n = collectFront(s, land, w, era)
   const target = w.fought ?? -1
   let held = false
-  const pushes = Math.floor(years * WORLD.flipPace[era] + draw(s, w.a * 256 + w.b, year, SALT.flip))
   regionDraws(s, year, SALT.flip + 1)
   for (let k = 0; k < n; k++) {
     score[k] = pressure(s, land, front[k], frontTo[k], owner[front[k]]) * regionDraw(front[k])
@@ -296,12 +317,12 @@ function annex(s: WorldState, land: Land, winner: number, loser: number, year: n
 }
 
 /* Fronts move, then wars past their end make peace: a side whose capital fell is annexed (the stronger side wins when both fell); otherwise the new lines hold. */
-export function advanceWars(s: WorldState, land: Land, v: CivVars, from: number, year: number): void {
+export function advanceWars(s: WorldState, land: Land, era: number, from: number, year: number): void {
   if (s.wars.length === 0) {
     return
   }
   for (const w of s.wars) {
-    fight(s, land, w, v.era, from, year)
+    fight(s, land, w, era, from, year)
   }
   checkCapitals(s, year)
   /* The wars that go on, copied only once one has ended. */

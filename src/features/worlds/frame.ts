@@ -2,6 +2,7 @@ import type { Region } from '../../engine/region'
 import { SNAP } from '../../systems/world/config'
 import { looksOf } from '../../systems/world/looks'
 import { snapshotsOf } from '../../systems/world/snapshot'
+import { nextTickYear } from '../../systems/world/tick'
 import type { City, Country, War, WorldState } from '../../systems/world/types'
 import { civStateOf } from '../civs/state'
 import { landOf, recordIdOf, recordStampOf, worldsStampOf, worldsStateOf } from './state'
@@ -9,7 +10,7 @@ import { WORLDS_ID, type WorldRecord } from './types'
 import { takeLookBack, watchedRecord, worldWatchOf } from './watch'
 
 /* The frame's world tables (design 6.1). A table goes out only when what it shows changed; otherwise it is empty and its sequence number repeats, so the page keeps the last one it took: a frame with nothing new costs seven empty arrays. Years are world-years since the bang, -1 for none.
-worldRows, one per world record: civ, sysId, host body id, slot, the world's stage, era, the year it has ticked to, living countries, living cities, ruins, wars, the capital city id of its strongest country (-1), the largest city's size, total population, the land key's class (WORLD_CLASS_CODES), wet + 2 bare + 4 under + 8 land built + 16 cut down (an ended world past its ruins keeps only its log and pictures: it ships no countries, cities or ruins), the key's temperature, the ended row's year, the next year it owes a tick (-1 none), the id of the record before it on the same world (-1 none: the page walks the chain by it), the year of the world's last Fall (-1 none), the era it left (-1 for none, or when the Fall's picture has left the era book: fallEraOf) and the record's own id (`rec`: the civ id, except for the fresh record of a birth world its people lost and resettled, whose `civ` is unchanged and whose id is 1,000,000 and up; `prev` and a look-back name ids). An ended world's ruins column counts every ruin it still holds; the page shows those that ruinShown (systems/world/ruins.ts) keeps for the civ year.
+worldRows, one per world record: civ, sysId, host body id, slot, the world's stage, era, the year it has ticked to (a war tick included), living countries, living cities, ruins, wars, the capital city id of its strongest country (-1), the largest city's size, total population, the land key's class (WORLD_CLASS_CODES), wet + 2 bare + 4 under + 8 land built + 16 cut down (an ended world past its ruins keeps only its log and pictures: it ships no countries, cities or ruins), the key's temperature, the ended row's year, the next year it owes a tick (-1 none), the id of the record before it on the same world (-1 none: the page walks the chain by it), the year of the world's last Fall (-1 none), the era it left (-1 for none, or when the Fall's picture has left the era book: fallEraOf) and the record's own id (`rec`: the civ id, except for the fresh record of a birth world its people lost and resettled, whose `civ` is unchanged and whose id is 1,000,000 and up; `prev` and a look-back name ids). An ended world's ruins column counts every ruin it still holds; the page shows those that ruinShown (systems/world/ruins.ts) keeps for the civ year.
 The watched world's detail: worldRegions (192 rows: owner, culture, pop, devastation, city id, takenAt, sickAt, hungerAt), worldCountries (Country fields in order), worldCities (City fields in order), worldWars (War fields in order: `push` and `pushAt` the region last taken and its year, `fought` the front region the war is fought over now, tried first by its next pass (-1 none yet), `attacker` the country id of the side that opened it, a or b, the other side defending (-1 in a world saved before it existed, until its first pass)) and worldLog (year, kind, a, b, region). worldSnapshots is UTF-8 JSON { civ, snaps, looks } for a worldLookBack request (which names a record id, `civ` here), once: `looks` is the record's country table (systems/world/looks.ts: id, colour, name roots, form and open per country, kept on a cut-down record), so a past map has the true colours and names of any record, the head or an earlier people's. */
 export const WORLD_ROW_NAMES = ['civ', 'sysId', 'host', 'slot', 'stage', 'era', 'year', 'countries', 'cities', 'ruins', 'wars', 'capital', 'largest', 'pop', 'cls', 'bits', 'tempK', 'ended', 'nextTick', 'prev', 'fallAt', 'fallEra', 'rec'] as const
 export const WORLD_REGION_NAMES = ['owner', 'culture', 'pop', 'devast', 'city', 'takenAt', 'sickAt', 'hungerAt', 'fedAt'] as const
@@ -93,18 +94,6 @@ function summary(world: WorldState): { countries: number; cities: number; ruins:
   return { countries, cities, ruins: world.cities.length - cities, capital, largest, pop }
 }
 
-/* The year of the world's next tick (its grid, its own events or its first queued row), -1 when it owes none: below the civ year, the world lags. */
-function nextTickOf(world: WorldState): number {
-  const q = world.queue.length > 0 ? world.queue[0][0] : -1
-  let next = -1
-  for (const y of [world.gridNext, world.evNext, q]) {
-    if (y >= 0 && (next < 0 || y < next)) {
-      next = y
-    }
-  }
-  return next
-}
-
 /* The era the world's last Fall left, from the Fall's own picture (the era book keeps the newest eraSnaps pictures, so an old Fall's may be gone: -1 then). */
 export function fallEraOf(world: WorldState): number {
   if (world.fallAt < 0) {
@@ -130,12 +119,12 @@ function rowsOf(region: Region, records: readonly WorldRecord[]): Float64Array {
     const civ = civWorld?.civs[r.civ]
     const host = civ === undefined ? -1 : (civs.host[civ.home] ?? -1)
     const o = k * WORLD_ROW_COLUMNS
-    out.set([r.civ, r.key.sysId, host, r.key.slot, w.stage, w.era, w.year, s.countries, s.cities, s.ruins, w.wars.length, s.capital, s.largest, s.pop], o)
+    out.set([r.civ, r.key.sysId, host, r.key.slot, w.stage, w.era, Math.max(w.year, w.warAt ?? -1), s.countries, s.cities, s.ruins, w.wars.length, s.capital, s.largest, s.pop], o)
     out[o + 14] = WORLD_CLASS_CODES.indexOf(r.key.cls as (typeof WORLD_CLASS_CODES)[number])
     out[o + 15] = r.key.wet + 2 * r.key.bare + 4 * r.key.under + (landOf(state, r) !== null ? 8 : 0) + (r.compact === true ? 16 : 0)
     out[o + 16] = r.key.tempK
     out[o + 17] = r.ended
-    out[o + 18] = nextTickOf(w)
+    out[o + 18] = nextTickYear(w)
     out[o + 19] = r.prev ?? -1
     out[o + 20] = w.fallAt
     out[o + 21] = fallEraOf(w)

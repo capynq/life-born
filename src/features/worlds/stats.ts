@@ -1,6 +1,6 @@
 import type { Region } from '../../engine/region'
 
-/* The world model's cost counters for the speed gate (design 4.9): a tally per region, never state. Ticks are split by schedule; `worstStep` is the most ticks one step's pass ran; `builds` counts finished lands and `slices` every slice run; `calls` and `rows` count the key script's reads and the rows it wrote, `resettles` the fresh records founded for a people back on its lost birth world. `live`, `records` and `owing` are as of the last pass. */
+/* The world model's cost counters for the speed gate (design 4.9): a tally per region, never state. Ticks are split by schedule: the watched world's and a catch-up's count every tick, war ticks included, and the background's count budget units (a whole tick with the war ticks before it); `worstStep` is the most of both one step's pass ran; `builds` counts finished lands and `slices` every slice run; `calls` and `rows` count the key script's reads and the rows it wrote, `resettles` the fresh records founded for a people back on its lost birth world. `live`, `records` and `owing` are as of the last pass. */
 export interface WorldStats {
   passes: number
   background: number

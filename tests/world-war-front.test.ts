@@ -16,6 +16,7 @@ interface Seen {
   validAfter: number
   checked: number
   tookObjective: number
+  foughtBack: number
   stuck: number
   held: number
   attackers: number
@@ -23,7 +24,7 @@ interface Seen {
 
 /* LB-133: where a war is fought before it takes a region, and which side opened it. Every war of four model runs is read at its first tick and after each tick of its own. */
 function watched(): Seen {
-  const seen: Seen = { born: 0, borderOrGreat: 0, civil: 0, validAtStart: 0, validAfter: 0, checked: 0, tookObjective: 0, stuck: 0, held: 0, attackers: 0 }
+  const seen: Seen = { born: 0, borderOrGreat: 0, civil: 0, validAtStart: 0, validAfter: 0, checked: 0, tookObjective: 0, foughtBack: 0, stuck: 0, held: 0, attackers: 0 }
   for (const [cls, seed] of RUNS) {
     const run = newRun(cls, seed)
     const before = new Map<War, number>()
@@ -50,10 +51,10 @@ function watched(): Seen {
           seen.validAtStart += fought >= 0 && (s.owner[fought] === w.a || s.owner[fought] === w.b) ? 1 : 0
         } else if (known >= 0) {
           seen.checked++
-          const took = s.takenAt[known] === s.year && w.pushAt === s.year
+          const took = s.takenAt[known] === s.warAt && w.pushAt === s.warAt
           if (took) {
             seen.tookObjective++
-            expect(fought).not.toBe(known)
+            seen.foughtBack += fought === known ? 1 : 0
             expect(w.gainedA + w.gainedB).toBeGreaterThan(0)
           } else if (fought === known) {
             seen.stuck++
@@ -88,9 +89,11 @@ describe('the front a war is fought over, and its attacker', () => {
     expect(seen.validAtStart / seen.born).toBeGreaterThan(0.97)
   })
 
-  test('the objective is tried first: when a pass takes it the war picks the next, otherwise it stays', () => {
+  test('the objective is tried first: when a pass takes it the war picks again, otherwise it stays', () => {
     expect(seen.checked).toBeGreaterThan(20)
     expect(seen.tookObjective).toBeGreaterThan(0)
+    /* A region just taken may be the next pick again, when the loser's best chance is to take it back. */
+    expect(seen.foughtBack).toBeLessThan(seen.tookObjective / 5)
     expect(seen.stuck).toBeGreaterThan(0)
     expect(seen.validAfter / seen.checked).toBeGreaterThan(0.9)
   })

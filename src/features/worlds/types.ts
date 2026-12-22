@@ -4,7 +4,7 @@ export const WORLDS_ID = 'worlds'
 export const WORLDS_PASS_ID = 'worlds.pass'
 /* Right after the civ pass (order 100), so a world reads the step's keys, hooks and tier changes. */
 export const WORLDS_PASS_ORDER = 101
-/* The background schedule (design 2.3): world ticks a step, round-robin over the worlds furthest behind the civ year, and land slices a step. */
+/* The background schedule (design 2.3): units a step (a world's next whole tick with the war ticks before it), round-robin over the worlds furthest behind the civ year, and land slices a step. */
 export const WORLD_TICKS_PER_STEP = 4
 export const LAND_SLICES_PER_STEP = 1
 /* Each live record's land key is read again from the planet this often (design 3.1), on a phase from its civ id; a climate step or a wet or bare flip reads it at once. */

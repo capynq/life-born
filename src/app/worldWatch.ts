@@ -1,7 +1,7 @@
 import { WORLD_ROW_COLUMNS, WORLD_ROW_NAMES } from '../features/worlds/frame'
 import type { WorldDetail, WorldTablesStore } from '../worker/worldTables'
 
-/* The one sender of `watchWorld` (LB-124 W4): the worker keeps the watched world current and sends its detail, so the page names one world at a time. Precedence: a probe's pin (dev hooks), then the home world of the civilisation watch mode follows, then the selected home world (the card's and the close-up's subject), else none. It sends only on a change. Detail is trusted only while it is the target's: a new target drops the old detail until its own lands. */
+/* The one sender of `watchWorld` (LB-124 W4): the worker keeps the watched world current and sends its detail, so the page names one world at a time. Precedence: a probe's pin (dev hooks), then the home world of the civilisation watch mode follows, then the selected home world (the card's and the close-up's subject), then the home world of the civilisation the clock's hold looks at (its home star is selected: without this its row would not move at a slow clock, and a war there would not be seen), else none. It sends only on a change. Detail is trusted only while it is the target's: a new target drops the old detail until its own lands. */
 export type WorldRow = Record<(typeof WORLD_ROW_NAMES)[number], number>
 
 export interface WorldPlace {
@@ -63,10 +63,15 @@ export class WorldWatch {
     return row === undefined ? null : { sysId: row.sysId, slot: row.slot }
   }
 
-  /* Each tick: the civ watch mode follows (-1 for none) and the selected planet (null for none). */
-  sync(watchedCiv: number, selected: WorldPlace | null): WorldPlace | null {
+  /* True while the living record of the civ's home world has a war on. */
+  atWar(civ: number): boolean {
+    return civ >= 0 && this.rows.some((r) => r.civ === civ && r.ended < 0 && r.wars > 0)
+  }
+
+  /* Each tick: the civ watch mode follows (-1 for none), the selected planet (null for none) and the civ the clock's hold looks at (-1 for none). */
+  sync(watchedCiv: number, selected: WorldPlace | null, lookedCiv = -1): WorldPlace | null {
     const home = selected !== null && this.rowOf(selected.sysId, selected.slot) !== null ? selected : null
-    const want = this.pinned !== undefined ? this.pinned : (this.homeOfCiv(watchedCiv) ?? home)
+    const want = this.pinned !== undefined ? this.pinned : (this.homeOfCiv(watchedCiv) ?? home ?? this.homeOfCiv(lookedCiv))
     const key = placeKey(want)
     if (key !== this.sent) {
       this.sent = key

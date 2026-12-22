@@ -2,6 +2,7 @@ import type { Region } from '../../engine/region'
 import type { System } from '../../engine/systems'
 import { landSlice, startLand } from '../../systems/world/globeLand'
 import type { Land } from '../../systems/world/land'
+import { unitLimit } from '../../systems/world/schedule'
 import { advanceWorld, nextTickYear, type LandSource } from '../../systems/world/tick'
 import { ownsLoop } from '../civs/loop'
 import { civWorldOf } from '../civs/state'
@@ -130,7 +131,7 @@ export function worldsAfterRun(region: Region): number {
   return ran
 }
 
-/* The background schedule: land slices go to the world owing the oldest tick that has no land yet, then up to WORLD_TICKS_PER_STEP ticks one at a time to whichever world owes the oldest tick, ties to the older record. Nothing owed costs one comparison. */
+/* The background schedule: land slices go to the world owing the oldest tick that has no land yet, then up to WORLD_TICKS_PER_STEP units (a world's next tick with the war ticks before it) one at a time to whichever world owes the oldest tick, ties to the older record. Nothing owed costs one comparison. */
 function background(region: Region, state: WorldsState, limit: number): { ran: number; owing: number } {
   const memo = owedMemo(state)
   if (memo >= limit) {
@@ -184,11 +185,11 @@ function background(region: Region, state: WorldsState, limit: number): { ran: n
     if (best === undefined) {
       break
     }
-    const step = advance(region, state, best, landOf(state, best) as Land, limit, 1, false)
-    if (step === 0) {
+    if (advance(region, state, best, landOf(state, best) as Land, unitLimit(best.world, limit), Infinity, false) === 0) {
       out.add(best)
+    } else {
+      ran++
     }
-    ran += step
   }
   countTicks(region, 'background', ran)
   return { ran, owing: owing.length }

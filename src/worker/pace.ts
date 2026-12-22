@@ -71,6 +71,11 @@ export class PaceEase {
     this.duration = Math.min(EASE_MAX_MS, EASE_MS_PER_DECADE * Math.abs(Math.log10(this.to / this.from)))
   }
 
+  /* The goal is in force at once: the host calls this while the clock is at rest, where there is nothing to ease, and for a `setPace` that asks for it. */
+  settle(): void {
+    this.elapsed = this.duration
+  }
+
   /* Moves the ease on by `ms` of real time and returns the mean scale over that span. */
   advance(ms: number): number {
     if (ms <= 0) {

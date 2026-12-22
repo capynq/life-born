@@ -34,6 +34,8 @@ export interface WorldViewsDeps {
   client: WorldWatchSource
   /* The civ watch mode follows, -1 for none. */
   watchedCiv(): number
+  /* The civ the clock's hold looks at (CivHold.lookedCiv), -1 for none. */
+  lookedCiv?(): number
   /* The world of a planet slot of a host star (null for none). */
   placeOf(starId: number, slot: number): WorldPlace | null
   /* Look back (LB-124 W4b): ask the worker for a world record's snapshots (by record id), and the home planet's picture inputs. */
@@ -100,7 +102,7 @@ export class WorldViews implements WorldStripPort {
   /* Each tick, from the card phase: the selected planet's world (null for none) and the wall clock in seconds. */
   sync(selected: WorldPlace | null, realTime: number): void {
     this.ticks++
-    const target = this.watch.sync(this.d.watchedCiv(), selected)
+    const target = this.watch.sync(this.d.watchedCiv(), selected, this.d.lookedCiv?.() ?? -1)
     this.flash = Math.floor(realTime * FLASH_HZ) % 2 === 0
     const key = selected === null ? '' : `${selected.sysId}:${selected.slot}`
     const row = selected === null ? null : this.watch.rowOf(selected.sysId, selected.slot)
@@ -334,11 +336,12 @@ function homePlanetOf(seed: number, frame: FrameData | null, lookup: ViewsLookup
 }
 
 /* The page's views, wired: watch mode's civ, the lookup's systems and the client's look back (main.ts). */
-export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(rec: number): void }, civ: { readonly watching: { readonly watched: number } | null; readonly layer: { readonly book: { readonly civs: ReadonlyMap<number, TrafficCiv> }; readonly fx: { readonly clock: { readonly flow: number } } } }, lookup: ViewsLookup): WorldViews {
+export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(rec: number): void }, civ: { readonly watching: { readonly watched: number } | null; readonly hold: { readonly lookedCiv: number } | null; readonly layer: { readonly book: { readonly civs: ReadonlyMap<number, TrafficCiv> }; readonly fx: { readonly clock: { readonly flow: number } } } }, lookup: ViewsLookup): WorldViews {
   return new WorldViews({
     seed,
     client,
     watchedCiv: () => civ.watching?.watched ?? -1,
+    lookedCiv: () => civ.hold?.lookedCiv ?? -1,
     placeOf: (starId, slot) => ({ sysId: lookup.systemIdOfBody(starId), slot }),
     lookBack: (rec) => client.worldLookBack(rec),
     planetOf: (row) => homePlanetOf(seed, client.latest, lookup, row),

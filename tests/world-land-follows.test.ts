@@ -166,7 +166,7 @@ describe('a world whose land never changes', () => {
       }
       out.push(parseInt(numbersDigest(codes).slice(0, 8), 16))
     }
-    expect(numbersDigest(out)).toBe('a97f7d41715d6225')
+    expect(numbersDigest(out)).toBe('65fbcb6fbe49a9d3')
   }, TIMEOUT)
 })
 

@@ -1,5 +1,6 @@
 import type { Land } from './land'
-import { advanceWorld, nextTickYear } from './tick'
+import { WORLD } from './config'
+import { advanceWorld, nextFullYear, nextTickYear, nextWarYear } from './tick'
 import type { WorldState } from './types'
 
 /* The lag scheduler (design 2.3): which worlds tick when. A world's history is a pure function of its inputs, so the schedule decides only when a tick runs, never what it computes: background passes, a watched world kept current, and a full catch-up before a digest or a save all reach the same state. Nothing here is state; the order is recomputed every pass. */
@@ -17,14 +18,25 @@ export interface PassResult {
   behind: number
 }
 
-/* About how many ticks the world still owes below `limit`, on its running grid (rows, event ticks and the next stage's grid change it): the lag a roster or the lab reports. */
+function ticksFrom(next: number, limit: number, step: number): number {
+  return next < 0 || next >= limit ? 0 : 1 + Math.floor((limit - 1 - next) / Math.max(1, step))
+}
+
+/* About how many ticks the world still owes below `limit`, on its running grids (rows, event ticks and the next stage's grid change them; the war grid runs to the last war's end): the lag a roster or the lab reports. */
 export function pendingTicks(s: WorldState, limit: number): number {
-  const next = nextTickYear(s)
-  if (next < 0 || next >= limit) {
-    return 0
+  const step = s.evNext >= 0 ? s.evStep : s.gridStep
+  const full = ticksFrom(nextFullYear(s), limit, step)
+  if (step <= WORLD.warStep) {
+    return full
   }
-  const step = Math.max(1, s.evNext >= 0 ? s.evStep : s.gridStep)
-  return 1 + Math.floor((limit - 1 - next) / step)
+  const warsEnd = s.wars.reduce((end, w) => Math.max(end, w.end + 1), 0)
+  return full + ticksFrom(nextWarYear(s), Math.min(limit, warsEnd), WORLD.warStep)
+}
+
+/* How far a world goes on one unit of a background budget: to its next whole tick, with the war ticks before it (they cost next to nothing). */
+export function unitLimit(s: WorldState, limit: number): number {
+  const full = nextFullYear(s)
+  return full < 0 ? limit : Math.min(limit, full + 1)
 }
 
 /* The universe year of the oldest tick a world still owes below `limit`, or Infinity when it is current. */
@@ -33,7 +45,7 @@ export function owedSince(s: WorldState, limit: number): number {
   return next < 0 || next >= limit ? Infinity : next
 }
 
-/* One pass: the watched world (an index, or -1) is made current first, outside the budget; then `budget` background ticks go one at a time to the world furthest behind the civ year (design 2.3), that is the one whose oldest owed tick is earliest, ties to the lower index. Earliest-owed-first never starves a world: a farming world a few years behind waits while star-age worlds owe older ticks, but every tick they run moves their owed year past it. A world that cannot tick sits out the rest of the pass. */
+/* One pass: the watched world (an index, or -1) is made current first, outside the budget; then `budget` background units (a tick with the war ticks before it) go one at a time to the world furthest behind the civ year (design 2.3), that is the one whose oldest owed tick is earliest, ties to the lower index. Earliest-owed-first never starves a world: a farming world a few years behind waits while star-age worlds owe older ticks, but every tick they run moves their owed year past it. A world that cannot tick sits out the rest of the pass. */
 export function schedulePass(slots: readonly Slot[], budget: number, watched = -1): PassResult {
   let w = 0
   if (watched >= 0 && watched < slots.length) {
@@ -59,11 +71,11 @@ export function schedulePass(slots: readonly Slot[], budget: number, watched = -
       break
     }
     const slot = slots[best]
-    const step = advanceWorld(slot.world, slot.land, slot.limit, 1)
-    if (step === 0) {
+    if (advanceWorld(slot.world, slot.land, unitLimit(slot.world, slot.limit)) === 0) {
       out[best] = 1
+    } else {
+      ran++
     }
-    ran += step
   }
   let behind = 0
   for (const slot of slots) {

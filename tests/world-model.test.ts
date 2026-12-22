@@ -210,7 +210,7 @@ describe('one way', () => {
 function capsHold(run: WorldRun, end: number): { ticks: number; countriesMax: number; citiesMax: number } {
   let countriesMax = 0
   let citiesMax = 0
-  const ticks = tickByTick(run, end, () => {
+  tickByTick(run, end, () => {
     const w = run.world
     countriesMax = Math.max(countriesMax, w.countries.filter((c) => c.ended < 0).length)
     citiesMax = Math.max(citiesMax, w.cities.filter((c) => c.diedAt < 0).length)
@@ -219,7 +219,7 @@ function capsHold(run: WorldRun, end: number): { ticks: number; countriesMax: nu
     expect(w.log.length).toBeLessThanOrEqual(WORLD.logRows)
     expect(w.countries.length).toBeLessThan(WORLD.countryIds / 2)
   })
-  return { ticks, countriesMax, citiesMax }
+  return { ticks: run.world.ticks, countriesMax, citiesMax }
 }
 
 describe('caps', () => {
@@ -378,6 +378,6 @@ describe('names', () => {
 
 describe('golden', () => {
   test('the temperate world of seed 2 at 300 Myr past the leap is pinned', () => {
-    expect(digestAllAtOnce('temperate', 2, endOf('temperate', 2))).toBe('03aaf2403aa6665c')
+    expect(digestAllAtOnce('temperate', 2, endOf('temperate', 2))).toBe('684d0b8cd32fffd8')
   }, 60_000)
 })

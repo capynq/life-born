@@ -10,6 +10,8 @@ export const WORLD = {
   ruinFadeYears: 1e6,
   logRows: 96,
   warsAlive: 4,
+  /* While a war is on, its front moves at least this often, in years, whatever the stage's grid is (tick.ts). */
+  warStep: 2,
   /* The tick grid by stage (design 2.2): base tick and the cap on ticks per stage entry (tick = max(base, need / cap)). */
   tick: { rising: 250e3, settled: 50, worldwide: 2, spacefaring: 10, spacefaringIce: 50, starfaring: 25e6, inward: 5e6 },
   tickCap: { rising: 40, settled: 300, worldwide: 200, spacefaring: 300 },

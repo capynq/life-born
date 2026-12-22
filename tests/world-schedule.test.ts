@@ -215,15 +215,15 @@ describe('snapshots', () => {
 
 describe('goldens', () => {
   const GOLDEN: [string, number, string][] = [
-    ['temperate', 2, '03aaf2403aa6665c'],
-    ['temperate', 3, '46cb8598733d306c'],
-    ['temperate', 9, '7cf52557d2ebb2eb'],
-    ['temperate', 17, '6ddc513597928e31'],
-    ['ocean', 4, '45770b0cda492660'],
-    ['desert', 5, 'd36d72ace962cbc0'],
-    ['frozen', 6, '926680123292a75e'],
-    ['under', 7, '22ad9a2d00c08e79'],
-    ['heavy', 8, '0909a8c119fc3b8d'],
+    ['temperate', 2, '684d0b8cd32fffd8'],
+    ['temperate', 3, 'bb49e01398ed9c17'],
+    ['temperate', 9, 'a9fcf7f84d9aa6a4'],
+    ['temperate', 17, 'b03aeb194ed49d05'],
+    ['ocean', 4, 'a42fa5fec06e935a'],
+    ['desert', 5, '328f4f1f067b87bb'],
+    ['frozen', 6, '0f803872aa929f4e'],
+    ['under', 7, 'cb19213ee7a7d48a'],
+    ['heavy', 8, 'a432bbbe388d330a'],
   ]
   for (const [cls, seed, digest] of GOLDEN) {
     test(`${cls} ${seed} at 300 Myr past the leap is pinned`, () => {
@@ -240,6 +240,6 @@ describe('goldens', () => {
     const data = exportWorld(run.world)
     data.snaps = null
     const text = JSON.stringify(data)
-    expect(numbersDigest(Array.from(text, (c) => c.charCodeAt(0)))).toBe('e30083c82c04667c')
+    expect(numbersDigest(Array.from(text, (c) => c.charCodeAt(0)))).toBe('515cca38dc7169cc')
   }, 60_000)
 })

@@ -93,6 +93,8 @@ export interface WorldState {
   landKey?: string
   /* The tick clock: the last tick's year, ticks run, ticks in this stage entry, the stage grid and the event grid (-1 when off). */
   year: number
+  /* The year the wars have been moved up to: the last tick, or the war tick between two (tick.ts). Absent in a world saved before war ticks existed (read as `year`). */
+  warAt?: number
   ticks: number
   stageTicks: number
   gridStart: number

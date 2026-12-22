@@ -79,7 +79,7 @@ export function ruin(s: WorldState, city: City, year: number, cause: number): vo
 }
 
 /* Ruins past ruinsKept go, oldest first. */
-function trimRuins(s: WorldState): void {
+export function trimRuins(s: WorldState): void {
   let ruins = 0
   for (const c of s.cities) {
     ruins += c.diedAt >= 0 ? 1 : 0

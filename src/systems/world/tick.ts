@@ -1,5 +1,5 @@
 import { STAGE } from '../civ/config'
-import { endAll, updateCities } from './cities'
+import { endAll, trimRuins, updateCities } from './cities'
 import { BLIGHT, LOG, RUIN, SNAP, WORLD } from './config'
 import { checkCapitals, claim, updateStrength } from './countries'
 import { maybeRise } from './fall'
@@ -121,9 +121,25 @@ function snapshots(s: WorldState, land: Land, eraChanged: boolean, year: number)
   }
 }
 
+/* The year the wars have been moved up to. */
+function warClock(s: WorldState): number {
+  return s.warAt ?? s.year
+}
+
+/* A tick between two of the stage's (or a pattern's): the wars alone move over the years since they last did, with the strengths and the era of the last tick. Growth, cities, politics and the tick counts are left to the grid. */
+function runWarTick(s: WorldState, land: Land, year: number): void {
+  const cityVer = s.cache.cityVer
+  advanceWars(s, land, s.era, warClock(s), year)
+  if (s.cache.cityVer !== cityVer) {
+    trimRuins(s)
+  }
+  s.warAt = year
+}
+
 function runTick(s: WorldState, land: Land, year: number): void {
   const from = s.year < 0 ? year : s.year
   const dt = year - from
+  const warFrom = warClock(s)
   const v = varsAt(s.row, year, vars)
   const eraChanged = s.ticks > 0 && v.era !== s.era
   s.era = v.era
@@ -134,7 +150,7 @@ function runTick(s: WorldState, land: Land, year: number): void {
     grow(s, land, v, dt, relax, year)
   } else if (s.stage >= STAGE.settled && s.stage <= STAGE.spacefaring) {
     farm(s, land, dt, v.era, year)
-    advanceWars(s, land, v, from, year)
+    advanceWars(s, land, v.era, warFrom < 0 ? year : warFrom, year)
     spreadBlights(s, land, v, from, year)
     claim(s, land, v.era, dt, year)
     grow(s, land, v, dt, relax, year)
@@ -153,6 +169,7 @@ function runTick(s: WorldState, land: Land, year: number): void {
     updateStrength(s, land, year)
   }
   s.year = year
+  s.warAt = year
   s.ticks++
   s.stageTicks++
   snapshots(s, land, eraChanged, year)
@@ -162,8 +179,24 @@ function earlier(t: number, y: number): number {
   return y >= 0 && (t < 0 || y < t) ? y : t
 }
 
-function nextYear(s: WorldState): number {
+/* The year of the next whole tick (the stage grid, the event grid or a row's own year), or -1. */
+export function nextFullYear(s: WorldState): number {
   return earlier(earlier(s.gridNext, s.evNext), s.queue.length > 0 ? s.queue[0][0] : -1)
+}
+
+/* The war grid: while a world in the home stages has a war on, its wars move every warStep years, and in the year each war ends. -1 with no war (a star-age world moves none). */
+export function nextWarYear(s: WorldState): number {
+  if (s.wars.length === 0 || s.stage < STAGE.settled || s.stage > STAGE.spacefaring) {
+    return -1
+  }
+  const from = warClock(s)
+  let next = from + WORLD.warStep
+  for (const w of s.wars) {
+    if (w.end > from && w.end < next) {
+      next = w.end
+    }
+  }
+  return next
 }
 
 /* Where a land row's land comes from, and what the game does once the world has swapped to it (features/worlds/run.ts). `landFor` returns null while the land is still being built: the world then stops before the row, and ticks no further until it can go on. */
@@ -181,14 +214,21 @@ function swapLand(s: WorldState, from: Land, to: { land: Land; key: string; loud
   return to.land
 }
 
-/* Runs every tick of a year below `limit`, at most `budget` of them, and returns how many ran. Ticks fall on the stage grid, the event grid and every row's own year; rows of a year are consumed before its tick. A land row swaps the world's land (`source`; without one the world stops there). Any split of the same span gives the same state. */
+/* Runs every tick of a year below `limit`, at most `budget` of them, and returns how many ran. Ticks fall on the stage grid, the event grid and every row's own year, and between them on the war grid (a war tick, the wars alone); rows of a year are consumed before its tick. A land row swaps the world's land (`source`; without one the world stops there). Any split of the same span gives the same state. */
 export function advanceWorld(s: WorldState, land: Land, limit: number, budget = Infinity, source?: LandSource): number {
   let ran = 0
   let on = land
   while (ran < budget) {
-    const t = nextYear(s)
+    const full = nextFullYear(s)
+    const war = nextWarYear(s)
+    const t = earlier(full, war)
     if (t < 0 || t >= limit) {
       break
+    }
+    if (t !== full) {
+      runWarTick(s, on, t)
+      ran++
+      continue
     }
     let blocked = false
     while (s.queue.length > 0 && s.queue[0][0] <= t) {
@@ -228,5 +268,5 @@ export function advanceWorld(s: WorldState, land: Land, limit: number, budget = 
 
 /* The next year this world would tick, or -1: how far behind a scheduler may let it fall. */
 export function nextTickYear(s: WorldState): number {
-  return nextYear(s)
+  return earlier(nextFullYear(s), nextWarYear(s))
 }

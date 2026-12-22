@@ -154,8 +154,9 @@ export class SimClient {
     this.transport.send({ type: 'setSpeed', speed }, [])
   }
 
-  setPace(scale: number, player = false): void {
-    this.transport.send({ type: 'setPace', scale, player }, [])
+  /* `now`: the scale is in force at once, with no ease. */
+  setPace(scale: number, player = false, now = false): void {
+    this.transport.send({ type: 'setPace', scale, player, now }, [])
   }
 
   /* The world the page shows (pacing data, never a command): the worker keeps it current and sends its detail. */

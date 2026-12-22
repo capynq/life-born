@@ -1,3 +1,5 @@
+import { wireOf } from '../speedLadder'
+import { resumeSpeed } from '../ui/speed'
 import type { FrameData } from '../worker/protocol'
 import { RESUME_GATE } from './resumeGate.constants'
 
@@ -7,7 +9,13 @@ export interface ResumeGateDeps {
   now(): number
 }
 
-/* A saved universe comes back with its clock at the saved pick, but the hold for the civilisation the saved selection looks at (CivHold) can only decide once the page has put the selection back and read the first frame. In between the worker would run its first steps at the pick, and one step at a fast clock spans tens of kyr: a people in its fast ages would be carried through its leap. So a resume that saved a selection keeps the worker at rest (PaceControl sends speed 0) until the hold has decided: at once when nothing is held, else once the worker's ease has brought the pace scale to the held one, so the world clock never runs ahead of the hold. It opens for good, and a save with no saved selection never closes it. */
+/* The resumes that close the gate: a saved selection (it may bring a hold), a save that comes back paused, and a pick below the cosmic rungs (the worker starts at pace scale 1). A running pick at scale 1 with no selection has nothing to wait for. */
+export function resumeNeedsGate(view: { speed: number; selectedBody: number | null }): boolean {
+  const rate = resumeSpeed(view.speed)
+  return view.selectedBody !== null || rate === 0 || wireOf(rate).scale < 1
+}
+
+/* A saved universe comes back with its clock at the saved pick, but the worker starts at pace scale 1, and the hold for the civilisation the saved selection looks at (CivHold) can only decide once the page has put the selection back and read the first frame. One step at a fast clock spans tens of kyr: a slow pick or a held people would be carried far past their moment. So such a resume keeps the worker at rest (PaceControl sends speed 0) until a frame shows that it has the pace scale about to be commanded (or a slower one), or until the longest wait. It opens for good. */
 export class ResumeGate {
   private open: boolean
   private since = -1
@@ -25,8 +33,8 @@ export class ResumeGate {
     return this.open
   }
 
-  /* True while the worker must stay at rest. `held` is whether a hold is in force below the pick; `scale` the pace scale PaceControl is about to command. */
-  closed(held: boolean, scale: number): boolean {
+  /* True while the worker must stay at rest. `scale` is the pace scale PaceControl is about to command, or null while it cannot know it yet. */
+  closed(scale: number | null): boolean {
     const d = this.d
     if (this.open) {
       return false
@@ -39,8 +47,8 @@ export class ResumeGate {
       this.since = now
     }
     const frame = d.latest()
-    const eased = frame !== null && Math.abs(Math.log(frame.paceScale / scale)) < RESUME_GATE.scaleTolerance
-    if (!held || eased || now - this.since >= RESUME_GATE.maxMs) {
+    const reached = scale !== null && frame !== null && frame.paceScale <= scale * (1 + RESUME_GATE.scaleTolerance)
+    if (reached || now - this.since >= RESUME_GATE.maxMs) {
       this.open = true
     }
     return !this.open

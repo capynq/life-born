@@ -232,10 +232,15 @@ export class SimHost {
       }
       case 'setPace':
         this.pace.retarget(message.scale)
+        if (message.now === true) {
+          this.pace.settle()
+        }
         this.player = message.player === true
+        this.settleAtRest()
         return null
       case 'setSpeed':
         this.speed = clampSpeed(message.speed)
+        this.settleAtRest()
         return null
       case 'recycle':
         if (this.pool.length < FRAME_POOL_LIMIT) {
@@ -262,6 +267,13 @@ export class SimHost {
         return null
       case 'init':
         return null
+    }
+  }
+
+  /* A paused or resting clock takes a new pace with no ease, so the first steps after it never run faster than the rate then told. */
+  private settleAtRest(): void {
+    if (this.speed === 0) {
+      this.pace.settle()
     }
   }
 

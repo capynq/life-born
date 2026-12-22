@@ -7,10 +7,12 @@ import { indexOfId } from '../ui/selection'
 import type { FrameData } from '../worker/protocol'
 import type { CivBook, CivInfo } from './civBook'
 import { civPlaceOf } from './civCard'
+import { AGE_WORDS, UNKNOWN_AGE_WORDS, WAR_WORDS } from './civHold.constants'
 import { rateOfStop, riseEndOf, TheirPace, type PaceCiv } from './theirPace'
 
 /* The hold for the civilisation you look at (LB-128, the owner's answer to question 6). While a civ's home world or home star is selected and it is in its fast ages (its home stages, from minds to the leap, where the coming age would pass in under FAST_S at the pick), the clock is held at their pace's rate for the stage. PaceControl reads `rate()` through its one hold hook as min(pick, hold).
    - Off while watch mode runs (it sets the pick itself), while the opening, the tour or a finale holds the clock, and after the end.
+   - While their home world is at war the hold is no faster than 10 yr/s (TheirPace), and the dock says it is for a war.
    - A stage that outstays STALE times its usual length, and a space age waiting on its leap, are not fast: the hold lets go.
    - A pick the player makes while held (a key, the slider, a band jump) wins: the hold stays off until the selection changes. `release()` does the same for the dock's mark. */
 
@@ -21,7 +23,6 @@ const MEAN_CITIES = (CIV.industry[0] + CIV.industry[1]) / 2
 const MEAN_SPACE = CIV.leapBase + CIV.leapMean
 const RISE_SLACK_YEARS = 2000
 const LOOKED_ROLES: ReadonlySet<string> = new Set(['seat', 'home', 'homeStar'])
-const AGE_WORDS: Readonly<Record<number, string>> = { [STAGE.rising]: 'rise to farms', [STAGE.settled]: 'farming age', [STAGE.worldwide]: 'city age', [STAGE.spacefaring]: 'space age' }
 
 export interface CivHoldDeps {
   seed: number
@@ -32,6 +33,10 @@ export interface CivHoldDeps {
   watching(): boolean
   busy(): boolean
   now(): number
+  /* True while the civ's home world has a war on; absent means never. */
+  atWar?(civ: number): boolean
+  /* Called when a war beginning lowers a hold already in force (PaceControl.dropAtOnce). */
+  dropAtOnce?(): void
 }
 
 export interface HoldInfo {
@@ -40,6 +45,8 @@ export interface HoldInfo {
   /* The rate held at, in game-s a second; the pick it holds below. */
   rate: number
   pick: number
+  /* The rate is a war's (TheirPace), not only the age's. */
+  war: boolean
 }
 
 function paceCivOf(info: CivInfo): PaceCiv {
@@ -104,7 +111,13 @@ export class CivHold {
   /* What the dock says about the hold: who it is for and the age it slows for. */
   get view(): CivHoldView | null {
     const info = this.info
-    return info === null ? null : { rate: info.rate, who: civTitle(this.d.seed, info.civ), age: AGE_WORDS[info.stage] ?? 'age' }
+    return info === null ? null : { rate: info.rate, who: civTitle(this.d.seed, info.civ), age: info.war ? WAR_WORDS : (AGE_WORDS[info.stage] ?? UNKNOWN_AGE_WORDS) }
+  }
+
+  /* The civ looked at while it is in its fast ages (-1 for none), as of the last refresh: its home world is the one to keep current, so a war there is seen. */
+  get lookedCiv(): number {
+    const info = this.d.book.civs.get(this.civ)
+    return info !== undefined && inFastAge(this.d.seed, info, this.d.book.worldYear) ? this.civ : -1
   }
 
   get released(): boolean {
@@ -138,13 +151,13 @@ export class CivHold {
       this.civCount = frame === null ? -1 : book.civs.size
       this.civ = frame === null ? -1 : this.civOfSelection(frame)
     }
-    const wasHeld = this.held !== null
+    const before = this.held
     this.held = null
     if (this.suppressed || off || this.civ < 0 || !(pick > 0)) {
       this.picksSeen = -1
       return
     }
-    if (wasHeld && this.picksSeen >= 0 && picks !== this.picksSeen) {
+    if (before !== null && this.picksSeen >= 0 && picks !== this.picksSeen) {
       this.suppressed = true
       this.picksSeen = -1
       return
@@ -155,13 +168,17 @@ export class CivHold {
       this.picksSeen = -1
       return
     }
-    const rate = rateOfStop(this.pace.choose(paceCivOf(info), year, this.d.now()))
+    const rate = rateOfStop(this.pace.choose(paceCivOf(info), year, this.d.now(), this.d.atWar?.(info.id) === true))
     if (rate >= pick) {
       this.picksSeen = -1
       return
     }
     this.picksSeen = picks
-    this.held = { civ: info.id, stage: info.stage, rate, pick }
+    const war = this.pace.slowedForWar
+    if (war && before !== null && !before.war && before.civ === info.id && rate < before.rate) {
+      this.d.dropAtOnce?.()
+    }
+    this.held = { civ: info.id, stage: info.stage, rate, pick, war }
   }
 
   private selectionKey(): string {
