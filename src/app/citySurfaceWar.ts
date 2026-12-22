@@ -6,7 +6,7 @@ import type { WarMark } from '../render/worldWar'
 import { hash32 } from '../sim/rng'
 import { NONE, WORLD } from '../systems/world/config'
 
-/* Whether the city a surface view shows stands where a war is fought now (LB-133), read from the watched world's map and the globe's war marks: its region is held by one side of a marked war and borders land of the other (by land, or by sea within the era's reach: the sim's front rule), or it is the region that war last took. The enemy is the other side, and its side of the view is the way to the enemy's nearest held regions (east to the right, north up, as the city's patch of land is laid). Null for a city at peace. */
+/* Whether the city a surface view shows stands where a war is fought now (LB-133), read from the watched world's map and the globe's war marks: its region is the one the sim says a marked war is fought over now or, for a war that names none, it is held by one side and borders land of the other (by land, or by sea within the era's reach: the sim's front rule) or is the region that war last took. The enemy is the other side, and its side of the view is the way to the enemy's nearest held regions (east to the right, north up, as the city's patch of land is laid). Null for a city at peace. */
 function enemyNeighbours(map: WorldMap, region: number, enemy: number): number[] {
   const { land, owner } = map
   const out: number[] = []
@@ -56,7 +56,7 @@ export function cityWarOf(map: WorldMap, region: number, marks: readonly WarMark
     }
     const enemy = m.a === holder ? m.b : m.a
     const near = enemyNeighbours(map, region, enemy)
-    if (near.length === 0 && m.region !== region) {
+    if (m.region !== region && (m.fought || near.length === 0)) {
       continue
     }
     return {

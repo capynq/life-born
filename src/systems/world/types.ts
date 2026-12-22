@@ -51,6 +51,10 @@ export interface War {
   /* The region last taken and the year it changed hands (-1 for none yet): where the fighting is now. */
   push: number
   pushAt: number
+  /* The front region the war is fought over now (-1 none): set when the war starts and after each pass that took it, and the first region its next pass tries to take. Absent in a world saved before it existed (read as -1; the next pass sets it). */
+  fought?: number
+  /* The country that opened the war (a or b): the more aggressive side at the start, or the rebel of a civil war; the other is the defender. Both sides push along the front once it is on. Absent in an older save (set on import from the countries' aggression). */
+  attacker?: number
 }
 
 /* A plague or famine running on the ground (design 4.8): its kind, the years it runs, where it began and whether the civ's cover hit has been met. */

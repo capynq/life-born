@@ -56,8 +56,10 @@ export class WorldWatch {
     return best
   }
 
+  /* The world a civ rose on, by its living record, else its latest (a people back on the world it lost has two). */
   homeOfCiv(civ: number): WorldPlace | null {
-    const row = civ < 0 ? undefined : this.rows.find((r) => r.civ === civ)
+    const own = civ < 0 ? [] : this.rows.filter((r) => r.civ === civ)
+    const row = own.find((r) => r.ended < 0) ?? own.at(-1)
     return row === undefined ? null : { sysId: row.sysId, slot: row.slot }
   }
 
@@ -78,7 +80,7 @@ export class WorldWatch {
     return this.target
   }
 
-  /* The detail of a world, only while it is the watched one and the detail is its own record's. */
+  /* The detail of a world, only while it is the watched one and the detail is its own people's. The frame names the detail by civ, not by record: two records of one civ stand on the same world, and the worker sends the new record's row and its detail in the same frame, so the detail is always the head record's. */
   detailOf(sysId: number, slot: number): WorldDetail | null {
     const t = this.target
     const detail = this.source.worlds.detail

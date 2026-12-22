@@ -5,7 +5,7 @@ import { civDigest } from '../src/systems/civ/digest'
 import { homeWorldLost } from '../src/systems/civ/hooks'
 import { advance } from '../src/systems/civ/loop'
 import { coverAt } from '../src/systems/civ/vars'
-import { LOG, NO_CITY, NONE, WORLD } from '../src/systems/world/config'
+import { LOG, NO_CITY, NONE, RUIN, WORLD } from '../src/systems/world/config'
 import { buildLand } from '../src/systems/world/land'
 import { landInputOf, type LandInput } from '../src/systems/world/landInput'
 import { buildPartition, cellRegions, fbm2, regionAt, regionAtBrute } from '../src/systems/world/partition'
@@ -356,8 +356,11 @@ describe('ruins', () => {
           }
         }
       })
-      razed += run.world.cities.filter((c) => c.diedAt >= 0).length
-      expect(run.world.log.some((r) => r[1] === LOG.razed) || run.world.cities.every((c) => c.diedAt < 0)).toBe(true)
+      const oldest = run.world.log[0][0]
+      for (const c of run.world.cities.filter((x) => x.diedAt >= 0 && x.cause === RUIN.war)) {
+        razed++
+        expect(c.diedAt < oldest || run.world.log.some((r) => r[1] === LOG.razed && r[0] === c.diedAt && r[4] === c.region)).toBe(true)
+      }
     }
     expect(razed).toBeGreaterThan(0)
   }, 60_000)
@@ -375,6 +378,6 @@ describe('names', () => {
 
 describe('golden', () => {
   test('the temperate world of seed 2 at 300 Myr past the leap is pinned', () => {
-    expect(digestAllAtOnce('temperate', 2, endOf('temperate', 2))).toBe('9190787c0714a838')
+    expect(digestAllAtOnce('temperate', 2, endOf('temperate', 2))).toBe('03aaf2403aa6665c')
   }, 60_000)
 })

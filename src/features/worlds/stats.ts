@@ -1,6 +1,6 @@
 import type { Region } from '../../engine/region'
 
-/* The world model's cost counters for the speed gate (design 4.9): a tally per region, never state. Ticks are split by schedule; `worstStep` is the most ticks one step's pass ran; `builds` counts finished lands and `slices` every slice run; `calls` and `rows` count the key script's reads and the rows it wrote. `live`, `records` and `owing` are as of the last pass. */
+/* The world model's cost counters for the speed gate (design 4.9): a tally per region, never state. Ticks are split by schedule; `worstStep` is the most ticks one step's pass ran; `builds` counts finished lands and `slices` every slice run; `calls` and `rows` count the key script's reads and the rows it wrote, `resettles` the fresh records founded for a people back on its lost birth world. `live`, `records` and `owing` are as of the last pass. */
 export interface WorldStats {
   passes: number
   background: number
@@ -11,12 +11,13 @@ export interface WorldStats {
   builds: number
   calls: number
   rows: number
+  resettles: number
   live: number
   records: number
   owing: number
 }
 
-const fresh = (): WorldStats => ({ passes: 0, background: 0, watched: 0, catchUp: 0, worstStep: 0, slices: 0, builds: 0, calls: 0, rows: 0, live: 0, records: 0, owing: 0 })
+const fresh = (): WorldStats => ({ passes: 0, background: 0, watched: 0, catchUp: 0, worstStep: 0, slices: 0, builds: 0, calls: 0, rows: 0, resettles: 0, live: 0, records: 0, owing: 0 })
 
 const tallies = new WeakMap<Region, WorldStats>()
 
@@ -29,7 +30,7 @@ function tallyOf(region: Region): WorldStats {
   return tally
 }
 
-export function countScript(region: Region, field: 'calls' | 'rows', n: number): void {
+export function countScript(region: Region, field: 'calls' | 'rows' | 'resettles', n: number): void {
   tallyOf(region)[field] += n
 }
 

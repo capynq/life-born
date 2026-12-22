@@ -174,7 +174,7 @@ export function wireDevHooks(w: DevWiring): void {
   })
   installTripHooks(w.impacts.trips)
   installCityHooks(() => closeUp.city?.readout() ?? null)
-  const worldSource = { worlds: client.worlds, watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world), worldLookBack: (civ: number) => client.worldLookBack(civ) }
+  const worldSource = { worlds: client.worlds, watchWorld: (world: { sysId: number; slot: number } | null) => w.worldViews.watch.pin(world), worldLookBack: (rec: number) => client.worldLookBack(rec) }
   installWorldHooks(worldSource, (hostId, slot) => {
     const frame = client.latest
     const at = frame === null ? -1 : indexOfId(frame.id, frame.count, hostId)

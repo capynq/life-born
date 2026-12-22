@@ -3,6 +3,7 @@ import { ruin } from './cities'
 import { canFound, checkCapitals, endCountry, foundCountry, setOwner } from './countries'
 import { hopsFrom, type Land } from './land'
 import { atWar, borders, busy, SLOTS } from './borders'
+import { attackerOf } from './side'
 import { addLog, cityById, draw, regionDraw, regionDraws } from './state'
 import type { CivVars, War, WorldState } from './types'
 
@@ -39,10 +40,12 @@ function pickPair(s: WorldState, n: number, year: number, salt: number, skipBusy
   return best
 }
 
-export function startWar(s: WorldState, pair: number, kind: number, year: number, end: number): void {
+export function startWar(s: WorldState, land: Land, era: number, pair: number, kind: number, year: number, end: number): void {
   const a = Math.floor(pair / 256)
   const b = pair % 256
-  s.wars.push({ a, b, kind, start: year, end, gainedA: 0, gainedB: 0, fellA: 0, fellB: 0, push: -1, pushAt: -1 })
+  const w: War = { a, b, kind, start: year, end, gainedA: 0, gainedB: 0, fellA: 0, fellB: 0, push: -1, pushAt: -1, fought: -1, attacker: attackerOf(s, a, b, kind) }
+  s.wars.push(w)
+  w.fought = contested(s, land, w, era, year)
   addLog(s, year, kind === WAR_KIND.border ? LOG.warBegun : kind === WAR_KIND.great ? LOG.greatWar : LOG.civilWar, a, b)
 }
 
@@ -80,7 +83,7 @@ export function maybeBorderWar(s: WorldState, land: Land, v: CivVars, dt: number
     return
   }
   const span = WORLD.warYears[v.era]
-  startWar(s, pair, WAR_KIND.border, year, year + Math.round(span[0] + (span[1] - span[0]) * draw(s, pair, year, SALT.warLen)))
+  startWar(s, land, v.era, pair, WAR_KIND.border, year, year + Math.round(span[0] + (span[1] - span[0]) * draw(s, pair, year, SALT.warLen)))
 }
 
 /* With one country, the civ's war is a civil war: the regions farthest from the capital, by culture first, rise as the old culture's country. */
@@ -114,7 +117,7 @@ export function greatWar(s: WorldState, land: Land, v: CivVars, year: number, en
   if (n === 1) {
     const pair = civilSplit(s, land, v.era, year)
     if (pair >= 0) {
-      startWar(s, pair, WAR_KIND.civil, year, end)
+      startWar(s, land, v.era, pair, WAR_KIND.civil, year, end)
     }
     return
   }
@@ -123,7 +126,7 @@ export function greatWar(s: WorldState, land: Land, v: CivVars, year: number, en
     if (pair < 0) {
       return
     }
-    startWar(s, pair, WAR_KIND.great, year, end)
+    startWar(s, land, v.era, pair, WAR_KIND.great, year, end)
     n = borders(s, land, v.era).bordersN
   }
 }
@@ -201,12 +204,8 @@ export function frontRegions(s: WorldState, land: Land, out: Uint8Array): void {
   }
 }
 
-/* One front pass per war over the years of the tick it was fighting (design 4.4): the front is snapshotted first, then one keyed draw per front region in region order. */
-function fight(s: WorldState, land: Land, w: War, era: number, from: number, year: number): void {
-  const years = Math.min(year, w.end) - Math.max(from, w.start)
-  if (years <= 0) {
-    return
-  }
+/* The war's front: each side's regions that face the other, in region order, into `front` and `frontTo` (the side each would pass to); returns how many. */
+function collectFront(s: WorldState, land: Land, w: War, era: number): number {
   const sea = WORLD.seaReach[era]
   const owner = s.owner
   const list = land.habList
@@ -225,10 +224,43 @@ function fight(s: WorldState, land: Land, w: War, era: number, from: number, yea
       frontTo[n++] = other
     }
   }
-  const pushes = Math.floor(years * WORLD.flipPace[era] + draw(s, wa * 256 + wb, year, SALT.flip))
+  return n
+}
+
+/* The front region a war is fought over: the one that would be tried first, by the pass's own score (pressure x the keyed draw of `year`), or -1 for an empty front. Reads only, so choosing it moves nothing else. */
+function contested(s: WorldState, land: Land, w: War, era: number, year: number): number {
+  const n = collectFront(s, land, w, era)
+  regionDraws(s, year, SALT.flip + 1)
+  let best = -1
+  let bestScore = 0
+  for (let k = 0; k < n; k++) {
+    const value = pressure(s, land, front[k], frontTo[k], s.owner[front[k]]) * regionDraw(front[k])
+    if (value > bestScore) {
+      bestScore = value
+      best = front[k]
+    }
+  }
+  return best
+}
+
+/* One front pass per war over the years of the tick it was fighting (design 4.4): the front is snapshotted first, then one keyed draw per front region in region order. The region the war is fought over is tried first; when the pass takes it (or it has left the front) the war picks its next from the new front. */
+function fight(s: WorldState, land: Land, w: War, era: number, from: number, year: number): void {
+  const years = Math.min(year, w.end) - Math.max(from, w.start)
+  if (years <= 0) {
+    return
+  }
+  const owner = s.owner
+  const n = collectFront(s, land, w, era)
+  const target = w.fought ?? -1
+  let held = false
+  const pushes = Math.floor(years * WORLD.flipPace[era] + draw(s, w.a * 256 + w.b, year, SALT.flip))
   regionDraws(s, year, SALT.flip + 1)
   for (let k = 0; k < n; k++) {
     score[k] = pressure(s, land, front[k], frontTo[k], owner[front[k]]) * regionDraw(front[k])
+    if (front[k] === target && score[k] > 0) {
+      score[k] = Infinity
+      held = true
+    }
   }
   for (let p = 0; p < pushes; p++) {
     let best = -1
@@ -238,14 +270,18 @@ function fight(s: WorldState, land: Land, w: War, era: number, from: number, yea
       }
     }
     if (best < 0) {
-      return
+      break
     }
     score[best] = 0
     const r = front[best]
     const to = frontTo[best]
     if (s.owner[r] !== to && s.countries[s.owner[r]].ended < 0 && draw(s, r, year, SALT.flip + 2) < WORLD.flip * 4 * pressure(s, land, r, to, s.owner[r]) * land.defence[r]) {
       take(s, w, r, to, year)
+      held &&= r !== target
     }
+  }
+  if (!held) {
+    w.fought = contested(s, land, w, era, year)
   }
 }
 

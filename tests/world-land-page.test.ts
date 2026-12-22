@@ -36,7 +36,7 @@ const HOME = homeSlot()
 
 function rowWith(over: Partial<Record<(typeof WORLD_ROW_NAMES)[number], number>>): Float64Array {
   const out = new Float64Array(WORLD_ROW_COLUMNS)
-  WORLD_ROW_NAMES.forEach((name, k) => (out[k] = over[name] ?? (name === 'ended' ? -1 : 0)))
+  WORLD_ROW_NAMES.forEach((name, k) => (out[k] = over[name] ?? (name === 'rec' ? (over.civ ?? 0) : name === 'ended' ? -1 : 0)))
   return out
 }
 

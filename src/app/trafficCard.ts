@@ -60,7 +60,7 @@ export function trafficCardOf(f: TrafficFacts): TrafficView | null {
       worlds += l.kind === LANE.hop ? 1 : 0
       shuttles += l.kind === LANE.shuttle ? c.habitats : 0
     }
-    const real = c.left ? null : (f.flying ?? null)
+    const real = f.flying ?? null
     if (moons + worlds > 0) {
       lines.push(trafficHops(moons, worlds))
       items.push({ glyph: 'hop', count: String(real === null ? moons + worlds : real[TRIP_KIND.hop]) })

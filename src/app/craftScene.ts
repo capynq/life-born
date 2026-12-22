@@ -13,14 +13,12 @@ import { MAX_LEGS } from './systemTraffic.constants'
 const KEY_CIV = 65536
 const lightKey = (sys: number, civ: number): number => sys * KEY_CIV + civ
 
-/* What the system view's traffic needs from the civ tables (LB-133 step 6): per host star, the seated people's hops and shuttles and the swarm's builders (rebuilt only when the tables, the swarms, the hues or a pattern's phase change), and each tick the legs of real launches leaving or reaching a system in view. */
+/* What the system view's traffic needs from the civ tables (LB-133 step 6): per host star, the seated people's hops and shuttles (at the seat its civ row names: a people that lost its world has them at its new seat or, seatless, nowhere, and back at home once it returned) and the swarm's builders (rebuilt only when the tables, the swarms, the hues or a pattern's phase change), and each tick the legs of real launches leaving or reaching a system in view. */
 export class CraftScene {
   readonly craft = new Map<number, SystemCraft>()
   readonly legs: CraftLeg[] = []
   private readonly colony = new Map<number, number>()
   private key = ''
-  /* Whether a world's latest record has ended (WorldWatch.rowOf(sysId, slot).ended >= 0), set once watch mode is wired; read on every sync, since the world rows change apart from the civ tables. */
-  worldLeft: (sysId: number, slot: number) => boolean = () => false
 
   sync(book: Pick<CivBook, 'civs' | 'rev' | 'count' | 'sys' | 'civ' | 'colony' | 'flags' | 'sysOfHost'>, swarms: Pick<SwarmIndex, 'byHost' | 'rev'>, hues: Pick<HueBook, 'hueOf' | 'changes' | 'size'>, phase: ReadonlyMap<number, number>): void {
     let phases = ''
@@ -29,7 +27,6 @@ export class CraftScene {
     }
     const key = `${book.rev}|${swarms.rev}|${hues.changes}|${hues.size}|${phases}`
     if (key === this.key) {
-      this.markLeft()
       return
     }
     this.key = key
@@ -47,7 +44,7 @@ export class CraftScene {
     const entry = (host: number, sysId: number): SystemCraft => {
       let c = this.craft.get(host)
       if (c === undefined) {
-        c = { sysId, civ: -1, hue: 0, seat: -1, left: false, hops: 0, busy: 0, habitats: 0, ring: 0, builders: 0, builderHue: 0, builderSeat: -1, swarm: 0 }
+        c = { sysId, civ: -1, hue: 0, seat: -1, hops: 0, busy: 0, habitats: 0, ring: 0, builders: 0, builderHue: 0, builderSeat: -1, swarm: 0 }
         this.craft.set(host, c)
       }
       return c
@@ -77,13 +74,6 @@ export class CraftScene {
       if (builders > 0) {
         Object.assign(entry(mark.host, mark.sysId), { builders, builderHue: hueOf(info.id), builderSeat: info.seatHost === mark.host ? info.seatSlot : -1, swarm: mark.swarm })
       }
-    }
-    this.markLeft()
-  }
-
-  private markLeft(): void {
-    for (const c of this.craft.values()) {
-      c.left = c.seat >= 0 && this.worldLeft(c.sysId, c.seat)
     }
   }
 

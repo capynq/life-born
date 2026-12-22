@@ -8,8 +8,6 @@ export interface SystemCraft {
   hue: number
   /* The seat world's slot round this star, -1 for none. */
   seat: number
-  /* The seat world's record has ended (its card says the people live on elsewhere): no hops and no shuttles from it, whatever the civ rows say. */
-  left: boolean
   /* How far the hops reach: 0 none, 1 the seat's moons and its nearest worlds, 2 every world. */
   hops: number
   /* Craft on each hop lane at once, on average (the lanes share the rounded total, nearest first). */

@@ -192,7 +192,7 @@ describe('the frame tables', () => {
     const { host, homes } = chainRun(ENDED_WORLDS_KEPT)
     const names = WORLD_ROW_NAMES
     const width = names.length
-    expect(names.slice(-3)).toEqual(['prev', 'fallAt', 'fallEra'])
+    expect(names.slice(-4)).toEqual(['prev', 'fallAt', 'fallEra', 'rec'])
     const rowsOf = (): Map<number, Record<string, number>> => {
       const rows = host.snapshot().frame.worldRows
       const out = new Map<number, Record<string, number>>()

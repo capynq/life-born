@@ -158,19 +158,11 @@ function flashAt(fb: Framebuffer, u: number, age: number): number {
   return n
 }
 
-/* A hop or shuttle to or from a seat world whose record has ended: the page draws none (trafficTypes SystemCraft.left), whatever the rows say, since the worker's lanes come from the civ rows alone. */
-export function seatLeft(craft: Pick<SystemCraft, 'left' | 'seat'> | undefined, t: Pick<TripCraft, 'kind' | 'fromSlot' | 'toSlot'>): boolean {
-  return craft !== undefined && craft.left && t.kind !== TRIP_KIND.builder && (t.fromSlot === craft.seat || t.toSlot === craft.seat)
-}
-
 /* The real trips of `sys` (the system civ.trips belong to). `craft` is its steady traffic, for the ring and the swarm's hue; `planets` the worlds drawn now. */
 export function drawTrips(fb: Framebuffer, sys: ActiveSystem, craft: SystemCraft | undefined, planets: readonly PlanetSpec[], civ: CivScene, zoom: number, t: number): number {
   const live = civ.tripLive && civ.tripSys === sys.sysId
   let n = 0
   for (const trip of civ.trips) {
-    if (seatLeft(craft, trip)) {
-      continue
-    }
     const l = laneOf(trip)
     const from = l === null ? undefined : planets.find((p) => p.index === l.world)
     if (l === null || from === undefined) {

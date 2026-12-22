@@ -24,6 +24,9 @@ export interface WorldTown {
   diedAt: number
 }
 
+/* A ruin an earlier record of this world left (worldEarlierRuins): `diedAt` is the year it fell, or the latest year it is known to have still stood. */
+export type EarlierRuin = Pick<WorldTown, 'region' | 'size' | 'era' | 'purpose' | 'diedAt'>
+
 export interface WorldRoute {
   a: number
   b: number
@@ -33,7 +36,9 @@ export interface WorldRoute {
 export interface WorldMap {
   /* Bumps on every rebuild: the globe's sprite cache keys on it. */
   version: number
+  /* The people (its names and seeds) and the world record it was built from (the look-back and the war book key on the record: a people that lost its world and came back has a second one). */
   civ: number
+  rec: number
   seed: number
   era: number
   stage: number
@@ -52,11 +57,14 @@ export interface WorldMap {
   /* Pairs at war, as a * 256 + b both ways. */
   wars: Set<number>
   towns: WorldTown[]
+  /* The ruins of the records before a resettled world's own, drawn under its towns. Apart from `towns`: they have no city row, so no name and no city view. */
+  earlier?: readonly WorldTown[]
   routes: WorldRoute[]
   countries: Country[]
   cities: City[]
   alive: number
   living: number
+  /* Its own ruins and the earlier records'. */
   ruins: number
   warList: War[]
 }
@@ -92,6 +100,8 @@ function stateOf(seed: number, civ: number, era: number, regions: Float64Array, 
 
 export interface WorldMapInput {
   civ: number
+  /* The world record's id; absent reads as the civ id (a people's first record). */
+  rec?: number
   seed: number
   era: number
   stage: number
@@ -101,6 +111,7 @@ export interface WorldMapInput {
   wars: Float64Array
   /* The civ year, set for an ended world: its ruins older than ruinShown allows are not drawn or counted. A living world leaves it out and keeps every ruin. */
   fadeYear?: number
+  earlier?: readonly EarlierRuin[]
 }
 
 export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
@@ -137,6 +148,7 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
   }
   const capitals = new Set(countries.filter((c) => c.ended < 0 && c.capital >= 0).map((c) => c.capital))
   const towns: WorldTown[] = cities.map((c) => ({ id: c.id, region: c.region, cell: siteOf(land, c.region), size: c.diedAt >= 0 ? c.peak : c.size, era: c.eraNow, purpose: c.purpose, ruin: c.diedAt >= 0, capital: c.diedAt < 0 && capitals.has(c.id), country: c.country, diedAt: c.diedAt })).filter((t) => t.cell >= 0 && (input.fadeYear === undefined || !t.ruin || ruinShown(t.diedAt, input.fadeYear)))
+  const earlier: WorldTown[] = (input.earlier ?? []).map((r, k) => ({ ...r, id: -1 - k, cell: siteOf(land, r.region), ruin: true, capital: false, country: NONE })).filter((t) => t.cell >= 0)
   const routes: WorldRoute[] = []
   if (input.era >= ERA.villages) {
     const graph = routesOf(s, land, input.era)
@@ -153,6 +165,7 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
   return {
     version: ++versions,
     civ: input.civ,
+    rec: input.rec ?? input.civ,
     seed: input.seed,
     era: input.era,
     stage: input.stage,
@@ -166,12 +179,13 @@ export function buildWorldMap(input: WorldMapInput, land: Land): WorldMap {
     starving,
     wars: warSet,
     towns,
+    earlier,
     routes,
     countries,
     cities,
     alive: countries.filter((c) => c.ended < 0).length,
     living,
-    ruins: towns.length - living,
+    ruins: towns.length - living + earlier.length,
     warList: wars,
   }
 }

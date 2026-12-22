@@ -9,9 +9,9 @@ import { atYear, tripScene, watcherOf } from './helpers/tripScene'
 
 const TIMEOUT = 300_000
 
-/* The seat rule for trips (LB-133): the worker's rows follow the civ model's seat (seatLight, seatSlot), never a world record. A people that lost its birth world and resettled it lives there again, while its world record stays frozen at the loss (the worlds feature reads a seat away from the birth world as an ending and never reopens it), so the page must not read that record's `ended` as "nobody lives here". */
+/* The seat rule for trips (LB-133): the worker's rows follow the civ model's seat (seatLight, seatSlot), never a world record. A people that lost its birth world and resettled it lives there again, while the world record it lost stays ended (the worlds feature reads a seat away from the birth world as an ending and founds a fresh record on the resettle, chained to the ended one), so the page must not read an ended record as "nobody lives here" without the civ's seat. */
 describe('trips from a seat whose world record has ended', () => {
-  test('a loss and a resettle of the birth world: the record stays ended, the people seated there again have trips; while seatless or seated elsewhere there are none', () => {
+  test('a loss and a resettle of the birth world: the record stays ended and a fresh one follows it, the people seated there again have trips; while seatless or seated elsewhere there are none', () => {
     const s = tripScene(STAGE.starfaring)
     const { civ, w } = s
     civ.seatLight = undefined
@@ -36,6 +36,8 @@ describe('trips from a seat whose world record has ended', () => {
     expect(seatOf(civ)).toEqual({ light: s.light, slot: civ.slot })
     w.script!(w, year + 3, civ.id)
     expect(record.ended).toBe(year + 1)
+    const fresh = recordOfCiv(worldsStateOf(s.host.region), civ.id)!
+    expect([fresh === record, fresh.ended, fresh.prev]).toEqual([false, -1, civ.id])
     atYear(s.host, year + 6)
     watch.refresh(s.host.region, new Float64Array(0))
     expect(watch.trips.some((t) => t.civ === civ.id && t.depart > year + 3)).toBe(true)

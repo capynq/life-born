@@ -15,7 +15,7 @@ export class WatchEarlier {
 
   constructor(
     private readonly tips: TipLayer,
-    private readonly pick: (civ: number, index: number, at: HTMLElement) => void,
+    private readonly pick: (rec: number, index: number, at: HTMLElement) => void,
   ) {
     this.node = element('div', 'watch-earlier')
     this.node.setAttribute('role', 'group')
@@ -26,7 +26,7 @@ export class WatchEarlier {
   render(peoples: readonly EarlierPeople[] | null): void {
     const list = (peoples ?? []).slice(-EARLIER_SHOWN)
     this.node.hidden = list.length === 0
-    const sig = list.map((p) => `${p.civ}|${p.emblem ?? ''}|${p.tip}|${p.peak?.key ?? ''}|${p.peakIcon}|${p.nextTip}`).join(';')
+    const sig = list.map((p) => `${p.rec}|${p.emblem ?? ''}|${p.tip}|${p.peak?.key ?? ''}|${p.peakIcon}|${p.nextTip}`).join(';')
     if (sig === this.sig) {
       return
     }
@@ -55,7 +55,7 @@ export class WatchEarlier {
     chip.setAttribute('aria-label', p.tip)
     attachElementTip(this.tips, chip)
     if (peak !== null) {
-      chip.addEventListener('click', () => this.pick(peak.civ, peak.index, chip))
+      chip.addEventListener('click', () => this.pick(peak.rec, peak.index, chip))
     }
     if (!last) {
       return [chip]

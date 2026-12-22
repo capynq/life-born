@@ -7,7 +7,7 @@ import type { WorldView } from './worldPaint'
 import type { WarLook } from './worldWar'
 import { CROSS_BELOW, CROSS_R, HATCH_R, QUIET_R } from './worldWar.constants'
 
-/* A war on the watched home world drawn over its view (LB-133). Countries and Cities: the region a war took is hatched in broad diagonal stripes of the side holding it and the side it was taken from (the front's own hatch is a thin red one), and a crossed mark stands just below the site where the war is fought (its taken region, else the middle of its front; below, so a town's crown above the site does not hide it), bright for the newest two, grey for older ones, thinning out as a war that has ended fades; a town just taken blinks white, one sacked blinks red. Natural: only a small quiet cross. Nothing is drawn with no war. */
+/* A war on the watched home world drawn over its view (LB-133). Countries and Cities: the region a war took is hatched in broad diagonal stripes of the side holding it and the side it was taken from (the front's own hatch is a thin red one), and a crossed mark stands just below the site where the war is fought (warPlace; below, so a town's crown above the site does not hide it), bright for the newest two, grey for older ones, thinning out as a war that has ended fades; a town just taken blinks white, one sacked blinks red. Natural: only a small quiet cross. Nothing is drawn with no war. */
 const X5 = [0b10001, 0b01010, 0b00100, 0b01010, 0b10001] as const
 const X7 = [0b1100011, 0b1110111, 0b0111110, 0b0011100, 0b0111110, 0b1110111, 0b1100011] as const
 const X3 = [0b101, 0b010, 0b101] as const
@@ -47,8 +47,8 @@ export function paintWarRegions(g: MarkGrid, map: WorldMap, look: WarLook, view:
   }
   const byRegion = new Map<number, number>()
   look.marks.forEach((m, i) => {
-    if (m.took && m.region >= 0 && !byRegion.has(m.region)) {
-      byRegion.set(m.region, i)
+    if (m.taken >= 0 && !byRegion.has(m.taken)) {
+      byRegion.set(m.taken, i)
     }
   })
   if (byRegion.size === 0) {

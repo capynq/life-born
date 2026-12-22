@@ -3,6 +3,7 @@ import { hash32 } from '../../sim/rng'
 import { numbersDigest } from '../civ/digest'
 import { newCache } from './cache'
 import { NO_CITY, NONE, WORLD } from './config'
+import { attackerOf } from './side'
 import type { City, WorldState } from './types'
 
 const R = WORLD.regions
@@ -140,6 +141,10 @@ export function importWorld(data: WorldExport): WorldState {
     out[key] = copy[key]
   }
   TYPED.forEach((key, i) => (out[key] = new makers[i](copy[key] as number[])))
+  for (const w of s.wars) {
+    w.fought ??= -1
+    w.attacker ??= attackerOf(s, w.a, w.b, w.kind)
+  }
   return s
 }
 

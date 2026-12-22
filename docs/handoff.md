@@ -90,9 +90,11 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 5. Pins at the time of writing
 
-`RULES_VERSION` 19. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 1798124668 (43 entries), `LEGEND` hash 413523416 (42 rows). Worker frame buffers 50. Every guide picture was shot from a seed 2 universe under rules 14, saved to a scratch file that is not in the repo; a re-shoot needs a new universe (`SEED`, `CIVS`) or a fresh save, and its pictures will show other worlds. Check these against the code before trusting them.
+`RULES_VERSION` 20. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 1798124668 (43 entries), `LEGEND` hash 413523416 (42 rows). Worker frame buffers 50. Every guide picture was shot from a seed 2 universe under rules 14, saved to a scratch file that is not in the repo; a re-shoot needs a new universe (`SEED`, `CIVS`) or a fresh save, and its pictures will show other worlds. Check these against the code before trusting them.
 
 ## 6. What is open
+
+**The road to version 1.0** is [milestone-2-version-1.md](milestone-2-version-1.md) (owner, 2026-12-22): five stages; stage 1 (LB-133) is running.
 
 **Milestone 1 is reached** (e1fabe6, 2026-11-28). The play-check (LB-130) found no blocker and no page error; its findings were fixed in two rounds (176d5d3, then e1fabe6 after a browser smoke of the first round found look-back faces with no countries: the look-back globe used to spin, so a face often showed the empty side). An independent re-check confirmed the second round's wheel and look-back fixes; its guide-click, Esc-order and popover fixes rest on the builder's own browser check. Leftovers are LB-131. Development is paused while the owner plays.
 
@@ -116,13 +118,13 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ### Questions waiting for the owner (LB-133, asked 2026-12-12, no answer yet)
 
-- **War pace on a watched world.** Under the hold a war in the settled ages lasts 0.4 to 1 wall-second (the world tick is 50 years there); only the city age is watchable (2-year ticks, about 2 s a war). Recommended: fine steps for every war in the sim and a held clock of 10 yr/s only while the watched world is at war (a home history grows from about 2 minutes to 6 to 8). Alternative: keep today's pace; wars stay a sweep and a blink.
+- **War pace on a watched world.** Answered 2026-12-22: build the slower wars (docs/decisions.md); in progress.
 - **Risks for in-system trips.** Over 1 Myr at five swarm-building homes every `sysTrips` row arrived: dark ages, civil wars and impacts never overlap a trip of days to years. Still to check before it is the owner's call: whether the home world's own wars (about 17 years in the space age) overlap hops; if so that is a real cause.
 - **The galaxy look.** Warm core and blue arms as committed, or bolder arms.
 
 ### Known flaws found on the way (LB-133)
 
-- A resettled birth world keeps its ended world record, so its card says the people live on elsewhere and it shows no countries; the fix moves the worlds digest and should ride one worlds re-pin together with the fought region before a take and the attacker's side.
+- Rules 20 (the one worlds re-pin) and its page side are done: chains, look-backs and ruins go by the record id `rec`, war marks stand at `fought`, `attacker` comes first in the words. Two limits: the ruins of an earlier record under a resettled head are rebuilt from its last picture, which has no city ids, so a few crosses differ from the sim's own set (50 of 64 matched in the test world); and the city view does not enter those ruins. Both need the earlier record's city table in the look-back answer.
 - Nothing has been speed-locked since d6ff759, and artProbe has not been run on the new card rows, the city row or the strip's war mark.
 - City smoke, the final war stripes and the space-age craft were committed without a live look. A save of the fast ages now reloads under the hold (`src/app/resumeGate.ts`), so they can be shot.
 

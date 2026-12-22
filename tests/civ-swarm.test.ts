@@ -20,7 +20,6 @@ import { FIXTURE_COARSE, openSave, worldOf } from './helpers/civSim'
 import { galaxyGraph, injectStarfaring, STEPS_PER_MIN } from './helpers/civGraph'
 import { WAR_KIND } from '../src/systems/world/config'
 import { createWorldState, worldDigest } from '../src/systems/world/state'
-import { startWar } from '../src/systems/world/wars'
 import { leapYear, newRun, tickByTick } from './helpers/worldRun'
 
 const MYR = 1e6
@@ -325,8 +324,8 @@ describe('the home ring', () => {
 })
 
 describe('the war rows', () => {
-  test('keep the last region taken and its year, and ship as the last two columns', () => {
-    expect(WORLD_WAR_NAMES.slice(-2)).toEqual(['push', 'pushAt'])
+  test('keep the last region taken and its year, and ship before the fought region and the attacker', () => {
+    expect(WORLD_WAR_NAMES.slice(-4)).toEqual(['push', 'pushAt', 'fought', 'attacker'])
     let fought = 0
     for (const seed of [1, 2]) {
       const run = newRun('temperate', seed)
@@ -349,7 +348,7 @@ describe('the war rows', () => {
 
   test('are covered by the world digest', () => {
     const s = createWorldState(1, 1)
-    startWar(s, 1 * 256 + 2, WAR_KIND.border, 100, 200)
+    s.wars.push({ a: 1, b: 2, kind: WAR_KIND.border, start: 100, end: 200, gainedA: 0, gainedB: 0, fellA: 0, fellB: 0, push: -1, pushAt: -1, fought: -1, attacker: 1 })
     expect(s.wars[0].push).toBe(-1)
     const before = worldDigest(s)
     s.wars[0].push = 5
@@ -357,7 +356,13 @@ describe('the war rows', () => {
     const moved = worldDigest(s)
     expect(moved).not.toBe(before)
     s.wars[0].pushAt = 160
-    expect(worldDigest(s)).not.toBe(moved)
+    const later = worldDigest(s)
+    expect(later).not.toBe(moved)
+    s.wars[0].fought = 7
+    const fought = worldDigest(s)
+    expect(fought).not.toBe(later)
+    s.wars[0].attacker = 2
+    expect(worldDigest(s)).not.toBe(fought)
   })
 })
 

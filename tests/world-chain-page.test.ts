@@ -26,7 +26,7 @@ const names: ChainNames = { name: (civ) => `P${civ}`, born: (civ) => (civ === 99
 
 function row(over: Partial<Record<(typeof WORLD_ROW_NAMES)[number], number>>): WorldRow {
   const out = {} as WorldRow
-  WORLD_ROW_NAMES.forEach((name) => (out[name] = over[name] ?? (name === 'ended' || name === 'prev' ? -1 : 0)))
+  WORLD_ROW_NAMES.forEach((name) => (out[name] = over[name] ?? (name === 'rec' ? (over.civ ?? 0) : name === 'ended' || name === 'prev' ? -1 : 0)))
   return out
 }
 
@@ -280,7 +280,7 @@ describe('a world with two peoples, from real tables', () => {
   })
 
   test(`at most ${EARLIER_MAX} earlier peoples are shown, the most recent`, () => {
-    const many = Array.from({ length: EARLIER_MAX + 3 }, (_, k) => ({ civ: k, name: `P${k}`, founded: 0, ended: 1, live: false, compact: true, away: false, sysId: 1, slot: 0, stamp: '' }))
+    const many = Array.from({ length: EARLIER_MAX + 3 }, (_, k) => ({ rec: k, civ: k, name: `P${k}`, founded: 0, ended: 1, live: false, compact: true, away: false, returned: false, sysId: 1, slot: 0, stamp: '' }))
     const out = earlierOf(many, () => null)
     expect(out.length).toBe(EARLIER_MAX)
     expect(out[0].civ).toBe(3)

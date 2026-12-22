@@ -5,19 +5,23 @@ import { SNAP, WORLD } from '../systems/world/config'
 import { countryOfLook } from '../systems/world/looks'
 import type { Snapshot } from '../systems/world/types'
 import type { ChainLink } from './worldChain'
+import { RETURNED_COPY } from './worldChain.constants'
 import { sinceText } from './worldTimeText'
 
 /* The earlier peoples of a world, as the watch strip shows them before the current one (LB-132 slice B): per people, its name and one picture per era it had (its era snapshots and its end; keyframes, falls and land changes are not eras), each pointing at its snapshot so a click opens the look-back there. Built from the chain and the snapshot answers; a people whose answer has not come has no pictures yet. */
 export interface EarlierEra {
   key: string
+  /* The record whose snapshot it is (the look-back asks by it) and its people. */
+  rec: number
   civ: number
-  /* The snapshot's index in that civ's answer. */
+  /* The snapshot's index in that record's answer. */
   index: number
   icon: string
   tip: string
 }
 
 export interface EarlierPeople {
+  rec: number
   civ: number
   name: string
   tip: string
@@ -37,17 +41,17 @@ export const EARLIER_MAX = 8
 
 const whenText = (year: number, founded: number): string => (Number.isFinite(founded) ? ` · ${sinceText(year - founded)} after their minds` : '')
 
-export function earlierOf(links: readonly ChainLink[], snapsOf: (civ: number) => readonly Snapshot[] | null, now = ''): EarlierPeople[] {
+export function earlierOf(links: readonly ChainLink[], snapsOf: (rec: number) => readonly Snapshot[] | null, now = ''): EarlierPeople[] {
   return links.slice(-EARLIER_MAX).map((link, k, shown) => {
     const eras: EarlierEra[] = []
-    const snaps = snapsOf(link.civ) ?? []
+    const snaps = snapsOf(link.rec) ?? []
     snaps.forEach((snap, index) => {
       if (snap.kind === SNAP.era || snap.kind === SNAP.end) {
-        const word = snap.kind === SNAP.end ? (link.away ? 'The end here' : 'The end') : eraName(snap.era)
-        eras.push({ key: `${link.civ}:${index}`, civ: link.civ, index, icon: snap.kind === SNAP.end ? iconUrl('ended') : eraIconUrl(snap.era), tip: `The ${link.name}: ${word}${whenText(snap.year, link.founded)}` })
+        const word = snap.kind === SNAP.end ? (link.returned ? RETURNED_COPY.end : link.away ? 'The end here' : 'The end') : eraName(snap.era)
+        eras.push({ key: `${link.rec}:${index}`, rec: link.rec, civ: link.civ, index, icon: snap.kind === SNAP.end ? iconUrl('ended') : eraIconUrl(snap.era), tip: `The ${link.name}: ${word}${whenText(snap.year, link.founded)}` })
       }
     })
-    const lived = link.away ? 'rose here and live on elsewhere' : Number.isFinite(link.founded) && link.ended >= link.founded ? `lived here ${sinceText(link.ended - link.founded)}` : 'lived here before'
+    const lived = link.returned ? RETURNED_COPY.lived : link.away ? 'rose here and live on elsewhere' : Number.isFinite(link.founded) && link.ended >= link.founded ? `lived here ${sinceText(link.ended - link.founded)}` : 'lived here before'
     let peak: EarlierEra | null = eras.at(-1) ?? null
     let height = ''
     let peakIcon = ''
@@ -61,7 +65,7 @@ export function earlierOf(links: readonly ChainLink[], snapsOf: (civ: number) =>
       }
     }
     const next = shown[k + 1]?.name ?? now
-    return { civ: link.civ, name: link.name, tip: `The ${link.name} ${lived}${height}`, eras, peak, peakIcon, nextTip: next === '' ? `After the ${link.name}, others` : `After the ${link.name}, the ${next}` }
+    return { rec: link.rec, civ: link.civ, name: link.name, tip: `The ${link.name} ${lived}${height}`, eras, peak, peakIcon, nextTip: link.returned && next === link.name ? RETURNED_COPY.next(link.name) : next === '' ? `After the ${link.name}, others` : `After the ${link.name}, the ${next}` }
   })
 }
 

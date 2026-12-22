@@ -113,7 +113,7 @@ describe('the strip axis', () => {
 
 function row(over: Partial<WorldRow>): WorldRow {
   const r = Object.fromEntries(WORLD_ROW_NAMES.map((n) => [n, n === 'ended' ? -1 : 0])) as WorldRow
-  return { ...r, ...over }
+  return { ...r, rec: over.civ ?? 0, ...over }
 }
 
 describe('the rail world columns', () => {

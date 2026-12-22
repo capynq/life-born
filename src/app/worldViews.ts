@@ -2,7 +2,7 @@ import { civName } from '../names/civNames'
 import { STAGE } from '../systems/civ/config'
 import type { WorldPaintSource } from '../render/worldGlobe'
 import { worldPaintKey } from '../render/worldGlobe'
-import { countriesBySize, countryNameOf, townNameOf, buildWorldMap, type WorldMap } from '../render/worldMap'
+import { countriesBySize, countryNameOf, townNameOf, buildWorldMap, type EarlierRuin, type WorldMap } from '../render/worldMap'
 import type { WorldView } from '../render/worldPaint'
 import { countryHex, WORLD_PAINT_COST } from '../render/worldInk'
 import { NONE } from '../systems/world/config'
@@ -14,6 +14,7 @@ import type { FrameData } from '../worker/protocol'
 import type { LandKey } from '../features/worlds/types'
 import type { Land } from '../systems/world/land'
 import { isCompact } from './worldChain'
+import { EarlierRuins } from './worldEarlierRuins'
 import { WorldLands } from './worldLands'
 import { LookBackQueue } from './worldLookBackQueue'
 import { ruinsOfRow, ruinsShownIn } from './worldRuins'
@@ -22,7 +23,7 @@ import type { HomePlanet, WorldStripPort } from './worldStrip'
 import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } from './worldWatch'
 import { WorldWarBook } from './worldWarBook'
 import { FACE_ASK_TICKS } from './worldStrip.constants'
-import { hasWarMarks, NO_WAR, pairFront, type WarLook, type WarMark } from '../render/worldWar'
+import { hasWarMarks, NO_WAR, pairFront, warSides, type WarLook, type WarMark } from '../render/worldWar'
 import { WorldTraffic } from '../render/worldTraffic'
 import { NO_TRAFFIC, planWorldTraffic } from '../render/worldTrafficPlan'
 import { patternBusy } from './systemTraffic'
@@ -35,8 +36,8 @@ export interface WorldViewsDeps {
   watchedCiv(): number
   /* The world of a planet slot of a host star (null for none). */
   placeOf(starId: number, slot: number): WorldPlace | null
-  /* Look back (LB-124 W4b): ask the worker for a world's snapshots, and the home planet's picture inputs. */
-  lookBack?(civ: number): void
+  /* Look back (LB-124 W4b): ask the worker for a world record's snapshots (by record id), and the home planet's picture inputs. */
+  lookBack?(rec: number): void
   planetOf?(row: WorldRow): HomePlanet | null
   /* The civ year (the frame's world year): an ended world shows only the ruins the sim's rule keeps for it. Without it every ruin is shown. */
   civYear?(): number
@@ -75,6 +76,9 @@ export class WorldViews implements WorldStripPort {
   private source: WorldPaintSource | null = null
   private largest: { version: number; list: HomeWorldCard['largest'] } = { version: -1, list: [] }
   private readonly asks: LookBackQueue
+  private readonly earlier = new EarlierRuins(this)
+  /* The ruins earlier records left on the watched world, under its resettled head. */
+  private under: readonly EarlierRuin[] = []
   private readonly wars = new WorldWarBook()
   private warLook: WarLook = NO_WAR
   /* A region of the watched world the player asked to see (the strip's war mark): the close-up turns to it once. */
@@ -85,7 +89,7 @@ export class WorldViews implements WorldStripPort {
   constructor(private readonly d: WorldViewsDeps) {
     this.watch = new WorldWatch(d.client)
     this.lands = new WorldLands(d.seed)
-    this.asks = new LookBackQueue(d.client.worlds, (civ) => d.lookBack?.(civ))
+    this.asks = new LookBackQueue(d.client.worlds, (rec) => d.lookBack?.(rec))
     this.traffic = new WorldTraffic(() => d.flow?.() ?? 0)
   }
 
@@ -104,8 +108,11 @@ export class WorldViews implements WorldStripPort {
       this.viewFor = key
       this.picked = false
     }
+    const head = target === null ? null : this.watch.rowOf(target.sysId, target.slot)
+    this.under = head === null ? [] : this.earlier.under(head, this.watch.rows, this.civYear, realTime * 1000)
     if (!this.picked) {
-      this.view = row === null ? 'natural' : row.ended < 0 && row.countries > 0 ? 'countries' : ruinsOfRow(row, this.civYear) > 0 ? 'cities' : 'natural'
+      const under = sameWorld(selected, target) ? this.under.length : 0
+      this.view = row === null ? 'natural' : row.ended < 0 && row.countries > 0 ? 'countries' : ruinsOfRow(row, this.civYear) + under > 0 ? 'cities' : 'natural'
     }
     this.map = target === null ? null : this.mapFor(target)
     this.mapPlace = this.map === null ? null : target
@@ -165,14 +172,14 @@ export class WorldViews implements WorldStripPort {
     }
     const land = this.lands.landOf(row, this.ticks)
     if (land === null) {
-      return this.map !== null && sameWorld(this.mapPlace, target) && this.map.civ === row.civ ? this.map : null
+      return this.map !== null && sameWorld(this.mapPlace, target) && this.map.rec === row.rec ? this.map : null
     }
     const fadeYear = row.ended >= 0 ? this.civYear : undefined
     const shown = fadeYear === undefined ? 0 : ruinsShownIn(detail.cities, fadeYear)
-    const key = `${row.civ}|${this.watch.detailStamp}|${land.seed}|${row.cls}|${row.bits & LAND_BITS}|${row.tempK}|${row.era}|${shown}`
+    const key = `${row.rec}|${this.watch.detailStamp}|${land.seed}|${row.cls}|${row.bits & LAND_BITS}|${row.tempK}|${row.era}|${shown}|${this.under.length === 0 ? '' : this.earlier.stamp}`
     if (key !== this.mapKey || this.map === null) {
       this.mapKey = key
-      return buildWorldMap({ civ: row.civ, seed: land.seed, era: row.era, stage: row.stage, regions: detail.regions, countries: detail.countries, cities: detail.cities, wars: detail.wars, fadeYear }, land)
+      return buildWorldMap({ civ: row.civ, rec: row.rec, seed: land.seed, era: row.era, stage: row.stage, regions: detail.regions, countries: detail.countries, cities: detail.cities, wars: detail.wars, fadeYear, earlier: this.under }, land)
     }
     return this.map
   }
@@ -186,15 +193,15 @@ export class WorldViews implements WorldStripPort {
     return this.watch.detailOf(place.sysId, place.slot)
   }
 
-  /* The last look-back answer for a civ's world record (the page keeps a few, one per civ). */
-  snapshotsOf(civ: number): WorldSnapshots | null {
+  /* The last look-back answer for a world record, by its id (the page keeps a few, one per record). */
+  snapshotsOf(rec: number): WorldSnapshots | null {
     this.asks.pump()
-    return this.d.client.worlds.snapshotsOf(civ)
+    return this.d.client.worlds.snapshotsOf(rec)
   }
 
-  /* Asks the worker for a civ's snapshots: one ask goes out at a time, as the worker holds one request at a time. */
-  lookBack(civ: number): void {
-    this.asks.ask(civ)
+  /* Asks the worker for a record's snapshots: one ask goes out at a time, as the worker holds one request at a time. */
+  lookBack(rec: number): void {
+    this.asks.ask(rec)
   }
 
   /* The land of a key (a past picture's own), at most one slice a frame; null until it is built. */
@@ -299,7 +306,7 @@ export class WorldViews implements WorldStripPort {
 
 function warColours(map: WorldMap): [string, string] | null {
   const w = map.warList[0]
-  return w === undefined ? null : [countryHex(map.colour[w.a & 255]), countryHex(map.colour[w.b & 255])]
+  return w === undefined ? null : (warSides(w).map((side) => countryHex(map.colour[side & 255])) as [string, string])
 }
 
 /* What a world with nothing on its map says. An ended record whose people live on elsewhere says where they rose (the seat moved off a lost world); one whose people ended says so, and says its history only is kept once it was cut down. */
@@ -327,13 +334,13 @@ function homePlanetOf(seed: number, frame: FrameData | null, lookup: ViewsLookup
 }
 
 /* The page's views, wired: watch mode's civ, the lookup's systems and the client's look back (main.ts). */
-export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(civ: number): void }, civ: { readonly watching: { readonly watched: number } | null; readonly layer: { readonly book: { readonly civs: ReadonlyMap<number, TrafficCiv> }; readonly fx: { readonly clock: { readonly flow: number } } } }, lookup: ViewsLookup): WorldViews {
+export function worldViewsFor(seed: number, client: WorldWatchSource & { readonly latest: FrameData | null; worldLookBack(rec: number): void }, civ: { readonly watching: { readonly watched: number } | null; readonly layer: { readonly book: { readonly civs: ReadonlyMap<number, TrafficCiv> }; readonly fx: { readonly clock: { readonly flow: number } } } }, lookup: ViewsLookup): WorldViews {
   return new WorldViews({
     seed,
     client,
     watchedCiv: () => civ.watching?.watched ?? -1,
     placeOf: (starId, slot) => ({ sysId: lookup.systemIdOfBody(starId), slot }),
-    lookBack: (c) => client.worldLookBack(c),
+    lookBack: (rec) => client.worldLookBack(rec),
     planetOf: (row) => homePlanetOf(seed, client.latest, lookup, row),
     civYear: () => client.latest?.worldYear ?? 0,
     lives: (c) => civ.layer.book.civs.has(c),

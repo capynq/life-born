@@ -17,12 +17,12 @@ export interface WorldDetailReadout {
   log: Rows<typeof WORLD_LOG_NAMES>
 }
 
-/* Dev only (LB-124 W3): the world tables through `window.__lifeborn`. `worlds()` reads the rows of every world record, `worldDetail()` the watched world's regions, countries, cities, wars and log, `watchWorld(sysId, slot)` (or `watchWorld(null)`) pins the watched world through the page's one sender (W4), `worldLookBack(civ)` asks for a world's snapshots and `worldSnapshots()` reads the last answer. */
+/* Dev only (LB-124 W3): the world tables through `window.__lifeborn`. `worlds()` reads the rows of every world record, `worldDetail()` the watched world's regions, countries, cities, wars and log, `watchWorld(sysId, slot)` (or `watchWorld(null)`) pins the watched world through the page's one sender (W4), `worldLookBack(rec)` asks for a world record's snapshots by its id (the `rec` of its row: the civ id, but for a people back on the world it lost) and `worldSnapshots()` reads the last answer. */
 export interface WorldHooks {
   worlds(): WorldReadout
   worldDetail(): WorldDetailReadout | null
   watchWorld(sysId: number | null, slot?: number): void
-  worldLookBack(civ: number): void
+  worldLookBack(rec: number): void
   worldSnapshots(): WorldSnapshots | null
   /* Selects a planet of a host and frames its system (a probe's way to a home world). */
   selectWorld(hostId: number, slot: number): boolean
@@ -39,7 +39,7 @@ export interface WorldViewsPort {
 export interface WorldSource {
   worlds: WorldTablesStore
   watchWorld(world: { sysId: number; slot: number } | null): void
-  worldLookBack(civ: number): void
+  worldLookBack(rec: number): void
 }
 
 export type SelectWorld = (hostId: number, slot: number) => boolean
@@ -65,7 +65,7 @@ export function worldHooksOf(source: WorldSource, selectWorld: SelectWorld = () 
         : { civ: d.civ, regions: rowsOf(d.regions, WORLD_REGION_NAMES), countries: rowsOf(d.countries, WORLD_COUNTRY_NAMES), cities: rowsOf(d.cities, WORLD_CITY_NAMES), wars: rowsOf(d.wars, WORLD_WAR_NAMES), log: rowsOf(d.log, WORLD_LOG_NAMES) }
     },
     watchWorld: (sysId, slot = 0) => source.watchWorld(sysId === null ? null : { sysId, slot }),
-    worldLookBack: (civ) => source.worldLookBack(civ),
+    worldLookBack: (rec) => source.worldLookBack(rec),
     worldSnapshots: () => source.worlds.snapshots,
     selectWorld,
     worldViews: () => views?.readout() ?? null,

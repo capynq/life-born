@@ -12,11 +12,12 @@ const FALL_AT = WORLD_ROW_NAMES.indexOf('fallAt')
 const FALL_ERA = WORLD_ROW_NAMES.indexOf('fallEra')
 
 describe('the world tables carry fedAt and the Fall (LB-133)', () => {
-  test('layout: fedAt is the ninth region column, fallAt and fallEra the last two world-row columns', () => {
+  test('layout: fedAt is the ninth region column, fallAt and fallEra world-row columns 20 and 21, then the own id of the record', () => {
     expect(WORLD_REGION_NAMES.length).toBe(9)
     expect(FED).toBe(8)
-    expect(WORLD_ROW_NAMES.length).toBe(22)
+    expect(WORLD_ROW_NAMES.length).toBe(23)
     expect([FALL_AT, FALL_ERA]).toEqual([20, 21])
+    expect(WORLD_ROW_NAMES.indexOf('rec')).toBe(22)
   })
 
   test('a famine start and end, and the year and era of the Fall, reach the page exactly however old they are', () => {

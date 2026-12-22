@@ -3,15 +3,18 @@ import type { War } from '../systems/world/types'
 import type { WorldMap } from './worldMap'
 import { siteOf } from './worldSite'
 
-/* What a war on the watched home world shows (LB-133), pure functions of the map the page built from the sim's rows. A war's place is the region it last took (`push`) or, before it has taken one, the middle of the two sides' front; the sweep of a taken region is a pure function of its old owner, its new owner, each cell's arrival rank and the time since the take. */
+/* What a war on the watched home world shows (LB-133), pure functions of the map the page built from the sim's rows. A war's place is the front region the sim says it is fought over now (`fought`); with none (-1), the region it last took (`push`) or, before it has taken one, the middle of the two sides' front; the sweep of a taken region is a pure function of its old owner, its new owner, each cell's arrival rank and the time since the take. */
 export interface WarMark {
   a: number
   b: number
-  /* The region the mark stands on, its site cell, and whether a region was taken there (then the region is hatched in the two colours). */
+  /* The two sides in order: the one that opened the war, and the other (a, b when the war names no attacker). */
+  sides: [number, number]
+  /* The region the mark stands on and its site cell; `fought` when the sim names it as the region fought over now, else it is the page's own guess. */
   region: number
   cell: number
-  took: boolean
-  /* The side holding the region now and the side it was taken from (took only). */
+  fought: boolean
+  /* The region the war last took, hatched in the two sides' colours (-1 for none), the side holding it now and the side it was taken from. */
+  taken: number
   holder: number
   loser: number
   /* 0 newest: from BRIGHT_WARS on, dim. */
@@ -88,8 +91,23 @@ function unitOf(cell: number, cols: number, rows: number, out: number[]): number
   return out
 }
 
-/* Where a war's mark stands: the region it last took, else the front region nearest the middle of its front; -1 when the two no longer meet. */
-export function warPlace(map: WorldMap, war: Pick<War, 'a' | 'b' | 'push'>): number {
+/* The sides of a war, the one that opened it first; a, b when its row names none (-1: a world saved before the attacker was kept). */
+export function warSides(war: Pick<War, 'a' | 'b' | 'attacker'>): [number, number] {
+  return war.attacker === war.b ? [war.b, war.a] : [war.a, war.b]
+}
+
+/* The region the sim names as fought over now, while one of the two sides still holds it (another war may have taken it since the last pass); -1 for none. */
+export function foughtRegion(map: Pick<WorldMap, 'owner'>, war: Pick<War, 'a' | 'b' | 'fought'>): number {
+  const r = war.fought ?? -1
+  return r >= 0 && r < map.owner.length && (map.owner[r] === war.a || map.owner[r] === war.b) ? r : -1
+}
+
+/* Where a war's mark stands: the region it is fought over; with none, the region it last took, else the front region nearest the middle of its front; -1 when the two no longer meet. */
+export function warPlace(map: WorldMap, war: Pick<War, 'a' | 'b' | 'push' | 'fought'>): number {
+  const fought = foughtRegion(map, war)
+  if (fought >= 0) {
+    return fought
+  }
   if (war.push >= 0 && war.push < map.owner.length) {
     return war.push
   }

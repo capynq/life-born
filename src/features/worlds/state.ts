@@ -4,9 +4,9 @@ import type { LandBuild } from '../../systems/world/globeLand'
 import type { Land } from '../../systems/world/land'
 import type { WorldState } from '../../systems/world/types'
 import { isLandRow, keyOfRow } from './landRow'
-import { WORLDS_ID, type LandKey, type WorldRecord, type WorldsState } from './types'
+import { RECORD_ID_BASE, WORLDS_ID, type LandKey, type WorldRecord, type WorldsState } from './types'
 
-/* Derived per-state memos, never saved: the record of each civ, the land builds by key, the earliest year any world owes a tick (Infinity once none does; NaN when it must be recounted), the stamp the frame tables follow and the ended count the last trim left (NaN until one ran). A restored state is a new object, so it gets fresh ones and every world a fresh cache. */
+/* Derived per-state memos, never saved: the latest record of each civ, the land builds by key, the earliest year any world owes a tick (Infinity once none does; NaN when it must be recounted), the stamp the frame tables follow and the ended count the last trim left (NaN until one ran). A restored state is a new object, so it gets fresh ones and every world a fresh cache. */
 interface Live {
   byCiv: Map<number, WorldRecord>
   builds: Map<string, LandBuild>
@@ -26,7 +26,17 @@ export function touchRecord(record: WorldRecord): void {
 }
 
 export function freshWorldsState(): WorldsState {
-  return { anchored: false, seen: 0, records: [] }
+  return { anchored: false, seen: 0, records: [], resettled: 0 }
+}
+
+/* A record's own id: its civ id, unless it is a resettled birth world's fresh record. */
+export const recordIdOf = (record: WorldRecord): number => record.rid ?? record.civ
+
+/* The id the next resettled record takes. */
+export function takeRecordId(state: WorldsState): number {
+  const n = state.resettled ?? 0
+  state.resettled = n + 1
+  return RECORD_ID_BASE + n
 }
 
 export function worldsStateOf(region: Region): WorldsState {
@@ -69,7 +79,9 @@ export function dropRecords(state: WorldsState, keep: (record: WorldRecord) => b
     if (keep(record)) {
       return true
     }
-    live.byCiv.delete(record.civ)
+    if (live.byCiv.get(record.civ) === record) {
+      live.byCiv.delete(record.civ)
+    }
     return false
   })
   const used = new Set(state.records.map((record) => landKeyText(record.key)))

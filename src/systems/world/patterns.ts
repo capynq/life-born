@@ -35,12 +35,12 @@ function uprising(s: WorldState, land: Land, v: CivVars, year: number, end: numb
   }
   if (rebel >= 0) {
     addLog(s, year, LOG.uprising, rebel, s.countries[rebel].parent)
-    startWar(s, s.countries[rebel].parent * 256 + rebel, WAR_KIND.civil, year, end)
+    startWar(s, land, v.era, s.countries[rebel].parent * 256 + rebel, WAR_KIND.civil, year, end)
     return
   }
   const pair = civilSplit(s, land, v.era, year)
   if (pair >= 0) {
-    startWar(s, pair, WAR_KIND.civil, year, end)
+    startWar(s, land, v.era, pair, WAR_KIND.civil, year, end)
   }
 }
 

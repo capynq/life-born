@@ -141,8 +141,8 @@ export class CitySurface {
     this.records.clear()
     const here = this.here()
     this.placeKey = here?.key ?? ''
-    if (here !== null && this.d.views.snapshotsOf(here.map.civ) === null) {
-      this.d.views.lookBack(here.map.civ)
+    if (here !== null && this.d.views.snapshotsOf(here.map.rec) === null) {
+      this.d.views.lookBack(here.map.rec)
     }
   }
 
@@ -242,7 +242,7 @@ export class CitySurface {
     if (row === null || detail === null || look === null) {
       return
     }
-    const snaps = this.d.views.snapshotsOf(map.civ)?.snaps ?? null
+    const snaps = this.d.views.snapshotsOf(map.rec)?.snaps ?? null
     this.now = this.records.read(map, detail, this.d.views.watch.detailStamp, snaps, look, this.region, row.year, wall)
     if (this.now === null) {
       this.view?.hide()

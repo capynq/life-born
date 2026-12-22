@@ -159,11 +159,6 @@ export class CivLayer {
     return out
   }
 
-  /* Whether a world's latest record has ended (watch mode's WorldWatch): its seat craft are not drawn. */
-  setWorldLeft(left: (sysId: number, slot: number) => boolean): void {
-    this.craftScene.worldLeft = left
-  }
-
   /* The watched system's trip table (TripWatch's store): its trips are drawn one for one at a slow clock. */
   setTrips(rows: TripRows): void {
     this.trips.attach(rows)
@@ -183,7 +178,7 @@ export class CivLayer {
   /* A stamp of one star's craft, for the card's cache. */
   craftKey(host: number): string {
     const c = this.craftAt(host)
-    return c === undefined ? '' : `${c.hops}.${c.busy}.${c.habitats}.${c.builders}.${c.left}.${Math.round(c.swarm * 100)}`
+    return c === undefined ? '' : `${c.hops}.${c.busy}.${c.habitats}.${c.builders}.${Math.round(c.swarm * 100)}`
   }
 
   /* The system view's craft (LB-133 step 6): only where the ladder shows them, so the map and galaxy zooms pay nothing. */

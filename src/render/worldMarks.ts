@@ -4,7 +4,7 @@ import type { PaintGrid, WorldView } from './worldPaint'
 import type { WorldMap, WorldTown } from './worldMap'
 import { ERA_INK, WORLD_MARK } from './worldInk'
 
-/* The marks a home world's views stamp over their paint (LB-124 W4), projected from each town's site cell so they turn with the globe: Countries puts a crown on every capital and a dot on each town; Cities draws the roads and sea lanes, then every town by size in its era's colour (lit up on the night side), its ruins as small crosses and its capital crowned. Each mark shows from the globe size where it can be read. */
+/* The marks a home world's views stamp over their paint (LB-124 W4), projected from each town's site cell so they turn with the globe: Countries puts a crown on every capital and a dot on each town; Cities draws the roads and sea lanes, then every town by size in its era's colour (lit up on the night side), its ruins (and those an earlier record left) as small crosses and its capital crowned. Each mark shows from the globe size where it can be read. */
 export interface Projected {
   x: number
   y: number
@@ -72,6 +72,10 @@ function crown(g: MarkGrid, x: number, y: number): void {
   put(g, x + 2, y - 3, WORLD_MARK.crownDark)
 }
 
+function ruinCross(g: MarkGrid, x: number, y: number): void {
+  stamp(g, x - 1, y - 1, [0b101, 0b010, 0b101], 3, WORLD_MARK.ruin)
+}
+
 function line(g: MarkGrid, x0: number, y0: number, x1: number, y1: number, ink: number, dotted: boolean): void {
   const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))))
   for (let k = 1; k < n; k++) {
@@ -117,6 +121,14 @@ export function drawWorldMarks(g: MarkGrid, map: WorldMap, project: Project, o: 
       }
     }
   }
+  if (o.view === 'cities' && R >= RUINS_R) {
+    for (const ruin of map.earlier ?? []) {
+      const p = project(ruin.cell, scratch)
+      if (p.front) {
+        ruinCross(g, Math.round(p.x), Math.round(p.y))
+      }
+    }
+  }
   for (const town of map.towns) {
     const p = project(town.cell, scratch)
     if (!p.front) {
@@ -127,7 +139,7 @@ export function drawWorldMarks(g: MarkGrid, map: WorldMap, project: Project, o: 
     const night = p.lit <= 0
     if (town.ruin) {
       if (o.view === 'cities' && R >= RUINS_R) {
-        stamp(g, x - 1, y - 1, [0b101, 0b010, 0b101], 3, WORLD_MARK.ruin)
+        ruinCross(g, x, y)
       }
       continue
     }

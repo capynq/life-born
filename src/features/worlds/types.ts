@@ -24,13 +24,18 @@ export interface LandKey {
   under: number
 }
 
+/* The first id of the records a resettled birth world gets (LB-133): a record's id is its civ id until its civ founds a second record on the world it lost and took back, whose id counts up from here (civ ids stay far below it). */
+export const RECORD_ID_BASE = 1_000_000
+
 /* One home world of a civ founded by minds (breakaways have no home world). `decided` is the civ's decided turning points as of the last row; `ended` the year of the ended row, -1 while the civ lives. The world's script queue holds the rows it has not consumed. */
 export interface WorldRecord {
   civ: number
+  /* The record's own id, the one `prev` names and a look-back asks for: absent means the civ id (a world's first record of that civ). A civ that lost its birth world and resettled it gets a fresh record on the world with a fresh id here, its civ unchanged, so the record before it stays ended. */
+  rid?: number
   key: LandKey
   decided: number
   ended: number
-  /* The civ id of the latest record that had ended on this world (system and slot) when this one was founded: the page walks the chain by civ id. Absent for a world's first people. */
+  /* The id (`rid`, else the civ id) of the latest record that had ended on this world (system and slot) when this one was founded: the page walks the chain by it. Absent for a world's first people. */
   prev?: number
   /* Set once an ended world's last ruin has faded and it was cut down to its log and pictures (ended.ts). */
   compact?: true
@@ -42,6 +47,8 @@ export interface WorldsState {
   anchored: boolean
   seen: number
   records: WorldRecord[]
+  /* How many records a resettled birth world has been given so far (the next id is RECORD_ID_BASE + it). Absent in a state saved before it existed. */
+  resettled?: number
 }
 
 /* The watched world (design 2.3): pacing data from the page's watchWorld message, never state. */

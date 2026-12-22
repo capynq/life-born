@@ -30,7 +30,7 @@ function lane(kind: number, from: PlanetSpec, to: PlanetSpec | null, moon: numbe
 /* The lanes of `craft` over the drawn system's present worlds; `shellX` is the orbit the swarm's shell is sized from. */
 export function lanesOf(craft: SystemCraft, planets: readonly PlanetSpec[], massSun: number, shellX: number): Lane[] {
   const out: Lane[] = []
-  const seat = craft.seat < 0 || craft.left ? undefined : planets.find((p) => p.index === craft.seat)
+  const seat = craft.seat < 0 ? undefined : planets.find((p) => p.index === craft.seat)
   if (seat !== undefined && craft.hops > 0 && craft.busy > 0) {
     const moons = Math.max(1, Math.round(craft.busy))
     for (let j = 0; j < Math.min(MAX_MOON_LANES, seat.moons.length); j++) {

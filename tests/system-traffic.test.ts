@@ -61,7 +61,7 @@ function planet(index: number, x: number, moons = 0, composition: PlanetSpec['co
   return { name: `p${index}`, index, x, e: 0, omega: 0, m0: 0, period: 100, composition, massEarth: 1, radiusEarth: 1, wet: false, moons: Array.from({ length: moons }, (_, k) => ({ name: `m${k}`, xm: 0.05, e: 0, omega: 0, m0: k, period: 10, radiusEarth: 0.2 })) }
 }
 
-const craftOf = (o: Partial<SystemCraft>): SystemCraft => ({ sysId: 101, civ: 4, hue: 2, seat: 2, left: false, hops: 2, busy: 2, habitats: 0, ring: 0, builders: 0, builderHue: 2, builderSeat: -1, swarm: 0, ...o })
+const craftOf = (o: Partial<SystemCraft>): SystemCraft => ({ sysId: 101, civ: 4, hue: 2, seat: 2, hops: 2, busy: 2, habitats: 0, ring: 0, builders: 0, builderHue: 2, builderSeat: -1, swarm: 0, ...o })
 
 describe('lanes between real bodies', () => {
   const worlds = [planet(0, 0.1), planet(1, 0.2, 0, 'gasGiant'), planet(2, 0.37, 2), planet(3, 0.6), planet(4, 1.4, 0, 'iceGiant')]
@@ -148,6 +148,26 @@ describe('the scene\'s craft from the civ tables', () => {
     expect(scene.craft.size).toBe(0)
   })
 
+  test('the craft stand at the seat the civ row names: gone from a lost birth world, at the new seat meanwhile, nowhere while seatless, and home again once the people returned', () => {
+    const info = { id: 4, stage: STAGE.starfaring, pattern: -1, seatHost: 101, seatSlot: 2, homeHost: 101, ring: 0.5, P: 1 }
+    const book = { civs: new Map([[4, info]]), rev: 1, count: 0, sys: new Int32Array(0), civ: new Int32Array(0), colony: new Int32Array(0), flags: new Uint8Array(0), sysOfHost: (host: number) => host - 94 }
+    const scene = new CraftScene()
+    const seated = (seatHost: number, seatSlot: number): [number, number, number, number][] => {
+      Object.assign(info, { seatHost, seatSlot })
+      book.rev++
+      scene.sync(book as never, { byHost: new Map(), rev: 1 }, { hueOf: () => 3, changes: 0, size: 1 }, new Map())
+      return [...scene.craft].map(([host, c]) => [host, c.seat, c.hops, c.habitats])
+    }
+    const home = seated(101, 2)
+    expect(home).toEqual([[101, 2, 2, 6]])
+    expect(seated(205, 1)).toEqual([[205, 1, 2, 6]])
+    expect(seated(-1, -1)).toEqual([])
+    expect(seated(101, 2)).toEqual(home)
+    const back = scene.craft.get(101)!
+    const worlds = [planet(0, 0.1), planet(2, 0.37, 1), planet(3, 0.6)]
+    expect(lanesOf(back, worlds, 1, 0.5).map((l) => l.kind).sort()).toEqual([LANE.hop, LANE.hop, LANE.moon, LANE.shuttle])
+  })
+
   test('the card names what flies, and a real launch from its row', () => {
     const ships = new Float64Array([4, 7, 9, 900, 41000, 0])
     const lines = trafficCardOf({ craft: craftOf({ habitats: 7, builders: 3, swarm: 0.364 }), seated: { stage: STAGE.starfaring, pattern: -1 }, planets: [planet(0, 0.1), planet(2, 0.37, 1), planet(3, 0.6)], sysId: 7, ships, year: 1000 })
@@ -230,11 +250,6 @@ describe('drawing the craft', () => {
         expect(Math.abs(Math.floor(i / W) - cy)).toBeLessThanOrEqual(2)
       }
     }
-  })
-
-  test('a seat world whose record has ended (its card says the people left) has no hops or shuttles', () => {
-    const left = render(civWith({ ...BUSY, builders: 0, left: true }, 101, 0.3, 4))
-    expect(left.craftDots).toBe(0)
   })
 
   test('the ladder: no craft at zero alpha', () => {

@@ -11,7 +11,7 @@ type RowIn = Partial<Record<(typeof WORLD_ROW_NAMES)[number], number>>
 
 function rowsOf(rows: RowIn[]): Float64Array {
   const out = new Float64Array(rows.length * WORLD_ROW_COLUMNS)
-  rows.forEach((row, r) => WORLD_ROW_NAMES.forEach((name, k) => (out[r * WORLD_ROW_COLUMNS + k] = row[name] ?? (name === 'ended' ? -1 : 0))))
+  rows.forEach((row, r) => WORLD_ROW_NAMES.forEach((name, k) => (out[r * WORLD_ROW_COLUMNS + k] = row[name] ?? (name === 'rec' ? (row.civ ?? 0) : name === 'ended' ? -1 : 0))))
   return out
 }
 

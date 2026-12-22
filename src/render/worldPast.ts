@@ -57,6 +57,7 @@ export function pastWorldMap(past: PastWorld, now: WorldMap, land: Land = now.la
   return {
     version: --versions,
     civ: now.civ,
+    rec: now.rec,
     seed: now.seed,
     era: past.era,
     stage: past.stage,
