@@ -1,0 +1,3 @@
+import { story } from './story'; import { portrait } from './port'
+const r: number[] = []; for (let i = 0; i < 60; i++) { const a = performance.now(); story('world', { seed: 9000 + i, cls: 'temperate' }); r.push(performance.now() - a) } r.sort((a, b) => a - b); console.log('world vignette, new world each time: median', r[30].toFixed(2), 'max', r[59].toFixed(2))
+const q: number[] = []; for (let i = 0; i < 60; i++) { const a = performance.now(); portrait({ kind: 'rogue', seed: 9000 + i, cls: 'frozen' }, 72); q.push(performance.now() - a) } q.sort((a, b) => a - b); console.log('rogue portrait cold: median', q[30].toFixed(2), 'max', q[59].toFixed(2))

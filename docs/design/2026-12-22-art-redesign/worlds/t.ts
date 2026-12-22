@@ -1,0 +1,2 @@
+import { samplePlanet, generateSurface, generateClimate, clearSurfaceCache } from '/private/tmp/claude-501/s/162941065142/scratchpad/fastage/tree/src/surface'
+for (const cls of ['temperate','gas-giant','barren','desert'] as const) { let a=0,b=0; for (let i=0;i<12;i++){ const p=samplePlanet(cls,i+900); const t=performance.now(); const s=generateSurface(p,cls,i+900); const u=performance.now(); generateClimate(s,p,280); a+=u-t; b+=performance.now()-u } console.log(cls,(a/12).toFixed(1),(b/12).toFixed(1)) }
