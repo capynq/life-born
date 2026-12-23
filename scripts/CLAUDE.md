@@ -6,6 +6,7 @@ Run with `bun run <name>` where `package.json` has one, else `bun scripts/<file>
 - `profile`: a profile run. `bench`, `sample`.
 - `gravity-bench`: in bun; `--chrome` runs it in the browser.
 - The browser modes of `profile` and `gravity-bench` load `localhost:5173`, the owner's server, which the script fixes: do not run them without the owner's word.
+- `bun scripts/shots.ts <plan.json> [--before <commit or folder>] --out <dir>`: in-game screenshots, zoom sweeps and gifs from a plan, before beside after on one sheet; use it for every visual change (skill `shots`). Runs its own Vite on a frozen copy and takes the browser lock itself (`SHOTS_LOCK`, default `out/browser.lock`).
 - `shoot`: Playwright screenshots; set `CHROME_PATH`.
 - `bun scripts/galaxyRecords.ts`: the sim's galaxy records at marks (`SEEDS`, `DURATION`, `EVERY`, `THREADS`).
 - `bun scripts/speedLock.ts`: speed comparison across source trees. How to run and read it: the `speed-gate` skill.
