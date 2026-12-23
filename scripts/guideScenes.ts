@@ -2,7 +2,7 @@ import type { Page } from 'playwright-core'
 import { Kind } from '../src/sim/bodies'
 import type { GuideId } from '../src/ui/guides'
 import { MAP_SCENES } from './guideMapScenes'
-import { escapeAll, hook, press, sceneNotes, settle, shown } from './guidePage'
+import { escapeAll, hook, press, runClock, sceneNotes, settle, shown } from './guidePage'
 
 export { hook, sleep } from './guidePage'
 export { viewOff } from './guideMapScenes'
@@ -154,6 +154,82 @@ async function homeWorld(page: Page): Promise<void> {
   await settle(page, 2500)
 }
 
+/* The page notes star counts only as they change, so the clock runs a while before the watch. */
+const GROW_MS = 45000
+
+/* Watching a people whose star count moved in its current stage, so the strip's line is there to see. */
+async function watchGrowing(page: Page): Promise<void> {
+  await escapeAll(page)
+  await runClock(page)
+  await hook(page, 'setYears', 180e6)
+  await settle(page, GROW_MS)
+  await hook(page, 'setYears', 2.8e6)
+  for (let k = 0; k < 6; k++) {
+    await press(page, 'j', 3000)
+    if (!(await shown(page, '#card-tab-civ'))) {
+      continue
+    }
+    await page.locator('#card-tab-civ').click()
+    await press(page, 'w', 3000)
+    const drawn = await page
+      .waitForFunction("/ to /.test(document.querySelector('.watch-area')?.getAttribute('data-tip') ?? '')", undefined, { timeout: 20000 })
+      .then(() => true)
+      .catch(() => false)
+    if (drawn) {
+      await settle(page)
+      return
+    }
+    await page.locator('.watch-stop').click()
+    await settle(page, 600)
+  }
+  sceneNotes.push('no watched people gained or lost stars in this stage; the strip has no line')
+  await civWorld(page, 'civ', false)
+  await press(page, 'w', 9000)
+}
+
+/* A single star with most of its planets left, that no people holds. */
+async function plainStar(page: Page): Promise<void> {
+  await escapeAll(page)
+  const stars = (await hook<{ id: number; kind: number }[]>(page, 'bodies')).filter((b) => b.kind === Kind.Star)
+  let best = { id: stars[0].id, planets: -1 }
+  for (const star of stars.slice(0, 250)) {
+    await hook(page, 'selectBody', star.id, false)
+    await settle(page, 150)
+    const planets = await page.evaluate(() => {
+      const text = document.querySelector('.card')?.textContent ?? ''
+      const held = /Light captured|Binary/.test(text) || [...document.querySelectorAll('#card-tab-civ')].some((n) => n.getClientRects().length > 0)
+      const count = /Planets (\d+)(?: left of (\d+))?/.exec(text)
+      return held || count === null ? -1 : Number(count[1])
+    })
+    if (planets > best.planets) {
+      best = { id: star.id, planets }
+    }
+    if (planets >= 4) {
+      break
+    }
+  }
+  await hook(page, 'selectBody', best.id, false)
+  await settle(page, 2000)
+}
+
+/* The mark's words fit inside the panel when it stands left of this, in percent. */
+const LATE_LEFT = 70
+
+/* The timeline with the late story marked: run at the fastest clock until star birth has peaked. */
+async function lateTimeline(page: Page): Promise<void> {
+  await press(page, 't', 1500)
+  await runClock(page)
+  await hook(page, 'setYears', 180e6)
+  await page
+    .waitForFunction("[...document.querySelectorAll('.calendar-late')].some((n) => n.getClientRects().length > 0)", undefined, { timeout: 240000 })
+    .catch(() => sceneNotes.push('star birth has not peaked; the timeline has no late story mark'))
+  await page
+    .waitForFunction(`parseFloat(document.querySelector('.calendar-late')?.style.left ?? '0') < ${LATE_LEFT}`, undefined, { timeout: 90000 })
+    .catch(() => sceneNotes.push('the late story mark is near the end of the strip, where its words are cut'))
+  await hook(page, 'setYears', 2.8e6)
+  await settle(page, 1500)
+}
+
 /* A real pointer click; where the element is covered, the click event is sent to it instead. */
 async function tap(target: ReturnType<Page['locator']>): Promise<void> {
   await target.click({ timeout: 4000 }).catch(async () => {
@@ -214,6 +290,12 @@ async function unionBox(page: Page, selectors: readonly string[]): Promise<Box> 
   return { x: box.x - 10, y: box.y - 10, w: box.w + 20, h: box.h + 20 }
 }
 
+/* The codex, cut just under it: the button that opens it starts a little lower, and a slice of it would show. */
+const codexCrop = async (page: Page): Promise<Box> => {
+  const box = await unionBox(page, ['.codex'])
+  return { ...box, h: box.h - 6 }
+}
+
 async function selectKind(page: Page, kind: number): Promise<void> {
   await escapeAll(page)
   const bodies = await hook<{ id: number; kind: number }[]>(page, 'bodies')
@@ -262,6 +344,10 @@ export const SCENES: readonly Scene[] = [
     guide: 'rail',
     setup: async (page) => {
       await escapeAll(page)
+      await runClock(page)
+      await page
+        .waitForFunction("[...document.querySelectorAll('.civ-news')].some((n) => n.getClientRects().length > 0)", undefined, { timeout: 90000 })
+        .catch(() => sceneNotes.push('no people had news while the rail was shot'))
       await settle(page)
     },
   },
@@ -276,6 +362,7 @@ export const SCENES: readonly Scene[] = [
   {
     img: 'home',
     guide: 'home',
+    hide: '.watch-strip',
     setup: homeWorld,
   },
   {
@@ -297,11 +384,7 @@ export const SCENES: readonly Scene[] = [
   {
     img: 'star',
     guide: 'star',
-    setup: async (page) => {
-      await civWorld(page, 'main')
-      await page.locator('.back-link').click()
-      await settle(page, 1500)
-    },
+    setup: plainStar,
   },
   {
     img: 'galaxy',
@@ -321,10 +404,7 @@ export const SCENES: readonly Scene[] = [
   {
     img: 'watch',
     guide: 'watch',
-    setup: async (page) => {
-      await civWorld(page, 'civ', false)
-      await press(page, 'w', 9000)
-    },
+    setup: watchGrowing,
   },
   {
     img: 'dock-watch',
@@ -342,6 +422,7 @@ export const SCENES: readonly Scene[] = [
     img: 'saved',
     guide: 'saved',
     hide: '.civ-rail',
+    crop: codexCrop,
     setup: async (page) => {
       await escapeAll(page)
       await civWorld(page, 'main')
@@ -356,6 +437,7 @@ export const SCENES: readonly Scene[] = [
     img: 'story',
     guide: 'story',
     hide: '.civ-rail',
+    crop: codexCrop,
     setup: async (page) => {
       await press(page, 'l', 1500)
     },
@@ -364,9 +446,8 @@ export const SCENES: readonly Scene[] = [
     img: 'timeline',
     guide: 'timeline',
     hide: '.civ-rail',
-    setup: async (page) => {
-      await press(page, 't', 1500)
-    },
+    crop: codexCrop,
+    setup: lateTimeline,
   },
   {
     img: 'finder',

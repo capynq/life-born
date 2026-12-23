@@ -90,7 +90,7 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 5. Pins at the time of writing
 
-`RULES_VERSION` 21. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 3108655724, `LEGEND` hash 3860750380. Worker frame buffers 50. Every guide picture was shot from a seed 2 universe under rules 14, saved to a scratch file that is not in the repo; a re-shoot needs a new universe (`SEED`, `CIVS`) or a fresh save, and its pictures will show other worlds. Check these against the code before trusting them.
+`RULES_VERSION` 21. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 3108655724, `LEGEND` hash 3860750380. Worker frame buffers 50. Every guide picture was shot on 2026-12-23 from saves in a scratch folder that is not in the repo; a re-shoot needs a fresh save with many civilisations, and its pictures will show other worlds. Check these against the code before trusting them.
 
 ## 6. What is open
 

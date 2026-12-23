@@ -50,7 +50,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
 
   'star.head': ['The star’s name.', 'Click it to give it a name of your own.'],
   'star.picture': ['The star as it looks. Red stars live long;', 'blue ones burn out fast.'],
-  'star.lines': ['What kind of star, how long it has left,', 'and how many of its planets remain.'],
+  'star.lines': ['What kind of star, how long it has left,', 'and how many planets it has.'],
   'star.strip': ['Its planets, nearest first; click one.', 'A cross is lost; hollow went rogue.'],
   'star.save': ['Save (B) keeps it in the codex', 'and tells you what happens to it.'],
 
@@ -62,7 +62,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'galaxy.actions': ['Follow (F) keeps it in view', 'as the universe moves.'],
 
   'hole.picture': ['A black hole, with the hot gas', 'that swirls around it while it feeds.'],
-  'hole.lines': ['What kind it is, where it sits,', 'and what it has swallowed.'],
+  'hole.lines': ['What kind it is, where it sits,', 'and what it is doing now.'],
   'hole.actions': ['Follow (F) keeps it in view.', 'More shows its numbers.'],
 
   'watch.head': ['Who you watch, their stage and their stars:', 'the count ticks up or down as they change.'],

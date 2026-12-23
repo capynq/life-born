@@ -56,12 +56,14 @@ async function mapAt(page: Page, zoom: number, from = { x: 0, y: 0 }): Promise<v
 }
 
 const CELL = 48
-const PANE = { darkest: 16, lightest: 110, colour: 0.35 }
+const PANE = { darkest: 30, lightest: 110, colour: 0.35 }
 const LAND_MIN = 0.5
 /* A spot shows a border when a second hue has at least this much of its glass. */
 const SECOND_HUE = 0.3
-/* A lane's lights in a highlight: this bright, no more of them than this, hardly anything as warm as a star, and little glass, or they are a coast. */
-const LIGHT = { least: 80, most: 260, warm: 40, stars: 12, glass: 300 }
+/* A spot nearly this full of glass is as good as the fullest, and the one nearest the middle is taken. */
+const LAND_SLACK = 0.1
+/* A light's head on the map's pixels: this bright, not as warm as a star, a few art pixels and no more, and this close to a lane. */
+const LIGHT = { least: 170, warm: 40, smallest: 9, largest: 90, near: 6, cell: 96, edge: 6, starry: 120 }
 
 type Pixels = ReturnType<typeof decodePng>
 
@@ -94,7 +96,7 @@ function sixth(r: number, g: number, b: number): number {
 
 /* The spot of the crop most filled with dark glass, on the border of two hues where there is one and under no name: on the map's own pixels, dark but clearly coloured. */
 function landMark({ w, h, rgb }: Pixels, names: readonly Box[]): Box | null {
-  let best = { share: 0, box: null as Box | null }
+  const spots: { share: number; off: number; box: Box }[] = []
   for (let y0 = 0; y0 + CELL <= h; y0 += CELL / 4) {
     for (let x0 = 0; x0 + CELL <= w; x0 += CELL / 4) {
       if (names.some((b) => b.x < x0 + CELL && b.x + b.w > x0 && b.y < y0 + CELL && b.y + b.h > y0)) {
@@ -113,39 +115,135 @@ function landMark({ w, h, rgb }: Pixels, names: readonly Box[]): Box | null {
         }
       }
       const share = glass / (CELL * CELL) + (hues.sort((p, q) => q - p)[1] > SECOND_HUE * glass ? 1 : 0)
-      if (share > best.share) {
-        best = { share, box: { x: x0, y: y0, w: CELL, h: CELL } }
-      }
+      spots.push({ share, off: Math.hypot(x0 + CELL / 2 - w / 2, y0 + CELL / 2 - h / 2), box: { x: x0, y: y0, w: CELL, h: CELL } })
     }
   }
-  if (best.share < LAND_MIN) {
+  const most = Math.max(0, ...spots.map((s) => s.share))
+  if (most < LAND_MIN) {
     sceneNotes.push('map.land: little glass in view; the highlight is on the fullest spot')
   }
-  return best.box
+  return spots.filter((s) => s.share >= most - LAND_SLACK).sort((a, b) => a.off - b.off)[0]?.box ?? null
 }
 
-/* A place on a trade lane well inside the crop, where the most lights show over open space. */
-async function laneMark(page: Page, crop: Box, { w, rgb }: Pixels): Promise<Box | null> {
-  const traffic = await hook<{ lanes: { level: number; places: { x: number; y: number }[] }[] } | null>(page, 'civTraffic')
-  const bright = (box: Box): number => {
-    let n = 0
-    let glass = 0
-    let stars = 0
-    for (let k = 0; k < CELL * CELL; k++) {
-      const c = rgb[(box.y + Math.floor(k / CELL)) * w + box.x + (k % CELL)]
-      const [r, g, b] = [(c >> 16) & 255, (c >> 8) & 255, c & 255]
-      n += Math.max(r, g, b) > LIGHT.least ? 1 : 0
-      glass += isGlass(r, g, b) ? 1 : 0
-      stars += r > g && g > b && r - b > LIGHT.warm ? 1 : 0
-    }
-    return n > LIGHT.most || glass > LIGHT.glass || stars > LIGHT.stars ? 0 : n
+type Point = { x: number; y: number }
+
+/* The middles of the small cool bright blobs of the map's pixels. */
+function lightHeads({ w, h, rgb }: Pixels): Point[] {
+  const lit = (k: number): boolean => {
+    const [r, g, b] = [(rgb[k] >> 16) & 255, (rgb[k] >> 8) & 255, rgb[k] & 255]
+    return Math.max(r, g, b) > LIGHT.least && r - b <= LIGHT.warm
   }
-  const inside = (traffic?.lanes ?? [])
-    .flatMap((l) => l.places)
-    .map((p) => ({ x: Math.round(p.x * ART_SCALE - crop.x - CELL / 2), y: Math.round(p.y * ART_SCALE - crop.y - CELL / 2), w: CELL, h: CELL }))
-    .filter((b) => b.x > 0 && b.y > 0 && b.x < crop.w - CELL && b.y < crop.h - CELL)
-    .sort((a, b) => bright(b) - bright(a))
-  return inside[0] ?? null
+  const seen = new Uint8Array(w * h)
+  const heads: Point[] = []
+  for (let start = 0; start < w * h; start++) {
+    if (seen[start] === 1 || !lit(start)) {
+      continue
+    }
+    seen[start] = 1
+    const queue = [start]
+    for (let at = 0; at < queue.length; at++) {
+      const x = queue[at] % w
+      const y = Math.floor(queue[at] / w)
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+          if (seen[ny * w + nx] === 0 && lit(ny * w + nx)) {
+            seen[ny * w + nx] = 1
+            queue.push(ny * w + nx)
+          }
+        }
+      }
+    }
+    if (queue.length >= LIGHT.smallest && queue.length <= LIGHT.largest) {
+      heads.push({ x: queue.reduce((sum, k) => sum + (k % w), 0) / queue.length, y: queue.reduce((sum, k) => sum + Math.floor(k / w), 0) / queue.length })
+    }
+  }
+  return heads
+}
+
+function offLine(p: Point, a: Point, b: Point): number {
+  const [dx, dy] = [b.x - a.x, b.y - a.y]
+  const t = Math.min(1, Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy)
+}
+
+/* How much of a box is as warm and bright as a star. */
+function starPixels({ w, rgb }: Pixels, box: Box): number {
+  let n = 0
+  for (let k = 0; k < box.w * box.h; k++) {
+    const c = rgb[(box.y + Math.floor(k / box.w)) * w + box.x + (k % box.w)]
+    n += ((c >> 16) & 255) > LIGHT.least && ((c >> 16) & 255) - (c & 255) > LIGHT.warm ? 1 : 0
+  }
+  return n
+}
+
+/* The square with the most trade lights on it, over open space, well inside the crop and under no name. */
+async function laneMark(page: Page, crop: Box, pixels: Pixels, names: readonly Box[]): Promise<Box | null> {
+  const traffic = await hook<{ lanes: { places: Point[] }[] } | null>(page, 'civTraffic')
+  const lanes = (traffic?.lanes ?? []).map((l) => l.places.map((p) => ({ x: p.x * ART_SCALE - crop.x, y: p.y * ART_SCALE - crop.y })))
+  const lights = lightHeads(pixels).filter((p) => lanes.some((l) => l.some((b, k) => k > 0 && offLine(p, l[k - 1], b) <= LIGHT.near)))
+  const size = LIGHT.cell
+  const within = (box: Box): number => lights.filter((p) => p.x >= box.x + LIGHT.edge && p.x <= box.x + size - LIGHT.edge && p.y >= box.y + LIGHT.edge && p.y <= box.y + size - LIGHT.edge).length
+  const boxes = lights
+    .flatMap((p) => [-1, 0, 1].flatMap((i) => [-1, 0, 1].map((j) => ({ x: Math.round(p.x - size / 2 + (i * size) / 3), y: Math.round(p.y - size / 2 + (j * size) / 3), w: size, h: size }))))
+    .filter((b) => b.x > 0 && b.y > 0 && b.x + size < pixels.w && b.y + size < pixels.h && !names.some((n) => n.x < b.x + size && n.x + n.w > b.x && n.y < b.y + size && n.y + n.h > b.y) && starPixels(pixels, b) <= LIGHT.starry)
+    .map((box) => ({ box, count: within(box), off: Math.hypot(box.x + size / 2 - pixels.w / 2, box.y + size / 2 - pixels.h / 2) }))
+    .sort((a, b) => b.count - a.count || a.off - b.off)
+  return boxes[0]?.box ?? null
+}
+
+/* The crowns' two golds as the map paints them (MAP_INK.crown and crownDark). */
+const GOLD = 0xffd27a
+const DEEP_GOLD = 0xff9f43
+/* A banner and its people's crown stand this close, in page pixels. */
+const CROWN_NEAR = 45
+
+const near = (c: number, ink: number): boolean => [16, 8, 0].every((s) => Math.abs(((c >> s) & 255) - ((ink >> s) & 255)) <= 4)
+
+/* The boxes of the crowns on the map's pixels: both golds within a few art pixels. */
+function crownsIn({ w, h, rgb }: Pixels): Box[] {
+  const out: Box[] = []
+  for (let k = 0; k < w * h; k++) {
+    const [x, y] = [k % w, Math.floor(k / w)]
+    if (!near(rgb[k], GOLD) || out.some((b) => x >= b.x - 3 && x <= b.x + b.w + 3 && y >= b.y - 3 && y <= b.y + b.h + 3)) {
+      continue
+    }
+    const xs: number[] = []
+    const ys: number[] = []
+    let deep = false
+    for (let ny = y; ny < Math.min(h, y + 18); ny++) {
+      for (let nx = Math.max(0, x - 15); nx < Math.min(w, x + 18); nx++) {
+        const c = rgb[ny * w + nx]
+        if (near(c, GOLD) || near(c, DEEP_GOLD)) {
+          deep ||= near(c, DEEP_GOLD)
+          xs.push(nx)
+          ys.push(ny)
+        }
+      }
+    }
+    if (deep) {
+      const box = { x: Math.min(...xs), y: Math.min(...ys), w: 0, h: 0 }
+      out.push({ ...box, w: Math.max(...xs) - box.x + 1, h: Math.max(...ys) - box.y + 1 })
+    }
+  }
+  return out
+}
+
+/* A banner and the crown by it, both wholly inside the crop: the pair nearest the middle. */
+async function crownedBanner(page: Page, crop: Box, pixels: Pixels): Promise<Box | null> {
+  const banners = (await namesIn(page, crop)).filter((b) => b.w > 0 && b.x > 6 && b.y > 6 && b.x + b.w < crop.w - 6 && b.y + b.h < crop.h - 6)
+  const marked = new Set(await page.evaluate(() => [...document.querySelectorAll('.civ-banner:not(.is-edge)')].map((n) => Math.round(n.getBoundingClientRect().x))))
+  const pairs = banners
+    .filter((b) => marked.has(Math.round(b.x + crop.x)))
+    .flatMap((b) => crownsIn(pixels).map((c) => ({ b, c, apart: Math.hypot(Math.max(0, b.x - c.x - c.w, c.x - b.x - b.w), Math.max(0, b.y - c.y - c.h, c.y - b.y - b.h)) })))
+    .filter((q) => q.apart <= CROWN_NEAR)
+    .sort((p, q) => Math.hypot(p.b.x - crop.w / 2, p.b.y - crop.h / 2) - Math.hypot(q.b.x - crop.w / 2, q.b.y - crop.h / 2) || p.apart - q.apart)
+  if (pairs.length === 0) {
+    return null
+  }
+  const { b, c } = pairs[0]
+  const x = Math.min(b.x, c.x) - 4
+  const y = Math.min(b.y, c.y) - 4
+  return { x: Math.round(x), y: Math.round(y), w: Math.round(Math.max(b.x + b.w, c.x + c.w) + 4 - x), h: Math.round(Math.max(b.y + b.h, c.y + c.h) + 4 - y) }
 }
 
 /* A banner of a kind wholly inside the crop, padded like a step's highlight (a placed banner also takes its anchor below): of those with the fewest others over them the one nearest the middle, or for an edge banner the one nearest the crop's edge. */
@@ -229,7 +327,8 @@ export const MAP_SCENES: readonly Scene[] = [
     crop: () => Promise.resolve({ x: 312, y: 0, w: 968, h: 800 }),
     marks: async (page, crop) => {
       const bare = await bareMap(page, crop)
-      return { land: landMark(bare, await namesIn(page, crop)), traffic: await laneMark(page, crop, bare), banner: await bannerIn(page, crop, '.civ-banner:not(.is-edge)', 22), edge: await bannerIn(page, crop, '.civ-banner.is-edge', 0, true) }
+      const names = await namesIn(page, crop)
+      return { land: landMark(bare, names), traffic: await laneMark(page, crop, bare, names), banner: (await crownedBanner(page, crop, bare)) ?? (await bannerIn(page, crop, '.civ-banner:not(.is-edge)', 22)), edge: await bannerIn(page, crop, '.civ-banner.is-edge', 0, true) }
     },
   },
   {

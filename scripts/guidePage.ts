@@ -45,5 +45,12 @@ export async function press(page: Page, key: string, wait = 700): Promise<void> 
   await settle(page, wait)
 }
 
+/* A loaded universe starts paused: a scene that waits for something to happen starts the clock. */
+export async function runClock(page: Page): Promise<void> {
+  if ((await page.locator('[data-action="pause"]').getAttribute('aria-label')) === 'Play') {
+    await press(page, 'Space', 300)
+  }
+}
+
 /* What a scene settled for, printed with the run's report: a fallback where the words promise more than the picture shows. */
 export const sceneNotes: string[] = []

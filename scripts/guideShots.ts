@@ -10,7 +10,8 @@ import { indexedPng } from './guidePng'
 
 /* The [?] guide pictures (LB-124 guides): boots the game, brings each window into a scene's state and writes its cropped screenshot at 1x and 2x (indexed PNG) into public/guide/, with manifest.json holding each picture's size and each step's highlight box, measured from the live element the step names in src/ui/guides.ts.
    bun run guide-shots [--url http://127.0.0.1:5291]
-   Env: SAVE=<file.lifeborn> resumes a universe file; otherwise SEED (2) is run at the fastest clock until CIVS (4) civilisations live. The committed set was shot from a saved universe with 14 civilisations; a young seed may lack a civilisation with neighbours, an edge banner or a waiting question, and the run then names each step left without a picture and exits 1. A picture not taken keeps its last shot: the manifest is carried over, then steps no guide has and files no step uses are dropped. PORT (5291) for the Vite it starts when no --url is given. GUIDE_LOCK=<dir> is taken (mkdir) before the browser starts and removed after. ONLY=img,img shoots some pictures. ASK_MS (240000) bounds the wait for a civilisation's question. CHROME_PATH as in shoot.ts. */
+   A loaded universe stays paused until a scene waits for something to happen. The home picture wants a save with a home world at war (shot alone, ONLY=home, before the clock has run) and the timeline one whose star birth is about to peak.
+   Env: SAVE=<file.lifeborn> resumes a universe file; otherwise SEED (2) is run at the fastest clock until CIVS (4) civilisations live. The committed set was shot from saves with many civilisations (the home picture and the timeline from two others); a young seed may lack a civilisation with neighbours, an edge banner or a waiting question, and the run then names each step left without a picture and exits 1. A picture not taken keeps its last shot: the manifest is carried over, then steps no guide has and files no step uses are dropped. PORT (5291) for the Vite it starts when no --url is given. GUIDE_LOCK=<dir> is taken (mkdir) before the browser starts and removed after. ONLY=img,img shoots some pictures. ASK_MS (240000) bounds the wait for a civilisation's question. CHROME_PATH as in shoot.ts. */
 
 const ROOT = resolve(import.meta.dirname, '..')
 const OUT = join(ROOT, 'public', 'guide')
@@ -92,6 +93,7 @@ async function pause(page: Page, on: boolean): Promise<void> {
 
 /* Saves each civilisation's capital world, so their questions come to you, and runs until one asks. */
 async function awaitAsk(page: Page): Promise<boolean> {
+  await pause(page, false)
   const count = (await hook<{ civs: unknown[] } | null>(page, 'civs'))?.civs.length ?? 0
   for (let k = 0; k < Math.min(count, 8); k++) {
     await page.keyboard.press('j')
