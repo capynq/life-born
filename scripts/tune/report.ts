@@ -1,5 +1,5 @@
 import { ACCRETION, BLACK_HOLE, COOLING, COSMIC, COSMOS, DUST_CAP, FEEDBACK, GAME_SIM, INFLOW, LIMITS, PRESSURE, STAR_FORMATION, STELLAR } from '../../src/config'
-import { type EaterClass, type Source } from '../../src/features/blackHoleJets'
+import type { EaterClass, Source } from '../../src/features/blackHoleJets'
 import { Kind } from '../../src/sim/bodies'
 import { SIM_SECONDS, RES } from './env'
 import { YOUNG_AGE, NEAR_HOLE, TARGET, type Snapshot, type Collision, type SeedResult } from './types'

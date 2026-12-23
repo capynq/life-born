@@ -18,6 +18,9 @@
     "gravity-bench": "bun run scripts/gravity-bench.ts",
     "trace": "bun scripts/trace.ts",
     "board": "bun scripts/board.ts",
+    "check": "bun scripts/check.ts",
+    "verify": "bun scripts/verify.ts",
+    "land": "bun scripts/land.ts",
     "guide-shots": "bun scripts/guideShots.ts"
   },
   "devDependencies": {

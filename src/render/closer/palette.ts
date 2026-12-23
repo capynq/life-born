@@ -331,9 +331,3 @@ export function resolveEvery4(pixels: Uint8Array, from: number, end: number, tab
     out[i] = table[pixels[i]]
   }
 }
-
-/* Linear RGB of one role, for tests and the brightness check. */
-export function roleRgb(table: Uint32Array, role: number): Rgb {
-  const v = table[role]
-  return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255]
-}

@@ -22,11 +22,6 @@ export function stepStarTime(worldTime: number | undefined, realTime: number): v
   lastAt = realTime
 }
 
-/* The wall clock of the frame being drawn, for what is handed only the world's. */
-export function frameTime(): number {
-  return Number.isNaN(lastAt) ? 0 : lastAt
-}
-
 /* The wall time at which the stars' clock reads nought: what a still picture is drawn at. */
 export function stillMoment(): number {
   return still ? 0 : held
@@ -38,6 +33,11 @@ export function setTwinkleStill(on: boolean): void {
 
 export function motionStill(): boolean {
   return still
+}
+
+/* The wall time of the tick being drawn; not a number before the first. */
+export function shownWall(): number {
+  return lastAt
 }
 
 /* The wall clock less the seconds the world stood still: what eases or turns by itself runs on it, so a pause holds it and it goes on from there. */

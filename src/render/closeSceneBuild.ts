@@ -4,12 +4,12 @@ import { Z0, closeFrameFor, closeScreenInto, shiftFrame, type ClosePoint } from 
 import { lookFor } from './planets'
 import { drawnPlanetPx } from './planetSize'
 import { wearsGlobe } from './smallWorld'
-import { type Offset } from '../systems'
+import type { Offset } from '../systems'
 import { habitabilityOf } from '../systems/habitability'
 import { lightTowardStarInto, planetOffsetInto, moonOffsetInto } from './closeFrame'
 import { CloseRigs } from './closeRigs'
 import { pushMoons } from './closeMoons'
-import { scratchLight, planetKey, focusDrawOptions, lookOf } from './closeSceneDraw'
+import { aroundIn, scratchLight, planetKey, focusDrawOptions, lookOf } from './closeSceneDraw'
 import { capDetail, pushNeighbours } from './closeNeighbours'
 import { marksGlobe } from './worldGlobe'
 import type { CloseActor, CloseRing, CloseScene, CloseInput } from './closeTypes'
@@ -64,7 +64,7 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const planetRig = rigs.acquire(
     planetKey(input.starId, planetIndex),
     true,
-    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input, planetIndex), home: input.world?.(planet.index)?.map }),
+    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input, planetIndex), home: input.world?.(planet.index)?.map, around: aroundIn(input, planet) }),
     lightTowardStarInto(scratchLight, scratchPlanet.dx, scratchPlanet.dy),
     time,
   )

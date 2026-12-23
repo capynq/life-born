@@ -1,4 +1,5 @@
 import type { Climate, Surface } from '../surface/types'
+import type { WorldFacts } from './living/livingWorld'
 import { PortraitSurface } from './surfaceSlot'
 
 /* A world's slot read without its rings, for the sizes where the ring is drawn by itself (smallRing.ts). */
@@ -21,6 +22,10 @@ export class RinglessSlot extends PortraitSurface {
 
   override get climateMap(): Climate | null {
     return this.of.climateMap
+  }
+
+  override get facts(): WorldFacts | null {
+    return this.of.facts
   }
 
   override get day(): number {

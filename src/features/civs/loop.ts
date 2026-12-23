@@ -11,8 +11,6 @@ import type { CivState } from './types'
 
 const loops = new WeakMap<Region, CivLoop>()
 
-export const civLoopOf = (region: Region): CivLoop | undefined => loops.get(region)
-
 /* True when this region's civ loop is the civs feature's (a test may install another one over it). */
 export const ownsLoop = (region: Region): boolean => region.civ !== null && region.civ === loops.get(region)
 

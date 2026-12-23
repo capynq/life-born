@@ -19,10 +19,6 @@ export function formingNote(worldSeed: number, sysId: number, planet: Pick<Plane
   return `forming · about ${myrLabel(left)} to go`
 }
 
-export function formingLeftMyr(worldSeed: number, sysId: number, planets: readonly PlanetSpec[], hostAge: number): number[] {
-  return planets.map((planet) => myrOf(Math.max(0, formsAt(worldSeed, sysId, planet) - hostAge)))
-}
-
 export interface ImpactHistory {
   time: number
   bornAt: number

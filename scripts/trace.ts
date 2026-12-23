@@ -259,7 +259,7 @@ try {
   await page.evaluate((id) => (window as unknown as Win).__lifeborn.selectGalaxy(id), chosen)
   await settle(page)
   const row = await page.evaluate((id) => (window as unknown as Win).__lifeborn.galaxies().find((g) => g.id === id) ?? null, chosen)
-  record('galaxy-outline', { selectedRowFound: row !== null, outlined: row?.outlined ?? null, labelShown: row?.labelShown ?? null })
+  record('galaxy-lit', { selectedRowFound: row !== null, lit: row?.lit ?? null, labelShown: row?.labelShown ?? null })
 
   if (await shownAny(page, '.card-more-toggle[aria-expanded="false"]')) {
     await page.locator('.card-more-toggle').click()

@@ -14,8 +14,6 @@ export const ERA_NAMES = [
   `Era · ${lowerFirst(ERA_TITLES.dim)}`,
 ] as const
 
-export const LATE_RANK_FROM = 4
-
 type EraInfo = Pick<HudInfo, 'starCount' | 'galaxyCount' | 'habitableCount'>
 
 export function eraRank(info: EraInfo): number {

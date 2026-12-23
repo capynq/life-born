@@ -2,6 +2,10 @@
 
 The owner's decisions, newest first, one bullet each. The reason is given when a source states it. Task status lives in [tasks/BOARD.md](../tasks/BOARD.md); advisory reports live in [docs/design/](design/). A later change is recorded as a new bullet under its own date, not by editing the old one.
 
+## 2026-12-24
+
+- **Rare worlds and objects become possible, inside real physics** (owner: "consider lightening boundaries of generations ... so we can see some more rare planets or objects, like J1407 b in real life or even bigger - most matter is to not violate real physics ... or a bit lightened rules for sake of the gameplay"; LB-144). It covers every kind of body it applies to, not only planets. Examples as pictures first, then the build.
+
 ## 2026-12-23
 
 - **Window icons and window parts are one set, at the level of the bottom bar** (owner: "Let's update all of them in complex with common windows blocks so be consistent"; LB-135).
@@ -14,6 +18,9 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 - **A dead star's cloud grows with the zoom** (owner: "we shouldn't use such ... approach of pseudo parallax"; LB-138). No size on screen is held.
 - **Up close a galaxy is a body of light, with no line round it** (owner: "improve this kind of natural view render of galaxy borders and halos after zoom in", then the choices "dim body of the galaxy" and "no line, the galaxy lights up"; LB-140). Its arms, dust and core stay behind the real stars as dim gas and faint star points that grow with the zoom. A pointed or selected galaxy brightens and thins out softly past its edge, and stars that are not its members dim a little. This replaces "one smooth outline each" (2026-11-19) and the two-level edge (2026-11-20).
 - **The system you look at comes first** (owner, playing: "prioritize more detailed and simulated behavior inside solar system we look at, and deprioritize outer world a bit, and it is about everything, not only traffic"; LB-141, LB-142). Detail, fine steps and frame time go to the system in view; the rest of the universe may be updated more coarsely.
+- **Planets and moons stay true to the date at slow clocks** (owner: "Keep them still", asked whether they should glide; LB-142). Their places always match the year shown, so at slow clocks they stand almost still. More life in a system comes from weather, traffic, cities and wars instead.
+- **The advisor is off; its audit's fixes are done** (owner: "I removed advisor, do all the found fixes"). Dead code goes, one command checks and lands a change, the rules get a short core, old-save support is removed. Forecast, time-lapse and photo mode are kept for stage 3.
+- **Ships, stations and colonies are drawn for real** (owner: "procedural generated big and small ships we can see around planets, space stations, some colonies on the not-home planet and so on"; LB-143). One list in order of priority, worked through step by step beside the bigger work.
 
 ## 2026-12-22
 

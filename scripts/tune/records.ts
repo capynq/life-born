@@ -3,8 +3,8 @@ import { birthMassQuantile, type BirthMassHist } from '../../src/features/birthM
 import { birthMassHistOf, cloneLedger } from '../../src/features/starLedger'
 import { Kind } from '../../src/sim/bodies'
 import { halfMassRadius, spinOf } from '../discSpin'
-import { type Clump, type SeedResult } from './types'
-import { type Quantiles, type LedgerRecord } from './worldGroups'
+import type { Clump, SeedResult } from './types'
+import type { Quantiles, LedgerRecord } from './worldGroups'
 import { countKind, massByKind, starMasses } from './snapshot'
 import { quantile, median } from './stats'
 

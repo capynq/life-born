@@ -1,5 +1,5 @@
 import type { Camera } from './camera'
-import { type CloudLayer } from './cloudLayer'
+import type { CloudLayer } from './cloudLayer'
 import type { Framebuffer } from './framebuffer'
 import { drawNebulaCloud, drawNursery, drawNebula } from './effectsNebula'
 import { memoryEnvelope } from './deathHaze'

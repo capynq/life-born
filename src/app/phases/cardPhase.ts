@@ -1,6 +1,7 @@
 import type { PlanetSpec, PlanetState } from '../../systems/types'
 import { shownHistory, shownMorph } from '../galaxyKind'
 import { morphLabel } from '../../galaxies/morphology'
+import { ADRIFT, aroundOf } from '../../render/living/around'
 import { Flag, Kind } from '../../sim/bodies'
 import { moonKind, planetSeed } from '../../surface'
 import { type Offset, cardSystem, conceivedPlanets, drawnOffsetInto, formingCount, hostCut, hostForming, hostMask, hostSystemId, presentPlanets, starSystemSeed, visibleSpec } from '../../systems'
@@ -232,6 +233,7 @@ export class CardPhase {
         }
         const inClose = closeUp.closeShown()
         card.setCloseUp({ inClose, clouds: settingsUi.clouds && selector.planet.moon === null })
+        card.portrait.living.around = moonPortrait === null ? aroundOf(frame.id[index], frame.kind[index] === Kind.Star, host, planet) : undefined
         if (moonPortrait === null) {
           card.portrait.show(planet, planetInfo.cls, starSystemSeed(params.seed, sysId), selector.planet.index, planetInfo.tempK, lookup.hostLookOf(frame, index, selector.planet.index))
         } else {
@@ -258,6 +260,7 @@ export class CardPhase {
         this.selfClose(frame.kind[index], frame.flags[index])
         if (lost !== undefined) {
           card.setAdrift()
+          card.portrait.living.around = ADRIFT
           card.portrait.show(lost, rogueClassOf(lost), starSystemSeed(params.seed, sysId), lost.index, ROGUE_TEMP_K)
           card.portrait.frame(systemTime, portraitLightInto(this.portraitLight, STILL), at)
         }

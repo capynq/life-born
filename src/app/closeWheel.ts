@@ -1,6 +1,6 @@
 import type { Camera, Point2 } from '../render/camera'
 import { Z0, type CloseBody } from '../render/closeup'
-import { type Point } from '../render/planets'
+import type { Point } from '../render/planets'
 import type { SelectionView } from '../ui/selection'
 import type { FlightLink } from './closeUp'
 import type { SelfClose } from './closeSelf'

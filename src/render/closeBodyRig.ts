@@ -7,7 +7,7 @@ import { meanPaletteMix } from './paletteMix'
 import type { MorphView } from './morphBook'
 import { MorphSurface } from './morphSlot'
 import { RinglessSlot } from './ringlessSlot'
-import { type PlanetSpec } from '../systems'
+import type { PlanetSpec } from '../systems'
 import { seasonBucket } from '../surface'
 import { moonClimate, rampInputsOf } from '../surface/climate'
 import { heatStepOf, NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
@@ -22,6 +22,8 @@ import { cloudWidthFor } from './relief/cloudView'
 import { bakeSlice, bakeStep } from './relief/groundBake'
 import { reliefLookOf } from './relief/reliefLook'
 import type { Light } from './closeFrame'
+import type { Around } from './living/around'
+import { LivingLayer } from './living/livingLayer'
 import type { WorldMap } from './worldMap'
 
 /* A world made while the view shows it dissolves in over this many frames. */
@@ -55,6 +57,7 @@ export interface RigPrep {
   moon?: MoonPrep
   /* The world's map, where it is the home world the page watches. */
   home?: WorldMap | null
+  around?: Around
 }
 
 /* A world as a rig pictures it: its facts and its season. */
@@ -84,6 +87,8 @@ export class CloseBodyRig {
   /* The same world without its ring, for the sizes where smallRing.ts draws the ring. */
   readonly ringless = new RinglessSlot(this.slot)
   readonly small = new CloseGlobe()
+  private readonly living = (this.globe.living = new LivingLayer())
+  private readonly smallLiving = (this.small.living = new LivingLayer())
   private shownNow: Shown | null = null
   private shownLook = ''
   /* The world's change as the morph book has it now. */
@@ -122,6 +127,7 @@ export class CloseBodyRig {
     const want: Shown = { prep, season: orbitSeasonOf(prep.planet.period, prep.planet.m0, time) }
     this.globe.home = prep.home ?? null
     this.small.home = this.globe.home
+    this.living.around = this.smallLiving.around = prep.around
     if (urgent) {
       this.job = null
       this.pictureNext = false

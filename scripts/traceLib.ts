@@ -9,7 +9,7 @@ export type Hook = {
   selectionState(): { star: number | null; following: boolean; planet: number | null }
   cameraState(): { flight: string | null; lock: boolean; mode: string; zoom: number; maxZoom: number; targetScreen: [number, number] | null; following: boolean; followKind: string | null }
   closeActors(): { r: number; layer: number }[]
-  galaxies(): { id: number; key?: number; name: string; stars: number; outlined: boolean; labelShown: boolean }[]
+  galaxies(): { id: number; key?: number; name: string; stars: number; lit: boolean; labelShown: boolean }[]
   galaxyRecords(): { key: number; stars: number }[]
   selectGalaxy(uid?: number): string | null
   setYears?(years: number): number

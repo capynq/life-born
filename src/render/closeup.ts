@@ -59,10 +59,6 @@ export function moonBasePx(planetBasePx: number, moonRadiusEarth: number, planet
   return Math.min(MOON_MAX_SHARE_OF_PLANET * planetBasePx, Math.max(MOON_MIN_BASE_PX, scaled))
 }
 
-export function moonOrbitWorld(orbitAtZ0Px: number): number {
-  return orbitAtZ0Px / Z0
-}
-
 export function closeFillPx(artW: number, artH: number, ringOuter: number): number {
   const side = Math.min(artW, artH)
   const fraction = ringOuter > 0 ? Math.min(R_FILL_FRACTION, RING_FIT_FRACTION / ringOuter) : R_FILL_FRACTION

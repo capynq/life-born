@@ -5,6 +5,7 @@ import { civKeyOf, CIV_KEYS } from '../surface/civLook'
 import { LIFE_CODES, lifeCodeOf } from '../surface/lifeGate'
 import { lockOf } from '../systems/classify'
 import { AU_PER_X } from '../systems/constants'
+import type { WorldFacts } from './living/livingWorld'
 import type { MoonSpec, PlanetClass, PlanetLock, PlanetSpec } from '../systems/types'
 
 export const CLIMATE_BUCKET_K = 5
@@ -78,6 +79,11 @@ export class PortraitSurface {
 
   get climateMap(): Climate | null {
     return this.climate
+  }
+
+  /* What the world pictured is, for what happens on it (living/livingWorld.ts). */
+  get facts(): WorldFacts | null {
+    return this.planet === null ? null : { planet: this.planet, look: this.look, moon: this.moonKey !== '' }
   }
 
   select(

@@ -1,6 +1,6 @@
 # Handoff for future Claude sessions
 
-Written 2026-11-28 at the owner's request, closing Milestone 1 (`docs/milestone-1-playable.md`); section 6 brought up to 2026-12-23. Read this first, then `CLAUDE.md` (architecture, commands, rules), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
+Written 2026-11-28 at the owner's request, closing Milestone 1 (`docs/milestone-1-playable.md`); section 6 brought up to 2026-12-23. Read this first, then `CLAUDE.md` (commands, rules, folder map), then `tasks/BOARD.md`. Where this file and the code disagree, the code wins; fix this file.
 
 ## 1. Where the project stands
 
@@ -32,27 +32,26 @@ The owner is the only user and plays the working tree live on port 5173. They an
 - **Desktop first.** Phones are deep backlog (LB-43).
 - **Speed matters:** new sim work keeps each time window within about 10% of today's speed, measured with `scripts/speedLock.ts` and a same-tree noise pair.
 
-Ask the owner only for fundamental gameplay, look or mechanics calls. Numbers, rates and design details are yours to settle with the advisor; record what you picked so they can flip it.
+Ask the owner only for fundamental gameplay, look or mechanics calls. Numbers, rates and design details are yours to settle; a big decision goes to an independent review agent. Record what you picked so they can flip it.
 
 ## 3. How work is done here
 
-The owner's global instructions make the main session an **orchestrator**: it reads, decides, briefs and integrates; subagents read and edit code. No git worktrees.
+The owner's global instructions make the main session an **orchestrator**: it reads, decides, briefs and integrates; subagents read and edit code. Use the project agents in `.claude/agents/`: `builder` (code), `ui-builder` (looks), `reviewer` (read-only review), `scout` (gathering). No git worktrees. The advisor is off.
 
 **The loop for one change**
 
-1. Orient, then call the advisor before committing to an approach.
-2. Brief one builder with: what to read, the owner's direction, a "step 0: prove the scope" demand, exact deliverables, the checks to run, and the report wanted. A builder edits the repo in place and does not commit (owner, 2026-12-11; `CLAUDE.md`, "Working as a subagent").
+1. Orient. For a big decision, get an independent `reviewer` agent's view before you commit to an approach.
+2. Brief one builder with: what to read, the owner's direction, exact deliverables, the checks to run and the report wanted. The standing rules are in the agent files; do not repeat them. A builder edits the repo in place and does not commit (owner, 2026-12-11).
 3. Look at its screenshots yourself. Send it back if the picture is wrong.
-4. Integrate in the repo: run typecheck, the comment check, the size check and a scope grep, then the full `bun test` (about 20 minutes at `nice -n 19`) and `bun run build`. For any sim change also run the `LONG_GOLDEN=1` set and a speed gate.
-5. Commit by explicit paths as `capynq` with the session's trailers, never with the owner's personal email.
-6. Write a dated note on the task (what landed, what was measured, what is owed), run `bun run board`, commit `tasks/`.
+4. Land it with the `land` skill: two isolated reviewers, `bun run check`, then `bun run land`, which runs the full verify in a clean copy (8 to 10 minutes) and commits by explicit paths. For any sim change run the `speed-gate` skill too. The full suite runs before each commit, not otherwise.
+5. In the same commit, add a dated note on the task (what landed, what was measured, what is owed) and run `bun run board`.
 
 **Rules that have cost time when broken**
 
 - **Ports 5173 and 5174 belong to the owner.** Never start or stop anything there. Commits are live for them at once, so never commit a red tree.
-- **One headless Chrome at a time** across all agents, through a lock directory; one sim builder at a time; heavy work at `nice -n 19`.
+- **One headless Chrome at a time** across all agents, through a lock directory; one sim builder at a time; heavy work at `nice -n 19` while the owner is at the computer, 10 when they are out.
 - **A builder's own Vite must allow the real `node_modules`** (`server.fs.allow`), or the pixel font silently falls back and every screenshot is wrong. Use `scripts/vite.fonts.mjs`.
-- **Forbid background waiters in every brief** (`sleep`, `tail -f`, a second waiter). One bounded foreground wait only. A health check counts the session's child shells, not only bun and Chrome.
+- **Forbid background waiters** (`sleep`, `tail -f`, a second waiter). One bounded foreground wait only. A health check counts the session's child shells, not only bun and Chrome.
 - **A byte-identical behaviour trace proves little for new UI:** the trace universe has no home world with countries. Evidence for views is screenshots and tests.
 - **Read numbers through `window.__lifeborn` or the DOM,** never from a screenshot of the pixel font.
 - **Timing tests fail under load.** Rerun them alone before calling a failure.
@@ -66,7 +65,6 @@ The owner's global instructions make the main session an **orchestrator**: it re
 - World sim cost: at most 1.6% slower in any 10-minute window (seed 2), with up to 18,104 world ticks a window.
 - Countries paint on the largest close-up globe: about 0.4 ms a redraw, 1.9 ms worst.
 - Play-check, seed 2, headless: 0 page errors to 74 game-minutes; 3,961 bodies and 8 civilisations at 60 game-minutes, 22 at 74; the sim holds 28 to 30 steps a second at the default clock; frame median 16.7 ms.
-- The full suite is 3,402 tests.
 - A universe file at 120 game-minutes: about 1.4 MB gzipped (0.9 MB before the world sim).
 - On seeds 1 to 3 a live home world's land-and-sea mask never drifts without the player; 31% of home worlds have exactly one country; about 22% of ended civilisations sit on a planet that later changed class.
 
@@ -74,7 +72,9 @@ The owner's global instructions make the main session an **orchestrator**: it re
 
 | What | Where |
 |---|---|
-| Architecture, commands, rules, save history | `CLAUDE.md` |
+| Commands and rules | `CLAUDE.md` |
+| Architecture by area | `CLAUDE.md` in `src/app`, `src/ui`, `src/render`, `src/galaxies`, `src/bench`, `scripts`; `.claude/rules/` (sim, peoples, tests) |
+| Agents and skills | `.claude/agents/`, `.claude/skills/` |
 | Owner decisions | `docs/decisions.md` |
 | Milestone scope and exit check | `docs/milestone-1-playable.md` |
 | Designs (advisory, dated) | `docs/design/`; the current ones: `2026-11-27-world-sim.md`, `2026-11-26-powers.md`, `2026-11-25-civilisations.md`, `2026-11-25-years-per-second.md`, `2026-11-24-bombardment.md`, `2026-11-24-life.md`, `2026-11-27-comets-as-bodies.md` |
@@ -91,13 +91,13 @@ Scratch folders from the sessions before this file (integration copies, builder 
 
 ## 5. Pins at the time of writing
 
-`RULES_VERSION` 21. `SIM_FINGERPRINT` 056cb8eeaef466da. `CONTROLS` hash 3108655724, `LEGEND` hash 3860750380. Worker frame buffers 50. Every guide picture was shot on 2026-12-23 from saves in a scratch folder that is not in the repo; a re-shoot needs a fresh save with many civilisations, and its pictures will show other worlds. Check these against the code before trusting them.
+`RULES_VERSION` 21 and `SIM_FINGERPRINT` 056cb8eeaef466da (`src/save/format.ts`). The other pins live in the tests (`.claude/rules/tests.md`). Every guide picture was shot on 2026-12-23 from saves in a scratch folder that is not in the repo; a re-shoot needs a fresh save with many civilisations, and its pictures will show other worlds.
 
 ## 6. What is open
 
 **The road to version 1.0** is [milestone-2-version-1.md](milestone-2-version-1.md) (owner, 2026-12-22): five stages; stage 1 (LB-133) is built and in review.
 
-**State on 2026-12-23, read this first.** Stage 1 (LB-133) and the redraw of the old art (LB-134) are built and on `main`, not pushed. Everything of 2026-12-22 and 23 since rules 21 is page only: the stained glass map, solid worlds, giants, clouds, night towns, planets and swarms inside a system, stars, black holes and neutron stars, deaths and lingering clouds, painted galaxies, shields, sixteen peoples that nod to classic sci-fi, portraits, the bottom bar, icons and story pictures. `CLAUDE.md` has one paragraph for each; the notes at the end of `tasks/LB-134-*.md` give each step's commit, pins and leftovers.
+**State on 2026-12-23, read this first.** Stage 1 (LB-133) and the redraw of the old art (LB-134) are built and on `main`, not pushed. Everything of 2026-12-22 and 23 since rules 21 is page only: the stained glass map, solid worlds, giants, clouds, night towns, planets and swarms inside a system, stars, black holes and neutron stars, deaths and lingering clouds, painted galaxies, shields, sixteen peoples that nod to classic sci-fi, portraits, the bottom bar, icons and story pictures. the area `CLAUDE.md` files describe each; the notes at the end of `tasks/LB-134-*.md` give each step's commit, pins and leftovers.
 
 Next, in this order:
 
@@ -136,5 +136,5 @@ Before publishing, a lawyer should look at the sixteen names in `src/ui/nodText.
 
 1. Read this file, `CLAUDE.md`, the last three sections of `docs/decisions.md`, and `tasks/BOARD.md`.
 2. Run `git status` and `git log --oneline -15`. The tree should be clean; if it is not, the owner may be editing: ask before touching those files.
-3. Run `bun run typecheck` and one fast test file to confirm the tree is healthy. Do not run the full suite unprompted while the owner is playing.
+3. Run `bun run check` to confirm the tree is healthy. The full suite runs only before a commit.
 4. Ask the owner what they found while playing. Their findings outrank this file's list.

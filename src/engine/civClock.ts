@@ -73,7 +73,3 @@ export function civDraw(seed: number, civId: number, year: number, salt: number)
   const high = Math.floor(year / 4294967296)
   return hash32(hash32(hash32(seed, civId), low), hash32(high, salt))
 }
-
-export function civDrawUnit(seed: number, civId: number, year: number, salt: number): number {
-  return civDraw(seed, civId, year, salt) / 4294967296
-}

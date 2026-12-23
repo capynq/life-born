@@ -2,7 +2,6 @@ import { GAME_SIM } from '../config'
 import { Bodies, Kind } from '../sim/bodies'
 import { BarnesHutGravity } from '../sim/barnesHut'
 import { DirectGravity } from '../sim/gravity'
-import { LegacyBarnesHutGravity } from './legacyBarnesHut'
 
 export interface SnapshotData {
   x: number[]
@@ -121,7 +120,6 @@ export function allIndices(n: number): number[] {
 
 export function defaultTargets(): GravityTarget[] {
   return [
-    { name: 'legacy', create: () => new LegacyBarnesHutGravity(0.6) },
     { name: 'tree', create: () => new BarnesHutGravity() },
   ]
 }
@@ -188,20 +186,17 @@ export function formatGravityRows(rows: GravityRow[]): string {
   const cases = [...new Set(rows.map((row) => row.case))]
   for (const name of cases) {
     const group = rows.filter((row) => row.case === name)
-    const baseline = group[0]
     lines.push(`${name} (N=${group[0].n})`)
     lines.push(
-      [cell('solver', 14), cell('build', 9), cell('force', 9), cell('total', 9), cell('speedup', 9), cell('inter/b', 9), cell('E_w', 10), cell('median', 10), cell('p99', 10)].join(''),
+      [cell('solver', 14), cell('build', 9), cell('force', 9), cell('total', 9), cell('inter/b', 9), cell('E_w', 10), cell('median', 10), cell('p99', 10)].join(''),
     )
     for (const row of group) {
-      const speedup = baseline.totalMs / row.totalMs
       lines.push(
         [
           cell(row.solver, 14),
           cell(row.buildMs.toFixed(3), 9),
           cell(row.forceMs.toFixed(3), 9),
           cell(row.totalMs.toFixed(3), 9),
-          cell(`${speedup.toFixed(2)}x`, 9),
           cell(row.interactionsPerBody === null ? 'n/a' : row.interactionsPerBody.toFixed(1), 9),
           cell(row.weighted.toExponential(2), 10),
           cell(row.median.toExponential(2), 10),

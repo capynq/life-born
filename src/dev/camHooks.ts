@@ -1,6 +1,6 @@
 import { ART_SCALE } from '../config'
 import type { Camera } from '../render/camera'
-import { type CloseBody } from '../render/closeup'
+import type { CloseBody } from '../render/closeup'
 import type { CloseScene } from '../render/closeScene'
 import { bodyPlaceInto } from '../render/strays'
 import { nearImage } from '../render/period'

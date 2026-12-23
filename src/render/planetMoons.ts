@@ -1,4 +1,4 @@
-import { type PlanetSpec } from '../systems'
+import type { PlanetSpec } from '../systems'
 import type { Framebuffer } from './framebuffer'
 import { groundPut } from './groundPut'
 import { C } from './palette'

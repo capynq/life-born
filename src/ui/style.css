@@ -176,7 +176,6 @@
   .help-group-head,
   .fate-heading,
   .card-history-title,
-  .ys-name,
   .saved-name,
   .galaxy-row-name
 ) {
@@ -242,10 +241,6 @@
   overflow-wrap: anywhere;
 }
 
-.line.balanced {
-  text-wrap: balance;
-}
-
 .saved-pip {
   display: inline-flex;
 }
@@ -287,7 +282,7 @@
 }
 
 /* The stepped corners of a key, a badge or a banner, --cut deep; a guide's outline and a count on a corner stand outside the box, so they lift it. */
-:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer, .look-back-chip, .watch-mark, .guide-btn:not(.is-fresh), .guide-badge, .speed-pill, .civ-badge, .civ-news, .civ-banner, .civ-rung, .key-chip):not(.guide-live, :has(> .badge:not([hidden]), > .watch-count:not([hidden]))) {
+:is(.btn, .btn-text, .feed-chip, .fate-option, .world-view, .hand-power, .ask-answer, .look-back-chip, .watch-mark, .guide-btn:not(.is-fresh), .guide-badge, .speed-pill, .civ-badge, .civ-news, .civ-banner, .civ-rung):not(.guide-live, :has(> .badge:not([hidden]), > .watch-count:not([hidden]))) {
   clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, calc(100% - var(--cut)) var(--cut), 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, var(--cut) calc(100% - var(--cut)), 0 calc(100% - var(--cut)), 0 var(--cut), var(--cut) var(--cut));
 }
 
@@ -343,13 +338,13 @@
 }
 
 /* Rows of a list: a flat row that turns blue under the pointer. */
-:is(.feed-row, .ys-main, .saved-row, .galaxy-row, .civ-row):is(:hover, :focus-visible):not(:disabled) {
+:is(.feed-row, .saved-row, .galaxy-row, .civ-row):is(:hover, :focus-visible):not(:disabled) {
   background-color: var(--row-hot);
   outline: none;
 }
 
 /* Section rules: one thin line with a lit start, under a heading or over a part. */
-:is(.settings-group, .your-stars, .help-group-head) {
+:is(.settings-group, .help-group-head) {
   border-image: linear-gradient(90deg, var(--rule-lit) 0 calc(var(--unit) * 8), var(--rule) 0) 1;
 }
 
@@ -546,7 +541,7 @@
 }
 
 /* A picture an odd number of art pixels high keeps an even box, so the middle of its line is a whole device pixel. */
-:is(.name-pencil svg, .civ-spark, .card-civ-spark, .hand-temp) {
+:is(.name-pencil svg, .card-civ-spark, .hand-temp) {
   margin-bottom: var(--odd-u);
 }
 
@@ -591,21 +586,6 @@
 
 .name-error {
   color: var(--ink-strong);
-}
-
-.close-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s8);
-}
-
-.key-chip {
-  --cut: var(--line-rule);
-  font: inherit;
-  padding: 0 var(--s4);
-  border: var(--line-rule) solid var(--border);
-  color: var(--accent);
-  --lh: 1.4;
 }
 
 /* The newest toast stands lowest. One that would run off the top of a short window wraps to a second column, which is cut, so a toast shows whole or not at all. */
@@ -1049,126 +1029,6 @@
 
 .feed-row[data-adopted='true'] {
   box-shadow: inset var(--line-frame) 0 0 #3f6f78;
-}
-
-.your-stars {
-  display: grid;
-  gap: var(--s4);
-  padding-bottom: var(--s8);
-  border-bottom: var(--line-frame) solid var(--rule);
-  margin-bottom: var(--s6);
-}
-
-.ys-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  padding: var(--s4) var(--s4);
-  font: inherit;
-  font-size: var(--fs-sm);
-  color: #c0cbdc;
-  background: none;
-  border: 0;
-  cursor: pointer;
-  text-align: left;
-}
-
-.ys-head:hover,
-.ys-head:focus-visible {
-  color: var(--accent);
-  outline: none;
-}
-
-.ys-count {
-  color: #6b7893;
-}
-
-.ys-panel[hidden],
-.ys-empty[hidden] {
-  display: none;
-}
-
-.ys-explain {
-  margin: 0 0 var(--s4);
-  font-size: var(--fs-xs);
-  color: var(--ink-soft);
-}
-
-.ys-list {
-  display: grid;
-  gap: var(--s2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  max-height: calc(19em * var(--ui-scale));
-  overflow-y: auto;
-}
-
-.ys-row[data-ended='true'] {
-  opacity: 0.7;
-}
-
-.ys-main {
-  display: grid;
-  gap: var(--s2);
-  width: 100%;
-  padding: var(--s4) var(--s6);
-  font: inherit;
-  text-align: left;
-  color: #c0cbdc;
-  background: none;
-  border: 0;
-  border-left: var(--line-frame) solid #3f6f78;
-  cursor: pointer;
-}
-
-.ys-name {
-  font-size: var(--fs-sm);
-  color: #d8e2f0;
-}
-
-.ys-state {
-  font-size: var(--fs-xs);
-  color: #6b7893;
-}
-
-.ys-empty {
-  margin: 0;
-  padding: var(--s4) var(--s4);
-  font-size: var(--fs-sm);
-  color: #6b7893;
-}
-
-.ys-story {
-  display: grid;
-  gap: var(--s4);
-  padding: 0 var(--s8) var(--s6);
-}
-
-.ys-story-list {
-  display: grid;
-  gap: var(--s2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ys-story-list li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--s6);
-  font-size: var(--fs-xs);
-  color: #8b9bb4;
-}
-
-.ys-time {
-  color: #6b7893;
-  white-space: nowrap;
-}
-
-.ys-show {
-  justify-self: start;
 }
 
 .feed-empty {
@@ -2029,17 +1889,6 @@
 
 .codex-body[hidden] {
   display: none;
-}
-
-.codex .ys-head,
-.codex .ys-explain {
-  display: none;
-}
-
-.codex .your-stars {
-  border-bottom: 0;
-  margin: 0;
-  padding: 0;
 }
 
 .codex .calendar {

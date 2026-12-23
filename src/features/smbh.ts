@@ -17,12 +17,6 @@ export const HOLE_STATE = {
 
 const FRICTION_HZ = 10
 
-export interface HoleSpot {
-  id: number
-  mass: number
-  distance: number
-}
-
 export interface HolesMerged {
   keepId: number
   lostId: number

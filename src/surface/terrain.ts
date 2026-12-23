@@ -97,15 +97,3 @@ export const TERRAIN_NIGHT: Uint8Array = Uint8Array.from([
   C.deep,
   C.deep,
 ])
-
-export const TERRAIN_RAMP_FLAT: Uint8Array = (() => {
-  const out = new Uint8Array(TERRAIN_COUNT * 4)
-  for (let code = 0; code < TERRAIN_COUNT; code++) {
-    for (let k = 0; k < 4; k++) {
-      out[code * 4 + k] = TERRAIN_RAMP[code][k]
-    }
-  }
-  return out
-})()
-
-export type TerrainCode = (typeof TERRAIN)[keyof typeof TERRAIN]

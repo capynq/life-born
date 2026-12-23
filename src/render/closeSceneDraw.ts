@@ -1,5 +1,5 @@
 import type { PlateLook } from './plateShell'
-import { type CloseDrawOptions, type CompanionLight } from './closeGlobe'
+import type { CloseDrawOptions, CompanionLight } from './closeGlobe'
 import type { CloudLayer } from './cloudLayer'
 import { drawSelf } from './closeSelfDraw'
 import { drawCometBody } from './cometBody'
@@ -12,7 +12,8 @@ import { MOON_GLOBE_FROM_PX } from './smallWorld.constants'
 import { AU_PER_X } from '../systems/constants'
 import { companionStrength, type PairDisplay } from '../systems/pairDisplay'
 import { drawnShapeOf, emptyPlaces, pairAnomaly, pairDistanceAU, pairPlacesInto } from '../systems/pairOrbit'
-import type { Offset } from '../systems/types'
+import type { Offset, PlanetSpec } from '../systems/types'
+import { aroundOf, type Around } from './living/around'
 import type { PairNow } from './pairNow'
 import { starTone } from './stars'
 import { habitabilityLight } from '../systems/habitability'
@@ -33,6 +34,11 @@ export function lookOf(input: CloseInput, planetIndex?: number): PlanetLook {
   }
   const civ = input.civ?.(planetIndex)
   return { ...look, life: input.life(planetIndex), ...(civ === undefined ? {} : { civ }) }
+}
+
+/* What lies about a planet of the scene's system. */
+export function aroundIn(input: CloseInput, planet: PlanetSpec): Around {
+  return aroundOf(input.starId, input.dead !== true, input.spec, planet)
 }
 
 export function moonPrep(input: CloseInput, planetIndex: number, moonIndex: number, tempK: number, parentCls: MoonPrep['parentCls']): RigPrep {

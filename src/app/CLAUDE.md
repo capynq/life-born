@@ -1,0 +1,49 @@
+# Page app
+
+`src/main.ts` only builds the controllers and wires them. Each controller owns one concern and its state:
+
+- `SelectionControl` (what is selected), with `WorldLookup` and `Markers`.
+- `CameraControl` (flights, follow, framing), with `ViewFit`, `ReturnPoint`, `FocusResolver`, `NextWorld` (the N key), `FeedFocus` (jumps from log and toasts).
+- `CloseUp`: deep zoom on the selected body (one seamless zoom, no close-up mode).
+- `WorldWatch`, `WorldViews`, `WorldStrip`: which home world is watched; its Countries, Cities and Natural views from the sim's world tables, painted by `src/render/world*.ts`; history icons on the card's life track (`src/ui/lifeTrack.ts`) and the look-back window.
+- `GalaxyWatch` (`galaxies.ts`): the galaxies the page tracks.
+- `Input` with `actionTable.ts`: keys and pointer. `buildActions` returns a `Record<Action, …>`, so the type check catches a missing action.
+- Wiring modules: saves (`persistWiring`, `resume`), HUD, settings, naming, opening, feed.
+
+## Frame loop
+
+`FrameIntake` takes frames from the worker client. `FrameLoop.step` (`loop.ts`) runs each rAF tick as ordered phases (`phases/`), some only when a new sim frame arrived. Per-tick values pass through `TickContext`; each phase declares its own `XPhaseDeps`, and `FramePorts` is their intersection. The phase order and the values carried across frames are a contract: read `docs/frame-order.md` before you reorder or add a step.
+
+## One owner per shared value
+
+`SelectionControl` owns the follow flag (`GalaxyWatch` stores it; others read a `SelectionView`). `Camera.place` is the one writer of the camera pose. `WorldWatch` is the one sender of `watchWorld` (order: a dev pin, the home of the civilisation watch mode follows, the selected home world, the home of the civilisation the clock hold looks at). `ImpactLook` is the one sender of `watchImpacts`, `TripWatch` of `watchTrips`. `ViewRoom` owns the part of the screen the low card leaves free (`Camera.holdRoom` is its one way into the camera). Route new writes through them; `tests/one-writer.test.ts` checks.
+
+## Focus and pairs
+
+- The selection is the only focus: wheel and pointer never change it, a click selects and follows, an empty click lets go at map and system zoom only. A star is drawn once, where it really is; no copy of the sun in a planet's sky.
+- Double stars: `pairBook.ts` (with `pairEnds.ts`) owns both stars' places and the middle of the planets' paths, on orbits from `src/systems/pairOrbit.ts`; map, system view, close-up, picking and camera read it. `SelectionControl.sun` is the chosen star (none for the pair), `starHeirs.ts` hands the choice on when a star dies, `pairDeaths.ts` notes deaths the page saw. Facts come from `src/systems/pairStars.ts` and `src/render/sunFacts.ts`, the cards from `pairStarCard.ts` and `pairCard.ts`; drawing is `src/render/pair*.ts`. Page only: the sim holds one body a pair.
+- Big Bang: `src/render/bang` draws it, from a fresh draw each start (`?bangroll=<n>` fixes it, `__lifeborn.bangInfo()` tells it). `bangStage.ts` owns its clock, `bangHold.ts` holds the world at 1x to age 9 on the clock's hold hook, `bangBake.ts` bakes tiles in slices before the press can fire; the show is dropped after age 40. See notes N14 to N17 of `docs/frame-order.md` for the low card, pairs and bang.
+
+## Clock hold
+
+`civHold.ts`, through `PaceControl`'s one hold hook: selecting a people's home world or star in its fast ages (minds to the leap) holds the clock at their pace, 10 yr/s at most while that world is at war; in at once, out 1.5 s after the last war. A pick made while held, or a click on the mark, lets go until the selection changes. Watch mode, an ask, the opening, the tour and the finale take precedence. `impactSlow.ts` lowers the pick to 1 yr/s once before an impact and never restores it.
+
+## The civilisation map, page side
+
+`civHeld.ts` is the one list of who holds which star; `civCrowns.ts` picks crowned capitals before banners are placed; `civRings.ts` feeds the share rings. Zoom rules for the civ layer are in `zoomLadder.ts`. The energy rung is derived in `civRung.ts`. Ships fly on the world clock (`civFlight.ts`), trade flow runs on drawn routes (`civFlow.ts`). Craft inside a system: `systemTraffic.ts`; at the slowest clocks each comes from its trip row (`tripBook.ts`), and a hover names the trip.
+
+## Looks owned by the page
+
+- `civShields.ts` is the one owner of a people's shield. Put the shield's URL in the change signature of anything that shows it.
+- Sixteen rare peoples nod to classic sci-fi: `civNods.ts` decides which (page only, from facts that never change), their names and lines are in `src/ui/nodText.ts`, and `giveCivNames` (`src/names/civNames.ts`) is the one override of a people's name.
+- `civFaces.ts` decides the portrait (body from the charge, coats and clothes from seed and origins, so they never change).
+- Story rows keep what their 21 x 21 scene needs (`StoryLook`, `storyFacts.ts`), checked on import.
+- System names and banners: `systemTags.ts` with `src/ui/tagPlacement.ts`, covering no planet and no other tag.
+
+## City view
+
+Past the globe's closest stop the wheel goes into a city of the watched home world (`citySurface.ts`, rules in `citySurfaceRules.ts`; records rebuilt from the world tables in `cityRecord.ts`, `cityWorld.ts`, `cityLook.ts`; drawn by `src/render/closer`). `CloseUp` still decides the deep zoom and the camera does not move.
+
+## Dev hooks
+
+In dev builds `window.__lifeborn` (`src/dev/hooks.ts`, wired in `devWiring.ts`) exposes `setSpeed`, `simTime`, `frame`, `hud`, `galaxies`, `selectGalaxy`, `selectBody`, `cameraState`, `fieldShare`, `setYears` (the nearest stop to a rate in years a second), `paceInfo`, `impacts`, `findImpact`, `selectComet`, `cometScreen`, `closeComet`, `sysTrips`, `worlds` and more (one file per area in `src/dev`). Read HUD numbers through them or the DOM, never from a screenshot: the pixel font is easy to misread.

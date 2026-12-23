@@ -4,6 +4,7 @@ import { cloudClock, skyStep } from '../render/relief/cloudClock'
 import { driftAt, driftClock, type DriftNow } from '../render/relief/deckDrift'
 import { GroundView } from '../render/relief/groundView'
 import { reliefLookOf } from '../render/relief/reliefLook'
+import { LivingLayer } from '../render/living/livingLayer'
 import { Framebuffer } from '../render/framebuffer'
 import { C } from '../render/palette'
 import { Presenter } from '../render/present'
@@ -74,6 +75,9 @@ export class PlanetPortrait {
   readonly note = new MorphNote()
   private readonly ground = new GroundView()
   private readonly globeOptions: GlobeOptions = { rotation: 0, lightDir: { x: 0, y: 0 }, clouds: true, ground: this.ground }
+  readonly living = new LivingLayer()
+  private lastLiving = 0
+  private once = false
   private planet: PlanetSpec | null = null
   private tilt = 0
   private dirty = true
@@ -152,7 +156,9 @@ export class PlanetPortrait {
     const surface = this.slot.current
     if (surface !== null) {
       this.ground.settle(reliefLookOf(surface, this.slot.climateMap ?? undefined), this.radius)
+      this.once = true
       this.frame(0, light)
+      this.once = false
     }
   }
 
@@ -170,7 +176,7 @@ export class PlanetPortrait {
     const look = reliefLookOf(surface, this.slot.climateMap ?? undefined)
     const sky = look.sky !== null && this.world === undefined ? skyStep(cloudClock.turns, this.radius) : 0
     const drift = look.windy ? driftAt(this.drift, driftClock.phase, this.radius).step : 0
-    const moved = drift !== this.lastDrift || sky !== this.lastSky || rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
+    const moved = this.living.stepNow() !== this.lastLiving || drift !== this.lastDrift || sky !== this.lastSky || rotation !== this.lastRotation || light.x !== this.lastLightX || light.y !== this.lastLightY
     if (!this.dirty && !moved) {
       return
     }
@@ -190,6 +196,7 @@ export class PlanetPortrait {
     opts.clouds = this.world === undefined
     opts.towns = this.world === undefined
     opts.map = this.map
+    opts.living = { layer: this.living, facts: this.slot.facts, locked: this.slot.locked, once: this.once }
     drawGlobe(this.fb, this.fb.emissive, this.center, this.center, this.radius, surface, opts, this.slot.climateMap ?? undefined)
     if (this.world !== undefined) {
       this.worldLayer ??= new WorldPortraitLayer()
@@ -202,6 +209,7 @@ export class PlanetPortrait {
     this.lastRotation = rotation
     this.lastDrift = drift
     this.lastSky = sky
+    this.lastLiving = this.living.stepNow()
     this.lastLightX = light.x
     this.lastLightY = light.y
     this.dirty = this.ground.pending

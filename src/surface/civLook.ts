@@ -1,5 +1,4 @@
 import { CIV_HUES } from '../render/civInk'
-import { STAGE } from '../systems/civ/config'
 import { PATTERN } from '../systems/civ/patterns'
 
 /* How a civilisation looks on its world's globe (LB-9 C6, design 1.2 and 2.3). The page reads the civ's home stage, its cover (the lit share, which already carries famine, plague, war and the fall) and its running pattern from the frame tables, and hands the globe this small value; the paint turns it into marks. */
@@ -85,8 +84,4 @@ export function civModeOf(pattern: number, phase: number): number {
     default:
       return CIV_MODE.calm
   }
-}
-
-export function isHomeStage(stage: number): boolean {
-  return stage >= STAGE.settled && stage <= STAGE.ended
 }

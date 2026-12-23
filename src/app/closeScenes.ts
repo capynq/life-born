@@ -1,5 +1,5 @@
 import type { Camera, Point2 } from '../render/camera'
-import { type CloseBody } from '../render/closeup'
+import type { CloseBody } from '../render/closeup'
 import { buildCloseScene, CloseRigs, type CloseScene } from '../render/closeScene'
 import { buildSelfScene } from '../render/closeSelfBuild'
 import { buildCometScene } from '../render/cometScene'
@@ -9,6 +9,7 @@ import { SelfRigs } from '../render/closeSelfRigs'
 import type { CloseInput } from '../render/closeTypes'
 import type { WorldPaintSource } from '../render/worldGlobe'
 import type { BodyView } from '../render/view'
+import { Kind } from '../sim/bodies'
 import { hostCut, hostForming, hostMask, starSystemSeed } from '../systems'
 import { indexOfId } from '../ui/selection'
 import type { SimClient } from '../worker/client'
@@ -113,6 +114,7 @@ export class CloseScenes {
       viewLon,
       clouds: this.d.clouds(),
       pair: aged.pair,
+      dead: frame.kind[at] !== Kind.Star,
       slots: { mask: hostMask(frame, at), cut: hostCut(frame, at), forming: hostForming(frame, at) },
       ...(this.d.world === undefined ? {} : { world: (slot: number) => this.d.world?.(starId, slot) }),
       ...(lookup.hasLife ? { life: (planetIndex: number): number => lookup.lifeRungOf(starId, planetIndex), civ: (planetIndex: number) => lookup.civOf(frame, at, planetIndex) } : {}),

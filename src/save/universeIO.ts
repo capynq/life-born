@@ -6,7 +6,6 @@ import type { SaveRecord } from './format'
 import { readUniverseFile, writeUniverseFile } from './universeFile'
 import { askReplace, type ReplaceOldest } from '../ui/replacePanel'
 
-export const EXPORT_WAIT_MS = 4000
 const REVOKE_MS = 60000
 
 export type OpenResult = { ok: true; seed: number } | { ok: false; message: string }

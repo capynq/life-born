@@ -44,10 +44,6 @@ const KUIPER_COUNT: [number, number] = [24, 48]
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI']
 const LETTER_BASE = 98
 
-export function moonNumeral(index: number): string {
-  return ROMAN[index] ?? String(index + 1)
-}
-
 const cache = new Map<number, SystemSpec>()
 
 export function generateSystem(starSeed: number): SystemSpec {

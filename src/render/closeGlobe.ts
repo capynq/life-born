@@ -20,6 +20,7 @@ import { isCloudWorld } from '../surface/morphPlan'
 import { sameKey, type FrameKey } from './closeGlobeKey'
 import { marksGlobe, projectGlobeCell, WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
 import type { WorldMap } from './worldMap'
+import type { LivingLayer } from './living/livingLayer'
 import { fieldsLayerOf } from './towns/townFields'
 import { TownLights } from './towns/townLights'
 import { townSitesOf } from './towns/townSites'
@@ -91,6 +92,8 @@ export class CloseGlobe {
   overlayVersion = 0
   /* A home world's map as the page holds it, for the sizes and moments its view is not handed over (the system view, a neighbour): the same towns at all of them. */
   home: WorldMap | null = null
+  /* What happens on the world (LB-142), drawn over it each frame; none for a globe that shows the world alone. */
+  living: LivingLayer | null = null
   private readonly useLut: boolean
   private detail: GlobeDetail | null = null
   private detailSource: Surface | null = null
@@ -207,6 +210,9 @@ export class CloseGlobe {
       stationPass(fb, stations, ox, oy, R, time, ORBIT_BACK)
     }
     blit(fb, ix, iy, this.buf)
+    if (!sample && options.ambient === undefined) {
+      this.living?.draw(fb, { surface, climate, look, facts: slot.facts, locked: slot.locked, s: this.sh, buf: this.buf, half, halfY: half, ix, iy, clouds: this.ground.clouds, sky: options.sky, marked: world !== undefined })
+    }
     this.towns.glow.shine(fb, this.buf, ix, iy)
     this.stats.blits++
     world?.traffic?.draw(fb, this.sh, ox, oy, world.view)
@@ -250,6 +256,7 @@ export class CloseGlobe {
     }
     detail.bakeAll()
     this.ground.settle(reliefLookOf(surface, detail.bestClimate), R)
+    this.living?.settle()
   }
 
   /* The ground's dither rides along as it turns and stands still while the size changes, so it never crawls over the relief. */
@@ -475,5 +482,3 @@ const landBy = (climate: Climate | undefined): Uint8Array | undefined => (climat
 function sameCells(a: Surface, ca: Climate | undefined, b: Surface, cb: Climate | undefined): boolean {
   return a.terrain === b.terrain && a.cols === b.cols && a.rows === b.rows && landBy(ca) === landBy(cb) && ca?.river === cb?.river && ca?.ramp === cb?.ramp && ca?.night === cb?.night
 }
-
-export const closeGlobe = new CloseGlobe()

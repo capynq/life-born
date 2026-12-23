@@ -1,7 +1,7 @@
 import type { Light } from '../render/closeFrame'
 import type { CloseBodyRig } from '../render/closeBodyRig'
 import type { CloseRigs } from '../render/closeRigs'
-import { lookOf, planetKey } from '../render/closeSceneDraw'
+import { aroundIn, lookOf, planetKey } from '../render/closeSceneDraw'
 import type { CloseInput } from '../render/closeTypes'
 import { habitabilityOf } from '../systems/habitability'
 import { WORLDS_A_FRAME } from './systemWorlds.constants'
@@ -34,7 +34,7 @@ export class SystemWorlds {
     this.asked++
     const facts = input
     const state = habitabilityOf(planet, facts.mass, facts.pair)
-    const rig = this.rigs.acquire(planetKey(starId, planetIndex), false, () => ({ planet, cls: state.cls, starSeed: facts.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(facts, planetIndex), home: facts.world?.(planetIndex)?.map }), light, time)
+    const rig = this.rigs.acquire(planetKey(starId, planetIndex), false, () => ({ planet, cls: state.cls, starSeed: facts.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(facts, planetIndex), home: facts.world?.(planetIndex)?.map, around: aroundIn(facts, planet) }), light, time)
     return rig !== null && rig.ready ? rig : null
   }
 }

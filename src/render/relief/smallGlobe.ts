@@ -127,6 +127,7 @@ export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefin
     ringPass(ring, R, half, s, sprite, halfY)
   }
   blit(fb, ix, iy, sprite, emissive !== undefined)
+  opts.living?.layer.draw(fb, { surface, climate, look, ...opts.living, s, buf: sprite, half, halfY, ix, iy, clouds: view.clouds, sky: opts.sky, marked: opts.clouds === false })
   if (emissive !== undefined) {
     glow.shine(fb, sprite, ix, iy)
   }

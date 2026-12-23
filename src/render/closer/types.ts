@@ -6,7 +6,6 @@ export const FAMILY_NAMES = ['Riverstone', 'Sandcourt', 'Frostholm', 'Tidewright
 
 /* Ruin causes: the model's RUIN codes none to plague, impact (the design lists it; the model does not raise it), and the three a changed land brings (LB-132 slice A: drowned, iced, dried), which fromWorld maps from the model's codes. Each draws its own look (ruins.ts, ruinsLand.ts). */
 export const CAUSE = { none: 0, faded: 1, war: 2, ended: 3, starved: 4, fall: 5, plague: 6, impact: 7, drowned: 8, iced: 9, dried: 10 } as const
-export const CAUSE_COUNT = 11
 export const CAUSE_NAMES = ['Living', 'Faded', 'War', 'They left', 'Famine', 'The Fall', 'Plague', 'Impact', 'Drowned', 'Iced', 'Dried'] as const
 
 /* A blight running on a living town: its edge stands empty and its fields fail while it lasts. */

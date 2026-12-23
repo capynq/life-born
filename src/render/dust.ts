@@ -231,7 +231,7 @@ export class DarkMatterLayer extends DensityLayer {
     super({ kind: Kind.DarkMatter, ramp: RAMP.magenta, floor: 0.1, span: 0.9, largeTone: 0.4, emissive: false })
   }
 
-  protected beforeFlush(fb: Framebuffer, cam: Camera, halos: ArrayLike<number> | undefined): void {
+  protected override beforeFlush(fb: Framebuffer, cam: Camera, halos: ArrayLike<number> | undefined): void {
     if (halos === undefined || halos.length < HALO_ROW) {
       return
     }

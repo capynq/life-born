@@ -2,19 +2,6 @@ import { bayer, rampIndex } from './dither'
 import type { Framebuffer } from './framebuffer'
 import { PALETTE_RGB } from './palette'
 
-export function fillRect(fb: Framebuffer, x: number, y: number, w: number, h: number, index: number): void {
-  const x0 = Math.max(0, Math.round(x))
-  const y0 = Math.max(0, Math.round(y))
-  const x1 = Math.min(fb.width, Math.round(x) + Math.round(w))
-  const y1 = Math.min(fb.height, Math.round(y) + Math.round(h))
-  if (x1 <= x0) {
-    return
-  }
-  for (let py = y0; py < y1; py++) {
-    fb.pixels.fill(index, py * fb.width + x0, py * fb.width + x1)
-  }
-}
-
 export function line(fb: Framebuffer, x0: number, y0: number, x1: number, y1: number, index: number): void {
   let x = Math.round(x0)
   let y = Math.round(y0)

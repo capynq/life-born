@@ -171,11 +171,6 @@ export function distances(plan: Plan, f: CloserFrame): Float32Array {
   return out
 }
 
-/* The angle from the centre to a pixel offset, in the plan's metric. */
-export function angleOf(dx: number, dy: number): number {
-  return Math.atan2(dy * ASPECT, dx)
-}
-
 export function angleGap(a: number, b: number): number {
   const d = Math.abs(a - b) % (Math.PI * 2)
   return d > Math.PI ? Math.PI * 2 - d : d

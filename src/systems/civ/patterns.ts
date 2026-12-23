@@ -104,12 +104,3 @@ export function effectOf(pattern: number, phase: number): PatternEffect | null {
   const spec = PATTERNS[pattern]
   return phase === 0 ? spec.effect : (spec.afterEffect ?? null)
 }
-
-/* The card line of a running pattern, with the civ's name. */
-export function patternLine(pattern: number, phase: number, name: string): string {
-  if (pattern < 0) {
-    return ''
-  }
-  const lines = PATTERNS[pattern].lines
-  return lines[Math.min(phase, lines.length - 1)].replace('{CIV}', name)
-}

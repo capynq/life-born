@@ -1,10 +1,10 @@
-import { type CloseDrawOptions } from './closeGlobe'
+import type { CloseDrawOptions } from './closeGlobe'
 import type { WorldPaintSource } from './worldGlobe'
-import { type CloseFrame } from './closeup'
-import { type SystemSpec } from '../systems'
-import { type PairDisplay } from '../systems/pairDisplay'
+import type { CloseFrame } from './closeup'
+import type { SystemSpec } from '../systems'
+import type { PairDisplay } from '../systems/pairDisplay'
 import type { PairNow } from './pairNow'
-import { type CivLook } from '../surface/civLook'
+import type { CivLook } from '../surface/civLook'
 import { CloseBodyRig } from './closeBodyRig'
 import type { Light } from './closeFrame'
 import type { SelfScene } from './closeSelfTypes'
@@ -83,6 +83,8 @@ export interface CloseInput {
   viewLon?: number
   clouds?: boolean
   pair?: PairDisplay | null
+  /* The star no longer burns. */
+  dead?: boolean
   /* The pair as the map draws it now. */
   now?: PairNow | undefined
   shiftX?: number

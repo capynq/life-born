@@ -22,3 +22,6 @@ Owner, playing: "I'd like we prioritize more detailed and simulated behavior ins
 - The game is no slower inside a system, and the outer world still gives the same story in outline.
 
 ## Notes
+- 2026-12-23 Audit: a frame inside a system takes about 5 ms of 16.7; what limits detail is that much of the view stands still. Order: (1) living worlds: storms, lightning, plumes, polar lights, meteors; (2) smooth change between a home world's ticks: lights, building, war fronts; (3) galaxy edges and reading at about 4 Hz while inside a system. Page only.
+- 2026-12-23 The owner keeps planets and moons true to the date at slow clocks: no gliding orbits. Finer ticks for a watched world and coarser far gravity are left out: the story would depend on the camera.
+- 2026-12-24: part 1 landed, living worlds (`src/render/living/`): sea storms over open water, turning ovals and young storms on giants, lightning (3 starts a second at most on a whole globe), volcano plumes, polar lights, meteors; all from the world's seed, facts and the cloud clock. At most about 0.6 ms more a frame on the largest gas giant. Two reviews. Owed: smooth change between a home world's ticks (part 2).

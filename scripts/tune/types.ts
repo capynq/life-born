@@ -1,12 +1,12 @@
 import { LIMITS } from '../../src/config'
-import { type CapState } from '../../src/features/blackHoleJets'
-import { type EnvelopeLedger } from '../../src/features/stellarEvolution'
-import { type StarLedger } from '../../src/features/starLedger'
+import type { CapState } from '../../src/features/blackHoleJets'
+import type { EnvelopeLedger } from '../../src/features/stellarEvolution'
+import type { StarLedger } from '../../src/features/starLedger'
 import { Kind } from '../../src/sim/bodies'
-import { type SurvivalRecord } from '../survivalProbe'
-import { type SystemsSample, type LedgerRecord, type GroupSample } from './worldGroups'
-import { type HaloSample } from './pairs'
-import { type Dynamics } from './records'
+import type { SurvivalRecord } from '../survivalProbe'
+import type { SystemsSample, LedgerRecord, GroupSample } from './worldGroups'
+import type { HaloSample } from './pairs'
+import type { Dynamics } from './records'
 
 export const SNAP_SECONDS = 30
 export const CHECK_SECONDS = 60

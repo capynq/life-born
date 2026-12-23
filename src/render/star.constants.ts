@@ -89,9 +89,6 @@ export const GIANT_HALO = { base: 6, perPx: 3.2, strength: 0.85 } as const
 /* Halos up to this radius are read from a table. */
 export const HALO_TABLE_PX = 48
 
-/* On the map a pair's suns stand at least this far apart, disc to disc: a close pair touches. */
-export const PAIR_CLOSE_GAP_PX = -0.4
-export const PAIR_WIDE_GAP_PX = 2
 /* A pair is one star until its greater sun is this large. */
 export const PAIR_FROM_PX = 3
 export const COMPANION_LEAST_PX = 1.5

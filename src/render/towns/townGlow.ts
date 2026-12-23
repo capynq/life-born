@@ -38,7 +38,11 @@ export class TownGlow {
       if (buf.index[k] !== ink || fx < 0 || fy < 0 || fx >= fb.width || fy >= fb.height) {
         continue
       }
-      const o = (fy * fb.width + fx) * 3
+      const at = fy * fb.width + fx
+      if (fb.pixels[at] !== ink) {
+        continue
+      }
+      const o = at * 3
       const glow = LIGHT_GLOW[this.level[i]] / 255
       emissive[o] += PALETTE_RGB[ink * 3] * glow
       emissive[o + 1] += PALETTE_RGB[ink * 3 + 1] * glow

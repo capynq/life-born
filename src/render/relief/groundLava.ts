@@ -7,6 +7,11 @@ const GLOW = { bright: 255, melt: 200, lake: 230, raft: 60, near: 60, flank: 90 
 const LAKE_RISE = 0.035
 const WARP = 0.21
 
+/* Where its volcanoes stand and how wide they are. */
+export function volcanoesOf(seed: number): { lat: number; lon: number; r: number }[] {
+  return Array.from({ length: 5 + (seed % 5) }, (_, k) => ({ lat: Math.asin(1.7 * unit(seed ^ 0x51, k) - 0.85), lon: unit(seed ^ 0x52, k) * TAU - Math.PI, r: 0.12 + 0.12 * unit(seed ^ 0x53, k) }))
+}
+
 /* A lava world: a dark cooled crust broken by a net of glowing cracks, lakes of melt with rafts of crust on them where the surface has its seas of lava, and volcanoes with runs of melt. */
 export function lavaGround(surface: Surface): GroundMaker {
   const { seed, seaLevel } = surface
@@ -57,9 +62,8 @@ export function lavaGround(surface: Surface): GroundMaker {
       }
     },
     *stamp(g: GroundGrid): Generator<void> {
-      const count = 5 + (seed % 5)
-      for (let k = 0; k < count; k++) {
-        yield* stampVolcano(g, Math.asin(1.7 * unit(seed ^ 0x51, k) - 0.85), unit(seed ^ 0x52, k) * TAU - Math.PI, 0.12 + 0.12 * unit(seed ^ 0x53, k))
+      for (const { lat, lon, r } of volcanoesOf(seed)) {
+        yield* stampVolcano(g, lat, lon, r)
       }
     },
   }

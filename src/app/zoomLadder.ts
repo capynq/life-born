@@ -69,5 +69,3 @@ export const RULES = {
   farView: { shown: (b) => b.far > FAR_VIEW_ABOVE, alpha: full },
   systemCraft: { shown: (b) => b.system >= SYSTEM_CRAFT_FROM, alpha: (b) => Math.min(1, (b.system - SYSTEM_CRAFT_FROM) / (SYSTEM_CRAFT_FULL - SYSTEM_CRAFT_FROM)) },
 } satisfies Record<string, LayerRule>
-
-export type RuleName = keyof typeof RULES

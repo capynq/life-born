@@ -1,5 +1,5 @@
 import type { PairDisplay } from '../systems/pairDisplay'
-import { clearShapeInto, drawnShapeOf, emptyPlaces, farthestOf, meanOnPath, pairAnomaly, pairMotionRate, pairPlacesInto, type PairPlaces, type PairShape } from '../systems/pairOrbit'
+import { clearShapeInto, drawnShapeOf, farthestOf, meanOnPath, pairAnomaly, pairMotionRate, pairPlacesInto, type PairPlaces, type PairShape } from '../systems/pairOrbit'
 import { lodGrow } from './closeup'
 import { CALM_FROM, CALM_TO, CATCH_EASE_S, CATCH_RATE, ENVELOPE_SHARE, LAG_NIL, PAIR_GAP_CLOSE_PX, PAIR_GAP_FLOW_PX, PAIR_GAP_PX, PAIR_STEP_MOST_S, RATE_EASE_S, SHAPE_EASE_S, SHAPE_NIL, STILL_RUN } from './pairMotion.constants'
 
@@ -107,7 +107,6 @@ export interface PairReach {
   b: number
 }
 
-const aimed = emptyPlaces()
 const fitted: PairShape = { a: 0, e: 0, omega: 0, shareA: 0.5 }
 
 /* The path a pair is drawn on at a zoom (`ppw`, art pixels a world unit), in world units: rounder where the discs would meet at its nearest; a pair in one envelope is as near as its gas is, whatever its path. Past Z0 the room between the discs grows with them, so nothing shifts. */
@@ -129,12 +128,6 @@ export function pairMeanAt(m: Pick<PairMotion, 'mean' | 'shape'>, drawn: Pick<Pa
 export function pairDrawnInto(out: PairPlaces, m: PairMotion, pair: PairDisplay, ppw: number, discs: PairReach): PairPlaces {
   const drawn = pairShapeAt(m, ppw, discs)
   return pairPlacesInto(out, drawn, pairMeanAt(m, drawn), pair.regime !== 'close')
-}
-
-/* The way from A to B at a moment of the planets' clock. */
-export function pairBearing(pair: PairDisplay, t: number): number {
-  const { ux, uy } = pairPlacesInto(aimed, drawnShapeOf(pair), pairAnomaly(pair, t))
-  return Math.atan2(uy, ux)
 }
 
 /* How far from the common centre, on screen, the farther of the two discs can reach, whatever the time. */

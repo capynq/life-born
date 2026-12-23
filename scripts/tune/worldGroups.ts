@@ -1,6 +1,6 @@
 import type { Region } from '../../src/engine/region'
 import { planetLedger, planetRetention, type PlanetCounts } from '../../src/features/planetSystems'
-import { type StarLedger } from '../../src/features/starLedger'
+import type { StarLedger } from '../../src/features/starLedger'
 import { Kind } from '../../src/sim/bodies'
 import { friendsOfFriends } from '../../src/sim/fof'
 import { MERGE_MIN_MEMBERS } from '../../src/galaxies/tracker'

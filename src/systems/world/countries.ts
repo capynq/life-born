@@ -8,10 +8,6 @@ import type { City, Country, WorldState } from './types'
 const strengthOf = new Float64Array(WORLD.countryIds)
 const fresh = new Int16Array(2 * WORLD.regions)
 
-export function isAlive(c: Country): boolean {
-  return c.ended < 0
-}
-
 /* A country that ends never lives again, so every country before the first living one stays ended: the count starts there (a speed-up only, kept in the world's cache). */
 export function aliveCount(s: WorldState): number {
   const cache = s.cache

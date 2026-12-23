@@ -12,8 +12,6 @@ import { drawFlatWorld, drawWorld } from '../src/render/smallWorld'
 import { NIGHT_INKS } from '../src/render/smallWorld.constants'
 import { drawOrbit } from '../src/render/systemOrbits'
 import { lookFor } from '../src/render/planets'
-import { CRAFT_CLEAR_PX } from '../src/render/sceneTraffic.constants'
-import { arc, addWorld, clearWorlds, craftAt } from '../src/render/trafficPath'
 import { ringSpecFor } from '../src/surface/rings'
 import { generateSystem, planetStateFor, starSystemSeed, starLight } from '../src/systems'
 
@@ -172,31 +170,5 @@ describe('the smallest worlds', () => {
         expect(fb.get(Math.round(at.x) + dx, Math.round(at.y) + dy)).toBe(C.void)
       }
     }
-  })
-})
-
-describe('a craft', () => {
-  test('is five px across and three long with a tail behind it, on every heading, and never paints a world or the pixels round it', () => {
-    for (let k = 0; k < 24; k++) {
-      const a = (k * Math.PI) / 12
-      const fb = blank()
-      clearWorlds()
-      arc(100, 80, 100 + 60 * Math.cos(a), 80 + 60 * Math.sin(a), 0, 0, 0, true)
-      craftAt(fb, 0.5, false, 0, 0)
-      const hull = fb.pixels.reduce((n, p) => n + (p === C.starPale || p === C.white ? 1 : 0), 0)
-      const lit = fb.pixels.reduce((n, p) => n + (p === C.void ? 0 : 1), 0)
-      expect(hull).toBeGreaterThanOrEqual(5)
-      expect(lit).toBeGreaterThanOrEqual(12)
-      expect(lit).toBeLessThanOrEqual(20)
-      const hidden = blank()
-      addWorld(100 + 30 * Math.cos(a), 80 + 30 * Math.sin(a), 6)
-      craftAt(hidden, 0.5, false, 0, 0)
-      for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-          expect(hidden.get(x, y) !== C.void && Math.hypot(x + 0.5 - Math.round(100 + 30 * Math.cos(a)), y + 0.5 - Math.round(80 + 30 * Math.sin(a))) < 6 + CRAFT_CLEAR_PX).toBe(false)
-        }
-      }
-    }
-    clearWorlds()
   })
 })

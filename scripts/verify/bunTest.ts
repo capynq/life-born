@@ -1,0 +1,122 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { elapsed, lastLines, run } from '../lib/run'
+import { OPTIONAL_TESTS } from './optional'
+
+/* One bun test process over named files, read back from its text output and its junit report. It is trusted only when both say every file ran a test. */
+
+export interface Failure {
+  file: string
+  name: string
+  /* A named test that failed, not a file that did not load, a hook or a process that stopped. */
+  isTest: boolean
+  timedOut: boolean
+}
+
+export interface TestRun {
+  pass: number
+  fail: number
+  skip: number
+  failures: Failure[]
+  seconds: number
+  ok: boolean
+}
+
+export interface Output {
+  pass: number
+  fail: number
+  skip: number
+  failures: Failure[]
+  /* The closing line of the runner, null when it never got there. */
+  ran: { tests: number; files: number } | null
+}
+
+const FILE_LINE = /^(\S+\.test\.ts):$/
+const FAIL_LINE = /^\(fail\) (.+?)(?: \[[\d.]+m?s\])?$/
+const COUNT_LINE = /^ *(\d+) (pass|fail|skip)$/
+const RAN_LINE = /^Ran (\d+) tests? across (\d+) files?\./
+const UNHANDLED = /^# Unhandled error/
+const TIMED_OUT = /this test timed out/
+const SUITE = /<testsuite name="([^"]*)" file="([^"]*)"([^>]*)>/g
+
+export function readOutput(output: string): Output {
+  const found = new Map<string, Failure>()
+  const counts = { pass: 0, fail: 0, skip: 0 }
+  let ran: Output['ran'] = null
+  let file = ''
+  let last = ''
+  const add = (name: string, isTest: boolean): void => {
+    last = `${file} ${name}`
+    if (!found.has(last)) found.set(last, { file, name, isTest, timedOut: false })
+  }
+  const lines = output.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const header = FILE_LINE.exec(line)
+    const failed = FAIL_LINE.exec(line)
+    const count = COUNT_LINE.exec(line)
+    const closing = RAN_LINE.exec(line)
+    if (header) file = header[1]
+    else if (failed) add(failed[1], !failed[1].endsWith('(unnamed)'))
+    else if (count) counts[count[2] as keyof typeof counts] = Number(count[1])
+    else if (closing) ran = { tests: Number(closing[1]), files: Number(closing[2]) }
+    else if (UNHANDLED.test(line)) add(lines.slice(i + 1, i + 8).find((l) => l.startsWith('error:')) ?? 'unhandled error', false)
+    else if (TIMED_OUT.test(line)) {
+      const timed = found.get(last)
+      if (timed) timed.timedOut = true
+    }
+  }
+  return { ...counts, failures: [...found.values()], ran }
+}
+
+export interface FileTests {
+  tests: number
+  /* Skipped and todo ones among them. */
+  skipped: number
+}
+
+/* Tests per file from a junit report: the outermost suite of a file carries its name. */
+export function testsPerFile(report: string): Map<string, FileTests> {
+  const count = (attributes: string, key: string): number => Number(new RegExp(`\\b${key}="(\\d+)"`).exec(attributes)?.[1] ?? 0)
+  return new Map([...report.matchAll(SUITE)].filter(([, name, file]) => name === file).map(([, , file, rest]) => [file, { tests: count(rest, 'tests'), skipped: count(rest, 'skipped') }]))
+}
+
+const whole = (file: string, name: string): Failure => ({ file, name, isTest: false, timedOut: false })
+
+/* What keeps a run from counting: it stopped early, or a file it was given ran no test and is not excused. */
+export function shortfalls(files: string[], code: number, read: Output, perFile: Map<string, FileTests>, output: string, optional: Readonly<Record<string, string>> = OPTIONAL_TESTS): Failure[] {
+  const all = files.join(' ')
+  const tail = (): string => lastLines(output, 15).join('\n')
+  if (!read.ran) return [whole(all, `did not finish: exit ${code} and no closing line\n${tail()}`)]
+  const out: Failure[] = []
+  if (read.ran.files !== files.length) out.push(whole(all, `ran ${read.ran.files} of the ${files.length} files it was given`))
+  for (const file of files) {
+    if (read.failures.some((f) => f.file === file)) continue
+    const held = perFile.get(file)
+    if (!held?.tests) out.push(whole(file, 'no test in this file'))
+    else if (held.skipped >= held.tests && !(file in optional)) out.push(whole(file, `no test ran in this file (${held.skipped} skipped)`))
+  }
+  if (code !== 0 && out.length === 0 && read.failures.length === 0) out.push(whole(all, `exit ${code}\n${tail()}`))
+  return out
+}
+
+export async function bunTest(root: string, files: string[], env: Record<string, string> = {}, timeout?: number): Promise<TestRun> {
+  const dir = mkdtempSync(join(tmpdir(), 'verify-'))
+  const report = join(dir, 'junit.xml')
+  try {
+    const ran = await run([process.execPath, 'test', ...files.map((f) => `./${f}`), '--reporter=junit', `--reporter-outfile=${report}`], { cwd: root, env, timeout })
+    const read = readOutput(ran.output)
+    let perFile = new Map<string, FileTests>()
+    try {
+      perFile = testsPerFile(readFileSync(report, 'utf8'))
+    } catch {}
+    const short = ran.timedOut
+      ? [whole(files.join(' '), `did not finish within ${elapsed(timeout ?? 0)} and was killed\n${lastLines(ran.output, 15).join('\n')}`)]
+      : shortfalls(files, ran.code, read, perFile, ran.output, env.LONG_GOLDEN ? {} : OPTIONAL_TESTS)
+    const failures = [...read.failures, ...short]
+    return { pass: read.pass, fail: read.fail, skip: read.skip, failures, seconds: ran.seconds, ok: ran.code === 0 && failures.length === 0 }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}

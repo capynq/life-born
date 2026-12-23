@@ -4,7 +4,7 @@ import { pairKeepsPlanet } from '../systems/pairDisplay'
 import { DEEP_MAX_PX, closeScreenInto, type CloseFrame, type ClosePoint } from './closeup'
 import { lightTowardStarInto, planetOffsetInto } from './closeFrame'
 import { pushMoons } from './closeMoons'
-import { lookOf, planetKey, scratchLight } from './closeSceneDraw'
+import { aroundIn, lookOf, planetKey, scratchLight } from './closeSceneDraw'
 import type { CloseRigs } from './closeRigs'
 import type { CloseActor, CloseInput, CloseRing } from './closeTypes'
 import { DETAIL_CAP, LAYER_NEIGHBOUR, LOD_TABLES, detailRanks, tierOf, type DetailCandidate } from './lod'
@@ -50,7 +50,7 @@ export function pushNeighbours(actors: CloseActor[], rings: CloseRing[], rigs: C
     const state = habitabilityOf(p, input.mass, input.pair)
     planetOffsetInto(offset, spec, n.index, time)
     const light = lightTowardStarInto(scratchLight, offset.dx, offset.dy)
-    const rig = rigs.acquire(planetKey(input.starId, n.index), false, () => ({ planet: p, cls: state.cls, starSeed: input.starSeed, seedIndex: n.index, tempK: state.tempK, look: lookOf(input, n.index), home: input.world?.(p.index)?.map }), light, time)
+    const rig = rigs.acquire(planetKey(input.starId, n.index), false, () => ({ planet: p, cls: state.cls, starSeed: input.starSeed, seedIndex: n.index, tempK: state.tempK, look: lookOf(input, n.index), home: input.world?.(p.index)?.map, around: aroundIn(input, p) }), light, time)
     actors.push({ layer: LAYER_NEIGHBOUR, sx: n.x, sy: n.y, r: n.r, planetIndex: n.index, moonIndex: null, rig, fallback: lookFor(state.cls), light: { x: light.x, y: light.y }, time })
     pushMoons(actors, rings, rigs, input, frame, n.index, n.x, n.y, n.r, 1, { back: LAYER_NEIGHBOUR, front: LAYER_NEIGHBOUR, focus: null })
     drawn |= 1 << n.index

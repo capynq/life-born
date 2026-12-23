@@ -13,7 +13,6 @@ export const FULL_CORE_PX = 30
 export const SWARM_FLUX_CUT = 0.9
 export const DERELICT_FLUX_CUT = 0.5
 /* Its own glow close up. */
-export const CLOSE_GLOW = 0.5
 export const CLOSE_GLOW_CUT = 0.6
 /* From this share on a star's plates are seen on the map and stand for it. */
 export const PLATED_FROM = 0.05

@@ -2,7 +2,7 @@
 id: LB-140
 title: Galaxies up close: a body of light instead of a line
 kind: task
-status: doing
+status: review
 priority: P1
 size: M
 area: []
@@ -26,3 +26,4 @@ Owner, with a screenshot of a galaxy zoomed in: "can we improve this kind of nat
 ## Notes
 
 - 2026-12-23 The owner chose the dim body (over rich, bright clouds or star points only) and "no line, the galaxy lights up" (over a dotted edge or a better line). Plan approved; it starts once today's small fixes are committed.
+- 2026-12-24 Built. A settled galaxy's light comes from its painted form; where its real stars lie elsewhere (young, or two that meet) it follows the stars and moves over in time. Arms are haze only up close, because no real stars stand on them. The faint points are single pixels no brighter than navy and keep two pixels clear of anything real. The outline and the reader rest inside a system.
