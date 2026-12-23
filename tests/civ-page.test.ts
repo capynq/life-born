@@ -3,7 +3,7 @@ import { CivBook } from '../src/app/civBook'
 import { galaxyShares } from '../src/app/civShare'
 import { civNoteOf, civPlaceOf, civTabView, galaxyCivLine, SAVE_TO_WATCH, type CivCardDeps } from '../src/app/civCard'
 import { CivChronicle } from '../src/app/civChronicle'
-import { CivFirsts } from '../src/app/civFirsts'
+import { CivFirsts, timeOfYear } from '../src/app/civFirsts'
 import { ASK_HINT_KEY, CivWatch } from '../src/app/civWatch'
 import { PaceControl } from '../src/app/paceControl'
 import type { Command } from '../src/engine/commands'
@@ -271,6 +271,46 @@ describe('civ firsts', () => {
     const firsts = new CivFirsts({ seed: SEED, book, log: { hasPinned: (pin) => pins.includes(pin), push: (draft) => { if (draft.pin !== undefined) pins.push(draft.pin) } }, toasts: { push: (m) => { toasts.push([...m]) } }, galaxies: () => galaxies, whereOf: () => null })
     return { firsts, book, pins, toasts, galaxies }
   }
+
+  test('a first read waits for the map hues, and its rows keep them', () => {
+    const book = new CivBook()
+    const looks: unknown[] = []
+    const pins: PinKey[] = []
+    let hue = -1
+    const firsts = new CivFirsts({ seed: SEED, book, log: { hasPinned: (pin) => pins.includes(pin), push: (draft) => { if (draft.pin !== undefined) pins.push(draft.pin); looks.push(draft.look) } }, toasts: { push: () => {} }, galaxies: () => [], hueOf: () => hue, whereOf: () => null })
+    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, stage: STAGE.starfaring, stageYear: 100, tpMask: 1 << TP.contact })] })
+    book.read(frame)
+    expect(book.civs.size).toBeGreaterThan(0)
+    firsts.observe(frame, 0)
+    expect(looks).toEqual([])
+    hue = 3
+    firsts.observe(frame, 16)
+    expect(looks.length).toBe(2)
+    for (const look of looks) {
+      expect(look).toMatchObject({ hue: 3 })
+    }
+  })
+
+  test('a first that comes while the hues are awaited is told after them, with its toast; what the save already held stays quiet', () => {
+    const book = new CivBook()
+    const rows: { pin: PinKey | undefined; hue: number | undefined; time: number }[] = []
+    const toasts: string[] = []
+    let hue = -1
+    const firsts = new CivFirsts({ seed: SEED, book, log: { hasPinned: (pin) => rows.some((row) => row.pin === pin), push: (draft) => { rows.push({ pin: draft.pin, hue: draft.look?.hue, time: draft.time }) } }, toasts: { push: (m) => { toasts.push(...m.map((message) => message.key)) } }, galaxies: () => [], hueOf: () => hue, whereOf: () => null })
+    const frame = frameOf({ rows: [civRow({ id: 1, host: 10, stage: STAGE.starfaring, stageYear: 100 })] })
+    book.read(frame)
+    firsts.observe(frame, 0)
+    firsts.noteEvent({ type: 'civStage', civ: 2, year: 5, stage: STAGE.starfaring } as SimEvent, frame)
+    firsts.noteEvent({ type: 'civContact', civ: 1, year: 6, other: 2 } as SimEvent, frame)
+    expect(rows).toEqual([])
+    const contactAt = timeOfYear(frame, 6)
+    hue = 3
+    firsts.observe({ ...frame, time: frame.time + 50 }, 16)
+    expect(rows.map((row) => row.pin)).toEqual(['firstStarfarers', 'firstContact'])
+    expect(rows.every((row) => row.hue === 3)).toBe(true)
+    expect(rows[1].time).toBe(contactAt)
+    expect(toasts).toEqual(['firstContact'])
+  })
 
   test('each first is told once, with one toast', () => {
     const r = firstsRig()

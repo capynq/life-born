@@ -3,6 +3,7 @@ import { CLOSE_TIP } from './actions'
 import { NOTHING_TO_FLY_TO } from './storyList'
 import {
   DEFAULT_FEED_FILTER,
+  FEED_CAPACITY,
   FEED_FILTERS,
   FeedLog,
   TIER_MARK,
@@ -55,7 +56,7 @@ interface RowView {
 }
 
 export class EventFeed {
-  readonly log = new FeedLog()
+  readonly log = new FeedLog(FEED_CAPACITY, { lookOf: (subject) => this.world.lookOf?.(subject) })
   private readonly root: HTMLElement
   private readonly list: HTMLOListElement
   private readonly empty: HTMLElement

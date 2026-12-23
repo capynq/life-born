@@ -9,6 +9,7 @@ import { findHostStar, type FeedWorld } from '../ui/feedPolicy'
 import type { HabitabilityCache } from '../render/planetOverlay'
 import { indexOfId } from '../ui/selection'
 import type { SimClient } from '../worker/client'
+import { lookOfSubject } from './storyFacts'
 import type { WorldLookup } from './worldLookup'
 
 export interface FeedWorldDeps {
@@ -18,7 +19,7 @@ export interface FeedWorldDeps {
   habitability: Pick<HabitabilityCache, 'get'>
   galaxies: Pick<GalaxyTracker, 'find' | 'byName' | 'haloName' | 'galaxyNameOfBody' | 'born'>
   names: Pick<NameBook, 'baseOfBody'>
-  lookup: Pick<WorldLookup, 'systemAround' | 'slotOfStar'>
+  lookup: Pick<WorldLookup, 'systemAround' | 'slotOfStar'> & Partial<Pick<WorldLookup, 'slotAt' | 'worldStateOf'>>
 }
 
 /* The world as the feed and the calendar see it: where a body is, which star hosts a system, what a galaxy or planet is called. */
@@ -61,6 +62,7 @@ export function createFeedWorld(d: FeedWorldDeps): FeedWorld {
       }
       return world.planetName(hostId, slot)
     },
+    lookOf: (subject) => (client.latest ? lookOfSubject(client.latest, subject, seed, lookup) : undefined),
   }
   return world
 }

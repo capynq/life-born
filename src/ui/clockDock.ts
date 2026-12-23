@@ -1,4 +1,5 @@
 import { BANDS, bandOfIndex, SPEED_LADDER, snapToRung, stopOfYears, type Band } from '../speedLadder'
+import { bandSpans, ClockStrip, columnOf } from './clockStrip'
 import { element, setText } from './dom'
 import { ENDED_LINE } from './hud'
 import { iconSvg, type IconName } from './icons'
@@ -7,7 +8,7 @@ import { attachElementTip, refreshElementTip, showElementTip, type TipLayer } fr
 
 /* The dock's clock (LB-128): the readout, the track and one mark, each at one fixed width in every state, so nothing in the dock moves when the machine lags, the clock is held, or a civilisation is watched.
    - The readout always says the rate the clock runs at: the pick, or the rate it is held at (gold).
-   - The track is the ladder: a tick per stop, a tall tick at the default, a tint and a name per band with dividers between them; the thumb is the pick. A gold bar marks a held rate; a hollow gold square marks what the machine actually runs while it lags.
+   - The track is the ladder as a strip of four pictures (clockStrip.ts), one a band, the clock's own band lit and framed, over a dot per stop, white at the default. The knob is the pick. A gold bar marks a held rate; a hollow gold square marks what the machine actually runs while it lags. The slider lies over the whole strip and is the knob's handle; along the lower half each band is a button that jumps there.
    - The mark is one button in a slot kept for it: an open ask (hourglass), the hold for the civilisation looked at (a click lets go), their pace while watching (the eye), or lag (its words in the tooltip, on hover and focus). Empty, it keeps its space. */
 
 export const ASK_RATE = SPEED_LADDER[stopOfYears(1)]
@@ -88,13 +89,7 @@ export function bandTip(band: Band): string {
   return `${band.name}: ${rateShort(SPEED_LADDER[band.first])} to ${rateShort(SPEED_LADDER[band.last])} a second, ${band.moves}. Click to go there, or { and } to jump a band`
 }
 
-function stopLeft(fraction: number): string {
-  return `round(calc(var(--s4) + ${fraction} * (100% - var(--s8))), var(--dp))`
-}
-
-function bandEdge(index: number): number {
-  return Math.min(1, Math.max(0, index / LAST))
-}
+const units = (n: number): string => `calc(var(--unit) * ${n})`
 
 export interface ClockActions {
   setRate(rate: number): void
@@ -106,11 +101,9 @@ export class ClockDock {
   readonly label: HTMLSpanElement
   readonly track: HTMLDivElement
   readonly mark: HTMLButtonElement
+  readonly strip: ClockStrip
   private readonly slider: HTMLInputElement
-  private readonly lagMarker: HTMLSpanElement
-  private readonly heldMarker: HTMLSpanElement
   private readonly names: HTMLButtonElement[] = []
-  private readonly tints: HTMLSpanElement[] = []
   private markKind: MarkKind = 'none'
   private sig = ''
   private askShown = false
@@ -129,51 +122,36 @@ export class ClockDock {
       const rate = rateAtIndex(Number(this.slider.value))
       this.act.setRate(rate)
     })
-    const tints = element('div', 'speed-bands')
     const names = element('div', 'speed-names')
-    for (const band of BANDS) {
-      const tint = element('span', 'speed-band')
-      tint.dataset.band = band.id
-      tint.style.setProperty('--from', stopLeft(bandEdge(band.first - 0.5)))
-      tint.style.setProperty('--to', stopLeft(bandEdge(band.last + 0.5)))
-      tints.append(tint)
-      this.tints.push(tint)
+    BANDS.forEach((band, index) => {
       const name = element('button', 'speed-name', band.name)
       name.type = 'button'
       name.dataset.band = band.id
-      name.style.setProperty('--from', stopLeft(bandEdge(band.first - 0.5)))
-      name.style.setProperty('--to', stopLeft(bandEdge(band.last + 0.5)))
       name.dataset.tip = bandTip(band)
       name.setAttribute('aria-label', `${band.name}: go to ${rateShort(SPEED_LADDER[band.anchor])} a second`)
       name.addEventListener('click', () => this.act.setRate(SPEED_LADDER[band.anchor]))
+      for (const type of ['pointerenter', 'focus'] as const) {
+        name.addEventListener(type, () => this.strip.show({ over: index }))
+      }
+      for (const type of ['pointerleave', 'blur'] as const) {
+        name.addEventListener(type, () => this.strip.show({ over: -1 }))
+      }
       attachElementTip(this.tips, name)
       names.append(name)
       this.names.push(name)
-    }
-    const ticks = element('div', 'speed-ticks')
-    for (let index = 0; index <= LAST; index++) {
-      const tick = element('span', 'speed-tick')
-      tick.style.left = stopLeft(index / LAST)
-      tick.classList.toggle('is-default', index === SPEED_LADDER.indexOf(1))
-      ticks.append(tick)
-    }
-    for (const band of BANDS.slice(1)) {
-      const divider = element('span', 'speed-tick is-divider')
-      divider.style.left = stopLeft((band.first - 0.5) / LAST)
-      ticks.append(divider)
-    }
-    this.heldMarker = element('span', 'speed-held')
-    this.heldMarker.hidden = true
-    this.lagMarker = element('span', 'speed-lag')
-    this.lagMarker.hidden = true
-    this.track.append(tints, ticks, this.slider, this.heldMarker, this.lagMarker, names)
+    })
+    this.strip = new ClockStrip(this.track, () => this.lay())
+    this.track.append(this.slider, names)
+    this.lay()
     attachElementTip(this.tips, this.track, false)
     this.track.addEventListener('focusin', (event) => {
       if (event.target === this.slider && this.slider.matches(':focus-visible')) {
         showElementTip(this.tips, this.track)
       }
     })
-    this.track.addEventListener('focusout', () => this.tips.hide(this.track))
+    this.track.addEventListener('focusout', () => {
+      this.tips.hide(this.track)
+    })
     this.mark = element('button', 'btn speed-mark')
     this.mark.type = 'button'
     this.mark.dataset.mark = 'none'
@@ -195,10 +173,28 @@ export class ClockDock {
       return
     }
     setText(this.label, rateLabel(rate > 0 ? rate : pick))
-    const index = String(rungIndex(pick))
-    if (this.slider.value !== index) {
-      this.slider.value = index
+    this.slide(rungIndex(pick))
+  }
+
+  /* The slider and the band buttons lie on the strip's own art pixels, whatever width it has. */
+  private lay(): void {
+    const w = this.strip.columns
+    this.slider.style.setProperty('width', units(w))
+    bandSpans(w).forEach(({ from, to }, index) => {
+      this.names[index].style.setProperty('left', units(from))
+      this.names[index].style.setProperty('width', units(to - from))
+    })
+    this.slide(this.strip.look.pick)
+  }
+
+  /* The slider and the drawn knob move together; the band buttons leave the knob's columns to the slider, so the knob can be taken hold of over its whole height. */
+  private slide(index: number): void {
+    const value = String(index)
+    if (this.slider.value !== value) {
+      this.slider.value = value
     }
+    this.track.style.setProperty('--knob', String(columnOf(index / LAST, this.strip.columns)))
+    this.strip.show({ pick: index })
   }
 
   update(s: ClockState): void {
@@ -218,26 +214,15 @@ export class ClockDock {
     this.label.classList.toggle('is-held', ask || hold !== null)
     this.label.classList.toggle('is-paused', s.paused)
     this.label.classList.toggle('is-theirs', live && s.theirPace?.on === true)
-    const index = String(rungIndex(s.pick))
-    if (this.slider.value !== index) {
-      this.slider.value = index
-    }
+    this.slide(rungIndex(s.pick))
     this.slider.disabled = s.ended
     this.slider.setAttribute('aria-valuetext', sliderValueText(s.pick))
     this.track.classList.toggle('is-ended', s.ended)
-    this.track.classList.toggle('is-held', ask || hold !== null)
-    const current = bandOfRate(shown).id
-    for (const node of [...this.names, ...this.tints]) {
-      node.classList.toggle('is-current', node.dataset.band === current)
-    }
-    this.heldMarker.hidden = !(ask || hold !== null)
-    if (!this.heldMarker.hidden) {
-      this.heldMarker.style.left = stopLeft(rateFraction(shown))
-    }
-    this.lagMarker.hidden = !lagging
-    if (lagging) {
-      this.lagMarker.style.left = stopLeft(lagAt / 500)
-    }
+    this.strip.show({
+      band: BANDS.indexOf(bandOfRate(shown)),
+      held: ask || hold !== null ? rateFraction(shown) : null,
+      lag: lagging ? lagAt / 500 : null,
+    })
     this.track.dataset.tip = s.ended ? ENDED_LINE : hold !== null ? `Your pick: ${rateWords(s.pick)} · held at ${rateShort(hold.rate)} a second` : speedTip(s.pick)
     refreshElementTip(this.tips, this.track)
     if (ask) {

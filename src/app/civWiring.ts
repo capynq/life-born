@@ -104,8 +104,8 @@ export class CivPage {
     this.timeline = new CivTimeline(d.seed)
     this.faces = new CivFaces({ seed: d.seed, book, shields: new CivShields({ seed: d.seed, book, hues: this.layer.hues, nodOf: (civ) => this.layer.nods?.nodOf(civ) ?? null }) })
     this.looks = new CivLooks({ book, hues: this.layer.hues, phase: this.layer.fx.phase })
-    this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
-    this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, whereOf: (civ, frame) => this.watch.whereOf(civ, frame), swarms: this.layer.swarms, pulse: (sysId, civ) => this.layer.fx.pulse(sysId, civ, 'found', this.eventAt) })
+    this.watch = new CivWatch({ seed: d.seed, book, client: d.client, saved: d.saved, systemOf: d.systemOf, hueOf: (civ) => this.layer.hues.hueOf(civ), log: d.log, toasts: d.toasts, storage: d.storage, autopilot: d.autopilot, visible: () => document.visibilityState === 'visible' })
+    this.firsts = new CivFirsts({ seed: d.seed, book, log: d.log, toasts: d.toasts, galaxies: d.galaxies, hueOf: (civ) => this.layer.hues.hueOf(civ), whereOf: (civ, frame) => this.watch.whereOf(civ, frame), swarms: this.layer.swarms, pulse: (sysId, civ) => this.layer.fx.pulse(sysId, civ, 'found', this.eventAt) })
     this.panel = new AskPanel(d.ui, {
       choose: (key, option) => {
         const ask = this.askOf(key)

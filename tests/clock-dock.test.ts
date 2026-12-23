@@ -1,3 +1,4 @@
+import { PICTURE_BOTTOM, STOP_ROW, STRIP_H } from '../src/ui/clockStrip.constants'
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { BANDS, SPEED_LADDER } from '../src/speedLadder'
@@ -115,9 +116,7 @@ describe('the clock keeps one shape in every state', () => {
         expect(shape(dock)).toBe(first)
         expect(mark.hidden).toBe(false)
         for (const el of walk(dock.track as unknown as StubEl)) {
-          if (!el.classList.contains('speed-held') && !el.classList.contains('speed-lag')) {
-            expect(el.hidden).toBe(false)
-          }
+          expect(el.hidden).toBe(false)
         }
         const live = !s.paused && !s.ended
         const shown = live && s.ask && pick > ASK_RATE ? ASK_RATE : live && s.hold !== null && s.hold.rate < pick ? s.hold.rate : pick
@@ -142,8 +141,9 @@ describe('the clock keeps one shape in every state', () => {
     expect(dock.mark.dataset.tip).toBe('Held for the Nynolan: their farming age would pass in a blink at 1 sec = 2.8 Myr. Click to let go, or [ and ] to pick your own')
     const slider = walk(dock.track as unknown as StubEl).find((el) => el.classList.contains('speed-slider'))
     expect(slider?.value).toBe(String(SPEED_LADDER.indexOf(1)))
-    const marker = walk(dock.track as unknown as StubEl).find((el) => el.classList.contains('speed-held'))
-    expect(marker?.hidden).toBe(false)
+    expect(dock.strip.look.held).toBe(8 / (SPEED_LADDER.length - 1))
+    expect(BANDS[dock.strip.look.band].id).toBe('peoples')
+    expect(dock.strip.look.pick).toBe(SPEED_LADDER.indexOf(1))
   })
 
   test('a pick shows at once, before the next tick', () => {
@@ -173,15 +173,14 @@ describe('the clock sizes in the style sheet', () => {
     expect(label[0]).toContain('overflow: hidden')
     const track = rulesFor(/^\s*\.speed-track\s*$/)
     expect(track.length).toBe(1)
-    expect(track[0]).toContain('width: var(--s224)')
+    expect(track[0]).toContain('width: calc(var(--unit) * 112)')
     expect(css).not.toMatch(/\.speed-theirs\s*\{[^}]*width/)
   })
 
   test('the dock never sits under an open card: beside it while it fits there, the track shrinking first down to a floor, else across the bottom with the card stopping above it', () => {
     const track = rulesFor(/^\s*\.speed-track\s*$/)[0]
     expect(track).toContain('flex: 0 1 auto')
-    expect(track).toContain('min-width: var(--s112)')
-    expect(track).toContain('container: clock / inline-size')
+    expect(track).toContain('min-width: calc(var(--unit) * 56)')
     const beside = rulesFor(/^\s*#ui:has\(> \.card\) \.controls\s*$/)
     expect(beside.length).toBe(1)
     expect(beside[0]).toContain('--dock-r: clamp(0px, var(--dock-beside), calc(var(--gutter) + var(--col) + var(--s16)))')
@@ -189,6 +188,14 @@ describe('the clock sizes in the style sheet', () => {
     expect(card.length).toBe(1)
     expect(card[0]).toContain('clamp(0px, -1 * var(--dock-beside), var(--dock) - var(--gutter))')
     expect(rulesFor(/^\s*\.controls\s*$/)[0]).toContain('max-width: calc(100% - max(var(--dock-l), var(--s10)) - max(var(--dock-r), var(--s10)))')
+  })
+
+  test('the band buttons stop above the row of stops, which is the slider\'s', () => {
+    const names = rulesFor(/^\s*\.speed-names\s*$/)
+    expect(names.length).toBe(1)
+    expect(names[0]).toContain(`bottom: calc(var(--unit) * ${STRIP_H - 1 - PICTURE_BOTTOM})`)
+    expect(STOP_ROW).toBeGreaterThan(PICTURE_BOTTOM)
+    expect(rulesFor(/^\s*\.speed-name:focus-visible\s*$/)[0]).toContain('outline: var(--s1) solid')
   })
 
   test('no state rule of the readout, the track or the mark sets a size, a padding, a font or display', () => {

@@ -2,7 +2,8 @@ import { say } from './messages'
 import { repeatKeyOf, folds, countsForBadge, lostSpanText, copyEntry } from './feedDraft'
 import { PIN_TIER } from './feedRules'
 import { FEED_CAPACITY, BURST_WINDOW, TIDAL_REPEAT_S, ADOPTED_KEEP, LOSS_WINDOW_S, REPEAT_WINDOW_S, TIER_RANK, burstText, passesFilter, highestTier } from './feedTypes'
-import type { FeedFilter, BurstKey, FeedDraft, FeedEntry, PinKey } from './feedTypes'
+import type { FeedFilter, BurstKey, FeedDraft, FeedEntry, FeedWorld, PinKey } from './feedTypes'
+import { checkedLook, lookOfDraft, type StoryLook } from './scenes/look'
 
 export interface FeedLogState {
   items: FeedEntry[]
@@ -21,7 +22,7 @@ export class FeedLog {
   private unreadCount = 0
   private opened = false
 
-  constructor(private readonly capacity = FEED_CAPACITY) {}
+  constructor(private readonly capacity = FEED_CAPACITY, private readonly world: Pick<FeedWorld, 'lookOf'> = {}) {}
 
   get entries(): readonly FeedEntry[] {
     return this.items
@@ -43,7 +44,7 @@ export class FeedLog {
   }
 
   importState(state: FeedLogState): void {
-    this.items.splice(0, this.items.length, ...state.items.map(copyEntry))
+    this.items.splice(0, this.items.length, ...state.items.map((item) => (item.look === undefined ? copyEntry(item) : { ...copyEntry(item), look: checkedLook(item.look) })))
     this.nextId = state.nextId
     this.seenKeys.clear()
     for (const key of state.seenKeys) {
@@ -102,8 +103,10 @@ export class FeedLog {
         return repeated
       }
     }
+    const look: StoryLook | undefined = pinned || draft.tier !== 'routine' ? lookOfDraft(draft, this.world) : draft.look
     const entry: FeedEntry = {
       ...draft,
+      ...(look === undefined ? {} : { look }),
       subject: { ...draft.subject },
       id: this.nextId++,
       count: 1,

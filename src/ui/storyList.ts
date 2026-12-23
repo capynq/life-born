@@ -1,13 +1,14 @@
 import { attachElementTip, refreshElementTip, type TipLayer } from './tooltip'
 import { element, setText } from './dom'
-import { iconSvg, type IconName } from './icons'
+import { artBox, SMALL_ART } from './artUnit'
+import { sceneOf } from './scenes/look'
+import { ScenePictures } from './scenes/paint'
 import type { FeedEntry } from './feedTypes'
 import type { StoryKind } from './storyRules'
 import { ageAt, bangTime, formatYearsShort, yearsOf, type CosmicClock } from './timeScale'
 
 export const STORY_EMPTY = 'Nothing to tell yet · firsts, saved bodies and big events land here'
 export const NOTHING_TO_FLY_TO = 'Nothing to fly to'
-const KIND_ICON: Record<StoryKind, IconName> = { saved: 'bookmark', first: 'flag', rare: 'bolt' }
 const KIND_TIP: Record<StoryKind, string> = { saved: 'Saved body', first: 'First', rare: 'Rare event' }
 
 export interface StoryRow {
@@ -16,11 +17,13 @@ export interface StoryRow {
   saved?: boolean
 }
 
+/* The story's rows, newest first: a small scene of what happened, its words, and when. A row's scene is painted once and kept (scenes/paint.ts); its tooltip says whether it is a first, a saved body or a rare event. */
 export class StoryList {
   readonly node: HTMLDivElement
   private readonly list: HTMLOListElement
   private readonly empty: HTMLParagraphElement
   private signature = ''
+  private readonly pictures = new ScenePictures()
 
   constructor(
     private readonly tips: TipLayer,
@@ -54,11 +57,14 @@ export class StoryList {
     const text = entry.repeatKey !== undefined && entry.count > 1 ? `${entry.text} ×${entry.count}` : entry.text
     const time = element('span', 'feed-time')
     setText(time, formatYearsShort(yearsOf(ageAt(entry.time, clock))))
-    const icon = element('span', `story-kind story-kind-${kind}`)
-    icon.innerHTML = iconSvg(KIND_ICON[kind])
-    icon.setAttribute('aria-label', tip)
+    const picture = element('span', 'story-kind')
+    artBox(picture, SMALL_ART)
+    picture.setAttribute('aria-label', tip)
+    this.pictures.want(sceneOf(entry), (url) => {
+      picture.style.backgroundImage = `url(${url})`
+    })
     const label = element('span', 'feed-text', text)
-    button.append(time, icon, label)
+    button.append(time, picture, label)
     button.dataset.tip = button.disabled ? `${tip} · ${text} · ${NOTHING_TO_FLY_TO}` : `${tip} · ${text}`
     attachElementTip(this.tips, button)
     refreshElementTip(this.tips, button)

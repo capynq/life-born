@@ -10,7 +10,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
 
   'dock.pause': ['Pause and play (Space).', 'Time stops, but you can still look around.'],
   'dock.clock': ['How fast time runs: one second here', 'is this many years. Gold when held.'],
-  'dock.slider': ['Drag, or [ and ]. Tints are bands, from', 'Orbits to Galaxies; { and } jump a band.'],
+  'dock.slider': ['Drag, or [ and ]. The pictures are bands,', 'from Orbits to Galaxies; { and } jump one.'],
   'dock.theirs': ['The eye: watching a civilisation, their', 'pace slows time so you see them change.'],
   'dock.view': ['Dark matter, habitable worlds, zoom,', 'frame your pick, next world, reset.'],
   'dock.panels': ['Settings, and Help (H or ?).', 'Help lists every key and every guide.'],
@@ -84,7 +84,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
 
   'story.tabs': ['The codex has three tabs:', 'Saved (Y), Story (L) and Timeline (T).'],
   'story.rows': ['The story of the universe, newest first.', 'Click a line to fly to where it happened.'],
-  'story.kinds': ['The small picture tells the kind:', 'a first, a saved body, or a big event.'],
+  'story.kinds': ['The small picture shows what happened.', 'Point at it: a first, saved, or rare.'],
 
   'timeline.tabs': ['The codex has three tabs:', 'Saved (Y), Story (L) and Timeline (T).'],
   'timeline.strip': ['From the Big Bang on the left to now.', 'Each tick is a first; hover or click one.'],

@@ -179,7 +179,7 @@ export class LateStory {
       } else {
         const g = event.galaxy
         const text = event.beat === 'lastWorld' ? say('galaxyLastWorld', g.name).text : say('galaxyLastBirth', g.name).text
-        this.d.log.push({ tier: 'notable', text, time: event.time, subject: { kind: 'galaxy', id: g.uid, uid: g.uid }, x: g.x, y: g.y, story: true, source: 'galaxy' })
+        this.d.log.push({ tier: 'notable', text, time: event.time, subject: { kind: 'galaxy', id: g.uid, uid: g.uid }, x: g.x, y: g.y, story: true, look: { scene: event.beat === 'lastWorld' ? 'lastWorld' : 'last' }, source: 'galaxy' })
       }
     }
   }

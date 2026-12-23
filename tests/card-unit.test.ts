@@ -152,8 +152,8 @@ describe('the HUD unit', () => {
     expect(found).toEqual(SIZE_SETTERS)
   })
 
-  test('button glyphs and the morph glyph are .art at 8 by 8', () => {
-    expect(read('ui/icons.ts')).toContain('<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8"')
+  test('button icons are .art at the size of their rows and the morph glyph at 8 by 8', () => {
+    expect(read('ui/icons.ts')).toContain('<svg class="art" style="--art-w:${w};--art-h:${h}" viewBox="0 0 ${w} ${h}"')
     expect(read('ui/morphNote.ts')).toContain('<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8"')
   })
 })

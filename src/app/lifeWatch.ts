@@ -144,7 +144,8 @@ export class LifeWatch {
     const where: FocusTarget = { subject: subjectOf(event.sysId, event.hostId, event.index), x: event.x, y: event.y, time: event.time }
     this.told.set(`${event.sysId}:${event.index}`, at)
     toasts.push([{ ...message, where }])
-    log.push({ tier: 'notable', text: message.text, time: where.time, subject: where.subject, x: where.x, y: where.y, source: 'world' })
+    const scene = key === 'savedWorldMinds' ? 'minds' : event.type === 'lifeFell' && event.cause === LIFE_CAUSE.impact ? 'impact' : 'lifeEnds'
+    log.push({ tier: 'notable', text: message.text, time: where.time, subject: where.subject, x: where.x, y: where.y, look: { scene }, source: 'world' })
   }
 
   /* The first read after the page opens: a life already there (a resumed or an older save) is pinned at the time its spell began, with no toast. */

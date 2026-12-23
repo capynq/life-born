@@ -17,7 +17,7 @@ export const CARD_ICONS = {
   air: ['.........', '.ccccc...', '......c..', '.cccccc..', '.........', '..ccccccc', '........c', '..cccccc.', '.........'],
   ice: ['....c....', '..c.c.c..', '...ccc...', '.cccsccc.', '...ccc...', '..c.c.c..', '....c....', '.........', '.........'],
   world: ['..uuuuu..', '.uugguuu.', 'uugggguuu', 'uggwgguuu', 'uugwwgguu', 'uuugggguu', 'uuuuugguu', '.uuuuuuu.', '..uuuuu..'],
-  moon: ['...WWW...', '..WWWw...', '.WWWw....', '.WWW.....', '.WWW.....', '.WWWw....', '..WWWw...', '...WWW...', '.........'],
+  moon: ['..MMMM...', '.MssMMM..', 'MssMMkMM.', 'MsMMMMMMk', 'MMMkkMMMk', 'MMMkkMMkk', 'MMMMMMkk.', '.kMMkkkK.', '..kkkK...'],
   galaxy: ['...ccc...', '.cc...c..', 'c..sss.c.', 'c.s.y.s.c', '.c.sss..c', '..c...cc.', '...ccc...', '.........', '.........'],
   hole: ['..ooooo..', '.o.....o.', 'o..KKK..o', 'o.KnnnK.o', 'o.KnnnK.o', 'o..KKK..o', '.o.....o.', '..ooooo..', '.........'],
   dwarf: ['.........', '.........', '...ccc...', '..csssc..', '..csssc..', '..csssc..', '...ccc...', '.........', '.........'],

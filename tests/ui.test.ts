@@ -9,7 +9,8 @@ import { SceneRenderer } from '../src/render/scene'
 import { Kind } from '../src/sim/bodies'
 import { actionForKey, ACTION_LABELS, type Action } from '../src/ui/actions'
 import { cardLines, describe as describeBody, kindName, speedLabel } from '../src/ui/describe'
-import { iconSvg } from '../src/ui/icons'
+import { iconSvg, type IconName } from '../src/ui/icons'
+import { ICONS } from '../src/ui/icons.constants'
 import { Onboarding, ONBOARDING_KEY, type KeyValueStorage } from '../src/ui/onboarding'
 import { pinchStep } from '../src/ui/pinch'
 import { Selection, indexOfId } from '../src/ui/selection'
@@ -538,12 +539,19 @@ describe('pinch', () => {
 })
 
 describe('icons', () => {
-  test('every icon is a crisp 8x8 svg using currentColor', () => {
-    for (const name of ['play', 'pause', 'slower', 'faster', 'darkMatter', 'zoomIn', 'zoomOut', 'reset', 'help', 'follow', 'close'] as const) {
-      const svg = iconSvg(name)
-      expect(svg).toContain('viewBox="0 0 8 8"')
+  test('every icon is a crisp 10x10 svg in tones of the game palette', () => {
+    for (const [name, rows] of Object.entries(ICONS)) {
+      expect(rows.length).toBe(10)
+      const letters = [...new Set(rows.join(''))].filter((letter) => letter !== '.')
+      for (const row of rows) {
+        expect(row.length).toBe(10)
+      }
+      const svg = iconSvg(name as IconName)
+      expect(svg).toContain('viewBox="0 0 10 10"')
       expect(svg).toContain('shape-rendering="crispEdges"')
-      expect(svg).toContain('fill="currentColor"')
+      expect(svg).not.toContain('undefined')
+      expect(svg.match(/<path fill="#/g)?.length).toBe(letters.length)
+      expect(letters.length).toBeGreaterThanOrEqual(2)
     }
   })
 })

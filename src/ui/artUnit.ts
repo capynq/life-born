@@ -1,7 +1,7 @@
 /* The HUD's one pixel unit (LB-127). Every picture in every window (portraits, strip slots, sprites, emblems, glyphs, button icons, sparklines, bars) shows its art at ART_UNIT CSS px per art pixel at UI scale 1, square. The style sheet reads it as --unit; one rule (`.art`) sizes each picture as its art size (--art-w, --art-h) times the unit, so no picture carries a hand-typed size. At other UI scales and device pixel ratios the unit is the scale times ART_UNIT snapped down to a whole number of device pixels, so pixels stay even and a full-width picture still fits its window. Pictures drawn inside the game canvas follow the canvas's own ART_SCALE instead. */
 
 export const ART_UNIT = 2
-/* The few picture sizes the HUD draws, in art pixels: a portrait (the card's top picture), a small picture (a strip slot, a saved row) and a sprite (every icon). Emblems are 7 x 8 or 14 x 16 (civIcons), button glyphs 8 x 8. */
+/* The few picture sizes the HUD draws, in art pixels: a portrait (the card's top picture), a small picture (a strip slot, a saved row) and a sprite (every icon). Emblems are 7 x 8 or 14 x 16 (civIcons), button icons 10 x 10 (icons.constants), the morph glyph 8 x 8. */
 export const PORTRAIT_ART = 72
 export const SMALL_ART = 21
 export const SPRITE_ART = 9

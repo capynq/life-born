@@ -2,10 +2,12 @@ import type { SimEvent } from '../engine/events'
 import { CIV_ASK_COLUMNS, CIV_FLAG } from '../features/civs/frame'
 import { civName, civTitle, civWord } from '../names/civNames'
 import type { SavedRef } from '../save/format'
+import { END } from '../systems/civ/config'
 import { askOptions, type AskOption } from '../ui/civAsks'
 import { endLine, tpWord } from '../ui/civText'
 import type { FeedDraft, FocusTarget } from '../ui/feedTypes'
 import { say } from '../ui/messages'
+import { huesOf, type StoryLook } from '../ui/scenes/look'
 import type { KeyValueStorage } from '../ui/onboarding'
 import { indexOfId } from '../ui/selection'
 import type { ToastSink } from '../ui/toastPolicy'
@@ -34,6 +36,8 @@ export interface CivWatchDeps {
   client: { readonly latest: FrameData | null; command(command: Command): void }
   saved: { readonly rows: readonly SavedRef[] }
   systemOf(bodyId: number): number
+  /* A people's hue on the map, for the row's picture; below 0 when it has none. */
+  hueOf?(civ: number): number
   log: { push(draft: FeedDraft): unknown }
   toasts: Pick<ToastSink, 'push' | 'hint'>
   storage: KeyValueStorage
@@ -239,7 +243,7 @@ export class CivWatch {
       const where = this.whereOf(event.civ, frame)
       const message = say('civEnded', civWord(seed, event.civ), endLine(event.cause).toLowerCase())
       toasts.push([{ ...message, where: where ?? undefined }])
-      this.story(message.text, where, frame, event.year)
+      this.story(message.text, where, frame, event.year, { scene: event.cause === END.other ? 'war' : 'lost', ...this.hue(event.civ) })
     }
   }
 
@@ -254,11 +258,15 @@ export class CivWatch {
     if (!chose) {
       this.d.toasts.push([{ ...message, where: where ?? undefined }])
     }
-    this.story(message.text, where, frame, year)
+    this.story(message.text, where, frame, year, { scene: 'choice', ...this.hue(civ) })
   }
 
-  private story(text: string, where: FocusTarget | null, frame: FrameData, year: number): void {
-    this.d.log.push({ tier: 'notable', text, time: timeOfYear(frame, year), subject: where?.subject ?? { kind: 'none', id: -1 }, x: where?.x, y: where?.y, source: 'world' })
+  private hue(civ: number): StoryLook {
+    return huesOf([this.d.hueOf?.(civ) ?? -1])
+  }
+
+  private story(text: string, where: FocusTarget | null, frame: FrameData, year: number, look: StoryLook): void {
+    this.d.log.push({ tier: 'notable', text, time: timeOfYear(frame, year), subject: where?.subject ?? { kind: 'none', id: -1 }, x: where?.x, y: where?.y, look, source: 'world' })
   }
 }
 

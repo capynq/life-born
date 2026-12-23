@@ -248,7 +248,7 @@ function start(plan: BootPlan, env: StartEnv): void {
   const galaxyLabels = new GalaxyLabels(ui, (uid) => {
     selector.selectGalaxy(uid)
   })
-  const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId), slotOfStar: (starId, index) => lookup.slotOfStar(starId, index) } })
+  const feedWorld = createFeedWorld({ seed: params.seed, client, camera, habitability, galaxies, names, lookup: { systemAround: (starId) => lookup.systemAround(starId), slotOfStar: (starId, index) => lookup.slotOfStar(starId, index), slotAt: (frame, at, index) => lookup.slotAt(frame, at, index), worldStateOf: (planet, frame, index) => lookup.worldStateOf(planet, frame, index) } })
   const savedBook = new SavedBook(() => names.adopted().filter((rec) => rec.ended === undefined).map((rec) => rec.body).filter((body): body is number => body !== null), (id) => lookup.systemIdOfBody(id))
   savedBook.importState(plan.kind === 'resume' ? plan.record.page.saved : undefined)
   const tourGate = new TourToastGate(camera, client)

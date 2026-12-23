@@ -1,81 +1,24 @@
-export type IconName =
-  | 'play'
-  | 'pause'
-  | 'slower'
-  | 'faster'
-  | 'darkMatter'
-  | 'zoomIn'
-  | 'zoomOut'
-  | 'reset'
-  | 'resetSpeed'
-  | 'help'
-  | 'follow'
-  | 'close'
-  | 'planets'
-  | 'nextWorld'
-  | 'log'
-  | 'dive'
-  | 'gear'
-  | 'edit'
-  | 'star'
-  | 'calendar'
-  | 'codex'
-  | 'flag'
-  | 'bookmark'
-  | 'bolt'
-  | 'hourglass'
-  | 'hold'
-  | 'eye'
-  | 'lag'
+import { PALETTE_HEX } from '../render/palette'
+import { ICONS } from './icons.constants'
+import { ICON_TONES } from './iconTones.constants'
 
-const GLYPHS: Readonly<Record<IconName, readonly string[]>> = {
-  play: ['........', '..#.....', '..##....', '..###...', '..####..', '..###...', '..##....', '..#.....'],
-  pause: ['........', '.##.##..', '.##.##..', '.##.##..', '.##.##..', '.##.##..', '.##.##..', '........'],
-  slower: ['........', '..#..#..', '.#..#...', '#..#....', '.#..#...', '..#..#..', '........', '........'],
-  faster: ['........', '..#..#..', '...#..#.', '....#..#', '...#..#.', '..#..#..', '........', '........'],
-  darkMatter: ['..####..', '.#....#.', '#......#', '#......#', '#......#', '#......#', '.#....#.', '..####..'],
-  zoomIn: ['.###....', '#.#.#...', '#####...', '#.#.#...', '.###....', '.....#..', '......#.', '.......#'],
-  zoomOut: ['.###....', '#...#...', '#####...', '#...#...', '.###....', '.....#..', '......#.', '.......#'],
-  reset: ['...##...', '..#..#..', '.#.##.#.', '##....##', '##....##', '.#.##.#.', '..#..#..', '...##...'],
-  resetSpeed: ['#.......', '#...#...', '#..#....', '#.######', '#..#....', '#...#...', '#.......', '........'],
-  help: ['..####..', '.#....#.', '......#.', '.....#..', '...##...', '........', '...##...', '........'],
-  follow: ['..####..', '.#....#.', '#......#', '#..##..#', '#......#', '.#....#.', '..####..', '........'],
-  close: ['........', '.#....#.', '..#..#..', '...##...', '...##...', '..#..#..', '.#....#.', '........'],
-  planets: ['........', '..####..', '.#....#.', '########', '.#....#.', '..####..', '........', '........'],
-  nextWorld: ['...##...', '...##...', '#..##..#', '.######.', '.######.', '#..##..#', '...##...', '...##...'],
-  log: ['........', '.######.', '........', '.####...', '........', '.######.', '........', '........'],
-  dive: ['...##...', '...##...', '...##...', '#.####.#', '.######.', '..####..', '...##...', '........'],
-  gear: ['#..##..#', '.######.', '.##..##.', '##....##', '##....##', '.##..##.', '.######.', '#..##..#'],
-  edit: ['......#.', '.....##.', '....###.', '...###..', '..###...', '.###....', '###.....', '##......'],
-  star: ['...##...', '...##...', '#.####.#', '.######.', '..####..', '..#..#..', '.#....#.', '........'],
-  calendar: ['.#....#.', '########', '#......#', '#.##.##.', '#......#', '#.##.##.', '#......#', '########'],
-  codex: ['########', '#.#..#.#', '#.#..#.#', '#.#..#.#', '#.#..#.#', '#.#..#.#', '#.#..#.#', '########'],
-  flag: ['#.......', '#######.', '#.#####.', '#.......', '#.......', '#.......', '#.......', '#.......'],
-  bookmark: ['.######.', '.#....#.', '.#....#.', '.#....#.', '.#....#.', '.#....#.', '.#.##.#.', '.##..##.'],
-  bolt: ['....##..', '...##...', '..##....', '.######.', '....##..', '...##...', '..##....', '.##.....'],
-  hourglass: ['########', '.#....#.', '..#..#..', '...##...', '...##...', '..#..#..', '.#.##.#.', '########'],
-  hold: ['..####..', '.#....#.', '.#....#.', '########', '###..###', '###..###', '########', '........'],
-  eye: ['........', '..####..', '.#....#.', '#..##..#', '#..##..#', '.#....#.', '..####..', '........'],
-  lag: ['...##...', '...##...', '..#..#..', '..#..#..', '.#.##.#.', '.#....#.', '#..##..#', '########'],
-}
+export type IconName = keyof typeof ICONS
 
-export function iconPath(name: IconName): string {
-  return glyphPath(GLYPHS[name])
-}
+const held = new Map<IconName, string>()
 
-/* An 8x8 glyph ('#' on) as one SVG path of horizontal runs. */
-export function glyphPath(rows: readonly string[]): string {
+/* The pixels of one letter ('#' unless another is asked for) in a small picture, as one SVG path of horizontal runs. */
+export function glyphPath(rows: readonly string[], ink = '#'): string {
   let d = ''
   for (let y = 0; y < rows.length; y++) {
     const row = rows[y]
     let x = 0
     while (x < row.length) {
-      if (row[x] !== '#') {
+      if (row[x] !== ink) {
         x++
         continue
       }
       const start = x
-      while (x < row.length && row[x] === '#') {
+      while (x < row.length && row[x] === ink) {
         x++
       }
       const run = x - start
@@ -85,6 +28,18 @@ export function glyphPath(rows: readonly string[]): string {
   return d
 }
 
+/* A button icon as an inline SVG, one path a tone, made once and kept. Its states are the button's (style.css): the picture itself has one look. */
 export function iconSvg(name: IconName): string {
-  return `<svg class="art" style="--art-w:8;--art-h:8" viewBox="0 0 8 8" shape-rendering="crispEdges" fill="currentColor" aria-hidden="true" focusable="false"><path d="${iconPath(name)}"/></svg>`
+  const kept = held.get(name)
+  if (kept !== undefined) {
+    return kept
+  }
+  const rows: readonly string[] = ICONS[name]
+  const w = rows[0].length
+  const h = rows.length
+  const inks = [...new Set(rows.join(''))].filter((ink) => ink !== '.')
+  const paths = inks.map((ink) => `<path fill="${PALETTE_HEX[ICON_TONES[ink]]}" d="${glyphPath(rows, ink)}"/>`).join('')
+  const svg = `<svg class="art" style="--art-w:${w};--art-h:${h}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${paths}</svg>`
+  held.set(name, svg)
+  return svg
 }

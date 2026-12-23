@@ -9,6 +9,8 @@ import { GALAXY_TIER, WORLD_TIER, LOGGED_BY_FEED, TOAST_PIN, TOAST_TIER, tierOfR
 import { starSubject, describeRecord, systemOfRecord, pinOfRecord, tidalGalaxyOf, lossGroupOf, namesLaterOf } from './feedText'
 import { DEFAULT_FEED_FILTER, passesFilter, noSubject } from './feedTypes'
 import type { FeedTier, FeedWorld, FeedDraft, FeedEntry } from './feedTypes'
+import { lookOfRecord } from './scenes/recordLook'
+import { BOOK_SCENE, MESSAGE_SCENE } from './scenes/scene.constants'
 
 export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
   const made = describeRecord(r, w)
@@ -26,6 +28,7 @@ export function recordDraft(r: FeedRecord, w: FeedWorld): FeedDraft {
     time: r.time,
     x: r.x,
     y: r.y,
+    look: lookOfRecord(r, w),
     source: 'sim',
   }
 }
@@ -39,6 +42,7 @@ export function storyDraft(change: BookChange, body: number | null): FeedDraft {
     x: change.story.x,
     y: change.story.y,
     adopted: change.key,
+    look: { scene: BOOK_SCENE[change.story.kind] },
     source: 'sim',
   }
 }
@@ -67,9 +71,9 @@ export function galaxyDraft(e: GalaxyEvent, w: FeedWorld): FeedDraft {
     case 'merged':
       return { ...galaxyFeed(GALAXY_TIER.merged, say('galaxyMerging', e.into, e.absorbed).text, w.galaxyUid(e.into), w), pin: 'firstMerger' }
     case 'absorbed':
-      return galaxyFeed(GALAXY_TIER.absorbed, say('galaxyAbsorbs', e.into).text, w.galaxyUid(e.into), w)
+      return { ...galaxyFeed(GALAXY_TIER.absorbed, say('galaxyAbsorbs', e.into).text, w.galaxyUid(e.into), w), look: { scene: 'merge' } }
     case 'dispersed':
-      return galaxyFeed(GALAXY_TIER.dispersed, say('galaxyDispersed', e.name).text, undefined, w)
+      return { ...galaxyFeed(GALAXY_TIER.dispersed, say('galaxyDispersed', e.name).text, undefined, w), look: { scene: 'forms' } }
   }
 }
 
@@ -116,6 +120,7 @@ export function toastDraft(message: Message, time: number): FeedDraft | null {
   }
   const where = message.where
   const pin = TOAST_PIN[message.key]
+  const scene = MESSAGE_SCENE[message.key]
   return {
     tier: TOAST_TIER[message.key] ?? 'routine',
     text: message.text,
@@ -123,6 +128,7 @@ export function toastDraft(message: Message, time: number): FeedDraft | null {
     ...(pin === undefined ? {} : { pin }),
     subject: where?.subject ?? noSubject(),
     ...(where === undefined ? {} : { x: where.x, y: where.y }),
+    ...(scene === undefined ? {} : { look: { scene } }),
     source: 'toast',
   }
 }

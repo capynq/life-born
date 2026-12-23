@@ -86,7 +86,7 @@ export class ControlBar {
       release: () => this.releaseAction?.(),
     })
     this.fasterButton = this.bind('faster', 'faster', dispatch)
-    this.resetButton = iconButton('resetSpeed', ACTION_LABELS.resetSpeed.label, 'btn speed-reset')
+    this.resetButton = iconButton('resetSpeed', ACTION_LABELS.resetSpeed.label)
     this.decorate(this.resetButton, ACTION_LABELS.resetSpeed.label, 'resetSpeed')
     attachElementTip(this.tips, this.resetButton)
     this.resetButton.addEventListener('click', () => {
@@ -132,7 +132,6 @@ export class ControlBar {
     if (this.paused !== state.paused) {
       this.paused = state.paused
       this.playButton.innerHTML = iconSvg(state.paused ? 'play' : 'pause')
-      this.playButton.classList.toggle('is-paused', state.paused)
       this.decorate(this.playButton, state.paused ? 'Play' : ACTION_LABELS.pause.label, 'pause')
     }
     this.pill.hidden = !state.paused || ended
@@ -140,7 +139,6 @@ export class ControlBar {
       this.endedShown = ended
       if (ended) {
         this.playButton.disabled = true
-        this.playButton.classList.remove('is-paused')
         this.playButton.dataset.tip = keyTip('pause', ENDED_TIP)
         refreshElementTip(this.tips, this.playButton)
       } else {

@@ -3,6 +3,7 @@ import { isHabitable } from '../systems/habitability'
 import { hostSystemId } from '../systems'
 import type { FeedDraft, FocusTarget } from '../ui/feedTypes'
 import { say } from '../ui/messages'
+import { MESSAGE_SCENE } from '../ui/scenes/scene.constants'
 import type { ToastSink } from '../ui/toastPolicy'
 import type { FrameData } from '../worker/protocol'
 import { hostIndexOf } from './savedRows'
@@ -172,6 +173,6 @@ export class SavedWorlds {
 
   private tell(message: ReturnType<typeof say>, where: FocusTarget): void {
     this.d.toasts.push([{ ...message, where }])
-    this.d.log.push({ tier: 'notable', text: message.text, time: where.time, subject: where.subject, x: where.x, y: where.y, source: 'world' })
+    this.d.log.push({ tier: 'notable', text: message.text, time: where.time, subject: where.subject, x: where.x, y: where.y, look: { scene: MESSAGE_SCENE[message.key] }, source: 'world' })
   }
 }

@@ -1,6 +1,7 @@
 import { say } from './messages'
 import { gameSecondsOfYears } from '../systems/star'
 import type { CosmicClock } from './timeScale'
+import type { StoryLook } from './scenes/look'
 
 export type FeedTier = 'critical' | 'notable' | 'routine'
 
@@ -93,6 +94,8 @@ export interface FeedWorld {
   planetName(starId: number, index: number): string
   /* A world by its life slot (systems/moons.ts): a planet's, a moon's or a rogue's own name; `hostId` is a rogue's own body id for a rogue. */
   worldName?(hostId: number, sysId: number, slot: number): string
+  /* What a row's picture shows of its subject as it is now: a star's heat, a world's kind, warmth and seed. */
+  lookOf?(subject: FeedSubject): StoryLook | undefined
   haloName(uid: number): string | undefined
   galaxyNameOfBody(id: number): string | undefined
 }
@@ -115,6 +118,7 @@ export interface FeedDraft {
   story?: boolean | undefined
   adopted?: number | undefined
   loss?: boolean | undefined
+  look?: StoryLook | undefined
   source: FeedSource
 }
 
