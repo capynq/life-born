@@ -16,10 +16,10 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'dock.panels': ['Settings, and Help (H or ?).', 'Help lists every key and every guide.'],
 
   'rail.row': ['Every people, biggest first. Click a flag,', 'or press J, to fly; the foot folds the list.'],
-  'rail.world': ['Point at a flag: their name and age,', 'their countries and their cities.'],
+  'rail.world': ['Point at a flag: their name and stage,', 'their stars, countries and cities.'],
   'rail.stars': ['How many stars they hold.', 'A picture instead: no star but their own.'],
   'rail.badge': ['What is happening to them now: a golden', 'age, a war, a split. Hover it for words.'],
-  'rail.eye': ['Watch them: time slows to their pace', 'and a strip tells their story.'],
+  'rail.eye': ['Watch them: time slows to their pace', 'and one long line tells their story.'],
   'rail.news': ['The newest big moment of any people.', 'Click it to go there.'],
 
   'map.view': ['The glass key on the list, or V, lays', "dark glass behind every people's stars."],
@@ -41,17 +41,18 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'home.cities': ['Cities: towns by size and age, roads,', 'sea lanes, and their lights at night.'],
   'home.counts': ['Their ruins, and crossed swords for a', 'war. Counts stand in the buttons.'],
 
-  'civ.head': ['Their face, shield, name and stage.', 'A question from them may wait here.'],
+  'civ.head': ['Their shield, name, and stage or state.', 'Watch follows them at their pace (W).'],
   'civ.ladder': ['Stages: fire, farms, cities, the leap,', 'then stars or home. A bar marks now.'],
   'civ.holds': ['Stars held, worlds with cities, and stars', 'their probes reached; the line is growth.'],
   'civ.meters': ['Unity, wealth, and how built up home is.', 'A fuller bar: more united, richer, busier.'],
-  'civ.turns': ['The dots open their turning points,', 'newest first, and when each one came.'],
+  'civ.turns': ['The three dots open their turning points,', 'newest first, and when each one came.'],
   'civ.rel': ['Peoples they have met.', 'Click one to go to them.'],
 
   'star.head': ['The star’s name.', 'Click it to give it a name of your own.'],
   'star.picture': ['The star as it looks. Red stars live long;', 'blue ones burn out fast.'],
-  'star.lines': ['Its mass, its age, how long it has left', 'and how fast it turns.'],
-  'star.strip': ['Its stars, if two, then planets: click one.', 'A cross is lost; a ring went rogue.'],
+  'star.lines': ['Its mass, its age and how long it has left;', 'beside them, its life from start to end.'],
+  'star.strip': ['The star, then its planets: click one.', 'A cross is lost; a ring went rogue.'],
+  'star.pair': ['A double star has three keys: the pair,', 'star A and star B. Each has its own card.'],
   'star.save': ['Save (B) keeps it in the codex', 'and tells you what happens to it.'],
 
   'galaxy.head': ['The galaxy’s name.', 'Click it to give it a name of your own.'],
@@ -69,8 +70,8 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
   'watch.segs': ['Their stages, oldest on the left.', 'The bright line at the end is now.'],
   'watch.area': ['The line over this stage is their stars:', 'higher when they hold more.'],
   'watch.marks': ['Their big moments, over their stages.', 'Click one to fly to where it happened.'],
-  'watch.heirs': ['If they break apart, their heirs show here.', 'Click one to watch it.'],
-  'watch.stop': ['The eye ends watching (or W, or Esc) and', 'gives your clock back. Crown: what they own.'],
+  'watch.heirs': ['If they break apart, their heirs show', 'beside their name. Click one to watch it.'],
+  'watch.stop': ['Click Watching (or W, or Esc) to stop and', 'get your clock back. The crown: their card.'],
 
   'past.icons': ['Their world’s big moments: wars, unions,', 'splits, plague. Hover one for who and when.'],
   'past.look': ['Click a stage to look back', 'at their world as it was then.'],
@@ -93,6 +94,7 @@ export const GUIDE_TEXT: Readonly<Record<string, GuideLines>> = {
 
   'settings.look': ['How it looks: the size of the panels', 'and how strong the glowing haze is.'],
   'settings.comfort': ['Comfort: less motion, fewer pop-ups,', 'and a tour when you leave it alone.'],
+  'settings.advanced': ['Pick gas clouds with a click too, and', 'show the frame rate and the counts.'],
   'settings.saves': ['The universe saves itself in this browser.', 'Export it to a file, or open one.'],
 
   'ask.head': ['A people on a saved world must choose.', 'Show flies you to them.'],

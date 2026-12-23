@@ -63,7 +63,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     pulse: true,
     next: 'map',
     steps: steps('rail', [
-      ['row', '.civ-row-wrap:first-of-type .civ-row'],
+      ['row', '.civ-rows-box'],
       ['world', '.rail-plate-facts'],
       ['stars', '.civ-row-count'],
       ['badge', '.civ-row .civ-badge'],
@@ -127,8 +127,9 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     steps: steps('star', [
       ['head', '.card-head .title'],
       ['picture', '.star-portrait'],
-      ['lines', '.card-facts'],
+      ['lines', '.card-facts, .card-path', 'all'],
       ['strip', '.card-system'],
+      ['pair', '.card-system:has(.sun-keys:not([hidden])) .sys-star, .sys-sun', 'all'],
       ['save', '.card-bookmark'],
     ]),
   },
@@ -161,7 +162,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     steps: steps('watch', [
       ['head', '.life-who'],
       ['segs', '.watch-segs'],
-      ['area', '.watch-seg:last-child'],
+      ['area', '.watch-seg.is-now'],
       ['marks', '.watch-mark', 'all'],
       ['heirs', '.life-heirs', 'maybe'],
       ['stop', '.life-keys'],
@@ -171,7 +172,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
     title: 'Their world’s story',
     host: '.life-card',
     steps: steps('past', [
-      ['icons', '.watch-world-icon', 'all'],
+      ['icons', '.watch-world-icon, .watch-world-war', 'all'],
       ['look', '.watch-seg.is-look'],
       ['window', '.look-back', 'page'],
       ['chips', '.look-back-chips', 'page'],
@@ -213,6 +214,7 @@ export const GUIDES: Readonly<Record<GuideId, GuideSpec>> = {
       ['look', '[data-guide-part="look"]'],
       ['comfort', '[data-guide-part="comfort"]'],
       ['saves', '[data-guide-part="saves"]'],
+      ['advanced', '[data-guide-part="advanced"]'],
     ]),
   },
   ask: {

@@ -5,6 +5,7 @@ import { STAGE } from '../src/systems/civ/config'
 import { CivBanners, type BannerItem } from '../src/ui/civBanners'
 import { CivRail, type RailNewsView, type RailRowView, type RailView } from '../src/ui/civRail'
 import { CivTab } from '../src/ui/civTab'
+import { RailPointer } from '../src/ui/railPointer'
 import { type StubElement, withStubDom } from './helpers/stubDom'
 
 const as = <T>(node: StubElement): T => node as unknown as T
@@ -78,5 +79,62 @@ describe('an open list, tag or card repaints when a shield changes', () => {
       expect(painted()).toEqual(['url(two)'])
       expect(root.children.length).toBe(0)
     })
+  })
+})
+
+describe('a row that leaves the rail under a still pointer', () => {
+  const rowOf = (civ: number): RailRowView => ({ civ, name: `n${civ}`, hue: '#fff', emblem: '', stageIcon: '', stageText: 'stage', stars: 0, badge: '', badgeIcon: '', tone: 'calm', trouble: false, ended: false })
+  const viewOf = (civs: number[]): RailView => ({ rows: civs.map(rowOf), count: civs.length, countTip: '', news: null, view: false, selected: 8, watching: -1 })
+
+  const withPage = (run: (root: StubElement) => void | Promise<void>): Promise<void> => {
+    const g = globalThis as { window?: unknown; getComputedStyle?: unknown }
+    const held = [g.window, g.getComputedStyle]
+    g.window = { innerWidth: 1280, innerHeight: 800 }
+    g.getComputedStyle = () => ({ getPropertyValue: () => '', height: '10px', paddingBottom: '0px', maxHeight: '500px' })
+    return Promise.resolve(withStubDom(run)).finally(() => {
+      ;[g.window, g.getComputedStyle] = held
+    })
+  }
+
+  const parts = (root: StubElement): { rail: CivRail; render: (civs: number[]) => void; wrap: (civ: number) => StubElement; plate: () => StubElement } => {
+    const rail = new CivRail(as<HTMLElement>(root), { pick: () => {}, next: () => {}, toggleView: () => {}, collapsed: () => {} }, true)
+    const wrap = (civ: number): StubElement => root.find((n) => n.className === 'civ-row-wrap' && n.children.some((c) => c.dataset.civ === String(civ)))[0]
+    const plate = (): StubElement => root.find((n) => n.className === 'panel rail-plate')[0]
+    return { rail, render: (civs) => rail.render(viewOf(civs)), wrap, plate }
+  }
+
+  test('is let go of, and the selected people has its plate again', () =>
+    withPage((root) => {
+      const { render, wrap, plate } = parts(root)
+      render([7, 8])
+      wrap(7).fire('pointerenter', { clientX: 5, clientY: 5 })
+      expect(plate().parentElement).toBe(wrap(7))
+      render([8])
+      expect(plate().hidden).toBe(false)
+      expect(plate().parentElement).toBe(wrap(8))
+    }))
+
+  test('is not taken up by the aim timer once it has gone', () => {
+    const pointer = new RailPointer(() => ({ left: 100, top: 0, right: 200, bottom: 100 }), () => {})
+    const g = globalThis as { setTimeout: unknown; clearTimeout: unknown }
+    const held = { set: g.setTimeout, clear: g.clearTimeout }
+    const waiting = new Map<number, () => void>()
+    g.setTimeout = (act: () => void) => waiting.set(waiting.size + 1, act).size
+    g.clearTimeout = (id: number) => waiting.delete(id)
+    try {
+      pointer.enter(8)
+      pointer.move(10, 50)
+      pointer.move(40, 50)
+      pointer.enter(7)
+      expect(pointer.over).toBe(8)
+      expect(waiting.size).toBe(1)
+      pointer.forget(7)
+      expect(pointer.over).toBe(-1)
+      waiting.forEach((act) => act())
+      expect(pointer.over).toBe(-1)
+    } finally {
+      g.setTimeout = held.set
+      g.clearTimeout = held.clear
+    }
   })
 })

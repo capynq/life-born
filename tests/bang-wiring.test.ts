@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BangStage } from '../src/app/bangStage'
+import { Opening } from '../src/app/opening'
 import { DrawPhase, type DrawPhaseDeps } from '../src/app/phases/drawPhase'
 import type { TickContext } from '../src/app/tickContext'
 import { FIXED_ROLL } from '../src/render/bang/bangRoll.constants'
@@ -14,7 +15,7 @@ const PERIOD = 1000
 const column = (by: number): Float64Array => Float64Array.from({ length: COUNT }, (_, k) => ((Math.sin(k * by) + 1) / 2) * PERIOD)
 const frame = { epoch: 'cosmos', epochTime: 0, time: 0, count: COUNT, x: column(12.9898), y: column(78.233), vx: new Float64Array(COUNT), vy: new Float64Array(COUNT), mass: new Float64Array(COUNT).fill(1), period: PERIOD, hubble: 0, scale: 1, galaxies: new Float64Array(0) }
 
-function composing() {
+function composing(view: object = { count: 0, x: [], y: [] }, firstLight: object | null = null) {
   const camera = new Camera()
   camera.setView(240, 160)
   camera.setPeriod(PERIOD)
@@ -24,7 +25,7 @@ function composing() {
     camera,
     cam: { riding: false, touch: nothing, rideMarker: nothing },
     selection: { id: null },
-    opening: { stage, firstLightAt: () => null, finale: { streakLook: nothing, twinkle: nothing } },
+    opening: Object.assign(Object.create(Opening.prototype), { stage, firstLight, finale: { streakLook: nothing, twinkle: nothing } }),
     fateDirector: { borderFade: nothing },
     galaxyWatch: { sel: null },
     galaxyLabels: { hovered: null },
@@ -41,8 +42,8 @@ function composing() {
     impacts: { look: { set: undefined } },
   }
   const phase = new DrawPhase(deps as unknown as DrawPhaseDeps)
-  const tick = (realTime: number): TickContext => {
-    const c = { at: realTime * 1000, realTime, elapsedMs: 16, frame, epoch: 'cosmos', haloRows: [], view: {}, systemTime: 0, galaxiesImaged: [], selected: undefined, hover: undefined, labelStarId: undefined, overSingularity: false, spin: 0, index: -1, hoverIndex: -1 } as unknown as TickContext
+  const tick = (realTime: number, shown: object = frame): TickContext => {
+    const c = { at: realTime * 1000, realTime, elapsedMs: 16, frame: shown, epoch: 'cosmos', haloRows: [], view, systemTime: 0, galaxiesImaged: [], selected: undefined, hover: undefined, labelStarId: undefined, overSingularity: false, spin: 0, index: -1, hoverIndex: -1 } as unknown as TickContext
     phase.compose(c)
     return c
   }
@@ -55,6 +56,15 @@ describe('the Big Bang in the page', () => {
     expect(stage.age).toBeNull()
     expect(tick(1).sceneState.opening?.age).toBe(0)
     expect(tick(1.05).sceneState.opening?.age ?? 0).toBeCloseTo(0.05, 6)
+  })
+
+  test('the first light sits on its star as this tick draws it, not where the sim has it', () => {
+    const view = { count: 1, id: [7], x: [30], y: [20] }
+    const { tick } = composing(view, { id: 7, born: 0.5, x: 0, y: 0 })
+    const simmed = { ...frame, id: Int32Array.from({ length: COUNT }, (_, k) => (k === 3 ? 7 : 100 + k)) }
+    const light = tick(1, simmed).sceneState.firstLight
+    expect(light?.x).toBeCloseTo(view.x[0], 6)
+    expect(light?.y).toBeCloseTo(view.y[0], 6)
   })
 
   test('the hold joins the one clock after the hold for a civilisation is on it', () => {

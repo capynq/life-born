@@ -1,5 +1,6 @@
 import { smoothstep } from './bangFx'
 import { nearImage } from './period'
+import { bodyPlaceInto } from './strays'
 import { say, type Message } from '../ui/messages'
 import type { FirstKind } from '../ui/milestones'
 import type { HintLine } from '../ui/onboarding'
@@ -24,12 +25,12 @@ export interface FirstLightMark {
   y: number
 }
 
-export interface FirstLightFrame {
+export interface FirstLightView {
   count: number
-  id: ArrayLike<number>
+  id?: ArrayLike<number> | undefined
   x: ArrayLike<number>
   y: ArrayLike<number>
-  period: number
+  pairs?: Parameters<typeof bodyPlaceInto>[1]['pairs']
 }
 
 export interface FirstLightPose {
@@ -52,7 +53,8 @@ export function firstLightAlpha(t: number): number {
 export function firstLightPose(
   mark: FirstLightMark | null,
   now: number,
-  frame: FirstLightFrame | null | undefined,
+  view: FirstLightView,
+  period: number,
   camX: number,
   camY: number,
 ): FirstLightPose | null {
@@ -63,16 +65,12 @@ export function firstLightPose(
   if (age < 0 || age >= FIRST_LIGHT_S) {
     return null
   }
-  if (frame) {
-    for (let i = 0; i < frame.count; i++) {
-      if (frame.id[i] === mark.id) {
-        mark.x = frame.x[i]
-        mark.y = frame.y[i]
-        break
-      }
+  for (let i = 0; i < view.count; i++) {
+    if (view.id?.[i] === mark.id) {
+      bodyPlaceInto(mark, view, i)
+      break
     }
   }
-  const period = frame ? frame.period : 0
   return { x: nearImage(mark.x, camX, period), y: nearImage(mark.y, camY, period), age }
 }
 

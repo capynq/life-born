@@ -108,6 +108,7 @@ export class CivRail {
       if (!live.has(civ)) {
         row.wrap.remove()
         this.rows.delete(civ)
+        this.pointer.forget(civ)
       }
     }
     this.sort(view.rows)

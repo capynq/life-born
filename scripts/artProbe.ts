@@ -4,13 +4,14 @@ import { askNow, stageAsks, type StagedAsk } from './artProbeAsk'
 
 /* The HUD's pictures on whole device pixels (LB-127 follow-up). Boots a saved universe, brings each HUD window and each card kind and tab on screen, and lists every `.art` element and every canvas in #ui whose left, top, width or height times the device pixel ratio is not a whole number (tolerance 0.01 device px, 0.06 at a fractional ratio, where layout units of 1/64 px cannot hold a device pixel exactly). Toasts, hints and the speed pill are hidden for the probe. Questions are staged (artProbeAsk.ts), and the watch states also fail when two marks of a row touch.
    bun scripts/artProbe.ts --url http://127.0.0.1:5289
-   Env: SAVE=<file.lifeborn> (required); DPRS (1,1.5,2), VIEWS (1280x800,1440x900), SCALES (1,1.25,1.5): the combinations; ONLY=state,state limits the states; OUT=<file.json> keeps the offenders and the notes (a state that failed to open is a note, not a pass); WHY=1 adds the fractional ancestors of each offender; ART_LOCK=<dir> is taken (mkdir, retried every 30 s) before the browser starts and removed after; CHROME_PATH as in shoot.ts. Exits 1 when anything is left. */
+   Env: SAVE=<file.lifeborn> (required); DPRS (1,1.5,2), VIEWS (1280x800,1440x900), SCALES (1,1.25,1.5): the combinations; ONLY=state,state limits the states; OUT=<file.json> keeps the offenders and the notes (a state that failed to open is a note, not a pass) and `unseen`, the pictures no state of the run brought on screen, which were not measured; WHY=1 adds the fractional ancestors of each offender; TURN_MS closes the browser after that long; ART_LOCK=<dir> is taken (mkdir, retried every 30 s) before the browser starts and removed after; CHROME_PATH as in shoot.ts. Exits 1 when anything is left. */
 
 const env = process.env
 const base = process.argv[process.argv.indexOf('--url') + 1]
 const csv = (name: string, fallback: string): string[] => (env[name] ?? fallback).split(',')
 const only = env.ONLY === undefined ? null : new Set(env.ONLY.split(','))
-const HIDE = '.toasts, .hint, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent; }'
+/* The growth line is out only once a people's star count has moved, which a paused save never shows: it is kept out here. */
+const HIDE = '.card.is-civ .card-civ-spark[hidden] { display: block !important; } .toasts, .hint, .title-card, .speed-pill, .tooltip { visibility: hidden !important; } #ui * { transition: none !important; animation: none !important; caret-color: transparent; }'
 
 type Win = Window & { __lifeborn: Record<string, (...args: never[]) => unknown> }
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -93,21 +94,33 @@ interface Offender {
   why: string[]
 }
 
-function measure(why: boolean): Offender[] {
+interface Measured {
+  offenders: Offender[]
+  seen: string[]
+  unseen: string[]
+}
+
+function measure(why: boolean): Measured {
   const dpr = window.devicePixelRatio
   const frac = (v: number): number => Math.abs(v * dpr - Math.round(v * dpr))
   const tolerance = Number.isInteger(dpr) ? 0.01 : 0.06
   const round2 = (v: number): number => Math.round(v * 100) / 100
-  const name = (n: Element): string => `${n.tagName.toLowerCase()}${[...n.classList].filter((c) => !c.startsWith('is-')).map((c) => `.${c}`).join('')}`
+  const name = (n: Element): string => `${n.tagName.toLowerCase()}${[...n.classList].filter((c) => !/^(is|has|no)-/.test(c)).map((c) => `.${c}`).join('')}`
+  const pathOf = (n: Element): string => [n.parentElement?.parentElement, n.parentElement, n].flatMap((p) => (p == null || p.id === 'ui' ? [] : [name(p)])).join(' ')
   const out: Offender[] = []
+  const seen = new Set<string>()
+  const unseen = new Set<string>()
   for (const n of document.querySelectorAll('#ui .art, #ui canvas')) {
     if (!n.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+      unseen.add(pathOf(n))
       continue
     }
     const r = n.getBoundingClientRect()
     if (r.width === 0 || r.height === 0 || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) {
+      unseen.add(pathOf(n))
       continue
     }
+    seen.add(pathOf(n))
     const off: Record<string, number> = {}
     for (const k of ['left', 'top', 'width', 'height'] as const) {
       if (frac(r[k]) > tolerance) {
@@ -122,10 +135,9 @@ function measure(why: boolean): Offender[] {
       const pr = p.getBoundingClientRect()
       chain.push(`${name(p)}${frac(pr.left) > tolerance || frac(pr.top) > tolerance ? `@${round2(pr.left)},${round2(pr.top)}` : ''}`)
     }
-    const parents = chain.slice(0, 2).map((c) => c.replace(/@.*/, '')).reverse().join(' ')
-    out.push({ sel: `${parents} ${name(n)}`, off, why: why ? chain.filter((c) => c.includes('@')) : [] })
+    out.push({ sel: pathOf(n), off, why: why ? chain.filter((c) => c.includes('@')) : [] })
   }
-  return out
+  return { offenders: out, seen: [...seen], unseen: [...unseen] }
 }
 
 interface State {
@@ -337,9 +349,13 @@ interface Row {
 const launch = (dpr: number): Promise<Browser> =>
   chromium.launch({ ...(env.CHROME_PATH === undefined ? { channel: 'chrome' } : { executablePath: env.CHROME_PATH }), headless: true, args: [`--force-device-scale-factor=${dpr}`] })
 
-async function probe(found: Record<string, Row>, notes: string[]): Promise<void> {
+async function probe(found: Record<string, Row>, notes: string[], met: Map<string, boolean>): Promise<void> {
   for (const dpr of csv('DPRS', '1,1.5,2').map(Number)) {
     const browser = await launch(dpr)
+    const turn = env.TURN_MS === undefined ? undefined : setTimeout(() => {
+      notes.push('out of time: the browser was closed')
+      void browser.close()
+    }, Number(env.TURN_MS))
     try {
       const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: dpr })).newPage()
       page.on('pageerror', (e) => notes.push(`page error: ${e.message}`))
@@ -361,7 +377,10 @@ async function probe(found: Record<string, Row>, notes: string[]): Promise<void>
               notes.push(`${combo} ${state.name}: ${(error as Error).message.split('\n')[0]}`)
               continue
             }
-            for (const o of await page.evaluate(measure, env.WHY === '1')) {
+            const measured = await page.evaluate(measure, env.WHY === '1')
+            measured.unseen.forEach((sel) => met.set(sel, met.get(sel) ?? false))
+            measured.seen.forEach((sel) => met.set(sel, true))
+            for (const o of measured.offenders) {
               const row = (found[o.sel] ??= { sel: o.sel, states: [], combos: [], worst: {}, why: o.why })
               row.states = [...new Set([...row.states, state.name])]
               row.combos = [...new Set([...row.combos, combo])]
@@ -373,6 +392,7 @@ async function probe(found: Record<string, Row>, notes: string[]): Promise<void>
         }
       }
     } finally {
+      clearTimeout(turn)
       await browser.close()
     }
   }
@@ -381,6 +401,7 @@ async function probe(found: Record<string, Row>, notes: string[]): Promise<void>
 async function main(): Promise<void> {
   const found: Record<string, Row> = {}
   const notes: string[] = []
+  const met = new Map<string, boolean>()
   const lock = env.ART_LOCK
   for (let k = 0; lock !== undefined && k < 40; k++) {
     try {
@@ -391,7 +412,7 @@ async function main(): Promise<void> {
     }
   }
   try {
-    await probe(found, notes)
+    await probe(found, notes, met)
   } finally {
     if (lock !== undefined) {
       rmdirSync(lock)
@@ -405,9 +426,10 @@ async function main(): Promise<void> {
   for (const n of notes) {
     console.log(`  note: ${n}`)
   }
-  console.log(`${rows.length} offenders`)
+  const unseen = [...met].filter(([, seen]) => !seen).map(([sel]) => sel).sort()
+  console.log(`${rows.length} offenders; ${met.size - unseen.length} kinds of picture measured, ${unseen.length} never on screen`)
   if (env.OUT !== undefined) {
-    writeFileSync(env.OUT, `${JSON.stringify({ rows, notes }, null, 1)}\n`)
+    writeFileSync(env.OUT, `${JSON.stringify({ rows, notes, seen: [...met.keys()].filter((sel) => met.get(sel)), unseen }, null, 1)}\n`)
   }
   process.exitCode = rows.length > 0 ? 1 : 0
 }

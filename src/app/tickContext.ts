@@ -31,6 +31,7 @@ export class TickContext {
   galaxyNow: LiveGalaxy | null = null
   view: BodyView = EMPTY_VIEW
   systemTime = 0
+  worldYears = 0
   spin = 0
   renderAlpha = 1
   galaxiesImaged: readonly Galaxy[] = []

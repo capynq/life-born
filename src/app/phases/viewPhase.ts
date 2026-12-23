@@ -64,6 +64,7 @@ export class ViewPhase {
       }
       systemTime = this.visual.step(frame, rendered.epochTime, at, reducedMotion())
       renderAlpha = rendered.alpha
+      c.worldYears = this.visual.years
       const chosen = selection.id ?? -1
       intake.pairs.step(rendered.view, camera, { seed: this.d.params.seed, t: systemTime, wall: c.elapsedMs / 1000, still: reducedMotion(), chosen })
       intake.noteDrawn(view, frame, at, systemTime, flags.selectGas)

@@ -73,7 +73,7 @@ export interface HudPhaseDeps {
 
 /* Below this many years a second the age reads in whole years (LB-128). */
 const FINE_BELOW = 1_000
-const FINE_JUMP = 2
+const FINE_JUMP = { years: 2, seconds: 5 } as const
 
 export class HudPhase {
   private readonly d: HudPhaseDeps
@@ -111,7 +111,7 @@ export class HudPhase {
         galaxyCount: established,
         galaxyForming: galaxies.list.length - established,
         time: this.age.read(speed.paused, frame ? worldSecondsOf(frame) : c.sceneState.time),
-        fineYears: this.fineYears(frame !== null && fineRate * YEARS_PER_GAME_SECOND < FINE_BELOW ? c.systemTime * YEARS_PER_GAME_SECOND : null),
+        fineYears: this.fineYears(frame !== null && fineRate * YEARS_PER_GAME_SECOND < FINE_BELOW ? c.worldYears : null, fineRate * YEARS_PER_GAME_SECOND),
         fineRate,
         epoch,
         count: frame ? frame.count : 0,
@@ -163,13 +163,14 @@ export class HudPhase {
     })
   }
 
-  /* The visual clock can step back a little when the world year catches up; the readout never runs backwards by less than FINE_JUMP years. */
-  private fineYears(years: number | null): number | undefined {
+  /* The guess between two world years can overshoot the next one, most of all while the clock slows down; the readout stands still for that rather than run backwards, up to FINE_JUMP's years or its seconds at the clock's rate. A longer way back is another date, and is shown. */
+  private fineYears(years: number | null, rate: number): number | undefined {
     if (years === null) {
       this.fine = Number.NaN
       return undefined
     }
-    this.fine = Number.isNaN(this.fine) || Math.abs(years - this.fine) > FINE_JUMP ? years : Math.max(this.fine, years)
+    const held = Math.max(FINE_JUMP.years, FINE_JUMP.seconds * rate)
+    this.fine = this.fine - years <= held ? Math.max(this.fine, years) : years
     return this.fine
   }
 

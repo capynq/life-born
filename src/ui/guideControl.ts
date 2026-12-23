@@ -12,11 +12,11 @@ export interface GuideHelp {
 }
 
 const HOSTS = [...new Set(Object.values(GUIDES).map((g) => g.host))].join(', ')
-/* The windows a guide must not cover besides its own: every guide host and the breadcrumb. */
-const OTHERS = `${HOSTS}, .breadcrumb`
+const LOOK_BACK = '.look-back'
+/* The windows a guide must not cover besides its own: every guide host, the look-back window and the breadcrumb. */
+const OTHERS = `${HOSTS}, ${LOOK_BACK}, .breadcrumb`
 /* Room kept round a part scrolled into view, so its outline (2 px out, 2 px wide) is not clipped. */
 const REVEAL_PX = 6
-const LOOK_BACK = '.look-back'
 const LIFE_CARD = '.life-card'
 
 function rectOf(node: Element): Rect {

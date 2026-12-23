@@ -144,6 +144,11 @@
     width: calc-size(fit-content, round(up, size, calc(var(--dp) * 2)));
   }
 
+  /* Centred on the page, so its height is even too. */
+  :where(#ui) .help {
+    height: calc-size(fit-content, round(up, size, var(--q)));
+  }
+
   /* A saved row is as odd or as even as its picture, so the picture centres on whole pixels. */
   :where(#ui) :is(.saved-row, .hud .saved) {
     height: calc-size(fit-content, round(up, size - var(--odd-u), calc(var(--dp) * 2)) + var(--odd-u));
@@ -2394,7 +2399,7 @@
 /* One width for every moment (LB-130): the chips' row and the padding, so the window never re-centres under the pointer. */
 .look-back {
   position: absolute;
-  z-index: var(--z-popover);
+  z-index: var(--z-hint);
   box-sizing: border-box;
   width: calc(var(--unit) * 168);
   display: grid;

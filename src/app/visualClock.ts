@@ -28,6 +28,8 @@ export function worldSecondsOf(frame: (PacedFrame & { epochTime: number }) | nul
 /* The visual clock V. At the cosmic rate it passes the played-back epoch time through untouched. Below it, orbits follow the world-year, and between two moves of that clock V adds the commanded rate times the wall time, never more than one step, so V is continuous even where the world clock moves only at steps (no civ loop yet); a lag between the two clocks at the moment the rung changes decays over CARRY_MS instead of jumping. The decorative spin is a wall-clock turn that fades in as the rung slows, so a planet at a slow rung still turns gently while its orbit stays true; it holds while paused. */
 export class VisualClock {
   spin = 0
+  /* The world year of the last step, as the HUD dates it: the civ loop's year plus `ahead`, at every rung and with no carry. At pace scale 1 the loop can be part of a step past the epoch clock V follows (a save that comes back paused). */
+  years = 0
   private slow = false
   private offset = 0
   private out = Number.NaN
@@ -54,6 +56,7 @@ export class VisualClock {
       this.ahead = Math.min(GAME_SIM.dt, this.ahead + (((frame.speed ?? 0) * (frame.paceScale ?? 1)) * dt) / 1000)
     }
     const raw = worldClock === null ? played : worldClock + this.ahead
+    this.years = frame?.worldYear === undefined ? raw * YEARS_PER_GAME_SECOND : frame.worldYear + this.ahead * YEARS_PER_GAME_SECOND
     if (this.offset !== 0) {
       this.offset *= Math.exp(-dt / CARRY_MS)
       if (Math.abs(this.offset) < 1e-9) {

@@ -1,5 +1,6 @@
 import { CLOSE_TIP } from './actions'
 import { element, iconButton, setText } from './dom'
+import { FRAME_CAP, FRAME_MAX } from './guideFrame.constants'
 import { guideBase, type GuideManifest } from './guideManifest'
 import { clampMark, frameSizeFor, frameView, type Rect, type Size } from './guidePlace'
 import { guideLines } from './guideText'
@@ -8,10 +9,6 @@ import { iconSvg, type IconName } from './icons'
 import { attachElementTip, type TipLayer } from './tooltip'
 
 /* The guide panel (LB-124 guides): the guide's title, a picture frame that shows the window's real screenshot at its own size with one part outlined, one or two lines of words, and arrows and dots to step. Arrow keys, Home and End step while focus is inside; the dots and arrows are buttons. It draws only when it opens or steps. */
-
-export const FRAME_MAX: Size = { w: 300, h: 196 }
-/* The most a frame grows to hold a guide's largest highlight; the panel widens with it. */
-export const FRAME_CAP: Size = { w: 600, h: 340 }
 
 export interface GuidePanelHandlers {
   close(): void

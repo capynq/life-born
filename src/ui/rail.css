@@ -475,8 +475,13 @@
 }
 
 /* The selected people's plate stays, so it gives way to a window that opens over the map. */
-#ui:has(> :is(.galaxy-list, .help, .feed, .calendar):not([hidden])) .rail-plate.is-held {
+#ui:has(> :is(.galaxy-list, .help, .feed, .calendar, .look-back):not([hidden])) .rail-plate.is-held {
   display: none;
+}
+
+/* The look back stands where the plates slide out: the plate of a row pointed at lies over it. */
+#ui:has(> .look-back:not([hidden])) > .civ-rail {
+  z-index: var(--z-popover);
 }
 
 #ui.reduce-motion :is(.civ-row, .civ-row .civ-badge, .civ-news, .rail-plate) {

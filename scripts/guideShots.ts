@@ -4,44 +4,42 @@ import { join, resolve } from 'node:path'
 import { chromium, type Page } from 'playwright-core'
 import { GUIDES, GUIDE_IDS, type GuideId } from '../src/ui/guides'
 import { MANIFEST_FILE, type GuideManifest, type GuideShot } from '../src/ui/guideManifest'
-import { sceneNotes } from './guidePage'
-import { hook, SCENES, sleep, viewOff, type Box, type Scene } from './guideScenes'
+import { askNow, stageAsks } from './artProbeAsk'
+import { hook, MARK_PAD, sceneNotes, settle, sleep, stopClock, unionCrop } from './guidePage'
+import { viewOff } from './guideMapScenes'
 import { indexedPng } from './guidePng'
+import { SCENES } from './guideScenes'
+import type { Box, Scene } from './guideScene.types'
 
 /* The [?] guide pictures (LB-124 guides): boots the game, brings each window into a scene's state and writes its cropped screenshot at 1x and 2x (indexed PNG) into public/guide/, with manifest.json holding each picture's size and each step's highlight box, measured from the live element the step names in src/ui/guides.ts.
    bun run guide-shots [--url http://127.0.0.1:5291]
-   A loaded universe stays paused until a scene waits for something to happen. The home picture wants a save with a home world at war (shot alone, ONLY=home, before the clock has run) and the timeline one whose star birth is about to peak.
-   Env: SAVE=<file.lifeborn> resumes a universe file; otherwise SEED (2) is run at the fastest clock until CIVS (4) civilisations live. The committed set was shot from saves with many civilisations (the home picture and the timeline from two others); a young seed may lack a civilisation with neighbours, an edge banner or a waiting question, and the run then names each step left without a picture and exits 1. A picture not taken keeps its last shot: the manifest is carried over, then steps no guide has and files no step uses are dropped. PORT (5291) for the Vite it starts when no --url is given. GUIDE_LOCK=<dir> is taken (mkdir) before the browser starts and removed after. ONLY=img,img shoots some pictures. ASK_MS (240000) bounds the wait for a civilisation's question. CHROME_PATH as in shoot.ts. */
+   A loaded universe stays paused; a scene that needs the clock runs it. A set is shot in parts, each from the save that shows it best: the home world from one at war, the rail and the look back from one whose peoples have countries, the map, the galaxy and watching from one with many starfaring peoples, the question from one whose people face the leap, the timeline from one whose star birth has peaked.
+   Env: SAVE=<file.lifeborn> resumes a universe file; otherwise SEED (2) is run at the fastest clock until CIVS (4) civilisations live. The run names each step left without a picture and exits 1. A picture not taken keeps its last shot: the manifest is carried over, then steps no guide has and files no step uses are dropped. PORT (5291) for the Vite it starts when no --url is given. GUIDE_LOCK=<dir> is taken (mkdir) before the browser starts and removed after; a run that finds it held stops at once. TURN_MS (110000) is the longest a run with a lock keeps the browser. ONLY=img,img shoots some pictures. CHROME_PATH as in shoot.ts. */
 
 const ROOT = resolve(import.meta.dirname, '..')
 const OUT = join(ROOT, 'public', 'guide')
 const VIEW = { width: 1280, height: 800 }
-const PAD = 10
-const TALL = 1400
-const MARK_PAD = 3
 const env = process.env
 const argUrl = process.argv.indexOf('--url') >= 0 ? process.argv[process.argv.indexOf('--url') + 1] : undefined
 const only = env.ONLY === undefined ? null : new Set(env.ONLY.split(','))
 /* Steps or scenes that kept an old picture or got no highlight: the run exits 1. */
 const failed: string[] = []
 
-const HIDE = `.toasts, .hint, .title-card, .speed-pill, .tooltip, .breadcrumb { visibility: hidden !important; }
+/* The 1x picture is the ratio 2 page at half size, so text boxes round to whole CSS pixels here, not to the page's half ones: the picture after a text (the growth line) then stays sharp in both. */
+const HIDE = `#ui { --dp: 1px !important; }
+.toasts, .hint, .title-card, .speed-pill, .tooltip, .breadcrumb, .guide-btn.is-corner { visibility: hidden !important; }
 #ui * { transition: none !important; animation: none !important; caret-color: transparent; }`
-const NO_CANVAS = '#view, .civ-banners, .galaxy-label, .system-label { visibility: hidden !important; }'
+const NO_CANVAS = '#view { visibility: hidden !important; }'
 
-async function takeLock(dir: string | undefined): Promise<void> {
+function takeLock(dir: string | undefined): void {
   if (dir === undefined) {
     return
   }
-  for (let k = 0; k < 40; k++) {
-    try {
-      mkdirSync(dir)
-      return
-    } catch {
-      await sleep(30000)
-    }
+  try {
+    mkdirSync(dir)
+  } catch {
+    throw new Error(`lock ${dir} is held; try again later`)
   }
-  throw new Error(`lock ${dir} still held`)
 }
 
 async function startVite(port: number): Promise<ChildProcess> {
@@ -63,6 +61,7 @@ async function waitFor(page: Page, test: string, ms: number): Promise<void> {
 }
 
 async function boot(page: Page, base: string): Promise<void> {
+  await stageAsks(page)
   if (env.SAVE !== undefined) {
     await page.goto(`${base}/?threads=2&resume=0&director=0`, { waitUntil: 'load', timeout: 120000 })
     await waitFor(page, 'window.__lifeborn?.frame() != null', 90000)
@@ -80,60 +79,25 @@ async function boot(page: Page, base: string): Promise<void> {
     await waitFor(page, `(window.__lifeborn.civs()?.civs.length ?? 0) >= ${Number(env.CIVS ?? 4)}`, 1500000)
   }
   await page.addStyleTag({ content: HIDE })
-  await hook(page, 'setYears', 2.8e6)
+  await stopClock(page)
+  await settle(page, 1200)
 }
 
-async function pause(page: Page, on: boolean): Promise<void> {
-  const label = await page.locator('[data-action="pause"]').getAttribute('aria-label')
-  if ((label === 'Pause') === on) {
-    await page.keyboard.press('Space')
-    await sleep(300)
-  }
-}
-
-/* Saves each civilisation's capital world, so their questions come to you, and runs until one asks. */
-async function awaitAsk(page: Page): Promise<boolean> {
-  await pause(page, false)
-  const count = (await hook<{ civs: unknown[] } | null>(page, 'civs'))?.civs.length ?? 0
-  for (let k = 0; k < Math.min(count, 8); k++) {
-    await page.keyboard.press('j')
-    await sleep(2500)
-    const saved = await page.evaluate(() => [...document.querySelectorAll('.card-bookmark')].find((n) => n.getClientRects().length > 0)?.getAttribute('aria-pressed') ?? null)
-    if (saved === 'false') {
-      await page.keyboard.press('b')
-      await sleep(300)
-    }
-  }
-  await hook(page, 'setYears', 11e6)
-  try {
-    await waitFor(page, "[...document.querySelectorAll('.ask-card')].some((n) => n.getClientRects().length > 0)", Number(env.ASK_MS ?? 240000))
-    return true
-  } catch {
-    return false
-  }
-}
-
-function boxOf(r: { left: number; top: number; width: number; height: number }): Box {
+function rectBox(r: { left: number; top: number; width: number; height: number }): Box {
   return { x: r.left, y: r.top, w: r.width, h: r.height }
 }
 
-async function hostBox(page: Page, selector: string): Promise<Box | null> {
-  const r = await page.evaluate((s) => {
-    const node = [...document.querySelectorAll(s)].find((n) => n.getClientRects().length > 0)
-    const b = node?.getBoundingClientRect()
-    return b === undefined ? null : { left: b.left, top: b.top, width: b.width, height: b.height }
-  }, selector)
-  return r === null ? null : boxOf(r)
-}
+/* A window's frame and the highlight's own padding. */
+const EDGE_INSET = 10
 
-function clampBox(b: Box, height: number): Box {
+function clampBox(b: Box): Box {
   const x = Math.max(0, Math.floor(b.x))
   const y = Math.max(0, Math.floor(b.y))
-  return { x, y, w: Math.min(VIEW.width, Math.ceil(b.x + b.w)) - x, h: Math.min(height, Math.ceil(b.y + b.h)) - y }
+  return { x, y, w: Math.min(VIEW.width, Math.ceil(b.x + b.w)) - x, h: Math.min(VIEW.height, Math.ceil(b.y + b.h)) - y }
 }
 
 async function partBox(page: Page, root: string | null, part: string, all: boolean, crop: Box): Promise<Box | null> {
-  const r = await page.evaluate(([hostSel, sel, every, c]) => {
+  const r = await page.evaluate(([hostSel, sel, every, c, inset]) => {
     const scope = hostSel === null ? document : [...document.querySelectorAll(hostSel)].find((n) => n.getClientRects().length > 0)
     const inside = (n: Element): boolean => {
       const b = n.getBoundingClientRect()
@@ -146,9 +110,12 @@ async function partBox(page: Page, root: string | null, part: string, all: boole
     }
     const left = Math.min(...boxes.map((b) => b.left))
     const top = Math.min(...boxes.map((b) => b.top))
-    return { left, top, width: Math.max(...boxes.map((b) => b.right)) - left, height: Math.max(...boxes.map((b) => b.bottom)) - top }
-  }, [root, part, all, crop] as const)
-  return r === null ? null : boxOf(r)
+    const bottom = Math.max(...boxes.map((b) => b.bottom))
+    /* A list longer than its window scrolls: the highlight ends inside the window's edge. */
+    const floor = scope instanceof Element ? scope.getBoundingClientRect().bottom : bottom
+    return { left, top, width: Math.max(...boxes.map((b) => b.right)) - left, height: (bottom > floor ? floor - inset : bottom) - top }
+  }, [root, part, all, crop, EDGE_INSET] as const)
+  return r === null ? null : rectBox(r)
 }
 
 function relative(b: Box, crop: Box): Box | null {
@@ -167,20 +134,21 @@ function stepsOf(scene: Scene): string[] {
   return GUIDES[scene.guide].steps.map((s) => s.key.split('.')[1]).filter((name) => !taken.has(name))
 }
 
+/* Every window but the picture's own is out of sight, so none stands in its edge. */
+function onlyWindows(list: readonly string[]): string {
+  const own = list.join(', ')
+  return `#ui > :not(:is(${own}), :has(${own})) { visibility: hidden !important; }`
+}
+
 async function shoot(page: Page, scene: Scene, manifest: { images: Record<string, { w: number; h: number }>; steps: Record<string, GuideShot> }, report: string[]): Promise<number> {
   const spec = GUIDES[scene.guide]
-  const height = scene.tall === true ? TALL : VIEW.height
-  await page.setViewportSize({ width: VIEW.width, height })
   await scene.setup(page)
-  await pause(page, true)
-  const style = await page.addStyleTag({ content: `${scene.canvas === true ? '' : NO_CANVAS} ${scene.hide === undefined ? '' : `${scene.hide} { visibility: hidden !important; }`}` })
-  await sleep(400)
-  const host = await hostBox(page, spec.host)
-  const raw = scene.crop !== undefined ? await scene.crop(page) : host === null ? null : { x: host.x - PAD, y: host.y - PAD, w: host.w + 2 * PAD, h: host.h + 2 * PAD }
-  if (raw === null) {
-    throw new Error(`${scene.img}: ${spec.host} not shown`)
+  if (scene.running !== true) {
+    await stopClock(page)
   }
-  const crop = clampBox(raw, height)
+  const style = await page.addStyleTag({ content: `${scene.canvas === true ? '' : NO_CANVAS} ${onlyWindows(scene.windows ?? [spec.host])}` })
+  await sleep(400)
+  const crop = clampBox(scene.crop !== undefined ? await scene.crop(page) : await unionCrop(page, [spec.host]))
   const blurred = await page.evaluate((c) => [...document.querySelectorAll('#ui canvas')].flatMap((n) => {
     const b = n.getBoundingClientRect()
     const off = b.width > 0 && b.right > c.x && b.left < c.x + c.w && b.bottom > c.y && b.top < c.y + c.h && (b.left % 1 !== 0 || b.top % 1 !== 0)
@@ -223,9 +191,43 @@ async function shoot(page: Page, scene: Scene, manifest: { images: Record<string
     manifest.steps[step.key] = { img: scene.img, mark: mark === null ? null : [mark.x, mark.y, mark.w, mark.h] }
   }
   await style.evaluate((node) => (node as HTMLElement).remove())
-  await pause(page, false)
-  await page.setViewportSize(VIEW)
   return bytes
+}
+
+/* The map's pictures first, while the loaded universe is as saved, then those of a standing clock, then those that run it. */
+async function shootAll(base: string, manifest: Parameters<typeof shoot>[2], report: string[]): Promise<number> {
+  let total = 0
+  const browser = await chromium.launch(env.CHROME_PATH === undefined ? { channel: 'chrome', headless: true } : { executablePath: env.CHROME_PATH, headless: true })
+  const turn = env.GUIDE_LOCK === undefined ? undefined : setTimeout(() => {
+    report.push('out of time: the browser was closed')
+    void browser.close()
+  }, Number(env.TURN_MS ?? 110000))
+  try {
+    const page = await (await browser.newContext({ viewport: VIEW, deviceScaleFactor: 2 })).newPage()
+    page.on('pageerror', (e) => report.push(`page error: ${e.message}`))
+    await boot(page, base)
+    const wanted = SCENES.filter((s) => only === null || only.has(s.img))
+    const turnOf = (s: Scene): number => (s.canvas === true ? 0 : s.running === true ? 2 : 1)
+    for (const scene of wanted.sort((a, b) => turnOf(a) - turnOf(b))) {
+      try {
+        if (scene.canvas !== true) {
+          await viewOff(page)
+        }
+        total += await shoot(page, scene, manifest, report)
+        console.log(`${scene.img}: ${manifest.images[scene.img].w}x${manifest.images[scene.img].h}`)
+      } catch (error) {
+        report.push(`${scene.img}: ${(error as Error).message.split('\n')[0]}; its picture is unchanged`)
+        failed.push(scene.img)
+      }
+      if (scene.guide === 'ask' && !page.isClosed()) {
+        await askNow(page, [])
+      }
+    }
+  } finally {
+    clearTimeout(turn)
+    await browser.close()
+  }
+  return total
 }
 
 async function main(): Promise<void> {
@@ -236,49 +238,16 @@ async function main(): Promise<void> {
   const base = argUrl ?? `http://127.0.0.1:${env.PORT ?? 5291}`
   const report: string[] = []
   let total = 0
-  await takeLock(env.GUIDE_LOCK)
   try {
-    const browser = await chromium.launch(env.CHROME_PATH === undefined ? { channel: 'chrome', headless: true } : { executablePath: env.CHROME_PATH, headless: true })
+    takeLock(env.GUIDE_LOCK)
     try {
-      const page = await (await browser.newContext({ viewport: VIEW, deviceScaleFactor: 2 })).newPage()
-      page.on('pageerror', (e) => report.push(`page error: ${e.message}`))
-      await boot(page, base)
-      const wanted = SCENES.filter((s) => only === null || only.has(s.img))
-      const run = async (scene: Scene): Promise<void> => {
-        try {
-          total += await shoot(page, scene, manifest, report)
-          console.log(`${scene.img}: ${manifest.images[scene.img].w}x${manifest.images[scene.img].h}`)
-        } catch (error) {
-          report.push(`${scene.img}: ${(error as Error).message.split('\n')[0]}; its picture is unchanged`)
-          failed.push(scene.img)
-        }
-      }
-      /* The map's pictures first, while the loaded universe is as saved; the clock runs on through the rest. */
-      for (const scene of wanted.filter((s) => s.canvas === true)) {
-        await run(scene)
-      }
-      await viewOff(page)
-      const ask = wanted.find((s) => s.guide === 'ask')
-      if (ask !== undefined) {
-        if (await awaitAsk(page)) {
-          total += await shoot(page, ask, manifest, report)
-          await page.keyboard.press(String(await page.locator('.ask-answers .ask-answer').count()))
-        } else {
-          report.push('ask: no question came; its picture is unchanged')
-          failed.push('ask')
-        }
-        await hook(page, 'setYears', 2.8e6)
-      }
-      for (const scene of wanted.filter((s) => s !== ask && s.canvas !== true)) {
-        await run(scene)
-      }
+      total = await shootAll(base, manifest, report)
     } finally {
-      await browser.close()
+      if (env.GUIDE_LOCK !== undefined) {
+        rmdirSync(env.GUIDE_LOCK)
+      }
     }
   } finally {
-    if (env.GUIDE_LOCK !== undefined) {
-      rmdirSync(env.GUIDE_LOCK)
-    }
     vite?.kill()
   }
   const keys = new Set(GUIDE_IDS.flatMap((id: GuideId) => GUIDES[id].steps.map((s) => s.key)))

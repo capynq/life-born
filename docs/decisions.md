@@ -12,6 +12,8 @@ The owner's decisions, newest first, one bullet each. The reason is given when a
 - **A star is drawn once, where it really is** (owner: "let it be in single instance"; LB-136). No copy of the sun in a planet's sky; both stars of a pair.
 - **Double stars are two bodies on real orbits** (owner: "draw their more-less real gravity and trajectories as two separated body"; LB-137), each one selectable.
 - **A dead star's cloud grows with the zoom** (owner: "we shouldn't use such ... approach of pseudo parallax"; LB-138). No size on screen is held.
+- **Up close a galaxy is a body of light, with no line round it** (owner: "improve this kind of natural view render of galaxy borders and halos after zoom in", then the choices "dim body of the galaxy" and "no line, the galaxy lights up"; LB-140). Its arms, dust and core stay behind the real stars as dim gas and faint star points that grow with the zoom. A pointed or selected galaxy brightens and thins out softly past its edge, and stars that are not its members dim a little. This replaces "one smooth outline each" (2026-11-19) and the two-level edge (2026-11-20).
+- **The system you look at comes first** (owner, playing: "prioritize more detailed and simulated behavior inside solar system we look at, and deprioritize outer world a bit, and it is about everything, not only traffic"; LB-141, LB-142). Detail, fine steps and frame time go to the system in view; the rest of the universe may be updated more coarsely.
 
 ## 2026-12-22
 

@@ -103,6 +103,12 @@ export class StubElement {
       this.heard.push([type, act])
     }
   }
+  fire(type: string, event: object = {}): void {
+    this.heard.filter(([name]) => name === type).forEach(([, act]) => act({ target: this, ...event }))
+  }
+  getBoundingClientRect(): { left: number; top: number; right: number; bottom: number; width: number; height: number } {
+    return { left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 }
+  }
   matches(): boolean {
     return false
   }

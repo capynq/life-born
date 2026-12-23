@@ -123,7 +123,7 @@ export class DrawPhase {
     }
     const cosmicAge = frame ? frame.epochTime : 0
     const darkLine = cosmicOn ? darkAgesLine(cosmicAge, milestones.has('star')) : null
-    const firstLightNow = cosmicOn ? opening.firstLightAt(realTime, frame, camera.x, camera.y) : null
+    const firstLightNow = cosmicOn ? opening.firstLightAt(realTime, view, frame?.period ?? 0, camera.x, camera.y) : null
     const state: SceneState = {
       epoch,
       close: closeScene ?? undefined,

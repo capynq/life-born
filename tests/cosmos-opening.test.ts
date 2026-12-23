@@ -88,17 +88,17 @@ describe('cosmos opening', () => {
     expect(firstLightAlpha(4.5)).toBe(0)
     expect(firstLightAlpha(5)).toBe(0)
 
-    const frame = { count: 2, id: [7, 9], x: [40, 300], y: [-20, 80], period: 0 }
+    const drawn = { count: 2, id: [7, 9], x: [40, 300], y: [-20, 80] }
     const mark = { id: 7, born: 10, x: 0, y: 0 }
-    const start = firstLightPose(mark, 10.3, frame, 12, -7)
+    const start = firstLightPose(mark, 10.3, drawn, 0, 12, -7)
     expect(start?.x).toBe(40)
     expect(start?.y).toBe(-20)
     expect(start?.age).toBeCloseTo(0.3, 9)
-    frame.x[0] = 55
-    expect(firstLightPose(mark, 10.5, frame, 12, -7)?.x).toBe(55)
-    expect(firstLightPose(mark, 14.6, frame, 12, -7)).toBeNull()
-    expect(firstLightPose(null, 10, frame, 0, 0)).toBeNull()
-    const wrapped = firstLightPose({ id: 1, born: 0, x: 980, y: 0 }, 0.5, { count: 0, id: [], x: [], y: [], period: 1000 }, -10, 0)
+    drawn.x[0] = 55
+    expect(firstLightPose(mark, 10.5, drawn, 0, 12, -7)?.x).toBe(55)
+    expect(firstLightPose(mark, 14.6, drawn, 0, 12, -7)).toBeNull()
+    expect(firstLightPose(null, 10, drawn, 0, 0, 0)).toBeNull()
+    const wrapped = firstLightPose({ id: 1, born: 0, x: 980, y: 0 }, 0.5, { count: 0, id: [], x: [], y: [] }, 1000, -10, 0)
     expect(wrapped?.x).toBe(-20)
 
     const spotAt = (cam: Camera, pose: FirstLightPose) => {

@@ -29,7 +29,7 @@ export class PairEnds {
   private partings: Parting[] = []
   private ends: { x: number; y: number; ghosts: Ghost[]; spent: number }[] = []
   readonly strays = new Map<number, Stray>()
-  gone: Ghost[] = []
+  readonly gone: Ghost[] = []
 
   /* A dead star's ghosts are given at their world places (`dx`, `dy`). */
   leave(id: number, { star, middle, ghosts = [] }: Setting): void {
@@ -47,7 +47,10 @@ export class PairEnds {
   }
 
   private stepGone(step: number, still: boolean): void {
-    this.gone = []
+    this.gone.length = 0
+    if (this.ends.length === 0) {
+      return
+    }
     this.ends = this.ends.filter((e) => {
       const left = 1 - smooth(e.spent / PART_S)
       this.gone.push(...e.ghosts.map((g) => ({ ...g, disc: g.disc * left, dx: e.x + g.dx * left, dy: e.y + g.dy * left })))

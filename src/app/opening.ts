@@ -108,8 +108,8 @@ export class Opening {
     }
   }
 
-  firstLightAt(realTime: number, frame: Parameters<typeof firstLightPose>[2], camX: number, camY: number) {
-    return firstLightPose(this.firstLight, realTime, frame, camX, camY)
+  firstLightAt(realTime: number, view: Parameters<typeof firstLightPose>[2], period: number, camX: number, camY: number) {
+    return firstLightPose(this.firstLight, realTime, view, period, camX, camY)
   }
 
   onEvent(kind: FateKind): void {

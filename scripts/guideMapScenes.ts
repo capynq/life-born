@@ -2,16 +2,24 @@ import type { Page } from 'playwright-core'
 import { ART_SCALE } from '../src/config'
 import { Kind } from '../src/sim/bodies'
 import { decodePng } from './guidePng'
-import { escapeAll, hook, press, sceneNotes, settle } from './guidePage'
-import type { Box, Scene } from './guideScenes'
+import { escapeAll, hook, press, sceneNotes, settle, stopClock } from './guidePage'
+import type { Box, Scene } from './guideScene.types'
 
 /* The map guide's pictures (LB-124 guides): the civilisations view staged on the crowded capital's galaxy, with each step's highlight found on the map's own pixels, lanes or banners, and the pick step centred on a settled star that is picked, with the clock paused first so that everything is still under its highlight when the picture is taken. */
 
 /* World units: about half a view at the map's zoom. */
 const NEAR = 300
 
-/* World units from the crowd's middle to its edge, where it thins into open space. */
-const EDGE = { x: 110, y: 100 }
+/* World units from the crowd's middle to its edges, where it thins into open space: the views the map's picture tries, for one with a banner well inside it and another at the screen's edge. */
+const EDGES = [
+  { x: 110, y: 100 },
+  { x: 60, y: 60 },
+  { x: 0, y: 90 },
+  { x: 90, y: 0 },
+  { x: 110, y: -90 },
+  { x: 0, y: -90 },
+  { x: 0, y: 0 },
+] as const
 
 /* The capital with the most other capitals in view with it: the crowded galaxy, where the map has the most to show. */
 async function capitalStar(page: Page): Promise<number> {
@@ -38,13 +46,6 @@ function around(at: { x: number; y: number }, w: number, h: number): Box {
   return { x: Math.round(Math.min(1280 - w, Math.max(0, at.x - w / 2))), y: Math.round(Math.min(800 - h, Math.max(0, at.y - h / 2))), w, h }
 }
 
-/* The runner lets the clock go on again after each picture. */
-async function stopClock(page: Page): Promise<void> {
-  if ((await page.locator('[data-action="pause"]').getAttribute('aria-label')) === 'Pause') {
-    await press(page, 'Space', 300)
-  }
-}
-
 async function mapAt(page: Page, zoom: number, from = { x: 0, y: 0 }): Promise<void> {
   await escapeAll(page)
   await stopClock(page)
@@ -55,7 +56,7 @@ async function mapAt(page: Page, zoom: number, from = { x: 0, y: 0 }): Promise<v
   }
 }
 
-const CELL = 48
+const CELL = 96
 const PANE = { darkest: 30, lightest: 110, colour: 0.35 }
 const LAND_MIN = 0.5
 /* A spot shows a border when a second hue has at least this much of its glass. */
@@ -300,13 +301,18 @@ export async function viewOff(page: Page): Promise<void> {
   }
 }
 
+/* The names over the map. */
+const ON_MAP = ['.civ-banners', '.galaxy-label', '.system-label'] as const
+
+const MAP_CROP: Box = { x: 312, y: 0, w: 968, h: 800 }
+
 export const MAP_SCENES: readonly Scene[] = [
   {
     img: 'map-view',
     guide: 'map',
     steps: ['view'],
     canvas: true,
-    hide: '.hud, .controls, .card',
+    windows: ['.civ-rail', ...ON_MAP],
     setup: async (page) => {
       await mapAt(page, MAP_ZOOM)
     },
@@ -320,11 +326,17 @@ export const MAP_SCENES: readonly Scene[] = [
     guide: 'map',
     steps: ['land', 'traffic', 'banner', 'edge'],
     canvas: true,
-    hide: '.hud, .controls, .card',
+    windows: ON_MAP,
     setup: async (page) => {
-      await mapAt(page, MAP_ZOOM, EDGE)
+      for (const from of EDGES) {
+        await mapAt(page, MAP_ZOOM, from)
+        const inside = await bannerIn(page, MAP_CROP, '.civ-banner:not(.is-edge)', 22)
+        if (inside !== null && (await bannerIn(page, MAP_CROP, '.civ-banner.is-edge', 0, true)) !== null) {
+          return
+        }
+      }
     },
-    crop: () => Promise.resolve({ x: 312, y: 0, w: 968, h: 800 }),
+    crop: () => Promise.resolve(MAP_CROP),
     marks: async (page, crop) => {
       const bare = await bareMap(page, crop)
       const names = await namesIn(page, crop)
@@ -336,7 +348,7 @@ export const MAP_SCENES: readonly Scene[] = [
     guide: 'map',
     steps: ['pick'],
     canvas: true,
-    hide: '.civ-rail, .hud, .controls, .card, .civ-banners',
+    windows: ['.galaxy-label', '.system-label'],
     setup: async (page) => {
       await mapAt(page, PICK_ZOOM)
       const star = await pickStar(page)
