@@ -217,7 +217,7 @@ describe('the civilisation paint on a globe', () => {
     expect(Array.from(draw(bare, 14, 6.5))).toEqual(Array.from(strip.pixels))
   })
 
-  test('the close-up draws the civ: inks on the night side and lights, stations as crosses from a big globe', () => {
+  test('the close-up draws the civ: the lights of its towns by night, stations as crosses from a big globe', () => {
     const planetSeedOf = planetSeed(11, 0)
     const planet = samplePlanet('temperate', 11)
     planet.period = 1000
@@ -242,7 +242,7 @@ describe('the civilisation paint on a globe', () => {
     const look = civ(STAGE.starfaring, 0.55)
     for (const R of [40, 120]) {
       const lutDraw = draw(look, R, true)
-      expect(lutDraw.inks).toBeGreaterThan(R)
+      expect(lutDraw.inks).toBeGreaterThan(R / 4)
       expect(draw(undefined, R, true).inks).toBe(0)
       expect(Array.from(lutDraw.pixels)).toEqual(Array.from(draw(look, R, false).pixels))
     }
@@ -303,13 +303,13 @@ describe('the civilisation paint on a globe', () => {
 })
 
 const PINS = {
-  settled: 1232017603,
-  cities: 2247956516,
-  starfaring: 3678421947,
-  war: 763593924,
-  golden: 1848399476,
+  settled: 1969818751,
+  cities: 1488116014,
+  starfaring: 1256787041,
+  war: 3349703942,
+  golden: 2343687975,
   ended: 291935034,
-  colony: 738139421,
+  colony: 4251011788,
   ice: 712664412,
 }
 

@@ -1,3 +1,4 @@
+import type { PaintLayer } from '../../surface/overlay'
 import type { Climate, Surface } from '../../surface/types'
 import { ringInto, ringOuterE, ringPass } from '../closeGlobeRing'
 import { blankShading } from '../closeGlobeShade'
@@ -7,6 +8,11 @@ import type { Framebuffer } from '../framebuffer'
 import { cellCodesFor } from '../globeDetail'
 import { DEFAULT_TILT, globeLightInto, TAU, type GlobeLight } from '../globeLight'
 import type { GlobeOptions } from '../globe'
+import { fieldsLayerOf } from '../towns/townFields'
+import { TownGlow } from '../towns/townGlow'
+import { townSitesOf } from '../towns/townSites'
+import { stampTowns } from '../towns/townStamp'
+import type { WorldMap } from '../worldMap'
 import { skyStep, turnsOfStep } from './cloudClock'
 import { driftAt } from './deckDrift'
 import { GroundView } from './groundView'
@@ -26,14 +32,16 @@ const shading = blankShading()
 const sprite = newSpriteBuffers()
 const tables: SpriteTable[] = []
 const whole = new GroundView()
+const glow = new TownGlow()
 
 interface Codes {
   surface: Surface
-  floor: number
+  fields: PaintLayer | null
   codes: Uint8Array
 }
 
-const codesOf = new WeakMap<object, Codes>()
+/* One for each river floor, so a card and a strip that show the same world side by side do not push each other out. */
+const codesOf = new WeakMap<object, Map<number, Codes>>()
 
 function tableFor(R: number, half: number, halfY: number, tilt: number): SpriteTable {
   const at = tables.findIndex((t) => t.R === R && t.half === half && t.halfY === halfY && t.tilt === tilt)
@@ -46,16 +54,25 @@ function tableFor(R: number, half: number, halfY: number, tilt: number): SpriteT
 }
 
 /* Each cell's shade, with only the rivers wide enough for a globe this size. */
-function codesFor(surface: Surface, climate: Climate | undefined, R: number): Uint8Array {
+function codesFor(surface: Surface, climate: Climate | undefined, R: number, map: WorldMap | null): Uint8Array {
   const floor = RIVER_FLOORS.find((step) => R >= step.from)?.floor ?? 1
   const by = climate ?? surface
-  const hit = codesOf.get(by)
-  if (hit !== undefined && hit.surface.terrain === surface.terrain && hit.floor === floor) {
+  const fields = fieldsLayerOf(surface, climate, map)
+  let kept = codesOf.get(by)
+  if (kept === undefined) {
+    kept = new Map()
+    codesOf.set(by, kept)
+  }
+  const hit = kept.get(floor)
+  if (hit !== undefined && hit.surface.terrain === surface.terrain && hit.fields === fields) {
     return hit.codes
   }
   const wide = climate === undefined ? undefined : { ...climate, river: climate.river.map((order) => (order >= floor ? order : 0)) }
   const codes = cellCodesFor(surface, wide)
-  codesOf.set(by, { surface, floor, codes })
+  fields?.code.forEach((paint, cell) => {
+    codes[cell] = paint > 0 ? paint - 1 : codes[cell]
+  })
+  kept.set(floor, { surface, fields, codes })
   return codes
 }
 
@@ -88,7 +105,8 @@ export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefin
   s.rotTurns = opts.rotation / TAU
   s.W = s.cols = surface.cols
   s.H = s.rows = surface.rows
-  s.code = codesFor(surface, climate, R)
+  const map = opts.map !== undefined && opts.map !== null && opts.map.land.cols === surface.cols && opts.map.land.rows === surface.rows ? opts.map : null
+  s.code = codesFor(surface, climate, R, map)
   const step = skyStep(opts.sky ?? 0, R)
   s.clouds = opts.clouds ?? true
   s.cloudTurns = turnsOfStep(step, R)
@@ -100,8 +118,16 @@ export function drawSmallGlobe(fb: Framebuffer, emissive: Float32Array | undefin
   ringInto(s, ring)
   ensureSprite(sprite, Math.ceil(2 * Math.max(half, halfY)))
   shadeRelief(table, s, look, view, sprite)
+  const towns = opts.towns === false ? null : townSitesOf(climate, map, surface.cols, surface.rows, surface.seed)
+  glow.clear()
+  if (towns !== null) {
+    stampTowns({ s, buf: sprite, glow, half, halfY, clouds: s.clouds && look.sky !== null ? view.clouds : null }, towns, 0, 1)
+  }
   if (ring !== null) {
     ringPass(ring, R, half, s, sprite, halfY)
   }
   blit(fb, ix, iy, sprite, emissive !== undefined)
+  if (emissive !== undefined) {
+    glow.shine(fb, sprite, ix, iy)
+  }
 }

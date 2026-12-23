@@ -4,6 +4,7 @@ import { stationPass } from './closeGlobeOrbit'
 import type { Framebuffer } from './framebuffer'
 import type { GroundView } from './relief/groundView'
 import { drawSmallGlobe } from './relief/smallGlobe'
+import type { WorldMap } from './worldMap'
 
 export interface GlobeOptions {
   rotation: number
@@ -20,6 +21,10 @@ export interface GlobeOptions {
   drift?: number
   /* How far the clouds have slid round (relief/cloudClock.ts), in turns. */
   sky?: number
+  /* The home world's map, where the page holds it: its real towns light the night. */
+  map?: WorldMap | null
+  /* Off under a view that marks the towns itself. */
+  towns?: boolean
 }
 
 export * from './globeLight'

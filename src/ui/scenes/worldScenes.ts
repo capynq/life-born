@@ -35,7 +35,7 @@ function groundOf(s: SceneSubject): { surface: Surface; climate(): Climate } {
 
 function globe(b: SceneBrush, s: SceneSubject, cx: number, cy: number, r: number): void {
   const { surface, climate } = groundOf(s)
-  drawGlobe(b.fb, b.fb.emissive, cx + 0.5, cy + 0.5, r, surface, { rotation: chance(s.seed, 3) * TAU, lightDir: LIT_FROM, clouds: true, axialTilt: TILT, rings: false }, climate())
+  drawGlobe(b.fb, b.fb.emissive, cx + 0.5, cy + 0.5, r, surface, { rotation: chance(s.seed, 3) * TAU, lightDir: LIT_FROM, clouds: true, axialTilt: TILT, rings: false, towns: false }, climate())
 }
 
 const world: Scene = (b, s) => {

@@ -2,6 +2,7 @@ import { BIOME, BIOME_SHADE_BASE, CIV_SHADE_BASE, CIV_SHADE_RUIN, CIV_SHADE_SCOR
 import { TERRAIN } from '../../surface/terrain'
 import { C } from '../palette'
 import { DECK_TONES } from './deck.constants'
+import { FARM_CODE, YOUNG_FOREST, YOUNG_RAINFOREST, YOUNG_TAIGA } from './landCodes.constants'
 
 /* What the ground of a solid world is made of (LB-134): six palette steps from deep shade to full light, the colour at night, how much of the relief shows, whether it is water, and how far the world's own tint (metals, age, mass, cold) and its heat reach it. */
 export interface Material {
@@ -70,6 +71,7 @@ export const MAT = {
   bright: add([C.lava, C.lava, C.lavaBright, C.lavaBright, C.starPale, C.starPale], { night: C.lavaBright, relief: 0, ...LAMP }),
   char: add([C.void, C.abyss, C.crust, C.crust, C.darkRock, C.rock], { night: C.abyss, relief: 1.2, heat: false }),
   ruin: add([C.abyss, C.navy, C.darkRock, C.rock, C.rock, C.haze], { relief: 1.4 }),
+  deepWood: add([C.deep, C.deep, C.taiga, C.taiga, C.jungle, C.jungle], { relief: 1.3 }),
 } as const
 
 export const MATERIALS: readonly Material[] = list
@@ -138,6 +140,10 @@ export const MAT_OF_SHADE: Uint8Array = (() => {
   t[LIFE_SHADE.iceGlow] = MAT.glowIce
   t[CIV_SHADE_SCORCH] = MAT.char
   t[CIV_SHADE_RUIN] = MAT.ruin
+  t[FARM_CODE] = MAT.grass
+  t[YOUNG_TAIGA] = MAT.taiga
+  t[YOUNG_FOREST] = MAT.forest
+  t[YOUNG_RAINFOREST] = MAT.rain
   for (const { row, shade } of KEPT_ROWS) {
     t[shade] = row
   }

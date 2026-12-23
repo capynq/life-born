@@ -22,6 +22,7 @@ import { cloudWidthFor } from './relief/cloudView'
 import { bakeSlice, bakeStep } from './relief/groundBake'
 import { reliefLookOf } from './relief/reliefLook'
 import type { Light } from './closeFrame'
+import type { WorldMap } from './worldMap'
 
 /* A world made while the view shows it dissolves in over this many frames. */
 const DISSOLVE_FRAMES = 10
@@ -32,6 +33,8 @@ const WORK_MS = 1
 const SAMPLE_SIZE = 32
 
 const SAMPLE_CENTRE = SAMPLE_SIZE / 2
+
+const SAMPLE = { sample: true } as const
 
 const sampleFb = new Framebuffer(SAMPLE_SIZE, SAMPLE_SIZE)
 
@@ -50,6 +53,8 @@ export interface RigPrep {
   tempK: number
   look?: PlanetLook
   moon?: MoonPrep
+  /* The world's map, where it is the home world the page watches. */
+  home?: WorldMap | null
 }
 
 /* A world as a rig pictures it: its facts and its season. */
@@ -115,6 +120,8 @@ export class CloseBodyRig {
   prepare(prep: RigPrep, light: Light, time: number, urgent = true, mayWork = true): boolean {
     this.frames = urgent ? DISSOLVE_FRAMES : Math.min(DISSOLVE_FRAMES, this.frames + (this.built ? 1 : 0))
     const want: Shown = { prep, season: orbitSeasonOf(prep.planet.period, prep.planet.m0, time) }
+    this.globe.home = prep.home ?? null
+    this.small.home = this.globe.home
     if (urgent) {
       this.job = null
       this.pictureNext = false
@@ -231,7 +238,7 @@ export class CloseBodyRig {
     this.pictureNext = true
     yield
     this.stamp = this.stampNow()
-    this.globe.draw(sampleFb, SAMPLE_CENTRE, SAMPLE_CENTRE, HANDOFF_GLOBE_MIN_PX, slot, light, time)
+    this.globe.draw(sampleFb, SAMPLE_CENTRE, SAMPLE_CENTRE, HANDOFF_GLOBE_MIN_PX, slot, light, time, SAMPLE)
     const mix = meanPaletteMix(sampleFb.pixels, SAMPLE_SIZE, SAMPLE_CENTRE, SAMPLE_CENTRE, HANDOFF_GLOBE_MIN_PX)
     this.day = dayInksOf(sampleFb.pixels, SAMPLE_SIZE, SAMPLE_CENTRE, SAMPLE_CENTRE, HANDOFF_GLOBE_MIN_PX, light, LOOK[prep === undefined || prep.moon !== undefined ? 'barren' : prep.cls])
     this.glows = prep !== undefined && prep.moon === undefined && prep.cls === 'lava'

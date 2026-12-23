@@ -316,6 +316,7 @@ function start(plan: BootPlan, env: StartEnv): void {
     now,
   })
   const worldViews = worldViewsFor(params.seed, client, civPage, lookup)
+  card.strip.homeOf = worldViews.closeWorld
   const closeUp = new CloseUp({
     seed: params.seed,
     client,

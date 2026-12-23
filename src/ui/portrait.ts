@@ -11,6 +11,7 @@ import { PortraitSurface } from '../render/surfaceSlot'
 import { MorphSurface } from '../render/morphSlot'
 import { DEFAULT_TILT } from '../render/globe'
 import type { WorldPaintSource } from '../render/worldGlobe'
+import type { WorldMap } from '../render/worldMap'
 import { cellAt, WorldPortraitLayer } from '../render/worldPortrait'
 import { artCanvas, PORTRAIT_ART } from './artUnit'
 import { MorphNote } from './morphNote'
@@ -88,6 +89,8 @@ export class PlanetPortrait {
   private world: WorldPaintSource | undefined = undefined
   private worldLayer: WorldPortraitLayer | null = null
   private drawnWorld = 0
+  /* The world's map alone, under a Natural view: nothing is painted, its towns light the night. */
+  private map: WorldMap | null = null
   /* A picture that turns on its own clock (look back, LB-124 W4b): its rotation in radians; null turns it with the planet's day. */
   spin: number | null = null
 
@@ -115,10 +118,12 @@ export class PlanetPortrait {
     this.note.show(this.slot.morph?.latch ?? null)
   }
 
-  /* A home world's Countries or Cities view on the portrait (LB-124 W4), or none. */
+  /* A home world's view on the portrait (LB-124 W4), or none. */
   setWorld(world: WorldPaintSource | undefined): void {
-    this.world = world
-    if ((world?.key ?? 0) !== this.drawnWorld) {
+    this.world = world?.view === 'natural' ? undefined : world
+    const map = world?.map ?? null
+    if ((this.world?.key ?? 0) !== this.drawnWorld || map !== this.map) {
+      this.map = map
       this.dirty = true
     }
   }
@@ -183,6 +188,8 @@ export class PlanetPortrait {
     opts.season = this.orbitSeason(gameTime)
     this.fb.clear(C.void)
     opts.clouds = this.world === undefined
+    opts.towns = this.world === undefined
+    opts.map = this.map
     drawGlobe(this.fb, this.fb.emissive, this.center, this.center, this.radius, surface, opts, this.slot.climateMap ?? undefined)
     if (this.world !== undefined) {
       this.worldLayer ??= new WorldPortraitLayer()

@@ -13,12 +13,17 @@ import { ringInto, ringOuterE, ringPass } from './closeGlobeRing'
 import { cloudClock, skyStep, turnsOfStep } from './relief/cloudClock'
 import { driftAt, driftClock, type DriftNow } from './relief/deckDrift'
 import { GroundView } from './relief/groundView'
+import { landOf } from './relief/landCodes'
 import { reliefLookOf, type ReliefLook } from './relief/reliefLook'
 import { shadeRelief } from './relief/reliefShade'
 import { isCloudWorld } from '../surface/morphPlan'
 import { sameKey, type FrameKey } from './closeGlobeKey'
-import { projectGlobeCell, WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
-import { hasWarMarks } from './worldWar'
+import { marksGlobe, projectGlobeCell, WorldGlobeLayer, type WorldPaintSource } from './worldGlobe'
+import type { WorldMap } from './worldMap'
+import { fieldsLayerOf } from './towns/townFields'
+import { TownLights } from './towns/townLights'
+import { townSitesOf } from './towns/townSites'
+import { FIELDS_REST } from './towns/towns.constants'
 import type { Projected } from './worldMarks'
 
 export { closeLightInto } from './closeGlobeShade'
@@ -58,8 +63,10 @@ export interface CloseDrawOptions {
   drift?: number
   /* How far the clouds have slid round, in turns; the page's own clock when absent. */
   sky?: number
-  /* A home world's Countries or Cities view (LB-124 W4); absent, or the Natural view, paints nothing but a war's quiet marks (LB-133). */
+  /* A home world's Countries or Cities view (LB-124 W4); absent, or the Natural view, paints nothing but a war's quiet marks (LB-133), and its towns light the night. */
   world?: WorldPaintSource
+  /* A picture taken for its colours between the ones shown (closeBodyRig.ts): it leaves the towns and their fields as the last one shown had them. */
+  sample?: boolean
 }
 
 export interface CloseGlobeStats {
@@ -82,6 +89,8 @@ function wrapTurns(a: number): number {
 export class CloseGlobe {
   readonly stats: CloseGlobeStats = { renders: 0, directRenders: 0, blits: 0, tableBuilds: 0 }
   overlayVersion = 0
+  /* A home world's map as the page holds it, for the sizes and moments its view is not handed over (the system view, a neighbour): the same towns at all of them. */
+  home: WorldMap | null = null
   private readonly useLut: boolean
   private detail: GlobeDetail | null = null
   private detailSource: Surface | null = null
@@ -102,6 +111,13 @@ export class CloseGlobe {
   private readonly ground = new GroundView()
   private readonly drift: DriftNow = { step: 0, a: 0, b: 0, shareA: 1 }
   private worldLayer: WorldGlobeLayer | null = null
+  private readonly towns = new TownLights()
+  private fields: PaintLayer | null = null
+  /* The map its towns and fields were last read from, the detail those fields lie on, and the draws since they changed. */
+  private known: WorldMap | null = null
+  private fieldsOn: GlobeDetail | null = null
+  private fieldsRest = 0
+  private landPaint: readonly PaintLayer[] = NO_PAINT
   private ditherFrom = 0
   private cloudFrom = 0
   private drawnX = 0
@@ -118,7 +134,9 @@ export class CloseGlobe {
     }
     const climate = slot.climateMap ?? undefined
     this.prepareOverlay(options.overlay, surface)
-    const map = this.mapFor(surface, climate, R)
+    const sample = options.sample === true
+    const known = this.knownFor(surface, options)
+    const map = this.mapFor(surface, climate, R, known, sample)
     const look = this.groundFor(this.detail?.bestSurface ?? surface, this.detail?.bestClimate ?? climate, R)
     const day = slot.day
     const ring = surface.rings ?? null
@@ -137,7 +155,10 @@ export class CloseGlobe {
     const compAmt = companion === null ? 0 : Math.round(saturate(Math.max(0, companion.strength)) * COMPANION_QUANT)
     const compAngle = compAmt === 0 || companion === null ? 0 : Math.round((Math.atan2(companion.y, companion.x) * 180) / Math.PI / LIGHT_QUANTUM_DEG)
     const cloud = clouds ? skyStep(options.sky ?? cloudClock.turns, R) : -1
-    const world = options.world !== undefined && (options.world.view !== 'natural' || hasWarMarks(options.world.war)) && WorldGlobeLayer.fits(surface, options.world.map) ? options.world : undefined
+    const world = options.world !== undefined && known === options.world.map && marksGlobe(options.world) ? options.world : undefined
+    if (!sample) {
+      this.towns.update(world !== undefined && world.view !== 'natural' ? null : townSitesOf(climate, known, surface.cols, surface.rows, surface.seed), surface.seed)
+    }
     const key: FrameKey = {
       surface,
       climate,
@@ -160,6 +181,7 @@ export class CloseGlobe {
       compAmt,
       dim: options.ambient === undefined ? 100 : Math.round(Math.min(1, Math.max(0, options.ambient)) * 100),
       world: world?.key ?? 0,
+      towns: this.towns.stamp,
       ground: this.ground.stamp,
     }
     let rendered = false
@@ -185,6 +207,7 @@ export class CloseGlobe {
       stationPass(fb, stations, ox, oy, R, time, ORBIT_BACK)
     }
     blit(fb, ix, iy, this.buf)
+    this.towns.glow.shine(fb, this.buf, ix, iy)
     this.stats.blits++
     world?.traffic?.draw(fb, this.sh, ox, oy, world.view)
     if (hasOrbits) {
@@ -218,8 +241,10 @@ export class CloseGlobe {
       return
     }
     this.prepareOverlay(options.overlay, surface)
-    const detail = this.detailFor(surface, slot.climateMap ?? undefined)
-    detail.setPaint(this.paintSet, this.bodyVersion)
+    const climate = slot.climateMap ?? undefined
+    const detail = this.detailFor(surface, climate)
+    this.takeFields(detail, surface, climate, this.knownFor(surface, options))
+    detail.setPaint(this.landPaint, this.bodyVersion)
     if (!isCloudWorld(surface)) {
       detail.request(detailWidthFor(R))
     }
@@ -269,16 +294,45 @@ export class CloseGlobe {
       this.lightCells = null
       this.paintSet = NO_PAINT
       this.orbits = NO_ORBITS
+      this.layPaint()
       return
     }
     this.lightCells = buildLightCells(layers, count)
     this.paintSet = layers.filter((layer): layer is PaintLayer => layer.kind === 'paint')
     this.orbits = layers.flatMap((layer) => (layer.kind === 'orbit' ? layer.sprites : []))
+    this.layPaint()
   }
 
-  private mapFor(surface: Surface, climate: Climate | undefined, R: number): DetailMap {
+  /* The map of the world shown, where the page holds one on this grid. */
+  private knownFor(surface: Surface, options: CloseDrawOptions): WorldMap | null {
+    const map = options.world?.map ?? (options.sample === true ? this.known : null) ?? this.home
+    return map !== null && WorldGlobeLayer.fits(surface, map) ? map : null
+  }
+
+  /* A people's fields lie under whatever else is painted on the map. */
+  private layPaint(): void {
+    this.landPaint = this.fields === null ? this.paintSet : [this.fields, ...this.paintSet]
+  }
+
+  private takeFields(detail: GlobeDetail, surface: Surface, climate: Climate | undefined, known: WorldMap | null): void {
+    const fields = fieldsLayerOf(surface, climate, known)
+    this.known = known
+    this.fieldsOn = detail
+    if (fields !== this.fields) {
+      this.fields = fields
+      this.fieldsRest = 0
+      this.layPaint()
+    }
+  }
+
+  /* New fields begin a new bake, so they come with a new ground, or once the last bake is done and has rested: however fast the towns change, the ground settles between. */
+  private mapFor(surface: Surface, climate: Climate | undefined, R: number, known: WorldMap | null, sample: boolean): DetailMap {
     const detail = this.detailFor(surface, climate, true)
-    detail.setPaint(this.paintSet, this.bodyVersion)
+    this.fieldsRest += sample ? 0 : 1
+    if (detail !== this.fieldsOn || (!sample && ((known === null) !== (this.known === null) || (!detail.pending && this.fieldsRest > FIELDS_REST)))) {
+      this.takeFields(detail, surface, climate, known)
+    }
+    detail.setPaint(this.landPaint, this.bodyVersion)
     const want = isCloudWorld(surface) ? 0 : detailWidthFor(R)
     if (want > 0) {
       detail.request(want)
@@ -403,6 +457,7 @@ export class CloseGlobe {
     const layer = world === undefined ? null : (this.worldLayer ??= new WorldGlobeLayer())
     s.world = layer === null || world === undefined ? null : layer.prepare(this.buf, map, this.detail, surface, world)
     shadeRelief(table, s, look, this.ground, this.buf)
+    this.towns.draw({ s, buf: this.buf, half: key.half, halfY: key.half, clouds: s.clouds ? this.ground.clouds : null })
     if (layer !== null && world !== undefined) {
       layer.apply(s, this.buf, surface, world)
     }
@@ -415,8 +470,10 @@ export class CloseGlobe {
   }
 }
 
+const landBy = (climate: Climate | undefined): Uint8Array | undefined => (climate === undefined ? undefined : landOf(climate))
+
 function sameCells(a: Surface, ca: Climate | undefined, b: Surface, cb: Climate | undefined): boolean {
-  return a.terrain === b.terrain && a.cols === b.cols && a.rows === b.rows && ca?.shade === cb?.shade && ca?.river === cb?.river && ca?.ramp === cb?.ramp && ca?.night === cb?.night
+  return a.terrain === b.terrain && a.cols === b.cols && a.rows === b.rows && landBy(ca) === landBy(cb) && ca?.river === cb?.river && ca?.ramp === cb?.ramp && ca?.night === cb?.night
 }
 
 export const closeGlobe = new CloseGlobe()

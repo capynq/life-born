@@ -7,6 +7,7 @@ import { Presenter } from '../render/present'
 import { cloudClock } from '../render/relief/cloudClock'
 import { lockFor } from '../render/surfaceSlot'
 import { MorphSurface } from '../render/morphSlot'
+import type { WorldMap } from '../render/worldMap'
 import { axialTiltRad, planetSeed } from '../surface'
 import { civKeyOf, CIV_KEYS, type CivLook } from '../surface/civLook'
 import { NEUTRAL_LOOK, type PlanetLook } from '../surface/look'
@@ -74,6 +75,8 @@ interface Slot {
   status: SlotStatus
   mark: HabitableMark | ''
   gate: number
+  /* The state of a home world's towns it was drawn with, in steps. */
+  home: string
   view: MorphSurface
   stamp: number
 }
@@ -85,6 +88,8 @@ export class PlanetStrip {
   private readonly onSelect: (index: number) => void
   private readonly onSelectMoon: (index: number) => void
   private readonly tooltip: BodyTooltip
+  /* The map of a planet of a host star, where it is the home world the page watches: its real towns light its globe. */
+  homeOf: (starId: number, planetIndex: number) => { map: WorldMap } | undefined = () => undefined
   private readonly slots: Slot[] = []
   private readonly statuses: SlotStatus[] = new Array<SlotStatus>(STRIP_MAX_SLOTS).fill('present')
   private readonly schedule = new UpgradeSchedule()
@@ -213,6 +218,7 @@ export class PlanetStrip {
       status: 'present',
       mark: '',
       gate: -1,
+      home: '',
       view: new MorphSurface(),
       stamp: -1,
     }
@@ -286,7 +292,9 @@ export class PlanetStrip {
       slot.button.dataset.life = String(tint)
     }
     const stamp = status === 'present' ? this.track(slot, planet, state, index, seed) : -1
-    const same = seed === slot.seed && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate && stamp === slot.stamp
+    const map = this.mapOf(planet)
+    const home = map === null ? '' : `${map.rec}|${map.era}|${map.living >> 3}`
+    const same = seed === slot.seed && home === slot.home && state.cls === slot.cls && planet.wet === slot.wet && status === slot.status && gate === slot.gate && stamp === slot.stamp
     if (same && bucket === slot.bucket) {
       return
     }
@@ -297,6 +305,7 @@ export class PlanetStrip {
     }
     if (!same) {
       slot.stamp = stamp
+      slot.home = home
       slot.gate = gate
       slot.seed = seed
       slot.cls = state.cls
@@ -363,9 +372,14 @@ export class PlanetStrip {
     const lock = lockFor(planet, this.look)
     this.opts.rotation = lock === 'locked' ? lockedRotation(this.opts.lightDir) : 0
     this.opts.sky = cloudClock.turns
+    this.opts.map = this.mapOf(planet)
     slot.fb.clear(C.void)
     drawGlobe(slot.fb, slot.fb.emissive, SLOT_CENTER, SLOT_CENTER, SLOT_RADIUS, surface, this.opts, climate)
     slot.presenter.present(slot.fb, this.bloom)
+  }
+
+  private mapOf(planet: PlanetSpec): WorldMap | null {
+    return this.moons ? null : (this.homeOf(this.key, planet.index)?.map ?? null)
   }
 
   private lookAt(index: number): PlanetLook {

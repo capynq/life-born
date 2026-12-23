@@ -4,6 +4,7 @@ import type { PaintLayer } from '../surface/overlay'
 import { TERRAIN } from '../surface/terrain'
 import type { Climate, Surface } from '../surface/types'
 import { bayer } from './dither'
+import { landOf } from './relief/landCodes'
 
 export const DETAIL_SLICE_ROWS = 64
 export const DETAIL_WIDTHS: readonly number[] = [256, 512, 1024]
@@ -73,11 +74,11 @@ export function paintedCode(paint: readonly PaintLayer[], cell: number, base: nu
   return code
 }
 
-/* Each cell's shade as the globe paints it. A world part way through a change reads its plain shades, since its materials bring their own colours. */
+/* Each cell's shade as the globe paints its ground. A world part way through a change reads its plain shades, since its materials bring their own colours. */
 export function cellCodesFor(surface: Surface, climate?: Climate): Uint8Array {
   const count = surface.cols * surface.rows
   const out = new Uint8Array(count)
-  const shade = climate === undefined ? surface.terrain : climate.plain ?? climate.shade
+  const shade = climate === undefined ? surface.terrain : landOf(climate)
   const river = climate?.river
   for (let cell = 0; cell < count; cell++) {
     let code = shade[cell]

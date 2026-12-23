@@ -25,6 +25,8 @@ export interface FrameKey {
   compAmt: number
   dim: number
   world: number
+  /* The stamp of its towns' lights (render/towns). */
+  towns: number
   /* The stamp of the world's ground or deck (LB-134), which sharpens over a few draws. */
   ground: number
 }
@@ -53,6 +55,7 @@ export function sameKey(a: FrameKey | null, b: FrameKey): boolean {
     a.compAmt === b.compAmt &&
     a.dim === b.dim &&
     a.world === b.world &&
+    a.towns === b.towns &&
     a.ground === b.ground
   )
 }

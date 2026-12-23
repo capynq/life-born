@@ -11,6 +11,7 @@ import { CloseRigs } from './closeRigs'
 import { pushMoons } from './closeMoons'
 import { scratchLight, planetKey, focusDrawOptions, hostInViewShare, sunsFor, lookOf } from './closeSceneDraw'
 import { capDetail, pushNeighbours } from './closeNeighbours'
+import { marksGlobe } from './worldGlobe'
 import type { CloseActor, CloseRing, CloseScene, CloseInput } from './closeTypes'
 
 export const LAYER_BACK = 1
@@ -66,13 +67,13 @@ export function buildCloseScene(rigs: CloseRigs, input: CloseInput): CloseScene 
   const planetRig = rigs.acquire(
     planetKey(input.starId, planetIndex),
     true,
-    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input, planetIndex) }),
+    () => ({ planet, cls: state.cls, starSeed: input.starSeed, seedIndex: planetIndex, tempK: state.tempK, look: lookOf(input, planetIndex), home: input.world?.(planet.index)?.map }),
     lightTowardStarInto(scratchLight, scratchPlanet.dx, scratchPlanet.dy),
     time,
   )
   const planetLight = { x: scratchLight.x, y: scratchLight.y }
   const world = input.world?.(planet.index)
-  actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls), light: planetLight, time, alpha, flat: !wearsGlobe(planetR, zoom, alpha), draw: world === undefined ? draw : { ...draw, clouds: false, world } })
+  actors.push({ layer: LAYER_FOCUS, sx: px, sy: py, r: planetR, planetIndex, moonIndex: null, rig: planetRig, fallback: lookFor(state.cls), light: planetLight, time, alpha, flat: !wearsGlobe(planetR, zoom, alpha), draw: world === undefined ? draw : { ...draw, clouds: marksGlobe(world) ? false : draw?.clouds, world } })
 
   const suns = sunsFor(input, px, py, planetR, planetLight, state.aAU)
   closeScreenInto(scratchPoint, frame, 0, 0)

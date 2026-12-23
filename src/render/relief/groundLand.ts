@@ -1,5 +1,6 @@
 import { ValueNoise3 } from '../../surface/noise'
 import type { Surface } from '../../surface/types'
+import { coverAt, FieldRow } from './groundCover'
 import { FEATURE, ramp01, unit, WATER_DEEP, WATER_SHELF, type GroundGrid, type GroundMaker } from './groundGrid'
 import { CellField, NoiseField, type RowDirs } from './noiseField'
 
@@ -26,18 +27,20 @@ export function landGround(surface: Surface): GroundMaker {
   const base = new CellField(surface.height, surface.cols)
   const fine = new NoiseField({ noise, freq: 11, octaves: 3 })
   const ridge = new NoiseField({ noise, freq: 4.2, octaves: 5, ridged: true })
+  const plots = new FieldRow(seed)
   return {
     fields: [base, fine, ridge],
     relief: 1,
-    row(g: GroundGrid, r: number, _dirs: RowDirs): void {
+    row(g: GroundGrid, r: number, dirs: RowDirs): void {
       const at = r * g.width
+      plots.enter(r / g.height, dirs.lat, g.width)
       for (let i = at; i < at + g.width; i++) {
         const hh = (base.data[i] - seaLevel) / range
         const f = fine.data[i]
         const rd = ridge.data[i]
         g.h[i] = 0.35 * Math.max(0, hh) + 0.3 * rd * rd * rd * (0.12 + 0.88 * ramp01(0.12, 0.75, hh)) + 0.02 * f
         const crag = rd > 0.86
-        const land = hh > 0.35 && rd > 0.72 ? (crag ? FEATURE.highCrag : FEATURE.peak) : crag && hh > 0.3 ? FEATURE.crag : FEATURE.none
+        const land = hh > 0.35 && rd > 0.72 ? (crag ? FEATURE.highCrag : FEATURE.peak) : crag && hh > 0.3 ? FEATURE.crag : coverAt(f, plots.kindAt(i - at))
         g.feature[i] = land | depthClass(-hh + 0.05 * f)
       }
     },

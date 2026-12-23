@@ -1,4 +1,5 @@
 import { BIOME, BIOME_SHADE_BASE, LIFE_SHADE } from './biomes'
+import { noteLifeRung } from './markedLand'
 import { ValueNoise3 } from './noise'
 import { whole, type Slices } from './slices'
 import { TERRAIN } from './terrain'
@@ -268,6 +269,7 @@ export function lifeClimate(base: Climate, surface: Surface, rung: number | unde
   if (hit === undefined) {
     const f = fieldsOf(surface)
     hit = { ...base, shade: ice ? paintIceWorld(base, f, level) : paintSurfaceWorld(base, f, level) }
+    noteLifeRung(hit.shade, level)
     mine.set(level, hit)
   }
   return hit

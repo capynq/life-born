@@ -23,7 +23,7 @@ import type { HomePlanet, WorldStripPort } from './worldStrip'
 import { WorldWatch, type WorldPlace, type WorldRow, type WorldWatchSource } from './worldWatch'
 import { WorldWarBook } from './worldWarBook'
 import { FACE_ASK_TICKS } from './worldStrip.constants'
-import { hasWarMarks, NO_WAR, pairFront, warSides, type WarLook, type WarMark } from '../render/worldWar'
+import { NO_WAR, pairFront, warSides, type WarLook, type WarMark } from '../render/worldWar'
 import { WorldTraffic } from '../render/worldTraffic'
 import { NO_TRAFFIC, planWorldTraffic } from '../render/worldTrafficPlan'
 import { patternBusy } from './systemTraffic'
@@ -225,11 +225,11 @@ export class WorldViews implements WorldStripPort {
     this.source = null
   }
 
-  /* The paint for a world, when it is the one with a map and its view is not Natural (with `quiet`, a Natural view that has a war's marks too). */
-  paintFor(place: WorldPlace | null, quiet = false): WorldPaintSource | undefined {
+  /* The paint for a world, when it is the one with a map: a Natural view paints nothing, but its towns light the night (render/towns). */
+  paintFor(place: WorldPlace | null): WorldPaintSource | undefined {
     const map = this.map
     const war = this.warLook
-    if (map === null || !sameWorld(place, this.mapPlace) || (this.view === 'natural' && !(quiet && hasWarMarks(war)))) {
+    if (map === null || !sameWorld(place, this.mapPlace)) {
       return undefined
     }
     const flash = map.warList.length > 0 && this.flash
@@ -240,7 +240,7 @@ export class WorldViews implements WorldStripPort {
     return this.source
   }
 
-  readonly closeWorld = (starId: number, slot: number): WorldPaintSource | undefined => (this.map === null ? undefined : this.paintFor(this.d.placeOf(starId, slot), true))
+  readonly closeWorld = (starId: number, slot: number): WorldPaintSource | undefined => (this.map === null ? undefined : this.paintFor(this.d.placeOf(starId, slot)))
 
   /* The card's row for a home world: the view picker, the counts and a war's two colours; null for any other world. */
   cardFor(place: WorldPlace | null): HomeWorldCard | null {

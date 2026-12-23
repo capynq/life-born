@@ -2,7 +2,9 @@ import { BIOME, BIOME_SHADE_BASE, LIFE_SHADE } from '../../surface/biomes'
 import { TERRAIN } from '../../surface/terrain'
 import { DECK_TONES, type DeckKind } from './deck.constants'
 import type { GroundKind } from './groundBake'
+import { coverFeatures, fieldFeatures } from './groundCover'
 import { FEATURE, FEATURE_MASK, WATER_DEEP, WATER_SHELF } from './groundGrid'
+import { FARM_CODE, YOUNG_FOREST, YOUNG_RAINFOREST, YOUNG_TAIGA } from './landCodes.constants'
 import { DECK_ROW, MAT, MAT_OF_SHADE } from './materials.constants'
 
 /* Which material a texel shows, by the shade the map gives it and what the ground has there. The map leads: a feature only shows on the plain ground of its kind of world, so a fresh scar on a world with a ground of its own, life, rivers and a people's marks stay what they are. */
@@ -24,6 +26,22 @@ const SHELL_ICE = [...FROZEN_WATER, LIFE_SHADE.iceTint]
 
 /* The kinds of table: one per ground, and the ice shell whose sea has come alive, where every crack is lit from below. */
 export type TableKind = Exclude<GroundKind, DeckKind> | 'shellAlive' | 'deck'
+
+/* What covers a code at each thickness, from a clearing to the deepest wood. */
+const covered = (code: number, ...steps: readonly number[]): Rule[] => steps.flatMap((material, step) => coverFeatures(step).map((feature): Rule => [[code], feature, material]))
+
+/* Life on open land and in the shallows: woods with clearings and dark hearts (a young world's thinner, with none), mats and blooms that lie in patches, and the fields of a people in three crops. */
+const LIVING_LAND: readonly Rule[] = [
+  ...covered(BIOME_SHADE_BASE + BIOME.temperateForest, MAT.grass, MAT.forest, MAT.forest, MAT.deepWood),
+  ...covered(BIOME_SHADE_BASE + BIOME.rainforest, MAT.forest, MAT.rain, MAT.rain, MAT.deepWood),
+  ...covered(BIOME_SHADE_BASE + BIOME.taiga, MAT.moss, MAT.taiga, MAT.taiga, MAT.deepWood),
+  ...covered(YOUNG_FOREST, MAT.shrub, MAT.grass, MAT.forest, MAT.forest),
+  ...covered(YOUNG_RAINFOREST, MAT.grass, MAT.forest, MAT.rain, MAT.rain),
+  ...covered(YOUNG_TAIGA, MAT.tundra, MAT.moss, MAT.taiga, MAT.taiga),
+  ...covered(LIFE_SHADE.shoreWater, MAT.shelf, MAT.shelf, MAT.algae, MAT.algae),
+  ...covered(LIFE_SHADE.reef, MAT.shelf, MAT.coral, MAT.coral, MAT.coral),
+  ...[MAT.grass, MAT.savanna, MAT.shrub].flatMap((material, field) => fieldFeatures(field).map((feature): Rule => [[FARM_CODE], feature, material])),
+]
 
 const RULES: Record<Exclude<TableKind, 'deck'>, readonly Rule[]> = {
   rock: [
@@ -74,6 +92,7 @@ const RULES: Record<Exclude<TableKind, 'deck'>, readonly Rule[]> = {
     [BIOME_LAND, FEATURE.peak, MAT.rock],
     [BIOME_LAND, FEATURE.crag, MAT.rock],
     [BIOME_LAND, FEATURE.highCrag, MAT.snow],
+    ...LIVING_LAND,
   ],
 }
 

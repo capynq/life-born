@@ -32,7 +32,12 @@ export const FEATURE = {
   linea: 15,
   stain: 16,
   seam: 17,
+  /* From here on, open ground that shows only where life or a people covers it: how thick a wood or a mat grows (COVER_STEPS) by which field of the patchwork it is (FIELD_KINDS). */
+  cover: 18,
 } as const
+
+export const COVER_STEPS = 4
+export const FIELD_KINDS = 3
 
 export const FEATURE_MASK = 31
 export const WATER_DEEP = 32
